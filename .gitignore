@@ -1,0 +1,248 @@
+# =============================================================
+# gym-app .gitignore
+# 체육관 예약 회원 앱(모바일) + 관리자 웹앱 + 백엔드 공용
+# =============================================================
+
+# -------------------------------------------------------------
+# 환경변수 / 비밀정보 (절대 커밋 금지)
+# -------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+!debug.keystore
+*.mobileprovision
+*.cer
+*.certSigningRequest
+secrets/
+secrets.json
+credentials.json
+# Firebase / GCP 서비스 계정 키
+*serviceAccount*.json
+*service-account*.json
+*-firebase-adminsdk-*.json
+# 스토어 배포 키
+play-store-credentials.json
+AuthKey_*.p8
+
+# -------------------------------------------------------------
+# 의존성
+# -------------------------------------------------------------
+node_modules/
+jspm_packages/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+.pnpm-store/
+
+# -------------------------------------------------------------
+# 빌드 산출물
+# -------------------------------------------------------------
+dist/
+dist-ssr/
+build/
+out/
+.output/
+.next/
+.nuxt/
+.svelte-kit/
+.vite/
+.turbo/
+.vercel/
+.netlify/
+.serverless/
+*.tsbuildinfo
+next-env.d.ts
+
+# -------------------------------------------------------------
+# 캐시 / 로그 / 테스트 결과
+# -------------------------------------------------------------
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+.npm/
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+coverage/
+.nyc_output/
+junit.xml
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+cypress/videos/
+cypress/screenshots/
+cypress/downloads/
+
+# -------------------------------------------------------------
+# React Native / Expo
+# -------------------------------------------------------------
+.expo/
+.expo-shared/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+*.jsbundle
+*.hbc
+# EAS / 로컬 빌드 결과물
+*.apk
+*.aab
+*.ipa
+*.orig.*
+
+# -------------------------------------------------------------
+# Android
+# -------------------------------------------------------------
+.gradle/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.hprof
+android/app/build/
+android/build/
+android/.kotlin/
+android/app/release/
+
+# -------------------------------------------------------------
+# iOS / Xcode
+# -------------------------------------------------------------
+Pods/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.dSYM
+*.dSYM.zip
+ios/.xcode.env.local
+ios/build/
+# fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/
+fastlane/test_output/
+
+# -------------------------------------------------------------
+# Flutter / Dart
+# -------------------------------------------------------------
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+*.g.dart.bak
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+ios/Flutter/ephemeral/
+ios/Flutter/flutter_export_environment.sh
+ios/Runner/GeneratedPluginRegistrant.*
+
+# -------------------------------------------------------------
+# 백엔드 (Python / JVM)
+# -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+target/
+*.class
+
+# -------------------------------------------------------------
+# 로컬 DB / 업로드 파일 / 덤프
+# -------------------------------------------------------------
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.dump
+*.sql.gz
+uploads/
+tmp/
+temp/
+
+# -------------------------------------------------------------
+# Supabase / Firebase 로컬 에뮬레이터
+# -------------------------------------------------------------
+supabase/.branches/
+supabase/.temp/
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+database-debug.log*
+pubsub-debug.log*
+
+# -------------------------------------------------------------
+# Docker / 인프라
+# -------------------------------------------------------------
+docker-compose.override.yml
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+
+# -------------------------------------------------------------
+# IDE / 에디터
+# -------------------------------------------------------------
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+.history/
+
+# -------------------------------------------------------------
+# AI 도구 로컬 설정
+# -------------------------------------------------------------
+.claude/settings.local.json
+CLAUDE.local.md
+
+# -------------------------------------------------------------
+# OS
+# -------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
