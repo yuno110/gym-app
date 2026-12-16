@@ -19,7 +19,7 @@
 | [combined.md](combined.md) | D안 조합 내용·A·B·C와 나란히 잰 측정 표·수업 설명 위치 추천 |
 | [screens-and-states.md](screens-and-states.md) | 9-2 비교 대상 고정: 화면·상태·가상 정보·주소 값 |
 | [common-base.md](common-base.md) | 9-3 공통 바탕: 색 역할·글자·터치·부품 상태 |
-| [screenshots/](screenshots/) | 세 안을 나란히 놓은 비교 이미지 19장 |
+| [screenshots/](screenshots/) | 시안 이미지 38장(A·B·C 나란히 비교 19장, 비교 평가 6장, D안 13장) |
 
 ## 각 안의 의도
 
