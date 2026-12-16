@@ -392,15 +392,17 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `waited_at` | `timestamptz?` | 대기 접수 t |
 | `confirmed_at` | `timestamptz?` | 확정 처리 시각 |
 | `confirmed_via` | `text?` | 확정 경로 member / automatic / admin |
+| `reminder_created_at` | `timestamptz?` | 기본 NULL. 시스템 remind_classes가 이 예약의 class_reminder를 처음 생성한 21.created_at 사본이다. 업체 수락·발송 성공과 무관하다. |
 | `closed_at` | `timestamptz?` | 취소·종료 시각 |
 | `close_reason` | `text?` | 처리 함수의 종료 원인 |
 | `attendance` | `text?` | 관리자 판정 present / absent |
 | `checked_at` | `timestamptz?` | 출석 확인 시각 |
 | `checked_by` | `uuid?` | 확인 관리자 |
 
-- **DB** · F(C,class_id) → classes, F(C,M,pass_id) → passes(C,M,id)로 M까지 확인한다. U(C,M,id), U(C,pass_id,id)는 18·19용이다. U(M,class_id) WHERE status IN (waiting,confirmed), U(class_id,wait_no) WHERE wait_no IS NOT NULL. 아래 상태표를 강제한다.
+- **DB** · F(C,class_id) → classes, F(C,M,pass_id) → passes(C,M,id)로 M까지 확인한다. U(C,M,id), U(C,pass_id,id)는 18·19용이다. U(M,class_id) WHERE status IN (waiting,confirmed), U(class_id,wait_no) WHERE wait_no IS NOT NULL. 아래 상태표를 강제한다. reminder_created_at이 있으면 confirmed_at이 있고 상태는 confirmed 또는 cancelled여야 한다.
 - **조회** · (class_id,status,wait_no)로 인원·후보, (M,status,class_id)로 내 일정·충돌, (pass_id,status,class_id)로 홀딩·회수를 찾는다. 순번 U는 종료된 행까지 번호 재사용을 막는다.
 - **처리** · 등록 회원의 book_class·join_waitlist·cancel_booking·cancel_wait 및 get_calendar·list_my_bookings는 본인만 허용한다. 타인은 숫자 집계만 제공한다. 관리자는 admin_book·admin_cancel_booking·admin_cancel_wait·set_attendance를 쓴다. 시스템은 조건부 전이와 18 기록을 묶는다. 마감 후 대기를 종료한 뒤 대리로 새로 예약하면 새 행이다. 센터 보존한다.
+- **시작 전 알림** · 센터 잠금 아래 유효 확정과 수신 조건을 재검사하고 21 신규 생성·적격 기기의 24 추가와 같은 거래에서만 reminder_created_at을 NULL에서 한 번 채운다. 취소·출석 정정·21 및 24 삭제 후에도 예약과 함께 보존한다. 재예약은 새 id에 NULL로 시작한다. 표식만 기록할 때는 상태·출석·수강권 변동이 없어 18·19를 추가하지 않는다.
 - **예** · B1, C1, M1, L1, P1, confirmed, 2번, 15일 09시 대기, 16일 10시 automatic.
 
 대기 쌍(wait_no·waited_at), 확정 쌍(confirmed_at·confirmed_via), 종료 쌍(closed_at·close_reason), 출석 묶음(attendance·checked_at·checked_by)은 각각 모두 존재하거나 모두 비어야 한다. 순번은 양수다. automatic은 대기 필수, member 확정은 대기 없음, admin은 둘 다 가능하다.
@@ -436,7 +438,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · F(C,M,booking_id) → bookings(C,M,id), F(C,M,old_pass_id) → passes(C,M,id), F(C,M,new_pass_id) → passes(C,M,id). U(booking_id,event_no), 순번 양수. admin과 A 존재는 동치다. 상태·출석 코드는 17과 같다. 아래 전이별 필수값을 검사한다.
 - **조회** · U로 시도별 최초부터 최종 사건을 재생한다.
-- **처리** · 17 변경 함수가 빠짐없이 추가한다. 실제 이전 상태·수강권·출석과 대조한다. 관리자만 소속 처리 이력을 확인하고 등록 회원은 본인 일정·출석 결과만 본다. 시작 후 confirmed에만 출석과 정정을 허용한다. 지난 수업 관리자 취소는 설명 필수다. 취소 후 출석 집계에서 제외해도 사건은 센터 보존한다.
+- **처리** · 17의 생성·상태 전이·출석 처리 함수가 빠짐없이 추가한다. 실제 이전 상태·수강권·출석과 대조한다. 관리자만 소속 처리 이력을 확인하고 등록 회원은 본인 일정·출석 결과만 본다. 시작 후 confirmed에만 출석과 정정을 허용한다. 지난 수업 관리자 취소는 설명 필수다. 취소 후 출석 집계에서 제외해도 사건은 센터 보존한다.
 - **예** · C1, M1, B1, 2, promote, waiting → confirmed, P1 → P1, system.
 
 - create는 from_status·old_pass_id 없이 waiting 또는 confirmed로 시작한다. 이후 두 열은 필수다. new_pass_id는 생성·승격에 필수, 그 밖에는 NULL로 두고 이전 권을 유지한다. 변경은 관리자 승격만 가능하다.
@@ -547,7 +549,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | booked / promoted | class_id·class_date, 예약 id | 직접·대리 확정(대기자 대리 포함) / 자동 승격 |
 | booking_cancelled / wait_ended | class_id·class_date, 예약 id | 직접·대리·권 변경 예약 취소 / 마감·자격 상실·대리 취소·권 변경 대기 종료 |
 | class_cancelled | class_id·class_date, 회차 id | 폐강 당시 예약·대기 회원마다 한 건만 |
-| class_reminder | class_id·class_date, 예약 id | 유효 확정이며 confirmed_at ≤ remind_at ≤ t < starts_at |
+| class_reminder | class_id·class_date, 예약 id | 17.reminder_created_at IS NULL인 유효 확정이며 confirmed_at ≤ remind_at ≤ t < starts_at |
 | pass_expiring | pass_id, 권 id와 현재 ends_on | 한국 날짜가 종료 5일 전인 미회수권, 소진 포함 |
 | pass_issued / pass_changed | pass_id, 발급 또는 변경 대표 원장 id | 발급 / 관리자 회수·기간·횟수 변경·홀딩 취소. 전후와 홀딩 정리 요약 포함 |
 | announcement | announcement_id, 공지 id | 게시 즉시 |
