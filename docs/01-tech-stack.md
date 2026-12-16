@@ -240,7 +240,7 @@ npx supabase functions deploy           # Edge Functions 배포
   - 관리자 웹: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
 - **Secret key는 앱·웹 코드와 Git에 절대 넣지 않아요.** 관리자 웹도 브라우저에서 돌아가므로 publishable key만 써요. 관리자 권한은 키가 아니라 로그인한 계정의 역할과 RLS로 구분해요.
 - Edge Functions의 호출자 검증은 함수마다 달라요. 회원이 부르는 함수(탈퇴 처리)는 플랫폼의 자동 JWT 검사(`verify_jwt`)를 켜 둔 채, 함수 안에서 `@supabase/server` SDK로 회원의 로그인 토큰을 검증하고 거기서 얻은 회원 ID로만 처리해요. 이 SDK는 토큰의 서명만 확인해서 지워진 세션의 토큰도 통과시켜요. 그래서 탈퇴 함수는 Auth 서버에 토큰을 한 번 더 확인하거나(`auth.getUser()`) 공통 검사 함수를 불러 세션이 살아 있는지도 확인해요(9장). `verify_jwt`만으로는 앱에 들어 있는 publishable key만 보낸 요청도 통과해요. pg_cron이 secret key로 부르는 함수는 `verify_jwt`를 끄고 같은 SDK로 secret key를 검증해요.
-- pg_cron에서 Edge Function을 부를 때는 secret key를 `apikey` 헤더로 보내고, 키는 Vault에 저장해요.
+- pg_cron에서 Edge Function을 부를 때는 일반적으로 secret key를 `apikey` 헤더로 보내고, 키는 Vault에 저장해요. 탈퇴 복구만은 [06의 권한 분리](06-security.md)에 따라 프로젝트 secret key 없이 Vault의 복구 전용 키로 서명해요. Auth 관리 키는 삭제 전용 환경에서만 쓰고, 검증 절차는 [07의 서버 경계](07-api-specification.md#server)를 따라요.
 - `eyJ`로 시작하는 긴 키를 쓰라는 자료는 옛 방식 기준이에요.
 
 ### DB 함수의 실행 권한
