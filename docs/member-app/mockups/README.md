@@ -15,6 +15,8 @@
 | [mockup-a-remaining.html](mockup-a-remaining.html) | A안 · 잔여 횟수 중심 |
 | [mockup-b-time.html](mockup-b-time.html) | B안 · 수업 시간 중심 |
 | [mockup-c-conditions.html](mockup-c-conditions.html) | C안 · 예약 조건 중심 |
+| [mockup-d-combined.html](mockup-d-combined.html) | D안 · 조합(B 배치 + A 요약 상자 + C 사유 띠·권 행, 9단계 조합 시안) |
+| [combined.md](combined.md) | D안 조합 내용·A·B·C와 나란히 잰 측정 표·수업 설명 위치 추천 |
 | [screens-and-states.md](screens-and-states.md) | 9-2 비교 대상 고정: 화면·상태·가상 정보·주소 값 |
 | [common-base.md](common-base.md) | 9-3 공통 바탕: 색 역할·글자·터치·부품 상태 |
 | [screenshots/](screenshots/) | 세 안을 나란히 놓은 비교 이미지 19장 |
