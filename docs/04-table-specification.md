@@ -1,0 +1,772 @@
+# 04. 테이블 상세 명세
+
+회원 앱 P0와 운영에 필요한 관리자 기능을 위한 3단계 설계안이다. [기술 스택 6·8·9장](01-tech-stack.md), [요구사항 3~7장](02-requirements.md), [확정 설계와 ERD](03-database-design.md)를 기준으로 한다. 아래는 구현 계약의 후보이며 실제 배포나 DB 시험 결과는 아니다.
+
+| 영역 | 테이블 또는 절 |
+|---|---|
+| 읽는 법 | [공통 규칙](#rules) · [Supabase 관리 객체](#auth) · [접수와 실행 순서](#order) |
+| 가입과 권한 | [members](#s1) · [terms](#s2) · [term_acceptances](#s3) · [center_admins](#s4) |
+| 센터 연결 | [centers](#s5) · [join_requests](#s6) · [center_consents](#s7) · [center_members](#s8) · [member_snapshots](#s9) · [membership_links](#s10) |
+| 수업 | [center_settings](#s11) · [class_types](#s12) · [classes](#s13) |
+| 수강권과 예약 | [passes](#s14) · [pass_class_types](#s15) · [pass_holds](#s16) · [bookings](#s17) · [booking_events](#s18) · [pass_ledger](#s19) |
+| 공지와 발송 | [announcements](#s20) · [notifications](#s21) · [notification_preferences](#s22) · [push_devices](#s23) · [push_outbox](#s24) |
+| 실행과 운영 | [command_results](#s25) · [private.pending_commands](#s26) · [private.account_deletions](#s27) · [api.app_versions](#s28) |
+| 검산 | [관계와 삭제](#relations) · [T01~T30](#tests) · [후속 확인](#later) |
+
+<a id="rules"></a>
+
+## 공통 규칙
+
+**범위** · 앱 소유 28개 중 01~25는 `app`, 26~27은 `private`, 28은 `api`에 둔다. 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
+
+| 반복 표기 | 실제 적용 |
+|---|---|
+| 기본 PK | 별도 PK가 없으면 `id uuid NOT NULL DEFAULT gen_random_uuid()`. 행의 불변 식별자다. 별도 PK에는 id를 추가하지 않는다. |
+| 공통 시각 | 모든 표에 `created_at timestamptz NOT NULL DEFAULT clock_timestamp()`(저장 시각). **변경형**은 `updated_at timestamptz NOT NULL`도 두고 쓰기 함수가 최초 created_at과 같게, 변경마다 실제 DB 시각으로 기록한다. **추가형**은 수정하지 않는다. |
+| 열 표 | `?`만 NULL 허용, 최초 값은 별도 입력이 없으면 NULL이다. 나머지는 NOT NULL이다. `기본` 표시 외에는 DB 기본값 없이 표에 적은 주체가 값을 준다. 한 줄에 나열한 열에는 같은 타입을 각각 적용한다. 모든 FK 열은 uuid다. 입력 주체가 열 표에 생략된 경우 해당 절의 생성·변경 주체를 따른다. |
+| C · M · A | 각각 실제 열 `center_id`, `center_member_id`, `admin_id`의 약칭이다. C가 있으면 항상 `center_id → centers(id)`를 둔다. 단 26의 대상은 사본이다. 관리자를 가리키는 A·issued_by·checked_by는 항상 `(C, 해당 열) → center_admins(center_id,id)`다. |
+| U · F | U는 UNIQUE, 조건이 있으면 부분 고유 인덱스다. F는 FK다. `F(C,x) → 표`는 부모 `(center_id,id)`, `F(x) → 표`는 부모 `(id)`다. 긴 키는 부모 열도 명시한다. FK는 별도 표시 외 ON DELETE RESTRICT, 참조 키 변경 전파 없음이다. |
+| CHECK | 코드 목록은 허용값 전체다. 한 쌍·한 묶음은 전부 NULL 또는 전부 존재를 검사한다. 필수 분기는 IS NOT NULL까지 명시하고 조건 전체가 TRUE일 때만 통과시킨다. 선택 복합 FK는 MATCH SIMPLE로 끝의 선택 ID가 없을 때만 참조가 생략되게 하고 나머지 열은 필수로 둔다. |
+| 예 | 인공 데이터의 일부 열만 표시한다. U1(계정), N1(회원), C1(센터), A1(관리자), M1(센터 회원) 등은 UUID 별칭이다. 날짜와 시각은 별도 언급이 없으면 2026년 12월 한국 시각이다. 각 예는 독립적인 시점이다. |
+
+PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id가 있어도 자식의 센터·소유자까지 대조하는 FK에는 해당 조합의 일반 U를 둔다. 부분 U는 FK 대상으로 쓰지 않는다. 자식 쪽 추가 인덱스는 실제 조회와 삭제 비용을 보고 선정한다. 다른 행의 상태·합계·현재 시각은 CHECK나 시간에 따라 바뀌는 부분 인덱스로 검사하지 않는다. [PostgreSQL 제약과 NULL](https://www.postgresql.org/docs/current/ddl-constraints.html) · [부분 인덱스](https://www.postgresql.org/docs/current/indexes-partial.html)
+
+**시간** · 날짜는 Asia/Seoul, 수업일은 `(starts_at AT TIME ZONE 'Asia/Seoul')::date`다. 일·월 검색은 한국 자정부터 다음 경계 미만, 기간·홀딩은 양 끝 날짜 포함이다. 아래 t는 최초 접수 시각, ‘기록 시각’은 실제 저장 시각이다. 업무 판정과 이력 순서에 created_at만 쓰지 않는다. 시각을 줄여 적은 예도 실제 열에는 시간대가 있는 값을 쓴다.
+
+**권한과 수명** · 각 절의 회원은 유효한 본인 세션과 가입 완료, ‘등록’은 해당 센터 active까지 요구한다. 관리자는 해당 센터의 유효 권한이 필요하다. 명시하지 않은 접근은 거절한다. 시스템은 적힌 함수·작업 범위에서만 읽고 쓴다. 인증되지 않은 변경은 받지 않으며 회원 id와 관리자 권한은 세션에서 구한다. 관리자가 지정할 수 있는 것은 대리 처리 대상이다. ‘센터 보존’은 연결 해제·탈퇴에도 유지하며 별도 파기 정책 확정 전 일반 삭제를 제공하지 않는다는 뜻이다. 회원·관리자의 변경은 모두 함수 경유다.
+
+<a id="auth"></a>
+
+## Supabase 관리 객체와 진입점
+
+- `auth.users` 한 행은 로그인 계정이다. `id uuid` PK만 FK 대상으로 사용한다. 인증된 phone과 확인 상태, 이메일·변경 중 이메일, 로그인 수단·MFA 유무, 운영자가 설정한 app_metadata 표시, confirmation_sent_at·last_sign_in_at은 private에서 필요한 만큼만 대조한다. 가입 중·관리자 전용 계정은 회원이 없어도 된다. Auth의 계정·인증 수단·세션 생성과 삭제, 내부 열·인덱스는 Supabase 소관이다. [관리 스키마 참조 경계](https://supabase.com/docs/guides/auth/managing-user-data)
+- `auth.sessions` 한 행은 로그인 세션이다. JWT의 `session_id`와 세션 id, sub와 세션 user_id를 함께 확인한다. 예를 들어 U1의 S1이 삭제되면 서명 유효 기간이 남아도 조회·변경·푸시를 막는다. 세션에 FK를 걸지 않는다. 제한·정지를 도입하면 별도 조건도 확인한다. [세션과 로그아웃](https://supabase.com/docs/guides/auth/sessions)
+- Data API에는 api만 노출한다. 전 표 RLS 기본 거절, PUBLIC·anon·authenticated의 불필요한 권한과 소유자별 기본 함수 실행 권한을 회수한다. 공개 읽기는 28과 `is_registered`뿐이다. invoker 조회는 허용 열과 RLS를 함께 사용한다. 집계·변경은 비노출 private 진입점 자체에서 재검사한다. definer는 전용 소유자, 빈 search_path, 스키마를 명시한 객체명을 쓴다. 소유자의 RLS 우회 여부와 재귀를 시험한다. 앱에 core 실행·직접 쓰기·관리 키를 주지 않는다. [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)
+- Spring Boot는 조회부터 전환한다. JWT 서명·발급자·대상·만료 검증 후 서버 전용 역할로 매 호출마다 계정과 세션을 전달하고 DB가 다시 확인한다. JDBC 풀에 이전 주체를 남기지 않는다. RPC와 HTTP는 동일한 요청 키·업무 함수·응답을 사용한다. 이중 쓰기를 피하고 복귀 때도 같은 키를 유지한다.
+
+<a id="order"></a>
+
+## 접수와 실행 순서
+
+[03 6장](03-database-design.md#6-동시에-들어오는-요청)의 **검증 전 후보**다. 예약·수강권·정원·연결에 영향을 주는 변경과 마감 작업은 모두 26을 거친다. 읽기와 단순 개인 설정에는 센터 쓰기 잠금을 요구하지 않는다.
+
+1. 접수 트랜잭션 첫 동작으로 `clock_timestamp()`를 읽는다. 세션 확인·업무 잠금 전이며 HTTP 도착이나 트랜잭션 시작 시각으로 대체하지 않는다. 한 거래 한 건이다. DB 시계가 t를 지난 후 자기 PID를 제외한 진행 중 가상 ID 배타 잠금 보유자 전체를 관찰한다. 행 쓰기 전 멈춘 거래도 대상이다. 준비된 거래로 넘기지 않는다. 서로 기다리지 않고 26에 저장·커밋한다. 접수 성공은 업무 성공이 아니다.
+2. 별도 실행 거래에서 관찰 대상 중 아직 보유 중인 것이 있으면 행 잠금 없이 미룬다. 관찰 실패·순서 불명도 실행을 중단한다. 해소 뒤 READ COMMITTED 새 문장으로 같은 센터, 같은 요청 키, 전체 탈퇴 장벽의 선행 건을 확인한다. 탈퇴는 모든 앞선 건을 기다린다. 맨 앞 후보만 FOR UPDATE 후 새 문장으로 존재·선두를 재확인한다. 건너뛰지 않는다.
+3. 호출자·세션·대상 재확인 → 25 요청 키 확보 → 필요한 회원 행 → 센터 행 순이다. 신청·승인·연결 변경은 대상 회원부터, 탈퇴는 회원 잠금 후 목록을 구해 센터 UUID 오름차순으로 잠근다. 회원과 센터는 FOR NO KEY UPDATE를 쓰며 센터 잠금 뒤 회원 잠금을 새로 요구하지 않는다. VOLATILE 함수의 다음 SQL 문으로 권한·현재 상태·인원·잔여를 다시 읽는다.
+4. t 기준 취소 마감된 대기를 먼저 종료한다. 선행 변경과 승격을 끝내기 전에 마감 작업이나 후속 요청이 이를 처리할 수 없다. 업무 변경·이력·알림·발송 대기·결과 저장·접수 제거는 한 번에 커밋한다. 최종 거절은 업무 효과 없이 결과를 남긴다. 일시 오류는 실행 전체를 롤백하고 pg_cron이 같은 접수를 이어받는다. 접수 자체의 확정 롤백만 새 도착으로 처리한다. 외부 발송과 Auth 삭제는 커밋 후다.
+
+[시계 함수](https://www.postgresql.org/docs/current/functions-datetime.html) · [행 잠금](https://www.postgresql.org/docs/current/explicit-locking.html) · [격리 수준](https://www.postgresql.org/docs/current/transaction-iso.html) · [함수별 스냅샷](https://www.postgresql.org/docs/current/xfunc-volatility.html)
+
+## 가입과 권한
+
+<a id="s1"></a>
+
+### 01. members · 서비스 회원
+
+가입을 마친 한 사람의 현재 프로필이다. 계정 ID와 독립된 id로 번호 변경을 견딘다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `auth_user_id` | `uuid` | 인증 계정 |
+| `phone` | `text` | Auth에서 확인한 정규화 번호 |
+| `name` | `text` | 회원 입력 실명 |
+| `birth_date` | `date` | 회원 입력 생년월일 |
+| `gender` | `text` | 회원 선택 male / female |
+| `push_enabled` | `boolean` | 전체 푸시, 기본 true |
+
+- **DB** · F(auth_user_id) → auth.users. U(auth_user_id), U(phone). 번호는 `^8210[0-9]{8}$`, 이름은 공백 제거 후 비어 있지 않아야 한다.
+- **조회** · 두 U로 signup_status의 계정 확인과 is_registered의 번호 존재 확인을 처리한다.
+- **처리** · complete_signup은 계정 단위로 27과 직렬화한다. 최근 SMS 인증·확정 번호·다른 인증 수단 및 관리자 표시·권한의 부재·만 14세 이상·현행 필수 동의를 확인하고 03과 함께 생성한다. 재시도는 덮어쓰지 않는다. update_profile도 연령을 검사한다. 확정 번호 변경 트리거만 phone을 동기화하며 회원 없는 계정은 건너뛴다. 회원은 본인만, 관리자는 신청 대기·등록 중인 대상의 이름·번호·생일·성별만 본다. 탈퇴 정리 후 삭제한다.
+- **예** · N1, U1, 821000000001, 한가람, 2000-05-10, female, true.
+
+<a id="s2"></a>
+
+### 02. terms · 약관 원문 버전
+
+약관 종류별 한 버전이다. 원문 변경은 새 행으로 남긴다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `kind` | `text` | 운영자 분류 service / privacy / center_share |
+| `version` | `text` | 운영자 버전 표기 |
+| `document_url` | `text` | 변경되지 않는 공개 원문 주소 |
+| `effective_at` | `timestamptz` | 운영자가 지정한 적용 시각 |
+| `is_required` | `boolean` | 해당 절차에서 필수인지 운영자가 지정 |
+
+- **DB** · U(kind,version), U(kind,effective_at). 버전과 주소는 공백 불가.
+- **조회** · 두 번째 U를 역방향으로 읽어 종류별 적용 시각 이하 최신 한 건을 구한다.
+- **처리** · 운영자가 게시하고 회원·가입자는 공개 웹 원문을 본다. 센터 관리자에게 편집 권한이 없다. 가입·신청 때 종류별 현행 버전을 다시 확인한다. 이용약관·개인정보 수집은 가입, center_share는 센터별 신청에 필수다. 동의가 참조하는 원문을 보존한다.
+- **예** · D1, service, v1, https://example.org/terms/v1, 01일 00시, true.
+
+<a id="s3"></a>
+
+### 03. term_acceptances · 가입 동의
+
+가입 시 한 회원이 한 버전에 동의한 기록이다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `subject_id` | `uuid` | 완료 함수가 복사한 회원 id, FK 없음 |
+| `term_id` | `uuid` | 확인한 가입 약관 |
+| `accepted_at` | `timestamptz` | 서버가 동의를 접수한 때 |
+
+- **DB** · F(term_id) → terms, U(subject_id,term_id).
+- **조회** · U로 회원별 버전과 재시도 중복을 확인한다.
+- **처리** · complete_signup이 01과 원자적으로 기록한다. 회원은 자기 동의 제출만, 관리자는 접근 불가다. 시스템은 가입용 종류를 대조한다. 센터 신청 삭제·탈퇴와 분리해 정책에 따라 파기한다.
+- **예** · N1, D1, 02일 09시.
+
+<a id="s4"></a>
+
+### 04. center_admins · 센터 관리 권한
+
+한 계정에 부여한 한 센터의 권한 한 기간이다. 재부여는 새 행이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id` | `uuid` | 운영자가 고른 센터 |
+| `auth_user_id` | `uuid?` | 운영자가 연결한 계정, 삭제 전에 해제 |
+| `granted_at` | `timestamptz` | 서버 부여 시각 |
+| `revoked_at` | `timestamptz?` | 서버 회수 시각 |
+
+- **DB** · U(C,id), F(auth_user_id) → auth.users. U(C,auth_user_id) WHERE revoked_at IS NULL. 유효하면 계정 필수, 회수 시각 ≥ 부여 시각.
+- **조회** · 유효 U로 센터 권한 확인, (auth_user_id)로 계정 정리 전 모든 매핑을 찾는다.
+- **처리** · 운영자 전용 부여·회수 작업이 관리한다. 회원 접근 불가, 관리자는 본인 유효 센터만 확인한다. 계정 삭제 전 회수와 FK 해제를 함께 수행한다. 과거 처리자 id는 센터 보존한다.
+- **예** · A1, C1, U2, 01일 09시, NULL.
+
+## 센터 연결
+
+<a id="s5"></a>
+
+### 05. centers · 센터
+
+검색 결과와 센터 단위 쓰기 잠금의 기준 한 곳이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `name` | `text` | 센터명 |
+| `address` | `text` | 위치 |
+| `phone` | `text` | 문의용 번호 |
+| `opening_hours` | `text` | 운영 시간 안내 |
+| `description` | `text` | 소개 |
+
+- **DB** · 이름 공백 불가, 이름 중복 허용. 추가 FK·U 없음.
+- **조회** · 센터가 적을 때 이름 부분 일치는 순차 검색하고 (name,id) 순으로 정렬한다. 실행 계획 확인 후 검색 인덱스를 검토한다.
+- **처리** · 모든 열을 운영자 시드로 입력하고 기본 정보 변경도 운영 경로로 제한한다. 11과 함께 개설한다. search_centers에서 회원에게 기본 정보를 공개하고 관리자는 소속 센터 운영에 사용한다. 이력 부모로 센터 보존한다.
+- **예** · C1, 새봄, 예시로 1, 02-000-0000, 평일 09~21시, 소그룹 운동.
+
+<a id="s6"></a>
+
+### 06. join_requests · 등록 신청
+
+회원이 한 센터에 낸 신청 한 번이다. 현재 카드와 승인 근거를 구분한다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id` | `uuid` | 신청 대상 |
+| `member_id` | `uuid?` | 본인 회원, 탈퇴 시 해제 |
+| `status` | `text` | 기본 pending, 관리자 처리로 approved / rejected |
+| `resolved_at` | `timestamptz?` | 처리 함수가 기록한 결정 시각 |
+| `admin_id` | `uuid?` | 결정한 관리자 |
+| `rejection_card_ended_at` | `timestamptz?` | 재신청 성립 시 서버가 기록한 표시 종료 |
+
+- **DB** · U(C,id), F(member_id) → members ON DELETE SET NULL. pending은 회원 필수·결정 시각과 A 없음, 나머지는 시각과 A 모두 필수. 표시 종료는 rejected에서만 가능하고 결정 이후(같은 시각 포함)다. U(C,member_id) WHERE status=pending, 별도 U(C,member_id) WHERE status=rejected AND rejection_card_ended_at IS NULL AND member_id IS NOT NULL.
+- **조회** · (C,status,created_at)로 관리자 대기열, (member_id,C)로 본인 카드와 탈퇴 대상 조회.
+- **처리** · request_join은 등록 중이면 거절한다. 기존 표시 거절을 종료하고 새 행과 07을 함께 쓴다. 실패하면 전부 복원한다. approve_join·reject_join은 pending 조건으로 한 번만 처리한다. 관리자는 대기 동안만 신청자 프로필을 본다. 회원은 cancel_join으로 본인의 pending 신청만, delete_rejected_join으로 본인의 표시 중인 거절 신청(`status = rejected AND rejection_card_ended_at IS NULL`)만 즉시 삭제한다. 탈퇴도 대기 건을 먼저 삭제한다. 승인 및 종료된 거절은 보존하며 후속 신청 삭제로 과거 카드를 되살리지 않는다.
+- **예** · J1, C1, N1, approved, 03일 10시, A1, NULL.
+
+<a id="s7"></a>
+
+### 07. center_consents · 센터 제공 동의
+
+신청 한 건에 대응하는 정보 제공 동의 한 건이다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `request_id` | `uuid` | 신청 함수가 만든 신청 id |
+| `center_id` | `uuid` | 신청 센터 |
+| `subject_id` | `uuid` | 신청 회원 id 사본, FK 없음 |
+| `term_id` | `uuid` | 동의한 제공 문구 |
+| `accepted_at` | `timestamptz` | 서버 접수 시각 |
+
+- **DB** · PK(request_id), F(C,request_id) → join_requests ON DELETE CASCADE, F(term_id) → terms.
+- **조회** · 신청 id인 PK로 동의를 한 번에 찾는다. 별도 회원 역검색을 두지 않는다.
+- **처리** · request_join이 동일 신청자·센터와 최신 center_share를 검사하고 두 행의 동시 생성을 강제한다. 회원은 제출, 관리자는 해당 신청 처리에 필요한 동의 여부만 확인한다. 신청을 지우면 동의도 즉시 사라지며 별도 증빙을 남기지 않는다. 승인분은 센터 보존한다.
+- **예** · J1, C1, N1, D3, 02일 10시.
+
+<a id="s8"></a>
+
+### 08. center_members · 센터 회원
+
+센터가 관리하는 한 사람의 지속적인 이용 기록이다. 재승인해도 같은 id를 쓴다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id` | `uuid` | 승인 센터 |
+| `member_id` | `uuid?` | 연결된 회원 |
+| `status` | `text` | 승인·해제·탈퇴 함수의 active / disconnected / withdrawn |
+| `approved_at` | `timestamptz` | 최근 승인 시각 |
+| `sort_order` | `integer?` | 시스템이 배정한 계정 내 표시 순서 |
+| `disconnected_at` | `timestamptz?` | 연결 해제 시각 |
+| `withdrawn_at` | `timestamptz?` | 탈퇴 시각 |
+
+- **DB** · U(C,id), F(member_id) → members. U(C,member_id) WHERE member_id IS NOT NULL. active는 회원·양의 순서 필수, 종료 시각 둘 다 없음. disconnected는 회원·해제 시각만, withdrawn은 탈퇴 시각 필수·회원과 순서 없음, 이전 해제 시각 유지 가능.
+- **조회** · (member_id,status,sort_order)로 list_my_centers와 첫 센터를 찾는다.
+- **처리** · approve_join이 10과 함께 생성 또는 재활성화한다. 새 승인은 맨 뒤로, 종료 시각은 초기화한다. reorder_centers는 회원 잠금 아래 본인 active 전체의 중복 없는 순열만 반영한다. 회원은 자신의 등록 목록과 preview_disconnect·disconnect_center, 관리자는 소속 기록과 admin_disconnect만 허용한다. 해제·탈퇴는 아래 정리 절차를 따른다. 센터 보존한다.
+- **예** · M1, C1, N1, active, 03일 10시, 1.
+
+<a id="s9"></a>
+
+### 09. member_snapshots · 종료 시점 사본
+
+센터 회원과 계정의 연결이 끝날 때 복사한 프로필 한 벌이다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `center_member_id` | `uuid` | 종료 함수가 확인한 소속과 대상 |
+| `name`, `phone` | `text` | 당시 실명과 확정 번호 |
+| `birth_date` | `date` | 당시 생년월일 |
+| `gender` | `text` | 당시 male / female |
+| `captured_at` | `timestamptz` | 서버 복사 시각 |
+| `reason` | `text` | 종료 함수의 disconnect / withdrawal |
+| `snapshot_no` | `bigint` | 해당 센터 회원 안에서 부여한 증가 번호 |
+
+- **DB** · F(C,M) → center_members, U(C,M,id), U(M,snapshot_no), snapshot_no 양수, 이름·전화 형식은 01과 같다.
+- **조회** · U(M,snapshot_no)를 역순으로 읽어 각 M의 최신 사본부터 정한 다음 번호를 비교한다. 03의 captured_at 후보 대신 잠금 내 순번으로 동률·시계 역행을 피한다.
+- **처리** · 활성 연결 종료 때만 추가한다. 이미 끊긴 회원의 탈퇴에는 추가하지 않는다. 회원은 열람 불가, 관리자는 끊김·탈퇴의 최신 정보와 list_link_candidates 범위만 본다. 시스템이 이전 사본을 인계 근거로 센터 보존한다.
+- **예** · S9, C1, M1, 한가람, 821000000001, 2000-05-10, female, 10일 09시, disconnect, 1.
+
+<a id="s10"></a>
+
+### 10. membership_links · 승인 이력
+
+한 승인 신청을 어느 센터 회원에게 누가 연결했는지 남긴다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `request_id` | `uuid` | 승인 센터와 신청 |
+| `center_member_id`, `admin_id` | `uuid` | 연결 대상과 승인자 |
+| `mode` | `text` | 승인 함수의 new / reconnect / restore |
+| `previous_snapshot_id` | `uuid?` | 직전 사본 |
+| `linked_at` | `timestamptz` | 서버 승인 시각 |
+
+- **DB** · U(request_id), F(C,request_id) → join_requests, F(C,M) → center_members, F(C,M,previous_snapshot_id) → member_snapshots(C,M,id). new일 때만 사본 없음.
+- **조회** · (M,linked_at DESC)로 재승인 내역을 찾는다.
+- **처리** · approve_join은 신청이 approved인지, 신청의 결정 관리자와 승인 이력의 관리자가 같은지, 신청 회원과 승인 당시 M에 연결한 회원이 같은지 확인한다. 이후 인계로 연결 회원이 바뀌어도 과거 승인은 당시 연결을 기준으로 한다. 같은 계정의 끊긴 M이 최우선이다. 없으면 같은 센터 탈퇴자의 최신 사본 중 번호 일치 후보와 공백 제외 이름·생일 일치 여부를 관리자에게만 보인다. 후보가 없으면 새 M을 만든다. 후보가 있으면 신규 또는 한 건 인계를 명시적으로 재확인한다. 잠금 후 번호·후보·상태·사본이 바뀌면 선택을 다시 받는다. 신청 승인·연결·이력·알림을 함께 확정한다. 거절도 결정과 알림을 함께 쓰고 신청 프로필 접근을 즉시 닫는다. 회원에게 후보나 이력을 공개하지 않는다. 센터 보존한다.
+- **예** · C1, J2, M1, A1, reconnect, S9, 12일 09시.
+
+## 수업
+
+<a id="s11"></a>
+
+### 11. center_settings · 센터 기본값
+
+한 센터의 회차 생성용 설정 한 벌이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id` | `uuid` | 개설 센터 |
+| `open_before_min`, `book_before_min` | `integer` | 시작 전 오픈·예약 마감 분 |
+| `cancel_before_min`, `remind_before_min` | `integer` | 시작 전 취소 마감·알림 분 |
+| `wait_capacity` | `integer` | 기본 대기 정원 |
+
+- **DB** · PK(center_id), 모든 수치 ≥ 0, open_before_min > book_before_min.
+- **조회** · 센터 PK로 한 행을 읽는다.
+- **처리** · 운영자가 센터와 동시 생성하고 관리자가 update_center_settings로 수치를 지정한다. 시스템은 신규 회차에만 복사한다. 회원은 회차의 적용값만 본다. 센터와 함께 유지한다.
+- **예** · C1, 10080, 60, 180, 120, 5.
+
+<a id="s12"></a>
+
+### 12. class_types · 수업 종류
+
+센터가 분류한 수업 유형 하나다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id` | `uuid` | 관리자 소속 |
+| `name` | `text` | 관리자 입력 명칭 |
+
+- **DB** · U(C,id), 이름 공백 불가.
+- **조회** · U의 C 선두로 센터별 목록을 읽는다.
+- **처리** · create_class_type으로 관리자가 생성하고 시스템은 13·15 양쪽에서 같은 id를 대조한다. 등록 회원은 관련 종류를 본다. 표시 이름으로 합치지 않고 센터 보존한다.
+- **예** · K1, C1, 매트.
+
+<a id="s13"></a>
+
+### 13. classes · 수업 회차
+
+한 번 열리는 수업이다. 센터 기본값이 바뀌어도 기존 회차의 시각은 독립적이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `class_type_id` | `uuid` | 관리자 소속과 선택 종류 |
+| `title`, `description`, `instructor_name` | `text` | 관리자 입력 제목·설명·강사명 |
+| `starts_at`, `ends_at` | `timestamptz` | 관리자 지정 시작·종료 |
+| `capacity` | `integer` | 관리자 지정 정원 |
+| `wait_capacity` | `integer` | 설정 복사 또는 관리자 지정 대기 정원 |
+| `opens_at`, `booking_closes_at` | `timestamptz` | 설정에서 계산한 예약 오픈·마감 |
+| `cancel_closes_at`, `remind_at` | `timestamptz` | 설정에서 계산한 취소 마감·알림 |
+| `is_visible` | `boolean` | 관리자 지정 노출 여부 |
+| `cancelled_at` | `timestamptz?` | 폐강 함수의 처리 시각 |
+
+- **DB** · U(C,id), F(C,class_type_id) → class_types. capacity > 0, wait_capacity ≥ 0. opens_at < booking_closes_at ≤ starts_at < ends_at, cancel_closes_at과 remind_at 각각 ≤ starts_at.
+- **조회** · (C,starts_at,id)로 일·월 범위와 일괄 순서를 읽는다. (cancel_closes_at), (remind_at)는 각각 WHERE cancelled_at IS NULL로 종료·알림 작업 범위를 좁힌다.
+- **처리** · 관리자 create_class는 시작에서 설정 분을 뺀다. update_class는 시작 이동분을 네 시각에 반영한다. 유효 예약·대기가 있으면 시간·종류·네 시각·미노출 전환을 막고 제목·설명·강사는 허용한다. change_capacity는 감소 시 각 현재 인원 이상을 요구하고 정원 증가 시 승격한다. cancel_class는 종료 전 한 번만 폐강한다. list_classes는 등록 회원에게 노출 회차만 폐강 표시까지 제공한다. 센터 보존한다.
+- **예** · L1, C1, K1, 기초, 호흡 연습, 김예시, 20일 19~20시, 12명, 대기 5명, 13일 19시 오픈, 20일 18시 예약 마감·16시 취소 마감·17시 알림, true.
+
+## 수강권과 예약
+
+<a id="s14"></a>
+
+### 14. passes · 발급 수강권
+
+센터 회원에게 발급한 한 장이다. 현재 값은 읽기에 쓰고 19의 증감 합으로 검산한다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `center_member_id` | `uuid` | 발급 센터와 소유자 |
+| `issued_by` | `uuid` | 발급 관리자 |
+| `name`, `kind` | `text` | 관리자 입력 명칭과 count / unlimited |
+| `starts_on`, `ends_on` | `date` | 관리자 지정 유효기간 |
+| `revoked_at` | `timestamptz?` | 회수 처리 시각 |
+| `total_uses`, `remaining_uses` | `integer?` | 횟수제 전체·잔여 |
+| `cancel_limit`, `cancels_left` | `integer?` | 직접 취소 한도·잔여 |
+| `hold_days_limit`, `hold_days_left` | `integer` | 홀딩 일수 한도·잔여 |
+| `hold_count_limit`, `holds_left` | `integer` | 홀딩 횟수 한도·잔여 |
+| `exhausted_on` | `date?` | 횟수제 잔여가 0이고 예정 예약이 없을 때의 소진일(한국 날짜) |
+| `limit_unit` | `text?` | P1 기간제 제한 단위 |
+| `limit_count` | `integer?` | P1 단위당 허용 횟수 |
+
+- **DB** · F(C,M) → center_members, U(C,id), U(C,M,id). starts_on ≤ ends_on. count는 전체·잔여 필수, unlimited는 둘 다 없음. 취소는 쌍으로 비면 무제한이다. 존재하는 모든 쌍은 0 ≤ 잔여 ≤ 전체 또는 한도다. 소진일이 있으면 count이고 잔여 0이다. P0 제한 단위·횟수는 둘 다 NULL로 강제한다.
+- **조회** · (M,ends_on)로 본인 카드, (ends_on) WHERE revoked_at IS NULL로 만료 예고 대상을 찾는다.
+- **처리** · 관리자 issue_pass가 한도를 주고 잔여를 같은 값으로 초기화해 15·19와 함께 생성한다. 발급 시에도 아래 소진일 규칙을 적용한다. change_pass_end·adjust_uses·revoke_pass는 아래 절차를 거친다. 시작일·허용 종류·홀딩 및 취소 한도 변경은 회수 후 재발급한다. 관리자 이력은 센터 보존한다. 등록 회원은 list_passes·get_class_options로 본인 것만 본다. 회수권은 지난 상세의 이름만 허용한다.
+- **예** · P1, C1, M1, A1, 매트 10회, count, 01~31일, 전체/잔여 10/9, 취소 3/3, 홀딩 10/10일·2/2회.
+
+<a id="s15"></a>
+
+### 15. pass_class_types · 허용 수업 종류
+
+수강권 한 장에 허용한 종류 하나다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id` | `uuid` | 발급 센터 |
+| `pass_id`, `class_type_id` | `uuid` | 발급 함수가 연결한 수강권과 종류 |
+
+- **DB** · PK(pass_id,class_type_id), F(C,pass_id) → passes, F(C,class_type_id) → class_types.
+- **조회** · PK 선두로 권별 목록, 전체 키로 예약 가능 여부를 확인한다.
+- **처리** · issue_pass가 관리자 선택을 최소 한 건 저장한다. 등록 회원은 본인 허용 목록만, 관리자는 소속 발급 내역을 본다. 시스템은 대리·승격도 검사한다. 발급 뒤 개별 변경 없이 센터 보존한다.
+- **예** · C1, P1, K1.
+
+<a id="s16"></a>
+
+### 16. pass_holds · 홀딩
+
+수강권을 쉬기로 한 한 번의 신청과 실제 적용 구간이다. 사유는 받지 않는다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `pass_id` | `uuid` | 회원이 선택한 소속 수강권 |
+| `starts_on`, `requested_end` | `date` | 회원 신청 시작·종료 |
+| `effective_end` | `date` | 신청 종료로 초기화, 조기 종료 시 변경 |
+| `cancelled_at`, `ended_early_at` | `timestamptz?` | 취소 또는 조기 종료 처리 시각 |
+| `ended_by` | `text?` | 종료 처리자 member / admin / system |
+| `admin_id` | `uuid?` | 관리자 처리 시 해당 권한 |
+
+- **DB** · F(C,pass_id) → passes, U(C,pass_id,id). starts_on ≤ effective_end ≤ requested_end. 두 처리 시각은 최대 하나, 하나가 있을 때만 ended_by 필수다. admin이면 A 필수, 그 외에는 A가 NULL이다. 조기 종료 외에는 effective_end=requested_end다.
+- **조회** · (pass_id,effective_end) WHERE cancelled_at IS NULL로 수업일 포함 여부와 예정·진행 홀딩을 조회한다. 조기 종료 당일도 starts_on부터 effective_end까지의 이용 제한에 포함한다. 취소 포함 이력은 19와 대조한다.
+- **처리** · 등록 회원은 본인의 홀딩 내역을 본다. create_hold·cancel_hold·end_hold는 센터 잠금 후 변경 직전에 등록 상태·소유권·미회수(`revoked_at IS NULL`)를 다시 확인한다. 관리자는 소속 조회와 admin_cancel_hold를 사용한다. 시스템은 14·19와 함께 아래 한도·기간 계산을 적용한다. 취소도 지우지 않고 과거 대리 예약에는 취소되지 않은 당시 구간을 적용한다. 센터 보존한다.
+- **예** · H1, C1, P1, 10~14일 신청, 12일 실제 종료, 12일 11시 조기 종료, member.
+
+<a id="s17"></a>
+
+### 17. bookings · 예약과 대기
+
+센터 회원의 한 회차 참여 시도 한 번이다. 승격은 같은 행, 취소 후 신청은 새 행이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `center_member_id` | `uuid` | 검증한 소속과 대상 |
+| `class_id`, `pass_id` | `uuid` | 신청 회차와 선택 수강권 |
+| `status` | `text` | 처리 함수가 정한 waiting / confirmed / cancelled / expired |
+| `wait_no` | `bigint?` | 잠금 안에서 발급하는 회차별 증가 순번 |
+| `waited_at` | `timestamptz?` | 대기 접수 t |
+| `confirmed_at` | `timestamptz?` | 확정 처리 시각 |
+| `confirmed_via` | `text?` | 확정 경로 member / automatic / admin |
+| `closed_at` | `timestamptz?` | 취소·종료 시각 |
+| `close_reason` | `text?` | 처리 함수의 종료 원인 |
+| `attendance` | `text?` | 관리자 판정 present / absent |
+| `checked_at` | `timestamptz?` | 출석 확인 시각 |
+| `checked_by` | `uuid?` | 확인 관리자 |
+
+- **DB** · F(C,class_id) → classes, F(C,M,pass_id) → passes(C,M,id)로 M까지 확인한다. U(C,M,id), U(C,pass_id,id)는 18·19용이다. U(M,class_id) WHERE status IN (waiting,confirmed), U(class_id,wait_no) WHERE wait_no IS NOT NULL. 아래 상태표를 강제한다.
+- **조회** · (class_id,status,wait_no)로 인원·후보, (M,status,class_id)로 내 일정·충돌, (pass_id,status,class_id)로 홀딩·회수를 찾는다. 순번 U는 종료된 행까지 번호 재사용을 막는다.
+- **처리** · 등록 회원의 book_class·join_waitlist·cancel_booking·cancel_wait 및 get_calendar·list_my_bookings는 본인만 허용한다. 타인은 숫자 집계만 제공한다. 관리자는 admin_book·admin_cancel_booking·admin_cancel_wait·set_attendance를 쓴다. 시스템은 조건부 전이와 18 기록을 묶는다. 마감 후 대기를 종료한 뒤 대리로 새로 예약하면 새 행이다. 센터 보존한다.
+- **예** · B1, C1, M1, L1, P1, confirmed, 2번, 15일 09시 대기, 16일 10시 automatic.
+
+대기 쌍(wait_no·waited_at), 확정 쌍(confirmed_at·confirmed_via), 종료 쌍(closed_at·close_reason), 출석 묶음(attendance·checked_at·checked_by)은 각각 모두 존재하거나 모두 비어야 한다. 순번은 양수다. automatic은 대기 필수, member 확정은 대기 없음, admin은 둘 다 가능하다.
+
+| 상태 | 대기 | 확정 | 종료 | 출석 |
+|---|---|---|---|---|
+| waiting | 필수 | 없음 | 없음 | 없음 |
+| confirmed | 승격이면 보존 | 필수 | 없음 | 선택 |
+| cancelled | 원래 값 유지 | 원래 값 유지, 미확정이면 대기 필수 | 필수 | 확정된 적이 있을 때만 과거 값 허용 |
+| expired | 필수 | 없음 | 필수 | 없음 |
+
+종료 코드는 `member_cancel / admin_cancel / class_cancel / disconnect / withdrawal / revoke / shorten / hold_cancel / deadline / ineligible`이다. deadline·ineligible은 expired 전용이다. 대기 직접·대리 취소는 cancelled, 마감·자격 상실 등 자동 대기 종료는 expired다. 폐강 시 확정 건은 cancelled다.
+
+<a id="s18"></a>
+
+### 18. booking_events · 예약 사건
+
+한 시도의 생성 또는 상태·출석 변경 한 건이다. 이전 값을 보존한다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `center_member_id`, `booking_id` | `uuid` | 변경한 예약에서 확인한 소속·주인·시도 |
+| `event_no` | `bigint` | 서버가 잠금 내 발급한 시도별 순번 |
+| `event_kind` | `text` | 서버 분류 create / promote / cancel / expire / attendance |
+| `from_status` | `text?` | 생성 전에는 없음 |
+| `to_status` | `text` | 변경 후 상태 |
+| `old_pass_id` | `uuid?` | 이전 수강권 |
+| `new_pass_id` | `uuid?` | 변경 후 수강권 |
+| `old_attendance`, `new_attendance` | `text?` | 변경 전·후 출석 |
+| `actor_kind` | `text` | 검증한 member / admin / system |
+| `admin_id` | `uuid?` | 처리 관리자 |
+| `reason_code`, `note` | `text?` | 종료 코드·관리자 설명 |
+
+- **DB** · F(C,M,booking_id) → bookings(C,M,id), F(C,M,old_pass_id) → passes(C,M,id), F(C,M,new_pass_id) → passes(C,M,id). U(booking_id,event_no), 순번 양수. admin과 A 존재는 동치다. 상태·출석 코드는 17과 같다. 아래 전이별 필수값을 검사한다.
+- **조회** · U로 시도별 최초부터 최종 사건을 재생한다.
+- **처리** · 17 변경 함수가 빠짐없이 추가한다. 실제 이전 상태·수강권·출석과 대조한다. 관리자만 소속 처리 이력을 확인하고 등록 회원은 본인 일정·출석 결과만 본다. 시작 후 confirmed에만 출석과 정정을 허용한다. 지난 수업 관리자 취소는 설명 필수다. 취소 후 출석 집계에서 제외해도 사건은 센터 보존한다.
+- **예** · C1, M1, B1, 2, promote, waiting → confirmed, P1 → P1, system.
+
+- create는 from_status·old_pass_id 없이 waiting 또는 confirmed로 시작한다. 이후 두 열은 필수다. new_pass_id는 생성·승격에 필수, 그 밖에는 NULL로 두고 이전 권을 유지한다. 변경은 관리자 승격만 가능하다.
+- promote는 waiting → confirmed, cancel은 waiting 또는 confirmed → cancelled, expire는 waiting → expired다. cancel·expire에만 17의 종료 코드가 필수다. attendance는 confirmed → confirmed이며 admin·새 출석이 필수다. 출석 사건 외에는 두 출석 열을 비운다.
+
+<a id="s19"></a>
+
+### 19. pass_ledger · 수강권 변동 원장
+
+발급부터 한 장에 발생한 한 번의 증감 또는 조건 변경이다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `pass_id` | `uuid` | 처리한 소속 수강권 |
+| `booking_id`, `hold_id` | `uuid?` | 원인이 된 예약 또는 홀딩 |
+| `entry_no` | `bigint` | 수강권별 서버 발급 순번 |
+| `kind` | `text` | 처리 종류, 아래 표 |
+| `total_delta`, `uses_delta` | `integer` | 전체·잔여 횟수 증감 |
+| `cancels_delta` | `integer` | 취소 잔여 증감 |
+| `hold_days_delta`, `holds_delta` | `integer` | 홀딩 잔여 일수·횟수 증감 |
+| `old_end`, `new_end` | `date?` | 변경 전·후 종료일 |
+| `actor_kind` | `text` | 검증한 member / admin / system |
+| `admin_id` | `uuid?` | 처리 관리자 |
+| `reason_code` | `text` | 시스템이 정한 원인 코드 |
+| `note` | `text?` | 관리자 설명 |
+
+- **DB** · F(C,pass_id) → passes, F(C,pass_id,booking_id) → bookings(C,pass_id,id), F(C,pass_id,hold_id) → pass_holds(C,pass_id,id). U(pass_id,entry_no), 순번 양수. U(booking_id,kind) WHERE kind IN (debit,refund,cancel_use), U(pass_id) WHERE kind=issue. admin이면 A 필수, 그 외에는 A가 NULL이다. 아래 원인과 증감 형식을 검사한다.
+- **조회** · 순번 U 역순으로 get_pass_history를 읽는다. 같은 거래의 동시각 변동도 정렬되므로 별도 created_at 후보를 생략한다.
+- **처리** · 14·16·17 변경 함수가 실제 전후 차를 계산하고 원장과 함께 확정한다. 복구 전 같은 권·예약의 차감 존재를 확인한다. 정정은 원본을 수정하지 않고 조정으로 추가한다. 관리자는 센터 내역, 등록 회원은 본인 사용·복구·센터 조정만 필요한 열로 본다. 센터 보존한다.
+- **예** · C1, P1, B1, 2, debit, 증감 (0,-1,0,0,0), system, promote.
+
+원장의 증감은 전체·잔여·취소·홀딩 일수·홀딩 횟수 순이다. 미적용 값은 0이다. reason_code는 kind 또는 17의 종료 코드·`promote` 중 실제 원인이다. 아래 지정된 원인 ID만 필수이고 다른 ID는 NULL이다. 종료일은 issue에서 new_end만, change_end와 홀딩에서 전후 한 쌍, 그 밖에는 둘 다 비운다.
+
+| kind | 원인 ID | DB 형식과 처리 시 대조 |
+|---|---|---|
+| issue | 없음 | 관리자, 최초 한도와 전체·잔여를 양수 또는 0으로 기록한다. 무제한 항목의 원장 증감은 0이다. 횟수제 0회 발급도 소진일을 계산한다. |
+| debit | booking_id | (0,-1,0,0,0), 횟수제 확정에만 쓴다. |
+| refund | booking_id | (0,+1,0 또는 -1,0,0), 한도가 있는 회원 직접 취소만 -1이다. |
+| cancel_use | booking_id | (0,0,-1,0,0), 기간제의 한도 있는 회원 직접 취소다. |
+| adjust | 없음 | 관리자·공백 아닌 note 필수, 전체와 잔여에 같은 0 아닌 증감, 나머지 0이다. |
+| hold / hold_cancel / hold_end | hold_id | 앞 세 값 0, 신청은 (-일수,-1), 취소는 (+전일수,+1), 조기 종료는 (미사용 일수,0)이다. |
+| change_end / revoke | 없음 | 관리자, 모든 증감 0이다. change_end는 전후 종료일을 남긴다. |
+
+### 기간과 잔여를 함께 갱신하는 절차
+
+1. 센터 쓰기 순서에 따라 잠근 뒤 회원의 홀딩 신청·취소·조기 종료 직전에 해당 센터 등록과 수강권 소유권, `revoked_at IS NULL`을 재검사한다. 하나라도 실패하면 홀딩·기간·한도·원장을 변경하지 않는다. 홀딩 신청은 연장 전 기간 안에서 오늘 이후(오늘 포함), 양 끝 포함 일수와 횟수 여유를 확인한다. 취소되지 않은 예정·진행 건이 하나라도 있거나 같은 권의 유효 예약·대기가 해당 날짜에 있으면 거절한다. 오늘 이미 시작한 예약도 포함한다.
+2. 신청은 일수만큼 종료일을 늘린다. 회원 취소는 시작 전에만 일수와 횟수를 모두 복구한다. 진행 중 조기 종료는 오늘까지 이용을 제한하고 미사용 일수만 복구한다. 취소·조기 종료·자동 정리는 `cancelled_at IS NULL AND ended_early_at IS NULL`인 건만 처리해 당일에도 중복 복구를 막는다. 복구 일수만 현재 종료일에서 빼서 별도 연장을 보존한다. 줄어든 범위에 예약·대기가 있으면 회원 변경 전부를 거절한다. 관리자 취소는 예정·진행 모두 전액 복구하고 범위 밖 건을 자동 정리한다.
+3. 회원 요청과 별도로 회수·단축 처리 중 시스템이 예정 홀딩 전부 취소, 진행 중은 오늘까지로 정리한다. 단축은 오늘·시작일 이상인 입력일을 최종값으로 쓴다. 이 경우 홀딩 원장의 전후 종료일을 동일하게 두고 change_end에만 변경을 반영해 이중 차감을 막는다. 회수는 모든 예정 건, 단축은 새 범위 밖 예정 건만 취소한다. 시작한 예약은 유지한다.
+4. 횟수제 확정은 remaining_uses > 0 조건으로 한 행 변경을 확인한다. 직접 취소는 한도가 있으면 양수일 때만 1을 쓴다. 대기·관리자·자동 취소는 한도를 쓰지 않는다. 만료·회수권도 원래 권에 복구하되 회수를 풀지 않는다. 대기·출석·결석은 원장을 만들지 않는다. 발급부터 다섯 증감의 합을 적용 가능한 현재 값과 각각 대조한다.
+5. 발급·예약·취소·횟수 조정 직후와 마지막 예정 예약 시작 때 `exhausted_on`을 계산한다. 횟수제 잔여가 0이고 미래 확정 예약이 없으면 마지막 예약 시작일과 0이 된 날 중 늦은 날을 소진일로 쓴다. 예약이 없으면 0이 된 날을 쓴다. 따라서 예정 예약 없이 전체·잔여 0회로 발급하면 발급일이 소진일이다. 작업이 늦어도 실행일로 미루지 않는다. 기간제이거나 미래 확정 예약이 있거나 잔여가 양수로 복구되면 소진일을 비운다. 만료 → 홀딩 중 → 시작 전 → 소진 → 사용 중 순으로 표시한다. 만료·소진 후 30일이 지난 카드는 숨기고 이력은 유지한다.
+
+### 예약 판정과 승격
+
+- 등록·노출·미폐강·동일 센터와 소유자·미회수·허용 종류·수업일 유효기간 및 홀딩 제외·횟수제 잔여를 확인한다. 시작 전 권도 수업일로 판단한다. 같은 M의 다른 유효 예약·대기에 `기존 시작 < 새 종료 AND 새 시작 < 기존 종료`이면 거절한다. 다른 센터와 맞닿은 구간은 허용한다. 승격 대상 자신의 행은 제외한다.
+- 회원 예약은 `opens_at ≤ t < booking_closes_at`에 빈자리 필요, 가득 차면 CLASS_FULL만 반환한다. 대기는 같은 구간이면서 취소 마감 전, 만석 이상·대기 여유가 필요하다. 센터 잠금 안에서 기존 최대 순번 다음 값을 배정한다. 현재 순위는 앞선 유효 대기 수 + 1이다. 조회는 마감된 미정리 행을 제외한다.
+- 관리자 대리는 오픈·마감·정원 제한만 면제한다. 끝난 수업도 당시 유효한 권이면 가능하다. 유효 대기가 있으면 같은 행에서 선택 권을 변경할 수 있다. 대기 취소는 waiting, 예약 취소는 confirmed 조건으로 **요청한 예약 id만** 갱신한다. 관리자는 마감·수업 종료 뒤에도 취소할 수 있다. 회원 예약 취소는 t가 취소 마감 전이어야 한다. 승격 뒤 대기 취소에는 상태 변경을 알린다. 직접 예약·대기 요청을 서로 자동 변환하지 않는다.
+- 폐강은 먼저 회차를 닫고 전원 복구·대기 종료 후 승격하지 않는다. 대량 변경은 최종 자격과 전체 정리 대상을 먼저 정한다. 대상 대기 종료 → 예약 취소·복구 → 빈자리가 난 회차별 한 번씩 `core.promote_waitlist` 순이다. **한 일괄 변경 안에서만 (starts_at,id) 오름차순**, 독립 요청은 접수 순서다.
+- 승격은 원인 요청의 t가 취소 마감 전이면 예약 마감 뒤에도 가능하다. 미폐강·정원 미만인 동안 wait_no 순으로 등록·권 소유·센터·종류·미회수·수업일 기간·홀딩·잔여를 다시 본다. 탈락자는 종료하고 다음 사람을 검사한다. 자격이 있으면 같은 행 확정·차감·이력·알림을 함께 쓴다. 좌석이 차면 뒤 순번은 건드리지 않는다.
+
+## 공지와 발송
+
+<a id="s20"></a>
+
+### 20. announcements · 공지
+
+한 센터에 게시한 글 하나다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `center_id`, `admin_id` | `uuid` | 작성 센터와 관리자 |
+| `title`, `body` | `text` | 작성자가 입력한 제목과 본문 |
+| `is_pinned` | `boolean` | 작성자가 정한 고정 여부 |
+| `published_at` | `timestamptz` | 서버 게시 시각 |
+
+- **DB** · U(C,id), 제목·본문 공백 불가.
+- **조회** · (C,is_pinned DESC,published_at DESC,id)로 고정 우선 최신순과 동률 페이징을 지원한다.
+- **처리** · 관리자 publish_announcement가 등록 회원 대상 알림과 함께 생성한다. list_announcements·get_announcement는 등록 센터와 해당 관리자에게만 제공한다. P0는 게시 후 수정·삭제 경로 없이 센터 보존한다.
+- **예** · G1, C1, A1, 휴관 안내, 25일은 쉽니다, true, 15일 12시.
+
+<a id="s21"></a>
+
+### 21. notifications · 개인 알림
+
+회원 한 명에게 생성한 한 사건의 앱 내 메시지다. 기기가 없어도 독립적으로 남는다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `member_id`, `center_id` | `uuid` | 수신 계정의 회원과 발생 센터 |
+| `kind` | `text` | 서버의 아래 12종 |
+| `event_key` | `text` | 시스템이 종류와 원인으로 만든 중복 방지 키 |
+| `title`, `body` | `text` | 서버가 만든 제목과 당시 요약 |
+| `registration_result` | `text?` | 승인·거절 결과 approved / rejected |
+| `class_id` | `uuid?` | 관련 회차 |
+| `class_date` | `date?` | 당시 수업일 |
+| `pass_id` | `uuid?` | 관련 권 |
+| `announcement_id` | `uuid?` | 관련 공지 |
+| `read_at` | `timestamptz?` | 최초 읽음 처리 시각 |
+
+- **DB** · F(member_id) → members ON DELETE CASCADE, U(member_id,event_key), U(member_id,id). F(C,class_id) → classes, F(C,pass_id) → passes, F(C,announcement_id) → announcements. 아래 종류별 필수 묶음 외 참조·결과·수업일은 NULL이다.
+- **조회** · (member_id,C,created_at DESC,id)로 센터 목록, (member_id,created_at DESC) WHERE kind IN (registration,disconnected)로 전역 예외, (created_at)로 30일 정리.
+- **처리** · 시스템이 아래 규칙으로 생성한다. 관리자는 개인 내역에 접근하지 못한다. 본인의 list_notifications·mark_read·mark_all_read는 선택한 등록 센터와 모든 센터 예외만 대상으로 한다. 해제 중 일반 알림은 숨기고 같은 계정 재승인 시 30일 미만만 복원한다. 30일 경과 또는 탈퇴 시 삭제하며 인계하지 않는다.
+- **예** · N1, C1, promoted, promoted:B1, 대기 예약 확정, 20일 기초 수업, L1, 2026-12-20.
+
+| kind | 필수 묶음과 원인 키 재료 | 발생 조건 |
+|---|---|---|
+| registration | registration_result, 독립 사건 UUID | 승인·거절. 신청 FK와 동의·신청 내용 없이 카드 삭제 후에도 유지 |
+| disconnected | 별도 참조 없음, 해제 사건 UUID | 관리자 해제만 취소·복구된 예약과 마감 후 유지된 예약을 구별해 한 건 |
+| booked / promoted | class_id·class_date, 예약 id | 직접·대리 확정(대기자 대리 포함) / 자동 승격 |
+| booking_cancelled / wait_ended | class_id·class_date, 예약 id | 직접·대리·권 변경 예약 취소 / 마감·자격 상실·대리 취소·권 변경 대기 종료 |
+| class_cancelled | class_id·class_date, 회차 id | 폐강 당시 예약·대기 회원마다 한 건만 |
+| class_reminder | class_id·class_date, 예약 id | 유효 확정이며 confirmed_at ≤ remind_at ≤ t < starts_at |
+| pass_expiring | pass_id, 권 id와 현재 ends_on | 한국 날짜가 종료 5일 전인 미회수권, 소진 포함 |
+| pass_issued / pass_changed | pass_id, 발급 또는 변경 대표 원장 id | 발급 / 관리자 회수·기간·횟수 변경·홀딩 취소. 전후와 홀딩 정리 요약 포함 |
+| announcement | announcement_id, 공지 id | 게시 즉시 |
+
+발생 센터 잠금 아래 일반 알림 생성 직전에 active와 현재 소유자를 다시 확인한다. 수강권은 M의 현재 회원, 예약은 해당 신청의 M과 대조한다. 예약 작업도 같은 검사와 종료일 재검사를 거친다. 위 첫 두 종류만 연결 예외다. 회원의 대기 신청·직접 대기 취소, 연결 종료·탈퇴의 본인 건별 알림은 없다. 해제 중 사건은 소급하지 않는다. 폐강은 개별 취소·종료 알림을 대체한다. 지난 회차 대리는 과거 기록임을 문구에 밝힌다. 열 때 접근을 다시 확인하고 거절·해제는 이동하지 않는다.
+
+<a id="s22"></a>
+
+### 22. notification_preferences · 종류별 푸시 설정
+
+한 회원이 한 종류에 적용한 기기 공통 설정이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `member_id` | `uuid` | 본인 |
+| `kind` | `text` | 회원이 고른 21의 12종 중 하나 |
+| `enabled` | `boolean` | 기본 true, 회원 변경 |
+
+- **DB** · PK(member_id,kind), F(member_id) → members ON DELETE CASCADE.
+- **조회** · PK로 전체 목록과 한 종류를 모두 조회한다.
+- **처리** · 회원 set_push_preferences가 삽입·수정한다. 관리자는 접근 불가다. 시스템은 누락을 켜짐으로 보고 01 전체 스위치와 AND로 발송만 제어한다. 탈퇴 시 삭제한다.
+- **예** · N1, promoted, false.
+
+<a id="s23"></a>
+
+### 23. push_devices · 기기 등록
+
+하나의 푸시 토큰과 현재 수신 회원·세션 연결이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `member_id` | `uuid` | 본인 |
+| `session_id` | `uuid` | 검증한 세션 사본 |
+| `token` | `text` | 앱이 등록한 기기 토큰 |
+| `platform` | `text` | 앱 플랫폼 ios / android |
+| `registered_at` | `timestamptz` | 서버의 최근 등록 시각 |
+
+- **DB** · F(member_id) → members ON DELETE CASCADE, U(token), U(member_id,id), 토큰 공백 불가.
+- **조회** · 회원 복합 U로 발송 대상, 토큰 U로 등록 충돌을 확인한다.
+- **처리** · 회원 register_device가 로그인·복귀 시 갱신한다. 같은 토큰의 계정 교체는 기존 행과 발송을 삭제 후 새 id로 등록한다. remove_device 성공 후 해당 세션만 로그아웃한다. 삭제 실패 시 로그아웃을 멈춘다. 시스템은 사라진 세션·무효 토큰을 정리하며 과거 응답으로 재등록을 지우지 않게 id·세션·등록 시각을 비교한다. 관리자와 일반 조회에 원문을 숨긴다. 탈퇴 시 삭제한다.
+- **예** · V1, N1, S1, demo-token, ios, 15일 10시.
+
+<a id="s24"></a>
+
+### 24. push_outbox · 기기별 발송 대기
+
+알림 하나를 수신 기기 한 곳에 보내는 작업이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `member_id` | `uuid` | 알림에서 복사한 수신자 |
+| `notification_id`, `device_id` | `uuid` | 발송 함수가 고른 알림과 기기 |
+| `status` | `text` | 기본 pending, sending / sent / skipped / failed |
+| `attempts` | `integer` | 기본 0, 작업자가 점유할 때 증가 |
+| `available_at` | `timestamptz` | 서버가 정한 최초·재시도 가능 시각 |
+| `lease_until` | `timestamptz?` | 작업 점유 만료 |
+| `last_error_code` | `text?` | 발송기가 정규화한 오류 코드 |
+
+- **DB** · U(notification_id,device_id), F(member_id,notification_id) → notifications(member_id,id), F(member_id,device_id) → push_devices(member_id,id), 둘 다 ON DELETE CASCADE. attempts ≥ 0, sending일 때만 lease_until 필수다.
+- **조회** · (status,available_at)로 준비 건, (lease_until) WHERE status=sending으로 점유 만료, (device_id)로 기기 삭제 시 자식을 찾는다.
+- **처리** · 회원·관리자 접근 불가다. 생성 당시 발송 가능한 기기만 추가한다. 커밋 후 전용 작업자가 조건부 점유하고 직전 소유·세션·두 설정·현재 센터 연결(등록 결과와 관리자 해제 요약은 제외)를 재검사한다. 불허는 skipped, 성공 sent, 재시도는 pending, 최종 실패 failed다. 만료 점유를 회수하고 시도 번호까지 맞을 때만 결과를 반영한다. 부모 삭제 시 제거한다. 외부 응답 유실에 따른 중복은 알림 id로 구별한다.
+- **예** · N1, 알림 F1, V1, pending, 0, 16일 10시.
+
+## 실행과 운영
+
+<a id="s25"></a>
+
+### 25. command_results · 요청 결과
+
+한 처리자의 한 동작과 요청 UUID에 대한 최종 결과다. 업무 행 삭제를 방해하지 않는다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `actor_kind` | `text` | 진입점이 확인한 member / admin |
+| `actor_id` | `uuid` | 회원 또는 관리자 권한 id 사본 |
+| `operation` | `text` | 서버가 정한 변경 동작명 |
+| `request_id` | `uuid` | 클라이언트가 한 시도에 부여한 값 |
+| `input_hash` | `bytea` | 서버의 정규화 인자 SHA-256 |
+| `result_code` | `text` | 처리 함수의 성공·최종 거절 코드 |
+| `result_ref` | `uuid?` | 결과 대상 id 사본 |
+
+- **DB** · PK(actor_kind,actor_id,operation,request_id). FK 없음. 해시 32바이트, 동작·결과 공백 불가.
+- **조회** · PK로 선행 결과와 계정별 정리 대상을 찾는다. (result_ref) WHERE result_ref IS NOT NULL로 신청 삭제 시 동작 종류와 함께 참조를 비운다.
+- **처리** · 시스템 전용이다. 실행 시 키 단위 직렬화 후 회원·관리자 권한을 확인한 호출에만 기존 코드와 남은 대상 id를 반환한다. 다른 인자면 REQUEST_CONFLICT다. 잔여 등은 재조회한다. 신청 삭제 때 result_ref를 비우고 복원하지 않는다. 탈퇴 시 계정 종속 결과를 지운다. 나머지 보관 기간은 미정이다.
+- **예** · member, N1, book_class, R1, 32바이트 요약, OK, B1.
+
+<a id="s26"></a>
+
+### 26. private.pending_commands · 접수 대기
+
+아직 실행이 끝나지 않은 접수 한 건이다. 재전송도 별도 id를 갖는다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `received_at` | `timestamptz` | DB 진입 첫 시각 t |
+| `arrival_vxid` | `text` | 접수 시 자기 가상 ID 관찰값 |
+| `observed_vxids` | `text[]` | 서버가 수집한 다른 보유자 목록, 없으면 빈 배열 |
+| `center_id` | `uuid?` | 검증 대상 센터 사본, 전체 탈퇴만 NULL |
+| `actor_kind` | `text` | 검증한 member / admin / system |
+| `actor_id` | `uuid?` | 회원 또는 관리자 권한 사본 |
+| `auth_user_id`, `session_id` | `uuid?` | 검증한 계정·세션 사본 |
+| `reauthenticated_at` | `timestamptz?` | 탈퇴용 검증된 최근 비밀번호 로그인 시각 |
+| `operation` | `text` | 진입점이 정한 변경·예약 작업명 |
+| `request_id` | `uuid` | 호출자 요청 키 또는 시스템 작업 UUID |
+| `arguments` | `jsonb` | 실행에 필요한 최소 업무 인자 객체 |
+
+- **DB** · 기본 id만 PK다. 업무·세션 FK와 요청 키 U 없음. system은 actor_id·계정·세션 없음, 나머지는 모두 필수다. request_withdrawal만 member·재인증 필수·센터 없음이며 다른 동작은 재인증 없음·센터 필수다. arguments는 객체, 관찰값 공백 및 배열 내 NULL 금지다.
+- **조회** · (center_id,received_at,arrival_vxid)로 센터 또는 전체 탈퇴 선두, (actor_kind,actor_id,operation,request_id,received_at,arrival_vxid)로 키 선행 건, (received_at,arrival_vxid)로 탈퇴 전 전체 큐를 찾는다. 가상 ID 비교는 동일한 `COLLATE "C"` 정렬 규칙을 사용한다.
+- **처리** · 시스템만 추가·선두 실행·제거한다. 회원과 관리자는 자기 기능을 통해서만 접수한다. 성공·최종 거절에 제거하고 실행 실패 시 원래 행을 유지한다. 탈퇴 후 후속 무권한 접수는 순서대로 거절·폐기하고 회원 결과를 재생성하지 않는다.
+- **예** · Q1, 16일 15:59:59.500, 4/18, [5/22], C1, member, N1, U1, S1, cancel_booking, R2, `{"booking_id":"B1"}`.
+
+**순서 검증 한계** · 영속 id는 Q1에 해당하는 UUID뿐이다. `(received_at,arrival_vxid)`는 정렬 후보이며 가상 ID는 [pg_locks의 text 관찰값](https://www.postgresql.org/docs/current/view-pg-locks.html)이다. 거래 종료 후 동일성을 추정하지 않는다. 값 재사용·순서 쌍 충돌·재시작·장애 전환·시계 역행으로 선행 여부가 불명확하면 UUID로 임의 정렬하지 않는다. 중단·복구 및 전체 잠금 관찰의 완전성을 T21·T30에서 입증하기 전 배포하지 않는다.
+
+25·26에는 비밀번호·인증번호·토큰·프로필 원문·동의 원문·전체 응답을 남기지 않는다. 신청과 동의를 재구성할 별도 로그를 만들지 않는다. 26의 인자는 동작별 허용 목록으로 검증한다. 같은 키의 결과가 아직 없을 때도 앞선 접수 종료를 확인한다. 탈퇴는 25에 회원 결과를 새로 남기지 않고 계정 정리 작업과 세션 소멸로 중복 실행을 막는다. 최종 결과 삽입이 충돌하면 업무 효과까지 롤백한 뒤 기존 결과를 다시 읽는다. 시스템 작업은 25 대신 상태 조건과 원장·사건 중복 방지를 사용한다.
+
+<a id="s27"></a>
+
+### 27. private.account_deletions · Auth 삭제 재시도
+
+한 계정에 대해 확정했으나 외부 삭제가 끝나지 않은 작업이다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `auth_user_id` | `uuid` | 정리 함수가 복사한 계정 id |
+| `requested_at` | `timestamptz` | 서버 삭제 요청 시각 |
+| `attempts` | `integer` | 기본 0, 서버 시도마다 증가 |
+| `next_retry_at` | `timestamptz` | 서버가 정한 실행 가능 시각 |
+| `reason` | `text` | 정리 함수의 withdrawal / incomplete |
+
+- **DB** · PK(auth_user_id), FK 없음, attempts ≥ 0.
+- **조회** · (next_retry_at)로 실행할 작업, PK로 가입 차단 여부를 확인한다.
+- **처리** · 회원·관리자 접근 불가다. 전용 서버가 계정별 잠금 안에서 가입과 정리를 직렬화한다. 커밋 후 관리 API로 해당 UUID만 삭제하고 실패하면 다음 시도를 기록한다. 성공·이미 없음이면 행을 제거한다. 같은 번호의 다른 계정을 대상으로 삼지 않는다.
+- **예** · U1, 28일 11시, 1, 28일 11시 05분, withdrawal.
+
+<a id="s28"></a>
+
+### 28. api.app_versions · 최소 지원 빌드
+
+플랫폼 하나의 공개 업데이트 안내다. **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `platform` | `text` | 운영자가 지정한 ios / android |
+| `minimum_build` | `integer` | 최소 지원 빌드 |
+| `latest_build` | `integer` | 최신 빌드 |
+| `store_url` | `text` | 스토어 이동 주소 |
+
+- **DB** · PK(platform), 0 ≤ minimum_build ≤ latest_build, 주소 공백 불가. FK 없음.
+- **조회** · 플랫폼 PK 단건 조회 외 추가 인덱스 없음.
+- **처리** · 운영자 배포 작업이 플랫폼별로 생성하고 빌드 증가를 확인해 갱신한다. 로그인 전·회원·관리자 모두 이 네 열만 읽는다. 시스템은 최소 미만 강제 업데이트, 최신 미만 안내에 사용한다. 지원 중 행은 유지한다.
+- **예** · android, 100, 104, https://example.org/store/android.
+
+<a id="relations"></a>
+
+## 관계와 삭제 순서 검산
+
+| 03 ERD 및 본문 경로 | DB가 차단하는 오류 | 함수가 커밋 전에 대조할 사항 |
+|---|---|---|
+| Auth → 01·04, 02 → 03·07 | 계정당 회원 둘, 없는 약관과 중복 가입 동의 | 01은 가입 완료 때만 존재, 가입·센터 동의 종류와 버전 일치 |
+| 05 → 06 → 07·10, 04 → 06·10 | 타 센터 신청·관리자, 신청당 동의나 승인 둘 | 신청마다 동의 정확히 하나, approved만 이력 정확히 하나, 승인 시 06과 10의 admin_id 일치, 06과 당시 08의 member_id 일치 |
+| 01·05 → 08 → 09·10 | 끊긴 계정 중복, 다른 M의 사본 | 08마다 10 하나 이상, 이전 소유자와 새 계정이 달라질 수 있어 과거 신청자와 현재 회원을 영구 FK로 묶지 않음 |
+| 05 → 11·12 → 13, 04·08 → 14 → 15 ← 12 | 센터별 설정 중복, 타 센터 종류·발급자 | 개설 시 설정 정확히 하나, 발급마다 허용 종류와 최초 원장 필수, 예정 예약 없는 0회권은 발급일을 소진일로 기록하고 30일 경과 후 카드 숨김 |
+| 14 → 16·17, 13 → 17 → 18, 04 → 16~19 | 타인 권 사용, 중복 유효 예약, 변경 전후 다른 소유자 | 회원 홀딩 변경 직전 등록·소유·미회수 확인, 첫 사건과 전이 연속성, 시간 충돌·정원·출석·관리자 유효성 |
+| 14·16·17 → 19 | 다른 권의 예약·홀딩을 원장에 연결, 이중 차감·복구 | 대리 권 교체는 차감 전 대기에서만, 차감 후 권 고정, 원장 합과 잔여 일치 |
+| 04·05 → 20, 01·05·13·14·20 → 21 | 발신 센터 혼합, 같은 사건 중복 | 일반 알림은 현재 수신자·연결 확인, 예외는 21 참조 |
+| 01 → 22·23, 21·23 → 24 | 다른 사람의 기기에 발송 작업 연결 | 세션·설정·발송 직전 권한, 계정 교체 시 기존 작업 제거 |
+| 본문 25~28 | 중복 최종 결과·삭제 작업·플랫폼 | 접수/결과 분리, 전체 탈퇴 장벽과 커밋 후 외부 처리 |
+
+**연결 해제와 탈퇴** · t 기준 취소 마감 전 예약·대기를 한 센터 또는 전 센터에서 정리한다. 취소 한도 0도 허용하고 한도는 쓰지 않는다. 마감 후 확정은 유지하고 마감 대기는 일반 종료 원칙을 따른다. 홀딩과 권 기간은 계속 흐른다. 연결이 끊겨도 관리자는 남은 예약의 출석 처리·취소와 기존 수강권 변경·회수를 할 수 있다. 해제·탈퇴로 정리할 때 당사자 건별 알림은 없고 다른 승격자는 현 연결을 확인한다.
+
+1. 탈퇴는 비밀번호 재확인 후 request_withdrawal로 먼저 접수한다. Edge Function은 호출자 토큰·세션과 본인 접수를 검증한다. 앱 중단 시 pg_cron이 서버 인증으로 이어받고 저장한 세션과 재인증 근거를 다시 확인한다.
+2. 활성 센터에만 09를 추가한다. 해제는 08의 회원을 유지하고 탈퇴는 이미 끊긴 센터까지 withdrawn과 회원 NULL을 함께 쓴다. 탈퇴의 pending 신청과 그 동의는 즉시 제거한다. 남은 신청의 회원 FK만 SET NULL이 가능하다.
+3. 계정 종속 25를 정리한다. 01 삭제로 21·22·23과 양쪽에 딸린 24가 사라진다. 03·07의 subject_id는 사본이다. 04의 계정 FK는 필요 시 회수·해제한다. 같은 트랜잭션에 27을 남긴 뒤 Auth 삭제를 시도한다. 가입 미완료 정리는 번호 계정의 마지막 인증 요청·로그인 중 늦은 값과 관리 표시·권한을 확인하고 가입 완료 여부를 직전 재검사한다.
+4. 이후 별도 파기 시 보존 대상과 공유하는 부모는 삭제하지 않는다. 예를 들어 19·18 이후 17·16·15, 그 뒤 14 순이다. 10이 가리키는 09·06과 21이 참조하는 부모도 자식부터 검토한다. 인계된 현재 08 전체를 과거 사본의 기한으로 삭제하지 않는다. 자료별 근거·기산일·파기 순서는 미확정이다.
+
+<a id="tests"></a>
+
+## T01~T30 후속 검증표
+
+[03의 원 시험 입력과 기대 결과](03-database-design.md#112-후속-구현에서-확인할-시나리오와-기대-결과)를 유지한다. 번호는 위 표 번호다. 실제 앱 역할·분리된 DB 연결과 두 센터 시드로 실행할 항목이다.
+
+| 사례 | 대상 | 확인할 제약·처리 결과 |
+|---|---|---|
+| T01 | 01~04·27 | 미완료 접근 거절, 가입 재시도에도 회원·동의 한 벌 |
+| T02 | 06~10 | 승인·취소 선착 한 번, 취소 우선이면 연결 없음, 승인 우선이면 결정 관리자와 승인 이력 관리자 일치 |
+| T03 | 08~10 | 끊긴 동안 사본 유지, 같은 계정 재승인은 동일 M |
+| T04 | 08~10 | 동일 번호 두 후보 중 관리자 선택 한 건만 인계, 새 신청 회원과 인계 당시 연결 회원 일치 |
+| T05 | 04·14·17·24 | 타인 권·타 센터 관리자·끊긴 세션 거절, 부작용 없음 |
+| T06 | 13·17·26 | 마지막 좌석 동시 일반 예약 한 건만 성공 |
+| T07 | 14·17·19 | 두 회차 경합에도 마지막 1회 차감 한 건 |
+| T08 | 13·17 | 같은 M의 겹침만 거절, 경계 접촉·다른 센터 허용 |
+| T09 | 13·17·26 | 15시 예약 마감 뒤 15시 30분 승격, 16시 취소 마감부터 금지 |
+| T10 | 13·17·26 | 취소 마감이 먼저면 마감 정각 대기 종료 후 신규 예약 허용 |
+| T11 | 14·17·19 | 0회 1번 종료, 신규보다 유효 2번 먼저 확정 |
+| T12 | 17·18 | 승격 후 대기 취소로 복구 불가 |
+| T13 | 13·17 | 13/12 → 12/12 승격 없음, 11/12에서 한 명만 |
+| T14 | 14·16·19 | 5일 홀딩과 7일 연장 후 3일째 종료는 당일까지 이용 제한·2일만 한 번 복구·횟수 유지, 범위 충돌 시 전부 거절 |
+| T15 | 14~19 | 회수·단축에 홀딩 정리, 입력 종료일 유지, 회수권 과거 상세만 허용하고 회원 홀딩 변경 거절 |
+| T16 | 08·17·19·21 | 한도 0 해제도 마감 전만 복구, 당사자 건별 알림 없음 |
+| T17 | 01·08·26·27 | Auth 실패에도 권한 소멸, 기존 UUID만 재시도하고 복구 중복 없음 |
+| T18 | 21~24 | 같은 폰 계정 교체 시 이전 발송 제거, 타 기기 정상 |
+| T19 | 17·19·21·25·26 | RPC → HTTP 재전송은 같은 예약·단일 차감 및 알림, 인자 변경 거절 |
+| T20 | 14·17~19·21·24~26 | 승격 중 오류 시 전부 롤백, 재실행 후 원장 합 일치 |
+| T21 | 13·17·25·26 | 타 센터·기록 전·커밋 전·키·회원 잠금 지연, 실행 롤백·인계·재전송에서 15:59:59.500 취소 우선과 오픈 전 거절 유지. 접수 자체 롤백만 승격 없음 |
+| T22 | 08·21·24 | 해제 중 일반 사건 0건, 재승인 시 종전 30일 미만과 예외만 |
+| T23 | 08·14·21 | 종료 5일 전 반복 실행 시 활성·미회수 소진권만 한 건, 예정 예약 없는 0회 발급도 소진에 포함 |
+| T24 | 06~10·25 | 재신청 취소·탈퇴 시 해당 신청·동의·별도 증빙 0건, 기존 승인 유지 |
+| T25 | 06·07·21·25 | A 직접 삭제, B 실패 시 A 유지, B 성공 뒤 취소·거절 삭제 모두 A 카드 미복원, 독립 알림 유지 |
+| T26 | 13·14·17·19·21 | 일괄 18시 우선 차감 후 19시 탈락·다음 승격, 앞 순번이 18시를 채우면 본인 대기 유지·19시 승격 |
+| T27 | 13·17·26 | 별개 19시 우선 접수는 그대로, 일괄 동시각은 작은 회차 UUID 우선 |
+| T28 | 01·08·13·20 | RPC와 Spring 조회 동일, 로그아웃 후 양쪽 거절 |
+| T29 | 17~19·25 | 승격 동일 id, 재신청 새 id, 과거 취소 재전송 무효과 |
+| T30 | 25·26 | 풀 지연 후 정각 진입은 마감, 진입 후 대기는 t 유지. 장기 거래·관찰 실패·ID 재사용·재시작·시계 역행 시 추월 없이 중단하고 복구 후 누락·중복 검사 |
+
+<a id="later"></a>
+
+## 후속 확인
+
+- 첫 마이그레이션 전 PostgreSQL 버전·스키마 노출·실행 역할·세션 조회와 Edge 연결을 로컬 및 클라우드에서 확인한다. 최신 공식 문서의 동작과 프로젝트 설정은 별도로 대조한다.
+- 실제 amr 형식, 최근 인증 허용 시간, 비밀번호 저장 성공 확인, 재로그인 후 옛 세션 종료, 관리자 로그인 수단, 문자·가입 조회 남용 방지, 미완료 정리 시점 및 Auth 삭제 지연 중 재가입 처리는 [01의 미확정 목록](01-tech-stack.md)과 함께 시험·결정한다.
+- 전체 가상 잠금 조회 권한과 누락 가능성, HTTP·풀 대기와 진입 뒤 지연, 센터별 처리량·시간 초과·허용 대기, 장애 복구를 측정한다. 요청 결과 보관 기간, 푸시 업체·발송 주기·만료 예고 시각, 개인정보 보관 근거와 기간은 [03의 후속 과제](03-database-design.md#12-운영-정책과-후속-과제)로 남긴다.
+- P1은 기간제 제한(day / week와 양의 횟수 쌍), 지난 수강권, 공지 첨부, 추가 알림, 오인계 복구 방안이다. 제한 열은 도입 시 CHECK를 교체한다. 오인계 중 예약·차감 귀속은 미정이다. 강사 계정·결제·회원 QR 출석은 이 명세에 추가하지 않는다.
