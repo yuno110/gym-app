@@ -4,7 +4,7 @@
 
 [전송·공통 타입](#wire) · [실행과 오류](#command) · [로그인·종료](#auth) · [센터](#center) · [수업·수강권](#class) · [알림](#push) · [관리자](#admin) · [서버 경계](#server) · [예제](#example) · [검증표](#test)
 
-기준은 [01의 기술 선택과 인증](01-tech-stack.md), [02의 화면과 업무 규칙](02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. SDK 외의 함수·경로·필드 표기·조회 전송 단위·Edge 이름은 구현 설계값이다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
+기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. SDK 외의 함수·경로·필드 표기·조회 전송 단위·Edge 이름은 구현 설계값이다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
 
 <a id="wire"></a>
 
@@ -45,7 +45,7 @@
 
 ### Spring Boot 전환
 
-[01 8절](01-tech-stack.md)과 [06의 이전 경계](06-security.md#spring)에 따라 화면 메서드·자료형·봉투·오류·정렬·R과 Q의 의미를 유지한다. 예시로 13은 GET `/api/v1/centers/{centerId}/classes?day=…`, 22는 POST `/api/v1/bookings`, 23은 POST `/api/v1/bookings/{bookingId}/cancel`이다. HTTP 어댑터가 URL 키를 본문에서 분리하고 나머지는 camelCase로 보낸다. 서버가 다시 DB 인자로 변환한다. 조회·최종 성공 200, 접수·처리 중 202, 실패는 2절의 분류를 제안한다. 실제 Supabase HTTP 상태와 독립적으로 봉투를 검사한다.
+[01 8절](../foundation/01-tech-stack.md)과 [06의 이전 경계](06-security.md#spring)에 따라 화면 메서드·자료형·봉투·오류·정렬·R과 Q의 의미를 유지한다. 예시로 13은 GET `/api/v1/centers/{centerId}/classes?day=…`, 22는 POST `/api/v1/bookings`, 23은 POST `/api/v1/bookings/{bookingId}/cancel`이다. HTTP 어댑터가 URL 키를 본문에서 분리하고 나머지는 camelCase로 보낸다. 서버가 다시 DB 인자로 변환한다. 조회·최종 성공 200, 접수·처리 중 202, 실패는 2절의 분류를 제안한다. 실제 Supabase HTTP 상태와 독립적으로 봉투를 검사한다.
 
 Auth는 유지한다. Spring은 JWT 검증 후 거래마다 서버 전용 private 진입점에 주체를 전달한다. 풀에 주체를 남기지 않는다. 같은 DB의 권한 검사·결과 키·선두 순서·업무 함수를 유지한다. 13·26의 범위부터 비교하고 T19·21·28·30 확인 후 변경을 옮긴다. 동작별 활성 쓰기 경로는 하나다. 복귀해도 원래 Q를 처리하며 구버전·관리자 의존이 끝난 뒤 RPC 권한을 회수한다.
 
@@ -218,7 +218,7 @@ E5 DONE은 서비스 탈퇴 완료다. S5가 원 U 삭제에 성공하거나 이
 | 24 join_waitlist | 등록 접수 (L,P) | B. 만석 미만은 상태, 대기 불가 WAITLIST_CLOSED → 14·16 |
 | 25 cancel_wait | 등록 접수 (B) | B. 14에서 확인한 본인 유효 waiting만, 17 노출·잔여·취소 한도 무관, 승격 선착은 상태 → 14·16 |
 
-**카드 판정**은 [02 4.4절](02-requirements.md)의 첫 일치다. action은 순서대로 cancelled(폐강), 시작한 본인 확정의 present/absent/unchecked, finished(끝난 미예약), confirmed, waiting, not_open, booking_closed, conflict, waitlist_closed(만석이며 대기 불가), need_pass, join_waitlist, book이다. 카드 상세는 항상 열 수 있다. 충돌 제목은 시작·L순이다. 마감 waiting은 인원·순위·충돌에서 제외한다. 순위는 앞선 유효 대기 수+1이다. 타인의 원순번·B·M은 내려주지 않는다.
+**카드 판정**은 [02 4.4절](../foundation/02-requirements.md)의 첫 일치다. action은 순서대로 cancelled(폐강), 시작한 본인 확정의 present/absent/unchecked, finished(끝난 미예약), confirmed, waiting, not_open, booking_closed, conflict, waitlist_closed(만석이며 대기 불가), need_pass, join_waitlist, book이다. 카드 상세는 항상 열 수 있다. 충돌 제목은 시작·L순이다. 마감 waiting은 인원·순위·충돌에서 제외한다. 순위는 앞선 유효 대기 수+1이다. 타인의 원순번·B·M은 내려주지 않는다.
 
 예약·대기 중에는 choices를 비우고 상세에서 사용 권을 보여준다. 그 외에는 미만료 표시 권을 시작 전까지 포함해 endsOn·P순으로 주고 첫 적격을 선택한다. PASS_ON_HOLD이면 blockedHold에 수업일을 포함하는 미취소 홀딩의 실제 양끝 날짜를 담고 나머지는 null이다. 불가한 권은 선택을 막고 기간·홀딩 구간·잔여 중 해당 부분을 빨간색으로 표시하며 사유를 함께 적는다. PASS_TYPE_MISMATCH는 Choice의 reasons로 판정하고 “이 수업에 쓸 수 없는 수강권이에요” 문구 자체를 빨간색으로 표시한다. 22의 앱 성공에는 B 외에 최신 조회로 확인한 `status:confirmed,remainingUses:i?,cancelsLeft:i?` 세 키를 함께 보충할 수 있다. 세 키는 선택 키이며 재조회 실패·상태 변경 때 B만 유지한다.
 
@@ -359,7 +359,7 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 | S10 종료 Edge | E1~E4 전용 발급·검사·Auth 종료·부재 확인. 확인증으로 종료 불가 |
 | S11 Spring | 전환한 동작의 전용 서버 진입점만 사용한다. 예를 들어 private.book_from_server가 검증 문맥과 22 인자를 받아 같은 Q 절차를 따른다. |
 
-**탈퇴 복구 경계**는 [Supabase Functions 인증](https://supabase.com/docs/guides/functions/auth)을 따른다. 회원 POST `/functions/v1/withdraw`는 `verify_jwt=true`와 함수 내부 회원 JWT·생존 세션·본인 Q 검사를 유지한다. S1(pg_cron)의 별도 POST `/functions/v1/withdraw-recovery`는 해당 함수 설정 `[functions.withdraw-recovery]`에 `verify_jwt=false`를 지정한다. [01의 자격 분리](01-tech-stack.md)에 따라 [프로젝트 secret key](https://supabase.com/docs/guides/getting-started/api-keys)를 요구하거나 전송하지 않는다. S1·S4와 S5 선정 작업에는 Auth 관리 삭제 자격을 주지 않는다. S5 두 역할은 서로의 함수 실행 권한이 없다.
+**탈퇴 복구 경계**는 [Supabase Functions 인증](https://supabase.com/docs/guides/functions/auth)을 따른다. 회원 POST `/functions/v1/withdraw`는 `verify_jwt=true`와 함수 내부 회원 JWT·생존 세션·본인 Q 검사를 유지한다. S1(pg_cron)의 별도 POST `/functions/v1/withdraw-recovery`는 해당 함수 설정 `[functions.withdraw-recovery]`에 `verify_jwt=false`를 지정한다. [01의 자격 분리](../foundation/01-tech-stack.md)에 따라 [프로젝트 secret key](https://supabase.com/docs/guides/getting-started/api-keys)를 요구하거나 전송하지 않는다. S1·S4와 S5 선정 작업에는 Auth 관리 삭제 자격을 주지 않는다. S5 두 역할은 서로의 함수 실행 권한이 없다.
 
 **배포 전 자격 격리**. [Functions 기본 비밀](https://supabase.com/docs/guides/functions/secrets#default-secrets)에는 `SUPABASE_SECRET_KEYS`, 기존 `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`이 포함될 수 있다. [Auth 관리 삭제](https://supabase.com/docs/reference/javascript/auth-admin-deleteuser)에 쓰이는 대상 프로젝트의 관리 자격은 S5 삭제 실행 환경에만 허용한다. S4를 비롯한 비삭제 경로와 S5 선정 작업은 해당 자격을 읽거나 직접·간접 사용할 수 없는 별도 실행 환경 또는 동등한 격리가 필요하다. 대상 키가 기본 주입되어 읽히는 환경에서는 함수 이름·서명·SQL 역할 분리나 코드상 미사용만으로 충족되지 않는다. T17에서 격리를 입증하지 못하면 배포를 중단한다. 특정 호스팅 방식이나 요금제는 전제하지 않는다.
 
@@ -460,7 +460,7 @@ L1·P1·R5는 다음 세 UUID다. 먼저 앱 입력을 RPC 인자로 변환한�
 
 ## 10. 기획 및 검증 대조표
 
-[02 3~4절](02-requirements.md)의 P0를 기준으로 한다. 화면 배치·테마·키보드·권한 팝업은 앱 책임이다. P1·P2의 소셜 로그인·결제·통계·이미지·추가 테마 등은 이 계약에 포함하지 않는다.
+[02 3~4절](../foundation/02-requirements.md)의 P0를 기준으로 한다. 화면 배치·테마·키보드·권한 팝업은 앱 책임이다. P1·P2의 소셜 로그인·결제·통계·이미지·추가 테마 등은 이 계약에 포함하지 않는다.
 
 | 기획 범위 | 호출과 기대 결과 |
 |---|---|

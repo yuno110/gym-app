@@ -1,6 +1,6 @@
 # 05. 비즈니스 로직과 DB 함수 상세 설계
 
-회원 앱 P0부터 구현할 때 사용할 4단계 설계안이다. [기술 스택 6·8·9장](01-tech-stack.md), [요구사항 3~7장](02-requirements.md), [DB 설계](03-database-design.md), [테이블 상세 명세](04-table-specification.md)가 기준이다. 관리자 웹이 없어도 운영 함수로 신청부터 출석까지 재현한다. SQL, RLS 정책 전문, 전송 규격과 실제 DB 시험은 후속 단계다.
+회원 앱 P0부터 구현할 때 사용할 4단계 설계안이다. [기술 스택 6·8·9장](../foundation/01-tech-stack.md), [요구사항 3~7장](../foundation/02-requirements.md), [DB 설계](03-database-design.md), [테이블 상세 명세](04-table-specification.md)가 기준이다. 관리자 웹이 없어도 운영 함수로 신청부터 출석까지 재현한다. SQL, RLS 정책 전문, 전송 규격과 실제 DB 시험은 후속 단계다.
 
 | 찾을 업무 | 설계 |
 |---|---|
