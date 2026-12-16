@@ -50,6 +50,20 @@ function Invoke-Gt8Psql {
 }
 
 # \warn CHECK|ID|주체|내용|기대 / \warn ROWS|값 / ERROR / WARNING 줄을 읽어 판정한다.
+# 기대 표기
+#   ALLOW            오류·경고 없음(값은 보지 않음)
+#   ALLOW:<값>       오류·경고 없고 ROWS 값이 정확히 같음
+#   DENY:<SQLSTATE>:<메시지 요지>   첫 오류의 SQLSTATE 가 같고 메시지에 요지가 들어 있음
+#   WARN:<SQLSTATE>:<메시지 요지>   오류 없이 첫 경고가 위와 같음
+#   이유 없는 DENY·WARN 은 판정하지 않고 실패로 본다(거절 이유까지 단정하기 위해).
+# SQL 파일은 \set VERBOSITY verbose 여야 한다(ERROR:  42501: ... 형식).
+function Test-Gt8Reason {
+    param([string]$Kind, [string]$Expect, [string]$Line)
+    if ($Expect -notmatch "^${Kind}:([0-9A-Z]{5}):(.+)$") { return $false }
+    $state = $Matches[1]; $text = $Matches[2]
+    return ($null -ne $Line) -and $Line.StartsWith("${state}: ") -and $Line.Contains($text)
+}
+
 function Read-Gt8Checks {
     param([string[]]$Lines)
     $results = New-Object System.Collections.Generic.List[object]
@@ -69,11 +83,21 @@ function Read-Gt8Checks {
     }
     if ($cur) { $results.Add($cur) }
     foreach ($r in $results) {
+        $firstErr = @($r.Errors) | Select-Object -First 1
+        $firstWarn = @($r.Warnings) | Select-Object -First 1
         if ($r.Errors.Count -gt 0) { $r.Actual = 'DENY' }
         elseif ($r.Warnings.Count -gt 0) { $r.Actual = 'WARN' }
         elseif ($null -ne $r.Rows) { $r.Actual = "ALLOW:$($r.Rows)" }
         else { $r.Actual = 'ALLOW' }
-        $r.Pass = ($r.Actual -eq $r.Expect) -or ($r.Expect -eq 'ALLOW' -and $r.Actual -like 'ALLOW*')
+        if ($r.Expect -like 'DENY*') {
+            $r.Pass = ($r.Actual -eq 'DENY') -and (Test-Gt8Reason -Kind 'DENY' -Expect $r.Expect -Line $firstErr)
+        } elseif ($r.Expect -like 'WARN*') {
+            $r.Pass = ($r.Actual -eq 'WARN') -and (Test-Gt8Reason -Kind 'WARN' -Expect $r.Expect -Line $firstWarn)
+        } elseif ($r.Expect -eq 'ALLOW') {
+            $r.Pass = ($r.Actual -like 'ALLOW*')
+        } else {
+            $r.Pass = ($r.Actual -eq $r.Expect)
+        }
     }
     $results
 }
@@ -82,7 +106,7 @@ function Write-Gt8Results {
     param($Results)
     foreach ($r in $Results) {
         $flag = if ($r.Pass) { 'PASS' } else { 'FAIL' }
-        $detail = (@($r.Errors) + @($r.Warnings) | Select-Object -First 1)
+        $detail = if ($r.Errors.Count -gt 0) { @($r.Errors)[0] } elseif ($r.Warnings.Count -gt 0) { @($r.Warnings)[0] } else { $null }
         '{0} {1} [{2}] {3} | 기대 {4} | 실측 {5} {6}' -f $flag, $r.Id, $r.Actor, $r.What, $r.Expect, $r.Actual, $(if ($detail) { "| $detail" } else { '' })
     }
     $all = foreach ($r in $Results) { $r }
@@ -133,6 +157,8 @@ function New-Gt8Password {
 }
 
 # 판정 결과 한 줄을 모으는 도우미(HTTP 시험용)
+# 기대는 "상태 코드" 또는 "상태 코드 오류 코드"이며 실측과 정확히 같아야 통과한다(앞부분 일치 아님).
+# 오류 코드는 본문의 error_code → code → error 순으로 처음 있는 값이다.
 function New-Gt8HttpCheck {
     param([string]$Id, [string]$Actor, [string]$What, [string]$Expect, $Resp, [string]$Note = '')
     $code = ''
@@ -143,7 +169,13 @@ function New-Gt8HttpCheck {
     }
     $actual = "$($Resp.Status)" + $(if ($code) { " $code" } else { '' })
     [pscustomobject]@{ Id = $Id; Actor = $Actor; What = $What; Expect = $Expect; Actual = $actual; Note = $Note;
-                       Pass = ($actual -like "$Expect*") }
+                       Pass = ($actual -ceq $Expect) }
+}
+
+# 값 대조 한 줄(HTTP 응답에서 뽑은 값이나 관리 조회 결과). 기대와 실측 문자열이 정확히 같아야 통과한다.
+function New-Gt8Fact {
+    param([string]$Id, [string]$Actor, [string]$What, [string]$Expect, [string]$Actual, [string]$Note = '')
+    [pscustomobject]@{ Id = $Id; Actor = $Actor; What = $What; Expect = $Expect; Actual = $Actual; Note = $Note; Pass = ($Actual -ceq $Expect) }
 }
 
 function Write-Gt8HttpResults {

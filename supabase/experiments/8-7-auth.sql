@@ -7,7 +7,7 @@
 -- 시험 객체: 스키마 api(임시), gt87_private, gt87_core / 역할 gt87_* / auth.users 트리거 gt87_sync_phone
 
 \set ON_ERROR_STOP 0
-\set VERBOSITY terse
+\set VERBOSITY verbose
 \pset pager off
 
 \warn SECTION|1|postgres|검사·잠금·동기화 역할과 객체
@@ -23,13 +23,13 @@ grant select (id, user_id) on auth.sessions to gt87_chk_plain, gt87_chk_rls, gt8
 grant select (id, deleted_at) on auth.users to gt87_chk_plain, gt87_chk_rls, gt87_chk_bypass;
 grant select (id) on auth.users to gt87_locker;
 
-\warn CHECK|C03|postgres|auth 스키마 USAGE 직접 부여(GRANT OPTION 없음)|WARN
+\warn CHECK|C03|postgres|auth 스키마 USAGE 직접 부여(GRANT OPTION 없음)|WARN:01007:no privileges were granted for "auth"
 grant usage on schema auth to gt87_chk_rls;
 
-\warn CHECK|C04|postgres|잠금 전용 역할에 auth.users 열 UPDATE 부여(FOR UPDATE 에 필요, GRANT OPTION 없음)|WARN
+\warn CHECK|C04|postgres|잠금 전용 역할에 auth.users 열 UPDATE 부여(FOR UPDATE 에 필요, GRANT OPTION 없음)|WARN:01007:no privileges were granted for column "id" of relation "users"
 grant update (id) on auth.users to gt87_locker;
 
-\warn CHECK|C05|postgres|auth.users TRIGGER 부여(설치자 분리용, GRANT OPTION 없음)|WARN
+\warn CHECK|C05|postgres|auth.users TRIGGER 부여(설치자 분리용, GRANT OPTION 없음)|WARN:01007:no privileges were granted for "users"
 grant trigger on auth.users to gt87_sync;
 
 -- auth 스키마 USAGE 를 얻는 유일한 경로: USAGE 가 있는 기존 역할(anon)의 구성원으로 만든다(시험용 우회)
@@ -165,13 +165,13 @@ revoke execute on all functions in schema api from public;
 grant execute on function api.gt8_auth_whoami() to authenticated;
 
 \warn SECTION|2|postgres|정적 확인
-\warn CHECK|C10|postgres|USAGE 없는 검사 소유자의 세션 검사 실행|DENY
+\warn CHECK|C10|postgres|USAGE 없는 검사 소유자의 세션 검사 실행|DENY:42501:permission denied for schema auth
 select gt87_private.session_valid_plain();
-\warn CHECK|C11|postgres|BYPASSRLS 검사 소유자도 허용 열 밖(encrypted_password) 조회는 거절|DENY
+\warn CHECK|C11|postgres|BYPASSRLS 검사 소유자도 허용 열 밖(encrypted_password) 조회는 거절|DENY:42501:permission denied for table users
 select gt87_private.read_password_column();
-\warn CHECK|L01|postgres|최소 권한 잠금 소유자의 FOR UPDATE (UPDATE 권한 부여 불가)|DENY
+\warn CHECK|L01|postgres|최소 권한 잠금 소유자의 FOR UPDATE (UPDATE 권한 부여 불가)|DENY:42501:permission denied for table users
 select gt87_private.lock_user_minimal('00000000-0000-4000-8000-000000000000');
-\warn CHECK|S01|postgres|동기화 소유자가 auth.users 를 새 문장으로 재조회|DENY
+\warn CHECK|S01|postgres|동기화 소유자가 auth.users 를 새 문장으로 재조회|DENY:42501:permission denied for schema auth
 select gt87_private.reread_phone('00000000-0000-4000-8000-000000000000');
 \warn CHECK|K01|postgres|auth.users·auth.sessions 에 걸린 RLS 정책 수(RLS 는 켜져 있음)|ALLOW:0
 \set n ''
@@ -185,10 +185,10 @@ select count(*) as n from pg_class where oid in ('auth.users'::regclass, 'auth.s
 \c "host=127.0.0.1 dbname=postgres user=authenticator"
 set role authenticated;
 \warn SECTION|3|authenticated|일반 사용자의 관리 객체 직접 변경
-\warn CHECK|U01|authenticated|auth.users 직접 UPDATE|DENY
+\warn CHECK|U01|authenticated|auth.users 직접 UPDATE|DENY:42501:permission denied for table users
 update auth.users set phone = phone where id is null;
-\warn CHECK|U02|authenticated|auth.sessions 직접 DELETE|DENY
+\warn CHECK|U02|authenticated|auth.sessions 직접 DELETE|DENY:42501:permission denied for table sessions
 delete from auth.sessions where id is null;
-\warn CHECK|U03|authenticated|gt87_private.lock_user_admin 실행(부여 없음)|DENY
+\warn CHECK|U03|authenticated|gt87_private.lock_user_admin 실행(부여 없음)|DENY:42501:permission denied for function lock_user_admin
 select gt87_private.lock_user_admin('00000000-0000-4000-8000-000000000000');
 \warn SECTION|END|postgres|끝

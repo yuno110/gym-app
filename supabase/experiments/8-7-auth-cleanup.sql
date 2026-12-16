@@ -1,7 +1,20 @@
 -- 8-7 시험 객체와 시험 계정 정리. 로컬 DB 컨테이너 안에서 supabase_admin(로컬 전용 superuser)으로 실행한다.
--- 시험 계정: config.jsonc 의 시험 번호, 8-7 에서 만든 가짜 번호 두 개, gt87-*@example.invalid 이메일
+-- 시험 계정: config.jsonc 의 시험 번호(T), 8-7 에서 만든 가짜 번호 두 개(PB·PX), gt87-*@example.invalid 이메일
+-- 번호는 파일에 두지 않는다. 실행기(8-7-auth.ps1)가 config.jsonc 와 자기 매개변수에서 읽어 -v T= PB= PX= 로 넘긴다.
 \set ON_ERROR_STOP 1
 \set VERBOSITY terse
+\if :{?T}
+\else
+  do $$ begin raise exception 'T 변수가 필요함(8-7-auth.ps1 이 넘김)'; end $$;
+\endif
+\if :{?PB}
+\else
+  do $$ begin raise exception 'PB 변수가 필요함'; end $$;
+\endif
+\if :{?PX}
+\else
+  do $$ begin raise exception 'PX 변수가 필요함'; end $$;
+\endif
 
 do $$
 begin
@@ -21,8 +34,8 @@ drop schema if exists gt87_private cascade;
 drop schema if exists gt87_core cascade;
 
 delete from auth.users
- where phone in ('821000000001', '821000000087', '821000000088')
-    or phone_change in ('821000000001', '821000000087', '821000000088')
+ where phone in (:'T', :'PB', :'PX')
+    or phone_change in (:'T', :'PB', :'PX')
     or email like 'gt87-%@example.invalid';
 
 do $$
@@ -43,4 +56,4 @@ end $$;
 
 select count(*) as remaining_gt87_roles from pg_roles where rolname like 'gt87\_%';
 select count(*) as remaining_test_users from auth.users
- where phone in ('821000000001', '821000000087', '821000000088') or email like 'gt87-%@example.invalid';
+ where phone in (:'T', :'PB', :'PX') or email like 'gt87-%@example.invalid';

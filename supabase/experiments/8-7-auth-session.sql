@@ -1,7 +1,7 @@
 -- 8-7 세션 일치 판정: 실제 Auth 계정 두 개(U_A·S_A, U_B·S_B)의 조합을 authenticated 연결에서 시험한다.
 -- 실행기가 -v U_A= S_A= U_B= S_B= 로 넘긴다(값은 기록하지 않음).
 \set ON_ERROR_STOP 0
-\set VERBOSITY terse
+\set VERBOSITY verbose
 \set c_aa '{"role":"authenticated","sub":"' :U_A '","session_id":"' :S_A '"}'
 \set c_bb '{"role":"authenticated","sub":"' :U_B '","session_id":"' :S_B '"}'
 \set c_ab '{"role":"authenticated","sub":"' :U_A '","session_id":"' :S_B '"}'

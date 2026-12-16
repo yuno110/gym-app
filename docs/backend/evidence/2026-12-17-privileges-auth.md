@@ -11,7 +11,8 @@
 | CLI | 루트 개발 의존성 `supabase` 3.6.0, `.\node_modules\.bin\supabase.cmd`로만 실행 |
 | 엔진 | PostgreSQL 17.12, Auth(gotrue) v2.199.0, PostgREST 16.7 |
 | 실험 스크립트 | `supabase/experiments/` (마이그레이션 아님, 재실행 가능, 시작·끝에 시험 객체 정리) |
-| 결론 | 8-6 SQL 74건·Data API 14건, 8-7 SQL 25건·Auth/HTTP 43건이 최종 실행에서 모두 기대와 같음. 설계와 어긋나는 플랫폼 제약 4건(아래 3.4·4.9)은 결정이 필요함. analytics를 끈 뒤 Vector 재시작 문제는 사라짐 |
+| 결론 | 2차 실행(검증 지적 반영, 8절) 기준 8-6 SQL 86건(열 제한 12건 추가)·Data API 14건, 8-7 SQL 25건·Auth/HTTP 43건이 모두 기대와 같음. 거절·경고는 SQLSTATE와 메시지 요지까지, HTTP는 상태 코드와 오류 코드를 정확히 대조함. 설계와 어긋나는 플랫폼 제약 4건(아래 3.4·4.9)은 결정이 필요함. analytics를 끈 뒤 Vector 재시작 문제는 사라짐 |
+| 2차 실행 | 기준 커밋 `48a499f`, 같은 브랜치·작업 공간. 판정 강화와 8-6 열 제한 시험 추가 뒤 깨끗한 상태에서 다시 실행(8절) |
 
 모든 시험은 폐기 가능한 시험 객체(`api`·`gt8_*`·`gt87_*`)와 시험 계정으로만 했고, 실행기 끝에서 정리 스크립트로 지웠다(정리 뒤 시험 역할·스키마·시험 계정 0개). 실제 마이그레이션은 만들지 않았다. 아래 "첫 실행 결함"은 스크립트 오류로 기대와 달랐던 실행이며, 원인과 수정 뒤 재실행 결과를 함께 적는다.
 
@@ -57,6 +58,7 @@
 | 배포 전용 소유자 | `gt8_deployer` NOLOGIN·NOINHERIT·NOBYPASSRLS. 스키마·표·api 함수 소유 | 배포 전용 NOLOGIN 역할 |
 | 배포 로그인 | `gt8_deploy_login` LOGIN. `gt8_deployer`에 SET만 허용, 상속 끔 | 배포 계정만 필요한 역할로 전환 |
 | 함수 소유자 | `gt8_reader_owner`(회원 조회 진입점), `gt8_task_owner`(서버 작업) NOLOGIN·NOBYPASSRLS | 용도별 함수 소유자 |
+| 열 제한 소유자 (2차 추가) | `gt8_col_owner` NOLOGIN·NOBYPASSRLS. `gt8_core` USAGE와 `items`의 SELECT(id·owner_uid·title)·UPDATE(title)만, 본인 행 SELECT·UPDATE 정책. `secret` 열은 부여하지 않음 | 함수 소유자에게 실제 사용하는 열만 |
 | 런타임 | `gt8_runtime` LOGIN, 어떤 역할의 구성원도 아님. `gt8_private` USAGE와 `server_task` EXECUTE만 | Edge 등 서버 전용 연결(흉내) |
 | 앱 역할 | `anon`, `authenticated`. PostgREST와 같게 `authenticator`로 접속한 뒤 SET ROLE, 토큰 클레임은 `request.jwt.claims`로 설정 | 공개·로그인 사용자 |
 | 스키마 | `api`(노출 대상 이름, 임시), `gt8_private`(비노출 진입점), `gt8_core`(원표) | api / private / core |
@@ -87,6 +89,26 @@
 | 담당 함수 소유자 변경 | - | - | 거절 | R11 |
 | `auth.users` 직접 SELECT·UPDATE | - | 거절 | 거절 | A23·A24 / R14 |
 | PUBLIC EXECUTE는 있으나 스키마 USAGE가 없는 함수 | 거절 | - | - | N09 |
+
+거절 이유(2차 실행부터 판정에 포함): core 원표 거절(N01·N02·N15·N16 / A04·A14·A15·A16 / R04)은 모두 `42501 permission denied for schema gt8_core`다. 앱 역할과 런타임에 `gt8_core` USAGE가 없어 **스키마 단계에서** 거절된 것이며, RLS 정책이나 열 권한까지 가지 않았다. 따라서 이 행들은 "스키마 비노출"의 근거이고, RLS 기본 거절의 근거는 O01~O03·K10, 허용 열 제한의 근거는 아래 열 제한 표다. 그 밖의 거절 이유는 함수 미부여 `permission denied for function <이름>`, private 비노출 `permission denied for schema gt8_private`, 역할 전환 `permission denied to set role`, DDL `permission denied for schema <api·gt8_core·gt8_private·public>`, 소유자 변경 `must be owner of function`, `auth.users`는 authenticated가 `permission denied for table users`(auth USAGE는 있음), 런타임이 `permission denied for schema auth`다. 각 CHECK의 기대 이유는 `8-6-privileges.sql`에 있다.
+
+열 제한 (2차 추가, 허용 열만 GRANT한 뒤 비허용 열 `secret`):
+
+| ID | 주체·경로 | 확인 | 결과 |
+|---|---|---|---|
+| M00·M01 | `postgres` → 배포 역할 | 열 제한 소유자 생성, 허용 열만 부여, 본인 행 정책, definer 함수 3개를 그 소유자로 변경 | 허용 |
+| M02 | 소유자 직접(배포 로그인 → 배포 역할 → 소유자 전환, U_A 클레임) | 허용 열 id·title 조회 | 허용, 본인 2행 |
+| M03 | 같음 | 비허용 열 `secret` 조회 | 거절 `42501 permission denied for table items` |
+| M04 | 같음 | `select *` (비허용 열 포함) | 거절, 같은 이유 |
+| M05 | 같음 | 허용 열 title 갱신(조건 `id > 0`) | 허용, 본인 2행만 갱신(정책) |
+| M06 | 같음 | 비허용 열 `secret` 갱신 | 거절, 같은 이유 |
+| M07 | 같음 | INSERT (부여 없음) | 거절, 같은 이유 |
+| M08 | authenticated(U_A) → 소유자의 definer 함수 | 허용 열만 읽는 함수 | 허용, 2 |
+| M09 | 같음 | `secret`을 읽는 함수 | 거절 `42501 permission denied for table items` |
+| M10 | 같음 | `secret`을 쓰는 함수 | 거절, 같은 이유 |
+| M11 | 로컬 superuser(판독 전용) | 시험 뒤 원표: `secret` 변경 행 수 / title 변경 행 수 | 0 / 2 (U_A 행만) |
+
+8-7의 C11도 같은 사실을 관리 객체에서 보인다. `auth.users`의 id·deleted_at만 SELECT를 받은 BYPASSRLS 검사 소유자의 함수가 허용 열 밖 `encrypted_password`를 읽으면 `42501 permission denied for table users`로 거절됐다(4.11 5회차·8절). BYPASSRLS는 행 정책만 우회하고 열 권한은 우회하지 않는다.
 
 배포·소유자 경로:
 
@@ -128,7 +150,7 @@ Data API 실제 호출(publishable key, 로그인 토큰):
 | H05 | anon | 원표 GET, `Accept-Profile: gt8_core` | 406 `PGRST106` (노출 스키마 아님) |
 | H06 | anon | private 함수 RPC, `Content-Profile: gt8_private` | 406 `PGRST106` |
 | H11 | authenticated | `rpc/gt8_public_ping` | 200 |
-| H12 | authenticated | `rpc/gt8_my_items` | 200, 본인 행 2개만 |
+| H12 | authenticated | `rpc/gt8_my_items` | 200, 본인 행 2개만 (2차부터 상태·행 수 2·행 ID 11·12를 모두 단정) |
 | H13 | authenticated | `rpc/gt8_legacy` | 403 `42501` |
 | H14 | authenticated | `rpc/gt8_not_granted` | 403 `42501` |
 | H15 | authenticated | api에 없는 원표 GET | 404 `PGRST205` |
@@ -145,6 +167,7 @@ Data API 실제 호출(publishable key, 로그인 토큰):
 | 1회차 | SQL 6건(G03 → A12·A13·B11·B12·R01), HTTP 1건(H12) | 스크립트 결함. 함수 소유자에게 자기 스키마(`gt8_private`) USAGE가 없어 소유자로 전환해도 EXECUTE를 부여하지 못함(`permission denied for schema`). 그 뒤 부여에 기대던 6건이 연쇄로 거절 | 소유자에게 `gt8_private` USAGE 부여를 추가 |
 | 1회차 | A24가 권한 오류가 아닌 `UPDATE requires a WHERE clause`로 거절 | 로컬 DB의 WHERE 없는 UPDATE 차단(safeupdate로 보임)이 권한 검사보다 먼저 걸림 | 조건을 붙여 권한 오류(`permission denied for table users`)를 확인 |
 | 2회차 이후 | 없음 (SQL 74/74, HTTP 14/14) | - | 이후 실행기 대기 조건을 "시험 함수가 스키마 캐시에 보일 때"로 바꾼 최종본도 다시 실행해 같은 결과 |
+| 2차 실행 (검증 지적 반영, 8절) | 없음 (SQL 86/86, HTTP 14/14). 거절 51건·경고 1건 모두 기대한 SQLSTATE·메시지 | - | 판정 강화 첫 실행부터 기대와 같음. 정리 SQL 수정 뒤 한 번 더 실행해 같은 결과 |
 
 ### 3.4 확인한 사실과 설계 영향
 
@@ -197,7 +220,7 @@ Data API 실제 호출(publishable key, 로그인 토큰):
 | 시점 | amr 종류 | 발급 시각 − amr 시각 | 세션 | 사용자 일치 | 근거 |
 |---|---|---|---|---|---|
 | A2(sms) 성공 직후 | `otp` | 0초 | 새 세션 S1 | 일치 | P07 |
-| 같은 세션 갱신 성공 직후(5초 대기 후 갱신) | `otp` | 6초 (amr 시각이 A2 때와 같음) | S1 유지 | 일치 | R01~R03 |
+| 같은 세션 갱신 성공 직후(5초 대기 후 갱신) | `otp` | 6초, 2차 7초 (amr 시각이 A2 때와 같음) | S1 유지 | 일치 | R01~R03 |
 | 별도 A3(비밀번호) 성공 직후 | `password` | 0초 | 새 세션 S2, S1도 남음 | 일치 | W05·W06 |
 | 기존 계정의 두 번째 A2 | `otp` | 0초 | 새 세션 S3 | 일치 | P11 |
 | A2 `phone_change` 확인 직후 | `otp` | 0초 | 새 토큰 발급 | 일치 | Y05 |
@@ -210,7 +233,7 @@ Data API 실제 호출(publishable key, 로그인 토큰):
 
 | ID | 요청 | 결과 | 판정 |
 |---|---|---|---|
-| P05 | A1 직후 같은 번호로 재요청 | 429 `over_sms_send_rate_limit`, 메시지에 남은 초(57초) 표시 | 일치 (60초 제한) |
+| P05 | A1 직후 같은 번호로 재요청 | 429 `over_sms_send_rate_limit`, 메시지에 남은 초(57초, 2차 58초) 표시 | 일치 (60초 제한) |
 | P10 | 첫 A1 61초 뒤 재요청 | 200 | 일치 |
 | P06 | A2 오입력 | 403 `otp_expired` ("Token has expired or is invalid") | 일치 (오입력과 만료가 같은 오류, 01 9장) |
 | P07 | A2 고정 코드 | 200 | 일치 |
@@ -271,8 +294,8 @@ A1이 계정을 만든 직후 암호 열에 이미 값이 있었다(P04, 서버�
 |---|---|---|---|
 | C04 | 잠금 전용 역할에 `auth.users` 열 UPDATE 부여(FOR UPDATE에 필요) | 경고 "no privileges were granted". `postgres`는 auth 표에 SELECT만 GRANT OPTION이 있음 | 차이 → 4.9 |
 | L01 | 최소 권한 잠금 소유자의 고정 `FOR UPDATE` 함수 | 거절 | 차이 → 4.9 |
-| L02 | 관리 계정 소유 잠금 함수로 A 행을 8초 잠근 동안, 별도 연결의 같은 행 UPDATE(lock_timeout 1.5초) | `lock timeout` | 잠금 경합 확인 (관리 권한으로만) |
-| L03 | 같은 잠금 동안 A가 Auth로 사용자 정보 변경(PUT /user) | 약 4.1초 기다린 뒤 200 (잠금 해제 후 처리, 잠금 연결 전체 약 8.1초) | Auth의 원행 갱신도 같은 잠금에 막힘을 확인 |
+| L02 | 관리 계정 소유 잠금 함수로 A 행을 8초 잠근 동안, 별도 연결의 같은 행 UPDATE(lock_timeout 1.5초) | `lock timeout` (2차부터 `55P03`까지 단정) | 잠금 경합 확인 (관리 권한으로만) |
+| L03 | 같은 잠금 동안 A가 Auth로 사용자 정보 변경(PUT /user) | 약 4.1초(2차 4.3초) 기다린 뒤 200 (잠금 해제 후 처리, 잠금 연결 전체 약 8.1초) | Auth의 원행 갱신도 같은 잠금에 막힘을 확인 |
 | U01·U02·U03 | 일반 사용자(authenticated)의 `auth.users` UPDATE, `auth.sessions` DELETE, 잠금 함수 실행 | 모두 거절 | 일치 |
 | C05 | 동기화 역할에 `auth.users` TRIGGER 부여 | 경고(부여 안 됨) | 설치자는 `postgres`만 가능(자기 TRIGGER 권한) |
 | O02·T01 | 트리거 함수 소유자가 설치자(`postgres`)에게 EXECUTE 부여 → `auth.users`에 AFTER UPDATE 트리거 설치 | 허용 | 일치 (06 3절 "설치자에게 외부 함수 EXECUTE") |
@@ -285,12 +308,20 @@ A1이 계정을 만든 직후 암호 열에 이미 값이 있었다(P04, 서버�
 
 ### 4.9 설계와 어긋나는 플랫폼 제약 (결정 필요)
 
-| 번호 | 사실 | 근거 | 영향과 선택지 (결정하지 않음) |
-|---|---|---|---|
-| 8-7-a | `auth.users`·`auth.sessions`는 RLS가 켜져 있고 정책이 없다. NOBYPASSRLS 소유자의 definer 함수는 열 권한을 받아도 **0행을 본다** | K01·K02·V02 | 06 1절·3절의 "비노출 검사 함수 소유자에게 필요한 열만"을 NOBYPASSRLS로는 구현할 수 없다. 관리 객체 정책은 바꾸지 않는다는 전제에서, 후보는 ① BYPASSRLS 검사 전용 소유자 + 필요한 열만 SELECT(시험에서 정상 판정, 허용 열 밖 조회는 거절 C11) ② `postgres` 소유 definer(권한이 넓음) |
-| 8-7-b | `postgres`는 `auth` 스키마 USAGE를 부여할 수 없다. 시험에서는 USAGE가 있는 `anon`의 구성원으로 만들어 우회했다 | C03·C10 | 우회는 검사 소유자에게 anon의 다른 권한까지 상속시킨다. 우회 여부와 방식 결정 필요 |
-| 8-7-c | 최소 권한 잠금 전용 소유자는 만들 수 없다(UPDATE 부여 불가 + 8-7-a·b). 잠금은 관리 권한 계정에서만 됐다 | C04·L01·L02 | [로컬 준비](../local-setup.md) 86줄대로 권한 확대 없이 **가입·부여 경합 설계를 재검토**해야 함 |
-| 8-7-d | 트리거 설치자는 `postgres`만 될 수 있고(TRIGGER 부여 불가), 트리거 함수 소유자는 auth를 재조회할 수 없다 | C05·S01·T01 | 06 3절의 "새 문장에서 Auth와 01을 다시 읽는다"는 NOBYPASSRLS 소유자로 불가. NEW 값만 쓸지, 재조회용 권한을 8-7-a와 같은 방식으로 줄지 결정 필요 |
+영향 위치는 기준 커밋 `48a499f`의 원문 줄 번호다(`git show 48a499f:<경로>`로 각 줄을 확인). 이번에는 해당 문서를 고치지 않는다.
+
+| 번호 | 사실 | 근거 | 영향받는 문서 위치 | 선택지 (결정하지 않음) |
+|---|---|---|---|---|
+| 8-7-a | `auth.users`·`auth.sessions`는 RLS가 켜져 있고 정책이 없다. NOBYPASSRLS 소유자의 definer 함수는 열 권한을 받아도 **0행을 본다** | K01·K02·V02 | [06](../06-security.md) 30·34·35줄(비노출 검사 함수 소유자에게 필요한 열만), [로컬 준비](../local-setup.md) 83줄(용도별 NOLOGIN·NOBYPASSRLS 함수 소유자)·86줄(검사 역할의 U·S·종료·삭제 판정) | 아래 후보 ①·②. 둘 다 문서와 충돌한다 |
+| 8-7-b | `postgres`는 `auth` 스키마 USAGE를 부여할 수 없다(GRANT OPTION 없음). 시험에서는 USAGE가 있는 `anon`의 구성원으로 만들어 우회했다 | C03·C10, 8-6 K16 | 06 30줄(관리 환경에서 가능 여부 확인)·217줄(실행 소유자에게 private·auth·app USAGE) | 우회하면 검사 소유자가 anon의 권한을 모두 상속한다. 여기에는 8-6-f의 public 자동 권한(관리 계정이 public에 새로 만드는 표·함수·시퀀스에 anon 권한이 붙음)도 들어간다. 우회 여부와 방식 결정 필요 |
+| 8-7-c | 최소 권한 원행 잠금 전용 소유자는 만들 수 없다(`auth.users` UPDATE 부여 불가 C04, 그리고 8-7-a·b). 잠금은 관리 권한 계정에서만 됐다 | C04·L01·L02 | 06 34·60·247·248줄, [05](../05-database-functions.md) 75·99·103·123줄, [8단계 작업 순서](../../plan/stages/08-backend.md) 21줄, 로컬 준비 86줄(관리 권한이 필요하면 권한 확대 없이 가입·부여 경합 설계 재검토) | 가입·부여 경합 설계 재검토. 대안 후보(평가하지 않음): `auth.users` 원행 대신 01 회원 행(자체 표)을 잠그거나 advisory 잠금으로 가입·부여를 직렬화 |
+| 8-7-d | 트리거 설치자는 `postgres`만 될 수 있고(TRIGGER 부여 불가 C05), 트리거 함수 소유자(NOBYPASSRLS)는 auth를 새 문장으로 재조회할 수 없다 | C05·S01·T01 | 06 34·201·216~218줄, 06 305줄(T03 설치자·실행자 권한 분리), 05 103줄, [03](../03-database-design.md) 179줄 | NEW 값만 쓸지, 재조회 권한을 8-7-a의 후보 방식으로 줄지 결정 필요. 설치자 분리는 현재 구성으로는 불가 |
+
+8-7-a 후보와 문서 충돌:
+
+- **① BYPASSRLS 검사 전용 소유자 + 필요한 열만 SELECT.** 시험에서 세션 판정은 정상이었고(V01·V03~V07), 허용 열 밖 조회는 거절됐다(C11, BYPASSRLS는 열 권한을 우회하지 않음). 그러나 06 47줄("superuser·BYPASSRLS·서비스 키는 정책을 우회할 수 있어 요청 처리에 사용하지 않는다"), 06 339줄("기존 미확정 동작을 권한 확대나 세션 검사 생략으로 대체하지 않는다"), 로컬 준비 83줄("용도별 NOLOGIN·NOBYPASSRLS 함수 소유자")과 충돌한다. 또 auth 스키마 USAGE가 필요하므로 **8-7-b의 anon 구성원 우회도 함께 필요**하고, 그러면 anon을 상속해 **8-6-f의 public 자동 권한까지 상속**한다.
+- **② `postgres` 소유 definer.** BYPASSRLS를 가진 관리 계정이 소유자라 열 제한도 없이 권한이 넓다. ①과 같은 이유로 06 47·339줄, 로컬 준비 83줄과 충돌한다.
+- 결정은 별도 설계 작업에서 한다. 8-7-c의 대안 후보도 여기서는 이름만 적고 평가하지 않는다.
 
 ### 4.10 최근 인증 허용 시간 (결정 초안, 확정 아님)
 
@@ -310,7 +341,8 @@ A1이 계정을 만든 직후 암호 열에 이미 값이 있었다(P04, 서버�
 | 2회차 | 시작 정리 실패 | `auth` 표의 열 권한은 부여자가 `postgres`라 `DROP OWNED`로 지워지지 않음 | 정리 스크립트에서 `postgres`로 전환해 회수 |
 | 3회차 | T01 거절(→ Y02·Y06 동기화 안 됨) | 소유자를 바꾼 뒤 설치자 `postgres`에게 트리거 함수 EXECUTE가 없음 | 소유자가 설치자에게 EXECUTE 부여(O02) |
 | 4회차 | 판정상 없음 (SQL 25/25, Auth·HTTP 43/43) | 결과 판독에서 C10·C11·L01·S01이 의도한 이유가 아니라 `permission denied for function`으로 거절된 것을 발견. 소유자를 바꾼 뒤 호출자 `postgres`에게 EXECUTE가 없었음 | 각 소유자가 `postgres`에게 EXECUTE 부여 |
-| 5회차(최종) | 없음 (SQL 25/25, Auth·HTTP 43/43). 거절 이유도 의도대로: C10·S01 `permission denied for schema auth`, C11·L01 `permission denied for table users` | - | 정리 뒤 시험 역할·시험 계정 0개 |
+| 5회차 | 없음 (SQL 25/25, Auth·HTTP 43/43). 거절 이유도 의도대로: C10·S01 `permission denied for schema auth`, C11·L01 `permission denied for table users` | - | 정리 뒤 시험 역할·시험 계정 0개 |
+| 2차 실행 (검증 지적 반영, 8절) | 없음 (SQL 25/25, Auth·HTTP 43/43). 5회차에서 눈으로 판독한 거절·경고 이유를 이제 판정이 직접 단정: 거절 7건(C10·S01 `42501 permission denied for schema auth`, C11·L01·U01 `42501 permission denied for table users`, U02 `... table sessions`, U03 `... function lock_user_admin`), 경고 3건(C03 `01007 no privileges were granted for "auth"`, C04 `... for column "id" of relation "users"`, C05 `... for "users"`). E01·E02·W07·Z06과 L02(`55P03`)도 정확한 코드로 대조 | - | 정리 뒤 시험 역할·스키마·트리거·Auth 계정 0개 |
 
 ## 5. 8단계 작업 1 증거 대조표
 
@@ -320,10 +352,10 @@ A1이 계정을 만든 직후 암호 열에 이미 값이 있었다(P04, 서버�
 |---|---|---|
 | Data API는 api만 노출 | 2절 설정, 3.2 H05·H06·H16~H18 (다른 스키마 요청 406) | 로컬 충족 |
 | 기본 실행 권한 회수 | 3.2 K01~K03·K15·N03~N05·N12, 3.4 8-6-a·b | 로컬 충족 (모의 객체) |
-| RLS 기본 거절 뒤 허용 열·함수만 개방 | 3.2 O01~O03·K10·A12~A16·B11·B12·H12 | 로컬 충족 (모의 객체) |
+| RLS 기본 거절 뒤 허용 열·함수만 개방 | RLS 기본 거절: 3.2 O01~O03·K10. 허용 함수만: A11~A13·B11·B12·H12, 미부여 함수 거절 N03·N05·A17. 허용 열만: 3.2 열 제한 M02~M11(허용 열 조회·갱신은 본인 행만, 비허용 열 `secret` 조회·갱신·INSERT와 이를 쓰는 definer 함수는 `42501 permission denied for table items`), auth 표에서는 8-7 C11. A14~A16은 앱 역할에 `gt8_core` USAGE가 없어 스키마 단계에서 거절된 것이라 RLS·열 제한의 근거로 쓰지 않음 | 로컬 충족 (모의 객체, 2차 실행에서 열 제한 시험 추가) |
 | private·core와 서버 역할 분리 | 3.2 R01~R14·N07·N14·A18 | 로컬 충족 (런타임 LOGIN 역할로 흉내, 실제 Edge 연결 미시험) |
 | 배포 역할과 런타임 역할 (local-setup 83줄) | 3.2 D01~D05·G02·G03·A20·R06·R07·R11 | 로컬 충족. 소유자 변경 절차 보완 필요(8-6-c) |
-| 초기 모의 권한 시험 (local-setup 84줄) | 3.2 전체 | 로컬 충족 |
+| 초기 모의 권한 시험 (local-setup 84줄) | 3.2 전체(거절 이유까지 판정, 8절) | 로컬 충족 |
 | **역할별 비공개 데이터·직접 쓰기 거절표** | 3.2 | 로컬 모의 객체 기준 충족. 실제 28개 테이블은 구현 후 회귀(local-setup 85줄) |
 | Auth와 서버 경계 (local-setup 86줄) | 4.7·4.8 | 부분 충족. 세션 판정·직접 변경 거절·트리거는 확인. 최소 권한 잠금은 불가(8-7-c, 설계 재검토 필요). Edge 전용 연결 미시험 |
 | 공개 가입 (local-setup 87줄) | 4.2 | 로컬 충족. 개발 클라우드 미확인 |
@@ -337,7 +369,12 @@ A1이 계정을 만든 직후 암호 열에 이미 값이 있었다(P04, 서버�
 
 ## 6. 문서에서 고칠 점 (이번에는 고치지 않음)
 
-- [06](../06-security.md) 1절 관리 객체 경계와 3절: NOBYPASSRLS 검사·동기화 소유자로는 auth 표를 읽을 수 없고, `postgres`는 auth 스키마 USAGE·auth 표 UPDATE·TRIGGER를 부여할 수 없다(4.9). 결정 뒤 소유자 속성과 재조회 방식을 고쳐야 한다.
+- 4.9의 플랫폼 제약은 결정 뒤 아래 위치를 함께 고쳐야 한다(기준 `48a499f` 줄 번호, 4.9 표와 같음).
+  - NOBYPASSRLS 검사 소유자 0행(8-7-a): [06](../06-security.md) 30·34·35줄, [로컬 준비](../local-setup.md) 83·86줄.
+  - auth 스키마 USAGE 부여 불가(8-7-b): 06 30·217줄.
+  - 최소 권한 원행 잠금 불가(8-7-c): 06 34·60·247·248줄, [05](../05-database-functions.md) 75·99·103·123줄, [8단계 작업 순서](../../plan/stages/08-backend.md) 21줄, 로컬 준비 86줄.
+  - 트리거 설치자 분리와 재조회 불가(8-7-d): 06 34·201·216~218줄, 05 103줄, [03](../03-database-design.md) 179줄, 06 305줄(T03).
+  - 8-7-a 후보 ①(BYPASSRLS 소유자)·②(`postgres` 소유 definer)는 06 47줄(BYPASSRLS를 요청 처리에 쓰지 않음)·339줄(권한 확대로 대체 금지), 로컬 준비 83줄(NOLOGIN·NOBYPASSRLS 소유자)과 충돌한다. ①은 8-7-b의 anon 구성원 우회도 필요하고, anon을 상속하면 8-6-f의 public 자동 권한까지 상속한다. 8-7-c의 대안 후보(01 회원 행 잠금 또는 advisory 잠금으로 직렬화)는 평가하지 않았다. 설계 결정은 별도 작업이다.
 - [06](../06-security.md) 2·3절 배포 기준: 함수 소유자 변경 시 새 소유자의 스키마 CREATE, 소유자의 자기 스키마 USAGE, 관리 계정의 SET 자격이 필요하다(8-6-c·g). 배포 순서에 넣어야 한다.
 - [01 10장](../../foundation/01-tech-stack.md): "로그인 토큰의 amr 읽기"와 "문자 인증번호 유효 시간"의 로컬 확인 결과(4.3·4.6)를 반영할 수 있다. 9장 "로컬 CLI는 이 값을 따로 고정"에 CLI 3.6.0의 상수값 6000(자릿수 6도 상수)을 적을 수 있다.
 - [로컬 준비](../local-setup.md) 95줄: Auth v2.199.0도 같은 시험 번호 경로임을 추가할 수 있다.
@@ -348,9 +385,9 @@ A1이 계정을 만든 직후 암호 열에 이미 값이 있었다(P04, 서버�
 
 | 항목 | 결과 |
 |---|---|
-| 시험 객체 정리 | 8-6·8-7 정리 스크립트 실행, 시험 역할·스키마·시험 계정 0개 |
-| `stop` | 종료 코드 0, 프로젝트 컨테이너 0개 |
-| 포트 54320~54329 | `stop` 뒤 127.0.0.1 연결 시험 10개 모두 닫힘, `Get-NetTCPConnection` LISTEN 0개 |
+| 시험 객체 정리 | 8-6·8-7 정리 스크립트 실행, 시험 역할·스키마·시험 계정 0개 (2차 실행 뒤에도 시험 역할·스키마·`gt87` 트리거·Auth 계정 0개) |
+| `stop` | 종료 코드 0, 프로젝트 컨테이너 0개 (2차 실행 뒤 같음) |
+| 포트 54320~54329 | `stop` 뒤 127.0.0.1 연결 시험 10개 모두 닫힘, `Get-NetTCPConnection` LISTEN 0개 (2차 실행 뒤 같음) |
 | Docker Desktop | 켜 둠 (서버 응답 29.9.2) |
 
 남은 항목:
@@ -358,3 +395,36 @@ A1이 계정을 만든 직후 암호 열에 이미 값이 있었다(P04, 서버�
 - 결정 필요: 4.9의 네 가지(검사 소유자 BYPASSRLS 여부, auth 스키마 USAGE 우회, 원행 잠금을 쓰는 가입·부여 경합 설계, 트리거 재조회), 4.10 최근 인증 허용 시간 확정, `api.auto_expose_new_tables` 값.
 - 미입증·미확인: 일반 OTP 서버 만료(문자 업체 결정 후), 실제 Edge 전용 연결, 시험 로그인 역할의 암호 인증, 트리거 실패 시 Auth 거래 롤백, 개발 클라우드 대조 전부.
 - 1차 기록의 남은 차이 3건 처리: OTP 유효 시간은 차이 유지(문서에 값 없음, 로컬 CLI 상수), Vector 재시작은 analytics 끄기로 해소, 망 노출은 이번 범위 밖(실기기 연결 전 처리).
+
+## 8. 2차 실행 (독립 검증 지적 반영)
+
+독립 검증은 1차 기록의 재현 결과가 모두 일치한다고 보았고, 아래 지적을 남겼다. 실험 스크립트를 보정한 뒤 깨끗한 상태(스택 정지 상태에서 기동, 각 실행기가 시작할 때 정리 스크립트를 먼저 실행)에서 전부 다시 실행했다. 기준 커밋은 `48a499f`다.
+
+| 지적 | 조치 | 반영 위치 |
+|---|---|---|
+| 5절 "허용 열 개방"을 3.2 근거로 충족이라 했으나 부여하지 않은 열의 거절 시험이 없음. A14~A16은 RLS가 아니라 스키마 USAGE에서 거절됨 | 8-6에 열 제한 시험 M00~M11 추가(허용 열만 GRANT한 뒤 `secret` 조회·갱신 거절). A14~A16의 거절 원인을 스키마 USAGE로 바로잡고 8-7 C11 인용 추가 | 3.1, 3.2, 3.3, 5절 |
+| 4.9·6절의 플랫폼 제약 영향 위치가 불완전 | 기준 커밋 원문 줄을 확인해 위치를 모두 적고, 8-7-a 후보 ①·②의 문서 충돌, ①의 anon 우회 필요와 public 자동 권한 상속, 8-7-c 대안 후보를 적음(평가·결정은 하지 않음) | 4.9, 6절 |
+| 판정이 느슨함(앞부분 일치, 이유 없는 거절) | 아래 "판정 강화" | `supabase/experiments/` |
+
+판정 강화:
+
+- SQL 거절·경고: 기대를 `DENY:<SQLSTATE>:<메시지 요지>`·`WARN:<SQLSTATE>:<메시지 요지>`로 적고 첫 오류(경고)와 대조한다. 이유 없는 `DENY`·`WARN`은 실패로 본다. 시험 SQL은 `VERBOSITY verbose`로 돌린다. 8-6 거절 51건·경고 1건, 8-7 거절 7건·경고 3건이 대상이다.
+- HTTP: 기대가 실측 "상태 코드 + 오류 코드"와 정확히 같아야 한다. E01 `400 email_provider_disabled`, E02 `422 email_provider_disabled`, W07 `400 current_password_required`, Z06 `403 user_not_found`(1차의 앞부분 `4` 일치를 대체). H12는 상태·행 수·행 ID를 `200/2/11,12`로 단정한다. L02는 `55P03`(lock timeout)까지 본다. 값 대조도 대소문자까지 정확히 같아야 한다.
+- 정리 SQL의 번호: `8-7-auth-cleanup.sql`은 시험 번호를 파일에 두지 않고, 실행기가 config의 시험 번호와 매개변수(`-PhoneB`·`-PhoneX`, 기본 가짜 번호)를 psql 변수로 넘긴다. 같은 방식으로 `8-6-privileges-cleanup.sql`은 `-Phone`을 받는다. 변수가 없으면 아무것도 지우기 전에 멈춘다.
+- 판정 자체 확인(합성 입력): 이유 일치는 통과, 다른 메시지·다른 SQLSTATE·이유 없는 `DENY`·거절 기대인데 허용·다른 경고는 모두 실패. HTTP 기대 `4`·`400`은 실측 `400 email_provider_disabled`에 대해 실패. 정리 SQL을 변수 없이 실행하면 종료 코드 3으로 멈춤. 8-6 정리 SQL은 처음에 변수 검사가 삭제 문장 뒤에 있어 맨 위로 옮기고 다시 확인했다.
+
+실행 순서와 결과:
+
+| 순서 | 내용 | 결과 | 경과 |
+|---|---|---|---|
+| 1 | 시작 상태 | 스택 정지(프로젝트 컨테이너 0개), Docker 29.9.2, CLI 3.6.0 | - |
+| 2 | `start --ignore-health-check` 1·2회 | 보고된 종료 코드 0이지만 **DB 컨테이너 하나만** 실행됨. DB 컨테이너의 포트 설정(54322)은 있으나 실제 공개 목록이 비어 있어 호스트에서 54322 연결 거부, CLI가 연결을 기다리다 끝남. 2회 뒤 `stop` | 136초 / 129초 |
+| 3 | 원인 분리 | 같은 Docker로 시험 컨테이너를 127.0.0.1:54329와 0.0.0.0:54322에 공개하면 둘 다 정상. Windows 제외 포트 범위는 50000~50059뿐 | - |
+| 4 | `start --ignore-health-check` 3회 | 컨테이너 10개 실행(analytics·vector 없음), DB 포트 공개 정상, REST는 `api` 없음으로 503(2절과 같음) | 측정하지 않음(약 40초 안팎) |
+| 5 | 8-6 실행 | SQL 86/86, Data API 14/14, 기대와 다름 0 | 21.1초 |
+| 6 | 8-7 실행 | SQL 25/25(정적 18 + 세션 조합 7), Auth/HTTP 43/43, 기대와 다름 0 | 78.1초 |
+| 7 | 8-6 정리 SQL의 변수 검사 위치 수정 뒤 8-6 재실행 | SQL 86/86, Data API 14/14 | 21.3초 |
+| 8 | 정리 확인과 종료 | 시험 역할·시험 스키마·`gt87` 트리거·Auth 계정 0개. `stop` 종료 코드 0, 컨테이너 0개, 54320~54329 연결 시험 모두 닫힘, LISTEN 0개. Docker Desktop은 켜 둠 | - |
+
+- 1·2회 기동에서 DB 포트가 공개되지 않은 원인은 **미확인**이다. Docker Desktop을 재시작하지 않았고, 원인 분리 시험 뒤 3회째 기동은 정상이었다. CLI가 이 상태에서도 종료 코드 0을 보고했으므로 기동 성공 판정은 종료 코드만으로 하지 말고 컨테이너 수와 포트를 함께 본다.
+- 2차 실행의 실측값 차이(갱신 뒤 경과 7초, 재요청 남은 초 58초, L03 대기 4.3초)는 4.3·4.4·4.8 표에 함께 적었다. 판정은 1차와 같다.

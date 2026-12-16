@@ -6,15 +6,17 @@
 --       docs/backend/06-security.md 2·3절
 --
 -- 표기
---   \warn CHECK|ID|주체|확인 내용|기대   기대 = ALLOW, ALLOW:<행 수 또는 값>, DENY, WARN
+--   \warn CHECK|ID|주체|확인 내용|기대   기대 = ALLOW, ALLOW:<행 수 또는 값>, DENY:<SQLSTATE>:<메시지 요지>, WARN:<SQLSTATE>:<메시지 요지>
 --   \warn ROWS|<값>                      바로 앞 CHECK 문장이 돌려준 값
---   각 CHECK 결과는 실행기가 stderr 의 ERROR/WARNING 줄로 판정한다.
+--   각 CHECK 결과는 실행기가 stderr 의 ERROR/WARNING 줄로 판정한다. 거절·경고는 첫 오류의 SQLSTATE 와 메시지 요지까지
+--   맞아야 통과한다(lib.ps1 Read-Gt8Checks). 그래서 VERBOSITY 는 verbose(ERROR:  42501: ... 형식)로 둔다.
+--   거절 이유는 문서가 기대하는 경계와 맞춘다. 예: core 원표는 앱 역할에 gt8_core USAGE 가 없어 스키마 단계에서 거절된다.
 --   \c 는 새 연결이다. 컨테이너 안 127.0.0.1 접속은 pg_hba 상 trust 라서 암호는 쓰지 않는다(역할 권한만 시험).
 --
 -- 시험 객체: 스키마 api(임시, Data API 노출 대상 이름), gt8_private, gt8_core / 역할 gt8_* / public.gt8_auto_probe
 
 \set ON_ERROR_STOP 0
-\set VERBOSITY terse
+\set VERBOSITY verbose
 \pset pager off
 \if :{?U_A}
 \else
@@ -53,7 +55,7 @@ grant create on database postgres to gt8_deployer;
 \c "host=127.0.0.1 dbname=postgres user=gt8_deploy_login"
 \warn SECTION|2|gt8_deploy_login|배포 역할 전환과 시험 객체 생성
 
-\warn CHECK|D01|gt8_deploy_login(전환 전)|스키마 생성(상속 없음이라 배포 역할 권한을 못 씀)|DENY
+\warn CHECK|D01|gt8_deploy_login(전환 전)|스키마 생성(상속 없음이라 배포 역할 권한을 못 씀)|DENY:42501:permission denied for database postgres
 create schema api;
 
 \warn CHECK|D02|gt8_deploy_login|SET ROLE gt8_deployer|ALLOW
@@ -143,7 +145,7 @@ create policy gt8_reader_own on gt8_core.items for select to gt8_reader_owner
   using (owner_uid = nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid);
 create policy gt8_task_count on gt8_core.items for select to gt8_task_owner using (true);
 
-\warn CHECK|D04|gt8_deployer|새 소유자에게 스키마 CREATE 없이 함수 소유자 변경|DENY
+\warn CHECK|D04|gt8_deployer|새 소유자에게 스키마 CREATE 없이 함수 소유자 변경|DENY:42501:permission denied for schema gt8_private
 alter function gt8_private.my_items() owner to gt8_reader_owner;
 
 \warn CHECK|D05|gt8_deployer|스키마 CREATE 를 잠시 준 뒤 소유자 변경, 바로 회수|ALLOW
@@ -170,7 +172,7 @@ alter table gt8_core.items force row level security;
 select count(*) as n from gt8_core.items \gset
 \warn ROWS|:n
 
-\warn CHECK|O03|gt8_deployer(표 소유자)|FORCE 뒤 core 원표 INSERT|DENY
+\warn CHECK|O03|gt8_deployer(표 소유자)|FORCE 뒤 core 원표 INSERT|DENY:42501:new row violates row-level security policy for table "items"
 insert into gt8_core.items values (99, :'U_A', 'owner-insert', 'x');
 
 ------------------------------------------------------------------------------------------
@@ -213,7 +215,7 @@ select count(*) as n from pg_default_acl d
  where d.defaclrole = 'gt8_deployer'::regrole and d.defaclnamespace = 0 and d.defaclobjtype = 'f' \gset
 \warn ROWS|:n
 
-\warn CHECK|K16|postgres|함수 소유자에게 auth 스키마 USAGE 부여 시도(postgres 에 GRANT OPTION 없음)|WARN
+\warn CHECK|K16|postgres|함수 소유자에게 auth 스키마 USAGE 부여 시도(postgres 에 GRANT OPTION 없음)|WARN:01007:no privileges were granted for "auth"
 grant usage on schema auth to gt8_reader_owner;
 
 -- 참고용 출력(stdout)
@@ -244,38 +246,38 @@ select pg_get_userbyid(defaclrole) as role, defaclnamespace::regnamespace as sch
 \c "host=127.0.0.1 dbname=postgres user=authenticator"
 set role anon;
 \warn SECTION|4a|anon|선별 부여 전
-\warn CHECK|N01|anon|core 원표 SELECT|DENY
+\warn CHECK|N01|anon|core 원표 SELECT|DENY:42501:permission denied for schema gt8_core
 select count(*) from gt8_core.items;
-\warn CHECK|N02|anon|core 원표 INSERT(직접 쓰기)|DENY
+\warn CHECK|N02|anon|core 원표 INSERT(직접 쓰기)|DENY:42501:permission denied for schema gt8_core
 insert into gt8_core.items values (90, :'U_A', 'anon', 'x');
-\warn CHECK|N03|anon|api.gt8_public_ping (전역 회수 뒤 생성, 아직 부여 없음)|DENY
+\warn CHECK|N03|anon|api.gt8_public_ping (전역 회수 뒤 생성, 아직 부여 없음)|DENY:42501:permission denied for function gt8_public_ping
 select api.gt8_public_ping();
 \warn CHECK|N04|anon|api.gt8_legacy (기본값 회수 전에 만든 기존 함수)|ALLOW:legacy
 \set n ''
 select api.gt8_legacy() as n \gset
 \warn ROWS|:n
-\warn CHECK|N05|anon|api.gt8_not_granted|DENY
+\warn CHECK|N05|anon|api.gt8_not_granted|DENY:42501:permission denied for function gt8_not_granted
 select api.gt8_not_granted();
-\warn CHECK|N06|anon|api.gt8_my_items|DENY
+\warn CHECK|N06|anon|api.gt8_my_items|DENY:42501:permission denied for function gt8_my_items
 select * from api.gt8_my_items();
-\warn CHECK|N07|anon|gt8_private.my_items 직접 호출|DENY
+\warn CHECK|N07|anon|gt8_private.my_items 직접 호출|DENY:42501:permission denied for schema gt8_private
 select * from gt8_private.my_items();
-\warn CHECK|N08|anon|api.gt8_probe_extra (스키마 추가 부여 회수 뒤)|DENY
+\warn CHECK|N08|anon|api.gt8_probe_extra (스키마 추가 부여 회수 뒤)|DENY:42501:permission denied for function gt8_probe_extra
 select api.gt8_probe_extra();
-\warn CHECK|N09|anon|gt8_core.gt8_probe_schema_only (PUBLIC EXECUTE 는 있으나 스키마 USAGE 없음)|DENY
+\warn CHECK|N09|anon|gt8_core.gt8_probe_schema_only (PUBLIC EXECUTE 는 있으나 스키마 USAGE 없음)|DENY:42501:permission denied for schema gt8_core
 select gt8_core.gt8_probe_schema_only();
 
 \c "host=127.0.0.1 dbname=postgres user=authenticator"
 set role authenticated;
 select set_config('request.jwt.claims', :'claims_a', false) is not null as ok \gset
 \warn SECTION|4b|authenticated(U_A)|선별 부여 전
-\warn CHECK|A01|authenticated|api.gt8_public_ping|DENY
+\warn CHECK|A01|authenticated|api.gt8_public_ping|DENY:42501:permission denied for function gt8_public_ping
 select api.gt8_public_ping();
-\warn CHECK|A02|authenticated|api.gt8_my_items|DENY
+\warn CHECK|A02|authenticated|api.gt8_my_items|DENY:42501:permission denied for function gt8_my_items
 select * from api.gt8_my_items();
-\warn CHECK|A03|authenticated|gt8_private.my_items 직접 호출|DENY
+\warn CHECK|A03|authenticated|gt8_private.my_items 직접 호출|DENY:42501:permission denied for schema gt8_private
 select * from gt8_private.my_items();
-\warn CHECK|A04|authenticated|core 원표 SELECT|DENY
+\warn CHECK|A04|authenticated|core 원표 SELECT|DENY:42501:permission denied for schema gt8_core
 select count(*) from gt8_core.items;
 
 ------------------------------------------------------------------------------------------
@@ -290,7 +292,7 @@ grant execute on function api.gt8_public_ping() to anon, authenticated;
 grant execute on function api.gt8_my_items() to authenticated;
 grant usage on schema gt8_private to authenticated, gt8_runtime;
 
-\warn CHECK|G02|gt8_deployer|소유자가 아닌 private 함수의 EXECUTE 부여(소유자 권한 필요)|DENY
+\warn CHECK|G02|gt8_deployer|소유자가 아닌 private 함수의 EXECUTE 부여(소유자 권한 필요)|DENY:42501:permission denied for function my_items
 grant execute on function gt8_private.my_items() to authenticated;
 
 \warn CHECK|G03|gt8_deploy_login|배포 역할을 거쳐 함수 소유자로 전환 후 EXECUTE 부여|ALLOW
@@ -312,15 +314,15 @@ set role anon;
 \set n ''
 select api.gt8_public_ping() as n \gset
 \warn ROWS|:n
-\warn CHECK|N12|anon|api.gt8_legacy (PUBLIC 회수 뒤)|DENY
+\warn CHECK|N12|anon|api.gt8_legacy (PUBLIC 회수 뒤)|DENY:42501:permission denied for function gt8_legacy
 select api.gt8_legacy();
-\warn CHECK|N13|anon|api.gt8_my_items (authenticated 에만 부여)|DENY
+\warn CHECK|N13|anon|api.gt8_my_items (authenticated 에만 부여)|DENY:42501:permission denied for function gt8_my_items
 select * from api.gt8_my_items();
-\warn CHECK|N14|anon|gt8_private.my_items 직접 호출|DENY
+\warn CHECK|N14|anon|gt8_private.my_items 직접 호출|DENY:42501:permission denied for schema gt8_private
 select * from gt8_private.my_items();
-\warn CHECK|N15|anon|core 원표 SELECT|DENY
+\warn CHECK|N15|anon|core 원표 SELECT|DENY:42501:permission denied for schema gt8_core
 select count(*) from gt8_core.items;
-\warn CHECK|N16|anon|core 원표 DELETE|DENY
+\warn CHECK|N16|anon|core 원표 DELETE|DENY:42501:permission denied for schema gt8_core
 delete from gt8_core.items;
 
 \c "host=127.0.0.1 dbname=postgres user=authenticator"
@@ -339,27 +341,27 @@ select count(*) as n from api.gt8_my_items() \gset
 \set n ''
 select count(*) as n from gt8_private.my_items() \gset
 \warn ROWS|:n
-\warn CHECK|A14|authenticated(U_A)|core 원표 SELECT|DENY
+\warn CHECK|A14|authenticated(U_A)|core 원표 SELECT|DENY:42501:permission denied for schema gt8_core
 select count(*) from gt8_core.items;
-\warn CHECK|A15|authenticated(U_A)|core 원표 INSERT|DENY
+\warn CHECK|A15|authenticated(U_A)|core 원표 INSERT|DENY:42501:permission denied for schema gt8_core
 insert into gt8_core.items values (91, :'U_A', 'auth', 'x');
-\warn CHECK|A16|authenticated(U_A)|core 원표 UPDATE|DENY
+\warn CHECK|A16|authenticated(U_A)|core 원표 UPDATE|DENY:42501:permission denied for schema gt8_core
 update gt8_core.items set title = 'changed';
-\warn CHECK|A17|authenticated(U_A)|api.gt8_not_granted|DENY
+\warn CHECK|A17|authenticated(U_A)|api.gt8_not_granted|DENY:42501:permission denied for function gt8_not_granted
 select api.gt8_not_granted();
-\warn CHECK|A18|authenticated(U_A)|gt8_private.server_task (서버 전용)|DENY
+\warn CHECK|A18|authenticated(U_A)|gt8_private.server_task (서버 전용)|DENY:42501:permission denied for function server_task
 select gt8_private.server_task();
-\warn CHECK|A19|authenticated(U_A)|api.gt8_legacy (PUBLIC 회수 뒤)|DENY
+\warn CHECK|A19|authenticated(U_A)|api.gt8_legacy (PUBLIC 회수 뒤)|DENY:42501:permission denied for function gt8_legacy
 select api.gt8_legacy();
-\warn CHECK|A20|authenticated(U_A)|SET ROLE gt8_deployer|DENY
+\warn CHECK|A20|authenticated(U_A)|SET ROLE gt8_deployer|DENY:42501:permission denied to set role "gt8_deployer"
 set role gt8_deployer;
-\warn CHECK|A21|authenticated(U_A)|api 에 함수 생성(DDL)|DENY
+\warn CHECK|A21|authenticated(U_A)|api 에 함수 생성(DDL)|DENY:42501:permission denied for schema api
 create function api.gt8_evil() returns int language sql as $$ select 1 $$;
-\warn CHECK|A22|authenticated(U_A)|public 에 표 생성(DDL)|DENY
+\warn CHECK|A22|authenticated(U_A)|public 에 표 생성(DDL)|DENY:42501:permission denied for schema public
 create table public.gt8_evil (x int);
-\warn CHECK|A23|authenticated(U_A)|auth.users 직접 SELECT|DENY
+\warn CHECK|A23|authenticated(U_A)|auth.users 직접 SELECT|DENY:42501:permission denied for table users
 select count(*) from auth.users;
-\warn CHECK|A24|authenticated(U_A)|auth.users 직접 UPDATE|DENY
+\warn CHECK|A24|authenticated(U_A)|auth.users 직접 UPDATE|DENY:42501:permission denied for table users
 update auth.users set phone = phone where id is null;
 
 \c "host=127.0.0.1 dbname=postgres user=authenticator"
@@ -389,32 +391,120 @@ select count(*) as n from api.gt8_my_items() \gset
 \set n ''
 select gt8_private.server_task() as n \gset
 \warn ROWS|:n
-\warn CHECK|R02|gt8_runtime|다른 서버 함수 gt8_private.other_task|DENY
+\warn CHECK|R02|gt8_runtime|다른 서버 함수 gt8_private.other_task|DENY:42501:permission denied for function other_task
 select gt8_private.other_task();
-\warn CHECK|R03|gt8_runtime|회원용 gt8_private.my_items|DENY
+\warn CHECK|R03|gt8_runtime|회원용 gt8_private.my_items|DENY:42501:permission denied for function my_items
 select * from gt8_private.my_items();
-\warn CHECK|R04|gt8_runtime|core 원표 SELECT|DENY
+\warn CHECK|R04|gt8_runtime|core 원표 SELECT|DENY:42501:permission denied for schema gt8_core
 select count(*) from gt8_core.items;
-\warn CHECK|R05|gt8_runtime|api.gt8_public_ping (api USAGE 없음)|DENY
+\warn CHECK|R05|gt8_runtime|api.gt8_public_ping (api USAGE 없음)|DENY:42501:permission denied for schema api
 select api.gt8_public_ping();
-\warn CHECK|R06|gt8_runtime|SET ROLE gt8_task_owner (소유자 전환)|DENY
+\warn CHECK|R06|gt8_runtime|SET ROLE gt8_task_owner (소유자 전환)|DENY:42501:permission denied to set role "gt8_task_owner"
 set role gt8_task_owner;
-\warn CHECK|R07|gt8_runtime|SET ROLE gt8_deployer|DENY
+\warn CHECK|R07|gt8_runtime|SET ROLE gt8_deployer|DENY:42501:permission denied to set role "gt8_deployer"
 set role gt8_deployer;
-\warn CHECK|R08|gt8_runtime|gt8_core 에 표 생성(DDL)|DENY
+\warn CHECK|R08|gt8_runtime|gt8_core 에 표 생성(DDL)|DENY:42501:permission denied for schema gt8_core
 create table gt8_core.gt8_evil (x int);
-\warn CHECK|R09|gt8_runtime|gt8_private 에 함수 생성(DDL)|DENY
+\warn CHECK|R09|gt8_runtime|gt8_private 에 함수 생성(DDL)|DENY:42501:permission denied for schema gt8_private
 create function gt8_private.gt8_evil() returns int language sql as $$ select 1 $$;
-\warn CHECK|R10|gt8_runtime|public 에 표 생성(DDL)|DENY
+\warn CHECK|R10|gt8_runtime|public 에 표 생성(DDL)|DENY:42501:permission denied for schema public
 create table public.gt8_evil (x int);
-\warn CHECK|R11|gt8_runtime|담당 함수 소유자 변경|DENY
+\warn CHECK|R11|gt8_runtime|담당 함수 소유자 변경|DENY:42501:must be owner of function server_task
 alter function gt8_private.server_task() owner to gt8_runtime;
-\warn CHECK|R12|gt8_runtime|자기에게 다른 함수 EXECUTE 부여|DENY
+\warn CHECK|R12|gt8_runtime|자기에게 다른 함수 EXECUTE 부여|DENY:42501:permission denied for function other_task
 grant execute on function gt8_private.other_task() to gt8_runtime;
-\warn CHECK|R13|gt8_runtime|R12 뒤에도 다른 서버 함수 실행 불가|DENY
+\warn CHECK|R13|gt8_runtime|R12 뒤에도 다른 서버 함수 실행 불가|DENY:42501:permission denied for function other_task
 select gt8_private.other_task();
-\warn CHECK|R14|gt8_runtime|auth.users SELECT (삭제 자격 등 관리 객체 접근)|DENY
+\warn CHECK|R14|gt8_runtime|auth.users SELECT (삭제 자격 등 관리 객체 접근)|DENY:42501:permission denied for schema auth
 select count(*) from auth.users;
+
+------------------------------------------------------------------------------------------
+-- 7b. 열 제한: 함수 소유자에게 허용 열만 GRANT 한 뒤 비허용 열(secret) 조회·갱신이 거절되는지
+--     (06 "소유자에게 실제 사용하는 열만". A14~A16 은 gt8_core USAGE 단계에서 거절되므로 열 제한의 근거가 아님)
+--     전용 소유자 gt8_col_owner 에게 gt8_core USAGE 와 SELECT(id, owner_uid, title)·UPDATE(title)만 주고
+--     본인 행 정책(SELECT·UPDATE)을 둔다. 직접 전환(소유자 권한 그대로)과 authenticated 가 부르는 definer 함수 두 경로로 본다.
+------------------------------------------------------------------------------------------
+\c "host=127.0.0.1 dbname=postgres user=postgres"
+\warn SECTION|7b-0|postgres|열 제한 시험 역할
+\warn CHECK|M00|postgres|열 제한용 NOLOGIN·NOBYPASSRLS 소유자 생성, 배포 역할에만 SET 허용|ALLOW
+create role gt8_col_owner nologin noinherit nobypassrls;
+grant gt8_col_owner to gt8_deployer with inherit false, set true;
+
+\c "host=127.0.0.1 dbname=postgres user=gt8_deploy_login"
+\warn SECTION|7b-1|gt8_deploy_login|허용 열만 부여
+set role gt8_deployer;
+\warn CHECK|M01|gt8_deployer|허용 열만 부여(SELECT id·owner_uid·title, UPDATE title)와 본인 행 정책, definer 함수 3개 생성·소유자 변경|ALLOW
+grant usage on schema gt8_core to gt8_col_owner;
+grant select (id, owner_uid, title), update (title) on gt8_core.items to gt8_col_owner;
+create policy gt8_col_sel on gt8_core.items for select to gt8_col_owner
+  using (owner_uid = nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid);
+create policy gt8_col_upd on gt8_core.items for update to gt8_col_owner
+  using (owner_uid = nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid)
+  with check (owner_uid = nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid);
+create function gt8_private.col_titles() returns bigint
+  language sql stable security definer set search_path = '' as $$
+  select count(*) from (select i.id, i.title from gt8_core.items i) s
+$$;
+create function gt8_private.col_read_secret() returns bigint
+  language sql stable security definer set search_path = '' as $$
+  select count(i.secret) from gt8_core.items i
+$$;
+create function gt8_private.col_write_secret() returns bigint
+  language sql volatile security definer set search_path = '' as $$
+  with u as (update gt8_core.items i set secret = 'changed' where i.id > 0 returning i.id) select count(*) from u
+$$;
+grant create on schema gt8_private to gt8_col_owner;
+alter function gt8_private.col_titles() owner to gt8_col_owner;
+alter function gt8_private.col_read_secret() owner to gt8_col_owner;
+alter function gt8_private.col_write_secret() owner to gt8_col_owner;
+revoke create on schema gt8_private from gt8_col_owner;
+grant usage on schema gt8_private to gt8_col_owner;
+reset role;
+set role gt8_col_owner;
+grant execute on function gt8_private.col_titles(), gt8_private.col_read_secret(), gt8_private.col_write_secret() to authenticated;
+reset role;
+
+\c "host=127.0.0.1 dbname=postgres user=gt8_deploy_login"
+set role gt8_deployer;
+set role gt8_col_owner;
+select set_config('request.jwt.claims', :'claims_a', false) is not null as ok \gset
+\warn SECTION|7b-2|gt8_col_owner(U_A)|소유자 권한으로 직접
+\warn CHECK|M02|gt8_col_owner(U_A)|허용 열 id·title 조회 → 본인 행만|ALLOW:2
+\set n ''
+select count(*) as n from (select id, title from gt8_core.items) s \gset
+\warn ROWS|:n
+\warn CHECK|M03|gt8_col_owner(U_A)|비허용 열 secret 조회|DENY:42501:permission denied for table items
+select secret from gt8_core.items;
+\warn CHECK|M04|gt8_col_owner(U_A)|select * (비허용 열 포함)|DENY:42501:permission denied for table items
+select * from gt8_core.items;
+\warn CHECK|M05|gt8_col_owner(U_A)|허용 열 title 갱신 → 본인 행만(정책)|ALLOW:2
+\set n ''
+with u as (update gt8_core.items set title = title || '-m' where id > 0 returning id) select count(*) as n from u \gset
+\warn ROWS|:n
+\warn CHECK|M06|gt8_col_owner(U_A)|비허용 열 secret 갱신|DENY:42501:permission denied for table items
+update gt8_core.items set secret = 'changed' where id > 0;
+\warn CHECK|M07|gt8_col_owner(U_A)|INSERT(부여 없음)|DENY:42501:permission denied for table items
+insert into gt8_core.items (id, owner_uid, title, secret) values (92, :'U_A', 'col', 'x');
+
+\c "host=127.0.0.1 dbname=postgres user=authenticator"
+set role authenticated;
+select set_config('request.jwt.claims', :'claims_a', false) is not null as ok \gset
+\warn SECTION|7b-3|authenticated(U_A)|열 제한 소유자의 definer 함수
+\warn CHECK|M08|authenticated(U_A)|허용 열만 읽는 함수 → 본인 행만|ALLOW:2
+\set n ''
+select gt8_private.col_titles() as n \gset
+\warn ROWS|:n
+\warn CHECK|M09|authenticated(U_A)|비허용 열 secret 을 읽는 함수|DENY:42501:permission denied for table items
+select gt8_private.col_read_secret();
+\warn CHECK|M10|authenticated(U_A)|비허용 열 secret 을 쓰는 함수|DENY:42501:permission denied for table items
+select gt8_private.col_write_secret();
+
+\c "host=127.0.0.1 dbname=postgres user=supabase_admin"
+\warn SECTION|7b-4|supabase_admin|열 제한 뒤 원표 확인(로컬 superuser, 판독 전용)
+\warn CHECK|M11|supabase_admin|secret 은 그대로(변경 0행), title 은 U_A 행만 바뀜|ALLOW:0/2
+\set n ''
+select (select count(*) from gt8_core.items where secret <> 'x') || '/' || (select count(*) from gt8_core.items where title like '%-m') as n \gset
+\warn ROWS|:n
 
 ------------------------------------------------------------------------------------------
 -- 8. 참고: public 스키마의 자동 노출 기본값(auto_expose_new_tables 미설정 = 켬)

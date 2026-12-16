@@ -1,13 +1,16 @@
 ﻿# 8-7 Auth 실험 실행기 (로컬 전용)
 # 사용: 저장소 루트에서 로컬 스택을 띄운 뒤
-#   powershell -ExecutionPolicy Bypass -File supabase\experiments\8-7-auth.ps1 [-Keep] [-LogDir <경로>]
+#   powershell -ExecutionPolicy Bypass -File supabase\experiments\8-7-auth.ps1 [-Keep] [-LogDir <경로>] [-PhoneB <가짜 번호>] [-PhoneX <가짜 번호>]
 # 순서: 정리 → DB 준비·정적 확인 → 공개 가입 → A1·A2·갱신·A4·A3 → 세션 조합 → 원행 잠금 경합
 #       → 60초 재요청 → 비밀번호 변경과 옛 세션 → 번호 변경 동기화 → 로그아웃·삭제 → 정리
 # 출력: PASS/FAIL 판정과 amr 종류·경과 초. 키·토큰·암호·번호·OTP 값과 사용자 ID 는 출력하지 않는다.
 # 주의: 문자 발송 한도(시간당 30건)와 로그인·검증 한도(5분당 30건)를 쓰므로 연속 재실행은 피한다.
 param(
     [switch]$Keep,
-    [string]$LogDir = (Join-Path $env:TEMP 'gt8-logs')
+    [string]$LogDir = (Join-Path $env:TEMP 'gt8-logs'),
+    # 관리 API 로 만드는 두 번째 계정의 가짜 번호, 번호 변경 시험용 가짜 번호. 정리 스크립트에도 넘긴다.
+    [ValidatePattern('^8210[0-9]{8}$')] [string]$PhoneB = '821000000087',
+    [ValidatePattern('^8210[0-9]{8}$')] [string]$PhoneX = '821000000088'
 )
 . (Join-Path $PSScriptRoot 'lib.ps1')
 $ctx = Get-Gt8Context
@@ -20,10 +23,12 @@ $ver = @{ 'X-Supabase-Api-Version' = '2024-01-01' }
 $cfg = Get-Content -Raw -Encoding UTF8 -LiteralPath 'supabase\config.jsonc'
 $tm = [regex]::Match($cfg, '"test_otp"\s*:\s*\{\s*"(\d+)"\s*:\s*"(\d+)"')
 if (-not $tm.Success) { throw 'config.jsonc 에서 test_otp 첫 항목을 찾지 못함' }
-$T = $tm.Groups[1].Value          # 시험 번호(고정 코드 대상)
+$T = $tm.Groups[1].Value          # 시험 번호(고정 코드 대상, config.jsonc 에서 읽음)
 $CODE = $tm.Groups[2].Value       # 고정 코드
-$PB = '821000000087'              # 관리 API 로 만드는 두 번째 계정의 가짜 번호
-$PX = '821000000088'              # 번호 변경 시험용 가짜 번호
+if ($T -notmatch '^8210[0-9]{8}$') { throw 'config.jsonc 의 시험 번호 형식이 예상과 다름' }
+$PB = $PhoneB
+$PX = $PhoneX
+$cleanVars = @{ T = $T; PB = $PB; PX = $PX }
 $E1 = 'gt87-signup@example.invalid'
 $E2 = 'gt87-otp@example.invalid'
 
@@ -31,8 +36,7 @@ $checks = New-Object System.Collections.Generic.List[object]
 function Add-Check { param($c) $checks.Add($c); Write-Gt8HttpResults @($c) | Select-Object -First 1 }
 function Add-Fact {
     param([string]$Id, [string]$Actor, [string]$What, [string]$Expect, [string]$Actual, [string]$Note = '')
-    $c = [pscustomobject]@{ Id = $Id; Actor = $Actor; What = $What; Expect = $Expect; Actual = $Actual; Note = $Note; Pass = ($Actual -eq $Expect) }
-    Add-Check $c
+    Add-Check (New-Gt8Fact $Id $Actor $What $Expect $Actual $Note)
 }
 function Get-Count { param([string]$Sql) [int]((Invoke-Gt8Query -Ctx $ctx -Sql $Sql) | Select-Object -First 1) }
 function Show-Token {
@@ -50,7 +54,7 @@ function Show-Token {
 $tok = @{}
 
 '== 0. 정리'
-$c = Invoke-Gt8Psql -Ctx $ctx -File (Join-Path $PSScriptRoot '8-7-auth-cleanup.sql') -User supabase_admin
+$c = Invoke-Gt8Psql -Ctx $ctx -File (Join-Path $PSScriptRoot '8-7-auth-cleanup.sql') -User supabase_admin -Vars $cleanVars
 if ($c.ExitCode -ne 0) { $c.Err; throw '정리 실패' }
 
 '== 1. Auth 실효 설정(컨테이너 환경 변수 중 지정 항목만)'
@@ -78,10 +82,10 @@ for ($i = 0; $i -lt 45; $i++) { if ((Invoke-Gt8Http -Method POST -Url "$api/rest
 $pw0 = New-Gt8Password
 $n0 = Get-Count "select count(*) from auth.users where email = '$E1';"
 $x = Invoke-Gt8Http -Method POST -Url "$api/auth/v1/signup" -Headers ($pub + $ver) -Body @{ email = $E1; password = $pw0 }
-Add-Check (New-Gt8HttpCheck 'E01' 'anon' "이메일 signUp (전후 계정 수 $n0→$(Get-Count "select count(*) from auth.users where email = '$E1';"))" '4' $x)
+Add-Check (New-Gt8HttpCheck 'E01' 'anon' "이메일 signUp (전후 계정 수 $n0→$(Get-Count "select count(*) from auth.users where email = '$E1';"))" '400 email_provider_disabled' $x)
 $n0 = Get-Count "select count(*) from auth.users where email = '$E2';"
 $x = Invoke-Gt8Http -Method POST -Url "$api/auth/v1/otp" -Headers ($pub + $ver) -Body @{ email = $E2; create_user = $true }
-Add-Check (New-Gt8HttpCheck 'E02' 'anon' "이메일 OTP 자동 생성 허용 요청 (전후 계정 수 $n0→$(Get-Count "select count(*) from auth.users where email = '$E2';"))" '4' $x)
+Add-Check (New-Gt8HttpCheck 'E02' 'anon' "이메일 OTP 자동 생성 허용 요청 (전후 계정 수 $n0→$(Get-Count "select count(*) from auth.users where email = '$E2';"))" '422 email_provider_disabled' $x)
 Add-Fact 'E03' 'admin' '두 이메일의 Auth 계정 합계(요청 후)' '0' "$(Get-Count "select count(*) from auth.users where email in ('$E1','$E2');")"
 
 '== 4. A1 → A2 (시험 번호, 고정 코드)'
@@ -157,10 +161,10 @@ $job = Start-Job -ScriptBlock {
 } -ArgumentList $ctx.DbContainer, $UA
 Start-Sleep -Seconds 2
 $ltFile = Join-Path $env:TEMP 'gt87-lt.sql'
-[IO.File]::WriteAllText($ltFile, "set lock_timeout = '1500ms';`nupdate auth.users set raw_app_meta_data = raw_app_meta_data where id = '$UA';`n")
+[IO.File]::WriteAllText($ltFile, "\set VERBOSITY verbose`nset lock_timeout = '1500ms';`nupdate auth.users set raw_app_meta_data = raw_app_meta_data where id = '$UA';`n")
 $ltErr = (Invoke-Gt8Psql -Ctx $ctx -User postgres -File $ltFile).Err -join ' '
 Remove-Item -LiteralPath $ltFile
-Add-Fact 'L02' 'postgres(별도 연결)' '잠금 중 같은 행 UPDATE (lock_timeout 1.5초)' 'lock timeout' $(if ($ltErr -match 'lock timeout') { 'lock timeout' } else { "그 외: $ltErr" })
+Add-Fact 'L02' 'postgres(별도 연결)' '잠금 중 같은 행 UPDATE (lock_timeout 1.5초)' '55P03 lock timeout' $(if ($ltErr -match 'ERROR:\s+55P03: canceling statement due to lock timeout') { '55P03 lock timeout' } else { "그 외: $ltErr" })
 $x = Invoke-Gt8Http -Method PUT -Url "$api/auth/v1/user" -Headers ($pub + @{ Authorization = "Bearer $($A_s2.access_token)" }) -Body @{ data = @{ gt87 = 'lock-test' } }
 Add-Check (New-Gt8HttpCheck 'L03' 'A(S2)' '잠금 중 Auth 사용자 정보 변경(PUT /user) — 잠금 해제까지 대기 후 성공' '200' $x "응답까지 $($x.Ms)ms")
 $lockMs = Receive-Job -Job $job -Wait -AutoRemoveJob
@@ -181,7 +185,7 @@ $S3 = Assert-Gt8Uuid $tok['A2-again'].SessionId
 $authS2 = $pub + @{ Authorization = "Bearer $($A_s2.access_token)" }
 $P2 = New-Gt8Password
 $x = Invoke-Gt8Http -Method PUT -Url "$api/auth/v1/user" -Headers $authS2 -Body @{ password = $P2 }
-Add-Check (New-Gt8HttpCheck 'W07' 'A(S2 비밀번호 세션)' 'A4 현재 암호 없이 변경' '4' $x)
+Add-Check (New-Gt8HttpCheck 'W07' 'A(S2 비밀번호 세션)' 'A4 현재 암호 없이 변경' '400 current_password_required' $x)
 $x = Invoke-Gt8Http -Method PUT -Url "$api/auth/v1/user" -Headers $authS2 -Body @{ password = $P2; current_password = $P }
 Add-Check (New-Gt8HttpCheck 'W08' 'A(S2 비밀번호 세션)' 'A4 현재 암호와 함께 변경' '200' $x)
 Add-Fact 'W09' 'admin' '변경 뒤 세션 S1/S2/S3 존재' '0/1/0' ("{0}/{1}/{2}" -f (Get-Count "select count(*) from auth.sessions where id = '$S1';"), (Get-Count "select count(*) from auth.sessions where id = '$S2';"), (Get-Count "select count(*) from auth.sessions where id = '$S3';"))
@@ -223,7 +227,7 @@ Add-Check (New-Gt8HttpCheck 'Z04' 'admin' 'A 계정 삭제(관리 API)' '200' $x
 $x = Invoke-Gt8Http -Method POST -Url "$api/rest/v1/rpc/gt8_auth_whoami" -Headers $authS2 -Body @{}
 Add-Fact 'Z05' 'A(S2 옛 토큰)' '삭제 뒤 Data API 통과, DB 세션 검사 거짓' '200/False' "$($x.Status)/$($x.Json.session_valid)"
 $x = Invoke-Gt8Http -Method GET -Url "$api/auth/v1/user" -Headers ($authS2 + $ver)
-Add-Check (New-Gt8HttpCheck 'Z06' 'A(S2 옛 토큰)' '삭제 뒤 전용 GET /auth/v1/user' '4' $x)
+Add-Check (New-Gt8HttpCheck 'Z06' 'A(S2 옛 토큰)' '삭제 뒤 전용 GET /auth/v1/user' '403 user_not_found' $x)
 
 '== 요약'
 Write-Gt8HttpResults $checks | Select-Object -Last 1
@@ -233,7 +237,7 @@ $sqlBad = foreach ($s in $sqlAll) { if (-not $s.Pass) { $s } }
 
 if (-not $Keep) {
     '== 정리'
-    $c = Invoke-Gt8Psql -Ctx $ctx -File (Join-Path $PSScriptRoot '8-7-auth-cleanup.sql') -User supabase_admin
+    $c = Invoke-Gt8Psql -Ctx $ctx -File (Join-Path $PSScriptRoot '8-7-auth-cleanup.sql') -User supabase_admin -Vars $cleanVars
     $c.Out
     if ($c.ExitCode -ne 0) { $c.Err; throw '정리 실패' }
 }
