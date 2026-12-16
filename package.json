@@ -1,0 +1,9 @@
+{
+  "name": "gym-app-root",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Supabase CLI 고정 설치용 루트 패키지. 앱 의존성은 각 앱 폴더에 둔다.",
+  "devDependencies": {
+    "supabase": "3.6.0"
+  }
+}

@@ -58,7 +58,7 @@ gym-app/
 | Node.js | 24.3 이상 (24 계열) | 24.20.0 ✅ | Expo 58은 22.13+ / 24.3+ / 26+만 지원. 홀수 버전(23, 25)은 미지원 |
 | npm | - | 11.19.0 ✅ | |
 | Git | - | 2.55.0 ✅ | |
-| Docker Desktop + WSL2 | - | 29.9.2 ✅ | 로컬 Supabase 실행용 |
+| Docker Desktop + WSL2 | WSL2 엔진 | 클라이언트·엔진 29.9.2, WSL2 엔진 응답 ✅ (2026-12-17) | 로컬 Supabase 실행용. 이전 표시(29.9.2)는 클라이언트 버전만 확인한 값이었어요. 엔진 기동과 메모리 할당(약 5.8GiB)은 [실행 기록](../backend/evidence/2026-12-17-local-init.md)에 있어요 |
 | 메모리 | 16GB 권장 | 15.6GB ✅ | 로컬 Supabase가 컨테이너 여러 개를 띄움 |
 | JDK | (추후 스프링용) | Temurin 21 ✅ | 지금은 쓰지 않음 |
 | Android Studio | 선택 | 미설치 | 에뮬레이터가 필요할 때만 설치. 빌드는 EAS 클라우드로 함 |
@@ -195,26 +195,28 @@ npm create vite@latest admin-gym-webapp -- --template react-ts
 
 ### Supabase CLI
 
-- 버전: **3.6.x**. 저장소 루트의 `package.json`에 devDependency로 설치해요. npm으로는 프로젝트에 설치하는 방식만 안내돼 있어요.
+- 버전: **3.6.x** (현재 3.6.0). 저장소 루트의 비공개 `package.json`에 정확한 버전의 devDependency로 고정해 두었어요(`npm install --save-dev --save-exact`). npm으로는 프로젝트에 설치하는 방식만 안내돼 있어요.
+- 새 체크아웃에서는 루트에서 `npm ci`로 잠금 파일 그대로 설치해요. 전역 설치나 `npx supabase` 즉석 실행은 쓰지 않고, 루트에서 `.\node_modules\.bin\supabase.cmd`로만 실행해요. 자세한 절차는 [로컬 준비](../backend/local-setup.md)에 있어요.
 - v3(2026-11 출시)부터 **로컬에서 실행할 수 있는 명령은 기본으로 로컬을 대상**으로 해요. 이런 명령을 클라우드에 적용하려면 `--remote`를 붙여요. `functions deploy`처럼 원래 클라우드용인 명령은 연결된 프로젝트에 바로 적용돼요. 클라우드를 바꾸는 명령은 확인 질문을 해요(기본 답은 "아니오").
 
-```bash
-# 처음 한 번
-npx supabase init                       # supabase/ 폴더와 설정 파일 생성
-npx supabase start                      # 내 PC에 Supabase 전체 실행 (Docker)
+```powershell
+# 처음 한 번 (저장소 루트, PowerShell)
+npm ci                                                      # 고정된 CLI 설치
+# supabase init은 이미 실행해 supabase/config.jsonc가 있어요. 다시 하지 않아요.
+.\node_modules\.bin\supabase.cmd start                      # 내 PC에 Supabase 전체 실행 (Docker)
 
 # 평소 개발
-npx supabase migration new <이름>       # 마이그레이션 SQL 파일 생성
-npx supabase db reset                   # 로컬 DB 초기화 + 마이그레이션 + 시드
-npx supabase gen types typescript > <출력 경로>   # 로컬 DB에서 타입 생성
-npx supabase functions serve            # Edge Functions 로컬 실행
-npx supabase stop
+.\node_modules\.bin\supabase.cmd migration new <이름>       # 마이그레이션 SQL 파일 생성
+.\node_modules\.bin\supabase.cmd db reset                   # 로컬 DB 초기화 + 마이그레이션 + 시드
+.\node_modules\.bin\supabase.cmd gen types typescript > <출력 경로>   # 로컬 DB에서 타입 생성
+.\node_modules\.bin\supabase.cmd functions serve            # Edge Functions 로컬 실행
+.\node_modules\.bin\supabase.cmd stop
 
 # 클라우드에 반영
-npx supabase login
-npx supabase link --project-ref <프로젝트 ref>
-npx supabase db push --remote           # 마이그레이션을 클라우드에 적용
-npx supabase functions deploy           # Edge Functions 배포
+.\node_modules\.bin\supabase.cmd login
+.\node_modules\.bin\supabase.cmd link --project-ref <프로젝트 ref>
+.\node_modules\.bin\supabase.cmd db push --remote           # 마이그레이션을 클라우드에 적용
+.\node_modules\.bin\supabase.cmd functions deploy           # Edge Functions 배포
 ```
 
 로컬 접속 정보(기본 포트):

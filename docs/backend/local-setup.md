@@ -54,6 +54,8 @@ netsh interface ipv6 show excludedportrange protocol=tcp
 
 조회 오류는 미확인이다. 점검 순간에 비어 있어도 실제 바인딩은 기동 뒤 확인한다. 결과 기록에는 날짜·커밋, 버전과 성공 여부, 충돌 포트만 남긴다. 환경 전체, 접속 문자열, 경로, 배포판·컨테이너 이름과 CLI 기동 출력은 공유하지 않는다.
 
+실행 결과는 [실행 기록](evidence/README.md)에 날짜별 파일로 남긴다.
+
 ## 다음 실행 단계에서만 수행할 초기 구성
 
 [공식 설정 형식과 우선순위](https://supabase.com/docs/guides/local-development/cli/config-formats)에 따르면 CLI 3.1.0부터 TOML 외에 JSON과 JSONC를 읽는다. `init`은 3.4.0 이전에는 `supabase/config.toml`, 3.4.0부터는 `supabase/config.jsonc`를 만든다. 이 프로젝트의 3.6.x에서 `supabase/config.json`과 `supabase/config.jsonc`가 함께 있으면 오류이므로 중단한다. 둘 중 하나와 TOML이 함께 있으면 JSON 또는 JSONC가 우선한다. 적용 파일과 의도한 설정이 일치하는지 먼저 대조하고 기존 파일은 모두 보존한다.
