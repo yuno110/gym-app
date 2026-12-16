@@ -19,21 +19,21 @@
 | 관리자 A(C) | 유효 세션과 04.id=A, auth_user_id=U, center_id=C, revoked_at IS NULL | 해당 센터의 명시된 관리자 호출만 |
 | 운영·작업 | 각 전용 접속 역할과 허용 함수, 서버 간 호출 인증 | 배포·운영, 예약 실행, 발송, 종료, 삭제를 분리 |
 
-- private.check_actor가 요구 역할마다 위 관계를 확인한다. N이 있으면 25에서 member·N·remove_device·OK·result_ref=S 하나라도 있으면 차단한다. S가 없는 작업은 저장된 원요청의 U·S를 대조하거나 별도 시스템 동작으로만 실행한다. 제한·정지 도입 시 유효 조건에 추가한다. 검사 장애·모호한 매핑·NULL은 허용으로 해석하지 않는다.
-- 01이 없고 운영자가 관리하는 app_metadata 표시 또는 04 매핑이 있으면 관리자 전용이다. 가입·회원 비밀번호 찾기를 차단하고 유효 A만 연다. 표시만으로 A를 주지 않는다. [02의 관리자 계정](../foundation/02-requirements.md)은 운영자가 별도 발급한다. 예외적으로 두 자격이 함께 있는 데이터를 만나면 방어적으로 호출 종류마다 따로 검사한다. 대리 대상 M으로 로그인 주체를 바꾸지 않는다.
-- 가입 미완료자의 보호된 호출은 signup_status와 complete_signup뿐이다. 최근 SMS 인증 근거(amr), 확정 국내 번호, 다른 로그인 수단·이메일·변경 중 이메일·MFA·관리 표시·매핑 부재, 만 14세 이상과 현행 service·privacy 두 버전을 확인한다. 가입 경쟁에서 완료된 본인 N만 재사용하고 덮어쓰지 않는다. 공개 약관 웹 문서는 버전과 id를 싣고 DB 원문 조회를 열지 않는다.
+- private.check_actor가 요구 역할마다 위 관계를 확인한다. N이 있으면 25에서 member·N·remove_device·OK·result_ref=S 하나라도 있으면 차단한다. S가 없는 작업은 저장된 원요청의 U·S를 대조하거나 별도 시스템 동작으로만 실행한다. 제한·정지 도입 시 유효 조건에 추가한다. 검사 장애·모호한 매핑·NULL은 허용으로 해석하지 않는다. 위 표의 Auth 조건(U 존재와 S·U 일치)은 auth 표를 직접 읽지 않고 [세션 미러](auth-constraint-design.md#session-mirror) 표의 (S,U)로 판정한다.
+- 01이 없고 운영자가 관리하는 app_metadata 표시 또는 04 매핑이 있으면 관리자 전용이다. app_metadata 표시는 auth.users를 직접 읽지 않고 [관리 표시 미러](auth-constraint-design.md#auth-read) 표로 확인한다. 가입·회원 비밀번호 찾기를 차단하고 유효 A만 연다. 표시만으로 A를 주지 않는다. [02의 관리자 계정](../foundation/02-requirements.md)은 운영자가 별도 발급한다. 예외적으로 두 자격이 함께 있는 데이터를 만나면 방어적으로 호출 종류마다 따로 검사한다. 대리 대상 M으로 로그인 주체를 바꾸지 않는다.
+- 가입 미완료자의 보호된 호출은 signup_status와 complete_signup뿐이다. 최근 SMS 인증 근거(amr의 otp 시각부터 10분 이내, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 확정 국내 번호, 다른 로그인 수단·이메일·변경 중 이메일·MFA·관리 표시·매핑 부재, 만 14세 이상과 현행 service·privacy 두 버전을 확인한다. 가입 경쟁에서 완료된 본인 N만 재사용하고 덮어쓰지 않는다. 공개 약관 웹 문서는 버전과 id를 싣고 DB 원문 조회를 열지 않는다.
 - is_registered는 010 번호를 8210 형식으로 통일해 01.phone 존재 여부만 반환한다. 이 기능 자체에 번호 열거 위험이 남는다. 요청 빈도 제한·이상 탐지와 직접 RPC 우회 여부를 시험하고 번호는 로그에서 제외한다. 미가입이면 비밀번호 찾기 SMS 발송을 생략한다. 발송 중 소멸 또는 인증 후 미가입도 암호 변경 없이 가입으로 보낸다. 인증 후에만 이번 S를 종료한다. 장애를 미가입으로 바꾸지 않는다.
 - signInWithOtp, verifyOtp, signInWithPassword, updateUser, signOut과 토큰 갱신은 Auth 경로다. 비밀번호 찾기는 shouldCreateUser=false와 본인 가입 확인 후에만 변경한다. 앱의 번호 변경 전 비밀번호 재입력과 관리자용 화면 차단은 Auth 직접 호출까지 강제하지 못한다. Auth 설정·계정 분리·직접 호출 위험을 별도로 시험한다. 관리자 로그인 수단은 미정이다.
 
 ### 관리 객체 경계
 
-[Supabase 관리 스키마](https://supabase.com/docs/guides/auth/managing-user-data)의 소유자·RLS·기본 권한은 앱 마이그레이션으로 바꾸지 않는다. 아래 읽기는 비노출 검사 함수 및 번호 동기화 트리거 함수 소유자에게 필요한 열만 주는 후보로 관리 환경에서 가능 여부를 확인한다. 앱·웹·운영자·작업 로그인·Spring은 아래 객체 모두 직접 SELECT/INSERT/UPDATE/DELETE 금지다.
+[Supabase 관리 스키마](https://supabase.com/docs/guides/auth/managing-user-data)의 소유자·RLS·기본 권한은 앱 마이그레이션으로 바꾸지 않는다. 플랫폼이 허용한 auth.users·auth.sessions 트리거만 `postgres`가 설치한다. 우리 역할에는 auth 스키마 USAGE와 auth 표 열 권한을 줄 수 없다([실행 기록](evidence/2026-12-17-privileges-auth.md) 4.9의 8-7-a·b, [Supabase 안내](https://supabase.com/kb/troubleshooting/permission-errors-when-granting-custom-roles-access-to-the-auth-schema)). 그래서 auth 읽기는 두 수단으로만 한다. 세션 존재와 관리 표시는 트리거가 OLD/NEW로 채운 앱 소유 미러 표(세션 미러, 관리 표시 미러)에서 판정한다. 미러로 만들 수 없는 MFA·amr 등은 지정 경로의 `postgres` 소유 읽기 전용 래퍼로만 읽고, 해당 소유자에게는 래퍼 EXECUTE만 준다(2절 배포 기준 4의 예외). 미러 표는 비노출 스키마에 두고 ENABLE·FORCE RLS와 지정 소유자 선별 권한을 적용한다. 근거와 범위는 [auth 제약 설계 결정](auth-constraint-design.md#decision)을 따른다. 앱·웹·운영자·작업 로그인·Spring은 아래 객체 모두 직접 SELECT/INSERT/UPDATE/DELETE 금지다.
 
 | 객체 | 함수 내부 SELECT | INSERT·UPDATE·DELETE |
 |---|---|---|
-| auth.users | id만 FK 대상. 본인·관리 대상 U의 존재, 가입·정리용 확정 번호와 확인 상태, 이메일·변경 중 이메일, 관리 표시, 수단·MFA 여부, confirmation_sent_at·last_sign_in_at만 용도별 확인 | Auth만 수행. 가입·관리 부여 등 원행 잠금은 아래 별도 권한 검토. 확정 번호 변경 트리거는 id·phone·확정 상태만 재조회해 01.phone만 갱신 |
-| auth.sessions | id와 user_id만 짝으로 검사. 종료 확인은 해당 S 부재, 기기 정리는 저장 S 소멸 검사 | Auth만 수행. 앱 FK 없음 |
-| Auth 로그인 수단·MFA 관리 객체 | 가입·정리 전용 검사에서 해당 U의 존재 여부만 산출 | Auth만 수행. 내부 구조 의존과 접근 가능성 검증 전 기능 개방 금지 |
+| auth.users | id만 FK 대상(FK를 가질 수 있는 표 소유자는 8-8 R-FK 확인에 따름). U 존재는 세션 미러, 관리 표시는 관리 표시 미러로 판정한다. 가입·정리용 확정 번호와 확인 상태, 이메일·변경 중 이메일, 수단·MFA 여부, confirmation_sent_at·last_sign_in_at은 지정 경로 래퍼로만 용도별 확인 | Auth만 수행. 앱은 행을 잠그지 않고 FK 행 쓰기와 계정 단위 advisory로 직렬화한다(4절). 확정 번호 변경 트리거와 미러 트리거는 재조회 없이 OLD/NEW만 써서 01.phone 또는 미러 표만 갱신 |
+| auth.sessions | 직접 읽지 않는다. INSERT·DELETE 트리거가 OLD/NEW의 id·user_id로 세션 미러를 갱신하고, 검사는 미러의 id와 user_id 짝으로 한다. 종료 확인은 해당 S 부재, 기기 정리는 저장 S 소멸을 미러로 검사 | Auth만 수행. 앱 FK 없음. 미러 트리거가 실패하면 해당 Auth 동작도 실패한다 |
+| Auth 로그인 수단·MFA 관리 객체 | 가입·정리(필요 시 탈퇴 amr) 전용 래퍼에서 해당 U의 존재 여부만 산출 | Auth만 수행. 내부 구조 의존과 접근 가능성 검증 전 기능 개방 금지 |
 
 <a id="rows"></a>
 
@@ -41,10 +41,10 @@
 
 ### 배포 기준
 
-1. [Data API 노출 설정](https://supabase.com/docs/guides/api/securing-your-api)은 api만 둔다. public·app·private·core·auth와 내부 뷰·다른 API·Realtime으로 같은 자료를 우회 공개하지 않는다. api에는 28과 허용한 invoker만 둔다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 소유다.
+1. [Data API 노출 설정](https://supabase.com/docs/guides/api/securing-your-api)은 api만 둔다. public·app·private·core·auth와 내부 뷰·다른 API·Realtime으로 같은 자료를 우회 공개하지 않는다. api에는 28과 허용한 invoker만 둔다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 소유다. 이 역할 소유 표가 auth.users FK를 가질 수 없는지는 8-8에서 확인한다. 가질 수 없으면 `postgres` 소유 자체 계정 표 하나를 01·04가 참조하고 이 한 표만 소유자 예외로 두는 대체안이 추천안이며 아직 확정하지 않았다([R-FK](auth-constraint-design.md#lock-order)).
 2. 앱 객체의 PUBLIC·anon·authenticated·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
 3. anon과 authenticated는 api와 필요한 private 진입점의 스키마 USAGE, authenticated만 공지 열을 위한 app USAGE를 받는다. 둘 다 core 사용 금지다. 서버 로그인은 private USAGE와 담당 함수 EXECUTE만 받는다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다.
-4. 28개 전부 ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS·서비스 키는 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)를 따른다.
+4. 28개 전부 ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS·서비스 키는 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 예외는 auth 관리 객체 읽기 전용 래퍼뿐이다. 가입 상태·가입 완료의 MFA·amr(1절), 미완료 정리의 MFA, 필요 시 탈퇴 amr 확인에 한해 `postgres` 소유 래퍼를 비노출 private에 빈 search_path와 정적 SQL로 둔다. 판정 래퍼는 불리언만 반환하고 확정 번호 원값은 complete_signup 소유자만 EXECUTE하는 별도 래퍼 하나만 반환한다. EXECUTE는 지정 소유자에게만 주고 check_actor 등 매 요청 경로와 관리자 부여에는 쓰지 않는다([래퍼 범위](auth-constraint-design.md#auth-read)). [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)를 따른다.
 
 ### 표를 정책으로 옮기는 방법
 
@@ -57,7 +57,7 @@
 - 아래 ‘열만’은 업무 열 기준이다. 직접 쓰는 함수 소유자도 두 공통 시각의 INSERT·UPDATE 열 권한 없이 기록하며 클라이언트 지정은 거절한다. 추가형에는 updated_at이 없고 잠금 전용·변경 0건에는 시각 갱신도 없다. 시각을 읽는 권한은 필요한 경로에만 별도로 준다.
 - **내부 RLS**는 용도별 NOLOGIN·NOBYPASSRLS 함수 소유자를 대상으로 아래 동작만 연다. 사용자 토큰을 쓰는 20 정책과 별개다. SELECT·DELETE는 USING으로 기존 행, INSERT는 WITH CHECK로 새 행, UPDATE는 USING과 WITH CHECK 양쪽을 검사한다. [UPDATE 조건·식에서 읽는 열](https://www.postgresql.org/docs/current/sql-update.html)과 DELETE의 참조 열에는 SELECT가 필요하다. [CREATE POLICY의 UPDATE 행과 각주 (a)](https://www.postgresql.org/docs/current/sql-createpolicy.html)에 따라 기존 값이나 새 값을 읽는 UPDATE는 SELECT USING으로 기존 행을 거르고 새 행도 검사한다. WHERE가 기존 열을 읽으면 RETURNING을 생략해도 같다. [Supabase의 UPDATE 정책](https://supabase.com/docs/guides/database/postgres/row-level-security)도 함께 대조한다. 명시하지 않은 동작은 정책과 GRANT 모두 없다. [PostgreSQL CREATE POLICY](https://www.postgresql.org/docs/current/sql-createpolicy.html)의 허용 정책 OR 결합을 고려해 역할별·동작별로 분리하고 공통 조건을 각 분기 안에 넣는다.
 - 내부 정책에서 정적으로 검사 가능한 상태·종류·필수값은 아래 조건을 적용한다. 예를 들어 승인용 06 변경은 기존 pending에서 새 approved와 결정 A 필수, 정리용 21 삭제는 30일 경과, 18·19는 추가만 가능하다. 일반 회원 조회와 회원용 집계에는 무조건 참인 정책을 두지 않는다. 검사·시스템 처리 등에서 정책만으로 대상을 정할 수 없는 내부 동작은 해당 전용 역할에 한해 USING 또는 WITH CHECK가 true일 수 있다. **이 경우 RLS 자체는 그 역할의 센터 간 접근을 막지 못한다.** 행별 U·S·C·N·M·A·원인·기존값 비교는 검증된 함수 인자와 명시적 조회·변경 조건으로 강제한다. 원행 잠금 뒤 새 값의 부모·소유·상태까지 확인하고 기대 건수와 다르면 중단한다. 클라이언트가 바꿀 수 있는 세션 변수로 정책을 열지 않는다.
-- 잠금 SELECT도 [열 하나 이상의 UPDATE 권한](https://www.postgresql.org/docs/current/sql-select.html)이 필요하다. 01·05·26 등에서 단순 잠금만 필요한 경우 비노출 잠금 함수 소유자에게만 최소 열 UPDATE와 대상 SELECT·UPDATE USING을 허용하고 일반 변경 WITH CHECK는 false로 닫는다. 실제 잠금과 변경 거절을 따로 시험한다. auth.users 원행 잠금은 관리 객체라 같은 정책을 설치하지 않는다. 별도 잠금 전용 소유자의 최소 권한과 고정된 잠금 문장만 검토하고 관리 권한 없이 불가능하면 가입·부여 경합 설계를 재검토한다.
+- 잠금 SELECT도 [열 하나 이상의 UPDATE 권한](https://www.postgresql.org/docs/current/sql-select.html)이 필요하다. 01·05·26 등에서 단순 잠금만 필요한 경우 비노출 잠금 함수 소유자에게만 최소 열 UPDATE와 대상 SELECT·UPDATE USING을 허용하고 일반 변경 WITH CHECK는 false로 닫는다. 실제 잠금과 변경 거절을 따로 시험한다. auth.users 행은 최소 권한으로 잠글 수 없어([실행 기록](evidence/2026-12-17-privileges-auth.md) 4.9의 8-7-c) 앱이 잠그지 않는다. 가입·부여·번호 변경 경합은 Supabase 권고대로 계정 단위 advisory 잠금과 잠금 뒤 재확인으로 직렬화한다(4절, [순서 규칙](auth-constraint-design.md#lock-order)).
 
 ### 회원 조회의 SELECT USING
 
@@ -128,7 +128,7 @@
 
 ### 경로 규칙
 
-- api 함수 소유자는 테이블 권한이 없는 배포 전용 역할이다. 모두 SECURITY INVOKER다. **열 조회**는 20의 RLS와 열 권한을 그대로 쓴다. private.can_read_announcement는 authenticated에만 EXECUTE를 주는 검사 전용 SECURITY DEFINER다. 비공개 check_actor는 검사 소유자로 01·04·08·25·27과 Auth의 최소 식별·상태·종료 판정 열만 읽는다. 이 역할의 SELECT 정책에는 다시 검사 함수를 넣지 않는다. 자기 참조 재귀와 임의 U·S 조회를 막는다. 회원 조회 소유자는 정책 평가에 필요한 private USAGE와 현재 세션 판정 함수 EXECUTE만 검사 경로에서 받는다. 정책용 함수는 행의 식별자를 받아 검증된 토큰으로 check_actor를 호출하고 일치 여부만 반환한다.
+- api 함수 소유자는 테이블 권한이 없는 배포 전용 역할이다. 모두 SECURITY INVOKER다. **열 조회**는 20의 RLS와 열 권한을 그대로 쓴다. private.can_read_announcement는 authenticated에만 EXECUTE를 주는 검사 전용 SECURITY DEFINER다. 비공개 check_actor는 검사 소유자로 01·04·08·25·27과 세션 미러·관리 표시 미러의 최소 식별·상태·종료 판정 열만 읽는다. auth 표는 읽지 않는다. 이 역할의 SELECT 정책에는 다시 검사 함수를 넣지 않는다. 자기 참조 재귀와 임의 U·S 조회를 막는다. 회원 조회 소유자는 정책 평가에 필요한 private USAGE와 현재 세션 판정 함수 EXECUTE만 검사 경로에서 받는다. 정책용 함수는 행의 식별자를 받아 검증된 토큰으로 check_actor를 호출하고 일치 여부만 반환한다.
 - **조회·즉시·접수·후속**은 api의 얇은 invoker와 대응하는 private 세션 진입점 양쪽의 정확한 서명에 EXECUTE가 필요하다. 공개는 anon·authenticated, 나머지는 authenticated만 부여한다. 가입 여부·회원·관리자 구분은 동일 DB 역할 안에서 진입점이 강제한다. 예를 들어 api.book_class → private.book_from_session이며 직접 후자를 불러도 같은 검사를 거친다. 시각·역할·주체를 인자로 받지 않는다.
 - private 진입점은 원본·민감 열과 변경 권한을 호출자에게 주지 않기 위해 SECURITY DEFINER로 둔다. 소유자는 공개 번호 검사, 본인 조회, 등록 집계, 관리자 조회, 가입, 개인 변경, 접수, 실행, 각 서버 작업별로 분리한다. 공개용은 01.phone 존재 검사만 가능하다. 조회용은 읽기 전용이다. 접수용은 검사와 26 추가만 가능하고 실행 권한을 갖지 않는다. 실행은 아래 내부 함수에만 위임한다.
 - 내부 private·core는 상위 전용 소유자가 이미 필요한 권한을 가진 경우 invoker, 검사·업무별 권한을 분리할 때만 별도 소유자의 definer로 둔다. 아래 표에서 ‘전용’은 그 기능의 역할이 소유하는 definer, ‘상속’은 실행 문맥을 유지하는 invoker다. 상속 함수의 정의 소유자도 배포 전용이다. definer 안에서는 current_user가 소유자이므로 사용자 식별에 쓰지 않는다. 역할별 테이블 권한은 2절과 담당 함수의 실제 참조 교집합만 준다. 권 이력·발송 준비·신호 수신·복구·승인 순서·인원 집계·지난 권 이름·번호 동기화·알림 생성·해제 중단은 서로 다른 전용 역할이다. 05에 없는 전용 함수 이름은 구현 후보로 둔다.
@@ -198,8 +198,11 @@
 | private.execute_command | 본인 후속·작업 복구·탈퇴 전용 진입점, 실행 전용 | Q 원주체 재검증, 탈퇴는 별도 진입으로만 분기 가능 |
 | private.withdrawal_centers | 탈퇴 실행 분기만, 선별 전용 | U·01 잠금 뒤 검증된 N으로 06의 member_id·center_id만 SELECT. 상태·카드 표시 여부와 무관하게 본인 C의 중복을 제거해 내부에만 전달. 변경 권한 없음 |
 | private.resolve_result | 즉시·실행·결과 조회, 상속 | 주체별 키와 해시 조회, 이전 결과는 현재 보이는 참조만 |
-| sync_confirmed_phone | auth.users AFTER UPDATE FOR EACH ROW, 번호 동기화 전용 SECURITY DEFINER | OLD.phone·NEW.phone·NEW 확정 여부·NEW.id만 다음 함수에 전달하고 NEW 반환. X·일반 RPC 없음 |
-| private.sync_member_phone | 위 트리거 함수 소유자만 EXECUTE, SECURITY INVOKER | 같은 실행 권한으로 확정 번호 변경만 동기화하고 변경 수 반환. X 없음 |
+| sync_confirmed_phone | auth.users AFTER UPDATE FOR EACH ROW, 번호 동기화 전용 SECURITY DEFINER | OLD.phone·NEW.phone·NEW 확정 여부·NEW.id만 다음 함수에 전달하고 NEW 반환. 소유자는 NOLOGIN·NOBYPASSRLS이고 auth 권한이 없으며 auth를 재조회하지 않는다. X·일반 RPC 없음 |
+| private.sync_member_phone | 위 트리거 함수 소유자만 EXECUTE, SECURITY INVOKER | 같은 실행 권한으로 확정 번호·확정 상태가 바뀐 경우에만 U 계정 잠금(짧은 lock_timeout, 아래 Auth 번호 동기화)을 잡은 뒤 확정 번호 변경만 동기화하고 변경 수 반환. X 없음 |
+| 세션 미러 트리거 함수(이름 미정) | auth.sessions AFTER INSERT·AFTER DELETE와 auth.users AFTER DELETE FOR EACH ROW, 세션 미러 전용 SECURITY DEFINER | OLD/NEW의 세션 id·user_id만으로 세션 미러 행을 넣고 지운다. auth 재조회·advisory 잠금 없음. X·일반 RPC 없음 |
+| 관리 표시 미러 트리거 함수(이름 미정) | auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE, 관리 표시 전용 SECURITY DEFINER | NEW.id와 관리 표시만으로 관리 표시 미러 행을 넣고 지운다. 계정 삭제 시 행은 세션 미러의 auth.users AFTER DELETE 트리거가 함께 지운다. X·일반 RPC 없음 |
+| auth 읽기 래퍼(private, 이름 미정) | 2절 배포 기준 4의 지정 경로 소유자만 EXECUTE, `postgres` 소유 SECURITY DEFINER | 읽기 전용·정적 SQL. 판정 래퍼는 불리언만, 확정 번호 원값은 complete_signup 소유자 전용 래퍼 하나만 반환. X 없음 |
 | core.check_terms | 가입·신청, 상속 | 동의 종류·적용 버전 확인 |
 | core.erase_join | cancel_join·delete_rejected_join·탈퇴 pending 정리, 상속 | 실행 역할이 06의 C·J·N·예상 상태와 거절 표시 조건을 재검사하고 07의 같은 세 키만 삭제 전후에 읽는다. 내부 삭제 수만 반환 |
 | core.disconnect | 해제·탈퇴, 상속 | 대상 N과 M 일치, 본인 알림 억제 |
@@ -213,9 +216,9 @@
 
 ### Auth 번호 동기화
 
-- [트리거 설치자](https://www.postgresql.org/docs/current/sql-createtrigger.html)에게는 설치 시 auth.users TRIGGER와 외부 트리거 함수의 스키마 USAGE·EXECUTE가 필요하다. 설치 자격으로 helper 호출을 허용하지 않는다. [실행 시에는 외부 함수 소유자 권한](https://www.postgresql.org/docs/current/trigger-definition.html)을 쓴다. Auth 갱신 역할에 앱 쓰기 권한을 추가하지 않는다.
-- 실행 소유자에게 private·auth·app USAGE, private.sync_member_phone의 정확한 서명 EXECUTE, auth.users의 id·phone·확정 상태 SELECT, 01의 auth_user_id·phone SELECT와 phone UPDATE만 준다. 01.updated_at은 2절의 BEFORE 트리거가 기록한다. 01의 이 역할 전용 SELECT·UPDATE USING은 계정 연결 행, WITH CHECK는 계정 연결과 정규화 번호 형식을 요구한다. 열 권한으로 U 교체를 막고 함수가 NEW.id=U로 조회·갱신 대상을 고정한다.
-- Auth가 원행을 잠근 뒤 같은 U 거래 잠금을 얻고 VOLATILE 함수의 READ COMMITTED 새 문장에서 Auth와 01을 다시 읽는다. OLD와 달라진 확정 NEW가 최신 확정 번호와 일치해야 한다. 임시 번호·미완료·관리자 전용은 0건, 형식 오류·고유 충돌은 Auth 거래까지 롤백한다. [Supabase의 Auth 트리거 주의사항](https://supabase.com/docs/guides/auth/managing-user-data)에 따라 설치·실행 권한과 실패 영향을 배포 전에 확인한다.
+- [트리거 설치자](https://www.postgresql.org/docs/current/sql-createtrigger.html)에게는 설치 시 auth 표 TRIGGER와 외부 트리거 함수의 스키마 USAGE·EXECUTE가 필요하다. 최소 권한 역할에는 auth 표 TRIGGER를 줄 수 없으므로 설치자는 `postgres`다([실행 기록](evidence/2026-12-17-privileges-auth.md) C05). 실행 소유자가 설치자에게 해당 트리거 함수의 EXECUTE만 부여하고(같은 기록 O02) 배포 시점에만 설치한다. 설치 자격으로 helper 호출을 허용하지 않는다. [실행 시에는 외부 함수 소유자 권한](https://www.postgresql.org/docs/current/trigger-definition.html)을 쓰므로 설치자와 실행 소유자를 분리한다. Auth 갱신 역할에 앱 쓰기 권한을 추가하지 않는다. 세션 미러 트리거 세 개와 관리 표시 미러 트리거 두 개도 같은 원칙이다.
+- 실행 소유자에게 private·app USAGE, private.sync_member_phone의 정확한 서명 EXECUTE, 01의 auth_user_id·phone SELECT와 phone UPDATE만 준다. auth 스키마 USAGE와 auth 표 SELECT는 주지 않는다(부여 불가, 8-7-b). 세션 미러·관리 표시 미러 트리거의 실행 소유자도 auth 권한 없이 OLD/NEW만 쓰고 각 미러 표의 INSERT·DELETE 등 최소 권한만 받는다. 01.updated_at은 2절의 BEFORE 트리거가 기록한다. 01의 이 역할 전용 SELECT·UPDATE USING은 계정 연결 행, WITH CHECK는 계정 연결과 정규화 번호 형식을 요구한다. 열 권한으로 U 교체를 막고 함수가 NEW.id=U로 조회·갱신 대상을 고정한다.
+- Auth 거래가 그 auth.users 행을 잡고 있으므로 NEW가 최신 값이다. 확정 번호·확정 상태가 바뀐 경우에만 같은 U 계정 잠금을 짧은 lock_timeout으로 얻는다. 시간을 넘기면 번호 변경을 실패시키고 사용자가 재시도한다(값은 8-8 측정으로 정함). 잠금 뒤 VOLATILE 함수의 READ COMMITTED 새 문장에서 01만 다시 읽고 NEW 값으로 갱신한다. auth 표는 재조회하지 않는다([순서 규칙](auth-constraint-design.md#lock-order)). 임시 번호·미완료·관리자 전용은 0건, 형식 오류·고유 충돌은 Auth 거래까지 롤백한다. [Supabase의 Auth 트리거 주의사항](https://supabase.com/docs/guides/auth/managing-user-data)에 따라 설치·실행 권한과 실패 영향을 배포 전에 확인한다.
 
 ### 운영과 서버 진입점
 
@@ -244,8 +247,8 @@
 
 1. 조회는 주 DB의 같은 문장 스냅샷에서 권한과 결과를 계산한다. 회수 커밋 뒤 시작한 요청에는 새 권한이 적용된다. 이미 반환한 정보나 먼저 시작한 조회를 소급 취소할 수 없으므로 계정·센터·세션이 바뀌면 진행 중 응답을 버리고 해당 캐시를 지운다.
 2. 변경 진입 첫 동작에서 DB 시각 t를 잡는다. 얇은 래퍼에서 인가 조회를 선행하지 않는다. 직접 호출 가능한 private 경로도 자체적으로 시각을 잡는다. 접수는 주체·대상·형태를 검사한 뒤 Q와 원래 U·S·N 또는 A·C·R·최소 인자를 저장한다. 호출자가 시각을 주입할 수 없다. 시스템은 고정 작업명과 서버 R만 사용한다. t는 마감 기준이며 권한을 예약하지 않는다.
-3. [05 실행 순서](05-database-functions.md#order)대로 Q 선두 확인·잠금 → 원주체 대조 → 요청 키 → 필요한 Auth 원행 → U → 관련 01 → 05 순으로 잠근다. 같은 종류는 UUID 순이다. 가입은 N이 없어 원행과 U부터, 즉시 변경은 큐 없이 해당 잠금만 쓴다. 05 이후 새 회원 쓰기 잠금을 잡지 않는다. READ COMMITTED 새 문장으로 세션·25 종료·27·유효 A·연결·부모와 가변 상태를 재검사한다. 시각이 오래된 스냅샷을 재사용하지 않는다. 외부 Auth 종료와 DB 커밋은 단일 거래가 아니므로 진행 중 변경의 마지막 검사와 외부 종료 사이 경합도 시험한다.
-4. 회수는 Auth 원행·U·05를 같은 순서로 잡고 해당 A에 revoked_at을 기록한다. 회수가 먼저면 기존 JWT와 미처리 Q 모두 그 C의 관리자 권한을 잃는다. 재부여는 새 A라 옛 Q·결과를 가져오지 못한다. 다른 C의 유효 권한과 독립 회원 자격은 유지한다. 행위자 이력은 지우지 않는다.
+3. [05 실행 순서](05-database-functions.md#order)대로 Q 선두 확인·잠금 → 원주체 대조 → 요청 키 → U(계정 advisory) → 관련 01 → 05 순으로 잠근다. Auth 행은 잠그지 않는다. Auth FK 행(01·04)을 새로 쓰는 경로는 그 행을 먼저 쓴 뒤 U를 잡고 재검사하며, U를 잡은 뒤에는 Auth FK 행을 새로 쓰지 않는다([순서 규칙](auth-constraint-design.md#lock-order)). 같은 종류는 UUID 순이다. 가입은 N이 없어 01 삽입과 U부터, 즉시 변경은 큐 없이 해당 잠금만 쓴다. 05 이후 새 회원 쓰기 잠금을 잡지 않는다. READ COMMITTED 새 문장으로 세션·25 종료·27·유효 A·연결·부모와 가변 상태를 재검사한다. 시각이 오래된 스냅샷을 재사용하지 않는다. 외부 Auth 종료와 DB 커밋은 단일 거래가 아니므로 진행 중 변경의 마지막 검사와 외부 종료 사이 경합도 시험한다.
+4. 회수는 U·05를 같은 순서로 잡고 해당 A에 revoked_at을 기록한다. 회수가 먼저면 기존 JWT와 미처리 Q 모두 그 C의 관리자 권한을 잃는다. 재부여는 새 A라 옛 Q·결과를 가져오지 못한다. 다른 C의 유효 권한과 독립 회원 자격은 유지한다. 행위자 이력은 지우지 않는다.
 5. 권한이 없으면 상태·FK·충돌 상세를 먼저 노출하지 않는다. 세션 무효는 SESSION_INVALID, 가입 전은 SIGNUP_INCOMPLETE, 범위 밖 단건은 ACCESS_DENIED, 목록은 범위 밖 행 제외다. 타인·없는 Q·금지 Q는 같은 거절이다. 인증 무효가 확정된 Q는 선두에서 효과와 25 생성 없이 폐기한다. 확인 장애는 확정 무효로 보지 않는다.
 6. 유효 주체의 같은 키·다른 입력은 REQUEST_CONFLICT, 같은 입력은 기존 코드와 현재 허용 참조만 반환한다. 최종 업무 거절은 사전 정리까지 되돌린다. 25 기록 대상인 회원·관리자 변경만 거절 코드를 남기고 접수 건이면 Q를 제거한다. 시스템은 상태·사건 키·원장으로, 탈퇴는 27과 계정 소멸로 중복을 막으며 성공·거절 모두 25를 새로 만들지 않는다. N 생성 전 가입 거절과 무권한 폐기에도 25를 만들지 않는다. 일시 오류·교착·결과 충돌은 거래 전체 롤백 후 같은 키로 확인한다. 실행 실패 시 Q·t 유지, 접수 자체 롤백만 새 t다. 순서 관찰 불완전·장애 전환·시계 역행은 영향 범위를 중단하고 입증 전 재개하지 않는다. 작업자에게 광범위한 모니터링 권한을 주어 해결하지 않는다.
 
@@ -256,7 +259,7 @@
 - 승인 직전에 C·J·N·동의·현재 프로필·후보와 최신 사본 id로 불투명 review를 재계산한다. 같은 C·N의 disconnected면 번호와 무관하게 그 M에 reconnect한다. 없으면 withdrawn M별 최대 snapshot_no 한 건에서만 번호를 대조한다. 후보별 M·사본 id·공백 제거 이름과 생일의 일치 여부만 표시한다. 후보가 있으면 명시 확인 후 new 또는 한 건 restore, 없으면 new다. 변경된 후보는 STATE_CHANGED다. 해당 N의 01과 대상 05를 순서대로 잠근 뒤 재검사를 마치고 08을 쓰기 직전 private.max_active_order를 호출한다. new·reconnect·restore 모두 전체 active 최대+1(없으면 1)을 쓴다. 관리자에게 최대값·타 센터 행·순서를 반환하지 않으며 소속 C 밖의 변경 권한도 없다. 승인·연결·이력·알림은 함께 커밋한다. 전화번호만으로 자동 연결하지 않는다.
 - active면 관리자는 01 현재값을 보고 종료 뒤에는 09 최신 사본만 본다. 회원에게 후보 존재와 사본을 숨긴다. 해제 시 N을 유지하고 active 접근은 즉시 닫는다. 관리자에게 기존 권 변경·회수, 남은 예약 취소·출석은 허용한다. 신규 발급·대리 예약은 등록이 필요하다. 해제·탈퇴는 마감 전 취소·복구, 마감 뒤 확정 유지와 대기 종료를 적용한다. 본인의 건별 알림은 사전 정리부터 억제하며 관리자 해제만 요약을 보낸다.
 - 인계 후 권·출석 등은 M을 따라가고 03·07의 당시 subject_id, 이전 09·10은 바꾸지 않는다. 이전 계정의 21~25는 인계하지 않는다. 권 회수 뒤 회원에게는 현재 등록 C·M에서 지난 노출 회차의 본인 confirmed B가 사용한 같은 C·M의 P 이름만 상세에서 허용한다. 본인 수업 시간 충돌에는 자기 일정 제목만 준다. 대리 예약은 오픈·마감·정원만 예외다. 같은 C·M·노출·미폐강·충돌·권 종류·기간·홀딩·잔여를 재검사한다. 과거 대리는 당시 기간을 적용하고 종료 후 취소는 사유가 필수다.
-- 탈퇴 접수에는 비밀번호 재로그인과 해당 S의 최근 amr 근거가 필요하다. Edge가 본인 Q 또는 서버 인증 복구를 확인하고 저장된 U·S·N과 t 당시 재인증을 재검사한다. 전체 선두에서 U와 본인 01을 잠근 뒤 private.withdrawal_centers가 찾은 06의 모든 C와 관련 08·04의 C를 합쳐 중복 없이 UUID 오름차순으로 05를 잠근다. active에만 사본을 추가하고 끊긴 M까지 withdrawn으로 바꾸며 N·순서를 비운다. pending마다 위 삭제 검산을 거치고 approved와 모든 rejected는 01 삭제로 회원 FK만 해제한다. 관련 A 회수·계정 FK 해제, N·관련 A의 25 삭제, 01과 종속 21~24 삭제, 27 추가가 한 거래다. 이 커밋부터 모든 폰을 막는다. 결과 조회 대신 계정·세션으로 확인한다.
+- 탈퇴 접수에는 비밀번호 재로그인과 해당 S의 최근 amr 근거(password 시각부터 5분 이내, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기))가 필요하다. Edge가 본인 Q 또는 서버 인증 복구를 확인하고 저장된 U·S·N과 t 당시 재인증을 재검사한다. 전체 선두에서 U와 본인 01을 잠근 뒤 private.withdrawal_centers가 찾은 06의 모든 C와 관련 08·04의 C를 합쳐 중복 없이 UUID 오름차순으로 05를 잠근다. active에만 사본을 추가하고 끊긴 M까지 withdrawn으로 바꾸며 N·순서를 비운다. pending마다 위 삭제 검산을 거치고 approved와 모든 rejected는 01 삭제로 회원 FK만 해제한다. 관련 A 회수·계정 FK 해제, N·관련 A의 25 삭제, 01과 종속 21~24 삭제, 27 추가가 한 거래다. 이 커밋부터 모든 폰을 막는다. 결과 조회 대신 계정·세션으로 확인한다.
 - 미완료 선정은 인증번호 유효 시간과 가입 허용 시간의 합보다 긴 유예를 적용한다. 마지막 발송·로그인 중 확인되는 늦은 시각이 기준이며 둘 다 없으면 보류한다. U 잠금 후 번호 전용 계정·가입 부재·관리 표시와 매핑 부재·활동을 재검사한다. 삭제 직전도 확인하고 첫 외부 시도 전 새 활동이면 미완료 예약을 취소한다. 27의 기존 탈퇴를 덮지 않는다. 외부 시도 불명은 차단을 유지한다. 같은 U·시도만 완료 처리하고 새 번호 소유자에게 삭제를 재시도하지 않는다.
 
 <a id="session"></a>
@@ -302,7 +305,7 @@
 |---|---|---|
 | T01 | SMS 미완료·회원·관리 전용, 나이 경계 | 만 14세 가입·동의 한 벌, 전날·관리 전용·낡은 약관은 생성 0. 미완료 검색·예약 거절, 찾기 중 미가입은 암호 불변. N 생성 전 거절은 25도 0. |
 | T02 | 본인 취소와 같은 C 관리자 승인 경합 | 먼저 확정된 전이 한 번, 취소 선착은 연결 0, 승인 선착은 이력 한 건. 타 C 승인 불변. 타 센터 순서 7이 최대면 승인 순서는 8, 등록이 없으면 1. 타 센터 행·최대값 반환 0. |
-| T03 | 본인 번호 확정·개명과 해제·재승인 | 확정 번호만 동기화, 종료 중 관리자는 사본만, 재승인 후 같은 M의 현재값. 타인 수정 불변. 설치자·실행자 권한 분리, 가입 경합 양 순서의 최신값 일치와 번호 충돌 시 Auth 롤백 확인. 가입 시 두 공통 시각 일치, 동기화 시 phone과 자동 updated_at 외 불변, 잠금만으로 시각 변경 0. |
+| T03 | 본인 번호 확정·개명과 해제·재승인 | 확정 번호만 동기화, 종료 중 관리자는 사본만, 재승인 후 같은 M의 현재값. 타인 수정 불변. 설치자(`postgres`)·실행 소유자 분리, 가입·번호 변경 경합 양 순서와 확정 상태만 바뀐 경우의 최신값 일치, 교착 0건, U 잠금 대기 시간 초과 시 번호 변경 실패, 번호 충돌 시 Auth 롤백 확인. 세션 미러가 로그인·로그아웃·비밀번호 변경·계정 삭제를 반영하는지와 미러 트리거 실패 시 해당 Auth 동작이 실패하는지 확인. 가입 시 두 공통 시각 일치, 동기화 시 phone과 자동 updated_at 외 불변, 잠금만으로 시각 변경 0. |
 | T04 | 관리자에게 번호 일치 후보 둘 | 재확인한 한 M만 연결, 회원·타 C는 후보 비공개, 옛 review로 변경 0 |
 | T05 | 등록 회원·관리자·종료 S | 자기 권과 소속 대리만 허용. 타인 P·타 C·구 JWT는 읽기·쓰기·신규 발송 0. 조회 역할에서 함수의 대상 필터 없이도 RLS가 타 N·타 M·등록이 필요한 자료의 미등록 C와 종료 S를 차단하고 정상 본인·검색·예외 알림은 재귀 없이 허용. |
 | T06 | 두 등록 회원의 마지막 좌석 | 확정 하나, 다른 쪽 CLASS_FULL·잔여 불변. 타인 B 비공개. 집계 전용 경로만 타인 포함 인원·내 순위 계산. |
@@ -336,6 +339,6 @@
 - 변경형 전체에서 INSERT 시 created_at=updated_at, UPDATE 시 created_at 유지와 DB 기록 시각 반영을 확인한다. 21 읽음·25 참조 제거도 포함한다. 추가형의 updated_at 부재, 공통 시각 임의 지정 거절과 잠금·0건 처리의 시각 불변을 확인한다.
 - 역할별 실제 ACL·기본 ACL·소유자·상속·BYPASSRLS·FORCE·정책·함수 서명과 search_path를 카탈로그와 대조한다. 28개마다 네 동작을 직접 시도하고 허용 열 외 SELECT, RETURNING, upsert, 조인, 원표·뷰·private 직접 호출과 다른 스키마 경로를 검사한다. RLS가 행을 숨기는 경우와 권한 오류를 구별한다. 대체 객체·임시 테이블·오버로드로 실행 대상을 바꿀 수 없어야 한다.
 - 54개와 추가 호출을 역할별로 반복한다. C1·C2 동시 권한 중 C1만 회수하고 접수 직후·잠금 대기·재부여 후 각각 C1 옛 A 거절과 C2 유지를 확인한다. 운영 기준은 관리자 전용 계정이다. 별도 방어 시험에서만 두 자격을 겹쳐 놓고 회원 자격과 관리자 권한이 섞이지 않는지 본다. 미노출 수업·공지 본문·모두 읽음·타인 집계·토큰·로그까지 비교한다.
-- Supabase 실제 버전에서 Auth 최소 열·원행 잠금·트리거·세션 소멸·amr과 암호 설정 성공 확인, 미완료 정리와 외부 로그인 경합, Edge 비공개 DB 연결과 종료 복구를 시험한다. 기존 미확정 동작을 권한 확대나 세션 검사 생략으로 대체하지 않는다.
+- Supabase 실제 버전에서 auth 읽기 래퍼·세션 미러와 관리 표시 미러 트리거·advisory 순서·세션 소멸·amr과 암호 설정 성공 확인, 미완료 정리와 외부 로그인 경합, Edge 비공개 DB 연결과 종료 복구를 시험한다. 기존 미확정 동작을 권한 확대나 세션 검사 생략으로 대체하지 않는다. 허용한 예외는 2026-12-17 결정으로 승인한 지정 경로 래퍼뿐이다([결정 상태](auth-constraint-design.md#decision)).
 - T21·T30 잠금 관찰의 완전성·부하·중단과 재개를 입증하기 전 접수 경로를 배포하지 않는다. T18은 백그라운드·종료·복귀 실기기에서 동일 본문 전달과 계정 격리를 모두 확인한다. 실패하면 해당 전송 방식 채택을 보류한다.
-- 최근 인증 허용 시간·미완료 정리 경계·관리자 로그인 수단·번호 조회 남용 방지·발송 주기와 재시도 한도·25 및 개인정보 보관과 파기·오인계 복구는 미정이다. 즉시 삭제 대상과 30일 알림 수명은 유지한다. 보존 자료는 기산일과 근거가 확정되기 전 일반 삭제 권한을 열지 않는다.
+- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다. 미완료 정리 경계·관리자 로그인 수단·번호 조회 남용 방지·발송 주기와 재시도 한도·25 및 개인정보 보관과 파기·오인계 복구는 미정이다. 즉시 삭제 대상과 30일 알림 수명은 유지한다. 보존 자료는 기산일과 근거가 확정되기 전 일반 삭제 권한을 열지 않는다.
