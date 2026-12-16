@@ -477,7 +477,9 @@
   },
 
   "analytics": {
-    "enabled": true,
+    // gym-app: 로컬 로그 수집(analytics·vector)을 끈다. vector가 Docker 2375 노출을 요구해 재시작을 반복했고
+    // 2375는 보안상 열지 않는다(docs/backend/evidence/2026-12-17-privileges-auth.md).
+    "enabled": false,
     "port": 54327,
     // Configure one of the supported backends: `postgres`, `bigquery`.
     "backend": "postgres"

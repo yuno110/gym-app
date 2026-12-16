@@ -1,0 +1,170 @@
+﻿# 8단계 실험 스크립트 공용 함수 (Windows PowerShell 5.1 기준)
+# - 로컬 Supabase 전용. 키·토큰·암호는 메모리에서만 쓰고 화면·파일에 남기지 않는다.
+# - 저장소 루트에서 실행한다. CLI 는 .\node_modules\.bin\supabase.cmd 만 쓴다.
+
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+function Get-Gt8Context {
+    param([string]$RepoRoot = (Get-Location).Path)
+    $cli = Join-Path $RepoRoot 'node_modules\.bin\supabase.cmd'
+    if (-not (Test-Path -LiteralPath $cli)) { throw '고정 CLI(node_modules\.bin\supabase.cmd)가 없음. npm ci 먼저.' }
+    $cfg = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $RepoRoot 'supabase\config.jsonc')
+    $m = [regex]::Match($cfg, '"project_id"\s*:\s*"([^"]+)"')
+    if (-not $m.Success) { throw 'project_id 를 config.jsonc 에서 찾지 못함' }
+    $projectId = $m.Groups[1].Value
+    $statusJson = & $cli status -o json 2>$null | Out-String
+    if ($LASTEXITCODE -ne 0) { throw 'supabase status 실패. 로컬 스택이 떠 있어야 함' }
+    $st = $statusJson | ConvertFrom-Json
+    [pscustomobject]@{
+        Cli         = $cli
+        ProjectId   = $projectId
+        DbContainer = "supabase_db_$projectId"
+        ApiUrl      = 'http://127.0.0.1:54321'
+        Publishable = $st.PUBLISHABLE_KEY
+        Secret      = $st.SECRET_KEY
+    }
+}
+
+# psql 스크립트를 DB 컨테이너 안에서 실행한다. stdout 과 stderr 를 따로 돌려준다.
+function Invoke-Gt8Psql {
+    param(
+        [Parameter(Mandatory)] $Ctx,
+        [Parameter(Mandatory)] [string]$File,
+        [string]$User = 'postgres',
+        [hashtable]$Vars = @{}
+    )
+    $name = [IO.Path]::GetFileName($File)
+    docker exec $Ctx.DbContainer mkdir -p /tmp/gt8 | Out-Null
+    docker cp $File "$($Ctx.DbContainer):/tmp/gt8/$name" | Out-Null
+    $vargs = ($Vars.GetEnumerator() | ForEach-Object {
+        if ($_.Value -notmatch '^[0-9A-Za-z_.:-]+$') { throw "psql 변수 값 형식 오류: $($_.Key)" }
+        "-v $($_.Key)=$($_.Value)"
+    }) -join ' '
+    $cmd = "psql -X -U $User -d postgres $vargs -f /tmp/gt8/$name >/tmp/gt8/out.txt 2>/tmp/gt8/err.txt; echo `$?"
+    $code = docker exec $Ctx.DbContainer sh -c $cmd
+    $out = docker exec $Ctx.DbContainer cat /tmp/gt8/out.txt
+    $err = docker exec $Ctx.DbContainer cat /tmp/gt8/err.txt
+    docker exec $Ctx.DbContainer rm -rf /tmp/gt8 | Out-Null
+    [pscustomobject]@{ ExitCode = [int]($code | Select-Object -Last 1); Out = @($out); Err = @($err) }
+}
+
+# \warn CHECK|ID|주체|내용|기대 / \warn ROWS|값 / ERROR / WARNING 줄을 읽어 판정한다.
+function Read-Gt8Checks {
+    param([string[]]$Lines)
+    $results = New-Object System.Collections.Generic.List[object]
+    $cur = $null
+    foreach ($line in $Lines) {
+        if ($line -match '^CHECK\|([^|]*)\|([^|]*)\|([^|]*)\|(.*)$') {
+            if ($cur) { $results.Add($cur) }
+            $cur = [pscustomobject]@{ Id = $Matches[1]; Actor = $Matches[2]; What = $Matches[3]; Expect = $Matches[4].Trim();
+                                      Errors = @(); Warnings = @(); Rows = $null; Actual = ''; Pass = $false }
+            continue
+        }
+        if (-not $cur) { continue }
+        if ($line -match '^SECTION\|') { $results.Add($cur); $cur = $null; continue }
+        if ($line -match '^ROWS\|(.*)$') { $cur.Rows = $Matches[1].Trim(); continue }
+        if ($line -match 'ERROR:\s+(.*)$') { $cur.Errors += $Matches[1].Trim(); continue }
+        if ($line -match 'WARNING:\s+(.*)$') { $cur.Warnings += $Matches[1].Trim(); continue }
+    }
+    if ($cur) { $results.Add($cur) }
+    foreach ($r in $results) {
+        if ($r.Errors.Count -gt 0) { $r.Actual = 'DENY' }
+        elseif ($r.Warnings.Count -gt 0) { $r.Actual = 'WARN' }
+        elseif ($null -ne $r.Rows) { $r.Actual = "ALLOW:$($r.Rows)" }
+        else { $r.Actual = 'ALLOW' }
+        $r.Pass = ($r.Actual -eq $r.Expect) -or ($r.Expect -eq 'ALLOW' -and $r.Actual -like 'ALLOW*')
+    }
+    $results
+}
+
+function Write-Gt8Results {
+    param($Results)
+    foreach ($r in $Results) {
+        $flag = if ($r.Pass) { 'PASS' } else { 'FAIL' }
+        $detail = (@($r.Errors) + @($r.Warnings) | Select-Object -First 1)
+        '{0} {1} [{2}] {3} | 기대 {4} | 실측 {5} {6}' -f $flag, $r.Id, $r.Actor, $r.What, $r.Expect, $r.Actual, $(if ($detail) { "| $detail" } else { '' })
+    }
+    $all = foreach ($r in $Results) { $r }
+    $bad = foreach ($r in $all) { if (-not $r.Pass) { $r } }
+    "합계 {0}건, 기대와 다름 {1}건" -f ([object[]]$all).Length, ([object[]]$bad).Length
+}
+
+# HTTP 호출. 상태 코드와 JSON 본문만 돌려준다(헤더·키는 남기지 않음).
+function Invoke-Gt8Http {
+    param(
+        [Parameter(Mandatory)] [string]$Method,
+        [Parameter(Mandatory)] [string]$Url,
+        [hashtable]$Headers = @{},
+        $Body = $null
+    )
+    $p = @{ Method = $Method; Uri = $Url; Headers = $Headers; UseBasicParsing = $true; ContentType = 'application/json' }
+    if ($null -ne $Body) { $p.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Compress -Depth 10)) }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        $r = Invoke-WebRequest @p
+        $status = [int]$r.StatusCode
+        $raw = $r.Content
+    } catch {
+        $resp = $_.Exception.Response
+        if ($null -eq $resp) { throw }
+        $status = [int]$resp.StatusCode
+        $raw = $_.ErrorDetails.Message
+        if (-not $raw) {
+            try { $raw = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd() } catch { $raw = '' }
+        }
+    }
+    $sw.Stop()
+    $json = $null
+    if ($raw) { try { $json = $raw | ConvertFrom-Json } catch { } }
+    [pscustomobject]@{ Status = $status; Json = $json; Raw = $raw; Ms = [int]$sw.ElapsedMilliseconds }
+}
+
+function ConvertFrom-Gt8Jwt {
+    param([Parameter(Mandatory)] [string]$Token)
+    $part = $Token.Split('.')[1].Replace('-', '+').Replace('_', '/')
+    switch ($part.Length % 4) { 2 { $part += '==' } 3 { $part += '=' } }
+    [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($part)) | ConvertFrom-Json
+}
+
+function New-Gt8Password {
+    # 01 9장 규칙(8자 이상, 대·소문자·숫자·특수문자)을 만족하는 일회용 값. 기록하지 않는다.
+    'Gt8!' + [guid]::NewGuid().ToString('N').Substring(0, 12) + 'aZ9#'
+}
+
+# 판정 결과 한 줄을 모으는 도우미(HTTP 시험용)
+function New-Gt8HttpCheck {
+    param([string]$Id, [string]$Actor, [string]$What, [string]$Expect, $Resp, [string]$Note = '')
+    $code = ''
+    if ($Resp.Json) {
+        foreach ($k in 'error_code', 'code', 'error') {
+            if ($Resp.Json.PSObject.Properties.Name -contains $k -and $Resp.Json.$k) { $code = [string]$Resp.Json.$k; break }
+        }
+    }
+    $actual = "$($Resp.Status)" + $(if ($code) { " $code" } else { '' })
+    [pscustomobject]@{ Id = $Id; Actor = $Actor; What = $What; Expect = $Expect; Actual = $actual; Note = $Note;
+                       Pass = ($actual -like "$Expect*") }
+}
+
+function Write-Gt8HttpResults {
+    param($Results)
+    foreach ($r in $Results) {
+        $flag = if ($r.Pass) { 'PASS' } else { 'FAIL' }
+        '{0} {1} [{2}] {3} | 기대 {4} | 실측 {5} {6}' -f $flag, $r.Id, $r.Actor, $r.What, $r.Expect, $r.Actual, $(if ($r.Note) { "| $($r.Note)" } else { '' })
+    }
+    $all = foreach ($r in $Results) { $r }
+    $bad = foreach ($r in $all) { if (-not $r.Pass) { $r } }
+    "합계 {0}건, 기대와 다름 {1}건" -f ([object[]]$all).Length, ([object[]]$bad).Length
+}
+
+# 관리 조회 한 문장(supabase_admin). 결과는 -At 형식 줄 배열. 값 삽입은 호출자가 형식을 검증한 값만 쓴다.
+function Invoke-Gt8Query {
+    param([Parameter(Mandatory)] $Ctx, [Parameter(Mandatory)] [string]$Sql, [string]$User = 'supabase_admin')
+    $tmp = Join-Path $env:TEMP ("gt8q-" + [guid]::NewGuid().ToString('N') + '.sql')
+    [IO.File]::WriteAllText($tmp, "\set ON_ERROR_STOP 1`n\pset tuples_only on`n\pset format unaligned`n" + $Sql + "`n", (New-Object Text.UTF8Encoding $false))
+    try { $r = Invoke-Gt8Psql -Ctx $Ctx -File $tmp -User $User } finally { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
+    if ($r.ExitCode -ne 0) { throw ("조회 실패: " + ($r.Err -join ' ')) }
+    @($r.Out | Where-Object { $_ -ne '' -and $_ -notmatch '^(Tuples only|Output format)' })
+}
+
+function Assert-Gt8Uuid { param([string]$Value) if ($Value -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') { throw 'UUID 형식이 아님' }; $Value }
