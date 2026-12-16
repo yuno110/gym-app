@@ -15,6 +15,12 @@
 - [13단계 · 출시 후보 통합 테스트](plan/stages/13-integration.md)
 - [14단계 제안 · 배포와 운영 준비](plan/stages/14-release.md)
 
+## 8·9단계 작업 자료
+
+- [백엔드 로컬 준비](backend/local-setup.md)에서 개발 환경 사전점검과 초기화 절차, DB 권한·인증 시험 항목을 확인합니다.
+- [화면별 요청·응답 대조표](member-app/startup-api-matrix.md)에서 앱 시작부터 첫 센터 등록까지 API 예시와 화면별 복귀 규칙을 찾습니다.
+- [회원 앱 화면과 이동 흐름](member-app/screen-flows.md)에서 필수 요구사항별 화면과 이동 경로를 찾고 디자인 방향을 비교합니다.
+
 ## 설계 원문
 
 ### 공통 기반 01~02 · `docs/foundation/`
