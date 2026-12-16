@@ -91,9 +91,9 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `version` | `text` | 운영자 버전 표기 |
 | `document_url` | `text` | 변경되지 않는 공개 원문 주소 |
 | `effective_at` | `timestamptz` | 운영자가 지정한 적용 시각 |
-| `is_required` | `boolean` | 해당 절차에서 필수인지 운영자가 지정 |
+| `is_required` | `boolean` | 현 세 종류 모두 true 고정 |
 
-- **DB** · U(kind,version), U(kind,effective_at). 버전과 주소는 공백 불가.
+- **DB** · U(kind,version), U(kind,effective_at). 버전과 주소는 공백 불가. CHECK (is_required IS TRUE).
 - **조회** · 두 번째 U를 역방향으로 읽어 종류별 적용 시각 이하 최신 한 건을 구한다.
 - **처리** · 운영자가 게시하고 회원·가입자는 공개 웹 원문을 본다. 센터 관리자에게 편집 권한이 없다. 가입·신청 때 종류별 현행 버전을 다시 확인한다. 이용약관·개인정보 수집은 가입, center_share는 센터별 신청에 필수다. 동의가 참조하는 원문을 보존한다.
 - **예** · D1, service, v1, https://example.org/terms/v1, 01일 00시, true.
@@ -269,10 +269,10 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `cancel_before_min`, `remind_before_min` | `integer` | 시작 전 취소 마감·알림 분 |
 | `wait_capacity` | `integer` | 기본 대기 정원 |
 
-- **DB** · PK(center_id), 모든 수치 ≥ 0, open_before_min > book_before_min.
+- **DB** · PK(center_id), remind_before_min ≥ 1, 나머지 수치 ≥ 0, open_before_min > book_before_min.
 - **조회** · 센터 PK로 한 행을 읽는다.
 - **처리** · 운영자가 센터와 동시 생성하고 관리자가 update_center_settings로 수치를 지정한다. 시스템은 신규 회차에만 복사한다. 회원은 회차의 적용값만 본다. 센터와 함께 유지한다.
-- **예** · C1, 10080, 60, 180, 120, 5.
+- **예** · C1, 10080, 60, 180, 120, 5. 120분은 임시 예시다.
 
 <a id="s12"></a>
 
@@ -308,7 +308,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `is_visible` | `boolean` | 관리자 지정 노출 여부 |
 | `cancelled_at` | `timestamptz?` | 폐강 함수의 처리 시각 |
 
-- **DB** · U(C,id), F(C,class_type_id) → class_types. capacity > 0, wait_capacity ≥ 0. opens_at < booking_closes_at ≤ starts_at < ends_at, cancel_closes_at과 remind_at 각각 ≤ starts_at.
+- **DB** · U(C,id), F(C,class_type_id) → class_types. capacity > 0, wait_capacity ≥ 0. opens_at < booking_closes_at ≤ starts_at < ends_at, cancel_closes_at ≤ starts_at, remind_at ≤ starts_at − 1분.
 - **조회** · (C,starts_at,id)로 일·월 범위와 일괄 순서를 읽는다. (cancel_closes_at), (remind_at)는 각각 WHERE cancelled_at IS NULL로 종료·알림 작업 범위를 좁힌다.
 - **처리** · 관리자 create_class는 시작에서 설정 분을 뺀다. update_class는 시작 이동분을 네 시각에 반영한다. 유효 예약·대기가 있으면 시간·종류·네 시각·미노출 전환을 막고 제목·설명·강사는 허용한다. change_capacity는 감소 시 각 현재 인원 이상을 요구하고 정원 증가 시 승격한다. cancel_class는 종료 전 한 번만 폐강한다. list_classes는 등록 회원에게 노출 회차만 폐강 표시까지 제공한다. 센터 보존한다.
 - **예** · L1, C1, K1, 기초, 호흡 연습, 김예시, 20일 19~20시, 12명, 대기 5명, 13일 19시 오픈, 20일 18시 예약 마감·16시 취소 마감·17시 알림, true.
@@ -533,6 +533,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `registration_result` | `text?` | 승인·거절 결과 approved / rejected |
 | `class_id` | `uuid?` | 관련 회차 |
 | `class_date` | `date?` | 당시 수업일 |
+| `push_before` | `timestamptz?` | class_reminder에만 필수인 당시 시작 시각. 다른 종류는 NULL |
 | `pass_id` | `uuid?` | 관련 권 |
 | `announcement_id` | `uuid?` | 관련 공지 |
 | `read_at` | `timestamptz?` | 최초 읽음 처리 시각 |
@@ -549,12 +550,12 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | booked / promoted | class_id·class_date, 예약 id | 직접·대리 확정(대기자 대리 포함) / 자동 승격 |
 | booking_cancelled / wait_ended | class_id·class_date, 예약 id | 직접·대리·권 변경 예약 취소 / 마감·자격 상실·대리 취소·권 변경 대기 종료 |
 | class_cancelled | class_id·class_date, 회차 id | 폐강 당시 예약·대기 회원마다 한 건만 |
-| class_reminder | class_id·class_date, 예약 id | 17.reminder_created_at IS NULL인 유효 확정이며 confirmed_at ≤ remind_at ≤ t < starts_at |
+| class_reminder | class_id·class_date·push_before, 예약 id | 17.reminder_created_at IS NULL인 유효 확정이며 confirmed_at ≤ remind_at ≤ t < starts_at. 삽입 직전 실제 시각과 공통 기본값 clock_timestamp()으로 기록한 21.created_at 모두 push_before(시작 시각) 미만이어야 한다. 저장 시각이 경계 이상이면 해당 예약의 신규 21·표식·24만 원자적으로 취소하고 0건 처리 |
 | pass_expiring | pass_id, 권 id와 현재 ends_on | 한국 날짜가 종료 5일 전인 미회수권, 소진 포함 |
 | pass_issued / pass_changed | pass_id, 발급 또는 변경 대표 원장 id | 발급 / 관리자 회수·기간·횟수 변경·홀딩 취소. 전후와 홀딩 정리 요약 포함 |
 | announcement | announcement_id, 공지 id | 게시 즉시 |
 
-발생 센터 잠금 아래 일반 알림 생성 직전에 active와 현재 소유자를 다시 확인한다. 수강권은 M의 현재 회원, 예약은 해당 신청의 M과 대조한다. 예약 작업도 같은 검사와 종료일 재검사를 거친다. 위 첫 두 종류만 연결 예외다. 회원의 대기 신청·직접 대기 취소, 연결 종료·탈퇴의 본인 건별 알림은 없다. 해제 중 사건은 소급하지 않는다. 폐강은 개별 취소·종료 알림을 대체한다. 지난 회차 대리는 과거 기록임을 문구에 밝힌다. 열 때 접근을 다시 확인하고 거절·해제는 이동하지 않는다.
+발생 센터 잠금 아래 일반 알림 생성 직전에 active와 현재 소유자를 다시 확인한다. 수강권은 M의 현재 회원, 예약은 해당 신청의 M과 대조한다. 예약 작업도 같은 검사와 종료일 재검사를 거친다. 위 첫 두 종류만 연결 예외다. 회원의 대기 신청·직접 대기 취소, 연결 종료·탈퇴의 본인 건별 알림은 없다. 해제 중 사건은 소급하지 않는다. 폐강은 개별 취소·종료 알림을 대체한다. 지난 회차 대리는 과거 기록임을 문구에 밝힌다. 열 때 접근을 다시 확인하고 거절·해제는 이동하지 않는다. push_before부터 발송 준비·수신·복귀 표시를 생략하며 기존 내역은 유지한다.
 
 <a id="s22"></a>
 
@@ -587,9 +588,9 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `platform` | `text` | 앱 플랫폼 ios / android |
 | `registered_at` | `timestamptz` | 서버의 최근 등록 시각 |
 
-- **DB** · F(member_id) → members ON DELETE CASCADE, U(token), U(member_id,id), 토큰 공백 불가.
-- **조회** · 회원 복합 U로 발송 대상, 토큰 U로 등록 충돌을 확인한다.
-- **처리** · 회원 register_device가 로그인·복귀 시 갱신한다. 같은 토큰의 계정 교체는 기존 행과 발송을 삭제 후 새 id로 등록한다. remove_device 성공 후 해당 세션만 로그아웃한다. 삭제 실패 시 로그아웃을 멈춘다. 시스템은 사라진 세션·무효 토큰을 정리하며 과거 응답으로 재등록을 지우지 않게 id·세션·등록 시각을 비교한다. 관리자와 일반 조회에 원문을 숨긴다. 탈퇴 시 삭제한다.
+- **DB** · F(member_id) → members ON DELETE CASCADE, U(token), U(member_id,session_id), U(member_id,id), 토큰 공백 불가.
+- **조회** · 회원·세션 U로 발송 대상과 현 등록을, 토큰 U로 인계 대상을 찾는다.
+- **처리** · 회원 register_device가 로그인·복귀 시 갱신한다. 같은 토큰·회원·세션에 표시 이력이 유지된 정상 갱신만 기존 id를 유지한다. 첫 등록은 새 id를 발급한다. 토큰·회원·세션 변경 또는 reset=true(V·표시 기록 유실 포함)이면 같은 회원·세션 또는 제출 토큰과 일치하는 기존 행 전체(최대 두 건)와 종속 24를 삭제하고 같은 거래에서 새 id 한 건을 등록한다. 다른 등록과 21은 유지한다. remove_device 성공 후 해당 세션만 로그아웃한다. 삭제 실패 시 로그아웃을 멈춘다. 시스템은 사라진 세션·무효 토큰을 정리하며 과거 응답으로 재등록을 지우지 않게 id·세션·등록 시각을 비교한다. 관리자와 일반 조회에 원문을 숨긴다. 탈퇴 시 삭제한다.
 - **예** · V1, N1, S1, demo-token, ios, 15일 10시.
 
 <a id="s24"></a>
@@ -604,13 +605,14 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `notification_id`, `device_id` | `uuid` | 발송 함수가 고른 알림과 기기 |
 | `status` | `text` | 기본 pending, sending / sent / skipped / failed |
 | `attempts` | `integer` | 기본 0, 작업자가 점유할 때 증가 |
+| `approved_attempt` | `integer?` | 기본 NULL. 현 점유에서 발송을 승인한 시도 번호 |
 | `available_at` | `timestamptz` | 서버가 정한 최초·재시도 가능 시각 |
 | `lease_until` | `timestamptz?` | 작업 점유 만료 |
 | `last_error_code` | `text?` | 발송기가 정규화한 오류 코드 |
 
-- **DB** · U(notification_id,device_id), F(member_id,notification_id) → notifications(member_id,id), F(member_id,device_id) → push_devices(member_id,id), 둘 다 ON DELETE CASCADE. attempts ≥ 0, sending일 때만 lease_until 필수다.
+- **DB** · U(notification_id,device_id), F(member_id,notification_id) → notifications(member_id,id), F(member_id,device_id) → push_devices(member_id,id), 둘 다 ON DELETE CASCADE. attempts ≥ 0, sending일 때만 lease_until 필수다. approved_attempt는 NULL 또는 attempts와 같은 양수다.
 - **조회** · (status,available_at)로 준비 건, (lease_until) WHERE status=sending으로 점유 만료, (device_id)로 기기 삭제 시 자식을 찾는다.
-- **처리** · 회원·관리자 접근 불가다. 생성 당시 발송 가능한 기기만 추가한다. 커밋 후 전용 작업자가 조건부 점유하고 직전 소유·세션·두 설정·현재 센터 연결(등록 결과와 관리자 해제 요약은 제외)를 재검사한다. 불허는 skipped, 성공 sent, 재시도는 pending, 최종 실패 failed다. 만료 점유를 회수하고 시도 번호까지 맞을 때만 결과를 반영한다. 부모 삭제 시 제거한다. 외부 응답 유실에 따른 중복은 알림 id로 구별한다.
+- **처리** · 회원·관리자 접근 불가다. 생성 당시 발송 가능한 기기만 추가한다. 커밋 후 전용 작업자가 조건부 점유하고 직전 소유·세션·두 설정·현재 센터 연결(등록 결과와 관리자 해제 요약은 제외)를 재검사한다. 불허는 skipped, 성공 sent, 재시도는 pending, 최종 실패 failed다. 만료 점유를 회수하고 시도 번호까지 맞을 때만 결과를 반영한다. 등록 교체·표시 이력 유실 복구 등으로 부모 기기를 삭제하면 모든 상태의 발송 행도 제거한다. 새 기기에 이전 발송을 복사하지 않는다. 외부 응답 유실에 따른 중복은 알림 id로 구별한다. S6는 재점유를 포함해 승인 번호를 NULL로 초기화한다. S7은 유효 점유와 NULL을 조건으로 허용 시 attempts를 approved_attempt에 원자적으로 기록한 한 건만 반환한다. 중복은 무변경 0건이며 S8은 같은 승인 번호도 확인한다. 준비 거래의 롤백이 확정된 경우에만 유효한 같은 점유로 준비를 재시도한다. 승인 응답 유실은 발송 없이 만료 후 재점유하고 업체 응답 유실은 S8에서 재시도 대기로 돌려 외부 중복이 가능하다.
 - **예** · N1, 알림 F1, V1, pending, 0, 16일 10시.
 
 ## 실행과 운영
@@ -633,7 +635,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · PK(actor_kind,actor_id,operation,request_id). FK 없음. 해시 32바이트, 동작·결과 공백 불가.
 - **조회** · PK로 선행 결과와 계정별 정리 대상을 찾는다. (result_ref) WHERE result_ref IS NOT NULL로 신청 삭제 시 동작 종류와 함께 참조를 비운다.
-- **처리** · 시스템 전용이다. 실행 시 키 단위 직렬화 후 회원·관리자 권한을 확인한 호출에만 기존 코드와 남은 대상 id를 반환한다. 다른 인자면 REQUEST_CONFLICT다. 잔여 등은 재조회한다. 신청 삭제 때 result_ref를 비우고 복원하지 않는다. 탈퇴 시 계정 종속 결과를 지운다. 나머지 보관 기간은 미정이다.
+- **처리** · 시스템 전용이다. 실행 시 키 단위 직렬화 후 회원·관리자 권한을 확인한 호출에만 기존 코드와 남은 대상 id를 반환한다. 다른 인자면 REQUEST_CONFLICT다. 잔여 등은 재조회한다. 신청 삭제 때 result_ref를 비우고 복원하지 않는다. 탈퇴 시 계정 종속 결과를 지운다. 기기 등록은 검증한 세션도 입력 해시에 포함하며 늦은 재시도를 막도록 해당 세션이 유효한 동안 결과를 보존한다. 나머지 보관 기간은 미정이다.
 - **예** · member, N1, book_class, R1, 32바이트 요약, OK, B1.
 
 <a id="s26"></a>
@@ -681,7 +683,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · PK(auth_user_id), FK 없음, attempts ≥ 0.
 - **조회** · (next_retry_at)로 실행할 작업, PK로 가입 차단 여부를 확인한다.
-- **처리** · 회원·관리자 접근 불가다. 전용 서버가 계정별 잠금 안에서 가입과 정리를 직렬화한다. 커밋 후 관리 API로 해당 UUID만 삭제하고 실패하면 다음 시도를 기록한다. 성공·이미 없음이면 행을 제거한다. 같은 번호의 다른 계정을 대상으로 삼지 않는다.
+- **처리** · 회원·관리자 접근 불가다. 전용 서버가 계정별 잠금 안에서 가입과 정리를 직렬화한다. 커밋 후 관리 API로 해당 UUID만 삭제하고 실패하면 다음 시도를 기록한다. 성공·이미 없음이면 행을 제거한다. 같은 번호의 다른 계정을 대상으로 삼지 않는다. 탈퇴는 원 U 접근과 가입 완료를 차단하며 외부 삭제 성공·부재 확인 즉시 새 U 가입을 허용한다.
 - **예** · U1, 28일 11시, 1, 28일 11시 05분, withdrawal.
 
 <a id="s28"></a>
@@ -749,8 +751,8 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | T14 | 14·16·19 | 5일 홀딩과 7일 연장 후 3일째 종료는 당일까지 이용 제한·2일만 한 번 복구·횟수 유지, 범위 충돌 시 전부 거절 |
 | T15 | 14~19 | 회수·단축에 홀딩 정리, 입력 종료일 유지, 회수권 과거 상세만 허용하고 회원 홀딩 변경 거절 |
 | T16 | 08·17·19·21 | 한도 0 해제도 마감 전만 복구, 당사자 건별 알림 없음 |
-| T17 | 01·08·26·27 | Auth 실패에도 권한 소멸, 기존 UUID만 재시도하고 복구 중복 없음 |
-| T18 | 21~24 | 같은 폰 계정 교체 시 이전 발송 제거, 타 기기 정상 |
+| T17 | 01·08·26·27 | Auth 실패에도 권한 소멸, 기존 UUID만 재시도하고 복구 중복 없음. 지연 중 가입 차단 후 삭제 성공·부재 확인 즉시 새 UUID 가입. |
+| T18 | 21~24 | 계정 인계·동일 회원과 세션의 토큰 교체·표시 기록 유실 시 두 고유 키의 충돌 행과 종속 24만 제거. 동시 교체 후 등록 한 건, 새 F의 해당 세션 24 한 건, 이전 21과 타 기기 유지 |
 | T19 | 17·19·21·25·26 | RPC → HTTP 재전송은 같은 예약·단일 차감 및 알림, 인자 변경 거절 |
 | T20 | 14·17~19·21·24~26 | 승격 중 오류 시 전부 롤백, 재실행 후 원장 합 일치 |
 | T21 | 13·17·25·26 | 타 센터·기록 전·커밋 전·키·회원 잠금 지연, 실행 롤백·인계·재전송에서 15:59:59.500 취소 우선과 오픈 전 거절 유지. 접수 자체 롤백만 승격 없음 |
@@ -769,6 +771,6 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 ## 후속 확인
 
 - 첫 마이그레이션 전 PostgreSQL 버전·스키마 노출·실행 역할·세션 조회와 Edge 연결을 로컬 및 클라우드에서 확인한다. 최신 공식 문서의 동작과 프로젝트 설정은 별도로 대조한다.
-- 실제 amr 형식, 최근 인증 허용 시간, 비밀번호 저장 성공 확인, 재로그인 후 옛 세션 종료, 관리자 로그인 수단, 문자·가입 조회 남용 방지, 미완료 정리 시점 및 Auth 삭제 지연 중 재가입 처리는 [01의 미확정 목록](01-tech-stack.md)과 함께 시험·결정한다.
+- 실제 amr 형식, 최근 인증 허용 시간, 비밀번호 저장 성공 확인, 재로그인 후 옛 세션 종료, 관리자 로그인 수단, 문자·가입 조회 남용 방지, 미완료 정리 시점은 [01의 미확정 목록](01-tech-stack.md)과 함께 시험·결정한다.
 - 전체 가상 잠금 조회 권한과 누락 가능성, HTTP·풀 대기와 진입 뒤 지연, 센터별 처리량·시간 초과·허용 대기, 장애 복구를 측정한다. 요청 결과 보관 기간, 푸시 업체·발송 주기·만료 예고 시각, 개인정보 보관 근거와 기간은 [03의 후속 과제](03-database-design.md#12-운영-정책과-후속-과제)로 남긴다.
 - P1은 기간제 제한(day / week와 양의 횟수 쌍), 지난 수강권, 공지 첨부, 추가 알림, 오인계 복구 방안이다. 제한 열은 도입 시 CHECK를 교체한다. 오인계 중 예약·차감 귀속은 미정이다. 강사 계정·결제·회원 QR 출석은 이 명세에 추가하지 않는다.

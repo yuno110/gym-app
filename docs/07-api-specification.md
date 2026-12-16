@@ -60,7 +60,7 @@ Auth는 유지한다. Spring은 JWT 검증 후 거래마다 서버 전용 privat
 | X7 process_command | 회원·관리자 후속, Q만. 원 세션의 본인 일반 접수 | `{state:PENDING}` 또는 아래 최종형. Q 없음·타인·시스템·탈퇴는 모두 ACCESS_DENIED다. 일반 건은 유실·거절 시 X8로 확인한다. |
 | X8 get_command_result | 회원·관리자 후속, `operation:s,R,C?,input:object`. operation은 원 RPC 이름, input은 원 업무 입력에서 R과 최상위 C만 뺀 객체다. 센터 업무는 원 C 필수, 전역은 null이다. | `{state:PENDING}`, `{state:UNKNOWN}` 또는 최종형. 접근 거절 시 중단한다. 탈퇴 제외, 종료는 E2 전용이다. |
 
-1. 의사 한 번에 새 UUID R을 만들고 연타를 막는다. 어댑터가 완료까지 원 U·S와 주체(관리자는 당시 A 포함), operation·R·C·정규화 전 원 입력·받은 Q를 보호한다. 서버 키는 (주체 종류, 주체 ID, operation, R)다. C·대상·옵션·NULL·UUID·날짜·UTC 시각·키 순서를 통일하고 집합은 정렬하되 10의 순열은 보존한다. t·Q·세션·동적 기본값은 해시에서 뺀다. 같은 키의 다른 내용은 REQUEST_CONFLICT다. 33은 S도 별도로 대조한다.
+1. 의사 한 번에 새 UUID R을 만들고 연타를 막는다. 어댑터가 완료까지 원 U·S와 주체(관리자는 당시 A 포함), operation·R·C·정규화 전 원 입력·받은 Q를 보호한다. 서버 키는 (주체 종류, 주체 ID, operation, R)다. C·대상·옵션·NULL·UUID·날짜·UTC 시각·키 순서를 통일하고 집합은 정렬하되 10의 순열은 보존한다. t·Q·세션·동적 기본값은 해시에서 뺀다. 단, 32와 그 X8은 검증한 S를 서버에서 해시에 포함한다. 같은 키의 다른 내용은 REQUEST_CONFLICT다. 33은 S도 별도로 대조한다.
 2. 즉시는 최종 결과까지 한 거래다. 접수는 첫 DB 진입 동작으로 t를 정해 별도 커밋 후 `{state:"ACCEPTED",commandId:u}`를 준다. 예약 성공으로 표시하지 않는다. 34만 E5로, 나머지 접수는 X7로 실행한다. X7·X8은 새 R 없이 호출한다. 후속 최종 성공 data는 `{state:"DONE",result:T}`, 최종 실패는 공통 실패 봉투다. 어댑터는 result를 원 호출의 data로 풀어준다.
 3. 유실 시 X8로 확인한다. PENDING은 간격을 늘려 재조회하고 관리자 변경의 UNKNOWN은 재전송을 금지한다. 회원 변경의 UNKNOWN은 원 주체와 현재 권한이 모두 확인될 때만 같은 R·입력으로 재전송한다. 즉시 변경도 유실 시 같은 키로 복구한다. 03 유실은 항상 02부터, 32는 33 전에 원 S에서, 33은 E2로, 34는 E5 절차로만 복구한다. 재접수 Q는 달라질 수 있다. 서버가 먼저 실행해 Q가 사라져도 X8은 저장된 결과를 찾는다. 결과는 코드와 현재 허용된 참조만 고정한다. 삭제된 J 등 참조가 제거된 성공은 `{}`도 허용한다. 현재 상태·잔여는 다시 읽는다.
 4. 같은 센터·같은 키·전체 탈퇴의 선행 건은 [05 2절](05-database-functions.md#order) 순서를 지킨다. HTTP 도착·화면 시각이 기준이 아니다. 접수 롤백 확정만 새 t가 되며 실행 롤백은 원 Q·t를 보존한다. 최종 거절은 업무 효과를 롤백하고 일반 결과 기록 대상만 코드로 남긴다. N 생성 전 가입 거절·무권한 폐기는 일반 결과(04 문서의 25)를 쓰지 않는다. 탈퇴와 시스템은 성공·거절 모두 일반 결과를 만들지 않는다. 인증 상실은 효과 없이 폐기한다. 관찰·시계·장애 복구 순서가 불명확하면 실행을 중단한다.
@@ -127,10 +127,10 @@ A5의 원문 GET 외에는 SDK 메서드다. [공식 Auth 클라이언트 소스
 **일반 세션 소멸**은 종료·교체·탈퇴·가입·찾기·32 결과 확인 등 미결이 없는 일반 로그인에만 적용한다. 다음 보호 요청이나 재시작의 02에서 SESSION_INVALID를 받으면 업무·자동등록·표시를 막고 A5에서 다음과 같이 확인한다.
 
 1. 원 요청에 사용한 U·S와 비어 있지 않은 원 JWT를 메모리에서 함께 고정한다. 프로젝트 Auth에 전용 HTTPS `GET /auth/v1/user`를 한 번 보낸다. `apikey`는 publishable key, `Authorization: Bearer <원 JWT>`, `X-Supabase-Api-Version: 2024-01-01`을 사용한다. 공용 SDK·인증 저장소·이벤트·토큰 교체·자동 갱신·재시도와 분리된 HTTP 요청이다. 현재 토큰으로 대체하거나 JWT를 로그에 남기지 않는다.
-2. 이 요청의 Auth 4xx 원문 JSON에서만 [session_not_found](https://supabase.com/docs/guides/auth/debugging/error-codes)를 확인한다. 응답 API 버전이 2024-01-01 이상이면 `code`, 구형 형식이면 `error_code`가 정확히 이 값일 때만 해당 S의 원격 소멸로 판정한다. HTTP 상태나 오류 문구만으로 판정하지 않는다.
-3. 응답 적용은 로그인·세션 교체·갱신과 같은 직렬 처리 구간에서 한다. 현재 U·S가 원 요청과 다르거나 미결이 생겼으면 응답을 버린다. 일치하고 소멸이 확정되면 이 구간 안에서 그 S의 자동 갱신을 중지하고 로컬 인증·V 연결·캐시·표시된 알림과 로컬 알림 예약을 정리한 뒤 로그인 화면으로 이동한다. A5 → 02를 반복하거나 E1·33·E2~E4를 시작하지 않는다.
+2. 이 요청의 Auth 4xx 원문 JSON에서만 [session_not_found와 user_not_found](https://supabase.com/docs/guides/auth/debugging/error-codes)를 확인한다. 응답 API 버전이 2024-01-01 이상이면 `code`, 구형 형식이면 `error_code`가 정확히 session_not_found이면 원 S, user_not_found이면 원 U의 원격 소멸로 판정한다. HTTP 상태나 오류 문구만으로 판정하지 않는다.
+3. 응답 적용은 로그인·세션 교체·갱신과 같은 직렬 처리 구간에서 한다. 현재 U·S가 원 요청과 다르거나 미결이 생겼으면 응답을 버린다. 일치하고 소멸이 확정되면 이 구간 안에서 이 기기에서만 그 S의 자동 갱신을 중지하고 로컬 인증·V 연결·캐시·표시된 알림과 로컬 알림 예약을 정리한 뒤 로그인 화면으로 이동한다. A5 → 02를 반복하거나 E1·33·E2~E4를 시작하지 않는다.
 
-supabase-js v2.120.0의 [fetch.ts](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/lib/fetch.ts#L128-L133)는 이 원격 오류를 [code가 없는 AuthSessionMissingError](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/lib/errors.ts#L125-L129)로 바꾼다. 공용 [getUser(jwt)](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/GoTrueClient.ts#L3128-L3162)는 반환 전에 [저장소 삭제와 SIGNED_OUT 통지](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/GoTrueClient.ts#L5126-L5133)를 할 수 있어 이 확인에 쓰지 않는다.
+supabase-js v2.120.0의 [fetch.ts](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/lib/fetch.ts#L128-L133)는 session_not_found를 [code가 없는 AuthSessionMissingError](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/lib/errors.ts#L125-L129)로 바꾼다. 공용 [getUser(jwt)](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/GoTrueClient.ts#L3128-L3162)는 반환 전에 [저장소 삭제와 SIGNED_OUT 통지](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/GoTrueClient.ts#L5126-L5133)를 할 수 있어 이 확인에 쓰지 않는다.
 
 SESSION_INVALID 단독은 차단도 포함한다. 로컬 세션 부재나 AuthSessionMissingError는 원격 소멸의 증거가 아니다. 원 JWT가 없거나 공백이면 GET을 생략한다. 미결 없이 로컬 로그인도 없으면 로그인 화면으로, 로그인은 있으나 원 JWT를 확인할 수 없으면 접근 보류로 처리한다. 단순 JWT 만료는 2절대로 처리하고, 통신 장애·응답 불명·세션 존재와 업무 거절의 불일치는 자료를 유지한 채 접근을 보류한다. 일시 장애 해소 뒤 다시 확인하고 판정 불가 시 운영 확인한다. 미결 절차는 각 복구 규칙을 우선하며 소멸 응답을 종료·전환·탈퇴 성공으로 간주하지 않는다.
 - 번호 변경은 현재 번호 A3 → 교체 확인 → 새 번호 01 false → A6 → A2 phone_change → 교체 확인 → X2다. Auth 확정 변경 트리거만 회원 번호를 갱신한다. 앱에서의 암호 재확인은 Auth 자체의 강제 여부와 별개다.
@@ -159,6 +159,8 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 같은 U에서 동일 S 유지가 확인되면 종료를 생략하고 실패 확정이면 직전 유효 S만 유지한다. S1 → S2 → S3이면 S1과 S2를 각각 새 R로 순서대로 종료한다. 교체 때마다 직전 S의 E4 부재 확인까지 다음 인증·34·등록·최종 로그아웃을 막는다. 중단·취소 뒤에도 전환 및 진행 중 종료를 먼저 복구하고 이미 종료한 세션을 되살리지 않는다. 최종 유효 S만 32를 호출한다.
 
 탈퇴는 안내·확인 → A3 → 교체 확인 → 별도 R로 34 → E5다. 성공·거절 모두 일반 결과를 기록하지 않고 X7·X8을 쓰지 않는다. 접수 커밋 뒤 앱 중단 시 S1이 8절의 서버 전용 withdraw-recovery로 S4에 Q만 전달한다. 접수·실행 불명은 본인 세션과 계정 상태를 대조하고 Q가 확인되면 E5를 재확인한다. Q 부재나 SESSION_INVALID만으로 성공을 표시하지 않는다. 불명확하면 운영 확인한다. 접수 전 중단·롤백·거절 때도 직전 종료는 유지하고 재로그인으로 또 바뀌면 같은 절차를 반복한다. 성공 시 모든 폰 접근이 차단된다. 서버의 기존 U 삭제 재시도와 구별한다.
+
+E5 DONE은 서비스 탈퇴 완료다. S5가 원 U 삭제에 성공하거나 이미 없음을 확인하면 별도 유예 없이 같은 번호로 새 U·N 가입이 가능하다. 대기 중 원 U는 SMS 확인 후에도 02·03을 차단한다. 공개 01은 회원 존재 여부만 반환하며 탈퇴 이력을 노출하지 않는다. 지연 시 일반 재시도·운영 문의를 안내하고 미결은 기존 복구 규칙을 따른다.
 
 <a id="center"></a>
 
@@ -193,7 +195,7 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 | Mine | `B,status:confirmed/waiting,rank:i?,attendance:present/absent?`. 순위는 유효 대기만, 출석 null은 확인 전 |
 | Choice | `P,name:s,startsOn:d,endsOn:d,remainingUses:i?,cancelsLeft:i?,eligible:b,reasons:s[],blockedHold:{startsOn:d,effectiveEnd:d}?,afterBooking:i?`. 사유는 2절 PASS 열거 순으로 중복 없는 권 오류 코드, 예상 잔여는 적격 횟수제 확정 때만 숫자 |
 | ClassCard | `Lesson,confirmedCount:i,waitingCount:i,mine:Mine?,conflictTitles:s[],action:s,choices:Choice[]` |
-| Detail | `ClassCard,asOf:z,bookingClosed:b,cancelClosed:b,selectedPassId:u?,usedPassName:s?,waitingPass:{kind:count/unlimited,remainingUses:i?,cancelLimit:i?,cancelsLeft:i?,afterBooking:i?}?,cancelBlock:s?,canRebook:b`. asOf는 서버 조회 판정 시각이다. 두 마감 값은 각각 asOf ≥ 해당 마감이다. selectedPassId는 선택 기본값 또는 사용 권 ID, 없으면 null. 지난 회수권은 ID 없이 이름만. cancelBlock은 본인 확정 시 cancelClosed이면 CANCEL_CLOSED, 그 외 취소 잔여 0이면 CANCEL_LIMIT_EXCEEDED, 나머지는 null이다. 지난 회수권은 한도를 노출하지 않는다. canRebook은 취소 후 예약 마감 전인지 나타낸다. |
+| Detail | `ClassCard,asOf:z,bookingClosed:b,cancelClosed:b,selectedPassId:u?,usedPassName:s?,waitingPass:{kind:count/unlimited,remainingUses:i?,cancelLimit:i?,cancelsLeft:i?,afterBooking:i?}?,cancelBlock:s?,canRebook:b`. asOf는 서버 조회 판정 시각이다. 두 마감 값은 각각 asOf ≥ 해당 마감이다. selectedPassId는 선택 기본값 또는 사용 권 ID, 없으면 null. 지난 회수권은 ID 없이 이름만. cancelBlock은 본인 확정 시 cancelClosed이면 CANCEL_CLOSED, 그 외 취소 잔여 0이면 CANCEL_LIMIT_EXCEEDED, 나머지는 null이다. 지난 회수권은 한도를 노출하지 않는다. canRebook은 취소 후 예약 마감 전인지 나타낸다. asOf는 t, 본인 예약의 실제 P는 DB 17, waitingPass의 원값은 그 P의 DB 14에서 가져온다. |
 | Hold | `H,startsOn:d,requestedEnd:d,effectiveEnd:d,status:scheduled/ongoing/ended/ended_early/cancelled`. 취소·조기 종료 여부 우선, 나머지는 적용 기간 기준. ended_early도 effectiveEnd 당일까지 제한 |
 | PassBase | `P,name:s,kind:count/unlimited,startsOn:d,endsOn:d,totalUses:i?,remainingUses:i?,cancelLimit:i?,cancelsLeft:i?,holdDaysLimit:i,holdDaysLeft:i,holdCountLimit:i,holdsLeft:i,classTypeIds:u[],holds:Hold[]`. 홀딩 시작·H순. 무제한권 전체·잔여 null, 취소 무제한 한도·잔여 null |
 | Entry | `kind:debit/refund/adjust,createdAt:z,delta:i,lesson:{title:s,startsAt:z,endsAt:z}?`. 조정은 수업 없이 ‘센터 조정’, 미노출은 수업 null. 관리자 설명·타인 정보 제외 |
@@ -218,7 +220,7 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 
 **카드 판정**은 [02 4.4절](02-requirements.md)의 첫 일치다. action은 순서대로 cancelled(폐강), 시작한 본인 확정의 present/absent/unchecked, finished(끝난 미예약), confirmed, waiting, not_open, booking_closed, conflict, waitlist_closed(만석이며 대기 불가), need_pass, join_waitlist, book이다. 카드 상세는 항상 열 수 있다. 충돌 제목은 시작·L순이다. 마감 waiting은 인원·순위·충돌에서 제외한다. 순위는 앞선 유효 대기 수+1이다. 타인의 원순번·B·M은 내려주지 않는다.
 
-예약·대기 중에는 choices를 비우고 상세에서 사용 권을 보여준다. 그 외에는 미만료 표시 권을 시작 전까지 포함해 endsOn·P순으로 주고 첫 적격을 선택한다. PASS_ON_HOLD이면 blockedHold에 수업일을 포함하는 미취소 홀딩의 실제 양끝 날짜를 담고 나머지는 null이다. 불가한 권은 선택을 막고 종류·기간·홀딩 구간·잔여 중 해당 부분을 빨간색으로 표시하며 사유를 함께 적는다. 22의 앱 성공에는 B 외에 최신 조회로 확인한 `status:confirmed,remainingUses:i?,cancelsLeft:i?` 세 키를 함께 보충할 수 있다. 세 키는 선택 키이며 재조회 실패·상태 변경 때 B만 유지한다.
+예약·대기 중에는 choices를 비우고 상세에서 사용 권을 보여준다. 그 외에는 미만료 표시 권을 시작 전까지 포함해 endsOn·P순으로 주고 첫 적격을 선택한다. PASS_ON_HOLD이면 blockedHold에 수업일을 포함하는 미취소 홀딩의 실제 양끝 날짜를 담고 나머지는 null이다. 불가한 권은 선택을 막고 기간·홀딩 구간·잔여 중 해당 부분을 빨간색으로 표시하며 사유를 함께 적는다. PASS_TYPE_MISMATCH는 Choice의 reasons로 판정하고 “이 수업에 쓸 수 없는 수강권이에요” 문구 자체를 빨간색으로 표시한다. 22의 앱 성공에는 B 외에 최신 조회로 확인한 `status:confirmed,remainingUses:i?,cancelsLeft:i?` 세 키를 함께 보충할 수 있다. 세 키는 선택 키이며 재조회 실패·상태 변경 때 B만 유지한다.
 
 - 14는 본인 확정·유효 대기에 choices=[]와 usedPassName을 준다. 미회수권은 selectedPassId에 실제 P를 준다. 본인 확정에서 17의 passes에 표시되는 권은 같은 C·P로 종류·잔여·취소 한도와 잔여를 보충해 취소 마감과 함께 표시한다. 무제한 취소는 ‘제한 없음’이다. 17에서 숨겨져도 14의 본인 일정과 허용된 사용권 이름은 읽을 수 있다. 지난 확정도 동일하며 지난 회수권의 권 정보는 이름만 허용한다(selectedPassId=null, 17·18 보충 금지). 없는 수치를 추정하지 않는다.
 - waitingPass는 본인 유효 대기의 미회수 사용 권에만 같은 조회 시점의 값을 담고 그 외에는 null이다. 17에서 숨겨져도 14만으로 사용 권 이름·현재 잔여·승격 후 예상 잔여·취소 잔여와 취소 마감을 표시한다. 횟수제는 remainingUses가 양수면 afterBooking은 1을 뺀 값(0 포함), 잔여 0이면 현재 0회와 예상 ‘해당 없음’(null)을 표시한다. 무제한권은 둘 다 null로 ‘무제한’이다. 취소 한도와 잔여가 모두 null이면 ‘제한 없음’, 숫자 0은 ‘0회’다. 예상값은 승격을 보장하지 않으며 취소 잔여는 25에 쓰지 않는다.
@@ -233,7 +235,7 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 
 **권과 홀딩**은 [05 7절](05-database-functions.md#pass)을 따른다. 횟수제만 확정 시 1회 차감한다. 잔여 0이고 미래 확정이 없을 때 0이 된 날과 마지막 유효 확정 시작일 중 늦은 날부터 소진이다. 복구하면 재계산한다. 만료는 종료 다음 날부터, 소진은 소진일부터 30일 경과 시 17의 passes에서 카드를 숨긴다. 기존 확정·대기 상태는 그대로다.
 
-17의 manageableHolds는 카드 노출과 독립적으로 해당 C의 등록 회원 본인 미회수 P에 남은 예정·진행 홀딩만 반환한다. 취소·종료·조기 종료는 제외한다. 새 기기도 수강권 탭의 홀딩 관리에서 이 목록으로 예정이면 20(H), 진행 중이면 21(H)에 진입한다. 카드와 중복된 H는 한 번만 표시한다. 숨긴 카드의 이름·잔여·이력은 보충하지 않고 관리 목록으로 카드나 예약 선택지를 복원하지 않는다.
+17의 manageableHolds는 카드 노출과 독립적으로 해당 C의 등록 회원 본인 미회수 P에 남은 예정·진행 홀딩만 반환한다. 취소·종료·조기 종료는 제외한다. 새 기기도 수강권 탭의 홀딩 관리에서 이 목록으로 예정이면 20(H), 진행 중이면 21(H)에 진입한다. 카드와 중복된 H는 한 번만 표시한다. 숨긴 카드의 이름·잔여·이력은 보충하지 않고 관리 목록으로 카드나 예약 선택지를 복원하지 않는다. DB 14·16과 조회 D로 판정한다.
 
 19~21 모두 회수 시 PASS_REVOKED다. 19는 max(D,권 시작) ≤ 시작 ≤ 신청 종료 ≤ 연장 전 종료다. 양끝 포함 일수 h를 구해 실행 시 변경 전 `h ≤ 9999-12-31 − 현재 권 종료일`(일수 차)을 검사한다. 초과하면 INVALID_INPUT으로 거절하고 홀딩·권 종료일·잔여 일수와 횟수·이력을 모두 그대로 둔다. 모든 검사에 성공해야 h일과 1회를 사용하고 h일 연장한다. 미취소 홀딩 중 effectiveEnd ≥ D인 건이 하나라도 있거나 해당 구간에 그 권의 확정·유효 대기(오늘 이미 시작한 건 포함)가 있으면 거절한다. 당일 조기 종료도 19는 HOLD_CONFLICT다. 이미 취소·조기 종료한 건의 20·21·49 재처리는 STATE_CHANGED다. 20은 h일·1회, 21은 신청 종료−D일만 복구해 현재 종료일에서 그만큼 뺀다. 조기 종료일도 제한하고 내일부터 이용한다. 새 종료일 밖 예약·대기가 남으면 전부 거절한다.
 
@@ -245,7 +247,7 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 
 ## 6. 공지·알림·기기
 
-`Notice`는 `G,title:s,isPinned:b,publishedAt:z`다. `Pref`는 `kind:Kind,enabled:b`, `Push`는 `F,C,kind:Kind,title:s,body:s,registrationResult:approved/rejected?,classId:u?,classDate:d?,passId:u?,announcementId:u?`다. 아래 종류별 관련 필드만 채우며 나머지는 null이다. `Notification`은 `Push,createdAt:z,readAt:z?`다. 읽기 전 readAt은 null이다.
+`Notice`는 `G,title:s,isPinned:b,publishedAt:z`다. `Pref`는 `kind:Kind,enabled:b`, `Push`는 `F,C,kind:Kind,title:s,body:s,registrationResult:approved/rejected?,classId:u?,classDate:d?,passId:u?,announcementId:u?`다. 아래 종류별 관련 필드만 채우며 나머지는 null이다. E6·E7 전용 `Delivery`는 `Push,pushBefore:z?`다. 앱은 응답을 요청 당시 U·S·V에 묶어 처리한다. `Notification`은 `Push,createdAt:z,readAt:z?`다. 읽기 전 readAt은 null이다.
 
 | Kind 12종 | 원인과 이동 |
 |---|---|
@@ -262,9 +264,9 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 | 29 mark_read | 회원 즉시 (C?,F) | F. 범위 밖은 권한, 기존 읽음 시각 보존 → 28·09 |
 | 30 mark_all_read | 회원 즉시 (C?) | OK. 같은 범위 미읽음만 → 28·09 |
 | 31 set_push_preferences | 회원 즉시 (pushEnabled:b?,items:Pref[]?) | OK. 전체 또는 한 종류 이상 필수, items는 Kind 표 순서로 정규화하는 집합, 중복·미지원은 입력 → X2 |
-| 32 register_device | 회원 즉시 (token:s,platform:Platform) | V. 공백 토큰은 입력. 로그인·시작·복귀·교체 완료 때 확정된 U·S에 V를 묶어 등록, 유실은 원 S의 X8 → E6·33 |
-| E6 push-read | 회원 Edge (reference:s) | Push[] 0~1건. 불일치·만료·삭제·skipped는 빈 배열 → 표시 전 재검사 |
-| E7 push-resume | 회원 Edge (V) | Push[] 생성 최신순·F. 같은 등록에서 시도된 적격 건만 → 표시 후 32 |
+| 32 register_device | 회원 즉시 (token:s,platform:Platform,reset:b) | V. 공백 토큰은 입력. 로그인·시작·복귀·교체 완료 때 확정된 U·S에 V를 묶어 등록, 유실은 원 S의 X8 → E6·33 |
+| E6 push-read | 회원 Edge (reference:s,V) | Delivery[] 0~1건. 불일치·만료·삭제·skipped는 빈 배열 → 표시 전 재검사 |
+| E7 push-resume | 회원 Edge (V) | Delivery[] 생성 최신순·F. 같은 등록에서 시도된 적격 건만 → 표시 후 32 |
 
 **회원 앱의 공지 조회**에서 26의 `[]`와 27의 ACCESS_DENIED만으로는 RLS가 행을 숨긴 이유를 알 수 없다. 26·27의 열 권한·반환형은 유지한다. 3절의 미결 절차가 있으면 해당 복구를 우선한다. 일반 로그인에서는 위 두 결과에 한해 표시를 보류하고 원 요청과 같은 U·S로 02를 한 번만 호출한다. U·S가 바뀌면 이전 응답은 버린다.
 
@@ -277,11 +279,13 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 - A센터에서 B센터 일반 푸시를 탭하면 먼저 09로 B의 active를 재확인한다. 허용되면 B를 선택하고 29(B,F,R) → B의 목적지 조회 → 28(B)·09 갱신 순으로 처리한다. 접근 상실 시 일반 건의 읽음·상세 진입을 중단하고 09로 선택을 복구한다. 승인도 현재 active일 때만 해당 홈으로 간다.
 - 거절·해제는 기존 센터를 유지한다. 28(현재 C 또는 null)로 내역을 열고 해당 전역 건을 29(null,F,R)로 읽어 28·09를 갱신한다. 승인 후 이미 해제된 경우도 전역 내역만 연다.
 
-전체·종류별 기본값은 true다. 끄거나 OS 권한을 거절해도 이력은 생성한다. DB 21 생성 시 전체와 해당 종류가 모두 ON인 회원의 유효 S에 등록된 기기에만 같은 거래에서 DB 24를 만든다. 기기 0대여도 이력은 남고 이후 ON 전환이나 등록으로 발송을 소급 생성하지 않는다. 첫 실행에서 OS 권한을 요청하고 차단 시 설정으로 안내한다. 같은 토큰·N·S면 V 유지와 등록 시각 갱신, N 또는 S가 달라지면 이전 V와 발송 전부 삭제 후 새 V를 발급한다. 인계는 33을 대체하지 않는다.
+전체·종류별 기본값은 true다. 끄거나 OS 권한을 거절해도 이력은 생성한다. DB 21 생성 시 전체와 해당 종류가 모두 ON인 회원의 유효 S에 등록된 기기에만 같은 거래에서 DB 24를 만든다. 기기 0대여도 이력은 남고 이후 ON 전환이나 등록으로 발송을 소급 생성하지 않는다. 첫 실행에서 OS 권한을 요청하고 차단 시 설정으로 안내한다. 첫 등록은 새 V를 발급한다. 같은 토큰·N·S의 정상 갱신(reset=false)은 V를 유지하고 플랫폼과 등록 시각만 갱신한다. 토큰과 N·S 쌍은 각각 고유하다. 토큰·N·S 변경 또는 reset=true이면 같은 N·S의 기존 등록과 제출 토큰의 기존 등록을 모두 찾아 해당 V와 종속 발송만 삭제하고 한 거래에서 새 V 하나를 발급한다. 인계는 33을 대체하지 않는다.
 
-32와 인증 전환·종료를 직렬화한다. 전송 전에 원 S·R·token·platform을 보호하고 V를 저장할 때까지 전환·33을 보류한다. 유실되면 재시작 후에도 원 S로 X8(register_device,R,null,{token,platform})을 조회한다. DONE의 V를 복구하고 PENDING은 기다린다. 종료 시작 전 UNKNOWN은 동일 S·R·입력으로만 복구한다. 종료 중 새 등록·자동 재전송은 막고 원 요청의 결과 확인만 허용한다. V나 미등록 여부가 불명확하면 null로 대체하지 않고 재조회·운영 확인한다.
+기기에서 32끼리, 또 인증 전환·종료와 직렬화한다. 전송 전에 원 U·S·R·token·platform·reset을 보호하고 V를 저장할 때까지 전환·33을 보류한다. 유실되면 재시작 후에도 원 S로 X8(register_device,R,null,{token,platform,reset})을 조회한다. DONE은 원 요청 결과다. 아직 미결인 원 U·S·R에만 V를 복구하고 PENDING은 기다린다. 이미 끝난 R의 늦은 결과로 현 V나 표시 기록을 덮어쓰지 않는다. 미결 중 토큰 변경 등으로 재교체가 필요하면 수신을 계속 막고 원 요청 확정 뒤 종료·인증 전환이 없을 때 최신 토큰으로 새 R의 reset=true를 한 번 실행한다. 종료 시작 전 UNKNOWN은 동일 S·R·입력으로만 복구한다. 같은 R에서 token·platform·reset 또는 검증한 S가 다르면 REQUEST_CONFLICT다. 종료 중 새 등록·자동 재전송은 막고 원 요청의 결과 확인만 허용한다. V나 미등록 여부가 불명확하면 null로 대체하지 않고 재조회·운영 확인한다.
 
-업체에는 자동 표시·소리·배지 없는 불투명 참조만 보낸다. 미완료 전환·종료를 먼저 복구한 앱은 신호 수신 시 E6, 시작·복귀 시 28과 마지막 U·S·V 및 표시 기록이 유지된 경우 등록 갱신 **전** E7을 호출한다. 서버는 S7에서 대상 S의 유효성과 N 귀속을, E6·E7에서 인증된 U·S의 현재 N을 확인한다. 세 경로 모두 이력·발송·등록의 N 일치, F·V·S·등록 시각, 수명·연결·세션과 전체·종류별 ON을 다시 확인한다. E6는 sending도 허용한다. 앱은 계정 교체와 표시를 직렬화하고 표시 직전 같은 U·S·V와 표시 이력을 대조해 현재 등록이 유지되고 미표시일 때 F별 한 번만 이력과 동일한 제목·본문으로 표시한다. 이전 표시·예약·늦은 응답은 폐기한다. 이력 조회 자체를 푸시로 표시하지 않는다. [백그라운드 실행 제약](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app) 때문에 T18 실기기 확인 전 전달을 보장하지 않는다.
+업체에는 자동 표시·소리·배지 없는 불투명 참조만 보낸다. 미완료 전환·종료를 먼저 복구한 앱은 신호 수신 시 E6(reference,현재 V), 시작·복귀 시 28을 호출한다. 마지막 토큰·U·S·V 및 표시 기록이 유지된 경우에만 등록 갱신 **전** E7을 호출한다. 서버는 S7에서 대상 S의 유효성과 N 귀속을, E6·E7에서 인증된 U·S의 현재 N을 확인한다. 세 경로 모두 이력·발송·등록의 N 일치, F·V·S·등록 시각, 수명·연결·세션과 전체·종류별 ON을 다시 확인한다. E6는 입력 V가 참조·현 등록·발송의 V와 모두 같고 참조 S와 등록 시각도 현재 인증 세션 및 등록과 일치해야 한다. 불일치는 []다. sending도 허용한다. 앱은 계정·등록 교체와 표시를 직렬화하고 표시 직전 요청 당시와 현재의 U·S·V·토큰 및 표시 이력을 대조해 현재 등록이 유지되고 미표시일 때 F별 한 번만 이력과 동일한 제목·본문으로 표시한다. 이전 표시·예약·늦은 응답은 폐기한다. 이력 조회 자체를 푸시로 표시하지 않는다. [백그라운드 실행 제약](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app) 때문에 T18 실기기 확인 전 전달을 보장하지 않는다. 같은 토큰·U·S·V와 표시 기록(정상적인 빈 기록 포함)이 유지된 복귀는 E7 확인·표시 후 32(reset=false)로 갱신한다. 최초 등록·토큰 또는 U·S 변경·V나 표시 기록 유실은 이전 E7 없이 인증 확정 후 32(reset=true)로 등록한다. 토큰 변경 감지·전환 시작·V 유실 또는 같은 토큰·U·S·V에서 표시 기록만 유실된 순간부터 진행 중 응답을 무효화하고 E6·E7과 표시를 막는다. 미결 32가 있으면 원 입력으로 먼저 복구한다. 정상 갱신 결과만으로 유실된 기록을 빈 기록으로 대체하지 않는다. 교체 결과인 새 V와 빈 표시 기록을 저장하고 해당 R의 미결 상태를 해제하는 작업을 원자적으로 마친 뒤 수신을 재개한다. 정상 갱신에서 서버의 기존 등록이 없어 새 V가 발급돼도 새 기록을 함께 저장한다.
+
+S7·E6·E7의 pushBefore는 class_reminder만 DB 21에 복사한 시작 시각이고 나머지는 null이다. class_reminder는 실제 시각이 이 값 미만일 때만 준비 승인·업체 호출·수신 및 복귀 조회·표시를 허용한다. 정각부터 유효 점유의 미승인 준비는 skipped, 이미 승인했으면 호출을 생략하고 점유 만료 후 재검사한다. 정각부터 해당 건을 E6·E7에서 제외하고 앱도 표시 직전 다시 검사한다. 기존 내역은 유지하고 전송한 신호의 회수는 보장하지 않는다.
 
 <a id="admin"></a>
 
@@ -289,8 +293,8 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 
 **아래 전부 관리자 JWT와 첫 입력 C가 필수다. 조회 외에는 접수 RPC이고 마지막 R과 X7·X8 규칙(UNKNOWN 재전송 금지)을 적용한다.** 타 센터 참조·권한 회수는 권한 거절이다. 시스템 관리자 계정 발급·로그인 수단은 이 계약 밖이다. 관리자는 26·27도 사용할 수 있다. 첫 C와 부여 당시 A는 O2·O3의 운영 인계 정보로 식별하고 권한은 서버에서 다시 확인한다. J는 X3, M은 35·X4, P·H는 X5, K·L은 40·41의 생성 결과, B는 X5·X6에서 얻는다. 기존 식별자는 해당 센터의 관리 기록을 사용한다. 이 명세에 관리자용 전체 목록 조회는 없다.
 
-- `Settings`는 `openBeforeMin:i,bookBeforeMin:i,cancelBeforeMin:i,remindBeforeMin:i,waitCapacity:i`다. 모두 0 이상, openBeforeMin > bookBeforeMin이다.
-- `NewLesson`은 `K,title:s,description:s,instructorName:s,startsAt:z,endsAt:z,capacity:i,isVisible:b,waitCapacity:i?`다. `Clock`은 `opensAt:z,bookingClosesAt:z,cancelClosesAt:z,remindAt:z`다. 정원 양수, 대기 정원 0 이상, 오픈 < 예약 마감 ≤ 시작 < 종료, 취소 마감과 알림은 각각 시작 이하다. 41 작성과 42 수정은 모두 최종 startsAt을 한국 시각으로 환산해 1절의 배타 상한 이상이면 INVALID_INPUT으로 거절한다.
+- `Settings`는 `openBeforeMin:i,bookBeforeMin:i,cancelBeforeMin:i,remindBeforeMin:i,waitCapacity:i`다. O2·39 모두 remindBeforeMin ≥ 1, 나머지 ≥ 0, openBeforeMin > bookBeforeMin이다. 0분·센터 OFF는 허용하지 않는다. 120분은 개발용 예시이며 회원 푸시 OFF와 독립이다.
+- `NewLesson`은 `K,title:s,description:s,instructorName:s,startsAt:z,endsAt:z,capacity:i,isVisible:b,waitCapacity:i?`다. `Clock`은 `opensAt:z,bookingClosesAt:z,cancelClosesAt:z,remindAt:z`다. 정원 양수, 대기 정원 0 이상, 오픈 < 예약 마감 ≤ 시작 < 종료, 취소 마감 ≤ 시작, remindAt ≤ startsAt − 1분이다. 41 작성과 42 수정은 모두 최종 startsAt을 한국 시각으로 환산해 1절의 배타 상한 이상이면 INVALID_INPUT으로 거절한다.
 - `Roster`는 `B,M,P,status:confirmed/waiting,waitNo:long?,attendance:present/absent?`다. 대기 이력이 없으면 waitNo는 null이다. `Use`는 `B,L,P,startsAt:z,endsAt:z,status:confirmed/waiting/cancelled/expired,attendance:present/absent?`다.
 - `Issue`는 `M,name:s,kind:count/unlimited,startsOn:d,endsOn:d,totalUses:i?,cancelLimit:i?,holdDaysLimit:i,holdCountLimit:i,classTypeIds:u[]`다.
 
@@ -306,7 +310,7 @@ E3 성공 응답이 유실되고 JWT가 만료·소멸해도 E4를 먼저 호출
 | 39 update_center_settings | (Settings) | C. 위 범위 밖 입력, 기존 회차 유지 → 41 |
 | 40 create_class_type | (name:s) | K. 공백 이름 입력, 동명 허용 → 41·45 |
 | 41 create_class | (NewLesson) | L. 시작에서 설정 분을 각각 빼 Clock 생성, 대기 기본값은 Settings. 제약 위반 입력 → X6 |
-| 42 update_class | (L,patch:object) | L. NewLesson의 두 정원 제외 필드와 Clock만 부분 허용. 유효 예약·대기 중 시간·종류·Clock·미노출 전환은 상태 → X6 |
+| 42 update_class | (L,patch:object) | L. NewLesson의 두 정원 제외 필드와 Clock만 부분 허용. 유효 예약·대기 중 시간·종류·Clock·미노출 전환은 상태 → X6. 이동 후에도 최소 1분 전 위반은 INVALID_INPUT이다. |
 | 43 change_capacity | (L,capacity:i,waitCapacity:i) | L. 감소하는 쪽이 유효 인원 미만이면 상태. 증가 시 빈자리 승격 → X6 |
 | 44 cancel_class | (L) | L. 종료 전 미폐강만, 나머지 상태. 대기 종료·확정 복구·대상별 폐강 알림만 → X6 |
 | 45 issue_pass | (Issue) | P. active M, 시작 ≤ 종료 ≤ 9999-12-31, 한도·전체 0 이상, count 전체 필수·unlimited 전체 null, 같은 C의 K 한 개 이상. 위반 입력 → X5 |
@@ -335,11 +339,11 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 
 ## 8. 서버 전용 및 내부 호출 경계
 
-아래는 **앱·관리자 웹 경로가 없다**. 별도 접속 역할로 private의 허용 함수만 실행한다. 성공은 내부 값이며 SQL 인자·거래·검산은 [05](05-database-functions.md#jobs), 실행 주체와 열 권한은 [06](06-security.md)에 따른다. 서버 인증 실패는 진입 거절, 업무 위반은 변경 없이 종료, 일시 실패는 같은 대상·시도로 복구한다.
+아래는 **앱·관리자 웹 경로가 없다**. 별도 접속 역할로 private의 허용 함수만 실행한다. 성공은 내부 값이며 SQL 인자·거래·검산은 [05](05-database-functions.md#jobs), 실행 주체와 열 권한은 [06](06-security.md)에 따른다. 서버 인증 실패는 진입 거절, 업무 위반은 변경 없이 종료, 일시 실패는 같은 대상·시도로 복구하되 S6~S8은 아래 점유·유실 규칙을 따른다.
 
 | ID·전용 주체 | 입력 → 출력과 후속 |
 |---|---|
-| O1 약관 담당 | publish_terms(id:u,kind:W의 종류,version:s,documentUrl:s,effectiveAt:z,isRequired:b) → id:u. 종류별 버전·적용 시각 중복 거절 → W의 term_id=id로 버전 원문과 현행 메타데이터 게시 |
+| O1 약관 담당 | publish_terms(id:u,kind:W의 종류,version:s,documentUrl:s,effectiveAt:z,isRequired:b) → id:u. 종류별 버전·적용 시각 중복 거절 → W의 term_id=id로 버전 원문과 현행 메타데이터 게시. 세 종류 모두 isRequired=true 필수다. false·누락·null은 INVALID_INPUT이다. 회원은 03에 현행 가입 약관 UUID 두 개, 06에 현행 센터 제공 약관 UUID 한 개를 제출한다. 서버는 각 성공 거래에서 동의를 생성한다. |
 | O2 센터 담당 | provision_center(Center,Settings) → C, edit_center(Center) → C. 공백 이름 거절, 생성 때 설정 동시 저장 → 05 |
 | O3 권한 담당 | grant_admin(C,U,id:u) → A, revoke_admin(C,A) → A. 관리 표시·계정·삭제 작업·중복 유효 권한 검사. 재부여 새 A → X3 |
 | O4 배포 담당 | release_version(X1의 반환 필드) → platform:Platform. 0 ≤ 최소 ≤ 최신, 최신 역행 금지 → X1 |
@@ -348,14 +352,14 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 | S3 정리 작업 | prune_notifications(), prune_devices() → 삭제 수 i. 큐 밖에서 30일 경과·S 소멸 재확인, 종속 발송 삭제 |
 | S4 탈퇴 Edge | 회원 E5 또는 인증된 S1 복구 요청만 execute_withdrawal(Q) → PENDING/OK. 원 U·S·N·재인증과 전체 선두 확인. 활성만 사본 생성, 연결 종료·pending 삭제·회원 및 종속 데이터 정리·삭제 작업 등록 → S5 |
 | S5 미완료 선정 작업 / Auth 삭제 Edge | 선정 역할은 select_incomplete(cutoff:z) → 신규 수 i. 번호 전용만, 관리자·완료 제외. 별도 삭제 역할만 claim_account_deletion(U) → 보류·취소 시 0건 또는 reason:incomplete/withdrawal,attempts:i. 커밋 뒤 삭제 전용 실행 환경에서만 고권한 키로 해당 U를 Auth 관리 삭제. finish_account_deletion(U,attempt:i,result:s) → 반영 수 i. 성공·이미 없음은 완료, 실패는 지연 재시도 |
-| S6 발송 Edge | claim_push(outboxId:u,leaseSeconds:i) → 0건 또는 attempt:i,leaseUntil:z. 도래 pending·점유 만료 sending만 양수 기간 점유 → S7 |
-| S7 준비 전용 | prepare_push(outboxId:u,attempt:i) → 0건/skipped 또는 token:s,F,V,S,registeredAt:z,leaseUntil:z,reference:s. 6절의 N 귀속·전체 및 종류별 ON 등 발송 조건을 다시 검사하고 유효 점유에서만 수신 거절을 skipped로 바꾼다. 커밋 후 기한 내 업체 호출 → S8 |
-| S8 결과 전용 | finish_push(outboxId:u,attempt:i,result:s,errorCode:s?,V,S,registeredAt:z) → 반영 수 i. 현재 점유·시도·기한 불일치 0건. sent, 재시도 pending, 최종 failed. 무효 토큰은 같은 등록만 삭제 |
-| S9 수신 Edge | private.read_push(U,S,reference:s) → E6, private.resume_push(U,S,V) → E7. 검증한 주체만 전달하며 토큰 반환 금지 |
+| S6 발송 Edge | claim_push(outboxId:u,leaseSeconds:i) → 0건 또는 attempt:i,leaseUntil:z. 도래 pending·점유 만료 sending만 양수 기간 점유, 시도 증가와 승인 번호 초기화 → S7 |
+| S7 준비 전용 | prepare_push(outboxId:u,attempt:i) → 0건/skipped 또는 token:s,F,V,S,registeredAt:z,leaseUntil:z,pushBefore:z?,reference:s. 6절의 N 귀속·전체 및 종류별 ON 등 발송 조건을 다시 검사하고 현 시도·미만료·승인 번호 NULL인 sending에서만 수신 거절을 skipped로 바꾼다. 허용은 같은 조건으로 승인 번호를 현 시도로 원자적으로 갱신한 한 건만 반환한다. 중복은 무변경 0건. 커밋 후 기한 내 업체 한 번 호출 → S8 |
+| S8 결과 전용 | finish_push(outboxId:u,attempt:i,result:s,errorCode:s?,V,S,registeredAt:z) → 반영 수 i. 현재 점유·시도·승인 번호·기한 불일치 0건. sent, 재시도 pending, 최종 failed. 무효 토큰은 같은 등록만 삭제. S7 확정 롤백은 유효한 같은 점유로 재시도한다. S7 승인 응답 유실은 발송·같은 점유 재준비 없이 만료 후 S6부터, 업체 응답 유실은 S8에서 재시도 pending으로 처리한다. 외부 전달은 중복될 수 있다. |
+| S9 수신 Edge | private.read_push(U,S,reference:s,V) → E6, private.resume_push(U,S,V) → E7. 검증한 U·S와 앱의 필수 V를 전달하며 등록 불일치는 [], 토큰 반환 금지 |
 | S10 종료 Edge | E1~E4 전용 발급·검사·Auth 종료·부재 확인. 확인증으로 종료 불가 |
 | S11 Spring | 전환한 동작의 전용 서버 진입점만 사용한다. 예를 들어 private.book_from_server가 검증 문맥과 22 인자를 받아 같은 Q 절차를 따른다. |
 
-**탈퇴 복구 경계**는 [Supabase Functions 인증](https://supabase.com/docs/guides/functions/auth)을 따른다. 회원 POST `/functions/v1/withdraw`는 `verify_jwt=true`와 함수 내부 회원 JWT·생존 세션·본인 Q 검사를 유지한다. S1(pg_cron)의 별도 POST `/functions/v1/withdraw-recovery`는 해당 함수 설정 `[functions.withdraw-recovery]`에 `verify_jwt=false`를 지정한다. [01의 예외](01-tech-stack.md)로 [프로젝트 secret key](https://supabase.com/docs/guides/getting-started/api-keys)를 요구하거나 전송하지 않는다. S1·S4와 S5 선정 작업에는 Auth 관리 삭제 자격을 주지 않는다. S5 두 역할은 서로의 함수 실행 권한이 없다.
+**탈퇴 복구 경계**는 [Supabase Functions 인증](https://supabase.com/docs/guides/functions/auth)을 따른다. 회원 POST `/functions/v1/withdraw`는 `verify_jwt=true`와 함수 내부 회원 JWT·생존 세션·본인 Q 검사를 유지한다. S1(pg_cron)의 별도 POST `/functions/v1/withdraw-recovery`는 해당 함수 설정 `[functions.withdraw-recovery]`에 `verify_jwt=false`를 지정한다. [01의 자격 분리](01-tech-stack.md)에 따라 [프로젝트 secret key](https://supabase.com/docs/guides/getting-started/api-keys)를 요구하거나 전송하지 않는다. S1·S4와 S5 선정 작업에는 Auth 관리 삭제 자격을 주지 않는다. S5 두 역할은 서로의 함수 실행 권한이 없다.
 
 **배포 전 자격 격리**. [Functions 기본 비밀](https://supabase.com/docs/guides/functions/secrets#default-secrets)에는 `SUPABASE_SECRET_KEYS`, 기존 `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`이 포함될 수 있다. [Auth 관리 삭제](https://supabase.com/docs/reference/javascript/auth-admin-deleteuser)에 쓰이는 대상 프로젝트의 관리 자격은 S5 삭제 실행 환경에만 허용한다. S4를 비롯한 비삭제 경로와 S5 선정 작업은 해당 자격을 읽거나 직접·간접 사용할 수 없는 별도 실행 환경 또는 동등한 격리가 필요하다. 대상 키가 기본 주입되어 읽히는 환경에서는 함수 이름·서명·SQL 역할 분리나 코드상 미사용만으로 충족되지 않는다. T17에서 격리를 입증하지 못하면 배포를 중단한다. 특정 호스팅 방식이나 요금제는 전제하지 않는다.
 
@@ -365,7 +369,7 @@ S1은 drain_commands 내부에서만 Vault의 복구 전용 개인 키로 선두
 
 복구 본문은 `{commandId:Q}` 한 개뿐이다. 새 접수·일반 Q 실행·임의 계정 지정·직접 Auth 삭제는 허용하지 않는다. S4는 두 경로 모두 DB 26에서 탈퇴 종류·원 U·S·N과 접수 t 당시 재인증 근거를 재검사한다. 부재·다른 종류는 ACCESS_DENIED, 근거 부족은 REAUTH_REQUIRED다. 복구 응답은 E5와 같은 state(PENDING이면 같은 Q만 재확인, OK이면 DONE)만 반환한다.
 
-S2의 시작 전 알림은 미폐강·확정·등록 상태에서 확정과 최근 승인 모두 remindAt 이하, remindAt ≤ t < 시작일 때만 만든다. 예약별 표식을 알림과 함께 기록해 이력 삭제 후에도 반복하지 않는다. 만료 알림은 등록·미회수(소진 포함)이며 D와 삽입 직전 실제 한국 날짜가 모두 종료 5일 전이어야 한다. 같은 P·종료일은 한 번이다. S5 미완료 경계는 문자 유효시간과 가입 허용시간 합보다 긴 유예를 적용한다. 마지막 발송·로그인 중 늦은 활동을 재검사하고 둘 다 없거나 외부 삭제 결과 불명이면 보류한다. 선정 시와 첫 외부 삭제 직전 각각 U 잠금 아래 번호 전용 여부(이메일·변경 중 이메일·다른 로그인 수단·MFA 없음), 가입 부재·관리 표시와 매핑 부재·활동 시각을 재검사한다. 기존 withdrawal은 유지한다. 첫 시도 전 새 활동이면 incomplete 예약을 취소하고 이후 다시 선정한다. 외부 시도 결과 불명은 차단을 유지하며 같은 U·시도만 확인한다. 번호로 새 소유자를 찾지 않는다. 외부 로그인과의 경합 차단은 배포 전 별도 검증한다.
+S2의 시작 전 알림은 미폐강·확정·등록 상태에서 확정과 최근 승인 모두 remindAt 이하, remindAt ≤ t < 시작이고 삽입 직전 실제 시각도 시작 미만일 때만 만든다. 예약별 표식을 알림과 함께 기록해 이력 삭제 후에도 반복하지 않는다. 만료 알림은 등록·미회수(소진 포함)이며 D와 삽입 직전 실제 한국 날짜가 모두 종료 5일 전이어야 한다. 같은 P·종료일은 한 번이다. S5 미완료 경계는 문자 유효시간과 가입 허용시간 합보다 긴 유예를 적용한다. 마지막 발송·로그인 중 늦은 활동을 재검사하고 둘 다 없거나 외부 삭제 결과 불명이면 보류한다. 선정 시와 첫 외부 삭제 직전 각각 U 잠금 아래 번호 전용 여부(이메일·변경 중 이메일·다른 로그인 수단·MFA 없음), 가입 부재·관리 표시와 매핑 부재·활동 시각을 재검사한다. 기존 withdrawal은 유지한다. 첫 시도 전 새 활동이면 incomplete 예약을 취소하고 이후 다시 선정한다. 외부 시도 결과 불명은 차단을 유지하며 같은 U·시도만 확인한다. 번호로 새 소유자를 찾지 않는다. 외부 로그인과의 경합 차단은 배포 전 별도 검증한다.
 
 ### 내부 전용 색인
 
@@ -397,10 +401,10 @@ S2의 시작 전 알림은 미폐강·확정·등록 상태에서 확정과 최�
 | 대기·취소 | 만석인 L1에 다른 회원이 24(L1,P2,R6) → B2. 하늘은 14의 choices=[]·selectedPassId=P1과 17에서 횟수제 잔여 2·취소 무제한을 확인하고 1회 복구 안내 후 16시 마감 전 23(B1,R7) | B1 취소·P1 잔여 3, B2 그대로 승격·P2 1회 차감. 옛 25(B2,R8)는 STATE_CHANGED. 마감 정각에 23을 처음 접수한 분기는 CANCEL_CLOSED |
 | 홀딩 | 19(P1,01-15,01-19,R9) → H1. 01-17에 21(H1,R10) | 종료 02-05 → 02-03, 잔여 4일·1회. 당일 새 19는 HOLD_CONFLICT, 21 재종료는 STATE_CHANGED. 01-18부터 사용. 02-04에 확정이 남는 분기면 HOLD_CONFLICT로 전부 유지 |
 | 장기권 경계 | 별도 종료일 9999-12-31인 P3에 한도가 남아 있을 때 19(P3,01-15,01-15,R16) | 연장 결과가 상한을 넘어 INVALID_INPUT. 17·X5에서 종료일과 잔여 한도 불변 |
-| 푸시 | 예약 전 32("demo-token",ios,R11) → V1. 예약 직후 E6("opaque1") | `[{notificationId:F1,centerId:C1,kind:booked,title:"예약 확정",body:"1월 10일 18시 그룹 수업",classId:L1,classDate:"2027-01-10",registrationResult:null,passId:null,announcementId:null}]`. S가 바뀌어 V2로 인계 후 이전 신호는 []이고 E7(V2)에도 F1 없음 |
+| 푸시 | 예약 전 32("demo-token",ios,true,R11) → V1. 예약 직후 E6("opaque1",V1) | `[{notificationId:F1,centerId:C1,kind:booked,title:"예약 확정",body:"1월 10일 18시 그룹 수업",classId:L1,classDate:"2027-01-10",registrationResult:null,passId:null,announcementId:null,pushBefore:null}]`. 같은 U·S로 32("demo-token-2",ios,true,R17) → V2 후 E6("opaque1",V2)와 E6("opaque1",V1)은 []이고 같은 등록의 다음 복귀에서 E7(V2)에도 F1 없음 |
 | 다른 센터 푸시 | C2에서 F1 탭 → 09에 C1 active → C1 선택 → 29(C1,F1,R12) | 13(C1,01-10)으로 이동. 별도 거절 F2·해제 F3는 C2 내역에서 각각 29(null,F2,R14)·29(null,F3,R15) 후 28·09를 갱신하고 선택 유지 |
 | 관리자 조정 | 48(C1,P1,1,"추가",R13) 성공 응답 유실 뒤 원 A 확인 직후 권한 재부여 | 새 A로 X8이 UNKNOWN이어도 재조정 0회, X5와 운영 기록 대조 |
-| 공지 | 26(C1)이 빈 목록 → 02 true → 09에 C1 active | 빈 목록 표시. 다른 폰 A4 직후 27(C1,G1)이 ACCESS_DENIED이고 02가 SESSION_INVALID이면 A5에서 원 JWT 전용 GET으로 소멸 확정 후 같은 U·S일 때만 로그인으로 이동 |
+| 공지 | 26(C1)이 빈 목록 → 02 true → 09에 C1 active | 빈 목록 표시. 다른 폰 A4 직후 27(C1,G1)이 ACCESS_DENIED이고 02가 SESSION_INVALID이면 A5에서 원 JWT 전용 GET으로 소멸 확정 후 미결이 없고 같은 U·S일 때만 로그인으로 이동 |
 
 ### 22의 전송 예
 
@@ -487,21 +491,21 @@ L1·P1·R5는 다음 세 UUID다. 먼저 앱 입력을 RPC 인자로 변환한�
 | T14 | PASS X5·14·16·17·19~21·25·47·48 | 5일 홀딩·7일 연장 후 3일째 종료, 2일만 복구, 충돌 시 불변. 당일 새 홀딩 충돌·재종료 상태 거절. 19 일정 충돌은 17·신청 기간 16 후 확보한 L만 14, 회수로 값이 없으면 코드 안내. 별도 장기 횟수권에 40일 뒤부터 5일 홀딩 후 48로 잔여 0, 미래 확정 없이 30일 뒤 새 기기에서 카드 없이 17의 관리 목록으로 20 성공, 취소하지 않은 분기는 40일째 21 성공. 처리 뒤 관리 목록에서 제외. 별도 숨긴 P의 단축 구간에 유효 대기가 남으면 20·21 거절, 일반 안내 뒤 16 → 14 → 회원 선택 25로 취소하고 재시도한다. 충돌 없이 한도가 남은 장기권에 하루를 신청한다. 종료일 9999-12-30이면 연장 후 17·X5에서 9999-12-31과 1일·1회 차감을 확인한다. 기존 종료일 9999-12-31이면 10000-01-01로 넘어가므로 INVALID_INPUT, 홀딩·종료일·잔여 일수와 횟수·이력 변경 0건이다. |
 | T15 | PASS 46·47·19~21·14 | 홀딩 정리·단축 입력일 유지, 17에서 숨은 지난 확정도 14 읽기 허용, 회수권은 이름만. 49 전액 복구와 범위 밖 정리, 46~49 전후·홀딩 요약 확인 |
 | T16 | SET 11·12·38 | 취소 한도 0도 마감 전만 복구, 관리자 해제만 요약. 지난 건은 keep 제외, 취소 복구·유지 일정 본문 대조 |
-| T17 | SET 34·E4·E5·S1·S4·S5 | 직전 S 종료 전 접수 금지, 접수 커밋 직후 앱 중단 시 원 탈퇴 Q에 대한 S1 서명으로만 복구. 회원 JWT·프로젝트 키 단독, 일반 Q, 경로·Q·용도 변조, 만료·nonce 재사용 거절. 선두 유지 시 새 서명으로만 재시도. E4 확인증과 교차 사용·E5에 복구 서명만 사용·S5 선정과 삭제 간 권한 공유 거절. DB 성공 후 외부 실패는 기존 U만 재시도. 탈퇴 일반 결과 0건, 미완료 선정 후 첫 삭제 직전 새 활동은 예약 취소. 배포 전 S4 두 경로·S5 선정 등 모든 비삭제 환경에서 기본 변수·비밀 저장소·DB 연결·대리 호출을 통한 대상 관리 자격 읽기와 사용이 모두 불가능한지 확인한다. 비밀값을 기록하지 않고 격리 시험 환경에서 S5 삭제 역할만 관리 삭제 가능함을 대조한다. 외부 경로와 고정 내부 라우트 일치만 허용하고 경로 위조·내부 우회는 거절한다. 미확인·실패 시 배포 중단. |
-| T18 | NTF 31·32·E6·E7·S6~S8·I6 | DB 21 생성 때 전체 또는 종류 OFF면 이력만 남고 다시 ON이어도 DB 24 0건. 생성 후 OFF면 준비·수신·복구 재검사로 발송·표시 차단. N을 받지 않은 신규 기기는 U·S·V와 표시 이력, 서버는 N 귀속 대조. 인계 전후 늦은 신호·응답·복귀 두 번에 이전 표시 0, 다른 기기 동일 본문, 점유 만료 무변경. 타 센터 일반 건 09 후 대상 C로 29, 거절·해제는 전환 0회 |
-| T19 | BKG 22·48·X5·X7·X8 | 서버 선처리·HTTP 재전송 같은 B, 차감·알림 한 번, 다른 P 충돌. 48 성공 응답 유실 후 원 A 확인 직후 재부여 경합 포함, 관리자 UNKNOWN은 같은 R·새 R 재전송 0회, 조회·수동 확인 |
+| T17 | SET 34·E4·E5·S1·S4·S5 | 직전 S 종료 전 접수 금지, 접수 커밋 직후 앱 중단 시 원 탈퇴 Q에 대한 S1 서명으로만 복구. 회원 JWT·프로젝트 키 단독, 일반 Q, 경로·Q·용도 변조, 만료·nonce 재사용 거절. 선두 유지 시 새 서명으로만 재시도. E4 확인증과 교차 사용·E5에 복구 서명만 사용·S5 선정과 삭제 간 권한 공유 거절. DB 성공 후 외부 실패는 기존 U만 재시도. 탈퇴 일반 결과 0건, 미완료 선정 후 첫 삭제 직전 새 활동은 예약 취소. 배포 전 S4 두 경로·S5 선정 등 모든 비삭제 환경에서 기본 변수·비밀 저장소·DB 연결·대리 호출을 통한 대상 관리 자격 읽기와 사용이 모두 불가능한지 확인한다. 비밀값을 기록하지 않고 격리 시험 환경에서 S5 삭제 역할만 관리 삭제 가능함을 대조한다. 외부 경로와 고정 내부 라우트 일치만 허용하고 경로 위조·내부 우회는 거절한다. 미확인·실패 시 배포 중단. 대기 중 원 U 가입 완료 차단·공개 이력 비노출, 삭제 성공 또는 이미 부재 확인 직후 같은 번호로 새 U·N 가입, 원 U 재시도로 새 계정 영향 0건. |
+| T18 | NTF 31·32·E6·E7·S6~S9·I6 | DB 21 생성 때 전체 또는 종류 OFF면 이력만 남고 다시 ON이어도 DB 24 0건. 생성 후 OFF면 준비·수신·복구 재검사로 발송·표시 차단. N을 받지 않은 신규 기기는 U·S·V와 표시 이력, 서버는 N 귀속 대조. 인계 전후 늦은 신호·응답·복귀 두 번에 이전 표시 0, 다른 기기 동일 본문, 점유 만료 무변경. 같은 토큰·U·S·V에서 이미 표시한 F의 로컬 표시 기록만 삭제한다. 첫 복귀 E7 없이 reset=true로 32 실행 후 응답 유실·X8·동일 R 재시도에도 V 교체 1회, 옛 24 삭제, 21 유지다. 늦은 E6 응답·옛 신호·두 번째 복귀 E7에서 옛 F 표시 0건, 정상 갱신은 새 V 유지와 새 미표시 F만 한 번 표시한다. 같은 U·S에서 T1/V1로 F 표시 후 기록 유지·유실 각각 T2로 교체한다. 교체 중 조회·표시 차단, V2 확정 후 V1·종속 24 삭제와 21 유지, 옛 신호에 V1·V2 모두 [], 늦은 E6·E7 응답과 두 번의 E7(V2)에서 F 재표시 0건이다. 새 F의 24는 해당 S와 타 기기 각각 한 건이다. 이전 R 재시도·X8·지연 응답에도 V2와 표시 기록 불변, 같은 R의 다른 토큰은 REQUEST_CONFLICT다. 타 센터 일반 건 09 후 대상 C로 29, 거절·해제는 전환 0회. 동일 점유의 동시·순차 S7 승인 합계 1건, 미승인 S8과 재점유 후 옛 S8은 0건이다. 준비 롤백·승인 응답 유실·업체 응답 유실을 각각 주입해 같은 점유 재준비·만료 후 재점유·pending을 구별한다. |
+| T19 | BKG 22·48·X5·X7·X8 | 서버 선처리·HTTP 재전송 같은 B, 차감·알림 한 번, 다른 P 충돌. 48 성공 응답 유실 후 원 A 확인 직후 재부여 경합 포함, 관리자 UNKNOWN은 같은 R·새 R 재전송 0회, 조회·수동 확인. +2 조정은 실제 +2만 유지한다. |
 | T20 | BKG I5·I6·S1 | 승격 도중 예외 전부 롤백, 원 Q 재개 후 원장 합 일치 |
 | T21 | BKG 23·22·S2·I2 | 15:59:59.500 접수 뒤 잠금 지연에도 16시 마감 추월 없음, 오픈 전 거절 |
-| T22 | NTF 38·44·48·28·S2 | 해제 중 일반 알림 0, 재승인 후 지나간 기준 소급 없음, 30일 미만만 복원. Pref·reasons·marks 중복 없이 지정 순서 |
+| T22 | NTF 38·44·48·28·S2 | 해제 중 일반 알림 0, 재승인 후 지나간 기준 소급 없음, 30일 미만만 복원. Pref·reasons·marks 중복 없이 지정 순서. O2·39의 0분·OFF와 42의 정각·59초 전은 INVALID_INPUT이다. 1분 설정으로 41의 19시 수업은 18시 59분 알림이다. 예약 없는 별도 회차의 시작을 19시에서 20시로 이동하면 알림도 19시 59분으로 옮긴다. 원 회차에서 18시 59분 확정은 포함하고 이후 확정은 제외한다. 삽입 직전 19시이거나 직전 검사는 18시 59분 59초에 통과했지만 실제 21.created_at이 19시 정각 또는 이후이면 해당 예약만 신규 21·24·표식 0건이다. 다른 적격 예약의 시작 전 생성 건과 기존 21은 유지하며 정각부터 S7 승인·E6·E7 반환·지연 응답 표시 0건이다. |
 | T23 | NTF 45·S2·S3 | 소진 포함 만료 5일 전 한 건, 자정 통과·30일 뒤 지연 복구 생성 0 |
 | T24 | CTR 07·S4·I4 | pending과 동의·삭제 증빙 없음, 과거 승인 보존 |
 | T25 | CTR 37·06~08 | 재신청 실패 시 옛 거절 유지, 성공 후 새 카드 삭제해도 이전 카드 부활 없음 |
 | T26 | BKG 12·I5 | 일괄 빈자리 시작순, 18시를 앞사람이 채우면 뒤 회원은 19시 승격 가능 |
 | T27 | BKG 23·I5 | 별개 취소 접수순, 일괄 같은 시작은 작은 L 우선 |
-| T28 | APP 02·09·13·26·27·32~34·A2·A3·A4·A5·E1~E4 | RPC·Spring 범위 일치, 단계별 유실·교체 복구, 종료된 JWT 거절·다른 폰 유지. 번호 변경·탈퇴 A3 및 phone_change 응답 유실 후 재시작에서 A5에 옛 S만 남고 전환 미확정이면 임의 종료·32 등록·다음 인증·34 모두 0건, 확인 불가 시 운영 복구. 32 유실 시 원 S의 X8로 V 복구 전 전환 금지, E3 유실·JWT 만료 시 E4만 허용하고 위조 확인증 거절. 다른 폰 A4 후 옛 JWT가 남은 폰의 다음 요청과 A5 → 02 각각에서 서버 S 소멸 확정 시 해당 S만 정리하고 로그인으로 이동한다. 02 재귀·E1 발급 대기·32 등록 0회, 통신 장애·차단만으로는 정리 0회, 미결 종료·전환·탈퇴는 기존 복구 유지. 다른 폰 A4 후 옛 JWT의 첫 요청이 26 빈 목록 또는 27 접근 거절인 두 경우 모두 02 한 번 뒤 A5 소멸 확정 시 같은 처리를 확인한다. 02 true와 09의 active C이면 정상 빈 목록·상세 거절, C 해제면 선택 복구와 로그인 유지다. 02·09 통신 실패 시 표시 보류·정리 0건, S1의 전용 GET 응답 전에 같은 U로 S2 로그인 후 S1의 session_not_found가 늦게 와도 S2 저장소·자동 갱신·V·캐시·알림·화면 유지, SIGNED_OUT 0회다. 원 JWT 부재·공백은 GET 0회, 로컬 세션 부재·코드 없는 SDK 오류·GET 통신 실패는 원격 소멸 처리 0회다. 미결이면 공지용 02 없이 해당 복구만 진행한다. |
+| T28 | APP 02·09·13·26·27·32~34·A2·A3·A4·A5·E1~E4 | RPC·Spring 범위 일치, 단계별 유실·교체 복구, 종료된 JWT 거절·다른 폰 유지. 번호 변경·탈퇴 A3 및 phone_change 응답 유실 후 재시작에서 A5에 옛 S만 남고 전환 미확정이면 임의 종료·32 등록·다음 인증·34 모두 0건, 확인 불가 시 운영 복구. 32 유실 시 원 S의 X8로 V 복구 전 전환 금지, E3 유실·JWT 만료 시 E4만 허용하고 위조 확인증 거절. 다른 폰 A4 후 옛 JWT가 남은 폰의 다음 요청과 A5 → 02 각각에서 서버 S 소멸 확정 시 해당 S만 정리하고 로그인으로 이동한다. 02 재귀·E1 발급 대기·32 등록 0회, 통신 장애·차단만으로는 정리 0회, 미결 종료·전환·탈퇴는 기존 복구 유지. 다른 폰 A4 후 옛 JWT의 첫 요청이 26 빈 목록 또는 27 접근 거절인 두 경우 모두 02 한 번 뒤 A5 소멸 확정 시 같은 처리를 확인한다. 02 true와 09의 active C이면 정상 빈 목록·상세 거절, C 해제면 선택 복구와 로그인 유지다. 02·09 통신 실패 시 표시 보류·정리 0건, S1의 전용 GET 응답 전에 같은 U로 S2 로그인 후 S1의 session_not_found가 늦게 와도 S2 저장소·자동 갱신·V·캐시·알림·화면 유지, SIGNED_OUT 0회다. 원 JWT 부재·공백은 GET 0회, 로컬 세션 부재·코드 없는 SDK 오류·GET 통신 실패는 원격 소멸 처리 0회다. 미결이면 공지용 02 없이 해당 복구만 진행한다. 다른 폰 탈퇴 후 27만 남고 U가 존재하며 GET이 정상이면 접근 보류, S5 삭제 뒤 원 JWT의 정확한 user_not_found이면 미결 없는 동일 U·S의 해당 기기만 정리한다. 다른 U·S의 늦은 응답·장애·탈퇴 미결은 일반 정리 0건이며 탈퇴 성공으로 추정하지 않는다. |
 | T29 | BKG 24·23·I5 | 승격 같은 B, 재신청 새 B, 옛 취소 재전송 영향 없음 |
 | T30 | APP I2·S1 | 풀 지연 뒤 DB 정각 진입은 마감, 시계·관찰 장애 시 중단 후 누락·중복 검산. RPC 잘못된 UUID·인자와 스키마 불일치 구별, Edge 비2xx 업무 봉투와 통신 장애 구별 |
 
 ### 출시 전 확인
 
-보존 기간·동의 문구와 법률 검토, 웹 삭제 요청 방식, SMS 업체·남용 방지, 실제 센터 설정은 운영 결정으로 남긴다. 기술 검증에는 OTP 만료·재인증 허용시간과 미완료 정리 유예, 세션 저장·교체 복구, 키 관리, Auth 트리거 권한, RPC 응답 크기, 순서 관찰과 장애 복구, 백그라운드 전달이 포함된다. [06의 구현 후 검증 계획](06-security.md)과 함께 확인하고 T21·T30 입증 전 배포하지 않는다.
+보존 기간·동의 문구와 법률 검토, 웹 삭제 요청 방식, SMS 업체·남용 방지, 실제 센터 설정은 운영 결정으로 남긴다. 기술 검증에는 OTP 만료·재인증 허용시간과 미완료 정리 유예, 세션 저장·교체 복구, 키 관리, Auth 트리거 권한, RPC 응답 크기, 순서 관찰과 장애 복구, 배포 Auth의 두 소멸 코드와 원 JWT 격리, S7 승인 경합·유실과 시작 경계의 기기 시계 오차·백그라운드 전달이 포함된다. [06의 구현 후 검증 계획](06-security.md)과 함께 확인하고 T21·T30 입증 전 배포하지 않는다.
