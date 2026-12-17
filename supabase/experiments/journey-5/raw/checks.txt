@@ -1,0 +1,149 @@
+PASS E01 [supabase_admin] max_prepared_transactions(준비된 거래 불가) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS E02 [supabase_admin] pg_lock_status ACL 이 기본(PUBLIC 실행) | 기대 ALLOW:default | 실측 ALLOW:default 
+PASS E03 [supabase_admin] 관찰 함수 소유자 gtj5_owner: superuser·pg_monitor·pg_read_all_stats 아님 | 기대 ALLOW:false|false|false | 실측 ALLOW:false|false|false 
+PASS E04 [gtj5_owner] supabase_auth_admin 의 열린 거래(행 쓰기 없음) virtualxid 가 접수 관찰 목록에 있음 | 기대 true | 실측 true | vxid=66/3
+PASS E05 [gtj5_owner] 열린 거래 40개일 때 관찰 조회가 그 40개를 모두 보는지(보유자 ≥ 40) | 기대 true | 실측 true | 기본 {"n": 2000, "avg_us": 18.3, "holders": 0, "backends": 19, "pg_locks_rows": 2} / 40개 {"n": 2000, "avg_us": 38.1, "holders": 40, "backends": 59, "pg_locks_rows": 42}
+PASS E06 [postgres] 배경 보유자 표본 1000개 수집(요약은 holders-local-summary.json) | 기대 1000 | 실측 1000 
+PASS T21-v1-accept-after-t-01 [모형] 취소 결과 코드와 실행 시각이 마감 D 뒤인지(판정은 접수 t) | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v1-accept-after-t-02 [모형] 실행 순서: 취소 < 마감 작업 < 오픈 전 신청 | 기대 ALLOW:true | 실측 ALLOW:true 
+PASS T21-v1-accept-after-t-03 [모형] 예약 1·대기 2 최종 상태 | 기대 ALLOW:cancelled|confirmed | 실측 ALLOW:cancelled|confirmed 
+PASS T21-v1-accept-after-t-04 [모형] 승격·마감 종료 사건 수(승격 한 번) | 기대 ALLOW:1|0 | 실측 ALLOW:1|0 
+PASS T21-v1-accept-after-t-05 [모형] 마감 작업 결과(남은 대기 0건) | 기대 ALLOW:OK:0 | 실측 ALLOW:OK:0 
+PASS T21-v1-accept-after-t-08 [모형] 다른 센터 지연 거래 완료와 마감 작업이 진행 중 거래를 관찰했는지 | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v1-accept-after-t-06 [모형] 오픈 전 신청 거절 | 기대 ALLOW:NOT_OPEN | 실측 ALLOW:NOT_OPEN 
+PASS T21-v1-accept-after-t-07 [모형] 남은 접수·멈춤 사건 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v1-accept-after-t-09 [모형] 접수 t: 취소 < D ≤ 마감 작업 | 기대 ALLOW:true|true | 실측 ALLOW:true|true 
+PASS T21-v2-accept-before-commit-01 [모형] 취소 결과 코드와 실행 시각이 마감 D 뒤인지(판정은 접수 t) | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v2-accept-before-commit-02 [모형] 실행 순서: 취소 < 마감 작업 < 오픈 전 신청 | 기대 ALLOW:true | 실측 ALLOW:true 
+PASS T21-v2-accept-before-commit-03 [모형] 예약 1·대기 2 최종 상태 | 기대 ALLOW:cancelled|confirmed | 실측 ALLOW:cancelled|confirmed 
+PASS T21-v2-accept-before-commit-04 [모형] 승격·마감 종료 사건 수(승격 한 번) | 기대 ALLOW:1|0 | 실측 ALLOW:1|0 
+PASS T21-v2-accept-before-commit-05 [모형] 마감 작업 결과(남은 대기 0건) | 기대 ALLOW:OK:0 | 실측 ALLOW:OK:0 
+PASS T21-v2-accept-before-commit-08 [모형] 다른 센터 지연 거래 완료와 마감 작업이 진행 중 거래를 관찰했는지 | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v2-accept-before-commit-06 [모형] 오픈 전 신청 거절 | 기대 ALLOW:NOT_OPEN | 실측 ALLOW:NOT_OPEN 
+PASS T21-v2-accept-before-commit-07 [모형] 남은 접수·멈춤 사건 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v2-accept-before-commit-09 [모형] 접수 t: 취소 < D ≤ 마감 작업 | 기대 ALLOW:true|true | 실측 ALLOW:true|true 
+PASS T21-v3-exec-key-lock-01 [모형] 취소 결과 코드와 실행 시각이 마감 D 뒤인지(판정은 접수 t) | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v3-exec-key-lock-02 [모형] 실행 순서: 취소 < 마감 작업 < 오픈 전 신청 | 기대 ALLOW:true | 실측 ALLOW:true 
+PASS T21-v3-exec-key-lock-03 [모형] 예약 1·대기 2 최종 상태 | 기대 ALLOW:cancelled|confirmed | 실측 ALLOW:cancelled|confirmed 
+PASS T21-v3-exec-key-lock-04 [모형] 승격·마감 종료 사건 수(승격 한 번) | 기대 ALLOW:1|0 | 실측 ALLOW:1|0 
+PASS T21-v3-exec-key-lock-05 [모형] 마감 작업 결과(남은 대기 0건) | 기대 ALLOW:OK:0 | 실측 ALLOW:OK:0 
+PASS T21-v3-exec-key-lock-08 [모형] 다른 센터 지연 거래 완료와 마감 작업이 진행 중 거래를 관찰했는지 | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v3-exec-key-lock-06 [모형] 오픈 전 신청 거절 | 기대 ALLOW:NOT_OPEN | 실측 ALLOW:NOT_OPEN 
+PASS T21-v3-exec-key-lock-07 [모형] 남은 접수·멈춤 사건 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v3-exec-key-lock-09 [모형] 접수 t: 취소 < D ≤ 마감 작업 | 기대 ALLOW:true|true | 실측 ALLOW:true|true 
+PASS T21-v4-exec-member-lock-01 [모형] 취소 결과 코드와 실행 시각이 마감 D 뒤인지(판정은 접수 t) | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v4-exec-member-lock-02 [모형] 실행 순서: 취소 < 마감 작업 < 오픈 전 신청 | 기대 ALLOW:true | 실측 ALLOW:true 
+PASS T21-v4-exec-member-lock-03 [모형] 예약 1·대기 2 최종 상태 | 기대 ALLOW:cancelled|confirmed | 실측 ALLOW:cancelled|confirmed 
+PASS T21-v4-exec-member-lock-04 [모형] 승격·마감 종료 사건 수(승격 한 번) | 기대 ALLOW:1|0 | 실측 ALLOW:1|0 
+PASS T21-v4-exec-member-lock-05 [모형] 마감 작업 결과(남은 대기 0건) | 기대 ALLOW:OK:0 | 실측 ALLOW:OK:0 
+PASS T21-v4-exec-member-lock-08 [모형] 다른 센터 지연 거래 완료와 마감 작업이 진행 중 거래를 관찰했는지 | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v4-exec-member-lock-06 [모형] 오픈 전 신청 거절 | 기대 ALLOW:NOT_OPEN | 실측 ALLOW:NOT_OPEN 
+PASS T21-v4-exec-member-lock-07 [모형] 남은 접수·멈춤 사건 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v4-exec-member-lock-09 [모형] 접수 t: 취소 < D ≤ 마감 작업 | 기대 ALLOW:true|true | 실측 ALLOW:true|true 
+PASS T21-v5-exec-rollback-01 [모형] 취소 결과 코드와 실행 시각이 마감 D 뒤인지(판정은 접수 t) | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v5-exec-rollback-02 [모형] 실행 순서: 취소 < 마감 작업 < 오픈 전 신청 | 기대 ALLOW:true | 실측 ALLOW:true 
+PASS T21-v5-exec-rollback-03 [모형] 예약 1·대기 2 최종 상태 | 기대 ALLOW:cancelled|confirmed | 실측 ALLOW:cancelled|confirmed 
+PASS T21-v5-exec-rollback-04 [모형] 승격·마감 종료 사건 수(승격 한 번) | 기대 ALLOW:1|0 | 실측 ALLOW:1|0 
+PASS T21-v5-exec-rollback-05 [모형] 마감 작업 결과(남은 대기 0건) | 기대 ALLOW:OK:0 | 실측 ALLOW:OK:0 
+PASS T21-v5-exec-rollback-08 [모형] 다른 센터 지연 거래 완료와 마감 작업이 진행 중 거래를 관찰했는지 | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v5-exec-rollback-06 [모형] 오픈 전 신청 거절 | 기대 ALLOW:NOT_OPEN | 실측 ALLOW:NOT_OPEN 
+PASS T21-v5-exec-rollback-07 [모형] 남은 접수·멈춤 사건 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v5-exec-rollback-09 [모형] 접수 t: 취소 < D ≤ 마감 작업 | 기대 ALLOW:true|true | 실측 ALLOW:true|true 
+PASS T21-v5-exec-rollback-11 [클라이언트] 첫 실행이 주입 실패(GT5F1)로 롤백된 뒤 재시도로 완료 | 기대 true | 실측 true 
+PASS T21-v6-handover-s1-01 [모형] 취소 결과 코드와 실행 시각이 마감 D 뒤인지(판정은 접수 t) | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v6-handover-s1-02 [모형] 실행 순서: 취소 < 마감 작업 < 오픈 전 신청 | 기대 ALLOW:true | 실측 ALLOW:true 
+PASS T21-v6-handover-s1-03 [모형] 예약 1·대기 2 최종 상태 | 기대 ALLOW:cancelled|confirmed | 실측 ALLOW:cancelled|confirmed 
+PASS T21-v6-handover-s1-04 [모형] 승격·마감 종료 사건 수(승격 한 번) | 기대 ALLOW:1|0 | 실측 ALLOW:1|0 
+PASS T21-v6-handover-s1-05 [모형] 마감 작업 결과(남은 대기 0건) | 기대 ALLOW:OK:0 | 실측 ALLOW:OK:0 
+PASS T21-v6-handover-s1-08 [모형] 다른 센터 지연 거래 완료와 마감 작업이 진행 중 거래를 관찰했는지 | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v6-handover-s1-06 [모형] 오픈 전 신청 거절 | 기대 ALLOW:NOT_OPEN | 실측 ALLOW:NOT_OPEN 
+PASS T21-v6-handover-s1-07 [모형] 남은 접수·멈춤 사건 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v6-handover-s1-09 [모형] 접수 t: 취소 < D ≤ 마감 작업 | 기대 ALLOW:true|true | 실측 ALLOW:true|true 
+PASS T21-v7-resend-01 [모형] 취소 결과 코드와 실행 시각이 마감 D 뒤인지(판정은 접수 t) | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v7-resend-02 [모형] 실행 순서: 취소 < 마감 작업 < 오픈 전 신청 | 기대 ALLOW:true | 실측 ALLOW:true 
+PASS T21-v7-resend-03 [모형] 예약 1·대기 2 최종 상태 | 기대 ALLOW:cancelled|confirmed | 실측 ALLOW:cancelled|confirmed 
+PASS T21-v7-resend-04 [모형] 승격·마감 종료 사건 수(승격 한 번) | 기대 ALLOW:1|0 | 실측 ALLOW:1|0 
+PASS T21-v7-resend-05 [모형] 마감 작업 결과(남은 대기 0건) | 기대 ALLOW:OK:0 | 실측 ALLOW:OK:0 
+PASS T21-v7-resend-08 [모형] 다른 센터 지연 거래 완료와 마감 작업이 진행 중 거래를 관찰했는지 | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS T21-v7-resend-06 [모형] 오픈 전 신청 거절 | 기대 ALLOW:NOT_OPEN | 실측 ALLOW:NOT_OPEN 
+PASS T21-v7-resend-07 [모형] 남은 접수·멈춤 사건 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v7-resend-09 [모형] 접수 t: 취소 < D ≤ 마감 작업 | 기대 ALLOW:true|true | 실측 ALLOW:true|true 
+PASS T21-v7-resend-10 [모형] 같은 R 재전송: 원 결과 코드·dup, 원 효과 한 번(취소 1·승격 1) | 기대 ALLOW:OK|true|1|1 | 실측 ALLOW:OK|true|1|1 
+PASS T21-v8-accept-rollback-01 [모형] 접수 자체 롤백: 취소 결과·접수 행 0 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v8-accept-rollback-03 [모형] 예약 1·대기 2 최종 상태(승격 없음, 마감으로 대기 종료) | 기대 ALLOW:confirmed|expired | 실측 ALLOW:confirmed|expired 
+PASS T21-v8-accept-rollback-04 [모형] 승격·마감 종료 사건 수 | 기대 ALLOW:0|1 | 실측 ALLOW:0|1 
+PASS T21-v8-accept-rollback-05 [모형] 마감 작업 결과(대기 1건 종료) | 기대 ALLOW:OK:1 | 실측 ALLOW:OK:1 
+PASS T21-v8-accept-rollback-06 [모형] 오픈 전 신청 거절 | 기대 ALLOW:NOT_OPEN | 실측 ALLOW:NOT_OPEN 
+PASS T21-v8-accept-rollback-07 [모형] 남은 접수·멈춤 사건 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS T21-v8-accept-rollback-09 [모형] 접수 t: 취소 없음, 마감 작업 ≥ D | 기대 ALLOW:none|true | 실측 ALLOW:none|true 
+PASS T21-v8-accept-rollback-11 [클라이언트] 취소 접수가 statement_timeout 으로 취소됨(57014) | 기대 true | 실측 true 
+PASS T21-n1-noobs-after-t-01 [모형] 관찰을 끄면 마감 작업이 취소보다 먼저 실행돼 대기가 종료됨(추월 재현) | 기대 ALLOW:confirmed|expired | 실측 ALLOW:confirmed|expired 
+PASS T21-n1-noobs-after-t-02 [모형] 역전 검출로 멈춤(inversion_at_accept) | 기대 ALLOW:halt:inversion_at_accept | 실측 ALLOW:halt:inversion_at_accept 
+PASS T21-n1-noobs-after-t-03 [모형] 늦게 보인 취소는 실행되지 않음(효과 0) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS T21-n2-noobs-before-commit-01 [모형] 관찰을 끄면 마감 작업이 취소보다 먼저 실행돼 대기가 종료됨(추월 재현) | 기대 ALLOW:confirmed|expired | 실측 ALLOW:confirmed|expired 
+PASS T21-n2-noobs-before-commit-02 [모형] 역전 검출로 멈춤(inversion_at_execute) | 기대 ALLOW:halt:inversion_at_execute | 실측 ALLOW:halt:inversion_at_execute 
+PASS T21-n2-noobs-before-commit-03 [모형] 늦게 보인 취소는 실행되지 않음(효과 0) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS O01 [postgres] 관찰 실패(주입) 때 접수 | 기대 DENY:GT5O1:관찰 실패 | 실측 DENY 
+PASS O02 [supabase_admin] 관찰 실패 뒤 접수 행 수(미확정) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS O03 [postgres] 자기 가상 ID 불명(주입) 때 접수 | 기대 DENY:GT5O2:자기 가상 ID 불명 | 실측 DENY 
+PASS O04 [supabase_admin] 자기 값 불명 뒤 접수 행 수 | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS O05 [postgres] 관찰 정상 복귀 뒤 같은 R 재전송은 새 접수 | 기대 ALLOW:ACCEPTED|1 | 실측 ALLOW:ACCEPTED|1 
+PASS V01 [모형] 같은 epoch 안 새 연결 600개: 슬롯은 다시 쓰이나(슬롯 수 < 600) 가상 ID 값 겹침 0, epoch 불변 | 기대 true|0|true | 실측 true|0|true | values=600, distinct=600, 슬롯 수=89
+PASS V02 [모형] 같은 epoch 에서 관찰 값이 무관한 살아 있는 거래와 겹치면 그 거래가 끝날 때까지 미룸(지연만), 끝난 뒤 실행 | 기대 PENDING|observed|DONE|OK | 실측 PENDING|observed|DONE|OK | holder_vxid=17/24
+PASS V03 [모형] 이전 epoch 관찰 목록은 보유 여부를 보지 않음: 같은 값의 무관한 거래가 살아 있어도 바로 실행 | 기대 DONE|OK | 실측 DONE|OK | holder_vxid=4/159
+PASS L01 [모형] 무관한 열린 거래(5초)가 끝날 때까지 실행이 미뤄짐(접수 뒤 대기 ≥ 3.5초, 결과 OK) | 기대 true|OK | 실측 true|OK | e2e_ms|code|observed=4019|OK|1
+PASS L02 [모형] idle_in_transaction_session_timeout 1.5초면 보유 거래가 끊기고(25P03) 대기가 1.5초 안쪽 | 기대 true|true|OK | 실측 true|true|OK | e2e_ms|code|observed=518|OK|1
+PASS P01 [모형] RPC 진입 뒤 정지 요청(D-2초 진입, 관문 대기 D+0.5): t < D 유지·결과 OK | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS P02 [모형] RPC 풀 대기 요청(D-1초 송신): t ≥ D 라 마감(CLOSED) | 기대 ALLOW:CLOSED|true | 실측 ALLOW:CLOSED|true 
+PASS P03 [node] RPC 풀 대기 요청의 HTTP 송신은 D 전이고 풀 대기(송신→t) ≥ 1초 | 기대 true|true | 실측 true|true | pool_wait_ms=1644
+PASS P04 [node] PostgREST 풀 동시 실행 수 실측(D-1초 전에 DB 에 들어간 잠자는 요청 + 정지 요청 1) | 기대 10 | 실측 10 | sleepers=11, status=200,200,200,200,200,200,200,200,200,200,200
+PASS P05 [모형] 직접 연결 진입 뒤 정지 요청(D2-2초 진입): t < D2 유지·결과 OK | 기대 ALLOW:OK|true | 실측 ALLOW:OK|true 
+PASS P06 [모형] 직접 연결 대기 요청(D2-1초 생성, 연결 획득 뒤 진입): 생성 < D2 ≤ t, 마감(CLOSED) | 기대 ALLOW:true|CLOSED|true | 실측 ALLOW:true|CLOSED|true 
+PASS B01a [모형] 관찰 켬, 20연결·30% 접수 정지 1~30ms: 멈춤 0, 실행 순서 역전 0 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS B01b [모형] 관찰 켬, 20연결·30% 접수 정지 1~30ms: 남은 접수 0, 효과 중복 0, 접수 순번 빈칸 0(누락 없음) | 기대 ALLOW:0|0|0 | 실측 ALLOW:0|0|0 
+PASS B01c [모형] 관찰 켬 실행 건수 > 0 (건수|평균 관찰 수|관찰 1개 이상 건수) | 기대 true | 실측 true | 1119|3.3|1055
+PASS B02a [모형] 관찰 켬, 6연결·50% 접수 정지 20~80ms: 멈춤 0, 실행 순서 역전 0 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS B02b [모형] 관찰 켬, 6연결·50% 접수 정지 20~80ms: 남은 접수 0, 효과 중복 0, 접수 순번 빈칸 0(누락 없음) | 기대 ALLOW:0|0|0 | 실측 ALLOW:0|0|0 
+PASS B02c [모형] 관찰 켬 실행 건수 > 0 (건수|평균 관찰 수|관찰 1개 이상 건수) | 기대 true | 실측 true | 491|2.3|455
+PASS B03a [모형] 관찰 끔(음성 대조), 6연결·50% 접수 정지 20~80ms: 역전 검출(D1·D2)로 멈춤 | 기대 true | 실측 true | halt:inversion_at_execute|1
+PASS M03 [node] RPC 동시 접수 40건: 모두 DONE, HTTP 오류 0 (클라이언트 최대 소요는 참고) | 기대 40|0 | 실측 40|0 | client_max_ms=3155
+PASS M01 [모형] 부하 실행 10개(센터 11행) 요약 수집(load-summary.csv) | 기대 11 | 실측 11 
+PASS M02 [모형] 마지막(RPC 동시 접수) 실행의 역전 0·멈춤 0 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS K01 [모형] 주입 뒤 시계·역전 검출기(감시 clock_regression, 접수 D2·D3, 실행 D1) 중 하나가 멈춤, 감시가 격리 경계를 남김 | 기대 true|true | 실측 true|true | first=halt:clock_regression, 검출 종류=halt:clock_regression, halts=1
+PASS K02 [모형] 주입부터 멈춤까지 500ms 미만 | 기대 true | 실측 true | detect_ms=4
+PASS K03 [모형] 역행 뒤 접수(격리 대상) 중 멈춤 전에 실행된 건 0 | 기대 0 | 실측 0 | suspects_pending=0
+PASS K04 [postgres] 멈춘 동안 새 접수는 HALTED | 기대 ALLOW:HALTED | 실측 ALLOW:HALTED 
+PASS K05 [postgres] 멈춘 동안 남은 접수 실행도 HALTED | 기대 ALLOW:HALTED | 실측 ALLOW:HALTED 
+PASS K06 [supabase_admin] 시계가 기록된 최대 t 를 지나기 전 재개 거절 | 기대 ALLOW:REFUSED|clock_behind_hwm | 실측 ALLOW:REFUSED|clock_behind_hwm 
+PASS K07 [운영자] 시계가 최대 t 를 지난 뒤 재개(격리 대상 ORDER_UNCERTAIN 처리 수 = 남은 격리 대상 수) | 기대 RESUMED|0 | 실측 RESUMED|0 
+PASS K08 [모형] 재개 뒤 남은 접수 0, 효과 중복 0, 접수 순번 빈칸 0(누락 없음) | 기대 ALLOW:0|0|0 | 실측 ALLOW:0|0|0 
+PASS K09 [모형] 격리 대상을 뺀 실행 순서가 센터별 (t, vxid) 순서와 같음(역전 0) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS K10 [postgres] 재개 뒤 새 접수는 ACCEPTED 이고 t 가 기록된 최대 t 보다 늦음 | 기대 ALLOW:ACCEPTED|true | 실측 ALLOW:ACCEPTED|true 
+PASS R01 [모형] 재시작(graceful) 뒤 epoch 가 바뀌고 확정 접수가 남아 있음(≥1) | 기대 true|true | 실측 true|true | pending=7, results=1333, 재기동 2963ms
+PASS R02 [postgres] 재시작 뒤 첫 실행은 멈춤(restart_detected) | 기대 ALLOW:HALTED|restart_detected | 실측 ALLOW:HALTED|restart_detected 
+PASS R03 [postgres] 멈춘 동안 새 접수는 HALTED | 기대 ALLOW:HALTED | 실측 ALLOW:HALTED 
+PASS R10 [모형] 재시작 전후 공통 슬롯 중 거래 번호가 재시작 뒤 더 작은 값에서 다시 시작한 슬롯 ≥ 1(재시작을 넘는 가상 ID 재사용 원인) | 기대 true | 실측 true | 재시작한 슬롯|공통 슬롯=70|70, {"reused": 0, "examples": null, "pre_values": 2346, "post_values": 1000, "pre_max_lxid": 26350, "pre_min_lxid": 24, "post_max_lxid": 24, "post_min_lxid": 2}
+PASS R04 [운영자] 운영자 재개(이전 epoch 관찰 목록은 모두 끝난 것으로 처리) | 기대 RESUMED|restart_detected | 실측 RESUMED|restart_detected 
+PASS R05 [모형] 재시작 때 남은 확정 접수가 모두 한 번씩 실행됨(결과 없는 것 0) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS R06 [모형] 남은 접수 0, 효과 중복 0 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS R07 [모형] 재시작을 넘어 센터별 실행 순서 = (t, vxid) 순서(역전 0) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS R08 [postgres] 재개 뒤 새 접수는 ACCEPTED | 기대 ALLOW:ACCEPTED | 실측 ALLOW:ACCEPTED 
+PASS R09 [X8 모형] 응답을 받은 요청은 모두 DONE, 진행 중이던 요청은 DONE 또는 UNKNOWN(PENDING 0) | 기대 0|0 | 실측 0|0 | completed=1333, inflight_done=6, inflight_unknown=2
+PASS X01 [모형] 재시작(crash) 뒤 epoch 가 바뀌고 확정 접수가 남아 있음(≥1) | 기대 true|true | 실측 true|true | pending=6, results=1314, 재기동 3004ms
+PASS X02 [postgres] 재시작 뒤 첫 실행은 멈춤(restart_detected) | 기대 ALLOW:HALTED|restart_detected | 실측 ALLOW:HALTED|restart_detected 
+PASS X03 [postgres] 멈춘 동안 새 접수는 HALTED | 기대 ALLOW:HALTED | 실측 ALLOW:HALTED 
+PASS X10 [모형] 재시작 전후 공통 슬롯 중 거래 번호가 재시작 뒤 더 작은 값에서 다시 시작한 슬롯 ≥ 1(재시작을 넘는 가상 ID 재사용 원인) | 기대 true | 실측 true | 재시작한 슬롯|공통 슬롯=82|82, {"reused": 3, "examples": ["56/22", "2/27", "2/25"], "pre_values": 2325, "post_values": 1000, "pre_max_lxid": 1749, "pre_min_lxid": 22, "post_max_lxid": 27, "post_min_lxid": 2}
+PASS X04 [운영자] 운영자 재개(이전 epoch 관찰 목록은 모두 끝난 것으로 처리) | 기대 RESUMED|restart_detected | 실측 RESUMED|restart_detected 
+PASS X05 [모형] 재시작 때 남은 확정 접수가 모두 한 번씩 실행됨(결과 없는 것 0) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS X06 [모형] 남은 접수 0, 효과 중복 0 | 기대 ALLOW:0|0 | 실측 ALLOW:0|0 
+PASS X07 [모형] 재시작을 넘어 센터별 실행 순서 = (t, vxid) 순서(역전 0) | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS X08 [postgres] 재개 뒤 새 접수는 ACCEPTED | 기대 ALLOW:ACCEPTED | 실측 ALLOW:ACCEPTED 
+PASS X09 [X8 모형] 응답을 받은 요청은 모두 DONE, 진행 중이던 요청은 DONE 또는 UNKNOWN(PENDING 0) | 기대 0|0 | 실측 0|0 | completed=1313, inflight_done=6, inflight_unknown=2
+PASS N01 [supabase_admin] 25 에 100만 행을 넣고 잰 뒤 롤백: 측정 행 수와 롤백 뒤 행 수 불변 | 기대 1000000|0 | 실측 1000000|0 | bytes_per_row=289.6, pk_lookup_avg_us=13.8
+PASS N02 [supabase_admin] 정리 비용 측정 완료(retention-measure.json) | 기대 true | 실측 true | {"index_delete_100k_ms": 49, "noindex_delete_100k_ms": 223}
+PASS Z01 [supabase_admin] 정리 뒤 gtj5 스키마 수 | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS Z02 [supabase_admin] 정리 뒤 gtj5_owner 역할 수 | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS Z03 [supabase_admin] 정리 뒤 api 스키마의 gtj5_ 함수 수 | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS Z04 [supabase_admin] 정리 뒤 gtj5 이름이 붙은 객체(관계·함수·형식) 수 | 기대 ALLOW:0 | 실측 ALLOW:0 
+PASS Z05 [supabase_admin] 정리 뒤 시험 관문 advisory(75001·75002) 보유 수 | 기대 ALLOW:0 | 실측 ALLOW:0 
+합계 148건, 기대와 다름 0건

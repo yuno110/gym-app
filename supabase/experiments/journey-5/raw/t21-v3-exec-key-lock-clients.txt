@@ -1,0 +1,12 @@
+## t21-v3-exec-key-lock-other
+RES|accept|{"t": "2026-12-17T15:38:54.762949+00:00", "id": "06766f90-a9d9-4d98-8ba2-5e1cd050bee9", "seq": 10, "vxid": "39/7", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-v3-exec-key-lock-cancel
+RES|accept|{"t": "2026-12-17T15:38:55.262481+00:00", "id": "00a7640b-3fd3-47b4-883d-9edb510606ef", "seq": 11, "vxid": "42/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-v3-exec-key-lock-expire
+RES|accept|{"t": "2026-12-17T15:38:55.961405+00:00", "id": "7d1d1d67-ded7-4987-b966-7d2a58377a5e", "seq": 12, "vxid": "43/6", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK:0", "status": "DONE"}
+## t21-v3-exec-key-lock-book
+RES|accept|{"t": "2026-12-17T15:38:56.062486+00:00", "id": "ddb9192f-63c3-4275-877d-d3d595ff133a", "seq": 13, "vxid": "47/4", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "NOT_OPEN", "status": "DONE"}

@@ -1,0 +1,4 @@
+{"values": 600, "distinct": 600, "examples": null, "dup_values": 0}
+epoch_before=2026-12-17 15:37:41.446778+00
+epoch_after=2026-12-17 15:37:41.446778+00
+pgbench (17.12) / transaction type: /tmp/gtj5/vxid-churn.pgb / scaling factor: 1 / query mode: simple / number of clients: 4 / number of threads: 2 / maximum number of tries: 1 / number of transactions per client: 150 / number of transactions actually processed: 600/600 / number of failed transactions: 0 (0.000%) / latency average = 5.934 ms / average connection time = 2.135 ms / tps = 674.083836 (including reconnection times)

@@ -1,0 +1,2 @@
+{"by_app": {"//": 1, "/autovacuum worker/": 4, "PostgREST 16.7/client backend/authenticator": 6}, "samples": 1000, "max_age_ms": 16.5, "p99_age_ms": 16.318, "max_holders": 1, "samples_with_holder": 11}
+http_calls=348

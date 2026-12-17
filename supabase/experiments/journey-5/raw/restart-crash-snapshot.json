@@ -1,0 +1,5 @@
+{"pending": 6, "results": 1314, "pending_ids": ["410fe7ae-a301-4b90-b3a3-9c753119617e", "d52e5b62-ac4e-433c-9006-aa608ca10156", "d20c156a-6b81-4f41-bd75-f6866e58ffc6", "9d981185-4ba7-454a-a974-2715e744b958", "b51c8552-d8c9-4bdd-9aa7-b5470d5169c4", "db99ad1e-05e7-474e-ae85-8e5eaa6fd7f5"], "epoch_changed": true}
+pre_epoch=2026-12-17 15:42:37.422224+00
+down_ms=3004
+ready_ms=1884
+kept_accept=ACCEPTED

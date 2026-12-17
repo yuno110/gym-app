@@ -1,0 +1,6 @@
+{"why": "clock_behind_hwm", "status": "REFUSED", "behind_ms": 5150}
+{"why": "clock_behind_hwm", "status": "REFUSED", "behind_ms": 3938}
+{"why": "clock_behind_hwm", "status": "REFUSED", "behind_ms": 2703}
+{"why": "clock_behind_hwm", "status": "REFUSED", "behind_ms": 1505}
+{"why": "clock_behind_hwm", "status": "REFUSED", "behind_ms": 352}
+{"status": "RESUMED", "prev_reason": "clock_regression", "rejected_uncertain": 0}

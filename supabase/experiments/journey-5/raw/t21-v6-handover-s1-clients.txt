@@ -1,0 +1,13 @@
+## t21-v6-handover-s1-other
+RES|accept|{"t": "2026-12-17T15:39:20.250759+00:00", "id": "4ae9e2b4-797b-4ad1-8466-82b9d5affd2e", "seq": 22, "vxid": "5/42", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-v6-handover-s1-cancel
+RES|accept|{"t": "2026-12-17T15:39:20.750093+00:00", "id": "97e3e18d-2c1b-4b8f-92d6-c75ce58fc2a4", "seq": 23, "vxid": "76/5", "status": "ACCEPTED", "observed": 1}
+## t21-v6-handover-s1-expire
+RES|accept|{"t": "2026-12-17T15:39:21.449739+00:00", "id": "f9c711a4-9ffe-4a8c-80b9-382747ed6db6", "seq": 24, "vxid": "92/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK:0", "status": "DONE"}
+## t21-v6-handover-s1-book
+RES|accept|{"t": "2026-12-17T15:39:21.548987+00:00", "id": "a48d0dd0-3c93-4b33-94ed-925fbd35d0fc", "seq": 25, "vxid": "98/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "NOT_OPEN", "status": "DONE"}
+## t21-v6-handover-s1-s1
+

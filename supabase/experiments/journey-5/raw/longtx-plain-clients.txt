@@ -1,0 +1,5 @@
+## holder
+1
+## accept
+RES|accept|{"t": "2026-12-17T15:40:11.627926+00:00", "id": "1ea71037-1afc-4180-b66d-c723175dbb21", "seq": 45, "vxid": "33/39", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}

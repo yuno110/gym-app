@@ -1,0 +1,15 @@
+## t21-v7-resend-other
+RES|accept|{"t": "2026-12-17T15:39:32.812186+00:00", "id": "7f421012-121c-4581-8b87-f54ee55c51d5", "seq": 26, "vxid": "81/5", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-v7-resend-cancel
+RES|accept|{"t": "2026-12-17T15:39:33.313136+00:00", "id": "65fe144f-64c6-4c36-bba0-d4508bf07e7a", "seq": 27, "vxid": "88/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-v7-resend-expire
+RES|accept|{"t": "2026-12-17T15:39:34.012621+00:00", "id": "d8d28e1e-6c42-466b-ac78-bfc4a34c9978", "seq": 28, "vxid": "91/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK:0", "status": "DONE"}
+## t21-v7-resend-book
+RES|accept|{"t": "2026-12-17T15:39:34.111653+00:00", "id": "397b5c7a-06cb-427c-8b68-da77e28f436e", "seq": 29, "vxid": "86/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "NOT_OPEN", "status": "DONE"}
+## t21-v7-resend-resend
+RES|accept|{"t": "2026-12-17T15:39:34.212608+00:00", "id": "328db10e-2f00-4239-9f93-a733f7cba56d", "seq": 30, "vxid": "72/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": true, "code": "OK", "status": "DONE"}

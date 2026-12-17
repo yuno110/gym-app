@@ -1,0 +1,15 @@
+## t21-v5-exec-rollback-other
+RES|accept|{"t": "2026-12-17T15:39:13.071542+00:00", "id": "5bcf1317-a975-4905-a688-fbc50021e400", "seq": 18, "vxid": "12/7", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-v5-exec-rollback-cancel
+RES|accept|{"t": "2026-12-17T15:39:13.57394+00:00", "id": "608b26ff-5c65-45cf-a97a-eec680f0b44a", "seq": 19, "vxid": "78/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+psql:/tmp/gtj5/t21-v5-exec-rollback-cancel.sql:581: ERROR:  GT5F1: gtj5 실행 실패(주입): 전체 롤백, Q·t 유지
+CONTEXT:  PL/pgSQL function gtj5.execute(uuid,jsonb) line 77 at RAISE
+LOCATION:  exec_stmt_raise, pl_exec.c:3913
+## t21-v5-exec-rollback-expire
+RES|accept|{"t": "2026-12-17T15:39:14.273402+00:00", "id": "2aa4341d-7143-4f35-9241-617a7ca16b34", "seq": 20, "vxid": "80/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK:0", "status": "DONE"}
+## t21-v5-exec-rollback-book
+RES|accept|{"t": "2026-12-17T15:39:14.371548+00:00", "id": "24a7ebbc-5394-428b-b3d9-9cfa8f6a7d1e", "seq": 21, "vxid": "94/5", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "NOT_OPEN", "status": "DONE"}

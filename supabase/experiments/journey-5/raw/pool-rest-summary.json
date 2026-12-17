@@ -1,0 +1,17 @@
+{
+    "D":  "2026-12-17T15:40:31.516Z",
+    "rest_in":  {
+                    "resp_minus_D_ms":  515,
+                    "sent_minus_D_ms":  -1986,
+                    "t_minus_D_ms":  -1978,
+                    "entry_wait_ms":  8
+                },
+    "rest_pool":  {
+                      "pool_wait_ms":  1644,
+                      "sent_minus_D_ms":  -989,
+                      "t_minus_D_ms":  655
+                  },
+    "sleepers_entered_before_D_minus_1s":  9,
+    "sleepers":  11,
+    "sleeper_status":  "200,200,200,200,200,200,200,200,200,200,200"
+}

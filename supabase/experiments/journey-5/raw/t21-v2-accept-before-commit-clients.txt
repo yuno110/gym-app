@@ -1,0 +1,12 @@
+## t21-v2-accept-before-commit-other
+RES|accept|{"t": "2026-12-17T15:38:47.148503+00:00", "id": "71b7c8c4-c44d-4e8d-af8e-ac3027fe37f8", "seq": 6, "vxid": "33/15", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-v2-accept-before-commit-cancel
+RES|accept|{"t": "2026-12-17T15:38:47.648147+00:00", "id": "231ffe4a-9622-4aa7-b204-67c848def16e", "seq": 7, "vxid": "35/10", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-v2-accept-before-commit-expire
+RES|accept|{"t": "2026-12-17T15:38:48.347352+00:00", "id": "b91b185b-aac6-4ed6-b796-f3754fa5ac58", "seq": 8, "vxid": "45/7", "status": "ACCEPTED", "observed": 2}
+RES|exec|{"dup": false, "code": "OK:0", "status": "DONE"}
+## t21-v2-accept-before-commit-book
+RES|accept|{"t": "2026-12-17T15:38:48.444453+00:00", "id": "57364076-ddb7-4b70-b6c1-21449437176e", "seq": 9, "vxid": "44/6", "status": "ACCEPTED", "observed": 2}
+RES|exec|{"dup": false, "code": "NOT_OPEN", "status": "DONE"}

@@ -1,0 +1,13 @@
+pgbench (17.12)
+transaction type: /tmp/gtj5/burst-c6-all.pgb
+scaling factor: 1
+query mode: simple
+number of clients: 6
+number of threads: 3
+maximum number of tries: 1
+duration: 6 s
+number of transactions actually processed: 491
+number of failed transactions: 0 (0.000%)
+latency average = 73.841 ms
+initial connection time = 5.356 ms
+tps = 81.255875 (without initial connection time)

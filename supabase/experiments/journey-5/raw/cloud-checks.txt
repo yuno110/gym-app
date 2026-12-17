@@ -1,0 +1,10 @@
+PASS C01 [postgres(클라우드)] 조회 역할이 postgres 이고 superuser 아님 | 기대 postgres|false | 실측 postgres|false | who|postgres|super=false|pg_monitor=true|pg_read_all_stats=true
+PASS C02 [postgres(클라우드)] pg_lock_status ACL 이 기본(PUBLIC 실행) | 기대 default | 실측 default 
+PASS C03 [postgres(클라우드)] gym_deploy: pg_lock_status 실행 가능, pg_monitor·pg_read_all_stats 아님 | 기대 exec=true|pg_monitor=false|pg_read_all_stats=false | 실측 exec=true|pg_monitor=false|pg_read_all_stats=false 
+PASS C04 [postgres(클라우드)] max_prepared_transactions(준비된 거래 불가) | 기대 0 | 실측 0 
+PASS C05 [postgres(클라우드)] 연결 A(5432 세션 모드)의 열린 거래 virtualxid 를 다른 연결이 pg_locks 로 봄 | 기대 true | 실측 true | B 가 본 보유자 수=1
+PASS C06 [postgres(클라우드)] 연결 A(6543 거래 모드)의 열린 거래 virtualxid 를 다른 연결이 pg_locks 로 봄 | 기대 true | 실측 true | B 가 본 보유자 수=1
+PASS C07 [postgres(클라우드)] 거래 모드 풀러에서 거래 3개 모두 자기 virtualxid 를 가짐 | 기대 3 | 실측 3 
+PASS C08 [postgres(클라우드)] 배경 보유자 표본 300회 수집 | 기대 300 | 실측 300 
+PASS C09 [실행기] 출력의 .env.cloud 값 등장(가림 뒤 남은 수) | 기대 0 | 실측 0 | 가린 수=0
+합계 9건, 기대와 다름 0건

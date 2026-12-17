@@ -1,0 +1,2 @@
+center_id,label,result_code,received_at,arrival_vxid,observed_count,accept_seq,exec_seq,inserted_at,executed_at
+1,burst-c6-none,OK,2026-12-17 15:40:54.616273+00,25/184,0,1664,1657,2026-12-17 15:40:54.617245+00,2026-12-17 15:40:54.633262+00

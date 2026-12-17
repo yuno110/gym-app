@@ -1,0 +1,17 @@
+{"kind":"calib","rtt_ms":2,"offset_ms":2}
+{"kind":"req","label":"rest_in","status":200,"sent_db":"2026-12-17T15:40:29.530Z","recv_db":"2026-12-17T15:40:32.031Z","json":{"t":"2026-12-17T15:40:29.538964+00:00","id":"b8e8de5c-64e0-4e25-9c3b-c65d96339878","seq":47,"vxid":"39/54","status":"ACCEPTED","observed":0}}
+{"kind":"req","label":"sleep0","status":200,"sent_db":"2026-12-17T15:40:29.731Z","recv_db":"2026-12-17T15:40:32.173Z","json":"2026-12-17T15:40:29.767128+00:00"}
+{"kind":"req","label":"sleep1","status":200,"sent_db":"2026-12-17T15:40:29.732Z","recv_db":"2026-12-17T15:40:32.163Z","json":"2026-12-17T15:40:29.756922+00:00"}
+{"kind":"req","label":"sleep2","status":200,"sent_db":"2026-12-17T15:40:29.733Z","recv_db":"2026-12-17T15:40:32.181Z","json":"2026-12-17T15:40:29.776385+00:00"}
+{"kind":"req","label":"sleep3","status":200,"sent_db":"2026-12-17T15:40:29.733Z","recv_db":"2026-12-17T15:40:32.193Z","json":"2026-12-17T15:40:29.787638+00:00"}
+{"kind":"req","label":"sleep4","status":200,"sent_db":"2026-12-17T15:40:29.734Z","recv_db":"2026-12-17T15:40:32.207Z","json":"2026-12-17T15:40:29.800144+00:00"}
+{"kind":"req","label":"sleep5","status":200,"sent_db":"2026-12-17T15:40:29.734Z","recv_db":"2026-12-17T15:40:32.217Z","json":"2026-12-17T15:40:29.810961+00:00"}
+{"kind":"req","label":"sleep6","status":200,"sent_db":"2026-12-17T15:40:29.735Z","recv_db":"2026-12-17T15:40:32.237Z","json":"2026-12-17T15:40:29.832698+00:00"}
+{"kind":"req","label":"sleep7","status":200,"sent_db":"2026-12-17T15:40:29.735Z","recv_db":"2026-12-17T15:40:32.226Z","json":"2026-12-17T15:40:29.82073+00:00"}
+{"kind":"req","label":"sleep8","status":200,"sent_db":"2026-12-17T15:40:29.735Z","recv_db":"2026-12-17T15:40:32.247Z","json":"2026-12-17T15:40:29.842443+00:00"}
+{"kind":"req","label":"sleep9","status":200,"sent_db":"2026-12-17T15:40:29.735Z","recv_db":"2026-12-17T15:40:34.435Z","json":"2026-12-17T15:40:32.027925+00:00"}
+{"kind":"req","label":"sleep10","status":200,"sent_db":"2026-12-17T15:40:29.735Z","recv_db":"2026-12-17T15:40:34.567Z","json":"2026-12-17T15:40:32.159381+00:00"}
+{"kind":"req","label":"rest_pool","status":200,"sent_db":"2026-12-17T15:40:30.527Z","recv_db":"2026-12-17T15:40:32.180Z","json":{"t":"2026-12-17T15:40:32.1711+00:00","id":"e2d6a906-137f-434f-9a61-04a3c3975e09","seq":48,"vxid":"57/43","status":"ACCEPTED","observed":9}}
+{"kind":"exec","label":"rest_in","polls":1,"status":200,"json":{"dup":false,"code":"OK","status":"DONE"},"recv_db":"2026-12-17T15:40:34.600Z"}
+{"kind":"exec","label":"rest_pool","polls":1,"status":200,"json":{"dup":false,"code":"CLOSED","status":"DONE"},"recv_db":"2026-12-17T15:40:34.619Z"}
+{"kind":"end"}

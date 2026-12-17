@@ -1,0 +1,2 @@
+{"completed": 1333, "inflight_done": 6, "inflight_pending": 0, "inflight_unknown": 2, "completed_not_done": 0}
+pgbench_out: pgbench (17.12) / transaction type: /w/rs-graceful.pgb / scaling factor: 1 / query mode: simple / number of clients: 8 / number of threads: 2 / maximum number of tries: 1 / duration: 30 s / number of transactions actually processed: 1333 / number of failed transactions: 0 (0.000%) / latency average = 34.094 ms / initial connection time = 26.652 ms / tps = 234.646580 (without initial connection time)

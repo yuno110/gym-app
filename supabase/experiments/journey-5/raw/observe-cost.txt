@@ -1,0 +1,2 @@
+idle|{"n": 2000, "avg_us": 18.3, "holders": 0, "backends": 19, "pg_locks_rows": 2}
+open40|{"n": 2000, "avg_us": 38.1, "holders": 40, "backends": 59, "pg_locks_rows": 42}

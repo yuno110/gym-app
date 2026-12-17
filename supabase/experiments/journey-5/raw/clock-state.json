@@ -1,0 +1,2 @@
+{"halts": 1, "ticks": [{"at": "2026-12-17T15:42:11.146287+00:00", "id": 1, "note": "regression", "cur_t": "2026-12-17T15:41:56.146072+00:00", "prev_t": "2026-12-17T15:42:11.143944+00:00", "prev_seq": 9642}], "pending": 6, "results": 336, "detect_ms": 4, "first_halt": "halt:clock_regression", "suspects_pending": 0, "suspect_after_seq": 9642, "suspects_executed": 0}
+injected_at=2026-12-17 15:42:11.142586+00

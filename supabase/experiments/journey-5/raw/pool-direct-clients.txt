@@ -1,0 +1,14 @@
+## pool-direct-gate
+
+t
+## pool-direct-in
+RES|accept|{"t": "2026-12-17T15:40:36.517675+00:00", "id": "2c9e7b48-a500-4af4-b18b-51b3ed0de293", "seq": 49, "vxid": "82/20", "status": "ACCEPTED", "observed": 2}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## pool-direct-wait
+RES|created|2026-12-17T15:40:37.
+RES|accept|{"t": "2026-12-17T15:40:39.134118+00:00", "id": "2d156aae-57e4-4f0f-a303-c5031388471e", "seq": 50, "vxid": "94/92", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "CLOSED", "status": "DONE"}
+## pool-direct-busy1
+
+## pool-direct-busy2
+

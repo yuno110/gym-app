@@ -1,0 +1,13 @@
+pgbench (17.12)
+transaction type: /tmp/gtj5/load-c20-w2.pgb
+scaling factor: 1
+query mode: simple
+number of clients: 20
+number of threads: 4
+maximum number of tries: 1
+duration: 6 s
+number of transactions actually processed: 1132
+number of failed transactions: 0 (0.000%)
+latency average = 107.400 ms
+initial connection time = 12.239 ms
+tps = 186.220566 (without initial connection time)

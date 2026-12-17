@@ -1,0 +1,13 @@
+pgbench (17.12)
+transaction type: /tmp/gtj5/load-burst40-w2.pgb
+scaling factor: 1
+query mode: simple
+number of clients: 40
+number of threads: 4
+maximum number of tries: 1
+number of transactions per client: 1
+number of transactions actually processed: 40/40
+number of failed transactions: 0 (0.000%)
+latency average = 307.481 ms
+initial connection time = 21.604 ms
+tps = 130.089339 (without initial connection time)

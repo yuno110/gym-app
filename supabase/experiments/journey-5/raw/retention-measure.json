@@ -1,0 +1,4 @@
+{"rows": 1000000, "index_bytes": 132030464, "table_bytes": 157540352, "total_bytes": 289636352, "bytes_per_row": 289.6, "pk_lookup_avg_us": 13.8}
+{"index_delete_100k_ms": 49, "noindex_delete_100k_ms": 223}
+rows_before=0
+rows_after=0

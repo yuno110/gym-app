@@ -1,0 +1,11 @@
+## t21-n1-noobs-after-t-other
+RES|accept|{"t": "2026-12-17T15:39:49.085157+00:00", "id": "50ac3113-b83b-4723-b9fe-70c94637dafa", "seq": 35, "vxid": "17/6", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-n1-noobs-after-t-cancel
+RES|accept|{"t": "2026-12-17T15:39:49.585608+00:00", "reason": "inversion_at_accept", "status": "HALTED"}
+## t21-n1-noobs-after-t-expire
+RES|accept|{"t": "2026-12-17T15:39:50.287575+00:00", "id": "e128c802-f726-4eea-8ad0-0642f5300f54", "seq": 36, "vxid": "9/1010", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK:1", "status": "DONE"}
+## t21-n1-noobs-after-t-book
+RES|accept|{"t": "2026-12-17T15:39:50.386982+00:00", "id": "bbbc1a91-2ee8-43e7-a5ea-3a6393bc509e", "seq": 37, "vxid": "21/9", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "NOT_OPEN", "status": "DONE"}

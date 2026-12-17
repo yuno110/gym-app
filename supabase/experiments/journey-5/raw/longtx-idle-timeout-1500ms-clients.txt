@@ -1,0 +1,5 @@
+## holder
+1psql:/tmp/gtj5/longtx-idle-timeout-1500ms-holder.sql:9: FATAL:  25P03: terminating connection due to idle-in-transaction timeout LOCATION:  ProcessInterrupts, postgres.c:3451 psql:/tmp/gtj5/longtx-idle-timeout-1500ms-holder.sql:9: server closed the connection unexpectedly 	This probably means the server terminated abnormally 	before or while processing the request. psql:/tmp/gtj5/longtx-idle-timeout-1500ms-holder.sql:9: error: connection to server was lost
+## accept
+RES|accept|{"t": "2026-12-17T15:40:19.071301+00:00", "id": "7470c4b0-6dcf-4bb8-97c5-dd00a1d8d3cf", "seq": 46, "vxid": "41/25", "status": "ACCEPTED", "observed": 1}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}

@@ -1,0 +1,12 @@
+## t21-n2-noobs-before-commit-other
+RES|accept|{"t": "2026-12-17T15:39:56.683697+00:00", "id": "b4e6f19f-6a8e-4319-9ded-2a8dd6ba1b7b", "seq": 38, "vxid": "1/45", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK", "status": "DONE"}
+## t21-n2-noobs-before-commit-cancel
+RES|accept|{"t": "2026-12-17T15:39:57.185422+00:00", "id": "7e1d27f3-1f74-439f-93ca-7ea3c31db213", "seq": 39, "vxid": "26/203", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"reason": "inversion_at_execute", "status": "HALTED"}
+## t21-n2-noobs-before-commit-expire
+RES|accept|{"t": "2026-12-17T15:39:57.884354+00:00", "id": "9969356d-7fc3-4f6c-af15-75089442a0b0", "seq": 40, "vxid": "4/141", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "OK:1", "status": "DONE"}
+## t21-n2-noobs-before-commit-book
+RES|accept|{"t": "2026-12-17T15:39:57.983947+00:00", "id": "2b80ff45-bfd3-448a-8c05-2bb6261a9326", "seq": 41, "vxid": "3/24", "status": "ACCEPTED", "observed": 0}
+RES|exec|{"dup": false, "code": "NOT_OPEN", "status": "DONE"}
