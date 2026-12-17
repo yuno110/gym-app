@@ -2,6 +2,8 @@
 -- 작업 2(2026-12-17) 최소 수정: 카탈로그 스냅숏(C01·C03·C06·C10·C13·C15)을 8-9 가 만든 객체 이름으로 한정했고,
 --   C05·P01·P03 은 06 배포 기준 3 의 private 진입점 USAGE(anon·authenticated)에 맞춰 기대값만 바꿨다(거절 판정 유지).
 --   대응표: docs/backend/evidence/2026-12-17-journey-2.md. 뒤 작업 객체의 전체 스냅숏은 journey-2/j2-checks.sql 이 본다.
+-- 작업 3(2026-12-17) 최소 수정: C12(FK 목록)를 8-9 FK 이름 두 개로 한정했다(03 의 term_id FK 가 생겨 FAIL). 판정 의미는 같다.
+--   대응표: docs/backend/evidence/2026-12-17-journey-3.md. 작업 3 까지의 전체 스냅숏은 journey-3/j3-checks.sql 이 본다.
 -- 표기: \warn CHECK|ID|주체|내용|기대 뒤 문장의 오류·경고·값을 ../lib.ps1 의 Read-Gt8Checks 로 판정한다.
 -- 시험 데이터(고정 UUID 의 auth.users·auth.sessions 행, 31·01 행, 시험 정책)는 T 절의 한 거래 안에서만 만들고 끝에 롤백한다.
 -- 정책·권한을 빼 보는 M 절도 같은 거래의 SAVEPOINT 안에서 하고 되돌린다. 커밋되는 변경은 없다.
@@ -83,7 +85,8 @@ select string_agg(t.tgrelid::regclass::text || '.' || t.tgname || ':' || p.prona
 \warn ROWS|:n
 \warn CHECK|C12|postgres|FK(이름>참조 표:삭제 동작)|ALLOW:accounts_auth_user_id_fkey>auth.users:c,members_auth_user_id_fkey>private.accounts:r
 select string_agg(conname || '>' || confrelid::regclass::text || ':' || confdeltype::text, ',' order by conname) as n
-  from pg_constraint where contype = 'f' and connamespace in ('app'::regnamespace, 'private'::regnamespace) \gset
+  from pg_constraint where contype = 'f' and connamespace in ('app'::regnamespace, 'private'::regnamespace)
+   and conname = any (array['accounts_auth_user_id_fkey', 'members_auth_user_id_fkey']) \gset
 \warn ROWS|:n
 \warn CHECK|C13|postgres|gym 역할의 전역 함수 기본 권한(PUBLIC 회수) 행 수|ALLOW:6
 select count(*) as n from pg_default_acl d
