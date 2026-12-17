@@ -12,7 +12,8 @@
 --               폐강·발급) + core.expire_due_waits(wait_ended) 의 21 내용과 24 수
 --     register: 32 첫 등록·같은 R·정상 갱신·reset 교체·인계·잘못된 토큰, X8 원 세션·다른 세션(요청 문맥 claims)
 --     deploy  : 새 함수 소유자가 배포 때처럼 자기 함수 EXECUTE 를 회수했다 다시 부여(작업 4 결정 20 과 같은 해석)
--- 출력: 판정 W00~W04(stderr), 권한별 상세 PROBE|종류|권한|판정|달라진 시나리오(stdout, 기록용).
+-- 출력: 판정 WP00~WP04(stderr), 권한별 상세 PROBE|종류|권한|판정|달라진 시나리오(stdout, 기록용).
+--   판정 ID 는 j6-checks.sql 의 마감 대기 정리 W01~W08 과 겹치지 않게 WP 로 둔다(독립 검증 의견 O1 반영, 2026-12-18. 기록 13절).
 -- 커밋되는 변경은 없다. SET ROLE 을 쓰므로 실행기가 연 시험 도구 SET 창 안에서 돈다.
 \set ON_ERROR_STOP 0
 \set VERBOSITY verbose
@@ -217,24 +218,24 @@ select 'PROBE|' || kind || '|' || label || '|' || verdict || '|' || detail from 
 \pset tuples_only off
 \pset format aligned
 
-\warn SECTION|W|postgres|작업 6 권한 최소성 탐침(06:46, 권한 하나씩 빼고 시나리오 재실행, 한 거래 롤백)
-\warn CHECK|W00|postgres|기준 실행(아무것도 빼지 않음)의 세 시나리오에 오류 없음|ALLOW:notify=ok,register=ok,deploy=ok
+\warn SECTION|WP|postgres|작업 6 권한 최소성 탐침(06:46, 권한 하나씩 빼고 시나리오 재실행, 한 거래 롤백)
+\warn CHECK|WP00|postgres|기준 실행(아무것도 빼지 않음)의 세 시나리오에 오류 없음|ALLOW:notify=ok,register=ok,deploy=ok
 select pg_catalog.string_agg(pg_catalog.split_part(s, '=', 1) || '=' || case when s like '%=ERR:%' then pg_catalog.substr(s, pg_catalog.strpos(s, '=') + 1) else 'ok' end, ',' order by o2) as n
   from gtj6w_res r, pg_catalog.unnest(pg_catalog.string_to_array(r.verdict, ';')) with ordinality u(s, o2) where r.kind = 'base' \gset
 \warn ROWS|:n
-\warn CHECK|W01|postgres|탐침한 권한 수(열·표·함수·스키마)|ALLOW:column=83,table=1,function=14,schema=5
+\warn CHECK|WP01|postgres|탐침한 권한 수(열·표·함수·스키마)|ALLOW:column=83,table=1,function=14,schema=5
 select 'column=' || pg_catalog.count(*) filter (where kind = 'column') || ',table=' || pg_catalog.count(*) filter (where kind = 'table')
        || ',function=' || pg_catalog.count(*) filter (where kind = 'function') || ',schema=' || pg_catalog.count(*) filter (where kind = 'schema') as n
   from gtj6w_res where kind <> 'base' \gset
 \warn ROWS|:n
-\warn CHECK|W02|postgres|권한 대상별 탐침 수|ALLOW:authenticated=2,gym_device_write=43,gym_notify=58
+\warn CHECK|WP02|postgres|권한 대상별 탐침 수|ALLOW:authenticated=2,gym_device_write=43,gym_notify=58
 select pg_catalog.string_agg(g || '=' || c, ',' order by g collate "C") as n
   from (select grantee g, pg_catalog.count(*) c from gtj6w_res where kind <> 'base' group by grantee) s \gset
 \warn ROWS|:n
-\warn CHECK|W03|postgres|빼도 세 시나리오가 그대로인 권한(UNUSED, 06:46 위반) 목록|ALLOW:-
+\warn CHECK|WP03|postgres|빼도 세 시나리오가 그대로인 권한(UNUSED, 06:46 위반) 목록|ALLOW:-
 select coalesce(pg_catalog.string_agg(label, ',' order by o), '-') as n from gtj6w_res where verdict = 'UNUSED' \gset
 \warn ROWS|:n
-\warn CHECK|W04|postgres|REVOKE 가 듣지 않았거나 탐침이 멈춘 권한 수|ALLOW:0
+\warn CHECK|WP04|postgres|REVOKE 가 듣지 않았거나 탐침이 멈춘 권한 수|ALLOW:0
 select pg_catalog.count(*) as n from gtj6w_res where verdict in ('NOT_REVOKED', 'PROBE_ERR') \gset
 \warn ROWS|:n
 rollback;

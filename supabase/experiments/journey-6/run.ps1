@@ -3,7 +3,7 @@
 #   로컬:     powershell -ExecutionPolicy Bypass -File supabase\experiments\journey-6\run.ps1 -Target local
 #   클라우드: powershell -ExecutionPolicy Bypass -File supabase\experiments\journey-6\run.ps1 -Target cloud -EnvFile .env.cloud
 # 순서: G01 구성원 옵션(23개 역할, 평소 INHERIT·SET FALSE) → 시험 도구 SET 창 열기 → 정리 → 확장 상태(읽기 전용, 기록용 INFO)
-#       → SQL 시험(j6-checks.sql: C·P·N·D·X·L·E·W·T·K, 한 거래 롤백) → 권한 최소성 탐침(j6-privprobe.sql: W)
+#       → SQL 시험(j6-checks.sql: C·P·N·D·X·L·E·W·T·K, 한 거래 롤백) → 권한 최소성 탐침(j6-privprobe.sql: WP)
 #       → [로컬] 두 회원 가입·32 등록·커밋 업무 거래(동시 확정·실패 롤백)·X8 원 세션 복구(실제 OTP·JWT) → Data API 거절 경로
 #       → 정리 → SET 창 닫기 → G02
 # 클라우드: 지울 수 없는 행을 커밋하지 않는다(오케스트레이터 결정 2026-12-18 쟁점 5, 작업 4 결정 3 과 같음).
