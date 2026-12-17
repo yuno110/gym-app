@@ -133,9 +133,8 @@ html[data-shot="1"] .panel { display: none; }
 html[data-shot="1"] .stage { padding: 0; }
 html[data-shot="1"] body { background: var(--bg); }
 html[data-shot="1"] .phone { border: 0; border-radius: 0; box-shadow: none; }
-/* 임시 문구(점선, 원문에 없는 시안 글)와 사용자 검토 대기 핵심 문구(파선, docs/member-app/copy.md 3절) 표시. 조작판에서 끌 수 있다 */
+/* 임시 문구(점선, 원문에 없는 시안 글) 표시. 조작판에서 끌 수 있다 */
 html[data-tmp="1"] .tmp { text-decoration: underline dotted var(--muted) 2px; text-underline-offset: 3px; }
-html[data-tmp="1"] .key { text-decoration: underline dashed var(--accent) 2px; text-underline-offset: 3px; }
 
 /* ----- 휴대폰 틀 390×844 ----- */
 .phone {
@@ -361,7 +360,7 @@ function consentSheet(o) {
 function requestCard(kind, o) {
   o = o || {};
   const actions = kind === "pending"
-    ? (o.busy ? btn("신청 취소", { kind: "secondary", busy: true }) : o.offline ? btn("신청 취소", { kind: "secondary", disabled: K("K03", "연결되면 취소할 수 있어요") }) : btn("신청 취소", { kind: "secondary", go: "cancel-dialog" }))
+    ? (o.busy ? btn("신청 취소", { kind: "secondary", busy: true }) : o.offline ? btn("신청 취소", { kind: "secondary", disabled: "연결되면 취소할 수 있어요" }) : btn("신청 취소", { kind: "secondary", go: "cancel-dialog" }))
     : '<div class="row-actions" style="justify-content:flex-start">' + btn("지우기", { kind: "secondary", block: false, go: "none" }) + btn("다시 신청", { block: false, go: "detail-rejected" }) + '</div>';
   return '<h2 class="h2">' + "내 신청" + '</h2><div class="card"><p class="bold">' + C.name + '</p><p>' + (kind === "pending" ? chipPending() : chipRejected()) + '</p>' +
     (kind === "pending" ? '<p class="muted">' + "센터에서 승인하면 이용할 수 있어요." + '</p>' : "") + actions + '</div>';
@@ -393,7 +392,7 @@ const FLOW = {
     { id: "offline", group: "센터 없음", name: "연결 끊김(오프라인)",
       api: "모든 행 공통: 오프라인 변경 미전송 (startup-api-matrix.md:9)", cases: ["T30"],
       refs: ["screen-flows.md:171 오프라인 안내와 다시 시도"],
-      render: function () { return noCenter({ bellNav: BELL_OFFLINE, title: "등록된 센터가 없어요", body: noneBody({ top: notice("warn", K("K03", "인터넷에 연결되어 있지 않아요"), K("K03", "연결되면 다시 시도해 주세요.")), card: requestCard("pending", { offline: true }) }), foot: btn("다시 시도", { go: "loading" }) }); } },
+      render: function () { return noCenter({ bellNav: BELL_OFFLINE, title: "등록된 센터가 없어요", body: noneBody({ top: notice("warn", "인터넷에 연결되어 있지 않아요", "연결되면 다시 시도해 주세요."), card: requestCard("pending", { offline: true }) }), foot: btn("다시 시도", { go: "loading" }) }); } },
     { id: "search-loading", group: "센터 검색", name: "05 조회 중",
       next: [["전체 목록", "search"], ["전체가 빔", "search-all-empty"], ["오류", "search-error"]],
       api: "검색 CTR-02~04·09 (startup-api-matrix.md:58) 05(null) 조회 중", cases: ["T02"],
@@ -487,7 +486,7 @@ const FLOW = {
       api: "결과 미기록 CTR-05·APP-02 (startup-api-matrix.md:63) X8 → UNKNOWN · 원 주체·현재 권한 확인 및 복구 허용 시에만 같은 R2·입력으로 06", cases: ["T19"],
       refs: ["screen-flows.md:179 UNKNOWN은 미실행 증거가 아니다, 허용될 때만 같은 R·원 입력으로 복구, 그 외 보류", "startup-api-matrix.md:102"],
       note: "새 R·다른 입력 재전송 금지. 복구 재전송은 앱이 판정해 자동으로 하며 회원에게 새 신청 버튼을 주지 않는다.",
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("warn", "신청 결과 확인 중", K("K06", "신청이 처리됐는지 아직 알 수 없어요. 다시 신청하지 말고 결과 확인을 눌러 주세요."))), foot: btn("결과 확인", { go: "checking-busy" }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("warn", "신청 결과 확인 중", "신청이 처리됐는지 아직 알 수 없어요. 다시 신청하지 말고 결과 확인을 눌러 주세요.")), foot: btn("결과 확인", { go: "checking-busy" }) }; } },
     { id: "access-denied", group: "신청 결과", name: "접근 거절(X8 ACCESS_DENIED) → 허용된 09로",
       next: [["09 다시 확인", "loading"]],
       api: "접근 거절 CTR-05~06 (startup-api-matrix.md:64) X8 → ACCESS_DENIED · 확인 중단·허용된 09로 복귀", cases: ["T19", "T28"],
@@ -497,7 +496,7 @@ const FLOW = {
     { id: "terms-changed", group: "신청 결과", name: "신청 거절 TERMS_CHANGED → 현행본 재동의",
       api: "신청 거절 CTR-05 (startup-api-matrix.md:65) TERMS_CHANGED · W 재동의", cases: ["T24"],
       refs: ["screen-flows.md:154 TERMS_CHANGED면 선택 해제 후 현행본에 재동의", "startup-api-matrix.md:65 새 의사만 새 R"],
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), sheet: consentSheet({ top: notice("warn", K("K10", "약관이 바뀌었어요"), K("K10", "바뀐 약관을 확인하고 다시 동의해 주세요.")) }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), sheet: consentSheet({ top: notice("warn", "약관이 바뀌었어요", "바뀐 약관을 확인하고 다시 동의해 주세요.") }) }; } },
     { id: "state-changed", group: "신청 결과", name: "신청 거절 STATE_CHANGED → 09·05 갱신",
       api: "STATE_CHANGED · 09·05 갱신, REQUEST_CONFLICT는 원 요청 대조 (startup-api-matrix.md:65)", cases: ["T02", "T25"],
       refs: ["screen-flows.md:155 중복 상태 거절은 09·05 갱신", "startup-api-matrix.md:65 관리자 거절 카드 추정·자동 제출 금지"],
@@ -530,7 +529,7 @@ const FLOW = {
       refs: ["screen-flows.md:156 대기는 확인창을 거쳐 신청 취소 07(2026-12-17 결정)", "02 CTR-08 취소하면 관리자의 신청 목록에서 사라진다", "design-system.md 7절 확인창·위험 버튼"],
       note: "돌아가기에 초점. Esc·뒤로는 돌아가기와 같다.",
       render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending") }),
-        dialog: { title: K("K11", C.name + " 신청을 취소할까요?"), body: '<p>' + K("K11", "취소하면 센터에 보낸 신청이 사라져요.") + '</p>', buttons: btn("돌아가기", { kind: "secondary", go: "none-pending", esc: true }) + btn("신청 취소", { kind: "danger", go: "cancel-busy" }) } }); } },
+        dialog: { title: C.name + " 신청을 취소할까요?", body: '<p>' + "취소하면 센터에 보낸 신청이 사라져요." + '</p>', buttons: btn("돌아가기", { kind: "secondary", go: "none-pending", esc: true }) + btn("신청 취소", { kind: "danger", go: "cancel-busy" }) } }); } },
     { id: "cancel-busy", group: "신청 카드", name: "신청 취소 처리 중(07 → 일반 변경 복구)",
       next: [["07 DONE → 09 갱신", "none"], ["취소보다 승인이 먼저 → 흐름 5", "flow-5-home.html?s=first-home-loading"]],
       api: "07·08은 독립 R로 접수, 일반 변경 복구, 확정 후 09 (startup-api-matrix.md:74)", cases: ["T02", "T24"],
@@ -556,10 +555,8 @@ const FLOW = {
 <script>
 /* ===== 흐름 시안 공통 스크립트 시작 ===== */
 "use strict";
-/* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임).
-   copy.md 3절의 사용자 검토 대기 핵심 문구는 K(번호, 확정안)로 감싼다(파선 밑줄, 조작판 목록에 번호와 함께 모임). */
+/* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
 function T(s) { return '<span class="tmp">' + s + '</span>'; }
-function K(id, s) { return '<span class="key" data-copy="' + id + '">' + s + '</span>'; }
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
 let _uid = 0;
 function uid(p) { _uid += 1; return (p || "u") + _uid; }
@@ -799,7 +796,7 @@ const App = (function () {
       '<p style="margin-top:6px"><button type="button" id="reset">처음 상태로</button> <button type="button" id="prev">이전 상태</button> <button type="button" id="next">다음 상태</button></p></fieldset>' +
       '<fieldset><legend>테마</legend>' + ["system:시스템 설정 따름", "light:라이트", "dark:다크"].map(function (t) { const k = t.split(":"); return '<label><input type="radio" name="theme" value="' + k[0] + '">' + k[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>글자 크기</legend><label><input type="radio" name="text" value="normal">기본</label><label><input type="radio" name="text" value="large">큰 글자 200%</label></fieldset>' +
-      '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선·검토 대기 문구 파선 밑줄</label></fieldset>' +
+      '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선 밑줄</label></fieldset>' +
       '<div class="meta" id="meta" aria-live="polite"></div>';
     p.querySelector("#pick-state").addEventListener("change", function (e) { go(e.target.value); });
     p.querySelector("#reset").addEventListener("click", function () { go(FLOW.start); });
@@ -828,9 +825,8 @@ const App = (function () {
   }
   function renderPanelInfo(s) {
     document.getElementById("pick-state").value = s.id;
-    const tmps = [], keys = [];
+    const tmps = [];
     Array.prototype.forEach.call(document.querySelectorAll("#phone .tmp"), function (el) { const t = el.textContent.trim(); if (tmps.indexOf(t) < 0) tmps.push(t); });
-    Array.prototype.forEach.call(document.querySelectorAll("#phone .key"), function (el) { const t = el.dataset.copy + " " + el.textContent.trim(); if (keys.indexOf(t) < 0) keys.push(t); });
     document.getElementById("meta").innerHTML =
       '<dl><dt>상태</dt><dd>' + esc(s.group) + ' · ' + esc(s.name) + ' <code>' + s.id + '</code></dd>' +
       (s.next ? '<dt>서버 응답 가정으로 이어 보기</dt><dd class="nexts">' + s.next.map(function (n) {
@@ -840,7 +836,6 @@ const App = (function () {
       '<dt>계약 시험 사례</dt><dd>' + (s.cases && s.cases.length ? s.cases.join(", ") : "-") + '</dd>' +
       '<dt>문서 근거</dt><dd>' + (s.refs || []).map(esc).join("<br>") + '</dd>' +
       (s.note ? '<dt>참고</dt><dd>' + s.note + '</dd>' : "") +
-      '<dt>사용자 검토 대기 핵심 문구(' + keys.length + ', copy.md 3절)</dt><dd>' + (keys.length ? '<ul>' + keys.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "없음") + '</dd>' +
       '<dt>임시 문구(' + tmps.length + ')</dt><dd>' + (tmps.length ? '<ul>' + tmps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "없음") + '</dd></dl>';
   }
 
