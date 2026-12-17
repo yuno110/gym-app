@@ -213,16 +213,20 @@ npm ci                                                      # 고정된 CLI 설�
 # 평소 개발
 .\node_modules\.bin\supabase.cmd migration new <이름>       # 마이그레이션 SQL 파일 생성
 .\node_modules\.bin\supabase.cmd db reset                   # 로컬 DB 초기화 + 마이그레이션 + 시드
-.\node_modules\.bin\supabase.cmd gen types typescript > <출력 경로>   # 로컬 DB에서 타입 생성
+cmd /c ".\node_modules\.bin\supabase.cmd gen types typescript --schema api > supabase\types\database.types.ts"   # 로컬 DB에서 타입 생성(아래 주의)
 .\node_modules\.bin\supabase.cmd functions serve            # Edge Functions 로컬 실행
 .\node_modules\.bin\supabase.cmd stop
 
 # 클라우드에 반영
 .\node_modules\.bin\supabase.cmd login
 .\node_modules\.bin\supabase.cmd link --project-ref <프로젝트 ref>
-.\node_modules\.bin\supabase.cmd db push --remote           # 마이그레이션을 클라우드에 적용
+.\node_modules\.bin\supabase.cmd db push --remote           # 마이그레이션을 클라우드에 적용(--dry-run으로 먼저 대상 확인)
 .\node_modules\.bin\supabase.cmd functions deploy           # Edge Functions 배포
 ```
+
+- **타입 파일 저장**: Windows PowerShell 5.1에서 `>`로 저장하면 UTF-16 파일이 돼요. 그래서 `cmd /c "… > 파일"`로 UTF-8(BOM 없음)로 저장해요. 공용 원본은 `supabase/types/database.types.ts`예요. 위 저장소 구조대로 두 앱에 각각 출력하는 일은 앱 폴더를 만드는 10단계에서 해요(8-9 [실행 기록](../backend/evidence/2026-12-17-first-migration.md) 4.1).
+- **클라우드 반영 방법**: 8-9 첫 마이그레이션은 이 PC에 `link`·Management API용 액세스 토큰이 없어 `db push --remote=<DB 접속 URL>`로 적용했어요. URL은 비밀값이라 환경 변수로 메모리에서만 만들어요(같은 기록 6절).
+- **클라우드를 다시 적용할 때**: `db reset`은 로컬 DB를 통째로 다시 만드는 명령이에요. 원격 `db reset --remote`는 우리 스키마 소유자가 `gym_deploy`이고 `postgres`가 그 권한을 상속하지 않아 `must be owner of schema private`로 실패해요. 개발 클라우드에서 같은 마이그레이션을 다시 적용하려면 배포 역할로 우리 스키마만 비운 뒤 `migration repair` → `db push --dry-run` → 적용 순서로 해요([로컬 준비](../backend/local-setup.md#cloud-reapply)). 운영 프로젝트에는 쓰지 않아요.
 
 로컬 접속 정보(기본 포트):
 
@@ -476,7 +480,7 @@ DB는 표준 PostgreSQL이라 그대로 옮겨지지만, 앱이 서버를 부르
 | 항목 | 설정 | 비고 |
 |---|---|---|
 | 인증번호 자릿수 | 6자리 | |
-| 재요청 간격 | `auth.sms.max_frequency` | 60초. 로컬은 config로 60초에 맞춤. 개발 클라우드는 8-8 실측에서 5초였고 대시보드 Auth 화면에서 항목을 찾지 못함([실행 기록](../backend/evidence/2026-12-17-cloud-compare.md) 2.1). 클라우드도 60초로 맞추기로 결정(2026-12-17). 적용은 문자 업체 연결 전까지 하고, 적용 방법(Management API·`config push` 등)은 8-9 이후 확인 |
+| 재요청 간격 | `auth.sms.max_frequency` | 60초. 로컬은 config로 60초에 맞춤. 개발 클라우드는 8-8 실측에서 5초였음([실행 기록](../backend/evidence/2026-12-17-cloud-compare.md) 2.1). 클라우드도 60초로 맞추기로 결정(2026-12-17). 대시보드 Authentication → Rate Limits에는 SMS 사용자별 재요청 간격 칸이 없어서, 적용은 Management API의 Auth 설정 갱신이나 `config push`로만 할 수 있고 둘 다 액세스 토큰이 필요함. `config push`는 다른 설정도 함께 바꿀 수 있음([8-9 실행 기록](../backend/evidence/2026-12-17-first-migration.md) 6절). 아직 적용하지 않았고, 문자 업체 연결 전까지 오케스트레이터 확인 뒤 적용([8단계 확인 항목](../plan/stages/08-backend.md#auth-constraint-follow-up)) |
 | 인증번호 유효 시간 | `auth.sms.otp_expiry` (초) | 180초(3분)로 결정(2026-12-17). 재요청 간격 60초와 따로 둔다. 앱은 유효 시간을 카운트다운으로 보이지 않고 "다시 받기까지 n초"만 표시하며, 만료는 앱이 발송 시각부터 잰 180초로 판정해 오류로 안내함([화면 흐름](../member-app/screen-flows.md#start)). 서버 소스 기준 기본값은 60초라 로컬과 클라우드 모두 바꿔야 함. 로컬 CLI 3.6.0은 이 값을 6000초 상수로 넘겨 config 값이 반영되지 않음([8-7 실행 기록](../backend/evidence/2026-12-17-privileges-auth.md) 4.6). 개발 클라우드는 8-8 대시보드 값 60초([실행 기록](../backend/evidence/2026-12-17-cloud-compare.md) 2.1). 로컬 config·클라우드 적용과 확인은 8-9 이후([8단계 확인 항목](../plan/stages/08-backend.md)) |
 | 비밀번호 최소 길이 | `auth.minimum_password_length` = 8 | 기본값은 6자라 로컬과 클라우드 모두 바꿔야 함 |
 | 비밀번호 필수 문자 | `auth.password_requirements` | 소문자, 대문자, 숫자, 특수문자를 모두 요구하는 값으로 설정 |
@@ -597,7 +601,8 @@ Supabase 공식 문서는 **전화번호 + 비밀번호 방식을 권장하지 �
 | 약관 공개 사이트 W 호스팅 | 결정(2026-12-17). 정적 호스팅 + 요청 시각에 현행 약관을 고르는 경량 함수. 불변 HTML과 manifest는 정적 파일로 두고 `/terms/{kind}/current.json`만 함수가 `effective_at ≤ 요청 시각`인 `confirmed` 최신 항목을 골라 응답함. 호스팅 공급자는 미정이며 관리자 웹 배포 위치·계정 삭제 요청 웹 페이지와 함께 정함. 게시 운영 세부 절차는 O1 관리자 약관 게시 기능 설계 때, 약관 문구는 별도 작업. 근거와 문서 반영 항목은 [약관 공개 사이트 호스팅](../backend/terms-site-hosting.md) |
 | 최근 인증 허용 시간 | 결정(2026-12-17). 토큰 `amr`의 해당 방식 시각부터 DB 현재 시각까지의 경과로 판정(`iat` 아님). 가입 완료는 `otp` 10분, 탈퇴 접수는 `password` 5분 (9장) |
 | auth 스키마 권한 제약에 따른 세션 검사·가입·관리자 부여 | 결정(2026-12-17). 모든 요청 세션 검사는 유지하고 세션 미러로 판정. Supabase 관리 표(`auth.users`)는 잠그지 않고 계정 단위 advisory 잠금과 잠금 뒤 재확인으로 직렬화. MFA·amr처럼 사본으로 만들 수 없는 정보만 가입·미완료 정리(필요 시 탈퇴) 경로에서 `postgres` 소유 읽기 전용 함수로 읽음. 관리자 부여는 관리 표시 사본으로 확인. 우리 역할 소유 표는 `auth.users`를 FK로 참조할 수 없음을 8-8에서 확인했고, `postgres` 소유 자체 계정 표를 두는 안(대체안 1)으로 확정(2026-12-17). 근거는 [auth 제약 설계 결정](../backend/auth-constraint-design.md#decision) |
-| 8-8 클라우드 대조 뒤 정한 것 | 결정(2026-12-17). 번호 동기화 트리거의 계정 잠금 대기 `lock_timeout`은 2초(넘으면 번호 변경이 HTTP 500 `unexpected_failure`로 실패·롤백되고 앱은 재시도 안내). 백업 복원은 평소 `postgres`의 배포 역할 구성원 INHERIT FALSE, 복원 작업 때만 스키마·권한 선생성 뒤 INHERIT TRUE로 복원·대조하고 되돌림(켜고 끄는 순서는 8-9에서 시험). 클라우드 문자 재요청 간격은 60초로 맞춤(위 9장 표). 클라우드 Data API 노출 스키마는 8-9에서 api 생성 직후 api만으로 변경. public 기본 권한 차이는 두고 8-9의 회수 SQL을 양쪽에서 대조. 8-8 중 노출된 클라우드 비밀값은 지금 교체하지 않고 실데이터 투입 전 교체를 다시 권고. 근거는 [실행 기록](../backend/evidence/2026-12-17-cloud-compare.md) 9절과 [결정 상태](../backend/auth-constraint-design.md#after-cloud-compare) |
+| 8-8 클라우드 대조 뒤 정한 것 | 결정(2026-12-17). 번호 동기화 트리거의 계정 잠금 대기 `lock_timeout`은 2초(넘으면 번호 변경이 HTTP 500 `unexpected_failure`로 실패·롤백되고 앱은 재시도 안내). 백업 복원은 평소 `postgres`의 배포 역할 구성원 INHERIT FALSE, 복원 작업 때만 스키마·권한 선생성 뒤 INHERIT TRUE로 복원·대조하고 되돌림(8-9에서 시험: 순서는 맞고, 함수 소유자 역할의 임시 권한·auth 트리거 재설치와 SET 임시 TRUE를 더해야 원본과 같음, [06 백업 복원](../backend/06-security.md#restore)). 클라우드 문자 재요청 간격은 60초로 맞춤(위 9장 표). 클라우드 Data API 노출 스키마는 8-9에서 api 생성 직후 api만으로 변경함. public 기본 권한 차이는 두고 8-9의 회수 SQL을 양쪽에서 대조함(우리 객체 차이 0). 8-8 중 노출된 클라우드 비밀값은 지금 교체하지 않고 실데이터 투입 전 교체를 다시 권고. 근거는 [실행 기록](../backend/evidence/2026-12-17-cloud-compare.md) 9절과 [결정 상태](../backend/auth-constraint-design.md#after-cloud-compare) |
+| 8-9 첫 마이그레이션에서 정한 것 | 결정(2026-12-17). `postgres`의 `gym_*` 역할 구성원 SET 옵션은 평소 FALSE이고 배포(마이그레이션) 거래 안에서만 켰다 끔(사용자 결정. 켜기 → 작업 → 끄기, 배포 뒤 `pg_auth_members`로 확인). 역할 이름(`gym_deploy` 등 6개), 29~31 표 이름(`private.*`), 31의 auth.users FK 삭제 동작(ON DELETE CASCADE), 관리 표시 키(`gym_admin`, JSON `true`만), advisory 잠금 이름 공간(72001~)을 확정. 근거는 [8-9 실행 기록](../backend/evidence/2026-12-17-first-migration.md), 반영은 [06 역할 표](../backend/06-security.md#roles)·[배포 거래의 SET](../backend/06-security.md#deploy-set) |
 | 인증번호 유효 시간과 재요청 간격 | 결정(2026-12-17). 유효 시간 `auth.sms.otp_expiry` 180초(3분), 재요청 간격 `auth.sms.max_frequency` 60초로 분리. 회원 앱 화면은 "다시 받기까지 n초"만 표시하고 유효 시간 카운트다운은 보이지 않으며 만료는 오류 안내로 처리. 로컬 config·개발 클라우드에 180초를 적용하고 확인하는 일은 8-9 이후 확인 항목(로컬 CLI 3.6.0의 6000초 상수 문제 포함, 9장 표) |
 
 ---
