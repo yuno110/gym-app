@@ -16,6 +16,8 @@
 --             참조 스키마 USAGE 에는 배포 때 자기 함수 권한 관리를 포함한다. 오케스트레이터 2026-12-17 가)
 -- 출력: 판정 W00~W04(stderr), 권한별 상세 PROBE|종류|권한|판정|달라진 시나리오(stdout, 기록용).
 -- 커밋되는 변경은 없다. SET ROLE 을 쓰므로 실행기가 연 시험 도구 SET 창 안에서 돈다.
+-- 작업 6(2026-12-18) 최소 수정: 탐침 대상에서 작업 6 역할(J6ROLES: gym_notify·gym_device_write)이 받은 권한을 뺐다(이름 한정).
+--   그 권한은 작업 6 의 시나리오가 쓰므로 이 다섯 시나리오로 판정하지 않는다. 대응표: docs/backend/evidence/2026-12-18-journey-6.md
 \set ON_ERROR_STOP 0
 \set VERBOSITY verbose
 \pset pager off
@@ -24,6 +26,7 @@
 \set NEWTABLES '{app.center_admins,app.center_consents,app.center_members,app.center_settings,app.centers,app.class_types,app.classes,app.join_requests,app.notifications}'
 \set NEWFUNCS '{api.list_join_requests,api.list_my_centers,api.search_centers,private.edit_center,private.grant_admin,private.has_member_session,private.is_session_admin,private.is_session_registered,private.list_join_requests_from_session,private.list_my_centers_from_session,private.provision_center,private.revoke_admin,private.search_centers_from_session}'
 \set NEWROLES '{gym_center_provision,gym_admin_grant,gym_admin_read,gym_op_center,gym_op_admin}'
+\set J6ROLES '{gym_notify,gym_device_write}'
 -- 탐침 전용 고정 UUID·번호(…49xxxx, 정리 대상 범위)
 \set UW  '00000000-0000-4000-8000-000000490031'
 \set PW  '821000004931'
@@ -168,6 +171,7 @@ select 'column'::text as kind,
   from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid, pg_catalog.aclexplode(a.attacl) x
  where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' and a.attacl is not null
    and (c.oid::regclass::text = any (:'NEWTABLES'::text[]) or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
+   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[])
 union all
 select 'function',
        p.oid::regprocedure::text || ' EXECUTE>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -180,6 +184,7 @@ select 'function',
    and (p.pronamespace::regnamespace::text || '.' || p.proname = any (:'NEWFUNCS'::text[])
         or p.oid = 'private.check_actor(uuid,uuid,text,uuid)'::regprocedure
         or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
+   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[])
 union all
 select 'schema',
        n.nspname || ' USAGE>' || pg_catalog.pg_get_userbyid(x.grantee),
