@@ -18,9 +18,9 @@
 | 직접 X1 | [커스텀 스키마](https://supabase.com/docs/guides/api/using-custom-schemas) api, GET `/rest/v1/app_versions?select=platform,minimum_build,latest_build,store_url&platform=eq.{platform}` | 테이블 직접 조회는 이 네 열만 허용한다. 1행을 객체로 변환한다. |
 | A | `supabase.auth`의 3절 메서드와 A5 전용 원문 GET | SDK 인자와 응답을 Auth 모듈에서 변환한다. |
 | E | [functions.invoke](https://supabase.com/docs/reference/javascript/functions-invoke)로 POST `/functions/v1/{표의 이름}` | JSON 객체 한 개. 앱 호출 중 E4 외에는 본인 JWT와 DB를 재검사한다. E4는 서명 확인증으로만 인증한다. |
-| W | 공개 약관 사이트의 현행 메타데이터와 버전 원문 GET 두 건 | 웹 원문과 게시 메타데이터를 함께 읽는다. terms 테이블은 공개하지 않는다. |
+| W | 공개 약관 사이트의 현행 메타데이터와 버전 원문 GET 두 건 | 웹 원문과 게시 메타데이터를 함께 읽는다. terms 테이블은 공개하지 않는다. W는 Supabase 밖의 정적 호스팅과 현행 약관 선택 함수로 운영한다([호스팅 결정](terms-site-hosting.md)). |
 
-- HTTPS와 UTF-8 JSON(W 원문은 HTML)을 사용한다. 앱 SDK는 프로젝트 주소와 publishable key(`apikey`), E4 외 보호 호출에는 `Authorization: Bearer <access_token>`을 사용한다. Data API의 POST는 `Content-Profile: api`, GET은 `Accept-Profile: api`다. 앱·브라우저에 관리 키를 넣지 않는다. W는 Supabase 키와 인증을 보내지 않는다.
+- HTTPS와 UTF-8 JSON(W 원문은 HTML)을 사용한다. 앱 SDK는 프로젝트 주소와 publishable key(`apikey`), E4 외 보호 호출에는 `Authorization: Bearer <access_token>`을 사용한다. Data API의 POST는 `Content-Profile: api`, GET은 `Accept-Profile: api`다. 앱·브라우저에 관리 키를 넣지 않는다. W는 Supabase 키와 인증을 보내지 않는다. W 기준 주소는 앱 환경 변수(예: `EXPO_PUBLIC_TERMS_BASE_URL`, 로컬은 PC 내부 주소)로 둔다. current.json은 `application/json`과 `Cache-Control: no-store`, 원문 HTML은 `text/html; charset=utf-8`과 `Cache-Control: public, max-age=31536000, immutable`로 응답한다.
 - 공개는 로그인 불필요, 인증은 미완료 포함 본인, 회원은 가입 완료 본인 N, 등록은 해당 C의 active M인 회원, 관리자는 해당 C의 유효 A다. 관리자 전용 계정은 회원 절차에 들어가지 않는다. 일반 보호 호출에서 서버는 서명·발급자·대상·만료와 sub=U, session_id=S, 실재 계정·세션 쌍, 삭제·종료 표식 부재, 최신 역할·소유를 매번 검사한다. 메타데이터·클라이언트 시각·본문 주체를 신뢰하지 않는다.
 - 표의 입력은 이름 있는 객체다. X8 input과 PATCH의 키도 같은 변환을 적용한다. `()`는 `{}`, 묶음은 같은 깊이에 펼친다. RPC는 입력과 중첩 키를 snake_case로 바꾸며 별도 접두사는 없다. Edge는 camelCase다. RPC는 [scalar 반환](https://docs.postgrest.org/en/stable/references/api/functions.html)인 단일 `jsonb` 값으로 아래 봉투를 반환하며 필드 키는 snake_case다. 어댑터가 중첩 키까지 camelCase로 바꾼다. 열거값·동작명·불투명 문자열은 바꾸지 않는다. SDK 외부 `{data,error}`의 오류부터 확인한다.
 - 성공은 `{ok:true,data:T,error:null}`, 실패는 `{ok:false,data:null,error:{code:s,retryable:b}}`다. 표의 반환은 T다. 단일 별칭은 해당 키 한 개의 객체다. 예를 들어 B는 `{bookingId:u}`, OK는 `{}`다. 고정 결과와 재조회 값은 구분한다. 읽기에는 `[]`와 0도 성공이다. 단건 없음은 권한·대상 은닉 시 ACCESS_DENIED, 확인 가능한 상태 변화면 STATE_CHANGED다. RLS로 가려진 단건도 존재를 추측하지 않는다. 회원 앱은 26의 빈 목록과 27의 ACCESS_DENIED를 표시하기 전에 6절 절차를 따른다.
@@ -103,7 +103,7 @@ HTTP 2xx도 업무 오류일 수 있다. 확인된 만료는 같은 S로 갱신 
 | X2 get_profile | 회원 조회 () | Profile,phone:Phone,loginMethod:phone,pushEnabled:b,items:Pref[]. Kind 표 순서로 종류별 한 번씩, 누락 설정 true → 04·31·A3 |
 | 34 request_withdrawal | 회원 접수 () | 최근 비밀번호 재인증이 없으면 REAUTH_REQUIRED. 성공은 접수 Q까지만 → E5 |
 
-W는 공개 약관 사이트 기준 GET `/terms/{kind}/current.json`으로 시작한다. 웹 서버는 해당 종류 중 effective_at ≤ 서버 현재 시각인 최신 한 건을 application/json `{kind:s,version:s,effective_at:z,term_id:u,document_url:s}`로 준다. document_url은 같은 사이트의 GET `/terms/{kind}/{term_id}.html`에 해당하는 불변 HTTPS 주소다. text/html 원문의 head에 kind·version·effective_at·term_id를 각각 같은 이름의 meta name과 content로 싣는다. 요청 종류·주소·네 값의 일치를 확인하고 effectiveAt·termId·documentUrl로 변환해 원문 HTML을 body로 준다. 누락·불일치·전송 실패면 동의를 막고 현행본부터 다시 읽는다. 03에는 표시한 [service, privacy]의 termId 두 개, 06에는 center_share의 termId만 보낸다. 서버는 t 기준으로 현행 여부를 재판정한다.
+W는 공개 약관 사이트 기준 GET `/terms/{kind}/current.json`으로 시작한다. 웹 서버는 해당 종류 중 effective_at ≤ 서버 현재 시각인 최신 한 건을 application/json `{kind:s,version:s,effective_at:z,term_id:u,document_url:s}`로 준다. document_url은 같은 사이트의 GET `/terms/{kind}/{term_id}.html`에 해당하는 불변 HTTPS 주소다. text/html 원문의 head에 kind·version·effective_at·term_id를 각각 같은 이름의 meta name과 content로 싣는다. 요청 종류·주소·네 값의 일치를 확인하고 effectiveAt·termId·documentUrl로 변환해 원문 HTML을 body로 준다. 누락·불일치·전송 실패면 동의를 막고 현행본부터 다시 읽는다. 03에는 표시한 [service, privacy]의 termId 두 개, 06에는 center_share의 termId만 보낸다. 서버는 t 기준으로 현행 여부를 재판정한다. W의 현행 후보는 버전 목록(manifest)에서 DB 등록을 확인해 확정(`confirmed: true`)했고 철회되지 않은 항목뿐이며, 선택 함수가 요청마다 effective_at ≤ 현재 시각인 최신 건을 고른다. 미래 시행 버전을 미리 게시해 두면 그 시각에 자동으로 현행이 된다. 해당 종류에 현행이 없으면 404 또는 503이고 앱은 동의를 막는다. 게시한 원문 HTML과 manifest 항목은 지우지 않는다. 확정 항목은 바꾸지 않고, 미확정 항목은 철회(`withdrawn_at`)와 확정만 허용한다. W와 DB 서버의 시계 차이로 시행 직후 생기는 짧은 불일치는 앱의 재조회로 해소한다. TERMS_CHANGED에 따른 재조회에는 횟수·간격 제한을 두고(값은 O1 설계 때 정함), 제한에 걸리면 동의를 중단하고 다시 시도하도록 안내한다([호스팅 결정](terms-site-hosting.md) 4.2·4.3).
 
 ### Auth 어댑터
 
@@ -343,7 +343,7 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 
 | ID·전용 주체 | 입력 → 출력과 후속 |
 |---|---|
-| O1 약관 담당 | publish_terms(id:u,kind:W의 종류,version:s,documentUrl:s,effectiveAt:z,isRequired:b) → id:u. 종류별 버전·적용 시각 중복 거절 → W의 term_id=id로 버전 원문과 현행 메타데이터 게시. 세 종류 모두 isRequired=true 필수다. false·누락·null은 INVALID_INPUT이다. 회원은 03에 현행 가입 약관 UUID 두 개, 06에 현행 센터 제공 약관 UUID 한 개를 제출한다. 서버는 각 성공 거래에서 동의를 생성한다. |
+| O1 약관 담당 | publish_terms(id:u,kind:W의 종류,version:s,documentUrl:s,effectiveAt:z,isRequired:b) → id:u. 종류별 버전·적용 시각 중복 거절. 세 종류 모두 isRequired=true 필수다. false·누락·null은 INVALID_INPUT이다. 게시는 W 먼저다. (1) 저장소의 약관 원본에 원문 HTML과 `confirmed: false` manifest 항목을 추가하고(id는 원본에서 정함) W에 배포한다. (2) 배포본을 원본과 대조한다. (3) 같은 manifest에서 만든 입력의 미리보기를 대조한 뒤 publish_terms로 02 행을 만든다(02.id = W의 term_id). (4) 02 행·manifest·HTML meta를 최종 대조한다. (5) `confirmed: true`로 W를 배포하고 확인한다. (5)까지 게시 마감(t − 여유)에 끝낸다. t(effectiveAt)는 게시 작업 시각 + 여유로 두고 즉시 시행은 금지하며, 예외는 해당 종류의 manifest 항목과 02 행이 모두 0건인 최초 게시와 배포 대상 설정값이 운영 W 호스트·운영 DB 프로젝트가 아닌 로컬·시험뿐이다(게시 스크립트가 판정). 02 행 생성 전 실패는 미확정이라 W와 DB가 함께 옛 버전을 유지하며, 재게시는 원 항목 철회 + 새 id·새 t로만 한다. (4) 불일치면 확정하지 않고 새 id·새 t의 정정 항목을 같은 순서로 게시한다. (5) 실패는 t 이후에도 허용하는 확정 재시도로 복구한다. 마감 시각에 예약 점검이 W·DB를 다시 대조하고 통과하지 못하면 O1·운영 담당에게 알린다. 여유·마감 간격 수치, 알림 채널, 담당자, 재시도 간격·횟수는 O1 관리자 약관 게시 기능 설계 때 정한다([호스팅 결정](terms-site-hosting.md) 4.3). 회원은 03에 현행 가입 약관 UUID 두 개, 06에 현행 센터 제공 약관 UUID 한 개를 제출한다. 서버는 각 성공 거래에서 동의를 생성한다. |
 | O2 센터 담당 | provision_center(Center,Settings) → C, edit_center(Center) → C. 공백 이름 거절, 생성 때 설정 동시 저장 → 05 |
 | O3 권한 담당 | grant_admin(C,U,id:u) → A, revoke_admin(C,A) → A. 관리 표시·계정·삭제 작업·중복 유효 권한 검사. 재부여 새 A → X3 |
 | O4 배포 담당 | release_version(X1의 반환 필드) → platform:Platform. 0 ≤ 최소 ≤ 최신, 최신 역행 금지 → X1 |
@@ -475,7 +475,7 @@ L1·P1·R5는 다음 세 UUID다. 먼저 앱 입력을 RPC 인자로 변환한�
 
 | 사례 | 대상 | 입력 조건과 기대 결과 |
 |---|---|---|
-| T01 | AUTH 01~03·A1~A5·33·E1~E4·04 | 미가입 찾기 발송 0, 찾기 A2 뒤 미완료는 이번 S 종료, 02 true·동일 유효 S로 재시작 시 A4 미시도는 새 암호 입력 복귀, A4 유실은 09·32·자동 재전송 0회와 이번 S만 종료·E4 true 후 찾기 재개, 성공 확인은 로그인 유지, 관리자 차단, 만 14세 경계와 중복 가입 한 벌. W 두 응답의 버전 불일치 시 동의 중단, 가입 A2 직후 02 전 재시작·타 기기 가입으로 03 미시도에 02 true면 기가입 안내·이번 S만 종료 후 로그인(09·A4·03 0회), 03 유실 뒤 02 true만 09로 복구(03 반복 0회), 가입 A2·A4 뒤 재시작과 03 유실 뒤 false는 E4 후 약관부터 재개, N 생성 전 거절 기록 0건 |
+| T01 | AUTH 01~03·A1~A5·33·E1~E4·04 | 미가입 찾기 발송 0, 찾기 A2 뒤 미완료는 이번 S 종료, 02 true·동일 유효 S로 재시작 시 A4 미시도는 새 암호 입력 복귀, A4 유실은 09·32·자동 재전송 0회와 이번 S만 종료·E4 true 후 찾기 재개, 성공 확인은 로그인 유지, 관리자 차단, 만 14세 경계와 중복 가입 한 벌. W 두 응답의 버전 불일치 시 동의 중단, 가입 A2 직후 02 전 재시작·타 기기 가입으로 03 미시도에 02 true면 기가입 안내·이번 S만 종료 후 로그인(09·A4·03 0회), 03 유실 뒤 02 true만 09로 복구(03 반복 0회), 가입 A2·A4 뒤 재시작과 03 유실 뒤 false는 E4 후 약관부터 재개, N 생성 전 거절 기록 0건. W 미래 시행 버전의 시각 도달 시 자동 전환, W manifest·HTML meta와 02 행 대조, HTML meta 누락·불일치 시 동의 중단 |
 | T02 | CTR 07·36 | 취소·승인 순서 교환, 먼저 확정한 전이 한 번. 05 동명 센터 페이지 경계에서 C순 누락·중복 없음 |
 | T03 | SET 03·04·12·36·I3 | 번호 동기화 선착 교환, 사본 불변·재연결 같은 M의 최신 프로필 |
 | T04 | CTR 35·36·X4 | 두 후보 중 한 건만 연결, 옛 review 거절. X3 뒤 번호 변경은 버전 불일치로 재조회, restore 경고 취소 시 36 미호출 |
@@ -508,4 +508,4 @@ L1·P1·R5는 다음 세 UUID다. 먼저 앱 입력을 RPC 인자로 변환한�
 
 ### 출시 전 확인
 
-보존 기간·동의 문구와 법률 검토, 웹 삭제 요청 방식, SMS 업체·남용 방지, 실제 센터 설정은 운영 결정으로 남긴다. 기술 검증에는 OTP 만료·재인증 허용시간과 미완료 정리 유예, 세션 저장·교체 복구, 키 관리, Auth 트리거 권한, RPC 응답 크기, 순서 관찰과 장애 복구, 배포 Auth의 두 소멸 코드와 원 JWT 격리, S7 승인 경합·유실과 시작 경계의 기기 시계 오차·백그라운드 전달이 포함된다. [06의 구현 후 검증 계획](06-security.md)과 함께 확인하고 T21·T30 입증 전 배포하지 않는다.
+보존 기간·동의 문구와 법률 검토, 웹 삭제 요청 방식, SMS 업체·남용 방지, 실제 센터 설정은 운영 결정으로 남긴다. 기술 검증에는 OTP 만료·재인증 허용시간과 미완료 정리 유예, 세션 저장·교체 복구, 키 관리, Auth 트리거 권한, RPC 응답 크기, 순서 관찰과 장애 복구, 배포 Auth의 두 소멸 코드와 원 JWT 격리, S7 승인 경합·유실과 시작 경계의 기기 시계 오차·백그라운드 전달, W의 미래 시행 자동 전환과 W·DB 현행 일치가 포함된다. [06의 구현 후 검증 계획](06-security.md)과 함께 확인하고 T21·T30 입증 전 배포하지 않는다.

@@ -17,11 +17,11 @@
 | 회원 N | 인증과 01.auth_user_id=U | 본인 계정·신청·설정·예외 알림, 센터 검색 |
 | 등록 M(C) | 회원 N과 08.id=M, center_id=C, member_id=N, status=active | 해당 센터 노출 자료와 이 M의 권·예약 |
 | 관리자 A(C) | 유효 세션과 04.id=A, auth_user_id=U, center_id=C, revoked_at IS NULL | 해당 센터의 명시된 관리자 호출만 |
-| 운영·작업 | 각 전용 접속 역할과 허용 함수, 서버 간 호출 인증 | 배포·운영, 예약 실행, 발송, 종료, 삭제를 분리 |
+| 운영·작업 | 각 전용 접속 역할과 허용 함수, 서버 간 호출 인증 | 배포·운영, 예약 실행, 발송, 종료, 삭제, 약관 W·DB 대조(terms 읽기 전용)를 분리 |
 
 - private.check_actor가 요구 역할마다 위 관계를 확인한다. N이 있으면 25에서 member·N·remove_device·OK·result_ref=S 하나라도 있으면 차단한다. S가 없는 작업은 저장된 원요청의 U·S를 대조하거나 별도 시스템 동작으로만 실행한다. 제한·정지 도입 시 유효 조건에 추가한다. 검사 장애·모호한 매핑·NULL은 허용으로 해석하지 않는다. 위 표의 Auth 조건(U 존재와 S·U 일치)은 auth 표를 직접 읽지 않고 [세션 미러](auth-constraint-design.md#session-mirror) 표의 (S,U)로 판정한다.
 - 01이 없고 운영자가 관리하는 app_metadata 표시 또는 04 매핑이 있으면 관리자 전용이다. app_metadata 표시는 auth.users를 직접 읽지 않고 [관리 표시 미러](auth-constraint-design.md#auth-read) 표로 확인한다. 가입·회원 비밀번호 찾기를 차단하고 유효 A만 연다. 표시만으로 A를 주지 않는다. [02의 관리자 계정](../foundation/02-requirements.md)은 운영자가 별도 발급한다. 예외적으로 두 자격이 함께 있는 데이터를 만나면 방어적으로 호출 종류마다 따로 검사한다. 대리 대상 M으로 로그인 주체를 바꾸지 않는다.
-- 가입 미완료자의 보호된 호출은 signup_status와 complete_signup뿐이다. 최근 SMS 인증 근거(amr의 otp 시각부터 10분 이내, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 확정 국내 번호, 다른 로그인 수단·이메일·변경 중 이메일·MFA·관리 표시·매핑 부재, 만 14세 이상과 현행 service·privacy 두 버전을 확인한다. 가입 경쟁에서 완료된 본인 N만 재사용하고 덮어쓰지 않는다. 공개 약관 웹 문서는 버전과 id를 싣고 DB 원문 조회를 열지 않는다.
+- 가입 미완료자의 보호된 호출은 signup_status와 complete_signup뿐이다. 최근 SMS 인증 근거(amr의 otp 시각부터 10분 이내, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 확정 국내 번호, 다른 로그인 수단·이메일·변경 중 이메일·MFA·관리 표시·매핑 부재, 만 14세 이상과 현행 service·privacy 두 버전을 확인한다. 가입 경쟁에서 완료된 본인 N만 재사용하고 덮어쓰지 않는다. 공개 약관 웹 문서는 버전과 id를 싣고 DB 원문 조회를 열지 않는다. 이 문서를 내보내는 약관 공개 사이트 W는 Supabase 밖 정적 호스팅이며 Supabase 키·DB 자격을 갖지 않는다([호스팅 결정](terms-site-hosting.md)).
 - is_registered는 010 번호를 8210 형식으로 통일해 01.phone 존재 여부만 반환한다. 이 기능 자체에 번호 열거 위험이 남는다. 요청 빈도 제한·이상 탐지와 직접 RPC 우회 여부를 시험하고 번호는 로그에서 제외한다. 미가입이면 비밀번호 찾기 SMS 발송을 생략한다. 발송 중 소멸 또는 인증 후 미가입도 암호 변경 없이 가입으로 보낸다. 인증 후에만 이번 S를 종료한다. 장애를 미가입으로 바꾸지 않는다.
 - signInWithOtp, verifyOtp, signInWithPassword, updateUser, signOut과 토큰 갱신은 Auth 경로다. 비밀번호 찾기는 shouldCreateUser=false와 본인 가입 확인 후에만 변경한다. 앱의 번호 변경 전 비밀번호 재입력과 관리자용 화면 차단은 Auth 직접 호출까지 강제하지 못한다. Auth 설정·계정 분리·직접 호출 위험을 별도로 시험한다. 관리자 로그인 수단은 미정이다.
 
@@ -93,7 +93,7 @@
 | 04 객체 | 회원·등록 | 관리자 | 운영·서버·공통 효과와 행·열 경계 |
 |---|---|---|---|
 | 01 members | RU 본인 | R 신청·연결 | 공개 R 번호 존재만, 인증 R 본인·I 가입, 검사 R, 확정 번호 트리거 R auth_user_id·phone 및 U phone, 생성·prepare_push·read_push·resume_push 각각 대상 N의 id·push_enabled만 R, 탈퇴 D. 본인 수정은 이름·생일·성별과 별도 전체 푸시 설정뿐 |
-| 02 terms | R 신청 | – | 가입 R, 운영 RI 새 버전만. 종류별 적용 시각이 지난 최신 id 검사 |
+| 02 terms | R 신청 | – | 가입 R, 운영 RI 새 버전만, 약관 대조 작업 R(W·DB 대조와 게시 마감 점검). 종류별 적용 시각이 지난 최신 id 검사 |
 | 03 term_acceptances | – | – | 가입 I 본인 N과 필수 약관, 동의 시각. subject_id 보존, 일반 열람 없음 |
 | 04 center_admins | – | R 자기 A | 검사·정리 R, 운영 RIU 부여·회수·FK 해제, 탈퇴 RU 관련 A만 |
 | 05 centers | R 검색 | R 소속 | 운영 RIU 개설·기본 정보. 검색은 C·이름·주소·전화·영업시간·소개만, 잠금은 대상 C |
@@ -242,7 +242,8 @@
 
 | 실행 주체 | 함수 또는 전용 동작 | 제한 |
 |---|---|---|
-| 약관·센터·배포 운영 담당별 | publish_terms / provision_center, edit_center / release_version | 각 담당 묶음만, 센터 생성은 설정과 동시, 버전은 플랫폼별 확인 |
+| 약관·센터·배포 운영 담당별 | publish_terms / provision_center, edit_center / release_version | 각 담당 묶음만, 센터 생성은 설정과 동시, 버전은 플랫폼별 확인. 약관 공개 사이트 W의 배포 권한도 약관 운영 담당(O1)만 가진다. W 게시 파일은 삭제하지 않고 확정 항목은 수정하지 않으며, 미확정 항목은 철회(DB 행이 없을 때)와 확정(DB 행과 일치할 때)만 허용한다. 배포 직전에 직전 배포본과 manifest·HTML의 sha256을 대조해 위반이면 배포를 막는다([호스팅 결정](terms-site-hosting.md) 4.2) |
+| 약관 대조 작업(CI) | 02의 대조 열만 반환하는 terms 읽기 전용 함수(이름 미정) | W·DB 대조와 게시 마감 점검에만 쓴다. 02의 id·kind·version·document_url·effective_at 읽기 외 권한이 없다. secret key·쓰기·다른 표 접근 없음 |
 | 권한 운영 담당 | grant_admin, revoke_admin | 관리 표시·대상 U·해당 C와 부여 기간 확인. 센터 관리자에게 위임 금지 |
 | 예약 실행기 | drain_commands | 선두 Q만 재개. 탈퇴는 서버 인증으로 Edge에 전달 |
 | 센터 예약 작업 | expire_waits, remind_classes, remind_passes, refresh_exhausted_passes | C별 시스템 접수. 마감·알림·소진만, 회원·관리자 대리 인자 없음 |

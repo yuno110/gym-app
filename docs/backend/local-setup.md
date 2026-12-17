@@ -103,6 +103,17 @@ netsh interface ipv6 show excludedportrange protocol=tcp
 5. 원본과 소유자·FK·인덱스·ACL·행 수를 같은 확인 SQL로 대조한다.
 6. INHERIT를 FALSE로 되돌리고 `pg_auth_members`에서 구성원 옵션을 확인한다. 3을 빠뜨리면 데이터·PK·인덱스·FK가 빠지고(X5), 6을 빠뜨리면 완화가 상시가 된다.
 
+<a id="terms-site"></a>
+
+## 로컬 약관 사이트 W
+
+[약관 공개 사이트 W](terms-site-hosting.md)는 Supabase와 별개로 띄운다. 8단계 작업 2 전에 준비한다.
+
+- 불변 원문 HTML과 버전 목록(manifest)은 정적 파일로, `/terms/{kind}/current.json`은 요청 시각에 현행을 고르는 선택 함수로 서빙한다. 호스팅 공급자는 미정이므로 공급자의 로컬 런타임 또는 같은 선택 로직의 작은 로컬 서버로 실행한다.
+- 포트는 공급자를 정할 때 함께 정하되 Supabase 포트 범위(54320~54329)와 겹치지 않게 한다. 실기기는 신뢰하는 동일 망에서 PC 내부 주소로 접속하므로 Windows 방화벽에서 그 포트만 허용한다. 앱의 W 기준 주소 환경 변수(예: `EXPO_PUBLIC_TERMS_BASE_URL`)에 그 주소를 넣는다.
+- 시드의 02 terms 행과 W manifest가 같은 약관 원본에서 만들어졌는지 (id, kind, version, document_url, effective_at)를 대조하고, current.json과 HTML meta 네 값이 같은지 확인한다.
+- 로컬·시험은 배포 대상 설정값(W 호스트·DB 프로젝트)이 운영이 아닐 때 즉시 시행을 허용하는 예외다. 미래 전환은 선택 함수에 시각을 주입하고 시드의 effective_at을 시험 시각 기준으로 계산해 재현한다.
+
 ## 첫 마이그레이션 전 확인과 구현 후 회귀
 
 [03 DB 설계](03-database-design.md) · [04 테이블과 제약](04-table-specification.md) · [05 함수 계약](05-database-functions.md#contract) · [06 역할과 권한](06-security.md)

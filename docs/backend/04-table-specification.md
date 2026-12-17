@@ -90,14 +90,14 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 |---|---|---|
 | `kind` | `text` | 운영자 분류 service / privacy / center_share |
 | `version` | `text` | 운영자 버전 표기 |
-| `document_url` | `text` | 변경되지 않는 공개 원문 주소 |
+| `document_url` | `text` | 변경되지 않는 공개 원문 주소(약관 공개 사이트 W의 `/terms/{kind}/{id}.html`) |
 | `effective_at` | `timestamptz` | 운영자가 지정한 적용 시각 |
 | `is_required` | `boolean` | 현 세 종류 모두 true 고정 |
 
 - **DB** · U(kind,version), U(kind,effective_at). 버전과 주소는 공백 불가. CHECK (is_required IS TRUE).
 - **조회** · 두 번째 U를 역방향으로 읽어 종류별 적용 시각 이하 최신 한 건을 구한다.
-- **처리** · 운영자가 게시하고 회원·가입자는 공개 웹 원문을 본다. 센터 관리자에게 편집 권한이 없다. 가입·신청 때 종류별 현행 버전을 다시 확인한다. 이용약관·개인정보 수집은 가입, center_share는 센터별 신청에 필수다. 동의가 참조하는 원문을 보존한다.
-- **예** · D1, service, v1, https://example.org/terms/v1, 01일 00시, true.
+- **처리** · 운영자가 [W 먼저인 게시 순서](07-api-specification.md#server)(W 미확정 배포 → publish_terms → 대조 → W 확정 배포)로 게시하고 회원·가입자는 약관 공개 사이트 W의 원문을 본다. effective_at은 미래 시각을 허용한다. 게시 작업 시각 + 여유 규칙과 최초 게시·로컬·시험 예외는 게시 스크립트가 판정하며, DB CHECK로도 강제할지는 O1 설계 때 정한다(강제하면 두 예외를 막는다). 추가형이라 DB 행은 시행 전에도 철회·정정할 수 없으므로, DB 행 값이 W와 다르면 W 항목을 확정하지 않고 새 id·새 effective_at의 정정 항목을 게시한다. DB에 시행 전 철회 기능을 둘지는 별도 결정이 필요하며, 지금 설계는 두지 않는 전제다([호스팅 결정](terms-site-hosting.md) 4.3). 센터 관리자에게 편집 권한이 없다. 가입·신청 때 종류별 현행 버전을 다시 확인한다. 이용약관·개인정보 수집은 가입, center_share는 센터별 신청에 필수다. 동의가 참조하는 원문을 보존한다.
+- **예** · D1, service, v1, https://example.org/terms/service/D1.html(W 기준 주소 + `/terms/{kind}/{id}.html`), 01일 00시, true.
 
 <a id="s3"></a>
 
