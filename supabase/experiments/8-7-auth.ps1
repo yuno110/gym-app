@@ -241,3 +241,5 @@ if (-not $Keep) {
     $c.Out
     if ($c.ExitCode -ne 0) { $c.Err; throw '정리 실패' }
 }
+
+Exit-Gt8Results $sql1 $sql2 $checks   # 8-9: FAIL 이 있으면 종료 코드 1

@@ -103,3 +103,5 @@ if (-not $Keep) {
 } else {
     '== 4. -Keep: 시험 객체를 남김(끝나면 8-6-privileges-cleanup.sql 또는 db reset)'
 }
+
+Exit-Gt8Results $sql $http   # 8-9: FAIL 이 있으면 종료 코드 1

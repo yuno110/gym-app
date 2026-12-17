@@ -137,3 +137,5 @@ try {
 }
 '== 요약'
 "덤프·복원 판정: " + ((Write-Gt8HttpResults $checks) | Select-Object -Last 1)
+
+Exit-Gt8Results $checks   # 8-9: FAIL 이 있으면 종료 코드 1

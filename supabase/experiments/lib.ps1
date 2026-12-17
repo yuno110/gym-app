@@ -114,6 +114,17 @@ function Write-Gt8Results {
     "합계 {0}건, 기대와 다름 {1}건" -f ([object[]]$all).Length, ([object[]]$bad).Length
 }
 
+# 실행기 끝에서 부른다. 판정 결과(SQL·HTTP·값 판정 객체) 중 기대와 다른 건이 하나라도 있으면 종료 코드 1,
+# 판정 결과가 하나도 없으면 2, 모두 통과면 0 으로 스크립트를 끝낸다.
+# (8-9 수정: 이전 실행기는 FAIL 이 있어도 종료 코드 0 이었다. 정리 단계 뒤에 부른다.)
+function Exit-Gt8Results {
+    # 인자: 판정 결과 묶음 여러 개(배열·List). 예: Exit-Gt8Results $sqlChecks $checks
+    $all = @(foreach ($set in $args) { foreach ($r in $set) { if ($null -ne $r -and $r.PSObject.Properties.Name -contains 'Pass') { $r } } })
+    $bad = @(foreach ($r in $all) { if (-not $r.Pass) { $r } })
+    if ($all.Count -eq 0) { '판정 결과 0건: 종료 코드 2'; exit 2 }
+    if ($bad.Count -gt 0) { "판정 {0}건 중 기대와 다름 {1}건({2}): 종료 코드 1" -f $all.Count, $bad.Count, (($bad | ForEach-Object { $_.Id }) -join ','); exit 1 }
+    "판정 {0}건 모두 통과: 종료 코드 0" -f $all.Count; exit 0
+}
 # HTTP 호출. 상태 코드와 JSON 본문만 돌려준다(헤더·키는 남기지 않음).
 function Invoke-Gt8Http {
     param(
