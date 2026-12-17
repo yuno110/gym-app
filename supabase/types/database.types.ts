@@ -5,13 +5,38 @@ export type Database = {
   
   "api": {
           Tables: {
-            [_ in never]: never
+            "app_versions": {
+                  Row: {
+                    "created_at": string,"latest_build": number,"minimum_build": number,"platform": string,"store_url": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"latest_build": number,"minimum_build": number,"platform": string,"store_url": string,"updated_at": string
+                  }
+                  Update: {
+                    "created_at"?: string,"latest_build"?: number,"minimum_build"?: number,"platform"?: string,"store_url"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "get_command_result":
+{ Args: { "center_id": string,"input": Json,"operation": string,"request_id": string }; Returns: Json
+                           },
+"is_registered":
+{ Args: { "phone": string }; Returns: Json
+                           },
+"signup_status":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"update_profile":
+{ Args: { "birth_date": string,"gender": string,"name": string,"request_id": string }; Returns: Json
+                           }
           }
           Enums: {
             [_ in never]: never
