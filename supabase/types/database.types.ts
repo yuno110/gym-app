@@ -25,7 +25,10 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "get_command_result":
+            "complete_signup":
+{ Args: { "birth_date": string,"gender": string,"name": string,"request_id": string,"term_ids": (string)[] }; Returns: Json
+                           },
+"get_command_result":
 { Args: { "center_id": string,"input": Json,"operation": string,"request_id": string }; Returns: Json
                            },
 "is_registered":
