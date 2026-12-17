@@ -21,7 +21,7 @@
 | 4 | 최근 인증 허용 시간은 토큰 amr에서 해당 방식의 timestamp부터 DB 현재 시각까지의 경과로 판정한다(iat를 쓰지 않는다). 가입 완료는 `otp` 10분, 탈퇴 접수는 `password` 5분이다. 8-7 초안을 그대로 확정했다 | [실행 기록](evidence/2026-12-17-privileges-auth.md) 4.10 |
 | 5 | 판정 래퍼는 불리언만 반환한다. 확정 번호 원값은 complete_signup 소유자만 EXECUTE하는 별도 래퍼 하나로만 반환한다. 번호 동기화 트리거는 계정 advisory 잠금 대기에 짧은 `lock_timeout`을 두어, 시간을 넘기면 번호 변경을 실패시키고 사용자가 재시도한다. **값은 2초로 확정했다(2026-12-17, 8-8 측정 뒤).** 넘으면 Auth가 번호 변경을 HTTP 500 `unexpected_failure`로 실패시키고 롤백하며(번호·회원 표 불변), 앱은 이 응답을 재시도 안내로 처리한다. 대기하는 동안 같은 사용자의 다른 Auth 요청도 함께 늦어지므로 이 값은 그 지연의 상한이기도 하다 | 4.2-5, 4.2-6, [8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.2·9절 결정 1 |
 | 6 | `auth.users` 행 잠금 규칙은 ③ 자체 advisory 잠금(계정 단위)과 잠금 뒤 재확인 직렬화로 대체한다. 앱은 Auth 행을 잠그지 않는다 | [3.3](#lock-order), 4.1 |
-| 7 | **R-FK는 8-8에서 사실로 확인됐다**(배포 역할은 auth.users FK를 직접 만들거나 추가할 수 없고 `postgres`도 그 권한을 넘겨줄 수 없음). **대체안 1로 확정했다(2026-12-17).** `postgres` 소유 자체 계정 표([04의 31](04-table-specification.md#s31))만 auth.users FK를 갖고 01·04는 이 표를 참조하며, 06:44의 표 소유자 원칙에는 이 한 표만 예외로 둔다. 8-8에서 함께 시험한 "생성 후 소유자 변경"과 대체안 2·3은 택하지 않았다. **복원 방식은 (나)로 정했다.** 평소에는 `postgres`의 배포 역할 구성원 INHERIT를 FALSE로 두어 06:46을 유지한다. 복원 작업 때만 스키마와 배포 역할의 스키마 권한을 먼저 만들고 INHERIT를 TRUE로 켠 뒤 복원하며, 원본과 소유자·FK·인덱스·ACL·행 수를 대조한 다음 INHERIT를 FALSE로 되돌리고 `pg_auth_members`로 확인한다. **이 복원 작업 동안에는 06:46이 일시적으로 완화된다.** 켜고 끄는 순서는 8-9에서 시험한다([06 백업 복원](06-security.md#restore)) | [3.3](#lock-order) "R-FK가 맞을 때", 4.2-4, [8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.3(R01~R08, 덤프·복원 X1~X8)·8절 6·9절 결정 2 |
+| 7 | **R-FK는 8-8에서 사실로 확인됐다**(배포 역할은 auth.users FK를 직접 만들거나 추가할 수 없고 `postgres`도 그 권한을 넘겨줄 수 없음). **대체안 1로 확정했다(2026-12-17).** `postgres` 소유 자체 계정 표([04의 31](04-table-specification.md#s31))만 auth.users FK를 갖고 01·04는 이 표를 참조하며, 06:44의 표 소유자 원칙에는 이 한 표만 예외로 둔다. 8-8에서 함께 시험한 "생성 후 소유자 변경"과 대체안 2·3은 택하지 않았다. **복원 방식은 (나)로 정했다.** 평소에는 `postgres`의 배포 역할 구성원 INHERIT를 FALSE로 두어 06:46을 유지한다. 복원 작업 때만 스키마와 배포 역할의 스키마 권한을 먼저 만들고 INHERIT를 TRUE로 켠 뒤 복원하며, 원본과 소유자·FK·인덱스·ACL·행 수를 대조한 다음 INHERIT를 FALSE로 되돌리고 `pg_auth_members`로 확인한다. **이 복원 작업 동안에는 06:46이 일시적으로 완화된다.** 켜고 끄는 순서는 8-9에서 시험했다(2026-12-17). 순서는 맞았고, 함수 소유자 역할의 private CREATE·INHERIT 임시 부여, auth 표 트리거 재설치와 정기 대조, 복원 대상 역할의 SET 임시 TRUE를 더해야 원본과 같게 복원됐다(완화 범위가 그 역할들과 SET까지 넓어짐, [8-9 기록](evidence/2026-12-17-first-migration.md) 5절, [06 백업 복원](06-security.md#restore)). 31의 auth.users FK 삭제 동작은 8-9에서 ON DELETE CASCADE로 정했다(01·04가 참조하는 동안 Auth 삭제는 여전히 실패, [04의 31](04-table-specification.md#s31)) | [3.3](#lock-order) "R-FK가 맞을 때", 4.2-4, [8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.3(R01~R08, 덤프·복원 X1~X8)·8절 6·9절 결정 2 |
 
 <a id="after-cloud-compare"></a>
 
@@ -29,10 +29,19 @@
 
 8-8 확인 항목 1~9의 결과는 [8-8 기록](evidence/2026-12-17-cloud-compare.md) 4절에 있다. 래퍼 판정, auth USAGE 부여 무효, 트리거 설치, 세션 미러(로그인·로그아웃·비밀번호 변경·계정 삭제·초기 적재·실패 응답), 잠금 전제와 교착 0건, 최소 권한 소유자의 `pg_advisory_xact_lock`, 관리 표시 미러(`raw_app_meta_data`)가 양쪽에서 통과했다. 미입증은 Auth 자체 세션 정리, 비밀번호 찾기 경로, MFA 요소가 있는 계정의 래퍼 판정, Edge 전용 연결이다(같은 기록 7절). 같은 기록 9절의 결정 1·2는 위 결정 5·7에 넣었고, 나머지 결정은 다음과 같다.
 
-- 클라우드 문자 재요청 간격(9절 결정 3): 문서 기준 60초로 맞춘다. 개발 클라우드 실측은 5초였다. 적용은 문자 업체 연결 전까지 하며, 적용 방법은 8-9 이후 확인한다([01 9장](../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
-- 클라우드 Data API 노출 스키마(결정 4): 8-9에서 api 스키마를 만든 **직후** 노출 스키마를 api만으로 바꾼다. api가 없을 때 바꾸면 REST가 503 `PGRST002`가 되므로 순서를 지킨다.
-- public 기본 권한 차이(결정 5): 그대로 두고, 8-9 마이그레이션의 기본 권한 회수 SQL을 로컬과 클라우드에서 실행해 결과를 대조한다.
+- 클라우드 문자 재요청 간격(9절 결정 3): 문서 기준 60초로 맞춘다. 개발 클라우드 실측은 5초였다. 적용은 문자 업체 연결 전까지 한다. 8-9에서 확인한 적용 방법: 대시보드 Rate Limits에는 SMS 사용자별 재요청 간격 칸이 없고, Management API의 Auth 설정 갱신이나 `config push`(`auth.sms.max_frequency`)로만 적용할 수 있다. 둘 다 액세스 토큰이 필요하고 `config push`는 다른 설정도 함께 바꿀 수 있다. 아직 적용하지 않았고 적용에는 오케스트레이터 확인이 필요하다([8-9 기록](evidence/2026-12-17-first-migration.md) 6절, [01 9장](../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
+- 클라우드 Data API 노출 스키마(결정 4): 8-9에서 api 스키마를 만든 **직후** 노출 스키마를 api만으로 바꿨다(2026-12-17, REST 406 `PGRST106`, [8-9 기록](evidence/2026-12-17-first-migration.md) 6절). api가 없을 때 바꾸면 REST가 503 `PGRST002`가 되므로 새 프로젝트도 이 순서를 지킨다.
+- public 기본 권한 차이(결정 5): 그대로 두고, 같은 회수 SQL을 로컬과 클라우드에서 실행해 대조했다. 우리 객체는 같음 118, 다름 3은 이 public 기본 권한 차이 그대로다(2026-12-17, [8-9 기록](evidence/2026-12-17-first-migration.md) 7절).
 - 노출된 클라우드 비밀값(결정 6): DB 비밀번호와 secret 키는 지금 교체하지 않는다. 실데이터 투입 전(베타·운영 준비 전) 교체를 다시 권고하는 확인 항목을 [8단계](../plan/stages/08-backend.md#auth-constraint-follow-up)에 남긴다.
+
+<a id="after-first-migration"></a>
+
+**8-9 첫 마이그레이션 반영**(2026-12-17)
+
+- 아래 조사 보고 [4.4절](#next-steps)의 "8-9 첫 마이그레이션" 목록 1~5는 모두 첫 마이그레이션(`supabase/migrations/20261217035041_first_migration_role_base.sql`)에 들어갔다. 1 래퍼 다섯 개, 2 29·30·트리거 다섯 개·초기 적재·정기 대조 `private.reconcile_auth_mirrors`, 3 advisory 이름 공간·키 규약, 4 대체안 1의 31과 01(04의 FK는 08 여정 작업 4에서 04를 만들 때), 5 번호 동기화 트리거 설치 절차다. 결과와 근거는 [8-9 실행 기록](evidence/2026-12-17-first-migration.md)에 있다. 4.4의 원문은 조사 보고 보존 대상이라 고치지 않았다.
+- 예시 이름 `core.*`는 쓰지 않았다. `core`는 업무 함수 전용이라(04 공통 규칙) 29~31은 `private.auth_session_mirror`·`private.auth_admin_flag_mirror`·`private.accounts`로 정했다. 역할·함수·트리거·정책 이름은 [06 역할 표](06-security.md#roles)와 [06 내부 실행 목록](06-security.md#calls)에 있다.
+- **SET 옵션(사용자 결정 2026-12-17): 배포할 때만 SET TRUE.** `postgres`의 `gym_*` 구성원은 평소 INHERIT·SET 모두 FALSE이고, 마이그레이션 거래 안에서 `SET ROLE` 구간 동안만 SET을 켰다 끈다(켜기 → 작업 → 끄기). 복원 동안은 INHERIT와 함께 복원 대상 역할만 켠다. 처음 판의 상시 SET TRUE는 채택하지 않았다. 06:46은 그대로 두고 예외를 배포 거래 안의 SET 일시 허용과 복원 작업 동안의 INHERIT·SET 일시 완화로 적었다([06 배포 기준 3](06-security.md#rows), [배포 거래의 SET](06-security.md#deploy-set), [로컬 준비의 작성 규칙](local-setup.md#migration-rules)).
+- 남은 확인은 [8단계 8-9 이후 확인 항목](../plan/stages/08-backend.md#auth-constraint-follow-up)에 있다.
 
 ## 조사 보고 머리말
 

@@ -50,23 +50,29 @@
 
 대부분 양쪽에서 통과했다. 미입증은 Auth 자체 세션 정리, 비밀번호 찾기 경로, MFA 요소가 있는 계정의 래퍼 판정, Edge 전용 연결이다(실행 기록 7절).
 
-**8-9 첫 마이그레이션**의 역할·권한 기반에 다음을 넣는다.
+**8-9 첫 마이그레이션**(완료 2026-12-17, [실행 기록](../../backend/evidence/2026-12-17-first-migration.md))의 역할·권한 기반에 다음을 넣었다. 1~9를 모두 실제 객체로 로컬과 개발 클라우드에서 시험했다(로컬·클라우드 각 121건 기대와 같음). 범위는 A안으로, 역할·스키마·29~31·01과 번호 동기화까지 만들고 04·05·02·03·28과 업무 함수는 위 여정 작업 2~4에서 만든다. 확정한 이름과 권한은 [06 역할 표](../../backend/06-security.md#roles), 사용자 결정(배포 때만 SET TRUE)은 [06 배포 거래의 SET](../../backend/06-security.md#deploy-set)에 반영했다.
 
 1. `private` auth 읽기 래퍼. 소유자 `postgres`, `search_path=''`, PUBLIC EXECUTE 회수, 지정 경로 소유자에게만 EXECUTE. 판정 래퍼는 불리언만, 확정 번호 원값은 complete_signup 소유자 전용 래퍼만 반환
 2. 세션 미러 표와 미러 트리거 세 개(설치자 `postgres`, 실행 소유자 최소 권한), 같은 거래 안의 초기 적재, 정기 대조 작업. 관리 표시 미러 표와 auth.users AFTER INSERT·AFTER UPDATE 트리거도 같은 원칙
 3. advisory 잠금 이름 공간 상수와 키 생성 규약
-4. 01·04의 FK: 대체안 1. `postgres` 소유 [31 자체 계정 표](../../backend/04-table-specification.md#s31)만 auth.users FK를 갖고 01·04는 31을 참조한다. 31의 auth.users FK 삭제 동작, 행 생성·삭제 경로와 경로별 소유자 권한·정책을 확정한다
-5. 번호 동기화 트리거 설치 절차(`postgres`가 설치하고 실행 소유자가 설치자에게 EXECUTE 부여)와 `lock_timeout` 2초. 초과 시 번호 변경이 HTTP 500 `unexpected_failure`로 실패·롤백되는지 다시 확인한다
-6. 미러 트리거 DELETE의 SELECT 권한·RLS 정책 실측: 29·30 각 실행 소유자에게 삭제 조건 열 SELECT와 INSERT WITH CHECK·DELETE USING·SELECT USING 정책을 준 상태와 뺀 상태에서 트리거 삭제가 실제 행을 지우는지(0행·권한 오류 여부) 확인하고 정책 이름·SQL을 확정
-7. 백업 복원 순서 시험: `postgres`의 배포 역할 구성원 INHERIT를 평소 FALSE로 두고, 복원 때 스키마·스키마 권한 선생성 → INHERIT TRUE → 복원 → 원본과 소유자·FK·인덱스·ACL·행 수 대조 → INHERIT FALSE → `pg_auth_members` 확인을 로컬과 개발 클라우드에서 시험한다([06 백업 복원](../../backend/06-security.md#restore))
-8. 클라우드 Data API 노출 스키마: api 스키마를 만든 직후 개발 클라우드 설정을 api만으로 바꾼다. api 없이 먼저 바꾸면 REST가 503 `PGRST002`가 된다
-9. 기본 권한 회수 대조: 같은 회수 SQL을 로컬과 개발 클라우드에서 실행하고 결과 ACL·기본 ACL을 대조한다(public 기본 권한 차이는 그대로 둠)
+4. 01·04의 FK: 대체안 1. `postgres` 소유 [31 자체 계정 표](../../backend/04-table-specification.md#s31)만 auth.users FK를 갖고 01·04는 31을 참조한다. 31의 auth.users FK 삭제 동작, 행 생성·삭제 경로와 경로별 소유자 권한·정책을 확정한다. 결과: ON DELETE CASCADE, 생성은 가입 소유자만, 삭제는 FK 연쇄뿐. 01은 만들었고 04는 작업 4에서 만든다
+5. 번호 동기화 트리거 설치 절차(`postgres`가 설치하고 실행 소유자가 설치자에게 EXECUTE 부여)와 `lock_timeout` 2초. 초과 시 번호 변경이 HTTP 500 `unexpected_failure`로 실패·롤백되는지 다시 확인한다. 결과: 로컬·클라우드 모두 약 2초 뒤 500, 번호·01 불변
+6. 미러 트리거 DELETE의 SELECT 권한·RLS 정책 실측: 29·30 각 실행 소유자에게 삭제 조건 열 SELECT와 INSERT WITH CHECK·DELETE USING·SELECT USING 정책을 준 상태와 뺀 상태에서 트리거 삭제가 실제 행을 지우는지(0행·권한 오류 여부) 확인하고 정책 이름·SQL을 확정. 결과: 정책 하나라도 빠지면 오류 없이 0행이라 회귀 시험에 넣음
+7. 백업 복원 순서 시험: `postgres`의 배포 역할 구성원 INHERIT를 평소 FALSE로 두고, 복원 때 스키마·스키마 권한 선생성 → INHERIT TRUE → 복원 → 원본과 소유자·FK·인덱스·ACL·행 수 대조 → INHERIT FALSE → `pg_auth_members` 확인을 로컬과 개발 클라우드에서 시험한다([06 백업 복원](../../backend/06-security.md#restore)). 결과: 순서는 맞고, 함수 소유자 역할의 private CREATE·INHERIT 임시 부여, auth 트리거 재설치와 정기 대조, 복원 대상 역할의 SET 임시 TRUE를 더해 원본과 같게 복원됨
+8. 클라우드 Data API 노출 스키마: api 스키마를 만든 직후 개발 클라우드 설정을 api만으로 바꾼다. api 없이 먼저 바꾸면 REST가 503 `PGRST002`가 된다. 결과: 바꿈(406 `PGRST106`)
+9. 기본 권한 회수 대조: 같은 회수 SQL을 로컬과 개발 클라우드에서 실행하고 결과 ACL·기본 ACL을 대조한다(public 기본 권한 차이는 그대로 둠). 결과: 우리 객체 차이 0
 
 **8-9 이후 확인 항목**
 
-- 개발 클라우드의 문자 재요청 간격을 60초로 맞추는 방법(Management API·`config push` 등)을 확인하고 문자 업체 연결 전까지 적용한다([01 9장](../../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
+- 개발 클라우드의 문자 재요청 간격 60초 적용. 8-9에서 방법을 확인했다. 대시보드 Rate Limits에는 SMS 사용자별 재요청 간격 칸이 없어 Management API의 Auth 설정 갱신이나 `config push`(`auth.sms.max_frequency`)로만 적용할 수 있고, 둘 다 액세스 토큰이 필요하며 `config push`는 다른 설정도 함께 바꿀 수 있다([8-9 실행 기록](../../backend/evidence/2026-12-17-first-migration.md) 6절). 문자 업체 연결 전까지 오케스트레이터 확인 뒤 적용한다([01 9장](../../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
 - 로컬 config.jsonc·클라우드 OTP 유효 시간 180초 적용과 확인(2026-12-17 결정, 재요청 간격 60초와 분리). 로컬 CLI 3.6.0은 `GOTRUE_SMS_OTP_EXP`를 6000초 상수로 넘겨 config의 `otp_expiry`가 반영되지 않았다([8-7 실행 기록](../../backend/evidence/2026-12-17-privileges-auth.md) 4.6). 개발 클라우드는 8-8 대시보드 값 60초다([8-8 실행 기록](../../backend/evidence/2026-12-17-cloud-compare.md) 2.1, [01 9장](../../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
 - 8-8 중 노출된 개발 클라우드 비밀값(DB 비밀번호·secret 키)은 지금 교체하지 않기로 했다. 실데이터 투입 전(베타·운영 준비 전)에 교체를 다시 권고하고 결정을 받는다.
+- SET을 평소 FALSE로 바꾼 판의 백업 복원 시험은 로컬에서만 했다(14/14). 개발 클라우드 복원 시험은 처음 판(SET 상시 TRUE)으로만 통과해 SET 수정 판은 미입증이다. 클라우드에서 문서 절차만 쓴 복원도 시험하지 않았다([06 백업 복원](../../backend/06-security.md#restore)).
+- 04→31 FK는 01과 같은 방식이지만 04가 아직 없어 시험하지 않았다. 작업 4에서 04를 만들 때 RESTRICT와 Auth 삭제 거절(`500 23503`)을 다시 확인하고, 04 부여 경로 소유자에게 31의 INSERT·SELECT 권한과 정책을 더한다([04의 31](../../backend/04-table-specification.md#s31)).
+- 정기 대조 `private.reconcile_auth_mirrors`의 pg_cron 일정은 예약 작업을 구현할 때 등록한다.
+- MFA 요소가 있는 계정의 래퍼 판정, Auth 자체 세션 정리·비밀번호 찾기 경로의 미러 반영은 8-8과 같이 미입증이다(시험 번호 MFA 등록이 꺼져 있음).
+- private 진입점을 만들어 anon·authenticated에 private USAGE가 생기면, 29~31이 표 권한 없음·FORCE RLS로 계속 막히는지 회귀 시험한다.
+- 탈퇴 amr 확인 래퍼의 EXECUTE는 탈퇴 판정을 Edge가 할지 정한 뒤 준다. 가입 완료의 최근 인증은 토큰 amr로 하고 `private.auth_session_amr_within`을 함께 쓸지는 작업 3에서 정한다.
 
 ## T01 증거를 쌓는 시점
 
