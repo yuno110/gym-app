@@ -323,6 +323,8 @@ function inboxItem(o) {
     : '<li><button type="button" class="item"' + (o.go ? ' data-go="' + o.go + '"' : "") + '><span class="grow"><span class="bold">등록 승인</span><br>가상센터 등록이 승인됐어요.<br><span class="muted num">' + T("1월 10일 10:00") + '</span><br>' + mark + '</span>' + ICON.right + '</button></li>') + '</ul>';
 }
 const CLOSE_NONE = { label: "닫기", href: "flow-4-center.html?s=none" };
+/* 흐름 4 승인 대기 카드 상태의 종(점 없음, global_unread=false)으로 연 빈 내역은 닫으면 승인 대기 카드로 돌아간다(2026-12-17 결정 #3) */
+const CLOSE_PENDING = { label: "닫기", href: "flow-4-center.html?s=none-pending" };
 const CLOSE_HOME = { label: "닫기", href: "flow-5-home.html?s=first-home" };
 /* 승인 알림을 읽은 뒤 닫으면 종 점이 없는 흐름 5 read-home으로(global_unread=false, 2026-12-17 결정 #3) */
 const CLOSE_HOME_READ = { label: "닫기", href: "flow-5-home.html?s=read-home" };
@@ -373,10 +375,17 @@ const FLOW = {
     { id: "inbox-empty", group: "알림 내역(센터 없음)", name: "빈 성공 → 갱신",
       api: "28 → [] (screen-flows.md:198)", cases: ["T18"],
       refs: ["screen-flows.md:198 빈 성공은 \"최근 알림이 없어요\"와 갱신"],
+      note: "흐름 4 none·loading·error의 종(점 없음, global_unread=false)으로 연다. 닫으면 흐름 4 none으로 간다.",
       render: function () { return { title: "알림 내역", close: CLOSE_NONE, body: empty("bellbig", "최근 알림이 없어요", "", btn("갱신", { kind: "secondary", block: false, go: "inbox-loading" })) }; } },
+    { id: "inbox-empty-pending", group: "알림 내역(센터 없음)", name: "승인 대기 중 빈 성공 → 갱신",
+      api: "09 → requests=[J,pending], global_unread=false (startup-api-matrix.md:112) · 28 → [] (screen-flows.md:198)", cases: ["T18"],
+      refs: ["screen-flows.md:198 빈 성공은 \"최근 알림이 없어요\"와 갱신", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
+      note: "흐름 4 승인 대기 카드 상태(none-pending 등)의 종으로 연다. 점이 없으므로 미읽음 없는 내역이다. 닫으면 흐름 4 none-pending으로 간다.",
+      render: function () { return { title: "알림 내역", close: CLOSE_PENDING, body: empty("bellbig", "최근 알림이 없어요", "", btn("갱신", { kind: "secondary", block: false, go: "inbox-loading" })) }; } },
     { id: "inbox-error", group: "알림 내역(센터 없음)", name: "오류 → 재조회",
       api: "28 실패 → 재조회 (screen-flows.md:198)", cases: ["T30"],
       refs: ["screen-flows.md:198 실패는 재조회", "02 APP-02"],
+      note: "흐름 4 offline의 종(점 없음)으로 연다. 연결이 없어 28을 불러오지 못한 상태이며 빈 성공으로 바꾸지 않는다.",
       render: function () { return { title: "알림 내역", close: CLOSE_NONE, body: empty("cloudoff", T("알림을 불러오지 못했어요"), T("연결을 확인한 뒤 다시 시도해 주세요."), btn("다시 시도", { kind: "secondary", block: false, go: "inbox-loading" })) }; } },
     { id: "inbox-center", group: "알림 내역(센터 있음)", name: "28(C) · 선택 센터 일반 + 전역 등록 결과",
       api: "28(C) → registration (startup-api-matrix.md:71·76 활성 C 지정은 해당 일반 내역도 포함)", cases: ["T18"],

@@ -316,8 +316,13 @@ const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html"
    가상 정보: startup-api-matrix.md 90-91줄(가상센터·시험로 1·문의 예시·09:00~18:00·시험용, status none), 112-113줄(pending·rejected, 거절 때 global_unread true).
    한빛센터는 screen-flows.md 333줄의 비교용 가상 센터 이름이다(검색 목록 이름순 예시). */
 const C = { name: "가상센터", addr: "시험로 1", phone: "문의 예시", hours: "09:00~18:00", desc: "시험용" };
-const BELL = { href: "flow-6-alerts.html?s=inbox" };
-function noCenter(r) { r.bar = "nocenter"; r.bellNav = BELL; return r; }
+/* 종 이동은 종 점(global_unread, 센터 없음이라 has_unread 없음)과 맞춘다(2026-12-17 결정 #3).
+   점 없음 → 미읽음 없는 내역: 신청 없음은 inbox-empty, 승인 대기 카드는 inbox-empty-pending(닫으면 none-pending), 오프라인은 28 조회 실패 inbox-error.
+   점 있음(none-rejected)의 미읽음은 거절 알림인데 가상 정보가 없어 범위 밖이므로 누르면 바뀌지 않는다(bellNav: null). */
+const BELL_EMPTY = { href: "flow-6-alerts.html?s=inbox-empty" };
+const BELL_EMPTY_PENDING = { href: "flow-6-alerts.html?s=inbox-empty-pending" };
+const BELL_OFFLINE = { href: "flow-6-alerts.html?s=inbox-error" };
+function noCenter(r) { r.bar = "nocenter"; r.bellNav = r.bellNav === undefined ? BELL_EMPTY : r.bellNav; return r; }
 function chipPending() { return '<span class="chip">승인 대기 중</span>'; }
 function chipRejected() { return '<span class="chip warn"><span aria-hidden="true">✕</span> 거절됨</span>'; }
 function searchField(v) {
@@ -378,12 +383,12 @@ const FLOW = {
     { id: "none", group: "센터 없음", name: "등록 0곳 · 신청 없음",
       api: "09() → active=[],requests=[],globalUnread=false · 탭 없이 설정·알림 28(null)·검색 05 (startup-api-matrix.md:56)", cases: ["T28"],
       refs: ["screen-flows.md:151 설정과 종은 유지하고 하단 탭은 숨김, 그림과 \"등록된 센터가 없어요. 다니는 센터를 찾아 등록해 보세요\", 검색 버튼", "02 CTR-01"],
-      note: "뒤로는 앱 이탈(이전 센터로 돌아가지 않음). 승인 전 13·17·26 금지. 설정(톱니바퀴)은 이번 범위 밖이라 누르지 않는다.",
+      note: "뒤로는 앱 이탈(이전 센터로 돌아가지 않음). 승인 전 13·17·26 금지. 종은 점이 없어(global_unread=false) 흐름 6 빈 내역 inbox-empty로 간다. 설정(톱니바퀴)은 이번 범위 밖이라 누르지 않는다.",
       render: function () { return noCenter({ title: "등록된 센터가 없어요", body: noneBody(), foot: btn("센터 검색", { go: "search-loading" }) }); } },
     { id: "offline", group: "센터 없음", name: "연결 끊김(오프라인)",
       api: "모든 행 공통: 오프라인 변경 미전송 (startup-api-matrix.md:9)", cases: ["T30"],
       refs: ["screen-flows.md:171 오프라인 안내와 다시 시도"],
-      render: function () { return noCenter({ title: "등록된 센터가 없어요", body: noneBody({ top: notice("warn", T("인터넷에 연결되어 있지 않아요"), T("연결한 뒤 다시 시도해 주세요.")), card: requestCard("pending", { offline: true }) }), foot: btn("다시 시도", { go: "loading" }) }); } },
+      render: function () { return noCenter({ bellNav: BELL_OFFLINE, title: "등록된 센터가 없어요", body: noneBody({ top: notice("warn", T("인터넷에 연결되어 있지 않아요"), T("연결한 뒤 다시 시도해 주세요.")), card: requestCard("pending", { offline: true }) }), foot: btn("다시 시도", { go: "loading" }) }); } },
     { id: "search-loading", group: "센터 검색", name: "05 조회 중",
       next: [["전체 목록", "search"], ["전체가 빔", "search-all-empty"], ["오류", "search-error"]],
       api: "검색 CTR-02~04·09 (startup-api-matrix.md:58) 05(null) 조회 중", cases: ["T02"],
@@ -508,30 +513,30 @@ const FLOW = {
       next: [["당겨서 갱신", "pull-refresh"], ["신청 취소", "cancel-dialog"]],
       api: "승인 대기 CTR-05~06·08 (startup-api-matrix.md:67) 09.requests → J,pending · 승인 대기 카드·검색 유지", cases: ["T02", "T24"],
       refs: ["screen-flows.md:139-140 신청 pending → 관리자 승인 대기 카드, 당김·복귀·알림으로 09", "screen-flows.md:151 카드가 있어도 검색 가능", "02 CTR-08"],
-      note: "06 반복·승인 전 해당 C 업무 금지.",
-      render: function () { return noCenter({ title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } },
+      note: "06 반복·승인 전 해당 C 업무 금지. 종은 점이 없어(global_unread=false) 흐름 6 빈 내역 inbox-empty-pending으로 가고 닫으면 이 상태로 돌아온다.",
+      render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } },
     { id: "pull-refresh", group: "신청 카드", name: "당겨서 갱신(09·28) · 기존 정보와 갱신 표시",
       next: [["09 pending 유지", "none-pending"], ["09 rejected", "none-rejected"], ["09 active → 흐름 5 첫 승인", "flow-5-home.html?s=first-home-loading"]],
       api: "당김·복귀 09·28 (startup-api-matrix.md:67), 첫 승인 09 → active=[C,…] (69)", cases: ["T02", "T28"],
       refs: ["screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께", "screen-flows.md:158 당겨서 갱신·앱 복귀·승인 알림에서 09 확인"],
-      render: function () { return noCenter({ title: "등록된 센터가 없어요", body: refreshing(T("새로 확인하는 중")) + noneBody({ card: requestCard("pending") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } },
+      render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: refreshing(T("새로 확인하는 중")) + noneBody({ card: requestCard("pending") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } },
     { id: "cancel-dialog", group: "신청 카드", name: "신청 취소 확인창(07)",
       api: "취소 확인 시 07(C,J,R3) (startup-api-matrix.md:67)", cases: ["T02", "T24"],
       refs: ["screen-flows.md:156 대기는 확인창을 거쳐 신청 취소 07(2026-12-17 결정)", "02 CTR-08 취소하면 관리자의 신청 목록에서 사라진다", "design-system.md 7절 확인창·위험 버튼"],
       note: "돌아가기에 초점. Esc·뒤로는 돌아가기와 같다.",
-      render: function () { return noCenter({ title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending") }),
+      render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending") }),
         dialog: { title: T(C.name + " 신청을 취소할까요?"), body: '<p>' + T("취소하면 관리자의 신청 목록에서 사라져요.") + '</p>', buttons: btn("돌아가기", { kind: "secondary", go: "none-pending", esc: true }) + btn("신청 취소", { kind: "danger", go: "cancel-busy" }) } }); } },
     { id: "cancel-busy", group: "신청 카드", name: "신청 취소 처리 중(07 → 일반 변경 복구)",
       next: [["07 DONE → 09 갱신", "none"], ["취소보다 승인이 먼저 → 흐름 5", "flow-5-home.html?s=first-home-loading"]],
       api: "07·08은 독립 R로 접수, 일반 변경 복구, 확정 후 09 (startup-api-matrix.md:74)", cases: ["T02", "T24"],
       refs: ["screen-flows.md:156 07·08은 일반 변경 복구를 거쳐 확정 후 09 갱신, 취소보다 승인이 앞서면 등록 상태 반영", "07-api-specification.md:479 T02"],
-      render: function () { return noCenter({ title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending", { busy: true }) }) }); } },
+      render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending", { busy: true }) }) }); } },
     { id: "none-rejected", group: "신청 카드", name: "센터 없음 + 거절됨 카드",
       next: [["지우기 08 → 09", "none"], ["다시 신청", "detail-rejected"]],
       api: "거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected · 거절됨·28, 삭제 08(C,J,R4) 또는 05→W→새 06", cases: ["T25"],
       refs: ["screen-flows.md:142-144 거절됨 카드 → 재신청 또는 08 삭제", "screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정), 새 신청 성공 전 기존 거절을 임의 제거하지 않는다", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면, 센터가 없어도 표시(2026-12-17 결정)", "startup-api-matrix.md:113 global_unread true"],
-      note: "active가 0곳일 때만 센터 없음에 카드를 둔다(있으면 센터 관리 카드, 범위 밖). 종의 점은 global_unread=true라 센터 없이도 표시한다. 지우기는 확인창 없이 바로 08을 보낸다.",
-      render: function () { return noCenter({ unread: true, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("rejected") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } }
+      note: "active가 0곳일 때만 센터 없음에 카드를 둔다(있으면 센터 관리 카드, 범위 밖). 종의 점은 global_unread=true라 센터 없이도 표시한다. 미읽음은 거절 알림인데 거절 알림 가상 데이터·문구가 startup-api-matrix.md(112-115줄에는 승인 알림만)에 없어 범위 밖이므로 종을 눌러도 바뀌지 않는다(흐름 5 read-home-center-unread와 같은 처리, 후속: 임시 문구 확정 작업에서 거절 알림 문구와 함께 추가). 지우기는 확인창 없이 바로 08을 보낸다.",
+      render: function () { return noCenter({ unread: true, bellNav: null, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("rejected") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } }
   ]
 };
 
