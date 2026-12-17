@@ -34,6 +34,15 @@ export type Database = {
 "is_registered":
 { Args: { "phone": string }; Returns: Json
                            },
+"list_join_requests":
+{ Args: { "center_id": string }; Returns: Json
+                           },
+"list_my_centers":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"search_centers":
+{ Args: { "query": string }; Returns: Json
+                           },
 "signup_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
