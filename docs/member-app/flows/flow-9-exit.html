@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>흐름 9 · 로그아웃·서비스 탈퇴 · 회원 앱 P0 흐름 시안</title>
+<!-- 9단계 P0 흐름 시안(범위 밖이던 P0 11행). 외부 파일·네트워크 없이 이 파일 하나로 열린다. 사용법과 검토 기록은 README.md. -->
+<style>
+/* ===== tokens.css 시작 =====
+   회원 앱 디자인 시스템(docs/member-app/design-system.md, 아티팩트 버전 1797471138-6642) 값 그대로.
+   화면 규칙은 역할 이름만 쓴다. 대표색은 청록 brand-teal(2026-12-17 확정).
+   크기 단위: 1pt = CSS 1px(design-system.md 9절). 글자 크기는 rem이라 큰 글자(200%)에서 함께 커진다. */
+html {
+  /* 2절 색 역할 · 라이트 */
+  --bg: #F4F5F7;
+  --surface: #FFFFFF;
+  --text: #1B1D21;
+  --muted: #555B66;
+  --warn: #B3261E;
+  --disabled: #8C929B;
+  --focus: #0B57D0;
+  --accent: #0B6E69;          /* brand-teal */
+  --accent-pressed: #085752;  /* brand-teal-pressed */
+  --accent-soft: #E0F1EF;     /* brand-teal-soft */
+  --on-accent: #FFFFFF;       /* on-brand-teal */
+  --line: #D5D9DF;
+  --warn-soft: #FBEDEC;
+  --on-warn: #FFFFFF;
+  --warn-pressed: #8F1E18;
+  --disabled-bg: #E4E6EA;
+  --disabled-text: #5E646D;
+  --scrim: rgba(17, 19, 22, 0.48);
+  --success: #1E7B34;
+  --mark-reserved: #1F5FBF;
+  /* 6절 그림자(라이트만) */
+  --shadow-sheet: 0 -4px 16px rgba(17, 19, 22, 0.12);
+  --shadow-dialog: 0 8px 24px rgba(17, 19, 22, 0.18);
+  --shadow-toast: 0 4px 12px rgba(17, 19, 22, 0.20);
+  /* 5절 서체 단계(크기 / 줄 높이). 1rem = 16pt, 큰 글자에서 루트가 32px */
+  --num-22: 1.375rem;  --num-22-lh: 1.75rem;
+  --title-20: 1.25rem; --title-20-lh: 1.75rem;
+  --heading-18: 1.125rem; --heading-18-lh: 1.625rem;
+  --button-17: 1.0625rem; --button-17-lh: 1.5rem;
+  --body-16: 1rem; --body-16-lh: 1.5rem;
+  --label-14: 0.875rem; --label-14-lh: 1.25rem;
+  --small-14: 0.875rem; --small-14-lh: 1.25rem;
+  --caption-12: 0.75rem; --caption-12-lh: 1rem;
+  --caption-12-tab-max: 16px;   /* 하단 탭 라벨 상한 ×1.33 */
+  /* 6절 간격 */
+  --space-2: 2px; --space-4: 4px; --space-8: 8px; --space-10: 10px; --space-12: 12px;
+  --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px;
+  /* 6절 모서리 */
+  --radius-6: 6px; --radius-8: 8px; --radius-10: 10px; --radius-12: 12px;
+  --radius-16: 16px; --radius-18: 18px; --radius-full: 999px;
+  /* 6절 크기·터치 영역 */
+  --touch-min: 44px;
+  --button-height: 52px;
+  --dialog-button-height: 48px;
+  --bar-height: 56px;
+  --icon: 24px;
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --border-control: 2px;
+  --border-hairline: 1px;
+  --reason-bar: 4px;
+  --sheet-top: 84px;
+  --field-min: 48px;  /* 7절 입력 필드 칸 최소 높이 */
+  font-size: 16px;
+}
+html[data-eff-theme="dark"] {
+  /* 2절 색 역할 · 다크 */
+  --bg: #121417;
+  --surface: #1E2125;
+  --text: #ECEDEF;
+  --muted: #AEB4BC;
+  --warn: #F2B8B5;
+  --disabled: #6B717A;
+  --focus: #8AB4F8;
+  --accent: #5CCFC4;
+  --accent-pressed: #45B0A6;
+  --accent-soft: #1B3431;
+  --on-accent: #0B1F1D;
+  --line: #373B42;
+  --warn-soft: #3A2423;
+  --on-warn: #14181D;
+  --warn-pressed: #E39A96;
+  --disabled-bg: #2A2D32;
+  --disabled-text: #A3A9B1;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --success: #7FD28F;
+  --mark-reserved: #8AB4F8;
+  /* 다크는 그림자 없음(가림막으로 구분) */
+  --shadow-sheet: none;
+  --shadow-dialog: none;
+  --shadow-toast: none;
+}
+/* 5절 큰 글자(200%) */
+html[data-text="large"] { font-size: 32px; }
+/* ===== tokens.css 끝 ===== */
+
+/* ===== 흐름 시안 공통 부품 시작 ===== */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  background: #DADDE2; color: #1B1D21; font-size: 14px;
+}
+html[data-eff-theme="dark"] body { background: #08090A; color: #ECEDEF; }
+button, input { font: inherit; color: inherit; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ----- 조작판(휴대폰 틀 밖, 크기 고정 px) ----- */
+.stage { display: flex; gap: 24px; align-items: flex-start; padding: 24px; }
+.panel { width: 340px; font-size: 14px; line-height: 1.45; flex: none; }
+.panel h1 { font-size: 18px; margin: 0 0 4px; }
+.panel h2 { font-size: 15px; margin: 12px 0 4px; }
+.panel p { margin: 0 0 8px; }
+.panel fieldset { border: 1px solid #9AA0A8; border-radius: 8px; margin: 0 0 10px; padding: 6px 10px 8px; }
+.panel legend { font-weight: 700; padding: 0 4px; }
+.panel label { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
+.panel select { width: 100%; min-height: 32px; font: inherit; }
+.panel nav { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; }
+.panel nav a { color: inherit; }
+.panel nav a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.panel button { min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #9AA0A8; background: transparent; cursor: pointer; }
+.panel .meta { font-size: 13px; }
+.panel .meta dt { font-weight: 700; margin-top: 6px; }
+.panel .meta dd { margin: 0 0 0 0; }
+.panel ul { margin: 0; padding-left: 18px; }
+.panel .nexts button { margin: 2px 0; }
+html[data-shot="1"] .panel { display: none; }
+html[data-shot="1"] .stage { padding: 0; }
+html[data-shot="1"] body { background: var(--bg); }
+html[data-shot="1"] .phone { border: 0; border-radius: 0; box-shadow: none; }
+/* 임시 문구(점선, 원문에 없는 시안 글) 표시. 조작판에서 끌 수 있다 */
+html[data-tmp="1"] .tmp { text-decoration: underline dotted var(--muted) 2px; text-underline-offset: 3px; }
+
+/* ----- 휴대폰 틀 390×844 ----- */
+.phone {
+  position: relative; flex: none; width: 390px; height: 844px; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  border: 1px solid #7D838C; border-radius: 36px; box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  display: flex; flex-direction: column;
+  font-size: var(--body-16); line-height: var(--body-16-lh);
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.phone :focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); border-radius: var(--radius-6); }
+.safe-top { height: 28px; flex: none; background: var(--surface); }
+.safe-bottom { height: 16px; flex: none; background: var(--surface); }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-16) var(--space-16) var(--space-24); }
+.content > * + * { margin-top: var(--space-12); }
+.foot { flex: none; padding: var(--space-12) var(--space-16) var(--space-16); border-top: var(--border-hairline) solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: var(--space-8); }
+/* 큰 글자: 화면 하단 고정 버튼은 고정하지 않고 본문 뒤에 두어 함께 세로 스크롤한다. 바텀시트 하단 버튼은 고정(design-system.md 5절 큰 글자 규칙, 2026-12-17 결정) */
+html[data-text="large"] .screen { overflow-y: auto; overflow-x: hidden; }
+html[data-text="large"] .screen > .content { flex: none; overflow: visible; }
+.titlerow { display: flex; align-items: flex-start; gap: var(--space-8); }
+.titlerow .screen-title { flex: 1; min-width: 0; padding-top: 8px; }
+.screen-title { font-size: var(--title-20); line-height: var(--title-20-lh); font-weight: 700; margin: 0; }
+.step { color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; margin: 0; }
+.h2 { font-size: var(--heading-18); line-height: var(--heading-18-lh); font-weight: 700; margin: 0; }
+.muted { color: var(--muted); }
+.bold { font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; }
+.big-num { font-size: var(--num-22); line-height: var(--num-22-lh); font-weight: 700; font-variant-numeric: tabular-nums; }
+p { margin: 0; }
+
+/* 고정 상단 바(홈·센터 없음) */
+.appbar { flex: none; display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-8); min-height: var(--bar-height); background: var(--surface); border-bottom: var(--border-hairline) solid var(--line); }
+.appbar .center-btn { display: inline-flex; align-items: center; gap: var(--space-4); min-height: var(--touch-min); min-width: var(--touch-min); padding: 0 var(--space-8); border: 0; background: transparent; font-weight: 700; font-size: var(--heading-18); line-height: var(--heading-18-lh); cursor: pointer; margin-right: auto; border-radius: var(--radius-8); text-align: left; }
+.appbar .brand { margin-right: auto; padding: 0 var(--space-8); font-weight: 700; font-size: var(--heading-18); line-height: var(--heading-18-lh); }
+.icon-btn { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--touch-min); height: var(--touch-min); border: 0; background: transparent; border-radius: var(--radius-full); cursor: pointer; color: var(--text); padding: 0; }
+.icon-btn svg, .center-btn svg, .tab svg { width: var(--icon); height: var(--icon); flex: none; }
+.unread-dot { position: absolute; top: 9px; right: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); border: 2px solid var(--surface); }
+
+/* 하단 탭(라벨 상한 16px) */
+.tabbar { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: var(--border-hairline) solid var(--line); }
+.tab { min-height: var(--bar-height); border: 0; background: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: min(var(--caption-12), var(--caption-12-tab-max)); line-height: 1.2; color: var(--muted); padding: 0 2px; }
+.tab[aria-current="page"] { color: var(--text); font-weight: 700; }
+.tab[aria-current="page"]::after { content: ""; display: block; width: 24px; height: 3px; border-radius: 2px; background: var(--accent); }
+
+/* 버튼 */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); min-height: var(--button-height); min-width: var(--touch-min); padding: var(--space-4) var(--space-16); border-radius: var(--radius-12); border: var(--border-control) solid var(--accent); font-size: var(--button-17); line-height: var(--button-17-lh); font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; }
+.btn.block { width: 100%; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.primary:active { background: var(--accent-pressed); border-color: var(--accent-pressed); }
+.btn.secondary { background: transparent; color: var(--text); }
+.btn.secondary:active { background: var(--accent-soft); }
+.btn.danger { background: var(--warn); border-color: var(--warn); color: var(--on-warn); }
+.btn.danger:active { background: var(--warn-pressed); border-color: var(--warn-pressed); }
+.btn[aria-disabled="true"] { background: var(--disabled-bg); border-color: var(--disabled); color: var(--disabled-text); cursor: not-allowed; }
+.btn[aria-busy="true"] { cursor: progress; }
+.spin { display: inline-block; flex: none; width: 1em; height: 1em; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; border-right-color: currentColor; } }
+html[data-shot="1"] .spin { animation: none; }
+.reason { color: var(--muted); }
+.textbtn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-min); min-width: var(--touch-min); padding: 0 var(--space-8); border: 0; background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; border-radius: var(--radius-8); }
+.textbtn[aria-disabled="true"] { color: var(--disabled-text); text-decoration: none; cursor: not-allowed; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-4) var(--space-8); }
+
+/* 입력 필드(7절 TextField) */
+.field { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.field > label, .field > .flabel { font-weight: 700; }
+.input-wrap { display: flex; align-items: stretch; gap: var(--space-8); }
+.input { flex: 1; min-width: 0; min-height: var(--field-min); padding: var(--space-12) var(--space-16); border-radius: var(--radius-12); border: var(--border-control) solid var(--muted); background: var(--surface); color: var(--text); font-size: var(--body-16); line-height: var(--body-16-lh); }
+.input::placeholder { color: var(--muted); }
+.input:focus { outline: none; border: var(--focus-width) solid var(--focus); padding: calc(var(--space-12) - 1px) calc(var(--space-16) - 1px); }
+.field.error .input { border-color: var(--warn); }
+.input[disabled] { background: var(--disabled-bg); border-color: var(--disabled); color: var(--disabled-text); }
+.help { font-size: var(--small-14); line-height: var(--small-14-lh); color: var(--muted); }
+.err { font-size: var(--small-14); line-height: var(--small-14-lh); color: var(--warn); font-weight: 700; }
+.pick { flex: none; min-height: var(--field-min); min-width: var(--touch-min); padding: 0 var(--space-12); border-radius: var(--radius-12); border: var(--border-control) solid var(--accent); background: transparent; color: var(--text); font-weight: 700; cursor: pointer; }
+.pick[aria-disabled="true"] { background: var(--disabled-bg); border-color: var(--disabled); color: var(--disabled-text); cursor: not-allowed; }
+html[data-text="large"] .input-wrap { flex-direction: column; }
+.choice { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.choice label { flex: 1 1 120px; display: flex; align-items: center; gap: var(--space-12); min-height: var(--touch-min); padding: var(--space-10) var(--space-12); border: var(--border-control) solid var(--line); border-radius: var(--radius-12); background: var(--surface); cursor: pointer; }
+.choice label.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.choice input, .check input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--accent); }
+
+/* 비밀번호 항목별 검사(색 없이 ✓·✕와 글) */
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-8); font-size: var(--small-14); line-height: var(--small-14-lh); }
+html[data-text="large"] .checklist { grid-template-columns: 1fr; }
+.checklist li.ok { color: var(--text); }
+.checklist li.ok .mk { color: var(--success); font-weight: 700; }
+.checklist li.no { color: var(--warn); font-weight: 700; }
+
+/* 동의 행 */
+.check { display: flex; align-items: center; gap: var(--space-12); min-height: var(--touch-min); padding: var(--space-10) var(--space-12); border-radius: var(--radius-12); border: var(--border-control) solid var(--line); background: var(--surface); cursor: pointer; flex: 1; min-width: 0; }
+.check.on { border-color: var(--accent); background: var(--accent-soft); }
+.check.all { font-weight: 700; }
+.check[aria-disabled="true"] { background: var(--disabled-bg); border-color: var(--disabled); color: var(--disabled-text); cursor: not-allowed; }
+.consent-row { display: flex; align-items: stretch; gap: var(--space-8); }
+html[data-text="large"] .consent-row { flex-direction: column; }
+.consent-row .pick { align-self: stretch; }
+
+/* 경고·안내 상자(7절 Notice) */
+.notice { border: var(--border-control) solid var(--text); background: var(--surface); border-radius: var(--radius-12); padding: var(--space-12); }
+.notice .nt { font-weight: 700; display: block; }
+.notice .nd { display: block; margin-top: var(--space-4); }
+.notice.warn { border-color: var(--warn); background: var(--warn-soft); }
+.notice.ok .sym { color: var(--success); }
+
+/* 카드·목록 */
+.card { background: var(--surface); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-12); padding: var(--space-12) var(--space-16); }
+.card > * + * { margin-top: var(--space-8); }
+.list { display: flex; flex-direction: column; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.item { display: flex; align-items: center; gap: var(--space-12); width: 100%; min-height: var(--touch-min); padding: var(--space-12) var(--space-16); background: var(--surface); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-12); text-align: left; cursor: pointer; color: var(--text); }
+.item .grow { flex: 1; min-width: 0; }
+.item .chev { flex: none; width: var(--icon); height: var(--icon); color: var(--muted); }
+.chip { display: inline-flex; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-10); border-radius: var(--radius-full); border: var(--border-hairline) solid var(--accent); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; white-space: nowrap; }
+.chip.warn { border-color: var(--warn); color: var(--warn); }
+.chip.off { border-color: var(--disabled); color: var(--disabled-text); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: var(--space-8) var(--space-12); margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 700; }
+html[data-text="large"] .kv { grid-template-columns: 1fr; gap: 0; }
+html[data-text="large"] .kv dd { margin-bottom: var(--space-8); }
+.empty { text-align: center; color: var(--muted); padding: var(--space-32) 0; }
+.empty svg { width: 48px; height: 48px; display: block; margin: 0 auto var(--space-8); color: var(--muted); }
+.empty .et { color: var(--text); font-weight: 700; }
+.loading { display: flex; align-items: center; justify-content: center; gap: var(--space-8); color: var(--muted); padding: var(--space-32) 0; }
+.loading .spin { width: 1.5em; height: 1.5em; color: var(--accent); }
+.refreshing { display: flex; align-items: center; gap: var(--space-8); color: var(--muted); font-size: var(--small-14); }
+.logo { font-size: var(--num-22); line-height: var(--num-22-lh); font-weight: 700; color: var(--accent); text-align: center; padding: var(--space-24) 0 var(--space-8); }
+.otp { letter-spacing: 0.3em; font-variant-numeric: tabular-nums; font-size: var(--num-22); line-height: var(--num-22-lh); text-align: center; }
+.timer { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); font-variant-numeric: tabular-nums; }
+.searchbar { display: flex; gap: var(--space-8); align-items: stretch; }
+.searchbar .field { flex: 1; }
+.searchbar .input { min-width: 0; width: 100%; }
+.doc-box { background: var(--surface); border: var(--border-hairline) dashed var(--muted); border-radius: var(--radius-12); padding: var(--space-16); color: var(--muted); }
+.unread-mark { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--warn); font-weight: 700; font-size: var(--label-14); line-height: var(--label-14-lh); }
+.unread-mark::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.read-mark { color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.menu { position: absolute; left: var(--space-8); right: var(--space-8); top: calc(28px + var(--bar-height)); z-index: 6; background: var(--surface); border-radius: var(--radius-12); box-shadow: var(--shadow-dialog); border: var(--border-hairline) solid var(--line); padding: var(--space-8); max-height: 70%; overflow-y: auto; }
+.menu h2 { padding: var(--space-8); }
+.menu .item { border: 0; border-radius: var(--radius-10); }
+.menu .item[aria-current="true"] { background: var(--accent-soft); font-weight: 700; }
+.os-dialog { position: absolute; left: 32px; right: 32px; top: 50%; transform: translateY(-50%); z-index: 8; background: var(--surface); border-radius: 14px; padding: var(--space-20); box-shadow: var(--shadow-dialog); border: var(--border-hairline) solid var(--line); }
+.os-dialog .osnote { font-size: var(--small-14); line-height: var(--small-14-lh); color: var(--muted); }
+
+/* 바텀시트(7절 BottomSheet) */
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 5; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: var(--sheet-top); z-index: 6; background: var(--surface); border-radius: var(--radius-18) var(--radius-18) 0 0; display: flex; flex-direction: column; box-shadow: var(--shadow-sheet); }
+.sheet-head { flex: none; display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-16) var(--space-8) 0 var(--space-16); position: relative; }
+.sheet-head .h2 { flex: 1; min-width: 0; padding-top: 8px; font-size: var(--title-20); line-height: var(--title-20-lh); }
+.handle { position: absolute; left: 50%; top: 6px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--disabled); }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-12) var(--space-16) var(--space-24); }
+.sheet-body > * + * { margin-top: var(--space-12); }
+
+/* 확인창(7절 ConfirmDialog) */
+.dialog { position: absolute; left: var(--space-24); right: var(--space-24); top: 50%; transform: translateY(-50%); z-index: 8; background: var(--surface); border-radius: var(--radius-16); padding: var(--space-20); box-shadow: var(--shadow-dialog); max-height: calc(100% - 48px); overflow-y: auto; }
+.dialog .h2 { margin-bottom: var(--space-8); }
+.dialog ul { margin: 0; padding-left: 1.2em; }
+.dialog .dbtns { display: flex; gap: var(--space-8); margin-top: var(--space-16); }
+.dialog .dbtns .btn { flex: 1; min-height: var(--dialog-button-height); }
+html[data-text="large"] .dialog .dbtns { flex-direction: column; }
+.dialog-scrim { z-index: 7; }
+
+/* 결과 알림(토스트) */
+.toast { position: absolute; left: var(--space-16); right: var(--space-16); bottom: calc(16px + var(--bar-height) + var(--space-12)); z-index: 9; background: var(--text); color: var(--bg); border-radius: var(--radius-12); padding: var(--space-12) var(--space-16); font-weight: 700; box-shadow: var(--shadow-toast); }
+/* ===== 흐름 시안 공통 부품 끝 ===== */
+
+/* ===== 흐름 시안 확장 부품 시작 ===== */
+/* 흐름 7~12(범위 밖이던 P0 11행)에서 더한 부품. 기존 토큰(색 역할·간격·모서리·크기)만 쓴다. 흐름 7~12에만 있고 여섯 파일이 같다.
+   디자인 시스템(design-system.md 7절) 반영은 따로 한다(README 8절). */
+/* 스위치 행: 행 전체가 스위치 하나. 켬·끔을 글로도 보인다(색 없이 읽기) */
+.switchrow { display: flex; align-items: center; gap: var(--space-12); min-height: var(--touch-min); padding: var(--space-10) var(--space-12); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-12); background: var(--surface); cursor: pointer; }
+.switchrow .grow { flex: 1; min-width: 0; }
+.switchrow.all { font-weight: 700; border: var(--border-control) solid var(--line); }
+.switchrow .swstate { flex: none; font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; color: var(--muted); min-width: 2em; text-align: right; }
+.sw { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0; border-radius: var(--radius-full); border: var(--border-control) solid var(--muted); background: var(--disabled-bg); cursor: pointer; }
+.sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); }
+.sw:checked { background: var(--accent); border-color: var(--accent); }
+.sw:checked::after { left: 24px; background: var(--on-accent); }
+.sw:disabled { border-color: var(--disabled); background: var(--disabled-bg); cursor: not-allowed; }
+.sw:disabled::after { background: var(--disabled); }
+.switchrow[aria-disabled="true"] { background: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed; }
+.switchrow[aria-busy="true"] { cursor: progress; }
+.switchrow .spin { color: var(--muted); }
+/* 단일 선택 목록: 행마다 라디오 하나, 세로로 쌓는다 */
+.choice.stack label { flex: 1 1 100%; }
+/* 달력 날짜 선택(바텀시트 안). 날짜 칸 44pt 이상 */
+.cal-head { display: flex; align-items: center; gap: var(--space-4); }
+.cal-head .h2 { flex: 1; min-width: 0; font-size: var(--heading-18); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(var(--touch-min), 1fr)); gap: 2px; }
+.cal .wd { text-align: center; font-size: min(var(--caption-12), 20px); line-height: 20px; color: var(--muted); padding: var(--space-4) 0; }
+.cal .day { min-height: var(--touch-min); min-width: var(--touch-min); border: 0; border-radius: var(--radius-full); background: transparent; font-variant-numeric: tabular-nums; font-weight: 700; cursor: pointer; color: var(--text); padding: 0; }
+.cal .day.today { box-shadow: inset 0 0 0 2px var(--text); }
+.cal .day.sel { background: var(--accent); color: var(--on-accent); }
+.cal .day.inrange { background: var(--accent-soft); }
+.cal .day[aria-disabled="true"] { color: var(--disabled-text); font-weight: 400; text-decoration: line-through; cursor: not-allowed; }
+.cal .pad { min-height: var(--touch-min); }
+/* 수강권 카드(가로 카드 한 장씩, 이전·다음 버튼으로 넘김) */
+.passcard { display: block; width: 100%; text-align: left; background: var(--surface); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-12); padding: var(--space-16); cursor: pointer; color: var(--text); }
+.passcard > * + * { margin-top: var(--space-8); }
+.passcard .pc-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.passcard .pc-name { font-weight: 700; flex: 1 1 auto; min-width: 0; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.pager .pos { color: var(--muted); font-variant-numeric: tabular-nums; }
+.icon-btn[aria-disabled="true"] { color: var(--disabled-text); cursor: not-allowed; }
+/* 결과 요약 상자(디자인 시스템 7절 “예약하면” 상자와 같은 모양) */
+.summary { border: var(--border-control) solid var(--accent); background: var(--surface); border-radius: var(--radius-12); padding: var(--space-12) var(--space-16) var(--space-16); }
+.summary > * + * { margin-top: var(--space-8); }
+/* 누를 수 없는 목록 행(사용 내역·지난 기록·연결 끊기 영향 일정) */
+.row { display: flex; align-items: flex-start; gap: var(--space-12); min-height: var(--touch-min); padding: var(--space-12) var(--space-16); background: var(--surface); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-12); }
+.row .grow { flex: 1; min-width: 0; }
+.row .delta { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+html[data-text="large"] .row { flex-direction: column; gap: var(--space-4); }
+/* 순서 바꾸기 행: 이름과 위·아래 이동 버튼 */
+.reorder { display: flex; align-items: center; gap: var(--space-8); min-height: var(--touch-min); padding: var(--space-4) var(--space-8) var(--space-4) var(--space-16); background: var(--surface); border: var(--border-control) solid var(--line); border-radius: var(--radius-12); }
+.reorder .grow { flex: 1; min-width: 0; font-weight: 700; }
+.reorder.moved { border-color: var(--accent); background: var(--accent-soft); }
+/* 센터 관리 카드: 기본 정보와 오른쪽 연결 끊기 */
+.ccard { display: flex; align-items: flex-start; gap: var(--space-12); }
+.ccard .grow { flex: 1; min-width: 0; }
+.ccard .grow > * + * { margin-top: var(--space-4); }
+html[data-text="large"] .ccard { flex-direction: column; }
+/* 항목 목록(탈퇴 상세·확인창 영향) */
+.bullets { margin: 0; padding-left: 1.2em; }
+.bullets li + li { margin-top: var(--space-8); }
+.dialog .bullets li + li { margin-top: var(--space-4); }
+.slots { list-style: none; margin: var(--space-4) 0 0; padding: 0; color: var(--muted); }
+.slots li { font-variant-numeric: tabular-nums; }
+/* 프로필 머리(마이페이지) */
+.profile { display: flex; align-items: center; gap: var(--space-12); }
+.profile .grow { flex: 1; min-width: 0; }
+html[data-text="large"] .profile { flex-direction: column; align-items: stretch; }
+.att-present { color: var(--success); font-weight: 700; }
+.att-absent { color: var(--warn); font-weight: 700; }
+.att-unchecked { color: var(--mark-reserved); font-weight: 700; }
+.doc-body { white-space: pre-line; }
+/* ===== 흐름 시안 확장 부품 끝 ===== */
+
+</style>
+</head>
+<body>
+<div class="stage">
+<aside class="panel" id="panel" aria-label="시안 조작판"></aside>
+<div class="phone" id="phone"></div>
+</div>
+<script>
+const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"]];
+/* ===== 흐름 시안 확장 스크립트 시작 ===== */
+/* 흐름 7~12 공용 도우미와 가상 정보(흐름 7~12에만 있고 여섯 파일이 같다). 공통 스크립트의 btn·notice·item 등은 렌더링 때 부른다.
+   가상 정보: 오늘은 서버 한국 날짜 2027-01-10(일)·17:00(startup-api-matrix.md 90줄 today와 같은 날). 가상센터는 첫 승인 뒤 수강권 두 개를 발급한 상태,
+   한빛센터는 두 번째 등록 센터(screen-flows.md 333줄 비교용 이름). 값과 가상 응답은 docs/member-app/copy.md 7절. */
+const XICON = {
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
+  dn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>'
+};
+/* 같은 파일 안 상태는 data-go, 다른 흐름 파일은 data-href */
+function L(file, id) { return file === FLOW.id + ".html" ? { go: id } : { href: file + "?s=" + id }; }
+function xIconBtn(icon, name, o) {
+  if (o && o.disabled) return '<button type="button" class="icon-btn" aria-label="' + esc(name) + '" aria-disabled="true">' + XICON[icon] + '</button>';
+  return '<button type="button" class="icon-btn" aria-label="' + esc(name) + '"' + nav(o) + '>' + XICON[icon] + '</button>';
+}
+/* 스위치 행: on, go(바꾼 뒤 상태), disabled(사유 글 id), busy, all(전체 스위치), sub(보조 글) */
+function sw(label, o) {
+  o = o || {};
+  const id = uid("s");
+  const off = o.disabled || o.busy;
+  return '<label class="switchrow' + (o.all ? " all" : "") + '" for="' + id + '"' + (o.disabled ? ' aria-disabled="true"' : "") + (o.busy ? ' aria-busy="true"' : "") + '>' +
+    '<span class="grow">' + label + (o.sub ? '<br><span class="muted">' + o.sub + '</span>' : "") + '</span>' +
+    (o.busy ? '<span class="spin" aria-hidden="true"></span><span class="sr">처리 중</span>' : "") +
+    '<span class="swstate" aria-hidden="true">' + (o.on ? "켬" : "끔") + '</span>' +
+    '<input type="checkbox" role="switch" class="sw" id="' + id + '"' + (o.on ? " checked" : "") + (off ? " disabled" : "") +
+    (o.disabled ? ' aria-describedby="' + o.disabled + '"' : "") + (!off && o.go ? ' data-go="' + o.go + '"' : "") + '></label>';
+}
+/* 단일 선택 목록(화면 테마). 고르면 그 상태로 가고 시안 테마도 바뀐다(아래 클릭 처리) */
+function themeChoice(cur) {
+  const opts = [["system", "시스템 설정 따름"], ["light", "라이트"], ["dark", "다크"]];
+  return '<div class="choice stack" role="radiogroup" aria-label="화면 테마">' + opts.map(function (t) {
+    const id = uid("o");
+    return '<label class="' + (t[0] === cur ? "on" : "") + '" for="' + id + '" data-go="theme-' + t[0] + '" data-theme-pick="' + t[0] + '"><input type="radio" name="theme-pick" id="' + id + '"' + (t[0] === cur ? " checked" : "") + '>' + t[1] + '</label>';
+  }).join("") + '</div>';
+}
+/* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
+document.addEventListener("click", function (e) {
+  const t = e.target.closest ? e.target.closest("#phone [data-theme-pick]") : null;
+  if (!t) return;
+  const v = t.dataset.themePick;
+  setTimeout(function () {
+    App.set({ theme: v, s: document.getElementById("phone").dataset.state });
+    Array.prototype.forEach.call(document.querySelectorAll('#panel input[name="theme"]'), function (el) { el.checked = el.value === v; });
+  }, 0);
+}, true);
+/* 달력(2027년 1월, 1일은 금요일). day(d) → { off: true } | { sel: true } | { inrange: true } | {} 와 go */
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+function cal(title, day) {
+  let h = '<div class="cal-head"><h3 class="h2">' + title + '</h3>' + xIconBtn("prev", "이전 달", { disabled: true }) + xIconBtn("next", "다음 달", {}) + '</div>' +
+    '<div class="cal" role="group" aria-label="' + esc(title) + '">' + WD.map(function (w) { return '<span class="wd" aria-hidden="true">' + w + '</span>'; }).join("");
+  for (let i = 0; i < 5; i++) h += '<span class="pad" aria-hidden="true"></span>';
+  for (let d = 1; d <= 31; d++) {
+    const s = day(d) || {};
+    const wd = WD[(d + 4) % 7];
+    const name = "1월 " + d + "일 (" + wd + ")" + (d === 10 ? ", 오늘" : "") + (s.off ? ", 고를 수 없음" : "");
+    const cls = "day" + (d === 10 ? " today" : "") + (s.sel ? " sel" : "") + (s.inrange ? " inrange" : "");
+    if (s.off) h += '<button type="button" class="' + cls + '" aria-label="' + esc(name) + '" aria-disabled="true">' + d + '</button>';
+    else h += '<button type="button" class="' + cls + '" aria-label="' + esc(name) + '"' + (s.sel ? ' aria-pressed="true"' : "") + nav(s.go ? { go: s.go } : null) + '>' + d + '</button>';
+  }
+  return h + '</div>';
+}
+/* 수강권 카드 한 장(PASS-01·07): 이름·상태·남은 횟수·기간 */
+function passCard(p, o) {
+  return '<button type="button" class="passcard"' + nav(o) + '><span class="pc-top"><span class="pc-name">' + p.name + '</span><span class="chip">' + p.status + '</span></span>' +
+    '<span class="muted" style="display:block">남은 횟수</span><span class="big-num" style="display:block">' + p.left + '</span>' +
+    '<span class="muted num" style="display:block">' + p.period + '</span></button>';
+}
+function pager(pos, prev, next) {
+  return '<div class="pager">' + xIconBtn("prev", "이전 수강권", prev ? prev : { disabled: true }) + '<span class="pos">' + pos + '</span>' + xIconBtn("next", "다음 수강권", next ? next : { disabled: true }) + '</div>';
+}
+function summary(head, pairs, tail) { return '<div class="summary"><p class="bold">' + head + '</p>' + kv(pairs) + (tail ? '<p class="muted">' + tail + '</p>' : "") + '</div>'; }
+function rows(list, label) {
+  return '<ul class="list"' + (label ? ' aria-label="' + esc(label) + '"' : "") + '>' + list.map(function (x) {
+    return '<li class="row"><span class="grow">' + x[0] + '</span>' + (x[1] ? '<span class="delta">' + x[1] + '</span>' : "") + '</li>';
+  }).join("") + '</ul>';
+}
+function bullets(list) { return '<ul class="bullets">' + list.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ul>'; }
+/* 고정 상단 바와 네 탭(흐름 7~12의 가상센터 홈). 가상센터에 읽지 않은 일반 알림 두 건(공지 등록·새 수강권, 흐름 11)이 있어 종에 점(has_unread=true) */
+function xhome(r, tab) {
+  r.bar = "app"; r.center = "가상센터"; r.unread = true; r.tab = tab;
+  r.bellNav = L("flow-11-notices.html", "inbox-notice");
+  r.gearNav = L("flow-7-settings.html", "set-home");
+  r.tabNav = { pass: L("flow-10-passes.html", "pass-tab"), notice: L("flow-11-notices.html", "notice-loading"), my: L("flow-12-my.html", "my-loading") };
+  return r;
+}
+/* 설정 목록(02 3.5 메뉴 순서). o.offline이면 로그아웃·탈퇴를 막고 사유를 보인다 */
+function settingsList(o) {
+  o = o || {};
+  const f7 = "flow-7-settings.html", f8 = "flow-8-centers.html", f9 = "flow-9-exit.html";
+  const exitRows = o.offline
+    ? '<li><p class="reason" id="off-r">' + "연결되면 로그아웃할 수 있어요" + '</p><button type="button" class="item" aria-disabled="true" aria-describedby="off-r"><span class="grow"><span class="bold">로그아웃</span></span>' + ICON.right + '</button></li>' +
+      '<li><button type="button" class="item" aria-disabled="true" aria-describedby="off-r2"><span class="grow"><span class="bold">서비스 탈퇴</span></span>' + ICON.right + '</button><p class="reason" id="off-r2">' + "연결되면 탈퇴할 수 있어요" + '</p></li>'
+    : item("로그아웃", "", L(f9, "logout-dialog")) + item("서비스 탈퇴", "", L(f9, "wd-detail"));
+  return '<ul class="list" aria-label="설정 메뉴">' + item("로그인 정보", "", L(f7, "account-loading")) + item("알림", "", L(f7, "noti-loading")) + item("화면", "", L(f7, "theme-system")) +
+    item("센터 관리", "", L(f8, o.none ? "mgmt-none" : "mgmt-loading")) + item("앱 정보", "", L(f7, "app-info-loading")) + exitRows + '</ul>';
+}
+const SETTINGS_CLOSE = { label: "닫기", href: "flow-10-passes.html?s=pass-tab" };
+/* 처리 중·확인 중에 막아 둔 버튼(사유는 확인창 본문의 진행 표시가 알린다) */
+function disBtn(label, kind) { return '<button type="button" class="btn ' + kind + '" aria-disabled="true">' + label + '</button>'; }
+/* 하위 화면 닫기(뒤로) */
+function back(to) { return { icon: "back", label: "뒤로", go: to.go, href: to.href }; }
+/* ===== 흐름 시안 확장 스크립트 끝 ===== */
+/* ===== 흐름 정의 시작 ===== */
+/* 흐름 9 · 설정 > 로그아웃(SET-15)과 서비스 탈퇴(SET-16·17).
+   로그아웃: 확인 → 이번 폰 S만 종료(32 결과 확정 → E1 → 33 → E3 → E4) → 로그인 화면(흐름 1 login). 오프라인이면 시작하지 않는다(07-api-specification.md:155, 02-requirements.md:845).
+   탈퇴: 탈퇴 상세(02 4.11) → 비밀번호 A3 → 교체 확인 → 34 접수 → E5(PENDING/DONE). DONE만 완료. 비밀번호 확인 뒤 5분이 지나면 REAUTH_REQUIRED(01-tech-stack.md:465).
+   가상 정보: 지금 번호 010-0000-0001(흐름 7과 같음). */
+const BACK_SET9 = back({ href: "flow-7-settings.html?s=set-home" });
+function wdItems() {
+  return bullets([
+    "모든 폰에서 로그인이 끝나요.",
+    "알림 내역과 앱 설정, 승인 대기 중인 센터 신청이 지워져요.",
+    "취소 마감 전인 예약과 대기는 취소되고 횟수가 복구돼요.",
+    "취소 마감이 지난 예약은 남아요. 수업에 오지 않으면 결석으로 기록돼요.",
+    "남은 수강권은 센터에 보관되지만 탈퇴한 동안에는 쓸 수 없어요. 기간과 홀딩은 그대로 흘러요.",
+    "환불은 센터에 문의해 주세요.",
+    "센터에는 회원 기록과 이용 기록이 남아요.",
+    "다시 가입해도 예전 기록은 센터가 확인한 뒤에 이어져요."
+  ]);
+}
+function wdPw(o) {
+  o = o || {};
+  return (o.top || "") + '<p>' + "탈퇴하려면 지금 비밀번호를 입력해 주세요." + '</p>' + field({ label: "비밀번호", type: "password", value: o.empty ? "" : "Abcd1234!", pw: !o.lock, disabled: o.lock, error: o.error || null });
+}
+const FLOW = {
+  id: "flow-9-exit",
+  title: "흐름 9 · 로그아웃·서비스 탈퇴",
+  start: "logout-dialog",
+  states: [
+    { id: "logout-dialog", group: "로그아웃", name: "로그아웃 확인창(K14)",
+      api: "호출 없음(확인 전) (p0-rest-api-check.md 10행)", cases: ["T28"],
+      refs: ["02 SET-15(02-requirements.md:277) 팝업에서 확인하면 로그아웃되고 로그인 화면으로", "screen-flows.md:230 취소하면 설정, 온라인 확인 시 이번 폰의 세션만 종료", "copy.md K14(원문 \"로그아웃 하시겠습니까\"를 해요체로, 결정 A로 copy.md가 기준)"],
+      note: "로그아웃은 다시 로그인하면 되는 동작이라 주 버튼이다(위험 버튼 아님). 돌아가기는 설정 목록으로.",
+      render: function () { return { title: "설정", close: SETTINGS_CLOSE, body: settingsList(),
+        dialog: { title: "로그아웃할까요?", body: '<p>' + "이 폰에서만 로그아웃돼요. 다른 폰은 그대로예요." + '</p>', buttons: btn("돌아가기", { kind: "secondary", block: false, href: "flow-7-settings.html?s=set-home", esc: true }) + btn("로그아웃", { block: false, go: "logout-ending" }) } }; } },
+    { id: "logout-offline", group: "로그아웃", name: "오프라인 → 로그아웃·탈퇴 막음",
+      api: "보내지 않음(오프라인에서는 종료를 시작하지 않음) (p0-rest-api-check.md 10행)", cases: ["T28"],
+      refs: ["02-requirements.md:845 로그아웃은 온라인에서만", "07-api-specification.md:155 오프라인에서는 시작하지 않는다", "screen-flows.md:171 종료를 보내거나 연결 회복 때 자동 제출하지 않는다"],
+      render: function () { return { title: "설정", close: SETTINGS_CLOSE, body: notice("warn", "인터넷에 연결되어 있지 않아요", "연결되면 다시 시도해 주세요.") + settingsList({ offline: true }) }; } },
+    { id: "logout-ending", group: "로그아웃", name: "이번 폰 로그아웃 진행(32 확정 → E1 → 33 → E3 → E4)",
+      next: [["E4 absent=true → 로그인", "flow-1-start.html?s=login"], ["중단 뒤 재시작", "flow-1-start.html?s=ending-resume"]],
+      api: "32 결과 확정 → E1 → 33(V) → E3 → E4 absent=true (p0-rest-api-check.md 10행)", cases: ["T28"],
+      refs: ["screen-flows.md:230·231 종료 의사 저장 후 업무·푸시·자동등록 중지, E1 → 33 → E3 → E4", "07-api-specification.md:146~152 E1~E4", "02-requirements.md:845 한 폰에서 로그아웃해도 다른 폰은 유지"],
+      note: "종료 중에는 재등록·재전송을 막고 화면을 닫을 수 없다. 앱이 중단되면 다음 시작 때 흐름 1 ending-resume에서 이어서 정리한다.",
+      render: function () { return { title: "로그아웃하고 있어요", body: refreshing("이 폰의 로그인을 정리하는 중") + '<p class="muted">' + "끝나면 로그인 화면으로 이동해요." + '</p>' }; } },
+
+    { id: "wd-detail", group: "서비스 탈퇴", name: "탈퇴 상세(K16) · 계속 이용하기·탈퇴",
+      api: "호출 없음(안내) (p0-rest-api-check.md 11행)", cases: ["T17"],
+      refs: ["02 SET-16(02-requirements.md:278) 탈퇴 상세 화면에서 안내하고 계속 이용하기와 탈퇴 중 고른다", "02 4.11(02-requirements.md:713~737) 탈퇴하면, 센터에는 이용 기록이 남는다·다시 가입해도 센터가 확인한 뒤 이어진다", "screen-flows.md:233 미정 보관 기간은 약속하지 않는다", "copy.md K16"],
+      note: "일정 영향은 일반 설명이다(07에 탈퇴 미리보기 호출이 없고 screen-flows.md:233은 \"설명한다\"). 위험 버튼은 확인창에만 쓰므로(design-system.md 7절) 탈퇴는 보조 버튼.",
+      render: function () { return { title: "서비스 탈퇴", close: BACK_SET9, body: '<p class="bold">' + "탈퇴하면 이렇게 돼요" + '</p>' + wdItems(),
+        foot: btn("계속 이용하기", { href: "flow-7-settings.html?s=set-home" }) + btn("탈퇴", { kind: "secondary", go: "wd-pw" }) }; } },
+    { id: "wd-pw", group: "서비스 탈퇴", name: "탈퇴 · 비밀번호 다시 확인(A3)",
+      next: [["A3 성공(S 바뀜)", "wd-switching"], ["A3 실패", "wd-pw-wrong"]],
+      api: "A3 signInWithPassword(지금 번호, 비밀번호) · 그 전에 보낸 32 결과부터 확정 (p0-rest-api-check.md 11행)", cases: ["T17", "T28"],
+      refs: ["02 SET-17(02-requirements.md:279) 탈퇴를 누르면 비밀번호를 한 번 더 확인", "07-api-specification.md:161 안내·확인 → A3 → 교체 확인 → 34 → E5", "01-tech-stack.md:457 탈퇴는 비밀번호 로그인 시각이 5분 이내인지 검사"],
+      render: function () { return { title: "비밀번호 확인", close: back({ go: "wd-detail" }), body: wdPw(), foot: btn("탈퇴하기", { kind: "secondary", go: "wd-switching" }) }; } },
+    { id: "wd-pw-wrong", group: "서비스 탈퇴", name: "비밀번호 틀림(K18)",
+      api: "A3 → INVALID_INPUT(잘못된 로그인) (p0-rest-api-check.md 11행)", cases: ["T28"],
+      refs: ["07-api-specification.md:72", "copy.md K18"],
+      render: function () { return { title: "비밀번호 확인", close: back({ go: "wd-detail" }), body: wdPw({ empty: true, error: "비밀번호가 맞지 않아요. 다시 입력해 주세요" }), foot: btn("탈퇴하기", { kind: "secondary", disabled: "비밀번호를 입력해 주세요" }) }; } },
+    { id: "wd-switching", group: "서비스 탈퇴", name: "재인증으로 로그인이 바뀜 → 이전 로그인 정리 뒤 34",
+      next: [["직전 S 부재 확인 → 34 ACCEPTED(Q)", "wd-processing"]],
+      api: "직전 S 종료 E1 → 33 → E3 → E4 → 별도 R로 34 (p0-rest-api-check.md 11행)", cases: ["T17", "T28"],
+      refs: ["07-api-specification.md:159 교체 때마다 직전 S의 E4 부재 확인까지 34를 막는다", "07-api-specification.md:161"],
+      note: "같은 S가 유지되면 정리 없이 바로 34를 보낸다.",
+      render: function () { return { title: "비밀번호 확인", close: null, body: wdPw({ lock: true }) + refreshing("이전 로그인을 정리하는 중") }; } },
+    { id: "wd-processing", group: "서비스 탈퇴", name: "34 접수 → E5 PENDING(처리 중)",
+      next: [["E5 DONE", "wd-done"], ["E5 REAUTH_REQUIRED(5분 지남)", "wd-reauth"], ["응답 유실·불명", "wd-unknown"]],
+      api: "34 request_withdrawal(R) → ACCEPTED(Q) → E5 withdraw(Q) → PENDING (p0-rest-api-check.md 11행)", cases: ["T17"],
+      refs: ["07-api-specification.md:104·153 34는 접수 Q까지, E5 PENDING/DONE", "07-api-specification.md:161 대기는 같은 Q로 확인, X7·X8을 쓰지 않음", "copy.md K25"],
+      note: "처리 중에는 뒤로·다시 탈퇴를 막는다.",
+      render: function () { return { title: "서비스 탈퇴", close: null, body: loading("탈퇴를 처리하는 중") }; } },
+    { id: "wd-reauth", group: "서비스 탈퇴", name: "비밀번호 확인 5분 지남(REAUTH_REQUIRED) → 다시 확인",
+      api: "34 또는 E5 → REAUTH_REQUIRED → A3 (p0-rest-api-check.md 11행)", cases: ["T17"],
+      refs: ["07-api-specification.md:77·153 재인증 부족은 REAUTH_REQUIRED → A3", "01-tech-stack.md:465 탈퇴는 비밀번호 로그인 뒤 5분", "copy.md K18"],
+      render: function () { return { title: "비밀번호 확인", close: back({ go: "wd-detail" }), body: wdPw({ empty: true, top: notice("warn", "비밀번호를 확인한 지 5분이 지났어요", "탈퇴하려면 비밀번호를 다시 입력해 주세요.") }), foot: btn("탈퇴하기", { kind: "secondary", disabled: "비밀번호를 입력해 주세요" }) }; } },
+    { id: "wd-unknown", group: "서비스 탈퇴", name: "결과 불명 → 다시 탈퇴하지 않고 같은 Q로 확인(K25)",
+      next: [["다시 확인 → DONE", "wd-done"], ["다시 확인도 실패", "wd-unknown-repeat"]],
+      api: "34·E5 응답 유실 → 본인 세션·계정·접수 여부 대조, Q가 확인되면 E5(Q) (p0-rest-api-check.md 11행)", cases: ["T17"],
+      refs: ["07-api-specification.md:161 Q 부재나 SESSION_INVALID만으로 성공을 표시하지 않는다", "screen-flows.md:234 응답 유실은 본인 세션·계정·접수 여부부터 대조", "copy.md K25"],
+      render: function () { return { title: "서비스 탈퇴", close: null, body: notice("warn", "탈퇴가 처리됐는지 아직 알 수 없어요", "다시 탈퇴하지 말고 잠시 뒤에 다시 확인해 주세요."), foot: btn("다시 확인", { kind: "secondary", go: "wd-processing" }) }; } },
+    { id: "wd-unknown-repeat", group: "서비스 탈퇴", name: "다시 확인도 실패 → 운영 문의 안내",
+      api: "E5(Q) → TEMPORARILY_UNAVAILABLE 반복 · 불명확하면 운영 확인 (p0-rest-api-check.md 11행)", cases: ["T17"],
+      refs: ["07-api-specification.md:161 불명확하면 운영 확인한다", "copy.md K25"],
+      render: function () { return { title: "서비스 탈퇴", close: null, body: notice("warn", "탈퇴가 처리됐는지 아직 알 수 없어요", "다시 탈퇴하지 말고 잠시 뒤에 다시 확인해 주세요. 계속되면 운영팀에 문의해 주세요."), foot: btn("다시 확인", { kind: "secondary", go: "wd-processing" }) }; } },
+    { id: "wd-done", group: "서비스 탈퇴", name: "탈퇴 완료(E5 DONE) → 로그인 화면",
+      next: [["확인 → 로그인", "flow-1-start.html?s=login"]],
+      api: "E5 → DONE · 모든 폰 접근 차단, 이 폰의 로컬 자료 정리 (p0-rest-api-check.md 11행)", cases: ["T17"],
+      refs: ["07-api-specification.md:163 E5 DONE은 서비스 탈퇴 완료", "screen-flows.md:234 DONE만 완료로 안내", "결정 D12 완료 화면 → 확인 → 로그인 화면"],
+      render: function () { return { title: "서비스 탈퇴", close: null, body: notice("ok", "탈퇴가 완료됐어요", "모든 폰에서 로그인이 끝났어요."), foot: btn("확인", { href: "flow-1-start.html?s=login" }) }; } }
+  ]
+};
+/* ===== 흐름 정의 끝 ===== */
+</script>
+<script>
+/* ===== 흐름 시안 공통 스크립트 시작 ===== */
+"use strict";
+/* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
+function T(s) { return '<span class="tmp">' + s + '</span>'; }
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+let _uid = 0;
+function uid(p) { _uid += 1; return (p || "u") + _uid; }
+
+const ICON = {
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  right: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  building: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 21v-4h6v4M8 7h2M14 7h2M8 11h2M14 11h2"/></svg>',
+  ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 0 0 4v4a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-4a2 2 0 0 0 0-4V5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" transform="translate(0 2)"/></svg>',
+  bellbig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  cloudoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l20 20M5.8 8.2A6 6 0 0 0 7 20h10M20.6 17.6A4.5 4.5 0 0 0 17.5 10h-1.3A6 6 0 0 0 9.6 5.3"/></svg>',
+  tabPass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v12"/></svg>',
+  tabClass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
+  tabNotice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1zM16 8a5 5 0 0 1 0 8"/></svg>',
+  tabMy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
+};
+
+/* ----- 부품 도우미(디자인 시스템 7절) ----- */
+function nav(o) {
+  if (!o) return "";
+  const e = o.esc ? " data-esc" : "";
+  if (o.go) return ' data-go="' + o.go + '"' + e;
+  if (o.href) return ' data-href="' + o.href + '"' + e;
+  return e;
+}
+/* 버튼: kind primary|secondary|danger, disabled에는 사유 글, busy는 처리 중 */
+function btn(label, o) {
+  o = o || {};
+  const kind = o.kind || "primary";
+  const cls = "btn " + kind + (o.block === false ? "" : " block");
+  if (o.busy) {
+    return '<button type="button" class="' + cls + '" aria-disabled="true" aria-busy="true"><span class="spin" aria-hidden="true"></span>' + (o.busyLabel || "처리 중…") + '</button>';
+  }
+  if (o.disabled) {
+    const rid = uid("r");
+    return '<p class="reason" id="' + rid + '">' + o.disabled + '</p><button type="button" class="' + cls + '" aria-disabled="true" aria-describedby="' + rid + '">' + label + '</button>';
+  }
+  return '<button type="button" class="' + cls + '"' + nav(o) + (o.id ? ' id="' + o.id + '"' : "") + '>' + label + '</button>';
+}
+function textBtn(label, o) { return '<button type="button" class="textbtn"' + nav(o) + '>' + label + '</button>'; }
+function iconBtn(icon, name, o) { return '<button type="button" class="icon-btn" aria-label="' + esc(name) + '"' + nav(o) + '>' + ICON[icon] + '</button>'; }
+/* 입력 필드: label·value·type·help·error·pw(비밀번호 보기)·pick(오른쪽 버튼)·disabled */
+function field(o) {
+  const id = uid("f");
+  const hid = uid("h");
+  const desc = [];
+  let below = "";
+  if (o.error) { below += '<p class="err" id="' + hid + 'e">⚠ ' + o.error + '</p>'; desc.push(hid + "e"); }
+  if (o.help) { below += '<p class="help" id="' + hid + '">' + o.help + '</p>'; desc.push(hid); }
+  const type = o.type || "text";
+  const input = '<input class="input' + (o.cls ? " " + o.cls : "") + '" id="' + id + '" type="' + type + '"' +
+    (o.value != null ? ' value="' + esc(o.value) + '"' : "") +
+    (o.placeholder ? ' placeholder="' + esc(o.placeholder) + '"' : "") +
+    (o.inputmode ? ' inputmode="' + o.inputmode + '"' : "") +
+    (o.disabled ? " disabled" : "") +
+    (o.error ? ' aria-invalid="true"' : "") +
+    (desc.length ? ' aria-describedby="' + desc.join(" ") + '"' : "") + '>';
+  let extra = "";
+  if (o.pw) extra = '<button type="button" class="pick" data-pw="' + id + '" aria-pressed="false">비밀번호 보기</button>';
+  if (o.pick) extra = '<button type="button" class="pick"' + nav(o.pick) + '>' + o.pick.label + '</button>';
+  return '<div class="field' + (o.error ? " error" : "") + '"><label for="' + id + '">' + o.label + '</label>' +
+    '<div class="input-wrap">' + input + extra + '</div>' + below + '</div>';
+}
+function notice(kind, title, desc) {
+  const sym = kind === "warn" ? "⚠" : kind === "ok" ? "✓" : "ⓘ";
+  return '<div class="notice ' + kind + '" role="status"><span class="nt"><span class="sym" aria-hidden="true">' + sym + '</span> ' +
+    '<span class="sr">' + (kind === "warn" ? "경고: " : kind === "ok" ? "완료: " : "안내: ") + '</span>' + title + '</span>' + (desc ? '<span class="nd">' + desc + '</span>' : "") + '</div>';
+}
+function empty(icon, title, desc, actions) {
+  return '<div class="empty">' + (ICON[icon] || "") + '<p class="et">' + title + '</p>' + (desc ? '<p>' + desc + '</p>' : "") + (actions ? '<div class="row-actions" style="margin-top:12px">' + actions + '</div>' : "") + '</div>';
+}
+function loading(text) { return '<div class="loading" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span>' + text + '</span></div>'; }
+function refreshing(text) { return '<p class="refreshing" role="status"><span class="spin" aria-hidden="true"></span>' + text + '</p>'; }
+/* 동의 체크 행: on, go(바꿀 때 갈 상태), all(전체), disabled(사유) */
+function check(label, o) {
+  o = o || {};
+  const id = uid("c");
+  if (o.disabled) {
+    return '<label class="check' + (o.all ? " all" : "") + '" aria-disabled="true" for="' + id + '"><input type="checkbox" id="' + id + '" disabled>' + label + '</label>';
+  }
+  return '<label class="check' + (o.on ? " on" : "") + (o.all ? " all" : "") + '" for="' + id + '"><input type="checkbox" id="' + id + '"' + (o.on ? " checked" : "") + nav(o) + '>' + label + '</label>';
+}
+function checklist(items, label) {
+  return '<ul class="checklist" aria-label="' + esc(label || "비밀번호 조건") + '">' + items.map(function (x) {
+    return x[1] ? '<li class="ok"><span class="mk" aria-hidden="true">✓</span> ' + x[0] + '<span class="sr"> 충족</span></li>'
+                : '<li class="no"><span aria-hidden="true">✕</span> ' + x[0] + '<span class="sr"> 미충족</span></li>';
+  }).join("") + '</ul>';
+}
+function kv(pairs) { return '<dl class="kv">' + pairs.map(function (p) { return '<dt>' + p[0] + '</dt><dd>' + p[1] + '</dd>'; }).join("") + '</dl>'; }
+function item(main, sub, o) {
+  o = o || {};
+  return '<li><button type="button" class="item"' + nav(o) + '><span class="grow"><span class="bold">' + main + '</span>' +
+    (sub ? '<br><span class="muted">' + sub + '</span>' : "") + (o.extra || "") + '</span>' + (o.chip || "") + ICON.right + '</button></li>';
+}
+function choice(name, opts, onIdx) {
+  return '<div class="choice" role="radiogroup" aria-label="' + esc(name) + '">' + opts.map(function (t, i) {
+    const id = uid("o");
+    return '<label class="' + (i === onIdx ? "on" : "") + '" for="' + id + '"><input type="radio" name="' + esc(name) + '" id="' + id + '"' + (i === onIdx ? " checked" : "") + '>' + t + '</label>';
+  }).join("") + '</div>';
+}
+
+/* ----- 화면 조립 ----- */
+const App = (function () {
+  const html = document.documentElement;
+  const params = new URLSearchParams(location.search);
+  const st = {
+    s: params.get("s") || FLOW.start,
+    theme: params.get("theme") || "system",
+    text: params.get("text") || "normal",
+    tmp: params.get("tmp") !== "0"
+  };
+  if (params.get("shot") === "1") html.dataset.shot = "1";
+  const byId = {};
+  FLOW.states.forEach(function (x) { byId[x.id] = x; });
+  if (!byId[st.s]) st.s = FLOW.start;
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function applyEnv() {
+    html.dataset.theme = st.theme;
+    html.dataset.effTheme = st.theme === "system" ? (mq.matches ? "dark" : "light") : st.theme;
+    html.dataset.text = st.text;
+    html.dataset.tmp = st.tmp ? "1" : "0";
+  }
+  function query(extra) {
+    const q = new URLSearchParams();
+    if (extra) q.set("s", extra);
+    if (st.theme !== "system") q.set("theme", st.theme);
+    if (st.text !== "normal") q.set("text", st.text);
+    if (!st.tmp) q.set("tmp", "0");
+    return q;
+  }
+  function syncUrl() {
+    const q = query(st.s);
+    if (html.dataset.shot === "1") q.set("shot", "1");
+    history.replaceState(null, "", "?" + q.toString());
+  }
+  function withEnv(href) {
+    const parts = href.split("?");
+    const q = new URLSearchParams(parts[1] || "");
+    const env = query();
+    env.forEach(function (v, k) { q.set(k, v); });
+    return parts[0] + "?" + q.toString();
+  }
+
+  function appbar(r) {
+    if (r.bar === "app") {
+      return '<header class="appbar">' +
+        '<button type="button" class="center-btn" aria-haspopup="true" aria-expanded="' + (r.menu ? "true" : "false") + '" aria-label="센터 선택, 현재 ' + esc(r.center) + '"' + nav(r.centerNav) + '>' + r.center + ICON.down + '</button>' +
+        '<button type="button" class="icon-btn" aria-label="알림' + (r.unread ? ", 읽지 않은 알림 있음" : "") + '"' + nav(r.bellNav) + '>' + ICON.bell + (r.unread ? '<span class="unread-dot" aria-hidden="true"></span>' : "") + '</button>' +
+        '<button type="button" class="icon-btn" aria-label="설정"' + nav(r.gearNav) + '>' + ICON.gear + '</button></header>';
+    }
+    if (r.bar === "nocenter") {
+      return '<header class="appbar"><span class="brand">gym-app</span>' +
+        '<button type="button" class="icon-btn" aria-label="알림' + (r.unread ? ", 읽지 않은 알림 있음" : "") + '"' + nav(r.bellNav) + '>' + ICON.bell + (r.unread ? '<span class="unread-dot" aria-hidden="true"></span>' : "") + '</button>' +
+        '<button type="button" class="icon-btn" aria-label="설정"' + nav(r.gearNav) + '>' + ICON.gear + '</button></header>';
+    }
+    return "";
+  }
+  function tabbar(r) {
+    if (!r.tab) return "";
+    const tabs = [["pass", "수강권", "tabPass"], ["class", "수업예약", "tabClass"], ["notice", "공지사항", "tabNotice"], ["my", "마이페이지", "tabMy"]];
+    return '<nav class="tabbar" aria-label="하단 탭">' + tabs.map(function (t) {
+      const cur = t[0] === r.tab;
+      return '<button type="button" class="tab"' + (cur ? ' aria-current="page"' : "") + nav(r.tabNav && r.tabNav[t[0]]) + '>' + ICON[t[2]] + '<span>' + t[1] + '</span>' + (cur ? '<span class="sr">, 현재 페이지</span>' : "") + '</button>';
+    }).join("") + '</nav>';
+  }
+  function screen(r) {
+    let head;
+    const title = '<h1 class="screen-title" id="scr-title" tabindex="-1">' + r.title + '</h1>';
+    if (r.close) {
+      head = '<div class="titlerow">' + title + iconBtn(r.close.icon || "close", r.close.label, r.close) + '</div>';
+    } else head = title;
+    return '<main class="screen" aria-labelledby="scr-title"><div class="content">' + head + (r.step ? '<p class="step">' + r.step + '</p>' : "") + (r.body || "") + '</div>' +
+      (r.foot ? '<div class="foot">' + r.foot + '</div>' : "") + '</main>';
+  }
+  function overlays(r) {
+    let o = "";
+    if (r.menu) o += '<div class="scrim"' + nav(r.menuClose) + '></div><section class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title">' + r.menu + '</section>';
+    if (r.sheet) {
+      const s = r.sheet;
+      o += '<div class="scrim"></div><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+        '<div class="sheet-head"><span class="handle" aria-hidden="true"></span><h2 class="h2" id="sheet-title" tabindex="-1">' + s.title + '</h2>' +
+        (s.close ? iconBtn("close", "닫기", s.close) : "") + '</div>' +
+        '<div class="sheet-body">' + s.body + '</div>' + (s.foot ? '<div class="foot">' + s.foot + '</div>' : "") + '</section>';
+    }
+    if (r.dialog) {
+      const d = r.dialog;
+      o += '<div class="scrim dialog-scrim"></div><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-body">' +
+        '<h2 class="h2" id="dlg-title">' + d.title + '</h2><div id="dlg-body">' + d.body + '</div><div class="dbtns">' + d.buttons + '</div></section>';
+    }
+    if (r.os) o += '<div class="scrim dialog-scrim"></div><section class="os-dialog" role="alertdialog" aria-modal="true" aria-labelledby="os-title">' + r.os + '</section>';
+    if (r.toast) o += '<div class="toast" role="status" aria-live="polite">' + r.toast + '</div>';
+    return o;
+  }
+
+  function render() {
+    _uid = 0;
+    const s = byId[st.s];
+    const r = s.render();
+    const phone = document.getElementById("phone");
+    const modal = !!(r.sheet || r.dialog || r.menu || r.os);
+    phone.innerHTML = '<div class="safe-top"></div>' + appbar(r) + screen(r) + tabbar(r) + '<div class="safe-bottom"></div>' + overlays(r);
+    if (modal) {
+      Array.prototype.forEach.call(phone.querySelectorAll(":scope > .appbar, :scope > .screen, :scope > .tabbar"), function (el) { el.inert = true; el.setAttribute("aria-hidden", "true"); });
+      if (r.sheet && (r.dialog || r.os)) phone.querySelector(".sheet").inert = true;
+    }
+    phone.dataset.state = s.id;
+    renderPanelInfo(s);
+    syncUrl();
+    /* 초점(design-system.md 8절 2): 확인창은 돌아가기(첫 버튼), 시트·목록은 제목, 화면은 제목. 휴대폰 안 조작으로 바뀐 때만 옮긴다 */
+    if (html.dataset.shot !== "1" && st.focus) {
+      st.focus = false;
+      const order = [".dialog .btn", ".os-dialog .btn", "#sheet-title", "#menu-title", "#scr-title"];
+      for (let i = 0; i < order.length; i++) { const t = phone.querySelector(order[i]); if (t) { if (t.id) t.setAttribute("tabindex", "-1"); t.focus(); break; } }
+    }
+  }
+  function go(id, fromPhone) { if (byId[id]) { st.s = id; st.focus = !!fromPhone; render(); } }
+
+  /* ----- 조작판 ----- */
+  function buildPanel() {
+    const p = document.getElementById("panel");
+    const groups = [];
+    FLOW.states.forEach(function (x) { if (groups.indexOf(x.group) < 0) groups.push(x.group); });
+    const opts = groups.map(function (g) {
+      return '<optgroup label="' + esc(g) + '">' + FLOW.states.filter(function (x) { return x.group === g; }).map(function (x) {
+        return '<option value="' + x.id + '">' + esc(x.name) + '</option>';
+      }).join("") + '</optgroup>';
+    }).join("");
+    p.innerHTML = '<h1>' + esc(FLOW.title) + '</h1><p>회원 앱 9단계 P0 흐름 시안 · 정적 HTML(서버 호출 없음)</p>' +
+      '<nav aria-label="흐름">' + FLOWS.map(function (f) { return '<a href="' + f[0] + '"' + (f[0].indexOf(FLOW.id) === 0 ? ' aria-current="page"' : "") + ' data-flow>' + esc(f[1]) + '</a>'; }).join("") + '</nav>' +
+      '<fieldset><legend>상태</legend><select id="pick-state" aria-label="상태">' + opts + '</select>' +
+      '<p style="margin-top:6px"><button type="button" id="reset">처음 상태로</button> <button type="button" id="prev">이전 상태</button> <button type="button" id="next">다음 상태</button></p></fieldset>' +
+      '<fieldset><legend>테마</legend>' + ["system:시스템 설정 따름", "light:라이트", "dark:다크"].map(function (t) { const k = t.split(":"); return '<label><input type="radio" name="theme" value="' + k[0] + '">' + k[1] + '</label>'; }).join("") + '</fieldset>' +
+      '<fieldset><legend>글자 크기</legend><label><input type="radio" name="text" value="normal">기본</label><label><input type="radio" name="text" value="large">큰 글자 200%</label></fieldset>' +
+      '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선 밑줄</label></fieldset>' +
+      '<div class="meta" id="meta" aria-live="polite"></div>';
+    p.querySelector("#pick-state").addEventListener("change", function (e) { go(e.target.value); });
+    p.querySelector("#reset").addEventListener("click", function () { go(FLOW.start); });
+    function step(d) { const i = FLOW.states.findIndex(function (x) { return x.id === st.s; }); const n = FLOW.states[i + d]; if (n) go(n.id); }
+    p.querySelector("#prev").addEventListener("click", function () { step(-1); });
+    p.querySelector("#next").addEventListener("click", function () { step(1); });
+    Array.prototype.forEach.call(p.querySelectorAll('input[name="theme"]'), function (el) {
+      el.checked = el.value === st.theme;
+      el.addEventListener("change", function () { st.theme = el.value; applyEnv(); syncUrl(); });
+    });
+    Array.prototype.forEach.call(p.querySelectorAll('input[name="text"]'), function (el) {
+      el.checked = el.value === st.text;
+      el.addEventListener("change", function () { st.text = el.value; applyEnv(); syncUrl(); });
+    });
+    const tmp = p.querySelector("#tmp");
+    tmp.checked = st.tmp;
+    tmp.addEventListener("change", function () { st.tmp = tmp.checked; applyEnv(); syncUrl(); });
+    p.addEventListener("click", function (e) {
+      const a = e.target.closest("a[data-flow]");
+      if (a) { e.preventDefault(); location.href = withEnv(a.getAttribute("href")); return; }
+      const n = e.target.closest("[data-next]");
+      if (n) { go(n.dataset.next); return; }
+      const f = e.target.closest("[data-flowhref]");
+      if (f) location.href = withEnv(f.dataset.flowhref);
+    });
+  }
+  function renderPanelInfo(s) {
+    document.getElementById("pick-state").value = s.id;
+    const tmps = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#phone .tmp"), function (el) { const t = el.textContent.trim(); if (tmps.indexOf(t) < 0) tmps.push(t); });
+    document.getElementById("meta").innerHTML =
+      '<dl><dt>상태</dt><dd>' + esc(s.group) + ' · ' + esc(s.name) + ' <code>' + s.id + '</code></dd>' +
+      (s.next ? '<dt>서버 응답 가정으로 이어 보기</dt><dd class="nexts">' + s.next.map(function (n) {
+        return '<button type="button" ' + (n[1].indexOf(".html") > 0 ? 'data-flowhref="' + n[1] + '"' : 'data-next="' + n[1] + '"') + '>' + esc(n[0]) + '</button>';
+      }).join(" ") + '</dd>' : "") +
+      '<dt>호출과 응답(startup-api-matrix 행)</dt><dd>' + (s.api || "-") + '</dd>' +
+      '<dt>계약 시험 사례</dt><dd>' + (s.cases && s.cases.length ? s.cases.join(", ") : "-") + '</dd>' +
+      '<dt>문서 근거</dt><dd>' + (s.refs || []).map(esc).join("<br>") + '</dd>' +
+      (s.note ? '<dt>참고</dt><dd>' + s.note + '</dd>' : "") +
+      '<dt>임시 문구(' + tmps.length + ')</dt><dd>' + (tmps.length ? '<ul>' + tmps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "없음") + '</dd></dl>';
+  }
+
+  /* ----- 휴대폰 안 조작 ----- */
+  function onPhoneClick(e) {
+    const pw = e.target.closest("[data-pw]");
+    if (pw) {
+      const inp = document.getElementById(pw.dataset.pw);
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      pw.setAttribute("aria-pressed", show ? "true" : "false");
+      return;
+    }
+    const el = e.target.closest("[data-go],[data-href]");
+    if (!el || el.getAttribute("aria-disabled") === "true") return;
+    if (el.tagName === "INPUT") return; /* 체크 상자는 change에서 */
+    e.preventDefault();
+    if (el.dataset.go) go(el.dataset.go, true);
+    else location.href = withEnv(el.dataset.href);
+  }
+  function onPhoneChange(e) {
+    const el = e.target;
+    if (el.type === "radio") {
+      Array.prototype.forEach.call(el.closest(".choice").querySelectorAll("label"), function (l) { l.classList.toggle("on", l.contains(el)); });
+      return;
+    }
+    if (el.type === "checkbox") {
+      if (el.dataset.go) go(el.dataset.go, true);
+      else if (el.dataset.href) location.href = withEnv(el.dataset.href);
+      else el.closest(".check").classList.toggle("on", el.checked);
+    }
+  }
+  function onKey(e) {
+    if (e.key !== "Escape") return;
+    const phone = document.getElementById("phone");
+    const c = phone.querySelector(".dialog [data-esc], .sheet-head [data-go], .scrim[data-go]");
+    if (c) c.click();
+  }
+
+  function init() {
+    applyEnv();
+    mq.addEventListener("change", applyEnv);
+    buildPanel();
+    const phone = document.getElementById("phone");
+    phone.addEventListener("click", onPhoneClick);
+    phone.addEventListener("change", onPhoneChange);
+    document.addEventListener("keydown", onKey);
+    render();
+  }
+  return {
+    init: init, go: go,
+    ids: function () { return FLOW.states.map(function (x) { return x.id; }); },
+    set: function (o) { if (o.theme) st.theme = o.theme; if (o.text) st.text = o.text; applyEnv(); if (o.s) { st.s = o.s; render(); } }
+  };
+})();
+/* ===== 흐름 시안 공통 스크립트 끝 ===== */
+
+App.init();
+</script>
+</body>
+</html>
