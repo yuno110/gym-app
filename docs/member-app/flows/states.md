@@ -85,7 +85,7 @@
 
 ## 흐름 4 · 센터 없음·검색·동의·신청
 
-[flow-4-center.html](flow-4-center.html) · 상태 33개
+[flow-4-center.html](flow-4-center.html) · 상태 34개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -121,9 +121,10 @@
 | `pull-refresh` | 신청 카드 | 당겨서 갱신(09·28) · 기존 정보와 갱신 표시 | 당김·복귀 09·28 (startup-api-matrix.md:67), 첫 승인 09 → active=[C,…] (69) | T02, T28 | screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께 · screen-flows.md:158 당겨서 갱신·앱 복귀·승인 알림에서 09 확인 |
 | `cancel-dialog` | 신청 카드 | 신청 취소 확인창(07) | 취소 확인 시 07(C,J,R3) (startup-api-matrix.md:67) | T02, T24 | screen-flows.md:156 대기는 확인창을 거쳐 신청 취소 07(2026-12-17 결정) · 02 CTR-08 취소하면 관리자의 신청 목록에서 사라진다 · design-system.md 7절 확인창·위험 버튼 |
 | `cancel-busy` | 신청 카드 | 신청 취소 처리 중(07 → 일반 변경 복구) | 07·08은 독립 R로 접수, 일반 변경 복구, 확정 후 09 (startup-api-matrix.md:74) | T02, T24 | screen-flows.md:156 07·08은 일반 변경 복구를 거쳐 확정 후 09 갱신, 취소보다 승인이 앞서면 등록 상태 반영 · 07-api-specification.md:479 T02 |
-| `none-rejected` | 신청 카드 | 센터 없음 + 거절됨 카드 | 거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected · 거절됨·28, 삭제 08(C,J,R4) 또는 05→W→새 06 | T25 | screen-flows.md:142-144 거절됨 카드 → 재신청 또는 08 삭제 · screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정), 새 신청 성공 전 기존 거절을 임의 제거하지 않는다 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면, 센터가 없어도 표시(2026-12-17 결정) · startup-api-matrix.md:113 global_unread true |
+| `none-rejected` | 신청 카드 | 센터 없음 + 거절됨 카드 · 거절 알림 읽지 않음 | 거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected, global_unread=true (113) · 거절됨·28, 삭제 08(C,J,R4) 또는 05→W→새 06 | T25 | screen-flows.md:142-144 거절됨 카드 → 재신청 또는 08 삭제 · screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정), 새 신청 성공 전 기존 거절을 임의 제거하지 않는다 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면, 센터가 없어도 표시(2026-12-17 결정) · startup-api-matrix.md:113 global_unread true · copy.md 4절 거절 알림 가상 정보(K13) |
+| `none-rejected-read` | 신청 카드 | 센터 없음 + 거절됨 카드 · 거절 알림 읽은 뒤 | 거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected · 29 또는 30 뒤 global_unread=false | T25 | screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) · screen-flows.md:198 29·30 뒤 28·09 갱신 · 02 3.4 등록 거절 알림은 이동하지 않아요 |
 
-센터 없음 상태의 종 이동은 종 점(global_unread, 센터가 없어 has_unread 없음)과 맞춘다(결정 #3). 점이 없는 `loading`·`error`·`none`은 흐름 6 `inbox-empty`(닫으면 `none`), 승인 대기 카드인 `none-pending`·`pull-refresh`·`cancel-dialog`·`cancel-busy`는 `inbox-empty-pending`(닫으면 `none-pending`), `offline`은 28을 불러오지 못한 `inbox-error`(닫으면 `offline`)로 간다. 점이 있는 `none-rejected`의 미읽음은 거절 알림인데 거절 알림 가상 데이터·문구가 startup-api-matrix.md에 없어 범위 밖이므로 종을 눌러도 바뀌지 않는다(후속: 임시 문구 확정 작업에서 거절 알림 문구와 함께 추가).
+센터 없음 상태의 종 이동은 종 점(global_unread, 센터가 없어 has_unread 없음)과 맞춘다(결정 #3). 점이 없는 `loading`·`error`·`none`은 흐름 6 `inbox-empty`(닫으면 `none`), 승인 대기 카드인 `none-pending`·`pull-refresh`·`cancel-dialog`·`cancel-busy`는 `inbox-empty-pending`(닫으면 `none-pending`), `offline`은 28을 불러오지 못한 `inbox-error`(닫으면 `offline`)로 간다. 점이 있는 `none-rejected`의 미읽음은 거절 알림이라 종은 거절 알림이 읽지 않음인 흐름 6 `inbox-rejected`(닫으면 `none-rejected`)로 가고, 그 알림을 읽은 뒤의 거절 카드 `none-rejected-read`(점 없음)는 `inbox-rejected-read`(닫으면 `none-rejected-read`)로 간다. 거절 알림 가상 정보와 문구는 [copy.md 4절](../copy.md#4-거절-알림-가상-정보흐름-시안용)이다(2026-12-17 문구 확정 1차).
 
 ## 흐름 5 · 첫 승인 홈·센터 전환
 
@@ -148,7 +149,7 @@
 
 ## 흐름 6 · 신청 직후 알림 권한·등록 결과 알림 내역
 
-[flow-6-alerts.html](flow-6-alerts.html) · 상태 15개
+[flow-6-alerts.html](flow-6-alerts.html) · 상태 19개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -164,10 +165,14 @@
 | `inbox-empty-pending` | 알림 내역(센터 없음) | 승인 대기 중 빈 성공 → 갱신 | 09 → requests=[J,pending], global_unread=false (startup-api-matrix.md:112) · 28 → [] (screen-flows.md:198) | T18 | screen-flows.md:198 빈 성공은 "최근 알림이 없어요"와 갱신 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `inbox-error` | 알림 내역(센터 없음) | 오류 → 재조회 | 28 실패 → 재조회 (screen-flows.md:198) | T30 | screen-flows.md:198 실패는 재조회 · 02 APP-02 |
 | `inbox-error-none` | 알림 내역(센터 없음) | 신청 없음 중 오류 → 재조회 | 28 실패 → 재조회 (screen-flows.md:198) | T30 | screen-flows.md:198 실패는 재조회 · 02 APP-02 |
+| `inbox-rejected` | 알림 내역(센터 없음 · 거절) | 등록 거절 알림(읽지 않음) | 28(null) → registration(rejected) (startup-api-matrix.md:71) · 09 → requests=[J,rejected], global_unread=true (113) · 가상 알림은 copy.md 4절 | T18, T25 | screen-flows.md:198 28은 모든 센터의 승인·거절·관리자 해제를 합친 최근 30일 목록, 제목·본문·시각과 읽음 여부 · screen-flows.md:202 거절은 센터를 바꾸지 않고 28에서 확인 · 02 3.4 등록 거절 알림은 어느 센터를 선택해도 보이고 이동하지 않아요 · copy.md 3절 K13 |
+| `inbox-rejected-read-busy` | 알림 내역(센터 없음 · 거절) | 거절 알림 읽음 29 처리 중 | 전역 읽음 29(null,F,R5) → 28·09 (startup-api-matrix.md:71) | T18 | screen-flows.md:198 하나를 누르면 일반 변경 복구를 따르는 29로 읽고 28·09 갱신 · 02 3.4 등록 거절 알림은 이동하지 않아요 |
+| `inbox-rejected-read` | 알림 내역(센터 없음 · 거절) | 거절 알림 읽은 뒤 · 내역 유지 | 28(null) → registration(rejected, read_at 있음) · 09 → requests=[J,rejected], global_unread=false | T18, T25 | screen-flows.md:202 거절은 센터를 바꾸지 않고 28에서 확인 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
+| `inbox-rejected-all-read` | 알림 내역(센터 없음 · 거절) | 모두 읽음(30) 후 | 상단 모두 읽음 30은 현재 목록 범위에만 (screen-flows.md:198) · 30 → 28·09 → global_unread=false | T18 | screen-flows.md:198 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `inbox-center` | 알림 내역(센터 있음) | 28(C) · 선택 센터 일반 + 전역 등록 결과 | 28(C) → registration (startup-api-matrix.md:71·76 활성 C 지정은 해당 일반 내역도 포함) | T18 | screen-flows.md:198 28은 선택 센터 일반 건과 모든 센터의 승인·거절·관리자 해제를 합친 최근 30일 목록 · 02 HOME-06 |
 | `inbox-center-read` | 알림 내역(센터 있음) | 28(C) · 승인 알림 읽은 뒤 | 28(C) → registration(read_at 있음) · 09 → has_unread=false, global_unread=false (startup-api-matrix.md:71·76) | T18 | screen-flows.md:198 최근 30일, 최신순 제목·본문·시각과 읽음 여부를 글자와 모양으로 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `inbox-center-all-read` | 알림 내역(센터 있음) | 28(C) · 모두 읽음(30) 후 | 상단 모두 읽음 30은 현재 목록 범위에만 (screen-flows.md:198) · 30 → 28·09 → has_unread=false, global_unread=false | T18 | screen-flows.md:198 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 
-흐름 6 닫기 대상은 그 내역의 미읽음 맥락(센터 있음·없음, global_unread, 승인 대기 카드)과 맞춘다(결정 #3). 센터 없음 내역은 연 곳별로 조회 중·오류를 나눴다: 신청 없음 맥락 `inbox-empty`·`inbox-loading`·`inbox-error-none`·`inbox-not-active` → 흐름 4 `none`, 승인 대기 맥락 `inbox-empty-pending`·`inbox-loading-pending` → `none-pending`, 연결 실패 `inbox-error` → `offline`(승인 대기 카드, 점 없음). 센터 없음 내역에 등록 승인이 보이면 승인이 반영된 것이라 닫으면 부모 화면이 09를 다시 받아 첫 승인 홈으로 간다: 읽지 않음 `inbox` → 흐름 5 `first-home-loading`(점 있음), 모두 읽음 뒤 `inbox-all-read` → `read-home-loading`(점 없음). 센터 있음 `inbox-center` → `first-home`(점 있음), `inbox-center-read`·`inbox-center-all-read` → `read-home`(점 없음).
+흐름 6 닫기 대상은 그 내역의 미읽음 맥락(센터 있음·없음, global_unread, 승인 대기 카드, 거절 카드)과 맞춘다(결정 #3). 센터 없음 내역은 연 곳별로 조회 중·오류를 나눴다: 신청 없음 맥락 `inbox-empty`·`inbox-loading`·`inbox-error-none`·`inbox-not-active` → 흐름 4 `none`, 승인 대기 맥락 `inbox-empty-pending`·`inbox-loading-pending` → `none-pending`, 연결 실패 `inbox-error` → `offline`(승인 대기 카드, 점 없음), 거절 맥락 `inbox-rejected` → `none-rejected`(점 있음), `inbox-rejected-read`·`inbox-rejected-all-read` → `none-rejected-read`(점 없음). 등록 거절 알림은 누르면 29로 읽기만 하고 이동하지 않는다(02 3.4). 센터 없음 내역에 등록 승인이 보이면 승인이 반영된 것이라 닫으면 부모 화면이 09를 다시 받아 첫 승인 홈으로 간다: 읽지 않음 `inbox` → 흐름 5 `first-home-loading`(점 있음), 모두 읽음 뒤 `inbox-all-read` → `read-home-loading`(점 없음). 센터 있음 `inbox-center` → `first-home`(점 있음), `inbox-center-read`·`inbox-center-all-read` → `read-home`(점 없음).
 
-합계 118개 상태.
+합계 123개 상태.

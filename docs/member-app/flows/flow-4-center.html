@@ -133,8 +133,9 @@ html[data-shot="1"] .panel { display: none; }
 html[data-shot="1"] .stage { padding: 0; }
 html[data-shot="1"] body { background: var(--bg); }
 html[data-shot="1"] .phone { border: 0; border-radius: 0; box-shadow: none; }
-/* 임시 문구 표시(문서에 문구가 없어 시안에서 정한 글). 조작판에서 끌 수 있다 */
+/* 임시 문구(점선, 원문에 없는 시안 글)와 사용자 검토 대기 핵심 문구(파선, docs/member-app/copy.md 3절) 표시. 조작판에서 끌 수 있다 */
 html[data-tmp="1"] .tmp { text-decoration: underline dotted var(--muted) 2px; text-underline-offset: 3px; }
+html[data-tmp="1"] .key { text-decoration: underline dashed var(--accent) 2px; text-underline-offset: 3px; }
 
 /* ----- 휴대폰 틀 390×844 ----- */
 .phone {
@@ -318,26 +319,30 @@ const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html"
 const C = { name: "가상센터", addr: "시험로 1", phone: "문의 예시", hours: "09:00~18:00", desc: "시험용" };
 /* 종 이동은 종 점(global_unread, 센터 없음이라 has_unread 없음)과 맞춘다(2026-12-17 결정 #3).
    점 없음 → 미읽음 없는 내역: 신청 없음은 inbox-empty(닫으면 none), 승인 대기 카드는 inbox-empty-pending(닫으면 none-pending), 오프라인은 28 조회 실패 inbox-error(닫으면 offline).
-   점 있음(none-rejected)의 미읽음은 거절 알림인데 가상 정보가 없어 범위 밖이므로 누르면 바뀌지 않는다(bellNav: null). */
+   점 있음(none-rejected)의 미읽음은 거절 알림이다. 종은 거절 알림이 읽지 않음인 흐름 6 inbox-rejected로 가고(닫으면 none-rejected),
+   그 알림을 읽은 뒤(global_unread=false)의 거절 카드는 점 없는 none-rejected-read이며 종은 읽음 내역 inbox-rejected-read로 간다.
+   거절 알림 가상 정보와 문구는 docs/member-app/copy.md 4절(2026-12-17 문구 확정 1차). */
 const BELL_EMPTY = { href: "flow-6-alerts.html?s=inbox-empty" };
 const BELL_EMPTY_PENDING = { href: "flow-6-alerts.html?s=inbox-empty-pending" };
 const BELL_OFFLINE = { href: "flow-6-alerts.html?s=inbox-error" };
+const BELL_REJECTED = { href: "flow-6-alerts.html?s=inbox-rejected" };
+const BELL_REJECTED_READ = { href: "flow-6-alerts.html?s=inbox-rejected-read" };
 function noCenter(r) { r.bar = "nocenter"; r.bellNav = r.bellNav === undefined ? BELL_EMPTY : r.bellNav; return r; }
 function chipPending() { return '<span class="chip">승인 대기 중</span>'; }
 function chipRejected() { return '<span class="chip warn"><span aria-hidden="true">✕</span> 거절됨</span>'; }
 function searchField(v) {
-  return '<div class="searchbar">' + field({ label: T("센터 이름"), type: "search", value: v || "", placeholder: "센터 이름으로 찾기" }) + '</div>';
+  return '<div class="searchbar">' + field({ label: "센터 이름", type: "search", value: v || "", placeholder: "센터 이름으로 찾기" }) + '</div>';
 }
 function results(o) {
   o = o || {};
-  const list = o.only ? [[C.name, C.addr]] : [[C.name, C.addr], ["한빛센터", T("주소 예시")]];
+  const list = o.only ? [[C.name, C.addr]] : [[C.name, C.addr], ["한빛센터", "주소 예시"]];
   return '<ul class="list" aria-label="검색 결과">' + list.map(function (x, i) {
     return item(x[0], x[1], { go: i === 0 ? (o.pending ? "detail-pending" : "detail") : null, chip: i === 0 && o.pending ? chipPending() : "" });
   }).join("") + '</ul>';
 }
 const SEARCH_CLOSE = { label: "검색 닫기", go: "none" };
 function detailBody(top) {
-  return (top || "") + kv([["주소", C.addr], ["전화", C.phone + ' ' + '<button type="button" class="textbtn">' + T("전화 걸기") + '</button>'], ["운영 시간", '<span class="num">' + C.hours + '</span>'], ["소개", C.desc]]);
+  return (top || "") + kv([["주소", C.addr], ["전화", C.phone + ' ' + '<button type="button" class="textbtn">' + "전화 걸기" + '</button>'], ["운영 시간", '<span class="num">' + C.hours + '</span>'], ["소개", C.desc]]);
 }
 const DETAIL_BACK = { label: "뒤로", icon: "back", go: "search" };
 function consentSheet(o) {
@@ -345,21 +350,21 @@ function consentSheet(o) {
   return {
     title: "정보 제공 동의",
     close: o.lock ? null : { go: "detail" },
-    body: (o.top || "") + '<p>' + T(C.name + "에 아래 정보를 제공해요.") + '</p>' +
+    body: (o.top || "") + '<p>' + C.name + "에 아래 정보를 제공해요." + '</p>' +
       '<ul><li>이름</li><li>휴대폰 번호</li><li>생년월일</li><li>성별</li></ul>' +
-      '<div class="consent-row">' + check('<span class="chip">' + T("필수") + '</span> ' + T("위 정보 제공에 동의해요"), { on: o.on, go: o.on ? "consent" : "consent-checked", disabled: o.lock || o.werr }) +
-      '<button type="button" class="pick"' + (o.lock || o.werr ? ' aria-disabled="true"' : "") + ' aria-label="정보 제공 동의 원문 보기">' + T("원문 보기") + '</button></div>',
-    foot: o.busy ? btn(T("동의하고 신청"), { busy: true }) : o.werr ? btn(T("다시 불러오기"), { kind: "secondary", go: "consent" }) + btn(T("동의하고 신청"), { disabled: T("원문을 불러온 뒤 동의할 수 있어요") })
-      : o.on ? btn(T("동의하고 신청"), { go: "submitting" }) : btn(T("동의하고 신청"), { disabled: T("정보 제공에 동의해야 신청할 수 있어요") })
+      '<div class="consent-row">' + check('<span class="chip">' + "필수" + '</span> ' + "위 정보 제공에 동의해요", { on: o.on, go: o.on ? "consent" : "consent-checked", disabled: o.lock || o.werr }) +
+      '<button type="button" class="pick"' + (o.lock || o.werr ? ' aria-disabled="true"' : "") + ' aria-label="정보 제공 동의 원문 보기">' + "원문 보기" + '</button></div>',
+    foot: o.busy ? btn("동의하고 신청", { busy: true }) : o.werr ? btn("다시 불러오기", { kind: "secondary", go: "consent" }) + btn("동의하고 신청", { disabled: "원문을 불러온 뒤 동의할 수 있어요" })
+      : o.on ? btn("동의하고 신청", { go: "submitting" }) : btn("동의하고 신청", { disabled: "정보 제공에 동의하면 신청할 수 있어요" })
   };
 }
 function requestCard(kind, o) {
   o = o || {};
   const actions = kind === "pending"
-    ? (o.busy ? btn("신청 취소", { kind: "secondary", busy: true }) : o.offline ? btn("신청 취소", { kind: "secondary", disabled: T("연결된 뒤 취소할 수 있어요") }) : btn("신청 취소", { kind: "secondary", go: "cancel-dialog" }))
+    ? (o.busy ? btn("신청 취소", { kind: "secondary", busy: true }) : o.offline ? btn("신청 취소", { kind: "secondary", disabled: K("K03", "연결되면 취소할 수 있어요") }) : btn("신청 취소", { kind: "secondary", go: "cancel-dialog" }))
     : '<div class="row-actions" style="justify-content:flex-start">' + btn("지우기", { kind: "secondary", block: false, go: "none" }) + btn("다시 신청", { block: false, go: "detail-rejected" }) + '</div>';
-  return '<h2 class="h2">' + T("내 신청") + '</h2><div class="card"><p class="bold">' + C.name + '</p><p>' + (kind === "pending" ? chipPending() : chipRejected()) + '</p>' +
-    (kind === "pending" ? '<p class="muted">' + T("관리자가 승인하면 이용할 수 있어요.") + '</p>' : "") + actions + '</div>';
+  return '<h2 class="h2">' + "내 신청" + '</h2><div class="card"><p class="bold">' + C.name + '</p><p>' + (kind === "pending" ? chipPending() : chipRejected()) + '</p>' +
+    (kind === "pending" ? '<p class="muted">' + "센터에서 승인하면 이용할 수 있어요." + '</p>' : "") + actions + '</div>';
 }
 function noneBody(o) {
   o = o || {};
@@ -371,15 +376,15 @@ const FLOW = {
   start: "loading",
   states: [
     { id: "loading", group: "센터 없음", name: "09 첫 조회 중",
-      next: [["active·requests 없음", "none"], ["requests pending", "none-pending"], ["requests rejected", "none-rejected"], ["active 있음 → 흐름 5", "flow-5-home.html?s=first-home-loading"], ["오류", "error"]],
+      next: [["active·requests 없음", "none"], ["requests pending", "none-pending"], ["requests rejected", "none-rejected"], ["requests rejected · 거절 알림 읽음", "none-rejected-read"], ["active 있음 → 흐름 5", "flow-5-home.html?s=first-home-loading"], ["오류", "error"]],
       api: "센터 없음 CTR-01·HOME-03 (startup-api-matrix.md:56) 09() 조회 중", cases: ["T28"],
       refs: ["screen-flows.md:116-120 09 등록 센터와 신청 확인", "screen-flows.md:168 첫 조회는 진행 표시"],
-      render: function () { return noCenter({ title: "gym-app", body: loading(T("등록된 센터 확인 중")) }); } },
+      render: function () { return noCenter({ title: "gym-app", body: loading("등록된 센터를 확인하는 중") }); } },
     { id: "error", group: "센터 없음", name: "09 오류 → 판정 보류·다시 시도",
       api: "조회 오류 APP-02~03 (startup-api-matrix.md:57) 09 → 시간 초과 · 로딩 후 오류·재시도", cases: ["T30"],
       refs: ["screen-flows.md:116-117 오류 → 판정 보류 · 09 다시 시도", "screen-flows.md:151 09 실패는 재시도만, 빈 성공으로 바꾸지 않는다"],
       note: "빈 성공 처리·권한 우회 금지.",
-      render: function () { return noCenter({ title: T("센터 정보를 확인하지 못했어요"), body: empty("cloudoff", "판정 보류", T("연결을 확인한 뒤 다시 시도해 주세요.")), foot: btn("다시 시도", { go: "loading" }) }); } },
+      render: function () { return noCenter({ title: "센터 정보를 확인하지 못했어요", body: empty("cloudoff", "판정 보류", "연결을 확인한 뒤 다시 시도해 주세요."), foot: btn("다시 시도", { go: "loading" }) }); } },
     { id: "none", group: "센터 없음", name: "등록 0곳 · 신청 없음",
       api: "09() → active=[],requests=[],globalUnread=false · 탭 없이 설정·알림 28(null)·검색 05 (startup-api-matrix.md:56)", cases: ["T28"],
       refs: ["screen-flows.md:151 설정과 종은 유지하고 하단 탭은 숨김, 그림과 \"등록된 센터가 없어요. 다니는 센터를 찾아 등록해 보세요\", 검색 버튼", "02 CTR-01"],
@@ -388,12 +393,12 @@ const FLOW = {
     { id: "offline", group: "센터 없음", name: "연결 끊김(오프라인)",
       api: "모든 행 공통: 오프라인 변경 미전송 (startup-api-matrix.md:9)", cases: ["T30"],
       refs: ["screen-flows.md:171 오프라인 안내와 다시 시도"],
-      render: function () { return noCenter({ bellNav: BELL_OFFLINE, title: "등록된 센터가 없어요", body: noneBody({ top: notice("warn", T("인터넷에 연결되어 있지 않아요"), T("연결한 뒤 다시 시도해 주세요.")), card: requestCard("pending", { offline: true }) }), foot: btn("다시 시도", { go: "loading" }) }); } },
+      render: function () { return noCenter({ bellNav: BELL_OFFLINE, title: "등록된 센터가 없어요", body: noneBody({ top: notice("warn", K("K03", "인터넷에 연결되어 있지 않아요"), K("K03", "연결되면 다시 시도해 주세요.")), card: requestCard("pending", { offline: true }) }), foot: btn("다시 시도", { go: "loading" }) }); } },
     { id: "search-loading", group: "센터 검색", name: "05 조회 중",
       next: [["전체 목록", "search"], ["전체가 빔", "search-all-empty"], ["오류", "search-error"]],
       api: "검색 CTR-02~04·09 (startup-api-matrix.md:58) 05(null) 조회 중", cases: ["T02"],
       refs: ["screen-flows.md:152 처음에는 05 전체 이름순"],
-      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("") + loading(T("센터를 찾는 중")) }; } },
+      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("") + loading("센터를 찾는 중") }; } },
     { id: "search", group: "센터 검색", name: "전체 이름순(05 null)",
       next: [["\"가상\" 입력", "search-query"], ["\"요가\" 입력", "search-empty"], ["가상센터 선택", "detail"]],
       api: "05(null) → 전체 · 이름·C순, 선택 시 상세 (startup-api-matrix.md:58·91)", cases: ["T02"],
@@ -408,15 +413,15 @@ const FLOW = {
       api: "05(검색어) → [] · 빈 성공은 검색어 변경 (startup-api-matrix.md:58)", cases: ["T02"],
       refs: ["screen-flows.md:152 빈 검색 결과는 검색어 지우기", "startup-api-matrix.md:58 빈 결과를 장애로 표시 금지"],
       note: "검색어 \"요가\"는 시안에서 정한 예시다.",
-      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("요가") + empty("search", T("검색 결과가 없어요"), T("다른 이름으로 찾아보세요."), textBtn("검색어 지우기", { go: "search" })) }; } },
+      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("요가") + empty("search", "검색 결과가 없어요", "다른 이름으로 찾아보세요.", textBtn("검색어 지우기", { go: "search" })) }; } },
     { id: "search-all-empty", group: "센터 검색", name: "전체가 빔 → 나중에 갱신",
       api: "05(null) → [] (startup-api-matrix.md:58)", cases: ["T02"],
       refs: ["screen-flows.md:152 전체가 비면 나중에 갱신"],
-      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("") + empty("building", T("앱에 등록된 센터가 아직 없어요"), T("나중에 다시 확인해 주세요."), textBtn(T("새로고침"), { go: "search-loading" })) }; } },
+      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("") + empty("building", "앱에 등록된 센터가 아직 없어요", "나중에 다시 확인해 주세요.", textBtn("새로고침", { go: "search-loading" })) }; } },
     { id: "search-error", group: "센터 검색", name: "05 오류 → 다시 시도",
       api: "조회 오류 (startup-api-matrix.md:57) 05 → 시간 초과 · 오류·재시도", cases: ["T30"],
       refs: ["screen-flows.md:168", "02 APP-02"],
-      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("") + empty("cloudoff", T("센터 목록을 불러오지 못했어요"), T("연결을 확인한 뒤 다시 시도해 주세요."), btn("다시 시도", { kind: "secondary", block: false, go: "search-loading" })) }; } },
+      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("") + empty("cloudoff", "센터 목록을 불러오지 못했어요", "연결을 확인한 뒤 다시 시도해 주세요.", btn("다시 시도", { kind: "secondary", block: false, go: "search-loading" })) }; } },
     { id: "detail", group: "센터 상세", name: "상세 · 신청 없음(status none) → 센터 등록",
       next: [["센터 등록", "consent"], ["대상 소멸", "detail-gone"]],
       api: "상세 CTR-04~06 (startup-api-matrix.md:59) 05 항목 → none · 이름·주소·전화 연결·운영 시간·소개, 등록 선택 시 W", cases: ["T02"],
@@ -427,20 +432,20 @@ const FLOW = {
       api: "09.requests → J,pending · 상세 버튼 (startup-api-matrix.md:67)", cases: ["T02", "T24"],
       refs: ["screen-flows.md:153 pending이면 \"승인 대기 중\"", "02 CTR-05 버튼이 \"승인 대기 중\"으로 바뀐다"],
       note: "active·pending 중복 신청 금지.",
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), foot: btn("승인 대기 중", { disabled: T("관리자가 승인하면 이용할 수 있어요") }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), foot: btn("승인 대기 중", { disabled: "센터에서 승인하면 이용할 수 있어요" }) }; } },
     { id: "detail-rejected", group: "센터 상세", name: "상세 · 거절됨 → 다시 신청",
       next: [["다시 신청", "consent"]],
       api: "05 항목 → rejected (startup-api-matrix.md:59), 05→W→새 06 (68)", cases: ["T25"],
       refs: ["screen-flows.md:153 거절이면 다시 신청", "screen-flows.md:156 05 상세 재확인 후 W부터 재신청"],
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", T("이전 신청이 거절됐어요"), T("다시 신청할 수 있어요."))), foot: btn("다시 신청", { go: "consent" }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "이전 신청이 거절됐어요", "다시 신청할 수 있어요.")), foot: btn("다시 신청", { go: "consent" }) }; } },
     { id: "detail-active", group: "센터 상세", name: "상세 · 등록 완료(중복 신청 금지)",
       api: "05 항목 → active (startup-api-matrix.md:59 active 중복 신청 금지)", cases: ["T02"],
       refs: ["screen-flows.md:153 등록 완료면 중복 신청 금지"],
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), foot: btn("센터 등록", { disabled: T("이미 등록된 센터예요") }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), foot: btn("센터 등록", { disabled: "이미 등록된 센터예요" }) }; } },
     { id: "detail-gone", group: "센터 상세", name: "대상 소멸 → 검색으로",
       api: "대상 소멸 시 검색으로 (startup-api-matrix.md:59)", cases: ["T02"],
       refs: ["screen-flows.md:153 대상이 사라지면 검색으로 복귀"],
-      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: notice("info", T("이 센터 정보를 더 볼 수 없어요"), T("검색 결과를 새로 불러왔어요.")) + searchField("") + results({ only: true }) }; } },
+      render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: notice("info", "이 센터 정보를 더 볼 수 없어요", "검색 결과를 새로 불러왔어요.") + searchField("") + results({ only: true }) }; } },
     { id: "consent", group: "정보 제공 동의", name: "동의 시트 · 동의 전",
       next: [["동의 체크", "consent-checked"], ["W 오류", "consent-error"]],
       api: "제공 동의 CTR-05 (startup-api-matrix.md:60) W(center_share) → T3 · 동의 후 06", cases: ["T24"],
@@ -454,7 +459,7 @@ const FLOW = {
     { id: "consent-error", group: "정보 제공 동의", name: "W 오류 → 원문 재조회",
       api: "W 오류 · 원문 재조회 (screen-flows.md:154)", cases: ["T30"],
       refs: ["screen-flows.md:154 W 오류는 원문 재조회", "terms-site-hosting.md R6"],
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), sheet: consentSheet({ werr: true, top: notice("warn", T("약관을 불러오지 못했어요"), T("동의하려면 약관을 다시 불러와 주세요.")) }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), sheet: consentSheet({ werr: true, top: notice("warn", "약관을 불러오지 못했어요", "동의하려면 약관을 다시 불러와 주세요.") }) }; } },
     { id: "submitting", group: "신청 결과", name: "06 전송 중(R2 보호·재탭 막음)",
       next: [["ACCEPTED(Q) → X7", "processing"], ["응답 유실 → X8", "checking"], ["TERMS_CHANGED", "terms-changed"], ["STATE_CHANGED", "state-changed"]],
       api: "신청 처리 CTR-05·APP-02 (startup-api-matrix.md:61) 06(C,T3,R2) 전송", cases: ["T19"],
@@ -466,13 +471,13 @@ const FLOW = {
       api: "06 → ACCEPTED(Q) · 처리 중·X7(Q) (startup-api-matrix.md:61)", cases: ["T19"],
       refs: ["screen-flows.md:178 접수 ACCEPTED는 \"처리 중\"으로 표시하고 Q로 X7", "screen-flows.md:128 접수 → X7 처리 중"],
       note: "승인 대기·성공 표시 금지. 이탈해도 Q 보존·X7 재개.",
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "처리 중", T("신청을 접수했어요. 결과를 확인하고 있어요."))), foot: btn("결과 확인", { busy: true }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "처리 중", "신청을 접수했어요. 결과를 확인하고 있어요.")), foot: btn("결과 확인", { busy: true }) }; } },
     { id: "checking", group: "신청 결과", name: "신청 결과 확인 중(PENDING·유실 → X8) · 결과 확인만",
       next: [["X8 DONE · 알림 권한 첫 안내 전 → 흐름 6 권한 안내", "flow-6-alerts.html?s=perm-intro"], ["X8 DONE · 이미 안내함", "done"], ["X8 UNKNOWN", "unknown"], ["X8 ACCESS_DENIED", "access-denied"]],
       api: "결과 확인 CTR-05·APP-05 (startup-api-matrix.md:62) X7 또는 X8 → PENDING · 결과 확인 중·같은 조회를 간격 늘려 반복", cases: ["T19"],
       refs: ["screen-flows.md:155 06 미결에는 \"신청 결과 확인 중\"과 결과 확인만, 닫아도 잠금 유지", "screen-flows.md:178 수동 결과 확인도 진행 중 조회와 겹치지 않게"],
       note: "06 재탭·자동 중복 제출·새 Q 추정 금지. 이탈 후에도 이 단계에서 재개.",
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "신청 결과 확인 중", T("잠시 뒤 다시 확인해요."))), foot: btn("결과 확인", { go: "checking-busy" }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "신청 결과 확인 중", "잠시 뒤 자동으로 다시 확인해요.")), foot: btn("결과 확인", { go: "checking-busy" }) }; } },
     { id: "checking-busy", group: "신청 결과", name: "결과 확인 조회 진행 중(겹침 막음)",
       api: "X8(request_join,R2,C,{termId:T3}) 진행 중 (startup-api-matrix.md:62·101)", cases: ["T19"],
       refs: ["screen-flows.md:178"],
@@ -482,22 +487,22 @@ const FLOW = {
       api: "결과 미기록 CTR-05·APP-02 (startup-api-matrix.md:63) X8 → UNKNOWN · 원 주체·현재 권한 확인 및 복구 허용 시에만 같은 R2·입력으로 06", cases: ["T19"],
       refs: ["screen-flows.md:179 UNKNOWN은 미실행 증거가 아니다, 허용될 때만 같은 R·원 입력으로 복구, 그 외 보류", "startup-api-matrix.md:102"],
       note: "새 R·다른 입력 재전송 금지. 복구 재전송은 앱이 판정해 자동으로 하며 회원에게 새 신청 버튼을 주지 않는다.",
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("warn", "신청 결과 확인 중", T("결과를 아직 알 수 없어요. 새로 신청하지 말고 결과를 확인해 주세요."))), foot: btn("결과 확인", { go: "checking-busy" }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("warn", "신청 결과 확인 중", K("K06", "신청이 처리됐는지 아직 알 수 없어요. 다시 신청하지 말고 결과 확인을 눌러 주세요."))), foot: btn("결과 확인", { go: "checking-busy" }) }; } },
     { id: "access-denied", group: "신청 결과", name: "접근 거절(X8 ACCESS_DENIED) → 허용된 09로",
       next: [["09 다시 확인", "loading"]],
       api: "접근 거절 CTR-05~06 (startup-api-matrix.md:64) X8 → ACCESS_DENIED · 확인 중단·허용된 09로 복귀", cases: ["T19", "T28"],
       refs: ["screen-flows.md:179 X8 접근 거절은 확인과 재전송을 중단하고 허용된 09로", "startup-api-matrix.md:103"],
       note: "X8 반복·다른 계정 조회·재전송 금지.",
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: notice("warn", T("이 신청의 결과를 확인할 수 없어요"), T("내 센터 정보를 다시 불러올게요.")), foot: btn(T("확인"), { go: "loading" }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: notice("warn", "이 신청의 결과를 확인할 수 없어요", "내 센터 정보를 다시 불러올게요."), foot: btn("확인", { go: "loading" }) }; } },
     { id: "terms-changed", group: "신청 결과", name: "신청 거절 TERMS_CHANGED → 현행본 재동의",
       api: "신청 거절 CTR-05 (startup-api-matrix.md:65) TERMS_CHANGED · W 재동의", cases: ["T24"],
       refs: ["screen-flows.md:154 TERMS_CHANGED면 선택 해제 후 현행본에 재동의", "startup-api-matrix.md:65 새 의사만 새 R"],
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), sheet: consentSheet({ top: notice("warn", T("약관이 바뀌었어요"), T("바뀐 약관을 확인하고 다시 동의해 주세요.")) }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), sheet: consentSheet({ top: notice("warn", K("K10", "약관이 바뀌었어요"), K("K10", "바뀐 약관을 확인하고 다시 동의해 주세요.")) }) }; } },
     { id: "state-changed", group: "신청 결과", name: "신청 거절 STATE_CHANGED → 09·05 갱신",
       api: "STATE_CHANGED · 09·05 갱신, REQUEST_CONFLICT는 원 요청 대조 (startup-api-matrix.md:65)", cases: ["T02", "T25"],
       refs: ["screen-flows.md:155 중복 상태 거절은 09·05 갱신", "startup-api-matrix.md:65 관리자 거절 카드 추정·자동 제출 금지"],
       note: "예시는 이미 승인 대기 중인 신청이 있던 경우다.",
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", T("신청 상태가 바뀌었어요"), T("최신 상태로 다시 보여 드려요."))), foot: btn("승인 대기 중", { disabled: T("관리자가 승인하면 이용할 수 있어요") }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "신청 상태가 바뀌었어요", "최신 상태로 다시 보여 드려요.")), foot: btn("승인 대기 중", { disabled: "센터에서 승인하면 이용할 수 있어요" }) }; } },
     { id: "done", group: "신청 결과", name: "신청 완료(DONE) → 05·09 갱신 후 검색 목록",
       next: [["갱신 실패", "done-refresh-fail"], ["검색 닫기 → 센터 없음", "none-pending"]],
       api: "신청 완료 CTR-05~06 (startup-api-matrix.md:66) X7 또는 X8 → DONE(result=J) · 05와 09 갱신 후 검색 목록 복귀", cases: ["T19"],
@@ -508,7 +513,7 @@ const FLOW = {
       next: [["상태 다시 확인", "done"]],
       api: "실패는 완료 유지·최신 정보 재조회만 (startup-api-matrix.md:66)", cases: ["T19"],
       refs: ["screen-flows.md:155 완료 뒤 05 또는 09 실패는 \"신청 완료 · 상태 다시 확인\"으로 조회만", "screen-flows.md:135-136 완료 유지 · 조회만 재시도"],
-      render: function () { return { title: "센터 검색", close: { label: "검색 닫기", go: "none-pending" }, body: notice("warn", "신청 완료 · 상태 다시 확인", T("신청은 완료됐어요. 최신 상태를 불러오지 못했어요.")) + searchField("") + results(), foot: btn("상태 다시 확인", { kind: "secondary", go: "done" }) }; } },
+      render: function () { return { title: "센터 검색", close: { label: "검색 닫기", go: "none-pending" }, body: notice("warn", "신청 완료 · 상태 다시 확인", "신청은 완료됐어요. 최신 상태를 불러오지 못했어요.") + searchField("") + results(), foot: btn("상태 다시 확인", { kind: "secondary", go: "done" }) }; } },
     { id: "none-pending", group: "신청 카드", name: "센터 없음 + 승인 대기 카드",
       next: [["당겨서 갱신", "pull-refresh"], ["신청 취소", "cancel-dialog"]],
       api: "승인 대기 CTR-05~06·08 (startup-api-matrix.md:67) 09.requests → J,pending · 승인 대기 카드·검색 유지", cases: ["T02", "T24"],
@@ -519,24 +524,30 @@ const FLOW = {
       next: [["09 pending 유지", "none-pending"], ["09 rejected", "none-rejected"], ["09 active → 흐름 5 첫 승인", "flow-5-home.html?s=first-home-loading"]],
       api: "당김·복귀 09·28 (startup-api-matrix.md:67), 첫 승인 09 → active=[C,…] (69)", cases: ["T02", "T28"],
       refs: ["screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께", "screen-flows.md:158 당겨서 갱신·앱 복귀·승인 알림에서 09 확인"],
-      render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: refreshing(T("새로 확인하는 중")) + noneBody({ card: requestCard("pending") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } },
+      render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: refreshing("새로 확인하는 중") + noneBody({ card: requestCard("pending") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } },
     { id: "cancel-dialog", group: "신청 카드", name: "신청 취소 확인창(07)",
       api: "취소 확인 시 07(C,J,R3) (startup-api-matrix.md:67)", cases: ["T02", "T24"],
       refs: ["screen-flows.md:156 대기는 확인창을 거쳐 신청 취소 07(2026-12-17 결정)", "02 CTR-08 취소하면 관리자의 신청 목록에서 사라진다", "design-system.md 7절 확인창·위험 버튼"],
       note: "돌아가기에 초점. Esc·뒤로는 돌아가기와 같다.",
       render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending") }),
-        dialog: { title: T(C.name + " 신청을 취소할까요?"), body: '<p>' + T("취소하면 관리자의 신청 목록에서 사라져요.") + '</p>', buttons: btn("돌아가기", { kind: "secondary", go: "none-pending", esc: true }) + btn("신청 취소", { kind: "danger", go: "cancel-busy" }) } }); } },
+        dialog: { title: K("K11", C.name + " 신청을 취소할까요?"), body: '<p>' + K("K11", "취소하면 센터에 보낸 신청이 사라져요.") + '</p>', buttons: btn("돌아가기", { kind: "secondary", go: "none-pending", esc: true }) + btn("신청 취소", { kind: "danger", go: "cancel-busy" }) } }); } },
     { id: "cancel-busy", group: "신청 카드", name: "신청 취소 처리 중(07 → 일반 변경 복구)",
       next: [["07 DONE → 09 갱신", "none"], ["취소보다 승인이 먼저 → 흐름 5", "flow-5-home.html?s=first-home-loading"]],
       api: "07·08은 독립 R로 접수, 일반 변경 복구, 확정 후 09 (startup-api-matrix.md:74)", cases: ["T02", "T24"],
       refs: ["screen-flows.md:156 07·08은 일반 변경 복구를 거쳐 확정 후 09 갱신, 취소보다 승인이 앞서면 등록 상태 반영", "07-api-specification.md:479 T02"],
       render: function () { return noCenter({ bellNav: BELL_EMPTY_PENDING, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("pending", { busy: true }) }) }); } },
-    { id: "none-rejected", group: "신청 카드", name: "센터 없음 + 거절됨 카드",
-      next: [["지우기 08 → 09", "none"], ["다시 신청", "detail-rejected"]],
-      api: "거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected · 거절됨·28, 삭제 08(C,J,R4) 또는 05→W→새 06", cases: ["T25"],
-      refs: ["screen-flows.md:142-144 거절됨 카드 → 재신청 또는 08 삭제", "screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정), 새 신청 성공 전 기존 거절을 임의 제거하지 않는다", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면, 센터가 없어도 표시(2026-12-17 결정)", "startup-api-matrix.md:113 global_unread true"],
-      note: "active가 0곳일 때만 센터 없음에 카드를 둔다(있으면 센터 관리 카드, 범위 밖). 종의 점은 global_unread=true라 센터 없이도 표시한다. 미읽음은 거절 알림인데 거절 알림 가상 데이터·문구가 startup-api-matrix.md(112-115줄에는 승인 알림만)에 없어 범위 밖이므로 종을 눌러도 바뀌지 않는다(흐름 5 read-home-center-unread와 같은 처리, 후속: 임시 문구 확정 작업에서 거절 알림 문구와 함께 추가). 지우기는 확인창 없이 바로 08을 보낸다.",
-      render: function () { return noCenter({ unread: true, bellNav: null, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("rejected") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } }
+    { id: "none-rejected", group: "신청 카드", name: "센터 없음 + 거절됨 카드 · 거절 알림 읽지 않음",
+      next: [["지우기 08 → 09", "none"], ["다시 신청", "detail-rejected"], ["종 → 흐름 6 거절 알림", "flow-6-alerts.html?s=inbox-rejected"]],
+      api: "거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected, global_unread=true (113) · 거절됨·28, 삭제 08(C,J,R4) 또는 05→W→새 06", cases: ["T25"],
+      refs: ["screen-flows.md:142-144 거절됨 카드 → 재신청 또는 08 삭제", "screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정), 새 신청 성공 전 기존 거절을 임의 제거하지 않는다", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면, 센터가 없어도 표시(2026-12-17 결정)", "startup-api-matrix.md:113 global_unread true", "copy.md 4절 거절 알림 가상 정보(K13)"],
+      note: "active가 0곳일 때만 센터 없음에 카드를 둔다(있으면 센터 관리 카드, 범위 밖). 종의 점은 global_unread=true라 센터 없이도 표시한다. 미읽음은 거절 알림이라 종은 거절 알림이 읽지 않음인 흐름 6 inbox-rejected로 가고, 닫으면 이 상태로 돌아온다. 지우기는 확인창 없이 바로 08을 보낸다(알림 내역의 거절 알림은 지워지지 않는다).",
+      render: function () { return noCenter({ unread: true, bellNav: BELL_REJECTED, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("rejected") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } },
+    { id: "none-rejected-read", group: "신청 카드", name: "센터 없음 + 거절됨 카드 · 거절 알림 읽은 뒤",
+      next: [["지우기 08 → 09", "none"], ["다시 신청", "detail-rejected"], ["종 → 흐름 6 거절 알림(읽음)", "flow-6-alerts.html?s=inbox-rejected-read"]],
+      api: "거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected · 29 또는 30 뒤 global_unread=false", cases: ["T25"],
+      refs: ["screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)", "screen-flows.md:198 29·30 뒤 28·09 갱신", "02 3.4 등록 거절 알림은 이동하지 않아요"],
+      note: "흐름 6에서 거절 알림을 29(항목) 또는 30(모두 읽음)으로 읽고 닫은 상태다. 거절 카드는 그대로이고 global_unread=false라 종 점이 없다. 종은 거절 알림이 읽음인 흐름 6 inbox-rejected-read로 간다.",
+      render: function () { return noCenter({ bellNav: BELL_REJECTED_READ, title: "등록된 센터가 없어요", body: noneBody({ card: requestCard("rejected") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } }
   ]
 };
 
@@ -545,8 +556,10 @@ const FLOW = {
 <script>
 /* ===== 흐름 시안 공통 스크립트 시작 ===== */
 "use strict";
-/* 문서에 문구가 없어 시안에서 정한 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
+/* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임).
+   copy.md 3절의 사용자 검토 대기 핵심 문구는 K(번호, 확정안)로 감싼다(파선 밑줄, 조작판 목록에 번호와 함께 모임). */
 function T(s) { return '<span class="tmp">' + s + '</span>'; }
+function K(id, s) { return '<span class="key" data-copy="' + id + '">' + s + '</span>'; }
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
 let _uid = 0;
 function uid(p) { _uid += 1; return (p || "u") + _uid; }
@@ -786,7 +799,7 @@ const App = (function () {
       '<p style="margin-top:6px"><button type="button" id="reset">처음 상태로</button> <button type="button" id="prev">이전 상태</button> <button type="button" id="next">다음 상태</button></p></fieldset>' +
       '<fieldset><legend>테마</legend>' + ["system:시스템 설정 따름", "light:라이트", "dark:다크"].map(function (t) { const k = t.split(":"); return '<label><input type="radio" name="theme" value="' + k[0] + '">' + k[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>글자 크기</legend><label><input type="radio" name="text" value="normal">기본</label><label><input type="radio" name="text" value="large">큰 글자 200%</label></fieldset>' +
-      '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구에 점선 밑줄</label></fieldset>' +
+      '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선·검토 대기 문구 파선 밑줄</label></fieldset>' +
       '<div class="meta" id="meta" aria-live="polite"></div>';
     p.querySelector("#pick-state").addEventListener("change", function (e) { go(e.target.value); });
     p.querySelector("#reset").addEventListener("click", function () { go(FLOW.start); });
@@ -815,8 +828,9 @@ const App = (function () {
   }
   function renderPanelInfo(s) {
     document.getElementById("pick-state").value = s.id;
-    const tmps = [];
+    const tmps = [], keys = [];
     Array.prototype.forEach.call(document.querySelectorAll("#phone .tmp"), function (el) { const t = el.textContent.trim(); if (tmps.indexOf(t) < 0) tmps.push(t); });
+    Array.prototype.forEach.call(document.querySelectorAll("#phone .key"), function (el) { const t = el.dataset.copy + " " + el.textContent.trim(); if (keys.indexOf(t) < 0) keys.push(t); });
     document.getElementById("meta").innerHTML =
       '<dl><dt>상태</dt><dd>' + esc(s.group) + ' · ' + esc(s.name) + ' <code>' + s.id + '</code></dd>' +
       (s.next ? '<dt>서버 응답 가정으로 이어 보기</dt><dd class="nexts">' + s.next.map(function (n) {
@@ -826,6 +840,7 @@ const App = (function () {
       '<dt>계약 시험 사례</dt><dd>' + (s.cases && s.cases.length ? s.cases.join(", ") : "-") + '</dd>' +
       '<dt>문서 근거</dt><dd>' + (s.refs || []).map(esc).join("<br>") + '</dd>' +
       (s.note ? '<dt>참고</dt><dd>' + s.note + '</dd>' : "") +
+      '<dt>사용자 검토 대기 핵심 문구(' + keys.length + ', copy.md 3절)</dt><dd>' + (keys.length ? '<ul>' + keys.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "없음") + '</dd>' +
       '<dt>임시 문구(' + tmps.length + ')</dt><dd>' + (tmps.length ? '<ul>' + tmps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "없음") + '</dd></dl>';
   }
 

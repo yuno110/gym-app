@@ -133,8 +133,9 @@ html[data-shot="1"] .panel { display: none; }
 html[data-shot="1"] .stage { padding: 0; }
 html[data-shot="1"] body { background: var(--bg); }
 html[data-shot="1"] .phone { border: 0; border-radius: 0; box-shadow: none; }
-/* 임시 문구 표시(문서에 문구가 없어 시안에서 정한 글). 조작판에서 끌 수 있다 */
+/* 임시 문구(점선, 원문에 없는 시안 글)와 사용자 검토 대기 핵심 문구(파선, docs/member-app/copy.md 3절) 표시. 조작판에서 끌 수 있다 */
 html[data-tmp="1"] .tmp { text-decoration: underline dotted var(--muted) 2px; text-underline-offset: 3px; }
+html[data-tmp="1"] .key { text-decoration: underline dashed var(--accent) 2px; text-underline-offset: 3px; }
 
 /* ----- 휴대폰 틀 390×844 ----- */
 .phone {
@@ -320,35 +321,35 @@ function termsBody(o) {
   o = o || {};
   const dis = o.disabled;
   return (o.top || "") +
-    '<p>' + T("이용하려면 아래 약관에 동의해 주세요.") + '</p>' +
+    '<p>' + "이용하려면 아래 약관에 동의해 주세요." + '</p>' +
     check("필수 전체 선택", { all: true, on: o.on, go: o.on ? "terms" : "terms-all", disabled: dis }) +
-    '<div class="consent-row">' + check('<span class="chip">' + T("필수") + '</span> 이용약관', { on: o.on, go: o.on ? "terms" : "terms-all", disabled: dis }) +
-    '<button type="button" class="pick"' + (dis ? ' aria-disabled="true"' : ' data-go="terms-doc"') + ' aria-label="이용약관 원문 보기">' + T("원문 보기") + '</button></div>' +
-    '<div class="consent-row">' + check('<span class="chip">' + T("필수") + '</span> 개인정보 수집 동의', { on: o.on, go: o.on ? "terms" : "terms-all", disabled: dis }) +
-    '<button type="button" class="pick"' + (dis ? ' aria-disabled="true"' : ' data-go="terms-doc"') + ' aria-label="개인정보 수집 동의 원문 보기">' + T("원문 보기") + '</button></div>';
+    '<div class="consent-row">' + check('<span class="chip">' + "필수" + '</span> 이용약관', { on: o.on, go: o.on ? "terms" : "terms-all", disabled: dis }) +
+    '<button type="button" class="pick"' + (dis ? ' aria-disabled="true"' : ' data-go="terms-doc"') + ' aria-label="이용약관 원문 보기">' + "원문 보기" + '</button></div>' +
+    '<div class="consent-row">' + check('<span class="chip">' + "필수" + '</span> 개인정보 수집 동의', { on: o.on, go: o.on ? "terms" : "terms-all", disabled: dis }) +
+    '<button type="button" class="pick"' + (dis ? ' aria-disabled="true"' : ' data-go="terms-doc"') + ' aria-label="개인정보 수집 동의 원문 보기">' + "원문 보기" + '</button></div>';
 }
-function termsFoot(on) { return on ? btn(T("다음"), { go: "info" }) : btn(T("다음"), { disabled: T("필수 약관에 모두 동의해야 다음으로 갈 수 있어요") }); }
+function termsFoot(on) { return on ? btn("다음", { go: "info" }) : btn("다음", { disabled: "필수 약관에 모두 동의해 주세요" }); }
 function infoBody(o) {
   o = o || {};
   const L = o.lock;
   return (o.top || "") +
     field({ label: "휴대폰 번호", type: "tel", inputmode: "numeric", value: o.empty ? "" : PHONE, placeholder: "010-0000-0000", disabled: L }) +
     field({ label: "비밀번호", type: "password", value: o.empty ? "" : (o.badpw ? "abcd1234" : "Abcd1234!"), pw: !L, disabled: L }) +
-    field({ label: "비밀번호 확인", type: "password", value: o.empty ? "" : (o.badpw ? "abcd123" : "Abcd1234!"), disabled: L, error: o.badpw ? T("비밀번호가 일치하지 않아요") : null }) +
-    checklist(o.empty ? [["8자 이상", false], [T("영문 대문자"), false], [T("영문 소문자"), false], ["숫자", false], ["특수문자", false], [T("비밀번호 일치"), false]]
-      : o.badpw ? [["8자 이상", true], [T("영문 대문자"), false], [T("영문 소문자"), true], ["숫자", true], ["특수문자", false], [T("비밀번호 일치"), false]]
-      : [["8자 이상", true], [T("영문 대문자"), true], [T("영문 소문자"), true], ["숫자", true], ["특수문자", true], [T("비밀번호 일치"), true]]) +
-    field({ label: "실명", value: o.empty || o.badpw ? "" : "하늘", disabled: L, error: o.badpw ? T("실명을 입력해 주세요") : null }) +
-    field({ label: "생년월일", value: o.empty ? "" : (o.badpw ? "2013-03-02" : "2000-05-06"), placeholder: "YYYY-MM-DD", disabled: L, pick: L ? null : { label: T("달력"), go: o.self || "info" }, error: o.badpw ? T("만 14세 미만은 가입할 수 없어요") : null, help: o.badpw ? null : T("만 14세 미만은 가입할 수 없어요") }) +
+    field({ label: "비밀번호 확인", type: "password", value: o.empty ? "" : (o.badpw ? "abcd123" : "Abcd1234!"), disabled: L, error: o.badpw ? "비밀번호가 일치하지 않아요" : null }) +
+    checklist(o.empty ? [["8자 이상", false], ["영문 대문자", false], ["영문 소문자", false], ["숫자", false], ["특수문자", false], ["비밀번호 일치", false]]
+      : o.badpw ? [["8자 이상", true], ["영문 대문자", false], ["영문 소문자", true], ["숫자", true], ["특수문자", false], ["비밀번호 일치", false]]
+      : [["8자 이상", true], ["영문 대문자", true], ["영문 소문자", true], ["숫자", true], ["특수문자", true], ["비밀번호 일치", true]]) +
+    field({ label: "실명", value: o.empty || o.badpw ? "" : "하늘", disabled: L, error: o.badpw ? "실명을 입력해 주세요" : null }) +
+    field({ label: "생년월일", value: o.empty ? "" : (o.badpw ? "2013-03-02" : "2000-05-06"), placeholder: "예: 2000-01-31", disabled: L, pick: L ? null : { label: "달력", go: o.self || "info" }, error: o.badpw ? "만 14세 미만은 가입할 수 없어요" : null, help: o.badpw ? null : "만 14세 미만은 가입할 수 없어요" }) +
     '<div class="field"><span class="flabel" id="g-l">성별</span>' + choice("성별", ["여성", "남성"], o.empty ? -1 : 0) + '</div>';
 }
 function otpBody(o) {
   o = o || {};
   return (o.top || "") +
-    '<p>' + T(PHONE + "로 보낸 인증번호 6자리를 입력해 주세요.") + '</p>' +
+    '<p>' + PHONE + "로 보낸 인증번호 6자리를 입력해 주세요." + '</p>' +
     field({ label: "인증번호", type: "text", inputmode: "numeric", value: o.code || "", placeholder: "000000", cls: "otp", disabled: o.lock, error: o.error || null }) +
     (o.resend ? btn("다시 받기", { kind: "secondary", go: "otp" }) : btn("다시 받기", { kind: "secondary", disabled: '다시 받기까지 <span class="num">42</span>초' })) +
-    '<div class="row-actions">' + textBtn(T("번호 바꾸기"), { go: "info-filled" }) + '</div>';
+    '<div class="row-actions">' + textBtn("번호 바꾸기", { go: "info-filled" }) + '</div>';
 }
 const FLOW = {
   id: "flow-2-signup",
@@ -359,7 +360,7 @@ const FLOW = {
       next: [["W 두 응답 정상", "terms"], ["W 오류·검증 실패", "terms-error"]],
       api: "가입 약관 AUTH-05 (startup-api-matrix.md:33) W(service), W(privacy) 조회 중", cases: ["T01"],
       refs: ["screen-flows.md:94 가입 1에서 W의 현행 이용약관·개인정보 수집 동의", "terms-site-hosting.md 결정 상태(current.json → 버전 HTML)"],
-      render: function () { return { title: "회원가입", step: "1 약관 보기", close: CANCEL, body: loading(T("약관을 불러오는 중")), foot: termsFoot(false) }; } },
+      render: function () { return { title: "회원가입", step: "1 약관 보기", close: CANCEL, body: loading("약관을 불러오는 중"), foot: termsFoot(false) }; } },
     { id: "terms", group: "가입 1 약관 보기", name: "약관 · 동의 전",
       next: [["전체 선택", "terms-all"], ["원문 보기", "terms-doc"]],
       api: "W(service), W(privacy) → T1,T2 · 각 원문 표시·필수 동의 후 입력 (startup-api-matrix.md:33)", cases: ["T01"],
@@ -374,122 +375,122 @@ const FLOW = {
       api: "W 원문(document_url) 표시, kind·version·effective_at·term_id 대조 (startup-api-matrix.md:48)", cases: ["T01"],
       refs: ["screen-flows.md:94 원문은 앱 안에서 W의 약관 웹페이지(버전 HTML)를 열어 보인다(2026-12-17 결정)", "screen-flows.md:94 원문에서 돌아오면 선택 유지", "terms-site-hosting.md 256줄 원문 표시 방식"],
       note: "표시 방식은 앱 안 웹페이지로 정했다(2026-12-17 결정). 원문 내용은 별도 작업(약관 문구 작성)이라 자리만 그렸다. TERMS_CHANGED 재조회 횟수·간격 제한 값은 약관 문구 작업 때 정한다.",
-      render: function () { return { title: "이용약관", close: { label: "닫기", go: "terms" }, body: '<div class="doc-box">' + T("약관 원문(W의 버전 HTML)을 앱 안 웹페이지로 이 자리에 열어요. 원문 문구는 아직 정하지 않았어요.") + '</div>' }; } },
+      render: function () { return { title: "이용약관", close: { label: "닫기", go: "terms" }, body: '<div class="doc-box">' + "이 자리에 약관 원문 웹페이지가 열려요." + '</div>' }; } },
     { id: "terms-error", group: "가입 1 약관 보기", name: "W 오류·검증 실패 → 원문 재조회",
       next: [["다시 불러오기", "terms-loading"]],
       api: "W 시각·버전 오류 또는 전송 실패면 동의를 막고 W부터 다시 읽는다 (startup-api-matrix.md:48)", cases: ["T01", "T30"],
       refs: ["startup-api-matrix.md:48", "terms-site-hosting.md R6 누락·불일치·전송 실패면 동의를 막고 현행본부터"],
-      render: function () { return { title: "회원가입", step: "1 약관 보기", close: CANCEL, body: termsBody({ disabled: true, top: notice("warn", T("약관을 불러오지 못했어요"), T("동의하려면 약관을 다시 불러와 주세요.")) }), foot: btn(T("다시 불러오기"), { kind: "secondary", go: "terms-loading" }) + termsFoot(false) }; } },
+      render: function () { return { title: "회원가입", step: "1 약관 보기", close: CANCEL, body: termsBody({ disabled: true, top: notice("warn", "약관을 불러오지 못했어요", "동의하려면 약관을 다시 불러와 주세요.") }), foot: btn("다시 불러오기", { kind: "secondary", go: "terms-loading" }) + termsFoot(false) }; } },
     { id: "terms-mismatch", group: "가입 1 약관 보기", name: "버전 변경 · 해당 동의 무효화",
       api: "W 두 응답 버전 불일치 시 동의 중단 (07 T01), 버전 변경·원문 검증 실패 시 해당 동의 무효화", cases: ["T01"],
       refs: ["screen-flows.md:94 버전 변경·원문 검증 실패 시 해당 동의를 무효화", "07-api-specification.md:478 T01"],
-      render: function () { return { title: "회원가입", step: "1 약관 보기", close: CANCEL, body: termsBody({ top: notice("warn", T("약관이 바뀌었어요"), T("바뀐 약관을 확인하고 다시 동의해 주세요.")) }), foot: termsFoot(false) }; } },
+      render: function () { return { title: "회원가입", step: "1 약관 보기", close: CANCEL, body: termsBody({ top: notice("warn", K("K10", "약관이 바뀌었어요"), K("K10", "바뀐 약관을 확인하고 다시 동의해 주세요.")) }), foot: termsFoot(false) }; } },
     { id: "info", group: "가입 2 회원 정보", name: "회원 정보 · 빈 입력",
       next: [["입력 완료", "info-filled"]],
       api: "가입 입력 AUTH-03~06 (startup-api-matrix.md:34) 발송 전", cases: ["T01"],
       refs: ["screen-flows.md:94 번호, 비밀번호와 확인, 실명, 생년월일 달력, 성별 선택(여성·남성, 2026-12-17 결정)", "02 AUTH-04", "01-tech-stack.md:473-477 8자·대소문자·숫자·특수문자"],
       note: "입력은 인증 전 임시로만 둔다. 뒤로는 약관(선택 유지).",
-      render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: infoBody({ empty: true, self: "info" }), foot: btn(T("인증번호 받기"), { disabled: T("모든 항목을 입력해 주세요") }) + '<div class="row-actions">' + textBtn(T("이전 단계"), { go: "terms-all" }) + '</div>' }; } },
+      render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: infoBody({ empty: true, self: "info" }), foot: btn("인증번호 받기", { disabled: "모든 항목을 입력해 주세요" }) + '<div class="row-actions">' + textBtn("이전 단계", { go: "terms-all" }) + '</div>' }; } },
     { id: "info-filled", group: "가입 2 회원 정보", name: "회원 정보 · 입력 완료",
       next: [["01 확인", "info-checking"]],
       api: "시험 번호·암호 확인·이름·생일·성별 (startup-api-matrix.md:34)", cases: ["T01"],
       refs: ["screen-flows.md:94 항목별 검사", "startup-api-matrix.md:48 국내 010 뒤 8자리를 8210 뒤 8자리로"],
-      render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: infoBody({ self: "info-filled" }), foot: btn(T("인증번호 받기"), { go: "info-checking" }) + '<div class="row-actions">' + textBtn(T("이전 단계"), { go: "terms-all" }) + '</div>' }; } },
+      render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: infoBody({ self: "info-filled" }), foot: btn("인증번호 받기", { go: "info-checking" }) + '<div class="row-actions">' + textBtn("이전 단계", { go: "terms-all" }) + '</div>' }; } },
     { id: "info-errors", group: "가입 2 회원 정보", name: "회원 정보 · 항목 오류(만 14세 미만·미입력·비밀번호 조건)",
       api: "만 14세 미만·필수값 오류 제출 금지 (startup-api-matrix.md:34)", cases: ["T01"],
       refs: ["screen-flows.md:94 한국 날짜로 만 14세 미만과 미입력은 발송 전 차단, 항목별 표시", "startup-api-matrix.md:48 나이는 서버 한국 날짜로 14세 당일부터"],
       note: "가상 today 2027-01-10 기준 2013-03-02는 만 13세다. 제출하면 첫 오류 칸으로 초점을 옮긴다.",
-      render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: infoBody({ badpw: true, self: "info-errors" }), foot: btn(T("인증번호 받기"), { disabled: T("표시된 항목을 고쳐 주세요") }) }; } },
+      render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: infoBody({ badpw: true, self: "info-errors" }), foot: btn("인증번호 받기", { disabled: "표시된 항목을 고쳐 주세요" }) }; } },
     { id: "info-checking", group: "가입 2 회원 정보", name: "가입 여부 확인 중(01)",
       next: [["01 false → 문자 A1", "otp"], ["01 true", "info-registered"]],
       api: "01(phone) → false 또는 true (startup-api-matrix.md:34)", cases: ["T01"],
       refs: ["01-tech-stack.md:345 가입 여부 확인 DB 함수 → signInWithOtp"],
-      render: function () { return { title: "회원가입", step: "2 회원 정보", body: infoBody({ lock: true }), foot: btn(T("인증번호 받기"), { busy: true }) }; } },
+      render: function () { return { title: "회원가입", step: "2 회원 정보", body: infoBody({ lock: true }), foot: btn("인증번호 받기", { busy: true }) }; } },
     { id: "info-registered", group: "가입 2 회원 정보", name: "이미 가입된 번호(01 true) → 로그인",
       api: "true는 기가입 안내·로그인, 기가입 발송 금지 (startup-api-matrix.md:34)", cases: ["T01"],
       refs: ["screen-flows.md:94 01 true면 문자 없이 \"이미 가입된 번호예요\"와 로그인으로", "02 AUTH-06"],
-      render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: notice("info", "이미 가입된 번호예요", T("이 번호로 로그인해 주세요.")) + infoBody({ lock: true }), foot: btn("로그인", { href: "flow-1-start.html?s=login" }) }; } },
+      render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: notice("info", "이미 가입된 번호예요", "이 번호로 로그인해 주세요.") + infoBody({ lock: true }), foot: btn("로그인", { href: "flow-1-start.html?s=login" }) }; } },
     { id: "otp", group: "가입 3 문자 확인", name: "인증번호 입력 · 다시 받기 대기",
       next: [["오입력", "otp-wrong"], ["유효 시간 지남(180초)", "otp-expired"], ["확인", "otp-verifying"]],
       api: "문자 AUTH-03·07·09 (startup-api-matrix.md:35) A1(가입 true) → OK · 다시 받기까지 남은 초·재발송", cases: ["T01"],
       refs: ["screen-flows.md:95 6자리 코드와 재전송까지 남은 초(“다시 받기까지 n초”), 유효 3분·재전송 60초 분리, 유효 시간 카운트다운 없음(2026-12-17 결정)", "01-tech-stack.md 9장 인증번호 유효 시간 180초·재요청 간격 60초", "02 AUTH-07"],
       note: "60초 안 재발송 금지. 유효 시간(180초)은 화면에 보이지 않고 앱이 발송 시각부터 재어 만료를 판정한다(2026-12-17 결정). 뒤로(인증 전)는 이전 입력 단계, 번호를 바꾸면 이전 코드는 버린다.",
-      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ code: "123456" }), foot: btn(T("확인"), { go: "otp-verifying" }) }; } },
+      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ code: "123456" }), foot: btn("확인", { go: "otp-verifying" }) }; } },
     { id: "otp-wrong", group: "가입 3 문자 확인", name: "오입력 → 다시 입력",
       api: "A2(sms, 6자리) 오류 · 오입력 안내 (startup-api-matrix.md:35)", cases: ["T01"],
       refs: ["screen-flows.md:95 오입력은 다시 입력", "01-tech-stack.md:476 서버는 틀림·만료를 같은 오류로, 앱 남은 시간으로 구분"],
-      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ code: "123465", error: T("인증번호가 맞지 않아요. 다시 입력해 주세요") }), foot: btn(T("확인"), { go: "otp-verifying" }) }; } },
+      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ code: "123465", error: "인증번호가 맞지 않아요. 다시 입력해 주세요" }), foot: btn("확인", { go: "otp-verifying" }) }; } },
     { id: "otp-expired", group: "가입 3 문자 확인", name: "만료(앱이 잰 180초 지남) → 오류 안내·다시 받기",
       api: "A2 오류 + 앱 타이머 180초 만료 · 만료 안내 (startup-api-matrix.md:35)", cases: ["T01"],
       refs: ["screen-flows.md:95 만료는 오류 안내 후 다시 받기, 서버가 구별하지 못하면 앱이 잰 180초로 구별(2026-12-17 결정)", "01-tech-stack.md:522 \"인증 시간이 지났어요\""],
       note: "유효 시간(180초)이 재요청 간격(60초)보다 길어 만료 때는 다시 받기가 이미 열려 있다.",
-      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ code: "123456", resend: true, error: "인증 시간이 지났어요" }), foot: btn(T("확인"), { disabled: T("인증번호를 다시 받아 주세요") }) }; } },
+      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ code: "123456", resend: true, error: "인증 시간이 지났어요" }), foot: btn("확인", { disabled: K("K07", "새 인증번호를 받아 주세요") }) }; } },
     { id: "otp-verifying", group: "가입 3 문자 확인", name: "A2 확인 중",
       next: [["A2 성공 → 02 false → A4 → 03", "finishing"], ["02 true(03 미시도)", "already-member"], ["02 ACCESS_DENIED", "admin-denied"], ["S 발급 불명", "hold"]],
       api: "A2(sms, 6자리) → Login, 성공 시 02 (startup-api-matrix.md:35)", cases: ["T01"],
       refs: ["screen-flows.md:96 A2 전 목적을 보호하고 성공 시 U·S에 묶는다"],
-      render: function () { return { title: "회원가입", step: "3 문자 확인", body: otpBody({ code: "123456", lock: true }), foot: btn(T("확인"), { busy: true }) }; } },
+      render: function () { return { title: "회원가입", step: "3 문자 확인", body: otpBody({ code: "123456", lock: true }), foot: btn("확인", { busy: true }) }; } },
     { id: "finishing", group: "가입 완료", name: "가입 마무리 중(02 false → A4 → 03)",
       next: [["03 성공", "done"], ["03 TERMS_CHANGED", "terms-changed"], ["03 REAUTH_REQUIRED", "reauth"], ["03 STATE_CHANGED", "state-changed"], ["03 응답 유실", "lost"]],
       api: "가입 확인 (startup-api-matrix.md:36) 02() → false, A4(입력 암호) → OK · 가입 완료 (startup-api-matrix.md:37) 03(프로필,[T1,T2],R1)", cases: ["T01"],
       refs: ["screen-flows.md:101 A4 후 03 성공 시 로그인 유지 → 09", "01-tech-stack.md:374-376 5-나 A4, 6 03", "auth-constraint-design.md 결정 4 가입 완료는 otp 10분"],
       note: "02 실패를 false로 간주하지 않는다. 뒤로 가도 전송 기록을 유지한다(닫기 없음). 같은 R에 다른 입력 금지.",
-      render: function () { return { title: "회원가입", step: "3 문자 확인", body: loading(T("가입을 마무리하는 중")) }; } },
+      render: function () { return { title: "회원가입", step: "3 문자 확인", body: loading("가입을 마무리하는 중") }; } },
     { id: "done", group: "가입 완료", name: "가입 완료 → 09 센터 확인",
       next: [["09 → 흐름 4", "flow-4-center.html?s=loading"]],
       api: "03 → N · 로그인 유지·09 (startup-api-matrix.md:37)", cases: ["T01"],
       refs: ["screen-flows.md:76-77 A4 → 03 완료 → 09 센터 확인", "startup-api-matrix.md:37"],
-      render: function () { return { title: "회원가입", body: notice("ok", T("가입이 완료됐어요")) + loading(T("등록된 센터 확인 중")) }; } },
+      render: function () { return { title: "회원가입", body: notice("ok", "가입이 완료됐어요") + loading("등록된 센터를 확인하는 중") }; } },
     { id: "terms-changed", group: "가입 완료", name: "03 TERMS_CHANGED → W 재동의",
       api: "TERMS_CHANGED는 W 재동의, 동의 재사용 금지 (startup-api-matrix.md:37)", cases: ["T01"],
       refs: ["screen-flows.md:106 03의 약관 변경은 W부터 다시 동의", "terms-site-hosting.md 176줄 재조회 횟수·간격 제한(값 미정)"],
-      render: function () { return { title: "회원가입", step: "1 약관 보기", body: termsBody({ top: notice("warn", T("약관이 바뀌었어요"), T("바뀐 약관을 확인하고 다시 동의해 주세요.")) }), foot: termsFoot(false) }; } },
+      render: function () { return { title: "회원가입", step: "1 약관 보기", body: termsBody({ top: notice("warn", K("K10", "약관이 바뀌었어요"), K("K10", "바뀐 약관을 확인하고 다시 동의해 주세요.")) }), foot: termsFoot(false) }; } },
     { id: "reauth", group: "가입 완료", name: "03 REAUTH_REQUIRED → 문자 인증부터 재확인",
       api: "REAUTH_REQUIRED는 재인증 (startup-api-matrix.md:37)", cases: ["T01"],
       refs: ["screen-flows.md:106 인증 근거가 부족하면 문자 인증부터 재확인", "auth-constraint-design.md 결정 4·01-tech-stack.md:453 otp 로그인 뒤 10분"],
-      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ resend: true, top: notice("warn", T("문자 인증을 다시 해 주세요"), T("인증한 지 10분이 지나 가입을 마칠 수 없어요.")) }), foot: btn(T("확인"), { disabled: T("인증번호를 다시 받아 주세요") }) }; } },
+      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ resend: true, top: notice("warn", K("K07", "문자 인증을 다시 해 주세요"), K("K07", "인증한 지 10분이 지나 가입을 마칠 수 없어요. 새 인증번호를 받아 주세요.")) }), foot: btn("확인", { disabled: K("K07", "새 인증번호를 받아 주세요") }) }; } },
     { id: "state-changed", group: "중단 복구", name: "번호 선점(03 STATE_CHANGED) → 02 재확인",
       next: [["02 true", "already-member"], ["02 false", "restart"], ["판정 불명", "hold"]],
       api: "번호 선점 AUTH-03·06 (startup-api-matrix.md:38) 03 → STATE_CHANGED · 같은 S로 02 재확인", cases: ["T01"],
       refs: ["screen-flows.md:106 번호 선점은 기존 정보를 덮지 않고 같은 S의 02로 재확인"],
       note: "기존 정보 덮어쓰기·A4·03 반복·09 직행 금지.",
-      render: function () { return { title: "회원가입", body: loading(T("가입 상태 확인 중")) }; } },
+      render: function () { return { title: "회원가입", body: loading("가입 상태를 확인하는 중") }; } },
     { id: "already-member", group: "중단 복구", name: "기가입(02 true, 03 미시도) · 이번 세션 종료 확인 중",
       next: [["E4 부재 확인", "already-member-ready"]],
       api: "기가입 AUTH-06·10 (startup-api-matrix.md:39) A2 직후 또는 복원 02 → true · 기가입 안내·회원 종료 후 로그인", cases: ["T01"],
       refs: ["screen-flows.md:101-102 기가입 안내 → 이번 S 종료 확인 → 로그인, A4 금지", "screen-flows.md:79-80"],
       note: "A4·03·09·32 금지. 뒤로 우회 금지(닫기 없음).",
-      render: function () { return { title: "이미 가입된 번호예요", body: '<p>' + T("이 번호의 계정으로 로그인해 주세요.") + '</p>' + refreshing(T("이번 세션 종료 확인 중")), foot: btn("로그인", { disabled: T("세션 종료를 확인한 뒤 이동할 수 있어요") }) }; } },
+      render: function () { return { title: "이미 가입된 번호예요", body: '<p>' + "이 번호의 계정으로 로그인해 주세요." + '</p>' + refreshing(K("K05", "이 폰의 로그인을 정리하는 중")), foot: btn("로그인", { disabled: K("K05", "로그인 정리가 끝나면 이동할 수 있어요") }) }; } },
     { id: "already-member-ready", group: "중단 복구", name: "기가입 · 종료 확인 후 로그인",
       api: "E4 absent=true 뒤 로그인 (startup-api-matrix.md:39)", cases: ["T01"],
       refs: ["screen-flows.md:79-80"],
-      render: function () { return { title: "이미 가입된 번호예요", body: '<p>' + T("이 번호의 계정으로 로그인해 주세요.") + '</p>', foot: btn("로그인", { href: "flow-1-start.html?s=login" }) }; } },
+      render: function () { return { title: "이미 가입된 번호예요", body: '<p>' + "이 번호의 계정으로 로그인해 주세요." + '</p>', foot: btn("로그인", { href: "flow-1-start.html?s=login" }) }; } },
     { id: "lost", group: "중단 복구", name: "가입 유실(03 전송 후 불명) → 02로 확인",
       next: [["02 true → 완료", "done"], ["02 false", "restart"]],
       api: "가입 유실 AUTH-03·10 (startup-api-matrix.md:40) A5→02 → true · 완료 확인·09", cases: ["T01"],
       refs: ["screen-flows.md:103 03 전송 후 응답 유실: true면 03 반복 없이 09", "startup-api-matrix.md:40 03 반복·X8 대체 금지"],
-      render: function () { return { title: "회원가입", body: loading(T("가입 결과 확인 중")) }; } },
+      render: function () { return { title: "회원가입", body: loading("가입 결과를 확인하는 중") }; } },
     { id: "restart", group: "중단 복구", name: "가입 재개(02 false) · 임시 입력 폐기·종료 확인 중",
       next: [["E4 부재 확인", "restart-ready"]],
       api: "가입 재개 AUTH-03~05·10 (startup-api-matrix.md:41) A5→02 → false · 임시 입력 폐기·임시 종료 후 W→입력→문자", cases: ["T01"],
       refs: ["screen-flows.md:102 임시 입력 폐기 → 이번 S 종료 확인 → 가입 1부터 문자도 새로", "01-tech-stack.md:402 \"가입을 마치지 않았어요\""],
       note: "A4·03 자동 반복 금지. E4까지 대기.",
-      render: function () { return { title: "가입을 마치지 않았어요", body: '<p>' + T("입력한 정보를 지우고 약관 동의부터 다시 진행해요.") + '</p>' + refreshing(T("이번 세션 종료 확인 중")), foot: btn(T("약관부터 다시"), { disabled: T("세션 종료를 확인한 뒤 이동할 수 있어요") }) }; } },
+      render: function () { return { title: "가입을 마치지 않았어요", body: '<p>' + "입력한 정보를 지우고 약관 동의부터 다시 진행해요." + '</p>' + refreshing(K("K05", "이 폰의 로그인을 정리하는 중")), foot: btn("약관부터 다시 하기", { disabled: K("K05", "로그인 정리가 끝나면 이동할 수 있어요") }) }; } },
     { id: "restart-ready", group: "중단 복구", name: "가입 재개 · 약관부터",
       api: "E4 확인 후 약관 (startup-api-matrix.md:41)", cases: ["T01"],
       refs: ["screen-flows.md:81-82 이번 세션 종료 확인 후 가입 처음"],
-      render: function () { return { title: "가입을 마치지 않았어요", body: '<p>' + T("입력한 정보를 지우고 약관 동의부터 다시 진행해요.") + '</p>', foot: btn(T("약관부터 다시"), { go: "terms-loading" }) }; } },
+      render: function () { return { title: "가입을 마치지 않았어요", body: '<p>' + "입력한 정보를 지우고 약관 동의부터 다시 진행해요." + '</p>', foot: btn("약관부터 다시 하기", { go: "terms-loading" }) }; } },
     { id: "admin-denied", group: "중단 복구", name: "역할 거절(02 ACCESS_DENIED) · 종료 후 로그인",
       next: [["E4 부재 확인 → 로그인", "flow-1-start.html?s=login"]],
       api: "역할 거절 AUTH-03·09 (startup-api-matrix.md:42) 02 → ACCESS_DENIED · 가입·찾기 차단, 임시 종료 후 로그인", cases: ["T01"],
       refs: ["01-tech-stack.md:375 관리자 전용 거절이면 같은 번호로 회원가입할 수 없다고 안내하고 중단", "screen-flows.md:106 관리자 전용 거절은 이번 임시 S만 종료"],
       note: "33·A4·03·회원 진입 금지.",
-      render: function () { return { title: T("이 번호로는 회원가입할 수 없어요"), body: refreshing(T("이번 세션 종료 확인 중")), foot: btn("로그인", { disabled: T("세션 종료를 확인한 뒤 이동할 수 있어요") }) }; } },
+      render: function () { return { title: "이 번호로는 회원가입할 수 없어요", body: refreshing(K("K05", "이 폰의 로그인을 정리하는 중")), foot: btn("로그인", { disabled: K("K05", "로그인 정리가 끝나면 이동할 수 있어요") }) }; } },
     { id: "hold", group: "중단 복구", name: "판정 불명 · 보류",
       next: [["확인 재개", "state-changed"]],
       api: "S 발급 불명은 보류 (startup-api-matrix.md:35), 판정 불명은 보류 (38)", cases: ["T01", "T28"],
       refs: ["screen-flows.md:89 접근 보류 · 확인 재개", "screen-flows.md:106 목적·단계·귀속 불명이나 장애는 복구 대기"],
-      render: function () { return { title: "접근 보류", body: notice("warn", T("가입 상태를 확인하지 못했어요"), T("연결을 확인한 뒤 다시 확인해 주세요.")), foot: btn("확인 재개", { go: "state-changed" }) }; } }
+      render: function () { return { title: "접근 보류", body: notice("warn", "가입 상태를 확인하지 못했어요", "연결을 확인한 뒤 확인 재개를 눌러 주세요."), foot: btn("확인 재개", { go: "state-changed" }) }; } }
   ]
 };
 
@@ -498,8 +499,10 @@ const FLOW = {
 <script>
 /* ===== 흐름 시안 공통 스크립트 시작 ===== */
 "use strict";
-/* 문서에 문구가 없어 시안에서 정한 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
+/* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임).
+   copy.md 3절의 사용자 검토 대기 핵심 문구는 K(번호, 확정안)로 감싼다(파선 밑줄, 조작판 목록에 번호와 함께 모임). */
 function T(s) { return '<span class="tmp">' + s + '</span>'; }
+function K(id, s) { return '<span class="key" data-copy="' + id + '">' + s + '</span>'; }
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
 let _uid = 0;
 function uid(p) { _uid += 1; return (p || "u") + _uid; }
@@ -739,7 +742,7 @@ const App = (function () {
       '<p style="margin-top:6px"><button type="button" id="reset">처음 상태로</button> <button type="button" id="prev">이전 상태</button> <button type="button" id="next">다음 상태</button></p></fieldset>' +
       '<fieldset><legend>테마</legend>' + ["system:시스템 설정 따름", "light:라이트", "dark:다크"].map(function (t) { const k = t.split(":"); return '<label><input type="radio" name="theme" value="' + k[0] + '">' + k[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>글자 크기</legend><label><input type="radio" name="text" value="normal">기본</label><label><input type="radio" name="text" value="large">큰 글자 200%</label></fieldset>' +
-      '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구에 점선 밑줄</label></fieldset>' +
+      '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선·검토 대기 문구 파선 밑줄</label></fieldset>' +
       '<div class="meta" id="meta" aria-live="polite"></div>';
     p.querySelector("#pick-state").addEventListener("change", function (e) { go(e.target.value); });
     p.querySelector("#reset").addEventListener("click", function () { go(FLOW.start); });
@@ -768,8 +771,9 @@ const App = (function () {
   }
   function renderPanelInfo(s) {
     document.getElementById("pick-state").value = s.id;
-    const tmps = [];
+    const tmps = [], keys = [];
     Array.prototype.forEach.call(document.querySelectorAll("#phone .tmp"), function (el) { const t = el.textContent.trim(); if (tmps.indexOf(t) < 0) tmps.push(t); });
+    Array.prototype.forEach.call(document.querySelectorAll("#phone .key"), function (el) { const t = el.dataset.copy + " " + el.textContent.trim(); if (keys.indexOf(t) < 0) keys.push(t); });
     document.getElementById("meta").innerHTML =
       '<dl><dt>상태</dt><dd>' + esc(s.group) + ' · ' + esc(s.name) + ' <code>' + s.id + '</code></dd>' +
       (s.next ? '<dt>서버 응답 가정으로 이어 보기</dt><dd class="nexts">' + s.next.map(function (n) {
@@ -779,6 +783,7 @@ const App = (function () {
       '<dt>계약 시험 사례</dt><dd>' + (s.cases && s.cases.length ? s.cases.join(", ") : "-") + '</dd>' +
       '<dt>문서 근거</dt><dd>' + (s.refs || []).map(esc).join("<br>") + '</dd>' +
       (s.note ? '<dt>참고</dt><dd>' + s.note + '</dd>' : "") +
+      '<dt>사용자 검토 대기 핵심 문구(' + keys.length + ', copy.md 3절)</dt><dd>' + (keys.length ? '<ul>' + keys.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "없음") + '</dd>' +
       '<dt>임시 문구(' + tmps.length + ')</dt><dd>' + (tmps.length ? '<ul>' + tmps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "없음") + '</dd></dl>';
   }
 
