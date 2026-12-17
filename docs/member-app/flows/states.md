@@ -21,7 +21,7 @@
 | `login-fail` | 로그인 | 로그인 실패 확정(통합 오류) | A3 실패 확정은 통합 오류 후 재입력 · 번호·암호별 실패 노출 금지 (startup-api-matrix.md:20) | T28 | screen-flows.md:93 A3 실패 시 두 값 중 어느 것이 틀렸는지 구별하지 않는다 |
 | `login-offline` | 로그인 | 연결 끊김(오프라인) | 모든 행 공통: 오프라인에서는 보내지 않음 (startup-api-matrix.md:9) | T30 | screen-flows.md:171 오프라인 안내와 다시 시도, 연결 회복 때 자동 제출하지 않음 · 02 APP-02 |
 | `login-429` | 로그인 | 요청 제한(429) · 허용 시점까지 대기 | 모든 행 공통: 429는 허용 시점까지 기다린다 (startup-api-matrix.md:9) | T30 | screen-flows.md:171 429는 허용 시점까지 대기 |
-| `incomplete` | 세션 복구 | 미완료(02 false) · 이번 세션 종료 확인 중 | 미완료 AUTH-03·08·10 (startup-api-matrix.md:21) 02() → false · 가입 미완료 안내, 임시 종료 후 가입 W | T01, T28 | screen-flows.md:100 일반 A3 또는 복원 A5의 false → 미완료 안내 → 이번 S 종료 확인 → 가입 1 · 01-tech-stack.md:410·412 "가입을 마치지 않았어요", E1 → E3 → E4 |
+| `incomplete` | 세션 복구 | 미완료(02 false) · 이번 세션 종료 확인 중 | 미완료 AUTH-03·08·10 (startup-api-matrix.md:21) 02() → false · 가입 미완료 안내, 임시 종료 후 가입 W | T01, T28 | screen-flows.md:100 일반 A3 또는 복원 A5의 false → 미완료 안내 → 이번 S 종료 확인 → 가입 1 · 01-tech-stack.md:414·416 "가입을 마치지 않았어요", E1 → E3 → E4 |
 | `incomplete-ready` | 세션 복구 | 미완료 · 종료 확인 후 가입 처음 | E4 absent=true 확인 뒤 가입 W (startup-api-matrix.md:21) | T01 | screen-flows.md:81-82 이번 세션 종료 확인 후 가입 처음 · startup-api-matrix.md:21 |
 | `session-invalid` | 세션 복구 | 세션 차단(SESSION_INVALID) · 확인 중 | 세션 차단 AUTH-10·APP-02 (startup-api-matrix.md:22) 02 등 → SESSION_INVALID · 업무·표시 차단, A5 전용 확인 | T28 | screen-flows.md:173 일반 세션 무효 · startup-api-matrix.md:25 일반 소멸 확인 |
 | `session-gone` | 세션 복구 | 소멸 확정 → 해당 기기 정리 후 로그인 | A5 전용 확인 후 소멸 확정만 해당 기기 정리·로그인 (startup-api-matrix.md:22) | T28 | screen-flows.md:173 원격 소멸이 확정되고 미결이 없을 때만 정리하고 로그인으로 |
@@ -40,26 +40,26 @@
 | `terms-doc` | 가입 1 약관 보기 | 원문 보기(W 버전 HTML) | W 원문(document_url) 표시, kind·version·effective_at·term_id 대조 (startup-api-matrix.md:48) | T01 | screen-flows.md:94 원문은 앱 안에서 W의 약관 웹페이지(버전 HTML)를 열어 보인다(2026-12-17 결정) · screen-flows.md:94 원문에서 돌아오면 선택 유지 · terms-site-hosting.md 257줄 원문 표시 방식 |
 | `terms-error` | 가입 1 약관 보기 | W 오류·검증 실패 → 원문 재조회 | W 시각·버전 오류 또는 전송 실패면 동의를 막고 W부터 다시 읽는다 (startup-api-matrix.md:48) | T01, T30 | startup-api-matrix.md:48 · terms-site-hosting.md R6 누락·불일치·전송 실패면 동의를 막고 현행본부터 |
 | `terms-mismatch` | 가입 1 약관 보기 | 버전 변경 · 해당 동의 무효화 | W 두 응답 버전 불일치 시 동의 중단 (07 T01), 버전 변경·원문 검증 실패 시 해당 동의 무효화 | T01 | screen-flows.md:94 버전 변경·원문 검증 실패 시 해당 동의를 무효화 · 07-api-specification.md:478 T01 |
-| `info` | 가입 2 회원 정보 | 회원 정보 · 빈 입력 | 가입 입력 AUTH-03~06 (startup-api-matrix.md:34) 발송 전 | T01 | screen-flows.md:94 번호, 비밀번호와 확인, 실명, 생년월일 달력, 성별 선택(여성·남성, 2026-12-17 결정) · 02 AUTH-04 · 01-tech-stack.md:481-485 8자·대소문자·숫자·특수문자 |
+| `info` | 가입 2 회원 정보 | 회원 정보 · 빈 입력 | 가입 입력 AUTH-03~06 (startup-api-matrix.md:34) 발송 전 | T01 | screen-flows.md:94 번호, 비밀번호와 확인, 실명, 생년월일 달력, 성별 선택(여성·남성, 2026-12-17 결정) · 02 AUTH-04 · 01-tech-stack.md:485-489 8자·대소문자·숫자·특수문자 |
 | `info-filled` | 가입 2 회원 정보 | 회원 정보 · 입력 완료 | 시험 번호·암호 확인·이름·생일·성별 (startup-api-matrix.md:34) | T01 | screen-flows.md:94 항목별 검사 · startup-api-matrix.md:48 국내 010 뒤 8자리를 8210 뒤 8자리로 |
 | `info-errors` | 가입 2 회원 정보 | 회원 정보 · 항목 오류(만 14세 미만·미입력·비밀번호 조건) | 만 14세 미만·필수값 오류 제출 금지 (startup-api-matrix.md:34) | T01 | screen-flows.md:94 한국 날짜로 만 14세 미만과 미입력은 발송 전 차단, 항목별 표시 · startup-api-matrix.md:48 나이는 서버 한국 날짜로 14세 당일부터 |
-| `info-checking` | 가입 2 회원 정보 | 가입 여부 확인 중(01) | 01(phone) → false 또는 true (startup-api-matrix.md:34) | T01 | 01-tech-stack.md:353 가입 여부 확인 DB 함수 → signInWithOtp |
+| `info-checking` | 가입 2 회원 정보 | 가입 여부 확인 중(01) | 01(phone) → false 또는 true (startup-api-matrix.md:34) | T01 | 01-tech-stack.md:357 가입 여부 확인 DB 함수 → signInWithOtp |
 | `info-registered` | 가입 2 회원 정보 | 이미 가입된 번호(01 true) → 로그인 | true는 기가입 안내·로그인, 기가입 발송 금지 (startup-api-matrix.md:34) | T01 | screen-flows.md:94 01 true면 문자 없이 "이미 가입된 번호예요"와 로그인으로 · 02 AUTH-06 |
 | `otp` | 가입 3 문자 확인 | 인증번호 입력 · 다시 받기 대기 | 문자 AUTH-03·07·09 (startup-api-matrix.md:35) A1(가입 true) → OK · 다시 받기까지 남은 초·재발송 | T01 | screen-flows.md:95 6자리 코드와 재전송까지 남은 초(“다시 받기까지 n초”), 유효 3분·재전송 60초 분리, 유효 시간 카운트다운 없음(2026-12-17 결정) · 01-tech-stack.md 9장 인증번호 유효 시간 180초·재요청 간격 60초 · 02 AUTH-07 |
-| `otp-wrong` | 가입 3 문자 확인 | 오입력 → 다시 입력 | A2(sms, 6자리) 오류 · 오입력 안내 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 오입력은 다시 입력 · 01-tech-stack.md:484 서버는 틀림·만료를 같은 오류로, 앱 남은 시간으로 구분 |
-| `otp-expired` | 가입 3 문자 확인 | 만료(앱이 잰 180초 지남) → 오류 안내·다시 받기 | A2 오류 + 앱 타이머 180초 만료 · 만료 안내 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 만료는 오류 안내 후 다시 받기, 서버가 구별하지 못하면 앱이 잰 180초로 구별(2026-12-17 결정) · 01-tech-stack.md:530 "인증 시간이 지났어요" |
+| `otp-wrong` | 가입 3 문자 확인 | 오입력 → 다시 입력 | A2(sms, 6자리) 오류 · 오입력 안내 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 오입력은 다시 입력 · 01-tech-stack.md:488 서버는 틀림·만료를 같은 오류로, 앱 남은 시간으로 구분 |
+| `otp-expired` | 가입 3 문자 확인 | 만료(앱이 잰 180초 지남) → 오류 안내·다시 받기 | A2 오류 + 앱 타이머 180초 만료 · 만료 안내 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 만료는 오류 안내 후 다시 받기, 서버가 구별하지 못하면 앱이 잰 180초로 구별(2026-12-17 결정) · 01-tech-stack.md:534 "인증 시간이 지났어요" |
 | `otp-verifying` | 가입 3 문자 확인 | A2 확인 중 | A2(sms, 6자리) → Login, 성공 시 02 (startup-api-matrix.md:35) | T01 | screen-flows.md:96 A2 전 목적을 보호하고 성공 시 U·S에 묶는다 |
-| `finishing` | 가입 완료 | 가입 마무리 중(02 false → A4 → 03) | 가입 확인 (startup-api-matrix.md:36) 02() → false, A4(입력 암호) → OK · 가입 완료 (startup-api-matrix.md:37) 03(프로필,[T1,T2],R1) | T01 | screen-flows.md:101 A4 후 03 성공 시 로그인 유지 → 09 · 01-tech-stack.md:382-384 5-나 A4, 6 03 · auth-constraint-design.md 결정 4 가입 완료는 otp 10분 |
+| `finishing` | 가입 완료 | 가입 마무리 중(02 false → A4 → 03) | 가입 확인 (startup-api-matrix.md:36) 02() → false, A4(입력 암호) → OK · 가입 완료 (startup-api-matrix.md:37) 03(프로필,[T1,T2],R1) | T01 | screen-flows.md:101 A4 후 03 성공 시 로그인 유지 → 09 · 01-tech-stack.md:386-388 5-나 A4, 6 03 · auth-constraint-design.md 결정 4 가입 완료는 otp 10분 |
 | `done` | 가입 완료 | 가입 완료 → 09 센터 확인 | 03 → N · 로그인 유지·09 (startup-api-matrix.md:37) | T01 | screen-flows.md:76-77 A4 → 03 완료 → 09 센터 확인 · startup-api-matrix.md:37 |
 | `terms-changed` | 가입 완료 | 03 TERMS_CHANGED → W 재동의 | TERMS_CHANGED는 W 재동의, 동의 재사용 금지 (startup-api-matrix.md:37) | T01 | screen-flows.md:106 03의 약관 변경은 W부터 다시 동의 · terms-site-hosting.md 177줄 재조회 횟수·간격 제한(값 미정) |
-| `reauth` | 가입 완료 | 03 REAUTH_REQUIRED → 문자 인증부터 재확인 | REAUTH_REQUIRED는 재인증 (startup-api-matrix.md:37) | T01 | screen-flows.md:106 인증 근거가 부족하면 문자 인증부터 재확인 · auth-constraint-design.md 결정 4·01-tech-stack.md:461 otp 로그인 뒤 10분 |
+| `reauth` | 가입 완료 | 03 REAUTH_REQUIRED → 문자 인증부터 재확인 | REAUTH_REQUIRED는 재인증 (startup-api-matrix.md:37) | T01 | screen-flows.md:106 인증 근거가 부족하면 문자 인증부터 재확인 · auth-constraint-design.md 결정 4·01-tech-stack.md:465 otp 로그인 뒤 10분 |
 | `state-changed` | 중단 복구 | 번호 선점(03 STATE_CHANGED) → 02 재확인 | 번호 선점 AUTH-03·06 (startup-api-matrix.md:38) 03 → STATE_CHANGED · 같은 S로 02 재확인 | T01 | screen-flows.md:106 번호 선점은 기존 정보를 덮지 않고 같은 S의 02로 재확인 |
 | `already-member` | 중단 복구 | 기가입(02 true, 03 미시도) · 이번 세션 종료 확인 중 | 기가입 AUTH-06·10 (startup-api-matrix.md:39) A2 직후 또는 복원 02 → true · 기가입 안내·회원 종료 후 로그인 | T01 | screen-flows.md:101-102 기가입 안내 → 이번 S 종료 확인 → 로그인, A4 금지 · screen-flows.md:79-80 |
 | `already-member-ready` | 중단 복구 | 기가입 · 종료 확인 후 로그인 | E4 absent=true 뒤 로그인 (startup-api-matrix.md:39) | T01 | screen-flows.md:79-80 |
 | `lost` | 중단 복구 | 가입 유실(03 전송 후 불명) → 02로 확인 | 가입 유실 AUTH-03·10 (startup-api-matrix.md:40) A5→02 → true · 완료 확인·09 | T01 | screen-flows.md:103 03 전송 후 응답 유실: true면 03 반복 없이 09 · startup-api-matrix.md:40 03 반복·X8 대체 금지 |
-| `restart` | 중단 복구 | 가입 재개(02 false) · 임시 입력 폐기·종료 확인 중 | 가입 재개 AUTH-03~05·10 (startup-api-matrix.md:41) A5→02 → false · 임시 입력 폐기·임시 종료 후 W→입력→문자 | T01 | screen-flows.md:102 임시 입력 폐기 → 이번 S 종료 확인 → 가입 1부터 문자도 새로 · 01-tech-stack.md:410 "가입을 마치지 않았어요" |
+| `restart` | 중단 복구 | 가입 재개(02 false) · 임시 입력 폐기·종료 확인 중 | 가입 재개 AUTH-03~05·10 (startup-api-matrix.md:41) A5→02 → false · 임시 입력 폐기·임시 종료 후 W→입력→문자 | T01 | screen-flows.md:102 임시 입력 폐기 → 이번 S 종료 확인 → 가입 1부터 문자도 새로 · 01-tech-stack.md:414 "가입을 마치지 않았어요" |
 | `restart-ready` | 중단 복구 | 가입 재개 · 약관부터 | E4 확인 후 약관 (startup-api-matrix.md:41) | T01 | screen-flows.md:81-82 이번 세션 종료 확인 후 가입 처음 |
-| `admin-denied` | 중단 복구 | 역할 거절(02 ACCESS_DENIED) · 종료 후 로그인 | 역할 거절 AUTH-03·09 (startup-api-matrix.md:42) 02 → ACCESS_DENIED · 가입·찾기 차단, 임시 종료 후 로그인 | T01 | 01-tech-stack.md:383 관리자 전용 거절이면 같은 번호로 회원가입할 수 없다고 안내하고 중단 · screen-flows.md:106 관리자 전용 거절은 이번 임시 S만 종료 |
+| `admin-denied` | 중단 복구 | 역할 거절(02 ACCESS_DENIED) · 종료 후 로그인 | 역할 거절 AUTH-03·09 (startup-api-matrix.md:42) 02 → ACCESS_DENIED · 가입·찾기 차단, 임시 종료 후 로그인 | T01 | 01-tech-stack.md:387 관리자 전용 거절이면 같은 번호로 회원가입할 수 없다고 안내하고 중단 · screen-flows.md:106 관리자 전용 거절은 이번 임시 S만 종료 |
 | `hold` | 중단 복구 | 판정 불명 · 보류 | S 발급 불명은 보류 (startup-api-matrix.md:35), 판정 불명은 보류 (38) | T01, T28 | screen-flows.md:89 접근 보류 · 확인 재개 · screen-flows.md:106 목적·단계·귀속 불명이나 장애는 복구 대기 |
 
 ## 흐름 3 · 비밀번호 찾기
@@ -68,17 +68,17 @@
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
-| `phone` | 찾기 번호 | 번호 입력 | 찾기 번호 AUTH-09 (startup-api-matrix.md:43) 발송 전 | T01 | screen-flows.md:71 찾기 → 번호 확인 01 · 01-tech-stack.md:416-419 비밀번호 찾기 1·2 · 02 AUTH-09 |
+| `phone` | 찾기 번호 | 번호 입력 | 찾기 번호 AUTH-09 (startup-api-matrix.md:43) 발송 전 | T01 | screen-flows.md:71 찾기 → 번호 확인 01 · 01-tech-stack.md:420-423 비밀번호 찾기 1·2 · 02 AUTH-09 |
 | `phone-checking` | 찾기 번호 | 가입 여부 확인 중(01 → A1 false) | 01 → true면 A1(false) (startup-api-matrix.md:43) | T01 | startup-api-matrix.md:43 미가입 발송·장애를 미가입 처리 금지 |
-| `not-member` | 찾기 번호 | 미가입(01 false) → 가입 1 | 01 false 또는 발송 중 미가입 확정 · 미가입 안내 후 가입 W (startup-api-matrix.md:43) | T01 | screen-flows.md:95 "가입된 계정이 없어요" 후 가입 1로 · 01-tech-stack.md:418 |
+| `not-member` | 찾기 번호 | 미가입(01 false) → 가입 1 | 01 false 또는 발송 중 미가입 확정 · 미가입 안내 후 가입 W (startup-api-matrix.md:43) | T01 | screen-flows.md:95 "가입된 계정이 없어요" 후 가입 1로 · 01-tech-stack.md:422 |
 | `phone-error` | 찾기 번호 | 확인 장애 → 다시 시도 | 장애를 미가입 처리 금지 (startup-api-matrix.md:43) | T30 | startup-api-matrix.md:43 · 02 APP-02 |
 | `otp` | 찾기 문자 | 인증번호 입력 | 문자 AUTH-03·07·09 (startup-api-matrix.md:35) A1(찾기 false) → OK · 다시 받기까지 남은 초·재발송 | T01 | screen-flows.md:95 가입 3과 찾기는 같은 코드·재전송 규칙, 유효 3분·재전송 60초 분리, 유효 시간 카운트다운 없음(2026-12-17 결정) · 01-tech-stack.md 9장 인증번호 유효 시간 180초·재요청 간격 60초 |
-| `otp-expired` | 찾기 문자 | 만료(앱이 잰 180초 지남) → 오류 안내·다시 받기 | A2 오류 + 앱 타이머 180초 만료 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 만료는 오류 안내 후 다시 받기(2026-12-17 결정) · 01-tech-stack.md:530 "인증 시간이 지났어요" |
+| `otp-expired` | 찾기 문자 | 만료(앱이 잰 180초 지남) → 오류 안내·다시 받기 | A2 오류 + 앱 타이머 180초 만료 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 만료는 오류 안내 후 다시 받기(2026-12-17 결정) · 01-tech-stack.md:534 "인증 시간이 지났어요" |
 | `otp-verifying` | 찾기 문자 | A2 → 02 확인 중 | A2(sms) → Login, 02 (startup-api-matrix.md:35·44·45) | T01 | screen-flows.md:104 찾기 A2 후 02 |
-| `verify-incomplete` | 찾기 인증 | 찾기 인증 02 false · 종료 후 가입 | 찾기 인증 AUTH-09 (startup-api-matrix.md:44) 02 → false · 임시 종료 후 미가입 안내·가입 W | T01 | screen-flows.md:104 false → 이번 S 종료 확인 → 미가입 안내 → 가입 1 · 01-tech-stack.md:420 |
-| `new-password` | 새 비밀번호 | 새 비밀번호 입력(A4 미시도·재입력) | 새 암호 AUTH-09·10 (startup-api-matrix.md:45) 02 → true, A4 전 | T01 | screen-flows.md:83 찾기 true 미시도 또는 재입력 → 새 암호 A4 · screen-flows.md:95 새 비밀번호 화면은 가입 2와 같은 비밀번호 조건을 항목별로, 새 비밀번호와 확인 칸 하나(2026-12-17 결정) · 01-tech-stack.md:421 |
+| `verify-incomplete` | 찾기 인증 | 찾기 인증 02 false · 종료 후 가입 | 찾기 인증 AUTH-09 (startup-api-matrix.md:44) 02 → false · 임시 종료 후 미가입 안내·가입 W | T01 | screen-flows.md:104 false → 이번 S 종료 확인 → 미가입 안내 → 가입 1 · 01-tech-stack.md:424 |
+| `new-password` | 새 비밀번호 | 새 비밀번호 입력(A4 미시도·재입력) | 새 암호 AUTH-09·10 (startup-api-matrix.md:45) 02 → true, A4 전 | T01 | screen-flows.md:83 찾기 true 미시도 또는 재입력 → 새 암호 A4 · screen-flows.md:95 새 비밀번호 화면은 가입 2와 같은 비밀번호 조건을 항목별로, 새 비밀번호와 확인 칸 하나(2026-12-17 결정) · 01-tech-stack.md:425 |
 | `pw-busy` | 새 비밀번호 | A4 처리 중(전송 전 결과 불명 기록) | A4 → same_password 또는 OK (startup-api-matrix.md:45), 찾기 A4는 전송 전에 결과 불명으로 기록 (48) | T01 | startup-api-matrix.md:48 |
-| `same-password` | 새 비밀번호 | 같은 비밀번호(same_password) 거절 | 거절은 다른 암호 입력, 같은 암호 성공 처리 금지 (startup-api-matrix.md:45) | T01 | 01-tech-stack.md:413 "예전과 다른 비밀번호를 입력해 주세요" · screen-flows.md:106 같은 암호는 찾기에서 재입력 |
+| `same-password` | 새 비밀번호 | 같은 비밀번호(same_password) 거절 | 거절은 다른 암호 입력, 같은 암호 성공 처리 금지 (startup-api-matrix.md:45) | T01 | 01-tech-stack.md:417 "예전과 다른 비밀번호를 입력해 주세요" · screen-flows.md:106 같은 암호는 찾기에서 재입력 |
 | `reset-done` | 새 비밀번호 | 성공 기록 → 이 폰 로그인 유지·09 | 성공 기록 후 이 폰 유지·09 (startup-api-matrix.md:45) | T01, T28 | screen-flows.md:84 성공 기록 → 09 · 07-api-specification.md:478 T01 성공 확인은 로그인 유지 |
 | `lost` | 찾기 유실 | A4 결과 불명 · 이번 세션 종료 확인 중 | 찾기 유실 AUTH-09·10 (startup-api-matrix.md:46) A5→02 → true · 회원 종료·E4 확인 후 찾기 01부터 문자 재인증 | T01 | screen-flows.md:87-88 찾기 true 결과 불명 → 이번 세션 종료 확인 후 찾기 · screen-flows.md:106 02 true여도 A4 반복·09·32를 막는다 |
 | `lost-ready` | 찾기 유실 | 종료 확인 후 찾기 처음 | E4 확인 후 찾기 01 (startup-api-matrix.md:46) | T01 | screen-flows.md:106 이번 회원 S 종료를 끝내고 01부터 다시 찾는다 |
