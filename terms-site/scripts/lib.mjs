@@ -84,6 +84,46 @@ export function validateManifest(manifest) {
   return errs;
 }
 
+// ---- 시행 여유 규칙의 로컬·시험 예외 판정(호스팅 결정 4.3 공통 규칙 1 (나))
+// "사람이 붙이는 환경 표시가 아니라 배포 대상 설정값으로 판정하며, 한쪽이라도 운영이면 예외가 아니다."
+// 이 저장소에는 운영 호스트 목록이 아직 없으므로 두 설정값의 호스트가 모두 루프백일 때만 로컬로 본다.
+
+// 루프백 호스트: localhost, 127.0.0.0/8, ::1. URL 의 hostname 형태(IPv6 는 대괄호)와 맨 이름을 모두 받는다.
+export function isLoopbackHost(hostname) {
+  if (typeof hostname !== 'string') return false;
+  const h = hostname.trim().toLowerCase().replace(/\.$/, '');
+  if (h === 'localhost') return true;
+  if (h === '[::1]' || h === '::1') return true;
+  const m = h.match(/^127\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  return m !== null && m.slice(1).every((x) => Number(x) <= 255);
+}
+
+// publish_terms 를 부를 DB 의 접속 설정(postgres:// 또는 postgresql:// URL 하나)에서 호스트를 읽는다.
+// 비밀번호가 든 문자열·host 질의 매개변수(소켓·다중 호스트 우회)·호스트 없음은 판정하지 않고 오류로 끝낸다.
+// 호스트 값은 돌려주기만 하고 출력하지 않는다(호출자도 로컬 여부만 출력한다).
+export function dbHostFromUrl(dbUrl) {
+  if (typeof dbUrl !== 'string' || dbUrl.trim() === '') throw new Error('DB 접속 설정이 없음(--db-url 또는 TERMS_DB_URL)');
+  let u;
+  try { u = new URL(dbUrl.trim()); } catch { throw new Error('DB 접속 설정은 postgres URL 이어야 함'); }
+  if (u.protocol !== 'postgres:' && u.protocol !== 'postgresql:') throw new Error('DB 접속 설정은 postgres:// 또는 postgresql:// 이어야 함');
+  if (u.password !== '') throw new Error('비밀번호가 든 DB 접속 설정은 받지 않음(비밀번호는 PGPASSWORD 등 별도 경로)');
+  if (u.searchParams.has('host') || u.searchParams.has('hostaddr')) throw new Error('host·hostaddr 매개변수가 든 DB 접속 설정은 판정하지 않음');
+  if (u.hostname === '') throw new Error('호스트가 없는 DB 접속 설정(소켓 등)은 판정하지 않음');
+  return u.hostname;
+}
+
+// 시행 여유 판정. 반환 { ok, exception: 'none'|'local'|'first'|null, wLocal, dbLocal }
+//   early(effective_at < now + 여유)가 아니면 예외 불필요. early 이면 (나) 로컬(W·DB 모두 루프백) → (가) 최초 게시 순으로 예외를 찾는다.
+export function judgePublishTiming({ effectiveAt, nowMs, marginMs, wBase, dbUrl, firstPublish }) {
+  const wLocal = isLoopbackHost(new URL(wBase).hostname);
+  const dbLocal = isLoopbackHost(dbHostFromUrl(dbUrl));
+  const early = Date.parse(effectiveAt) < nowMs + marginMs;
+  if (!early) return { ok: true, exception: 'none', wLocal, dbLocal };
+  if (wLocal && dbLocal) return { ok: true, exception: 'local', wLocal, dbLocal };
+  if (firstPublish) return { ok: true, exception: 'first', wLocal, dbLocal };
+  return { ok: false, exception: null, wLocal, dbLocal };
+}
+
 // DB 행(terms_for_check 결과) 정규화: {id, kind, version, document_url, effective_at}
 export function loadDbRows(file) {
   if (!file) return null;

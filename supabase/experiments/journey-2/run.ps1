@@ -150,6 +150,11 @@ try {
     $node = (Get-Command node -ErrorAction Stop).Source
     $ts = Join-Path $repo 'terms-site'
     function Node-Run { param([string[]]$A) $o = & $node @A 2>&1 | ForEach-Object { "$_" }; [pscustomobject]@{ Code = $LASTEXITCODE; Out = @($o) } }
+    # 인자 오류처럼 stderr 로 끝나는 호출(PowerShell 5.1 은 Stop 에서 네이티브 stderr 를 예외로 바꾼다)
+    function Node-RunErr { param([string[]]$A)
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { $o = & $node @A 2>&1 | ForEach-Object { "$_" }; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
+        [pscustomobject]@{ Code = $code; Out = @($o) } }
     function Start-W { param([string]$Root, [int]$Port, [string]$Base)
         $lo = Join-Path $work "w-$Port.log"
         $p = Start-Process -FilePath $node -ArgumentList @((Join-Path $ts 'server.mjs'), '--root', $Root, '--port', "$Port", '--base', $Base) `
@@ -215,8 +220,8 @@ try {
         Add-Fact 'WS05' 'F2 시각 5초 전 기준 배포본·DB 대조(둘 다 옛 버전)' '0' "$($v.Code)"
         foreach ($p in $wProcs) { try { Stop-Process -Id $p.Id -Force } catch { } }; $wProcs = @()
 
-        $u = Node-Run @('--test', (Join-Path $ts 'test\select.test.mjs'))
-        Add-Fact 'WU01' 'W 선택 함수 단위 시험(node --test)' '0' "$($u.Code)" (($u.Out | Where-Object { $_ -match '^ℹ (pass|fail) ' }) -join ' ')
+        $u = Node-Run @('--test', (Join-Path $ts 'test\select.test.mjs'), (Join-Path $ts 'test\publish-input.test.mjs'))
+        Add-Fact 'WU01' 'W 선택 함수·게시 판정 단위 시험(node --test, 두 파일)' '0' "$($u.Code)" (($u.Out | Where-Object { $_ -match '^ℹ (pass|fail) ' }) -join ' ')
 
         # 개발용 W(저장소 manifest) 배포본과 시드 DB 대조, 응답 형식
         $b = Node-Run @((Join-Path $ts 'scripts\build.mjs'), '--src', $ts, '--out', (Join-Path $work 'deploy-base'), '--base', $wBase)
@@ -250,6 +255,12 @@ try {
         $src = Join-Path $work 'src-flow'; Copy-Src $src
         $me = Join-Path $ts 'scripts\manifest-edit.mjs'; $bu = Join-Path $ts 'scripts\build.mjs'; $vf = Join-Path $ts 'scripts\verify.mjs'; $pi = Join-Path $ts 'scripts\publish-input.mjs'
         $sw = $wBase   # j2-terms.sql 의 document_url 기준(WHOST)과 시드 기준이 같다
+        # publish_terms 를 부를 DB 접속 설정(시행 여유 예외의 DB 쪽 판정 근거, 호스팅 결정 4.3 (나)).
+        # 로컬은 이 작업 공간 스택의 supabase status DB_URL(루프백)에서 비밀번호를 뺀 값, 비로컬 사례는 가짜 호스트를 쓴다.
+        $du = [Uri]((((& .\node_modules\.bin\supabase.cmd status -o json 2>$null) | Out-String) | ConvertFrom-Json).DB_URL)
+        $dbLocal = "postgresql://$($du.UserInfo.Split(':')[0])@$($du.Host):$($du.Port)$($du.AbsolutePath)"
+        $dbRemote = 'postgresql://postgres@db.example.invalid:5432/postgres'
+        Add-Fact 'WF00' '로컬 DB 접속 설정의 호스트·포트(실행기가 쓰는 스택과 같은 포트)' "127.0.0.1:$($T.PgPort)" "$($du.Host):$($du.Port)"
         [void](Node-Run @($bu, '--src', $ts, '--out', (Join-Path $work 'd0'), '--base', $sw))
         $a1 = Node-Run @($me, 'add', '--src', $src, '--kind', 'service', '--version', "gtj2-$run-f1", '--effective-at', $F1T, '--id', $F1)
         $a2 = Node-Run @($me, 'add', '--src', $src, '--kind', 'privacy', '--version', "gtj2-$run-w2", '--effective-at', $W2T, '--id', $W2)
@@ -261,7 +272,7 @@ try {
         Add-Fact 'WF02' '(3) DB 행 생성 실패 뒤 W·DB 대조(지금)' '0' "$($v.Code)" (($v.Out | Where-Object { $_ -match 'FAIL' }) -join ' ')
         $v = Node-Run @($vf, '--deployed', (Join-Path $work 'd1'), '--db-rows', (Join-Path $work 'a_fail.json'), '--base', $sw, '--now', $after)
         Add-Fact 'WF03' 'DB 행 생성 실패 상태로 t 가 지나도 W·DB 모두 옛 버전(자동 차단)' "0|current|service|$seedService" "$($v.Code)|$((($v.Out | Where-Object { $_ -match '\|current\|service\|' }) -replace '^VERIFY\|OK\|', ''))"
-        $p = Node-Run @($pi, '--src', $src, '--id', $F1, '--base', $sw, '--db-target', 'local', '--db-rows', (Join-Path $work 'a_fail.json'))
+        $p = Node-Run @($pi, '--src', $src, '--id', $F1, '--base', $sw, '--db-url', $dbLocal, '--db-rows', (Join-Path $work 'a_fail.json'))
         $prev1 = ((($p.Out | Where-Object { $_ -match '^PREVIEW\|' }) -split '\|')[1]) | ConvertFrom-Json
         $row1 = (JArr $snap['a_pub']) | Where-Object { $_.id -eq $F1 }
         Add-Fact 'WF04' '(3) manifest 로 만든 publish_terms 입력 미리보기 = DB 에 생긴 행(id·kind·version·document_url·effective_at)' 'same' $(if ($row1 -and $prev1.id -eq $row1.id -and $prev1.kind -eq $row1.kind -and $prev1.version -eq $row1.version -and $prev1.document_url -eq $row1.document_url -and ([datetime]::Parse($prev1.effective_at) -eq [datetime]::Parse($row1.effective_at))) { 'same' } else { 'diff' })
@@ -302,15 +313,21 @@ try {
         $s4 = Join-Path $work 'src-early'; Copy-Item -LiteralPath $src -Destination $s4 -Recurse
         $early = [guid]::NewGuid().ToString()
         [void](Node-Run @($me, 'add', '--src', $s4, '--kind', 'center_share', '--version', "gtj2-$run-early", '--effective-at', (Iso $now.AddMinutes(5)), '--id', $early))
-        $p = Node-Run @($pi, '--src', $s4, '--id', $early, '--base', 'https://w.example.org', '--db-target', 'cloud', '--db-rows', (Join-Path $work 'base.json'))
-        Add-Fact 'WF21' '운영 후보 대상(비로컬 호스트·DB)에서 여유 미달 게시 거절' '1|PUBLISH_REFUSED' "$($p.Code)|$((($p.Out | Where-Object { $_ -match '^PUBLISH_REFUSED' }) -split '\|')[0])"
-        $p = Node-Run @($pi, '--src', $s4, '--id', $early, '--base', $sw, '--db-target', 'local', '--db-rows', (Join-Path $work 'base.json'))
-        Add-Fact 'WF22' '로컬 대상(127.0.0.1 W + 로컬 DB)은 즉시 시행 예외' '0|exception=local' "$($p.Code)|$((($p.Out | Where-Object { $_ -match '^PREVIEW\|' }) -split '\|')[2])"
+        $p = Node-Run @($pi, '--src', $s4, '--id', $early, '--base', 'https://w.example.org', '--db-url', $dbRemote, '--db-rows', (Join-Path $work 'base.json'))
+        Add-Fact 'WF21' '운영 후보 대상(비로컬 W 호스트·비로컬 DB 호스트)에서 여유 미달 게시 거절' '1|PUBLISH_REFUSED|target=w:remote,db:remote' "$($p.Code)|$((($p.Out | Where-Object { $_ -match '^PUBLISH_REFUSED' }) -split '\|')[0])|$((($p.Out | Where-Object { $_ -match '^PUBLISH_REFUSED' }) -split '\|')[-1])"
+        $p = Node-Run @($pi, '--src', $s4, '--id', $early, '--base', $sw, '--db-url', $dbLocal, '--db-rows', (Join-Path $work 'base.json'))
+        Add-Fact 'WF22' '로컬 대상(127.0.0.1 W + 로컬 스택 DB 접속 설정)은 즉시 시행 예외' '0|exception=local|target=w:local,db:local' "$($p.Code)|$((($p.Out | Where-Object { $_ -match '^PREVIEW\|' }) -split '\|')[2])|$((($p.Out | Where-Object { $_ -match '^PREVIEW\|' }) -split '\|')[3])"
+        $p = Node-Run @($pi, '--src', $s4, '--id', $early, '--base', $sw, '--db-url', $dbRemote, '--db-rows', (Join-Path $work 'base.json'))
+        Add-Fact 'WF24' '로컬 W + 비로컬 DB 접속 설정은 예외 아님(여유 미달 거절)' '1|PUBLISH_REFUSED|target=w:local,db:remote' "$($p.Code)|$((($p.Out | Where-Object { $_ -match '^PUBLISH_REFUSED' }) -split '\|')[0])|$((($p.Out | Where-Object { $_ -match '^PUBLISH_REFUSED' }) -split '\|')[-1])"
+        $p = Node-Run @($pi, '--src', $s4, '--id', $early, '--base', 'https://w.example.org', '--db-url', $dbLocal, '--db-rows', (Join-Path $work 'base.json'))
+        Add-Fact 'WF25' '비로컬 W + 로컬 DB 접속 설정은 예외 아님(여유 미달 거절)' '1|PUBLISH_REFUSED|target=w:remote,db:local' "$($p.Code)|$((($p.Out | Where-Object { $_ -match '^PUBLISH_REFUSED' }) -split '\|')[0])|$((($p.Out | Where-Object { $_ -match '^PUBLISH_REFUSED' }) -split '\|')[-1])"
+        $p = Node-RunErr @($pi, '--src', $s4, '--id', $early, '--base', $sw, '--db-target', 'local', '--db-rows', (Join-Path $work 'base.json'))
+        Add-Fact 'WF26' '사람이 붙이는 환경 표시(--db-target local)만으로는 판정하지 않음(인자 오류)' '2|--db-target 는 받지 않음' "$($p.Code)|$(if (($p.Out -join ' ') -match '--db-target 는 받지 않음') { '--db-target 는 받지 않음' } else { ($p.Out -join ' ') })"
         $s5 = Join-Path $work 'src-first'; New-Item -ItemType Directory -Path $s5 | Out-Null; [IO.File]::WriteAllText((Join-Path $s5 'manifest.json'), '[]', (New-Object Text.UTF8Encoding $false))
         $first = [guid]::NewGuid().ToString()
         [void](Node-Run @($me, 'add', '--src', $s5, '--kind', 'service', '--version', 'v1', '--effective-at', (Iso $now), '--id', $first))
         [IO.File]::WriteAllText((Join-Path $work 'empty.json'), '[]', (New-Object Text.UTF8Encoding $false))
-        $p = Node-Run @($pi, '--src', $s5, '--id', $first, '--base', 'https://w.example.org', '--db-target', 'cloud', '--db-rows', (Join-Path $work 'empty.json'))
+        $p = Node-Run @($pi, '--src', $s5, '--id', $first, '--base', 'https://w.example.org', '--db-url', $dbRemote, '--db-rows', (Join-Path $work 'empty.json'))
         Add-Fact 'WF23' '최초 게시(manifest·DB 모두 해당 종류 0건)는 즉시 시행 예외' '0|exception=first' "$($p.Code)|$((($p.Out | Where-Object { $_ -match '^PREVIEW\|' }) -split '\|')[2])"
     }
 
