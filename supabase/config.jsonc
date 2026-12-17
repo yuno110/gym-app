@@ -320,12 +320,20 @@
       // Controls the minimum amount of time that must pass before sending another sms otp.
       // gym-app: 재요청 간격을 클라우드 기본과 같은 60초로 맞춘다.
       "max_frequency": "60s",
+      // gym-app: 인증번호 유효 시간 180초(01-tech-stack.md 9장 결정 2026-12-17, 재요청 간격 60초와 분리).
+      // 로컬 CLI 3.6.0 은 Auth 에 GOTRUE_SMS_OTP_EXP=6000 을 상수로 넘겨 이 값이 반영되지 않을 수 있다(작업 3 기록에 실측).
+      "otp_expiry": 180,
 
       // Use pre-defined map of phone number to OTP for testing.
       // Keys are the phone number with country code and without the + prefix.
       // gym-app: 로컬 전용 시험 번호와 고정 코드. 클라우드에 그대로 올리지 않는다(config diff 확인).
+      //   첫 항목(…0001)은 8-9 실행기가 쓴다. …0002~0004 는 여정 작업 3 가입 실행기의 회원 A·B·미완료 C
+      //   (같은 번호 재요청 간격 60초 때문에 흐름마다 번호를 나눔). 첫 항목은 그대로 맨 앞에 둔다.
       "test_otp": {
-        "821000000001": "123456"
+        "821000000001": "123456",
+        "821000000002": "123456",
+        "821000000003": "123456",
+        "821000000004": "123456"
       },
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
