@@ -462,6 +462,30 @@ function rows(list, label) {
   }).join("") + '</ul>';
 }
 function bullets(list) { return '<ul class="bullets">' + list.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ul>'; }
+/* 홀딩 신청 화면(흐름 10). 흐름 12에서 홀딩 충돌의 겹치는 수업 시트를 열면 이 화면이 시트 뒤 배경이다(시트는 연 화면 위에 열린다) */
+const F10X = "flow-10-passes.html", F12X = "flow-12-my.html";
+function V(s) { return '<span class="num">' + s + '</span>'; }
+/* 홀딩 신청 화면 본문: s 시작일, e 종료일 글, 각 칸의 달력 이동 */
+function holdForm(o) {
+  o = o || {};
+  return (o.top || "") + '<p class="bold">그룹 10회권</p>' + kv([["남은 홀딩 일수", '<span class="num">' + (o.days || "10일") + '</span>'], ["남은 홀딩 횟수", '<span class="num">' + (o.count || "2회") + '</span>']]) +
+    field({ label: "시작일", value: o.s || "", placeholder: "날짜를 골라 주세요", disabled: o.lock, pick: o.lock ? null : Object.assign({ label: "달력" }, L(F10X, o.sGo || "hold-cal-start")) }) +
+    field({ label: "종료일", value: o.e || "", placeholder: "날짜를 골라 주세요", disabled: o.lock || !o.s, pick: o.lock || !o.s ? null : Object.assign({ label: "달력" }, L(F10X, o.eGo)) }) +
+    (o.sum ? summary("홀딩하면", o.sum, "홀딩 기간에는 이 수강권으로 예약할 수 없어요.") : "");
+}
+/* 홀딩 충돌(HOLD_CONFLICT) 화면: 17 → 16(신청 기간) → L별 14로 같은 P1의 겹치는 일정. today: 1월 10일~14일(취소할 수 없는 1월 10일 포함), 18: 1월 18일~22일 */
+function holdConflictScreen(kind) {
+  const today = kind === "today";
+  const list = today
+    ? [["1월 10일 (일) 19:00", "저녁 요가", "예약중", "sheet-b0-hold"], ["1월 12일 (화) 19:00", "기초 요가", "예약중", "sheet-b1-hold"], ["1월 14일 (목) 19:00", "필라테스", "대기중", "sheet-b2-hold"]]
+    : [["1월 19일 (화) 19:00", "기초 요가", "예약중", "sheet-b3"]];
+  const top = notice("warn", "이 기간에 예약한 수업이 있어요", "아래 수업을 먼저 취소한 뒤 다시 신청해 주세요.") + '<ul class="list" aria-label="겹치는 수업">' + list.map(function (x) {
+    return item('<span class="num">' + x[0] + '</span> ' + x[1], "", Object.assign({ chip: '<span class="chip">' + x[2] + '</span>' }, L(F12X, x[3])));
+  }).join("") + '</ul>';
+  return { title: "홀딩 신청", close: back(L(F10X, "pass-detail")),
+    body: holdForm(today ? { s: "1월 10일 (일)", e: "1월 14일 (목)", eGo: "hold-cal-end", top: top } : { s: "1월 18일 (월)", e: "1월 22일 (금)", eGo: "hold-cal-end18", top: top }),
+    foot: today ? btn("신청", { disabled: "겹치는 수업을 취소하면 신청할 수 있어요" }) : btn("신청", L(F10X, "hold-dialog18")) };
+}
 /* 고정 상단 바와 네 탭(흐름 7~12의 가상센터 홈). 가상센터에 읽지 않은 일반 알림 두 건(공지 등록·새 수강권, 흐름 11)이 있어 종에 점(has_unread=true) */
 function xhome(r, tab) {
   r.bar = "app"; r.center = "가상센터"; r.unread = true; r.tab = tab;
@@ -486,6 +510,7 @@ const SETTINGS_CLOSE = { label: "닫기", href: "flow-10-passes.html?s=pass-tab"
 function disBtn(label, kind) { return '<button type="button" class="btn ' + kind + '" aria-disabled="true">' + label + '</button>'; }
 /* 하위 화면 닫기(뒤로) */
 function back(to) { return { icon: "back", label: "뒤로", go: to.go, href: to.href }; }
+/* 정적 시안의 한계: 설정·알림 내역은 연 탭과 상관없이 닫으면 흐름 10 수강권 탭으로 간다(flows/README.md 6절) */
 /* ===== 흐름 시안 확장 스크립트 끝 ===== */
 /* ===== 흐름 정의 시작 ===== */
 /* 흐름 8 · 설정 > 센터 관리(SET-09·10·12): 등록 카드(기본 정보·오른쪽 연결 끊기), 순서 바꾸기(10), 센터 추가, 신청 카드(07·08), 연결 끊기 확인창(SET-11, 11 → 12).
@@ -496,12 +521,15 @@ const BACK_MGMT_SET = back({ href: "flow-7-settings.html?s=set-home" });
 function ccard(name, addr, phone, hours, o) {
   o = o || {};
   return '<li class="card ccard"><span class="grow"><span class="bold" style="display:block">' + name + '</span>' +
-    '<span class="muted" style="display:block">' + addr + '</span><span class="muted num" style="display:block">' + hours + '</span>' +
-    '<span style="display:block">' + textBtn("전화 걸기", {}) + '</span></span>' +
+    '<span class="muted" style="display:block">' + addr + '</span>' +
+    '<span style="display:block"><span class="muted">' + phone + '</span> ' + textBtn("전화 걸기", {}) + '</span>' +
+    '<span class="muted num" style="display:block">' + hours + '</span></span>' +
     (o.disabled ? btn("연결 끊기", { kind: "secondary", block: false, disabled: o.disabled }) : btn("연결 끊기", { kind: "secondary", block: false, go: o.go })) + '</li>';
 }
 const C1 = ["가상센터", "시험로 1", "문의 예시", "09:00~18:00"];
 const C2 = ["한빛센터", "주소 예시", "문의 예시", "09:00~22:00"];
+/* 07 승인 선착 가정(req-cancel-changed): 새봄센터가 active가 된 경우의 카드 */
+const C3 = ["새봄센터", "주소 예시", "문의 예시", "06:00~22:00"];
 function reqCards(o) {
   o = o || {};
   return '<h2 class="h2">' + "내 신청" + '</h2><ul class="list">' +
@@ -513,7 +541,7 @@ function reqCards(o) {
 }
 function mgmtBody(o) {
   o = o || {};
-  const cards = (o.only2 ? [C2] : o.order21 ? [C2, C1] : [C1, C2]).map(function (c, i) {
+  const cards = (o.only2 ? [C2] : o.order21 ? [C2, C1] : o.with3 ? [C1, C2, C3] : [C1, C2]).map(function (c, i) {
     const goDc = c[0] === "가상센터" ? "dc-loading" : (o.only2 ? "dc-last-dialog" : "dc-none-dialog");
     return ccard(c[0], c[1], c[2], c[3], { go: goDc });
   }).join("");
@@ -561,7 +589,7 @@ const FLOW = {
     { id: "mgmt", group: "센터 관리", name: "센터 관리 · 등록 카드 두 곳·신청 카드(승인 대기·거절됨)",
       api: "09 → active=[가상센터,한빛센터], requests=[새봄센터 pending, 푸른센터 rejected] (p0-rest-api-check.md 8행)", cases: ["T02", "T25"],
       refs: ["02 SET-09·10·12(02-requirements.md:271·272·274)", "screen-flows.md:147 등록된 회원에게는 설정의 센터 관리에 신청 카드", "screen-flows.md:156 대기는 확인창을 거쳐 07, 거절은 확인창 없이 08", "결정 D09 카드에 이름·주소·운영 시간·전화 걸기"],
-      note: "센터 추가는 흐름 4 검색, 다시 신청은 흐름 4 거절 상세로 간다. 전화 걸기는 전화 앱(모의, 바뀌지 않음).",
+      note: "센터 추가는 흐름 4 검색, 다시 신청은 흐름 4 거절 상세로 간다. 카드의 전화는 09 phone 값(가상 값 \"문의 예시\", 흐름 4 센터 상세와 같음)이고 옆의 전화 걸기를 누르면 전화 앱(모의, 바뀌지 않음)이 열린다(02-requirements.md:210).",
       render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody() }; } },
     { id: "mgmt-error", group: "센터 관리", name: "09 실패 → 다시 시도",
       api: "09 → TEMPORARILY_UNAVAILABLE (p0-rest-api-check.md 8행)", cases: ["T30"],
@@ -604,7 +632,7 @@ const FLOW = {
       render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody(),
         dialog: { title: "새봄센터 신청을 취소할까요?", body: '<p>' + "취소하면 센터에 보낸 신청이 사라져요." + '</p>', buttons: btn("돌아가기", { kind: "secondary", block: false, go: "mgmt", esc: true }) + btn("신청 취소", { kind: "danger", block: false, go: "req-cancel-busy" }) } }; } },
     { id: "req-cancel-busy", group: "신청 카드", name: "07 처리 중 → 09",
-      next: [["07 DONE → 09", "req-cancel-done"]],
+      next: [["07 DONE → 09", "req-cancel-done"], ["07 STATE_CHANGED(승인이 먼저) → 09", "req-cancel-changed"]],
       api: "07(C,J,R) 접수 → X7 · 승인 선착은 STATE_CHANGED → 09 (p0-rest-api-check.md 8행)", cases: ["T02"],
       refs: ["07-api-specification.md:175 본인 pending만, 승인 선착은 상태", "screen-flows.md:156 확정 후 09 갱신"],
       render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody({ busyCancel: true }) }; } },
@@ -612,8 +640,13 @@ const FLOW = {
       api: "07 DONE → 09 requests=[푸른센터 rejected] (p0-rest-api-check.md 8행)", cases: ["T24"],
       refs: ["07-api-specification.md:182 07·08은 해당 신청과 동의를 지운다"],
       render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody({ noPending: true }), toast: "신청을 취소했어요" }; } },
+    { id: "req-cancel-changed", group: "신청 카드", name: "07 STATE_CHANGED(취소보다 승인이 먼저) → 09 갱신",
+      api: "07 → STATE_CHANGED → 09 active=[가상센터,한빛센터,새봄센터], requests=[푸른센터 rejected] (p0-rest-api-check.md 8행)", cases: ["T02"],
+      refs: ["07-api-specification.md:175 본인 pending만, 승인 선착은 상태 → 09", "07-api-specification.md:78 STATE_CHANGED는 원 조회를 갱신", "screen-flows.md:156 취소보다 승인이 앞서면 등록 상태 반영"],
+      note: "가정: 신청 취소를 보내기 직전에 새봄센터가 승인했다. 흐름 4 state-changed와 같은 안내 글이고, 새봄센터는 등록한 센터 카드로 옮겨 간다(센터가 없을 때의 같은 경합은 흐름 4 cancel-busy → 흐름 5 첫 승인). 이 상태의 순서 바꾸기·연결 끊기는 두 센터일 때의 상태로 이어진다(정적 시안).",
+      render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody({ top: notice("info", "신청 상태가 바뀌었어요", "최신 상태로 다시 보여 드려요."), with3: true, noPending: true }) }; } },
     { id: "rej-delete-busy", group: "신청 카드", name: "거절 카드 지우기 08 처리 중(확인창 없음)",
-      next: [["08 DONE → 09", "rej-delete-done"]],
+      next: [["08 DONE → 09", "rej-delete-done"], ["08 STATE_CHANGED(이미 지운 신청) → 09", "rej-delete-changed"]],
       api: "08 delete_rejected_join(C,J,R) 접수 → X7 (p0-rest-api-check.md 8행)", cases: ["T25"],
       refs: ["screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정)", "07-api-specification.md:176"],
       render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody({ busyDelete: true }) }; } },
@@ -621,12 +654,17 @@ const FLOW = {
       api: "08 DONE → 09 requests=[새봄센터 pending] (p0-rest-api-check.md 8행)", cases: ["T25"],
       refs: ["screen-flows.md:156 삭제해도 별개 알림은 유지"],
       render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody({ noRejected: true }), toast: "거절된 신청을 지웠어요" }; } },
+    { id: "rej-delete-changed", group: "신청 카드", name: "08 STATE_CHANGED(이미 지운 신청) → 09 갱신",
+      api: "08 → STATE_CHANGED(숨긴 건) → 09 requests=[새봄센터 pending] (p0-rest-api-check.md 8행)", cases: ["T25"],
+      refs: ["07-api-specification.md:176 표시 중인 본인 rejected만, 숨긴 건은 상태 → 09", "07-api-specification.md:78 STATE_CHANGED는 원 조회를 갱신"],
+      note: "가정: 다른 폰에서 같은 거절 신청을 먼저 지웠다. 흐름 4 state-changed와 같은 안내 글이고, 갱신한 09에 그 카드가 없다.",
+      render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody({ top: notice("info", "신청 상태가 바뀌었어요", "최신 상태로 다시 보여 드려요."), noRejected: true }) }; } },
 
     { id: "dc-loading", group: "연결 끊기", name: "연결 끊기 · 11 미리보기 조회 중",
       next: [["11 성공", "dc-dialog"], ["11 실패", "dc-preview-error"]],
       api: "11 preview_disconnect(C=가상센터) 조회 중 (p0-rest-api-check.md 9행)", cases: ["T16"],
       refs: ["02 SET-11(02-requirements.md:273) 연결 끊기 버튼 → 확인 팝업", "screen-flows.md:224 11 예상 일정과 건수를 나눠 보여준다"],
-      render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody(), dialog: { title: "가상센터 연결을 끊을까요?", body: loading("연결을 끊으면 바뀌는 일정을 확인하는 중"), buttons: btn("돌아가기", { kind: "secondary", block: false, go: "mgmt", esc: true }) + disBtn("연결 끊기", "danger") } }; } },
+      render: function () { return { title: "센터 관리", close: BACK_MGMT_SET, body: mgmtBody(), dialog: { title: "가상센터 연결을 끊을까요?", body: loading("바뀌는 일정을 확인하는 중"), buttons: btn("돌아가기", { kind: "secondary", block: false, go: "mgmt", esc: true }) + disBtn("연결 끊기", "danger") } }; } },
     { id: "dc-dialog", group: "연결 끊기", name: "연결 끊기 확인창 · 취소·종료·남는 일정(K15)",
       api: "11 → cancel 2·endWait 1·keep 1, refundUses 2 (p0-rest-api-check.md 9행)", cases: ["T16"],
       refs: ["02-requirements.md:681~685 끊을 때 처리와 확인 팝업 예시", "screen-flows.md:224 취소 한도 미소비, 권 기간·홀딩 지속과 환불은 센터 문의", "07-api-specification.md:182 확인창은 취소·대기 종료·복구 횟수와 유지 일정·미참석 결석·기간과 홀딩 지속을 구분", "copy.md K15"],

@@ -462,6 +462,30 @@ function rows(list, label) {
   }).join("") + '</ul>';
 }
 function bullets(list) { return '<ul class="bullets">' + list.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ul>'; }
+/* 홀딩 신청 화면(흐름 10). 흐름 12에서 홀딩 충돌의 겹치는 수업 시트를 열면 이 화면이 시트 뒤 배경이다(시트는 연 화면 위에 열린다) */
+const F10X = "flow-10-passes.html", F12X = "flow-12-my.html";
+function V(s) { return '<span class="num">' + s + '</span>'; }
+/* 홀딩 신청 화면 본문: s 시작일, e 종료일 글, 각 칸의 달력 이동 */
+function holdForm(o) {
+  o = o || {};
+  return (o.top || "") + '<p class="bold">그룹 10회권</p>' + kv([["남은 홀딩 일수", '<span class="num">' + (o.days || "10일") + '</span>'], ["남은 홀딩 횟수", '<span class="num">' + (o.count || "2회") + '</span>']]) +
+    field({ label: "시작일", value: o.s || "", placeholder: "날짜를 골라 주세요", disabled: o.lock, pick: o.lock ? null : Object.assign({ label: "달력" }, L(F10X, o.sGo || "hold-cal-start")) }) +
+    field({ label: "종료일", value: o.e || "", placeholder: "날짜를 골라 주세요", disabled: o.lock || !o.s, pick: o.lock || !o.s ? null : Object.assign({ label: "달력" }, L(F10X, o.eGo)) }) +
+    (o.sum ? summary("홀딩하면", o.sum, "홀딩 기간에는 이 수강권으로 예약할 수 없어요.") : "");
+}
+/* 홀딩 충돌(HOLD_CONFLICT) 화면: 17 → 16(신청 기간) → L별 14로 같은 P1의 겹치는 일정. today: 1월 10일~14일(취소할 수 없는 1월 10일 포함), 18: 1월 18일~22일 */
+function holdConflictScreen(kind) {
+  const today = kind === "today";
+  const list = today
+    ? [["1월 10일 (일) 19:00", "저녁 요가", "예약중", "sheet-b0-hold"], ["1월 12일 (화) 19:00", "기초 요가", "예약중", "sheet-b1-hold"], ["1월 14일 (목) 19:00", "필라테스", "대기중", "sheet-b2-hold"]]
+    : [["1월 19일 (화) 19:00", "기초 요가", "예약중", "sheet-b3"]];
+  const top = notice("warn", "이 기간에 예약한 수업이 있어요", "아래 수업을 먼저 취소한 뒤 다시 신청해 주세요.") + '<ul class="list" aria-label="겹치는 수업">' + list.map(function (x) {
+    return item('<span class="num">' + x[0] + '</span> ' + x[1], "", Object.assign({ chip: '<span class="chip">' + x[2] + '</span>' }, L(F12X, x[3])));
+  }).join("") + '</ul>';
+  return { title: "홀딩 신청", close: back(L(F10X, "pass-detail")),
+    body: holdForm(today ? { s: "1월 10일 (일)", e: "1월 14일 (목)", eGo: "hold-cal-end", top: top } : { s: "1월 18일 (월)", e: "1월 22일 (금)", eGo: "hold-cal-end18", top: top }),
+    foot: today ? btn("신청", { disabled: "겹치는 수업을 취소하면 신청할 수 있어요" }) : btn("신청", L(F10X, "hold-dialog18")) };
+}
 /* 고정 상단 바와 네 탭(흐름 7~12의 가상센터 홈). 가상센터에 읽지 않은 일반 알림 두 건(공지 등록·새 수강권, 흐름 11)이 있어 종에 점(has_unread=true) */
 function xhome(r, tab) {
   r.bar = "app"; r.center = "가상센터"; r.unread = true; r.tab = tab;
@@ -486,6 +510,7 @@ const SETTINGS_CLOSE = { label: "닫기", href: "flow-10-passes.html?s=pass-tab"
 function disBtn(label, kind) { return '<button type="button" class="btn ' + kind + '" aria-disabled="true">' + label + '</button>'; }
 /* 하위 화면 닫기(뒤로) */
 function back(to) { return { icon: "back", label: "뒤로", go: to.go, href: to.href }; }
+/* 정적 시안의 한계: 설정·알림 내역은 연 탭과 상관없이 닫으면 흐름 10 수강권 탭으로 간다(flows/README.md 6절) */
 /* ===== 흐름 시안 확장 스크립트 끝 ===== */
 /* ===== 흐름 정의 시작 ===== */
 /* 흐름 9 · 설정 > 로그아웃(SET-15)과 서비스 탈퇴(SET-16·17).
@@ -534,8 +559,8 @@ const FLOW = {
     { id: "wd-detail", group: "서비스 탈퇴", name: "탈퇴 상세(K16) · 계속 이용하기·탈퇴",
       api: "호출 없음(안내) (p0-rest-api-check.md 11행)", cases: ["T17"],
       refs: ["02 SET-16(02-requirements.md:278) 탈퇴 상세 화면에서 안내하고 계속 이용하기와 탈퇴 중 고른다", "02 4.11(02-requirements.md:713~737) 탈퇴하면, 센터에는 이용 기록이 남는다·다시 가입해도 센터가 확인한 뒤 이어진다", "screen-flows.md:233 미정 보관 기간은 약속하지 않는다", "copy.md K16"],
-      note: "일정 영향은 일반 설명이다(07에 탈퇴 미리보기 호출이 없고 screen-flows.md:233은 \"설명한다\"). 위험 버튼은 확인창에만 쓰므로(design-system.md 7절) 탈퇴는 보조 버튼.",
-      render: function () { return { title: "서비스 탈퇴", close: BACK_SET9, body: '<p class="bold">' + "탈퇴하면 이렇게 돼요" + '</p>' + wdItems(),
+      note: "제목 아래 바로 항목 목록이다(소제목 없음, copy.md K16). 일정 영향은 일반 설명이다(07에 탈퇴 미리보기 호출이 없고 screen-flows.md:233은 \"설명한다\"). 위험 버튼은 확인창에만 쓰므로(design-system.md 7절) 탈퇴는 보조 버튼.",
+      render: function () { return { title: "서비스 탈퇴", close: BACK_SET9, body: wdItems(),
         foot: btn("계속 이용하기", { href: "flow-7-settings.html?s=set-home" }) + btn("탈퇴", { kind: "secondary", go: "wd-pw" }) }; } },
     { id: "wd-pw", group: "서비스 탈퇴", name: "탈퇴 · 비밀번호 다시 확인(A3)",
       next: [["A3 성공(S 바뀜)", "wd-switching"], ["A3 실패", "wd-pw-wrong"]],

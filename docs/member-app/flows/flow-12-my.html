@@ -462,6 +462,30 @@ function rows(list, label) {
   }).join("") + '</ul>';
 }
 function bullets(list) { return '<ul class="bullets">' + list.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ul>'; }
+/* 홀딩 신청 화면(흐름 10). 흐름 12에서 홀딩 충돌의 겹치는 수업 시트를 열면 이 화면이 시트 뒤 배경이다(시트는 연 화면 위에 열린다) */
+const F10X = "flow-10-passes.html", F12X = "flow-12-my.html";
+function V(s) { return '<span class="num">' + s + '</span>'; }
+/* 홀딩 신청 화면 본문: s 시작일, e 종료일 글, 각 칸의 달력 이동 */
+function holdForm(o) {
+  o = o || {};
+  return (o.top || "") + '<p class="bold">그룹 10회권</p>' + kv([["남은 홀딩 일수", '<span class="num">' + (o.days || "10일") + '</span>'], ["남은 홀딩 횟수", '<span class="num">' + (o.count || "2회") + '</span>']]) +
+    field({ label: "시작일", value: o.s || "", placeholder: "날짜를 골라 주세요", disabled: o.lock, pick: o.lock ? null : Object.assign({ label: "달력" }, L(F10X, o.sGo || "hold-cal-start")) }) +
+    field({ label: "종료일", value: o.e || "", placeholder: "날짜를 골라 주세요", disabled: o.lock || !o.s, pick: o.lock || !o.s ? null : Object.assign({ label: "달력" }, L(F10X, o.eGo)) }) +
+    (o.sum ? summary("홀딩하면", o.sum, "홀딩 기간에는 이 수강권으로 예약할 수 없어요.") : "");
+}
+/* 홀딩 충돌(HOLD_CONFLICT) 화면: 17 → 16(신청 기간) → L별 14로 같은 P1의 겹치는 일정. today: 1월 10일~14일(취소할 수 없는 1월 10일 포함), 18: 1월 18일~22일 */
+function holdConflictScreen(kind) {
+  const today = kind === "today";
+  const list = today
+    ? [["1월 10일 (일) 19:00", "저녁 요가", "예약중", "sheet-b0-hold"], ["1월 12일 (화) 19:00", "기초 요가", "예약중", "sheet-b1-hold"], ["1월 14일 (목) 19:00", "필라테스", "대기중", "sheet-b2-hold"]]
+    : [["1월 19일 (화) 19:00", "기초 요가", "예약중", "sheet-b3"]];
+  const top = notice("warn", "이 기간에 예약한 수업이 있어요", "아래 수업을 먼저 취소한 뒤 다시 신청해 주세요.") + '<ul class="list" aria-label="겹치는 수업">' + list.map(function (x) {
+    return item('<span class="num">' + x[0] + '</span> ' + x[1], "", Object.assign({ chip: '<span class="chip">' + x[2] + '</span>' }, L(F12X, x[3])));
+  }).join("") + '</ul>';
+  return { title: "홀딩 신청", close: back(L(F10X, "pass-detail")),
+    body: holdForm(today ? { s: "1월 10일 (일)", e: "1월 14일 (목)", eGo: "hold-cal-end", top: top } : { s: "1월 18일 (월)", e: "1월 22일 (금)", eGo: "hold-cal-end18", top: top }),
+    foot: today ? btn("신청", { disabled: "겹치는 수업을 취소하면 신청할 수 있어요" }) : btn("신청", L(F10X, "hold-dialog18")) };
+}
 /* 고정 상단 바와 네 탭(흐름 7~12의 가상센터 홈). 가상센터에 읽지 않은 일반 알림 두 건(공지 등록·새 수강권, 흐름 11)이 있어 종에 점(has_unread=true) */
 function xhome(r, tab) {
   r.bar = "app"; r.center = "가상센터"; r.unread = true; r.tab = tab;
@@ -486,6 +510,7 @@ const SETTINGS_CLOSE = { label: "닫기", href: "flow-10-passes.html?s=pass-tab"
 function disBtn(label, kind) { return '<button type="button" class="btn ' + kind + '" aria-disabled="true">' + label + '</button>'; }
 /* 하위 화면 닫기(뒤로) */
 function back(to) { return { icon: "back", label: "뒤로", go: to.go, href: to.href }; }
+/* 정적 시안의 한계: 설정·알림 내역은 연 탭과 상관없이 닫으면 흐름 10 수강권 탭으로 간다(flows/README.md 6절) */
 /* ===== 흐름 시안 확장 스크립트 끝 ===== */
 /* ===== 흐름 정의 시작 ===== */
 /* 흐름 12 · 마이페이지(MY-01~03): 프로필(X2) → 프로필 수정, 내 일정(09 today → 16 upcoming), 지난 수업(16 past, 한 달씩), 그리고 내 일정·홀딩 충돌에서 여는 수업 시트(14)의
@@ -502,11 +527,11 @@ const SCHED = [
 function profileCard(o) {
   o = o || {};
   if (o.err) return '<div class="card">' + notice("warn", "프로필을 불러오지 못했어요", "연결을 확인한 뒤 다시 시도해 주세요.") + '<div class="row-actions">' + btn("다시 시도", { kind: "secondary", block: false, go: "my-loading" }) + '</div></div>';
-  return '<div class="card profile"><span class="grow"><span class="bold" style="display:block">하늘</span><span class="muted num">010-0000-0001</span></span>' + btn("프로필 수정", { kind: "secondary", block: false, href: "flow-7-settings.html?s=profile-edit" }) + '</div>';
+  return '<div class="card profile"><span class="grow"><span class="bold" style="display:block">하늘</span><span class="muted num">010-0000-0001</span></span>' + btn("프로필 수정", { kind: "secondary", block: false, href: "flow-7-settings.html?s=profile-edit-my" }) + '</div>';
 }
 function schedList(skip) {
   return '<ul class="list" aria-label="내 일정">' + SCHED.filter(function (s) { return s[0] !== skip; }).map(function (s) {
-    return item('<span class="num">' + s[1] + '</span> ' + s[2], "", { go: s[0], chip: '<span class="chip">' + s[3] + '</span>' });
+    return item('<span class="num">' + s[1] + '</span> ' + s[2], "", { go: s[0] === "sheet-b3" ? null : s[0], chip: '<span class="chip">' + s[3] + '</span>' });
   }).join("") + '</ul>';
 }
 function myBody(o) {
@@ -518,6 +543,10 @@ function myBody(o) {
   return profileCard({ err: o.profileErr }) + '<h2 class="h2">' + "내 일정" + '</h2>' + sched + '<ul class="list">' + item("지난 수업", "", { go: "past" }) + '</ul>';
 }
 function myHome(r) { return xhome(r, "my"); }
+/* 흐름 10 홀딩 충돌에서 연 시트: 뒤 배경은 연 화면(수강권 탭의 홀딩 신청 화면, 확장 스크립트 holdConflictScreen) */
+function holdBg(kind, sheet, dialog) { const r = holdConflictScreen(kind); r.sheet = sheet; if (dialog) r.dialog = dialog; return r; }
+const HOLD_TODAY = { href: "flow-10-passes.html?s=hold-conflict-today" };
+const HOLD_18 = { href: "flow-10-passes.html?s=hold-conflict" };
 /* 14 수업 시트 본문 */
 function classBody(c, o) {
   o = o || {};
@@ -567,7 +596,7 @@ const FLOW = {
     { id: "my", group: "마이페이지", name: "마이페이지 · 프로필·내 일정(예정 확정·대기 날짜순)·지난 수업",
       api: "X2 → 하늘·010-0000-0001, 16 → upcoming 4건(B0·B1·B3 confirmed, B2 waiting) (p0-rest-api-check.md 17행)", cases: ["T13"],
       refs: ["02 MY-01·02(02-requirements.md:436·437)", "02-requirements.md:432 예약을 한눈에 모아 보는 곳", "screen-flows.md:321 X2 이름·번호 → 프로필 수정, 아래 내 일정과 지난 수업", "결정 D16"],
-      note: "16에 강사·대기 순번이 없어 행에는 날짜·시간·제목·상태만 보인다. 누르면 14 시트. 프로필 수정은 흐름 7(뒤로는 마이페이지).",
+      note: "16에 강사·대기 순번이 없어 행에는 날짜·시간·제목·상태만 보인다. 누르면 14 시트(1월 19일 기초 요가는 1월 12일과 같은 모양이라 잇지 않는다. 그 시트 sheet-b3는 흐름 10 홀딩 충돌에서 연다). 프로필 수정은 흐름 7 profile-edit-my(뒤로·저장 뒤 마이페이지).",
       render: function () { return myHome({ title: "마이페이지", body: myBody() }); } },
     { id: "my-empty", group: "마이페이지", name: "내 일정 빈 성공 → 수업예약 안내",
       api: "16 → [] (p0-rest-api-check.md 17행)", cases: ["T13"],
@@ -582,6 +611,11 @@ const FLOW = {
       api: "X2 → TEMPORARILY_UNAVAILABLE · 16 결과는 유지 (p0-rest-api-check.md 17행)", cases: ["T30"],
       refs: ["screen-flows.md:321 실패한 영역만 재조회"],
       render: function () { return myHome({ title: "마이페이지", body: myBody({ profileErr: true }) }); } },
+    { id: "my-profile-saved", group: "마이페이지", name: "마이페이지에서 연 프로필 수정 저장 → 마이페이지(X2 갱신)",
+      api: "04 → N → X2 → 하늘·010-0000-0001 (p0-rest-api-check.md 3·17행)", cases: ["T01"],
+      refs: ["screen-flows.md:215 마이페이지에서 연 수정은 마이페이지로 돌아간다", "screen-flows.md:321 수정 후 X2"],
+      note: "흐름 7 profile-saving-my에서 온다. 로그인 정보에서 연 경우(흐름 7 profile-done)와 같은 토스트다.",
+      render: function () { return myHome({ title: "마이페이지", body: myBody(), toast: "프로필을 저장했어요" }); } },
 
     { id: "sheet-b1", group: "수업 시트 · 예약중", name: "14 시트 · 예약중(1월 12일 기초 요가) · 예약취소",
       api: "14 get_class_options(L) → Mine confirmed, choices=[], usedPassName, cancelBlock null · 같은 C·P의 17로 잔여·취소 가능 (p0-rest-api-check.md 18행)", cases: ["T09", "T12"],
@@ -614,23 +648,28 @@ const FLOW = {
       render: function () { return myHome({ title: "마이페이지", body: myBody(), sheet: sheetOf(CB0, { top: notice("warn", "이 예약은 앱에서 취소할 수 없어요", "취소 마감이 지났어요. 수업에 오지 않으면 결석으로 기록돼요."), foot: btn("예약취소", { kind: "secondary", disabled: "취소 마감이 지났어요" }) }) }); } },
     { id: "sheet-b0-hold", group: "수업 시트 · 예약중", name: "홀딩 충돌에서 연 같은 시트(닫으면 흐름 10)",
       api: "14 → cancelBlock=CANCEL_CLOSED (p0-rest-api-check.md 18행)", cases: ["T14"],
-      refs: ["07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내"],
-      note: "취소할 수 없는 일정이라 이 기간 홀딩은 신청할 수 없다. 닫으면 흐름 10 hold-conflict-today.",
-      render: function () { return myHome({ title: "마이페이지", body: myBody(), sheet: sheetOf(CB0, { close: { href: "flow-10-passes.html?s=hold-conflict-today" }, top: notice("warn", "이 예약은 앱에서 취소할 수 없어요", "취소 마감이 지났어요. 수업에 오지 않으면 결석으로 기록돼요."), foot: btn("예약취소", { kind: "secondary", disabled: "취소 마감이 지났어요" }) }) }); } },
+      refs: ["07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내", "screen-flows.md:169 시트는 연 화면 위에 열리고 닫으면 연 화면으로"],
+      note: "취소할 수 없는 일정이라 이 기간 홀딩은 신청할 수 없다. 뒤 배경과 닫기는 흐름 10 hold-conflict-today(수강권 탭의 홀딩 신청 화면).",
+      render: function () { return holdBg("today", sheetOf(CB0, { close: HOLD_TODAY, top: notice("warn", "이 예약은 앱에서 취소할 수 없어요", "취소 마감이 지났어요. 수업에 오지 않으면 결석으로 기록돼요."), foot: btn("예약취소", { kind: "secondary", disabled: "취소 마감이 지났어요" }) })); } },
+    { id: "sheet-b1-hold", group: "수업 시트 · 예약중", name: "홀딩 충돌에서 연 시트(1월 12일 기초 요가)",
+      api: "14(L of B1) → Mine confirmed, selectedPassId=P1, cancelBlock null (p0-rest-api-check.md 18행)", cases: ["T14"],
+      refs: ["07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내", "screen-flows.md:304 예약중 시트"],
+      note: "뒤 배경과 닫기는 흐름 10 hold-conflict-today. 예약취소 확인창·처리는 내 일정에서 연 시트(sheet-b1 → cancel-dialog)와 같아 이 시안은 잇지 않는다. 1월 10일 저녁 요가가 취소할 수 없어 이 기간 홀딩은 이 예약을 취소해도 신청할 수 없다.",
+      render: function () { return holdBg("today", sheetOf(CB1, { close: HOLD_TODAY, foot: btn("예약취소", { kind: "secondary" }) })); } },
     { id: "sheet-b3", group: "수업 시트 · 예약중", name: "홀딩 충돌에서 연 시트(1월 19일 기초 요가)",
       api: "14(L of B3) → Mine confirmed, selectedPassId=P1 (p0-rest-api-check.md 18행)", cases: ["T14"],
-      refs: ["07-api-specification.md:242 14의 본인 B·selectedPassId를 대조해 같은 P의 충돌 일정에 먼저 취소를 안내"],
-      note: "닫으면 흐름 10 hold-conflict로 돌아간다.",
-      render: function () { return myHome({ title: "마이페이지", body: myBody(), sheet: sheetOf(CB3, { close: { href: "flow-10-passes.html?s=hold-conflict" }, foot: btn("예약취소", { kind: "secondary", go: "cancel-b3-dialog" }) }) }); } },
+      refs: ["07-api-specification.md:242 14의 본인 B·selectedPassId를 대조해 같은 P의 충돌 일정에 먼저 취소를 안내", "screen-flows.md:169 시트는 연 화면 위에 열리고 닫으면 연 화면으로"],
+      note: "뒤 배경과 닫기는 흐름 10 hold-conflict(수강권 탭의 홀딩 신청 화면).",
+      render: function () { return holdBg("18", sheetOf(CB3, { close: HOLD_18, foot: btn("예약취소", { kind: "secondary", go: "cancel-b3-dialog" }) })); } },
     { id: "cancel-b3-dialog", group: "수업 시트 · 예약중", name: "예약 취소 확인창(1월 19일)",
       api: "23 전 (p0-rest-api-check.md 18행)", cases: ["T09"],
       refs: ["02-requirements.md:397"],
-      render: function () { return myHome({ title: "마이페이지", body: myBody(), sheet: sheetOf(CB3, { close: { href: "flow-10-passes.html?s=hold-conflict" }, foot: btn("예약취소", { kind: "secondary" }) }), dialog: cancelDialog("기초 요가", { back: "sheet-b3", go: "cancel-b3-busy" }) }); } },
+      render: function () { return holdBg("18", sheetOf(CB3, { close: HOLD_18, foot: btn("예약취소", { kind: "secondary" }) }), cancelDialog("기초 요가", { back: "sheet-b3", go: "cancel-b3-busy" })); } },
     { id: "cancel-b3-busy", group: "수업 시트 · 예약중", name: "23 처리 중 → 흐름 10 홀딩 신청으로",
       next: [["X7 DONE → 흐름 10 홀딩 신청(다시 신청)", "flow-10-passes.html?s=hold-ready18"]],
       api: "23(B3, R) → X7 DONE → 16·17 갱신 (p0-rest-api-check.md 18행)", cases: ["T09", "T14"],
       refs: ["02-requirements.md:619 먼저 취소하라고 안내", "07-api-specification.md:242 자동 취소하지 않는다(회원이 직접 취소)"],
-      render: function () { return myHome({ title: "마이페이지", body: myBody(), sheet: sheetOf(CB3, { lock: true, foot: btn("예약취소", { kind: "secondary" }) }), dialog: cancelDialog("기초 요가", { busy: true }) }); } },
+      render: function () { return holdBg("18", sheetOf(CB3, { lock: true, foot: btn("예약취소", { kind: "secondary" }) }), cancelDialog("기초 요가", { busy: true })); } },
 
     { id: "sheet-b2", group: "수업 시트 · 대기중", name: "14 시트 · 대기중(내 대기 1번) · 대기 취소",
       api: "14 → Mine waiting rank 1, waitingPass{count, remainingUses 4, afterBooking 3, cancelsLeft 2} (p0-rest-api-check.md 18행)", cases: ["T12"],
@@ -656,6 +695,11 @@ const FLOW = {
       refs: ["screen-flows.md:307 승격이 먼저면 14·16을 갱신하고 자동으로 23을 보내지 않는다", "07-api-specification.md:227", "screen-flows.md:310 승격은 같은 예약 ID로 확정·1회 차감"],
       render: function () { return myHome({ title: "마이페이지", body: myBody(), sheet: sheetOf({ title: "필라테스", when: CB2.when, close: CB2.close, teacher: CB2.teacher, count: "8/8명", desc: CB2.desc, pairs: [["남은 횟수", '<span class="num">3회</span>'], ["취소 가능 횟수", '<span class="num">2회</span>']] },
         { top: notice("info", "방금 예약이 확정됐어요", "대기 취소는 하지 않았어요. 예약을 취소하려면 예약취소를 눌러 주세요."), foot: btn("예약취소", { kind: "secondary" }) }) }); } },
+    { id: "sheet-b2-hold", group: "수업 시트 · 대기중", name: "홀딩 충돌에서 연 시트(1월 14일 필라테스 대기)",
+      api: "14(L of B2) → Mine waiting rank 1, selectedPassId=P1 (p0-rest-api-check.md 18행)", cases: ["T14"],
+      refs: ["07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내", "07-api-specification.md:244 같은 권의 유효 대기는 회원이 선택해 25로 취소할 수 있다"],
+      note: "뒤 배경과 닫기는 흐름 10 hold-conflict-today. 대기 취소 확인창·처리는 내 일정에서 연 시트(sheet-b2 → wait-cancel-dialog)와 같아 이 시안은 잇지 않는다.",
+      render: function () { return holdBg("today", sheetOf(CB2, { close: HOLD_TODAY, foot: btn("대기 취소", { kind: "secondary" }) })); } },
 
     { id: "past", group: "지난 수업", name: "지난 수업 · 2027년 1월(출석·결석·확인 전)",
       api: "16(C, 2027-01-01, 2027-01-11) → past 3건(취소 제외) (p0-rest-api-check.md 19행)", cases: ["T13"],
