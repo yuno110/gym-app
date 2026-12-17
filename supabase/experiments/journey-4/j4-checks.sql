@@ -1,7 +1,9 @@
 -- 작업 4 객체 시험(postgres 로 실행, 마이그레이션 아님). 판정 표기는 ../lib.ps1 의 Read-Gt8Checks.
 -- C: 카탈로그(작업 4 까지의 전체 스냅숏)  P: 역할별 허용·거절(자동 커밋, 데이터 없음)
 -- O: O2 provision_center·edit_center, O3 grant_admin·revoke_admin 계약과 04→31 RESTRICT(한 거래, 롤백)
--- S: 05 search_centers  M: 09 list_my_centers  A: X3 list_join_requests  B: 04 매핑의 가입·02 차단(T01)
+-- S: 05 search_centers(S14~S16 은 07:28 커서 규칙의 페이지 경계 모의)  M: 09 list_my_centers
+-- A: X3 list_join_requests(A15~A20 은 두 자격 공존과 admin 분기의 25 종료 표식)  B: 04 매핑의 가입·02 차단(T01)
+-- O39·S14~S16·A15~A20 은 독립 검증 반영(기록 12절). 권한 최소성 탐침은 j4-privprobe.sql(W)
 -- RM·RA: 회원·관리자 조회 정책의 행 경계(요청 문맥을 둔 채 소유자 역할로 직접 전환)  — S~RA 는 한 거래, 롤백
 -- 커밋되는 변경은 없다. SET ROLE 을 쓰므로 실행기가 연 시험 도구 SET 창 안에서 돈다.
 \set ON_ERROR_STOP 0
@@ -44,7 +46,7 @@ select string_agg(c.oid::regclass::text || '=' || coalesce((select string_agg(pg
                     from aclexplode(c.relacl) a where a.grantee <> c.relowner), '-'), ',' order by c.oid::regclass::text collate "C") as n
   from pg_class c where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' \gset
 \warn ROWS|:n
-\warn CHECK|C07|postgres|우리 표의 열 권한 전체(표.열=grantee:권한)|ALLOW:api.app_versions.latest_build=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,api.app_versions.minimum_build=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,api.app_versions.platform=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT,api.app_versions.store_url=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,app.center_admins.auth_user_id=gym_actor_check:SELECT+gym_admin_grant:INSERT+gym_admin_grant:SELECT,app.center_admins.center_id=gym_actor_check:SELECT+gym_admin_grant:INSERT+gym_admin_grant:SELECT,app.center_admins.granted_at=gym_admin_grant:INSERT+gym_admin_grant:SELECT,app.center_admins.id=gym_actor_check:SELECT+gym_admin_grant:INSERT+gym_admin_grant:SELECT,app.center_admins.revoked_at=gym_actor_check:SELECT+gym_admin_grant:SELECT+gym_admin_grant:UPDATE,app.center_consents.center_id=gym_admin_read:SELECT,app.center_consents.request_id=gym_admin_read:SELECT,app.center_consents.subject_id=gym_admin_read:SELECT,app.center_members.center_id=gym_actor_check:SELECT+gym_member_read:SELECT,app.center_members.id=gym_actor_check:SELECT,app.center_members.member_id=gym_actor_check:SELECT+gym_member_read:SELECT,app.center_members.sort_order=gym_member_read:SELECT,app.center_members.status=gym_actor_check:SELECT+gym_member_read:SELECT,app.center_settings.book_before_min=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.cancel_before_min=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.center_id=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.open_before_min=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.remind_before_min=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.wait_capacity=gym_center_provision:INSERT+gym_center_provision:SELECT,app.centers.address=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.centers.description=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.centers.id=gym_admin_grant:SELECT+gym_admin_grant:UPDATE+gym_center_provision:INSERT+gym_center_provision:SELECT+gym_member_read:SELECT,app.centers.name=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.centers.opening_hours=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.centers.phone=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.command_results.actor_id=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.actor_kind=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.input_hash=gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.operation=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.request_id=gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.result_code=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.result_ref=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.join_requests.center_id=gym_admin_read:SELECT+gym_member_read:SELECT,app.join_requests.created_at=gym_admin_read:SELECT+gym_member_read:SELECT,app.join_requests.id=gym_admin_read:SELECT+gym_member_read:SELECT,app.join_requests.member_id=gym_admin_read:SELECT+gym_member_read:SELECT,app.join_requests.rejection_card_ended_at=gym_member_read:SELECT,app.join_requests.status=gym_admin_read:SELECT+gym_member_read:SELECT,app.members.auth_user_id=gym_actor_check:SELECT+gym_admin_grant:SELECT+gym_phone_sync:SELECT+gym_signup:INSERT,app.members.birth_date=gym_admin_read:SELECT+gym_member_write:UPDATE+gym_signup:INSERT,app.members.gender=gym_admin_read:SELECT+gym_member_write:UPDATE+gym_signup:INSERT,app.members.id=gym_actor_check:SELECT+gym_admin_read:SELECT+gym_member_write:SELECT+gym_signup:INSERT,app.members.name=gym_admin_read:SELECT+gym_member_write:UPDATE+gym_signup:INSERT,app.members.phone=gym_admin_read:SELECT+gym_phone_sync:SELECT+gym_phone_sync:UPDATE+gym_registered_lookup:SELECT+gym_signup:INSERT,app.notifications.center_id=gym_member_read:SELECT,app.notifications.created_at=gym_member_read:SELECT,app.notifications.kind=gym_member_read:SELECT,app.notifications.member_id=gym_member_read:SELECT,app.notifications.read_at=gym_member_read:SELECT,app.term_acceptances.accepted_at=gym_signup:INSERT,app.term_acceptances.subject_id=gym_signup:INSERT,app.term_acceptances.term_id=gym_signup:INSERT,app.terms.document_url=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.effective_at=gym_signup:SELECT+gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.id=gym_signup:SELECT+gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.is_required=gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.kind=gym_signup:SELECT+gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.version=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,private.account_deletions.auth_user_id=gym_actor_check:SELECT+gym_admin_grant:SELECT,private.accounts.auth_user_id=gym_admin_grant:INSERT+gym_admin_grant:SELECT+gym_deploy:REFERENCES+gym_signup:INSERT+gym_signup:SELECT,private.auth_admin_flag_mirror.user_id=gym_actor_check:SELECT+gym_admin_flag_mirror:INSERT+gym_admin_flag_mirror:SELECT+gym_admin_grant:SELECT+gym_session_mirror:SELECT,private.auth_session_mirror.session_id=gym_actor_check:SELECT+gym_session_mirror:INSERT+gym_session_mirror:SELECT,private.auth_session_mirror.user_id=gym_actor_check:SELECT+gym_session_mirror:INSERT+gym_session_mirror:SELECT
+\warn CHECK|C07|postgres|우리 표의 열 권한 전체(표.열=grantee:권한). 04 granted_at 은 gym_admin_grant INSERT 만(결정 20, D1 회수)|ALLOW:api.app_versions.latest_build=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,api.app_versions.minimum_build=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,api.app_versions.platform=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT,api.app_versions.store_url=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,app.center_admins.auth_user_id=gym_actor_check:SELECT+gym_admin_grant:INSERT+gym_admin_grant:SELECT,app.center_admins.center_id=gym_actor_check:SELECT+gym_admin_grant:INSERT+gym_admin_grant:SELECT,app.center_admins.granted_at=gym_admin_grant:INSERT,app.center_admins.id=gym_actor_check:SELECT+gym_admin_grant:INSERT+gym_admin_grant:SELECT,app.center_admins.revoked_at=gym_actor_check:SELECT+gym_admin_grant:SELECT+gym_admin_grant:UPDATE,app.center_consents.center_id=gym_admin_read:SELECT,app.center_consents.request_id=gym_admin_read:SELECT,app.center_consents.subject_id=gym_admin_read:SELECT,app.center_members.center_id=gym_actor_check:SELECT+gym_member_read:SELECT,app.center_members.id=gym_actor_check:SELECT,app.center_members.member_id=gym_actor_check:SELECT+gym_member_read:SELECT,app.center_members.sort_order=gym_member_read:SELECT,app.center_members.status=gym_actor_check:SELECT+gym_member_read:SELECT,app.center_settings.book_before_min=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.cancel_before_min=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.center_id=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.open_before_min=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.remind_before_min=gym_center_provision:INSERT+gym_center_provision:SELECT,app.center_settings.wait_capacity=gym_center_provision:INSERT+gym_center_provision:SELECT,app.centers.address=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.centers.description=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.centers.id=gym_admin_grant:SELECT+gym_admin_grant:UPDATE+gym_center_provision:INSERT+gym_center_provision:SELECT+gym_member_read:SELECT,app.centers.name=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.centers.opening_hours=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.centers.phone=gym_center_provision:INSERT+gym_center_provision:SELECT+gym_center_provision:UPDATE+gym_member_read:SELECT,app.command_results.actor_id=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.actor_kind=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.input_hash=gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.operation=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.request_id=gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.result_code=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.command_results.result_ref=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT+gym_signup:INSERT+gym_signup:SELECT,app.join_requests.center_id=gym_admin_read:SELECT+gym_member_read:SELECT,app.join_requests.created_at=gym_admin_read:SELECT+gym_member_read:SELECT,app.join_requests.id=gym_admin_read:SELECT+gym_member_read:SELECT,app.join_requests.member_id=gym_admin_read:SELECT+gym_member_read:SELECT,app.join_requests.rejection_card_ended_at=gym_member_read:SELECT,app.join_requests.status=gym_admin_read:SELECT+gym_member_read:SELECT,app.members.auth_user_id=gym_actor_check:SELECT+gym_admin_grant:SELECT+gym_phone_sync:SELECT+gym_signup:INSERT,app.members.birth_date=gym_admin_read:SELECT+gym_member_write:UPDATE+gym_signup:INSERT,app.members.gender=gym_admin_read:SELECT+gym_member_write:UPDATE+gym_signup:INSERT,app.members.id=gym_actor_check:SELECT+gym_admin_read:SELECT+gym_member_write:SELECT+gym_signup:INSERT,app.members.name=gym_admin_read:SELECT+gym_member_write:UPDATE+gym_signup:INSERT,app.members.phone=gym_admin_read:SELECT+gym_phone_sync:SELECT+gym_phone_sync:UPDATE+gym_registered_lookup:SELECT+gym_signup:INSERT,app.notifications.center_id=gym_member_read:SELECT,app.notifications.created_at=gym_member_read:SELECT,app.notifications.kind=gym_member_read:SELECT,app.notifications.member_id=gym_member_read:SELECT,app.notifications.read_at=gym_member_read:SELECT,app.term_acceptances.accepted_at=gym_signup:INSERT,app.term_acceptances.subject_id=gym_signup:INSERT,app.term_acceptances.term_id=gym_signup:INSERT,app.terms.document_url=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.effective_at=gym_signup:SELECT+gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.id=gym_signup:SELECT+gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.is_required=gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.kind=gym_signup:SELECT+gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.version=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,private.account_deletions.auth_user_id=gym_actor_check:SELECT+gym_admin_grant:SELECT,private.accounts.auth_user_id=gym_admin_grant:INSERT+gym_admin_grant:SELECT+gym_deploy:REFERENCES+gym_signup:INSERT+gym_signup:SELECT,private.auth_admin_flag_mirror.user_id=gym_actor_check:SELECT+gym_admin_flag_mirror:INSERT+gym_admin_flag_mirror:SELECT+gym_admin_grant:SELECT+gym_session_mirror:SELECT,private.auth_session_mirror.session_id=gym_actor_check:SELECT+gym_session_mirror:INSERT+gym_session_mirror:SELECT,private.auth_session_mirror.user_id=gym_actor_check:SELECT+gym_session_mirror:INSERT+gym_session_mirror:SELECT
 select string_agg(x, ',' order by x collate "C") as n from (
   select c.oid::regclass::text || '.' || t.attname || '=' || string_agg(pg_get_userbyid(a.grantee) || ':' || a.privilege_type, '+'
            order by pg_get_userbyid(a.grantee) collate "C", a.privilege_type) as x
@@ -406,6 +408,16 @@ rollback to savepoint o33;
 select (select count(*) from auth.users where id = :'UA1') || '|' || (select count(*) from private.accounts where auth_user_id = :'UA1')
        || '|' || (select count(*) from app.center_admins where auth_user_id = :'UA1') as n \gset
 \warn ROWS|:n
+\warn CHECK|O39|gym_op_admin|D1 회수 뒤(04 granted_at 은 INSERT 만, SELECT 없음)에도 revoke_admin(CO3, AO3)·grant_admin(CO3, UA1, 새 AO9)·revoke_admin(CO3, AO9) 성공(결정 20)|ALLOW:false|true|00000000-0000-4000-8000-000000495103|00000000-0000-4000-8000-000000495109|00000000-0000-4000-8000-000000495109
+select has_column_privilege('gym_admin_grant', 'app.center_admins', 'granted_at', 'SELECT')::text as p1,
+       has_column_privilege('gym_admin_grant', 'app.center_admins', 'granted_at', 'INSERT')::text as p2 \gset
+set local role gym_op_admin;
+select private.revoke_admin(:'CO3', :'AO3')::text as n1 \gset
+select private.grant_admin(:'CO3', :'UA1', :'AO9')::text as n2 \gset
+select private.revoke_admin(:'CO3', :'AO9')::text as n3 \gset
+reset role;
+select :'p1' || '|' || :'p2' || '|' || :'n1' || '|' || :'n2' || '|' || :'n3' as n \gset
+\warn ROWS|:n
 rollback;
 
 -- =====================================================================================
@@ -455,6 +467,46 @@ select (select string_agg(k, ',' order by k) from jsonb_object_keys((:'jtxt')::j
        ((:'jtxt')::jsonb->'data'->0->>'name') || '|' || ((:'jtxt')::jsonb->'data'->0->>'address') || '|' ||
        ((:'jtxt')::jsonb->'data'->0->>'phone') || '|' || ((:'jtxt')::jsonb->'data'->0->>'opening_hours') || '|' ||
        ((:'jtxt')::jsonb->'data'->0->>'description') as n \gset
+\warn ROWS|:n
+-- T02 페이지 경계(의견 O1, 부분 입증): 05 는 아직 초기 전체 목록뿐이라(07:28 페이지 버전 전) 07:28 의 커서 규칙
+-- "마지막 (name,C) 초과부터 같은 순으로 다음 페이지"를 05 결과와 같은 정렬 키 (name COLLATE "C", C) 로 모의한다.
+\warn CHECK|S14|authenticated|05(query 생략) 전체 목록의 모든 경계 k(첫·끝 포함)에서 커서 (name COLLATE "C", C) 초과로 이어 읽은 나머지 = 목록의 k 뒤 부분(누락·중복 0)|ALLOW:true|0
+set local role authenticated; select api.search_centers(null)::text as jtxt \gset
+reset role;
+with arr as (select e->>'center_id' as cid, e->>'name' as nm, o from jsonb_array_elements((:'jtxt')::jsonb->'data') with ordinality x(e, o))
+select (count(*) >= 2)::text || '|' ||
+       count(*) filter (where (select array_agg(c.id::text order by c.name collate "C", c.id) from app.centers c
+                                where (c.name collate "C", c.id) > (a.nm collate "C", a.cid::uuid))
+                              is distinct from (select array_agg(b.cid order by b.o) from arr b where b.o > a.o)) as n
+  from arr a \gset
+\warn ROWS|:n
+\warn CHECK|S15|authenticated|05('gtj4') 목록의 모든 경계에서 같은 검색 조건·커서로 이어 읽은 나머지 = 목록의 k 뒤 부분(동명 C4·C5 사이 경계 포함)|ALLOW:7|0
+set local role authenticated; select api.search_centers('gtj4')::text as jtxt \gset
+reset role;
+with arr as (select e->>'center_id' as cid, e->>'name' as nm, o from jsonb_array_elements((:'jtxt')::jsonb->'data') with ordinality x(e, o))
+select count(*) || '|' ||
+       count(*) filter (where (select array_agg(c.id::text order by c.name collate "C", c.id) from app.centers c
+                                where strpos(lower(c.name), 'gtj4') > 0 and (c.name collate "C", c.id) > (a.nm collate "C", a.cid::uuid))
+                              is distinct from (select array_agg(b.cid order by b.o) from arr b where b.o > a.o)) as n
+  from arr a \gset
+\warn ROWS|:n
+\warn CHECK|S16|authenticated|페이지 크기 2 모의('gtj4'): 첫 페이지(커서 없음)·중간·끝 페이지, 끝 뒤 다음 페이지 0건(다음 커서 null), 첫 경계가 동명 C4·C5 사이, 이어 붙이면 05 전체와 같음|ALLOW:4006,4004/4005,4008/4009,4003/4007|0|4004|4005|true
+with recursive src as (select c.id, c.name from app.centers c where strpos(lower(c.name), 'gtj4') > 0),
+pg(no, ids, lname, lid) as (
+  select 1, f.ids, f.ids_n[array_length(f.ids_n, 1)], f.ids[array_length(f.ids, 1)]
+    from (select array_agg(s.id order by s.name collate "C", s.id) as ids, array_agg(s.name order by s.name collate "C", s.id) as ids_n
+            from (select * from src order by name collate "C", id limit 2) s) f
+  union all
+  select pg.no + 1, f.ids, f.ids_n[array_length(f.ids_n, 1)], f.ids[array_length(f.ids, 1)]
+    from pg, lateral (select array_agg(s.id order by s.name collate "C", s.id) as ids, array_agg(s.name order by s.name collate "C", s.id) as ids_n
+                        from (select * from src s2 where (s2.name collate "C", s2.id) > (pg.lname collate "C", pg.lid)
+                               order by s2.name collate "C", s2.id limit 2) s) f
+   where f.ids is not null)
+select (select string_agg((select string_agg(right(i::text, 4), ',' order by o) from unnest(p.ids) with ordinality u(i, o)), '/' order by p.no) from pg p) || '|' ||
+       (select count(*) from src s where (s.name collate "C", s.id) > (select p.lname collate "C", p.lid from pg p order by p.no desc limit 1)) || '|' ||
+       (select right(p.lid::text, 4) from pg p where p.no = 1) || '|' || (select right(p.ids[1]::text, 4) from pg p where p.no = 2) || '|' ||
+       ((select array_agg(i::text order by p.no, o) from pg p, unnest(p.ids) with ordinality u(i, o))
+         = (select array_agg(e->>'center_id' order by o) from jsonb_array_elements((:'jtxt')::jsonb->'data') with ordinality x(e, o)))::text as n \gset
 \warn ROWS|:n
 select pg_temp.gtj4_claims(:'U2', :'S2', 'otp', 5) \g /dev/null
 \warn CHECK|S08|authenticated|다른 회원 N2 의 05('gtj4'): N1 의 신청·등록은 보이지 않고 자기 C3 pending 만|ALLOW:4006:none,4004:none,4005:none,4008:none,4009:none,4003:pending,4007:none
@@ -677,6 +729,50 @@ reset role;
 select (case when :'pv1' = :'pv2' then 'same' else 'diff' end) || '|' || (case when :'pv3' <> :'pv1' then 'changed' else 'same' end) as n \gset
 rollback to savepoint a14;
 \warn ROWS|:n
+-- 두 자격 공존(06:23)과 admin 분기의 25 종료 표식(06:22, 의견 O2·결정 21). grant_admin 은 01 있는 계정을 막으므로
+-- 회원 N2(U2)에게 C3 의 04 유효 A2X 를 배포 역할의 시험 정책으로 직접 넣는다(이 저장점 안에서만, 끝에 되돌림).
+savepoint a15;
+insert into auth.sessions (id, user_id) values (:'S2B', :'U2');
+set local role gym_deploy;
+create policy gtj4_a15_ca_insert on app.center_admins for insert to gym_deploy with check (true);
+insert into app.center_admins (id, center_id, auth_user_id, granted_at) values (:'A2X', :'C3', :'U2', pg_catalog.now());
+drop policy gtj4_a15_ca_insert on app.center_admins;
+reset role;
+select pg_temp.gtj4_claims(:'U2', :'S2', 'none', 0) \g /dev/null
+\warn CHECK|A15|authenticated|두 자격 공존 U2(회원 N2 + C3 유효 A): 관리자 호출 X3(C3)는 A 로 허용(호출 종류마다 따로 검사, 06:23)|ALLOW:OK:2
+set local role authenticated; select 'OK:' || jsonb_array_length(api.list_join_requests(:'C3')->'data') as n \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|A16|authenticated|같은 U2 의 회원 호출 05('하늘')는 회원 N2 로 허용(본인 C3 pending)|ALLOW:pending
+set local role authenticated; select api.search_centers('하늘')->'data'->0->>'status' as n \gset
+reset role;
+\warn ROWS|:n
+set local role gym_deploy;
+create policy gtj4_a15_cr_insert on app.command_results for insert to gym_deploy with check (true);
+insert into app.command_results (actor_kind, actor_id, operation, request_id, input_hash, result_code, result_ref)
+values ('member', :'N2', 'remove_device', :'R5', pg_catalog.sha256('gtj4'::bytea), 'OK', :'S2');
+drop policy gtj4_a15_cr_insert on app.command_results;
+reset role;
+\warn CHECK|A17|authenticated|25 에 N2·S2 의 remove_device 성공 표식이 생긴 뒤 S2 의 X3(C3): admin 분기도 SESSION_INVALID(06:22, 결정 21)|ALLOW:ERR:SESSION_INVALID:false
+set local role authenticated; select :E as n from (select api.list_join_requests(:'C3') j) x \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|A18|authenticated|같은 S2 의 회원 호출 05(3인자 member 의 25 검사)|ALLOW:ERR:SESSION_INVALID:false
+set local role authenticated; select :E as n from (select api.search_centers(null) j) x \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|A19|gym_admin_read|표식 있는 S2 문맥: 정책용 is_session_admin(C3) false 라 06·07·01 0행|ALLOW:0|0|0
+set local role gym_admin_read;
+select (select count(id) from app.join_requests) || '|' || (select count(request_id) from app.center_consents) || '|' || (select count(id) from app.members) as n \gset
+reset role;
+\warn ROWS|:n
+select pg_temp.gtj4_claims(:'U2', :'S2B', 'none', 0) \g /dev/null
+\warn CHECK|A20|authenticated|표식이 없는 같은 계정의 다른 세션 S2B: X3(C3) 허용·05 허용(표식은 그 S 만 막음)|ALLOW:OK:2|pending
+set local role authenticated;
+select 'OK:' || jsonb_array_length(api.list_join_requests(:'C3')->'data') || '|' || (api.search_centers('하늘')->'data'->0->>'status') as n \gset
+reset role;
+\warn ROWS|:n
+rollback to savepoint a15;
 
 -- =====================================================================================
 \warn SECTION|RA|gym_admin_read|관리자 조회 정책의 행 경계(같은 거래)

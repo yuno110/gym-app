@@ -3,7 +3,8 @@
 #   로컬:     powershell -ExecutionPolicy Bypass -File supabase\experiments\journey-4\run.ps1 -Target local
 #   클라우드: powershell -ExecutionPolicy Bypass -File supabase\experiments\journey-4\run.ps1 -Target cloud -EnvFile .env.cloud
 # 순서: G01 구성원 옵션(21개 역할, 평소 INHERIT·SET FALSE) → 시험 도구 SET 창 열기 → 정리 → SQL 시험(j4-checks.sql: C·P·O·S·M·RM·A·RA·B)
-#       → U 잠금 대기(j4-hold·j4-lock) → [로컬] 시드 확인 → Data API(실제 OTP·JWT) → 정리 → SET 창 닫기 → G02
+#       → 권한 최소성 탐침(j4-privprobe.sql: W) → U 잠금 대기(j4-hold·j4-lock) → [로컬] 같은 A 동시 부여(j4-race*: X)
+#       → [로컬] 시드 확인 → Data API(실제 OTP·JWT) → 정리 → SET 창 닫기 → G02
 # 클라우드: 지울 수 없는 행(05·04 센터 보존, 01·02)을 커밋하지 않는다(오케스트레이터 결정 2026-12-17 3(가), 작업 2 결정 5·작업 3 결정 4).
 #   SQL 은 모두 롤백 거래(거래 안에서만 O2·O3·시험 약관·신청을 만든다), 실제 JWT 는 행이 필요 없는 경로만(미완료·관리자 전용·회원 아닌 X3·
 #   종료 세션·노출 스키마). 회원 JWT 의 05·09 성공, 실제 관리자 JWT 의 X3 성공, Auth 관리 삭제 500 23503 은 로컬만.
@@ -142,6 +143,11 @@ try {
     $r = Invoke-Gt88Psql -T $T -File (Join-Path $dir 'j4-checks.sql')
     Add-SqlResults $r
 
+    # ---- 권한 최소성 탐침(W, 결정 20): 작업 4 가 준 권한을 하나씩 빼고 다섯 시나리오 재실행(한 거래 롤백)
+    "== 권한 최소성 탐침(j4-privprobe.sql)"
+    $r = Invoke-Gt88Psql -T $T -File (Join-Path $dir 'j4-privprobe.sql')
+    Add-SqlResults $r
+
     # ---- U 잠금 대기(L): grant_admin 이 U 계정 잠금(72001)을 기다리고, 대기 초과 시 31·04 쓰기까지 되돌림
     "== U 잠금 대기(j4-hold.sql + j4-lock.sql)"
     $UL = '00000000-0000-4000-8000-000000490021'
@@ -151,6 +157,19 @@ try {
     Add-SqlResults $r
     $h = Wait-Gt88Bg $bg
     Add-Fact 'L03' '보유 연결 정상 종료(종료 코드 0)' '0' ([string]$h.ExitCode)
+
+    if (-not $isCloud) {
+        # ---- 같은 (C,U,A) grant_admin 동시 호출(X, 결정 22, 로컬만): 첫 연결이 부여 뒤 커밋 전에 쥐고, 둘째 연결이 같은 호출
+        "== 같은 A 동시 부여(j4-race-setup·j4-race-hold·j4-race, 로컬만)"
+        $UR = '00000000-0000-4000-8000-000000490041'
+        [void](Invoke-Sql 'j4-race-setup.sql' @{} 'RACE_SETUP')
+        $bg = Start-Gt88PsqlBg -T $T -File (Join-Path $dir 'j4-race-hold.sql') -Vars @{ SEC = '10' } -AppName 'gtj4_race'
+        Add-Fact 'X00' '첫 연결이 grant_admin(CR, UR, AR) 뒤 커밋 전 거래로 UR 계정 잠금(72001)을 쥠' 'true' ([string](Wait-AccountLock $UR)).ToLower()
+        $r = Invoke-Gt88Psql -T $T -File (Join-Path $dir 'j4-race.sql')
+        Add-SqlResults $r
+        $h = Wait-Gt88Bg $bg
+        Add-Fact 'X05' '첫 연결 정상 종료(부여 커밋, 종료 코드 0)·출력' "0|HOLD_GRANT|00000000-0000-4000-8000-000000495141|HOLD_DONE" "$($h.ExitCode)|$((@($h.Out) | Where-Object { $_ -match '^HOLD_' }) -join '|')"
+    }
 
     if (-not $isCloud) {
         # ---- 로컬 시드(supabase/seed-centers.sql, 08:23): 두 센터와 설정, 두 수업 종류, 실행일(서버 한국 날짜) 다음 날 노출 회차

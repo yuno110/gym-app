@@ -6,7 +6,8 @@
 --   대응표: docs/backend/evidence/2026-12-17-journey-3.md. 작업 3 까지의 전체 스냅숏은 journey-3/j3-checks.sql 이 본다.
 -- 작업 4(2026-12-17) 최소 수정: C14(31 열 권한)를 8-9 역할(gym_deploy·gym_signup)로 한정했다(04 부여 소유자 gym_admin_grant 가 생김).
 --   C10 은 기대값 변경: gym_signup 의 auth_phone_confirmed EXECUTE 회수(가입 코드 미사용, 06:46)와 잠금 함수 세 개에 gym_admin_grant 추가
---   (05:123 grant_admin 의 U 잠금, 06:256). P09 는 같은 판정(가입 소유자의 불리언 래퍼 호출 허용)을 아직 EXECUTE 가 있는
+--   (근거 05:123 부여·회수의 U 잠금, 05:75 잠금 규약은 INVOKER 함수 세 개이고 부여 04 도 U 계정 잠금. 06:256 은 EXECUTE 대상을
+--   gym_phone_sync·gym_signup 만으로 적어 근거가 아니라 바꿀 줄이다: 기록 9절 반영점, 12절 M2). P09 는 같은 판정(가입 소유자의 불리언 래퍼 호출 허용)을 아직 EXECUTE 가 있는
 --   auth_has_other_login 으로 본다. 대응표: docs/backend/evidence/2026-12-17-journey-4.md. 작업 4 까지의 전체 스냅숏은 journey-4/j4-checks.sql.
 -- 표기: \warn CHECK|ID|주체|내용|기대 뒤 문장의 오류·경고·값을 ../lib.ps1 의 Read-Gt8Checks 로 판정한다.
 -- 시험 데이터(고정 UUID 의 auth.users·auth.sessions 행, 31·01 행, 시험 정책)는 T 절의 한 거래 안에서만 만들고 끝에 롤백한다.
