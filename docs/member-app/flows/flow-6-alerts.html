@@ -322,11 +322,16 @@ function inboxItem(o) {
     ? '<li><button type="button" class="item" aria-disabled="true" aria-busy="true"><span class="grow"><span class="bold">등록 승인</span><br>가상센터 등록이 승인됐어요.<br><span class="muted num">' + T("1월 10일 10:00") + '</span></span><span class="spin" aria-hidden="true"></span><span class="sr">처리 중</span></button></li>'
     : '<li><button type="button" class="item"' + (o.go ? ' data-go="' + o.go + '"' : "") + '><span class="grow"><span class="bold">등록 승인</span><br>가상센터 등록이 승인됐어요.<br><span class="muted num">' + T("1월 10일 10:00") + '</span><br>' + mark + '</span>' + ICON.right + '</button></li>') + '</ul>';
 }
+/* 닫기 대상은 그 내역 상태의 미읽음 맥락(센터 있음·없음, global_unread, 승인 대기 카드)과 맞춘다(2026-12-17 결정 #3).
+   센터 없음 내역은 연 곳(흐름 4 신청 없음·승인 대기 카드·오프라인)별로 조회 중·오류 상태를 나눠 닫을 때 그 맥락으로 돌아간다.
+   센터 없음 내역에 등록 승인 알림이 보이면 승인이 반영된 것이라, 닫으면 부모 화면이 09를 다시 받아 첫 승인 홈으로 간다:
+   읽지 않음(global_unread=true)은 점 있는 흐름 5 first-home-loading, 모두 읽음 뒤(global_unread=false)는 점 없는 read-home-loading. */
 const CLOSE_NONE = { label: "닫기", href: "flow-4-center.html?s=none" };
-/* 흐름 4 승인 대기 카드 상태의 종(점 없음, global_unread=false)으로 연 빈 내역은 닫으면 승인 대기 카드로 돌아간다(2026-12-17 결정 #3) */
 const CLOSE_PENDING = { label: "닫기", href: "flow-4-center.html?s=none-pending" };
+const CLOSE_OFFLINE = { label: "닫기", href: "flow-4-center.html?s=offline" };
+const CLOSE_FIRST = { label: "닫기", href: "flow-5-home.html?s=first-home-loading" };
+const CLOSE_FIRST_READ = { label: "닫기", href: "flow-5-home.html?s=read-home-loading" };
 const CLOSE_HOME = { label: "닫기", href: "flow-5-home.html?s=first-home" };
-/* 승인 알림을 읽은 뒤 닫으면 종 점이 없는 흐름 5 read-home으로(global_unread=false, 2026-12-17 결정 #3) */
 const CLOSE_HOME_READ = { label: "닫기", href: "flow-5-home.html?s=read-home" };
 function readAll(dis, to) { return '<div class="row-actions" style="justify-content:flex-end">' + (dis ? '<button type="button" class="textbtn" aria-disabled="true" aria-describedby="ra-r">모두 읽음</button><span class="sr" id="ra-r">' + T("읽지 않은 알림이 없어요") + '</span>' : textBtn("모두 읽음", { go: to || "inbox-all-read" })) + '</div>'; }
 const FLOW = {
@@ -348,16 +353,23 @@ const FLOW = {
       render: function () { return { title: "승인되면 알려 드릴까요?", body: '<p>' + T("센터가 신청을 승인하거나 거절하면 바로 알려 드려요. 예약 결과와 변경 사항도 알려 드려요.") + '</p>',
         os: '<h2 class="h2" id="os-title">' + T("\"gym-app\"에서 알림을 보내도록 허용할까요?") + '</h2><p class="osnote">' + T("OS 권한 창(모의)") + '</p><div class="row-actions" style="margin-top:12px">' + btn(T("허용 안 함"), { kind: "secondary", block: false, href: "flow-4-center.html?s=done" }) + btn(T("허용"), { block: false, href: "flow-4-center.html?s=done" }) + '</div>' }; } },
     { id: "inbox-loading", group: "알림 내역(센터 없음)", name: "28(null) 조회 중",
-      next: [["목록", "inbox"], ["빈 성공", "inbox-empty"], ["오류", "inbox-error"]],
+      next: [["목록", "inbox"], ["빈 성공", "inbox-empty"], ["오류", "inbox-error-none"]],
       api: "전역 내역 CTR-07·HOME-10·NTF-01~05 (startup-api-matrix.md:71) 28(null) 조회 중", cases: ["T18"],
       refs: ["screen-flows.md:198 무센터는 센터 없이 전역 건만 조회"],
+      note: "신청 없음(흐름 4 none 등) 맥락의 조회다. 닫으면 흐름 4 none으로 간다.",
       render: function () { return { title: "알림 내역", close: CLOSE_NONE, body: loading(T("알림을 불러오는 중")) }; } },
+    { id: "inbox-loading-pending", group: "알림 내역(센터 없음)", name: "승인 대기 중 28(null) 조회 중",
+      next: [["목록", "inbox"], ["빈 성공", "inbox-empty-pending"], ["오류", "inbox-error"]],
+      api: "전역 내역 CTR-07·HOME-10·NTF-01~05 (startup-api-matrix.md:71) 09 → requests=[J,pending], global_unread=false (startup-api-matrix.md:112) · 28(null) 조회 중", cases: ["T18"],
+      refs: ["screen-flows.md:198 무센터는 센터 없이 전역 건만 조회", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
+      note: "승인 대기 카드(흐름 4 none-pending·offline 등) 맥락의 조회다. 닫으면 흐름 4 none-pending으로 간다. 오류는 연결 실패 맥락인 inbox-error로 간다.",
+      render: function () { return { title: "알림 내역", close: CLOSE_PENDING, body: loading(T("알림을 불러오는 중")) }; } },
     { id: "inbox", group: "알림 내역(센터 없음)", name: "등록 승인 알림(읽지 않음)",
       next: [["항목 누름 → 29", "inbox-read-busy"], ["모두 읽음 30", "inbox-all-read"]],
       api: "28(null) → registration (startup-api-matrix.md:71·115)", cases: ["T18"],
       refs: ["screen-flows.md:198 최근 30일, 최신순 제목·본문·시각과 읽음 여부를 글자와 모양으로", "screen-flows.md:202 등록 결과는 09로 승인 센터가 active인 경우만 해당 홈"],
-      note: "알림으로 권한 부여·내역을 푸시로 재표시 금지. 닫으면 센터 없음으로.",
-      render: function () { return { title: "알림 내역", close: CLOSE_NONE, body: readAll() + inboxItem({ go: "inbox-read-busy" }) }; } },
+      note: "알림으로 권한 부여·내역을 푸시로 재표시 금지. 승인 알림이 읽지 않음(global_unread=true)이다. 닫으면 부모 화면이 09를 다시 받아 승인이 반영된 첫 승인 홈(흐름 5 first-home-loading, 종 점 있음)으로 간다. 이미 해제된 승인은 항목을 누른 뒤 inbox-not-active에서 다룬다.",
+      render: function () { return { title: "알림 내역", close: CLOSE_FIRST, body: readAll() + inboxItem({ go: "inbox-read-busy" }) }; } },
     { id: "inbox-read-busy", group: "알림 내역(센터 없음)", name: "읽음 29 처리 중 → 09로 active 확인",
       next: [["09 active → 흐름 5 첫 센터 홈(미읽음 없음)", "flow-5-home.html?s=read-home-loading"], ["이미 해제됨", "inbox-not-active"]],
       api: "전역 읽음 29(null,F,R5) → 28·09 (startup-api-matrix.md:71)", cases: ["T18"],
@@ -367,11 +379,13 @@ const FLOW = {
     { id: "inbox-not-active", group: "알림 내역(센터 없음)", name: "승인했지만 이미 해제된 센터 · 전환 없이 내역",
       api: "거절·해제·이미 해제된 승인은 전환 없이 내역 (startup-api-matrix.md:71)", cases: ["T18"],
       refs: ["screen-flows.md:202 거절·해제·이미 해제된 승인은 센터를 바꾸지 않고 28에서 확인"],
+      note: "읽은 뒤라 global_unread=false이고 이용할 센터·승인 대기 신청이 없다. 닫으면 종 점이 없는 흐름 4 none으로 간다.",
       render: function () { return { title: "알림 내역", close: CLOSE_NONE, body: notice("info", T("이 센터는 지금 이용할 수 없어요"), T("내 센터 목록을 확인해 주세요.")) + readAll(true) + inboxItem({ read: true }) }; } },
     { id: "inbox-all-read", group: "알림 내역(센터 없음)", name: "모두 읽음(30) 후",
       api: "상단 모두 읽음 30은 현재 목록 범위에만 (screen-flows.md:198)", cases: ["T18"],
-      refs: ["screen-flows.md:198"],
-      render: function () { return { title: "알림 내역", close: CLOSE_NONE, body: readAll(true) + inboxItem({ read: true, go: "inbox-read-busy" }), toast: T("모두 읽음으로 표시했어요") }; } },
+      refs: ["screen-flows.md:198", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
+      note: "센터 없음 내역의 모두 읽음 결과다(global_unread=false). 승인이 반영된 상태라 닫으면 종 점이 없는 흐름 5 read-home-loading으로 간다.",
+      render: function () { return { title: "알림 내역", close: CLOSE_FIRST_READ, body: readAll(true) + inboxItem({ read: true, go: "inbox-read-busy" }), toast: T("모두 읽음으로 표시했어요") }; } },
     { id: "inbox-empty", group: "알림 내역(센터 없음)", name: "빈 성공 → 갱신",
       api: "28 → [] (screen-flows.md:198)", cases: ["T18"],
       refs: ["screen-flows.md:198 빈 성공은 \"최근 알림이 없어요\"와 갱신"],
@@ -380,17 +394,22 @@ const FLOW = {
     { id: "inbox-empty-pending", group: "알림 내역(센터 없음)", name: "승인 대기 중 빈 성공 → 갱신",
       api: "09 → requests=[J,pending], global_unread=false (startup-api-matrix.md:112) · 28 → [] (screen-flows.md:198)", cases: ["T18"],
       refs: ["screen-flows.md:198 빈 성공은 \"최근 알림이 없어요\"와 갱신", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
-      note: "흐름 4 승인 대기 카드 상태(none-pending 등)의 종으로 연다. 점이 없으므로 미읽음 없는 내역이다. 닫으면 흐름 4 none-pending으로 간다.",
-      render: function () { return { title: "알림 내역", close: CLOSE_PENDING, body: empty("bellbig", "최근 알림이 없어요", "", btn("갱신", { kind: "secondary", block: false, go: "inbox-loading" })) }; } },
+      note: "흐름 4 승인 대기 카드 상태(none-pending 등)의 종으로 연다. 점이 없으므로 미읽음 없는 내역이다. 닫으면 흐름 4 none-pending으로 가고, 갱신은 승인 대기 맥락의 inbox-loading-pending으로 간다.",
+      render: function () { return { title: "알림 내역", close: CLOSE_PENDING, body: empty("bellbig", "최근 알림이 없어요", "", btn("갱신", { kind: "secondary", block: false, go: "inbox-loading-pending" })) }; } },
     { id: "inbox-error", group: "알림 내역(센터 없음)", name: "오류 → 재조회",
       api: "28 실패 → 재조회 (screen-flows.md:198)", cases: ["T30"],
       refs: ["screen-flows.md:198 실패는 재조회", "02 APP-02"],
-      note: "흐름 4 offline의 종(점 없음)으로 연다. 연결이 없어 28을 불러오지 못한 상태이며 빈 성공으로 바꾸지 않는다.",
+      note: "흐름 4 offline의 종(점 없음)으로 열거나 승인 대기 맥락의 조회(inbox-loading-pending)가 실패했을 때다. 연결이 없어 28을 불러오지 못한 상태이며 빈 성공으로 바꾸지 않는다. 닫으면 승인 대기 카드가 있는 흐름 4 offline(점 없음)으로 가고, 다시 시도는 inbox-loading-pending으로 간다.",
+      render: function () { return { title: "알림 내역", close: CLOSE_OFFLINE, body: empty("cloudoff", T("알림을 불러오지 못했어요"), T("연결을 확인한 뒤 다시 시도해 주세요."), btn("다시 시도", { kind: "secondary", block: false, go: "inbox-loading-pending" })) }; } },
+    { id: "inbox-error-none", group: "알림 내역(센터 없음)", name: "신청 없음 중 오류 → 재조회",
+      api: "28 실패 → 재조회 (screen-flows.md:198)", cases: ["T30"],
+      refs: ["screen-flows.md:198 실패는 재조회", "02 APP-02"],
+      note: "신청 없음 맥락의 조회(inbox-loading)가 실패했을 때다. 빈 성공으로 바꾸지 않는다. 닫으면 흐름 4 none(점 없음)으로 가고, 다시 시도는 inbox-loading으로 간다.",
       render: function () { return { title: "알림 내역", close: CLOSE_NONE, body: empty("cloudoff", T("알림을 불러오지 못했어요"), T("연결을 확인한 뒤 다시 시도해 주세요."), btn("다시 시도", { kind: "secondary", block: false, go: "inbox-loading" })) }; } },
     { id: "inbox-center", group: "알림 내역(센터 있음)", name: "28(C) · 선택 센터 일반 + 전역 등록 결과",
       api: "28(C) → registration (startup-api-matrix.md:71·76 활성 C 지정은 해당 일반 내역도 포함)", cases: ["T18"],
       refs: ["screen-flows.md:198 28은 선택 센터 일반 건과 모든 센터의 승인·거절·관리자 해제를 합친 최근 30일 목록", "02 HOME-06"],
-      note: "가상 정보에 일반 알림이 없어 등록 승인 한 건만 보인다. 닫으면 현재 센터 탭으로.",
+      note: "가상센터를 선택한 흐름 5 상태(has_unread=false·global_unread=true)의 종으로 연다. 가상 정보에 일반 알림이 없어 등록 승인 한 건만 보인다. 닫으면 종 점이 있는 흐름 5 first-home으로 간다(두 센터 상태 home-two에서 열어도 한 센터 first-home으로 가는 것은 시안의 한계).",
       render: function () { return { title: "알림 내역", close: CLOSE_HOME, body: '<p class="muted">' + T("가상센터 알림과 모든 센터의 등록 결과") + '</p>' + readAll(false, "inbox-center-all-read") + inboxItem({ go: "inbox-read-busy" }) }; } },
     { id: "inbox-center-read", group: "알림 내역(센터 있음)", name: "28(C) · 승인 알림 읽은 뒤",
       api: "28(C) → registration(read_at 있음) · 09 → has_unread=false, global_unread=false (startup-api-matrix.md:71·76)", cases: ["T18"],

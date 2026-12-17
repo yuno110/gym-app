@@ -447,7 +447,7 @@ const FLOW = {
     { id: "reauth", group: "가입 완료", name: "03 REAUTH_REQUIRED → 문자 인증부터 재확인",
       api: "REAUTH_REQUIRED는 재인증 (startup-api-matrix.md:37)", cases: ["T01"],
       refs: ["screen-flows.md:106 인증 근거가 부족하면 문자 인증부터 재확인", "auth-constraint-design.md 결정 4·01-tech-stack.md:453 otp 로그인 뒤 10분"],
-      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ left: "0:00", resend: true, top: notice("warn", T("문자 인증을 다시 해 주세요"), T("인증한 지 10분이 지나 가입을 마칠 수 없어요.")) }), foot: btn(T("확인"), { disabled: T("인증번호를 다시 받아 주세요") }) }; } },
+      render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ resend: true, top: notice("warn", T("문자 인증을 다시 해 주세요"), T("인증한 지 10분이 지나 가입을 마칠 수 없어요.")) }), foot: btn(T("확인"), { disabled: T("인증번호를 다시 받아 주세요") }) }; } },
     { id: "state-changed", group: "중단 복구", name: "번호 선점(03 STATE_CHANGED) → 02 재확인",
       next: [["02 true", "already-member"], ["02 false", "restart"], ["판정 불명", "hold"]],
       api: "번호 선점 AUTH-03·06 (startup-api-matrix.md:38) 03 → STATE_CHANGED · 같은 S로 02 재확인", cases: ["T01"],

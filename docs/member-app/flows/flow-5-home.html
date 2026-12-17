@@ -324,8 +324,9 @@ function home(r, o) {
   const has = o.has === true, global = o.global !== false;
   r.bar = "app"; r.center = o.center || "가상센터"; r.unread = has || global; r.tab = o.tab || "pass";
   r.centerNav = { go: o.two ? "menu" : "menu-one" }; r.tabNav = TABNAV;
-  /* 종: 승인 알림이 읽지 않음이면 내역 inbox-center, 읽었으면 inbox-center-read. 선택 센터 일반 알림만 남은 상태는 등록 결과 외 알림 종류라 범위 밖(누르면 바뀌지 않음) */
-  r.bellNav = global ? { href: "flow-6-alerts.html?s=inbox-center" } : has ? null : { href: "flow-6-alerts.html?s=inbox-center-read" };
+  /* 종: 승인 알림이 읽지 않음이면 내역 inbox-center, 읽었으면 inbox-center-read. 선택 센터 일반 알림만 남은 상태는 등록 결과 외 알림 종류라 범위 밖(누르면 바뀌지 않음).
+     흐름 6 센터 있음 내역은 가상센터 선택 내역만 있어, 한빛센터를 선택한 상태(switching·switched·access-lost)의 종은 선택 센터를 바꾸지 않도록 범위 밖(누르면 바뀌지 않음)으로 둔다 */
+  r.bellNav = r.center !== "가상센터" ? null : global ? { href: "flow-6-alerts.html?s=inbox-center" } : has ? null : { href: "flow-6-alerts.html?s=inbox-center-read" };
   return r;
 }
 function noPass() { return empty("ticket", "보유한 수강권이 없어요. 센터에 문의해 주세요", ""); }
@@ -375,18 +376,18 @@ const FLOW = {
       next: [["17 빈 성공", "switched"], ["접근 상실", "access-lost"]],
       api: "전환 (startup-api-matrix.md:70) 17·28(한빛센터) 조회 중 · 탭·설정 유지", cases: ["T28"],
       refs: ["screen-flows.md:188 목록을 닫고 이름을 즉시 바꾼다, 현재 탭과 계정 설정 유지, 이전 상세·시트·선택 권과 목록은 비우고 새 센터의 탭 루트와 알림 조회", "02 HOME-05"],
-      note: "이전 센터 응답 적용 금지. 종의 점 조합 has_unread=true·global_unread=true: 선택한 한빛센터에 미읽음이 있고 승인 알림도 읽기 전이다.",
+      note: "이전 센터 응답 적용 금지. 종의 점 조합 has_unread=true·global_unread=true: 선택한 한빛센터에 미읽음이 있고 승인 알림도 읽기 전이다. 한빛센터 내역은 가상 정보·문구가 없어 범위 밖이라 종을 눌러도 바뀌지 않는다(선택 센터 유지).",
       render: function () { return home({ title: "수강권", body: loading(T("수강권을 불러오는 중")) }, { center: "한빛센터", two: true, has: true }); } },
     { id: "switched", group: "센터 전환", name: "전환 완료 · 17 두 배열 빈 값 → 빈 권 안내",
       api: "17 → 두 배열 빈 값 · 해당 센터 내용·28 갱신, 빈 권 안내 (startup-api-matrix.md:70)", cases: ["T28"],
       refs: ["startup-api-matrix.md:70", "screen-flows.md:272", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
-      note: "종의 점 조합 has_unread=true·global_unread=true: 선택한 한빛센터에 미읽음이 있고(목록의 읽지 않음) 승인 알림도 읽기 전이다.",
+      note: "종의 점 조합 has_unread=true·global_unread=true: 선택한 한빛센터에 미읽음이 있고(목록의 읽지 않음) 승인 알림도 읽기 전이다. 한빛센터 내역은 가상 정보·문구가 없어 범위 밖이라 종을 눌러도 바뀌지 않는다(선택 센터 유지).",
       render: function () { return home({ title: "수강권", body: noPass() }, { center: "한빛센터", two: true, has: true }); } },
     { id: "access-lost", group: "센터 전환", name: "접근 상실 → 캐시 제거·09로 복구",
       next: [["09 남은 첫 센터", "first-home"], ["09 0곳 → 흐름 4", "flow-4-center.html?s=none"]],
       api: "접근 상실 시 캐시 제거·09로 복구 (startup-api-matrix.md:70)", cases: ["T28"],
       refs: ["screen-flows.md:172 즉시 해당 내용과 동작을 가리고 관련 조회 중단, 허용된 09로 선택 복구", "screen-flows.md:188 선택이 사라졌으면 남은 첫 센터 또는 센터 없음"],
-      note: "이전 센터로의 뒤로 가기로 접근을 되살리지 않는다.",
+      note: "이전 센터로의 뒤로 가기로 접근을 되살리지 않는다. 한빛센터를 확인하는 중이라 종을 눌러도 바뀌지 않는다(한빛센터 내역은 범위 밖, 선택 센터 유지).",
       render: function () { return home({ title: "수강권", body: notice("warn", T("이 센터를 이용할 수 없어요"), T("내 센터 정보를 다시 불러오고 있어요.")) + loading(T("센터 확인 중")) }, { center: "한빛센터", two: true }); } },
     { id: "read-home-loading", group: "승인 알림 읽은 뒤", name: "알림 내역에서 승인 알림 읽음(29) 뒤 09 active · 17 조회 중",
       next: [["17 빈 성공", "read-home"]],

@@ -123,7 +123,7 @@
 | `cancel-busy` | 신청 카드 | 신청 취소 처리 중(07 → 일반 변경 복구) | 07·08은 독립 R로 접수, 일반 변경 복구, 확정 후 09 (startup-api-matrix.md:74) | T02, T24 | screen-flows.md:156 07·08은 일반 변경 복구를 거쳐 확정 후 09 갱신, 취소보다 승인이 앞서면 등록 상태 반영 · 07-api-specification.md:479 T02 |
 | `none-rejected` | 신청 카드 | 센터 없음 + 거절됨 카드 | 거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected · 거절됨·28, 삭제 08(C,J,R4) 또는 05→W→새 06 | T25 | screen-flows.md:142-144 거절됨 카드 → 재신청 또는 08 삭제 · screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정), 새 신청 성공 전 기존 거절을 임의 제거하지 않는다 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면, 센터가 없어도 표시(2026-12-17 결정) · startup-api-matrix.md:113 global_unread true |
 
-센터 없음 상태의 종 이동은 종 점(global_unread, 센터가 없어 has_unread 없음)과 맞춘다(결정 #3). 점이 없는 `loading`·`error`·`none`은 흐름 6 `inbox-empty`, 승인 대기 카드인 `none-pending`·`pull-refresh`·`cancel-dialog`·`cancel-busy`는 `inbox-empty-pending`(닫으면 `none-pending`), `offline`은 28을 불러오지 못한 `inbox-error`로 간다. 점이 있는 `none-rejected`의 미읽음은 거절 알림인데 거절 알림 가상 데이터·문구가 startup-api-matrix.md에 없어 범위 밖이므로 종을 눌러도 바뀌지 않는다(후속: 임시 문구 확정 작업에서 거절 알림 문구와 함께 추가).
+센터 없음 상태의 종 이동은 종 점(global_unread, 센터가 없어 has_unread 없음)과 맞춘다(결정 #3). 점이 없는 `loading`·`error`·`none`은 흐름 6 `inbox-empty`(닫으면 `none`), 승인 대기 카드인 `none-pending`·`pull-refresh`·`cancel-dialog`·`cancel-busy`는 `inbox-empty-pending`(닫으면 `none-pending`), `offline`은 28을 불러오지 못한 `inbox-error`(닫으면 `offline`)로 간다. 점이 있는 `none-rejected`의 미읽음은 거절 알림인데 거절 알림 가상 데이터·문구가 startup-api-matrix.md에 없어 범위 밖이므로 종을 눌러도 바뀌지 않는다(후속: 임시 문구 확정 작업에서 거절 알림 문구와 함께 추가).
 
 ## 흐름 5 · 첫 승인 홈·센터 전환
 
@@ -144,24 +144,30 @@
 | `read-home` | 승인 알림 읽은 뒤 | 첫 센터 홈 · 미읽음 없음(종 점 없음) | 17 → passes=[], manageable_holds=[] (startup-api-matrix.md:116) · 09 → has_unread=false, global_unread=false · 종 점 없음 (startup-api-matrix.md:76) | T04 | screen-flows.md:272 빈 성공은 "보유한 수강권이 없어요. 센터에 문의해 주세요" · 02 PASS-10 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `read-home-center-unread` | 승인 알림 읽은 뒤 | 선택 센터 일반 알림만 미읽음(종 점) | 09 → active=[C(has_unread=true)], global_unread=false · 종의 점은 선택 센터 hasUnread 또는 globalUnread (startup-api-matrix.md:76) |  | screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) · screen-flows.md:198 28은 선택 센터 일반 건과 모든 센터의 승인·거절·관리자 해제를 합친 최근 30일 목록 |
 
+종 이동: 가상센터를 선택하고 승인 알림이 읽지 않음이면 흐름 6 `inbox-center`, 읽었으면 `inbox-center-read`로 간다. 선택 센터 일반 알림만 남은 `read-home-center-unread`와 한빛센터를 선택한 `switching`·`switched`·`access-lost`는 해당 내역의 가상 정보·문구가 없어 범위 밖이라 종을 눌러도 바뀌지 않는다(선택 센터를 바꾸지 않음).
+
 ## 흐름 6 · 신청 직후 알림 권한·등록 결과 알림 내역
 
-[flow-6-alerts.html](flow-6-alerts.html) · 상태 13개
+[flow-6-alerts.html](flow-6-alerts.html) · 상태 15개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
 | `perm-intro` | 센터 신청 직후 권한 안내 | 권한 첫 안내(이유 먼저) · 센터 가입 신청 완료 직후 | 첫 권한 NTF-06~07 (startup-api-matrix.md:72) 회원 S / 센터 가입 신청 직후 첫 안내 · 등록 | T18 | screen-flows.md:196 알림 권한은 앱 첫 실행이나 로그인 직후에 묻지 않고, 첫 안내는 센터 가입 신청 직후 “승인되면 알려 드릴까요?”로 이유를 먼저 설명하고 OS 권한을 요청(2026-12-17 결정) · 02 NTF-07 · screen-flows.md:29 알림 권한 첫 안내(센터 가입 신청 직후)·OS 요청 |
 | `perm-os` | 센터 신청 직후 권한 안내 | OS 권한 요청(모의) → 신청 완료 검색 목록 | OS 권한 거절 또는 허용 · 거절해도 이용·이력 유지, 조건 충족 시에만 최초 32(reset=true,R6) (startup-api-matrix.md:72) | T18 | screen-flows.md:196 거부해도 계속 이용하며 설정에서 폰 설정으로 안내 · screen-flows.md:196 권한 허용·토큰 확보·회원 U와 최종 유효 S 확정 시에만 32 · startup-api-matrix.md:77 32 직렬화 |
 | `inbox-loading` | 알림 내역(센터 없음) | 28(null) 조회 중 | 전역 내역 CTR-07·HOME-10·NTF-01~05 (startup-api-matrix.md:71) 28(null) 조회 중 | T18 | screen-flows.md:198 무센터는 센터 없이 전역 건만 조회 |
+| `inbox-loading-pending` | 알림 내역(센터 없음) | 승인 대기 중 28(null) 조회 중 | 전역 내역 CTR-07·HOME-10·NTF-01~05 (startup-api-matrix.md:71) 09 → requests=[J,pending], global_unread=false (startup-api-matrix.md:112) · 28(null) 조회 중 | T18 | screen-flows.md:198 무센터는 센터 없이 전역 건만 조회 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `inbox` | 알림 내역(센터 없음) | 등록 승인 알림(읽지 않음) | 28(null) → registration (startup-api-matrix.md:71·115) | T18 | screen-flows.md:198 최근 30일, 최신순 제목·본문·시각과 읽음 여부를 글자와 모양으로 · screen-flows.md:202 등록 결과는 09로 승인 센터가 active인 경우만 해당 홈 |
 | `inbox-read-busy` | 알림 내역(센터 없음) | 읽음 29 처리 중 → 09로 active 확인 | 전역 읽음 29(null,F,R5) → 28·09 (startup-api-matrix.md:71) | T18 | screen-flows.md:198 하나를 누르면 일반 변경 복구를 따르는 29로 읽고 이동 후 28·09 갱신 · screen-flows.md:158 승인 알림만으로 권한을 주지 않는다 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `inbox-not-active` | 알림 내역(센터 없음) | 승인했지만 이미 해제된 센터 · 전환 없이 내역 | 거절·해제·이미 해제된 승인은 전환 없이 내역 (startup-api-matrix.md:71) | T18 | screen-flows.md:202 거절·해제·이미 해제된 승인은 센터를 바꾸지 않고 28에서 확인 |
-| `inbox-all-read` | 알림 내역(센터 없음) | 모두 읽음(30) 후 | 상단 모두 읽음 30은 현재 목록 범위에만 (screen-flows.md:198) | T18 | screen-flows.md:198 |
+| `inbox-all-read` | 알림 내역(센터 없음) | 모두 읽음(30) 후 | 상단 모두 읽음 30은 현재 목록 범위에만 (screen-flows.md:198) | T18 | screen-flows.md:198 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `inbox-empty` | 알림 내역(센터 없음) | 빈 성공 → 갱신 | 28 → [] (screen-flows.md:198) | T18 | screen-flows.md:198 빈 성공은 "최근 알림이 없어요"와 갱신 |
 | `inbox-empty-pending` | 알림 내역(센터 없음) | 승인 대기 중 빈 성공 → 갱신 | 09 → requests=[J,pending], global_unread=false (startup-api-matrix.md:112) · 28 → [] (screen-flows.md:198) | T18 | screen-flows.md:198 빈 성공은 "최근 알림이 없어요"와 갱신 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `inbox-error` | 알림 내역(센터 없음) | 오류 → 재조회 | 28 실패 → 재조회 (screen-flows.md:198) | T30 | screen-flows.md:198 실패는 재조회 · 02 APP-02 |
+| `inbox-error-none` | 알림 내역(센터 없음) | 신청 없음 중 오류 → 재조회 | 28 실패 → 재조회 (screen-flows.md:198) | T30 | screen-flows.md:198 실패는 재조회 · 02 APP-02 |
 | `inbox-center` | 알림 내역(센터 있음) | 28(C) · 선택 센터 일반 + 전역 등록 결과 | 28(C) → registration (startup-api-matrix.md:71·76 활성 C 지정은 해당 일반 내역도 포함) | T18 | screen-flows.md:198 28은 선택 센터 일반 건과 모든 센터의 승인·거절·관리자 해제를 합친 최근 30일 목록 · 02 HOME-06 |
 | `inbox-center-read` | 알림 내역(센터 있음) | 28(C) · 승인 알림 읽은 뒤 | 28(C) → registration(read_at 있음) · 09 → has_unread=false, global_unread=false (startup-api-matrix.md:71·76) | T18 | screen-flows.md:198 최근 30일, 최신순 제목·본문·시각과 읽음 여부를 글자와 모양으로 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `inbox-center-all-read` | 알림 내역(센터 있음) | 28(C) · 모두 읽음(30) 후 | 상단 모두 읽음 30은 현재 목록 범위에만 (screen-flows.md:198) · 30 → 28·09 → has_unread=false, global_unread=false | T18 | screen-flows.md:198 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 
-합계 116개 상태.
+흐름 6 닫기 대상은 그 내역의 미읽음 맥락(센터 있음·없음, global_unread, 승인 대기 카드)과 맞춘다(결정 #3). 센터 없음 내역은 연 곳별로 조회 중·오류를 나눴다: 신청 없음 맥락 `inbox-empty`·`inbox-loading`·`inbox-error-none`·`inbox-not-active` → 흐름 4 `none`, 승인 대기 맥락 `inbox-empty-pending`·`inbox-loading-pending` → `none-pending`, 연결 실패 `inbox-error` → `offline`(승인 대기 카드, 점 없음). 센터 없음 내역에 등록 승인이 보이면 승인이 반영된 것이라 닫으면 부모 화면이 09를 다시 받아 첫 승인 홈으로 간다: 읽지 않음 `inbox` → 흐름 5 `first-home-loading`(점 있음), 모두 읽음 뒤 `inbox-all-read` → `read-home-loading`(점 없음). 센터 있음 `inbox-center` → `first-home`(점 있음), `inbox-center-read`·`inbox-center-all-read` → `read-home`(점 없음).
+
+합계 118개 상태.

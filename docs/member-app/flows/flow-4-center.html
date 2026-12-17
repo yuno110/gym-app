@@ -317,7 +317,7 @@ const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html"
    한빛센터는 screen-flows.md 333줄의 비교용 가상 센터 이름이다(검색 목록 이름순 예시). */
 const C = { name: "가상센터", addr: "시험로 1", phone: "문의 예시", hours: "09:00~18:00", desc: "시험용" };
 /* 종 이동은 종 점(global_unread, 센터 없음이라 has_unread 없음)과 맞춘다(2026-12-17 결정 #3).
-   점 없음 → 미읽음 없는 내역: 신청 없음은 inbox-empty, 승인 대기 카드는 inbox-empty-pending(닫으면 none-pending), 오프라인은 28 조회 실패 inbox-error.
+   점 없음 → 미읽음 없는 내역: 신청 없음은 inbox-empty(닫으면 none), 승인 대기 카드는 inbox-empty-pending(닫으면 none-pending), 오프라인은 28 조회 실패 inbox-error(닫으면 offline).
    점 있음(none-rejected)의 미읽음은 거절 알림인데 가상 정보가 없어 범위 밖이므로 누르면 바뀌지 않는다(bellNav: null). */
 const BELL_EMPTY = { href: "flow-6-alerts.html?s=inbox-empty" };
 const BELL_EMPTY_PENDING = { href: "flow-6-alerts.html?s=inbox-empty-pending" };

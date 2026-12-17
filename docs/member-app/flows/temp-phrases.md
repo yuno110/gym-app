@@ -88,8 +88,8 @@
 | 신청을 접수했어요. 결과를 확인하고 있어요. | `flow-4-center#processing` |
 | 실명을 입력해 주세요 | `flow-2-signup#info-errors` |
 | 안전을 위해 이 로그인을 끝내고 비밀번호 찾기를 처음부터 다시 해요. | `flow-3-reset#lost` `flow-3-reset#lost-ready` |
-| 알림을 불러오는 중 | `flow-6-alerts#inbox-loading` |
-| 알림을 불러오지 못했어요 | `flow-6-alerts#inbox-error` |
+| 알림을 불러오는 중 | `flow-6-alerts#inbox-loading` `flow-6-alerts#inbox-loading-pending` |
+| 알림을 불러오지 못했어요 | `flow-6-alerts#inbox-error` `flow-6-alerts#inbox-error-none` |
 | 앱 정보를 확인하지 못했어요 | `flow-1-start#version-error` |
 | 앱에 등록된 센터가 아직 없어요 | `flow-4-center#search-all-empty` |
 | 약관 원문(W의 버전 HTML)을 앱 안 웹페이지로 이 자리에 열어요. 원문 문구는 아직 정하지 않았어요. | `flow-2-signup#terms-doc` |
@@ -101,7 +101,7 @@
 | 업데이트하면 최신 기능을 쓸 수 있어요 | `flow-1-start#update-suggest` |
 | 연결된 뒤 로그인할 수 있어요 | `flow-1-start#login-offline` |
 | 연결된 뒤 취소할 수 있어요 | `flow-4-center#offline` |
-| 연결을 확인한 뒤 다시 시도해 주세요. | `flow-1-start#version-error` `flow-3-reset#phone-error` `flow-4-center#error` `flow-4-center#search-error` `flow-5-home#pass-error` `flow-6-alerts#inbox-error` |
+| 연결을 확인한 뒤 다시 시도해 주세요. | `flow-1-start#version-error` `flow-3-reset#phone-error` `flow-4-center#error` `flow-4-center#search-error` `flow-5-home#pass-error` `flow-6-alerts#inbox-error` `flow-6-alerts#inbox-error-none` |
 | 연결을 확인한 뒤 다시 확인해 주세요. | `flow-2-signup#hold` |
 | 연결한 뒤 다시 시도해 주세요. | `flow-1-start#login-offline` `flow-4-center#offline` |
 | 영문 대문자 | `flow-2-signup#info` `flow-2-signup#info-filled` `flow-2-signup#info-errors` `flow-2-signup#info-checking` `flow-2-signup#info-registered` `flow-3-reset#new-password` `flow-3-reset#pw-busy` `flow-3-reset#same-password` |
