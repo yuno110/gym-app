@@ -9,9 +9,9 @@
 ## 결정 상태
 
 - 결정일: 2026-12-17. 사용자가 아래 조사 보고(독립 검증 통과본)의 4.2절 쟁점에 대해 결정했다.
-- 반영 문서: [06 권한](06-security.md), [05 함수](05-database-functions.md), [03 DB 설계](03-database-design.md), [01 9·10장](../foundation/01-tech-stack.md#9-로그인-방식), [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up), [로컬 준비](local-setup.md). 04는 이후 커밋 3cf024b에서 [29 세션 미러·30 관리 표시 미러](04-table-specification.md#s29)를 추가해 반영했고, 07은 고치지 않았다.
+- 반영 문서: [06 권한](06-security.md), [05 함수](05-database-functions.md), [03 DB 설계](03-database-design.md), [01 9·10장](../foundation/01-tech-stack.md#9-로그인-방식), [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up), [로컬 준비](local-setup.md). 04는 이후 커밋 3cf024b에서 [29 세션 미러·30 관리 표시 미러](04-table-specification.md#s29)를 추가해 반영했다. 3cced6f까지의 이 반영에서는 07을 고치지 않았고, 07은 8-8 이후 반영(아래)에서 고쳤다.
 - 아래 표의 줄 인용(예: 06:47)은 조사 보고와 같이 커밋 48a499f 기준이다.
-- 2026-12-17 8-8 클라우드 대조([실행 기록](evidence/2026-12-17-cloud-compare.md))를 마친 뒤 사용자가 그 기록 9절의 결정 필요 사항을 정했다. 결정 5의 `lock_timeout` 값과 결정 7의 R-FK 방안·복원 방식을 아래 표에 갱신했고, 나머지는 [8-8 이후 결정](#after-cloud-compare)에 있다. 반영 문서는 [06 배포 기준](06-security.md#rows)·[백업 복원](06-security.md#restore), [04 31 자체 계정 표](04-table-specification.md#s31), [05 번호 동기화](05-database-functions.md), [03 ERD](03-database-design.md), [로컬 준비](local-setup.md#cloud-diff), [01 9·10장](../foundation/01-tech-stack.md#인증번호와-비밀번호-설정), [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up)다.
+- 2026-12-17 8-8 클라우드 대조([실행 기록](evidence/2026-12-17-cloud-compare.md))를 마친 뒤 사용자가 그 기록 9절의 결정 필요 사항을 정했다. 결정 5의 `lock_timeout` 값과 결정 7의 R-FK 방안·복원 방식을 아래 표에 갱신했고, 나머지는 [8-8 이후 결정](#after-cloud-compare)에 있다. 반영 문서는 [06 배포 기준](06-security.md#rows)·[백업 복원](06-security.md#restore), [04 31 자체 계정 표](04-table-specification.md#s31), [05 번호 동기화](05-database-functions.md), [03 ERD](03-database-design.md), [로컬 준비](local-setup.md#cloud-diff), [01 9·10장](../foundation/01-tech-stack.md#인증번호와-비밀번호-설정), [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up), [07 번호 변경의 HTTP 500 재시도 안내](07-api-specification.md#auth)다.
 
 | 번호 | 결정 | 조사 보고 근거 |
 |---|---|---|
