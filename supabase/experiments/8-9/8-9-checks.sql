@@ -4,6 +4,10 @@
 --   대응표: docs/backend/evidence/2026-12-17-journey-2.md. 뒤 작업 객체의 전체 스냅숏은 journey-2/j2-checks.sql 이 본다.
 -- 작업 3(2026-12-17) 최소 수정: C12(FK 목록)를 8-9 FK 이름 두 개로 한정했다(03 의 term_id FK 가 생겨 FAIL). 판정 의미는 같다.
 --   대응표: docs/backend/evidence/2026-12-17-journey-3.md. 작업 3 까지의 전체 스냅숏은 journey-3/j3-checks.sql 이 본다.
+-- 작업 4(2026-12-17) 최소 수정: C14(31 열 권한)를 8-9 역할(gym_deploy·gym_signup)로 한정했다(04 부여 소유자 gym_admin_grant 가 생김).
+--   C10 은 기대값 변경: gym_signup 의 auth_phone_confirmed EXECUTE 회수(가입 코드 미사용, 06:46)와 잠금 함수 세 개에 gym_admin_grant 추가
+--   (05:123 grant_admin 의 U 잠금, 06:256). P09 는 같은 판정(가입 소유자의 불리언 래퍼 호출 허용)을 아직 EXECUTE 가 있는
+--   auth_has_other_login 으로 본다. 대응표: docs/backend/evidence/2026-12-17-journey-4.md. 작업 4 까지의 전체 스냅숏은 journey-4/j4-checks.sql.
 -- 표기: \warn CHECK|ID|주체|내용|기대 뒤 문장의 오류·경고·값을 ../lib.ps1 의 Read-Gt8Checks 로 판정한다.
 -- 시험 데이터(고정 UUID 의 auth.users·auth.sessions 행, 31·01 행, 시험 정책)는 T 절의 한 거래 안에서만 만들고 끝에 롤백한다.
 -- 정책·권한을 빼 보는 M 절도 같은 거래의 SAVEPOINT 안에서 하고 되돌린다. 커밋되는 변경은 없다.
@@ -66,7 +70,7 @@ select count(*) as n from pg_proc p
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
    and not coalesce('search_path=""' = any (p.proconfig), false) \gset
 \warn ROWS|:n
-\warn CHECK|C10|postgres|함수 소유자·DEFINER·소유자 외 EXECUTE 대상|ALLOW:account_lock_key=gym_deploy/false/gym_phone_sync+gym_signup;auth_confirmed_phone=postgres/true/gym_signup;auth_has_mfa_factor=postgres/true/gym_incomplete_cleanup+gym_signup;auth_has_other_login=postgres/true/gym_signup;auth_phone_confirmed=postgres/true/gym_signup;auth_session_amr_within=postgres/true/gym_signup;lock_account=gym_deploy/false/gym_phone_sync+gym_signup;lock_namespace=gym_deploy/false/gym_phone_sync+gym_signup;mirror_admin_flag=gym_admin_flag_mirror/true/postgres;mirror_session_delete=gym_session_mirror/true/postgres;mirror_session_insert=gym_session_mirror/true/postgres;mirror_user_delete=gym_session_mirror/true/postgres;reconcile_auth_mirrors=postgres/false/-;set_row_timestamps=gym_deploy/false/-;sync_confirmed_phone=gym_phone_sync/true/postgres;sync_member_phone=gym_deploy/false/gym_phone_sync
+\warn CHECK|C10|postgres|함수 소유자·DEFINER·소유자 외 EXECUTE 대상|ALLOW:account_lock_key=gym_deploy/false/gym_admin_grant+gym_phone_sync+gym_signup;auth_confirmed_phone=postgres/true/gym_signup;auth_has_mfa_factor=postgres/true/gym_incomplete_cleanup+gym_signup;auth_has_other_login=postgres/true/gym_signup;auth_phone_confirmed=postgres/true/-;auth_session_amr_within=postgres/true/gym_signup;lock_account=gym_deploy/false/gym_admin_grant+gym_phone_sync+gym_signup;lock_namespace=gym_deploy/false/gym_admin_grant+gym_phone_sync+gym_signup;mirror_admin_flag=gym_admin_flag_mirror/true/postgres;mirror_session_delete=gym_session_mirror/true/postgres;mirror_session_insert=gym_session_mirror/true/postgres;mirror_user_delete=gym_session_mirror/true/postgres;reconcile_auth_mirrors=postgres/false/-;set_row_timestamps=gym_deploy/false/-;sync_confirmed_phone=gym_phone_sync/true/postgres;sync_member_phone=gym_deploy/false/gym_phone_sync
 select string_agg(f, ';' order by f) as n from (
   select p.proname || '=' || pg_get_userbyid(p.proowner) || '/' || p.prosecdef || '/' ||
          coalesce((select string_agg(pg_get_userbyid(a.grantee), '+' order by pg_get_userbyid(a.grantee))
@@ -96,7 +100,8 @@ select count(*) as n from pg_default_acl d
 \warn CHECK|C14|postgres|31 열 권한(배포 역할 REFERENCES, 가입 소유자 INSERT·SELECT)|ALLOW:gym_deploy:REFERENCES,gym_signup:INSERT,gym_signup:SELECT
 select string_agg(pg_get_userbyid(a.grantee) || ':' || a.privilege_type, ',' order by 1) as n
   from pg_attribute t, aclexplode(t.attacl) a
- where t.attrelid = 'private.accounts'::regclass and t.attname = 'auth_user_id' and t.attacl is not null \gset
+ where t.attrelid = 'private.accounts'::regclass and t.attname = 'auth_user_id' and t.attacl is not null
+   and pg_get_userbyid(a.grantee) in ('gym_deploy', 'gym_signup') \gset
 \warn ROWS|:n
 \warn CHECK|C15|postgres|정책 이름(표:정책:명령:대상)|ALLOW:accounts:accounts_signup_insert:a:gym_signup,accounts:accounts_signup_select:r:gym_signup,auth_admin_flag_mirror:admin_flag_session_cleanup_delete:d:gym_session_mirror,auth_admin_flag_mirror:admin_flag_session_cleanup_select:r:gym_session_mirror,auth_admin_flag_mirror:admin_flag_writer_delete:d:gym_admin_flag_mirror,auth_admin_flag_mirror:admin_flag_writer_insert:a:gym_admin_flag_mirror,auth_admin_flag_mirror:admin_flag_writer_select:r:gym_admin_flag_mirror,auth_session_mirror:session_mirror_writer_delete:d:gym_session_mirror,auth_session_mirror:session_mirror_writer_insert:a:gym_session_mirror,auth_session_mirror:session_mirror_writer_select:r:gym_session_mirror,members:members_phone_sync_select:r:gym_phone_sync,members:members_phone_sync_update:w:gym_phone_sync
 select string_agg(c.relname || ':' || p.polname || ':' || p.polcmd::text || ':' ||
@@ -131,7 +136,7 @@ set role gym_phone_sync; update app.members set name = 'x' where false; reset ro
 \warn CHECK|P08|gym_phone_sync|app 에 표 생성(DDL)|DENY:42501:permission denied for schema app
 set role gym_phone_sync; create table app.gt89_x (i int); reset role;
 \warn CHECK|P09|gym_signup|판정 래퍼 호출(없는 계정, 불리언만)|ALLOW:f
-set role gym_signup; select private.auth_phone_confirmed(:'U9') as n \gset
+set role gym_signup; select private.auth_has_other_login(:'U9') as n \gset
 reset role;
 \warn ROWS|:n
 \warn CHECK|P10|gym_incomplete_cleanup|EXECUTE 없는 판정 래퍼(확정 번호)|DENY:42501:permission denied for function auth_phone_confirmed

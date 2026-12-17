@@ -16,6 +16,7 @@
 | `8-9/` | 8-9 첫 마이그레이션 실제 객체 시험과 복원 순서 시험([README](8-9/README.md)) |
 | `journey-2/` | 8단계 여정 작업 2(가입 전 공통 계약) 실제 객체·약관 공개 사이트 W 시험([README](journey-2/README.md)) |
 | `journey-3/` | 8단계 여정 작업 3(가입) 실제 객체·실제 OTP 가입 흐름·별도 연결 동시 실행 시험([README](journey-3/README.md)) |
+| `journey-4/` | 8단계 여정 작업 4(센터·관리자 권한) 실제 객체·O2·O3·05·09·X3·04 매핑 가입 차단 시험([README](journey-4/README.md)) |
 
 모든 실행기는 끝에서 `lib.ps1`의 `Exit-Gt8Results`를 불러, 기대와 다른 판정이 하나라도 있으면 종료 코드 1로 끝난다(8-9에서 고침. 이전에는 FAIL 이 있어도 0).
 

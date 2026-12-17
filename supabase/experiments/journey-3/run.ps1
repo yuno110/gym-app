@@ -11,6 +11,8 @@
 # 출력: PASS/FAIL 판정 줄. 키·토큰·암호·번호·OTP 값과 사용자 ID 는 출력하지 않는다.
 # 종료 코드: 기대와 다른 판정이 있으면 1(lib.ps1 Exit-Gt8Results).
 # 로컬 시험 OTP 번호(config.jsonc test_otp 의 …0002·…0003·…0004)는 실행마다 한 번씩 발송하므로 60초 안에 다시 돌리지 않는다.
+# 작업 4(2026-12-17) 최소 수정: G01·G02 의 구성원 상태를 이 실행기의 16개 역할로 한정했다(작업 4 의 새 역할 5개가 생김).
+#   21개 전체는 journey-4/run.ps1 의 G01·G02 가 본다. 대응표: docs/backend/evidence/2026-12-17-journey-4.md
 param(
     [Parameter(Mandatory)] [ValidateSet('local', 'cloud')] [string]$Target,
     [string]$EnvFile,
@@ -126,7 +128,7 @@ select string_agg(x, ',' order by x collate "C") from (
   select r.rolname || ':rows=' || count(m.roleid) || ':inherit=' || coalesce(bool_or(m.inherit_option)::text, 'none')
          || ':set=' || coalesce(bool_or(m.set_option)::text, 'none') as x
     from pg_roles r left join pg_auth_members m on m.roleid = r.oid and m.member = 'postgres'::regrole
-   where r.rolname like 'gym\_%' group by r.rolname) s;
+   where r.rolname like 'gym\_%' and r.rolname = any (array['$($roles -join "', '")']) group by r.rolname) s;
 "@) | Select-Object -First 1)
 }
 function Get-SetOptions {
