@@ -16,7 +16,7 @@ select string_agg(x, ',' order by x) from (
   select r.rolname || ':rows=' || count(m.roleid) || ':inherit=' || coalesce(bool_or(m.inherit_option)::text, 'none')
          || ':set=' || coalesce(bool_or(m.set_option)::text, 'none') as x
     from pg_roles r left join pg_auth_members m on m.roleid = r.oid and m.member = 'postgres'::regrole
-   where r.rolname like 'gym\_%' group by r.rolname) s;
+   where r.rolname = any (array['gym_admin_flag_mirror', 'gym_deploy', 'gym_incomplete_cleanup', 'gym_phone_sync', 'gym_session_mirror', 'gym_signup']) group by r.rolname) s;   -- 작업 2(2026-12-17): 8-9 역할 6개로 한정(뒤 작업의 gym 역할은 각 작업 실행기가 본다)
 "@) | Select-Object -First 1)
 }
 

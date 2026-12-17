@@ -92,7 +92,7 @@ $cat = Invoke-Sql '8-9-catalog.sql' @{} 'FACT\|'
 $facts = @($cat.Out | Where-Object { $_ -like 'FACT|*' })
 if ($FactsOut) { [IO.File]::WriteAllLines($FactsOut, $facts, (New-Object Text.UTF8Encoding $false)); "  사실 $($facts.Count)줄 → 파일" }
 $facts | Where-Object { $_ -like 'FACT|env.*' }
-Add-Fact 'V01' '마이그레이션 이력(supabase_migrations)' '20261217035041' (Q1 "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations")
+Add-Fact 'V01' '마이그레이션 이력(supabase_migrations)' '20261217035041' (Q1 "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <= '20261217035041'")   # 작업 2: 8-9 까지의 이력으로 한정
 
 '== 시험 도구용 SET 창 열기(6개 역할 SET TRUE, INHERIT 는 그대로)'
 $toolSet = Open-Gt89ToolSet $T

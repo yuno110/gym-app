@@ -1,4 +1,7 @@
 -- 8-9 실제 마이그레이션 객체 대상 권한·RLS·미러·래퍼·잠금 규약 시험(postgres 로 실행, 마이그레이션 아님)
+-- 작업 2(2026-12-17) 최소 수정: 카탈로그 스냅숏(C01·C03·C06·C10·C13·C15)을 8-9 가 만든 객체 이름으로 한정했고,
+--   C05·P01·P03 은 06 배포 기준 3 의 private 진입점 USAGE(anon·authenticated)에 맞춰 기대값만 바꿨다(거절 판정 유지).
+--   대응표: docs/backend/evidence/2026-12-17-journey-2.md. 뒤 작업 객체의 전체 스냅숏은 journey-2/j2-checks.sql 이 본다.
 -- 표기: \warn CHECK|ID|주체|내용|기대 뒤 문장의 오류·경고·값을 ../lib.ps1 의 Read-Gt8Checks 로 판정한다.
 -- 시험 데이터(고정 UUID 의 auth.users·auth.sessions 행, 31·01 행, 시험 정책)는 T 절의 한 거래 안에서만 만들고 끝에 롤백한다.
 -- 정책·권한을 빼 보는 M 절도 같은 거래의 SAVEPOINT 안에서 하고 되돌린다. 커밋되는 변경은 없다.
@@ -18,7 +21,7 @@
 -- =====================================================================================
 \warn CHECK|C01|postgres|6개 역할 속성(LOGIN·INHERIT·BYPASSRLS·SUPERUSER·CREATEROLE·CREATEDB 모두 없음)|ALLOW:gym_admin_flag_mirror,gym_deploy,gym_incomplete_cleanup,gym_phone_sync,gym_session_mirror,gym_signup
 select string_agg(rolname, ',' order by rolname) as n from pg_roles
- where rolname like 'gym\_%' and not (rolcanlogin or rolinherit or rolbypassrls or rolsuper or rolcreaterole or rolcreatedb) \gset
+ where rolname = any (array['gym_admin_flag_mirror', 'gym_deploy', 'gym_incomplete_cleanup', 'gym_phone_sync', 'gym_session_mirror', 'gym_signup']) and not (rolcanlogin or rolinherit or rolbypassrls or rolsuper or rolcreaterole or rolcreatedb) \gset
 \warn ROWS|:n
 \warn CHECK|C02|postgres|postgres 의 gym 역할 구성원 행 중 INHERIT TRUE 수(평소 FALSE, 배포 기준 3)|ALLOW:0
 select count(*) as n from pg_auth_members m join pg_roles r on r.oid = m.roleid
@@ -28,14 +31,14 @@ select count(*) as n from pg_auth_members m join pg_roles r on r.oid = m.roleid
 -- 여기서는 상태와 무관한 근거만 본다: postgres 가 6개 역할의 ADMIN 을 가져 배포·복원 때 스스로 SET 을 켜고 끌 수 있다.
 \warn CHECK|C03|postgres|postgres 의 gym 역할 ADMIN 구성원 수(배포·복원 때 SET 을 스스로 켜는 근거)|ALLOW:6
 select count(distinct m.roleid) as n from pg_auth_members m join pg_roles r on r.oid = m.roleid
- where m.member = 'postgres'::regrole and r.rolname like 'gym\_%' and m.admin_option \gset
+ where m.member = 'postgres'::regrole and r.rolname = any (array['gym_admin_flag_mirror', 'gym_deploy', 'gym_incomplete_cleanup', 'gym_phone_sync', 'gym_session_mirror', 'gym_signup']) and m.admin_option \gset
 \warn ROWS|:n
 \warn CHECK|C04|postgres|스키마 소유자와 PUBLIC 권한 수|ALLOW:api=gym_deploy/0,app=gym_deploy/0,core=gym_deploy/0,private=gym_deploy/0
 select string_agg(nspname || '=' || pg_get_userbyid(nspowner) || '/' ||
          (select count(*) from aclexplode(coalesce(nspacl, acldefault('n', nspowner))) a where a.grantee = 0), ',' order by nspname) as n
   from pg_namespace where nspname in ('api', 'app', 'private', 'core') \gset
 \warn ROWS|:n
-\warn CHECK|C05|postgres|anon·authenticated·service_role 스키마 USAGE(api 만 anon·authenticated)|ALLOW:api:true:true:false,app:false:false:false,core:false:false:false,private:false:false:false
+\warn CHECK|C05|postgres|anon·authenticated·service_role 스키마 USAGE(api 와 작업 2 의 private 진입점만 anon·authenticated)|ALLOW:api:true:true:false,app:false:false:false,core:false:false:false,private:true:true:false
 select string_agg(s || ':' || has_schema_privilege('anon', s, 'usage') || ':' || has_schema_privilege('authenticated', s, 'usage')
                   || ':' || has_schema_privilege('service_role', s, 'usage'), ',' order by s) as n
   from unnest(array['api', 'app', 'private', 'core']) s \gset
@@ -43,7 +46,8 @@ select string_agg(s || ':' || has_schema_privilege('anon', s, 'usage') || ':' ||
 \warn CHECK|C06|postgres|표 소유자·ENABLE·FORCE RLS|ALLOW:app.members=gym_deploy/true/true,private.accounts=postgres/true/true,private.auth_admin_flag_mirror=gym_deploy/true/true,private.auth_session_mirror=gym_deploy/true/true
 select string_agg(c.oid::regclass::text || '=' || pg_get_userbyid(c.relowner) || '/' || c.relrowsecurity || '/' || c.relforcerowsecurity,
                   ',' order by c.oid::regclass::text) as n
-  from pg_class c where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace, 'core'::regnamespace) and c.relkind in ('r', 'p', 'v', 'm') \gset
+  from pg_class c where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace, 'core'::regnamespace) and c.relkind in ('r', 'p', 'v', 'm')
+   and c.oid::regclass::text = any (array['app.members', 'private.accounts', 'private.auth_admin_flag_mirror', 'private.auth_session_mirror']) \gset
 \warn ROWS|:n
 \warn CHECK|C07|postgres|anon·authenticated·service_role 의 표 권한(아무 권한) 보유 수|ALLOW:0
 select count(*) as n from pg_class c cross join unnest(array['anon', 'authenticated', 'service_role']) r
@@ -66,7 +70,8 @@ select string_agg(f, ';' order by f) as n from (
          coalesce((select string_agg(pg_get_userbyid(a.grantee), '+' order by pg_get_userbyid(a.grantee))
                      from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                     where a.privilege_type = 'EXECUTE' and a.grantee <> p.proowner), '-') as f
-    from pg_proc p where p.pronamespace = 'private'::regnamespace) x \gset
+    from pg_proc p where p.pronamespace = 'private'::regnamespace
+     and p.proname = any (array['account_lock_key', 'auth_confirmed_phone', 'auth_has_mfa_factor', 'auth_has_other_login', 'auth_phone_confirmed', 'auth_session_amr_within', 'lock_account', 'lock_namespace', 'mirror_admin_flag', 'mirror_session_delete', 'mirror_session_insert', 'mirror_user_delete', 'reconcile_auth_mirrors', 'set_row_timestamps', 'sync_confirmed_phone', 'sync_member_phone'])) x \gset
 \warn ROWS|:n
 \warn CHECK|C11|postgres|auth 표의 우리 트리거(표.이름:함수:시점·사건)|ALLOW:auth.sessions.gym_session_mirror_delete:mirror_session_delete:AFTER DELETE,auth.sessions.gym_session_mirror_insert:mirror_session_insert:AFTER INSERT,auth.users.gym_admin_flag_insert:mirror_admin_flag:AFTER INSERT,auth.users.gym_admin_flag_update:mirror_admin_flag:AFTER UPDATE,auth.users.gym_sync_confirmed_phone:sync_confirmed_phone:AFTER UPDATE,auth.users.gym_user_mirror_delete:mirror_user_delete:AFTER DELETE
 select string_agg(t.tgrelid::regclass::text || '.' || t.tgname || ':' || p.proname || ':' ||
@@ -82,7 +87,7 @@ select string_agg(conname || '>' || confrelid::regclass::text || ':' || confdelt
 \warn ROWS|:n
 \warn CHECK|C13|postgres|gym 역할의 전역 함수 기본 권한(PUBLIC 회수) 행 수|ALLOW:6
 select count(*) as n from pg_default_acl d
- where pg_get_userbyid(d.defaclrole) like 'gym\_%' and d.defaclnamespace = 0 and d.defaclobjtype = 'f'
+ where pg_get_userbyid(d.defaclrole) = any (array['gym_admin_flag_mirror', 'gym_deploy', 'gym_incomplete_cleanup', 'gym_phone_sync', 'gym_session_mirror', 'gym_signup']) and d.defaclnamespace = 0 and d.defaclobjtype = 'f'
    and not exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = 0) \gset
 \warn ROWS|:n
 \warn CHECK|C14|postgres|31 열 권한(배포 역할 REFERENCES, 가입 소유자 INSERT·SELECT)|ALLOW:gym_deploy:REFERENCES,gym_signup:INSERT,gym_signup:SELECT
@@ -94,17 +99,18 @@ select string_agg(pg_get_userbyid(a.grantee) || ':' || a.privilege_type, ',' ord
 select string_agg(c.relname || ':' || p.polname || ':' || p.polcmd::text || ':' ||
          (select string_agg(pg_get_userbyid(r), '+' order by 1) from unnest(p.polroles) r), ',' order by c.relname, p.polname) as n
   from pg_policy p join pg_class c on c.oid = p.polrelid
- where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace) \gset
+ where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace)
+   and p.polname = any (array['accounts_signup_insert', 'accounts_signup_select', 'admin_flag_session_cleanup_delete', 'admin_flag_session_cleanup_select', 'admin_flag_writer_delete', 'admin_flag_writer_insert', 'admin_flag_writer_select', 'members_phone_sync_select', 'members_phone_sync_update', 'session_mirror_writer_delete', 'session_mirror_writer_insert', 'session_mirror_writer_select']) \gset
 \warn ROWS|:n
 
 -- =====================================================================================
 \warn SECTION|P|역할별|허용·거절(자동 커밋 문장 하나씩, 시험 데이터 없음)
 -- =====================================================================================
-\warn CHECK|P01|anon|31 직접 SELECT|DENY:42501:permission denied for schema private
+\warn CHECK|P01|anon|31 직접 SELECT(작업 2 부터 private USAGE 가 있어 표 권한에서 거절)|DENY:42501:permission denied for table accounts
 set role anon; select count(*) from private.accounts; reset role;
 \warn CHECK|P02|authenticated|01 직접 SELECT|DENY:42501:permission denied for schema app
 set role authenticated; select count(*) from app.members; reset role;
-\warn CHECK|P03|authenticated|auth 읽기 래퍼 직접 호출|DENY:42501:permission denied for schema private
+\warn CHECK|P03|authenticated|auth 읽기 래퍼 직접 호출(작업 2 부터 private USAGE 가 있어 함수 권한에서 거절)|DENY:42501:permission denied for function auth_phone_confirmed
 set role authenticated; select private.auth_phone_confirmed(:'U1'); reset role;
 \warn CHECK|P04|service_role|29 세션 미러 SELECT(BYPASSRLS 라도 스키마 권한 없음)|DENY:42501:permission denied for schema private
 set role service_role; select count(*) from private.auth_session_mirror; reset role;
