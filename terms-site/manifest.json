@@ -1,0 +1,23 @@
+[
+  {
+    "id": "042e5d4d-51ea-4faf-9a44-51f4531efe5a",
+    "kind": "service",
+    "version": "test-1",
+    "effective_at": "2026-12-17T00:00:00Z",
+    "confirmed": true
+  },
+  {
+    "id": "0861315f-7604-4323-be10-66da2ebb1ccb",
+    "kind": "privacy",
+    "version": "test-1",
+    "effective_at": "2026-12-17T00:00:00Z",
+    "confirmed": true
+  },
+  {
+    "id": "52b48922-f281-4510-9052-34e70f50a4b9",
+    "kind": "center_share",
+    "version": "test-1",
+    "effective_at": "2026-12-17T00:00:00Z",
+    "confirmed": true
+  }
+]
