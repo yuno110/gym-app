@@ -177,7 +177,7 @@
 
 ## 흐름 7 · 설정·로그인 정보·알림·화면·앱 정보
 
-[flow-7-settings.html](flow-7-settings.html) · 상태 41개
+[flow-7-settings.html](flow-7-settings.html) · 상태 44개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -191,6 +191,8 @@
 | `profile-saving` | 프로필 수정 | 04 처리 중 | 04(Profile, R) 즉시 변경 · 유실은 같은 R로 X8 (p0-rest-api-check.md 3행) | T19 | 07-api-specification.md:102 04 · screen-flows.md:177 처리 중 재탭 막음 · 07-api-specification.md:65 즉시 변경도 유실 시 같은 키로 복구 |
 | `profile-done` | 프로필 수정 | 저장 완료 → X2 다시 읽음 | 04 → N, X2 갱신 (p0-rest-api-check.md 3행) |  | screen-flows.md:219 04 후 X2로 공유 프로필 확인 · 07-api-specification.md:102 활성 연결에만 즉시 반영 |
 | `profile-refresh-fail` | 프로필 수정 | 저장 완료 · X2 실패 → 조회만 | 04 DONE 뒤 X2 → TEMPORARILY_UNAVAILABLE (p0-rest-api-check.md 3행) |  | screen-flows.md:180 DONE 뒤 조회 실패는 완료 유지·조회만 · screen-flows.md:219 저장 뒤 오류는 X2만 재시도 |
+| `profile-edit-my` | 프로필 수정 | 프로필 수정 · 마이페이지에서 연 경우(뒤로 → 마이페이지) | 04 update_profile(Profile) 전 · 세 필드 모두 보냄 (p0-rest-api-check.md 3행) | T01 | screen-flows.md:215 하위 화면 취소는 설정으로, 마이페이지에서 연 수정은 마이페이지로 돌아간다 · screen-flows.md:321 마이페이지 X2 이름·번호 → 설정과 같은 프로필 수정, 수정 후 X2 · README 8.3 문서 근거 확정 (1) |
+| `profile-saving-my` | 프로필 수정 | 04 처리 중(마이페이지에서 연 경우) | 04(Profile, R) 즉시 변경 → X2 (p0-rest-api-check.md 3행) | T19 | 07-api-specification.md:102 04 · screen-flows.md:215 마이페이지에서 연 수정은 마이페이지로 |
 | `phone-detail` | 휴대폰 번호 | 휴대폰 번호 상세 | X2 phone 표시 (p0-rest-api-check.md 4행) |  | 02 SET-02(02-requirements.md:264·283) 휴대폰 번호는 로그인 아이디, 상세 화면에서 바꿈 · screen-flows.md:220 새 번호가 로그인 ID임을 알린다 |
 | `phone-pw` | 휴대폰 번호 | 번호 변경 1 · 지금 비밀번호 확인(A3) | A3 signInWithPassword(지금 번호, 비밀번호) 재인증 전 · 그 전에 보낸 32 결과부터 확정 (p0-rest-api-check.md 4행) | T28 | 02-requirements.md:283 바꾸는 순서는 현재 비밀번호 확인 → 새 번호 입력 → 문자 인증번호 확인 · 07-api-specification.md:136·157 번호 변경 순서와 재인증 전 32 확정 · 01-tech-stack.md:458 번호 변경 전 signInWithPassword로 다시 로그인 |
 | `phone-pw-wrong` | 휴대폰 번호 | 비밀번호 틀림(K18) | A3 → INVALID_INPUT(잘못된 로그인) (p0-rest-api-check.md 4행) | T28 | 07-api-specification.md:72 Auth 어댑터는 잘못된 로그인을 INVALID_INPUT으로 · copy.md K18 번호를 입력받지 않는 재확인 화면은 비밀번호라고 밝힌다 |
@@ -202,6 +204,7 @@
 | `phone-otp-wrong` | 휴대폰 번호 | 인증번호 오입력 | A2 → INVALID_INPUT(코드 틀림) (p0-rest-api-check.md 4행) | T03 | screen-flows.md:95 오입력은 다시 입력 · 07-api-specification.md:115 오입력·만료는 입력 오류로 안내 |
 | `phone-otp-expired` | 휴대폰 번호 | 인증번호 만료 → 다시 받기(A6) | A2 오류 + 앱 타이머 180초 만료 · 재전송 A6 (p0-rest-api-check.md 4행) | T03 | screen-flows.md:95 만료는 오류 안내 후 다시 받기 · 01-tech-stack.md:534 "인증 시간이 지났어요" · copy.md K07 새 인증번호를 받아 주세요 |
 | `phone-fail` | 휴대폰 번호 | 번호 변경 실패(HTTP 500 unexpected_failure, K08) | A2 phone_change → HTTP 500 unexpected_failure · 롤백(번호 그대로) (p0-rest-api-check.md 4행) | T03 | 07-api-specification.md:136 번호 동기화 잠금 대기 2초 초과면 롤백, 번호가 바뀌지 않은 것으로 보고 재시도 안내 · 01-tech-stack.md:604 lock_timeout 2초 · copy.md K08 |
+| `phone-switching2` | 휴대폰 번호 | 번호 변경 4 · A2로 로그인이 바뀜 → 이전 로그인 정리(두 번째 교체 확인) | A2 phone_change 성공 → 교체 확인: S가 바뀌었으면 직전 S 종료 E1 → 33 → E3 → E4 absent=true → X2 (p0-rest-api-check.md 4행) | T03, T28 | 07-api-specification.md:136 A2 phone_change → 교체 확인 → X2 · 07-api-specification.md:159 교체 때마다 직전 S의 E4 부재 확인까지 다음 인증·등록·최종 로그아웃을 막는다 · 01-tech-stack.md:464 같은 U에서 S가 실제로 바뀌면 직전 S만 종료, 그대로면 종료하지 않음 |
 | `phone-done` | 휴대폰 번호 | 번호 변경 완료 → X2 | A2 → 확정 번호 변경, 교체 확인 → X2 phone=새 번호 (p0-rest-api-check.md 4행) | T03 | 07-api-specification.md:136 Auth 확정 변경 트리거만 회원 번호 갱신 → X2 · 02-requirements.md:283 바꾼 뒤에는 새 번호로 로그인 · 02-requirements.md:824 센터에도 바뀐 번호 |
 | `noti-loading` | 알림 설정 | 알림 설정 · X2 조회 중 | X2 → pushEnabled, items(Kind 표 순서) 조회 중 · 이 폰 OS 권한 확인 (p0-rest-api-check.md 5행) | T18 | screen-flows.md:221 X2의 전체와 12종 세로 스위치 · 07-api-specification.md:103 items는 Kind 표 순서·누락 true |
 | `noti` | 알림 설정 | 알림 설정 · 전체와 12종(모두 켬) | X2 → pushEnabled=true, items 12종 true (p0-rest-api-check.md 5행) | T18, T22 | 02 SET-05·06(02-requirements.md:267·268·286·287) 기본 모두 켬, 끌 수 없는 알림 없음, 내역은 계속 쌓임, 모든 폰에 적용 · 02-requirements.md:649~660 알림 종류 이름 · 07-api-specification.md:252~257 Kind 표 순서(02 4.9 표 순서와 다름, X2 순서로 그림) |
@@ -225,7 +228,7 @@
 
 ## 흐름 8 · 센터 관리·순서 변경·연결 끊기
 
-[flow-8-centers.html](flow-8-centers.html) · 상태 27개
+[flow-8-centers.html](flow-8-centers.html) · 상태 29개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -241,8 +244,10 @@
 | `req-cancel-dialog` | 신청 카드 | 승인 대기 신청 취소 확인창(07) | 07 cancel_join(C,J) 전 (p0-rest-api-check.md 8행) | T02, T24 | screen-flows.md:156 대기는 확인창을 거쳐 신청 취소 07 · copy.md K11 확인창 글 |
 | `req-cancel-busy` | 신청 카드 | 07 처리 중 → 09 | 07(C,J,R) 접수 → X7 · 승인 선착은 STATE_CHANGED → 09 (p0-rest-api-check.md 8행) | T02 | 07-api-specification.md:175 본인 pending만, 승인 선착은 상태 · screen-flows.md:156 확정 후 09 갱신 |
 | `req-cancel-done` | 신청 카드 | 신청 취소 완료(새봄센터 카드 사라짐) | 07 DONE → 09 requests=[푸른센터 rejected] (p0-rest-api-check.md 8행) | T24 | 07-api-specification.md:182 07·08은 해당 신청과 동의를 지운다 |
+| `req-cancel-changed` | 신청 카드 | 07 STATE_CHANGED(취소보다 승인이 먼저) → 09 갱신 | 07 → STATE_CHANGED → 09 active=[가상센터,한빛센터,새봄센터], requests=[푸른센터 rejected] (p0-rest-api-check.md 8행) | T02 | 07-api-specification.md:175 본인 pending만, 승인 선착은 상태 → 09 · 07-api-specification.md:78 STATE_CHANGED는 원 조회를 갱신 · screen-flows.md:156 취소보다 승인이 앞서면 등록 상태 반영 |
 | `rej-delete-busy` | 신청 카드 | 거절 카드 지우기 08 처리 중(확인창 없음) | 08 delete_rejected_join(C,J,R) 접수 → X7 (p0-rest-api-check.md 8행) | T25 | screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정) · 07-api-specification.md:176 |
 | `rej-delete-done` | 신청 카드 | 거절 카드 지움(푸른센터 카드 사라짐) | 08 DONE → 09 requests=[새봄센터 pending] (p0-rest-api-check.md 8행) | T25 | screen-flows.md:156 삭제해도 별개 알림은 유지 |
+| `rej-delete-changed` | 신청 카드 | 08 STATE_CHANGED(이미 지운 신청) → 09 갱신 | 08 → STATE_CHANGED(숨긴 건) → 09 requests=[새봄센터 pending] (p0-rest-api-check.md 8행) | T25 | 07-api-specification.md:176 표시 중인 본인 rejected만, 숨긴 건은 상태 → 09 · 07-api-specification.md:78 STATE_CHANGED는 원 조회를 갱신 |
 | `dc-loading` | 연결 끊기 | 연결 끊기 · 11 미리보기 조회 중 | 11 preview_disconnect(C=가상센터) 조회 중 (p0-rest-api-check.md 9행) | T16 | 02 SET-11(02-requirements.md:273) 연결 끊기 버튼 → 확인 팝업 · screen-flows.md:224 11 예상 일정과 건수를 나눠 보여준다 |
 | `dc-dialog` | 연결 끊기 | 연결 끊기 확인창 · 취소·종료·남는 일정(K15) | 11 → cancel 2·endWait 1·keep 1, refundUses 2 (p0-rest-api-check.md 9행) | T16 | 02-requirements.md:681~685 끊을 때 처리와 확인 팝업 예시 · screen-flows.md:224 취소 한도 미소비, 권 기간·홀딩 지속과 환불은 센터 문의 · 07-api-specification.md:182 확인창은 취소·대기 종료·복구 횟수와 유지 일정·미참석 결석·기간과 홀딩 지속을 구분 · copy.md K15 |
 | `dc-none-dialog` | 연결 끊기 | 연결 끊기 확인창 · 바뀌는 일정 없음(한빛센터) | 11(한빛센터) → 배열 모두 빈 값, 건수 0 (p0-rest-api-check.md 9행) | T16 | 07-api-specification.md:179 11 반환 · 02-requirements.md:680 예약이 없어도 끊을 수 있다 |
@@ -278,7 +283,7 @@
 
 ## 흐름 10 · 수강권 상세·사용 내역·홀딩
 
-[flow-10-passes.html](flow-10-passes.html) · 상태 34개
+[flow-10-passes.html](flow-10-passes.html) · 상태 38개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -296,10 +301,12 @@
 | `hold-ready` | 홀딩 신청 | 1월 25일~29일 · "홀딩하면" 요약 | 19 전 · 앱 예상: 5일·1회 사용, 종료 3월 31일 → 4월 5일 (p0-rest-api-check.md 13행) | T14 | 02-requirements.md:616·617 홀딩 횟수 1회와 일수 차감, 종료일 연장 · 02-requirements.md:618 홀딩 기간에는 그 수강권으로 예약할 수 없음 · 결정 D14 요약 + 확인창 |
 | `hold-dialog` | 홀딩 신청 | 홀딩 신청 확인창(K19) | 19 전 (p0-rest-api-check.md 13행) | T14 | copy.md K19 · design-system.md 7절 확인창(돌아가기 초점) |
 | `hold-dialog-today` | 홀딩 신청 | 시작일이 오늘일 때 확인창(취소할 수 없음 안내) | 19 전 · 시작 1월 10일(오늘) ~ 1월 14일 (p0-rest-api-check.md 13행) | T14 | 02-requirements.md:620 시작일 전에만 취소 · 02-requirements.md:624 조기 종료 시 홀딩 횟수 1회는 돌려주지 않음 · copy.md K19 |
-| `hold-conflict-today` | 홀딩 신청 | 오늘 시작 홀딩 · 오늘 예약과 겹침(HOLD_CONFLICT, K22) | 19 → HOLD_CONFLICT → 17 → 16(C, 1월 10일~15일) → L별 14 (p0-rest-api-check.md 13행) | T14 | 07-api-specification.md:240 해당 구간에 그 권의 확정·유효 대기(오늘 이미 시작한 건 포함)가 있으면 거절 · 07-api-specification.md:242 · copy.md K22 |
+| `hold-conflict-today` | 홀딩 신청 | 오늘 시작 홀딩 · 이 기간 예약·대기와 겹침(HOLD_CONFLICT, K22) | 19 → HOLD_CONFLICT → 17 → 16(C, 1월 10일~15일) → L별 14로 같은 P1 확인 → 1월 10일 저녁 요가·1월 12일 기초 요가(확정), 1월 14일 필라테스(대기) (p0-rest-api-check.md 13행) | T14 | 07-api-specification.md:240 해당 구간에 그 권의 확정·유효 대기(오늘 이미 시작한 건 포함)가 있으면 거절 · 07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내 · copy.md 7절 16 가상 응답(B0·B1·B2 모두 그룹 10회권) · copy.md K22 |
+| `hold-started-today` | 홀딩 신청 | 오늘 시작 홀딩 · 오늘 이미 시작한 수업(HOLD_CONFLICT, K22) | 19(P1, 2027-01-10, 2027-01-11) → HOLD_CONFLICT → 17 → 16(C, 1월 10일~12일) → L별 14로 같은 P1의 오늘 시작한 수업 확인 (p0-rest-api-check.md 13행) | T14 | 07-api-specification.md:240 해당 구간에 그 권의 확정·유효 대기(오늘 이미 시작한 건 포함)가 있으면 거절 · 07-api-specification.md:242 오늘 이미 시작한 수업이면 내일부터 신청하도록 안내 · 02-requirements.md:619 오늘 시작했으면 내일부터 가능 · copy.md K22 |
 | `hold-busy` | 홀딩 신청 | 19 처리 중(접수 → X7) | 19 create_hold(P1, 2027-01-25, 2027-01-29, R) → ACCEPTED(Q) → X7 (p0-rest-api-check.md 13행) | T14, T19 | 07-api-specification.md:213 19 · screen-flows.md:177 결과 확인 중까지 중복 제출 막음 |
 | `hold-done` | 홀딩 신청 | 홀딩 신청 완료 → 17 다시(종료 4월 5일, 예정 홀딩) | X7 DONE → H, 17 → endsOn 4월 5일·holdDaysLeft 5·holdsLeft 1, holds=[scheduled] (p0-rest-api-check.md 13행) | T14 | screen-flows.md:277 19 확정 시 별도 승인 없이 한 번과 일수를 쓰고 종료일 연장, 17로 한도와 기간 갱신 · 02-requirements.md:625 예정·진행 홀딩은 하나만 |
 | `hold-limit` | 홀딩 신청 | HOLD_LIMIT_EXCEEDED → 17 다시(남은 한도 부족) | 19 → HOLD_LIMIT_EXCEEDED → 17 (p0-rest-api-check.md 13행) | T14 | 07-api-specification.md:81·213 홀딩 한도는 17 · 02-requirements.md:612·613 일수·횟수 제한 |
+| `hold-revoked` | 홀딩 신청 | 19 중 회수(PASS_REVOKED) → 17로 | 19 → PASS_REVOKED → 17 다시 (p0-rest-api-check.md 13행) | T15 | 07-api-specification.md:240 19~21 모두 회수 시 PASS_REVOKED · 07-api-specification.md:80 PASS_REVOKED 등은 19~21이면 17 · 02-requirements.md:785 회수한 수강권은 수강권 탭에서 보이지 않음 · pass-denied(18 회수)와 같은 안내 |
 | `hold-start18` | 홀딩 충돌 | 시작일 1월 18일 고름 | 19 전 (p0-rest-api-check.md 13행) | T14 | screen-flows.md:277 |
 | `hold-cal-end18` | 홀딩 충돌 | 종료일 달력 · 남은 10일 밖(1월 28일부터) 막힘 | 앱 계산: 1월 18일 + 10일 − 1 = 1월 27일까지 (p0-rest-api-check.md 13행) | T14 | 02 PASS-06 남은 홀딩 일수를 넘는 기간은 고를 수 없다 · 07-api-specification.md:240 양끝 포함 일수 h |
 | `hold-ready18` | 홀딩 충돌 | 1월 18일~22일 · 요약 | 19 전 · 앱은 예약 겹침을 미리 알 수 없음(서버 판정) (p0-rest-api-check.md 13행) | T14 | 07-api-specification.md:240 해당 구간에 그 권의 확정·유효 대기가 있으면 거절 |
@@ -309,11 +316,13 @@
 | `hold-cancel-dialog` | 홀딩 관리 | 예정 홀딩 취소 확인창(20, K21) | 20 전 (p0-rest-api-check.md 14행) | T14 | 02-requirements.md:620 시작일 전에는 취소, 홀딩 횟수와 일수 복구, 종료일 당겨짐 · screen-flows.md:278 기간 단축을 안내하고 확인한다 · copy.md K21 |
 | `hold-cancel-busy` | 홀딩 관리 | 20 처리 중 | 20 cancel_hold(H, R) → ACCEPTED(Q) → X7 (p0-rest-api-check.md 14행) | T14 | 07-api-specification.md:214 시작 전만, 단축 충돌 HOLD_CONFLICT |
 | `hold-cancel-done` | 홀딩 관리 | 홀딩 취소 완료 → 17(관리 영역 사라짐) | X7 DONE → 17 manageableHolds=[], endsOn 3월 31일 (p0-rest-api-check.md 14행) | T14 | screen-flows.md:278 완료 후 17 |
+| `hold-manage-revoked` | 홀딩 관리 | 20·21 중 회수(PASS_REVOKED) → 17로 | 20 cancel_hold 또는 21 end_hold → PASS_REVOKED → 17 다시 (p0-rest-api-check.md 14행) | T15 | 07-api-specification.md:240 19~21 모두 회수 시 PASS_REVOKED · 07-api-specification.md:80 PASS_REVOKED 등은 19~21이면 17 · 02-requirements.md:785 회수한 수강권은 수강권 탭에서 보이지 않음 · pass-denied(18 회수)와 같은 안내 |
 | `pass-tab-ongoing` | 진행 중 홀딩 | 수강권 탭 · 진행 중 홀딩(별도 가정: 1월 8일~12일) | 17 → manageableHolds=[{P1,H,1월 8일~12일,ongoing}], endsOn 4월 5일 (p0-rest-api-check.md 14행) | T14 | 02 PASS-08 진행 중인 홀딩은 "지금 끝내기" · screen-flows.md:278 진행 중 지금 끝내기 21은 오늘까지 적용하고 남은 일수만 반환 |
 | `hold-end-dialog` | 진행 중 홀딩 | 지금 끝내기 확인창(21, K20) | 21 전 (p0-rest-api-check.md 14행) | T14 | 02-requirements.md:622~624 끝낸 날까지만 쉰 것으로 계산, 남은 일수 반환, 홀딩 횟수 1회는 돌려주지 않음 · 07-api-specification.md:240 조기 종료일도 제한하고 내일부터 이용 · copy.md K20 |
 | `hold-end-busy` | 진행 중 홀딩 | 21 처리 중 | 21 end_hold(H, R) → ACCEPTED(Q) → X7 (p0-rest-api-check.md 14행) | T14 | 07-api-specification.md:215 진행 중 1회만, 재종료는 상태, 단축 충돌 HOLD_CONFLICT |
 | `hold-end-done` | 진행 중 홀딩 | 지금 끝내기 완료 → 17(관리 영역 사라짐) | X7 DONE → 17 manageableHolds=[], endsOn 4월 3일 (p0-rest-api-check.md 14행) | T14 | 02-requirements.md:629 조기 종료 예 · screen-flows.md:280 오늘 21로 끝내 관리 목록에서 사라져도 오늘은 새 홀딩이 HOLD_CONFLICT |
 | `hold-end-conflict` | 진행 중 홀딩 | 단축 HOLD_CONFLICT · 줄어드는 기간 예약(K22) | 20·21 → HOLD_CONFLICT → 17 → 16(새 종료 다음 날 ~ 기존 종료 다음 날 미만) → L별 14 (p0-rest-api-check.md 14행) | T14 | 07-api-specification.md:242 20·21은 새 권 종료일 다음 날부터 기존 종료일 다음 날 미만을 16으로 · 02-requirements.md:622 줄어드는 기간에 예약이나 대기가 있으면 먼저 취소 · copy.md K22 |
+| `hold-end-conflict-hidden` | 진행 중 홀딩 | 숨긴 권의 단축 HOLD_CONFLICT · 줄어드는 기간을 모름(K22) | 21(숨긴 권 P3의 H) → HOLD_CONFLICT → 17(P3 카드 없음: 현재 권 종료일·복구 일수를 모름) · 16·14 조회 없이 안내 (p0-rest-api-check.md 14행) | T14 | 07-api-specification.md:238 관리 목록은 카드 노출과 독립, 숨긴 카드의 이름·잔여·이력은 보충하지 않음 · 07-api-specification.md:242 기간·L·사용 P를 확인할 수 없으면 조회나 일정 지목 없이 안내 · 07-api-specification.md:244 숨긴 P의 20·21에서 단축 범위를 모르면 줄어드는 기간의 예약이나 대기를 먼저 취소하라고 안내 · copy.md K22 |
 | `hold-today-blocked` | 진행 중 홀딩 | 오늘 끝낸 홀딩 → 오늘은 새 홀딩 HOLD_CONFLICT(K22) | 19 → HOLD_CONFLICT(미취소 홀딩 effectiveEnd ≥ 오늘) (p0-rest-api-check.md 13행) | T14 | screen-flows.md:280 오늘 21로 조기 종료해 관리 목록에서 사라져도 오늘은 HOLD_CONFLICT, 내일 다시 확인해 신청 · 07-api-specification.md:240 당일 조기 종료도 19는 HOLD_CONFLICT · copy.md K22 |
 | `hold-state-changed` | 진행 중 홀딩 | STATE_CHANGED(이미 끝났거나 취소된 홀딩) → 17 | 21 → STATE_CHANGED → 17 (p0-rest-api-check.md 14행) | T14 | 07-api-specification.md:240 이미 취소·조기 종료한 건의 20·21 재처리는 STATE_CHANGED · screen-flows.md:278 이미 종료·회수는 재실행 없이 갱신 |
 
@@ -342,7 +351,7 @@
 
 ## 흐름 12 · 마이페이지·내 일정·지난 수업·수업 시트
 
-[flow-12-my.html](flow-12-my.html) · 상태 25개
+[flow-12-my.html](flow-12-my.html) · 상태 28개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -351,14 +360,16 @@
 | `my-empty` | 마이페이지 | 내 일정 빈 성공 → 수업예약 안내 | 16 → [] (p0-rest-api-check.md 17행) | T13 | screen-flows.md:322 빈 성공은 수업예약으로 안내한다 · 07-api-specification.md:210 today가 상한이면 조회 없이 예정 없음 |
 | `my-schedule-error` | 마이페이지 | 16 실패 → 내 일정 영역만 다시 시도 | 16 → TEMPORARILY_UNAVAILABLE · X2 결과는 유지 (p0-rest-api-check.md 17행) | T30 | screen-flows.md:321 실패한 영역만 재조회 |
 | `my-profile-error` | 마이페이지 | X2 실패 → 프로필 영역만 다시 시도 | X2 → TEMPORARILY_UNAVAILABLE · 16 결과는 유지 (p0-rest-api-check.md 17행) | T30 | screen-flows.md:321 실패한 영역만 재조회 |
+| `my-profile-saved` | 마이페이지 | 마이페이지에서 연 프로필 수정 저장 → 마이페이지(X2 갱신) | 04 → N → X2 → 하늘·010-0000-0001 (p0-rest-api-check.md 3·17행) | T01 | screen-flows.md:215 마이페이지에서 연 수정은 마이페이지로 돌아간다 · screen-flows.md:321 수정 후 X2 |
 | `sheet-b1` | 수업 시트 · 예약중 | 14 시트 · 예약중(1월 12일 기초 요가) · 예약취소 | 14 get_class_options(L) → Mine confirmed, choices=[], usedPassName, cancelBlock null · 같은 C·P의 17로 잔여·취소 가능 (p0-rest-api-check.md 18행) | T09, T12 | 02 MY-02 누르면 수업 바텀시트 · screen-flows.md:304 예약중은 선택 박스 대신 사용 권, 14와 같은 센터·권의 17로 잔여와 한도 · 02-requirements.md:403 예약중 시트에는 그 예약에 쓴 수강권 · 02 BKG-03(02-requirements.md:378) 예약중 → 예약취소 |
 | `cancel-dialog` | 수업 시트 · 예약중 | 예약 취소 확인창(23) | 23 전 · 제출 직전 14 갱신 (p0-rest-api-check.md 18행) | T09 | 02-requirements.md:397 예약취소를 누르면 한 번 더 확인, "횟수 1회가 복구돼요"·"취소 가능 횟수가 1회 줄어요", 예약 마감이 지났으면 "취소하면 다시 예약할 수 없어요" · screen-flows.md:304 해당할 때만 표시 · design-system.md 7절 예약 취소 확인창은 위험 버튼 |
 | `cancel-busy` | 수업 시트 · 예약중 | 23 처리 중 | 23 cancel_booking(B1, R) → ACCEPTED(Q) → X7 (p0-rest-api-check.md 18행) | T09, T19 | 07-api-specification.md:217 23 본인 confirmed만, CANCEL_CLOSED·CANCEL_LIMIT_EXCEEDED → 13·16, 14·17 · design-system.md 7절 처리 중에는 시트 닫기·뒤로 막음 |
 | `cancel-done` | 수업 시트 · 예약중 | 예약 취소 완료 → 시트 닫힘·09·16 갱신 | X7 DONE → B · 09·16(·13·14·15·17·18·28) 갱신 (p0-rest-api-check.md 18행) | T09 | screen-flows.md:311 확정 결과 후 시트를 닫고 13~17·18·28·09 갱신, 재조회 실패는 완료를 보존 · screen-flows.md:322 닫으면 09·16 갱신 |
 | `cancel-limit` | 수업 시트 · 예약중 | CANCEL_LIMIT_EXCEEDED → 14·17 다시, 예약취소 비활성 | 23 → CANCEL_LIMIT_EXCEEDED → 14(cancelBlock=CANCEL_LIMIT_EXCEEDED)·17(cancelsLeft 0) (p0-rest-api-check.md 18행) | T09 | 02 BKG-13(02-requirements.md:388) 취소 가능 횟수가 0이면 취소 버튼 비활성과 이유 · screen-flows.md:312 23 한도 거절은 13·14·16·17로 이유 갱신 · screen-flows.md:303 "이 예약은 앱에서 취소할 수 없어요" |
 | `sheet-b0` | 수업 시트 · 예약중 | 14 시트 · 취소 마감 지남(CANCEL_CLOSED) · 예약취소 비활성 | 14 → cancelClosed=true, cancelBlock=CANCEL_CLOSED (p0-rest-api-check.md 18행) | T09, T10 | 02 BKG-13 취소 마감이 지났으면 취소 버튼 비활성과 이유 · 07-api-specification.md:198·228 cancelBlock으로 23 비활성·이유 표시, 폰 시각으로 마감을 계산하지 않음 · 02-requirements.md:557 마감 뒤에는 앱에서 취소할 수 없고 오지 않으면 결석 |
-| `sheet-b0-hold` | 수업 시트 · 예약중 | 홀딩 충돌에서 연 같은 시트(닫으면 흐름 10) | 14 → cancelBlock=CANCEL_CLOSED (p0-rest-api-check.md 18행) | T14 | 07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내 |
-| `sheet-b3` | 수업 시트 · 예약중 | 홀딩 충돌에서 연 시트(1월 19일 기초 요가) | 14(L of B3) → Mine confirmed, selectedPassId=P1 (p0-rest-api-check.md 18행) | T14 | 07-api-specification.md:242 14의 본인 B·selectedPassId를 대조해 같은 P의 충돌 일정에 먼저 취소를 안내 |
+| `sheet-b0-hold` | 수업 시트 · 예약중 | 홀딩 충돌에서 연 같은 시트(닫으면 흐름 10) | 14 → cancelBlock=CANCEL_CLOSED (p0-rest-api-check.md 18행) | T14 | 07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내 · screen-flows.md:169 시트는 연 화면 위에 열리고 닫으면 연 화면으로 |
+| `sheet-b1-hold` | 수업 시트 · 예약중 | 홀딩 충돌에서 연 시트(1월 12일 기초 요가) | 14(L of B1) → Mine confirmed, selectedPassId=P1, cancelBlock null (p0-rest-api-check.md 18행) | T14 | 07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내 · screen-flows.md:304 예약중 시트 |
+| `sheet-b3` | 수업 시트 · 예약중 | 홀딩 충돌에서 연 시트(1월 19일 기초 요가) | 14(L of B3) → Mine confirmed, selectedPassId=P1 (p0-rest-api-check.md 18행) | T14 | 07-api-specification.md:242 14의 본인 B·selectedPassId를 대조해 같은 P의 충돌 일정에 먼저 취소를 안내 · screen-flows.md:169 시트는 연 화면 위에 열리고 닫으면 연 화면으로 |
 | `cancel-b3-dialog` | 수업 시트 · 예약중 | 예약 취소 확인창(1월 19일) | 23 전 (p0-rest-api-check.md 18행) | T09 | 02-requirements.md:397 |
 | `cancel-b3-busy` | 수업 시트 · 예약중 | 23 처리 중 → 흐름 10 홀딩 신청으로 | 23(B3, R) → X7 DONE → 16·17 갱신 (p0-rest-api-check.md 18행) | T09, T14 | 02-requirements.md:619 먼저 취소하라고 안내 · 07-api-specification.md:242 자동 취소하지 않는다(회원이 직접 취소) |
 | `sheet-b2` | 수업 시트 · 대기중 | 14 시트 · 대기중(내 대기 1번) · 대기 취소 | 14 → Mine waiting rank 1, waitingPass{count, remainingUses 4, afterBooking 3, cancelsLeft 2} (p0-rest-api-check.md 18행) | T12 | screen-flows.md:305 대기중은 순번·취소 마감·권 이름과 현재 잔여·승격 후 예상 잔여·취소 가능 잔여, 예상은 승격 보장이 아님 · 02 BKG-06(02-requirements.md:381) 대기중 → 대기 취소 · design-system.md 7절 "자동 예약되면 남는 횟수" |
@@ -366,10 +377,11 @@
 | `wait-cancel-busy` | 수업 시트 · 대기중 | 25 처리 중 | 25 cancel_wait(B2, R) → ACCEPTED(Q) → X7 (p0-rest-api-check.md 18행) | T12, T29 | 07-api-specification.md:219 25 본인 유효 waiting만, 승격 선착은 상태 → 14·16 |
 | `wait-cancel-done` | 수업 시트 · 대기중 | 대기 취소 완료 → 09·16 갱신 | X7 DONE → B · 14·16 갱신 (p0-rest-api-check.md 18행) | T12 | screen-flows.md:322 닫으면 09·16 갱신 |
 | `wait-promoted` | 수업 시트 · 대기중 | 승격이 먼저(STATE_CHANGED) → 예약중으로, 23 자동 호출 없음 | 25 → STATE_CHANGED → 14(Mine confirmed, 같은 B)·16 (p0-rest-api-check.md 18행) | T29 | screen-flows.md:307 승격이 먼저면 14·16을 갱신하고 자동으로 23을 보내지 않는다 · 07-api-specification.md:227 · screen-flows.md:310 승격은 같은 예약 ID로 확정·1회 차감 |
+| `sheet-b2-hold` | 수업 시트 · 대기중 | 홀딩 충돌에서 연 시트(1월 14일 필라테스 대기) | 14(L of B2) → Mine waiting rank 1, selectedPassId=P1 (p0-rest-api-check.md 18행) | T14 | 07-api-specification.md:242 L별 14로 같은 P의 충돌 일정에 먼저 취소 안내 · 07-api-specification.md:244 같은 권의 유효 대기는 회원이 선택해 25로 취소할 수 있다 |
 | `past` | 지난 수업 | 지난 수업 · 2027년 1월(출석·결석·확인 전) | 16(C, 2027-01-01, 2027-01-11) → past 3건(취소 제외) (p0-rest-api-check.md 19행) | T13 | 02 MY-03(02-requirements.md:438) 출석·결석·확인 전, 취소된 예약은 나오지 않음 · screen-flows.md:323 기록 없음과 조회 실패 구분, 날짜 변경·복귀 시 해당 범위 재조회 · 결정 D17 한 달씩 |
 | `past-dec` | 지난 수업 | 지난 수업 · 2026년 12월 | 16(C, 2026-12-01, 2027-01-01) → 1건 (p0-rest-api-check.md 19행) | T13 | 07-api-specification.md:27 일·주·월 이동은 범위를 새로 요청 |
 | `past-nov` | 지난 수업 | 지난 수업 · 기록 없음(2026년 11월) | 16(C, 2026-11-01, 2026-12-01) → [] (p0-rest-api-check.md 19행) | T13 | screen-flows.md:323 기록 없음과 조회 실패를 구분한다 |
 | `past-error` | 지난 수업 | 16 실패 → 다시 시도 | 16 → TEMPORARILY_UNAVAILABLE (p0-rest-api-check.md 19행) | T30 | screen-flows.md:323 기록 없음과 조회 실패를 구분 |
 | `past-sheet` | 지난 수업 | 지난 수업 14 열람(출석, 쓴 수강권) | 14 → 지난 확정, attendance present, usedPassName (p0-rest-api-check.md 19행) | T15 | screen-flows.md:323 지난 수업도 14 열람 · 02-requirements.md:369 내 예약이 있던 지난 수업이면 그 예약에 쓴 수강권 · 07-api-specification.md:225 지난 확정도 동일, 회수권은 이름만 |
 
-합계 278개 상태(흐름 1~6 123개, 흐름 7~12 155개).
+합계 290개 상태(흐름 1~6 123개, 흐름 7~12 167개).

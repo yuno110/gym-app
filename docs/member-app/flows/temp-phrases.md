@@ -53,7 +53,7 @@
 
 ## 흐름 7~12 핵심 문구(K14~K25, 2026-12-17 사용자 확정)
 
-범위 밖이던 P0 11행을 그리기 전에 결정 목록으로 올려 2026-12-17 사용자가 확정한 핵심 12개(“전부 권고대로”, [README 8.3절](README.md#83-결정-결과))의 확정된 글 65개와 쓰인 상태다. 확정 뒤 시안에 넣어 검토 대기 표시(파선)는 처음부터 없다. 결정·확정안·대안·선택 이유는 [copy.md 3절](../copy.md#3-핵심-문구2026-12-17-사용자-확정)에 있다. 첫 결과물 때 시안이 없던 K08(번호 변경 실패)은 흐름 7 `7#phone-fail`에 그렸다.
+범위 밖이던 P0 11행을 그리기 전에 결정 목록으로 올려 2026-12-17 사용자가 확정한 핵심 12개(“전부 권고대로”, [README 8.3절](README.md#83-결정-결과))의 확정된 글 64개와 쓰인 상태다. 확정 뒤 시안에 넣어 검토 대기 표시(파선)는 처음부터 없다. 2026-12-17 독립 검증 뒤 K16 소제목 “탈퇴하면 이렇게 돼요”를 빼고(65개 → 64개) K19 기간 줄·오늘 시작 경고를 결정 목록 ①과 같게 되돌렸으며, 시안 없음이던 K22 세 글은 흐름 10 `hold-started-today`·`hold-end-conflict-hidden`에 그렸다. 쓰인 상태는 copy.md 2.9~2.15절 위치 열과 같다(홀딩 충돌에서 연 흐름 12 시트는 뒤 배경인 홀딩 신청 화면의 글도 셈). 결정·확정안·대안·선택 이유는 [copy.md 3절](../copy.md#3-핵심-문구2026-12-17-사용자-확정)에 있다. 첫 결과물 때 시안이 없던 K08(번호 변경 실패)은 흐름 7 `7#phone-fail`에 그렸다.
 
 | 번호 | 글 | 쓰인 상태 |
 |---|---|---|
@@ -66,7 +66,6 @@
 | [K15](../copy.md#k15) | 취소 가능 횟수는 줄지 않아요 | `8#dc-busy` `8#dc-dialog` |
 | [K15](../copy.md#k15) | 예정되거나 진행 중인 홀딩과 수강권 기간은 그대로 흘러요. 환불은 센터에 문의해 주세요 | `8#dc-busy` `8#dc-dialog` `8#dc-last-busy` `8#dc-last-dialog` `8#dc-none-busy` `8#dc-none-dialog` |
 | [K15](../copy.md#k15) | 취소되거나 남는 예약·대기가 없어요. | `8#dc-last-busy` `8#dc-last-dialog` `8#dc-none-busy` `8#dc-none-dialog` |
-| [K16](../copy.md#k16) | 탈퇴하면 이렇게 돼요 | `9#wd-detail` |
 | [K16](../copy.md#k16) | 모든 폰에서 로그인이 끝나요. | `9#wd-detail` |
 | [K16](../copy.md#k16) | 알림 내역과 앱 설정, 승인 대기 중인 센터 신청이 지워져요. | `9#wd-detail` |
 | [K16](../copy.md#k16) | 취소 마감 전인 예약과 대기는 취소되고 횟수가 복구돼요. | `9#wd-detail` |
@@ -86,9 +85,9 @@
 | [K19](../copy.md#k19) | 홀딩 일수 | `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-ready` `10#hold-ready18` |
 | [K19](../copy.md#k19) | 홀딩 기간에는 이 수강권으로 예약할 수 없어요. | `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-ready` `10#hold-ready18` |
 | [K19](../copy.md#k19) | {수강권 이름}을 홀딩할까요? (예: 그룹 10회권을 홀딩할까요?) | `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` |
-| [K19](../copy.md#k19) | {시작일} ~ {종료일}, {n}일 (예: 1월 25일 (월) ~ 1월 29일 (금), 5일) | `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` |
-| [K19](../copy.md#k19) | 오늘 시작하는 홀딩은 취소할 수 없어요. 지금 끝내도 홀딩 횟수는 돌아오지 않아요. | `10#hold-dialog-today` |
-| [K20](../copy.md#k20) | 지금 끝내기 | `10#hold-end-busy` `10#hold-end-conflict` `10#hold-end-dialog` `10#pass-tab-ongoing` |
+| [K19](../copy.md#k19) | {시작일} ~ {종료일} (예: 1월 25일 (월) ~ 1월 29일 (금)) | `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` |
+| [K19](../copy.md#k19) | 오늘 시작하는 홀딩은 취소할 수 없어요. 지금 끝내도 홀딩 횟수는 돌아오지 않아요 | `10#hold-dialog-today` |
+| [K20](../copy.md#k20) | 지금 끝내기 | `10#hold-end-busy` `10#hold-end-conflict` `10#hold-end-conflict-hidden` `10#hold-end-dialog` `10#pass-tab-ongoing` |
 | [K20](../copy.md#k20) | 홀딩을 오늘 끝낼까요? | `10#hold-end-busy` `10#hold-end-dialog` |
 | [K20](../copy.md#k20) | 오늘({날짜})까지 쉰 것으로 계산해요 (예: 오늘(1월 10일)까지 쉰 것으로 계산해요) | `10#hold-end-busy` `10#hold-end-dialog` |
 | [K20](../copy.md#k20) | 쓰지 않은 {n}일은 돌려받고, 홀딩 횟수 1회는 돌아오지 않아요 (예: 쓰지 않은 2일은 돌려받고, 홀딩 횟수 1회는 돌아오지 않아요) | `10#hold-end-busy` `10#hold-end-dialog` |
@@ -96,18 +95,18 @@
 | [K21](../copy.md#k21) | 홀딩 취소 | `10#hold-cancel-busy` `10#hold-cancel-dialog` `10#hold-done` `10#pass-tab-hold` |
 | [K21](../copy.md#k21) | 예정된 홀딩을 취소할까요? | `10#hold-cancel-busy` `10#hold-cancel-dialog` |
 | [K21](../copy.md#k21) | 홀딩 횟수 {n}회와 {n}일이 돌아와요 (예: 홀딩 횟수 1회와 5일이 돌아와요) | `10#hold-cancel-busy` `10#hold-cancel-dialog` |
-| [K21](../copy.md#k21) | 종료일 | `10#hold-busy` `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` `10#hold-cancel-busy` `10#hold-cancel-dialog` `10#hold-conflict` `10#hold-conflict-today` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-end-busy` `10#hold-end-dialog` `10#hold-form` `10#hold-limit` `10#hold-ready` `10#hold-ready18` `10#hold-start-picked` `10#hold-start18` `10#hold-today-blocked` |
-| [K22](../copy.md#k22) | 이 기간에 예약한 수업이 있어요 | `10#hold-conflict` `10#hold-conflict-today` |
-| [K22](../copy.md#k22) | 아래 수업을 먼저 취소한 뒤 다시 신청해 주세요. | `10#hold-conflict` `10#hold-conflict-today` |
-| [K22](../copy.md#k22) | 겹치는 수업을 취소하면 신청할 수 있어요 | `10#hold-conflict-today` |
-| [K22](../copy.md#k22) | 줄어드는 기간에 예약한 수업이 있어요 | `10#hold-end-conflict` |
+| [K21](../copy.md#k21) | 종료일 | `10#hold-busy` `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` `10#hold-cancel-busy` `10#hold-cancel-dialog` `10#hold-conflict` `10#hold-conflict-today` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-end-busy` `10#hold-end-dialog` `10#hold-form` `10#hold-limit` `10#hold-ready` `10#hold-ready18` `10#hold-start-picked` `10#hold-start18` `10#hold-started-today` `10#hold-today-blocked` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` |
+| [K22](../copy.md#k22) | 이 기간에 예약한 수업이 있어요 | `10#hold-conflict` `10#hold-conflict-today` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` |
+| [K22](../copy.md#k22) | 아래 수업을 먼저 취소한 뒤 다시 신청해 주세요. | `10#hold-conflict` `10#hold-conflict-today` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` |
+| [K22](../copy.md#k22) | 겹치는 수업을 취소하면 신청할 수 있어요 | `10#hold-conflict-today` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` |
+| [K22](../copy.md#k22) | 줄어드는 기간에 예약한 수업이 있어요 | `10#hold-end-conflict` `10#hold-end-conflict-hidden` |
 | [K22](../copy.md#k22) | 아래 수업을 먼저 취소해 주세요. | `10#hold-end-conflict` |
-| [K22](../copy.md#k22) | 줄어드는 기간의 예약이나 대기를 먼저 취소해 주세요. | 시안 없음 |
+| [K22](../copy.md#k22) | 줄어드는 기간의 예약이나 대기를 먼저 취소해 주세요. | `10#hold-end-conflict-hidden` |
 | [K22](../copy.md#k22) | 오늘은 새 홀딩을 신청할 수 없어요 | `10#hold-today-blocked` |
 | [K22](../copy.md#k22) | 오늘 끝낸 홀딩이 있어요. 내일 다시 신청해 주세요. | `10#hold-today-blocked` |
-| [K22](../copy.md#k22) | 내일부터 신청할 수 있어요 | `10#hold-today-blocked` |
-| [K22](../copy.md#k22) | 오늘부터는 홀딩할 수 없어요 | 시안 없음 |
-| [K22](../copy.md#k22) | 오늘 시작한 수업이 있어요. 내일부터 신청해 주세요. | 시안 없음 |
+| [K22](../copy.md#k22) | 내일부터 신청할 수 있어요 | `10#hold-started-today` `10#hold-today-blocked` |
+| [K22](../copy.md#k22) | 오늘부터는 홀딩할 수 없어요 | `10#hold-started-today` |
+| [K22](../copy.md#k22) | 오늘 시작한 수업이 있어요. 내일부터 신청해 주세요. | `10#hold-started-today` |
 | [K23](../copy.md#k23) | 이 공지를 볼 수 없어요 | `11#notice-denied` |
 | [K23](../copy.md#k23) | 공지 목록을 새로 불러왔어요. | `11#notice-denied` |
 | [K24](../copy.md#k24) | 이 폰에서는 알림이 꺼져 있어요 | `7#noti-os-denied` |
