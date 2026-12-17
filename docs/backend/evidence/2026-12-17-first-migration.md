@@ -193,6 +193,8 @@
 
 8-6~8-8 실행기 자체는 이번에 다시 실행하지 않았다(그 시험 객체는 8-9 범위 밖).
 
+백그라운드 psql 종료 코드: `8-8-cloud/lib88.ps1`의 `Start-Gt88PsqlBg`는 `-Wait` 없는 `Start-Process`를 쓴다. Windows PowerShell 5.1에서는 이때 프로세스 핸들을 붙잡아 두지 않아 끝난 뒤 `ExitCode`가 비어 나와 8-9 실행기 N03 메모의 종료 코드가 빈칸이었다(독립 검증 지적, 판정과 무관). 시작 직후 `$p.Handle`을 한 번 읽도록 고쳤다. 로컬에서 8-9 실행기를 다시 돌려 N03 메모가 `2028ms, 유지 거래 8730ms exit 0`으로 나오고 판정 119건 모두 통과(종료 코드 0)를 확인했다. 실행 뒤 `stop`, 포트 54320~54329 닫힘을 확인했고 Docker Desktop은 켜 두었다. 같은 함수를 쓰는 8-8 `run.ps1`은 다시 돌리지 않았다.
+
 ## 5. 복원 순서 시험(결정 7 방식 (나))
 
 실행기 `8-9/8-9-restore.ps1`. 대상은 실제 마이그레이션 객체와 고정 시험 계정 R의 29·30·31·01 각 1행이다. 덤프는 `pg_dump -n api -n app -n private -n core`(소유자 포함, `postgres`)로 만들고, 빈 상태는 배포 역할이 우리 스키마 4개를 CASCADE로 지워 만든다. 대조 항목은 8-9-catalog.sql의 사실 121개와 01 행 수, 런타임 3건이다. 소유자·FK·인덱스·ACL(NULL은 기본값으로 펼치고 정렬)·정책·함수 정의 해시·트리거·행 수가 들어 있다.
@@ -235,7 +237,7 @@
 - (b) 그 역할들의 INHERIT 임시 TRUE
 - (c) auth 표 트리거 재설치와 정기 대조
 
-이 동안은 06:46 완화 범위가 `gym_deploy`에서 함수 소유자 3개 역할까지 넓어진다. 문서 반영은 9절 1번이다. 클라우드에서 문서 절차만 돌리는 시험은 하지 않았다. 남는 `postgres` 소유 정의자 함수를 클라우드에서 되돌릴 초기화 수단이 없기 때문이다(미입증).
+이 동안은 06:46 완화 범위가 `gym_deploy`에서 함수 소유자 3개 역할까지 넓어진다. (a)의 private CREATE 임시 부여도 06:46의 "소유자는 … 실제 사용하는 열·함수만 받는다"를 같은 동안 일시 완화한다. CREATE는 그 역할이 평소 쓰는 권한이 아니기 때문이다. 마이그레이션도 배포 거래 안에서 같은 임시 부여·회수를 한다(마이그레이션:363-364 부여, :426 회수). 문서 반영은 9절 1번이다. 클라우드에서 문서 절차만 돌리는 시험은 하지 않았다. 남는 `postgres` 소유 정의자 함수를 클라우드에서 되돌릴 초기화 수단이 없기 때문이다(미입증).
 
 ## 6. 개발 클라우드 적용과 노출 스키마(결정 A4)
 
@@ -267,7 +269,7 @@
 | 문서 복원 절차만으로는 함수 소유자·ACL을 잃음 | 차이(로컬 실측) | 5절 보완. 문서 반영(9절 1번) |
 | 덤프에 INHERIT 전환이 필요 없음(`pg_read_all_data`) | 차이(문서에 없는 사실) | 9절 2번 |
 | `postgres`는 INHERIT FALSE여도 `pg_read_all_data`로 우리 표를 모두 읽음 | 사실(로컬·클라우드) | 06:46의 "소유자 권한을 상속하지 않음"은 쓰기·소유자 권한에만 맞다. 9절 2번 |
-| 관리 API 계정 삭제가 FK로 막힐 때 응답은 `500 23503` | 사실 | 07의 Auth 삭제 재시도 처리에서 이 코드를 쓴다 |
+| 관리 API 계정 삭제가 FK로 막힐 때 응답은 `500 23503` | 사실 | 07의 Auth 삭제 재시도 처리에서 이 코드를 쓴다. 9절 13번 |
 | 클라우드 문서 절차만 복원 | 미입증 | 5절 끝 |
 | 정기 대조의 pg_cron 일정 | 미구현 | 예약 작업 구현 때 |
 | Auth 자체 세션 정리·비밀번호 찾기 경로의 미러, MFA 요소가 있는 계정의 래퍼 판정 | 미입증(8-8과 같음) | 시험 번호 MFA 등록이 꺼져 있음 |
@@ -277,16 +279,23 @@
 
 ## 9. 설계 문서에 반영할 점(이번에 고치지 않음)
 
-1. 06-security.md:55-60, local-setup.md:97-104: 복원 절차에 "배포 역할 외 함수 소유자 역할의 private CREATE 임시 부여·회수, 같은 역할 INHERIT 임시 TRUE, auth 표 트리거 재설치와 정기 대조(적용)"를 더하고, 완화 범위가 그 역할들까지 넓어짐을 적는다(5절).
-2. 06:46·local-setup.md:125: `postgres`는 `pg_read_all_data` 구성원이라 INHERIT FALSE여도 우리 표를 읽을 수 있음, INHERIT FALSE가 막는 것은 소유자·쓰기 권한이라는 점과 덤프에는 전환이 필요 없다는 점(5절).
-3. 04:21·04:716·732·747·06:123-125: 29~31 이름을 `private.auth_session_mirror`·`private.auth_admin_flag_mirror`·`private.accounts`로(3.1).
-4. 04:753·755·06:125: 31 FK는 ON DELETE CASCADE, 생성 경로 가입 소유자 INSERT·SELECT(정책 두 개, ON CONFLICT에 SELECT 권한·정책 필요), 삭제 경로는 FK 연쇄뿐(3.6).
-5. 04:738: 관리 표시 키 `gym_admin`, JSON `true`만 표시. AFTER INSERT에도 WHEN(3.7).
-6. 06:236·04:725·740: 정책 이름 확정과, 정책 하나라도 빠지면 오류 없이 0행이 된다는 위험(3.5).
-7. 05 2절·06: advisory 이름 공간 72001~72099, 계정 키 = UUID 앞 32비트(3.3).
-8. 06 배포 기준 2: `ALTER DEFAULT PRIVILEGES FOR ROLE`은 INHERIT가 필요해 `SET ROLE` 뒤 실행한다는 점과, `postgres` 전역 기본값을 두는 이유(3.4).
-9. 01-tech-stack.md:216: Windows PowerShell 5.1에서는 `cmd /c "… > 파일"`로 UTF-8로 저장한다. 공용 원본 경로 `supabase/types/database.types.ts`(4.1).
-10. 08-backend.md:53의 8-9 진행 표시는 고치지 않았다(설계 문서 수정 금지). 보고에 적는다.
+설계 문서는 이번에 고치지 않았다. 줄 번호는 커밋 `c67723d` 기준이다. "마이그레이션:N"은 `supabase/migrations/20261217035041_first_migration_role_base.sql`의 N번째 줄이다. 각 항목은 대상 문서:줄 / 현재 서술 / 실측·구현 결과 / 바꿀 방향 순서다.
+
+| 번호 | 대상 문서:줄 | 현재 서술 | 실측·구현 결과 | 바꿀 방향 |
+|---|---|---|---|---|
+| 1 | 06-security.md:55-60, local-setup.md:97-104 | 복원은 스키마·스키마 권한 선생성 → `postgres`의 배포 역할 구성원 INHERIT TRUE → 소유자 포함 덤프 복원 → 대조 → INHERIT FALSE. 완화 대상은 `gym_deploy` 하나로 서술 | 문서 절차만으로는 트리거 함수 5개가 `postgres` 소유로 남고 ACL을 잃는다(5절 `-DocOnly`, 로컬 실측). 보완 3가지를 더하면 로컬·클라우드 모두 원본과 같다(5절 R02~R07). 함수 소유자 역할이 private에 함수를 만들려면 CREATE가 필요하다(마이그레이션:363-364 임시 부여, :426 회수) | 복원 절차에 "배포 역할 외 함수 소유자 역할(`gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync`)의 private CREATE 임시 부여·회수, 같은 역할 INHERIT 임시 TRUE, auth 표 트리거 재설치와 정기 대조(적용)"를 더한다. 완화 범위가 그 역할들까지 넓어진다고 적는다(5절) |
+| 2 | 06-security.md:46, local-setup.md:125 | `postgres`도 배포 역할 구성원 INHERIT를 평소 FALSE로 두어 "권한 상속으로 다른 소유자가 되지 못하게" 한다 | `postgres`는 `pg_read_all_data` 구성원이라 INHERIT FALSE여도 우리 표를 모두 읽고, 덤프에 INHERIT 전환이 필요 없다(5절 D01, 8절) | INHERIT FALSE가 막는 것은 소유자·쓰기 권한이라는 점과 덤프에는 전환이 필요 없다는 점을 적는다 |
+| 3 | 04-table-specification.md:21·716·732·747, 06-security.md:123-125, 06-security.md:219-221 | 29~31은 비노출 스키마에 두고 이름은 8-9에서 확정(예시 `core.*`). 세션 미러 트리거 함수·관리 표시 미러 트리거 함수·auth 읽기 래퍼는 "이름 미정". 역할은 "배포 전용 역할"·"실행 소유자" 등 설명으로만 지칭 | 표: `private.auth_session_mirror`(마이그레이션:135)·`private.auth_admin_flag_mirror`(:144)·`private.accounts`(:193). 트리거 함수: `private.mirror_session_insert`·`mirror_session_delete`·`mirror_user_delete`(:372·378·384, 소유 `gym_session_mirror`), `private.mirror_admin_flag`(:399, 소유 `gym_admin_flag_mirror`), `private.sync_confirmed_phone`(:415, 소유 `gym_phone_sync`). auth 트리거 `gym_session_mirror_insert/delete`·`gym_user_mirror_delete`·`gym_admin_flag_insert/update`·`gym_sync_confirmed_phone`(:434-446). 래퍼 `private.auth_phone_confirmed`·`auth_has_other_login`·`auth_has_mfa_factor`·`auth_session_amr_within`·`auth_confirmed_phone`(:215-251, 3.2). 역할 `gym_deploy`·`gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync`·`gym_signup`·`gym_incomplete_cleanup`(:12-20 이름 표, :36-44 생성) | 04·06의 "8-9에서 확정"·"예시"·"이름 미정"을 위 이름으로 바꾸고, 06 함수 표(219-221)와 배포 기준에 `gym_*` 역할 이름과 각 역할이 소유하는 함수를 적는다(3.1·3.2) |
+| 4 | 04-table-specification.md:753·755, 06-security.md:125 | 31의 auth.users FK 삭제 동작과 행 생성·삭제 경로·권한·정책은 8-9에서 확정 | FK ON DELETE CASCADE(마이그레이션:197). 생성 경로는 가입 소유자 `gym_signup`의 `INSERT`·`SELECT(auth_user_id)`와 정책 `accounts_signup_insert/select`(:206-208, ON CONFLICT에 SELECT 권한·정책 필요, T09·T10). 삭제 경로는 FK 연쇄뿐(P16) | 확정값으로 바꾼다(3.6) |
+| 5 | 04-table-specification.md:738 | 관리 표시 키 하나를 비교하는 `WHEN` 조건 AFTER UPDATE. "관리 표시 키 이름·값 형식은 8-9에서 확정한다" | 키 `gym_admin`, JSON `true`만 표시(마이그레이션:402·441·444, T04·A11·A12). AFTER INSERT에도 WHEN(:441) | 키 이름·값 형식과 INSERT 트리거의 WHEN을 적는다(3.7) |
+| 6 | 06-security.md:236, 04-table-specification.md:725·740 | 미러 실행 소유자의 최소 권한·정책 종류는 정했고 "정책 이름·세부 SQL은 8-9에서 확정하고 실측한다" | 정책 이름 `session_mirror_writer_*`·`admin_flag_writer_*`·`admin_flag_session_cleanup_*`·`members_phone_sync_*`(마이그레이션:161-179·334-336). SELECT 정책이나 DELETE 정책 하나라도 빠지면 오류 없이 0행(M01~M14) | 정책 이름을 적고 "정책 하나라도 빠지면 오류 없이 0행" 위험과 회귀 시험(M03·M04·M08·M09·M12)을 적는다(3.5) |
+| 7 | 05-database-functions.md:75(2절), 06-security.md:236 | 05:75: "계정 잠금은 별도 이름 공간으로 키 다음에 잡는다"뿐이고 이름 공간 값·키 계산 규약은 없음. 06:236: 번호 동기화 실행 소유자에게 "private·app USAGE, private.sync_member_phone의 정확한 서명 EXECUTE, 01의 auth_user_id·phone SELECT와 phone UPDATE**만** 준다" | 이름 공간 72001~72099, `account`=72001, 계정 키 = UUID 앞 32비트(마이그레이션:101-130, 3.3). `sync_member_phone`(INVOKER, :342)이 부르는 `lock_account`·`lock_namespace`·`account_lock_key`도 INVOKER라서 호출자에게 EXECUTE가 필요해, `gym_phone_sync`·`gym_signup`에 이 세 함수 EXECUTE를 더 줬다(:360-361) | 05·06에 이름 공간·키 규약을 적는다. 06:236의 "만 준다" 목록에 잠금 함수 세 개 EXECUTE를 더하고, 이유(INVOKER 연쇄)와 `gym_signup`(complete_signup의 계정 잠금용, 작업 3)에도 같은 EXECUTE를 준다는 점을 적는다 |
+| 8 | 06-security.md:45(배포 기준 2) | 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수 | `ALTER DEFAULT PRIVILEGES FOR ROLE`은 INHERIT가 필요해 `postgres`(INHERIT FALSE)가 직접 실행하면 42501, 역할마다 `SET ROLE` 뒤 실행(마이그레이션:59-64). `postgres` 전역값은 결정 5로 두고 `postgres` 소유 함수는 함수마다 회수(3.4) | 실행 방법과 `postgres` 전역 기본값을 두는 이유를 적는다(3.4) |
+| 9 | 01-tech-stack.md:216 | `supabase.cmd gen types typescript > <출력 경로>` | Windows PowerShell 5.1의 `>`는 UTF-16으로 저장된다. `cmd /c "… > 파일"`로 UTF-8 저장, 공용 원본 경로 `supabase/types/database.types.ts`(4.1) | PowerShell 5.1 저장 방법과 공용 원본 경로를 적는다 |
+| 10 | plan/stages/08-backend.md:53 | 8-9 항목 목록(진행 표시 없음) | 8-9 작업은 이 기록대로 진행됐다 | 진행 표시는 고치지 않았다(설계 문서 수정 금지). 오케스트레이터 판정 뒤 반영한다 |
+| 11 | auth-constraint-design.md:24·33·34, local-setup.md:83·97, 01-tech-stack.md:601, 04-table-specification.md:825 | 예정 문구가 남아 있다. auth:24 "켜고 끄는 순서는 8-9에서 시험한다", auth:33 "8-9에서 api 스키마를 만든 직후 노출 스키마를 api만으로 바꾼다", auth:34 "8-9 마이그레이션의 기본 권한 회수 SQL을 로컬과 클라우드에서 실행해 결과를 대조한다", local-setup:83 "8-9에서 api 스키마를 만든 직후 대시보드 설정을 api만으로 바꾼다", local-setup:97 "8-9에서 … 시험한 뒤 확정한다", 01:601 "켜고 끄는 순서는 8-9에서 시험", "8-9에서 api 생성 직후 api만으로 변경", "8-9의 회수 SQL을 양쪽에서 대조", 04:825 "클라우드 노출 스키마 변경과 기본 권한 회수 대조, 31의 행 생성·삭제 경로와 FK 삭제 동작, 복원 순서는 8-9에서 … 확인한다" | 복원 순서 시험(5절, 보완 3가지 필요), 클라우드 노출 `api`만 변경(6절, 406 PGRST106), 기본 권한 회수 대조(7절, 같음 118·다름 3은 결정 5의 기존 차이), 31 생성·삭제 경로와 CASCADE(3.6) 모두 실행했다 | 예정 문구를 결과 서술과 이 기록 링크로 바꾼다. 복원 순서는 1번 보완과 함께, 클라우드 노출 스키마는 "적용됨(2026-12-17)"으로, local-setup:83 표의 클라우드 칸은 `api`로 바꾼다 |
+| 12 | 06-security.md:46·60 | 06:46 "권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다", 예외는 복원 작업 동안의 INHERIT 완화뿐. 06:60 "구성원의 SET 옵션은 이 결정에서 정하지 않았다" | `postgres`는 6개 `gym_*` 역할의 구성원 INHERIT FALSE·**SET TRUE**(마이그레이션:52-53). 마이그레이션이 `SET ROLE`로 소유자를 정해 스키마·표·함수를 만들고(:75·371·397·413) 역할별 기본 권한을 바꾸는(:59-64) 데 필요하다. SET FALSE면 `SET ROLE`이 거절되어 이 방식의 배포가 불가능하다(PostgreSQL 구성원 SET 옵션 정의, 시험은 하지 않음). `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다 | 06:60의 "정하지 않았다"를 "SET TRUE로 정함(배포 때 `SET ROLE`로 소유자 생성)"으로 바꾼다. 06:46에 `postgres`(배포 실행 주체이자 래퍼·31 소유자)는 SET ROLE로 배포·함수 소유자가 될 수 있다는 **상시 예외**를 적는다. 06:46의 "예외는 복원 동안의 일시 완화뿐"과 맞지 않으므로 오케스트레이터 판정이 필요하다. 대안(평소 SET FALSE, 배포 때만 TRUE)은 시험하지 않았다 |
+| 13 | 07-api-specification.md:354(S5 Auth 삭제), 07-api-specification.md:494(T17) | S5는 Auth 관리 삭제 "성공·이미 없음은 완료, 실패는 지연 재시도". FK에 막힌 실패의 응답 형태는 적지 않음 | 01이 31을 참조하는 계정의 관리 API 삭제는 `500`, 오류 코드 `23503`이고 계정·31·01은 그대로다(F02·F03, 로컬·클라우드, 8절) | S5의 실패 분기에 "`500 23503`은 01·04가 아직 참조함(정리 순서 문제)이므로 단순 지연 재시도가 아니라 정리 상태 재확인 뒤 재시도"를 적고, T17에 이 응답을 시험 항목으로 더한다 |
 
 ## 10. 정리
 

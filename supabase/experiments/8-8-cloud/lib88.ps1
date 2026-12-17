@@ -91,6 +91,9 @@ function Start-Gt88PsqlBg {
         Set-Gt88PgEnv $T $AppName
         $p = Start-Process -FilePath docker -ArgumentList (Get-Gt88DockerArgs $File $Vars) -NoNewWindow -PassThru `
             -RedirectStandardOutput $out -RedirectStandardError $err
+        # PowerShell 5.1: -Wait 없는 Start-Process 는 프로세스 핸들을 열어 두지 않아 끝난 뒤 ExitCode 가 비어 나온다.
+        # 시작 직후 Handle 을 한 번 읽어 핸들을 붙잡아 두면 Wait-Gt88Bg 에서 종료 코드를 받을 수 있다.
+        $null = $p.Handle
     } finally { Clear-Gt88PgEnv }
     [pscustomobject]@{ Proc = $p; Out = $out; Err = $err; Sw = [Diagnostics.Stopwatch]::StartNew() }
 }
