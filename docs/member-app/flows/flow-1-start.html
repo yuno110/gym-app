@@ -385,7 +385,7 @@ const FLOW = {
       api: "미완료 AUTH-03·08·10 (startup-api-matrix.md:21) 02() → false · 가입 미완료 안내, 임시 종료 후 가입 W", cases: ["T01", "T28"],
       refs: ["screen-flows.md:100 일반 A3 또는 복원 A5의 false → 미완료 안내 → 이번 S 종료 확인 → 가입 1", "01-tech-stack.md:402·404 \"가입을 마치지 않았어요\", E1 → E3 → E4"],
       note: "03 직행·09·32 금지. 종료(E4 부재 확인)까지 다음 화면으로 가지 않는다.",
-      render: function () { return { title: "가입을 마치지 않았어요", body: '<p>' + T("회원가입을 약관 동의부터 다시 진행해 주세요.") + '</p>' + refreshing("이번 세션 종료 확인 중"), foot: btn(T("회원가입 처음부터"), { disabled: T("세션 종료를 확인한 뒤 이동할 수 있어요") }) }; } },
+      render: function () { return { title: "가입을 마치지 않았어요", body: '<p>' + T("회원가입을 약관 동의부터 다시 진행해 주세요.") + '</p>' + refreshing(T("이번 세션 종료 확인 중")), foot: btn(T("회원가입 처음부터"), { disabled: T("세션 종료를 확인한 뒤 이동할 수 있어요") }) }; } },
     { id: "incomplete-ready", group: "세션 복구", name: "미완료 · 종료 확인 후 가입 처음",
       api: "E4 absent=true 확인 뒤 가입 W (startup-api-matrix.md:21)", cases: ["T01"],
       refs: ["screen-flows.md:81-82 이번 세션 종료 확인 후 가입 처음", "startup-api-matrix.md:21"],
@@ -407,7 +407,7 @@ const FLOW = {
       api: "교체·종료 AUTH-10·SET-15 (startup-api-matrix.md:23) A5와 서버 귀속 비교 또는 E4 → absent=false · 남은 대상 S만 종료 재개", cases: ["T28"],
       refs: ["screen-flows.md:169 앱 복귀는 미결 복구가 우선", "startup-api-matrix.md:23"],
       note: "새 S 종료·다음 인증·32·34 금지. 취소·재시작도 기존 절차가 우선이다.",
-      render: function () { return { title: T("이전 로그인 정리 중"), body: loading("이번 세션 종료 확인 중") + '<p class="muted">' + T("끝나면 로그인 화면으로 이동해요.") + '</p>' }; } }
+      render: function () { return { title: T("이전 로그인 정리 중"), body: loading(T("이번 세션 종료 확인 중")) + '<p class="muted">' + T("끝나면 로그인 화면으로 이동해요.") + '</p>' }; } }
   ]
 };
 

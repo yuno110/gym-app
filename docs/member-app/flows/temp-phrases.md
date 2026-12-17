@@ -4,14 +4,18 @@
 
 문서(screen-flows.md·startup-api-matrix.md·01-tech-stack.md·02-requirements.md·design-system.md)에 문구가 없어 시안에서 정한 글이다. 시안 화면에서는 점선 밑줄로 표시하며(조작판 "임시 문구에 점선 밑줄"), 각 상태의 조작판에도 목록이 나온다. 문구 확정은 문구 결정 때 한다. 아래는 모든 상태를 라이트·기본 글자로 렌더링해 모은 목록이다.
 
-- 화면에 보이지 않는 글(입력칸 안내문 "센터 이름으로 찾기", 목록 낭독 이름 "검색 결과")도 임시 문구다. 속성 값이라 밑줄로 표시하지 못했다.
-- 가상 정보(가상센터·시험로 1·010-0000-0001·하늘·2000-05-06 등)는 startup-api-matrix.md의 시험 자료이고, 한빛센터는 screen-flows.md 333줄의 비교용 가상 이름이다. "주소 예시"와 검색어 "요가", 2013-03-02는 시안에서 정한 값이다.
+- 원문 다섯 문서에 글자 그대로 있는 글만 표시 없이 썼다. 그 밖의 보이는 글은 모두 점선 밑줄로 표시해 아래 표에 모았다. 대조 방법과 결과는 [검토 기록 4절](README.md#4-자체-점검-결과)의 "문구 원문 대조"에 있다.
+- 원문에 비슷한 글이 있으나 글자를 바꿔 쓴 임시 문구의 근거는 [원문과 다르게 쓴 글](#원문과-다르게-쓴-글)에, 속성 값이나 낭독 전용이라 밑줄을 달 수 없는 글은 [밑줄로 표시하지 못하는 글](#밑줄로-표시하지-못하는-글)에 따로 모았다.
+- 가상 정보(가상센터·시험로 1·문의 예시·09:00~18:00·하늘·2000-05-06 등)는 startup-api-matrix.md의 시험 자료다. 010-0000-0001은 같은 문서 86줄 시험 번호 821000000001을 국내 표기로 쓴 것이고, 버전 9·10은 85줄과 17줄, 인증번호 123456은 02-requirements.md 171줄의 고정 인증번호다. 한빛센터는 screen-flows.md 333줄의 비교용 가상 이름으로, 흐름 4 검색 목록(`search`·`done`·`done-refresh-fail`)의 이름순 예시와 흐름 5 센터 전환에 썼다. "주소 예시"(한빛센터 주소)와 검색어 "요가", 생년월일 2013-03-02, 오입력 예 123465, 남은 시간 0:42·0:00은 시안에서 정한 값이다. 숫자·기호만인 값은 문구가 아니라 표에 넣지 않았다.
+
+## 화면에 보이는 임시 문구
 
 | 임시 문구 | 쓰인 상태 |
 |---|---|
 | "gym-app"에서 알림을 보내도록 허용할까요? | `flow-6-alerts#perm-os` |
 | + 센터 추가 | `flow-5-home#menu-one` `flow-5-home#menu` |
 | 010-0000-0001로 보낸 인증번호 6자리를 입력해 주세요. | `flow-2-signup#otp` `flow-2-signup#otp-wrong` `flow-2-signup#otp-expired` `flow-2-signup#otp-verifying` `flow-2-signup#reauth` `flow-3-reset#otp` `flow-3-reset#otp-expired` `flow-3-reset#otp-verifying` |
+| 1월 10일 10:00 | `flow-6-alerts#inbox` `flow-6-alerts#inbox-read-busy` `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` `flow-6-alerts#inbox-center` |
 | 30초 뒤 다시 시도할 수 있어요 | `flow-1-start#login-429` |
 | 30초 뒤 다시 시도할 수 있어요. | `flow-1-start#login-429` |
 | 42초 뒤 다시 받을 수 있어요 | `flow-2-signup#otp` `flow-2-signup#otp-wrong` `flow-2-signup#otp-verifying` `flow-3-reset#otp` `flow-3-reset#otp-verifying` |
@@ -121,6 +125,7 @@
 | 이 신청의 결과를 확인할 수 없어요 | `flow-4-center#access-denied` |
 | 이 폰의 로그인이 끝났어요. | `flow-1-start#session-gone` |
 | 이미 등록된 센터예요 | `flow-4-center#detail-active` |
+| 이번 세션 종료 확인 중 | `flow-1-start#incomplete` `flow-1-start#ending-resume` `flow-2-signup#already-member` `flow-2-signup#restart` `flow-2-signup#admin-denied` `flow-3-reset#verify-incomplete` `flow-3-reset#lost` |
 | 이용하려면 아래 약관에 동의해 주세요. | `flow-2-signup#terms` `flow-2-signup#terms-all` `flow-2-signup#terms-error` `flow-2-signup#terms-mismatch` `flow-2-signup#terms-changed` |
 | 이전 단계 | `flow-2-signup#info` `flow-2-signup#info-filled` |
 | 이전 로그인 정리 중 | `flow-1-start#ending-resume` |
@@ -131,7 +136,6 @@
 | 인증한 지 10분이 지나 가입을 마칠 수 없어요. | `flow-2-signup#reauth` |
 | 인터넷에 연결되어 있지 않아요 | `flow-1-start#login-offline` `flow-4-center#offline` |
 | 읽음 | `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` |
-| 읽지 않은 알림이 없어요 | `flow-6-alerts#inbox-read-busy` `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` |
 | 읽지 않음 | `flow-5-home#menu` `flow-6-alerts#inbox` `flow-6-alerts#inbox-center` |
 | 입력한 정보를 지우고 약관 동의부터 다시 진행해요. | `flow-2-signup#restart` `flow-2-signup#restart-ready` |
 | 잠시 뒤 다시 확인해요. | `flow-4-center#checking` |
@@ -158,4 +162,37 @@
 | 휴대폰 번호와 비밀번호를 입력해 주세요 | `flow-1-start#login` `flow-1-start#session-gone` |
 | OS 권한 창(모의) | `flow-6-alerts#perm-os` |
 
-합계 148개.
+합계 149개.
+
+## 원문과 다르게 쓴 글
+
+원문에 가까운 글이 있으나 화면 표시상 그대로 쓰지 못해 바꾼 글이다. 위 표에도 들어 있다. 줄 번호는 기준 커밋 fdfbf73의 문서다.
+
+| 임시 문구 | 원문 위치 | 차이 |
+|---|---|---|
+| 이번 세션 종료 확인 중 | screen-flows.md 79·81·87줄 "이번 세션 종료 확인 후 로그인"·"… 후 가입 처음"·"… 후 찾기" | 원문은 종료 확인 뒤의 이동을 적는다. 화면은 확인을 기다리는 동안의 진행 표시라 "후 …"를 "중"으로 바꿨다 |
+| 1월 10일 10:00 | startup-api-matrix.md 115줄 알림 `created_at` "2027-01-10T01:00:00Z" | 원문은 UTC 시각 값이다. 한국 시각으로 바꾼 표시 형식은 문서에 없다 |
+
+## 밑줄로 표시하지 못하는 글
+
+속성 값이거나 낭독기에만 읽혀 점선 밑줄을 달 수 없는 글 중 원문 다섯 문서에 글자 그대로 없는 것 전부다. 모두 임시 문구로 본다. "읽지 않은 알림이 없어요"는 모두 읽음 버튼이 비활성일 때 사유를 낭독으로만 알리는 글이다. 시안에서 T()로 감쌌지만 화면에 보이지 않아 이 절에 둔다.
+
+| 글 | 종류 | 쓰인 상태 |
+|---|---|---|
+| 개인정보 수집 동의 원문 보기 | 낭독 이름(aria-label) | `flow-2-signup#terms` `flow-2-signup#terms-all` `flow-2-signup#terms-error` `flow-2-signup#terms-mismatch` `flow-2-signup#terms-changed` |
+| 비밀번호 조건 | 낭독 이름(aria-label) | `flow-2-signup#info` `flow-2-signup#info-filled` `flow-2-signup#info-errors` `flow-2-signup#info-checking` `flow-2-signup#info-registered` `flow-3-reset#new-password` `flow-3-reset#pw-busy` `flow-3-reset#same-password` |
+| 센터 선택, 현재 가상센터 | 낭독 이름(aria-label) | `flow-5-home#first-home-loading` `flow-5-home#first-home` `flow-5-home#pass-error` `flow-5-home#menu-one` `flow-5-home#home-two` `flow-5-home#menu` |
+| 센터 선택, 현재 한빛센터 | 낭독 이름(aria-label) | `flow-5-home#switching` `flow-5-home#switched` `flow-5-home#access-lost` |
+| 이용약관 원문 보기 | 낭독 이름(aria-label) | `flow-2-signup#terms` `flow-2-signup#terms-all` `flow-2-signup#terms-error` `flow-2-signup#terms-mismatch` `flow-2-signup#terms-changed` |
+| 정보 제공 동의 원문 보기 | 낭독 이름(aria-label) | `flow-4-center#consent` `flow-4-center#consent-checked` `flow-4-center#consent-error` `flow-4-center#submitting` `flow-4-center#terms-changed` |
+| 경고: | 낭독 전용 글(화면에 안 보임) | `flow-1-start#update-block` `flow-1-start#login-fail` `flow-1-start#login-offline` `flow-1-start#session-hold` `flow-2-signup#terms-error` `flow-2-signup#terms-mismatch` `flow-2-signup#terms-changed` `flow-2-signup#reauth` `flow-2-signup#hold` `flow-3-reset#phone-error` `flow-4-center#offline` `flow-4-center#consent-error` `flow-4-center#unknown` `flow-4-center#access-denied` `flow-4-center#terms-changed` `flow-4-center#done-refresh-fail` `flow-5-home#access-lost` |
+| 미충족 | 낭독 전용 글(화면에 안 보임) | `flow-2-signup#info` `flow-2-signup#info-errors` |
+| 안내: | 낭독 전용 글(화면에 안 보임) | `flow-1-start#update-suggest` `flow-1-start#login-429` `flow-1-start#session-gone` `flow-2-signup#info-registered` `flow-3-reset#not-member` `flow-4-center#detail-rejected` `flow-4-center#detail-gone` `flow-4-center#processing` `flow-4-center#checking` `flow-4-center#checking-busy` `flow-4-center#state-changed` `flow-6-alerts#inbox-not-active` |
+| 완료: | 낭독 전용 글(화면에 안 보임) | `flow-2-signup#done` `flow-3-reset#reset-done` |
+| 읽지 않은 알림이 없어요 | 낭독 전용 글(화면에 안 보임) | `flow-6-alerts#inbox-read-busy` `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` |
+| 000000 | 입력칸 안내문(placeholder, 빈 칸에서 보임) | `flow-2-signup#otp` `flow-2-signup#otp-wrong` `flow-2-signup#otp-expired` `flow-2-signup#otp-verifying` `flow-2-signup#reauth` `flow-3-reset#otp` `flow-3-reset#otp-expired` `flow-3-reset#otp-verifying` |
+| 010-0000-0000 | 입력칸 안내문(placeholder, 빈 칸에서 보임) | `flow-1-start#login` `flow-1-start#login-filled` `flow-1-start#login-busy` `flow-1-start#login-fail` `flow-1-start#login-offline` `flow-1-start#login-429` `flow-1-start#session-gone` `flow-2-signup#info` `flow-2-signup#info-filled` `flow-2-signup#info-errors` `flow-2-signup#info-checking` `flow-2-signup#info-registered` `flow-3-reset#phone` `flow-3-reset#phone-checking` `flow-3-reset#not-member` `flow-3-reset#phone-error` |
+| 센터 이름으로 찾기 | 입력칸 안내문(placeholder, 빈 칸에서 보임) | `flow-4-center#search-loading` `flow-4-center#search` `flow-4-center#search-query` `flow-4-center#search-empty` `flow-4-center#search-all-empty` `flow-4-center#search-error` `flow-4-center#detail-gone` `flow-4-center#done` `flow-4-center#done-refresh-fail` |
+| YYYY-MM-DD | 입력칸 안내문(placeholder, 빈 칸에서 보임) | `flow-2-signup#info` `flow-2-signup#info-filled` `flow-2-signup#info-errors` `flow-2-signup#info-checking` `flow-2-signup#info-registered` |
+
+합계 15개.

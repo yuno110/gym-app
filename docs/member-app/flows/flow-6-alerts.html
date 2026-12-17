@@ -316,8 +316,8 @@ function inboxItem(o) {
   o = o || {};
   const mark = o.read ? '<span class="read-mark">' + T("읽음") + '</span>' : '<span class="unread-mark">' + T("읽지 않음") + '</span>';
   return '<ul class="list" aria-label="알림 내역">' + (o.busy
-    ? '<li><button type="button" class="item" aria-disabled="true" aria-busy="true"><span class="grow"><span class="bold">등록 승인</span><br>가상센터 등록이 승인됐어요.<br><span class="muted num">1월 10일 10:00</span></span><span class="spin" aria-hidden="true"></span><span class="sr">처리 중</span></button></li>'
-    : '<li><button type="button" class="item"' + (o.go ? ' data-go="' + o.go + '"' : "") + '><span class="grow"><span class="bold">등록 승인</span><br>가상센터 등록이 승인됐어요.<br><span class="muted num">1월 10일 10:00</span><br>' + mark + '</span>' + ICON.right + '</button></li>') + '</ul>';
+    ? '<li><button type="button" class="item" aria-disabled="true" aria-busy="true"><span class="grow"><span class="bold">등록 승인</span><br>가상센터 등록이 승인됐어요.<br><span class="muted num">' + T("1월 10일 10:00") + '</span></span><span class="spin" aria-hidden="true"></span><span class="sr">처리 중</span></button></li>'
+    : '<li><button type="button" class="item"' + (o.go ? ' data-go="' + o.go + '"' : "") + '><span class="grow"><span class="bold">등록 승인</span><br>가상센터 등록이 승인됐어요.<br><span class="muted num">' + T("1월 10일 10:00") + '</span><br>' + mark + '</span>' + ICON.right + '</button></li>') + '</ul>';
 }
 const CLOSE_NONE = { label: "닫기", href: "flow-4-center.html?s=none" };
 const CLOSE_HOME = { label: "닫기", href: "flow-5-home.html?s=first-home" };
