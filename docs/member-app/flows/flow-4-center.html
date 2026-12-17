@@ -477,7 +477,7 @@ const FLOW = {
       api: "결과 확인 CTR-05·APP-05 (startup-api-matrix.md:62) X7 또는 X8 → PENDING · 결과 확인 중·같은 조회를 간격 늘려 반복", cases: ["T19"],
       refs: ["screen-flows.md:155 06 미결에는 \"신청 결과 확인 중\"과 결과 확인만, 닫아도 잠금 유지", "screen-flows.md:178 수동 결과 확인도 진행 중 조회와 겹치지 않게"],
       note: "06 재탭·자동 중복 제출·새 Q 추정 금지. 이탈 후에도 이 단계에서 재개.",
-      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "신청 결과 확인 중", "잠시 뒤 자동으로 다시 확인해요.")), foot: btn("결과 확인", { go: "checking-busy" }) }; } },
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "신청 결과 확인 중", "잠시 뒤에 자동으로 다시 확인해요.")), foot: btn("결과 확인", { go: "checking-busy" }) }; } },
     { id: "checking-busy", group: "신청 결과", name: "결과 확인 조회 진행 중(겹침 막음)",
       api: "X8(request_join,R2,C,{termId:T3}) 진행 중 (startup-api-matrix.md:62·101)", cases: ["T19"],
       refs: ["screen-flows.md:178"],

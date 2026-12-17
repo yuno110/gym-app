@@ -26,17 +26,17 @@
 | [K03](../copy.md#k03) | 연결되면 다시 시도해 주세요. | `1#login-offline` `4#offline` |
 | [K03](../copy.md#k03) | 연결되면 로그인할 수 있어요 | `1#login-offline` |
 | [K03](../copy.md#k03) | 연결되면 취소할 수 있어요 | `4#offline` |
-| [K04](../copy.md#k04) | 잠시 기다려 주세요 | `1#login-429` |
+| [K04](../copy.md#k04) | 잠시 로그인할 수 없어요 | `1#login-429` |
 | [K04](../copy.md#k04) | 요청이 많아 30초 뒤에 다시 시도할 수 있어요. | `1#login-429` |
-| [K04](../copy.md#k04) | 30초 뒤 로그인할 수 있어요 | `1#login-429` |
+| [K04](../copy.md#k04) | 30초 뒤에 로그인할 수 있어요 | `1#login-429` |
 | [K05](../copy.md#k05) | 이 폰의 로그인을 정리하는 중 | `1#incomplete` `1#ending-resume` `2#already-member` `2#restart` `2#admin-denied` `3#verify-incomplete` `3#lost` |
 | [K05](../copy.md#k05) | 로그인 정리가 끝나면 이동할 수 있어요 | `1#incomplete` `2#already-member` `2#restart` `2#admin-denied` `3#verify-incomplete` `3#lost` |
 | [K06](../copy.md#k06) | 신청이 처리됐는지 아직 알 수 없어요. 다시 신청하지 말고 결과 확인을 눌러 주세요. | `4#unknown` |
 | [K07](../copy.md#k07) | 새 인증번호를 받아 주세요 | `2#otp-expired` `2#reauth` `3#otp-expired` |
-| [K07](../copy.md#k07) | 문자 인증을 다시 해 주세요 | `2#reauth` |
-| [K07](../copy.md#k07) | 인증한 지 10분이 지나 가입을 마칠 수 없어요. 새 인증번호를 받아 주세요. | `2#reauth` |
-| [K09](../copy.md#k09) | 비밀번호 찾기를 다시 해 주세요 | `3#lost` `3#lost-ready` |
-| [K09](../copy.md#k09) | 비밀번호가 바뀌었는지 확인하지 못했어요. 안전을 위해 이 폰의 로그인을 정리한 뒤 처음부터 다시 찾아요. | `3#lost` `3#lost-ready` |
+| [K07](../copy.md#k07) | 인증한 지 10분이 지났어요 | `2#reauth` |
+| [K07](../copy.md#k07) | 가입을 마치려면 새 인증번호를 받아 주세요. | `2#reauth` |
+| [K09](../copy.md#k09) | 비밀번호 변경을 확인하지 못했어요 | `3#lost` `3#lost-ready` |
+| [K09](../copy.md#k09) | 안전을 위해 이 폰의 로그인을 정리한 뒤 비밀번호 찾기를 처음부터 다시 해요. | `3#lost` `3#lost-ready` |
 | [K10](../copy.md#k10) | 약관이 바뀌었어요 | `2#terms-mismatch` `2#terms-changed` `4#terms-changed` |
 | [K10](../copy.md#k10) | 바뀐 약관을 확인하고 다시 동의해 주세요. | `2#terms-mismatch` `2#terms-changed` `4#terms-changed` |
 | [K11](../copy.md#k11) | 가상센터 신청을 취소할까요? | `4#cancel-dialog` |

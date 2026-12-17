@@ -406,11 +406,11 @@ const FLOW = {
       api: "찾기 유실 AUTH-09·10 (startup-api-matrix.md:46) A5→02 → true · 회원 종료·E4 확인 후 찾기 01부터 문자 재인증", cases: ["T01"],
       refs: ["screen-flows.md:87-88 찾기 true 결과 불명 → 이번 세션 종료 확인 후 찾기", "screen-flows.md:106 02 true여도 A4 반복·09·32를 막는다"],
       note: "A4 자동 반복·09·32 금지. 뒤로도 미결 유지.",
-      render: function () { return { title: K("K09", "비밀번호 찾기를 다시 해 주세요"), body: '<p>' + K("K09", "비밀번호가 바뀌었는지 확인하지 못했어요. 안전을 위해 이 폰의 로그인을 정리한 뒤 처음부터 다시 찾아요.") + '</p>' + refreshing(K("K05", "이 폰의 로그인을 정리하는 중")), foot: btn("처음부터 다시 찾기", { disabled: K("K05", "로그인 정리가 끝나면 이동할 수 있어요") }) }; } },
+      render: function () { return { title: K("K09", "비밀번호 변경을 확인하지 못했어요"), body: '<p>' + K("K09", "안전을 위해 이 폰의 로그인을 정리한 뒤 비밀번호 찾기를 처음부터 다시 해요.") + '</p>' + refreshing(K("K05", "이 폰의 로그인을 정리하는 중")), foot: btn("처음부터 다시 찾기", { disabled: K("K05", "로그인 정리가 끝나면 이동할 수 있어요") }) }; } },
     { id: "lost-ready", group: "찾기 유실", name: "종료 확인 후 찾기 처음",
       api: "E4 확인 후 찾기 01 (startup-api-matrix.md:46)", cases: ["T01"],
       refs: ["screen-flows.md:106 이번 회원 S 종료를 끝내고 01부터 다시 찾는다"],
-      render: function () { return { title: K("K09", "비밀번호 찾기를 다시 해 주세요"), body: '<p>' + K("K09", "비밀번호가 바뀌었는지 확인하지 못했어요. 안전을 위해 이 폰의 로그인을 정리한 뒤 처음부터 다시 찾아요.") + '</p>', foot: btn("처음부터 다시 찾기", { go: "phone" }) }; } }
+      render: function () { return { title: K("K09", "비밀번호 변경을 확인하지 못했어요"), body: '<p>' + K("K09", "안전을 위해 이 폰의 로그인을 정리한 뒤 비밀번호 찾기를 처음부터 다시 해요.") + '</p>', foot: btn("처음부터 다시 찾기", { go: "phone" }) }; } }
   ]
 };
 
