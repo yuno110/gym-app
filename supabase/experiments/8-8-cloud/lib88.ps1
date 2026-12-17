@@ -102,6 +102,23 @@ function Wait-Gt88Bg {
     $r
 }
 
+# pg_dump(같은 이미지). 결과 파일은 $OutDir 에 쓴다(그 폴더만 쓰기 가능하게 붙임). 비밀번호는 -e 이름만 넘긴다.
+# 오류 출력은 접속 주소가 섞일 수 있으므로 호출자가 화면에 그대로 내지 않는다(종료 코드와 SQLSTATE 만 쓴다).
+function Invoke-Gt88PgDump {
+    param([Parameter(Mandatory)] $T, [Parameter(Mandatory)] [string]$OutDir, [Parameter(Mandatory)] [string]$OutName, [string[]]$DumpArgs = @())
+    if ($OutName -notmatch '^[0-9A-Za-z_.-]+$') { throw "덤프 파일 이름 형식 오류: $OutName" }
+    foreach ($x in $DumpArgs) { if ($x -notmatch '^[0-9A-Za-z_.=-]+$') { throw "pg_dump 인자 형식 오류: $x" } }
+    $out = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName()
+    $a = @('run', '--rm', '--add-host=host.docker.internal:host-gateway',
+           '-e', 'PGHOST', '-e', 'PGPORT', '-e', 'PGUSER', '-e', 'PGPASSWORD', '-e', 'PGDATABASE', '-e', 'PGSSLMODE', '-e', 'PGAPPNAME',
+           '-v', "${OutDir}:/out", '--entrypoint', 'pg_dump', $script:Gt88PsqlImage) + $DumpArgs + @('-f', "/out/$OutName")
+    try {
+        Set-Gt88PgEnv $T 'gt88_dump'
+        $p = Start-Process -FilePath docker -ArgumentList $a -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+        [pscustomobject]@{ ExitCode = $p.ExitCode; Err = @(Get-Content -Encoding UTF8 -LiteralPath $err) }
+    } finally { Clear-Gt88PgEnv; Remove-Item -LiteralPath $out, $err -ErrorAction SilentlyContinue }
+}
+
 # 관리 조회 한 문장(postgres). 결과는 -At 형식 줄 배열. 값 삽입은 호출자가 형식을 검증한 값만 쓴다.
 function Invoke-Gt88Query {
     param([Parameter(Mandatory)] $T, [Parameter(Mandatory)] [string]$Sql)

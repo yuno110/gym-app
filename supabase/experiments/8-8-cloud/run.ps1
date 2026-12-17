@@ -5,9 +5,11 @@
 #   로컬: 이 작업 공간의 로컬 스택을 띄운 뒤(키는 supabase status 에서 메모리로만 읽음)
 #     powershell -ExecutionPolicy Bypass -File supabase\experiments\8-8-cloud\run.ps1 -Target local
 # 순서: 정리 → 카탈로그 → (트리거 없이) 기준 로그인 지연 → 준비·정적 확인(트리거 설치·초기 적재 포함)
-#       → 세션 미러 → 관리 표시 미러 → 번호 동기화·잠금 대기 → 계정 삭제·R-FK 런타임 → 사용자 경로 번호 변경 → 정리
+#       → 세션 미러 → 관리 표시 미러 → 번호 동기화·잠금 대기 → 계정 삭제·R-FK 런타임 → 사용자 경로 번호 변경
+#       → 문자 재요청 간격 → 정리
 # 출력: PASS/FAIL 판정과 지연 시간(ms). 키·토큰·암호·번호·OTP 값과 사용자 ID 는 출력하지 않는다.
-# 주의: 로그인·검증 한도(5분당 30건)와 문자 재요청 60초를 쓰므로 연속 재실행은 피한다. 약 6~8분 걸린다.
+# 주의: 로그인·검증 한도(5분당 30건)와 문자 재요청 간격(문서 기준 01 9장 60초. 실측은 로컬 60초, 개발 클라우드 5초 — 13절이 다시 잰다)
+#       때문에 연속 재실행은 피한다. 클라우드 약 7~9분, 로컬은 재요청 간격 대기(약 1분)가 더해져 약 8~10분 걸린다.
 param(
     [Parameter(Mandatory)] [ValidateSet('local', 'cloud')] [string]$Target,
     [string]$EnvFile,
@@ -108,7 +110,10 @@ $cat.Err | Where-Object { $_ -match 'ERROR' }
 $h = Invoke-Http GET "$api/auth/v1/health" $pub
 "  Auth 버전: $($h.Json.version)  (health $($h.Status), $($h.Ms)ms)"
 $x = Invoke-Http GET "$api/rest/v1/gt88_none" ($pub + @{ 'Accept-Profile' = 'gt88_none' })
-"  노출 스키마 조회(없는 스키마 요청): $($x.Status) $(Get-ErrCode $x) | $($x.Json.message)"
+"  노출 스키마 조회(없는 스키마 요청): $($x.Status) $(Get-ErrCode $x) | message: $($x.Json.message) | hint: $($x.Json.hint)"
+# 노출 스키마 목록은 PGRST106 힌트에만 나온다. 로컬은 config 의 api 스키마가 아직 없어 스키마 캐시를 못 읽는다(8-6 기록과 같음).
+$exposeExpect = if ($Target -eq 'cloud') { '406 PGRST106 | Only the following schemas are exposed: public, graphql_public' } else { '503 PGRST002 | ' }
+Add-Fact 'C01' 'Data API 노출 스키마(없는 스키마 요청의 상태 오류코드 | 힌트)' $exposeExpect ("$($x.Status) $(Get-ErrCode $x) | $($x.Json.hint)")
 $s = Invoke-Http GET "$api/auth/v1/settings" $pub
 "  Auth 설정(공개): phone=$($s.Json.external.phone) email=$($s.Json.external.email) disable_signup=$($s.Json.disable_signup) mailer_autoconfirm=$($s.Json.mailer_autoconfirm) phone_autoconfirm=$($s.Json.phone_autoconfirm) sms_provider=$($s.Json.sms_provider)"
 
@@ -317,7 +322,25 @@ $x = Invoke-Http DELETE "$api/auth/v1/admin/users/$UB" $adm
 Add-Http 'D05' '관리 API 로 B 계정 삭제' '200' $x
 Add-Fact 'D06' 'B 삭제의 users_del 수' '1' ([string](Get-Ev 'users_del' $UB 0))
 
-'== 13. 정리'
+'== 13. 문자 재요청 간격(시험 번호로 새 계정 OTP 요청, 끝 정리에서 삭제)'
+# 같은 번호에 즉시 재요청 → 남은 초, 2초 뒤 재요청 → 남은 초, 그 남은 초 + 1초 뒤 재요청 → 200. 간격 = 즉시 재요청의 남은 초 + 1.
+function Get-RetryAfter { param($R) $m = [regex]::Match([string]$R.Raw, 'after (\d+) seconds?'); if ($m.Success) { [int]$m.Groups[1].Value } else { -1 } }
+$x = Invoke-Http POST "$api/auth/v1/otp" $pub @{ phone = $PB; create_user = $true }
+Add-Http 'Q01' '재요청 간격 측정용 첫 OTP 요청' '200' $x
+$r1 = Invoke-Http POST "$api/auth/v1/otp" $pub @{ phone = $PB; create_user = $true }
+$n1 = Get-RetryAfter $r1
+Start-Sleep -Seconds 2
+$r2 = Invoke-Http POST "$api/auth/v1/otp" $pub @{ phone = $PB; create_user = $true }
+$n2 = Get-RetryAfter $r2
+"  즉시 재요청: $($r1.Status) $(Get-ErrCode $r1) after $n1 s / 2초 뒤: $($r2.Status) $(Get-ErrCode $r2) after $n2 s"
+Add-Fact 'Q02' '즉시 재요청|2초 뒤 재요청(상태 오류코드)' '429 over_sms_send_rate_limit|429 over_sms_send_rate_limit' ("$($r1.Status) $(Get-ErrCode $r1)|$($r2.Status) $(Get-ErrCode $r2)")
+$gapExpect = if ($Target -eq 'cloud') { '5' } else { '60' }
+Add-Fact 'Q03' '문자 재요청 간격(초, 즉시 재요청의 남은 초 + 1). 문서 기준 60' $gapExpect ([string]($n1 + 1)) "2초 뒤 남은 초 $n2"
+if ($n2 -ge 0) { Start-Sleep -Seconds ($n2 + 1) }
+$r3 = Invoke-Http POST "$api/auth/v1/otp" $pub @{ phone = $PB; create_user = $true }
+Add-Http 'Q04' '남은 초가 지난 뒤 재요청' '200' $r3 "2초 뒤 남은 초 + 1초($($n2 + 1)s) 대기"
+
+'== 14. 정리'
 if (-not $Keep) {
     $c = Invoke-Gt88Psql -T $T -File (Join-Path $dir '8-8-cleanup.sql') -Vars $cleanVars
     if ($c.ExitCode -ne 0) { $c.Err; throw '정리 실패' }
