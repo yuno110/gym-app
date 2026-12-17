@@ -18,7 +18,7 @@
 
 ## 공통 규칙
 
-**범위** · 앱 표 31개 중 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 29~30 Auth 미러 표와 31 자체 계정 표는 비노출 스키마에 둔다(스키마와 표 이름은 8-9에서 확정). 31만 `postgres` 소유이고 나머지 30개는 배포 전용 역할 소유다([06 배포 기준 1](06-security.md#rows)). 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
+**범위** · 앱 표 31개 중 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 29~30 Auth 미러 표와 31 자체 계정 표는 비노출 스키마 `private`에 둔다(8-9 확정: `private.auth_session_mirror`·`private.auth_admin_flag_mirror`·`private.accounts`, [8-9 기록](evidence/2026-12-17-first-migration.md) 3.1). 31만 `postgres` 소유이고 나머지 30개는 배포 전용 역할 소유다([06 배포 기준 1](06-security.md#rows)). 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
 
 | 반복 표기 | 실제 적용 |
 |---|---|
@@ -713,7 +713,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 ### 29. 세션 미러 · auth.sessions 사본
 
-Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이름은 `core.auth_session_mirror`이며 소속 비노출 스키마와 표 이름은 8-9에서 확정한다. **추가형**
+Auth 로그인 세션 하나의 존재 사본이다. 표 이름은 `private.auth_session_mirror`다(8-9 확정. 결정 문서의 예시 이름 `core.auth_session_mirror`는 `core`가 업무 함수 전용이라 쓰지 않았다). **추가형**
 
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
@@ -722,37 +722,37 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 
 - **DB** · PK(session_id). auth.sessions·auth.users로 FK를 두지 않는다(06 관리 객체 경계의 "앱 FK 없음"). 행 수명은 트리거가 맞춘다. 01·04의 FK 대상인 [31 자체 계정 표](#s31)와는 무관하다. ENABLE·FORCE RLS.
 - **조회** · PK로 check_actor가 S를 찾아 user_id=U를 대조하고 종료 확인은 S 부재를 확인한다. (user_id)로 auth.users 삭제 트리거가 해당 U의 행 전체를 지운다.
-- **처리** · 쓰기는 세션 미러 트리거 실행 소유자의 INSERT·DELETE만이다. auth.sessions AFTER INSERT에서 행을 넣고, auth.sessions AFTER DELETE에서 그 S의 행을, auth.users AFTER DELETE에서 해당 U의 행 전체를 지운다. 같은 auth.users AFTER DELETE에서 [30 관리 표시 미러](#s30)의 해당 U 행도 지우므로 이 실행 소유자는 30의 DELETE도 받는다(별도 삭제 트리거 없음). auth 재조회·advisory 잠금·UPDATE는 없다. 실제 동작에 필요한 최소 권한·정책은 29의 INSERT·DELETE, 삭제 조건 열(session_id·user_id)의 SELECT, 이 역할 대상 29 RLS 정책(INSERT WITH CHECK, DELETE USING, SELECT USING)과 30의 DELETE, 조건 열 user_id의 SELECT, 이 역할 대상 30 RLS 정책(DELETE USING, SELECT USING)이다. PostgreSQL은 [WHERE가 읽는 열의 SELECT 권한](https://www.postgresql.org/docs/current/sql-delete.html)을 요구하고 그때 [SELECT 정책을 DELETE 정책과 함께 적용](https://www.postgresql.org/docs/current/sql-createpolicy.html)하며, FORCE RLS에서 해당 정책이 없으면 행이 보이지 않아 DELETE가 0행으로 끝나기 때문이다. 이 SELECT 권한·정책은 삭제 대상 판정에만 쓰며 조회 경로가 아니다. 정책 이름·세부 SQL은 8-9에서 확정하고 실측한다. 미러 변경은 Auth 거래와 함께 커밋·롤백되며 트리거가 실패하면 로그인·로그아웃·비밀번호 변경·찾기·계정 삭제도 실패한다. 조회 목적의 읽기는 check_actor 검사 소유자와 06이 지정한 종료 확인·기기 정리 경로 소유자만 SELECT한다. 트리거 생성과 같은 거래에서 `postgres`가 기존 세션을 1회 초기 적재하고, 트리거를 거치지 않은 삭제·생성으로 생긴 불일치는 정기 대조와 `postgres` 정리 작업으로 맞춘다. 만료로 Auth cleanup이 늦게 지우는 세션은 그때까지 남는다([세션 미러 비교](auth-constraint-design.md#session-mirror)).
+- **처리** · 쓰기는 세션 미러 트리거 실행 소유자의 INSERT·DELETE만이다. auth.sessions AFTER INSERT에서 행을 넣고, auth.sessions AFTER DELETE에서 그 S의 행을, auth.users AFTER DELETE에서 해당 U의 행 전체를 지운다. 같은 auth.users AFTER DELETE에서 [30 관리 표시 미러](#s30)의 해당 U 행도 지우므로 이 실행 소유자는 30의 DELETE도 받는다(별도 삭제 트리거 없음). auth 재조회·advisory 잠금·UPDATE는 없다. 실제 동작에 필요한 최소 권한·정책은 29의 INSERT·DELETE, 삭제 조건 열(session_id·user_id)의 SELECT, 이 역할 대상 29 RLS 정책(INSERT WITH CHECK, DELETE USING, SELECT USING)과 30의 DELETE, 조건 열 user_id의 SELECT, 이 역할 대상 30 RLS 정책(DELETE USING, SELECT USING)이다. PostgreSQL은 [WHERE가 읽는 열의 SELECT 권한](https://www.postgresql.org/docs/current/sql-delete.html)을 요구하고 그때 [SELECT 정책을 DELETE 정책과 함께 적용](https://www.postgresql.org/docs/current/sql-createpolicy.html)하며, FORCE RLS에서 해당 정책이 없으면 행이 보이지 않아 DELETE가 0행으로 끝나기 때문이다. 이 SELECT 권한·정책은 삭제 대상 판정에만 쓰며 조회 경로가 아니다. 실행 소유자는 `gym_session_mirror`, 트리거 함수는 `private.mirror_session_insert`·`mirror_session_delete`·`mirror_user_delete`, auth 트리거는 `gym_session_mirror_insert`·`gym_session_mirror_delete`(auth.sessions)와 `gym_user_mirror_delete`(auth.users)다. 정책은 29의 `session_mirror_writer_insert`(WITH CHECK true)·`session_mirror_writer_delete`·`session_mirror_writer_select`(USING true)와 30의 `admin_flag_session_cleanup_delete`·`admin_flag_session_cleanup_select`다. 8-9 실측에서 SELECT 정책이나 DELETE 정책 중 하나라도 빠지면 트리거 삭제가 **오류 없이 0행**으로 끝나 끊긴 세션이 유효로 남았다. 회귀 시험에 M03·M04·M08·M09·M12를 둔다([8-9 기록](evidence/2026-12-17-first-migration.md) 3.5). 미러 변경은 Auth 거래와 함께 커밋·롤백되며 트리거가 실패하면 로그인·로그아웃·비밀번호 변경·찾기·계정 삭제도 실패한다. 조회 목적의 읽기는 check_actor 검사 소유자와 06이 지정한 종료 확인·기기 정리 경로 소유자만 SELECT한다. 트리거 생성과 같은 거래에서 `postgres`가 기존 세션을 1회 초기 적재하고, 트리거를 거치지 않은 삭제·생성으로 생긴 불일치는 정기 대조 `private.reconcile_auth_mirrors`(`postgres` 전용, false면 차이 수만, true면 맞춤)로 맞춘다. pg_cron 일정은 예약 작업을 구현할 때 등록한다. 만료로 Auth cleanup이 늦게 지우는 세션은 그때까지 남는다([세션 미러 비교](auth-constraint-design.md#session-mirror)).
 - **예** · S1, U1.
 
 <a id="s30"></a>
 
 ### 30. 관리 표시 미러 · auth.users 관리 표시 사본
 
-운영자가 app_metadata에 관리 표시를 둔 계정 하나다. 행이 있으면 표시가 있다는 뜻이다. 결정 문서의 예시 이름은 `core.auth_admin_flag_mirror`이며 소속 비노출 스키마와 표 이름은 8-9에서 확정한다. **추가형**
+운영자가 app_metadata에 관리 표시를 둔 계정 하나다. 행이 있으면 표시가 있다는 뜻이다. 표 이름은 `private.auth_admin_flag_mirror`다(8-9 확정, 결정 문서의 예시 이름은 `core.auth_admin_flag_mirror`). **추가형**
 
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `user_id` | `uuid` | 트리거 NEW/OLD의 auth.users.id 사본 |
 
-- **DB** · PK(user_id). auth.users로 FK를 두지 않는다. 행 수명은 트리거가 맞추며 R-FK와 무관하다. ENABLE·FORCE RLS. 실제 열은 `auth.users.raw_app_meta_data`(jsonb)이고, 관리 표시 키 하나를 비교하는 `WHEN` 조건의 `AFTER UPDATE OF raw_app_meta_data` 트리거는 그 키를 켜고 끌 때 각 1회 실행되고 다른 키만 바뀌면 실행되지 않음을 8-8에서 로컬·클라우드 모두 확인했다. 비밀번호 로그인 때 app_metadata는 바뀌지 않았고, 관리 API의 app_metadata 갱신은 provider 등 기존 키를 지우지 않고 병합했다([8-8 기록 4절 항목 9](evidence/2026-12-17-cloud-compare.md#4-8-8-항목별-결과)). 관리 표시 키 이름·값 형식은 8-9에서 확정한다. 표시 값 자체를 담는 열은 문서 근거가 없어 두지 않는다.
+- **DB** · PK(user_id). auth.users로 FK를 두지 않는다. 행 수명은 트리거가 맞추며 R-FK와 무관하다. ENABLE·FORCE RLS. 실제 열은 `auth.users.raw_app_meta_data`(jsonb)이고, 관리 표시 키 하나를 비교하는 `WHEN` 조건의 `AFTER UPDATE OF raw_app_meta_data` 트리거는 그 키를 켜고 끌 때 각 1회 실행되고 다른 키만 바뀌면 실행되지 않음을 8-8에서 로컬·클라우드 모두 확인했다. 비밀번호 로그인 때 app_metadata는 바뀌지 않았고, 관리 API의 app_metadata 갱신은 provider 등 기존 키를 지우지 않고 병합했다([8-8 기록 4절 항목 9](evidence/2026-12-17-cloud-compare.md#4-8-8-항목별-결과)). 관리 표시 키는 `raw_app_meta_data`의 `gym_admin`이고, **값이 JSON `true`일 때만** 표시로 본다. 문자열 `"true"`, `false`, 키 없음은 표시가 아니다(8-9 확정, T04·A11·A12). AFTER UPDATE 트리거 `gym_admin_flag_update`는 `AFTER UPDATE OF raw_app_meta_data`에 `WHEN`(이전·새 `gym_admin` 값이 다름)을 둔다. AFTER INSERT 트리거 `gym_admin_flag_insert`에도 `WHEN`(표시가 JSON true)을 붙여 일반 가입의 Auth 거래에서는 미러 함수가 실행되지 않게 했다. 두 트리거는 같은 함수 `private.mirror_admin_flag`(소유 `gym_admin_flag_mirror`)를 쓴다([8-9 기록](evidence/2026-12-17-first-migration.md) 3.7). 표시 값 자체를 담는 열은 문서 근거가 없어 두지 않는다.
 - **조회** · 사용자 PK 단건 조회 외 추가 인덱스 없음.
-- **처리** · 쓰기는 관리 표시 미러 트리거 실행 소유자의 INSERT·DELETE와 29 세션 미러 트리거 실행 소유자의 DELETE만이다. auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE에서 NEW.id와 관리 표시만 보고 표시가 생기면 넣고 사라지면 지운다. UPDATE는 없다. 계정 삭제 시 행은 29의 auth.users AFTER DELETE 트리거가 그 실행 소유자의 30 DELETE 권한으로 함께 지운다. 실제 동작에 필요한 최소 권한·정책은 관리 표시 미러 트리거 실행 소유자에게 30의 INSERT·DELETE, 삭제 조건 열 user_id의 SELECT, 이 역할 대상 RLS 정책(INSERT WITH CHECK, DELETE USING, SELECT USING)이고, 29 세션 미러 트리거 실행 소유자에게 30의 DELETE, user_id의 SELECT, 이 역할 대상 DELETE USING·SELECT USING 정책이다. 근거와 실측 시점은 [29 처리](#s29)와 같고, 이 SELECT 권한·정책은 삭제 대상 판정에만 쓴다. 트리거가 실패하면 관리자 계정 발급과 관리 표시 변경도 실패하고, 29의 삭제 트리거가 실패하면 계정 삭제도 실패한다. 조회 목적의 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin의 1차 확인·U 잠금 뒤 재검사 소유자만 SELECT한다([05 grant_admin](05-database-functions.md), [06 1절](06-security.md#actor)). 29와 같이 초기 적재와 정기 대조가 필요하다([관리 표시 미러](auth-constraint-design.md#auth-read)).
+- **처리** · 쓰기는 관리 표시 미러 트리거 실행 소유자의 INSERT·DELETE와 29 세션 미러 트리거 실행 소유자의 DELETE만이다. auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE에서 NEW.id와 관리 표시만 보고 표시가 생기면 넣고 사라지면 지운다. UPDATE는 없다. 계정 삭제 시 행은 29의 auth.users AFTER DELETE 트리거가 그 실행 소유자의 30 DELETE 권한으로 함께 지운다. 실제 동작에 필요한 최소 권한·정책은 관리 표시 미러 트리거 실행 소유자에게 30의 INSERT·DELETE, 삭제 조건 열 user_id의 SELECT, 이 역할 대상 RLS 정책(INSERT WITH CHECK, DELETE USING, SELECT USING)이고, 29 세션 미러 트리거 실행 소유자에게 30의 DELETE, user_id의 SELECT, 이 역할 대상 DELETE USING·SELECT USING 정책이다. 정책은 `admin_flag_writer_insert`(WITH CHECK true)·`admin_flag_writer_delete`·`admin_flag_writer_select`(USING true, 대상 `gym_admin_flag_mirror`)와 `admin_flag_session_cleanup_delete/select`(대상 `gym_session_mirror`)다. 근거와 0행 위험·회귀 시험은 [29 처리](#s29)와 같고, 이 SELECT 권한·정책은 삭제 대상 판정에만 쓴다. 트리거가 실패하면 관리자 계정 발급과 관리 표시 변경도 실패하고, 29의 삭제 트리거가 실패하면 계정 삭제도 실패한다. 조회 목적의 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin의 1차 확인·U 잠금 뒤 재검사 소유자만 SELECT한다([05 grant_admin](05-database-functions.md), [06 1절](06-security.md#actor)). 29와 같이 트리거 생성과 같은 거래의 초기 적재(표시 계정)와 정기 대조 `private.reconcile_auth_mirrors`로 맞춘다([관리 표시 미러](auth-constraint-design.md#auth-read)).
 - **예** · U2(관리자 전용 계정).
 
 <a id="s31"></a>
 
 ### 31. 자체 계정 표 · auth.users 참조 대리
 
-01·04가 auth.users 대신 참조하는 로그인 계정 하나다. 배포 역할이 소유한 표는 auth.users FK를 만들거나 추가할 수 없어([8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.3 R01·R06) `postgres`가 소유하는 이 표만 auth.users를 참조한다([결정 7](auth-constraint-design.md#decision), 대체안 1). 결정 문서의 예시 이름은 `core.accounts`이며 소속 비노출 스키마와 표 이름은 8-9에서 확정한다. **추가형**
+01·04가 auth.users 대신 참조하는 로그인 계정 하나다. 배포 역할이 소유한 표는 auth.users FK를 만들거나 추가할 수 없어([8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.3 R01·R06) `postgres`가 소유하는 이 표만 auth.users를 참조한다([결정 7](auth-constraint-design.md#decision), 대체안 1). 표 이름은 `private.accounts`다(8-9 확정, 결정 문서의 예시 이름은 `core.accounts`). **추가형**
 
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `auth_user_id` | `uuid` | 인증 계정(auth.users.id) |
 
-- **DB** · PK(auth_user_id), F(auth_user_id) → auth.users(id). 01·04의 auth_user_id가 이 PK를 참조한다(공통 규칙의 RESTRICT). auth.users FK의 삭제 동작은 8-9에서 확정한다. 결정 문서 3.3은 NO ACTION으로 Auth 삭제를 막는 안전망을 전제했고, 8-8 시험 대역(R08)은 ON DELETE CASCADE로 생성과 연쇄 삭제만 확인했다. 어느 쪽이든 01·04가 참조하는 동안 Auth 삭제는 실패해야 한다. 소유자는 `postgres`이고 ENABLE·FORCE RLS를 적용한다. 배포 역할에는 `postgres`가 이 열의 REFERENCES만 준다(R08). 공통 시각 외의 열은 근거가 없어 두지 않으며, 필요하면 8-9에서 확정한다.
+- **DB** · PK(auth_user_id), F(auth_user_id) → auth.users(id). 01·04의 auth_user_id가 이 PK를 참조한다(공통 규칙의 RESTRICT). auth.users FK의 삭제 동작은 **ON DELETE CASCADE**로 확정했다(2026-12-17 8-9, 오케스트레이터 승인). 01·04가 참조하는 동안에는 01·04의 RESTRICT가 연쇄를 막아 Auth 삭제가 실패하고(관리 API는 HTTP 500, 오류 코드 `23503`, 계정·31·01 불변), 참조가 없으면 31 행이 Auth 삭제와 함께 지워진다. 비교한 NO ACTION은 31 행만 남은 계정의 삭제까지 거절해 정리 경로마다 31을 먼저 지우는 단계가 필요했다([8-9 기록](evidence/2026-12-17-first-migration.md) 3.6 T11·T12·T16·T17·F02·F03·E03·E04). 결정 문서 3.3이 전제한 안전망(01·04가 참조하는 동안 Auth 삭제 실패)은 CASCADE에서도 유지된다. 04→31 FK는 01과 같은 방식이며 04를 만들 때 다시 확인한다. 소유자는 `postgres`이고 ENABLE·FORCE RLS를 적용한다. 배포 역할에는 `postgres`가 이 열의 REFERENCES만 준다(R08). 열은 auth_user_id와 created_at(DB 기본값)뿐이다. 그 밖의 열은 근거가 없어 두지 않는다.
 - **조회** · PK 단건 조회 외 추가 인덱스 없음.
-- **처리** · 가입(01 삽입)과 관리자 부여(04 삽입)처럼 Auth FK 행을 새로 쓰는 경로는 그 전에 해당 U의 31 행이 있어야 한다. 31 행 쓰기도 Auth FK 행 쓰기이므로 U 계정 잠금을 잡기 전에 한다([05 순서 규칙](05-database-functions.md#account)). 탈퇴·미완료 정리에서는 01 삭제와 04 계정 FK 해제 뒤 Auth 삭제가 가능해진다. 31 행을 Auth 삭제 전에 지울지 Auth 삭제에 따라 연쇄로 지울지는 위 FK 삭제 동작과 함께 8-9에서 정한다. 경로별 소유자의 INSERT·DELETE·SELECT 권한과 RLS 정책도 8-9에서 확정한다. 회원·관리자·운영자·Spring은 직접 읽거나 쓰지 않는다. `postgres` 소유라 `postgres`로 복원해도 소유자를 잃지 않지만(8-8 X1의 계정 표), 이 표를 참조하는 배포 역할 소유 표는 [06 백업 복원](06-security.md#restore) 절차를 따른다.
+- **처리** · 가입(01 삽입)과 관리자 부여(04 삽입)처럼 Auth FK 행을 새로 쓰는 경로는 그 전에 해당 U의 31 행이 있어야 한다. 31 행 쓰기도 Auth FK 행 쓰기이므로 U 계정 잠금을 잡기 전에 한다([05 순서 규칙](05-database-functions.md#account)). 탈퇴·미완료 정리에서는 01 삭제와 04 계정 FK 해제 뒤 Auth 삭제가 가능해진다. 31 행은 Auth 삭제에 따른 FK 연쇄로만 지운다(위 CASCADE). 앱 역할에는 31의 DELETE가 없다. 행 생성 경로는 가입 소유자 `gym_signup`이며 INSERT(auth_user_id)·SELECT(auth_user_id)와 정책 `accounts_signup_insert`(WITH CHECK true)·`accounts_signup_select`(USING true)를 받는다. `INSERT … ON CONFLICT (auth_user_id) DO NOTHING`은 열 SELECT 권한이 없으면 42501, SELECT 정책이 없으면 기존 행과 충돌할 때 RLS 위반이었으므로 둘 다 둔다(8-9 T09·T10). 04 부여 경로 소유자는 04를 만들 때 같은 방식으로 더한다. 회원·관리자·운영자·Spring은 직접 읽거나 쓰지 않는다. `postgres` 소유라 `postgres`로 복원해도 소유자를 잃지 않지만(8-8 X1의 계정 표), 이 표를 참조하는 배포 역할 소유 표는 [06 백업 복원](06-security.md#restore) 절차를 따른다.
 - **예** · U1.
 
 <a id="relations"></a>
@@ -822,7 +822,7 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 
 ## 후속 확인
 
-- 로컬과 개발 클라우드의 PostgreSQL 버전·스키마 노출·실행 역할·세션 조회는 8-8에서 대조했다([기록](evidence/2026-12-17-cloud-compare.md)). 클라우드 노출 스키마 변경과 기본 권한 회수 대조, 31의 행 생성·삭제 경로와 FK 삭제 동작, 복원 순서는 8-9에서, 미시험인 Edge 전용 연결은 Edge 함수 작업 때 확인한다. 최신 공식 문서의 동작과 프로젝트 설정은 별도로 대조한다.
+- 로컬과 개발 클라우드의 PostgreSQL 버전·스키마 노출·실행 역할·세션 조회는 8-8에서 대조했다([기록](evidence/2026-12-17-cloud-compare.md)). 클라우드 노출 스키마 변경(api만), 기본 권한 회수 대조, 31의 행 생성·삭제 경로와 FK 삭제 동작(CASCADE), 복원 순서는 2026-12-17 8-9에서 확인했다([8-9 기록](evidence/2026-12-17-first-migration.md), 복원 절차 보완은 [06 백업 복원](06-security.md#restore)). 04→31 FK는 04를 만들 때, 미시험인 Edge 전용 연결은 Edge 함수 작업 때 확인한다. 최신 공식 문서의 동작과 프로젝트 설정은 별도로 대조한다.
 - 실제 amr 형식, 비밀번호 저장 성공 확인, 재로그인 후 옛 세션 종료, 관리자 로그인 수단, 문자·가입 조회 남용 방지, 미완료 정리 시점은 [01의 미확정 목록](../foundation/01-tech-stack.md)과 함께 시험·결정한다. 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 결정했다(2026-12-17).
 - 전체 가상 잠금 조회 권한과 누락 가능성, HTTP·풀 대기와 진입 뒤 지연, 센터별 처리량·시간 초과·허용 대기, 장애 복구를 측정한다. 요청 결과 보관 기간, 푸시 업체·발송 주기·만료 예고 시각, 개인정보 보관 근거와 기간은 [03의 후속 과제](03-database-design.md#12-운영-정책과-후속-과제)로 남긴다.
 - P1은 기간제 제한(day / week와 양의 횟수 쌍), 지난 수강권, 공지 첨부, 추가 알림, 오인계 복구 방안이다. 제한 열은 도입 시 CHECK를 교체한다. 오인계 중 예약·차감 귀속은 미정이다. 강사 계정·결제·회원 QR 출석은 이 명세에 추가하지 않는다.
