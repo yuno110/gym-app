@@ -15,11 +15,11 @@
 | "gym-app"에서 알림을 보내도록 허용할까요? | `flow-6-alerts#perm-os` |
 | + 센터 추가 | `flow-5-home#menu-one` `flow-5-home#menu` |
 | 010-0000-0001로 보낸 인증번호 6자리를 입력해 주세요. | `flow-2-signup#otp` `flow-2-signup#otp-wrong` `flow-2-signup#otp-expired` `flow-2-signup#otp-verifying` `flow-2-signup#reauth` `flow-3-reset#otp` `flow-3-reset#otp-expired` `flow-3-reset#otp-verifying` |
-| 1월 10일 10:00 | `flow-6-alerts#inbox` `flow-6-alerts#inbox-read-busy` `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` `flow-6-alerts#inbox-center` |
+| 1월 10일 10:00 | `flow-6-alerts#inbox` `flow-6-alerts#inbox-read-busy` `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` `flow-6-alerts#inbox-center` `flow-6-alerts#inbox-center-read` `flow-6-alerts#inbox-center-all-read` |
 | 30초 뒤 다시 시도할 수 있어요 | `flow-1-start#login-429` |
 | 30초 뒤 다시 시도할 수 있어요. | `flow-1-start#login-429` |
 | 가상센터 신청을 취소할까요? | `flow-4-center#cancel-dialog` |
-| 가상센터 알림과 모든 센터의 등록 결과 | `flow-6-alerts#inbox-center` |
+| 가상센터 알림과 모든 센터의 등록 결과 | `flow-6-alerts#inbox-center` `flow-6-alerts#inbox-center-read` `flow-6-alerts#inbox-center-all-read` |
 | 가상센터에 아래 정보를 제공해요. | `flow-4-center#consent` `flow-4-center#consent-checked` `flow-4-center#consent-error` `flow-4-center#submitting` `flow-4-center#terms-changed` |
 | 가입 결과 확인 중 | `flow-2-signup#lost` |
 | 가입 상태 확인 중 | `flow-2-signup#state-changed` |
@@ -54,7 +54,7 @@
 | 로그인 상태를 확인하지 못했어요 | `flow-1-start#session-hold` |
 | 로그인 확인 중 | `flow-1-start#restore` |
 | 만 14세 미만은 가입할 수 없어요 | `flow-2-signup#info` `flow-2-signup#info-filled` `flow-2-signup#info-errors` `flow-2-signup#info-checking` `flow-2-signup#info-registered` |
-| 모두 읽음으로 표시했어요 | `flow-6-alerts#inbox-all-read` |
+| 모두 읽음으로 표시했어요 | `flow-6-alerts#inbox-all-read` `flow-6-alerts#inbox-center-all-read` |
 | 모든 항목을 입력해 주세요 | `flow-2-signup#info` |
 | 문자 인증을 다시 해 주세요 | `flow-2-signup#reauth` |
 | 바뀐 약관을 확인하고 다시 동의해 주세요. | `flow-2-signup#terms-mismatch` `flow-2-signup#terms-changed` `flow-4-center#terms-changed` |
@@ -79,7 +79,7 @@
 | 센터 확인 중 | `flow-5-home#access-lost` |
 | 센터가 신청을 승인하거나 거절하면 바로 알려 드려요. 예약 결과와 변경 사항도 알려 드려요. | `flow-6-alerts#perm-intro` `flow-6-alerts#perm-os` |
 | 센터를 찾는 중 | `flow-4-center#search-loading` |
-| 수강권을 불러오는 중 | `flow-5-home#first-home-loading` `flow-5-home#switching` |
+| 수강권을 불러오는 중 | `flow-5-home#first-home-loading` `flow-5-home#switching` `flow-5-home#read-home-loading` |
 | 수강권을 불러오지 못했어요 | `flow-5-home#pass-error` |
 | 스토어로 이동 | `flow-1-start#update-block` `flow-1-start#update-suggest` |
 | 스토어에서 최신 버전으로 업데이트한 뒤 다시 열어 주세요. | `flow-1-start#update-block` |
@@ -130,7 +130,7 @@
 | 인증번호를 다시 받아 주세요 | `flow-2-signup#otp-expired` `flow-2-signup#reauth` `flow-3-reset#otp-expired` |
 | 인증한 지 10분이 지나 가입을 마칠 수 없어요. | `flow-2-signup#reauth` |
 | 인터넷에 연결되어 있지 않아요 | `flow-1-start#login-offline` `flow-4-center#offline` |
-| 읽음 | `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` |
+| 읽음 | `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` `flow-6-alerts#inbox-center-read` `flow-6-alerts#inbox-center-all-read` |
 | 읽지 않음 | `flow-5-home#menu` `flow-6-alerts#inbox` `flow-6-alerts#inbox-center` |
 | 입력한 정보를 지우고 약관 동의부터 다시 진행해요. | `flow-2-signup#restart` `flow-2-signup#restart-ready` |
 | 잠시 뒤 다시 확인해요. | `flow-4-center#checking` |
@@ -172,6 +172,7 @@
 | 예약 결과와 변경 사항을 바로 알려 드려요. | 삭제. 새 임시 문구 "센터가 신청을 승인하거나 거절하면 바로 알려 드려요. 예약 결과와 변경 사항도 알려 드려요."로 바꿈 | 결정 #4. 안내 시점이 센터 가입 신청 직후로 바뀌어 등록 결과를 먼저 적었다 |
 | 약관 원문(W의 버전 HTML)이 이 자리에 표시돼요. 원문 문구와 표시 방식은 아직 정하지 않았어요. | 새 임시 문구 "약관 원문(W의 버전 HTML)을 앱 안 웹페이지로 이 자리에 열어요. 원문 문구는 아직 정하지 않았어요."로 바꿈 | 결정 #5. 표시 방식은 앱 안 웹페이지로 정했고 원문 문구는 미정 |
 | 비밀번호 조건(낭독 이름) | 밑줄로 표시하지 못하는 글에서 뺌(원문) | screen-flows.md 95줄 "비밀번호 조건" |
+
 ## 원문과 다르게 쓴 글
 
 원문에 가까운 글이 있으나 화면 표시상 그대로 쓰지 못해 바꾼 글이다. 위 표에도 들어 있다. 줄 번호는 기준 커밋 fdfbf73의 문서다.
@@ -188,7 +189,7 @@
 | 글 | 종류 | 쓰인 상태 |
 |---|---|---|
 | 개인정보 수집 동의 원문 보기 | 낭독 이름(aria-label) | `flow-2-signup#terms` `flow-2-signup#terms-all` `flow-2-signup#terms-error` `flow-2-signup#terms-mismatch` `flow-2-signup#terms-changed` |
-| 센터 선택, 현재 가상센터 | 낭독 이름(aria-label) | `flow-5-home#first-home-loading` `flow-5-home#first-home` `flow-5-home#pass-error` `flow-5-home#menu-one` `flow-5-home#home-two` `flow-5-home#menu` |
+| 센터 선택, 현재 가상센터 | 낭독 이름(aria-label) | `flow-5-home#first-home-loading` `flow-5-home#first-home` `flow-5-home#pass-error` `flow-5-home#menu-one` `flow-5-home#home-two` `flow-5-home#menu` `flow-5-home#read-home-loading` `flow-5-home#read-home` `flow-5-home#read-home-center-unread` |
 | 센터 선택, 현재 한빛센터 | 낭독 이름(aria-label) | `flow-5-home#switching` `flow-5-home#switched` `flow-5-home#access-lost` |
 | 이용약관 원문 보기 | 낭독 이름(aria-label) | `flow-2-signup#terms` `flow-2-signup#terms-all` `flow-2-signup#terms-error` `flow-2-signup#terms-mismatch` `flow-2-signup#terms-changed` |
 | 정보 제공 동의 원문 보기 | 낭독 이름(aria-label) | `flow-4-center#consent` `flow-4-center#consent-checked` `flow-4-center#consent-error` `flow-4-center#submitting` `flow-4-center#terms-changed` |
@@ -196,7 +197,7 @@
 | 미충족 | 낭독 전용 글(화면에 안 보임) | `flow-2-signup#info` `flow-2-signup#info-errors` |
 | 안내: | 낭독 전용 글(화면에 안 보임) | `flow-1-start#update-suggest` `flow-1-start#login-429` `flow-1-start#session-gone` `flow-2-signup#info-registered` `flow-3-reset#not-member` `flow-4-center#detail-rejected` `flow-4-center#detail-gone` `flow-4-center#processing` `flow-4-center#checking` `flow-4-center#checking-busy` `flow-4-center#state-changed` `flow-6-alerts#inbox-not-active` |
 | 완료: | 낭독 전용 글(화면에 안 보임) | `flow-2-signup#done` `flow-3-reset#reset-done` |
-| 읽지 않은 알림이 없어요 | 낭독 전용 글(화면에 안 보임) | `flow-6-alerts#inbox-read-busy` `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` |
+| 읽지 않은 알림이 없어요 | 낭독 전용 글(화면에 안 보임) | `flow-6-alerts#inbox-read-busy` `flow-6-alerts#inbox-not-active` `flow-6-alerts#inbox-all-read` `flow-6-alerts#inbox-center-read` `flow-6-alerts#inbox-center-all-read` |
 | 000000 | 입력칸 안내문(placeholder, 빈 칸에서 보임) | `flow-2-signup#otp` `flow-2-signup#otp-wrong` `flow-2-signup#otp-expired` `flow-2-signup#otp-verifying` `flow-2-signup#reauth` `flow-3-reset#otp` `flow-3-reset#otp-expired` `flow-3-reset#otp-verifying` |
 | 010-0000-0000 | 입력칸 안내문(placeholder, 빈 칸에서 보임) | `flow-1-start#login` `flow-1-start#login-filled` `flow-1-start#login-busy` `flow-1-start#login-fail` `flow-1-start#login-offline` `flow-1-start#login-429` `flow-1-start#session-gone` `flow-2-signup#info` `flow-2-signup#info-filled` `flow-2-signup#info-errors` `flow-2-signup#info-checking` `flow-2-signup#info-registered` `flow-3-reset#phone` `flow-3-reset#phone-checking` `flow-3-reset#not-member` `flow-3-reset#phone-error` |
 | 센터 이름으로 찾기 | 입력칸 안내문(placeholder, 빈 칸에서 보임) | `flow-4-center#search-loading` `flow-4-center#search` `flow-4-center#search-query` `flow-4-center#search-empty` `flow-4-center#search-all-empty` `flow-4-center#search-error` `flow-4-center#detail-gone` `flow-4-center#done` `flow-4-center#done-refresh-fail` |

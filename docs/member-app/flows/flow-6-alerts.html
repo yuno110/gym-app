@@ -324,7 +324,9 @@ function inboxItem(o) {
 }
 const CLOSE_NONE = { label: "닫기", href: "flow-4-center.html?s=none" };
 const CLOSE_HOME = { label: "닫기", href: "flow-5-home.html?s=first-home" };
-function readAll(dis) { return '<div class="row-actions" style="justify-content:flex-end">' + (dis ? '<button type="button" class="textbtn" aria-disabled="true" aria-describedby="ra-r">모두 읽음</button><span class="sr" id="ra-r">' + T("읽지 않은 알림이 없어요") + '</span>' : textBtn("모두 읽음", { go: "inbox-all-read" })) + '</div>'; }
+/* 승인 알림을 읽은 뒤 닫으면 종 점이 없는 흐름 5 read-home으로(global_unread=false, 2026-12-17 결정 #3) */
+const CLOSE_HOME_READ = { label: "닫기", href: "flow-5-home.html?s=read-home" };
+function readAll(dis, to) { return '<div class="row-actions" style="justify-content:flex-end">' + (dis ? '<button type="button" class="textbtn" aria-disabled="true" aria-describedby="ra-r">모두 읽음</button><span class="sr" id="ra-r">' + T("읽지 않은 알림이 없어요") + '</span>' : textBtn("모두 읽음", { go: to || "inbox-all-read" })) + '</div>'; }
 const FLOW = {
   id: "flow-6-alerts",
   title: "흐름 6 · 신청 직후 알림 권한·등록 결과 알림 내역",
@@ -355,9 +357,10 @@ const FLOW = {
       note: "알림으로 권한 부여·내역을 푸시로 재표시 금지. 닫으면 센터 없음으로.",
       render: function () { return { title: "알림 내역", close: CLOSE_NONE, body: readAll() + inboxItem({ go: "inbox-read-busy" }) }; } },
     { id: "inbox-read-busy", group: "알림 내역(센터 없음)", name: "읽음 29 처리 중 → 09로 active 확인",
-      next: [["09 active → 흐름 5 첫 센터 홈", "flow-5-home.html?s=first-home-loading"], ["이미 해제됨", "inbox-not-active"]],
+      next: [["09 active → 흐름 5 첫 센터 홈(미읽음 없음)", "flow-5-home.html?s=read-home-loading"], ["이미 해제됨", "inbox-not-active"]],
       api: "전역 읽음 29(null,F,R5) → 28·09 (startup-api-matrix.md:71)", cases: ["T18"],
-      refs: ["screen-flows.md:198 하나를 누르면 일반 변경 복구를 따르는 29로 읽고 이동 후 28·09 갱신", "screen-flows.md:158 승인 알림만으로 권한을 주지 않는다"],
+      refs: ["screen-flows.md:198 하나를 누르면 일반 변경 복구를 따르는 29로 읽고 이동 후 28·09 갱신", "screen-flows.md:158 승인 알림만으로 권한을 주지 않는다", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
+      note: "유일한 미읽음을 읽었으므로 09 갱신 뒤 has_unread=false·global_unread=false다. 흐름 5로 갈 때 종 점이 없는 read-home-loading으로 이어진다.",
       render: function () { return { title: "알림 내역", body: readAll(true) + inboxItem({ busy: true }) }; } },
     { id: "inbox-not-active", group: "알림 내역(센터 없음)", name: "승인했지만 이미 해제된 센터 · 전환 없이 내역",
       api: "거절·해제·이미 해제된 승인은 전환 없이 내역 (startup-api-matrix.md:71)", cases: ["T18"],
@@ -379,7 +382,17 @@ const FLOW = {
       api: "28(C) → registration (startup-api-matrix.md:71·76 활성 C 지정은 해당 일반 내역도 포함)", cases: ["T18"],
       refs: ["screen-flows.md:198 28은 선택 센터 일반 건과 모든 센터의 승인·거절·관리자 해제를 합친 최근 30일 목록", "02 HOME-06"],
       note: "가상 정보에 일반 알림이 없어 등록 승인 한 건만 보인다. 닫으면 현재 센터 탭으로.",
-      render: function () { return { title: "알림 내역", close: CLOSE_HOME, body: '<p class="muted">' + T("가상센터 알림과 모든 센터의 등록 결과") + '</p>' + readAll() + inboxItem({ go: "inbox-read-busy" }) }; } }
+      render: function () { return { title: "알림 내역", close: CLOSE_HOME, body: '<p class="muted">' + T("가상센터 알림과 모든 센터의 등록 결과") + '</p>' + readAll(false, "inbox-center-all-read") + inboxItem({ go: "inbox-read-busy" }) }; } },
+    { id: "inbox-center-read", group: "알림 내역(센터 있음)", name: "28(C) · 승인 알림 읽은 뒤",
+      api: "28(C) → registration(read_at 있음) · 09 → has_unread=false, global_unread=false (startup-api-matrix.md:71·76)", cases: ["T18"],
+      refs: ["screen-flows.md:198 최근 30일, 최신순 제목·본문·시각과 읽음 여부를 글자와 모양으로", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
+      note: "흐름 5 read-home의 종으로 연다. 닫으면 종 점이 없는 흐름 5 read-home으로 간다. 항목을 누르면 다시 29 뒤 09로 active를 확인한다.",
+      render: function () { return { title: "알림 내역", close: CLOSE_HOME_READ, body: '<p class="muted">' + T("가상센터 알림과 모든 센터의 등록 결과") + '</p>' + readAll(true) + inboxItem({ read: true, go: "inbox-read-busy" }) }; } },
+    { id: "inbox-center-all-read", group: "알림 내역(센터 있음)", name: "28(C) · 모두 읽음(30) 후",
+      api: "상단 모두 읽음 30은 현재 목록 범위에만 (screen-flows.md:198) · 30 → 28·09 → has_unread=false, global_unread=false", cases: ["T18"],
+      refs: ["screen-flows.md:198", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
+      note: "센터 있음 내역의 모두 읽음 결과다. 닫으면 종 점이 없는 흐름 5 read-home으로 간다(센터 선택 유지).",
+      render: function () { return { title: "알림 내역", close: CLOSE_HOME_READ, body: '<p class="muted">' + T("가상센터 알림과 모든 센터의 등록 결과") + '</p>' + readAll(true) + inboxItem({ read: true, go: "inbox-read-busy" }), toast: T("모두 읽음으로 표시했어요") }; } }
   ]
 };
 
