@@ -13,10 +13,10 @@
 
 ## 문구 규칙
 
-- 화면 글의 원문은 원문 다섯 문서([screen-flows.md](../screen-flows.md)·[startup-api-matrix.md](../startup-api-matrix.md)·[01-tech-stack.md](../../foundation/01-tech-stack.md)·[02-requirements.md](../../foundation/02-requirements.md)·[design-system.md](../design-system.md))와 [copy.md](../copy.md)다(2026-12-17 문구 확정 1차로 copy.md를 더함). 시안의 표시 없는 글은 이 여섯 문서 중 하나에 글자 그대로 있어야 한다.
+- 화면 글의 원문은 원문 다섯 문서([screen-flows.md](../screen-flows.md)·[startup-api-matrix.md](../startup-api-matrix.md)·[01-tech-stack.md](../../foundation/01-tech-stack.md)·[02-requirements.md](../../foundation/02-requirements.md)·[design-system.md](../design-system.md))와 [copy.md](../copy.md)다(2026-12-17 문구 확정 1차로 copy.md를 더함). 시안의 표시 없는 글은 이 여섯 문서 중 하나에 글자 그대로 있어야 한다. 같은 화면 글이 원문 다섯 문서와 copy.md에 다르게 있으면 copy.md가 기준이다(2026-12-17 사용자 결정 A, [02-requirements.md](../../foundation/02-requirements.md) 3줄 “화면에 보이는 글의 최종 원문은 copy.md가 기준”, copy.md 머리말).
 - **점선 밑줄**(`T()`)은 여섯 문서 어디에도 없는 임시 문구다. 새 화면을 그리며 글을 지어 넣을 때 쓰고, 문구 작업 때 copy.md로 옮긴 뒤 뗀다. 문구 확정 1차 뒤 0개다.
 - **파선 밑줄**(`K(번호, 글)`)은 [copy.md 3절](../copy.md#3-핵심-문구2026-12-17-사용자-확정) 핵심 문구가 사용자 검토를 기다리는 동안 쓴 표시다(조작판 “사용자 검토 대기 핵심 문구” 목록과 함께). 2026-12-17 사용자가 13개를 모두 확정해(K05는 대안 ③ 상황별, 나머지는 확정안 그대로) 시안의 글을 확정 글로 맞추고 `K()`·파선 표시·조작판 목록을 공통 스크립트·CSS에서 뗐다. 확정된 핵심 글과 쓰인 상태는 [temp-phrases.md](temp-phrases.md)다.
-- 시안의 글을 바꿀 때는 copy.md의 확정안을 먼저 고치고 시안을 맞춘다. 문구가 원문 다섯 문서와 충돌하면 원문 문서는 고치지 않고 보고한다(copy.md 1.7절). 02-requirements.md 161줄은 2026-12-17 사용자 결정 A로 copy.md K07 확정안에 맞춰 고쳤다.
+- 시안의 글을 바꿀 때는 copy.md의 확정안을 먼저 고치고 시안을 맞춘다. 문구가 원문 다섯 문서와 충돌하면 결정 A에 따라 copy.md의 글을 시안에 쓰고, 원문 문서는 고치지 않고 copy.md 1.7절에 기록해 보고한다. 02-requirements.md 161줄은 2026-12-17 사용자 결정 A로 copy.md K07 확정안에 맞춰 고쳤다.
 
 ## 1. 범위
 
