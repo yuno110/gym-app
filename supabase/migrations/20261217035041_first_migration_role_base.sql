@@ -17,7 +17,16 @@
 --           gym_phone_sync         번호 동기화 트리거 실행 소유자(01 phone)
 --           gym_signup             complete_signup 소유자(래퍼 EXECUTE, 31 INSERT). 함수는 작업 3
 --           gym_incomplete_cleanup 미완료 정리 선정 소유자(MFA 래퍼 EXECUTE). 함수는 정리 기준 결정 뒤
---   모두 NOLOGIN·NOINHERIT·NOBYPASSRLS. postgres 는 구성원 INHERIT FALSE·SET TRUE(배포 때 SET ROLE 로 소유자 생성)
+--   모두 NOLOGIN·NOINHERIT·NOBYPASSRLS. postgres 는 구성원 INHERIT FALSE·SET FALSE 가 평소 상태다.
+--
+-- SET 옵션 규칙(사용자 결정 2026-12-17: 배포할 때만 SET TRUE. 06-security.md 배포 기준 3 "SET ROLE 로 다른 소유자가 되지 못하게")
+--   이 파일과 앞으로의 마이그레이션은 모두 다음 순서를 지킨다.
+--     켜기: SET ROLE 이 필요한 구간 바로 앞에서 grant <쓸 gym 역할> to postgres with inherit false, set true;
+--     작업: SET ROLE 로 소유자를 정해 객체를 만들고 기본 권한을 바꾼다. 구간 끝은 reset role;
+--     끄기: 같은 파일(같은 거래) 안에서 grant <같은 역할> to postgres with inherit false, set false;
+--   postgres 는 CREATE ROLE 때 자동으로 받은 ADMIN 행이 있어 스스로 켜고 끌 수 있다. 켜기·끄기는 같은 거래이므로
+--   중간에 실패하면 함께 롤백된다. 끄기를 빠뜨리면 8-9 실행기의 G01(구성원 INHERIT·SET 모두 FALSE)이 FAIL 한다.
+--   SET ROLE 로 만든 객체의 소유자와 ALTER DEFAULT PRIVILEGES 결과는 끈 뒤에도 그대로다(소유자·pg_default_acl 에 저장).
 -- =====================================================================================
 
 do $$
@@ -47,8 +56,9 @@ begin
   end loop;
 end $$;
 
--- 배포 기준 3: postgres 는 구성원 INHERIT FALSE. 복원 작업 때만 gym_deploy 의 INHERIT 를 켠다(06 백업 복원).
--- SET TRUE 는 이 마이그레이션이 SET ROLE 로 소유자를 정해 객체를 만들고 기본 권한을 바꾸는 데 필요하다.
+-- 배포 기준 3: postgres 는 구성원 INHERIT FALSE. 복원 작업 때만 INHERIT 를 켠다(06 백업 복원).
+-- [SET 켜기] 아래 SET ROLE 구간(1~10절)에서만 SET TRUE. 10절 끝에서 끈다(머리 주석의 규칙).
+-- SET FALSE 이면 SET ROLE·CREATE SCHEMA … AUTHORIZATION·ALTER … OWNER TO 가 42501 로 거절된다(8-9 실측).
 grant gym_deploy, gym_session_mirror, gym_admin_flag_mirror, gym_phone_sync, gym_signup, gym_incomplete_cleanup
    to postgres with inherit false, set true;
 
@@ -425,6 +435,11 @@ reset role;
 set role gym_deploy;
 revoke create on schema private from gym_session_mirror, gym_admin_flag_mirror, gym_phone_sync, postgres;
 reset role;
+
+-- [SET 끄기] SET ROLE 구간 끝. 같은 거래 안에서 평소 상태(INHERIT FALSE·SET FALSE)로 되돌린다.
+-- 아래 11절(auth 트리거 설치·초기 적재)은 postgres 자신으로 실행하므로 SET 이 필요 없다.
+grant gym_deploy, gym_session_mirror, gym_admin_flag_mirror, gym_phone_sync, gym_signup, gym_incomplete_cleanup
+   to postgres with inherit false, set false;
 
 -- -------------------------------------------------------------------------------------
 -- 11. auth 표 트리거 설치(설치자 postgres)와 같은 거래 안의 초기 적재

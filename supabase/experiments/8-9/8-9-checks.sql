@@ -24,9 +24,11 @@ select string_agg(rolname, ',' order by rolname) as n from pg_roles
 select count(*) as n from pg_auth_members m join pg_roles r on r.oid = m.roleid
  where m.member = 'postgres'::regrole and r.rolname like 'gym\_%' and m.inherit_option \gset
 \warn ROWS|:n
-\warn CHECK|C03|postgres|postgres 의 gym 역할 SET TRUE 구성원 수|ALLOW:6
+-- SET 옵션은 평소 FALSE 이고 이 파일은 실행기가 연 시험 도구용 SET 창 안에서 돈다. 평소 상태 판정은 run.ps1 의 G01·G02 가 한다.
+-- 여기서는 상태와 무관한 근거만 본다: postgres 가 6개 역할의 ADMIN 을 가져 배포·복원 때 스스로 SET 을 켜고 끌 수 있다.
+\warn CHECK|C03|postgres|postgres 의 gym 역할 ADMIN 구성원 수(배포·복원 때 SET 을 스스로 켜는 근거)|ALLOW:6
 select count(distinct m.roleid) as n from pg_auth_members m join pg_roles r on r.oid = m.roleid
- where m.member = 'postgres'::regrole and r.rolname like 'gym\_%' and m.set_option \gset
+ where m.member = 'postgres'::regrole and r.rolname like 'gym\_%' and m.admin_option \gset
 \warn ROWS|:n
 \warn CHECK|C04|postgres|스키마 소유자와 PUBLIC 권한 수|ALLOW:api=gym_deploy/0,app=gym_deploy/0,core=gym_deploy/0,private=gym_deploy/0
 select string_agg(nspname || '=' || pg_get_userbyid(nspowner) || '/' ||
