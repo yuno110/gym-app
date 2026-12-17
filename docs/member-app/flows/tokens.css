@@ -1,0 +1,91 @@
+/* ===== tokens.css 시작 =====
+   회원 앱 디자인 시스템(docs/member-app/design-system.md, 아티팩트 버전 1797471138-6642) 값 그대로.
+   화면 규칙은 역할 이름만 쓴다. 대표색은 청록 brand-teal(2026-12-17 확정).
+   크기 단위: 1pt = CSS 1px(design-system.md 9절). 글자 크기는 rem이라 큰 글자(200%)에서 함께 커진다. */
+html {
+  /* 2절 색 역할 · 라이트 */
+  --bg: #F4F5F7;
+  --surface: #FFFFFF;
+  --text: #1B1D21;
+  --muted: #555B66;
+  --warn: #B3261E;
+  --disabled: #8C929B;
+  --focus: #0B57D0;
+  --accent: #0B6E69;          /* brand-teal */
+  --accent-pressed: #085752;  /* brand-teal-pressed */
+  --accent-soft: #E0F1EF;     /* brand-teal-soft */
+  --on-accent: #FFFFFF;       /* on-brand-teal */
+  --line: #D5D9DF;
+  --warn-soft: #FBEDEC;
+  --on-warn: #FFFFFF;
+  --warn-pressed: #8F1E18;
+  --disabled-bg: #E4E6EA;
+  --disabled-text: #5E646D;
+  --scrim: rgba(17, 19, 22, 0.48);
+  --success: #1E7B34;
+  --mark-reserved: #1F5FBF;
+  /* 6절 그림자(라이트만) */
+  --shadow-sheet: 0 -4px 16px rgba(17, 19, 22, 0.12);
+  --shadow-dialog: 0 8px 24px rgba(17, 19, 22, 0.18);
+  --shadow-toast: 0 4px 12px rgba(17, 19, 22, 0.20);
+  /* 5절 서체 단계(크기 / 줄 높이). 1rem = 16pt, 큰 글자에서 루트가 32px */
+  --num-22: 1.375rem;  --num-22-lh: 1.75rem;
+  --title-20: 1.25rem; --title-20-lh: 1.75rem;
+  --heading-18: 1.125rem; --heading-18-lh: 1.625rem;
+  --button-17: 1.0625rem; --button-17-lh: 1.5rem;
+  --body-16: 1rem; --body-16-lh: 1.5rem;
+  --label-14: 0.875rem; --label-14-lh: 1.25rem;
+  --small-14: 0.875rem; --small-14-lh: 1.25rem;
+  --caption-12: 0.75rem; --caption-12-lh: 1rem;
+  --caption-12-tab-max: 16px;   /* 하단 탭 라벨 상한 ×1.33 */
+  /* 6절 간격 */
+  --space-2: 2px; --space-4: 4px; --space-8: 8px; --space-10: 10px; --space-12: 12px;
+  --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px;
+  /* 6절 모서리 */
+  --radius-6: 6px; --radius-8: 8px; --radius-10: 10px; --radius-12: 12px;
+  --radius-16: 16px; --radius-18: 18px; --radius-full: 999px;
+  /* 6절 크기·터치 영역 */
+  --touch-min: 44px;
+  --button-height: 52px;
+  --dialog-button-height: 48px;
+  --bar-height: 56px;
+  --icon: 24px;
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --border-control: 2px;
+  --border-hairline: 1px;
+  --reason-bar: 4px;
+  --sheet-top: 84px;
+  --field-min: 48px;  /* 7절 입력 필드 칸 최소 높이 */
+  font-size: 16px;
+}
+html[data-eff-theme="dark"] {
+  /* 2절 색 역할 · 다크 */
+  --bg: #121417;
+  --surface: #1E2125;
+  --text: #ECEDEF;
+  --muted: #AEB4BC;
+  --warn: #F2B8B5;
+  --disabled: #6B717A;
+  --focus: #8AB4F8;
+  --accent: #5CCFC4;
+  --accent-pressed: #45B0A6;
+  --accent-soft: #1B3431;
+  --on-accent: #0B1F1D;
+  --line: #373B42;
+  --warn-soft: #3A2423;
+  --on-warn: #14181D;
+  --warn-pressed: #E39A96;
+  --disabled-bg: #2A2D32;
+  --disabled-text: #A3A9B1;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --success: #7FD28F;
+  --mark-reserved: #8AB4F8;
+  /* 다크는 그림자 없음(가림막으로 구분) */
+  --shadow-sheet: none;
+  --shadow-dialog: none;
+  --shadow-toast: none;
+}
+/* 5절 큰 글자(200%) */
+html[data-text="large"] { font-size: 32px; }
+/* ===== tokens.css 끝 ===== */
