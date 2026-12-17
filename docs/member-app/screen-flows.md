@@ -24,27 +24,27 @@
 | HOME-01, HOME-02, HOME-03, HOME-04, HOME-05, HOME-06 | [고정 상단 바·센터 선택 목록](#home) | 09, 28 · 선택 범위와 공통 설정 | 시안: [flows/flow-5-home.html](flows/flow-5-home.html) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
 | HOME-07, HOME-08 | [홈 하단 네 탭](#home) | 09 → 17 · 첫 진입 | 시안: [flows/flow-5-home.html](flows/flow-5-home.html) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
 | HOME-09, HOME-10, CTR-07 | [미읽음 표시·등록 결과와 푸시 진입](#alerts) | 09, 28, 29 · 대상 센터 재확인 | 시안: [flows/flow-5-home.html](flows/flow-5-home.html) · [flows/flow-6-alerts.html](flows/flow-6-alerts.html). 다른 센터 푸시 진입(HOME-10)은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| NTF-01, NTF-03, NTF-04, NTF-05 | [알림 내역·모두 읽음·관련 화면](#alerts) | 28~30 · 종류별 이동 | 시안: [flows/flow-6-alerts.html](flows/flow-6-alerts.html)(등록 결과). 다른 알림 종류의 이동은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
+| NTF-01, NTF-03, NTF-04, NTF-05 | [알림 내역·모두 읽음·관련 화면](#alerts) | 28~30 · 종류별 이동 | 시안: [flows/flow-6-alerts.html](flows/flow-6-alerts.html)(등록 결과) · [flows/flow-11-notices.html](flows/flow-11-notices.html)(공지·새 수강권). 예약류 알림의 13 이동은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
 | NTF-02, NTF-06 | [서버 보관·발송과 기기 표시](#alerts) | 32, E6, E7, 28 · 내역과 전달 분리 | 시안 불필요: 서버 보관·발송과 기기 표시는 화면 밖 처리([화면 밖 확인](#alerts), 13단계 실제 푸시 점검) |
 | NTF-07 | [알림 권한 첫 안내(센터 가입 신청 직후)·OS 요청](#alerts) | OS 거부 후에도 이용 | 시안: [flows/flow-6-alerts.html](flows/flow-6-alerts.html) |
-| SET-01, SET-02, SET-03 | [설정 목록·로그인 정보·프로필 수정·번호 변경](#settings) | X2, 04, A3, 01, A6, A2 · 수단은 표시만 | 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| SET-05, SET-06 | [설정의 알림 스위치와 기기 설정 안내](#settings) | X2, 31 · 전체와 종류별 | 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| SET-07, SET-08, APP-04 | [화면 설정·전체 테마](#design) | 기기별 선택과 역할 색 | 시안 미작성: 첫 공동 결과물 범위 밖(후속). 테마 적용은 모든 흐름 시안과 D의 조작판에서 라이트·다크·시스템으로 확인 |
-| SET-09, SET-10, SET-12 | [센터 관리·순서 변경·신청 관리](#center) | 09, 10, 05~08 · 추가와 카드 재사용 | 시안 미작성: 첫 공동 결과물 범위 밖(후속). 신청 카드는 [flows/flow-4-center.html](flows/flow-4-center.html)와 같은 카드 |
-| SET-11 | [연결 끊기 확인창](#settings) | 11, 12 · 일정 영향 | 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| SET-13, SET-14 | [앱 정보·약관 원문·스토어](#settings) | X1, W | 시안 미작성: 첫 공동 결과물 범위 밖(후속). 시작의 X1 판정은 [flows/flow-1-start.html](flows/flow-1-start.html) |
-| SET-15, SET-16, SET-17 | [로그아웃 확인창·탈퇴 상세·비밀번호 재확인](#exit) | A3, 32~34, E1~E5 · 종료 범위 | 시안 미작성: 첫 공동 결과물 범위 밖(후속). 종료 재개 상태는 [flows/flow-1-start.html](flows/flow-1-start.html) |
-| PASS-01, PASS-02, PASS-07, PASS-10 | [수강권 탭·가로 카드·빈 화면](#passes) | 17 · 표시 권 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(가로 카드) · [flows/flow-5-home.html](flows/flow-5-home.html)(빈 화면) |
-| PASS-03, PASS-04, PASS-09 | [권 상세·사용 내역](#passes) | 17, 18 · 잔여와 차감·복구 | 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| PASS-05, PASS-06, PASS-08 | [홀딩 신청·날짜 시트·신청 내역·관리](#passes) | 17, 19~21 · 카드 숨김과 관리 분리 | 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
+| SET-01, SET-02, SET-03 | [설정 목록·로그인 정보·프로필 수정·번호 변경](#settings) | X2, 04, A3, 01, A6, A2 · 수단은 표시만 | 시안: [flows/flow-7-settings.html](flows/flow-7-settings.html) |
+| SET-05, SET-06 | [설정의 알림 스위치와 기기 설정 안내](#settings) | X2, 31 · 전체와 종류별 | 시안: [flows/flow-7-settings.html](flows/flow-7-settings.html) |
+| SET-07, SET-08, APP-04 | [화면 설정·전체 테마](#design) | 기기별 선택과 역할 색 | 시안: [flows/flow-7-settings.html](flows/flow-7-settings.html). 테마 적용은 모든 흐름 시안과 D의 조작판에서 라이트·다크·시스템으로 확인 |
+| SET-09, SET-10, SET-12 | [센터 관리·순서 변경·신청 관리](#center) | 09, 10, 05~08 · 추가와 카드 재사용 | 시안: [flows/flow-8-centers.html](flows/flow-8-centers.html). 신청 카드는 [flows/flow-4-center.html](flows/flow-4-center.html)와 같은 카드 |
+| SET-11 | [연결 끊기 확인창](#settings) | 11, 12 · 일정 영향 | 시안: [flows/flow-8-centers.html](flows/flow-8-centers.html) |
+| SET-13, SET-14 | [앱 정보·약관 원문·스토어](#settings) | X1, W | 시안: [flows/flow-7-settings.html](flows/flow-7-settings.html). 시작의 X1 판정은 [flows/flow-1-start.html](flows/flow-1-start.html) |
+| SET-15, SET-16, SET-17 | [로그아웃 확인창·탈퇴 상세·비밀번호 재확인](#exit) | A3, 32~34, E1~E5 · 종료 범위 | 시안: [flows/flow-9-exit.html](flows/flow-9-exit.html). 종료 재개 상태는 [flows/flow-1-start.html](flows/flow-1-start.html) |
+| PASS-01, PASS-02, PASS-07, PASS-10 | [수강권 탭·가로 카드·빈 화면](#passes) | 17 · 표시 권 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(가로 카드) · [flows/flow-10-passes.html](flows/flow-10-passes.html)(가로 카드) · [flows/flow-5-home.html](flows/flow-5-home.html)(빈 화면) |
+| PASS-03, PASS-04, PASS-09 | [권 상세·사용 내역](#passes) | 17, 18 · 잔여와 차감·복구 | 시안: [flows/flow-10-passes.html](flows/flow-10-passes.html) |
+| PASS-05, PASS-06, PASS-08 | [홀딩 신청·날짜 시트·신청 내역·관리](#passes) | 17, 19~21 · 카드 숨김과 관리 분리 | 시안: [flows/flow-10-passes.html](flows/flow-10-passes.html) |
 | CLS-01, CLS-02, CLS-03, CLS-10 | [수업예약 탭·주월 달력](#classes) | 15, 13 · 날짜와 범례 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
 | CLS-04, CLS-05, CLS-06, CLS-07, CLS-08, CLS-09, CLS-11 | [날짜별 카드·상세 입구](#classes) | 13, 14 · 마감돼도 열람 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
 | BKG-07, BKG-08, BKG-09, BKG-10, BKG-11, BKG-12 | [수업 상세 바텀시트·권 선택](#booking) | 14, 17 · 불가 이유와 예상치 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
-| BKG-01, BKG-02, BKG-03, BKG-04, BKG-13, BKG-16 | [예약·취소 확인창·중복 검사](#booking) | 14, 22, 23 · 대리 예약 포함 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(예약 확인창·처리 중·결과). 예약 취소 23·대리 예약·시간 중복은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| BKG-05, BKG-06, BKG-14, BKG-15 | [대기 신청·취소·자동 승격과 탭 갱신](#booking) | 24, 25, 13~18, 28 · 잔여 대조 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(대기 신청·대기중). 대기 취소 25·자동 승격 알림은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| ANN-01, ANN-02, ANN-03, ANN-04, ANN-05 | [공지사항 탭·상세](#more) | 26, 27, 02, 09 · 빈 결과 재확인 | 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| MY-01, MY-02, MY-03 | [마이페이지 탭·내 일정·지난 수업](#more) | X2, 09, 16, 14 · 프로필과 수업 시트 공유 | 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| APP-02, APP-03, APP-05 | [모든 화면의 조회·오류·복귀와 변경 상태](#state) | 원 조회, X7, X8 · 중복 방지 | 시안: [flows/README.md](flows/README.md) 여섯 흐름(로딩·빈 성공·오류·오프라인·429·처리 중·결과 확인 중·완료 뒤 조회 실패) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
+| BKG-01, BKG-02, BKG-03, BKG-04, BKG-13, BKG-16 | [예약·취소 확인창·중복 검사](#booking) | 14, 22, 23 · 대리 예약 포함 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(예약 확인창·처리 중·결과) · [flows/flow-12-my.html](flows/flow-12-my.html)(예약 취소 23·취소 불가). 대리 예약·시간 중복은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
+| BKG-05, BKG-06, BKG-14, BKG-15 | [대기 신청·취소·자동 승격과 탭 갱신](#booking) | 24, 25, 13~18, 28 · 잔여 대조 | 시안: [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(대기 신청·대기중) · [flows/flow-12-my.html](flows/flow-12-my.html)(대기 취소 25). 자동 승격 알림은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
+| ANN-01, ANN-02, ANN-03, ANN-04, ANN-05 | [공지사항 탭·상세](#more) | 26, 27, 02, 09 · 빈 결과 재확인 | 시안: [flows/flow-11-notices.html](flows/flow-11-notices.html) |
+| MY-01, MY-02, MY-03 | [마이페이지 탭·내 일정·지난 수업](#more) | X2, 09, 16, 14 · 프로필과 수업 시트 공유 | 시안: [flows/flow-12-my.html](flows/flow-12-my.html) |
+| APP-02, APP-03, APP-05 | [모든 화면의 조회·오류·복귀와 변경 상태](#state) | 원 조회, X7, X8 · 중복 방지 | 시안: [flows/README.md](flows/README.md) 열두 흐름(로딩·빈 성공·오류·오프라인·429·처리 중·결과 확인 중·완료 뒤 조회 실패) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
 
 SET-04 등 P1·P2와 관리자 전용 화면은 제외한다. 번호 없는 4장의 횟수제·기간제 및 알림 12종은 수강권·예약·알림에, 5장의 비기능 조건은 공통 처리와 [후속 검증](#evidence)에 포함한다.
 
