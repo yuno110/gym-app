@@ -44,7 +44,7 @@
 1. [Data API 노출 설정](https://supabase.com/docs/guides/api/securing-your-api)은 api만 둔다. public·app·private·core·auth와 내부 뷰·다른 API·Realtime으로 같은 자료를 우회 공개하지 않는다. api에는 28과 허용한 invoker만 둔다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 소유다. 이 역할 소유 표가 auth.users FK를 가질 수 없는지는 8-8에서 확인한다. 가질 수 없으면 `postgres` 소유 자체 계정 표 하나를 01·04가 참조하고 이 한 표만 소유자 예외로 두는 대체안이 추천안이며 아직 확정하지 않았다([R-FK](auth-constraint-design.md#lock-order)).
 2. 앱 객체의 PUBLIC·anon·authenticated·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
 3. anon과 authenticated는 api와 필요한 private 진입점의 스키마 USAGE, authenticated만 공지 열을 위한 app USAGE를 받는다. 둘 다 core 사용 금지다. 서버 로그인은 private USAGE와 담당 함수 EXECUTE만 받는다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다.
-4. 28개 전부 ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS·서비스 키는 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 예외는 auth 관리 객체 읽기 전용 래퍼뿐이다. 가입 상태·가입 완료의 MFA·amr(1절), 미완료 정리의 MFA, 필요 시 탈퇴 amr 확인에 한해 `postgres` 소유 래퍼를 비노출 private에 빈 search_path와 정적 SQL로 둔다. 판정 래퍼는 불리언만 반환하고 확정 번호 원값은 complete_signup 소유자만 EXECUTE하는 별도 래퍼 하나만 반환한다. EXECUTE는 지정 소유자에게만 주고 check_actor 등 매 요청 경로와 관리자 부여에는 쓰지 않는다([래퍼 범위](auth-constraint-design.md#auth-read)). [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)를 따른다.
+4. 30개(01~28과 [Auth 미러](04-table-specification.md#s29) 29·30) 전부 ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS·서비스 키는 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 예외는 auth 관리 객체 읽기 전용 래퍼뿐이다. 가입 상태·가입 완료의 MFA·amr(1절), 미완료 정리의 MFA, 필요 시 탈퇴 amr 확인에 한해 `postgres` 소유 래퍼를 비노출 private에 빈 search_path와 정적 SQL로 둔다. 판정 래퍼는 불리언만 반환하고 확정 번호 원값은 complete_signup 소유자만 EXECUTE하는 별도 래퍼 하나만 반환한다. EXECUTE는 지정 소유자에게만 주고 check_actor 등 매 요청 경로와 관리자 부여에는 쓰지 않는다([래퍼 범위](auth-constraint-design.md#auth-read)). [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)를 따른다.
 
 ### 표를 정책으로 옮기는 방법
 
@@ -107,6 +107,8 @@
 | 26 private.pending_commands | – | – | 접수 I, 선두·결과 조회 R, 실행 RD 해당 Q. 재시도 중 인자·시각 불변 |
 | 27 private.account_deletions | – | – | 검사 R, 탈퇴·미완료 선정 I, 삭제 작업 RUD 해당 U·시도만 |
 | 28 api.app_versions | R 공개 | R 공개 | 운영 RIU 플랫폼별 빌드·URL, 최소 이상 최신·역행 금지 |
+| 29 세션 미러(예시 core.auth_session_mirror) | – | – | 비노출 스키마, ENABLE·FORCE RLS. 쓰기는 세션 미러 트리거 실행 소유자의 I·D만: auth.sessions AFTER INSERT의 S·U 추가, auth.sessions AFTER DELETE의 해당 S와 auth.users AFTER DELETE의 해당 U 행 삭제. U 없음. 읽기는 check_actor 검사 소유자와 종료 확인·기기 정리 경로 소유자의 R만. 클라이언트·Spring 접근 없음 |
+| 30 관리 표시 미러(예시 core.auth_admin_flag_mirror) | – | – | 비노출 스키마, ENABLE·FORCE RLS. 쓰기는 관리 표시 미러 트리거 실행 소유자의 I·D만: auth.users AFTER INSERT와 관리 표시 키 `WHEN` 조건 AFTER UPDATE에서 표시가 생기면 추가·사라지면 삭제, 계정 삭제 시 29의 auth.users AFTER DELETE 트리거가 함께 삭제. U 없음. 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin 1차 확인·U 잠금 뒤 재검사 소유자의 R만. 클라이언트·Spring 접근 없음 |
 
 ### 내부 정책의 동작별 조건
 

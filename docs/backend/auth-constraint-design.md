@@ -9,7 +9,7 @@
 ## 결정 상태
 
 - 결정일: 2026-12-17. 사용자가 아래 조사 보고(독립 검증 통과본)의 4.2절 쟁점에 대해 결정했다.
-- 반영 문서: [06 권한](06-security.md), [05 함수](05-database-functions.md), [03 DB 설계](03-database-design.md), [01 9·10장](../foundation/01-tech-stack.md#9-로그인-방식), [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up), [로컬 준비](local-setup.md). 04·07은 이번에 고치지 않았다.
+- 반영 문서: [06 권한](06-security.md), [05 함수](05-database-functions.md), [03 DB 설계](03-database-design.md), [01 9·10장](../foundation/01-tech-stack.md#9-로그인-방식), [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up), [로컬 준비](local-setup.md). 04는 이후 커밋 3cf024b에서 [29 세션 미러·30 관리 표시 미러](04-table-specification.md#s29)를 추가해 반영했고, 07은 고치지 않았다.
 - 아래 표의 줄 인용(예: 06:47)은 조사 보고와 같이 커밋 48a499f 기준이다.
 
 | 번호 | 결정 | 조사 보고 근거 |
