@@ -1,11 +1,11 @@
 # 8단계 여정 작업 2 · 가입 전 공통 계약 시험
 
-마이그레이션이 아니다. `supabase/migrations/20261217061740_journey2_common_contract.sql`이 만든 실제 객체와 약관 공개 사이트 W(`terms-site/`)를 로컬과 개발 클라우드에서 시험한다. 결과 기록은 [2026-12-17 작업 2](../../../docs/backend/evidence/2026-12-17-journey-2.md)에 있다.
+마이그레이션이 아니다. `supabase/migrations/20261217061740_journey2_common_contract.sql`과 수정 마이그레이션 `20261217072838_journey2_member_row_policies.sql`(회원 경로 정책·01 열 권한)이 만든 실제 객체와 약관 공개 사이트 W(`terms-site/`)를 로컬과 개발 클라우드에서 시험한다. 결과 기록은 [2026-12-17 작업 2](../../../docs/backend/evidence/2026-12-17-journey-2.md)에 있다.
 
 | 파일 | 내용 |
 |---|---|
 | `run.ps1` | 실행기. G01 구성원 옵션(16개 역할) → 시험 도구 SET 창 → 정리 → SQL 시험 → 잠금 대기 초과 → [로컬] W 미래 시행 준비 → 게시 순서 DB 쪽 → [로컬] W 시험 → Data API(실제 JWT) → 정리 → SET 창 닫기 → G02 |
-| `j2-checks.sql` | C 카탈로그(확장된 전체 스냅숏), P 역할별 허용·거절, O O1·O4, S 세션 판정·01·02, U 04 즉시 변경과 X8. 시험 데이터는 거래 안에서만 만들고 롤백 |
+| `j2-checks.sql` | C 카탈로그(확장된 전체 스냅숏), P 역할별 허용·거절, O O1·O4, S 세션 판정·01·02, U 04 즉시 변경과 X8, M 회원 경로 RLS 행 경계(요청 문맥을 둔 채 gym_member_read·gym_member_write 로 직접 전환해 01·25 의 타인 행 0행·자기 행만). 시험 데이터는 거래 안에서만 만들고 롤백 |
 | `j2-vars.sql`·`j2-setup.sql` | 고정 UUID·가짜 번호, 시험 계정 6개(회원·미완료·관리 표시·27 삭제 대기·remove_device 표식) |
 | `j2-hold.sql`·`j2-lock.sql` | 다른 연결이 25 요청 키 잠금을 쥔 동안 `lock_timeout` 1초로 TEMPORARILY_UNAVAILABLE·효과 0건 |
 | `j2-terms.sql` | O1 게시 순서의 DB 쪽(실패 주입 → 재시도, DB 값 오기, 미래 시행 전환). `SNAP|이름|JSON`을 stdout 에 내고 거래를 롤백한다. 실행기가 이 스냅숏으로 W 쪽(build·verify)을 단계별로 재현한다 |

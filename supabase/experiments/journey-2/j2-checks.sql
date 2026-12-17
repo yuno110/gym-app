@@ -1,6 +1,7 @@
 -- 작업 2 객체 시험(postgres 로 실행, 마이그레이션 아님). 판정 표기는 ../lib.ps1 의 Read-Gt8Checks.
 -- C: 카탈로그(확장된 전체 스냅숏)  P: 역할별 허용·거절(자동 커밋, 데이터 없음)
 -- O: O1·O4(한 거래, 롤백)  S·U: 세션 판정·01·02·04 즉시 변경·X8(같은 거래, 롤백)
+-- M: 회원 경로 RLS 행 경계(D1, 요청 문맥을 둔 채 내부 역할로 직접 전환, 한 거래, 롤백)
 -- 커밋되는 변경은 없다. SET ROLE 을 쓰므로 실행기가 연 시험 도구 SET 창 안에서 돈다.
 \set ON_ERROR_STOP 0
 \set VERBOSITY verbose
@@ -39,7 +40,7 @@ select string_agg(c.oid::regclass::text || '=' || coalesce((select string_agg(pg
                     from aclexplode(c.relacl) a where a.grantee <> c.relowner), '-'), ',' order by c.oid::regclass::text collate "C") as n
   from pg_class c where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' \gset
 \warn ROWS|:n
-\warn CHECK|C07|postgres|우리 표의 열 권한(표.열=grantee:권한)|ALLOW:api.app_versions.latest_build=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,api.app_versions.minimum_build=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,api.app_versions.platform=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT,api.app_versions.store_url=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,app.command_results.actor_id=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.actor_kind=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.input_hash=gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.operation=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.request_id=gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.result_code=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.result_ref=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.members.auth_user_id=gym_actor_check:SELECT+gym_member_write:SELECT+gym_phone_sync:SELECT,app.members.birth_date=gym_member_write:SELECT+gym_member_write:UPDATE,app.members.gender=gym_member_write:SELECT+gym_member_write:UPDATE,app.members.id=gym_actor_check:SELECT+gym_member_write:SELECT,app.members.name=gym_member_write:SELECT+gym_member_write:UPDATE,app.members.phone=gym_phone_sync:SELECT+gym_phone_sync:UPDATE+gym_registered_lookup:SELECT,app.terms.document_url=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.effective_at=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.id=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.is_required=gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.kind=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.version=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,private.account_deletions.auth_user_id=gym_actor_check:SELECT,private.accounts.auth_user_id=gym_deploy:REFERENCES+gym_signup:INSERT+gym_signup:SELECT,private.auth_admin_flag_mirror.user_id=gym_actor_check:SELECT+gym_admin_flag_mirror:INSERT+gym_admin_flag_mirror:SELECT+gym_session_mirror:SELECT,private.auth_session_mirror.session_id=gym_actor_check:SELECT+gym_session_mirror:INSERT+gym_session_mirror:SELECT,private.auth_session_mirror.user_id=gym_actor_check:SELECT+gym_session_mirror:INSERT+gym_session_mirror:SELECT
+\warn CHECK|C07|postgres|우리 표의 열 권한(표.열=grantee:권한)|ALLOW:api.app_versions.latest_build=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,api.app_versions.minimum_build=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,api.app_versions.platform=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT,api.app_versions.store_url=anon:SELECT+authenticated:SELECT+gym_release_publish:INSERT+gym_release_publish:SELECT+gym_release_publish:UPDATE,app.command_results.actor_id=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.actor_kind=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.input_hash=gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.operation=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.request_id=gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.result_code=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.command_results.result_ref=gym_actor_check:SELECT+gym_member_read:SELECT+gym_member_write:INSERT+gym_member_write:SELECT,app.members.auth_user_id=gym_actor_check:SELECT+gym_phone_sync:SELECT,app.members.birth_date=gym_member_write:UPDATE,app.members.gender=gym_member_write:UPDATE,app.members.id=gym_actor_check:SELECT+gym_member_write:SELECT,app.members.name=gym_member_write:UPDATE,app.members.phone=gym_phone_sync:SELECT+gym_phone_sync:UPDATE+gym_registered_lookup:SELECT,app.terms.document_url=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.effective_at=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.id=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.is_required=gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.kind=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,app.terms.version=gym_terms_check:SELECT+gym_terms_publish:INSERT+gym_terms_publish:SELECT,private.account_deletions.auth_user_id=gym_actor_check:SELECT,private.accounts.auth_user_id=gym_deploy:REFERENCES+gym_signup:INSERT+gym_signup:SELECT,private.auth_admin_flag_mirror.user_id=gym_actor_check:SELECT+gym_admin_flag_mirror:INSERT+gym_admin_flag_mirror:SELECT+gym_session_mirror:SELECT,private.auth_session_mirror.session_id=gym_actor_check:SELECT+gym_session_mirror:INSERT+gym_session_mirror:SELECT,private.auth_session_mirror.user_id=gym_actor_check:SELECT+gym_session_mirror:INSERT+gym_session_mirror:SELECT
 select string_agg(x, ',' order by x collate "C") as n from (
   select c.oid::regclass::text || '.' || t.attname || '=' || string_agg(pg_get_userbyid(a.grantee) || ':' || a.privilege_type, '+'
            order by pg_get_userbyid(a.grantee), a.privilege_type) as x
@@ -57,7 +58,7 @@ select count(*) as n from pg_proc p
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
    and not coalesce(p.proconfig @> array['search_path=""'], false) \gset
 \warn ROWS|:n
-\warn CHECK|C10|postgres|함수 전체(스키마.이름=소유자/DEFINER/소유자 외 EXECUTE 대상)|ALLOW:api.get_command_result=gym_deploy/false/authenticated;api.is_registered=gym_deploy/false/anon+authenticated;api.signup_status=gym_deploy/false/authenticated;api.update_profile=gym_deploy/false/authenticated;core.update_profile=gym_deploy/false/gym_member_write;private.account_lock_key=gym_deploy/false/gym_phone_sync+gym_signup;private.auth_confirmed_phone=postgres/true/gym_signup;private.auth_has_mfa_factor=postgres/true/gym_incomplete_cleanup+gym_signup;private.auth_has_other_login=postgres/true/gym_signup;private.auth_phone_confirmed=postgres/true/gym_signup;private.auth_session_amr_within=postgres/true/gym_signup;private.check_actor=gym_actor_check/true/gym_member_read+gym_member_write;private.command_input_hash=gym_deploy/false/gym_member_read+gym_member_write;private.command_result_data=gym_deploy/false/gym_member_read+gym_member_write;private.envelope_fail=gym_deploy/false/gym_member_read+gym_member_write+gym_registered_lookup;private.envelope_ok=gym_deploy/false/gym_member_read+gym_member_write+gym_registered_lookup;private.get_command_result_from_session=gym_member_read/true/authenticated;private.is_registered=gym_registered_lookup/true/anon+authenticated;private.lock_account=gym_deploy/false/gym_phone_sync+gym_signup;private.lock_namespace=gym_deploy/false/gym_phone_sync+gym_signup;private.lock_request_key=gym_deploy/false/gym_member_write;private.mirror_admin_flag=gym_admin_flag_mirror/true/postgres;private.mirror_session_delete=gym_session_mirror/true/postgres;private.mirror_session_insert=gym_session_mirror/true/postgres;private.mirror_user_delete=gym_session_mirror/true/postgres;private.normalize_command_input=gym_deploy/false/gym_member_read+gym_member_write;private.publish_terms=gym_terms_publish/true/gym_op_terms;private.reconcile_auth_mirrors=postgres/false/-;private.release_version=gym_release_publish/true/gym_op_release;private.request_actor=gym_deploy/false/gym_member_read+gym_member_write;private.request_lock_key=gym_deploy/false/gym_member_write;private.resolve_result=gym_deploy/false/gym_member_read+gym_member_write;private.set_row_timestamps=gym_deploy/false/-;private.signup_status_from_session=gym_member_read/true/authenticated;private.sync_confirmed_phone=gym_phone_sync/true/postgres;private.sync_member_phone=gym_deploy/false/gym_phone_sync;private.terms_for_check=gym_terms_check/true/gym_op_terms_check;private.update_profile_from_session=gym_member_write/true/authenticated
+\warn CHECK|C10|postgres|함수 전체(스키마.이름=소유자/DEFINER/소유자 외 EXECUTE 대상)|ALLOW:api.get_command_result=gym_deploy/false/authenticated;api.is_registered=gym_deploy/false/anon+authenticated;api.signup_status=gym_deploy/false/authenticated;api.update_profile=gym_deploy/false/authenticated;core.update_profile=gym_deploy/false/gym_member_write;private.account_lock_key=gym_deploy/false/gym_phone_sync+gym_signup;private.auth_confirmed_phone=postgres/true/gym_signup;private.auth_has_mfa_factor=postgres/true/gym_incomplete_cleanup+gym_signup;private.auth_has_other_login=postgres/true/gym_signup;private.auth_phone_confirmed=postgres/true/gym_signup;private.auth_session_amr_within=postgres/true/gym_signup;private.check_actor=gym_actor_check/true/gym_member_read+gym_member_write;private.command_input_hash=gym_deploy/false/gym_member_read+gym_member_write;private.command_result_data=gym_deploy/false/gym_member_read+gym_member_write;private.envelope_fail=gym_deploy/false/gym_member_read+gym_member_write+gym_registered_lookup;private.envelope_ok=gym_deploy/false/gym_member_read+gym_member_write+gym_registered_lookup;private.get_command_result_from_session=gym_member_read/true/authenticated;private.is_registered=gym_registered_lookup/true/anon+authenticated;private.is_session_member=gym_actor_check/true/gym_member_read+gym_member_write;private.lock_account=gym_deploy/false/gym_phone_sync+gym_signup;private.lock_namespace=gym_deploy/false/gym_phone_sync+gym_signup;private.lock_request_key=gym_deploy/false/gym_member_write;private.mirror_admin_flag=gym_admin_flag_mirror/true/postgres;private.mirror_session_delete=gym_session_mirror/true/postgres;private.mirror_session_insert=gym_session_mirror/true/postgres;private.mirror_user_delete=gym_session_mirror/true/postgres;private.normalize_command_input=gym_deploy/false/gym_member_read+gym_member_write;private.publish_terms=gym_terms_publish/true/gym_op_terms;private.reconcile_auth_mirrors=postgres/false/-;private.release_version=gym_release_publish/true/gym_op_release;private.request_actor=gym_deploy/false/gym_actor_check+gym_member_read+gym_member_write;private.request_lock_key=gym_deploy/false/gym_member_write;private.resolve_result=gym_deploy/false/gym_member_read+gym_member_write;private.set_row_timestamps=gym_deploy/false/-;private.signup_status_from_session=gym_member_read/true/authenticated;private.sync_confirmed_phone=gym_phone_sync/true/postgres;private.sync_member_phone=gym_deploy/false/gym_phone_sync;private.terms_for_check=gym_terms_check/true/gym_op_terms_check;private.update_profile_from_session=gym_member_write/true/authenticated
 select string_agg(f, ';' order by f collate "C") as n from (
   select p.pronamespace::regnamespace::text || '.' || p.proname || '=' || pg_get_userbyid(p.proowner) || '/' || p.prosecdef || '/' ||
          coalesce((select string_agg(pg_get_userbyid(a.grantee), '+' order by pg_get_userbyid(a.grantee))
@@ -92,6 +93,22 @@ set role gym_member_write;
 select (private.request_lock_key('member', :'N1', 'update_profile', :'RL')
         = ('x' || left(encode(sha256(convert_to('member|' || :'N1' || '|update_profile|' || :'RL', 'UTF8')), 'hex'), 8))::bit(32)::integer)::text as n \gset
 reset role;
+\warn ROWS|:n
+-- D1(수정 마이그레이션 20261217072838): 회원 경로 정책에 무조건 참이 없어야 한다(06-security.md:109)
+\warn CHECK|C17|postgres|회원 경로 역할(gym_member_read·gym_member_write·PUBLIC)에 붙은 SELECT·UPDATE 정책 중 USING 또는 실효 WITH CHECK 가 true·없음인 수|ALLOW:0
+select count(*) as n from pg_policy p
+ where p.polroles && array['gym_member_read'::regrole::oid, 'gym_member_write'::regrole::oid, 0::oid]
+   and p.polcmd in ('r', 'w', '*')
+   and (coalesce(pg_get_expr(p.polqual, p.polrelid), 'true') = 'true'
+        or (p.polcmd in ('w', '*')
+            and coalesce(pg_get_expr(p.polwithcheck, p.polrelid), pg_get_expr(p.polqual, p.polrelid), 'true') = 'true')) \gset
+\warn ROWS|:n
+\warn CHECK|C18|postgres|회원 경로 정책 조건(표:정책:명령:USING:WITH CHECK, 작은따옴표는 큰따옴표로 표기). 01·25 는 현재 세션 N 의 행만(06:114·118·126·184)|ALLOW:app.command_results:command_results_member_read_select:r:((actor_kind = "member"::text) AND private.is_session_member(actor_id)):-;app.command_results:command_results_member_write_insert:a:-:(actor_kind = "member"::text);app.command_results:command_results_member_write_select:r:((actor_kind = "member"::text) AND private.is_session_member(actor_id)):-;app.members:members_member_write_select:r:private.is_session_member(id):-;app.members:members_member_write_update:w:private.is_session_member(id):private.is_session_member(id)
+select string_agg(c.relnamespace::regnamespace::text || '.' || c.relname || ':' || p.polname || ':' || p.polcmd::text || ':' ||
+                  translate(coalesce(pg_get_expr(p.polqual, p.polrelid), '-') || ':' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '-'), '''', '"'),
+                  ';' order by c.relnamespace::regnamespace::text collate "C", c.relname, p.polname) as n
+  from pg_policy p join pg_class c on c.oid = p.polrelid
+ where p.polroles && array['gym_member_read'::regrole::oid, 'gym_member_write'::regrole::oid, 0::oid] \gset
 \warn ROWS|:n
 
 -- =====================================================================================
@@ -181,6 +198,13 @@ reset role;
 set role anon; select :E as n from (select api.is_registered(null) j) x \gset
 reset role;
 \warn ROWS|:n
+-- O2(수정 마이그레이션): 개인 변경 정의자의 01 SELECT 는 id 만(06-security.md:46 "실제 사용하는 열만")
+\warn CHECK|P38|gym_member_write|01 name SELECT(프로필 열은 UPDATE 만, 읽지 않음)|DENY:42501:permission denied for table members
+set role gym_member_write; select name from app.members; reset role;
+\warn CHECK|P39|gym_member_write|01 auth_user_id SELECT(판정은 check_actor 소유자만)|DENY:42501:permission denied for table members
+set role gym_member_write; select auth_user_id from app.members; reset role;
+\warn CHECK|P40|authenticated|정책용 함수 is_session_member 직접 호출(임의 N 판정 금지)|DENY:42501:permission denied for function is_session_member
+set role authenticated; select private.is_session_member(:'N1'); reset role;
 
 -- =====================================================================================
 \warn SECTION|O|운영 실행 역할|O1 publish_terms·O4 release_version·약관 대조(한 거래, 끝에 롤백)
@@ -517,6 +541,110 @@ reset role;
 \warn ROWS|:n
 \warn CHECK|U38|postgres|25 에 member 외 주체·관리자 결과 없음(이번 작업은 회원 즉시 변경만)|ALLOW:0
 select count(*) as n from app.command_results where actor_kind <> 'member' \gset
+\warn ROWS|:n
+rollback;
+
+-- =====================================================================================
+\warn SECTION|M|gym_member_read·gym_member_write|회원 경로 RLS 행 경계(D1: 01·25 는 현재 세션 N 의 행만, 한 거래, 끝에 롤백)
+-- =====================================================================================
+-- 요청 문맥(request.jwt.claims)을 둔 채 내부 역할로 직접 전환해, 함수의 명시 조건 없이 정책만으로 보이는·바뀌는 행을 센다.
+-- 회원 A = U1(N1, 세션 S1·S1B), 회원 B = U2(N2, S2). 25 행은 실제 경로(04 update_profile)로 만든다.
+begin;
+\ir j2-setup.sql
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', :'U2', 'session_id', :'S2')::text, true) \g /dev/null
+\warn CHECK|M01|authenticated|준비: 회원 B update_profile(R1)|ALLOW:OK:{"member_id": "00000000-0000-4000-8000-000000292002"}
+set local role authenticated; select :E as n from (select api.update_profile('바다', '2001-01-01', 'male', :'R1') j) x \gset
+reset role;
+\warn ROWS|:n
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', :'U1', 'session_id', :'S1')::text, true) \g /dev/null
+\warn CHECK|M02|authenticated|준비: 회원 A update_profile(R1, 정책 변경 뒤에도 즉시 변경 성공)|ALLOW:OK:{"member_id": "00000000-0000-4000-8000-000000292001"}
+set local role authenticated; select :E as n from (select api.update_profile('하늘', '2000-05-06', 'female', :'R1') j) x \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M03|postgres|준비 확인: R1 의 25 행 주체(A·B 각 1)|ALLOW:00000000-0000-4000-8000-000000292001,00000000-0000-4000-8000-000000292002
+select string_agg(actor_id::text, ',' order by actor_id) as n from app.command_results where request_id = :'R1' \gset
+\warn ROWS|:n
+-- A 문맥(U1·S1)
+\warn CHECK|M04|gym_member_read|A 문맥: 25 의 B 행(actor_id=N2) 직접 SELECT|ALLOW:0
+set local role gym_member_read; select count(*) as n from app.command_results where actor_id = :'N2' \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M05|gym_member_read|A 문맥: 25 의 다른 회원 표식(N6 remove_device) 직접 SELECT|ALLOW:0
+set local role gym_member_read; select count(*) as n from app.command_results where actor_id = :'N6' \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M06|gym_member_read|A 문맥: 25 전체 SELECT(조건 없음)는 A 자신의 행만(주체:행 수)|ALLOW:00000000-0000-4000-8000-000000292001:1
+set local role gym_member_read; select string_agg(actor_id::text || ':' || c, ',' order by actor_id) as n from (select actor_id, count(*) c from app.command_results group by actor_id) s \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M07|gym_member_write|A 문맥: 25 의 B 행 직접 SELECT|ALLOW:0
+set local role gym_member_write; select count(*) as n from app.command_results where actor_id = :'N2' \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M08|gym_member_write|A 문맥: 25 전체 SELECT(조건 없음)는 A 자신의 행만(주체:행 수)|ALLOW:00000000-0000-4000-8000-000000292001:1
+set local role gym_member_write; select string_agg(actor_id::text || ':' || c, ',' order by actor_id) as n from (select actor_id, count(*) c from app.command_results group by actor_id) s \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M09|gym_member_write|A 문맥: 01 의 B 행(id=N2) 직접 SELECT|ALLOW:0
+set local role gym_member_write; select count(*) as n from app.members where id = :'N2' \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M10|gym_member_write|A 문맥: 01 전체 SELECT(조건 없음)는 A 자신의 행만|ALLOW:00000000-0000-4000-8000-000000292001
+set local role gym_member_write; select string_agg(id::text, ',' order by id) as n from app.members \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M11|gym_member_write|A 문맥: 01 의 B 행 직접 UPDATE(정책상 0행)|ALLOW:0
+set local role gym_member_write; update app.members set name = 'gtj2-m11' where id = :'N2';
+\set n :ROW_COUNT
+reset role;
+\warn ROWS|:n
+\warn CHECK|M12|gym_member_write|A 문맥: 01 전체 직접 UPDATE(조건 없음)도 A 자신의 행만(1행)|ALLOW:1
+set local role gym_member_write; update app.members set name = 'gtj2-m12';
+\set n :ROW_COUNT
+reset role;
+\warn ROWS|:n
+\warn CHECK|M13|postgres|직접 UPDATE 뒤 01 이름(N1·N2·N5·N6 순: A 만 바뀜)|ALLOW:gtj2-m12,바다,시험오,시험육
+select string_agg(name, ',' order by id) as n from app.members where id in (:'N1', :'N2', :'N5', :'N6') \gset
+\warn ROWS|:n
+\warn CHECK|M14|gym_member_read|정책용 함수 값: A 문맥에서 N1·N2·NULL|ALLOW:true|false|false
+set local role gym_member_read; select private.is_session_member(:'N1')::text || '|' || private.is_session_member(:'N2')::text || '|' || private.is_session_member(null)::text as n \gset
+reset role;
+\warn ROWS|:n
+-- 같은 U1 의 다른 세션 S1B: 판정 단위는 N 이므로 자기 행이 보인다
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', :'U1', 'session_id', :'S1B')::text, true) \g /dev/null
+\warn CHECK|M15|gym_member_read|같은 U1 의 다른 세션 S1B: 25 자기 행(R1)|ALLOW:1
+set local role gym_member_read; select count(*) as n from app.command_results where request_id = :'R1' \gset
+reset role;
+\warn ROWS|:n
+-- 유효 U·S 가 아니면 자기 행도 보이지 않는다(06:114)
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', :'U1', 'session_id', :'S2')::text, true) \g /dev/null
+\warn CHECK|M16|gym_member_write|U1 에 다른 계정 세션 S2 조합: 01 자기 행(N1) SELECT|ALLOW:0
+set local role gym_member_write; select count(*) as n from app.members where id = :'N1' \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M17|gym_member_read|U1 에 다른 계정 세션 S2 조합: 25 자기 행 SELECT|ALLOW:0
+set local role gym_member_read; select count(*) as n from app.command_results where actor_id = :'N1' \gset
+reset role;
+\warn ROWS|:n
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', :'U6', 'session_id', :'S6')::text, true) \g /dev/null
+\warn CHECK|M18|gym_member_write|차단 세션 S6(remove_device 표식): 01 자기 행(N6) SELECT|ALLOW:0
+set local role gym_member_write; select count(*) as n from app.members where id = :'N6' \gset
+reset role;
+\warn ROWS|:n
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', :'U5', 'session_id', :'S5')::text, true) \g /dev/null
+\warn CHECK|M19|gym_member_write|27 삭제 대기 U5: 01 자기 행(N5) SELECT|ALLOW:0
+set local role gym_member_write; select count(*) as n from app.members where id = :'N5' \gset
+reset role;
+\warn ROWS|:n
+select set_config('request.jwt.claims', '', true) \g /dev/null
+\warn CHECK|M20|gym_member_read|요청 문맥(JWT) 없음: 25 전체 SELECT|ALLOW:0
+set local role gym_member_read; select count(*) as n from app.command_results \gset
+reset role;
+\warn ROWS|:n
+\warn CHECK|M21|gym_member_write|요청 문맥(JWT) 없음: 01 전체 직접 UPDATE|ALLOW:0
+set local role gym_member_write; update app.members set name = 'gtj2-m21';
+\set n :ROW_COUNT
+reset role;
 \warn ROWS|:n
 rollback;
 \warn SECTION|END|postgres|끝
