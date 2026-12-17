@@ -107,8 +107,8 @@
 | 26 private.pending_commands | – | – | 접수 I, 선두·결과 조회 R, 실행 RD 해당 Q. 재시도 중 인자·시각 불변 |
 | 27 private.account_deletions | – | – | 검사 R, 탈퇴·미완료 선정 I, 삭제 작업 RUD 해당 U·시도만 |
 | 28 api.app_versions | R 공개 | R 공개 | 운영 RIU 플랫폼별 빌드·URL, 최소 이상 최신·역행 금지 |
-| 29 세션 미러(예시 core.auth_session_mirror) | – | – | 비노출 스키마, ENABLE·FORCE RLS. 쓰기는 세션 미러 트리거 실행 소유자의 I·D만: auth.sessions AFTER INSERT의 S·U 추가, auth.sessions AFTER DELETE의 해당 S와 auth.users AFTER DELETE의 해당 U 행 삭제. U 없음. 읽기는 check_actor 검사 소유자와 종료 확인·기기 정리 경로 소유자의 R만. 클라이언트·Spring 접근 없음 |
-| 30 관리 표시 미러(예시 core.auth_admin_flag_mirror) | – | – | 비노출 스키마, ENABLE·FORCE RLS. 쓰기는 관리 표시 미러 트리거 실행 소유자의 I·D만: auth.users AFTER INSERT와 관리 표시 키 `WHEN` 조건 AFTER UPDATE에서 표시가 생기면 추가·사라지면 삭제, 계정 삭제 시 29의 auth.users AFTER DELETE 트리거가 함께 삭제. U 없음. 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin 1차 확인·U 잠금 뒤 재검사 소유자의 R만. 클라이언트·Spring 접근 없음 |
+| 29 세션 미러(예시 core.auth_session_mirror) | – | – | 비노출 스키마, ENABLE·FORCE RLS. 쓰기는 세션 미러 트리거 실행 소유자의 I·D만: auth.sessions AFTER INSERT의 S·U 추가, auth.sessions AFTER DELETE의 해당 S와 auth.users AFTER DELETE의 해당 U 행 삭제. 같은 실행 소유자가 auth.users AFTER DELETE에서 30의 해당 U 행도 D. U 없음. 읽기는 check_actor 검사 소유자와 종료 확인·기기 정리 경로 소유자의 R만. 클라이언트·Spring 접근 없음 |
+| 30 관리 표시 미러(예시 core.auth_admin_flag_mirror) | – | – | 비노출 스키마, ENABLE·FORCE RLS. 쓰기는 관리 표시 미러 트리거 실행 소유자의 I·D와 29 세션 미러 트리거 실행 소유자의 D만: auth.users AFTER INSERT와 관리 표시 키 `WHEN` 조건 AFTER UPDATE에서 표시가 생기면 추가·사라지면 삭제, 계정 삭제 시 29의 auth.users AFTER DELETE 트리거가 그 실행 소유자 권한으로 함께 삭제. U 없음. 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin 1차 확인·U 잠금 뒤 재검사 소유자의 R만. 클라이언트·Spring 접근 없음 |
 
 ### 내부 정책의 동작별 조건
 
@@ -202,7 +202,7 @@
 | private.resolve_result | 즉시·실행·결과 조회, 상속 | 주체별 키와 해시 조회, 이전 결과는 현재 보이는 참조만 |
 | sync_confirmed_phone | auth.users AFTER UPDATE FOR EACH ROW, 번호 동기화 전용 SECURITY DEFINER | OLD.phone·NEW.phone·NEW 확정 여부·NEW.id만 다음 함수에 전달하고 NEW 반환. 소유자는 NOLOGIN·NOBYPASSRLS이고 auth 권한이 없으며 auth를 재조회하지 않는다. X·일반 RPC 없음 |
 | private.sync_member_phone | 위 트리거 함수 소유자만 EXECUTE, SECURITY INVOKER | 같은 실행 권한으로 확정 번호·확정 상태가 바뀐 경우에만 U 계정 잠금(짧은 lock_timeout, 아래 Auth 번호 동기화)을 잡은 뒤 확정 번호 변경만 동기화하고 변경 수 반환. X 없음 |
-| 세션 미러 트리거 함수(이름 미정) | auth.sessions AFTER INSERT·AFTER DELETE와 auth.users AFTER DELETE FOR EACH ROW, 세션 미러 전용 SECURITY DEFINER | OLD/NEW의 세션 id·user_id만으로 세션 미러 행을 넣고 지운다. auth 재조회·advisory 잠금 없음. X·일반 RPC 없음 |
+| 세션 미러 트리거 함수(이름 미정) | auth.sessions AFTER INSERT·AFTER DELETE와 auth.users AFTER DELETE FOR EACH ROW, 세션 미러 쓰기와 30 계정 삭제 정리 전용 SECURITY DEFINER | OLD/NEW의 세션 id·user_id만으로 세션 미러 행을 넣고 지운다. auth.users AFTER DELETE에서는 OLD.id로 관리 표시 미러(30)의 해당 U 행도 지운다. auth 재조회·advisory 잠금 없음. X·일반 RPC 없음 |
 | 관리 표시 미러 트리거 함수(이름 미정) | auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE, 관리 표시 전용 SECURITY DEFINER | NEW.id와 관리 표시만으로 관리 표시 미러 행을 넣고 지운다. 계정 삭제 시 행은 세션 미러의 auth.users AFTER DELETE 트리거가 함께 지운다. X·일반 RPC 없음 |
 | auth 읽기 래퍼(private, 이름 미정) | 2절 배포 기준 4의 지정 경로 소유자만 EXECUTE, `postgres` 소유 SECURITY DEFINER | 읽기 전용·정적 SQL. 판정 래퍼는 불리언만, 확정 번호 원값은 complete_signup 소유자 전용 래퍼 하나만 반환. X 없음 |
 | core.check_terms | 가입·신청, 상속 | 동의 종류·적용 버전 확인 |
@@ -219,7 +219,7 @@
 ### Auth 번호 동기화
 
 - [트리거 설치자](https://www.postgresql.org/docs/current/sql-createtrigger.html)에게는 설치 시 auth 표 TRIGGER와 외부 트리거 함수의 스키마 USAGE·EXECUTE가 필요하다. 최소 권한 역할에는 auth 표 TRIGGER를 줄 수 없으므로 설치자는 `postgres`다([실행 기록](evidence/2026-12-17-privileges-auth.md) C05). 실행 소유자가 설치자에게 해당 트리거 함수의 EXECUTE만 부여하고(같은 기록 O02) 배포 시점에만 설치한다. 설치 자격으로 helper 호출을 허용하지 않는다. [실행 시에는 외부 함수 소유자 권한](https://www.postgresql.org/docs/current/trigger-definition.html)을 쓰므로 설치자와 실행 소유자를 분리한다. Auth 갱신 역할에 앱 쓰기 권한을 추가하지 않는다. 세션 미러 트리거 세 개와 관리 표시 미러 트리거 두 개도 같은 원칙이다.
-- 실행 소유자에게 private·app USAGE, private.sync_member_phone의 정확한 서명 EXECUTE, 01의 auth_user_id·phone SELECT와 phone UPDATE만 준다. auth 스키마 USAGE와 auth 표 SELECT는 주지 않는다(부여 불가, 8-7-b). 세션 미러·관리 표시 미러 트리거의 실행 소유자도 auth 권한 없이 OLD/NEW만 쓰고 각 미러 표의 INSERT·DELETE 등 최소 권한만 받는다. 01.updated_at은 2절의 BEFORE 트리거가 기록한다. 01의 이 역할 전용 SELECT·UPDATE USING은 계정 연결 행, WITH CHECK는 계정 연결과 정규화 번호 형식을 요구한다. 열 권한으로 U 교체를 막고 함수가 NEW.id=U로 조회·갱신 대상을 고정한다.
+- 실행 소유자에게 private·app USAGE, private.sync_member_phone의 정확한 서명 EXECUTE, 01의 auth_user_id·phone SELECT와 phone UPDATE만 준다. auth 스키마 USAGE와 auth 표 SELECT는 주지 않는다(부여 불가, 8-7-b). 세션 미러·관리 표시 미러 트리거의 실행 소유자도 auth 권한 없이 OLD/NEW만 쓰고 각 미러 표의 INSERT·DELETE 등 최소 권한만 받는다. 세션 미러 트리거 실행 소유자는 auth.users AFTER DELETE의 계정 삭제 정리를 위해 관리 표시 미러(30)의 DELETE도 받는다. INSERT는 받지 않는다. 01.updated_at은 2절의 BEFORE 트리거가 기록한다. 01의 이 역할 전용 SELECT·UPDATE USING은 계정 연결 행, WITH CHECK는 계정 연결과 정규화 번호 형식을 요구한다. 열 권한으로 U 교체를 막고 함수가 NEW.id=U로 조회·갱신 대상을 고정한다.
 - Auth 거래가 그 auth.users 행을 잡고 있으므로 NEW가 최신 값이다. 확정 번호·확정 상태가 바뀐 경우에만 같은 U 계정 잠금을 짧은 lock_timeout으로 얻는다. 시간을 넘기면 번호 변경을 실패시키고 사용자가 재시도한다(값은 8-8 측정으로 정함). 잠금 뒤 VOLATILE 함수의 READ COMMITTED 새 문장에서 01만 다시 읽고 NEW 값으로 갱신한다. auth 표는 재조회하지 않는다([순서 규칙](auth-constraint-design.md#lock-order)). 임시 번호·미완료·관리자 전용은 0건, 형식 오류·고유 충돌은 Auth 거래까지 롤백한다. [Supabase의 Auth 트리거 주의사항](https://supabase.com/docs/guides/auth/managing-user-data)에 따라 설치·실행 권한과 실패 영향을 배포 전에 확인한다.
 
 ### 운영과 서버 진입점

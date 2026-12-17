@@ -722,7 +722,7 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 
 - **DB** · PK(session_id). auth.sessions·auth.users로 FK를 두지 않는다(06 관리 객체 경계의 "앱 FK 없음"). 행 수명은 트리거가 맞춘다. 01·04의 auth.users FK 가능 여부(R-FK, 8-8)와는 무관하다. ENABLE·FORCE RLS.
 - **조회** · PK로 check_actor가 S를 찾아 user_id=U를 대조하고 종료 확인은 S 부재를 확인한다. (user_id)로 auth.users 삭제 트리거가 해당 U의 행 전체를 지운다.
-- **처리** · 쓰기는 세션 미러 트리거 실행 소유자의 INSERT·DELETE만이다. auth.sessions AFTER INSERT에서 행을 넣고, auth.sessions AFTER DELETE에서 그 S의 행을, auth.users AFTER DELETE에서 해당 U의 행 전체를 지운다. auth 재조회·advisory 잠금·UPDATE는 없다. 미러 변경은 Auth 거래와 함께 커밋·롤백되며 트리거가 실패하면 로그인·로그아웃·비밀번호 변경·찾기·계정 삭제도 실패한다. 읽기는 check_actor 검사 소유자와 06이 지정한 종료 확인·기기 정리 경로 소유자만 SELECT한다. 트리거 생성과 같은 거래에서 `postgres`가 기존 세션을 1회 초기 적재하고, 트리거를 거치지 않은 삭제·생성으로 생긴 불일치는 정기 대조와 `postgres` 정리 작업으로 맞춘다. 만료로 Auth cleanup이 늦게 지우는 세션은 그때까지 남는다([세션 미러 비교](auth-constraint-design.md#session-mirror)).
+- **처리** · 쓰기는 세션 미러 트리거 실행 소유자의 INSERT·DELETE만이다. auth.sessions AFTER INSERT에서 행을 넣고, auth.sessions AFTER DELETE에서 그 S의 행을, auth.users AFTER DELETE에서 해당 U의 행 전체를 지운다. 같은 auth.users AFTER DELETE에서 [30 관리 표시 미러](#s30)의 해당 U 행도 지우므로 이 실행 소유자는 30의 DELETE도 받는다(별도 삭제 트리거 없음). auth 재조회·advisory 잠금·UPDATE는 없다. 미러 변경은 Auth 거래와 함께 커밋·롤백되며 트리거가 실패하면 로그인·로그아웃·비밀번호 변경·찾기·계정 삭제도 실패한다. 읽기는 check_actor 검사 소유자와 06이 지정한 종료 확인·기기 정리 경로 소유자만 SELECT한다. 트리거 생성과 같은 거래에서 `postgres`가 기존 세션을 1회 초기 적재하고, 트리거를 거치지 않은 삭제·생성으로 생긴 불일치는 정기 대조와 `postgres` 정리 작업으로 맞춘다. 만료로 Auth cleanup이 늦게 지우는 세션은 그때까지 남는다([세션 미러 비교](auth-constraint-design.md#session-mirror)).
 - **예** · S1, U1.
 
 <a id="s30"></a>
@@ -737,7 +737,7 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 
 - **DB** · PK(user_id). auth.users로 FK를 두지 않는다. 행 수명은 트리거가 맞추며 R-FK와 무관하다. ENABLE·FORCE RLS. 관리 표시 키 이름·값 형식과 실제 열 이름(`raw_app_meta_data` 추정)은 8-8 확인 후 8-9에서 확정한다. 표시 값 자체를 담는 열은 문서 근거가 없어 두지 않는다.
 - **조회** · 사용자 PK 단건 조회 외 추가 인덱스 없음.
-- **처리** · 쓰기는 관리 표시 미러 트리거 실행 소유자의 INSERT·DELETE만이다. auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE에서 NEW.id와 관리 표시만 보고 표시가 생기면 넣고 사라지면 지운다. UPDATE는 없다. 계정 삭제 시 행은 29의 auth.users AFTER DELETE 트리거가 함께 지운다. 트리거가 실패하면 관리자 계정 발급과 관리 표시 변경도 실패한다. 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin의 1차 확인·U 잠금 뒤 재검사 소유자만 SELECT한다([05 grant_admin](05-database-functions.md), [06 1절](06-security.md#actor)). 29와 같이 초기 적재와 정기 대조가 필요하다([관리 표시 미러](auth-constraint-design.md#auth-read)).
+- **처리** · 쓰기는 관리 표시 미러 트리거 실행 소유자의 INSERT·DELETE와 29 세션 미러 트리거 실행 소유자의 DELETE만이다. auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE에서 NEW.id와 관리 표시만 보고 표시가 생기면 넣고 사라지면 지운다. UPDATE는 없다. 계정 삭제 시 행은 29의 auth.users AFTER DELETE 트리거가 그 실행 소유자의 30 DELETE 권한으로 함께 지운다. 트리거가 실패하면 관리자 계정 발급과 관리 표시 변경도 실패하고, 29의 삭제 트리거가 실패하면 계정 삭제도 실패한다. 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin의 1차 확인·U 잠금 뒤 재검사 소유자만 SELECT한다([05 grant_admin](05-database-functions.md), [06 1절](06-security.md#actor)). 29와 같이 초기 적재와 정기 대조가 필요하다([관리 표시 미러](auth-constraint-design.md#auth-read)).
 - **예** · U2(관리자 전용 계정).
 
 <a id="relations"></a>
