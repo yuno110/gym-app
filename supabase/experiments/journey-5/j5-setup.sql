@@ -363,7 +363,7 @@ begin
     perform gtj5.halt('pair_collision', pg_catalog.jsonb_build_object('center', v_p.center_id, 't', v_p.received_at));
     return pg_catalog.jsonb_build_object('status', 'HALTED', 'reason', 'pair_collision');
   end if;
-  -- 요청 키(모형 이름 공간 75002) → 회원 → 센터 순서(05:76·77)
+  -- 요청 키(모형 이름 공간 75002) → 회원 → 센터 순서(05:75·76. 작업 6 단계 보강에서 줄 번호만 정정)
   perform pg_catalog.pg_advisory_xact_lock(75002, pg_catalog.hashtext(v_p.op || ':' || v_p.request_id::text));
   if v_stall = 'after_key_lock' then perform gtj5.stall(v_gate, v_ms); end if;
   if v_p.member_id is not null then
