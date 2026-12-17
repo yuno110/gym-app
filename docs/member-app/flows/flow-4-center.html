@@ -420,7 +420,7 @@ const FLOW = {
       render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("") + empty("building", "앱에 등록된 센터가 아직 없어요", "나중에 다시 확인해 주세요.", textBtn("새로고침", { go: "search-loading" })) }; } },
     { id: "search-error", group: "센터 검색", name: "05 오류 → 다시 시도",
       api: "조회 오류 (startup-api-matrix.md:57) 05 → 시간 초과 · 오류·재시도", cases: ["T30"],
-      refs: ["screen-flows.md:168", "02 APP-02"],
+      refs: ["screen-flows.md:171", "02 APP-02"],
       render: function () { return { title: "센터 검색", close: SEARCH_CLOSE, body: searchField("") + empty("cloudoff", "센터 목록을 불러오지 못했어요", "연결을 확인한 뒤 다시 시도해 주세요.", btn("다시 시도", { kind: "secondary", block: false, go: "search-loading" })) }; } },
     { id: "detail", group: "센터 상세", name: "상세 · 신청 없음(status none) → 센터 등록",
       next: [["센터 등록", "consent"], ["대상 소멸", "detail-gone"]],

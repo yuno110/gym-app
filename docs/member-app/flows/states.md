@@ -98,7 +98,7 @@
 | `search-query` | 센터 검색 | 부분 일치(05 "가상") | 05(가상) → 부분 일치 (startup-api-matrix.md:58) | T02 | screen-flows.md:152 입력하면 이름 부분 일치, 같은 검색어도 최신 요청만 반영 · 02 CTR-03 |
 | `search-empty` | 센터 검색 | 빈 검색 결과 → 검색어 지우기 | 05(검색어) → [] · 빈 성공은 검색어 변경 (startup-api-matrix.md:58) | T02 | screen-flows.md:152 빈 검색 결과는 검색어 지우기 · startup-api-matrix.md:58 빈 결과를 장애로 표시 금지 |
 | `search-all-empty` | 센터 검색 | 전체가 빔 → 나중에 갱신 | 05(null) → [] (startup-api-matrix.md:58) | T02 | screen-flows.md:152 전체가 비면 나중에 갱신 |
-| `search-error` | 센터 검색 | 05 오류 → 다시 시도 | 조회 오류 (startup-api-matrix.md:57) 05 → 시간 초과 · 오류·재시도 | T30 | screen-flows.md:168 · 02 APP-02 |
+| `search-error` | 센터 검색 | 05 오류 → 다시 시도 | 조회 오류 (startup-api-matrix.md:57) 05 → 시간 초과 · 오류·재시도 | T30 | screen-flows.md:171 · 02 APP-02 |
 | `detail` | 센터 상세 | 상세 · 신청 없음(status none) → 센터 등록 | 상세 CTR-04~06 (startup-api-matrix.md:59) 05 항목 → none · 이름·주소·전화 연결·운영 시간·소개, 등록 선택 시 W | T02 | screen-flows.md:153 05의 이름·주소·전화 앱 연결·운영 시간·소개, 나머지는 센터 등록 · 02 CTR-04·05 |
 | `detail-pending` | 센터 상세 | 상세 · 승인 대기 중(pending) | 09.requests → J,pending · 상세 버튼 (startup-api-matrix.md:67) | T02, T24 | screen-flows.md:153 pending이면 "승인 대기 중" · 02 CTR-05 버튼이 "승인 대기 중"으로 바뀐다 |
 | `detail-rejected` | 센터 상세 | 상세 · 거절됨 → 다시 신청 | 05 항목 → rejected (startup-api-matrix.md:59), 05→W→새 06 (68) | T25 | screen-flows.md:153 거절이면 다시 신청 · screen-flows.md:156 05 상세 재확인 후 W부터 재신청 |
