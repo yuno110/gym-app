@@ -21,6 +21,7 @@
 - [화면별 요청·응답 대조표](member-app/startup-api-matrix.md)에서 앱 시작부터 첫 센터 등록까지 API 예시와 화면별 복귀 규칙을 찾습니다.
 - [회원 앱 화면과 이동 흐름](member-app/screen-flows.md)에서 필수 요구사항별 화면과 이동 경로를 찾고 디자인 방향을 비교합니다.
 - [회원 앱 디자인 시스템](member-app/design-system.md)에서 색 역할·대비, 대표색 후보와 추천, 서체·간격, 부품 상태 규격과 디자인 아티팩트 링크를 확인합니다.
+- [회원 앱 P0 흐름 시안](member-app/flows/README.md)에서 시작·로그인·가입·비밀번호 찾기·센터 신청·첫 승인 홈·알림 내역 시안과 시나리오별 시안 검토 기록을 확인합니다.
 - [약관 공개 사이트 W 호스팅 결정](backend/terms-site-hosting.md)에서 W 호스팅 방식 결정과 조사 근거, 문서 반영 항목을 확인합니다.
 - [auth 권한 제약 설계 결정](backend/auth-constraint-design.md)에서 Supabase auth 스키마 권한 제약에 따른 세션 검사·가입·관리자 부여 결정과 조사 근거, 8-8·8-9 확인 항목을 확인합니다.
 
