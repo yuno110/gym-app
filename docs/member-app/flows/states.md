@@ -283,12 +283,13 @@
 
 ## 흐름 10 · 수강권 상세·사용 내역·홀딩
 
-[flow-10-passes.html](flow-10-passes.html) · 상태 38개
+[flow-10-passes.html](flow-10-passes.html) · 상태 39개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
 | `pass-tab` | 수강권 탭 | 수강권 탭 · 카드 1/2(그룹 10회권) | 17 list_passes(C) → passes=[P1,P2], manageableHolds=[] (p0-rest-api-check.md 12행) | T12 | 02 PASS-01·07(02-requirements.md:300·306) 카드에 이름·남은 횟수·기간·상태, 가로로 넘김 · screen-flows.md:272 사용 중 우선·종료일 가까운 순 · design-system.md 5절 큰 글자: 카드 하나가 화면 폭, 이전·다음 버튼 · 결정 D15 홀딩 관리 건이 없으면 영역 숨김 |
 | `pass-tab-2` | 수강권 탭 | 수강권 탭 · 카드 2/2(1개월 자유권) | 17 passes[1] = P2 unlimited (p0-rest-api-check.md 12행) | T12 | 02-requirements.md:325 기간제는 남은 횟수 대신 "무제한" |
+| `pass-tab-revoked` | 수강권 탭 | 수강권 탭 · 회수 뒤 17 다시(남은 카드 1/1, 1개월 자유권) | 17 다시 → passes=[P2], manageableHolds=[] · 회수된 P1과 그 홀딩이 빠짐 (p0-rest-api-check.md 12·13·14행) | T15 | 02-requirements.md:785 회수한 수강권은 수강권 탭에서 보이지 않음 · 07-api-specification.md:212 18 회수 거절 → 17 · 07-api-specification.md:80 PASS_REVOKED 등은 19~21이면 17 · 07-api-specification.md:238 manageableHolds는 미회수 P에 남은 홀딩만 · design-system.md 7절 수강권 카드 넘기기: 첫 카드의 이전, 마지막 카드의 다음은 비활성 |
 | `pass-detail-loading` | 권 상세 | 권 상세 · 17 값 표시 + 18로 사용 내역 갱신 중 | 17 passes[P1] 표시, 18 get_pass_history(P1) 조회 중 (p0-rest-api-check.md 12행) | T12, T15 | 02 PASS-02(02-requirements.md:301) 카드를 누르면 상세 화면 · 07-api-specification.md:211·212 17 history와 18은 같은 순서 · 결정 D13 상세와 사용 내역 한 화면 · screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께 |
 | `pass-detail` | 권 상세 | 권 상세 · 횟수제(기간·전체·남은·취소 가능·홀딩)와 사용 내역 | 18 → Entry[] 8건(debit 7·refund 1, entry_no 역순) (p0-rest-api-check.md 12행) | T12 | 02 PASS-03·04·09(02-requirements.md:302·303·308) · 02-requirements.md:317~325 숫자 뜻(전체·남은·취소 가능) · screen-flows.md:276 18 최신순 차감·복구·센터 조정과 허용된 수업 정보 · 07-api-specification.md:201 Entry |
 | `pass-detail-unlimited` | 권 상세 | 권 상세 · 기간제(무제한·제한 없음·홀딩 영역 숨김) | 17 P2 → remainingUses·totalUses null, cancelLimit null, holdDaysLimit 0·holdCountLimit 0, history [] (p0-rest-api-check.md 12행) | T12 | 02-requirements.md:325 기간제 "무제한", 취소 횟수를 정하지 않으면 "제한 없음" · 02-requirements.md:627 홀딩 일수와 횟수가 모두 0이면 홀딩 영역을 보이지 않음 · screen-flows.md:276 이력이 없으면 사용 내역 없음 |
@@ -336,9 +337,9 @@
 | `notice-list` | 공지사항 탭 | 공지 목록 · 고정 먼저·최신순, 제목·등록일 | 26 → Notice[] 3건(G1 isPinned, G2, G3) (p0-rest-api-check.md 15행) | T28 | 02 ANN-03·04(02-requirements.md:425·426) 제목과 등록일·최신순, 고정 공지는 맨 위 · screen-flows.md:320 26 고정 우선·최신순 → 27 본문, 뒤로 목록 위치 복원 · copy.md 1.4 날짜는 M월 D일, 올해가 아니면 YYYY년 M월 D일 |
 | `notice-detail-loading` | 공지사항 탭 | 공지 상세 · 27 조회 중 | 27 get_announcement(C, G1) 조회 중 (p0-rest-api-check.md 15행) | T28 | 02 ANN-02(02-requirements.md:424) |
 | `notice-detail` | 공지사항 탭 | 공지 상세 · 본문 | 27 → Notice + body (p0-rest-api-check.md 15행) | T28 | 02 ANN-02 상세 화면에서 내용 · 07-api-specification.md:262 Notice,body · 02-requirements.md:428 이미지는 P1(첫 출시 글만) |
-| `notice-empty-checking` | 공지 확인 절차 | 26 빈 목록 → 표시 보류, 02 한 번 → 09 확인 | 26 → [] · 같은 U·S로 02 한 번 → registered=true → 09 active에서 C 확인 (p0-rest-api-check.md 15행) | T28 | 07-api-specification.md:271·274 26의 []만으로는 숨긴 이유를 알 수 없어 표시를 보류하고 02를 한 번, true면 09에서 C 확인 · screen-flows.md:325 공지 예외는 미결 복구 우선, 02를 한 번만 |
+| `notice-empty-checking` | 공지 확인 절차 | 26 빈 목록 → 표시 보류, 02 한 번 → 09 확인 | 26 → [] · 같은 U·S로 02 한 번 → registered=true → 09 active에서 C 확인 (p0-rest-api-check.md 15행) | T28 | 07-api-specification.md:271·274 26의 []만으로는 숨긴 이유를 알 수 없어 표시를 보류하고 02를 한 번, true면 09에서 C 확인 · screen-flows.md:325 공지 예외는 미결 복구 우선, 02를 한 번만 · 07-api-specification.md:275 02가 false이면 회원 화면 진입을 막음 |
 | `notice-empty` | 공지 확인 절차 | 등록된 공지 없음(빈 성공) | 02 true · 09 active에 C 있음 → 26 빈 목록 그대로 (p0-rest-api-check.md 15행) | T28 | 02 ANN-05(02-requirements.md:427) 공지가 없으면 안내 문구 · screen-flows.md:325 "등록된 공지가 없어요" · design-system.md 7절 빈 화면 그림 |
-| `notice-denied-checking` | 공지 확인 절차 | 27 ACCESS_DENIED → 표시 보류, 02 → 09 확인 | 27 → ACCESS_DENIED · 02 한 번 → 09 (p0-rest-api-check.md 15행) | T28 | 07-api-specification.md:271·274 27의 ACCESS_DENIED만으로는 이유를 알 수 없다 |
+| `notice-denied-checking` | 공지 확인 절차 | 27 ACCESS_DENIED → 표시 보류, 02 → 09 확인 | 27 → ACCESS_DENIED · 02 한 번 → 09 (p0-rest-api-check.md 15행) | T28 | 07-api-specification.md:271·274 27의 ACCESS_DENIED만으로는 이유를 알 수 없다 · 07-api-specification.md:275 02가 false이면 회원 화면 진입을 막음 |
 | `notice-denied` | 공지 확인 절차 | 존재를 밝히지 않는 접근 불가(K23) | 02 true · 09에 C 있음 → 27 접근 거절 그대로 (p0-rest-api-check.md 15행) | T28 | screen-flows.md:325 27은 존재 여부를 밝히지 않는 접근 불가 · 07-api-specification.md:274 · copy.md K23 |
 | `notice-center-lost` | 공지 확인 절차 | 09에서 센터가 빠짐 → 캐시 정리·선택 복구 | 02 true · 09 active에 C 없음 → 해당 센터 캐시 삭제, 09로 선택 복구, 로그인 유지 (p0-rest-api-check.md 15행) | T28 | 07-api-specification.md:274 C가 빠졌으면 캐시를 지우고 09로 선택을 복구, 로그인은 유지 · screen-flows.md:172 접근 상실은 즉시 가림 |
 | `notice-hold` | 공지 확인 절차 | 확인 장애 → 표시 보류·다시 시도 | 02 또는 09 → TEMPORARILY_UNAVAILABLE · 로컬 자료 유지, 빈 목록·해제·소멸로 보지 않음 (p0-rest-api-check.md 15행) | T28 | 07-api-specification.md:275 통신 실패·응답 불명은 로컬 자료를 유지하고 표시를 보류 · screen-flows.md:325 확인 장애는 표시 보류 후 재조회 |
@@ -384,4 +385,4 @@
 | `past-error` | 지난 수업 | 16 실패 → 다시 시도 | 16 → TEMPORARILY_UNAVAILABLE (p0-rest-api-check.md 19행) | T30 | screen-flows.md:323 기록 없음과 조회 실패를 구분 |
 | `past-sheet` | 지난 수업 | 지난 수업 14 열람(출석, 쓴 수강권) | 14 → 지난 확정, attendance present, usedPassName (p0-rest-api-check.md 19행) | T15 | screen-flows.md:323 지난 수업도 14 열람 · 02-requirements.md:369 내 예약이 있던 지난 수업이면 그 예약에 쓴 수강권 · 07-api-specification.md:225 지난 확정도 동일, 회수권은 이름만 |
 
-합계 290개 상태(흐름 1~6 123개, 흐름 7~12 167개).
+합계 291개 상태(흐름 1~6 123개, 흐름 7~12 168개).

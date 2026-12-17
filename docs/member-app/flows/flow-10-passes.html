@@ -535,10 +535,11 @@ const HIST = [
 function histRows() {
   return rows(HIST.map(function (h) { return ['<span class="bold">' + h[1] + '</span> <span class="muted num">' + h[0] + '</span><br>' + h[2], h[3]]; }), "사용 내역");
 }
+/* card: 1·2는 두 장 중 첫째·둘째 카드, 3은 회수 뒤 17 결과로 남은 한 장(P2, 첫 카드이자 마지막 카드라 이전·다음 모두 비활성) */
 function tabBody(card, o) {
   o = o || {};
-  const pg = card === 2 ? pager("2/2", { go: "pass-tab" }, null) : pager("1/2", null, { go: "pass-tab-2" });
-  const c = card === 2 ? passCard(P2, { go: "pass-detail-unlimited" }) : passCard(o.p || P1, { go: "pass-detail-loading" });
+  const pg = card === 3 ? pager("1/1", null, null) : card === 2 ? pager("2/2", { go: "pass-tab" }, null) : pager("1/2", null, { go: "pass-tab-2" });
+  const c = card === 1 ? passCard(o.p || P1, { go: "pass-detail-loading" }) : passCard(P2, { go: "pass-detail-unlimited" });
   let manage = "";
   if (o.hold) manage = '<h2 class="h2">' + "홀딩 관리" + '</h2><div class="card">' + (o.hold.noName ? "" : '<p class="bold">그룹 10회권</p>') + '<p class="num">' + o.hold.range + '</p><p><span class="chip">' + o.hold.status + '</span></p>' + o.hold.action + '</div>';
   return (o.top || "") + c + pg + manage;
@@ -579,6 +580,11 @@ const FLOW = {
       api: "17 passes[1] = P2 unlimited (p0-rest-api-check.md 12행)", cases: ["T12"],
       refs: ["02-requirements.md:325 기간제는 남은 횟수 대신 \"무제한\""],
       render: function () { return xhome({ title: "수강권", body: tabBody(2) }, "pass"); } },
+    { id: "pass-tab-revoked", group: "수강권 탭", name: "수강권 탭 · 회수 뒤 17 다시(남은 카드 1/1, 1개월 자유권)",
+      api: "17 다시 → passes=[P2], manageableHolds=[] · 회수된 P1과 그 홀딩이 빠짐 (p0-rest-api-check.md 12·13·14행)", cases: ["T15"],
+      refs: ["02-requirements.md:785 회수한 수강권은 수강권 탭에서 보이지 않음", "07-api-specification.md:212 18 회수 거절 → 17", "07-api-specification.md:80 PASS_REVOKED 등은 19~21이면 17", "07-api-specification.md:238 manageableHolds는 미회수 P에 남은 홀딩만", "design-system.md 7절 수강권 카드 넘기기: 첫 카드의 이전, 마지막 카드의 다음은 비활성"],
+      note: "18 회수(pass-denied), 19 회수(hold-revoked), 20·21 회수(hold-manage-revoked) 뒤 17을 다시 읽은 결과다. 남은 권이 하나라 첫 카드이자 마지막 카드여서 이전·다음 버튼이 모두 비활성이다. 카드를 누르면 기간제 권 상세로 간다. 이 상태에서 나갔다가 수강권 탭으로 돌아오는 이동(권 상세의 뒤로, 하단 탭, 설정·알림 내역 닫기)은 회수 전 두 장 상태로 간다(정적 시안의 한계, README 6절).",
+      render: function () { return xhome({ title: "수강권", body: tabBody(3) }, "pass"); } },
 
     { id: "pass-detail-loading", group: "권 상세", name: "권 상세 · 17 값 표시 + 18로 사용 내역 갱신 중",
       next: [["18 성공", "pass-detail"], ["18 실패", "pass-history-error"], ["18 ACCESS_DENIED(회수)", "pass-denied"]],
@@ -600,7 +606,7 @@ const FLOW = {
       refs: ["screen-flows.md:276 일시 실패는 해당 조회만"],
       render: function () { return { title: "그룹 10회권", close: BACK_TAB, body: detailBody({ histErr: true }) }; } },
     { id: "pass-denied", group: "권 상세", name: "회수·접근 거절(18 ACCESS_DENIED) → 17로",
-      next: [["17 다시 → 회수된 권 빠짐", "pass-tab-2"]],
+      next: [["17 다시 → 회수된 권 빠짐", "pass-tab-revoked"]],
       api: "18 → ACCESS_DENIED(회수) → 17 다시 (p0-rest-api-check.md 12행)", cases: ["T15"],
       refs: ["screen-flows.md:276 회수·접근 거절은 허용된 17로", "07-api-specification.md:212 회수·타인 권한 거절 → 17", "02-requirements.md:785 회수한 수강권은 수강권 탭에서 보이지 않음"],
       render: function () { return { title: "그룹 10회권", close: null, body: notice("warn", "이 수강권을 더 볼 수 없어요", "수강권 목록을 새로 불러오고 있어요.") + loading("수강권을 불러오는 중") }; } },
@@ -667,7 +673,7 @@ const FLOW = {
       note: "다른 폰에서 먼저 홀딩을 써서 남은 횟수가 0이 된 경우(가정).",
       render: function () { return { title: "홀딩 신청", close: BACK_DETAIL, body: holdForm({ s: "1월 25일 (월)", e: "1월 29일 (금)", eGo: "hold-cal-end", days: "10일", count: "0회", top: notice("warn", "남은 홀딩 횟수가 없어요", "최신 수강권 정보를 불러왔어요. 홀딩 횟수가 없으면 일수가 남아도 신청할 수 없어요.") }), foot: btn("신청", { disabled: "남은 홀딩 횟수가 없어요" }) }; } },
     { id: "hold-revoked", group: "홀딩 신청", name: "19 중 회수(PASS_REVOKED) → 17로",
-      next: [["17 다시 → 회수된 권 빠짐", "pass-tab-2"]],
+      next: [["17 다시 → 회수된 권 빠짐", "pass-tab-revoked"]],
       api: "19 → PASS_REVOKED → 17 다시 (p0-rest-api-check.md 13행)", cases: ["T15"],
       refs: ["07-api-specification.md:240 19~21 모두 회수 시 PASS_REVOKED", "07-api-specification.md:80 PASS_REVOKED 등은 19~21이면 17", "02-requirements.md:785 회수한 수강권은 수강권 탭에서 보이지 않음", "pass-denied(18 회수)와 같은 안내"],
       note: "홀딩 신청 중 센터가 이 권을 회수한 경우(가정). 17을 다시 읽으면 회수된 권 카드가 빠진다(18 회수 pass-denied와 같은 다음 상태).",
@@ -717,7 +723,7 @@ const FLOW = {
       refs: ["screen-flows.md:278 완료 후 17"],
       render: function () { return xhome({ title: "수강권", body: tabBody(1), toast: "홀딩을 취소했어요" }, "pass"); } },
     { id: "hold-manage-revoked", group: "홀딩 관리", name: "20·21 중 회수(PASS_REVOKED) → 17로",
-      next: [["17 다시 → 회수된 권과 그 홀딩 관리 빠짐", "pass-tab-2"]],
+      next: [["17 다시 → 회수된 권과 그 홀딩 관리 빠짐", "pass-tab-revoked"]],
       api: "20 cancel_hold 또는 21 end_hold → PASS_REVOKED → 17 다시 (p0-rest-api-check.md 14행)", cases: ["T15"],
       refs: ["07-api-specification.md:240 19~21 모두 회수 시 PASS_REVOKED", "07-api-specification.md:80 PASS_REVOKED 등은 19~21이면 17", "02-requirements.md:785 회수한 수강권은 수강권 탭에서 보이지 않음", "pass-denied(18 회수)와 같은 안내"],
       note: "예정 홀딩 취소(20)나 지금 끝내기(21) 중 센터가 이 권을 회수한 경우(가정). 두 동작 모두 같은 안내 뒤 17을 다시 읽는다.",
