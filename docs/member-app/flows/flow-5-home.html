@@ -152,7 +152,7 @@ html[data-tmp="1"] .tmp { text-decoration: underline dotted var(--muted) 2px; te
 .content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-16) var(--space-16) var(--space-24); }
 .content > * + * { margin-top: var(--space-12); }
 .foot { flex: none; padding: var(--space-12) var(--space-16) var(--space-16); border-top: var(--border-hairline) solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: var(--space-8); }
-/* 큰 글자: 하단 버튼 영역이 본문을 좁히지 않게 화면 전체를 세로 스크롤하고 버튼은 본문 뒤에 둔다(design-system.md 5절 "본문은 세로로 스크롤") */
+/* 큰 글자: 화면 하단 고정 버튼은 고정하지 않고 본문 뒤에 두어 함께 세로 스크롤한다. 바텀시트 하단 버튼은 고정(design-system.md 5절 큰 글자 규칙, 2026-12-17 결정) */
 html[data-text="large"] .screen { overflow-y: auto; overflow-x: hidden; }
 html[data-text="large"] .screen > .content { flex: none; overflow: visible; }
 .titlerow { display: flex; align-items: flex-start; gap: var(--space-8); }
@@ -197,6 +197,7 @@ p { margin: 0; }
 html[data-shot="1"] .spin { animation: none; }
 .reason { color: var(--muted); }
 .textbtn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-min); min-width: var(--touch-min); padding: 0 var(--space-8); border: 0; background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; border-radius: var(--radius-8); }
+.textbtn[aria-disabled="true"] { color: var(--disabled-text); text-decoration: none; cursor: not-allowed; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-4) var(--space-8); }
 
 /* 입력 필드(7절 TextField) */
@@ -211,6 +212,7 @@ html[data-shot="1"] .spin { animation: none; }
 .help { font-size: var(--small-14); line-height: var(--small-14-lh); color: var(--muted); }
 .err { font-size: var(--small-14); line-height: var(--small-14-lh); color: var(--warn); font-weight: 700; }
 .pick { flex: none; min-height: var(--field-min); min-width: var(--touch-min); padding: 0 var(--space-12); border-radius: var(--radius-12); border: var(--border-control) solid var(--accent); background: transparent; color: var(--text); font-weight: 700; cursor: pointer; }
+.pick[aria-disabled="true"] { background: var(--disabled-bg); border-color: var(--disabled); color: var(--disabled-text); cursor: not-allowed; }
 html[data-text="large"] .input-wrap { flex-direction: column; }
 .choice { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .choice label { flex: 1 1 120px; display: flex; align-items: center; gap: var(--space-12); min-height: var(--touch-min); padding: var(--space-10) var(--space-12); border: var(--border-control) solid var(--line); border-radius: var(--radius-12); background: var(--surface); cursor: pointer; }
@@ -312,11 +314,12 @@ const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html"
 /* ===== 흐름 정의 시작 ===== */
 /* 흐름 5 · 첫 승인 → 첫 센터 홈(고정 상단 바·네 탭·수강권 17) → 센터 선택 목록·전환.
    가상 정보: startup-api-matrix.md 114줄(가상센터 active, has_unread false, global_unread true), 116줄(17 → passes=[], manageable_holds=[]).
-   두 번째 활성 센터 한빛센터는 screen-flows.md 333줄의 비교용 가상 센터 이름이며, 17은 matrix 70줄 "두 배열 빈 값"이다. */
+   두 번째 활성 센터 한빛센터는 screen-flows.md 333줄의 비교용 가상 센터 이름이며, 17은 matrix 70줄 "두 배열 빈 값"이다.
+   종의 점: 선택 센터 has_unread와 global_unread 중 하나라도 참이면 표시(screen-flows.md:196, 2026-12-17 결정). 이 흐름은 승인 알림을 읽기 전이라 global_unread=true(matrix 114줄)여서 모든 상태에 점이 있다. */
 const TABNAV = {};
 function home(r, o) {
   o = o || {};
-  r.bar = "app"; r.center = o.center || "가상센터"; r.unread = o.unread; r.tab = o.tab || "pass";
+  r.bar = "app"; r.center = o.center || "가상센터"; r.unread = o.unread !== false; r.tab = o.tab || "pass";
   r.centerNav = { go: o.two ? "menu" : "menu-one" }; r.bellNav = { href: "flow-6-alerts.html?s=inbox-center" }; r.tabNav = TABNAV;
   return r;
 }
@@ -341,8 +344,8 @@ const FLOW = {
     { id: "first-home", group: "첫 승인", name: "첫 센터 홈 · 수강권 빈 화면",
       next: [["센터 선택 열기", "menu-one"], ["다른 센터 추가 승인(09 두 곳)", "home-two"]],
       api: "17 → passes=[], manageable_holds=[] (startup-api-matrix.md:116) · 빈 권 안내", cases: ["T04"],
-      refs: ["screen-flows.md:272 빈 성공은 \"보유한 수강권이 없어요. 센터에 문의해 주세요\"", "02 PASS-10", "startup-api-matrix.md:114 global_unread true(승인 알림)"],
-      note: "탭 복귀 09·17·28. 수업예약·공지사항·마이페이지 탭은 이번 범위 밖이라 눌러도 바뀌지 않는다(수업예약은 D 시안). 종의 점은 선택 센터 has_unread=false라 없다. 전역 미읽음(global_unread true)을 종에 합칠지는 문서상 미정(screen-flows.md:196)이라 그리지 않았다.",
+      refs: ["screen-flows.md:272 빈 성공은 \"보유한 수강권이 없어요. 센터에 문의해 주세요\"", "02 PASS-10", "startup-api-matrix.md:114 global_unread true(승인 알림)", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)"],
+      note: "탭 복귀 09·17·28. 수업예약·공지사항·마이페이지 탭은 이번 범위 밖이라 눌러도 바뀌지 않는다(수업예약은 D 시안). 선택 센터 has_unread=false이지만 승인 알림의 global_unread=true라 종에 점을 표시한다.",
       render: function () { return home({ title: "수강권", body: noPass() }, {}); } },
     { id: "pass-error", group: "첫 승인", name: "17 오류 → 실패한 영역만 다시 시도",
       api: "조회 오류 (startup-api-matrix.md:57) · 로딩 후 오류·재시도", cases: ["T30"],
@@ -360,7 +363,7 @@ const FLOW = {
       render: function () { return home({ title: "수강권", body: noPass() }, { two: true }); } },
     { id: "menu", group: "센터 전환", name: "센터 선택 목록(두 곳, 다른 센터 미읽음)",
       next: [["한빛센터 선택", "switching"]],
-      api: "09 active별 hasUnread (startup-api-matrix.md:76)", cases: [],
+      api: "09 active별 hasUnread, 종의 점은 선택 센터 hasUnread 또는 globalUnread (startup-api-matrix.md:76)", cases: [],
       refs: ["screen-flows.md:196 다른 센터는 선택 목록의 해당 행에 점과 읽지 않음 설명", "screen-flows.md:188 드롭다운 취소는 선택 유지"],
       render: function () { return home({ title: "수강권", body: noPass(), menu: menu(true, true), menuClose: { go: "home-two" } }, { two: true }); } },
     { id: "switching", group: "센터 전환", name: "전환 직후 · 이름 즉시 변경·이전 내용 비움·새 조회",

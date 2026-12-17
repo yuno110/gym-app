@@ -2,7 +2,7 @@
 
 [검토 기록](README.md)
 
-각 흐름 HTML의 상태 정의에서 생성한 목록이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 줄 번호는 기준 커밋 fdfbf73의 문서다.
+각 흐름 HTML의 상태 정의에서 생성한 목록이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 줄 번호는 기준 커밋 fdfbf73의 문서이고, "2026-12-17 결정"이 붙은 근거는 결정 반영 뒤 문서다(screen-flows.md·startup-api-matrix.md는 줄 수가 같다. 01-tech-stack.md는 장 이름으로 적었다).
 
 ## 흐름 1 · 시작·버전·로그인·세션
 
@@ -37,17 +37,17 @@
 | `terms-loading` | 가입 1 약관 보기 | W 현행본 조회 중 | 가입 약관 AUTH-05 (startup-api-matrix.md:33) W(service), W(privacy) 조회 중 | T01 | screen-flows.md:94 가입 1에서 W의 현행 이용약관·개인정보 수집 동의 · terms-site-hosting.md 결정 상태(current.json → 버전 HTML) |
 | `terms` | 가입 1 약관 보기 | 약관 · 동의 전 | W(service), W(privacy) → T1,T2 · 각 원문 표시·필수 동의 후 입력 (startup-api-matrix.md:33) | T01 | screen-flows.md:94 각각 열고 필수 전체 선택도 제공 · 02 AUTH-05 · startup-api-matrix.md:33 하나라도 누락·불일치 시 진행 금지 |
 | `terms-all` | 가입 1 약관 보기 | 약관 · 필수 모두 동의 | T1,T2 동의 보관(03 전송 때 [T1,T2]) (startup-api-matrix.md:33·37) | T01 | screen-flows.md:94 · terms-site-hosting.md R15 앱이 표시한 원문의 term_id를 03으로 |
-| `terms-doc` | 가입 1 약관 보기 | 원문 보기(W 버전 HTML) | W 원문(document_url) 표시, kind·version·effective_at·term_id 대조 (startup-api-matrix.md:48) | T01 | screen-flows.md:94 원문에서 돌아오면 선택 유지 · terms-site-hosting.md 256줄 원문 표시 방식(WebView·외부 브라우저) 미정 |
+| `terms-doc` | 가입 1 약관 보기 | 원문 보기(W 버전 HTML) | W 원문(document_url) 표시, kind·version·effective_at·term_id 대조 (startup-api-matrix.md:48) | T01 | screen-flows.md:94 원문은 앱 안에서 W의 약관 웹페이지(버전 HTML)를 열어 보인다(2026-12-17 결정) · screen-flows.md:94 원문에서 돌아오면 선택 유지 · terms-site-hosting.md 256줄 원문 표시 방식 |
 | `terms-error` | 가입 1 약관 보기 | W 오류·검증 실패 → 원문 재조회 | W 시각·버전 오류 또는 전송 실패면 동의를 막고 W부터 다시 읽는다 (startup-api-matrix.md:48) | T01, T30 | startup-api-matrix.md:48 · terms-site-hosting.md R6 누락·불일치·전송 실패면 동의를 막고 현행본부터 |
 | `terms-mismatch` | 가입 1 약관 보기 | 버전 변경 · 해당 동의 무효화 | W 두 응답 버전 불일치 시 동의 중단 (07 T01), 버전 변경·원문 검증 실패 시 해당 동의 무효화 | T01 | screen-flows.md:94 버전 변경·원문 검증 실패 시 해당 동의를 무효화 · 07-api-specification.md:478 T01 |
-| `info` | 가입 2 회원 정보 | 회원 정보 · 빈 입력 | 가입 입력 AUTH-03~06 (startup-api-matrix.md:34) 발송 전 | T01 | screen-flows.md:94 번호, 비밀번호와 확인, 실명, 생년월일 달력, 성별 · 02 AUTH-04 · 01-tech-stack.md:473-477 8자·대소문자·숫자·특수문자 |
+| `info` | 가입 2 회원 정보 | 회원 정보 · 빈 입력 | 가입 입력 AUTH-03~06 (startup-api-matrix.md:34) 발송 전 | T01 | screen-flows.md:94 번호, 비밀번호와 확인, 실명, 생년월일 달력, 성별 선택(여성·남성, 2026-12-17 결정) · 02 AUTH-04 · 01-tech-stack.md:473-477 8자·대소문자·숫자·특수문자 |
 | `info-filled` | 가입 2 회원 정보 | 회원 정보 · 입력 완료 | 시험 번호·암호 확인·이름·생일·성별 (startup-api-matrix.md:34) | T01 | screen-flows.md:94 항목별 검사 · startup-api-matrix.md:48 국내 010 뒤 8자리를 8210 뒤 8자리로 |
 | `info-errors` | 가입 2 회원 정보 | 회원 정보 · 항목 오류(만 14세 미만·미입력·비밀번호 조건) | 만 14세 미만·필수값 오류 제출 금지 (startup-api-matrix.md:34) | T01 | screen-flows.md:94 한국 날짜로 만 14세 미만과 미입력은 발송 전 차단, 항목별 표시 · startup-api-matrix.md:48 나이는 서버 한국 날짜로 14세 당일부터 |
 | `info-checking` | 가입 2 회원 정보 | 가입 여부 확인 중(01) | 01(phone) → false 또는 true (startup-api-matrix.md:34) | T01 | 01-tech-stack.md:345 가입 여부 확인 DB 함수 → signInWithOtp |
 | `info-registered` | 가입 2 회원 정보 | 이미 가입된 번호(01 true) → 로그인 | true는 기가입 안내·로그인, 기가입 발송 금지 (startup-api-matrix.md:34) | T01 | screen-flows.md:94 01 true면 문자 없이 "이미 가입된 번호예요"와 로그인으로 · 02 AUTH-06 |
-| `otp` | 가입 3 문자 확인 | 인증번호 입력 · 다시 받기 대기 | 문자 AUTH-03·07·09 (startup-api-matrix.md:35) A1(가입 true) → OK · 남은 시간·재발송 | T01 | screen-flows.md:95 6자리 코드, 유효시간, 재전송까지 남은 초, 60초 간격 · 01-tech-stack.md:470-472 6자리·60초·유효 시간 · 02 AUTH-07 |
+| `otp` | 가입 3 문자 확인 | 인증번호 입력 · 다시 받기 대기 | 문자 AUTH-03·07·09 (startup-api-matrix.md:35) A1(가입 true) → OK · 다시 받기까지 남은 초·재발송 | T01 | screen-flows.md:95 6자리 코드와 재전송까지 남은 초(“다시 받기까지 n초”), 유효 3분·재전송 60초 분리, 유효 시간 카운트다운 없음(2026-12-17 결정) · 01-tech-stack.md 9장 인증번호 유효 시간 180초·재요청 간격 60초 · 02 AUTH-07 |
 | `otp-wrong` | 가입 3 문자 확인 | 오입력 → 다시 입력 | A2(sms, 6자리) 오류 · 오입력 안내 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 오입력은 다시 입력 · 01-tech-stack.md:476 서버는 틀림·만료를 같은 오류로, 앱 남은 시간으로 구분 |
-| `otp-expired` | 가입 3 문자 확인 | 만료 → 다시 받기 | A2 오류 + 앱 타이머 만료 · 만료 안내 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 만료는 다시 받기 · 01-tech-stack.md:522 "인증 시간이 지났어요" |
+| `otp-expired` | 가입 3 문자 확인 | 만료(앱이 잰 180초 지남) → 오류 안내·다시 받기 | A2 오류 + 앱 타이머 180초 만료 · 만료 안내 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 만료는 오류 안내 후 다시 받기, 서버가 구별하지 못하면 앱이 잰 180초로 구별(2026-12-17 결정) · 01-tech-stack.md:522 "인증 시간이 지났어요" |
 | `otp-verifying` | 가입 3 문자 확인 | A2 확인 중 | A2(sms, 6자리) → Login, 성공 시 02 (startup-api-matrix.md:35) | T01 | screen-flows.md:96 A2 전 목적을 보호하고 성공 시 U·S에 묶는다 |
 | `finishing` | 가입 완료 | 가입 마무리 중(02 false → A4 → 03) | 가입 확인 (startup-api-matrix.md:36) 02() → false, A4(입력 암호) → OK · 가입 완료 (startup-api-matrix.md:37) 03(프로필,[T1,T2],R1) | T01 | screen-flows.md:101 A4 후 03 성공 시 로그인 유지 → 09 · 01-tech-stack.md:374-376 5-나 A4, 6 03 · auth-constraint-design.md 결정 4 가입 완료는 otp 10분 |
 | `done` | 가입 완료 | 가입 완료 → 09 센터 확인 | 03 → N · 로그인 유지·09 (startup-api-matrix.md:37) | T01 | screen-flows.md:76-77 A4 → 03 완료 → 09 센터 확인 · startup-api-matrix.md:37 |
@@ -72,11 +72,11 @@
 | `phone-checking` | 찾기 번호 | 가입 여부 확인 중(01 → A1 false) | 01 → true면 A1(false) (startup-api-matrix.md:43) | T01 | startup-api-matrix.md:43 미가입 발송·장애를 미가입 처리 금지 |
 | `not-member` | 찾기 번호 | 미가입(01 false) → 가입 1 | 01 false 또는 발송 중 미가입 확정 · 미가입 안내 후 가입 W (startup-api-matrix.md:43) | T01 | screen-flows.md:95 "가입된 계정이 없어요" 후 가입 1로 · 01-tech-stack.md:410 |
 | `phone-error` | 찾기 번호 | 확인 장애 → 다시 시도 | 장애를 미가입 처리 금지 (startup-api-matrix.md:43) | T30 | startup-api-matrix.md:43 · 02 APP-02 |
-| `otp` | 찾기 문자 | 인증번호 입력 | 문자 AUTH-03·07·09 (startup-api-matrix.md:35) A1(찾기 false) → OK | T01 | screen-flows.md:95 가입 3과 찾기는 같은 코드·유효시간·재전송 규칙 · 01-tech-stack.md:470-472 |
-| `otp-expired` | 찾기 문자 | 만료 → 다시 받기 | A2 오류 + 앱 타이머 만료 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 · 01-tech-stack.md:522 "인증 시간이 지났어요" |
+| `otp` | 찾기 문자 | 인증번호 입력 | 문자 AUTH-03·07·09 (startup-api-matrix.md:35) A1(찾기 false) → OK · 다시 받기까지 남은 초·재발송 | T01 | screen-flows.md:95 가입 3과 찾기는 같은 코드·재전송 규칙, 유효 3분·재전송 60초 분리, 유효 시간 카운트다운 없음(2026-12-17 결정) · 01-tech-stack.md 9장 인증번호 유효 시간 180초·재요청 간격 60초 |
+| `otp-expired` | 찾기 문자 | 만료(앱이 잰 180초 지남) → 오류 안내·다시 받기 | A2 오류 + 앱 타이머 180초 만료 (startup-api-matrix.md:35) | T01 | screen-flows.md:95 만료는 오류 안내 후 다시 받기(2026-12-17 결정) · 01-tech-stack.md:522 "인증 시간이 지났어요" |
 | `otp-verifying` | 찾기 문자 | A2 → 02 확인 중 | A2(sms) → Login, 02 (startup-api-matrix.md:35·44·45) | T01 | screen-flows.md:104 찾기 A2 후 02 |
 | `verify-incomplete` | 찾기 인증 | 찾기 인증 02 false · 종료 후 가입 | 찾기 인증 AUTH-09 (startup-api-matrix.md:44) 02 → false · 임시 종료 후 미가입 안내·가입 W | T01 | screen-flows.md:104 false → 이번 S 종료 확인 → 미가입 안내 → 가입 1 · 01-tech-stack.md:412 |
-| `new-password` | 새 비밀번호 | 새 비밀번호 입력(A4 미시도·재입력) | 새 암호 AUTH-09·10 (startup-api-matrix.md:45) 02 → true, A4 전 | T01 | screen-flows.md:83 찾기 true 미시도 또는 재입력 → 새 암호 A4 · 01-tech-stack.md:413 |
+| `new-password` | 새 비밀번호 | 새 비밀번호 입력(A4 미시도·재입력) | 새 암호 AUTH-09·10 (startup-api-matrix.md:45) 02 → true, A4 전 | T01 | screen-flows.md:83 찾기 true 미시도 또는 재입력 → 새 암호 A4 · screen-flows.md:95 새 비밀번호 화면은 가입 2와 같은 비밀번호 조건을 항목별로, 새 비밀번호와 확인 칸 하나(2026-12-17 결정) · 01-tech-stack.md:413 |
 | `pw-busy` | 새 비밀번호 | A4 처리 중(전송 전 결과 불명 기록) | A4 → same_password 또는 OK (startup-api-matrix.md:45), 찾기 A4는 전송 전에 결과 불명으로 기록 (48) | T01 | startup-api-matrix.md:48 |
 | `same-password` | 새 비밀번호 | 같은 비밀번호(same_password) 거절 | 거절은 다른 암호 입력, 같은 암호 성공 처리 금지 (startup-api-matrix.md:45) | T01 | 01-tech-stack.md:405 "예전과 다른 비밀번호를 입력해 주세요" · screen-flows.md:106 같은 암호는 찾기에서 재입력 |
 | `reset-done` | 새 비밀번호 | 성공 기록 → 이 폰 로그인 유지·09 | 성공 기록 후 이 폰 유지·09 (startup-api-matrix.md:45) | T01, T28 | screen-flows.md:84 성공 기록 → 09 · 07-api-specification.md:478 T01 성공 확인은 로그인 유지 |
@@ -104,8 +104,8 @@
 | `detail-rejected` | 센터 상세 | 상세 · 거절됨 → 다시 신청 | 05 항목 → rejected (startup-api-matrix.md:59), 05→W→새 06 (68) | T25 | screen-flows.md:153 거절이면 다시 신청 · screen-flows.md:156 05 상세 재확인 후 W부터 재신청 |
 | `detail-active` | 센터 상세 | 상세 · 등록 완료(중복 신청 금지) | 05 항목 → active (startup-api-matrix.md:59 active 중복 신청 금지) | T02 | screen-flows.md:153 등록 완료면 중복 신청 금지 |
 | `detail-gone` | 센터 상세 | 대상 소멸 → 검색으로 | 대상 소멸 시 검색으로 (startup-api-matrix.md:59) | T02 | screen-flows.md:153 대상이 사라지면 검색으로 복귀 |
-| `consent` | 정보 제공 동의 | 동의 시트 · 동의 전 | 제공 동의 CTR-05 (startup-api-matrix.md:60) W(center_share) → T3 · 동의 후 06 | T24 | screen-flows.md:154 센터명과 이름·휴대폰 번호·생년월일·성별 제공을 알리고 W 원문, 매회 새로 동의해야 06 활성화 · terms-site-hosting.md R14 센터 제공 동의 시트 |
-| `consent-checked` | 정보 제공 동의 | 동의 시트 · 동의함 | T3 동의 → 06(C,T3,R2) (startup-api-matrix.md:60-61) | T24 | screen-flows.md:154 |
+| `consent` | 정보 제공 동의 | 동의 시트 · 동의 전 | 제공 동의 CTR-05 (startup-api-matrix.md:60) W(center_share) → T3 · 동의 후 06 | T24 | screen-flows.md:154 센터명과 이름·휴대폰 번호·생년월일·성별 제공을 알리고 W 원문을 앱 안 웹페이지로, 매회 새로 동의해야 06 활성화 · screen-flows.md:154 동의 시트가 확인 단계라 06 전 별도 확인창 없음(2026-12-17 결정) · terms-site-hosting.md R14 센터 제공 동의 시트 |
+| `consent-checked` | 정보 제공 동의 | 동의 시트 · 동의함 | T3 동의 → 06(C,T3,R2) (startup-api-matrix.md:60-61) | T24 | screen-flows.md:154 동의 시트가 확인 단계라 별도 확인창 없이 06(2026-12-17 결정) · startup-api-matrix.md:60 |
 | `consent-error` | 정보 제공 동의 | W 오류 → 원문 재조회 | W 오류 · 원문 재조회 (screen-flows.md:154) | T30 | screen-flows.md:154 W 오류는 원문 재조회 · terms-site-hosting.md R6 |
 | `submitting` | 신청 결과 | 06 전송 중(R2 보호·재탭 막음) | 신청 처리 CTR-05·APP-02 (startup-api-matrix.md:61) 06(C,T3,R2) 전송 | T19 | screen-flows.md:177 확정한 동작 하나에 R 하나, 재탭·자동 재시도 모두 막음 · design-system.md 7절 처리 중에는 시트 닫기·뒤로·끌어내리기를 막는다 |
 | `processing` | 신청 결과 | 접수됨(ACCEPTED) · 처리 중(X7) | 06 → ACCEPTED(Q) · 처리 중·X7(Q) (startup-api-matrix.md:61) | T19 | screen-flows.md:178 접수 ACCEPTED는 "처리 중"으로 표시하고 Q로 X7 · screen-flows.md:128 접수 → X7 처리 중 |
@@ -115,13 +115,13 @@
 | `access-denied` | 신청 결과 | 접근 거절(X8 ACCESS_DENIED) → 허용된 09로 | 접근 거절 CTR-05~06 (startup-api-matrix.md:64) X8 → ACCESS_DENIED · 확인 중단·허용된 09로 복귀 | T19, T28 | screen-flows.md:179 X8 접근 거절은 확인과 재전송을 중단하고 허용된 09로 · startup-api-matrix.md:103 |
 | `terms-changed` | 신청 결과 | 신청 거절 TERMS_CHANGED → 현행본 재동의 | 신청 거절 CTR-05 (startup-api-matrix.md:65) TERMS_CHANGED · W 재동의 | T24 | screen-flows.md:154 TERMS_CHANGED면 선택 해제 후 현행본에 재동의 · startup-api-matrix.md:65 새 의사만 새 R |
 | `state-changed` | 신청 결과 | 신청 거절 STATE_CHANGED → 09·05 갱신 | STATE_CHANGED · 09·05 갱신, REQUEST_CONFLICT는 원 요청 대조 (startup-api-matrix.md:65) | T02, T25 | screen-flows.md:155 중복 상태 거절은 09·05 갱신 · startup-api-matrix.md:65 관리자 거절 카드 추정·자동 제출 금지 |
-| `done` | 신청 결과 | 신청 완료(DONE) → 05·09 갱신 후 검색 목록 | 신청 완료 CTR-05~06 (startup-api-matrix.md:66) X7 또는 X8 → DONE(result=J) · 05와 09 갱신 후 검색 목록 복귀 | T19 | screen-flows.md:133-137 신청 완료 · 05와 09 갱신 → 검색 목록 복귀 · screen-flows.md:155 · startup-api-matrix.md:104 |
+| `done` | 신청 결과 | 신청 완료(DONE) → 05·09 갱신 후 검색 목록 | 신청 완료 CTR-05~06 (startup-api-matrix.md:66) X7 또는 X8 → DONE(result=J) · 05와 09 갱신 후 검색 목록 복귀 | T19 | screen-flows.md:133-137 신청 완료 · 05와 09 갱신 → 검색 목록 복귀 · screen-flows.md:155 · startup-api-matrix.md:104 · screen-flows.md:196 알림 권한 첫 안내는 센터 가입 신청 직후(2026-12-17 결정) |
 | `done-refresh-fail` | 신청 결과 | 완료 뒤 05·09 갱신 실패 · 조회만 | 실패는 완료 유지·최신 정보 재조회만 (startup-api-matrix.md:66) | T19 | screen-flows.md:155 완료 뒤 05 또는 09 실패는 "신청 완료 · 상태 다시 확인"으로 조회만 · screen-flows.md:135-136 완료 유지 · 조회만 재시도 |
 | `none-pending` | 신청 카드 | 센터 없음 + 승인 대기 카드 | 승인 대기 CTR-05~06·08 (startup-api-matrix.md:67) 09.requests → J,pending · 승인 대기 카드·검색 유지 | T02, T24 | screen-flows.md:139-140 신청 pending → 관리자 승인 대기 카드, 당김·복귀·알림으로 09 · screen-flows.md:151 카드가 있어도 검색 가능 · 02 CTR-08 |
 | `pull-refresh` | 신청 카드 | 당겨서 갱신(09·28) · 기존 정보와 갱신 표시 | 당김·복귀 09·28 (startup-api-matrix.md:67), 첫 승인 09 → active=[C,…] (69) | T02, T28 | screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께 · screen-flows.md:158 당겨서 갱신·앱 복귀·승인 알림에서 09 확인 |
-| `cancel-dialog` | 신청 카드 | 신청 취소 확인창(07) | 취소 확인 시 07(C,J,R3) (startup-api-matrix.md:67) | T02, T24 | screen-flows.md:156 대기는 신청 취소 07 · 02 CTR-08 취소하면 관리자의 신청 목록에서 사라진다 · design-system.md 7절 확인창·위험 버튼 |
+| `cancel-dialog` | 신청 카드 | 신청 취소 확인창(07) | 취소 확인 시 07(C,J,R3) (startup-api-matrix.md:67) | T02, T24 | screen-flows.md:156 대기는 확인창을 거쳐 신청 취소 07(2026-12-17 결정) · 02 CTR-08 취소하면 관리자의 신청 목록에서 사라진다 · design-system.md 7절 확인창·위험 버튼 |
 | `cancel-busy` | 신청 카드 | 신청 취소 처리 중(07 → 일반 변경 복구) | 07·08은 독립 R로 접수, 일반 변경 복구, 확정 후 09 (startup-api-matrix.md:74) | T02, T24 | screen-flows.md:156 07·08은 일반 변경 복구를 거쳐 확정 후 09 갱신, 취소보다 승인이 앞서면 등록 상태 반영 · 07-api-specification.md:479 T02 |
-| `none-rejected` | 신청 카드 | 센터 없음 + 거절됨 카드 | 거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected · 거절됨·28, 삭제 08(C,J,R4) 또는 05→W→새 06 | T25 | screen-flows.md:142-144 거절됨 카드 → 재신청 또는 08 삭제 · screen-flows.md:156 새 신청 성공 전 기존 거절을 임의 제거하지 않는다 · startup-api-matrix.md:113 global_unread true |
+| `none-rejected` | 신청 카드 | 센터 없음 + 거절됨 카드 | 거절 카드 CTR-07·SET-12 (startup-api-matrix.md:68) 09.requests → J,rejected · 거절됨·28, 삭제 08(C,J,R4) 또는 05→W→새 06 | T25 | screen-flows.md:142-144 거절됨 카드 → 재신청 또는 08 삭제 · screen-flows.md:156 거절은 확인창 없이 바로 지우기 08(2026-12-17 결정), 새 신청 성공 전 기존 거절을 임의 제거하지 않는다 · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면, 센터가 없어도 표시(2026-12-17 결정) · startup-api-matrix.md:113 global_unread true |
 
 ## 흐름 5 · 첫 승인 홈·센터 전환
 
@@ -130,23 +130,23 @@
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
 | `first-home-loading` | 첫 승인 | 첫 승인(09 active) · 17 조회 중 | 첫 승인 CTR-06~07·HOME-01~08·PASS-01 (startup-api-matrix.md:69) 09 → active=[C,…], 기존 선택 없음 · 표시순 첫 C 선택·고정 상단과 네 탭, 수강권 17(C)·알림 28(C) | T04, T28 | screen-flows.md:158 기존 선택 없이 표시순 첫 active의 홈과 17·28 · screen-flows.md:186 상단 왼쪽 센터 선택, 오른쪽 종과 맨 끝 톱니바퀴, 하단 네 탭, 첫 탭은 수강권 · 02 HOME-01~04·07·08 |
-| `first-home` | 첫 승인 | 첫 센터 홈 · 수강권 빈 화면 | 17 → passes=[], manageable_holds=[] (startup-api-matrix.md:116) · 빈 권 안내 | T04 | screen-flows.md:272 빈 성공은 "보유한 수강권이 없어요. 센터에 문의해 주세요" · 02 PASS-10 · startup-api-matrix.md:114 global_unread true(승인 알림) |
+| `first-home` | 첫 승인 | 첫 센터 홈 · 수강권 빈 화면 | 17 → passes=[], manageable_holds=[] (startup-api-matrix.md:116) · 빈 권 안내 | T04 | screen-flows.md:272 빈 성공은 "보유한 수강권이 없어요. 센터에 문의해 주세요" · 02 PASS-10 · startup-api-matrix.md:114 global_unread true(승인 알림) · screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정) |
 | `pass-error` | 첫 승인 | 17 오류 → 실패한 영역만 다시 시도 | 조회 오류 (startup-api-matrix.md:57) · 로딩 후 오류·재시도 | T30 | screen-flows.md:168 성공한 빈 목록에서만 빈 안내 · 02 APP-02 |
 | `menu-one` | 센터 선택 | 센터 선택 목록(한 곳) · 끝에 센터 추가 | 09 · 선택 범위와 공통 설정 (screen-flows.md:24 HOME-01~06) |  | screen-flows.md:186 센터가 하나여도 목록을 열고 끝에 센터 추가 · 02 HOME-01 |
 | `home-two` | 센터 전환 | 다른 센터 추가 승인 · 기존 선택 유지 | 전환 HOME-05~09·APP-05 (startup-api-matrix.md:70) 09 → 추가 승인만으로는 기존 선택 유지 | T28 | screen-flows.md:158 다른 센터 이용 중 추가 승인은 선택 유지 · startup-api-matrix.md:70 추가 승인 자동 전환 금지 |
-| `menu` | 센터 전환 | 센터 선택 목록(두 곳, 다른 센터 미읽음) | 09 active별 hasUnread (startup-api-matrix.md:76) |  | screen-flows.md:196 다른 센터는 선택 목록의 해당 행에 점과 읽지 않음 설명 · screen-flows.md:188 드롭다운 취소는 선택 유지 |
+| `menu` | 센터 전환 | 센터 선택 목록(두 곳, 다른 센터 미읽음) | 09 active별 hasUnread, 종의 점은 선택 센터 hasUnread 또는 globalUnread (startup-api-matrix.md:76) |  | screen-flows.md:196 다른 센터는 선택 목록의 해당 행에 점과 읽지 않음 설명 · screen-flows.md:188 드롭다운 취소는 선택 유지 |
 | `switching` | 센터 전환 | 전환 직후 · 이름 즉시 변경·이전 내용 비움·새 조회 | 전환 (startup-api-matrix.md:70) 17·28(한빛센터) 조회 중 · 탭·설정 유지 | T28 | screen-flows.md:188 목록을 닫고 이름을 즉시 바꾼다, 현재 탭과 계정 설정 유지, 이전 상세·시트·선택 권과 목록은 비우고 새 센터의 탭 루트와 알림 조회 · 02 HOME-05 |
 | `switched` | 센터 전환 | 전환 완료 · 17 두 배열 빈 값 → 빈 권 안내 | 17 → 두 배열 빈 값 · 해당 센터 내용·28 갱신, 빈 권 안내 (startup-api-matrix.md:70) | T28 | startup-api-matrix.md:70 · screen-flows.md:272 |
 | `access-lost` | 센터 전환 | 접근 상실 → 캐시 제거·09로 복구 | 접근 상실 시 캐시 제거·09로 복구 (startup-api-matrix.md:70) | T28 | screen-flows.md:172 즉시 해당 내용과 동작을 가리고 관련 조회 중단, 허용된 09로 선택 복구 · screen-flows.md:188 선택이 사라졌으면 남은 첫 센터 또는 센터 없음 |
 
-## 흐름 6 · 첫 알림 권한·등록 결과 알림 내역
+## 흐름 6 · 신청 직후 알림 권한·등록 결과 알림 내역
 
 [flow-6-alerts.html](flow-6-alerts.html) · 상태 10개
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
-| `perm-intro` | 첫 실행 권한 | 권한 안내(이유 먼저) | 첫 권한 NTF-06~07 (startup-api-matrix.md:72) 첫 실행·S 확정 전후 / 등록 | T18 | screen-flows.md:196 첫 실행에서 예약 결과·변경을 알려주는 이유를 먼저 설명하고 OS 권한을 요청 · 02 NTF-07 · screen-flows.md:29 첫 실행 권한 안내·OS 요청 |
-| `perm-os` | 첫 실행 권한 | OS 권한 요청(모의) | OS 권한 거절 또는 허용 · 거절해도 이용·이력 유지, 조건 충족 시에만 최초 32(reset=true,R6) (startup-api-matrix.md:72) | T18 | screen-flows.md:196 거부해도 계속 이용하며 설정에서 폰 설정으로 안내 · screen-flows.md:196 권한 허용·토큰 확보·회원 U와 최종 유효 S 확정 시에만 32 · startup-api-matrix.md:77 32 직렬화 |
+| `perm-intro` | 센터 신청 직후 권한 안내 | 권한 첫 안내(이유 먼저) · 센터 가입 신청 완료 직후 | 첫 권한 NTF-06~07 (startup-api-matrix.md:72) 회원 S / 센터 가입 신청 직후 첫 안내 · 등록 | T18 | screen-flows.md:196 알림 권한은 앱 첫 실행이나 로그인 직후에 묻지 않고, 첫 안내는 센터 가입 신청 직후 “승인되면 알려 드릴까요?”로 이유를 먼저 설명하고 OS 권한을 요청(2026-12-17 결정) · 02 NTF-07 · screen-flows.md:29 알림 권한 첫 안내(센터 가입 신청 직후)·OS 요청 |
+| `perm-os` | 센터 신청 직후 권한 안내 | OS 권한 요청(모의) → 신청 완료 검색 목록 | OS 권한 거절 또는 허용 · 거절해도 이용·이력 유지, 조건 충족 시에만 최초 32(reset=true,R6) (startup-api-matrix.md:72) | T18 | screen-flows.md:196 거부해도 계속 이용하며 설정에서 폰 설정으로 안내 · screen-flows.md:196 권한 허용·토큰 확보·회원 U와 최종 유효 S 확정 시에만 32 · startup-api-matrix.md:77 32 직렬화 |
 | `inbox-loading` | 알림 내역(센터 없음) | 28(null) 조회 중 | 전역 내역 CTR-07·HOME-10·NTF-01~05 (startup-api-matrix.md:71) 28(null) 조회 중 | T18 | screen-flows.md:198 무센터는 센터 없이 전역 건만 조회 |
 | `inbox` | 알림 내역(센터 없음) | 등록 승인 알림(읽지 않음) | 28(null) → registration (startup-api-matrix.md:71·115) | T18 | screen-flows.md:198 최근 30일, 최신순 제목·본문·시각과 읽음 여부를 글자와 모양으로 · screen-flows.md:202 등록 결과는 09로 승인 센터가 active인 경우만 해당 홈 |
 | `inbox-read-busy` | 알림 내역(센터 없음) | 읽음 29 처리 중 → 09로 active 확인 | 전역 읽음 29(null,F,R5) → 28·09 (startup-api-matrix.md:71) | T18 | screen-flows.md:198 하나를 누르면 일반 변경 복구를 따르는 29로 읽고 이동 후 28·09 갱신 · screen-flows.md:158 승인 알림만으로 권한을 주지 않는다 |

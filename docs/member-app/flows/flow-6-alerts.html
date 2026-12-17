@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-<title>흐름 6 · 첫 알림 권한·등록 결과 알림 내역 · 회원 앱 P0 흐름 시안</title>
+<title>흐름 6 · 신청 직후 알림 권한·등록 결과 알림 내역 · 회원 앱 P0 흐름 시안</title>
 <!-- 9단계 9-8 P0 흐름 시안. 외부 파일·네트워크 없이 이 파일 하나로 열린다. 사용법과 검토 기록은 README.md. -->
 <style>
 /* ===== tokens.css 시작 =====
@@ -152,7 +152,7 @@ html[data-tmp="1"] .tmp { text-decoration: underline dotted var(--muted) 2px; te
 .content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-16) var(--space-16) var(--space-24); }
 .content > * + * { margin-top: var(--space-12); }
 .foot { flex: none; padding: var(--space-12) var(--space-16) var(--space-16); border-top: var(--border-hairline) solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: var(--space-8); }
-/* 큰 글자: 하단 버튼 영역이 본문을 좁히지 않게 화면 전체를 세로 스크롤하고 버튼은 본문 뒤에 둔다(design-system.md 5절 "본문은 세로로 스크롤") */
+/* 큰 글자: 화면 하단 고정 버튼은 고정하지 않고 본문 뒤에 두어 함께 세로 스크롤한다. 바텀시트 하단 버튼은 고정(design-system.md 5절 큰 글자 규칙, 2026-12-17 결정) */
 html[data-text="large"] .screen { overflow-y: auto; overflow-x: hidden; }
 html[data-text="large"] .screen > .content { flex: none; overflow: visible; }
 .titlerow { display: flex; align-items: flex-start; gap: var(--space-8); }
@@ -197,6 +197,7 @@ p { margin: 0; }
 html[data-shot="1"] .spin { animation: none; }
 .reason { color: var(--muted); }
 .textbtn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-min); min-width: var(--touch-min); padding: 0 var(--space-8); border: 0; background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; border-radius: var(--radius-8); }
+.textbtn[aria-disabled="true"] { color: var(--disabled-text); text-decoration: none; cursor: not-allowed; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-4) var(--space-8); }
 
 /* 입력 필드(7절 TextField) */
@@ -211,6 +212,7 @@ html[data-shot="1"] .spin { animation: none; }
 .help { font-size: var(--small-14); line-height: var(--small-14-lh); color: var(--muted); }
 .err { font-size: var(--small-14); line-height: var(--small-14-lh); color: var(--warn); font-weight: 700; }
 .pick { flex: none; min-height: var(--field-min); min-width: var(--touch-min); padding: 0 var(--space-12); border-radius: var(--radius-12); border: var(--border-control) solid var(--accent); background: transparent; color: var(--text); font-weight: 700; cursor: pointer; }
+.pick[aria-disabled="true"] { background: var(--disabled-bg); border-color: var(--disabled); color: var(--disabled-text); cursor: not-allowed; }
 html[data-text="large"] .input-wrap { flex-direction: column; }
 .choice { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .choice label { flex: 1 1 120px; display: flex; align-items: center; gap: var(--space-12); min-height: var(--touch-min); padding: var(--space-10) var(--space-12); border: var(--border-control) solid var(--line); border-radius: var(--radius-12); background: var(--surface); cursor: pointer; }
@@ -310,7 +312,8 @@ html[data-text="large"] .dialog .dbtns { flex-direction: column; }
 <script>
 const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"]];
 /* ===== 흐름 정의 시작 ===== */
-/* 흐름 6 · 첫 실행 알림 권한 안내와 등록 결과 알림 내역(28·29·30).
+/* 흐름 6 · 센터 가입 신청 직후 알림 권한 첫 안내와 등록 결과 알림 내역(28·29·30).
+   권한 첫 안내 시점: 센터 가입 신청 직후(흐름 4 신청 완료 DONE 뒤, 검색 목록으로 돌아가기 전). 앱 첫 실행·로그인 직후에는 묻지 않는다(screen-flows.md:196, 2026-12-17 결정).
    가상 정보: startup-api-matrix.md 115줄(registration, "등록 승인", "가상센터 등록이 승인됐어요.", 2027-01-10T01:00:00Z = 한국 1월 10일 10:00, read_at null). */
 function inboxItem(o) {
   o = o || {};
@@ -324,22 +327,22 @@ const CLOSE_HOME = { label: "닫기", href: "flow-5-home.html?s=first-home" };
 function readAll(dis) { return '<div class="row-actions" style="justify-content:flex-end">' + (dis ? '<button type="button" class="textbtn" aria-disabled="true" aria-describedby="ra-r">모두 읽음</button><span class="sr" id="ra-r">' + T("읽지 않은 알림이 없어요") + '</span>' : textBtn("모두 읽음", { go: "inbox-all-read" })) + '</div>'; }
 const FLOW = {
   id: "flow-6-alerts",
-  title: "흐름 6 · 첫 알림 권한·등록 결과 알림 내역",
+  title: "흐름 6 · 신청 직후 알림 권한·등록 결과 알림 내역",
   start: "perm-intro",
   states: [
-    { id: "perm-intro", group: "첫 실행 권한", name: "권한 안내(이유 먼저)",
+    { id: "perm-intro", group: "센터 신청 직후 권한 안내", name: "권한 첫 안내(이유 먼저) · 센터 가입 신청 완료 직후",
       next: [["계속 → OS 요청", "perm-os"]],
-      api: "첫 권한 NTF-06~07 (startup-api-matrix.md:72) 첫 실행·S 확정 전후 / 등록", cases: ["T18"],
-      refs: ["screen-flows.md:196 첫 실행에서 예약 결과·변경을 알려주는 이유를 먼저 설명하고 OS 권한을 요청", "02 NTF-07", "screen-flows.md:29 첫 실행 권한 안내·OS 요청"],
-      note: "안내 시점(로그인 전후)은 문서가 정하지 않았다. 로그인 전이면 권한 응답 뒤에도 09·28·32 등 회원 호출을 하지 않는다.",
-      render: function () { return { title: T("알림을 받아 보세요"), body: '<div class="empty">' + ICON.bellbig + '</div><p>' + T("예약 결과와 변경 사항을 바로 알려 드려요.") + '</p><p class="muted">' + T("허용하지 않아도 앱을 그대로 쓸 수 있고, 나중에 폰 설정에서 바꿀 수 있어요.") + '</p>', foot: btn(T("계속"), { go: "perm-os" }) }; } },
-    { id: "perm-os", group: "첫 실행 권한", name: "OS 권한 요청(모의)",
-      next: [["허용 안 함 → 로그인", "flow-1-start.html?s=login"], ["허용 → 로그인", "flow-1-start.html?s=login"]],
+      api: "첫 권한 NTF-06~07 (startup-api-matrix.md:72) 회원 S / 센터 가입 신청 직후 첫 안내 · 등록", cases: ["T18"],
+      refs: ["screen-flows.md:196 알림 권한은 앱 첫 실행이나 로그인 직후에 묻지 않고, 첫 안내는 센터 가입 신청 직후 “승인되면 알려 드릴까요?”로 이유를 먼저 설명하고 OS 권한을 요청(2026-12-17 결정)", "02 NTF-07", "screen-flows.md:29 알림 권한 첫 안내(센터 가입 신청 직후)·OS 요청"],
+      note: "흐름 4의 신청 결과가 DONE이 된 직후, 아직 권한을 안내하지 않았을 때만 보인다. 회원 확인 뒤라 권한 허용·토큰 확보·최종 유효 S 확정이면 최초 32 조건을 확인한다(화면 밖).",
+      render: function () { return { title: "승인되면 알려 드릴까요?", body: '<div class="empty">' + ICON.bellbig + '</div><p>' + T("센터가 신청을 승인하거나 거절하면 바로 알려 드려요. 예약 결과와 변경 사항도 알려 드려요.") + '</p><p class="muted">' + T("허용하지 않아도 앱을 그대로 쓸 수 있고, 나중에 폰 설정에서 바꿀 수 있어요.") + '</p>', foot: btn(T("계속"), { go: "perm-os" }) }; } },
+    { id: "perm-os", group: "센터 신청 직후 권한 안내", name: "OS 권한 요청(모의) → 신청 완료 검색 목록",
+      next: [["허용 안 함 → 흐름 4 신청 완료", "flow-4-center.html?s=done"], ["허용 → 흐름 4 신청 완료", "flow-4-center.html?s=done"]],
       api: "OS 권한 거절 또는 허용 · 거절해도 이용·이력 유지, 조건 충족 시에만 최초 32(reset=true,R6) (startup-api-matrix.md:72)", cases: ["T18"],
       refs: ["screen-flows.md:196 거부해도 계속 이용하며 설정에서 폰 설정으로 안내", "screen-flows.md:196 권한 허용·토큰 확보·회원 U와 최종 유효 S 확정 시에만 32", "startup-api-matrix.md:77 32 직렬화"],
       note: "OS가 그리는 창이라 문구·모양은 실제와 다르다(모의). 인증 미결 등록·수신 보장 금지.",
-      render: function () { return { title: T("알림을 받아 보세요"), body: '<p>' + T("예약 결과와 변경 사항을 바로 알려 드려요.") + '</p>',
-        os: '<h2 class="h2" id="os-title">' + T("\"gym-app\"에서 알림을 보내도록 허용할까요?") + '</h2><p class="osnote">' + T("OS 권한 창(모의)") + '</p><div class="row-actions" style="margin-top:12px">' + btn(T("허용 안 함"), { kind: "secondary", block: false, href: "flow-1-start.html?s=login" }) + btn(T("허용"), { block: false, href: "flow-1-start.html?s=login" }) + '</div>' }; } },
+      render: function () { return { title: "승인되면 알려 드릴까요?", body: '<p>' + T("센터가 신청을 승인하거나 거절하면 바로 알려 드려요. 예약 결과와 변경 사항도 알려 드려요.") + '</p>',
+        os: '<h2 class="h2" id="os-title">' + T("\"gym-app\"에서 알림을 보내도록 허용할까요?") + '</h2><p class="osnote">' + T("OS 권한 창(모의)") + '</p><div class="row-actions" style="margin-top:12px">' + btn(T("허용 안 함"), { kind: "secondary", block: false, href: "flow-4-center.html?s=done" }) + btn(T("허용"), { block: false, href: "flow-4-center.html?s=done" }) + '</div>' }; } },
     { id: "inbox-loading", group: "알림 내역(센터 없음)", name: "28(null) 조회 중",
       next: [["목록", "inbox"], ["빈 성공", "inbox-empty"], ["오류", "inbox-error"]],
       api: "전역 내역 CTR-07·HOME-10·NTF-01~05 (startup-api-matrix.md:71) 28(null) 조회 중", cases: ["T18"],
