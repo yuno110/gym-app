@@ -54,6 +54,7 @@
 3. advisory 잠금 이름 공간 상수와 키 생성 규약
 4. 01·04의 FK 생성 방식(8-8의 R-FK 결과에 따름, 대체안 1이면 자체 계정 표 포함)
 5. 번호 동기화 트리거 설치 절차(`postgres`가 설치하고 실행 소유자가 설치자에게 EXECUTE 부여), 8-8에서 정한 `lock_timeout`
+6. 미러 트리거 DELETE의 SELECT 권한·RLS 정책 실측: 29·30 각 실행 소유자에게 삭제 조건 열 SELECT와 INSERT WITH CHECK·DELETE USING·SELECT USING 정책을 준 상태와 뺀 상태에서 트리거 삭제가 실제 행을 지우는지(0행·권한 오류 여부) 확인하고 정책 이름·SQL을 확정
 
 ## T01 증거를 쌓는 시점
 
