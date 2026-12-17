@@ -2,7 +2,7 @@
 
 [검토 기록](README.md)
 
-각 흐름 HTML의 상태 정의에서 생성한 목록이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 줄 번호는 기준 커밋 fdfbf73의 문서이고, "2026-12-17 결정"이 붙은 근거는 결정 반영 뒤 문서다(screen-flows.md·startup-api-matrix.md는 줄 수가 같다. 01-tech-stack.md는 장 이름으로 적었다).
+각 흐름 HTML의 상태 정의에서 생성한 목록이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 원문 줄 번호는 모두 현재 원문(원격 `main` `c5872ff`. 이 브랜치의 원문 문서도 같다)의 줄이다. 시안을 처음 그린 기준 커밋 `fdfbf73`과 견주면 screen-flows.md·startup-api-matrix.md·07-api-specification.md는 그 뒤 줄을 제자리에서만 고쳐 줄 번호가 같고("2026-12-17 결정"이 붙은 근거처럼 고친 줄의 글은 현재 원문의 글이다), 01-tech-stack.md·terms-site-hosting.md는 그 뒤 참조한 줄보다 앞에 줄이 더해져 `fdfbf73`의 줄 번호와 다르다.
 
 ## 흐름 1 · 시작·버전·로그인·세션
 
