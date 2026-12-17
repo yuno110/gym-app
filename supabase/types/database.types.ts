@@ -40,6 +40,9 @@ export type Database = {
 "list_my_centers":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"register_device":
+{ Args: { "platform": string,"request_id": string,"reset": boolean,"token": string }; Returns: Json
+                           },
 "search_centers":
 { Args: { "query": string }; Returns: Json
                            },
