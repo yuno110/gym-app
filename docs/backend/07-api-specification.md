@@ -133,7 +133,7 @@ A5의 원문 GET 외에는 SDK 메서드다. [공식 Auth 클라이언트 소스
 supabase-js v2.120.0의 [fetch.ts](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/lib/fetch.ts#L128-L133)는 session_not_found를 [code가 없는 AuthSessionMissingError](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/lib/errors.ts#L125-L129)로 바꾼다. 공용 [getUser(jwt)](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/GoTrueClient.ts#L3128-L3162)는 반환 전에 [저장소 삭제와 SIGNED_OUT 통지](https://github.com/supabase/supabase-js/blob/v2.120.0/packages/core/auth-js/src/GoTrueClient.ts#L5126-L5133)를 할 수 있어 이 확인에 쓰지 않는다.
 
 SESSION_INVALID 단독은 차단도 포함한다. 로컬 세션 부재나 AuthSessionMissingError는 원격 소멸의 증거가 아니다. 원 JWT가 없거나 공백이면 GET을 생략한다. 미결 없이 로컬 로그인도 없으면 로그인 화면으로, 로그인은 있으나 원 JWT를 확인할 수 없으면 접근 보류로 처리한다. 단순 JWT 만료는 2절대로 처리하고, 통신 장애·응답 불명·세션 존재와 업무 거절의 불일치는 자료를 유지한 채 접근을 보류한다. 일시 장애 해소 뒤 다시 확인하고 판정 불가 시 운영 확인한다. 미결 절차는 각 복구 규칙을 우선하며 소멸 응답을 종료·전환·탈퇴 성공으로 간주하지 않는다.
-- 번호 변경은 현재 번호 A3 → 교체 확인 → 새 번호 01 false → A6 → A2 phone_change → 교체 확인 → X2다. Auth 확정 변경 트리거만 회원 번호를 갱신한다. 앱에서의 암호 재확인은 Auth 자체의 강제 여부와 별개다.
+- 번호 변경은 현재 번호 A3 → 교체 확인 → 새 번호 01 false → A6 → A2 phone_change → 교체 확인 → X2다. Auth 확정 변경 트리거만 회원 번호를 갱신한다. A2 phone_change가 HTTP 500 `unexpected_failure`면 번호 동기화 트리거의 계정 잠금 대기가 2초를 넘는 등으로 번호 변경이 롤백된 것이므로 번호가 바뀌지 않은 것으로 보고 재시도를 안내한다([05 번호 동기화](05-database-functions.md#account)). 앱에서의 암호 재확인은 Auth 자체의 강제 여부와 별개다.
 
 ### 종료와 교체
 

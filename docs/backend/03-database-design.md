@@ -76,8 +76,9 @@
 
 ```mermaid
 erDiagram
-    AUTH_USERS ||--o| MEMBERS : "가입 완료"
-    AUTH_USERS o|--o{ CENTER_ADMINS : "관리자 계정"
+    AUTH_USERS ||--o| ACCOUNTS : "자체 계정 표"
+    ACCOUNTS ||--o| MEMBERS : "가입 완료"
+    ACCOUNTS o|--o{ CENTER_ADMINS : "관리자 계정"
     TERMS ||--o{ TERM_ACCEPTANCES : "가입 약관 버전"
     TERMS ||--o{ CENTER_CONSENTS : "센터 제공 문구 버전"
     MEMBERS o|--o{ JOIN_REQUESTS : "신청 당시"
@@ -146,7 +147,7 @@ erDiagram
 
 거절 알림은 센터 회원이 없어도 받을 수 있어요. 관련 공지·회차·수강권은 알림과 같은 센터에 속해야 하고 수신자와 기기 주인도 같아야 해요. 기기가 없어도 앱 알림은 남아요.
 
-그림의 `AUTH_USERS`는 `auth.users`이고 나머지는 `app` 테이블이에요. 여러 표에 반복되는 센터 연결은 대표 경로만 그렸어요. 요청 결과(`command_results`)는 회원 또는 관리자 중 한 처리자의 요청을 구분해요. 삭제 재시도(`private.account_deletions`)는 계정 ID 사본을, 앱 버전(`api.app_versions`)은 플랫폼을 기준으로 관리해요. 접수 순서를 관리하는 `private.pending_commands`(6.1절)와 이 세 표는 업무 이력의 연결 경로에서 제외했어요.
+그림의 `AUTH_USERS`는 `auth.users`예요. `ACCOUNTS`는 `auth.users`를 FK로 참조하는 `postgres` 소유 자체 계정 표([04의 31](04-table-specification.md#s31))로, 우리 역할이 소유한 표는 `auth.users`를 직접 참조할 수 없어서 둬요(8-8 확인, [결정 7](auth-constraint-design.md#decision)). 나머지는 `app` 테이블이에요. 여러 표에 반복되는 센터 연결은 대표 경로만 그렸어요. 요청 결과(`command_results`)는 회원 또는 관리자 중 한 처리자의 요청을 구분해요. 삭제 재시도(`private.account_deletions`)는 계정 ID 사본을, 앱 버전(`api.app_versions`)은 플랫폼을 기준으로 관리해요. 접수 순서를 관리하는 `private.pending_commands`(6.1절)와 이 세 표는 업무 이력의 연결 경로에서 제외했어요.
 
 ### 공통 표기와 제약
 
@@ -165,7 +166,7 @@ erDiagram
 
 | 테이블 | 주요 열 | 제약과 쓰임 |
 |---|---|---|
-| `members` | `auth_user_id`, `phone`, `name`, `birth_date`, `gender`, `push_enabled` | `auth_user_id`와 `phone` 각각 고유. `auth_user_id`는 `auth.users.id`를 참조해요. 전체 푸시는 기본 켜짐이에요. |
+| `members` | `auth_user_id`, `phone`, `name`, `birth_date`, `gender`, `push_enabled` | `auth_user_id`와 `phone` 각각 고유. `auth_user_id`는 자체 계정 표를 거쳐 `auth.users.id`를 참조해요. 전체 푸시는 기본 켜짐이에요. |
 | `terms` | `kind`, `version`, `document_url`, `effective_at`, `is_required` | `(kind, version)` 고유. 동의한 내용을 다시 확인할 수 있게 기존 버전의 원문을 유지해요. 현 세 종류는 is_required가 항상 true예요. |
 | `term_acceptances` | `subject_id`, `term_id`, `accepted_at` | `(subject_id, term_id)` 고유. `subject_id`는 가입 당시의 서비스 회원 UUID 사본이에요. 보관 정책을 따로 적용해요. |
 | `center_admins` | `center_id`, `auth_user_id?`, `granted_at`, `revoked_at?` | 유효한 `(center_id, auth_user_id)`는 한 건이에요. 운영자가 부여해요. 계정 삭제 시 권한을 회수하고 연결을 비워도 관리자 행의 ID는 이력에 남아요. |

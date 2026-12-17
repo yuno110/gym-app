@@ -11,6 +11,7 @@
 - 결정일: 2026-12-17. 사용자가 아래 조사 보고(독립 검증 통과본)의 4.2절 쟁점에 대해 결정했다.
 - 반영 문서: [06 권한](06-security.md), [05 함수](05-database-functions.md), [03 DB 설계](03-database-design.md), [01 9·10장](../foundation/01-tech-stack.md#9-로그인-방식), [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up), [로컬 준비](local-setup.md). 04는 이후 커밋 3cf024b에서 [29 세션 미러·30 관리 표시 미러](04-table-specification.md#s29)를 추가해 반영했고, 07은 고치지 않았다.
 - 아래 표의 줄 인용(예: 06:47)은 조사 보고와 같이 커밋 48a499f 기준이다.
+- 2026-12-17 8-8 클라우드 대조([실행 기록](evidence/2026-12-17-cloud-compare.md))를 마친 뒤 사용자가 그 기록 9절의 결정 필요 사항을 정했다. 결정 5의 `lock_timeout` 값과 결정 7의 R-FK 방안·복원 방식을 아래 표에 갱신했고, 나머지는 [8-8 이후 결정](#after-cloud-compare)에 있다. 반영 문서는 [06 배포 기준](06-security.md#rows)·[백업 복원](06-security.md#restore), [04 31 자체 계정 표](04-table-specification.md#s31), [05 번호 동기화](05-database-functions.md), [03 ERD](03-database-design.md), [로컬 준비](local-setup.md#cloud-diff), [01 9·10장](../foundation/01-tech-stack.md#인증번호와-비밀번호-설정), [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up)다.
 
 | 번호 | 결정 | 조사 보고 근거 |
 |---|---|---|
@@ -18,17 +19,20 @@
 | 2 | 06:47의 BYPASSRLS 금지에 대한 예외를 지정 경로로 한정해 명시한다. 가입 상태·가입 완료의 MFA·amr(06:24), 미완료 정리의 MFA(06:36), 필요 시 탈퇴 amr 확인에 한해 auth 관리 객체 읽기 전용 래퍼를 둔다. 래퍼는 `postgres` 소유, 비노출 private, 정적 SQL이며 판정값만 반환한다. 확정 번호 원값은 complete_signup 전용 래퍼만 반환한다. EXECUTE는 지정 소유자에게만 준다. 관리자 부여(05:123, 06:23)는 예외가 아니다. `auth.users` 관리 표시 미러(AFTER INSERT, 관리 표시 키 `WHEN` 조건의 AFTER UPDATE)로 처리한다 | [3.6](#auth-read), 4.2-2 |
 | 3 | 01 9장의 "모든 요청 세션 검사"(01:423)를 유지한다. ⑥(짧은 JWT + 민감 동작만 검사)은 채택하지 않는다 | [3.5](#session-mirror), 4.2-3 |
 | 4 | 최근 인증 허용 시간은 토큰 amr에서 해당 방식의 timestamp부터 DB 현재 시각까지의 경과로 판정한다(iat를 쓰지 않는다). 가입 완료는 `otp` 10분, 탈퇴 접수는 `password` 5분이다. 8-7 초안을 그대로 확정했다 | [실행 기록](evidence/2026-12-17-privileges-auth.md) 4.10 |
-| 5 | 판정 래퍼는 불리언만 반환한다. 확정 번호 원값은 complete_signup 소유자만 EXECUTE하는 별도 래퍼 하나로만 반환한다. 번호 동기화 트리거는 계정 advisory 잠금 대기에 짧은 `lock_timeout`을 두어, 시간을 넘기면 번호 변경을 실패시키고 사용자가 재시도한다. 값은 8-8 측정으로 정한다 | 4.2-5, 4.2-6 |
+| 5 | 판정 래퍼는 불리언만 반환한다. 확정 번호 원값은 complete_signup 소유자만 EXECUTE하는 별도 래퍼 하나로만 반환한다. 번호 동기화 트리거는 계정 advisory 잠금 대기에 짧은 `lock_timeout`을 두어, 시간을 넘기면 번호 변경을 실패시키고 사용자가 재시도한다. **값은 2초로 확정했다(2026-12-17, 8-8 측정 뒤).** 넘으면 Auth가 번호 변경을 HTTP 500 `unexpected_failure`로 실패시키고 롤백하며(번호·회원 표 불변), 앱은 이 응답을 재시도 안내로 처리한다. 대기하는 동안 같은 사용자의 다른 Auth 요청도 함께 늦어지므로 이 값은 그 지연의 상한이기도 하다 | 4.2-5, 4.2-6, [8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.2·9절 결정 1 |
 | 6 | `auth.users` 행 잠금 규칙은 ③ 자체 advisory 잠금(계정 단위)과 잠금 뒤 재확인 직렬화로 대체한다. 앱은 Auth 행을 잠그지 않는다 | [3.3](#lock-order), 4.1 |
-| 7 | 우리 역할이 소유한 표는 `auth.users` FK를 가질 수 없을 가능성(R-FK)을 8-8에서 확인한다. 사실이면 대체안 1(`postgres` 소유 자체 계정 표를 01·04가 참조하고, 06:44의 표 소유자 원칙에 이 한 표만 예외)을 추천안으로 둔다. 확정하지 않았다 | [3.3](#lock-order) "R-FK가 맞을 때", 4.2-4 |
+| 7 | **R-FK는 8-8에서 사실로 확인됐다**(배포 역할은 auth.users FK를 직접 만들거나 추가할 수 없고 `postgres`도 그 권한을 넘겨줄 수 없음). **대체안 1로 확정했다(2026-12-17).** `postgres` 소유 자체 계정 표([04의 31](04-table-specification.md#s31))만 auth.users FK를 갖고 01·04는 이 표를 참조하며, 06:44의 표 소유자 원칙에는 이 한 표만 예외로 둔다. 8-8에서 함께 시험한 "생성 후 소유자 변경"과 대체안 2·3은 택하지 않았다. **복원 방식은 (나)로 정했다.** 평소에는 `postgres`의 배포 역할 구성원 INHERIT를 FALSE로 두어 06:46을 유지한다. 복원 작업 때만 스키마와 배포 역할의 스키마 권한을 먼저 만들고 INHERIT를 TRUE로 켠 뒤 복원하며, 원본과 소유자·FK·인덱스·ACL·행 수를 대조한 다음 INHERIT를 FALSE로 되돌리고 `pg_auth_members`로 확인한다. **이 복원 작업 동안에는 06:46이 일시적으로 완화된다.** 켜고 끄는 순서는 8-9에서 시험한다([06 백업 복원](06-security.md#restore)) | [3.3](#lock-order) "R-FK가 맞을 때", 4.2-4, [8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.3(R01~R08, 덤프·복원 X1~X8)·8절 6·9절 결정 2 |
 
-**8-8 확인 대기 항목**(전체 목록은 [4.4](#next-steps)와 [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up))
+<a id="after-cloud-compare"></a>
 
-- R-FK 사실 여부와 FK 대체안 확정(결정 7)
-- 번호 동기화 트리거의 `lock_timeout` 값과 긴 거래(탈퇴 등)가 계정 잠금을 쥔 동안의 Auth 응답 지연(결정 5)
-- FK 잠금 전제(`auth.users.phone` 유니크 인덱스, FK 검사의 KEY SHARE)와 교착 0건, 최소 권한 트리거 소유자의 `pg_advisory_xact_lock` 실행 가능 여부(결정 6)
-- 세션 미러·관리 표시 미러 트리거의 클라우드 설치와 실행 범위(Auth 자체 세션 정리 포함), 로그인 지연, 트리거 실패 시 Auth 응답, 초기 적재 절차, app_metadata 실제 열 이름(결정 1·2)
-- 래퍼의 클라우드 판정 동작과 MFA·amr 원천 표 이름(결정 2)
+**8-8 결과와 이후 결정**(2026-12-17)
+
+8-8 확인 항목 1~9의 결과는 [8-8 기록](evidence/2026-12-17-cloud-compare.md) 4절에 있다. 래퍼 판정, auth USAGE 부여 무효, 트리거 설치, 세션 미러(로그인·로그아웃·비밀번호 변경·계정 삭제·초기 적재·실패 응답), 잠금 전제와 교착 0건, 최소 권한 소유자의 `pg_advisory_xact_lock`, 관리 표시 미러(`raw_app_meta_data`)가 양쪽에서 통과했다. 미입증은 Auth 자체 세션 정리, 비밀번호 찾기 경로, MFA 요소가 있는 계정의 래퍼 판정, Edge 전용 연결이다(같은 기록 7절). 같은 기록 9절의 결정 1·2는 위 결정 5·7에 넣었고, 나머지 결정은 다음과 같다.
+
+- 클라우드 문자 재요청 간격(9절 결정 3): 문서 기준 60초로 맞춘다. 개발 클라우드 실측은 5초였다. 적용은 문자 업체 연결 전까지 하며, 적용 방법은 8-9 이후 확인한다([01 9장](../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
+- 클라우드 Data API 노출 스키마(결정 4): 8-9에서 api 스키마를 만든 **직후** 노출 스키마를 api만으로 바꾼다. api가 없을 때 바꾸면 REST가 503 `PGRST002`가 되므로 순서를 지킨다.
+- public 기본 권한 차이(결정 5): 그대로 두고, 8-9 마이그레이션의 기본 권한 회수 SQL을 로컬과 클라우드에서 실행해 결과를 대조한다.
+- 노출된 클라우드 비밀값(결정 6): DB 비밀번호와 secret 키는 지금 교체하지 않는다. 실데이터 투입 전(베타·운영 준비 전) 교체를 다시 권고하는 확인 항목을 [8단계](../plan/stages/08-backend.md#auth-constraint-follow-up)에 남긴다.
 
 ## 조사 보고 머리말
 

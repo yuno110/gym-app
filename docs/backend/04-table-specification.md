@@ -11,14 +11,14 @@
 | 수강권과 예약 | [passes](#s14) · [pass_class_types](#s15) · [pass_holds](#s16) · [bookings](#s17) · [booking_events](#s18) · [pass_ledger](#s19) |
 | 공지와 발송 | [announcements](#s20) · [notifications](#s21) · [notification_preferences](#s22) · [push_devices](#s23) · [push_outbox](#s24) |
 | 실행과 운영 | [command_results](#s25) · [private.pending_commands](#s26) · [private.account_deletions](#s27) · [api.app_versions](#s28) |
-| Auth 미러 | [세션 미러](#s29) · [관리 표시 미러](#s30) |
+| Auth 미러와 계정 | [세션 미러](#s29) · [관리 표시 미러](#s30) · [자체 계정 표](#s31) |
 | 검산 | [관계와 삭제](#relations) · [T01~T30](#tests) · [후속 확인](#later) |
 
 <a id="rules"></a>
 
 ## 공통 규칙
 
-**범위** · 앱 소유 30개 중 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 29~30 Auth 미러 표는 비노출 스키마에 둔다(스키마와 표 이름은 8-9에서 확정). 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
+**범위** · 앱 표 31개 중 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 29~30 Auth 미러 표와 31 자체 계정 표는 비노출 스키마에 둔다(스키마와 표 이름은 8-9에서 확정). 31만 `postgres` 소유이고 나머지 30개는 배포 전용 역할 소유다([06 배포 기준 1](06-security.md#rows)). 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
 
 | 반복 표기 | 실제 적용 |
 |---|---|
@@ -40,7 +40,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 ## Supabase 관리 객체와 진입점
 
-- `auth.users` 한 행은 로그인 계정이다. `id uuid` PK만 FK 대상으로 사용한다. 인증된 phone과 확인 상태, 이메일·변경 중 이메일, 로그인 수단·MFA 유무, 운영자가 설정한 app_metadata 표시, confirmation_sent_at·last_sign_in_at은 private에서 필요한 만큼만 대조한다. 관리 표시는 [30 관리 표시 미러](#s30)로, 나머지는 지정 경로 래퍼로만 읽는다([결정](auth-constraint-design.md#decision)). 가입 중·관리자 전용 계정은 회원이 없어도 된다. Auth의 계정·인증 수단·세션 생성과 삭제, 내부 열·인덱스는 Supabase 소관이다. [관리 스키마 참조 경계](https://supabase.com/docs/guides/auth/managing-user-data)
+- `auth.users` 한 행은 로그인 계정이다. `id uuid` PK만 FK 대상으로 사용하며, 이 FK는 [31 자체 계정 표](#s31)만 갖고 01·04는 31을 참조한다(R-FK, [결정 7](auth-constraint-design.md#decision)). 인증된 phone과 확인 상태, 이메일·변경 중 이메일, 로그인 수단·MFA 유무, 운영자가 설정한 app_metadata 표시, confirmation_sent_at·last_sign_in_at은 private에서 필요한 만큼만 대조한다. 관리 표시는 [30 관리 표시 미러](#s30)로, 나머지는 지정 경로 래퍼로만 읽는다([결정](auth-constraint-design.md#decision)). 가입 중·관리자 전용 계정은 회원이 없어도 된다. Auth의 계정·인증 수단·세션 생성과 삭제, 내부 열·인덱스는 Supabase 소관이다. [관리 스키마 참조 경계](https://supabase.com/docs/guides/auth/managing-user-data)
 - `auth.sessions` 한 행은 로그인 세션이다. JWT의 `session_id`와 세션 id, sub와 세션 user_id를 함께 확인한다. 이 표를 직접 읽지 않고 [29 세션 미러](#s29)로 확인한다. 예를 들어 U1의 S1이 삭제되면 서명 유효 기간이 남아도 조회·변경·푸시를 막는다. 세션에 FK를 걸지 않는다. 제한·정지를 도입하면 별도 조건도 확인한다. [세션과 로그아웃](https://supabase.com/docs/guides/auth/sessions)
 - Data API에는 api만 노출한다. 전 표 RLS 기본 거절, PUBLIC·anon·authenticated의 불필요한 권한과 소유자별 기본 함수 실행 권한을 회수한다. 공개 읽기는 28과 `is_registered`뿐이다. invoker 조회는 허용 열과 RLS를 함께 사용한다. 집계·변경은 비노출 private 진입점 자체에서 재검사한다. definer는 전용 소유자, 빈 search_path, 스키마를 명시한 객체명을 쓴다. 소유자의 RLS 우회 여부와 재귀를 시험한다. 앱에 core 실행·직접 쓰기·관리 키를 주지 않는다. [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - Spring Boot는 조회부터 전환한다. JWT 서명·발급자·대상·만료 검증 후 서버 전용 역할로 매 호출마다 계정과 세션을 전달하고 DB가 다시 확인한다. JDBC 풀에 이전 주체를 남기지 않는다. RPC와 HTTP는 동일한 요청 키·업무 함수·응답을 사용한다. 이중 쓰기를 피하고 복귀 때도 같은 키를 유지한다.
@@ -75,7 +75,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `gender` | `text` | 회원 선택 male / female |
 | `push_enabled` | `boolean` | 전체 푸시, 기본 true |
 
-- **DB** · F(auth_user_id) → auth.users. U(auth_user_id), U(phone). 번호는 `^8210[0-9]{8}$`, 이름은 공백 제거 후 비어 있지 않아야 한다.
+- **DB** · F(auth_user_id) → 31 자체 계정 표(auth_user_id). U(auth_user_id), U(phone). 번호는 `^8210[0-9]{8}$`, 이름은 공백 제거 후 비어 있지 않아야 한다.
 - **조회** · 두 U로 signup_status의 계정 확인과 is_registered의 번호 존재 확인을 처리한다.
 - **처리** · complete_signup은 계정 단위로 27과 직렬화한다. 최근 SMS 인증·확정 번호·다른 인증 수단 및 관리자 표시·권한의 부재·만 14세 이상·현행 필수 동의를 확인하고 03과 함께 생성한다. 재시도는 덮어쓰지 않는다. update_profile도 연령을 검사한다. 확정 번호 변경 트리거만 phone을 동기화하며 회원 없는 계정은 건너뛴다. 회원은 본인만, 관리자는 신청 대기·등록 중인 대상의 이름·번호·생일·성별만 본다. 탈퇴 정리 후 삭제한다.
 - **예** · N1, U1, 821000000001, 한가람, 2000-05-10, female, true.
@@ -129,7 +129,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `granted_at` | `timestamptz` | 서버 부여 시각 |
 | `revoked_at` | `timestamptz?` | 서버 회수 시각 |
 
-- **DB** · U(C,id), F(auth_user_id) → auth.users. U(C,auth_user_id) WHERE revoked_at IS NULL. 유효하면 계정 필수, 회수 시각 ≥ 부여 시각.
+- **DB** · U(C,id), F(auth_user_id) → 31 자체 계정 표(auth_user_id). U(C,auth_user_id) WHERE revoked_at IS NULL. 유효하면 계정 필수, 회수 시각 ≥ 부여 시각.
 - **조회** · 유효 U로 센터 권한 확인, (auth_user_id)로 계정 정리 전 모든 매핑을 찾는다.
 - **처리** · 운영자 전용 부여·회수 작업이 관리한다. 회원 접근 불가, 관리자는 본인 유효 센터만 확인한다. 계정 삭제 전 회수와 FK 해제를 함께 수행한다. 과거 처리자 id는 센터 보존한다.
 - **예** · A1, C1, U2, 01일 09시, NULL.
@@ -705,9 +705,9 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 - **처리** · 운영자 배포 작업이 플랫폼별로 생성하고 빌드 증가를 확인해 갱신한다. 로그인 전·회원·관리자 모두 이 네 열만 읽는다. 시스템은 최소 미만 강제 업데이트, 최신 미만 안내에 사용한다. 지원 중 행은 유지한다.
 - **예** · android, 100, 104, https://example.org/store/android.
 
-## Auth 미러
+## Auth 미러와 자체 계정 표
 
-우리 역할은 auth 표를 직접 읽을 수 없어 Supabase가 허용한 auth 표 트리거가 OLD/NEW 값만으로 채우는 앱 소유 사본이다([06 관리 객체 경계](06-security.md#actor), [auth 제약 설계 결정](auth-constraint-design.md#decision) 1·2). 두 표 모두 비노출 스키마에 두고 ENABLE·FORCE RLS와 지정 소유자 선별 권한을 적용한다. 트리거 설치자는 `postgres`, 실행 소유자는 auth 권한이 없는 NOLOGIN·NOBYPASSRLS 최소 권한 역할이다([06 내부 실행 목록](06-security.md#calls)). 앱·웹·운영자·Spring은 두 표를 직접 읽거나 쓰지 않는다.
+29·30은 우리 역할이 auth 표를 직접 읽을 수 없어 Supabase가 허용한 auth 표 트리거가 OLD/NEW 값만으로 채우는 앱 소유 사본이다([06 관리 객체 경계](06-security.md#actor), [auth 제약 설계 결정](auth-constraint-design.md#decision) 1·2). 두 표 모두 비노출 스키마에 두고 ENABLE·FORCE RLS와 지정 소유자 선별 권한을 적용한다. 트리거 설치자는 `postgres`, 실행 소유자는 auth 권한이 없는 NOLOGIN·NOBYPASSRLS 최소 권한 역할이다([06 내부 실행 목록](06-security.md#calls)). 앱·웹·운영자·Spring은 두 표를 직접 읽거나 쓰지 않는다. 31은 미러가 아니라 01·04의 auth.users FK를 대신 받는 `postgres` 소유 표다.
 
 <a id="s29"></a>
 
@@ -720,7 +720,7 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 | `session_id` | `uuid` | 트리거 NEW/OLD의 auth.sessions.id 사본 |
 | `user_id` | `uuid` | 트리거 NEW/OLD의 auth.sessions.user_id 사본 |
 
-- **DB** · PK(session_id). auth.sessions·auth.users로 FK를 두지 않는다(06 관리 객체 경계의 "앱 FK 없음"). 행 수명은 트리거가 맞춘다. 01·04의 auth.users FK 가능 여부(R-FK, 8-8)와는 무관하다. ENABLE·FORCE RLS.
+- **DB** · PK(session_id). auth.sessions·auth.users로 FK를 두지 않는다(06 관리 객체 경계의 "앱 FK 없음"). 행 수명은 트리거가 맞춘다. 01·04의 FK 대상인 [31 자체 계정 표](#s31)와는 무관하다. ENABLE·FORCE RLS.
 - **조회** · PK로 check_actor가 S를 찾아 user_id=U를 대조하고 종료 확인은 S 부재를 확인한다. (user_id)로 auth.users 삭제 트리거가 해당 U의 행 전체를 지운다.
 - **처리** · 쓰기는 세션 미러 트리거 실행 소유자의 INSERT·DELETE만이다. auth.sessions AFTER INSERT에서 행을 넣고, auth.sessions AFTER DELETE에서 그 S의 행을, auth.users AFTER DELETE에서 해당 U의 행 전체를 지운다. 같은 auth.users AFTER DELETE에서 [30 관리 표시 미러](#s30)의 해당 U 행도 지우므로 이 실행 소유자는 30의 DELETE도 받는다(별도 삭제 트리거 없음). auth 재조회·advisory 잠금·UPDATE는 없다. 실제 동작에 필요한 최소 권한·정책은 29의 INSERT·DELETE, 삭제 조건 열(session_id·user_id)의 SELECT, 이 역할 대상 29 RLS 정책(INSERT WITH CHECK, DELETE USING, SELECT USING)과 30의 DELETE, 조건 열 user_id의 SELECT, 이 역할 대상 30 RLS 정책(DELETE USING, SELECT USING)이다. PostgreSQL은 [WHERE가 읽는 열의 SELECT 권한](https://www.postgresql.org/docs/current/sql-delete.html)을 요구하고 그때 [SELECT 정책을 DELETE 정책과 함께 적용](https://www.postgresql.org/docs/current/sql-createpolicy.html)하며, FORCE RLS에서 해당 정책이 없으면 행이 보이지 않아 DELETE가 0행으로 끝나기 때문이다. 이 SELECT 권한·정책은 삭제 대상 판정에만 쓰며 조회 경로가 아니다. 정책 이름·세부 SQL은 8-9에서 확정하고 실측한다. 미러 변경은 Auth 거래와 함께 커밋·롤백되며 트리거가 실패하면 로그인·로그아웃·비밀번호 변경·찾기·계정 삭제도 실패한다. 조회 목적의 읽기는 check_actor 검사 소유자와 06이 지정한 종료 확인·기기 정리 경로 소유자만 SELECT한다. 트리거 생성과 같은 거래에서 `postgres`가 기존 세션을 1회 초기 적재하고, 트리거를 거치지 않은 삭제·생성으로 생긴 불일치는 정기 대조와 `postgres` 정리 작업으로 맞춘다. 만료로 Auth cleanup이 늦게 지우는 세션은 그때까지 남는다([세션 미러 비교](auth-constraint-design.md#session-mirror)).
 - **예** · S1, U1.
@@ -740,13 +740,28 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 - **처리** · 쓰기는 관리 표시 미러 트리거 실행 소유자의 INSERT·DELETE와 29 세션 미러 트리거 실행 소유자의 DELETE만이다. auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE에서 NEW.id와 관리 표시만 보고 표시가 생기면 넣고 사라지면 지운다. UPDATE는 없다. 계정 삭제 시 행은 29의 auth.users AFTER DELETE 트리거가 그 실행 소유자의 30 DELETE 권한으로 함께 지운다. 실제 동작에 필요한 최소 권한·정책은 관리 표시 미러 트리거 실행 소유자에게 30의 INSERT·DELETE, 삭제 조건 열 user_id의 SELECT, 이 역할 대상 RLS 정책(INSERT WITH CHECK, DELETE USING, SELECT USING)이고, 29 세션 미러 트리거 실행 소유자에게 30의 DELETE, user_id의 SELECT, 이 역할 대상 DELETE USING·SELECT USING 정책이다. 근거와 실측 시점은 [29 처리](#s29)와 같고, 이 SELECT 권한·정책은 삭제 대상 판정에만 쓴다. 트리거가 실패하면 관리자 계정 발급과 관리 표시 변경도 실패하고, 29의 삭제 트리거가 실패하면 계정 삭제도 실패한다. 조회 목적의 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin의 1차 확인·U 잠금 뒤 재검사 소유자만 SELECT한다([05 grant_admin](05-database-functions.md), [06 1절](06-security.md#actor)). 29와 같이 초기 적재와 정기 대조가 필요하다([관리 표시 미러](auth-constraint-design.md#auth-read)).
 - **예** · U2(관리자 전용 계정).
 
+<a id="s31"></a>
+
+### 31. 자체 계정 표 · auth.users 참조 대리
+
+01·04가 auth.users 대신 참조하는 로그인 계정 하나다. 배포 역할이 소유한 표는 auth.users FK를 만들거나 추가할 수 없어([8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.3 R01·R06) `postgres`가 소유하는 이 표만 auth.users를 참조한다([결정 7](auth-constraint-design.md#decision), 대체안 1). 결정 문서의 예시 이름은 `core.accounts`이며 소속 비노출 스키마와 표 이름은 8-9에서 확정한다. **추가형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `auth_user_id` | `uuid` | 인증 계정(auth.users.id) |
+
+- **DB** · PK(auth_user_id), F(auth_user_id) → auth.users(id). 01·04의 auth_user_id가 이 PK를 참조한다(공통 규칙의 RESTRICT). auth.users FK의 삭제 동작은 8-9에서 확정한다. 결정 문서 3.3은 NO ACTION으로 Auth 삭제를 막는 안전망을 전제했고, 8-8 시험 대역(R08)은 ON DELETE CASCADE로 생성과 연쇄 삭제만 확인했다. 어느 쪽이든 01·04가 참조하는 동안 Auth 삭제는 실패해야 한다. 소유자는 `postgres`이고 ENABLE·FORCE RLS를 적용한다. 배포 역할에는 `postgres`가 이 열의 REFERENCES만 준다(R08). 공통 시각 외의 열은 근거가 없어 두지 않으며, 필요하면 8-9에서 확정한다.
+- **조회** · PK 단건 조회 외 추가 인덱스 없음.
+- **처리** · 가입(01 삽입)과 관리자 부여(04 삽입)처럼 Auth FK 행을 새로 쓰는 경로는 그 전에 해당 U의 31 행이 있어야 한다. 31 행 쓰기도 Auth FK 행 쓰기이므로 U 계정 잠금을 잡기 전에 한다([05 순서 규칙](05-database-functions.md#account)). 탈퇴·미완료 정리에서는 01 삭제와 04 계정 FK 해제 뒤 Auth 삭제가 가능해진다. 31 행을 Auth 삭제 전에 지울지 Auth 삭제에 따라 연쇄로 지울지는 위 FK 삭제 동작과 함께 8-9에서 정한다. 경로별 소유자의 INSERT·DELETE·SELECT 권한과 RLS 정책도 8-9에서 확정한다. 회원·관리자·운영자·Spring은 직접 읽거나 쓰지 않는다. `postgres` 소유라 `postgres`로 복원해도 소유자를 잃지 않지만(8-8 X1의 계정 표), 이 표를 참조하는 배포 역할 소유 표는 [06 백업 복원](06-security.md#restore) 절차를 따른다.
+- **예** · U1.
+
 <a id="relations"></a>
 
 ## 관계와 삭제 순서 검산
 
 | 03 ERD 및 본문 경로 | DB가 차단하는 오류 | 함수가 커밋 전에 대조할 사항 |
 |---|---|---|
-| Auth → 01·04, 02 → 03·07 | 계정당 회원 둘, 없는 약관과 중복 가입 동의 | 01은 가입 완료 때만 존재, 가입·센터 동의 종류와 버전 일치 |
+| Auth → 31 → 01·04, 02 → 03·07 | 계정당 회원 둘, 없는 약관과 중복 가입 동의, 01·04가 참조하는 계정의 Auth 삭제 | 01은 가입 완료 때만 존재, 01·04를 쓰기 전 31 행 존재, 가입·센터 동의 종류와 버전 일치 |
 | 05 → 06 → 07·10, 04 → 06·10 | 타 센터 신청·관리자, 신청당 동의나 승인 둘 | 신청마다 동의 정확히 하나, approved만 이력 정확히 하나, 승인 시 06과 10의 admin_id 일치, 06과 당시 08의 member_id 일치 |
 | 01·05 → 08 → 09·10 | 끊긴 계정 중복, 다른 M의 사본 | 08마다 10 하나 이상, 이전 소유자와 새 계정이 달라질 수 있어 과거 신청자와 현재 회원을 영구 FK로 묶지 않음 |
 | 05 → 11·12 → 13, 04·08 → 14 → 15 ← 12 | 센터별 설정 중복, 타 센터 종류·발급자 | 개설 시 설정 정확히 하나, 발급마다 허용 종류와 최초 원장 필수, 예정 예약 없는 0회권은 발급일을 소진일로 기록하고 30일 경과 후 카드 숨김 |
@@ -761,7 +776,7 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 
 1. 탈퇴는 비밀번호 재확인 후 request_withdrawal로 먼저 접수한다. Edge Function은 호출자 토큰·세션과 본인 접수를 검증한다. 앱 중단 시 pg_cron이 서버 인증으로 이어받고 저장한 세션과 재인증 근거를 다시 확인한다.
 2. 활성 센터에만 09를 추가한다. 해제는 08의 회원을 유지하고 탈퇴는 이미 끊긴 센터까지 withdrawn과 회원 NULL을 함께 쓴다. 탈퇴의 pending 신청과 그 동의는 즉시 제거한다. 남은 신청의 회원 FK만 SET NULL이 가능하다.
-3. 계정 종속 25를 정리한다. 01 삭제로 21·22·23과 양쪽에 딸린 24가 사라진다. 03·07의 subject_id는 사본이다. 04의 계정 FK는 필요 시 회수·해제한다. 같은 트랜잭션에 27을 남긴 뒤 Auth 삭제를 시도한다. 가입 미완료 정리는 번호 계정의 마지막 인증 요청·로그인 중 늦은 값과 관리 표시·권한을 확인하고 가입 완료 여부를 직전 재검사한다.
+3. 계정 종속 25를 정리한다. 01 삭제로 21·22·23과 양쪽에 딸린 24가 사라진다. 03·07의 subject_id는 사본이다. 04의 계정 FK는 필요 시 회수·해제한다. 31 행은 01·04가 더 참조하지 않을 때 [31 처리](#s31)대로 정리한다. 같은 트랜잭션에 27을 남긴 뒤 Auth 삭제를 시도한다. 가입 미완료 정리는 번호 계정의 마지막 인증 요청·로그인 중 늦은 값과 관리 표시·권한을 확인하고 가입 완료 여부를 직전 재검사한다.
 4. 이후 별도 파기 시 보존 대상과 공유하는 부모는 삭제하지 않는다. 예를 들어 19·18 이후 17·16·15, 그 뒤 14 순이다. 10이 가리키는 09·06과 21이 참조하는 부모도 자식부터 검토한다. 인계된 현재 08 전체를 과거 사본의 기한으로 삭제하지 않는다. 자료별 근거·기산일·파기 순서는 미확정이다.
 
 <a id="tests"></a>
@@ -807,7 +822,7 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 
 ## 후속 확인
 
-- 첫 마이그레이션 전 PostgreSQL 버전·스키마 노출·실행 역할·세션 조회와 Edge 연결을 로컬 및 클라우드에서 확인한다. 최신 공식 문서의 동작과 프로젝트 설정은 별도로 대조한다.
+- 로컬과 개발 클라우드의 PostgreSQL 버전·스키마 노출·실행 역할·세션 조회는 8-8에서 대조했다([기록](evidence/2026-12-17-cloud-compare.md)). 클라우드 노출 스키마 변경과 기본 권한 회수 대조, 31의 행 생성·삭제 경로와 FK 삭제 동작, 복원 순서는 8-9에서, 미시험인 Edge 전용 연결은 Edge 함수 작업 때 확인한다. 최신 공식 문서의 동작과 프로젝트 설정은 별도로 대조한다.
 - 실제 amr 형식, 비밀번호 저장 성공 확인, 재로그인 후 옛 세션 종료, 관리자 로그인 수단, 문자·가입 조회 남용 방지, 미완료 정리 시점은 [01의 미확정 목록](../foundation/01-tech-stack.md)과 함께 시험·결정한다. 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 결정했다(2026-12-17).
 - 전체 가상 잠금 조회 권한과 누락 가능성, HTTP·풀 대기와 진입 뒤 지연, 센터별 처리량·시간 초과·허용 대기, 장애 복구를 측정한다. 요청 결과 보관 기간, 푸시 업체·발송 주기·만료 예고 시각, 개인정보 보관 근거와 기간은 [03의 후속 과제](03-database-design.md#12-운영-정책과-후속-과제)로 남긴다.
 - P1은 기간제 제한(day / week와 양의 횟수 쌍), 지난 수강권, 공지 첨부, 추가 알림, 오인계 복구 방안이다. 제한 열은 도입 시 CHECK를 교체한다. 오인계 중 예약·차감 귀속은 미정이다. 강사 계정·결제·회원 QR 출석은 이 명세에 추가하지 않는다.

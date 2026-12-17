@@ -31,7 +31,7 @@
 
 | 객체 | 함수 내부 SELECT | INSERT·UPDATE·DELETE |
 |---|---|---|
-| auth.users | id만 FK 대상(FK를 가질 수 있는 표 소유자는 8-8 R-FK 확인에 따름). U 존재는 세션 미러, 관리 표시는 관리 표시 미러로 판정한다. 가입·정리용 확정 번호와 확인 상태, 이메일·변경 중 이메일, 수단·MFA 여부, confirmation_sent_at·last_sign_in_at은 지정 경로 래퍼로만 용도별 확인 | Auth만 수행. 앱은 행을 잠그지 않고 FK 행 쓰기와 계정 단위 advisory로 직렬화한다(4절). 확정 번호 변경 트리거와 미러 트리거는 재조회 없이 OLD/NEW만 써서 01.phone 또는 미러 표만 갱신 |
+| auth.users | id만 FK 대상. 이 FK는 `postgres` 소유 [31 자체 계정 표](04-table-specification.md#s31) 하나만 갖고 01·04는 31을 참조한다(2절 배포 기준 1). U 존재는 세션 미러, 관리 표시는 관리 표시 미러로 판정한다. 가입·정리용 확정 번호와 확인 상태, 이메일·변경 중 이메일, 수단·MFA 여부, confirmation_sent_at·last_sign_in_at은 지정 경로 래퍼로만 용도별 확인 | Auth만 수행. 앱은 행을 잠그지 않고 FK 행 쓰기와 계정 단위 advisory로 직렬화한다(4절). 확정 번호 변경 트리거와 미러 트리거는 재조회 없이 OLD/NEW만 써서 01.phone 또는 미러 표만 갱신 |
 | auth.sessions | 직접 읽지 않는다. INSERT·DELETE 트리거가 OLD/NEW의 id·user_id로 세션 미러를 갱신하고, 검사는 미러의 id와 user_id 짝으로 한다. 종료 확인은 해당 S 부재, 기기 정리는 저장 S 소멸을 미러로 검사 | Auth만 수행. 앱 FK 없음. 미러 트리거가 실패하면 해당 Auth 동작도 실패한다 |
 | Auth 로그인 수단·MFA 관리 객체 | 가입·정리(필요 시 탈퇴 amr) 전용 래퍼에서 해당 U의 존재 여부만 산출 | Auth만 수행. 내부 구조 의존과 접근 가능성 검증 전 기능 개방 금지 |
 
@@ -41,10 +41,23 @@
 
 ### 배포 기준
 
-1. [Data API 노출 설정](https://supabase.com/docs/guides/api/securing-your-api)은 api만 둔다. public·app·private·core·auth와 내부 뷰·다른 API·Realtime으로 같은 자료를 우회 공개하지 않는다. api에는 28과 허용한 invoker만 둔다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 소유다. 이 역할 소유 표가 auth.users FK를 가질 수 없는지는 8-8에서 확인한다. 가질 수 없으면 `postgres` 소유 자체 계정 표 하나를 01·04가 참조하고 이 한 표만 소유자 예외로 두는 대체안이 추천안이며 아직 확정하지 않았다([R-FK](auth-constraint-design.md#lock-order)).
-2. 앱 객체의 PUBLIC·anon·authenticated·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
-3. anon과 authenticated는 api와 필요한 private 진입점의 스키마 USAGE, authenticated만 공지 열을 위한 app USAGE를 받는다. 둘 다 core 사용 금지다. 서버 로그인은 private USAGE와 담당 함수 EXECUTE만 받는다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다.
-4. 30개(01~28과 [Auth 미러](04-table-specification.md#s29) 29·30) 전부 ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS·서비스 키는 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 예외는 auth 관리 객체 읽기 전용 래퍼뿐이다. 가입 상태·가입 완료의 MFA·amr(1절), 미완료 정리의 MFA, 필요 시 탈퇴 amr 확인에 한해 `postgres` 소유 래퍼를 비노출 private에 빈 search_path와 정적 SQL로 둔다. 판정 래퍼는 불리언만 반환하고 확정 번호 원값은 complete_signup 소유자만 EXECUTE하는 별도 래퍼 하나만 반환한다. EXECUTE는 지정 소유자에게만 주고 check_actor 등 매 요청 경로와 관리자 부여에는 쓰지 않는다([래퍼 범위](auth-constraint-design.md#auth-read)). [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)를 따른다.
+1. [Data API 노출 설정](https://supabase.com/docs/guides/api/securing-your-api)은 api만 둔다. public·app·private·core·auth와 내부 뷰·다른 API·Realtime으로 같은 자료를 우회 공개하지 않는다. api에는 28과 허용한 invoker만 둔다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 소유다. 이 역할 소유 표는 auth.users FK를 만들거나 추가할 수 없고 `postgres`도 그 권한을 넘겨줄 수 없음을 8-8에서 확인했다([R-FK 기록](evidence/2026-12-17-cloud-compare.md) 4.3). 그래서 `postgres` 소유 [31 자체 계정 표](04-table-specification.md#s31) 하나만 auth.users FK를 갖고 01·04는 31을 참조하며, 이 한 표만 소유자 예외로 둔다(2026-12-17 [결정 7](auth-constraint-design.md#decision), 대체안 1). 31에도 ENABLE·FORCE RLS와 지정 소유자 선별 권한을 적용하고, 배포 역할에는 31의 참조 열 REFERENCES만 준다. 클라우드 프로젝트의 노출 스키마는 대시보드 기본값이 `public, graphql_public`이므로, 8-9에서 api 스키마를 만든 직후 api만으로 바꾼다. api가 없을 때 먼저 바꾸면 REST가 503 `PGRST002`가 된다([8-8 기록](evidence/2026-12-17-cloud-compare.md) 6절).
+2. 앱 객체의 PUBLIC·anon·authenticated·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html). 로컬과 개발 클라우드는 `postgres`가 만드는 public 객체의 기본 권한이 서로 다르다(8-8). 이 차이는 그대로 두고, 8-9에서 같은 회수 SQL을 양쪽에서 실행해 결과를 대조한다.
+3. anon과 authenticated는 api와 필요한 private 진입점의 스키마 USAGE, authenticated만 공지 열을 위한 app USAGE를 받는다. 둘 다 core 사용 금지다. 서버 로그인은 private USAGE와 담당 함수 EXECUTE만 받는다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. `postgres`(auth 읽기 래퍼와 31의 소유자)도 배포 역할의 구성원 INHERIT를 평소 FALSE로 둔다. 예외는 아래 [백업 복원](#restore) 작업 동안의 일시 완화뿐이다.
+4. 31개(01~28, [Auth 미러](04-table-specification.md#s29) 29·30, [자체 계정 표](04-table-specification.md#s31) 31) 전부 ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS·서비스 키는 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 예외는 auth 관리 객체 읽기 전용 래퍼뿐이다. 가입 상태·가입 완료의 MFA·amr(1절), 미완료 정리의 MFA, 필요 시 탈퇴 amr 확인에 한해 `postgres` 소유 래퍼를 비노출 private에 빈 search_path와 정적 SQL로 둔다. 판정 래퍼는 불리언만 반환하고 확정 번호 원값은 complete_signup 소유자만 EXECUTE하는 별도 래퍼 하나만 반환한다. EXECUTE는 지정 소유자에게만 주고 check_actor 등 매 요청 경로와 관리자 부여에는 쓰지 않는다([래퍼 범위](auth-constraint-design.md#auth-read)). [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)를 따른다.
+
+<a id="restore"></a>
+
+### 백업 복원과 배포 기준 3의 일시 완화
+
+8-8 덤프·복원 시험([기록](evidence/2026-12-17-cloud-compare.md) 4.3 X1~X8)에서 superuser가 아닌 `postgres`로 그대로 복원하면 배포 역할 소유 표가 모두 소유자를 잃었다. auth FK 유무와 무관하다. 보존된 경우는 스키마와 배포 역할의 스키마 권한을 먼저 만들고 `postgres`가 배포 역할을 INHERIT TRUE로 가진 상태(X6·X7)와 superuser 복원(X8, 클라우드에는 superuser가 없음)뿐이었다. 스키마만 먼저 만들고 INHERIT가 FALSE면 데이터·PK·인덱스·FK가 빠졌다(X5). 그래서 복원은 2026-12-17 [결정 7](auth-constraint-design.md#decision)의 (나) 방식으로 한다.
+
+1. 평소에는 `postgres`의 배포 역할 구성원 INHERIT를 FALSE로 둔다(배포 기준 3 유지).
+2. 복원 작업 때만 대상 스키마와 배포 역할의 스키마 권한을 먼저 만들고, `postgres`의 배포 역할 구성원 INHERIT를 TRUE로 켠 뒤 소유자를 포함한 덤프로 복원한다.
+3. 원본과 복원본의 소유자·FK·인덱스·ACL·행 수를 대조한다.
+4. INHERIT를 FALSE로 되돌리고 `pg_auth_members`에서 구성원 옵션을 확인한다.
+
+**2~4를 진행하는 동안은 배포 기준 3("권한 상속으로 다른 소유자가 되지 못하게 한다")이 일시적으로 완화된다.** 그동안 auth 읽기 래퍼와 31의 소유자인 `postgres`가 배포 역할 소유 표 전체의 소유자 권한을 상속한다. 켜기를 빠뜨리면 X5처럼 자료가 빠지고, 끄기를 빠뜨리면 완화가 상시가 되므로 4의 확인을 생략하지 않는다. 같은 구성원의 INHERIT를 켰다 끄는 순서 자체는 8-8에서 시험하지 않았으므로 8-9에서 시험한다. 구성원의 SET 옵션은 이 결정에서 정하지 않았다. 로컬 실행 방법은 [로컬 준비](local-setup.md#restore)에 있다.
 
 ### 표를 정책으로 옮기는 방법
 
@@ -109,6 +122,7 @@
 | 28 api.app_versions | R 공개 | R 공개 | 운영 RIU 플랫폼별 빌드·URL, 최소 이상 최신·역행 금지 |
 | 29 세션 미러(예시 core.auth_session_mirror) | – | – | 비노출 스키마, ENABLE·FORCE RLS. 쓰기는 세션 미러 트리거 실행 소유자의 I·D만: auth.sessions AFTER INSERT의 S·U 추가, auth.sessions AFTER DELETE의 해당 S와 auth.users AFTER DELETE의 해당 U 행 삭제. 이 역할은 I·D와 삭제 조건 열(session_id·user_id)의 SELECT, 이 역할 대상 정책 INSERT WITH CHECK·DELETE USING·SELECT USING을 받는다(SELECT는 삭제 대상 판정용). 같은 실행 소유자가 auth.users AFTER DELETE에서 30의 해당 U 행도 D. U 없음. 조회 목적의 읽기는 check_actor 검사 소유자와 종료 확인·기기 정리 경로 소유자의 R만. 클라이언트·Spring 접근 없음 |
 | 30 관리 표시 미러(예시 core.auth_admin_flag_mirror) | – | – | 비노출 스키마, ENABLE·FORCE RLS. 쓰기는 관리 표시 미러 트리거 실행 소유자의 I·D와 29 세션 미러 트리거 실행 소유자의 D만: auth.users AFTER INSERT와 관리 표시 키 `WHEN` 조건 AFTER UPDATE에서 표시가 생기면 추가·사라지면 삭제, 계정 삭제 시 29의 auth.users AFTER DELETE 트리거가 그 실행 소유자 권한으로 함께 삭제. 두 역할 모두 삭제 조건 열 user_id의 SELECT와 이 역할 대상 정책 DELETE USING·SELECT USING을 받고, 관리 표시 미러 트리거 실행 소유자는 INSERT WITH CHECK도 받는다(SELECT는 삭제 대상 판정용). U 없음. 조회 목적의 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin 1차 확인·U 잠금 뒤 재검사 소유자의 R만. 클라이언트·Spring 접근 없음 |
+| 31 자체 계정 표(예시 core.accounts) | – | – | `postgres` 소유(배포 기준 1의 유일한 소유자 예외), 비노출 스키마, ENABLE·FORCE RLS. auth.users FK를 가진 유일한 표이고 01·04가 FK로 참조한다. 배포 역할은 참조 열 REFERENCES만 받는다. 행 생성·삭제 경로와 각 경로 소유자의 I·D·R 권한, 정책 이름·SQL은 8-9에서 확정한다. 01·04가 참조하는 동안 Auth 삭제가 FK로 막혀야 한다. U 없음. 클라이언트·운영자·Spring 직접 접근 없음 |
 
 ### 내부 정책의 동작별 조건
 
@@ -201,7 +215,7 @@
 | private.withdrawal_centers | 탈퇴 실행 분기만, 선별 전용 | U·01 잠금 뒤 검증된 N으로 06의 member_id·center_id만 SELECT. 상태·카드 표시 여부와 무관하게 본인 C의 중복을 제거해 내부에만 전달. 변경 권한 없음 |
 | private.resolve_result | 즉시·실행·결과 조회, 상속 | 주체별 키와 해시 조회, 이전 결과는 현재 보이는 참조만 |
 | sync_confirmed_phone | auth.users AFTER UPDATE FOR EACH ROW, 번호 동기화 전용 SECURITY DEFINER | OLD.phone·NEW.phone·NEW 확정 여부·NEW.id만 다음 함수에 전달하고 NEW 반환. 소유자는 NOLOGIN·NOBYPASSRLS이고 auth 권한이 없으며 auth를 재조회하지 않는다. X·일반 RPC 없음 |
-| private.sync_member_phone | 위 트리거 함수 소유자만 EXECUTE, SECURITY INVOKER | 같은 실행 권한으로 확정 번호·확정 상태가 바뀐 경우에만 U 계정 잠금(짧은 lock_timeout, 아래 Auth 번호 동기화)을 잡은 뒤 확정 번호 변경만 동기화하고 변경 수 반환. X 없음 |
+| private.sync_member_phone | 위 트리거 함수 소유자만 EXECUTE, SECURITY INVOKER | 같은 실행 권한으로 확정 번호·확정 상태가 바뀐 경우에만 U 계정 잠금(lock_timeout 2초, 아래 Auth 번호 동기화)을 잡은 뒤 확정 번호 변경만 동기화하고 변경 수 반환. X 없음 |
 | 세션 미러 트리거 함수(이름 미정) | auth.sessions AFTER INSERT·AFTER DELETE와 auth.users AFTER DELETE FOR EACH ROW, 세션 미러 쓰기와 30 계정 삭제 정리 전용 SECURITY DEFINER | OLD/NEW의 세션 id·user_id만으로 세션 미러 행을 넣고 지운다. auth.users AFTER DELETE에서는 OLD.id로 관리 표시 미러(30)의 해당 U 행도 지운다. auth 재조회·advisory 잠금 없음. X·일반 RPC 없음 |
 | 관리 표시 미러 트리거 함수(이름 미정) | auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE, 관리 표시 전용 SECURITY DEFINER | NEW.id와 관리 표시만으로 관리 표시 미러 행을 넣고 지운다. 계정 삭제 시 행은 세션 미러의 auth.users AFTER DELETE 트리거가 함께 지운다. X·일반 RPC 없음 |
 | auth 읽기 래퍼(private, 이름 미정) | 2절 배포 기준 4의 지정 경로 소유자만 EXECUTE, `postgres` 소유 SECURITY DEFINER | 읽기 전용·정적 SQL. 판정 래퍼는 불리언만, 확정 번호 원값은 complete_signup 소유자 전용 래퍼 하나만 반환. X 없음 |
@@ -220,7 +234,7 @@
 
 - [트리거 설치자](https://www.postgresql.org/docs/current/sql-createtrigger.html)에게는 설치 시 auth 표 TRIGGER와 외부 트리거 함수의 스키마 USAGE·EXECUTE가 필요하다. 최소 권한 역할에는 auth 표 TRIGGER를 줄 수 없으므로 설치자는 `postgres`다([실행 기록](evidence/2026-12-17-privileges-auth.md) C05). 실행 소유자가 설치자에게 해당 트리거 함수의 EXECUTE만 부여하고(같은 기록 O02) 배포 시점에만 설치한다. 설치 자격으로 helper 호출을 허용하지 않는다. [실행 시에는 외부 함수 소유자 권한](https://www.postgresql.org/docs/current/trigger-definition.html)을 쓰므로 설치자와 실행 소유자를 분리한다. Auth 갱신 역할에 앱 쓰기 권한을 추가하지 않는다. 세션 미러 트리거 세 개와 관리 표시 미러 트리거 두 개도 같은 원칙이다.
 - 실행 소유자에게 private·app USAGE, private.sync_member_phone의 정확한 서명 EXECUTE, 01의 auth_user_id·phone SELECT와 phone UPDATE만 준다. auth 스키마 USAGE와 auth 표 SELECT는 주지 않는다(부여 불가, 8-7-b). 세션 미러·관리 표시 미러 트리거의 실행 소유자도 auth 권한 없이 OLD/NEW만 쓰고 각 미러 표의 최소 권한·정책만 받는다. 곧 INSERT·DELETE, 삭제 조건 열(29는 session_id·user_id, 30은 user_id)의 SELECT, 이 역할 대상 RLS 정책(INSERT WITH CHECK, DELETE USING, SELECT USING)이다. [DELETE는 WHERE가 읽는 열의 SELECT 권한](https://www.postgresql.org/docs/current/sql-delete.html)을 요구하고 그때 [SELECT 정책이 DELETE 정책과 함께 적용](https://www.postgresql.org/docs/current/sql-createpolicy.html)되며, FORCE RLS에서 정책이 없으면 행이 보이지 않아 0행 삭제로 끝나기 때문이다. 이 SELECT는 삭제 대상 판정에만 쓰며 미러의 조회 경로는 위 적용표의 지정 소유자로 유지한다. UPDATE는 받지 않는다. 세션 미러 트리거 실행 소유자는 auth.users AFTER DELETE의 계정 삭제 정리를 위해 관리 표시 미러(30)의 DELETE, user_id의 SELECT, 이 역할 대상 DELETE USING·SELECT USING 정책도 받는다. 30의 INSERT는 받지 않는다. 정책 이름·세부 SQL은 8-9에서 확정하고 실측한다. 01.updated_at은 2절의 BEFORE 트리거가 기록한다. 01의 이 역할 전용 SELECT·UPDATE USING은 계정 연결 행, WITH CHECK는 계정 연결과 정규화 번호 형식을 요구한다. 열 권한으로 U 교체를 막고 함수가 NEW.id=U로 조회·갱신 대상을 고정한다.
-- Auth 거래가 그 auth.users 행을 잡고 있으므로 NEW가 최신 값이다. 확정 번호·확정 상태가 바뀐 경우에만 같은 U 계정 잠금을 짧은 lock_timeout으로 얻는다. 시간을 넘기면 번호 변경을 실패시키고 사용자가 재시도한다(값은 8-8 측정으로 정함). 잠금 뒤 VOLATILE 함수의 READ COMMITTED 새 문장에서 01만 다시 읽고 NEW 값으로 갱신한다. auth 표는 재조회하지 않는다([순서 규칙](auth-constraint-design.md#lock-order)). 임시 번호·미완료·관리자 전용은 0건, 형식 오류·고유 충돌은 Auth 거래까지 롤백한다. [Supabase의 Auth 트리거 주의사항](https://supabase.com/docs/guides/auth/managing-user-data)에 따라 설치·실행 권한과 실패 영향을 배포 전에 확인한다.
+- Auth 거래가 그 auth.users 행을 잡고 있으므로 NEW가 최신 값이다. 확정 번호·확정 상태가 바뀐 경우에만 같은 U 계정 잠금을 lock_timeout 2초로 얻는다(2026-12-17 [결정 5](auth-constraint-design.md#decision)). 시간을 넘기면 Auth가 번호 변경을 HTTP 500 `unexpected_failure`로 실패시키고 롤백하며(번호·01 불변), 앱은 재시도 안내로 처리한다. 대기하는 동안 Auth 거래가 그 auth.users 행을 쥐고 있어 같은 사용자의 다른 Auth 요청도 함께 늦어지므로 2초는 그 지연의 상한이기도 하다([8-8 기록](evidence/2026-12-17-cloud-compare.md) 4.2). 잠금 뒤 VOLATILE 함수의 READ COMMITTED 새 문장에서 01만 다시 읽고 NEW 값으로 갱신한다. auth 표는 재조회하지 않는다([순서 규칙](auth-constraint-design.md#lock-order)). 임시 번호·미완료·관리자 전용은 0건, 형식 오류·고유 충돌은 Auth 거래까지 롤백한다. [Supabase의 Auth 트리거 주의사항](https://supabase.com/docs/guides/auth/managing-user-data)에 따라 설치·실행 권한과 실패 영향을 배포 전에 확인한다.
 
 ### 운영과 서버 진입점
 
@@ -339,8 +353,8 @@
 ### 실제 환경에서 별도로 확인할 항목
 
 - 변경형 전체에서 INSERT 시 created_at=updated_at, UPDATE 시 created_at 유지와 DB 기록 시각 반영을 확인한다. 21 읽음·25 참조 제거도 포함한다. 추가형의 updated_at 부재, 공통 시각 임의 지정 거절과 잠금·0건 처리의 시각 불변을 확인한다.
-- 역할별 실제 ACL·기본 ACL·소유자·상속·BYPASSRLS·FORCE·정책·함수 서명과 search_path를 카탈로그와 대조한다. 04의 앱 소유 30개(01~28과 세션 미러·관리 표시 미러 29·30)마다 네 동작을 직접 시도하고 허용 열 외 SELECT, RETURNING, upsert, 조인, 원표·뷰·private 직접 호출과 다른 스키마 경로를 검사한다. RLS가 행을 숨기는 경우와 권한 오류를 구별한다. 대체 객체·임시 테이블·오버로드로 실행 대상을 바꿀 수 없어야 한다.
+- 역할별 실제 ACL·기본 ACL·소유자·상속·BYPASSRLS·FORCE·정책·함수 서명과 search_path를 카탈로그와 대조한다. 04의 31개(01~28, 세션 미러·관리 표시 미러 29·30, `postgres` 소유 자체 계정 표 31)마다 네 동작을 직접 시도하고 허용 열 외 SELECT, RETURNING, upsert, 조인, 원표·뷰·private 직접 호출과 다른 스키마 경로를 검사한다. RLS가 행을 숨기는 경우와 권한 오류를 구별한다. 대체 객체·임시 테이블·오버로드로 실행 대상을 바꿀 수 없어야 한다.
 - 54개와 추가 호출을 역할별로 반복한다. C1·C2 동시 권한 중 C1만 회수하고 접수 직후·잠금 대기·재부여 후 각각 C1 옛 A 거절과 C2 유지를 확인한다. 운영 기준은 관리자 전용 계정이다. 별도 방어 시험에서만 두 자격을 겹쳐 놓고 회원 자격과 관리자 권한이 섞이지 않는지 본다. 미노출 수업·공지 본문·모두 읽음·타인 집계·토큰·로그까지 비교한다.
-- Supabase 실제 버전에서 auth 읽기 래퍼·세션 미러와 관리 표시 미러 트리거·advisory 순서·세션 소멸·amr과 암호 설정 성공 확인, 미완료 정리와 외부 로그인 경합, Edge 비공개 DB 연결과 종료 복구를 시험한다. 기존 미확정 동작을 권한 확대나 세션 검사 생략으로 대체하지 않는다. 허용한 예외는 2026-12-17 결정으로 승인한 지정 경로 래퍼뿐이다([결정 상태](auth-constraint-design.md#decision)).
+- Supabase 실제 버전에서 auth 읽기 래퍼·세션 미러와 관리 표시 미러 트리거·advisory 순서·세션 소멸·amr과 암호 설정 성공 확인, 미완료 정리와 외부 로그인 경합, Edge 비공개 DB 연결과 종료 복구를 시험한다. 기존 미확정 동작을 권한 확대나 세션 검사 생략으로 대체하지 않는다. 허용한 예외는 2026-12-17 결정으로 승인한 지정 경로 래퍼, 31 자체 계정 표의 `postgres` 소유, 복원 작업 동안의 INHERIT 일시 완화([백업 복원](#restore))뿐이다([결정 상태](auth-constraint-design.md#decision)).
 - T21·T30 잠금 관찰의 완전성·부하·중단과 재개를 입증하기 전 접수 경로를 배포하지 않는다. T18은 백그라운드·종료·복귀 실기기에서 동일 본문 전달과 계정 격리를 모두 확인한다. 실패하면 해당 전송 방식 채택을 보류한다.
 - 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다. 미완료 정리 경계·관리자 로그인 수단·번호 조회 남용 방지·발송 주기와 재시도 한도·25 및 개인정보 보관과 파기·오인계 복구는 미정이다. 즉시 삭제 대상과 30일 알림 수명은 유지한다. 보존 자료는 기산일과 근거가 확정되기 전 일반 삭제 권한을 열지 않는다.

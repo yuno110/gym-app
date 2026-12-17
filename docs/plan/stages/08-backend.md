@@ -7,7 +7,7 @@
 ## 첫 마이그레이션 전에
 
 1. 01의 Node·Docker·WSL2와 루트 개발 의존성인 Supabase CLI 조합을 확인한다. 워크트리 간 포트 충돌을 피하고 로컬 초기화 대상과 클라우드 대상을 구분한다. 예시 설정에는 변수명만 둔다.
-2. 로컬과 대상 클라우드의 PostgreSQL 주 버전, 노출 스키마, 역할 생성·전환, auth 읽기 래퍼, 세션 미러 트리거, auth.users FK를 가질 표의 소유자, 트리거 설치자, Edge 전용 연결을 대조한다([아래 8-8 항목](#auth-constraint-follow-up)). 설정 차이와 확인 불가 항목을 기록하고 의존하는 마이그레이션은 차이가 해결된 뒤 확정한다.
+2. 로컬과 대상 클라우드의 PostgreSQL 주 버전, 노출 스키마, 역할 생성·전환, auth 읽기 래퍼, 세션 미러 트리거, auth.users FK를 가질 표의 소유자, 트리거 설치자, Edge 전용 연결을 대조한다([아래 8-8 항목](#auth-constraint-follow-up)). 설정 차이와 확인 불가 항목을 기록하고 의존하는 마이그레이션은 차이가 해결된 뒤 확정한다. 2026-12-17 8-8에서 대조했다([실행 기록](../../backend/evidence/2026-12-17-cloud-compare.md)). 남은 차이와 처리는 [로컬 준비](../../backend/local-setup.md#cloud-diff)에 있고, Edge 전용 연결은 Edge 함수 작업 때 확인한다.
 3. 클라우드에 올리기 전 가입 조회·문자 남용 방지와 미완료 계정 정리 기준을 정한다. 프로젝트 생성 때 MFA 등록 설정을 점검해 끄고 실제 번호 시험 전에 문자 업체를 정한다. 개발 중에는 시험 번호를 쓴다.
 
 ## 첫 여정을 만드는 순서
@@ -33,9 +33,9 @@
 
 ## auth 권한 제약 결정의 후속 (8-8 · 8-9)
 
-2026-12-17 [auth 제약 설계 결정](../../backend/auth-constraint-design.md#decision)에 따른 작업이다. 근거와 각 항목의 이유는 그 문서의 [4.4절](../../backend/auth-constraint-design.md#next-steps)에 있다. 아래 확인 전에는 01·04와 check_actor 마이그레이션을 확정하지 않는다.
+2026-12-17 [auth 제약 설계 결정](../../backend/auth-constraint-design.md#decision)에 따른 작업이다. 근거와 각 항목의 이유는 그 문서의 [4.4절](../../backend/auth-constraint-design.md#next-steps)에 있다. 8-8 확인은 2026-12-17에 마쳤고, 그 결과에 따른 같은 날 사용자 결정을 [결정 상태](../../backend/auth-constraint-design.md#decision)와 아래 8-9 목록에 반영했다.
 
-**8-8 클라우드 대조**에서 로컬과 개발 클라우드 양쪽에 다음을 확인하고 기록한다.
+**8-8 클라우드 대조**(완료 2026-12-17, [실행 기록](../../backend/evidence/2026-12-17-cloud-compare.md))에서 로컬과 개발 클라우드 양쪽에 다음을 확인하고 기록했다.
 
 1. `postgres` 소유 SECURITY DEFINER 래퍼의 auth.users·auth.sessions·MFA 관련 표 판정과 MFA·amr 원천 표 이름
 2. 우리 역할에 대한 auth 스키마 USAGE 부여가 효과 없는지
@@ -43,18 +43,28 @@
 4. 세션 미러: 로그인·로그아웃·비밀번호 변경·계정 삭제·Auth 자체 세션 정리 때 트리거가 모두 실행되는지(TRUNCATE·`session_replication_role` 사용 여부 포함), 로그인 지연, 트리거 실패 시 Auth 응답, 초기 적재 절차
 5. auth.users.phone 유니크 인덱스 존재와 확정 번호 변경 시 FOR UPDATE·KEY SHARE 대기 실측. 교착 0건 확인용이며 번호 동기화의 정확성은 이 결과와 무관하다
 6. 최소 권한 트리거 소유자의 `pg_advisory_xact_lock` 실행 가능 여부
-7. 트리거가 계정 잠금에서 기다릴 때 Auth 응답 지연·시간 초과, 특히 탈퇴 거래가 U를 쥔 동안의 번호 변경. 이 측정으로 번호 동기화 트리거의 `lock_timeout` 값을 정한다
-8. R-FK: 배포 전용 NOLOGIN 역할이 소유한 표에 auth.users FK를 만들 수 있는지, `postgres`가 만든 뒤 소유자를 바꾸는 방안의 FK 유지·재검증·런타임 검사 동작. 불가면 `postgres` 소유 자체 계정 표를 01·04가 참조하는 대체안 1(추천안, 미확정)을 시험하고 결과를 결정 문서에 올린다
+7. 트리거가 계정 잠금에서 기다릴 때 Auth 응답 지연·시간 초과, 특히 탈퇴 거래가 U를 쥔 동안의 번호 변경. 이 측정으로 번호 동기화 트리거의 `lock_timeout` 값을 정한다. 결과: 2초로 결정
+8. R-FK: 배포 전용 NOLOGIN 역할이 소유한 표에 auth.users FK를 만들 수 있는지, `postgres`가 만든 뒤 소유자를 바꾸는 방안의 FK 유지·재검증·런타임 검사 동작. 불가면 `postgres` 소유 자체 계정 표를 01·04가 참조하는 대체안 1을 시험하고 결과를 결정 문서에 올린다. 결과: R-FK 사실, 대체안 1과 복원 방식 (나) 확정([04의 31](../../backend/04-table-specification.md#s31), [06 백업 복원](../../backend/06-security.md#restore))
 9. 관리 표시 미러: app_metadata의 실제 열 이름, AFTER UPDATE의 `WHEN` 조건을 관리 표시 키로 좁혔을 때 provider 등 다른 키 변경에는 실행되지 않는지, 로그인 시 Auth가 app_metadata를 갱신하는 빈도
+
+대부분 양쪽에서 통과했다. 미입증은 Auth 자체 세션 정리, 비밀번호 찾기 경로, MFA 요소가 있는 계정의 래퍼 판정, Edge 전용 연결이다(실행 기록 7절).
 
 **8-9 첫 마이그레이션**의 역할·권한 기반에 다음을 넣는다.
 
 1. `private` auth 읽기 래퍼. 소유자 `postgres`, `search_path=''`, PUBLIC EXECUTE 회수, 지정 경로 소유자에게만 EXECUTE. 판정 래퍼는 불리언만, 확정 번호 원값은 complete_signup 소유자 전용 래퍼만 반환
 2. 세션 미러 표와 미러 트리거 세 개(설치자 `postgres`, 실행 소유자 최소 권한), 같은 거래 안의 초기 적재, 정기 대조 작업. 관리 표시 미러 표와 auth.users AFTER INSERT·AFTER UPDATE 트리거도 같은 원칙
 3. advisory 잠금 이름 공간 상수와 키 생성 규약
-4. 01·04의 FK 생성 방식(8-8의 R-FK 결과에 따름, 대체안 1이면 자체 계정 표 포함)
-5. 번호 동기화 트리거 설치 절차(`postgres`가 설치하고 실행 소유자가 설치자에게 EXECUTE 부여), 8-8에서 정한 `lock_timeout`
+4. 01·04의 FK: 대체안 1. `postgres` 소유 [31 자체 계정 표](../../backend/04-table-specification.md#s31)만 auth.users FK를 갖고 01·04는 31을 참조한다. 31의 auth.users FK 삭제 동작, 행 생성·삭제 경로와 경로별 소유자 권한·정책을 확정한다
+5. 번호 동기화 트리거 설치 절차(`postgres`가 설치하고 실행 소유자가 설치자에게 EXECUTE 부여)와 `lock_timeout` 2초. 초과 시 번호 변경이 HTTP 500 `unexpected_failure`로 실패·롤백되는지 다시 확인한다
 6. 미러 트리거 DELETE의 SELECT 권한·RLS 정책 실측: 29·30 각 실행 소유자에게 삭제 조건 열 SELECT와 INSERT WITH CHECK·DELETE USING·SELECT USING 정책을 준 상태와 뺀 상태에서 트리거 삭제가 실제 행을 지우는지(0행·권한 오류 여부) 확인하고 정책 이름·SQL을 확정
+7. 백업 복원 순서 시험: `postgres`의 배포 역할 구성원 INHERIT를 평소 FALSE로 두고, 복원 때 스키마·스키마 권한 선생성 → INHERIT TRUE → 복원 → 원본과 소유자·FK·인덱스·ACL·행 수 대조 → INHERIT FALSE → `pg_auth_members` 확인을 로컬과 개발 클라우드에서 시험한다([06 백업 복원](../../backend/06-security.md#restore))
+8. 클라우드 Data API 노출 스키마: api 스키마를 만든 직후 개발 클라우드 설정을 api만으로 바꾼다. api 없이 먼저 바꾸면 REST가 503 `PGRST002`가 된다
+9. 기본 권한 회수 대조: 같은 회수 SQL을 로컬과 개발 클라우드에서 실행하고 결과 ACL·기본 ACL을 대조한다(public 기본 권한 차이는 그대로 둠)
+
+**8-9 이후 확인 항목**
+
+- 개발 클라우드의 문자 재요청 간격을 60초로 맞추는 방법(Management API·`config push` 등)을 확인하고 문자 업체 연결 전까지 적용한다([01 9장](../../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
+- 8-8 중 노출된 개발 클라우드 비밀값(DB 비밀번호·secret 키)은 지금 교체하지 않기로 했다. 실데이터 투입 전(베타·운영 준비 전)에 교체를 다시 권고하고 결정을 받는다.
 
 ## T01 증거를 쌓는 시점
 
