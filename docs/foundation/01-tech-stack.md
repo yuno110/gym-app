@@ -570,7 +570,7 @@ Supabase 공식 문서는 **전화번호 + 비밀번호 방식을 권장하지 �
 
 | 항목 | 상태 |
 |---|---|
-| Supabase 클라우드의 PostgreSQL 메이저 버전 | 미확인. 프로젝트를 만들 때 확인하고 로컬 설정을 맞춤 |
+| Supabase 클라우드의 PostgreSQL 메이저 버전 | 확인(2026-12-17, 8-8). 개발 클라우드와 로컬 모두 `SHOW server_version` 17.12로 같음([8-8 기록 3절](../backend/evidence/2026-12-17-cloud-compare.md#3-카탈로그-대조)) |
 | TypeScript를 6.0으로 내린 Vite 템플릿의 빌드 | 미확인. 관리자 웹을 만들 때 확인 |
 | 아이폰 App Store의 Expo Go가 SDK 58을 지원하는지 | 확인(2026-12-15). App Store의 Expo Go 58.0.9가 SDK 58을 지원. 프로젝트가 열리지 않으면 Development Build로 시작 |
 | 푸시 발송 방식 | 미정. Expo 푸시 서비스를 쓸지 FCM·APNs를 직접 부를지. 어느 쪽이든 안드로이드는 Firebase 설정이 필요. 알림 대부분이 "즉시" 발송이라, 알림 행이 생길 때 Edge Function을 부를지 pg_cron으로 짧은 간격마다 훑을지도 정해야 함. 종류별 푸시 끄기는 알림 설정 테이블을 두고 발송할 때 걸러냄 |

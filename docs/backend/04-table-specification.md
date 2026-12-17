@@ -735,7 +735,7 @@ Auth 로그인 세션 하나의 존재 사본이다. 결정 문서의 예시 이
 |---|---|---|
 | `user_id` | `uuid` | 트리거 NEW/OLD의 auth.users.id 사본 |
 
-- **DB** · PK(user_id). auth.users로 FK를 두지 않는다. 행 수명은 트리거가 맞추며 R-FK와 무관하다. ENABLE·FORCE RLS. 관리 표시 키 이름·값 형식과 실제 열 이름(`raw_app_meta_data` 추정)은 8-8 확인 후 8-9에서 확정한다. 표시 값 자체를 담는 열은 문서 근거가 없어 두지 않는다.
+- **DB** · PK(user_id). auth.users로 FK를 두지 않는다. 행 수명은 트리거가 맞추며 R-FK와 무관하다. ENABLE·FORCE RLS. 실제 열은 `auth.users.raw_app_meta_data`(jsonb)이고, 관리 표시 키 하나를 비교하는 `WHEN` 조건의 `AFTER UPDATE OF raw_app_meta_data` 트리거는 그 키를 켜고 끌 때 각 1회 실행되고 다른 키만 바뀌면 실행되지 않음을 8-8에서 로컬·클라우드 모두 확인했다. 비밀번호 로그인 때 app_metadata는 바뀌지 않았고, 관리 API의 app_metadata 갱신은 provider 등 기존 키를 지우지 않고 병합했다([8-8 기록 4절 항목 9](evidence/2026-12-17-cloud-compare.md#4-8-8-항목별-결과)). 관리 표시 키 이름·값 형식은 8-9에서 확정한다. 표시 값 자체를 담는 열은 문서 근거가 없어 두지 않는다.
 - **조회** · 사용자 PK 단건 조회 외 추가 인덱스 없음.
 - **처리** · 쓰기는 관리 표시 미러 트리거 실행 소유자의 INSERT·DELETE와 29 세션 미러 트리거 실행 소유자의 DELETE만이다. auth.users AFTER INSERT와 관리 표시 키가 바뀐 경우만의 `WHEN` 조건 AFTER UPDATE에서 NEW.id와 관리 표시만 보고 표시가 생기면 넣고 사라지면 지운다. UPDATE는 없다. 계정 삭제 시 행은 29의 auth.users AFTER DELETE 트리거가 그 실행 소유자의 30 DELETE 권한으로 함께 지운다. 실제 동작에 필요한 최소 권한·정책은 관리 표시 미러 트리거 실행 소유자에게 30의 INSERT·DELETE, 삭제 조건 열 user_id의 SELECT, 이 역할 대상 RLS 정책(INSERT WITH CHECK, DELETE USING, SELECT USING)이고, 29 세션 미러 트리거 실행 소유자에게 30의 DELETE, user_id의 SELECT, 이 역할 대상 DELETE USING·SELECT USING 정책이다. 근거와 실측 시점은 [29 처리](#s29)와 같고, 이 SELECT 권한·정책은 삭제 대상 판정에만 쓴다. 트리거가 실패하면 관리자 계정 발급과 관리 표시 변경도 실패하고, 29의 삭제 트리거가 실패하면 계정 삭제도 실패한다. 조회 목적의 읽기는 관리자 전용 판정의 check_actor 검사 소유자와 grant_admin의 1차 확인·U 잠금 뒤 재검사 소유자만 SELECT한다([05 grant_admin](05-database-functions.md), [06 1절](06-security.md#actor)). 29와 같이 초기 적재와 정기 대조가 필요하다([관리 표시 미러](auth-constraint-design.md#auth-read)).
 - **예** · U2(관리자 전용 계정).
