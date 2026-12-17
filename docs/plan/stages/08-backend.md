@@ -65,6 +65,7 @@
 **8-9 이후 확인 항목**
 
 - 개발 클라우드의 문자 재요청 간격을 60초로 맞추는 방법(Management API·`config push` 등)을 확인하고 문자 업체 연결 전까지 적용한다([01 9장](../../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
+- 로컬 config.jsonc·클라우드 OTP 유효 시간 180초 적용과 확인(2026-12-17 결정, 재요청 간격 60초와 분리). 로컬 CLI 3.6.0은 `GOTRUE_SMS_OTP_EXP`를 6000초 상수로 넘겨 config의 `otp_expiry`가 반영되지 않았다([8-7 실행 기록](../../backend/evidence/2026-12-17-privileges-auth.md) 4.6). 개발 클라우드는 8-8 대시보드 값 60초다([8-8 실행 기록](../../backend/evidence/2026-12-17-cloud-compare.md) 2.1, [01 9장](../../foundation/01-tech-stack.md#인증번호와-비밀번호-설정)).
 - 8-8 중 노출된 개발 클라우드 비밀값(DB 비밀번호·secret 키)은 지금 교체하지 않기로 했다. 실데이터 투입 전(베타·운영 준비 전)에 교체를 다시 권고하고 결정을 받는다.
 
 ## T01 증거를 쌓는 시점
