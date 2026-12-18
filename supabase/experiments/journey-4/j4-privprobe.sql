@@ -1,3 +1,4 @@
+-- 작업 9의 수강권 전용 역할은 journey-9/probe9.py에서 실제 조회로 회수한다.
 -- 작업 4 권한 최소성 탐침(postgres 로 실행, 마이그레이션 아님, 한 거래 롤백). 결정 20(독립 검증 D1 반영).
 -- 06:46 "소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다"를 코드 읽기만이 아니라 실제로 빼 보고 확인한다.
 --   대상: 작업 4 가 준 권한 전부를 카탈로그에서 찾는다.
@@ -172,7 +173,7 @@ select 'column'::text as kind,
   from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid, pg_catalog.aclexplode(a.attacl) x
  where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' and a.attacl is not null
    and (c.oid::regclass::text = any (:'NEWTABLES'::text[]) or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read')
+   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read','gym_pass_read','gym_past_pass','gym_pass_admin','gym_history_read')
 union all
 select 'function',
        p.oid::regprocedure::text || ' EXECUTE>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -184,12 +185,12 @@ select 'function',
    and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner
    -- 작업 7 X8의 관리자·등록 회원 판정. 기존 다섯 시나리오 밖이므로 journey-7/probe.py에서 회수한다.
    -- 작업 8의 전용 조회·집계는 journey-8/probe8.py에서 별도 회수한다.
-   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read')
+   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read','gym_pass_read','gym_past_pass','gym_pass_admin','gym_history_read')
    and not (p.oid='private.check_actor(uuid,uuid,text,uuid)'::regprocedure and x.grantee='gym_member_read'::regrole)
    and (p.pronamespace::regnamespace::text || '.' || p.proname = any (:'NEWFUNCS'::text[])
         or p.oid = 'private.check_actor(uuid,uuid,text,uuid)'::regprocedure
         or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read')
+   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read','gym_pass_read','gym_past_pass','gym_pass_admin','gym_history_read')
 union all
 select 'schema',
        n.nspname || ' USAGE>' || pg_catalog.pg_get_userbyid(x.grantee),

@@ -1,3 +1,4 @@
+-- 작업 9의 수강권 전용 역할은 journey-9/probe9.py에서 실제 조회로 회수한다.
 -- 작업 6 권한 최소성 탐침(postgres 로 실행, 마이그레이션 아님, 한 거래 롤백). 작업 4 의 j4-privprobe.sql 과 같은 방법.
 -- 06:46 "소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다"를 실제로 빼 보고 확인한다.
 --   대상: 작업 6 이 준 권한 전부를 카탈로그에서 찾는다.
@@ -137,7 +138,7 @@ select 'column'::text as kind,
   from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid, pg_catalog.aclexplode(a.attacl) x
  where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' and a.attacl is not null
    and (c.oid::regclass::text = any (:'NEWTABLES'::text[]) or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count')
+   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_pass_read','gym_past_pass','gym_pass_admin','gym_history_read')
 union all
 select 'table',
        c.oid::regclass::text || ' ' || x.privilege_type || '>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -145,7 +146,7 @@ select 'table',
        pg_catalog.format('revoke %s on %s from %I', x.privilege_type, c.oid::regclass, pg_catalog.pg_get_userbyid(x.grantee)),
        pg_catalog.format('select pg_catalog.has_table_privilege(%L, %L, %L)', pg_catalog.pg_get_userbyid(x.grantee), c.oid::regclass::text, x.privilege_type)
   from pg_catalog.pg_class c, pg_catalog.aclexplode(c.relacl) x
- where c.oid::regclass::text = any (:'NEWTABLES'::text[]) and x.grantee <> c.relowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count')
+ where c.oid::regclass::text = any (:'NEWTABLES'::text[]) and x.grantee <> c.relowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_pass_read','gym_past_pass','gym_pass_admin','gym_history_read')
 union all
 select 'function',
        p.oid::regprocedure::text || ' EXECUTE>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -154,7 +155,7 @@ select 'function',
        pg_catalog.format('select pg_catalog.has_function_privilege(%L, %L, %L)', pg_catalog.pg_get_userbyid(x.grantee), p.oid::regprocedure::text, 'EXECUTE')
   from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) x
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
-   and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count')
+   and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_pass_read','gym_past_pass','gym_pass_admin','gym_history_read')
    and (p.pronamespace::regnamespace::text || '.' || p.proname = any (:'NEWFUNCS'::text[])
         or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
 union all
@@ -224,12 +225,12 @@ select 'PROBE|' || kind || '|' || label || '|' || verdict || '|' || detail from 
 select pg_catalog.string_agg(pg_catalog.split_part(s, '=', 1) || '=' || case when s like '%=ERR:%' then pg_catalog.substr(s, pg_catalog.strpos(s, '=') + 1) else 'ok' end, ',' order by o2) as n
   from gtj6w_res r, pg_catalog.unnest(pg_catalog.string_to_array(r.verdict, ';')) with ordinality u(s, o2) where r.kind = 'base' \gset
 \warn ROWS|:n
-\warn CHECK|WP01|postgres|탐침한 권한 수(열·표·함수·스키마)|ALLOW:column=83,table=1,function=14,schema=5
+\warn CHECK|WP01|postgres|탐침한 권한 수(열·표·함수·스키마)|ALLOW:column=87,table=1,function=14,schema=5
 select 'column=' || pg_catalog.count(*) filter (where kind = 'column') || ',table=' || pg_catalog.count(*) filter (where kind = 'table')
        || ',function=' || pg_catalog.count(*) filter (where kind = 'function') || ',schema=' || pg_catalog.count(*) filter (where kind = 'schema') as n
   from gtj6w_res where kind <> 'base' \gset
 \warn ROWS|:n
-\warn CHECK|WP02|postgres|권한 대상별 탐침 수|ALLOW:authenticated=2,gym_device_write=43,gym_notify=58
+\warn CHECK|WP02|postgres|권한 대상별 탐침 수|ALLOW:authenticated=2,gym_device_write=43,gym_notify=62
 select pg_catalog.string_agg(g || '=' || c, ',' order by g collate "C") as n
   from (select grantee g, pg_catalog.count(*) c from gtj6w_res where kind <> 'base' group by grantee) s \gset
 \warn ROWS|:n

@@ -6,7 +6,9 @@ roles = "'gym_link_read','gym_class_read','gym_class_count','gym_order_read','gy
 catalog = f"""
 select a.grantee::regrole,a.grantor::regrole,format('%s(%I) on %s',a.privilege_type,t.attname,t.attrelid::regclass)
 from pg_attribute t, lateral aclexplode(t.attacl) a
-where a.grantee::regrole::text in ({roles}) or
+-- 작업 9 신규 열은 probe9.py의 14와 17에서 회수한다.
+where (a.grantee::regrole::text in ({roles}) and not (a.grantee='gym_class_read'::regrole and
+ (t.attrelid='app.pass_ledger'::regclass or (t.attrelid='app.passes'::regclass and t.attname in ('kind','cancel_limit'))))) or
  (a.grantee='gym_command_exec'::regrole and
    (t.attrelid::regclass::text in ('app.terms','app.member_snapshots','app.membership_links','app.center_consents','app.join_requests')
     or (t.attrelid='app.members'::regclass and t.attname<>'id')
@@ -16,7 +18,8 @@ union all
 select a.grantee::regrole,a.grantor::regrole,'execute on function '||p.oid::regprocedure
 from pg_proc p,lateral aclexplode(p.proacl) a
 where a.grantee<>p.proowner and
- (a.grantee::regrole::text in ({roles}) or
+ ((a.grantee::regrole::text in ({roles}) and not (a.grantee='gym_class_read'::regrole and
+ (p.proname in ('past_name','utc_text') or (p.proname='check_actor' and p.pronargs=3)))) or
   (a.grantee='gym_command_exec'::regrole and p.proname in
    ('request_join_input','approve_join_input','request_join','approve_join','link_review','max_active_order','check_terms'))
   or (a.grantee='authenticated'::regrole and p.proname in ('request_join','approve_join','list_classes','list_notifications',

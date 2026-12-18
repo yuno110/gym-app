@@ -7,7 +7,7 @@ if ($Target -eq 'cloud') {
 $T=Get-Gt88Target $Target
 function Test-J7State {
     $sql=@"
-select count(*)=35 and bool_and(n=2 and disabled) from (
+select count(*)=39 and bool_and(n=2 and disabled) from (
  select r.rolname,count(m.roleid) n,bool_and(not m.inherit_option and not m.set_option) disabled
  from pg_roles r left join pg_auth_members m on m.roleid=r.oid and m.member='postgres'::regrole
  where r.rolname like 'gym\_%' group by r.rolname) x;
@@ -17,7 +17,7 @@ select to_regnamespace('gtj7') is null
  and not exists(select from auth.users where id::text like '00000000-0000-4000-8000-000000790%')
  and not exists(select from private.pending_commands)
  and not exists(select from app.command_results where operation like 'gtj7%')
- and not exists(select from private.command_operations where operation not in ('expire_waits','request_join','approve_join'));
+ and not exists(select from private.command_operations where operation not in ('expire_waits','request_join','approve_join','issue_pass'));
 select last_value,is_called from private.command_accept_seq;
 "@
     try { $a=@(Invoke-Gt88Query -T $T -Sql $sql) } catch { throw 'state query failed' }

@@ -57,6 +57,7 @@ def install():
 
 def journey(pool):
     tokens=install()
+    approved=[]
     for i,tok in enumerate(tokens):
         check("05",rpc(tok,"search_centers",query="새봄")["data"][0]["center_id"]==c)
         term=get_term()
@@ -100,6 +101,7 @@ def journey(pool):
         check("승인 재개",admin(f"api.process_command('{q1}')")["data"]["result"]["join_request_id"]==j)
         check("경합 승인",admin(f"api.process_command('{q2}')")["error"]["code"]=="STATE_CHANGED")
         m=admin(f"api.get_approved_link('{c}','{j}')")["data"]["center_member_id"]
+        approved.append((tok,m))
         check("X4·별도 연결",db(f"""select count(*)=1 from app.join_requests j
           join app.center_consents k on k.request_id=j.id and k.subject_id=j.member_id
           join app.membership_links l on l.request_id=j.id and l.admin_id=j.admin_id
@@ -115,7 +117,9 @@ def journey(pool):
         check("13 노출 정렬",[x['title'] for x in cards]==['기초 매트','기구 입문'])
     check("남은 Q 없음",db("select count(*) from private.pending_commands")=="0")
 
-if __name__=="__main__":
+    return approved
+
+def run_local(scenario):
     assert Path.cwd()==root and root.name=="backend-local"
     status=json.loads(subprocess.check_output([common.cli,"status","-o","json"],stderr=subprocess.DEVNULL))
     assert status["API_URL"].rstrip("/")=="http://127.0.0.1:54321"
@@ -129,8 +133,11 @@ if __name__=="__main__":
         try:
             assert b"W listening" in server.stdout.readline()
             with concurrent.futures.ThreadPoolExecutor(4) as pool:
-                journey(pool)
+                scenario(pool)
         finally:
             server.terminate()
             server.wait()
             subprocess.run([common.cli,"db","reset","--local"],check=True,capture_output=True)
+
+if __name__=="__main__":
+    run_local(journey)
