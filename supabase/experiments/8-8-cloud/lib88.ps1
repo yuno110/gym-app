@@ -34,7 +34,7 @@ function Get-Gt88Target {
     }
     $cli = '.\node_modules\.bin\supabase.cmd'
     if (-not (Test-Path -LiteralPath $cli)) { throw '고정 CLI(node_modules\.bin\supabase.cmd)가 없음. npm ci 먼저.' }
-    $st = (& $cli status -o json 2>$null | Out-String) | ConvertFrom-Json
+    $st = (& cmd.exe /d /c '.\node_modules\.bin\supabase.cmd status -o json 2>nul' | Out-String) | ConvertFrom-Json
     if (-not $st.DB_URL) { throw 'supabase status 실패. 이 작업 공간의 로컬 스택이 떠 있어야 함' }
     $u = [Uri]$st.DB_URL
     $cfg = Get-Content -Raw -Encoding UTF8 -LiteralPath 'supabase\config.jsonc'

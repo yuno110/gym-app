@@ -13,7 +13,7 @@ function Get-Gt8Context {
     $m = [regex]::Match($cfg, '"project_id"\s*:\s*"([^"]+)"')
     if (-not $m.Success) { throw 'project_id 를 config.jsonc 에서 찾지 못함' }
     $projectId = $m.Groups[1].Value
-    $statusJson = & $cli status -o json 2>$null | Out-String
+    $statusJson = & cmd.exe /d /c '.\node_modules\.bin\supabase.cmd status -o json 2>nul' | Out-String
     if ($LASTEXITCODE -ne 0) { throw 'supabase status 실패. 로컬 스택이 떠 있어야 함' }
     $st = $statusJson | ConvertFrom-Json
     [pscustomobject]@{

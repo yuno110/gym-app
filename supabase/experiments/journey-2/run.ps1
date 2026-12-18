@@ -259,7 +259,7 @@ try {
         $sw = $wBase   # j2-terms.sql 의 document_url 기준(WHOST)과 시드 기준이 같다
         # publish_terms 를 부를 DB 접속 설정(시행 여유 예외의 DB 쪽 판정 근거, 호스팅 결정 4.3 (나)).
         # 로컬은 이 작업 공간 스택의 supabase status DB_URL(루프백)에서 비밀번호를 뺀 값, 비로컬 사례는 가짜 호스트를 쓴다.
-        $du = [Uri]((((& .\node_modules\.bin\supabase.cmd status -o json 2>$null) | Out-String) | ConvertFrom-Json).DB_URL)
+        $du = [Uri]((((& cmd.exe /d /c '.\node_modules\.bin\supabase.cmd status -o json 2>nul') | Out-String) | ConvertFrom-Json).DB_URL)
         $dbLocal = "postgresql://$($du.UserInfo.Split(':')[0])@$($du.Host):$($du.Port)$($du.AbsolutePath)"
         $dbRemote = 'postgresql://postgres@db.example.invalid:5432/postgres'
         Add-Fact 'WF00' '로컬 DB 접속 설정의 호스트·포트(실행기가 쓰는 스택과 같은 포트)' "127.0.0.1:$($T.PgPort)" "$($du.Host):$($du.Port)"

@@ -14,7 +14,7 @@ function Initialize-J5 {
     New-Item -ItemType Directory -Force -Path $work | Out-Null
     New-Item -ItemType Directory -Force -Path $RawDir | Out-Null
     docker exec $ctx.DbContainer mkdir -p /tmp/gtj5 | Out-Null
-    $st = (& $ctx.Cli status -o json 2>$null | Out-String) | ConvertFrom-Json
+    $st = (& cmd.exe /d /c '.\node_modules\.bin\supabase.cmd status -o json 2>nul' | Out-String) | ConvertFrom-Json
     $u = [Uri]$st.DB_URL
     $script:J5 = [pscustomobject]@{
         Ctx = $ctx; C = $ctx.DbContainer; Work = $work; Raw = $RawDir

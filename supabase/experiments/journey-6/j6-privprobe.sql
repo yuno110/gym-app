@@ -22,6 +22,7 @@
 \set n ''
 \set NEWTABLES '{app.booking_events,app.bookings,app.notification_preferences,app.pass_class_types,app.pass_holds,app.pass_ledger,app.passes,app.push_devices,app.push_outbox}'
 \set NEWFUNCS '{api.register_device,core.apply_ledger,core.expire_due_waits,core.notify,core.record_booking_event,private.member_session_valid,private.register_device_from_session}'
+-- 작업 7 접수·실행 권한은 journey-7/probe.py와 j7-checks.sql에서 별도 검사한다.
 \set NEWROLES '{gym_notify,gym_device_write}'
 
 begin;
@@ -136,7 +137,7 @@ select 'column'::text as kind,
   from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid, pg_catalog.aclexplode(a.attacl) x
  where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' and a.attacl is not null
    and (c.oid::regclass::text = any (:'NEWTABLES'::text[]) or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) <> 'gtj6_exec'
+   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec')
 union all
 select 'table',
        c.oid::regclass::text || ' ' || x.privilege_type || '>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -144,7 +145,7 @@ select 'table',
        pg_catalog.format('revoke %s on %s from %I', x.privilege_type, c.oid::regclass, pg_catalog.pg_get_userbyid(x.grantee)),
        pg_catalog.format('select pg_catalog.has_table_privilege(%L, %L, %L)', pg_catalog.pg_get_userbyid(x.grantee), c.oid::regclass::text, x.privilege_type)
   from pg_catalog.pg_class c, pg_catalog.aclexplode(c.relacl) x
- where c.oid::regclass::text = any (:'NEWTABLES'::text[]) and x.grantee <> c.relowner and pg_catalog.pg_get_userbyid(x.grantee) <> 'gtj6_exec'
+ where c.oid::regclass::text = any (:'NEWTABLES'::text[]) and x.grantee <> c.relowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec')
 union all
 select 'function',
        p.oid::regprocedure::text || ' EXECUTE>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -153,7 +154,7 @@ select 'function',
        pg_catalog.format('select pg_catalog.has_function_privilege(%L, %L, %L)', pg_catalog.pg_get_userbyid(x.grantee), p.oid::regprocedure::text, 'EXECUTE')
   from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) x
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
-   and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner and pg_catalog.pg_get_userbyid(x.grantee) <> 'gtj6_exec'
+   and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec')
    and (p.pronamespace::regnamespace::text || '.' || p.proname = any (:'NEWFUNCS'::text[])
         or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
 union all

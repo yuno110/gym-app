@@ -66,12 +66,12 @@ select count(*) as n from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
    and a.grantee = 0 and a.privilege_type = 'EXECUTE' \gset
 \warn ROWS|:n
-\warn CHECK|C09|postgres|우리 스키마 함수 중 search_path='' 고정이 없는 수|ALLOW:0
-select count(*) as n from pg_proc p
+\warn CHECK|C09|postgres|우리 스키마 함수 중 search_path='' 고정이 없는 것(COMMIT 하는 S1 절차 하나: CREATE PROCEDURE 제약, 이름·연산자 한정)|ALLOW:private.drain_commands(integer,integer):p:false
+select string_agg(p.oid::regprocedure::text || ':' || p.prokind::text || ':' || p.prosecdef, ',' order by p.oid::regprocedure::text) as n from pg_proc p
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
-   and not coalesce('search_path=""' = any (p.proconfig), false) \gset
+   and not coalesce(p.proconfig @> array['search_path=""'], false) \gset
 \warn ROWS|:n
-\warn CHECK|C10|postgres|함수 소유자·DEFINER·소유자 외 EXECUTE 대상|ALLOW:account_lock_key=gym_deploy/false/gym_admin_grant+gym_phone_sync+gym_signup;auth_confirmed_phone=postgres/true/gym_signup;auth_has_mfa_factor=postgres/true/gym_incomplete_cleanup+gym_signup;auth_has_other_login=postgres/true/gym_signup;auth_phone_confirmed=postgres/true/-;auth_session_amr_within=postgres/true/gym_signup;lock_account=gym_deploy/false/gym_admin_grant+gym_phone_sync+gym_signup;lock_namespace=gym_deploy/false/gym_admin_grant+gym_phone_sync+gym_signup;mirror_admin_flag=gym_admin_flag_mirror/true/postgres;mirror_session_delete=gym_session_mirror/true/postgres;mirror_session_insert=gym_session_mirror/true/postgres;mirror_user_delete=gym_session_mirror/true/postgres;reconcile_auth_mirrors=postgres/false/-;set_row_timestamps=gym_deploy/false/-;sync_confirmed_phone=gym_phone_sync/true/postgres;sync_member_phone=gym_deploy/false/gym_phone_sync
+\warn CHECK|C10|postgres|함수 소유자·DEFINER·소유자 외 EXECUTE 대상|ALLOW:account_lock_key=gym_deploy/false/gym_admin_grant+gym_command_exec+gym_phone_sync+gym_signup;auth_confirmed_phone=postgres/true/gym_signup;auth_has_mfa_factor=postgres/true/gym_incomplete_cleanup+gym_signup;auth_has_other_login=postgres/true/gym_signup;auth_phone_confirmed=postgres/true/-;auth_session_amr_within=postgres/true/gym_signup;lock_account=gym_deploy/false/gym_admin_grant+gym_command_exec+gym_phone_sync+gym_signup;lock_namespace=gym_deploy/false/gym_admin_grant+gym_command_exec+gym_phone_sync+gym_signup;mirror_admin_flag=gym_admin_flag_mirror/true/postgres;mirror_session_delete=gym_session_mirror/true/postgres;mirror_session_insert=gym_session_mirror/true/postgres;mirror_user_delete=gym_session_mirror/true/postgres;reconcile_auth_mirrors=postgres/false/-;set_row_timestamps=gym_deploy/false/-;sync_confirmed_phone=gym_phone_sync/true/postgres;sync_member_phone=gym_deploy/false/gym_phone_sync
 select string_agg(f, ';' order by f) as n from (
   select p.proname || '=' || pg_get_userbyid(p.proowner) || '/' || p.prosecdef || '/' ||
          coalesce((select string_agg(pg_get_userbyid(a.grantee), '+' order by pg_get_userbyid(a.grantee))

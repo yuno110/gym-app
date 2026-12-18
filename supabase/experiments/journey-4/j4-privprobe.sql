@@ -25,6 +25,7 @@
 \set n ''
 \set NEWTABLES '{app.center_admins,app.center_consents,app.center_members,app.center_settings,app.centers,app.class_types,app.classes,app.join_requests,app.notifications}'
 \set NEWFUNCS '{api.list_join_requests,api.list_my_centers,api.search_centers,private.edit_center,private.grant_admin,private.has_member_session,private.is_session_admin,private.is_session_registered,private.list_join_requests_from_session,private.list_my_centers_from_session,private.provision_center,private.revoke_admin,private.search_centers_from_session}'
+-- 작업 7 접수·실행 권한은 journey-7/probe.py와 j7-checks.sql에서 별도 검사한다.
 \set NEWROLES '{gym_center_provision,gym_admin_grant,gym_admin_read,gym_op_center,gym_op_admin}'
 \set J6ROLES '{gym_notify,gym_device_write}'
 -- 탐침 전용 고정 UUID·번호(…49xxxx, 정리 대상 범위)
@@ -171,7 +172,7 @@ select 'column'::text as kind,
   from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid, pg_catalog.aclexplode(a.attacl) x
  where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' and a.attacl is not null
    and (c.oid::regclass::text = any (:'NEWTABLES'::text[]) or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[])
+   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec')
 union all
 select 'function',
        p.oid::regprocedure::text || ' EXECUTE>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -181,10 +182,12 @@ select 'function',
   from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) x
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
    and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner
+   -- 작업 7 X8의 관리자·등록 회원 판정. 기존 다섯 시나리오 밖이므로 journey-7/probe.py에서 회수한다.
+   and not (p.oid='private.check_actor(uuid,uuid,text,uuid)'::regprocedure and x.grantee='gym_member_read'::regrole)
    and (p.pronamespace::regnamespace::text || '.' || p.proname = any (:'NEWFUNCS'::text[])
         or p.oid = 'private.check_actor(uuid,uuid,text,uuid)'::regprocedure
         or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[])
+   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec')
 union all
 select 'schema',
        n.nspname || ' USAGE>' || pg_catalog.pg_get_userbyid(x.grantee),

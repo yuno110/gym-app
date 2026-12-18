@@ -48,7 +48,7 @@ select string_agg(c.oid::regclass::text || '=' || pg_get_userbyid(c.relowner) ||
   from pg_class c where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace, 'core'::regnamespace) and c.relkind in ('r', 'p', 'v', 'm')
    and c.oid::regclass::text = any (:'OLDTABLES'::text[]) \gset
 \warn ROWS|:n
-\warn CHECK|C06|postgres|우리 표의 표 단위 권한(소유자 제외 grantee:권한)|ALLOW:api.app_versions=-,app.command_results=-,app.members=-,app.term_acceptances=-,app.terms=-,private.account_deletions=-,private.accounts=-,private.auth_admin_flag_mirror=gym_admin_flag_mirror:DELETE+gym_session_mirror:DELETE+postgres:DELETE+postgres:INSERT+postgres:SELECT,private.auth_session_mirror=gym_session_mirror:DELETE+postgres:DELETE+postgres:INSERT+postgres:SELECT
+\warn CHECK|C06|postgres|우리 표의 표 단위 권한(소유자 제외 grantee:권한)|ALLOW:api.app_versions=-,app.command_results=gym_result_prune:DELETE,app.members=-,app.term_acceptances=-,app.terms=-,private.account_deletions=-,private.accounts=-,private.auth_admin_flag_mirror=gym_admin_flag_mirror:DELETE+gym_session_mirror:DELETE+postgres:DELETE+postgres:INSERT+postgres:SELECT,private.auth_session_mirror=gym_session_mirror:DELETE+postgres:DELETE+postgres:INSERT+postgres:SELECT
 select string_agg(c.oid::regclass::text || '=' || coalesce((select string_agg(pg_get_userbyid(a.grantee) || ':' || a.privilege_type, '+' order by pg_get_userbyid(a.grantee), a.privilege_type)
                     from aclexplode(c.relacl) a where a.grantee <> c.relowner), '-'), ',' order by c.oid::regclass::text collate "C") as n
   from pg_class c where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r'
@@ -69,8 +69,8 @@ select count(*) as n from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
    and a.grantee = 0 and a.privilege_type = 'EXECUTE' \gset
 \warn ROWS|:n
-\warn CHECK|C09|postgres|우리 스키마 함수 중 search_path='' 고정이 없는 수|ALLOW:0
-select count(*) as n from pg_proc p
+\warn CHECK|C09|postgres|우리 스키마 함수 중 search_path='' 고정이 없는 것(COMMIT 하는 S1 절차 하나: CREATE PROCEDURE 제약, 이름·연산자 한정)|ALLOW:private.drain_commands(integer,integer):p:false
+select string_agg(p.oid::regprocedure::text || ':' || p.prokind::text || ':' || p.prosecdef, ',' order by p.oid::regprocedure::text) as n from pg_proc p
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
    and not coalesce(p.proconfig @> array['search_path=""'], false) \gset
 \warn ROWS|:n
