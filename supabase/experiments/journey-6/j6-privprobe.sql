@@ -138,7 +138,7 @@ select 'column'::text as kind,
   from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid, pg_catalog.aclexplode(a.attacl) x
  where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' and a.attacl is not null
    and (c.oid::regclass::text = any (:'NEWTABLES'::text[]) or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_pass_read','gym_past_pass','gym_pass_admin','gym_history_read')
+   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_pass_read','gym_past_pass','gym_pass_admin','gym_calendar_read','gym_roster_read','gym_history_read')
 union all
 select 'table',
        c.oid::regclass::text || ' ' || x.privilege_type || '>' || pg_catalog.pg_get_userbyid(x.grantee),
