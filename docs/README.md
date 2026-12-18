@@ -17,6 +17,7 @@
   - [관리자 웹 화면 상세 · 회원 영역](admin-web/screen-specs-members.md)에서 등록 신청·신청 검토·회원 목록·회원 상세·수강권 등록·수강권 상세 화면과 추가 요청 조회 요구 초안을 확인합니다.
   - [관리자 웹 화면 상세 · 수업 영역](admin-web/screen-specs-classes.md)에서 수업 일정·수업 개설·수업 상세와 명단(출석 체크·폐강)·수업 수정·수업 종류·대리 취소 확인 화면과 기간별 수업 목록 요구 초안을 확인합니다.
   - [관리자 웹 화면 상세 · 공지 영역](admin-web/screen-specs-announcements.md)에서 공지 목록·공지 작성·공지 상세 화면을 확인합니다.
+  - [관리자 웹 화면 상세 · 수업 템플릿](admin-web/screen-specs-class-templates.md)에서 수업 템플릿 목록·등록·수정 화면, 수업 개설의 템플릿 불러오기와 템플릿 저장·조회 요구 초안을 확인합니다.
 - [13단계 · 출시 후보 통합 테스트](plan/stages/13-integration.md)
 - [14단계 제안 · 배포와 운영 준비](plan/stages/14-release.md)
 

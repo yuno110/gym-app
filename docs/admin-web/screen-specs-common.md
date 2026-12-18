@@ -21,6 +21,7 @@
 | 이 문서(`screen-specs-common.md`) | 공통 규칙과 화면 틀, AW-02·AW-03. 다른 문서는 여기를 가리키고 같은 규칙을 되풀이하지 않는다 |
 | [`screen-specs-members.md`](screen-specs-members.md) | 회원 영역: AW-10·11·12·13, 수강권 화면 AW-30·31, 회원 영역이 기대는 추가 요청 조회의 요구 초안 |
 | [`screen-specs-classes.md`](screen-specs-classes.md) · [`screen-specs-announcements.md`](screen-specs-announcements.md) | 수업 영역: AW-20·21·22·23·24·27과 수업 영역이 기대는 추가 요청 조회의 요구 초안(베타 이후 AW-25·26은 자리만). 공지 영역: AW-40·41·42 |
+| [`screen-specs-class-templates.md`](screen-specs-class-templates.md) | 수업 템플릿: AW-28·29, 수업 개설(AW-21)의 템플릿 불러오기, 템플릿 저장·조회의 요구 초안(임시 이름 TM1~TM4) |
 
 영역별 문서의 각 화면은 같은 여덟 항목으로 적는다: ① 목적과 들어오는 길 ② 쓰는 호출 ③ 화면 구성 ④ 입력 항목 표 ⑤ 상태와 예외 ⑥ 권한과 범위 ⑦ PC와 모바일의 배치 차이 ⑧ 기대는 추가 요청 조회와 결정.
 
