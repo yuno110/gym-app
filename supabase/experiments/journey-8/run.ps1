@@ -22,7 +22,7 @@ select not exists(select from auth.users where id::text like '00000000-0000-4000
  and not exists(select from pg_policy where polname like 'gtj7%')
  and not exists(select from pg_trigger where tgname='broken')
  and (select count(*)=4 from private.command_operations)
- and (select count(*)=14 and max(version)='20261218062941' from supabase_migrations.schema_migrations);
+ and (select count(*)=15 and max(version)='20261218064226' from supabase_migrations.schema_migrations);
 select last_value,is_called from private.command_accept_seq;
 select (select count(*) from app.centers),(select count(*) from app.terms),
  (select count(*) from app.membership_links),(select count(*) from app.member_snapshots),

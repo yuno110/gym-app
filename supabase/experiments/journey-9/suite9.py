@@ -200,6 +200,9 @@ savepoint past9;
 update app.classes set starts_at=now()-interval '1 hour',ends_at=now(),booking_closes_at=now()-interval '2 hours',
  cancel_closes_at=now()-interval '3 hours',remind_at=now()-interval '4 hours' where id=:'l';""")
     add(session("3"))
+    add("reset role; set local role gym_class_read;")
+    test("negative-only","(select count(*)=1 and bool_and(kind='debit' and uses_delta=-1) from app.pass_ledger where pass_id=:'pb')")
+    add(session("3"))
     test("delayed","api.list_passes(:'C')#>>'{data,passes,0,status}'='exhausted'")
     test("past","api.list_my_bookings(:'C',:'d'::date-2,:'d')#>>'{data,0,period}'='past'")
     add("reset role; update app.passes set revoked_at=now() where id=:'pb';")
@@ -260,8 +263,22 @@ select core.refresh_exhaustion(:'pb',now());""")
     test("unlimited","(select total_uses is null and remaining_uses is null and exhausted_on is null from app.passes where id=:'pu') and (select count(*)=2 from app.pass_class_types where pass_id=:'pu')")
     add(session("1"))
     test("zero-choice","api.get_class_options(:'l')#>'{data,choices}' @> '[{\"reasons\":[\"PASS_EXHAUSTED\"]}]'")
+    add("reset role; set local role gym_class_read;")
+    test("no-issue-read","not exists(select from app.pass_ledger where pass_id=:'pz')")
+    add(session("1"))
     test("zero-status","api.list_passes(:'C')#>'{data,passes}' @> '[{\"status\":\"exhausted\"},{\"kind\":\"unlimited\",\"remaining_uses\":null,\"cancel_limit\":null}]'")
     add("reset role;")
+    for who,m,p,other,op,expect in [
+        ("3","mb","pb","ma","pa",'{"kind":"count","remaining_uses":1,"cancels_left":0,"after_booking":0}'),
+        ("1","ma","pu","mb","pb",'{"kind":"unlimited","remaining_uses":null,"cancels_left":null,"after_booking":null}')]:
+        add(f"""reset role; savepoint wait9;
+insert into app.bookings(center_id,center_member_id,class_id,pass_id,status,confirmed_at,confirmed_via)
+values(:'C',:'{other}',:'l',:'{op}','confirmed',now(),'member');
+insert into app.bookings(center_id,center_member_id,class_id,pass_id,status,wait_no,waited_at)
+values(:'C',:'{m}',:'l',:'{p}','waiting',1,now());""")
+        add(session(who))
+        test("wait-values-"+who,f"api.get_class_options(:'l')#>'{{data,waiting_pass}}' @> '{expect}'")
+        add("reset role; rollback to wait9;")
     add("""set local role gym_deploy;
 grant insert on app.notification_preferences to postgres;
 grant update(push_enabled) on app.members to postgres;

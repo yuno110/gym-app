@@ -23,7 +23,7 @@ select not exists(select from auth.users where id::text like '00000000-0000-4000
  and not exists(select from app.passes where center_id='00000000-0000-4000-8000-00000c000001')
  and not exists(select from pg_trigger where tgname='broken')
  and (select count(*)=4 from private.command_operations)
- and (select count(*)=14 and max(version)='20261218062941' from supabase_migrations.schema_migrations);
+ and (select count(*)=15 and max(version)='20261218064226' from supabase_migrations.schema_migrations);
 select last_value,is_called from private.command_accept_seq;
 select (select count(*) from app.passes),(select count(*) from app.pass_ledger),
  (select count(*) from app.bookings),(select count(*) from app.pass_class_types),(select count(*) from app.pass_holds),
@@ -59,7 +59,7 @@ select (select count(*) from app.passes),(select count(*) from app.pass_ledger),
     $injected=@($r.Err -match 'ERROR:\s+injected')
     $errors=@($r.Err -match 'ERROR:')
     Write-Host "$Target SQL $($ok.Count), injected $($injected.Count), errors $($errors.Count)"
-    if ($r.ExitCode -or $ok.Count -ne 177 -or $injected.Count -ne 7 -or $errors.Count -ne 9 -or !($r.Out -contains 'ROLLED_BACK')) {
+    if ($r.ExitCode -or $ok.Count -ne 181 -or $injected.Count -ne 7 -or $errors.Count -ne 9 -or !($r.Out -contains 'ROLLED_BACK')) {
         if ($Target -eq 'local') {$errors | Select-Object -Last 2}
         throw 'SQL'
     }
