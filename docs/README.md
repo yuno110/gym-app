@@ -12,6 +12,7 @@
 - [10단계 · 회원 앱 프로젝트 초기 구축](plan/stages/10-member-setup.md)
 - [11단계 · 회원 앱 기능별 개발](plan/stages/11-member-features.md)
 - [12단계 · 관리자 웹앱 병행 개발](plan/stages/12-admin-web.md)
+  - [관리자 웹 메뉴 구조·화면 목록·업무 흐름](admin-web/screen-flows.md)에서 메뉴 나무, 화면 ID, 베타 업무 흐름, 관리자 API 대응과 남은 결정을 확인합니다.
 - [13단계 · 출시 후보 통합 테스트](plan/stages/13-integration.md)
 - [14단계 제안 · 배포와 운영 준비](plan/stages/14-release.md)
 
