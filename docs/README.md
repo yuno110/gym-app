@@ -13,6 +13,8 @@
 - [11단계 · 회원 앱 기능별 개발](plan/stages/11-member-features.md)
 - [12단계 · 관리자 웹앱 병행 개발](plan/stages/12-admin-web.md)
   - [관리자 웹 메뉴 구조·화면 목록·업무 흐름](admin-web/screen-flows.md)에서 메뉴 나무, 화면 ID, 베타 업무 흐름, 관리자 API 대응과 남은 결정을 확인합니다.
+  - [관리자 웹 화면 상세 · 공통 규칙과 화면 틀](admin-web/screen-specs-common.md)에서 화면 틀, 목록·입력·상태·오류 안내 공통 규칙, 센터 선택과 권한 없음 안내 화면을 확인합니다.
+  - [관리자 웹 화면 상세 · 회원 영역](admin-web/screen-specs-members.md)에서 등록 신청·신청 검토·회원 목록·회원 상세·수강권 등록·수강권 상세 화면과 추가 요청 조회 요구 초안을 확인합니다.
 - [13단계 · 출시 후보 통합 테스트](plan/stages/13-integration.md)
 - [14단계 제안 · 배포와 운영 준비](plan/stages/14-release.md)
 
