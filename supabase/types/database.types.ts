@@ -25,8 +25,14 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "complete_signup":
+            "approve_join":
+{ Args: { "center_id": string,"center_member_id": string,"confirmed": boolean,"join_request_id": string,"mode": string,"previous_snapshot_id": string,"request_id": string,"review": string }; Returns: Json
+                           },
+"complete_signup":
 { Args: { "birth_date": string,"gender": string,"name": string,"request_id": string,"term_ids": (string)[] }; Returns: Json
+                           },
+"get_approved_link":
+{ Args: { "center_id": string,"join_request_id": string }; Returns: Json
                            },
 "get_command_result":
 { Args: { "center_id": string,"input": Json,"operation": string,"request_id": string }; Returns: Json
@@ -34,17 +40,29 @@ export type Database = {
 "is_registered":
 { Args: { "phone": string }; Returns: Json
                            },
+"list_classes":
+{ Args: { "center_id": string,"day": string }; Returns: Json
+                           },
 "list_join_requests":
 { Args: { "center_id": string }; Returns: Json
                            },
+"list_link_candidates":
+{ Args: { "center_id": string,"join_request_id": string }; Returns: Json
+                           },
 "list_my_centers":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"list_notifications":
+{ Args: { "center_id": string }; Returns: Json
                            },
 "process_command":
 { Args: { "command_id": string }; Returns: Json
                            },
 "register_device":
 { Args: { "platform": string,"request_id": string,"reset": boolean,"token": string }; Returns: Json
+                           },
+"request_join":
+{ Args: { "center_id": string,"request_id": string,"term_id": string }; Returns: Json
                            },
 "search_centers":
 { Args: { "query": string }; Returns: Json
