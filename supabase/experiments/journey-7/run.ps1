@@ -7,7 +7,7 @@ if ($Target -eq 'cloud') {
 $T=Get-Gt88Target $Target
 function Test-J7State {
     $sql=@"
-select count(*)=39 and bool_and(n=2 and disabled) from (
+select count(*)=41 and bool_and(n=2 and disabled) from (
  select r.rolname,count(m.roleid) n,bool_and(not m.inherit_option and not m.set_option) disabled
  from pg_roles r left join pg_auth_members m on m.roleid=r.oid and m.member='postgres'::regrole
  where r.rolname like 'gym\_%' group by r.rolname) x;

@@ -11,7 +11,7 @@ try {
     $T=Get-Gt88Target $Target
     function Get-JourneyEightState {
         $sql=@"
-select count(*)=39 and bool_and(n=2 and disabled) from (
+select count(*)=41 and bool_and(n=2 and disabled) from (
  select r.rolname,count(m.roleid) n,bool_and(not m.inherit_option and not m.set_option) disabled
  from pg_roles r left join pg_auth_members m on m.roleid=r.oid and m.member='postgres'::regrole
  where r.rolname like 'gym\_%' group by r.rolname) x;
@@ -22,7 +22,7 @@ select not exists(select from auth.users where id::text like '00000000-0000-4000
  and not exists(select from pg_policy where polname like 'gtj7%')
  and not exists(select from pg_trigger where tgname='broken')
  and (select count(*)=9 from private.command_operations)
- and (select count(*)=17 and max(version)='20261218082300' from supabase_migrations.schema_migrations);
+ and (select count(*)=18 and max(version)='20261218091417' from supabase_migrations.schema_migrations);
 select last_value,is_called from private.command_accept_seq;
 select (select count(*) from app.centers),(select count(*) from app.terms),
  (select count(*) from app.membership_links),(select count(*) from app.member_snapshots),

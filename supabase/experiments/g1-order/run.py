@@ -336,7 +336,7 @@ if __name__ == "__main__":
     if subprocess.check_output([common.cli, "--version"], stderr=subprocess.DEVNULL).decode().strip() != "3.6.0":
         raise SystemExit("CLI 3.6.0 필요")
     for name in sys.argv[1:] or scenarios:
-        if db("""select (select count(*)=17 and max(version)='20261218082300'
+        if db("""select (select count(*)=18 and max(version)='20261218091417'
           from supabase_migrations.schema_migrations) and not exists(select from app.bookings)
           and not exists(select from auth.users) and not exists(select from private.pending_commands)
           and not exists(select from app.command_results) and not exists(select from pg_extension where extname='pg_cron')

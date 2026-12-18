@@ -16,11 +16,11 @@ BEGIN;
 -- =====================================================================================
 \warn SECTION|C|postgres|카탈로그(작업 7 객체·바뀐 앞 객체·노출 경로)
 -- =====================================================================================
-\warn CHECK|C01|postgres|gym 역할 39개 속성(NOLOGIN·NOINHERIT·NOBYPASSRLS 등, 새 역할 7개 포함)|ALLOW:gym_actor_check,gym_admin_flag_mirror,gym_admin_grant,gym_admin_read,gym_center_provision,gym_class_count,gym_class_read,gym_command_accept,gym_command_exec,gym_deploy,gym_device_write,gym_history_read,gym_inbox_read,gym_incomplete_cleanup,gym_link_read,gym_member_read,gym_member_write,gym_notify,gym_op_admin,gym_op_center,gym_op_center_jobs,gym_op_commands,gym_op_drain,gym_op_prune_results,gym_op_release,gym_op_terms,gym_op_terms_check,gym_order_read,gym_pass_admin,gym_pass_read,gym_past_pass,gym_phone_sync,gym_registered_lookup,gym_release_publish,gym_result_prune,gym_session_mirror,gym_signup,gym_terms_check,gym_terms_publish
+\warn CHECK|C01|postgres|gym 역할 41개 속성(NOLOGIN·NOINHERIT·NOBYPASSRLS 등, 새 역할 7개 포함)|ALLOW:gym_actor_check,gym_admin_flag_mirror,gym_admin_grant,gym_admin_read,gym_calendar_read,gym_center_provision,gym_class_count,gym_class_read,gym_command_accept,gym_command_exec,gym_deploy,gym_device_write,gym_history_read,gym_inbox_read,gym_incomplete_cleanup,gym_link_read,gym_member_read,gym_member_write,gym_notify,gym_op_admin,gym_op_center,gym_op_center_jobs,gym_op_commands,gym_op_drain,gym_op_prune_results,gym_op_release,gym_op_terms,gym_op_terms_check,gym_order_read,gym_pass_admin,gym_pass_read,gym_past_pass,gym_phone_sync,gym_registered_lookup,gym_release_publish,gym_result_prune,gym_roster_read,gym_session_mirror,gym_signup,gym_terms_check,gym_terms_publish
 select string_agg(rolname, ',' order by rolname collate "C") as n from pg_roles
  where rolname like 'gym\_%' and not (rolcanlogin or rolinherit or rolbypassrls or rolsuper or rolcreaterole or rolcreatedb) \gset
 \warn ROWS|:n
-\warn CHECK|C02|postgres|postgres 의 gym 역할 ADMIN 구성원 수|ALLOW:39
+\warn CHECK|C02|postgres|postgres 의 gym 역할 ADMIN 구성원 수|ALLOW:41
 select count(distinct m.roleid) as n from pg_auth_members m join pg_roles r on r.oid = m.roleid
  where m.member = 'postgres'::regrole and r.rolname like 'gym\_%' and m.admin_option \gset
 \warn ROWS|:n
@@ -107,7 +107,7 @@ select (select string_agg(tgrelid::regclass::text || '.' || tgname, ',' order by
          where c.oid::regclass::text = any (:'NEWTABLES'::text[])
            and not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'updated_at' and not a.attisdropped)) as n \gset
 \warn ROWS|:n
-\warn CHECK|C14|postgres|전역 PUBLIC EXECUTE 회수 기본값을 가진 gym 역할 수(작업 9 역할 포함 30개)|ALLOW:30
+\warn CHECK|C14|postgres|전역 PUBLIC EXECUTE 회수 기본값을 가진 gym 역할 수(B1 역할 포함 32개)|ALLOW:32
 select count(*) as n from pg_default_acl d
  where pg_get_userbyid(d.defaclrole) like 'gym\_%' and d.defaclnamespace = 0 and d.defaclobjtype = 'f'
    and not exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = 0) \gset
@@ -141,7 +141,7 @@ select string_agg(nspname || '=' || coalesce((select string_agg(pg_get_userbyid(
                     where a.privilege_type = 'CREATE' and a.grantee <> nspowner), '-'), ',' order by nspname) as n
   from pg_namespace where nspname in ('api', 'app', 'private', 'core') \gset
 \warn ROWS|:n
-\warn CHECK|C19|postgres|api 스키마 함수 목록(작업 7 은 process_command 하나 추가)|ALLOW:approve_join,book_class,cancel_booking,cancel_wait,complete_signup,get_approved_link,get_center_member,get_class_options,get_command_result,get_pass_history,is_registered,issue_pass,join_waitlist,list_classes,list_join_requests,list_link_candidates,list_my_bookings,list_my_centers,list_notifications,list_passes,process_command,register_device,request_join,search_centers,signup_status,update_profile
+\warn CHECK|C19|postgres|api 스키마 함수 목록(작업 7 은 process_command 하나 추가)|ALLOW:approve_join,book_class,cancel_booking,cancel_wait,complete_signup,get_approved_link,get_calendar,get_center_member,get_class_options,get_class_roster,get_command_result,get_pass_history,is_registered,issue_pass,join_waitlist,list_classes,list_join_requests,list_link_candidates,list_my_bookings,list_my_centers,list_notifications,list_passes,process_command,register_device,request_join,search_centers,signup_status,update_profile
 select string_agg(proname, ',' order by proname) as n from pg_proc where pronamespace = 'api'::regnamespace \gset
 \warn ROWS|:n
 \warn CHECK|C20|postgres|동적 SQL 이 있는 우리 함수와 그 문장 틀(등록 OID 의 regproc 만 끼우고 값은 매개변수)|ALLOW:private.command_normalize=select %s($1)|v_fn::oid::regproc;private.execute_command=select %s($1, $2, $3, $4, $5, $6)|v_spec.handler::oid::regproc

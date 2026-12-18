@@ -43,11 +43,17 @@ export type Database = {
 "get_approved_link":
 { Args: { "center_id": string,"join_request_id": string }; Returns: Json
                            },
+"get_calendar":
+{ Args: { "center_id": string,"from_date": string,"until_date": string }; Returns: Json
+                           },
 "get_center_member":
 { Args: { "center_id": string,"center_member_id": string }; Returns: Json
                            },
 "get_class_options":
 { Args: { "class_id": string }; Returns: Json
+                           },
+"get_class_roster":
+{ Args: { "center_id": string,"class_id": string }; Returns: Json
                            },
 "get_command_result":
 { Args: { "center_id": string,"input": Json,"operation": string,"request_id": string }; Returns: Json

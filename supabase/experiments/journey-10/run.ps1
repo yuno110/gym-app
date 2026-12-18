@@ -11,7 +11,7 @@ try {
     $T=Get-Gt88Target $Target
     function Get-JourneyTenState {
         $sql=@"
-select count(*)=39 and bool_and(n=2 and disabled) from (
+select count(*)=41 and bool_and(n=2 and disabled) from (
  select r.rolname,count(m.roleid) n,bool_and(not m.inherit_option and not m.set_option) disabled
  from pg_roles r left join pg_auth_members m on m.roleid=r.oid and m.member='postgres'::regrole
  where r.rolname like 'gym\_%' group by r.rolname) x;
@@ -27,7 +27,7 @@ select not exists(select from auth.users where id::text like '00000000-0000-4000
  and not exists(select from app.notifications where center_id='00000000-0000-4000-8000-00000c000001')
  and not exists(select from app.command_results where operation in ('book_class','cancel_booking','join_waitlist','cancel_wait'))
  and (select count(*)=9 from private.command_operations)
- and (select count(*)=17 and max(version)='20261218082300' from supabase_migrations.schema_migrations);
+ and (select count(*)=18 and max(version)='20261218091417' from supabase_migrations.schema_migrations);
 select last_value,is_called from private.command_accept_seq;
 select (select count(*) from app.passes),(select count(*) from app.pass_ledger),
  (select count(*) from app.bookings),(select count(*) from app.pass_class_types),(select count(*) from app.pass_holds),
