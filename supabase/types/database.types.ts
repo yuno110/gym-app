@@ -28,6 +28,15 @@ export type Database = {
             "approve_join":
 { Args: { "center_id": string,"center_member_id": string,"confirmed": boolean,"join_request_id": string,"mode": string,"previous_snapshot_id": string,"request_id": string,"review": string }; Returns: Json
                            },
+"book_class":
+{ Args: { "class_id": string,"pass_id": string,"request_id": string }; Returns: Json
+                           },
+"cancel_booking":
+{ Args: { "booking_id": string,"request_id": string }; Returns: Json
+                           },
+"cancel_wait":
+{ Args: { "booking_id": string,"request_id": string }; Returns: Json
+                           },
 "complete_signup":
 { Args: { "birth_date": string,"gender": string,"name": string,"request_id": string,"term_ids": (string)[] }; Returns: Json
                            },
@@ -51,6 +60,9 @@ export type Database = {
                            },
 "issue_pass":
 { Args: { "cancel_limit": number,"center_id": string,"center_member_id": string,"class_type_ids": (string)[],"ends_on": string,"hold_count_limit": number,"hold_days_limit": number,"kind": string,"name": string,"request_id": string,"starts_on": string,"total_uses": number }; Returns: Json
+                           },
+"join_waitlist":
+{ Args: { "class_id": string,"pass_id": string,"request_id": string }; Returns: Json
                            },
 "list_classes":
 { Args: { "center_id": string,"day": string }; Returns: Json
