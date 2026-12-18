@@ -285,6 +285,85 @@ def restart(crash):
     finish(q)
     check(tag+" 원 시각 효과 1",db(f"select count(*) from gtj7.effects where command_id='{q}' and received_at='{before}'")=="1")
 
+def prune_races():
+    q,r=submit("retained")
+    finish(q)
+    effect=db(f"select id from gtj7.effects where command_id='{q}'")
+    db(f"""begin;
+      grant gym_deploy to postgres with inherit false,set true;
+      set local role gym_deploy;
+      create policy gtj7_age on app.command_results for all to gym_deploy using(request_id='{r}') with check(request_id='{r}');
+      alter table app.command_results disable trigger command_results_set_row_timestamps;
+      update app.command_results set created_at=now()-interval '31 days' where request_id='{r}';
+      alter table app.command_results enable trigger command_results_set_row_timestamps;
+      drop policy gtj7_age on app.command_results;
+      reset role;
+      grant gym_deploy to postgres with inherit false,set false;
+      commit;""")
+    def paused(fn,*args):
+        # 호출이 끝난 뒤 커밋 직전에 별도 연결이 정리 또는 접수를 시도한다.
+        job=threads.submit(fn,*args[:-1],args[-1]+"; select pg_advisory_xact_lock(75071,33); select pg_sleep(3)")
+        wait("select exists(select from pg_locks where classid=75071 and objid=33 and granted)")
+        return job
+    query=f"""api.gtj7_member('{r}','{ids["C1"]}','{{"mode":"ok","tag":"retained"}}')"""
+    pending=paused(member,query)
+    prune="private.prune_command_results(1)"
+    check("접수 커밋 전 정리 제외",op("prune_results",prune)=="0" and not pending.done())
+    duplicate=json.loads(pending.result())["data"]["command_id"]
+    check("미결 키 보관",op("prune_results",prune)=="0")
+    executing=paused(member,f"api.process_command('{duplicate}')")
+    check("실행 커밋 전 정리 제외",op("prune_results",prune)=="0" and not executing.done())
+    check("기존 참조 일치",json.loads(executing.result())["data"]["result"]["effect_id"]==effect)
+    removing=paused(op,"prune_results",prune)
+    check("정리 중 같은 키 접수 미확정",json.loads(member(query))["error"]["code"]=="TEMPORARILY_UNAVAILABLE" and not removing.done())
+    check("정리 후 Q·25 없음, 효과 하나",removing.result()=="1" and db(f"""
+      select not exists(select from private.pending_commands where request_id='{r}')
+        and not exists(select from app.command_results where request_id='{r}')
+        and (select count(*) from gtj7.effects where tag='retained')=1""")=="t")
+
+def s2_centers():
+    # 복수 센터 수동 시험과 단일 센터 Cron이 같은 절차를 사용한다.
+    setup=read("j7-setup.sql")
+    seed=setup[setup.index("insert into app.class_types"):setup.index("drop policy gtj7_setup_cm")]
+    for name in ("K1","L1","P4","BW"):
+        seed=seed.replace(":'"+name+"'", "'"+str(uuid.uuid4())+"'")
+    # C2는 기존 종류와 수강권을 사용한다.
+    second=setup[setup.index("insert into app.classes"):setup.index("insert into app.passes")]+setup[setup.index("insert into app.bookings"):setup.index("drop policy gtj7_setup_cm")]
+    for name in ("L1","BW"):
+        second=second.replace(":'"+name+"'", "'"+str(uuid.uuid4())+"'")
+    first=seed.replace(":'C2'",":'C1'").replace(":'M4'",":'M1'").replace(":'A2'",":'A1'")
+    policies=setup[setup.index("create policy gtj7_setup_types"):setup.index("insert into app.center_members")]
+    drops=setup[setup.index("drop policy gtj7_setup_types"):]
+    db(vars_sql+"""begin;
+        grant gym_deploy to postgres with inherit false,set true;
+        set local role gym_deploy;
+        """+policies+first+second+drops+"""
+        grant gym_deploy to postgres with inherit false,set false;
+        commit;
+        grant gym_op_center_jobs to postgres with inherit false,set true;
+        grant usage on schema gtj7 to gym_op_center_jobs;
+        create procedure gtj7.s2() language plpgsql security invoker as $$
+        declare c uuid;
+        begin
+          for c in select * from private.expire_waits_centers() loop
+            perform private.expire_waits(c);
+            commit;
+          end loop;
+        end $$;
+        revoke all on procedure gtj7.s2() from public;
+        grant execute on procedure gtj7.s2() to gym_op_center_jobs;
+        set role gym_op_center_jobs;
+        call gtj7.s2();
+        reset role;
+        grant gym_op_center_jobs to postgres with inherit false,set false;""")
+    stats=db("""select count(*),count(distinct center_id),count(distinct xmin::text),count(distinct arrival_vxid)
+                from private.pending_commands where operation='expire_waits'""")
+    check("S2 두 센터 두 접수 거래",stats=="2|2|2|2",stats)
+    for q in db("select id from private.pending_commands order by received_at").splitlines():
+        finish(q)
+    check("S2 두 센터 마감",db("select count(distinct center_id) from app.bookings where status='expired' and close_reason='deadline'")=="2"
+          and db("select count(*) from app.bookings where status='waiting'")=="0")
+
 def cron():
     # 초 단위 시연은 로컬에서만 수행한다. 다른 프로젝트의 예약은 건드리지 않는다.
     # 새 회차를 시드해 S2가 실제로 26을 생성하고 S1이 처리하도록 한다.
@@ -314,13 +393,17 @@ def cron():
           set role gym_op_drain;
           call private.drain_commands(10,500);
           insert into gtj7.ticks(kind) values('S1');
+        end $$;
+        create procedure gtj7.tick_s2() language plpgsql security invoker as $$
+        begin
+          set role gym_op_center_jobs;
+          call gtj7.s2();
+          insert into gtj7.ticks(kind) values('S2');
         end $$;""")
     q=submit("cron")[0]
     db("""select cron.schedule('gtj7_s1','1 second',$job$call gtj7.tick()$job$);
           select cron.schedule('gtj7_s2','10 seconds',$job$
-            set role gym_op_center_jobs;
-            select private.expire_waits(c) from private.expire_waits_centers() c;
-            insert into gtj7.ticks(kind) values('S2');$job$);""")
+            call gtj7.tick_s2();$job$);""")
     try:
         wait("select count(*)>=2 from gtj7.ticks where kind='S2'",32)
         check("Cron S1 원 Q",db(f"select count(*) from gtj7.effects where command_id='{q}'")=="1")
@@ -361,6 +444,8 @@ def main():
             end $$;
             select current_setting('gtj7.ms');rollback;""")
             print("empty SQL ms/call",elapsed)
+            prune_races()
+            s2_centers()
             cron()
     finally:
         ret=sp.run([cli,"db","reset","--local"],capture_output=True)

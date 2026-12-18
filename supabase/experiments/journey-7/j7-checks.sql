@@ -1,6 +1,6 @@
 -- 작업 7 객체 시험(postgres 로 실행, 마이그레이션 아님). 판정 표기는 ../lib.ps1 의 Read-Gt8Checks.
 -- C: 카탈로그(작업 7 객체·바뀐 앞 객체·노출 경로)   P: 역할별 거절(저장점, 데이터 없음)
--- 한 거래(롤백): j7-setup.sql 시험 데이터 → j7-testops.sql 시험 동작 → G 등록부 보안 → A 접수 → X X7·실행 거래·X8 → S S1·S2
+-- 한 거래(롤백): j7-setup.sql 시험 데이터 → j7-testops.sql 시험 동작 → B 경계·보관 → G 등록부 보안 → A 접수 → X X7·실행 거래·X8 → S S1·S2
 --   → H 멈춤·재개·역전·ORDER_UNCERTAIN → R 25 정리 → K 26 제약 → Z 거래 안 잔여
 -- 접수와 실행이 같은 거래라 커밋 사이 순서(별도 연결)는 이 파일이 아니라 실행기의 로컬 여러 연결 시험(M)이 본다.
 -- 커밋되는 변경은 없다(클라우드도 같은 파일). SET ROLE 을 쓰므로 실행기가 연 거래 안 SET 창에서 돈다.
@@ -54,7 +54,7 @@ select string_agg(x, ',' order by x collate "C") as n from (
      and pg_get_userbyid(a.grantee) = any (:'NEWROLES'::text[])
    group by c.oid, t.attname) s \gset
 \warn ROWS|:n
-\warn CHECK|C07|postgres|작업 7 이 만들거나 본문·EXECUTE 를 바꾼 함수(서명=소유자/DEFINER/휘발성/소유자 외 EXECUTE 대상/설정)|ALLOW:api.process_command(uuid)=gym_deploy/false/v/authenticated/search_path="";core.cmd_expire_waits(uuid,uuid,text,uuid,timestamp with time zone,jsonb)=gym_deploy/false/v/gym_command_exec/search_path="";core.cmd_expire_waits_input(jsonb)=gym_deploy/false/i/-/search_path="";private.accept(timestamp with time zone,text,uuid,uuid,text,uuid,uuid,uuid,timestamp with time zone,jsonb)=gym_deploy/false/v/gym_command_accept/search_path="";private.command_actor_now(text,uuid,uuid,uuid)=gym_command_exec/false/s/-/search_path="";private.command_function_ok(regprocedure,text)=gym_deploy/false/s/gym_command_exec/search_path="";private.command_halt(text,bigint)=gym_command_exec/true/v/gym_command_accept/search_path="";private.command_hash(uuid,jsonb)=gym_command_exec/false/s/-/search_path="";private.command_lookup(text,uuid,uuid,text,uuid,jsonb)=gym_command_exec/true/s/gym_member_read/search_path="";private.command_normalize(text,jsonb)=gym_command_exec/true/s/gym_command_accept/search_path="";private.command_operations_check()=gym_deploy/false/v/-/search_path="";private.command_spec(text)=gym_command_exec/true/s/gym_command_accept+gym_member_read/search_path="";private.command_status()=gym_command_exec/true/s/gym_op_commands/search_path="";private.drain_commands(integer,integer)=gym_deploy/false/v/gym_op_drain/-;private.drain_next()=gym_command_exec/true/v/gym_op_drain/search_path="";private.execute_command(uuid,text)=gym_command_exec/false/v/-/search_path=""+lock_timeout=2s;private.expire_waits(uuid)=gym_command_accept/true/v/gym_op_center_jobs/search_path="";private.expire_waits_centers()=gym_command_accept/true/s/gym_op_center_jobs/search_path="";private.get_command_result_from_session(text,uuid,uuid,jsonb)=gym_member_read/true/s/authenticated/search_path="";private.halt_commands(text,bigint)=gym_command_exec/true/v/gym_op_commands/search_path="";private.process_command_from_session(uuid)=gym_command_exec/true/v/authenticated/search_path="";private.prune_command_results(integer)=gym_result_prune/true/v/gym_op_prune_results/search_path="";private.resume_commands(text)=gym_command_exec/true/v/gym_op_commands/search_path="";private.submit_command_from_session(text,uuid,uuid,jsonb)=gym_command_accept/true/v/authenticated/search_path="";private.watch_clock()=gym_command_exec/true/v/gym_op_drain/search_path=""
+\warn CHECK|C07|postgres|작업 7 이 만들거나 본문·EXECUTE 를 바꾼 함수(서명=소유자/DEFINER/휘발성/소유자 외 EXECUTE 대상/설정)|ALLOW:api.process_command(uuid)=gym_deploy/false/v/authenticated/search_path="";core.cmd_expire_waits(uuid,uuid,text,uuid,timestamp with time zone,jsonb)=gym_deploy/false/v/gym_command_exec/search_path="";core.cmd_expire_waits_input(jsonb)=gym_deploy/false/i/-/search_path="";private.accept(timestamp with time zone,text,uuid,uuid,text,uuid,uuid,uuid,timestamp with time zone,jsonb)=gym_deploy/false/v/gym_command_accept/search_path="";private.command_actor_now(text,uuid,uuid,uuid)=gym_command_exec/false/s/-/search_path="";private.command_function_ok(regprocedure,text)=gym_deploy/false/s/gym_command_exec/search_path="";private.command_halt(text,bigint)=gym_command_exec/true/v/gym_command_accept/search_path="";private.command_hash(uuid,jsonb)=gym_command_exec/false/s/-/search_path="";private.command_lookup(text,uuid,uuid,text,uuid,jsonb)=gym_command_exec/true/s/gym_member_read/search_path="";private.command_normalize(text,jsonb)=gym_command_exec/true/s/gym_command_accept/search_path="";private.command_operations_check()=gym_deploy/false/v/-/search_path="";private.command_prunable(text,uuid,text,uuid,boolean)=gym_command_exec/true/v/gym_result_prune/search_path="";private.command_spec(text)=gym_command_exec/true/s/gym_command_accept+gym_member_read/search_path="";private.command_status()=gym_command_exec/true/s/gym_op_commands/search_path="";private.drain_commands(integer,integer)=gym_deploy/false/v/gym_op_drain/-;private.drain_next()=gym_command_exec/true/v/gym_op_drain/search_path="";private.execute_command(uuid,text)=gym_command_exec/false/v/-/search_path=""+lock_timeout=2s;private.expire_waits(uuid)=gym_command_accept/true/v/gym_op_center_jobs/search_path="";private.expire_waits_centers()=gym_command_accept/true/s/gym_op_center_jobs/search_path="";private.get_command_result_from_session(text,uuid,uuid,jsonb)=gym_member_read/true/s/authenticated/search_path="";private.halt_commands(text,bigint)=gym_command_exec/true/v/gym_op_commands/search_path="";private.process_command_from_session(uuid)=gym_command_exec/true/v/authenticated/search_path="";private.prune_command_results(integer)=gym_result_prune/true/v/gym_op_prune_results/search_path="";private.resume_commands(text)=gym_command_exec/true/v/gym_op_commands/search_path="";private.submit_command_from_session(text,uuid,uuid,jsonb)=gym_command_accept/true/v/authenticated/search_path="";private.watch_clock()=gym_command_exec/true/v/gym_op_drain/search_path=""
 select string_agg(f, ';' order by f collate "C") as n from (
   select p.oid::regprocedure::text || '=' || pg_get_userbyid(p.proowner) || '/' || p.prosecdef || '/' || p.provolatile::text || '/' ||
          coalesce((select string_agg(pg_get_userbyid(a.grantee), '+' order by pg_get_userbyid(a.grantee) collate "C")
@@ -67,7 +67,7 @@ select string_agg(f, ';' order by f collate "C") as n from (
                             'command_operations_check', 'command_halt', 'command_spec', 'command_normalize', 'command_actor_now',
                             'command_hash', 'execute_command', 'process_command_from_session', 'process_command', 'command_lookup',
                             'watch_clock', 'drain_next', 'drain_commands', 'halt_commands', 'resume_commands', 'command_status',
-                            'prune_command_results', 'cmd_expire_waits', 'cmd_expire_waits_input', 'get_command_result_from_session'))) s \gset
+                            'command_prunable', 'prune_command_results', 'cmd_expire_waits', 'cmd_expire_waits_input', 'get_command_result_from_session'))) s \gset
 \warn ROWS|:n
 \warn CHECK|C08|postgres|우리 스키마 함수 중 PUBLIC EXECUTE 수|ALLOW:0
 select count(*) as n from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
@@ -118,13 +118,13 @@ select (select count(*) from unnest(:'NEWTABLES'::text[]) t, unnest(array['anon'
        (select count(*) from pg_proc p, unnest(array['anon', 'service_role']) r
          where p.pronamespace in ('api'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
            and p.proname in ('accept', 'submit_command_from_session', 'expire_waits', 'expire_waits_centers', 'execute_command', 'drain_next',
-                             'drain_commands', 'watch_clock', 'resume_commands', 'halt_commands', 'command_status', 'prune_command_results',
+                             'drain_commands', 'watch_clock', 'resume_commands', 'halt_commands', 'command_status', 'command_prunable', 'prune_command_results',
                              'process_command_from_session', 'process_command', 'command_lookup', 'command_spec', 'command_normalize')
            and has_function_privilege(r, p.oid, 'EXECUTE')) || '|' ||
        (select string_agg(p.oid::regprocedure::text, ',' order by p.oid::regprocedure::text) from pg_proc p
          where p.pronamespace in ('api'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
            and p.proname in ('accept', 'submit_command_from_session', 'expire_waits', 'expire_waits_centers', 'execute_command', 'drain_next',
-                             'drain_commands', 'watch_clock', 'resume_commands', 'halt_commands', 'command_status', 'prune_command_results',
+                             'drain_commands', 'watch_clock', 'resume_commands', 'halt_commands', 'command_status', 'command_prunable', 'prune_command_results',
                              'process_command_from_session', 'process_command', 'command_lookup', 'command_spec', 'command_normalize',
                              'command_halt', 'command_actor_now', 'command_hash', 'command_function_ok', 'cmd_expire_waits', 'cmd_expire_waits_input')
            and has_function_privilege('authenticated', p.oid, 'EXECUTE')) as n \gset
@@ -330,6 +330,7 @@ end $f$;
 create function pg_temp.q(p_k text) returns uuid language sql as $$ select q from gtj7_q where k = p_k $$;
 
 grant select on gtj7_q to gym_deploy;
+\ir j7-guards.sql
 \set ON_ERROR_STOP 0
 -- =====================================================================================
 \warn SECTION|G|gym_deploy 외|등록부 보안(쓰기는 배포 역할만·읽기는 실행 소유자만·남의 함수·임의 함수 불가)

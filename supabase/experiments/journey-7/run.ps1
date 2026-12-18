@@ -42,6 +42,6 @@ foreach ($failure in $bad) {
     if ($Target -eq 'local') {Write-Host $failure.Errors}
 }
 if ($before -ne (Test-J7State)) {throw 'sequence changed'}
-if ($r.ExitCode -or $bad.Count -or $rows.Count -ne 113 -or !($r.Err -match '^SECTION\|END') -or
+if ($r.ExitCode -or $bad.Count -or $rows.Count -ne 121 -or !($r.Err -match '^SECTION\|END') -or
     !($r.Out -contains 'ROLLED_BACK') -or @($r.Err -match 'ERROR:').Count -ne @($rows | Where-Object Expect -like 'DENY:*').Count) {throw 'SQL checks'}
 Write-Host 'before/after roles and residue, sequence, API OK'

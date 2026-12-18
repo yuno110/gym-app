@@ -64,7 +64,8 @@ def probe():
       from pg_attribute t, lateral aclexplode(t.attacl) a join pg_roles r on r.oid=a.grantee
       where r.rolname in ('gym_command_accept','gym_result_prune') order by 1;
     """).splitlines()
-    extra += ["gym_result_prune|delete on app.command_results",
+    extra += ["gym_result_prune|execute on function private.command_prunable(text,uuid,text,uuid,boolean)",
+              "gym_result_prune|delete on app.command_results",
               "gym_command_accept|usage on sequence private.command_accept_seq",
               "gym_command_exec|delete on private.pending_commands"]
     for entry in extra:
@@ -83,7 +84,7 @@ def probe():
             query="""select pg_temp.gtj7_submit(:'U1',:'S1','gtj7_member',:'R2',:'C2','{"mode":"ok","tag":"probe"}')"""
         script+=rf"""
         savepoint probe;
-        set local role gym_deploy;
+        set local role {'gym_command_exec' if 'command_prunable' in grant else 'gym_deploy'};
         revoke {grant} from {role};
         set local role {caller};
         \set ON_ERROR_STOP 0
