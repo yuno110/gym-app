@@ -34,11 +34,23 @@ export type Database = {
 "get_approved_link":
 { Args: { "center_id": string,"join_request_id": string }; Returns: Json
                            },
+"get_center_member":
+{ Args: { "center_id": string,"center_member_id": string }; Returns: Json
+                           },
+"get_class_options":
+{ Args: { "class_id": string }; Returns: Json
+                           },
 "get_command_result":
 { Args: { "center_id": string,"input": Json,"operation": string,"request_id": string }; Returns: Json
                            },
+"get_pass_history":
+{ Args: { "pass_id": string }; Returns: Json
+                           },
 "is_registered":
 { Args: { "phone": string }; Returns: Json
+                           },
+"issue_pass":
+{ Args: { "cancel_limit": number,"center_id": string,"center_member_id": string,"class_type_ids": (string)[],"ends_on": string,"hold_count_limit": number,"hold_days_limit": number,"kind": string,"name": string,"request_id": string,"starts_on": string,"total_uses": number }; Returns: Json
                            },
 "list_classes":
 { Args: { "center_id": string,"day": string }; Returns: Json
@@ -49,10 +61,16 @@ export type Database = {
 "list_link_candidates":
 { Args: { "center_id": string,"join_request_id": string }; Returns: Json
                            },
+"list_my_bookings":
+{ Args: { "center_id": string,"from_date": string,"until_date": string }; Returns: Json
+                           },
 "list_my_centers":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "list_notifications":
+{ Args: { "center_id": string }; Returns: Json
+                           },
+"list_passes":
 { Args: { "center_id": string }; Returns: Json
                            },
 "process_command":
