@@ -20,6 +20,10 @@ def probe():
       from pg_attribute t, lateral aclexplode(t.attacl) a
      where a.grantee='gym_command_exec'::regrole
        -- 신청과 승인 전용 추가 권한은 journey-8/probe8.py에서 실제 06·36으로 회수한다.
+       -- 작업 10의 예약 전용 열은 probe10.py가 실제 22~25로 회수한다.
+       and (t.attrelid<>'app.classes'::regclass or t.attname in ('id','center_id','starts_at','cancel_closes_at'))
+       and (t.attrelid<>'app.bookings'::regclass or a.privilege_type='SELECT' or
+         (a.privilege_type='UPDATE' and t.attname in ('status','closed_at','close_reason')))
        and (t.attrelid<>'app.members'::regclass or t.attname='id')
        and (t.attrelid<>'app.center_members'::regclass or
             (a.privilege_type='SELECT' and t.attname in ('id','center_id','member_id')))
@@ -66,7 +70,9 @@ def probe():
     extra = db("""
       select format('%s|%s(%I) on %s',r.rolname,a.privilege_type,t.attname,t.attrelid::regclass)
       from pg_attribute t, lateral aclexplode(t.attacl) a join pg_roles r on r.oid=a.grantee
-      where r.rolname in ('gym_command_accept','gym_result_prune') order by 1;
+      where r.rolname in ('gym_command_accept','gym_result_prune')
+        and not (r.rolname='gym_command_accept' and (t.attrelid='app.passes'::regclass or
+          (t.attrelid='app.bookings'::regclass and t.attname in ('id','center_member_id')))) order by 1;
     """).splitlines()
     extra += ["gym_result_prune|execute on function private.command_prunable(text,uuid,text,uuid,boolean)",
               "gym_result_prune|delete on app.command_results",

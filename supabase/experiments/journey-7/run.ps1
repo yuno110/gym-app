@@ -17,7 +17,7 @@ select to_regnamespace('gtj7') is null
  and not exists(select from auth.users where id::text like '00000000-0000-4000-8000-000000790%')
  and not exists(select from private.pending_commands)
  and not exists(select from app.command_results where operation like 'gtj7%')
- and not exists(select from private.command_operations where operation not in ('expire_waits','request_join','approve_join','issue_pass'));
+ and not exists(select from private.command_operations where operation not in ('expire_waits','request_join','approve_join','issue_pass','book_class','join_waitlist','cancel_booking','cancel_wait','refresh_exhausted_passes'));
 select last_value,is_called from private.command_accept_seq;
 "@
     try { $a=@(Invoke-Gt88Query -T $T -Sql $sql) } catch { throw 'state query failed' }
@@ -35,6 +35,8 @@ if ($Target -eq 'cloud') {
     }
 }
 $rows=@(Read-Gt8Checks $r.Err)
+Write-Host "H11 settled=$($r.Out -contains 'H11_SETTLED') actual=$(($rows | Where-Object Id -eq 'H11').Actual)"
+if (!($r.Out -contains 'H11_SETTLED')) {throw 'H11 observation'}
 $bad=@($rows | Where-Object {!$_.Pass -or $_.Errors.Count -gt 1})
 Write-Host "$Target SQL $($rows.Count) failed $($bad.Count)"
 foreach ($failure in $bad) {

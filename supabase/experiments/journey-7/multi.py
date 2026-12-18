@@ -453,7 +453,7 @@ def main():
         check("시험 잔여 없음",db("""select to_regnamespace('gtj7') is null and not exists(select from pg_proc where proname like 'gtj7%')
             and not exists(select from pg_policy where polname like 'gtj7%') and not exists(select from private.pending_commands)
             and not exists(select from auth.users) and not exists(select from pg_extension where extname='pg_cron')
-            and not exists(select from private.command_operations where operation not in ('expire_waits','request_join','approve_join','issue_pass'))""")=="t")
+            and not exists(select from private.command_operations where operation not in ('expire_waits','request_join','approve_join','issue_pass','book_class','join_waitlist','cancel_booking','cancel_wait','refresh_exhausted_passes'))""")=="t")
 
 if __name__=="__main__":
     main()

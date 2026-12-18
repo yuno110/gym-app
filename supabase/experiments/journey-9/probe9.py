@@ -9,7 +9,11 @@ from pg_attribute t,lateral aclexplode(t.attacl) a
 where a.grantee::regrole::text in ({roles}) or
  (a.grantee='gym_class_read'::regrole and (t.attrelid='app.pass_ledger'::regclass or
    (t.attrelid='app.passes'::regclass and t.attname in ('kind','cancel_limit')))) or
- (a.grantee='gym_command_exec'::regrole and t.attrelid::regclass::text in
+ (a.grantee='gym_command_exec'::regrole -- 작업 10의 예약 전용 열은 probe10.py에서 별도 회수한다.
+   and not (t.attrelid='app.passes'::regclass and a.privilege_type='UPDATE' and t.attname in ('remaining_uses','cancels_left'))
+   and not (t.attrelid='app.pass_class_types'::regclass and a.privilege_type='SELECT')
+   and not (t.attrelid='app.pass_ledger'::regclass and a.privilege_type='SELECT' and t.attname in ('kind','booking_id'))
+   and t.attrelid::regclass::text in
    ('app.passes','app.pass_ledger','app.pass_class_types','app.class_types'))
 union all
 select a.grantee::regrole,a.grantor::regrole,'execute on function '||p.oid::regprocedure

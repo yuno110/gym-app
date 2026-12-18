@@ -22,8 +22,8 @@ select not exists(select from auth.users where id::text like '00000000-0000-4000
  and not exists(select from pg_policy where polname like 'gtj7%')
  and not exists(select from app.passes where center_id='00000000-0000-4000-8000-00000c000001')
  and not exists(select from pg_trigger where tgname='broken')
- and (select count(*)=4 from private.command_operations)
- and (select count(*)=15 and max(version)='20261218064226' from supabase_migrations.schema_migrations);
+ and (select count(*)=9 from private.command_operations)
+ and (select count(*)=16 and max(version)='20261218071950' from supabase_migrations.schema_migrations);
 select last_value,is_called from private.command_accept_seq;
 select (select count(*) from app.passes),(select count(*) from app.pass_ledger),
  (select count(*) from app.bookings),(select count(*) from app.pass_class_types),(select count(*) from app.pass_holds),
