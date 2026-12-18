@@ -10,7 +10,7 @@ try {
  $history="select version,md5(regexp_replace(array_to_string(statements,''),'[[:space:];]+','','g')) from supabase_migrations.schema_migrations order by version;"
  $old=@(Invoke-Gt88Query -T $T -Sql $history)
  $local=@(Invoke-Gt88Query -T $L -Sql $history)
- if($local.Count -ne 16 -or $old.Count -ne 16 -or (Compare-Object $old $local[0..($old.Count-1)])){throw 'history'}
+ if($local.Count -ne 17 -or $old.Count -ne 17 -or (Compare-Object $old $local[0..($old.Count-1)])){throw 'history'}
  "matched history $($old.Count)"
 
  $stage='catalog'
