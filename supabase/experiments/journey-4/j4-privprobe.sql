@@ -172,7 +172,7 @@ select 'column'::text as kind,
   from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid, pg_catalog.aclexplode(a.attacl) x
  where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' and a.attacl is not null
    and (c.oid::regclass::text = any (:'NEWTABLES'::text[]) or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec')
+   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read')
 union all
 select 'function',
        p.oid::regprocedure::text || ' EXECUTE>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -183,11 +183,13 @@ select 'function',
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
    and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner
    -- 작업 7 X8의 관리자·등록 회원 판정. 기존 다섯 시나리오 밖이므로 journey-7/probe.py에서 회수한다.
+   -- 작업 8의 전용 조회·집계는 journey-8/probe8.py에서 별도 회수한다.
+   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read')
    and not (p.oid='private.check_actor(uuid,uuid,text,uuid)'::regprocedure and x.grantee='gym_member_read'::regrole)
    and (p.pronamespace::regnamespace::text || '.' || p.proname = any (:'NEWFUNCS'::text[])
         or p.oid = 'private.check_actor(uuid,uuid,text,uuid)'::regprocedure
         or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec')
+   and pg_catalog.pg_get_userbyid(x.grantee) <> all (:'J6ROLES'::text[]) and pg_catalog.pg_get_userbyid(x.grantee) not in ('gym_command_accept','gym_command_exec','gym_class_read','gym_class_count','gym_order_read','gym_link_read','gym_inbox_read')
 union all
 select 'schema',
        n.nspname || ' USAGE>' || pg_catalog.pg_get_userbyid(x.grantee),

@@ -137,7 +137,7 @@ select 'column'::text as kind,
   from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid, pg_catalog.aclexplode(a.attacl) x
  where c.relnamespace in ('app'::regnamespace, 'private'::regnamespace, 'api'::regnamespace) and c.relkind = 'r' and a.attacl is not null
    and (c.oid::regclass::text = any (:'NEWTABLES'::text[]) or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
-   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec')
+   and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count')
 union all
 select 'table',
        c.oid::regclass::text || ' ' || x.privilege_type || '>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -145,7 +145,7 @@ select 'table',
        pg_catalog.format('revoke %s on %s from %I', x.privilege_type, c.oid::regclass, pg_catalog.pg_get_userbyid(x.grantee)),
        pg_catalog.format('select pg_catalog.has_table_privilege(%L, %L, %L)', pg_catalog.pg_get_userbyid(x.grantee), c.oid::regclass::text, x.privilege_type)
   from pg_catalog.pg_class c, pg_catalog.aclexplode(c.relacl) x
- where c.oid::regclass::text = any (:'NEWTABLES'::text[]) and x.grantee <> c.relowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec')
+ where c.oid::regclass::text = any (:'NEWTABLES'::text[]) and x.grantee <> c.relowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count')
 union all
 select 'function',
        p.oid::regprocedure::text || ' EXECUTE>' || pg_catalog.pg_get_userbyid(x.grantee),
@@ -154,7 +154,7 @@ select 'function',
        pg_catalog.format('select pg_catalog.has_function_privilege(%L, %L, %L)', pg_catalog.pg_get_userbyid(x.grantee), p.oid::regprocedure::text, 'EXECUTE')
   from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) x
  where p.pronamespace in ('api'::regnamespace, 'app'::regnamespace, 'private'::regnamespace, 'core'::regnamespace)
-   and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec')
+   and x.privilege_type = 'EXECUTE' and x.grantee <> p.proowner and pg_catalog.pg_get_userbyid(x.grantee) not in ('gtj6_exec','gym_command_accept','gym_command_exec','gym_class_read','gym_class_count')
    and (p.pronamespace::regnamespace::text || '.' || p.proname = any (:'NEWFUNCS'::text[])
         or pg_catalog.pg_get_userbyid(x.grantee) = any (:'NEWROLES'::text[]))
 union all

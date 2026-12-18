@@ -19,6 +19,10 @@ def probe():
     select format('%s(%I) on %s',a.privilege_type,t.attname,t.attrelid::regclass)
       from pg_attribute t, lateral aclexplode(t.attacl) a
      where a.grantee='gym_command_exec'::regrole
+       -- 신청과 승인 전용 추가 권한은 journey-8/probe8.py에서 실제 06·36으로 회수한다.
+       and (t.attrelid<>'app.members'::regclass or t.attname='id')
+       and (t.attrelid<>'app.center_members'::regclass or
+            (a.privilege_type='SELECT' and t.attname in ('id','center_id','member_id')))
        and t.attrelid in ('app.bookings'::regclass,'app.classes'::regclass,'app.booking_events'::regclass,
           'app.center_members'::regclass,'app.members'::regclass,'app.centers'::regclass,'app.command_results'::regclass,
           'private.pending_commands'::regclass,'private.command_operations'::regclass,'private.command_center_state'::regclass)
