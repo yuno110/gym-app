@@ -1,6 +1,6 @@
 # B1 수업 달력과 명단
 
-기준은 작업 10의 `18c9068628234176e865e96d3eba1cf72e80f42c`다. [07](../../../docs/backend/07-api-specification.md)의 15·X6과 [06](../../../docs/backend/06-security.md)의 표 13·17을 따른다. 새 마이그레이션은 `20261218091417_b1_calendar_roster.sql` 한 개다. 이 단계에서는 SQL을 생성하고 정적으로 검사했다. DB 실행 결과는 아직 없다.
+기준은 작업 10의 `18c9068628234176e865e96d3eba1cf72e80f42c`다. [07](../../../docs/backend/07-api-specification.md)의 15·X6과 [06](../../../docs/backend/06-security.md)의 표 13·17을 따른다. 새 마이그레이션은 `20261218091417_b1_calendar_roster.sql` 한 개다. G1 위에 통합한 18판의 [로컬 실행 기록](../../../docs/backend/evidence/2026-12-18-b1-calendar.md)을 참고한다.
 
 - 15는 16과 같은 등록 확인과 한국 날짜 반개방 구간을 쓴다. 미노출 수업과 타인의 예약은 RLS에서 걸러진다. 지난 미확인 확정도 confirmed다. 출석 확인 후에는 해당 출석 표시만 남긴다.
 - X6은 관리자 소속 C와 L을 함께 검사한다. 확정은 B순, 대기는 원래 bigint 순번순이다. 응답의 `wait_no`는 승격 이력도 보존하는 십진 문자열이며 대기 이력이 없으면 null이다. 객체 전체를 대조해 추가 프로필 키도 검출한다.
@@ -9,12 +9,21 @@
 
 ## 연결 없는 검사
 
-저장소 루트에서 `python -B -X utf8 supabase/experiments/b1-calendar/test_b1.py -v`를 실행한다. 역할별 SELECT 목록과 단일 열 회수 탐침의 일치, 쓰기·노출 범위, 로컬·개발용 SQL 생성 및 롤백 구조를 확인한다. SQL 문법과 권한의 실효성은 다음 단계에서 검증한다.
+저장소 루트에서 `python -B -X utf8 supabase/experiments/b1-calendar/test_b1.py -v`를 실행한다. 역할별 SELECT 목록과 단일 열 회수 탐침의 일치, 쓰기·노출 범위, 로컬·개발용 SQL 생성 및 롤백 구조를 확인한다.
 
-## 다음 순차 단계 인계
+## 폐기용 로컬에서 실행
 
-1. 앞선 병합의 실제 버전과 중복·순서를 대조한다. 순서 변경이 필요하면 적용 전에 UTC 버전을 재배정한다. 작업 10 직후 기준 예상치는 이력 18, 함수·절차 149, 정책 180, 열 권한 838, gym 역할 41, 등록 9다. 중간 변경분은 별도로 합산한다.
-2. `supabase/experiments/journey-7~10/run.ps1`의 역할 수와 8~10의 이력 수·마지막 버전, `journey-10/compare.ps1`의 이력 대조를 실제 순서에 맞춘다. 기존 검사를 유지한다. `supabase/types/database.types.ts`는 고정 CLI로 api만 재생성하고 두 함수의 인자와 JSON 반환을 대조한다.
-3. 전용 로컬 스택 차례에 초기화 2회와 기존 회귀를 수행한다. 작업 10 실행기의 임시 파일·대상 확인·잔여 대조 방식을 사용한다. `python -B -X utf8 supabase/experiments/b1-calendar/suite_b1.py <임시 SQL 경로>`로 생성하고 같은 psql 연결에서 전체 파일을 실행한다. 개발용은 개발 대조 단계에만 `--cloud`를 붙인다. 이 옵션은 시드 준비 SQL만 추가한다.
-4. 생성 기준 예상값은 OK 169건(직접 160, 시각 경계 9), 기존 주입 오류 7건, 회수 탐침 42501 오류 23건이다. 각 오류는 저장점으로 복구하고 SQLSTATE를 검사한다. 이외 오류·누락 없이 종료 코드 0과 ROLLED_BACK, 전후 역할 SET·INHERIT 비활성, 시퀀스·시험 행·정책 잔여를 대조한다. 실제 PostgREST에서 api 단독 노출, 두 JWT의 허용·거절과 세션 소멸도 확인한다.
-5. 개발 적용 차례에는 기존 이력·체크섬과 dry-run 신규분을 확인하고 정의·소유자·ACL·강제 RLS·등록부를 대조한다. 결과를 `docs/backend/evidence/`에 기록하고 해당 README와 `supabase/experiments/README.md` 색인을 갱신한다. T21·T30 입증과 배포 차단 판단은 별도다.
+[G1 준비 절차](../g1-order/README.md)에 따라 별도 임시 폴더의 `backend-local`에 저장소의 시험 파일과 고정 CLI 3.6.0을 준비한다. 초기화하면 DB 전체가 지워진다. 같은 프로젝트를 쓰는 작업이 없고 기존 회원·대기 명령·예약이 없는 폐기용 스택에서만 실행한다. 시작 뒤 아래 명령을 순서대로 실행하고 각 종료 코드가 0인지 확인한다. 마지막에 같은 CLI로 `stop`한다.
+
+```powershell
+.\node_modules\.bin\supabase.cmd db reset --local
+node --test terms-site/test/*.test.mjs
+powershell -NoProfile -ExecutionPolicy Bypass -File supabase/experiments/b1-calendar/run.ps1
+python -B -X utf8 supabase/experiments/b1-calendar/probe_b1.py
+python -B -X utf8 supabase/experiments/b1-calendar/rest_b1.py
+```
+
+- run.ps1은 api 단독 노출과 18판, 41역할, 9등록, 시퀀스와 잔여를 대조한다. SQL 169건에 열별 회수 23건이 포함된다. 주입 예외 7건과 열 회수 42501만 허용한다.
+- probe_b1.py는 부여자가 두 조회 역할의 함수 권한 11개를 하나씩 회수해 42501을 확인한다. 작업 4의 다섯 시나리오와 구분한다. 두 SQL 시험 모두 저장점과 최종 롤백을 쓴다.
+- rest_b1.py는 작업 10의 W·가입·승인·발급 준비를 재사용한다. 로컬 시험 번호 네 개로 회원 둘과 두 센터의 관리자 둘을 인증한다. 관리자 표시는 시험 계정에만 설정하고 실제 부여·회수 함수를 호출한다. 합성 예약을 커밋해 PostgREST로 조회하며 종료 시 로컬 DB를 초기화한다. 정각과 ±1μs는 단일 SQL 문장에서 확인한다.
+- 개발 대조는 별도 단계다. 이력과 체크섬, 신규분, 적용 뒤 정의·소유자·ACL·강제 RLS·등록부를 확인한다. 개발용 SQL 생성 옵션 `--cloud`는 시드 준비만 추가한다. 로컬 전용 실행기는 개발 환경에서 실행하지 않는다.
