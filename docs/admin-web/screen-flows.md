@@ -14,7 +14,7 @@
   - **센터 관리자**: 앱 관리자가 발급한 관리자 전용 계정으로 들어와 자기 센터의 회원·수업·수강권·공지를 다루는 사람이다(02:60, 02:885). 발급 주체가 관리자 웹의 앱 관리자라는 점은 [확정 U7].
   - **앱 관리자**: 센터를 만들고, 센터 관리자 계정을 만들고, 계정과 센터를 연결·해제하는 사람이다 [확정 U7].
 - **다루는 것**: 전체 업무를 담은 역할별 메뉴 구조, 화면 목록(화면 ID), 베타 15개 업무(센터 관리자 12개, 앱 관리자 3개)와 로그인의 흐름, 여러 화면에 공통인 규칙, 07 관리자 호출과 화면의 대응, 화면을 그리는 데 부족한 호출과 남은 결정.
-- **화면 상세 문서와의 관계**: 화면 상세 문서(CM·MB·CL·AN·TT, 8.4절)는 U6~U12와 이 문서에 맞췄고, CM은 U16·U17도 반영했다. AW-01·AW-04·AW-50의 화면 상세는 AS에 있고 U13~U17에 맞췄다. 앱 관리자 화면(AW-70~AW-79)의 화면 상세는 AP에 있고 U7·U8·U13~U15·U17과 이 문서에 맞췄다. 앱 관리자의 화면 틀과 앱 관리자에게 보이는 센터 선택은 CM 2.4절·7절에 있다.
+- **화면 상세 문서와의 관계**: 화면 상세 문서(CM·MB·CL·AN·TT, 8.4절)는 U6~U12와 이 문서에 맞췄고, CM은 U16·U17도 반영했다. AW-01·AW-04·AW-50의 화면 상세는 AS에 있고 U13~U17에 맞췄다. 앱 관리자 화면(AW-70~AW-79)의 화면 상세는 AP에 있고 U7·U8·U13~U15·U17과 이 문서에 맞췄다. 앱 관리자의 화면 틀과 앱 관리자에게 보이는 센터 선택은 CM 2.4절·7절에 있다. 이 문서와 화면 상세 문서에 흩어진 백엔드 요청과 백엔드와 확인할 사항의 목록은 [BR](backend-requests.md)에 모았다.
 - **다루지 않는 것**: 화면별 상세 항목(검색 조건·표의 열·버튼·입력 항목·상태별 문구), 시각 디자인(색·서체·간격), 기술 스택 결정, 구현, 배포, 백엔드 명세 수정.
 
 ### 기준 커밋과 근거 표기
@@ -27,7 +27,7 @@
   - `copy` = `docs/member-app/copy.md`
   - `J10` = `docs/backend/evidence/2026-12-18-journey-10.md`
   - `mig/파일명` = `supabase/migrations/` 아래 파일
-  - 화면 상세 문서(위치만 가리킨다): `CM` = `screen-specs-common.md`, `MB` = `screen-specs-members.md`, `CL` = `screen-specs-classes.md`, `AN` = `screen-specs-announcements.md`, `TT` = `screen-specs-class-templates.md`, `AS` = `screen-specs-account-settings.md`, `AP` = `screen-specs-app-admin.md`(모두 `docs/admin-web/` 아래)
+  - 화면 상세 문서(위치만 가리킨다): `CM` = `screen-specs-common.md`, `MB` = `screen-specs-members.md`, `CL` = `screen-specs-classes.md`, `AN` = `screen-specs-announcements.md`, `TT` = `screen-specs-class-templates.md`, `AS` = `screen-specs-account-settings.md`, `AP` = `screen-specs-app-admin.md`, 백엔드에 요청할 기능과 확인할 사항: `BR` = `backend-requests.md`(모두 `docs/admin-web/` 아래)
 - 숫자만 쓴 호출(예: 36, X5)은 07의 호출 번호다. `C`(센터 ID), `A`(관리자 권한 ID), `M`(센터 회원 ID), `J`(등록 신청 ID), `L`(수업 회차 ID), `K`(수업 종류 ID), `P`(수강권 ID), `H`(홀딩 ID), `B`(예약 ID), `G`(공지 ID), `R`(요청 키)는 07의 별칭이다(07:37-44).
 
 ### 처음 나오는 용어
