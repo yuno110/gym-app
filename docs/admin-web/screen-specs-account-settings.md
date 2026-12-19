@@ -8,7 +8,7 @@
 
 ## 1. 읽는 법
 
-- **범위**: AW-01·AW-04·AW-50의 화면 상세, Y7·AM1·AM2의 요구 초안, 사용자 결정 U13·U16·U17이 이 세 화면에 미치는 것. 앱 관리자 화면(AW-70~AW-79)과 앱 관리자용 화면 틀은 이 문서에 없다(앱 관리자의 메뉴는 SF 3.5절, 역할에 따른 화면과 서버의 확인은 SF 6.6절). 앱 관리자 화면의 상세는 [AP](screen-specs-app-admin.md), 앱 관리자용 화면 틀은 [CM 2.4절](screen-specs-common.md#frame)에 있다.
+- **범위**: AW-01·AW-04·AW-50의 화면 상세, Y7·AM1·AM2의 요구 초안, 사용자 결정 U13·U16~U19가 이 세 화면에 미치는 것. 앱 관리자 화면(AW-70~AW-79)과 앱 관리자용 화면 틀은 이 문서에 없다(앱 관리자의 메뉴는 SF 3.5절, 역할에 따른 화면과 서버의 확인은 SF 6.6절). 앱 관리자 화면의 상세는 [AP](screen-specs-app-admin.md), 앱 관리자용 화면 틀은 [CM 2.4절](screen-specs-common.md#frame)에 있다.
 - **기준 커밋**: `d2f232a3afe83f8d9dbe043d5d0230c042a5eef4`. 이 문서의 `경로:줄` 근거와 구현 상태는 모두 이 커밋의 파일 기준이다. CM의 기준 커밋 `b744924` 뒤로 `docs/foundation`·`docs/backend`·`docs/plan`·`docs/member-app`·`supabase/migrations`에서 바뀐 파일은 없다(`git diff --stat b744924 d2f232a -- …` 결과 없음). SF·CM 같은 화면 기획 문서는 줄 번호 대신 **절**(과 그 안의 화면 ID 행·흐름 번호·호출 번호·결정 번호)로 가리킨다.
 - **근거 약칭**: [CM 1.3절](screen-specs-common.md#scope)과 같다(`02`, `06`, `07`, `12`, `SF`, `CM`, `MB`). `01`·`03`~`05`는 [SF 1절](screen-flows.md#scope)의 약칭이다(`01` = `docs/foundation/01-tech-stack.md`, `03`~`07` = `docs/backend/03-database-design.md` ~ `07-api-specification.md`). 이 문서는 `AS`로 줄인다.
 - **표시 규칙**: [확정]·[제안]·[결정 필요 …]와 구현 상태 표시는 [CM 1.4절](screen-specs-common.md#scope)을 따른다. 사용자 결정은 SF 2.1절의 번호(U1~U19)로 단다. 요청의 성격(사용자 결정인지 제안인지)은 아래 1.1절 표에 한 번 적고 자리마다 되풀이하지 않는다.
@@ -330,7 +330,7 @@
 
 ## 4. 자동 로그아웃과 비밀번호의 규칙
 
-U13·U16·U17이 이 문서의 세 화면에 미치는 것을 모았다. 앱 관리자 화면(AW-75·AW-76 등)에 미치는 것은 그 화면 상세에서 정한다([AP 3.6절·3.7절](screen-specs-app-admin.md#aw-76)).
+U13·U16~U19가 이 문서의 세 화면에 미치는 것을 모았다. 앱 관리자 화면(AW-75·AW-76 등)에 미치는 것은 그 화면 상세에서 정한다([AP 3.6절·3.7절](screen-specs-app-admin.md#aw-76)).
 
 | 규칙 | 내용 | 걸리는 화면 | 성격·근거 |
 |---|---|---|---|

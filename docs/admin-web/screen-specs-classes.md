@@ -26,7 +26,7 @@
 | 42 | update_class | AW-23 | 베타 | 명세만 있음 |
 | 43 | change_capacity | AW-22(자리만) | 베타 이후 | 명세만 있음 |
 | 44 | cancel_class | AW-22 | 베타 | 명세만 있음 |
-| X6 | get_class_roster | AW-22, AW-27 | 베타 | **구현됨** `mig/20261218091417_b1_calendar_roster.sql:118`(본체 `private.get_class_roster_from_session`, 같은 파일 85-108줄) |
+| X6 | get_class_roster | AW-22, AW-27, AW-23(예약·대기 유무) | 베타 | **구현됨** `mig/20261218091417_b1_calendar_roster.sql:118`(본체 `private.get_class_roster_from_session`, 같은 파일 85-108줄) |
 | 50 | admin_book | AW-22(자리만) | 베타 이후 | 명세만 있음 |
 | 51 | admin_cancel_booking | AW-27 | 베타 | 명세만 있음 |
 | 52 | admin_cancel_wait | AW-22(자리만) | 베타 이후 | 명세만 있음 |
