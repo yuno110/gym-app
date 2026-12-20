@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,6 +18,8 @@ import tools.jackson.databind.JsonNode;
  * 예약 → 비교 → 확정 구조 때문에 잠금 시간 안의 비밀번호 비교가 번호별·세션별 5회를 넘지 않는지 본다. 35 의 행은
  * 확정된 실패와 결과 미정 예약뿐이므로(맞은 예약은 지운다) 행 수가 곧 틀린 비교 횟수다. 안정성을 보려고 3회 반복한다.
  * IP별 상한의 동시 시험은 상한을 낮춘 문맥이 필요해 {@link AuthIpLimitIntegrationTest} 에 둔다.
+ * 흔들린 시계 시험은 요청마다 시각을 0~50ms 앞당겨, 늦게 잠금을 얻은 요청의 시각이 먼저 예약된 행보다 이른 경우를
+ * 만든다(재검증 지적 2026-12-20: 판정 시각을 잠금 뒤 단조 증가로 올리는지).
  */
 class AuthConcurrencyIntegrationTest extends AuthIntegrationTestSupport {
 
@@ -96,6 +99,63 @@ class AuthConcurrencyIntegrationTest extends AuthIntegrationTestSupport {
 		// 다른 세션은 영향이 없다
 		String other = login(phone, PASSWORD).data().path("accessToken").asString();
 		assertThat(passwordCheck(other, PASSWORD).status()).isEqualTo(200);
+	}
+
+	// ---------------------------------------------------------------- 흔들린 시계(요청마다 -0~50ms)
+
+	@RepeatedTest(3)
+	void jitteredClockConcurrentWrongPasswordsCompareAtMostFiveTimes() throws Exception {
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
+		List<Reply> replies = withJitter(() -> concurrently(BURST, i -> () -> login(phone, WRONG)));
+
+		assertThat(replies).allSatisfy(r -> assertThat(r.status()).isIn(400, 429));
+		assertThat(rows(phone, "failed", null)).isEqualTo(5);
+		assertThat(rows(phone, "pending", null)).isZero();
+		assertThat(countStatus(replies, 429)).isGreaterThanOrEqualTo(BURST - 5);
+		// 잠금 해제까지 남은 초는 잠금 시간(900초)을 넘지 않는다
+		assertThat(replies).filteredOn(r -> r.status() == 429)
+			.allSatisfy(r -> assertThat(retryAfter(r)).isBetween(1L, 900L));
+		assertFailure(login(phone, PASSWORD), 429, "LOGIN_LOCKED");
+	}
+
+	@RepeatedTest(3)
+	void jitteredClockCorrectPasswordInsideBurstCannotPassTheLimit() throws Exception {
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
+		int correctIndex = 11;
+		List<Reply> replies = withJitter(
+				() -> concurrently(BURST, i -> () -> login(phone, (i == correctIndex) ? PASSWORD : WRONG)));
+
+		assertThat(replies.get(correctIndex).status()).isIn(200, 429);
+		assertThat(rows(phone, "pending", null)).isZero();
+		// 성공 전 틀린 비교(해제됨)는 4건 이하, 성공 뒤(미해제)는 5건 이하. 성공은 연속 실패 수를 초기화하므로(사용자 결정)
+		// 합계는 5 를 넘을 수 있다. 성공 시점에 비교 중이던 예약은 해제하지 않고 성공 뒤 실패로 센다.
+		int cleared = rows(phone, null, true);
+		int uncleared = rows(phone, null, false);
+		assertThat(cleared).isLessThanOrEqualTo(4);
+		assertThat(uncleared).isLessThanOrEqualTo(5);
+		assertThat(rows(phone, "failed", null)).isEqualTo(cleared + uncleared);
+		if (replies.get(correctIndex).status() == 429) {
+			assertThat(cleared).isZero();
+			assertThat(uncleared).isEqualTo(5);
+		}
+	}
+
+	@RepeatedTest(3)
+	void jitteredClockConcurrentPasswordChecksCompareAtMostFiveTimes() throws Exception {
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
+		JsonNode session = login(phone, PASSWORD).data();
+		String token = session.path("accessToken").asString();
+		UUID sessionId = UUID.fromString(session.path("sessionId").asString());
+
+		List<Reply> replies = withJitter(() -> concurrently(12, i -> () -> passwordCheck(token, WRONG)));
+
+		assertThat(replies).allSatisfy(r -> assertThat(r.status()).isIn(400, 429));
+		assertThat(sessionRows(sessionId, "failed")).isEqualTo(5);
+		assertThat(sessionRows(sessionId, "pending")).isZero();
+		assertFailure(passwordCheck(token, PASSWORD), 429, "LOGIN_LOCKED");
 	}
 
 	/** 번호의 login 행 수. status·cleared 가 null 이면 그 조건을 보지 않는다. */

@@ -197,6 +197,23 @@ abstract class AuthIntegrationTestSupport {
 		}
 	}
 
+	interface Burst {
+
+		List<Reply> run() throws Exception;
+
+	}
+
+	/** 시험 시계를 요청마다 0~50ms 앞당기도록 흔든 채 실행한다(끝나면 끈다). */
+	List<Reply> withJitter(Burst burst) throws Exception {
+		this.clock.jitter(java.time.Duration.ofMillis(50));
+		try {
+			return burst.run();
+		}
+		finally {
+			this.clock.jitter(java.time.Duration.ZERO);
+		}
+	}
+
 	static long countStatus(List<Reply> replies, int status) {
 		return replies.stream().filter(r -> r.status() == status).count();
 	}

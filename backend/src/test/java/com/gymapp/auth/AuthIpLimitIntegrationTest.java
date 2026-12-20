@@ -18,7 +18,7 @@ import org.springframework.test.context.TestPropertySource;
 /**
  * IP별 제한의 HTTP 수준 시험(결정 D10, 사용자 결정 2026-12-20). 모든 요청이 같은 IP(127.0.0.1)에서 오므로
  * 이 클래스만 IP별 상한을 낮춘 별도 앱 문맥을 쓴다. 다른 시험의 행과 섞이지 않게 시험마다 시험 시계를 먼 미래의
- * 빈 구간으로 옮긴다(창은 판정 시각 이하의 행만 센다).
+ * 빈 구간으로 옮긴다(창은 판정 시각 이하의 행만 세고, 판정 시각은 5분 넘게 먼 미래 행으로 끌어올리지 않는다).
  */
 @TestPropertySource(properties = { "gym.auth.otp.limits.ip-window-max=4", "gym.auth.password.lockout.ip-window-max=3" })
 class AuthIpLimitIntegrationTest extends AuthIntegrationTestSupport {
@@ -101,6 +101,46 @@ class AuthIpLimitIntegrationTest extends AuthIntegrationTestSupport {
 		assertThat(replies).filteredOn(r -> r.status() != 200)
 			.allSatisfy(r -> assertFailure(r, 429, "OTP_RATE_LIMITED"));
 		assertThat(countRows("otp_challenges", "sent_at")).isEqualTo(4);
+	}
+
+	@RepeatedTest(2)
+	void jitteredClockConcurrentLoginsFromOneIpCompareAtMostTheIpLimit() throws Exception {
+		// 요청마다 시각이 0~50ms 앞당겨져도(잠금 순서와 시각 순서가 어긋나도) 같은 IP 의 비교는 IP 상한(3)건뿐
+		List<Reply> replies = withJitter(() -> concurrently(30, i -> {
+			String phone = newPhone();
+			return () -> login(phone, "Wrong123!");
+		}));
+		assertThat(replies).allSatisfy(r -> assertThat(r.status()).isIn(400, 429));
+		assertThat(countRecentRows("password_failures", "failed_at")).isEqualTo(3);
+		assertThat(replies).filteredOn(r -> r.status() == 429)
+			.allSatisfy(r -> assertThat(retryAfter(r)).isBetween(1L, 3600L));
+	}
+
+	@RepeatedTest(2)
+	void jitteredClockConcurrentOtpSendsFromOneIpStayWithinTheIpLimit() throws Exception {
+		List<Reply> replies = withJitter(() -> concurrently(30, i -> {
+			String phone = newPhone();
+			return () -> sendOtp(phone, "sign_in");
+		}));
+		assertThat(countStatus(replies, 200)).isEqualTo(4);
+		assertThat(replies).filteredOn(r -> r.status() != 200)
+			.allSatisfy(r -> assertFailure(r, 429, "OTP_RATE_LIMITED"));
+		assertThat(replies).filteredOn(r -> r.status() == 429)
+			.allSatisfy(r -> assertThat(retryAfter(r)).isBetween(1L, 3600L));
+		assertThat(countRecentRows("otp_challenges", "sent_at")).isEqualTo(4);
+	}
+
+	/** 흔들린 시계 시험의 행 수: 기준 시각 1초 전부터 기준 시각까지(흔들림 50ms, 판정 시각은 기준을 넘지 않는다). */
+	private int countRecentRows(String table, String timeColumn) throws Exception {
+		try (Connection c = deployConnection(); PreparedStatement ps = c.prepareStatement("select count(*) from private."
+				+ table + " where " + timeColumn + " between ? and ?")) {
+			ps.setObject(1, OffsetDateTime.ofInstant(this.clock.base().minusSeconds(1), ZoneOffset.UTC));
+			ps.setObject(2, OffsetDateTime.ofInstant(this.clock.base(), ZoneOffset.UTC));
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getInt(1);
+			}
+		}
 	}
 
 	/** 이 시험의 빈 시간 구간(판정 시각 = 시험 시계)에 쓰인 행 수. */

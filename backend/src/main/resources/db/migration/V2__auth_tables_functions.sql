@@ -15,7 +15,14 @@
 --   - 31~35 는 gym_deploy 소유, ENABLE·FORCE RLS. gym_auth 에는 동작별 정책과 필요한 열 권한만 연다(06 2절).
 --   - 판정 시각: 인증 함수는 Spring 이 주입한 Clock 의 현재 시각(p_now)으로 만료·재요청·최근 인증을 판정하고
 --     같은 값을 판정용 시각 열에 쓴다(시험에서 만료 재현). created_at·updated_at 은 V1 공통 트리거의 실제 DB 시각이다.
---     발송 수·실패 수를 세는 창은 (p_now - 길이, p_now] 이다(판정 시각보다 늦은 행은 세지 않는다).
+--     발송 수·실패 수를 세는 창은 (판정 시각 - 길이, 판정 시각] 이다(판정 시각보다 늦은 행은 세지 않는다).
+--   - 제한 판정 시각(동시 요청, 재검증 지적 2026-12-20): p_now 는 Spring 이 DB 잠금 전에 정하므로 늦게 잠금을 얻은
+--     요청의 p_now 가 먼저 기록된 행보다 이를 수 있다. 그래서 발송 제한(A1)과 비밀번호 실패 제한(A3·password-check)은
+--     대상 키(번호·IP·세션)의 advisory·행 잠금을 잡은 뒤 판정 시각을 greatest(p_now, 그 키들의 기존 행 가운데
+--     p_now + 5분 이하인 행의 최대 시각)로 올려 판정·기록·해제에 쓴다. 키별 행 시각이 잠금 순서대로 단조 증가하므로
+--     먼저 기록된 행을 빠짐없이 센다(동시 요청도 키별 상한을 넘지 않는다). 5분은 시각을 정한 뒤 잠금을 얻기까지의
+--     허용 지연이다(연결 대기 30초·lock_timeout 2초보다 넉넉함). 그보다 먼 미래 행(시계 오류·시험의 먼 미래 구간)은
+--     예전처럼 세지 않고 판정 시각도 끌어올리지 않는다. 만료·최근 인증(A2·A5·세션)은 p_now 그대로다(지나야 거절).
 --
 -- 오류 SQLSTATE(Spring 의 SqlStateErrorTranslator 가 07 오류 코드로 바꾼다)
 --   GA001 SESSION_INVALID   주체 설정값 없음·형식 오류, 세션 행 없음·계정 불일치·만료
@@ -420,6 +427,7 @@ declare
   v_count integer;
   v_wait numeric;
   v_day constant interval := interval '24 hours';
+  v_now timestamptz;
 begin
   if p_phone is null or p_phone !~ '^8210[0-9]{8}$' or p_purpose is null
      or p_purpose not in ('sign_in', 'reset', 'change_phone') or p_code_hash is null or p_now is null
@@ -445,29 +453,37 @@ begin
     perform private.auth_actor_session(p_now, 'member_app', false);
   end if;
 
+  -- 제한 판정 시각(머리말): 잠금을 잡은 뒤 이 번호·이 IP 의 기존 행(p_now + 5분 이하) 최대 시각까지 올린다.
+  --   아래 판정·기록은 모두 v_now 로 한다. 전체 창은 잠금으로 묶이지 않아 이 보정과 무관하게 넘칠 수 있다.
+  v_now := greatest(p_now,
+    (select max(o.sent_at) from private.otp_challenges o
+      where o.phone = p_phone and o.sent_at <= p_now + interval '5 minutes'),
+    (select max(o.sent_at) from private.otp_challenges o
+      where p_ip_hash is not null and o.client_ip_hash = p_ip_hash and o.sent_at <= p_now + interval '5 minutes'));
+
   -- 재요청 간격(같은 번호·같은 목적, 01 9장). 거절 행(not_registered)도 센다.
   select max(o.sent_at) into v_last from private.otp_challenges o
-   where o.phone = p_phone and o.purpose = p_purpose and o.sent_at <= p_now;
-  if v_last is not null and v_last + pg_catalog.make_interval(secs => p_resend_seconds) > p_now then
-    v_wait := extract(epoch from (v_last + pg_catalog.make_interval(secs => p_resend_seconds) - p_now));
+   where o.phone = p_phone and o.purpose = p_purpose and o.sent_at <= v_now;
+  if v_last is not null and v_last + pg_catalog.make_interval(secs => p_resend_seconds) > v_now then
+    v_wait := extract(epoch from (v_last + pg_catalog.make_interval(secs => p_resend_seconds) - v_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
 
   -- 번호별 창
   select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
-   where o.phone = p_phone and o.sent_at > p_now - pg_catalog.make_interval(secs => p_phone_window_seconds)
-     and o.sent_at <= p_now;
+   where o.phone = p_phone and o.sent_at > v_now - pg_catalog.make_interval(secs => p_phone_window_seconds)
+     and o.sent_at <= v_now;
   if v_count >= p_phone_window_max then
-    v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_phone_window_seconds) - p_now));
+    v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_phone_window_seconds) - v_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
   -- 번호별 24시간 상한
   select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
-   where o.phone = p_phone and o.sent_at > p_now - v_day and o.sent_at <= p_now;
+   where o.phone = p_phone and o.sent_at > v_now - v_day and o.sent_at <= v_now;
   if v_count >= p_phone_daily_max then
-    v_wait := extract(epoch from (v_oldest + v_day - p_now));
+    v_wait := extract(epoch from (v_oldest + v_day - v_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
@@ -475,25 +491,25 @@ begin
   if p_ip_hash is not null then
     select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
      where o.client_ip_hash = p_ip_hash
-       and o.sent_at > p_now - pg_catalog.make_interval(secs => p_ip_window_seconds) and o.sent_at <= p_now;
+       and o.sent_at > v_now - pg_catalog.make_interval(secs => p_ip_window_seconds) and o.sent_at <= v_now;
     if v_count >= p_ip_window_max then
-      v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_ip_window_seconds) - p_now));
+      v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_ip_window_seconds) - v_now));
       return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
       return;
     end if;
   end if;
   -- 전체 창과 전체 24시간 상한(여러 번호·여러 IP 의 동시 요청은 번호·IP 잠금으로 묶이지 않아 경합 수만큼 넘칠 수 있다)
   select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
-   where o.sent_at > p_now - pg_catalog.make_interval(secs => p_global_window_seconds) and o.sent_at <= p_now;
+   where o.sent_at > v_now - pg_catalog.make_interval(secs => p_global_window_seconds) and o.sent_at <= v_now;
   if v_count >= p_global_window_max then
-    v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_global_window_seconds) - p_now));
+    v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_global_window_seconds) - v_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
   select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
-   where o.sent_at > p_now - v_day and o.sent_at <= p_now;
+   where o.sent_at > v_now - v_day and o.sent_at <= v_now;
   if v_count >= p_global_daily_max then
-    v_wait := extract(epoch from (v_oldest + v_day - p_now));
+    v_wait := extract(epoch from (v_oldest + v_day - v_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
@@ -502,8 +518,8 @@ begin
   if p_purpose = 'reset' then
     if not exists (select 1 from private.accounts a where a.phone = p_phone and a.kind = 'member') then
       insert into private.otp_challenges (phone, purpose, outcome, code_hash, client_ip_hash, sent_at, expires_at)
-      values (p_phone, p_purpose, 'not_registered', null, p_ip_hash, p_now,
-              p_now + pg_catalog.make_interval(secs => p_ttl_seconds));
+      values (p_phone, p_purpose, 'not_registered', null, p_ip_hash, v_now,
+              v_now + pg_catalog.make_interval(secs => p_ttl_seconds));
       return query select 'not_registered'::text, null::integer;
       return;
     end if;
@@ -514,10 +530,10 @@ begin
   end if;
 
   insert into private.otp_challenges (phone, purpose, outcome, code_hash, client_ip_hash, sent_at, expires_at)
-  values (p_phone, p_purpose, 'sent', p_code_hash, p_ip_hash, p_now,
-          p_now + pg_catalog.make_interval(secs => p_ttl_seconds));
+  values (p_phone, p_purpose, 'sent', p_code_hash, p_ip_hash, v_now,
+          v_now + pg_catalog.make_interval(secs => p_ttl_seconds));
   -- 미완료 정리 기준(04 31 last_otp_sent_at). 번호 변경의 새 번호는 계정이 없어 0건이다.
-  update private.accounts set last_otp_sent_at = p_now where phone = p_phone;
+  update private.accounts set last_otp_sent_at = v_now where phone = p_phone;
   return query select 'sent'::text, null::integer;
 end $$;
 
@@ -598,7 +614,7 @@ $$;
 --   p_attempt_id 는 1단계(auth_login_attempt_begin)의 예약이다. 그 번호의 결과 미정 예약이어야 하고, 지운다(성공은 실패로
 --   남기지 않는다). 예약이 없거나 번호가 다르면 0행이고 아무것도 바꾸지 않는다(예약은 실패로 남는다).
 --   비밀번호가 그사이 바뀌었으면 예약만 지우고 0행(로그인 실패, 틀린 비밀번호가 아니므로 실패로 세지 않는다).
---   성공하면 같은 거래에서 그 번호의 미해제 행(35)을 해제해 연속 실패 수를 0 으로 되돌린다.
+--   성공하면 같은 거래에서 그 번호의 미해제 확정 실패(35)를 해제해 연속 실패 수를 0 으로 되돌린다.
 create function private.auth_open_password_session(
     p_attempt_id uuid, p_account_id uuid, p_password_changed_at timestamptz, p_refresh_hash bytea,
     p_now timestamptz, p_session_ttl_seconds integer)
@@ -608,6 +624,7 @@ declare
   v_phone text;
   v_same boolean;
   v_deleted integer;
+  v_now timestamptz;
 begin
   if p_attempt_id is null or p_account_id is null or p_password_changed_at is null or p_now is null then
     raise exception 'auth_open_password_session: 인자 오류' using errcode = 'GA002';
@@ -625,11 +642,37 @@ begin
   if v_deleted = 0 or not v_same then
     return;
   end if;
-  update private.password_failures f set cleared_at = p_now
-   where f.kind = 'login' and f.phone = v_phone and f.cleared_at is null and f.failed_at <= p_now;
+  -- 해제는 확정된 실패(failed)만 한다. 동시에 들어와 아직 비교 중인 다른 예약(pending)은 남겨 결과대로 센다
+  -- (성공 뒤에도 잠금 시간 안의 틀린 비교가 5건을 넘지 않게). 해제 시각은 해제할 행의 최대 시각까지 올린다(머리말).
+  v_now := greatest(p_now, (select max(f.failed_at) from private.password_failures f
+                             where f.kind = 'login' and f.phone = v_phone and f.cleared_at is null
+                               and f.status = 'failed' and f.failed_at <= p_now + interval '5 minutes'));
+  update private.password_failures f set cleared_at = v_now
+   where f.kind = 'login' and f.phone = v_phone and f.cleared_at is null and f.status = 'failed'
+     and f.failed_at <= v_now;
   return query select o.session_id, o.session_expires_at
     from private.auth_open_session(p_account_id, null, true, p_refresh_hash, p_now, p_session_ttl_seconds) o;
 end $$;
+
+-- 내부: 비밀번호 실패 제한의 판정 시각(머리말 "제한 판정 시각"). greatest(p_now, 대상(login 은 번호의 미해제 행과
+--   IP 의 행, password_check 는 세션의 행) 가운데 p_now + 5분 이하인 행의 최대 failed_at). 1단계는 키 잠금을 잡은 뒤
+--   부르므로 키별 행 시각이 단조 증가한다. 2단계(fail)는 잠금 없이 응답(failed/locked)만 정하는 데 쓴다.
+create function private.auth_failure_now(
+    p_kind text, p_phone text, p_session_id uuid, p_ip_hash bytea, p_now timestamptz)
+  returns timestamptz
+  language sql stable security invoker set search_path = '' as $$
+  select greatest(p_now,
+    (select max(f.failed_at) from private.password_failures f
+      where p_kind = 'login' and p_phone is not null and f.kind = 'login' and f.phone = p_phone
+        and f.cleared_at is null and f.failed_at <= p_now + interval '5 minutes'),
+    (select max(f.failed_at) from private.password_failures f
+      where p_kind = 'login' and p_ip_hash is not null and f.kind = 'login' and f.client_ip_hash = p_ip_hash
+        and f.failed_at <= p_now + interval '5 minutes'),
+    (select max(f.failed_at) from private.password_failures f
+      where p_kind = 'password_check' and p_session_id is not null and f.kind = 'password_check'
+        and f.session_id = p_session_id and f.failed_at <= p_now + interval '5 minutes'))
+$$;
+revoke all on function private.auth_failure_now(text, text, uuid, bytea, timestamptz) from public;
 
 -- 내부: 비밀번호 실패 잠금 판정(35, 사용자 결정 2026-12-20). 잠겼으면 다시 시도할 수 있기까지 남은 초, 아니면 NULL.
 --   35 의 행은 확정된 실패와 결과 미정 예약뿐이므로(맞은 예약은 지운다) 둘 다 실패로 센다.
@@ -646,23 +689,25 @@ declare
   v_last timestamptz;
   v_oldest timestamptz;
   v_retry integer;
+  v_now timestamptz;
 begin
+  v_now := private.auth_failure_now(p_kind, p_phone, p_session_id, p_ip_hash, p_now);
   if p_phone is not null or p_session_id is not null then
     select count(*), max(f.failed_at) into v_count, v_last from private.password_failures f
-     where f.kind = p_kind and f.cleared_at is null and f.failed_at <= p_now
+     where f.kind = p_kind and f.cleared_at is null and f.failed_at <= v_now
        and ((p_kind = 'login' and f.phone = p_phone) or (p_kind = 'password_check' and f.session_id = p_session_id));
-    if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) > p_now then
+    if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) > v_now then
       v_retry := greatest(1, pg_catalog.ceil(extract(epoch from (
-                   v_last + pg_catalog.make_interval(secs => p_lock_seconds) - p_now))))::integer;
+                   v_last + pg_catalog.make_interval(secs => p_lock_seconds) - v_now))))::integer;
     end if;
   end if;
   if p_kind = 'login' and p_ip_hash is not null then
     select count(*), min(f.failed_at) into v_count, v_oldest from private.password_failures f
      where f.kind = 'login' and f.client_ip_hash = p_ip_hash
-       and f.failed_at > p_now - pg_catalog.make_interval(secs => p_ip_window_seconds) and f.failed_at <= p_now;
+       and f.failed_at > v_now - pg_catalog.make_interval(secs => p_ip_window_seconds) and f.failed_at <= v_now;
     if v_count >= p_ip_window_max then
       v_retry := greatest(coalesce(v_retry, 1), pg_catalog.ceil(extract(epoch from (
-                   v_oldest + pg_catalog.make_interval(secs => p_ip_window_seconds) - p_now)))::integer);
+                   v_oldest + pg_catalog.make_interval(secs => p_ip_window_seconds) - v_now)))::integer);
     end if;
   end if;
   return v_retry;
@@ -687,6 +732,7 @@ declare
   v_last timestamptz;
   v_retry integer;
   v_id uuid;
+  v_now timestamptz;
 begin
   if (p_phone is not null and p_phone !~ '^8210[0-9]{8}$')
      or (p_ip_hash is not null and pg_catalog.octet_length(p_ip_hash) <> 32) or p_now is null
@@ -701,22 +747,24 @@ begin
   if p_ip_hash is not null then
     perform pg_catalog.pg_advisory_xact_lock(private.lock_namespace('login_ip'), private.hash_lock_key(p_ip_hash));
   end if;
+  -- 판정·예약 시각은 잠금을 잡은 뒤의 판정 시각(머리말)이다. 먼저 예약된 행보다 이르지 않다.
+  v_now := private.auth_failure_now('login', p_phone, null, p_ip_hash, p_now);
   if p_phone is not null then
     select count(*), max(f.failed_at) into v_count, v_last from private.password_failures f
-     where f.kind = 'login' and f.phone = p_phone and f.cleared_at is null and f.failed_at <= p_now;
-    if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) <= p_now then
-      update private.password_failures f set cleared_at = p_now
-       where f.kind = 'login' and f.phone = p_phone and f.cleared_at is null and f.failed_at <= p_now;
+     where f.kind = 'login' and f.phone = p_phone and f.cleared_at is null and f.failed_at <= v_now;
+    if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) <= v_now then
+      update private.password_failures f set cleared_at = v_now
+       where f.kind = 'login' and f.phone = p_phone and f.cleared_at is null and f.failed_at <= v_now;
     end if;
   end if;
-  v_retry := private.auth_failure_lock('login', p_phone, null, p_ip_hash, p_now, p_max_failures, p_lock_seconds,
+  v_retry := private.auth_failure_lock('login', p_phone, null, p_ip_hash, v_now, p_max_failures, p_lock_seconds,
                                        p_ip_window_seconds, p_ip_window_max);
   if v_retry is not null then
     return query select 'locked'::text, v_retry, null::uuid;
     return;
   end if;
   insert into private.password_failures (kind, phone, session_id, client_ip_hash, failed_at)
-  values ('login', p_phone, null, p_ip_hash, p_now)
+  values ('login', p_phone, null, p_ip_hash, v_now)
   returning id into v_id;
   return query select 'ok'::text, null::integer, v_id;
 end $$;
@@ -827,7 +875,7 @@ end $$;
 -- password-check 3단계(성공 확정): 같은 세션의 password_verified_at 만 기록한다(사용자 결정 2026-12-20).
 --   p_attempt_id 는 1단계(auth_password_check_begin)의 이 세션 예약이어야 하고, 지운다(성공은 실패로 남기지 않는다).
 --   예약이 없으면 NULL 이고 아무것도 바꾸지 않는다. 비밀번호가 확인 시점과 달라졌으면 예약만 지우고 NULL(기록 안 함).
---   기록한 시각을 돌려준다. 같은 거래에서 이 세션의 미해제 행(35)을 해제한다.
+--   기록한 시각을 돌려준다. 같은 거래에서 이 세션의 미해제 확정 실패(35)를 해제한다(비교 중인 다른 예약은 남긴다).
 create function private.auth_mark_password_verified(
     p_attempt_id uuid, p_expected_changed_at timestamptz, p_now timestamptz)
   returns timestamptz
@@ -835,6 +883,7 @@ create function private.auth_mark_password_verified(
 declare
   s private.auth_sessions;
   v_deleted integer;
+  v_now timestamptz;
 begin
   if p_attempt_id is null or p_expected_changed_at is null or p_now is null then
     raise exception 'auth_mark_password_verified: 인자 오류' using errcode = 'GA002';
@@ -851,8 +900,13 @@ begin
     return null;
   end if;
   update private.auth_sessions set password_verified_at = p_now where id = s.id;
-  update private.password_failures f set cleared_at = p_now
-   where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.failed_at <= p_now;
+  -- A3 성공과 같이 확정된 실패만 해제하고, 해제 시각은 해제할 행의 최대 시각까지 올린다(머리말).
+  v_now := greatest(p_now, (select max(f.failed_at) from private.password_failures f
+                             where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null
+                               and f.status = 'failed' and f.failed_at <= p_now + interval '5 minutes'));
+  update private.password_failures f set cleared_at = v_now
+   where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.status = 'failed'
+     and f.failed_at <= v_now;
   return p_now;
 end $$;
 
@@ -870,24 +924,27 @@ declare
   v_last timestamptz;
   v_retry integer;
   v_id uuid;
+  v_now timestamptz;
 begin
   if p_now is null or p_max_failures is null or p_max_failures <= 0 or p_lock_seconds is null or p_lock_seconds <= 0 then
     raise exception 'auth_password_check_begin: 인자 오류' using errcode = 'GA002';
   end if;
   s := private.auth_actor_session(p_now, 'member_app', true);
+  -- 세션 행 잠금 뒤의 판정 시각(머리말)으로 판정·해제·예약한다.
+  v_now := private.auth_failure_now('password_check', null, s.id, null, p_now);
   select count(*), max(f.failed_at) into v_count, v_last from private.password_failures f
-   where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.failed_at <= p_now;
-  if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) <= p_now then
-    update private.password_failures f set cleared_at = p_now
-     where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.failed_at <= p_now;
+   where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.failed_at <= v_now;
+  if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) <= v_now then
+    update private.password_failures f set cleared_at = v_now
+     where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.failed_at <= v_now;
   end if;
-  v_retry := private.auth_failure_lock('password_check', null, s.id, null, p_now, p_max_failures, p_lock_seconds, 1, 1);
+  v_retry := private.auth_failure_lock('password_check', null, s.id, null, v_now, p_max_failures, p_lock_seconds, 1, 1);
   if v_retry is not null then
     return query select 'locked'::text, v_retry, null::uuid;
     return;
   end if;
   insert into private.password_failures (kind, phone, session_id, client_ip_hash, failed_at)
-  values ('password_check', null, s.id, null, p_now)
+  values ('password_check', null, s.id, null, v_now)
   returning id into v_id;
   return query select 'ok'::text, null::integer, v_id;
 end $$;
@@ -977,8 +1034,8 @@ begin
   delete from private.auth_sessions where id = s.id;
 end $$;
 
--- 내부 함수 세 개(auth_actor_session·auth_open_session·auth_failure_lock)는 PUBLIC 회수만(gym_auth 함수 안에서 소유자
--- 권한으로 호출). 진입 함수 14개는 gym_app 에만 EXECUTE.
+-- 내부 함수 네 개(auth_actor_session·auth_open_session·auth_failure_now·auth_failure_lock)는 PUBLIC 회수만
+-- (gym_auth 함수 안에서 소유자 권한으로 호출). 진입 함수 14개는 gym_app 에만 EXECUTE.
 revoke all on function
   private.auth_issue_otp(text, text, bytea, bytea, timestamptz, integer, integer, integer, integer, integer, integer,
                          integer, integer, integer, integer),

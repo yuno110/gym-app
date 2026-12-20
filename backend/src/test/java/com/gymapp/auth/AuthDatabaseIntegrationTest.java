@@ -13,6 +13,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -23,6 +27,8 @@ import com.gymapp.common.api.ErrorCode;
 import com.gymapp.common.db.ActorTransactions;
 import com.gymapp.common.db.DbActor;
 import com.gymapp.common.db.SqlStateErrorTranslator;
+
+import tools.jackson.databind.JsonNode;
 
 /**
  * V2 의 DB 경계 시험: 주체 전달(거래 한정), gym_app 의 최소 권한(N13 일부), FORCE RLS, 함수 속성,
@@ -148,16 +154,17 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					       || bool_and(has_function_privilege('gym_app', p.oid, 'EXECUTE'))
 					       || bool_and(not has_function_privilege('gym_signup', p.oid, 'EXECUTE'))
 					from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname like 'auth\\_%'
-					  and p.proname not in ('auth_actor_session', 'auth_open_session', 'auth_failure_lock')"""))
+					  and p.proname not in ('auth_actor_session', 'auth_open_session', 'auth_failure_now', 'auth_failure_lock')"""))
 				.isEqualTo("14:truetruetruetruetrue");
-			// 내부 함수 세 개는 invoker, gym_app EXECUTE 없음
+			// 내부 함수 네 개는 invoker, gym_app EXECUTE 없음
 			assertThat(queryString(c, """
 					select string_agg(p.proname || ':' || p.prosecdef || has_function_privilege('gym_app', p.oid, 'EXECUTE'),
 					                  ',' order by p.proname)
 					from pg_proc p where p.pronamespace = 'private'::regnamespace
-					  and p.proname in ('auth_actor_session', 'auth_failure_lock', 'auth_open_session', 'request_actor')"""))
-				.isEqualTo("auth_actor_session:falsefalse,auth_failure_lock:falsefalse,auth_open_session:falsefalse,"
-						+ "request_actor:falsefalse");
+					  and p.proname in ('auth_actor_session', 'auth_failure_lock', 'auth_failure_now', 'auth_open_session',
+					                    'request_actor')"""))
+				.isEqualTo("auth_actor_session:falsefalse,auth_failure_lock:falsefalse,auth_failure_now:falsefalse,"
+						+ "auth_open_session:falsefalse,request_actor:falsefalse");
 			assertThat(queryString(c, """
 					select count(*) from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
 					where p.pronamespace = 'private'::regnamespace and a.grantee = 0"""))
@@ -265,6 +272,186 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 				"select * from private.auth_login_attempt_fail(?, now(), 5, 900, 3600, 20)")) {
 			ps.setObject(1, UUID.randomUUID());
 			assertThat(sqlState(ps::executeQuery)).isEqualTo("GA002");
+		}
+	}
+
+	// ---------------------------------------------------------------- 어긋난 판정 시각(재검증 지적 2026-12-20)
+	// Spring 은 DB 잠금 전에 시각을 정하므로 늦게 잠금을 얻은 요청의 시각이 먼저 기록된 행보다 이를 수 있다.
+	// 줄어드는 시각과 뒤섞인 시각으로 함수를 직접 차례로 불러 그 상황을 결정적으로 만들고, 키별 상한을 넘지 않는지 본다.
+
+	/** 기준 시각에서 0~(n-1) ms 를 뺀 시각 n 개. shuffled 면 순서를 섞는다(고정 시드). */
+	private static List<Instant> skewedTimes(Instant base, int n, boolean shuffled) {
+		List<Instant> times = new ArrayList<>();
+		for (int i = 0; i < n; i++) {
+			times.add(base.minusMillis(i));
+		}
+		if (shuffled) {
+			Collections.shuffle(times, new Random(20261220L + n));
+		}
+		return times;
+	}
+
+	private static Instant farFuture(int days) {
+		return Instant.now().plus(Duration.ofDays(days)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+	}
+
+	@Test
+	void loginReservationsWithEarlierTimesStillStopAtFivePerPhone() throws Exception {
+		for (boolean shuffled : new boolean[] { false, true }) {
+			Instant base = farFuture(shuffled ? 5100 : 5200);
+			String phone = normalized(newPhone());
+			int ok = 0;
+			try (Connection c = appConnection()) {
+				for (Instant t : skewedTimes(base, 15, shuffled)) {
+					ok += "ok".equals(beginLogin(c, phone, randomBytes(), t)) ? 1 : 0;
+				}
+			}
+			assertThat(ok).as("shuffled=" + shuffled).isEqualTo(5);
+			try (Connection d = deployConnection(); PreparedStatement ps = d.prepareStatement(
+					"select count(*) || ',' || bool_and(failed_at <= ?) from private.password_failures where phone = ?")) {
+				// 예약 시각은 판정 시각(기존 행의 최대 시각 이상)이라 기준 시각을 넘지 않는다
+				ps.setObject(1, OffsetDateTime.ofInstant(base, ZoneOffset.UTC));
+				ps.setString(2, phone);
+				try (ResultSet rs = ps.executeQuery()) {
+					rs.next();
+					assertThat(rs.getString(1)).isEqualTo("5,true");
+				}
+			}
+			// 잠금 시간이 지나면 다시 1 부터 센다(해제 시각이 예약 시각보다 이르지 않다)
+			try (Connection c = appConnection()) {
+				assertThat(beginLogin(c, phone, randomBytes(), base.plusSeconds(900))).isEqualTo("ok");
+			}
+		}
+	}
+
+	@Test
+	void loginReservationsWithEarlierTimesStillStopAtTheIpLimit() throws Exception {
+		for (boolean shuffled : new boolean[] { false, true }) {
+			Instant base = farFuture(shuffled ? 5300 : 5400);
+			byte[] ip = randomBytes();
+			int ok = 0;
+			try (Connection c = appConnection()) {
+				for (Instant t : skewedTimes(base, 30, shuffled)) {
+					ok += "ok".equals(beginLogin(c, normalized(newPhone()), ip, t, 20)) ? 1 : 0;
+				}
+			}
+			assertThat(ok).as("shuffled=" + shuffled).isEqualTo(20);
+		}
+	}
+
+	@Test
+	void passwordCheckReservationsWithEarlierTimesStillStopAtFivePerSession() throws Exception {
+		for (boolean shuffled : new boolean[] { false, true }) {
+			String phone = newPhone();
+			registerWithPassword(phone, "Abcdef1!");
+			JsonNode session = login(phone, "Abcdef1!").data();
+			UUID account = UUID.fromString(session.path("authUserId").asString());
+			UUID sessionId = UUID.fromString(session.path("sessionId").asString());
+			Instant base = this.clock.instant();
+			int ok = 0;
+			try (Connection c = appConnection()) {
+				c.setAutoCommit(false);
+				for (Instant t : skewedTimes(base, 12, shuffled)) {
+					try (Statement s = c.createStatement()) {
+						s.execute("select set_config('gym.actor_account_id', '" + account + "', true), "
+								+ "set_config('gym.actor_session_id', '" + sessionId + "', true)");
+					}
+					try (PreparedStatement ps = c.prepareStatement(
+							"select result from private.auth_password_check_begin(?, 5, 900)")) {
+						ps.setObject(1, OffsetDateTime.ofInstant(t, ZoneOffset.UTC));
+						try (ResultSet rs = ps.executeQuery()) {
+							rs.next();
+							ok += "ok".equals(rs.getString(1)) ? 1 : 0;
+						}
+					}
+					c.commit();
+				}
+			}
+			assertThat(ok).as("shuffled=" + shuffled).isEqualTo(5);
+		}
+	}
+
+	@Test
+	void otpSendsWithEarlierTimesStillStayWithinIpPhoneAndResendLimits() throws Exception {
+		for (boolean shuffled : new boolean[] { false, true }) {
+			int region = shuffled ? 0 : 1;
+			// IP별 창 상한 4: 서로 다른 번호 30개, 같은 IP
+			Instant ipBase = farFuture(6000 + region);
+			byte[] ip = randomBytes();
+			int sent = 0;
+			try (Connection c = appConnection()) {
+				for (Instant t : skewedTimes(ipBase, 30, shuffled)) {
+					sent += "sent".equals(issueWith(c, newPhone(), ip, t, 0, 1000, 4, 1000)) ? 1 : 0;
+				}
+			}
+			assertThat(sent).as("ip shuffled=" + shuffled).isEqualTo(4);
+
+			// 번호별 1시간 창 상한 3(재요청 간격 0)
+			Instant phoneBase = farFuture(6010 + region);
+			String phone = newPhone();
+			sent = 0;
+			try (Connection c = appConnection()) {
+				for (Instant t : skewedTimes(phoneBase, 10, shuffled)) {
+					sent += "sent".equals(issueWith(c, phone, null, t, 0, 3, 1000, 1000)) ? 1 : 0;
+				}
+			}
+			assertThat(sent).as("phone window shuffled=" + shuffled).isEqualTo(3);
+
+			// 번호별 24시간 상한 2(재요청 간격 0, 1시간 창은 넉넉히)
+			Instant dailyBase = farFuture(6020 + region);
+			String daily = newPhone();
+			sent = 0;
+			try (Connection c = appConnection()) {
+				for (Instant t : skewedTimes(dailyBase, 10, shuffled)) {
+					sent += "sent".equals(issueWith(c, daily, null, t, 0, 1000, 1000, 2)) ? 1 : 0;
+				}
+			}
+			assertThat(sent).as("phone daily shuffled=" + shuffled).isEqualTo(2);
+
+			// 재요청 간격 60초: 같은 번호·같은 목적은 1건만
+			Instant resendBase = farFuture(6030 + region);
+			String resend = newPhone();
+			sent = 0;
+			try (Connection c = appConnection()) {
+				for (Instant t : skewedTimes(resendBase, 10, shuffled)) {
+					sent += "sent".equals(issueWith(c, resend, null, t, 60, 1000, 1000, 1000)) ? 1 : 0;
+				}
+			}
+			assertThat(sent).as("resend shuffled=" + shuffled).isEqualTo(1);
+		}
+	}
+
+	/** 발송(sign_in, 만료 180초). 전체 창·전체 24시간은 넉넉히 둔다. */
+	private String issueWith(Connection c, String phone, byte[] ip, Instant now, int resendSeconds, int phoneWindowMax,
+			int ipMax, int phoneDailyMax) throws SQLException {
+		try (PreparedStatement ps = c.prepareStatement("select result from private.auth_issue_otp("
+				+ "?, 'sign_in', ?, ?, ?, 180, ?, 3600, ?, 3600, ?, 60, 100000, ?, 100000)")) {
+			ps.setString(1, normalized(phone));
+			ps.setBytes(2, randomBytes());
+			ps.setBytes(3, ip);
+			ps.setObject(4, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+			ps.setInt(5, resendSeconds);
+			ps.setInt(6, phoneWindowMax);
+			ps.setInt(7, ipMax);
+			ps.setInt(8, phoneDailyMax);
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getString(1);
+			}
+		}
+	}
+
+	private static String beginLogin(Connection c, String phone, byte[] ip, Instant now, int ipMax) throws SQLException {
+		try (PreparedStatement ps = c.prepareStatement(
+				"select result from private.auth_login_attempt_begin(?, ?, ?, 5, 900, 3600, ?)")) {
+			ps.setString(1, phone);
+			ps.setBytes(2, ip);
+			ps.setObject(3, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+			ps.setInt(4, ipMax);
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getString(1);
+			}
 		}
 	}
 
