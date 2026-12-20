@@ -119,6 +119,55 @@
 
 **보완 (a)의 1분 기준.** 비교 중일 수 있는 동시 요청의 pending은 남겨야 하므로 해제 대상은 "판정 시각보다 1분 넘게 이른 pending"이다(연결 대기 30초·`lock_timeout` 2초·비밀번호 비교 시간보다 넉넉한 값, 함수에 고정).
 
+## V4 `V4__centers_join_requests.sql` (업무 기준선 1부, 2026-12-20)
+
+옛 파일: `20261217110737_journey4_centers_admin.sql`(이하 J4), `20261218060000_journey8_application_approval.sql`(이하 J8), J6(`core.notify`), `20261217192503_journey7_command_recovery.sql`(이하 J7). V1~V3는 `main`에 병합되어 고치지 않고, V3 함수의 보완은 같은 서명의 CREATE OR REPLACE로 V4에 둔다(소유자·EXECUTE 유지). 이번 범위는 예약(수업·예약·취소·대기)을 뺀, 예약이 의존하는 센터·관리 권한·신청·연결이다. 수강권(14~16·19)·수업(12·13)·예약(17·18)·공지(20)·알림 설정·발송(22·24)은 다음 V 파일이다.
+
+| 객체·문장 | 옛 위치 | 새 위치(V4 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정 확인 | F0 32-37 | 39-49 | 고침 | V1과 같은 규칙 |
+| 새 역할 14개 생성·속성 확인 | J4·J8의 역할(`gym_command_exec` 등), 없음 | 51-82 | 고침·새로 만듦 | 소유자는 동작별로 나눔(`gym_actor_check`·`gym_member_read`·`gym_admin_read`·`gym_link_read`·`gym_order_read`·`gym_notify`·`gym_center_order`·`gym_center_provision`·`gym_admin_grant`, 실행 통로 세 역할), 운영 실행 역할 `gym_op_center`·`gym_op_admin`. 모두 NOLOGIN·NOINHERIT·NOBYPASSRLS |
+| SET 켜기·전역 PUBLIC EXECUTE 기본값 회수 | F0 62-74 | 84-105 | 고침 | 대상 16개 소유자(V3 세 소유자 포함), 운영 실행 역할은 SET FALSE로만 |
+| 05 `app.centers` | J4 86-101 | 113-127 | 고침 | 이름 공백 금지·중복 허용. 운영 O2만 쓴다 |
+| 04 `app.center_admins` | J4 103-123 | 129-148 | 고침 | `auth_user_id` → 31 FK(RESTRICT, 옛 auth.users 대신). 유효 권한 (C,U) 부분 유일 |
+| 11 `app.center_settings` | J4 125-145 | 150-168 | 옮김 | remind ≥ 1, 나머지 ≥ 0, open > book |
+| 06 `app.join_requests` | J4 196-227 | 170-200 | 옮김 | 회원 FK SET NULL, 결정 관리자 (C,A) → 04, pending·표시 중 거절 부분 유일 |
+| 07 `app.center_consents` | J4 229-242 | 202-214 | 옮김 | 신청 삭제와 연쇄 삭제, subject_id는 사본 |
+| 08 `app.center_members` | J4 244-273 | 216-243 | 옮김 | 상태별 CHECK(active·disconnected·withdrawn) |
+| 09 `app.member_snapshots` | J8 47-61 | 245-269 | 옮김 | 번호 형식·이름 공백 금지는 01과 같게 |
+| 10 `app.membership_links` | J8 62-79 | 271-296 | 옮김 | new일 때만 사본 없음 |
+| 21 `app.notifications` | J4 275-329 | 298-348 | 고침 | 열·종류별 CHECK 전부, 13·14·20 FK는 다음 단계(연결 지점). 01 연쇄 삭제 |
+| 26 `private.pending_commands` | J7 163 | 350-371 | 고침 | 옛 vxid·실행기 열 없이 04 26의 열. 같은 거래 안에서만 존재 |
+| 표 PUBLIC 회수·ENABLE·FORCE RLS | J4 331-377 | 373-400 | 고침 | `anon, authenticated` 대신 PUBLIC 회수 |
+| `private.command_arguments` | J8 196-218 `*_input` | 402-470 | 고침 | 동작별 허용 키 정확 일치·UUID 정규화(GA002). 해시 입력이 같은 의미면 같은 바이트 |
+| `core.link_review` | J8 158-194 | 472-516 | 고침 | 정책 함수 대신 호출자 열 권한·정책(INVOKER). profile_version은 X3와 같은 식 |
+| 도우미·스키마 USAGE·EXECUTE | J4 493-538(정책 함수) | 518-530 | 고침 | 정책 함수 대신 `request_actor()` 하위 질의, 쓰는 소유자에게만 |
+| 소유자별 열 권한·정책 | J4 331-377, 493-538, J8 98-156 | 532-844 | 고침 | 주체 조건은 `request_actor()`, 실행 경로는 같은 거래의 26 행(센터·주체·인자). UPDATE의 새 행도 SELECT 정책을 통과해야 해 25 참조 비우기·탈퇴 withdrawn 행을 연다(아래 메모) |
+| private·core CREATE 임시 부여·회수 | F0 372 | 846-849, 1917-1922 | 고침 | 대상 소유자 14개 |
+| `private.check_actor` | J4 407-488 | 853-926 | 고침 | 세션 미러 대신 32(S·U·만료·대상: 회원·등록은 member_app, 관리자는 admin_web, 다르면 GA001). 관리자 전용 GA004, 미가입 GA008, 등록 없음·권한 없음 GA004, C 누락 GA002 |
+| O2 `provision_center`·`edit_center` | J4 711-781 | 928-1005 | 고침 | 봉투 대신 GA002·GA005, 실행 역할 `gym_op_center` |
+| O3 `grant_admin`·`revoke_admin` | J4 797-878 | 1007-1084 | 고침 | 관리 표시 미러 확인 대신 31.kind=admin, 순서 U 잠금 → 31·01 검사 → 05 잠금 → 04. 실행 역할 `gym_op_admin` |
+| 05 `search_centers`·09 `list_my_centers` | J4 586-661 | 1086-1163 | 고침 | `*_from_session` 봉투 대신 jsonb 값과 GA 코드. 정렬 name COLLATE "C"·C |
+| X3 `list_join_requests` | J4 672-700 | 1165-1195 | 고침 | profile_version을 같은 문장에서 계산 |
+| 35 `list_link_candidates`·X4 `get_approved_link` | J8 303-332 | 1197-1242 | 고침 | 대기 중이 아니거나 이력이 없으면 GA004 |
+| `private.max_active_order` | J8 89-92 | 1244-1256 | 옮김 | 소유 `gym_order_read`, EXECUTE `gym_command_exec`만 |
+| `core.notify` | J6 869-1032 | 1258-1302 | 고침 | 이번에는 registration만(승인·거절 문구는 J6 그대로). 24 발송 대기는 다음 단계 |
+| 10 `reorder_centers` | 없음 | 1304-1363 | 새로 만듦 | 직접 변경: 요청 키 → 01 잠금 → active 전체 순열 검사(GA005) → 순서 → 25 |
+| 업무 함수 `core.request_join`·`remove_own_join`·`erase_join`·`lock_pending_join`·`approve_join`·`reject_join` | J8 220-286, 없음 | 1365-1562 | 고침·새로 만듦 | 취소·거절 카드 삭제·거절은 옛 파일에 없어 새로 만듦. 회원 01 → 센터 05 잠금 뒤 재검사. erase_join은 25의 같은 J 참조를 비운 뒤 06 삭제(07 연쇄) |
+| `private.run_command` | J7(실행기) | 1564-1621 | 고침 | handoff 대조·비움 → 26 → 주체 재검사 → 요청 키 → 결과 대조 → 업무 → 25 → 26 삭제. PENDING·X7 없음 |
+| `private.accept_command` | J7 accept | 1623-1657 | 고침 | 회원·관리자 동작별 필요 주체 검사와 26 추가만 |
+| `private.call_command` | 없음 | 1659-1678 | 새로 만듦 | 조합 함수(표 권한 없음). 일시 실패는 저장점 없이 오류로 롤백 |
+| `private.signup_status`·`complete_signup` | V3 489-593 | 1683-1777 | 고침 | 04 매핑(회수 포함) 있으면 GA004. 순서 잠금 → 재조회 → 검사 → 삽입은 V3 그대로 |
+| `private.request_withdrawal` | V3 644-684 | 1779-1828 | 고침 | 01 잠금 뒤 본인 08·06의 C를 UUID 순으로 잠그고 active 08에 09(withdrawal), 08 전부 withdrawn·회원·순서 NULL, pending 06 삭제 |
+| `private.register_device` | V3 686-766 | 1830-1915 | 고침 | 이월 (b) 01 잠금 뒤 주체 32 FOR KEY SHARE를 23보다 먼저, (c) 01 잠금에서 회원이 없으면 세션부터 다시 봐 GA001 |
+| SET 끄기 | F0 441-442 | 1924-1931 | 고침 | 대상 16개 역할 |
+
+**문서와 다르게 정한 것(V2·V3 규약을 따름).** 판정 시각 t는 문서의 첫 동작 clock_timestamp() 대신 Spring 주입 시각이다(운영 O2·O3만 clock_timestamp()). 최종 거절은 25에 남기지 않고 롤백한다. call_command의 일시 실패는 저장점 대신 오류 전파와 Spring의 TEMPORARILY_UNAVAILABLE 변환으로 같은 효과(26 포함 0건)를 낸다. 진입은 api 스키마 없이 `private.*`를 `gym_app`이 직접 부른다.
+
+**UPDATE 새 행과 SELECT 정책.** PostgreSQL은 WHERE가 열을 읽는 UPDATE의 새 행도 그 역할의 SELECT 정책을 통과해야 한다. 그래서 신청 삭제 때 25의 `result_ref`를 NULL로 바꾸는 실행 역할 정책은 주체 본인의 결과와 참조가 빈 `reject_join` 결과를 보이게 하고, 탈퇴 역할의 08 정책은 회원 없는 withdrawn 행(판정 열만)을 보이게 한다.
+
+**이월 (b)의 교착 경로.** V3 register_device는 23 행을 FOR UPDATE로 잡은 뒤 새 23 삽입의 FK 검사로 32 KEY SHARE를 기다렸다. 같은 세션을 지우는 거래(갱신 토큰 재사용·A4의 다른 세션 종료)는 32 행을 먼저 잡고 연쇄 삭제로 같은 23 행을 기다리므로 순환 대기(40P01)가 생길 수 있었다. V4는 01 잠금 직후 32를 FOR KEY SHARE로 먼저 잡아 모든 경로를 32 → 23 순서로 맞췄다(로그아웃은 원래 01 → 32 순서).
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록 외)와 `20261217072838_journey2_member_row_policies.sql`, `20261217110737_journey4_centers_admin.sql`부터 `20261218091417_b1_calendar_roster.sql`까지의 센터·신청·이용권·수업·예약·실행 통로·알림, J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V4 이후로 옮기고 이 표에 행을 더한다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 해제(11·12·38)·X5·설정 변경(39)과 `20261217110737_journey4_centers_admin.sql`부터 `20261218091417_b1_calendar_roster.sql`까지의 이용권·수업·예약·시스템 실행 통로·알림 설정·발송, J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V5 이후로 옮기고 이 표에 행을 더한다.
