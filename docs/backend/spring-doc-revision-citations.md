@@ -23,13 +23,14 @@
 **대응 방법**
 
 - 옛 줄은 51030d8(개정 전 main) 기준이다. 실행 기록처럼 그보다 앞선 판을 보고 쓴 인용은 51030d8에서 이미 어긋났을 수 있다. 그 경우도 51030d8 줄 번호로 대응을 적었다.
-- 새 위치는 개정 뒤 파일(이 표를 마지막으로 고친 커밋의 대상 문서 내용. 9c1837f까지의 개정에 01의 토큰 저장 표시 한 줄을 더한 최종본) 기준이다. 두 판을 줄 단위 비교(Python difflib)로 맞췄다.
+- 새 위치는 개정 뒤 파일(이 표를 마지막으로 고친 커밋의 대상 문서 내용. 9c1837f까지의 개정에 01의 토큰 저장 표시 한 줄, 04 세션 표 처리·08 증거 열·roadmap 9단계 표기 각 한 줄의 수정을 더한 최종본) 기준이다. 두 판을 줄 단위 비교(Python difflib)로 맞췄다.
   - "내용 같음, 줄만 이동": 같은 줄이 번호만 바뀌었다.
   - "개정됨 → 새 N": 바뀐 구간에서 가장 비슷한 새 줄(유사도 0.6 이상)이다. "바뀐 구간 전체, 비슷한 줄 없음"이면 비슷한 줄이 없어 바뀐 구간 전체를 적었다.
   - 범위 인용의 괄호(같음·개정·삭제)는 범위 안 줄들의 상태다.
   - "삭제됨": 대응하는 줄이 없다. 괄호의 번호는 그 자리 뒤에 오는 새 줄이다.
   - 기계 대응이므로 의미가 옮겨진 곳은 해당 절을 직접 확인한다.
 - 대응이 그대로인 인용(같은 줄 번호에 같은 내용)은 싣지 않았다.
+- 빈 줄을 가리킨 인용은 새 판의 같은 줄 번호도 빈 줄이어도 내용으로 대응을 판정할 수 없으므로, 줄 비교가 맞춘 빈 줄로 이동한 것으로 대응해 실었다(01:479 2건, local-setup:139 3건).
 - 줄 번호 링크 `08-backend.md#L31`(`docs/backend/evidence/2026-12-18-g1-order.md:5`)은 옛 31행 "첫 신청 전 순서 실험" 문단을 가리킨다. 그 문단은 새 08의 "순서 시험" 문단으로 바뀌었다(아래 08 표의 31행 참고).
 
 바뀐 인용은 3339건(옛 대상 줄 기준 773행)이다.
@@ -775,7 +776,7 @@
 | 11 | 개정됨 → 새 9-30 (바뀐 구간 전체, 비슷한 줄 없음) | backend/spring-migration-decision.md:45, backend/spring-migration-impact.md:380 |
 | 12 | 개정됨 → 새 30 | backend/evidence/2026-12-17-journey-2.md:38, backend/evidence/2026-12-17-journey-2.md:39 |
 | 18-29 | 개정됨 → 새 36-47 (같음·개정) | backend/spring-migration-impact.md:134 |
-| 20 | 개정됨 → 새 38 | backend/spring-migration-impact.md:134 |
+| 20 | 개정됨 → 새 38-40 (바뀐 구간 전체, 비슷한 줄 없음) | backend/spring-migration-impact.md:134 |
 | 20-23 | 개정됨 → 새 38-41 (같음·개정) | backend/evidence/2026-12-17-first-migration.md:35 |
 | 21 | 개정됨 → 새 39 | backend/evidence/2026-12-17-journey-2.md:25, backend/evidence/2026-12-17-journey-2.md:26, backend/evidence/2026-12-17-journey-2.md:27, backend/evidence/2026-12-17-journey-2.md:35, backend/evidence/2026-12-17-journey-2.md:36, backend/evidence/2026-12-17-journey-2.md:37, backend/evidence/2026-12-17-journey-2.md:38, backend/evidence/2026-12-17-journey-2.md:46, backend/evidence/2026-12-17-journey-2.md:316, backend/evidence/2026-12-17-journey-2.md:374 |
 | 22 | 개정됨 → 새 40 | backend/evidence/2026-12-17-journey-2.md:41, backend/evidence/2026-12-17-journey-3.md:24, backend/evidence/2026-12-17-journey-3.md:26, backend/evidence/2026-12-17-journey-3.md:27, backend/evidence/2026-12-17-journey-3.md:32, backend/evidence/2026-12-17-journey-3.md:34, backend/evidence/2026-12-17-journey-3.md:42, backend/evidence/2026-12-17-journey-3.md:306, backend/evidence/2026-12-17-journey-3.md:349, backend/evidence/2026-12-17-journey-3.md:368 |
