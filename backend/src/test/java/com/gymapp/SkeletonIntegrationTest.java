@@ -30,8 +30,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 골격 통합 시험: 일회용 PostgreSQL 17 → Flyway V1 적용 → 컨텍스트 기동 → 헬스 UP,
- * 그리고 V1 로 옮긴 역할·스키마·시각 트리거·advisory 잠금 함수의 SQL 회귀.
+ * 골격 통합 시험: 일회용 PostgreSQL 17 → Flyway 적용 → 컨텍스트 기동 → 헬스 UP,
+ * 그리고 V1 로 옮긴 역할·스키마·시각 트리거·advisory 잠금 함수의 SQL 회귀. V2 가 바꾼 기대값(이력, private USAGE,
+ * 기본 권한 역할)은 해당 줄에 적었고 인증 객체 자체는 {@code com.gymapp.auth} 시험이 본다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -103,8 +104,9 @@ class SkeletonIntegrationTest {
 	@Test
 	void flywayAppliedBaselineAndAppConnectsAsAppRole() throws Exception {
 		try (Connection c = deployConnection()) {
+			// V2(인증 기준선)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
 			assertThat(queryString(c, "select string_agg(version || ':' || success, ',' order by installed_rank) "
-					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true");
+					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true,2:true");
 			assertThat(queryString(c, "show server_version")).startsWith("17.");
 			assertThat(queryString(c, "show timezone")).isEqualTo("Asia/Seoul");
 		}
@@ -128,7 +130,8 @@ class SkeletonIntegrationTest {
 
 			assertThat(queryString(c, """
 					select string_agg(p.proname || ':' || pg_get_userbyid(p.proowner) || ':' || p.prosecdef, ',' order by p.proname)
-					from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private'"""))
+					from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private'
+					  and p.proname in ('account_lock_key', 'lock_account', 'lock_namespace', 'set_row_timestamps')"""))
 				.isEqualTo("account_lock_key:gym_deploy:false,lock_account:gym_deploy:false,"
 						+ "lock_namespace:gym_deploy:false,set_row_timestamps:gym_deploy:false");
 
@@ -151,12 +154,12 @@ class SkeletonIntegrationTest {
 					where n.nspname = 'private' and a.grantee = 0 and a.privilege_type = 'EXECUTE'"""))
 				.isEqualTo("0");
 
-			// 스키마 권한: gym_app 은 api USAGE 만, gym_signup 은 private USAGE.
+			// 스키마 권한: gym_app 은 api USAGE 와 V2 부터 private USAGE(인증 진입 함수, 06 배포 기준 3), gym_signup 은 private USAGE.
 			assertThat(queryString(c, """
 					select string_agg(s || ':' || has_schema_privilege('gym_app', s, 'USAGE')
 					                     || has_schema_privilege('gym_signup', s, 'USAGE'), ',' order by s)
 					from unnest(array['api', 'app', 'private', 'core']) s"""))
-				.isEqualTo("api:truefalse,app:falsefalse,core:falsefalse,private:falsetrue");
+				.isEqualTo("api:truefalse,app:falsefalse,core:falsefalse,private:truetrue");
 
 			// 배포 계정의 gym_* 구성원 관계는 평소 상태(INHERIT FALSE·SET FALSE)로 끝나야 한다.
 			assertThat(queryString(c, """
@@ -164,11 +167,11 @@ class SkeletonIntegrationTest {
 					where pg_get_userbyid(m.roleid) like 'gym\\_%' and (m.inherit_option or m.set_option)"""))
 				.isEqualTo("0");
 
-			// 함수 생성 역할의 전역 기본 PUBLIC EXECUTE 회수가 남아 있다.
+			// 함수 생성 역할의 전역 기본 PUBLIC EXECUTE 회수가 남아 있다(V2 의 gym_auth 포함).
 			assertThat(queryString(c, """
-					select string_agg(pg_get_userbyid(defaclrole), ',' order by 1)
+					select string_agg(pg_get_userbyid(defaclrole), ',' order by pg_get_userbyid(defaclrole))
 					from pg_default_acl where defaclobjtype = 'f' and defaclnamespace = 0"""))
-				.isEqualTo("gym_deploy,gym_signup");
+				.isEqualTo("gym_auth,gym_deploy,gym_signup");
 		}
 	}
 
@@ -271,9 +274,13 @@ class SkeletonIntegrationTest {
 
 	@Test
 	void appRoleCannotCallLockFunctions() throws Exception {
+		// V1 만 적용된 골격 단계에서는 gym_app 에 private USAGE 가 없어 private 스키마 USAGE 단계에서 거절됐다
+		// ("permission denied for schema private"). V2 부터 gym_app 은 인증 진입 함수 때문에 private USAGE 를 받으므로
+		// 같은 42501 이 함수 EXECUTE 단계에서 난다. 어느 단계든 gym_app 은 잠금 함수를 부를 수 없다.
 		try (Connection c = appDataSource.getConnection(); Statement s = c.createStatement()) {
 			assertThatThrownBy(() -> s.executeQuery("select private.lock_account('" + ACCOUNT + "')"))
 				.isInstanceOf(SQLException.class)
+				.satisfies(e -> assertThat(e.getMessage()).contains("permission denied for function lock_account"))
 				.extracting(e -> ((SQLException) e).getSQLState())
 				.isEqualTo("42501");
 		}

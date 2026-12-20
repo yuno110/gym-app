@@ -2,3 +2,23 @@
 logging:
   level:
     org.flywaydb: info
+
+# 시험 전용 비밀값(운영 금지)과 가짜 SMS. 여러 시험이 같은 DB 를 쓰므로 전체·IP 제한은 넉넉히 둔다.
+gym:
+  auth:
+    jwt:
+      secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQta2V5LWZvci1ndW0tYXV0aC10ZXN0cw==
+    otp:
+      hash-secret: dGVzdC1vbmx5LW90cC1oYXNoLXNlY3JldC1mb3ItZ3ltLWF1dGgtdGVzdHM=
+      limits:
+        phone-window-max: 3
+        ip-window-max: 100000
+        global-window-max: 100000
+        global-daily-max: 100000
+    password:
+      bcrypt-strength: 4
+    sms:
+      fake:
+        enabled: true
+        test-numbers:
+          "821000000001": "123456"

@@ -1,0 +1,273 @@
+package com.gymapp.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+
+import com.gymapp.common.api.ErrorCode;
+import com.gymapp.common.db.ActorTransactions;
+import com.gymapp.common.db.DbActor;
+import com.gymapp.common.db.SqlStateErrorTranslator;
+
+/**
+ * V2 의 DB 경계 시험: 주체 전달(거래 한정), gym_app 의 최소 권한(N13 일부), FORCE RLS, 함수 속성,
+ * IP별·전체·일일 발송 제한(함수 직접 호출).
+ */
+class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
+
+	private static final String[] AUTH_TABLES = { "accounts", "auth_sessions", "auth_refresh_tokens", "otp_challenges" };
+
+	private final SecureRandom random = new SecureRandom();
+
+	@Autowired
+	ActorTransactions actorTransactions;
+
+	@Autowired
+	SqlStateErrorTranslator translator;
+
+	// ---------------------------------------------------------------- 주체 전달
+
+	@Test
+	void requestActorReadsTransactionLocalSettingsOnly() throws Exception {
+		UUID account = UUID.randomUUID();
+		UUID session = UUID.randomUUID();
+		try (Connection c = deployConnection()) {
+			c.setAutoCommit(false);
+			try (Statement s = c.createStatement()) {
+				s.execute("set local role gym_auth");
+				s.execute("select set_config('gym.actor_account_id', '" + account + "', true), "
+						+ "set_config('gym.actor_session_id', '" + session + "', true)");
+				try (ResultSet rs = s.executeQuery("select user_id, session_id from private.request_actor()")) {
+					rs.next();
+					assertThat(rs.getObject(1, UUID.class)).isEqualTo(account);
+					assertThat(rs.getObject(2, UUID.class)).isEqualTo(session);
+				}
+			}
+			c.commit();
+
+			// 같은 연결의 다음 거래에는 값이 남지 않는다(연결 풀 재사용과 같은 상황).
+			try (Statement s = c.createStatement()) {
+				s.execute("set local role gym_auth");
+				assertThat(sqlState(() -> s.executeQuery("select * from private.request_actor()"))).isEqualTo("GA001");
+			}
+			c.rollback();
+
+			try (Statement s = c.createStatement()) {
+				s.execute("set local role gym_auth");
+				s.execute("select set_config('gym.actor_account_id', 'not-a-uuid', true), "
+						+ "set_config('gym.actor_session_id', '" + session + "', true)");
+				assertThat(sqlState(() -> s.executeQuery("select * from private.request_actor()"))).isEqualTo("GA001");
+			}
+			c.rollback();
+		}
+	}
+
+	@Test
+	void actorTransactionsDoNotLeakActorToLaterTransactions() {
+		DbActor actor = new DbActor(UUID.randomUUID(), UUID.randomUUID());
+		for (int i = 0; i < 20; i++) {
+			String inside = this.actorTransactions.asActor(actor, jdbc -> jdbc
+				.sql("select current_setting('gym.actor_session_id', true)").query(String.class).single());
+			assertThat(inside).isEqualTo(actor.sessionId().toString());
+		}
+		for (int i = 0; i < 20; i++) {
+			String after = this.actorTransactions.anonymous(jdbc -> jdbc
+				.sql("select coalesce(current_setting('gym.actor_session_id', true), '')").query(String.class).single());
+			assertThat(after).isEmpty();
+		}
+		// 없는 세션의 주체는 SESSION_INVALID 로 바뀐다(SQLSTATE GA001 → 07 오류 코드)
+		assertThatThrownBy(() -> this.actorTransactions.asActor(actor, jdbc -> jdbc
+			.sql("select * from private.auth_current_session(now(), 'member_app')").query(String.class).list()))
+			.isInstanceOfSatisfying(DataAccessException.class,
+					e -> assertThat(this.translator.translate(e)).isEqualTo(ErrorCode.SESSION_INVALID));
+		// 주체 없이 부르면 역시 GA001
+		assertThatThrownBy(() -> this.actorTransactions.anonymous(jdbc -> jdbc
+			.sql("select * from private.auth_logout(now())").query(String.class).list()))
+			.isInstanceOfSatisfying(DataAccessException.class,
+					e -> assertThat(this.translator.translate(e)).isEqualTo(ErrorCode.SESSION_INVALID));
+	}
+
+	// ---------------------------------------------------------------- 권한·RLS·함수 속성
+
+	@Test
+	void appRoleHasNoDirectAccessToAuthTables() throws Exception {
+		try (Connection c = appConnection(); Statement s = c.createStatement()) {
+			for (String table : AUTH_TABLES) {
+				assertThat(sqlState(() -> s.executeQuery("select * from private." + table))).as(table).isEqualTo("42501");
+				assertThat(sqlState(() -> s.executeUpdate("delete from private." + table))).as(table).isEqualTo("42501");
+			}
+			assertThat(sqlState(() -> s.executeUpdate("insert into private.accounts (kind, phone) values ('member', '821099999999')")))
+				.isEqualTo("42501");
+			// 내부 함수·주체 함수·잠금 함수는 직접 부를 수 없다
+			assertThat(sqlState(() -> s.executeQuery("select * from private.request_actor()"))).isEqualTo("42501");
+			assertThat(sqlState(() -> s.executeQuery("select * from private.auth_actor_session(now(), 'member_app', false)")))
+				.isEqualTo("42501");
+			assertThat(sqlState(() -> s.executeQuery("select private.lock_account(gen_random_uuid())"))).isEqualTo("42501");
+			// private 에 객체를 만들 수 없다(USAGE 만, CREATE 없음)
+			assertThat(sqlState(() -> s.executeQuery("create table private.x (id int)"))).isEqualTo("42501");
+		}
+	}
+
+	@Test
+	void authTablesAndFunctionsFollowSecurityBaseline() throws Exception {
+		try (Connection c = deployConnection()) {
+			assertThat(queryString(c, """
+					select string_agg(relname || ':' || pg_get_userbyid(relowner) || ':' || relrowsecurity || relforcerowsecurity,
+					                  ',' order by relname)
+					from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'"""))
+				.isEqualTo("accounts:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
+						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue");
+
+			// 정책은 gym_auth 대상만
+			assertThat(queryString(c, """
+					select string_agg(distinct array_to_string(roles, ','), ';') from pg_policies where schemaname = 'private'"""))
+				.isEqualTo("gym_auth");
+
+			// 진입 함수 10개: gym_auth 소유 definer, search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음
+			assertThat(queryString(c, """
+					select count(*) || ':' || bool_and(pg_get_userbyid(p.proowner) = 'gym_auth')
+					       || bool_and(p.prosecdef) || bool_and(p.proconfig @> array['search_path=""'])
+					       || bool_and(has_function_privilege('gym_app', p.oid, 'EXECUTE'))
+					       || bool_and(not has_function_privilege('gym_signup', p.oid, 'EXECUTE'))
+					from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname like 'auth\\_%'
+					  and p.proname not in ('auth_actor_session', 'auth_open_session')"""))
+				.isEqualTo("10:truetruetruetruetrue");
+			// 내부 함수 두 개는 invoker, gym_app EXECUTE 없음
+			assertThat(queryString(c, """
+					select string_agg(p.proname || ':' || p.prosecdef || has_function_privilege('gym_app', p.oid, 'EXECUTE'),
+					                  ',' order by p.proname)
+					from pg_proc p where p.pronamespace = 'private'::regnamespace
+					  and p.proname in ('auth_actor_session', 'auth_open_session', 'request_actor')"""))
+				.isEqualTo("auth_actor_session:falsefalse,auth_open_session:falsefalse,request_actor:falsefalse");
+			assertThat(queryString(c, """
+					select count(*) from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+					where p.pronamespace = 'private'::regnamespace and a.grantee = 0"""))
+				.isEqualTo("0");
+
+			// gym_auth: NOLOGIN·NOINHERIT·NOBYPASSRLS, private CREATE 임시 부여는 회수됨
+			assertThat(queryString(c, """
+					select rolcanlogin || ',' || rolinherit || ',' || rolbypassrls || ',' || has_schema_privilege('gym_auth', 'private', 'CREATE')
+					from pg_roles where rolname = 'gym_auth'""")).isEqualTo("false,false,false,false");
+			// gym_app 의 표 권한은 인증 표 어디에도 없다
+			assertThat(queryString(c, """
+					select count(*) from information_schema.role_table_grants
+					where grantee = 'gym_app' and table_schema = 'private'""")).isEqualTo("0");
+			// 잠금 이름 공간 72003 추가, 기존 값 유지
+			assertThat(queryString(c, "select private.lock_namespace('otp_phone') || ',' || private.lock_namespace('account')"))
+				.isEqualTo("72003,72001");
+		}
+	}
+
+	// ---------------------------------------------------------------- IP별·전체·일일 제한(함수 직접)
+
+	@Test
+	void ipGlobalAndDailyLimitsAreEnforced() throws Exception {
+		Instant base = Instant.now().plus(Duration.ofDays(3650)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+		byte[] ipA = randomBytes();
+		byte[] ipB = randomBytes();
+		try (Connection c = appConnection()) {
+			// IP별: 창 1시간 2건
+			assertThat(issue(c, newPhone(), ipA, base, 2, 1000, 1000, 1000)).isEqualTo("sent");
+			assertThat(issue(c, newPhone(), ipA, base, 2, 1000, 1000, 1000)).isEqualTo("sent");
+			assertThat(issue(c, newPhone(), ipA, base, 2, 1000, 1000, 1000)).isEqualTo("rate_limited");
+			assertThat(issue(c, newPhone(), ipB, base, 2, 1000, 1000, 1000)).isEqualTo("sent");
+			assertThat(issue(c, newPhone(), ipA, base.plus(Duration.ofHours(1)), 2, 1000, 1000, 1000)).isEqualTo("sent");
+
+			// 전체 창: 다른 미래 시각에서 1분 2건(앞 시각의 행은 이 창 밖)
+			Instant g = base.plus(Duration.ofDays(10));
+			assertThat(issue(c, newPhone(), null, g, 1000, 2, 1000, 100000)).isEqualTo("sent");
+			assertThat(issue(c, newPhone(), null, g, 1000, 2, 1000, 100000)).isEqualTo("sent");
+			assertThat(issue(c, newPhone(), null, g, 1000, 2, 1000, 100000)).isEqualTo("rate_limited");
+
+			// 번호별 24시간 상한: 재요청 간격 0, 번호별 창은 넉넉히
+			Instant d = base.plus(Duration.ofDays(20));
+			String phone = newPhone();
+			assertThat(issue(c, phone, null, d, 1000, 1000, 2, 100000)).isEqualTo("sent");
+			assertThat(issue(c, phone, null, d.plusSeconds(1), 1000, 1000, 2, 100000)).isEqualTo("sent");
+			assertThat(issue(c, phone, null, d.plus(Duration.ofHours(23)), 1000, 1000, 2, 100000)).isEqualTo("rate_limited");
+			assertThat(issue(c, phone, null, d.plus(Duration.ofHours(24)).plusSeconds(1), 1000, 1000, 2, 100000))
+				.isEqualTo("sent");
+
+			// 전체 24시간 상한
+			Instant e = base.plus(Duration.ofDays(30));
+			assertThat(issue(c, newPhone(), null, e, 1000, 1000, 1000, 1)).isEqualTo("sent");
+			assertThat(issue(c, newPhone(), null, e.plus(Duration.ofHours(2)), 1000, 1000, 1000, 1)).isEqualTo("rate_limited");
+
+			// 찾기 목적은 계정 없는 번호에 기록하지 않는다(GA004)
+			assertThat(sqlState(() -> issue(c, "reset", newPhone(), null, e, 1000, 1000, 1000, 1000)))
+				.isEqualTo("GA004");
+		}
+	}
+
+	private String issue(Connection c, String phone, byte[] ip, Instant now, int ipMax, int globalMax, int phoneDailyMax,
+			int globalDailyMax) throws SQLException {
+		return issue(c, "sign_in", phone, ip, now, ipMax, globalMax, phoneDailyMax, globalDailyMax);
+	}
+
+	private String issue(Connection c, String purpose, String phone, byte[] ip, Instant now, int ipMax, int globalMax,
+			int phoneDailyMax, int globalDailyMax) throws SQLException {
+		try (PreparedStatement ps = c.prepareStatement("""
+				select result from private.auth_issue_otp(?, ?, ?, ?, ?, 180, 0, 3600, 1000, 3600, ?, 60, ?, ?, ?)""")) {
+			ps.setString(1, normalized(phone));
+			ps.setString(2, purpose);
+			ps.setBytes(3, randomBytes());
+			ps.setBytes(4, ip);
+			ps.setObject(5, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+			ps.setInt(6, ipMax);
+			ps.setInt(7, globalMax);
+			ps.setInt(8, phoneDailyMax);
+			ps.setInt(9, globalDailyMax);
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getString(1);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- 도우미
+
+	interface SqlAction {
+
+		Object run() throws SQLException;
+
+	}
+
+	private static String sqlState(SqlAction action) {
+		try {
+			action.run();
+			return "none";
+		}
+		catch (SQLException ex) {
+			return ex.getSQLState();
+		}
+	}
+
+	private byte[] randomBytes() {
+		byte[] bytes = new byte[32];
+		this.random.nextBytes(bytes);
+		return bytes;
+	}
+
+	private static String queryString(Connection c, String sql) throws SQLException {
+		try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) {
+			assertThat(rs.next()).as(sql).isTrue();
+			return rs.getString(1);
+		}
+	}
+
+}
