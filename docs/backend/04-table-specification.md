@@ -743,7 +743,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · 기본 PK(id). F(account_id) → 31(id) ON DELETE CASCADE.
 - **조회** · PK로 매 요청 세션 확인, (account_id)로 계정의 전체 세션을 찾는다. (expires_at)로 만료 정리 대상을 찾는다.
-- **처리** · 로그인 성공 시 만든다. 로그아웃·갱신 토큰 재사용 감지·비밀번호 초기화·탈퇴는 행을 지운다. 최근 인증 판정은 가입 완료에 otp_verified_at 10분, 탈퇴에 password_verified_at 5분을 쓴다([auth 제약 설계](auth-constraint-design.md) 결정 4 유지). 재확인을 같은 세션의 시각 기록으로 할지는 제안안이다([01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)). 만료 행은 예약 작업이 지운다. 기기 행 23의 session_id는 사본이며 세션 삭제와 같은 거래에서 해당 기기 행을 지운다.
+- **처리** · 로그인 성공 시 만든다. 로그아웃·갱신 토큰 재사용 감지는 그 세션 행을, 탈퇴는 그 계정의 모든 세션 행을 지운다. 비밀번호 찾기·변경 완료는 같은 거래에서 그 계정의 다른 세션 행을 모두 지우고 이번 세션만 남긴다(사용자 결정 2026-12-20). 최근 인증 판정은 가입 완료에 otp_verified_at 10분, 휴대폰 번호 변경에 password_verified_at 10분(사용자 결정 2026-12-20), 탈퇴에 password_verified_at 5분을 쓴다([auth 제약 설계](auth-constraint-design.md) 결정 4 유지). 비밀번호 재확인은 같은 세션의 password_verified_at만 갱신하는 방식으로 확정했다(사용자 결정 2026-12-20, 열 이름은 제안안, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)). 만료 행은 예약 작업이 지운다. 기기 행 23의 session_id는 사본이며 세션 삭제와 같은 거래에서 해당 기기 행을 지운다.
 - **예** · S1, U1, member_app, 01일 10:01, NULL, 01일 10:05, 31일 10:01.
 
 <a id="s33"></a>
@@ -773,7 +773,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `phone` | `text` | 정규화한 대상 번호 |
-| `purpose` | `text` | sign_in / change_phone |
+| `purpose` | `text` | sign_in(가입) / reset(비밀번호 찾기) / change_phone(번호 변경). 다른 목적의 확인에 쓸 수 없다 |
 | `code_hash` | `bytea` | 인증번호와 비밀 값을 섞은 해시 |
 | `client_ip_hash` | `bytea?` | 요청 IP의 해시, IP별 제한용 |
 | `expires_at` | `timestamptz` | 발송 시각 + 180초 |
@@ -854,7 +854,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - 전환 전 로컬과 개발 클라우드의 대조(8-8)와 첫 마이그레이션 시험(8-9)은 Supabase 기준이라 새 환경에서 **재검증 필요**하다([8-8 기록](evidence/2026-12-17-cloud-compare.md) · [8-9 기록](evidence/2026-12-17-first-migration.md)). 기본 권한 회수, 소유자 분리, 복원 순서는 관리형 PostgreSQL이 정해진 뒤 다시 확인한다(결정 D6, [06 백업 복원](06-security.md#restore)).
 - 인증 표의 열·해시 방식·허용 간격, 관리자 계정 표 배치, 문자·가입 조회 남용 방지 값, 미완료 정리 시점은 골격과 인증 구현 단계에서 확정한다. 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)의 결정을 따른다.
-- HTTP·풀 대기와 진입 뒤 지연, 센터별 처리량·잠금 대기 초과 빈도, 장애 복구를 측정한다(시험 N0~N13, [05 10장](05-database-functions.md#tests)). 요청 결과 보관 기간(30일), 발송 주기, 개인정보 보관 근거와 기간은 [03의 후속 과제](03-database-design.md#12-운영-정책과-후속-과제)로 남긴다.
+- HTTP·풀 대기와 진입 뒤 지연, 센터별 처리량·잠금 대기 초과 빈도, 장애 복구를 측정한다(시험 N0~N16, [05 10장](05-database-functions.md#tests)). 요청 결과 보관 기간(30일), 발송 주기, 개인정보 보관 근거와 기간은 [03의 후속 과제](03-database-design.md#12-운영-정책과-후속-과제)로 남긴다.
 - P1은 기간제 제한(day / week와 양의 횟수 쌍), 지난 수강권, 공지 첨부, 추가 알림, 오인계 복구 방안이다. 제한 열은 도입 시 CHECK를 교체한다. 오인계 중 예약·차감 귀속은 미정이다. 강사 계정·결제·회원 QR 출석은 이 명세에 추가하지 않는다.
 
 > 2026-12-20 Spring Boot 전환 결정과 동시성 단순화 결정 1~9에 맞춰 개정했다([결정 기록](spring-migration-decision.md)). 전환 전 원문은 `git show 51030d8:docs/backend/04-table-specification.md`로 볼 수 있다.
