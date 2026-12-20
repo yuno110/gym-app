@@ -140,12 +140,14 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'"""))
 				.isEqualTo("accounts:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
 						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
-						+ "password_failures:gym_deploy:truetrue");
+						+ "password_failures:gym_deploy:truetrue,pending_commands:gym_deploy:truetrue"); // 26 은 V4
 
-			// 정책은 함수 소유자 대상만(V2 gym_auth, V3 가입·번호 변경·탈퇴·기기 소유자의 31·32 판정 열). gym_app 대상 정책은 없다.
+			// 정책은 함수 소유자 대상만(V2 gym_auth, V3 가입·번호 변경·탈퇴·기기 소유자의 31·32 판정 열, V4 의 주체 검사·
+			// 관리 권한 부여 소유자의 31·32 판정 열과 26 접수·실행·알림 소유자). gym_app 대상 정책은 없다.
 			assertThat(queryString(c, """
 					select string_agg(distinct array_to_string(roles, ','), ';') from pg_policies where schemaname = 'private'"""))
-				.isEqualTo("gym_auth;gym_device_write;gym_phone_change;gym_signup;gym_withdrawal");
+				.isEqualTo("gym_actor_check;gym_admin_grant;gym_auth;gym_command_accept;gym_command_exec;gym_device_write;"
+						+ "gym_notify;gym_phone_change;gym_signup;gym_withdrawal");
 
 			// 진입 함수 15개(V2 14개 + V3 auth_change_phone, auth_logout 은 두 인자로 교체): gym_auth 소유 definer,
 			// search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음

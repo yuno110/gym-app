@@ -76,8 +76,13 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					select string_agg(relname || ':' || pg_get_userbyid(relowner) || ':' || relrowsecurity || relforcerowsecurity,
 					                  ',' order by relname)
 					from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r'"""))
-				.isEqualTo("command_results:gym_deploy:truetrue,members:gym_deploy:truetrue,push_devices:gym_deploy:truetrue,"
-						+ "term_acceptances:gym_deploy:truetrue,terms:gym_deploy:truetrue");
+				// V4 의 센터·신청 표(05·04·11·06·07·08·09·10·21)도 같은 기준이다
+				.isEqualTo("center_admins:gym_deploy:truetrue,center_consents:gym_deploy:truetrue,"
+						+ "center_members:gym_deploy:truetrue,center_settings:gym_deploy:truetrue,centers:gym_deploy:truetrue,"
+						+ "command_results:gym_deploy:truetrue,join_requests:gym_deploy:truetrue,"
+						+ "member_snapshots:gym_deploy:truetrue,members:gym_deploy:truetrue,"
+						+ "membership_links:gym_deploy:truetrue,notifications:gym_deploy:truetrue,"
+						+ "push_devices:gym_deploy:truetrue,term_acceptances:gym_deploy:truetrue,terms:gym_deploy:truetrue");
 			// 새 소유자 세 개: NOLOGIN·NOINHERIT·NOBYPASSRLS, private CREATE 임시 부여는 회수됨
 			assertThat(queryString(c, """
 					select string_agg(rolname || ':' || rolcanlogin || rolinherit || rolbypassrls || rolsuper
