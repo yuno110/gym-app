@@ -35,6 +35,23 @@ public enum ErrorCode {
 	NOT_REGISTERED(HttpStatus.CONFLICT, false),
 	/** 비밀번호 찾기에서 예전과 같은 비밀번호(01 9장). */
 	PASSWORD_REUSED(HttpStatus.BAD_REQUEST, false),
+	/**
+	 * 예약·수강권 업무 거절(07 2장 409 행, V5 GA009~GA021). 모두 효과 없이 롤백되고 같은 R 의 재전송은 새 t 로 다시 판정된다
+	 * (사용자 결정 2026-12-20). 화면은 해당 조회(13·14·16·17)를 다시 읽는다.
+	 */
+	NOT_OPEN(HttpStatus.CONFLICT, false),
+	BOOKING_CLOSED(HttpStatus.CONFLICT, false),
+	CLASS_FULL(HttpStatus.CONFLICT, false),
+	WAITLIST_CLOSED(HttpStatus.CONFLICT, false),
+	TIME_CONFLICT(HttpStatus.CONFLICT, false),
+	PASS_REVOKED(HttpStatus.CONFLICT, false),
+	PASS_TYPE_MISMATCH(HttpStatus.CONFLICT, false),
+	PASS_EXPIRED(HttpStatus.CONFLICT, false),
+	PASS_OUT_OF_PERIOD(HttpStatus.CONFLICT, false),
+	PASS_ON_HOLD(HttpStatus.CONFLICT, false),
+	PASS_EXHAUSTED(HttpStatus.CONFLICT, false),
+	CANCEL_CLOSED(HttpStatus.CONFLICT, false),
+	CANCEL_LIMIT_EXCEEDED(HttpStatus.CONFLICT, false),
 	TEMPORARILY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, true),
 	/** 예상하지 못한 서버 오류(배포·불변식 오류). 자동 재시도하지 않는다(07 2장 "운영 확인"). */
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, false);

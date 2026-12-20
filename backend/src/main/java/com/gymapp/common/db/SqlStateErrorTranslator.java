@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import com.gymapp.common.api.ErrorCode;
 
 /**
- * DB 함수가 낸 SQLSTATE 를 07 오류 코드로 바꾼다. 우리 함수의 사용자 정의 SQLSTATE(GA0xx)는 V2·V3 머리 주석과 같다.
+ * DB 함수가 낸 SQLSTATE 를 07 오류 코드로 바꾼다. 우리 함수의 사용자 정의 SQLSTATE(GA0xx)는 V2·V3·V5 머리 주석과 같다.
  * 잠금 대기 초과·교착·직렬화 실패·문장 시간 초과는 효과가 없는 일시 실패로 본다(05 2장, 동시성 단순화 결정 4).
  * 권한 오류(42501)를 포함한 나머지는 배포·불변식 오류로 보고 자동 재시도 없이 운영 확인 대상(INTERNAL_ERROR)이다.
  */
@@ -26,6 +26,20 @@ public class SqlStateErrorTranslator {
 			Map.entry("GA006", ErrorCode.REQUEST_CONFLICT),
 			Map.entry("GA007", ErrorCode.TERMS_CHANGED),
 			Map.entry("GA008", ErrorCode.SIGNUP_INCOMPLETE),
+			// V5 예약·수강권 업무 거절(V5 머리 주석의 표와 같아야 한다)
+			Map.entry("GA009", ErrorCode.NOT_OPEN),
+			Map.entry("GA010", ErrorCode.BOOKING_CLOSED),
+			Map.entry("GA011", ErrorCode.CLASS_FULL),
+			Map.entry("GA012", ErrorCode.WAITLIST_CLOSED),
+			Map.entry("GA013", ErrorCode.TIME_CONFLICT),
+			Map.entry("GA014", ErrorCode.PASS_REVOKED),
+			Map.entry("GA015", ErrorCode.PASS_TYPE_MISMATCH),
+			Map.entry("GA016", ErrorCode.PASS_EXPIRED),
+			Map.entry("GA017", ErrorCode.PASS_OUT_OF_PERIOD),
+			Map.entry("GA018", ErrorCode.PASS_ON_HOLD),
+			Map.entry("GA019", ErrorCode.PASS_EXHAUSTED),
+			Map.entry("GA020", ErrorCode.CANCEL_CLOSED),
+			Map.entry("GA021", ErrorCode.CANCEL_LIMIT_EXCEEDED),
 			Map.entry("55P03", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40P01", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40001", ErrorCode.TEMPORARILY_UNAVAILABLE),
