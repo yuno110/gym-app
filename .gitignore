@@ -172,6 +172,11 @@ venv/
 *.egg-info/
 target/
 *.class
+# Spring 백엔드(backend/). build/·.gradle/ 는 위 공용 규칙이 제외한다. Eclipse·VS Code Java 산출물만 더한다.
+backend/bin/
+backend/.classpath
+backend/.project
+backend/.settings/
 
 # -------------------------------------------------------------
 # 로컬 DB / 업로드 파일 / 덤프

@@ -1,0 +1,9 @@
+# 로컬 개발 프로필. 값은 backend/compose.yaml 의 개발용 기본값과 같다. 운영·클라우드에서 쓰지 않는다.
+# 바꾸려면 같은 이름의 환경 변수를 준다(GYM_DB_PORT, GYM_APP_DB_PASSWORD, GYM_DB_DEPLOY_USER, GYM_DB_DEPLOY_PASSWORD).
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:${GYM_DB_PORT:55432}/gym
+    password: ${GYM_APP_DB_PASSWORD:gym_app_local}
+  flyway:
+    user: ${GYM_DB_DEPLOY_USER:postgres}
+    password: ${GYM_DB_DEPLOY_PASSWORD:gym_local_admin}
