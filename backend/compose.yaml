@@ -1,0 +1,30 @@
+# 로컬 개발용 PostgreSQL 17 한 개(local-setup 로컬 골격 실행 1). backend/ 폴더에서 `docker compose up -d`.
+# 값은 모두 개발용 기본값이다. 바꾸려면 같은 이름의 환경 변수를 주거나 backend/.env(커밋 금지)에 둔다.
+name: gym-backend
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: gym
+      # 배포(마이그레이션) 계정. 로컬은 컨테이너 superuser 이고 Flyway 만 이 계정을 쓴다.
+      POSTGRES_USER: ${GYM_DB_DEPLOY_USER:-postgres}
+      POSTGRES_PASSWORD: ${GYM_DB_DEPLOY_PASSWORD:-gym_local_admin}
+      # 앱 접속 역할 gym_app 의 암호. docker/initdb 스크립트가 첫 기동 때 역할을 만든다.
+      GYM_APP_DB_PASSWORD: ${GYM_APP_DB_PASSWORD:-gym_app_local}
+      TZ: Asia/Seoul
+    command: ["postgres", "-c", "timezone=Asia/Seoul"]
+    ports:
+      # 루프백에만 연다. 실기기·같은 망에는 DB 포트를 열지 않는다.
+      - "127.0.0.1:${GYM_DB_PORT:-55432}:5432"
+    volumes:
+      - gym-db-data:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  gym-db-data:
