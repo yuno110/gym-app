@@ -9,9 +9,18 @@ import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntFunction;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -147,6 +156,49 @@ abstract class AuthIntegrationTestSupport {
 		Reply set = setPassword(login.path("accessToken").asString(), password);
 		assertThat(set.status()).as(set.body().toString()).isEqualTo(200);
 		return login;
+	}
+
+	/** HTTP 호출 하나. 동시 실행 도우미에 넘긴다. */
+	interface Call {
+
+		Reply run() throws Exception;
+
+	}
+
+	/**
+	 * n 개의 호출을 실제 스레드 n 개에서 동시에 시작한다. 모든 스레드가 준비된 뒤 한 신호(CountDownLatch)로 함께 출발시키고,
+	 * 결과를 입력 순서대로 돌려준다.
+	 */
+	List<Reply> concurrently(int n, IntFunction<Call> calls) throws Exception {
+		ExecutorService pool = Executors.newFixedThreadPool(n);
+		try {
+			CountDownLatch ready = new CountDownLatch(n);
+			CountDownLatch start = new CountDownLatch(1);
+			List<Future<Reply>> futures = new ArrayList<>();
+			for (int i = 0; i < n; i++) {
+				Call call = calls.apply(i);
+				Callable<Reply> task = () -> {
+					ready.countDown();
+					start.await();
+					return call.run();
+				};
+				futures.add(pool.submit(task));
+			}
+			assertThat(ready.await(30, TimeUnit.SECONDS)).isTrue();
+			start.countDown();
+			List<Reply> replies = new ArrayList<>();
+			for (Future<Reply> f : futures) {
+				replies.add(f.get(60, TimeUnit.SECONDS));
+			}
+			return replies;
+		}
+		finally {
+			pool.shutdownNow();
+		}
+	}
+
+	static long countStatus(List<Reply> replies, int status) {
+		return replies.stream().filter(r -> r.status() == status).count();
 	}
 
 	/** Micrometer 계수기 gym.auth.*(태그 result)의 현재 값. 아직 없으면 0. */

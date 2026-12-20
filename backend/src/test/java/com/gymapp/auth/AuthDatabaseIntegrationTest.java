@@ -26,7 +26,7 @@ import com.gymapp.common.db.SqlStateErrorTranslator;
 
 /**
  * V2 의 DB 경계 시험: 주체 전달(거래 한정), gym_app 의 최소 권한(N13 일부), FORCE RLS, 함수 속성,
- * IP별·전체·일일 발송 제한(함수 직접 호출).
+ * IP별·전체·일일 발송 제한과 비밀번호 시도 예약(함수 직접 호출).
  */
 class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 
@@ -119,6 +119,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(sqlState(() -> s.executeQuery("select * from private.auth_actor_session(now(), 'member_app', false)")))
 				.isEqualTo("42501");
 			assertThat(sqlState(() -> s.executeQuery("select private.lock_account(gen_random_uuid())"))).isEqualTo("42501");
+			assertThat(sqlState(() -> s.executeQuery("select private.hash_lock_key('\\x01020304'::bytea)"))).isEqualTo("42501");
 			// private 에 객체를 만들 수 없다(USAGE 만, CREATE 없음)
 			assertThat(sqlState(() -> s.executeQuery("create table private.x (id int)"))).isEqualTo("42501");
 		}
@@ -170,10 +171,13 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(queryString(c, """
 					select count(*) from information_schema.role_table_grants
 					where grantee = 'gym_app' and table_schema = 'private'""")).isEqualTo("0");
-			// 잠금 이름 공간 72003·72004 추가, 기존 값 유지
+			// 잠금 이름 공간 72003~72006 추가, 기존 값 유지. IP 키는 해시 앞 4바이트
 			assertThat(queryString(c, "select private.lock_namespace('otp_phone') || ',' || private.lock_namespace('login_phone')"
-					+ " || ',' || private.lock_namespace('account')"))
-				.isEqualTo("72003,72004,72001");
+					+ " || ',' || private.lock_namespace('login_ip') || ',' || private.lock_namespace('otp_ip')"
+					+ " || ',' || private.lock_namespace('account') || ',' || private.lock_namespace('request_key')"))
+				.isEqualTo("72003,72004,72005,72006,72001,72002");
+			assertThat(queryString(c, "select private.hash_lock_key('\\xffffffff00'::bytea) || ',' "
+					+ "|| private.hash_lock_key('\\x0000000102'::bytea)")).isEqualTo("-1,1");
 		}
 	}
 
@@ -233,6 +237,47 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(issue(c, "reset", newPhone(), ipC, r, 2, 1000, 1000, 100000)).isEqualTo("not_registered");
 			assertThat(issue(c, "reset", newPhone(), ipC, r, 2, 1000, 1000, 100000)).isEqualTo("rate_limited");
 			assertThat(issue(c, newPhone(), ipC, r, 2, 1000, 1000, 100000)).isEqualTo("rate_limited");
+		}
+	}
+
+	// ---------------------------------------------------------------- 비밀번호 시도 예약(함수 직접)
+
+	@Test
+	void unsettledLoginReservationsCountAsFailures() throws Exception {
+		// 확정 전에 프로세스가 죽어 남은 예약(pending)도 실패로 센다: 예약만 5번 하면 6번째는 잠김(보수적)
+		Instant now = Instant.now().plus(Duration.ofDays(5000)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+		String phone = normalized(newPhone());
+		try (Connection c = appConnection()) {
+			for (int i = 0; i < 5; i++) {
+				assertThat(beginLogin(c, phone, randomBytes(), now)).isEqualTo("ok");
+			}
+			assertThat(beginLogin(c, phone, randomBytes(), now)).isEqualTo("locked");
+			// 잠금 시간(900초)이 지나면 남은 예약을 해제하고 1 부터 다시 센다
+			assertThat(beginLogin(c, phone, randomBytes(), now.plusSeconds(900))).isEqualTo("ok");
+		}
+		try (Connection d = deployConnection()) {
+			assertThat(queryString(d, "select count(*) filter (where status = 'pending' and cleared_at is not null) || ',' "
+					+ "|| count(*) filter (where cleared_at is null) from private.password_failures where phone = '" + phone
+					+ "'")).isEqualTo("5,1");
+		}
+		// 결과 미정이 아닌 예약은 확정할 수 없다(GA002)
+		try (Connection c = appConnection(); PreparedStatement ps = c.prepareStatement(
+				"select * from private.auth_login_attempt_fail(?, now(), 5, 900, 3600, 20)")) {
+			ps.setObject(1, UUID.randomUUID());
+			assertThat(sqlState(ps::executeQuery)).isEqualTo("GA002");
+		}
+	}
+
+	private static String beginLogin(Connection c, String phone, byte[] ip, Instant now) throws SQLException {
+		try (PreparedStatement ps = c.prepareStatement(
+				"select result from private.auth_login_attempt_begin(?, ?, ?, 5, 900, 3600, 1000)")) {
+			ps.setString(1, phone);
+			ps.setBytes(2, ip);
+			ps.setObject(3, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getString(1);
+			}
 		}
 	}
 

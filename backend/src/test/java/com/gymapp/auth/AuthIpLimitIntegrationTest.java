@@ -2,9 +2,16 @@ package com.gymapp.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
 
@@ -67,6 +74,46 @@ class AuthIpLimitIntegrationTest extends AuthIntegrationTestSupport {
 		// 가장 오래된 실패가 창 밖으로 나가면 다시 시도할 수 있다
 		this.clock.advance(Duration.ofMinutes(29));
 		assertThat(login(phone, PASSWORD).status()).isEqualTo(200);
+	}
+
+	// ---------------------------------------------------------------- 동시 요청(재검증 지적 1·2, 3회 반복)
+
+	@RepeatedTest(3)
+	void concurrentLoginsFromOneIpCompareAtMostTheIpLimit() throws Exception {
+		// 서로 다른 번호 15개로 같은 IP 에서 동시에 틀린 로그인: 비교까지 가는 것은 IP 상한(이 문맥 3)건뿐
+		List<Reply> replies = concurrently(15, i -> {
+			String phone = newPhone();
+			return () -> login(phone, "Wrong123!");
+		});
+		assertThat(replies).allSatisfy(r -> assertThat(r.status()).isIn(400, 429));
+		assertThat(countRows("password_failures", "failed_at")).isEqualTo(3);
+		assertThat(countStatus(replies, 429)).isGreaterThanOrEqualTo(12);
+	}
+
+	@RepeatedTest(3)
+	void concurrentOtpSendsFromOneIpStayWithinTheIpLimit() throws Exception {
+		// 서로 다른 번호 15개로 같은 IP 에서 동시에 발송: IP 상한(이 문맥 4)건만 발송하고 나머지는 429
+		List<Reply> replies = concurrently(15, i -> {
+			String phone = newPhone();
+			return () -> sendOtp(phone, "sign_in");
+		});
+		assertThat(countStatus(replies, 200)).isEqualTo(4);
+		assertThat(replies).filteredOn(r -> r.status() != 200)
+			.allSatisfy(r -> assertFailure(r, 429, "OTP_RATE_LIMITED"));
+		assertThat(countRows("otp_challenges", "sent_at")).isEqualTo(4);
+	}
+
+	/** 이 시험의 빈 시간 구간(판정 시각 = 시험 시계)에 쓰인 행 수. */
+	private int countRows(String table, String timeColumn) throws Exception {
+		try (Connection c = deployConnection();
+				PreparedStatement ps = c.prepareStatement(
+						"select count(*) from private." + table + " where " + timeColumn + " = ?")) {
+			ps.setObject(1, OffsetDateTime.ofInstant(this.clock.instant(), ZoneOffset.UTC));
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getInt(1);
+			}
+		}
 	}
 
 }

@@ -3,7 +3,6 @@ package com.gymapp.auth;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -11,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.gymapp.auth.AuthRepository.AttemptReservation;
 import com.gymapp.auth.AuthRepository.FailureGate;
 import com.gymapp.auth.AuthRepository.OtpIssueResult;
 import com.gymapp.auth.AuthRepository.OtpVerifyResult;
@@ -161,15 +161,19 @@ public class AuthService {
 	 * 1시간 20회에 닿으면 창이 빌 때까지 LOGIN_LOCKED(429, Retry-After)다. 잠금 중에는 비밀번호를 보지 않는다.
 	 * 없는 번호도 같은 방식으로 실패를 세고 잠그므로 응답이 가입 여부를 드러내지 않는다. 성공하면 그 번호의 연속 실패
 	 * 수를 0 으로 되돌린다. 인증번호 로그인(A1·A2)과 비밀번호 찾기는 이 잠금과 무관하다.
+	 *
+	 * <p>예약 → 비교 → 확정(동시 요청 우회 방지): 비교 전에 짧은 거래에서 잠금 판정과 시도 예약을 하고(번호 → IP
+	 * advisory 잠금), 거래 밖에서 bcrypt 비교를 한 뒤, 틀리면 실패로 확정하고 맞으면 예약을 지우며 세션을 연다. 예약도
+	 * 실패로 세므로 동시에 들어와도 비교 횟수가 번호별·IP별 상한을 넘지 않는다. 확정 전에 끊긴 예약은 실패로 남는다.
 	 */
 	public Login login(String rawPhone, String password, String clientIp) {
 		Instant now = this.clock.instant();
 		AuthProperties.Lockout lockout = this.properties.password().lockout();
 		byte[] ipHash = this.otpCodes.ipHash(clientIp);
 		String phone = PhoneNumbers.tryNormalize(rawPhone).orElse(null);
-		FailureGate gate = this.repository.loginGate(phone, ipHash, now, lockout);
-		if (gate.locked()) {
-			throw locked("gym.auth.login", gate);
+		AttemptReservation attempt = this.repository.beginLoginAttempt(phone, ipHash, now, lockout);
+		if (attempt.locked()) {
+			throw locked("gym.auth.login", attempt.retryAfterSeconds());
 		}
 		PasswordCandidate candidate = (phone == null) ? null : this.repository.passwordCandidate(phone).orElse(null);
 		boolean matched;
@@ -182,19 +186,19 @@ public class AuthService {
 			matched = password != null && this.passwordEncoder.matches(password, candidate.passwordHash());
 		}
 		if (!matched) {
-			FailureGate failure = this.repository.recordLoginFailure(phone, ipHash, now, lockout);
+			FailureGate failure = this.repository.failLoginAttempt(attempt.attemptId(), now, lockout);
 			if (failure.locked()) {
-				throw locked("gym.auth.login", failure);
+				throw locked("gym.auth.login", failure.retryAfterSeconds());
 			}
 			count("gym.auth.login", "failed");
 			throw new ApiException(ErrorCode.INVALID_INPUT);
 		}
 		String refreshToken = this.tokens.newRefreshToken();
 		AuthRepository.OpenedSession session = this.repository
-			.openPasswordSession(candidate.accountId(), candidate.passwordChangedAt(),
+			.openPasswordSession(attempt.attemptId(), candidate.accountId(), candidate.passwordChangedAt(),
 					TokenService.refreshTokenHash(refreshToken), now, this.properties.refreshTokenTtl())
 			.orElseThrow(() -> {
-				// 확인 직후 비밀번호가 바뀐 경합. 틀린 비밀번호가 아니므로 실패로 세지 않는다.
+				// 확인 직후 비밀번호가 바뀐 경합. 틀린 비밀번호가 아니므로 실패로 세지 않는다(예약은 DB 가 지운다).
 				count("gym.auth.login", "failed");
 				return new ApiException(ErrorCode.INVALID_INPUT);
 			});
@@ -202,10 +206,10 @@ public class AuthService {
 		return login(session.accountId(), session.sessionId(), refreshToken);
 	}
 
-	private ApiException locked(String meter, FailureGate gate) {
+	private ApiException locked(String meter, Integer retryAfterSeconds) {
 		count(meter, "locked");
 		log.info("비밀번호 실패 제한으로 거절 action={}", meter);
-		return new ApiException(ErrorCode.LOGIN_LOCKED, retryAfter(gate.retryAfterSeconds()));
+		return new ApiException(ErrorCode.LOGIN_LOCKED, retryAfter(retryAfterSeconds));
 	}
 
 	private static Duration retryAfter(Integer seconds) {
@@ -248,26 +252,28 @@ public class AuthService {
 
 	/**
 	 * 같은 세션의 password_verified_at 만 기록한다. 같은 세션에서 연속 5회 틀리면 마지막 실패 뒤 15분 동안 이 세션의
-	 * password-check 가 LOGIN_LOCKED 다(사용자 결정 2026-12-20). 다른 세션과 A3 에는 영향이 없다.
+	 * password-check 가 LOGIN_LOCKED 다(사용자 결정 2026-12-20). 다른 세션과 A3 에는 영향이 없다. A3 와 같은
+	 * 예약 → 비교 → 확정 구조라 같은 세션의 동시 요청도 비교 횟수가 상한을 넘지 않는다(세션 행 잠금으로 직렬화).
 	 */
 	public void passwordCheck(AuthPrincipal principal, String password) {
 		Instant now = this.clock.instant();
 		AuthProperties.Lockout lockout = this.properties.password().lockout();
-		Optional<Integer> lockedFor = this.repository.passwordCheckGate(principal.actor(), now, lockout);
-		if (lockedFor.isPresent()) {
-			throw locked("gym.auth.password_check", new FailureGate("locked", lockedFor.get()));
+		AttemptReservation attempt = this.repository.beginPasswordCheck(principal.actor(), now, lockout);
+		if (attempt.locked()) {
+			throw locked("gym.auth.password_check", attempt.retryAfterSeconds());
 		}
 		SessionPassword state = this.repository.sessionPassword(principal.actor(), now);
 		if (state.passwordHash() == null || password == null
 				|| !this.passwordEncoder.matches(password, state.passwordHash())) {
-			FailureGate failure = this.repository.recordPasswordCheckFailure(principal.actor(), now, lockout);
+			FailureGate failure = this.repository.failPasswordCheck(principal.actor(), attempt.attemptId(), now,
+					lockout);
 			if (failure.locked()) {
-				throw locked("gym.auth.password_check", failure);
+				throw locked("gym.auth.password_check", failure.retryAfterSeconds());
 			}
 			count("gym.auth.password_check", "failed");
 			throw new ApiException(ErrorCode.INVALID_INPUT);
 		}
-		this.repository.markPasswordVerified(principal.actor(), state.passwordChangedAt(), now)
+		this.repository.markPasswordVerified(principal.actor(), attempt.attemptId(), state.passwordChangedAt(), now)
 			.orElseThrow(() -> new ApiException(ErrorCode.INVALID_INPUT));
 		count("gym.auth.password_check", "ok");
 	}

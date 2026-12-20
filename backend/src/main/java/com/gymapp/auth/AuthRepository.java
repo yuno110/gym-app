@@ -48,8 +48,20 @@ public class AuthRepository {
 			String otpPurpose, Instant otpVerifiedAt, Instant passwordVerifiedAt) {
 	}
 
-	/** 비밀번호 실패 제한 판정. result: ok·failed / locked(retryAfterSeconds 동반). */
+	/** 비밀번호 실패 확정 결과. result: failed / locked(retryAfterSeconds 동반). */
 	public record FailureGate(String result, Integer retryAfterSeconds) {
+
+		public boolean locked() {
+			return "locked".equals(this.result);
+		}
+
+	}
+
+	/**
+	 * 비밀번호 비교 전 시도 예약 결과. result: ok(attemptId 동반) / locked(retryAfterSeconds 동반, 기록 없음).
+	 * 예약은 비교 결과가 정해지기 전에도 실패로 센다(35).
+	 */
+	public record AttemptReservation(String result, Integer retryAfterSeconds, UUID attemptId) {
 
 		public boolean locked() {
 			return "locked".equals(this.result);
@@ -121,12 +133,14 @@ public class AuthRepository {
 			.optional());
 	}
 
-	public Optional<OpenedSession> openPasswordSession(UUID accountId, Instant passwordChangedAt, byte[] refreshHash,
-			Instant now, Duration sessionTtl) {
+	/** A3 성공 확정: 예약을 지우고 세션을 연다. 예약이 없거나 비밀번호가 그사이 바뀌었으면 빈 값. */
+	public Optional<OpenedSession> openPasswordSession(UUID attemptId, UUID accountId, Instant passwordChangedAt,
+			byte[] refreshHash, Instant now, Duration sessionTtl) {
 		return this.tx.anonymous(jdbc -> jdbc.sql("""
 				select session_id, session_expires_at from private.auth_open_password_session(
-				  cast(:account as uuid), cast(:changedAt as timestamptz), cast(:refreshHash as bytea),
-				  cast(:now as timestamptz), cast(:ttl as integer))""")
+				  cast(:attempt as uuid), cast(:account as uuid), cast(:changedAt as timestamptz),
+				  cast(:refreshHash as bytea), cast(:now as timestamptz), cast(:ttl as integer))""")
+			.param("attempt", attemptId)
 			.param("account", accountId)
 			.param("changedAt", odt(passwordChangedAt))
 			.param("refreshHash", refreshHash)
@@ -149,50 +163,53 @@ public class AuthRepository {
 			.single());
 	}
 
-	/** A3 비밀번호 확인 전 잠금 판정(읽기만). phone 이 null 이면 IP별 제한만 본다. */
-	public FailureGate loginGate(String phoneOrNull, byte[] ipHash, Instant now, AuthProperties.Lockout lockout) {
-		return this.tx.anonymous(jdbc -> lockoutParams(jdbc.sql("""
-				select result, retry_after_seconds from private.auth_login_gate(
-				  cast(:phone as text), cast(:ipHash as bytea), cast(:now as timestamptz), cast(:max as integer),
-				  cast(:lock as integer), cast(:ipWindow as integer), cast(:ipMax as integer))"""), lockout)
-			.param("phone", phoneOrNull)
-			.param("ipHash", ipHash)
-			.param("now", odt(now))
-			.query((rs, n) -> gate(rs))
-			.single());
-	}
-
-	/** A3 실패 한 건 기록. 이번 실패로 상한에 닿았으면 locked. */
-	public FailureGate recordLoginFailure(String phoneOrNull, byte[] ipHash, Instant now,
+	/**
+	 * A3 1단계: 비밀번호 비교 전 잠금 판정과 시도 예약(한 짧은 거래, 번호 → IP advisory 잠금). phone 이 null 이면 IP별
+	 * 제한만 본다.
+	 */
+	public AttemptReservation beginLoginAttempt(String phoneOrNull, byte[] ipHash, Instant now,
 			AuthProperties.Lockout lockout) {
 		return this.tx.anonymous(jdbc -> lockoutParams(jdbc.sql("""
-				select result, retry_after_seconds from private.auth_record_login_failure(
+				select result, retry_after_seconds, attempt_id from private.auth_login_attempt_begin(
 				  cast(:phone as text), cast(:ipHash as bytea), cast(:now as timestamptz), cast(:max as integer),
 				  cast(:lock as integer), cast(:ipWindow as integer), cast(:ipMax as integer))"""), lockout)
 			.param("phone", phoneOrNull)
 			.param("ipHash", ipHash)
 			.param("now", odt(now))
+			.query((rs, n) -> reservation(rs))
+			.single());
+	}
+
+	/** A3 2단계: 틀린 비밀번호의 예약을 실패로 확정. 상한에 닿았으면 locked. */
+	public FailureGate failLoginAttempt(UUID attemptId, Instant now, AuthProperties.Lockout lockout) {
+		return this.tx.anonymous(jdbc -> lockoutParams(jdbc.sql("""
+				select result, retry_after_seconds from private.auth_login_attempt_fail(
+				  cast(:attempt as uuid), cast(:now as timestamptz), cast(:max as integer), cast(:lock as integer),
+				  cast(:ipWindow as integer), cast(:ipMax as integer))"""), lockout)
+			.param("attempt", attemptId)
+			.param("now", odt(now))
 			.query((rs, n) -> gate(rs))
 			.single());
 	}
 
-	/** password-check 전 주체 세션의 잠금 판정. 잠겼으면 남은 초. */
-	public Optional<Integer> passwordCheckGate(DbActor actor, Instant now, AuthProperties.Lockout lockout) {
+	/** password-check 1단계: 주체 세션의 잠금 판정과 시도 예약(세션 행 잠금으로 직렬화). */
+	public AttemptReservation beginPasswordCheck(DbActor actor, Instant now, AuthProperties.Lockout lockout) {
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
-				select private.auth_password_check_gate(cast(:now as timestamptz), cast(:max as integer),
-				  cast(:lock as integer)) as retry""")
+				select result, retry_after_seconds, attempt_id from private.auth_password_check_begin(
+				  cast(:now as timestamptz), cast(:max as integer), cast(:lock as integer))""")
 			.param("now", odt(now))
 			.param("max", lockout.maxFailures())
 			.param("lock", seconds(lockout.lockDuration()))
-			.query((rs, n) -> Optional.ofNullable((Integer) rs.getObject("retry")))
+			.query((rs, n) -> reservation(rs))
 			.single());
 	}
 
-	/** password-check 실패 한 건 기록. */
-	public FailureGate recordPasswordCheckFailure(DbActor actor, Instant now, AuthProperties.Lockout lockout) {
+	/** password-check 2단계: 틀린 비밀번호의 예약을 실패로 확정. */
+	public FailureGate failPasswordCheck(DbActor actor, UUID attemptId, Instant now, AuthProperties.Lockout lockout) {
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
-				select result, retry_after_seconds from private.auth_record_password_check_failure(
-				  cast(:now as timestamptz), cast(:max as integer), cast(:lock as integer))""")
+				select result, retry_after_seconds from private.auth_password_check_fail(
+				  cast(:attempt as uuid), cast(:now as timestamptz), cast(:max as integer), cast(:lock as integer))""")
+			.param("attempt", attemptId)
 			.param("now", odt(now))
 			.param("max", lockout.maxFailures())
 			.param("lock", seconds(lockout.lockDuration()))
@@ -228,10 +245,15 @@ public class AuthRepository {
 			.single());
 	}
 
-	/** 같은 세션의 password_verified_at 을 기록한다. 비밀번호가 그사이 바뀌었으면 빈 값. */
-	public Optional<Instant> markPasswordVerified(DbActor actor, Instant expectedChangedAt, Instant now) {
+	/**
+	 * password-check 3단계: 예약을 지우고 같은 세션의 password_verified_at 을 기록한다. 예약이 없거나 비밀번호가 그사이
+	 * 바뀌었으면 빈 값.
+	 */
+	public Optional<Instant> markPasswordVerified(DbActor actor, UUID attemptId, Instant expectedChangedAt, Instant now) {
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
-				select private.auth_mark_password_verified(cast(:expected as timestamptz), cast(:now as timestamptz)) as at""")
+				select private.auth_mark_password_verified(cast(:attempt as uuid), cast(:expected as timestamptz),
+				  cast(:now as timestamptz)) as at""")
+			.param("attempt", attemptId)
 			.param("expected", odt(expectedChangedAt))
 			.param("now", odt(now))
 			.query((rs, n) -> Optional.ofNullable(instant(rs, "at")))
@@ -267,6 +289,11 @@ public class AuthRepository {
 
 	private static FailureGate gate(ResultSet rs) throws SQLException {
 		return new FailureGate(rs.getString("result"), (Integer) rs.getObject("retry_after_seconds"));
+	}
+
+	private static AttemptReservation reservation(ResultSet rs) throws SQLException {
+		return new AttemptReservation(rs.getString("result"), (Integer) rs.getObject("retry_after_seconds"),
+				uuid(rs, "attempt_id"));
 	}
 
 	private static OffsetDateTime odt(Instant instant) {

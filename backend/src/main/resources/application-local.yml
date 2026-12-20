@@ -8,6 +8,11 @@ spring:
     user: ${GYM_DB_DEPLOY_USER:postgres}
     password: ${GYM_DB_DEPLOY_PASSWORD:gym_local_admin}
 
+# 같은 와이파이의 실기기(휴대폰)에서 접속할 수 있게 모든 주소(0.0.0.0)에 연다. 가짜 SMS·공개된 local 키를 쓰므로
+# 공용 와이파이에서는 띄우지 말 것. 이 PC 에서만 열려면 GYM_SERVER_ADDRESS=127.0.0.1 을 준다.
+server:
+  address: ${GYM_SERVER_ADDRESS:0.0.0.0}
+
 # 로컬 개발 전용 비밀값과 가짜 SMS. 운영·클라우드에서 쓰지 말 것(운영 금지). 이 값은 공개 저장소에 있으므로 비밀이 아니다.
 gym:
   auth:
