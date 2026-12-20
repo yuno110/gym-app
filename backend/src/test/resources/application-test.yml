@@ -1,0 +1,4 @@
+# 시험 프로필. 접속 정보는 Testcontainers 가 띄운 일회용 PostgreSQL 17 에서 시험 코드가 넣는다(GymPostgresContainer).
+logging:
+  level:
+    org.flywaydb: info

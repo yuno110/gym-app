@@ -1,0 +1,282 @@
+package com.gymapp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.util.UUID;
+
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * 골격 통합 시험: 일회용 PostgreSQL 17 → Flyway V1 적용 → 컨텍스트 기동 → 헬스 UP,
+ * 그리고 V1 로 옮긴 역할·스키마·시각 트리거·advisory 잠금 함수의 SQL 회귀.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+class SkeletonIntegrationTest {
+
+	private static final UUID ACCOUNT = UUID.fromString("12345678-9abc-4def-8123-456789abcdef");
+
+	/** 72001 = account 이름 공간, 0x12345678 = 위 UUID 앞 32비트. */
+	private static final int ACCOUNT_NAMESPACE = 72001;
+	private static final int ACCOUNT_KEY = 0x12345678;
+
+	@DynamicPropertySource
+	static void databaseProperties(DynamicPropertyRegistry registry) {
+		GymPostgresContainer.register(registry);
+	}
+
+	@LocalServerPort
+	int port;
+
+	@Autowired
+	DataSource appDataSource;
+
+	@Autowired
+	ObjectMapper objectMapper;
+
+	private final HttpClient http = HttpClient.newHttpClient();
+
+	private static Connection deployConnection() throws SQLException {
+		return DriverManager.getConnection(GymPostgresContainer.INSTANCE.getJdbcUrl(),
+				GymPostgresContainer.DEPLOY_USER, GymPostgresContainer.DEPLOY_PASSWORD);
+	}
+
+	private HttpResponse<String> get(String path) throws Exception {
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build();
+		return http.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
+	private static String queryString(Connection c, String sql) throws SQLException {
+		try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) {
+			assertThat(rs.next()).as(sql).isTrue();
+			return rs.getString(1);
+		}
+	}
+
+	// ---------------------------------------------------------------- 헬스 체크와 보안
+
+	@Test
+	void healthIsUpIncludingDatabaseWithoutDetails() throws Exception {
+		HttpResponse<String> response = get("/actuator/health");
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		JsonNode body = objectMapper.readTree(response.body());
+		assertThat(body.path("status").asString()).isEqualTo("UP");
+		assertThat(body.path("components").path("db").path("status").asString()).isEqualTo("UP");
+		// 세부 값(DB 제품명·검사 쿼리·접속 정보)은 노출하지 않는다.
+		assertThat(body.path("components").path("db").has("details")).isFalse();
+		assertThat(response.body()).doesNotContain("jdbc:").doesNotContain("PostgreSQL");
+	}
+
+	@Test
+	void everythingElseIsDenied() throws Exception {
+		assertThat(get("/api/v1/anything").statusCode()).isIn(401, 403);
+		assertThat(get("/actuator/env").statusCode()).isIn(401, 403);
+		assertThat(get("/").statusCode()).isIn(401, 403);
+	}
+
+	// ---------------------------------------------------------------- Flyway 와 역할·스키마
+
+	@Test
+	void flywayAppliedBaselineAndAppConnectsAsAppRole() throws Exception {
+		try (Connection c = deployConnection()) {
+			assertThat(queryString(c, "select string_agg(version || ':' || success, ',' order by installed_rank) "
+					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true");
+			assertThat(queryString(c, "show server_version")).startsWith("17.");
+			assertThat(queryString(c, "show timezone")).isEqualTo("Asia/Seoul");
+		}
+		try (Connection c = appDataSource.getConnection()) {
+			assertThat(queryString(c, "select current_user")).isEqualTo("gym_app");
+		}
+	}
+
+	@Test
+	void rolesSchemasAndOwnershipFollowBaseline() throws Exception {
+		try (Connection c = deployConnection()) {
+			assertThat(queryString(c, """
+					select string_agg(rolname || ':' || rolcanlogin || rolinherit || rolbypassrls || rolsuper, ',' order by rolname)
+					from pg_roles where rolname in ('gym_deploy', 'gym_signup', 'gym_app')"""))
+				.isEqualTo("gym_app:truefalsefalsefalse,gym_deploy:falsefalsefalsefalse,gym_signup:falsefalsefalsefalse");
+
+			assertThat(queryString(c, """
+					select string_agg(nspname || ':' || pg_get_userbyid(nspowner), ',' order by nspname)
+					from pg_namespace where nspname in ('api', 'app', 'private', 'core')"""))
+				.isEqualTo("api:gym_deploy,app:gym_deploy,core:gym_deploy,private:gym_deploy");
+
+			assertThat(queryString(c, """
+					select string_agg(p.proname || ':' || pg_get_userbyid(p.proowner) || ':' || p.prosecdef, ',' order by p.proname)
+					from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private'"""))
+				.isEqualTo("account_lock_key:gym_deploy:false,lock_account:gym_deploy:false,"
+						+ "lock_namespace:gym_deploy:false,set_row_timestamps:gym_deploy:false");
+
+			// public 스키마에는 우리 객체를 만들지 않는다.
+			assertThat(queryString(c, """
+					select count(*) from pg_class cl join pg_namespace n on n.oid = cl.relnamespace
+					where n.nspname = 'public'""")).isEqualTo("0");
+
+			// 실행 권한: 잠금 함수는 gym_signup 만. PUBLIC 과 gym_app 은 없음. 시각 트리거 함수는 PUBLIC 없음.
+			assertThat(queryString(c, """
+					select string_agg(f || ':' || has_function_privilege('gym_signup', f, 'EXECUTE')
+					                     || has_function_privilege('gym_app', f, 'EXECUTE'), ',' order by f)
+					from unnest(array['private.lock_namespace(text)', 'private.account_lock_key(uuid)',
+					                  'private.lock_account(uuid)']) f"""))
+				.isEqualTo("private.account_lock_key(uuid):truefalse,private.lock_account(uuid):truefalse,"
+						+ "private.lock_namespace(text):truefalse");
+			assertThat(queryString(c, """
+					select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+					  aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+					where n.nspname = 'private' and a.grantee = 0 and a.privilege_type = 'EXECUTE'"""))
+				.isEqualTo("0");
+
+			// 스키마 권한: gym_app 은 api USAGE 만, gym_signup 은 private USAGE.
+			assertThat(queryString(c, """
+					select string_agg(s || ':' || has_schema_privilege('gym_app', s, 'USAGE')
+					                     || has_schema_privilege('gym_signup', s, 'USAGE'), ',' order by s)
+					from unnest(array['api', 'app', 'private', 'core']) s"""))
+				.isEqualTo("api:truefalse,app:falsefalse,core:falsefalse,private:falsetrue");
+
+			// 배포 계정의 gym_* 구성원 관계는 평소 상태(INHERIT FALSE·SET FALSE)로 끝나야 한다.
+			assertThat(queryString(c, """
+					select count(*) from pg_auth_members m
+					where pg_get_userbyid(m.roleid) like 'gym\\_%' and (m.inherit_option or m.set_option)"""))
+				.isEqualTo("0");
+
+			// 함수 생성 역할의 전역 기본 PUBLIC EXECUTE 회수가 남아 있다.
+			assertThat(queryString(c, """
+					select string_agg(pg_get_userbyid(defaclrole), ',' order by 1)
+					from pg_default_acl where defaclobjtype = 'f' and defaclnamespace = 0"""))
+				.isEqualTo("gym_deploy,gym_signup");
+		}
+	}
+
+	// ---------------------------------------------------------------- 공통 시각 트리거
+
+	@Test
+	void setRowTimestampsKeepsCreatedAtAndAdvancesUpdatedAt() throws Exception {
+		try (Connection c = deployConnection()) {
+			c.setAutoCommit(false);
+			try (Statement s = c.createStatement()) {
+				s.execute("create temp table t_ts (id int primary key, v text, "
+						+ "created_at timestamptz not null default clock_timestamp(), updated_at timestamptz)");
+				s.execute("create trigger t_ts_set before insert or update on t_ts "
+						+ "for each row execute function private.set_row_timestamps()");
+				s.execute("insert into t_ts (id, v, updated_at) values (1, 'a', '2000-01-01')");
+				try (ResultSet rs = s.executeQuery("select created_at, updated_at from t_ts")) {
+					rs.next();
+					assertThat(rs.getTimestamp(2)).isEqualTo(rs.getTimestamp(1));
+				}
+				Timestamp created;
+				try (ResultSet rs = s.executeQuery("select created_at from t_ts")) {
+					rs.next();
+					created = rs.getTimestamp(1);
+				}
+				s.execute("update t_ts set v = 'b', created_at = '1999-01-01' where id = 1");
+				try (ResultSet rs = s.executeQuery("select created_at, updated_at from t_ts")) {
+					rs.next();
+					assertThat(rs.getTimestamp(1)).isEqualTo(created);
+					assertThat(rs.getTimestamp(2)).isAfter(created);
+				}
+			}
+			c.rollback();
+		}
+	}
+
+	// ---------------------------------------------------------------- advisory 잠금
+
+	@Test
+	void accountLockKeyFollowsKeyConvention() throws Exception {
+		try (Connection c = deployConnection()) {
+			assertThat(queryString(c, "select private.lock_namespace('account') || ',' || private.lock_namespace('request_key')"
+					+ " || ',' || coalesce(private.lock_namespace('other')::text, 'null')"))
+				.isEqualTo("72001,72002,null");
+			assertThat(queryString(c, "select private.account_lock_key('" + ACCOUNT + "')"))
+				.isEqualTo(Integer.toString(ACCOUNT_KEY));
+			assertThat(queryString(c, "select private.account_lock_key('ffffffff-0000-4000-8000-000000000000')"))
+				.isEqualTo("-1");
+		}
+	}
+
+	@Test
+	void lockAccountHoldsTransactionScopedLockUntilCommit() throws Exception {
+		try (Connection holder = deployConnection(); Connection other = deployConnection()) {
+			holder.setAutoCommit(false);
+			try (Statement s = holder.createStatement()) {
+				// 실제 호출 주체처럼 EXECUTE 를 받은 소유자 역할로 부른다.
+				s.execute("set local role gym_signup");
+				try (PreparedStatement ps = holder.prepareStatement("select private.lock_account(?)")) {
+					ps.setObject(1, ACCOUNT);
+					ps.executeQuery().close();
+				}
+			}
+
+			// 두 int4 키 형식(objsubid=2)으로 잡혀 있다.
+			assertThat(queryString(other, "select count(*) from pg_locks where locktype = 'advisory' and granted "
+					+ "and classid = " + ACCOUNT_NAMESPACE + " and objid = " + ACCOUNT_KEY + " and objsubid = 2"))
+				.isEqualTo("1");
+			// 다른 연결은 같은 키를 잡지 못한다.
+			assertThat(tryAccountLock(other)).isFalse();
+
+			holder.commit();
+
+			// 거래가 끝나면 풀린다(거래 한정 잠금).
+			assertThat(tryAccountLock(other)).isTrue();
+		}
+	}
+
+	private static boolean tryAccountLock(Connection c) throws SQLException {
+		c.setAutoCommit(false);
+		try (Statement s = c.createStatement();
+				ResultSet rs = s.executeQuery("select pg_try_advisory_xact_lock(" + ACCOUNT_NAMESPACE + ", " + ACCOUNT_KEY + ")")) {
+			rs.next();
+			return rs.getBoolean(1);
+		}
+		finally {
+			c.rollback();
+			c.setAutoCommit(true);
+		}
+	}
+
+	@Test
+	void lockAccountRejectsNull() throws Exception {
+		try (Connection c = deployConnection(); Statement s = c.createStatement()) {
+			assertThatThrownBy(() -> s.executeQuery("select private.lock_account(null)"))
+				.isInstanceOf(SQLException.class)
+				.extracting(e -> ((SQLException) e).getSQLState())
+				.isEqualTo("22004");
+		}
+	}
+
+	@Test
+	void appRoleCannotCallLockFunctions() throws Exception {
+		try (Connection c = appDataSource.getConnection(); Statement s = c.createStatement()) {
+			assertThatThrownBy(() -> s.executeQuery("select private.lock_account('" + ACCOUNT + "')"))
+				.isInstanceOf(SQLException.class)
+				.extracting(e -> ((SQLException) e).getSQLState())
+				.isEqualTo("42501");
+		}
+	}
+
+}
