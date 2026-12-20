@@ -1,6 +1,6 @@
 # 회원 모바일 앱 출시 로드맵
 
-**현재** [1~7단계 설계와 교차검증](stages/01-07-baseline.md)을 마치고 **8·9단계를 병행하고 있다**. 10단계 이후는 미착수이며 14단계는 제안이다. 2026-12-20 백엔드를 Supabase에서 Spring Boot + 관리형 PostgreSQL(자체 인증)로 전환하기로 결정했다([전환 결정 기록](../backend/spring-migration-decision.md)). 8단계는 이 결정에 맞춰 다시 정의한다.
+**현재** [1~7단계 설계와 교차검증](stages/01-07-baseline.md)을 마치고 **8·9단계를 병행하고 있다**. 10단계 이후는 미착수이며 14단계는 제안이다. 2026-12-20 백엔드를 Supabase에서 Spring Boot + 관리형 PostgreSQL(자체 인증)로 전환하기로 결정했다([전환 결정 기록](../backend/spring-migration-decision.md)). 8단계는 이 결정에 맞춰 "Spring Boot와 백엔드"로 다시 정의했다.
 
 8·9단계 계획을 보완하고 개발 PC 사전점검과 [로컬 준비 가이드](../backend/local-setup.md) 작성을 마쳤다. [화면별 요청·응답 대조표](../member-app/startup-api-matrix.md)의 38개 사례와 JSON 예시 18건을 [회원 앱 화면과 이동 흐름](../member-app/screen-flows.md)과 대조했다. 회원 필수 요구사항 103개의 화면 연결과 흐름도 3개, 디자인 방향 제안 3개까지 문서로 검토했다.
 
@@ -13,7 +13,7 @@
 
 | 실행 계획 | 시작 조건과 병행 범위 | 산출물과 완료 판단 |
 |---|---|---|
-| [8 · Supabase와 백엔드](stages/08-backend.md) | 기준선에서 9와 병행 | 재구축 가능한 DB와 서버 기능으로 첫 여정과 후속 계약·권한 시험 재현 |
+| [8 · Spring Boot와 백엔드](stages/08-backend.md) | 기준선에서 9와 병행 | 로컬 Spring 골격(Docker Compose PostgreSQL 17·Flyway·자체 인증)과 서버 기능으로 첫 여정을 HTTP로 재현하고 후속 계약·권한 시험 재현 |
 | [9 · 회원 앱 UI/UX](stages/09-member-design.md) | 02·07로 시작, 8의 응답과 대조 | P0 화면 흐름과 상태별 동작을 시안으로 검토 |
 | [10 · 회원 앱 초기 구축](stages/10-member-setup.md) | 9의 공통 화면·이동 규칙과 8의 초기 API 계약 안정 시 | 두 OS에서 실행하고 실제 응답·오류·세션 복구 확인 |
 | [11 · 회원 기능 개발](stages/11-member-features.md) | 10 기반 위에 8·9가 준비된 기능부터 | 두 회원 여정부터 P0 전체까지 기기별 연동 증거 확보 |

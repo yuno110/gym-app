@@ -1,5 +1,7 @@
 # Supabase auth 스키마 권한 제약에 따른 가입·권한 부여 설계 (결정과 조사 보고)
 
+> **폐기(역사 기록).** 2026-12-20 Spring Boot 전환과 자체 인증 결정으로 이 문서의 결정은 더 이상 현재 기준이 아니다([결정 기록](spring-migration-decision.md) 6절). 결정 1·2·5·7은 폐기, 3(매 요청 세션 검사)·4(최근 인증 가입 10분·탈퇴 5분)는 자체 세션 표 기준으로 유지, 6(계정 advisory 잠금과 잠금 뒤 재확인)은 유지(D4)한다. 아래 본문은 수정하지 않고 보존한다.
+
 [06 권한](06-security.md) · [05 함수](05-database-functions.md) · [03 DB 설계](03-database-design.md) · [01 로그인 방식](../foundation/01-tech-stack.md#9-로그인-방식) · [8단계 작업 순서](../plan/stages/08-backend.md#auth-constraint-follow-up) · [로컬 준비](local-setup.md) · [8-6·8-7 실행 기록](evidence/2026-12-17-privileges-auth.md)
 
 8-7 로컬 실험에서 확인한 Supabase auth 스키마 권한 제약([실행 기록](evidence/2026-12-17-privileges-auth.md) 4.9의 8-7-a~d)에 대해 설계 대안을 조사하고 사용자가 결정한 기록이다. 맨 위의 결정 상태가 현재 기준이다. 그 아래 조사 보고는 결정의 근거로 보존한 원문이다.
@@ -356,4 +358,4 @@ check_actor(매 요청)는 예외 밖에 둔다.
 | (c) | 4.3에 06:23(관리자 전용 판정의 app_metadata 확인) 행이 없고, 06:216·06:217 행(197·198줄)에 관리 표시 미러 트리거와 그 실행 소유자 권한이 없음 | 06:22 행 다음에 06:23 행(관리 표시 미러로 확인)을 추가했다. 06:216 행에 관리 표시 미러 트리거(`auth.users` AFTER INSERT·AFTER UPDATE)를, 06:217 행에 세션 미러·관리 표시 미러 실행 소유자의 권한(auth 권한 없음, OLD/NEW만, 각 미러 표 INSERT·DELETE 등 최소)을 넣었다. 줄 번호는 `git show 48a499f:docs/backend/06-security.md`로 확인했다(23·216·217줄) |
 | (d) | 4.4 8-8 목록(223~230줄)에 관리 표시 미러 확인 항목이 없음 | 항목 9(실제 열 이름, 관리 표시 키 `WHEN` 조건, 로그인 시 app_metadata 갱신 빈도)를 추가했다 |
 
-> 2026-12-20 백엔드를 Spring Boot + 관리형 PostgreSQL로 전환하기로 결정했다([결정 기록](spring-migration-decision.md)). 이 문서는 Supabase auth 스키마 제약을 전제로 한 결정이라 폐기 예정이며, 역사 기록으로 보존한다.
+> 2026-12-20 백엔드를 Spring Boot + 관리형 PostgreSQL로 전환하기로 결정했다([결정 기록](spring-migration-decision.md)). 이 문서는 Supabase auth 스키마 제약을 전제로 한 결정이라 폐기했으며, 역사 기록으로 보존한다(맨 위 표시 참고).

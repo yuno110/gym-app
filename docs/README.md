@@ -7,7 +7,7 @@
 ## 단계별 계획
 
 - [1~7단계 · 설계 기준선](plan/stages/01-07-baseline.md)
-- [8단계 · Supabase 환경 구축과 백엔드 개발](plan/stages/08-backend.md)
+- [8단계 · Spring Boot와 백엔드](plan/stages/08-backend.md)
 - [9단계 · 회원 앱 UI/UX 설계](plan/stages/09-member-design.md)
 - [10단계 · 회원 앱 프로젝트 초기 구축](plan/stages/10-member-setup.md)
 - [11단계 · 회원 앱 기능별 개발](plan/stages/11-member-features.md)
