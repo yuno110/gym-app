@@ -11,14 +11,14 @@
 | 수강권과 예약 | [passes](#s14) · [pass_class_types](#s15) · [pass_holds](#s16) · [bookings](#s17) · [booking_events](#s18) · [pass_ledger](#s19) |
 | 공지와 발송 | [announcements](#s20) · [notifications](#s21) · [notification_preferences](#s22) · [push_devices](#s23) · [push_outbox](#s24) |
 | 실행과 운영 | [command_results](#s25) · [private.pending_commands](#s26) · [private.account_deletions(축소)](#s27) · [api.app_versions](#s28) |
-| 인증 표 | [폐기된 미러 29·30](#s29) · [계정](#s31) · [세션](#s32) · [갱신 토큰](#s33) · [인증번호 시도](#s34) |
+| 인증 표 | [폐기된 미러 29·30](#s29) · [계정](#s31) · [세션](#s32) · [갱신 토큰](#s33) · [인증번호 시도](#s34) · [비밀번호 실패](#s35) |
 | 검산 | [관계와 삭제](#relations) · [T01~T30](#tests) · [후속 확인](#later) |
 
 <a id="rules"></a>
 
 ## 공통 규칙
 
-**범위** · 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 31~34 인증 표는 비노출 스키마 `private`에 둔다(스키마 배치는 제안안, 골격 단계에서 확정). 29·30 Auth 미러 표는 2026-12-20 Spring Boot 전환으로 폐기했다([전환 결정](spring-migration-decision.md) 6절). 모든 표는 배포 전용 역할 소유다([06 배포 기준](06-security.md#rows)). 전환 전에는 31만 `auth.users` FK 때문에 `postgres` 소유였으나 자체 인증에서는 그 이유가 없다. 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
+**범위** · 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 31~35 인증 표는 비노출 스키마 `private`에 둔다(스키마 배치는 제안안, 골격 단계에서 확정). 29·30 Auth 미러 표는 2026-12-20 Spring Boot 전환으로 폐기했다([전환 결정](spring-migration-decision.md) 6절). 모든 표는 배포 전용 역할 소유다([06 배포 기준](06-security.md#rows)). 전환 전에는 31만 `auth.users` FK 때문에 `postgres` 소유였으나 자체 인증에서는 그 이유가 없다. 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
 
 | 반복 표기 | 실제 적용 |
 |---|---|
@@ -40,7 +40,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 ## 인증과 진입점
 
-- 계정·세션·갱신 토큰·인증번호 시도는 우리 표 [31~34](#auth-tables)에 둔다. 전환 전의 `auth.users`·`auth.sessions`(Supabase 관리)와 그 사본 29·30, 읽기 래퍼, 번호 동기화 트리거는 없다([전환 결정](spring-migration-decision.md) 6절). 01·04는 31을 참조한다.
+- 계정·세션·갱신 토큰·인증번호 시도·비밀번호 실패는 우리 표 [31~35](#auth-tables)에 둔다. 전환 전의 `auth.users`·`auth.sessions`(Supabase 관리)와 그 사본 29·30, 읽기 래퍼, 번호 동기화 트리거는 없다([전환 결정](spring-migration-decision.md) 6절). 01·04는 31을 참조한다.
 - Spring이 접근 토큰의 서명·발급자·대상·만료를 검증하고, 거래를 열어 계정 U와 세션 S를 거래 한정 설정값으로 넘긴다(결정 D3·D9). 진입점은 그 값을 읽어 32의 S가 살아 있고 U의 세션인지 매 요청 확인한다. 예를 들어 U1의 S1이 로그아웃으로 삭제되면 접근 토큰 유효 기간(15분)이 남아도 조회·변경·푸시를 막는다. 제한·정지를 도입하면 별도 조건도 확인한다.
 - DB는 HTTP로 직접 노출하지 않는다. Spring 접속 역할은 `api` 진입 함수와 28 조회만 실행한다. 전 표 RLS 기본 거절, PUBLIC·Spring 접속 역할의 불필요한 권한과 소유자별 기본 함수 실행 권한을 회수한다. 로그인 없이 부를 수 있는 것은 28과 `is_registered`뿐이다. invoker 조회는 허용 열과 RLS를 함께 사용한다. 집계·변경은 비노출 private 진입점 자체에서 재검사한다. definer는 전용 소유자, 빈 search_path, 스키마를 명시한 객체명을 쓴다. 소유자의 RLS 우회 여부와 재귀를 시험한다. Spring에 core 실행·업무 표 직접 쓰기를 주지 않는다. [PostgreSQL 행 단위 보안](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)
 - 연결 풀에 이전 주체를 남기지 않도록 주체 설정은 거래 한정으로만 한다. 1차에는 업무 규칙을 DB 함수로 두고, 같은 업무를 DB 함수와 Java가 동시에 갱신하지 않는다(결정 D1).
@@ -691,7 +691,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 ## 인증 표
 
-자체 인증의 계정·세션·갱신 토큰·인증번호 시도 표다(결정 D9·D10·D17). 모두 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 앱·관리자 웹은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수(소유 `gym_auth`, SECURITY DEFINER)로만 접근한다. `gym_app`에는 표 권한이 없다(인증 단계 V2에서 확정, [06](06-security.md#roles)). 비밀번호·인증번호·토큰 원문은 어디에도 저장하지 않고 해시만 둔다. 아래 열 이름·타입·인덱스는 V2(`backend/src/main/resources/db/migration/V2__auth_tables_functions.sql`)로 확정했다. 네 표 모두 공통 규칙의 created_at·updated_at을 둔다.
+자체 인증의 계정·세션·갱신 토큰·인증번호 시도·비밀번호 실패 표다(결정 D9·D10·D17, 35는 사용자 결정 2026-12-20). 모두 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 앱·관리자 웹은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수(소유 `gym_auth`, SECURITY DEFINER)로만 접근하고 JPA 엔티티를 두지 않는다(결정 D2, 사용자 결정 2026-12-20). `gym_app`에는 표 권한이 없다(인증 단계 V2에서 확정, [06](06-security.md#roles)). 비밀번호·인증번호·토큰 원문은 어디에도 저장하지 않고 해시만 둔다. 아래 열 이름·타입·인덱스는 V2(`backend/src/main/resources/db/migration/V2__auth_tables_functions.sql`)로 확정했다. 다섯 표 모두 공통 규칙의 created_at·updated_at을 둔다. 발송 수·실패 수를 세는 창은 판정 시각(서버 주입 Clock) 이하의 행만 센다.
 
 <a id="s29"></a>
 
@@ -744,7 +744,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · 기본 PK(id). F(account_id) → 31(id) ON DELETE CASCADE. otp_purpose와 otp_verified_at은 함께 NULL이거나 함께 값이 있다.
 - **조회** · PK로 매 요청 세션 확인, (account_id)로 계정의 전체 세션을 찾는다. (expires_at)로 만료 정리 대상을 찾는다.
-- **처리** · 로그인 성공 시 만든다. 로그아웃·갱신 토큰 재사용 감지는 그 세션 행을, 관리자 비밀번호 초기화(U17)와 탈퇴는 그 계정의 모든 세션 행을 지운다. 비밀번호 변경 완료는 같은 거래에서 그 계정의 다른 세션 행을 모두 지우고 이번 세션만 남기며, 비밀번호 찾기 완료도 같다(사용자 결정 2026-12-20). 최근 인증 판정은 가입 완료에 otp_verified_at 10분, 휴대폰 번호 변경에 password_verified_at 10분(사용자 결정 2026-12-20), 탈퇴에 password_verified_at 5분을 쓴다([auth 제약 설계](auth-constraint-design.md) 결정 4 유지). 비밀번호 재확인은 같은 세션의 password_verified_at만 갱신하는 방식으로 확정했다(사용자 결정 2026-12-20, 열 이름은 V2로 확정, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)). 만료 행은 예약 작업이 지운다. 기기 행 23의 session_id는 사본이며 세션 삭제와 같은 거래에서 해당 기기 행을 지운다.
+- **처리** · 로그인 성공 시 만든다. 비밀번호 설정(A4)은 이 세션의 otp_verified_at 10분(가입·찾기) 또는 password_verified_at 10분(로그인 상태 변경, 사용자 결정 2026-12-20) 안에만 허용한다. 비밀번호 로그인과 재확인이 password_verified_at을 쓴다. 로그아웃·갱신 토큰 재사용 감지는 그 세션 행을, 관리자 비밀번호 초기화(U17)와 탈퇴는 그 계정의 모든 세션 행을 지운다. 비밀번호 변경 완료는 같은 거래에서 그 계정의 다른 세션 행을 모두 지우고 이번 세션만 남기며, 비밀번호 찾기 완료도 같다(사용자 결정 2026-12-20). 최근 인증 판정은 가입 완료에 otp_verified_at 10분, 휴대폰 번호 변경에 password_verified_at 10분(사용자 결정 2026-12-20), 탈퇴에 password_verified_at 5분을 쓴다([auth 제약 설계](auth-constraint-design.md) 결정 4 유지). 비밀번호 재확인은 같은 세션의 password_verified_at만 갱신하는 방식으로 확정했다(사용자 결정 2026-12-20, 열 이름은 V2로 확정, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)). 만료 행은 예약 작업이 지운다. 기기 행 23의 session_id는 사본이며 세션 삭제와 같은 거래에서 해당 기기 행을 지운다.
 - **예** · S1, U1, member_app, 01일 10:01, NULL, 01일 10:05, 31일 10:01.
 
 <a id="s33"></a>
@@ -775,17 +775,38 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 |---|---|---|
 | `phone` | `text` | 정규화한 대상 번호 |
 | `purpose` | `text` | sign_in(가입) / reset(비밀번호 찾기) / change_phone(번호 변경). 다른 목적의 확인에 쓸 수 없다 |
-| `code_hash` | `bytea` | 인증번호와 비밀 값을 섞은 해시(HMAC-SHA256, 목적·번호·인증번호를 섞음) |
+| `outcome` | `text` | sent(발송함, 기본값) / not_registered(찾기 대상 계정이 없어 발송하지 않은 거절 기록). 거절도 제한에 세기 위한 행 종류(인증 단계 추가, 검증 지적 반영) |
+| `code_hash` | `bytea?` | 인증번호와 비밀 값을 섞은 해시(HMAC-SHA256, 목적·번호·인증번호를 섞음). not_registered 행은 NULL |
 | `client_ip_hash` | `bytea?` | 요청 IP의 해시(같은 비밀의 HMAC-SHA256), IP별 제한용 |
 | `sent_at` | `timestamptz` | 발송 판정 시각. 재요청 간격·발송 수·만료의 기준(인증 단계 추가) |
 | `expires_at` | `timestamptz` | 발송 시각 + 180초 |
 | `attempts` | `integer` | 기본 0, 확인 시도마다 증가 |
 | `consumed_at` | `timestamptz?` | 확인 성공 시각 |
 
-- **DB** · 기본 PK(id). FK 없음(가입 전 번호도 대상). attempts ≥ 0. 해시 32바이트, expires_at > sent_at.
+- **DB** · 기본 PK(id). FK 없음(가입 전 번호도 대상). attempts ≥ 0. outcome은 sent·not_registered이고 not_registered는 purpose=reset만. sent는 해시 32바이트 필수, not_registered는 해시 NULL. expires_at > sent_at.
 - **조회** · (phone, sent_at DESC)로 최신 건과 번호별 발송 수, (client_ip_hash, sent_at)로 IP별 발송 수, (sent_at)로 전체 발송 수와 정리 대상을 찾는다.
-- **처리** · 재요청은 같은 번호·같은 목적의 마지막 발송 뒤 60초부터 허용한다(01 9장 기준). 번호별·IP별·전체 발송 수와 일일 상한은 application.yml 값으로 검사한다. 시도 횟수가 상한(5회)에 닿거나 만료되면 그 건은 더 확인하지 않는다. 확인은 그 번호·목적의 가장 최근 건만 본다. 성공하면 consumed_at을 쓰고 같은 거래에서 31 계정과 32 세션을 처리한다. 지난 행은 예약 작업이 지운다(보관 기간은 골격 단계에서 확정). 속도 제한은 모두 이 표로 센다(인증 단계 확정, 메모리 계수기 없음. 서버가 여러 대여도 같은 기준). 개발 환경은 가짜 발송기를 쓴다(결정 D8).
-- **예** · O1, 821000000001, sign_in, 해시, 해시, 01일 10:03, 1, 01일 10:00:40.
+- **처리** · 재요청은 같은 번호·같은 목적의 마지막 요청 뒤 60초부터 허용한다(01 9장 기준). 번호별·IP별·전체 요청 수와 일일 상한은 application.yml 값으로 검사한다. 제한 검사는 가입 여부 판정보다 먼저 하고, 찾기(reset) 대상 계정이 없으면 발송하지 않고 not_registered 행을 남긴 뒤 NOT_REGISTERED로 응답한다. 거절 행도 재요청 간격·번호별·IP별·전체·일일 제한에 똑같이 센다(같은 IP의 미가입 찾기 반복은 IP 상한에서 OTP_RATE_LIMITED). 시도 횟수가 상한(5회)에 닿거나 만료되면 그 건은 더 확인하지 않는다. 확인은 그 번호·목적의 가장 최근 sent 건만 본다. 성공하면 consumed_at을 쓰고 같은 거래에서 31 계정과 32 세션을 처리한다. 지난 행은 예약 작업이 지운다(보관 기간은 골격 단계에서 확정). 속도 제한은 모두 이 표로 센다(인증 단계 확정, 메모리 계수기 없음. 서버가 여러 대여도 같은 기준). 개발 환경은 가짜 발송기를 쓴다(결정 D8).
+- **예** · O1, 821000000001, sign_in, sent, 해시, 해시, 01일 10:03, 1, 01일 10:00:40.
+
+<a id="s35"></a>
+
+### 35. private.password_failures · 비밀번호 실패
+
+비밀번호 로그인(A3) 또는 본인 재확인(password-check)이 틀린 한 건이다. 실패 제한의 근거다(사용자 결정 2026-12-20, 인증 단계 추가). **변경형**
+
+| 열 | PostgreSQL | 의미와 값의 출처 |
+|---|---|---|
+| `kind` | `text` | login(A3) / password_check(재확인) |
+| `phone` | `text?` | login의 정규화 번호. 계정이 없는 번호도 같은 방식으로 기록한다. 형식이 틀린 입력이면 NULL |
+| `session_id` | `uuid?` | password_check의 32 세션 |
+| `client_ip_hash` | `bytea?` | login의 요청 IP 해시(34와 같은 HMAC-SHA256), IP별 실패 제한용 |
+| `failed_at` | `timestamptz` | 실패 판정 시각(서버 주입 Clock) |
+| `cleared_at` | `timestamptz?` | 연속 실패 수를 0으로 되돌린 시각(성공, 또는 잠금이 끝난 뒤의 첫 실패) |
+
+- **DB** · 기본 PK(id). phone은 31을 참조하지 않는다(계정이 없는 번호도 기록). F(session_id) → 32(id) ON DELETE CASCADE. login은 session_id 없음, password_check는 session_id 필수·phone·IP 없음. 번호 형식은 31과 같다. 해시 32바이트. cleared_at ≥ failed_at.
+- **조회** · (phone, failed_at) WHERE kind=login·미해제로 번호별 연속 실패, (session_id)로 세션별 연속 실패, (client_ip_hash, failed_at)로 IP별 실패 수, (failed_at)로 정리 대상을 찾는다.
+- **처리** · 같은 번호(login) 또는 같은 세션(password_check)의 미해제 실패가 5건이 되면 마지막 실패 뒤 15분 동안 잠근다(LOGIN_LOCKED 429, Retry-After). login은 같은 IP의 1시간 창 실패가 20건이 되어도 창이 빌 때까지 잠근다(해제와 무관하게 센다). 잠금 중에는 비밀번호를 보지 않고 기록도 하지 않는다. 성공하면 같은 거래에서 그 번호 또는 그 세션의 미해제 실패에 cleared_at을 쓴다. 값은 application.yml(`gym.auth.password.lockout`)에 둔다. 동시에 들어온 요청은 잠금 판정 뒤 비밀번호를 확인하므로 상한을 몇 건 넘길 수 있다. 지난 행은 34와 같은 정리 작업이 지운다(보관 기간은 34와 함께 정함).
+- **예** · F1, login, 821000000001, NULL, 해시, 01일 10:10, NULL.
 
 <a id="relations"></a>
 
@@ -802,7 +823,8 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | 04·05 → 20, 01·05·13·14·20 → 21 | 발신 센터 혼합, 같은 사건 중복 | 일반 알림은 현재 수신자·연결 확인, 예외는 21 참조 |
 | 01 → 22·23, 21·23 → 24 | 다른 사람의 기기에 발송 작업 연결 | 세션·설정·발송 직전 권한, 계정 교체 시 기존 작업 제거 |
 | 본문 25~28 | 중복 최종 결과·플랫폼 | 결과는 업무 변경과 함께 확정, 26 행은 커밋 전 삭제, 전체 탈퇴는 한 거래 |
-| 34(FK 없음) | 만료·소진 건의 재사용 | 시도 상한·만료·속도 제한, 성공 시 계정·세션 처리와 함께 커밋 |
+| 34(FK 없음) | 만료·소진 건의 재사용 | 시도 상한·만료·속도 제한, 성공 시 계정·세션 처리와 함께 커밋. 찾기 미가입 거절도 제한 검사 뒤 기록 |
+| 32 → 35(login은 FK 없음) | 다른 세션의 재확인 실패 연결 | 같은 번호·세션의 연속 실패와 IP별 실패로 잠금 판정, 성공 시 해제와 세션 발급·확인 시각 기록을 함께 커밋 |
 
 **연결 해제와 탈퇴** · t 기준 취소 마감 전 예약·대기를 한 센터 또는 전 센터에서 정리한다. 취소 한도 0도 허용하고 한도는 쓰지 않는다. 마감 후 확정은 유지하고 마감 대기는 일반 종료 원칙을 따른다. 홀딩과 권 기간은 계속 흐른다. 연결이 끊겨도 관리자는 남은 예약의 출석 처리·취소와 기존 수강권 변경·회수를 할 수 있다. 해제·탈퇴로 정리할 때 당사자 건별 알림은 없고 다른 승격자는 현 연결을 확인한다.
 

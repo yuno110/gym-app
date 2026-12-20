@@ -27,7 +27,7 @@
 
 ### 인증 표 경계
 
-31~34 인증 표([04](04-table-specification.md#auth-tables))는 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 비밀번호·인증번호·토큰 원문은 저장하지 않고 해시만 둔다. 앱·웹·운영자 SQL은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수로만 접근한다(인증 단계 V2에서 확정). 함수는 `gym_auth` 소유 SECURITY DEFINER이고 `gym_app`은 그 EXECUTE만 받으며 31~34 표 권한은 없다. 전환 전의 Supabase 관리 객체 경계(`auth.users`·`auth.sessions` 읽기 금지, 미러·래퍼)는 해당 스키마가 없어져 폐기했다.
+31~35 인증 표([04](04-table-specification.md#auth-tables))는 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 비밀번호·인증번호·토큰 원문은 저장하지 않고 해시만 둔다. 앱·웹·운영자 SQL은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수로만 접근한다(인증 단계 V2에서 확정). 함수는 `gym_auth` 소유 SECURITY DEFINER이고 `gym_app`은 그 EXECUTE만 받으며 31~35 표 권한은 없다. 인증 표에는 JPA 엔티티를 두지 않는다(결정 D2, 사용자 결정 2026-12-20). 전환 전의 Supabase 관리 객체 경계(`auth.users`·`auth.sessions` 읽기 금지, 미러·래퍼)는 해당 스키마가 없어져 폐기했다.
 
 <a id="rows"></a>
 
@@ -35,10 +35,10 @@
 
 ### 배포 기준
 
-1. DB를 HTTP로 직접 노출하지 않는다. Spring 접속 역할(`gym_app`, 로그인 가능·NOINHERIT·NOBYPASSRLS)은 api 진입 함수와 28 조회, 필요한 private 진입점 EXECUTE만 받는다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 `gym_deploy` 소유다([역할 표](#roles)). 전환 전에는 `auth.users` FK 때문에 31만 `postgres` 소유 예외였으나 31이 우리 계정 표가 되면서 이 예외는 없다. 31~34도 `gym_deploy` 소유와 ENABLE·FORCE RLS를 적용한다.
+1. DB를 HTTP로 직접 노출하지 않는다. Spring 접속 역할(`gym_app`, 로그인 가능·NOINHERIT·NOBYPASSRLS)은 api 진입 함수와 28 조회, 필요한 private 진입점 EXECUTE만 받는다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 `gym_deploy` 소유다([역할 표](#roles)). 전환 전에는 `auth.users` FK 때문에 31만 `postgres` 소유 예외였으나 31이 우리 계정 표가 되면서 이 예외는 없다. 31~35도 `gym_deploy` 소유와 ENABLE·FORCE RLS를 적용한다.
 2. 앱 객체의 PUBLIC·Spring 접속 역할·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html). 전역 회수는 함수를 만드는 `gym_*` 역할마다 배포 거래 안에서 `SET ROLE` 뒤 `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`으로 한다. 관리 역할이 `FOR ROLE`로 대신 실행하면 그 역할의 권한 상속(INHERIT)이 필요해 `42501 permission denied to change default privileges`로 거절된 실측이 있다(8-9, Supabase `postgres` 기준). 관리형 공급자의 관리 역할에서 같은지는 **D6 뒤 재확인**한다. 우리 마이그레이션은 public에 객체를 만들지 않는다.
 3. Spring 접속 역할은 api와 필요한 private 진입점의 스키마 USAGE, 공지 열을 위한 app USAGE를 받는다. core 사용 금지다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. 관리 역할도 `gym_*` 역할의 구성원 INHERIT와 SET을 평소 모두 FALSE로 둔다. `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다. 예외는 두 가지다. 배포(마이그레이션) 거래 안에서는 `SET ROLE`로 소유자를 정하는 구간 동안만 SET을 켜고([배포 거래의 SET](#deploy-set)), 백업 복원 작업 동안은 복원 대상 역할의 INHERIT·SET을 일시 완화한다([백업 복원](#restore)). 어느 쪽이든 끝나면 `pg_auth_members`에서 INHERIT·SET이 모두 FALSE인지 확인한다(사용자 결정 2026-12-17: 배포 때만 SET TRUE). 두 예외의 구체 방식은 관리형 공급자에서 **D6 뒤 재확인**한다.
-4. 표 전부(01~28, 31~34) ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS 역할은 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 전환 전의 예외(auth 관리 객체 읽기 래퍼, 미러 정기 대조)는 폐기했다. [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 따른다.
+4. 표 전부(01~28, 31~35) ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS 역할은 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 전환 전의 예외(auth 관리 객체 읽기 래퍼, 미러 정기 대조)는 폐기했다. [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 따른다.
 
 <a id="roles"></a>
 
@@ -48,19 +48,19 @@
 
 | 역할 | 상태 | 용도 | 소유 객체와 받는 권한 |
 |---|---|---|---|
-| `gym_deploy` | 유지 | 배포 전용 소유자 | 스키마 `api`·`app`·`private`·`core`, 업무 표, 31~34, `private.set_row_timestamps`, 잠금 함수 `private.lock_namespace`·`account_lock_key`·`lock_account` |
+| `gym_deploy` | 유지 | 배포 전용 소유자 | 스키마 `api`·`app`·`private`·`core`, 업무 표, 31~35, `private.set_row_timestamps`, 잠금 함수 `private.lock_namespace`·`account_lock_key`·`lock_account` |
 | `gym_signup` | 유지 | complete_signup 소유자 | private USAGE, 잠금 함수 세 개 EXECUTE, 01·03 가입 경로와 31·32의 가입 판정 열만 |
 | `gym_incomplete_cleanup` | 재해석 | 미완료 정리 소유자 | 전환 전 MFA 래퍼 권한은 없어지고 31·32·01·04의 정리 판정 열과 31 삭제만 |
 | `gym_command_exec` | 유지 | 실행 통로 run_command와 실행 함수 소유자 | 업무 표의 실행 경로 권한. 전환 전 내부 정책 대상 51개를 그대로 쓴다 |
 | `gym_command_accept` | 유지 | 시스템 작업 접수 accept_system 소유자 | 검사와 26 추가만 |
 | `gym_command_entry` | 추가 | 조합 함수 call_command·call_system_command 소유자(단순화 결정 9) | 표 권한 없음. 접수 함수와 run_command EXECUTE만 |
-| `gym_auth` | 추가 | 인증 진입 함수 소유자(V2) | private USAGE, 31~34의 동작별 열 권한과 정책, 잠금 함수 세 개와 `private.request_actor` EXECUTE. 진입 함수 10개(`private.auth_*`)를 SECURITY DEFINER로 소유 |
-| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 10개 EXECUTE, 31~34 표 권한 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). 작업별 접속 역할을 더 나눌지는 업무 단계에서 정함 |
+| `gym_auth` | 추가 | 인증 진입 함수 소유자(V2) | private USAGE, 31~35의 동작별 열 권한과 정책, 잠금 함수 세 개와 `private.request_actor` EXECUTE. 진입 함수 14개(`private.auth_*`)를 SECURITY DEFINER로 소유 |
+| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 14개 EXECUTE, 31~35 표 권한 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). 작업별 접속 역할을 더 나눌지는 업무 단계에서 정함 |
 | `gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync` | 폐기 | 전환 전 미러·번호 동기화 트리거 소유자 | 해당 표·트리거와 함께 없앤다 |
 | `gym_op_drain`·`gym_op_commands` | 폐기 | 전환 전 실행기·정지 제어 | 한 거래 실행으로 필요 없다(동시성 단순화) |
 
 - 표에 없는 기능별 소유 역할(`gym_actor_check`, `gym_notify`, `gym_member_read` 등 전환 전 마이그레이션의 역할)은 이름과 권한을 그대로 옮긴다. 운영 접속 역할 `gym_op_*` 가운데 폐기한 둘을 뺀 나머지(`gym_op_center_jobs`, `gym_op_prune_results`, `gym_op_terms` 등)를 Spring 작업자의 접속 역할로 따로 둘지 하나로 합칠지는 골격 단계에서 확정한다.
-- Spring 접속 역할에 private USAGE가 생기더라도 31~34는 표 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다. V2에서 private USAGE를 주었고 `backend/src/test/java/com/gymapp/auth/AuthDatabaseIntegrationTest.java`가 직접 조회·변경 거절(42501)을 확인한다.
+- Spring 접속 역할에 private USAGE가 생기더라도 31~35는 표 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다. V2에서 private USAGE를 주었고 `backend/src/test/java/com/gymapp/auth/AuthDatabaseIntegrationTest.java`가 직접 조회·변경 거절(42501)을 확인한다.
 - 전환 전 `postgres`의 `gym_*` 구성원(명시 행과 ADMIN 행)에 관한 실측은 Supabase 기준이다. 관리형 공급자의 관리 역할로 같은 구성을 만들 수 있는지는 **D6 뒤 재확인**한다.
 
 <a id="deploy-set"></a>
@@ -105,7 +105,7 @@
 - 28은 Spring 접속 역할의 SELECT USING을 platform이 ios 또는 android인 행으로 제한하고 platform, minimum_build, latest_build, store_url만 준다. 추가 열과 공통 시각은 숨긴다. 전환 전 정책 `app_versions_public_select`의 대상 역할(anon, authenticated)만 Spring 접속 역할로 바꾸고 조건은 그대로 둔다(결정 D3).
 - 20은 Spring 접속 역할의 SELECT USING을 비노출 판정 함수 private.can_read_announcement(center_id)가 참일 때로 둔다. 함수는 거래 한정 설정값의 현재 세션으로 등록 M(C) 또는 A(C)인지 확인해 참·거짓만 준다. 별도 주체 인자를 받지 않는다. id, center_id, title, body, is_pinned, published_at만 허용한다. 목록은 body도 뺀다. 본문은 같은 범위의 상세에서만 반환한다. 열 권한만으로 본문과 목록을 구분할 수 없으므로 api 반환형도 고정한다.
 - **함수 내부 표기**에서 R/I/U/D는 각각 SELECT/INSERT/UPDATE/DELETE다. ‘등록’은 회원 권한도 포함한다. 각 칸은 해당 주체의 허용 호출이 일으킬 수 있는 효과의 상한이다. 빈 권한은 –로 쓴다. 관리자 R도 호출별 반환 열을 합쳐 공개하지 않는다. R에는 내부 판정·집계가 포함되며 클라이언트 반환은 3절로 좁힌다. 공통 검사·잠금·접수·후속 처리와 자동 부수 효과는 마지막 칸을 합쳐 읽는다. 운영·서버도 마지막 칸의 지정 경로에만 해당한다. 연쇄 삭제·SET NULL은 FK 효과로만 허용하며 자식에 독립 변경 권한을 추가하지 않는다. 탈퇴 센터 선별과 신청 삭제 검산의 R은 각각 06·07의 지정 키만 내부에서 읽는 권한이다.
-- **공통 시각**은 [04의 구분](04-table-specification.md#rules)과 [05의 기록 시각](05-database-functions.md#contract)을 따른다. 모든 INSERT에서 created_at은 DB 기본값 clock_timestamp()로 채운다. 변경형(01·04~06·08·11·13·14·16·17·21~25·28·31~34)에만 비노출 SECURITY INVOKER 행 트리거 함수를 둔다. BEFORE INSERT는 NEW.updated_at을 NEW.created_at과 같게, BEFORE UPDATE는 created_at을 보존하고 NEW.updated_at을 clock_timestamp()로 설정해 NEW를 반환한다. 별도 테이블 쓰기 없이 WITH CHECK 전에 적용한다. [PostgreSQL 행 트리거](https://www.postgresql.org/docs/current/trigger-definition.html)를 따른다.
+- **공통 시각**은 [04의 구분](04-table-specification.md#rules)과 [05의 기록 시각](05-database-functions.md#contract)을 따른다. 모든 INSERT에서 created_at은 DB 기본값 clock_timestamp()로 채운다. 변경형(01·04~06·08·11·13·14·16·17·21~25·28·31~35)에만 비노출 SECURITY INVOKER 행 트리거 함수를 둔다. BEFORE INSERT는 NEW.updated_at을 NEW.created_at과 같게, BEFORE UPDATE는 created_at을 보존하고 NEW.updated_at을 clock_timestamp()로 설정해 NEW를 반환한다. 별도 테이블 쓰기 없이 WITH CHECK 전에 적용한다. [PostgreSQL 행 트리거](https://www.postgresql.org/docs/current/trigger-definition.html)를 따른다.
 - 아래 ‘열만’은 업무 열 기준이다. 직접 쓰는 함수 소유자도 두 공통 시각의 INSERT·UPDATE 열 권한 없이 기록하며 클라이언트 지정은 거절한다. 추가형에는 updated_at이 없고 잠금 전용·변경 0건에는 시각 갱신도 없다. 시각을 읽는 권한은 필요한 경로에만 별도로 준다.
 - **내부 RLS**는 용도별 NOLOGIN·NOBYPASSRLS 함수 소유자를 대상으로 아래 동작만 연다. Spring 접속 역할 대상의 20·28 정책과 별개다. SELECT·DELETE는 USING으로 기존 행, INSERT는 WITH CHECK로 새 행, UPDATE는 USING과 WITH CHECK 양쪽을 검사한다. [UPDATE 조건·식에서 읽는 열](https://www.postgresql.org/docs/current/sql-update.html)과 DELETE의 참조 열에는 SELECT가 필요하다. [CREATE POLICY의 UPDATE 행과 각주 (a)](https://www.postgresql.org/docs/current/sql-createpolicy.html)에 따라 기존 값이나 새 값을 읽는 UPDATE는 SELECT USING으로 기존 행을 거르고 새 행도 검사한다. WHERE가 기존 열을 읽으면 RETURNING을 생략해도 같다. 명시하지 않은 동작은 정책과 GRANT 모두 없다. [PostgreSQL CREATE POLICY](https://www.postgresql.org/docs/current/sql-createpolicy.html)의 허용 정책 OR 결합을 고려해 역할별·동작별로 분리하고 공통 조건을 각 분기 안에 넣는다. 전환 전 마이그레이션의 정책 183개 중 182개는 이 원칙의 `gym_*` 대상 정책이라 그대로 유지한다(결정 D3).
 - 내부 정책에서 정적으로 검사 가능한 상태·종류·필수값은 아래 조건을 적용한다. 예를 들어 승인용 06 변경은 기존 pending에서 새 approved와 결정 A 필수, 정리용 21 삭제는 30일 경과, 18·19는 추가만 가능하다. 일반 회원 조회와 회원용 집계에는 무조건 참인 정책을 두지 않는다. 검사·시스템 처리 등에서 정책만으로 대상을 정할 수 없는 내부 동작은 해당 전용 역할에 한해 USING 또는 WITH CHECK가 true일 수 있다. **이 경우 RLS 자체는 그 역할의 센터 간 접근을 막지 못한다.** 행별 U·S·C·N·M·A·원인·기존값 비교는 검증된 함수 인자와 명시적 조회·변경 조건으로 강제한다. 원행 잠금 뒤 새 값의 부모·소유·상태까지 확인하고 기대 건수와 다르면 중단한다. 클라이언트가 바꿀 수 있는 세션 변수로 정책을 열지 않는다.
@@ -163,7 +163,8 @@
 | 31 private.accounts | – | – | `gym_deploy` 소유, 비노출, ENABLE·FORCE RLS. 인증 처리 RIU(로그인·비밀번호·번호 변경), 가입 R, 검사 R 식별·종류, 운영 I 관리자 계정·U 비밀번호 초기화, 탈퇴·미완료 정리 D. 비밀번호 해시는 인증 처리만 R. 클라이언트·운영 SQL 직접 접근 없음 |
 | 32 private.auth_sessions | – | – | 인증 처리 RIUD(로그인·재확인 시각·마지막 활동·로그아웃·재사용 폐기), 검사 R 매 요청, 기기 정리 R, 31 삭제 연쇄 |
 | 33 private.auth_refresh_tokens | – | – | 인증 처리 RIU(발급·회전), 재사용 감지 시 32 삭제 연쇄, 원문 없음 |
-| 34 private.otp_challenges | – | – | 인증 처리 RIU(발송·시도·성공), 정리 D. 속도 제한 집계 R |
+| 34 private.otp_challenges | – | – | 인증 처리 RIU(발송·찾기 미가입 거절 기록·시도·성공), 정리 D. 속도 제한 집계 R |
+| 35 private.password_failures | – | – | 인증 처리 RIU(로그인·재확인 실패 기록, 성공 시 cleared_at만), 정리 D. 실패 제한 집계 R. 계정 존재와 무관하게 번호로 기록 |
 
 ### 내부 정책의 동작별 조건
 
@@ -177,7 +178,7 @@
 | 14~16 | 등록 회원 조회·홀딩은 미회수 권, 취소·종료는 미취소 홀딩. 지난 상세 전용 R은 등록 C·본인 M·지난 노출 L의 confirmed B가 사용한 같은 C·M의 회수 P만 허용하며 이름만 반환. 복구·관리 조회는 회수 상태도 필요 | 발급 때 M과 허용 K 고정, 잔여·기간·홀딩 전후는 원장과 일치. 회원 홀딩 변경으로 P·소유자 교체 불가 |
 | 17~20 | 승격은 waiting, 출석·수업 알림 표식은 confirmed, 취소는 대상 상태 일치 | 생성은 waiting 또는 confirmed, 승격은 confirmed, 취소·종료는 cancelled 또는 expired. C·M·L 고정. 사건·원장·공지는 추가만 |
 | 21~24 | 읽음은 30일 미만 미읽음, 정리는 만료 건. 기기 삭제는 본인 S 종료·제출 토큰 인계·본인 N·S의 토큰 변경 또는 reset=true 교체·소멸·확정 무효만. 해제 UPDATE USING은 21로 같은 N·F·C 일반 건을 확인한 pending·sending만. 해제 SELECT USING에는 같은 관계의 skipped·기한 NULL도 포함. 점유와 발송은 5절 상태별 제한 | 새 알림 미읽음, 읽음 후 시각 필수. 기기 삽입은 검증한 N·S와 제출 토큰만, 갱신은 동일 N·S·토큰의 reset=false에서 플랫폼·등록 시각만. 발송 생성 pending, 점유 sending에만 기한 필수, 해제 WITH CHECK는 같은 일반 건의 skipped와 lease_until NULL만, 종료 시 기한 제거. 준비 승인은 sending에서 NULL → 현 시도 번호만 허용 |
-| 25~28, 31~34 | 참조 제거는 해당 신청 결과, 삭제는 탈퇴 관련 결과와 같은 거래의 Q만. 빌드 수정은 같은 플랫폼. 32·33 삭제는 해당 세션·계정만 | 결과 변경은 해당 참조 NULL만, updated_at은 자동 기록, 26 수정 금지. 빌드는 0 이상 최소 ≤ 최신. 33 회전은 used_at NULL → 시각만 |
+| 25~28, 31~35 | 참조 제거는 해당 신청 결과, 삭제는 탈퇴 관련 결과와 같은 거래의 Q만. 빌드 수정은 같은 플랫폼. 32·33 삭제는 해당 세션·계정만 | 결과 변경은 해당 참조 NULL만, updated_at은 자동 기록, 26 수정 금지. 빌드는 0 이상 최소 ≤ 최신. 33 회전은 used_at NULL → 시각만, 35 해제는 cleared_at NULL → 시각만 |
 
 <a id="calls"></a>
 
@@ -341,8 +342,9 @@
 
 ## 6. 서버 비밀과 Spring Boot 이전
 
-- 비노출 함수는 HTTP로 노출하지 않는다. Spring만 DB에 접속하고 작업별 함수 EXECUTE로 범위를 나눈다. DB 자격·접근 토큰 서명 키·갱신 토큰 해시 비밀·인증번호 해시 비밀·SMS 업체 키·푸시 업체 키·신호 암호화 키는 서버 비밀 저장소에 용도별로 격리하고 교체·폐기 경로를 시험한다. 로컬은 `.env`, 클라우드 비밀 저장소는 호스팅을 정할 때 확정한다(결정 D7).
-- 앱·웹·Git·URL·예약 명령·오류에 비밀을 남기지 않는다. 로그는 동작·결과 코드·비식별 상관값과 처리 건수 위주로 제한한다. 본문·파라미터·토큰·인증번호·번호·이름·생일·성별·사본·동의 원문·기기 토큰·인계 검토 원문·기기 참조는 DB 오류와 외부 추적 도구까지 마스킹한다. 25·26에는 05가 정한 해시·참조·실행 최소 인자만 둔다. 운영 조회도 담당 범위로 제한한다.
+- 비노출 함수는 HTTP로 노출하지 않는다. Spring만 DB에 접속하고 작업별 함수 EXECUTE로 범위를 나눈다. DB 자격·접근 토큰 서명 키·인증번호 해시 비밀(IP 해시 겸용)·SMS 업체 키·푸시 업체 키·신호 암호화 키는 서버 비밀 저장소에 용도별로 격리하고 교체·폐기 경로를 시험한다. 로컬은 `.env`, 클라우드 비밀 저장소는 호스팅을 정할 때 확정한다(결정 D7).
+- 갱신 토큰은 키 없는 SHA-256으로 해시하므로 따로 둘 비밀이 없다. 토큰 원문이 256비트 난수라 키 없이도 해시에서 원문을 찾을 수 없다(04 33).
+- 앱·웹·Git·URL·예약 명령·오류에 비밀을 남기지 않는다. 로그는 동작·결과 코드·비식별 상관값과 처리 건수 위주로 제한한다. 본문·파라미터·토큰·인증번호·번호·이름·생일·성별·사본·동의 원문·기기 토큰·인계 검토 원문·기기 참조는 DB 오류와 외부 추적 도구까지 마스킹한다. 예외는 `local`·`test` 프로필의 가짜 SMS 발송기 하나로, 문자를 보내지 않는 대신 인증번호와 번호 뒤 4자리를 로그에 찍는다. 이 발송기는 그 두 프로필에서 설정을 켰을 때만 만들어지고 `prod`가 함께 켜지면 기동을 거부한다([01 9장](../foundation/01-tech-stack.md#개발-중-테스트)). 25·26에는 05가 정한 해시·참조·실행 최소 인자만 둔다. 운영 조회도 담당 범위로 제한한다.
 - Spring Security는 요청마다 접근 토큰을 검증하고, 거래를 열어 검증한 U·S만 거래 한정 설정값으로 넘긴다(`set_config(…, true)`). DB가 check_actor로 세션 표를 재검사한다. 연결 풀에 주체나 역할 상태를 남기지 않으며 값이 없으면 진입점이 거절한다. HTTP 본문의 주체를 전달하지 않는다. 공지처럼 invoker에 의존한 조회도 2절의 동일한 SELECT USING을 유지한다.
 - 업무 로직을 Java로 옮길 때는 기능 하나씩 옮기고 같은 업무를 DB 함수와 Java가 동시에 갱신하지 않는다(결정 D1). 옮길 때마다 같은 요청 키·결과·오류 코드를 유지하고 4절의 거래 경계와 7절 시험을 다시 통과한다. 옮긴 기능의 이전 EXECUTE와 열 권한은 회수한다.
 
@@ -350,7 +352,7 @@
 
 ## 7. 구현 후 검증 계획
 
-[04 검증표](04-table-specification.md#tests)와 [05의 재현 순서](05-database-functions.md#tests)를 유지한다. 두 센터와 각 관리자·등록 회원·타 회원·미완료 계정·다른 폰을 준비한다. 권한 있는 대조군과 한 조건만 바꾼 거절군을 별도 연결에서 실행한다. 제3 연결로 커밋 전후 대상 행·이력·원장·알림·발송·25·26·31~34를 비교한다. 아래 ‘불변’은 업무 데이터 기준이다. 거절 코드 저장은 4절을 따르며 조회는 모두 변경 0건이다. 권한 탐침은 실제 Spring 접속 역할과 실제 토큰으로 한다.
+[04 검증표](04-table-specification.md#tests)와 [05의 재현 순서](05-database-functions.md#tests)를 유지한다. 두 센터와 각 관리자·등록 회원·타 회원·미완료 계정·다른 폰을 준비한다. 권한 있는 대조군과 한 조건만 바꾼 거절군을 별도 연결에서 실행한다. 제3 연결로 커밋 전후 대상 행·이력·원장·알림·발송·25·26·31~35를 비교한다. 아래 ‘불변’은 업무 데이터 기준이다. 거절 코드 저장은 4절을 따르며 조회는 모두 변경 0건이다. 권한 탐침은 실제 Spring 접속 역할과 실제 토큰으로 한다.
 
 | 사례 | 주체와 조건 | 허용 결과와 거절 시 확인 |
 |---|---|---|
@@ -384,12 +386,12 @@
 | T28 | 회원 조회 후 로그아웃, 같은 접근 토큰 재사용 | 로그아웃 커밋 뒤 조회·변경·등록·푸시·갱신 0, 롤백이면 세션 유지. 다른 폰 유지 |
 | T29 | 회원 승격·취소·재신청과 옛 취소 재전송 | 승격은 같은 B, 재신청은 새 B. 옛 요청으로 새 B 변경·추가 복구 0. 본인 미회수 P의 옛 B 차감·복구에 같은 노출 수업이 재귀 없이 표시되고 일정에는 취소 0. 타 C·M·P·무관 B·미노출 L의 수업 정보와 adjust의 예약 연결 0 |
 | T30 | 풀 지연·잠금 대기 초과·DB 재시작 | DB 진입 시각으로 마감, 진입 뒤 대기는 t 유지. 일시 실패는 효과 0, 재전송 후 누락·중복 0 |
-| N13 | Spring 접속 역할·조합 역할의 권한 탐침 | 업무 표·31~34 직접 읽기·쓰기, run_command 직접 호출, handoff 위조, core 실행 모두 거절 |
+| N13 | Spring 접속 역할·조합 역할의 권한 탐침 | 업무 표·31~35 직접 읽기·쓰기, run_command 직접 호출, handoff 위조, core 실행 모두 거절 |
 
 ### 실제 환경에서 별도로 확인할 항목
 
 - 변경형 전체에서 INSERT 시 created_at=updated_at, UPDATE 시 created_at 유지와 DB 기록 시각 반영을 확인한다. 21 읽음·25 참조 제거도 포함한다. 추가형의 updated_at 부재, 공통 시각 임의 지정 거절과 잠금·0건 처리의 시각 불변을 확인한다.
-- 역할별 실제 ACL·기본 ACL·소유자·상속·BYPASSRLS·FORCE·정책·함수 서명과 search_path를 카탈로그와 대조한다. 04의 표(01~28, 31~34)마다 네 동작을 직접 시도하고 허용 열 외 SELECT, RETURNING, upsert, 조인, 원표·뷰·private 직접 호출과 다른 스키마 경로를 검사한다. RLS가 행을 숨기는 경우와 권한 오류를 구별한다. 대체 객체·임시 테이블·오버로드로 실행 대상을 바꿀 수 없어야 한다.
+- 역할별 실제 ACL·기본 ACL·소유자·상속·BYPASSRLS·FORCE·정책·함수 서명과 search_path를 카탈로그와 대조한다. 04의 표(01~28, 31~35)마다 네 동작을 직접 시도하고 허용 열 외 SELECT, RETURNING, upsert, 조인, 원표·뷰·private 직접 호출과 다른 스키마 경로를 검사한다. RLS가 행을 숨기는 경우와 권한 오류를 구별한다. 대체 객체·임시 테이블·오버로드로 실행 대상을 바꿀 수 없어야 한다.
 - 54개와 추가 호출을 역할별로 반복한다. C1·C2 동시 권한 중 C1만 회수하고 접수 직후·잠금 대기·재부여 후 각각 C1 옛 A 거절과 C2 유지를 확인한다. 운영 기준은 관리자 전용 계정이다. 별도 방어 시험에서만 두 자격을 겹쳐 놓고 회원 자격과 관리자 권한이 섞이지 않는지 본다. 미노출 수업·공지 본문·모두 읽음·타인 집계·토큰·로그까지 비교한다.
 - 관리형 PostgreSQL이 정해지면(결정 D6) 그 환경에서 배포 거래의 SET 일시 허용, 백업 복원, 기본 권한 회수, advisory 순서, 잠금 대기·문장 시간 초과 값을 다시 시험한다(**D6 뒤 재확인**, Supabase 실측은 재검증 필요). 기존 미확정 동작을 권한 확대나 세션 검사 생략으로 대체하지 않는다. 허용한 예외는 배포 거래 안의 SET 일시 허용([배포 거래의 SET](#deploy-set))과 복원 작업 동안의 INHERIT·SET 일시 완화([백업 복원](#restore))뿐이다.
 - 동시성은 N0~N16([05 10장](05-database-functions.md#tests))으로 확인한다. T18은 백그라운드·종료·복귀 실기기에서 동일 본문 전달과 계정 격리를 모두 확인한다. 실패하면 해당 전송 방식 채택을 보류한다.

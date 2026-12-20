@@ -2,7 +2,7 @@
 
 회원 앱·관리자 웹의 앱 서버다. 저장소 안의 **독립 Gradle 프로젝트**이며 저장소 루트에는 빌드 파일을 두지 않는다(결정 D14). 설계 근거는 [전환 결정](../docs/backend/spring-migration-decision.md), [로컬 준비](../docs/backend/local-setup.md), [8단계 계획](../docs/plan/stages/08-backend.md)이다.
 
-지금은 **인증 단계**다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수)과 V2(인증 표 31~34, 주체 전달 함수, 인증 진입 함수)까지 있다. 업무 표·함수는 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
+지금은 **인증 단계**다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수)과 V2(인증 표 31~35, 주체 전달 함수, 인증 진입 함수)까지 있다. 업무 표·함수는 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
 
 ## 구성
 
@@ -15,7 +15,7 @@
 | 앱 포트 | 8080 (`GYM_SERVER_PORT`로 변경) |
 | 시간대 | Asia/Seoul (JVM·Jackson·DB 세션) |
 | 패키지 루트 | `com.gymapp` (단일 모듈. 하위 패키지 `common.api` 봉투·오류 코드, `common.db` 주체 전달 거래·SQLSTATE 변환, `common.config` 보안·시계, `auth` 자체 인증) |
-| DB 접근 | 엔티티는 JPA, DB 함수 호출은 JdbcClient(결정 D2 메모, 사용자 결정 2026-12-20). 인증 표는 함수로만 접근해 엔티티가 없다 |
+| DB 접근 | 엔티티는 JPA, DB 함수 호출은 JdbcClient(결정 D2 메모, 사용자 결정 2026-12-20). 인증 표(31~35)는 DB 함수로만 접근하고 JPA 엔티티를 쓰지 않는다. JPA 엔티티는 이후 Java로 옮기는 업무 기능부터 쓴다(결정 D2, 사용자 결정 2026-12-20) |
 | 프로필 | `local`(로컬 개발 기본값), `test`(시험) |
 
 ### DB 계정
@@ -25,7 +25,7 @@
 | `postgres` (로컬 superuser) | Flyway 마이그레이션(배포 계정) | 로컬 컨테이너에서만 superuser. 관리형 DB의 관리 역할은 D6 뒤 재검증 |
 | `gym_app` | Spring 앱 접속 역할 | LOGIN·NOINHERIT·NOBYPASSRLS. 첫 기동 때 `docker/initdb/10-create-app-role.sh`가 만든다. 권한은 Flyway가 정한다(V1 api USAGE, V2 private USAGE와 인증 진입 함수 EXECUTE. 표 권한 없음) |
 | `gym_deploy`, `gym_signup` | NOLOGIN 소유자 | Flyway V1이 만든다(06 역할 표) |
-| `gym_auth` | NOLOGIN 인증 함수 소유자 | Flyway V2가 만든다. 31~34의 동작별 권한을 가진다 |
+| `gym_auth` | NOLOGIN 인증 함수 소유자 | Flyway V2가 만든다. 31~35의 동작별 권한을 가진다 |
 
 Flyway 이력 표는 전용 스키마 `flyway`(`flyway.flyway_schema_history`)에 둔다. 업무 스키마는 `api`·`app`·`private`·`core`(모두 `gym_deploy` 소유)이고 `public`에는 객체를 만들지 않는다.
 
@@ -35,7 +35,7 @@ Flyway 이력 표는 전용 스키마 `flyway`(`flyway.flyway_schema_history`)�
 - `application-local.yml`과 `compose.yaml`에는 **로컬 개발용 기본값만** 있다(`gym_local_admin`, `gym_app_local`). 운영·클라우드에서 쓰지 않는다. 바꾸려면 같은 이름의 환경 변수를 주거나 `backend/.env`(Git 제외)에 적는다. Compose와 Spring 양쪽에 같은 값을 줘야 한다.
 - 로그인 역할의 암호는 마이그레이션에 넣지 않는다(Flyway 파일·이력에 남지 않게).
 - 인증 비밀값은 `GYM_JWT_SECRET`(접근 토큰 HS256 서명 키), `GYM_OTP_HASH_SECRET`(인증번호·IP 해시 HMAC 키)로 받는다. 둘 다 Base64, 디코드 32바이트 이상이어야 기동한다. `application-local.yml`의 값은 **로컬 전용**이고 운영에서 쓰지 않는다.
-- 가짜 SMS 발송기는 `local`·`test` 프로필에서 `gym.auth.sms.fake.enabled=true`일 때만 생기고 `prod`가 함께 켜지면 기동을 거부한다. 인증번호를 로그에 찍는 것은 이 가짜 발송기의 local 출력뿐이다. 그 밖의 프로필에는 발송기가 설정되지 않아 A1이 TEMPORARILY_UNAVAILABLE을 돌려준다(실제 SMS 업체는 결정 D8 보류).
+- 가짜 SMS 발송기는 `local`·`test` 프로필에서 `gym.auth.sms.fake.enabled=true`일 때만 생기고 `prod`가 함께 켜지면 기동을 거부한다. 인증번호를 로그에 찍는 것은 이 가짜 발송기의 local·test 출력뿐이다(06 6절의 로그 금지 규칙의 유일한 예외, 번호는 뒤 4자리만). 그 밖의 프로필에는 발송기가 설정되지 않아 A1이 TEMPORARILY_UNAVAILABLE을 돌려준다(실제 SMS 업체는 결정 D8 보류).
 
 ## 사전 요구
 
@@ -88,11 +88,11 @@ curl -s http://localhost:8080/actuator/health
 
 | 메서드·경로 | ID | 인증 | 주요 오류 코드 |
 |---|---|---|---|
-| POST `/api/v1/auth/otp` | A1 | 공개(change_phone만 접근 토큰과 10분 안 password-check) | INVALID_INPUT, NOT_REGISTERED(409), OTP_RATE_LIMITED(429, Retry-After), REAUTH_REQUIRED, SESSION_INVALID, TEMPORARILY_UNAVAILABLE |
+| POST `/api/v1/auth/otp` | A1 | 공개(change_phone만 접근 토큰과 10분 안 password-check) | INVALID_INPUT, NOT_REGISTERED(409, 제한 검사 뒤 판정·제한에 셈), OTP_RATE_LIMITED(429, Retry-After), REAUTH_REQUIRED, SESSION_INVALID, TEMPORARILY_UNAVAILABLE |
 | POST `/api/v1/auth/otp/verify` | A2 | 공개 | INVALID_INPUT, OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED |
-| POST `/api/v1/auth/login` | A3 | 공개 | INVALID_INPUT(번호·비밀번호 구별 없음) |
-| PUT `/api/v1/auth/password` | A4 | 접근 토큰, 10분 안 인증번호 확인 세션 | INVALID_INPUT, PASSWORD_REUSED, REAUTH_REQUIRED, STATE_CHANGED, SESSION_INVALID |
-| POST `/api/v1/auth/password-check` | – | 접근 토큰 | INVALID_INPUT, SESSION_INVALID |
+| POST `/api/v1/auth/login` | A3 | 공개 | INVALID_INPUT(번호·비밀번호 구별 없음), LOGIN_LOCKED(429, Retry-After. 같은 번호 연속 5회 실패 뒤 15분, 같은 IP 1시간 20회 실패. 가입 여부와 무관하게 같은 응답) |
+| PUT `/api/v1/auth/password` | A4 | 접근 토큰, 이 세션의 10분 안 인증번호 확인 또는 10분 안 비밀번호 확인(password-check·비밀번호 로그인) | INVALID_INPUT, PASSWORD_REUSED, REAUTH_REQUIRED, STATE_CHANGED, SESSION_INVALID |
+| POST `/api/v1/auth/password-check` | – | 접근 토큰 | INVALID_INPUT, LOGIN_LOCKED(429, 같은 세션 연속 5회 실패 뒤 15분), SESSION_INVALID |
 | POST `/api/v1/auth/refresh` | A5 | 갱신 토큰(본문) | SESSION_INVALID(재사용이면 세션 폐기) |
 | POST `/api/v1/auth/logout` | E1 | 접근 토큰, 본문 `requestId` 필수 | INVALID_INPUT, SESSION_INVALID(이미 끝난 세션) |
 
@@ -118,8 +118,9 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 
 - Testcontainers가 개발용 Compose 컨테이너와 별개인 일회용 `postgres:17` 컨테이너를 띄우고(같은 initdb 스크립트·시간대), Flyway를 배포 계정으로 적용한 뒤 앱을 `gym_app`으로 띄운다. 개발용 DB가 꺼져 있어도 된다.
 - `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1·V2 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
-- `auth.AuthFlowIntegrationTest`: 발송→확인→토큰, 오입력·시도 초과·180초 만료·60초 재요청·번호별 제한, 목적 혼용 거절, 비밀번호 규칙, 로그인 실패 응답 동일성, 갱신 회전·재사용 시 세션 폐기, 로그아웃 뒤 401, 찾기 완료 시 다른 세션 401·이 세션 유지, password-check 시각 기록, 번호 변경 발송 조건. 시계는 시험용 `MutableClock`으로 움직인다.
-- `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 직접 접근 거절(42501)·FORCE RLS·함수 속성, IP별·전체·일일 발송 제한.
+- `auth.AuthFlowIntegrationTest`: 발송→확인→토큰, 오입력·시도 초과·180초 만료·60초 재요청·번호별 제한, 미가입 찾기 거절의 기록·제한 집계, 목적 혼용 거절, 비밀번호 규칙, 로그인 실패 응답 동일성, 로그인 5회 실패 잠금·15분 뒤 해제·성공 시 초기화·잠금 중 인증번호 로그인, 있는 번호·없는 번호의 잠금 응답 동일성, password-check 세션별 잠금, password-check 뒤 10분 안 비밀번호 변경(초과·재확인 없음은 REAUTH_REQUIRED, 변경 뒤 다른 세션 401), 갱신 회전·재사용 시 세션 폐기, 로그아웃 뒤 401, 찾기 완료 시 다른 세션 401·이 세션 유지, password-check 시각 기록, 번호 변경 발송 조건, Micrometer `gym.auth.*` 계수기 증가. 시계는 시험용 `MutableClock`으로 움직인다.
+- `auth.AuthIpLimitIntegrationTest`, `auth.AuthGlobalLimitIntegrationTest`: 상한을 낮춘 별도 앱 문맥에서 HTTP로 IP별 발송 제한(같은 IP의 미가입 찾기 반복 → 429), IP별 로그인 실패 제한, 전체 1분·전체 24시간·번호별 24시간 발송 제한. 시험마다 시험 시계를 먼 미래의 빈 구간으로 옮겨 다른 시험의 행과 섞이지 않게 한다.
+- `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 31~35 직접 접근 거절(42501)·FORCE RLS·함수 속성(진입 14개·내부 3개), IP별·전체·일일 발송 제한, 미가입 찾기 거절 행과 제한 우선 순서(함수 직접).
 - `auth.SmsProfileTest`, `auth.AuthRulesTest`: 운영 프로필의 가짜 발송기 비활성, 비밀번호·번호·최근 인증 규칙.
 - 결과 보고서: `build/reports/tests/test/index.html`.
 
