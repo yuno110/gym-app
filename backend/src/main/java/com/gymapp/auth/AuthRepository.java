@@ -19,7 +19,7 @@ import com.gymapp.common.db.ActorTransactions;
 import com.gymapp.common.db.DbActor;
 
 /**
- * V2 인증 진입 함수(private.auth_*) 호출. 인증 표 31~35 는 이 함수들로만 읽고 쓴다(05 3장, gym_app 에 표 권한 없음).
+ * V2·V3 인증 진입 함수(private.auth_*) 호출. 인증 표 31~35 는 이 함수들로만 읽고 쓴다(05 3장, gym_app 에 표 권한 없음).
  * 인증 표에는 JPA 엔티티를 두지 않는다(결정 D2, 사용자 결정 2026-12-20). 메서드 하나가 한 거래다. 비밀번호 해시
  * 계산은 거래 밖(서비스)에서 한다.
  */
@@ -273,10 +273,28 @@ public class AuthRepository {
 			.single());
 	}
 
-	public void logout(DbActor actor, Instant now) {
-		this.tx.asActor(actor, jdbc -> jdbc.sql("select private.auth_logout(cast(:now as timestamptz))")
+	/** E1: V3 의 두 인자 함수(기기 정리 remove_device + 세션 삭제, 한 거래). */
+	public void logout(DbActor actor, UUID deviceIdOrNull, Instant now) {
+		this.tx.asActor(actor, jdbc -> jdbc.sql(
+				"select private.auth_logout(cast(:now as timestamptz), cast(:device as uuid))")
 			.param("now", odt(now))
+			.param("device", deviceIdOrNull)
 			.query((rs, n) -> n)
+			.single());
+	}
+
+	/** A6: result ok / invalid / expired / attempts_exceeded. 점유·근거 부족은 SQLSTATE(GA002·GA003)로 끝난다. */
+	public String changePhone(DbActor actor, String phone, byte[] codeHash, Instant now, int maxAttempts,
+			Duration passwordWindow) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.auth_change_phone(cast(:phone as text), cast(:codeHash as bytea),
+				  cast(:now as timestamptz), cast(:max as integer), cast(:window as integer)) as result""")
+			.param("phone", phone)
+			.param("codeHash", codeHash)
+			.param("now", odt(now))
+			.param("max", maxAttempts)
+			.param("window", seconds(passwordWindow))
+			.query((rs, n) -> rs.getString("result"))
 			.single());
 	}
 

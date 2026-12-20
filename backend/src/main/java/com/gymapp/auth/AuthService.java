@@ -24,7 +24,7 @@ import com.gymapp.common.api.ErrorCode;
 import io.micrometer.core.instrument.MeterRegistry;
 
 /**
- * 회원 자체 인증(07 3장 A1~A5·password-check·E1). 판정 시각은 주입한 {@link Clock} 이다.
+ * 회원 자체 인증(07 3장 A1~A6·password-check·E1). 판정 시각은 주입한 {@link Clock} 이다.
  *
  * <p>로그에는 동작과 결과 코드만 남긴다. 번호·인증번호·비밀번호·토큰은 남기지 않는다(06 6장). 이상 지표는 Micrometer
  * 계수기 {@code gym.auth.*}(태그 result)로 센다(결정 D10).
@@ -297,10 +297,41 @@ public class AuthService {
 		return login(result.accountId(), result.sessionId(), next);
 	}
 
+	// ------------------------------------------------------------------ A6 번호 변경
+
+	/**
+	 * 같은 세션의 비밀번호 확인 뒤 10분 안에만 허용한다(07 A6, 사용자 결정 2026-12-20. 지나면 REAUTH_REQUIRED). A1
+	 * (change_phone)으로 새 번호에 받은 인증번호를 확인하고 같은 거래에서 계정(31)과 회원(01)의 번호를 바꾼다. 세션은
+	 * 바뀌지 않는다. 새 번호를 다른 계정(미완료 포함)이 쓰면 INVALID_INPUT 이고 번호는 바뀌지 않는다. 오입력·만료·시도
+	 * 초과는 A2 와 같은 코드다. 최근 비밀번호 확인은 DB 함수도 같은 경계로 다시 판정한다.
+	 */
+	public void changePhone(AuthPrincipal principal, String rawPhone, String code) {
+		String phone = PhoneNumbers.normalize(rawPhone);
+		if (!OtpCodes.isWellFormed(code)) {
+			throw new ApiException(ErrorCode.INVALID_INPUT);
+		}
+		Instant now = this.clock.instant();
+		Duration window = this.properties.recent().changePhonePassword();
+		if (!RecentAuthentication.isRecent(principal.passwordVerifiedAt(), window, now)) {
+			throw new ApiException(ErrorCode.REAUTH_REQUIRED);
+		}
+		String result = this.repository.changePhone(principal.actor(), phone,
+				this.otpCodes.codeHash(phone, OtpPurpose.CHANGE_PHONE, code), now, this.properties.otp().maxAttempts(),
+				window);
+		count("gym.auth.phone_change", result);
+		switch (result) {
+			case "ok" -> log.info("번호 변경 완료");
+			case "expired" -> throw new ApiException(ErrorCode.OTP_EXPIRED);
+			case "attempts_exceeded" -> throw new ApiException(ErrorCode.OTP_ATTEMPTS_EXCEEDED);
+			default -> throw new ApiException(ErrorCode.INVALID_INPUT);
+		}
+	}
+
 	// ------------------------------------------------------------------ E1 로그아웃
 
-	public void logout(AuthPrincipal principal) {
-		this.repository.logout(principal.actor(), this.clock.instant());
+	/** 같은 거래에서 이 세션의 기기(23, 지정한 V 가 인계됐으면 그 행은 보존)와 세션을 지운다(07 E1, 05 8장). */
+	public void logout(AuthPrincipal principal, UUID deviceIdOrNull) {
+		this.repository.logout(principal.actor(), deviceIdOrNull, this.clock.instant());
 	}
 
 	private Login login(UUID accountId, UUID sessionId, String refreshToken) {

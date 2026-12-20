@@ -18,7 +18,8 @@ import com.gymapp.auth.AuthService.Login;
 import com.gymapp.common.api.ApiResponse;
 
 /**
- * 회원 자체 인증 엔드포인트(07 3장 경로를 이 단계에서 확정). 성공 봉투의 OK 는 {@code {}} 이다.
+ * 회원 자체 인증 엔드포인트(07 3장 경로. A1~A5·password-check·E1 은 인증 단계, A6 은 회원 단계에서 확정).
+ * 성공 봉투의 OK 는 {@code {}} 이다.
  * 요청 IP 는 {@link HttpServletRequest#getRemoteAddr()} 만 쓴다(프록시 헤더는 배포 구성이 정해지면 다시 본다).
  */
 @RestController
@@ -46,8 +47,12 @@ public class AuthController {
 	public record RefreshRequest(@NotNull String refreshToken) {
 	}
 
-	/** E1 입력 (V?, R). 기기 표(23)가 아직 없어 deviceId 는 받기만 한다(다음 단계에서 같은 거래의 기기 정리에 쓴다). */
+	/** E1 입력 (V?, R). V 는 이 세션에 등록한 기기(23) id 이고, 실제 미등록일 때만 생략한다(05 8장). */
 	public record LogoutRequest(UUID deviceId, @NotNull UUID requestId) {
+	}
+
+	/** A6 입력 (phone, code). A1(change_phone)으로 새 번호에 받은 인증번호다. */
+	public record PhoneChangeRequest(@NotNull String phone, @NotNull String code) {
 	}
 
 	/** A1 공개. purpose=change_phone 만 현 세션과 최근 비밀번호 확인이 필요하다. */
@@ -92,11 +97,19 @@ public class AuthController {
 		return ApiResponse.success(this.auth.refresh(body.refreshToken()));
 	}
 
-	/** E1 종료할 세션의 접근 토큰. */
+	/** A6 같은 세션에서 비밀번호를 확인한 회원(10분 안). 계정과 회원 번호를 한 거래에서 바꾼다. */
+	@PostMapping("/phone-change")
+	ApiResponse<Map<String, Object>> changePhone(@Valid @RequestBody PhoneChangeRequest body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		this.auth.changePhone(principal, body.phone(), body.code());
+		return ApiResponse.success(Map.of());
+	}
+
+	/** E1 종료할 세션의 접근 토큰. 같은 거래에서 이 세션의 기기(23)를 지우고 세션을 지운다. */
 	@PostMapping("/logout")
 	ApiResponse<Map<String, Object>> logout(@Valid @RequestBody LogoutRequest body,
 			@AuthenticationPrincipal AuthPrincipal principal) {
-		this.auth.logout(principal);
+		this.auth.logout(principal, body.deviceId());
 		return ApiResponse.success(Map.of());
 	}
 

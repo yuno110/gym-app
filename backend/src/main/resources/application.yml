@@ -83,9 +83,11 @@ gym:
       password-set-otp: 10m
       # A4 로그인 상태 비밀번호 변경: 이 세션의 비밀번호 확인(password-check) 뒤 허용 시간(사용자 결정 2026-12-20)
       password-set-password: 10m
-      # A1 change_phone: 비밀번호 확인 뒤 허용 시간(사용자 결정 2026-12-20). A6 도 같은 값을 쓴다
+      # 가입 완료(03): 이 세션의 인증번호 확인 뒤 허용 시간(04 32 "가입 완료에 otp_verified_at 10분")
+      signup-otp: 10m
+      # A1 change_phone·A6 번호 변경: 비밀번호 확인 뒤 허용 시간(사용자 결정 2026-12-20)
       change-phone-password: 10m
-      # 탈퇴(34): 비밀번호 확인 뒤 허용 시간(2026-12-17 결정). 탈퇴 구현 단계에서 쓴다
+      # 탈퇴(34): 비밀번호 확인 뒤 허용 시간(2026-12-17 결정)
       withdrawal-password: 5m
     sms:
       fake:

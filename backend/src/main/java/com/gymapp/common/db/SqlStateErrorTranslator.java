@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import com.gymapp.common.api.ErrorCode;
 
 /**
- * DB 함수가 낸 SQLSTATE 를 07 오류 코드로 바꾼다. 우리 함수의 사용자 정의 SQLSTATE(GA0xx)는 V2 머리 주석과 같다.
+ * DB 함수가 낸 SQLSTATE 를 07 오류 코드로 바꾼다. 우리 함수의 사용자 정의 SQLSTATE(GA0xx)는 V2·V3 머리 주석과 같다.
  * 잠금 대기 초과·교착·직렬화 실패·문장 시간 초과는 효과가 없는 일시 실패로 본다(05 2장, 동시성 단순화 결정 4).
  * 권한 오류(42501)를 포함한 나머지는 배포·불변식 오류로 보고 자동 재시도 없이 운영 확인 대상(INTERNAL_ERROR)이다.
  */
@@ -21,7 +21,11 @@ public class SqlStateErrorTranslator {
 			Map.entry("GA001", ErrorCode.SESSION_INVALID),
 			Map.entry("GA002", ErrorCode.INVALID_INPUT),
 			Map.entry("GA003", ErrorCode.REAUTH_REQUIRED),
+			Map.entry("GA004", ErrorCode.ACCESS_DENIED),
 			Map.entry("GA005", ErrorCode.STATE_CHANGED),
+			Map.entry("GA006", ErrorCode.REQUEST_CONFLICT),
+			Map.entry("GA007", ErrorCode.TERMS_CHANGED),
+			Map.entry("GA008", ErrorCode.SIGNUP_INCOMPLETE),
 			Map.entry("55P03", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40P01", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40001", ErrorCode.TEMPORARILY_UNAVAILABLE),

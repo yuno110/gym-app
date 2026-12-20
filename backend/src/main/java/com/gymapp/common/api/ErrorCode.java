@@ -14,8 +14,12 @@ public enum ErrorCode {
 	ACCESS_DENIED(HttpStatus.FORBIDDEN, false),
 	/** 형식·제약, 잘못된 로그인·인증번호, 번호 점유, 비밀번호 규칙 위반(07 2장). */
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, false),
+	/** 제출한 약관 id 가 종류별 현행본과 다름(07 2장 400·409·403 행, 회원 단계에서 409 로 확정). W 를 다시 읽는다. */
+	TERMS_CHANGED(HttpStatus.CONFLICT, false),
 	REAUTH_REQUIRED(HttpStatus.FORBIDDEN, false),
 	STATE_CHANGED(HttpStatus.CONFLICT, false),
+	/** 같은 요청 키(R)에 다른 입력(07 2장 409). */
+	REQUEST_CONFLICT(HttpStatus.CONFLICT, false),
 	/** 인증번호 유효 시간(180초) 경과. */
 	OTP_EXPIRED(HttpStatus.BAD_REQUEST, false),
 	/** 한 인증번호의 확인 시도 상한 초과. 새 인증번호를 받아야 한다. */

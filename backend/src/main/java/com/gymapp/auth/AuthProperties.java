@@ -36,10 +36,11 @@ public record AuthProperties(Jwt jwt, Duration refreshTokenTtl, Otp otp, Passwor
 
 	/**
 	 * 최근 인증 허용 시간(01 9장 비밀번호 다시 확인하기). passwordSetOtp·passwordSetPassword 는 A4 의 인증번호 확인·
-	 * 비밀번호 확인 뒤 허용 시간이다.
+	 * 비밀번호 확인 뒤 허용 시간, signupOtp 는 가입 완료(03)의 인증번호 확인 뒤 허용 시간, changePhonePassword 는 A1
+	 * (change_phone)·A6, withdrawalPassword 는 탈퇴(34)의 비밀번호 확인 뒤 허용 시간이다.
 	 */
-	public record Recent(Duration passwordSetOtp, Duration passwordSetPassword, Duration changePhonePassword,
-			Duration withdrawalPassword) {
+	public record Recent(Duration passwordSetOtp, Duration passwordSetPassword, Duration signupOtp,
+			Duration changePhonePassword, Duration withdrawalPassword) {
 	}
 
 	public record Sms(Fake fake) {
