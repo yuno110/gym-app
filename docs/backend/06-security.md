@@ -164,7 +164,7 @@
 | 32 private.auth_sessions | – | – | 인증 처리 RIUD(로그인·재확인 시각·마지막 활동·로그아웃·재사용 폐기), 검사 R 매 요청, 기기 정리 R, 31 삭제 연쇄 |
 | 33 private.auth_refresh_tokens | – | – | 인증 처리 RIU(발급·회전), 재사용 감지 시 32 삭제 연쇄, 원문 없음 |
 | 34 private.otp_challenges | – | – | 인증 처리 RIU(발송·찾기 미가입 거절 기록·시도·성공), 정리 D. 속도 제한 집계 R |
-| 35 private.password_failures | – | – | 인증 처리 RIU(로그인·재확인 실패 기록, 성공 시 cleared_at만), 정리 D. 실패 제한 집계 R. 계정 존재와 무관하게 번호로 기록 |
+| 35 private.password_failures | – | – | 인증 처리 RIUD(비교 전 예약 I, 실패 확정 status와 성공 시 cleared_at만 U, 맞은 예약 D), 정리 D. 실패 제한 집계 R(예약 포함). 계정 존재와 무관하게 번호로 기록 |
 
 ### 내부 정책의 동작별 조건
 
@@ -256,7 +256,7 @@
 | private.run_command | 조합 함수만, 실행 전용(`gym_command_exec`) | handoff 값과 Q 대조 후 비움, 주체 재검증, 같은 거래에서 실행과 26 삭제 |
 | private.withdrawal_centers | 탈퇴 실행 분기만, 선별 전용 | U·01 잠금 뒤 검증된 N으로 06의 member_id·center_id만 SELECT. 상태·카드 표시 여부와 무관하게 본인 C의 중복을 제거해 내부에만 전달. 변경 권한 없음 |
 | private.resolve_result | 즉시·실행·결과 조회, 상속 | 주체별 키와 해시 조회, 이전 결과는 현재 보이는 참조만 |
-| private.lock_namespace, private.account_lock_key, private.lock_account | 계정 잠금이 필요한 소유자(`gym_signup`, `gym_command_exec`, 번호 변경·정리 소유자)만 EXECUTE, SECURITY INVOKER, 소유 `gym_deploy` | [05 계정 잠금 규약](05-database-functions.md#order)의 이름 공간·키 계산과 `pg_advisory_xact_lock`만. `lock_account(NULL)`은 잠그지 않고 넘어가지 않도록 22004 오류. X 없음 |
+| private.lock_namespace, private.account_lock_key, private.lock_account, private.hash_lock_key | 계정 잠금이 필요한 소유자(`gym_signup`, `gym_command_exec`, 번호 변경·정리 소유자)와 인증 함수 소유자 `gym_auth`(번호·IP 잠금, `hash_lock_key`는 IP 해시 앞 4바이트 키)만 EXECUTE, SECURITY INVOKER, 소유 `gym_deploy` | [05 계정 잠금 규약](05-database-functions.md#order)의 이름 공간·키 계산과 `pg_advisory_xact_lock`만. `lock_account(NULL)`은 잠그지 않고 넘어가지 않도록 22004 오류. X 없음 |
 | private.request_actor | 진입점, 상속 | 거래 한정 설정값에서 U·S를 읽고 형식을 검사. 값이 없으면 거절(결정 D3). 전환 전의 `request.jwt` 읽기를 대체 |
 | core.check_terms | 가입·신청, 상속 | 동의 종류·적용 버전 확인 |
 | core.erase_join | cancel_join·delete_rejected_join·탈퇴 pending 정리, 상속 | 실행 역할이 06의 C·J·N·예상 상태와 거절 표시 조건을 재검사하고 07의 같은 세 키만 삭제 전후에 읽는다. 내부 삭제 수만 반환 |

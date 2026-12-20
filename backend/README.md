@@ -65,6 +65,8 @@ curl.exe -s http://localhost:8080/actuator/health
 
 앱 종료는 bootRun 창에서 `Ctrl+C`.
 
+> **같은 망에 열린다**: local 프로필은 실기기(같은 와이파이의 휴대폰) 접속을 위해 앱 포트를 모든 주소(`0.0.0.0`)에 연다. 가짜 SMS와 공개된 local 키를 쓰므로 **공용 와이파이에서는 띄우지 말 것**. 이 PC에서만 열려면 `GYM_SERVER_ADDRESS=127.0.0.1`을 준다(PowerShell `$env:GYM_SERVER_ADDRESS="127.0.0.1"`, Git Bash `GYM_SERVER_ADDRESS=127.0.0.1 ./gradlew bootRun ...`). DB 포트는 항상 `127.0.0.1`에만 열린다.
+
 ### Git Bash
 
 ~~~bash
@@ -90,9 +92,9 @@ curl -s http://localhost:8080/actuator/health
 |---|---|---|---|
 | POST `/api/v1/auth/otp` | A1 | 공개(change_phone만 접근 토큰과 10분 안 password-check) | INVALID_INPUT, NOT_REGISTERED(409, 제한 검사 뒤 판정·제한에 셈), OTP_RATE_LIMITED(429, Retry-After), REAUTH_REQUIRED, SESSION_INVALID, TEMPORARILY_UNAVAILABLE |
 | POST `/api/v1/auth/otp/verify` | A2 | 공개 | INVALID_INPUT, OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED |
-| POST `/api/v1/auth/login` | A3 | 공개 | INVALID_INPUT(번호·비밀번호 구별 없음), LOGIN_LOCKED(429, Retry-After. 같은 번호 연속 5회 실패 뒤 15분, 같은 IP 1시간 20회 실패. 가입 여부와 무관하게 같은 응답) |
+| POST `/api/v1/auth/login` | A3 | 공개 | INVALID_INPUT(번호·비밀번호 구별 없음), LOGIN_LOCKED(429, Retry-After. 같은 번호 연속 5회 실패 뒤 15분, 같은 IP 1시간 20회 실패. 가입 여부와 무관하게 같은 응답. 비교 전에 시도를 예약해 세므로 동시 요청도 상한을 넘겨 비교하지 않는다) |
 | PUT `/api/v1/auth/password` | A4 | 접근 토큰, 이 세션의 10분 안 인증번호 확인 또는 10분 안 비밀번호 확인(password-check·비밀번호 로그인) | INVALID_INPUT, PASSWORD_REUSED, REAUTH_REQUIRED, STATE_CHANGED, SESSION_INVALID |
-| POST `/api/v1/auth/password-check` | – | 접근 토큰 | INVALID_INPUT, LOGIN_LOCKED(429, 같은 세션 연속 5회 실패 뒤 15분), SESSION_INVALID |
+| POST `/api/v1/auth/password-check` | – | 접근 토큰 | INVALID_INPUT, LOGIN_LOCKED(429, 같은 세션 연속 5회 실패 뒤 15분. 동시 요청도 같은 상한), SESSION_INVALID |
 | POST `/api/v1/auth/refresh` | A5 | 갱신 토큰(본문) | SESSION_INVALID(재사용이면 세션 폐기) |
 | POST `/api/v1/auth/logout` | E1 | 접근 토큰, 본문 `requestId` 필수 | INVALID_INPUT, SESSION_INVALID(이미 끝난 세션) |
 
@@ -119,8 +121,9 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 - Testcontainers가 개발용 Compose 컨테이너와 별개인 일회용 `postgres:17` 컨테이너를 띄우고(같은 initdb 스크립트·시간대), Flyway를 배포 계정으로 적용한 뒤 앱을 `gym_app`으로 띄운다. 개발용 DB가 꺼져 있어도 된다.
 - `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1·V2 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
 - `auth.AuthFlowIntegrationTest`: 발송→확인→토큰, 오입력·시도 초과·180초 만료·60초 재요청·번호별 제한, 미가입 찾기 거절의 기록·제한 집계, 목적 혼용 거절, 비밀번호 규칙, 로그인 실패 응답 동일성, 로그인 5회 실패 잠금·15분 뒤 해제·성공 시 초기화·잠금 중 인증번호 로그인, 있는 번호·없는 번호의 잠금 응답 동일성, password-check 세션별 잠금, password-check 뒤 10분 안 비밀번호 변경(초과·재확인 없음은 REAUTH_REQUIRED, 변경 뒤 다른 세션 401), 갱신 회전·재사용 시 세션 폐기, 로그아웃 뒤 401, 찾기 완료 시 다른 세션 401·이 세션 유지, password-check 시각 기록, 번호 변경 발송 조건, Micrometer `gym.auth.*` 계수기 증가. 시계는 시험용 `MutableClock`으로 움직인다.
-- `auth.AuthIpLimitIntegrationTest`, `auth.AuthGlobalLimitIntegrationTest`: 상한을 낮춘 별도 앱 문맥에서 HTTP로 IP별 발송 제한(같은 IP의 미가입 찾기 반복 → 429), IP별 로그인 실패 제한, 전체 1분·전체 24시간·번호별 24시간 발송 제한. 시험마다 시험 시계를 먼 미래의 빈 구간으로 옮겨 다른 시험의 행과 섞이지 않게 한다.
-- `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 31~35 직접 접근 거절(42501)·FORCE RLS·함수 속성(진입 14개·내부 3개), IP별·전체·일일 발송 제한, 미가입 찾기 거절 행과 제한 우선 순서(함수 직접).
+- `auth.AuthIpLimitIntegrationTest`, `auth.AuthGlobalLimitIntegrationTest`: 상한을 낮춘 별도 앱 문맥에서 HTTP로 IP별 발송 제한(같은 IP의 미가입 찾기 반복 → 429), IP별 로그인 실패 제한, 같은 IP·다른 번호 15개 동시 로그인(비교 ≤ IP 상한)·동시 발송(발송 ≤ IP 상한), 전체 1분·전체 24시간·번호별 24시간 발송 제한. 시험마다 시험 시계를 먼 미래의 빈 구간으로 옮겨 다른 시험의 행과 섞이지 않게 한다.
+- `auth.AuthConcurrencyIntegrationTest`: 실제 스레드 동시 요청(CountDownLatch, 각 3회 반복). 같은 번호 틀린 비밀번호 15개 동시 → 35 행(=비교 횟수) 정확히 5·나머지 LOGIN_LOCKED·뒤의 맞는 비밀번호 거절, 15개 묶음 12번째에 맞는 비밀번호 → 5칸 안이면 성공 1건(그 전 실패 4건 이하)·밖이면 성공 없음, 같은 세션 password-check 12개 동시 → 비교 5.
+- `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 31~35 직접 접근 거절(42501)·FORCE RLS·함수 속성(진입 14개·내부 3개), 잠금 이름 공간 72001~72006·IP 해시 키, IP별·전체·일일 발송 제한, 미가입 찾기 거절 행과 제한 우선 순서, 확정 전에 남은 비밀번호 시도 예약의 실패 집계(함수 직접).
 - `auth.SmsProfileTest`, `auth.AuthRulesTest`: 운영 프로필의 가짜 발송기 비활성, 비밀번호·번호·최근 인증 규칙.
 - 결과 보고서: `build/reports/tests/test/index.html`.
 
