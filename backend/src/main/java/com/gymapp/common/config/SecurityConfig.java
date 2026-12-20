@@ -65,6 +65,15 @@ public class SecurityConfig {
 						"/api/v1/admin/centers/*/join-requests/*/link").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/join-requests/*/approve",
 						"/api/v1/admin/centers/*/join-requests/*/reject").hasRole("ADMIN_WEB")
+				// V5 수업·예약·수강권(07 5장 13·14·16·17·18·22~25). 회원 앱 접근 토큰만
+				.requestMatchers(HttpMethod.GET, "/api/v1/centers/*/classes", "/api/v1/classes/*",
+						"/api/v1/centers/*/my-bookings", "/api/v1/centers/*/passes", "/api/v1/passes/*/history")
+				.hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.POST, "/api/v1/bookings", "/api/v1/bookings/*/cancel", "/api/v1/waitlist",
+						"/api/v1/waitlist/*/cancel").hasRole("MEMBER_APP")
+				// V5 관리자 수업·수강권(07 7장 40·41·45). 관리자 웹 접근 토큰만
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/class-types", "/api/v1/admin/centers/*/classes",
+						"/api/v1/admin/centers/*/passes").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)

@@ -1,0 +1,85 @@
+package com.gymapp.booking;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.gymapp.auth.AuthPrincipal;
+import com.gymapp.common.api.ApiResponse;
+
+/**
+ * 관리자 수업 종류·수업·수강권 생성(07 7장 40·41·45, 경로는 1장 대응표의 `/api/v1/admin/centers/{centerId}` 아래로 이 단계에서
+ * 확정). 관리자 웹 접근 토큰이 필요하고 해당 C 의 유효 권한(04)은 DB 함수가 매 호출 다시 확인한다. 관리자 변경은 응답 유실 때
+ * 같은 R·새 R 모두 재전송하지 않는다(07 2장, X8 은 다음 단계).
+ */
+@RestController
+@RequestMapping("/api/v1/admin/centers/{centerId}")
+public class AdminClassController {
+
+	private final BookingService bookings;
+
+	public AdminClassController(BookingService bookings) {
+		this.bookings = bookings;
+	}
+
+	/** 40 입력: name(공백 불가, 동명 허용), R. */
+	public record ClassTypeBody(@NotNull String name, @NotNull UUID requestId) {
+	}
+
+	/** 41 입력: NewLesson(K,title,description,instructorName,startsAt,endsAt,capacity,isVisible,waitCapacity?), R. */
+	public record NewLessonBody(@NotNull UUID classTypeId, @NotNull String title, @NotNull String description,
+			@NotNull String instructorName, @NotNull OffsetDateTime startsAt, @NotNull OffsetDateTime endsAt,
+			@NotNull Integer capacity, @NotNull Boolean isVisible, Integer waitCapacity, @NotNull UUID requestId) {
+	}
+
+	/**
+	 * 45 입력: Issue(M,name,kind,startsOn,endsOn,totalUses?,cancelLimit?,holdDaysLimit,holdCountLimit,classTypeIds[]), R.
+	 * 집합의 중복·범위·kind 별 필수값은 DB 가 INVALID_INPUT 으로 거절한다.
+	 */
+	public record IssueBody(@NotNull UUID centerMemberId, @NotNull String name, @NotNull String kind,
+			@NotNull LocalDate startsOn, @NotNull LocalDate endsOn, Integer totalUses, Integer cancelLimit,
+			@NotNull Integer holdDaysLimit, @NotNull Integer holdCountLimit, @NotNull List<@NotNull UUID> classTypeIds,
+			@NotNull UUID requestId) {
+	}
+
+	/** 40 create_class_type → K. */
+	@PostMapping("/class-types")
+	ApiResponse<Map<String, Object>> createClassType(@PathVariable UUID centerId, @Valid @RequestBody ClassTypeBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("classTypeId",
+				this.bookings.createClassType(principal, centerId, body.name(), body.requestId())));
+	}
+
+	/** 41 create_class → L. Clock 네 시각은 센터 설정(11)에서 DB 가 만든다. */
+	@PostMapping("/classes")
+	ApiResponse<Map<String, Object>> createClass(@PathVariable UUID centerId, @Valid @RequestBody NewLessonBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("classId",
+				this.bookings.createClass(principal, centerId, body.classTypeId(), body.title(), body.description(),
+						body.instructorName(), body.startsAt(), body.endsAt(), body.capacity(), body.isVisible(),
+						body.waitCapacity(), body.requestId())));
+	}
+
+	/** 45 issue_pass → P. */
+	@PostMapping("/passes")
+	ApiResponse<Map<String, Object>> issuePass(@PathVariable UUID centerId, @Valid @RequestBody IssueBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("passId",
+				this.bookings.issuePass(principal, centerId, body.centerMemberId(), body.name(), body.kind(),
+						body.startsOn(), body.endsOn(), body.totalUses(), body.cancelLimit(), body.holdDaysLimit(),
+						body.holdCountLimit(), body.classTypeIds(), body.requestId())));
+	}
+
+}
