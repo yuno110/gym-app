@@ -20,7 +20,7 @@
 ### 기준 커밋과 근거 표기
 
 - **기준 커밋**: `c8c75f519633ffb86edfc39b3916511b8b826bf2`. 아래 `경로:줄` 근거의 줄 번호와 구현 상태(아래 "구현 상태"의 다섯 표시)는 모두 이 커밋 기준이다. 이 커밋은 백엔드를 Spring Boot + 관리형 PostgreSQL + 자체 인증으로 바꾼 뒤의 기준이고, 옛 기준 `f4d436e`(Supabase 구현) 뒤로 인용한 문서 가운데 01·02·03~07이 바뀌었으며 12·14·copy·J10은 바뀌지 않았다(`git diff --stat f4d436e c8c75f5 -- …`). 옛 `supabase/migrations`는 그대로 남아 있지만 구현의 기준이 아니다. 새 구현은 Spring 컨트롤러(`be/…`)와 Flyway 마이그레이션(`dbm/V번호`)이고, 옛 함수와 새 위치의 대응은 `backend/docs/flyway-migration-map.md`에 있다.
-- SF·CM·BR·AS·AP는 모두 새 기준으로 고쳤다. 나머지 화면 상세 문서(MB·CL·TT·AN)에 남은, 근거가 달라진 옛 번호 인용과 옛 구현 상태는 이어지는 개정에서 맞춘다.
+- 관리자 웹 아홉 문서(SF·CM·MB·CL·TT·AN·AS·AP·BR)는 모두 이 기준 커밋으로 고쳤다. 줄 번호 근거와 구현 상태는 모두 새 기준이다.
 - 근거는 `약칭:줄`로 적는다. 약칭은 다음과 같다.
   - `01` = `docs/foundation/01-tech-stack.md`, `02` = `docs/foundation/02-requirements.md`
   - `03`~`07` = `docs/backend/03-database-design.md` ~ `docs/backend/07-api-specification.md` (04 표 명세, 06 권한, 07 API)
