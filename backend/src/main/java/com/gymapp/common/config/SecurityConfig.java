@@ -24,7 +24,8 @@ import com.gymapp.common.db.SqlStateErrorTranslator;
 
 /**
  * 보안 설정. 헬스 체크와 공개 인증 엔드포인트(A1·A2·A3·A5)만 익명으로 열고, A4·password-check·A6·E1 과 회원 경로
- * (02·03·32·34)는 세션 검사를 통과한 회원 앱 접근 토큰이 필요하다(가입 완료 여부는 각 DB 함수가 판정한다). 그 밖의 경로는 모두 거절한다. 서버 세션·폼 로그인·HTTP Basic·CSRF 토큰은 쓰지 않는다
+ * (02·03·32·34, V4 의 05~10)는 세션 검사를 통과한 회원 앱 접근 토큰, V4 관리자 경로(X3·35·36·37·X4)는 관리자 웹 접근 토큰이
+ * 필요하다(가입 완료 여부는 각 DB 함수가 판정한다). 그 밖의 경로는 모두 거절한다. 서버 세션·폼 로그인·HTTP Basic·CSRF 토큰은 쓰지 않는다
  * (접근 토큰을 Authorization 헤더로만 받으므로 쿠키 기반 CSRF 가 없다. 관리자 웹 쿠키는 관리자 단계에서 따로 설계, D17).
  *
  * <p>비밀번호 해시는 BCrypt(강도 설정값, 기본 12)로 정했다: Spring Security 기본 제공이라 의존성을 늘리지 않고
@@ -52,6 +53,18 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/me/signup-status").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.PUT, "/api/v1/me/devices").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.DELETE, "/api/v1/me").hasRole("MEMBER_APP")
+				// V4 센터·신청(07 4장 05~10)
+				.requestMatchers(HttpMethod.GET, "/api/v1/centers", "/api/v1/me/centers").hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.POST, "/api/v1/centers/*/join-requests",
+						"/api/v1/centers/*/join-requests/*/cancel").hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.DELETE, "/api/v1/centers/*/join-requests/*").hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.PUT, "/api/v1/me/centers/order").hasRole("MEMBER_APP")
+				// V4 관리자 신청 처리(07 7장 X3·35·36·37·X4). 관리자 웹 접근 토큰만
+				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/join-requests",
+						"/api/v1/admin/centers/*/join-requests/*/link-candidates",
+						"/api/v1/admin/centers/*/join-requests/*/link").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/join-requests/*/approve",
+						"/api/v1/admin/centers/*/join-requests/*/reject").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)
