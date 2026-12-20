@@ -7,3 +7,17 @@ spring:
   flyway:
     user: ${GYM_DB_DEPLOY_USER:postgres}
     password: ${GYM_DB_DEPLOY_PASSWORD:gym_local_admin}
+
+# 로컬 개발 전용 비밀값과 가짜 SMS. 운영·클라우드에서 쓰지 말 것(운영 금지). 이 값은 공개 저장소에 있으므로 비밀이 아니다.
+gym:
+  auth:
+    jwt:
+      secret: ${GYM_JWT_SECRET:bG9jYWwtb25seS1qd3Qta2V5LWRvLW5vdC11c2UtaW4tcHJvZHVjdGlvbiEhIQ==}
+    otp:
+      hash-secret: ${GYM_OTP_HASH_SECRET:bG9jYWwtb25seS1vdHAtaGFzaC1zZWNyZXQtZG8tbm90LXVzZS1pbi1wcm9kIQ==}
+    sms:
+      fake:
+        enabled: true
+        # 테스트 번호(정규화 형식) → 고정 인증번호(01 9장 개발 중 테스트). 만료·재요청·시도 제한은 그대로 적용된다.
+        test-numbers:
+          "821000000001": "123456"

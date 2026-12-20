@@ -1,32 +1,66 @@
 package com.gymapp.common.config;
 
-import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
+import java.time.Clock;
+
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import com.gymapp.auth.AuthProperties;
+import com.gymapp.auth.AuthRepository;
+import com.gymapp.auth.AuthSessionFilter;
+import com.gymapp.auth.TokenService;
+import com.gymapp.common.api.ErrorCode;
+import com.gymapp.common.api.ErrorResponseWriter;
+import com.gymapp.common.db.SqlStateErrorTranslator;
 
 /**
- * 골격 단계의 최소 보안 설정.
+ * 보안 설정. 헬스 체크와 공개 인증 엔드포인트(A1·A2·A3·A5)만 익명으로 열고, A4·password-check·E1 은 세션 검사를 통과한
+ * 회원 앱 접근 토큰이 필요하다. 그 밖의 경로는 모두 거절한다. 서버 세션·폼 로그인·HTTP Basic·CSRF 토큰은 쓰지 않는다
+ * (접근 토큰을 Authorization 헤더로만 받으므로 쿠키 기반 CSRF 가 없다. 관리자 웹 쿠키는 관리자 단계에서 따로 설계, D17).
  *
- * <p>헬스 체크만 공개하고 나머지 요청은 모두 거절한다. 자체 인증(인증번호·비밀번호·JWT·갱신 토큰·세션)은
- * 다음 단계(8단계 순서 3)에서 이 설정을 대체한다. 서버 세션·폼 로그인·HTTP Basic은 쓰지 않는다.
+ * <p>비밀번호 해시는 BCrypt(강도 설정값, 기본 12)로 정했다: Spring Security 기본 제공이라 의존성을 늘리지 않고
+ * 전환 전 Supabase Auth 도 bcrypt 였다. 72바이트 제한은 {@link com.gymapp.auth.PasswordPolicy} 가 먼저 막는다.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	PasswordEncoder passwordEncoder(AuthProperties properties) {
+		return new BCryptPasswordEncoder(properties.password().bcryptStrength());
+	}
+
+	@Bean
+	SecurityFilterChain securityFilterChain(HttpSecurity http, TokenService tokens, AuthRepository repository,
+			SqlStateErrorTranslator translator, ErrorResponseWriter errors, Clock clock) throws Exception {
 		http
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/v1/auth/otp", "/api/v1/auth/otp/verify", "/api/v1/auth/login",
+						"/api/v1/auth/refresh").permitAll()
+				.requestMatchers(HttpMethod.PUT, "/api/v1/auth/password").hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.POST, "/api/v1/auth/password-check", "/api/v1/auth/logout")
+					.hasRole("MEMBER_APP")
 				.anyRequest().denyAll())
+			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
+					UsernamePasswordAuthenticationFilter.class)
+			.exceptionHandling(ex -> ex
+				.authenticationEntryPoint((request, response, e) -> errors.write(response, ErrorCode.SESSION_INVALID))
+				.accessDeniedHandler((request, response, e) -> errors.write(response, ErrorCode.ACCESS_DENIED)))
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.csrf(csrf -> csrf.disable())
 			.formLogin(form -> form.disable())
 			.httpBasic(basic -> basic.disable())
-			.logout(logout -> logout.disable());
+			.logout(logout -> logout.disable())
+			.requestCache(cache -> cache.disable());
 		return http.build();
 	}
 

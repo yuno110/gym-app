@@ -1,0 +1,82 @@
+package com.gymapp.auth;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.util.Optional;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import com.gymapp.common.api.ErrorCode;
+import com.gymapp.common.api.ErrorResponseWriter;
+import com.gymapp.common.db.DbActor;
+import com.gymapp.common.db.SqlStateErrorTranslator;
+
+/**
+ * 매 요청 세션 유효 검사(결정 D9, auth-constraint-design 결정 3의 목적 유지).
+ *
+ * <p>{@code Authorization: Bearer} 가 있으면 서명·발급자·만료·대상(member_app)을 검증하고, 거래 한정 설정값으로
+ * U·S 를 넘겨 {@code private.auth_current_session} 으로 세션 행이 살아 있는지 확인한다. 하나라도 실패하면 인증하지
+ * 않은 요청으로 두고, 보호 경로는 진입점이 401 SESSION_INVALID 로 끝낸다. DB 장애는 세션 무효로 바꾸지 않고
+ * 503 TEMPORARILY_UNAVAILABLE 로 끝낸다(07 2장 "장애를 무효로 해석하지 않는다").
+ */
+public class AuthSessionFilter extends OncePerRequestFilter {
+
+	private static final String BEARER = "Bearer ";
+
+	private final TokenService tokens;
+
+	private final AuthRepository repository;
+
+	private final SqlStateErrorTranslator translator;
+
+	private final ErrorResponseWriter errors;
+
+	private final Clock clock;
+
+	public AuthSessionFilter(TokenService tokens, AuthRepository repository, SqlStateErrorTranslator translator,
+			ErrorResponseWriter errors, Clock clock) {
+		this.tokens = tokens;
+		this.repository = repository;
+		this.translator = translator;
+		this.errors = errors;
+		this.clock = clock;
+	}
+
+	@Override
+	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+			throws ServletException, IOException {
+		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+		if (header != null && header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
+			Optional<TokenService.AccessClaims> claims = this.tokens.verify(header.substring(BEARER.length()).trim(),
+					TokenService.AUDIENCE_MEMBER);
+			if (claims.isPresent()) {
+				try {
+					AuthPrincipal principal = this.repository.currentSession(
+							new DbActor(claims.get().accountId(), claims.get().sessionId()), claims.get().audience(),
+							this.clock.instant());
+					SecurityContext context = SecurityContextHolder.createEmptyContext();
+					context.setAuthentication(new AuthSessionAuthentication(principal));
+					SecurityContextHolder.setContext(context);
+				}
+				catch (DataAccessException ex) {
+					ErrorCode code = this.translator.translate(ex);
+					if (code != ErrorCode.SESSION_INVALID) {
+						this.errors.write(response, code);
+						return;
+					}
+				}
+			}
+		}
+		chain.doFilter(request, response);
+	}
+
+}

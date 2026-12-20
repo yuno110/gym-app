@@ -1,0 +1,215 @@
+package com.gymapp.auth;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import com.gymapp.common.api.ApiException;
+import com.gymapp.common.api.ErrorCode;
+import com.gymapp.common.db.ActorTransactions;
+import com.gymapp.common.db.DbActor;
+
+/**
+ * V2 인증 진입 함수(private.auth_*) 호출. 인증 표 31~34 는 이 함수들로만 읽고 쓴다(05 3장, gym_app 에 표 권한 없음).
+ * 메서드 하나가 한 거래다. 비밀번호 해시 계산은 거래 밖(서비스)에서 한다.
+ */
+@Repository
+public class AuthRepository {
+
+	private final ActorTransactions tx;
+
+	public AuthRepository(ActorTransactions tx) {
+		this.tx = tx;
+	}
+
+	public record OtpIssueResult(String result, Integer retryAfterSeconds) {
+	}
+
+	public record OtpVerifyResult(String result, UUID accountId, UUID sessionId, Instant sessionExpiresAt) {
+	}
+
+	public record PasswordCandidate(UUID accountId, String passwordHash, Instant passwordChangedAt) {
+	}
+
+	public record OpenedSession(UUID accountId, UUID sessionId, Instant sessionExpiresAt) {
+	}
+
+	public record SessionPassword(UUID accountId, UUID sessionId, String passwordHash, Instant passwordChangedAt,
+			String otpPurpose, Instant otpVerifiedAt) {
+	}
+
+	public record RotateResult(String result, UUID accountId, UUID sessionId, Instant sessionExpiresAt) {
+	}
+
+	public OtpIssueResult issueOtp(DbActor actorOrNull, String phone, OtpPurpose purpose, byte[] codeHash,
+			byte[] ipHash, Instant now, AuthProperties.Otp otp) {
+		AuthProperties.Limits l = otp.limits();
+		String sql = """
+				select result, retry_after_seconds from private.auth_issue_otp(
+				  cast(:phone as text), cast(:purpose as text), cast(:codeHash as bytea), cast(:ipHash as bytea),
+				  cast(:now as timestamptz), cast(:ttl as integer), cast(:resend as integer),
+				  cast(:phoneWindow as integer), cast(:phoneWindowMax as integer),
+				  cast(:ipWindow as integer), cast(:ipWindowMax as integer),
+				  cast(:globalWindow as integer), cast(:globalWindowMax as integer),
+				  cast(:phoneDailyMax as integer), cast(:globalDailyMax as integer))""";
+		Function<JdbcClient, OtpIssueResult> work = jdbc -> jdbc
+			.sql(sql)
+			.param("phone", phone)
+			.param("purpose", purpose.value())
+			.param("codeHash", codeHash)
+			.param("ipHash", ipHash)
+			.param("now", odt(now))
+			.param("ttl", seconds(otp.ttl()))
+			.param("resend", seconds(otp.resendInterval()))
+			.param("phoneWindow", seconds(l.phoneWindow()))
+			.param("phoneWindowMax", l.phoneWindowMax())
+			.param("ipWindow", seconds(l.ipWindow()))
+			.param("ipWindowMax", l.ipWindowMax())
+			.param("globalWindow", seconds(l.globalWindow()))
+			.param("globalWindowMax", l.globalWindowMax())
+			.param("phoneDailyMax", l.phoneDailyMax())
+			.param("globalDailyMax", l.globalDailyMax())
+			.query((rs, n) -> new OtpIssueResult(rs.getString("result"), (Integer) rs.getObject("retry_after_seconds")))
+			.single();
+		return (actorOrNull == null) ? this.tx.anonymous(work) : this.tx.asActor(actorOrNull, work);
+	}
+
+	public OtpVerifyResult verifyOtp(String phone, OtpPurpose purpose, byte[] codeHash, Instant now, int maxAttempts,
+			byte[] refreshHash, Duration sessionTtl) {
+		return this.tx.anonymous(jdbc -> jdbc.sql("""
+				select result, account_id, session_id, session_expires_at from private.auth_verify_otp(
+				  cast(:phone as text), cast(:purpose as text), cast(:codeHash as bytea), cast(:now as timestamptz),
+				  cast(:maxAttempts as integer), cast(:refreshHash as bytea), cast(:ttl as integer))""")
+			.param("phone", phone)
+			.param("purpose", purpose.value())
+			.param("codeHash", codeHash)
+			.param("now", odt(now))
+			.param("maxAttempts", maxAttempts)
+			.param("refreshHash", refreshHash)
+			.param("ttl", seconds(sessionTtl))
+			.query((rs, n) -> new OtpVerifyResult(rs.getString("result"), uuid(rs, "account_id"),
+					uuid(rs, "session_id"), instant(rs, "session_expires_at")))
+			.single());
+	}
+
+	public Optional<PasswordCandidate> passwordCandidate(String phone) {
+		return this.tx.anonymous(jdbc -> jdbc.sql("""
+				select account_id, password_hash, password_changed_at
+				from private.auth_password_candidate(cast(:phone as text))""")
+			.param("phone", phone)
+			.query((rs, n) -> new PasswordCandidate(uuid(rs, "account_id"), rs.getString("password_hash"),
+					instant(rs, "password_changed_at")))
+			.optional());
+	}
+
+	public Optional<OpenedSession> openPasswordSession(UUID accountId, Instant passwordChangedAt, byte[] refreshHash,
+			Instant now, Duration sessionTtl) {
+		return this.tx.anonymous(jdbc -> jdbc.sql("""
+				select session_id, session_expires_at from private.auth_open_password_session(
+				  cast(:account as uuid), cast(:changedAt as timestamptz), cast(:refreshHash as bytea),
+				  cast(:now as timestamptz), cast(:ttl as integer))""")
+			.param("account", accountId)
+			.param("changedAt", odt(passwordChangedAt))
+			.param("refreshHash", refreshHash)
+			.param("now", odt(now))
+			.param("ttl", seconds(sessionTtl))
+			.query((rs, n) -> new OpenedSession(accountId, uuid(rs, "session_id"), instant(rs, "session_expires_at")))
+			.optional());
+	}
+
+	/** 매 요청 세션 검사. 세션이 없으면 GA001(SESSION_INVALID) 예외가 난다. */
+	public AuthPrincipal currentSession(DbActor actor, String audience, Instant now) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select account_id, session_id, account_kind, otp_purpose, otp_verified_at, password_verified_at
+				from private.auth_current_session(cast(:now as timestamptz), cast(:audience as text))""")
+			.param("now", odt(now))
+			.param("audience", audience)
+			.query((rs, n) -> new AuthPrincipal(uuid(rs, "account_id"), uuid(rs, "session_id"), audience,
+					rs.getString("account_kind"), rs.getString("otp_purpose"), instant(rs, "otp_verified_at"),
+					instant(rs, "password_verified_at")))
+			.single());
+	}
+
+	public SessionPassword sessionPassword(DbActor actor, Instant now) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select account_id, session_id, password_hash, password_changed_at, otp_purpose, otp_verified_at
+				from private.auth_session_password(cast(:now as timestamptz))""")
+			.param("now", odt(now))
+			.query((rs, n) -> new SessionPassword(uuid(rs, "account_id"), uuid(rs, "session_id"),
+					rs.getString("password_hash"), instant(rs, "password_changed_at"), rs.getString("otp_purpose"),
+					instant(rs, "otp_verified_at")))
+			.optional()
+			.orElseThrow(() -> new ApiException(ErrorCode.SESSION_INVALID)));
+	}
+
+	/** 비밀번호를 바꾸고 이 계정의 다른 세션을 지운다. 지운 세션 수를 돌려준다. */
+	public int setPassword(DbActor actor, String passwordHash, Instant expectedChangedAt, Instant now,
+			Duration otpWindow) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.auth_set_password(cast(:hash as text), cast(:expected as timestamptz),
+				  cast(:now as timestamptz), cast(:window as integer))""")
+			.param("hash", passwordHash)
+			.param("expected", odt(expectedChangedAt))
+			.param("now", odt(now))
+			.param("window", seconds(otpWindow))
+			.query(Integer.class)
+			.single());
+	}
+
+	/** 같은 세션의 password_verified_at 을 기록한다. 비밀번호가 그사이 바뀌었으면 빈 값. */
+	public Optional<Instant> markPasswordVerified(DbActor actor, Instant expectedChangedAt, Instant now) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.auth_mark_password_verified(cast(:expected as timestamptz), cast(:now as timestamptz)) as at""")
+			.param("expected", odt(expectedChangedAt))
+			.param("now", odt(now))
+			.query((rs, n) -> Optional.ofNullable(instant(rs, "at")))
+			.single());
+	}
+
+	public RotateResult rotateRefresh(byte[] tokenHash, byte[] newHash, Instant now, Duration ttl) {
+		return this.tx.anonymous(jdbc -> jdbc.sql("""
+				select result, account_id, session_id, session_expires_at from private.auth_rotate_refresh(
+				  cast(:hash as bytea), cast(:newHash as bytea), cast(:now as timestamptz), cast(:ttl as integer))""")
+			.param("hash", tokenHash)
+			.param("newHash", newHash)
+			.param("now", odt(now))
+			.param("ttl", seconds(ttl))
+			.query((rs, n) -> new RotateResult(rs.getString("result"), uuid(rs, "account_id"), uuid(rs, "session_id"),
+					instant(rs, "session_expires_at")))
+			.single());
+	}
+
+	public void logout(DbActor actor, Instant now) {
+		this.tx.asActor(actor, jdbc -> jdbc.sql("select private.auth_logout(cast(:now as timestamptz))")
+			.param("now", odt(now))
+			.query((rs, n) -> n)
+			.single());
+	}
+
+	private static OffsetDateTime odt(Instant instant) {
+		return (instant == null) ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+	}
+
+	private static int seconds(Duration duration) {
+		return Math.toIntExact(duration.toSeconds());
+	}
+
+	private static UUID uuid(ResultSet rs, String column) throws SQLException {
+		return rs.getObject(column, UUID.class);
+	}
+
+	private static Instant instant(ResultSet rs, String column) throws SQLException {
+		OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
+		return (value == null) ? null : value.toInstant();
+	}
+
+}
