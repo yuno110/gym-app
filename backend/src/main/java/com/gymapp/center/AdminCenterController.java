@@ -62,15 +62,15 @@ public class AdminCenterController {
 			@Valid @RequestBody ApproveBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		UUID j = this.centers.approveJoin(principal, centerId, joinRequestId, body.mode(), body.review(),
 				body.centerMemberId(), body.previousSnapshotId(), body.confirmed(), body.requestId());
-		return ApiResponse.success(Map.of("joinRequestId", j));
+		return ApiResponse.success(ref("joinRequestId", j));
 	}
 
-	/** 37 reject_join → J. */
+	/** 37 reject_join → J. 같은 R 재전송 때 그 신청이 이미 지워졌으면(08) 참조가 비어 {}(07 2장 3). */
 	@PostMapping("/{joinRequestId}/reject")
 	ApiResponse<Map<String, Object>> reject(@PathVariable UUID centerId, @PathVariable UUID joinRequestId,
 			@Valid @RequestBody RejectBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(
-				Map.of("joinRequestId", this.centers.rejectJoin(principal, centerId, joinRequestId, body.requestId())));
+				ref("joinRequestId", this.centers.rejectJoin(principal, centerId, joinRequestId, body.requestId())));
 	}
 
 	/** X4 get_approved_link → M. */
@@ -78,7 +78,15 @@ public class AdminCenterController {
 	ApiResponse<Map<String, Object>> approvedLink(@PathVariable UUID centerId, @PathVariable UUID joinRequestId,
 			@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(
-				Map.of("centerMemberId", this.centers.getApprovedLink(principal, centerId, joinRequestId)));
+				ref("centerMemberId", this.centers.getApprovedLink(principal, centerId, joinRequestId)));
+	}
+
+	/**
+	 * DB 결과 참조 하나를 담은 성공 data. 저장된 결과의 참조가 제거됐으면(25 result_ref NULL) {} 를 돌려준다
+	 * (07 2장 3 "참조가 제거된 성공은 {} 도 허용"). Map.of 는 NULL 값을 받지 않아 그대로 넣으면 500 이 된다.
+	 */
+	static Map<String, Object> ref(String key, UUID value) {
+		return (value == null) ? Map.of() : Map.of(key, value);
 	}
 
 }

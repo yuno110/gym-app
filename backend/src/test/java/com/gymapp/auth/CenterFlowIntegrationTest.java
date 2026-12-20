@@ -138,7 +138,10 @@ class CenterFlowIntegrationTest extends CenterIntegrationTestSupport {
 		assertThat(count("select count(*) from app.join_requests where id = ? and rejection_card_ended_at is not null", j1))
 			.isEqualTo(1);
 		assertFailure(deleteRejected(token, center, j1, UUID.randomUUID()), 409, "STATE_CHANGED");
-		assertThat(reject(admin, center, j2, UUID.randomUUID()).status()).isEqualTo(200);
+		UUID rj2 = UUID.randomUUID();
+		Reply rejected = reject(admin, center, j2, rj2);
+		assertThat(rejected.status()).isEqualTo(200);
+		assertThat(rejected.data().path("joinRequestId").asString()).isEqualTo(j2.toString());
 
 		// 표시 중인 거절 카드 삭제(같은 R 재전송은 OK), 지운 뒤 다시 지우면 ACCESS_DENIED
 		UUID rd = UUID.randomUUID();
@@ -150,6 +153,12 @@ class CenterFlowIntegrationTest extends CenterIntegrationTestSupport {
 		assertThat(statusOf(token, center)).isEqualTo("none");
 		// 관리자 결정 결과의 참조는 신청 삭제와 함께 비워진다(25 result_ref)
 		assertThat(count("select count(*) from app.command_results where result_ref = ?", j2)).isZero();
+		// 37 응답 유실 뒤 같은 R 재전송: 저장된 결과의 참조가 비었으므로 성공 data 는 {}(07 2장 3, 500 이 아니다)
+		Reply resent = reject(admin, center, j2, rj2);
+		assertThat(resent.status()).as(resent.body().toString()).isEqualTo(200);
+		assertThat(resent.body().path("ok").asBoolean()).isTrue();
+		assertThat(resent.data().isObject()).isTrue();
+		assertThat(resent.data().size()).isZero();
 	}
 
 	@Test

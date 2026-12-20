@@ -660,7 +660,7 @@ create policy pending_commands_notify_select on private.pending_commands for sel
 grant select (id, name) on app.centers to gym_notify;
 create policy centers_notify_select on app.centers for select to gym_notify
   using (id in (select q.center_id from private.pending_commands q));
-grant select (center_id, member_id, status) on app.join_requests to gym_notify;
+grant select (id, center_id, member_id, status) on app.join_requests to gym_notify;
 create policy join_requests_notify_select on app.join_requests for select to gym_notify
   using (center_id in (select q.center_id from private.pending_commands q));
 grant select (id, member_id, event_key),
@@ -1256,7 +1256,7 @@ reset role;
 
 -- -------------------------------------------------------------------------------------
 -- 12. core.notify(소유 gym_notify, SECURITY DEFINER. 04 21, 05 7장 알림). 이번에는 registration(승인·거절)만 만든다.
---     사건 키 = kind:원인 id(registration 은 J. 신청마다 결정은 한 번이다). 같은 키가 있으면 기존 id. 원인(06 결정)을 대조하고
+--     사건 키 = kind:원인 id(registration 은 J. 신청마다 결정은 한 번이다). 같은 키가 있으면 기존 id. 원인(그 J 의 06 결정)을 대조하고
 --     연결 예외 종류라 active 검사는 없다. 문구는 확정 문구(전환 전 journey6 I5: "등록 승인"/"{센터} 등록이 승인됐어요.",
 --     "등록 거절"/"{센터} 등록이 거절됐어요.", 거절 사유는 쓰지 않음).
 --     다음 단계 연결 지점: 01.push_enabled·22 가 켜진 유효 세션 기기마다 24 발송 대기(24 표를 만드는 단계), 나머지 종류.
@@ -1284,8 +1284,8 @@ begin
   if v_center_name is null then
     raise exception 'notify: 발생 센터 없음' using errcode = '22023';
   end if;
-  if not exists (select 1 from app.join_requests j where j.center_id = p_center_id and j.member_id = p_member_id
-                                                  and j.status = p_registration_result) then
+  if not exists (select 1 from app.join_requests j where j.id = p_source_id and j.center_id = p_center_id
+                                                  and j.member_id = p_member_id and j.status = p_registration_result) then
     raise exception 'notify: 등록 결과의 원인(06 결정)이 없음' using errcode = '22023';
   end if;
   insert into app.notifications (member_id, center_id, kind, event_key, title, body, registration_result)

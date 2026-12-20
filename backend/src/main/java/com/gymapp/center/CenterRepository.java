@@ -94,7 +94,8 @@ public class CenterRepository {
 			.param("center", centerId)
 			.param("join", joinRequestId)
 			.query((rs, n) -> rs.getObject("center_member_id", UUID.class))
-			.single());
+			.optional()
+			.orElse(null));
 	}
 
 	/**

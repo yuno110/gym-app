@@ -162,6 +162,33 @@ class CenterDatabaseIntegrationTest extends CenterIntegrationTestSupport {
 		}
 	}
 
+	@Test
+	void notifyRequiresTheDecidedJoinRequestAsItsSource() throws Exception {
+		UUID center = provisionCenter("알림원인-" + UUID.randomUUID());
+		Admin admin = newAdmin(center);
+		String token = newMemberToken();
+		UUID j = join(token, center);
+		assertThat(reject(admin, center, j, UUID.randomUUID()).status()).isEqualTo(200);
+		UUID member = UUID.fromString(text("select member_id::text from app.join_requests where id = ?", j));
+		// 실행 통로 안처럼 같은 거래에 C 의 26 행을 두고 core.notify 소유 경로(gym_command_exec)로 직접 부른다
+		try (Connection c = deployConnection()) {
+			c.setAutoCommit(false);
+			exec(c, "insert into private.pending_commands (received_at, center_id, actor_kind, operation, request_id, "
+					+ "arguments) values (now(), ?, 'system', 'notify_probe', gen_random_uuid(), '{}')", center);
+			try (Statement s = c.createStatement()) {
+				s.execute("set local role gym_command_exec");
+			}
+			// 같은 C·N 의 rejected 신청이 있어도 원인 id 가 그 J 가 아니면 만들지 않는다(22023)
+			assertThat(sqlStateOf(c, "select core.notify('" + center + "', '" + member + "', 'registration', "
+					+ "gen_random_uuid(), 'rejected')")).isEqualTo("22023");
+			// 원래 원인이면 같은 사건 키의 기존 알림 id 를 돌려준다
+			assertThat(query(c, "select core.notify('" + center + "', '" + member + "', 'registration', '" + j
+					+ "', 'rejected') is not null")).isEqualTo("t");
+			c.rollback();
+		}
+		assertThat(count("select count(*) from app.notifications where member_id = ?", member)).isEqualTo(1);
+	}
+
 	private static String regclasses() {
 		return NEW_TABLES.replace("',", "'::regclass,") + "::regclass";
 	}
