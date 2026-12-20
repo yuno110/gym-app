@@ -54,18 +54,20 @@
 | `gym_withdrawal` | 추가(V3, 가칭) | request_withdrawal 소유자 | private·app USAGE, 잠금 함수 세 개·`request_actor` EXECUTE, 32 판정 열 읽기, 01 잠금·삭제, 31 삭제, 주체 회원의 25 삭제. 실행 통로(`gym_command_exec`)를 만들 때 그쪽으로 옮길지 정한다 |
 | `gym_device_write` | 유지(V3) | register_device·remove_device 소유자 | private·app USAGE, 잠금 함수·`hash_lock_key`·`request_actor`·요청 키 도우미 EXECUTE, 01 잠금, 23 RIUD, 25 기기 결과, 32 판정 열 읽기. remove_device EXECUTE는 `gym_auth`만 |
 | `gym_incomplete_cleanup` | 재해석 | 미완료 정리 소유자 | 전환 전 MFA 래퍼 권한은 없어지고 31·32·01·04의 정리 판정 열과 31 삭제만 |
-| `gym_command_exec` | 유지 | 실행 통로 run_command와 실행 함수 소유자 | 업무 표의 실행 경로 권한. 전환 전 내부 정책 대상 51개를 그대로 쓴다. V4는 신청·연결 변경에 필요한 정책만 두고 대상을 같은 거래의 26 행(센터·주체·인자)으로 좁혔다 |
+| `gym_command_exec` | 유지 | 실행 통로 run_command와 실행 함수 소유자 | 업무 표의 실행 경로 권한. 전환 전 내부 정책 대상 51개를 그대로 쓴다. V4는 신청·연결 변경, V5는 예약·대기·취소·승격과 관리자 40·41·45에 필요한 정책만 두고 대상을 같은 거래의 26 행(센터·주체·인자)으로 좁혔다 |
 | `gym_command_accept` | 유지 | 접수 함수 소유자(V4는 회원·관리자 접수 `private.accept_command`, 시스템 작업 accept_system은 예약 작업 단계) | 검사와 26 추가만 |
-| `gym_actor_check` | 추가(V4, 가칭) | `private.check_actor` 소유자 | 32·31·01·04·08의 판정 열과 주체 행 정책만. EXECUTE는 조회·접수·실행·표시 순서 소유자 |
+| `gym_actor_check` | 추가(V4, 가칭) | `private.check_actor` 소유자, V5부터 22~25의 C 찾기 `private.command_center` 소유자 | 32·31·01·04·08의 판정 열과 주체 행 정책만, V5부터 주체 active 센터의 13(id·C)과 주체 본인의 17(id·C·M). EXECUTE는 조회·접수·실행·표시 순서 소유자 |
 | `gym_member_read`·`gym_admin_read`·`gym_link_read` | 추가(V4, 가칭) | 05·09, X3, 35·X4 조회 소유자 | 본인 또는 유효 권한 센터의 05~10·21 판정 열과 신청 프로필(pending만) |
 | `gym_order_read` | 추가(V4, 가칭) | `private.max_active_order` 소유자 | 08의 member_id·status·sort_order만, active |
-| `gym_notify` | 추가(V4, 가칭) | `core.notify` 소유자 | 같은 거래의 26 센터로 좁힌 05 이름·06 결정(id·센터·회원·상태, 원인 J 대조) 읽기와 21 추가(V4는 registration만) |
+| `gym_notify` | 추가(V4, 가칭) | `core.notify` 소유자 | 같은 거래의 26 센터로 좁힌 05 이름·06 결정(id·센터·회원·상태, 원인 J 대조) 읽기와 21 추가(V4는 registration만). V5부터 같은 26 센터의 08·13·14·17·19 판정 열 읽기와 예약·발급 다섯 종류(booked·promoted·booking_cancelled·wait_ended·pass_issued) 추가 |
 | `gym_center_order` | 추가(V4, 가칭) | 10 reorder_centers 소유자 | 본인 01 잠금, 본인 active 08 순서, 본인 25 |
 | `gym_center_provision`·`gym_admin_grant` | 추가(V4, 가칭) | O2·O3 소유자 | 05·11 기본 정보, 04 부여·회수와 31 종류·01 부재 판정·05 잠금 |
 | `gym_op_center`·`gym_op_admin` | 추가(V4, 가칭) | O2·O3 운영 실행 역할 | 해당 함수 EXECUTE만. 로그인 수단은 운영 CLI 경로와 함께 정한다 |
+| `gym_booking_read` | 추가(V5, 가칭) | 회원 조회 13·14·16·17·18 소유자 | 본인 01, 본인 active 08, 그 센터의 12·13, 본인 미회수 14와 15·16·19, 본인 17. 전환 전 `gym_class_read`·`gym_pass_read`·`gym_past_pass`·`gym_history_read`를 합쳤다. 인원·순위는 `private.class_counts`로만 |
+| `gym_class_count` | 추가(V5, 전환 전 이름 유지) | 인원·순위 집계 `private.class_counts` 소유자 | 같은 센터 17의 id·C·L·상태·wait_no만. EXECUTE는 조회·실행 소유자 |
 | `gym_command_entry` | 추가 | 조합 함수 call_command·call_system_command 소유자(단순화 결정 9) | 표 권한 없음. 접수 함수와 run_command EXECUTE만 |
 | `gym_auth` | 추가 | 인증 진입 함수 소유자(V2) | private USAGE, 31~35의 동작별 열 권한과 정책, 잠금 함수 세 개와 `private.request_actor` EXECUTE. 진입 함수 15개(`private.auth_*`, V3에서 A6 `auth_change_phone` 추가·`auth_logout` 인자 변경)를 SECURITY DEFINER로 소유. V3부터 01 `auth_user_id` 읽기(찾기 발송의 가입 완료 확인)와 change_phone·remove_device EXECUTE |
-| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 EXECUTE(V3 기준 15개), V3부터 signup_status·complete_signup·request_withdrawal·register_device EXECUTE. 31~35와 01·02·03·23·25 표 권한, app·core USAGE 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). 작업별 접속 역할을 더 나눌지는 업무 단계에서 정함 |
+| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 EXECUTE(V3 기준 15개), V3부터 signup_status·complete_signup·request_withdrawal·register_device EXECUTE, V4부터 센터·신청 진입 7개, V5부터 회원 조회 13·14·16·17·18 진입 5개 EXECUTE(변경은 V4의 call_command). 31~35와 업무 표(01~26) 권한, app·core USAGE 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). 작업별 접속 역할을 더 나눌지는 업무 단계에서 정함 |
 | `gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync` | 폐기 | 전환 전 미러·번호 동기화 트리거 소유자 | 해당 표·트리거와 함께 없앤다 |
 | `gym_op_drain`·`gym_op_commands` | 폐기 | 전환 전 실행기·정지 제어 | 한 거래 실행으로 필요 없다(동시성 단순화) |
 
