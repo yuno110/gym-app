@@ -2,7 +2,7 @@
 
 회원 앱·관리자 웹의 앱 서버다. 저장소 안의 **독립 Gradle 프로젝트**이며 저장소 루트에는 빌드 파일을 두지 않는다(결정 D14). 설계 근거는 [전환 결정](../docs/backend/spring-migration-decision.md), [로컬 준비](../docs/backend/local-setup.md), [8단계 계획](../docs/plan/stages/08-backend.md)이다.
 
-지금은 **로컬 골격 단계**다. Flyway 기준선은 역할·스키마·공통 시각 트리거·advisory 잠금 함수까지만 있고, 인증 표와 업무 표·함수는 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
+지금은 **인증 단계**다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수)과 V2(인증 표 31~34, 주체 전달 함수, 인증 진입 함수)까지 있다. 업무 표·함수는 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
 
 ## 구성
 
@@ -14,7 +14,8 @@
 | DB | Docker Compose `postgres:17` 서비스 `db`, DB `gym`, 호스트 포트 `127.0.0.1:55432` |
 | 앱 포트 | 8080 (`GYM_SERVER_PORT`로 변경) |
 | 시간대 | Asia/Seoul (JVM·Jackson·DB 세션) |
-| 패키지 루트 | `com.gymapp` (단일 모듈. 기능별 하위 패키지: 지금은 `common.config`) |
+| 패키지 루트 | `com.gymapp` (단일 모듈. 하위 패키지 `common.api` 봉투·오류 코드, `common.db` 주체 전달 거래·SQLSTATE 변환, `common.config` 보안·시계, `auth` 자체 인증) |
+| DB 접근 | 엔티티는 JPA, DB 함수 호출은 JdbcClient(결정 D2 메모, 사용자 결정 2026-12-20). 인증 표는 함수로만 접근해 엔티티가 없다 |
 | 프로필 | `local`(로컬 개발 기본값), `test`(시험) |
 
 ### DB 계정
@@ -22,8 +23,9 @@
 | 계정 | 쓰는 곳 | 비고 |
 |---|---|---|
 | `postgres` (로컬 superuser) | Flyway 마이그레이션(배포 계정) | 로컬 컨테이너에서만 superuser. 관리형 DB의 관리 역할은 D6 뒤 재검증 |
-| `gym_app` | Spring 앱 접속 역할 | LOGIN·NOINHERIT·NOBYPASSRLS. 첫 기동 때 `docker/initdb/10-create-app-role.sh`가 만든다. 권한은 Flyway V1이 정한다(api USAGE만) |
+| `gym_app` | Spring 앱 접속 역할 | LOGIN·NOINHERIT·NOBYPASSRLS. 첫 기동 때 `docker/initdb/10-create-app-role.sh`가 만든다. 권한은 Flyway가 정한다(V1 api USAGE, V2 private USAGE와 인증 진입 함수 EXECUTE. 표 권한 없음) |
 | `gym_deploy`, `gym_signup` | NOLOGIN 소유자 | Flyway V1이 만든다(06 역할 표) |
+| `gym_auth` | NOLOGIN 인증 함수 소유자 | Flyway V2가 만든다. 31~34의 동작별 권한을 가진다 |
 
 Flyway 이력 표는 전용 스키마 `flyway`(`flyway.flyway_schema_history`)에 둔다. 업무 스키마는 `api`·`app`·`private`·`core`(모두 `gym_deploy` 소유)이고 `public`에는 객체를 만들지 않는다.
 
@@ -32,6 +34,8 @@ Flyway 이력 표는 전용 스키마 `flyway`(`flyway.flyway_schema_history`)�
 - `application.yml`에는 비밀값이 없다. 접속 정보는 환경 변수 `GYM_DB_URL`, `GYM_APP_DB_USER`(기본 `gym_app`), `GYM_APP_DB_PASSWORD`, `GYM_DB_DEPLOY_USER`, `GYM_DB_DEPLOY_PASSWORD`로 받는다. 프로필 없이 실행하면 이 값이 없어서 기동이 실패한다.
 - `application-local.yml`과 `compose.yaml`에는 **로컬 개발용 기본값만** 있다(`gym_local_admin`, `gym_app_local`). 운영·클라우드에서 쓰지 않는다. 바꾸려면 같은 이름의 환경 변수를 주거나 `backend/.env`(Git 제외)에 적는다. Compose와 Spring 양쪽에 같은 값을 줘야 한다.
 - 로그인 역할의 암호는 마이그레이션에 넣지 않는다(Flyway 파일·이력에 남지 않게).
+- 인증 비밀값은 `GYM_JWT_SECRET`(접근 토큰 HS256 서명 키), `GYM_OTP_HASH_SECRET`(인증번호·IP 해시 HMAC 키)로 받는다. 둘 다 Base64, 디코드 32바이트 이상이어야 기동한다. `application-local.yml`의 값은 **로컬 전용**이고 운영에서 쓰지 않는다.
+- 가짜 SMS 발송기는 `local`·`test` 프로필에서 `gym.auth.sms.fake.enabled=true`일 때만 생기고 `prod`가 함께 켜지면 기동을 거부한다. 인증번호를 로그에 찍는 것은 이 가짜 발송기의 local 출력뿐이다. 그 밖의 프로필에는 발송기가 설정되지 않아 A1이 TEMPORARILY_UNAVAILABLE을 돌려준다(실제 SMS 업체는 결정 D8 보류).
 
 ## 사전 요구
 
@@ -78,7 +82,29 @@ curl -s http://localhost:8080/actuator/health
 ### 헬스 체크
 
 - `GET /actuator/health`만 공개다. 구성 요소 상태(`db` 포함)는 보이고 세부 값(DB 제품명·접속 정보)은 숨긴다.
-- 그 밖의 경로는 골격 단계 보안 설정이 모두 거절한다(403). 자체 인증은 다음 단계에서 붙인다.
+- 인증 경로는 아래 표와 같다. 그 밖의 경로는 모두 거절한다(401 또는 403).
+
+### 회원 인증 API (07 3장)
+
+| 메서드·경로 | ID | 인증 | 주요 오류 코드 |
+|---|---|---|---|
+| POST `/api/v1/auth/otp` | A1 | 공개(change_phone만 접근 토큰과 10분 안 password-check) | INVALID_INPUT, NOT_REGISTERED(409), OTP_RATE_LIMITED(429, Retry-After), REAUTH_REQUIRED, SESSION_INVALID, TEMPORARILY_UNAVAILABLE |
+| POST `/api/v1/auth/otp/verify` | A2 | 공개 | INVALID_INPUT, OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED |
+| POST `/api/v1/auth/login` | A3 | 공개 | INVALID_INPUT(번호·비밀번호 구별 없음) |
+| PUT `/api/v1/auth/password` | A4 | 접근 토큰, 10분 안 인증번호 확인 세션 | INVALID_INPUT, PASSWORD_REUSED, REAUTH_REQUIRED, STATE_CHANGED, SESSION_INVALID |
+| POST `/api/v1/auth/password-check` | – | 접근 토큰 | INVALID_INPUT, SESSION_INVALID |
+| POST `/api/v1/auth/refresh` | A5 | 갱신 토큰(본문) | SESSION_INVALID(재사용이면 세션 폐기) |
+| POST `/api/v1/auth/logout` | E1 | 접근 토큰, 본문 `requestId` 필수 | INVALID_INPUT, SESSION_INVALID(이미 끝난 세션) |
+
+로컬에서 테스트 번호로 확인하는 예(Git Bash):
+
+~~~bash
+B=http://localhost:8080/api/v1/auth
+curl -s -H 'Content-Type: application/json' -d '{"phone":"01000000001","purpose":"sign_in"}' $B/otp
+curl -s -H 'Content-Type: application/json' -d '{"phone":"01000000001","code":"123456","purpose":"sign_in"}' $B/otp/verify
+# 응답의 accessToken 으로 보호 경로를 부른다
+curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT" -d '{"password":"Passw0rd!x"}' $B/password
+~~~
 
 ## 시험
 
@@ -91,7 +117,10 @@ curl -s http://localhost:8080/actuator/health
 ~~~
 
 - Testcontainers가 개발용 Compose 컨테이너와 별개인 일회용 `postgres:17` 컨테이너를 띄우고(같은 initdb 스크립트·시간대), Flyway를 배포 계정으로 적용한 뒤 앱을 `gym_app`으로 띄운다. 개발용 DB가 꺼져 있어도 된다.
-- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
+- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1·V2 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
+- `auth.AuthFlowIntegrationTest`: 발송→확인→토큰, 오입력·시도 초과·180초 만료·60초 재요청·번호별 제한, 목적 혼용 거절, 비밀번호 규칙, 로그인 실패 응답 동일성, 갱신 회전·재사용 시 세션 폐기, 로그아웃 뒤 401, 찾기 완료 시 다른 세션 401·이 세션 유지, password-check 시각 기록, 번호 변경 발송 조건. 시계는 시험용 `MutableClock`으로 움직인다.
+- `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 직접 접근 거절(42501)·FORCE RLS·함수 속성, IP별·전체·일일 발송 제한.
+- `auth.SmsProfileTest`, `auth.AuthRulesTest`: 운영 프로필의 가짜 발송기 비활성, 비밀번호·번호·최근 인증 규칙.
 - 결과 보고서: `build/reports/tests/test/index.html`.
 
 ## 정리
@@ -113,7 +142,8 @@ docker compose down -v       # 볼륨까지 삭제: 로컬 데이터가 모두 �
 | Spring Boot | 4.2.1 | Maven Central `spring-boot` 최신 release 4.2.1(2026-12-17 게시). start.spring.io 기본 버전도 4.2.1 |
 | Gradle | 9.9.4 | services.gradle.org `versions/current` = 9.9.4. Wrapper jar SHA-256이 공식 값과 같고, 배포본 SHA-256을 `gradle-wrapper.properties`에 고정 |
 | JDK | 21 (Temurin 21.0.12.1) | 결정 D13 |
-| Flyway | 12.11.0 (Boot 관리 버전) | Boot 4.2.1 BOM `flyway.version`. Maven Central 최신은 13.15.0이지만 Boot 자동 설정과 맞춘 BOM 값을 쓴다. 실측으로 PostgreSQL 17.12에 경고 없이 V1 적용 |
+| Flyway | 12.11.0 (Boot 관리 버전) | Boot 4.2.1 BOM `flyway.version`. Maven Central 최신은 13.15.0이지만 Boot 자동 설정과 맞춘 BOM 값을 쓴다. 실측으로 PostgreSQL 17.12에 경고 없이 V1·V2 적용 |
+| Spring Security JOSE | 7.2.1 (Nimbus JOSE+JWT 10.9.1) | Boot BOM. 접근 토큰 HS256 서명·검증에 쓴다(인증 단계 추가) |
 | PostgreSQL JDBC | 42.7.15 | Boot BOM 값이 Maven Central 최신과 같음 |
 | Hibernate | 7.4.18.Final | Boot BOM |
 | Testcontainers | 2.0.5 | Boot BOM 값이 Maven Central 최신과 같음. Docker Engine 29.9.2에서 동작 확인 |

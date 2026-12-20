@@ -27,7 +27,7 @@
 
 ### 인증 표 경계
 
-31~34 인증 표([04](04-table-specification.md#auth-tables))는 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 비밀번호·인증번호·토큰 원문은 저장하지 않고 해시만 둔다. 앱·웹·운영자 SQL은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수 또는 표별로 좁힌 권한으로만 접근하며 배치는 골격 단계에서 확정한다. 전환 전의 Supabase 관리 객체 경계(`auth.users`·`auth.sessions` 읽기 금지, 미러·래퍼)는 해당 스키마가 없어져 폐기했다.
+31~34 인증 표([04](04-table-specification.md#auth-tables))는 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 비밀번호·인증번호·토큰 원문은 저장하지 않고 해시만 둔다. 앱·웹·운영자 SQL은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수로만 접근한다(인증 단계 V2에서 확정). 함수는 `gym_auth` 소유 SECURITY DEFINER이고 `gym_app`은 그 EXECUTE만 받으며 31~34 표 권한은 없다. 전환 전의 Supabase 관리 객체 경계(`auth.users`·`auth.sessions` 읽기 금지, 미러·래퍼)는 해당 스키마가 없어져 폐기했다.
 
 <a id="rows"></a>
 
@@ -35,7 +35,7 @@
 
 ### 배포 기준
 
-1. DB를 HTTP로 직접 노출하지 않는다. Spring 접속 역할(가칭 `gym_app`, 로그인 가능·NOINHERIT·NOBYPASSRLS)은 api 진입 함수와 28 조회, 필요한 private 진입점 EXECUTE만 받는다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 `gym_deploy` 소유다([역할 표](#roles)). 전환 전에는 `auth.users` FK 때문에 31만 `postgres` 소유 예외였으나 31이 우리 계정 표가 되면서 이 예외는 없다. 31~34도 `gym_deploy` 소유와 ENABLE·FORCE RLS를 적용한다.
+1. DB를 HTTP로 직접 노출하지 않는다. Spring 접속 역할(`gym_app`, 로그인 가능·NOINHERIT·NOBYPASSRLS)은 api 진입 함수와 28 조회, 필요한 private 진입점 EXECUTE만 받는다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 `gym_deploy` 소유다([역할 표](#roles)). 전환 전에는 `auth.users` FK 때문에 31만 `postgres` 소유 예외였으나 31이 우리 계정 표가 되면서 이 예외는 없다. 31~34도 `gym_deploy` 소유와 ENABLE·FORCE RLS를 적용한다.
 2. 앱 객체의 PUBLIC·Spring 접속 역할·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html). 전역 회수는 함수를 만드는 `gym_*` 역할마다 배포 거래 안에서 `SET ROLE` 뒤 `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`으로 한다. 관리 역할이 `FOR ROLE`로 대신 실행하면 그 역할의 권한 상속(INHERIT)이 필요해 `42501 permission denied to change default privileges`로 거절된 실측이 있다(8-9, Supabase `postgres` 기준). 관리형 공급자의 관리 역할에서 같은지는 **D6 뒤 재확인**한다. 우리 마이그레이션은 public에 객체를 만들지 않는다.
 3. Spring 접속 역할은 api와 필요한 private 진입점의 스키마 USAGE, 공지 열을 위한 app USAGE를 받는다. core 사용 금지다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. 관리 역할도 `gym_*` 역할의 구성원 INHERIT와 SET을 평소 모두 FALSE로 둔다. `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다. 예외는 두 가지다. 배포(마이그레이션) 거래 안에서는 `SET ROLE`로 소유자를 정하는 구간 동안만 SET을 켜고([배포 거래의 SET](#deploy-set)), 백업 복원 작업 동안은 복원 대상 역할의 INHERIT·SET을 일시 완화한다([백업 복원](#restore)). 어느 쪽이든 끝나면 `pg_auth_members`에서 INHERIT·SET이 모두 FALSE인지 확인한다(사용자 결정 2026-12-17: 배포 때만 SET TRUE). 두 예외의 구체 방식은 관리형 공급자에서 **D6 뒤 재확인**한다.
 4. 표 전부(01~28, 31~34) ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS 역할은 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 전환 전의 예외(auth 관리 객체 읽기 래퍼, 미러 정기 대조)는 폐기했다. [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 따른다.
@@ -44,7 +44,7 @@
 
 ### 역할
 
-8-9 첫 마이그레이션에서 만든 역할 가운데 유지할 것과 전환으로 더하거나 폐기할 것이다. 모두 NOLOGIN·NOINHERIT·NOBYPASSRLS이고(Spring 접속 역할만 LOGIN), 이미 있으면 속성을 확인해 다르면 배포를 중단한다([전환 결정](spring-migration-decision.md) 6절). 이후 업무 함수의 전용 역할은 각 기능을 만들 때 같은 원칙으로 더한다. 새 이름은 가칭이며 골격 단계에서 확정한다.
+8-9 첫 마이그레이션에서 만든 역할 가운데 유지할 것과 전환으로 더하거나 폐기할 것이다. 모두 NOLOGIN·NOINHERIT·NOBYPASSRLS이고(Spring 접속 역할만 LOGIN), 이미 있으면 속성을 확인해 다르면 배포를 중단한다([전환 결정](spring-migration-decision.md) 6절). 이후 업무 함수의 전용 역할은 각 기능을 만들 때 같은 원칙으로 더한다. `gym_app`(V1)과 `gym_auth`(V2)는 확정했고 나머지 새 이름은 가칭이다.
 
 | 역할 | 상태 | 용도 | 소유 객체와 받는 권한 |
 |---|---|---|---|
@@ -54,12 +54,13 @@
 | `gym_command_exec` | 유지 | 실행 통로 run_command와 실행 함수 소유자 | 업무 표의 실행 경로 권한. 전환 전 내부 정책 대상 51개를 그대로 쓴다 |
 | `gym_command_accept` | 유지 | 시스템 작업 접수 accept_system 소유자 | 검사와 26 추가만 |
 | `gym_command_entry` | 추가 | 조합 함수 call_command·call_system_command 소유자(단순화 결정 9) | 표 권한 없음. 접수 함수와 run_command EXECUTE만 |
-| `gym_app` | 추가 | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. 작업별 접속 역할을 더 나눌지는 골격 단계에서 확정 |
+| `gym_auth` | 추가 | 인증 진입 함수 소유자(V2) | private USAGE, 31~34의 동작별 열 권한과 정책, 잠금 함수 세 개와 `private.request_actor` EXECUTE. 진입 함수 10개(`private.auth_*`)를 SECURITY DEFINER로 소유 |
+| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 10개 EXECUTE, 31~34 표 권한 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). 작업별 접속 역할을 더 나눌지는 업무 단계에서 정함 |
 | `gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync` | 폐기 | 전환 전 미러·번호 동기화 트리거 소유자 | 해당 표·트리거와 함께 없앤다 |
 | `gym_op_drain`·`gym_op_commands` | 폐기 | 전환 전 실행기·정지 제어 | 한 거래 실행으로 필요 없다(동시성 단순화) |
 
 - 표에 없는 기능별 소유 역할(`gym_actor_check`, `gym_notify`, `gym_member_read` 등 전환 전 마이그레이션의 역할)은 이름과 권한을 그대로 옮긴다. 운영 접속 역할 `gym_op_*` 가운데 폐기한 둘을 뺀 나머지(`gym_op_center_jobs`, `gym_op_prune_results`, `gym_op_terms` 등)를 Spring 작업자의 접속 역할로 따로 둘지 하나로 합칠지는 골격 단계에서 확정한다.
-- Spring 접속 역할에 private USAGE가 생기더라도 31~34는 표 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다.
+- Spring 접속 역할에 private USAGE가 생기더라도 31~34는 표 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다. V2에서 private USAGE를 주었고 `backend/src/test/java/com/gymapp/auth/AuthDatabaseIntegrationTest.java`가 직접 조회·변경 거절(42501)을 확인한다.
 - 전환 전 `postgres`의 `gym_*` 구성원(명시 행과 ADMIN 행)에 관한 실측은 Supabase 기준이다. 관리형 공급자의 관리 역할로 같은 구성을 만들 수 있는지는 **D6 뒤 재확인**한다.
 
 <a id="deploy-set"></a>

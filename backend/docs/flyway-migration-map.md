@@ -4,7 +4,7 @@
 
 - 옛 줄 번호 기준 커밋: `main` = 772072dce863e2692aa4ec2e23420ef903b8ee2d. 옛 파일은 그 커밋 기준 마지막으로 dee915e에서 바뀌었다.
 - 새 줄 번호 기준: 이 파일과 같은 커밋의 `backend/src/main/resources/db/migration/` 파일.
-- 상태: **옮김**(내용이 같음), **고침**(Supabase 부분을 빼거나 대상을 바꿈), **뺌**(전환으로 폐기), **미이식**(다음 V 파일에서 옮김).
+- 상태: **옮김**(내용이 같음), **고침**(Supabase 부분을 빼거나 대상을 바꿈), **뺌**(전환으로 폐기), **미이식**(다음 V 파일에서 옮김), **새로 만듦**(옛 이관에 대응 객체가 없음).
 
 ## V1 `V1__base_roles_schemas_locks.sql` (골격 단계, 2026-12-20)
 
@@ -13,8 +13,8 @@
 | 객체·문장 | 옛 위치(F0 줄) | 새 위치(V1 줄) | 상태 | 차이 |
 |---|---|---|---|---|
 | 실행 계정 확인 | 32-37 | 30-38 | 고침 | `postgres` 고정 대신 역할을 만들 수 있는 배포 계정(superuser 또는 CREATEROLE, `gym_*` 아님)인지 확인 |
-| 역할 `gym_deploy`·`gym_signup` 생성·속성 확인 | 42-57 | 45-56 | 고침 | `gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync` 뺌(06 역할 표 폐기). `gym_incomplete_cleanup`은 정리 함수를 만드는 V 파일로 미룸 |
-| 역할 `gym_app`(Spring 접속 역할) | 없음 | 58-68 | 새로 | 06 역할 표 "추가". LOGIN·암호는 환경 준비 단계(`backend/docker/initdb`)가 준다. 없으면 NOLOGIN으로 만든다 |
+| 역할 `gym_deploy`·`gym_signup` 생성·속성 확인 | 42-57 | 45-58 | 고침 | `gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync` 뺌(06 역할 표 폐기). `gym_incomplete_cleanup`은 정리 함수를 만드는 V 파일로 미룸 |
+| 역할 `gym_app`(Spring 접속 역할) | 없음 | 60-69 | 새로 만듦 | 06 역할 표 "추가". LOGIN·암호는 환경 준비 단계(`backend/docker/initdb`)가 준다. 없으면 NOLOGIN으로 만든다 |
 | SET 켜기 | 62-63 | 71-75 | 고침 | 대상 계정을 `postgres` 고정에서 `current_user`로. 역할은 `gym_deploy`·`gym_signup`만 |
 | 역할별 전역 PUBLIC EXECUTE 기본값 회수 | 69-74 | 80-81 | 고침 | 남은 두 역할만 |
 | 스키마 `api`·`app`·`private`·`core` 생성(배포 역할 소유) | 79-82 | 86-89 | 옮김 | – |
@@ -30,13 +30,40 @@
 | private CREATE 임시 부여, 10절 미러·번호 트리거 함수 | 372-437 | 없음 | 뺌 | 미러·번호 동기화 트리거 폐기 |
 | SET 끄기 | 441-442 | 153-156 | 고침 | SET 켜기와 같은 차이 |
 | 29 세션 미러·30 관리 표시 미러 | 142-197 | 없음 | 뺌 | auth-constraint-design 결정 1·2 폐기 |
-| 31 자체 계정 표(auth.users FK) | 199-218 | 없음 | 미이식 | 04의 새 인증 표(31~34)로 다시 정의해 인증 단계 V 파일에서 만든다 |
+| 31 자체 계정 표(auth.users FK) | 199-218 | 없음 | 뺌 | V2의 `private.accounts`로 새로 정의했다(V2 절). auth.users FK와 `gym_signup` 삽입 권한은 없다 |
 | auth 읽기 래퍼 | 220-274 | 없음 | 뺌 | 결정 2·5 폐기 |
 | 정기 대조 `reconcile_auth_mirrors` | 276-310 | 없음 | 뺌 | 미러 없음 |
 | 01 members 표 | 312-348 | 없음 | 미이식 | 업무 기준선 V 파일에서 옮긴다. 번호 동기화 역할의 열 권한·정책(342-348)은 뺀다 |
 | 번호 동기화 함수 `sync_member_phone` | 350-369 | 없음 | 뺌 | 번호 변경은 한 거래(05 change_phone) |
 | 11절 auth 트리거·초기 적재 | 444-471 | 없음 | 뺌 | auth 스키마 없음 |
 
+## V2 `V2__auth_tables_functions.sql` (인증 단계, 2026-12-20)
+
+인증 표 31~34는 Supabase Auth를 쓰던 전환 전에는 없던 객체라 대부분 새로 만들었다. 옛 위치는 F0와 `20261217061740_journey2_common_contract.sql`(이하 J2) 기준이다.
+
+| 객체·문장 | 옛 위치 | 새 위치(V2 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정 확인 | F0 32-37 | 27-36 | 고침 | V1과 같은 규칙 |
+| 역할 `gym_auth`(인증 함수 소유자) 생성·속성 확인 | 없음 | 39-53 | 새로 만듦 | NOLOGIN·NOINHERIT·NOBYPASSRLS. 06 역할 표에 추가 |
+| SET 켜기(`gym_deploy`·`gym_auth`) | F0 62-63 | 55-59 | 고침 | V1과 같은 규칙, 대상 역할만 다름 |
+| `gym_auth` 전역 PUBLIC EXECUTE 기본값 회수 | F0 69-74 | 62 | 고침 | 새 역할 하나 |
+| `private.lock_namespace(text)` 'otp_phone' 72003 추가 | F0 119-123 | 69-74 | 고침 | 같은 서명으로 바꿔 V1 소유자·EXECUTE 유지. 72001·72002 그대로 |
+| 31 `private.accounts` | F0 199-218(옛 31) | 80-104 | 새로 만듦 | kind(member·admin), 번호·아이디, 비밀번호 해시와 변경 시각. 부분 유일 인덱스 2개, 정리용 인덱스, 시각 트리거 |
+| 32 `private.auth_sessions` | 없음 | 106-127 | 새로 만듦 | audience(member_app·admin_web), otp_purpose·otp_verified_at, password_verified_at, last_active_at, expires_at |
+| 33 `private.auth_refresh_tokens` | 없음 | 129-143 | 새로 만듦 | token_hash(SHA-256 32바이트) 유일, used_at |
+| 34 `private.otp_challenges` | 없음 | 145-170 | 새로 만듦 | code_hash(HMAC), client_ip_hash, sent_at, expires_at, attempts, consumed_at. 번호·IP·전체 발송 수 인덱스 |
+| 31~34 PUBLIC 회수, ENABLE·FORCE RLS | F0 210-212(옛 31) | 172-181 | 새로 만듦 | 소유 `gym_deploy` |
+| `gym_auth` 스키마 USAGE·열 단위 표 권한 | 없음 | 183-200 | 새로 만듦 | 동작에 필요한 열만 |
+| `gym_auth` 동작별 정책 | 없음 | 202-229 | 새로 만듦 | 계정 삽입은 member·아이디와 비밀번호 없음만, 세션 삽입은 member_app만, 갱신 토큰 갱신은 미사용 행만 |
+| `private.request_actor()` | J2 266-287 | 231-252 | 고침 | `request.jwt.claims` 대신 거래 한정 설정값 `gym.actor_account_id`·`gym.actor_session_id`. 값이 없거나 형식이 틀리면 NULL 대신 GA001로 거절. 출력 이름 `user_id`·`session_id`는 같다. EXECUTE는 `gym_auth`만 |
+| 잠금 함수 세 개 EXECUTE `gym_auth` | F0 370-371 | 253-254 | 고침 | 새 소유자 추가(V1 행 차이 칸의 규칙) |
+| private CREATE 임시 부여·회수 | F0 372 | 261-263, 685-686 | 고침 | 대상 `gym_auth` |
+| 내부 함수 `auth_actor_session`·`auth_open_session`(상속) | 없음 | 267-315 | 새로 만듦 | `gym_auth` 함수끼리만 쓴다. EXECUTE 없음 |
+| 진입 함수 10개(정의자) | 없음 | 317-653 | 새로 만듦 | `auth_issue_otp`, `auth_verify_otp`, `auth_password_candidate`, `auth_open_password_session`, `auth_current_session`, `auth_session_password`, `auth_set_password`, `auth_mark_password_verified`, `auth_rotate_refresh`, `auth_logout` |
+| 진입 함수 PUBLIC 회수·`gym_app` EXECUTE | 없음 | 655-681 | 새로 만듦 | – |
+| `gym_app` private USAGE | F0 90-91 | 687 | 고침 | V1에서 뺐던 `gym_app` USAGE를 인증 진입점 때문에 준다. 31~34 표 권한은 없다 |
+| SET 끄기 | F0 441-442 | 690-694 | 고침 | SET 켜기와 같은 차이 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-`20261217061740_journey2_common_contract.sql`부터 `20261218091417_b1_calendar_roster.sql`까지 17개 파일과 F0의 미이식 행은 아직 옮기지 않았다. 다음 단계에서 인증 표(31~34) → 업무 기준선(표·함수·정책, 한 호출 한 거래) 순서로 V2 이후에 옮기고 이 표에 행을 더한다.
+`20261217061740_journey2_common_contract.sql`부터 `20261218091417_b1_calendar_roster.sql`까지 17개 파일과 F0의 미이식 행은 아직 옮기지 않았다(J2의 `request_actor`만 V2로 옮김). 다음 단계에서 업무 기준선(표·함수·정책, 한 호출 한 거래)을 V3 이후로 옮기고 이 표에 행을 더한다.

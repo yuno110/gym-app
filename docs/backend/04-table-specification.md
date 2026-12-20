@@ -691,7 +691,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 ## 인증 표
 
-자체 인증의 계정·세션·갱신 토큰·인증번호 시도 표다(결정 D9·D10·D17). 모두 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 앱·관리자 웹은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수 또는 표별로 좁힌 권한으로만 접근하며, 그 권한 배치는 골격 단계에서 확정한다. 비밀번호·인증번호·토큰 원문은 어디에도 저장하지 않고 해시만 둔다. 아래 열 이름·타입·인덱스는 모두 **제안안이며 골격 단계에서 확정**한다.
+자체 인증의 계정·세션·갱신 토큰·인증번호 시도 표다(결정 D9·D10·D17). 모두 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 앱·관리자 웹은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수(소유 `gym_auth`, SECURITY DEFINER)로만 접근한다. `gym_app`에는 표 권한이 없다(인증 단계 V2에서 확정, [06](06-security.md#roles)). 비밀번호·인증번호·토큰 원문은 어디에도 저장하지 않고 해시만 둔다. 아래 열 이름·타입·인덱스는 V2(`backend/src/main/resources/db/migration/V2__auth_tables_functions.sql`)로 확정했다. 네 표 모두 공통 규칙의 created_at·updated_at을 둔다.
 
 <a id="s29"></a>
 
@@ -716,14 +716,14 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `kind` | `text` | 서버가 정한 member / admin. 관리자 계정은 운영자 작업으로만 만든다 |
 | `phone` | `text?` | 인증번호로 확인한 정규화 번호. member만 |
 | `login_id` | `text?` | 운영자가 정한 관리자 아이디. admin만 |
-| `password_hash` | `text?` | 비밀번호 해시(방식은 골격 단계에서 확정). 설정 전 NULL |
+| `password_hash` | `text?` | 비밀번호 해시(BCrypt, 강도 12, 인증 단계 확정). 설정 전 NULL |
 | `password_changed_at` | `timestamptz?` | 마지막 비밀번호 설정 시각 |
 | `last_sign_in_at` | `timestamptz?` | 마지막 로그인 시각 |
 | `last_otp_sent_at` | `timestamptz?` | 마지막 인증번호 발송 시각, 미완료 정리 기준 |
 
-- **DB** · 기본 PK(id). 01·04의 auth_user_id가 이 id를 참조한다(공통 규칙의 RESTRICT). U(phone) WHERE phone IS NOT NULL, U(login_id) WHERE login_id IS NOT NULL. member는 phone 필수·login_id 없음, admin은 login_id 필수·phone 없음. 번호 형식은 01과 같다.
+- **DB** · 기본 PK(id). 01·04의 auth_user_id가 이 id를 참조한다(공통 규칙의 RESTRICT). U(phone) WHERE phone IS NOT NULL, U(login_id) WHERE login_id IS NOT NULL. member는 phone 필수·login_id 없음, admin은 login_id 필수·phone 없음. 번호 형식은 01과 같다. password_hash와 password_changed_at은 함께 NULL이거나 함께 값이 있다.
 - **조회** · 두 부분 U로 로그인·가입 분기와 번호 변경 충돌을 찾는다. (last_otp_sent_at) WHERE kind=member로 미완료 정리 후보를 찾는다.
-- **처리** · 인증번호 확인에 성공한 번호에 계정이 없으면 이때 member 계정을 만든다(제안안, [01 9장](../foundation/01-tech-stack.md#가입-절차)). 비밀번호 설정은 password_hash와 password_changed_at을 함께 쓴다. 번호 변경은 계정 단위 잠금 아래 31·01의 phone을 함께 바꾼다. 탈퇴·미완료 정리는 01 삭제와 04 계정 FK 해제 뒤 같은 거래에서 31 행을 지우며 32·33이 함께 사라진다. 관리자 계정을 이 표에 함께 둘지 별도 표로 나눌지는 골격 단계에서 확정한다. 앱 관리자의 비밀번호 초기화(U17)는 password_hash를 바꾸고 그 계정의 32를 모두 지운다.
+- **처리** · 인증번호 확인에 성공한 번호에 계정이 없으면 이때 member 계정을 만든다(인증 단계 확정, [01 9장](../foundation/01-tech-stack.md#가입-절차)). 비밀번호 설정은 password_hash와 password_changed_at을 함께 쓴다. 번호 변경은 계정 단위 잠금 아래 31·01의 phone을 함께 바꾼다. 탈퇴·미완료 정리는 01 삭제와 04 계정 FK 해제 뒤 같은 거래에서 31 행을 지우며 32·33이 함께 사라진다. 관리자 계정도 이 표에 kind=admin으로 둔다(V2의 열·제약으로 확정, 관리자 로그인 구현은 다음 단계). 앱 관리자의 비밀번호 초기화(U17)는 password_hash를 바꾸고 그 계정의 32를 모두 지운다.
 - **예** · U1, member, 821000000001, NULL, 해시, 01일 10:02, 01일 10:02, 01일 10:00.
 
 <a id="s32"></a>
@@ -736,14 +736,15 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 |---|---|---|
 | `account_id` | `uuid` | 로그인한 31 계정 |
 | `audience` | `text` | member_app / admin_web. 접근 토큰 대상 값과 같다(결정 D17) |
+| `otp_purpose` | `text?` | 이 세션을 연 인증번호의 목적 sign_in / reset. 인증번호 확인으로 만든 세션만 값이 있다. A4가 찾기에서만 같은 비밀번호를 거절하는 데 쓴다(인증 단계 추가) |
 | `otp_verified_at` | `timestamptz?` | 이 세션에서 마지막 인증번호 확인 시각 |
 | `password_verified_at` | `timestamptz?` | 이 세션에서 마지막 비밀번호 확인 시각 |
 | `last_active_at` | `timestamptz` | 마지막 요청 시각. 관리자 자동 로그아웃(U16) 판정에 쓴다 |
 | `expires_at` | `timestamptz` | 갱신 토큰 수명(30일)에 맞춘 최대 만료 시각 |
 
-- **DB** · 기본 PK(id). F(account_id) → 31(id) ON DELETE CASCADE.
+- **DB** · 기본 PK(id). F(account_id) → 31(id) ON DELETE CASCADE. otp_purpose와 otp_verified_at은 함께 NULL이거나 함께 값이 있다.
 - **조회** · PK로 매 요청 세션 확인, (account_id)로 계정의 전체 세션을 찾는다. (expires_at)로 만료 정리 대상을 찾는다.
-- **처리** · 로그인 성공 시 만든다. 로그아웃·갱신 토큰 재사용 감지는 그 세션 행을, 관리자 비밀번호 초기화(U17)와 탈퇴는 그 계정의 모든 세션 행을 지운다. 비밀번호 변경 완료는 같은 거래에서 그 계정의 다른 세션 행을 모두 지우고 이번 세션만 남기며, 비밀번호 찾기 완료도 같다(사용자 결정 2026-12-20). 최근 인증 판정은 가입 완료에 otp_verified_at 10분, 휴대폰 번호 변경에 password_verified_at 10분(사용자 결정 2026-12-20), 탈퇴에 password_verified_at 5분을 쓴다([auth 제약 설계](auth-constraint-design.md) 결정 4 유지). 비밀번호 재확인은 같은 세션의 password_verified_at만 갱신하는 방식으로 확정했다(사용자 결정 2026-12-20, 열 이름은 제안안, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)). 만료 행은 예약 작업이 지운다. 기기 행 23의 session_id는 사본이며 세션 삭제와 같은 거래에서 해당 기기 행을 지운다.
+- **처리** · 로그인 성공 시 만든다. 로그아웃·갱신 토큰 재사용 감지는 그 세션 행을, 관리자 비밀번호 초기화(U17)와 탈퇴는 그 계정의 모든 세션 행을 지운다. 비밀번호 변경 완료는 같은 거래에서 그 계정의 다른 세션 행을 모두 지우고 이번 세션만 남기며, 비밀번호 찾기 완료도 같다(사용자 결정 2026-12-20). 최근 인증 판정은 가입 완료에 otp_verified_at 10분, 휴대폰 번호 변경에 password_verified_at 10분(사용자 결정 2026-12-20), 탈퇴에 password_verified_at 5분을 쓴다([auth 제약 설계](auth-constraint-design.md) 결정 4 유지). 비밀번호 재확인은 같은 세션의 password_verified_at만 갱신하는 방식으로 확정했다(사용자 결정 2026-12-20, 열 이름은 V2로 확정, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)). 만료 행은 예약 작업이 지운다. 기기 행 23의 session_id는 사본이며 세션 삭제와 같은 거래에서 해당 기기 행을 지운다.
 - **예** · S1, U1, member_app, 01일 10:01, NULL, 01일 10:05, 31일 10:01.
 
 <a id="s33"></a>
@@ -761,7 +762,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · 기본 PK(id). U(token_hash). F(session_id) → 32(id) ON DELETE CASCADE. 해시 32바이트.
 - **조회** · U로 제시된 토큰을 찾고 (session_id)로 세션의 토큰을 찾는다.
-- **처리** · 갱신 요청에서 used_at이 NULL이고 만료 전이면 used_at을 쓰고 새 토큰 행을 만든다. 이미 쓰인 토큰이 다시 오면 재사용으로 보고 그 세션을 지워 모든 토큰을 무효로 한다(결정 D9). 회전 직후 응답 유실을 위한 짧은 허용 간격을 둘지는 골격 단계에서 확정한다. 관리자 웹의 갱신 토큰은 HttpOnly 쿠키로 전달한다(결정 D17).
+- **처리** · 갱신 요청에서 used_at이 NULL이고 만료 전이면 used_at을 쓰고 새 토큰 행을 만든다. 이미 쓰인 토큰이 다시 오면 재사용으로 보고 그 세션을 지워 모든 토큰을 무효로 한다(결정 D9). 회전 직후 응답 유실을 위한 허용 간격은 두지 않는다(인증 단계 확정. 응답이 끊겨 옛 토큰을 다시 보내면 세션이 끝나고 다시 로그인한다). 회전할 때 32의 expires_at을 새 토큰 만료로 늦춘다. 관리자 웹의 갱신 토큰은 HttpOnly 쿠키로 전달한다(결정 D17).
 - **예** · RT1, S1, 32바이트 요약, 31일 10:01, NULL.
 
 <a id="s34"></a>
@@ -774,15 +775,16 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 |---|---|---|
 | `phone` | `text` | 정규화한 대상 번호 |
 | `purpose` | `text` | sign_in(가입) / reset(비밀번호 찾기) / change_phone(번호 변경). 다른 목적의 확인에 쓸 수 없다 |
-| `code_hash` | `bytea` | 인증번호와 비밀 값을 섞은 해시 |
-| `client_ip_hash` | `bytea?` | 요청 IP의 해시, IP별 제한용 |
+| `code_hash` | `bytea` | 인증번호와 비밀 값을 섞은 해시(HMAC-SHA256, 목적·번호·인증번호를 섞음) |
+| `client_ip_hash` | `bytea?` | 요청 IP의 해시(같은 비밀의 HMAC-SHA256), IP별 제한용 |
+| `sent_at` | `timestamptz` | 발송 판정 시각. 재요청 간격·발송 수·만료의 기준(인증 단계 추가) |
 | `expires_at` | `timestamptz` | 발송 시각 + 180초 |
 | `attempts` | `integer` | 기본 0, 확인 시도마다 증가 |
 | `consumed_at` | `timestamptz?` | 확인 성공 시각 |
 
-- **DB** · 기본 PK(id). FK 없음(가입 전 번호도 대상). attempts ≥ 0.
-- **조회** · (phone, created_at DESC)로 최신 건과 번호별 발송 수, (client_ip_hash, created_at)로 IP별 발송 수, (created_at)로 전체 발송 수와 정리 대상을 찾는다.
-- **처리** · 재요청은 같은 번호의 마지막 발송 뒤 60초부터 허용한다. 번호별·IP별·전체 발송 수와 일일 상한은 application.yml 값으로 검사한다. 시도 횟수가 상한을 넘거나 만료되면 그 건은 더 확인하지 않는다. 성공하면 consumed_at을 쓰고 같은 거래에서 31 계정과 32 세션을 처리한다. 지난 행은 예약 작업이 지운다(보관 기간은 골격 단계에서 확정). 속도 제한 일부를 메모리 계수기로 할지도 그때 정한다. 개발 환경은 가짜 발송기를 쓴다(결정 D8).
+- **DB** · 기본 PK(id). FK 없음(가입 전 번호도 대상). attempts ≥ 0. 해시 32바이트, expires_at > sent_at.
+- **조회** · (phone, sent_at DESC)로 최신 건과 번호별 발송 수, (client_ip_hash, sent_at)로 IP별 발송 수, (sent_at)로 전체 발송 수와 정리 대상을 찾는다.
+- **처리** · 재요청은 같은 번호·같은 목적의 마지막 발송 뒤 60초부터 허용한다(01 9장 기준). 번호별·IP별·전체 발송 수와 일일 상한은 application.yml 값으로 검사한다. 시도 횟수가 상한(5회)에 닿거나 만료되면 그 건은 더 확인하지 않는다. 확인은 그 번호·목적의 가장 최근 건만 본다. 성공하면 consumed_at을 쓰고 같은 거래에서 31 계정과 32 세션을 처리한다. 지난 행은 예약 작업이 지운다(보관 기간은 골격 단계에서 확정). 속도 제한은 모두 이 표로 센다(인증 단계 확정, 메모리 계수기 없음. 서버가 여러 대여도 같은 기준). 개발 환경은 가짜 발송기를 쓴다(결정 D8).
 - **예** · O1, 821000000001, sign_in, 해시, 해시, 01일 10:03, 1, 01일 10:00:40.
 
 <a id="relations"></a>

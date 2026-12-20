@@ -2,24 +2,24 @@
 
 [로드맵](../plan/roadmap.md) · [01 개발 환경과 인증](../foundation/01-tech-stack.md) · [8단계 작업 순서](../plan/stages/08-backend.md) · [첫 화면 계약](../member-app/startup-api-matrix.md) · [전환 결정](spring-migration-decision.md)
 
-Windows의 저장소 루트에서 시작한다. 2026-12-20 전환 결정에 따라 로컬 환경은 **Docker Compose의 PostgreSQL 17 컨테이너 하나와 로컬 Spring Boot 앱(`backend/`, Gradle, JDK 21)**이다(결정 D13·D14, [결정 기록](spring-migration-decision.md) 5절 순서 2). 아래는 다른 PC에서도 반복할 절차와 기대값이다. `backend/` 폴더와 Compose 파일은 아직 없다. 이 문서는 로컬 골격 단계의 목표 절차이며 엔진 기동·DB 권한·인증 동작이 입증되었다는 뜻이 아니다.
+Windows의 저장소 루트에서 시작한다. 2026-12-20 전환 결정에 따라 로컬 환경은 **Docker Compose의 PostgreSQL 17 컨테이너 하나와 로컬 Spring Boot 앱(`backend/`, Gradle, JDK 21)**이다(결정 D13·D14, [결정 기록](spring-migration-decision.md) 5절 순서 2). 아래는 다른 PC에서도 반복할 절차와 기대값이다. `backend/` 폴더와 Compose 파일(`backend/compose.yaml`)은 골격 단계에서 만들었다. 인증 단계까지 로컬 실행과 Testcontainers 시험을 확인했다. 관리형 공급자에서의 DB 권한과 업무 동작은 아직 입증하지 않았다.
 
-**골격 단계에서 확정할 항목**. 이 문서의 값은 제안안이다.
+**골격 단계에서 확정할 항목**. 골격·인증 단계(2026-12-20)에서 확정한 값은 확정값 칸에 적었다. 확정값이 없는 항목은 제안안이다. 명령과 값의 자세한 내용은 [backend/README](../../backend/README.md)에 있다.
 
-| 항목 | 제안안 | 근거 |
-|---|---|---|
-| Spring Boot 버전 | 골격을 만들 때의 최신 안정판. springdoc·Flyway·Testcontainers 호환 확인 뒤 01에 기록 | D13 |
-| Compose 파일 위치·서비스 이름 | 저장소 루트 `compose.yaml`, 서비스 `db` | 01 6장 |
-| DB 포트·이름·계정 이름 | 다른 프로젝트와 겹치지 않는 호스트 포트(예: 55432), DB `gym`, 배포·접속 계정은 [06 역할 표](06-security.md#roles) 기준 | 01 6장 |
-| Spring 포트 | 8080 또는 겹치지 않는 값 | – |
-| 로컬 비밀값 위치 | Git에 올리지 않는 로컬 파일 또는 환경 변수 | 01 6장 비밀값 |
-| 시드 위치 | 전환 전 `supabase/seed.sql`·`seed-centers.sql`을 Flyway 개발 전용 위치로 옮김 | 01 6장 |
-| Flyway 기준선 파일 이름과 옛 이관 대응표 위치 | V1~Vn, 대응표는 `backend/` 안 문서 | D15 |
-| 가짜 SMS 발송기의 시험 번호·고정 코드 | `application.yml`(예: `821000000001` → `123456`) | D8·D10 |
+| 항목 | 제안안 | 확정값 | 근거 |
+|---|---|---|---|
+| Spring Boot 버전 | 골격을 만들 때의 최신 안정판. springdoc·Flyway·Testcontainers 호환 확인 뒤 01에 기록 | Boot 4.2.1, Gradle 9.9.4, Flyway 12.11.0, Testcontainers 2.0.5, PostgreSQL 17.12(`postgres:17`). springdoc 호환은 8단계 순서 5에서 확인 | D13 |
+| Compose 파일 위치·서비스 이름 | 저장소 루트 `compose.yaml`, 서비스 `db` | `backend/compose.yaml`, 서비스 `db`, Compose 프로젝트 `gym-backend`. `backend/`에서 실행(사용자 결정 2026-12-20) | 01 6장 |
+| DB 포트·이름·계정 이름 | 다른 프로젝트와 겹치지 않는 호스트 포트(예: 55432), DB `gym`, 배포·접속 계정은 [06 역할 표](06-security.md#roles) 기준 | `127.0.0.1:55432`, DB `gym`. 배포 계정은 로컬 `postgres`, 접속 역할 `gym_app`(`backend/docker/initdb`가 첫 기동 때 생성) | 01 6장 |
+| Spring 포트 | 8080 또는 겹치지 않는 값 | 8080(`GYM_SERVER_PORT`로 변경) | – |
+| 로컬 비밀값 위치 | Git에 올리지 않는 로컬 파일 또는 환경 변수 | 환경 변수 또는 `backend/.env`(Git 제외). `application-local.yml`에는 로컬 전용 기본값만 두고 운영 금지 주석을 단다 | 01 6장 비밀값 |
+| 시드 위치 | 전환 전 `supabase/seed.sql`·`seed-centers.sql`을 Flyway 개발 전용 위치로 옮김 | 미정(업무 기준선 단계) | 01 6장 |
+| Flyway 기준선 파일 이름과 옛 이관 대응표 위치 | V1~Vn, 대응표는 `backend/` 안 문서 | `backend/src/main/resources/db/migration/V{n}__*.sql`, 대응표 `backend/docs/flyway-migration-map.md` | D15 |
+| 가짜 SMS 발송기의 시험 번호·고정 코드 | `application.yml`(예: `821000000001` → `123456`) | `application-local.yml`·`application-test.yml`의 `gym.auth.sms.fake.test-numbers`에 `821000000001` → `123456`. 가짜 발송기는 local·test 프로필에서만 만들어진다 | D8·D10 |
 
 ## 읽기 전용 사전점검
 
-PowerShell에서 실행한다. 명령이 없으면 해당 항목을 미준비로 남긴다. 설치와 서비스 시작은 이 단계에서 제외한다. 포트 값은 위 제안안이며 확정 뒤 바꾼다.
+PowerShell에서 실행한다. 명령이 없으면 해당 항목을 미준비로 남긴다. 설치와 서비스 시작은 이 단계에서 제외한다. 포트 값은 위 확정값이다. Compose 파일은 `backend/compose.yaml`에 있다.
 
 ~~~powershell
 git branch --show-current
@@ -37,7 +37,7 @@ if (!$env:DOCKER_HOST -and $endpoint -like 'npipe:////./pipe/*') {
     docker version --format '{{.Server.Version}} {{.Server.Os}}' 2>$null
     "엔진 조회 종료 코드 $LASTEXITCODE"
 } else { '로컬 엔진 대상 확인 필요' }
-'compose.yaml','backend/gradlew.bat','backend/build.gradle','backend/build.gradle.kts' | ForEach-Object {
+'backend/compose.yaml','backend/gradlew.bat','backend/build.gradle','backend/build.gradle.kts' | ForEach-Object {
     "$_ $(Test-Path -LiteralPath $_)"
 }
 $ports = 55432, 8080
@@ -60,11 +60,11 @@ netsh interface ipv6 show excludedportrange protocol=tcp
 
 ## 로컬 골격 실행
 
-[01 6장 로컬 실행](../foundation/01-tech-stack.md)의 요지를 절차로 적는다. 명령과 이름은 골격 단계에서 확정한다.
+[01 6장 로컬 실행](../foundation/01-tech-stack.md)의 요지를 절차로 적는다. 명령과 이름은 골격 단계에서 확정했고 그대로 실행하는 명령은 [backend/README](../../backend/README.md)에 있다.
 
-1. `docker compose up -d`로 PostgreSQL 17 컨테이너(공식 이미지 `postgres:17`)를 띄운다. 데이터는 이름 있는 볼륨에 둔다. 포트는 루프백(`127.0.0.1`)에만 열고 실기기나 같은 망에 열지 않는다.
+1. `backend/`에서 `docker compose up -d`로 PostgreSQL 17 컨테이너(공식 이미지 `postgres:17`)를 띄운다. 데이터는 이름 있는 볼륨에 둔다. 포트는 루프백(`127.0.0.1`)에만 열고 실기기나 같은 망에 열지 않는다.
 2. `docker compose ps`로 상태를 확인하고 `SHOW server_version`이 17 주 버전인지 본다.
-3. `backend`에서 `.\gradlew.bat bootRun`으로 Spring 앱을 띄운다. 시작할 때 Flyway가 새 기준선 V1~Vn을 적용한다. 배포(마이그레이션) 계정과 앱 접속 계정은 분리한다([06 배포 기준](06-security.md#rows)).
+3. `backend`에서 `.\gradlew.bat bootRun --args='--spring.profiles.active=local'`로 Spring 앱을 띄운다. 시작할 때 Flyway가 새 기준선 V1~Vn을 적용한다. 배포(마이그레이션) 계정과 앱 접속 계정은 분리한다([06 배포 기준](06-security.md#rows)).
 4. Actuator 헬스 체크(예: `GET /actuator/health`)가 UP인지 확인한다. 헬스 응답에 DB 접속 정보를 노출하지 않는다.
 5. `.\gradlew.bat test`로 Testcontainers 시험을 돌린다. 시험은 개발용 컨테이너와 별도의 일회용 PostgreSQL 17 컨테이너를 쓴다.
 6. 작업이 끝나면 Spring 앱을 멈춘다. DB 컨테이너는 `docker compose stop`으로 멈춘다. 데이터를 지우는 `docker compose down -v`는 폐기 가능한 로컬 데이터임을 확인한 경우에만 쓴다.
@@ -126,7 +126,7 @@ netsh interface ipv6 show excludedportrange protocol=tcp
 
 | 시험 준비 | 실행과 기대값 |
 |---|---|
-| 배포 역할과 런타임 역할 | 배포 전용 NOLOGIN 소유자(`gym_deploy`)와 용도별 NOLOGIN·NOBYPASSRLS 함수 소유자를 분리한다. Flyway는 배포 계정으로, Spring 앱은 접속 역할(가칭 `gym_app`)로 접속한다. 접속 역할은 앱이 부르는 진입 함수의 실행 권한과 06에 적은 인증 표 권한만 가진다. 소유자 전환·상속·DDL이 거절돼야 한다. 생성 역할별 전역 PUBLIC 함수 실행 기본값과 스키마 추가 부여를 각각 회수하고, 새 함수와 기존 함수에 대한 비허용 실행을 모두 시험한다(전환 전 42501 실측은 재검증 필요). |
+| 배포 역할과 런타임 역할 | 배포 전용 NOLOGIN 소유자(`gym_deploy`)와 용도별 NOLOGIN·NOBYPASSRLS 함수 소유자를 분리한다. Flyway는 배포 계정으로, Spring 앱은 접속 역할 `gym_app`으로 접속한다. 접속 역할은 앱이 부르는 진입 함수의 실행 권한과 06에 적은 인증 표 권한만 가진다. 소유자 전환·상속·DDL이 거절돼야 한다. 생성 역할별 전역 PUBLIC 함수 실행 기본값과 스키마 추가 부여를 각각 회수하고, 새 함수와 기존 함수에 대한 비허용 실행을 모두 시험한다(전환 전 42501 실측은 재검증 필요). |
 | 모의 권한 시험 | api는 invoker, 비노출 private 진입점은 최소 권한 definer와 고정 검색 경로로 구성한다. core 직접 접근을 막고 ENABLE·FORCE RLS와 기본 거절, 선별 부여 전후의 허용·거절을 시험한다. |
 | 구현 후 회귀 | [04](04-table-specification.md)의 업무 표 01~28과 인증 표 31~34는 각각 생성 시점부터 ENABLE·FORCE RLS와 기본 거절을 확인한다. X1·01·02 구현 후 익명, 미완료, 회원 두 명, 별도 관리자와 두 센터로 실제 HTTP와 역할별 별도 SQL 연결에서 재시험한다. 공개 범위는 X1 네 열·01이며 02는 유효한 회원·미완료 세션에만 허용한다. 허용 외 열, 직접 쓰기, 타인·타 센터 조회는 거절 또는 정책상 0행이어야 한다. |
 | 주체 전달과 세션 | Spring이 거래 안에서만 `set_config(…, true)`로 넣은 U·S를 `private.request_actor`가 읽는지, 거래가 끝나면 값이 남지 않는지(연결 풀 재사용 포함) 확인한다. 세션 표에 행이 없거나 계정이 다르면 거절한다. 로그아웃·탈퇴·갱신 토큰 재사용 감지 뒤 같은 접근 토큰이 즉시 거절되는지 본다. 가입·번호 변경·부여·정리의 계정 advisory 잠금(72001) 순서 경합을 별도 연결로 재현해 교착 0건을 확인한다(D4). |
