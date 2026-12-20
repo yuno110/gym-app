@@ -34,6 +34,8 @@
 - [회원 앱 화면 문구 원문](member-app/copy.md)에서 문구 작성 규칙, 화면·상태별 확정 문구와 사용자가 확정한 핵심 문구를 확인합니다.
 - [약관 공개 사이트 W 호스팅 결정](backend/terms-site-hosting.md)에서 W 호스팅 방식 결정과 조사 근거, 문서 반영 항목을 확인합니다.
 - [auth 권한 제약 설계 결정](backend/auth-constraint-design.md)에서 Supabase auth 스키마 권한 제약에 따른 세션 검사·가입·관리자 부여 결정과 조사 근거, 8-8·8-9 확인 항목을 확인합니다.
+- [백엔드 Spring Boot 전환 결정 기록](backend/spring-migration-decision.md)에서 2026-12-20에 확정한 Spring Boot + 관리형 PostgreSQL 완전 전환(자체 인증)과 세부 결정 D1~D17, 우선순위와 작업 순서를 확인합니다.
+- [백엔드 Spring Boot 전환 영향 범위](backend/spring-migration-impact.md)에서 전환 판단에 쓴 산출물별 영향, 새로 만들 것, 기존 결정의 폐기·유지 분류를 확인합니다.
 
 ## 설계 원문
 
