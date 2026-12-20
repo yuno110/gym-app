@@ -64,13 +64,13 @@ public class AuthController {
 		return ApiResponse.success(this.auth.verifyOtp(body.phone(), body.code(), body.purpose()));
 	}
 
-	/** A3 공개. */
+	/** A3 공개. 실패 제한의 IP 는 A1 과 같은 요청 IP 다. */
 	@PostMapping("/login")
-	ApiResponse<Login> login(@Valid @RequestBody LoginRequest body) {
-		return ApiResponse.success(this.auth.login(body.phone(), body.password()));
+	ApiResponse<Login> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+		return ApiResponse.success(this.auth.login(body.phone(), body.password(), request.getRemoteAddr()));
 	}
 
-	/** A4 인증번호 확인 세션. */
+	/** A4 최근 인증번호 확인 또는 최근 비밀번호 확인(password-check) 세션. */
 	@PutMapping("/password")
 	ApiResponse<Map<String, Object>> setPassword(@Valid @RequestBody PasswordRequest body,
 			@AuthenticationPrincipal AuthPrincipal principal) {

@@ -70,9 +70,19 @@ gym:
     password:
       # BCrypt 강도(2^n 회). 시험 프로필만 낮춘다.
       bcrypt-strength: 12
+      # 비밀번호 실패 제한(사용자 결정 2026-12-20). 같은 번호의 A3·같은 세션의 password-check 가 연속 max-failures 회
+      # 실패하면 마지막 실패 뒤 lock-duration 동안 잠근다. A3 는 IP별 ip-window 안의 실패가 ip-window-max 에 닿아도
+      # 잠근다(인증번호 IP별 제한 1시간 20건과 같은 값). 실패는 인증 표 35 로 센다.
+      lockout:
+        max-failures: 5
+        lock-duration: 15m
+        ip-window: 1h
+        ip-window-max: 20
     recent:
       # A4 비밀번호 설정: 이 세션의 인증번호 확인 뒤 허용 시간(가입 완료 10분과 같게 둠)
       password-set-otp: 10m
+      # A4 로그인 상태 비밀번호 변경: 이 세션의 비밀번호 확인(password-check) 뒤 허용 시간(사용자 결정 2026-12-20)
+      password-set-password: 10m
       # A1 change_phone: 비밀번호 확인 뒤 허용 시간(사용자 결정 2026-12-20). A6 도 같은 값을 쓴다
       change-phone-password: 10m
       # 탈퇴(34): 비밀번호 확인 뒤 허용 시간(2026-12-17 결정). 탈퇴 구현 단계에서 쓴다

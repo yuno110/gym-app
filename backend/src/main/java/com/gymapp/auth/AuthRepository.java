@@ -19,8 +19,9 @@ import com.gymapp.common.db.ActorTransactions;
 import com.gymapp.common.db.DbActor;
 
 /**
- * V2 인증 진입 함수(private.auth_*) 호출. 인증 표 31~34 는 이 함수들로만 읽고 쓴다(05 3장, gym_app 에 표 권한 없음).
- * 메서드 하나가 한 거래다. 비밀번호 해시 계산은 거래 밖(서비스)에서 한다.
+ * V2 인증 진입 함수(private.auth_*) 호출. 인증 표 31~35 는 이 함수들로만 읽고 쓴다(05 3장, gym_app 에 표 권한 없음).
+ * 인증 표에는 JPA 엔티티를 두지 않는다(결정 D2, 사용자 결정 2026-12-20). 메서드 하나가 한 거래다. 비밀번호 해시
+ * 계산은 거래 밖(서비스)에서 한다.
  */
 @Repository
 public class AuthRepository {
@@ -44,7 +45,16 @@ public class AuthRepository {
 	}
 
 	public record SessionPassword(UUID accountId, UUID sessionId, String passwordHash, Instant passwordChangedAt,
-			String otpPurpose, Instant otpVerifiedAt) {
+			String otpPurpose, Instant otpVerifiedAt, Instant passwordVerifiedAt) {
+	}
+
+	/** 비밀번호 실패 제한 판정. result: ok·failed / locked(retryAfterSeconds 동반). */
+	public record FailureGate(String result, Integer retryAfterSeconds) {
+
+		public boolean locked() {
+			return "locked".equals(this.result);
+		}
+
 	}
 
 	public record RotateResult(String result, UUID accountId, UUID sessionId, Instant sessionExpiresAt) {
@@ -139,28 +149,81 @@ public class AuthRepository {
 			.single());
 	}
 
+	/** A3 비밀번호 확인 전 잠금 판정(읽기만). phone 이 null 이면 IP별 제한만 본다. */
+	public FailureGate loginGate(String phoneOrNull, byte[] ipHash, Instant now, AuthProperties.Lockout lockout) {
+		return this.tx.anonymous(jdbc -> lockoutParams(jdbc.sql("""
+				select result, retry_after_seconds from private.auth_login_gate(
+				  cast(:phone as text), cast(:ipHash as bytea), cast(:now as timestamptz), cast(:max as integer),
+				  cast(:lock as integer), cast(:ipWindow as integer), cast(:ipMax as integer))"""), lockout)
+			.param("phone", phoneOrNull)
+			.param("ipHash", ipHash)
+			.param("now", odt(now))
+			.query((rs, n) -> gate(rs))
+			.single());
+	}
+
+	/** A3 실패 한 건 기록. 이번 실패로 상한에 닿았으면 locked. */
+	public FailureGate recordLoginFailure(String phoneOrNull, byte[] ipHash, Instant now,
+			AuthProperties.Lockout lockout) {
+		return this.tx.anonymous(jdbc -> lockoutParams(jdbc.sql("""
+				select result, retry_after_seconds from private.auth_record_login_failure(
+				  cast(:phone as text), cast(:ipHash as bytea), cast(:now as timestamptz), cast(:max as integer),
+				  cast(:lock as integer), cast(:ipWindow as integer), cast(:ipMax as integer))"""), lockout)
+			.param("phone", phoneOrNull)
+			.param("ipHash", ipHash)
+			.param("now", odt(now))
+			.query((rs, n) -> gate(rs))
+			.single());
+	}
+
+	/** password-check 전 주체 세션의 잠금 판정. 잠겼으면 남은 초. */
+	public Optional<Integer> passwordCheckGate(DbActor actor, Instant now, AuthProperties.Lockout lockout) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.auth_password_check_gate(cast(:now as timestamptz), cast(:max as integer),
+				  cast(:lock as integer)) as retry""")
+			.param("now", odt(now))
+			.param("max", lockout.maxFailures())
+			.param("lock", seconds(lockout.lockDuration()))
+			.query((rs, n) -> Optional.ofNullable((Integer) rs.getObject("retry")))
+			.single());
+	}
+
+	/** password-check 실패 한 건 기록. */
+	public FailureGate recordPasswordCheckFailure(DbActor actor, Instant now, AuthProperties.Lockout lockout) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select result, retry_after_seconds from private.auth_record_password_check_failure(
+				  cast(:now as timestamptz), cast(:max as integer), cast(:lock as integer))""")
+			.param("now", odt(now))
+			.param("max", lockout.maxFailures())
+			.param("lock", seconds(lockout.lockDuration()))
+			.query((rs, n) -> gate(rs))
+			.single());
+	}
+
 	public SessionPassword sessionPassword(DbActor actor, Instant now) {
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
-				select account_id, session_id, password_hash, password_changed_at, otp_purpose, otp_verified_at
+				select account_id, session_id, password_hash, password_changed_at, otp_purpose, otp_verified_at,
+				       password_verified_at
 				from private.auth_session_password(cast(:now as timestamptz))""")
 			.param("now", odt(now))
 			.query((rs, n) -> new SessionPassword(uuid(rs, "account_id"), uuid(rs, "session_id"),
 					rs.getString("password_hash"), instant(rs, "password_changed_at"), rs.getString("otp_purpose"),
-					instant(rs, "otp_verified_at")))
+					instant(rs, "otp_verified_at"), instant(rs, "password_verified_at")))
 			.optional()
 			.orElseThrow(() -> new ApiException(ErrorCode.SESSION_INVALID)));
 	}
 
 	/** 비밀번호를 바꾸고 이 계정의 다른 세션을 지운다. 지운 세션 수를 돌려준다. */
 	public int setPassword(DbActor actor, String passwordHash, Instant expectedChangedAt, Instant now,
-			Duration otpWindow) {
+			Duration otpWindow, Duration passwordWindow) {
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
 				select private.auth_set_password(cast(:hash as text), cast(:expected as timestamptz),
-				  cast(:now as timestamptz), cast(:window as integer))""")
+				  cast(:now as timestamptz), cast(:window as integer), cast(:passwordWindow as integer))""")
 			.param("hash", passwordHash)
 			.param("expected", odt(expectedChangedAt))
 			.param("now", odt(now))
 			.param("window", seconds(otpWindow))
+			.param("passwordWindow", seconds(passwordWindow))
 			.query(Integer.class)
 			.single());
 	}
@@ -193,6 +256,17 @@ public class AuthRepository {
 			.param("now", odt(now))
 			.query((rs, n) -> n)
 			.single());
+	}
+
+	private static JdbcClient.StatementSpec lockoutParams(JdbcClient.StatementSpec spec, AuthProperties.Lockout l) {
+		return spec.param("max", l.maxFailures())
+			.param("lock", seconds(l.lockDuration()))
+			.param("ipWindow", seconds(l.ipWindow()))
+			.param("ipMax", l.ipWindowMax());
+	}
+
+	private static FailureGate gate(ResultSet rs) throws SQLException {
+		return new FailureGate(rs.getString("result"), (Integer) rs.getObject("retry_after_seconds"));
 	}
 
 	private static OffsetDateTime odt(Instant instant) {

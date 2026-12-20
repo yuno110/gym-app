@@ -22,6 +22,11 @@ public enum ErrorCode {
 	OTP_ATTEMPTS_EXCEEDED(HttpStatus.BAD_REQUEST, false),
 	/** 재요청 60초·번호별·IP별·전체·일일 발송 제한(429, Retry-After 동반). */
 	OTP_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, true),
+	/**
+	 * 비밀번호 로그인(A3) 또는 본인 재확인(password-check) 연속 5회 실패 뒤 15분, 또는 IP별 로그인 실패 상한
+	 * (429, Retry-After 동반). 번호의 가입 여부와 무관하게 같은 응답이다(사용자 결정 2026-12-20).
+	 */
+	LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, true),
 	/** 비밀번호 찾기 대상 번호에 가입된 계정이 없음(01 9장 "가입된 계정이 없어요"). */
 	NOT_REGISTERED(HttpStatus.CONFLICT, false),
 	/** 비밀번호 찾기에서 예전과 같은 비밀번호(01 9장). */

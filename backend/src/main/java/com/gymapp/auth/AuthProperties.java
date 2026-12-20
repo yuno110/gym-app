@@ -23,11 +23,23 @@ public record AuthProperties(Jwt jwt, Duration refreshTokenTtl, Otp otp, Passwor
 			Duration globalWindow, int globalWindowMax, int phoneDailyMax, int globalDailyMax) {
 	}
 
-	public record Password(int bcryptStrength) {
+	public record Password(int bcryptStrength, Lockout lockout) {
 	}
 
-	/** 최근 인증 허용 시간(01 9장 비밀번호 다시 확인하기). */
-	public record Recent(Duration passwordSetOtp, Duration changePhonePassword, Duration withdrawalPassword) {
+	/**
+	 * 비밀번호 실패 제한(사용자 결정 2026-12-20). 같은 번호의 A3 또는 같은 세션의 password-check 가 연속
+	 * maxFailures 회 실패하면 마지막 실패 뒤 lockDuration 동안 잠근다. A3 는 IP별로 ipWindow 안의 실패가 ipWindowMax
+	 * 이상이어도 잠근다(인증번호 IP별 제한 D10 과 같은 창·건수).
+	 */
+	public record Lockout(int maxFailures, Duration lockDuration, Duration ipWindow, int ipWindowMax) {
+	}
+
+	/**
+	 * 최근 인증 허용 시간(01 9장 비밀번호 다시 확인하기). passwordSetOtp·passwordSetPassword 는 A4 의 인증번호 확인·
+	 * 비밀번호 확인 뒤 허용 시간이다.
+	 */
+	public record Recent(Duration passwordSetOtp, Duration passwordSetPassword, Duration changePhonePassword,
+			Duration withdrawalPassword) {
 	}
 
 	public record Sms(Fake fake) {

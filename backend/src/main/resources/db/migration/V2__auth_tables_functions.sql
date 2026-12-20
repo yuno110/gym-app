@@ -1,5 +1,5 @@
 -- =====================================================================================
--- V2 인증 기준선: 자체 인증 표 31~34, 주체 전달 함수 request_actor, 인증 진입 함수, 권한·RLS
+-- V2 인증 기준선: 자체 인증 표 31~35, 주체 전달 함수 request_actor, 인증 진입 함수, 권한·RLS
 -- 근거: docs/backend/spring-migration-decision.md D3·D4·D9·D10·D17, docs/backend/04-table-specification.md 인증 표,
 --       docs/backend/05-database-functions.md 3장(인증 표는 전용 private 함수로만 읽고 쓴다),
 --       docs/backend/06-security.md 1·2절(인증 표 경계, 배포 기준, 역할 표), local-setup.md 마이그레이션 작성 규칙
@@ -8,20 +8,22 @@
 -- 이번 범위 밖: 업무 표(01~28)와 complete_signup·change_phone·탈퇴·관리자 로그인 함수, 기기 표(23) 정리.
 --
 -- gym_app 의 인증 표 접근 경로(06 인증 표 경계의 "전용 함수 또는 표별로 좁힌 권한" 중 전용 함수로 확정)
---   - gym_app 은 31~34 에 표 권한이 없다. private USAGE 와 아래 auth_* 함수의 EXECUTE 만 받는다(06 배포 기준 3,
---     역할 표 gym_app "허용 진입점 EXECUTE"). 05 3장 "인증 표 31~34는 Spring의 인증 처리가 전용 private 함수로만"과 같다.
+--   - gym_app 은 31~35 에 표 권한이 없다. private USAGE 와 아래 auth_* 함수의 EXECUTE 만 받는다(06 배포 기준 3,
+--     역할 표 gym_app "허용 진입점 EXECUTE"). 05 3장 "인증 표는 Spring의 인증 처리가 전용 private 함수로만"과 같다.
+--     JPA 엔티티는 두지 않는다(결정 D2, 사용자 결정 2026-12-20).
 --   - 함수는 전용 소유자 gym_auth(NOLOGIN·NOINHERIT·NOBYPASSRLS) 의 SECURITY DEFINER, 빈 search_path, 스키마 한정 이름.
---   - 31~34 는 gym_deploy 소유, ENABLE·FORCE RLS. gym_auth 에는 동작별 정책과 필요한 열 권한만 연다(06 2절).
+--   - 31~35 는 gym_deploy 소유, ENABLE·FORCE RLS. gym_auth 에는 동작별 정책과 필요한 열 권한만 연다(06 2절).
 --   - 판정 시각: 인증 함수는 Spring 이 주입한 Clock 의 현재 시각(p_now)으로 만료·재요청·최근 인증을 판정하고
 --     같은 값을 판정용 시각 열에 쓴다(시험에서 만료 재현). created_at·updated_at 은 V1 공통 트리거의 실제 DB 시각이다.
+--     발송 수·실패 수를 세는 창은 (p_now - 길이, p_now] 이다(판정 시각보다 늦은 행은 세지 않는다).
 --
 -- 오류 SQLSTATE(Spring 의 SqlStateErrorTranslator 가 07 오류 코드로 바꾼다)
 --   GA001 SESSION_INVALID   주체 설정값 없음·형식 오류, 세션 행 없음·계정 불일치·만료
 --   GA002 INVALID_INPUT     형식·목적·번호 점유
 --   GA003 REAUTH_REQUIRED   최근 인증 근거 부족
---   GA004 NOT_REGISTERED    비밀번호 찾기 대상 계정 없음
 --   GA005 STATE_CHANGED     확인 뒤 비밀번호가 바뀜
---   인증번호 오입력·만료·시도 초과·발송 제한은 시도 횟수 증가를 커밋해야 하므로 오류가 아니라 result 값으로 돌려준다.
+--   인증번호 오입력·만료·시도 초과·발송 제한, 찾기 대상 계정 없음(not_registered), 비밀번호 실패·잠금은 시도·거절
+--   기록을 커밋해야 하므로 오류가 아니라 result 값으로 돌려준다(Spring 이 NOT_REGISTERED·OTP_RATE_LIMITED·LOGIN_LOCKED 등으로 바꾼다).
 -- =====================================================================================
 
 -- 0. 실행 계정 확인(V1 과 같은 규칙)
@@ -62,19 +64,20 @@ end $$;
 set role gym_auth; alter default privileges revoke execute on functions from public; reset role;
 
 -- -------------------------------------------------------------------------------------
--- 2. 잠금 이름 공간 추가: otp_phone 72003(같은 번호의 발송·확인 직렬화).
---    키 = 정규화 번호 8210XXXXXXXX 의 뒤 8자리 숫자(0~99999999, int4 범위). 해시 함수에 의존하지 않는다.
+-- 2. 잠금 이름 공간 추가: otp_phone 72003(같은 번호의 발송·확인 직렬화), login_phone 72004(같은 번호의 비밀번호
+--    로그인 실패 기록 직렬화). 키 = 정규화 번호 8210XXXXXXXX 의 뒤 8자리 숫자(0~99999999, int4 범위). 해시 함수에 의존하지 않는다.
 --    V1 함수를 같은 서명으로 바꾸므로 소유자(gym_deploy)와 EXECUTE(gym_signup)는 그대로 남는다.
 -- -------------------------------------------------------------------------------------
 set role gym_deploy;
 
 create or replace function private.lock_namespace(p_name text) returns integer
   language sql immutable strict parallel safe set search_path = '' as $$
-  select case p_name when 'account' then 72001 when 'request_key' then 72002 when 'otp_phone' then 72003 end
+  select case p_name when 'account' then 72001 when 'request_key' then 72002 when 'otp_phone' then 72003
+                     when 'login_phone' then 72004 end
 $$;
 
 -- -------------------------------------------------------------------------------------
--- 3. 인증 표 31~34(04 인증 표. 제안안이던 열·이름을 이 파일로 확정). 모두 gym_deploy 소유, 변경형.
+-- 3. 인증 표 31~35(04 인증 표. 제안안이던 열·이름을 이 파일로 확정). 모두 gym_deploy 소유, 변경형.
 -- -------------------------------------------------------------------------------------
 
 -- 31 계정. member 는 번호, admin 은 아이디로 로그인한다(D17, 관리자 웹 U8). 관리자 계정도 같은 표에 둔다.
@@ -144,11 +147,14 @@ create trigger auth_refresh_tokens_set_row_timestamps before insert or update on
 
 -- 34 인증번호 시도. FK 없음(가입 전 번호도 대상). sent_at 은 발송 판정 시각(재요청·속도 제한·만료 기준).
 --   code_hash = HMAC-SHA256(인증번호 해시 비밀, purpose:phone:code), client_ip_hash = HMAC-SHA256(같은 비밀, ip:주소).
+--   outcome: sent(발송함) / not_registered(찾기 대상 계정이 없어 발송하지 않음. 인증번호 없음). 거절한 요청도 행으로 남겨
+--   재요청 간격·번호별·IP별·전체·일일 제한에 똑같이 센다(미가입 번호 찾기로 제한 없이 가입 여부를 알아내지 못하게).
 create table private.otp_challenges (
   id uuid not null default gen_random_uuid() primary key,
   phone text not null,
   purpose text not null,
-  code_hash bytea not null,
+  outcome text not null default 'sent',
+  code_hash bytea,
   client_ip_hash bytea,
   sent_at timestamptz not null,
   expires_at timestamptz not null,
@@ -158,7 +164,11 @@ create table private.otp_challenges (
   updated_at timestamptz not null,
   constraint otp_challenges_phone_format_check check (phone ~ '^8210[0-9]{8}$'),
   constraint otp_challenges_purpose_check check (purpose in ('sign_in', 'reset', 'change_phone')),
-  constraint otp_challenges_code_hash_check check (pg_catalog.octet_length(code_hash) = 32),
+  constraint otp_challenges_outcome_check check (outcome in ('sent', 'not_registered')
+                                                 and (outcome = 'sent' or purpose = 'reset')),
+  constraint otp_challenges_code_hash_check check (
+    (outcome = 'sent' and code_hash is not null and pg_catalog.octet_length(code_hash) = 32)
+    or (outcome = 'not_registered' and code_hash is null)),
   constraint otp_challenges_ip_hash_check check (client_ip_hash is null or pg_catalog.octet_length(client_ip_hash) = 32),
   constraint otp_challenges_attempts_check check (attempts >= 0),
   constraint otp_challenges_expiry_check check (expires_at > sent_at)
@@ -169,8 +179,42 @@ create index otp_challenges_sent_idx on private.otp_challenges (sent_at);
 create trigger otp_challenges_set_row_timestamps before insert or update on private.otp_challenges
   for each row execute function private.set_row_timestamps();
 
+-- 35 비밀번호 실패(사용자 결정 2026-12-20). 비밀번호 로그인(A3)과 본인 재확인(password-check)의 실패 한 건이 한 행이다.
+--   login: phone(정규화 번호, 형식이 틀린 입력이면 NULL)과 client_ip_hash(34 와 같은 HMAC). 계정이 없는 번호도 같은 방식으로
+--     기록해 잠금 응답이 가입 여부를 드러내지 않게 한다(FK 없음). 같은 번호의 미해제 실패가 상한(5)에 닿으면 마지막 실패
+--     뒤 잠금 시간(15분) 동안 A3 를 막고, IP별 창 내 실패 수가 상한에 닿으면 그 IP 의 A3 를 막는다.
+--   password_check: session_id(32). 같은 세션의 미해제 실패가 상한에 닿으면 그 세션의 password-check 를 잠금 시간 동안 막는다.
+--   cleared_at: 성공(또는 잠금이 끝난 뒤의 첫 실패)으로 연속 실패 수를 0 으로 되돌린 시각. IP별 실패 수는 해제와 무관하게 센다.
+create table private.password_failures (
+  id uuid not null default gen_random_uuid() primary key,
+  kind text not null,
+  phone text,
+  session_id uuid references private.auth_sessions (id) on delete cascade,
+  client_ip_hash bytea,
+  failed_at timestamptz not null,
+  cleared_at timestamptz,
+  created_at timestamptz not null default clock_timestamp(),
+  updated_at timestamptz not null,
+  constraint password_failures_kind_check check (
+    (kind = 'login' and session_id is null)
+    or (kind = 'password_check' and session_id is not null and phone is null and client_ip_hash is null)),
+  constraint password_failures_phone_format_check check (phone is null or phone ~ '^8210[0-9]{8}$'),
+  constraint password_failures_ip_hash_check check (client_ip_hash is null or pg_catalog.octet_length(client_ip_hash) = 32),
+  constraint password_failures_cleared_check check (cleared_at is null or cleared_at >= failed_at)
+);
+create index password_failures_phone_idx on private.password_failures (phone, failed_at)
+  where kind = 'login' and phone is not null and cleared_at is null;
+create index password_failures_session_idx on private.password_failures (session_id)
+  where session_id is not null;
+create index password_failures_ip_idx on private.password_failures (client_ip_hash, failed_at)
+  where client_ip_hash is not null;
+create index password_failures_failed_idx on private.password_failures (failed_at);
+create trigger password_failures_set_row_timestamps before insert or update on private.password_failures
+  for each row execute function private.set_row_timestamps();
+
 -- 표 권한 회수와 RLS(06 배포 기준 2·4). 정책이 없는 역할은 모두 거절된다.
-revoke all on private.accounts, private.auth_sessions, private.auth_refresh_tokens, private.otp_challenges from public;
+revoke all on private.accounts, private.auth_sessions, private.auth_refresh_tokens, private.otp_challenges,
+  private.password_failures from public;
 alter table private.accounts enable row level security;
 alter table private.accounts force row level security;
 alter table private.auth_sessions enable row level security;
@@ -179,8 +223,10 @@ alter table private.auth_refresh_tokens enable row level security;
 alter table private.auth_refresh_tokens force row level security;
 alter table private.otp_challenges enable row level security;
 alter table private.otp_challenges force row level security;
+alter table private.password_failures enable row level security;
+alter table private.password_failures force row level security;
 
--- gym_auth 권한: 06 테이블별 적용표 31~34 의 "인증 처리" 범위만. 공통 시각 열의 INSERT·UPDATE 권한은 주지 않는다.
+-- gym_auth 권한: 06 테이블별 적용표 31~35 의 "인증 처리" 범위만. 공통 시각 열의 INSERT·UPDATE 권한은 주지 않는다.
 grant usage on schema private to gym_auth;
 grant select on private.accounts to gym_auth;
 grant insert (kind, phone) on private.accounts to gym_auth;
@@ -196,8 +242,12 @@ grant insert (session_id, token_hash, expires_at) on private.auth_refresh_tokens
 grant update (used_at) on private.auth_refresh_tokens to gym_auth;
 
 grant select on private.otp_challenges to gym_auth;
-grant insert (phone, purpose, code_hash, client_ip_hash, sent_at, expires_at) on private.otp_challenges to gym_auth;
+grant insert (phone, purpose, outcome, code_hash, client_ip_hash, sent_at, expires_at) on private.otp_challenges to gym_auth;
 grant update (attempts, consumed_at) on private.otp_challenges to gym_auth;
+
+grant select on private.password_failures to gym_auth;
+grant insert (kind, phone, session_id, client_ip_hash, failed_at) on private.password_failures to gym_auth;
+grant update (cleared_at) on private.password_failures to gym_auth;
 
 -- 동작별 정책(06 2절: 역할별·동작별 분리, 정적으로 검사할 수 있는 조건만. 행별 주체 대조는 함수가 한다)
 create policy accounts_auth_select on private.accounts for select to gym_auth using (true);
@@ -226,6 +276,13 @@ create policy otp_challenges_auth_insert on private.otp_challenges for insert to
   with check (attempts = 0 and consumed_at is null);
 create policy otp_challenges_auth_update on private.otp_challenges for update to gym_auth
   using (consumed_at is null) with check (true);
+
+create policy password_failures_auth_select on private.password_failures for select to gym_auth using (true);
+create policy password_failures_auth_insert on private.password_failures for insert to gym_auth
+  with check (cleared_at is null);
+-- 해제는 미해제 행에 시각을 한 번 쓰는 것뿐이다.
+create policy password_failures_auth_update on private.password_failures for update to gym_auth
+  using (cleared_at is null) with check (cleared_at is not null);
 
 -- -------------------------------------------------------------------------------------
 -- 4. 주체 전달(D3). Spring 이 거래 안에서 set_config('gym.actor_account_id'|'gym.actor_session_id', 값, true)로 넣는다.
@@ -314,10 +371,12 @@ begin
 end $$;
 revoke all on function private.auth_open_session(uuid, text, boolean, bytea, timestamptz, integer) from public;
 
--- A1 인증번호 발송 기록. result: sent / rate_limited(retry_after_seconds 동반).
---   reset: 그 번호의 member 계정이 없으면 GA004(발송하지 않음). change_phone: 주체의 유효 세션 필요(GA001),
---   새 번호를 다른 계정이 쓰면 GA002. 최근 비밀번호 확인(10분)은 Spring 이 같은 요청에서 먼저 판정한다.
---   제한(D10): 같은 번호·같은 목적 재요청 간격, 번호별·IP별·전체 창 내 발송 수, 번호별·전체 24시간 상한.
+-- A1 인증번호 발송 기록. result: sent / rate_limited(retry_after_seconds 동반) / not_registered.
+--   change_phone: 주체의 유효 세션 필요(GA001), 새 번호를 다른 계정이 쓰면 GA002. 최근 비밀번호 확인(10분)은
+--   Spring 이 같은 요청에서 먼저 판정한다.
+--   제한(D10): 같은 번호·같은 목적 재요청 간격, 번호별·IP별·전체 창 내 요청 수, 번호별·전체 24시간 상한.
+--   제한 검사는 가입 여부 판정보다 먼저 한다. reset 인데 그 번호의 member 계정이 없으면 발송하지 않고
+--   outcome=not_registered 행을 남긴 뒤 not_registered 를 돌려준다(커밋). 그래서 거절된 찾기 요청도 위 제한에 모두 센다.
 create function private.auth_issue_otp(
     p_phone text, p_purpose text, p_code_hash bytea, p_ip_hash bytea, p_now timestamptz,
     p_ttl_seconds integer, p_resend_seconds integer,
@@ -348,36 +407,32 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(private.lock_namespace('otp_phone'),
                                            pg_catalog.substr(p_phone, 5)::integer);
 
-  if p_purpose = 'reset' then
-    if not exists (select 1 from private.accounts where phone = p_phone and kind = 'member') then
-      raise exception 'auth_issue_otp: 가입된 계정 없음' using errcode = 'GA004';
-    end if;
-  elsif p_purpose = 'change_phone' then
+  -- 번호 변경은 로그인한 회원만 요청할 수 있다(세션 없으면 제한 집계 전에 GA001).
+  if p_purpose = 'change_phone' then
     perform private.auth_actor_session(p_now, 'member_app', false);
-    if exists (select 1 from private.accounts where phone = p_phone) then
-      raise exception 'auth_issue_otp: 이미 등록된 번호' using errcode = 'GA002';
-    end if;
   end if;
 
-  -- 재요청 간격(같은 번호·같은 목적, 01 9장)
-  select max(sent_at) into v_last from private.otp_challenges where phone = p_phone and purpose = p_purpose;
+  -- 재요청 간격(같은 번호·같은 목적, 01 9장). 거절 행(not_registered)도 센다.
+  select max(o.sent_at) into v_last from private.otp_challenges o
+   where o.phone = p_phone and o.purpose = p_purpose and o.sent_at <= p_now;
   if v_last is not null and v_last + pg_catalog.make_interval(secs => p_resend_seconds) > p_now then
     v_wait := extract(epoch from (v_last + pg_catalog.make_interval(secs => p_resend_seconds) - p_now));
-    return query select 'rate_limited'::text, pg_catalog.ceil(v_wait)::integer;
+    return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
 
   -- 번호별 창
-  select count(*), min(sent_at) into v_count, v_oldest from private.otp_challenges
-   where phone = p_phone and sent_at > p_now - pg_catalog.make_interval(secs => p_phone_window_seconds);
+  select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
+   where o.phone = p_phone and o.sent_at > p_now - pg_catalog.make_interval(secs => p_phone_window_seconds)
+     and o.sent_at <= p_now;
   if v_count >= p_phone_window_max then
     v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_phone_window_seconds) - p_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
   -- 번호별 24시간 상한
-  select count(*), min(sent_at) into v_count, v_oldest from private.otp_challenges
-   where phone = p_phone and sent_at > p_now - v_day;
+  select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
+   where o.phone = p_phone and o.sent_at > p_now - v_day and o.sent_at <= p_now;
   if v_count >= p_phone_daily_max then
     v_wait := extract(epoch from (v_oldest + v_day - p_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
@@ -385,8 +440,9 @@ begin
   end if;
   -- IP별 창(IP 를 모르면 건너뛴다)
   if p_ip_hash is not null then
-    select count(*), min(sent_at) into v_count, v_oldest from private.otp_challenges
-     where client_ip_hash = p_ip_hash and sent_at > p_now - pg_catalog.make_interval(secs => p_ip_window_seconds);
+    select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
+     where o.client_ip_hash = p_ip_hash
+       and o.sent_at > p_now - pg_catalog.make_interval(secs => p_ip_window_seconds) and o.sent_at <= p_now;
     if v_count >= p_ip_window_max then
       v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_ip_window_seconds) - p_now));
       return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
@@ -394,29 +450,46 @@ begin
     end if;
   end if;
   -- 전체 창과 전체 24시간 상한(여러 번호의 동시 요청은 번호 잠금으로 묶이지 않아 경합 수만큼 넘칠 수 있다)
-  select count(*), min(sent_at) into v_count, v_oldest from private.otp_challenges
-   where sent_at > p_now - pg_catalog.make_interval(secs => p_global_window_seconds);
+  select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
+   where o.sent_at > p_now - pg_catalog.make_interval(secs => p_global_window_seconds) and o.sent_at <= p_now;
   if v_count >= p_global_window_max then
     v_wait := extract(epoch from (v_oldest + pg_catalog.make_interval(secs => p_global_window_seconds) - p_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
-  select count(*), min(sent_at) into v_count, v_oldest from private.otp_challenges where sent_at > p_now - v_day;
+  select count(*), min(o.sent_at) into v_count, v_oldest from private.otp_challenges o
+   where o.sent_at > p_now - v_day and o.sent_at <= p_now;
   if v_count >= p_global_daily_max then
     v_wait := extract(epoch from (v_oldest + v_day - p_now));
     return query select 'rate_limited'::text, greatest(1, pg_catalog.ceil(v_wait))::integer;
     return;
   end if;
 
-  insert into private.otp_challenges (phone, purpose, code_hash, client_ip_hash, sent_at, expires_at)
-  values (p_phone, p_purpose, p_code_hash, p_ip_hash, p_now, p_now + pg_catalog.make_interval(secs => p_ttl_seconds));
+  -- 가입 여부 판정은 제한을 통과한 요청에만 한다.
+  if p_purpose = 'reset' then
+    if not exists (select 1 from private.accounts a where a.phone = p_phone and a.kind = 'member') then
+      insert into private.otp_challenges (phone, purpose, outcome, code_hash, client_ip_hash, sent_at, expires_at)
+      values (p_phone, p_purpose, 'not_registered', null, p_ip_hash, p_now,
+              p_now + pg_catalog.make_interval(secs => p_ttl_seconds));
+      return query select 'not_registered'::text, null::integer;
+      return;
+    end if;
+  elsif p_purpose = 'change_phone' then
+    if exists (select 1 from private.accounts a where a.phone = p_phone) then
+      raise exception 'auth_issue_otp: 이미 등록된 번호' using errcode = 'GA002';
+    end if;
+  end if;
+
+  insert into private.otp_challenges (phone, purpose, outcome, code_hash, client_ip_hash, sent_at, expires_at)
+  values (p_phone, p_purpose, 'sent', p_code_hash, p_ip_hash, p_now,
+          p_now + pg_catalog.make_interval(secs => p_ttl_seconds));
   -- 미완료 정리 기준(04 31 last_otp_sent_at). 번호 변경의 새 번호는 계정이 없어 0건이다.
   update private.accounts set last_otp_sent_at = p_now where phone = p_phone;
   return query select 'sent'::text, null::integer;
 end $$;
 
 -- A2 인증번호 확인. result: ok / invalid / expired / attempts_exceeded / not_registered.
---   같은 번호·같은 목적의 가장 최근 건만 본다(다른 목적의 인증번호는 쓸 수 없다). change_phone 은 A6 단계라 GA002.
+--   같은 번호·같은 목적의 가장 최근 발송 건(outcome=sent)만 본다(다른 목적의 인증번호는 쓸 수 없다). change_phone 은 A6 단계라 GA002.
 --   오입력도 attempts 를 1 늘려 커밋해야 하므로 오류를 내지 않는다. 성공하면 같은 거래에서 계정·세션을 처리한다.
 create function private.auth_verify_otp(
     p_phone text, p_purpose text, p_code_hash bytea, p_now timestamptz, p_max_attempts integer,
@@ -438,7 +511,7 @@ begin
   -- 행 잠금(FOR UPDATE)을 쓰지 않는다: UPDATE 정책(consumed_at IS NULL)이 잠금 조회에도 적용되어 소진된 최신 건을
   -- 건너뛰고 더 오래된 건을 고르게 되기 때문이다. 같은 번호의 쓰기는 위 번호 잠금으로 이미 직렬화된다.
   select * into c from private.otp_challenges o
-   where o.phone = p_phone and o.purpose = p_purpose order by o.sent_at desc limit 1;
+   where o.phone = p_phone and o.purpose = p_purpose and o.outcome = 'sent' order by o.sent_at desc limit 1;
   if c.id is null or c.consumed_at is not null then
     return query select 'invalid'::text, null::uuid, null::uuid, null::timestamptz;
     return;
@@ -489,22 +562,121 @@ create function private.auth_password_candidate(p_phone text)
 $$;
 
 -- A3 2단계: 계정 잠금 뒤 비밀번호가 확인 시점과 같은지 다시 보고 세션을 연다. 바뀌었으면 0행(로그인 실패).
+--   성공하면 같은 거래에서 그 번호의 미해제 로그인 실패(35)를 해제해 연속 실패 수를 0 으로 되돌린다.
 create function private.auth_open_password_session(
     p_account_id uuid, p_password_changed_at timestamptz, p_refresh_hash bytea,
     p_now timestamptz, p_session_ttl_seconds integer)
   returns table (session_id uuid, session_expires_at timestamptz)
   language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  v_phone text;
 begin
   if p_account_id is null or p_password_changed_at is null or p_now is null then
     raise exception 'auth_open_password_session: 인자 오류' using errcode = 'GA002';
   end if;
   perform private.lock_account(p_account_id);
-  if not exists (select 1 from private.accounts a where a.id = p_account_id and a.kind = 'member'
-                   and a.password_hash is not null and a.password_changed_at = p_password_changed_at) then
+  select a.phone into v_phone from private.accounts a
+   where a.id = p_account_id and a.kind = 'member'
+     and a.password_hash is not null and a.password_changed_at = p_password_changed_at;
+  if v_phone is null then
     return;
   end if;
+  update private.password_failures f set cleared_at = p_now
+   where f.kind = 'login' and f.phone = v_phone and f.cleared_at is null and f.failed_at <= p_now;
   return query select o.session_id, o.session_expires_at
     from private.auth_open_session(p_account_id, null, true, p_refresh_hash, p_now, p_session_ttl_seconds) o;
+end $$;
+
+-- 내부: 비밀번호 실패 잠금 판정(35, 사용자 결정 2026-12-20). 잠겼으면 다시 시도할 수 있기까지 남은 초, 아니면 NULL.
+--   대상(login 은 번호, password_check 는 세션)의 미해제 실패가 p_max_failures 이상이고 마지막 실패 뒤
+--   p_lock_seconds 가 지나지 않았으면 잠김. login 은 IP별 창 내 실패 수가 p_ip_window_max 이상이어도 잠김(창이 빌 때까지).
+--   계정 존재 여부는 보지 않는다(없는 번호도 같은 판정).
+create function private.auth_failure_lock(
+    p_kind text, p_phone text, p_session_id uuid, p_ip_hash bytea, p_now timestamptz,
+    p_max_failures integer, p_lock_seconds integer, p_ip_window_seconds integer, p_ip_window_max integer)
+  returns integer
+  language plpgsql volatile security invoker set search_path = '' as $$
+declare
+  v_count integer;
+  v_last timestamptz;
+  v_oldest timestamptz;
+  v_retry integer;
+begin
+  if p_phone is not null or p_session_id is not null then
+    select count(*), max(f.failed_at) into v_count, v_last from private.password_failures f
+     where f.kind = p_kind and f.cleared_at is null and f.failed_at <= p_now
+       and ((p_kind = 'login' and f.phone = p_phone) or (p_kind = 'password_check' and f.session_id = p_session_id));
+    if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) > p_now then
+      v_retry := greatest(1, pg_catalog.ceil(extract(epoch from (
+                   v_last + pg_catalog.make_interval(secs => p_lock_seconds) - p_now))))::integer;
+    end if;
+  end if;
+  if p_kind = 'login' and p_ip_hash is not null then
+    select count(*), min(f.failed_at) into v_count, v_oldest from private.password_failures f
+     where f.kind = 'login' and f.client_ip_hash = p_ip_hash
+       and f.failed_at > p_now - pg_catalog.make_interval(secs => p_ip_window_seconds) and f.failed_at <= p_now;
+    if v_count >= p_ip_window_max then
+      v_retry := greatest(coalesce(v_retry, 1), pg_catalog.ceil(extract(epoch from (
+                   v_oldest + pg_catalog.make_interval(secs => p_ip_window_seconds) - p_now)))::integer);
+    end if;
+  end if;
+  return v_retry;
+end $$;
+revoke all on function private.auth_failure_lock(text, text, uuid, bytea, timestamptz, integer, integer, integer, integer)
+  from public;
+
+-- A3 0단계: 비밀번호를 보기 전에 잠금을 확인한다. result: ok / locked(retry_after_seconds 동반). 읽기만 한다.
+--   p_phone 은 정규화 번호 또는 NULL(형식이 틀린 입력. 이때는 IP별 제한만 본다).
+create function private.auth_login_gate(
+    p_phone text, p_ip_hash bytea, p_now timestamptz, p_max_failures integer, p_lock_seconds integer,
+    p_ip_window_seconds integer, p_ip_window_max integer)
+  returns table (result text, retry_after_seconds integer)
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_retry integer;
+begin
+  if (p_phone is not null and p_phone !~ '^8210[0-9]{8}$') or p_now is null or p_max_failures is null
+     or p_max_failures <= 0 or p_lock_seconds is null or p_lock_seconds <= 0 or p_ip_window_seconds is null
+     or p_ip_window_seconds <= 0 or p_ip_window_max is null or p_ip_window_max <= 0 then
+    raise exception 'auth_login_gate: 인자 오류' using errcode = 'GA002';
+  end if;
+  v_retry := private.auth_failure_lock('login', p_phone, null, p_ip_hash, p_now, p_max_failures, p_lock_seconds,
+                                       p_ip_window_seconds, p_ip_window_max);
+  return query select case when v_retry is null then 'ok' else 'locked' end, v_retry;
+end $$;
+
+-- A3 실패 기록. result: failed / locked(이번 실패로 상한에 닿았거나 이미 잠김, retry_after_seconds 동반).
+--   잠금 시간이 끝난 뒤의 첫 실패는 이전 실패를 해제하고 1 부터 다시 센다. 같은 번호는 login_phone 잠금으로 직렬화한다.
+create function private.auth_record_login_failure(
+    p_phone text, p_ip_hash bytea, p_now timestamptz, p_max_failures integer, p_lock_seconds integer,
+    p_ip_window_seconds integer, p_ip_window_max integer)
+  returns table (result text, retry_after_seconds integer)
+  language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  v_count integer;
+  v_last timestamptz;
+  v_retry integer;
+begin
+  if (p_phone is not null and p_phone !~ '^8210[0-9]{8}$') or p_now is null or p_max_failures is null
+     or p_max_failures <= 0 or p_lock_seconds is null or p_lock_seconds <= 0 or p_ip_window_seconds is null
+     or p_ip_window_seconds <= 0 or p_ip_window_max is null or p_ip_window_max <= 0 then
+    raise exception 'auth_record_login_failure: 인자 오류' using errcode = 'GA002';
+  end if;
+  if p_phone is not null then
+    perform pg_catalog.pg_advisory_xact_lock(private.lock_namespace('login_phone'),
+                                             pg_catalog.substr(p_phone, 5)::integer);
+    select count(*), max(f.failed_at) into v_count, v_last from private.password_failures f
+     where f.kind = 'login' and f.phone = p_phone and f.cleared_at is null and f.failed_at <= p_now;
+    if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) <= p_now then
+      update private.password_failures f set cleared_at = p_now
+       where f.kind = 'login' and f.phone = p_phone and f.cleared_at is null and f.failed_at <= p_now;
+    end if;
+  end if;
+  insert into private.password_failures (kind, phone, session_id, client_ip_hash, failed_at)
+  values ('login', p_phone, null, p_ip_hash, p_now);
+  v_retry := private.auth_failure_lock('login', p_phone, null, p_ip_hash, p_now, p_max_failures, p_lock_seconds,
+                                       p_ip_window_seconds, p_ip_window_max);
+  return query select case when v_retry is null then 'failed' else 'locked' end, v_retry;
 end $$;
 
 -- 매 요청 세션 검사(D9). 주체 설정값의 세션이 살아 있고 같은 계정·대상인지 확인하고 판정에 필요한 시각을 돌려준다.
@@ -528,24 +700,27 @@ begin
   return query select s.account_id, s.id, v_kind, s.otp_purpose, s.otp_verified_at, s.password_verified_at, s.expires_at;
 end $$;
 
--- 비밀번호 비교용: 주체 세션의 계정 비밀번호 해시와 세션의 인증번호 근거(A4·password-check).
+-- 비밀번호 비교용: 주체 세션의 계정 비밀번호 해시와 세션의 인증번호·비밀번호 확인 근거(A4·password-check).
 create function private.auth_session_password(p_now timestamptz)
   returns table (account_id uuid, session_id uuid, password_hash text, password_changed_at timestamptz,
-                 otp_purpose text, otp_verified_at timestamptz)
+                 otp_purpose text, otp_verified_at timestamptz, password_verified_at timestamptz)
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   s private.auth_sessions;
 begin
   s := private.auth_actor_session(p_now, 'member_app', false);
-  return query select a.id, s.id, a.password_hash, a.password_changed_at, s.otp_purpose, s.otp_verified_at
+  return query select a.id, s.id, a.password_hash, a.password_changed_at, s.otp_purpose, s.otp_verified_at,
+                      s.password_verified_at
     from private.accounts a where a.id = s.account_id and a.kind = 'member';
 end $$;
 
--- A4 비밀번호 설정. 인증번호로 연 이 세션에서 최근(p_otp_window_seconds) 인증번호 확인이 있어야 한다(없으면 GA003).
+-- A4 비밀번호 설정. 이 세션에서 최근 인증번호 확인(p_otp_window_seconds, 가입·찾기) 또는 최근 비밀번호 확인
+--   (p_password_window_seconds, 로그인 상태 변경. 사용자 결정 2026-12-20)이 있어야 한다(둘 다 없으면 GA003).
 --   계정 잠금 뒤 비밀번호가 확인 시점(p_expected_changed_at)과 같은지 재확인(다르면 GA005).
 --   같은 거래에서 그 계정의 다른 세션을 모두 지우고 이 세션은 남긴다(01 9장, 사용자 결정 2026-12-20). 지운 수를 돌려준다.
 create function private.auth_set_password(
-    p_password_hash text, p_expected_changed_at timestamptz, p_now timestamptz, p_otp_window_seconds integer)
+    p_password_hash text, p_expected_changed_at timestamptz, p_now timestamptz, p_otp_window_seconds integer,
+    p_password_window_seconds integer)
   returns integer
   language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
 declare
@@ -554,14 +729,19 @@ declare
   v_deleted integer;
 begin
   if p_password_hash is null or pg_catalog.length(p_password_hash) = 0 or p_now is null
-     or p_otp_window_seconds is null or p_otp_window_seconds <= 0 then
+     or p_otp_window_seconds is null or p_otp_window_seconds <= 0
+     or p_password_window_seconds is null or p_password_window_seconds <= 0 then
     raise exception 'auth_set_password: 인자 오류' using errcode = 'GA002';
   end if;
   select * into a from private.request_actor();
   perform private.lock_account(a.user_id);
   s := private.auth_actor_session(p_now, 'member_app', true);
-  if s.otp_verified_at is null or s.otp_verified_at <= p_now - pg_catalog.make_interval(secs => p_otp_window_seconds) then
-    raise exception 'auth_set_password: 최근 인증번호 확인 없음' using errcode = 'GA003';
+  -- 판정 경계는 Spring RecentAuthentication 과 같다(확인 시각 ≤ 지금, 지난 시간 < 허용 시간).
+  if not ((s.otp_verified_at is not null and s.otp_verified_at <= p_now
+           and s.otp_verified_at > p_now - pg_catalog.make_interval(secs => p_otp_window_seconds))
+          or (s.password_verified_at is not null and s.password_verified_at <= p_now
+              and s.password_verified_at > p_now - pg_catalog.make_interval(secs => p_password_window_seconds))) then
+    raise exception 'auth_set_password: 최근 인증번호·비밀번호 확인 없음' using errcode = 'GA003';
   end if;
   if not exists (select 1 from private.accounts x where x.id = s.account_id and x.kind = 'member'
                    and x.password_changed_at is not distinct from p_expected_changed_at) then
@@ -574,7 +754,7 @@ begin
 end $$;
 
 -- password-check: 같은 세션의 password_verified_at 만 기록한다(사용자 결정 2026-12-20). 비밀번호가 확인 시점과
---   달라졌으면 false(기록 안 함). 기록한 시각을 돌려준다.
+--   달라졌으면 NULL(기록 안 함). 기록한 시각을 돌려준다. 같은 거래에서 이 세션의 미해제 재확인 실패(35)를 해제한다.
 create function private.auth_mark_password_verified(p_expected_changed_at timestamptz, p_now timestamptz)
   returns timestamptz
   language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
@@ -590,7 +770,51 @@ begin
     return null;
   end if;
   update private.auth_sessions set password_verified_at = p_now where id = s.id;
+  update private.password_failures f set cleared_at = p_now
+   where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.failed_at <= p_now;
   return p_now;
+end $$;
+
+-- password-check 잠금 확인(사용자 결정 2026-12-20). 주체 세션의 재확인 실패로 잠겼으면 남은 초, 아니면 NULL.
+create function private.auth_password_check_gate(p_now timestamptz, p_max_failures integer, p_lock_seconds integer)
+  returns integer
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  s private.auth_sessions;
+begin
+  if p_now is null or p_max_failures is null or p_max_failures <= 0 or p_lock_seconds is null or p_lock_seconds <= 0 then
+    raise exception 'auth_password_check_gate: 인자 오류' using errcode = 'GA002';
+  end if;
+  s := private.auth_actor_session(p_now, 'member_app', false);
+  return private.auth_failure_lock('password_check', null, s.id, null, p_now, p_max_failures, p_lock_seconds, 1, 1);
+end $$;
+
+-- password-check 실패 기록. result: failed / locked(retry_after_seconds 동반). 세션 행 잠금으로 같은 세션을 직렬화하고,
+--   잠금 시간이 끝난 뒤의 첫 실패는 이전 실패를 해제하고 1 부터 다시 센다.
+create function private.auth_record_password_check_failure(
+    p_now timestamptz, p_max_failures integer, p_lock_seconds integer)
+  returns table (result text, retry_after_seconds integer)
+  language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  s private.auth_sessions;
+  v_count integer;
+  v_last timestamptz;
+  v_retry integer;
+begin
+  if p_now is null or p_max_failures is null or p_max_failures <= 0 or p_lock_seconds is null or p_lock_seconds <= 0 then
+    raise exception 'auth_record_password_check_failure: 인자 오류' using errcode = 'GA002';
+  end if;
+  s := private.auth_actor_session(p_now, 'member_app', true);
+  select count(*), max(f.failed_at) into v_count, v_last from private.password_failures f
+   where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.failed_at <= p_now;
+  if v_count >= p_max_failures and v_last + pg_catalog.make_interval(secs => p_lock_seconds) <= p_now then
+    update private.password_failures f set cleared_at = p_now
+     where f.kind = 'password_check' and f.session_id = s.id and f.cleared_at is null and f.failed_at <= p_now;
+  end if;
+  insert into private.password_failures (kind, phone, session_id, client_ip_hash, failed_at)
+  values ('password_check', null, s.id, null, p_now);
+  v_retry := private.auth_failure_lock('password_check', null, s.id, null, p_now, p_max_failures, p_lock_seconds, 1, 1);
+  return query select case when v_retry is null then 'failed' else 'locked' end, v_retry;
 end $$;
 
 -- A5 갱신 토큰 회전(D9). result: ok / invalid / reused.
@@ -652,17 +876,22 @@ begin
   delete from private.auth_sessions where id = s.id;
 end $$;
 
--- 내부 함수 두 개는 PUBLIC 회수만(gym_auth 함수 안에서 소유자 권한으로 호출). 진입 함수는 gym_app 에만 EXECUTE.
+-- 내부 함수 세 개(auth_actor_session·auth_open_session·auth_failure_lock)는 PUBLIC 회수만(gym_auth 함수 안에서 소유자
+-- 권한으로 호출). 진입 함수 14개는 gym_app 에만 EXECUTE.
 revoke all on function
   private.auth_issue_otp(text, text, bytea, bytea, timestamptz, integer, integer, integer, integer, integer, integer,
                          integer, integer, integer, integer),
   private.auth_verify_otp(text, text, bytea, timestamptz, integer, bytea, integer),
   private.auth_password_candidate(text),
   private.auth_open_password_session(uuid, timestamptz, bytea, timestamptz, integer),
+  private.auth_login_gate(text, bytea, timestamptz, integer, integer, integer, integer),
+  private.auth_record_login_failure(text, bytea, timestamptz, integer, integer, integer, integer),
   private.auth_current_session(timestamptz, text),
   private.auth_session_password(timestamptz),
-  private.auth_set_password(text, timestamptz, timestamptz, integer),
+  private.auth_set_password(text, timestamptz, timestamptz, integer, integer),
   private.auth_mark_password_verified(timestamptz, timestamptz),
+  private.auth_password_check_gate(timestamptz, integer, integer),
+  private.auth_record_password_check_failure(timestamptz, integer, integer),
   private.auth_rotate_refresh(bytea, bytea, timestamptz, integer),
   private.auth_logout(timestamptz)
   from public;
@@ -672,16 +901,20 @@ grant execute on function
   private.auth_verify_otp(text, text, bytea, timestamptz, integer, bytea, integer),
   private.auth_password_candidate(text),
   private.auth_open_password_session(uuid, timestamptz, bytea, timestamptz, integer),
+  private.auth_login_gate(text, bytea, timestamptz, integer, integer, integer, integer),
+  private.auth_record_login_failure(text, bytea, timestamptz, integer, integer, integer, integer),
   private.auth_current_session(timestamptz, text),
   private.auth_session_password(timestamptz),
-  private.auth_set_password(text, timestamptz, timestamptz, integer),
+  private.auth_set_password(text, timestamptz, timestamptz, integer, integer),
   private.auth_mark_password_verified(timestamptz, timestamptz),
+  private.auth_password_check_gate(timestamptz, integer, integer),
+  private.auth_record_password_check_failure(timestamptz, integer, integer),
   private.auth_rotate_refresh(bytea, bytea, timestamptz, integer),
   private.auth_logout(timestamptz)
   to gym_app;
 reset role;
 
--- private CREATE 임시 부여 회수, gym_app 에 private USAGE(인증 진입점. 31~34 표 권한은 없다, 06 역할 표 주석·N13)
+-- private CREATE 임시 부여 회수, gym_app 에 private USAGE(인증 진입점. 31~35 표 권한은 없다, 06 역할 표 주석·N13)
 set role gym_deploy;
 revoke create on schema private from gym_auth;
 grant usage on schema private to gym_app;

@@ -21,7 +21,6 @@ public class SqlStateErrorTranslator {
 			Map.entry("GA001", ErrorCode.SESSION_INVALID),
 			Map.entry("GA002", ErrorCode.INVALID_INPUT),
 			Map.entry("GA003", ErrorCode.REAUTH_REQUIRED),
-			Map.entry("GA004", ErrorCode.NOT_REGISTERED),
 			Map.entry("GA005", ErrorCode.STATE_CHANGED),
 			Map.entry("55P03", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40P01", ErrorCode.TEMPORARILY_UNAVAILABLE),

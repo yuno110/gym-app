@@ -1,5 +1,6 @@
 package com.gymapp.auth;
 
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import com.gymapp.common.api.ApiException;
@@ -20,6 +21,12 @@ public final class PhoneNumbers {
 			throw new ApiException(ErrorCode.INVALID_INPUT);
 		}
 		return "82" + input.substring(1);
+	}
+
+	/** 형식이 맞으면 정규화 번호, 아니면 빈 값(A3 가 형식 오류도 다른 실패와 같은 응답을 내기 위해 쓴다). */
+	public static Optional<String> tryNormalize(String input) {
+		return (input == null || !DOMESTIC.matcher(input).matches()) ? Optional.empty()
+				: Optional.of("82" + input.substring(1));
 	}
 
 	/** 로그용 가림 표기(뒤 4자리만). 가짜 발송기 출력에서만 쓴다. */

@@ -1,6 +1,7 @@
 package com.gymapp.auth;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -11,7 +12,7 @@ public class AuthSessionAuthentication extends AbstractAuthenticationToken {
 	private final AuthPrincipal principal;
 
 	public AuthSessionAuthentication(AuthPrincipal principal) {
-		super(List.of(new SimpleGrantedAuthority("ROLE_" + principal.audience().toUpperCase())));
+		super(List.of(new SimpleGrantedAuthority("ROLE_" + principal.audience().toUpperCase(Locale.ROOT))));
 		this.principal = principal;
 		setAuthenticated(true);
 	}
