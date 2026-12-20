@@ -168,3 +168,5 @@ netsh interface ipv6 show excludedportrange protocol=tcp
 4. 스냅숏과 대조해 사라진 것이 우리 스키마·그 객체·auth 표의 gym 트리거뿐인지 확인한다.
 5. `migration repair --status reverted <버전> --remote=<URL>` → `db push --remote=<URL> --dry-run`으로 대상 확인 → 같은 명령으로 적용.
 6. 적용 뒤 스냅숏을 다시 대조하고 실행기와 기본 권한 대조를 돌린다. 노출 스키마는 대시보드 설정이라 DB를 비워도 그대로다.
+
+> 2026-12-20 백엔드를 Spring Boot + 관리형 PostgreSQL로 전환하기로 결정했다([결정 기록](spring-migration-decision.md)). 이 문서의 Supabase 전제 부분은 개정 예정이다.

@@ -630,3 +630,5 @@ Supabase 공식 문서는 **전화번호 + 비밀번호 방식을 권장하지 �
 - [Supabase 애플 로그인](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple)
 - [Supabase 네이티브 앱 딥링크](https://supabase.com/docs/guides/auth/native-mobile-deep-linking)
 - [Supabase Expo 소셜 로그인 예제](https://supabase.com/docs/guides/auth/quickstarts/with-expo-react-native-social-sign-in)
+
+> 2026-12-20 백엔드를 Spring Boot + 관리형 PostgreSQL로 전환하기로 결정했다([결정 기록](../backend/spring-migration-decision.md)). 이 문서의 Supabase 전제 부분은 개정 예정이다.
