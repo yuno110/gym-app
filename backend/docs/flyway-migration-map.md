@@ -151,7 +151,7 @@
 | X3 `list_join_requests` | J4 672-700 | 1165-1195 | 고침 | profile_version을 같은 문장에서 계산 |
 | 35 `list_link_candidates`·X4 `get_approved_link` | J8 303-332 | 1197-1242 | 고침 | 대기 중이 아니거나 이력이 없으면 GA004 |
 | `private.max_active_order` | J8 89-92 | 1244-1256 | 옮김 | 소유 `gym_order_read`, EXECUTE `gym_command_exec`만 |
-| `core.notify` | J6 869-1032 | 1258-1302 | 고침 | 이번에는 registration만(승인·거절 문구는 J6 그대로). 24 발송 대기는 다음 단계 |
+| `core.notify` | J6 869-1032 | 1258-1302 | 고침 | 이번에는 registration만(승인·거절 문구는 J6 그대로). 원인은 인자 J 자체(`j.id = p_source_id`)와 C·N·결정 상태를 함께 대조하고, 이를 위해 `gym_notify`에 06 `id` 열 읽기를 준다(663줄, 검증 지적 2026-12-20). 24 발송 대기는 다음 단계 |
 | 10 `reorder_centers` | 없음 | 1304-1363 | 새로 만듦 | 직접 변경: 요청 키 → 01 잠금 → active 전체 순열 검사(GA005) → 순서 → 25 |
 | 업무 함수 `core.request_join`·`remove_own_join`·`erase_join`·`lock_pending_join`·`approve_join`·`reject_join` | J8 220-286, 없음 | 1365-1562 | 고침·새로 만듦 | 취소·거절 카드 삭제·거절은 옛 파일에 없어 새로 만듦. 회원 01 → 센터 05 잠금 뒤 재검사. erase_join은 25의 같은 J 참조를 비운 뒤 06 삭제(07 연쇄) |
 | `private.run_command` | J7(실행기) | 1564-1621 | 고침 | handoff 대조·비움 → 26 → 주체 재검사 → 요청 키 → 결과 대조 → 업무 → 25 → 26 삭제. PENDING·X7 없음 |
@@ -162,7 +162,7 @@
 | `private.register_device` | V3 686-766 | 1830-1915 | 고침 | 이월 (b) 01 잠금 뒤 주체 32 FOR KEY SHARE를 23보다 먼저, (c) 01 잠금에서 회원이 없으면 세션부터 다시 봐 GA001 |
 | SET 끄기 | F0 441-442 | 1924-1931 | 고침 | 대상 16개 역할 |
 
-**문서와 다르게 정한 것(V2·V3 규약을 따름).** 판정 시각 t는 문서의 첫 동작 clock_timestamp() 대신 Spring 주입 시각이다(운영 O2·O3만 clock_timestamp()). 최종 거절은 25에 남기지 않고 롤백한다. call_command의 일시 실패는 저장점 대신 오류 전파와 Spring의 TEMPORARILY_UNAVAILABLE 변환으로 같은 효과(26 포함 0건)를 낸다. 진입은 api 스키마 없이 `private.*`를 `gym_app`이 직접 부른다.
+**문서와 다르게 정했다가 문서를 맞춘 것(V2·V3 규약을 따름, 사용자 결정 2026-12-20으로 정식 채택).** 판정 시각 t는 원래 문서의 첫 동작 clock_timestamp() 대신 Spring 주입 `Clock` 시각이다(운영 서버 시계는 NTP로 맞추는 것을 전제. 운영 O2·O3만 clock_timestamp()). 최종 거절은 25에 남기지 않고 롤백하므로 같은 요청 키의 재전송은 다시 판정한다. 04·05·07 등 설계 문서도 이 방식으로 고쳤다. call_command의 일시 실패는 저장점 대신 오류 전파와 Spring의 TEMPORARILY_UNAVAILABLE 변환으로 같은 효과(26 포함 0건)를 낸다. 진입은 api 스키마 없이 `private.*`를 `gym_app`이 직접 부른다.
 
 **UPDATE 새 행과 SELECT 정책.** PostgreSQL은 WHERE가 열을 읽는 UPDATE의 새 행도 그 역할의 SELECT 정책을 통과해야 한다. 그래서 신청 삭제 때 25의 `result_ref`를 NULL로 바꾸는 실행 역할 정책은 주체 본인의 결과와 참조가 빈 `reject_join` 결과를 보이게 하고, 탈퇴 역할의 08 정책은 회원 없는 withdrawn 행(판정 열만)을 보이게 한다.
 

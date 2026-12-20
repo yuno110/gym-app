@@ -59,7 +59,7 @@
 | `gym_actor_check` | 추가(V4, 가칭) | `private.check_actor` 소유자 | 32·31·01·04·08의 판정 열과 주체 행 정책만. EXECUTE는 조회·접수·실행·표시 순서 소유자 |
 | `gym_member_read`·`gym_admin_read`·`gym_link_read` | 추가(V4, 가칭) | 05·09, X3, 35·X4 조회 소유자 | 본인 또는 유효 권한 센터의 05~10·21 판정 열과 신청 프로필(pending만) |
 | `gym_order_read` | 추가(V4, 가칭) | `private.max_active_order` 소유자 | 08의 member_id·status·sort_order만, active |
-| `gym_notify` | 추가(V4, 가칭) | `core.notify` 소유자 | 같은 거래의 26 센터로 좁힌 05 이름·06 결정 읽기와 21 추가(V4는 registration만) |
+| `gym_notify` | 추가(V4, 가칭) | `core.notify` 소유자 | 같은 거래의 26 센터로 좁힌 05 이름·06 결정(id·센터·회원·상태, 원인 J 대조) 읽기와 21 추가(V4는 registration만) |
 | `gym_center_order` | 추가(V4, 가칭) | 10 reorder_centers 소유자 | 본인 01 잠금, 본인 active 08 순서, 본인 25 |
 | `gym_center_provision`·`gym_admin_grant` | 추가(V4, 가칭) | O2·O3 소유자 | 05·11 기본 정보, 04 부여·회수와 31 종류·01 부재 판정·05 잠금 |
 | `gym_op_center`·`gym_op_admin` | 추가(V4, 가칭) | O2·O3 운영 실행 역할 | 해당 함수 EXECUTE만. 로그인 수단은 운영 CLI 경로와 함께 정한다 |
@@ -261,7 +261,7 @@
 | private.class_counts | 등록 수업 조회·화면 판정, 인원 집계 전용 | 2절 집계 정책과 요청 L을 함께 검사. 13의 C·L·노출·마감과 17의 C·L·M·상태·wait_no 등 계산 열만 읽어 확정 수·유효 대기 수·내 순위만 반환. 타인 B·M·P와 원순번 미반환 |
 | private.past_pass_name | get_class_options의 지난 상세 분기, 이름 전용 | 13·17의 등록·노출·시각·본인 확정 검사 후 B에서 P를 결정. 14 SELECT USING도 같은 관계를 검사하며 조인·회수 판정 열과 name만 읽음 |
 | private.max_active_order | approve_join 실행 분기, 순서 전용 | 01 잠금 후 신청에서 확정한 N만 인자로 받음. 08의 member_id·status·sort_order만 SELECT, USING은 active, 고정 쿼리는 member_id=N의 전 센터 최대값 하나만 반환 |
-| private.call_command, private.call_system_command | 변경 진입점·예약 작업 진입점, 조합 전용(`gym_command_entry`) | 첫 동작 t, 접수 함수와 run_command만 호출, 일시 실패를 저장점으로 되돌려 봉투 반환 |
+| private.call_command, private.call_system_command | 변경 진입점·예약 작업 진입점, 조합 전용(`gym_command_entry`) | Spring 주입 t를 인자로 받음(사용자 결정 2026-12-20), 접수 함수와 run_command만 호출, 일시 실패를 저장점으로 되돌려 봉투 반환 |
 | private.accept, private.accept_system | 조합 함수, 접수 전용 | 고정 동작·허용 인자만 26에 저장 |
 | private.run_command | 조합 함수만, 실행 전용(`gym_command_exec`) | handoff 값과 Q 대조 후 비움, 주체 재검증, 같은 거래에서 실행과 26 삭제 |
 | private.withdrawal_centers | 탈퇴 실행 분기만, 선별 전용 | U·01 잠금 뒤 검증된 N으로 06의 member_id·center_id만 SELECT. 상태·카드 표시 여부와 무관하게 본인 C의 중복을 제거해 내부에만 전달. 변경 권한 없음 |
@@ -308,7 +308,7 @@
 ### 재검사와 실패
 
 1. 조회는 주 DB의 같은 문장 스냅샷에서 권한과 결과를 계산한다. 회수 커밋 뒤 시작한 요청에는 새 권한이 적용된다. 이미 반환한 정보나 먼저 시작한 조회를 소급 취소할 수 없으므로 계정·센터·세션이 바뀌면 진행 중 응답을 버리고 해당 캐시를 지운다.
-2. 변경 진입 첫 동작에서 DB 시각 t를 잡는다. 얇은 래퍼에서 인가 조회를 선행하지 않는다. 직접 호출 가능한 private 경로도 자체적으로 시각을 잡는다. 진입점은 주체·대상·형태를 검사한 뒤 26 문맥 행에 Q와 U·S·N 또는 A·C·R·최소 인자를 넣는다. 호출자가 시각을 주입할 수 없다. 시스템은 고정 작업명과 서버 R만 사용한다. t는 마감 기준이며 권한을 예약하지 않는다.
+2. 판정 시각 t는 Spring이 주입한 `Clock`에서 DB 호출 전에 읽어 변경 진입점 인자로 넘긴다(사용자 결정 2026-12-20, 운영 서버 시계는 NTP로 맞추는 것을 전제). 이 인자를 줄 수 있는 호출자는 EXECUTE를 가진 `gym_app`(Spring)뿐이고, Spring을 거치지 않는 운영 O2·O3만 첫 동작에서 DB 시각을 잡는다. 얇은 래퍼에서 인가 조회를 선행하지 않는다. 진입점은 주체·대상·형태를 검사한 뒤 26 문맥 행에 Q와 U·S·N 또는 A·C·R·최소 인자를 넣는다. 앱·관리자 웹은 시각을 보낼 수 없다. 시스템은 고정 작업명과 서버 R만 사용한다. t는 마감 기준이며 권한을 예약하지 않는다.
 3. [05 실행 순서](05-database-functions.md#order)대로 같은 거래에서 요청 키 → U(계정 advisory) → 관련 01 → 05 순으로 잠근다. 같은 종류는 UUID 순이다. 가입은 N이 없어 01 삽입과 U부터, 즉시 변경은 실행 통로 없이 해당 잠금만 쓴다. 05 이후 새 회원 쓰기 잠금을 잡지 않는다. READ COMMITTED 새 문장으로 세션·유효 A·연결·부모와 가변 상태를 재검사한다. 시각이 오래된 스냅샷을 재사용하지 않는다. 로그아웃·탈퇴도 같은 DB 거래라 외부 종료와의 경합은 없다.
 4. 회수는 U·05를 같은 순서로 잡고 해당 A에 revoked_at을 기록한다. 회수가 먼저면 기존 접근 토큰도 그 C의 관리자 권한을 잃는다. 재부여는 새 A라 옛 결과를 가져오지 못한다. 다른 C의 유효 권한과 독립 회원 자격은 유지한다. 행위자 이력은 지우지 않는다.
 5. 권한이 없으면 상태·FK·충돌 상세를 먼저 노출하지 않는다. 세션 무효는 SESSION_INVALID, 가입 전은 SIGNUP_INCOMPLETE, 범위 밖 단건은 ACCESS_DENIED, 목록은 범위 밖 행 제외다. 확인 장애는 확정 무효로 보지 않는다.
