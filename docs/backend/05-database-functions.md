@@ -5,7 +5,7 @@
 | 찾을 업무 | 설계 |
 |---|---|
 | 공통 권한·자료형·오류 | [호출 계약](#contract) |
-| 접수와 실행, 응답 유실, 복구 | [요청의 수명](#order) |
+| 한 거래 실행, 응답 유실, 재시도 | [요청의 수명](#order) |
 | 로그인·약관·프로필·운영 | [계정](#account) |
 | 홈·일정·상세·센터별 조회 | [조회](#read) |
 | 신청과 인계·해제·탈퇴 | [연결](#link) |
@@ -25,27 +25,27 @@
 
 - 별칭은 다음 입력명과 타입으로 펼친다. C = center_id, M = center_member_id, J = join_request_id, L = class_id, P = pass_id, H = hold_id, B = booking_id, K = class_type_id, G = announcement_id, F = notification_id, V = device_id, Q = command_id, R = request_id다. 모두 uuid다. N은 member_id, A는 admin_id, U는 auth_user_id, S는 session_id로 서버가 결정하는 uuid다. J가 가리키는 06.id는 07·10의 request_id다. 요청 중복 방지용 R과 구별한다.
 - 별칭 외 같은 이름의 열은 [04의 자료형](04-table-specification.md)을 그대로 쓴다. 별도 표기 i는 integer, s는 text, b는 boolean, d는 date, z는 timestamptz, []는 배열이다. ?만 생략 또는 NULL 가능하다. 집합은 NULL 원소·중복을 거절한다. PATCH는 명시한 값만 변경한다. 없는 필드와 알 수 없는 코드, 잘못된 기간, 범위 초과는 INVALID_INPUT이다. ?는 업무 입력의 선택 여부다. SQL 위치 인자에는 DEFAULT를 두지 않고 외부 어댑터와 내부 호출부가 생략한 자리에 타입을 지정한 NULL을 채운다. PATCH 객체 안의 키 누락과는 구분한다.
-- 표의 두 자리 번호는 04의 테이블이다. 01~25는 app, 26·27은 private, 28은 api다. ‘조회’는 나열한 범위·열만 반환하고 ‘생성’은 명시한 값 및 04의 기본값·필수 FK·시각을 채운다. 별도 PK가 없으면 새 id를 발급한다. 변경형은 updated_at도 갱신한다. created_at·updated_at은 실제 DB 기록 시각이다. 날짜 D는 판정 시각 t의 한국 날짜, 수업일은 starts_at의 한국 날짜다. 기간은 양끝 포함, 시각 구간은 시작 포함·끝 제외다.
-- 호출자는 공개, 인증(가입 전 포함), 회원(본인 N), 등록(본인 active M), 관리자(해당 C의 유효 A), 운영자, 서버 작업으로 한정한다. complete_signup을 포함한 회원·관리자 신규 변경 RPC는 마지막 R이 필수다. 아래 업무 표의 함수 정의에서는 이 R을 생략했다. 관리자 업무 표의 호출에는 첫 인자 C도 필수다. C가 이미 표시된 경우 한 번만 받는다. 후속 process_command는 Q만 받고 남은 26에서 원래 C와 주체를 찾아 대조한다. 등록 호출은 C가 생략되면 L·P·H·B에서 C를 유일하게 구한다. 임의 C를 덧붙일 수 없다. 관리자 입력 M은 대리 대상이다. 연결된 모든 참조의 C와 M은 실제 부모까지 대조한다. 예를 들어 신규 연결 승인과 전역 읽음은 approve_join(C,J,new,review,NULL,NULL,true,R), mark_read(NULL,F,R)다.
-- 반환은 성공 ok=true, data와 error=NULL, 실패 ok=false, data=NULL과 error(code:s,retryable:b)다. 조회는 표의 열로 만든 객체 또는 목록(빈 목록 허용), 변경은 OK와 화살표 뒤 대상 uuid 하나 또는 표시한 값이다. 참조 없는 OK도 허용한다. 보충 값은 재조회 결과로 구분한다. 예를 들어 book_class 성공은 bookingId=B1, status=confirmed, remainingUses=2, cancelsLeft=NULL을 함께 보여준다. 재전송 시 고정값은 코드와 보존 중인 참조뿐이다.
+- 표의 두 자리 번호는 04의 테이블이다. 01~25는 app, 26·27과 31~34 인증 표는 private, 28은 api다(인증 표 배치는 제안안). ‘조회’는 나열한 범위·열만 반환하고 ‘생성’은 명시한 값 및 04의 기본값·필수 FK·시각을 채운다. 별도 PK가 없으면 새 id를 발급한다. 변경형은 updated_at도 갱신한다. created_at·updated_at은 실제 DB 기록 시각이다. 날짜 D는 판정 시각 t의 한국 날짜, 수업일은 starts_at의 한국 날짜다. 기간은 양끝 포함, 시각 구간은 시작 포함·끝 제외다.
+- 호출자는 공개, 인증(가입 전 포함), 회원(본인 N), 등록(본인 active M), 관리자(해당 C의 유효 A), 운영자, 서버 작업으로 한정한다. complete_signup을 포함한 회원·관리자 신규 변경 호출은 마지막 R이 필수다. 아래 업무 표의 함수 정의에서는 이 R을 생략했다. 관리자 업무 표의 호출에는 첫 인자 C도 필수다. C가 이미 표시된 경우 한 번만 받는다. 등록 호출은 C가 생략되면 L·P·H·B에서 C를 유일하게 구한다. 임의 C를 덧붙일 수 없다. 관리자 입력 M은 대리 대상이다. 연결된 모든 참조의 C와 M은 실제 부모까지 대조한다. 예를 들어 신규 연결 승인과 전역 읽음은 approve_join(C,J,new,review,NULL,NULL,true,R), mark_read(NULL,F,R)다.
+- 반환은 성공 ok=true, data와 error=NULL, 실패 ok=false, data=NULL과 error(code:s,retryable:b)다. Spring은 이 봉투에 HTTP 상태를 함께 붙인다([07 1절](07-api-specification.md#wire), 결정 D12). 조회는 표의 열로 만든 객체 또는 목록(빈 목록 허용), 변경은 OK와 화살표 뒤 대상 uuid 하나 또는 표시한 값이다. 참조 없는 OK도 허용한다. 보충 값은 재조회 결과로 구분한다. 예를 들어 book_class 성공은 bookingId=B1, status=confirmed, remainingUses=2, cancelsLeft=NULL을 함께 보여준다. 재전송 시 고정값은 코드와 보존 중인 참조뿐이다.
 
 ### 권한과 경계
 
-Data API에는 api만 노출한다. 공개 읽기는 is_registered와 app_versions 네 열뿐이다. 단순 invoker 조회에는 열 권한과 [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)를 함께 적용한다. 전 표 기본 거절, PUBLIC·anon·authenticated와 객체 생성자별 불필요한 기본 실행 권한 회수가 출발점이다. 집계와 쓰기는 api의 얇은 invoker → private의 제한된 진입점 → core 순이다. 예를 들어 api.book_class → private.book_from_session → 접수 후 별도 실행 → core.book_class다. 호출 가능한 private 함수도 자체 검증하고 definer는 전용 소유자·빈 search_path·스키마 한정 이름을 쓴다. 앱에는 core·작업 함수 실행, 원본 직접 쓰기, 관리 키를 주지 않는다.
+DB는 HTTP로 직접 노출하지 않는다. Spring 접속 역할이 api 진입 함수와 app_versions만 실행한다. 로그인 없이 부를 수 있는 것은 is_registered와 app_versions 네 열뿐이다. 단순 invoker 조회에는 열 권한과 [RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 함께 적용한다. 전 표 기본 거절, PUBLIC·Spring 접속 역할과 객체 생성자별 불필요한 기본 실행 권한 회수가 출발점이다. 집계와 쓰기는 api의 얇은 invoker → private의 제한된 진입점 → core 순이다. 예를 들어 api.book_class → private.call_command(조합 역할 소유) → private.run_command → core.book_class이며 한 거래다(동시성 단순화 결정 1·9, 이름은 가칭). 호출 가능한 private 함수도 자체 검증하고 definer는 전용 소유자·빈 search_path·스키마 한정 이름을 쓴다. Spring에는 core·작업 함수의 일반 실행, 원본 직접 쓰기를 주지 않는다.
 
-1. private.check_actor(검증된 U,S,필요 역할:s,C?,M?) → N?,A?,M?는 [세션](https://supabase.com/docs/guides/auth/sessions)의 id=S와 user_id=U, auth.users.id, 삭제 작업 27 부재를 대조한다. Auth 쪽 대조는 auth 표를 직접 읽지 않고 트리거로 반영한 [세션 미러](auth-constraint-design.md#session-mirror)로 하고, 아래 관리자 표시는 관리 표시 미러로 확인한다. 27에 U가 있으면 세션이 남아 있어도 가입 상태 판정보다 먼저 SESSION_INVALID로 차단한다. 회원은 01.auth_user_id, 등록은 08.member_id·status, 관리자는 04.auth_user_id·center_id·revoked_at IS NULL까지 검사한다. 로그인 제한·정지 도입 시 유효성 조건도 추가한다. 정보가 없거나 다른 소유자면 존재 여부를 숨긴다. 01이 없어도 관리자 표시나 04 매핑이 있으면 관리자 전용으로 분리한다. 유효 A의 센터 권한만 열고 회원 가입·비밀번호 재설정 흐름은 ACCESS_DENIED로 중단한다. 그 외 미완료자는 signup_status와 가입 요건을 갖춘 complete_signup만 추가 허용한다. 로그아웃 또는 세션 교체로 기록한 8절의 remove_device 성공 결과가 해당 N·S에 있으면 세션 행이 남아도 SESSION_INVALID다. 이 검사를 보호된 RPC·RLS·Spring·접수 실행·푸시 모두에 적용하고 확인 실패 시 접근을 닫는다.
-2. JWT 서명·발급자·대상·만료를 검증하고 sub·session_id를 사용한다. 사용자 메타데이터나 요청 본문의 역할·시각은 신뢰하지 않는다. 시스템 작업은 별도 서버 인증과 동작 허용 목록으로 제한한다. 내부 함수는 별도 표시가 없으면 호출 거래의 검증된 문맥 X=(actor_kind:s,N?,A?,U?,S?,C?,R?,t:z)를 첫 인자로 상속한다. 외부에서 X를 조립할 수 없다.
-3. Spring Boot는 조회부터 기능별로 전환한다. 서버 전용 역할이 private.book_from_server 등으로 검증된 주체를 매번 전달한다. 풀 세션에 주체를 저장하지 않는다. 같은 DB의 권한 재검사·업무 함수·키·결과를 재사용하고 한 동작의 쓰기 경로는 하나만 켠다. 전환·복귀 중 처리 중인 건도 원래 Q로 처리한다. Auth는 유지하고 Cron·Edge 이전 시에도 실행 주체를 하나씩 교체한다. 공지·수업 조회의 범위·정렬·날짜 경계부터 대조하고 T19·T21·T28·T30을 확인한 다음 예약 변경을 옮긴다. 구버전과 관리자 호출이 사라진 뒤에만 기존 RPC 권한과 열을 정리한다.
+1. private.check_actor(검증된 U,S,필요 역할:s,C?,M?) → N?,A?,M?는 32 세션의 id=S와 account_id=U, 31 계정의 존재를 대조한다. 회원은 01.auth_user_id, 등록은 08.member_id·status, 관리자는 04.auth_user_id·center_id·revoked_at IS NULL까지 검사한다. 로그인 제한·정지 도입 시 유효성 조건도 추가한다. 정보가 없거나 다른 소유자면 존재 여부를 숨긴다. 01이 없어도 31.kind=admin이거나 04 매핑이 있으면 관리자 전용으로 분리한다. 유효 A의 센터 권한만 열고 회원 가입·비밀번호 재설정 흐름은 ACCESS_DENIED로 중단한다. 그 외 미완료자는 signup_status와 가입 요건을 갖춘 complete_signup만 추가 허용한다. 이 검사를 보호된 조회·RLS·실행 통로·푸시 모두에 적용하고 확인 실패 시 접근을 닫는다. 전환 전의 세션 미러·관리 표시 미러·27 차단 검사는 없어졌다.
+2. Spring이 접근 토큰의 서명·발급자·대상(audience)·만료를 검증하고 sub=U·sid=S를 거래 한정 설정값으로 넘긴다(결정 D3·D9). private.request_actor()가 그 값을 읽으며 값이 없으면 거절한다. 요청 본문의 역할·시각은 신뢰하지 않는다. 시스템 작업은 별도 진입점과 동작 허용 목록으로 제한한다. 내부 함수는 별도 표시가 없으면 호출 거래의 검증된 문맥 X=(actor_kind:s,N?,A?,U?,S?,C?,R?,t:z)를 첫 인자로 상속한다. 외부에서 X를 조립할 수 없다.
+3. 연결 풀에 주체를 남기지 않도록 설정은 거래 한정으로만 한다. 1차에는 이 문서의 함수를 그대로 쓰고, 업무를 Java로 옮길 때는 기능 하나씩 옮기며 한 동작의 쓰기 경로는 하나만 켠다([03 10장](03-database-design.md#10-spring-boot-전환과-이후-이전-순서)).
 
 ### 실패 처리
 
 | 구분 | 판정과 후속 처리 |
 |---|---|
-| SESSION_INVALID, SIGNUP_INCOMPLETE, ACCESS_DENIED | 정보 반환을 막는다. 가입 전은 가입으로, 권한 없음은 접근 가능한 목록으로 안내한다. SESSION_INVALID는 소멸과 차단 모두 포함한다. 미결 절차를 먼저 복구한다. 일반 세션은 [07의 A5](07-api-specification.md)대로 원 JWT로 전용 원격 GET /auth/v1/user를 호출한다. Auth 4xx 원문의 버전별 코드가 정확히 session_not_found 또는 user_not_found이고 적용 직전에도 미결 없이 원 U·S가 일치할 때만 해당 기기의 그 S를 정리하고 로그인으로 이동한다. 새 S에는 적용하지 않는다. 차단만 있고 GET 정상·장애·불명이면 자료를 유지하고 접근을 보류한다. 비밀번호 찾기의 미가입 안내와 관리자 전용 거절은 3절을 따른다. 종료 중 SESSION_INVALID만으로 로그아웃을 완료하지 않는다. |
+| SESSION_INVALID, SIGNUP_INCOMPLETE, ACCESS_DENIED | 정보 반환을 막는다. 가입 전은 가입으로, 권한 없음은 접근 가능한 목록으로 안내한다. SESSION_INVALID는 32 세션이 없거나(로그아웃·재사용 감지·탈퇴) 계정이 다를 때다. 미결 절차를 먼저 복구한다. 앱은 갱신 토큰으로 한 번 갱신을 시도하고([07 3절](07-api-specification.md#auth)), 갱신도 세션 없음으로 거절되면 해당 기기의 그 S를 정리하고 로그인으로 이동한다. 새 S에는 적용하지 않는다. 통신 장애·불명이면 자료를 유지하고 접근을 보류한다. 비밀번호 찾기의 미가입 안내와 관리자 전용 거절은 3절을 따른다. |
 | INVALID_INPUT, TERMS_CHANGED, REAUTH_REQUIRED | 필드 수정, 최신 원문 동의, 재인증 후 새 시도로 보낸다. |
 | STATE_CHANGED, REQUEST_CONFLICT | 대상이 사라졌거나 기대 상태와 다르면 재조회·재확인한다. 같은 키의 다른 인자는 기존 결과를 보존하고 거절한다. |
 | 아래 업무 거절 | retryable=false다. 회원에게 해당 이유를 보여주고 사용자가 새 동작을 선택할 때만 새 R을 만든다. |
-| TEMPORARILY_UNAVAILABLE, 응답 유실 | Auth 종료 결과 불명은 8절에서 같은 S를 확인한다. DB 일시 장애·잠금 시간 초과·교착·직렬화 실패는 거래 전체를 되돌리고 지연 후 같은 R·인자로 조회하고 2절의 허용 범위에서만 재시도한다. 불변식 파손은 실행을 중단하고 운영자가 원인을 교정한다. 무조건 다음 건으로 넘기지 않는다. |
+| TEMPORARILY_UNAVAILABLE, 응답 유실 | DB 일시 장애·잠금 대기 초과(2초)·교착·직렬화 실패는 거래 전체를 되돌려 효과가 없다. 앱은 같은 R·인자로 최대 2회 자동 재시도하고 재시도는 새 t로 판정한다(동시성 단순화 결정 4). 문장 시간 초과와 응답 유실은 X8로 확인한 뒤 2절의 허용 범위에서만 같은 R로 보낸다. 불변식 파손은 실행을 중단하고 운영자가 원인을 교정한다. |
 
 성공 후 계정·센터별 수업, 일정, 수강권, 알림과 연결 상태를 다시 읽는다. 전환·복귀·당겨서 새로고침도 동일하다. 로그아웃·탈퇴·해제 때 해당 캐시를 지운다.
 
@@ -56,61 +56,50 @@ Data API에는 api만 노출한다. 공개 읽기는 is_registered와 app_versio
 ### 거래 종류와 호출 흐름
 
 - 조회는 한 읽기 문장 안에서 권한과 결과를 같은 스냅샷으로 계산한다. 직접 변경은 가입·프로필·센터 표시 순서·읽음·설정·기기다. 첫 동작으로 t를 읽고 검증 → 키 → 회원 잠금 → 최신 상태 재검사 → 변경·결과 한 거래로 끝낸다. 표시 순서는 01 잠금만으로 같은 회원의 승인·해제와 직렬화한다. 가입은 3절의 예외를 따른다.
-- 신청·연결·탈퇴·센터 설정·수업·수강권·예약·공지 및 센터 예약 작업은 아래 **접수와 실행 두 거래**다. 접수 RPC가 먼저 ACCEPTED(Q)를 돌려주면 어댑터가 별도 RPC process_command(Q)로 본인 건 실행을 요청한다. 탈퇴 Q는 process_command에서 배제하고 Edge만 호출한다. 서버는 앱이 사라져도 이어받는다. 한 DB 함수 안에서 중간 커밋을 가정하지 않는다.
-- get_command_result(operation:s,R,C?,input:jsonb) → PENDING, UNKNOWN 또는 최종 결과는 해당 호출자만 사용한다. 이 후속 호출은 표기 순서 그대로 C를 한 번만 받으며 센터 업무라면 관리자·회원 모두 원래 C를 넣는다. input은 같은 동작의 원래 업무 인자다. 25의 키·해시와 현재 접근 범위를 대조하고 26만 있으면 처리 중으로 알린다. 둘 다 안 보이면 UNKNOWN이다. 회원은 현재 권한이 유효하고 07의 개별 복구 규칙이 허용할 때만 같은 키로 재전송한다. 모든 관리자 변경은 A 재부여 경합 때문에 UNKNOWN이면 같은 R·새 R 모두 재전송 금지다. X8과 허용 조회(X5 등)·운영 기록으로 대조하고 불명은 미결로 남긴다. 서버의 원 Q 복구는 유지한다. Q만으로 타인 상태를 노출하지 않는다. process_command(Q)와 get_command_result는 기존 시도에 딸린 호출이므로 별도 변경 R을 생성하지 않는다. 동일 키의 후속 Q가 남아도 선행 결과를 사용할 수 있다. 탈퇴 결과는 5절처럼 세션·계정 상태로 확인한다.
-- 어댑터는 최종 확인까지 operation,R,C,input을 보유한다. process_command(Q) → PENDING, 최종 결과 또는 ACCESS_DENIED다. Cron 선처리로 26이 사라지면 25에는 Q가 없으므로 없는 Q·타인 Q·금지된 종류 모두 동일한 ACCESS_DENIED로 응답한다. 이때와 응답 유실 때 원래 문맥으로 get_command_result(book_class,R,C,{L,P})처럼 조회한다. PENDING이면 기다렸다 재조회하고 현재 권한 거절은 중단한다. 탈퇴는 이 조회에서 제외한다.
+- 신청·연결·탈퇴·센터 설정·수업·수강권·예약·공지 및 센터 예약 작업은 아래 **실행 통로를 거치는 한 거래**다(동시성 단순화 결정 1·2). 성공 응답 data에 최종 결과를 바로 담는다(결정 6). 전환 전의 접수(ACCEPTED) → 후속 실행(X7 process_command) 두 단계, PENDING 응답, 실행기 drain_commands는 없어졌다.
+- get_command_result(operation:s,R,C?,input:jsonb) → 최종 결과, 일시 실패 또는 UNKNOWN은 해당 호출자만 사용한다(X8). 이 호출은 표기 순서 그대로 C를 한 번만 받으며 센터 업무라면 관리자·회원 모두 원래 C를 넣는다. input은 같은 동작의 원래 업무 인자다. 25의 키·해시와 현재 접근 범위를 대조하고 결과가 없으면 UNKNOWN이다. 회원은 현재 권한이 유효하고 07의 개별 복구 규칙이 허용할 때만 같은 키로 재전송한다. 모든 관리자 변경은 A 재부여 경합 때문에 UNKNOWN이면 같은 R·새 R 모두 재전송 금지다. X8과 허용 조회(X5 등)·운영 기록으로 대조하고 불명은 미결로 남긴다. get_command_result는 기존 시도에 딸린 호출이므로 별도 변경 R을 생성하지 않는다. 탈퇴 결과는 5절처럼 세션·계정 상태로 확인한다.
 
-### 접수 거래
+### 한 거래의 처리 순서
 
-1. private.accept(operation:s,R,arguments:jsonb,검증할 세션 문맥) → Q. 공개 RPC 또는 서버 접수 함수 진입 **첫 동작**으로 [clock_timestamp()](https://www.postgresql.org/docs/current/functions-datetime.html)를 한 번 읽어 t로 전달한다. 래퍼가 먼저 세션을 조회하거나 호출자가 직접 시각을 주는 경로를 열지 않는다. HTTP 도착·풀 대기 시작·거래 시작·실행 시작은 판정 시각이 아니다. 거래 하나에 한 접수다.
-2. 세션과 주체, 센터 및 인자 형태를 확인한다. 현재 결과가 이미 있을 수 있으므로 가변 상태를 여기서 최종 판정하지 않는다. DB 시계가 t를 지난 뒤 [pg_locks](https://www.postgresql.org/docs/current/view-pg-locks.html)에서 자기 PID의 granted인 virtualxid 배타 잠금 값을 읽는다. 자기 PID를 뺀 **모든** 해당 보유자 값을 수집한다. 행을 쓰기 전이나 커밋 전 멈춘 선행 거래도 포함하려는 것이다. 서로의 종료를 기다리지 않고 준비된 거래로 넘기지 않는다.
-3. 26.pending_commands에 id=Q, received_at=t, arrival_vxid와 observed_vxids(text[], 없으면 빈 배열), C, actor_kind·actor_id(N 또는 A), U,S, operation,R, arguments를 추가하고 바로 커밋한다. 시스템은 actor_kind=system, 주체·계정·세션 NULL, 서버 R이다. 탈퇴만 C가 없고 reauthenticated_at이 있다. 동작별 최소 인자만 허용하고 25·26·로그에 비밀번호·인증번호·JWT·기기 토큰·프로필·동의 원문·전체 응답을 남기지 않는다.
-4. 관찰 실패 또는 자기 값 불명은 접수를 확정하지 않는다. **접수 자체의 확정 롤백**이면 해당 도착은 사라지고 재전송은 새 t다. 커밋 응답 유실·네트워크 시간 초과만으로 롤백을 추정하지 않는다. 허용된 재전송은 같은 R이라도 새 Q를 받으며 선행 건을 기다린다.
+1. api 진입 함수가 private.call_command(operation:s,R,C,arguments:jsonb)를 부른다. 이 함수는 조합 역할(가칭 `gym_command_entry`, NOLOGIN·NOINHERIT·NOBYPASSRLS, 표 권한 없음) 소유다(단순화 결정 9). 그 안의 접수 단계 **첫 동작**으로 [clock_timestamp()](https://www.postgresql.org/docs/current/functions-datetime.html)를 한 번 읽어 t로 쓴다. 호출자가 직접 시각을 주는 경로를 열지 않는다. HTTP 도착·풀 대기 시작·거래 시작은 판정 시각이 아니다.
+2. 세션과 주체, 센터 및 인자 형태를 확인하고 26에 id=Q, received_at=t, C, actor_kind·actor_id(N 또는 A), U,S, operation,R, arguments를 넣는다. 탈퇴만 C가 없고 reauthenticated_at이 있다. 동작별 최소 인자만 허용하고 25·26·로그에 비밀번호·인증번호·토큰·기기 토큰·프로필·동의 원문·전체 응답을 남기지 않는다. 이어 Q를 거래 한정 설정값(가칭 `gym.command_handoff`)에 두고 private.run_command(Q)(gym_command_exec 소유)를 부른다. run_command는 설정값과 Q를 대조한 뒤 비우고 주체를 다시 확인한다. 전환 전의 가상 ID 관찰과 도착 순서 대조는 없다.
+3. 25.command_results의 키 (actor_kind,actor_id,operation,R)를 확보한다. 행이 없어도 [거래 단위 advisory lock](https://www.postgresql.org/docs/current/explicit-locking.html)으로 같은 키를 직렬화한다. 잠금용 해시 충돌은 대기만 늘리고 판정은 전체 키로 한다. 계정 잠금은 별도 이름 공간으로 키 다음에 잡는다. advisory 잠금은 두 int4 키 형식 `pg_advisory_xact_lock(이름 공간, 키)`만 쓴다. 이 형식은 pg_locks에서 objsubid=2로 잡혀 단일 bigint 키(objsubid=1)와 공간이 나뉜다. 이름 공간은 72001~72099를 이 앱에 예약했고 `account`=72001, `request_key`=72002다(결정 D4). 계정 키는 UUID 앞 32비트(16진 8자리)를 int4로 바꾼 값으로, 해시 함수 버전에 의존하지 않고 충돌은 대기만 늘린다. 이 규약은 `private.lock_namespace`·`account_lock_key`·`lock_account`(모두 SECURITY INVOKER)로 구현했고, `lock_account(NULL)`은 잠그지 않고 넘어가지 않도록 22004 오류를 낸다(2026-12-17 8-9, [실행 기록](evidence/2026-12-17-first-migration.md) 3.3. 새 환경에서 회귀 시험으로 다시 확인). 회원 N이 아직 없는 가입은 3절 순서(01 삽입 → U 계정 잠금 → 재검사)로 잠근다. 전환 전의 Auth FK 행 쓰기 순서 규칙은 31이 우리 표가 되면서 없어졌다.
+4. 필요 회원 01 → 센터 05를 각각 UUID 오름차순 FOR NO KEY UPDATE로 잡는다. 신청·승인·해제는 대상 회원부터, 탈퇴는 본인 잠금 뒤 센터 목록을 구한다. 센터를 잡고 나서 새 회원 쓰기 잠금을 요구하지 않는다. 승격 대상은 센터 안에서 08과 권을 대조한다. 센터별 쓰기가 직렬화되므로 13~19는 같은 센터 잠금 아래 필요한 행만 갱신한다. [VOLATILE 함수의 새 문장](https://www.postgresql.org/docs/current/xfunc-volatility.html)으로 세션·권한·소유·상태·인원·잔여를 재조회한다.
+5. private.resolve_result(X,operation:s,input:jsonb) → 기존 결과 또는 신규. C와 대상·선택·명시한 옵션을 포함해 타입과 NULL, UUID, 날짜, UTC 시각, 객체 키 순서를 통일하고 집합은 정렬하되 표시 순열은 보존한다. 서버가 정하는 t·Q·세션과 동적 기본값은 제외한다. 단, register_device와 그 결과 조회는 검증한 S를 token·platform·reset과 함께 해시한다. 정규화 바이트의 SHA-256을 input_hash로 쓴다. 기존 해시가 다르면 REQUEST_CONFLICT, 같으면 기존 result_code와 접근 가능한 result_ref만 반환한다. 중복이면 마감이나 승격도 재실행하지 않는다. 변경으로 없어진 신청은 코드만 준다.
+6. 신규 해제·탈퇴는 대상 M에서 본인 N을 먼저 확정해 각 C의 suppress_member_id로 넘긴다. 그 외는 NULL이다. 이 값으로 t 기준 마감 대기를 먼저 정리하고 업무를 처리한다. 최종 업무 거절 시 이 준비 변경까지 되돌리도록 업무 구간을 하위 트랜잭션으로 감싼다. 조회는 이미 마감된 대기를 제외하고 다음 성공 거래나 마감 작업이 정리한다. 성공은 업무·사건·원장·알림·발송 대기와 25를, 최종 거절은 코드만 25에 기록하며 같은 거래에서 26 행을 지운다. 시스템은 상태 조건과 사건 키로, 탈퇴는 계정 소멸로 중복을 막는다.
+7. 결과 삽입 충돌은 업무까지 전체 롤백 후 앞선 결과를 다시 확인한다.
 
-### 실행 거래
+### 일시 실패와 재시도
 
-private.execute_command(Q) → PENDING 또는 최종 결과. 일반 호출자 경로는 자기 Q와 세션을 검사하고 시스템 Q는 서버만 실행한다. 서버 경로는 작업 자격을 검사한다. 탈퇴는 일반 실행·Cron 직접 실행 모두 금지하고 Edge 전용 execute_withdrawal에서만 아래 공통 절차에 진입한다. 서버가 사용자의 권한을 대신 얻지는 않는다.
-
-1. 26에서 후보를 읽고 observed_vxids 중 하나라도 아직 보유 중이면 행 잠금 없이 미룬다. 해소 뒤 READ COMMITTED의 새 문장으로 (received_at, arrival_vxid COLLATE "C") 오름차순을 대조한다. 같은 센터, 다른 센터라도 같은 요청 키, 앞선 전체 탈퇴 중 하나라도 선행하면 기다린다. 탈퇴 자신은 모든 앞선 건을 기다린다. 선두만 FOR UPDATE 후 새 문장으로 존재와 선두를 다시 확인한다. 사라지면 호출자에게는 위 동일 오류를 주고 작업자는 다시 선정한다. SKIP LOCKED로 추월하지 않는다.
-2. 저장된 U·S·주체·대상을 다시 확인하고 25.command_results의 키 (actor_kind,actor_id,operation,R)를 확보한다. 행이 없어도 [거래 단위 advisory lock](https://www.postgresql.org/docs/current/explicit-locking.html)으로 같은 키를 직렬화한다. 잠금용 해시 충돌은 대기만 늘리고 판정은 전체 키로 한다. 계정 잠금은 별도 이름 공간으로 키 다음에 잡는다. advisory 잠금은 두 int4 키 형식 `pg_advisory_xact_lock(이름 공간, 키)`만 쓴다. 이 형식은 pg_locks에서 objsubid=2로 잡혀 Supabase 내부 등이 쓰는 단일 bigint 키(objsubid=1)와 공간이 나뉜다. 이름 공간은 72001~72099를 이 앱에 예약했고 `account`=72001, `request_key`=72002(25 구현 때 사용)다. 계정 키는 UUID 앞 32비트(16진 8자리)를 int4로 바꾼 값으로, 해시 함수 버전에 의존하지 않고 충돌은 대기만 늘린다. 이 규약은 `private.lock_namespace`·`account_lock_key`·`lock_account`(모두 SECURITY INVOKER)로 구현했고, `lock_account(NULL)`은 잠그지 않고 넘어가지 않도록 22004 오류를 낸다(2026-12-17 8-9, [실행 기록](evidence/2026-12-17-first-migration.md) 3.3). Auth 행은 잠그지 않는다. Auth를 FK로 새로 참조할 작업(가입 01, 부여 04)은 FK 행 쓰기 → U 계정 잠금 → 재검사 → 01 순서를 지킨다. 회원 N이 아직 없는 가입은 3절 순서(01 삽입 → U 계정 잠금 → 재검사)로 잠그고 가입 전용 키는 해당 계정 안에서만 처리한다. U 이후 Auth FK 행을 새로 쓰지 않는다([순서 규칙](auth-constraint-design.md#lock-order)).
-3. 필요 회원 01 → 센터 05를 각각 UUID 오름차순 FOR NO KEY UPDATE로 잡는다. 신청·승인·해제는 대상 회원부터, 탈퇴는 본인 잠금 뒤 센터 목록을 구한다. 센터를 잡고 나서 새 회원 쓰기 잠금을 요구하지 않는다. 승격 대상은 센터 안에서 08과 권을 대조한다. 센터별 쓰기가 직렬화되므로 13~19는 같은 센터 잠금 아래 필요한 행만 갱신한다. [VOLATILE 함수의 새 문장](https://www.postgresql.org/docs/current/xfunc-volatility.html)으로 세션·권한·소유·상태·인원·잔여를 재조회한다.
-4. private.resolve_result(X,operation:s,input:jsonb) → 기존 결과 또는 신규. C와 대상·선택·명시한 옵션을 포함해 타입과 NULL, UUID, 날짜, UTC 시각, 객체 키 순서를 통일하고 집합은 정렬하되 표시 순열은 보존한다. 서버가 정하는 t·Q·세션과 동적 기본값은 제외한다. 단, register_device와 그 결과 조회는 검증한 S를 token·platform·reset과 함께 해시한다. 정규화 바이트의 SHA-256을 input_hash로 쓴다. 기존 해시가 다르면 REQUEST_CONFLICT, 같으면 기존 result_code와 접근 가능한 result_ref만 반환한다. 중복이면 마감이나 승격도 재실행하지 않는다. 변경으로 없어진 신청은 코드만 준다.
-5. 신규 해제·탈퇴는 대상 M에서 본인 N을 먼저 확정해 각 C의 suppress_member_id로 넘긴다. 그 외는 NULL이다. 이 값으로 t 기준 마감 대기를 먼저 정리하고 업무를 처리한다. 최종 업무 거절 시 이 준비 변경까지 되돌리도록 업무 구간을 하위 트랜잭션으로 감싼다. 조회는 이미 마감된 대기를 제외하고 다음 성공 거래나 마감 작업이 정리한다. 성공은 업무·사건·원장·알림·발송 대기와 25를, 최종 거절은 코드만 25에 기록하며 같은 거래에서 Q를 제거한다. 인증 불가·탈퇴 후 무권한 건은 효과와 결과 생성 없이 순서대로 폐기한다. 시스템은 상태 조건과 사건 키로, 탈퇴는 27과 계정 소멸로 중복을 막는다.
-6. 결과 삽입 충돌은 업무까지 전체 롤백 후 앞선 결과를 다시 확인한다. 일시 실패도 Q와 t가 그대로 남는다. pg_cron이 원래 선두부터 같은 함수를 재호출한다. 예를 들어 15:59:59.500 취소가 16시 뒤 실행돼도 선행 취소가 승격까지 끝나야 16시 마감이 남은 대기를 종료한다.
-
-### 순서가 불명확할 때
-
-영속 식별자는 Q뿐이다. 가상 ID는 거래 종료 뒤 재사용될 수 있고 pg_locks 전체가 일관된 한 시점이라는 보장도 없다. 관찰 누락·재사용 의심·정렬 쌍 충돌·장기 거래·시계 역행·재시작·장애 전환 시 영향 범위를 격리한다. 범위를 입증하지 못하면 전체 접수와 실행을 멈춘다. 오래된 가상 ID를 새 거래의 신원으로 보거나 Q로 동률을 깨지 않는다.
-
-운영자는 쓰기 진입을 막고 진행 거래의 커밋·롤백 확정, 단일 주 DB와 시계 안정, 남은 26과 25·18·19·21의 효과 대조를 차례로 확인한다. 확정 접수의 누락·중복과 선후관계를 입증한 범위만 원래 순서로 재개한다. 입증 불가 시 자동 재개하지 않는다. 26만으로 장애 이전 관찰의 완전성을 증명할 수 없다. 관찰 권한·감시·중단 장치와 복구 실험이 실패하면 접수 설계를 재검토한다. T21·T30 입증 전에는 배포하지 않는다.
+call_command는 접수 단계부터 실행까지를 예외 블록(저장점)으로 감싼다. 잠금 대기 초과 55P03, 교착 40P01, 직렬화 실패 40001이면 저장점으로 되돌려 26 행을 포함한 효과를 모두 없애고 `TEMPORARILY_UNAVAILABLE`(retryable=true)를 반환한다. 잠금마다 대기 상한은 2초(`lock_timeout`)이고 한 호출의 대기 폭은 잠금 수 × 2초, 최대 약 8초다. 앱은 같은 R로 최대 2회 자동 재시도하며 재시도는 새 t로 판정한다. 문장 시간 초과 57014도 효과는 없고 X8로 확인한 뒤 같은 R로 보낸다. Spring은 이 실패들도 봉투로 반환한다. 예를 들어 15:59:59.500에 진입한 취소가 잠금 대기 1.5초 뒤 실행되면 t 기준으로 허용하지만, 2초를 넘겨 실패한 뒤 16시 이후 재시도하면 마감으로 거절된다([03 6.1절](03-database-design.md#61-트랜잭션과-잠금)의 마감 경계). 같은 순간에 들어온 요청의 처리 순서는 보장하지 않는다. 대기 폭과 시간 초과 값은 새 환경에서 **재검증 필요**다.
 
 <a id="account"></a>
 
 ## 3. 계정과 운영
 
-### Auth와 회원 RPC (AUTH·SET)
+### 자체 인증과 회원 함수 (AUTH·SET)
 
 프로필 묶음은 name:s, birth_date:d, gender:s다. 공백뿐인 이름, male/female 외 성별, 한국 날짜 기준 가입·생일 정정 모두 만 14세 미만은 INVALID_INPUT이다. 번호는 국내 010과 뒤 8자리만 받아 8210과 뒤 8자리로 통일한다.
 
 | 주체·입력 → 결과 | 처리 순서와 예 |
 |---|---|
 | 공개 is_registered(phone) → b | 형식 검사 후 01.phone 존재만 반환한다. 완료 번호는 true, 미완료는 false, 해외 번호는 INVALID_INPUT이다. |
-| 인증 signup_status() → b | 공통 검사에서 세션 소멸·27 차단·종료 표식이면 SESSION_INVALID다. 통과 후 관리자 전용은 ACCESS_DENIED다. 나머지는 U로 01 존재만 확인한다. 신규 SMS 직후 false, 비밀번호 찾기 중 false면 미가입 처리, 세션 삭제 후 SESSION_INVALID다. |
-| 인증 complete_signup(프로필,term_ids:uuid[]) → N | 아래 순서대로 01을 먼저 삽입(auth_user_id 충돌 시 무시)하고 U 계정 잠금을 잡은 뒤 auth 읽기 래퍼·27·01·04를 새 문장으로 재조회한다. 거절 조건이면 거래 전체를 롤백한다. 미완료자는 최근 SMS amr(otp 시각부터 10분 이내), 확정 번호, 이메일·변경 중 이메일·다른 로그인 수단·MFA·관리 표시·관리 권한 부재, 연령과 가입용 현행 약관을 검사한다. 01(U,phone,프로필,push_enabled=true)과 03(subject_id=N,term_id,accepted_at=t)를 한 번에 생성한다. 두 기기가 경쟁하면 기존 본인 N을 반환하고 덮어쓰지 않는다. 기존 R은 해시 대조, 타 번호 점유는 STATE_CHANGED, SMS 근거 부족은 REAUTH_REQUIRED다. N 생성 전 거절은 25에 가짜 주체를 만들지 않는다. |
+| 인증 signup_status() → b | 공통 검사에서 세션이 없으면 SESSION_INVALID다. 통과 후 관리자 전용은 ACCESS_DENIED다. 나머지는 U로 01 존재만 확인한다. 신규 인증번호 확인 직후 false, 비밀번호 찾기 중 false면 미가입 처리, 세션 삭제 후 SESSION_INVALID다. |
+| 인증 complete_signup(프로필,term_ids:uuid[]) → N | 아래 순서대로 01을 먼저 삽입(auth_user_id 충돌 시 무시)하고 U 계정 잠금을 잡은 뒤 31·32·01·04를 새 문장으로 재조회한다. 거절 조건이면 거래 전체를 롤백한다. 미완료자는 32의 최근 인증번호 확인(otp_verified_at부터 10분 이내), 31의 확인된 번호와 비밀번호 설정, 관리자 계정·관리 권한 부재, 연령과 가입용 현행 약관을 검사한다. 01(U,phone,프로필,push_enabled=true)과 03(subject_id=N,term_id,accepted_at=t)를 한 번에 생성한다. 두 기기가 경쟁하면 기존 본인 N을 반환하고 덮어쓰지 않는다. 기존 R은 해시 대조, 타 번호 점유는 STATE_CHANGED, 인증 근거 부족은 REAUTH_REQUIRED다. N 생성 전 거절은 25에 가짜 주체를 만들지 않는다. |
 | 회원 update_profile(프로필) → N | 01 본인 행에서 세 값만 바꾼다. 개명은 active에 바로 반영되고 09는 불변이다. 만 14세 생일 당일과 이후는 허용하고 하루 전이면 전부 거절한다. |
-| Auth 전용 sync_confirmed_phone() RETURNS trigger | auth.users의 [행 트리거](https://www.postgresql.org/docs/current/plpgsql-trigger.html) AFTER UPDATE FOR EACH ROW에서 OLD.phone, NEW.phone, NEW 확인 여부, NEW.id를 private.sync_member_phone(old_phone:s?,new_phone:s?,confirmed:b,U) → 변경 수 i에 넘기고 NEW를 반환한다. 두 함수는 X를 받지 않는다. 확정 번호·확정 상태가 바뀐 경우에만 U 계정 잠금을 lock_timeout 2초로 잡고 NEW 값만 쓴다. 2초를 넘기면 Auth가 번호 변경을 HTTP 500 `unexpected_failure`로 실패시키고 롤백하며(auth 번호·01 불변), 앱은 재시도를 안내한다(아래 Auth 단계 3, [결정 5](auth-constraint-design.md#decision)). auth 표를 다시 읽지 않는다. 확정 번호 변경만 01.auth_user_id로 찾아 phone을 갱신한다. 미완료·관리자 전용은 0건, 형식·고유 충돌은 원거래까지 롤백한다. 임시 번호는 반영하지 않는다. |
+| 인증 change_phone(new_phone, 인증번호 확인 근거) → OK | 번호 변경은 31과 01.phone을 한 거래에서 바꾼다(가칭, 골격 단계에서 확정). U 계정 잠금 → 31·01 재조회 → 새 번호의 31·01 점유 검사 → 두 표 갱신 순이다. 회원 행이 없는 계정은 31만 바꾼다. 형식·고유 충돌은 전체 롤백이다. 전환 전의 `sync_confirmed_phone` 트리거·`sync_member_phone`·동기화 역할 `gym_phone_sync`와 그 잠금 대기 2초 HTTP 500 처리는 폐기했다([전환 결정](spring-migration-decision.md) 6절). |
 
-앱은 auth.users 행을 잠그지 않는다([순서 규칙과 정확성 근거](auth-constraint-design.md#lock-order)). 가입은 01을 삽입한 뒤, 번호 변경 트리거는 Auth UPDATE가 그 행을 잡은 상태에서, 양쪽 모두 같은 U 거래 잠금을 얻은 **뒤** READ COMMITTED의 새 VOLATILE 문장으로 읽고 쓴다. 트리거가 먼저 잡으면 가입의 01은 아직 커밋 전이라 0건을 갱신하고, 잠금이 풀린 뒤 가입이 래퍼를 재조회해 새 확정 번호로 01.phone을 보정한다. 가입이 먼저 잡으면 옛 번호로 커밋하고, 그 뒤 잠금을 얻은 트리거가 커밋된 01을 NEW.phone으로 갱신한다. 확정 상태만 바뀌는 경우도 뒤 경우와 같다. 어느 순서든 결과가 같고 FK 검사가 잡는 잠금에 기대지 않는다. 교착은 "U를 잡은 뒤 Auth FK 행을 새로 쓰지 않는다"로 막는다. FK 행 쓰기가 번호 변경 Auth 거래를 기다리는 일은 U를 잡기 전에만 생기고 트리거는 Auth 행을 가진 채 U를 기다리므로 순환이 없다(8-8 실측에서 교착 0건, [기록](evidence/2026-12-17-cloud-compare.md) 4.2 P07·P08). 관리자 부여처럼 Auth FK를 새로 쓰는 경로도 같은 규칙을 적용한다. 우리 역할 소유 표는 auth.users FK를 가질 수 없어(R-FK, 8-8 확인) 01·04는 `postgres` 소유 [31 자체 계정 표](04-table-specification.md#s31)를 참조한다([결정 7](auth-constraint-design.md#decision)). 31 행 쓰기도 Auth FK 행 쓰기이므로 같은 규칙대로 U를 잡기 전에 한다. Auth 삭제를 FK가 마지막으로 막는 안전망은 31을 거쳐 유지된다.
+인증 표 31~34는 Spring의 인증 처리가 전용 private 함수(이름은 골격 단계에서 확정)로만 읽고 쓴다. 가입은 01을 삽입한 뒤 같은 U 거래 잠금을 얻고 READ COMMITTED의 새 VOLATILE 문장으로 31·32를 다시 읽는다. 번호 변경도 같은 U 잠금을 먼저 잡으므로 가입과 번호 변경이 겹쳐도 한쪽이 끝난 뒤 다른 쪽이 최신 번호를 읽는다. 01·04는 [31 계정](04-table-specification.md#s31)을 참조한다. 탈퇴·미완료 정리는 01 삭제와 04 해제 뒤 같은 거래에서 31을 지운다.
 
 core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종류별 effective_at ≤ t 중 최신을 구한다. 가입은 service·privacy, 각 신청은 center_share를 필수로 대조한다. 낡은 버전·누락·타 종류면 TERMS_CHANGED다. 각 버전의 공개 웹 문서(약관 공개 사이트 W)에 kind·version·effective_at·term_id(02.id)를 함께 게시한다. id는 저장소의 약관 원본에서 먼저 정하고 그 값으로 W와 02를 함께 만든다. 게시는 W 먼저(W 미확정 배포 → publish_terms → 대조 → W 확정 배포)이며 effective_at은 미래 시각을 허용한다([07 O1](07-api-specification.md#server), [호스팅 결정](terms-site-hosting.md)). 앱은 표시한 원문에서 두 가입 id를 받아 complete_signup(name,birth_date,gender,[service_id,privacy_id],R), 제공 동의 id로 request_join(C,center_share_id,R)을 호출한다. TERMS_CHANGED면 원문부터 다시 보여준다. 공개 DB 조회는 추가하지 않는다. 약관 URL·버전 교체는 새 행으로만 한다.
 
-**Auth가 수행하는 단계**는 각각 별도 네트워크 호출이다. 비밀번호·인증번호는 text, 성공 로그인은 Auth 세션, 발송·변경·로그아웃은 해당 Auth 처리 결과를 받는다. DB 거래로 외부 성공을 취소할 수 없으므로 불명확하면 세션과 가입 상태부터 다시 읽는다. 아래 local 종료는 모두 8절에서 해당 흐름으로 얻은 S의 서버 종료를 확인한 뒤 화면을 전환한다.
+**인증 단계**는 Spring의 자체 인증 엔드포인트가 각각 별도 HTTP 호출로 수행한다([07 3절](07-api-specification.md#auth)). 비밀번호·인증번호는 text, 성공 로그인은 접근 토큰·갱신 토큰과 세션 S를 받는다. 인증 표 변경과 같은 거래에서 확정되므로 응답이 불명확하면 세션과 가입 상태부터 다시 읽는다. 아래 세션 종료는 모두 8절의 로그아웃 한 거래를 쓴다.
 
-1. 가입은 앱에서 동의·프로필·나이·비밀번호(8자 이상, 대소문자·숫자·특수문자)를 확인해 임시 보유한다. is_registered가 true면 발송 없이 로그인으로 보낸다. false면 signInWithOtp(phone) → verifyOtp(phone,token,type=sms) → signup_status 순이다. 이미 완료됐으면 비밀번호를 바꾸지 않고 기가입 안내 후 local 범위로 해당 세션만 종료해 로그인 화면으로 보낸다. 관리자 전용 거절도 비밀번호 변경 없이 해당 세션만 종료하고 회원 로그인을 중단한다. 미완료만 updateUser(password) 후 complete_signup을 부른다. 재가입 단계의 same_password만 성공 취급한다. 중단 시 미완료 계정은 약관부터 다시 진행한다.
-2. 같은 번호 재발송은 60초 간격, 6자리 오류는 Auth가 구분하지 못하면 앱 타이머로 오입력과 만료를 안내한다. 로그인은 signInWithPassword(phone,password) 후 상태 확인, 재시작 시 세션 복구·검증이다. 비밀번호 로그인 후 미완료면 해당 S만 local 종료 후 가입 첫 화면에서 입력·SMS 인증을 다시 한다. 관리자 전용은 1번처럼 중단한다. 심사 계정은 사전 가입한 별도 계정을 쓴다.
-3. 번호 변경은 현재 비밀번호로 다시 로그인하고 기존 번호 점유를 확인한 뒤 updateUser(phone) → verifyOtp(phone,token,type=phone_change) 순이다. phone_change 확인이 HTTP 500 `unexpected_failure`로 끝나면(번호 동기화 트리거의 잠금 대기 2초 초과 등) 번호는 바뀌지 않았으므로 재시도를 안내한다. 등록 번호는 발송 전에 막고 미완료 점유는 정리 후 재시도한다. 앱의 비밀번호 재확인을 Auth가 강제하는지와 구별한다. 비밀번호 재로그인과 phone_change 인증 각각에서 같은 U의 검증된 [session_id](https://supabase.com/docs/guides/auth/sessions)를 직전 값과 비교한다. 실제로 S1 → S2 → S3로 바뀌면 재로그인 직후 S1을 R1로, 인증 직후 S2를 별도 R2로 8절에 따라 종료한다. 각 종료를 확인한 뒤 다음 단계로 진행하고 마지막 유효 세션에만 기기를 등록한다. 탈퇴 전 비밀번호 재로그인(SET-17)에도 같은 전환 절차를 적용한다. 비밀번호 변경 화면은 P1이다. 로그아웃은 8절을 따른다.
-4. 비밀번호 찾기는 is_registered(phone)가 false면 SMS를 보내지 않는다. true면 signInWithOtp(phone, shouldCreateUser=false)를 호출한다. 발송 도중 계정이 사라져 미가입 오류가 나면 최초 false와 같이 처리한다. 두 경우 모두 재설정을 멈추고 “가입된 계정이 없어요”라고 안내해 회원가입으로 보낸다. 이때 종료할 새 세션은 없다.
-5. 발송 성공 후 verifyOtp로 얻은 S에서 signup_status가 false면 같은 안내 후 이번 S만 local 종료하고 회원가입으로 보낸다. 관리자 전용은 ACCESS_DENIED로 이번 S만 종료하고 가입·재설정을 모두 막는다. 통신 장애나 인증 실패를 미가입으로 해석하지 않는다. true일 때만 updateUser(password)를 호출한다. 같은 값이면 “예전과 다른 비밀번호를 입력해 주세요”라고 안내해 다시 입력받고, 성공하면 이 폰의 로그인은 유지한다.
+1. 가입은 앱에서 동의·프로필·나이·비밀번호(8자 이상, 대소문자·숫자·특수문자)를 확인해 임시 보유한다. is_registered가 true면 발송 없이 로그인으로 보낸다. false면 인증번호 발송(A1) → 인증번호 확인·세션 발급(A2) → signup_status 순이다. 확인 성공 때 번호의 31 계정이 없으면 만든다(제안안). 이미 완료됐으면 비밀번호를 바꾸지 않고 기가입 안내 후 해당 세션만 종료해 로그인 화면으로 보낸다. 관리자 전용 거절도 해당 세션만 종료하고 회원 로그인을 중단한다. 미완료만 비밀번호 설정(A4) 후 complete_signup을 부른다. 중단 시 미완료 계정은 약관부터 다시 진행한다.
+2. 같은 번호 재발송은 60초 간격, 인증번호 유효 시간은 180초다. 시도 횟수 초과·만료·오입력은 서버가 구분한 오류 코드로 안내한다. 로그인은 비밀번호 로그인(A3) 후 상태 확인, 재시작 시 갱신 토큰으로 세션 복구·검증(A5)이다. 비밀번호 로그인 후 미완료면 해당 S만 종료 후 가입 첫 화면에서 입력·인증번호 확인을 다시 한다. 관리자 전용은 1번처럼 중단한다. 심사 계정은 사전 가입한 별도 계정을 쓴다.
+3. 번호 변경은 같은 세션에서 현재 비밀번호를 다시 확인하고(32.password_verified_at, 제안안) 기존 번호 점유를 확인한 뒤 새 번호로 인증번호 발송 → 확인과 change_phone(A6)을 한 거래로 처리한다. 등록 번호는 발송 전에 막고 미완료 점유는 정리 후 재시도한다. 재확인을 같은 세션의 시각 기록으로 하면 세션이 바뀌지 않으므로 전환 전의 S1 → S2 종료 절차가 필요 없다. 탈퇴 전 비밀번호 재확인(SET-17)도 같다. 비밀번호 변경 화면은 P1이다. 로그아웃은 8절을 따른다.
+4. 비밀번호 찾기는 is_registered(phone)가 false면 인증번호를 보내지 않는다. true면 가입 목적이 아닌 인증번호를 보낸다(계정이 없으면 만들지 않음). 발송 도중 계정이 사라져 미가입 오류가 나면 최초 false와 같이 처리한다. 두 경우 모두 재설정을 멈추고 “가입된 계정이 없어요”라고 안내해 회원가입으로 보낸다. 이때 종료할 새 세션은 없다.
+5. 확인 성공으로 얻은 S에서 signup_status가 false면 같은 안내 후 이번 S만 종료하고 회원가입으로 보낸다. 관리자 전용은 ACCESS_DENIED로 이번 S만 종료하고 가입·재설정을 모두 막는다. 통신 장애나 인증 실패를 미가입으로 해석하지 않는다. true일 때만 비밀번호 설정(A4)을 호출한다. 같은 값이면 “예전과 다른 비밀번호를 입력해 주세요”라고 안내해 다시 입력받고, 성공하면 이 폰의 로그인은 유지한다. 다른 기기의 세션을 함께 끝낼지는 골격 단계에서 확정한다.
 
 ### 제한된 운영 작업
 
@@ -120,7 +109,7 @@ core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종�
 |---|---|
 | publish_terms(id:uuid,kind,version,document_url,effective_at,is_required) → id | 02 추가. 필수 종류의 새 v2는 가능하고 같은 종류·버전 또는 적용 시각 중복은 거절한다. 세 종류 모두 is_required=true만 허용한다. false·NULL은 INVALID_INPUT이다. 입력은 W의 manifest에서 게시 스크립트가 만들고 호출 전에 미리보기를 manifest와 대조한다. W에 미확정 항목을 배포·대조한 뒤 호출하고, 성공하면 W에서 확정한다([07 O1](07-api-specification.md#server)). effective_at은 미래 시각을 허용하며 시행 여유와 그 예외는 게시 스크립트가 판정한다. |
 | provision_center(C,name,address,phone,opening_hours,description,설정) → C, edit_center(C,같은 기본 정보) → C | 05와 11을 동시 생성한다. 수정은 기존 05 기본 정보만 갱신한다. 같은 이름의 다른 C는 가능하고 공백 이름·없는 수정 대상은 거절한다. |
-| grant_admin(C,U,id:uuid) → A, revoke_admin(C,A) → A | 부여는 관리 표시 미러 확인 → 04 삽입 → U 잠금 → 관리 표시 미러·01·27 재검사 → 05 잠금 → 04 중복 검사, 회수는 U 잠금 → 05 잠금 → 04 검사([관리 표시 미러](auth-constraint-design.md#auth-read)). 부여는 새 행과 granted_at, 회수는 revoked_at을 쓴다. 재부여는 새 A, 같은 C·U의 중복 유효 부여는 거절한다. 계정 파기 전 회수하고 auth_user_id를 비운다. |
+| grant_admin(C,U,id:uuid) → A, revoke_admin(C,A) → A | 부여는 U 잠금 → 31.kind=admin·01 부재 재검사 → 05 잠금 → 04 중복 검사 → 04 삽입, 회수는 U 잠금 → 05 잠금 → 04 검사다. 전환 전의 관리 표시 미러 확인은 31의 계정 종류 확인으로 바뀌었다. 부여는 새 행과 granted_at, 회수는 revoked_at을 쓴다. 재부여는 새 A, 같은 C·U의 중복 유효 부여는 거절한다. 계정 파기 전 회수하고 auth_user_id를 비운다. 관리자 계정 생성과 비밀번호 초기화(U17)는 앱 관리자 API 또는 운영 CLI가 31에 직접 하며 경로는 골격 단계에서 확정한다. |
 | release_version(platform,minimum_build,latest_build,store_url) → platform:s | 28 플랫폼별 생성·증가 검증 후 갱신한다. ios/android만, 0 ≤ 최소 ≤ 최신이다. 최신 역행은 거절한다. |
 
 <a id="read"></a>
@@ -174,16 +163,16 @@ core.erase_join(C,J,N,expected_status:s) → 삭제 수 i는 06 조건부 삭제
 
 - 등록 disconnect_center(C) → OK, 관리자 admin_disconnect(M) → M은 active에 한한다. core.disconnect(M,reason:s) → 취소·유지 목록은 01의 네 프로필 값(번호 포함)을 09(C,M,captured_at,reason=disconnect,snapshot_no=기존 최대+1)에 복사한 뒤 08을 disconnected로 바꾼다. N 유지, sort_order=NULL, disconnected_at 기록이다. 중복 종료는 STATE_CHANGED다.
 - t가 취소 마감 전인 17 확정·대기를 6절의 일괄 정리로 보낸다. 마감 후 확정은 유지하고 마감 대기는 deadline으로 종료하되 사전 정리부터 본인 21·24를 만들지 않는다. 취소 한도 0도 복구하고 한도는 쓰지 않는다. 14 기간·16 홀딩은 계속 흐른다. 본인 건별 알림을 억제하고 관리자 해제만 취소·복구와 유지 예약을 구분한 disconnected 한 건을 남긴다. 다른 승격자는 일반 규칙이다. 해제 중 지난 remind_at은 재승인 뒤에도 소급하지 않는다. 해제 뒤 관리자는 남은 예약 취소·출석, 기존 권 변경·회수가 가능하다.
-- 탈퇴 전 앱은 비밀번호로 다시 로그인한다. 같은 U에서 S1 → S2로 바뀌면 8절에 따라 S1 종료를 확인한 뒤 유효한 S2로만 접수한다. S가 유지되면 재인증한 그 S로 접수한다. 접수에는 종료와 별개의 R을 쓴다. 접수 전 중단·접수 롤백·REAUTH_REQUIRED 거절로 이미 커밋한 S1 종료가 취소되지 않는다.
-- 회원 request_withdrawal() → Q는 해당 세션의 amr과 최근성 검사 후 26에 근거 시각을 보관한다. Edge가 JWT 검사 및 계정·세션·본인 Q 확인 후 서버 전용 execute_withdrawal(Q) → PENDING 또는 OK를 부른다. 접수 커밋 후 앱 중단 시 pg_cron이 서버 인증으로 Edge를 호출한다. 두 경로 모두 원래 S·U·N과 t 당시 재인증 근거를 재검사한다. 본인 확인 전 Q 부재·타인·다른 종류는 같은 ACCESS_DENIED다. 근거 부족은 REAUTH_REQUIRED로 정리를 실행하지 않는다.
-- 전체 선두가 되면 U와 N을 잠그고 06·08·04 관련 모든 C를 정렬해 잠근다. active만 withdrawal 사본을 추가하고 같은 마감 규칙으로 정리한다. 이미 끊긴 M에는 새 사본을 만들지 않는다. 모두 08.withdrawn, withdrawn_at 기록, member_id·sort_order NULL로 바꾸고 기존 해제 시각은 유지한다. 06.pending은 erase_join을 적용하고 다른 신청은 01 삭제 시 member_id만 SET NULL이다.
-- N 및 관련 A의 25를 지우고 필요한 04 회수·계정 FK 해제, 01 삭제와 21~24 연쇄 삭제, 27(U,requested_at,reason=withdrawal,attempts=0,next_retry_at=현재)을 함께 커밋한다. 03·보존 07의 subject_id는 사본이다. 이 커밋부터 다른 폰을 포함한 U의 모든 세션을 차단한다. 후속 Q는 무권한으로 폐기한다. 예를 들어 Auth 삭제가 실패해도 기존 권한·복구를 되살리지 않고 9절에서 해당 U만 재시도한다.
+- 탈퇴 전 앱은 같은 세션에서 비밀번호를 다시 확인한다(32.password_verified_at). 탈퇴 호출에는 재확인과 별개의 R을 쓴다.
+- 회원 request_withdrawal() → OK는 한 거래다(동시성 단순화 결정 5). 진입점이 세션과 32의 최근 비밀번호 확인(5분 이내)을 검사하고 26에 근거 시각을 보관한 뒤 같은 거래에서 아래 정리를 실행한다. 근거 부족은 REAUTH_REQUIRED로 정리를 실행하지 않는다. 전환 전의 Edge 실행, pg_cron 이어받기, 서명 복구(withdraw-recovery, Vault 키)는 없어졌다. 응답이 끊겨 같은 요청을 다시 보내면 세션이 이미 없으므로 SESSION_INVALID로 거절되고, 앱은 [07 3절](07-api-specification.md#auth)의 확인 절차로 완료를 판정한다.
+- U와 N을 잠그고 06·08·04 관련 모든 C를 정렬해 잠근다. active만 withdrawal 사본을 추가하고 같은 마감 규칙으로 정리한다. 이미 끊긴 M에는 새 사본을 만들지 않는다. 모두 08.withdrawn, withdrawn_at 기록, member_id·sort_order NULL로 바꾸고 기존 해제 시각은 유지한다. 06.pending은 erase_join을 적용하고 다른 신청은 01 삭제 시 member_id만 SET NULL이다.
+- N 및 관련 A의 25를 지우고 필요한 04 회수·계정 FK 해제, 01 삭제와 21~24 연쇄 삭제, 31 삭제와 32·33 연쇄 삭제를 함께 커밋한다. 03·보존 07의 subject_id는 사본이다. 이 커밋부터 다른 폰을 포함한 U의 모든 세션이 사라지고 같은 번호의 새 가입이 가능하다.
 
 <a id="booking"></a>
 
 ## 6. 수업과 예약 (CLS·BKG·MY)
 
-아래 변경은 모두 2절 접수·실행 대상이다. 각 호출은 해당 C 잠금 아래 재판정한다. 13의 네 시각은 opens_at, booking_closes_at, cancel_closes_at, remind_at이다.
+아래 변경은 모두 2절 한 거래 실행 대상이다. 각 호출은 해당 C 잠금 아래 재판정한다. 13의 네 시각은 opens_at, booking_closes_at, cancel_closes_at, remind_at이다.
 
 ### 관리자 회차 관리
 
@@ -212,7 +201,7 @@ core.check_booking(M,L,P,mode:s,exclude_booking_id:uuid?) → 가능 여부와 �
 | 등록 join_waitlist(L,P) → B | 신규 waiting, waited_at=t, wait_no=해당 L의 종료 이력 포함 최대+1(첫 번호 1). 차감·알림 없음. 빈자리가 생겨도 자동으로 신규 예약으로 바꾸지 않는다. |
 | 등록 cancel_wait(B) → B | 본인 유효 waiting만 cancelled/member_cancel로 바꾼다. 차감·복구·알림 없음. 이미 승격됐다면 STATE_CHANGED로 확정 상태를 재조회한다. |
 | 등록 cancel_booking(B) → B | 본인 confirmed, t < cancel_closes_at, cancels_left가 NULL 또는 양수여야 한다. 아니면 각각 STATE_CHANGED, CANCEL_CLOSED, CANCEL_LIMIT_EXCEEDED다. cancelled/member_cancel로 바꾸고 7절 복구·한도 사용 → booking_cancelled → 승격한다. |
-| 관리자 admin_book(M,L,P) → B | get_class_roster(C,L)와 get_center_member(C,M)에서 P를 골라 admin_book(C,M,L,P,R)을 접수한다. 유효 대기가 있으면 B와 대기 쌍을 보존하고 선택 P로 교체 가능하다. 없으면 새 B다. confirmed/admin, confirmed_at=t·차감·booked를 기록한다. 12/12에서 13/12 가능, 겹침은 거절한다. |
+| 관리자 admin_book(M,L,P) → B | get_class_roster(C,L)와 get_center_member(C,M)에서 P를 골라 admin_book(C,M,L,P,R)을 호출한다. 유효 대기가 있으면 B와 대기 쌍을 보존하고 선택 P로 교체 가능하다. 없으면 새 B다. confirmed/admin, confirmed_at=t·차감·booked를 기록한다. 12/12에서 13/12 가능, 겹침은 거절한다. |
 | 관리자 admin_cancel_booking(B,note?) → B | confirmed만 cancelled/admin_cancel로 바꾼다. 마감·종료 후에도 한도 차감 없이 복구·알림·가능한 승격을 한다. 종료된 수업은 공백 아닌 사유가 필수다. 만료·회수권은 복구해도 즉시 사용 불가임을 알린다. |
 | 관리자 admin_cancel_wait(B) → B | 유효 waiting만 cancelled/admin_cancel과 wait_ended다. 확정 뒤 요청이면 STATE_CHANGED다. |
 | 관리자 set_attendance(B,attendance) → B | t ≥ starts_at인 confirmed에 present/absent와 checked_at·checked_by=A를 쓴다. 정정도 이전값을 남기며 차감은 없다. 시작 전·취소 건은 STATE_CHANGED다. |
@@ -225,7 +214,7 @@ core.close_bookings(booking_ids:uuid[],reason:s,suppress_member_id:uuid?) → �
 
 1. 2절 사전 정리부터 suppress_member_id와 같은 N의 연결 종료 관련 개별 21·24를 생략한다. 마감된 대기를 먼저 expired/deadline으로 정리한다. 폐강은 회차를 닫고, 연결 종료는 대상 M을 비활성화하고, 권 변경은 최종 자격을 먼저 정한다. 대상 전체를 정한 뒤 대상 waiting을 모두 종료한다. 회원·관리자 직접 취소만 cancelled, 자동 종료는 expired다. reason은 member_cancel, admin_cancel, class_cancel, disconnect, withdrawal, revoke, shorten, hold_cancel, deadline, ineligible 중 실제 원인이다.
 2. 대상 confirmed를 모두 cancelled로 바꾸고 원래 P에 복구한다. 변경마다 18과 필요한 19·21·24를 같은 거래로 쓴다. 폐강은 중복 개별 알림을 대체하고 연결 종료 당사자는 건별 알림·발송을 생략한다. 대기를 먼저 빼야 취소 대상이 다시 승격되지 않는다.
-3. 자리가 난 서로 다른 회차를 **(starts_at,id) 오름차순**으로 한 번씩 호출한다. 별개 요청은 2절의 접수 순서다. 대기 신청 시각으로 여러 회차를 섞지 않는다. 예를 들어 잔여 1회로 19시부터 대기했어도 동시에 두 자리가 나면 18시부터 검사한다.
+3. 자리가 난 서로 다른 회차를 **(starts_at,id) 오름차순**으로 한 번씩 호출한다. 별개 요청은 먼저 센터 잠금을 얻은 순서다. 대기 신청 시각으로 여러 회차를 섞지 않는다. 예를 들어 잔여 1회로 19시부터 대기했어도 동시에 두 자리가 나면 18시부터 검사한다.
 4. core.promote_waitlist(L) → 승격·탈락 B[]는 원인 X.t를 상속한다. 폐강, t ≥ cancel_closes_at, 확정 ≥ 정원이면 즉시 끝낸다. 예약 마감 후라도 취소 마감 전이면 가능하다. wait_no가 작은 유효 대기부터 자기 B를 제외하고 현재 등록·선택 권·충돌을 재검사한다. 업무 자격 탈락은 expired/ineligible과 wait_ended 후 다음 사람으로 간다. 검사 자체 실패는 전체 롤백이다.
 5. 적격은 같은 B의 confirmed_via=automatic, confirmed_at=승격 원인 작업의 t·status 변경, 차감·사건·promoted를 확정한다. 매번 인원·잔여를 다시 읽고 자리가 차면 뒤 대기를 유지한다. 13/12 → 12/12에서는 0명, 11/12에서는 최대 1명이다. 18시 앞 순번이 자리를 채우면 뒤 회원의 18시 대기는 그대로이고 19시에서 마지막 1회를 쓸 수 있다.
 
@@ -233,7 +222,7 @@ core.close_bookings(booking_ids:uuid[],reason:s,suppress_member_id:uuid?) → �
 
 ## 7. 수강권과 홀딩 (PASS)
 
-모든 변경은 C별 접수·실행을 거친다. 14의 starts_on·15 허용 종류·취소 및 홀딩 한도는 발급 뒤 바꾸지 않는다. 변경하려면 회수 후 새 권을 발급한다. 회수권은 회원 사용·홀딩 변경·대리 예약을 차단한다. 과거 취소 복구나 이력 정정으로 revoked_at을 비우지 않는다. 6절을 포함해 횟수 차감과 복구는 count에만 적용한다.
+모든 변경은 C별 실행 통로를 거친다. 14의 starts_on·15 허용 종류·취소 및 홀딩 한도는 발급 뒤 바꾸지 않는다. 변경하려면 회수 후 새 권을 발급한다. 회수권은 회원 사용·홀딩 변경·대리 예약을 차단한다. 과거 취소 복구나 이력 정정으로 revoked_at을 비우지 않는다. 6절을 포함해 횟수 차감과 복구는 count에만 적용한다.
 
 | 주체·입력 → 결과 | 선행 검사와 처리 순서·예 |
 |---|---|
@@ -282,36 +271,31 @@ core.refresh_exhaustion(P) → exhausted_on:d?는 발급·확정·취소·조정
 
 | 주체·입력 → 결과 | 처리·예 |
 |---|---|
-| 관리자 publish_announcement(title,body,is_pinned) → G | 센터 접수·실행으로 20(C,A,제목,본문,고정,published_at) 생성 → 08.active별 announcement 생성이다. 공백 제목·본문은 INVALID_INPUT, 알림 생성 실패는 게시도 롤백한다. 수정·삭제는 P0에 없다. |
+| 관리자 publish_announcement(title,body,is_pinned) → G | 센터 실행 통로로 20(C,A,제목,본문,고정,published_at) 생성 → 08.active별 announcement 생성이다. 공백 제목·본문은 INVALID_INPUT, 알림 생성 실패는 게시도 롤백한다. 수정·삭제는 P0에 없다. |
 | 등록 또는 관리자 list_announcements(C), get_announcement(C,G) | 20을 is_pinned 내림차순, published_at 내림차순, id 순으로 읽어 G·제목·고정·게시일을 반환한다. 상세는 본문을 더한다. 타 센터 G는 ACCESS_DENIED다. |
 | 회원 list_notifications(C?) | 21 본인의 표시 범위에서 created_at 최신순으로 F·C·종류·제목·본문·시각·read_at·이동 정보를 반환한다. C가 없으면 전역 예외만 준다. 관리자는 접근할 수 없다. |
 | 회원 mark_read(C?,F) → F, mark_all_read(C?) → OK | 동일 범위의 read_at IS NULL만 현재 시각으로 바꾼다. 이미 읽은 시각은 유지한다. 단건 범위 밖은 ACCESS_DENIED다. 모두 읽음은 다른 센터 일반 건을 보존한다. |
 | 회원 set_push_preferences(push_enabled?,items:jsonb?) → OK | 적어도 한 변경이 필요하다. 01 전체 값과 22의 (N,kind)별 enabled를 삽입·갱신한다. items는 12종 중 서로 다른 kind:s와 enabled:b의 배열이다. 모르는 종류는 전체 거절한다. 전체 OFF여도 21은 생성한다. |
 | 회원 register_device(token,platform,reset:b) → V | 공백 토큰은 거절한다. 요청 키와 본인 01 잠금 후 종료 여부와 25를 재검사한다. 신규 요청만 제출 토큰 단위 거래 잠금(행 부재 포함)을 잡고, 같은 N·S 또는 제출 토큰에 해당하는 23을 id순으로 잠근 뒤 새 문장으로 두 조건과 세션을 재검사한다. 같은 N·S·토큰에 reset=false일 때만 V를 유지하고 platform과 이전과 구별되는 registered_at만 갱신한다. 그 외에는 두 조건의 합집합(0~2행)과 종속 24 전부를 삭제하고 새 V 한 건과 25를 함께 커밋한다. 첫 등록도 이 경로다. 인계는 이전 S 종료를 대신하지 않는다. 같은 R·해시 재시도와 X8은 원 S에 과거 결과만 반환하며 교체를 재실행하지 않는다. 해당 S가 유효한 동안 25를 보존한다. |
-| 회원 remove_device(V?) → OK | 온라인 로그아웃과 세션 교체 시 직전 S의 종료에 쓴다. 01 잠금 후 자기 N·현재 S의 23을 모두 확인한다. V 생략은 미등록일 때만 허용한다. 지정한 V가 이미 없거나 인계됐다면 그 행은 건드리지 않는다. 해당 N·S의 기기와 종속 24 삭제 및 25 성공 기록을 함께 커밋한다. 실패하면 모두 롤백하고 Auth 종료를 미룬다. |
+| 회원 remove_device(V?) → OK | 로그아웃 한 거래 안에서 호출한다. 01 잠금 후 자기 N·현재 S의 23을 모두 확인한다. V 생략은 미등록일 때만 허용한다. 지정한 V가 이미 없거나 인계됐다면 그 행은 건드리지 않는다. 해당 N·S의 기기와 종속 24 삭제, 32의 S 삭제를 함께 커밋한다. 실패하면 모두 롤백하고 세션은 유지된다. |
 
 표시 범위는 생성 후 30일 미만이며 선택한 active C의 일반 알림과 모든 C의 registration·disconnected다. 해제 중 일반 건은 숨기고 재승인하면 아직 유효한 기존 건만 복원한다. 해제 중 발생한 사건과 그때 기준 시각이 지난 수업 알림은 소급 생성하지 않는다. 읽을 때 이동 권한을 다시 확인한다. 예약 관련은 당시 class_date, 권은 수강권 탭, 공지는 G 상세, 승인은 해당 홈으로 이동한다. 거절·해제·접근 불가면 센터를 바꾸지 않는다.
 
 기기 등록은 로그인·앱 시작·복귀·세션 변경 때 갱신한다. 단, 번호 변경과 탈퇴 재로그인 중에는 아래 전환 절차가 끝날 때까지 복귀·자동 등록도 보류한다. 최종 유효 S에만 등록하며 탈퇴가 확정되면 등록하지 않는다. OS 권한 거절은 앱 기능을 막지 않는다. 계정 설정은 여러 폰이 공유하며 푸시만 제어한다.
 
-### 온라인 로그아웃과 중단 복구
+### 로그아웃
 
-1. 오프라인에서는 시작하지 않는다. 앱은 대상 U·S와 V·R, 재시도에 필요한 인증 정보를 기기 보안 저장소에 분리해 보존한다. 삭제 전에 4번의 확인증을 발급받아 함께 저장한다. 종료 중인 S는 재시작해도 업무·표시·기기 재등록에 쓰지 않는다. 회원은 미등록 기기도 remove_device를 호출한다. 3절의 가입 전·관리자 전용 임시 인증에는 회원 기기가 없으므로 바로 3번으로 간다.
-2. 25에 (member,N,remove_device,R), 정규화한 V 또는 NULL의 해시, OK, result_ref=S를 기록한다. S는 서버가 확인한 종료 대상이며 공개 응답에는 싣지 않는다. 같은 R의 과거 결과는 다른 S의 종료 근거가 될 수 없다. 이 동작은 기존 결과 반환 전에도 result_ref와 대상 S를 대조하고 다르면 REQUEST_CONFLICT다. 이 결과는 해당 세션이 남아 있는 동안 보관한다(탈퇴는 27로 차단). 커밋 직후부터 이 S의 기존 JWT와 갱신한 JWT 모두 업무에 사용할 수 없다. 등록도 01 잠금 뒤 이를 재검사한다. 삭제 응답이 유실되면 Edge의 종료 전용 경로가 검증한 U·S와 원래 R·입력 해시로 같은 성공을 확인한다. 미반영이고 S가 유효하면 같은 요청을 재시도한다. 다른 S의 결과와 충돌하면 새 R로 다시 시작한다.
-3. Edge는 앱 저장소와 분리된 서버에서 대상 JWT를 검증하고 그 토큰으로만 [Auth의 POST /logout?scope=local](https://github.com/supabase/auth/blob/master/openapi.yaml)을 호출한다. [local 범위](https://supabase.com/docs/guides/auth/signout)는 해당 세션만 종료한다. 종료 전용 경로는 업무 차단 중에도 자신의 삭제 결과 확인과 종료·확인만 허용한다. 다른 U·S를 본문으로 지정하거나 현재 폰의 새 로그인 토큰으로 대체할 수 없다.
-4. 성공·실패·응답 유실 모두 주 DB에서 [auth.sessions](https://supabase.com/docs/guides/auth/sessions)를 반영한 세션 미러의 대상 S 부재를 확인해야 완료다. 행이 남고 U가 같으면 같은 S로만 종료를 재시도한다. 단절·조회 실패·소유 불일치는 미완료로 두고 재연결 또는 원인 확인 후 다시 검사한다. 만료 시 같은 S로만 갱신한다. 갱신 불가에 대비해 Edge는 최초 유효 인증 때 U·S에 묶인 서명된 확인증을 먼저 발급한다. 확인증은 해당 S의 소멸 여부 조회만 허용한다. S가 남고 인증 복구도 불가능하면 완료 처리 없이 운영 복구로 넘긴다. 부재 확인 뒤에만 그 S의 로컬 인증·캐시를 지운다. 다른 폰과 새 로그인은 유지한다.
+1. 오프라인에서는 시작하지 않는다. 회원은 미등록 기기도 로그아웃(E1~E4 대체 엔드포인트)을 호출한다. 3절의 가입 전·관리자 전용 임시 인증에는 회원 기기가 없으므로 세션 삭제만 한다.
+2. 서버는 한 거래에서 remove_device와 32의 S 삭제를 처리한다. 33의 갱신 토큰은 연쇄로 사라진다. 커밋 직후부터 이 S의 접근 토큰은 매 요청 세션 검사에서 거절되고 갱신도 불가하다(결정 D9). 전환 전의 25 종료 기록(result_ref=S), 외부 Auth 로그아웃, 세션 미러 부재 확인, 서명 확인증은 필요 없다.
+3. 응답이 유실되면 같은 로그아웃을 다시 보낸다. 세션이 이미 없으면 SESSION_INVALID이고, 이 응답은 로그아웃 완료로 본다(제안안, 골격 단계에서 확정). 그 뒤에만 그 S의 로컬 인증·캐시를 지운다. 다른 폰과 새 로그인은 유지한다.
 
-**번호 변경과 탈퇴 재로그인 중 세션 전환**. 비밀번호 재로그인과 번호 변경의 phone_change 인증을 호출할 때마다 직전 U·S와 인증 정보, V를 보안 저장소에 분리해 둔다. 같은 U에서 검증된 S가 유지되면 토큰이 달라져도 remove_device와 local 종료를 모두 생략한다. 인증 실패가 확정되면 직전 유효 S를 유지한다. 예를 들어 S1 종료 후 문자 인증 실패 시 S2에서 재시도하며, 변경을 취소하면 S2가 최종 세션이다.
-
-같은 U에서 실제로 S1 → S2로 바뀌면 새 인증을 따로 보존하고 즉시 S1에만 위 1~4번을 적용한다. 종료마다 독립된 새 R을 쓰고 미등록이면 V=NULL이다. 중단·취소·종료 응답 유실에도 미완료 단계를 보존하고 재시작 시 원래 S·V·R로 먼저 복구한다. S1 부재 확인 전에는 다음 인증·탈퇴 접수·기기 등록·최종 로그아웃으로 넘어가지 않는다. 이미 종료한 S로 돌아가거나 다른 폰의 S를 종료하지 않는다.
-
-인증 응답 유실 시 저장된 인증과 Auth의 세션(번호 변경은 확정 번호도 포함)을 재확인한다. U·S 또는 전환 결과가 불명확하면 임의 종료나 다음 단계 진행 없이 복구하고, 확인할 수 없으면 운영 복구로 넘긴다. 재시도에서 확인된 전환도 매번 같은 절차를 따른다. 예를 들어 탈퇴 접수 거절 후 재인증으로 S2 → S3가 되면 S1 종료용 R1과 별개인 R2로 S2 종료를 확인한 뒤 S3로 다시 접수한다. 번호 변경이나 탈퇴 미확정 상태에서 로그아웃을 선택하면 앞선 종료를 모두 확인한 뒤 최종 S에 새 R로 1~4번을 적용한다.
+**재확인 중 세션**. 비밀번호 재확인과 번호 변경 인증을 같은 세션의 시각 기록으로 하면(제안안, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)) 세션 S가 바뀌지 않는다. 전환 전의 S1 → S2 → S3 종료 순서, 단계별 R 보존, 전환 미확정 복구 절차는 이 안이 확정되면 없어진다. 확정 전까지 회원 앱 문서의 해당 흐름은 [인용 대응표](spring-doc-revision-citations.md)로 추적한다.
 
 ### 업무 거래 안의 생성
 
 core.notify(N,kind,source_id:uuid,registration_result?,class_id?,pass_id?,announcement_id?) → F?는 C 잠금 안에서 원인 행과 실제 수신자를 다시 대조한다. 서버가 원인으로 만든 event_key와 N이 같으면 기존 F만 돌려주고 발송을 새로 만들지 않는다. 21에는 N,C,kind,event_key,title,body와 아래 묶음만 쓴다. 그 외 선택 열은 NULL이다. 일반 건은 08.active와 현재 N, 예약·권의 M까지 맞아야 한다. class_reminder는 현재 08.approved_at ≤ 13.remind_at도 필요하다. 비활성은 생성 0건이다. 등록 결과와 관리자 해제만 예외다.
 
-class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문장에서 B의 17과 수신 조건을 다시 읽는다. reminder_created_at이 있으면 21이 남아 있을 때만 기존 F를 반환하며 삭제됐으면 NULL이다. 둘 다 신규 생성 수는 0이다. 표식이 NULL이면 삽입 직전 실제 시각도 13.starts_at 미만인지 확인한다. 정각 이후는 표식·21·24 신규 0건이다. 적격이면 예약별로 21을 삽입하고 실제 저장된 created_at을 반환받는다. created_at ≥ push_before이면 해당 B의 신규 21·표식·24만 원자적으로 롤백하고 NULL(신규 0건)로 다음 예약을 계속한다. 기존 행과 다른 예약은 유지한다. 미만이면 그 created_at으로 같은 B의 reminder_created_at을 NULL 조건으로 한 번만 갱신한다. 기존 F와 NULL 표식의 불일치, 삽입 충돌, 갱신 수가 1이 아닌 경우는 불변식 오류로 중단한다. 적격 기기의 24 추가까지 같은 실행 거래에서 확정한다. 그 밖의 실패는 표식·21·24 모두 롤백하고 원래 Q로 복구한다. 동시 실행의 후행 Q는 커밋된 표식을 보고 건너뛴다. 표식만으로 18·19를 만들지 않는다. 푸시 OFF·기기 0대도 21 생성 시 표식을 남기고, 발송 실패는 기존 24의 재시도 규칙을 따른다.
+class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문장에서 B의 17과 수신 조건을 다시 읽는다. reminder_created_at이 있으면 21이 남아 있을 때만 기존 F를 반환하며 삭제됐으면 NULL이다. 둘 다 신규 생성 수는 0이다. 표식이 NULL이면 삽입 직전 실제 시각도 13.starts_at 미만인지 확인한다. 정각 이후는 표식·21·24 신규 0건이다. 적격이면 예약별로 21을 삽입하고 실제 저장된 created_at을 반환받는다. created_at ≥ push_before이면 해당 B의 신규 21·표식·24만 원자적으로 롤백하고 NULL(신규 0건)로 다음 예약을 계속한다. 기존 행과 다른 예약은 유지한다. 미만이면 그 created_at으로 같은 B의 reminder_created_at을 NULL 조건으로 한 번만 갱신한다. 기존 F와 NULL 표식의 불일치, 삽입 충돌, 갱신 수가 1이 아닌 경우는 불변식 오류로 중단한다. 적격 기기의 24 추가까지 같은 실행 거래에서 확정한다. 그 밖의 실패는 표식·21·24 모두 롤백하고 다음 주기에 다시 실행한다. 동시 실행의 후행 작업은 커밋된 표식을 보고 건너뛴다. 표식만으로 18·19를 만들지 않는다. 푸시 OFF·기기 0대도 21 생성 시 표식을 남기고, 발송 실패는 기존 24의 재시도 규칙을 따른다.
 
 | kind | 원인 키 재료와 본문·참조 |
 |---|---|
@@ -326,38 +310,39 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 
 21 신규 생성 직후 01.push_enabled와 22.enabled(누락 true)가 모두 켜진 경우에만 23의 본인 유효 세션 기기별로 24(N,F,V,status=pending,attempts=0,available_at=현재)를 쓴다. (F,V)는 유일하다. 23의 회원·세션 고유 제약으로 한 F에 같은 S의 발송은 최대 한 건이다. 교체와 경합해 부모 FK 충돌로 롤백되면 전체 거래를 재시도한다. 기기 0대도 F는 유지한다. 해제 때 기존 일반 미발송 건은 pending·sending에서 조건부 skipped(기한 NULL)로 정리해 재연결 뒤 지연 발송을 피한다.
 
-### 커밋 후 Edge 발송
+### 커밋 후 발송 작업자
 
-서버 전용이며 각 DB 단계는 짧은 별도 거래다. 업체 대기 동안 업무 잠금을 잡지 않는다. read_push와 resume_push는 X 없이 Edge가 검증한 U·S로 check_actor를 다시 거친다. 외부에는 자동 표시·소리·배지 없는 데이터 신호만 보낸다. 난수 기반 불투명 참조(서버만 해석 가능한 인증 암호문에 24.id·V·S·등록 시각·만료를 결합) 외에 제목·본문·계정·센터·이동 정보는 싣지 않는다. 참조 자체로 조회 권한은 생기지 않는다. class_reminder는 준비 승인 직전·업체 호출 직전·수신 및 복귀 조회·앱 표시 직전마다 실제 시각이 21.push_before 미만이어야 한다. 정각부터 미승인 준비는 수신 불허, 호출은 생략하고 조회 결과와 표시에서 제외한다. 이미 승인한 뒤 기한을 넘기면 보내지 않고 점유 만료 후 재검사한다. 기존 내역은 유지한다.
+서버 전용이며 각 DB 단계는 짧은 별도 거래다. 발송은 Spring의 발송 작업자가 24를 짧은 주기로 훑어 수행한다(전환 전 U2의 pg_cron 5초 + pg_net을 재해석, 주기는 골격 단계에서 확정). 업체(Expo) 대기 동안 업무 잠금을 잡지 않는다. read_push와 resume_push는 X 없이 Spring이 검증한 U·S로 check_actor를 다시 거친다. 외부에는 자동 표시·소리·배지 없는 데이터 신호만 보낸다. 난수 기반 불투명 참조(서버만 해석 가능한 인증 암호문에 24.id·V·S·등록 시각·만료를 결합) 외에 제목·본문·계정·센터·이동 정보는 싣지 않는다. 참조 자체로 조회 권한은 생기지 않는다. class_reminder는 준비 승인 직전·업체 호출 직전·수신 및 복귀 조회·앱 표시 직전마다 실제 시각이 21.push_before 미만이어야 한다. 정각부터 미승인 준비는 수신 불허, 호출은 생략하고 조회 결과와 표시에서 제외한다. 이미 승인한 뒤 기한을 넘기면 보내지 않고 점유 만료 후 재검사한다. 기존 내역은 유지한다.
 
 1. claim_push(outbox_id:uuid,lease_seconds:i) → 시도 번호 i와 기한 z. 24의 도래한 pending 또는 lease_until이 지난 sending만 조건부로 sending으로 바꾸고 attempts를 1 늘려 새 기한과 approved_attempt=NULL을 쓴다. 기한은 서버가 정한 양수다. 이미 점유 중이면 0건이다.
-2. prepare_push(outbox_id:uuid,attempt:i) → 0건, skipped 또는 (token,F,V,S,registered_at:z,lease_until:z,push_before:z?,신호 참조:s). 23 → 24 순으로 잠그고 새 문장에서 24 존재·sending·같은 attempts·approved_attempt IS NULL·현재 시각 < lease_until을 검사한다. 하나라도 틀리면 무변경 0건이다. 유효 점유에 한해 21 수명·push_before·N, 23의 N·S·V·등록 시각과 유효 세션, 01·22 스위치, 08 연결(두 예외 제외)을 직전 재검사한다. 수신 불허일 때만 같은 점유 조건으로 skipped와 기한 NULL을 쓰고, 조건을 잃으면 0건이다. 허용 시 위 조건으로 approved_attempt=attempts를 원자적으로 갱신한 1건만 커밋 후 신호 한 번을 승인한다. 중복 준비는 0건이다. 확정 롤백이면 유효한 같은 점유로 재시도하고 승인 응답 유실이면 업체 호출·같은 점유 재준비 없이 기한 후 재점유한다. Edge는 기한이 지났으면 보내지 않고 새 점유부터 시작한다. 인계가 먼저면 이전 V로 승인할 수 없고 승인 직후 인계돼도 이미 나간 신호로 이전 내용을 표시할 수 없다.
+2. prepare_push(outbox_id:uuid,attempt:i) → 0건, skipped 또는 (token,F,V,S,registered_at:z,lease_until:z,push_before:z?,신호 참조:s). 23 → 24 순으로 잠그고 새 문장에서 24 존재·sending·같은 attempts·approved_attempt IS NULL·현재 시각 < lease_until을 검사한다. 하나라도 틀리면 무변경 0건이다. 유효 점유에 한해 21 수명·push_before·N, 23의 N·S·V·등록 시각과 유효 세션, 01·22 스위치, 08 연결(두 예외 제외)을 직전 재검사한다. 수신 불허일 때만 같은 점유 조건으로 skipped와 기한 NULL을 쓰고, 조건을 잃으면 0건이다. 허용 시 위 조건으로 approved_attempt=attempts를 원자적으로 갱신한 1건만 커밋 후 신호 한 번을 승인한다. 중복 준비는 0건이다. 확정 롤백이면 유효한 같은 점유로 재시도하고 승인 응답 유실이면 업체 호출·같은 점유 재준비 없이 기한 후 재점유한다. 발송 작업자는 기한이 지났으면 보내지 않고 새 점유부터 시작한다. 인계가 먼저면 이전 V로 승인할 수 없고 승인 직후 인계돼도 이미 나간 신호로 이전 내용을 표시할 수 없다.
 3. finish_push(outbox_id:uuid,attempt:i,result:s,error_code:s?,V,S,registered_at:z) → 반영 수 i. prepare가 돌려준 V·S·등록 시각을 그대로 전달한다. 같은 잠금 순서에서 24의 대상 V와 sending·시도 번호=approved_attempt=입력 attempt·미만료 기한이 모두 맞아야 하며 어긋나면 기기 삭제까지 무변경 0건이다. 일치하면 성공 sent, 업체 일시 오류·업체 응답 유실 pending과 지연한 available_at, 최종 실패 failed로 바꾼다. lease_until을 비우고 last_error_code만 정규화한다. 무효 토큰은 V·S·registered_at까지 같은 23만 제거한다. 이전 응답이 새 등록이나 다음 시도를 지우면 안 된다.
 4. 부모 삭제로 24가 사라지면 늦은 결과는 0건이다. 업체 수락(sent)은 신호 발송 결과다. 외부 응답 유실로 중복될 수 있고 이미 보낸 신호의 회수·정확히 한 번 전달은 보장하지 않는다. 푸시 실패로 예약을 되돌리지 않는다.
-5. 신호 수신 시 앱은 현재 세션으로 Edge에 참조와 현재 V를 함께 제시한다. Edge 전용 private.read_push(검증된 U,S,참조:s,V) → 0건 또는 F·title·body·이동 정보·push_before는 필수 입력 V와 참조 V, 현재 23.id와 24.device_id의 일치, 참조의 S·등록 시각과 검증한 S·현 등록의 일치, U의 N과 23·24·21의 N 및 참조 대상 24와 21의 F를 대조하고 2번의 수신 조건을 새로 확인한다. 삭제·skipped·불일치·만료는 모두 0건이다. 업체 응답보다 먼저 수신할 수 있어 sending도 허용한다. 앱은 기기 내 계정·세션 전환, 토큰 교체, V·표시 기록 유실 복구와 표시를 직렬화하고 E6·E7 요청 때의 U·S·V와 토큰이 표시 직전까지 그대로이고 미표시일 때만 F별 한 번 **21과 동일한 제목·본문**으로 OS 알림을 표시한다. 표시 기록이 없거나 등록이 미확정이면 E6·E7과 표시를 막는다. 전환·교체·복구 시작 시 진행 중 응답을 무효화하고 이전 등록의 예약·표시 알림과 캐시를 제거한다. 새 등록 확정 전까지 표시를 재개하지 않는다. 탭하면 접근과 이동 대상을 재검사한다.
-6. [Apple의 백그라운드 알림 제약](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app?language=objc)상 실행이 누락되거나 지연될 수 있다. 신호만으로 NTF-06 전달 성공을 판정하지 않는다. 실행 누락·조회 실패 시 앱 시작·복귀 때 APP-05로 내역을 갱신하고, 기기에 보관한 마지막 토큰·U·S·V와 표시 기록이 그대로면 등록 갱신 전 Edge 전용 private.resume_push(검증된 U,S,V)가 현재 23의 N·S·V와 24의 발송 시도 이력(시도 있음, skipped 제외)을 대조해 5번과 같은 수신 검사를 통과한 F·제목·본문·이동 정보·push_before 목록만 반환한다. 서버만 N 귀속을 검사한다. 앱은 해당 U·S·V별 F 표시 기록과 대조해 미표시 건만 5번처럼 표시한다. 같은 등록과 표시 기록이 유지된 복귀는 E7 확인·표시 후 32로 갱신한다. 이때 reset=false다. 최초 등록·V 또는 기록 부재·토큰이나 계정 또는 세션 변경은 이전 발송 복원과 E7 없이 인증 확정 후 reset=true로 32를 호출한다. 같은 토큰·U·S·V에서 표시 이력만 사라진 경우도 포함한다. 새 V와 빈 표시 기록을 함께 저장한 뒤에만 수신을 재개한다. 정상 갱신 결과로 V가 바뀌어도 새 V에 빈 기록을 만든다. 교체 시 이전 V와 24가 사라지므로 두 번째 이후 복귀에도 새 V에서 이전 F를 얻을 수 없다. 21 내역은 그대로다. 모든 적격 기기에 발송하고 실제 백그라운드·종료 상태에서 동일 본문 전달과 T18을 함께 검증한다. 복귀 시 내역 조회만으로 대체하거나 일반 문구를 대신 표시하지 않는다. 두 요건을 충족하지 못하면 해당 전송 방식의 채택을 보류한다.
+5. 신호 수신 시 앱은 현재 세션으로 서버(E6)에 참조와 현재 V를 함께 제시한다. 서버 전용 private.read_push(검증된 U,S,참조:s,V) → 0건 또는 F·title·body·이동 정보·push_before는 필수 입력 V와 참조 V, 현재 23.id와 24.device_id의 일치, 참조의 S·등록 시각과 검증한 S·현 등록의 일치, U의 N과 23·24·21의 N 및 참조 대상 24와 21의 F를 대조하고 2번의 수신 조건을 새로 확인한다. 삭제·skipped·불일치·만료는 모두 0건이다. 업체 응답보다 먼저 수신할 수 있어 sending도 허용한다. 앱은 기기 내 계정·세션 전환, 토큰 교체, V·표시 기록 유실 복구와 표시를 직렬화하고 E6·E7 요청 때의 U·S·V와 토큰이 표시 직전까지 그대로이고 미표시일 때만 F별 한 번 **21과 동일한 제목·본문**으로 OS 알림을 표시한다. 표시 기록이 없거나 등록이 미확정이면 E6·E7과 표시를 막는다. 전환·교체·복구 시작 시 진행 중 응답을 무효화하고 이전 등록의 예약·표시 알림과 캐시를 제거한다. 새 등록 확정 전까지 표시를 재개하지 않는다. 탭하면 접근과 이동 대상을 재검사한다.
+6. [Apple의 백그라운드 알림 제약](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app?language=objc)상 실행이 누락되거나 지연될 수 있다. 신호만으로 NTF-06 전달 성공을 판정하지 않는다. 실행 누락·조회 실패 시 앱 시작·복귀 때 APP-05로 내역을 갱신하고, 기기에 보관한 마지막 토큰·U·S·V와 표시 기록이 그대로면 등록 갱신 전 서버 전용 private.resume_push(E7)(검증된 U,S,V)가 현재 23의 N·S·V와 24의 발송 시도 이력(시도 있음, skipped 제외)을 대조해 5번과 같은 수신 검사를 통과한 F·제목·본문·이동 정보·push_before 목록만 반환한다. 서버만 N 귀속을 검사한다. 앱은 해당 U·S·V별 F 표시 기록과 대조해 미표시 건만 5번처럼 표시한다. 같은 등록과 표시 기록이 유지된 복귀는 E7 확인·표시 후 32로 갱신한다. 이때 reset=false다. 최초 등록·V 또는 기록 부재·토큰이나 계정 또는 세션 변경은 이전 발송 복원과 E7 없이 인증 확정 후 reset=true로 32를 호출한다. 같은 토큰·U·S·V에서 표시 이력만 사라진 경우도 포함한다. 새 V와 빈 표시 기록을 함께 저장한 뒤에만 수신을 재개한다. 정상 갱신 결과로 V가 바뀌어도 새 V에 빈 기록을 만든다. 교체 시 이전 V와 24가 사라지므로 두 번째 이후 복귀에도 새 V에서 이전 F를 얻을 수 없다. 21 내역은 그대로다. 모든 적격 기기에 발송하고 실제 백그라운드·종료 상태에서 동일 본문 전달과 T18을 함께 검증한다. 복귀 시 내역 조회만으로 대체하거나 일반 문구를 대신 표시하지 않는다. 두 요건을 충족하지 못하면 해당 전송 방식의 채택을 보류한다.
 
 <a id="jobs"></a>
 
 ## 9. 예약 작업과 복구
 
-[Supabase Cron](https://supabase.com/docs/guides/cron)의 pg_cron은 대상 탐색과 재호출을 맡는다. 센터 작업은 발견한 C마다 독립적으로 2절 시스템 접수를 호출한다. 한 거래에 여러 접수를 넣지 않는다. t와 후보를 실행 때 임의로 바꾸지 않고 선행 업무 반영 후 조건을 다시 읽는다. 성공 반환은 처리 수 i, 더 이상 적격이 아니면 0이다. 일시 오류는 같은 Q를 이어받는다. 시스템 외 호출은 ACCESS_DENIED다.
+예약 작업은 Spring의 `@Scheduled` + ShedLock으로 실행한다(결정 D11, 시간대 Asia/Seoul). ShedLock이 작업마다 한 인스턴스만 실행하게 하고, 그래도 겹치거나 재시작되면 아래 조건 재검사로 중복을 막는다. 센터 작업은 발견한 C마다 독립적으로 시스템 진입점 private.call_system_command(operation,C)를 호출한다. 이 함수는 조합 역할 소유이며 accept_system(t,operation,C)(gym_command_accept 소유)로 26 문맥 행을 넣고 같은 run_command로 실행한다(가칭). 한 호출에 한 센터다. t와 후보를 실행 때 임의로 바꾸지 않고 선행 업무 반영 후 조건을 다시 읽는다. 성공 반환은 처리 수 i, 더 이상 적격이 아니면 0이다. 일시 실패는 다음 주기에 다시 실행한다. 시스템 외 호출은 ACCESS_DENIED다. 작업 주기는 골격 단계에서 확정한다.
 
 | 작업·입력 | 선정 → 처리·재실행 예 |
 |---|---|
-| drain_commands() | 26의 선두 후보를 찾아 Q별 별도 실행 거래를 호출한다. 탈퇴는 직접 실행하지 않고 서버 인증 Edge로만 넘긴다. 관찰 대상이 남으면 PENDING으로 두며 장애 건을 건너뛰지 않는다. |
 | expire_waits(C) | 13.cancel_closes_at ≤ t인 17.waiting만 deadline 종료하고 18과 허용된 21·24를 쓴다. 독립 작업은 suppress_member_id=NULL, 해제·탈퇴 사전 정리는 본인 N으로 같은 내부 함수를 호출한다. 두 번째 호출은 0건이다. |
 | remind_classes(C) | 13 미폐강, 17.confirmed, reminder_created_at IS NULL, confirmed_at ≤ remind_at ≤ t < starts_at, 08.active와 해당 M의 최근 approved_at ≤ remind_at를 대조해 8절에서 class_reminder와 예약 표식을 함께 기록한다. 알림 기준 뒤 예약은 제외한다. |
 | remind_passes(C) | 14.revoked_at IS NULL, D=ends_on−5, 08.active를 다시 확인한다. t·D는 유지하고 8절의 생성 직전 실제 한국 날짜 조건도 적용한다. 지난 작업은 중복 키가 삭제됐어도 0건으로 마친다. 소진 포함, 회수·해제 제외다. 같은 종료일은 한 번만 생성한다. |
 | refresh_exhausted_passes(C) | 14.count 잔여 0과 13·17의 마지막 시작을 대조해 7절을 실행한다. 마지막 확정이 아직 미래면 소진일을 적지 않는다. |
-| prune_notifications(), prune_devices() | 센터 큐 밖 정리 거래다. 21.created_at에서 30일 경과 또는 23.session_id 소멸을 후보로 잡고 id 순으로 잠근 후 조건을 재검사한다. 해당 부모만 삭제하고 24는 CASCADE다. 17.reminder_created_at은 지우지 않는다. 재등록은 보존하고 실패한 묶음은 다음 실행에서 다시 찾는다. |
+| prune_notifications(), prune_devices() | 센터 실행 통로 밖 정리 거래다. 21.created_at에서 30일 경과 또는 23.session_id 소멸을 후보로 잡고 id 순으로 잠근 후 조건을 재검사한다. 해당 부모만 삭제하고 24는 CASCADE다. 17.reminder_created_at은 지우지 않는다. 재등록은 보존하고 실패한 묶음은 다음 실행에서 다시 찾는다. |
+| prune_command_results(), prune_auth() | 25에서 30일이 지난 결과(기존 결정 유지, 기기 등록 결과는 세션이 유효한 동안 보존), 32·33의 만료 행, 34의 지난 행을 지운다(보관 기간은 골격 단계에서 확정). |
 
-### Auth 삭제는 UUID로 재시도한다
+전환 전의 drain_commands(26 선두 실행)는 한 거래 실행으로 없어졌다.
 
-1. 서버 select_incomplete(cutoff:z) → 신규 작업 수 i는 운영 기준에서 계산한 경계 이전의 번호 계정을 찾는다. 정리 유예는 인증번호 유효 시간과 가입 완료 허용 시간의 합보다 길어야 한다. confirmation_sent_at과 last_sign_in_at 중 NULL이 아닌 늦은 값을 쓴다. 둘 다 없으면 근거 부족으로 보류한다. U별 거래에서 가입과 같은 계정 잠금 → 27·01 부재 → 번호 전용 계정과 관리자 표시·04 권한 부재, 마지막 활동을 다시 검사한다. 새 로그인·가입이 먼저면 건너뛴다. 27(U,requested_at,attempts=0,next_retry_at=현재,reason=incomplete)을 생성한다. 기존 withdrawal을 교체하지 않는다.
-2. 서버 claim_account_deletion(U) → reason과 attempts:i는 도래한 27을 U 잠금 아래 재확인한다. 01이 있거나 관리자 보호 조건과 충돌하면 중단한다. 미완료는 활동·가입 여부를 삭제 직전에도 다시 본다. 첫 외부 시도 전 활동이 다시 확인되면 미완료 예약을 해제하고 다음 선정 때 재검사한다. 외부 시도 후 결과가 불명확하면 27을 유지하고 이전 삭제 요청이 끝났음을 확인하기 전에는 가입을 열지 않는다. attempts를 늘리고 다음 재시도 시각을 미리 기록해 작업자 중단에도 복구한다. 삭제 확정 상태에서는 가입·권한 부여를 막는다.
-3. 커밋 후 전용 Edge가 [Auth 관리 삭제](https://supabase.com/docs/reference/javascript/auth-admin-deleteuser)를 해당 U에만 호출한다. finish_account_deletion(U,attempt:i,result:s) → 반영 수 i는 같은 시도만 성공·이미 없음이면 27 삭제, 실패면 next_retry_at을 늦춘다. 결과 유실 후에도 같은 U만 확인한다. 동일 번호의 새 계정은 찾지 않는다. 미완료 정리와 외부 로그인 사이 경쟁은 Auth와 DB의 단일 거래로 보장되지 않아 실제 환경에서 차단 방법을 검증한다.
-4. 03·보존 06·07·09·10과 센터 이력은 이 작업에서 파기하지 않는다. 근거·기산일 확정 뒤 공유 부모를 제외하고 자식부터 검토한다. 18·19 이후 17·16·15, 그 뒤 14 순이고 10이 가리키는 사본과 승인 신청, 인계된 현재 M을 함께 지우지 않는다.
+### 가입 미완료 계정 정리
+
+1. 서버 cleanup_incomplete(cutoff:z) → 정리 수 i는 운영 기준에서 계산한 경계 이전의 member 계정을 찾는다. 정리 유예는 인증번호 유효 시간과 가입 완료 허용 시간의 합보다 길어야 한다. 31.last_otp_sent_at과 last_sign_in_at 중 NULL이 아닌 늦은 값을 쓴다. 둘 다 없으면 근거 부족으로 보류한다(이름은 가칭).
+2. U별 거래에서 가입과 같은 계정 잠금 → 01 부재 → 관리자 계정·04 권한 부재, 마지막 활동을 다시 검사한다. 새 로그인·가입이 먼저면 건너뛴다. 통과하면 같은 거래에서 31을 지워 32·33을 함께 없앤다. 전환 전의 27 작업 생성과 외부 Auth 관리 삭제·재시도(select_incomplete, claim_account_deletion, finish_account_deletion)는 필요 없다.
+3. 03·보존 06·07·09·10과 센터 이력은 이 작업에서 파기하지 않는다. 근거·기산일 확정 뒤 공유 부모를 제외하고 자식부터 검토한다. 18·19 이후 17·16·15, 그 뒤 14 순이고 10이 가리키는 사본과 승인 신청, 인계된 현재 M을 함께 지우지 않는다.
 
 <a id="tests"></a>
 
@@ -367,8 +352,8 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 
 | 사례 | 함수·주요 표 | 재현과 기대 결과 |
 |---|---|---|
-| T01 | is_registered, signup_status, complete_signup, search_centers · 01~04,27 | SMS 후 기가입이면 local 종료·로그인, 미완료 비밀번호 로그인은 local 종료·가입 첫 화면, 관리자 전용은 가입 차단과 유효 A 접근을 확인한다. 비밀번호 찾기에서 최초 미가입(발송 0), 발송 중 계정 소멸, 인증 후 false 모두 미가입 안내·가입 이동·암호 변경 0건이다. 앞 둘은 종료 0건, 마지막은 이번 S만 종료한다. 관리자 전용은 가입 이동 없이 거절하고 정상 회원은 같은 암호 재입력 후 변경한다. 가입·생일 정정 모두 만 14세 당일 허용·전날 거절이다. 검색·예약 거절, 완료 중복 호출에도 회원과 필수 동의 한 벌이다. |
-| T02 | approve_join, cancel_join · 06~10 | 두 접수 순서를 교환한다. 취소 선착이면 연결 없음, 승인 선착이면 결정 A와 이력 A 일치, 전이 한 번이다. |
+| T01 | is_registered, signup_status, complete_signup, search_centers · 01~04,31~34 | 인증번호 확인 후 기가입이면 세션 종료·로그인, 미완료 비밀번호 로그인은 세션 종료·가입 첫 화면, 관리자 전용은 가입 차단과 유효 A 접근을 확인한다. 비밀번호 찾기에서 최초 미가입(발송 0), 발송 중 계정 소멸, 인증 후 false 모두 미가입 안내·가입 이동·암호 변경 0건이다. 앞 둘은 종료 0건, 마지막은 이번 S만 종료한다. 관리자 전용은 가입 이동 없이 거절하고 정상 회원은 같은 암호 재입력 후 변경한다. 가입·생일 정정 모두 만 14세 당일 허용·전날 거절이다. 검색·예약 거절, 완료 중복 호출에도 회원과 필수 동의 한 벌이다. 갱신 토큰 재사용 시 세션 전체 폐기, 인증번호 시도 상한·재요청 60초·만료 180초를 함께 확인한다. |
+| T02 | approve_join, cancel_join · 06~10 | 두 요청의 잠금 순서를 교환한다. 취소 선착이면 연결 없음, 승인 선착이면 결정 A와 이력 A 일치, 전이 한 번이다. |
 | T03 | disconnect_center, update_profile, sync_confirmed_phone, approve_join · 01,08~10 | 가입과 확정 번호 UPDATE 양쪽 선착을 재현해 교착 없이 최신 번호가 일치하는지 본다. 개명·번호 변경 뒤 재승인한다. 끊긴 동안 사본만 보이고 같은 M이 현재 정보를 쓴다. |
 | T04 | list_link_candidates, approve_join · 06~10 | 번호 일치 두 후보를 만들고 하나를 선택한다. 승인 J로 같은 C의 관리자만 M을 얻는다. 회원은 후보를 못 보고 선택 M만 당시 N과 연결된다. 사본 교체 후 옛 review는 거절한다. |
 | T05 | check_actor, book_class, admin_book, prepare_push · 01,04,08,14,17~19,24 | 타인 권·타 센터 A·끊긴 S로 읽기와 쓰기를 시도한다. 접근 거절, 잔여·이력·신규 발송 불변이다. |
@@ -383,36 +368,54 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 | T14 | create_hold, change_pass_end, end_hold · 14,16,17,19 | 5일 홀딩·7일 연장·3일째 종료를 재전송한다. 당일까지 제한·2일만 복구·횟수 유지, 당겨진 구간에 예약이 있으면 전부 불변이다. |
 | T15 | revoke_pass, change_pass_end, cancel_hold, end_hold, get_class_options · 14~19 | 예정·진행 홀딩을 각각 정리하고 단축 입력일을 대조한다. 회수 후 세 회원 홀딩 동작 모두 거절, 과거 상세의 이름만 허용한다. |
 | T16 | preview_disconnect, disconnect_center · 08,13,17,19,21 | 한도 0과 마감 전후 예약을 둔다. 마감 전만 복구하고 마감 대기 사전 정리부터 본인 건별 알림은 없다. 관리자 해제는 요약 한 건이다. |
-| T17 | request_withdrawal, execute_withdrawal, finish_account_deletion · 01,08,19,23~27 | 같은 U의 탈퇴 재로그인 S1 → S2 후 S1 종료 확인 전 접수는 0건이다. 접수 전 중단·접수 롤백·REAUTH_REQUIRED 거절을 각각 주입하고 복구 후 S2를 로그아웃한다. T28처럼 구 JWT는 거절하고 다른 폰은 유지한다. 정상 접수 직후 실행 전에 26의 S2와 재인증 시각을 확인한다. 본인 Q도 process_command와 Cron 직접 실행은 거절하고 Edge로만 처리한다. DB 성공 후 외부 실패를 주입한다. 다른 폰까지 권한이 사라지고 수강권 복구는 한 번뿐이며 기존 U의 Auth 삭제만 재시도한다. 대기 중 원 U 가입 완료 차단·공개 이력 비노출, 삭제 성공 또는 이미 부재 확인 직후 같은 번호로 새 U·N 가입, 원 U 재시도로 새 계정 영향 0건. |
+| T17 | request_withdrawal · 01,08,19,23~26,31~33 | 비밀번호 재확인 5분 경과·누락이면 REAUTH_REQUIRED로 효과 0이다. 정상 탈퇴는 한 거래로 권한·계정·세션이 사라지고 다른 폰도 즉시 거절된다. 수강권 복구는 한 번뿐이다. 커밋 직후 응답 유실 뒤 같은 요청 재전송은 SESSION_INVALID이고 추가 효과 0이다. 커밋 직후 같은 번호로 새 U·N 가입이 가능하고 원 계정의 흔적이 새 계정에 영향을 주지 않는다. 잠금 대기 초과를 주입하면 효과 0과 TEMPORARILY_UNAVAILABLE이다. |
 | T18 | register_device, claim_push, prepare_push, read_push, resume_push, finish_push · 21~24 | 계정 교체를 점유 전·prepare 커밋 직후 업체 호출 전·본문 조회 응답 직전에 각각 끼운다. 이전 대기 삭제, 새 계정의 이전 본문 조회·표시 0건, 늦은 무효 응답에도 새 등록 보존, 타 기기는 동일 본문 수신이다. 같은 N의 S1·V1에서 시도한 미표시 F를 남기고 동일 토큰을 S2로 등록한다. V1·종속 24 삭제와 V2 발급 후 늦은 신호와 첫째·둘째 복귀 모두 이전 F의 read_push·resume_push·표시 0건, 내역은 유지한다. 같은 S2에서 표시 기록을 유지한 정상 갱신은 V2를 유지하고 새 미표시 건만 한 번 복구한다. 표시 기록만 지우고 같은 토큰·U·S로 reset=true를 재시도해도 V 교체는 한 번이고 옛 24는 사라진다. 늦은 E6 응답과 두 번째 복귀 E7에서 과거 F 표시 0건이다. 같은 U·S에서 T1/V1로 F 표시 후 T2로 교체한다. 표시 기록 유지·유실 양쪽에서 교체 중과 직후의 늦은 응답·신호 및 반복 E7은 F 재표시 0건이다. T2가 다른 S에 이미 있는 경우도 양쪽 옛 23·24만 삭제한다. 동시 교체를 두 순서로 실행해 마지막 커밋의 V만 남고 선행 R 재시도에도 불변이며 새 F는 해당 S와 무관한 다른 기기에 각각 24 한 건이다. 만료·다음 시도·상태 불일치는 prepare·finish 무변경 0건, 현 점유 중 수신 거절만 skipped다. 백그라운드 중단·종료·복귀와 중복 신호에서도 전달 여부와 F별 표시 수를 각각 기록한다. |
-| T19 | book_class, get_command_result · 17,19,21,25,26 | Cron이 먼저 끝내 26이 없어지면 process_command는 타인 Q와 같은 거절, 원래 인자로 결과 조회 시 같은 B다. 성공 응답 유실 후 HTTP로 같은 R을 전송한다. 같은 B, 차감·알림 각 하나, P 변경은 REQUEST_CONFLICT다. 48의 +2 확정 직후 응답 유실과 A 재부여를 경합시켜 X8 UNKNOWN이면 재전송 0회, 실제 증가는 +2만 확인한다. |
-| T20 | close_bookings, promote_waitlist, drain_commands · 14,17~19,21,24~26 | 승격 도중 예외를 낸다. 첫 효과 전체 롤백·Q 유지, 재실행 후 적용 열의 합과 잔여 일치다. |
-| T21 | accept, execute_command, expire_waits · 13,17,25,26 | 타 센터의 15:59:59~16:00:01 지연과 15:59:59.500 취소·오픈 전 신청을 함께 보낸다. 기록 직전·커밋 직전·키·회원 잠금마다 정지시켜 마감과 후속 요청을 먼저 실행한다. 추월 없이 복구·승격 한 번, 신청은 NOT_OPEN이다. 실행 롤백·인계·재전송도 같고 접수 자체 롤백 때만 해당 승격이 없다. |
+| T19 | book_class, get_command_result · 17,19,21,25 | 성공 응답 유실 후 HTTP로 같은 R을 전송한다. 같은 B, 차감·알림 각 하나, P 변경은 REQUEST_CONFLICT다. X8은 DONE 결과를 돌려준다. 48의 +2 확정 직후 응답 유실과 A 재부여를 경합시켜 X8 UNKNOWN이면 재전송 0회, 실제 증가는 +2만 확인한다. |
+| T20 | close_bookings, promote_waitlist · 14,17~19,21,24~26 | 승격 도중 예외를 낸다. 효과 전체 롤백·26 행 0건, 같은 R 재실행 후 적용 열의 합과 잔여 일치다. |
+| T21 | call_command, run_command, expire_waits · 13,17,25,26 | 마감 경계(경계 사례 ④). 15:59:59 무렵 진입한 취소를 시험용 잠금으로 2초 미만 붙잡아 16시를 넘긴 뒤 풀면 t 기준 허용·복구·승격 한 번이다. 마감 정리가 먼저 잠금을 얻으면 생긴 자리는 승격 없이 빈자리다. 16시 정각·이후 진입은 CANCEL_CLOSED, 오픈 전 신청은 NOT_OPEN이다. 붙잡는 시간이 2초를 넘으면 효과 0과 TEMPORARILY_UNAVAILABLE이다. 모든 경우 26 행 0건, 정원 초과·중복 효과 0이다. |
 | T22 | admin_disconnect, cancel_class, adjust_uses, list_notifications, remind_classes, prune_notifications · 08,13,17,21,24 | 해제 중 폐강과 권 변경은 알림·발송 0건이다. 확정 유지 건의 remind_at에 해제 상태로 작업을 실행하고 시작 전 재승인 후 remind_classes를 반복해도 0건이다. 기준 정각에 이미 승인된 대조군은 한 건이다. 재승인 후 종전 30일 미만 일반 건과 전역 예외만 보인다. 삽입 직전은 시작 전이나 실제 21.created_at이 시작과 같거나 늦으면 해당 B만 신규 21·표식·24 모두 0건이고 다른 적격 B의 한 건은 유지한다. 아래 장기 예약도 대조한다. |
 | T23 | issue_pass, remind_passes, prune_notifications · 08,14,19,21,24,26 | 종료 5일 전 반복한다. 0회 발급 즉시 소진, 활성 미회수 소진권만 한 건이고 해제·회수는 제외한다. 적격 기기 한 대에서 Q1 성공 후 당일 같은 P·종료일로 반복해도 21·24는 각 한 건이다. 별도 Q2는 당일 실행 롤백으로 26에 남긴다. 30일 경과 후 큐 밖 정리로 21·24가 삭제된 뒤 원래 Q2를 복구하면 과거 D가 맞아도 생성·발송 0건으로 Q2가 제거된다. 거래 시작은 당일이고 잠금 대기 후 삽입 직전 한국 자정이 지난 경우도 0건이다. |
-| T24 | cancel_join, execute_withdrawal, erase_join · 06~10,25 | 재신청 취소·탈퇴 각각 해당 pending과 동의·별도 증빙 0건이다. 재전송에도 복원 없고 예전 승인·연결은 유지한다. |
+| T24 | cancel_join, request_withdrawal, erase_join · 06~10,25 | 재신청 취소·탈퇴 각각 해당 pending과 동의·별도 증빙 0건이다. 재전송에도 복원 없고 예전 승인·연결은 유지한다. |
 | T25 | reject_join, request_join, delete_rejected_join · 06,07,21,25 | A 거절 후 프로필 차단, 직접 삭제는 신청·동의 즉시 삭제다. 별도 B 실패 시 A 유지, B 성공 후 취소·거절 카드 삭제 양쪽 모두 A 표시 종료 유지, B 증빙 0건과 독립 알림 유지를 확인한다. |
 | T26 | disconnect_center, promote_waitlist · 13,14,17,19,21 | 19시부터 같은 권으로 양쪽 1순위 대기 후 일괄 해제한다. 18시만 차감, 19시 탈락 알림과 다음 승격이다. 앞사람이 18시를 채우면 본인 18시 대기 유지·19시 확정이다. |
 | T27 | cancel_booking, close_bookings · 13,17,26 | 별개 19시 우선 취소면 19시가 마지막 1회를 쓴다. 동시 시작 일괄은 서로 다른 회원으로 입력 순서를 바꿔도 작은 L부터 검사한다. |
-| T28 | list_classes, list_announcements, remove_device, register_device, check_actor, request_withdrawal · 01,08,13,20,23~26 | 같은 U·S로 RPC와 Spring 결과·범위를 대조한다. 오프라인 시작·삭제 롤백은 종료 호출 0건이다. 삭제 커밋 직후 단절·삭제 응답 유실·Auth 실패·Auth 성공 응답 유실을 각각 주입한다. 커밋 뒤 기존 JWT는 양쪽 조회·변경·재등록·푸시 모두 거절한다. 앱 재시작 후 같은 삭제 결과를 확인하고 S가 남으면 같은 S로만 재시도한다. 확인 불가 시 완료·로컬 삭제 0건, 서버 S 부재 확인 후에만 완료한다. 미등록 기기에서도 반복하고 다른 폰·새 로그인은 접근과 등록을 유지한다. 번호 변경에서 재로그인 S1 → S2 직후 S1(R1), phone_change S2 → S3 직후 미등록 S2(R2, V=NULL)에 위 장애·복구와 구 JWT 거절을 각각 확인한다. S3만 등록하고 최종 로그아웃 후 S1·S2의 구 JWT로 양쪽 조회·변경·재등록·푸시가 계속 거절되며 다른 폰은 계속 유효하다. 각 단계에서 S 유지 시 오종료 0건, 문자 인증 실패·재시도 시 S1 복원 0건, 인증 응답 유실로 전환 미확정 시 등록 0건도 대조한다. 탈퇴 재로그인 S1 → S2에도 위 장애를 주입한다. 접수 전 중단 시 S1(R1) 종료부터 복구하고 T17의 각 실패 뒤 S2를 새 R로 로그아웃한다. S1·S2 구 JWT의 양쪽 조회·변경·재등록·푸시는 모두 거절하고 다른 폰의 접근·등록은 유지한다. 거절 후 재인증으로 S3가 생기면 S2(R2) 종료 확인 전 재접수·최종 로그아웃 0건, 동일 S 유지·재로그인 실패 시 전환에 따른 종료 0건이다. |
+| T28 | list_classes, list_announcements, remove_device, register_device, check_actor · 01,08,13,20,23,32,33 | 같은 U·S로 회원 조회와 기기 등록이 되는지 확인하고 로그아웃한다. 커밋 뒤 같은 접근 토큰은 조회·변경·재등록·푸시 모두 거절되고 갱신 토큰도 거절된다. 로그아웃 롤백(오류 주입) 시 세션과 기기는 유지된다. 응답 유실 뒤 재전송은 세션 부재로 완료 처리한다. 미등록 기기에서도 반복하고 다른 폰·새 로그인은 접근과 등록을 유지한다. 비밀번호 재확인과 번호 변경 뒤에도 S가 유지되고 다른 S가 생기지 않는지 확인한다. |
 | T29 | join_waitlist, promote_waitlist, cancel_booking · 17~19,25 | 승격까지 같은 B, 취소 뒤 재신청은 새 B다. 이전 취소를 재전송해도 새 B와 복구 횟수는 불변이다. |
-| T30 | accept, execute_command, drain_commands · 25,26 | HTTP 조기 도착 후 풀 지연으로 DB 정각 진입이면 마감이다. 진입 후 대기는 t 유지다. 장기 거래·관찰 실패·가상 ID 재사용·재시작·장애 전환·시계 역행별로 지연과 중단을 확인하고 복구 후 확정 접수 누락·중복을 검사한다. |
+| T30 | call_command, run_command · 25,26 | HTTP 조기 도착 후 풀 지연으로 DB 정각 진입이면 마감이다. 진입 후 대기는 t 유지다. 잘못된 UUID·인자는 INVALID_INPUT, 스키마 불일치는 배포 오류로 분리한다. 잠금 대기 초과·교착·DB 재시작 중 요청은 효과 0과 TEMPORARILY_UNAVAILABLE이고 재전송 후 누락·중복이 없다. |
 
-**T22 장기 예약** · 시작 40일 전 오픈, 35일 전 B1 확정, 31일 전 알림으로 설정한다. 적격 기기 한 대에서 21 삽입 직후와 표식 기록 후 24 삽입 중에 각각 실패시키면 모두 0건이고 표식은 NULL이다. 같은 Q 재시도와 별도 Q를 경합시키면 B1의 생성은 한 번, 24도 한 건이다. 업체 일시 실패는 그 24에서 재시도한다. 생성 후 정확히 30일이 지난 시작 하루 전 21·24를 정리하고 다시 실행해도 B1의 표식은 남고 신규 21·24는 0건이다. 별도 사례에서 B1 취소 후 새 B2는 표식이 NULL이고 원래 알림 시각 뒤 확정이면 제외한다. 유효 예약 없이 회차를 수정해 새 알림 시각 전에 B2를 확정한 경우에는 B2만 한 번 생성하고 취소된 B1의 표식은 유지한다.
+**동시성 단순화 시험 N0~N13**(단순화 결정 1~9의 완료 기준). 모든 시험 뒤에 공통 불변식 N0을 확인한다. N0-a 커밋된 26 행 0건, N0-b 정원 초과 0, N0-c 원장 합과 잔여 일치, N0-d 같은 요청 키의 중복 효과 0, N0-e 알림 수가 확정 사건 수와 일치.
+
+| 시험 | 재현과 기대 결과 |
+|---|---|
+| N1 | 같은 수업 마지막 자리에 20명이 동시에 예약한다. 정원만큼만 확정, 나머지는 대기 또는 CLASS_FULL, 잠금 대기 초과는 효과 0 |
+| N2 | 같은 R의 동시 재전송 두 건. 한 건만 효과, 다른 건은 같은 결과 |
+| N3 | 같은 수강권 마지막 1회를 두 수업에 동시에 쓴다. 차감 한 번 |
+| N4 | 취소와 승격의 연쇄. 취소 한 번에 승격 한 번, 횟수 복구 한 번 |
+| N5 | 마감 경계. T21과 같은 입력으로 판정 시각 기준 결과 |
+| N6 | 잠금 대기 초과 주입. 효과 0, TEMPORARILY_UNAVAILABLE, 같은 R 재시도 성공 |
+| N7 | 문장 시간 초과 주입. 효과 0, X8 확인 뒤 같은 R 재전송 성공 |
+| N8 | 탈퇴와 예약의 경합. 탈퇴가 먼저면 예약은 SESSION_INVALID, 예약이 먼저면 탈퇴가 그 예약까지 정리 |
+| N9 | 승인·해제와 예약의 경합. 회원 → 센터 잠금 순서로 교착 0 |
+| N10 | 서로 다른 두 센터의 동시 부하. 서로 기다리지 않음 |
+| N11 | 요청 중 DB 재시작. 커밋 전 건은 효과 0, 재전송 후 누락·중복 0 |
+| N12 | 시스템 작업(expire_waits, refresh_exhausted_passes)과 회원 요청의 경합, 두 인스턴스의 동시 실행. 중복 처리 0 |
+| N13 | 권한 탐침. Spring 접속 역할·조합 역할로 업무 표 직접 읽기·쓰기, run_command 직접 호출, handoff 위조가 모두 거절 |
+
+**T22 장기 예약** · 시작 40일 전 오픈, 35일 전 B1 확정, 31일 전 알림으로 설정한다. 적격 기기 한 대에서 21 삽입 직후와 표식 기록 후 24 삽입 중에 각각 실패시키면 모두 0건이고 표식은 NULL이다. 같은 작업의 재실행과 두 인스턴스 동시 실행을 경합시키면 B1의 생성은 한 번, 24도 한 건이다. 업체 일시 실패는 그 24에서 재시도한다. 생성 후 정확히 30일이 지난 시작 하루 전 21·24를 정리하고 다시 실행해도 B1의 표식은 남고 신규 21·24는 0건이다. 별도 사례에서 B1 취소 후 새 B2는 표식이 NULL이고 원래 알림 시각 뒤 확정이면 제외한다. 유효 예약 없이 회차를 수정해 새 알림 시각 전에 B2를 확정한 경우에는 B2만 한 번 생성하고 취소된 B1의 표식은 유지한다.
 
 ### 04 테이블에서 담당 함수 찾기
 
 | 테이블 | 생성·변경 또는 대조에 쓰는 주요 함수와 조회 |
 |---|---|
-| 01 members | complete_signup, update_profile, sync_confirmed_phone |
+| 01 members | complete_signup, update_profile, change_phone |
 | 02 terms | publish_terms, check_terms |
 | 03 term_acceptances | complete_signup |
 | 04 center_admins | grant_admin, revoke_admin, check_actor |
 | 05 centers | provision_center, edit_center, search_centers |
 | 06 join_requests | request_join, approve_join, reject_join, erase_join |
 | 07 center_consents | request_join, erase_join |
-| 08 center_members | approve_join, reorder_centers, disconnect, execute_withdrawal |
-| 09 member_snapshots | disconnect, execute_withdrawal, list_link_candidates |
+| 08 center_members | approve_join, reorder_centers, disconnect, request_withdrawal |
+| 09 member_snapshots | disconnect, request_withdrawal, list_link_candidates |
 | 10 membership_links | approve_join, get_approved_link |
 | 11 center_settings | provision_center, update_center_settings, create_class |
 | 12 class_types | create_class_type, check_booking |
@@ -428,16 +431,17 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 | 22 notification_preferences | set_push_preferences, prepare_push |
 | 23 push_devices | register_device, remove_device, prune_devices |
 | 24 push_outbox | notify, claim_push, prepare_push, finish_push, read_push, resume_push |
-| 25 command_results | resolve_result, execute_command, get_command_result, remove_device, check_actor |
-| 26 private.pending_commands | accept, execute_command, drain_commands |
-| 27 private.account_deletions | execute_withdrawal, select_incomplete, claim_account_deletion, finish_account_deletion |
+| 25 command_results | resolve_result, run_command, get_command_result, prune_command_results, check_actor |
+| 26 private.pending_commands | call_command, call_system_command, run_command |
+| 27 private.account_deletions | 축소(새 기준선에서 만들지 않는 안) |
 | 28 api.app_versions | release_version, app_versions |
+| 31~34 인증 표 | Spring 인증 처리의 전용 함수, check_actor, change_phone, request_withdrawal, cleanup_incomplete, prune_auth |
 
 ### 보완 시험과 남은 결정
 
-- 01~05·11~13·28은 관리자 권한 회수 직후 거절, 약관 교체, 만 14세 경계, 설정 변경 후 옛 회차 시각 불변, 미노출 제한, 최소 빌드 경계를 확인한다. 14~19는 기간제와 횟수제 각각 취소 한도 유무에 따른 NULL 유지·델타 0·기간제 debit/refund 부재, 타 관리자 발급 권으로 대기 권 교체와 만료·회수 취소 전 경고, 관리자 홀딩 취소, 출석 정정 후 과거 취소를 대조한다. 20~24는 공지 고정 순서·선택 센터 모두 읽음·푸시 OFF·점유 만료·30일 경과 삭제를 검사한다. 25~27은 가입과 미완료 정리의 선착 양쪽, 로그아웃한 접수의 폐기를 확인한다.
-- 공식 문서로 확인한 것은 시계·잠금 뷰·스냅샷·세션·로그아웃 범위·예약 실행·관리 삭제의 동작 범위다. 실제 PostgreSQL 버전, Supabase 역할·스키마 노출·세션 조회 가능성, JWT amr 형태, 비밀번호 저장 성공 확인, 옛 세션 종료, Edge 인증과 호출 경로, 잠금 관찰 비용과 완전성, 다중 센터 처리량·대기 한계는 별도 실험 대상이다.
-- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다(가입 otp 10분, 탈퇴 password 5분). 미완료 정리 경계, 관리자 로그인 수단, 문자·가입 조회 남용 방지, 발송 업체·주기·재시도 한도·만료 예고 시각, 25와 개인정보의 보관·파기 정책은 미확정이다. 신청 즉시 삭제 범위는 유지한다.
+- 01~05·11~13·28은 관리자 권한 회수 직후 거절, 약관 교체, 만 14세 경계, 설정 변경 후 옛 회차 시각 불변, 미노출 제한, 최소 빌드 경계를 확인한다. 14~19는 기간제와 횟수제 각각 취소 한도 유무에 따른 NULL 유지·델타 0·기간제 debit/refund 부재, 타 관리자 발급 권으로 대기 권 교체와 만료·회수 취소 전 경고, 관리자 홀딩 취소, 출석 정정 후 과거 취소를 대조한다. 20~24는 공지 고정 순서·선택 센터 모두 읽음·푸시 OFF·점유 만료·30일 경과 삭제를 검사한다. 25·26·31~34는 가입과 미완료 정리의 선착 양쪽, 로그아웃한 세션의 요청 거절을 확인한다.
+- 전환 전 Supabase에서 확인한 잠금·세션 관련 실측은 새 환경에서 **재검증 필요**하다. 실제 PostgreSQL 버전과 관리형 공급자의 역할·SET ROLE·백업 복원(결정 D6), 잠금 대기·문장 시간 초과 값, 다중 센터 처리량·대기 한계, 발송 작업자와 ShedLock의 다중 인스턴스 동작은 실험 대상이다.
+- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다(가입 인증번호 확인 10분, 탈퇴 비밀번호 확인 5분). 관리자 로그인은 아이디 + 비밀번호다(관리자 웹 U8). 미완료 정리 경계, 문자·가입 조회 남용 방지 값, SMS 업체(결정 D8), 발송 주기·만료 예고 시각, 개인정보의 보관·파기 정책은 미확정이다. 25 보관은 30일이다. 신청 즉시 삭제 범위는 유지한다.
 - 기간제 이용 제한·지난 권 화면·공지 첨부·추가 알림·오인계 복구는 후속 범위다. P0에는 강사 계정·결제·QR 출석을 추가하지 않는다.
 
-> 2026-12-20 백엔드를 Spring Boot + 관리형 PostgreSQL로 전환하기로 결정했다([결정 기록](spring-migration-decision.md)). 이 문서의 Supabase 전제 부분은 개정 예정이다.
+> 2026-12-20 Spring Boot 전환 결정과 동시성 단순화 결정 1~9에 맞춰 개정했다([결정 기록](spring-migration-decision.md)). 전환 전 원문은 `git show 51030d8:docs/backend/05-database-functions.md`로 볼 수 있다.
