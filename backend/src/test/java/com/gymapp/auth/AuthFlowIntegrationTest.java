@@ -31,12 +31,16 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 	@Test
 	void sendThenVerifyIssuesTokensAndCreatesAccount() throws Exception {
 		String phone = newPhone();
+		double sentBefore = counter("gym.auth.otp.send", "sent");
+		double verifiedBefore = counter("gym.auth.otp.verify", "ok");
 		Reply sent = sendOtp(phone, "sign_in");
 		assertThat(sent.status()).isEqualTo(200);
 		assertThat(sent.body().toString()).isEqualTo("{\"ok\":true,\"data\":{},\"error\":null}");
+		assertThat(counter("gym.auth.otp.send", "sent")).isEqualTo(sentBefore + 1);
 
 		Reply verified = verifyOtp(phone, lastCode(phone, OtpPurpose.SIGN_IN), "sign_in");
 		assertThat(verified.status()).isEqualTo(200);
+		assertThat(counter("gym.auth.otp.verify", "ok")).isEqualTo(verifiedBefore + 1);
 		JsonNode login = verified.data();
 		assertThat(login.path("authUserId").asString()).isNotBlank();
 		assertThat(login.path("sessionId").asString()).isNotBlank();
@@ -99,11 +103,15 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 		String code = lastCode(phone, OtpPurpose.SIGN_IN);
 		String wrong = code.equals("000000") ? "111111" : "000000";
 
+		double invalidBefore = counter("gym.auth.otp.verify", "invalid");
+		double exceededBefore = counter("gym.auth.otp.verify", "attempts_exceeded");
 		for (int i = 0; i < 5; i++) {
 			assertFailure(verifyOtp(phone, wrong, "sign_in"), 400, "INVALID_INPUT");
 		}
 		// 상한 5회를 다 쓰면 맞는 인증번호도 받지 않는다(그 인증번호 무효).
 		assertFailure(verifyOtp(phone, code, "sign_in"), 400, "OTP_ATTEMPTS_EXCEEDED");
+		assertThat(counter("gym.auth.otp.verify", "invalid")).isEqualTo(invalidBefore + 5);
+		assertThat(counter("gym.auth.otp.verify", "attempts_exceeded")).isEqualTo(exceededBefore + 1);
 		try (Connection c = deployConnection(); PreparedStatement ps = c.prepareStatement(
 				"select attempts, consumed_at is null from private.otp_challenges where phone = ?")) {
 			ps.setString(1, normalized(phone));
@@ -137,8 +145,10 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 		String phone = newPhone();
 		assertThat(sendOtp(phone, "sign_in").status()).isEqualTo(200);
 		this.clock.advance(Duration.ofSeconds(59));
+		double limitedBefore = counter("gym.auth.otp.send", "rate_limited");
 		Reply again = sendOtp(phone, "sign_in");
 		assertFailure(again, 429, "OTP_RATE_LIMITED");
+		assertThat(counter("gym.auth.otp.send", "rate_limited")).isEqualTo(limitedBefore + 1);
 		assertThat(again.body().path("error").path("retryable").asBoolean()).isTrue();
 		assertThat(again.raw().headers().firstValue("Retry-After")).hasValue("1");
 		this.clock.advance(Duration.ofSeconds(1));
@@ -176,10 +186,33 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 	}
 
 	@Test
-	void resetForUnregisteredNumberSendsNothing() throws Exception {
+	void resetForUnregisteredNumberSendsNothingButCountsTowardLimits() throws Exception {
 		String phone = newPhone();
+		double before = counter("gym.auth.otp.send", "not_registered");
 		assertFailure(sendOtp(phone, "reset"), 409, "NOT_REGISTERED");
 		assertThat(this.sms.lastCode(normalized(phone), OtpPurpose.RESET)).isEmpty();
+		assertThat(counter("gym.auth.otp.send", "not_registered")).isEqualTo(before + 1);
+		// 거절도 34 에 남아(인증번호 없음) 재요청 간격·번호별 제한에 센다
+		try (Connection c = deployConnection(); PreparedStatement ps = c.prepareStatement(
+				"select outcome, code_hash is null, purpose from private.otp_challenges where phone = ?")) {
+			ps.setString(1, normalized(phone));
+			try (ResultSet rs = ps.executeQuery()) {
+				assertThat(rs.next()).isTrue();
+				assertThat(rs.getString(1)).isEqualTo("not_registered");
+				assertThat(rs.getBoolean(2)).isTrue();
+				assertThat(rs.getString(3)).isEqualTo("reset");
+			}
+		}
+		Reply again = sendOtp(phone, "reset");
+		assertFailure(again, 429, "OTP_RATE_LIMITED");
+		assertThat(retryAfter(again)).isEqualTo(60);
+		// 번호별 1시간 3건(시험 프로필): 거절 2건 + 가입 1건이면 다음은 제한
+		this.clock.advance(Duration.ofSeconds(61));
+		assertFailure(sendOtp(phone, "reset"), 409, "NOT_REGISTERED");
+		this.clock.advance(Duration.ofSeconds(61));
+		assertThat(sendOtp(phone, "sign_in").status()).isEqualTo(200);
+		this.clock.advance(Duration.ofSeconds(61));
+		assertFailure(sendOtp(phone, "sign_in"), 429, "OTP_RATE_LIMITED");
 	}
 
 	@Test
@@ -208,17 +241,56 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 	}
 
 	@Test
-	void setPasswordNeedsRecentOtpSession() throws Exception {
+	void setPasswordNeedsRecentOtpOrPasswordVerification() throws Exception {
 		String phone = newPhone();
 		JsonNode signup = otpLogin(phone, OtpPurpose.SIGN_IN);
 		this.clock.advance(Duration.ofMinutes(10));
+		// 인증번호 확인 뒤 10분이 지났고 비밀번호 확인 근거도 없다
 		assertFailure(setPassword(signup.path("accessToken").asString(), PASSWORD), 403, "REAUTH_REQUIRED");
 
-		// 비밀번호 로그인 세션(인증번호 근거 없음)으로는 설정할 수 없다
 		JsonNode fresh = otpLogin(phone, OtpPurpose.SIGN_IN);
 		assertThat(setPassword(fresh.path("accessToken").asString(), PASSWORD).status()).isEqualTo(200);
+		// 비밀번호 로그인 세션은 인증번호 근거가 없고, 로그인 때의 비밀번호 확인도 10분이 지나면 근거가 아니다
 		JsonNode byPassword = login(phone, PASSWORD).data();
+		this.clock.advance(Duration.ofMinutes(10));
 		assertFailure(setPassword(byPassword.path("accessToken").asString(), "Other12!x"), 403, "REAUTH_REQUIRED");
+	}
+
+	@Test
+	void loggedInPasswordChangeWithin10MinutesOfPasswordCheck() throws Exception {
+		// 사용자 결정 2026-12-20: password-check 뒤 10분 안에는 A4 허용, 성공하면 다른 세션 모두 종료·이 세션 유지
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
+		JsonNode thisPhone = login(phone, PASSWORD).data();
+		String token = thisPhone.path("accessToken").asString();
+		this.clock.advance(Duration.ofMinutes(11));
+		// 재확인 없이(로그인 때 확인은 10분 넘음) → REAUTH_REQUIRED
+		assertFailure(setPassword(token, "Changed1!a"), 403, "REAUTH_REQUIRED");
+		// 접근 토큰은 15분이므로 갱신한 토큰으로 계속한다(갱신은 비밀번호 확인 시각을 바꾸지 않는다)
+		Reply refreshed = refresh(thisPhone.path("refreshToken").asString());
+		assertThat(refreshed.status()).isEqualTo(200);
+		token = refreshed.data().path("accessToken").asString();
+		assertFailure(setPassword(token, "Changed1!a"), 403, "REAUTH_REQUIRED");
+
+		assertThat(passwordCheck(token, PASSWORD).status()).isEqualTo(200);
+		JsonNode otherPhone = login(phone, PASSWORD).data();
+		this.clock.advance(Duration.ofMinutes(9).plusSeconds(59));
+		String changed = "Changed1!a";
+		assertThat(setPassword(token, changed).status()).isEqualTo(200);
+		// 다른 폰의 세션은 끝났고(만료 전 접근 토큰·갱신 토큰 모두 401) 이 세션은 남는다
+		assertFailure(passwordCheck(otherPhone.path("accessToken").asString(), PASSWORD), 401, "SESSION_INVALID");
+		assertThat(sessionExists(otherPhone.path("sessionId").asString())).isFalse();
+		assertFailure(refresh(otherPhone.path("refreshToken").asString()), 401, "SESSION_INVALID");
+		assertThat(sessionExists(thisPhone.path("sessionId").asString())).isTrue();
+		assertFailure(login(phone, PASSWORD), 400, "INVALID_INPUT");
+		assertThat(login(phone, changed).status()).isEqualTo(200);
+
+		// 재확인 뒤 정확히 10분이면 거절(경계는 최근 인증 판정과 같다)
+		assertThat(passwordCheck(token, changed).status()).isEqualTo(200);
+		this.clock.advance(Duration.ofMinutes(10));
+		Reply late = refresh(refreshed.data().path("refreshToken").asString());
+		assertThat(late.status()).isEqualTo(200);
+		assertFailure(setPassword(late.data().path("accessToken").asString(), "Another2@b"), 403, "REAUTH_REQUIRED");
 	}
 
 	@Test
@@ -410,7 +482,157 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 		assertThat(lastCode(target, OtpPurpose.CHANGE_PHONE)).hasSize(6);
 	}
 
+	// ---------------------------------------------------------------- 비밀번호 실패 제한(사용자 결정 2026-12-20)
+
+	private static final String WRONG = "Wrong123!";
+
+	@Test
+	void loginLocksAfterFiveFailuresForFifteenMinutesAndOtpStillWorks() throws Exception {
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
+		double failedBefore = counter("gym.auth.login", "failed");
+		double lockedBefore = counter("gym.auth.login", "locked");
+		for (int i = 0; i < 4; i++) {
+			assertFailure(login(phone, WRONG), 400, "INVALID_INPUT");
+		}
+		Reply fifth = login(phone, WRONG);
+		assertFailure(fifth, 429, "LOGIN_LOCKED");
+		assertThat(fifth.body().path("error").path("retryable").asBoolean()).isTrue();
+		assertThat(retryAfter(fifth)).isEqualTo(900);
+		// 잠금 중에는 맞는 비밀번호도 거절한다(비밀번호를 보지 않는다)
+		this.clock.advance(Duration.ofMinutes(1));
+		Reply whileLocked = login(phone, PASSWORD);
+		assertFailure(whileLocked, 429, "LOGIN_LOCKED");
+		assertThat(retryAfter(whileLocked)).isEqualTo(840);
+		assertThat(counter("gym.auth.login", "failed")).isEqualTo(failedBefore + 4);
+		assertThat(counter("gym.auth.login", "locked")).isEqualTo(lockedBefore + 2);
+
+		// 잠금 중에도 인증번호 로그인(A1·A2)과 비밀번호 찾기 발송은 된다
+		JsonNode byOtp = otpLogin(phone, OtpPurpose.SIGN_IN);
+		assertThat(byOtp.path("accessToken").asString()).isNotBlank();
+		assertThat(sendOtp(phone, "reset").status()).isEqualTo(200);
+
+		// 마지막 실패 뒤 15분이 지나면 풀린다
+		this.clock.advance(Duration.ofMinutes(13).plusSeconds(59));
+		assertFailure(login(phone, PASSWORD), 429, "LOGIN_LOCKED");
+		this.clock.advance(Duration.ofSeconds(1));
+		assertThat(login(phone, PASSWORD).status()).isEqualTo(200);
+
+		// 성공하면 연속 실패 수가 0 이 된다: 다시 4번 틀려도 잠기지 않고 5번째에 잠긴다
+		for (int i = 0; i < 4; i++) {
+			assertFailure(login(phone, WRONG), 400, "INVALID_INPUT");
+		}
+		assertFailure(login(phone, WRONG), 429, "LOGIN_LOCKED");
+	}
+
+	@Test
+	void lockExpiryRestartsTheFailureCount() throws Exception {
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
+		for (int i = 0; i < 4; i++) {
+			assertFailure(login(phone, WRONG), 400, "INVALID_INPUT");
+		}
+		assertFailure(login(phone, WRONG), 429, "LOGIN_LOCKED");
+		this.clock.advance(Duration.ofMinutes(15));
+		// 잠금이 끝난 뒤의 실패는 1 부터 다시 센다
+		for (int i = 0; i < 4; i++) {
+			assertFailure(login(phone, WRONG), 400, "INVALID_INPUT");
+		}
+		assertFailure(login(phone, WRONG), 429, "LOGIN_LOCKED");
+	}
+
+	@Test
+	void lockResponseDoesNotRevealWhetherNumberExists() throws Exception {
+		String known = newPhone();
+		registerWithPassword(known, PASSWORD);
+		String unknown = newPhone();
+		String noPassword = newPhone();
+		otpLogin(noPassword, OtpPurpose.SIGN_IN);
+		for (int i = 0; i < 5; i++) {
+			Reply k = login(known, WRONG);
+			Reply u = login(unknown, WRONG);
+			Reply n = login(noPassword, WRONG);
+			assertThat(u.status()).isEqualTo(k.status()).isEqualTo(n.status());
+			assertThat(u.raw().body()).isEqualTo(k.raw().body()).isEqualTo(n.raw().body());
+			assertThat(u.raw().headers().firstValue("Retry-After")).isEqualTo(k.raw().headers().firstValue("Retry-After"))
+				.isEqualTo(n.raw().headers().firstValue("Retry-After"));
+		}
+		Reply knownLocked = login(known, PASSWORD);
+		Reply unknownLocked = login(unknown, PASSWORD);
+		assertFailure(knownLocked, 429, "LOGIN_LOCKED");
+		assertThat(unknownLocked.raw().body()).isEqualTo(knownLocked.raw().body())
+			.isEqualTo("{\"ok\":false,\"data\":null,\"error\":{\"code\":\"LOGIN_LOCKED\",\"retryable\":true}}");
+		assertThat(retryAfter(unknownLocked)).isEqualTo(retryAfter(knownLocked)).isEqualTo(900);
+		// 없는 번호의 실패도 35 에 같은 방식으로 남는다
+		assertThat(uncleared(known)).isEqualTo(5);
+		assertThat(uncleared(unknown)).isEqualTo(5);
+	}
+
+	@Test
+	void passwordCheckLocksOnlyThisSessionAfterFiveFailures() throws Exception {
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
+		String a = login(phone, PASSWORD).data().path("accessToken").asString();
+		String b = login(phone, PASSWORD).data().path("accessToken").asString();
+		double lockedBefore = counter("gym.auth.password_check", "locked");
+		for (int i = 0; i < 4; i++) {
+			assertFailure(passwordCheck(a, WRONG), 400, "INVALID_INPUT");
+		}
+		Reply fifth = passwordCheck(a, WRONG);
+		assertFailure(fifth, 429, "LOGIN_LOCKED");
+		assertThat(retryAfter(fifth)).isEqualTo(900);
+		assertFailure(passwordCheck(a, PASSWORD), 429, "LOGIN_LOCKED");
+		assertThat(counter("gym.auth.password_check", "locked")).isEqualTo(lockedBefore + 2);
+		// 다른 세션의 재확인과 비밀번호 로그인은 막히지 않는다
+		assertThat(passwordCheck(b, PASSWORD).status()).isEqualTo(200);
+		Reply relogin = login(phone, PASSWORD);
+		assertThat(relogin.status()).isEqualTo(200);
+
+		this.clock.advance(Duration.ofMinutes(15));
+		Reply refreshed = refresh(relogin.data().path("refreshToken").asString());
+		// 잠긴 세션 a 는 접근 토큰이 15분으로 끝났으므로 새 로그인 세션으로 같은 규칙을 다시 본다
+		String c = refreshed.data().path("accessToken").asString();
+		for (int i = 0; i < 4; i++) {
+			assertFailure(passwordCheck(c, WRONG), 400, "INVALID_INPUT");
+		}
+		assertThat(passwordCheck(c, PASSWORD).status()).isEqualTo(200);
+		// 성공으로 초기화: 다시 4번 틀려도 잠기지 않는다
+		for (int i = 0; i < 4; i++) {
+			assertFailure(passwordCheck(c, WRONG), 400, "INVALID_INPUT");
+		}
+		assertFailure(passwordCheck(c, WRONG), 429, "LOGIN_LOCKED");
+	}
+
+	@Test
+	void passwordCheckLockExpiresAfterFifteenMinutes() throws Exception {
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
+		JsonNode session = login(phone, PASSWORD).data();
+		String token = session.path("accessToken").asString();
+		for (int i = 0; i < 5; i++) {
+			passwordCheck(token, WRONG);
+		}
+		this.clock.advance(Duration.ofMinutes(14).plusSeconds(59));
+		assertFailure(passwordCheck(token, PASSWORD), 429, "LOGIN_LOCKED");
+		this.clock.advance(Duration.ofSeconds(1));
+		// 접근 토큰이 만료됐으므로 같은 세션을 갱신해 확인한다
+		String sameSession = refresh(session.path("refreshToken").asString()).data().path("accessToken").asString();
+		assertThat(passwordCheck(sameSession, PASSWORD).status()).isEqualTo(200);
+	}
+
 	// ---------------------------------------------------------------- 도우미
+
+	private static int uncleared(String phone) throws Exception {
+		try (Connection c = deployConnection(); PreparedStatement ps = c.prepareStatement("""
+				select count(*) from private.password_failures
+				where kind = 'login' and phone = ? and cleared_at is null""")) {
+			ps.setString(1, normalized(phone));
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getInt(1);
+			}
+		}
+	}
 
 	private static boolean sessionExists(String sessionId) throws Exception {
 		try (Connection c = deployConnection();

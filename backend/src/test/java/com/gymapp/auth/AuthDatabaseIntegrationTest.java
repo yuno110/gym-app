@@ -30,7 +30,8 @@ import com.gymapp.common.db.SqlStateErrorTranslator;
  */
 class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 
-	private static final String[] AUTH_TABLES = { "accounts", "auth_sessions", "auth_refresh_tokens", "otp_challenges" };
+	private static final String[] AUTH_TABLES = { "accounts", "auth_sessions", "auth_refresh_tokens", "otp_challenges",
+			"password_failures" };
 
 	private final SecureRandom random = new SecureRandom();
 
@@ -131,29 +132,31 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					                  ',' order by relname)
 					from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'"""))
 				.isEqualTo("accounts:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
-						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue");
+						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
+						+ "password_failures:gym_deploy:truetrue");
 
 			// 정책은 gym_auth 대상만
 			assertThat(queryString(c, """
 					select string_agg(distinct array_to_string(roles, ','), ';') from pg_policies where schemaname = 'private'"""))
 				.isEqualTo("gym_auth");
 
-			// 진입 함수 10개: gym_auth 소유 definer, search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음
+			// 진입 함수 14개: gym_auth 소유 definer, search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음
 			assertThat(queryString(c, """
 					select count(*) || ':' || bool_and(pg_get_userbyid(p.proowner) = 'gym_auth')
 					       || bool_and(p.prosecdef) || bool_and(p.proconfig @> array['search_path=""'])
 					       || bool_and(has_function_privilege('gym_app', p.oid, 'EXECUTE'))
 					       || bool_and(not has_function_privilege('gym_signup', p.oid, 'EXECUTE'))
 					from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname like 'auth\\_%'
-					  and p.proname not in ('auth_actor_session', 'auth_open_session')"""))
-				.isEqualTo("10:truetruetruetruetrue");
-			// 내부 함수 두 개는 invoker, gym_app EXECUTE 없음
+					  and p.proname not in ('auth_actor_session', 'auth_open_session', 'auth_failure_lock')"""))
+				.isEqualTo("14:truetruetruetruetrue");
+			// 내부 함수 세 개는 invoker, gym_app EXECUTE 없음
 			assertThat(queryString(c, """
 					select string_agg(p.proname || ':' || p.prosecdef || has_function_privilege('gym_app', p.oid, 'EXECUTE'),
 					                  ',' order by p.proname)
 					from pg_proc p where p.pronamespace = 'private'::regnamespace
-					  and p.proname in ('auth_actor_session', 'auth_open_session', 'request_actor')"""))
-				.isEqualTo("auth_actor_session:falsefalse,auth_open_session:falsefalse,request_actor:falsefalse");
+					  and p.proname in ('auth_actor_session', 'auth_failure_lock', 'auth_open_session', 'request_actor')"""))
+				.isEqualTo("auth_actor_session:falsefalse,auth_failure_lock:falsefalse,auth_open_session:falsefalse,"
+						+ "request_actor:falsefalse");
 			assertThat(queryString(c, """
 					select count(*) from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
 					where p.pronamespace = 'private'::regnamespace and a.grantee = 0"""))
@@ -167,9 +170,10 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(queryString(c, """
 					select count(*) from information_schema.role_table_grants
 					where grantee = 'gym_app' and table_schema = 'private'""")).isEqualTo("0");
-			// 잠금 이름 공간 72003 추가, 기존 값 유지
-			assertThat(queryString(c, "select private.lock_namespace('otp_phone') || ',' || private.lock_namespace('account')"))
-				.isEqualTo("72003,72001");
+			// 잠금 이름 공간 72003·72004 추가, 기존 값 유지
+			assertThat(queryString(c, "select private.lock_namespace('otp_phone') || ',' || private.lock_namespace('login_phone')"
+					+ " || ',' || private.lock_namespace('account')"))
+				.isEqualTo("72003,72004,72001");
 		}
 	}
 
@@ -208,9 +212,27 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(issue(c, newPhone(), null, e, 1000, 1000, 1000, 1)).isEqualTo("sent");
 			assertThat(issue(c, newPhone(), null, e.plus(Duration.ofHours(2)), 1000, 1000, 1000, 1)).isEqualTo("rate_limited");
 
-			// 찾기 목적은 계정 없는 번호에 기록하지 않는다(GA004)
-			assertThat(sqlState(() -> issue(c, "reset", newPhone(), null, e, 1000, 1000, 1000, 1000)))
-				.isEqualTo("GA004");
+			// 찾기 목적의 계정 없는 번호: 발송하지 않고 거절 행(outcome=not_registered, 인증번호 없음)을 남긴다
+			String unregistered = newPhone();
+			assertThat(issue(c, "reset", unregistered, null, e, 1000, 1000, 1000, 1000)).isEqualTo("not_registered");
+			try (Connection d2 = deployConnection(); PreparedStatement ps = d2.prepareStatement(
+					"select outcome, code_hash is null from private.otp_challenges where phone = ?")) {
+				ps.setString(1, normalized(unregistered));
+				try (ResultSet rs = ps.executeQuery()) {
+					assertThat(rs.next()).isTrue();
+					assertThat(rs.getString(1)).isEqualTo("not_registered");
+					assertThat(rs.getBoolean(2)).isTrue();
+					assertThat(rs.next()).isFalse();
+				}
+			}
+
+			// 제한 검사가 가입 여부 판정보다 먼저다: IP 상한에 닿으면 미가입 찾기도 rate_limited(가입 여부를 알 수 없음)
+			Instant r = base.plus(Duration.ofDays(40));
+			byte[] ipC = randomBytes();
+			assertThat(issue(c, "reset", newPhone(), ipC, r, 2, 1000, 1000, 100000)).isEqualTo("not_registered");
+			assertThat(issue(c, "reset", newPhone(), ipC, r, 2, 1000, 1000, 100000)).isEqualTo("not_registered");
+			assertThat(issue(c, "reset", newPhone(), ipC, r, 2, 1000, 1000, 100000)).isEqualTo("rate_limited");
+			assertThat(issue(c, newPhone(), ipC, r, 2, 1000, 1000, 100000)).isEqualTo("rate_limited");
 		}
 	}
 

@@ -24,6 +24,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import com.gymapp.GymPostgresContainer;
 import com.gymapp.auth.sms.FakeSmsSender;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,6 +58,9 @@ abstract class AuthIntegrationTestSupport {
 
 	@Autowired
 	FakeSmsSender sms;
+
+	@Autowired
+	MeterRegistry meters;
 
 	final HttpClient http = HttpClient.newHttpClient();
 
@@ -141,6 +147,16 @@ abstract class AuthIntegrationTestSupport {
 		Reply set = setPassword(login.path("accessToken").asString(), password);
 		assertThat(set.status()).as(set.body().toString()).isEqualTo(200);
 		return login;
+	}
+
+	/** Micrometer 계수기 gym.auth.*(태그 result)의 현재 값. 아직 없으면 0. */
+	double counter(String name, String result) {
+		Counter c = this.meters.find(name).tag("result", result).counter();
+		return (c == null) ? 0 : c.count();
+	}
+
+	static long retryAfter(Reply reply) {
+		return Long.parseLong(reply.raw().headers().firstValue("Retry-After").orElseThrow());
 	}
 
 	static void assertFailure(Reply reply, int status, String code) {

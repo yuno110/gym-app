@@ -3,7 +3,7 @@ logging:
   level:
     org.flywaydb: info
 
-# 시험 전용 비밀값(운영 금지)과 가짜 SMS. 여러 시험이 같은 DB 를 쓰므로 전체·IP 제한은 넉넉히 둔다.
+# 시험 전용 비밀값(운영 금지)과 가짜 SMS. 여러 시험이 같은 DB 를 쓰므로 전체·IP 제한은 넉넉히 둔다(제한 시험은 따로 낮춘다).
 gym:
   auth:
     jwt:
@@ -17,6 +17,9 @@ gym:
         global-daily-max: 100000
     password:
       bcrypt-strength: 4
+      lockout:
+        # 모든 시험이 같은 IP(127.0.0.1)로 부르므로 IP별 로그인 실패 제한은 넉넉히 둔다(제한 시험은 따로 낮춘다).
+        ip-window-max: 100000
     sms:
       fake:
         enabled: true
