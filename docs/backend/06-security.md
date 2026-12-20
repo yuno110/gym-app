@@ -44,23 +44,26 @@
 
 ### 역할
 
-8-9 첫 마이그레이션에서 만든 역할 가운데 유지할 것과 전환으로 더하거나 폐기할 것이다. 모두 NOLOGIN·NOINHERIT·NOBYPASSRLS이고(Spring 접속 역할만 LOGIN), 이미 있으면 속성을 확인해 다르면 배포를 중단한다([전환 결정](spring-migration-decision.md) 6절). 이후 업무 함수의 전용 역할은 각 기능을 만들 때 같은 원칙으로 더한다. `gym_app`(V1)과 `gym_auth`(V2)는 확정했고 나머지 새 이름은 가칭이다.
+8-9 첫 마이그레이션에서 만든 역할 가운데 유지할 것과 전환으로 더하거나 폐기할 것이다. 모두 NOLOGIN·NOINHERIT·NOBYPASSRLS이고(Spring 접속 역할만 LOGIN), 이미 있으면 속성을 확인해 다르면 배포를 중단한다([전환 결정](spring-migration-decision.md) 6절). 이후 업무 함수의 전용 역할은 각 기능을 만들 때 같은 원칙으로 더한다. `gym_app`(V1)과 `gym_auth`(V2), `gym_phone_change`·`gym_device_write`(V3)는 확정했고 나머지 새 이름은 가칭이다.
 
 | 역할 | 상태 | 용도 | 소유 객체와 받는 권한 |
 |---|---|---|---|
 | `gym_deploy` | 유지 | 배포 전용 소유자 | 스키마 `api`·`app`·`private`·`core`, 업무 표, 31~35, `private.set_row_timestamps`, 잠금 함수 `private.lock_namespace`·`account_lock_key`·`lock_account` |
-| `gym_signup` | 유지 | complete_signup 소유자 | private USAGE, 잠금 함수 세 개 EXECUTE, 01·03 가입 경로와 31·32의 가입 판정 열만 |
+| `gym_signup` | 유지 | complete_signup·signup_status 소유자(V3) | private·app·core USAGE, 잠금 함수 세 개·`request_actor`·가입 도우미·`core.check_terms` EXECUTE, 01·03 가입 경로와 31·32의 가입 판정 열, 02 읽기, 25 가입 결과만 |
+| `gym_phone_change` | 추가(V3) | change_phone 소유자 | private·app USAGE, 잠금 함수 세 개·`request_actor` EXECUTE, 31·01의 phone과 식별 열 SELECT·UPDATE, 32 판정 열 읽기. EXECUTE는 `gym_auth`만 |
+| `gym_withdrawal` | 추가(V3, 가칭) | request_withdrawal 소유자 | private·app USAGE, 잠금 함수 세 개·`request_actor` EXECUTE, 32 판정 열 읽기, 01 잠금·삭제, 31 삭제, 주체 회원의 25 삭제. 실행 통로(`gym_command_exec`)를 만들 때 그쪽으로 옮길지 정한다 |
+| `gym_device_write` | 유지(V3) | register_device·remove_device 소유자 | private·app USAGE, 잠금 함수·`hash_lock_key`·`request_actor`·요청 키 도우미 EXECUTE, 01 잠금, 23 RIUD, 25 기기 결과, 32 판정 열 읽기. remove_device EXECUTE는 `gym_auth`만 |
 | `gym_incomplete_cleanup` | 재해석 | 미완료 정리 소유자 | 전환 전 MFA 래퍼 권한은 없어지고 31·32·01·04의 정리 판정 열과 31 삭제만 |
 | `gym_command_exec` | 유지 | 실행 통로 run_command와 실행 함수 소유자 | 업무 표의 실행 경로 권한. 전환 전 내부 정책 대상 51개를 그대로 쓴다 |
 | `gym_command_accept` | 유지 | 시스템 작업 접수 accept_system 소유자 | 검사와 26 추가만 |
 | `gym_command_entry` | 추가 | 조합 함수 call_command·call_system_command 소유자(단순화 결정 9) | 표 권한 없음. 접수 함수와 run_command EXECUTE만 |
-| `gym_auth` | 추가 | 인증 진입 함수 소유자(V2) | private USAGE, 31~35의 동작별 열 권한과 정책, 잠금 함수 세 개와 `private.request_actor` EXECUTE. 진입 함수 14개(`private.auth_*`)를 SECURITY DEFINER로 소유 |
-| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 14개 EXECUTE, 31~35 표 권한 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). 작업별 접속 역할을 더 나눌지는 업무 단계에서 정함 |
+| `gym_auth` | 추가 | 인증 진입 함수 소유자(V2) | private USAGE, 31~35의 동작별 열 권한과 정책, 잠금 함수 세 개와 `private.request_actor` EXECUTE. 진입 함수 15개(`private.auth_*`, V3에서 A6 `auth_change_phone` 추가·`auth_logout` 인자 변경)를 SECURITY DEFINER로 소유. V3부터 01 `auth_user_id` 읽기(찾기 발송의 가입 완료 확인)와 change_phone·remove_device EXECUTE |
+| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 EXECUTE(V3 기준 15개), V3부터 signup_status·complete_signup·request_withdrawal·register_device EXECUTE. 31~35와 01·02·03·23·25 표 권한, app·core USAGE 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). 작업별 접속 역할을 더 나눌지는 업무 단계에서 정함 |
 | `gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync` | 폐기 | 전환 전 미러·번호 동기화 트리거 소유자 | 해당 표·트리거와 함께 없앤다 |
 | `gym_op_drain`·`gym_op_commands` | 폐기 | 전환 전 실행기·정지 제어 | 한 거래 실행으로 필요 없다(동시성 단순화) |
 
 - 표에 없는 기능별 소유 역할(`gym_actor_check`, `gym_notify`, `gym_member_read` 등 전환 전 마이그레이션의 역할)은 이름과 권한을 그대로 옮긴다. 운영 접속 역할 `gym_op_*` 가운데 폐기한 둘을 뺀 나머지(`gym_op_center_jobs`, `gym_op_prune_results`, `gym_op_terms` 등)를 Spring 작업자의 접속 역할로 따로 둘지 하나로 합칠지는 골격 단계에서 확정한다.
-- Spring 접속 역할에 private USAGE가 생기더라도 31~35는 표 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다. V2에서 private USAGE를 주었고 `backend/src/test/java/com/gymapp/auth/AuthDatabaseIntegrationTest.java`가 직접 조회·변경 거절(42501)을 확인한다.
+- Spring 접속 역할에 private USAGE가 생기더라도 31~35는 표 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다. V2에서 private USAGE를 주었고 `backend/src/test/java/com/gymapp/auth/AuthDatabaseIntegrationTest.java`가 직접 조회·변경 거절(42501)을, V3의 `MemberDatabaseIntegrationTest.java`가 01·02·03·23·25와 내부 함수(change_phone·remove_device·도우미·core.check_terms)의 직접 접근 거절을 확인한다.
 - 전환 전 `postgres`의 `gym_*` 구성원(명시 행과 ADMIN 행)에 관한 실측은 Supabase 기준이다. 관리형 공급자의 관리 역할로 같은 구성을 만들 수 있는지는 **D6 뒤 재확인**한다.
 
 <a id="deploy-set"></a>
@@ -272,7 +275,7 @@
 ### 번호 변경
 
 - 전환 전에는 Supabase Auth의 확정 번호를 01에 옮기려고 auth.users 트리거(`sync_confirmed_phone`)와 실행 소유자 `gym_phone_sync`, 잠금 대기 2초 실패 처리를 두었다. 31이 우리 표가 되면서 이 트리거·역할·정책(`members_phone_sync_*`)은 폐기했다([전환 결정](spring-migration-decision.md) 6절).
-- 번호 변경은 change_phone 소유자가 한 거래에서 U 계정 잠금 → 31·01 재조회 → 새 번호 점유 검사 → 31.phone과 01.phone 갱신 순으로 처리한다. 소유자는 31·01의 phone과 식별 열만 SELECT·UPDATE하고, 01 정책은 계정 연결 행과 정규화 번호 형식(`^8210[0-9]{8}$`)을 WITH CHECK로 요구한다. 형식·고유 충돌은 전체 롤백이다.
+- 번호 변경은 change_phone 소유자(`gym_phone_change`, V3)가 A6 진입 함수(`gym_auth`의 `private.auth_change_phone`)의 인증번호 확인과 같은 거래에서 U 계정 잠금 → 31·32·01 재조회와 최근 비밀번호 확인(10분) → 새 번호 점유 검사 → 31.phone과 01.phone 갱신 순으로 처리한다. 소유자는 31·01의 phone과 식별 열만 SELECT·UPDATE하고, 01 정책은 계정 연결 행과 정규화 번호 형식(`^8210[0-9]{8}$`)을 WITH CHECK로 요구한다. 형식·고유 충돌은 전체 롤백이다.
 
 ### 운영과 서버 진입점
 
@@ -322,7 +325,7 @@
 
 세션은 32 행이고 접근 토큰은 매 요청 그 행을 확인하므로, 행을 지우는 순간 남은 유효 기간과 상관없이 업무 접근이 막힌다(결정 D9).
 
-1. 로그아웃은 한 거래에서 해당 N·S의 기기 전부와 종속 발송을 삭제하고 32의 S를 지운다. 33은 연쇄로 사라진다. 미등록만 V=NULL을 허용하고 인계된 V는 건드리지 않는다. 실패하면 롤백하고 세션은 유지된다. 가입 전·관리자 전용 임시 로그인은 기기 처리 없이 세션만 지운다.
+1. 로그아웃은 한 거래에서 해당 N·S의 기기 전부와 종속 발송을 삭제하고 32의 S를 지운다(V3 `private.auth_logout`이 `private.remove_device`를 부른 뒤 세션 삭제. 23의 세션 FK가 연쇄 삭제라 아래 2의 세션 삭제도 그 세션의 기기를 같은 거래에서 지운다). 33은 연쇄로 사라진다. 미등록만 V=NULL을 허용하고 인계된 V는 건드리지 않는다. 실패하면 롤백하고 세션은 유지된다. 가입 전·관리자 전용 임시 로그인은 기기 처리 없이 세션만 지운다.
 2. 갱신 토큰 재사용이 감지되면 그 세션을 지운다. 비밀번호 초기화(U17)는 그 계정의 세션을 모두 지운다. 회원 비밀번호 찾기 완료는 그 계정의 다른 세션을 모두 지우고 찾기를 한 세션만 남긴다(사용자 결정 2026-12-20). 탈퇴는 계정과 함께 모든 세션을 지운다.
 3. 관리자 자동 로그아웃(U16, 센터 관리자 약 8시간, 앱 관리자 약 1시간)은 32.last_active_at으로 판정하고(제안안), 지나면 세션을 지운다.
 4. 비밀번호 재확인과 번호 변경은 같은 세션의 시각 기록으로 하므로(사용자 결정 2026-12-20) 세션이 바뀌지 않는다. 번호 변경은 비밀번호 확인 뒤 10분, 탈퇴는 5분 안에 해야 한다. 전환 전의 S1 → S2 → S3 교체 확인, 확인증, 외부 local 종료와 S 부재 확인 절차는 필요 없다. 다른 폰은 유지한다.

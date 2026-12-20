@@ -46,7 +46,7 @@
 
 ### REST 경로와 호출 ID 대응
 
-전환 전의 혼합안(Supabase Auth 유지 + RPC와 HTTP 병행 + 조회부터 Spring 이전)은 폐기했다([전환 결정](spring-migration-decision.md) 2절). 화면 메서드·자료형·봉투·오류·정렬·R의 의미는 유지한다. 아래 경로는 **제안안이며 골격 단계에서 확정**한다. 접두 `/api/v1`과 3절의 인증 경로는 인증 단계(2026-12-20)에서 확정했다. 관리자 호출은 `/api/v1/admin/centers/{centerId}` 아래에 둔다(아래 표의 `…`).
+전환 전의 혼합안(Supabase Auth 유지 + RPC와 HTTP 병행 + 조회부터 Spring 이전)은 폐기했다([전환 결정](spring-migration-decision.md) 2절). 화면 메서드·자료형·봉투·오류·정렬·R의 의미는 유지한다. 아래 경로는 **제안안이며 골격 단계에서 확정**한다. 접두 `/api/v1`과 3절의 인증 경로는 인증 단계(2026-12-20)에서, 02·03·32·34 경로와 A6은 회원 기준선 단계(2026-12-20)에서 아래 표의 경로 그대로 확정했다. 관리자 호출은 `/api/v1/admin/centers/{centerId}` 아래에 둔다(아래 표의 `…`).
 
 | ID | 경로(제안) | ID | 경로(제안) |
 |---|---|---|---|
@@ -123,9 +123,9 @@
 | HTTP 상태(결정 D12) | 코드와 판정 | 후속 |
 |---|---|---|
 | 401·403 | SESSION_INVALID 세션 없음(로그아웃·재사용 감지·탈퇴), SIGNUP_INCOMPLETE 가입 전, ACCESS_DENIED 다른 소유·역할·범위 | 3절의 미결 복구를 우선한다. 접근 토큰 만료면 A5로 한 번 갱신하고, 갱신도 세션 없음이면 해당 S만 정리하고 로그인으로 이동한다. SIGNUP_INCOMPLETE는 회원 업무를 막고 3절의 가입·찾기 목적과 단계에 따라 처리한다. 일반 비밀번호 로그인·복구에서 미완료면 이번 S만 종료(E1)하고 가입 첫 화면으로 이동한다. 접근 거절 시 회원은 허용된 09 등으로, 관리자는 권한이 남은 센터 화면으로 돌아간다. 서버 작업은 중단한다. |
-| 400·409·403 | INVALID_INPUT 형식·제약, TERMS_CHANGED 현행 동의 불일치, REAUTH_REQUIRED 인증 근거 부족 | 필드 수정, W 재표시, 해당 인증 흐름 재개(34는 비밀번호 재확인, 서버 작업은 중단·운영 확인) |
+| 400·409·403 | INVALID_INPUT 형식·제약(400), TERMS_CHANGED 현행 동의 불일치(409), REAUTH_REQUIRED 인증 근거 부족(403) | 필드 수정, W 재표시, 해당 인증 흐름 재개(34는 비밀번호 재확인, 서버 작업은 중단·운영 확인) |
 | 400·409·429 | 인증: OTP_EXPIRED 인증번호 만료, OTP_ATTEMPTS_EXCEEDED 시도 초과(그 인증번호 무효), PASSWORD_REUSED 찾기에서 예전과 같은 비밀번호(400). NOT_REGISTERED 찾기 대상 계정 없음(409, 발송하지 않음. 발송 제한 검사를 통과한 요청에만 판정하고 거절도 제한에 센다). OTP_RATE_LIMITED 재전송 간격·번호별·IP별·전체 제한과 일일 상한(429, retryable=true, `Retry-After` 초). LOGIN_LOCKED 비밀번호 로그인(A3) 같은 번호 연속 5회 실패 뒤 15분·같은 IP 1시간 20회 실패, password-check 같은 세션 연속 5회 실패 뒤 15분(429, retryable=true, `Retry-After` 초. 번호의 가입 여부와 무관하게 같은 응답, 사용자 결정 2026-12-20) | 만료·시도 초과는 A1부터 다시, 같은 비밀번호는 다른 비밀번호 입력, 미가입은 가입 안내, 발송 제한은 허용 시점까지 대기. 로그인 잠금은 허용 시점까지 대기하거나 인증번호 로그인·비밀번호 찾기로 안내(잠금 중에도 가능) |
-| 409 | STATE_CHANGED 선착·상태 변화, REQUEST_CONFLICT 키 재사용 오류 | 원 조회를 갱신하고 키 충돌은 원 요청부터 대조한다. |
+| 409 | STATE_CHANGED 선착·상태 변화, REQUEST_CONFLICT 키 재사용 오류(같은 R에 다른 입력) | 원 조회를 갱신하고 키 충돌은 원 요청부터 대조한다. |
 | 409 | NOT_OPEN 오픈 전, BOOKING_CLOSED 예약 마감, CLASS_FULL 만석, WAITLIST_CLOSED 대기 불가, TIME_CONFLICT 시간 중복 | 회원은 해당 날짜 13·대상 L의 14, 관리자 50의 시간 충돌은 X5(C,M)·X6(C,L) 재조회, 자동으로 대기나 다른 권을 선택하지 않는다. |
 | 409 | PASS_REVOKED 회수, PASS_TYPE_MISMATCH 종류, PASS_EXPIRED 만료, PASS_OUT_OF_PERIOD 수업일 범위, PASS_ON_HOLD 홀딩, PASS_EXHAUSTED 잔여 부족 | 회원 22·24는 14·17, 19~21은 17, 관리자 50은 X5(C,M)·X6(C,L)에서 확인되는 값만 사유와 함께 표시 |
 | 409 | CANCEL_CLOSED 취소 마감, CANCEL_LIMIT_EXCEEDED 한도 없음, HOLD_CONFLICT 일정·홀딩 충돌, HOLD_LIMIT_EXCEEDED 일수·횟수 부족 | 회원 23은 해당 L의 14·수업일 16·17, 홀딩 한도는 17, 홀딩 충돌은 5절의 기간별 조회 후 중지 |
@@ -149,25 +149,25 @@ HTTP 2xx만 성공으로 보고 봉투의 ok도 함께 확인한다. 비2xx 응�
 | W terms | 공개 웹 (kind:service/privacy/center_share) | kind:같은 열거,version:s,effectiveAt:z,termId:u,documentUrl:s와 body:s. 적용 중인 최신본 확인 불가 시 동의 중지 → 03·06 |
 | 01 is_registered | 공개 조회 (phone:Phone) | registered:b. 완료 계정만 true, 형식 오류는 입력. 번호별·IP별 속도 제한 → A1 또는 A3 |
 | 02 signup_status | 인증 조회 () | registered:b만 반환한다. 관리자 전용은 권한 → 신규 인증번호 확인·복구 분기는 아래 절차 적용 |
-| 03 complete_signup | 인증 즉시 (Profile,termIds:u[]) | N. 이 세션의 최근 인증번호 확인(10분)·확인된 번호·비밀번호 설정·가입 동의 두 종류·나이 확인. TERMS_CHANGED, REAUTH_REQUIRED, 번호 선점은 상태 → 성공 09, 유실 02, N 생성 전 거절은 결과 미기록 |
+| 03 complete_signup | 인증 즉시 (Profile,termIds:u[],R) | N. 이 세션의 최근 인증번호 확인(10분)·확인된 번호·비밀번호 설정·가입 동의 두 종류·나이 확인(만 14세, 한국 날짜 기준 당일 허용). TERMS_CHANGED(409), REAUTH_REQUIRED, 번호 선점은 상태. 이미 가입한 계정은 같은 R·같은 입력이면 저장한 N, 새 R이면 기존 N(프로필을 덮지 않음), 같은 R에 다른 입력이면 REQUEST_CONFLICT → 성공 09, 유실 02, N 생성 전 거절은 결과 미기록 |
 | 04 update_profile | 회원 즉시 (Profile) | N. 세 필드 모두 교체, 나이 위반은 입력. 활성 연결에만 즉시 반영 → X2 |
 | X2 get_profile | 회원 조회 () | Profile,phone:Phone,loginMethod:phone,pushEnabled:b,items:Pref[]. Kind 표 순서로 종류별 한 번씩, 누락 설정 true → 04·31·A3 |
-| 34 request_withdrawal | 회원 변경 () | OK. 같은 세션의 최근 비밀번호 확인(5분)이 없으면 REAUTH_REQUIRED. 한 거래로 정리와 계정·세션 삭제까지 끝낸다 → 로컬 정리·로그인 화면 |
+| 34 request_withdrawal | 회원 변경 (R) | OK. 같은 세션의 최근 비밀번호 확인(5분)이 없으면 REAUTH_REQUIRED, 가입 미완료 계정은 SIGNUP_INCOMPLETE. R은 형식만 검사하고 기록하지 않는다(아래 탈퇴 절). 한 거래로 정리와 계정·세션 삭제까지 끝낸다 → 로컬 정리·로그인 화면 |
 
 W는 공개 약관 사이트 기준 GET `/terms/{kind}/current.json`으로 시작한다. 웹 서버는 해당 종류 중 effective_at ≤ 서버 현재 시각인 최신 한 건을 application/json `{kind:s,version:s,effective_at:z,term_id:u,document_url:s}`로 준다. document_url은 같은 사이트의 GET `/terms/{kind}/{term_id}.html`에 해당하는 불변 HTTPS 주소다. text/html 원문의 head에 kind·version·effective_at·term_id를 각각 같은 이름의 meta name과 content로 싣는다. 요청 종류·주소·네 값의 일치를 확인하고 effectiveAt·termId·documentUrl로 변환해 원문 HTML을 body로 준다. 누락·불일치·전송 실패면 동의를 막고 현행본부터 다시 읽는다. 03에는 표시한 [service, privacy]의 termId 두 개, 06에는 center_share의 termId만 보낸다. 서버는 t 기준으로 현행 여부를 재판정한다. W의 현행 후보는 버전 목록(manifest)에서 DB 등록을 확인해 확정(`confirmed: true`)했고 철회되지 않은 항목뿐이며, 선택 함수가 요청마다 effective_at ≤ 현재 시각인 최신 건을 고른다. 미래 시행 버전을 미리 게시해 두면 그 시각에 자동으로 현행이 된다. 해당 종류에 현행이 없으면 404 또는 503이고 앱은 동의를 막는다. 게시한 원문 HTML과 manifest 항목은 지우지 않는다. 확정 항목은 바꾸지 않고, 미확정 항목은 철회(`withdrawn_at`)와 확정만 허용한다. W와 DB 서버의 시계 차이로 시행 직후 생기는 짧은 불일치는 앱의 재조회로 해소한다. TERMS_CHANGED에 따른 재조회에는 횟수·간격 제한을 두고(값은 O1 설계 때 정함), 제한에 걸리면 동의를 중단하고 다시 시도하도록 안내한다([호스팅 결정](terms-site-hosting.md) 4.2·4.3).
 
 ### 자체 인증 엔드포인트
 
-A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](../foundation/01-tech-stack.md#가입-절차)). A1~A5·password-check 경로는 인증 단계(2026-12-20)에서 아래 표대로 확정했고 A6 경로는 제안안이다. 성공한 로그인의 `Login`은 `U,S,accessToken:s,refreshToken:s,expiresAt:i`(Unix 초)다. 접근 토큰은 15분, 갱신 토큰은 30일이며 쓸 때마다 새 것으로 바뀐다. 신규 기기의 일반 로그인은 Login·02·09·X2에서 N을 받지 않는다. 앱은 U·S로 인증을 구분하며 N 귀속은 서버가 검사한다. 자격 증명은 보안 저장소에 분리한다. 새 비밀번호는 8자 이상 영문 대·소문자·숫자·특수문자를 모두 포함하고 확인 입력과 같아야 한다.
+A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](../foundation/01-tech-stack.md#가입-절차)). A1~A5·password-check 경로는 인증 단계(2026-12-20)에서, A6 경로는 회원 기준선 단계(2026-12-20)에서 아래 표대로 확정했다. 성공한 로그인의 `Login`은 `U,S,accessToken:s,refreshToken:s,expiresAt:i`(Unix 초)다. 접근 토큰은 15분, 갱신 토큰은 30일이며 쓸 때마다 새 것으로 바뀐다. 신규 기기의 일반 로그인은 Login·02·09·X2에서 N을 받지 않는다. 앱은 U·S로 인증을 구분하며 N 귀속은 서버가 검사한다. 자격 증명은 보안 저장소에 분리한다. 새 비밀번호는 8자 이상 영문 대·소문자·숫자·특수문자를 모두 포함하고 확인 입력과 같아야 한다.
 
-| ID와 경로(A6만 제안) | 주체·입력 | 성공과 실패 분기 |
+| ID와 경로 | 주체·입력 | 성공과 실패 분기 |
 |---|---|---|
 | A1 POST `/api/v1/auth/otp` | 공개 (phone:Phone,purpose:sign_in/reset/change_phone) | OK → A2. 가입은 sign_in, 찾기는 reset(계정이 없으면 발송하지 않음), 번호 변경은 현 세션 필요. 같은 번호 재전송 간격 60초, 유효 180초, 번호별·IP별·전체 제한과 일일 상한(결정 D10)에 걸리면 대기 |
 | A2 POST `/api/v1/auth/otp/verify` | 인증번호 수신자 (phone:Phone,code:s,purpose) | sign_in·reset은 Login → 02. 확인 성공 때 번호의 계정이 없으면 만든다(인증 단계 확정). 6자리 문자열, 오입력·만료·시도 초과는 각 코드로 안내하고 재전송은 A1 |
 | A3 POST `/api/v1/auth/login` | 공개 (phone:Phone,password:s) | Login → 02. 실패 확정 시 번호·비밀번호 구별 없이 재입력(INVALID_INPUT). 같은 번호로 연속 5회 실패하면 15분, 같은 IP의 실패가 1시간 20회면 창이 빌 때까지 LOGIN_LOCKED이고 잠금 중에는 맞는 비밀번호도 거절한다. 없는 번호도 같은 방식으로 세어 응답이 같다. 성공하면 그 번호의 연속 실패 수가 0이 된다(사용자 결정 2026-12-20). 서버는 비밀번호 비교 전에 시도를 예약해 실패로 세고, 판정 시각을 잠금을 잡은 뒤 먼저 예약된 행의 시각보다 이르지 않게 올리므로 동시에 보낸 요청도 15분 안의 비교가 번호별 5회, IP별 1시간 20회를 넘지 않는다(password-check도 세션별 5회, A1의 번호별·IP별 발송 제한도 같은 방식, [04 34·35](04-table-specification.md#s35)). password-check도 같은 세션에서 연속 5회 틀리면 15분 동안 그 세션만 LOGIN_LOCKED다. 본인 재확인(번호 변경·탈퇴 전)은 같은 세션의 POST `/api/v1/auth/password-check`(password:s) → OK로 하며 세션이 바뀌지 않는다(방식은 사용자 결정 2026-12-20, 경로는 인증 단계에서 확정). 번호 변경(A6)은 확인 뒤 10분, 탈퇴(34)는 5분 안에 해야 한다 |
 | A4 PUT `/api/v1/auth/password` | 인증번호 확인 또는 재확인 세션 (password:s) | OK → 03 또는 09. 이 세션의 인증번호 확인 10분 안(가입·찾기) 또는 비밀번호 확인 10분 안(로그인 상태 변경: password-check 또는 비밀번호 로그인 뒤, 사용자 결정 2026-12-20)이어야 하고 둘 다 아니면 REAUTH_REQUIRED. 같은 비밀번호는 찾기 인증번호 근거일 때만 PASSWORD_REUSED로 거절하고 미완료 재가입·로그인 상태 변경에서는 성공 처리. 성공하면 같은 거래에서 그 계정의 다른 세션을 모두 지우고 이 세션은 유지한다 |
 | A5 POST `/api/v1/auth/refresh` | 갱신 토큰 (refreshToken:s, 관리자 웹은 쿠키) | Login. 쓰인 토큰이 다시 오면 재사용으로 보고 그 세션을 지운 뒤 SESSION_INVALID. 앱 재시작·토큰 만료 때 이 호출로 세션을 복구·확인한다. 저장값만으로 권한 부여 금지 |
-| A6 POST `/api/v1/auth/phone-change` | 재확인한 회원 (phone:Phone,code:s) | OK. A1(change_phone)으로 받은 새 번호의 인증번호를 확인하고 같은 거래에서 계정과 회원 번호를 바꾼다. 미완료 계정 포함 번호 점유 시 변경 중지, 미완료 점유는 정리 후 재시도 안내. 비밀번호 확인 뒤 10분이 지났으면 REAUTH_REQUIRED(사용자 결정 2026-12-20) |
+| A6 POST `/api/v1/auth/phone-change` | 재확인한 회원 (phone:Phone,code:s) | OK. A1(change_phone)으로 받은 새 번호의 인증번호를 확인하고 같은 거래에서 계정과 회원 번호를 바꾼다. 미완료 계정 포함 번호 점유 시 변경 중지(INVALID_INPUT, 인증번호는 소진되지 않음), 미완료 점유는 정리 후 재시도 안내. 비밀번호 확인 뒤 10분이 지났으면 REAUTH_REQUIRED(사용자 결정 2026-12-20, 인증번호 시도를 쓰지 않음). 인증번호 오입력·만료·시도 초과는 A2와 같은 코드. R은 받지 않는다 |
 
 - 가입은 W 두 원문·프로필·암호를 임시 확인하고 01이 false일 때만 A1 → A2 → 02다. 01 true면 발송 없이 로그인으로 보낸다. A2 전에 가입 목적을 보안 저장하고 성공한 Login과 함께 U·S별로 목적과 03 미시도 단계를 보존한다. 03 전송 직전에 전송 중으로 기록하고 결과 확정까지 유지한다. 03 미시도 중 02 true면 비밀번호 변경 없이 기가입 안내 후 이번 S만 종료(E1)하고 로그인 화면으로, false일 때만 A4 → 03이다. 관리자 계정·매핑이 있으면 신규 가입을 막는다. 경쟁 시 기존 본인 N을 반환하며 프로필을 덮지 않는다. 중단 뒤 미완료 비밀번호 로그인은 이번 S만 종료하고 약관부터 다시 받는다.
 - 찾기는 01 false 또는 A1 중 미가입이 확정되면 “가입된 계정이 없어요” 안내 후 가입으로 이동한다. 새 S가 없으므로 종료하지 않는다. A2 뒤 02 false면 이번 S 종료 후 같은 안내를 한다. true만 A4로 진행하고 성공 시 이 폰 로그인은 유지한다. 같은 거래에서 그 계정의 다른 기기 세션은 모두 종료한다(사용자 결정 2026-12-20). 관리자 전용 거절은 이번 임시 S만 종료하고 가입·재설정을 모두 막는다. 장애는 미가입으로 바꾸지 않는다.
@@ -182,13 +182,13 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 
 | ID와 경로 | 인증·입력 | 반환과 다음 |
 |---|---|---|
-| E1 POST `/api/v1/auth/logout` | 종료할 세션의 접근 토큰 (V?,R) | OK. 회원은 같은 거래에서 33 remove_device(해당 N·S의 기기 전부와 발송 삭제, 인계된 V 보존, 실제 미등록만 V=null)와 세션 삭제를 커밋한다. 갱신 토큰도 함께 무효가 된다. 응답 유실 뒤 재전송이 SESSION_INVALID이면 완료로 본다(인증 단계 확정) → 로컬 정리·로그인 화면. 인증 단계 구현은 세션 삭제까지이며 33 기기 처리는 기기 표를 만드는 단계에서 같은 거래에 더한다 |
+| E1 POST `/api/v1/auth/logout` | 종료할 세션의 접근 토큰 (V?,R) | OK. 회원은 같은 거래에서 33 remove_device(해당 N·S의 기기 전부와 발송 삭제, 인계된 V 보존, 실제 미등록만 V=null)와 세션 삭제를 커밋한다. 갱신 토큰도 함께 무효가 된다. 응답 유실 뒤 재전송이 SESSION_INVALID이면 완료로 본다(인증 단계 확정) → 로컬 정리·로그인 화면. 본문은 `{deviceId?:V}`이고, 그 세션에 등록된 기기가 있는데 V를 생략하면 STATE_CHANGED로 세션·기기를 모두 그대로 둔다(회원 기준선 단계 확정). 기기 처리는 회원 기준선 단계(V3)에서 같은 거래에 더했다. 로그아웃이 아닌 세션 삭제(갱신 토큰 재사용 감지·A4의 다른 세션 종료·탈퇴)도 그 세션의 기기를 같은 거래에서 지운다([04 23](04-table-specification.md)의 세션 FK) |
 
 오프라인에서는 시작하지 않는다. 종료 의사를 저장한 때부터 재시작 후에도 대상 S의 일반 업무·푸시 표시·자동등록을 중지한다. 32 미확정이면 6절의 원 요청 확인을 먼저 끝낸다. E1 커밋 직후부터 그 S의 접근 토큰은 업무·등록·푸시가 모두 거절되고 갱신도 안 된다. 그 뒤에만 로컬 자료를 지운다. 다른 폰을 종료하지 않는다. 가입 전·관리자 전용 임시 로그인은 기기 처리 없이 세션만 지운다. 전환 전의 E1 확인증·E2 삭제 확인·E3 Auth local 종료·E4 부재 확인과 세션 교체(S1 → S2 → S3) 종료 절차는 없어졌다.
 
 ### 탈퇴
 
-탈퇴는 안내·확인 → password-check(같은 세션) → 별도 R로 34다. 34는 한 거래에서 회원 정리와 계정·세션 삭제를 끝낸다(동시성 단순화 결정 5). 성공·거절 모두 일반 결과를 기록하지 않고 X8을 쓰지 않는다. 응답이 끊기면 같은 요청을 다시 보낸다. 이미 끝났으면 세션이 없어 SESSION_INVALID이고, 이때 앱은 01(번호)이 false인지 확인해 탈퇴 완료로 판정한다(제안안). 불명확하면 운영 확인한다. 성공 시 모든 폰 접근이 차단되고 커밋 직후부터 같은 번호로 새 U·N 가입이 가능하다. 공개 01은 회원 존재 여부만 반환하며 탈퇴 이력을 노출하지 않는다. 전환 전의 E5 실행, S1 서명 복구(withdraw-recovery), S5 Auth 삭제 재시도와 그동안의 가입 차단은 없어졌다.
+탈퇴는 안내·확인 → password-check(같은 세션) → 별도 R로 34다. 34는 한 거래에서 회원 정리와 계정·세션 삭제를 끝낸다(동시성 단순화 결정 5). 성공·거절 모두 일반 결과를 기록하지 않고 X8을 쓰지 않는다. 응답이 끊기면 같은 요청을 다시 보낸다. 이미 끝났으면 세션이 없어 SESSION_INVALID이고, 이때 앱은 01(번호)이 false인지 확인해 탈퇴 완료로 판정한다(제안안. 01은 번호별·IP별 속도 제한 설계와 함께 다음 단계에서 만든다). 불명확하면 운영 확인한다. 성공 시 모든 폰 접근이 차단되고 커밋 직후부터 같은 번호로 새 U·N 가입이 가능하다. 공개 01은 회원 존재 여부만 반환하며 탈퇴 이력을 노출하지 않는다. 전환 전의 E5 실행, S1 서명 복구(withdraw-recovery), S5 Auth 삭제 재시도와 그동안의 가입 차단은 없어졌다.
 
 <a id="center"></a>
 
@@ -292,7 +292,7 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 | 29 mark_read | 회원 즉시 (C?,F) | F. 범위 밖은 권한, 기존 읽음 시각 보존 → 28·09 |
 | 30 mark_all_read | 회원 즉시 (C?) | OK. 같은 범위 미읽음만 → 28·09 |
 | 31 set_push_preferences | 회원 즉시 (pushEnabled:b?,items:Pref[]?) | OK. 전체 또는 한 종류 이상 필수, items는 Kind 표 순서로 정규화하는 집합, 중복·미지원은 입력 → X2 |
-| 32 register_device | 회원 즉시 (token:s,platform:Platform,reset:b) | V. 공백 토큰은 입력. 로그인·시작·복귀 때 확정된 U·S에 V를 묶어 등록, 유실은 원 S의 X8 → E6·E1 |
+| 32 register_device | 회원 즉시 (token:s,platform:Platform,reset:b,R) | V. 공백 토큰은 입력, 가입 미완료는 SIGNUP_INCOMPLETE. 같은 N·S·토큰의 reset=false는 V 유지, 그 밖에는 같은 N·S 또는 같은 토큰의 행을 지우고 새 V(회원 기준선 단계 구현). 로그인·시작·복귀 때 확정된 U·S에 V를 묶어 등록, 유실은 원 S의 X8 → E6·E1 |
 | E6 push-read | 회원 GET `/api/v1/me/push/deliveries?reference=&deviceId=` (reference:s,V) | Delivery[] 0~1건. 불일치·만료·삭제·skipped는 빈 배열 → 표시 전 재검사 |
 | E7 push-resume | 회원 GET `/api/v1/me/push/pending?deviceId=` (V) | Delivery[] 생성 최신순·F. 같은 등록에서 시도된 적격 건만 → 표시 후 32 |
 

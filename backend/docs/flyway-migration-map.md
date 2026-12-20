@@ -68,6 +68,57 @@
 
 **제한 판정 시각 방식**(재검증 지적 2026-12-20, V2 머리말 16-25줄). Spring은 요청 시각 `p_now`를 DB 잠금 전에 정하므로 늦게 잠금을 얻은 요청의 `p_now`가 먼저 기록된 행보다 이를 수 있고, 예전처럼 `<= p_now` 행만 세면 그 행을 놓쳐 동시 요청이 상한을 넘었다. 두 권고안 가운데 **잠금 뒤 판정 시각을 단조 증가로 올리는 방식**을 골랐다. `auth_issue_otp`(456-462)는 번호·IP 잠금 뒤 `v_now = greatest(p_now, 그 번호·그 IP 행 가운데 p_now + 5분 이하인 행의 최대 sent_at)`, `auth_login_attempt_begin`·`auth_password_check_begin`은 키 잠금 뒤 `auth_failure_now`로 같은 값을 구해 재요청·창·일일·연속 실패 판정, 예약·발송 행 기록, 잠금 해제 시각에 쓴다. 성공 확정(`auth_open_password_session`·`auth_mark_password_verified`)은 해제할 행의 최대 시각까지 올린 값으로 해제한다. 고른 이유: (1) 키별 행 시각이 잠금 순서대로 단조 증가해 먼저 기록된 행을 모두 세고, 창 아래 경계만 두는 안과 달리 `cleared_at >= failed_at` 제약과 해제 시각이 깨지지 않는다. (2) Retry-After는 `v_now` 기준이라 잠금 시간(900초)·창 길이를 넘지 않고 음수가 되지 않는다(1 이상으로 올림). (3) 5분보다 먼 미래 행은 예전처럼 세지 않고 판정 시각도 끌어올리지 않아 시계 오류 한 건이 그 키를 오래 잠그지 않는다(5분은 시각을 정한 뒤 잠금을 얻기까지의 허용 지연. 연결 대기 30초·`lock_timeout` 2초보다 넉넉하다). 같은 거래에서 성공 확정은 확정된 실패(failed)만 해제하고 비교 중인 다른 예약(pending)은 남겨 결과대로 센다. A2의 만료(`expires_at <= p_now`면 거절), A5·세션 만료, 최근 인증(10분) 판정은 "그 시각이 지나야 거절"이라 판정 시각을 올리면 아직 유효한 요청을 거절하게 되므로 `p_now` 그대로 둔다. 전체 창·전체 24시간은 잠금으로 묶이지 않아 이 보정과 무관하게 경합 수만큼 넘칠 수 있다(기존 허용).
 
+## V3 `V3__members_signup_devices.sql` (회원 기준선 단계, 2026-12-20)
+
+옛 파일: F0, J2, `20261217094606_journey3_signup.sql`(이하 J3), `20261217164307_journey6_business_tx.sql`(이하 J6). V2는 `main`에 병합되어 고치지 않고, V2 함수의 보완은 V3에서 같은 서명의 CREATE OR REPLACE(서명이 바뀐 `auth_logout`은 DROP 뒤 CREATE)로 했다. 옛 쪽의 `request.jwt.claims`·`auth.*`·미러·`anon, authenticated, service_role` 회수는 모두 V2 규약(`private.request_actor()`의 거래 한정 설정값, 32 세션 매 호출 확인, `gym_app` EXECUTE만, Spring `p_now`)으로 바꿨다.
+
+| 객체·문장 | 옛 위치 | 새 위치(V3 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정 확인 | F0 32-37 | 32-41 | 고침 | V1과 같은 규칙 |
+| 역할 `gym_phone_change`·`gym_withdrawal`·`gym_device_write` 생성·속성 확인 | J6(gym_device_write), 없음 | 44-64 | 고침·새로 만듦 | `gym_device_write`는 옛 이름 그대로. `gym_phone_change`(06 "change_phone 소유자")·`gym_withdrawal`(가칭, 06의 실행 통로 `gym_command_exec`는 다음 단계)은 새로 만듦 |
+| SET 켜기·전역 PUBLIC EXECUTE 기본값 회수 | F0 62-74 | 66-76 | 고침 | 대상 6개 역할, 기본값 회수는 새 3개 |
+| 01 `app.members` | F0 316-334 | 83-103 | 고침 | `auth_user_id` → 31 `private.accounts(id)` FK(RESTRICT, 옛 auth.users FK 대신). 번호 유일·형식, 이름 공백 금지, 성별, `push_enabled` 기본 true, 시각 트리거 |
+| 01 RLS·PUBLIC 회수 | F0 337-339 | 184-194 | 고침 | `anon, authenticated, service_role` 회수 대신 PUBLIC 회수 |
+| 01 번호 동기화 열 권한·정책 | F0 342-348 | 없음 | 뺌 | 번호 변경은 한 거래(아래 change_phone) |
+| 02 `app.terms` | J2 98-113 | 105-121 | 옮김 | 종류별 버전·시행 시각 유일, `is_required` true. 게시 역할 `gym_terms_publish`·`publish_terms`는 다음 단계(지금은 운영자 SQL, local-setup) |
+| 25 `app.command_results` | J2 119-137 | 135-155 | 옮김 | 지금 쓰는 동작은 `complete_signup`·`register_device` |
+| 03 `app.term_acceptances` | J3 48-57 | 123-133 | 옮김 | `subject_id`는 FK 없는 회원 id 사본(탈퇴 뒤에도 남음) |
+| 23 `app.push_devices` | J6 431-452 | 157-181 | 고침 | `session_id` → 32 FK(ON DELETE CASCADE) 추가(옛 세션 미러 대신. 세션 삭제 경로 모두에서 그 세션의 기기가 같은 거래에 지워짐). 옛 `token_kind`(Expo 결정)는 04·07에 없어 뺐다. 토큰 4096자 상한 |
+| `private.lock_namespace` 'push_token' 72007 | 없음 | 200-207 | 새로 만듦 | 같은 서명 CREATE OR REPLACE. 옛 J6은 토큰 잠금에 계정 이름 공간을 썼다 |
+| `private.command_input_hash` | J2 331-334 | 209-213 | 옮김 | – |
+| `private.request_lock_key`·`lock_request_key` | J2 339-354 | 215-233 | 옮김 | – |
+| `private.resolve_result` | J2 357-364 | 235-243 | 옮김 | – |
+| `private.actor_session`(주체 세션) | J2 `check_actor` 등 | 245-268 | 새로 만듦 | V2 `auth_actor_session`과 같은 판정(세션 부재·audience·만료 GA001)을 다른 소유자가 쓰는 invoker 도우미. 세션의 확인 시각도 돌려준다 |
+| `private.is_recent` | J3 114-135 `request_amr_recent` | 270-276 | 고침 | JWT amr 대신 32의 확인 시각과 창(초) |
+| `private.normalize_signup_input` | J3 91-110 | 278-299 | 옮김 | 오류 봉투 대신 GA002 |
+| `core.check_terms` | J3 139-159 | 301-323 | 옮김 | 오류 봉투 대신 GA007 |
+| 도우미 PUBLIC 회수·EXECUTE·스키마 USAGE | J2 90-93, J3 206-218 | 325-350 | 고침 | 쓰는 소유자에게만 |
+| `gym_signup` 열 권한·정책 | J3 249-262 | 356-388 | 고침 | 정책 함수(`is_session_account`·`auth_confirmed_phone`·`is_session_member`) 대신 `request_actor()` 하위 질의와 31 번호 비교 |
+| `gym_auth` 01 계정 열 읽기 | J2 243-244(`gym_registered_lookup`) | 390-392 | 고침 | 찾기 발송의 가입 완료 확인용 `auth_user_id`만 |
+| `gym_phone_change` 열 권한·정책 | 없음 | 394-411 | 새로 만듦 | 31·01의 번호와 식별 열만 SELECT·UPDATE, 갱신은 주체 계정·회원만 |
+| `gym_withdrawal` 열 권한·정책 | 없음 | 413-438 | 새로 만듦 | 01 잠금용 정책(WITH CHECK false), 01·31·주체 회원의 25 삭제 |
+| `gym_device_write` 열 권한·정책 | J6 536-561 | 440-478 | 고침 | 정책 함수 대신 `request_actor()`. 삽입·갱신 새 행은 현재 세션의 N·S로 고정 |
+| private CREATE 임시 부여·회수 | J3 220 | 480-481, 1068-1071 | 고침 | 대상 5개 소유자 |
+| 02 `private.signup_status` | J2 482-493 `signup_status_from_session` | 489-505 | 고침 | 봉투 jsonb 대신 boolean, 관리자 전용 계정 GA004 |
+| 03 `private.complete_signup` | J3 165-204 `signup_account_check`, 277-366 `complete_signup_from_session` | 507-593 | 고침 | 31 FK 행 쓰기(옛 순서 첫 단계)는 A2가 이미 만들므로 없다. 순서 계정 잠금 → 세션·31 재조회 → 기존 회원 결과(같은 R은 저장 결과, 새 R은 기존 N, 다른 입력 GA006) → 인증번호 확인 10분(Spring 창 주입) → 비밀번호 설정 → 관리자 전용 GA004 → 만 14세(한국 날짜) → check_terms → 01·03·25. 01 고유 충돌은 GA005. 관리 권한(04 center_admins) 확인은 다음 단계 연결 지점 |
+| 가입 함수 PUBLIC 회수·`gym_app` EXECUTE | J3 369-372 | 595-599 | 고침 | `authenticated` 대신 `gym_app` |
+| `private.change_phone` | F0 350-369 `sync_member_phone`(트리거) | 601-642 | 새로 만듦 | 트리거 대신 한 거래: 계정 잠금 → 세션 재조회 → 최근 비밀번호 10분(GA003) → 점유 확인(31·01 전체, 미완료 계정 포함, GA002) → 31·01 번호 갱신. EXECUTE `gym_auth`만 |
+| `private.request_withdrawal` | 없음(옛 탈퇴는 `account_deletions` 대기열) | 644-684 | 새로 만듦 | 한 거래: 계정 잠금 → 최근 비밀번호 5분(GA003) → 01 잠금(없으면 GA008) → 그 N의 25 삭제 → 01 삭제(23 연쇄) → 31 삭제(32·33·35 연쇄). 26·06~09 정리는 다음 단계 연결 지점. 옛 J2 144-160 `account_deletions`는 뺌 |
+| `private.register_device` | J6 1091-1184 `register_device_from_session` | 686-766 | 고침 | 세션 미러 대신 32 세션 확인, 토큰 잠금 72007, 회원 없으면 GA008, 같은 R 다른 입력 GA006, 세션이 그사이 지워지면 FK로 GA001 |
+| `private.remove_device` | 없음 | 768-792 | 새로 만듦 | E1에서만(EXECUTE `gym_auth`). 회원 없는 세션은 0, 등록이 있는데 V 생략은 GA005, 그 N·S 행만 삭제 |
+| 기기 함수 PUBLIC 회수·EXECUTE | J6 1185-1188 | 794-798 | 고침 | `register_device`는 `gym_app`, `remove_device`는 `gym_auth` |
+| `private.auth_change_phone`(A6) | 없음 | 800-851 | 새로 만듦 | 번호 잠금 72003 → 세션 → 최근 비밀번호 10분(없으면 시도를 쓰지 않고 GA003) → 새 번호의 change_phone 인증번호 확인(오입력은 attempts 증가 값 반환) → 소진 → change_phone. 거절 오류는 소진까지 롤백 |
+| `private.auth_logout(timestamptz, uuid)` | V2 `auth_logout(timestamptz)` | 853-866 | 고침 | V2 함수를 DROP 뒤 V 인자를 받아 같은 거래에서 remove_device → 세션 삭제 |
+| `private.auth_issue_otp` | V2 같은 함수 | 868-983 | 고침 | 찾기(reset)의 가입 여부를 "member 계정 있음"에서 "member 계정과 01 행 있음"으로. 제한 검사 뒤 판정하는 순서는 그대로 |
+| `private.auth_open_password_session` | V2 같은 함수 | 985-1025 | 고침 | V2 이월 보완 (a): 성공하면 그 번호의 확정 실패와 함께 판정 시각보다 1분 넘게 이른 pending(확정 전에 끊긴 예약)도 해제 |
+| `private.auth_mark_password_verified` | V2 같은 함수 | 1027-1060 | 고침 | 이월 보완 (a): 그 세션의 1분 넘게 이른 pending도 해제 |
+| 새 진입 함수 PUBLIC 회수·`gym_app` EXECUTE | 없음 | 1062-1066 | 새로 만듦 | `auth_change_phone`·`auth_logout(timestamptz, uuid)` |
+| SET 끄기 | F0 441-442 | 1073-1078 | 고침 | 대상 6개 역할 |
+
+**V2 이월 보완 (b): 미래 행과 Retry-After.** V2의 판정 시각 방식(위 V2 절)은 `p_now + 5분` 이하인 행의 시각까지만 판정 시각을 올린다. 그래서 시계 오류 등으로 5분보다 먼 미래 시각의 행이 있으면 그 행은 세지 않고, 그 행 때문에 생길 잠금의 Retry-After는 실제 해제보다 최대 5분 짧게 나올 수 있다(짧게 알려 준 뒤 다시 요청하면 그때의 판정으로 다시 거절된다). 안전 쪽 오차(상한을 넘기지는 않음)라 고치지 않고 기록만 한다(04 34·35 주석과 같음).
+
+**보완 (a)의 1분 기준.** 비교 중일 수 있는 동시 요청의 pending은 남겨야 하므로 해제 대상은 "판정 시각보다 1분 넘게 이른 pending"이다(연결 대기 30초·`lock_timeout` 2초·비밀번호 비교 시간보다 넉넉한 값, 함수에 고정).
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-`20261217061740_journey2_common_contract.sql`부터 `20261218091417_b1_calendar_roster.sql`까지 17개 파일과 F0의 미이식 행은 아직 옮기지 않았다(J2의 `request_actor`만 V2로 옮김). 다음 단계에서 업무 기준선(표·함수·정책, 한 호출 한 거래)을 V3 이후로 옮기고 이 표에 행을 더한다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록 외)와 `20261217072838_journey2_member_row_policies.sql`, `20261217110737_journey4_centers_admin.sql`부터 `20261218091417_b1_calendar_roster.sql`까지의 센터·신청·이용권·수업·예약·실행 통로·알림, J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V4 이후로 옮기고 이 표에 행을 더한다.
