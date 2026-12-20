@@ -412,7 +412,8 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 	@Test
 	void resetClosesOtherSessionsAndKeepsThisOne() throws Exception {
 		String phone = newPhone();
-		JsonNode signup = registerWithPassword(phone, PASSWORD);
+		// 찾기는 가입을 마친 회원만 발송한다(V3)
+		JsonNode signup = registerMember(phone, PASSWORD);
 		JsonNode phoneA = login(phone, PASSWORD).data();
 		JsonNode phoneB = login(phone, PASSWORD).data();
 
@@ -489,7 +490,7 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 	@Test
 	void loginLocksAfterFiveFailuresForFifteenMinutesAndOtpStillWorks() throws Exception {
 		String phone = newPhone();
-		registerWithPassword(phone, PASSWORD);
+		registerMember(phone, PASSWORD);
 		double failedBefore = counter("gym.auth.login", "failed");
 		double lockedBefore = counter("gym.auth.login", "locked");
 		for (int i = 0; i < 4; i++) {

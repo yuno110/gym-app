@@ -104,7 +104,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					e -> assertThat(this.translator.translate(e)).isEqualTo(ErrorCode.SESSION_INVALID));
 		// 주체 없이 부르면 역시 GA001
 		assertThatThrownBy(() -> this.actorTransactions.anonymous(jdbc -> jdbc
-			.sql("select * from private.auth_logout(now())").query(String.class).list()))
+			.sql("select * from private.auth_logout(now(), null)").query(String.class).list()))
 			.isInstanceOfSatisfying(DataAccessException.class,
 					e -> assertThat(this.translator.translate(e)).isEqualTo(ErrorCode.SESSION_INVALID));
 	}
@@ -142,12 +142,13 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
 						+ "password_failures:gym_deploy:truetrue");
 
-			// 정책은 gym_auth 대상만
+			// 정책은 함수 소유자 대상만(V2 gym_auth, V3 가입·번호 변경·탈퇴·기기 소유자의 31·32 판정 열). gym_app 대상 정책은 없다.
 			assertThat(queryString(c, """
 					select string_agg(distinct array_to_string(roles, ','), ';') from pg_policies where schemaname = 'private'"""))
-				.isEqualTo("gym_auth");
+				.isEqualTo("gym_auth;gym_device_write;gym_phone_change;gym_signup;gym_withdrawal");
 
-			// 진입 함수 14개: gym_auth 소유 definer, search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음
+			// 진입 함수 15개(V2 14개 + V3 auth_change_phone, auth_logout 은 두 인자로 교체): gym_auth 소유 definer,
+			// search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음
 			assertThat(queryString(c, """
 					select count(*) || ':' || bool_and(pg_get_userbyid(p.proowner) = 'gym_auth')
 					       || bool_and(p.prosecdef) || bool_and(p.proconfig @> array['search_path=""'])
@@ -155,7 +156,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					       || bool_and(not has_function_privilege('gym_signup', p.oid, 'EXECUTE'))
 					from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname like 'auth\\_%'
 					  and p.proname not in ('auth_actor_session', 'auth_open_session', 'auth_failure_now', 'auth_failure_lock')"""))
-				.isEqualTo("14:truetruetruetruetrue");
+				.isEqualTo("15:truetruetruetruetrue");
 			// 내부 함수 네 개는 invoker, gym_app EXECUTE 없음
 			assertThat(queryString(c, """
 					select string_agg(p.proname || ':' || p.prosecdef || has_function_privilege('gym_app', p.oid, 'EXECUTE'),

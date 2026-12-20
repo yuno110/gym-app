@@ -104,9 +104,9 @@ class SkeletonIntegrationTest {
 	@Test
 	void flywayAppliedBaselineAndAppConnectsAsAppRole() throws Exception {
 		try (Connection c = deployConnection()) {
-			// V2(인증 기준선)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
+			// V3(회원 기준선)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
 			assertThat(queryString(c, "select string_agg(version || ':' || success, ',' order by installed_rank) "
-					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true,2:true");
+					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true,2:true,3:true");
 			assertThat(queryString(c, "show server_version")).startsWith("17.");
 			assertThat(queryString(c, "show timezone")).isEqualTo("Asia/Seoul");
 		}
@@ -154,12 +154,13 @@ class SkeletonIntegrationTest {
 					where n.nspname = 'private' and a.grantee = 0 and a.privilege_type = 'EXECUTE'"""))
 				.isEqualTo("0");
 
-			// 스키마 권한: gym_app 은 api USAGE 와 V2 부터 private USAGE(인증 진입 함수, 06 배포 기준 3), gym_signup 은 private USAGE.
+			// 스키마 권한: gym_app 은 api USAGE 와 V2 부터 private USAGE(인증 진입 함수, 06 배포 기준 3), app·core 없음.
+			// gym_signup 은 private USAGE 와 V3 부터 app(01·02·03·25)·core(check_terms) USAGE.
 			assertThat(queryString(c, """
 					select string_agg(s || ':' || has_schema_privilege('gym_app', s, 'USAGE')
 					                     || has_schema_privilege('gym_signup', s, 'USAGE'), ',' order by s)
 					from unnest(array['api', 'app', 'private', 'core']) s"""))
-				.isEqualTo("api:truefalse,app:falsefalse,core:falsefalse,private:truetrue");
+				.isEqualTo("api:truefalse,app:falsetrue,core:falsetrue,private:truetrue");
 
 			// 배포 계정의 gym_* 구성원 관계는 평소 상태(INHERIT FALSE·SET FALSE)로 끝나야 한다.
 			assertThat(queryString(c, """
@@ -167,11 +168,11 @@ class SkeletonIntegrationTest {
 					where pg_get_userbyid(m.roleid) like 'gym\\_%' and (m.inherit_option or m.set_option)"""))
 				.isEqualTo("0");
 
-			// 함수 생성 역할의 전역 기본 PUBLIC EXECUTE 회수가 남아 있다(V2 의 gym_auth 포함).
+			// 함수 생성 역할의 전역 기본 PUBLIC EXECUTE 회수가 남아 있다(V2 의 gym_auth, V3 의 세 소유자 포함).
 			assertThat(queryString(c, """
 					select string_agg(pg_get_userbyid(defaclrole), ',' order by pg_get_userbyid(defaclrole))
 					from pg_default_acl where defaclobjtype = 'f' and defaclnamespace = 0"""))
-				.isEqualTo("gym_auth,gym_deploy,gym_signup");
+				.isEqualTo("gym_auth,gym_deploy,gym_device_write,gym_phone_change,gym_signup,gym_withdrawal");
 		}
 	}
 
