@@ -18,13 +18,13 @@
 --   - 20: 시작 전(D < 시작)이고 미취소·미종료만(아니면 STATE_CHANGED), h일·1회 복구·종료일 −h·19 hold_cancel.
 --     21: 진행 중(시작 ≤ D ≤ effective_end)이고 미취소·미종료만, effective_end=D·신청 종료−D일 복구·19 hold_end.
 --     둘 다 새 종료일 밖(수업일 > 새 종료일)에 그 권의 확정·대기가 남으면 HOLD_CONFLICT 로 전부 거절한다.
---   - 49: 예정·진행(미취소·미종료·effective_end ≥ D)만 cancelled_at·ended_by=admin·A, h일·1회 전액 복구·종료일 −h·19
---     hold_cancel(admin). 새 종료일 밖 예정 건은 hold_cancel 원인으로 정리하고 pass_changed 한 건. 끝난 건은 STATE_CHANGED.
---   - 46: 미회수만(아니면 STATE_CHANGED) revoked_at=t·19 revoke(admin) → 홀딩 system 정리(예정 전액 취소, 진행은 D 까지 조기
---     종료, 원장 전후 종료일 같음) → 시작 전(starts_at > t) 확정·대기 전부를 revoke 원인으로 정리(원래 P 복구) → 승격 →
+--   - 49: 미회수 권의 예정·진행(미취소·미종료·effective_end ≥ D)만 cancelled_at·ended_by=admin·A, h일·1회 전액 복구·종료일 −h·19
+--     hold_cancel(admin). 새 종료일 밖 예정 건은 hold_cancel 원인으로 정리하고 pass_changed 한 건. 끝난 건·회수권은 STATE_CHANGED.
+--   - 46: 미회수만(아니면 STATE_CHANGED) revoked_at=t·19 revoke(admin) → 홀딩 system 정리(예정 전액 취소, 진행(오늘 끝나는
+--     effective_end = D 포함)은 D 까지 조기 종료, 원장 전후 종료일 같음) → 시작 전(starts_at > t) 확정·대기 전부를 revoke 원인으로 정리(원래 P 복구) → 승격 →
 --     pass_changed 한 건.
 --   - 47: 종료일 ≥ 시작일, 단축이면 ≥ D(아니면 INVALID_INPUT). 연장은 홀딩 유지, 단축은 홀딩 system 정리 → change_end
---     (전후 종료일) → 새 종료일 밖 예정 건 shorten 정리 → pass_changed.
+--     (전후 종료일) → 새 종료일 밖 예정 건 shorten 정리 → pass_changed. 같은 날짜(효과 없음)는 알림을 보내지 않는다.
 --   - 48: 횟수권만, 0 아닌 증감·공백 아닌 사유, 결과 잔여 ≥ 0(아니면 INVALID_INPUT). 전체와 잔여를 같이 바꾸고 19 adjust
 --     (A·note)·소진 재판정·pass_changed. 기존 예약·대기는 유지.
 --   - 50: active M·같은 C 의 L·M 의 P. check_booking 의 admin 모드(오픈·마감·정원 면제, 지난 수업은 당시 기간·홀딩만 보고
@@ -37,15 +37,17 @@
 --     원인으로 취소·원래 P 복구(system, 한도 사용 없음)·booking_cancelled 한 뒤, 자리가 난 회차를 (starts_at,id) 순으로 승격.
 --     비활성 M 의 개별 알림은 core.notify 가 만들지 않는다(해제 중 일반 알림 없음).
 --   - pass_changed(07 7장): 처리 거래당 대표 한 건, 사건 키 = pass_changed:그 거래의 대표 19 항목 id(46 revoke, 47 change_end,
---     48 adjust, 49 hold_cancel). 본문은 권 이름·변경 내용·홀딩 정리·예약 정리 요약이다. 문구는 확정 문구가 없어 임시 문구다.
+--     48 adjust, 49 hold_cancel). 본문은 권 이름·변경 내용·홀딩 정리·예약 정리(취소 확정·복구량·종료 대기·유지 예약) 요약이다. 문구는 확정 문구가 없어 임시 문구다.
 --   - 새 SQLSTATE: GA022 HOLD_CONFLICT, GA023 HOLD_LIMIT_EXCEEDED(07 2장 "홀딩 쓰기 단계에서 더한다"). 둘 다 409.
 --
 -- 사용자 결정과 작업자 결정(보고에 적음)
 --   - 회수권에 대한 47·48 은 PASS_REVOKED(409)로 거절한다(사용자 결정 2026-12-21, 05 7장·07 7장에 적음). 49 의 대상 홀딩이
---     회수권의 것이면 회수 때 이미 정리돼 STATE_CHANGED 다.
---   - 46·47 의 "진행 중 홀딩"은 effective_end > D 인 것만 D 로 조기 종료한다. effective_end = D 인 건은 오늘 자연 종료되어
---     바꿀 것이 없으므로(복구 0일) 건드리지 않는다.
---   - 47 에서 같은 날짜로 바꾸는 요청은 연장·단축이 아니므로 홀딩·예약을 정리하지 않고 change_end(전후 같음)만 남긴다.
+--     회수권의 것이면 STATE_CHANGED 다(회수 때 이미 정리돼 있고, 49 가 잠금 뒤 revoked_at 도 직접 본다).
+--   - 46·47 의 "진행 중 홀딩"은 05 7장 3·4 대로 effective_end ≥ D(오늘 끝나는 건 포함)인 미취소·미종료 건을 D 까지 조기
+--     종료한다(hold_end system, 복구 requested_end − D 일·0회, 전후 종료일 같음). 그래서 이미 정리된 홀딩의 49·21 은
+--     STATE_CHANGED 다(검증 지적 B1 수정).
+--   - 47 에서 같은 날짜로 바꾸는 요청은 연장·단축이 아니므로 홀딩·예약을 정리하지 않고 change_end(전후 같음)만 남기며,
+--     효과가 없으므로 pass_changed 를 보내지 않는다(05·07 에 정한 바 없음, 작업자 결정·05 7장에 적음).
 --   - 50 의 미노출 회차는 check_booking 1(노출 확인)대로 ACCESS_DENIED 다.
 --
 -- V9 보완(경미 지적 7·9)
@@ -800,7 +802,8 @@ end $$;
 -- 6-6. 권 변경의 예약 일괄 정리(05 6장 "일괄 정리와 승격"의 46·47·49 분기). 대상은 P 의 시작 전(starts_at > t) 확정·대기 중
 --      p_after_day 가 NULL 이면 전부(46), 아니면 수업일(한국) > p_after_day(47 단축·49). 대기 전부를 expired/원인·wait_ended 로
 --      먼저 끝내고, 확정을 cancelled/원인·원래 P 복구(system, 한도 사용 없음)·booking_cancelled 로 취소한 뒤, 자리가 난 회차를
---      (starts_at,id) 순으로 승격한다. 결과는 끝낸 대기·취소한 확정의 B 와 복구 횟수.
+--      (starts_at,id) 순으로 승격한다. 결과는 끝낸 대기·취소한 확정의 B 와 복구 횟수, 정리 뒤 이 P 에 남은 유지 예약(수업 종료
+--      전 확정)·유지 대기(시작 전 대기) 건수(07 7장 "종료 대기와 유지 예약을 구분").
 create function core.close_pass_bookings(p_center_id uuid, p_pass_id uuid, p_after_day date, p_reason text,
                                          p_now timestamptz)
   returns jsonb
@@ -867,12 +870,20 @@ begin
     perform core.promote_waitlist(p_center_id, v_class, p_now);
   end loop;
   return pg_catalog.jsonb_build_object('cancelled', pg_catalog.to_jsonb(v_cancelled),
-                                       'ended_waits', pg_catalog.to_jsonb(v_ended), 'refunded', v_refunded);
+                                       'ended_waits', pg_catalog.to_jsonb(v_ended), 'refunded', v_refunded,
+    'kept', (select pg_catalog.count(*) from app.bookings bk join app.classes l on l.center_id = bk.center_id
+                                                                              and l.id = bk.class_id
+              where bk.center_id = p_center_id and bk.pass_id = p_pass_id and bk.status = 'confirmed'
+                and p_now < l.ends_at),
+    'kept_waits', (select pg_catalog.count(*) from app.bookings bk join app.classes l on l.center_id = bk.center_id
+                                                                                    and l.id = bk.class_id
+                    where bk.center_id = p_center_id and bk.pass_id = p_pass_id and bk.status = 'waiting'
+                      and p_now < l.starts_at));
 end $$;
 
 -- 6-7. 회수·단축의 홀딩 정리(05 7장 "홀딩·기간 계산" 4). system 이 미취소·미종료 홀딩 중 예정(시작 > D)은 전액 취소
---      (hold_cancel +h·+1), 진행 중(시작 ≤ D < effective_end)은 D 까지 조기 종료(hold_end +신청 종료−D·0)한다. 원장의 전후
---      종료일은 같다. effective_end = D 인 건은 오늘 자연 종료라 그대로 둔다. 결과는 처리한 홀딩별 원래·처리 후 구간과 복구량.
+--      (hold_cancel +h·+1), 진행 중(시작 ≤ D ≤ effective_end, 오늘 끝나는 건 포함)은 D 까지 조기 종료(hold_end +신청 종료−D·0)
+--      한다. 원장의 전후 종료일은 같다. 결과는 처리한 홀딩별 원래·처리 후 구간과 복구량.
 create function core.close_pass_holds(p_center_id uuid, p_pass_id uuid, p_reason text, p_now timestamptz)
   returns jsonb
   language plpgsql volatile security invoker set search_path = '' as $$
@@ -889,7 +900,7 @@ begin
   end if;
   for h in select x.id, x.center_id, x.pass_id, x.starts_on, x.requested_end, x.effective_end, x.cancelled_at, x.ended_early_at from app.pass_holds x
             where x.center_id = p_center_id and x.pass_id = p_pass_id and x.cancelled_at is null
-              and x.ended_early_at is null and x.effective_end > d
+              and x.ended_early_at is null and x.effective_end >= d
             order by x.starts_on, x.id loop
     select * into strict p from app.passes x where x.id = p_pass_id for no key update;
     v := p;
@@ -929,7 +940,7 @@ begin
   if p_bookings is not null then
     v := v || ' / 예약 취소 ' || pg_catalog.jsonb_array_length(p_bookings -> 'cancelled') || '건(횟수 복구 '
          || (p_bookings ->> 'refunded') || '회), 대기 종료 ' || pg_catalog.jsonb_array_length(p_bookings -> 'ended_waits')
-         || '건';
+         || '건, 유지 예약 ' || (p_bookings ->> 'kept') || '건·유지 대기 ' || (p_bookings ->> 'kept_waits') || '건';
   end if;
   return v;
 end $$;
@@ -1134,8 +1145,11 @@ begin
   if v_new < v_old then
     v_bookings := core.close_pass_bookings(p_center_id, p.id, v_new, 'shorten', p_now);
   end if;
-  perform core.send_pass_changed(p_center_id, p.id, v_entry,
-    core.pass_change_body(p.name, '종료일 ' || v_old::text || ' → ' || v_new::text, v_holds, v_bookings));
+  -- 같은 날짜는 효과가 없으므로 change_end 만 남기고 pass_changed 를 보내지 않는다(작업자 결정, 05 7장)
+  if v_new <> v_old then
+    perform core.send_pass_changed(p_center_id, p.id, v_entry,
+      core.pass_change_body(p.name, '종료일 ' || v_old::text || ' → ' || v_new::text, v_holds, v_bookings));
+  end if;
   return p.id;
 end $$;
 
@@ -1170,7 +1184,8 @@ begin
   return p.id;
 end $$;
 
--- 6-18. 49 admin_cancel_hold(H) → H(05 7장, 07 7장 49 행). 같은 C 의 H 가 아니면 GA004, 취소·종료·끝난 건은 STATE_CHANGED.
+-- 6-18. 49 admin_cancel_hold(H) → H(05 7장, 07 7장 49 행). 같은 C 의 H 가 아니면 GA004, 취소·종료·끝난 건과 회수권의 건은
+--       STATE_CHANGED(사용자 결정 2026-12-21).
 create function core.admin_cancel_hold(p_center_id uuid, p_admin_id uuid, p_now timestamptz, p_arguments jsonb)
   returns uuid
   language plpgsql volatile security invoker set search_path = '' as $$
@@ -1192,7 +1207,7 @@ begin
   select * into strict p from app.passes x where x.id = h.pass_id for no key update;
   select x.id, x.center_id, x.pass_id, x.starts_on, x.requested_end, x.effective_end, x.cancelled_at, x.ended_early_at into strict h
     from app.pass_holds x where x.id = h.id;
-  if h.cancelled_at is not null or h.ended_early_at is not null or h.effective_end < d then
+  if p.revoked_at is not null or h.cancelled_at is not null or h.ended_early_at is not null or h.effective_end < d then
     raise exception 'admin_cancel_hold: 상태 변화' using errcode = 'GA005';
   end if;
   v_days := h.requested_end - h.starts_on + 1;

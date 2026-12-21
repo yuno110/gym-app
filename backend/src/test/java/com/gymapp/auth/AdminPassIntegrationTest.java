@@ -59,7 +59,7 @@ class AdminPassIntegrationTest extends HoldPassSupport {
 		assertThat(remaining(p)).isEqualTo(10);
 		assertThat(passChanged(p)).isEqualTo(1);
 		assertThat(text("select body from app.notifications where pass_id = ? and kind = 'pass_changed'", p))
-			.contains("회수").contains("예약 취소 1건").contains("대기 종료 1건");
+			.contains("회수").contains("예약 취소 1건").contains("대기 종료 1건").contains("유지 예약 0건·유지 대기 0건");
 		assertThat(count("select count(*) from app.notifications where kind = 'booking_cancelled' and class_id = ?", l2))
 			.isEqualTo(1);
 		assertThat(count("select count(*) from app.notifications where kind = 'promoted' and class_id = ?", l2))
@@ -148,6 +148,14 @@ class AdminPassIntegrationTest extends HoldPassSupport {
 				"change_end:admin:0/0/0/0:" + end.plusDays(10) + ">" + d.plusDays(4),
 				"refund:system:0/1/0/0:>"));
 		assertThat(passChanged(p)).isEqualTo(2);
+		assertThat(text("""
+				select string_agg(body, ' | ') from app.notifications where pass_id = ? and kind = 'pass_changed'""", p))
+			.contains("예약 취소 1건").contains("유지 예약 1건·유지 대기 0건");
+
+		// 같은 날짜는 효과가 없어 change_end(전후 같음)만 남고 pass_changed 는 보내지 않는다(M3)
+		ok(changeEnd(gym.admin(), gym.center(), p, d.plusDays(4), UUID.randomUUID()));
+		assertThat(ledgerOf(p)).endsWith(",change_end:admin:0/0/0/0:" + d.plusDays(4) + ">" + d.plusDays(4));
+		assertThat(passChanged(p)).isEqualTo(2);
 
 		UUID future = passWith(gym, n, "count", 3, null, d.plusDays(10), d.plusDays(20), 0, 0);
 		assertFailure(changeEnd(gym.admin(), gym.center(), future, d.plusDays(9), UUID.randomUUID()), 400,
@@ -234,6 +242,66 @@ class AdminPassIntegrationTest extends HoldPassSupport {
 		UUID ended = holdOk(n, q, d, d.plusDays(2));
 		ok(endHold(n.token(), ended, UUID.randomUUID()));
 		assertFailure(adminCancelHold(gym.admin(), gym.center(), ended, UUID.randomUUID()), 409, "STATE_CHANGED");
+		assertHoldInvariants(gym.center());
+	}
+
+	/**
+	 * 검증 지적 B1(1): 오늘 하루짜리 홀딩(D~D)은 46 회수 때 진행 중으로 D 까지 조기 종료된다(hold_end system 0일·0회, 전후
+	 * 종료일 같음). 이어 49 는 STATE_CHANGED 이고 종료일·홀딩·원장·pass_changed 건수가 그대로다(사용자 결정 2026-12-21).
+	 */
+	@Test
+	void adminCancelHoldAfterRevokeOfTodayHoldIsStateChanged() throws Exception {
+		Gym gym = newGym("adm-g");
+		Member n = registered(gym);
+		LocalDate d = today();
+		UUID p = passWith(gym, n, "count", 5, null, d, d.plusDays(30), 5, 2);
+		UUID h = holdOk(n, p, d, d);
+		LocalDate end = d.plusDays(31);
+		ok(revokePass(gym.admin(), gym.center(), p, UUID.randomUUID()));
+		assertThat(holdState(h)).isEqualTo(d + ",ended,system");
+		assertThat(passState(p)).isEqualTo(end + ",4,1,5,5,true");
+		assertThat(ledgerOf(p)).endsWith(",revoke:admin:0/0/0/0:>,hold_end:system:0/0/0/0:" + end + ">" + end);
+		String ledger = ledgerOf(p);
+		assertThat(passChanged(p)).isEqualTo(1);
+
+		assertFailure(adminCancelHold(gym.admin(), gym.center(), h, UUID.randomUUID()), 409, "STATE_CHANGED");
+		assertThat(passState(p)).isEqualTo(end + ",4,1,5,5,true");
+		assertThat(holdState(h)).isEqualTo(d + ",ended,system");
+		assertThat(ledgerOf(p)).isEqualTo(ledger);
+		assertThat(passChanged(p)).isEqualTo(1);
+		// 회원 21·20 도 회수권이면 PASS_REVOKED
+		assertFailure(endHold(n.token(), h, UUID.randomUUID()), 409, "PASS_REVOKED");
+		assertFailure(cancelHold(n.token(), h, UUID.randomUUID()), 409, "PASS_REVOKED");
+		assertHoldInvariants(gym.center());
+	}
+
+	/**
+	 * 검증 지적 B1(2): 오늘 시작한 권의 오늘 하루짜리 홀딩(D~D)은 47 로 종료일을 오늘로 줄이면 D 까지 조기 종료된다. 이어 49 는
+	 * 500 이 아니라 STATE_CHANGED 이고(종료일 D − 1 < 시작일이 되는 경로가 없음) 회원 21 도 STATE_CHANGED 다.
+	 */
+	@Test
+	void adminCancelHoldAfterShortenToTodayIsStateChanged() throws Exception {
+		Gym gym = newGym("adm-h");
+		Member n = registered(gym);
+		LocalDate d = today();
+		UUID p = passWith(gym, n, "count", 5, null, d, d.plusDays(30), 5, 2);
+		UUID h = holdOk(n, p, d, d);
+		ok(changeEnd(gym.admin(), gym.center(), p, d, UUID.randomUUID()));
+		assertThat(holdState(h)).isEqualTo(d + ",ended,system");
+		assertThat(passState(p)).isEqualTo(d + ",4,1,5,5,false");
+		assertThat(ledgerOf(p)).endsWith(String.join(",",
+				"hold_end:system:0/0/0/0:" + d.plusDays(31) + ">" + d.plusDays(31),
+				"change_end:admin:0/0/0/0:" + d.plusDays(31) + ">" + d));
+		String ledger = ledgerOf(p);
+		assertThat(passChanged(p)).isEqualTo(1);
+
+		Reply x = adminCancelHold(gym.admin(), gym.center(), h, UUID.randomUUID());
+		assertFailure(x, 409, "STATE_CHANGED");
+		assertFailure(endHold(n.token(), h, UUID.randomUUID()), 409, "STATE_CHANGED");
+		assertThat(passState(p)).isEqualTo(d + ",4,1,5,5,false");
+		assertThat(holdState(h)).isEqualTo(d + ",ended,system");
+		assertThat(ledgerOf(p)).isEqualTo(ledger);
+		assertThat(passChanged(p)).isEqualTo(1);
 		assertHoldInvariants(gym.center());
 	}
 

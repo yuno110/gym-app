@@ -300,35 +300,37 @@
 
 | 객체·문장 | 옛 위치 | 새 위치(V10 줄) | 상태 | 차이 |
 |---|---|---|---|---|
-| 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 70-79, 98-103, 1772-1777 | 고침 | 대상 역할 8개(`gym_deploy`·`gym_actor_check`·`gym_notify`·`gym_command_accept`·`gym_command_exec`·`gym_booking_read`·`gym_result_read`·`gym_past_pass`) |
-| 역할 `gym_past_pass` 생성·속성 확인, PUBLIC EXECUTE 기본값 회수 | J9 6-25(V5에서 `gym_booking_read`로 합쳤던 전환 전 역할) | 81-96, 105 | 고침 | `gym_booking_read`는 미회수 14만 읽으므로 회수권 이름 전용 소유자를 다시 둠(06 내부 함수 표 past_pass_name) |
-| `gym_actor_check` 14·16 읽기와 정책 `passes_actor_check_select`·`pass_holds_actor_check_select` | 없음 | 107-119 | 새로 만듦 | 19~21의 C 찾기. 주체 본인 active M의 14(회수 포함)·그 16만 |
-| `gym_command_exec` 14·16·17·18·19 열 권한, 정책 `pass_holds_exec_insert`·`pass_holds_exec_update`·`bookings_exec_admin_insert`·`booking_events_exec_admin_insert` | J10 345(16 SELECT만) | 120-161 | 새로 만듦 | 모두 같은 거래 26 행의 C·동작·주체·인자로 좁힘. 16 INSERT는 create_hold 주체 본인 active M의 권, UPDATE는 미취소·미종료 행을 20·21·49·46·47에서만, 17 INSERT는 admin_book 인자 M이 active인 confirmed/admin, 18은 50~52 주체 A만 |
-| `gym_notify` 정책 `notifications_notify_insert_pass_changed` | 없음 | 162-165 | 새로 만듦 | kind=pass_changed이고 같은 거래 26 행의 C만 |
-| `gym_past_pass` 열 권한·정책(01·08·17·13·14), `request_actor` EXECUTE | J9 30-32·36, 339, 359-361, 370-379 | 166-184 | 고침 | 옛 정책은 `check_actor(U,S,…)` 호출로 등록을 판정했다. 새 정책은 본인 계정 01 → 본인 active 08 → 그 M의 confirmed 17 → 그 13과 회수된 14(id·name·revoked_at)의 관계로만 좁히고, 노출·시작 검사는 `past_pass_name`이 한다. `check_actor` EXECUTE 없음. 쓰기 없음 |
-| CREATE 임시 부여·회수 | F0 372 | 186-189, 1764-1770 | 고침 | private: `gym_actor_check`·`gym_command_accept`·`gym_command_exec`·`gym_booking_read`·`gym_result_read`·`gym_past_pass`, core: `gym_notify`·`gym_command_exec` |
-| `private.command_arguments` | V8 119-291 | 191-447 | 고침 | 19~21·46~52 인자 정규화. 날짜 `^\d{4}-\d{2}-\d{2}$`와 date 변환, 19 시작 ≤ 신청 종료, 48 delta 0 아님·note 공백 아님, 51 note 공백은 null |
-| `private.command_center` | V5 5절 | 449-470 | 고침 | create_hold는 14, cancel_hold·end_hold는 16의 C(정책상 본인 active M의 행만이라 타인·없는 대상은 NULL → 접수 GA004) |
-| `core.notify_pass_changed(C,N,19 항목,P,본문)` | 없음 | 472-520 | 새로 만듦 | 소유 `gym_notify` 정의자, EXECUTE `gym_command_exec`만. 사건 키 `pass_changed:`19 항목 id, 항목 종류(adjust·change_end·revoke·hold_cancel)·권·수신 M 대조, 비활성 M이면 만들지 않음. 제목 "수강권 변경", 본문은 임시 문구 |
-| `core.reject` | V5 8-1 | 527-545 | 고침 | GA022 HOLD_CONFLICT·GA023 HOLD_LIMIT_EXCEEDED 추가 |
-| `core.apply_ledger` 9인자 일반형 | J10 174-309 | 546-676 | 고침 | 홀딩·회수·종료일·조정 종류의 증감·전후 종료일 규칙 검사, hold_id·old_end·new_end·note 기록, 원장 합 검산 |
-| `core.apply_ledger` 7인자 | V5 8-2 | 677-689 | 고침 | 일반형으로 넘김(issue·debit·refund·cancel_use만) |
-| `core.record_booking_event` 6인자(A·note) | 없음 | 690-707 | 새로 만듦 | 관리자 사건 |
-| `core.check_booking` | V5 8-8 | 708-799 | 고침 | admin 모드(오픈·마감·정원 면제, 지난 수업은 당시 기간·홀딩만, 회수는 PASS_REVOKED) |
-| `core.close_pass_bookings`·`core.close_pass_holds` | 없음 | 800-915 | 새로 만듦 | 05 6장 "일괄 정리와 승격"(대기 먼저 끝냄 → 확정 취소·원래 P 복구 → 승격)과 05 7장 홀딩 정리(예정 전액 취소, 진행은 D까지 조기 종료, 원장 전후 종료일 같음) |
-| `core.pass_change_body`·`core.send_pass_changed` | 없음 | 916-950 | 새로 만듦 | 대표 pass_changed 한 건의 본문과 발송 |
-| `core.member_pass`·`core.bookings_after`·`core.create_hold`·`core.change_own_hold` | 없음 | 951-1064 | 새로 만듦 | 19~21. 회원 01 → 센터 05 → 14 잠금, 16은 FOR UPDATE 없이 센터 잠금 아래 다시 읽음(닫힌 행이 UPDATE 정책에 걸려 안 보이지 않게) |
-| `core.admin_pass`·`core.revoke_pass`·`core.change_pass_end`·`core.adjust_uses`·`core.admin_cancel_hold` | 없음 | 1065-1212 | 새로 만듦 | 46~49. 회수권의 47·48은 PASS_REVOKED(사용자 결정 2026-12-21) |
-| `core.admin_book`·`core.admin_cancel` | 없음 | 1213-1333 | 새로 만듦 | 50~52. 유효 대기는 같은 B를 confirmed/admin으로 바꾸고 P 교체(18 promote admin), 알림은 booked 한 건. 51은 수업 종료부터 사유 필수. 새 core 함수 PUBLIC EXECUTE 회수 |
-| `private.run_command` | V8 485-555 | 1334-1424 | 고침 | 19~21·46~52 분기 |
-| `private.accept_command` | V8 557-615 | 1426-1485 | 고침 | 19~21은 registered(C는 command_center), 46~52는 admin |
-| `private.get_command_result`(X8) | V9 300-437 | 1487-1625 | 고침 | 19~21(등록, `{hold_id}`)·46~48(`{pass_id}`)·49(`{hold_id}`)·50~52(`{booking_id}`) |
-| `private.past_pass_name(t,B)` | 없음 | 1627-1643 | 새로 만듦 | 소유 `gym_past_pass` 정의자 STABLE, EXECUTE `gym_booking_read`만. 본인 확정·노출·시작한 B가 쓴 회수권 이름만 |
-| `private.get_class_options`·`private.list_my_bookings`·`private.get_calendar` | V5 11-5·11-6, V9 155-195 | 1645-1763 | 고침 | 14 지난 상세 usedPassName에 회수권 이름 연결, 15·16 범위가 0001-01-01 ~ 9999-12-31 밖이면 GA002 |
+| 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 72-81, 100-105, 1787-1792 | 고침 | 대상 역할 8개(`gym_deploy`·`gym_actor_check`·`gym_notify`·`gym_command_accept`·`gym_command_exec`·`gym_booking_read`·`gym_result_read`·`gym_past_pass`) |
+| 역할 `gym_past_pass` 생성·속성 확인, PUBLIC EXECUTE 기본값 회수 | J9 6-25(V5에서 `gym_booking_read`로 합쳤던 전환 전 역할) | 83-98, 107 | 고침 | `gym_booking_read`는 미회수 14만 읽으므로 회수권 이름 전용 소유자를 다시 둠(06 내부 함수 표 past_pass_name) |
+| `gym_actor_check` 14·16 읽기와 정책 `passes_actor_check_select`·`pass_holds_actor_check_select` | 없음 | 109-121 | 새로 만듦 | 19~21의 C 찾기. 주체 본인 active M의 14(회수 포함)·그 16만 |
+| `gym_command_exec` 14·16·17·18·19 열 권한, 정책 `pass_holds_exec_insert`·`pass_holds_exec_update`·`bookings_exec_admin_insert`·`booking_events_exec_admin_insert` | J10 345(16 SELECT만) | 122-163 | 새로 만듦 | 모두 같은 거래 26 행의 C·동작·주체·인자로 좁힘. 16 INSERT는 create_hold 주체 본인 active M의 권, UPDATE는 미취소·미종료 행을 20·21·49·46·47에서만, 17 INSERT는 admin_book 인자 M이 active인 confirmed/admin, 18은 50~52 주체 A만 |
+| `gym_notify` 정책 `notifications_notify_insert_pass_changed` | 없음 | 164-167 | 새로 만듦 | kind=pass_changed이고 같은 거래 26 행의 C만 |
+| `gym_past_pass` 열 권한·정책(01·08·17·13·14), `request_actor` EXECUTE | J9 30-32·36, 339, 359-361, 370-379 | 168-186 | 고침 | 옛 정책은 `check_actor(U,S,…)` 호출로 등록을 판정했다. 새 정책은 본인 계정 01 → 본인 active 08 → 그 M의 confirmed 17 → 그 13과 회수된 14(id·name·revoked_at)의 관계로만 좁히고, 노출·시작 검사는 `past_pass_name`이 한다. `check_actor` EXECUTE 없음. 쓰기 없음 |
+| CREATE 임시 부여·회수 | F0 372 | 188-191, 1779-1785 | 고침 | private: `gym_actor_check`·`gym_command_accept`·`gym_command_exec`·`gym_booking_read`·`gym_result_read`·`gym_past_pass`, core: `gym_notify`·`gym_command_exec` |
+| `private.command_arguments` | V8 119-291 | 193-449 | 고침 | 19~21·46~52 인자 정규화. 날짜 `^\d{4}-\d{2}-\d{2}$`와 date 변환, 19 시작 ≤ 신청 종료, 48 delta 0 아님·note 공백 아님, 51 note 공백은 null |
+| `private.command_center` | V5 5절 | 451-472 | 고침 | create_hold는 14, cancel_hold·end_hold는 16의 C(정책상 본인 active M의 행만이라 타인·없는 대상은 NULL → 접수 GA004) |
+| `core.notify_pass_changed(C,N,19 항목,P,본문)` | 없음 | 474-522 | 새로 만듦 | 소유 `gym_notify` 정의자, EXECUTE `gym_command_exec`만. 사건 키 `pass_changed:`19 항목 id, 항목 종류(adjust·change_end·revoke·hold_cancel)·권·수신 M 대조, 비활성 M이면 만들지 않음. 제목 "수강권 변경", 본문은 임시 문구 |
+| `core.reject` | V5 8-1 | 529-547 | 고침 | GA022 HOLD_CONFLICT·GA023 HOLD_LIMIT_EXCEEDED 추가 |
+| `core.apply_ledger` 9인자 일반형 | J10 174-309 | 548-678 | 고침 | 홀딩·회수·종료일·조정 종류의 증감·전후 종료일 규칙 검사, hold_id·old_end·new_end·note 기록, 원장 합 검산 |
+| `core.apply_ledger` 7인자 | V5 8-2 | 679-691 | 고침 | 일반형으로 넘김(issue·debit·refund·cancel_use만) |
+| `core.record_booking_event` 6인자(A·note) | 없음 | 692-709 | 새로 만듦 | 관리자 사건 |
+| `core.check_booking` | V5 8-8 | 710-801 | 고침 | admin 모드(오픈·마감·정원 면제, 지난 수업은 당시 기간·홀딩만, 회수는 PASS_REVOKED) |
+| `core.close_pass_bookings`·`core.close_pass_holds` | 없음 | 802-926 | 새로 만듦 | 05 6장 "일괄 정리와 승격"(대기 먼저 끝냄 → 확정 취소·원래 P 복구 → 승격)과 05 7장 홀딩 정리(예정 전액 취소, 진행은 오늘 끝나는 effective_end = D 건까지 D로 조기 종료, 원장 전후 종료일 같음). close_pass_bookings 결과에 유지 예약(수업 종료 전 확정)·유지 대기 건수 |
+| `core.pass_change_body`·`core.send_pass_changed` | 없음 | 927-961 | 새로 만듦 | 대표 pass_changed 한 건의 본문과 발송. 본문은 예약 취소·복구 횟수·대기 종료와 유지 예약·유지 대기를 구분(07 7장) |
+| `core.member_pass`·`core.bookings_after`·`core.create_hold`·`core.change_own_hold` | 없음 | 962-1075 | 새로 만듦 | 19~21. 회원 01 → 센터 05 → 14 잠금, 16은 FOR UPDATE 없이 센터 잠금 아래 다시 읽음(닫힌 행이 UPDATE 정책에 걸려 안 보이지 않게) |
+| `core.admin_pass`·`core.revoke_pass`·`core.change_pass_end`·`core.adjust_uses`·`core.admin_cancel_hold` | 없음 | 1076-1227 | 새로 만듦 | 46~49. 회수권의 47·48은 PASS_REVOKED, 49는 STATE_CHANGED(사용자 결정 2026-12-21). 47 같은 날짜는 pass_changed 없음 |
+| `core.admin_book`·`core.admin_cancel` | 없음 | 1228-1348 | 새로 만듦 | 50~52. 유효 대기는 같은 B를 confirmed/admin으로 바꾸고 P 교체(18 promote admin), 알림은 booked 한 건. 51은 수업 종료부터 사유 필수. 새 core 함수 PUBLIC EXECUTE 회수 |
+| `private.run_command` | V8 485-555 | 1349-1439 | 고침 | 19~21·46~52 분기 |
+| `private.accept_command` | V8 557-615 | 1441-1500 | 고침 | 19~21은 registered(C는 command_center), 46~52는 admin |
+| `private.get_command_result`(X8) | V9 300-437 | 1502-1640 | 고침 | 19~21(등록, `{hold_id}`)·46~48(`{pass_id}`)·49(`{hold_id}`)·50~52(`{booking_id}`) |
+| `private.past_pass_name(t,B)` | 없음 | 1642-1658 | 새로 만듦 | 소유 `gym_past_pass` 정의자 STABLE, EXECUTE `gym_booking_read`만. 본인 확정·노출·시작한 B가 쓴 회수권 이름만 |
+| `private.get_class_options`·`private.list_my_bookings`·`private.get_calendar` | V5 11-5·11-6, V9 155-195 | 1660-1778 | 고침 | 14 지난 상세 usedPassName에 회수권 이름 연결, 15·16 범위가 0001-01-01 ~ 9999-12-31 밖이면 GA002 |
 
 **잠금과 RLS.** 회원 홀딩은 회원 01 → 센터 05 → 14 순, 관리자 변경은 센터 05 → 14 순이다(05 2장). 16·17은 센터 잠금 아래에서 FOR UPDATE 없이 다시 읽는다. `SELECT … FOR UPDATE`는 UPDATE 정책의 USING도 적용해 이미 닫힌 행을 숨기므로, 잠금 읽기를 쓰면 STATE_CHANGED 대신 "없음"이 되기 때문이다.
 
-**작업자 결정.** 46·47의 진행 중 홀딩 정리는 effective_end > D인 건만 D로 조기 종료한다(= D는 오늘 자연 종료라 바꿀 것 없음). 47의 같은 날짜 요청은 change_end(전후 같음)만 남긴다. 50의 미노출 회차는 ACCESS_DENIED다. 해제·탈퇴 회원의 권도 관리자 46~49는 처리하고 알림만 만들지 않는다.
+**작업자 결정.** 46·47의 진행 중 홀딩 정리는 05 7장 3·4대로 effective_end ≥ D인 미취소·미종료 건(오늘 끝나는 건 포함)을 D까지 조기 종료한다(V10 검증 지적 B1로 처음의 "effective_end > D만"을 고쳤다. 그래서 정리된 홀딩의 49·21은 STATE_CHANGED이고, 47로 오늘까지 줄인 뒤 49가 500이 되던 경로가 없다). 49는 대상 홀딩의 권이 회수권이면 잠금 뒤 STATE_CHANGED로 막는다. 47의 같은 날짜 요청은 change_end(전후 같음)만 남기고 효과가 없으므로 pass_changed를 보내지 않는다(05·07에 정한 바 없음). 50의 미노출 회차는 ACCESS_DENIED다. 해제·탈퇴 회원의 권도 관리자 46~49는 처리하고 알림만 만들지 않는다.
+
+**후속 과제(이월).** X8에서 22·24(book_class·join_waitlist)에 같은 센터의 숨긴 회차 L을 넣으면 UNKNOWN, 없는 L이면 ACCESS_DENIED라 숨긴 회차의 존재가 구별된다(V10 검증 경미 지적 M1, V9부터 있던 것. 원인은 V5 classes_actor_check_select 정책에 is_visible 조건 없음). 06:320 원칙대로 결과가 없는 숨긴 L은 ACCESS_DENIED로 돌리고 결과가 있는 키는 DONE을 유지하도록 다음 V 파일에서 고친다.
 
 **이번에 만들지 않은 것.** 53 set_attendance, 24 발송 대기·22 설정, 알림 조회 28~30, pass_changed 확정 문구, @Scheduled 작업. 11 preview_disconnect의 refundUses는 46이 시작 전 확정을 모두 정리해 회수권 건이 cancel 범위에 남지 않으므로 바꾸지 않았다.
 
