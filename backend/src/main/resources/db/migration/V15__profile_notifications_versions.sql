@@ -36,15 +36,15 @@ grant usage on schema private to gym_member_write, gym_inbox_read, gym_release_p
 grant create on schema private to gym_member_write, gym_inbox_read, gym_release_publish, gym_result_read;
 grant usage on schema app to gym_member_write, gym_inbox_read;
 grant usage on schema api to gym_release_publish;
-grant execute on function private.request_actor() to gym_member_write, gym_inbox_read;
+grant execute on function private.request_actor() to gym_member_write;
 grant execute on function private.lock_namespace(text), private.request_lock_key(text, uuid, text, uuid),
   private.lock_request_key(text, uuid, text, uuid), private.command_input_hash(jsonb),
   private.resolve_result(text, uuid, text, uuid, bytea) to gym_member_write;
 
 -- 04. 01의 본인 세 열만 변경한다. 25는 회원 본인의 update_profile 성공만 쓴다.
-grant select (id, auth_user_id) on app.members to gym_member_write, gym_inbox_read;
+grant select (id, auth_user_id) on app.members to gym_member_write;
 grant update (name, birth_date, gender) on app.members to gym_member_write;
-create policy members_profile_inbox_read on app.members for select to gym_member_write, gym_inbox_read
+create policy members_profile_read on app.members for select to gym_member_write
   using (auth_user_id = (select a.user_id from private.request_actor() a));
 create policy members_profile_update on app.members for update to gym_member_write
   using (auth_user_id = (select a.user_id from private.request_actor() a))
@@ -63,6 +63,9 @@ create function private.profile_input(p_input jsonb) returns jsonb
   language plpgsql immutable security invoker set search_path = '' as $$
 declare
   v_date date;
+  -- ProfileInput의 Java 공백과 Unicode White_Space를 DB 로캘에 관계없이 같은 문자 집합으로 제거한다.
+  spaces constant text := U&'\0009\000A\000B\000C\000D\001C\001D\001E\001F\0020\0085\00A0\1680'
+                       || U&'\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000';
 begin
   if p_input is null or pg_catalog.jsonb_typeof(p_input) <> 'object'
      or p_input - array['name','birth_date','gender'] <> '{}'::jsonb
@@ -77,21 +80,42 @@ begin
   exception when invalid_datetime_format or datetime_field_overflow then
     raise exception 'profile_input: 생년월일 오류' using errcode = 'GA002';
   end;
-  return private.normalize_signup_input(p_input ->> 'name', v_date, p_input ->> 'gender', array[]::uuid[]) - 'term_ids';
+  return private.normalize_signup_input(pg_catalog.btrim(p_input ->> 'name', spaces), v_date,
+                                        p_input ->> 'gender', array[]::uuid[]) - 'term_ids';
 end $$;
 revoke all on function private.profile_input(jsonb) from public;
 grant execute on function private.profile_input(jsonb), private.normalize_signup_input(text, date, text, uuid[])
   to gym_member_write, gym_result_read;
 
--- 28. 09의 미읽음 집계 역할과 내역 읽기를 분리한다. RLS에서도 본인의 active 일반 건과 전역 예외만 허용한다.
-grant select (center_id, member_id, status) on app.center_members to gym_inbox_read;
-create policy center_members_inbox_read on app.center_members for select to gym_inbox_read
-  using (status = 'active' and member_id in (select m.id from app.members m));
+-- 28. RLS가 01·08을 직접 읽지 않고 검사 전용 정의자에게 유효한 세션·본인·등록을 확인한다.
+-- 전역 예외만 p_center_id가 null이다. 함수 밖에서 역할로 직접 읽으면 DB 문장 시각을 적용한다.
+create function private.can_read_notification(p_member_id uuid, p_center_id uuid, p_created_at timestamptz)
+  returns boolean language plpgsql stable security invoker set search_path = '' as $$
+declare
+  t timestamptz;
+begin
+  -- SET ROLE로 직접 읽을 때는 세션 설정으로 기간이나 만료 검사를 되돌릴 수 없다.
+  -- 이 역할로 실행되는 정의자는 list_notifications뿐이며 진입 시마다 t를 덮어쓴다.
+  if current_user = session_user or current_user = pg_catalog.current_setting('role') then
+    t := pg_catalog.statement_timestamp();
+  else
+    t := nullif(pg_catalog.current_setting('gym.inbox_at', true), '')::timestamptz;
+  end if;
+  if t is null or not pg_catalog.isfinite(t) or p_created_at <= t - interval '30 days' then
+    return false;
+  end if;
+  return (select a.member_id = p_member_id from private.check_actor(t,
+            case when p_center_id is null then 'member' else 'registered' end, p_center_id) a);
+exception when sqlstate 'GA001' or sqlstate 'GA004' or sqlstate 'GA008' then
+  return false;
+end $$;
+revoke all on function private.can_read_notification(uuid, uuid, timestamptz) from public;
+grant execute on function private.can_read_notification(uuid, uuid, timestamptz) to gym_inbox_read;
 grant select (id, member_id, center_id, kind, title, body, registration_result, class_id, class_date,
               pass_id, announcement_id, created_at, read_at) on app.notifications to gym_inbox_read;
 create policy notifications_inbox_read on app.notifications for select to gym_inbox_read
-  using (member_id in (select m.id from app.members m)
-         and (kind in ('registration','disconnected') or center_id in (select cm.center_id from app.center_members cm)));
+  using (private.can_read_notification(member_id,
+           case when kind in ('registration','disconnected') then null else center_id end, created_at));
 
 -- X1. 공통 시각은 공개하지 않는다. 운영자가 O4로 게시하기 전까지 행 없음(HTTP 503).
 create table api.app_versions (
@@ -156,9 +180,12 @@ create function private.list_notifications(p_now timestamptz, p_center_id uuid) 
 declare
   a record;
   v jsonb;
+  previous_at text := pg_catalog.current_setting('gym.inbox_at', true);
 begin
   select * into a from private.check_actor(p_now, case when p_center_id is null then 'member' else 'registered' end,
                                          p_center_id);
+  -- RLS도 같은 주입 시각으로 판정한다. 호출자가 설정한 값은 쓰지 않으며 집계 후 복원한다.
+  perform pg_catalog.set_config('gym.inbox_at', p_now::text, true);
   select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
            'notification_id', n.id, 'center_id', n.center_id, 'kind', n.kind, 'title', n.title, 'body', n.body,
            'registration_result', n.registration_result, 'class_id', n.class_id, 'class_date', n.class_date,
@@ -169,6 +196,7 @@ begin
     from app.notifications n
    where n.member_id = a.member_id and n.created_at > p_now - interval '30 days'
      and (n.kind in ('registration','disconnected') or n.center_id = p_center_id);
+  perform pg_catalog.set_config('gym.inbox_at', previous_at, true);
   return v;
 end $$;
 revoke all on function private.list_notifications(timestamptz, uuid) from public;

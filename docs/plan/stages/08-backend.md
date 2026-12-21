@@ -30,6 +30,8 @@ V15·16의 HTTP와 PostgreSQL 시험은 `ProfileIntegrationTest`(04·X8, 경합�
 
 2026-12-21 작성 단계에서 JDK 21과 Testcontainers PostgreSQL 17로 위 시험 20건 및 기존 골격·인증 DB·회원 DB·정리 회귀를 함께 실행했다. 집중 52건, `backend`의 `gradlew.bat test --rerun --console=plain` 전체 258건에서 실패·오류·건너뜀은 각각 0건이었다. V14에서 V15·16 이관 후 Flyway validate가 성공했고 재실행 때 적용한 이관은 0건이었다.
 
+같은 날 수정 단계에서 `FirstFlowBoundaryIntegrationTest`에 01 조회와 24시간 정리의 1ms 경합, 28의 HTTP·RLS 세션과 기간 대조, 조회 역할 권한 시험을 더했다. `ProfileIntegrationTest`에는 04·X8의 UUID 문자열 검사와 유니코드 공백 정규화·재전송·해시 대조, DB 단독 정규화 시험을 더했다. 같은 환경에서 이 6건과 기존 시험을 다시 실행했다. 정기 작업까지 포함한 집중 시험 66건, 전체 264건에서 실패·오류·건너뜀은 각각 0건이었다.
+
 ## 로컬 골격 전에
 
 1. [로컬 준비](../../backend/local-setup.md)의 사전점검으로 JDK 21·Docker·WSL2·Compose를 확인한다. 워크트리 간 포트 충돌을 피하고 로컬 대상과 이후 클라우드 대상을 구분한다. 예시 설정에는 변수명만 둔다.

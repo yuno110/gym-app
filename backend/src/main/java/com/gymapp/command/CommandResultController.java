@@ -12,8 +12,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.gymapp.auth.AuthPrincipal;
 import com.gymapp.common.api.ApiResponse;
+import com.gymapp.common.api.RequestIdDeserializer;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * X8 get_command_result(07 1장 경로 대응표 `POST /api/v1/command-results/query`, 2장 X8 표와 1~4, V9). 회원 앱·관리자 웹 접근
@@ -31,7 +33,9 @@ public class CommandResultController {
 		this.results = results;
 	}
 
-	public record QueryBody(@NotNull String operation, @NotNull UUID requestId, UUID centerId, @NotNull JsonNode input) {
+	public record QueryBody(@NotNull String operation,
+			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId, UUID centerId,
+			@NotNull JsonNode input) {
 	}
 
 	@PostMapping("/api/v1/command-results/query")

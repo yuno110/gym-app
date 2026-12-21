@@ -1,8 +1,10 @@
 package com.gymapp.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,13 +25,13 @@ class ProfileIntegrationTest extends BookingIntegrationTestSupport {
 		return Map.of("name", name, "birthDate", today().minusYears(14).toString(), "gender", "male");
 	}
 
-	private Reply update(String token, UUID key, Map<String, Object> input) throws Exception {
+	private Reply update(String token, Object key, Map<String, Object> input) throws Exception {
 		var body = new HashMap<>(input);
 		body.put("requestId", key);
 		return call("PUT", PATH, token, body);
 	}
 
-	private Reply query(String token, UUID key, Map<String, Object> input) throws Exception {
+	private Reply query(String token, Object key, Map<String, Object> input) throws Exception {
 		return post("/api/v1/command-results/query", token,
 				Map.of("operation", "update_profile", "requestId", key, "input", input));
 	}
@@ -82,6 +84,60 @@ class ProfileIntegrationTest extends BookingIntegrationTestSupport {
 		assertThat(count("select count(*) from app.command_results where request_id = ?", key)).isZero();
 		assertThat(text("select name from app.members where id = ?", id)).isEqualTo(PROFILE_NAME);
 		assertThat(update(token, key, input).status()).isEqualTo(200);
+	}
+
+	@Test
+	void onlyCanonicalUuidStringsAreRequestKeysForProfileAndQuery() throws Exception {
+		JsonNode person = registerMember(newPhone(), PASSWORD);
+		String token = person.path("accessToken").asString();
+		UUID member = UUID.fromString(person.path("memberId").asString());
+		String key = UUID.randomUUID().toString();
+		var input = profile("이름");
+		for (Object invalid : List.of("A".repeat(22) + "==", "A".repeat(22), "1-1-1-1-1", " " + key, key + " ",
+				key.replace("-", ""), "{" + key + "}", 123, List.of(key))) {
+			assertFailure(update(token, invalid, input), 400, "INVALID_INPUT");
+			assertFailure(query(token, invalid, input), 400, "INVALID_INPUT");
+		}
+		assertThat(text("select name from app.members where id=?", member)).isEqualTo(PROFILE_NAME);
+		assertThat(count("select count(*) from app.command_results where actor_id=? and operation='update_profile'",
+				member)).isZero();
+		assertThat(update(token, key.toUpperCase(), input).status()).isEqualTo(200);
+		assertThat(query(token, key, input).data().path("state").asString()).isEqualTo("DONE");
+	}
+
+	@Test
+	void unicodeWhitespaceIsTrimmedOnlyAtTheEdgesForStorageRetryAndRecovery() throws Exception {
+		JsonNode person = registerMember(newPhone(), PASSWORD);
+		String token = person.path("accessToken").asString();
+		UUID id = UUID.fromString(person.path("memberId").asString());
+		UUID key = UUID.randomUUID();
+		String spaces = "\u00a0\u0085\u2007\u202f\u3000\t \n";
+		for (String blank : List.of("\u00a0", "\u2007", "\u202f", "\u0085", spaces)) {
+			assertFailure(update(token, key, profile(blank)), 400, "INVALID_INPUT");
+			assertFailure(query(token, key, profile(blank)), 400, "INVALID_INPUT");
+		}
+		assertThat(count("select count(*) from app.command_results where request_id=?", key)).isZero();
+		assertThat(text("select name from app.members where id=?", id)).isEqualTo(PROFILE_NAME);
+		String name = "윤  가\u00a0람";
+		var padded = profile(spaces + name + spaces);
+		assertThat(update(token, key, padded).status()).isEqualTo(200);
+		assertThat(text("select name from app.members where id=?", id)).isEqualTo(name);
+		assertThat(update(token, key, profile(name)).status()).isEqualTo(200);
+		assertThat(query(token, key, padded).data().path("state").asString()).isEqualTo("DONE");
+		assertThat(query(token, key, profile(name)).data().path("state").asString()).isEqualTo("DONE");
+		assertFailure(query(token, key, profile("윤 가 람")), 409, "REQUEST_CONFLICT");
+		assertThat(count("select count(*) from app.command_results where request_id=?", key)).isOne();
+	}
+
+	@Test
+	void databaseNormalizesTheSameWhitespaceWithoutHttpBinding() throws Exception {
+		String sql = """
+				select private.profile_input(jsonb_build_object('name', ?, 'birth_date', '2000-01-01',
+					'gender', 'male')) ->> 'name'""";
+		String spaces = "\t\u2007\u00a0\u0085\u202f\u3000";
+		assertThat(text(sql, spaces + "이\u00a0  름" + spaces)).isEqualTo("이\u00a0  름");
+		assertThatThrownBy(() -> text(sql, spaces)).isInstanceOf(SQLException.class)
+			.extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("GA002");
 	}
 
 	@Test

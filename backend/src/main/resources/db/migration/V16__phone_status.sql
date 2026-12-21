@@ -22,14 +22,14 @@ set role gym_deploy;
 grant usage on schema private, app to gym_registered_lookup;
 grant create on schema private to gym_registered_lookup, gym_auth_prune;
 
--- 전체 1분·24시간 상한까지 같은 거래에서 검사한다. 다른 인증 경로와 잠금을 공유하지 않는다.
+-- 36의 조회·정리만 같은 잠금을 사용한다. OTP·로그인과는 독립적이다.
 create or replace function private.lock_namespace(p_name text) returns integer
   language sql immutable strict parallel safe set search_path = '' as $$
   select case p_name when 'account' then 72001 when 'request_key' then 72002 when 'otp_phone' then 72003
                      when 'login_phone' then 72004 when 'login_ip' then 72005 when 'otp_ip' then 72006
                      when 'push_token' then 72007 when 'phone_status' then 72008 end
 $$;
-grant execute on function private.lock_namespace(text) to gym_registered_lookup;
+grant execute on function private.lock_namespace(text) to gym_registered_lookup, gym_auth_prune;
 
 -- 인증 표 36. 허용한 조회 한 번당 한 행. 번호·IP 원문, 가입 여부, 계정 및 세션 ID를 저장하지 않는다.
 create table private.phone_status_lookups (
@@ -133,6 +133,8 @@ begin
   delete from private.password_failures where failed_at <= cutoff;
   get diagnostics changed = row_count;
   n := n + changed;
+  -- 먼저 대기 중인 조회가 자기 판정 시각에 유효한 행을 셀 때까지 36의 경계 행을 지우지 않는다.
+  perform pg_catalog.pg_advisory_xact_lock(private.lock_namespace('phone_status'), 0);
   delete from private.phone_status_lookups where checked_at <= least(p_now, statement_timestamp()) - interval '24 hours';
   get diagnostics changed = row_count;
   return n + changed;

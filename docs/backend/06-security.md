@@ -103,11 +103,11 @@ V15에서 `gym_member_write`·`gym_inbox_read`·`gym_release_publish`·`gym_op_r
 | 역할 | V15에서 갖는 권한과 정책 |
 |---|---|
 | `gym_app` | `private.update_profile`·`private.list_notifications` EXECUTE 추가. `api.app_versions`의 platform·minimum_build·latest_build·store_url만 SELECT. `app_versions_public_select`는 ios·android만 허용한다. 공통 시각과 O4 접근 금지 |
-| `gym_deploy` | `api.app_versions` 소유(ENABLE·FORCE RLS, PUBLIC 권한 없음, `set_row_timestamps` 트리거). INVOKER `private.profile_input` 소유. `profile_input`·`normalize_signup_input` EXECUTE를 `gym_member_write`·`gym_result_read`에 부여 |
-| `gym_result_read` | X8 `get_command_result` 교체. 위 두 도우미로 04 해시를 재현한다. 기존 진입 권한과 표 정책 유지 |
-| `gym_member_write`·`gym_inbox_read` | app USAGE, `request_actor`·`check_actor` EXECUTE, 01 id·auth_user_id SELECT(`members_profile_inbox_read`, 본인) |
+| `gym_deploy` | `api.app_versions` 소유(ENABLE·FORCE RLS, PUBLIC 권한 없음, `set_row_timestamps` 트리거). INVOKER `private.profile_input`·`private.can_read_notification` 소유. `profile_input`·`normalize_signup_input` EXECUTE는 `gym_member_write`·`gym_result_read`에, `can_read_notification` EXECUTE는 `gym_inbox_read`에만 부여 |
+| `gym_result_read` | X8 `get_command_result` 교체. `profile_input`으로 04와 같은 정규화·해시를 적용한다. 기존 진입 권한과 표 정책 유지 |
+| `gym_member_write`·`gym_inbox_read` | app USAGE, `check_actor` EXECUTE. `request_actor` EXECUTE와 01 id·auth_user_id SELECT(`members_profile_read`, 본인)는 `gym_member_write`만 받는다 |
 | `gym_member_write` | DEFINER `update_profile` 소유. `lock_namespace`·`request_lock_key`·`lock_request_key`·`command_input_hash`·`resolve_result` EXECUTE. 01 name·birth_date·gender UPDATE(`members_profile_update`, 본인). 25 actor_kind·actor_id·operation·request_id·input_hash·result_code·result_ref SELECT·INSERT(`command_results_profile_read`·`command_results_profile_insert`, 본인 member의 update_profile, INSERT는 OK와 본인 N 참조만) |
-| `gym_inbox_read` | DEFINER `list_notifications` 소유. 08 center_id·member_id·status SELECT(`center_members_inbox_read`, 본인 active). 21 id·member_id·center_id·kind·title·body·registration_result·class_id·class_date·pass_id·announcement_id·created_at·read_at SELECT(`notifications_inbox_read`, 본인의 active 일반 건과 registration·disconnected만). 함수에서 선택 센터와 30일 미만을 확인 |
+| `gym_inbox_read` | DEFINER `list_notifications` 소유. 21 id·member_id·center_id·kind·title·body·registration_result·class_id·class_date·pass_id·announcement_id·created_at·read_at SELECT. `notifications_inbox_read`는 `can_read_notification`과 검사 전용 DEFINER `check_actor`로 유효 세션·본인·30일 미만을 확인한다. 일반 건은 해당 센터 active까지 요구하며 registration·disconnected는 등록 조건만 면제한다. 01·08·31·32 직접 권한 없음 |
 | `gym_release_publish` | api USAGE, DEFINER `release_version` 소유. 28 공개 네 열 SELECT·INSERT와 platform 외 세 열 UPDATE(`app_versions_release_select`·`app_versions_release_insert`·`app_versions_release_update`, 전체 행). 역행은 함수에서 거절 |
 | `gym_op_release` | O4 운영 실행 역할. `private.release_version` EXECUTE만 추가. 표 권한 없음 |
 
@@ -120,7 +120,7 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 | `gym_app` | `private.is_registered` EXECUTE만 추가. 36의 직접 권한 없음 |
 | `gym_deploy` | `private.phone_status_lookups`(36) 소유. ENABLE·FORCE RLS, PUBLIC 권한 없음. 기존 `lock_namespace`에 phone_status=72008 추가 |
 | `gym_registered_lookup` | NOLOGIN·NOINHERIT·NOBYPASSRLS, private·app USAGE. DEFINER `is_registered` 소유, `lock_namespace` EXECUTE. 01 phone만 SELECT(`members_registered_lookup_select`, 전체). 36 phone_hash·client_ip_hash·checked_at만 SELECT·INSERT(`phone_status_lookup_read`·`phone_status_lookup_insert`, 전체) |
-| `gym_auth_prune` | 기존 DEFINER `prune_auth` 교체, `gym_app` EXECUTE 유지. 36 checked_at만 SELECT와 행 DELETE(`phone_status_prune_read`·`phone_status_prune_delete`, DB 문장 시각에서 24시간 경과). 두 해시 열 읽기 불가 |
+| `gym_auth_prune` | 기존 DEFINER `prune_auth` 교체, `gym_app` EXECUTE 유지. `lock_namespace` EXECUTE로 36 삭제 직전 조회와 같은 거래 잠금(72008, 0)을 잡는다. 36 checked_at만 SELECT와 행 DELETE(`phone_status_prune_read`·`phone_status_prune_delete`, DB 문장 시각에서 24시간 경과). 두 해시 열 읽기 불가 |
 
 - Spring 접속 역할에 private USAGE가 생기더라도 인증 표 31~36에는 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다. V2에서 private USAGE를 주었고 `backend/src/test/java/com/gymapp/auth/AuthDatabaseIntegrationTest.java`가 직접 조회·변경 거절(42501)을, V3의 `MemberDatabaseIntegrationTest.java`가 01·02·03·23·25와 내부 함수(change_phone·remove_device·도우미·core.check_terms)의 직접 접근 거절을 확인한다.
 - 전환 전 `postgres`의 `gym_*` 구성원(명시 행과 ADMIN 행)에 관한 실측은 Supabase 기준이다. 관리형 공급자의 관리 역할로 같은 구성을 만들 수 있는지는 **D6 뒤 재확인**한다.
@@ -184,7 +184,7 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 | 일정·해제 미리보기·내 예약 | 17은 등록 C·본인 M의 confirmed 또는 마감 전 유효 waiting만. 연결된 13도 같은 C의 노출 L만 |
 | 권·홀딩·이력 | 14는 등록 C·본인 M의 미회수 P만. 15·16·19도 같은 C와 이 P를 통해 소유를 확인하고 19는 debit·refund·adjust만. 회수권 이름은 아래 별도 경로만 허용 |
 | 이력의 관련 수업 전용 | 등록 C·본인 M의 미회수 P에 속한 19.debit·refund의 (C,pass_id,booking_id)와 (C,P,B)가 일치하는 같은 M의 17.confirmed·cancelled만. 13은 그 17의 (C,class_id)와 일치하고 is_visible인 L만 |
-| 알림·미읽음 | 21은 본인 N·30일 미만이면서 등록 C 또는 registration·disconnected. 요청 C 생략과 선택 범위는 5절 적용 |
+| 알림·미읽음 | 21은 본인 N·30일 미만이면서 등록 C 또는 registration·disconnected. 요청 C 생략과 선택 범위는 5절 적용. 28의 `list_notifications`는 집계 직전에 거래 한정 `gym.inbox_at`을 Spring의 t로 덮어써 RLS와 공유하고 집계 후 복원한다. `gym_inbox_read`로 직접 읽으면 이 설정을 무시하고 DB 문장 시각으로 검사한다 |
 | 인원·순위 전용 | 등록 C·노출 L에 속한 17의 confirmed·유효 waiting만 타 M까지 허용한다. 별도 집계 함수만 읽고 내 순위의 기준은 본인 유효 B에서 구한다 |
 
 정책의 세션·소유 판정은 비노출 definer로 격리한다. 01·08 정책 → 검사 소유자의 check_actor → 검사 전용 기초 정책으로 끝낸다. 하위 행에서 부모를 검사할 때도 19·16·15 → 14 → 등록 검사, 집계 17 → 13 → 등록 검사처럼 한 방향만 허용한다. 이력 전용 SELECT USING은 13 → 17 → 19 → 14 → 등록 검사 순으로만 참조한다. 이때 17에서 13을 다시 검사하지 않고, 19에서도 17을 역조회하지 않는다. 일정·집계 정책과 합치지 않는다. 검사 역할은 일반 조회 역할을 상속하지 않는다. 공개 번호 존재·가입 전 자기 상태는 각 전용 경로에만 두고 일반 조회 정책에 OR로 더하지 않는다.

@@ -23,8 +23,10 @@ import com.gymapp.auth.AuthPrincipal;
 import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ApiResponse;
 import com.gymapp.common.api.ErrorCode;
+import com.gymapp.common.api.RequestIdDeserializer;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * 회원 기준선 엔드포인트(07 1장 경로 대응표의 02·03·04·28·32·34). 모두 회원 앱 접근 토큰이 필요하고
@@ -46,7 +48,7 @@ public class MemberController {
 	}
 
 	public record ProfileRequest(@NotNull JsonNode name, @NotNull JsonNode birthDate, @NotNull JsonNode gender,
-			@NotNull UUID requestId) {
+			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {
 	}
 
 	/** 32 입력: token, platform(ios/android), reset, R. */
