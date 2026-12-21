@@ -37,6 +37,20 @@ public final class JsonKeys {
 		return node;
 	}
 
+	/** camelCase → snake_case(X8 input 의 키, 07 1장). 이미 snake_case 인 키는 그대로다. */
+	public static String snakeKey(String key) {
+		StringBuilder b = new StringBuilder(key.length() + 4);
+		for (char c : key.toCharArray()) {
+			if (Character.isUpperCase(c)) {
+				b.append('_').append(Character.toLowerCase(c));
+			}
+			else {
+				b.append(c);
+			}
+		}
+		return b.toString();
+	}
+
 	public static String camelKey(String key) {
 		StringBuilder b = new StringBuilder(key.length());
 		boolean upper = false;

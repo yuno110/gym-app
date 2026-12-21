@@ -104,9 +104,9 @@ class SkeletonIntegrationTest {
 	@Test
 	void flywayAppliedBaselineAndAppConnectsAsAppRole() throws Exception {
 		try (Connection c = deployConnection()) {
-			// V8(센터 연결 끊기)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
+			// V9(달력·명단·회원 상세·결과 확인)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
 			assertThat(queryString(c, "select string_agg(version || ':' || success, ',' order by installed_rank) "
-					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true");
+					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true,9:true");
 			assertThat(queryString(c, "show server_version")).startsWith("17.");
 			assertThat(queryString(c, "show timezone")).isEqualTo("Asia/Seoul");
 		}
@@ -168,13 +168,13 @@ class SkeletonIntegrationTest {
 					where pg_get_userbyid(m.roleid) like 'gym\\_%' and (m.inherit_option or m.set_option)"""))
 				.isEqualTo("0");
 
-			// 함수 생성 역할의 전역 기본 PUBLIC EXECUTE 회수가 남아 있다(V2 의 gym_auth, V3 의 세 소유자, V4 의 열두 소유자, V5 의 두 소유자 포함).
+			// 함수 생성 역할의 전역 기본 PUBLIC EXECUTE 회수가 남아 있다(V2 의 gym_auth, V3 의 세 소유자, V4 의 열두 소유자, V5 의 두 소유자, V9 의 gym_result_read 포함).
 			assertThat(queryString(c, """
 					select string_agg(pg_get_userbyid(defaclrole), ',' order by pg_get_userbyid(defaclrole))
 					from pg_default_acl where defaclobjtype = 'f' and defaclnamespace = 0"""))
 				.isEqualTo("gym_actor_check,gym_admin_grant,gym_admin_read,gym_auth,gym_booking_read,gym_center_order,"
 						+ "gym_center_provision,gym_class_count,gym_command_accept,gym_command_entry,gym_command_exec,gym_deploy,gym_device_write,gym_link_read,"
-						+ "gym_member_read,gym_notify,gym_order_read,gym_phone_change,gym_signup,gym_withdrawal");
+						+ "gym_member_read,gym_notify,gym_order_read,gym_phone_change,gym_result_read,gym_signup,gym_withdrawal");
 		}
 	}
 

@@ -22,7 +22,7 @@ import com.gymapp.common.api.ApiResponse;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 회원 수업·예약·수강권(07 5장 13·14·16·17·18·22~25, 1장 경로 대응표의 경로를 이 단계에서 확정). 모두 회원 앱 접근 토큰이
+ * 회원 수업·예약·수강권(07 5장 13·14·15·16·17·18·22~25, 1장 경로 대응표의 경로를 이 단계에서 확정). 모두 회원 앱 접근 토큰이
  * 필요하고 등록·소유·상태는 DB 함수가 판정한다. 변경(22~25)은 마지막 R(requestId)이 필수이고 C 는 보내지 않는다
  * (DB 가 L·B 의 부모에서 찾는다, 07 2장).
  */
@@ -66,6 +66,20 @@ public class BookingController {
 			@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate untilDate,
 			@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.bookings.listMyBookings(principal, centerId, fromDate, untilDate));
+	}
+
+	/**
+	 * 15 get_calendar: 날짜별 표시 {day, marks}[](fromDate < untilDate, 한국 자정 기준). 표시는 present·absent·confirmed·
+	 * waiting 순으로 각 한 번, 네 가지면 waiting 을 뺀다(V9).
+	 */
+	@GetMapping("/api/v1/centers/{centerId}/calendar")
+	ApiResponse<JsonNode> calendar(@PathVariable UUID centerId,
+			@RequestParam(name = "fromDate", required = false)
+			@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+			@RequestParam(name = "untilDate", required = false)
+			@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate untilDate,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.bookings.getCalendar(principal, centerId, fromDate, untilDate));
 	}
 
 	/** 17 list_passes: {passes, manageableHolds}. */

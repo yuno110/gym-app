@@ -272,6 +272,28 @@
 
 **이번에 만들지 않은 것.** 24 발송 중단 `private.skip_disconnected_push`(07 8장 I4, 06 5절)는 24(`push_outbox`)가 아직 없어 만들지 않았다. 24를 만드는 단계가 `core.disconnect`의 해제 분기에 잇는다. 해제 중 일반 알림 숨김·재승인 뒤 복원은 알림 조회(28~30)가 없어 다음 단계다(새 일반 알림은 V5 `core.notify`가 비활성 M에 만들지 않음). 11의 refundUses는 `gym_booking_read`가 회수되지 않은 14만 읽으므로, 회수(46)를 만드는 단계에서 회수된 횟수권의 복구도 셈에 넣는다. 탈퇴 34는 07 I4와 달리 `core.disconnect`를 부르지 않고 V4·V6의 `request_withdrawal`이 08 withdrawn 전환과 `private.close_withdrawn_bookings`를 직접 부른다(같은 공용 정리).
 
+## V9 `V9__calendar_roster_member_command_results.sql` (15·X5·X6·X8, 2026-12-21)
+
+옛 파일: `supabase/migrations/20261218091417_b1_calendar_roster.sql`(이하 B1), `20261218062941_journey9_pass_booking_prep.sql`(이하 J9), `20261217061740_journey2_common_contract.sql`(이하 J2), `20261217192503_journey7_command_recovery.sql`(이하 J7). 옛 함수는 `*_from_session`(인자 S)·`api.*` 래퍼·봉투 반환이었고, 새 함수는 V4·V5처럼 `private.*(p_now,…)`가 SQLSTATE로 거절하고 snake_case jsonb를 돌려준다(Spring이 camelCase로). V1~V8은 고치지 않았다. 줄 범위는 V5·V6처럼 절 머리 구분선부터 센다.
+
+| 객체·문장 | 옛 위치 | 새 위치(V9 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 36-45, 64-69, 444-449 | 고침 | 대상 역할 5개(`gym_deploy`·`gym_actor_check`·`gym_admin_read`·`gym_booking_read`·`gym_result_read`) |
+| 역할 `gym_result_read` 생성·속성 확인, PUBLIC EXECUTE 기본값 회수 | J2 21(X8 소유 `gym_member_read`) | 47-62, 71 | 새로 만듦 | 옛 X8은 `gym_member_read`(회원 결과만)가 소유했다. 회원·관리자 양쪽의 25를 현재 주체로 좁혀 읽는 전용 역할을 새로 두었다(접수 소유자는 06 "검사와 26 추가만") |
+| `gym_admin_read` 열 권한·정책(08·01·09·13·14·15·16·19·17) | B1 1-52(`gym_roster_read`), J9 20-37·347·396(`gym_pass_admin`) | 73-123 | 고침 | 옛 명단·관리 권 전용 역할 둘을 V4 관리자 조회 소유자 `gym_admin_read` 하나로 합쳤다. 정책은 `is_session_admin(C)` 대신 본인 계정의 미회수 04 센터(V4 4-5 방식). 01은 해당 센터 active M의 회원만 더함 |
+| `gym_result_read` 열 권한·정책(01·04·25) | J2 479-496 | 125-136 | 고침 | 25 정책은 회원 본인 N 또는 본인 계정의 미회수 A의 행만 |
+| 도우미 EXECUTE, CREATE 임시 부여·회수 | B1 23-32·113, J9 30-37 | 138-153, 439-442 | 고침 | `command_arguments`(invoker라 `json_integer`·`utc_text`도)·해시·`resolve_result`·`check_actor`·`command_center`를 `gym_result_read`에, `utc_text`를 `gym_admin_read`에 |
+| 15 `private.get_calendar(t,C,from,until)` | B1 56-81 | 155-195 | 고침 | 소유 `gym_booking_read`(옛 `gym_calendar_read` 합침), EXECUTE `gym_app`. 대상은 V5 16과 같음(본인 confirmed·t < 취소 마감 waiting, 한국 자정 범위). 표시는 `coalesce(attendance,status)` 대신 confirmed의 출석 또는 'confirmed', waiting은 'waiting'으로 같은 결과. 네 가지면 waiting 제외. 옛 범위 상한 검사(9999 배타)는 date 형식이 막아 두지 않음. `pass_entries` EXECUTE를 `gym_admin_read`에 줌 |
+| X6 `private.get_class_roster(t,C,L)` | B1 85-109 | 197-233, 294-298 | 고침 | 소유 `gym_admin_read`(옛 `gym_roster_read`), 결과에 `class_id`·`class_type_id`·시각·`confirmed`(B 순)·`waiting`(t < 취소 마감, waitNo 순). waitNo는 07 long 문자열(옛과 같음) |
+| X5 `private.get_center_member(t,C,M)` | J9 646-719 | 234-298 | 고침 | 소유 `gym_admin_read`(옛 `gym_pass_admin`). active는 01, 끊김·탈퇴는 최신 09 사본. 권은 회수 포함 P 순(PassBase·`revoked_at`·`history`는 V5 `pass_entries`), 예약은 모든 상태 시작·B 순, `today` |
+| X8 `private.get_command_result(t,주체 종류,동작,R,C,input)` | J2 497-540, J7 1233-1314 | 300-437 | 고침 | 소유 `gym_result_read`. 접수(26)·PENDING·X7 분기 없음(한 거래 실행). 해시는 실행 통로 동작이면 run_command와 같은 `{center_id}‖command_arguments`, 10은 순열 그대로, 32는 검증한 현재 S 포함. 현재 접근 범위는 사용자 결정 2026-12-21(아래). 03·34는 대상 아님(GA002), 토큰 대상과 동작의 주체 종류가 다르면 GA004 |
+
+**X8의 현재 접근 범위(사용자 결정 2026-12-21).** 06~08은 가입 완료 회원이면 되고 원 C가 필수다. 22~25는 C 없이 `command_center`로 L·B의 센터를 찾아 현재 등록을 요구한다(해제·탈퇴 뒤 GA004). 관리자 동작은 그 C의 현재 유효 A이고 키의 주체는 현재 A다(재부여 뒤 같은 R은 다른 키라 UNKNOWN, 07 2장 "관리자 UNKNOWN은 재전송 금지"). 12만 예외로 본인 키의 결과가 있으면 현재 등록이 없어도 DONE `{}`이고, 결과가 없을 때만 그 C의 등록을 요구한다(없으면 GA004). 옛 J7의 "등록부 판정 뒤 조회"와 달리 12 성공을 X8로 확정할 수 있다.
+
+**조회 스냅샷.** 세 조회와 X8은 STABLE 정의자 함수라 권한 판정과 결과를 같은 스냅샷에서 읽는다(05 2장 "조회는 한 읽기 문장 안에서"). X8은 처리 중인 변경의 결과를 보지 못하므로 그동안은 UNKNOWN이고(N7), 변경이 커밋된 뒤 DONE이다.
+
+**이번에 만들지 않은 것.** 출석 기록(50 set_attendance)이 없어 달력의 present·absent와 명단의 출석은 시험에서 표에 직접 넣어 확인했다. 지난 확정에 쓴 회수권 이름 전용 R(06 14~16 행)과 회수(46)는 다음 단계다(X5는 회수 상태를 `revoked_at`으로 이미 보여 준다). 관리자 대리 예약·취소에서 명단·회원 상세로 대기 권을 고르는 흐름(05 4장 admin_book)은 대리 단계다.
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 X5·설정 변경(39), J9·J10의 calendar·roster(`20261218091417_b1_calendar_roster.sql`)·홀딩 쓰기·관리자 대리·수업·수강권 변경·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V8 이후로 옮기고 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 설정 변경(39), J9·J10의 홀딩 쓰기·관리자 대리·수업·수강권 변경·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V9 이후로 옮기고 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다.

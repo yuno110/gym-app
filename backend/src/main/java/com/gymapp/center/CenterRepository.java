@@ -96,6 +96,18 @@ public class CenterRepository {
 			.single()));
 	}
 
+	/** X5 get_center_member(V9, 관리자). */
+	public JsonNode getCenterMember(DbActor actor, Instant now, UUID centerId, UUID centerMemberId) {
+		return json(this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.get_center_member(cast(:now as timestamptz), cast(:center as uuid),
+				  cast(:member as uuid))::text""")
+			.param("now", odt(now))
+			.param("center", centerId)
+			.param("member", centerMemberId)
+			.query(String.class)
+			.single()));
+	}
+
 	public UUID getApprovedLink(DbActor actor, Instant now, UUID centerId, UUID joinRequestId) {
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
 				select private.get_approved_link(cast(:now as timestamptz), cast(:center as uuid), cast(:join as uuid))

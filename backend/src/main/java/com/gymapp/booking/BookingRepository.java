@@ -63,6 +63,30 @@ public class BookingRepository {
 			.single()));
 	}
 
+	/** 15 get_calendar(V9). */
+	public JsonNode getCalendar(DbActor actor, Instant now, UUID centerId, LocalDate from, LocalDate until) {
+		return json(this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.get_calendar(cast(:now as timestamptz), cast(:center as uuid), cast(:from as date),
+				  cast(:until as date))::text""")
+			.param("now", odt(now))
+			.param("center", centerId)
+			.param("from", from)
+			.param("until", until)
+			.query(String.class)
+			.single()));
+	}
+
+	/** X6 get_class_roster(V9, 관리자). */
+	public JsonNode getClassRoster(DbActor actor, Instant now, UUID centerId, UUID classId) {
+		return json(this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.get_class_roster(cast(:now as timestamptz), cast(:center as uuid), cast(:class as uuid))::text""")
+			.param("now", odt(now))
+			.param("center", centerId)
+			.param("class", classId)
+			.query(String.class)
+			.single()));
+	}
+
 	public JsonNode listPasses(DbActor actor, Instant now, UUID centerId) {
 		return json(this.tx.asActor(actor, jdbc -> jdbc
 			.sql("select private.list_passes(cast(:now as timestamptz), cast(:center as uuid))::text")

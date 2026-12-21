@@ -105,6 +105,10 @@ public class CenterService {
 		return command(principal, REJECT_JOIN, requestId, centerId, Map.of("join_request_id", joinRequestId.toString()));
 	}
 
+	public JsonNode getCenterMember(AuthPrincipal principal, UUID centerId, UUID centerMemberId) {
+		return this.repository.getCenterMember(principal.actor(), this.clock.instant(), centerId, centerMemberId);
+	}
+
 	public UUID getApprovedLink(AuthPrincipal principal, UUID centerId, UUID joinRequestId) {
 		return this.repository.getApprovedLink(principal.actor(), this.clock.instant(), centerId, joinRequestId);
 	}

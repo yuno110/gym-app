@@ -63,6 +63,14 @@ public class BookingService {
 		return this.repository.listMyBookings(principal.actor(), this.clock.instant(), centerId, from, until);
 	}
 
+	public JsonNode getCalendar(AuthPrincipal principal, UUID centerId, LocalDate from, LocalDate until) {
+		return this.repository.getCalendar(principal.actor(), this.clock.instant(), centerId, from, until);
+	}
+
+	public JsonNode getClassRoster(AuthPrincipal principal, UUID centerId, UUID classId) {
+		return this.repository.getClassRoster(principal.actor(), this.clock.instant(), centerId, classId);
+	}
+
 	public JsonNode listPasses(AuthPrincipal principal, UUID centerId) {
 		return this.repository.listPasses(principal.actor(), this.clock.instant(), centerId);
 	}

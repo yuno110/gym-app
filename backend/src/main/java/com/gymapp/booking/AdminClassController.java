@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,10 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 import com.gymapp.auth.AuthPrincipal;
 import com.gymapp.common.api.ApiResponse;
 
+import tools.jackson.databind.JsonNode;
+
 /**
- * 관리자 수업 종류·수업·수강권 생성(07 7장 40·41·45, 경로는 1장 대응표의 `/api/v1/admin/centers/{centerId}` 아래로 이 단계에서
+ * 관리자 수업 종류·수업·수강권 생성과 명단 조회(07 7장 40·41·45·X6, 경로는 1장 대응표의 `/api/v1/admin/centers/{centerId}` 아래로 이 단계에서
  * 확정). 관리자 웹 접근 토큰이 필요하고 해당 C 의 유효 권한(04)은 DB 함수가 매 호출 다시 확인한다. 관리자 변경은 응답 유실 때
- * 같은 R·새 R 모두 재전송하지 않는다(07 2장, X8 은 다음 단계).
+ * 같은 R·새 R 모두 재전송하지 않고 X8 로 확인한다(07 2장, V9).
  */
 @RestController
 @RequestMapping("/api/v1/admin/centers/{centerId}")
@@ -52,6 +55,16 @@ public class AdminClassController {
 			@NotNull LocalDate startsOn, @NotNull LocalDate endsOn, Integer totalUses, Integer cancelLimit,
 			@NotNull Integer holdDaysLimit, @NotNull Integer holdCountLimit, @NotNull List<@NotNull UUID> classTypeIds,
 			@NotNull UUID requestId) {
+	}
+
+	/**
+	 * X6 get_class_roster: L·K·시각과 확정(B 순)·유효 대기(waitNo 순)의 Roster. 프로필·이름·전화번호는 없다(X5 로 본다).
+	 * 다른 센터·없는 L 은 ACCESS_DENIED(V9).
+	 */
+	@GetMapping("/classes/{classId}/roster")
+	ApiResponse<JsonNode> roster(@PathVariable UUID centerId, @PathVariable UUID classId,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.bookings.getClassRoster(principal, centerId, classId));
 	}
 
 	/** 40 create_class_type → K. */
