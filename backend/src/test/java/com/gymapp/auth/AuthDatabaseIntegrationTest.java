@@ -37,7 +37,7 @@ import tools.jackson.databind.JsonNode;
 class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 
 	private static final String[] AUTH_TABLES = { "accounts", "auth_sessions", "auth_refresh_tokens", "otp_challenges",
-			"password_failures" };
+			"password_failures", "phone_status_lookups" };
 
 	private final SecureRandom random = new SecureRandom();
 
@@ -141,14 +141,14 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 				.isEqualTo("accounts:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
 						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
 						+ "password_failures:gym_deploy:truetrue,pending_commands:gym_deploy:truetrue,"
-						+ "shedlock:gym_deploy:truetrue");
+						+ "phone_status_lookups:gym_deploy:truetrue,shedlock:gym_deploy:truetrue");
 
 			// 잠금 표를 제외한 private 정책은 함수 소유자만 대상으로 한다.
 			assertThat(queryString(c, """
 					select string_agg(distinct array_to_string(roles, ','), ';') from pg_policies
 					where schemaname = 'private' and tablename <> 'shedlock'"""))
 				.isEqualTo("gym_actor_check;gym_admin_grant;gym_auth;gym_auth_prune;gym_command_accept;gym_command_exec;gym_device_write;"
-						+ "gym_incomplete_cleanup;gym_notify;gym_phone_change;gym_result_prune;gym_signup;gym_withdrawal");
+						+ "gym_incomplete_cleanup;gym_notify;gym_phone_change;gym_registered_lookup;gym_result_prune;gym_signup;gym_withdrawal");
 
 			// 진입 함수 15개(V2 14개 + V3 auth_change_phone, auth_logout 은 두 인자로 교체): gym_auth 소유 definer,
 			// search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음
@@ -182,11 +182,13 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(queryString(c, """
 					select count(*) from information_schema.role_table_grants
 					where grantee = 'gym_app' and table_schema = 'private' and table_name <> 'shedlock'""")).isEqualTo("0");
-			// 잠금 이름 공간 72003~72006 추가, 기존 값 유지. IP 키는 해시 앞 4바이트
+			// 잠금 이름 공간 72003~72008 추가, 기존 값 유지. IP 키는 해시 앞 4바이트
 			assertThat(queryString(c, "select private.lock_namespace('otp_phone') || ',' || private.lock_namespace('login_phone')"
 					+ " || ',' || private.lock_namespace('login_ip') || ',' || private.lock_namespace('otp_ip')"
 					+ " || ',' || private.lock_namespace('account') || ',' || private.lock_namespace('request_key')"))
 				.isEqualTo("72003,72004,72005,72006,72001,72002");
+			assertThat(queryString(c, "select private.lock_namespace('push_token') || ',' "
+					+ "|| private.lock_namespace('phone_status')")).isEqualTo("72007,72008");
 			assertThat(queryString(c, "select private.hash_lock_key('\\xffffffff00'::bytea) || ',' "
 					+ "|| private.hash_lock_key('\\x0000000102'::bytea)")).isEqualTo("-1,1");
 		}

@@ -74,6 +74,32 @@ public class AuthService {
 	public record Login(UUID authUserId, UUID sessionId, String accessToken, String refreshToken, long expiresAt) {
 	}
 
+	/** 01. 허용 건만 조회와 집계를 한 거래로 끝낸다. 지표에는 가입 여부도 싣지 않는다. */
+	public boolean isRegistered(String rawPhone, String clientIp) {
+		String phone = PhoneNumbers.normalize(rawPhone);
+		if (clientIp == null || clientIp.isBlank()) {
+			throw new ApiException(ErrorCode.TEMPORARILY_UNAVAILABLE);
+		}
+		AuthRepository.PhoneStatus result;
+		try {
+			result = this.repository.phoneStatus(phone, this.otpCodes.lookupPhoneHash(phone),
+					this.otpCodes.lookupIpHash(clientIp), this.clock.instant(), this.properties.phoneStatus());
+		}
+		catch (RuntimeException ex) {
+			count("gym.auth.phone.status", "failed");
+			throw ex;
+		}
+		if (result.retryAfterSeconds() != null) {
+			count("gym.auth.phone.status", "rate_limited");
+			throw new ApiException(ErrorCode.PHONE_STATUS_RATE_LIMITED, retryAfter(result.retryAfterSeconds()));
+		}
+		if (result.registered() == null) {
+			throw new ApiException(ErrorCode.INTERNAL_ERROR);
+		}
+		count("gym.auth.phone.status", "ok");
+		return result.registered();
+	}
+
 	// ------------------------------------------------------------------ A1 인증번호 발송
 
 	public void sendOtp(String rawPhone, String rawPurpose, AuthPrincipal principalOrNull, String clientIp) {

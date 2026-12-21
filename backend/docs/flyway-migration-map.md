@@ -376,6 +376,47 @@
 | `private.class_card` | V5 1717-1806 | 117-207 | 고침 | 13·14에서 시작 전과 0회는 보이되 선택 불가. 소진 후 경과일 제한 제거 |
 | `private.list_passes` | V5 1905-1955 | 209-260 | 고침 | 미회수권은 시작 전부터 종료일까지 표시. 종료 다음 날부터 숨기며 이력·홀딩 관리는 유지 |
 
+## V15 `V15__profile_notifications_versions.sql` (04·28·X1·O4 및 X8, 2026-12-21)
+
+| 객체·문장 | 옛 위치 | 새 위치(V15 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정·소유자·일시 권한 | F0, J2, J8 | 1–43, 120–122, 366–374 | 고침 | 배포 거래에만 SET과 private CREATE를 부여한다. 역할별 권한은 아래 표와 같다 |
+| 01·25 본인 RLS와 04 입력 | J2 547–622, journey2_member_row_policies | 44–85, 178–219 | 고침 | V3 입력 정규화와 V4 주체 검사를 재사용한다. R·회원 잠금, 세션 재검사, 프로필 교체와 성공 참조 N을 한 거래로 처리한다 |
+| 28 알림 조회 | J8 338–364 | 86–95, 153–176 | 고침 | V4 회원·등록 검사와 Spring t를 사용한다. 본인의 30일 미만 전역 예외, 지정한 active 센터 일반 건을 단일 집계한다 |
+| 28 앱 버전 표, O4 | J2 162–204, 669–701 | 96–118, 124–151 | 고침 | 공개 SELECT는 gym_app의 네 열만, 쓰기는 운영 역할이 함수를 호출한다. 공통 시각은 공개하지 않는다 |
+| X8 | V11 get_command_result | 221–364 | 고침 | 04에 프로필 정규화·해시와 N 참조를 추가한다. V11의 미노출 회차 거절 유지 |
+
+V15에서 `gym_member_write`·`gym_inbox_read`·`gym_release_publish`·`gym_op_release`를 NOLOGIN·NOINHERIT·NOBYPASSRLS로 만들었다. 모든 새 역할은 private USAGE만 공통으로 받는다. 함수 소유자 세 역할의 기본 PUBLIC EXECUTE와 새 함수의 PUBLIC EXECUTE를 회수한다. 이관 거래에서만 배포 계정에 `gym_deploy`·`gym_actor_check`·`gym_result_read`와 세 소유자 SET을 허용한다(INHERIT FALSE). 세 소유자와 `gym_result_read`의 private CREATE도 같은 거래에서 회수한다.
+
+| 역할 | V15에서 갖는 권한과 정책 |
+|---|---|
+| `gym_app` | `private.update_profile`·`private.list_notifications` EXECUTE 추가. `api.app_versions`의 platform·minimum_build·latest_build·store_url만 SELECT. `app_versions_public_select`는 ios·android만 허용한다. 공통 시각과 O4 접근 금지 |
+| `gym_deploy` | `api.app_versions` 소유(ENABLE·FORCE RLS, PUBLIC 권한 없음, `set_row_timestamps` 트리거). INVOKER `private.profile_input` 소유. `profile_input`·`normalize_signup_input` EXECUTE를 `gym_member_write`·`gym_result_read`에 부여 |
+| `gym_result_read` | X8 `get_command_result` 교체. 위 두 도우미로 04 해시를 재현한다. 기존 진입 권한과 표 정책 유지 |
+| `gym_member_write`·`gym_inbox_read` | app USAGE, `request_actor`·`check_actor` EXECUTE, 01 id·auth_user_id SELECT(`members_profile_inbox_read`, 본인) |
+| `gym_member_write` | DEFINER `update_profile` 소유. `lock_namespace`·`request_lock_key`·`lock_request_key`·`command_input_hash`·`resolve_result` EXECUTE. 01 name·birth_date·gender UPDATE(`members_profile_update`, 본인). 25 actor_kind·actor_id·operation·request_id·input_hash·result_code·result_ref SELECT·INSERT(`command_results_profile_read`·`command_results_profile_insert`, 본인 member의 update_profile, INSERT는 OK와 본인 N 참조만) |
+| `gym_inbox_read` | DEFINER `list_notifications` 소유. 08 center_id·member_id·status SELECT(`center_members_inbox_read`, 본인 active). 21 id·member_id·center_id·kind·title·body·registration_result·class_id·class_date·pass_id·announcement_id·created_at·read_at SELECT(`notifications_inbox_read`, 본인의 active 일반 건과 registration·disconnected만). 함수에서 선택 센터와 30일 미만을 확인 |
+| `gym_release_publish` | api USAGE, DEFINER `release_version` 소유. 28 공개 네 열 SELECT·INSERT와 platform 외 세 열 UPDATE(`app_versions_release_select`·`app_versions_release_insert`·`app_versions_release_update`, 전체 행). 역행은 함수에서 거절 |
+| `gym_op_release` | O4 운영 실행 역할. `private.release_version` EXECUTE만 추가. 표 권한 없음 |
+
+## V16 `V16__phone_status.sql` (01 공개 조회와 독립 제한, 2026-12-21)
+
+| 객체·문장 | 옛 위치 | 새 위치(V16 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정·역할·임시 권한과 회수 | F0, J2 | 1–24, 144–150 | 고침 | 배포 거래에서만 SET·private CREATE를 허용한다 |
+| `lock_namespace`와 36 | V3 202–207 | 25–57 | 추가 | 72008과 36의 권한·정책, 집계·정리 시각 인덱스 |
+| `private.is_registered` | J2 455–475 | 59–109 | 고침 | 01.phone 존재 판정 전 독립된 번호·IP·전체 창과 일일 상한을 검사한다. 429는 집계하지 않는다 |
+| `private.prune_auth` | V13 266–294 | 111–142 | 고침 | 기존 인증 정리와 같은 거래에서 36의 24시간 경과분을 삭제한다 |
+
+V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계정에 `gym_deploy`·`gym_registered_lookup`·`gym_auth_prune` SET을 허용한다(INHERIT FALSE). 두 함수 소유자의 private CREATE는 같은 거래에서 회수한다. 새 소유자의 기본 PUBLIC EXECUTE와 새 함수의 PUBLIC EXECUTE도 회수한다.
+
+| 역할 | V16에서 갖는 권한과 정책 |
+|---|---|
+| `gym_app` | `private.is_registered` EXECUTE만 추가. 36의 직접 권한 없음 |
+| `gym_deploy` | `private.phone_status_lookups`(36) 소유. ENABLE·FORCE RLS, PUBLIC 권한 없음. 기존 `lock_namespace`에 phone_status=72008 추가 |
+| `gym_registered_lookup` | NOLOGIN·NOINHERIT·NOBYPASSRLS, private·app USAGE. DEFINER `is_registered` 소유, `lock_namespace` EXECUTE. 01 phone만 SELECT(`members_registered_lookup_select`, 전체). 36 phone_hash·client_ip_hash·checked_at만 SELECT·INSERT(`phone_status_lookup_read`·`phone_status_lookup_insert`, 전체) |
+| `gym_auth_prune` | 기존 DEFINER `prune_auth` 교체, `gym_app` EXECUTE 유지. 36 checked_at만 SELECT와 행 DELETE(`phone_status_prune_read`·`phone_status_prune_delete`, DB 문장 시각에서 24시간 경과). 두 해시 열 읽기 불가 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V14 이후로 옮기고 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

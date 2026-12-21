@@ -45,7 +45,7 @@
 | 새 암호 AUTH-09·10 | 회원 S·없음 / A4 미시도·재입력 | 02 → true, A4 → same_password 또는 OK | 거절은 다른 암호 입력, 성공 기록 후 이 폰 유지·09 | 같은 암호 성공 처리 | 복원 A5→02 true면 미시도·재입력은 입력으로, 성공 확인은 09 | 전 |
 | 찾기 유실 AUTH-09·10 | 회원 S·없음 / A4 결과 불명 | A5→02 → true | 회원 종료·E4 확인 후 찾기 01부터 문자 재인증 | A4 자동 반복·09·32 | 뒤로도 미결 유지, 복귀 종료 우선 | 전 |
 
-가입·찾기 목적을 A2 전에 보호하고 성공한 U·S에 묶는다. 가입 03은 전송 직전에 전송 중으로, 찾기 A4는 전송 전에 결과 불명으로 기록한다. 목적·단계·세션을 검증하지 못하면 보류한다. 01은 국내 010 뒤 8자리를 8210 뒤 8자리로 보낸다. 암호는 8자 이상 대·소문자·숫자·특수문자와 확인 일치, 나이는 서버 한국 날짜로 14세 당일부터 허용한다. W는 종류별 current.json과 같은 사이트의 버전 HTML을 읽어 주소·kind·version·effective_at·term_id를 대조한다. 시각·버전 오류 또는 전송 실패면 동의를 막고 W부터 다시 읽는다.
+가입·찾기 목적을 A2 전에 보호하고 성공한 U·S에 묶는다. 가입 03은 전송 직전에 전송 중으로, 찾기 A4는 전송 전에 결과 불명으로 기록한다. 목적·단계·세션을 검증하지 못하면 보류한다. 01은 하이픈 없이 010 뒤 8자리를 보내고 서버가 8210 뒤 8자리로 정규화한다. 암호는 8자 이상 대·소문자·숫자·특수문자와 확인 일치, 나이는 서버 한국 날짜로 14세 당일부터 허용한다. W는 종류별 current.json과 같은 사이트의 버전 HTML을 읽어 주소·kind·version·effective_at·term_id를 대조한다. 시각·버전 오류 또는 전송 실패면 동의를 막고 W부터 다시 읽는다.
 
 ## 센터 검색과 신청 결과
 
@@ -78,12 +78,12 @@
 
 ## 복사해 대조할 가상 JSON
 
-아래 배열은 시험 자료다. 각 항목의 input과 response만 분리해서 비교한다. X1은 GET 필터와 원시 행 배열, 나머지는 api RPC 이름·POST 인자·단일 jsonb 응답이다. SDK 바깥 data/error, 헤더와 인증 자료는 생략했다. 앱에서는 중첩 키까지 camelCase로 바꾸고 열거값과 operation은 유지한다. 03은 평평한 프로필과 service·privacy 순서의 ID, 06은 별개 R과 center_share ID를 쓴다. X7은 Q만, X8은 원 R과 C를 바깥에 한 번씩 쓴다.
+아래 배열은 시험 자료다. 각 항목의 input과 response만 분리해서 비교한다. X1·01·28은 Spring REST 메서드·경로와 응답이다. 나머지는 전환 전 api RPC 이름·POST 인자·단일 jsonb 예시이며 실제 전송은 [07의 REST 대응표](../backend/07-api-specification.md#id-map)를 따른다. SDK 바깥 data/error, 헤더와 인증 자료는 생략했다. 앱에서는 중첩 키까지 camelCase로 바꾸고 열거값과 operation은 유지한다. 03은 평평한 프로필과 service·privacy 순서의 ID, 06은 별개 R과 center_share ID를 쓴다. X7은 Q만, X8은 원 R과 C를 바깥에 한 번씩 쓴다.
 
 ```json
 [
-  {"get":"app_versions","input":{"platform":"eq.ios","select":"platform,minimum_build,latest_build,store_url"},"response":[{"platform":"ios","minimum_build":10,"latest_build":12,"store_url":"https://example.invalid/store"}]},
-  {"rpc":"is_registered","input":{"phone":"821000000001"},"response":{"ok":true,"data":{"registered":false},"error":null}},
+  {"get":"/api/v1/app-versions/ios","input":{},"response":{"ok":true,"data":{"platform":"ios","minimumBuild":10,"latestBuild":12,"storeUrl":"https://example.invalid/store/ios"},"error":null}},
+  {"post":"/api/v1/auth/phone-status","input":{"phone":"01000000001"},"response":{"ok":true,"data":{"registered":false},"error":null}},
   {"rpc":"signup_status","input":{},"response":{"ok":true,"data":{"registered":false},"error":null}},
   {"rpc":"complete_signup","input":{"name":"하늘","birth_date":"2000-05-06","gender":"female","term_ids":["00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000002"],"request_id":"00000000-0000-4000-8000-000000000041"},"response":{"ok":true,"data":{"member_id":"00000000-0000-4000-8000-000000000005"},"error":null}},
   {"rpc":"signup_status","input":{},"response":{"ok":true,"data":{"registered":true},"error":null}},
@@ -112,7 +112,7 @@
   {"rpc":"list_my_centers","input":{},"response":{"ok":true,"data":{"active":[],"requests":[{"join_request_id":"00000000-0000-4000-8000-000000000020","center_id":"00000000-0000-4000-8000-000000000010","name":"가상센터","status":"pending"}],"global_unread":false,"today":"2027-01-10"},"error":null}},
   {"rpc":"list_my_centers","input":{},"response":{"ok":true,"data":{"active":[],"requests":[{"join_request_id":"00000000-0000-4000-8000-000000000020","center_id":"00000000-0000-4000-8000-000000000010","name":"가상센터","status":"rejected"}],"global_unread":true,"today":"2027-01-10"},"error":null}},
   {"rpc":"list_my_centers","input":{},"response":{"ok":true,"data":{"active":[{"center_id":"00000000-0000-4000-8000-000000000010","name":"가상센터","address":"시험로 1","phone":"문의 예시","opening_hours":"09:00~18:00","description":"시험용","has_unread":false}],"requests":[],"global_unread":true,"today":"2027-01-10"},"error":null}},
-  {"rpc":"list_notifications","input":{"center_id":null},"response":{"ok":true,"data":[{"notification_id":"00000000-0000-4000-8000-000000000055","center_id":"00000000-0000-4000-8000-000000000010","kind":"registration","title":"등록 승인","body":"가상센터 등록이 승인됐어요.","registration_result":"approved","class_id":null,"class_date":null,"pass_id":null,"announcement_id":null,"created_at":"2027-01-10T01:00:00Z","read_at":null}],"error":null}},
+  {"get":"/api/v1/me/notifications","input":{},"response":{"ok":true,"data":[{"notificationId":"00000000-0000-4000-8000-000000000055","centerId":"00000000-0000-4000-8000-000000000010","kind":"registration","title":"등록 승인","body":"가상센터 등록이 승인됐어요.","registrationResult":"approved","classId":null,"classDate":null,"passId":null,"announcementId":null,"createdAt":"2027-01-10T01:00:00Z","readAt":null}],"error":null}},
   {"rpc":"list_passes","input":{"center_id":"00000000-0000-4000-8000-000000000010"},"response":{"ok":true,"data":{"passes":[],"manageable_holds":[]},"error":null}}
 ]
 ```

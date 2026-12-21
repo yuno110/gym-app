@@ -11,6 +11,7 @@ import com.gymapp.auth.TokenService;
 import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ErrorCode;
 import com.gymapp.common.db.JsonKeys;
+import com.gymapp.member.ProfileInput;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -36,6 +37,9 @@ public class CommandResultService {
 	}
 
 	public JsonNode query(AuthPrincipal principal, String operation, UUID requestId, UUID centerId, JsonNode input) {
+		if ("update_profile".equals(operation)) {
+			ProfileInput.parse(input);
+		}
 		String actorKind = TokenService.AUDIENCE_ADMIN.equals(principal.audience()) ? "admin" : "member";
 		return this.repository.query(principal.actor(), this.clock.instant(), actorKind, operation, requestId, centerId,
 				snakeKeys(input));

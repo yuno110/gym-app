@@ -175,7 +175,7 @@ erDiagram
 
 가입 화면은 공개 웹 페이지(약관 공개 사이트 W)에서 약관 버전과 원문을 읽어요. W는 앱 서버 밖 정적 호스팅에 두고 요청 시각에 현행 약관을 골라 알려줘요([호스팅 결정](terms-site-hosting.md)). 가입 완료 시 DB에서 현재 필수 버전과 비교하고, 읽는 동안 문서가 바뀌었다면 새 버전 동의를 받아요. 센터별 정보 제공 동의도 신청 시점의 버전을 확인해요.
 
-1. `api.is_registered(phone)`은 번호를 국내 휴대폰 형식으로 검사하고 `821012345678`처럼 정규화해요. 가입을 마친 회원의 존재 여부만 반환해요.
+1. Spring은 01의 입력을 하이픈 없는 010 뒤 8자리로 검사하고 `821012345678`처럼 정규화해요. `private.is_registered`는 [조회 한도](04-table-specification.md#s36)를 확인한 뒤 가입을 마친 회원의 존재 여부만 반환해요.
 2. `api.signup_status()`는 인증된 본인의 가입 완료 여부만 알려줘요. 가입 전에는 센터 검색도 허용하지 않아요. 관리자 전용 계정은 별도 경로로 확인해요.
 3. 앱이 문자 인증과 비밀번호 설정을 마치면 `api.complete_signup`을 호출해요. 서버가 유효한 세션, 세션 표의 최근 인증번호 확인 시각, 계정의 확인된 전화번호, 관리자 계정 여부, 만 14세 이상, 필수 약관 버전을 검사해요. 생년월일 변경에도 같은 연령 검사를 써요.
 4. 회원과 약관 동의를 같은 트랜잭션에서 저장해요. 두 기기가 동시에 완료해도 계정당 한 행만 생겨요. 이미 완료된 가입의 재요청으로 기존 프로필을 덮어쓰지 않아요.
@@ -535,14 +535,14 @@ B는 예정된 예약이 있어 ‘사용 중’이에요. B가 푸시를 꺼 �
 
 | 기능과 요구사항 | DB 함수 | REST 경로 예시(골격 단계에서 확정) |
 |---|---|---|
-| 가입·프로필 AUTH, SET | `is_registered`, `signup_status`, `complete_signup`, `update_profile` | `GET /api/v1/me`, `PATCH /api/v1/me` 등. 로그인·토큰 갱신은 자체 인증 엔드포인트([07 3절](07-api-specification.md#auth)) |
+| 가입·프로필 AUTH, SET | `is_registered`, `signup_status`, `complete_signup`, `update_profile` | `POST /api/v1/auth/phone-status`, `GET /api/v1/me/signup-status`, `POST /api/v1/me/signup`, `PUT /api/v1/me/profile`. 로그인·토큰 갱신은 자체 인증 엔드포인트([07 3절](07-api-specification.md#auth)) |
 | 검색·신청 CTR | `search_centers`, `request_join`, `cancel_join`, `delete_rejected_join` | `GET /api/v1/centers`, `POST /api/v1/centers/{id}/requests` |
 | 센터 전환 HOME, SET | `list_my_centers`, `reorder_centers`, `preview_disconnect`, `disconnect_center` | `GET /api/v1/me/centers` 등 |
 | 수업과 내 일정 CLS, MY | `list_classes`, `get_class_options`, `get_calendar`, `list_my_bookings` | `GET /api/v1/centers/{id}/classes` 등 |
 | 수강권 PASS | `list_passes`, `get_pass_history`, `create_hold`, `cancel_hold`, `end_hold` | `POST /api/v1/passes/{id}/holds` 등 |
 | 예약 BKG | `book_class`, `cancel_booking` | `POST /api/v1/bookings`, `POST /api/v1/bookings/{id}/cancel` |
 | 대기 BKG | `join_waitlist`, `cancel_wait` | `POST /api/v1/waits`, `POST /api/v1/waits/{id}/cancel` |
-| 공지·알림 ANN, NTF, SET | `list_announcements`, `get_announcement`, `list_notifications`, `mark_read`, `mark_all_read`, `set_push_preferences`, `register_device`, `remove_device` | `GET /api/v1/notifications` 등 |
+| 공지·알림 ANN, NTF, SET | `list_announcements`, `get_announcement`, `list_notifications`, `mark_read`, `mark_all_read`, `set_push_preferences`, `register_device`, `remove_device` | `GET /api/v1/me/notifications` 등 |
 | 탈퇴 SET | `request_withdrawal` → 같은 거래에서 서버 전용 정리 함수 | `DELETE /api/v1/me` |
 
 관리자용 함수는 회원 앱부터 개발하는 동안 시드와 함께 테스트해요. 서비스 운영자가 만든 관리자 계정과 센터의 권한 매핑, 가입 미완료 정리에서 관리자 제외까지가 현재 관리자 인증 관련 범위예요. 관리자 로그인은 아이디 + 비밀번호(관리자 웹 U8)이고 회원과 같은 토큰·세션 체계에 대상 값을 달리해요(결정 D17).

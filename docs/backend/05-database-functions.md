@@ -25,13 +25,13 @@
 
 - 별칭은 다음 입력명과 타입으로 펼친다. C = center_id, M = center_member_id, J = join_request_id, L = class_id, P = pass_id, H = hold_id, B = booking_id, K = class_type_id, G = announcement_id, F = notification_id, V = device_id, Q = command_id, R = request_id다. 모두 uuid다. N은 member_id, A는 admin_id, U는 auth_user_id, S는 session_id로 서버가 결정하는 uuid다. J가 가리키는 06.id는 07·10의 request_id다. 요청 중복 방지용 R과 구별한다.
 - 별칭 외 같은 이름의 열은 [04의 자료형](04-table-specification.md)을 그대로 쓴다. 별도 표기 i는 integer, s는 text, b는 boolean, d는 date, z는 timestamptz, []는 배열이다. ?만 생략 또는 NULL 가능하다. 집합은 NULL 원소·중복을 거절한다. PATCH는 명시한 값만 변경한다. 없는 필드와 알 수 없는 코드, 잘못된 기간, 범위 초과는 INVALID_INPUT이다. ?는 업무 입력의 선택 여부다. SQL 위치 인자에는 DEFAULT를 두지 않고 외부 어댑터와 내부 호출부가 생략한 자리에 타입을 지정한 NULL을 채운다. PATCH 객체 안의 키 누락과는 구분한다.
-- 표의 두 자리 번호는 04의 테이블이다. 01~25는 app, 26·27과 31~35 인증 표는 private, 28은 api다(인증 표 배치는 V2로 확정). ‘조회’는 나열한 범위·열만 반환하고 ‘생성’은 명시한 값 및 04의 기본값·필수 FK·시각을 채운다. 별도 PK가 없으면 새 id를 발급한다. 변경형은 updated_at도 갱신한다. created_at·updated_at은 실제 DB 기록 시각이다. 날짜 D는 판정 시각 t의 한국 날짜, 수업일은 starts_at의 한국 날짜다. 기간은 양끝 포함, 시각 구간은 시작 포함·끝 제외다.
+- 표의 두 자리 번호는 04의 테이블이다. 01~25는 app, 26·27과 31~36 인증 표는 private, 28은 api다(인증 표 배치는 V2·V16에서 확정). ‘조회’는 나열한 범위·열만 반환하고 ‘생성’은 명시한 값 및 04의 기본값·필수 FK·시각을 채운다. 별도 PK가 없으면 새 id를 발급한다. 변경형은 updated_at도 갱신한다. created_at·updated_at은 실제 DB 기록 시각이다. 날짜 D는 판정 시각 t의 한국 날짜, 수업일은 starts_at의 한국 날짜다. 기간은 양끝 포함, 시각 구간은 시작 포함·끝 제외다.
 - 호출자는 공개, 인증(가입 전 포함), 회원(본인 N), 등록(본인 active M), 관리자(해당 C의 유효 A), 운영자, 서버 작업으로 한정한다. complete_signup을 포함한 회원·관리자 신규 변경 호출은 마지막 R이 필수다. 아래 업무 표의 함수 정의에서는 이 R을 생략했다. 관리자 업무 표의 호출에는 첫 인자 C도 필수다. C가 이미 표시된 경우 한 번만 받는다. 등록 호출은 C가 생략되면 L·P·H·B에서 C를 유일하게 구한다. 임의 C를 덧붙일 수 없다. 관리자 입력 M은 대리 대상이다. 연결된 모든 참조의 C와 M은 실제 부모까지 대조한다. 예를 들어 신규 연결 승인과 전역 읽음은 approve_join(C,J,new,review,NULL,NULL,true,R), mark_read(NULL,F,R)다.
 - 반환은 성공 ok=true, data와 error=NULL, 실패 ok=false, data=NULL과 error(code:s,retryable:b)다. Spring은 이 봉투에 HTTP 상태를 함께 붙인다([07 1절](07-api-specification.md#wire), 결정 D12). 조회는 표의 열로 만든 객체 또는 목록(빈 목록 허용), 변경은 OK와 화살표 뒤 대상 uuid 하나 또는 표시한 값이다. 참조 없는 OK도 허용한다. 보충 값은 재조회 결과로 구분한다. 예를 들어 book_class 성공은 bookingId=B1, status=confirmed, remainingUses=2, cancelsLeft=NULL을 함께 보여준다. 재전송 시 고정값은 코드와 보존 중인 참조뿐이다.
 
 ### 권한과 경계
 
-DB는 HTTP로 직접 노출하지 않는다. Spring 접속 역할은 허용한 api·private 진입점만 실행한다. V14까지의 실제 허용 범위는 [06 역할 표](06-security.md#roles)에 따른다. 로그인 없이 부를 수 있는 것은 is_registered와 app_versions 네 열뿐이다. 단순 invoker 조회에는 열 권한과 [RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 함께 적용한다. 전 표 기본 거절, PUBLIC·Spring 접속 역할과 객체 생성자별 불필요한 기본 실행 권한 회수가 출발점이다. 집계와 쓰기는 api의 얇은 invoker → private의 제한된 진입점 → core 순이다. 예를 들어 api.book_class → private.call_command(조합 역할 소유) → private.run_command → core.book_class이며 한 거래다(동시성 단순화 결정 1·9, 이름은 가칭). 호출 가능한 private 함수도 자체 검증하고 definer는 전용 소유자·빈 search_path·스키마 한정 이름을 쓴다. Spring에는 core 실행과 원본 직접 쓰기를 주지 않는다. 정기 작업용 실행권과 잠금 표 권한은 N12·N13에 따른다.
+DB는 HTTP로 직접 노출하지 않는다. Spring 접속 역할은 허용한 api·private 진입점만 실행한다. V16까지의 실제 허용 범위는 [06 역할 표](06-security.md#roles)에 따른다. 로그인 없이 부를 수 있는 것은 is_registered와 app_versions 네 열뿐이다. 단순 invoker 조회에는 열 권한과 [RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 함께 적용한다. 전 표 기본 거절, PUBLIC·Spring 접속 역할과 객체 생성자별 불필요한 기본 실행 권한 회수가 출발점이다. 집계와 쓰기는 api의 얇은 invoker → private의 제한된 진입점 → core 순이다. 예를 들어 api.book_class → private.call_command(조합 역할 소유) → private.run_command → core.book_class이며 한 거래다(동시성 단순화 결정 1·9, 이름은 가칭). 호출 가능한 private 함수도 자체 검증하고 definer는 전용 소유자·빈 search_path·스키마 한정 이름을 쓴다. Spring에는 core 실행과 원본 직접 쓰기를 주지 않는다. 정기 작업용 실행권과 잠금 표 권한은 N12·N13에 따른다.
 
 1. private.check_actor(검증된 U,S,필요 역할:s,C?,M?) → N?,A?,M?는 32 세션의 id=S와 account_id=U, 31 계정의 존재를 대조한다. 회원은 01.auth_user_id, 등록은 08.member_id·status, 관리자는 04.auth_user_id·center_id·revoked_at IS NULL까지 검사한다. 로그인 제한·정지 도입 시 유효성 조건도 추가한다. 정보가 없거나 다른 소유자면 존재 여부를 숨긴다. 01이 없어도 31.kind=admin이거나 04 매핑이 있으면 관리자 전용으로 분리한다. 유효 A의 센터 권한만 열고 회원 가입·비밀번호 재설정 흐름은 ACCESS_DENIED로 중단한다. 그 외 미완료자는 signup_status와 가입 요건을 갖춘 complete_signup만 추가 허용한다. 이 검사를 보호된 조회·RLS·실행 통로·푸시 모두에 적용하고 확인 실패 시 접근을 닫는다. 전환 전의 세션 미러·관리 표시 미러·27 차단 검사는 없어졌다.
 2. Spring이 접근 토큰의 서명·발급자·대상(audience)·만료를 검증하고 sub=U·sid=S를 거래 한정 설정값으로 넘긴다(결정 D3·D9). private.request_actor()가 그 값을 읽으며 값이 없으면 거절한다. 요청 본문의 역할·시각은 신뢰하지 않는다. 시스템 작업은 별도 진입점과 동작 허용 목록으로 제한한다. 내부 함수는 별도 표시가 없으면 호출 거래의 검증된 문맥 X=(actor_kind:s,N?,A?,U?,S?,C?,R?,t:z)를 첫 인자로 상속한다. 외부에서 X를 조립할 수 없다.
@@ -85,10 +85,10 @@ call_command에는 예외 블록(저장점)이 없다. 잠금 대기 초과 55P0
 
 | 주체·입력 → 결과 | 처리 순서와 예 |
 |---|---|
-| 공개 is_registered(phone) → b | 형식 검사 후 01.phone 존재만 반환한다. 완료 번호는 true, 미완료는 false, 해외 번호는 INVALID_INPUT이다. |
+| 공개 is_registered(phone) → b | V16에서 형식과 [36 조회 제한](04-table-specification.md#s36)을 먼저 확인하고 01.phone 존재만 반환한다. 허용한 호출만 36에 한 번 집계하고 34·35와 분리한다. 완료 번호는 true, 미완료는 false, 해외 번호는 INVALID_INPUT이다. |
 | 인증 signup_status() → b | 공통 검사에서 세션이 없으면 SESSION_INVALID다. 통과 후 관리자 전용은 ACCESS_DENIED다. 나머지는 U로 01 존재만 확인한다. 신규 인증번호 확인 직후 false, 비밀번호 찾기 중 false면 미가입 처리, 세션 삭제 후 SESSION_INVALID다. |
 | 인증 complete_signup(프로필,term_ids:uuid[]) → N | 순서는 U 계정 잠금 → 31·32·01·04 새 문장 재조회 → 아래 검사 → 01 삽입이다(회원 기준선 단계 V3 확정. 전환 전의 "01 먼저 삽입"은 31 FK 행 쓰기였고 31은 A2가 이미 만든다. 이미 회원이면 같은 R·같은 해시는 저장한 N, 새 R은 기존 N과 25 기록, 다른 해시는 REQUEST_CONFLICT. 04 관리 권한 부재 검사는 04를 만든 업무 기준선 1부 V4에서 더했다. 회수된 권한을 포함해 그 U의 04 행이 하나라도 있으면 관리자 전용으로 ACCESS_DENIED이고 signup_status도 같다). 거절 조건이면 거래 전체를 롤백한다. 미완료자는 32의 최근 인증번호 확인(otp_verified_at부터 10분 이내), 31의 확인된 번호와 비밀번호 설정, 관리자 계정·관리 권한 부재, 연령과 가입용 현행 약관을 검사한다. 01(U,phone,프로필,push_enabled=true)과 03(subject_id=N,term_id,accepted_at=t)를 한 번에 생성한다. 두 기기가 경쟁하면 기존 본인 N을 반환하고 덮어쓰지 않는다. 기존 R은 해시 대조, 타 번호 점유는 STATE_CHANGED, 인증 근거 부족은 REAUTH_REQUIRED다. N 생성 전 거절은 25에 가짜 주체를 만들지 않는다. |
-| 회원 update_profile(프로필) → N | 01 본인 행에서 세 값만 바꾼다. 개명은 active에 바로 반영되고 09는 불변이다. 만 14세 생일 당일과 이후는 허용하고 하루 전이면 전부 거절한다. |
+| 회원 update_profile(프로필) → N | V15의 `private.update_profile`이 R 잠금과 회원 잠금 후 세션·주체를 재확인하고 01 본인의 세 값과 25를 한 거래로 쓴다. 이름 앞뒤 공백은 03과 같이 제거한다. X8의 입력 해시도 `private.profile_input`으로 만든다. 개명은 active에 바로 반영되고 09는 불변이다. 만 14세 생일 당일과 이후는 허용하고 하루 전이면 전부 거절한다. |
 | 인증 change_phone(new_phone, 인증번호 확인 근거) → OK | 번호 변경은 31과 01.phone을 한 거래에서 바꾼다(이름 `private.change_phone`, 소유 `gym_phone_change`, A6 진입 함수 `private.auth_change_phone`만 부름. 회원 기준선 단계 확정). 새 번호 인증번호 잠금·확인 → U 계정 잠금 → 31·32 재조회와 최근 비밀번호 확인(10분, 없으면 REAUTH_REQUIRED) → 새 번호의 31·01 점유 검사(INVALID_INPUT) → 두 표 갱신 순이다. 회원 행이 없는 계정은 31만 바꾼다. 형식·고유 충돌은 전체 롤백이다. 전환 전의 `sync_confirmed_phone` 트리거·`sync_member_phone`·동기화 역할 `gym_phone_sync`와 그 잠금 대기 2초 HTTP 500 처리는 폐기했다([전환 결정](spring-migration-decision.md) 6절). |
 
 인증 표 31~35는 Spring의 인증 처리가 전용 private 함수(`private.auth_*`, 이름은 인증 단계 V2에서 확정)로만 읽고 쓰며 JPA 엔티티를 두지 않는다. JPA 엔티티는 이후 Java로 옮기는 업무 기능부터 쓴다(결정 D2, 사용자 결정 2026-12-20). 가입은 01을 삽입하기 전에 같은 U 거래 잠금을 먼저 얻고 READ COMMITTED의 새 VOLATILE 문장으로 31·32·01·04를 다시 읽어 검사한 뒤 01을 삽입한다(잠금 → 재조회 → 검사 → 삽입, V3). 번호 변경도 같은 U 잠금을 먼저 잡으므로 가입과 번호 변경이 겹쳐도 한쪽이 끝난 뒤 다른 쪽이 최신 번호를 읽는다. 01·04는 [31 계정](04-table-specification.md#s31)을 참조한다. 탈퇴·미완료 정리는 01 삭제와 04 해제 뒤 같은 거래에서 31을 지운다.
@@ -277,7 +277,7 @@ core.refresh_exhaustion(P) → exhausted_on:d?는 발급·확정·취소·조정
 |---|---|
 | 관리자 publish_announcement(title,body,is_pinned) → G | 센터 실행 통로로 20(C,A,제목,본문,고정,published_at) 생성 → 08.active별 announcement 생성이다. 공백 제목·본문은 INVALID_INPUT, 알림 생성 실패는 게시도 롤백한다. 수정·삭제는 P0에 없다. |
 | 등록 또는 관리자 list_announcements(C), get_announcement(C,G) | 20을 is_pinned 내림차순, published_at 내림차순, id 순으로 읽어 G·제목·고정·게시일을 반환한다. 상세는 본문을 더한다. 타 센터 G는 ACCESS_DENIED다. |
-| 회원 list_notifications(C?) | 21 본인의 표시 범위에서 created_at 최신순으로 F·C·종류·제목·본문·시각·read_at·이동 정보를 반환한다. C가 없으면 전역 예외만 준다. 관리자는 접근할 수 없다. |
+| 회원 list_notifications(C?) | 21 본인의 표시 범위에서 created_at 최신순으로 F·C·종류·제목·본문·시각·read_at·이동 정보를 반환한다. C가 없으면 전역 예외만, 지정 시 현재 active일 때만 그 일반 내역을 더한다. 미등록은 ACCESS_DENIED다. V15에서 09와 같은 30일 미만 기준으로 읽고 읽음 처리는 하지 않는다. 관리자는 접근할 수 없다. |
 | 회원 mark_read(C?,F) → F, mark_all_read(C?) → OK | 동일 범위의 read_at IS NULL만 현재 시각으로 바꾼다. 이미 읽은 시각은 유지한다. 단건 범위 밖은 ACCESS_DENIED다. 모두 읽음은 다른 센터 일반 건을 보존한다. |
 | 회원 set_push_preferences(push_enabled?,items:jsonb?) → OK | 적어도 한 변경이 필요하다. 01 전체 값과 22의 (N,kind)별 enabled를 삽입·갱신한다. items는 12종 중 서로 다른 kind:s와 enabled:b의 배열이다. 모르는 종류는 전체 거절한다. 전체 OFF여도 21은 생성한다. |
 | 회원 register_device(token,platform,reset:b) → V | 공백 토큰은 거절하고 01이 없으면 SIGNUP_INCOMPLETE다(회원 기준선 단계 V3 구현, 제출 토큰 잠금은 advisory 72007). 요청 키와 본인 01 잠금 후 종료 여부와 25를 재검사한다. 신규 요청만 제출 토큰 단위 거래 잠금(행 부재 포함)을 잡고, 같은 N·S 또는 제출 토큰에 해당하는 23을 id순으로 잠근 뒤 새 문장으로 두 조건과 세션을 재검사한다. 같은 N·S·토큰에 reset=false일 때만 V를 유지하고 platform과 이전과 구별되는 registered_at만 갱신한다. 그 외에는 두 조건의 합집합(0~2행)과 종속 24 전부를 삭제하고 새 V 한 건과 25를 함께 커밋한다. 첫 등록도 이 경로다. 인계는 이전 S 종료를 대신하지 않는다. 같은 R·해시 재시도와 X8은 원 S에 과거 결과만 반환하며 교체를 재실행하지 않는다. 25에 원 S 사본을 저장하고 생성 30일 경과와 원 S 소멸이 모두 충족될 때까지 보존한다. |
@@ -337,7 +337,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 30초마다 remind_classes(C) | 13 미폐강, 17.confirmed, reminder_created_at IS NULL, confirmed_at ≤ remind_at ≤ t < starts_at, 08.active와 해당 M의 최근 approved_at ≤ remind_at를 대조해 8절에서 class_reminder와 예약 표식을 함께 기록한다. 알림 기준 뒤 예약은 제외한다. |
 | 10·13·16·19시 remind_passes(C) | 14.revoked_at IS NULL, D=ends_on−5, 08.active를 다시 확인한다. t·D는 유지하고 8절의 생성 직전 실제 한국 날짜 조건도 적용한다. 지난 작업은 중복 키가 삭제됐어도 0건으로 마친다. 소진 포함, 회수·해제 제외다. 같은 종료일은 한 번만 생성한다. |
 | 매시 05분 prune_notifications(t) | 21.created_at부터 30일 경과한 행만 삭제한다. 17 표식은 유지한다. 기기는 32 세션이 사라질 때 23 FK로 연쇄 삭제한다. |
-| 매시 10분 prune_auth(t,보관 초) | 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 보관 기간은 24시간 제한 창을 포함한다. |
+| 매시 10분 prune_auth(t,보관 초) | 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 36.checked_at부터 24시간 경과분은 독립적으로 정리한다. |
 | 매시 15분 prune_command_results(t) | 25 생성 30일 경과 시 요청 키 잠금을 얻고 재검사한다. 잠긴 키는 건너뛴다. 기기 등록은 원 S가 사라져야 한다. 기존 결과는 23으로 원 S를 찾고 불명이면 회원 세션 전체가 사라질 때까지 보존한다. |
 
 전환 전의 drain_commands(26 선두 실행)는 한 거래 실행으로 없어졌다.
@@ -405,7 +405,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | N10 | 서로 다른 두 센터에 동시에 예약. 서로 기다리지 않음(한쪽 센터를 시험용으로 잠가도 다른 센터 요청은 정상 완료) |
 | N11 | DB 재시작 직전·직후의 요청(로컬 전용). 재시작 중 요청은 오류·유실로 끝나고 효과 0 또는 1(X8로 확인한 결과와 일치). 재시작 뒤 별도 재개 절차 없이 바로 처리 |
 | N12 | (a) 주체 없는 `gym_app`으로 call_system_command(t,expire_waits,C) 호출. 마감 시각 이상인 대기만 expired/deadline·wait_ended, 없으면 0건. 25 없음, 26 커밋 0. (b) 같은 C의 22와 동시 실행해 잠금과 N0 확인. (c) 센터 잠금 2초 초과 시 55P03, 효과·26 잔존 0, 다음 실행 성공. (d) U·S 또는 인계 Q가 있는 거래에서 작업 함수 거절(42501). (e) call_command 경로의 시스템 동작명은 INVALID_INPUT. (f) 같은 작업을 두 인스턴스에서 실행해 ShedLock과 DB 재검사로 중복 처리 0 |
-| N13 | `gym_app` 작업 추가 허용은 due_centers, call_system_command, prune_notifications, prune_auth, prune_command_results, incomplete_accounts, cleanup_incomplete EXECUTE와 private.shedlock SELECT·INSERT·UPDATE(lock_until, locked_at, locked_by)뿐이다. 원본·31~35 직접 접근, core·run_command·accept_system 실행, 소유자 전환은 거절한다. `gym_command_accept`는 run_command·call_system_command 호출 불가. 조합 역할은 NOLOGIN·NOINHERIT·NOBYPASSRLS, 구성원 SET·INHERIT FALSE. 조합 역할로 인계 누락·다른 Q·앞 거래 Q를 넣은 run_command는 거절, 효과·25 없음. 동일 DB 로그인은 주체 없는 거래에서 작업 진입점도 호출할 수 있다 |
+| N13 | `gym_app` 작업 추가 허용은 due_centers, call_system_command, prune_notifications, prune_auth, prune_command_results, incomplete_accounts, cleanup_incomplete EXECUTE와 private.shedlock SELECT·INSERT·UPDATE(lock_until, locked_at, locked_by)뿐이다. 원본·31~36 직접 접근, core·run_command·accept_system 실행, 소유자 전환은 거절한다. `gym_command_accept`는 run_command·call_system_command 호출 불가. 조합 역할은 NOLOGIN·NOINHERIT·NOBYPASSRLS, 구성원 SET·INHERIT FALSE. 조합 역할로 인계 누락·다른 Q·앞 거래 Q를 넣은 run_command는 거절, 효과·25 없음. 동일 DB 로그인은 주체 없는 거래에서 작업 진입점도 호출할 수 있다 |
 | N14 | 문장 시간 초과 주입(전환 뒤 추가, 단순화 결정 4). 효과 0이고 Spring이 봉투로 TEMPORARILY_UNAVAILABLE을 반환한다. X8 확인(UNKNOWN) 뒤 같은 R 재전송은 새 t로 판정해 효과 1 |
 | N15 | 탈퇴와 예약의 경합(전환 뒤 추가, 단순화 결정 5). 탈퇴가 먼저면 예약은 SESSION_INVALID다. 예약이 세션 확인을 통과한 뒤 탈퇴가 먼저 커밋되는 순서에서는 예약이 회원·등록 재확인에서 ACCESS_DENIED(403)로 거절될 수 있고 효과는 같다(0). 예약이 먼저면 탈퇴가 그 예약까지 정리. 어느 쪽이든 N0 통과 |
 | N16 | 승인·해제와 예약의 경합(전환 뒤 추가, 단순화 결정 1의 잠금 순서). 계정 → 회원 → 센터 잠금 순서로 교착 0, N0 통과 |
@@ -447,12 +447,13 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 27 private.account_deletions | 축소(새 기준선에서 만들지 않는 안) |
 | 28 api.app_versions | release_version, app_versions |
 | 31~35 인증 표 | Spring 인증 처리의 전용 함수, check_actor, change_phone, request_withdrawal, incomplete_accounts, cleanup_incomplete, prune_auth |
+| 36 가입 여부 조회 | is_registered, prune_auth |
 
 ### 보완 시험과 남은 결정
 
 - 01~05·11~13·28은 관리자 권한 회수 직후 거절, 약관 교체, 만 14세 경계, 설정 변경 후 옛 회차 시각 불변, 미노출 제한, 최소 빌드 경계를 확인한다. 14~19는 기간제와 횟수제 각각 취소 한도 유무에 따른 NULL 유지·델타 0·기간제 debit/refund 부재, 타 관리자 발급 권으로 대기 권 교체와 만료·회수 취소 전 경고, 관리자 홀딩 취소, 출석 정정 후 과거 취소를 대조한다. 20~24는 공지 고정 순서·선택 센터 모두 읽음·푸시 OFF·점유 만료·30일 경과 삭제를 검사한다. 25·26·31~34는 가입과 미완료 정리의 선착 양쪽, 로그아웃한 세션의 요청 거절을 확인한다.
 - 전환 전 Supabase에서 확인한 잠금·세션 관련 실측은 새 환경에서 **재검증 필요**하다. 실제 PostgreSQL 버전과 관리형 공급자의 역할·SET ROLE·백업 복원(결정 D6), 잠금 대기·문장 시간 초과 값, 다중 센터 처리량·대기 한계, 발송 작업자와 ShedLock의 다중 인스턴스 동작은 실험 대상이다.
-- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다(가입 인증번호 확인 10분, 탈퇴 비밀번호 확인 5분, 번호 변경 비밀번호 확인 10분은 사용자 결정 2026-12-20). 관리자 로그인은 아이디 + 비밀번호다(관리자 웹 U8). 문자·가입 조회 남용 방지 값, SMS 업체(결정 D8), 푸시 발송 주기, 개인정보의 보관·파기 정책은 미확정이다. 25 보관은 30일이며 기기 등록은 원 세션 소멸 조건도 적용한다. 신청 즉시 삭제 범위는 유지한다.
+- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다(가입 인증번호 확인 10분, 탈퇴 비밀번호 확인 5분, 번호 변경 비밀번호 확인 10분은 사용자 결정 2026-12-20). 관리자 로그인은 아이디 + 비밀번호다(관리자 웹 U8). 문자와 가입 조회 한도는 V2·V16에서 확정했다. SMS 업체(결정 D8), 푸시 발송 주기, 개인정보의 보관·파기 정책은 미확정이다. 25 보관은 30일이며 기기 등록은 원 세션 소멸 조건도 적용한다. 신청 즉시 삭제 범위는 유지한다.
 - 기간제 이용 제한·지난 권 화면·공지 첨부·추가 알림·오인계 복구는 후속 범위다. P0에는 강사 계정·결제·QR 출석을 추가하지 않는다.
 
 > 2026-12-20 Spring Boot 전환 결정과 동시성 단순화 결정 1~9에 맞춰 개정했다([결정 기록](spring-migration-decision.md)). 전환 전 원문은 `git show 51030d8:docs/backend/05-database-functions.md`로 볼 수 있다.

@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.gymapp.auth.AuthService.Login;
+import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ApiResponse;
+import com.gymapp.common.api.ErrorCode;
 
 /**
  * 회원 자체 인증 엔드포인트(07 3장 경로. A1~A5·password-check·E1 은 인증 단계, A6 은 회원 단계에서 확정).
@@ -30,6 +32,19 @@ public class AuthController {
 
 	public AuthController(AuthService auth) {
 		this.auth = auth;
+	}
+
+	public record PhoneStatusRequest(@NotNull String phone) {
+	}
+
+	/** 01 공개. 본문 번호를 조회하며 02처럼 요청 세션의 계정을 조회하지 않는다. */
+	@PostMapping("/phone-status")
+	ApiResponse<Map<String, Boolean>> phoneStatus(@Valid @RequestBody PhoneStatusRequest body,
+			HttpServletRequest request) {
+		if (request.getQueryString() != null) {
+			throw new ApiException(ErrorCode.INVALID_INPUT);
+		}
+		return ApiResponse.success(Map.of("registered", this.auth.isRegistered(body.phone(), request.getRemoteAddr())));
 	}
 
 	public record OtpSendRequest(@NotNull String phone, @NotNull String purpose) {

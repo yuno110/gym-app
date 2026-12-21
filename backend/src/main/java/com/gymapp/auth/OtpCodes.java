@@ -44,6 +44,15 @@ public class OtpCodes {
 		return (ip == null || ip.isBlank()) ? null : hmac("ip:" + ip);
 	}
 
+	/** 01 기록은 발송·로그인과 서로 다른 용도 표기를 사용한다. */
+	byte[] lookupPhoneHash(String normalized) {
+		return hmac("phone-status:phone:" + normalized);
+	}
+
+	byte[] lookupIpHash(String ip) {
+		return hmac("phone-status:ip:" + ip);
+	}
+
 	private byte[] hmac(String value) {
 		try {
 			Mac mac = Mac.getInstance("HmacSHA256");

@@ -128,7 +128,8 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					and (table_schema, table_name) <> ('private','shedlock')""")).isEqualTo("0");
 			assertThat(queryString(c, """
 					select count(*) from pg_policies where 'public' = any(roles) or ('gym_app' = any(roles)
-					and (schemaname, tablename) <> ('private','shedlock'))""")).isEqualTo("0");
+					and (schemaname, tablename) <> ('private','shedlock')
+					and (schemaname, tablename, policyname, cmd) <> ('api','app_versions','app_versions_public_select','SELECT'))""")).isEqualTo("0");
 			assertThat(queryString(c, "select has_schema_privilege('gym_app', 'app', 'USAGE') || ',' "
 					+ "|| has_schema_privilege('gym_app', 'core', 'USAGE')")).isEqualTo("false,false");
 			// 23 의 두 FK 는 연쇄 삭제(회원 삭제·세션 삭제와 같은 거래에서 기기 행이 사라진다)

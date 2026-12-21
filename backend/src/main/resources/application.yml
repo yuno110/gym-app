@@ -75,6 +75,16 @@ gym:
         global-window-max: 60
         phone-daily-max: 10
         global-daily-max: 5000
+    # 01 조회만 센다. A1 발송·재요청 간격과 독립적이며 일일 상한은 직전 24시간 기준이다.
+    phone-status:
+      phone-window: 1h
+      phone-window-max: 5
+      phone-daily-max: 10
+      ip-window: 1h
+      ip-window-max: 20
+      global-window: 1m
+      global-window-max: 60
+      global-daily-max: 5000
     password:
       # BCrypt 강도(2^n 회). 시험 프로필만 낮춘다.
       bcrypt-strength: 12

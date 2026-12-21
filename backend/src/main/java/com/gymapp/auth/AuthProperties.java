@@ -9,7 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * 자체 인증 설정(application.yml 의 {@code gym.auth}). 값의 근거는 01 9장·결정 D9·D10 이고 키 이름은 이 단계에서 확정했다.
  */
 @ConfigurationProperties("gym.auth")
-public record AuthProperties(Jwt jwt, Duration refreshTokenTtl, Otp otp, Password password, Recent recent, Sms sms) {
+public record AuthProperties(Jwt jwt, Duration refreshTokenTtl, Otp otp, Limits phoneStatus,
+		Password password, Recent recent, Sms sms) {
 
 	/** 접근 토큰: HS256 서명 키(Base64, 32바이트 이상), 발급자, 수명 15분. */
 	public record Jwt(String secret, String issuer, Duration accessTokenTtl) {
@@ -18,7 +19,7 @@ public record AuthProperties(Jwt jwt, Duration refreshTokenTtl, Otp otp, Passwor
 	public record Otp(String hashSecret, Duration ttl, Duration resendInterval, int maxAttempts, Limits limits) {
 	}
 
-	/** 인증번호 발송 제한(D10). 창은 지금 시각에서 거슬러 센 길이, 일일 상한은 24시간 창이다. */
+	/** 인증번호 발송과 가입 여부 조회가 별도로 설정하는 제한(D10). 창은 지금 시각에서 거슬러 센 길이, 일일 상한은 24시간 창이다. */
 	public record Limits(Duration phoneWindow, int phoneWindowMax, Duration ipWindow, int ipWindowMax,
 			Duration globalWindow, int globalWindowMax, int phoneDailyMax, int globalDailyMax) {
 	}

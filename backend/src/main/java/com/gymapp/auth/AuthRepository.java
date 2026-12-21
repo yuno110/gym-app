@@ -19,7 +19,7 @@ import com.gymapp.common.db.ActorTransactions;
 import com.gymapp.common.db.DbActor;
 
 /**
- * V2·V3 인증 진입 함수(private.auth_*) 호출. 인증 표 31~35 는 이 함수들로만 읽고 쓴다(05 3장, gym_app 에 표 권한 없음).
+ * V2·V3·V16 인증 진입 함수 호출. 인증 표 31~36 는 이 함수들로만 읽고 쓴다(05 3장, gym_app 에 표 권한 없음).
  * 인증 표에는 JPA 엔티티를 두지 않는다(결정 D2, 사용자 결정 2026-12-20). 메서드 하나가 한 거래다. 비밀번호 해시
  * 계산은 거래 밖(서비스)에서 한다.
  */
@@ -72,6 +72,27 @@ public class AuthRepository {
 	public record RotateResult(String result, UUID accountId, UUID sessionId, Instant sessionExpiresAt) {
 	}
 
+	public record PhoneStatus(Boolean registered, Integer retryAfterSeconds) {
+	}
+
+	public PhoneStatus phoneStatus(String phone, byte[] phoneHash, byte[] ipHash, Instant now, AuthProperties.Limits limits) {
+		String sql = """
+				select registered, retry_after_seconds from private.is_registered(
+				  cast(:phone as text), cast(:phoneHash as bytea), cast(:ipHash as bytea), cast(:now as timestamptz),
+				  cast(:phoneWindow as integer), cast(:phoneWindowMax as integer),
+				  cast(:ipWindow as integer), cast(:ipWindowMax as integer),
+				  cast(:globalWindow as integer), cast(:globalWindowMax as integer),
+				  cast(:phoneDailyMax as integer), cast(:globalDailyMax as integer))""";
+		return this.tx.anonymous(jdbc -> withLimits(jdbc.sql(sql), limits)
+			.param("phone", phone)
+			.param("phoneHash", phoneHash)
+			.param("ipHash", ipHash)
+			.param("now", odt(now))
+			.query((rs, n) -> new PhoneStatus((Boolean) rs.getObject("registered"),
+					(Integer) rs.getObject("retry_after_seconds")))
+			.single());
+	}
+
 	public OtpIssueResult issueOtp(DbActor actorOrNull, String phone, OtpPurpose purpose, byte[] codeHash,
 			byte[] ipHash, Instant now, AuthProperties.Otp otp) {
 		AuthProperties.Limits l = otp.limits();
@@ -83,8 +104,7 @@ public class AuthRepository {
 				  cast(:ipWindow as integer), cast(:ipWindowMax as integer),
 				  cast(:globalWindow as integer), cast(:globalWindowMax as integer),
 				  cast(:phoneDailyMax as integer), cast(:globalDailyMax as integer))""";
-		Function<JdbcClient, OtpIssueResult> work = jdbc -> jdbc
-			.sql(sql)
+		Function<JdbcClient, OtpIssueResult> work = jdbc -> withLimits(jdbc.sql(sql), l)
 			.param("phone", phone)
 			.param("purpose", purpose.value())
 			.param("codeHash", codeHash)
@@ -92,14 +112,6 @@ public class AuthRepository {
 			.param("now", odt(now))
 			.param("ttl", seconds(otp.ttl()))
 			.param("resend", seconds(otp.resendInterval()))
-			.param("phoneWindow", seconds(l.phoneWindow()))
-			.param("phoneWindowMax", l.phoneWindowMax())
-			.param("ipWindow", seconds(l.ipWindow()))
-			.param("ipWindowMax", l.ipWindowMax())
-			.param("globalWindow", seconds(l.globalWindow()))
-			.param("globalWindowMax", l.globalWindowMax())
-			.param("phoneDailyMax", l.phoneDailyMax())
-			.param("globalDailyMax", l.globalDailyMax())
 			.query((rs, n) -> new OtpIssueResult(rs.getString("result"), (Integer) rs.getObject("retry_after_seconds")))
 			.single();
 		return (actorOrNull == null) ? this.tx.anonymous(work) : this.tx.asActor(actorOrNull, work);
@@ -316,6 +328,17 @@ public class AuthRepository {
 
 	private static OffsetDateTime odt(Instant instant) {
 		return (instant == null) ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+	}
+
+	private static JdbcClient.StatementSpec withLimits(JdbcClient.StatementSpec statement, AuthProperties.Limits l) {
+		return statement.param("phoneWindow", seconds(l.phoneWindow()))
+			.param("phoneWindowMax", l.phoneWindowMax())
+			.param("ipWindow", seconds(l.ipWindow()))
+			.param("ipWindowMax", l.ipWindowMax())
+			.param("globalWindow", seconds(l.globalWindow()))
+			.param("globalWindowMax", l.globalWindowMax())
+			.param("phoneDailyMax", l.phoneDailyMax())
+			.param("globalDailyMax", l.globalDailyMax());
 	}
 
 	private static int seconds(Duration duration) {

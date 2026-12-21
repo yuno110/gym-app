@@ -12,9 +12,13 @@ import org.springframework.stereotype.Repository;
 
 import com.gymapp.common.db.ActorTransactions;
 import com.gymapp.common.db.DbActor;
+import com.gymapp.common.db.JsonKeys;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
- * V3 회원 진입 함수 호출(JdbcClient, 결정 D2 메모). 01·02·03·23·25 는 이 함수들로만 읽고 쓴다(gym_app 에 표 권한 없음).
+ * V3·V15 회원 진입 함수 호출(JdbcClient, 결정 D2 메모). 01·02·03·21·23·25 는 이 함수들로만 읽고 쓴다(gym_app 에 표 권한 없음).
  * 메서드 하나가 한 거래다. 거절은 DB 함수의 SQLSTATE(GA0xx)로 끝나 공통 처리기가 07 오류 코드로 바꾼다.
  */
 @Repository
@@ -22,8 +26,11 @@ public class MemberRepository {
 
 	private final ActorTransactions tx;
 
-	public MemberRepository(ActorTransactions tx) {
+	private final ObjectMapper mapper;
+
+	public MemberRepository(ActorTransactions tx, ObjectMapper mapper) {
 		this.tx = tx;
+		this.mapper = mapper;
 	}
 
 	public boolean signupStatus(DbActor actor, Instant now) {
@@ -48,6 +55,26 @@ public class MemberRepository {
 			.param("window", Math.toIntExact(otpWindow.toSeconds()))
 			.query((rs, n) -> rs.getObject("member_id", UUID.class))
 			.single());
+	}
+
+	public UUID updateProfile(DbActor actor, ProfileInput profile, UUID requestId, Instant now) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.update_profile(cast(:now as timestamptz), cast(:input as jsonb), cast(:request as uuid))""")
+			.param("now", odt(now))
+			.param("input", this.mapper.writeValueAsString(profile.arguments()))
+			.param("request", requestId)
+			.query(UUID.class)
+			.single());
+	}
+
+	public JsonNode notifications(DbActor actor, UUID centerId, Instant now) {
+		String json = this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.list_notifications(cast(:now as timestamptz), cast(:center as uuid))::text""")
+			.param("now", odt(now))
+			.param("center", centerId)
+			.query(String.class)
+			.single());
+		return JsonKeys.camel(this.mapper, this.mapper.readTree(json));
 	}
 
 	public UUID registerDevice(DbActor actor, String token, String platform, boolean reset, UUID requestId,

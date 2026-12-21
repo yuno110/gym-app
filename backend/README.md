@@ -2,7 +2,7 @@
 
 회원 앱·관리자 웹의 앱 서버다. 저장소 안의 **독립 Gradle 프로젝트**이며 저장소 루트에는 빌드 파일을 두지 않는다(결정 D14). 설계 근거는 [전환 결정](../docs/backend/spring-migration-decision.md), [로컬 준비](../docs/backend/local-setup.md), [8단계 계획](../docs/plan/stages/08-backend.md)이다.
 
-지금은 **정기 작업 단계**다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수), V2(인증 표 31~35, 주체 전달 함수, 인증 진입 함수), V3(회원 01·약관 02·가입 동의 03·기기 23·요청 결과 25, 가입 완료·가입 상태·번호 변경·탈퇴·기기 등록·로그아웃 기기 정리), V4(센터 05·관리 권한 04·센터 기본값 11·신청 06·제공 동의 07·센터 회원 08·종료 사본 09·승인 이력 10·개인 알림 21·거래 안 문맥 행 26, 실행 통로, 운영 O2·O3, 센터 검색·신청·취소·거절 카드 삭제·내 센터·표시 순서, 관리자 신청 목록·연결 후보·승인·거절·승인 연결, 탈퇴의 센터 정리, V3 이월 보완), V5(수업 종류 12·수업 회차 13·수강권 14·허용 종류 15·홀딩 16(표만)·예약과 대기 17·예약 사건 18·수강권 원장 19, 관리자 40·41·45, 회원 조회 13·14·16·17·18과 예약 22·취소 23·대기 24·대기 취소 25, 승격·마감 대기 정리·원장·소진·알림), V6(탈퇴·연결 종료 회원의 예약·대기 정리 `core.close_member_bookings`, 탈퇴 34에 연결), V7(탈퇴 정리의 26 문맥 행 검사를 현재 거래 행으로 좁힘), V8(센터 연결 끊기: 회원 미리보기 11·해제 12, 관리자 해제 38과 요약 알림 disconnected, 공용 `core.disconnect`), V9(회원 달력 15, 관리자 회원 상세 X5·수업 명단 X6, 회원·관리자 결과 확인 X8과 새 소유자 `gym_result_read`), V10(회원 홀딩 19·20·21, 관리자 수강권 회수 46·종료일 변경 47·횟수 조정 48·홀딩 취소 49, 관리자 대리 예약 50·취소 51·대기 취소 52, pass_changed 알림, 지난 상세의 회수권 이름과 새 소유자 `gym_past_pass`, 15·16 날짜 상한 검사), V11(X8 회차 노출 검사), V12(마감 대기·수업 및 수강권 예고), V13(알림·결과·인증·미완료 정리), V14(수강권 표시·사용 기간)까지 있다. 출석(53)·수업 변경·발송 대기(24)와 해제의 발송 중단은 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
+지금은 **첫 업무 흐름 API 단계**다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수), V2(인증 표 31~35, 주체 전달 함수, 인증 진입 함수), V3(회원 01·약관 02·가입 동의 03·기기 23·요청 결과 25, 가입 완료·가입 상태·번호 변경·탈퇴·기기 등록·로그아웃 기기 정리), V4(센터 05·관리 권한 04·센터 기본값 11·신청 06·제공 동의 07·센터 회원 08·종료 사본 09·승인 이력 10·개인 알림 21·거래 안 문맥 행 26, 실행 통로, 운영 O2·O3, 센터 검색·신청·취소·거절 카드 삭제·내 센터·표시 순서, 관리자 신청 목록·연결 후보·승인·거절·승인 연결, 탈퇴의 센터 정리, V3 이월 보완), V5(수업 종류 12·수업 회차 13·수강권 14·허용 종류 15·홀딩 16(표만)·예약과 대기 17·예약 사건 18·수강권 원장 19, 관리자 40·41·45, 회원 조회 13·14·16·17·18과 예약 22·취소 23·대기 24·대기 취소 25, 승격·마감 대기 정리·원장·소진·알림), V6(탈퇴·연결 종료 회원의 예약·대기 정리 `core.close_member_bookings`, 탈퇴 34에 연결), V7(탈퇴 정리의 26 문맥 행 검사를 현재 거래 행으로 좁힘), V8(센터 연결 끊기: 회원 미리보기 11·해제 12, 관리자 해제 38과 요약 알림 disconnected, 공용 `core.disconnect`), V9(회원 달력 15, 관리자 회원 상세 X5·수업 명단 X6, 회원·관리자 결과 확인 X8과 새 소유자 `gym_result_read`), V10(회원 홀딩 19·20·21, 관리자 수강권 회수 46·종료일 변경 47·횟수 조정 48·홀딩 취소 49, 관리자 대리 예약 50·취소 51·대기 취소 52, pass_changed 알림, 지난 상세의 회수권 이름과 새 소유자 `gym_past_pass`, 15·16 날짜 상한 검사), V11(X8 회차 노출 검사), V12(마감 대기·수업 및 수강권 예고), V13(알림·결과·인증·미완료 정리), V14(수강권 표시·사용 기간), V15(04 프로필·28 알림 내역·X1 앱 버전과 O4), V16(01 공개 가입 여부와 전용 집계 36)까지 있다. 출석(53)·수업 변경·발송 대기(24)와 해제의 발송 중단은 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
 
 ## 구성
 
@@ -15,7 +15,7 @@
 | 앱 포트 | 8080 (`GYM_SERVER_PORT`로 변경) |
 | 시간대 | Asia/Seoul (JVM·Jackson·DB 세션) |
 | 패키지 루트 | `com.gymapp` (단일 모듈. 하위 패키지 `common.api` 봉투·오류 코드, `common.db` 주체 전달 거래·SQLSTATE 변환, `common.config` 보안·시계, `auth` 자체 인증, `member` 가입·기기·탈퇴) |
-| DB 접근 | 엔티티는 JPA, DB 함수 호출은 JdbcClient(결정 D2 메모, 사용자 결정 2026-12-20). 인증 표(31~35)는 DB 함수로만 접근하고 JPA 엔티티를 쓰지 않는다. JPA 엔티티는 이후 Java로 옮기는 업무 기능부터 쓴다(결정 D2, 사용자 결정 2026-12-20) |
+| DB 접근 | 엔티티는 JPA, DB 함수 호출은 JdbcClient(결정 D2 메모, 사용자 결정 2026-12-20). 인증 표(31~36)는 DB 함수로만 접근하고 JPA 엔티티를 쓰지 않는다. JPA 엔티티는 이후 Java로 옮기는 업무 기능부터 쓴다(결정 D2, 사용자 결정 2026-12-20) |
 | 프로필 | `local`(로컬 개발 기본값), `test`(시험) |
 
 ### DB 계정
@@ -23,7 +23,7 @@
 | 계정 | 쓰는 곳 | 비고 |
 |---|---|---|
 | `postgres` (로컬 superuser) | Flyway 마이그레이션(배포 계정) | 로컬 컨테이너에서만 superuser. 관리형 DB의 관리 역할은 D6 뒤 재검증 |
-| `gym_app` | Spring 앱 접속 역할 | LOGIN·NOINHERIT·NOBYPASSRLS. 첫 기동 때 `docker/initdb/10-create-app-role.sh`가 만든다. 권한은 Flyway가 정한다(V1 api USAGE, V2 private USAGE와 인증 진입 함수 EXECUTE, V3 회원 진입 함수 EXECUTE, V4 센터·신청 진입 함수 7개, V5 회원 조회 진입 함수 5개, V8 해제 미리보기 `private.preview_disconnect` EXECUTE, V9 15 `private.get_calendar`·X5 `private.get_center_member`·X6 `private.get_class_roster`·X8 `private.get_command_result` EXECUTE, V10 추가 없음(19~21·46~52는 `call_command`). V12·13 추가 권한은 아래 표 참조. 업무 표 직접 권한 없음) |
+| `gym_app` | Spring 앱 접속 역할 | LOGIN·NOINHERIT·NOBYPASSRLS. 첫 기동 때 `docker/initdb/10-create-app-role.sh`가 만든다. 권한은 Flyway가 정한다(V1 api USAGE, V2 private USAGE와 인증 진입 함수 EXECUTE, V3 회원 진입 함수 EXECUTE, V4 센터·신청 진입 함수 7개, V5 회원 조회 진입 함수 5개, V8 해제 미리보기 `private.preview_disconnect` EXECUTE, V9 15 `private.get_calendar`·X5 `private.get_center_member`·X6 `private.get_class_roster`·X8 `private.get_command_result` EXECUTE, V10 추가 없음(19~21·46~52는 `call_command`). V12·13과 V15·16 추가 권한은 아래 표 참조. 업무 표는 28의 네 열만 직접 읽음) |
 | `gym_deploy`, `gym_signup` | NOLOGIN 소유자 | Flyway V1이 만든다(06 역할 표) |
 | `gym_auth` | NOLOGIN 인증 함수 소유자 | Flyway V2가 만든다. 31~35의 동작별 권한을 가진다 |
 | `gym_phone_change`, `gym_withdrawal`(가칭), `gym_device_write` | NOLOGIN 번호 변경·탈퇴·기기 함수 소유자 | Flyway V3가 만든다(06 역할 표) |
@@ -59,6 +59,32 @@ Flyway 이력 표는 전용 스키마 `flyway`(`flyway.flyway_schema_history`)�
 | `gym_booking_read` | V14 | 회원 조회 | `private.class_card`·`list_passes` 교체. 열·정책·실행권 추가 없음 |
 
 [작업별 근거·주기·보관 기간과 선행 기능](docs/scheduled-jobs.md)대로 `gym.jobs.enabled=true`에서 `@Scheduled` 7개를 한국 시각으로 실행한다. 인증 보관 `auth-retention=7d`, 미완료 유예 `incomplete-grace=1h`이며 더 짧은 설정은 기동 시 거절한다. 세 센터 작업은 `expire_waits`·`remind_classes`·`remind_passes`만 허용한다. ShedLock은 PostgreSQL 시각으로 최소 10초, 최대 2분씩 잠그고 장시간 실행 시 별도 스레드로 연장한다. 시험 프로필은 자동 실행을 끄고 기동 시험에서만 켠다.
+
+### V15 프로필·알림·앱 버전 권한
+
+V15에서 `gym_member_write`·`gym_inbox_read`·`gym_release_publish`·`gym_op_release`를 NOLOGIN·NOINHERIT·NOBYPASSRLS로 만들었다. 모든 새 역할은 private USAGE만 공통으로 받는다. 함수 소유자 세 역할의 기본 PUBLIC EXECUTE와 새 함수의 PUBLIC EXECUTE를 회수한다. 이관 거래에서만 배포 계정에 `gym_deploy`·`gym_actor_check`·`gym_result_read`와 세 소유자 SET을 허용한다(INHERIT FALSE). 세 소유자와 `gym_result_read`의 private CREATE도 같은 거래에서 회수한다.
+
+| 역할 | V15에서 갖는 권한과 정책 |
+|---|---|
+| `gym_app` | `private.update_profile`·`private.list_notifications` EXECUTE 추가. `api.app_versions`의 platform·minimum_build·latest_build·store_url만 SELECT. `app_versions_public_select`는 ios·android만 허용한다. 공통 시각과 O4 접근 금지 |
+| `gym_deploy` | `api.app_versions` 소유(ENABLE·FORCE RLS, PUBLIC 권한 없음, `set_row_timestamps` 트리거). INVOKER `private.profile_input` 소유. `profile_input`·`normalize_signup_input` EXECUTE를 `gym_member_write`·`gym_result_read`에 부여 |
+| `gym_result_read` | X8 `get_command_result` 교체. 위 두 도우미로 04 해시를 재현한다. 기존 진입 권한과 표 정책 유지 |
+| `gym_member_write`·`gym_inbox_read` | app USAGE, `request_actor`·`check_actor` EXECUTE, 01 id·auth_user_id SELECT(`members_profile_inbox_read`, 본인) |
+| `gym_member_write` | DEFINER `update_profile` 소유. `lock_namespace`·`request_lock_key`·`lock_request_key`·`command_input_hash`·`resolve_result` EXECUTE. 01 name·birth_date·gender UPDATE(`members_profile_update`, 본인). 25 actor_kind·actor_id·operation·request_id·input_hash·result_code·result_ref SELECT·INSERT(`command_results_profile_read`·`command_results_profile_insert`, 본인 member의 update_profile, INSERT는 OK와 본인 N 참조만) |
+| `gym_inbox_read` | DEFINER `list_notifications` 소유. 08 center_id·member_id·status SELECT(`center_members_inbox_read`, 본인 active). 21 id·member_id·center_id·kind·title·body·registration_result·class_id·class_date·pass_id·announcement_id·created_at·read_at SELECT(`notifications_inbox_read`, 본인의 active 일반 건과 registration·disconnected만). 함수에서 선택 센터와 30일 미만을 확인 |
+| `gym_release_publish` | api USAGE, DEFINER `release_version` 소유. 28 공개 네 열 SELECT·INSERT와 platform 외 세 열 UPDATE(`app_versions_release_select`·`app_versions_release_insert`·`app_versions_release_update`, 전체 행). 역행은 함수에서 거절 |
+| `gym_op_release` | O4 운영 실행 역할. `private.release_version` EXECUTE만 추가. 표 권한 없음 |
+
+### V16 가입 여부 조회 권한
+
+V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계정에 `gym_deploy`·`gym_registered_lookup`·`gym_auth_prune` SET을 허용한다(INHERIT FALSE). 두 함수 소유자의 private CREATE는 같은 거래에서 회수한다. 새 소유자의 기본 PUBLIC EXECUTE와 새 함수의 PUBLIC EXECUTE도 회수한다.
+
+| 역할 | V16에서 갖는 권한과 정책 |
+|---|---|
+| `gym_app` | `private.is_registered` EXECUTE만 추가. 36의 직접 권한 없음 |
+| `gym_deploy` | `private.phone_status_lookups`(36) 소유. ENABLE·FORCE RLS, PUBLIC 권한 없음. 기존 `lock_namespace`에 phone_status=72008 추가 |
+| `gym_registered_lookup` | NOLOGIN·NOINHERIT·NOBYPASSRLS, private·app USAGE. DEFINER `is_registered` 소유, `lock_namespace` EXECUTE. 01 phone만 SELECT(`members_registered_lookup_select`, 전체). 36 phone_hash·client_ip_hash·checked_at만 SELECT·INSERT(`phone_status_lookup_read`·`phone_status_lookup_insert`, 전체) |
+| `gym_auth_prune` | 기존 DEFINER `prune_auth` 교체, `gym_app` EXECUTE 유지. 36 checked_at만 SELECT와 행 DELETE(`phone_status_prune_read`·`phone_status_prune_delete`, DB 문장 시각에서 24시간 경과). 두 해시 열 읽기 불가 |
 
 ### 설정과 비밀값
 
@@ -114,8 +140,19 @@ curl -s http://localhost:8080/actuator/health
 
 ### 헬스 체크
 
-- `GET /actuator/health`만 공개다. 구성 요소 상태(`db` 포함)는 보이고 세부 값(DB 제품명·접속 정보)은 숨긴다.
-- 인증·회원 경로는 아래 두 표와 같다. 그 밖의 경로는 모두 거절한다(401 또는 403).
+- Actuator는 `GET /actuator/health`만 공개다. 구성 요소 상태(`db` 포함)는 보이고 세부 값(DB 제품명·접속 정보)은 숨긴다.
+- 공개 조회·인증·회원·관리자 경로는 아래와 같다. 그 밖의 경로는 모두 거절한다(401 또는 403).
+
+### 공개 앱 버전 (X1)
+
+`GET /api/v1/app-versions/{platform}`은 ios·android만 받고 `platform,minimumBuild,latestBuild,storeUrl`을 반환한다. 다른 플랫폼·추가 질의는 INVALID_INPUT이다. 행이 없으면 503 TEMPORARILY_UNAVAILABLE이다. 앱은 설치 빌드가 최소 미만이면 차단하고, 최소 이상 최신 미만이면 업데이트를 안내한다. 운영용 기본값은 없다. [로컬 준비](../docs/backend/local-setup.md)의 O4 예시로 두 플랫폼을 각각 설정한다.
+
+### 공개 가입 여부 (01)
+
+`POST /api/v1/auth/phone-status`는 본문 `{"phone":"01000000001"}`만 받는다. 서버가 8210 형식으로 정규화하고 가입을 마친 번호에만 `data.registered=true`를 반환한다. 미가입·미완료는 false이고 형식 오류는 400 INVALID_INPUT이다. 02는 유효 세션의 본인 가입 상태만 읽는다. 01은 SMS를 보내거나 세션을 바꾸지 않는다.
+
+- `gym.auth.phone-status`의 기본값은 번호별 1시간 5건·24시간 10건, IP별 1시간 20건, 전체 1분 60건·24시간 5000건이다. 01 전용 거래 잠금(72008, 0)에서 가입 여부 검사 전에 모두 판정한다. 가장 늦게 풀리는 창까지 올림한 초를 `Retry-After`로 보내고 429 PHONE_STATUS_RATE_LIMITED와 retryable=true로 응답한다. A1의 60초 재요청 제한은 적용하지 않는다.
+- 허용마다 36에 한 건만 넣고 429는 추가하지 않는다. `GYM_OTP_HASH_SECRET`으로 번호와 요청 IP를 용도별로 구분해 HMAC-SHA256 처리한다. 원문·가입 여부는 기록하지 않는다. 매시 10분 `prune_auth`가 24시간 경과분을 지운다. 지표는 `gym.auth.phone.status`와 result 태그(ok, rate_limited, failed)다.
 
 ### 회원 인증 API (07 3장)
 
@@ -130,12 +167,14 @@ curl -s http://localhost:8080/actuator/health
 | POST `/api/v1/auth/phone-change` | A6 | 접근 토큰, 이 세션의 10분 안 비밀번호 확인, 본문 `phone`·`code`(A1 change_phone으로 받은 새 번호의 인증번호) | INVALID_INPUT(오입력·번호 점유), OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED, REAUTH_REQUIRED, SESSION_INVALID |
 | POST `/api/v1/auth/logout` | E1 | 접근 토큰, 본문 `requestId` 필수·`deviceId` 선택 | INVALID_INPUT, STATE_CHANGED(등록된 기기가 있는데 `deviceId` 생략), SESSION_INVALID(이미 끝난 세션) |
 
-### 회원 API (07 2장·6장)
+### 회원 API (07 2장·3장·6장)
 
 | 메서드·경로 | ID | 인증 | 주요 오류 코드 |
 |---|---|---|---|
 | GET `/api/v1/me/signup-status` | 02 | 접근 토큰 | SESSION_INVALID, ACCESS_DENIED(관리자 전용 계정) |
 | POST `/api/v1/me/signup` | 03 | 접근 토큰, 이 세션의 10분 안 인증번호 확인과 비밀번호 설정. 본문 `name`·`birthDate`·`gender`·`termIds`(service·privacy 현행본)·`requestId` | INVALID_INPUT(이름·성별·만 14세), TERMS_CHANGED(409), REAUTH_REQUIRED, REQUEST_CONFLICT(409), STATE_CHANGED(번호 선점), ACCESS_DENIED, SESSION_INVALID |
+| PUT `/api/v1/me/profile` | 04 | 가입 완료 회원. 본문 `name`·`birthDate`·`gender`·`requestId` 필수. 본인 세 필드를 교체하고 `memberId`를 돌려준다. X8은 `update_profile`, C 생략, 입력은 앞 세 필드 | INVALID_INPUT(만 14세 미만 포함), REQUEST_CONFLICT, SIGNUP_INCOMPLETE, SESSION_INVALID, ACCESS_DENIED |
+| GET `/api/v1/me/notifications` | 28 | 가입 완료 회원. `centerId` 생략 시 전역 승인·거절·해제만, 지정 시 active 센터 일반 내역 포함. 본인 30일 미만 전체를 createdAt 내림차순·notificationId 오름차순으로 반환. 읽음 상태 유지 | INVALID_INPUT, ACCESS_DENIED(비활성 포함), SIGNUP_INCOMPLETE, SESSION_INVALID |
 | PUT `/api/v1/me/devices` | 32 | 접근 토큰, 가입 완료 회원. 본문 `token`·`platform`(ios·android)·`reset`·`requestId` | INVALID_INPUT, SIGNUP_INCOMPLETE, REQUEST_CONFLICT, SESSION_INVALID |
 | DELETE `/api/v1/me` | 34 | 접근 토큰, 이 세션의 5분 안 비밀번호 확인. 본문 `requestId` | REAUTH_REQUIRED, SIGNUP_INCOMPLETE, SESSION_INVALID(이미 탈퇴) |
 
@@ -199,11 +238,13 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 ~~~
 
 - Testcontainers가 개발용 Compose 컨테이너와 별개인 일회용 `postgres:17` 컨테이너를 띄우고(같은 initdb 스크립트·시간대), Flyway를 배포 계정으로 적용한 뒤 앱을 `gym_app`으로 띄운다. 개발용 DB가 꺼져 있어도 된다.
-- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1~V14 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
+- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1~V16 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
+- `auth.PhoneStatusIntegrationTest`, `auth.PhoneStatusGlobalLimitIntegrationTest`는 01·02의 분리, 가입 전후와 탈퇴, 등록·미등록의 동일한 제한, 동시 요청·창 경계·OTP 독립성, HMAC 열과 권한, 24시간 정리를 확인한다.
+- `auth.ProfileIntegrationTest`, `auth.NotificationListIntegrationTest`, `auth.AppVersionIntegrationTest`는 04·28·X1의 실제 HTTP, X8 경합과 잠금 초과·재시도, 승인 검토와 사본, 30일 경계·재승인·미읽음 유지, O4 빌드와 권한을 확인한다. `auth.FirstFlowUpgradeTest`는 별도 DB에 V14와 기존 회원을 준비하고 이관·validate·재실행을 확인한다.
 - `auth.AuthFlowIntegrationTest`: 발송→확인→토큰, 오입력·시도 초과·180초 만료·60초 재요청·번호별 제한, 미가입 찾기 거절의 기록·제한 집계, 목적 혼용 거절, 비밀번호 규칙, 로그인 실패 응답 동일성, 로그인 5회 실패 잠금·15분 뒤 해제·성공 시 초기화·잠금 중 인증번호 로그인, 있는 번호·없는 번호의 잠금 응답 동일성, password-check 세션별 잠금, password-check 뒤 10분 안 비밀번호 변경(초과·재확인 없음은 REAUTH_REQUIRED, 변경 뒤 다른 세션 401), 갱신 회전·재사용 시 세션 폐기, 로그아웃 뒤 401, 찾기 완료 시 다른 세션 401·이 세션 유지, password-check 시각 기록, 번호 변경 발송 조건, Micrometer `gym.auth.*` 계수기 증가. 시계는 시험용 `MutableClock`으로 움직인다.
 - `auth.AuthIpLimitIntegrationTest`, `auth.AuthGlobalLimitIntegrationTest`: 상한을 낮춘 별도 앱 문맥에서 HTTP로 IP별 발송 제한(같은 IP의 미가입 찾기 반복 → 429), IP별 로그인 실패 제한, 같은 IP·다른 번호 15개 동시 로그인(비교 ≤ IP 상한)·동시 발송(발송 ≤ IP 상한), 요청마다 시각을 0~50ms 흔든 시험 시계로 30개 동시 로그인·발송(각 2회), 전체 1분·전체 24시간·번호별 24시간 발송 제한. 시험마다 시험 시계를 먼 미래의 빈 구간으로 옮겨 다른 시험의 행과 섞이지 않게 한다.
 - `auth.AuthConcurrencyIntegrationTest`: 실제 스레드 동시 요청(CountDownLatch, 각 3회 반복). 같은 번호 틀린 비밀번호 15개 동시 → 35 행(=비교 횟수) 정확히 5·나머지 LOGIN_LOCKED·뒤의 맞는 비밀번호 거절, 15개 묶음 12번째에 맞는 비밀번호 → 5칸 안이면 성공 1건(그 전 실패 4건 이하)·밖이면 성공 없음, 같은 세션 password-check 12개 동시 → 비교 5. 같은 세 시험을 요청마다 시각을 0~50ms 앞당기는 흔들린 시험 시계(`MutableClock.jitter`)로도 반복한다(성공이 끼면 성공 전 해제 4건 이하·성공 뒤 미해제 5건 이하).
-- `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 31~35 직접 접근 거절(42501)·FORCE RLS·함수 속성(진입 15개·내부 4개), 잠금 이름 공간 72001~72006·IP 해시 키, IP별·전체·일일 발송 제한, 미가입 찾기 거절 행과 제한 우선 순서, 확정 전에 남은 비밀번호 시도 예약의 실패 집계, 1ms씩 줄어드는·뒤섞인 판정 시각으로 차례로 부른 로그인 예약(번호별 5·IP별 20)·password-check 예약(세션별 5)·발송(IP별 4·번호별 1시간 3·번호별 24시간 2·60초 재요청 1)이 상한을 넘지 않음(함수 직접).
+- `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 31~36 직접 접근 거절(42501)·FORCE RLS·함수 속성(진입 15개·내부 4개), 잠금 이름 공간 72001~72008·IP 해시 키, IP별·전체·일일 발송 제한, 미가입 찾기 거절 행과 제한 우선 순서, 확정 전에 남은 비밀번호 시도 예약의 실패 집계, 1ms씩 줄어드는·뒤섞인 판정 시각으로 차례로 부른 로그인 예약(번호별 5·IP별 20)·password-check 예약(세션별 5)·발송(IP별 4·번호별 1시간 3·번호별 24시간 2·60초 재요청 1)이 상한을 넘지 않음(함수 직접).
 - `auth.MemberFlowIntegrationTest`(V3, HTTP): 가입 흐름(A1 sign_in → A2 → A4 → 03 → 02), 같은 R·새 R·다른 입력(REQUEST_CONFLICT), 비밀번호 없음·인증번호 10분 초과·비밀번호 로그인 세션의 REAUTH_REQUIRED, 이름·성별·날짜·R 누락·추가 필드 거절, 약관 누락·옛 버전·다른 종류·없는 id의 TERMS_CHANGED, 만 14세 전날 거절·당일 허용, 거절 뒤 회원·결과 0건, 두 기기 동시 가입 10건 → 회원 1·동의 2, 미완료 계정의 찾기 발송 거절(제한에 셈)·완료 뒤 발송, 번호 변경(성공·새 번호 로그인·옛 번호 실패·10분 초과 REAUTH·그사이 점유된 번호 거절·동시 변경 1건만 성공), 탈퇴(5분 안 성공·모든 세션·갱신 401·01·31·23·25 삭제·03 유지·같은 번호 재가입 새 U·N, 가입 세션·5분 초과 REAUTH, 미완료 SIGNUP_INCOMPLETE), 기기 등록(유지·reset·교체·다른 세션·다른 회원 인계·재전송·충돌·입력 오류·미완료), E1 기기 정리(V 생략 STATE_CHANGED·자기 기기만·인계된 V 보존·미완료 세션), 재사용 감지·A4의 세션 삭제에 따른 기기 연쇄 삭제.
 - `auth.MemberDatabaseIntegrationTest`(V3): `gym_app`의 01·02·03·23·25 직접 접근과 내부 함수(change_phone·remove_device·actor_session·도우미·core.check_terms) 거절(42501), 표 소유·FORCE RLS, 새 소유자 속성·private CREATE 회수, 진입 함수 definer·빈 search_path·EXECUTE 범위, PUBLIC EXECUTE 0, 23 FK 연쇄, 72007, 번호 변경 함수의 비밀번호 재판정, 미완료 계정 찾기의 제한 우선 순서, V2 이월 보완 (a) 로그인·password-check 성공 시 1분 넘게 이른 pending 해제(1분 안은 유지).
 - `auth.CenterFlowIntegrationTest`(V4, HTTP): 검색 → 신청 → X3 → 35 → 승인 → X4 → 09·알림, 같은 R 재전송·다른 입력, 검토값 불일치·조합 오류, 거절 → 카드 표시·새 신청이 카드 종료·카드 삭제, 취소 뒤 늦은 승인·거절 STATE_CHANGED와 비워진 결과 참조, 표시 순서(순열·누락·중복·새 승인 맨 뒤), 다른 회원·다른 센터 관리자·토큰 대상·회수된 권한·세션 삭제의 거절(IDOR), 탈퇴의 08·09·06 정리와 같은 번호 재가입의 restore 승인, O2·O3 입력 검사와 재호출.

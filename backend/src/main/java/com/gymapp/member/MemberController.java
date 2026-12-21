@@ -15,14 +15,20 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.util.MultiValueMap;
 
 import com.gymapp.auth.AuthPrincipal;
+import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ApiResponse;
+import com.gymapp.common.api.ErrorCode;
+
+import tools.jackson.databind.JsonNode;
 
 /**
- * 회원 기준선 엔드포인트(07 1장 경로 대응표의 02·03·32·34, 회원 단계에서 확정). 모두 회원 앱 접근 토큰이 필요하고
- * 가입 완료 여부·최근 인증은 DB 함수가 판정한다. 변경(03·32·34)은 마지막 R(requestId)이 필수다(07 2장).
+ * 회원 기준선 엔드포인트(07 1장 경로 대응표의 02·03·04·28·32·34). 모두 회원 앱 접근 토큰이 필요하고
+ * 가입 완료 여부·최근 인증은 DB 함수가 판정한다. 변경(03·04·32·34)은 마지막 R(requestId)이 필수다(07 2장).
  */
 @RestController
 @RequestMapping("/api/v1/me")
@@ -39,6 +45,10 @@ public class MemberController {
 			@NotNull List<@NotNull UUID> termIds, @NotNull UUID requestId) {
 	}
 
+	public record ProfileRequest(@NotNull JsonNode name, @NotNull JsonNode birthDate, @NotNull JsonNode gender,
+			@NotNull UUID requestId) {
+	}
+
 	/** 32 입력: token, platform(ios/android), reset, R. */
 	public record DeviceRequest(@NotNull String token, @NotNull String platform, @NotNull Boolean reset,
 			@NotNull UUID requestId) {
@@ -51,7 +61,7 @@ public class MemberController {
 	public record SignupStatus(boolean registered) {
 	}
 
-	public record SignupResult(UUID memberId) {
+	public record MemberResult(UUID memberId) {
 	}
 
 	public record DeviceResult(UUID deviceId) {
@@ -65,10 +75,44 @@ public class MemberController {
 
 	/** 03 complete_signup → N. */
 	@PostMapping("/signup")
-	ApiResponse<SignupResult> completeSignup(@Valid @RequestBody SignupRequest body,
+	ApiResponse<MemberResult> completeSignup(@Valid @RequestBody SignupRequest body,
 			@AuthenticationPrincipal AuthPrincipal principal) {
-		return ApiResponse.success(new SignupResult(this.members.completeSignup(principal, body.name(),
+		return ApiResponse.success(new MemberResult(this.members.completeSignup(principal, body.name(),
 				body.birthDate(), body.gender(), body.termIds(), body.requestId())));
+	}
+
+	/** 04 프로필 전체 교체 → N. */
+	@PutMapping("/profile")
+	ApiResponse<MemberResult> updateProfile(@Valid @RequestBody ProfileRequest body,
+			@AuthenticationPrincipal AuthPrincipal principal, @RequestParam MultiValueMap<String, String> query) {
+		if (!query.isEmpty()) {
+			throw new ApiException(ErrorCode.INVALID_INPUT);
+		}
+		ProfileInput profile = ProfileInput.parse(body.name(), body.birthDate(), body.gender());
+		return ApiResponse.success(new MemberResult(this.members.updateProfile(principal, profile, body.requestId())));
+	}
+
+	/** 28은 C를 생략한 경우에만 전역 범위다. 중복·빈 값·알 수 없는 질의 키를 거절한다. */
+	@GetMapping("/notifications")
+	ApiResponse<JsonNode> notifications(@AuthenticationPrincipal AuthPrincipal principal,
+			@RequestParam MultiValueMap<String, String> query) {
+		UUID center = null;
+		if (!query.isEmpty()) {
+			if (query.size() != 1 || !query.containsKey("centerId") || query.get("centerId").size() != 1) {
+				throw new ApiException(ErrorCode.INVALID_INPUT);
+			}
+			String id = query.getFirst("centerId");
+			try {
+				center = UUID.fromString(id);
+			}
+			catch (IllegalArgumentException ex) {
+				throw new ApiException(ErrorCode.INVALID_INPUT);
+			}
+			if (!center.toString().equalsIgnoreCase(id)) {
+				throw new ApiException(ErrorCode.INVALID_INPUT);
+			}
+		}
+		return ApiResponse.success(this.members.notifications(principal, center));
 	}
 
 	/** 32 register_device → V. */
