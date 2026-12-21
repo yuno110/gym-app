@@ -23,7 +23,7 @@
 | 계정 | 쓰는 곳 | 비고 |
 |---|---|---|
 | `postgres` (로컬 superuser) | Flyway 마이그레이션(배포 계정) | 로컬 컨테이너에서만 superuser. 관리형 DB의 관리 역할은 D6 뒤 재검증 |
-| `gym_app` | Spring 앱 접속 역할 | LOGIN·NOINHERIT·NOBYPASSRLS. 첫 기동 때 `docker/initdb/10-create-app-role.sh`가 만든다. 권한은 Flyway가 정한다(V1 api USAGE, V2 private USAGE와 인증 진입 함수 EXECUTE, V3 회원 진입 함수 EXECUTE, V4 센터·신청 진입 함수 7개, V5 회원 조회 진입 함수 5개 EXECUTE. 표 권한 없음) |
+| `gym_app` | Spring 앱 접속 역할 | LOGIN·NOINHERIT·NOBYPASSRLS. 첫 기동 때 `docker/initdb/10-create-app-role.sh`가 만든다. 권한은 Flyway가 정한다(V1 api USAGE, V2 private USAGE와 인증 진입 함수 EXECUTE, V3 회원 진입 함수 EXECUTE, V4 센터·신청 진입 함수 7개, V5 회원 조회 진입 함수 5개, V8 해제 미리보기 `private.preview_disconnect` EXECUTE. 표 권한 없음) |
 | `gym_deploy`, `gym_signup` | NOLOGIN 소유자 | Flyway V1이 만든다(06 역할 표) |
 | `gym_auth` | NOLOGIN 인증 함수 소유자 | Flyway V2가 만든다. 31~35의 동작별 권한을 가진다 |
 | `gym_phone_change`, `gym_withdrawal`(가칭), `gym_device_write` | NOLOGIN 번호 변경·탈퇴·기기 함수 소유자 | Flyway V3가 만든다(06 역할 표) |
