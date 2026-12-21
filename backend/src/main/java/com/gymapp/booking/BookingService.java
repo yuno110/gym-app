@@ -38,6 +38,26 @@ public class BookingService {
 
 	static final String ISSUE_PASS = "issue_pass";
 
+	static final String CREATE_HOLD = "create_hold";
+
+	static final String CANCEL_HOLD = "cancel_hold";
+
+	static final String END_HOLD = "end_hold";
+
+	static final String REVOKE_PASS = "revoke_pass";
+
+	static final String CHANGE_PASS_END = "change_pass_end";
+
+	static final String ADJUST_USES = "adjust_uses";
+
+	static final String ADMIN_CANCEL_HOLD = "admin_cancel_hold";
+
+	static final String ADMIN_BOOK = "admin_book";
+
+	static final String ADMIN_CANCEL_BOOKING = "admin_cancel_booking";
+
+	static final String ADMIN_CANCEL_WAIT = "admin_cancel_wait";
+
 	/** DB 의 시각 정규화(UTC 마이크로초)와 같은 표기. 나노초는 마이크로초로 자른다. */
 	private static final DateTimeFormatter UTC_MICROS = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'")
 		.withZone(ZoneOffset.UTC);
@@ -130,6 +150,65 @@ public class BookingService {
 		args.put("hold_count_limit", holdCountLimit);
 		args.put("class_type_ids", classTypeIds.stream().map(UUID::toString).toList());
 		return admin(principal, ISSUE_PASS, requestId, centerId, args);
+	}
+
+	// ---------------------------------------------------------------- V10 홀딩(19~21)·수강권 변경·대리(46~52)
+
+	public UUID createHold(AuthPrincipal principal, UUID passId, LocalDate startsOn, LocalDate requestedEnd,
+			UUID requestId) {
+		return member(principal, CREATE_HOLD, requestId, Map.of("pass_id", passId.toString(), "starts_on",
+				dateText(startsOn), "requested_end", dateText(requestedEnd)));
+	}
+
+	public UUID cancelHold(AuthPrincipal principal, UUID holdId, UUID requestId) {
+		return member(principal, CANCEL_HOLD, requestId, Map.of("hold_id", holdId.toString()));
+	}
+
+	public UUID endHold(AuthPrincipal principal, UUID holdId, UUID requestId) {
+		return member(principal, END_HOLD, requestId, Map.of("hold_id", holdId.toString()));
+	}
+
+	public UUID revokePass(AuthPrincipal principal, UUID centerId, UUID passId, UUID requestId) {
+		return admin(principal, REVOKE_PASS, requestId, centerId, Map.of("pass_id", passId.toString()));
+	}
+
+	public UUID changePassEnd(AuthPrincipal principal, UUID centerId, UUID passId, LocalDate endsOn, UUID requestId) {
+		return admin(principal, CHANGE_PASS_END, requestId, centerId,
+				Map.of("pass_id", passId.toString(), "ends_on", dateText(endsOn)));
+	}
+
+	public UUID adjustUses(AuthPrincipal principal, UUID centerId, UUID passId, int delta, String note, UUID requestId) {
+		return admin(principal, ADJUST_USES, requestId, centerId,
+				Map.of("pass_id", passId.toString(), "delta", delta, "note", note));
+	}
+
+	public UUID adminCancelHold(AuthPrincipal principal, UUID centerId, UUID holdId, UUID requestId) {
+		return admin(principal, ADMIN_CANCEL_HOLD, requestId, centerId, Map.of("hold_id", holdId.toString()));
+	}
+
+	public UUID adminBook(AuthPrincipal principal, UUID centerId, UUID centerMemberId, UUID classId, UUID passId,
+			UUID requestId) {
+		return admin(principal, ADMIN_BOOK, requestId, centerId, Map.of("center_member_id", centerMemberId.toString(),
+				"class_id", classId.toString(), "pass_id", passId.toString()));
+	}
+
+	public UUID adminCancelBooking(AuthPrincipal principal, UUID centerId, UUID bookingId, String note, UUID requestId) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("booking_id", bookingId.toString());
+		args.put("note", note);
+		return admin(principal, ADMIN_CANCEL_BOOKING, requestId, centerId, args);
+	}
+
+	public UUID adminCancelWait(AuthPrincipal principal, UUID centerId, UUID bookingId, UUID requestId) {
+		return admin(principal, ADMIN_CANCEL_WAIT, requestId, centerId, Map.of("booking_id", bookingId.toString()));
+	}
+
+	/**
+	 * 07 1장 d(YYYY-MM-DD). LocalDate 는 다섯 자리 연도(+10000-01-01)도 받으므로 그대로 문자열로 넘겨 DB 의 형식 검사
+	 * (네 자리 연도)가 INVALID_INPUT 으로 거절하게 한다.
+	 */
+	private static String dateText(LocalDate day) {
+		return day.toString();
 	}
 
 	private static Map<String, Object> lessonArgs(UUID classId, UUID passId) {

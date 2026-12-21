@@ -22,7 +22,7 @@
 
 X7은 동시성 단순화로 없어져 순서 4의 29개 중 실제로 옮기는 호출은 28개다(07 [대응표](../../backend/07-api-specification.md#id-map)).
 
-**진행 상태(2026-12-20).** 순서 2·3은 V1·V2로, 순서 4는 회원 기준선(V3: 02·03·32·34), 업무 기준선 1부(V4: 05·06·09·35·36·X3·X4와 07·08·10·37), 업무 기준선 2부(V5: 13·14·16·17·18·22~25·45와 40·41)까지 만들었다. V6(2026-12-21)에서 탈퇴(34)의 예약·대기 정리와 해제용 공용 정리 함수를 더했고, V8(2026-12-21)에서 해제 명령 11·12·38과 관리자 해제 요약 알림을 더했다(24 발송 중단은 24 단계). V9(2026-12-21)에서 15·X5·X6·X8을 더했다. 순서 4의 28개 중 남은 것은 01·04·28·X1의 4개다. 순차 취소·승격과 동시 예약(N1·T06)은 V5 시험(`BookingFlowIntegrationTest`·`BookingConcurrencyIntegrationTest`)이 HTTP로 재현하고, 아래 [같은 예시](#same-example)의 X8 복구 확인(22·23 응답 유실 뒤 DONE과 효과 추가 0, 처리 중 UNKNOWN)은 V9 시험(`CalendarRosterResultIntegrationTest`)이 HTTP로 본다.
+**진행 상태(2026-12-20).** 순서 2·3은 V1·V2로, 순서 4는 회원 기준선(V3: 02·03·32·34), 업무 기준선 1부(V4: 05·06·09·35·36·X3·X4와 07·08·10·37), 업무 기준선 2부(V5: 13·14·16·17·18·22~25·45와 40·41)까지 만들었다. V6(2026-12-21)에서 탈퇴(34)의 예약·대기 정리와 해제용 공용 정리 함수를 더했고, V8(2026-12-21)에서 해제 명령 11·12·38과 관리자 해제 요약 알림을 더했다(24 발송 중단은 24 단계). V9(2026-12-21)에서 15·X5·X6·X8을 더했다. V10(2026-12-21)에서 회원 홀딩 19·20·21, 관리자 수강권 변경 46·47·48·49, 관리자 대리 50·51·52와 pass_changed 알림, 지난 상세의 회수권 이름을 더했다(53 출석은 다음 단계, 회수권의 47·48은 PASS_REVOKED, 사용자 결정 2026-12-21). 시험은 `HoldIntegrationTest`·`AdminPassIntegrationTest`·`AdminProxyIntegrationTest`(HTTP)와 `HoldPassConcurrencyIntegrationTest`(실제 스레드)다. 순서 4의 28개 중 남은 것은 01·04·28·X1의 4개다. 순차 취소·승격과 동시 예약(N1·T06)은 V5 시험(`BookingFlowIntegrationTest`·`BookingConcurrencyIntegrationTest`)이 HTTP로 재현하고, 아래 [같은 예시](#same-example)의 X8 복구 확인(22·23 응답 유실 뒤 DONE과 효과 추가 0, 처리 중 UNKNOWN)은 V9 시험(`CalendarRosterResultIntegrationTest`)이 HTTP로 본다.
 
 ## 로컬 골격 전에
 

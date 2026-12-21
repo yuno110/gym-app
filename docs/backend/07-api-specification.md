@@ -116,7 +116,7 @@
 
 관리자 변경의 X8은 현재 유효 A 범위만 본다. 48이 A1에서 성공한 뒤 응답이 끊기면 원 A를 확인한 직후에도 회수·재부여로 A2가 될 수 있다. 같은 U·C·R이라도 A2에서는 별도 키로 이중 조정된다. 서버가 재전송과 동시에 원 A 일치를 강제할 입력이 없으므로 UNKNOWN은 미실행의 증거가 아니다. 모든 관리자 변경에서 원 A를 따로 확인했어도 같은 R·새 R 모두 재전송하지 않는다. X8 재조회와 허용된 업무 조회(48은 X5의 잔여·이력), 운영 기록으로 원 처리 여부를 수동 확인한다. 확인 불가 시 미결로 둔다.
 
-X8의 현재 접근 범위(사용자 결정 2026-12-21, V9 구현): 06~08은 가입 완료 회원이면 되고 원 C가 필수다. 22~25는 원 호출처럼 C를 null로 보내고 L·B의 센터에 현재 등록이 있어야 한다. 관리자 동작은 그 C의 현재 유효 A여야 한다. 12만 예외로 본인 키의 결과가 있으면 현재 등록이 없어도 `{state:DONE,result:{}}`이고, 결과가 없고 등록도 없으면 ACCESS_DENIED다. 그래서 12 성공 뒤 응답이 끊기면 X8 한 번으로 완료를 확정한다. 참조는 이 범위 안에서만 나간다. 03·34와 모르는 동작은 INVALID_INPUT, 접근 토큰 대상(회원 앱·관리자 웹)과 동작의 주체 종류가 다르면 ACCESS_DENIED다. input 키는 camelCase이고 경로에 있던 키(예: bookingId, joinRequestId, centerMemberId)도 input에 넣는다. 결과 data는 원 호출의 성공 data(예: 22 `{bookingId}`, 10·12 `{}`, 32 `{deviceId}`)다.
+X8의 현재 접근 범위(사용자 결정 2026-12-21, V9 구현): 06~08은 가입 완료 회원이면 되고 원 C가 필수다. 22~25는 원 호출처럼 C를 null로 보내고 L·B의 센터에 현재 등록이 있어야 한다. 관리자 동작은 그 C의 현재 유효 A여야 한다. 12만 예외로 본인 키의 결과가 있으면 현재 등록이 없어도 `{state:DONE,result:{}}`이고, 결과가 없고 등록도 없으면 ACCESS_DENIED다. 그래서 12 성공 뒤 응답이 끊기면 X8 한 번으로 완료를 확정한다. 12의 결과가 있지만 입력이 다르면(해시 불일치) 현재 등록이 없어도 REQUEST_CONFLICT다. V10부터 19~21은 22~25처럼 C를 null로 보내고 P·H의 센터에 현재 등록이 있어야 하며(결과 `{holdId}`), 46~52는 관리자 동작 규칙을 따른다(46~48 `{passId}`, 49 `{holdId}`, 50~52 `{bookingId}`). 22~25·19~21에서 다른 회원의 B·P·H와 없는 대상은 모두 ACCESS_DENIED다. 참조는 이 범위 안에서만 나간다. 03·34와 모르는 동작은 INVALID_INPUT, 접근 토큰 대상(회원 앱·관리자 웹)과 동작의 주체 종류가 다르면 ACCESS_DENIED다. input 키는 camelCase이고 경로에 있던 키(예: bookingId, joinRequestId, centerMemberId)도 input에 넣는다. 결과 data는 원 호출의 성공 data(예: 22 `{bookingId}`, 10·12 `{}`, 32 `{deviceId}`)다.
 
 ### 공통 오류와 화면 처리
 
@@ -138,7 +138,7 @@ HTTP 2xx만 성공으로 보고 봉투의 ok도 함께 확인한다. 비2xx 응�
 
 - 어댑터가 전송 전 타입·필수 키·허용 키·UUID·범위·집합을 검사한다. 잘못된 값은 로컬 INVALID_INPUT(false)이며 전송하지 않는다. 서버도 Bean Validation과 DB 함수에서 독립 검증한다. 잘못된 JSON·인자 누락/추가·UUID 변환 실패는 400 INVALID_INPUT이고 함수 진입 전이라 업무 결과가 없다. 계약에 맞는 요청에서 함수·시그니처가 맞지 않으면 배포 오류로 분리해 운영 확인한다.
 - 전환 전의 PostgREST·Edge 오류 해석(PGRST202, FunctionsHttpError 등)은 없어졌다.
-- 위 409의 수업·권·취소 코드 13개(NOT_OPEN~CANCEL_LIMIT_EXCEEDED)는 DB 함수가 전용 SQLSTATE(GA009~GA021, [이관 대응표](../../backend/docs/flyway-migration-map.md) V5 절)로 내고 Spring이 같은 이름의 코드와 HTTP 409로 바꾼다(업무 기준선 2부 V5). HOLD_CONFLICT·HOLD_LIMIT_EXCEEDED는 홀딩 쓰기 단계에서 더한다.
+- 위 409의 수업·권·취소 코드 13개(NOT_OPEN~CANCEL_LIMIT_EXCEEDED)는 DB 함수가 전용 SQLSTATE(GA009~GA021, [이관 대응표](../../backend/docs/flyway-migration-map.md) V5 절)로 내고 Spring이 같은 이름의 코드와 HTTP 409로 바꾼다(업무 기준선 2부 V5). HOLD_CONFLICT·HOLD_LIMIT_EXCEEDED는 홀딩 쓰기 단계(V10)에서 GA022·GA023으로 더했고 둘 다 409다.
 
 <a id="auth"></a>
 
@@ -346,8 +346,8 @@ S7·E6·E7의 pushBefore는 class_reminder만 DB 21에 복사한 시작 시각�
 | 44 cancel_class | (L) | L. 종료 전 미폐강만, 나머지 상태. 대기 종료·확정 복구·대상별 폐강 알림만 → X6 |
 | 45 issue_pass | (Issue) | P. active M, 시작 ≤ 종료 ≤ 9999-12-31, 한도·전체 0 이상, count 전체 필수·unlimited 전체 null, 같은 C의 K 한 개 이상. 위반 입력 → X5 |
 | 46 revoke_pass | (P) | P. 재회수 상태. 예정 전체 정리·pass_changed → X5·X6 |
-| 47 change_pass_end | (P,endsOn:d) | P. 시작 전 또는 단축 시 오늘 전이면 입력. 연장 시 홀딩 유지, pass_changed → X5 |
-| 48 adjust_uses | (P,delta:i,note:s) | P. count만, 0 아닌 증감·공백 아닌 사유·결과 잔여 0 이상, 위반 입력. 전체와 잔여 동시 변경, 기존 예약·대기 유지, pass_changed. 유실 시 X8 → UNKNOWN이면 재전송 없이 X5·운영 기록 수동 확인 |
+| 47 change_pass_end | (P,endsOn:d) | P. 시작 전 또는 단축 시 오늘 전이면 입력. 회수권은 PASS_REVOKED(사용자 결정 2026-12-21). 연장 시 홀딩 유지, pass_changed → X5 |
+| 48 adjust_uses | (P,delta:i,note:s) | P. count만, 0 아닌 증감·공백 아닌 사유·결과 잔여 0 이상, 위반 입력. 회수권은 PASS_REVOKED(사용자 결정 2026-12-21). 전체와 잔여 동시 변경, 기존 예약·대기 유지, pass_changed. 유실 시 X8 → UNKNOWN이면 재전송 없이 X5·운영 기록 수동 확인 |
 | 49 admin_cancel_hold | (H) | H. 예정·진행만 전액 복구, 종료 후 상태. 범위 밖 예정 정리·pass_changed → X5·X6 |
 | X6 get_class_roster | 조회 (L) | `L,K,startsAt:z,endsAt:z,confirmed:Roster[],waiting:Roster[]`. 확정 B순·유효 대기 waitNo순. 프로필 제외 → X5·50~53 |
 | 50 admin_book | (M,L,P) | B. 오픈·마감·정원 면제, 중복은 상태 오류다. 상태·TIME_CONFLICT·권 오류 시 같은 C의 X5(M)·X6(L)만 갱신한다. 회원 13~17은 호출하지 않는다. X6의 유효 대기 P를 기본 선택하고 X5로 확인한다. 대기 시 B 유지·P 교체 가능, 대기 없으면 새 B, 확정은 booked → X6·X5 |

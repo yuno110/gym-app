@@ -40,6 +40,8 @@ public class SqlStateErrorTranslator {
 			Map.entry("GA019", ErrorCode.PASS_EXHAUSTED),
 			Map.entry("GA020", ErrorCode.CANCEL_CLOSED),
 			Map.entry("GA021", ErrorCode.CANCEL_LIMIT_EXCEEDED),
+			Map.entry("GA022", ErrorCode.HOLD_CONFLICT),
+			Map.entry("GA023", ErrorCode.HOLD_LIMIT_EXCEEDED),
 			Map.entry("55P03", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40P01", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40001", ErrorCode.TEMPORARILY_UNAVAILABLE),

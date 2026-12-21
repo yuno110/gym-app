@@ -83,6 +83,14 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/members/*",
 						"/api/v1/admin/centers/*/classes/*/roster").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/command-results/query").hasAnyRole("MEMBER_APP", "ADMIN_WEB")
+				// V10 홀딩(회원 19~21, 회원 앱)과 수강권 변경·대리 처리(관리자 46~52, 관리자 웹)
+				.requestMatchers(HttpMethod.POST, "/api/v1/passes/*/holds", "/api/v1/holds/*/cancel", "/api/v1/holds/*/end")
+				.hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/passes/*/revoke",
+						"/api/v1/admin/centers/*/passes/*/use-adjustments", "/api/v1/admin/centers/*/holds/*/cancel",
+						"/api/v1/admin/centers/*/bookings", "/api/v1/admin/centers/*/bookings/*/cancel",
+						"/api/v1/admin/centers/*/waitlist/*/cancel").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/passes/*/end-date").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)

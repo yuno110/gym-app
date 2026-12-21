@@ -1,0 +1,109 @@
+package com.gymapp.booking;
+
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.gymapp.auth.AuthPrincipal;
+import com.gymapp.common.api.ApiResponse;
+
+/**
+ * 관리자 수강권 변경과 대리 처리(07 7장 46 revoke_pass·47 change_pass_end·48 adjust_uses·49 admin_cancel_hold·50 admin_book·
+ * 51 admin_cancel_booking·52 admin_cancel_wait, 1장 경로 대응표). 관리자 웹 접근 토큰이 필요하고 해당 C 의 유효 권한(04)은
+ * DB 함수가 매 호출 다시 확인한다(V10). 응답 유실 때는 같은 R·새 R 모두 재전송하지 않고 X8 로 확인한다(07 2장 3).
+ */
+@RestController
+@RequestMapping("/api/v1/admin/centers/{centerId}")
+public class AdminPassController {
+
+	private final BookingService bookings;
+
+	public AdminPassController(BookingService bookings) {
+		this.bookings = bookings;
+	}
+
+	/** 47 입력: endsOn(d), R. */
+	public record EndDateBody(@NotNull LocalDate endsOn, @NotNull UUID requestId) {
+	}
+
+	/** 48 입력: delta(0 아님), note(공백 불가), R. 결과 잔여 ≥ 0·횟수권 여부는 DB 가 INVALID_INPUT 으로 거절한다. */
+	public record AdjustBody(@NotNull Integer delta, @NotNull String note, @NotNull UUID requestId) {
+	}
+
+	/** 50 입력: M, L, P, R. */
+	public record AdminBookBody(@NotNull UUID centerMemberId, @NotNull UUID classId, @NotNull UUID passId,
+			@NotNull UUID requestId) {
+	}
+
+	/** 51 입력: note?(수업 종료 뒤에는 공백 아닌 사유 필수), R. */
+	public record AdminCancelBody(String note, @NotNull UUID requestId) {
+	}
+
+	/** 46 revoke_pass → P. */
+	@PostMapping("/passes/{passId}/revoke")
+	ApiResponse<Map<String, Object>> revoke(@PathVariable UUID centerId, @PathVariable UUID passId,
+			@Valid @RequestBody BookingController.RequestKeyBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("passId",
+				this.bookings.revokePass(principal, centerId, passId, body.requestId())));
+	}
+
+	/** 47 change_pass_end → P. */
+	@PutMapping("/passes/{passId}/end-date")
+	ApiResponse<Map<String, Object>> changeEnd(@PathVariable UUID centerId, @PathVariable UUID passId,
+			@Valid @RequestBody EndDateBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("passId",
+				this.bookings.changePassEnd(principal, centerId, passId, body.endsOn(), body.requestId())));
+	}
+
+	/** 48 adjust_uses → P. */
+	@PostMapping("/passes/{passId}/use-adjustments")
+	ApiResponse<Map<String, Object>> adjust(@PathVariable UUID centerId, @PathVariable UUID passId,
+			@Valid @RequestBody AdjustBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("passId",
+				this.bookings.adjustUses(principal, centerId, passId, body.delta(), body.note(), body.requestId())));
+	}
+
+	/** 49 admin_cancel_hold → H. */
+	@PostMapping("/holds/{holdId}/cancel")
+	ApiResponse<Map<String, Object>> cancelHold(@PathVariable UUID centerId, @PathVariable UUID holdId,
+			@Valid @RequestBody BookingController.RequestKeyBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("holdId",
+				this.bookings.adminCancelHold(principal, centerId, holdId, body.requestId())));
+	}
+
+	/** 50 admin_book → B. */
+	@PostMapping("/bookings")
+	ApiResponse<Map<String, Object>> book(@PathVariable UUID centerId, @Valid @RequestBody AdminBookBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("bookingId", this.bookings.adminBook(principal, centerId,
+				body.centerMemberId(), body.classId(), body.passId(), body.requestId())));
+	}
+
+	/** 51 admin_cancel_booking → B. */
+	@PostMapping("/bookings/{bookingId}/cancel")
+	ApiResponse<Map<String, Object>> cancelBooking(@PathVariable UUID centerId, @PathVariable UUID bookingId,
+			@Valid @RequestBody AdminCancelBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("bookingId",
+				this.bookings.adminCancelBooking(principal, centerId, bookingId, body.note(), body.requestId())));
+	}
+
+	/** 52 admin_cancel_wait → B. */
+	@PostMapping("/waitlist/{bookingId}/cancel")
+	ApiResponse<Map<String, Object>> cancelWait(@PathVariable UUID centerId, @PathVariable UUID bookingId,
+			@Valid @RequestBody BookingController.RequestKeyBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("bookingId",
+				this.bookings.adminCancelWait(principal, centerId, bookingId, body.requestId())));
+	}
+
+}
