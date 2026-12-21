@@ -18,7 +18,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * V4 센터·신청 진입 함수 호출(JdbcClient, 결정 D2 메모). 05~10·21·26 은 이 함수들로만 읽고 쓴다(gym_app 에 표 권한 없음).
+ * V4·V8 센터·신청·연결 끊기 진입 함수 호출(JdbcClient, 결정 D2 메모). 05~10·21·26 은 이 함수들로만 읽고 쓴다(gym_app 에 표 권한 없음).
  *
  * <p>조회도 JPA 를 쓰지 않는다: 05·06 문서가 조회마다 세션·권한(check_actor)과 결과를 한 문장·한 스냅샷으로 계산하고
  * 표에는 소유자별 열 권한과 RLS 만 두도록 요구하므로(05 2장 "조회는 한 읽기 문장 안에서 권한과 결과를 같은 스냅샷으로",
@@ -64,6 +64,16 @@ public class CenterRepository {
 			.param("request", requestId)
 			.query((rs, n) -> n)
 			.single());
+	}
+
+	/** 11 preview_disconnect(V8): 등록 회원 본인의 예상 정리 결과. */
+	public JsonNode previewDisconnect(DbActor actor, Instant now, UUID centerId) {
+		return json(this.tx.asActor(actor, jdbc -> jdbc
+			.sql("select private.preview_disconnect(cast(:now as timestamptz), cast(:center as uuid))::text")
+			.param("now", odt(now))
+			.param("center", centerId)
+			.query(String.class)
+			.single()));
 	}
 
 	public JsonNode listJoinRequests(DbActor actor, Instant now, UUID centerId) {

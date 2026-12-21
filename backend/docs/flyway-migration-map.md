@@ -241,14 +241,37 @@
 | 객체·문장 | 옛 위치 | 새 위치(V7 줄) | 상태 | 차이 |
 |---|---|---|---|---|
 | 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 17-32, 78-82 | 고침 | 대상 역할 2개(`gym_deploy`·`gym_command_exec`) |
-| 26 `xmin` 열 읽기(`gym_command_exec`) | 없음 | 35-38 | 새로 만듦 | 시스템 열 xmin만. 다른 열 권한·정책은 V4 4-11·V6 그대로 |
-| `private.close_withdrawn_bookings(C,M,t)` | 없음 | 43-71 | 고침(V6 150-179) | 같은 서명 CREATE OR REPLACE(소유자·EXECUTE `gym_withdrawal`만 유지). 검사를 `exists (select 1 from private.pending_commands)`에서 `xmin = pg_current_xact_id()::xid`인 행만으로 좁힘. 같은 거래의 다른 26 행은 그대로 42501 |
+| 26 `xmin` 열 읽기(`gym_command_exec`) | 없음 | 34-38 | 새로 만듦 | 시스템 열 xmin만. 다른 열 권한·정책은 V4 4-11·V6 그대로 |
+| `private.close_withdrawn_bookings(C,M,t)` | 없음 | 42-71 | 고침(V6 150-179) | 같은 서명 CREATE OR REPLACE(소유자·EXECUTE `gym_withdrawal`만 유지). 검사를 `exists (select 1 from private.pending_commands)`에서 `xmin = pg_current_xact_id()::xid`인 행만으로 좁힘. 같은 거래의 다른 26 행은 그대로 42501 |
 | CREATE 임시 부여·회수 | F0 372 | 39, 73-76 | 고침 | `gym_command_exec`(private) |
 
 **현재 거래의 판정.** `pg_current_xact_id()`는 최상위 거래 ID다. 실행 통로(call_command·run_command)와 탈퇴(34)에는 저장점이 없어(05 2장 "일시 실패와 재시도") 같은 거래의 26 행은 모두 최상위 거래 ID를 xmin으로 가진다. 저장점 안에서 만든 26 행은 이 검사에 잡히지 않으므로, 이후 저장점을 쓰는 경로가 이 함수를 부르게 되면 검사를 다시 정한다.
 
 **남은 행과 정책 범위.** 이상 상태에서 남은 26 행은 V4·V5 정책의 "같은 거래 26 행의 C" 범위를 그 C까지 넓힌다(V7 이전과 같음). 탈퇴 정리 함수는 인자 C의 행만 다루므로 결과는 바뀌지 않는다. 남은 행 자체를 찾고 지우는 운영 절차는 이번 범위 밖이다.
 
+## V8 `V8__center_disconnect.sql` (센터 연결 끊기 11·12·38, 2026-12-21)
+
+옛 이관에는 해제 함수가 없다(옛 줄 기준 커밋의 `supabase/migrations/` 어디에도 disconnect 함수·분기 없음). V4·V5·V6 머리 주석의 "다음 단계 연결 지점: 11·12·38"을 만들었다. V5의 `command_arguments`·`run_command`·`accept_command`는 같은 서명의 CREATE OR REPLACE로 분기만 더했다(소유자·EXECUTE 유지). V1~V7은 고치지 않았다. 줄 범위는 V5·V6처럼 절 머리 구분선부터 센다.
+
+| 객체·문장 | 옛 위치 | 새 위치(V8 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 41-57, 669-674 | 고침 | 대상 역할 5개(`gym_deploy`·`gym_notify`·`gym_command_accept`·`gym_command_exec`·`gym_booking_read`) |
+| 실행 소유자 정책: 01 `members_exec_disconnect_select`·`_lock`, 08 `center_members_exec_disconnect`, 09 INSERT 열 권한·`member_snapshots_exec_disconnect_insert` | 없음 | 59-102 | 새로 만듦 | 모두 같은 거래 26 행의 C·동작·주체·인자로 좁힘. 01은 38 인자 M의 회원, 08은 active → disconnected만(12는 주체 N의 행, 38은 인자 M), 09는 reason=disconnect이고 아직 active인 대상 M만. 08 정책은 같은 표를 다시 읽지 않도록 26 행과의 행 비교로만 적음 |
+| 알림 소유자 권한·정책: 09·08 `disconnected_at`·17 `pass_id`·`closed_at`·`close_reason` 읽기, `member_snapshots_notify_select`, `notifications_notify_insert_disconnected` | 없음 | 103-114 | 새로 만듦 | 21 추가는 kind=disconnected이고 같은 거래 26 행의 C만. `gym_notify`는 26의 `center_id`만 읽으므로 정책에 다른 26 열을 쓰지 않음(쓰면 같은 표의 다른 INSERT 정책까지 42501) |
+| `private.command_arguments` | V5 464-620 | 119-291 | 고침 | `disconnect_center` 인자 없음(`{}`), `admin_disconnect`는 `center_member_id` UUID 정규화 |
+| `core.notify_disconnected(C,N,사본)` | 없음 | 293-382 | 새로 만듦 | 소유 `gym_notify` 정의자, EXECUTE `gym_command_exec`만. 사건 키 `disconnected:`09 사본 id, 원인(09 disconnect 사본·08 disconnected·해제 시각 = 사본 시각) 대조. 본문은 이번 해제 시각에 disconnect로 닫힌 확정(취소·횟수권 복구 수)·대기(끝남)와 그 뒤 시작하는 남은 확정(유지)을 시작·L 순으로 다시 읽어 나눔. 제목 "센터 연결 해제"(02 용어 표), 본문 문장은 임시 문구 |
+| `core.disconnect(C,M,t)`·`core.disconnect_center`·`core.admin_disconnect` | 없음 | 384-483 | 새로 만듦 | 소유 `gym_command_exec` 호출자 권한. 공용 해제는 없는 M GA004, active 아님 GA005, 01 네 값 → 09(snapshot_no=최대+1) → 08 disconnected → V6 `core.close_member_bookings(…,'disconnect',t)`. 12는 회원 01 → 센터 → 주체 재검사 → 등록 재조회(GA004). 38은 M의 회원 01 → 센터 → 관리자 재검사 → M의 회원이 바뀌었으면 GA005 → 공용 해제 → 요약 알림 |
+| `private.run_command` | V5 1562-1625 | 485-555 | 고침 | `disconnect_center`·`admin_disconnect` 분기 |
+| `private.accept_command` | V5 1634-1677 | 557-615 | 고침 | `disconnect_center`는 경로 C의 active 등록(`check_actor` registered, 아니면 GA004), `admin_disconnect`는 C의 admin |
+| `private.preview_disconnect(t,C)` | 없음 | 617-661 | 새로 만듦 | 소유 `gym_booking_read` 정의자 STABLE, EXECUTE `gym_app`. 등록 확인 뒤 본인 M의 확정·대기를 cancel(확정, t < 취소 마감)·endWait(대기, t < 취소 마감)·keep(확정, 취소 마감 ≤ t < 시작)으로 나누고 각 건수와 cancel 중 횟수권 수(refundUses) |
+| CREATE 임시 부여·회수 | F0 372 | 115-117, 663-667 | 고침 | `gym_command_accept`·`gym_command_exec`·`gym_booking_read`(private), `gym_notify`·`gym_command_exec`(core) |
+
+**잠금 순서와 교착.** 05 2장 4 "신청·승인·해제는 대상 회원부터"대로 요청 키 → 대상 회원 01(FOR NO KEY UPDATE) → 센터 05 순이다. 38은 센터를 잡은 뒤 새 회원을 잠그지 않도록 M의 회원을 먼저 읽어 01을 잡고, 센터를 잡은 뒤 다시 읽어 다르면(그 사이 탈퇴·복구) GA005로 멈춘다. 같은 회원의 예약·취소·탈퇴와는 01에서, 다른 회원의 예약·취소와는 센터에서 직렬화된다. 해제 회원은 정리 전에 비활성이 되므로 정리 중 그 회원에게 알림(21)을 쓰지 않는다(V6 탈퇴 교착 메모와 같은 이유로 01 FK의 KEY SHARE 대기가 생기지 않음).
+
+**재전송.** 12는 등록 접수라 성공 뒤 같은 R 재전송은 접수의 등록 검사에서 ACCESS_DENIED다(07 2장 3 "회원 변경의 UNKNOWN은 현재 권한이 확인될 때만 같은 R 재전송, 아니면 X8"). 요청 키 잠금에서 기다리던 동시 재전송은 저장된 OK를 받는다. 38은 관리 권한이 남아 같은 R이 저장된 M을 받는다.
+
+**이번에 만들지 않은 것.** 24 발송 중단 `private.skip_disconnected_push`(07 8장 I4, 06 5절)는 24(`push_outbox`)가 아직 없어 만들지 않았다. 24를 만드는 단계가 `core.disconnect`의 해제 분기에 잇는다. 해제 중 일반 알림 숨김·재승인 뒤 복원은 알림 조회(28~30)가 없어 다음 단계다(새 일반 알림은 V5 `core.notify`가 비활성 M에 만들지 않음). 11의 refundUses는 `gym_booking_read`가 회수되지 않은 14만 읽으므로, 회수(46)를 만드는 단계에서 회수된 횟수권의 복구도 셈에 넣는다. 탈퇴 34는 07 I4와 달리 `core.disconnect`를 부르지 않고 V4·V6의 `request_withdrawal`이 08 withdrawn 전환과 `private.close_withdrawn_bookings`를 직접 부른다(같은 공용 정리).
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 해제 명령(11·12·38, 예약 정리는 V6 `core.close_member_bookings`)·X5·설정 변경(39), J9·J10의 calendar·roster(`20261218091417_b1_calendar_roster.sql`)·홀딩 쓰기·관리자 대리·수업·수강권 변경·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V7 이후로 옮기고 이 표에 행을 더한다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 X5·설정 변경(39), J9·J10의 calendar·roster(`20261218091417_b1_calendar_roster.sql`)·홀딩 쓰기·관리자 대리·수업·수강권 변경·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V8 이후로 옮기고 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었다.

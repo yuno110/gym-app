@@ -272,14 +272,14 @@
 | private.request_actor | 진입점, 상속 | 거래 한정 설정값에서 U·S를 읽고 형식을 검사. 값이 없으면 거절(결정 D3). 전환 전의 `request.jwt` 읽기를 대체 |
 | core.check_terms | 가입·신청, 상속 | 동의 종류·적용 버전 확인 |
 | core.erase_join | cancel_join·delete_rejected_join·탈퇴 pending 정리, 상속 | 실행 역할이 06의 C·J·N·예상 상태와 거절 표시 조건을 재검사하고 07의 같은 세 키만 삭제 전후에 읽는다. 내부 삭제 수만 반환 |
-| core.disconnect | 해제·탈퇴, 상속 | 대상 N과 M 일치, 본인 알림 억제 |
+| core.disconnect | 해제·탈퇴, 상속 | 대상 N과 M 일치, 본인 알림 억제. V8은 해제 12·38만 부르고 탈퇴 34는 `request_withdrawal`이 같은 정리(`core.close_member_bookings`)를 직접 부른다 |
 | core.close_member_bookings | 해제·탈퇴의 예약·대기 정리(V6), 상속 | 08이 이미 끝난 M만. 같은 거래 26 행의 C 범위에서 마감 대기·본인 대기·마감 전 확정을 정리하고 원래 권에 복구, 자리 난 회차 승격 |
 | private.close_withdrawn_bookings | 탈퇴 34만(EXECUTE `gym_withdrawal`), 실행 전용(`gym_command_exec`) 정의자 | 같은 거래에 다른 26 행이 없을 때만(V7부터 현재 거래가 만든 행만 대조해, 다른 거래가 남긴 행은 막지 않음) C의 system 문맥 행(`withdrawal_cleanup`)을 넣고 위 정리 뒤 지운다. 25 없음 |
 | core.check_booking | 화면 판정·예약·승격, 상속 | 읽기만, 호출부가 mode와 제외 B 확정 |
 | core.close_bookings, core.promote_waitlist | 취소·일괄 정리·정원 변경 등 05 허용 분기, 상속 | 원인 거래 안에서만 자동 처리 |
 | core.record_booking_event, core.apply_ledger, core.refresh_exhaustion | 해당 예약·권 변경과 소진 작업, 상속 | 전후 값·델타·순번 검사, 임의 보정 금지 |
 | core.notify | 업무·예약 작업의 생성 분기, 생성 전용 | 5절 원인·수신자·설정·기기·중복 검사, 21·24 추가와 수업 알림 표식만. 토큰 접근 금지 |
-| private.skip_disconnected_push | 회원·관리자 core.disconnect의 해제 분기, 중단 전용 | 5절의 21 대조와 24 전후 행 SELECT와 조건부 중단만. 점유·준비·결과·삭제 불가 |
+| private.skip_disconnected_push | 회원·관리자 core.disconnect의 해제 분기, 중단 전용 | 5절의 21 대조와 24 전후 행 SELECT와 조건부 중단만. 점유·준비·결과·삭제 불가. V8에는 24가 없어 아직 없고 24를 만드는 단계에서 해제 분기에 잇는다 |
 
 선별·검산 정책은 함수 인자를 직접 볼 수 없으므로 [함수 SET과 SET LOCAL](https://www.postgresql.org/docs/current/sql-createfunction.html)을 쓰는 방안을 둔다. private.withdrawal_centers와 core.erase_join은 각자 전용 설정을 진입 시 빈 값으로 덮고, 검증 뒤 각각 N 또는 (원동작,C,J,N)을 함수 안에서만 SET LOCAL로 고정한다. 외부 설정을 신뢰하지 않으며 빈 값·누락·형식 오류는 차단한다. 각 조회 직전에 설정과 함수 지역 변수의 일치를 확인하고 다르면 거래를 중단한다. SELECT USING과 고정 조회 조건에 같은 키를 적용한다. 06 DELETE USING도 고정한 C·J·N과 원동작을 검사해 탈퇴·취소는 pending, delete_rejected_join만 표시 중 rejected를 허용한다. 07 검산 중에는 다른 SELECT 정책이 OR로 범위를 열지 않도록 관리자 동의 확인 역할을 분리한다. 호출 중 외부 SQL 실행을 막고 종료 시 설정을 복원한다.
 

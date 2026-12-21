@@ -23,8 +23,8 @@ import com.gymapp.common.api.ApiResponse;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 회원 센터 선택과 신청(07 4장 05~10, 1장 경로 대응표의 경로를 이 단계에서 확정). 모두 회원 앱 접근 토큰이 필요하고
- * 가입 완료·소유·상태는 DB 함수가 판정한다. 변경(06·07·08)과 즉시(10)는 마지막 R(requestId)이 필수다(07 2장).
+ * 회원 센터 선택과 신청·연결 끊기(07 4장 05~12, 1장 경로 대응표의 경로를 이 단계에서 확정). 모두 회원 앱 접근 토큰이 필요하고
+ * 가입 완료·소유·상태는 DB 함수가 판정한다. 변경(06·07·08·12)과 즉시(10)는 마지막 R(requestId)이 필수다(07 2장).
  */
 @RestController
 public class CenterController {
@@ -82,6 +82,27 @@ public class CenterController {
 	@GetMapping("/api/v1/me/centers")
 	ApiResponse<JsonNode> listMyCenters(@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.centers.listMyCenters(principal));
+	}
+
+	/**
+	 * 11 preview_disconnect → cancel·endWait·keep(Slot 배열)·cancelCount·waitCount·keepCount·refundUses. 그 C 에 등록된
+	 * 회원만. 판정 시각 t 기준 예상치이고 실행은 12 가 다시 판정한다(07 4장).
+	 */
+	@GetMapping("/api/v1/centers/{centerId}/disconnect-preview")
+	ApiResponse<JsonNode> previewDisconnect(@PathVariable UUID centerId,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.centers.previewDisconnect(principal, centerId));
+	}
+
+	/**
+	 * 12 disconnect_center → OK. 그 C 의 active 등록만. 취소 마감 전 예약·대기 정리와 복구, 승격까지 한 거래다(V8). 이미 끊겼거나
+	 * 성공 뒤 같은 R 을 다시 보내면 등록이 없어 ACCESS_DENIED 다(07 2장 3, 4장 "종료 경합은 상태 또는 권한").
+	 */
+	@PostMapping("/api/v1/centers/{centerId}/disconnect")
+	ApiResponse<Map<String, Object>> disconnect(@PathVariable UUID centerId, @Valid @RequestBody RequestKeyBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		this.centers.disconnectCenter(principal, centerId, body.requestId());
+		return ApiResponse.success(Map.of());
 	}
 
 	/** 10 reorder_centers → OK. */

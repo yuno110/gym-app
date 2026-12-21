@@ -399,7 +399,7 @@ S2의 시작 전 알림은 미폐강·확정·등록 상태에서 확정과 최�
 | I1 | 보호 진입점·정책 → private.check_actor, private.can_read_announcement. 13·14 → private.class_counts(숫자만), 지난 상세 → private.past_pass_name(이름만) |
 | I2 | 변경 → private.call_command, private.run_command, private.resolve_result. 판정 시각·주체·해시 대조 후 업무 분기, 일시 실패는 저장점 없이 오류로 거래 전체 롤백(Spring이 TEMPORARILY_UNAVAILABLE로 변환) |
 | I3 | 03·06 → core.check_terms. A6 → change_phone(계정과 01.phone 동시 변경). 충돌은 거래 롤백 |
-| I4 | 36 → private.max_active_order, 34 → private.withdrawal_centers, 07·08·34 → core.erase_join, 12·38·34 → core.disconnect. 해제 시 private.skip_disconnected_push로 일반 미발송만 중단 |
+| I4 | 36 → private.max_active_order, 34 → private.withdrawal_centers, 07·08·34 → core.erase_join, 12·38·34 → core.disconnect. 해제 시 private.skip_disconnected_push로 일반 미발송만 중단. V8: 12·38만 core.disconnect를 부르고(34는 같은 정리 함수를 직접), 24가 없어 발송 중단은 24 단계에서 잇는다 |
 | I5 | 13·14·22~25·관리자 변경 → core.check_booking, core.close_bookings, core.promote_waitlist. 상태 전이마다 core.record_booking_event |
 | I6 | 권·예약 효과 → core.apply_ledger, core.refresh_exhaustion. 사건별 core.notify는 수신자·원인 키 중복 검사 후 DB 21을 생성하고 생성 당시 전체·종류별 ON인 유효 S 기기에만 같은 거래에서 DB 24 추가. 이후 ON 소급 없음 |
 

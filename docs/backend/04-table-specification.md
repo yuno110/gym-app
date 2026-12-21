@@ -546,7 +546,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | kind | 필수 묶음과 원인 키 재료 | 발생 조건 |
 |---|---|---|
 | registration | registration_result, 독립 사건 UUID | 승인·거절. 신청 FK와 동의·신청 내용 없이 카드 삭제 후에도 유지 |
-| disconnected | 별도 참조 없음, 해제 사건 UUID | 관리자 해제만 취소·복구된 예약과 마감 후 유지된 예약을 구별해 한 건 |
+| disconnected | 별도 참조 없음, 해제 사건 UUID(V8은 그 해제가 만든 09 사본 id) | 관리자 해제만 취소·복구된 예약과 마감 후 유지된 예약을 구별해 한 건 |
 | booked / promoted | class_id·class_date, 예약 id | 직접·대리 확정(대기자 대리 포함) / 자동 승격 |
 | booking_cancelled / wait_ended | class_id·class_date, 예약 id | 직접·대리·권 변경 예약 취소 / 마감·자격 상실·대리 취소·권 변경 대기 종료 |
 | class_cancelled | class_id·class_date, 회차 id | 폐강 당시 예약·대기 회원마다 한 건만 |

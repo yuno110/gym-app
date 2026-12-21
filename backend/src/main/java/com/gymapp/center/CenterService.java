@@ -13,7 +13,7 @@ import com.gymapp.auth.AuthPrincipal;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 센터 선택·신청(07 4장)과 관리자 신청 처리(07 7장). 업무 판정은 모두 V4 의 DB 함수가 한 거래로 하고(결정 D1),
+ * 센터 선택·신청·연결 끊기(07 4장)와 관리자 신청 처리·연결 끊기(07 7장). 업무 판정은 모두 V4·V8 의 DB 함수가 한 거래로 하고(결정 D1),
  * 여기서는 판정 시각(주입한 {@link Clock})과 동작별 인자만 넘긴다. 프로필·번호는 로그에 남기지 않는다.
  */
 @Service
@@ -29,6 +29,10 @@ public class CenterService {
 	static final String APPROVE_JOIN = "approve_join";
 
 	static final String REJECT_JOIN = "reject_join";
+
+	static final String DISCONNECT_CENTER = "disconnect_center";
+
+	static final String ADMIN_DISCONNECT = "admin_disconnect";
 
 	private final CenterRepository repository;
 
@@ -62,6 +66,19 @@ public class CenterService {
 	public void deleteRejectedJoin(AuthPrincipal principal, UUID centerId, UUID joinRequestId, UUID requestId) {
 		command(principal, DELETE_REJECTED_JOIN, requestId, centerId,
 				Map.of("join_request_id", joinRequestId.toString()));
+	}
+
+	public JsonNode previewDisconnect(AuthPrincipal principal, UUID centerId) {
+		return this.repository.previewDisconnect(principal.actor(), this.clock.instant(), centerId);
+	}
+
+	public void disconnectCenter(AuthPrincipal principal, UUID centerId, UUID requestId) {
+		command(principal, DISCONNECT_CENTER, requestId, centerId, Map.of());
+	}
+
+	public UUID adminDisconnect(AuthPrincipal principal, UUID centerId, UUID centerMemberId, UUID requestId) {
+		return command(principal, ADMIN_DISCONNECT, requestId, centerId,
+				Map.of("center_member_id", centerMemberId.toString()));
 	}
 
 	public JsonNode listJoinRequests(AuthPrincipal principal, UUID centerId) {

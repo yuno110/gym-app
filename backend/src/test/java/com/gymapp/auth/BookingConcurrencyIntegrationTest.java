@@ -411,7 +411,8 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 	/**
 	 * N8(b): 요청 키 잠금(72002)과 센터 잠금을 각각 1.5초씩 차례로 붙잡아 대기 합이 2초를 넘게 한다. 잠금마다 lock_timeout
 	 * 2초 미만이라 성공하고, 걸린 시간은 붙잡은 잠금 수(2) × 2초 안이다. 각 단계에서 요청이 실제로 그 잠금을 기다리는지
-	 * pg_locks 로 확인한다.
+	 * pg_locks 로 확인한다. 두 잠금을 놓는 시각은 시작 시각에서 1.5초·3초로 고정한다(앞 단계의 확인·폴링 시간이 뒤 단계에
+	 * 쌓이지 않게, 남은 시간이 음수면 바로 놓는다). 그래서 걸린 시간은 3초 이상이 결정적이고 4초 상한까지 약 1초가 남는다.
 	 */
 	@Test
 	void n8SequentialWaitsUnderTheLockTimeoutEachSucceed() throws Exception {
@@ -436,7 +437,7 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 			assertThat(count("select count(*) from pg_locks where locktype = 'advisory' and not granted "
 					+ "and classid = 72002 and objid = ?::oid and objsubid = 2", Integer.toUnsignedString(key)))
 				.as("요청 키 잠금 대기").isEqualTo(1);
-			Thread.sleep(1500 - (System.nanoTime() - started) / 1_000_000);
+			sleepUntil(started, 1500);
 			keyHolder.commit();
 			// 요청 키를 얻은 요청이 01 을 거쳐 센터 잠금에서 다시 기다린다
 			long deadline = System.nanoTime() + 1_000_000_000L;
@@ -445,19 +446,25 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 				assertThat(System.nanoTime()).as("센터 잠금 대기로 넘어감").isLessThan(deadline);
 				Thread.sleep(10);
 			}
-			Thread.sleep(1500);
+			sleepUntil(started, 3000);
 			centerHolder.commit();
 		}
 		Reply reply = booking.get();
 		long elapsed = (System.nanoTime() - started) / 1_000_000;
 		assertThat(reply.status()).as(reply.body().toString()).isEqualTo(200);
-		assertThat(elapsed).as("대기 합이 2초를 넘음").isGreaterThan(2500);
+		assertThat(elapsed).as("대기 합이 2초를 넘음(두 잠금을 1.5초씩)").isGreaterThanOrEqualTo(3000);
 		assertThat(elapsed).as("잠금 수 × 2초 안").isLessThan(4000);
 		assertThat(count("select count(*) from app.bookings where class_id = ? and status = 'confirmed'", lesson))
 			.isEqualTo(1);
 		assertThat(remaining(pass)).isEqualTo(2);
 		assertThat(count("select count(*) from app.command_results where request_id = ?", r)).isEqualTo(1);
 		assertInvariants(gym.center());
+	}
+
+	/** started(System.nanoTime) 에서 millis 가 지날 때까지 잔다. 이미 지났으면 바로 돌아온다. */
+	static void sleepUntil(long started, long millis) throws InterruptedException {
+		long left = millis - (System.nanoTime() - started) / 1_000_000;
+		Thread.sleep(Math.max(0, left));
 	}
 
 	/** N9: 대기 정원 1 인 만석 수업에 두 명이 동시에 24. 하나만 waiting, 다른 쪽 WAITLIST_CLOSED. */

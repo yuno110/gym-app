@@ -74,6 +74,10 @@ public class SecurityConfig {
 				// V5 관리자 수업·수강권(07 7장 40·41·45). 관리자 웹 접근 토큰만
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/class-types", "/api/v1/admin/centers/*/classes",
 						"/api/v1/admin/centers/*/passes").hasRole("ADMIN_WEB")
+				// V8 센터 연결 끊기: 회원 11·12(회원 앱), 관리자 38(관리자 웹)
+				.requestMatchers(HttpMethod.GET, "/api/v1/centers/*/disconnect-preview").hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.POST, "/api/v1/centers/*/disconnect").hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/members/*/disconnect").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)
