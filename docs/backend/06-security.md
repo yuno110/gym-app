@@ -51,7 +51,7 @@
 | `gym_deploy` | 유지 | 배포 전용 소유자 | 스키마 `api`·`app`·`private`·`core`, 업무 표, 31~35, `private.set_row_timestamps`, 잠금 함수 `private.lock_namespace`·`account_lock_key`·`lock_account` |
 | `gym_signup` | 유지 | complete_signup·signup_status 소유자(V3) | private·app·core USAGE, 잠금 함수 세 개·`request_actor`·가입 도우미·`core.check_terms` EXECUTE, 01·03 가입 경로와 31·32의 가입 판정 열, 02 읽기, 25 가입 결과만 |
 | `gym_phone_change` | 추가(V3) | change_phone 소유자 | private·app USAGE, 잠금 함수 세 개·`request_actor` EXECUTE, 31·01의 phone과 식별 열 SELECT·UPDATE, 32 판정 열 읽기. EXECUTE는 `gym_auth`만 |
-| `gym_withdrawal` | 추가(V3, 가칭) | request_withdrawal 소유자 | private·app USAGE, 잠금 함수 세 개·`request_actor` EXECUTE, 32 판정 열 읽기, 01 잠금·삭제, 31 삭제, 주체 회원의 25 삭제. 실행 통로(`gym_command_exec`)를 만들 때 그쪽으로 옮길지 정한다 |
+| `gym_withdrawal` | 추가(V3, 가칭) | request_withdrawal 소유자 | private·app USAGE, 잠금 함수 세 개·`request_actor` EXECUTE, 32 판정 열 읽기, 01 잠금·삭제, 31 삭제, 주체 회원의 25 삭제. V6부터 예약 정리 연결 `private.close_withdrawn_bookings` EXECUTE만 더했다(17~19 표 권한 없음). 실행 통로(`gym_command_exec`)로 옮길지는 아직 정하지 않았다 |
 | `gym_device_write` | 유지(V3) | register_device·remove_device 소유자 | private·app USAGE, 잠금 함수·`hash_lock_key`·`request_actor`·요청 키 도우미 EXECUTE, 01 잠금, 23 RIUD, 25 기기 결과, 32 판정 열 읽기. remove_device EXECUTE는 `gym_auth`만 |
 | `gym_incomplete_cleanup` | 재해석 | 미완료 정리 소유자 | 전환 전 MFA 래퍼 권한은 없어지고 31·32·01·04의 정리 판정 열과 31 삭제만 |
 | `gym_command_exec` | 유지 | 실행 통로 run_command와 실행 함수 소유자 | 업무 표의 실행 경로 권한. 전환 전 내부 정책 대상 51개를 그대로 쓴다. V4는 신청·연결 변경, V5는 예약·대기·취소·승격과 관리자 40·41·45에 필요한 정책만 두고 대상을 같은 거래의 26 행(센터·주체·인자)으로 좁혔다 |
@@ -273,6 +273,8 @@
 | core.check_terms | 가입·신청, 상속 | 동의 종류·적용 버전 확인 |
 | core.erase_join | cancel_join·delete_rejected_join·탈퇴 pending 정리, 상속 | 실행 역할이 06의 C·J·N·예상 상태와 거절 표시 조건을 재검사하고 07의 같은 세 키만 삭제 전후에 읽는다. 내부 삭제 수만 반환 |
 | core.disconnect | 해제·탈퇴, 상속 | 대상 N과 M 일치, 본인 알림 억제 |
+| core.close_member_bookings | 해제·탈퇴의 예약·대기 정리(V6), 상속 | 08이 이미 끝난 M만. 같은 거래 26 행의 C 범위에서 마감 대기·본인 대기·마감 전 확정을 정리하고 원래 권에 복구, 자리 난 회차 승격 |
+| private.close_withdrawn_bookings | 탈퇴 34만(EXECUTE `gym_withdrawal`), 실행 전용(`gym_command_exec`) 정의자 | 같은 거래에 다른 26 행이 없을 때만 C의 system 문맥 행(`withdrawal_cleanup`)을 넣고 위 정리 뒤 지운다. 25 없음 |
 | core.check_booking | 화면 판정·예약·승격, 상속 | 읽기만, 호출부가 mode와 제외 B 확정 |
 | core.close_bookings, core.promote_waitlist | 취소·일괄 정리·정원 변경 등 05 허용 분기, 상속 | 원인 거래 안에서만 자동 처리 |
 | core.record_booking_event, core.apply_ledger, core.refresh_exhaustion | 해당 예약·권 변경과 소진 작업, 상속 | 전후 값·델타·순번 검사, 임의 보정 금지 |

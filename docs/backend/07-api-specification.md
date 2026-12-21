@@ -153,7 +153,7 @@ HTTP 2xx만 성공으로 보고 봉투의 ok도 함께 확인한다. 비2xx 응�
 | 03 complete_signup | 인증 즉시 (Profile,termIds:u[],R) | N. 이 세션의 최근 인증번호 확인(10분)·확인된 번호·비밀번호 설정·가입 동의 두 종류·나이 확인(만 14세, 한국 날짜 기준 당일 허용). TERMS_CHANGED(409), REAUTH_REQUIRED, 번호 선점은 상태. 이미 가입한 계정은 같은 R·같은 입력이면 저장한 N, 새 R이면 기존 N(프로필을 덮지 않음), 같은 R에 다른 입력이면 REQUEST_CONFLICT → 성공 09, 유실 02, N 생성 전 거절은 결과 미기록 |
 | 04 update_profile | 회원 즉시 (Profile) | N. 세 필드 모두 교체, 나이 위반은 입력. 활성 연결에만 즉시 반영 → X2 |
 | X2 get_profile | 회원 조회 () | Profile,phone:Phone,loginMethod:phone,pushEnabled:b,items:Pref[]. Kind 표 순서로 종류별 한 번씩, 누락 설정 true → 04·31·A3 |
-| 34 request_withdrawal | 회원 변경 (R) | OK. 같은 세션의 최근 비밀번호 확인(5분)이 없으면 REAUTH_REQUIRED, 가입 미완료 계정은 SIGNUP_INCOMPLETE. R은 형식만 검사하고 기록하지 않는다(아래 탈퇴 절). 한 거래로 정리와 계정·세션 삭제까지 끝낸다 → 로컬 정리·로그인 화면 |
+| 34 request_withdrawal | 회원 변경 (R) | OK. 같은 세션의 최근 비밀번호 확인(5분)이 없으면 REAUTH_REQUIRED, 가입 미완료 계정은 SIGNUP_INCOMPLETE. R은 형식만 검사하고 기록하지 않는다(아래 탈퇴 절). 한 거래로 정리(등록 센터의 취소 마감 전 예약·대기 취소와 횟수 복구 포함, V6)와 계정·세션 삭제까지 끝낸다 → 로컬 정리·로그인 화면 |
 
 W는 공개 약관 사이트 기준 GET `/terms/{kind}/current.json`으로 시작한다. 웹 서버는 해당 종류 중 effective_at ≤ 서버 현재 시각인 최신 한 건을 application/json `{kind:s,version:s,effective_at:z,term_id:u,document_url:s}`로 준다. document_url은 같은 사이트의 GET `/terms/{kind}/{term_id}.html`에 해당하는 불변 HTTPS 주소다. text/html 원문의 head에 kind·version·effective_at·term_id를 각각 같은 이름의 meta name과 content로 싣는다. 요청 종류·주소·네 값의 일치를 확인하고 effectiveAt·termId·documentUrl로 변환해 원문 HTML을 body로 준다. 누락·불일치·전송 실패면 동의를 막고 현행본부터 다시 읽는다. 03에는 표시한 [service, privacy]의 termId 두 개, 06에는 center_share의 termId만 보낸다. 서버는 t 기준으로 현행 여부를 재판정한다. W의 현행 후보는 버전 목록(manifest)에서 DB 등록을 확인해 확정(`confirmed: true`)했고 철회되지 않은 항목뿐이며, 선택 함수가 요청마다 effective_at ≤ 현재 시각인 최신 건을 고른다. 미래 시행 버전을 미리 게시해 두면 그 시각에 자동으로 현행이 된다. 해당 종류에 현행이 없으면 404 또는 503이고 앱은 동의를 막는다. 게시한 원문 HTML과 manifest 항목은 지우지 않는다. 확정 항목은 바꾸지 않고, 미확정 항목은 철회(`withdrawn_at`)와 확정만 허용한다. W와 DB 서버의 시계 차이로 시행 직후 생기는 짧은 불일치는 앱의 재조회로 해소한다. TERMS_CHANGED에 따른 재조회에는 횟수·간격 제한을 두고(값은 O1 설계 때 정함), 제한에 걸리면 동의를 중단하고 다시 시도하도록 안내한다([호스팅 결정](terms-site-hosting.md) 4.2·4.3).
 
@@ -189,7 +189,7 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 
 ### 탈퇴
 
-탈퇴는 안내·확인 → password-check(같은 세션) → 별도 R로 34다. 34는 한 거래에서 회원 정리와 계정·세션 삭제를 끝낸다(동시성 단순화 결정 5). 성공·거절 모두 일반 결과를 기록하지 않고 X8을 쓰지 않는다. 응답이 끊기면 같은 요청을 다시 보낸다. 이미 끝났으면 세션이 없어 SESSION_INVALID이고, 이때 앱은 01(번호)이 false인지 확인해 탈퇴 완료로 판정한다(제안안. 01은 번호별·IP별 속도 제한 설계와 함께 다음 단계에서 만든다). 불명확하면 운영 확인한다. 성공 시 모든 폰 접근이 차단되고 커밋 직후부터 같은 번호로 새 U·N 가입이 가능하다. 공개 01은 회원 존재 여부만 반환하며 탈퇴 이력을 노출하지 않는다. 전환 전의 E5 실행, S1 서명 복구(withdraw-recovery), S5 Auth 삭제 재시도와 그동안의 가입 차단은 없어졌다.
+탈퇴는 안내·확인 → password-check(같은 세션) → 별도 R로 34다. 34는 한 거래에서 회원 정리와 계정·세션 삭제를 끝낸다(동시성 단순화 결정 5). 성공·거절 모두 일반 결과를 기록하지 않고 X8을 쓰지 않는다. 응답이 끊기면 같은 요청을 다시 보낸다. 이미 끝났으면 세션이 없어 SESSION_INVALID이고, 이때 앱은 01(번호)이 false인지 확인해 탈퇴 완료로 판정한다(제안안. 01은 번호별·IP별 속도 제한 설계와 함께 다음 단계에서 만든다). 불명확하면 운영 확인한다. 성공 시 모든 폰 접근이 차단되고 커밋 직후부터 같은 번호로 새 U·N 가입이 가능하다. 같은 거래에서 등록 중이던 센터마다 취소 마감 전 예약은 취소·횟수 복구, 대기는 종료하고 빈자리는 다음 대기자에게 넘긴다. 취소 마감이 지난 예약은 남는다([05 5절](05-database-functions.md#link) 해제와 탈퇴). 공개 01은 회원 존재 여부만 반환하며 탈퇴 이력을 노출하지 않는다. 전환 전의 E5 실행, S1 서명 복구(withdraw-recovery), S5 Auth 삭제 재시도와 그동안의 가입 차단은 없어졌다.
 
 <a id="center"></a>
 

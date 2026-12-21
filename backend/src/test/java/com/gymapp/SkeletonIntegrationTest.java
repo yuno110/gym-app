@@ -106,7 +106,7 @@ class SkeletonIntegrationTest {
 		try (Connection c = deployConnection()) {
 			// V5(업무 기준선 2부)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
 			assertThat(queryString(c, "select string_agg(version || ':' || success, ',' order by installed_rank) "
-					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true,2:true,3:true,4:true,5:true");
+					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true");
 			assertThat(queryString(c, "show server_version")).startsWith("17.");
 			assertThat(queryString(c, "show timezone")).isEqualTo("Asia/Seoul");
 		}

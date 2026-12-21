@@ -213,6 +213,25 @@
 
 **마감 대기 정리 범위.** 05 2장 6의 t 기준 마감 대기 정리는 V5 실행 통로 동작(40·41·45·22~25)이 센터 잠금 직후 실행한다. V4 동작(06·07·08·36·37)은 17을 바꾸지 않아 넣지 않았다. 조회는 마감 대기를 이미 빼므로 화면 값은 같다.
 
+## V6 `V6__withdrawal_booking_cleanup.sql` (탈퇴·연결 종료 회원의 예약·대기 정리, 2026-12-21)
+
+옛 파일에는 해당 함수가 없다(J10 `close_bookings`는 회원 직접 취소 한 건만 처리했다). V5 머리 주석의 "다음 단계 연결 지점: 11·12·38 해제와 탈퇴(34)의 예약 일괄 정리" 가운데 공용 정리와 탈퇴 연결만 만들었다. 해제 명령 11·12·38과 미리보기 11, 관리자 해제 요약 알림(disconnected), 발송 대기(24) 중단은 그 명령을 만드는 단계의 일이다. V1~V5는 고치지 않았다.
+
+| 객체·문장 | 옛 위치 | 새 위치(V6 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 29-45, 249-253 | 고침 | 대상 역할 3개(`gym_deploy`·`gym_command_exec`·`gym_withdrawal`) |
+| 26 실행 소유자 INSERT 열 권한·정책 `pending_commands_exec_cleanup_insert` | 없음 | 46-57 | 새로 만듦 | `actor_kind='system'`·`operation='withdrawal_cleanup'`·C 필수 행만. 읽기·삭제는 V4 4-11 그대로 |
+| `core.close_member_bookings(C,M,reason,t)` | 없음(05 6장 `close_bookings`의 연결 종료 분기) | 59-148 | 새로 만듦 | 08이 이미 disconnected·withdrawn인 M만(아니면 22023). 마감 대기 정리 → 본인 waiting expired/reason → 마감 전 confirmed cancelled/reason과 횟수권 refund(system, 취소 델타 0) → 자리 난 회차를 (starts_at,id) 순 승격. 사건·원장 처리자는 system, 본인 건별 알림 없음. 결과 jsonb(cancelled·ended_waits·refunded·kept) |
+| `private.close_withdrawn_bookings(C,M,t)` | 없음 | 150-179 | 새로 만듦 | 소유 `gym_command_exec` 정의자, EXECUTE `gym_withdrawal`만. 같은 거래에 다른 26 행이 있으면 거절(42501), C의 system 문맥 행을 넣고 위 정리 후 지움(25 없음) |
+| `private.request_withdrawal` | V4 1779-1828 | 181-241 | 고침 | 08을 withdrawn으로 바꾸기 전 active M 목록(C UUID 순)을 잡고 바꾼 직후 M마다 위 연결을 부름. 01 잠금을 FOR UPDATE에서 04 "잠금 순서" 2의 FOR NO KEY UPDATE로 고침 |
+| CREATE 임시 부여·회수 | F0 372 | 55-56, 243-247 | 고침 | `gym_command_exec`(private·core)·`gym_withdrawal`(private) |
+
+**탈퇴의 26 문맥 행.** 탈퇴는 실행 통로 밖(V4 2-10 주석)이라 26 행이 없는데, 예약·원장·사건·알림을 쓰는 실행 소유자(`gym_command_exec`·`gym_notify`)의 V4·V5 정책은 모두 "같은 거래 26 행의 C"로 대상을 좁힌다. 정책을 새로 넓히는 대신 탈퇴 정리 동안만 C마다 system 문맥 행을 두고 같은 거래에서 지운다. 06의 "탈퇴를 실행 통로로 옮길지"는 여전히 정하지 않았고, 탈퇴 자체의 26 근거 시각 보관도 없다.
+
+**01 잠금 강도와 교착.** V4 `request_withdrawal`은 01을 FOR UPDATE로 잡았다. 다른 회원의 취소가 먼저 센터를 잡고 탈퇴 회원의 대기를 승격하면 그 회원에게 알림(21)을 쓰며 01 FK의 KEY SHARE를 기다리고, 탈퇴는 01을 쥔 채 그 센터를 기다려 교착(40P01 → 503)이 났다(V6 경합 시험에서 재현). FOR NO KEY UPDATE는 KEY SHARE와 충돌하지 않고 같은 회원의 예약·신청 잠금(FOR NO KEY UPDATE)과는 그대로 직렬화된다. 01 삭제는 관련 05를 모두 잡은 뒤라 그 센터의 새 알림과 겹치지 않는다.
+
+**복구 경로.** 36 `approve_join`의 restore(탈퇴 M)·reconnect(해제 M)는 08만 active로 되돌리고 17은 건드리지 않는다. 정리된 예약은 종료 상태(cancelled·expired)라 되살아나지 않고, 취소 마감 뒤 남긴 확정만 원래대로 남는다.
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 해제(11·12·38)·X5·설정 변경(39), J9·J10의 calendar·roster(`20261218091417_b1_calendar_roster.sql`)·홀딩 쓰기·관리자 대리·수업·수강권 변경·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V6 이후로 옮기고 이 표에 행을 더한다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 해제 명령(11·12·38, 예약 정리는 V6 `core.close_member_bookings`)·X5·설정 변경(39), J9·J10의 calendar·roster(`20261218091417_b1_calendar_roster.sql`)·홀딩 쓰기·관리자 대리·수업·수강권 변경·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V6 이후로 옮기고 이 표에 행을 더한다.
