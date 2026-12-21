@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import * as member from './generated/member';
+import * as admin from './generated/admin';
+import { client as memberClient } from './generated/member/client.gen';
+import { client as adminClient } from './generated/admin/client.gen';
+import { capture, failure, report, success } from './tools/verify';
+
+type Fixtures = {
+  port: number; centerId: string; otherCenter: string; admin: string; member: string;
+  share: string; service: string; privacy: string; today: string;
+  signup: { phone: string; code: string; nextPhone: string; nextCode: string };
+};
+const f: Fixtures = JSON.parse(readFileSync(0, 'utf8'));
+assert.ok(Number.isInteger(f.port));
+const baseUrl = 'http://127.0.0.1:' + f.port;
+memberClient.setConfig({ baseUrl });
+adminClient.setConfig({ baseUrl });
+memberClient.interceptors.request.use(capture);
+adminClient.interceptors.request.use(capture);
+const key = () => ({ requestId: randomUUID() });
+const path = { centerId: f.centerId };
+const center = { auth: f.admin, path };
+const password = 'Aa1!' + randomUUID();
+const day = (offset: number) => new Date(Date.parse(f.today) + offset * 86400000).toISOString().slice(0, 10);
+
+async function startup() {
+  const ios = await success(member.appVersions({ path: { platform: 'ios' } }));
+  assert.deepEqual(ios, { platform: 'ios', minimumBuild: 10, latestBuild: 12, storeUrl: 'https://example.invalid/store' });
+  await failure(member.appVersions({ path: { platform: 'android' } }), 503, 'TEMPORARILY_UNAVAILABLE');
+  await failure(member.signupStatus(), 401, 'SESSION_INVALID');
+  await failure(member.signupStatus({ auth: f.admin }), 403, 'ACCESS_DENIED');
+  await failure(admin.listJoinRequests({ path, auth: f.member }), 403, 'ACCESS_DENIED');
+  await failure(admin.listJoinRequests({ path: { centerId: f.otherCenter }, auth: f.admin }), 403, 'ACCESS_DENIED');
+  assert.equal((await success(admin.listJoinRequests(center))).length, 0);
+
+  const { phone, code, nextPhone, nextCode } = f.signup;
+  const profile = { name: '계약 시험', birthDate: '2000-01-01', gender: 'female' } as const;
+  assert.equal((await success(member.isRegistered({ body: { phone } }))).registered, false);
+  const signup = await success(member.verifyOtp({ body: { phone, code, purpose: 'sign_in' } }));
+  const session = { auth: signup.accessToken };
+  assert.equal((await success(member.signupStatus(session))).registered, false);
+  await failure(member.listMyCenters(session), 403, 'SIGNUP_INCOMPLETE');
+  await success(member.setPassword({ ...session, body: { password } }));
+  const termIds: [string, string] = [f.service, f.privacy];
+  const registered = await success(member.completeSignup({ ...session, body: { ...profile, termIds, ...key() } }));
+  for (let i = 1; i < 5; i++) {
+    assert.equal((await success(member.isRegistered({ body: { phone } }))).registered, true);
+  }
+  await failure(member.isRegistered({ body: { phone } }), 429, 'PHONE_STATUS_RATE_LIMITED');
+  await failure(member.login({ body: { phone, password: randomUUID() } }), 400, 'INVALID_INPUT');
+  const login = await success(member.login({ body: { phone, password } }));
+  const refreshed = await success(member.refresh({ body: { refreshToken: login.refreshToken } }));
+  assert.ok(refreshed.sessionId === login.sessionId && refreshed.refreshToken !== login.refreshToken);
+  await failure(member.refresh({ body: { refreshToken: randomUUID() } }), 401, 'SESSION_INVALID');
+  const auth = refreshed.accessToken;
+  assert.equal((await success(member.signupStatus({ auth }))).registered, true);
+  assert.deepEqual(await success(member.listMyCenters({ auth })), {
+    active: [], requests: [], globalUnread: false, today: f.today,
+  });
+  const updated = await success(member.updateProfile({ auth, body: { ...profile, name: '변경 시험', ...key() } }));
+  assert.ok(registered.memberId === updated.memberId);
+  await success(member.passwordCheck({ auth, body: { password } }));
+  const change = { auth, body: { phone: nextPhone, purpose: 'change_phone' as const } };
+  await success(member.sendOtp(change));
+  await failure(member.sendOtp(change), 429, 'OTP_RATE_LIMITED');
+  await success(member.changePhone({ auth, body: { phone: nextPhone, code: nextCode } }));
+  const device = await success(member.registerDevice({
+    auth, body: { token: randomUUID(), platform: 'ios', reset: false, ...key() },
+  }));
+  await failure(member.logout({ auth, body: key() }), 409, 'STATE_CHANGED');
+  await success(member.logout({ auth, body: { deviceId: device.deviceId, ...key() } }));
+  await failure(member.signupStatus({ auth }), 401, 'SESSION_INVALID');
+  return (await success(member.login({ body: { phone: nextPhone, password } }))).accessToken;
+}
+
+async function apply(auth: string) {
+  const body = { termId: f.share, ...key() };
+  const { joinRequestId } = await success(member.requestJoin({ auth, path, body }));
+  assert.ok(joinRequestId);
+  assert.ok((await success(member.listMyCenters({ auth }))).requests.some(c => c.status === 'pending'));
+  const result = await success(member.getCommandResult({ auth, body: {
+    ...path, operation: 'request_join', requestId: body.requestId, input: { termId: f.share },
+  } }));
+  assert.ok(result.state === 'DONE' && 'joinRequestId' in result.result && result.result.joinRequestId === joinRequestId);
+  return { ...path, joinRequestId };
+}
+
+async function approve(auth: string) {
+  const target = { auth: f.admin, path: await apply(auth) };
+  const queue = await success(admin.listJoinRequests(center));
+  const review = await success(admin.listLinkCandidates(target));
+  assert.ok(queue[0].consented && queue[0].profileVersion === review.profileVersion && review.mode === 'new');
+  await success(admin.approveJoin({ ...target, body: { ...key(), review: review.review, mode: 'new', confirmed: true } }));
+  const { centerMemberId } = await success(admin.getApprovedLink(target));
+  const list = await success(member.listMyCenters({ auth }));
+  assert.ok(list.globalUnread && list.active[0].centerId === f.centerId && list.requests.length === 0);
+  await success(member.reorderCenters({ auth, body: { centerIds: [f.centerId], ...key() } }));
+  return centerMemberId;
+}
+
+async function registration(auth: string) {
+  assert.equal((await success(member.searchCenters({ auth, query: { query: '계약' } }))).length, 1);
+  await success(member.cancelJoin({ auth, path: await apply(auth), body: key() }));
+  const rejected = await apply(auth);
+  const body = key();
+  await success(admin.rejectJoin({ auth: f.admin, path: rejected, body }));
+  await success(member.deleteRejectedJoin({ auth, path: rejected, body: key() }));
+  const check = { auth: f.admin, body: { ...path, ...body, operation: 'reject_join' as const,
+    input: { joinRequestId: rejected.joinRequestId } } };
+  await failure(admin.getCommandResult({ ...check, auth }), 403, 'ACCESS_DENIED');
+  assert.deepEqual(await success(admin.getCommandResult(check)), { state: 'DONE', result: {} });
+  assert.deepEqual(await success(admin.getCommandResult({ ...check, body: { ...check.body, ...key() } })),
+    { state: 'UNKNOWN' });
+  assert.ok((await success(member.listNotifications({ auth }))).some(n => n.registrationResult === 'rejected'));
+  return approve(auth);
+}
+
+async function bookings(a: string, b: string, first: string, second: string) {
+  const type = { name: '시범 수업', ...key() };
+  const { classTypeId } = await success(admin.createClassType({ ...center, body: type }));
+  await failure(admin.createClassType({ ...center, body: { ...type, name: '다른 입력' } }), 409, 'REQUEST_CONFLICT');
+  const { classId } = await success(admin.createClass({ ...center, body: {
+    classTypeId, title: '예약 시험', description: '', instructorName: '강사', capacity: 1, isVisible: true,
+    startsAt: day(2) + 'T11:00:00+09:00', endsAt: day(2) + 'T12:00:00+09:00', waitCapacity: null, ...key(),
+  } }));
+  const issue = (centerMemberId: string, totalUses: number) => success(admin.issuePass({ ...center, body: {
+    centerMemberId, name: '시험권', kind: 'count', startsOn: f.today, endsOn: day(30), totalUses,
+    cancelLimit: 1, holdDaysLimit: 10, holdCountLimit: 3, classTypeIds: [classTypeId], ...key(),
+  } }));
+  const { passId } = await issue(first, 3);
+  const passB = (await issue(second, 1)).passId;
+  const lesson = { auth: f.admin, path: { ...path, classId } };
+  const owner = { auth: f.admin, path: { ...path, centerMemberId: first } };
+  const passA = { auth: f.admin, path: { ...path, passId } };
+  const query = { fromDate: f.today, untilDate: day(31) };
+  const hold = async (start: number) => (await success(member.createHold({ auth: a, path: { passId },
+    body: { startsOn: day(start), requestedEnd: day(start + 1), ...key() } }))).holdId;
+  await success(member.cancelHold({ auth: a, path: { holdId: await hold(10) }, body: key() }));
+  await success(admin.adminCancelHold({ auth: f.admin, path: { ...path, holdId: await hold(8) }, body: key() }));
+  await success(member.endHold({ auth: a, path: { holdId: await hold(0) }, body: key() }));
+  await success(admin.changePassEnd({ ...passA, body: { endsOn: day(35), ...key() } }));
+
+  const classes = await success(member.listClasses({ auth: a, path, query: { day: day(2) } }));
+  assert.ok(classes[0].choices[0].eligible);
+  const { bookingId } = await success(member.bookClass({ auth: a, body: { classId, passId, ...key() } }));
+  const wait = () => success(member.joinWaitlist({ auth: b, body: { classId, passId: passB, ...key() } }));
+  await failure(member.bookClass({ auth: b, body: { classId, passId: passB, ...key() } }), 409, 'CLASS_FULL');
+  await success(member.cancelWait({ auth: b, path: await wait(), body: key() }));
+  await success(admin.adminCancelWait({ auth: f.admin, path: { ...path, ...await wait() }, body: key() }));
+  const queued = await wait();
+  const roster = await success(admin.getClassRoster(lesson));
+  assert.ok(roster.waiting[0].waitNo !== null && roster.confirmed.length === 1);
+  await success(member.getClassOptions({ auth: b, path: { classId } }));
+  const cancel = key();
+  await success(member.cancelBooking({ auth: a, path: { bookingId }, body: cancel }));
+  const recovered = await success(member.getCommandResult({
+    auth: a, body: { ...cancel, operation: 'cancel_booking', input: { bookingId } },
+  }));
+  assert.deepEqual(recovered, { state: 'DONE', result: { bookingId } });
+  const schedule = async (auth: string) => {
+    const { today } = await success(member.listMyCenters({ auth }));
+    return success(member.listMyBookings({ auth, path, query: { fromDate: today, untilDate: '9999-12-31' } }));
+  };
+  assert.equal((await schedule(a)).length, 0);
+  const promoted = await schedule(b);
+  assert.ok(promoted[0].bookingId === queued.bookingId && promoted[0].status === 'confirmed');
+  assert.equal(promoted[0].period, 'upcoming');
+  const detail = await success(member.getClassOptions({ auth: b, path: { classId } }));
+  assert.equal(detail.mine?.bookingId, queued.bookingId);
+  assert.deepEqual((await success(member.getCalendar({ auth: b, path, query })))[0].marks, ['confirmed']);
+  const card = (await success(member.listPasses({ auth: a, path }))).passes[0];
+  assert.ok(card.remainingUses === 3 && card.cancelsLeft === 0);
+  assert.equal((await success(member.listPasses({ auth: b, path }))).passes[0].remainingUses, 0);
+  assert.deepEqual(await success(member.getPassHistory({ auth: a, path: { passId } })), card.history);
+  const cancelled = await success(member.listNotifications({ auth: a, query: path }));
+  assert.equal(cancelled.filter(n => n.kind === 'booking_cancelled').length, 1);
+  const notices = await success(member.listNotifications({ auth: b, query: path }));
+  assert.equal(notices.filter(n => n.kind === 'promoted').length, 1);
+
+  const proxy = await success(admin.adminBook({ ...center, body: { centerMemberId: first, classId, passId, ...key() } }));
+  await success(admin.adminCancelBooking({ auth: f.admin, path: { ...path, ...proxy }, body: key() }));
+  await success(admin.adjustUses({ ...passA, body: { delta: 1, note: '시험', ...key() } }));
+  await success(admin.revokePass({ ...passA, body: key() }));
+  assert.ok((await success(admin.getCenterMember(owner))).passes[0].revokedAt);
+  await success(admin.adminDisconnect({ ...owner, body: key() }));
+  assert.equal((await success(member.previewDisconnect({ auth: b, path }))).cancelCount, 1);
+  await success(member.disconnectCenter({ auth: b, path, body: key() }));
+}
+
+async function main() {
+  const a = await startup();
+  const first = await registration(a);
+  const second = await approve(f.member);
+  await bookings(a, f.member, first, second);
+  await success(member.passwordCheck({ auth: a, body: { password } }));
+  await success(member.requestWithdrawal({ auth: a, body: key() }));
+  await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');
+  report();
+}
+
+void main();

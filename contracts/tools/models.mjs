@@ -1,0 +1,129 @@
+// Spring의 Map / JsonNode 응답은 DB 함수가 만드는 공개 JSON을 명시한다.
+// 필수인 nullable 속성과 아예 생략할 수 있는 속성을 구별한다.
+export const ref = name => ({ $ref: '#/components/schemas/' + name });
+export const array = items => ({ type: 'array', items });
+export const object = (properties, required = Object.keys(properties)) => ({
+  type: 'object', additionalProperties: false, properties,
+  ...(required.length ? { required: [...required].sort() } : {}),
+});
+export const nil = { type: 'null' };
+export const nullable = schema => ({ anyOf: [schema, nil] });
+export const strings = (...values) => ({ type: 'string', enum: values });
+export const uuid = { type: 'string', format: 'uuid' };
+export const date = { type: 'string', format: 'date' };
+export const platform = strings('ios', 'android');
+export const gender = strings('male', 'female');
+const text = { type: 'string' };
+const bool = { type: 'boolean' };
+const integer = { type: 'integer', format: 'int32' };
+const instant = { type: 'string', format: 'date-time' };
+const times = { startsAt: instant, endsAt: instant };
+const center = { centerId: uuid, name: text, address: text, phone: text, openingHours: text, description: text };
+const profile = { name: text, birthDate: date, gender, phone: { type: 'string', pattern: '^8210[0-9]{8}$' } };
+const status = strings('confirmed', 'waiting');
+const attendance = nullable(strings('present', 'absent'));
+const slot = { bookingId: uuid, classId: uuid, title: text, ...times, status };
+const hold = { holdId: uuid, startsOn: date, requestedEnd: date, effectiveEnd: date };
+const balance = {
+  kind: strings('count', 'unlimited'), remainingUses: nullable(integer),
+  cancelLimit: nullable(integer), cancelsLeft: nullable(integer),
+};
+const pass = {
+  passId: uuid, name: text, startsOn: date, endsOn: date, totalUses: nullable(integer), ...balance,
+  holdDaysLimit: integer, holdDaysLeft: integer, holdCountLimit: integer, holdsLeft: integer,
+  classTypeIds: array(uuid), holds: array(ref('Hold')), history: array(ref('PassEntry')),
+};
+const card = {
+  classId: uuid, classTypeId: uuid, classTypeName: text, title: text, description: text, instructorName: text,
+  ...times, capacity: integer, waitCapacity: integer, opensAt: instant, bookingClosesAt: instant,
+  cancelClosesAt: instant, remindAt: instant, cancelledAt: nullable(instant),
+  confirmedCount: integer, waitingCount: integer, conflictTitles: array(text),
+  mine: nullable(object({ bookingId: uuid, status, rank: nullable(integer), attendance })),
+  action: strings('cancelled', 'present', 'absent', 'unchecked', 'finished', 'confirmed', 'waiting',
+    'not_open', 'booking_closed', 'conflict', 'waitlist_closed', 'need_pass', 'join_waitlist', 'book'),
+  choices: array(ref('PassChoice')),
+};
+
+export const models = {
+  Empty: object({}),
+  Registration: object({ registered: bool }),
+  // 06·37은 지워진 신청의 같은 요청 키를 대조할 때 빈 객체도 돌려준다.
+  JoinResult: object({ joinRequestId: uuid }, []),
+  Approved: object({ joinRequestId: uuid }),
+  CenterMemberResult: object({ centerMemberId: uuid }),
+  ClassTypeResult: object({ classTypeId: uuid }),
+  ClassResult: object({ classId: uuid }),
+  BookingResult: object({ bookingId: uuid }),
+  PassResult: object({ passId: uuid }),
+  HoldResult: object({ holdId: uuid }),
+
+  CenterSearch: array(object({ ...center, status: strings('none', 'pending', 'rejected', 'active') })),
+  MyCenters: object({
+    active: array(object({ ...center, hasUnread: bool })),
+    requests: array(object({ joinRequestId: uuid, centerId: uuid, name: text, status: strings('pending', 'rejected') })),
+    globalUnread: bool, today: date,
+  }),
+  Slot: object(slot),
+  DisconnectPreview: object({
+    cancel: array(ref('Slot')), endWait: array(ref('Slot')), keep: array(ref('Slot')),
+    cancelCount: integer, waitCount: integer, keepCount: integer, refundUses: integer,
+  }),
+  PassChoice: object({
+    passId: uuid, name: text, startsOn: date, endsOn: date, remainingUses: nullable(integer),
+    cancelsLeft: nullable(integer), eligible: bool, afterBooking: nullable(integer),
+    reasons: array(strings('PASS_TYPE_MISMATCH', 'PASS_OUT_OF_PERIOD', 'PASS_ON_HOLD', 'PASS_EXHAUSTED')),
+    blockedHold: nullable(object({ startsOn: date, effectiveEnd: date })),
+  }),
+  ClassCard: object(card),
+  ClassList: array(ref('ClassCard')),
+  ClassDetail: object({
+    ...card, asOf: instant, bookingClosed: bool, cancelClosed: bool, selectedPassId: nullable(uuid),
+    usedPassName: nullable(text), waitingPass: nullable(object({ ...balance, afterBooking: nullable(integer) })),
+    cancelBlock: nullable(strings('CANCEL_CLOSED', 'CANCEL_LIMIT_EXCEEDED')), canRebook: bool,
+  }),
+  CalendarDays: array(object({
+    day: date, marks: { ...array(strings('present', 'absent', 'confirmed', 'waiting')), maxItems: 3, uniqueItems: true },
+  })),
+  Schedule: array(object({ ...slot, attendance, period: strings('upcoming', 'past') })),
+  Hold: object({ ...hold, status: strings('scheduled', 'ongoing', 'ended', 'ended_early', 'cancelled') }),
+  PassEntry: object({
+    kind: strings('debit', 'refund', 'adjust'), createdAt: instant, delta: integer,
+    lesson: nullable(object({ title: text, ...times })),
+  }),
+  PassHistory: array(ref('PassEntry')),
+  PassList: object({
+    passes: array(object({ ...pass, status: strings('on_hold', 'upcoming', 'exhausted', 'active') })),
+    manageableHolds: array(object({ ...hold, passId: uuid, status: strings('scheduled', 'ongoing') })),
+  }),
+  Notifications: array(object({
+    notificationId: uuid, centerId: uuid, title: text, body: text,
+    kind: strings('registration', 'disconnected', 'booked', 'promoted', 'booking_cancelled', 'wait_ended',
+      'class_cancelled', 'class_reminder', 'pass_issued', 'pass_changed', 'pass_expiring', 'announcement'),
+    registrationResult: nullable(strings('approved', 'rejected')), classId: nullable(uuid), classDate: nullable(date),
+    passId: nullable(uuid), announcementId: nullable(uuid), createdAt: instant, readAt: nullable(instant),
+  })),
+
+  Applications: array(object({ joinRequestId: uuid, consented: bool, ...profile, profileVersion: text })),
+  LinkCandidates: object({
+    profileVersion: text, review: text, mode: strings('new', 'reconnect', 'restore'),
+    candidates: array(object({
+      centerMemberId: uuid, previousSnapshotId: uuid, nameMatches: bool, birthDateMatches: bool,
+    })),
+  }),
+  CenterMember: object({
+    centerMemberId: uuid, today: date, status: strings('active', 'disconnected', 'withdrawn'), ...profile,
+    passes: array(object({ ...pass, revokedAt: nullable(instant) })),
+    bookings: array(object({
+      bookingId: uuid, classId: uuid, passId: uuid, ...times,
+      status: strings('confirmed', 'waiting', 'cancelled', 'expired'), attendance,
+    })),
+  }),
+  RosterEntry: object({
+    bookingId: uuid, centerMemberId: uuid, passId: uuid, status, attendance,
+    waitNo: nullable({ type: 'string', pattern: '^[0-9]+$' }),
+  }),
+  Roster: object({
+    classId: uuid, classTypeId: uuid, ...times,
+    confirmed: array(ref('RosterEntry')), waiting: array(ref('RosterEntry')),
+  }),
+};

@@ -46,6 +46,7 @@
 gym-app/
 ├─ member-gym-app/      회원 앱 (Expo)
 ├─ admin-gym-webapp/    관리자 웹 (Vite)
+├─ contracts/           OpenAPI 명세·생성 도구·앱별 TypeScript 코드
 ├─ backend/             Spring Boot 앱 서버 (Gradle, Flyway 마이그레이션, 시드)
 ├─ terms-site/          약관 공개 사이트 W (원문 원본, manifest, 선택 함수, 게시 스크립트)
 ├─ supabase/            전환 전 Supabase 마이그레이션·실험 (역사 기록으로 보존, 수정하지 않음)
@@ -59,7 +60,7 @@ gym-app/
 
 - `backend/` 폴더와 Gradle은 확정이에요(결정 D14). 폴더 안은 단일 모듈이고 패키지 루트는 `com.gymapp`이에요(골격 단계 확정). 로컬 DB의 Compose 파일도 `backend/compose.yaml`에 두고 `backend/`에서 실행해요(사용자 결정 2026-12-20).
 - 두 앱은 **각자 `package.json`과 `node_modules`를 가져요.** npm workspaces로 묶지 않아요. React Native는 React 버전이 하나로 고정되어야 하는데, 묶으면 웹 쪽 React와 섞여 충돌하기 쉬워요.
-- 두 앱이 공유하는 것은 API 계약이에요. Spring이 springdoc으로 OpenAPI 문서를 만들고, OpenAPI Generator 같은 생성기로 두 앱의 API 클라이언트와 타입을 각각 만들어요. 생성기와 출력 위치는 계약 고정 단계(8단계 순서 5)에서 확정해요.
+- 두 앱이 공유하는 것은 API 계약이에요. 계약 시험에서 springdoc 3.3.0으로 OpenAPI 3.1을 추출하고 `@hey-api/openapi-ts` 0.99.0으로 Fetch 클라이언트와 타입을 각각 만들어요(8단계 순서 5, 사용자 결정 2026-12-22). [독립 도구와 잠금 파일](../../contracts/README.md), `contracts/openapi.json`, `contracts/generated/member`와 `contracts/generated/admin`은 모두 Git으로 관리해요. 앱을 만들 때 각자 필요한 생성 코드를 가져가요.
 - 루트 `package.json`과 `supabase/` 폴더는 전환 전 기록이라 지우지 않아요. 정리 시점은 Supabase 개발 클라우드 정리(결정 D16 보류)와 함께 정해요.
 
 ---
@@ -104,7 +105,7 @@ Expo SDK 58이 고정하는 조합이에요.
 
 | 용도 | 패키지 | 버전 |
 |---|---|---|
-| 서버 연동 | OpenAPI로 생성한 API 클라이언트 (생성기 미정) | 계약 고정 단계에서 확정 |
+| 서버 연동 | [회원 앱 Fetch 클라이언트](../../contracts/generated/member/) | 8단계에서 Node·TypeScript로 시험, Expo 기기는 10단계에서 확인 |
 | 로그인 토큰 저장 | `expo-secure-store` (갱신 토큰), 접근 토큰은 메모리(저장 방식은 제안안, 골격 단계에서 확정) | Expo 58 기준 버전은 설치할 때 `npx expo install`로 고정 |
 | 일반 저장소 | `@react-native-async-storage/async-storage` | 2.2.0 |
 | 푸시 알림 | `expo-notifications` | ~58.1.11 |
@@ -207,14 +208,14 @@ npm create vite@latest admin-gym-webapp -- --template react-ts
 | Flyway | 마이그레이션. 전환 전 Supabase 마이그레이션에서 Supabase 부분을 뺀 새 기준선 V1~Vn | 결정 D15. 옛 이관 이름과의 대응표를 유지 |
 | `@Scheduled` + ShedLock | 마감 대기 정리, 수업 시작 전 알림, 수강권 만료 알림, 요청 결과 30일 정리, 가입을 끝내지 않은 계정 정리, 세션이 없어진 푸시 기기 정리. 시간대 Asia/Seoul | 결정 D11. ShedLock으로 서버가 여러 대여도 한 번만 실행 |
 | 푸시 발송 작업자 | 발송 대기 표를 짧은 주기로 훑어 Expo 푸시 서비스로 보냄 | 발송 주기 값은 골격 단계에서 확정 |
-| springdoc OpenAPI | API 문서와 클라이언트 생성의 원본 | 8단계 순서 5에서 고정 |
+| springdoc OpenAPI | API 문서와 클라이언트 생성의 원본 | 3.3.0, 계약 시험 전용 |
 | Actuator | 헬스 체크 | 로컬 골격의 완료 기준 |
 | Testcontainers | 시험 때 실제 PostgreSQL 17 컨테이너를 띄워 마이그레이션·DB 함수·동시성 시험 | |
 
 ### 버전
 
 - **JDK 21**, **Gradle**이에요(결정 D13·D14).
-- **Spring Boot 4.2.1**로 정했어요(결정 D13, 골격 단계 2026-12-20). 골격을 만들 때의 최신 안정판이에요. 이전 판에 적혀 있던 4.2.0은 참고값이었고 4.2.1로 바로잡아요. 함께 쓰는 버전은 Gradle Wrapper 9.9.4, Flyway 12.11.0, Testcontainers 2.0.5(둘 다 Boot 관리 버전)예요. springdoc는 계약 고정 단계(8단계 순서 5)에서 추가하며 그때 호환을 확인해요. 확인 근거는 [backend/README](../../backend/README.md)의 버전 표에 있어요.
+- **Spring Boot 4.2.1**로 정했어요(결정 D13, 골격 단계 2026-12-20). 골격을 만들 때의 최신 안정판이에요. 이전 판에 적혀 있던 4.2.0은 참고값이었고 4.2.1로 바로잡아요. 함께 쓰는 버전은 Gradle Wrapper 9.9.4, Flyway 12.11.0, Testcontainers 2.0.5(둘 다 Boot 관리 버전)예요. 계약 시험에서만 springdoc 3.3.0을 사용해요. 확인 근거는 [backend/README](../../backend/README.md)의 버전 표에 있어요.
 - PostgreSQL은 17 주 버전으로 맞춰요. 로컬은 Docker 공식 이미지 `postgres:17`을 써요(실측 17.12). 부 버전은 공급자를 정할 때 함께 맞춰요.
 
 ### 로컬 실행
@@ -543,7 +544,7 @@ EAS 무료 플랜은 **월 안드로이드 15회, iOS 15회 빌드**이고 대�
 | PostgreSQL 주 버전 | 17로 맞춤. 전환 전 Supabase 로컬·개발 클라우드는 17.12로 같았음([8-8 기록 3절](../backend/evidence/2026-12-17-cloud-compare.md#3-카탈로그-대조)). 관리형 공급자의 버전은 D6에서 확인 |
 | DB 공급자 | 전환·보류(결정 D6). 조건은 서울 리전, PostgreSQL 17, 앱 서버와 같은 클라우드. 관리자 역할 권한(SET ROLE·소유자 변경)과 백업 복원 방식은 정할 때 확인 |
 | 앱 서버 호스팅 | 전환·보류(결정 D7). 조건은 서울 리전, 최소 1대 상시(예약 작업이 있으므로) |
-| Spring Boot 버전 | 전환·결정(결정 D13, 골격 단계 2026-12-20). Boot 4.2.1, Gradle 9.9.4, Flyway 12.11.0, Testcontainers 2.0.5, JDK 21. springdoc는 8단계 순서 5에서 확인 |
+| Spring Boot 버전 | 전환·결정(결정 D13, 골격 단계 2026-12-20). Boot 4.2.1, Gradle 9.9.4, Flyway 12.11.0, Testcontainers 2.0.5, JDK 21. springdoc 3.3.0은 계약 시험에서 확인(2026-12-22) |
 | DB 함수 호출부의 JdbcClient 병용 | 전환·결정(사용자 결정 2026-12-20). 엔티티는 JPA, DB 함수 호출은 JdbcClient(결정 D2 메모). 인증 표(31~36)는 DB 함수로만 접근하고 JPA 엔티티를 쓰지 않으며, JPA 엔티티는 이후 Java로 옮기는 업무 기능부터 씀(결정 D2) |
 | TypeScript를 6.0으로 내린 Vite 템플릿의 빌드 | 미확인. 관리자 웹을 만들 때 확인 |
 | 아이폰 App Store의 Expo Go가 SDK 58을 지원하는지 | 확인(2026-12-15). App Store의 Expo Go 58.0.9가 SDK 58을 지원. 프로젝트가 열리지 않으면 Development Build로 시작 |

@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { date, gender, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
+import { metadata, operations } from './operations.mjs';
+
+const content = schema => ({ content: { 'application/json': { schema } } });
+const literal = value => ({ type: typeof value, const: value });
+const schemaName = schema => schema.$ref.split('/').at(-1);
+const bearer = audience => ({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'aud = ' + audience });
+const schemes = { memberBearer: bearer('member_app'), adminBearer: bearer('admin_web') };
+
+// Spring MVC가 받는 레코드·@NotNull을 유지하고 DB와 서비스에서 판정하는 입력을 보완한다.
+function request(name, raw) {
+  const fields = structuredClone(raw.properties);
+  const required = raw.required;
+  if (fields.phone) fields.phone.pattern = '^010[0-9]{8}$';
+  if (fields.code) fields.code.pattern = '^[0-9]{6}$';
+  if (fields.platform) fields.platform = platform;
+  if (fields.gender) fields.gender = gender;
+  if (fields.termIds) Object.assign(fields.termIds, { uniqueItems: true, minItems: 2, maxItems: 2 });
+  if (fields.centerIds) fields.centerIds.uniqueItems = true;
+  if (name === 'ProfileRequest') Object.assign(fields, { name: { type: 'string' }, birthDate: date });
+  if (name === 'OtpSendRequest') fields.purpose = strings('sign_in', 'reset', 'change_phone');
+  if (name === 'OtpVerifyRequest') fields.purpose = strings('sign_in', 'reset');
+  if (name === 'NewLessonBody') {
+    fields.capacity.minimum = 1;
+    fields.waitCapacity.minimum = 0;
+  }
+  if (name === 'IssueBody') {
+    Object.assign(fields.classTypeIds, { uniqueItems: true, minItems: 1 });
+    for (const key of ['cancelLimit', 'totalUses', 'holdDaysLimit', 'holdCountLimit']) fields[key].minimum = 0;
+  }
+  if (name === 'AdjustBody') fields.delta.not = { const: 0 };
+  const optional = Object.keys(fields).filter(key => !required.includes(key));
+  for (const key of optional) fields[key] = nullable(fields[key]);
+
+  if (name === 'ApproveBody') {
+    fields.confirmed = literal(true);
+    return { oneOf: [
+      object({ ...fields, mode: literal('new'), centerMemberId: nil, previousSnapshotId: nil }, required),
+      object({ ...fields, mode: strings('reconnect', 'restore'), centerMemberId: uuid, previousSnapshotId: uuid }),
+    ] };
+  }
+  if (name === 'IssueBody') {
+    return { oneOf: [
+      object({ ...fields, kind: literal('count'), totalUses: fields.totalUses.anyOf[0] }, [...required, 'totalUses']),
+      object({ ...fields, kind: literal('unlimited'), totalUses: nil }, required),
+    ] };
+  }
+  return object(fields, required);
+}
+
+function parameters(id, raw = []) {
+  // MultiValueMap은 사용자가 보낼 query 필드가 아니다. 28만 선택 키 하나를 받는다.
+  const params = raw.filter(p => p.schema.$ref !== '#/components/schemas/MultiValueMapStringString');
+  if (id === '28') params.push({ in: 'query', name: 'centerId', required: false, schema: uuid });
+  for (const p of params) {
+    if (p.name === 'platform') p.schema = platform;
+    // 형식 오류와 누락을 같은 봉투로 처리하려고 MVC는 nullable, 서비스에서는 필수다.
+    if (['13', '15', '16'].includes(id)) p.required = true;
+  }
+  return params;
+}
+
+function responses(schemas, errors, result, codes) {
+  const name = result + 'Success';
+  schemas[name] = object({ ok: literal(true), data: ref(result), error: nil });
+  const output = { 200: { description: '성공', ...content(ref(name)) } };
+  for (const [status, group] of Object.entries(Object.groupBy(codes, code => errors[code].status))) {
+    const failures = group.sort().map(code => {
+      const type = 'Failure' + code.toLowerCase().replace(/(^|_)([a-z])/g, (_, a, b) => b.toUpperCase());
+      schemas[type] = object({ ok: literal(false), data: nil,
+        error: object({ code: literal(code), retryable: literal(errors[code].retryable) }) });
+      return ref(type);
+    });
+    output[status] = { description: group.join(', '), ...content(failures.length === 1 ? failures[0] : { oneOf: failures }) };
+    if (status === '429') output[status].headers = {
+      'Retry-After': { required: true, description: '다시 시도하기까지 남은 초', schema: { type: 'integer', minimum: 1 } },
+    };
+  }
+  return output;
+}
+
+// V15 get_command_result와 V10 command_arguments. 원 호출의 경로 인자를 복원하고
+// DTO에서 생략 가능했던 필드도 X8의 input에서는 키를 명시한다.
+function queryVariant({ operationId, tags, result }, body, params) {
+  const operation = operationId.replace(/[A-Z]/g, letter => '_' + letter.toLowerCase());
+  const byCenter = params.some(p => p.name === 'centerId');
+  const input = (body.oneOf ?? [body]).map(variant => {
+    const { requestId, ...fields } = variant.properties;
+    for (const { name, schema } of params) if (name !== 'centerId') fields[name] = schema;
+    return object(fields);
+  });
+  const shape = object({
+    operation: literal(operation), requestId: uuid, centerId: byCenter ? uuid : nil,
+    input: input.length === 1 ? input[0] : { oneOf: input },
+  }, byCenter ? ['operation', 'requestId', 'centerId', 'input'] : ['operation', 'requestId', 'input']);
+  return { role: tags[0], result, shape };
+}
+
+function commandSchemas(schemas, variants) {
+  for (const role of ['member', 'admin']) {
+    const entries = variants.filter(v => v.role === role);
+    assert.equal(entries.length, role === 'member' ? 14 : 13);
+    schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
+    const keys = new Set(['Empty', ...entries.map(v => v.result)]);
+    schemas[role + 'QueryResult'] = { oneOf: [
+      object({ state: literal('UNKNOWN') }),
+      object({ state: literal('DONE'), result: { anyOf: [...keys].sort().map(ref) } }),
+    ] };
+  }
+  schemas.QueryBody = { oneOf: [ref('memberCommand'), ref('adminCommand')] };
+  schemas.CommandResult = { anyOf: [ref('memberQueryResult'), ref('adminQueryResult')] };
+}
+
+export function contract({ spec, errors }) {
+  const paths = {};
+  const schemas = { ...models };
+  const raw = spec.components.schemas;
+  for (const name of ['AppVersion', 'Login', 'SignupStatus', 'MemberResult', 'DeviceResult']) {
+    schemas[name] = object(raw[name].properties);
+  }
+  schemas.AppVersion.properties.platform = platform;
+  schemas.Login.properties.expiresAt.description = '접근 토큰 만료 시각(Unix 초)';
+  const variants = [];
+  const handlers = new Set();
+  const codes = new Set();
+  for (const path of Object.keys(spec.paths).sort()) {
+    paths[path] = {};
+    for (const [method, source] of Object.entries(spec.paths[path])) {
+      const key = source['x-handler'];
+      assert.ok(operations[key], '등록하지 않은 컨트롤러 ' + key);
+      handlers.add(key);
+      const meta = metadata(key, path);
+      const { id, operationId, tags, description, result, security } = meta;
+      const params = parameters(id, source.parameters);
+      const operation = { operationId, 'x-call-id': id, tags, description, security };
+      if (params.length) operation.parameters = params;
+      if (source.requestBody) {
+        const type = schemaName(source.requestBody.content['application/json'].schema);
+        assert.equal(source.requestBody.required, true);
+        operation.requestBody = { required: true, ...content(ref(type)) };
+        if (id === 'X8') {
+          assert.deepEqual(Object.keys(raw[type].properties).sort(), ['centerId', 'input', 'operation', 'requestId']);
+          assert.deepEqual(raw[type].required, ['input', 'operation', 'requestId']);
+        } else {
+          schemas[type] = request(type, raw[type]);
+          if (raw[type].properties.requestId && !['E1', '34'].includes(id)) {
+            meta.codes.push('REQUEST_CONFLICT');
+            if (id !== '03') variants.push(queryVariant(meta, schemas[type], params));
+          }
+        }
+      }
+      const success = Object.values(source.responses['200'].content)[0].schema;
+      const data = raw[schemaName(success)].properties.data;
+      if (data.$ref && schemaName(data) !== 'JsonNode') assert.equal(schemaName(data), result);
+      operation.responses = responses(schemas, errors, result, meta.codes);
+      meta.codes.forEach(code => codes.add(code));
+      paths[path][method] = operation;
+    }
+  }
+  assert.deepEqual(handlers, new Set(Object.keys(operations)));
+  assert.deepEqual(codes, new Set(Object.keys(errors)));
+  commandSchemas(schemas, variants);
+  return {
+    openapi: spec.openapi, info: { title: 'Gym API', version: 'v1' },
+    paths, components: { securitySchemes: schemes, schemas },
+  };
+}
+
+// 앱별 타입에도 반대 역할 전용 DTO가 섞이지 않도록 참조되는 모델만 따라간다.
+export function forApp(document, role) {
+  const { openapi, info, components } = document;
+  const schemas = {};
+  const paths = {};
+  function visit(value) {
+    if (!value || typeof value !== 'object') return;
+    if (value.$ref) {
+      const name = schemaName(value);
+      if (Object.hasOwn(schemas, name)) return;
+      const model = name === 'QueryBody' ? ref(role + 'Command')
+        : name === 'CommandResult' ? ref(role + 'QueryResult') : components.schemas[name];
+      assert.ok(model, name);
+      schemas[name] = model;
+      visit(model);
+    } else Object.values(value).forEach(visit);
+  }
+  const bearerName = role + 'Bearer';
+  for (const [path, methods] of Object.entries(document.paths)) {
+    for (const [method, operation] of Object.entries(methods)) {
+      if (!operation.tags.includes(role)) continue;
+      const security = operation.security.filter(rule => !Object.keys(rule).length || rule[bearerName]);
+      const local = { ...operation, tags: [role], security };
+      (paths[path] ??= {})[method] = local;
+      visit(local);
+    }
+  }
+  return { openapi, info, paths, components: { schemas, securitySchemes: { [bearerName]: schemes[bearerName] } } };
+}

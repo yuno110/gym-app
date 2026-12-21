@@ -51,3 +51,4 @@
 - [05 비즈니스 로직과 DB 함수 상세 설계](backend/05-database-functions.md)
 - [06 RLS와 접근 권한 상세 설계](backend/06-security.md)
 - [07 API 요청·응답 명세](backend/07-api-specification.md)
+- [구현된 OpenAPI 계약과 두 앱의 클라이언트 생성·시험](../contracts/README.md)

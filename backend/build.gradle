@@ -19,6 +19,18 @@ repositories {
 	mavenCentral()
 }
 
+// springdoc과 계약용 HTTP 시험은 운영 앱·일반 test의 클래스 경로에 넣지 않는다.
+sourceSets {
+	contractTest {
+		compileClasspath += sourceSets.main.output + sourceSets.test.output
+		runtimeClasspath += sourceSets.main.output + sourceSets.test.output
+	}
+}
+configurations {
+	contractTestImplementation.extendsFrom testImplementation
+	contractTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -42,6 +54,24 @@ dependencies {
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 	testImplementation 'org.testcontainers:testcontainers-postgresql'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	contractTestImplementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0'
+}
+
+tasks.register('contractTest', Test) {
+	group = 'verification'
+	description = '격리 PostgreSQL에서 OpenAPI 추출 및 두 TypeScript 클라이언트 검사 (contracts/README.md)'
+	testClassesDirs = sourceSets.contractTest.output.classesDirs
+	classpath = sourceSets.contractTest.runtimeClasspath
+	useJUnitPlatform()
+	systemProperty 'user.timezone', 'Asia/Seoul'
+	systemProperty 'gym.contract.mode', providers.gradleProperty('contractMode').getOrElse('check')
+	outputs.upToDateWhen { false }
+	outputs.doNotCacheIf('Always compare generated files and run HTTP requests') { true }
+	testLogging {
+		events 'passed', 'failed'
+		exceptionFormat = 'full'
+		showStandardStreams = true
+	}
 }
 
 // 시간대는 Asia/Seoul(결정 D11). 앱 main()도 같은 값을 기본값으로 둔다.

@@ -22,7 +22,7 @@
 
 X7은 동시성 단순화로 없어져 순서 4의 29개 중 실제로 옮기는 호출은 28개다(07 [대응표](../../backend/07-api-specification.md#id-map)).
 
-**진행 상태(2026-12-21).** 순서 2·3은 V1·V2로, 순서 4는 회원 기준선(V3: 02·03·32·34), 업무 기준선 1부(V4: 05·06·09·35·36·X3·X4와 07·08·10·37), 업무 기준선 2부(V5: 13·14·16·17·18·22~25·45와 40·41)까지 만들었다. V6(2026-12-21)에서 탈퇴(34)의 예약·대기 정리와 해제용 공용 정리 함수를 더했고, V8(2026-12-21)에서 해제 명령 11·12·38과 관리자 해제 요약 알림을 더했다(24 발송 중단은 24 단계). V9(2026-12-21)에서 15·X5·X6·X8을 더했다. V10(2026-12-21)에서 회원 홀딩 19·20·21, 관리자 수강권 변경 46·47·48·49, 관리자 대리 50·51·52와 pass_changed 알림, 지난 상세의 회수권 이름을 더했다(53 출석은 다음 단계, 회수권의 47·48은 PASS_REVOKED, 사용자 결정 2026-12-21). 시험은 `HoldIntegrationTest`·`AdminPassIntegrationTest`·`AdminProxyIntegrationTest`(HTTP)와 `HoldPassConcurrencyIntegrationTest`(실제 스레드)다. V15에서 04·28·X1과 04의 X8 및 O4를, V16에서 01과 조회 제한·정리를 구현해 순서 4의 28개 호출을 모두 Spring REST에 연결했다. 순서 5의 OpenAPI와 클라이언트 생성은 후속이다. 순차 취소·승격과 동시 예약(N1·T06)은 V5 시험(`BookingFlowIntegrationTest`·`BookingConcurrencyIntegrationTest`)이 HTTP로 재현하고, 아래 [같은 예시](#same-example)의 X8 복구 확인(22·23 응답 유실 뒤 DONE과 효과 추가 0, 처리 중 UNKNOWN)은 V9 시험(`CalendarRosterResultIntegrationTest`)이 HTTP로 본다.
+**진행 상태(2026-12-21).** 순서 2·3은 V1·V2로, 순서 4는 회원 기준선(V3: 02·03·32·34), 업무 기준선 1부(V4: 05·06·09·35·36·X3·X4와 07·08·10·37), 업무 기준선 2부(V5: 13·14·16·17·18·22~25·45와 40·41)까지 만들었다. V6(2026-12-21)에서 탈퇴(34)의 예약·대기 정리와 해제용 공용 정리 함수를 더했고, V8(2026-12-21)에서 해제 명령 11·12·38과 관리자 해제 요약 알림을 더했다(24 발송 중단은 24 단계). V9(2026-12-21)에서 15·X5·X6·X8을 더했다. V10(2026-12-21)에서 회원 홀딩 19·20·21, 관리자 수강권 변경 46·47·48·49, 관리자 대리 50·51·52와 pass_changed 알림, 지난 상세의 회수권 이름을 더했다(53 출석은 다음 단계, 회수권의 47·48은 PASS_REVOKED, 사용자 결정 2026-12-21). 시험은 `HoldIntegrationTest`·`AdminPassIntegrationTest`·`AdminProxyIntegrationTest`(HTTP)와 `HoldPassConcurrencyIntegrationTest`(실제 스레드)다. V15에서 04·28·X1과 04의 X8 및 O4를, V16에서 01과 조회 제한·정리를 구현해 순서 4의 28개 호출을 모두 Spring REST에 연결했다. [순서 5의 OpenAPI와 클라이언트](../../../contracts/README.md)는 V16까지의 전체 HTTP 호출을 대상으로 한다. 순차 취소·승격과 동시 예약(N1·T06)은 V5 시험(`BookingFlowIntegrationTest`·`BookingConcurrencyIntegrationTest`)이 HTTP로 재현하고, 아래 [같은 예시](#same-example)의 X8 복구 확인(22·23 응답 유실 뒤 DONE과 효과 추가 0, 처리 중 UNKNOWN)은 V9 시험(`CalendarRosterResultIntegrationTest`)이 HTTP로 본다.
 
 V11에서 X8 22·24의 미노출과 없는 회차를 같은 ACCESS_DENIED로 처리했다. 순서 7 중 [정기 작업](../../../backend/docs/scheduled-jobs.md)은 V12·13과 Spring에서 구현했다. 마감 대기와 예고(21·예약 표식), 알림·결과·인증 보관과 미완료 가입 정리까지다. 22·24 표와 Expo 발송·재시도는 후속이다. V14에서 시작 전부터 종료일까지의 카드 표시와 예약 시 사용 시작일 검사를 반영했다.
 
@@ -31,6 +31,12 @@ V15·16의 HTTP와 PostgreSQL 시험은 `ProfileIntegrationTest`(04·X8, 경합�
 2026-12-21 작성 단계에서 JDK 21과 Testcontainers PostgreSQL 17로 위 시험 20건 및 기존 골격·인증 DB·회원 DB·정리 회귀를 함께 실행했다. 집중 52건, `backend`의 `gradlew.bat test --rerun --console=plain` 전체 258건에서 실패·오류·건너뜀은 각각 0건이었다. V14에서 V15·16 이관 후 Flyway validate가 성공했고 재실행 때 적용한 이관은 0건이었다.
 
 같은 날 수정 단계에서 `FirstFlowBoundaryIntegrationTest`에 01 조회와 24시간 정리의 1ms 경합, 28의 HTTP·RLS 세션과 기간 대조, 조회 역할 권한 시험을 더했다. `ProfileIntegrationTest`에는 04·X8의 UUID 문자열 검사와 유니코드 공백 정규화·재전송·해시 대조, DB 단독 정규화 시험을 더했다. 같은 환경에서 이 6건과 기존 시험을 다시 실행했다. 정기 작업까지 포함한 집중 시험 66건, 전체 264건에서 실패·오류·건너뜀은 각각 0건이었다.
+
+### 순서 5 계약 인계 (2026-12-22 작성 단계)
+
+사용자 결정에 따라 현재 56개 호출을 [OpenAPI 3.1.0](../../../contracts/openapi.json)으로 고정한다. 시험 전용 springdoc 3.3.0으로 추출하고 `@hey-api/openapi-ts` 0.99.0 Fetch로 회원 38개·관리자 19개를 생성한다. 양쪽에 X8 하나가 겹친다. [독립 실행법과 비식별 예시](../../../contracts/README.md)에 설치·재생성·변경 검사와 9·10단계의 X1·02·09·인증·공통 오류, 12단계의 신청·승인·개설·발급 경로를 정리했다.
+
+`contracts/`에서 `npm ci --ignore-scripts`, `npm run generate`, `npm run typecheck`, `npm test`를 실행했다. 임시 경로에서 명세와 생성 파일 32개를 대조했다. V1~16을 적용한 PostgreSQL 17과 실제 Spring에 두 SDK로 112회 요청해 56개 호출별 성공과 HTTP 400·401·403·409·429·503을 확인했다. 한 자리 취소·승격과 23의 X8 복구도 대조했다. `backend/`의 `gradlew.bat test --rerun --console=plain` 264건은 실패·오류·건너뜀이 각각 0건이었다. 관리자 세션은 격리 시험용이고 로그인·코치·지원 접속은 후속이다. 10단계 앱 구축과 기기 시험은 시작하지 않았다.
 
 ## 로컬 골격 전에
 

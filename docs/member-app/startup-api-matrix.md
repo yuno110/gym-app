@@ -1,5 +1,7 @@
 # 회원 앱 시작부터 첫 센터까지 · 화면별 요청·응답 대조표
 
+> **2026-12-22 계약 인계** · 아래 초안에는 전환 전 RPC·인증 복구·접수 예시가 남아 있다. 실제 호출에는 [생성한 회원 클라이언트와 HTTP 예시](../../contracts/README.md)와 [07의 전송 규칙](../backend/07-api-specification.md#wire)을 적용한다. X1 뒤 저장된 갱신 토큰이 있을 때만 A5를 호출하며, 로그인·갱신 성공 뒤 02의 `registered`와 09의 `active`·`requests`·`globalUnread`·`today`를 읽는다. 종료는 E1 한 번이며 06은 결과를 바로 돌려준다. 응답 유실은 X8로 확인한다. Q·X7·PENDING, E2~4, 별도 33과 옛 인증 서버 GET은 사용하지 않는다. 29·30은 미구현이다. 생성 클라이언트의 서버 시험과 아래 화면 실측은 구분한다.
+
 [02 요구사항](../foundation/02-requirements.md) · [01 인증](../foundation/01-tech-stack.md) · [07 전송 규칙](../backend/07-api-specification.md#wire) · [8단계](../plan/stages/08-backend.md) · [9단계](../plan/stages/09-member-design.md)
 
 **설계 초안**이다. 아래 행의 응답·표시·다음 행동은 모두 기대값이다. 실측 열의 ‘전’은 API와 화면 모두 미실측이라는 뜻이다. [회원 앱 화면과 이동 흐름](screen-flows.md)과 문서상 대조를 마쳤으며 디자인 방향은 아직 정하지 않았다. 뒤로 가기는 미결 절차를 보존하도록 제안한 화면 동작이다.

@@ -1,0 +1,18 @@
+{
+  "name": "gym-api-contracts",
+  "private": true,
+  "engines": { "node": ">=24.3.0 <25" },
+  "scripts": {
+    "generate": "node tools/run.mjs generate",
+    "test": "node tools/run.mjs check",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "13.1.0",
+    "@hey-api/openapi-ts": "0.99.0",
+    "@types/node": "24.19.5",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "typescript": "6.0.3"
+  }
+}

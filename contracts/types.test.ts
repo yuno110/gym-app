@@ -1,0 +1,35 @@
+// tsc 전용 회귀. 금지된 입력의 타입이 느슨해져도 @ts-expect-error가 실패한다.
+import * as member from './generated/member';
+import * as admin from './generated/admin';
+
+declare const id: string;
+declare const version: member.AppVersionsResponse;
+const enabled: true = version.ok;
+const absent: null = version.error;
+const minimum: number = version.data.minimumBuild;
+declare const centers: member.ListMyCentersResponse;
+const today: string = centers.data.today;
+const unread: boolean = centers.data.active[0].hasUnread;
+declare const limit: member.IsRegisteredErrors[429];
+const retry: true = limit.error.retryable;
+const code: 'PHONE_STATUS_RATE_LIMITED' = limit.error.code;
+declare const roster: admin.GetClassRosterResponse;
+const waitNumber: string | null = roster.data.waiting[0].waitNo;
+// @ts-expect-error X1에는 지원 플랫폼만 보낸다.
+member.appVersions({ path: { platform: 'web' } });
+// @ts-expect-error 13 day는 필수다.
+member.listClasses({ path: { centerId: id } });
+// @ts-expect-error E1은 기기를 생략하더라도 요청 키가 필수다.
+member.logout({ body: {} });
+// @ts-expect-error 가입 완료 여부는 토큰으로 결정한다.
+member.signupStatus({ query: { phone: id } });
+// @ts-expect-error 36 재연결에는 두 식별자가 필요하다.
+const missingSnapshot: admin.ApproveBody = { mode: 'reconnect', confirmed: true, review: id, requestId: id };
+// @ts-expect-error X8 관리자 업무는 회원 앱에 노출하지 않는다.
+const wrongMember: member.QueryBody = { operation: 'reject_join', centerId: id, input: { joinRequestId: id }, requestId: id };
+// @ts-expect-error 관리자에게 회원 본인 동작을 허용하지 않는다.
+const wrongAdmin: admin.QueryBody = { operation: 'book_class', input: { classId: id, passId: id }, requestId: id };
+// @ts-expect-error 신청 승인은 회원 기능이 아니다.
+member.approveJoin;
+// @ts-expect-error 관리자 아이디 로그인 미구현. 회원 로그인도 이 앱에 없다.
+admin.login;

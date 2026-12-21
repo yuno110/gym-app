@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2023",
+    "module": "Node16",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "rootDir": ".",
+    "outDir": "build",
+    "noEmitOnError": true
+  },
+  "include": ["generated/member/**/*.ts", "generated/admin/**/*.ts", "smoke.ts", "types.test.ts"]
+}

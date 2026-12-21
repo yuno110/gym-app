@@ -1,0 +1,84 @@
+# Spring HTTP 계약과 TypeScript 클라이언트
+
+[8단계 순서 5](../docs/plan/stages/08-backend.md)에서 V16까지 구현한 **56개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+
+| 생성물 | 호출 | 수 |
+|---|---|---:|
+| [회원 앱](generated/member/) | X1, 01~25, 28, 32, 34, A1~6, password-check, E1, X8 | 38 |
+| [관리자 웹](generated/admin/) | X3~6, 35~38, 40·41, 45~52, X8 | 19 |
+
+## 재현
+
+저장소 루트에서 시작한다. [백엔드 사전 요구](../backend/README.md#사전-요구)의 JDK 21과 실행 중인 Docker, Node 24.3 이상 24계열과 npm이 필요하다. 개발 DB나 별도 Spring 서버를 준비할 필요는 없다.
+
+~~~sh
+cd contracts
+npm ci --ignore-scripts
+npm test
+~~~
+
+- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~16을 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
+- `npm run typecheck`는 저장된 양쪽 SDK와 시험 코드의 타입만 검사한다. Docker 없이 실행할 수 있다.
+- 의도한 계약 변경은 `npm run generate`로 반영한 뒤 `npm test`를 실행한다. 생성 폴더의 예상 밖 파일은 자동으로 지우지 않는다. 이전 생성 파일인지 확인하고 정리한다. `git diff -- openapi.json generated`와 `git status --short`로 삭제·추가와 호환 영향을 함께 검토한다. 재생성 검사는 차이를 검출하며 변경의 하위 호환성이나 배포 여부를 판정하지 않는다.
+- 변경마다 [기존 백엔드 시험](../backend/README.md#시험)도 별도로 실행한다. Windows는 `backend`에서 `.\gradlew.bat test --rerun --console=plain`, 다른 환경은 `./gradlew test --rerun --console=plain`이다.
+
+[생성 도구](tools/), [의존성 잠금](package-lock.json), 명세와 두 생성 폴더를 함께 Git에 기록한다. 루트와 앱의 의존성은 건드리지 않는다. `node_modules/`, `build/`, `backend/build/contracts/`는 제외한다. Fetch 코드와 함께 [Hey API 라이선스](HEY-API-LICENSE.md)를 보관한다.
+
+## 추출과 변경 지점
+
+1. [전용 Gradle 소스 세트](../backend/build.gradle)에서만 springdoc webmvc-api를 불러온다. [계약 시험](../backend/src/contractTest/java/com/gymapp/auth/OpenApiContractTest.java)은 MockMvc로 내부 명세를 추출하고 전체 MVC 등록 경로·메서드와 대조한다. 일반 HTTP의 보안 필터는 유지한다. `/v3/api-docs`로 익명 접근하면 401이다. 운영 JAR에 springdoc, UI, 시험 세션 발급 기능을 넣지 않는다.
+2. [계약 조립](tools/contract.mjs)은 springdoc의 경로·메서드·인자·요청 레코드·필수 키와 응답 레코드를 사용한다. [호출별 정의](tools/operations.mjs)에서 이름·권한·업무 오류를 연결하고 [ErrorCode](../backend/src/main/java/com/gymapp/common/api/ErrorCode.java)에서 상태·재시도 가능 여부를 읽는다. [공개 응답 모델](tools/models.mjs)은 자동 추론할 수 없는 Map과 DB JSON의 필드·배열·null을 정의한다. DB 함수가 JSON을 바꾸면 이 모델과 대응 시험도 바꾼다. 날짜 조회(13·15·16)는 서비스가 필수로 검사하며, 28은 centerId 생략만 전역 조회로 허용한다.
+3. [생성기](tools/generate.mjs)는 외부 참조를 허용하지 않는다. 서버 주소·실행 시각을 명세에 넣지 않고 키와 줄바꿈을 고정한다. 각 앱의 경로와 연결된 모델만 독립 복사해 타입과 Fetch 코드를 생성한다. X8은 회원 14개와 관리자 13개 동작을 분리한다. 새 호출을 추가할 때는 대응표, 대상별 호출 수 검사와 [HTTP 검사](tools/verify.ts)를 함께 갱신한다.
+4. 응답은 `{ok:true,data:T,error:null}` 또는 `{ok:false,data:null,error:{code,retryable}}`다. OK의 data는 빈 객체다. 예를 들어 06·37의 삭제된 신청 참조는 없어질 수 있고 28의 readAt은 값이 없어도 키와 null을 준다. 일반 입력에서 생략 가능한 값도 X8 원 입력을 대조할 때는 null을 명시한다. 19~25의 X8은 centerId를 생략하거나 null로 보내고 센터 업무는 원래의 centerId를 보낸다. 03과 34는 X8 대상에서 제외된다.
+
+## 앱에 연결할 때
+
+각 앱은 해당 생성 폴더 한 벌을 사용한다. 기본 서버 주소와 토큰 저장 방식은 생성 코드에 넣지 않는다. 아래는 회원 세션이 있는 경우의 예다. 실제 인증 자료, 요청 원문, SDK가 반환한 Request와 Response 전체를 로그에 남기지 않는다.
+
+~~~ts
+import { appVersions, signupStatus, listMyCenters } from './generated/member';
+
+async function start(baseUrl: string, auth: string) {
+  const version = await appVersions({ baseUrl, path: { platform: 'ios' } });
+  if (!version.data) return version;
+  // 실제 화면은 최소 빌드 검사와 인증 복구를 마친 뒤 아래 일반 세션 분기로 들어간다.
+  const account = await signupStatus({ baseUrl, auth });
+  if (!account.data?.data.registered) return account;
+  return listMyCenters({ baseUrl, auth });
+}
+~~~
+
+`auth`에는 접근 토큰 값만 넣는다. SDK가 Bearer 헤더를 만든다. 응답이 있으면 `response.status`, 성공 봉투는 `data`, 거절 봉투는 `error`에서 읽는다. 응답이 없는 통신 실패와 HTTP 거절을 분리한다. 429는 `Retry-After` 초를 확인한다. 앱의 캐시·영속 저장·자동 갱신·재시도와 화면 전환은 후속 단계에서 [07의 복구 규칙](../docs/backend/07-api-specification.md#command)을 적용한다.
+
+### 회원 시작과 복귀 예시
+
+아래는 [시작 화면 대조표](../docs/member-app/startup-api-matrix.md)의 전송 형식을 Spring 기준으로 바꾼 시험 예시다. 서버 날짜는 예시값이며 실제로는 매번 09에서 읽는다.
+
+| 요청 | HTTP | JSON |
+|---|---:|---|
+| X1 GET `/api/v1/app-versions/ios` | 200 | `{"ok":true,"data":{"platform":"ios","minimumBuild":10,"latestBuild":12,"storeUrl":"https://example.invalid/store"},"error":null}` |
+| X1 미게시 플랫폼 | 503 | `{"ok":false,"data":null,"error":{"code":"TEMPORARILY_UNAVAILABLE","retryable":true}}` |
+| 02 GET `/api/v1/me/signup-status` 가입 전 | 200 | `{"ok":true,"data":{"registered":false},"error":null}` |
+| 02 일반 로그인 또는 갱신 후 | 200 | `{"ok":true,"data":{"registered":true},"error":null}` |
+| 09 GET `/api/v1/me/centers` 등록 전 | 200 | `{"ok":true,"data":{"active":[],"requests":[],"globalUnread":false,"today":"2026-12-22"},"error":null}` |
+| 09 가입 미완료 | 403 | `{"ok":false,"data":null,"error":{"code":"SIGNUP_INCOMPLETE","retryable":false}}` |
+| 02 접근 토큰 누락 또는 세션 종료 | 401 | `{"ok":false,"data":null,"error":{"code":"SESSION_INVALID","retryable":false}}` |
+| 회원 토큰으로 X3, 관리자 토큰으로 02 또는 타 센터 X3 | 403 | `{"ok":false,"data":null,"error":{"code":"ACCESS_DENIED","retryable":false}}` |
+
+X1 미게시 때는 빌드를 추정하지 않는다. 회원 A3은 전화번호·비밀번호를, A5는 갱신 토큰을 본문에 넣고 Login을 받는다. A1의 sign_in·reset은 공개이며 change_phone은 현재 세션과 최근 비밀번호 확인이 필요하다. A2는 sign_in·reset, 번호 변경은 A6이다. 일반 로그인과 가입 중단은 02가 같아도 복귀점이 다르다. E1의 requestId는 필수이며 해당 세션에 등록된 기기가 있다면 deviceId도 보낸다.
+
+### 관리자 업무와 미구현 범위
+
+X3 신청 목록 → 35 후보와 검토값 → 36 승인 → X4 연결 확인 → 40 종류·41 수업 개설 → 45 발급을 [시험 코드](smoke.ts)에서 확인할 수 있다. X8에서 관리자 변경이 UNKNOWN이면 같은 키·새 키 모두 재전송하지 않는다. 시험은 [기존 도우미](../backend/src/test/java/com/gymapp/auth/CenterIntegrationTestSupport.java)가 격리 DB에 만든 admin_web 세션과 해당 센터의 권한만 사용한다.
+
+[U33~45](../docs/admin-web/screen-flows.md#premise)는 확정된 제품 정책이다. U33은 별도 미확인 목록을 제외한다. U34~41은 지점별 계정, 발급·인계·임시 비밀번호와 권한 관리를 정한다. U42~45는 업무별 정보 범위·선행 권한·이력 최소화·지원 조회를 정한다. [Q-53~60의 이행 제안](../docs/admin-web/backend-requests.md#roles)과 현재 API를 구별한다. 기존 X3·X5·X6 등은 센터 단위로 허용한다. 코치와 지원 접속에 그대로 노출하면 안 된다.
+
+관리자 로그인·갱신 쿠키, 코치별 제한, 지원 접속, AM·ST·Y 요청은 미구현이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
+
+## 2026-12-22 작성 단계 시험
+
+- 기준 `7b5a1840cee5ed5c24298193e8399fbabc439dc0`, Windows, JDK 21, Boot 4.2.1, PostgreSQL 17.12, Node 24.20.0, npm 11.19.0, TypeScript 6.0.3. [springdoc 호환표](https://springdoc.org/#what-is-the-compatibility-matrix-of-springdoc-openapi-with-spring-boot)와 실제 추출로 3.3.0을 확인했다.
+- [Hey API](https://heyapi.dev/docs/openapi/typescript/get-started) 0.99.0의 [Fetch](https://heyapi.dev/docs/openapi/typescript/clients/fetch)를 고정했다. 로컬 OpenAPI 3.1 최소 예제에서 날짜 문자열과 null, 200·400 봉투를 보존했다. 같은 예제에서 [OpenAPI Generator typescript-fetch](https://openapi-generator.tech/docs/generators/typescript-fetch/) 7.28.0 기본 설정은 날짜를 Date로 바꾸고 Null 모델 누락으로 TS2307이 발생했다.
+- 위 설치와 `npm run generate`, `npm run typecheck`, `npm test`를 실행했다. 명세와 32개 생성 파일이 일치했다. 임시 복사본에서 명세·관리자 SDK를 수정하고 회원 index 파일을 빼자 대조가 세 경로를 모두 보고하고 실패했다.
+- 생성 클라이언트로 HTTP 112회, 56개 호출별 성공과 400·401·403·409·429·503을 확인했다. JSON 요청 본문과 각 응답을 명세에 대조했다. 정원 1명에서 두 번째 예약의 CLASS_FULL, 대기 뒤 첫 회원 취소와 X8 DONE, 두 번째 회원의 같은 예약 ID 승격, 잔여 3·0회와 취소 가능 0회, 취소·승격 알림 각 한 건도 확인했다.
+- 일반 Gradle 회귀 264건에서 실패·오류·건너뜀이 각각 0건이었다. 동시 예약 T06은 기존 회귀에서 확인한다. `bootJar` 안의 springdoc·Swagger·계약 시험 클래스는 0개였다. 모든 오류 조합과 500 강제 주입, Expo 실기기·Vite 브라우저, 실제 SMS·푸시·운영 배포는 이 시험에 포함하지 않았다.
