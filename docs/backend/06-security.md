@@ -274,7 +274,7 @@
 | core.erase_join | cancel_join·delete_rejected_join·탈퇴 pending 정리, 상속 | 실행 역할이 06의 C·J·N·예상 상태와 거절 표시 조건을 재검사하고 07의 같은 세 키만 삭제 전후에 읽는다. 내부 삭제 수만 반환 |
 | core.disconnect | 해제·탈퇴, 상속 | 대상 N과 M 일치, 본인 알림 억제 |
 | core.close_member_bookings | 해제·탈퇴의 예약·대기 정리(V6), 상속 | 08이 이미 끝난 M만. 같은 거래 26 행의 C 범위에서 마감 대기·본인 대기·마감 전 확정을 정리하고 원래 권에 복구, 자리 난 회차 승격 |
-| private.close_withdrawn_bookings | 탈퇴 34만(EXECUTE `gym_withdrawal`), 실행 전용(`gym_command_exec`) 정의자 | 같은 거래에 다른 26 행이 없을 때만 C의 system 문맥 행(`withdrawal_cleanup`)을 넣고 위 정리 뒤 지운다. 25 없음 |
+| private.close_withdrawn_bookings | 탈퇴 34만(EXECUTE `gym_withdrawal`), 실행 전용(`gym_command_exec`) 정의자 | 같은 거래에 다른 26 행이 없을 때만(V7부터 현재 거래가 만든 행만 대조해, 다른 거래가 남긴 행은 막지 않음) C의 system 문맥 행(`withdrawal_cleanup`)을 넣고 위 정리 뒤 지운다. 25 없음 |
 | core.check_booking | 화면 판정·예약·승격, 상속 | 읽기만, 호출부가 mode와 제외 B 확정 |
 | core.close_bookings, core.promote_waitlist | 취소·일괄 정리·정원 변경 등 05 허용 분기, 상속 | 원인 거래 안에서만 자동 처리 |
 | core.record_booking_event, core.apply_ledger, core.refresh_exhaustion | 해당 예약·권 변경과 소진 작업, 상속 | 전후 값·델타·순번 검사, 임의 보정 금지 |

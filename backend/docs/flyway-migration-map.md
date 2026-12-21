@@ -174,44 +174,46 @@
 
 | 객체·문장 | 옛 위치 | 새 위치(V5 줄) | 상태 | 차이 |
 |---|---|---|---|---|
-| 실행 계정 확인 | F0 32-37 | 42-52 | 고침 | V1과 같은 규칙 |
-| 새 역할 2개 생성·속성 확인, SET 켜기·기본값 회수 | J8의 `gym_class_read`·`gym_class_count`, J9 1-20의 `gym_pass_read`·`gym_past_pass`·`gym_history_read` | 54-85 | 고침 | 회원 조회 소유자 네 개(`gym_class_read`·`gym_pass_read`·`gym_past_pass`·`gym_history_read`)를 `gym_booking_read` 하나로 합치고(열 권한·정책으로 범위를 나눔), 인원 집계 `gym_class_count`는 이름을 유지. 관리자 X5용 `gym_pass_admin`은 다음 단계. 모두 NOLOGIN·NOINHERIT·NOBYPASSRLS |
-| 12 `app.class_types` | J4 146-158 | 91-102 | 옮김 | 이름 공백 금지·동명 허용 |
-| 13 `app.classes` | J4 159-195 | 103-138 | 옮김 | 정원 양수, 대기 정원 0 이상, 오픈 < 예약 마감 ≤ 시작 < 종료, 취소 마감 ≤ 시작, 알림 ≤ 시작 − 1분 |
-| 14 `app.passes` | J6 83-138 | 139-189 | 옮김 | count 전체 필수·unlimited 전체 NULL, 잔여·취소 잔여 범위 |
-| 15 `app.pass_class_types` | J6 139-154 | 190-203 | 옮김 | (C,P)·(C,K) 복합 FK |
-| 16 `app.pass_holds` | J6 155-191 | 204-234 | 옮김 | 표만. 홀딩 쓰기는 다음 단계 |
-| 17 `app.bookings` | J6 192-263 | 235-298 | 옮김 | 상태별 CHECK, (M,L) 유효 1건·(L,wait_no) 부분 유일 |
-| 18 `app.booking_events` | J6 264-326 | 299-357 | 옮김 | (B,event_no) 유일, 추가형 |
-| 19 `app.pass_ledger` | J6 327-409 | 358-427 | 옮김 | (B,kind) 유일, 발급 1건 |
+| 실행 계정 확인 | F0 32-37 | 42-51 | 고침 | V1과 같은 규칙 |
+| 새 역할 2개 생성·속성 확인, SET 켜기·기본값 회수 | J8의 `gym_class_read`·`gym_class_count`, J9 1-20의 `gym_pass_read`·`gym_past_pass`·`gym_history_read` | 54-83 | 고침 | 회원 조회 소유자 네 개(`gym_class_read`·`gym_pass_read`·`gym_past_pass`·`gym_history_read`)를 `gym_booking_read` 하나로 합치고(열 권한·정책으로 범위를 나눔), 인원 집계 `gym_class_count`는 이름을 유지. 관리자 X5용 `gym_pass_admin`은 다음 단계. 모두 NOLOGIN·NOINHERIT·NOBYPASSRLS |
+| 12 `app.class_types` | J4 146-158 | 90-100 | 옮김 | 이름 공백 금지·동명 허용 |
+| 13 `app.classes` | J4 159-195 | 102-136 | 옮김 | 정원 양수, 대기 정원 0 이상, 오픈 < 예약 마감 ≤ 시작 < 종료, 취소 마감 ≤ 시작, 알림 ≤ 시작 − 1분 |
+| 14 `app.passes` | J6 83-138 | 138-187 | 옮김 | count 전체 필수·unlimited 전체 NULL, 잔여·취소 잔여 범위 |
+| 15 `app.pass_class_types` | J6 139-154 | 189-201 | 옮김 | (C,P)·(C,K) 복합 FK |
+| 16 `app.pass_holds` | J6 155-191 | 203-232 | 옮김 | 표만. 홀딩 쓰기는 다음 단계 |
+| 17 `app.bookings` | J6 192-263 | 234-296 | 옮김 | 상태별 CHECK, (M,L) 유효 1건·(L,wait_no) 부분 유일 |
+| 18 `app.booking_events` | J6 264-326 | 298-355 | 옮김 | (B,event_no) 유일, 추가형 |
+| 19 `app.pass_ledger` | J6 327-409 | 357-427 | 옮김 | (B,kind) 유일, 발급 1건 |
 | 21 `app.notifications` FK | J6 869-1032(notify가 쓰는 열) | 429-435 | 고침 | V4의 다음 단계 연결 지점. (C,class_id)→13·(C,pass_id)→14 |
 | 표 PUBLIC 회수·ENABLE·FORCE RLS | J4·J6 권한 절 | 437-455 | 고침 | `anon, authenticated` 대신 PUBLIC 회수 |
-| `private.command_arguments` | J10 377-391 `booking_input`·`cancel_input`, J9 271-298 `issue_pass_input` | 461-621 | 고침 | V4 동작은 그대로 두고 7개 동작의 허용 키 정확 일치·정규화(UUID 소문자, 시각 UTC 마이크로초, 오프셋 없는 시각 거절, KST 9999-12-31 상한). 형식 위반 GA002 |
-| `private.json_integer`·`utc_text` | J9 498-501(utc_text) | 623-660 | 고침·새로 만듦 | 정수 검사 도우미를 새로 만듦. 쓰는 소유자에게만 EXECUTE |
-| 소유자별 열 권한·정책 | J6·J9·J10 정책 | 663-826 | 고침 | 실행 경로(`gym_command_exec`·`gym_notify`)는 같은 거래 26 행의 센터·동작으로 좁힘. 조회 소유자는 본인 active 08 범위 |
-| `private.command_center` | 없음(옛 진입은 C를 함께 받음) | 828-848 | 새로 만듦 | 22~25의 C를 L·B에서 찾고 없거나 남의 것이면 NULL(GA004로 숨김) |
-| `private.class_counts` | J10 check_booking 안의 집계 | 850-868 | 새로 만듦 | 확정 수·유효 대기 수·순위를 센터 범위로만 읽는 정의자 함수 |
-| `core.notify` 6인자 | J6 869-1032, J9 44-247, J10 11-173 | 870-969 | 고침 | booked·promoted·booking_cancelled·wait_ended·pass_issued만. 원인(B·P)과 C·N·종류를 대조, M 비활성이면 생략. V4 5인자 함수는 그대로 |
-| `core.reject`·`registered_member` | 없음 | 978-1008 | 새로 만듦 | 업무 코드 → GA009~GA021 |
-| `core.record_booking_event` | J6 644-698, J10b 14 | 1010-1027 | 고침 | 관리자 인자 제거(이번 범위는 회원·시스템), 전이 검사는 정책 대신 함수 안 |
-| `core.apply_ledger` | J6 699-836, J10 174-376 | 1029-1117 | 고침 | issue·debit·refund·cancel_use. 14 잔여와 원장 합계 검산 |
-| `core.refresh_exhaustion` | J9 248-270, J9b 15(pass_zero_day) | 1119-1145 | 옮김 | 04 소진일 규칙 |
-| `core.consume_pass`·`refund_member_cancel` | J10 431-455 `booking_effect` | 1147-1193 | 고침 | 확정 차감과 회원 취소 복구를 나눔 |
-| `core.check_booking` | J10 392-430 | 1195-1278 | 고침 | 검사 순서는 07 예약 검사. 미노출은 ACCESS_DENIED(옛 STATE_CHANGED), 폐강은 STATE_CHANGED |
-| `core.expire_waits` | J6 1036-1090 `expire_due_waits` | 1280-1305 | 고침 | 실행 통로 업무가 센터 잠금 직후 t 기준으로 부름. suppress 인자는 해제·탈퇴 단계에서 |
-| `core.promote_waitlist` | J10 456-480 | 1307-1350 | 고침 | 탈락은 ineligible + wait_ended, 적격은 automatic + system debit + promoted |
-| `core.prepare_member`·`book_class`·`cancel_own` | J10 481-548 `close_bookings`·`booking_command` | 1352-1450 | 고침 | 01 → 05 잠금 → 재검사 → 마감 대기 정리 → 업무. 23·25는 대상 상태(confirmed·waiting)로 나눔 |
-| `core.prepare_admin`·`create_class_type`·`create_class` | J4 관리자 함수 | 1452-1510 | 고침 | 11 설정 분을 빼 Clock 생성, 제약 위반 GA002 |
-| `core.issue_pass` | J9 299-327 | 1512-1557 | 고침 | 다른 C의 M·K는 GA004, 발급 원장·소진 판정·pass_issued |
-| `private.run_command` | V4 1564-1621 | 1559-1626 | 고침 | V4 분기 그대로 두고 7개 동작 분기를 더함 |
-| `private.accept_command` | V4 1623-1657 | 1628-1677 | 고침 | 22~25는 등록 경로(C 입력 금지 → L·B에서 C → check_actor registered), 관리자 40·41·45 추가 |
-| 조회 `pass_exhausted_on`·`pass_entries`·`class_card` | J9 406-543 | 1679-1807 | 고침 | `*_from_session` 봉투 대신 t를 인자로 받고 GA 코드 |
-| 13 `list_classes`·14 `get_class_options`·16 `list_my_bookings`·17 `list_passes`·18 `get_pass_history` | J9 411-490, 544-645 | 1809-1984 | 고침 | 같은 문장에서 권한과 결과를 계산. EXECUTE는 `gym_app`만 |
-| CREATE 임시 부여·회수, SET 끄기 | F0 372, 441-442 | 823-824, 1985-1996 | 고침 | 대상 소유자 7개 |
+| `private.command_arguments` | J10 377-391 `booking_input`·`cancel_input`, J9 271-298 `issue_pass_input` | 461-620 | 고침 | V4 동작은 그대로 두고 7개 동작의 허용 키 정확 일치·정규화(UUID 소문자, 시각 UTC 마이크로초, 오프셋 없는 시각 거절, KST 9999-12-31 상한). 형식 위반 GA002 |
+| `private.json_integer`·`utc_text` | J9 498-501(utc_text) | 622-660 | 고침·새로 만듦 | 정수 검사 도우미를 새로 만듦. 쓰는 소유자에게만 EXECUTE |
+| 소유자별 열 권한·정책 | J6·J9·J10 정책 | 662-821 | 고침 | 실행 경로(`gym_command_exec`·`gym_notify`)는 같은 거래 26 행의 센터·동작으로 좁힘. 조회 소유자는 본인 active 08 범위 |
+| `private.command_center` | 없음(옛 진입은 C를 함께 받음) | 827-847 | 새로 만듦 | 22~25의 C를 L·B에서 찾고 없거나 남의 것이면 NULL(GA004로 숨김) |
+| `private.class_counts` | J10 check_booking 안의 집계 | 849-867 | 새로 만듦 | 확정 수·유효 대기 수·순위를 센터 범위로만 읽는 정의자 함수 |
+| `core.notify` 6인자 | J6 869-1032, J9 44-247, J10 11-173 | 869-968 | 고침 | booked·promoted·booking_cancelled·wait_ended·pass_issued만. 원인(B·P)과 C·N·종류를 대조, M 비활성이면 생략. V4 5인자 함수는 그대로 |
+| `core.reject`·`registered_member` | 없음 | 970-1007 | 새로 만듦 | 업무 코드 → GA009~GA021 |
+| `core.record_booking_event` | J6 644-698, J10b 14 | 1009-1025 | 고침 | 관리자 인자 제거(이번 범위는 회원·시스템), 전이 검사는 정책 대신 함수 안 |
+| `core.apply_ledger` | J6 699-836, J10 174-376 | 1027-1115 | 고침 | issue·debit·refund·cancel_use. 14 잔여와 원장 합계 검산 |
+| `core.refresh_exhaustion` | J9 248-270, J9b 15(pass_zero_day) | 1117-1144 | 옮김 | 04 소진일 규칙 |
+| `core.consume_pass`·`refund_member_cancel` | J10 431-455 `booking_effect` | 1146-1189 | 고침 | 확정 차감과 회원 취소 복구를 나눔 |
+| `core.check_booking` | J10 392-430 | 1191-1276 | 고침 | 검사 순서는 07 예약 검사. 미노출은 ACCESS_DENIED(옛 STATE_CHANGED), 폐강은 STATE_CHANGED |
+| `core.expire_waits` | J6 1036-1090 `expire_due_waits` | 1278-1303 | 고침 | 실행 통로 업무가 센터 잠금 직후 t 기준으로 부름. suppress 인자는 해제·탈퇴 단계에서 |
+| `core.promote_waitlist` | J10 456-480 | 1305-1349 | 고침 | 탈락은 ineligible + wait_ended, 적격은 automatic + system debit + promoted |
+| `core.prepare_member`·`book_class`·`cancel_own` | J10 481-548 `close_bookings`·`booking_command` | 1351-1449 | 고침 | 01 → 05 잠금 → 재검사 → 마감 대기 정리 → 업무. 23·25는 대상 상태(confirmed·waiting)로 나눔 |
+| `core.prepare_admin`·`create_class_type`·`create_class` | J4 관리자 함수 | 1451-1508 | 고침 | 11 설정 분을 빼 Clock 생성, 제약 위반 GA002 |
+| `core.issue_pass` | J9 299-327 | 1510-1556 | 고침 | 다른 C의 M·K는 GA004, 발급 원장·소진 판정·pass_issued |
+| `private.run_command` | V4 1564-1621 | 1558-1625 | 고침 | V4 분기 그대로 두고 7개 동작 분기를 더함 |
+| `private.accept_command` | V4 1623-1657 | 1627-1677 | 고침 | 22~25는 등록 경로(C 입력 금지 → L·B에서 C → check_actor registered), 관리자 40·41·45 추가 |
+| 조회 `pass_exhausted_on`·`pass_entries`·`class_card` | J9 406-543 | 1679-1806 | 고침 | `*_from_session` 봉투 대신 t를 인자로 받고 GA 코드 |
+| 13 `list_classes`·14 `get_class_options`·16 `list_my_bookings`·17 `list_passes`·18 `get_pass_history` | J9 411-490, 544-645 | 1808-1982 | 고침 | 같은 문장에서 권한과 결과를 계산. EXECUTE는 `gym_app`만 |
+| CREATE 임시 부여·회수, SET 끄기 | F0 372, 441-442 | 822-824, 1984-1996 | 고침 | 대상 소유자 7개 |
 
 **V4 주석 보완.** V4 17절 call_command 머리 주석(V4 1660줄 근처)의 일시 실패 목록에 57014(문장 시간 초과)가 빠져 있었다. Spring 변환표(`SqlStateErrorTranslator`)는 V4부터 57014를 TEMPORARILY_UNAVAILABLE로 바꾸므로 동작은 같다. V4는 고치지 않고 V5 머리 주석과 이 절에 적는다.
 
 **마감 대기 정리 범위.** 05 2장 6의 t 기준 마감 대기 정리는 V5 실행 통로 동작(40·41·45·22~25)이 센터 잠금 직후 실행한다. V4 동작(06·07·08·36·37)은 17을 바꾸지 않아 넣지 않았다. 조회는 마감 대기를 이미 빼므로 화면 값은 같다.
+
+**줄 범위.** 이 절의 새 위치는 객체 머리 주석부터 그 객체의 마지막 줄(함께 묶인 EXECUTE·회수 문 포함)까지다. `core.reject` 행은 8절 머리(970)부터, `core.issue_pass` 행은 8절 core 함수 전체의 PUBLIC 회수(1548-1556)까지 포함한다. 2026-12-21에 실제 V5 파일과 다시 대조해 범위 끝이 다음 절 머리 주석까지 넘던 행을 고쳤다.
 
 ## V6 `V6__withdrawal_booking_cleanup.sql` (탈퇴·연결 종료 회원의 예약·대기 정리, 2026-12-21)
 
@@ -219,10 +221,10 @@
 
 | 객체·문장 | 옛 위치 | 새 위치(V6 줄) | 상태 | 차이 |
 |---|---|---|---|---|
-| 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 29-45, 249-253 | 고침 | 대상 역할 3개(`gym_deploy`·`gym_command_exec`·`gym_withdrawal`) |
+| 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 29-44, 249-253 | 고침 | 대상 역할 3개(`gym_deploy`·`gym_command_exec`·`gym_withdrawal`) |
 | 26 실행 소유자 INSERT 열 권한·정책 `pending_commands_exec_cleanup_insert` | 없음 | 46-57 | 새로 만듦 | `actor_kind='system'`·`operation='withdrawal_cleanup'`·C 필수 행만. 읽기·삭제는 V4 4-11 그대로 |
 | `core.close_member_bookings(C,M,reason,t)` | 없음(05 6장 `close_bookings`의 연결 종료 분기) | 59-148 | 새로 만듦 | 08이 이미 disconnected·withdrawn인 M만(아니면 22023). 마감 대기 정리 → 본인 waiting expired/reason → 마감 전 confirmed cancelled/reason과 횟수권 refund(system, 취소 델타 0) → 자리 난 회차를 (starts_at,id) 순 승격. 사건·원장 처리자는 system, 본인 건별 알림 없음. 결과 jsonb(cancelled·ended_waits·refunded·kept) |
-| `private.close_withdrawn_bookings(C,M,t)` | 없음 | 150-179 | 새로 만듦 | 소유 `gym_command_exec` 정의자, EXECUTE `gym_withdrawal`만. 같은 거래에 다른 26 행이 있으면 거절(42501), C의 system 문맥 행을 넣고 위 정리 후 지움(25 없음) |
+| `private.close_withdrawn_bookings(C,M,t)` | 없음 | 150-179 | 새로 만듦 | 소유 `gym_command_exec` 정의자, EXECUTE `gym_withdrawal`만. 같은 거래에 다른 26 행이 있으면 거절(42501. V6은 표 26 전체를 보았고 V7에서 현재 거래 행만 보도록 다시 정의), C의 system 문맥 행을 넣고 위 정리 후 지움(25 없음) |
 | `private.request_withdrawal` | V4 1779-1828 | 181-241 | 고침 | 08을 withdrawn으로 바꾸기 전 active M 목록(C UUID 순)을 잡고 바꾼 직후 M마다 위 연결을 부름. 01 잠금을 FOR UPDATE에서 04 "잠금 순서" 2의 FOR NO KEY UPDATE로 고침 |
 | CREATE 임시 부여·회수 | F0 372 | 55-56, 243-247 | 고침 | `gym_command_exec`(private·core)·`gym_withdrawal`(private) |
 
@@ -232,6 +234,21 @@
 
 **복구 경로.** 36 `approve_join`의 restore(탈퇴 M)·reconnect(해제 M)는 08만 active로 되돌리고 17은 건드리지 않는다. 정리된 예약은 종료 상태(cancelled·expired)라 되살아나지 않고, 취소 마감 뒤 남긴 확정만 원래대로 남는다.
 
+## V7 `V7__withdrawal_cleanup_context_scope.sql` (탈퇴 정리의 26 문맥 행 검사 보완, 2026-12-21)
+
+옛 파일에는 해당 함수가 없다. V6 `private.close_withdrawn_bookings`의 "다른 26 행" 검사가 표 26 전체를 보아, 커밋된 26 행이 남는 이상 상태(다른 거래가 남긴 행)에서는 모든 탈퇴가 42501로 막혔다. 같은 서명으로 다시 정의해 현재 거래가 만든 행만 보게 좁혔다. V1~V6은 고치지 않았다.
+
+| 객체·문장 | 옛 위치 | 새 위치(V7 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정 확인, SET 켜기·끄기 | F0 32-37, 441-442 | 17-32, 78-82 | 고침 | 대상 역할 2개(`gym_deploy`·`gym_command_exec`) |
+| 26 `xmin` 열 읽기(`gym_command_exec`) | 없음 | 35-38 | 새로 만듦 | 시스템 열 xmin만. 다른 열 권한·정책은 V4 4-11·V6 그대로 |
+| `private.close_withdrawn_bookings(C,M,t)` | 없음 | 43-71 | 고침(V6 150-179) | 같은 서명 CREATE OR REPLACE(소유자·EXECUTE `gym_withdrawal`만 유지). 검사를 `exists (select 1 from private.pending_commands)`에서 `xmin = pg_current_xact_id()::xid`인 행만으로 좁힘. 같은 거래의 다른 26 행은 그대로 42501 |
+| CREATE 임시 부여·회수 | F0 372 | 39, 73-76 | 고침 | `gym_command_exec`(private) |
+
+**현재 거래의 판정.** `pg_current_xact_id()`는 최상위 거래 ID다. 실행 통로(call_command·run_command)와 탈퇴(34)에는 저장점이 없어(05 2장 "일시 실패와 재시도") 같은 거래의 26 행은 모두 최상위 거래 ID를 xmin으로 가진다. 저장점 안에서 만든 26 행은 이 검사에 잡히지 않으므로, 이후 저장점을 쓰는 경로가 이 함수를 부르게 되면 검사를 다시 정한다.
+
+**남은 행과 정책 범위.** 이상 상태에서 남은 26 행은 V4·V5 정책의 "같은 거래 26 행의 C" 범위를 그 C까지 넓힌다(V7 이전과 같음). 탈퇴 정리 함수는 인자 C의 행만 다루므로 결과는 바뀌지 않는다. 남은 행 자체를 찾고 지우는 운영 절차는 이번 범위 밖이다.
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 해제 명령(11·12·38, 예약 정리는 V6 `core.close_member_bookings`)·X5·설정 변경(39), J9·J10의 calendar·roster(`20261218091417_b1_calendar_roster.sql`)·홀딩 쓰기·관리자 대리·수업·수강권 변경·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V6 이후로 옮기고 이 표에 행을 더한다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 해제 명령(11·12·38, 예약 정리는 V6 `core.close_member_bookings`)·X5·설정 변경(39), J9·J10의 calendar·roster(`20261218091417_b1_calendar_roster.sql`)·홀딩 쓰기·관리자 대리·수업·수강권 변경·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V7 이후로 옮기고 이 표에 행을 더한다.

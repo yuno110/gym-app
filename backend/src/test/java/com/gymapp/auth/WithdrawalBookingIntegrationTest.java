@@ -380,6 +380,87 @@ class WithdrawalBookingIntegrationTest extends BookingIntegrationTestSupport {
 		}
 	}
 
+	/**
+	 * V7: 탈퇴 정리 연결의 "다른 26 행" 검사는 현재 거래가 만든 행만 본다. 같은 거래의 다른 26 행은 여전히 42501 이고,
+	 * 다른 거래가 커밋해 남긴 26 행(이상 상태)은 검사를 막지 않는다(검사를 지난 뒤 없는 M 이라 22023 으로 멈춘다).
+	 */
+	@Test
+	void cleanupContextCheckOnlyLooksAtRowsOfTheCurrentTransaction() throws Exception {
+		Gym gym = newGym("문맥검사");
+		String probe = "select private.close_withdrawn_bookings('" + gym.center() + "', gen_random_uuid(), now())";
+		UUID leftover = UUID.randomUUID();
+		try (Connection c = deployConnection()) {
+			c.setAutoCommit(false);
+			// 같은 거래의 다른 26 행 → 42501
+			exec(c, "insert into private.pending_commands (received_at, center_id, actor_kind, operation, request_id, "
+					+ "arguments) values (now(), ?, 'system', 'same_tx_probe', gen_random_uuid(), '{}')", gym.center());
+			try (Statement s = c.createStatement()) {
+				s.execute("set local role gym_withdrawal");
+			}
+			assertThat(sqlStateOf(c, probe)).isEqualTo("42501");
+			c.rollback();
+
+			// 다른 거래가 남긴(커밋된) 26 행만 있으면 검사를 지난다
+			c.setAutoCommit(true);
+			exec(c, "insert into private.pending_commands (id, received_at, center_id, actor_kind, operation, request_id, "
+					+ "arguments) values (?, now(), ?, 'system', 'leftover_probe', gen_random_uuid(), '{}')", leftover,
+					gym.center());
+			c.setAutoCommit(false);
+			try (Statement s = c.createStatement()) {
+				s.execute("set local role gym_withdrawal");
+			}
+			assertThat(sqlStateOf(c, probe)).isEqualTo("22023");
+			c.rollback();
+		}
+		finally {
+			try (Connection c = deployConnection()) {
+				exec(c, "delete from private.pending_commands where id = ?", leftover);
+			}
+		}
+		assertThat(count("select count(*) from private.pending_commands")).isZero();
+	}
+
+	/**
+	 * V7: 커밋된 26 행이 남은 이상 상태에서도 탈퇴는 정상 처리된다(V6 에서는 모든 탈퇴가 42501 → 실패했다). 남은 행은 건드리지
+	 * 않고, 이번 탈퇴의 문맥 행만 같은 거래에서 지운다.
+	 */
+	@Test
+	void withdrawalStillWorksWhenAnotherTransactionLeftAContextRow() throws Exception {
+		Gym gym = newGym("남은문맥");
+		Gym elsewhere = newGym("남은문맥2");
+		Person p = person();
+		Member n = registered(gym, p.token());
+		Member w = registered(gym);
+		UUID passN = newPass(gym, n, 3, null);
+		UUID passW = newPass(gym, w, 3, null);
+		UUID lesson = newClass(gym, Duration.ofDays(1), 1, null);
+		UUID bookedN = bookOk(n, lesson, passN);
+		UUID waitW = waitOk(w, lesson, passW);
+		UUID leftover = UUID.randomUUID();
+		try {
+			try (Connection c = deployConnection()) {
+				exec(c, "insert into private.pending_commands (id, received_at, center_id, actor_kind, operation, request_id, "
+						+ "arguments) values (?, now(), ?, 'system', 'leftover_probe', gen_random_uuid(), '{}')", leftover,
+						elsewhere.center());
+			}
+			Reply out = withdrawNow(p.token());
+			assertThat(out.status()).as(out.body().toString()).isEqualTo(200);
+			assertThat(closeOf(bookedN)).isEqualTo("cancelled:withdrawal");
+			assertThat(ledger(bookedN, "refund")).isEqualTo(1);
+			assertThat(remaining(passN)).isEqualTo(3);
+			assertThat(text("select status || ':' || confirmed_via from app.bookings where id = ?", waitW))
+				.isEqualTo("confirmed:automatic");
+			assertThat(count("select count(*) from private.pending_commands where id = ?", leftover)).isEqualTo(1);
+			assertThat(count("select count(*) from private.pending_commands")).isEqualTo(1);
+		}
+		finally {
+			try (Connection c = deployConnection()) {
+				exec(c, "delete from private.pending_commands where id = ?", leftover);
+			}
+		}
+		assertLedgerInvariants(gym.center());
+	}
+
 	// ---------------------------------------------------------------- 실제 스레드 경합
 
 	/**
@@ -390,7 +471,7 @@ class WithdrawalBookingIntegrationTest extends BookingIntegrationTestSupport {
 	void n15WithdrawalRacingOwnBookingNeverLeavesALiveBookingOrLostUse() throws Exception {
 		Gym gym = newGym("N15");
 		UUID lesson = newClass(gym, Duration.ofDays(1), 5, null);
-		for (int round = 0; round < 4; round++) {
+		for (int round = 0; round < rounds(4); round++) {
 			Person p = person();
 			Member n = registered(gym, p.token());
 			UUID pass = newPass(gym, n, 2, null);
@@ -467,7 +548,7 @@ class WithdrawalBookingIntegrationTest extends BookingIntegrationTestSupport {
 	@Test
 	void withdrawalRacingAnotherCancelPromotesOnlyTheRemainingWaiter() throws Exception {
 		Gym gym = newGym("탈퇴경합");
-		for (int round = 0; round < 4; round++) {
+		for (int round = 0; round < rounds(4); round++) {
 			Person p = person();
 			Member n = registered(gym, p.token());
 			Member y = registered(gym);
@@ -475,7 +556,7 @@ class WithdrawalBookingIntegrationTest extends BookingIntegrationTestSupport {
 			UUID passN = newPass(gym, n, 2, null);
 			UUID passY = newPass(gym, y, 2, null);
 			UUID passW = newPass(gym, w, 2, null);
-			UUID lesson = newClass(gym, Duration.ofDays(1).plusMinutes(round * 90L), 1, null);
+			UUID lesson = newClass(gym, Duration.ofDays(1).plusMinutes(round), 1, null);
 			UUID yBooking = bookOk(y, lesson, passY);
 			UUID waitN = waitOk(n, lesson, passN);
 			UUID waitW = waitOk(w, lesson, passW);

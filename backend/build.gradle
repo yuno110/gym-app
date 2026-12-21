@@ -50,6 +50,10 @@ tasks.named('bootRun') {
 tasks.named('test') {
 	useJUnitPlatform()
 	systemProperty 'user.timezone', 'Asia/Seoul'
+	// 경합 시험 반복 횟수(-PconcurrencyRounds=30). 없으면 시험마다 정한 기본값(README "시험").
+	if (project.hasProperty('concurrencyRounds')) {
+		systemProperty 'gym.test.concurrencyRounds', project.property('concurrencyRounds')
+	}
 	testLogging {
 		events 'passed', 'skipped', 'failed'
 		exceptionFormat = 'full'

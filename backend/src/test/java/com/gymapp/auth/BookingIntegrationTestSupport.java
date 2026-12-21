@@ -26,6 +26,25 @@ abstract class BookingIntegrationTestSupport extends CenterIntegrationTestSuppor
 
 	static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
+	/** 경합 시험 반복 횟수를 바꾸는 시스템 속성(Gradle 속성 concurrencyRounds 로 넘긴다. backend/README.md "시험"). */
+	static final String ROUNDS_PROPERTY = "gym.test.concurrencyRounds";
+
+	/**
+	 * 경합 시험의 반복 횟수. 시스템 속성 {@value #ROUNDS_PROPERTY} 가 있으면 그 값(1 이상), 없으면 시험마다 정한 기본값이다.
+	 * 회차는 반복마다 1분씩 늦춰 만들므로 오픈 창(10080분) 안에서 수천 번까지 늘릴 수 있다.
+	 */
+	static int rounds(int defaultRounds) {
+		String value = System.getProperty(ROUNDS_PROPERTY);
+		if (value == null || value.isBlank()) {
+			return defaultRounds;
+		}
+		int n = Integer.parseInt(value.trim());
+		if (n < 1 || n > 5000) {
+			throw new IllegalArgumentException(ROUNDS_PROPERTY + " 는 1~5000 이어야 함: " + value);
+		}
+		return n;
+	}
+
 	record Member(String token, UUID centerMemberId) {
 	}
 
@@ -272,6 +291,52 @@ abstract class BookingIntegrationTestSupport extends CenterIntegrationTestSuppor
 			}
 			return out[0];
 		}
+	}
+
+	/**
+	 * 잠금을 기다리는(pg_stat_activity.wait_event_type = 'Lock') 세션이 n 개 이상이 될 때까지 기다린다. 시험은 한 번에 한
+	 * 클래스씩 돌므로 이 수는 시험이 만든 대기만 센다. 시험용 잠금을 붙잡은 쪽이 상대가 "줄에 섰음"을 확인할 때 쓴다.
+	 */
+	static void awaitLockWaiters(int n) throws Exception {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+		while (count("select count(*) from pg_stat_activity where wait_event_type = 'Lock'") < n) {
+			assertThat(System.nanoTime()).as("잠금 대기 %d개를 기다림", n).isLessThan(deadline);
+			Thread.sleep(10);
+		}
+	}
+
+	/** 다른 스레드에서 호출 하나를 시작한다. 결과는 {@link Pending#get()} 으로 받는다. */
+	static Pending start(Call work) {
+		Pending p = new Pending();
+		p.thread = new Thread(() -> {
+			try {
+				p.reply = work.run();
+			}
+			catch (Exception e) {
+				p.error = e;
+			}
+		});
+		p.thread.start();
+		return p;
+	}
+
+	static final class Pending {
+
+		Thread thread;
+
+		volatile Reply reply;
+
+		volatile Exception error;
+
+		Reply get() throws Exception {
+			this.thread.join(30_000);
+			assertThat(this.thread.isAlive()).as("호출이 30초 안에 끝나지 않음").isFalse();
+			if (this.error != null) {
+				throw this.error;
+			}
+			return this.reply;
+		}
+
 	}
 
 	static JsonNode find(JsonNode array, String key, UUID value) {

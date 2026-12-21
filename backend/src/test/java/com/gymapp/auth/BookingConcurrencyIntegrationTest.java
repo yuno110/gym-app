@@ -2,6 +2,10 @@ package com.gymapp.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -69,7 +73,7 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 		Instant s = this.clock.base().plus(Duration.ofDays(1));
 		UUID first = newClassAt(gym, s, s.plus(Duration.ofMinutes(60)), 5, null, true);
 		UUID second = newClassAt(gym, s.plus(Duration.ofMinutes(60)), s.plus(Duration.ofMinutes(120)), 5, null, true);
-		for (int round = 0; round < 3; round++) {
+		for (int round = 0; round < rounds(3); round++) {
 			UUID pass = newPass(gym, m, 1, null);
 			List<Reply> replies = concurrently(2,
 					i -> () -> book(m.token(), (i == 0) ? first : second, pass, UUID.randomUUID()));
@@ -89,10 +93,10 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 	@Test
 	void n3CancelAndBookRace() throws Exception {
 		Gym gym = newGym("N3");
-		for (int round = 0; round < 5; round++) {
+		for (int round = 0; round < rounds(5); round++) {
 			Member a = registered(gym);
 			Member b = registered(gym);
-			UUID lesson = newClass(gym, Duration.ofDays(1).plusHours(round), 1, null);
+			UUID lesson = newClass(gym, Duration.ofDays(1).plusMinutes(round), 1, null);
 			UUID passA = newPass(gym, a, 2, null);
 			UUID passB = newPass(gym, b, 2, null);
 			UUID ba = bookOk(a, lesson, passA);
@@ -117,10 +121,10 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 	void n4CancelAndCancelWaitRace() throws Exception {
 		Gym gym = newGym("N4");
 		int promoted = 0;
-		for (int round = 0; round < 6; round++) {
+		for (int round = 0; round < rounds(6); round++) {
 			Member a = registered(gym);
 			Member b = registered(gym);
-			UUID lesson = newClass(gym, Duration.ofDays(1).plusHours(round), 1, null);
+			UUID lesson = newClass(gym, Duration.ofDays(1).plusMinutes(round), 1, null);
 			UUID passA = newPass(gym, a, 2, null);
 			UUID passB = newPass(gym, b, 2, null);
 			UUID ba = bookOk(a, lesson, passA);
@@ -179,6 +183,157 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 		assertFailure(cancelBooking(c.token(), bc, UUID.randomUUID()), 409, "CANCEL_CLOSED");
 		assertThat(bookingStatus(bc)).isEqualTo("confirmed");
 		assertThat(remaining(passC)).isEqualTo(1);
+		assertInvariants(gym.center());
+	}
+
+	/**
+	 * N5(c): 취소 마감 T 뒤에 진입한 취소는 CANCEL_CLOSED, 효과 0. 같은 거래가 센터 잠금 직후 한 마감 대기 정리도 함께
+	 * 롤백되므로 대기·원장·사건·알림·25 모두 그대로다.
+	 */
+	@Test
+	void n5cCancelEnteredAfterDeadlineIsClosedWithNoEffect() throws Exception {
+		Gym gym = newGym("N5c");
+		Member a = registered(gym);
+		Member b = registered(gym);
+		// 취소 마감 T = 시작 − 120분 = 지금 + 1초
+		Instant start = this.clock.base().plus(Duration.ofMinutes(120)).plusSeconds(1);
+		UUID lesson = newClassAt(gym, start, start.plus(Duration.ofMinutes(50)), 1, null, true);
+		UUID passA = newPass(gym, a, 2, null);
+		UUID passB = newPass(gym, b, 2, null);
+		UUID ba = bookOk(a, lesson, passA);
+		UUID wb = waitOk(b, lesson, passB);
+		long events = count("select count(*) from app.booking_events where center_id = ?", gym.center());
+		long entries = count("select count(*) from app.pass_ledger g join app.passes p on p.id = g.pass_id "
+				+ "where p.center_id = ?", gym.center());
+		long notes = count("select count(*) from app.notifications where center_id = ?", gym.center());
+
+		this.clock.advance(Duration.ofSeconds(2)); // T + 1초에 진입
+		UUID r = UUID.randomUUID();
+		assertFailure(cancelBooking(a.token(), ba, r), 409, "CANCEL_CLOSED");
+
+		assertThat(text("select status || ':' || (closed_at is null) from app.bookings where id = ?", ba))
+			.isEqualTo("confirmed:true");
+		assertThat(ledger(ba, "refund")).isZero();
+		assertThat(remaining(passA)).isEqualTo(1);
+		assertThat(bookingStatus(wb)).isEqualTo("waiting");
+		assertThat(remaining(passB)).isEqualTo(2);
+		assertThat(count("select count(*) from app.booking_events where center_id = ?", gym.center())).isEqualTo(events);
+		assertThat(count("select count(*) from app.pass_ledger g join app.passes p on p.id = g.pass_id "
+				+ "where p.center_id = ?", gym.center())).isEqualTo(entries);
+		assertThat(count("select count(*) from app.notifications where center_id = ?", gym.center())).isEqualTo(notes);
+		assertThat(count("select count(*) from app.command_results where request_id = ?", r)).isZero();
+		assertInvariants(gym.center());
+	}
+
+	/**
+	 * N5(d): 마감 정리 작업이 (a) 의 취소보다 먼저 센터 잠금을 얻는 순서. 작업이 T 뒤 시각으로 대기를 deadline 으로 닫은 채
+	 * 센터를 쥐고 있는 동안 T 직전에 진입한 취소가 줄을 서고, 작업이 커밋하면 취소는 진입 시각 t 로 허용(복구)되지만 승격할
+	 * 대기가 없어 자리는 빈다(경계 사례 ④). 독립 작업(call_system_command·@Scheduled)은 아직 없으므로 같은 정리 함수
+	 * core.expire_waits 를 실행 소유자 문맥(같은 거래의 system 26 행)에서 직접 부른다(V6 해제 시험과 같은 방식).
+	 */
+	@Test
+	void n5dDeadlineJobThatWinsTheCenterLockLeavesTheSeatEmpty() throws Exception {
+		Gym gym = newGym("N5d");
+		Member a = registered(gym);
+		Member b = registered(gym);
+		Instant start = this.clock.base().plus(Duration.ofMinutes(120)).plusSeconds(1);
+		Instant deadline = start.minus(Duration.ofMinutes(120)); // T
+		UUID lesson = newClassAt(gym, start, start.plus(Duration.ofMinutes(50)), 1, null, true);
+		UUID passA = newPass(gym, a, 2, null);
+		UUID passB = newPass(gym, b, 2, null);
+		UUID ba = bookOk(a, lesson, passA);
+		UUID wb = waitOk(b, lesson, passB);
+		Instant entered = this.clock.base(); // T − 1초
+		Instant jobAt = deadline.plusSeconds(1);
+
+		Pending cancel;
+		try (Connection job = deployConnection()) {
+			job.setAutoCommit(false);
+			exec(job, "select 1 from app.centers where id = ? for no key update", gym.center());
+			exec(job, "insert into private.pending_commands (received_at, center_id, actor_kind, operation, request_id, "
+					+ "arguments) values (?, ?, 'system', 'expire_waits', gen_random_uuid(), '{}')", odt(jobAt), gym.center());
+			try (Statement s = job.createStatement()) {
+				s.execute("set local role gym_command_exec");
+			}
+			try (PreparedStatement ps = job.prepareStatement("select core.expire_waits(?, ?)")) {
+				ps.setObject(1, gym.center());
+				ps.setObject(2, odt(jobAt));
+				try (ResultSet rs = ps.executeQuery()) {
+					assertThat(rs.next()).isTrue();
+					assertThat(rs.getInt(1)).isEqualTo(1);
+				}
+			}
+			try (Statement s = job.createStatement()) {
+				s.execute("reset role");
+				s.execute("delete from private.pending_commands");
+			}
+			// 작업이 센터를 쥔 동안 T 직전 진입한 취소가 센터 잠금에서 줄을 선다
+			cancel = start(() -> cancelBooking(a.token(), ba, UUID.randomUUID()));
+			awaitLockWaiters(1);
+			this.clock.advance(Duration.ofSeconds(2));
+			job.commit();
+		}
+		Reply held = cancel.get();
+		assertThat(held.status()).as(held.body().toString()).isEqualTo(200);
+		assertThat(text("select closed_at = ? from app.bookings where id = ?", odt(entered), ba)).isEqualTo("t");
+		assertThat(remaining(passA)).isEqualTo(2);
+		assertThat(text("select status || ':' || close_reason || ':' || (closed_at = ?) from app.bookings where id = ?",
+				odt(jobAt), wb)).isEqualTo("expired:deadline:true");
+		assertThat(remaining(passB)).isEqualTo(2);
+		assertThat(count("select count(*) from app.bookings where class_id = ? and status = 'confirmed'", lesson)).isZero();
+		assertThat(notifications(gym.center(), "promoted")).isZero();
+		assertThat(count("select count(*) from app.notifications where kind = 'wait_ended' and class_id = ?", lesson))
+			.isEqualTo(1);
+		assertInvariants(gym.center());
+	}
+
+	/**
+	 * N5(d) 의 실행 통로 경로: 작업 대신 T 뒤에 진입한 다른 회원의 22 가 먼저 센터를 잡아 센터 잠금 직후의 마감 대기 정리(05 2장 6)로
+	 * 대기를 닫는다. 시험 연결이 A 의 01 과 센터를 함께 붙잡아 T 직전 진입한 A 의 취소는 01 에서, 뒤에 진입한 X 의 예약은 센터에서
+	 * 기다리게 한 뒤 함께 놓는다. X 가 센터 줄의 앞이라 먼저 정리·예약하고, A 의 취소는 허용되지만 승격은 0, 자리는 빈다.
+	 */
+	@Test
+	void n5dLaterRequestThatWinsTheCenterLockExpiresTheWaitFirst() throws Exception {
+		Gym gym = newGym("N5d통로");
+		Member a = registered(gym);
+		Member b = registered(gym);
+		Member x = registered(gym);
+		Instant start = this.clock.base().plus(Duration.ofMinutes(120)).plusSeconds(1);
+		UUID lesson = newClassAt(gym, start, start.plus(Duration.ofMinutes(50)), 1, null, true);
+		UUID otherLesson = newClass(gym, Duration.ofDays(1), 5, null);
+		UUID passA = newPass(gym, a, 2, null);
+		UUID passB = newPass(gym, b, 2, null);
+		UUID passX = newPass(gym, x, 2, null);
+		UUID ba = bookOk(a, lesson, passA);
+		UUID wb = waitOk(b, lesson, passB);
+		Instant entered = this.clock.base(); // T − 1초
+
+		Pending cancel;
+		Pending later;
+		try (Connection hold = deployConnection()) {
+			hold.setAutoCommit(false);
+			exec(hold, "select 1 from app.members m join app.center_members cm on cm.member_id = m.id where cm.id = ? "
+					+ "for no key update of m", a.centerMemberId());
+			exec(hold, "select 1 from app.centers where id = ? for no key update", gym.center());
+			cancel = start(() -> cancelBooking(a.token(), ba, UUID.randomUUID()));
+			awaitLockWaiters(1);
+			this.clock.advance(Duration.ofSeconds(2)); // T + 1초
+			later = start(() -> book(x.token(), otherLesson, passX, UUID.randomUUID()));
+			awaitLockWaiters(2);
+			hold.commit();
+		}
+		Reply laterReply = later.get();
+		Reply cancelReply = cancel.get();
+		assertThat(laterReply.status()).as(laterReply.body().toString()).isEqualTo(200);
+		assertThat(cancelReply.status()).as(cancelReply.body().toString()).isEqualTo(200);
+		assertThat(text("select closed_at = ? from app.bookings where id = ?", odt(entered), ba)).isEqualTo("t");
+		assertThat(remaining(passA)).isEqualTo(2);
+		assertThat(text("select status || ':' || close_reason from app.bookings where id = ?", wb))
+			.isEqualTo("expired:deadline");
+		// 대기를 닫은 것은 X 의 거래(T 뒤 시각)다
+		assertThat(text("select closed_at > ? from app.bookings where id = ?", odt(entered), wb)).isEqualTo("t");
+		assertThat(count("select count(*) from app.bookings where class_id = ? and status = 'confirmed'", lesson)).isZero();
+		assertThat(notifications(gym.center(), "promoted")).isZero();
 		assertInvariants(gym.center());
 	}
 
@@ -253,15 +408,67 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 		assertInvariants(gym.center());
 	}
 
+	/**
+	 * N8(b): 요청 키 잠금(72002)과 센터 잠금을 각각 1.5초씩 차례로 붙잡아 대기 합이 2초를 넘게 한다. 잠금마다 lock_timeout
+	 * 2초 미만이라 성공하고, 걸린 시간은 붙잡은 잠금 수(2) × 2초 안이다. 각 단계에서 요청이 실제로 그 잠금을 기다리는지
+	 * pg_locks 로 확인한다.
+	 */
+	@Test
+	void n8SequentialWaitsUnderTheLockTimeoutEachSucceed() throws Exception {
+		Gym gym = newGym("N8b");
+		Member m = registered(gym);
+		UUID pass = newPass(gym, m, 3, null);
+		UUID lesson = newClass(gym, Duration.ofDays(1), 5, null);
+		UUID r = UUID.randomUUID();
+		String member = text("select member_id::text from app.center_members where id = ?", m.centerMemberId());
+		int key = Integer.parseInt(text("select private.request_lock_key('member', ?::uuid, 'book_class', ?)", member, r));
+
+		Pending booking;
+		long started;
+		try (Connection keyHolder = deployConnection(); Connection centerHolder = deployConnection()) {
+			keyHolder.setAutoCommit(false);
+			centerHolder.setAutoCommit(false);
+			exec(keyHolder, "select pg_advisory_xact_lock(72002, ?)", key);
+			exec(centerHolder, "select 1 from app.centers where id = ? for no key update", gym.center());
+			started = System.nanoTime();
+			booking = start(() -> book(m.token(), lesson, pass, r));
+			awaitLockWaiters(1);
+			assertThat(count("select count(*) from pg_locks where locktype = 'advisory' and not granted "
+					+ "and classid = 72002 and objid = ?::oid and objsubid = 2", Integer.toUnsignedString(key)))
+				.as("요청 키 잠금 대기").isEqualTo(1);
+			Thread.sleep(1500 - (System.nanoTime() - started) / 1_000_000);
+			keyHolder.commit();
+			// 요청 키를 얻은 요청이 01 을 거쳐 센터 잠금에서 다시 기다린다
+			long deadline = System.nanoTime() + 1_000_000_000L;
+			while (count("select count(*) from pg_locks where locktype = 'advisory' and not granted and classid = 72002") > 0
+					|| count("select count(*) from pg_stat_activity where wait_event_type = 'Lock'") < 1) {
+				assertThat(System.nanoTime()).as("센터 잠금 대기로 넘어감").isLessThan(deadline);
+				Thread.sleep(10);
+			}
+			Thread.sleep(1500);
+			centerHolder.commit();
+		}
+		Reply reply = booking.get();
+		long elapsed = (System.nanoTime() - started) / 1_000_000;
+		assertThat(reply.status()).as(reply.body().toString()).isEqualTo(200);
+		assertThat(elapsed).as("대기 합이 2초를 넘음").isGreaterThan(2500);
+		assertThat(elapsed).as("잠금 수 × 2초 안").isLessThan(4000);
+		assertThat(count("select count(*) from app.bookings where class_id = ? and status = 'confirmed'", lesson))
+			.isEqualTo(1);
+		assertThat(remaining(pass)).isEqualTo(2);
+		assertThat(count("select count(*) from app.command_results where request_id = ?", r)).isEqualTo(1);
+		assertInvariants(gym.center());
+	}
+
 	/** N9: 대기 정원 1 인 만석 수업에 두 명이 동시에 24. 하나만 waiting, 다른 쪽 WAITLIST_CLOSED. */
 	@Test
 	void n9TwoMembersRaceForOneWaitSlot() throws Exception {
 		Gym gym = newGym("N9");
-		for (int round = 0; round < 4; round++) {
+		for (int round = 0; round < rounds(4); round++) {
 			Member a = registered(gym);
 			Member b = registered(gym);
 			Member c = registered(gym);
-			UUID lesson = newClass(gym, Duration.ofDays(1).plusHours(round), 1, 1);
+			UUID lesson = newClass(gym, Duration.ofDays(1).plusMinutes(round), 1, 1);
 			bookOk(a, lesson, newPass(gym, a, 2, null));
 			UUID passB = newPass(gym, b, 2, null);
 			UUID passC = newPass(gym, c, 2, null);
