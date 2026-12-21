@@ -38,6 +38,8 @@ V15·16의 HTTP와 PostgreSQL 시험은 `ProfileIntegrationTest`(04·X8, 경합�
 
 `contracts/`에서 `npm ci --ignore-scripts`, `npm run generate`, `npm run typecheck`, `npm test`를 실행했다. 임시 경로에서 명세와 생성 파일 32개를 대조했다. V1~16을 적용한 PostgreSQL 17과 실제 Spring에 두 SDK로 112회 요청해 56개 호출별 성공과 HTTP 400·401·403·409·429·503을 확인했다. 한 자리 취소·승격과 23의 X8 복구도 대조했다. `backend/`의 `gradlew.bat test --rerun --console=plain` 264건은 실패·오류·건너뜀이 각각 0건이었다. 관리자 세션은 격리 시험용이고 로그인·코치·지원 접속은 후속이다. 10단계 앱 구축과 기기 시험은 시작하지 않았다.
 
+같은 날 수정 단계에서 41·X8의 시작·종료 시각을 소수초 생략 또는 최대 6자리로 명시하고 관리자 X8의 403에서 회원 전용 SIGNUP_INCOMPLETE를 제외했다. 위 명령을 다시 실행해 HTTP 117회로 원본 시각을 사용한 41의 X8 복구와 역할별 오류를 확인했다. 백엔드 전체 264건에서 실패·오류·건너뜀은 각각 0건이었다.
+
 ## 로컬 골격 전에
 
 1. [로컬 준비](../../backend/local-setup.md)의 사전점검으로 JDK 21·Docker·WSL2·Compose를 확인한다. 워크트리 간 포트 충돌을 피하고 로컬 대상과 이후 클라우드 대상을 구분한다. 예시 설정에는 변수명만 둔다.

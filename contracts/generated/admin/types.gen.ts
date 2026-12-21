@@ -171,10 +171,16 @@ export type NewLessonBody = {
     capacity: number;
     classTypeId: string;
     description: string;
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.
+     */
     endsAt: string;
     instructorName: string;
     isVisible: boolean;
     requestId: string;
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.
+     */
     startsAt: string;
     title: string;
     waitCapacity?: number | null;
@@ -458,9 +464,15 @@ export type AdminCommand = {
         capacity: number;
         classTypeId: string;
         description: string;
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.
+         */
         endsAt: string;
         instructorName: string;
         isVisible: boolean;
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.
+         */
         startsAt: string;
         title: string;
         waitCapacity: number | null;
@@ -584,15 +596,6 @@ export type AdminQueryResult = {
 
 export type Empty = {
     [key: string]: never;
-};
-
-export type FailureSignupIncomplete = {
-    data: null;
-    error: {
-        code: 'SIGNUP_INCOMPLETE';
-        retryable: false;
-    };
-    ok: false;
 };
 
 export type AdminBookData = {
@@ -1451,9 +1454,9 @@ export type GetCommandResultErrors = {
      */
     401: FailureSessionInvalid;
     /**
-     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     * ACCESS_DENIED
      */
-    403: FailureAccessDenied | FailureSignupIncomplete;
+    403: FailureAccessDenied;
     /**
      * REQUEST_CONFLICT
      */

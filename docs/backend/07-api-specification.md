@@ -111,6 +111,8 @@
 
 04와 X8의 `requestId`는 8-4-4-4-12 자리의 16진 UUID 문자열로 받는다. 대소문자를 구분하지 않으며 Base64·축약형·양끝 공백이 있는 값은 INVALID_INPUT이다.
 
+X8의 403은 회원 동작에서 가입 미완료면 SIGNUP_INCOMPLETE, 권한이 없으면 ACCESS_DENIED다. 관리자 동작의 403은 ACCESS_DENIED만 반환한다.
+
 1. 의사 한 번에 새 UUID R을 만들고 연타를 막는다. 어댑터가 완료까지 원 U·S와 주체(관리자는 당시 A 포함), operation·R·C·정규화 전 원 입력을 보호한다. 서버 키는 (주체 종류, 주체 ID, operation, R)다. C·대상·옵션·NULL·UUID·날짜·UTC 시각·키 순서를 통일하고 집합은 정렬하되 10의 순열은 보존한다. t·세션·동적 기본값은 해시에서 뺀다. 단, 32와 그 X8은 검증한 S를 서버에서 해시에 포함한다. 같은 키의 다른 내용은 REQUEST_CONFLICT다.
 2. 즉시와 변경 모두 최종 결과까지 한 거래이고 성공 data에 원 호출의 결과를 바로 담는다(동시성 단순화 결정 1·2·6). 전환 전의 ACCEPTED(Q) 응답과 X7 후속 실행, PENDING 상태는 없다. 판정 시각 t는 Spring이 주입한 `Clock`에서 DB 호출 전에 읽은 시각이다(사용자 결정 2026-12-20, 운영 서버 시계는 NTP로 맞추는 것을 전제). 잠금 대기로 처리가 늦어져도 t는 바뀌지 않는다.
 3. `TEMPORARILY_UNAVAILABLE`(잠금 대기 초과·교착·직렬화 실패)은 효과가 없다. 앱은 같은 R·입력으로 짧은 간격을 두고 최대 2회 자동 재시도하며 재시도는 새 t로 판정된다(단순화 결정 4). 응답 유실·문장 시간 초과는 X8로 먼저 확인한다. DONE이면 그 결과를 쓰고, 관리자 변경의 UNKNOWN은 재전송을 금지한다. 회원 변경의 UNKNOWN은 원 주체와 현재 권한이 모두 확인될 때만 같은 R·입력으로 재전송한다. 03 유실은 항상 02부터, 32는 원 S에서 X8로, 34는 3절 탈퇴 절차로만 복구한다. 결과는 코드와 현재 허용된 참조만 고정한다. 삭제된 J 등 참조가 제거된 성공은 `{}`도 허용한다. 현재 상태·잔여는 다시 읽는다.
@@ -331,6 +333,7 @@ S7·E6·E7의 pushBefore는 class_reminder만 DB 21에 복사한 시작 시각�
 
 - `Settings`는 `openBeforeMin:i,bookBeforeMin:i,cancelBeforeMin:i,remindBeforeMin:i,waitCapacity:i`다. O2·39 모두 remindBeforeMin ≥ 1, 나머지 ≥ 0, openBeforeMin > bookBeforeMin이다. 0분·센터 OFF는 허용하지 않는다. 120분은 개발용 예시이며 회원 푸시 OFF와 독립이다.
 - `NewLesson`은 `K,title:s,description:s,instructorName:s,startsAt:z,endsAt:z,capacity:i,isVisible:b,waitCapacity:i?`다. `Clock`은 `opensAt:z,bookingClosesAt:z,cancelClosesAt:z,remindAt:z`다. 정원 양수, 대기 정원 0 이상, 오픈 < 예약 마감 ≤ 시작 < 종료, 취소 마감 ≤ 시작, remindAt ≤ startsAt − 1분이다. 41 작성과 42 수정은 모두 최종 startsAt을 한국 시각으로 환산해 1절의 배타 상한 이상이면 INVALID_INPUT으로 거절한다.
+- 41과 X8 `create_class`에서 `startsAt`·`endsAt`은 소수초를 생략하거나 1~6자리로 쓴다. 41에 보낸 문자열을 X8에도 그대로 넣는다. 현재 41은 소수초 7~9자리도 마이크로초까지만 반영해 성공할 수 있으나 X8은 원본을 INVALID_INPUT으로 거절하므로 6자리를 초과하는 값은 지원하지 않는다.
 - `Roster`는 `B,M,P,status:confirmed/waiting,waitNo:long?,attendance:present/absent?`다. 대기 이력이 없으면 waitNo는 null이다. `Use`는 `B,L,P,startsAt:z,endsAt:z,status:confirmed/waiting/cancelled/expired,attendance:present/absent?`다.
 - `Issue`는 `M,name:s,kind:count/unlimited,startsOn:d,endsOn:d,totalUses:i?,cancelLimit:i?,holdDaysLimit:i,holdCountLimit:i,classTypeIds:u[]`다.
 

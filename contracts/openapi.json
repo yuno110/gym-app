@@ -3427,7 +3427,9 @@
             "type": "string"
           },
           "endsAt": {
+            "description": "오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.",
             "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
             "type": "string"
           },
           "instructorName": {
@@ -3441,7 +3443,9 @@
             "type": "string"
           },
           "startsAt": {
+            "description": "오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.",
             "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
             "type": "string"
           },
           "title": {
@@ -4773,7 +4777,9 @@
                     "type": "string"
                   },
                   "endsAt": {
+                    "description": "오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.",
                     "format": "date-time",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
                     "type": "string"
                   },
                   "instructorName": {
@@ -4783,7 +4789,9 @@
                     "type": "boolean"
                   },
                   "startsAt": {
+                    "description": "오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.",
                     "format": "date-time",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
                     "type": "string"
                   },
                   "title": {

@@ -22,6 +22,12 @@ function request(name, raw) {
   if (name === 'OtpSendRequest') fields.purpose = strings('sign_in', 'reset', 'change_phone');
   if (name === 'OtpVerifyRequest') fields.purpose = strings('sign_in', 'reset');
   if (name === 'NewLessonBody') {
+    // 41은 UTC 마이크로초로 저장하고 X8은 V10에서 원본 문자열을 검사한다.
+    // queryVariant도 같은 필드 정의를 사용한다.
+    for (const key of ['startsAt', 'endsAt']) {
+      fields[key].pattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.source;
+      fields[key].description = '오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.';
+    }
     fields.capacity.minimum = 1;
     fields.waitCapacity.minimum = 0;
   }
@@ -190,6 +196,12 @@ export function forApp(document, role) {
       if (!operation.tags.includes(role)) continue;
       const security = operation.security.filter(rule => !Object.keys(rule).length || rule[bearerName]);
       const local = { ...operation, tags: [role], security };
+      // V15 get_command_result의 관리자 분기는 V4 check_actor의 회원 가입 검사를 거치지 않는다.
+      if (operation['x-call-id'] === 'X8' && role === 'admin') {
+        local.responses = { ...operation.responses,
+          403: { description: 'ACCESS_DENIED', ...content(ref('FailureAccessDenied')) },
+        };
+      }
       (paths[path] ??= {})[method] = local;
       visit(local);
     }

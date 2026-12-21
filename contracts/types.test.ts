@@ -15,6 +15,13 @@ const retry: true = limit.error.retryable;
 const code: 'PHONE_STATUS_RATE_LIMITED' = limit.error.code;
 declare const roster: admin.GetClassRosterResponse;
 const waitNumber: string | null = roster.data.waiting[0].waitNo;
+// X8에서 각 역할에 허용된 403 코드가 추가되거나 빠지면 컴파일이 실패한다.
+const adminForbidden: Record<admin.GetCommandResultErrors[403]['error']['code'], true> = {
+  ACCESS_DENIED: true,
+};
+const memberForbidden: Record<member.GetCommandResultErrors[403]['error']['code'], true> = {
+  ACCESS_DENIED: true, SIGNUP_INCOMPLETE: true,
+};
 // @ts-expect-error X1에는 지원 플랫폼만 보낸다.
 member.appVersions({ path: { platform: 'web' } });
 // @ts-expect-error 13 day는 필수다.

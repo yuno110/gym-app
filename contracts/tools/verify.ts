@@ -19,10 +19,20 @@ const routes = Object.entries(spec.paths).map(([path, methods]) => ({
 }));
 let calls = 0;
 
-function validate(media: Media, value: unknown, label: string) {
+function validator(media: Media) {
   const schema = media.content['application/json'].schema;
   assert.ok(typeof schema === 'object');
-  const check = ajv.compile({ ...schema, components: spec.components });
+  return ajv.compile({ ...schema, components: spec.components });
+}
+
+export function requestValidator(id: string) {
+  const operation = routes.flatMap(route => Object.values(route.methods)).find(op => op['x-call-id'] === id);
+  assert.ok(operation?.requestBody, id + ' 요청 본문 없음');
+  return validator(operation.requestBody);
+}
+
+function validate(media: Media, value: unknown, label: string) {
+  const check = validator(media);
   if (!check(value)) {
     // 입력값·본문·토큰을 로그에 싣지 않는다.
     const problem = check.errors?.[0];

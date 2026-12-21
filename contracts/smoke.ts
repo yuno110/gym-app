@@ -5,7 +5,7 @@ import * as member from './generated/member';
 import * as admin from './generated/admin';
 import { client as memberClient } from './generated/member/client.gen';
 import { client as adminClient } from './generated/admin/client.gen';
-import { capture, failure, report, success } from './tools/verify';
+import { capture, failure, report, requestValidator, success } from './tools/verify';
 
 type Fixtures = {
   port: number; centerId: string; otherCenter: string; admin: string; member: string;
@@ -42,6 +42,9 @@ async function startup() {
   const session = { auth: signup.accessToken };
   assert.equal((await success(member.signupStatus(session))).registered, false);
   await failure(member.listMyCenters(session), 403, 'SIGNUP_INCOMPLETE');
+  await failure(member.getCommandResult({ ...session, body: {
+    ...path, ...key(), operation: 'request_join', input: { termId: f.share },
+  } }), 403, 'SIGNUP_INCOMPLETE');
   await success(member.setPassword({ ...session, body: { password } }));
   const termIds: [string, string] = [f.service, f.privacy];
   const registered = await success(member.completeSignup({ ...session, body: { ...profile, termIds, ...key() } }));
@@ -110,6 +113,8 @@ async function registration(auth: string) {
   const check = { auth: f.admin, body: { ...path, ...body, operation: 'reject_join' as const,
     input: { joinRequestId: rejected.joinRequestId } } };
   await failure(admin.getCommandResult({ ...check, auth }), 403, 'ACCESS_DENIED');
+  await failure(admin.getCommandResult({ ...check, body: { ...check.body, centerId: f.otherCenter } }),
+    403, 'ACCESS_DENIED');
   assert.deepEqual(await success(admin.getCommandResult(check)), { state: 'DONE', result: {} });
   assert.deepEqual(await success(admin.getCommandResult({ ...check, body: { ...check.body, ...key() } })),
     { state: 'UNKNOWN' });
@@ -117,14 +122,45 @@ async function registration(auth: string) {
   return approve(auth);
 }
 
+async function createLesson(classTypeId: string) {
+  const create = requestValidator('41');
+  const lookup = requestValidator('X8');
+  const base = {
+    classTypeId, title: '예약 시험', description: '', instructorName: '강사', capacity: 1, isVisible: true,
+    waitCapacity: null,
+  };
+  const times = (date: string, fraction: string) => ({
+    startsAt: date + 'T11:00:00' + fraction + '+09:00', endsAt: date + 'T03:00:00' + fraction + 'Z',
+  });
+  // 한쪽 필드만 바꿔 41과 X8의 전체 요청을 각각 검사한다. 계약 밖의 값은 전송하지 않는다.
+  const request = key();
+  const query = { ...path, ...request, operation: 'create_class' as const };
+  for (const digits of [0, 1, 6, 7, 9]) {
+    const sample = times(day(2), digits ? '.' + '1'.repeat(digits) : '');
+    for (const field of ['startsAt', 'endsAt'] as const) {
+      const input = { ...base, ...times(day(2), ''), [field]: sample[field] };
+      assert.equal(create({ ...input, ...request }), digits <= 6, '41 ' + field + ' ' + digits);
+      assert.equal(lookup({ ...query, input }), digits <= 6, 'X8 ' + field + ' ' + digits);
+    }
+  }
+  const open = async (date: string, fraction: string) => {
+    const input = { ...base, ...times(date, fraction) };
+    const { requestId } = key();
+    const result = await success(admin.createClass({ ...center, body: { ...input, requestId } }));
+    assert.deepEqual(await success(admin.getCommandResult({ auth: f.admin, body: {
+      ...path, operation: 'create_class', requestId, input,
+    } })), { state: 'DONE', result });
+    return result;
+  };
+  await open(day(3), '');
+  return open(day(2), '.123456');
+}
+
 async function bookings(a: string, b: string, first: string, second: string) {
   const type = { name: '시범 수업', ...key() };
   const { classTypeId } = await success(admin.createClassType({ ...center, body: type }));
   await failure(admin.createClassType({ ...center, body: { ...type, name: '다른 입력' } }), 409, 'REQUEST_CONFLICT');
-  const { classId } = await success(admin.createClass({ ...center, body: {
-    classTypeId, title: '예약 시험', description: '', instructorName: '강사', capacity: 1, isVisible: true,
-    startsAt: day(2) + 'T11:00:00+09:00', endsAt: day(2) + 'T12:00:00+09:00', waitCapacity: null, ...key(),
-  } }));
+  const { classId } = await createLesson(classTypeId);
   const issue = (centerMemberId: string, totalUses: number) => success(admin.issuePass({ ...center, body: {
     centerMemberId, name: '시험권', kind: 'count', startsOn: f.today, endsOn: day(30), totalUses,
     cancelLimit: 1, holdDaysLimit: 10, holdCountLimit: 3, classTypeIds: [classTypeId], ...key(),
@@ -143,6 +179,8 @@ async function bookings(a: string, b: string, first: string, second: string) {
   await success(admin.changePassEnd({ ...passA, body: { endsOn: day(35), ...key() } }));
 
   const classes = await success(member.listClasses({ auth: a, path, query: { day: day(2) } }));
+  assert.equal(classes[0].startsAt, day(2) + 'T02:00:00.123456Z');
+  assert.equal(classes[0].endsAt, day(2) + 'T03:00:00.123456Z');
   assert.ok(classes[0].choices[0].eligible);
   const { bookingId } = await success(member.bookClass({ auth: a, body: { classId, passId, ...key() } }));
   const wait = () => success(member.joinWaitlist({ auth: b, body: { classId, passId: passB, ...key() } }));
