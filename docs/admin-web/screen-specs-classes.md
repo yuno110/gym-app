@@ -1,6 +1,6 @@
 # 관리자 웹 화면 상세 · 수업 영역
 
-> **2026-12-21 반영** · [백엔드 답변서](../backend/admin-web-request-answers.md)와 [90건 대조표](backend-requests.md#answers) 기준. 구현은 답변서의 `38d28ef`(V1~V9) 시점이며 관리자 로그인은 미구현이다. 기존 원문 줄 번호·전환 당시 조사(`c8c75f5`)와 구별한다. D-번호는 사용자 확정 정책(백엔드 반영 예정), F-번호는 미반영 문서 수정 제안이다. 화면·계약 초안 중 결정과 겹치는 부분은 결정이 우선한다.
+> **2026-12-21 반영** · [백엔드 답변서](../backend/admin-web-request-answers.md)의 [기존 90건](backend-requests.md#answers)은 `38d28ef` 당시 기록이다. [후속 7건과 V10 현황](backend-requests.md#followup)은 답변서 8절과 `6b0d612` 기준이다. Y8~Y10과 관리자 로그인은 미구현이다. 기존 원문 줄 번호·전환 당시 조사(`c8c75f5`)와 구별한다. D-번호는 사용자 확정 정책(백엔드 반영 예정), F-번호는 미반영 문서 수정 제안이다. 화면·계약 초안 중 결정과 겹치는 부분은 결정이 우선한다.
 
 [공통 규칙과 화면 틀](screen-specs-common.md) · [회원 영역 화면 상세](screen-specs-members.md) · [공지 영역 화면 상세](screen-specs-announcements.md) · [수업 템플릿 화면 상세](screen-specs-class-templates.md) · [화면 흐름(2단계)](screen-flows.md) · [관리자 호출 07 7절](../backend/07-api-specification.md#admin) · [02 4.13·4.15](../foundation/02-requirements.md#413-수업-변경)
 
@@ -12,7 +12,7 @@
 
 - **기준 커밋**: `c8c75f519633ffb86edfc39b3916511b8b826bf2`. `경로:줄` 근거의 줄 번호와 구현 상태가 어느 커밋 기준인지는 [SF 1절](screen-flows.md#scope) "기준 커밋과 근거 표기"를 따른다. SF·CM·MB 같은 화면 기획 문서는 줄 번호 대신 절(과 그 안의 화면 ID 행·흐름 번호·호출 번호·결정 번호)로 가리킨다.
 - 근거 약칭은 [CM 1.3절](screen-specs-common.md#scope)과 같다(`02`, `06`, `07`, `12`, `copy`, `SF`, `CM`, `MB`). `be/경로:줄`·`dbm/V번호:줄`(예: `dbm/V5:1474`)은 [SF 1절](screen-flows.md#scope)의 약칭이다. 여기에 `AN` = `docs/admin-web/screen-specs-announcements.md`(공지 영역 문서)를 더한다.
-- 표시 규칙은 CM 1.4절, 구현과 계획은 SF 7절·답변서 1~2절 기준이다.
+- 표시 규칙은 CM 1.4절, 구현과 계획은 SF 7절·답변서 1~2절과 V10 기준이다.
 - 여러 화면에 같은 규칙(목록·상세·입력·확인창, 처리 중·완료·결과 확인 필요, 오류 안내, 날짜·개인정보·상태 이름 표시)은 CM을 가리키고 되풀이하지 않는다. 각 화면의 ⑤에는 **공통 규칙과 다른 점**과 그 화면 호출이 돌려줄 수 있는 오류만 적는다.
 - 변경의 처리(변경 호출 한 번이 결과를 바로 돌려주고, 일시 장애는 같은 R로 자동 재시도하며, 응답이 끊겼을 때만 X8로 확인하고 UNKNOWN이면 다시 보내지 않는다)는 [SF 6.1절](screen-flows.md#common)과 CM 4.2절·4.3절을 따른다. 각 화면에는 결과를 업무 조회로 확인하는 길처럼 화면마다 다른 점만 적는다.
 - 오류 코드는 07의 해당 호출 행과 공통 표(07:123-133)에서 가져왔다. "상태"는 STATE_CHANGED, "입력"은 INVALID_INPUT, "권한"은 ACCESS_DENIED다(07:121). **공통 넷**(SESSION_INVALID·ACCESS_DENIED·TEMPORARILY_UNAVAILABLE·REQUEST_CONFLICT)과 "조회 셋"(앞의 셋), UNKNOWN을 "결과 확인 필요"로 따로 적는 방식은 [MB 1절](screen-specs-members.md#scope)과 같다. 처리는 CM 5절이다.
@@ -20,9 +20,9 @@
 
 ### 1.1 이 영역이 쓰는 호출과 구현 상태 [확정]
 
-경로의 `…`는 `/api/v1/admin/centers/{centerId}`다. 50~52 행과 7절의 오류·결과 확인은 07에 따른 목표다. V10 병합 뒤 경로·코드·X8을 재확인한다.
+경로의 `…`는 `/api/v1/admin/centers/{centerId}`다. [V10 경로와 예외](backend-requests.md#followup) 기준 50~52는 구현됐고 X8 결과는 bookingId다. 50·52 화면은 베타 이후다.
 
-| ID | 07 이름 | 이 문서의 화면 | 단계 | 답변 기준 상태 |
+| ID | 07 이름 | 이 문서의 화면 | 단계 | V10 기준 상태 |
 |---|---|---|---|---|
 | 40 | create_class_type | AW-24 | 베타 | 구현됨. POST `…/class-types` `답변서 1절 AdminClassController.java:71`(DB `dbm/V5:1461`) |
 | 41 | create_class | AW-21 | 베타 | 구현됨. POST `…/classes` `답변서 1절 AdminClassController.java:79`(DB `dbm/V5:1474`) |
@@ -30,9 +30,9 @@
 | 43 | change_capacity | AW-22(자리만) | 베타 이후 | 명세만 있음 |
 | 44 | cancel_class | AW-22 | 베타 | 명세만 있음 |
 | X6 | get_class_roster | AW-22, AW-27, AW-23(예약·대기 유무) | 베타 | 구현됨(답변서 1절) |
-| 50 | admin_book | AW-22(자리만) | 베타 이후 | V10 진행 중 |
-| 51 | admin_cancel_booking | AW-27 | 베타 | V10 진행 중 |
-| 52 | admin_cancel_wait | AW-22(자리만) | 베타 이후 | V10 진행 중 |
+| 50 | admin_book | AW-22(자리만) | 베타 이후 | 구현됨(V10) |
+| 51 | admin_cancel_booking | AW-27 | 베타 | 구현됨(V10) |
+| 52 | admin_cancel_wait | AW-22(자리만) | 베타 이후 | 구현됨(V10) |
 | 53 | set_attendance | AW-22 | 베타 | 명세만 있음 |
 | X5 | get_center_member | AW-27 | 베타 | 구현됨(답변서 1절) |
 | X8 | get_command_result | 모든 변경(응답이 끊겼을 때) | 베타 | 구현됨(답변서 1절) |
@@ -43,7 +43,9 @@
 
 - 단계는 [확정 U2] SF 2.1절 U2를 따른다. Y1·Y2·Y3의 시기는 [확정 U1] SF 2.1절 U1, Y6의 시기는 [확정 U6] SF 2.1절 U6, Y6 이름은 [MB 1절](screen-specs-members.md#scope)을 따른다.
 - X6은 GET `…/classes/{classId}/roster`로 프로필·이름·번호를 주지 않는다. 53 구현 전에는 출석이 항상 null이다. 아래 체크와 정정은 53 구현 후 동작이다.
-- X5는 MB 1절을 따른다. X8은 현재 36·37·38·40·41·45를 지원한다. 42·44·51·53의 결과 확인은 지원 확장 뒤 동작이다. 44는 V10 밖이고 폐강 알림 문구도 미정이다.
+- X5는 MB 1절을 따른다. X8은 현재 36·37·38·40·41·45~52를 지원한다. 42·44·53의 결과 확인은 지원 확장 뒤 동작이다. 44는 V10 밖이고 폐강 알림 문구도 미정이다.
+- 50은 비활성 회원·미노출 회차에 ACCESS_DENIED다. Y10의 비활성 회원 STATE_CHANGED(D-18)와 구분한다. 유효 대기에서 확정해도 B를 유지하며 booked 한 건을 만든다. 52는 유효 대기만 취소하고 wait_ended를 만든다. 승격 뒤에는 STATE_CHANGED로 X6를 다시 읽는다.
+- 53은 미구현이다. [AW-05](screen-specs-common.md#aw-05) 출석 칸도 53과 함께 열고 시작한 수업의 확정 중 출석 값이 없는 건만 미체크로 센다(D-14).
 
 <a id="aw-20"></a>
 
@@ -358,7 +360,7 @@
 | 항목 | 내용 | 성격·근거 |
 |---|---|---|
 | ① 목적과 들어오는 길 | 확정 예약 한 건을 회원 대신 취소한다. 수업 명단(AW-22)의 확정 줄, 회원 상세(AW-13)의 예약 줄(상태가 예약(confirmed)인 줄)에서 들어온다 | 두 곳에서 들어오는 대조 절차 [확정] 07:363. 화면·진입은 SF 4절 AW-27 행, SF 5.2절 F9 단계, MB 5절 AW-13의 "버튼 · 대리 취소"를 따른다([제안]) |
-| ② 쓰는 호출 | 확인용 조회: X6(L) 구현됨, X5(M) 구현됨(1.1절). 수업 제목: Y2(L)(계약 없음·추가 요청 중). 변경: 51(B, note?) V10 진행 중 → 끝나면 X6(L)·X5(M) | [확정] 07:352, 07:363. Y2 [확정 U1] |
+| ② 쓰는 호출 | 확인용 조회: X6(L) 구현됨, X5(M) 구현됨(1.1절). 수업 제목: Y2(L)(계약 없음·추가 요청 중). 변경: 51(B, note?) 구현됨(V10) → 끝나면 X6(L)·X5(M) | [확정] 07:352, 07:363. Y2 [확정 U1] |
 
 **③ 화면 구성 — 들어올 때 받는 값**
 

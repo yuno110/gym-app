@@ -1,6 +1,6 @@
 # 관리자 웹 화면 상세 · 공지 영역
 
-> **2026-12-21 반영** · [백엔드 답변서](../backend/admin-web-request-answers.md)와 [90건 대조표](backend-requests.md#answers) 기준. 구현은 답변서의 `38d28ef`(V1~V9) 시점이며 관리자 로그인은 미구현이다. 기존 원문 줄 번호·전환 당시 조사(`c8c75f5`)와 구별한다. D-번호는 사용자 확정 정책(백엔드 반영 예정), F-번호는 미반영 문서 수정 제안이다. 화면·계약 초안 중 결정과 겹치는 부분은 결정이 우선한다.
+> **2026-12-21 반영** · [백엔드 답변서](../backend/admin-web-request-answers.md)의 [기존 90건](backend-requests.md#answers)은 `38d28ef` 당시 기록이다. [후속 7건과 V10 현황](backend-requests.md#followup)은 답변서 8절과 `6b0d612` 기준이다. Y8~Y10과 관리자 로그인은 미구현이다. 기존 원문 줄 번호·전환 당시 조사(`c8c75f5`)와 구별한다. D-번호는 사용자 확정 정책(백엔드 반영 예정), F-번호는 미반영 문서 수정 제안이다. 화면·계약 초안 중 결정과 겹치는 부분은 결정이 우선한다.
 
 [공통 규칙과 화면 틀](screen-specs-common.md) · [수업 영역 화면 상세](screen-specs-classes.md) · [화면 흐름(2단계)](screen-flows.md) · [공지 호출 07 6절](../backend/07-api-specification.md#push) · [관리자 호출 07 7절](../backend/07-api-specification.md#admin) · [02 3.8](../foundation/02-requirements.md#38-공지사항-탭)
 
