@@ -2,6 +2,8 @@
 
 > **2026-12-21 반영** · [백엔드 답변서](../backend/admin-web-request-answers.md)의 [기존 90건](backend-requests.md#answers)은 `38d28ef` 당시 기록이다. [후속 7건과 V10 현황](backend-requests.md#followup)은 답변서 8절과 `6b0d612` 기준이다. Y8~Y10과 관리자 로그인은 미구현이다. 기존 원문 줄 번호·전환 당시 조사(`c8c75f5`)와 구별한다. D-번호는 사용자 확정 정책(백엔드 반영 예정), F-번호는 미반영 문서 수정 제안이다. 화면·계약 초안 중 결정과 겹치는 부분은 결정이 우선한다.
 
+> [U34~38 업무 권한표와 계정 흐름](screen-specs-staff.md) 및 [계약 변경 요청](backend-requests.md#roles)이 아래 기존 예시보다 우선한다. AW-40·42와 관리자 26·27에는 공지 조회, AW-41과 54에는 공지 관리가 필요하다. 작성자와 무관하다. 게시 뒤에도 조회 권한이 없으면 상세를 부르지 않고 성공만 알린다.
+
 [공통 규칙과 화면 틀](screen-specs-common.md) · [수업 영역 화면 상세](screen-specs-classes.md) · [화면 흐름(2단계)](screen-flows.md) · [공지 호출 07 6절](../backend/07-api-specification.md#push) · [관리자 호출 07 7절](../backend/07-api-specification.md#admin) · [02 3.8](../foundation/02-requirements.md#38-공지사항-탭)
 
 관리자 웹 **기획 3단계(화면 상세)** 의 공지 영역 문서다. 공지 목록(AW-40), 공지 작성(AW-41), 공지 상세(AW-42)를 정하고 끝에 남은 결정을 둔다.
@@ -23,7 +25,7 @@
 | 27 | get_announcement | AW-42 | 관리자 전용, 유효 A 선확인 | 계획됨(D-13) |
 | 54 | publish_announcement | AW-41 | 관리자 변경 | 명세만 있음 |
 | X8 | get_command_result | AW-41 | 관리자 결과 확인(응답이 끊겼을 때) | 구현됨. 54 지원은 미구현 |
-| Y3 | 관리자 본인의 유효 센터·권한 목록 | ACCESS_DENIED 뒤 남은 센터 확인 | 관리자 | 계약 없음·추가 요청 중 |
+| Y3 | 관리자 본인의 유효 센터·권한 목록 | ACCESS_DENIED 뒤 현재 권한 확인 | 관리자 | 계약 없음·추가 요청 중 |
 
 - [확정 D-13] 관리자 조회는 GET `/api/v1/admin/centers/{centerId}/announcements`(26), GET `/api/v1/admin/centers/{centerId}/announcements/{announcementId}`(27)로 신설한다. 서버의 private 진입점이 먼저 해당 C의 유효 A를 검사하며 없으면 ACCESS_DENIED다.
 - 기존 07의 회원·관리자 공용 열 조회는 변경 전 설계다. 회원 경로는 회원 전용으로 남으며 관리자 웹은 회원의 확인 절차를 쓰지 않는다(Q-31·F-6). 아래 반환 필드는 기존 명세를 따른 요구다.
@@ -72,7 +74,7 @@
 | 경우 | 안내의 뜻과 다음 행동 | 성격·근거 |
 |---|---|---|
 | 26이 빈 목록(`[]`) | 공지 없음으로 표시한다. Y3를 추가 호출하지 않는다. | D-13 |
-| 26의 오류 | ACCESS_DENIED는 작업을 멈추고 Y3로 남은 센터를 확인한다. 조회 실패를 빈 목록으로 바꾸지 않는다. | CM 5절, D-13 |
+| 26의 오류 | ACCESS_DENIED는 작업을 멈추고 Y3로 소속과 공지 조회 권한를 확인한다. 조회 실패를 빈 목록으로 바꾸지 않는다. | CM 5절, D-13 |
 | 다른 화면 변경 뒤 | AW-41 게시가 끝나면 26을 다시 읽는다 | 54 → 26 [확정] 07:355 |
 
 | 항목 | 내용 | 성격·근거 |
