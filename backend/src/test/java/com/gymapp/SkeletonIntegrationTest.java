@@ -104,9 +104,10 @@ class SkeletonIntegrationTest {
 	@Test
 	void flywayAppliedBaselineAndAppConnectsAsAppRole() throws Exception {
 		try (Connection c = deployConnection()) {
-			// V10(홀딩·수강권 변경·대리 처리)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
+			// V14(수강권 표시)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
 			assertThat(queryString(c, "select string_agg(version || ':' || success, ',' order by installed_rank) "
-					+ "from flyway.flyway_schema_history where version is not null")).isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true,9:true,10:true");
+					+ "from flyway.flyway_schema_history where version is not null"))
+				.isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true,9:true,10:true,11:true,12:true,13:true,14:true");
 			assertThat(queryString(c, "show server_version")).startsWith("17.");
 			assertThat(queryString(c, "show timezone")).isEqualTo("Asia/Seoul");
 		}
@@ -172,9 +173,10 @@ class SkeletonIntegrationTest {
 			assertThat(queryString(c, """
 					select string_agg(pg_get_userbyid(defaclrole), ',' order by pg_get_userbyid(defaclrole))
 					from pg_default_acl where defaclobjtype = 'f' and defaclnamespace = 0"""))
-				.isEqualTo("gym_actor_check,gym_admin_grant,gym_admin_read,gym_auth,gym_booking_read,gym_center_order,"
-						+ "gym_center_provision,gym_class_count,gym_command_accept,gym_command_entry,gym_command_exec,gym_deploy,gym_device_write,gym_link_read,"
-						+ "gym_member_read,gym_notify,gym_order_read,gym_past_pass,gym_phone_change,gym_result_read,gym_signup,gym_withdrawal");
+				.isEqualTo("gym_actor_check,gym_admin_grant,gym_admin_read,gym_auth,gym_auth_prune,gym_booking_read,gym_center_order,"
+						+ "gym_center_provision,gym_class_count,gym_command_accept,gym_command_entry,gym_command_exec,gym_deploy,gym_device_write,"
+						+ "gym_incomplete_cleanup,gym_job_scan,gym_link_read,gym_member_read,gym_notification_prune,gym_notify,"
+						+ "gym_order_read,gym_past_pass,gym_phone_change,gym_result_prune,gym_result_read,gym_signup,gym_withdrawal");
 		}
 	}
 

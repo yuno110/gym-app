@@ -328,12 +328,54 @@
 
 **잠금과 RLS.** 회원 홀딩은 회원 01 → 센터 05 → 14 순, 관리자 변경은 센터 05 → 14 순이다(05 2장). 16·17은 센터 잠금 아래에서 FOR UPDATE 없이 다시 읽는다. `SELECT … FOR UPDATE`는 UPDATE 정책의 USING도 적용해 이미 닫힌 행을 숨기므로, 잠금 읽기를 쓰면 STATE_CHANGED 대신 "없음"이 되기 때문이다.
 
-**작업자 결정.** 46·47의 진행 중 홀딩 정리는 05 7장 3·4대로 effective_end ≥ D인 미취소·미종료 건(오늘 끝나는 건 포함)을 D까지 조기 종료한다(V10 검증 지적 B1로 처음의 "effective_end > D만"을 고쳤다. 그래서 정리된 홀딩의 49·21은 STATE_CHANGED이고, 47로 오늘까지 줄인 뒤 49가 500이 되던 경로가 없다). 49는 대상 홀딩의 권이 회수권이면 잠금 뒤 STATE_CHANGED로 막는다. 47의 같은 날짜 요청은 change_end(전후 같음)만 남기고 효과가 없으므로 pass_changed를 보내지 않는다(사용자 결정 A(2026-12-21), 05 7장·07 47 행·7절에 적음). 50의 미노출 회차는 ACCESS_DENIED다. 해제·탈퇴 회원의 권도 관리자 46~49는 처리하고 알림만 만들지 않는다.
+**홀딩 정리와 사용자 결정 A(2026-12-21).** 46·47의 진행 중 홀딩 정리는 05 7장 3·4대로 effective_end ≥ D인 미취소·미종료 건(오늘 끝나는 건 포함)을 D까지 조기 종료한다(V10 검증 지적 B1로 처음의 "effective_end > D만"을 고쳤다. 그래서 정리된 홀딩의 49·21은 STATE_CHANGED이고, 47로 오늘까지 줄인 뒤 49가 500이 되던 경로가 없다). 49는 대상 홀딩의 권이 회수권이면 잠금 뒤 STATE_CHANGED로 막는다. 사용자 결정 A(2026-12-21)에 따라 47의 같은 종료일 요청은 성공하고 change_end(전후 같음)만 기록하며 pass_changed는 보내지 않는다(05 7장·07 47 행·7절). 50의 미노출 회차는 ACCESS_DENIED다. 해제·탈퇴 회원의 권도 관리자 46~49는 처리하고 알림만 만들지 않는다.
 
-**후속 과제(이월).** X8에서 22·24(book_class·join_waitlist)에 같은 센터의 숨긴 회차 L을 넣으면 UNKNOWN, 없는 L이면 ACCESS_DENIED라 숨긴 회차의 존재가 구별된다(V10 검증 경미 지적 M1, V9부터 있던 것. 원인은 V5 classes_actor_check_select 정책에 is_visible 조건 없음). 06:320 원칙대로 결과가 없는 숨긴 L은 ACCESS_DENIED로 돌리고 결과가 있는 키는 DONE을 유지하도록 다음 V 파일에서 고친다.
+**이월 해결(V11).** X8의 22·24는 현재 권한으로 볼 수 없는 회차와 없는 회차를 모두 ACCESS_DENIED로 처리한다. 과거 성공 키도 같다. 노출 회차의 DONE·UNKNOWN과 23·25 등 다른 동작은 유지한다.
 
-**이번에 만들지 않은 것.** 53 set_attendance, 24 발송 대기·22 설정, 알림 조회 28~30, pass_changed 확정 문구, @Scheduled 작업. 11 preview_disconnect의 refundUses는 46이 시작 전 확정을 모두 정리해 회수권 건이 cancel 범위에 남지 않으므로 바꾸지 않았다.
+**V10에서 만들지 않은 것.** 53 set_attendance, 24 발송 대기·22 설정, 알림 조회 28~30, pass_changed 확정 문구, @Scheduled 작업. 11 preview_disconnect의 refundUses는 46이 시작 전 확정을 모두 정리해 회수권 건이 cancel 범위에 남지 않으므로 바꾸지 않았다.
+
+## V11 `V11__hide_unavailable_class_results.sql` (X8 22·24 회차 노출 검사, 2026-12-21)
+
+| 객체·문장 | 옛 위치 | 새 위치(V11 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정·SET·CREATE 임시 부여와 회수 | F0 32-37, 441-442 | 1-18, 173-180 | 고침 | 배포와 소유자 전환은 이관 안에서만 |
+| 13 is_visible SELECT, `private.visible_class_center` | 없음 | 19-30 | 새로 만듦 | `gym_actor_check` 소유. 현재 active 센터의 노출 회차만 C를 주며 `gym_result_read`만 실행 |
+| `private.get_command_result` | V10 1507-1639 | 32-171 | 고침 | 22·24는 해시·결과 조회 전 존재와 노출을 같이 확인한다. 나머지 동작과 요청 키 판정 유지 |
+
+## V12 `V12__scheduled_center_jobs.sql` (S2 센터 작업, 2026-12-21)
+
+| 객체·문장 | 옛 위치 | 새 위치(V12 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정, `gym_job_scan`, SET·CREATE·기본 권한 | F0 32-37, 441-442 | 1-37, 360-368 | 고침 | 선별 전용 NOLOGIN 역할과 기존 접수·실행·조합·알림 소유자 사용 |
+| `private.require_job_context`·`private.shedlock` | 없음 | 39-72 | 새로 만듦 | 사용자 문맥·인계 거절, 고정 7개 작업의 JDBC 잠금 표와 FORCE RLS. 공통 로그인 권한은 [README](../README.md) 참조 |
+| 선별·알림 열 권한과 정책, 26 접수 정책 | 없음 | 74-109 | 새로 만듦 | 후보만 선별. system 3개 동작·빈 인자, 현재 거래의 26에 맞는 17 표식 변경과 21 생성 |
+| `private.due_centers` | 없음 | 111-133 | 새로 만듦 | 발견 시각과 작업별로 C만 반환 |
+| `core.remind_classes`·`core.remind_passes` | 없음 | 135-173, 174-212 | 새로 만듦 | `gym_notify` 소유. 17 표식과 21을 함께 기록하고 실제 저장 시각도 검사. 권·종료일당 한 번 |
+| `private.run_command` 두 형식 | V10 1352-1438 | 214-324 | 고침 | Q와 system 여부 대조 후 센터 잠금. V5 1280-1303 `core.expire_waits` 재사용 또는 두 예고 실행. 사용자 경로·반환값 유지 |
+| `private.accept_system`·`private.call_system_command` | 없음 | 326-343, 345-358 | 새로 만듦 | 동작·시각·센터 검증, 26 한 거래 인계와 소비. 사용자 요청 결과 25 없음 |
+
+## V13 `V13__scheduled_pruning_and_incomplete_accounts.sql` (S3 보관 정리·S5 미완료 가입, 2026-12-21)
+
+| 객체·문장 | 옛 위치 | 새 위치(V13 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정, 역할·SET·CREATE·기본 권한 | F0 32-37, 441-442 | 1-43, 329-337 | 고침 | 알림·결과·인증·미완료 소유자 분리, 공통 작업 문맥 검사 |
+| 25 원 세션 사본·이관·인덱스와 정책 | 없음 | 45-71 | 새로 만듦 | 기기 등록 결과에 원 S 사본. 이전 결과는 23과 대조해 복사하고 임시 정책 제거 |
+| 정리 열 권한과 RLS | 없음 | 73-138 | 새로 만듦 | 21·25 생성 30일, 32·33 만료, 34·35 발송·실패 7일, 미완료 31의 1시간 초과와 완료·관리자 제외 |
+| `private.register_device` | V4 1837-1913 | 140-220 | 고침 | 새 결과에 검증한 원 S 기록. 기존 해시·교체 순서 유지 |
+| `private.prune_notifications` | 없음 | 222-239 | 새로 만듦 | 기한 지난 21만 삭제하고 17 표식 유지 |
+| `private.prune_command_results` | `20261217192503_journey7_command_recovery.sql` 1163-1187, `20261218043931_journey7_recovery_guards.sql` 197-225 | 241-264 | 고침 | 요청 키 잠금 경합은 보류. 기기 등록은 원 S 소멸, 불명은 회원의 모든 세션 소멸 후 정리 |
+| `private.prune_auth` | 없음 | 266-294 | 새로 만듦 | 32 삭제 시 23 등 연쇄 삭제. 탈퇴 회원의 번호 평문도 같은 기한 적용 |
+| `private.incomplete_accounts`·`private.cleanup_incomplete` | 없음 | 296-327 | 새로 만듦 | 후보 U별 계정 잠금 후 마지막 발송·로그인, 계정 종류, 회원·관리자 매핑 재검사 |
+
+## V14 `V14__member_pass_period.sql` (회원 수강권 표시와 사용 시점, 2026-12-21)
+
+| 객체·문장 | 옛 위치 | 새 위치(V14 줄) | 상태 | 차이 |
+|---|---|---|---|---|
+| 실행 계정·SET·CREATE 임시 부여와 회수 | F0 32-37, 441-442 | 1-19, 262-269 | 고침 | 기존 함수 소유자와 실행권 유지 |
+| `core.check_booking` | V10 712-800 | 21-115 | 고침 | 22·24·50과 승격은 시작일 도래와 수업일 범위를 함께 검사. 지난 수업 대리 예외 유지 |
+| `private.class_card` | V5 1717-1806 | 117-207 | 고침 | 13·14에서 시작 전과 0회는 보이되 선택 불가. 소진 후 경과일 제한 제거 |
+| `private.list_passes` | V5 1905-1955 | 209-260 | 고침 | 미회수권은 시작 전부터 종료일까지 표시. 종료 다음 날부터 숨기며 이력·홀딩 관리는 유지 |
 
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44)·`refresh_exhausted_passes`·시스템 실행 통로, 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V10 이후로 옮기고 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외)와 `20261217072838_journey2_member_row_policies.sql`, J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `is_registered`·`update_profile_from_session`·`account_deletions`·`app_versions`는 아직 옮기지 않았다. 다음 단계에서 V14 이후로 옮기고 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

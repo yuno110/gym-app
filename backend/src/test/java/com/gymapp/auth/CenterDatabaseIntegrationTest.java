@@ -38,9 +38,10 @@ class CenterDatabaseIntegrationTest extends CenterIntegrationTestSupport {
 				.isEqualTo("0");
 			assertThat(query(c, "select count(*) from information_schema.role_table_grants where grantee = 'PUBLIC' "
 					+ "and table_schema in ('app', 'private', 'core')")).isEqualTo("0");
-			// 정책은 모두 역할을 지정했다(PUBLIC·gym_app 정책 없음)
+			// PUBLIC 정책 없음. gym_app 정책은 private.shedlock에만 허용.
 			assertThat(query(c, "select count(*) from pg_policies where schemaname in ('app', 'private') "
-					+ "and (roles @> array['public']::name[] or roles @> array['gym_app']::name[])")).isEqualTo("0");
+					+ "and (roles @> array['public']::name[] or (roles @> array['gym_app']::name[] "
+					+ "and (schemaname, tablename) <> ('private','shedlock')))")).isEqualTo("0");
 		}
 	}
 

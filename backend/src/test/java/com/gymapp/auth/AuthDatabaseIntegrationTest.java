@@ -140,14 +140,15 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'"""))
 				.isEqualTo("accounts:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
 						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
-						+ "password_failures:gym_deploy:truetrue,pending_commands:gym_deploy:truetrue"); // 26 은 V4
+						+ "password_failures:gym_deploy:truetrue,pending_commands:gym_deploy:truetrue,"
+						+ "shedlock:gym_deploy:truetrue");
 
-			// 정책은 함수 소유자 대상만(V2 gym_auth, V3 가입·번호 변경·탈퇴·기기 소유자의 31·32 판정 열, V4 의 주체 검사·
-			// 관리 권한 부여 소유자의 31·32 판정 열과 26 접수·실행·알림 소유자). gym_app 대상 정책은 없다.
+			// 잠금 표를 제외한 private 정책은 함수 소유자만 대상으로 한다.
 			assertThat(queryString(c, """
-					select string_agg(distinct array_to_string(roles, ','), ';') from pg_policies where schemaname = 'private'"""))
-				.isEqualTo("gym_actor_check;gym_admin_grant;gym_auth;gym_command_accept;gym_command_exec;gym_device_write;"
-						+ "gym_notify;gym_phone_change;gym_signup;gym_withdrawal");
+					select string_agg(distinct array_to_string(roles, ','), ';') from pg_policies
+					where schemaname = 'private' and tablename <> 'shedlock'"""))
+				.isEqualTo("gym_actor_check;gym_admin_grant;gym_auth;gym_auth_prune;gym_command_accept;gym_command_exec;gym_device_write;"
+						+ "gym_incomplete_cleanup;gym_notify;gym_phone_change;gym_result_prune;gym_signup;gym_withdrawal");
 
 			// 진입 함수 15개(V2 14개 + V3 auth_change_phone, auth_logout 은 두 인자로 교체): gym_auth 소유 definer,
 			// search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음
@@ -180,7 +181,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			// gym_app 의 표 권한은 인증 표 어디에도 없다
 			assertThat(queryString(c, """
 					select count(*) from information_schema.role_table_grants
-					where grantee = 'gym_app' and table_schema = 'private'""")).isEqualTo("0");
+					where grantee = 'gym_app' and table_schema = 'private' and table_name <> 'shedlock'""")).isEqualTo("0");
 			// 잠금 이름 공간 72003~72006 추가, 기존 값 유지. IP 키는 해시 앞 4바이트
 			assertThat(queryString(c, "select private.lock_namespace('otp_phone') || ',' || private.lock_namespace('login_phone')"
 					+ " || ',' || private.lock_namespace('login_ip') || ',' || private.lock_namespace('otp_ip')"

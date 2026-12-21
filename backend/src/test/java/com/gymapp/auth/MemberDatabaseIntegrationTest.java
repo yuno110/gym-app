@@ -124,9 +124,11 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			// gym_app 의 app 표 권한·정책·스키마 USAGE 없음
 			assertThat(queryString(c, """
 					select count(*) from information_schema.role_table_grants
-					where grantee = 'gym_app' and table_schema in ('app', 'private')""")).isEqualTo("0");
+					where grantee = 'gym_app' and table_schema in ('app', 'private')
+					and (table_schema, table_name) <> ('private','shedlock')""")).isEqualTo("0");
 			assertThat(queryString(c, """
-					select count(*) from pg_policies where 'gym_app' = any(roles) or 'public' = any(roles)""")).isEqualTo("0");
+					select count(*) from pg_policies where 'public' = any(roles) or ('gym_app' = any(roles)
+					and (schemaname, tablename) <> ('private','shedlock'))""")).isEqualTo("0");
 			assertThat(queryString(c, "select has_schema_privilege('gym_app', 'app', 'USAGE') || ',' "
 					+ "|| has_schema_privilege('gym_app', 'core', 'USAGE')")).isEqualTo("false,false");
 			// 23 의 두 FK 는 연쇄 삭제(회원 삭제·세션 삭제와 같은 거래에서 기기 행이 사라진다)

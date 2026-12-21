@@ -116,7 +116,7 @@
 
 관리자 변경의 X8은 현재 유효 A 범위만 본다. 48이 A1에서 성공한 뒤 응답이 끊기면 원 A를 확인한 직후에도 회수·재부여로 A2가 될 수 있다. 같은 U·C·R이라도 A2에서는 별도 키로 이중 조정된다. 서버가 재전송과 동시에 원 A 일치를 강제할 입력이 없으므로 UNKNOWN은 미실행의 증거가 아니다. 모든 관리자 변경에서 원 A를 따로 확인했어도 같은 R·새 R 모두 재전송하지 않는다. X8 재조회와 허용된 업무 조회(48은 X5의 잔여·이력), 운영 기록으로 원 처리 여부를 수동 확인한다. 확인 불가 시 미결로 둔다.
 
-X8의 현재 접근 범위(사용자 결정 2026-12-21, V9 구현): 06~08은 가입 완료 회원이면 되고 원 C가 필수다. 22~25는 원 호출처럼 C를 null로 보내고 L·B의 센터에 현재 등록이 있어야 한다. 관리자 동작은 그 C의 현재 유효 A여야 한다. 12만 예외로 본인 키의 결과가 있으면 현재 등록이 없어도 `{state:DONE,result:{}}`이고, 결과가 없고 등록도 없으면 ACCESS_DENIED다. 그래서 12 성공 뒤 응답이 끊기면 X8 한 번으로 완료를 확정한다. 12의 결과가 있지만 입력이 다르면(해시 불일치) 현재 등록이 없어도 REQUEST_CONFLICT다. V10부터 19~21은 22~25처럼 C를 null로 보내고 P·H의 센터에 현재 등록이 있어야 하며(결과 `{holdId}`), 46~52는 관리자 동작 규칙을 따른다(46~48 `{passId}`, 49 `{holdId}`, 50~52 `{bookingId}`). 22~25·19~21에서 다른 회원의 B·P·H와 없는 대상은 모두 ACCESS_DENIED다. 참조는 이 범위 안에서만 나간다. 03·34와 모르는 동작은 INVALID_INPUT, 접근 토큰 대상(회원 앱·관리자 웹)과 동작의 주체 종류가 다르면 ACCESS_DENIED다. input 키는 camelCase이고 경로에 있던 키(예: bookingId, joinRequestId, centerMemberId)도 input에 넣는다. 결과 data는 원 호출의 성공 data(예: 22 `{bookingId}`, 10·12 `{}`, 32 `{deviceId}`)다.
+X8의 현재 접근 범위(사용자 결정 2026-12-21, V9 구현): 06~08은 가입 완료 회원이면 되고 원 C가 필수다. 22~25는 원 호출처럼 C를 null로 보내고 L·B의 센터에 현재 등록이 있어야 한다. V11부터 22·24의 미노출 L은 과거 성공이 있어도 없는 L과 동일하게 ACCESS_DENIED다. 관리자 동작은 그 C의 현재 유효 A여야 한다. 12만 예외로 본인 키의 결과가 있으면 현재 등록이 없어도 `{state:DONE,result:{}}`이고, 결과가 없고 등록도 없으면 ACCESS_DENIED다. 그래서 12 성공 뒤 응답이 끊기면 X8 한 번으로 완료를 확정한다. 12의 결과가 있지만 입력이 다르면(해시 불일치) 현재 등록이 없어도 REQUEST_CONFLICT다. V10부터 19~21은 22~25처럼 C를 null로 보내고 P·H의 센터에 현재 등록이 있어야 하며(결과 `{holdId}`), 46~52는 관리자 동작 규칙을 따른다(46~48 `{passId}`, 49 `{holdId}`, 50~52 `{bookingId}`). 22~25·19~21에서 다른 회원의 B·P·H와 없는 대상은 모두 ACCESS_DENIED다. 참조는 이 범위 안에서만 나간다. 03·34와 모르는 동작은 INVALID_INPUT, 접근 토큰 대상(회원 앱·관리자 웹)과 동작의 주체 종류가 다르면 ACCESS_DENIED다. input 키는 camelCase이고 경로에 있던 키(예: bookingId, joinRequestId, centerMemberId)도 input에 넣는다. 결과 data는 원 호출의 성공 data(예: 22 `{bookingId}`, 10·12 `{}`, 32 `{deviceId}`)다.
 
 ### 공통 오류와 화면 처리
 
@@ -230,7 +230,7 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 | Hold | `H,startsOn:d,requestedEnd:d,effectiveEnd:d,status:scheduled/ongoing/ended/ended_early/cancelled`. 취소·조기 종료 여부 우선, 나머지는 적용 기간 기준. ended_early도 effectiveEnd 당일까지 제한 |
 | PassBase | `P,name:s,kind:count/unlimited,startsOn:d,endsOn:d,totalUses:i?,remainingUses:i?,cancelLimit:i?,cancelsLeft:i?,holdDaysLimit:i,holdDaysLeft:i,holdCountLimit:i,holdsLeft:i,classTypeIds:u[],holds:Hold[]`. 홀딩 시작·H순. 무제한권 전체·잔여 null, 취소 무제한 한도·잔여 null |
 | Entry | `kind:debit/refund/adjust,createdAt:z,delta:i,lesson:{title:s,startsAt:z,endsAt:z}?`. 조정은 수업 없이 ‘센터 조정’, 미노출은 수업 null. 관리자 설명·타인 정보 제외 |
-| Pass | `PassBase,status:expired/on_hold/upcoming/exhausted/active,history:Entry[]`. 상태는 열거 순 첫 일치 |
+| Pass | `PassBase,status:on_hold/upcoming/exhausted/active,history:Entry[]`. 상태는 열거 순 첫 일치 |
 | Schedule | `Slot,attendance:present/absent?,period:upcoming/past`. 서버가 16의 t < startsAt이면 upcoming, 시작 정각부터 past로 판정 |
 
 | ID와 함수 | 경로·입력 | 반환·검사 → 다음 |
@@ -251,20 +251,20 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 
 **카드 판정**은 [02 4.4절](../foundation/02-requirements.md)의 첫 일치다. action은 순서대로 cancelled(폐강), 시작한 본인 확정의 present/absent/unchecked, finished(끝난 미예약), confirmed, waiting, not_open, booking_closed, conflict, waitlist_closed(만석이며 대기 불가), need_pass, join_waitlist, book이다. 카드 상세는 항상 열 수 있다. 충돌 제목은 시작·L순이다. 마감 waiting은 인원·순위·충돌에서 제외한다. 순위는 앞선 유효 대기 수+1이다. 타인의 원순번·B·M은 내려주지 않는다.
 
-예약·대기 중에는 choices를 비우고 상세에서 사용 권을 보여준다. 그 외에는 미만료 표시 권을 시작 전까지 포함해 endsOn·P순으로 주고 첫 적격을 선택한다. PASS_ON_HOLD이면 blockedHold에 수업일을 포함하는 미취소 홀딩의 실제 양끝 날짜를 담고 나머지는 null이다. 불가한 권은 선택을 막고 기간·홀딩 구간·잔여 중 해당 부분을 빨간색으로 표시하며 사유를 함께 적는다. PASS_TYPE_MISMATCH는 Choice의 reasons로 판정하고 “이 수업에 쓸 수 없는 수강권이에요” 문구 자체를 빨간색으로 표시한다. 22의 앱 성공에는 B 외에 최신 조회로 확인한 `status:confirmed,remainingUses:i?,cancelsLeft:i?` 세 키를 함께 보충할 수 있다. 세 키는 선택 키이며 재조회 실패·상태 변경 때 B만 유지한다.
+예약·대기 중에는 choices를 비우고 상세에서 사용 권을 보여준다. 그 외에는 미만료 표시 권을 시작 전까지 포함해 endsOn·P순으로 주고 첫 적격을 선택한다. 시작 전에는 수업일이 사용기간 안이어도 PASS_OUT_OF_PERIOD로 선택을 막는다. PASS_ON_HOLD이면 blockedHold에 수업일을 포함하는 미취소 홀딩의 실제 양끝 날짜를 담고 나머지는 null이다. 불가한 권은 선택을 막고 기간·홀딩 구간·잔여 중 해당 부분을 빨간색으로 표시하며 사유를 함께 적는다. PASS_TYPE_MISMATCH는 Choice의 reasons로 판정하고 “이 수업에 쓸 수 없는 수강권이에요” 문구 자체를 빨간색으로 표시한다. 22의 앱 성공에는 B 외에 최신 조회로 확인한 `status:confirmed,remainingUses:i?,cancelsLeft:i?` 세 키를 함께 보충할 수 있다. 세 키는 선택 키이며 재조회 실패·상태 변경 때 B만 유지한다.
 
 - 14는 본인 확정·유효 대기에 choices=[]와 usedPassName을 준다. 미회수권은 selectedPassId에 실제 P를 준다. 본인 확정에서 17의 passes에 표시되는 권은 같은 C·P로 종류·잔여·취소 한도와 잔여를 보충해 취소 마감과 함께 표시한다. 무제한 취소는 ‘제한 없음’이다. 17에서 숨겨져도 14의 본인 일정과 허용된 사용권 이름은 읽을 수 있다. 지난 확정도 동일하며 지난 회수권의 권 정보는 이름만 허용한다(selectedPassId=null, 17·18 보충 금지). 없는 수치를 추정하지 않는다.
 - waitingPass는 본인 유효 대기의 미회수 사용 권에만 같은 조회 시점의 값을 담고 그 외에는 null이다. 17에서 숨겨져도 14만으로 사용 권 이름·현재 잔여·승격 후 예상 잔여·취소 잔여와 취소 마감을 표시한다. 횟수제는 remainingUses가 양수면 afterBooking은 1을 뺀 값(0 포함), 잔여 0이면 현재 0회와 예상 ‘해당 없음’(null)을 표시한다. 무제한권은 둘 다 null로 ‘무제한’이다. 취소 한도와 잔여가 모두 null이면 ‘제한 없음’, 숫자 0은 ‘0회’다. 예상값은 승격을 보장하지 않으며 취소 잔여는 25에 쓰지 않는다.
 - 제출 직전 14를 갱신하고 B·상태·선택 P 변경 시 다시 확인받는다. 25는 같은 본인 B가 여전히 유효 대기이면 17과 결합 없이 제출한다. 승격되면 14·16을 갱신하고 자동으로 23을 호출하지 않는다. 신규 22·24는 Choice의 afterBooking·cancelsLeft를 보여주며 대기는 즉시 차감하지 않는다. 23의 복구·한도 안내는 표시 권과 대조한다. 신규 선택이나 취소 가능한 확정에서 필요한 권 누락, 공통 값 또는 cancelBlock과 취소 잔여 불일치 시 제출을 멈추고 14·17을 다시 읽는다. 지난 확정의 읽기와 마감 사유 표시는 이 대조를 기다리지 않는다.
 - 신규 22·24에서 선택 권의 cancelsLeft=0 또는 cancelClosed=true면 “이 예약은 앱에서 취소할 수 없어요”를 표시한다. 이 경고가 25를 막지는 않는다. 확정은 cancelBlock으로 23을 비활성화하고 이유를 표시한다. bookingClosed이면 canRebook=false다. 폰 시각으로 마감을 계산하지 않으며 최종 판정은 서버 판정 시각 t로 다시 한다.
 
-**예약 검사**는 22·24·50과 자동 승격에 공통이다. active·소유·센터·노출·미폐강을 확인하고 같은 M·L 중복은 상태, 같은 M의 확정·유효 대기와 `기존 시작 < 새 종료 && 새 시작 < 기존 종료`이면 TIME_CONFLICT다. 변경하는 자기 대기는 제외한다. 타 센터·끝점 접촉은 허용한다. 회수·종류·수업일 기간·홀딩·잔여를 검사해 권 오류를 준다. 회원 신규는 opensAt 전 NOT_OPEN, bookingClosesAt 이상 BOOKING_CLOSED다. 확정 수 ≥ 정원이면 만석이다. 대기는 만석이고 취소 마감 전이며 대기 정원이 남아야 한다.
+**예약 검사**는 22·24·50과 자동 승격에 공통이다. active·소유·센터·노출·미폐강을 확인하고 같은 M·L 중복은 상태, 같은 M의 확정·유효 대기와 `기존 시작 < 새 종료 && 새 시작 < 기존 종료`이면 TIME_CONFLICT다. 변경하는 자기 대기는 제외한다. 타 센터·끝점 접촉은 허용한다. 회수·종류·수업일 기간·홀딩·잔여를 검사해 권 오류를 준다. 오늘이 시작일 전이면 PASS_OUT_OF_PERIOD다. 기존 대기는 승격 시 이 조건을 검사해 부적격이면 expired/ineligible로 종료한다. 확정 건은 소급 취소하지 않는다. 회원 신규는 opensAt 전 NOT_OPEN, bookingClosesAt 이상 BOOKING_CLOSED다. 확정 수 ≥ 정원이면 만석이다. 대기는 만석이고 취소 마감 전이며 대기 정원이 남아야 한다.
 
 24는 차감·알림 없이 순번을 부여한다. 25는 복구·알림이 없다. 23은 취소 마감 미만이며 취소 잔여가 null 또는 양수여야 한다. 확인창에서 횟수제 1회 복구, 유한 취소 한도 1회 소비, 예약 마감 뒤 재예약 불가를 안내한다. 대기 시 자동 확정과 차감을 안내한다. 취소 후 재신청은 새 B다. 다른 취소 원인은 한도를 쓰지 않는다.
 
 **승격**은 빈자리 발생 거래 안에서만 한다. 일괄 정리는 대상 대기 전체 종료 → 확정 취소·원권 복구 → 시작·L순 승격이다. 별개 요청은 먼저 센터 잠금을 얻은 순이다. 취소 마감 전이면 예약 마감 뒤에도 가능하다. 폐강·만석이면 멈춘다. 대기 순서대로 자격을 다시 검사해 탈락자는 expired와 wait_ended, 적격자는 같은 B의 confirmed와 차감·promoted를 남긴다. 검사 장애는 거래 전체를 되돌린다.
 
-**권과 홀딩**은 [05 7절](05-database-functions.md#pass)을 따른다. 횟수제만 확정 시 1회 차감한다. 잔여 0이고 미래 확정이 없을 때 0이 된 날과 마지막 유효 확정 시작일 중 늦은 날부터 소진이다. 복구하면 재계산한다. 만료는 종료 다음 날부터, 소진은 소진일부터 30일 경과 시 17의 passes에서 카드를 숨긴다. 기존 확정·대기 상태는 그대로다.
+**권과 홀딩**은 [05 7절](05-database-functions.md#pass)을 따른다. 횟수제만 확정 시 1회 차감한다. 잔여 0이고 미래 확정이 없을 때 0이 된 날과 마지막 유효 확정 시작일 중 늦은 날부터 소진이다. 복구하면 재계산한다. 17의 passes는 시작 전부터 종료일 당일까지 소진 후 경과일과 무관하게 표시한다. 종료일 다음 날부터는 잔여가 있어도 숨긴다. 기존 확정·대기 상태는 그대로다.
 
 17의 manageableHolds는 카드 노출과 독립적으로 해당 C의 등록 회원 본인 미회수 P에 남은 예정·진행 홀딩만 반환한다. 취소·종료·조기 종료는 제외한다. 새 기기도 수강권 탭의 홀딩 관리에서 이 목록으로 예정이면 20(H), 진행 중이면 21(H)에 진입한다. 카드와 중복된 H는 한 번만 표시한다. 숨긴 카드의 이름·잔여·이력은 보충하지 않고 관리 목록으로 카드나 예약 선택지를 복원하지 않는다. DB 14·16과 조회 D로 판정한다.
 
@@ -378,9 +378,9 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 | O2 센터 담당 | provision_center(Center,Settings) → C, edit_center(Center) → C. 공백 이름 거절, 생성 때 설정 동시 저장 → 05 |
 | O3 권한 담당 | grant_admin(C,U,id:u) → A, revoke_admin(C,A) → A. 관리자 계정 종류·계정·중복 유효 권한 검사. 재부여 새 A → X3 |
 | O4 배포 담당 | release_version(X1의 반환 필드) → platform:Platform. 0 ≤ 최소 ≤ 최신, 최신 역행 금지 → X1 |
-| S2 센터 작업(@Scheduled + ShedLock) | expire_waits(C), remind_classes(C), remind_passes(C), refresh_exhausted_passes(C) → 처리 수 i. 시스템 진입점이 C별 한 거래로 실행한다. 각각 마감 대기 종료, 수업·권 알림, 소진 재계산. 재실행 신규 효과 없으면 0건 |
-| S3 정리 작업 | prune_notifications(), prune_devices(), prune_command_results(), prune_auth() → 삭제 수 i. 실행 통로 밖에서 30일 경과·만료·S 소멸 재확인, 종속 발송 삭제 |
-| S5 미완료 정리 작업 | cleanup_incomplete(cutoff:z) → 정리 수 i. member 계정만, 관리자·완료 제외. U 잠금 아래 재검사 후 같은 거래에서 계정과 세션을 지운다 |
+| S2 센터 작업(@Scheduled + ShedLock) | due_centers(t,operation) → C 목록. call_system_command(t,operation,C) → 처리 수 i. 매분 expire_waits, 30초마다 remind_classes, 한국시간 10·13·16·19시 remind_passes. 센터별 한 거래로 마감 대기를 종료하거나 21과 해당 표식을 기록한다. 재실행 신규 효과가 없으면 0건 |
+| S3 정리 작업 | 매시간 prune_notifications(t), prune_auth(t,보관 초), prune_command_results(t) → 삭제 수 i. 21·25 생성 30일 경과(기기 등록은 원 세션 종료도 필요), 32·33 만료와 34·35 발송·실패 7일 경과 재검사. 23은 32 삭제 때 연쇄 삭제 |
+| S5 미완료 정리 작업 | 10분마다 incomplete_accounts(cutoff:z)로 U를 선별하고 cleanup_incomplete(U,cutoff:z) → 정리 수 i. member 계정만, 관리자·완료 제외. U 잠금 아래 재검사 후 같은 거래에서 계정과 세션을 지운다 |
 | S6 발송 작업자 | claim_push(outboxId:u,leaseSeconds:i) → 0건 또는 attempt:i,leaseUntil:z. 도래 pending·점유 만료 sending만 양수 기간 점유, 시도 증가와 승인 번호 초기화 → S7 |
 | S7 준비 전용 | prepare_push(outboxId:u,attempt:i) → 0건/skipped 또는 token:s,F,V,S,registeredAt:z,leaseUntil:z,pushBefore:z?,reference:s. 6절의 N 귀속·전체 및 종류별 ON 등 발송 조건을 다시 검사하고 현 시도·미만료·승인 번호 NULL인 sending에서만 수신 거절을 skipped로 바꾼다. 허용은 같은 조건으로 승인 번호를 현 시도로 원자적으로 갱신한 한 건만 반환한다. 중복은 무변경 0건. 커밋 후 기한 내 업체 한 번 호출 → S8 |
 | S8 결과 전용 | finish_push(outboxId:u,attempt:i,result:s,errorCode:s?,V,S,registeredAt:z) → 반영 수 i. 현재 점유·시도·승인 번호·기한 불일치 0건. sent, 재시도 pending, 최종 failed. 무효 토큰은 같은 등록만 삭제. S7 확정 롤백은 유효한 같은 점유로 재시도한다. S7 승인 응답 유실은 발송·같은 점유 재준비 없이 만료 후 S6부터, 업체 응답 유실은 S8에서 재시도 pending으로 처리한다. 외부 전달은 중복될 수 있다. 재시도 간격 30초 → 2분 → 10분 → 1시간 → 6시간, 점유 60초는 기존 결정대로 |
@@ -390,7 +390,7 @@ S1(예약 실행기), S4(탈퇴 Edge), S10(종료 Edge), S11(Spring 전용 진�
 
 **서버 비밀**. 접근 토큰 서명 키, 갱신 토큰·인증번호 해시 비밀, SMS·푸시 업체 키, DB 자격은 Spring의 서버 비밀로만 두고 앱·웹·로그에 남기지 않는다([06 6절](06-security.md#spring)). 전환 전의 탈퇴 복구 서명(`X-Recovery-Proof`, Vault 개인 키), Functions 기본 비밀 격리, Auth 관리 삭제 자격 분리는 해당 경로가 없어져 폐기했다.
 
-S2의 시작 전 알림은 미폐강·확정·등록 상태에서 확정과 최근 승인 모두 remindAt 이하, remindAt ≤ t < 시작이고 삽입 직전 실제 시각도 시작 미만일 때만 만든다. 예약별 표식을 알림과 함께 기록해 이력 삭제 후에도 반복하지 않는다. 만료 알림은 등록·미회수(소진 포함)이며 D와 삽입 직전 실제 한국 날짜가 모두 종료 5일 전이어야 한다. 같은 P·종료일은 한 번이다. S5 미완료 경계는 인증번호 유효시간과 가입 허용시간 합보다 긴 유예를 적용한다. 마지막 발송·로그인 중 늦은 활동을 재검사하고 둘 다 없으면 보류한다. U 잠금 아래 member 계정 여부, 가입 부재·관리자 계정과 매핑 부재·활동 시각을 재검사한다. 번호로 새 소유자를 찾지 않는다.
+S2의 시작 전 알림은 미폐강·확정·등록 상태에서 확정과 최근 승인 모두 remindAt 이하, remindAt ≤ t < 시작이고 삽입 직전과 실제 저장 시각도 시작 미만일 때만 만든다. 예약별 표식을 알림과 함께 기록해 이력 삭제 후에도 반복하지 않는다. 만료 알림은 등록·미회수(소진 포함)이며 D와 삽입 직전·저장 시 한국 날짜가 모두 종료 5일 전이어야 한다. 같은 P·종료일은 한 번이다. S5 미완료 경계는 마지막 활동부터 1시간 초과다. 마지막 발송·로그인 중 늦은 활동을 재검사하고 둘 다 없으면 보류한다. U 잠금 아래 member 계정 여부, 가입 부재·관리자 계정과 매핑 부재·활동 시각을 재검사한다. 번호로 새 소유자를 찾지 않는다.
 
 ### 내부 전용 색인
 
@@ -526,6 +526,6 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 ### 출시 전 확인
 
-보존 기간·동의 문구와 법률 검토, 웹 삭제 요청 방식, SMS 업체(결정 D8)·남용 방지 값, 실제 센터 설정은 운영 결정으로 남긴다. 기술 검증에는 인증번호 만료·재인증 허용시간과 미완료 정리 유예, 갱신 토큰 회전·재사용 감지, 관리자 쿠키의 CORS·CSRF, 키 관리, 응답 크기, 잠금 대기 초과 빈도와 장애 복구(N0~N16), S7 승인 경합·유실과 시작 경계의 기기 시계 오차·백그라운드 전달, W의 미래 시행 자동 전환과 W·DB 현행 일치가 포함된다. [06의 구현 후 검증 계획](06-security.md)과 함께 확인한다.
+보존 기간·동의 문구와 법률 검토, 웹 삭제 요청 방식, SMS 업체(결정 D8)·남용 방지 값, 실제 센터 설정은 운영 결정으로 남긴다. 기술 검증에는 인증번호 만료·재인증 허용시간과 미완료 정리의 1시간 경계, 갱신 토큰 회전·재사용 감지, 관리자 쿠키의 CORS·CSRF, 키 관리, 응답 크기, 잠금 대기 초과 빈도와 장애 복구(N0~N16), S7 승인 경합·유실과 시작 경계의 기기 시계 오차·백그라운드 전달, W의 미래 시행 자동 전환과 W·DB 현행 일치가 포함된다. [06의 구현 후 검증 계획](06-security.md)과 함께 확인한다.
 
 > 2026-12-20 Spring Boot 전환 결정과 동시성 단순화 결정 1~9에 맞춰 개정했다([결정 기록](spring-migration-decision.md)). 전환 전 원문은 `git show 51030d8:docs/backend/07-api-specification.md`로 볼 수 있다.

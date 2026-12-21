@@ -5,6 +5,9 @@ logging:
 
 # 시험 전용 비밀값(운영 금지)과 가짜 SMS. 여러 시험이 같은 DB 를 쓰므로 전체·IP 제한은 넉넉히 둔다(제한 시험은 따로 낮춘다).
 gym:
+  jobs:
+    # 통합 시험은 같은 DB를 공유한다. 예약 등록 시험에서만 스케줄러를 켠다.
+    enabled: false
   auth:
     jwt:
       secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQta2V5LWZvci1ndW0tYXV0aC10ZXN0cw==

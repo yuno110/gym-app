@@ -17,6 +17,10 @@ spring:
     default-schema: flyway
     schemas: flyway
     create-schemas: true
+  task:
+    scheduling:
+      pool:
+        size: 4
   jpa:
     open-in-view: false
     hibernate:
@@ -43,6 +47,10 @@ management:
 
 # 자체 인증(01 9장, 결정 D9·D10). 값은 이 단계에서 확정했다. 비밀값 두 개는 환경 변수로만 받는다(01 6장 비밀값).
 gym:
+  jobs:
+    enabled: true
+    auth-retention: 7d
+    incomplete-grace: 1h
   auth:
     jwt:
       # HS256 서명 키. Base64 로 32바이트 이상. 운영 값은 서버 비밀 저장소(D7)에 둔다.

@@ -29,6 +29,8 @@ dependencies {
 	// JWT 접근 토큰 서명·검증(Nimbus JOSE, Boot BOM 관리 버전). 리소스 서버 자동 설정은 쓰지 않고 직접 필터를 둔다.
 	implementation 'org.springframework.security:spring-security-oauth2-jose'
 	implementation 'org.flywaydb:flyway-database-postgresql'
+	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.13.0'
+	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.13.0'
 	runtimeOnly 'org.postgresql:postgresql'
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'

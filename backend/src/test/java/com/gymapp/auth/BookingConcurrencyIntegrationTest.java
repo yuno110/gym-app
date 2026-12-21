@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -228,8 +227,7 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 	/**
 	 * N5(d): 마감 정리 작업이 (a) 의 취소보다 먼저 센터 잠금을 얻는 순서. 작업이 T 뒤 시각으로 대기를 deadline 으로 닫은 채
 	 * 센터를 쥐고 있는 동안 T 직전에 진입한 취소가 줄을 서고, 작업이 커밋하면 취소는 진입 시각 t 로 허용(복구)되지만 승격할
-	 * 대기가 없어 자리는 빈다(경계 사례 ④). 독립 작업(call_system_command·@Scheduled)은 아직 없으므로 같은 정리 함수
-	 * core.expire_waits 를 실행 소유자 문맥(같은 거래의 system 26 행)에서 직접 부른다(V6 해제 시험과 같은 방식).
+	 * 대기가 없어 자리는 빈다(경계 사례 ④). V12의 공통 gym_app 로그인과 시스템 진입점을 쓴다.
 	 */
 	@Test
 	void n5dDeadlineJobThatWinsTheCenterLockLeavesTheSeatEmpty() throws Exception {
@@ -247,25 +245,15 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 		Instant jobAt = deadline.plusSeconds(1);
 
 		Pending cancel;
-		try (Connection job = deployConnection()) {
+		try (Connection job = appConnection()) {
 			job.setAutoCommit(false);
-			exec(job, "select 1 from app.centers where id = ? for no key update", gym.center());
-			exec(job, "insert into private.pending_commands (received_at, center_id, actor_kind, operation, request_id, "
-					+ "arguments) values (?, ?, 'system', 'expire_waits', gen_random_uuid(), '{}')", odt(jobAt), gym.center());
-			try (Statement s = job.createStatement()) {
-				s.execute("set local role gym_command_exec");
-			}
-			try (PreparedStatement ps = job.prepareStatement("select core.expire_waits(?, ?)")) {
-				ps.setObject(1, gym.center());
-				ps.setObject(2, odt(jobAt));
+			try (PreparedStatement ps = job.prepareStatement("select private.call_system_command(?, 'expire_waits', ?)")) {
+				ps.setObject(1, odt(jobAt));
+				ps.setObject(2, gym.center());
 				try (ResultSet rs = ps.executeQuery()) {
 					assertThat(rs.next()).isTrue();
 					assertThat(rs.getInt(1)).isEqualTo(1);
 				}
-			}
-			try (Statement s = job.createStatement()) {
-				s.execute("reset role");
-				s.execute("delete from private.pending_commands");
 			}
 			// 작업이 센터를 쥔 동안 T 직전 진입한 취소가 센터 잠금에서 줄을 선다
 			cancel = start(() -> cancelBooking(a.token(), ba, UUID.randomUUID()));
@@ -289,8 +277,8 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 
 	/**
 	 * N5(d) 의 실행 통로 경로: 작업 대신 T 뒤에 진입한 다른 회원의 22 가 먼저 센터를 잡아 센터 잠금 직후의 마감 대기 정리(05 2장 6)로
-	 * 대기를 닫는다. 시험 연결이 A 의 01 과 센터를 함께 붙잡아 T 직전 진입한 A 의 취소는 01 에서, 뒤에 진입한 X 의 예약은 센터에서
-	 * 기다리게 한 뒤 함께 놓는다. X 가 센터 줄의 앞이라 먼저 정리·예약하고, A 의 취소는 허용되지만 승격은 0, 자리는 빈다.
+	 * 대기를 닫는다. 별도 연결이 A 의 01 과 센터를 각각 붙잡아 T 직전 진입한 A 의 취소는 01 에서, 뒤에 진입한 X 의 예약은 센터에서
+	 * 기다리게 한 뒤 센터만 먼저 놓는다. X 가 정리·예약하고, A 의 취소는 허용되지만 승격은 0, 자리는 빈다.
 	 */
 	@Test
 	void n5dLaterRequestThatWinsTheCenterLockExpiresTheWaitFirst() throws Exception {
@@ -309,20 +297,22 @@ class BookingConcurrencyIntegrationTest extends BookingIntegrationTestSupport {
 		Instant entered = this.clock.base(); // T − 1초
 
 		Pending cancel;
-		Pending later;
-		try (Connection hold = deployConnection()) {
+		Reply laterReply;
+		try (Connection hold = deployConnection(); Connection center = deployConnection()) {
+			center.setAutoCommit(false);
 			hold.setAutoCommit(false);
 			exec(hold, "select 1 from app.members m join app.center_members cm on cm.member_id = m.id where cm.id = ? "
 					+ "for no key update of m", a.centerMemberId());
-			exec(hold, "select 1 from app.centers where id = ? for no key update", gym.center());
+			exec(center, "select 1 from app.centers where id = ? for no key update", gym.center());
 			cancel = start(() -> cancelBooking(a.token(), ba, UUID.randomUUID()));
 			awaitLockWaiters(1);
 			this.clock.advance(Duration.ofSeconds(2)); // T + 1초
-			later = start(() -> book(x.token(), otherLesson, passX, UUID.randomUUID()));
+			Pending later = start(() -> book(x.token(), otherLesson, passX, UUID.randomUUID()));
 			awaitLockWaiters(2);
+			center.commit();
+			laterReply = later.get();
 			hold.commit();
 		}
-		Reply laterReply = later.get();
 		Reply cancelReply = cancel.get();
 		assertThat(laterReply.status()).as(laterReply.body().toString()).isEqualTo(200);
 		assertThat(cancelReply.status()).as(cancelReply.body().toString()).isEqualTo(200);

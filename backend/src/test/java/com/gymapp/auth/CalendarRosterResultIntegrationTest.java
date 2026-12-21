@@ -430,6 +430,48 @@ class CalendarRosterResultIntegrationTest extends BookingIntegrationTestSupport 
 
 	// ---------------------------------------------------------------- X8 get_command_result
 
+	@Test
+	void bookResultHidesUnavailableClasses() throws Exception {
+		assertClassScope("book_class");
+	}
+
+	@Test
+	void waitResultHidesUnavailableClasses() throws Exception {
+		assertClassScope("join_waitlist");
+	}
+
+	private void assertClassScope(String operation) throws Exception {
+		Gym gym = newGym("결과노출");
+		Member m = registered(gym);
+		UUID pass = newPass(gym, m, 2, null);
+		UUID lesson = newClass(gym, Duration.ofDays(1), 1, 2);
+		UUID key = UUID.randomUUID();
+		Map<String, Object> input = Map.of("classId", lesson, "passId", pass);
+		assertUnknown(x8Ok(m.token(), operation, key, null, input));
+		Reply original;
+		if ("join_waitlist".equals(operation)) {
+			Member other = registered(gym);
+			bookOk(other, lesson, newPass(gym, other, 1, null));
+			original = joinWaitlist(m.token(), lesson, pass, key);
+		}
+		else {
+			original = book(m.token(), lesson, pass, key);
+		}
+		assertThat(original.status()).as(original.body().toString()).isEqualTo(200);
+		assertDone(x8Ok(m.token(), operation, key, null, input), "bookingId",
+				UUID.fromString(original.data().path("bookingId").asString()));
+		try (Connection c = deployConnection()) {
+			exec(c, "update app.classes set is_visible = false where id = ?", lesson);
+		}
+		for (UUID request : List.of(UUID.randomUUID(), key)) {
+			Reply hidden = x8(m.token(), operation, request, null, input);
+			Reply absent = x8(m.token(), operation, request, null, Map.of("classId", UUID.randomUUID(), "passId", pass));
+			assertFailure(hidden, 403, "ACCESS_DENIED");
+			assertFailure(absent, 403, "ACCESS_DENIED");
+			assertThat(hidden.body()).isEqualTo(absent.body());
+		}
+	}
+
 	/**
 	 * X8 회원 22~25: 성공은 DONE 과 원 B, 다른 P 는 REQUEST_CONFLICT, 결과 없는 R·최종 거절은 UNKNOWN, C 를 보내면
 	 * INVALID_INPUT. 해제 뒤에는 현재 등록이 없어 ACCESS_DENIED(사용자 결정 2026-12-21).
