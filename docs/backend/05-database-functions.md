@@ -232,7 +232,7 @@ core.close_bookings(booking_ids:uuid[],reason:s,suppress_member_id:uuid?) → �
 |---|---|
 | 관리자 issue_pass(M,name,kind,starts_on,ends_on,total_uses?,cancel_limit?,hold_days_limit,hold_count_limit,class_type_ids:uuid[]) → P | 소속 등록 M, 시작 ≤ 종료, 같은 C의 12 한 종류 이상, 한도 ≥ 0을 검사한다. count는 전체 필수, unlimited는 전체 NULL이다. 14에 issued_by=A, 각 잔여=한도, 제한 단위·횟수 NULL을 쓰고 15와 issue·소진 판정·pass_issued를 함께 만든다. 전체 0은 가능, 음수는 INVALID_INPUT이다. |
 | 관리자 adjust_uses(P,delta:i,note) → P | count·0 아닌 증감·공백 아닌 사유, 결과 잔여 ≥ 0을 확인한다. 전체와 잔여를 똑같이 조정하고 adjust와 소진 판정·pass_changed를 쓴다. 잔여 1에서 -2는 거절하고 기존 대기와 확정은 유지한다. 회수된 권은 PASS_REVOKED다(사용자 결정 2026-12-21, V10). |
-| 관리자 change_pass_end(P,ends_on) → P | 시작일 이상, 단축이면 D 이상을 요구한다. 연장은 홀딩 유지, 단축은 아래 자동 정리 후 입력일로 확정한다. change_end와 pass_changed를 쓴다. 오늘보다 앞선 단축은 INVALID_INPUT이다. 회수된 권은 PASS_REVOKED다(사용자 결정 2026-12-21, V10). 현재 종료일과 같은 날짜는 홀딩·예약을 정리하지 않고 change_end(전후 같음)만 남기며 효과가 없으므로 pass_changed를 보내지 않는다(작업자 결정, V10). |
+| 관리자 change_pass_end(P,ends_on) → P | 시작일 이상, 단축이면 D 이상을 요구한다. 연장은 홀딩 유지, 단축은 아래 자동 정리 후 입력일로 확정한다. change_end와 pass_changed를 쓴다. 오늘보다 앞선 단축은 INVALID_INPUT이다. 회수된 권은 PASS_REVOKED다(사용자 결정 2026-12-21, V10). 현재 종료일과 같은 날짜는 홀딩·예약을 정리하지 않고 change_end(전후 같음)만 남기며 효과가 없으므로 pass_changed를 보내지 않는다(사용자 결정 A(2026-12-21), V10). |
 | 관리자 revoke_pass(P) → P | 미회수 조건으로 revoked_at을 쓰고 홀딩과 모든 예정 건 정리 → revoke·pass_changed다. 이미 회수했다면 새 요청은 STATE_CHANGED다. |
 | 등록 create_hold(P,starts_on,requested_end) → H | 아래 검사 후 16(C,P,시작,신청 종료,effective_end=신청 종료) 생성 → hold 반영. 5일이면 5일 연장한다. |
 | 등록 cancel_hold(H) → H | 시작 전만 cancelled_at·ended_by=member와 hold_cancel을 쓴다. 시작 정각부터 STATE_CHANGED다. |
