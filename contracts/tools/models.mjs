@@ -57,10 +57,11 @@ const staffEvent = { occurredAt: instant, accountId: uuid,
   operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
     'deactivate_coach', 'reactivate_coach') };
 
-// Y9. private.activity_operations(V29)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
+// Y9. private.activity_operations(V31)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
 export const activityOperation = strings('create_center', 'edit_center', 'suspend_center', 'resume_center',
   'issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach', 'deactivate_coach', 'reactivate_coach',
   'approve_join', 'reject_join', 'admin_disconnect', 'create_class_type', 'create_class',
+  'update_class', 'change_capacity', 'cancel_class',
   'issue_pass', 'revoke_pass', 'change_pass_end', 'adjust_uses', 'admin_cancel_hold',
   'admin_book', 'admin_cancel_booking', 'admin_cancel_wait', 'set_attendance');
 const activity = { eventId: uuid, occurredAt: instant, operation: ref('ActivityOperation'),
@@ -118,6 +119,7 @@ export const models = {
     changed({ totalUses: integer, remainingUses: integer }, 'adjust_uses'),
     changed({ status: strings('confirmed', 'cancelled'), remainingUses: nullable(integer) }, 'admin_cancel_booking'),
     changed({ attendance: attended }, 'set_attendance'),
+    changed({ cancelledAt: nullable(instant), confirmedCount: integer, waitingCount: integer }, 'cancel_class'),
   ] },
   Empty: object({}),
   Registration: object({ registered: bool }),

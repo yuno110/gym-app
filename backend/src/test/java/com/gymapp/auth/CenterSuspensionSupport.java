@@ -101,6 +101,20 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 		return text("select status||':'||status_version from app.centers where id=?", c);
 	}
 
+	/** first가 잠금 줄에 선 것을 확인한 뒤 second를 세우고 놓아 준다. */
+	List<Reply> inOrder(UUID c, Call first, Call second) throws Exception {
+		try (Connection db = deployConnection()) {
+			db.setAutoCommit(false);
+			exec(db, "select id from app.centers where id=? for no key update", c);
+			Pending a = start(first);
+			awaitLockWaiters(1);
+			Pending b = start(second);
+			awaitLockWaiters(2);
+			db.commit();
+			return List.of(a.get(), b.get());
+		}
+	}
+
 	/** 직원 업무의 HTTP 요청. input은 X8에 그대로 보내는 원 입력(경로 ID 포함)이다. */
 	Reply business(Admin actor, UUID c, String op, Map<String, Object> input, UUID r) throws Exception {
 		Map<String, Object> body = new LinkedHashMap<>(input);
@@ -111,6 +125,9 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			case "admin_disconnect" -> "/members/" + body.remove("centerMemberId") + "/disconnect";
 			case "create_class_type" -> "/class-types";
 			case "create_class" -> "/classes";
+			case "update_class" -> "/classes/" + body.remove("classId");
+			case "change_capacity" -> "/classes/" + body.remove("classId") + "/capacity";
+			case "cancel_class" -> "/classes/" + body.remove("classId") + "/cancel";
 			case "issue_pass" -> "/passes";
 			case "revoke_pass" -> "/passes/" + body.remove("passId") + "/revoke";
 			case "change_pass_end" -> "/passes/" + body.remove("passId") + "/end-date";
@@ -127,8 +144,9 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			case "reactivate_coach" -> "/coaches/" + body.remove("accountId") + "/reactivate";
 			default -> throw new IllegalArgumentException(op);
 		};
-		boolean put = op.equals("change_pass_end") || op.equals("replace_coach_permissions") || op.equals("set_attendance");
-		return call(put ? "PUT" : "POST", path, actor.token(), body);
+		boolean put = op.equals("change_pass_end") || op.equals("replace_coach_permissions") || op.equals("set_attendance")
+				|| op.equals("change_capacity");
+		return call(put ? "PUT" : op.equals("update_class") ? "PATCH" : "POST", path, actor.token(), body);
 	}
 
 	Admin coach(UUID c, String... permissions) throws Exception {

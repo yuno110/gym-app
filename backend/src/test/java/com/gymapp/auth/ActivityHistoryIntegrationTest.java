@@ -154,7 +154,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				"previousSnapshotId", null, "confirmed", true);
 	}
 
-	/** 25개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
+	/** 28개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
 	private Admin everyOperation() throws Exception {
 		String name = "활동 이력 지점";
 		Map<String, Object> basic = map("name", "처음 이름", "address", "서울", "phone", "0212345678", "openingHours", "", "description", "");
@@ -248,6 +248,29 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				soonLabel, map("attendance", "present"), map("attendance", "absent"));
 		act(head, "set_attendance", map("bookingId", came, "attendance", "present"), "booking", soonLabel);
 
+		// 고치고 정원을 바꾼 뒤 폐강한다. 앱 관리자의 폐강은 확정 예약이 있을 때만 사유와 전후 값이 남는다.
+		for (Admin actor : List.of(app, head)) {
+			String title = actor == app ? "앱 폐강" : "센터 폐강";
+			String closing = title + " · " + LABEL.format(start.plusSeconds(7200));
+			UUID shut = act(actor, "create_class", input(lessonBody(kind, title, start.plusSeconds(7200), start.plusSeconds(9000), 1, 0,
+					true)), "class", closing);
+			act(actor, "update_class", map("classId", shut, "description", "바뀐 설명"), "class", closing);
+			act(actor, "change_capacity", map("classId", shut, "capacity", 2, "waitCapacity", 1), "class", closing);
+			act(actor, "admin_book", map("centerMemberId", m[1].centerMemberId(), "classId", shut, "passId", pass[1]), "booking", closing);
+			if (actor == app) {
+				act(actor, "cancel_class", map("classId", shut, "expectedConfirmedCount", 1, "expectedWaitingCount", 0, "reason", WHY),
+						"class", closing, map("cancelledAt", null, "confirmedCount", 1, "waitingCount", 0),
+						map("cancelledAt", UTC.format(clock.base().plusSeconds(1)), "confirmedCount", 0, "waitingCount", 0));
+			}
+			else {
+				act(actor, "cancel_class", map("classId", shut), "class", closing);
+			}
+		}
+		UUID vacant = act(head, "create_class", input(lessonBody(kind, "빈 수업", start.plusSeconds(7200), start.plusSeconds(9000), 1, 0,
+				true)), "class", "빈 수업 · " + LABEL.format(start.plusSeconds(7200)));
+		act(app, "cancel_class", map("classId", vacant, "expectedConfirmedCount", 0, "expectedWaitingCount", 0), "class",
+				"빈 수업 · " + LABEL.format(start.plusSeconds(7200)));
+
 		Instant revoked = clock.base().plusSeconds(1);
 		act(app, "revoke_pass", map("passId", p, "reason", WHY), "pass", "시험 수강권", map("revokedAt", null, "remainingUses", 11),
 				map("revokedAt", UTC.format(revoked), "remainingUses", 11));
@@ -292,12 +315,12 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		return Stream.concat(HISTORY.stream(), Arrays.stream(more)).toList();
 	}
 
-	// ---------------------------------------------------------------- 25개 동작과 노출
+	// ---------------------------------------------------------------- 28개 동작과 노출
 
 	@Test
 	void everyOperationAppearsOnceAndEachViewerGetsExactlyTheAllowedKeys() throws Exception {
 		Admin head = everyOperation();
-		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(25);
+		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(28);
 		String before = everything();
 		// 실패한 변경은 행을 남기지 않는다.
 		invalid(business(head, c, "create_class_type", map("name", " "), UUID.randomUUID()));
@@ -323,10 +346,11 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				bodies.add(reply.raw().body());
 			}
 		}
-		// U50 12개 동작은 모두 앱 관리자의 상세에서 확인했다. 재활성화는 권한을 바꾼 건과 그대로 둔 건을 둘 다 본다.
+		// U50 13개 동작은 모두 앱 관리자의 상세에서 확인했다. 재활성화는 권한을 바꾼 건과 그대로 둔 건을 둘 다 본다.
 		assertThat(log.stream().filter(e -> e.change() != null).map(e -> e.row().path("operation").asString()))
 			.containsExactlyInAnyOrder("reset_head", "replace_coach_permissions", "reset_coach", "deactivate_coach", "reactivate_coach",
-					"change_pass_end", "adjust_uses", "admin_cancel_booking", "set_attendance", "revoke_pass", "admin_disconnect", SUSPEND, RESUME);
+					"change_pass_end", "adjust_uses", "admin_cancel_booking", "set_attendance", "cancel_class", "revoke_pass", "admin_disconnect",
+					SUSPEND, RESUME);
 
 		// 이력 코치는 추가 권한에 따라 대상만 달라지고 상세에도 목록과 같은 키만 있다.
 		for (List<String> rights : List.of(HISTORY, plus("application_manage"), plus("schedule_read"),
@@ -365,7 +389,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 	void filtersAcceptExactlyTheOpenedOperations() throws Exception {
 		everyOperation();
 		String allowed = text("select string_agg(operation,',' order by operation) from private.activity_operations()");
-		assertThat(allowed.split(",")).hasSize(25);
+		assertThat(allowed.split(",")).hasSize(28);
 		// 이력을 쓸 수 있는 동작은 모두 목록에 있다.
 		assertThat(text("""
 				select string_agg(m[1],',' order by m[1]) from pg_constraint k,
@@ -402,7 +426,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				"?fromDate=" + d + "&untilDate=" + d.minusDays(1), "?fromDate=" + d + "&untilDate=" + d.plusDays(94),
 				"?fromDate=2026-02-30&untilDate=2026-03-02", "?fromDate=20260101&untilDate=20260102",
 				"?fromDate=" + d + "T00:00&untilDate=" + d.plusDays(1), "?fromDate=%2B300000-01-01&untilDate=%2B300000-01-02",
-				"?fromDate=0000-01-01&untilDate=0000-01-02", span + "&fromDate=" + d, span + "&operation=", span + "&operation=cancel_class",
+				"?fromDate=0000-01-01&untilDate=0000-01-02", span + "&fromDate=" + d, span + "&operation=", span + "&operation=update_center_settings",
 				span + "&operation=publish_announcement", span + "&operation=CREATE_CLASS", span + "&operation=create_class%20",
 				span + "&operation=" + URLEncoder.encode("수업 개설", StandardCharsets.UTF_8),
 				span + "&operation=create_class&operation=issue_pass", span + "&operation=create_class,issue_pass",

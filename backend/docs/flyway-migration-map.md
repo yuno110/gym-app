@@ -620,6 +620,20 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V22 `private.booking_review(t,C,B)` | 예약 여러 건을 받는 `private.booking_review(t,C,B[])`로 바꿨다 |
 | V22 `private.get_class_roster`·`private.get_center_member` | 대조값을 한 번에 받고 `enable_seqscan=off`로 실행한다 |
 
+## V31 수업 수정·정원 변경·폐강 (2026-12-23)
+
+[V31](../src/main/resources/db/migration/V31__class_changes.sql)은 42·43·44와 글자 수 상한, 확정 알림 문구를 넣는다. V1~30의 파일과 표의 열·자료는 그대로다. 권한은 [06 V31](../../docs/backend/06-security.md#v31-app)에 있다.
+
+| 기존 구현 | V31 변경 |
+|---|---|
+| `private.command_arguments`·`private.app_arguments` | 세 동작의 입력을 더했다. 앱 관리자의 폐강은 두 인원이 필수, `reason`은 선택이다 |
+| `private.accept_command`·`private.run_command`·`private.get_command_result` | 관리자 동작 목록과 실행 분기에 세 동작을 더했다 |
+| `private.business_access`·`private.app_business_actor` | 세 동작의 권한을 더했다 |
+| `private.activity_operations`·`private.activity_change`, `center_actions`의 두 CHECK | 26~28번째 동작과 폐강의 전후 값 키를 더했다 |
+| `core.notify` | 폐강 알림, 대기 종료와 지난 수업의 확정 문구 |
+| `core.create_class_type`·`core.create_class`·`core.issue_pass` | 글자 수 상한 |
+| 없음 | `core.update_class`·`core.change_capacity`·`core.cancel_class`, 내부 함수 `core.open_class`·`core.check_length`·`private.blank_text` |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

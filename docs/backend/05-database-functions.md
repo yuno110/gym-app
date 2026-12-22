@@ -279,6 +279,8 @@ core.erase_join(C,J,N,expected_status:s) → 삭제 수 i는 06 조건부 삭제
 
 회차 저장 시 capacity > 0, wait_capacity ≥ 0, opens_at < booking_closes_at ≤ starts_at < ends_at, cancel_closes_at ≤ starts_at, remind_at ≤ starts_at − 1분을 확인한다. 두 마감의 선후는 자유다. 취소 이력만 있으면 유효 예약에 의한 수정 제한은 없다. 오픈·알림의 선행 일수에 30일 상한을 두지 않는다. 예약별 시작 전 알림의 생성 기록은 8절에 따른다.
 
+**V31 구현** · [V31](../../backend/src/main/resources/db/migration/V31__class_changes.sql)의 `core.update_class`·`core.change_capacity`·`core.cancel_class`는 `core.prepare_admin`으로 센터 잠금, 자격 재확인, 지난 대기 정리를 마친 뒤 `core.open_class`에서 같은 C의 미종료·미폐강 L을 확인한다. 잠금 순서는 [기존 명령](#order)과 같고 수강권 행은 센터 잠금 안에서 잠근다. 42의 시작 이동과 네 시각을 함께 보낸 입력은 INVALID_INPUT이다. 44는 앱 관리자의 두 인원을 잠금 뒤 현재 값과 대조한다. 예약 18과 원장 19의 처리자는 system이고 실제 처리자는 `private.center_actions` 한 건에만 남는다. 글자 수는 `core.check_length`가 기존 결과를 찾은 뒤에 검사하므로 재전송과 X8에는 영향이 없다. 자세한 입력은 [07](07-api-specification.md#class-change)에 있다.
+
 ### 공통 자격과 변경 함수
 
 core.check_booking(M,L,P,mode:s,exclude_booking_id:uuid?) → 가능 여부와 사유는 08·12~17을 읽는다. mode는 member, wait, admin, automatic 중 내부 호출부가 정한다. 화면 미리보기와 실제 검사에 같은 판정식을 쓴다. 아래 항목은 검사 묶음이다. 실제 신규 처리에서는 소유·권한을 먼저 확인하고 공통 자격(1·3)을 통과한 뒤 경로별 조건(2)을 검사한다.
@@ -395,7 +397,7 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 | disconnected | 관리자 해제 사건 UUID. 복구한 예약과 마감 뒤 남은 예약을 나눠 적는다. |
 | booked, promoted | 각각 직접·대리 확정과 자동 승격의 B. 아래 수업 종류들과 함께 L·당시 class_date를 쓴다. |
 | booking_cancelled, wait_ended | B. 직접·대리·자동 예약 취소, 마감·탈락·관리자 취소·권 변경 대기 종료다. 연결 종료·탈퇴 본인 건(마감 사전 정리 포함), 회원 대기 신청과 직접 대기 취소는 제외한다. |
-| class_cancelled, class_reminder | 폐강은 L이다. 시작 전 알림은 B를 쓰고 13.starts_at을 21.push_before에 복사한다. 17.reminder_created_at으로 21 삭제 후에도 재생성을 막는다. 폐강은 개별 취소 알림을 대체한다. 지난 수업 대리 추가·취소에는 과거 기록이라고 표시한다. |
+| class_cancelled, class_reminder | 폐강은 L이다. 시작 전 알림은 B를 쓰고 13.starts_at을 21.push_before에 복사한다. 17.reminder_created_at으로 21 삭제 후에도 재생성을 막는다. 폐강은 개별 취소 알림을 대체한다. 지난 수업 대리 추가·취소에는 제목으로 과거 기록이라고 표시한다. V31부터 폐강과 대기 종료 본문은 날짜와 수업 이름을 넣은 문장이다. 60자를 넘으면 수업 이름만 줄여 문장 끝을 남긴다. |
 | pass_issued, pass_changed | P와 대표 19.id. 발급 또는 회수·기간·횟수 변경·관리자 홀딩 취소의 전후와 홀딩 정리를 요약한다. |
 | pass_expiring | P와 현재 ends_on 조합. 종료일 변경 뒤에는 새 날짜를 검사한다. C 잠금 후 21 삽입 직전에 권마다 D와 `(clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date`가 모두 현재 ends_on−5인지 확인한다. [PostgreSQL 시각 함수](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)의 now()·CURRENT_TIMESTAMP는 거래 시작 시각이므로 실제 검사 시각으로 쓰지 않는다. 하나라도 다르면 해당 권은 21·24 생성 0건이다. |
 | announcement | G. 게시 직후 제목과 요약을 담는다. |

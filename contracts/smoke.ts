@@ -588,6 +588,32 @@ async function appBusiness(auth: string, a: string, b: string) {
   await success(admin.adjustUses({ ...at(pass), body: { ...adjust, ...r } }));
   await done({ operation: 'adjust_uses', input: { ...adjust, ...pass } }, r.requestId, pass);
 
+  // 42~44. 앱 관리자는 폐강 때 읽은 인원을 늘 보내고 확정 예약이 있을 때만 사유를 보낸다.
+  const spare = await success(admin.createClass({ ...at({}), body: { ...lesson, title: '바꿀 수업', ...key() } }));
+  const patch = { title: '바꾼 수업', isVisible: true };
+  r = key();
+  await success(admin.updateClass({ ...at(spare), body: { ...patch, ...r } }));
+  await done({ operation: 'update_class', input: { ...patch, ...spare } }, r.requestId, spare);
+  await failure(admin.updateClass({ ...at(spare), body: { endsAt: day(-1) + 'T15:00:00Z', ...key() } }), 400, 'INVALID_INPUT');
+  const taken = { ...first, ...spare, ...pass };
+  await success(admin.adminBook({ ...at({}), body: { ...taken, ...key() } }));
+  await failure(admin.updateClass({ ...at(spare), body: { isVisible: false, ...key() } }), 409, 'STATE_CHANGED');
+  const seats = { capacity: 2, waitCapacity: 1 };
+  r = key();
+  await success(admin.changeCapacity({ ...at(spare), body: { ...seats, ...r } }));
+  await done({ operation: 'change_capacity', input: { ...seats, ...spare } }, r.requestId, spare);
+  await failure(admin.cancelClass({ ...at(spare), body: key() }), 400, 'INVALID_INPUT');
+  await failure(admin.cancelClass({ ...at(spare), body: { expectedConfirmedCount: 0, expectedWaitingCount: 0, ...key() } }), 409,
+    'STATE_CHANGED');
+  const closing = { expectedConfirmedCount: 1, expectedWaitingCount: 0, reason };
+  r = key();
+  await success(admin.cancelClass({ ...at(spare), body: { ...closing, ...r } }));
+  await done({ operation: 'cancel_class', input: { ...closing, ...spare } }, r.requestId, spare);
+  assert.ok((await success(member.listNotifications({ auth: a, query: place }))).some(n => n.kind === 'class_cancelled' && n.title === '수업 폐강'));
+  const change = requestValidator('42');
+  assert.ok(change({ title: '가'.repeat(100), ...key() }) && !change({ title: '가'.repeat(101), ...key() }) && !change(key()));
+  assert.ok(!change({ title: null, ...key() }) && !change({ startsAt: day(2) + 'T00:00:00Z', opensAt: day(1) + 'T00:00:00Z', ...key() }));
+
   // 53. 한국 시간 오늘 0시에 시작한 수업이라 언제 돌려도 이미 시작했다.
   const past = await success(admin.createClass({ ...at({}), body: { ...lesson, title: '시작한 수업', startsAt: day(-1) + 'T15:00:00Z',
     endsAt: day(-1) + 'T15:50:00Z', ...key() } }));

@@ -126,6 +126,10 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/bookings/*/attendance").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/dashboard/today",
 						"/api/v1/admin/centers/*/join-requests/pending-count").hasRole("ADMIN_WEB")
+				// V31 수업 수정(42)·정원 변경(43)·폐강(44)
+				.requestMatchers(HttpMethod.PATCH, "/api/v1/admin/centers/*/classes/*").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/classes/*/capacity").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/classes/*/cancel").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)

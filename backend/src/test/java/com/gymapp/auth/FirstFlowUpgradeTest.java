@@ -113,9 +113,21 @@ class FirstFlowUpgradeTest {
 			checkAttendance(s);
 			String details = rosterAndDetails(s);
 			assertThat(details).contains("cancel_review").contains("기존 회원");
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("30")
+					.load().migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(rosterAndDetails(s)).isEqualTo(details);
+			// 상한보다 긴 기존 값이 있어도 V31이 적용되고 행은 그대로다.
+			s.execute("update app.classes set description=repeat('설',2500),instructor_name=repeat('강',80) where title='1'");
+			s.execute("update app.class_types set name=repeat('종',80)||id");
+			s.execute("update app.passes set name=repeat('권',150)");
+			everyColumn = allColumns(s);
+			details = rosterAndDetails(s);
 			assertThat(flyway.migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(rosterAndDetails(s)).isEqualTo(details);
+			checkClassChanges(s);
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkBasicReads(s);
 			checkAttendance(s);
 			try (ResultSet rs = s.executeQuery("""
@@ -411,6 +423,40 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, call.replace("}')", ",\"reason\":\"정정\"}')").formatted("absent", "\"present\""))).isEqualTo(booking);
 		assertThat(one(s, "select private.get_today_summary('" + at + "','" + center + "')->'attendance'->>'absent'")).isEqualTo("1");
 		assertThat(one(s, "select private.count_join_requests('" + at + "','" + center + "')->>'count'")).isEqualTo("0");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** V31 전부터 있던 수업을 고치고 정원을 바꾸고 폐강하면 기존 예약의 횟수가 돌아온다. */
+	private static void checkClassChanges(Statement s) throws Exception {
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day') returning id");
+		String booking = one(s, "select b.id from app.bookings b join app.classes l on l.id=b.class_id where l.title='1' and b.status='confirmed'");
+		String found = one(s, "select concat_ws(',',b.class_id,b.center_id,coalesce(p.remaining_uses::text,'-')) from app.bookings b "
+				+ "join app.passes p on p.id=b.pass_id where b.id='" + booking + "'");
+		String lesson = found.split(",")[0];
+		String call = "select private.call_command(now(),'%s',gen_random_uuid(),'" + found.split(",")[1] + "','{\"class_id\":\"" + lesson + "\"%s}')";
+		// 준비한 예약은 원장 없이 넣은 것이라 되돌릴 거래 안에서 차감을 채운다.
+		s.execute("begin");
+		if (!found.endsWith("-")) {
+			s.execute("insert into app.pass_ledger(center_id,pass_id,booking_id,entry_no,kind,total_delta,uses_delta,cancels_delta,"
+					+ "hold_days_delta,holds_delta,actor_kind,reason_code) select center_id,pass_id,id,(select max(entry_no)+1 from app.pass_ledger g "
+					+ "where g.pass_id=b.pass_id),'debit',0,-1,0,0,0,'member','debit' from app.bookings b where id='" + booking + "'");
+			s.execute("update app.passes set remaining_uses=remaining_uses-1 where id=(select pass_id from app.bookings where id='" + booking + "')");
+		}
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		assertThat(one(s, call.formatted("update_class", ",\"title\":\"고친 제목\""))).isEqualTo(lesson);
+		assertThat(one(s, call.formatted("change_capacity", ",\"capacity\":9,\"wait_capacity\":9"))).isEqualTo(lesson);
+		assertThat(one(s, call.formatted("cancel_class",
+				",\"expected_confirmed_count\":1,\"expected_waiting_count\":0,\"reason\":\"이관 확인\""))).isEqualTo(lesson);
+		s.execute("reset role");
+		assertThat(one(s, "select concat_ws(',',b.status,b.close_reason,length(l.description),p.remaining_uses-"
+				+ (found.endsWith("-") ? "p.remaining_uses" : found.split(",")[2]) + ") from app.bookings b join app.classes l on l.id=b.class_id "
+				+ "join app.passes p on p.id=b.pass_id where b.id='" + booking + "'"))
+			.isEqualTo("cancelled,class_cancel,2500" + (found.endsWith("-") ? "" : ",0"));
+		assertThat(one(s, "select count(*) from app.notifications where class_id='" + lesson
+				+ "' and kind='class_cancelled' and body like '%고친 제목 수업이 폐강됐어요.'")).isEqualTo("1");
 		s.execute("rollback");
 		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}
