@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { activityOperation, cancelReview, centerState, reason, date, gender, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
+import { activityOperation, array, cancelReview, centerState, reason, date, gender, memberStatus, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
 import { metadata, operations } from './operations.mjs';
 
 const content = schema => ({ content: { 'application/json': { schema } } });
@@ -12,7 +12,7 @@ const schemes = { memberBearer: bearer('member_app'), adminBearer: bearer('admin
 // Spring MVC가 받는 레코드·@NotNull을 유지하고 DB와 서비스에서 판정하는 입력을 보완한다.
 function request(name, raw) {
   const fields = structuredClone(raw.properties);
-  const required = raw.required;
+  const required = raw.required ?? [];
   if (['HeadIssueBody', 'CoachIssueBody'].includes(name)) fields.loginId = { type: 'string' };
   if (fields.expectedVersion) fields.expectedVersion = { type: 'integer', minimum: 1, maximum: 2147483647 };
   if (fields.permissions) fields.permissions = ref('StaffPermissions');
@@ -40,6 +40,12 @@ function request(name, raw) {
     Object.assign(fields.classTypeIds, { uniqueItems: true, minItems: 1 });
     for (const key of ['cancelLimit', 'totalUses', 'holdDaysLimit', 'holdCountLimit']) fields[key].minimum = 0;
   }
+  // Y1은 원본 JSON 타입을 서비스에서 검사한다. null은 생략과 같다.
+  if (name === 'MemberQueryBody') Object.assign(fields, {
+    name: { type: 'string', pattern: '\\S', description: '이름의 일부. 앞뒤 공백은 빼고 찾으며 특수 문자도 글자 그대로 본다.' },
+    phoneDigits: { type: 'string', pattern: '^[0-9]{1,12}$', description: '번호에 이어져 있는 숫자. 010과 8210 어느 표기로도 찾는다.' },
+    statuses: { ...array(memberStatus), minItems: 1, uniqueItems: true },
+  });
   if (name === 'AdjustBody') fields.delta.not = { const: 0 };
   // 51은 원본 JSON 타입을 DB에서 검사한다. note에는 문자열과 null만 허용한다.
   if (name === 'AdminCancelBody') fields.note = { type: 'string' };
@@ -102,9 +108,13 @@ function request(name, raw) {
 }
 
 function parameters(id, raw = []) {
-  // MultiValueMap은 사용자가 보낼 query 필드가 아니다. 28만 선택 키 하나를 받는다.
+  // MultiValueMap은 사용자가 보낼 query 필드가 아니다. 28과 Y2의 키는 여기에 적는다.
   const params = raw.filter(p => p.schema.$ref !== '#/components/schemas/MultiValueMapStringString');
   if (id === '28') params.push({ in: 'query', name: 'centerId', required: false, schema: uuid });
+  if (id === 'Y2') params.push(
+    { in: 'query', name: 'fromDate', required: false, schema: date }, { in: 'query', name: 'untilDate', required: false, schema: date },
+    { in: 'query', name: 'classIds', required: false, style: 'form', explode: true,
+      schema: { ...array(uuid), minItems: 1, maxItems: 100, uniqueItems: true } });
   for (const p of params) {
     if (p.name === 'platform') p.schema = platform;
     // 형식 오류와 누락을 같은 봉투로 처리하려고 MVC는 nullable, 서비스에서는 필수다.

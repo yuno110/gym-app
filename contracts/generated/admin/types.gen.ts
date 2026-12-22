@@ -497,6 +497,18 @@ export type AdminCancelBody = {
     warningConfirmed: boolean;
 };
 
+export type ClassTypesSuccess = {
+    data: ClassTypes;
+    error: null;
+    ok: true;
+};
+
+export type ClassTypes = Array<{
+    classTypeId: string;
+    createdAt: string;
+    name: string;
+}>;
+
 export type ClassTypeBody = {
     name: string;
     requestId: string;
@@ -510,6 +522,37 @@ export type ClassTypeResultSuccess = {
 
 export type ClassTypeResult = {
     classTypeId: string;
+};
+
+export type AdminClassListSuccess = {
+    data: AdminClassList;
+    error: null;
+    ok: true;
+};
+
+export type AdminClassList = {
+    asOf: string;
+    classes: Array<{
+        bookingClosesAt: string;
+        cancelClosesAt: string;
+        cancelledAt: string | null;
+        capacity: number;
+        classId: string;
+        classTypeId: string;
+        classTypeName: string;
+        confirmedCount: number;
+        description: string;
+        endsAt: string;
+        instructorName: string;
+        isVisible: boolean;
+        opensAt: string;
+        remindAt: string;
+        startsAt: string;
+        title: string;
+        waitCapacity: number;
+        waitingCount: number;
+    }>;
+    today: string;
 };
 
 export type NewLessonBody = {
@@ -743,6 +786,26 @@ export type JoinResultSuccess = {
 export type JoinResult = {
     joinRequestId?: string;
 };
+
+export type MemberQueryBody = {
+    name?: string | null;
+    phoneDigits?: string | null;
+    statuses?: Array<'active' | 'disconnected' | 'withdrawn'> | null;
+};
+
+export type MemberListSuccess = {
+    data: MemberList;
+    error: null;
+    ok: true;
+};
+
+export type MemberList = Array<{
+    birthDate: string;
+    centerMemberId: string;
+    name: string;
+    phone: string;
+    status: 'active' | 'disconnected' | 'withdrawn';
+}>;
 
 export type CenterMemberSuccess = {
     data: CenterMember;
@@ -1904,6 +1967,49 @@ export type AdminCancelBookingResponses = {
 
 export type AdminCancelBookingResponse = AdminCancelBookingResponses[keyof AdminCancelBookingResponses];
 
+export type ListClassTypesData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/class-types';
+};
+
+export type ListClassTypesErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListClassTypesError = ListClassTypesErrors[keyof ListClassTypesErrors];
+
+export type ListClassTypesResponses = {
+    /**
+     * 성공
+     */
+    200: ClassTypesSuccess;
+};
+
+export type ListClassTypesResponse = ListClassTypesResponses[keyof ListClassTypesResponses];
+
 export type CreateClassTypeData = {
     body: ClassTypeBody;
     path: {
@@ -1950,6 +2056,53 @@ export type CreateClassTypeResponses = {
 };
 
 export type CreateClassTypeResponse = CreateClassTypeResponses[keyof CreateClassTypeResponses];
+
+export type ListAdminClassesData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: {
+        fromDate?: string;
+        untilDate?: string;
+        classIds?: Array<string>;
+    };
+    url: '/api/v1/admin/centers/{centerId}/classes';
+};
+
+export type ListAdminClassesErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListAdminClassesError = ListAdminClassesErrors[keyof ListAdminClassesErrors];
+
+export type ListAdminClassesResponses = {
+    /**
+     * 성공
+     */
+    200: AdminClassListSuccess;
+};
+
+export type ListAdminClassesResponse = ListAdminClassesResponses[keyof ListAdminClassesResponses];
 
 export type CreateClassData = {
     body: NewLessonBody;
@@ -2642,6 +2795,49 @@ export type RejectJoinResponses = {
 };
 
 export type RejectJoinResponse = RejectJoinResponses[keyof RejectJoinResponses];
+
+export type QueryMembersData = {
+    body: MemberQueryBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/members/query';
+};
+
+export type QueryMembersErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type QueryMembersError = QueryMembersErrors[keyof QueryMembersErrors];
+
+export type QueryMembersResponses = {
+    /**
+     * 성공
+     */
+    200: MemberListSuccess;
+};
+
+export type QueryMembersResponse = QueryMembersResponses[keyof QueryMembersResponses];
 
 export type GetCenterMemberData = {
     body?: never;
