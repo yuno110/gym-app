@@ -125,6 +125,12 @@ const classEdits: admin.ClassEditBody[] = [{ requestId: id, title: id }, { reque
 const nullEdit: admin.ClassEditBody = { requestId: id, title: null };
 // @ts-expect-error 정원은 수업 수정으로 바꿀 수 없다.
 const seatEdit: admin.ClassEditBody = { requestId: id, capacity: 1 };
+const proxyHold: admin.HoldBody = { requestId: id, startsOn: id, requestedEnd: id };
+admin.adminCreateHold({ path: { centerId: id, passId: id }, body: proxyHold });
+// @ts-expect-error 대신 홀딩 신청에는 사유가 없다.
+admin.adminCreateHold({ path: { centerId: id, passId: id }, body: { ...proxyHold, reason: id } });
+// @ts-expect-error 센터의 대신 신청은 회원 앱에 노출하지 않는다.
+member.adminCreateHold;
 const classClosings: admin.ClassCancelBody[] = [{ requestId: id }, { requestId: id, expectedConfirmedCount: 0, expectedWaitingCount: 1 },
   { requestId: id, expectedConfirmedCount: 1, expectedWaitingCount: 1, reason: id }];
 const closedAt = 'reason' in activityDetail && activityDetail.operation === 'cancel_class'

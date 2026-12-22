@@ -1434,6 +1434,7 @@
           "revoke_pass",
           "change_pass_end",
           "adjust_uses",
+          "admin_create_hold",
           "admin_cancel_hold",
           "admin_book",
           "admin_cancel_booking",
@@ -6308,6 +6309,7 @@
           },
           "title": {
             "maxLength": 100,
+            "pattern": "\\S",
             "type": "string"
           },
           "waitCapacity": {
@@ -9694,6 +9696,53 @@
                 "type": "string"
               },
               "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "passId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "requestedEnd": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "startsOn": {
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "passId",
+                  "requestedEnd",
+                  "startsOn"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "admin_create_hold",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
                 "oneOf": [
                   {
                     "additionalProperties": false,
@@ -11672,6 +11721,7 @@
                 "revoke_pass",
                 "change_pass_end",
                 "adjust_uses",
+                "admin_create_hold",
                 "admin_cancel_hold",
                 "admin_book",
                 "admin_cancel_booking",
@@ -15318,6 +15368,139 @@
           "admin"
         ],
         "x-call-id": "47"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/passes/{passId}/holds": {
+      "post": {
+        "description": "최고 관리자와 pass_manage 코치, 센터를 고른 앱 관리자가 회원을 대신해 홀딩을 신청한다. 기간·한도·예약 충돌은 회원의 19와 같이 판정하고 별도 승인 없이 바로 확정한다. 사유는 받지 않는다. 회원에게 수강권 변경 알림 한 건을 보낸다. 다른 센터의 권과 없는 권은 구별 없이 ACCESS_DENIED, 연결이 끝난 회원의 권은 STATE_CHANGED다. 정지한 센터에서 직원은 STATE_CHANGED이고 앱 관리자는 된다.",
+        "operationId": "adminCreateHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "passId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureHoldConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureHoldLimitExceeded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailurePassRevoked"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "HOLD_CONFLICT, HOLD_LIMIT_EXCEEDED, PASS_REVOKED, REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y10"
       }
     },
     "/api/v1/admin/centers/{centerId}/passes/{passId}/revoke": {

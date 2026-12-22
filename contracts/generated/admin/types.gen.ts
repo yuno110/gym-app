@@ -171,7 +171,7 @@ export type Activity = {
     targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
 };
 
-export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
+export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
 
 export type ActivityDetailSuccess = {
     data: ActivityDetail;
@@ -1099,6 +1099,30 @@ export type EndDateBody = {
     requestId: string;
 };
 
+export type HoldBody = {
+    requestId: string;
+    requestedEnd: string;
+    startsOn: string;
+};
+
+export type FailureHoldConflict = {
+    data: null;
+    error: {
+        code: 'HOLD_CONFLICT';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type FailureHoldLimitExceeded = {
+    data: null;
+    error: {
+        code: 'HOLD_LIMIT_EXCEEDED';
+        retryable: false;
+    };
+    ok: false;
+};
+
 export type RevokeBody = {
     requestId: string;
 } | {
@@ -1592,6 +1616,15 @@ export type AdminCommand = {
     centerId: string;
     input: {
         passId: string;
+        requestedEnd: string;
+        startsOn: string;
+    };
+    operation: 'admin_create_hold';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        passId: string;
     } | {
         passId: string;
         /**
@@ -2051,7 +2084,7 @@ export type ListActivitiesData = {
     query: {
         fromDate: string;
         untilDate: string;
-        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
     };
     url: '/api/v1/admin/centers/{centerId}/activities';
 };
@@ -3565,6 +3598,54 @@ export type ChangePassEndResponses = {
 };
 
 export type ChangePassEndResponse = ChangePassEndResponses[keyof ChangePassEndResponses];
+
+export type AdminCreateHoldData = {
+    body: HoldBody;
+    path: {
+        centerId: string;
+        passId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/passes/{passId}/holds';
+};
+
+export type AdminCreateHoldErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * HOLD_CONFLICT, HOLD_LIMIT_EXCEEDED, PASS_REVOKED, REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureHoldConflict | FailureHoldLimitExceeded | FailurePassRevoked | FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminCreateHoldError = AdminCreateHoldErrors[keyof AdminCreateHoldErrors];
+
+export type AdminCreateHoldResponses = {
+    /**
+     * 성공
+     */
+    200: HoldResultSuccess;
+};
+
+export type AdminCreateHoldResponse = AdminCreateHoldResponses[keyof AdminCreateHoldResponses];
 
 export type RevokePassData = {
     body: RevokeBody;
