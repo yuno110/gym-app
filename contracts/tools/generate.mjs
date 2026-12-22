@@ -50,7 +50,7 @@ try {
   await SwaggerParser.validate(structuredClone(doc), { resolve: { external: false } });
   writeFileSync(join(temp, 'openapi.json'), json);
   const sets = {};
-  for (const [role, count] of [['member', 38], ['admin', 40]]) {
+  for (const [role, count] of [['member', 38], ['admin', 43]]) {
     // 생성기가 참조를 인라인하므로 다음 역할의 입력과 같은 객체를 공유하면 안 된다.
     const app = structuredClone(forApp(doc, role));
     const methods = Object.values(app.paths).flatMap(item => Object.values(item));
@@ -68,13 +68,15 @@ try {
     assert.equal(types.includes("operation: 'book_class'"), role === 'member');
     assert.equal(types.includes("operation: 'admin_book'"), role === 'admin');
     assert.equal(types.includes("operation: 'issue_head'"), role === 'admin');
+    assert.equal(types.includes("operation: 'create_center'"), role === 'admin');
+    assert.equal(types.includes('headIssued'), role === 'admin');
     assert.equal(types.includes('temporaryPassword'), role === 'admin');
     const generated = Array.from(sdk.matchAll(/^export const (\w+) =/gm), match => match[1]);
     assert.deepEqual(generated.sort(), methods.map(method => method.operationId).sort());
     console.log(role + ': ' + generated.length + ' operations');
   }
   assert.deepEqual([...sets.member.intersection(sets.admin)], ['X8']);
-  assert.equal(sets.member.union(sets.admin).size, 77);
+  assert.equal(sets.member.union(sets.admin).size, 80);
   compareOrWrite();
 } finally {
   rmSync(temp, { recursive: true, force: true });

@@ -716,6 +716,58 @@ export type StaffCenters = Array<{
     name: string;
 }>;
 
+export type CenterCreateBody = {
+    address: string;
+    bookBeforeMin: number;
+    cancelBeforeMin: number;
+    description: string;
+    name: string;
+    /**
+     * bookBeforeMin보다 커야 한다.
+     */
+    openBeforeMin: number;
+    openingHours: string;
+    phone: string;
+    remindBeforeMin: number;
+    requestId: string;
+    waitCapacity: number;
+};
+
+export type CenterRefSuccess = {
+    data: CenterRef;
+    error: null;
+    ok: true;
+};
+
+export type CenterRef = {
+    centerId: string;
+};
+
+export type PlatformCenterSuccess = {
+    data: PlatformCenter;
+    error: null;
+    ok: true;
+};
+
+export type PlatformCenter = {
+    address: string;
+    centerId: string;
+    description: string;
+    headIssued: boolean;
+    name: string;
+    openingHours: string;
+    phone: string;
+};
+
+export type CenterEditBody = {
+    address: string;
+    description: string;
+    name: string;
+    openingHours: string;
+    phone: string;
+    requestId: string;
+};
+
 export type HeadIssueBody = {
     /**
      * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
@@ -984,6 +1036,36 @@ export type AdminCommand = {
     operation: 'reset_head';
     requestId: string;
 } | {
+    centerId?: null;
+    input: {
+        address: string;
+        bookBeforeMin: number;
+        cancelBeforeMin: number;
+        description: string;
+        name: string;
+        /**
+         * bookBeforeMin보다 커야 한다.
+         */
+        openBeforeMin: number;
+        openingHours: string;
+        phone: string;
+        remindBeforeMin: number;
+        waitCapacity: number;
+    };
+    operation: 'create_center';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        address: string;
+        description: string;
+        name: string;
+        openingHours: string;
+        phone: string;
+    };
+    operation: 'edit_center';
+    requestId: string;
+} | {
     centerId: string;
     input: {
         /**
@@ -1006,7 +1088,7 @@ export type CommandResult = AdminQueryResult;
 export type AdminQueryResult = {
     state: 'UNKNOWN';
 } | {
-    result: Approved | BookingResult | CenterMemberResult | ClassResult | ClassTypeResult | Empty | HoldResult | JoinResult | PassResult | StaffRef;
+    result: Approved | BookingResult | CenterMemberResult | CenterRef | ClassResult | ClassTypeResult | Empty | HoldResult | JoinResult | PassResult | StaffRef;
     state: 'DONE';
 };
 
@@ -2762,6 +2844,141 @@ export type ListStaffCentersResponses = {
 };
 
 export type ListStaffCentersResponse = ListStaffCentersResponses[keyof ListStaffCentersResponses];
+
+export type CreateCenterData = {
+    body: CenterCreateBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/platform/centers';
+};
+
+export type CreateCenterErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT
+     */
+    409: FailureRequestConflict;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type CreateCenterError = CreateCenterErrors[keyof CreateCenterErrors];
+
+export type CreateCenterResponses = {
+    /**
+     * 성공
+     */
+    200: CenterRefSuccess;
+};
+
+export type CreateCenterResponse = CreateCenterResponses[keyof CreateCenterResponses];
+
+export type GetPlatformCenterData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/platform/centers/{centerId}';
+};
+
+export type GetPlatformCenterErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetPlatformCenterError = GetPlatformCenterErrors[keyof GetPlatformCenterErrors];
+
+export type GetPlatformCenterResponses = {
+    /**
+     * 성공
+     */
+    200: PlatformCenterSuccess;
+};
+
+export type GetPlatformCenterResponse = GetPlatformCenterResponses[keyof GetPlatformCenterResponses];
+
+export type EditCenterData = {
+    body: CenterEditBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/platform/centers/{centerId}';
+};
+
+export type EditCenterErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT
+     */
+    409: FailureRequestConflict;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type EditCenterError = EditCenterErrors[keyof EditCenterErrors];
+
+export type EditCenterResponses = {
+    /**
+     * 성공
+     */
+    200: CenterRefSuccess;
+};
+
+export type EditCenterResponse = EditCenterResponses[keyof EditCenterResponses];
 
 export type IssueHeadData = {
     body: HeadIssueBody;

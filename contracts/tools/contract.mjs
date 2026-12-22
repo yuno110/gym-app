@@ -43,6 +43,18 @@ function request(name, raw) {
   if (name === 'AdjustBody') fields.delta.not = { const: 0 };
   // 51은 원본 JSON 타입을 DB에서 검사한다. note에는 문자열과 null만 허용한다.
   if (name === 'AdminCancelBody') fields.note = { type: 'string' };
+  // 센터 생성·수정의 글자 수 상한과 설정 범위는 V24 center_request가 검사한다. 상한은 코드 포인트 수다.
+  if (['CenterCreateBody', 'CenterEditBody'].includes(name)) {
+    const limits = { name: 100, address: 200, phone: 50, openingHours: 500, description: 2000 };
+    for (const [key, maxLength] of Object.entries(limits)) fields[key] = { type: 'string', maxLength };
+    fields.name.pattern = '\\S';
+  }
+  if (name === 'CenterCreateBody') {
+    for (const key of ['openBeforeMin', 'bookBeforeMin', 'cancelBeforeMin', 'remindBeforeMin', 'waitCapacity']) {
+      fields[key] = { type: 'integer', format: 'int32', minimum: key === 'remindBeforeMin' ? 1 : 0, maximum: 2147483647 };
+    }
+    fields.openBeforeMin.description = 'bookBeforeMin보다 커야 한다.';
+  }
   if (name === 'HeadResetBody') fields.reason = reason;
   // 38·46·47과 ST3~5의 사유는 앱 관리자에게만 필요하다. 직원 입력에는 키가 없어야 하므로 두 본문을 나눈다.
   const appReason = {
@@ -145,7 +157,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 14 : 20);
+    assert.equal(entries.length, role === 'member' ? 14 : 22);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [

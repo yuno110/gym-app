@@ -394,13 +394,67 @@ async function staffAccounts() {
   } };
 }
 
-// 앱 관리자가 최고 관리자 미발급 센터를 골라 같은 토큰으로 센터 업무 18개와 X8을 부른다.
+// 센터를 만들고 결과를 확인한 뒤 고친다. 최고 관리자를 발급해야 회원에게 보인다.
+async function platformCenters(auth: string, a: string) {
+  const basic = { name: '새 계약 센터', address: '서울', phone: '', openingHours: '매일', description: '' };
+  const settings = { openBeforeMin: 1440, bookBeforeMin: 30, cancelBeforeMin: 60, remindBeforeMin: 10, waitCapacity: 2 };
+  const input = { ...basic, ...settings };
+  let r = key();
+  const lookup = { operation: 'create_center' as const, input };
+  assert.deepEqual(await success(admin.getCommandResult({ auth, body: { ...lookup, ...r } })), { state: 'UNKNOWN' });
+  const made = await success(admin.createCenter({ auth, body: { ...input, ...r } }));
+  assert.deepEqual(await success(admin.createCenter({ auth, body: { ...input, ...r } })), made);
+  assert.deepEqual(await success(admin.getCommandResult({ auth, body: { ...lookup, ...r } })), { state: 'DONE', result: made });
+  await failure(admin.createCenter({ auth, body: { ...input, phone: '다름', ...r } }), 409, 'REQUEST_CONFLICT');
+  await failure(admin.createCenter({ auth, body: { ...input, openBeforeMin: 30, ...key() } }), 400, 'INVALID_INPUT');
+  assert.deepEqual(await success(admin.getPlatformCenter({ auth, path: made })), { ...made, ...basic, headIssued: false });
+  const hidden = () => member.searchCenters({ auth: a, query: { query: '새 계약' } });
+  assert.deepEqual(await success(hidden()), []);
+  const ask = () => member.requestJoin({ auth: a, path: made, body: { termId: f.share, ...key() } });
+  await failure(ask(), 403, 'ACCESS_DENIED');
+
+  const next = { ...basic, name: '새 계약 센터 수정' };
+  r = key();
+  assert.deepEqual(await success(admin.editCenter({ auth, path: made, body: { ...next, ...r } })), made);
+  assert.deepEqual(await success(admin.getCommandResult({ auth, body: { operation: 'edit_center', ...made, ...r, input: next } })),
+    { state: 'DONE', result: made });
+  await success(admin.issueHead({ auth, path: made, body: { loginId: 'contract.new.head', ...key() } }));
+  assert.deepEqual(await success(hidden()), [{ ...made, ...next, status: 'none' }]);
+  const { joinRequestId } = await success(ask());
+  assert.ok(joinRequestId);
+  await success(member.cancelJoin({ auth: a, path: { ...made, joinRequestId }, body: key() }));
+  assert.equal((await success(admin.getPlatformCenter({ auth, path: made }))).headIssued, true);
+
+  // 최고 관리자에게는 닫혀 있고, 없는 센터는 입력 오류다.
+  await failure(admin.getPlatformCenter({ auth: f.admin, path }), 403, 'ACCESS_DENIED');
+  await failure(admin.createCenter({ auth: f.admin, body: { ...input, ...key() } }), 403, 'ACCESS_DENIED');
+  await failure(admin.editCenter({ auth: f.admin, path, body: { ...next, ...key() } }), 403, 'ACCESS_DENIED');
+  await failure(admin.getPlatformCenter({ auth, path: { centerId: randomUUID() } }), 400, 'INVALID_INPUT');
+  // 명세 밖의 값은 보내지 않는다. 서버의 400은 백엔드 시험이 확인한다.
+  const create = requestValidator('AM4');
+  const edit = requestValidator('AM5');
+  const query = requestValidator('X8');
+  assert.ok(create({ ...input, ...key() }) && edit({ ...basic, ...key() }));
+  for (const wrong of [{ name: ' ' }, { name: '가'.repeat(101) }, { reason: '사유' }, { remindBeforeMin: 0 },
+    { waitCapacity: 1.5 }, { openBeforeMin: '1' }]) {
+    assert.equal(create({ ...input, ...wrong, ...key() }), false);
+    assert.equal(query({ ...lookup, input: { ...input, ...wrong }, ...key() }), false);
+  }
+  for (const wrong of [{ reason: '사유' }, { waitCapacity: 1 }, { expectedVersion: 1 }]) {
+    assert.equal(edit({ ...basic, ...wrong, ...key() }), false);
+  }
+}
+
+// 앱 관리자가 센터를 골라 같은 토큰으로 센터 업무 18개와 X8을 부른다.
 async function appBusiness(auth: string, a: string, b: string) {
   const place = { centerId: f.otherCenter };
   const at = <T extends object>(target: T) => ({ auth, path: { ...place, ...target } });
   assert.deepEqual(await success(admin.adminCenters({ auth })), []);
   const chosen = (await success(admin.listStaffCenters({ auth }))).find(gym => gym.centerId === place.centerId);
   assert.ok(chosen && !chosen.headIssued);
+  // 미발급 센터는 신청을 받지 않는다. 발급한 뒤부터 회원이 참여한다.
+  await failure(member.requestJoin({ auth: a, path: place, body: { termId: f.share, ...key() } }), 403, 'ACCESS_DENIED');
+  await success(admin.issueHead({ auth, path: place, body: { loginId: 'contract.other.head', ...key() } }));
   // operation·input 조합은 생성된 X8 입력 타입으로 검사한다.
   type Query = admin.QueryBody;
   type Asked = Query extends infer Q ? Q extends Query ? Omit<Q, 'centerId' | 'requestId'> : never : never;
@@ -586,8 +640,9 @@ async function main() {
   const first = await registration(a);
   const second = await approve(f.member);
   await bookings(a, f.member, first, second);
-  await appBusiness(operator, a, f.member);
   await appStaff(operator);
+  await appBusiness(operator, a, f.member);
+  await platformCenters(operator, a);
   await success(member.passwordCheck({ auth: a, body: { password } }));
   await success(member.requestWithdrawal({ auth: a, body: key() }));
   await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');

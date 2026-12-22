@@ -52,6 +52,8 @@ const staffEvent = { occurredAt: instant, accountId: uuid,
 
 export const models = {
   StaffCenters: array(object({ centerId: uuid, name: text, address: text, headIssued: bool })),
+  PlatformCenter: object({ ...center, headIssued: bool }),
+  CenterRef: object({ centerId: uuid }),
   StaffAccount: { oneOf: [
     object({ accountId: uuid, loginId: text, role: strings('head'), centerId: uuid, version: integer }),
     object({ accountId: uuid, loginId: text, role: strings('app_admin'), centerId: nil, version: nil }),
