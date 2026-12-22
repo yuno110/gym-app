@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * V3·V15·V26·V33 회원 진입 함수 호출(JdbcClient, 결정 D2 메모). 01·02·03·21·23·25 는 이 함수들로만 읽고 쓴다(gym_app 에 표 권한 없음).
+ * V3·V15·V26·V33·V37 회원 진입 함수 호출(JdbcClient, 결정 D2 메모). 01·02·03·21·23·25 는 이 함수들로만 읽고 쓴다(gym_app 에 표 권한 없음).
  * 메서드 하나가 한 거래다. 거절은 DB 함수의 SQLSTATE(GA0xx)로 끝나 공통 처리기가 07 오류 코드로 바꾼다.
  */
 @Repository
@@ -59,10 +59,11 @@ public class MemberRepository {
 
 	public MemberController.MyProfile profile(DbActor actor, Instant now) {
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
-				select name, birth_date, gender, phone from private.get_profile(cast(:now as timestamptz))""")
+				select name, birth_date, gender, phone, push_enabled, items::text as items from private.get_profile(cast(:now as timestamptz))""")
 			.param("now", odt(now))
 			.query((rs, n) -> new MemberController.MyProfile(rs.getString("name"),
-					rs.getObject("birth_date", LocalDate.class), rs.getString("gender"), rs.getString("phone"), "phone"))
+					rs.getObject("birth_date", LocalDate.class), rs.getString("gender"), rs.getString("phone"), "phone",
+					rs.getBoolean("push_enabled"), List.of(this.mapper.readValue(rs.getString("items"), MemberController.PushPreference[].class))))
 			.single());
 	}
 

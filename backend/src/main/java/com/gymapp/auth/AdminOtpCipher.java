@@ -4,8 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
-import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -19,6 +17,7 @@ import org.springframework.stereotype.Component;
 
 import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ErrorCode;
+import com.gymapp.common.crypto.AesKeys;
 
 /**
  * 인증 앱 비밀값의 AES-256-GCM 암호화. 저장 형식은 nonce 12바이트 + 암호문 + 인증값 16바이트다. 계정 ID와 열쇠 번호를 함께
@@ -42,36 +41,13 @@ class AdminOtpCipher {
 	AdminOtpCipher(AuthProperties properties) {
 		Map<Integer, SecretKeySpec> found = Map.of();
 		try {
-			found = parse(properties.adminOtp().keys());
+			found = AesKeys.parse(properties.adminOtp().keys());
 		}
 		catch (IllegalArgumentException ex) {
 			log.error("앱 관리자 로그인을 열 수 없음: GYM_ADMIN_OTP_KEYS {}", ex.getMessage());
 		}
 		this.keys = found;
 		this.current = found.isEmpty() ? null : found.keySet().iterator().next();
-	}
-
-	private static Map<Integer, SecretKeySpec> parse(String value) {
-		if (value == null || value.isBlank()) throw new IllegalArgumentException("설정 없음");
-		Map<Integer, SecretKeySpec> keys = new LinkedHashMap<>();
-		for (String entry : value.split(",", -1)) {
-			String[] parts = entry.strip().split(":", -1);
-			if (parts.length != 2 || !parts[0].matches("[1-9][0-9]{0,8}")) {
-				throw new IllegalArgumentException("형식 오류: \"번호:Base64\"를 쉼표로 이어야 함");
-			}
-			byte[] key;
-			try {
-				key = Base64.getDecoder().decode(parts[1]);
-			}
-			catch (IllegalArgumentException ex) {
-				throw new IllegalArgumentException("열쇠 " + parts[0] + "번이 Base64가 아님");
-			}
-			if (key.length != 32) throw new IllegalArgumentException("열쇠 " + parts[0] + "번이 32바이트가 아님");
-			if (keys.put(Integer.valueOf(parts[0]), new SecretKeySpec(key, "AES")) != null) {
-				throw new IllegalArgumentException("열쇠 " + parts[0] + "번이 두 번 있음");
-			}
-		}
-		return keys;
 	}
 
 	Sealed seal(UUID account, byte[] secret) {
