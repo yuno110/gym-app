@@ -8,7 +8,7 @@
 
 ## 2026-12-22 순서 6 앱 관리자 정책 변경
 
-[공통 요구사항](../foundation/02-requirements.md#app-admin)이 아래 과거 답변보다 우선한다. **현재 구현은 `a5a50b5`의 V20과 HTTP 77개 호출까지**다. [07의 현행·목표 대조표](07-api-specification.md#app-admin)와 [8단계 후속 계획](../plan/stages/08-backend.md#app-admin)을 따른다. 이번 결정으로 API가 개방되지는 않는다. U46~53과 후속 결정 N-16·17·18·20을 함께 적용한다. U49의 중요 작업 재인증은 U53·N-20에서 제외했다.
+[공통 요구사항](../foundation/02-requirements.md#app-admin)이 아래 과거 답변보다 우선한다. `a5a50b5` 당시에는 V20까지 구현했다. [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. **외부 HTTP 호출 77개와 일반 X8의 접근 범위는 그대로다.** 앱 관리자의 센터 업무 API는 후속 단계에서 개방한다. [07의 현행·목표 대조표](07-api-specification.md#app-admin)와 [8단계 후속 계획](../plan/stages/08-backend.md#app-admin)을 따른다. U46~53과 후속 결정 N-16·17·18·20을 함께 적용한다. U49의 중요 작업 재인증은 U53·N-20에서 제외했다.
 
 | 과거 근거·질문 | 지금 적용할 답 |
 |---|---|
@@ -896,7 +896,7 @@ Y8은 서버 한국 날짜의 수업(폐강 제외 전체·그중 미노출·폐
 
 [원문 10.2절](../admin-web/backend-requests.md#platform) · [사용자 결정 U46~53](../admin-web/screen-flows.md#premise) · [구현용 계약 초안](07-api-specification.md#admin-contract-draft)
 
-**2026-12-22 기준 `983ac13`**. [02의 확정 목표](../foundation/02-requirements.md#app-admin)와 [07의 현행 대조](07-api-specification.md#app-admin)를 적용한다. ‘현행’은 Spring·Flyway V20과 [OpenAPI](../../contracts/openapi.json), [관리자 SDK](../../contracts/generated/admin/sdk.gen.ts)·[회원 SDK](../../contracts/generated/member/sdk.gen.ts)의 77개 호출이다. 관리자 40개와 회원 38개에서 X8 한 개가 겹친다. ‘목표’는 사용자 결정이고 ‘초안’은 구현 제안이다. **추가 권한·경로·입출력은 아직 사용할 수 없다.** 아래 링크마다 메서드·필드·타입·생략 조건·오류·재시도와 화면 처리를 정리했다.
+**2026-12-22 답변 당시 기준은 `983ac13`의 Flyway V20이다.** [02의 확정 목표](../foundation/02-requirements.md#app-admin)와 [07의 현행 대조](07-api-specification.md#app-admin)를 적용한다. [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. 아래 ‘현행’은 Spring과 [OpenAPI](../../contracts/openapi.json), [관리자 SDK](../../contracts/generated/admin/sdk.gen.ts)·[회원 SDK](../../contracts/generated/member/sdk.gen.ts)가 유지하는 외부 HTTP 호출 77개다. 관리자 40개와 회원 38개에서 X8 한 개가 겹친다. 일반 X8의 접근 범위도 V20과 같다. ‘목표’는 사용자 결정이고 ‘초안’은 구현 제안이다. **추가 권한·경로·입출력은 아직 사용할 수 없다.** 아래 링크마다 메서드·필드·타입·생략 조건·오류·재시도와 화면 처리를 정리했다.
 
 **정정과 추가 확정** · 과거 답변과 열람 범위가 다르면 [U52 정정](#answer-q63)을 우선한다. 회원 검색 노출 두 건과 새 인증 앱의 교체 확인은 [추가 결정](#answer-followup)으로 확정했다. [보완 요청 ①~⑩](#answer-followup)의 전송 방식·오류·한도·세션 처리와 표시명은 기술 제안이다.
 
