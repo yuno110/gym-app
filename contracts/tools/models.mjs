@@ -53,19 +53,21 @@ const card = {
   choices: array(ref('PassChoice')),
 };
 
+const announcement = { announcementId: uuid, title: text, isPinned: bool, publishedAt: instant };
+
 const staffEvent = { occurredAt: instant, accountId: uuid,
   operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
     'deactivate_coach', 'reactivate_coach') };
 
-// Y9. private.activity_operations(V32)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
+// Y9. private.activity_operations(V33)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
 export const activityOperation = strings('create_center', 'edit_center', 'suspend_center', 'resume_center',
   'issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach', 'deactivate_coach', 'reactivate_coach',
   'approve_join', 'reject_join', 'admin_disconnect', 'create_class_type', 'create_class',
   'update_class', 'change_capacity', 'cancel_class',
   'issue_pass', 'revoke_pass', 'change_pass_end', 'adjust_uses', 'admin_create_hold', 'admin_cancel_hold',
-  'admin_book', 'admin_cancel_booking', 'admin_cancel_wait', 'set_attendance');
+  'admin_book', 'admin_cancel_booking', 'admin_cancel_wait', 'set_attendance', 'publish_announcement');
 const activity = { eventId: uuid, occurredAt: instant, operation: ref('ActivityOperation'),
-  targetType: strings('center', 'account', 'application', 'member', 'classType', 'class', 'pass', 'hold', 'booking'),
+  targetType: strings('center', 'account', 'application', 'member', 'classType', 'class', 'pass', 'hold', 'booking', 'announcement'),
   targetId: uuid, targetLabel: text,
   memberName: { type: 'string', description: '수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.' } };
 const activityKeys = ['eventId', 'occurredAt', 'operation', 'targetType', 'actorRole'];
@@ -132,6 +134,8 @@ export const models = {
   BookingResult: object({ bookingId: uuid }),
   PassResult: object({ passId: uuid }),
   HoldResult: object({ holdId: uuid }),
+  AnnouncementResult: object({ announcementId: uuid }),
+  NotificationResult: object({ notificationId: uuid }),
 
   CenterSearch: array(object({ ...center, status: strings('none', 'pending', 'rejected', 'active'), canRequestJoin: bool })),
   MyCenters: object({
@@ -182,6 +186,10 @@ export const models = {
     registrationResult: nullable(strings('approved', 'rejected')), classId: nullable(uuid), classDate: nullable(date),
     passId: nullable(uuid), announcementId: nullable(uuid), createdAt: instant, readAt: nullable(instant),
   })),
+
+  // 26·27. 회원과 관리자가 같은 모양을 받는다. 본문은 상세에만 있고 처리자는 어디에도 없다.
+  Announcements: array(object(announcement)),
+  AnnouncementDetail: object({ ...announcement, body: { type: 'string', description: '저장한 그대로의 글. 줄바꿈을 지키고 서식 없는 글자로만 보여 준다.' } }),
 
   Applications: array(object({ joinRequestId: uuid, requestedAt: instant, consented: bool, ...profile, profileVersion: text })),
   LinkCandidates: object({

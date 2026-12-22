@@ -594,6 +594,43 @@ async function appBusiness(auth: string, a: string, b: string) {
   assert.ok((await success(member.listNotifications({ auth: a, query: place }))).some(n => n.kind === 'pass_changed'
     && n.title === '수강권 변경' && n.body.includes('홀딩이 신청됐어요.')));
   await success(admin.adminCancelHold({ ...at(helped), body: key() }));
+
+  // 54·26·27·29·30. 같은 공지를 관리자와 회원이 같은 모양으로 읽는다.
+  const notice = { title: '계약 <b>공지</b>', body: '첫 줄\n둘째 줄 https://example.invalid', isPinned: true };
+  await success(admin.publishAnnouncement({ ...at({}), body: { ...notice, title: '먼저 올린 고정 아님', isPinned: false, ...key() } }));
+  r = key();
+  const posted = await success(admin.publishAnnouncement({ ...at({}), body: { ...notice, ...r } }));
+  await done({ operation: 'publish_announcement', input: notice }, r.requestId, posted);
+  await failure(admin.publishAnnouncement({ ...at({}), body: { ...notice, body: '다름', ...r } }), 409, 'REQUEST_CONFLICT');
+  const announced = await success(member.listAnnouncements({ auth: a, path: place }));
+  assert.deepEqual(announced.map(x => x.isPinned), [true, false]);
+  assert.deepEqual(await success(admin.listCenterAnnouncements(at({}))), announced);
+  const full = await success(member.getAnnouncement({ auth: a, path: { ...place, ...posted } }));
+  assert.deepEqual(full, { ...announced[0], ...notice });
+  assert.deepEqual(await success(admin.getCenterAnnouncement(at(posted))), full);
+  await failure(member.getAnnouncement({ auth: a, path: { ...place, announcementId: randomUUID() } }), 403, 'ACCESS_DENIED');
+  const news = (await success(member.listNotifications({ auth: a, query: place }))).find(n => n.announcementId === posted.announcementId);
+  assert.ok(news && news.title === '새 공지' && news.body === notice.title && news.readAt === null);
+  const { notificationId } = news;
+  r = key();
+  assert.deepEqual(await success(member.markRead({ auth: a, path: { notificationId }, body: { ...place, ...r } })), { notificationId });
+  assert.deepEqual(await success(member.getCommandResult({ auth: a, body: { operation: 'mark_read', ...place, ...r, input: { notificationId } } })),
+    { state: 'DONE', result: { notificationId } });
+  await failure(member.markRead({ auth: b, path: { notificationId }, body: { ...place, ...key() } }), 403, 'ACCESS_DENIED');
+  r = key();
+  await success(member.markAllRead({ auth: a, body: r }));
+  assert.deepEqual(await success(member.getCommandResult({ auth: a, body: { operation: 'mark_all_read', centerId: null, ...r, input: {} } })),
+    { state: 'DONE', result: {} });
+  await success(member.markAllRead({ auth: a, body: { ...place, ...key() } }));
+  const inbox = await success(member.listNotifications({ auth: a, query: place }));
+  assert.ok(inbox.length && inbox.every(n => n.readAt !== null));
+  const centers = await success(member.listMyCenters({ auth: a }));
+  assert.ok(!centers.globalUnread && centers.active.find(x => x.centerId === place.centerId)?.hasUnread === false);
+  const writing = requestValidator('54');
+  assert.ok(writing({ ...notice, title: '🏋'.repeat(100), body: '가'.repeat(5000), ...key() }));
+  for (const wrong of [{ title: ' ' }, { title: '가'.repeat(101) }, { body: '\n' }, { body: '가'.repeat(5001) }, { isPinned: 'true' }, { reason }])
+    assert.equal(writing({ ...notice, ...key(), ...wrong }), false);
+
   const adjust = { delta: 1, note: reason };
   r = key();
   await success(admin.adjustUses({ ...at(pass), body: { ...adjust, ...r } }));

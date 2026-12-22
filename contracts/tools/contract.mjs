@@ -26,9 +26,12 @@ function request(name, raw) {
   if (name === 'ProfileRequest') Object.assign(fields, { name: { type: 'string' }, birthDate: date });
   if (name === 'OtpSendRequest') fields.purpose = strings('sign_in', 'reset', 'change_phone');
   if (name === 'OtpVerifyRequest') fields.purpose = strings('sign_in', 'reset');
+  // 54는 원본 JSON 타입을 DB에서 검사한다.
+  if (name === 'AnnouncementBody') Object.assign(fields, { title: { type: 'string', pattern: '\\S' }, body: { type: 'string', pattern: '\\S' },
+    isPinned: { type: 'boolean', description: '맨 위에 고정할지. 게시할 때만 정한다.' } });
   // 글자 수 상한(V31)은 새로 저장할 때 DB가 코드 포인트로 센다.
   const longest = { NewLessonBody: { title: 100, description: 2000, instructorName: 50 }, ClassTypeBody: { name: 50 },
-    IssueBody: { name: 100 } }[name] ?? {};
+    IssueBody: { name: 100 }, AnnouncementBody: { title: 100, body: 5000 } }[name] ?? {};
   for (const [key, maxLength] of Object.entries(longest)) fields[key].maxLength = maxLength;
   if (name === 'NewLessonBody') {
     // 41은 UTC 마이크로초로 저장하고 X8은 V10에서 원본 문자열을 검사한다.
@@ -190,8 +193,11 @@ function responses(schemas, errors, result, codes) {
 function queryVariant({ operationId, tags, result }, body, params) {
   const operation = operationId.replace(/[A-Z]/g, letter => '_' + letter.toLowerCase());
   const byCenter = params.some(p => p.name === 'centerId');
+  // 29·30은 센터를 본문에서 고른다. X8에서는 input이 아니라 바깥 centerId로 보낸다.
+  const chosen = ['mark_read', 'mark_all_read'].includes(operation);
   const input = (body.oneOf ?? [body]).map(variant => {
     const { requestId, ...fields } = variant.properties;
+    if (chosen) delete fields.centerId;
     for (const { name, schema } of params) if (name !== 'centerId') fields[name] = schema;
     // V31 전에 성공한 긴 값도 원래 입력으로 결과를 찾을 수 있어야 한다.
     if (['create_class_type', 'create_class', 'issue_pass'].includes(operation)) {
@@ -211,7 +217,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
     input.push({ ...object(old), description: '사유를 받기 전 요청의 결과 대조 전용. 새 요청에는 쓰지 않는다.' });
   }
   const shape = object({
-    operation: literal(operation), requestId: uuid, centerId: byCenter ? uuid : nil,
+    operation: literal(operation), requestId: uuid, centerId: byCenter ? uuid : chosen ? nullable(uuid) : nil,
     input: input.length === 1 ? input[0] : { oneOf: input },
   }, byCenter ? ['operation', 'requestId', 'centerId', 'input'] : ['operation', 'requestId', 'input']);
   // 발급 응답의 일회용 임시 비밀번호와 기한은 X8의 결과 타입에서 제외한다.
@@ -221,7 +227,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 14 : 29);
+    assert.equal(entries.length, role === 'member' ? 16 : 30);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [
