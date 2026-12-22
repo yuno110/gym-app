@@ -32,7 +32,7 @@
 
 - [확정 D-13] 관리자 조회는 GET `/api/v1/admin/centers/{centerId}/announcements`(26), GET `/api/v1/admin/centers/{centerId}/announcements/{announcementId}`(27)로 신설한다. 서버의 private 진입점이 먼저 해당 C의 유효 A를 검사하며 없으면 ACCESS_DENIED다.
 - 기존 07의 회원·관리자 공용 열 조회는 변경 전 설계다. 회원 경로는 회원 전용으로 남으며 관리자 웹은 회원의 확인 절차를 쓰지 않는다(Q-31·F-6). 아래 반환 필드는 기존 명세를 따른 요구다.
-- 공지 표 20과 26·27·54, 알림 발송 대기 24가 아직 없다. 게시·알림·결과 확인 흐름은 구현 후의 목표다. 54는 관리자 접두 아래 POST `…/announcements` 제안이다.
+- 공지 표 20과 26·27·54, 알림 발송 대기 24가 아직 없다. 게시·알림·결과 확인 흐름은 구현 후의 목표다. 54의 관리자 경로 POST `…/announcements`는 계약 초안 있음·미구현이다([12.1절 초안](../backend/07-api-specification.md#draft-q61)).
 
 ### 1.2 응답과 입력의 형태 [확정]
 

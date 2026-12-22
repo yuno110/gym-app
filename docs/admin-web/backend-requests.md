@@ -54,7 +54,7 @@ SF 7절의 행을 모두 옮겼다. 상태·요청의 성격·필요한 때·쓰
 
 ### 2.1 07에 명세가 있는 관리자 호출
 
-기존 표 19행과 별도 표 3행을 유지한다. 답변서 1·2.1절 기준 37·38·40·41·X5·X6·X8이 구현됐고 V10에서 46~52도 구현됐다. 26·27의 명세는 기존 회원 경로 기준이고 관리자 경로는 D-13으로 신설 예정이다. 단계는 U2·U9를 따른다.
+기존 표 19행과 별도 표 3행을 유지한다. 답변서 1·2.1절 기준 37·38·40·41·X5·X6·X8이 구현됐고 V10에서 46~52도 구현됐다. 26·27의 명세는 기존 회원 경로 기준이고 D-13으로 신설할 관리자 경로는 계약 초안 있음·미구현이다. 단계는 U2·U9를 따른다.
 
 | 번호 | 07 이름과 요지 | 상태 | 요청의 성격 | 필요한 때 | 쓰는 화면 | 위치 |
 |---|---|---|---|---|---|---|
@@ -74,7 +74,7 @@ SF 7절의 행을 모두 옮겼다. 상태·요청의 성격·필요한 때·쓰
 | 51 | admin_cancel_booking · 대리 취소 | 구현됨(V10) | 07 계약 | 베타 | AW-27 | [CL 7절](screen-specs-classes.md#aw-27) |
 | 52 | admin_cancel_wait · 대기 대리 취소 | 구현됨(V10) | 07 계약 | 베타 이후 | AW-22 | CL 4절(자리만) |
 | 53 | set_attendance · 출석·결석 체크와 정정 | 명세만 있음 | 07 계약 | 베타 | AW-22 | CL 4절 |
-| 54 | publish_announcement · 공지 게시 | 명세만 있음(공지 표 20 없음) | 07 계약 | 베타 | AW-41 | [AN 3절](screen-specs-announcements.md#aw-41) |
+| 54 | publish_announcement · 공지 게시 | 명세만 있음(공지 표 20 없음). 관리자 경로와 앱 관리자 적용은 계약 초안 있음·미구현 | 07 계약 | 베타 | AW-41 | [AN 3절](screen-specs-announcements.md#aw-41) |
 | 26 | list_announcements · 공지 목록(관리자 전용 조회) | 계약 초안 있음·미구현([12.1절 초안](../backend/07-api-specification.md#draft-q61), D-13) | 관리자 경로 신설 | 베타 | AW-40 | [AN 2절](screen-specs-announcements.md#aw-40) |
 | 27 | get_announcement · 공지 상세(관리자 전용 조회) | 계약 초안 있음·미구현([12.1절 초안](../backend/07-api-specification.md#draft-q61), D-13) | 관리자 경로 신설 | 베타 | AW-42 | [AN 4절](screen-specs-announcements.md#aw-42) |
 
