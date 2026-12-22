@@ -348,7 +348,7 @@ U47로 폐기하고 번호를 재사용하지 않는다. 최고 관리자 최초
 
 목록은 입력 없이 centerId·name·address·headIssued와 `centerStatus`(active / suspended)·`statusVersion`을 받는다(상태 두 값은 V25). 전화·운영 시간·소개는 받지 않는다.
 
-상세는 C로 한 건을 읽어 기본 정보 다섯 값, `headIssued`, `centerStatus`, `statusVersion`을 준다([구현됨(V24)](../backend/07-api-specification.md#platform-centers)). `statusVersion`은 정지·복구 때마다 1씩 오르고 기본 정보 수정으로는 바뀌지 않는다. 예약 설정 다섯 값은 상세에 없고 Y7에서 읽는다(Y7은 미구현).
+상세는 C로 한 건을 읽어 기본 정보 다섯 값, `headIssued`, `centerStatus`, `statusVersion`을 준다([구현됨(V24)](../backend/07-api-specification.md#platform-centers)). `statusVersion`은 정지·복구 때마다 1씩 오르고 기본 정보 수정으로는 바뀌지 않는다. 예약 설정 다섯 값은 상세에 없고 Y7에서 읽는다([구현됨(V34)](../backend/07-api-specification.md#center-settings)).
 
 ### 4.3 AM4 센터 생성(변경) · 구현됨(V24)
 
@@ -391,7 +391,7 @@ AM11-head의 입력은 3.6절을 따르며 `reason`이 필수다(구현됨 V23).
 
 ## 5. 선택한 센터의 업무
 
-[확정 U46·48] 전체 목록 → 센터 직접 선택 → [최고 관리자 화면](screen-specs-staff.md#support) 조회·변경 → 센터 전환 또는 목록 복귀 순이다. 앱 관리자 모드와 대상 센터를 상시 표시한다. 본인 자격으로 처리하고 실제 처리자를 기록한다. [CM 7절](screen-specs-common.md#aw-02)의 전환·실패 처리를 따른다. 구현된 센터 업무(V22·V23), 처리 이력(V27), 회원 목록·수업 일정·수업 종류 조회(V28), 출석 입력·정정(53)과 오늘 현황·승인 대기 건수(V29), 수업 수정·정원 변경·폐강(V31), 대신 홀딩 신청(V32), 공지 조회·게시(V33)는 앱 관리자도 쓴다. 출석과 폐강에서 더 보내는 값은 [입력 차이표](screen-specs-staff.md#app-admin-inputs)를 따른다. 예약 규칙 설정과 수업 템플릿처럼 아직 없는 업무는 [07 12절 초안](../backend/07-api-specification.md#admin-contract-draft) 또는 별도 계약을 기다린다. 보완 요청의 답과 아직 별도 계약을 기다리는 항목은 [BR 10.3절](backend-requests.md#draft-followup)에 있다.
+[확정 U46·48] 전체 목록 → 센터 직접 선택 → [최고 관리자 화면](screen-specs-staff.md#support) 조회·변경 → 센터 전환 또는 목록 복귀 순이다. 앱 관리자 모드와 대상 센터를 상시 표시한다. 본인 자격으로 처리하고 실제 처리자를 기록한다. [CM 7절](screen-specs-common.md#aw-02)의 전환·실패 처리를 따른다. 구현된 센터 업무(V22·V23), 처리 이력(V27), 회원 목록·수업 일정·수업 종류 조회(V28), 출석 입력·정정(53)과 오늘 현황·승인 대기 건수(V29), 수업 수정·정원 변경·폐강(V31), 대신 홀딩 신청(V32), 공지 조회·게시(V33), 예약 규칙 설정(39·Y7)과 수업 템플릿(TM1~TM4)(V34)은 앱 관리자도 쓴다. 출석과 폐강에서 더 보내는 값은 [입력 차이표](screen-specs-staff.md#app-admin-inputs)를 따른다. 보완 요청의 답은 [BR 10.3절](backend-requests.md#draft-followup)에 있다.
 
 <a id="decisions"></a>
 
