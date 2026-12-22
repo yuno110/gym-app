@@ -496,7 +496,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 ### V21 앱 관리자 처리자와 센터 업무 이력
 
-HTTP 77개와 일반 X8은 V20 범위다. 내부 명령은 승인·거절, 수업 종류·회차 생성, 수강권 발급, 홀딩 취소, 대리 예약·대기 취소(36·37·40·41·45·49·50·52)만 허용한다. 별도 소속이나 04를 만들지 않는다. 사유·전후 값이 필요한 변경, 출석 실행, 이력 조회 확장과 외부 API 연결은 후속이다.
+V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개와 일반 X8은 V20 범위다. 내부 명령은 승인·거절, 수업 종류·회차 생성, 수강권 발급, 홀딩 취소, 대리 예약·대기 취소(36·37·40·41·45·49·50·52)만 허용한다. 별도 소속이나 04를 만들지 않는다. 사유·전후 값이 필요한 변경, 출석 실행, 이력 조회 확장과 외부 API 연결은 후속이다.
 
 | 역할 | V21 권한·정책·함수 |
 |---|---|
@@ -510,6 +510,19 @@ HTTP 77개와 일반 X8은 V20 범위다. 내부 명령은 승인·거절, 수�
 | `gym_link_read` | 06·10의 SELECT(app_action_id) 추가. X4가 같은 C·신청과 두 처리자 열을 함께 대조한다. 기존 직원 접근 조건과 응답 M 유지 |
 
 새 역할은 없다. 배포 계정은 `gym_deploy`·`gym_auth`·`gym_link_read`·`gym_command_accept`·`gym_command_entry`·`gym_command_exec`에 INHERIT FALSE를 유지한다. 이관 거래 안에서만 이 여섯 역할의 SET, 소유자 `gym_deploy`를 제외한 다섯 역할의 private CREATE, `gym_command_exec`의 core CREATE를 허용하고 회수한다. 함수의 search_path는 비우고 PUBLIC EXECUTE는 허용하지 않는다.
+
+## V22 앱 관리자의 센터 업무 (2026-12-22)
+
+[V22](../src/main/resources/db/migration/V22__app_admin_center_business.sql)는 V21 처리자 기록 위에 조회 5개·변경 13개와 X8의 외부 접근을 연다. V1~21은 유지하고 기존 행의 값은 바꾸지 않는다. 역할별 권한은 [06 V22](../../docs/backend/06-security.md#v22-app)에 있다.
+
+| 기존 구현 | V22 변경 |
+|---|---|
+| V20 `business_access`·`business_actor` | 직원 판정은 그대로다. `center_actor`가 앱 관리자와 직원 중 한쪽 판정만 호출하고 `app_business_reader`가 RLS에 선택한 C를 준다 |
+| V4·9·20의 조회 정책과 V20·21의 조회 함수 | 앱 관리자 분기를 선택한 C로 한정해 추가했다. X5의 앱 관리자 `note_required`만 항상 참이다 |
+| V20 `accept_command`, V21 `accept_app_command`·`call_app_command` | 접수를 `accept_command` 하나로 합치고 내부 전용 두 함수를 삭제했다. 입력은 `app_arguments`로 정규화한다 |
+| V8 `admin_disconnect`, V10 `revoke_pass`·`change_pass_end`·`adjust_uses`, V21 `admin_cancel`·`run_command` | 앱 관리자 처리자를 원장에 쓰고 전후 값을 이력에 남긴다. 업무 조건·잠금 순서·알림은 그대로다 |
+| V21 `center_actions` | `reason`·`before_value`·`after_value`와 동작별 필수·금지 CHECK를 추가했다. 기존 행은 모두 NULL이다 |
+| V20 `get_command_result` | 현재 처리자 종류를 DB가 정한다. 직원·앱 관리자·이전 자격의 결과를 서로 넘기지 않는다 |
 
 ## 미이식 옛 이관(다음 V 파일 대상)
 

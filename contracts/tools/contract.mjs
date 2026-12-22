@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cancelReview, date, gender, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
+import { cancelReview, reason, date, gender, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
 import { metadata, operations } from './operations.mjs';
 
 const content = schema => ({ content: { 'application/json': { schema } } });
@@ -43,15 +43,25 @@ function request(name, raw) {
   if (name === 'AdjustBody') fields.delta.not = { const: 0 };
   // 51은 원본 JSON 타입을 DB에서 검사한다. note에는 문자열과 null만 허용한다.
   if (name === 'AdminCancelBody') fields.note = { type: 'string' };
+  // 38·46·47의 사유는 앱 관리자에게만 필수다. 직원 입력에는 키가 없어야 하므로 두 본문을 나눈다.
+  const appReason = ['DisconnectBody', 'RevokeBody', 'EndDateBody'].includes(name);
+  if (appReason) delete fields.reason;
   const optional = Object.keys(fields).filter(key => !required.includes(key));
   for (const key of optional) fields[key] = nullable(fields[key]);
 
+  if (appReason) {
+    return { oneOf: [
+      { ...object(fields, required), description: '최고 관리자와 코치 입력. reason을 받지 않는다.' },
+      { ...object({ ...fields, reason }, [...required, 'reason']), description: '앱 관리자 입력' },
+    ] };
+  }
   if (name === 'AdminCancelBody') {
     const { note, requestId } = fields;
     return { oneOf: [
       { ...object({ note, requestId }, ['requestId']), description: '기존 최고 관리자 전용 입력' },
-      object({ note, requestId, cancelReview, warningConfirmed: { type: 'boolean' } },
+      { ...object({ note, requestId, cancelReview, warningConfirmed: { type: 'boolean' } },
         ['requestId', 'cancelReview', 'warningConfirmed']),
+      description: '코치·최고 관리자·앱 관리자 입력. 앱 관리자는 공백이 아닌 note도 필수다.' },
     ] };
   }
   if (name === 'ApproveBody') {
@@ -109,7 +119,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
   const input = (body.oneOf ?? [body]).map(variant => {
     const { requestId, ...fields } = variant.properties;
     for (const { name, schema } of params) if (name !== 'centerId') fields[name] = schema;
-    return object(fields);
+    return { ...object(fields), ...(variant.description && { description: variant.description }) };
   });
   const shape = object({
     operation: literal(operation), requestId: uuid, centerId: byCenter ? uuid : nil,

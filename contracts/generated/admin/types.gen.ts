@@ -541,6 +541,12 @@ export type Hold = {
 
 export type DisconnectBody = {
     requestId: string;
+} | {
+    /**
+     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     */
+    reason: string;
+    requestId: string;
 };
 
 export type IssueBody = {
@@ -581,6 +587,23 @@ export type PassResult = {
 
 export type EndDateBody = {
     endsOn: string;
+    requestId: string;
+} | {
+    endsOn: string;
+    /**
+     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     */
+    reason: string;
+    requestId: string;
+};
+
+export type RevokeBody = {
+    requestId: string;
+} | {
+    /**
+     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     */
+    reason: string;
     requestId: string;
 };
 
@@ -803,6 +826,12 @@ export type AdminCommand = {
     centerId: string;
     input: {
         centerMemberId: string;
+    } | {
+        centerMemberId: string;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
     };
     operation: 'admin_disconnect';
     requestId: string;
@@ -838,6 +867,13 @@ export type AdminCommand = {
     input: {
         endsOn: string;
         passId: string;
+    } | {
+        endsOn: string;
+        passId: string;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
     };
     operation: 'change_pass_end';
     requestId: string;
@@ -845,6 +881,12 @@ export type AdminCommand = {
     centerId: string;
     input: {
         passId: string;
+    } | {
+        passId: string;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
     };
     operation: 'revoke_pass';
     requestId: string;
@@ -2253,7 +2295,7 @@ export type ChangePassEndResponses = {
 export type ChangePassEndResponse = ChangePassEndResponses[keyof ChangePassEndResponses];
 
 export type RevokePassData = {
-    body: RequestKeyBody;
+    body: RevokeBody;
     path: {
         centerId: string;
         passId: string;

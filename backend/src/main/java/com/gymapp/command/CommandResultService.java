@@ -21,6 +21,7 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * X8 결과 확인. input 의 최상위 키만 camelCase → snake_case 로 바꾸고(07 1장 "X8 input 도 같은 규칙", 값은 그대로) 정규화·
  * 해시·접근 범위 판정은 DB 함수가 한다. 주체 종류는 검증된 접근 토큰 대상에서 정한다(회원 앱 → member, 관리자 웹 → admin).
+ * 관리자 웹의 직원·앱 관리자 구분은 토큰이 아니라 DB가 현재 세션과 자격으로 정한다(V22).
  */
 @Service
 public class CommandResultService {

@@ -6,6 +6,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeSet;
@@ -88,6 +92,19 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 			exec(c, "select private.release_version('ios', 10, 12, 'https://example.invalid/store')");
 			c.commit();
 		}
+		String operatorPassword = TemporaryPassword.generate();
+		try (Connection c = deployConnection()) {
+			AdminBootstrap.execute(c, "contract.operator", operatorPassword, false);
+		}
+		// 부여 시각은 DB 시계, 요청 시각은 멈춘 시험 시계다. 부여 뒤 요청이 되도록 다른 자료를 만들기 전에 맞춘다.
+		// 초 단위를 지킨다(AuthTestConfig). 마이크로초 아래 자리가 섞이면 DB가 올림한 인증 시각이 멈춘 시계보다 뒤가 되어 REAUTH_REQUIRED가 난다.
+		Instant granted;
+		try (Connection c = deployConnection(); var row = c.createStatement().executeQuery("select clock_timestamp()")) {
+			row.next();
+			granted = row.getObject(1, OffsetDateTime.class).toInstant();
+		}
+		this.clock.advance(Duration.between(this.clock.base(), granted.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1)));
+		assertThat(this.clock.base()).isAfter(granted).isEqualTo(this.clock.base().truncatedTo(ChronoUnit.SECONDS));
 		ensureTerms();
 		var center = provisionCenter("계약 시험");
 		String phone = newPhone();
@@ -95,10 +112,6 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 		String nextPhone = "01000000001";
 		var signup = Map.of("phone", phone, "code", lastCode(phone, OtpPurpose.SIGN_IN),
 				"nextPhone", nextPhone, "nextCode", this.sms.fixedCodeFor(normalized(nextPhone)).orElseThrow());
-		String operatorPassword = TemporaryPassword.generate();
-		try (Connection c = deployConnection()) {
-			AdminBootstrap.execute(c, "contract.operator", operatorPassword, false);
-		}
 		return Map.of("port", this.port, "centerId", center, "otherCenter", provisionCenter("다른 센터"),
 				"operatorPassword", operatorPassword, "member", newMemberToken(), "share", TERM_CENTER_SHARE,
 				"service", TERM_SERVICE, "privacy", TERM_PRIVACY, "today", today(), "signup", signup);

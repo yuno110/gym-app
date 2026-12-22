@@ -18,7 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** V21. 내부 조합 함수는 격리 DB에서 소유자 역할로만 호출한다. 기존 API는 실제 HTTP로 검사한다. */
+/** V21 처리자 기록과 잠금. V22부터 직원과 같은 call_command를 앱 접속 역할로 부른다. 외부 HTTP는 AppAdminCenterBusiness 시험이 본다. */
 class AppAdminActorIntegrationTest extends HoldPassSupport {
 
 	private final UUID account = UUID.randomUUID();
@@ -59,8 +59,8 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		try (Connection db = deployConnection()) {
 			db.setAutoCommit(false);
 			actor(db, user);
-			exec(db, "set local role gym_command_entry");
-			try (var ps = db.prepareStatement("select private.call_app_command(?,?,?,?,?::jsonb)")) {
+			exec(db, "set local role gym_app");
+			try (var ps = db.prepareStatement("select private.call_command(?,?,?,?,?::jsonb)")) {
 				ps.setObject(1, odt(clock.base()));
 				ps.setString(2, op);
 				ps.setObject(3, key);
@@ -73,6 +73,16 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 					return ref;
 				}
 			}
+		}
+	}
+
+	/** 앱 관리자 자격 판정만 실행 소유자로 부른다. */
+	private void judge(Admin user, String op, UUID center) throws SQLException {
+		try (Connection db = deployConnection()) {
+			db.setAutoCommit(false);
+			actor(db, user);
+			exec(db, "set local role gym_command_exec");
+			exec(db, "select private.app_business_actor(?,?,?)", odt(clock.base()), center, op);
 		}
 	}
 
@@ -90,7 +100,7 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 	}
 
 	@Test
-	void selectionNeedsNoHeadOrAffiliationAndNeverOpensThePublicCommandOrX8() throws Exception {
+	void selectionNeedsNoHeadOrAffiliationAndOpensThePublicCommandAndX8() throws Exception {
 		UUID first = provisionCenter("미발급");
 		UUID other = provisionCenter("다른 지점");
 		UUID type = type(first);
@@ -107,9 +117,15 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		assertThat(count("select count(*) from app.center_admins where center_id in (?,?)", first, other)).isZero();
 		assertThat(count("select count(*) from private.admin_memberships where account_id=?", account)).isZero();
 		assertThat(count("select count(*) from private.pending_commands where auth_user_id=?", account)).isZero();
-		assertFailure(createClassType(app, first, "앱 처리", request), 403, "ACCESS_DENIED");
-		assertFailure(listJoins(app, first), 403, "ACCESS_DENIED");
-		assertFailure(x8(app.token(), "create_class_type", request, first, name), 403, "ACCESS_DENIED");
+		Reply replay = createClassType(app, first, "앱 처리", request);
+		ok(replay);
+		assertThat(replay.data().path("classTypeId").asString()).isEqualTo(type.toString());
+		ok(listJoins(app, first));
+		Reply mine = x8(app.token(), "create_class_type", request, first, name);
+		ok(mine);
+		assertThat(mine.data().path("state").asString()).isEqualTo("DONE");
+		assertThat(mine.data().path("result").path("classTypeId").asString()).isEqualTo(type.toString());
+		assertThat(actions()).isEqualTo(2);
 		Admin head = newAdmin(first);
 		Reply result = x8(head.token(), "create_class_type", request, first, name);
 		ok(result);
@@ -126,14 +142,21 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		Gym gym = newGym("자격");
 		UUID c = gym.center();
 		fails("GA004", () -> type(UUID.randomUUID()));
-		fails("GA004", () -> type(null));
-		fails("GA004", () -> command(gym.admin(), c, "create_class_type", request, name));
+		fails("GA002", () -> type(null));
+		fails("GA004", () -> judge(app, "create_class_type", null));
+		// 직원은 앱 관리자로 판정되지 않는다(공용 진입점에서는 직원 A로만 처리된다).
+		fails("GA004", () -> judge(gym.admin(), "create_class_type", c));
 		Admin mixed = new Admin(account, gym.admin().sessionId(), null, app.token());
 		fails("GA001", () -> command(mixed, c, "create_class_type", request, name));
 		fails("GA002", () -> command(app, c, "create_class_type", request, Map.of("name", "시험", "actor_id", qualification)));
-		for (String op : List.of("admin_cancel_booking", "revoke_pass", "admin_disconnect", "reset_coach",
-				"set_attendance", "change_pass_end", "adjust_uses", "unknown")) {
-			fails("GA004", () -> command(app, c, op, request, Map.of()));
+		// V22에서 연 다섯 업무는 사유·대상이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
+		for (String op : List.of("admin_cancel_booking", "revoke_pass", "admin_disconnect", "change_pass_end",
+				"adjust_uses")) {
+			fails("GA002", () -> command(app, c, op, request, Map.of()));
+		}
+		for (String op : List.of("reset_coach", "set_attendance", "unknown")) {
+			fails("GA002", () -> command(app, c, op, request, Map.of()));
+			fails("GA004", () -> judge(app, op, c));
 		}
 		try (Connection db = deployConnection()) {
 			exec(db, "update private.auth_sessions set initial_only=true where id=?", app.sessionId());
@@ -164,8 +187,11 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		fails("GA005", () -> command(app, provisionCenter("별도"), "approve_join", request, args));
 		assertThat(command(app, c, "approve_join", request, args)).isEqualTo(j);
 		assertThat(command(app, c, "approve_join", request, args)).isEqualTo(j);
-		ok(approvedLink(gym.admin(), c, j));
-		assertFailure(approvedLink(app, c, j), 403, "ACCESS_DENIED");
+		Reply link = approvedLink(gym.admin(), c, j);
+		ok(link);
+		Reply sameLink = approvedLink(app, c, j);
+		ok(sameLink);
+		assertThat(sameLink.data()).isEqualTo(link.data());
 		assertThat(count("""
 			select count(*) from app.join_requests j join app.membership_links l on l.request_id=j.id
 			  join private.center_actions a on a.id=j.app_action_id and a.id=l.app_action_id
@@ -405,9 +431,11 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		UUID c = provisionCenter("권한 검사");
 		assertThat(count("""
 			select count(*) from pg_proc where pronamespace in ('core'::regnamespace,'private'::regnamespace)
-			  and proname in ('app_business_actor','lock_app_business_actor','call_app_command','accept_app_command','app_action')
+			  and proname in ('app_business_actor','lock_app_business_actor','app_action','center_actor',
+			    'app_business_reader','app_arguments','keep_change')
 			  and not has_function_privilege('gym_app',oid,'EXECUTE') and not has_function_privilege('public',oid,'EXECUTE')
-			  and proconfig @> array['search_path=""']""")).isEqualTo(5);
+			  and proconfig @> array['search_path=""']""")).isEqualTo(7);
+		assertThat(count("select count(*) from pg_proc where proname in ('call_app_command','accept_app_command')")).isZero();
 		assertThat(count("""
 			select count(*) from information_schema.column_privileges where table_schema='private'
 			  and table_name='center_actions' and grantee<>'gym_deploy'

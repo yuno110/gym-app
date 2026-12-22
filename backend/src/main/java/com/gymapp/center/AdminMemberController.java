@@ -21,7 +21,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * 관리자 센터 회원 관리(07 7장 38·X5, 경로는 1장 대응표의 `…/members/{centerMemberId}`(V9)·`…/disconnect`(V8)).
- * 관리자 웹 접근 토큰이 필요하고 해당 C 의 유효 권한(04)과 대상 M 의 소속·상태는 DB 함수가 매 호출 다시 확인한다.
+ * 관리자 웹 접근 토큰이 필요하고 해당 C 의 직원 권한(04) 또는 앱 관리자 자격(37)과 대상 M 의 소속·상태는 DB 함수가 매 호출 다시 확인한다.
  */
 @RestController
 @RequestMapping("/api/v1/admin/centers/{centerId}/members")
@@ -43,8 +43,8 @@ public class AdminMemberController {
 		return ApiResponse.success(this.centers.getCenterMember(principal, centerId, centerMemberId));
 	}
 
-	/** 38 입력: R 만(M 은 경로). */
-	public record DisconnectBody(@NotNull UUID requestId) {
+	/** 38 입력: R(M 은 경로). 앱 관리자만 reason(공백 불가)을 필수로 보낸다. 직원이 보내면 INVALID_INPUT 이다. */
+	public record DisconnectBody(JsonNode reason, @NotNull UUID requestId) {
 	}
 
 	/**
@@ -55,7 +55,8 @@ public class AdminMemberController {
 	ApiResponse<Map<String, Object>> disconnect(@PathVariable UUID centerId, @PathVariable UUID centerMemberId,
 			@Valid @RequestBody DisconnectBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(AdminCenterController.ref("centerMemberId",
-				this.centers.adminDisconnect(principal, centerId, centerMemberId, body.requestId())));
+				this.centers.adminDisconnect(principal, centerId, centerMemberId, body.reason(),
+						body.requestId())));
 	}
 
 }

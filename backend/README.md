@@ -135,7 +135,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 ### V21 앱 관리자 처리자와 센터 업무 이력
 
-HTTP 77개와 일반 X8은 V20 범위다. 내부 명령은 승인·거절, 수업 종류·회차 생성, 수강권 발급, 홀딩 취소, 대리 예약·대기 취소(36·37·40·41·45·49·50·52)만 허용한다. 별도 소속이나 04를 만들지 않는다. 사유·전후 값이 필요한 변경, 출석 실행, 이력 조회 확장과 외부 API 연결은 후속이다.
+V21 시점의 기록이다. [V22](../docs/backend/06-security.md#v22-app)에서 앱 관리자의 센터 업무 18개와 그 X8을 HTTP로 열고 아래 `call_app_command`·`accept_app_command`를 없앴다. 당시 HTTP 77개와 일반 X8은 V20 범위였다. 내부 명령은 승인·거절, 수업 종류·회차 생성, 수강권 발급, 홀딩 취소, 대리 예약·대기 취소(36·37·40·41·45·49·50·52)만 허용한다. 별도 소속이나 04를 만들지 않는다. 사유·전후 값이 필요한 변경, 출석 실행, 이력 조회 확장과 외부 API 연결은 후속이다.
 
 | 역할 | V21 권한·정책·함수 |
 |---|---|
@@ -156,7 +156,7 @@ HTTP 77개와 일반 X8은 V20 범위다. 내부 명령은 승인·거절, 수�
 
 [AM1·AM2·Y3 계약](../docs/backend/07-api-specification.md#admin-auth)은 8개 경로다. 브라우저와 API를 동일 사이트에 두고 `GYM_ADMIN_ORIGINS`에 허용할 정확한 HTTPS 출처를 쉼표로 구분한다. 운영 기본값은 빈 목록이다. local과 test는 `http://localhost:5173`을 사용한다. 허용 범위는 관리자 경로와 공용 X8이다. 관리자 인증 변경은 Origin과 `X-Admin-Request: 1`을 함께 검사한다. [SDK 예시](../contracts/README.md#admin-auth)처럼 credentials를 include로 설정한다. 접근 토큰은 메모리에만 두고 갱신 토큰은 브라우저의 `__Secure-gym-admin` 쿠키로만 주고받는다(HttpOnly, Secure, SameSite=Strict, Domain 미지정, Path=/api/v1/admin/auth).
 
-**서버 운영 명령**은 배포된 V21 DB와 `gym_op_bootstrap`으로 SET LOCAL ROLE 할 수 있는 전용 운영 접속 계정이 필요하다. 운영 접속 계정 발급은 배포 환경에서 분리한다. `GYM_OPERATOR_DB_URL`에는 자격 정보 없는 JDBC URL, `GYM_OPERATOR_DB_USER`에는 그 접속 계정 이름만 넣는다. 일반 서버와 별도 프로세스로 실행한다. backend에서 `gradlew.bat bootJar`로 빌드한 뒤 대화형 콘솔에서 필요한 한 명령을 선택한다.
+**서버 운영 명령**은 배포된 V22 DB와 `gym_op_bootstrap`으로 SET LOCAL ROLE 할 수 있는 전용 운영 접속 계정이 필요하다. 운영 접속 계정 발급은 배포 환경에서 분리한다. `GYM_OPERATOR_DB_URL`에는 자격 정보 없는 JDBC URL, `GYM_OPERATOR_DB_USER`에는 그 접속 계정 이름만 넣는다. 일반 서버와 별도 프로세스로 실행한다. backend에서 `gradlew.bat bootJar`로 빌드한 뒤 대화형 콘솔에서 필요한 한 명령을 선택한다.
 
 | 목적 | 명령 |
 |---|---|
@@ -321,7 +321,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 ~~~
 
 - Testcontainers가 개발용 Compose 컨테이너와 별개인 일회용 `postgres:17` 컨테이너를 띄우고(같은 initdb 스크립트·시간대), Flyway를 배포 계정으로 적용한 뒤 앱을 `gym_app`으로 띄운다. 개발용 DB가 꺼져 있어도 된다.
-- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1~V21 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
+- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1~V22 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
 - `auth.StaffAccountIntegrationTest`는 격리 PostgreSQL 17에서 직원 계정 HTTP, U43 의존 조합, 처리 중 X8과 롤백, 중복과 경합, 자격·A 회수, 이력 열람 및 실행 권한을 확인한다.
 - `auth.StaffBusinessIntegrationTest`는 코치별 DB 권한·HTTP 응답과 변경·X8, 51의 경고 변경·마감 조건, 요청 키·센터 잠금 대기 중 회수와 재부여, 이종 결과 참조 보호를 확인한다.
 - `auth.PhoneStatusIntegrationTest`, `auth.PhoneStatusGlobalLimitIntegrationTest`는 01·02의 분리, 가입 전후와 탈퇴, 등록·미등록의 동일한 제한, 동시 요청·창 경계·OTP 독립성, HMAC 열과 권한, 24시간 정리를 확인한다.
@@ -332,7 +332,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 - `auth.AuthConcurrencyIntegrationTest`: 실제 스레드 동시 요청(CountDownLatch, 각 3회 반복). 같은 번호 틀린 비밀번호 15개 동시 → 35 행(=비교 횟수) 정확히 5·나머지 LOGIN_LOCKED·뒤의 맞는 비밀번호 거절, 15개 묶음 12번째에 맞는 비밀번호 → 5칸 안이면 성공 1건(그 전 실패 4건 이하)·밖이면 성공 없음, 같은 세션 password-check 12개 동시 → 비교 5. 같은 세 시험을 요청마다 시각을 0~50ms 앞당기는 흔들린 시험 시계(`MutableClock.jitter`)로도 반복한다(성공이 끼면 성공 전 해제 4건 이하·성공 뒤 미해제 5건 이하).
 - `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 31~38 직접 접근 거절(42501)·표와 열 권한 없음·FORCE RLS·회원 인증 함수 속성(`auth_*` 진입 15개·내부 4개), 잠금 이름 공간 72001~72008·IP 해시 키, IP별·전체·일일 발송 제한, 미가입 찾기 거절 행과 제한 우선 순서, 확정 전에 남은 비밀번호 시도 예약의 실패 집계, 1ms씩 줄어드는·뒤섞인 판정 시각으로 차례로 부른 로그인 예약(번호별 5·IP별 20)·password-check 예약(세션별 5)·발송(IP별 4·번호별 1시간 3·번호별 24시간 2·60초 재요청 1)이 상한을 넘지 않음(함수 직접).
 - `auth.AdminAuthIntegrationTest`는 최초 앱 관리자 생성·복구, 임시 비밀번호와 제한 세션, 쿠키 회전·무활동 만료, 로그인 잠금, 코치 비활성화, 앱 관리자 자격 회수 후 세션 폐기(401), 센터 권한 회수 후 빈 Y3와 관리자 X8 거절(403), 관리자 진입 함수 10개와 내부 함수의 실행 권한을 확인한다.
-- `auth.AppAdminActorIntegrationTest`는 V21 내부 명령을 격리 DB에서 조합 함수 소유자로 호출한다. 센터 분리, 7개 처리자 참조, 중복·회수·재부여·잠금 경합, 회원·시스템 처리, 기존 HTTP와 X8 제한을 확인한다. `auth.FirstFlowUpgradeTest`는 V20 업무·계정 이력과 결과 보존, Flyway 검증과 재실행을 확인한다.
+- `auth.AppAdminActorIntegrationTest`는 V21 처리자 기록을 공용 `call_command`로 확인한다. 센터 분리, 7개 처리자 참조, 중복·회수·재부여·잠금 경합, 회원·시스템 처리를 본다. `auth.AppAdminCenterBusinessIntegrationTest`는 V22의 업무 18개와 X8을 실제 HTTP로 부르고 조회 비교, 사유·전후 값과 비노출, 센터 격리, 권한 거절, 동시 요청을 확인한다. `auth.FirstFlowUpgradeTest`는 V20 업무·계정 이력과 V21 이력·결과의 보존, Flyway 검증과 재실행을 확인한다.
 - `auth.MemberFlowIntegrationTest`(V3, HTTP): 가입 흐름(A1 sign_in → A2 → A4 → 03 → 02), 같은 R·새 R·다른 입력(REQUEST_CONFLICT), 비밀번호 없음·인증번호 10분 초과·비밀번호 로그인 세션의 REAUTH_REQUIRED, 이름·성별·날짜·R 누락·추가 필드 거절, 약관 누락·옛 버전·다른 종류·없는 id의 TERMS_CHANGED, 만 14세 전날 거절·당일 허용, 거절 뒤 회원·결과 0건, 두 기기 동시 가입 10건 → 회원 1·동의 2, 미완료 계정의 찾기 발송 거절(제한에 셈)·완료 뒤 발송, 번호 변경(성공·새 번호 로그인·옛 번호 실패·10분 초과 REAUTH·그사이 점유된 번호 거절·동시 변경 1건만 성공), 탈퇴(5분 안 성공·모든 세션·갱신 401·01·31·23·25 삭제·03 유지·같은 번호 재가입 새 U·N, 가입 세션·5분 초과 REAUTH, 미완료 SIGNUP_INCOMPLETE), 기기 등록(유지·reset·교체·다른 세션·다른 회원 인계·재전송·충돌·입력 오류·미완료), E1 기기 정리(V 생략 STATE_CHANGED·자기 기기만·인계된 V 보존·미완료 세션), 재사용 감지·A4의 세션 삭제에 따른 기기 연쇄 삭제.
 - `auth.MemberDatabaseIntegrationTest`(V3): `gym_app`의 01·02·03·23·25 직접 접근과 내부 함수(change_phone·remove_device·actor_session·도우미·core.check_terms) 거절(42501), 표 소유·FORCE RLS, 새 소유자 속성·private CREATE 회수, 진입 함수 definer·빈 search_path·EXECUTE 범위, PUBLIC EXECUTE 0, 23 FK 연쇄, 72007, 번호 변경 함수의 비밀번호 재판정, 미완료 계정 찾기의 제한 우선 순서, V2 이월 보완 (a) 로그인·password-check 성공 시 1분 넘게 이른 pending 해제(1분 안은 유지).
 - `auth.CenterFlowIntegrationTest`(V4, HTTP): 검색 → 신청 → X3 → 35 → 승인 → X4 → 09·알림, 같은 R 재전송·다른 입력, 검토값 불일치·조합 오류, 거절 → 카드 표시·새 신청이 카드 종료·카드 삭제, 취소 뒤 늦은 승인·거절 STATE_CHANGED와 비워진 결과 참조, 표시 순서(순열·누락·중복·새 승인 맨 뒤), 다른 회원·다른 센터 관리자·토큰 대상·회수된 권한·세션 삭제의 거절(IDOR), 탈퇴의 08·09·06 정리와 같은 번호 재가입의 restore 승인, O2·O3 입력 검사와 재호출.

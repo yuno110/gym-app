@@ -341,11 +341,18 @@ class AdminAuthIntegrationTest extends CenterIntegrationTestSupport {
 		var command = Map.of("operation","create_class_type","requestId",key,"centerId",c,"input",input);
 		var write = Map.of("name","어깨","requestId",key);
 		assertThat(post(path+"/class-types",access(owner),write).status()).isEqualTo(200);
-		for (Reply denied : List.of(operator,logged)) {
-			assertFailure(call("GET",path+"/join-requests",access(denied),null),403,"ACCESS_DENIED");
-			assertFailure(post(path+"/class-types",access(denied),write),403,"ACCESS_DENIED");
-			assertFailure(post("/api/v1/command-results/query",access(denied),command),403,"ACCESS_DENIED");
-		}
+		assertFailure(call("GET",path+"/join-requests",access(logged),null),403,"ACCESS_DENIED");
+		assertFailure(post(path+"/class-types",access(logged),write),403,"ACCESS_DENIED");
+		assertFailure(post("/api/v1/command-results/query",access(logged),command),403,"ACCESS_DENIED");
+		// V22부터 앱 관리자는 선택한 센터의 업무를 한다. 같은 R이라도 최고 관리자의 결과를 보거나 이어받지 않는다.
+		assertThat(call("GET",path+"/join-requests",access(operator),null).status()).isEqualTo(200);
+		assertThat(post("/api/v1/command-results/query",access(operator),command).data().path("state").asString())
+			.isEqualTo("UNKNOWN");
+		var own = post(path+"/class-types",access(operator),write);
+		assertThat(own.status()).isEqualTo(200);
+		var headResult = post("/api/v1/command-results/query",access(owner),command).data().path("result");
+		assertThat(headResult.path("classTypeId").asString()).isNotEmpty()
+			.isNotEqualTo(own.data().path("classTypeId").asString());
 		// 조회 함수 소유자에게도 04의 역할 제한이 적용된다.
 		try (Connection db = deployConnection()) {
 			issuer(db, coach.account(), sid(logged));

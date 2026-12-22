@@ -168,13 +168,26 @@ public class BookingService {
 		return member(principal, END_HOLD, requestId, Map.of("hold_id", holdId.toString()));
 	}
 
-	public UUID revokePass(AuthPrincipal principal, UUID centerId, UUID passId, UUID requestId) {
-		return admin(principal, REVOKE_PASS, requestId, centerId, Map.of("pass_id", passId.toString()));
+	public UUID revokePass(AuthPrincipal principal, UUID centerId, UUID passId, JsonNode reason, UUID requestId) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("pass_id", passId.toString());
+		return admin(principal, REVOKE_PASS, requestId, centerId, withReason(args, reason));
 	}
 
-	public UUID changePassEnd(AuthPrincipal principal, UUID centerId, UUID passId, LocalDate endsOn, UUID requestId) {
-		return admin(principal, CHANGE_PASS_END, requestId, centerId,
-				Map.of("pass_id", passId.toString(), "ends_on", dateText(endsOn)));
+	public UUID changePassEnd(AuthPrincipal principal, UUID centerId, UUID passId, LocalDate endsOn,
+			JsonNode reason, UUID requestId) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("pass_id", passId.toString());
+		args.put("ends_on", dateText(endsOn));
+		return admin(principal, CHANGE_PASS_END, requestId, centerId, withReason(args, reason));
+	}
+
+	/** 앱 관리자 사유. 생략(Java null)과 명시적 null(NullNode)을 구분해 넘기고 처리자별 필수·금지는 DB가 판정한다. */
+	private static Map<String, Object> withReason(Map<String, Object> args, JsonNode reason) {
+		if (reason != null) {
+			args.put("reason", reason);
+		}
+		return args;
 	}
 
 	public UUID adjustUses(AuthPrincipal principal, UUID centerId, UUID passId, int delta, String note, UUID requestId) {

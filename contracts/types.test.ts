@@ -41,6 +41,12 @@ member.logout({ body: {} });
 member.signupStatus({ query: { phone: id } });
 // @ts-expect-error 36 재연결에는 두 식별자가 필요하다.
 const missingSnapshot: admin.ApproveBody = { mode: 'reconnect', confirmed: true, review: id, requestId: id };
+const staffRevoke: admin.RevokeBody = { requestId: id };
+const appRevoke: admin.RevokeBody = { requestId: id, reason: id };
+// @ts-expect-error 38·46·47의 reason은 null일 수 없다.
+const nullReason: admin.DisconnectBody = { requestId: id, reason: null };
+// @ts-expect-error 사유를 받지 않는 업무에는 reason 키가 없다.
+const holdReason: admin.RequestKeyBody = { requestId: id, reason: id };
 // @ts-expect-error X8 관리자 업무는 회원 앱에 노출하지 않는다.
 const wrongMember: member.QueryBody = { operation: 'reject_join', centerId: id, input: { joinRequestId: id }, requestId: id };
 // @ts-expect-error 관리자에게 회원 본인 동작을 허용하지 않는다.
