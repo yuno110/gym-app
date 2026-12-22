@@ -1,6 +1,6 @@
 # 관리자 웹 · 백엔드에 요청할 기능과 확인할 사항
 
-> **2026-12-23 현행** · [U46~88](screen-flows.md#premise)와 [10절 Q-61~65](#platform)를 적용한다. [관리자 인증과 소속](../backend/07-api-specification.md#admin-auth)·[직원 관리](../backend/07-api-specification.md#staff-accounts)·[센터 업무](../backend/07-api-specification.md#staff-business)는 현재 계약이다. 앱 관리자의 센터 업무(V22)·직원 관리(V23), 센터 생성·수정(V24), 정지·복구(V25), 처리 이력(V27), 수업 종류·회원 목록·수업 일정 조회(V28), 출석 입력·정정과 오늘 현황·승인 대기 건수(V29), 수업 수정·정원 변경·폐강과 글자 수 상한(V31), 회원 대신 홀딩 신청(V32), 공지 조회·게시(V33), 예약 규칙 설정과 수업 템플릿(V34)은 서버에 구현됐다. V30은 X5·X6의 속도만 고쳤고 계약은 그대로다. 출시 전 보호(Q-65)도 앱 관리자 OTP가 [V35](../backend/07-api-specification.md#app-admin-otp), 본인의 로그인 이력과 활동 기록이 [V36](../backend/07-api-specification.md#app-admin-history)에서 구현됐다. 전체 호출은 116개이고 관리자 호출은 74개다. 이 문서의 요청 가운데 서버에 없는 것은 베타 뒤로 남은 Y4·Y5다. 보완 요청 Q-66~79의 답은 [10.3절](#draft-followup)에 있다.
+> **2026-12-23 현행** · [U46~89](screen-flows.md#premise)와 [10절 Q-61~65](#platform)를 적용한다. [관리자 인증과 소속](../backend/07-api-specification.md#admin-auth)·[직원 관리](../backend/07-api-specification.md#staff-accounts)·[센터 업무](../backend/07-api-specification.md#staff-business)는 현재 계약이다. 앱 관리자의 센터 업무(V22)·직원 관리(V23), 센터 생성·수정(V24), 정지·복구(V25), 처리 이력(V27), 수업 종류·회원 목록·수업 일정 조회(V28), 출석 입력·정정과 오늘 현황·승인 대기 건수(V29), 수업 수정·정원 변경·폐강과 글자 수 상한(V31), 회원 대신 홀딩 신청(V32), 공지 조회·게시(V33), 예약 규칙 설정과 수업 템플릿(V34)은 서버에 구현됐다. V30은 X5·X6의 속도만 고쳤고 계약은 그대로다. 출시 전 보호(Q-65)도 앱 관리자 OTP가 [V35](../backend/07-api-specification.md#app-admin-otp), 본인의 로그인 이력과 활동 기록이 [V36](../backend/07-api-specification.md#app-admin-history)에서 구현됐다. 전체 호출은 116개이고 관리자 호출은 74개다. 이 문서의 요청 가운데 서버에 없는 호출은 베타 뒤로 남은 Y4·Y5다. 구현된 39·AM4에는 예약 규칙 시간 값의 1년 상한(U89)이 아직 적용되지 않았고 백엔드 마무리 묶음에서 적용한다. 보완 요청 Q-66~79의 답은 [10.3절](#draft-followup)에 있다.
 
 > **2026-12-21 반영** · [백엔드 답변서](../backend/admin-web-request-answers.md)의 [기존 90건](backend-requests.md#answers)은 `38d28ef` 당시 기록이다. [후속 7건과 V10 현황](backend-requests.md#followup)은 답변서 8절과 `6b0d612` 기준이다. Y8~Y10과 관리자 로그인은 당시 미구현이었다. 기존 원문 줄 번호·전환 당시 조사(`c8c75f5`)와 구별한다. D-번호는 사용자 확정 정책(백엔드 반영 예정), F-번호는 미반영 문서 수정 제안이다. 화면·계약 초안 중 결정과 겹치는 부분은 결정이 우선한다.
 
@@ -60,7 +60,7 @@ SF 7절의 행을 모두 옮겼다. 상태·요청의 성격·필요한 때·쓰
 |---|---|---|---|---|---|---|
 | 37 | reject_join · 등록 신청 거절 | 구현됨 | 07 계약. 새 기준에서 구현돼 요청이 아니다 | 베타 | AW-11 | [MB 3절](screen-specs-members.md#aw-11) |
 | 38 | admin_disconnect · 연결 해제 | 구현됨(답변서 1절) | 07 계약 | 베타 이후 | AW-13 | [MB 5절](screen-specs-members.md#aw-13)(자리만) |
-| 39 | update_center_settings · 센터 설정 변경 | [구현됨(V34)](../backend/07-api-specification.md#center-settings) | 07 계약 | 베타 [확정 U9] | AW-50 | [AS 2.3절](screen-specs-account-settings.md#aw-50) |
+| 39 | update_center_settings · 센터 설정 변경 | [구현됨(V34)](../backend/07-api-specification.md#center-settings). 네 시간 값의 상한 각 525,600분 [확정 U89]은 **서버 미적용**(백엔드 마무리 묶음). 이미 저장된 더 큰 값을 두고 다른 값만 저장할 때의 동작은 서버 적용 때 확인 | 07 계약 | 베타 [확정 U9] | AW-50 | [AS 2.3절](screen-specs-account-settings.md#aw-50) |
 | 40 | create_class_type · 수업 종류 만들기 | 구현됨 | 07 계약. 새 기준에서 구현돼 요청이 아니다 | 베타 | AW-24 | [CL 6절](screen-specs-classes.md#aw-24) |
 | 41 | create_class · 수업 개설 | 구현됨 | 07 계약. 새 기준에서 구현돼 요청이 아니다 | 베타 | AW-21 | [CL 3절](screen-specs-classes.md#aw-21), TT 5절 |
 | 42 | update_class · 수업 수정 | [구현됨(V31)](../backend/07-api-specification.md#class-change) | 07 계약 | 베타 | AW-23 | [CL 5절](screen-specs-classes.md#aw-23) |
@@ -130,7 +130,7 @@ SF 7.2절의 Y1~Y10과 TM1~TM4는 총 14건이다. Y3는 계약이 있고(07:348
 | 본인 기록 | 앱 관리자 본인의 로그인 이력·활동 기록 | [구현됨(V36)](../backend/07-api-specification.md#app-admin-history) | U53·69 | 출시 전 필수 | AW-04 | [AS 3.4절](screen-specs-account-settings.md#requests) |
 | AM2 | 본인·역할 | 계약 있음 | D-1 | 베타 | F13·AW-04·AW-70~76 | AS 3.3절 |
 | AM3 | 전체 센터 목록·상세 | [구현됨](../backend/07-api-specification.md#platform-centers). 상세 V24, 상태 V25 | U15·46 | 베타 | AW-70~72·75, AW-73 부재 복귀 시 AW-70 | AP 4.2절 |
-| AM4(임시 이름) | 센터 생성 | [구현됨(V24)](../backend/07-api-specification.md#platform-centers) | [확정 U7] | 베타 [확정 U7] | AW-71 | AP 4.3절 |
+| AM4(임시 이름) | 센터 생성 | [구현됨(V24)](../backend/07-api-specification.md#platform-centers). 네 시간 값의 상한 각 525,600분 [확정 U89]은 **서버 미적용**(백엔드 마무리 묶음) | [확정 U7] | 베타 [확정 U7] | AW-71 | AP 4.3절 |
 | AM5(임시 이름) | 센터 기본 정보 수정 | [구현됨(V24)](../backend/07-api-specification.md#platform-centers) | 관리자 웹 경로 요청 [확정 U15] | 베타 [확정 U15] | AW-73 | AP 4.4절 |
 | 정지·복구 | 센터 정지와 복구 | [구현됨(V25)](../backend/07-api-specification.md#center-status) | U47·51 | 베타 | AW-72 | [AP 3.2절](screen-specs-app-admin.md#aw-72) |
 | AM6-list·detail | 최고 관리자·앱 관리자 조회 | 계약 있음 | U19 | 베타 | 목록 AW-72·74·75, 상세 AW-76 | AP 4.5절 |

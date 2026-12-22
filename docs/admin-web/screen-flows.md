@@ -4,7 +4,7 @@
 
 [로드맵](../plan/roadmap.md) · [12단계 계획](../plan/stages/12-admin-web.md) · [기획 02 6장](../foundation/02-requirements.md#6-관리자-쪽-전제) · [관리자 호출 07 7절](../backend/07-api-specification.md#admin) · [회원 앱 화면 흐름](../member-app/screen-flows.md) · [HTML·CSS 시안](flows/README.md)
 
-> 현행은 U34~44와 **U46~88** 및 [직원 관리·업무 권한표(ST)](screen-specs-staff.md#permissions)다. U45는 철회됐다. U8의 로그인과 U34·35의 발급 주체는 유지한다. 센터 계정의 진입·조회·변경에는 ST를 적용한다. 명단 권한 없이 수업을 관리할 때는 X6 대신 집계와 수정 조건을 요청한다. [현행 계약과 추가 요청](backend-requests.md#platform)을 이전 조사보다 우선한다.
+> 현행은 U34~44와 **U46~89** 및 [직원 관리·업무 권한표(ST)](screen-specs-staff.md#permissions)다. U45는 철회됐다. U8의 로그인과 U34·35의 발급 주체는 유지한다. 센터 계정의 진입·조회·변경에는 ST를 적용한다. 명단 권한 없이 수업을 관리할 때는 X6 대신 집계와 수정 조건을 요청한다. [현행 계약과 추가 요청](backend-requests.md#platform)을 이전 조사보다 우선한다.
 
 센터 관리자와 앱 관리자가 PC와 휴대폰 브라우저에서 함께 쓰는 관리자 웹의 **기획 2단계 문서**다. 메뉴에 무엇이 있고, 어떤 화면을 거쳐 업무를 끝내며, 각 화면이 어느 서버 호출을 쓰는지 정한다. 화면 안의 표 열·입력 항목·버튼·문구 같은 세부는 다음 단계 문서에서 정한다.
 
@@ -163,6 +163,7 @@
 | U86 | **비밀번호 변경 창 닫기**(2026-12-23). 입력하다 닫아도 묻지 않는다 | [AW-04](screen-specs-account-settings.md#aw-04). 저장 전 이탈 확인(CM 3.3절)의 예외다 |
 | U87 | **공지 게시 결과를 모를 때**(2026-12-23). 확인될 때까지 다음 공지 게시를 막는다 | [AW-41](screen-specs-announcements.md#aw-41), F11. 제목이 다른 공지도 막는다. 같은 대상의 같은 동작만 막는 규칙(CM 4.3절)의 예외다. 공지는 고치거나 지울 수 없다 |
 | U88 | **시안 2차의 문구와 배치**(2026-12-23). 2차 흐름에서 새로 지은 문구와 나머지 배치를 시안 그대로 쓴다. 서버 계약 V31~V34에 맞추며 더한 문구와 처리 이력의 “공지 보기”·“템플릿 보기” 버튼도 포함한다 | 쓰는 법은 [CM 1.1절](screen-specs-common.md#scope). U81의 1차에 이은 결정이다. U83~85로 새로 생긴 문구와 앱 관리자 기록의 이름표(AS 2.2절)는 사용자가 아직 보지 않아 임시다 |
+| U89 | **예약 규칙 시간 값의 상한**(2026-12-23). 예약 오픈·예약 마감·취소 마감·수업 시작 전 알림은 각각 최대 1년(525,600분)이다. 이미 저장된 더 큰 값은 그대로 둔다 | [AW-50](screen-specs-account-settings.md#aw-50), [AW-71](screen-specs-app-admin.md#aw-71), F12·F14, 39·AM4. 화면은 1년을 넘는 새 값을 저장 전에 막는다. 대기 정원은 해당하지 않는다. **서버에는 아직 적용되지 않았고** 백엔드 마무리 묶음에서 적용한다. 안내 문구는 임시다 |
 
 U39~U45는 [백엔드 답변서 10절](../backend/admin-web-request-answers.md#answer-q53) 검토 **이후의 사용자 결정**이다. 앞선 행의 미결·제안과 충돌하면 후속 결정을 적용한다. 계약 수용과 구현은 별도다. U39~43의 지점별 독립 계정·직접 인계·일회용 발급·회원 상세·코치 권한 조합은 유지한다. U44의 최소 정보 원칙도 유지한다.
 
@@ -435,13 +436,13 @@ D12~D14는 기존 관리자 웹 문서의 계약 목록을 바탕으로 더한 �
 | AW-40 | 공지 목록 | 게시한 공지 보기 | 베타 | 공지 > 공지 목록 | 관리자 26 [구현됨(V33)](../backend/07-api-specification.md#notices)(D-13). 성공한 빈 목록은 공지 없음 | — |
 | AW-41 | 공지 작성 | 제목·본문·고정 여부로 게시 | 베타 | 공지 > 공지 작성, AW-40 | 54 [구현됨(V33)](../backend/07-api-specification.md#notices) | — |
 | AW-42 | 공지 상세 | 공지 한 건 보기 | 베타 | AW-40, AW-41 게시 직후 | 관리자 27 [구현됨(V33)](../backend/07-api-specification.md#notices)(D-13) | — |
-| AW-50 | 예약 규칙 설정 | 센터 설정 다섯 값의 현재값을 보고 바꾸기(F12) | 베타 [확정 U9] | 센터 설정 | 39와 현재값 Y7 [구현됨(V34)](../backend/07-api-specification.md#center-settings) [확정 U9] | — (N-3은 별도 조회로 정리) |
+| AW-50 | 예약 규칙 설정 | 센터 설정 다섯 값의 현재값을 보고 바꾸기(F12) | 베타 [확정 U9] | 센터 설정 | 39와 현재값 Y7 [구현됨(V34)](../backend/07-api-specification.md#center-settings) [확정 U9] | — (N-3은 별도 조회로 정리, 시간 값 상한 U89) |
 | AW-51 | 코치 목록 | 소속 코치 조회 | 베타 제안 | 직원 관리 | ST1 센터 최고 관리자 계약 | Q-55 |
 | AW-52 | 코치 생성 | 계정과 권한 부여 | 베타 제안 | AW-51 | ST2 센터 최고 관리자 계약 | Q-54 |
 | AW-53 | 코치 상세·권한 | 권한 변경·초기화·비활성화·재활성화 | 베타 제안 | AW-51 | ST1·3~5 센터 최고 관리자 계약 | Q-54·55 |
 | AW-60 | 처리 이력 | 주요 관리자 활동의 처리자·시각·내용 확인 | 베타 [확정 U23] | 처리 이력 | Y9 구현됨(V27, U44·48, [07 12.3절](../backend/07-api-specification.md#draft-q63)) | — (한 번에 최대 93일, 회원 이름과 계속 보관은 U67, 앱 관리자 표시는 U52) |
 | AW-70 | 센터 목록 | 전체 목록에서 직접 선택·센터 상세·생성 | 베타 | 앱 관리자 첫 화면 | AM3. 정지 상태 포함 구현됨(V25). 업무 진입은 호출마다 다르다(7.1·7.2절) | U46 |
-| AW-71 | 센터 생성 | 센터 기본 정보와 예약 규칙의 첫 값을 넣어 센터를 만든다(F14) | 베타 [확정 U7] | 센터 관리 > 센터 생성, AW-70 | AM4 [구현됨(V24)](../backend/07-api-specification.md#platform-centers). 요청 [확정 U7]. 동명 확인은 AM3 [제안] | — (검색 노출 U54, 글자 수 상한 U66) |
+| AW-71 | 센터 생성 | 센터 기본 정보와 예약 규칙의 첫 값을 넣어 센터를 만든다(F14) | 베타 [확정 U7] | 센터 관리 > 센터 생성, AW-70 | AM4 [구현됨(V24)](../backend/07-api-specification.md#platform-centers). 요청 [확정 U7]. 동명 확인은 AM3 [제안] | — (검색 노출 U54, 글자 수 상한 U66, 시간 값 상한 U89) |
 | AW-72 | 센터 상세 | 기본 정보·상태·최고 관리자 발급 여부, 수정·정지·복구 및 계정 생성·상세 진입 [제안] | 베타 | AW-70·71·73 | AM3 상세 구현됨(V24), 정지·복구 [구현됨(V25)](../backend/07-api-specification.md#center-status), AM6-list | N-17 확정(U51), 회원 범위 U64, 수강권 기간 U65, 사유 U50, 검색 노출 U54·55 |
 | AW-73 | 센터 기본 정보 수정 | 이름·주소·전화·운영 시간·소개 수정안 | 베타 | AW-72 | AM3 상세·AM5 [구현됨(V24)](../backend/07-api-specification.md#platform-centers), 부재 확인 시 AW-70에서 AM3 | — (글자 수 상한 U66) |
 | AW-74 | 관리자 계정 목록 | 최고 관리자와 앱 관리자 표시 | 베타 | 계정 관리 | AM6-list | U19·30 |
@@ -630,7 +631,7 @@ U2의 11개에 예약 규칙 설정(U9)과 대시보드 조회·처리 이력 �
 | 시작 조건 | 센터가 예약 오픈·예약 마감·취소 마감·대기 정원·수업 시작 전 알림의 기본값을 바꾸려 한다 | [확정] 02:465-473, 07:325 |
 | 단계 | ① 센터 설정 > 예약 규칙 설정(AW-50)을 연다 → ② 현재값 다섯 개를 읽어 채운다 → ③ 바꿀 값을 고친다. 아래 "값과 규칙"을 화면에서 미리 검사한다 → ④ "이미 개설된 수업에는 적용되지 않고 이후에 개설하는 수업부터 적용된다"는 점을 확인받는다 → ⑤ 저장한다 → ⑥ 현재값을 다시 읽어 바뀐 값을 보인다 | 현재값 표시 [확정 U9]. 적용 범위 [확정] 02:478, 07:339. 미리 검사·확인창·이동 [제안] |
 | 서버 호출 | Y7(C) → 확인창 직전 재조회·차이 안내(D-10) → 39(Settings) → 변경 확인(6절) → C → Y7(C) | 39 [확정] 07:339. 39와 Y7 모두 [구현됨(V34)](../backend/07-api-specification.md#center-settings), 요청 [확정 U9]. Y3와 별도 조회다(N-3) |
-| 값과 규칙 | `Settings`는 openBeforeMin·bookBeforeMin·cancelBeforeMin·remindBeforeMin·waitCapacity의 다섯 정수다. remindBeforeMin ≥ 1, 나머지 ≥ 0, openBeforeMin > bookBeforeMin이다. 0분·센터 OFF는 허용하지 않는다. 지금 값과 모두 같으면 INVALID_INPUT이므로 화면은 바뀐 값이 없으면 저장을 막는다 | [확정] 07:325, 05:185. 분 단위 값을 화면에서 일·시간으로 바꿔 보일지는 [제안](02:469-471은 "7일 전", "3시간 전"처럼 적었다) |
+| 값과 규칙 | `Settings`는 openBeforeMin·bookBeforeMin·cancelBeforeMin·remindBeforeMin·waitCapacity의 다섯 정수다. remindBeforeMin ≥ 1, 나머지 ≥ 0, openBeforeMin > bookBeforeMin이다. 0분·센터 OFF는 허용하지 않는다. 네 시간 값은 각각 최대 1년(525,600분)이다(서버 미적용). 지금 값과 모두 같으면 INVALID_INPUT이므로 화면은 바뀐 값이 없으면 저장을 막는다 | [확정] 07:325, 05:185. 시간 값 상한 [확정 U89]. 분 단위 값을 화면에서 일·시간으로 바꿔 보일지는 [제안](02:469-471은 "7일 전", "3시간 전"처럼 적었다) |
 | 이미 개설된 수업 | 바뀌지 않는다. 수업의 예약 오픈·예약 마감·취소 마감·알림 시각과 대기 정원은 개설 때의 센터 설정으로 정해져 수업에 저장되고, 설정을 바꾸면 그 뒤에 개설하는 수업부터 적용된다. 특정 수업만 다르게 하려면 시각은 수업 수정(AW-23, 42)에서, 대기 정원은 정원 변경(AW-25, 43, 베타 이후)에서 고친다 | [확정] 02:477-479, 07:339("기존 회차 유지"), 05:185, 04:274, 07:342-343 |
 | 결과 확인 | 관리자: AW-50에 새 값(Y7). 다음 수업 개설(41)부터 새 값으로 시각이 만들어진다. 회원 앱: 이미 개설된 수업은 그대로이고, 새로 개설되는 수업의 예약 오픈·마감에 반영된다 | [확정] 07:341, 02:477-478 |
 | 실패·예외 | 범위 밖 입력·다섯 값 모두 동일(Q-23·F-4)은 INVALID_INPUT → 입력을 고친다. 코치, 다른 센터, 회수된 권한은 ACCESS_DENIED(6.3절). 정지 센터에서 최고 관리자의 저장은 STATE_CHANGED이고 앱 관리자는 저장할 수 있다. 응답을 잃으면 X8로 확인한다(V34) | [확정] 07:339, 07:325, 05:185, 07:323 |
@@ -703,7 +704,7 @@ U2의 11개에 예약 규칙 설정(U9)과 대시보드 조회·처리 이력 �
 |---|---|---|
 | 시작 조건 | 새 센터가 서비스를 쓰기로 했다. 앱 관리자로 로그인해 있다 | [확정 U7] |
 | 단계 | AW-71 생성 → AW-72에서 기존 C 확인 → AW-75 최고 관리자 통합 발급 → 본인 확인 후 직접 전달 → F13 | U34·41, 생성은 AM4 [구현됨(V24)](../backend/07-api-specification.md#platform-centers) |
-| 센터 생성의 값 | O2 provision_center는 `Center`와 `Settings`를 함께 받아 C를 돌려주고, 생성 때 설정을 동시에 저장한다. 그래서 센터를 만들 때 예약 규칙의 첫 값(`Settings` 다섯 값)을 함께 넣는다. `Center`는 C·name·address·phone·openingHours·description이다. 공백 이름은 거절한다. `Settings`의 규칙은 39와 같다(F12). 웹의 AM4는 C를 보내지 않고 나머지 값은 같다. 기본 정보의 글자 수 상한은 U66이다 | [확정] 07:376, 07:198, 07:325, 06:295 |
+| 센터 생성의 값 | O2 provision_center는 `Center`와 `Settings`를 함께 받아 C를 돌려주고, 생성 때 설정을 동시에 저장한다. 그래서 센터를 만들 때 예약 규칙의 첫 값(`Settings` 다섯 값)을 함께 넣는다. `Center`는 C·name·address·phone·openingHours·description이다. 공백 이름은 거절한다. `Settings`의 규칙은 39와 같고 시간 값 상한(U89)도 같다(F12). 웹의 AM4는 C를 보내지 않고 나머지 값은 같다. 기본 정보의 글자 수 상한은 U66이다 | [확정] 07:376, 07:198, 07:325, 06:295 |
 | 첫 값을 무엇으로 채울지 | 화면이 미리 채울 값은 정하지 않는다. 02의 수치(7일 전, 30분 전, 3시간 전, 5명, 2시간 전)는 개발용 임시값이고 실제 값은 현장 시험 전에 정한다 | 임시값 [확정] 02:465, 02:905, 12:17. 미리 채우지 않음 [제안] |
 | 서버 호출 | AM4(기본 정보, 설정, R)로 센터를 만든다. AM3로 기존 C와 발급 여부 확인 후 AM-head(C, loginId, R)를 쓴다 | 07 직원 계약, [센터 상세·생성·수정](../backend/07-api-specification.md#platform-centers) |
 | 결과 확인 | AM3 발급 여부·AM6-list 계정을 확인한다. AM4 응답 유실은 C 없이 원 입력으로, 발급은 원 C로 X8부터 확인하며 임시값은 재표시하지 않는다 | CM 4.4절 |
@@ -816,7 +817,7 @@ V10 기준 27행 중 구현 19, 계획 8이었다. V29에서 53이 구현돼 구
 | X4 | get_approved_link | 승인한 신청의 M | AW-11 → AW-13 | 베타 | 구현됨. GET `…/join-requests/{joinRequestId}/link` `be/center/AdminCenterController.java:77`(DB `dbm/V4:1218`) |
 | X5 | get_center_member | 회원 한 명의 정보·수강권·이력·예약 | AW-11(펼친 후보 U26), AW-13, AW-31, AW-27, AW-30(MB 6절. 이 화면에서 쓰는 것 [제안]) | 베타 | 구현됨. GET `…/members/{centerMemberId}` |
 | 38 | admin_disconnect | 연결 해제 | AW-13 | 베타 이후 | 구현됨. POST `…/members/{centerMemberId}/disconnect` |
-| 39 | update_center_settings | 센터 설정 변경 | AW-50 | 베타 [확정 U9] | [구현됨(V34)](../backend/07-api-specification.md#center-settings). PUT `…/settings` |
+| 39 | update_center_settings | 센터 설정 변경 | AW-50 | 베타 [확정 U9] | [구현됨(V34)](../backend/07-api-specification.md#center-settings). PUT `…/settings`. 시간 값 상한(U89)은 서버 미적용 |
 | 40 | create_class_type | 수업 종류 만들기 | AW-24 | 베타 | 구현됨. POST `…/class-types` `답변서 1절 AdminClassController.java:71`(DB `dbm/V5:1461`) |
 | 41 | create_class | 수업 개설 | AW-21 | 베타 | 구현됨. POST `…/classes` `답변서 1절 AdminClassController.java:79`(DB `dbm/V5:1474`) |
 | 42 | update_class | 수업 수정 | AW-23 | 베타 | [구현됨(V31)](../backend/07-api-specification.md#class-change). PATCH `…/classes/{classId}` |
@@ -896,7 +897,7 @@ Y8·Y9와 아래 변경 Y10은 U22·U23·U25에 따른 베타 요청이다. Y9�
 | 본인 기록 | 앱 관리자 본인의 로그인 이력·활동 기록(2개) | AW-04 | AS 3.4절 | 사건 ID·시각·동작·결과, 활동은 센터 ID도 | 앱 관리자 본인 기록 | [구현됨(V36)](../backend/07-api-specification.md#app-admin-history). 200건씩 이어 보기 | U53·69 |
 | AM2 | 내 계정 | F13·AW-04·AW-70~76 | 없음 | accountId·loginId·isAppAdmin | 관리자 인증 | 계약 있음 | D-1 |
 | AM3 | 전체 센터 | AW-70~72·75, AW-73 부재 복귀 시 AW-70 | 목록 없음, 상세 C | centerId·name·address·headIssued·centerStatus·statusVersion. 상세는 전화·운영 시간·소개까지 준다 | 직원 계약, 센터 상세·생성·수정 | 구현됨. 상세 V24, 상태 V25 | U46 |
-| AM4 | 센터 생성 | AW-71 | 기본 정보(name, address, phone, openingHours, description), `Settings`(다섯 값), R [제안] | C | O2 provision_center(Center,Settings) → C. 공백 이름 거절, 생성 때 설정 동시 저장(07:376, 07:198, 07:325). DB 함수 `private.provision_center`(`dbm/V4:933`) | 구현됨(V24). POST `/platform/centers` | [확정 U7] |
+| AM4 | 센터 생성 | AW-71 | 기본 정보(name, address, phone, openingHours, description), `Settings`(다섯 값), R [제안] | C | O2 provision_center(Center,Settings) → C. 공백 이름 거절, 생성 때 설정 동시 저장(07:376, 07:198, 07:325). DB 함수 `private.provision_center`(`dbm/V4:933`) | 구현됨(V24). POST `/platform/centers`. 시간 값 상한(U89)은 서버 미적용 | [확정 U7] |
 | AM5 | 센터 기본 정보 수정 | AW-73 | 경로 C, 기본 정보 다섯 값, R | C | O2 edit_center(Center) → C(07:376). DB 함수 `private.edit_center`(`dbm/V4:976`) | 구현됨(V24). PUT `/platform/centers/{centerId}` | 관리자 웹 경로 요청 [확정 U15] |
 | 정지·복구 | 센터 정지와 복구 | AW-72 | 경로 C, expectedStatusVersion·reason·R | C | 센터 정지·복구 | 구현됨(V25). POST `…/suspend`·`…/resume` | U47·50·51 |
 | AM6-list·detail | 최고 관리자·앱 관리자 | 목록 AW-72·74·75, 상세 AW-76 | 상세만 U | accountId·loginId·role·centerId·version | 직원 계약 | 계약 있음 | U19 |
@@ -993,7 +994,7 @@ Y8·Y9와 아래 변경 Y10은 U22·U23·U25에 따른 베타 요청이다. Y9�
 
 | 번호 | 있는 곳 |
 |---|---|
-| U1~U88 | 이 문서 2.1절(사용자 결정) |
+| U1~U89 | 이 문서 2.1절(사용자 결정) |
 | 번호 없이 미정으로 둔 PC·태블릿 배치 | [CM 2.3절](screen-specs-common.md#responsive). **이후 결정(2026-12-23)** U76~78로 모두 정했다 |
 | L-2~L-14, 로그인 수단 | 이 문서 8.1절 |
 | N-1~N-5 | 이 문서 8.2절(N-1·N-2·N-4·N-5는 정해짐, N-3은 백엔드 초안이 별도 조회 채택) |
