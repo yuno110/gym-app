@@ -896,7 +896,9 @@ Y8은 서버 한국 날짜의 수업(폐강 제외 전체·그중 미노출·폐
 
 [원문 10.2절](../admin-web/backend-requests.md#platform) · [사용자 결정 U46~53](../admin-web/screen-flows.md#premise) · [구현용 계약 초안](07-api-specification.md#admin-contract-draft)
 
-**2026-12-22 기준 `cf4363c`**. [02의 확정 목표](../foundation/02-requirements.md#app-admin)와 [07의 현행 대조](07-api-specification.md#app-admin)를 적용한다. ‘현행’은 Spring·Flyway V20과 [OpenAPI](../../contracts/openapi.json), [관리자 SDK](../../contracts/generated/admin/sdk.gen.ts)·[회원 SDK](../../contracts/generated/member/sdk.gen.ts)의 77개 호출이다. 관리자 40개와 회원 38개에서 X8 한 개가 겹친다. ‘목표’는 사용자 결정이고 ‘초안’은 구현 제안이다. **추가 권한·경로·입출력은 아직 사용할 수 없다.** 아래 링크마다 메서드·필드·타입·생략 조건·오류·재시도와 화면 처리를 정리했다.
+**2026-12-22 기준 `983ac13`**. [02의 확정 목표](../foundation/02-requirements.md#app-admin)와 [07의 현행 대조](07-api-specification.md#app-admin)를 적용한다. ‘현행’은 Spring·Flyway V20과 [OpenAPI](../../contracts/openapi.json), [관리자 SDK](../../contracts/generated/admin/sdk.gen.ts)·[회원 SDK](../../contracts/generated/member/sdk.gen.ts)의 77개 호출이다. 관리자 40개와 회원 38개에서 X8 한 개가 겹친다. ‘목표’는 사용자 결정이고 ‘초안’은 구현 제안이다. **추가 권한·경로·입출력은 아직 사용할 수 없다.** 아래 링크마다 메서드·필드·타입·생략 조건·오류·재시도와 화면 처리를 정리했다.
+
+**정정과 추가 확정** · 이 문서의 앞선 정책 요약과 과거 답변 중 사유 열람 범위는 [U52 정정](#answer-q63)을 우선한다. 회원 검색 노출 두 건과 새 인증 앱의 교체 확인은 [추가 결정](#answer-followup)으로 확정했다. [보완 요청 ①~⑩](#answer-followup)의 전송 방식·오류·한도·세션 처리와 표시명은 기술 제안이다.
 
 | 질문 | 현행에서 유지 | 추가하거나 바꿀 계약과 상태 |
 |---|---|---|
@@ -921,9 +923,9 @@ Y8은 서버 한국 날짜의 수업(폐강 제외 전체·그중 미노출·폐
 
 ### 11.2 Q-62 · 센터 상태와 대기 처리를 어떻게 연결하나
 
-**답** · [현행 AM3](07-api-specification.md#staff-accounts)는 `centerId,name,address,headIssued`만 준다. [AW-70~73](../admin-web/screen-specs-app-admin.md#aw-72)에 목록·상세·생성·수정·정지·복구를 제안한다. AM4는 기본 정보와 설정을 함께 저장하고 서버가 C를 만든다. AM5는 기본 정보만 고친다. [D-10](../admin-web/screen-flows.md#premise)에 따라 AM5와 39는 확인 직전 재조회·차이 안내 후 나중 저장 우선을 유지한다. 정지·복구에는 상태 전용 기대 버전 검사를 제안한다. O2·O3는 웹에 노출하지 않는다. 회원 앱의 신규 센터 검색 노출 시점은 [Q-53](#answer-q53)의 미결로 남긴다.
+**답** · [현행 AM3](07-api-specification.md#staff-accounts)는 `centerId,name,address,headIssued`만 준다. [AW-70~73](../admin-web/screen-specs-app-admin.md#aw-72)에 목록·상세·생성·수정·정지·복구를 제안한다. AM4는 기본 정보와 설정을 함께 저장하고 서버가 C를 만든다. AM5는 기본 정보만 고친다. [D-10](../admin-web/screen-flows.md#premise)에 따라 AM5와 39는 확인 직전 재조회·차이 안내 후 나중 저장 우선을 유지한다. 정지·복구에는 상태 전용 기대 버전 검사를 제안한다. O2·O3는 웹에 노출하지 않는다. [Q-53](#answer-q53)의 검색 노출 시점이 확정됐다. V20은 생성 즉시 보인다. 앞으로는 최고 관리자 발급 전에는 운영·정지 모두 숨기고 발급 뒤 별도 공개 단계 없이 자동 노출한다. 발급 후 정지해도 검색과 상세는 유지한다.
 
-**U51 적용** · [센터 목록·상세·직원 Y3와 회원 05·09](07-api-specification.md#draft-q62)에 운영 상태를 추가한다. 정지 중 직원은 원래 권한 안의 조회만, 회원은 본인 기록 조회와 본인 확정 예약(23)·유효 대기(25) 취소만, 앱 관리자는 평소처럼 조회·변경한다. 처리 중 상태가 바뀌면 C 잠금 뒤 재검사해 금지 동작을 거절한다. 화면은 상태를 다시 읽고 허용된 동작만 연다.
+**U51 적용** · [관리자 AM3 목록·상세와 직원 Y3](07-api-specification.md#draft-q62)에 운영 상태를 추가한다. [회원 05·09·14](07-api-specification.md#draft-discovery)에는 허용한 동작을 보내고 정지 여부·사유를 숨긴다. 새 신청·재신청을 막을 때 “지금은 새 등록을 받지 않아요”라고 안내한다. 정지 중 직원은 원래 권한 안의 조회만, 회원은 검색·기본 정보 외에 본인 기록 조회와 본인 확정 예약(23)·유효 대기(25) 취소만, 앱 관리자는 평소처럼 조회·변경한다. 처리 중 상태가 바뀌면 C 잠금 뒤 재검사해 금지 동작을 거절한다. 화면은 상태를 다시 읽고 허용된 동작만 연다.
 
 정지 자체로 기존 수업·예약을 취소하지 않는다. 앱 관리자 대리 취소를 포함해 빈자리가 생겨도 남은 순서를 보존하고 자동 승격·관련 차감·승격 알림을 멈춘다. [마감 정리와 복구](05-database-functions.md#app-admin)는 구분한다. 취소 마감 정각부터 대기를 한 번 종료한다. 복구 시 예약 마감이 지났어도 취소 마감 전이면 회차별 기존 순서로 자격을 다시 검사해 승격한다. 중복 성공과 결과 조회는 처리를 반복하지 않는다.
 
@@ -933,7 +935,7 @@ Y8은 서버 한국 날짜의 수업(폐강 제외 전체·그중 미노출·폐
 
 **답** · [U50 지정 변경](../foundation/02-requirements.md#admin-changes)에만 앱 관리자의 사유와 전후 값을 남긴다. 센터 정지·복구, 최고 관리자·코치 초기화, 코치 비활성화·권한 변경, 수강권 회수·조정, 회원 센터 연결 해제, 예약 대리 취소, 출석 정정, 예약자가 있는 수업 폐강이다. 48·51은 기존 `note` 한 칸을 쓰며 앱 관리자 51은 수업 종료 전에도 필수다. 직원 규칙은 유지한다. 실행 직전 기존 출석·예약 현황이 바뀌면 `STATE_CHANGED`로 재확인하고 필요 사유가 비면 `INVALID_INPUT`으로 입력을 고친다. 이 초안은 수강권 조정을 47·48, 폐강의 예약자를 확정 예약자로 해석한다. 재활성화와 함께 기존 권한 집합을 바꾸면 권한 변경분에만 U50을 적용하는 안이다. 그 밖에는 최고 관리자 최초 발급을 포함해 처리 사실만 기록한다. 37 거절 사유는 수집·저장하지 않는다(U28). 별도 정정 도구와 베타 이후 화면의 일정은 바꾸지 않는다.
 
-[현행 직원 컨트롤러](../../backend/src/main/java/com/gymapp/auth/StaffAccountController.java)의 초기화 본문은 `expectedVersion,requestId`다. 앱 관리자 초기화에는 `reason`을 추가하고 [직원 변경·결과 검증](../../backend/src/main/java/com/gymapp/auth/StaffAccountService.java)도 바꿔야 한다. ST-history의 필수 `actorLoginId`는 앱 관리자 처리 행에서 **키 자체를 제외**한다. [실제 처리자와 당시 자격](04-table-specification.md#app-admin)은 내부에 보존한다. U52에 따라 센터에는 ‘앱 관리자’ 역할만 표시한다. 사유는 해당 C 최고 관리자만 열람하며 이력 조회 코치에게 대상 계정도 주지 않는다. 회원은 일반 센터 처리와 같은 기록·알림을 받는다.
+[현행 직원 컨트롤러](../../backend/src/main/java/com/gymapp/auth/StaffAccountController.java)의 초기화 본문은 `expectedVersion,requestId`다. 앱 관리자 초기화에는 `reason`을 추가하고 [직원 변경·결과 검증](../../backend/src/main/java/com/gymapp/auth/StaffAccountService.java)도 바꿔야 한다. ST-history의 필수 `actorLoginId`는 앱 관리자 처리 행에서 **키 자체를 제외**한다. [실제 처리자와 당시 자격](04-table-specification.md#app-admin)은 내부에 보존한다. **U52 정정 확정** · 센터에는 아이디 없이 ‘앱 관리자’ 역할만 표시한다. 해당 C를 선택한 앱 관리자와 그 센터 최고 관리자는 Y9 상세에서 U50 사건의 `reason`·`before`·`after`를 읽을 수 있다. 코치·회원에게는 세 키를 주지 않는다. 목록·ST-history·X8에도 포함하지 않는다. 이력 조회 코치에게 대상 계정 ID와 표시명도 주지 않는다. 회원은 일반 센터 처리와 같은 기록·알림을 받는다.
 
 [AW-60](../admin-web/screen-specs-common.md#aw-60)의 Y9와 계정 이력, [AW-04 보안 기록](#answer-q65)을 나눈다. 목록·상세·검색·필터·건수와 재조회에도 [같은 공개 제한](07-api-specification.md#draft-q63)을 적용한다. 일반 권한 이력 04는 유지하고 별도 AM10을 추가하지 않는 안이다. 지원 접속 및 연결·해제 전용 기록과 D-16의 지원 표시는 폐기했다.
 
@@ -951,10 +953,33 @@ Y8은 서버 한국 날짜의 수업(폐강 제외 전체·그중 미노출·폐
 
 ### 11.5 Q-65 · 출시 전 로그인·복구·기록을 어떻게 나누나
 
-**답** · [현행 AM1](../../backend/src/main/java/com/gymapp/auth/AdminAuthController.java)은 아이디·비밀번호 로그인이고 [운영 CLI](../../backend/README.md#admin-auth)는 비밀번호 복구까지만 한다. [U53의 계약 초안](07-api-specification.md#draft-q65)은 앱 관리자만 AW-01에서 비밀번호에 이어 인증 앱 OTP를 확인한다. 최초·서버 초기화 직후에는 QR을 먼저 스캔한다. 확인 전 업무·결과 조회·갱신을 열지 않는다. 번호 입력은 로그인에만 둔다. 문자 OTP·복구 코드·중요 작업 재인증은 제외한다. 직원 로그인과 D-4 본인 비밀번호 변경 전 현재 비밀번호 확인은 그대로다.
+**답** · [현행 AM1](../../backend/src/main/java/com/gymapp/auth/AdminAuthController.java)은 아이디·비밀번호 로그인이고 [운영 CLI](../../backend/README.md#admin-auth)는 비밀번호 복구까지만 한다. [U53의 계약 초안](07-api-specification.md#draft-q65)은 앱 관리자만 AW-01에서 비밀번호에 이어 인증 앱 OTP를 확인한다. 최초·서버 초기화 직후에는 QR을 먼저 스캔한다. 확인 전 업무·결과 조회·갱신을 열지 않는다. 평소 번호 입력은 로그인에만 두고, 교체 때는 새 인증 앱 등록 절차 안에서 번호를 확인한다. 문자 OTP·복구 코드·중요 작업 재인증은 제외한다. 직원 로그인과 D-4 본인 비밀번호 변경 전 현재 비밀번호 확인은 그대로다.
 
 [AW-01](../admin-web/screen-specs-account-settings.md#aw-01)에서 OTP 로그인 완료 응답을 잃으면 그 탭은 원 시도의 성공·실패를 단정하지 않고 늦은 응답을 버린다. AM1-refresh의 `Access`와 AM2에는 원 `challengeId`가 없어 같은 계정의 다른 탭에서 성공한 세션과 구별할 수 없다. 결과 확인용 갱신·본인 조회와 원 요청 재전송은 하지 않는다. 사용자가 아이디·비밀번호부터 새로 로그인한다. 최초 등록·서버 초기화 후 재등록이 미완료이면 새 QR과 OTP(`enroll`), 이미 등록됐으면 등록된 기기의 새 번호만(`verify`) 확인한다. 이 탭에서 새 시도의 OTP 확인 성공 응답을 받은 뒤에만 AM2 → AM3로 간다. 일반 세션의 갱신은 접근 토큰 만료 시에만 한 번 직렬로 처리한다.
 
-[AW-04](../admin-web/screen-specs-account-settings.md#aw-04)에서는 로그인한 본인이 현재 비밀번호를 확인하고 새 QR을 스캔하는 안이다. 교체 완료 전 실패·취소는 기존 등록을 유지한다. 교체 완료 응답을 잃으면 재전송 없이 본인 일반 세션으로 상태를 조회해 원 `replacementId` 일치·`state=completed`·`version=expectedVersion+1`을 모두 확인해야 성공으로 표시한다. 두 화면 모두 중복 제출과 자동 재시도를 막는다. 로그인 전 비밀번호만으로 다시 등록할 수 없다. 로그인할 수 없으면 U19·D-2 서버 직접 복구로 등록을 초기화하고 이전 OTP·세션·갱신 수단을 무효화한 뒤 다음 로그인에서 QR 등록과 번호 확인을 마친다.
+[AW-04](../admin-web/screen-specs-account-settings.md#aw-04)에서는 로그인한 본인이 **현재 비밀번호 확인 → 관리자 웹 QR 스캔 → 새 인증 앱의 6자리 번호 한 번 확인**을 마쳐야 교체된다. 이전 기기 번호는 요구하지 않는다. 오입력·만료·취소는 기존 등록을 유지한다. 교체 완료 응답을 잃으면 재전송 없이 본인 일반 세션으로 상태를 조회해 원 `replacementId` 일치·`state=completed`·`version=expectedVersion+1`을 모두 확인해야 성공으로 표시한다. 두 화면 모두 중복 제출과 자동 재시도를 막는다. 로그인 전 비밀번호만으로 다시 등록할 수 없다. 로그인할 수 없으면 U19·D-2 서버 직접 복구로 등록을 초기화하고 이전 OTP·세션·갱신 수단을 무효화한 뒤 다음 로그인에서 QR 등록과 번호 확인을 마친다.
 
 [로그인 성공·실패와 앱 관리자 활동 기록](06-security.md#app-admin)은 1년 보관하고 앱 관리자 화면에서 조회한다. 본인 기록을 기간별로 조회하는 안이며 인증정보와 센터 사유는 복사하지 않는다. **법정 보관 기간은 출시 전 확인**한다. 센터 성공 이력 보존·파기와 구분한다. 초기 서비스 운영자 한 명, DB 인원 제한 없음, 추가 앱 관리자 생성 화면·세부 권한 구분 초기 제외를 유지한다.
+
+<a id="answer-followup"></a>
+
+### 11.6 관리자 웹 대조 후 보완 답변 ①~⑩
+
+| 번호 | 답변과 근거 |
+|---|---|
+| ① Y9 대상 표시 | [`targetLabel`](07-api-specification.md#draft-y9-labels)은 현재 볼 수 있는 대상에만 붙이는 선택 키다. 회원 이름(현재값·종료 사본), 수강권·홀딩의 권명, 수업·예약의 수업 제목과 시작 일시, 공지 제목, 센터명·종류명·템플릿명만 허용한다. 계정은 두 관리자만 대상 직원 아이디를 받는다. 코치에게는 계정 라벨·대상 ID를 주지 않는다. 회원 전화·생일, 앱 관리자 아이디, 거절 신청자·삭제 대상 정보는 제외한다 |
+| ② 같은 휴대폰의 QR | [보조 링크 검토](07-api-specification.md#draft-otp-qr) 결과 `otpauth`에 등록 비밀값이 들어가고 웹에서 수신 앱을 보장하기 어렵다. 링크·키 복사 없이 컴퓨터나 다른 기기의 관리자 웹에서 QR을 띄워 휴대폰 인증 앱으로 스캔하도록 안내한다. 로그인 불가·유효 세션 부재 시 서버 복구를 따른다 |
+| ③ 베타 계약 순서 | 이번 보완 뒤 [순서 6](07-api-specification.md#draft-beta-order)에서 **Y6 수업 종류 → Y8 오늘 현황과 별도 승인 대기 건수 → Y10 대신 홀딩 신청 → 수업 템플릿** 순으로 각각 계약할 예정이다. Y10은 변경이며 TM3·4는 제안이다. 이번 초안만으로 호출을 열지 않는다 |
+| ④ OTP 실패·대기 | [오류·시도·후보 처리](07-api-specification.md#draft-otp-errors)는 로그인 비밀번호·번호 실패를 합쳐 아이디 연속 5회에 15분, IP 1시간 20회로 제한하는 안이다. 교체 비밀번호·새 번호는 별도 S별 5회에 15분이다. 한도 미만 400 `INVALID_INPUT`은 추가 대기 없이 직접 재입력한다. 번호 오입력은 유효한 같은 `challengeId` 또는 교체 후보를 쓴다. 429 `LOGIN_LOCKED`는 후보를 폐기하고 `Retry-After` 초 뒤 처음부터 다시 한다. 5분 만료·소진·권한 상실·교체 경합과 응답 유실을 구분한다 |
+| ⑤ 교체 완료 뒤 세션 | [현재 S 유지안](07-api-specification.md#draft-otp-sessions)으로 유실된 결과를 확인한다. 다른 S·갱신 수단, 기존 OTP·다른 후보·진행 중 로그인 시도를 무효화한다. 직접 초기화는 전 기기 세션을 끝낸다 |
+| ⑥ 회원 번호 | [Y1](07-api-specification.md#draft-q61)은 `8210` 저장·응답을 유지하고 검색 때만 `010` 국내 표기도 함께 부분 대조한다. 앞의 0을 살린 숫자 문자열로 받고 중복 M을 제거한다. 전체 번호 등록·변경 규칙은 그대로다 |
+| ⑦ 정지와 탈퇴 | [서비스 전체 탈퇴 34](07-api-specification.md#draft-withdrawal)는 허용하는 안이다. 센터 연결 해제와 구분한다. 마감 전 본인 대기 종료·확정 취소와 원권 복구, 마감 이후 확정 유지, 계정·세션 삭제를 그대로 적용한다. 정지 C의 빈자리는 승격·차감·승격 알림 없이 보존하고 운영 C는 정상 처리한다 |
+| ⑧ 행위와 필터 | [Y9 행위표](07-api-specification.md#draft-y9-operations)에 센터 운영·계정·36~54·Y10·템플릿 변경의 `operation`, 한글명, `targetType`, 구현 상태를 대응했다. 기간과 동작명 하나로 조회하고 전체는 필터를 생략한다. 미지원 값은 400 `INVALID_INPUT`이다 |
+| ⑨ 템플릿 | [`targetType=classTemplate`](07-api-specification.md#draft-y9-labels)을 제안한다. TM2~4 성공 시 템플릿을 대상으로 삼는다. 삭제 후 이름·ID는 표시하지 않는다. TM1 조회는 제외하고 불러온 뒤 개설한 수업은 41 `class`다 |
+| ⑩ 수업 ID 혼합 | [Y2](07-api-specification.md#draft-q61)는 `classIds` 중 다른 C·없는 수업·권한 밖 L 하나라도 있으면 403 `ACCESS_DENIED`로 전체 거절한다. 부분 행·불일치 ID를 주지 않는다. 중복·형식 오류·기간 혼용은 400 `INVALID_INPUT`이다. 정상 기간 조회에 수업이 없으면 `classes=[]`다 |
+
+#### 함께 확정한 세 가지와 구현 제안
+
+1. **최고 관리자 발급 뒤 검색 노출** · [AM3](07-api-specification.md#draft-q62)는 미발급도 관리하고 회원 05는 미발급을 숨긴다. [AM-head](07-api-specification.md#staff-accounts)가 성공하면 자동으로 검색에 나온다. 별도 공개 버튼은 없다.
+2. **발급 후 정지해도 검색 유지** · 회원에게 정지 표현·사유를 노출하지 않는다. [회원 화면](../member-app/screen-flows.md#center)은 신규 등록 불가만 안내한다. 05의 `canRequestJoin`과 [06 잠금 뒤 재검사](07-api-specification.md#draft-discovery)를 제안한다. 동의 중 정지해도 새 신청을 저장하지 않는다.
+3. **교체 등록은 새 번호 확인 후 완료** · [교체 확인](07-api-specification.md#draft-q65)은 POST `/api/v1/admin/auth/otp/replacements/confirm`에 `{replacementId,expectedVersion,code}`를 제안한다. 새 기기의 6자리 문자열을 확인해야 버전이 증가한다. 이전 기기 OTP·중요 업무 재인증은 없다. 완료 응답 유실은 [11.5절](#answer-q65)대로 상태를 대조한다.
