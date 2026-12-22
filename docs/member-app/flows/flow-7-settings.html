@@ -1429,9 +1429,9 @@ function newPhoneField(o) {
   return card(field({ label: "새 휴대폰 번호", type: "tel", inputmode: "numeric", value: "010-0000-0002", placeholder: "010-0000-0000", disabled: o.lock, error: o.error || null }), "form");
 }
 function phoneOtp(o) { return otpForm(Object.assign({ phone: "010-0000-0002", code: "123456", go: "phone-otp", change: { go: "phone-new" } }, o)); }
-/* 휴대폰 번호 상세: X2가 준 번호 */
-function phoneDetail(num, close) {
-  return { title: "휴대폰 번호", close: close, body: card('<dl class="one-value"><dt>지금 번호</dt><dd class="big-num">' + num + '</dd></dl>') + notice("info", "휴대폰 번호는 로그인 아이디예요", "번호를 바꾸면 새 번호로 로그인해요."), foot: btn("번호 바꾸기", { go: "phone-pw" }) };
+/* 휴대폰 번호 상세: X2가 준 번호. top: 맨 위 안내 */
+function phoneDetail(num, close, top) {
+  return { title: "휴대폰 번호", close: close, body: (top || "") + card('<dl class="one-value"><dt>지금 번호</dt><dd class="big-num">' + num + '</dd></dl>') + notice("info", "휴대폰 번호는 로그인 아이디예요", "번호를 바꾸면 새 번호로 로그인해요."), foot: btn("번호 바꾸기", { go: "phone-pw" }) };
 }
 const KINDS = ["센터 등록 승인 / 거절", "센터 연결 해제", "수업 예약 확정", "대기 예약 확정", "수업 취소", "대기 종료", "수업 폐강", "수업 시작 전 알림", "새 수강권 등록", "수강권 변경", "수강권 만료 임박", "공지사항 등록"];
 /* 알림 설정 본문. all: 전체 켬, off: 끈 종류 번호, busy: 처리 중 종류 번호, top: 맨 위 안내 */
@@ -1566,7 +1566,7 @@ const FLOW = {
       note: "25분은 예시다. 남은 시간은 서버의 Retry-After 초를 올림한 분(1시간이 넘으면 시간)으로만 적는다. 번호별·IP별·전체·일일 제한을 구별해 알리지 않는다. 시간이 지나도 자동으로 보내지 않는다. 비밀번호 확인 뒤 10분이 지났으면 phone-reauth부터 다시 한다.",
       render: function () { return { title: "새 번호 입력", close: back({ go: "phone-detail" }), body: notice("info", "지금은 인증번호를 보낼 수 없어요", "25분 뒤에 다시 받을 수 있어요.") + newPhoneField(), foot: btn("인증번호 받기", { disabled: "25분 뒤에 인증번호를 받을 수 있어요" }) }; } },
     { id: "phone-otp", group: "휴대폰 번호", name: "번호 변경 3 · 문자 확인(A6)",
-      next: [["A6 OK → X2", "phone-done"], ["INVALID_INPUT(오입력·없거나 쓴 인증번호)", "phone-otp-wrong"], ["OTP_ATTEMPTS_EXCEEDED", "phone-otp-exceeded"], ["OTP_EXPIRED", "phone-otp-expired"], ["다시 받기 → 429", "phone-otp-limited"], ["A6 또는 다시 받기(A1) → REAUTH_REQUIRED(10분 지남)", "phone-reauth"], ["PHONE_TAKEN(다른 계정이 쓰는 번호)", "phone-new-incomplete"], ["PHONE_UNCHANGED(이미 본인 번호) → X2", "phone-done"], ["응답 유실·500·503 → X2로 확인", "phone-checking"]],
+      next: [["A6 OK → X2", "phone-done"], ["A6 OK·PHONE_UNCHANGED → X2 실패", "phone-refresh-fail"], ["INVALID_INPUT(오입력·없거나 쓴 인증번호)", "phone-otp-wrong"], ["OTP_ATTEMPTS_EXCEEDED", "phone-otp-exceeded"], ["OTP_EXPIRED", "phone-otp-expired"], ["다시 받기 → 429", "phone-otp-limited"], ["A6 또는 다시 받기(A1) → REAUTH_REQUIRED(10분 지남)", "phone-reauth"], ["PHONE_TAKEN(다른 계정이 쓰는 번호)", "phone-new-incomplete"], ["다시 받기(A1) → INVALID_INPUT(번호 점유)", "phone-new-incomplete"], ["PHONE_UNCHANGED(이미 본인 번호) → X2", "phone-done"], ["응답 유실·500·503 → X2로 확인", "phone-checking"]],
       api: "A6 POST /auth/phone-change(새 번호, 인증번호) 전 · 재전송은 A1(change_phone) (p0-rest-api-check.md 4행)", cases: ["T03", "T28"],
       refs: ["07-api-specification.md:185 A6 인증번호를 확인하고 같은 거래에서 계정과 회원 번호를 바꾼다", "screen-flows.md:95 6자리·다시 받기까지 n초·만료는 오류 안내 후 다시 받기", "07-api-specification.md:196~204 A6 결과별 앱의 처리", "screen-flows.md:220 코드 재전송은 A1, 확인 후 10분 안에 A6"],
       note: "코드마다 뜻이 하나다. 오입력(INVALID_INPUT)과 다른 계정의 번호(PHONE_TAKEN)는 코드로 나뉘므로 01을 다시 부르지 않는다. 응답을 받지 못하면 결과를 01이나 A1로 판정하지 않고 X2로만 확인한다. 둘 다 본인의 새 번호도 이미 쓰는 번호로 답하기 때문이다.",
@@ -1590,22 +1590,22 @@ const FLOW = {
       note: "25분은 예시다. 남은 시간은 서버의 Retry-After 초를 올림한 분(1시간이 넘으면 시간)으로만 적는다. 번호별·IP별·전체·일일 제한을 구별해 알리지 않는다. 앞서 받은 인증번호는 유효 시간(180초) 안이면 그대로 확인할 수 있다. 지났으면 확인을 막는다.",
       render: function () { return { title: "문자 확인", close: back({ go: "phone-new" }), body: waitMinutes(phoneOtp({ top: notice("info", "지금은 인증번호를 보낼 수 없어요", "25분 뒤에 다시 받을 수 있어요.") }), 25), foot: btn("확인", { go: "phone-done" }) }; } },
     { id: "phone-checking", group: "휴대폰 번호", name: "A6 응답 유실·500·503 → X2로 결과 확인 중",
-      next: [["X2 새 번호, 또는 다시 보낸 A6 → 200·PHONE_UNCHANGED", "phone-done"], ["500·503 뒤 X2 이전 번호", "phone-fail"], ["X2 다른 번호", "phone-other"], ["X2 실패", "phone-unknown"], ["다시 보낸 A6 → INVALID_INPUT", "phone-otp-wrong"], ["다시 보낸 A6 → OTP_EXPIRED", "phone-otp-expired"], ["다시 보낸 A6 → OTP_ATTEMPTS_EXCEEDED", "phone-otp-exceeded"], ["다시 보낸 A6 → PHONE_TAKEN", "phone-new-incomplete"], ["다시 보낸 A6 → REAUTH_REQUIRED → X2 이전 번호", "phone-reauth"]],
+      next: [["X2 새 번호, 또는 다시 보낸 A6 → 200·PHONE_UNCHANGED", "phone-done"], ["500·503 뒤 X2 이전 번호", "phone-fail"], ["X2 다른 번호", "phone-other"], ["X2 실패(완료로 확정되기 전)", "phone-unknown"], ["다시 보낸 A6 → 200·PHONE_UNCHANGED → X2 실패", "phone-refresh-fail"], ["다시 보낸 A6 → INVALID_INPUT", "phone-otp-wrong"], ["다시 보낸 A6 → OTP_EXPIRED", "phone-otp-expired"], ["다시 보낸 A6 → OTP_ATTEMPTS_EXCEEDED", "phone-otp-exceeded"], ["다시 보낸 A6 → PHONE_TAKEN", "phone-new-incomplete"], ["다시 보낸 A6 → REAUTH_REQUIRED → X2 이전 번호", "phone-reauth"]],
       api: "A6 응답 없음 또는 500·503 → X2 get_profile() · 응답 유실 뒤 이전 번호면 같은 새 번호·인증번호로 A6 다시 · 접근 토큰이 만료됐으면 A5 뒤 X2 (p0-rest-api-check.md 4행)", cases: ["T03"],
       refs: ["07-api-specification.md:208~213 응답 유실 때 확인 순서", "screen-flows.md:177 처리 중 재탭 막음", "screen-flows.md:220"],
-      note: "새 번호와 인증번호는 메모리에만 둔다. 화면은 처리 중 그대로 잠그고 새 안내를 띄우지 않는다. 01과 A1은 본인의 새 번호도 이미 쓰는 번호로 답하므로 판정에 쓰지 않는다. X2의 번호는 8210 뒤 8자리로 바꿔 비교한다.",
+      note: "새 번호와 인증번호는 메모리에만 둔다. 화면은 처리 중 그대로 잠그고 새 안내를 띄우지 않는다. 01과 A1은 본인의 새 번호도 이미 쓰는 번호로 답하므로 판정에 쓰지 않는다. X2의 번호는 8210 뒤 8자리로 바꿔 비교한다. 다시 보낸 A6이 200이나 PHONE_UNCHANGED면 완료로 확정된 것이라, 그 뒤 X2만 실패하면 phone-unknown이 아니라 phone-refresh-fail이다.",
       render: function () { return { title: "문자 확인", close: null, body: phoneOtp({ lock: true, change: null }), foot: btn("확인", { busy: true }) }; } },
     { id: "phone-unknown", group: "휴대폰 번호", name: "X2도 실패 → 결과를 모름, 확인만",
       next: [["결과 확인 → X2만 다시", "phone-checking"]],
       api: "X2 → 응답 없음 또는 TEMPORARILY_UNAVAILABLE · A6 재전송 없음 (p0-rest-api-check.md 4행)", cases: ["T03", "T30"],
       refs: ["07-api-specification.md:213 X2도 실패하면 결과를 단정하지 않고 X2만 다시 시도한다", "screen-flows.md:179 알 수 없는 결과는 보류", "흐름 8 dc-unknown과 같은 꼴"],
-      note: "바뀌었다고도 바뀌지 않았다고도 하지 않는다. 결과 확인은 X2부터 다시 한다. 뒤로 가면 로그인 정보가 X2를 다시 읽어 지금 번호를 보인다. 안내 글은 임시 문구다(temp-phrases.md).",
+      note: "바뀌었다고도 바뀌지 않았다고도 하지 않는다. 결과 확인은 X2부터 다시 한다. 뒤로 가면 로그인 정보가 X2를 다시 읽어 지금 번호를 보인다. A6이 200이나 PHONE_UNCHANGED로 끝나 완료로 확정된 뒤에는 이 화면을 쓰지 않는다(phone-refresh-fail). 안내 글은 임시 문구다(temp-phrases.md).",
       render: function () { return { title: "문자 확인", close: back({ go: "account-loading" }), body: notice("warn", T("번호 변경 결과 확인 중"), T("번호가 바뀌었는지 아직 알 수 없어요. 다시 바꾸지 말고 결과 확인을 눌러 주세요.")), foot: btn("결과 확인", { go: "phone-checking" }) }; } },
     { id: "phone-other", group: "휴대폰 번호", name: "X2가 새 번호도 이전 번호도 아님 → X2의 번호를 보임",
       api: "X2 → phone 010-0000-0003(다른 기기에서 또 바뀐 가정) · A6 재전송 없음 (p0-rest-api-check.md 4행)", cases: ["T03"],
       refs: ["07-api-specification.md:210~212 새 번호면 완료, 이전 번호일 때만 A6을 다시 보낸다", "02-requirements.md:286 휴대폰 번호는 로그인 아이디"],
-      note: "이전 번호가 아니므로 A6을 다시 보내지 않는다. 바뀌었다거나 실패했다고 하지 않고 휴대폰 번호 상세로 돌아가 지금 번호를 보인다. 확정 문구만 쓴다. 번호를 다시 바꾸려면 비밀번호 확인부터 한다.",
-      render: function () { return phoneDetail("010-0000-0003", back({ go: "account-loading" })); } },
+      note: "이전 번호가 아니므로 A6을 다시 보내지 않는다. 방금 넣은 번호로 바뀌었다거나 실패했다고 하지 않고, 휴대폰 번호 상세로 돌아가 다른 기기에서 바뀌었다는 안내와 지금 번호를 보인다. 맨 위 안내 글은 임시 문구다(temp-phrases.md). 번호를 다시 바꾸려면 비밀번호 확인부터 한다.",
+      render: function () { return phoneDetail("010-0000-0003", back({ go: "account-loading" }), notice("info", T("다른 기기에서 번호가 바뀌었어요"), T("이제 아래 번호로 로그인해요."))); } },
     { id: "phone-fail", group: "휴대폰 번호", name: "번호 변경 실패(500·503 뒤 X2가 이전 번호, K08)",
       api: "A6 → 500·503(TEMPORARILY_UNAVAILABLE 등) → X2 phone=이전 번호 (p0-rest-api-check.md 4행)", cases: ["T03"],
       refs: ["07-api-specification.md:192 잠금 대기 초과는 TEMPORARILY_UNAVAILABLE이고 번호는 바뀌지 않았다", "01-tech-stack.md:581 lock_timeout 2초", "copy.md K08"],
@@ -1615,6 +1615,12 @@ const FLOW = {
       api: "A6 → OK 또는 PHONE_UNCHANGED → X2 phone=새 번호, 세션은 그대로 (p0-rest-api-check.md 4행)", cases: ["T03"],
       refs: ["07-api-specification.md:185·192 같은 거래에서 계정과 회원 번호 변경 → X2, 세션 교체 없음", "07-api-specification.md:204·211 이미 본인 번호이거나 X2가 새 번호면 완료", "02-requirements.md:286 바꾼 뒤에는 새 번호로 로그인", "02-requirements.md:827 센터에도 바뀐 번호"],
       render: function () { return { title: "로그인 정보", close: BACK_SET, body: accountBody({ phone: "010-0000-0002", top: notice("ok", "휴대폰 번호를 바꿨어요", "다음부터 새 번호로 로그인해요.") }) }; } },
+    { id: "phone-refresh-fail", group: "휴대폰 번호", name: "번호 변경 완료 · X2 실패 → 조회만",
+      next: [["다시 시도 → X2 성공", "phone-done"]],
+      api: "A6 → OK 또는 PHONE_UNCHANGED 뒤 X2 → 응답 없음 또는 TEMPORARILY_UNAVAILABLE · A6 재전송 없음 (p0-rest-api-check.md 4행)", cases: ["T03", "T30"],
+      refs: ["07-api-specification.md:212 200과 PHONE_UNCHANGED는 완료", "screen-flows.md:180 DONE 뒤 조회 실패는 완료 유지·조회만", "흐름 7 profile-refresh-fail과 같은 꼴"],
+      note: "번호 변경은 이미 끝났으므로 결과를 모른다고 하지 않고(phone-unknown을 쓰지 않음) 완료 안내를 둔 채 번호만 다시 읽는다. 다시 시도는 X2만 부르고 A6·A1·01은 부르지 않는다. 글은 모두 확정 문구다(copy.md F7-27·F7-10).",
+      render: function () { return { title: "로그인 정보", close: BACK_SET, body: card(notice("warn", "휴대폰 번호를 바꿨어요", "최신 정보를 불러오지 못했어요. 다시 시도해 주세요.") + btn("다시 시도", { kind: "secondary", go: "phone-done" })) }; } },
 
     { id: "noti-loading", group: "알림 설정", name: "알림 설정 · X2 조회 중",
       next: [["X2 성공", "noti"], ["X2 실패", "noti-error"], ["X2 성공 · 이 폰 권한 거부", "noti-os-denied"], ["X2 성공 · 이 폰 권한 아직 묻지 않음", "noti-os-undetermined"]],

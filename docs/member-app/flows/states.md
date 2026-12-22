@@ -187,7 +187,7 @@
 
 ## 흐름 7 · 설정·로그인 정보·알림·화면·앱 정보
 
-[flow-7-settings.html](flow-7-settings.html) · 상태 50개 · 앞서 더한 상태 `phone-pw-locked` `phone-reauth` `phone-new-limited` `phone-otp-exceeded` `phone-otp-limited` **수정 완료, 독립 검증 통과(2026-12-22)** · 새 상태 `phone-checking` `phone-unknown` `phone-other`와 번호 변경 갈래 **작성 완료, 독립 검증 전**
+[flow-7-settings.html](flow-7-settings.html) · 상태 51개 · 앞서 더한 상태 `phone-pw-locked` `phone-reauth` `phone-new-limited` `phone-otp-exceeded` `phone-otp-limited` **수정 완료, 독립 검증 통과(2026-12-22)** · 새 상태 `phone-checking` `phone-unknown` `phone-other` `phone-refresh-fail`과 번호 변경 갈래 **작성 완료, 독립 검증 전**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -222,6 +222,7 @@
 | `phone-other` | 휴대폰 번호 | X2가 새 번호도 이전 번호도 아님 → X2의 번호를 보임 | X2 → phone 010-0000-0003(다른 기기에서 또 바뀐 가정) · A6 재전송 없음 (p0-rest-api-check.md 4행) | T03 | 07-api-specification.md:210~212 새 번호면 완료, 이전 번호일 때만 A6을 다시 보낸다 · 02-requirements.md:286 휴대폰 번호는 로그인 아이디 |
 | `phone-fail` | 휴대폰 번호 | 번호 변경 실패(500·503 뒤 X2가 이전 번호, K08) | A6 → 500·503(TEMPORARILY_UNAVAILABLE 등) → X2 phone=이전 번호 (p0-rest-api-check.md 4행) | T03 | 07-api-specification.md:192 잠금 대기 초과는 TEMPORARILY_UNAVAILABLE이고 번호는 바뀌지 않았다 · 01-tech-stack.md:581 lock_timeout 2초 · copy.md K08 |
 | `phone-done` | 휴대폰 번호 | 번호 변경 완료 → X2 | A6 → OK 또는 PHONE_UNCHANGED → X2 phone=새 번호, 세션은 그대로 (p0-rest-api-check.md 4행) | T03 | 07-api-specification.md:185·192 같은 거래에서 계정과 회원 번호 변경 → X2, 세션 교체 없음 · 07-api-specification.md:204·211 이미 본인 번호이거나 X2가 새 번호면 완료 · 02-requirements.md:286 바꾼 뒤에는 새 번호로 로그인 · 02-requirements.md:827 센터에도 바뀐 번호 |
+| `phone-refresh-fail` | 휴대폰 번호 | 번호 변경 완료 · X2 실패 → 조회만 | A6 → OK 또는 PHONE_UNCHANGED 뒤 X2 → 응답 없음 또는 TEMPORARILY_UNAVAILABLE · A6 재전송 없음 (p0-rest-api-check.md 4행) | T03, T30 | 07-api-specification.md:212 200과 PHONE_UNCHANGED는 완료 · screen-flows.md:180 DONE 뒤 조회 실패는 완료 유지·조회만 · 흐름 7 profile-refresh-fail과 같은 꼴 |
 | `noti-loading` | 알림 설정 | 알림 설정 · X2 조회 중 | X2 → pushEnabled, items(Kind 표 순서) 조회 중 · 이 폰 OS 권한 확인 (p0-rest-api-check.md 5행) · X2의 알림 설정 값 서버 미구현, 구현 후 동작 | T18 | screen-flows.md:221 X2의 전체와 12종 세로 스위치 · 07-api-specification.md:167 알림 설정 pushEnabled·items(Kind 표 순서, 누락 true)는 31과 함께 더한다 |
 | `noti` | 알림 설정 | 알림 설정 · 전체와 12종(모두 켬) | X2 → pushEnabled=true, items 12종 true (p0-rest-api-check.md 5행) · X2의 알림 설정 값 서버 미구현, 구현 후 동작 | T18, T22 | 02 SET-05·06(02-requirements.md:270·271·289·290) 기본 모두 켬, 끌 수 없는 알림 없음, 내역은 계속 쌓임, 모든 폰에 적용 · 02-requirements.md:652~663 알림 종류 이름 · 07-api-specification.md:316~321 Kind 표 순서(02 4.9 표 순서와 다름, X2 순서로 그림) |
 | `noti-saving` | 알림 설정 | 31 처리 중(공지사항 등록 끄기) | 31 set_push_preferences(items=[{announcement,false}], R) 즉시 (p0-rest-api-check.md 5행) · 31과 X2의 알림 설정 값 서버 미구현, 구현 후 동작 | T22 | 07-api-specification.md:330 31 전체 또는 한 종류 이상 · screen-flows.md:177 처리 중 중복 제출 막음 |
@@ -528,7 +529,7 @@
 
 [flow-14-suspended.html](flow-14-suspended.html) · 상태 75개 · 확정 계약 맞춤 **작성 완료, 독립 검증 전**(그 전 78개 판은 독립 검증 통과(2026-12-22))
 
-호출과 응답은 [07 11.1절](../../backend/07-api-specification.md#suspended-center)과 [12.2절(Q-62)](../../backend/07-api-specification.md#draft-q62)의 **구현 전 초안**에 [2026-12-22 사용자 결정](../../foundation/02-requirements.md#suspended-center)을 더한 기대값이다. 초안이 바뀌면 이 표도 다시 맞춘다. 문서 근거의 줄 번호는 main `c847559`를 합친 뒤 이 브랜치의 줄이다(07은 `c847559`와 같다). 계약 시험 번호는 가까운 기존 사례이며, 정지 전용 사례 번호는 아직 없다.
+호출과 응답은 [07 11.1절](../../backend/07-api-specification.md#suspended-center)과 [12.2절(Q-62)](../../backend/07-api-specification.md#draft-q62)의 확정 계약(V24·V25 서버 구현)과 [2026-12-22 사용자 결정](../../foundation/02-requirements.md#suspended-center)을 따른다. 공지(26·27)와 읽음 처리(29·30)만 서버 미구현이다. 문서 근거의 07 줄 번호는 main `073a79a` 기준이다. 계약 시험 번호는 가까운 기존 사례이며, 정지 전용 사례 번호는 아직 없다.
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -608,4 +609,4 @@
 | `resumed-wait-ended` | 복구된 뒤 | 대기가 끝남(복구 때 자격을 다시 확인해 탈락 또는 취소 마감 지남) | 복구 거래 → B2 expired(ineligible 또는 deadline)·wait_ended 1건 → 09·16 → upcoming에 B2 없음 | T21, T27 | 02-requirements.md:909 복구하면 취소 마감 전인 수업만 남은 대기 순서대로 자격을 다시 확인해 빈자리를 채운다 · 07-api-specification.md:897~899 정지 중 승격 0건, 취소 마감 정각부터 대기 종료, 복구 거래에서 취소 마감 전 회차만 순서대로 재검사 · 02-requirements.md:596 자격 재확인에서 탈락하면 대기 종료 알림 |
 | `resumed-wait-kept` | 복구된 뒤 | 대기가 그대로임(빈자리 없음) · 자동 예약이 다시 이어짐 | 복구 거래 → 빈자리 없음 → B2 waiting rank 1 그대로 → 09·16 | T12 | 02-requirements.md:909 복구하면 취소 마감 전인 수업만 남은 대기 순서대로 자격을 다시 확인해 빈자리를 채운다 · 07-api-specification.md:897~899 정지 중 승격 0건, 취소 마감 정각부터 대기 종료, 복구 거래에서 취소 마감 전 회차만 순서대로 재검사 |
 
-합계 498개 상태(흐름 1~6 133개, 흐름 7~12 174개, 흐름 13 116개, 흐름 14 75개).
+합계 499개 상태(흐름 1~6 133개, 흐름 7~12 175개, 흐름 13 116개, 흐름 14 75개).
