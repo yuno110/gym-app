@@ -13,8 +13,8 @@ const CancelDialog = (() => {
       <dt>수업</dt><dd><span data-text="cancel.title"></span><br><span data-text="cancel.when"></span></dd>
       <dt data-if="cancel.pass">수강권</dt><dd data-if="cancel.pass"><span data-text="cancel.pass.name"></span> <span class="chip" data-if="cancel.pass.mark" data-text="cancel.pass.mark"></span><br><span data-text="cancel.pass.period"></span><br><span data-text="cancel.pass.left"></span></dd>
     </dl>
-    <div class="notice notice--warn" data-if="cancel.warning"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title">횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요</p><label class="check"><input type="checkbox" data-key="cancel-ack" data-change="cancel-ack" data-attr="checked: cancel.ack; disabled: cancel.busy"><span data-temp>확인했어요</span></label><p id="cancel-ack-help" data-if="cancel.needsAck" data-temp>“확인했어요”를 선택해야 예약을 취소할 수 있어요.</p></div></div>
-    <section class="dialog-section" data-if="cancel.show"><h3 class="field-label">취소하면</h3><ul class="effects"><li data-each="e : cancel.effects" data-text="e" data-temp></li></ul></section>
+    <div class="notice notice--warn" data-if="cancel.warning"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title">횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요</p><label class="check"><input type="checkbox" data-key="cancel-ack" data-change="cancel-ack" data-attr="checked: cancel.ack; disabled: cancel.busy"><span>확인했어요</span></label><p id="cancel-ack-help" data-if="cancel.needsAck">“확인했어요”를 선택해야 예약을 취소할 수 있어요.</p></div></div>
+    <section class="dialog-section" data-if="cancel.show"><h3 class="field-label">취소하면</h3><ul class="effects"><li data-each="e : cancel.effects" data-text="e"></li></ul></section>
     <div data-use="reason-field" data-if="cancel.show"></div>
   </div>
   <div class="dialog-foot">
@@ -36,7 +36,7 @@ const CancelDialog = (() => {
     const ended = cls.phase === "ended";
     const busy = c.phase === "busy";
     const base = perms.includes("pass") ? passFor(member.id, cls) : null;
-    const pass = base && (c.expired ? { ...base, from: "2026-10-01", to: "2026-12-31", mark: "만료" } : base);
+    const pass = base && (c.unusable ? { ...base, mark: "회수됨" } : base);
     const effects = [
       base && base.kind === "기간제" ? "예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요." : "예약이 취소되고 횟수가 1회 복구돼요.",
       "회원의 취소 가능 횟수는 줄지 않아요.",
@@ -51,14 +51,14 @@ const CancelDialog = (() => {
     if (c.phase === "unknown") notes.push({ tone: "notice--warn", role: "alert", title: "취소됐는지 확인하지 못했어요", text: "다시 취소하지 마세요. 예약과 명단을 확인해 보고, 계속 확인되지 않으면 운영자에게 문의해 주세요." });
     if (c.phase === "error") notes.push({ tone: "notice--warn", role: "alert", title: "잠시 문제가 생겼어요", text: "취소하지 않았어요. 잠시 뒤 다시 시도해 주세요." });
     const form = ["form", "busy", "error"].includes(c.phase);
-    const needsAck = !!c.expired && !ctx.ui.cancelAck;
+    const needsAck = !!c.unusable && !ctx.ui.cancelAck;
     return {
       cancel: {
         block: c.phase === "checking" ? Frame.block.loading("예약을 확인하고 있어요") : null, show: form, notes, busy, busyAria: busy || null,
         name: member.name, status: Sample.statusName[member.status], chip: member.status === "active" ? "chip--accent" : "", phone: member.phone,
         title: cls.title, when: `${Sample.dayLabel(cls.date)} ${cls.start}~${cls.end}`,
         pass: pass && { name: pass.name, mark: pass.mark, period: `${pass.from} ~ ${pass.to}`, left: pass.kind === "기간제" ? "무제한" : `${pass.left} / ${pass.total}회 남음` },
-        warning: form && !!c.expired, ack: !!ctx.ui.cancelAck, needsAck, effects: effects,
+        warning: form && !!c.unusable, ack: !!ctx.ui.cancelAck, needsAck, effects: effects,
         canRun: form, blocked: busy || needsAck || null, blockedBy: needsAck ? "cancel-ack-help" : null, runLabel: busy ? "취소하는 중" : "예약 취소",
         backLabel: c.phase === "checking" ? null : "돌아가기", closeAct: busy ? "none" : "cancel-close"
       },

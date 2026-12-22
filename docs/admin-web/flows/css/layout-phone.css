@@ -95,5 +95,26 @@
 .menu-item { min-height: 48px; }
 .app:has(.menu-panel) .tabbar { z-index: 10; }
 .toast { bottom: 96px; }
+/* 아래에 고정한 실행 줄: 하단 탭 바로 위. 탭이 없는 화면(.app--no-tabs)은 맨 아래 */
+.form-bar { position: sticky; bottom: calc(var(--tabbar-height) - var(--space-12) + max(var(--space-12), env(safe-area-inset-bottom))); z-index: 6; margin: auto calc(var(--space-16) * -1) calc(var(--space-20) * -1); padding: var(--space-12) var(--space-16); background: var(--surface); border-top: var(--border-hairline) solid var(--line); }
+.app:not(:has(.tabbar)) .form-bar { bottom: 0; }
+.form-bar .btn { min-height: var(--field-height); }
+.form-bar .btn--primary { flex: 1 1 0; }
+.full-pane > .form { flex: 1 0 auto; }
+.app:has(.menu-panel) .form-bar { z-index: 4; }
+.fields--pair { grid-template-columns: minmax(0, 1fr); }
+.picker-list { display: none; }
+.picker-list.is-open { display: grid; padding: var(--space-4) var(--space-16); border-radius: var(--radius-16); background: var(--bg); }
+.link-btn { min-height: var(--touch-min); }
+.form-errors li + li { margin-top: 0; }
+
+/* 대시보드: 항목 이름과 값을 한 줄씩 */
+.tiles { gap: var(--space-8); }
+.tile { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name value" "parts parts"; align-items: center; padding: var(--space-12) var(--space-16); }
+.tile-value { font-size: var(--heading-20); line-height: var(--heading-20-lh); }
+
+/* 등록 신청 카드: 이름과 번호를 크게 */
+.request-phone { font-size: var(--body-15); line-height: var(--body-15-lh); color: var(--text); font-weight: 600; }
+.pass-row-count { font-size: var(--label-14); }
 .action-bar { position: sticky; bottom: 84px; z-index: 5; display: flex; }
 .action-bar .btn { flex: 1 1 0; min-height: var(--field-height); }

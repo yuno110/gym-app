@@ -11,3 +11,6 @@
 .day-group summary { padding: 0 var(--space-20); border-bottom: var(--border-hairline) solid var(--line); background: var(--bg); }
 .work-pane > .danger-zone { margin-top: auto; }
 .all-screen .panel { max-width: 480px; }
+/* 수강권 상세의 홀딩·이력·예약은 PC에서만 탭으로 나눈다 */
+.tab-panel.is-off { display: none; }
+.hold-grid.has-form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-32); }

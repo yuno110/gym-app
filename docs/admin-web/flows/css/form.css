@@ -1,0 +1,52 @@
+/* 입력 화면 부품: 필드 묶음, 필드 한 칸, 고르기, 오류 요약, 실행 줄. 마크업은 js/form.js, 쓰는 법은 README */
+.form { display: flex; flex-direction: column; gap: var(--space-20); width: 100%; max-width: var(--form-width); }
+/* 넓은 화면은 두 열, 자리가 모자라면 한 열 */
+.form-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-20); align-items: start; }
+.fields { display: grid; gap: var(--space-20); }
+.panel-head + .fields { margin-top: var(--space-12); }
+.fields--pair { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: start; }
+.field-box { display: flex; align-items: center; gap: var(--space-8) var(--space-12); }
+.field-box > .input, .field-box > .select { flex: 1 1 0; min-width: 0; }
+.field--short .field-box > .input { flex: 0 1 var(--short-field); }
+.field-unit { flex: none; font-weight: 600; }
+.field-none { flex: none; min-height: var(--touch-min); font-size: var(--body-15); }
+.field-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-12); }
+.field-foot:not(:has(*)) { display: none; }
+.field-foot .field-error, .field-foot .field-help { flex: 1 1 200px; min-width: 0; }
+.field-count { margin-left: auto; font-size: var(--small-13); line-height: var(--label-14-lh); color: var(--muted); }
+.field > legend { float: left; width: 100%; padding: 0; }
+.input[type="date"], .input[type="time"] { min-width: 0; -webkit-appearance: none; appearance: none; }
+.input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.select { position: relative; display: block; }
+.select .input { -webkit-appearance: none; appearance: none; padding-right: 44px; }
+.select .icon { position: absolute; top: 50%; right: var(--space-16); transform: translateY(-50%); pointer-events: none; }
+
+/* 하나 고르기: 설명이 붙는 큰 줄 */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-8); }
+.choice { position: relative; display: flex; align-items: flex-start; gap: var(--space-10); min-height: var(--field-height); padding: 14px var(--space-16) var(--space-10); border: var(--border-control) solid var(--disabled); border-radius: var(--radius-16); background: var(--surface); cursor: pointer; }
+.choice input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.choice.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.choice-text { min-width: 0; }
+.choice-name { display: block; font-weight: 600; }
+
+/* 여러 개 고르기: 넓은 화면은 바로 보이고 휴대폰은 눌러서 편다 */
+.picker-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); text-align: left; }
+.picker-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 var(--space-16); }
+.picker-list .check { min-height: var(--touch-min); font-size: var(--body-15); }
+
+.form-errors { scroll-margin-top: 80px; }
+.form-errors ul { margin-top: var(--space-2); }
+.form-errors li + li { margin-top: var(--space-4); }
+.link-btn { padding: 0; border: 0; background: transparent; font-size: var(--label-14); line-height: var(--label-14-lh); text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+
+/* 실행 줄. 휴대폰에서는 아래에 고정된다(layout-phone.css) */
+.form-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-12); }
+.form-bar-note { flex: 1 0 100%; font-size: var(--label-14); line-height: var(--label-14-lh); color: var(--muted); }
+.form-bar-note:not(:has(*)) { display: none; }
+
+/* 확인창의 한 항목에 여러 줄 */
+.fact { display: contents; }
+.fact-line { display: block; }
+.form--narrow { max-width: var(--dialog-width); }
+[data-live^="errors-"]:not(:has(*)) { display: none; }
+.field-error + .field-help { flex-basis: 100%; }

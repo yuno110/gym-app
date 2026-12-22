@@ -33,3 +33,13 @@ body:has(.login) #app { display: grid; align-items: center; min-height: 100dvh; 
 .attendee-actions.is-empty { display: none; }
 .attendee-note { flex: 1 0 100%; padding-top: var(--space-8); }
 .waiting { min-height: 56px; padding: var(--space-16) 0 var(--space-8); }
+
+/* 대시보드와 기록 */
+.tile { grid-template-areas: "name" "value" "parts"; }
+.tile-value strong { font-size: 40px; line-height: 52px; }
+.record { grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; }
+.record-filters { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.record-filters > .field { flex: 0 1 200px; }
+.form-bar .btn { min-width: 112px; }
+.tab-switch, .full-pane > .segment { align-self: flex-start; }
+.form-bar-note { text-align: right; }

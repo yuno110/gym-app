@@ -3,3 +3,4 @@
 .app[data-pane="list"] .work-pane, .app[data-pane="work"] .list-pane { display: none; }
 .list-pane { flex: 1 1 0; }
 .row.is-current { background: var(--surface); }
+.tab-switch { display: none; }

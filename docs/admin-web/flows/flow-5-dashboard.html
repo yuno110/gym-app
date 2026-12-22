@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>대시보드와 계정 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 대시보드: 오늘 현황 네 가지. 수업·예약·출석은 한 번에 읽고 승인 대기는 따로 읽는다 -->
+<template id="screen-dashboard">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head">
+    <div><h1 class="heading" id="page-title">대시보드</h1><p class="row-sub"><span data-text="dash.center"></span> · <span class="nowrap" data-text="dash.date"></span><span class="nowrap" data-if="dash.time" data-text="dash.time" data-temp></span></p></div>
+    <button type="button" class="btn btn--icon btn--neutral" data-act="reload" data-key="reload" aria-label="오늘 현황 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+  </header>
+  <div data-each="note : dash.notes" data-use="notice"></div>
+  <div class="tiles" data-attr="aria-busy: dash.busy">
+    <section class="tile" data-each="t : dash.tiles">
+      <h2 class="tile-name"><a class="row-link" data-if="t.href" data-attr="href: t.href" data-text="t.name"></a><span data-if="!t.href" data-text="t.name"></span></h2>
+      <p class="tile-value"><span class="visually-hidden" data-if="t.loading">불러오는 중</span><span aria-hidden="true" data-if="t.loading">–</span><strong data-if="t.shown" data-text="t.value"></strong><span data-if="t.shown" data-text="t.unit"></span></p>
+      <dl class="tile-parts" data-if="t.parts"><div data-each="p : t.parts"><dt data-text="p.name"></dt> <dd data-text="p.value"></dd></div></dl>
+      <p class="tile-parts tile-text" data-if="t.text" data-text="t.text" data-temp></p>
+      <div data-if="t.note" data-use="notice" data-with="note: t.note"></div>
+    </section>
+  </div>
+</section>
+</template>
+
+<!-- 소속 확인 중·실패, 담당 센터 없음. 메뉴와 하단 탭이 없다 -->
+<template id="screen-scope">
+<section class="full-pane">
+  <div class="panel" data-if="scope.block" data-use="block" data-with="block: scope.block"></div>
+  <div class="panel blank" data-if="scope.none"><svg class="icon" aria-hidden="true"><use href="#icon-center"></use></svg>
+    <h1 class="blank-title" data-temp>담당하는 센터가 없어요</h1>
+    <p class="blank-text" data-temp>앱 관리자에게 센터 배정을 확인해 달라고 요청해 주세요.</p>
+    <p class="blank-text" data-temp>코치의 업무 권한은 센터 최고 관리자에게 요청해 주세요.</p>
+    <button type="button" class="btn btn--primary" data-act="recheck" data-key="recheck" data-attr="aria-disabled: scope.busy; aria-busy: scope.busy"><span class="spinner" aria-hidden="true" data-if="scope.busy"></span><span data-text="scope.label"></span></button></div>
+</section>
+</template>
+
+<!-- 임시 비밀번호로 로그인했을 때의 필수 변경 -->
+<template id="screen-initial">
+<section class="full-pane" aria-labelledby="page-title">
+  <h1 class="heading" id="page-title" data-temp>새 비밀번호를 정해 주세요</h1>
+  <p data-if="initial.open" data-temp>임시 비밀번호로 로그인했어요. 비밀번호를 바꾸면 업무를 시작할 수 있어요.</p>
+  <div data-each="note : initial.notes" data-use="notice"></div>
+  <form class="form form--narrow" novalidate data-submit="initial-run" data-if="initial.open">
+    <div class="panel fields"><div data-use="form-errors"></div><div class="field-slot" data-each="f : initial.fields" data-use="form-field"></div></div>
+    <div class="form-bar"><button type="submit" class="btn btn--primary" data-key="initial-run" data-attr="aria-disabled: initial.busy; aria-busy: initial.busy"><span class="spinner" aria-hidden="true" data-if="initial.busy"></span><span data-text="initial.run"></span></button></div>
+  </form>
+  <div data-if="!initial.open"><button type="button" class="btn btn--primary" data-act="logout" data-temp>로그인 화면으로 가기</button></div>
+</section>
+</template>
+
+<!-- 앱 관리자 본인의 로그인 기록과 활동 기록 -->
+<template id="screen-logs">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><h1 class="heading" id="page-title">로그인 및 활동 기록</h1><button type="button" class="btn btn--icon btn--neutral" data-act="logs-reload" data-key="logs-reload" aria-label="기록 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
+  <div class="segment" role="group" aria-label="기록 종류"><button type="button" class="segment-item" data-each="t : logs.tabs" data-act="logs-tab" data-attr="data-arg: t.id; data-key: t.key; aria-pressed: t.on" data-text="t.name"></button></div>
+  <form class="panel" novalidate data-submit="logs-run">
+    <div data-use="form-errors"></div>
+    <div class="record-filters"><div class="field-slot" data-each="f : logs.fields" data-use="form-field"></div><button type="submit" class="btn btn--primary" data-key="logs-run">기록 보기</button></div>
+  </form>
+  <section class="panel" data-attr="aria-label: logs.label">
+    <div data-if="logs.block" data-use="block" data-with="block: logs.block"></div>
+    <ul class="records" data-if="logs.rows"><li class="record" data-each="r : logs.rows"><span class="record-time" data-text="r.at"></span><strong data-text="r.what"></strong><span data-text="r.center"></span><span class="chip" data-class="r.chip" data-text="r.result"></span></li></ul>
+  </section>
+  <p class="field-help" data-temp>내 기록만 보이고 1년 동안 보관해요.</p>
+</section>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const DAY = [
+  { name: "from", label: "시작일", kind: "date", need: true, empty: "시작일을 골라 주세요." },
+  { name: "to", label: "종료일", kind: "date", need: true, empty: "종료일을 골라 주세요.", check: (v, all) => (all.from && v < all.from ? "종료일은 시작일과 같거나 뒤여야 해요." : null) }
+];
+const LOGS = {
+  login: { name: "로그인", defs: DAY.concat({ name: "result", label: "결과", kind: "select", any: "전체", options: [{ id: "성공", name: "성공" }, { id: "실패", name: "실패" }] }),
+    rows: [["2027-01-12 09:02", "번호 확인", "성공"], ["2027-01-12 09:01", "비밀번호 확인", "성공"], ["2027-01-11 18:40", "번호 확인", "성공"], ["2027-01-11 18:39", "번호 확인", "실패"], ["2027-01-11 18:38", "비밀번호 확인", "성공"], ["2027-01-05 10:15", "비밀번호 확인", "실패"]].map(([at, what, result]) => ({ at, what, result })) },
+  work: { name: "활동", defs: DAY.concat({ name: "center", label: "센터", kind: "select", any: "전체", options: Sample.centers.map(c => ({ id: c.id, name: c.name })) }, { name: "what", label: "한 일", kind: "select", any: "전체", options: ["센터 정지", "센터 생성", "수강권 회수", "대리 취소"].map(n => ({ id: n, name: n })) }),
+    rows: [["2027-01-12 11:20", "수강권 회수", "성공", "c2"], ["2027-01-11 18:52", "대리 취소", "성공", "c2"], ["2027-01-11 18:45", "센터 정지", "성공", "c5"], ["2027-01-06 14:03", "센터 생성", "성공", "c6"]].map(([at, what, result, center]) => ({ at, what, result, center })) }
+};
+const RANGE = { from: "2027-01-06", to: Sample.TODAY };
+const acc = (id, name, ref, account, more = {}) => ({ id, group: "비밀번호와 로그아웃", name, ref, ui: { account, ...more.ui }, args: more.args, note: more.note });
+const otp = (id, name, account, more) => ({ id, group: "OTP 다시 등록(앱 관리자)", name, ref: "AS 2.2절 OTP 다시 등록, U53", args: { role: "app" }, ui: { account: { view: "otp", ...account }, ...more } });
+const typed = { forms: { password: { now: "Example!11", next: "Example!22", again: "Example!22" } } };
+
+Proto.start({
+  title: "5 대시보드와 계정", first: "home", frame: ctx => ({ kind: ctx.args.k === "admin" ? "admin" : "center" }),
+  states: [
+    { id: "home", group: "대시보드", name: "기본", ref: "CM 2.5절, U22·29·38", note: "코치는 신청 관리 권한이 없어 등록 승인 대기가 보이지 않는다(확정)" },
+    { id: "loading", group: "대시보드", name: "불러오는 중", ref: "CM 2.5절 ⑤", ui: { today: "loading", waiting: "loading" } },
+    { id: "part-error", group: "대시보드", name: "승인 대기만 읽지 못함", ref: "CM 2.5절 ⑤", ui: { waiting: "error" } },
+    { id: "error", group: "대시보드", name: "오늘 현황을 읽지 못함", ref: "CM 2.5절 ⑤", ui: { today: "error" } },
+    { id: "quiet", group: "대시보드", name: "오늘 수업이 없음", ref: "CM 2.5절 ⑤", note: "0은 0으로 보인다", ui: { today: "zero" } },
+    { id: "limited", group: "대시보드", name: "일정 조회가 없는 코치", ref: "CM 2.5절 ③⑥, U38·73", note: "첫 화면이다. 수업·예약·출석은 보이지만 눌러서 가지 않는다", args: { role: "coach" }, ui: { perms: [] } },
+    { id: "suspended", group: "대시보드", name: "정지 센터", ref: "CM 2.5절 ⑤, U51", args: { stop: "1" } },
+    { id: "scope-check", group: "소속", name: "소속을 확인하는 중", ref: "CM 7절", args: { role: "head" }, ui: { scope: "loading" } },
+    { id: "scope-error", group: "소속", name: "소속을 확인하지 못함", ref: "CM 7·8절", args: { role: "head" }, ui: { scope: "error" } },
+    { id: "scope-none", group: "소속", name: "담당 센터 없음", ref: "CM 8절, U20·34~36", args: { role: "coach" }, ui: { scope: "none" } },
+    acc("password", "비밀번호 변경", "AS 2.2절", { view: "password" }),
+    acc("password-invalid", "규칙에 맞지 않음", "AS 2.2절", { view: "password" }, { ui: { tried: { password: true }, forms: { password: { now: "Example!11", next: "example", again: "exampl" } } } }),
+    acc("password-wrong", "지금 비밀번호가 틀림", "AS 2.2절", { view: "password", phase: "wrong" }, { ui: { forms: { password: { next: "Example!22", again: "Example!22" } } } }),
+    acc("password-locked", "여러 번 틀려 잠김", "AS 2.2절", { view: "password", phase: "locked" }, { ui: typed }),
+    acc("password-unknown", "바뀌었는지 확인하지 못함", "AS 2.2절", { view: "password", phase: "unknown" }),
+    acc("forgot", "비밀번호를 잊었을 때", "AS 2.2절", { view: "forgot" }),
+    acc("logout", "처리 중에 로그아웃", "AS 2.2절", { view: "logout" }),
+    acc("logout-error", "로그아웃하지 못함", "AS 2.2절", { view: "logout", phase: "error" }),
+    { id: "initial", group: "임시 비밀번호", name: "새 비밀번호 정하기", ref: "AS 2.2절 임시 비밀번호, U35·41", note: "메뉴 없이 로그아웃만 할 수 있다", args: { role: "coach" }, ui: { initial: {} } },
+    { id: "initial-reused", group: "임시 비밀번호", name: "쓰던 비밀번호를 다시 씀", ref: "AS 2.2절", args: { role: "coach" }, ui: { initial: { phase: "reused" }, forms: { initial: { next: "Example!11", again: "Example!11" } } } },
+    { id: "initial-unknown", group: "임시 비밀번호", name: "바뀌었는지 확인하지 못함", ref: "AS 2.2절, CM 4.3절", args: { role: "coach" }, ui: { initial: { phase: "unknown" } } },
+    otp("otp", "1 본인 확인", {}),
+    otp("otp-qr", "2 QR 스캔", { step: "qr" }),
+    otp("otp-code", "3 새 번호 확인", { step: "code" }),
+    otp("otp-wrong", "새 번호가 틀림", { step: "code", phase: "wrong" }),
+    otp("otp-restart", "시간이 지남", { phase: "restart" }),
+    otp("otp-unknown", "바뀌었는지 확인하지 못함", { phase: "unknown" }),
+    otp("otp-pending", "확인해 보니 아직 바뀌지 않음", { phase: "pending" }),
+    otp("otp-done", "4 완료", { step: "done" }),
+    { id: "logs", group: "내 기록(앱 관리자)", name: "로그인 기록", ref: "AS 2.2절 로그인 및 활동 기록, U53·69", args: { role: "app", k: "admin" }, ui: { log: "login" } },
+    { id: "logs-work", group: "내 기록(앱 관리자)", name: "활동 기록", ref: "AS 2.2절 로그인 및 활동 기록, U53·69", args: { role: "app", k: "admin" }, ui: { log: "work" } },
+    { id: "logs-empty", group: "내 기록(앱 관리자)", name: "기록 없음", ref: "AS 2.2절", args: { role: "app", k: "admin" }, ui: { log: "login", forms: { "logs-login": { from: "2026-12-24", to: "2026-12-25" } }, query: { from: "2026-12-24", to: "2026-12-25" } } },
+    { id: "logs-error", group: "내 기록(앱 관리자)", name: "일시 장애", ref: "AS 2.2절", args: { role: "app", k: "admin" }, ui: { log: "login", logState: "error" } },
+    { id: "later", group: "공통 틀", name: "아직 열지 않은 메뉴", ref: "SF 3.5절, U7", args: { role: "app", k: "admin", n: "약관 게시" } }
+  ],
+  view(ctx) {
+    const u = ctx.ui;
+    const perms = u.perms || Frame.permsOf(ctx.role);
+    if (u.scope) {
+      const b = u.scope === "loading" ? block.loading("담당 센터를 확인하고 있어요") : u.scope === "error" ? block.error("담당 센터를 확인하지 못했어요", "recheck") : null;
+      return { template: "screen-scope", model: { scope: { block: b, none: !b, busy: u.scopeBusy || null, label: u.scopeBusy ? "확인하는 중" : "다시 확인" } }, frame: { bare: true } };
+    }
+    if (u.initial) {
+      const busy = u.initial.phase === "busy" || null;
+      const lost = u.initial.phase === "unknown";
+      const form = Form.model(ctx, "initial", Account.DEFS.initial, { busy, server: u.initial.phase === "reused" ? { next: "지금까지 쓰던 비밀번호나 임시 비밀번호와 다르게 정해 주세요." } : null });
+      return { template: "screen-initial", model: { form, initial: { open: !lost, busy, fields: Object.values(form.f), run: busy ? "바꾸는 중" : "바꾸기",
+        notes: lost ? [Confirm.warn("비밀번호가 바뀌었는지 확인하지 못했어요", "새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고 관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.")] : [] } }, frame: { bare: true, logoutOnly: true } };
+    }
+    if (u.log) {
+      if (ctx.role !== "app") return { template: "screen-denied", model: {}, frame: {} };
+      const log = LOGS[u.log];
+      const id = "logs-" + u.log;
+      if (!(u.forms || {})[id]) Object.entries(RANGE).forEach(([k, v]) => Form.put(ctx, id, k, v));
+      const form = Form.model(ctx, id, log.defs);
+      const q = u.query || RANGE;
+      const rows = log.rows.filter(r => r.at.slice(0, 10) >= q.from && r.at.slice(0, 10) <= q.to && (!q.result || r.result === q.result) && (!q.center || r.center === q.center) && (!q.what || r.what === q.what));
+      const b = u.logState === "loading" ? block.loading("기록을 불러오고 있어요") : u.logState === "error" ? block.error("기록을 불러오지 못했어요", "logs-reload") : !rows.length ? block.empty("이 조건에 맞는 기록이 없어요", "기간이나 조건을 바꿔 보세요.") : null;
+      return { template: "screen-logs", model: { form, logs: { label: log.name + " 기록", fields: Object.values(form.f), block: b, tabs: Object.entries(LOGS).map(([k, v]) => ({ id: k, key: "tab-" + k, name: v.name + " 기록", on: String(k === u.log) })),
+        rows: b ? null : rows.map(r => ({ ...r, center: r.center ? Sample.centers.find(c => c.id === r.center).name : "", chip: r.result === "실패" ? "chip--warn" : "" })) } }, frame: { kind: ctx.args.k === "admin" ? "admin" : "center" } };
+    }
+    const t = u.today === "zero" ? { classes: { total: 0, hidden: 0, cancelled: 0 }, bookings: { confirmed: 0, waiting: 0 }, attendance: { target: 0, present: 0, absent: 0, unchecked: 0 } } : Sample.today();
+    const todayClasses = perms.includes("schedule") ? ctx.link(Frame.FILE.classes, { s: "" }) : null;
+    const tile = (state, name, value, unit, href, parts, text) => { const loading = state === "loading"; const shown = !loading && state !== "error"; return { name, value: String(value), unit, href, loading, shown, parts: shown ? parts : null, text: shown ? text : null }; };
+    const part = (name, value) => ({ name, value: String(value) });
+    const tiles = u.today === "error" ? [] : [
+      tile(u.today, "오늘 수업", t.classes.total, "개", todayClasses, [part("미노출", t.classes.hidden), part("폐강", t.classes.cancelled)]),
+      tile(u.today, "확정 예약", t.bookings.confirmed, "명", todayClasses, [part("대기", t.bookings.waiting)]),
+      tile(u.today, "출석 미체크", t.attendance.unchecked, "명", todayClasses, t.attendance.target ? [part("출석", t.attendance.present), part("결석", t.attendance.absent)] : null, t.attendance.target ? null : "아직 출석을 체크할 예약이 없어요.")
+    ];
+    if (perms.includes("join")) tiles.push({ ...tile(u.waiting, "등록 승인 대기", Sample.requests().length, "건", ctx.link(Frame.FILE.requests, { s: "" }), null, "날짜와 상관없이 지금 기다리는 신청이에요."), note: u.waiting === "error" ? { tone: "notice--warn", role: "alert", title: "불러오지 못했어요", act: "retry-waiting", actLabel: "다시 시도" } : null });
+    const center = Sample.centers.find(c => c.id === ctx.args.center) || (ctx.args.stop ? Sample.centers.find(c => c.suspended) : Sample.center);
+    return { template: "screen-dashboard", sub: "대시보드", model: { dash: { center: center.name, date: Sample.dayLabel(Sample.TODAY), time: u.today === "loading" || u.today === "error" ? null : " 19:20 기준", busy: u.today === "loading" || null, tiles,
+      notes: u.today === "error" ? [{ tone: "notice--warn", role: "alert", title: "오늘 수업·예약·출석을 불러오지 못했어요", text: "잠시 뒤 다시 시도해 주세요.", act: "retry-today", actLabel: "다시 시도" }] : [] } }, frame: { perms, pane: "full" } };
+  },
+  actions: {
+    reload: ctx => { const zero = ctx.ui.today === "zero"; ctx.set({ today: "loading", waiting: "loading", toast: null }); ctx.later(700, () => ctx.set({ today: zero ? "zero" : null, waiting: null })); },
+    "retry-today": ctx => { ctx.set({ today: "loading" }, "reload"); ctx.later(700, () => ctx.set({ today: null })); },
+    "retry-waiting": ctx => { ctx.set({ waiting: "loading" }, "reload"); ctx.later(700, () => ctx.set({ waiting: null })); },
+    recheck: ctx => {
+      const none = ctx.ui.scope === "none";
+      ctx.set(none ? { scopeBusy: true, toast: null } : { scope: "loading" });
+      ctx.later(900, () => (none ? ctx.set({ scopeBusy: false, toast: "아직 담당하는 센터가 없어요" }) : ctx.leave(ctx.link(Frame.FILE.classes, { s: "" }))));
+    },
+    "initial-run": ctx => {
+      if (ctx.ui.initial.phase === "busy" || !Form.ready(ctx, "initial", Account.DEFS.initial)) return;
+      ctx.set({ initial: { phase: "busy" } });
+      ctx.later(900, () => ctx.leave(ctx.link(Frame.FILE.login, { s: "changed" })));
+    },
+    "logs-tab": (ctx, id) => ctx.set({ log: id, query: null, logState: null, forms: {}, tried: {} }),
+    "logs-run": ctx => { const id = "logs-" + ctx.ui.log; if (!Form.ready(ctx, id, LOGS[ctx.ui.log].defs)) return; ctx.set({ query: { ...Form.values(ctx, id) } }); ctx.act("logs-reload"); },
+    "logs-reload": ctx => { ctx.set({ logState: "loading" }); ctx.later(700, () => ctx.set({ logState: null })); }
+  }
+});
+</script>
+</body>
+</html>

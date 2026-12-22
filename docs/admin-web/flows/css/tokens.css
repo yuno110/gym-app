@@ -58,10 +58,13 @@
   --icon-20: 20px; --icon-16: 16px;
   --field-height: 52px;      /* 로그인·확인창 입력칸, 로그인 버튼 */
   --topbar-height: 60px;     /* 상단 바, 하위 메뉴 줄 */
+  --tabbar-height: 77px;     /* 휴대폰 하단 탭. 아래에 고정한 실행 줄이 이 위에 놓인다 */
   --rail-width: 88px;        /* PC 아이콘 메뉴 */
   --list-width: 416px;       /* PC 목록. 1280px 미만에서는 layout-pc-narrow.css가 줄인다 */
   --side-width: 272px;       /* 수업 상세의 오른쪽 정보 */
   --row-min: 64px;           /* 목록 한 줄 */
   --dialog-width: 520px;
+  --form-width: 960px;       /* PC에서 입력 화면이 넓어지는 한도 */
+  --short-field: 168px;      /* 숫자·시각 칸 */
   --shadow-raised: 0 8px 24px rgba(15, 18, 20, 0.12);
 }

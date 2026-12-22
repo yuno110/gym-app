@@ -79,13 +79,13 @@
           <a class="menu-item" data-if="cls.known" data-attr="href: cls.copy; aria-disabled: cls.locked; aria-describedby: cls.lockedBy">이 수업으로 새로 개설</a>
           <div class="menu-split" data-if="cls.known"></div>
           <button type="button" class="menu-item menu-item--danger" data-act="close-open" data-attr="aria-disabled: cls.closeBlocked; aria-describedby: cls.closeMenuReasonId">폐강</button>
-          <p class="menu-note" id="close-reason-menu" data-if="cls.closeReason" data-text="cls.closeReason" data-temp></p>
+          <p class="menu-note" id="close-reason-menu" data-if="cls.closeReason" data-text="cls.closeReason"></p>
         </div>
       </div>
     </div>
   </header>
   <div data-each="note : cls.notes" data-use="notice"></div>
-  <p class="visually-hidden" id="saving-note" data-if="cls.saving" data-temp>출석을 저장하는 동안에는 대리 취소와 폐강을 할 수 없어요.</p>
+  <p class="visually-hidden" id="saving-note" data-if="cls.saving">출석을 저장하는 동안에는 대리 취소와 폐강을 할 수 없어요.</p>
   <div class="class-columns">
     <aside class="class-side" id="class-info" data-if="cls.showSide" data-class="is-open: cls.infoOpen" aria-label="수업 정보">
       <section class="panel" data-if="cls.known">
@@ -97,7 +97,7 @@
           <a class="btn btn--block" data-attr="href: cls.copy; aria-disabled: cls.locked; aria-describedby: cls.lockedBy">이 수업으로 새로 개설</a>
         </div>
       </section>
-      <div class="side-danger side-only" data-if="cls.canManage"><p class="field-help" id="close-reason" data-if="cls.closeReason" data-text="cls.closeReason" data-temp></p><button type="button" class="btn btn--danger btn--block" data-act="close-open" data-key="close-open" data-attr="aria-disabled: cls.closeBlocked; aria-describedby: cls.closeReasonId">폐강</button></div>
+      <div class="side-danger side-only" data-if="cls.canManage"><p class="field-help" id="close-reason" data-if="cls.closeReason" data-text="cls.closeReason"></p><button type="button" class="btn btn--danger btn--block" data-act="close-open" data-key="close-open" data-attr="aria-disabled: cls.closeBlocked; aria-describedby: cls.closeReasonId">폐강</button></div>
     </aside>
 
     <section class="panel panel--rows roster" data-if="roster" aria-label="명단">
@@ -113,7 +113,7 @@
               <span data-if="!r.href" data-class="wide-only: r.hasActions" data-text="r.name"></span>
               <button type="button" class="expand phone-only" data-if="r.hasActions" data-act="expand" data-attr="data-arg: r.id; data-key: r.expandKey; aria-expanded: r.open; aria-label: r.expandLabel"><span data-text="r.name"></span><svg class="icon icon--16" aria-hidden="true"><use data-attr="href: r.expandIcon"></use></svg></button>
             </p>
-            <p class="row-sub" data-if="r.fromWait" data-temp>대기에서 확정</p>
+            <p class="row-sub" data-if="r.fromWait">대기에서 확정</p>
           </div>
           <div class="attendance" role="group" data-if="r.canMark" data-attr="aria-label: r.groupLabel; aria-busy: r.saving">
             <button type="button" class="att att--present" data-act="mark" data-attr="data-arg: r.presentArg; data-key: r.presentKey; aria-pressed: r.isPresent; aria-disabled: r.presentOff; aria-describedby: r.markOffBy"><span class="spinner" aria-hidden="true" data-if="r.savingPresent"></span><span class="att-sign" aria-hidden="true" data-if="r.isPresent">●</span>출석</button>
@@ -124,7 +124,7 @@
             <a class="btn phone-only" data-if="r.href" data-attr="href: r.href; aria-label: r.memberLabel">회원 보기</a>
             <button type="button" class="btn btn--danger btn--row-danger" data-if="r.canCancel" data-act="cancel-open" data-attr="data-arg: r.id; data-key: r.cancelKey; aria-label: r.cancelLabel; aria-disabled: r.cancelOff; aria-describedby: r.cancelOffBy">대리 취소</button>
           </div>
-          <div class="attendee-note" data-if="r.message" role="alert"><p data-attr="id: r.noteId" data-text="r.message" data-temp></p><button type="button" class="btn" data-if="r.retry" data-act="mark-retry" data-attr="data-arg: r.retry">다시 시도</button></div>
+          <div class="attendee-note" data-if="r.message" role="alert"><p data-attr="id: r.noteId" data-text="r.message"></p><button type="button" class="btn" data-if="r.retry" data-act="mark-retry" data-attr="data-arg: r.retry">다시 시도</button></div>
         </li>
       </ul>
       <div class="waiting" data-if="roster.waitTitle">
@@ -138,17 +138,17 @@
 <!-- 폐강 확인창 -->
 <template id="close-dialog">
 <dialog class="dialog dialog--page" data-modal data-attr="data-close: close.closeAct" aria-labelledby="close-title">
-  <div class="dialog-head"><h2 class="dialog-title" id="close-title" data-temp>수업을 폐강할까요?</h2><button type="button" class="btn btn--icon phone-only" data-act="close-close" aria-label="닫기" data-attr="aria-disabled: close.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+  <div class="dialog-head"><h2 class="dialog-title" id="close-title">수업을 폐강할까요?</h2><button type="button" class="btn btn--icon phone-only" data-act="close-close" aria-label="닫기" data-attr="aria-disabled: close.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
   <div class="dialog-body" data-scroll="close">
     <div data-each="note : close.notes" data-use="notice"></div>
-    <dl class="facts"><dt>수업</dt><dd><span data-if="cls.known" data-text="cls.title"></span><br data-if="cls.known"><span data-text="cls.when"></span></dd><dt>인원</dt><dd><span data-text="close.people"></span><br><span class="field-help" data-temp>이 창을 연 때의 인원이에요.</span></dd></dl>
-    <section class="dialog-section" data-if="close.form"><h3 class="field-label">폐강하면</h3><ul class="effects"><li data-each="e : close.effects" data-text="e" data-temp></li></ul></section>
+    <dl class="facts"><dt>수업</dt><dd><span data-if="cls.known" data-text="cls.title"></span><br data-if="cls.known"><span data-text="cls.when"></span></dd><dt>인원</dt><dd><span data-text="close.people"></span><br><span class="field-help">이 창을 연 때의 인원이에요.</span></dd></dl>
+    <section class="dialog-section" data-if="close.form"><h3 class="field-label">폐강하면</h3><ul class="effects"><li data-each="e : close.effects" data-text="e"></li></ul></section>
     <div data-use="reason-field" data-if="close.needReason"></div>
   </div>
   <div class="dialog-foot">
     <button type="button" class="btn btn--neutral wide-only" data-act="close-close" data-attr="aria-disabled: close.busyAria">닫기</button>
     <button type="button" class="btn btn--danger-fill" data-if="close.form" data-act="close-run" data-key="close-run" data-attr="aria-disabled: close.busyAria; aria-busy: close.busyAria"><span class="spinner" aria-hidden="true" data-if="close.busy"></span><span data-text="close.runLabel"></span></button>
-    <button type="button" class="btn btn--primary" data-if="!close.form" data-act="close-close" data-temp>돌아가기</button>
+    <button type="button" class="btn btn--primary" data-if="!close.form" data-act="close-close">돌아가기</button>
   </div>
 </dialog>
 </template>
@@ -156,12 +156,13 @@
 <!-- 앱 관리자가 이미 체크한 출석을 바꿀 때만 여는 사유 창 -->
 <template id="fix-dialog">
 <dialog class="dialog" data-modal data-close="fix-close" aria-labelledby="fix-title">
-  <div class="dialog-head"><h2 class="dialog-title" id="fix-title" data-temp>출석을 바꿀까요?</h2></div>
+  <div class="dialog-head"><h2 class="dialog-title" id="fix-title">출석을 바꿀까요?</h2></div>
   <div class="dialog-body">
+    <div data-each="note : fix.notes" data-use="notice"></div>
     <dl class="facts"><dt>회원</dt><dd data-text="fix.name"></dd><dt>출석</dt><dd data-text="fix.change"></dd></dl>
     <div data-use="reason-field"></div>
   </div>
-  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="fix-close">닫기</button><button type="button" class="btn btn--primary" data-act="fix-run" data-key="fix-run" data-temp>바꾸기</button></div>
+  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="fix-close">닫기</button><button type="button" class="btn btn--primary" data-act="fix-run" data-key="fix-run">바꾸기</button></div>
 </dialog>
 </template>
 
@@ -169,7 +170,11 @@
 <script src="js/template.js"></script>
 <script src="js/sample-data.js"></script>
 <script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
 <script src="js/cancel-dialog.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
@@ -204,12 +209,14 @@ Proto.start({
     live("saving", "저장 중", "CL 4절 처리 중인 줄", { saving: [{ id: "k7-m6", value: "present" }] }),
     live("save-fail", "저장 실패(일시 장애)", "CM 4.2절 일시 장애", { failed: [{ id: "k7-m6", value: "present" }] }),
     live("save-changed", "그사이 예약이 바뀜", "CL 4절 ⑤ 53", { rosterNote: "changed", removed: ["k7-m6"] }),
+    live("save-taken", "다른 사람이 먼저 체크함", "CL 4절 ⑤ 53", { rosterNote: "taken", marks: { "k7-m6": "present" } }),
+    live("save-refix", "첫 체크가 정정으로 바뀜(앱 관리자)", "CL 4절 ⑤ 53, ST 4절, U50", { marks: { "k7-m6": "present" }, fix: { id: "k7-m6", value: "absent", late: true } }, { args: { k: "k7", role: "app" } }),
     live("save-unknown", "저장 결과를 확인하지 못함", "CL 4절 ⑤ 결과 확인 필요, U31", { unknown: ["k7-m6"] }),
     live("fix", "정정 사유(앱 관리자)", "CL 4절 53 앱 관리자, U50", { fix: { id: "k7-m7", value: "absent" } }, { args: { k: "k7", role: "app" } }),
     cancel("cancel", "확인창", "CL 7절, U42·59·62", {}),
     cancel("cancel-checking", "예약 대조 중", "CL 7절 실행 누를 수 없는 때", { cancel: { phase: "checking" } }),
     cancel("cancel-next", "대기자에게 넘어가는 수업", "CL 7절 취소하면 생기는 일 ⑤", {}, "k9"),
-    cancel("cancel-warning", "쓸 수 없는 수강권 경고", "CL 7절 경고", { cancel: { expired: true } }),
+    cancel("cancel-warning", "쓸 수 없는 수강권 경고", "CL 7절 경고", { cancel: { unusable: true } }),
     cancel("cancel-reason", "끝난 수업, 사유가 비었음", "CL 7절 ④ 사유", { reasonError: true }, "k3"),
     cancel("cancel-busy", "취소하는 중", "CM 4.2절", { cancel: { phase: "busy" }, reason: "회원 요청" }),
     cancel("cancel-error", "일시 장애", "CL 7절 ⑤, CM 4.2절", { cancel: { phase: "error" } }),
@@ -245,7 +252,7 @@ Proto.start({
     const date = u.date || (Sample.classOf(ctx.args.k) || {}).date || Sample.TODAY;
     const week = u.span === "week";
     const monday = Sample.addDays(date, -((new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7));
-    const line = c => ({ ...c, endLabel: "~" + c.end, tags: tags(c), coachLabel: `${c.coach} 강사`, count: c.closed ? null : `${countOf(c)}/${c.cap}명`, isFull: countOf(c) >= c.cap, wait: !c.closed && (c.wait || c.waitCap) ? ` · 대기 ${c.wait}/${c.waitCap}명` : null, current: c.id === ctx.args.k ? "true" : null, href: ctx.link(null, { s: Sample.viewOf(c), k: c.id }) });
+    const line = c => ({ ...c, endLabel: "~" + c.end, tags: tags(c), coachLabel: `${c.coach} 강사`, count: c.closed ? null : `${countOf(c)}/${c.cap}명`, isFull: countOf(c) >= c.cap, wait: !c.closed && (c.wait || c.waitCap) ? ` · 대기 ${Sample.rosterOf(c).waiting.length}/${c.waitCap}명` : null, current: c.id === ctx.args.k ? "true" : null, href: ctx.link(null, { s: Sample.viewOf(c), k: c.id }) });
     const shown = classes.filter(c => !u.hide || (!c.closed && !c.hidden));
     const inDay = shown.filter(c => c.date === date).map(line);
     const days = week ? [0, 1, 2, 3, 4, 5, 6].map(n => Sample.addDays(monday, n)).map(d => { const rows = shown.filter(c => c.date === d).map(line); return { label: Sample.dayLabel(d), today: d === Sample.TODAY, count: rows.length ? rows.length + "개" : "수업 없음", rows: rows.length ? rows : null, open: ctx.layout() !== "phone" || d === Sample.TODAY }; }) : [];
@@ -289,6 +296,7 @@ Proto.start({
         const canMark = has("attendance") && !c.closed;
         const notes = [];
         if (u.rosterNote === "changed") notes.push({ tone: "notice--warn", role: "alert", title: "지금은 체크할 수 없는 예약이에요", text: "그사이 예약이 바뀌어 명단을 다시 읽었어요." });
+        if (u.rosterNote === "taken") notes.push({ tone: "notice--warn", role: "alert", title: "그사이 출석이 바뀌었어요", text: "다른 사람이 먼저 체크해 명단을 다시 읽었어요. 지금 값을 확인해 주세요." });
         if (canMark && !started && rows.length) notes.push({ id: "before-note", title: "수업이 시작한 뒤에 출석을 체크할 수 있어요", text: "시작했다면 다시 읽어 주세요." });
         const total = k => rows.filter(r => (r.mark || "none") === k).length + "명";
         model.roster = {
@@ -318,7 +326,7 @@ Proto.start({
         const target = u.cancel && people.confirmed.find(r => r.id === u.cancel.id);
         if (target && has("booking") && !readOnly) { Object.assign(model, CancelDialog.model(ctx, { member: target.member, cls: c }, { perms, suspended, known })); dialogs.push("cancel-dialog"); }
         const fix = u.fix && rows.find(r => r.id === u.fix.id);
-        if (fix && isApp) { model.fix = { name: fix.member.name, change: `${MARKS[fix.mark][1]}에서 ${MARKS[u.fix.value][1]}으로` }; model.reason = Frame.reason(ctx, { need: "(필수)" }); dialogs.push("fix-dialog"); }
+        if (fix && isApp) { model.fix = { notes: u.fix.late ? [{ tone: "notice--warn", role: "alert", title: "그사이 다른 사람이 출석을 체크했어요", text: "저장하지 않았어요. 바꾸려면 지금 값을 확인하고 사유를 적어 주세요." }] : [], name: fix.member.name, change: `${MARKS[fix.mark][1]}에서 ${MARKS[u.fix.value][1]}으로` }; model.reason = Frame.reason(ctx, { need: "(필수)" }); dialogs.push("fix-dialog"); }
       }
       if (u.close && canManage && !readOnly) {
         const busy = u.close === "busy";
@@ -356,7 +364,7 @@ Proto.start({
       if (ctx.role === "app" && now) return ctx.set({ fix: { id, value }, reason: "", reasonError: false });
       save(ctx, id, value);
     },
-    "mark-retry": (ctx, arg) => save(ctx, ...arg.split("/")),
+    "mark-retry": (ctx, arg) => { const [id, value] = arg.split("/"); save(ctx, id, value, (value === "present" ? "p-" : "a-") + id); },   /* 다시 시도 버튼은 사라지므로 초점을 출석 버튼으로 옮긴다 */
     "fix-close": ctx => ctx.set({ fix: null, reasonError: false }),
     "fix-run": ctx => {
       if (!(ctx.ui.reason || "").trim()) return ctx.set({ reasonError: true }, "reason");
@@ -364,7 +372,7 @@ Proto.start({
       ctx.set({ fix: null, reasonError: false });
       save(ctx, id, value);
     },
-    "cancel-run": ctx => CancelDialog.actions.run(ctx, Sample.classOf(ctx.args.k), id => ctx.set({ cancel: null, open: null, removed: (ctx.ui.removed || []).concat(id), toast: "예약을 취소했어요" }, "reload-detail")),
+    "cancel-run": ctx => CancelDialog.actions.run(ctx, Sample.classOf(ctx.args.k), id => { ctx.record({ t: "cancel", b: id }); ctx.set({ cancel: null, open: null, toast: "예약을 취소했어요" }, "reload-detail"); }),
     "close-open": ctx => ctx.set({ close: "form", menu: null, reason: "", reasonError: false, toast: null }),
     /* 결과를 모르는 채 닫으면 그 수업의 폐강만 막아 둔다 */
     "close-close": ctx => ctx.set({ close: null, reasonError: false, ...(ctx.ui.close === "unknown" ? { unsure: Frame.unsure.add(ctx, "close/" + ctx.args.k) } : {}) }),
@@ -375,16 +383,16 @@ Proto.start({
     }
   }
 });
-function confirmedCount(ctx, c) { return c.count - (ctx.ui.removed || []).filter(id => id.startsWith(c.id + "-")).length; }
+function confirmedCount(ctx, c) { return (c.closed ? c.count : Sample.rosterOf(c).confirmed.length) - (ctx.ui.removed || []).filter(id => id.startsWith(c.id + "-")).length; }
 /* 앱 관리자도 확정 예약이 있을 때만 폐강 사유를 받는다(U50). 사유 칸 표시와 실행 조건이 함께 쓴다 */
 function closeNeedsReason(ctx, c) { return ctx.role === "app" && confirmedCount(ctx, c) > 0; }
 function move(ctx, n) {
   const date = ctx.ui.date || (Sample.classOf(ctx.args.k) || {}).date || Sample.TODAY;
   ctx.set({ date: Sample.addDays(date, n * (ctx.ui.span === "week" ? 7 : 1)), stale: false });
 }
-function save(ctx, id, value) {
+function save(ctx, id, value, focus) {
   const others = list => (list || []).filter(x => x.id !== id);
-  ctx.set({ saving: others(ctx.ui.saving).concat({ id, value }), failed: others(ctx.ui.failed), toast: null, rosterNote: null });
+  ctx.set({ saving: others(ctx.ui.saving).concat({ id, value }), failed: others(ctx.ui.failed), toast: null, rosterNote: null }, focus);
   ctx.later(700, () => ctx.set({ saving: others(ctx.ui.saving), marks: { ...ctx.ui.marks, [id]: value } }));
 }
 </script>

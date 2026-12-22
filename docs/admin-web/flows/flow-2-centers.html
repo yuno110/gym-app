@@ -35,7 +35,7 @@
       <li class="row center-row" data-each="c : list.rows" data-class="is-current: c.current">
         <a class="row-link center-main" data-attr="href: c.href; aria-current: c.current"><span class="row-name" data-text="c.name"></span><span class="row-sub" data-text="c.address"></span></a>
         <span class="chip center-chip" data-class="c.chip" data-text="c.state"></span>
-        <span class="center-head"><span data-class="is-missing: c.missing" data-text="c.head"></span><span class="muted" data-if="c.missing" data-temp>회원 앱에서 아직 검색되지 않아요</span></span>
+        <span class="center-head"><span data-class="is-missing: c.missing" data-text="c.head"></span><span class="muted" data-if="c.missing">회원 앱에서 아직 검색되지 않아요</span></span>
         <a class="btn center-enter" data-attr="href: c.enter; aria-label: c.enterLabel">들어가기</a>
       </li>
     </ul>
@@ -66,15 +66,15 @@
   <section class="panel">
     <div class="panel-head"><h3 class="subheading">최고 관리자</h3></div>
     <dl class="facts" data-if="center.issued"><dt>아이디</dt><dd><a class="account-link" data-attr="href: center.account" data-text="center.headId"></a></dd></dl>
-    <div class="issue" data-if="!center.issued"><p data-temp>최고 관리자 계정을 만들어야 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.</p>
+    <div class="issue" data-if="!center.issued"><p>최고 관리자 계정을 만들어야 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.</p>
       <div class="action-bar"><a class="btn btn--primary" data-attr="href: center.issue">최고 관리자 계정 생성</a></div></div>
   </section>
   <section class="panel" data-if="center.suspended">
-    <div class="panel-head"><h3 class="subheading" data-temp>정지 중에 할 수 있는 일</h3></div>
-    <ul class="effects"><li data-each="e : center.limits" data-text="e" data-temp></li></ul>
+    <div class="panel-head"><h3 class="subheading">정지 중에 할 수 있는 일</h3></div>
+    <ul class="effects"><li data-each="e : center.limits" data-text="e"></li></ul>
   </section>
   <div class="danger-zone">
-    <p id="zone-note" data-text="center.zone" data-temp></p>
+    <p id="zone-note" data-text="center.zone"></p>
     <button type="button" class="btn btn--danger" data-if="!center.suspended" data-act="suspend-open" data-key="suspend-open" data-attr="aria-disabled: center.unsure; aria-describedby: center.unsureBy">센터 정지</button>
     <button type="button" class="btn" data-if="center.suspended" data-act="suspend-open" data-key="suspend-open" data-attr="aria-disabled: center.unsure; aria-describedby: center.unsureBy">센터 복구</button>
   </div>
@@ -83,17 +83,17 @@
 <!-- 정지·복구 확인창 -->
 <template id="suspend-dialog">
 <dialog class="dialog dialog--page" data-modal data-attr="data-close: suspend.closeAct" aria-labelledby="suspend-title">
-  <div class="dialog-head"><h2 class="dialog-title" id="suspend-title" data-text="suspend.title" data-temp></h2><button type="button" class="btn btn--icon phone-only" data-act="suspend-close" aria-label="닫기" data-attr="aria-disabled: suspend.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+  <div class="dialog-head"><h2 class="dialog-title" id="suspend-title" data-text="suspend.title"></h2><button type="button" class="btn btn--icon phone-only" data-act="suspend-close" aria-label="닫기" data-attr="aria-disabled: suspend.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
   <div class="dialog-body" data-scroll="suspend">
     <div data-each="note : suspend.notes" data-use="notice"></div>
     <dl class="facts"><dt>센터</dt><dd data-text="center.name"></dd><dt>주소</dt><dd data-text="center.address"></dd><dt>센터 번호</dt><dd data-text="center.code"></dd><dt>지금 상태</dt><dd data-text="center.state"></dd></dl>
-    <section class="dialog-section" data-if="suspend.form"><h3 class="field-label" data-text="suspend.effectsTitle" data-temp></h3><ul class="effects"><li data-each="e : suspend.effects" data-text="e" data-temp></li></ul></section>
+    <section class="dialog-section" data-if="suspend.form"><h3 class="field-label" data-text="suspend.effectsTitle"></h3><ul class="effects"><li data-each="e : suspend.effects" data-text="e"></li></ul></section>
     <div data-use="reason-field" data-if="suspend.form"></div>
   </div>
   <div class="dialog-foot">
     <button type="button" class="btn btn--neutral wide-only" data-act="suspend-close" data-attr="aria-disabled: suspend.busyAria">닫기</button>
     <button type="button" class="btn" data-if="suspend.form" data-class="suspend.runClass" data-act="suspend-run" data-key="suspend-run" data-attr="aria-disabled: suspend.busyAria; aria-busy: suspend.busyAria"><span class="spinner" aria-hidden="true" data-if="suspend.busy"></span><span data-text="suspend.runLabel"></span></button>
-    <button type="button" class="btn btn--primary" data-if="!suspend.form" data-act="suspend-close" data-temp>돌아가기</button>
+    <button type="button" class="btn btn--primary" data-if="!suspend.form" data-act="suspend-close">돌아가기</button>
   </div>
 </dialog>
 </template>
@@ -102,6 +102,10 @@
 <script src="js/template.js"></script>
 <script src="js/sample-data.js"></script>
 <script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";

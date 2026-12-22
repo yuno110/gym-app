@@ -34,7 +34,7 @@
       <legend class="field-label">상태</legend>
       <label class="check" data-each="s : list.statuses"><input type="checkbox" data-change="status" data-attr="value: s.id; checked: s.on; data-key: s.key"><span data-text="s.name"></span></label>
     </fieldset>
-    <div class="list-note"><p class="field-error" data-if="list.digitsError" role="alert" data-text="list.digitsError" data-temp></p><div data-each="note : list.notes" data-use="notice"></div></div>
+    <div class="list-note"><p class="field-error" data-if="list.digitsError" role="alert" data-text="list.digitsError"></p><div data-each="note : list.notes" data-use="notice"></div></div>
   </div>
   <div class="list-body" data-class="is-refreshing: list.refreshing">
     <div data-use="block" data-with="block: list.block" data-if="list.block"></div>
@@ -64,14 +64,14 @@
 
   <section class="panel" data-if="member.showPasses">
     <div class="panel-head"><h3 class="subheading">수강권</h3><a class="btn btn--primary" data-if="member.canAddPass" data-attr="href: member.addPass; aria-disabled: member.addBlocked; aria-describedby: member.addReason"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>수강권 등록</a></div>
-    <p class="field-help" id="add-pass-reason" data-if="member.notActive" data-temp>등록된 회원에게만 수강권을 등록할 수 있어요.</p>
+    <p class="field-help" id="add-pass-reason" data-if="member.notActive">등록된 회원에게만 수강권을 등록할 수 있어요.</p>
     <ul class="passes" data-if="member.passes">
       <li class="pass" data-each="p : member.passes">
         <div class="pass-head"><a class="row-link row-name" data-attr="href: p.href" data-text="p.name"></a><span class="chip" data-if="p.mark" data-class="p.chip" data-text="p.mark"></span></div>
         <div class="pass-body"><div class="row-sub"><p data-text="p.kind"></p><p class="nowrap" data-text="p.period"></p></div><p class="pass-left"><strong data-if="p.total" data-text="p.left"></strong><span data-text="p.leftText"></span></p></div>
       </li>
     </ul>
-    <p class="muted none-text" data-if="!member.passes" data-temp>등록된 수강권이 없어요.</p>
+    <p class="muted none-text" data-if="!member.passes">등록된 수강권이 없어요.</p>
   </section>
 
   <section class="panel panel--rows">
@@ -87,10 +87,10 @@
           <a class="btn" data-if="b.classHref" data-attr="href: b.classHref; aria-label: b.classLabel">수업 보기</a>
           <button type="button" class="btn btn--danger btn--row-danger" data-if="b.canCancel" data-act="cancel-open" data-attr="data-arg: b.id; data-key: b.cancelKey; aria-label: b.cancelLabel; aria-disabled: b.cancelBlocked; aria-describedby: b.cancelReason">대리 취소</button>
         </div>
-        <div class="attendee-note" data-if="b.unsure" role="alert"><p data-attr="id: b.noteId" data-text="b.unsure" data-temp></p></div>
+        <div class="attendee-note" data-if="b.unsure" role="alert"><p data-attr="id: b.noteId" data-text="b.unsure"></p></div>
       </li>
     </ul>
-    <p class="muted none-text" data-if="!member.bookings" data-text="member.noBookings" data-temp></p>
+    <p class="muted none-text" data-if="!member.bookings" data-text="member.noBookings"></p>
   </section>
 </template>
 
@@ -98,7 +98,11 @@
 <script src="js/template.js"></script>
 <script src="js/sample-data.js"></script>
 <script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
 <script src="js/cancel-dialog.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
@@ -151,9 +155,7 @@ Proto.start({
     const m = Sample.members.find(x => x.id === ctx.args.m);
     const detailBlock = u.list ? null : !m ? block.empty("회원을 골라 주세요", "목록에서 고르면 여기에 상세가 보여요.", { icon: "user" })
       : u.detail === "loading" ? block.loading("회원 정보를 불러오고 있어요") : u.detail === "error" ? block.error("회원 정보를 불러오지 못했어요", "reload-detail") : null;
-    const stub = n => ctx.link(null, { s: "stub", n });
     const passes = m ? Sample.passesOf(m.id) : [];
-    const cancelled = u.cancelled || [];
     const rows = m ? Sample.bookingsOf(m.id).filter(b => u.past || b.cls.date >= Sample.TODAY) : [];
     const stateOf = { active: "detail", disconnected: "disconnected", withdrawn: "withdrawn" };
     const model = {
@@ -168,18 +170,17 @@ Proto.start({
       member: m && !detailBlock && !u.list ? {
         ...m, chip: CHIP[m.status], statusName: Sample.statusName[m.status], notActive: m.status !== "active" && has("pass"),
         notes: m.status === "active" ? [] : [{ tone: "notice--surface", title: m.status === "withdrawn" ? "탈퇴한 시점의 정보예요" : "연결이 끊긴 시점의 정보예요", text: "그 뒤에 바뀐 이름이나 번호는 보이지 않아요." }],
-        showPasses: has("pass"), canAddPass: has("passManage"), addPass: stub("수강권 등록"), addBlocked: m.status !== "active" || readOnly || null, addReason: m.status !== "active" ? "add-pass-reason" : readOnly ? "suspend-note" : null,
-        passes: passes.map(p => ({ name: p.name, kind: p.kind, period: `${p.from} ~ ${p.to}`, total: p.total, left: p.left, leftText: p.total ? ` / ${p.total}회 남음` : "무제한", mark: p.mark, chip: p.mark === "회수됨" ? "chip--warn" : "", href: stub("수강권 상세") })),
+        showPasses: has("pass"), canAddPass: has("passManage"), addPass: ctx.link(Frame.FILE.passes, { s: "new", m: m.id }), addBlocked: m.status !== "active" || readOnly || null, addReason: m.status !== "active" ? "add-pass-reason" : readOnly ? "suspend-note" : null,
+        passes: passes.map(p => ({ name: p.name, kind: p.kind, period: `${p.from} ~ ${p.to}`, total: p.total, left: p.left, leftText: p.total ? ` / ${p.total}회 남음` : "무제한", mark: p.mark, chip: p.mark === "회수됨" ? "chip--warn" : "", href: ctx.link(Frame.FILE.passes, { s: "detail", m: m.id, p: p.id }) })),
         past: !!u.past, pastLabel: u.past ? "오늘 이후만 보기" : "지난 예약 보기", noBookings: u.past ? "예약한 기록이 없어요." : "오늘 이후 예약이 없어요.",
         bookings: rows.map(b => {
-          const done = cancelled.includes(b.id);
-          const canCancel = has("booking") && b.status === "예약" && !done;
+          const canCancel = has("booking") && b.status === "예약";
           const canSee = has("schedule");
           const when = `${Sample.dayLabel(b.cls.date)} ${b.cls.start}~${b.cls.end}`;
           const open = u.open === b.id;
           const unsure = canCancel && Frame.unsure.has(ctx, "cancel/" + b.id);
           const noteId = "note-" + b.id;
-          return { id: b.id, title: b.cls.title, when, pass: has("pass") && passes[0] ? passes[0].name : null, status: done ? "취소됨" : b.status, mark: done || b.status !== "예약" ? null : MARK[b.mark] || "확인 전",
+          return { id: b.id, title: b.cls.title, when, pass: has("pass") && passes[0] ? passes[0].name : null, status: b.status, mark: b.status !== "예약" ? null : MARK[b.mark] || "확인 전",
             hasActions: canCancel || canSee, open, expandKey: "x-" + b.id, expandIcon: open ? "#icon-up" : "#icon-down", expandLabel: `${b.cls.title}, 할 일 ${open ? "접기" : "펼치기"}`,
             classHref: canSee ? ctx.link(Frame.FILE.classes, { s: Sample.viewOf(b.cls), k: b.cls.id }) : null, classLabel: `${when} ${b.cls.title} 수업 보기`,
             canCancel, cancelKey: "c-" + b.id, cancelLabel: `${when} ${b.cls.title} 대리 취소`, cancelBlocked: readOnly || unsure || null, cancelReason: readOnly ? "suspend-note" : unsure ? noteId : null, unsure: unsure ? Frame.unsure.text("취소") : null, noteId };
@@ -210,7 +211,7 @@ Proto.start({
     expand: (ctx, id) => ctx.set({ open: ctx.ui.open === id ? null : id }),
     "cancel-run": ctx => {
       const b = Sample.bookingsOf(ctx.args.m).find(x => x.id === ctx.ui.cancel.id);
-      CancelDialog.actions.run(ctx, b.cls, id => ctx.set({ cancel: null, cancelled: (ctx.ui.cancelled || []).concat(id), toast: "예약을 취소했어요" }, "reload-detail"));
+      CancelDialog.actions.run(ctx, b.cls, id => { ctx.record({ t: "cancel", b: id }); ctx.set({ cancel: null, toast: "예약을 취소했어요" }, "reload-detail"); });
     }
   }
 });

@@ -1,0 +1,133 @@
+/* 입력 화면 부품: 필드, 글자 수, 오류 요약, 나가기 확인. 화면은 필드의 뜻(defs)만 적고 모양은 여기서 만든다.
+   쓰는 법은 README의 "입력 화면 부품"에 있다.
+   ui.forms = {폼 이름: {필드 이름: 값}}, ui.tried = {폼 이름: true}(한 번이라도 제출을 눌렀음), ui.leaving = 나가려던 곳 */
+"use strict";
+const Form = (() => {
+  Template.define("form-field", `
+<div class="field" data-if="f.isBox" data-class="f.size" data-attr="id: f.wrapId">
+  <label class="field-label" data-attr="for: f.id"><span data-text="f.label"></span> <span class="field-need" data-text="f.need"></span></label>
+  <div class="field-box">
+    <input class="input" data-if="f.isInput" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; type: f.type; inputmode: f.mode; autocomplete: f.auto; value: f.value; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described">
+    <textarea class="input input--area" data-if="f.isArea" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; rows: f.rows; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described" data-text="f.value"></textarea>
+    <span class="select" data-if="f.isSelect"><select class="input" data-change="field-select" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described"><option value="" data-text="f.any"></option><option data-each="o : f.options" data-attr="value: o.id; selected: o.on" data-text="o.name"></option></select><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></span>
+    <span class="field-unit" data-if="f.unit" data-text="f.unit"></span>
+    <label class="check field-none" data-if="f.none"><input type="checkbox" data-change="field-none" data-attr="data-arg: f.arg; data-key: f.noneKey; checked: f.noneOn; disabled: f.busy"><span data-text="f.none"></span></label>
+  </div>
+  <div data-use="form-field-foot"></div>
+</div>
+<fieldset class="field" data-if="f.isChoice" data-attr="id: f.wrapId; aria-describedby: f.described">
+  <legend class="field-label"><span data-text="f.label"></span> <span class="field-need" data-text="f.need"></span></legend>
+  <div class="choices"><label class="choice" data-each="o : f.options" data-class="is-on: o.on"><input type="radio" data-change="field-pick" data-attr="name: f.id; data-arg: o.arg; data-key: o.key; checked: o.on; disabled: f.busy"><span class="choice-text"><span class="choice-name" data-text="o.name"></span><span class="row-sub" data-if="o.text" data-text="o.text" data-temp></span></span></label></div>
+  <div data-use="form-field-foot"></div>
+</fieldset>
+<fieldset class="field picker" data-if="f.isChecks" data-attr="id: f.wrapId; aria-describedby: f.described">
+  <legend class="field-label"><span data-text="f.label"></span> <span class="field-need" data-text="f.need"></span></legend>
+  <button type="button" class="input picker-btn phone-only" data-act="field-open" data-attr="data-arg: f.arg; data-key: f.openKey; aria-expanded: f.open; aria-controls: f.listId; aria-disabled: f.busy"><span data-text="f.summary"></span><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></button>
+  <div class="picker-list" data-class="is-open: f.open" data-attr="id: f.listId"><label class="check" data-each="o : f.options"><input type="checkbox" data-change="field-pick" data-attr="data-arg: o.arg; data-key: o.key; checked: o.on; disabled: f.busy"><span data-text="o.name"></span></label></div>
+  <div data-use="form-field-foot"></div>
+</fieldset>`);
+
+  /* 필드 아래 한 줄: 왼쪽에 오류나 도움말, 오른쪽에 글자 수 */
+  Template.define("form-field-foot", `
+<div class="field-foot" data-attr="data-live: f.footId">
+  <p class="field-error" data-if="f.error" data-attr="id: f.errorId" data-text="f.error" data-temp></p>
+  <p class="field-help" data-if="f.help" data-attr="id: f.helpId" data-text="f.help" data-temp></p>
+  <p class="field-count" data-if="f.count" data-class="warn-text: f.over"><span class="visually-hidden">글자 수</span> <span data-text="f.count"></span></p>
+</div>`);
+
+  /* 오류 요약. 제출했을 때 고칠 곳이 있으면 폼 맨 위에 나오고 초점을 받는다. 항목을 누르면 그 칸으로 간다 */
+  Template.define("form-errors", `
+<div data-attr="data-live: form.errorsId"><div class="notice notice--warn form-errors" tabindex="-1" role="alert" data-if="form.errors" data-attr="data-key: form.errorsId"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-temp>고칠 곳이 있어요</p><ul><li data-each="e : form.errors"><button type="button" class="link-btn" data-act="field-focus" data-attr="data-arg: e.wrapId" data-text="e.text" data-temp></button></li></ul></div></div></div>`);
+
+  Template.define("leave-dialog", `
+<dialog class="dialog" data-modal data-close="leave-stay" aria-labelledby="leave-title">
+  <div class="dialog-head"><h2 class="dialog-title" id="leave-title" data-temp>입력한 내용이 사라져요</h2></div>
+  <div class="dialog-body"><p data-temp>저장하지 않고 나가면 입력한 내용을 다시 불러올 수 없어요.</p></div>
+  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="leave-stay" data-temp>계속 입력하기</button><button type="button" class="btn btn--danger-fill" data-act="leave-go" data-temp>나가기</button></div>
+</dialog>`);
+
+  const BOX = ["text", "number", "date", "time", "password", "area", "select"];
+  const INT_MAX = 2147483647;
+  const size = v => [...String(v)].length;   /* 서버와 같게 코드 포인트로 센다 */
+  const values = (ctx, id) => (ctx.ui.forms || {})[id] || {};
+  const put = (ctx, id, name, value) => { ctx.ui.forms = { ...ctx.ui.forms, [id]: { ...values(ctx, id), [name]: value } }; };
+  const blank = v => v == null || (Array.isArray(v) ? !v.length : !String(v).trim());
+
+  /* 이름 뒤의 은·는. 받침이 있으면 은 */
+  const topic = word => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? "은" : "는");
+  /* 필드 하나를 검사해 고칠 말을 돌려준다. d.check(값, 전체 값)로 화면마다 다른 규칙을 더한다 */
+  function problem(d, all) {
+    const v = all[d.name];
+    if ((d.off && d.off(all)) || (d.none && all[d.name + ":none"])) return null;
+    if (blank(v)) return d.need ? d.empty : null;
+    if (d.max && size(v) > d.max) return `${topic(d.label)} ${d.max.toLocaleString("ko-KR")}자까지 적을 수 있어요.`;
+    if (d.kind === "number" && (!/^\d+$/.test(v.trim()) || Number(v) > INT_MAX)) return `${topic(d.label)} 0 이상의 숫자로 입력해 주세요.`;
+    return (d.check && d.check(v, all)) || null;
+  }
+  const problems = (defs, all) => defs.map(d => ({ d, text: problem(d, all) })).filter(x => x.text);
+
+  /* 화면에 그릴 값. opt = {busy, server: {필드 이름: 서버가 돌려준 오류}} */
+  function model(ctx, id, defs, opt = {}) {
+    const all = values(ctx, id);
+    const tried = !!(ctx.ui.tried || {})[id];
+    const f = {};
+    const list = [];
+    defs.forEach(d => {
+      const v = all[d.name];
+      const noneOn = !!(d.none && all[d.name + ":none"]);
+      const off = !!(d.off && d.off(all));
+      const over = d.max && size(v || "") > d.max;
+      const text = (tried || over) ? problem(d, all) : null;
+      const error = text || (opt.server || {})[d.name] || null;
+      const key = `${id}-${d.name}`;
+      if (tried && text) list.push({ wrapId: "f-" + key, text });
+      const options = (d.options || []).map(o => ({ ...o, on: d.kind === "checks" ? (v || []).includes(o.id) : v === o.id, arg: `${id}/${d.name}/${o.id}`, key: `${key}-${o.id}` }));
+      f[d.name] = {
+        id: key, wrapId: "f-" + key, footId: "foot-" + key, listId: "list-" + key, arg: `${id}/${d.name}`, label: d.label, need: d.need ? "(필수)" : d.need === false ? "(선택)" : "",
+        isBox: BOX.includes(d.kind), isInput: BOX.includes(d.kind) && !["area", "select"].includes(d.kind), isArea: d.kind === "area", isSelect: d.kind === "select", isChoice: d.kind === "choice", isChecks: d.kind === "checks",
+        type: d.kind === "number" ? "text" : d.kind, mode: d.kind === "number" ? "numeric" : null, auto: d.auto || "off", rows: d.rows || 4, unit: d.unit, size: d.kind === "number" || d.kind === "time" ? "field--short" : "",
+        value: noneOn || off ? "" : v || "", busy: opt.busy || null, disabled: opt.busy || noneOn || off || null, options, none: d.none, noneOn, noneKey: key + "-none",
+        open: ctx.ui.openField === `${id}/${d.name}`, openKey: key + "-open", summary: options.filter(o => o.on).map(o => o.name).join(", ") || "골라 주세요",
+        error, errorId: "error-" + key, invalid: error ? "true" : null, any: d.any || "골라 주세요", help: d.help, helpId: "help-" + key, described: [error && "error-" + key, d.help && "help-" + key].filter(Boolean).join(" ") || null,
+        count: d.max ? `${size(v || "").toLocaleString("ko-KR")} / ${d.max.toLocaleString("ko-KR")}자` : null, over
+      };
+    });
+    return { f, values: all, busy: opt.busy || null, errors: list.length ? list : null, errorsId: "errors-" + id };
+  }
+  /* 제출. 고칠 곳이 있으면 요약에 초점을 두고 false, 없으면 true */
+  function ready(ctx, id, defs) {
+    if (!problems(defs, values(ctx, id)).length) return true;
+    ctx.set({ tried: { ...ctx.ui.tried, [id]: true } }, "errors-" + id);
+    return false;
+  }
+  const clear = (ctx, id) => { ctx.ui.forms = { ...ctx.ui.forms, [id]: undefined }; ctx.ui.tried = { ...ctx.ui.tried, [id]: false }; };
+  /* 저장하지 않은 입력이 있는지. 화면이 처음부터 채워 둔 값(base)과 같으면 입력한 것이 아니다 */
+  const dirty = (ctx, id, base = {}) => Object.entries(values(ctx, id)).some(([k, v]) => String(v || "") !== String(base[k] || ""));
+
+  Object.assign(Frame.inputs, {
+    field: (ctx, value, el, e) => { const [id, name] = el.dataset.arg.split("/"); put(ctx, id, name, value); if (!e.isComposing) ctx.live(); }
+  });
+  Object.assign(Frame.actions, {
+    "field-select": (ctx, value, el) => { const [id, name] = el.dataset.arg.split("/"); put(ctx, id, name, value); ctx.set({}); },
+    "field-pick": (ctx, value, el) => {
+      const [id, name, option] = el.dataset.arg.split("/");
+      const now = values(ctx, id)[name];
+      put(ctx, id, name, el.type === "radio" ? option : el.checked ? (now || []).concat(option) : now.filter(x => x !== option));
+      ctx.set({});
+    },
+    "field-none": (ctx, value, el) => { const [id, name] = el.dataset.arg.split("/"); put(ctx, id, name + ":none", el.checked); ctx.set({}); },
+    "field-open": (ctx, arg) => ctx.set({ openField: ctx.ui.openField === arg ? null : arg }),
+    "field-focus": (ctx, wrapId) => {
+      const box = document.getElementById(wrapId);
+      const el = box && [...box.querySelectorAll("input, textarea, select, button")].find(x => x.getClientRects().length && !x.disabled);
+      if (el) { box.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+    },
+    "leave-stay": ctx => ctx.set({ leaving: null }),
+    /* 나가기: 입력을 버리고 가려던 곳으로 가거나 하려던 동작을 한다 */
+    "leave-go": ctx => { const to = ctx.ui.leaving; Object.assign(ctx.ui, { leaving: null, forms: {}, tried: {} }); if (to.href) ctx.follow(to.href); else ctx.act(to.act, to.arg); }
+  });
+  /* 버튼으로 입력을 접을 때도 같은 확인을 거친다 */
+  const leave = (ctx, act, arg) => (ctx.dirty() ? ctx.set({ leaving: { act, arg }, menu: null }) : ctx.act(act, arg));
+  Frame.overlays.push(ctx => (ctx.ui.leaving ? "leave-dialog" : null));
+  return { model, ready, values, put, clear, dirty, leave };
+})();

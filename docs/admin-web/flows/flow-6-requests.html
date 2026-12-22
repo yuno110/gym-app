@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>등록 신청 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 등록 신청 목록(왼쪽)과 신청 검토(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
+<template id="screen-requests">
+<section class="list-pane" data-scroll="list" aria-labelledby="list-title">
+  <div class="list-head">
+    <div class="list-title">
+      <div class="list-title-text"><h1 class="heading" id="list-title">등록 신청</h1><span class="count" data-if="list.count" data-text="list.count"></span></div>
+      <div class="list-title-actions"><button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="등록 신청 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div>
+    </div>
+    <div class="filters"><label class="search"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span class="visually-hidden">이름이나 번호로 찾기</span><input class="search-input" type="search" placeholder="이름이나 번호" data-key="search" data-input="search" data-attr="value: list.search"></label></div>
+  </div>
+  <div class="list-body">
+    <div data-use="block" data-with="block: list.block" data-if="list.block"></div>
+    <ul class="rows" data-if="list.rows">
+      <li class="row request-row" data-each="r : list.rows" data-class="is-current: r.current">
+        <a class="row-link" data-attr="href: r.href; aria-current: r.current"><span class="row-name" data-text="r.name"></span><span class="row-sub request-phone nowrap" data-text="r.phone"></span><span class="row-sub"><span class="nowrap" data-text="r.birth"></span> · <span data-text="r.sex"></span></span></a>
+        <span class="request-side"><span class="request-time" data-text="r.time"></span><span class="chip chip--warn" data-if="r.noConsent" data-temp>동의 확인 안 됨</span></span>
+      </li>
+    </ul>
+  </div>
+</section>
+<section class="work-pane" data-scroll="work" aria-label="신청 검토">
+  <div data-use="block" data-with="block: detail.block" data-if="detail.block"></div>
+  <div data-use="request-done" data-if="done"></div>
+  <div data-use="request-review" data-if="req"></div>
+</section>
+</template>
+
+<template id="request-done">
+  <section class="panel done-panel" role="status">
+    <h2 class="title" data-text="done.title" data-temp></h2>
+    <p data-text="done.text" data-temp></p>
+    <div class="done-actions"><a class="btn btn--primary" data-if="done.href" data-key="done-member" data-attr="href: done.href" data-temp>회원 상세로 가기</a><a class="btn" data-key="done-list" data-attr="href: done.list" data-temp>등록 신청 목록으로</a></div>
+  </section>
+</template>
+
+<template id="request-review">
+  <header class="detail-head">
+    <div class="detail-title"><div class="detail-title-line"><h2 class="title" data-text="req.name"></h2><span class="chip chip--warn" data-if="req.noConsent" data-temp>동의 확인 안 됨</span></div></div>
+    <div class="detail-actions"><button type="button" class="btn btn--icon" data-act="reload-detail" data-key="reload-detail" aria-label="신청 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div>
+  </header>
+  <div data-each="note : req.notes" data-use="notice"></div>
+  <section class="panel"><div class="panel-head"><h3 class="subheading">신청자 정보</h3></div>
+    <dl class="facts"><dt>휴대폰 번호</dt><dd data-text="req.phone"></dd><dt>생년월일</dt><dd data-text="req.birth"></dd><dt>성별</dt><dd data-text="req.sex"></dd><dt>신청한 때</dt><dd data-text="req.at"></dd></dl>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h3 class="subheading" data-text="req.pathTitle" data-temp></h3></div>
+    <div data-if="req.block" data-use="block" data-with="block: req.block"></div>
+    <p data-if="req.pathText" data-text="req.pathText" data-temp></p>
+    <div class="candidate candidate--plain candidates" data-if="req.plain"><div class="candidate-pick"><div><span class="choice-name" data-temp>연결이 끊긴 회원 기록</span><span class="chips"><span class="chip" data-each="c : req.plain" data-class="c.chip" data-text="c.text"></span></span></div></div></div>
+    <fieldset class="candidates" data-if="req.candidates"><legend class="visually-hidden">이어 줄 기록 고르기</legend>
+      <div class="candidate" data-each="c : req.candidates" data-class="is-on: c.on">
+        <label class="candidate-pick"><input type="radio" name="pick" data-change="pick" data-attr="value: c.id; data-key: c.key; checked: c.on"><span><span class="choice-name" data-text="c.name" data-temp></span><span class="row-sub" data-if="c.text" data-text="c.text" data-temp></span><span class="chips" data-if="c.chips"><span class="chip" data-each="x : c.chips" data-class="x.chip" data-text="x.text"></span></span></span></label>
+        <div class="candidate-open" data-if="c.canOpen"><button type="button" class="btn btn--text btn--edge" data-act="candidate-open" data-attr="data-arg: c.id; data-key: c.openKey; aria-expanded: c.open; aria-label: c.openLabel" data-text="c.openText"></button></div>
+        <div class="candidate-more" data-if="c.open">
+          <div data-if="c.block" data-use="block" data-with="block: c.block"></div>
+          <dl class="facts" data-if="c.old"><dt>이름</dt><dd data-text="c.old.name"></dd><dt>휴대폰 번호</dt><dd data-text="c.old.phone"></dd><dt>생년월일</dt><dd data-text="c.old.birth"></dd><dt>성별</dt><dd data-text="c.old.sex"></dd></dl>
+          <p class="field-label" data-if="c.passes">수강권</p>
+          <ul data-if="c.passes"><li class="row-sub" data-each="p : c.passes"><span data-text="p.name"></span> · <span class="nowrap" data-text="p.period"></span><span data-if="p.mark"> · <span data-text="p.mark"></span></span></li></ul>
+        </div>
+      </div>
+    </fieldset>
+  </section>
+  <div class="form-bar">
+    <button type="button" class="btn btn--danger" data-act="ask-open" data-attr="data-arg: req.rejectId; data-key: req.rejectKey; aria-disabled: req.rejectBlocked; aria-describedby: req.rejectWhy">거절</button>
+    <button type="button" class="btn btn--primary" data-act="ask-open" data-attr="data-arg: req.approveId; data-key: req.approveKey; aria-disabled: req.approveBlocked; aria-describedby: req.approveWhy">승인</button>
+    <div class="form-bar-note"><p id="approve-why" data-if="req.why" data-text="req.why" data-temp></p></div>
+  </div>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const STATE_OF = { new: "new", reconnect: "reconnect", restore: "restore" };
+const review = (id, name, ref, j, ui = {}, more = {}) => ({ id, group: more.group || "검토", name, ref, note: more.note, args: { j, ...more.args }, ui: { pane: "work", ...ui } });
+const ASK = "승인과 거절";
+const OLD = { pick: "m8" };
+
+Proto.start({
+  title: "6 등록 신청", first: "home", frame: () => ({ kind: "center" }),
+  states: [
+    { id: "home", group: "목록", name: "기본", ref: "MB 2절, U24·27·61", note: "PC는 신청 한 건을 고른 모습, 휴대폰은 목록", args: { j: "j1" } },
+    { id: "none", group: "목록", name: "아직 고르지 않음", ref: "MB 2절" },
+    { id: "loading", group: "목록", name: "불러오는 중", ref: "CM 4.1절", ui: { list: "loading" } },
+    { id: "empty", group: "목록", name: "기다리는 신청 없음", ref: "MB 2절 빈 목록", ui: { list: "empty" } },
+    { id: "noresult", group: "목록", name: "조건에 맞는 신청 없음", ref: "MB 2절 검색·필터", ui: { search: "없는이름" } },
+    { id: "error", group: "목록", name: "일시 장애", ref: "CM 4.1절", ui: { list: "error" } },
+    { id: "denied-coach", group: "목록", name: "권한 없음(신청 관리 없는 코치)", ref: "ST 1절, CM 5절", args: { role: "coach" } },
+    review("new", "새 회원", "MB 3절 승인 경로 new", "j2"),
+    review("reconnect", "연결이 끊긴 회원이 다시 신청", "MB 3절 승인 경로 reconnect", "j1"),
+    review("restore", "번호가 같은 탈퇴 회원 기록이 있음", "MB 3절 예전 기록 후보, U26", "j3", {}, { note: "미리 골라 두지 않는다" }),
+    review("restore-open", "예전 정보를 펼치고 고름", "MB 3절 후보의 예전 정보, U26", "j3", { pick: "m8", open: "m8" }),
+    review("restore-error", "예전 정보를 읽지 못함", "MB 3절 ⑤", "j3", { open: "m13", old: "error" }),
+    review("noconsent", "제공 동의를 확인하지 못함", "MB 2절 동의 열", "j2", { noConsent: "j2" }),
+    review("review-loading", "승인 방법을 확인하는 중", "MB 3절 승인 누를 수 없는 때", "j3", { path: "loading" }),
+    review("review-error", "승인 방법을 읽지 못함", "MB 3절 승인 누를 수 없는 때", "j3", { path: "error" }),
+    review("gone", "더 볼 수 없는 신청", "MB 3절 ⑤", "none", {}, { note: "회원이 먼저 취소했거나 다른 사람이 처리했다" }),
+    review("suspended", "정지 센터", "CM 7절, U51", "j2", {}, { args: { stop: "1" } }),
+    review("approve", "승인 확인창", "MB 3절 버튼 승인", "j2", { ask: { id: "approve/j2", phase: "form" } }, { group: ASK }),
+    review("approve-history", "예전 기록을 잇는 두 번째 확인", "MB 3절, 02 4.13절", "j3", { ...OLD, ask: { id: "approve/j3", phase: "form", step: 2 } }, { group: ASK }),
+    review("approve-changed", "그사이 신청이 바뀜", "MB 3절 ⑤", "j3", { ...OLD, ask: { id: "approve/j3", phase: "changed" } }, { group: ASK }),
+    review("approve-unknown", "승인 결과를 확인하지 못함", "MB 3절 ⑤, CM 4.3절", "j2", { ask: { id: "approve/j2", phase: "unknown" } }, { group: ASK }),
+    review("approved", "승인을 마침", "MB 3절 승인이 끝나면", "j2", { done: "j2" }, { group: ASK, args: { log: JSON.stringify([{ t: "approve", j: "j2", m: "n-j2" }]) } }),
+    review("reject", "거절 확인창", "MB 3절 버튼 거절, U28", "j2", { ask: { id: "reject/j2", phase: "form" } }, { group: ASK }),
+    review("reject-error", "거절 중 일시 장애", "CM 5절", "j2", { ask: { id: "reject/j2", phase: "error" } }, { group: ASK })
+  ],
+  view(ctx) {
+    const u = ctx.ui;
+    const perms = Frame.permsOf(ctx.role);
+    if (!perms.includes("join")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
+    const readOnly = !!ctx.args.stop && ctx.role !== "app";
+    const all = u.list === "empty" ? [] : Sample.requests();
+    const term = (u.search || "").trim();
+    const digits = term.replace(/[-\s]/g, "");
+    const found = all.filter(r => !term || r.name.includes(term) || (/^\d+$/.test(digits) && r.phone.replace(/-/g, "").includes(digits)));
+    const listBlock = u.list === "loading" ? block.loading("등록 신청을 불러오고 있어요") : u.list === "error" ? block.error("등록 신청을 불러오지 못했어요", "reload-list")
+      : !all.length ? block.empty("승인을 기다리는 신청이 없어요", null, { icon: "user" }) : !found.length ? block.empty("조건에 맞는 신청이 없어요", "이름이나 번호를 다시 확인해 주세요.", { act: "clear-search", actLabel: "검색 지우기" }) : null;
+    const r = all.find(x => x.id === ctx.args.j);
+    const same = (label, yes) => ({ text: `${label} ${yes ? "같음" : "다름"}`, chip: yes ? "chip--accent" : "chip--warn" });
+    const compare = id => { const m = Sample.memberOf(id); return [same("이름", m.name.replace(/\s/g, "") === r.name.replace(/\s/g, "")), same("생년월일", m.birth === r.birth)]; };
+    const model = {
+      list: { search: u.search || "", count: listBlock ? null : found.length + "건", block: listBlock,
+        rows: listBlock ? null : found.map(x => ({ ...x, time: x.at.slice(5), noConsent: u.noConsent === x.id, current: x.id === ctx.args.j ? "true" : null, href: ctx.link(null, { s: STATE_OF[x.mode], j: x.id }) })) },
+      detail: { block: u.list && u.list !== "empty" ? null : u.done || r ? null : ctx.args.j ? block.empty("이 신청을 더 볼 수 없어요", "회원이 취소했거나 다른 사람이 먼저 처리했어요.", { icon: "alert", act: "back-list", actLabel: "등록 신청 목록으로" }) : block.empty("신청을 골라 주세요", "목록에서 고르면 여기에서 승인하거나 거절할 수 있어요.", { icon: "user" }) }
+    };
+    const dialogs = [];
+    if (u.done) {
+      const m = Sample.memberOf(Sample.log.find(x => x.t === "approve" && x.j === u.done).m);
+      model.done = { title: `${m.name} 회원을 승인했어요`, text: "회원에게 등록 승인 알림이 가요.", href: perms.includes("member") ? ctx.link(Frame.FILE.members, { s: "detail", m: m.id }) : null, list: ctx.link(null, { s: "none" }) };
+    } else if (r && !u.list) {
+      const approveId = "approve/" + r.id;
+      const rejectId = "reject/" + r.id;
+      const lostApprove = Frame.unsure.has(ctx, approveId);
+      const lostReject = Frame.unsure.has(ctx, rejectId);
+      const restore = r.mode === "restore";
+      const ready = !u.path;
+      const why = u.path === "loading" ? "승인 방법을 확인한 뒤 승인할 수 있어요." : u.path === "error" ? "승인 방법을 다시 읽어야 승인할 수 있어요." : restore && !u.pick ? "이어 줄 기록이나 새 회원으로 등록을 골라야 승인할 수 있어요." : null;
+      model.req = {
+        ...r, noConsent: u.noConsent === r.id,
+        notes: [lostApprove && "승인", lostReject && "거절"].filter(Boolean).map(n => ({ tone: "notice--warn", role: "alert", title: Frame.unsure.text(n), id: "lost-" + n }))
+          .concat(u.noConsent === r.id ? [{ tone: "notice--surface", title: "회원의 정보 제공 동의를 확인하지 못했어요", text: "승인하거나 거절할 때 다시 확인해요." }] : []),
+        pathTitle: restore ? "예전 기록" : "승인하면",
+        block: u.path === "loading" ? block.loading("예전 기록이 있는지 확인하고 있어요") : u.path === "error" ? block.error("예전 기록을 확인하지 못했어요", "reload-detail") : null,
+        pathText: !ready ? null : { new: "새 회원으로 등록돼요.", reconnect: "이 센터와 연결이 끊긴 같은 회원이에요. 예전 수강권과 예약 기록이 그대로 이어져요.", restore: "휴대폰 번호가 같은 탈퇴 회원 기록이 있어요. 같은 사람인지 확인하고 하나를 골라 주세요." }[r.mode],
+        plain: ready && r.mode === "reconnect" ? compare(r.candidates[0]) : null,
+        candidates: ready && restore ? r.candidates.map((id, i) => {
+          const m = Sample.memberOf(id);
+          const open = u.open === id;
+          const b = !open ? null : u.old === "loading" ? block.loading("예전 정보를 불러오고 있어요") : u.old === "error" ? block.error("예전 정보를 불러오지 못했어요", "old-retry") : null;
+          return { id, key: "pick-" + id, on: u.pick === id, name: `예전 기록 ${i + 1}에 잇기`, chips: compare(id), canOpen: true, open, openKey: "open-" + id, openText: open ? "예전 정보 접기" : "예전 정보 보기", openLabel: `예전 기록 ${i + 1} 정보 ${open ? "접기" : "보기"}`, block: b, old: open && !b ? m : null,
+            passes: open && !b && perms.includes("pass") ? Sample.passesOf(id).map(p => ({ name: p.name, period: `${p.from} ~ ${p.to}`, mark: p.mark })) : null };
+        }).concat({ id: "new", key: "pick-new", on: u.pick === "new", name: "새 회원으로 등록", text: "예전 기록과 수강권은 이어지지 않아요." }) : null,
+        approveId, approveKey: "ask-" + approveId, approveBlocked: readOnly || lostApprove || !!why || null, approveWhy: readOnly ? "suspend-note" : lostApprove ? "lost-승인" : why ? "approve-why" : null, why: readOnly || lostApprove ? null : why,
+        rejectId, rejectKey: "ask-" + rejectId, rejectBlocked: readOnly || lostReject || null, rejectWhy: readOnly ? "suspend-note" : lostReject ? "lost-거절" : null
+      };
+      if (u.ask && !readOnly) {
+        const changed = { title: "그사이 신청이 바뀌었어요", text: "처리하지 않았어요. 돌아가면 신청을 다시 읽어요. 내용을 확인하고 다시 골라 주세요." };
+        const who = { name: "신청자", lines: [r.name, r.phone] };
+        const old = restore && u.pick !== "new" ? Sample.memberOf(u.pick) : null;
+        const way = old ? `예전 기록 ${r.candidates.indexOf(u.pick) + 1}에 잇기` : r.mode === "reconnect" ? "연결이 끊긴 회원 다시 잇기" : "새 회원으로 등록";
+        Object.assign(model, u.ask.id === rejectId
+          ? Confirm.model(ctx, { title: "등록 신청을 거절할까요?", verb: "거절", danger: true, facts: [who], effects: ["신청자 정보를 더 볼 수 없어요.", "회원에게 등록 거절 알림이 가요. 알림에 사유는 없어요."], changed, unknown: "등록 신청 목록에 이 신청이 남아 있는지 확인해 주세요." })
+          : Confirm.model(ctx, u.ask.step === 2
+            ? { title: "예전 기록을 이어 줄까요?", verb: "승인", run: "이어서 승인", facts: [who, { name: "이을 기록", lines: [way] }], effectsTitle: "한 번 더 확인해 주세요", effects: ["이 회원에게 예전 기록과 수강권이 보이게 돼요", "승인한 뒤에는 이 화면에서 되돌릴 수 없어요."], changed, unknown: "등록 신청과 회원 목록을 확인해 주세요." }
+            : { title: "등록 신청을 승인할까요?", verb: "승인", run: old ? "다음" : "승인", facts: [who, { name: "승인 방법", lines: [way] }], effects: ["회원에게 등록 승인 알림이 가요."], changed, unknown: "등록 신청과 회원 목록을 확인해 주세요." }));
+        dialogs.push("confirm-dialog");
+      }
+    }
+    return { template: "screen-requests", model, dialogs, sub: "등록 신청", frame: { perms, pane: u.pane || "list", back: u.pane === "work" ? ctx.link(null, { s: "none" }) : null, backLabel: "등록 신청 목록으로" } };
+  },
+  inputs: { search: (ctx, v, el, e) => { ctx.ui.search = v; if (!e.isComposing) ctx.set({}); } },
+  actions: {
+    "clear-search": ctx => ctx.set({ search: "" }, "search"),
+    "back-list": ctx => ctx.follow(ctx.link(null, { s: "none" })),
+    "reload-list": ctx => { ctx.set({ list: "loading", toast: null }); ctx.later(700, () => ctx.set({ list: null })); },
+    /* 다시 읽으면 골라 둔 것도 버린다 */
+    "reload-detail": ctx => { ctx.set({ path: "loading", pick: null, open: null, old: null, toast: null }, "reload-detail"); ctx.later(700, () => ctx.set({ path: null })); },
+    pick: (ctx, id) => ctx.set({ pick: id }),
+    "candidate-open": (ctx, id) => { if (ctx.ui.open === id) return ctx.set({ open: null }); ctx.set({ open: id, old: "loading" }); ctx.later(600, () => ctx.set({ old: null })); },
+    "old-retry": ctx => { ctx.set({ old: "loading" }, "open-" + ctx.ui.open); ctx.later(600, () => ctx.set({ old: null })); },
+    "ask-close": ctx => { const changed = ctx.ui.ask.phase === "changed"; Frame.actions["ask-close"](ctx); if (changed) ctx.act("reload-detail"); },
+    "ask-run": ctx => {
+      const { id, step } = ctx.ui.ask;
+      const [verb, j] = id.split("/");
+      const r = Sample.requestOf(j);
+      const old = r.mode === "restore" && ctx.ui.pick !== "new" ? ctx.ui.pick : null;
+      if (verb === "approve" && old && step !== 2) return ctx.set({ ask: { id, phase: "form", step: 2 } }, "ask-run");
+      Confirm.run(ctx, false, () => {
+        if (verb === "reject") { ctx.record({ t: "reject", j }); return ctx.follow(ctx.link(null, { s: "none", say: "rejected" })); }
+        ctx.record({ t: "approve", j, m: old || (r.mode === "reconnect" ? r.candidates[0] : "n-" + j) });
+        ctx.set({ ask: null, done: j }, Frame.permsOf(ctx.role).includes("member") ? "done-member" : "done-list");
+      });
+    }
+  }
+});
+</script>
+</body>
+</html>

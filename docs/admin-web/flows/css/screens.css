@@ -84,3 +84,56 @@
 .attendee-note { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); color: var(--warn); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
 .waiting-list { display: grid; margin-top: var(--space-4); }
 .waiting-list li { display: flex; align-items: center; gap: var(--space-12); min-height: 40px; }
+
+/* 대시보드 */
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-12); }
+.page-head > div { min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-20); }
+.tile { position: relative; display: grid; align-content: start; gap: var(--space-8); min-width: 0; padding: var(--space-20) var(--space-24) var(--space-24); border-radius: var(--radius-20); background: var(--surface); }
+.tile-name { grid-area: name; display: flex; align-items: center; gap: var(--space-4); font-weight: 700; }
+.tile-name .icon { color: var(--muted); }
+.tile-value { grid-area: value; font-weight: 600; white-space: nowrap; }
+.tile-value strong { font-weight: 800; }
+.tile-parts { grid-area: parts; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-16); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.tile-parts dt, .tile-parts dd { display: inline; }
+.tile-parts dt, .tile-text { color: var(--muted); }
+.tile-parts dd { font-weight: 600; }
+.tile .notice { grid-column: 1 / -1; }
+.record-filters { display: flex; flex-direction: column; gap: var(--space-16); }
+.records { display: grid; }
+.record { display: grid; gap: var(--space-2) var(--space-16); padding: var(--space-12) 0; border-top: var(--border-hairline) solid var(--line); }
+.record-time { color: var(--muted); white-space: nowrap; }
+.record:first-child { border-top: 0; }
+
+/* 등록 신청 */
+.request-row { display: flex; align-items: flex-start; gap: var(--space-12); }
+.request-row .row-link, .pass-row .row-link { flex: 1 1 0; min-width: 0; }
+.request-time { flex: none; font-size: var(--small-13); line-height: var(--body-16-lh); color: var(--muted); white-space: nowrap; }
+.request-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-4); }
+.candidates { display: grid; gap: var(--space-12); margin-top: var(--space-12); }
+.candidate { border: var(--border-control) solid var(--disabled); border-radius: var(--radius-16); }
+.candidate.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.candidate.is-on .chip--accent { background: var(--surface); }
+.candidate--plain { border: var(--border-hairline) solid var(--line); }
+.candidate--plain .candidate-pick { cursor: default; }
+.candidate-pick { display: flex; align-items: flex-start; gap: var(--space-10); padding: var(--space-12) var(--space-16); cursor: pointer; }
+.candidate-pick input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+.candidate-pick .chips { margin-top: var(--space-6); }
+.candidate-open { padding: 0 var(--space-16) var(--space-8); }
+.candidate-more { margin: 0 var(--space-16) var(--space-16); padding: var(--space-16); border-radius: 12px; background: var(--surface); border: var(--border-hairline) solid var(--line); }
+.candidate-more .facts + .field-label { margin-top: var(--space-16); }
+.done-panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-16); }
+.done-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+
+/* 수강권 */
+.pass-row { display: flex; align-items: center; gap: var(--space-12); }
+.pass-row-count { flex: none; font-weight: 600; white-space: nowrap; }
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
+.list-head > .btn--edge { align-self: flex-start; }
+.tab-panels { display: grid; gap: var(--space-20); }
+.lines > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-16); min-height: 56px; padding: var(--space-10) 0; border-top: var(--border-hairline) solid var(--line); }
+.lines .delta { font-weight: 700; white-space: nowrap; }
+.hold-grid { display: grid; gap: var(--space-20); }
+.hold-form { display: flex; flex-direction: column; gap: var(--space-16); }
+.limits { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-20); margin-bottom: var(--space-12); }
+.revoke-btn { margin-left: var(--space-16); }
