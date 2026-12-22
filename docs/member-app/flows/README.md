@@ -2,9 +2,9 @@
 
 [화면 흐름](../screen-flows.md) · [시작부터 첫 센터까지 요청·응답 대조표](../startup-api-matrix.md) · [디자인 시스템](../design-system.md) · [대표 화면 시안 D](../mockups/README.md) · [9단계 계획](../../plan/stages/09-member-design.md) · [상태 목록](states.md) · [문구 원문](../copy.md) · [임시·핵심 문구](temp-phrases.md)
 
-> **현재(2026-12-22)**: 흐름 1~13이 모두 B 카드형이다(수정 완료, 독립 검증 통과(2026-12-22)). 흐름 13 수업예약을 새로 더했다. [흐름 14 정지한 센터](flow-14-suspended.html)를 같은 날 새로 그렸다(**작성 완료, 독립 검증 전**, 07 12.2절 초안과 2026-12-22 사용자 결정 기준, [15절](#flow-14)). 달라진 점과 점검은 [9절](#9-흐름-10-b-카드형-적용2026-12-22)·[10절](#flows-1-6)·[12절](#flows-7-13)·[13절](#integration)·[14절](#verify-fix), 부품 사용법은 [11절](#parts-b)에 있다. 1~8절의 디자인 설명과 점검 수치는 이전 디자인 기준의 기록이고, 그때의 스크린샷과 `tokens.css`는 커밋 `a5a50b5`에 있다.
+> **현재(2026-12-22)**: 흐름 1~13이 모두 B 카드형이다(수정 완료, 독립 검증 통과(2026-12-22)). 흐름 13 수업예약을 새로 더했다. 그 뒤 같은 날 흐름 1~13을 현행 서버 계약에 다시 맞췄다(상태 407 → 418개, 흐름 13은 이미 맞아 고치지 않음. 이 맞춤은 **작성 완료, 독립 검증 전**, [16절](#server-sync)). [흐름 14 정지한 센터](flow-14-suspended.html)를 같은 날 새로 그렸다(**작성 완료, 독립 검증 전**, 07 12.2절 초안과 2026-12-22 사용자 결정 기준, [15절](#flow-14)). 달라진 점과 점검은 [9절](#9-흐름-10-b-카드형-적용2026-12-22)·[10절](#flows-1-6)·[12절](#flows-7-13)·[13절](#integration)·[14절](#verify-fix)·[16절](#server-sync), 부품 사용법은 [11절](#parts-b)에 있다. 1~8절의 디자인 설명과 점검 수치는 이전 디자인 기준의 기록이고, 그때의 스크린샷과 `tokens.css`는 커밋 `a5a50b5`에 있다.
 
-> **줄 번호 읽는 법(2026-12-22)**: `main` `cf4363c`를 합치며 이 문서·흐름 1~13·states.md·copy.md·p0-rest-api-check.md의 02-requirements.md 줄 번호를 합친 뒤의 줄로, 01-tech-stack.md 줄 번호는 내용을 대조해 현재 줄로 고쳤다. 흐름 1~12가 인용하는 07-api-specification.md 줄은 Spring 전환 전 판(`51030d8`) 기준이라 [인용 대응표](../../backend/spring-doc-revision-citations.md)로 읽고, 흐름 13의 07 인용은 현재 줄이다. 고친 내역을 적은 기록 글의 줄 번호는 그때 값 그대로 둔다.
+> **줄 번호 읽는 법(2026-12-22)**: `main` `cf4363c`를 합치며 이 문서·흐름 1~13·states.md·copy.md·p0-rest-api-check.md의 02-requirements.md 줄 번호를 합친 뒤의 줄로, 01-tech-stack.md 줄 번호는 내용을 대조해 현재 줄로 고쳤다. 흐름 1~12가 인용하는 07-api-specification.md 줄은 Spring 전환 전 판(`51030d8`) 기준이라 [인용 대응표](../../backend/spring-doc-revision-citations.md)로 읽고, 흐름 13의 07 인용은 현재 줄이다. 고친 내역을 적은 기록 글의 줄 번호는 그때 값 그대로 둔다. 2026-12-22 서버 규칙 맞춤 때 흐름 1~8과 copy.md의 startup-api-matrix.md 줄을 현재 줄로 옮겼다. 07-api-specification.md 줄은 이때 고친 상태만 현재 줄이고, 고치지 않은 상태는 여전히 전환 전 판(`51030d8`) 기준이라 인용 대응표로 읽는다. 07 줄 옆의 설명이 password-check·A6·E1 한 번·X8만 말하면 현재 줄이다.
 
 9단계 첫 공동 결과물 범위(시작·버전부터 인증·가입과 복귀, 센터 없음·검색·동의·신청·승인 상태까지)의 P0 흐름에 확정 디자인 시스템을 적용한 **정적 HTML 시안**이다. 앱 코드가 아니고 서버도 호출하지 않는다. 화면 상태와 다음 화면은 문서의 기대값이며 실측이 아니다. 기준 커밋은 main `fdfbf73`, 디자인 시스템은 [design-system.md](../design-system.md)(아티팩트 버전 `1797471138-6642`, 대표색 청록 확정)이다. 2026-12-17 사용자 결정([5절](#5-결정-결과)) 15건 중 임시 문구 확정(#15)을 뺀 결정을 시안·문서·디자인 시스템에 반영했고, 반영 뒤 디자인 시스템 아티팩트는 버전 `1797481976-89b9`(흐름 시안 부품 12종 추가, 접근성 규칙에 색 없이 읽기 표 반영)다. 이 문서의 원문 줄 번호는 기록 글(4절 "원문 줄 번호 참조 정리"·"병합 뒤 재확인" 두 문단의 고친 내역과 5절 #1이 적은 지시의 줄 번호)을 빼면 모두 그때 원문(원격 `main` `c5872ff`)의 줄이었다. 지금 기준은 바로 위 "줄 번호 읽는 법"에 있다. 그중 screen-flows.md·startup-api-matrix.md·02-requirements.md·09-member-design.md는 `fdfbf73` 뒤에 줄을 제자리에서만 고쳐(5절 결정 반영 등) `fdfbf73`과 줄 번호가 같고, design-system.md(4절 표 "문구 원문 대조"의 736·729줄)는 `fdfbf73` 뒤에 7절 부품 규격 등이 더해져 `fdfbf73`의 줄 번호와 다르다(2026-12-17 흐름 7~12 부품 10종을 7절에 더해 545·539줄에서 689·683줄로, 2026-12-22 B 카드형 개정으로 736·729줄로 옮겼다). 이어 결정 #15의 **문구 확정 1차**(2026-12-17, main `8eda1db` 기준)로 임시 문구를 [copy.md](../copy.md)에 확정안으로 옮기고 시안에 반영했으며, 핵심 문구 13개는 같은 날 사용자가 확정했다(K05는 대안 ③ 상황별, 나머지는 확정안 그대로. [문구 규칙](#문구-규칙)). 같은 작업에서 결정 #3의 후속인 거절 알림 경로를 더했다(상태 118 → 123개). 같은 날 검증 지적을 보완해 입력 오류·제목 꼴 규칙을 원문에 맞추고, 제목이 할 일이던 글 4개(핵심 K04·K07·K09 포함)를 무슨 일 제목으로 바꿨다(핵심은 1차 확정안을 대안으로 남김). 이어 같은 날 첫 결과물 범위 밖이던 P0 11행을 흐름 7~12로 그렸다([8절](#8-범위-밖이던-p0-11행흐름-712), 상태 123 → 278개). 이어 같은 날 독립 검증 지적을 반영해 흐름 7~12에 상태 12개를 더했다(278 → 290개, [8.6절](#86-독립-검증-반영2026-12-17)). 이어 같은 날 재검증 지적을 반영해 회수 뒤 17 결과 상태 1개를 더했다(290 → 291개, [8.7절](#87-재검증-반영2026-12-17)).
 
@@ -19,7 +19,7 @@
 ## 문구 규칙
 
 - 화면 글의 원문은 원문 다섯 문서([screen-flows.md](../screen-flows.md)·[startup-api-matrix.md](../startup-api-matrix.md)·[01-tech-stack.md](../../foundation/01-tech-stack.md)·[02-requirements.md](../../foundation/02-requirements.md)·[design-system.md](../design-system.md))와 [copy.md](../copy.md)다(2026-12-17 문구 확정 1차로 copy.md를 더함). 시안의 표시 없는 글은 이 여섯 문서 중 하나에 글자 그대로 있어야 한다. 같은 화면 글이 원문 다섯 문서와 copy.md에 다르게 있으면 copy.md가 기준이다(2026-12-17 사용자 결정 A, [02-requirements.md](../../foundation/02-requirements.md) 3줄 “화면에 보이는 글의 최종 원문은 copy.md가 기준”, copy.md 머리말).
-- **점선 밑줄**(`T()`)은 여섯 문서 어디에도 없는 임시 문구다. 새 화면을 그리며 글을 지어 넣을 때 쓰고, 문구 작업 때 copy.md로 옮긴 뒤 뗀다. 문구 확정 1차 뒤 0개였고, 2026-12-22 흐름 7(색상 고르기)·10(수강권 카드)·12·13·14(정지한 센터)에 새 글이 생겨 [temp-phrases.md](temp-phrases.md)에 모았다. 아직 확정하지 않았다.
+- **점선 밑줄**(`T()`)은 여섯 문서 어디에도 없는 임시 문구다. 새 화면을 그리며 글을 지어 넣을 때 쓰고, 문구 작업 때 copy.md로 옮긴 뒤 뗀다. 문구 확정 1차 뒤 0개였고, 2026-12-22 흐름 7(색상 고르기)·10(수강권 카드)·12·13·14(정지한 센터)과 흐름 1·2·3·7·9(잠금·발송 제한·시도 초과)에 새 글이 생겨 [temp-phrases.md](temp-phrases.md)에 모았다. 아직 확정하지 않았다.
 - **파선 밑줄**(`K(번호, 글)`)은 [copy.md 3절](../copy.md#3-핵심-문구2026-12-17-사용자-확정) 핵심 문구가 사용자 검토를 기다리는 동안 쓴 표시다(조작판 “사용자 검토 대기 핵심 문구” 목록과 함께). 2026-12-17 사용자가 13개를 모두 확정해(K05는 대안 ③ 상황별, 나머지는 확정안 그대로) 시안의 글을 확정 글로 맞추고 `K()`·파선 표시·조작판 목록을 공통 스크립트·CSS에서 뗐다. 확정된 핵심 글과 쓰인 상태는 [temp-phrases.md](temp-phrases.md)다.
 - 시안의 글을 바꿀 때는 copy.md의 확정안을 먼저 고치고 시안을 맞춘다. 문구가 원문 다섯 문서와 충돌하면 결정 A에 따라 copy.md의 글을 시안에 쓰고, 원문 문서는 고치지 않고 copy.md 1.7절에 기록해 보고한다. 02-requirements.md 164줄은 2026-12-17 사용자 결정 A로 copy.md K07 확정안에 맞춰 고쳤다.
 
@@ -30,7 +30,7 @@
 | 근거 | 내용 |
 |---|---|
 | [09-member-design.md](../../plan/stages/09-member-design.md) 14줄 | 첫 공동 결과물은 "P0 화면 대응표 중 위 시작·버전부터 인증·가입과 복귀, 센터 없음·검색·동의·신청·승인 상태까지의 화면별 요청·응답 대조표"다 |
-| [startup-api-matrix.md](../startup-api-matrix.md) 15~72줄 | 그 대조표다. 시작과 로그인 7행(17~23줄), 가입과 비밀번호 찾기 14행(33~46줄), 센터 검색과 신청 결과 17행(56~72줄), 모두 38행이다. 09 14줄 글보다 넓어 세션 차단·교체·종료(22~23줄), 첫 승인 뒤 홈(69줄), 센터 전환(70줄), 전역 알림 내역(71줄), 첫 권한(72줄)을 담는다 |
+| [startup-api-matrix.md](../startup-api-matrix.md) 17~77줄 | 그 대조표다. 시작과 로그인 7행(19~25줄), 가입과 비밀번호 찾기 14행(35~48줄), 센터 검색과 신청 결과 17행(60~77줄), 모두 38행이다. 09 14줄 글보다 넓어 세션 차단·교체·종료(24~25줄), 첫 승인 뒤 홈(74줄), 센터 전환(75줄), 전역 알림 내역(76줄), 첫 권한(77줄)을 담는다 |
 | [09-member-design.md](../../plan/stages/09-member-design.md) 19줄 | 10단계 착수 조건은 "시작·홈·이동·공통 상태와 X1·02·09·오류 계약이 안정되면 예시로 가능"이다 |
 | 작업 배정 쟁점 답변(2026-12-17) | 범위가 문서마다 달라 질의했고 **대조표 38행 전부**를 범위로 정했다(선택지 A). 범위 밖 P0 행은 "시안 미작성: 첫 공동 결과물 범위 밖(후속)"으로 표시한다(선택지 가) |
 
@@ -38,90 +38,90 @@
 
 | 대조표 행(startup-api-matrix.md 줄) | P0 대응표 행(screen-flows.md 줄) | 시안 흐름 |
 |---|---|---|
-| 시작 17, 버전 오류 18 | 시작·업데이트 차단·세션 복원 15 (APP-01, AUTH-10) | [흐름 1](flow-1-start.html) |
-| 로그인 입구 19, 로그인 20 | 로그인 16 (AUTH-01·02·08), 심사 계정 20 (AUTH-11, 별도 화면 없음) | [흐름 1](flow-1-start.html) |
-| 미완료 21, 세션 차단 22, 교체·종료 23 | 시작·세션 복원 15 (AUTH-10), 공통 상태 47 (APP-02·05) | [흐름 1](flow-1-start.html) |
-| 가입 약관 33, 가입 입력 34 | 가입 1 약관 보기·2 회원 정보 17 (AUTH-04~06) | [흐름 2](flow-2-signup.html) |
-| 문자 35, 가입 확인 36, 가입 완료 37, 번호 선점 38, 기가입 39, 가입 유실 40, 가입 재개 41, 역할 거절 42 | 가입 3 문자 확인·완료 18 (AUTH-03·07) | [흐름 2](flow-2-signup.html) |
-| 찾기 번호 43, 찾기 인증 44, 새 암호 45, 찾기 유실 46 (문자 35 공유) | 찾기 19 (AUTH-09) | [흐름 3](flow-3-reset.html) |
-| 센터 없음 56, 조회 오류 57, 승인 대기 67, 거절 카드 68 | 센터 없음·신청 카드 21 (CTR-01·06·08) | [흐름 4](flow-4-center.html) |
-| 검색 58, 상세 59 | 센터 검색·상세 22 (CTR-02~04) | [흐름 4](flow-4-center.html) |
-| 제공 동의 60, 신청 처리 61, 결과 확인 62, 결과 미기록 63, 접근 거절 64, 신청 거절 65, 신청 완료 66 | 센터 추가·제공 동의 시트 23 (CTR-05·09) | [흐름 4](flow-4-center.html) |
-| 첫 승인 69, 전환 70 | 고정 상단 바·센터 선택 목록 24 (HOME-01~06), 홈 하단 네 탭 25 (HOME-07·08), 수강권 빈 화면 37 (PASS-10) | [흐름 5](flow-5-home.html) |
-| 전역 내역 71, 첫 권한 72 | 미읽음·등록 결과 26 (HOME-09·10, CTR-07), 알림 내역 27 (NTF-01·03~05), 알림 권한 첫 안내 29 (NTF-07, 센터 가입 신청 직후) | [흐름 6](flow-6-alerts.html) |
+| 시작 19, 버전 오류 20 | 시작·업데이트 차단·세션 복원 15 (APP-01, AUTH-10) | [흐름 1](flow-1-start.html) |
+| 로그인 입구 21, 로그인 22 | 로그인 16 (AUTH-01·02·08), 심사 계정 20 (AUTH-11, 별도 화면 없음) | [흐름 1](flow-1-start.html) |
+| 미완료 23, 세션 차단 24, 교체·종료 25 | 시작·세션 복원 15 (AUTH-10), 공통 상태 47 (APP-02·05) | [흐름 1](flow-1-start.html) |
+| 가입 약관 35, 가입 입력 36 | 가입 1 약관 보기·2 회원 정보 17 (AUTH-04~06) | [흐름 2](flow-2-signup.html) |
+| 문자 37, 가입 확인 38, 가입 완료 39, 번호 선점 40, 기가입 41, 가입 유실 42, 가입 재개 43, 역할 거절 44 | 가입 3 문자 확인·완료 18 (AUTH-03·07) | [흐름 2](flow-2-signup.html) |
+| 찾기 번호 45, 찾기 인증 46, 새 암호 47, 찾기 유실 48 (문자 37 공유) | 찾기 19 (AUTH-09) | [흐름 3](flow-3-reset.html) |
+| 센터 없음 60, 조회 오류 61, 승인 대기 72, 거절 카드 73 | 센터 없음·신청 카드 21 (CTR-01·06·08) | [흐름 4](flow-4-center.html) |
+| 검색 62, 상세 63 | 센터 검색·상세 22 (CTR-02~04) | [흐름 4](flow-4-center.html) |
+| 제공 동의 65, 신청 처리 66, 결과 확인 67, 결과 미기록 68, 접근 거절 69, 신청 거절 70, 신청 완료 71 | 센터 추가·제공 동의 시트 23 (CTR-05·09) | [흐름 4](flow-4-center.html) |
+| 첫 승인 74, 전환 75 | 고정 상단 바·센터 선택 목록 24 (HOME-01~06), 홈 하단 네 탭 25 (HOME-07·08), 수강권 빈 화면 37 (PASS-10) | [흐름 5](flow-5-home.html) |
+| 전역 내역 76, 첫 권한 77 | 미읽음·등록 결과 26 (HOME-09·10, CTR-07), 알림 내역 27 (NTF-01·03~05), 알림 권한 첫 안내 29 (NTF-07, 센터 가입 신청 직후) | [흐름 6](flow-6-alerts.html) |
 | (대조표 밖) [02 센터 정지와 복구](../../foundation/02-requirements.md#suspended-center), [07 11.1절](../../backend/07-api-specification.md#suspended-center)·[12.2절 초안](../../backend/07-api-specification.md#draft-q62) | 공통 상태 47 (APP-05), 대기 44 (BKG-14)의 정지한 센터 | [흐름 14](flow-14-suspended.html)(2026-12-22, [15절](#flow-14)) |
 
-- 범위 행의 정상·오류·빈 상태 외에 대조표 9줄의 공통 규칙(로딩과 빈 성공 구분, 일시 장애 재시도, 429 대기, 오프라인 미전송)을 대표 상태로 넣었다(흐름 1 `login-offline`·`login-429`, 흐름 4 `offline`·`error`, 흐름 5 `pass-error`, 흐름 6 `inbox-error` 등).
+- 범위 행의 정상·오류·빈 상태 외에 대조표 11줄의 공통 규칙(로딩과 빈 성공 구분, 일시 장애 재시도, 429 대기, 오프라인 미전송)을 대표 상태로 넣었다(흐름 1 `login-offline`·`login-429`, 흐름 4 `offline`·`error`, 흐름 5 `pass-error`, 흐름 6 `inbox-error` 등).
 - 그리지 않은 것: 문서에 없는 화면은 만들지 않았다. 설정(톱니바퀴)·수업예약·공지사항·마이페이지 탭은 범위 밖이라 눌러도 바뀌지 않는다. 다른 센터 푸시 진입(HOME-10)과 등록 결과 이외 알림 종류의 이동은 범위 밖이다. 설정·공지사항·마이페이지와 공지·수강권 알림 이동은 2026-12-17 흐름 7~12로 그렸다(8절). 흐름 1~6의 이 입구는 결정 D02로 그대로 두어 바뀌지 않는다. 다만 수업예약 탭은 2026-12-22부터 흐름 13으로 간다(흐름 5의 한빛센터 세 상태는 흐름 13의 센터와 달라 잇지 않았다).
 
 ## 2. 흐름별 시안
 
 | 파일 | 내용 | 상태 | 대표 스크린샷 |
 |---|---|---|---|
-| [flow-1-start.html](flow-1-start.html) | 시작 X1(업데이트 차단·안내·버전 오류) → 세션 복원 → 로그인(입력·처리 중·통합 오류·오프라인·429) → 미완료·세션 차단·보류·종료 재개 | 17 | [라이트](screenshots/flow1-light.png) · [다크](screenshots/flow1-dark.png) |
-| [flow-2-signup.html](flow-2-signup.html) | 가입 1 약관(W 조회·동의·원문·W 오류·버전 변경) → 2 회원 정보(항목 오류·01 확인·기가입) → 3 문자(오입력·만료) → 마무리(A4 → 03) → 완료, TERMS_CHANGED·REAUTH_REQUIRED·STATE_CHANGED·기가입·유실·재개·역할 거절·보류 | 27 | [라이트](screenshots/flow2-light.png) · [다크](screenshots/flow2-dark.png) |
-| [flow-3-reset.html](flow-3-reset.html) | 찾기 번호(01·미가입·장애) → 문자 → 02 false·새 비밀번호(same_password·성공) → A4 결과 불명 후 처음부터 | 14 | [라이트](screenshots/flow3-light.png) |
-| [flow-4-center.html](flow-4-center.html) | 09 조회·오류 → 센터 없음 → 검색 05(전체·부분 일치·빈 결과·전체 빔·오류) → 상세(none·pending·rejected·active·소멸) → 동의 시트 W → 06 전송·ACCEPTED·X7·X8(PENDING·UNKNOWN·ACCESS_DENIED)·TERMS_CHANGED·STATE_CHANGED → (알림 권한 첫 안내 전이면 흐름 6 권한 안내) → 완료·갱신 실패 → 승인 대기 카드·당김·07 취소 확인창 → 거절 카드(거절 알림 읽기 전·읽은 뒤) | 34 | [라이트 1](screenshots/flow4-light-a.png) · [2](screenshots/flow4-light-b.png) · [다크](screenshots/flow4-dark.png) |
+| [flow-1-start.html](flow-1-start.html) | 시작 X1(업데이트 차단·안내·버전 오류) → 세션 복원 → 로그인(입력·처리 중·통합 오류·오프라인·429·로그인 잠금) → 미완료·세션 차단·보류·종료 재개 | 18 | [라이트](screenshots/flow1-light.png) · [다크](screenshots/flow1-dark.png) |
+| [flow-2-signup.html](flow-2-signup.html) | 가입 1 약관(W 조회·동의·원문·W 오류·버전 변경) → 2 회원 정보(항목 오류·01 확인·기가입·발송 제한) → 3 문자(오입력·만료·시도 초과·발송 제한) → 마무리(A4 → 03) → 완료, TERMS_CHANGED·REAUTH_REQUIRED·STATE_CHANGED·기가입·유실·재개·역할 거절·보류 | 30 | [라이트](screenshots/flow2-light.png) · [다크](screenshots/flow2-dark.png) |
+| [flow-3-reset.html](flow-3-reset.html) | 찾기 번호(01·미가입·장애·발송 제한) → 문자(만료·시도 초과·발송 제한) → 02 false·새 비밀번호(PASSWORD_REUSED·성공) → A4 결과 불명 후 처음부터 | 17 | [라이트](screenshots/flow3-light.png) |
+| [flow-4-center.html](flow-4-center.html) | 09 조회·오류 → 센터 없음 → 검색 05(전체·부분 일치·빈 결과·전체 빔·오류) → 상세(none·pending·rejected·active·소멸·등록을 받지 않음) → 동의 시트 W → 06 전송(결과 바로)·응답 유실 X8(확인 중·UNKNOWN·ACCESS_DENIED)·TERMS_CHANGED·STATE_CHANGED → (알림 권한 첫 안내 전이면 흐름 6 권한 안내) → 완료·갱신 실패 → 승인 대기 카드·당김·07 취소 확인창 → 거절 카드(거절 알림 읽기 전·읽은 뒤) | 35 | [라이트 1](screenshots/flow4-light-a.png) · [2](screenshots/flow4-light-b.png) · [다크](screenshots/flow4-dark.png) |
 | [flow-5-home.html](flow-5-home.html) | 첫 승인 → 첫 센터 홈(상단 바·네 탭·수강권 빈 화면·17 오류) → 센터 선택 목록(한 곳·두 곳·다른 센터 미읽음) → 전환 → 접근 상실, 흐름 6에서 승인 알림을 읽은 뒤의 홈(종 점 없음)과 선택 센터 미읽음만 남은 홈 | 12 | [라이트](screenshots/flow5-light.png) · [다크(흐름 5·6)](screenshots/flow5-6-dark.png) |
 | [flow-6-alerts.html](flow-6-alerts.html) | 센터 가입 신청 직후 알림 권한 첫 안내 → OS 요청(모의) → 흐름 4 신청 완료로 복귀, 알림 내역 28(조회·등록 승인·29 읽음·이미 해제·모두 읽음 30·빈 성공·승인 대기 중 빈 성공·오류·센터 있음·센터 있음 읽은 뒤·센터 있음 모두 읽음), 등록 거절 알림(읽지 않음·29 읽음 뒤 이동 없음·모두 읽음) | 19 | [라이트](screenshots/flow6-light.png) · [다크(흐름 5·6)](screenshots/flow5-6-dark.png) |
 | 글자 크기 120% | `1#login-fail` `2#info-errors` `4#none-pending` `6#inbox-center` | - | [라이트](screenshots/flow1-6-120.png) |
 | [parts-b.html](parts-b.html) | B 카드형 공통 부품 미리보기(회원 흐름 아님, 11절) | 24 | [라이트](screenshots/parts-light.png) · [다크](screenshots/parts-dark.png) · [결과 알림 모음](screenshots/toast.png) · [확인창 모음](screenshots/dialog.png) · [색상 × 밝기 모음](screenshots/colors.png) |
 | [tokens-b.css](tokens-b.css) · [common-b.css](common-b.css) · [common-b.js](common-b.js) | 토큰(색상 셋 × 밝기 둘)·공통 부품·공통 스크립트. 흐름 1~14와 parts-b.html에 같은 글자로 들어 있다(11절) | - | - |
-| [flow-7-settings.html](flow-7-settings.html) ~ [flow-12-my.html](flow-12-my.html) | 범위 밖이던 P0 11행의 흐름 7~12(설정·센터 관리·로그아웃·탈퇴·수강권 상세·홀딩·공지·마이페이지, 8.2절) | 168 | 8.2절 |
+| [flow-7-settings.html](flow-7-settings.html) ~ [flow-12-my.html](flow-12-my.html) | 범위 밖이던 P0 11행의 흐름 7~12(설정·센터 관리·로그아웃·탈퇴·수강권 상세·홀딩·공지·마이페이지, 8.2절) | 171 | 8.2절 |
 | [flow-13-booking.html](flow-13-booking.html) | 수업예약 탭(13·15, 주·월 달력, 하루 수업 목록) → 수업 상세(14, 권 선택·불가 까닭) → 예약 확인창·22 처리와 결과(완료·만석·마감·시간 중복·권 불가·이미 예약) → 결과 확인 X8 → 대기 신청 24·대기 취소 25·자동 승격 → 예약 취소 23(마감·한도·재예약 불가) → 읽기 전용 상세 | 116 | [목록](screenshots/flow13-list-light.png) · [예약](screenshots/flow13-book-light.png) · [대기](screenshots/flow13-wait-light.png) · [다크](screenshots/flow13-dark.png) · [120%](screenshots/flow13-120.png) |
 | [flow-14-suspended.html](flow-14-suspended.html) | 정지한 센터(07 12.2절 초안과 사용자 결정 기준. 회원에게 정지 사실을 알리지 않고 할 수 없는 일만 안내): 허용 동작이 바뀜 → 탭별 모습(홀딩 막힘, 수업예약·공지사항 닫힘, 마이페이지 그대로) → 본인 예약 취소 23·대기 취소 25 → 센터 전환 → 검색·상세(새 등록을 받지 않음) → 센터 관리·연결 끊기 11·12·신청 취소 07·거절 카드 지우기 08 → 정보를 모름·오프라인 → 복구된 뒤. **작성 완료, 독립 검증 전** | 78 | [라이트](screenshots/flow14-light.png) · [다크](screenshots/flow14-dark.png) · [센터 화면](screenshots/flow14-centers-light.png) · [취소(핑크 다크)](screenshots/flow14-cancel-dark.png) · [120%](screenshots/flow14-120.png) |
 | [p0-rest-api-check.md](p0-rest-api-check.md) | 흐름 7~12 화면의 07 요청·응답·오류 코드와 상태 대응(19행) | - | - |
-| [states.md](states.md) | 485개 상태 전체(흐름 1~6 123개, 7~12 168개, 13 116개, 14 78개)의 호출·사례·문서 근거(흐름 정의에서 생성) | - | - |
-| [temp-phrases.md](temp-phrases.md) | 확정 전 임시 문구(흐름 7·10·12·13·14)와 확정된 핵심 문구(흐름 1~6 시안에 보이는 글 31개, 흐름 7~12의 K14~K25)와 쓰인 상태. 확정 전 목록은 main `8eda1db`의 같은 파일 | - | - |
+| [states.md](states.md) | 496개 상태 전체(흐름 1~6 131개, 7~12 171개, 13 116개, 14 78개)의 호출·사례·문서 근거(흐름 정의에서 생성) | - | - |
+| [temp-phrases.md](temp-phrases.md) | 확정 전 임시 문구(흐름 1·2·3·7·9·10·12·13·14)와 확정된 핵심 문구(흐름 1~6 시안에 보이는 글 31개, 흐름 7~12의 K14~K25)와 쓰인 상태. 확정 전 목록은 main `8eda1db`의 같은 파일 | - | - |
 
 공통 규칙은 대표 화면 D와 같다(이전 디자인 기준. B 카드형은 9~11절). 390×844 틀, 시스템 설정 따름·라이트·다크, 큰 글자 200%(루트 글자 32px, 탭 라벨 16px 상한, 아이콘 24px 고정, 화면 하단 버튼은 본문 뒤에서 함께 스크롤하고 시트 하단 버튼은 고정: design-system.md 5절, 결정 #11), 화면·시트·확인창 낭독은 제목 먼저, 조작 영역 44pt 이상, 상태는 기호·글·모양으로 읽힌다(⚠ 경고, ⓘ 안내, ✓ 완료, ✕ 미충족·거절됨, 점과 "읽지 않음", 처리 중 회전 표시와 글). 색은 디자인 시스템 역할 이름(`--accent`, `--warn` 등)으로만 쓰고, 그 값은 `tokens.css`(커밋 `a5a50b5`)가 이전 디자인 기준의 design-system.md(커밋 `a5a50b5`) 2·5·6절과 같음을 자동 대조로 확인했다(아래 4절).
 
 ## 3. 대조표 사례 대조
 
-대조표 38행마다 화면 상태와 응답·오류 코드를 맞춰 본 결과다. "사례"는 대조표 122줄이 실측 인계 대상으로 꼽은 [07 검증표](../../backend/07-api-specification.md#test) T01~04·18·19·28·30과 관련 사례(T24·T25)다. 판정은 문서끼리 대조한 결과이며 실측이 아니다. 모든 행의 실측 열은 여전히 ‘전’이다.
+대조표 38행마다 화면 상태와 응답·오류 코드를 맞춰 본 결과다. "사례"는 대조표 127줄이 실측 인계 대상으로 꼽은 [07 검증표](../../backend/07-api-specification.md#test) T01~04·18·19·28·30과 관련 사례(T24·T25)다. 판정은 문서끼리 대조한 결과이며 실측이 아니다. 모든 행의 실측 열은 여전히 ‘전’이다.
 
 | 대조표 행(줄) | 응답·오류 코드 | 시안 상태(`흐름#상태`) | 표시·다음 화면과 금지 행동 반영 | 사례 | 판정 |
 |---|---|---|---|---|---|
-| 시작 17 | X1(ios) 최소 10·최신 12 | `1#boot` `1#update-block` `1#update-suggest` `1#restore` | 빌드 9 차단(스토어·다시 확인만, 닫기 없음), 10~11 안내 후 계속 → A5 | 07에 X1 사례 없음 | 일치 |
-| 버전 오류 18 | X1 행 없음·단절 | `1#version-error` | 일시 오류·다시 시도만, A5 진행 없음 | T30 | 일치 |
-| 로그인 입구 19 | A5 → login=null | `1#login` `1#login-filled` | 번호·암호, 로그인, 비밀번호 찾기, "계정이 없으신가요?" 회원가입 | T01·T28 | 일치 |
-| 로그인 20 | A3 → Login, 02 true / A3 실패 | `1#login-busy` `1#login-fail` | 처리 중 재탭 막음, 실패는 번호·암호 구별 없는 통합 오류, 02 true → 흐름 4 | T28 | 일치 |
-| 미완료 21 | 02 false / SIGNUP_INCOMPLETE | `1#incomplete` `1#incomplete-ready` | "가입을 마치지 않았어요", 이번 세션 종료 확인 뒤에만 가입 처음 | T01·T28 | 일치 |
-| 세션 차단 22 | SESSION_INVALID | `1#session-invalid` `1#session-gone` `1#session-hold` | 내용 가림·확인 중, 소멸 확정만 로그인, 불명은 접근 보류·확인 재개 | T28 | 일치 |
-| 교체·종료 23 | E4 absent=false | `1#ending-resume` | 종료 재개 중 다음 인증 없음, 부재 확인 뒤 로그인 | T28 | 일치 |
-| 가입 약관 33 | W(service)·W(privacy) → T1·T2 | `2#terms-loading` `2#terms` `2#terms-all` `2#terms-doc` `2#terms-error` `2#terms-mismatch` | 각 원문·필수 전체 선택, 둘 다 동의해야 다음, W 오류는 동의 막고 다시 불러오기, 버전 변경은 해당 동의 해제, 원문은 앱 안 웹페이지 | T01 | 일치(원문 표시 방식은 5절 #5 결정 반영, 원문 문구는 미정) |
-| 가입 입력 34 | 01 → false / true | `2#info` `2#info-filled` `2#info-errors` `2#info-checking` `2#info-registered` | 항목별 조건 ✓·✕, 만 14세 미만·미입력 발송 전 차단, 01 true는 "이미 가입된 번호예요"와 로그인 | T01 | 일치 |
-| 문자 35 | A1 OK, A2 → Login / 오류 | `2#otp` `2#otp-wrong` `2#otp-expired` `2#otp-verifying` `2#hold` `3#otp` `3#otp-expired` `3#otp-verifying` | 6자리, 다시 받기까지 남은 초(60초 안 비활성), 유효 시간 180초는 화면에 보이지 않음, 오입력 다시 입력, 만료는 오류 안내 후 다시 받기, S 발급 불명 보류 | T01 | 일치(5절 #6 결정 반영) |
-| 가입 확인 36 | 02 false, A4 OK | `2#finishing` | 마무리 중(닫기 없음), 02 실패를 false로 보지 않음 | T01 | 일치 |
-| 가입 완료 37 | 03 → N / TERMS_CHANGED / REAUTH_REQUIRED | `2#done` `2#terms-changed` `2#reauth` | 완료 후 09(흐름 4), 약관 재동의, 문자 인증부터(otp 10분, auth-constraint-design.md 결정 4) | T01 | 일치 |
-| 번호 선점 38 | 03 → STATE_CHANGED | `2#state-changed` | 같은 S로 02 재확인 → true 기가입·false 재개·불명 보류 | T01 | 일치 |
-| 기가입 39 | 02 true(03 미시도) | `2#already-member` `2#already-member-ready` | 종료 확인 뒤에만 로그인, A4·03·09 없음 | T01 | 일치 |
-| 가입 유실 40 | A5→02 true | `2#lost` | 결과 확인 중 → 03 반복 없이 완료·09 | T01 | 일치 |
-| 가입 재개 41 | A5→02 false | `2#restart` `2#restart-ready` | 임시 입력 폐기·종료 확인 → 약관부터 | T01 | 일치 |
-| 역할 거절 42 | 02 → ACCESS_DENIED | `2#admin-denied` | 가입 차단, 종료 확인 뒤 로그인 | T01 | 일치 |
-| 찾기 번호 43 | 01 true → A1(false) / 01 false·미가입 확정 / 장애 | `3#phone` `3#phone-checking` `3#not-member` `3#phone-error` | "가입된 계정이 없어요" → 회원가입, 장애는 미가입으로 보지 않고 다시 시도 | T01 | 일치 |
-| 찾기 인증 44 | 02 false | `3#verify-incomplete` | 종료 확인 뒤 회원가입, A4·09 없음 | T01 | 일치 |
-| 새 암호 45 | 02 true, A4 → same_password / OK | `3#new-password` `3#pw-busy` `3#same-password` `3#reset-done` | "예전과 다른 비밀번호를 입력해 주세요", 성공 후 로그인 유지·09 | T01·T28 | 일치 |
-| 찾기 유실 46 | A5→02 true(A4 결과 불명) | `3#lost` `3#lost-ready` | 종료 확인 뒤 찾기 처음, A4 반복·09·32 없음 | T01 | 일치 |
-| 센터 없음 56 | 09 → active=[]·requests=[] | `4#loading` `4#none` `4#offline` | 탭 없이 종·설정, 문구와 센터 검색 | T28 | 일치 |
-| 조회 오류 57 | 09·05 시간 초과 | `4#error` `4#search-error` `5#pass-error` `6#inbox-error` `6#inbox-error-none` | 빈 성공으로 바꾸지 않고 다시 시도 | T30 | 일치 |
-| 검색 58 | 05(null) 전체 / 05(가상) 부분 일치 / [] | `4#search-loading` `4#search` `4#search-query` `4#search-empty` `4#search-all-empty` | 이름순, 빈 결과는 검색어 지우기, 전체 빔은 나중에 갱신, 검색 닫기는 원 입구 | T02 | 일치 |
-| 상세 59 | 05 항목 none / rejected / pending / active, 대상 소멸 | `4#detail` `4#detail-rejected` `4#detail-pending` `4#detail-active` `4#detail-gone` | 센터 등록 / 다시 신청 / 승인 대기 중(비활성) / 중복 신청 금지 / 검색으로 | T02·T25 | 일치 |
-| 제공 동의 60 | W(center_share) → T3 | `4#consent` `4#consent-checked` `4#consent-error` | 이름·휴대폰 번호·생년월일·성별 제공 안내, 매회 동의해야 신청 활성, W 오류는 다시 불러오기, 동의하고 신청은 별도 확인창 없이 06 | T24 | 일치(5절 #9) |
-| 신청 처리 61 | 06 → ACCEPTED(Q) | `4#submitting` `4#processing` | 전송 중 시트 닫기 없음·재탭 막음, 처리 중 표시 후 X7 | T19 | 일치 |
-| 결과 확인 62 | X7·X8 → PENDING | `4#checking` `4#checking-busy` | "신청 결과 확인 중"과 결과 확인만, 조회 겹침 막음 | T19 | 일치 |
-| 결과 미기록 63 | X8 → UNKNOWN | `4#unknown` | 보류, 새 신청 버튼 없음, 허용 시에만 같은 R2 복구 | T19 | 일치 |
-| 접근 거절 64 | X8 → ACCESS_DENIED | `4#access-denied` | 확인 중단 → 09 다시 확인 | T19·T28 | 일치 |
-| 신청 거절 65 | TERMS_CHANGED / STATE_CHANGED | `4#terms-changed` `4#state-changed` | 동의 해제 후 현행본 재동의 / 09·05 갱신해 최신 상태 | T24·T25 | 일치(REQUEST_CONFLICT 원 요청 대조는 화면 없음, 상태 설명에만) |
-| 신청 완료 66 | X7·X8 → DONE(result=J) | `4#done` `4#done-refresh-fail` | 검색 목록 복귀와 "신청 완료", 갱신 실패는 "신청 완료 · 상태 다시 확인"과 조회만 | T19 | 일치 |
-| 승인 대기 67 | 09.requests → pending, 07 | `4#none-pending` `4#pull-refresh` `4#cancel-dialog` `4#cancel-busy` `4#detail-pending` | 승인 대기 카드·검색 유지, 당김 갱신 표시, 취소 확인창(돌아가기 초점·위험 버튼) | T02·T24 | 일치 |
-| 거절 카드 68 | 09.requests → rejected, 08 | `4#none-rejected` `4#none-rejected-read` | 거절됨 카드, 지우기(확인창 없이 바로)·다시 신청, 종의 점(전역 미읽음). 종은 거절 알림이 읽지 않음인 흐름 6 `inbox-rejected`로 가고, 알림을 읽은 뒤의 카드(`none-rejected-read`)는 점 없이 `inbox-rejected-read`로 간다. 거절 알림 가상 정보·문구는 [copy.md 4절](../copy.md#4-거절-알림-가상-정보흐름-시안용)(대조표에는 없음) | T25 | 일치(5절 #3·#9 결정 반영, 문구 확정 1차에서 거절 알림 추가) |
-| 첫 승인 69 | 09 → active=[C] / 17 → passes=[] | `5#first-home-loading` `5#first-home` `5#menu-one` | 첫 센터 선택·고정 상단 바·네 탭·수강권 첫 탭, "보유한 수강권이 없어요. 센터에 문의해 주세요", 종의 점(승인 알림을 읽기 전이라 선택 센터 has_unread=false·global_unread=true) | T04·T28 | 일치(5절 #3 결정 반영) |
-| 전환 70 | 09 두 곳, 17 두 배열 빈 값 | `5#home-two` `5#menu` `5#switching` `5#switched` `5#access-lost` | 추가 승인은 선택 유지, 이름 즉시 변경·이전 내용 비움, 접근 상실은 가리고 09로, 전환한 한빛센터는 미읽음이 있어 종의 점(has_unread=true·global_unread=true) | T28 | 일치(5절 #3 결정 반영) |
-| 전역 내역 71 | 28(null·C) → registration, 29 | `6#inbox-loading` `6#inbox-loading-pending` `6#inbox` `6#inbox-read-busy` `6#inbox-not-active` `6#inbox-all-read` `6#inbox-empty` `6#inbox-empty-pending` `6#inbox-error` `6#inbox-error-none` `6#inbox-center` `6#inbox-center-read` `6#inbox-center-all-read` `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` `5#read-home-loading` `5#read-home` `5#read-home-center-unread` | 제목·본문·시각·읽음 여부, 누르면 29 뒤 09로 active일 때만 홈, 해제된 승인은 내역 유지. 유일한 미읽음을 29·30으로 읽은 뒤의 홈은 종의 점 없음(has_unread=false·global_unread=false), 선택 센터 미읽음만 남으면 점(has_unread=true·global_unread=false). 등록 거절 알림은 29로 읽기만 하고 이동하지 않으며(02 3.4) 닫으면 거절 카드로 | T18 | 일치(5절 #3 결정 반영) |
-| 첫 권한 72 | OS 거절·허용 | `4#processing` `4#checking` `6#perm-intro` `6#perm-os` | 센터 가입 신청 직후(신청 DONE 뒤 첫 안내 전일 때) “승인되면 알려 드릴까요?”로 이유 먼저, 거절·허용 모두 신청 완료 검색 목록으로, 32는 조건 충족 뒤에만(화면 밖) | T18 | 일치(5절 #4 결정 반영) |
+| 시작 19 | X1(ios) 최소 10·최신 12 | `1#boot` `1#update-block` `1#update-suggest` `1#restore` | 빌드 9 차단(스토어·다시 확인만, 닫기 없음), 10~11 안내 후 계속 → A5 | 07에 X1 사례 없음 | 일치 |
+| 버전 오류 20 | X1 행 없음·단절 | `1#version-error` | 일시 오류·다시 시도만, A5 진행 없음 | T30 | 일치 |
+| 로그인 입구 21 | A5 → login=null | `1#login` `1#login-filled` | 번호·암호, 로그인, 비밀번호 찾기, "계정이 없으신가요?" 회원가입 | T01·T28 | 일치 |
+| 로그인 22 | A3 → Login, 02 true / A3 실패 / LOGIN_LOCKED | `1#login-busy` `1#login-fail` `1#login-locked` | 처리 중 재탭 막음, 실패는 번호·암호 구별 없는 통합 오류, 잠금은 남은 시간과 비밀번호 찾기, 02 true → 흐름 4 | T28 | 일치 |
+| 미완료 23 | 02 false / SIGNUP_INCOMPLETE | `1#incomplete` `1#incomplete-ready` | "가입을 마치지 않았어요", 이번 세션 종료 확인 뒤에만 가입 처음 | T01·T28 | 일치 |
+| 세션 차단 24 | SESSION_INVALID | `1#session-invalid` `1#session-gone` `1#session-hold` | 내용 가림·확인 중, A5 갱신도 세션 무효일 때만 로그인, 불명은 접근 보류·확인 재개 | T28 | 일치 |
+| 교체·종료 25 | E1 재전송 → OK / SESSION_INVALID | `1#ending-resume` | 종료 재개 중 다음 인증 없음, E1 완료 뒤 로그인 | T28 | 일치 |
+| 가입 약관 35 | W(service)·W(privacy) → T1·T2 | `2#terms-loading` `2#terms` `2#terms-all` `2#terms-doc` `2#terms-error` `2#terms-mismatch` | 각 원문·필수 전체 선택, 둘 다 동의해야 다음, W 오류는 동의 막고 다시 불러오기, 버전 변경은 해당 동의 해제, 원문은 앱 안 웹페이지 | T01 | 일치(원문 표시 방식은 5절 #5 결정 반영, 원문 문구는 미정) |
+| 가입 입력 36 | 01 → false / true | `2#info` `2#info-filled` `2#info-errors` `2#info-checking` `2#info-registered` `2#info-limited` | 항목별 조건 ✓·✕, 만 14세 미만·미입력 발송 전 차단, 01 true는 "이미 가입된 번호예요"와 로그인 | T01 | 일치 |
+| 문자 37 | A1 OK, A2 → Login / 오류 | `2#otp` `2#otp-wrong` `2#otp-expired` `2#otp-exceeded` `2#otp-limited` `2#otp-verifying` `2#hold` `3#otp` `3#otp-expired` `3#otp-exceeded` `3#otp-limited` `3#otp-verifying` | 6자리, 다시 받기까지 남은 초(60초 안 비활성), 유효 시간 180초는 화면에 보이지 않음, 오입력 다시 입력, 만료는 오류 안내 후 다시 받기, S 발급 불명 보류 | T01 | 일치(5절 #6 결정 반영) |
+| 가입 확인 38 | 02 false, A4 OK | `2#finishing` | 마무리 중(닫기 없음), 02 실패를 false로 보지 않음 | T01 | 일치 |
+| 가입 완료 39 | 03 → N / TERMS_CHANGED / REAUTH_REQUIRED | `2#done` `2#terms-changed` `2#reauth` | 완료 후 09(흐름 4), 약관 재동의, 문자 인증부터(otp 10분, auth-constraint-design.md 결정 4) | T01 | 일치 |
+| 번호 선점 40 | 03 → STATE_CHANGED | `2#state-changed` | 같은 S로 02 재확인 → true 기가입·false 재개·불명 보류 | T01 | 일치 |
+| 기가입 41 | 02 true(03 미시도) | `2#already-member` `2#already-member-ready` | 종료 확인 뒤에만 로그인, A4·03·09 없음 | T01 | 일치 |
+| 가입 유실 42 | A5→02 true | `2#lost` | 결과 확인 중 → 03 반복 없이 완료·09 | T01 | 일치 |
+| 가입 재개 43 | A5→02 false | `2#restart` `2#restart-ready` | 임시 입력 폐기·종료 확인 → 약관부터 | T01 | 일치 |
+| 역할 거절 44 | 02 → ACCESS_DENIED | `2#admin-denied` | 가입 차단, 종료 확인 뒤 로그인 | T01 | 일치 |
+| 찾기 번호 45 | 01 true → A1(reset) / 01 false·미가입 확정 / 장애 | `3#phone` `3#phone-checking` `3#not-member` `3#phone-error` `3#phone-limited` | "가입된 계정이 없어요" → 회원가입, 장애는 미가입으로 보지 않고 다시 시도 | T01 | 일치 |
+| 찾기 인증 46 | 02 false | `3#verify-incomplete` | 종료 확인 뒤 회원가입, A4·09 없음 | T01 | 일치 |
+| 새 암호 47 | 02 true, A4 → PASSWORD_REUSED / OK | `3#new-password` `3#pw-busy` `3#same-password` `3#reset-done` | "예전과 다른 비밀번호를 입력해 주세요", 성공 후 로그인 유지·09 | T01·T28 | 일치 |
+| 찾기 유실 48 | A5→02 true(A4 결과 불명) | `3#lost` `3#lost-ready` | 종료 확인 뒤 찾기 처음, A4 반복·09·32 없음 | T01 | 일치 |
+| 센터 없음 60 | 09 → active=[]·requests=[] | `4#loading` `4#none` `4#offline` | 탭 없이 종·설정, 문구와 센터 검색 | T28 | 일치 |
+| 조회 오류 61 | 09·05 시간 초과 | `4#error` `4#search-error` `5#pass-error` `6#inbox-error` `6#inbox-error-none` | 빈 성공으로 바꾸지 않고 다시 시도 | T30 | 일치 |
+| 검색 62 | 05(null) 전체 / 05(가상) 부분 일치 / [] | `4#search-loading` `4#search` `4#search-query` `4#search-empty` `4#search-all-empty` | 이름순, 빈 결과는 검색어 지우기, 전체 빔은 나중에 갱신, 검색 닫기는 원 입구 | T02 | 일치 |
+| 상세 63 | 05 항목 none / rejected / pending / active, canRequestJoin=false, 대상 소멸 | `4#detail` `4#detail-rejected` `4#detail-pending` `4#detail-active` `4#detail-gone` `4#detail-closed` `4#detail-rejected-closed` | 센터 등록 / 다시 신청 / 승인 대기 중(비활성) / 중복 신청 금지 / 검색으로 / 등록을 받지 않으면 센터 등록 비활성과 "지금은 새 등록을 받지 않아요" | T02·T25 | 일치 |
+| 제공 동의 65 | W(center_share) → T3 | `4#consent` `4#consent-checked` `4#consent-error` | 이름·휴대폰 번호·생년월일·성별 제공 안내, 매회 동의해야 신청 활성, W 오류는 다시 불러오기, 동의하고 신청은 별도 확인창 없이 06 | T24 | 일치(5절 #9) |
+| 신청 처리 66 | 06 → J | `4#submitting` | 전송 중 시트 닫기 없음·재탭 막음, 성공하면 바로 완료 | T19 | 일치 |
+| 결과 확인 67 | 06 응답 유실 → X8 | `4#checking` `4#checking-busy` | "신청 결과 확인 중"과 결과 확인만, 조회 겹침 막음 | T19 | 일치 |
+| 결과 미기록 68 | X8 → UNKNOWN | `4#unknown` | 보류, 새 신청 버튼 없음, 허용 시에만 같은 R2 복구 | T19 | 일치 |
+| 접근 거절 69 | X8 → ACCESS_DENIED | `4#access-denied` | 확인 중단 → 09 다시 확인 | T19·T28 | 일치 |
+| 신청 거절 70 | TERMS_CHANGED / STATE_CHANGED | `4#terms-changed` `4#state-changed` | 동의 해제 후 현행본 재동의 / 09·05 갱신해 최신 상태 | T24·T25 | 일치(REQUEST_CONFLICT 원 요청 대조는 화면 없음, 상태 설명에만) |
+| 신청 완료 71 | 06 → J 또는 X8 → DONE(result=J) | `4#done` `4#done-refresh-fail` | 검색 목록 복귀와 "신청 완료", 갱신 실패는 "신청 완료 · 상태 다시 확인"과 조회만 | T19 | 일치 |
+| 승인 대기 72 | 09.requests → pending, 07 | `4#none-pending` `4#pull-refresh` `4#cancel-dialog` `4#cancel-busy` `4#detail-pending` | 승인 대기 카드·검색 유지, 당김 갱신 표시, 취소 확인창(돌아가기 초점·위험 버튼) | T02·T24 | 일치 |
+| 거절 카드 73 | 09.requests → rejected, 08 | `4#none-rejected` `4#none-rejected-read` | 거절됨 카드, 지우기(확인창 없이 바로)·다시 신청, 종의 점(전역 미읽음). 종은 거절 알림이 읽지 않음인 흐름 6 `inbox-rejected`로 가고, 알림을 읽은 뒤의 카드(`none-rejected-read`)는 점 없이 `inbox-rejected-read`로 간다. 거절 알림 가상 정보·문구는 [copy.md 4절](../copy.md#4-거절-알림-가상-정보흐름-시안용)(대조표에는 없음) | T25 | 일치(5절 #3·#9 결정 반영, 문구 확정 1차에서 거절 알림 추가) |
+| 첫 승인 74 | 09 → active=[C] / 17 → passes=[] | `5#first-home-loading` `5#first-home` `5#menu-one` | 첫 센터 선택·고정 상단 바·네 탭·수강권 첫 탭, "보유한 수강권이 없어요. 센터에 문의해 주세요", 종의 점(승인 알림을 읽기 전이라 선택 센터 has_unread=false·global_unread=true) | T04·T28 | 일치(5절 #3 결정 반영) |
+| 전환 75 | 09 두 곳, 17 두 배열 빈 값 | `5#home-two` `5#menu` `5#switching` `5#switched` `5#access-lost` | 추가 승인은 선택 유지, 이름 즉시 변경·이전 내용 비움, 접근 상실은 가리고 09로, 전환한 한빛센터는 미읽음이 있어 종의 점(has_unread=true·global_unread=true) | T28 | 일치(5절 #3 결정 반영) |
+| 전역 내역 76 | 28(null·C) → registration, 29 | `6#inbox-loading` `6#inbox-loading-pending` `6#inbox` `6#inbox-read-busy` `6#inbox-not-active` `6#inbox-all-read` `6#inbox-empty` `6#inbox-empty-pending` `6#inbox-error` `6#inbox-error-none` `6#inbox-center` `6#inbox-center-read` `6#inbox-center-all-read` `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` `5#read-home-loading` `5#read-home` `5#read-home-center-unread` | 제목·본문·시각·읽음 여부, 누르면 29 뒤 09로 active일 때만 홈, 해제된 승인은 내역 유지. 유일한 미읽음을 29·30으로 읽은 뒤의 홈은 종의 점 없음(has_unread=false·global_unread=false), 선택 센터 미읽음만 남으면 점(has_unread=true·global_unread=false). 등록 거절 알림은 29로 읽기만 하고 이동하지 않으며(02 3.4) 닫으면 거절 카드로 | T18 | 일치(5절 #3 결정 반영) |
+| 첫 권한 77 | OS 거절·허용 | `4#submitting` `4#checking` `6#perm-intro` `6#perm-os` | 센터 가입 신청 직후(신청 DONE 뒤 첫 안내 전일 때) “승인되면 알려 드릴까요?”로 이유 먼저, 거절·허용 모두 신청 완료 검색 목록으로, 32는 조건 충족 뒤에만(화면 밖) | T18 | 일치(5절 #4 결정 반영) |
 
-38행 모두 시안 상태가 있다. 123개 상태 각각의 근거는 [states.md](states.md)에 있다. T03(번호 동기화)은 이번 범위 화면과 관련이 없다.
+38행 모두 시안 상태가 있다. 131개 상태 각각의 근거는 [states.md](states.md)에 있다. T03(번호 동기화)은 이번 범위 화면과 관련이 없다.
 
 ## 4. 자체 점검 결과
 
@@ -166,13 +166,13 @@
 |---|---|---|---|
 | 1 | 지시의 줄 번호(09-member-design.md 83·88·101줄 → 32줄 파일) | **확정**: 현재 해석 유지. 내용으로 14줄(첫 공동 결과물), 19줄(10단계 착수), 32줄(완료 근거)에 대응 | 바꿈 없음(1·7절) |
 | 2 | 범위 정의 차이(09 14줄 "승인 상태까지" ↔ 대조표) | **확정**: 현재 해석 유지. 범위는 대조표 38행 | 바꿈 없음(1절). 09 문서 글은 고치지 않음 |
-| 3 | 미읽음 표시 조합 | 종 아이콘 점은 선택 센터 미읽음(`has_unread`)과 센터 무관 전역 미읽음(`global_unread`) 중 하나라도 있으면 표시 | [screen-flows.md](../screen-flows.md) 196줄, [startup-api-matrix.md](../startup-api-matrix.md) 76줄. 흐름 5는 상태마다 has_unread·global_unread로 점을 계산한다. 센터 있음 네 조합: has T·global T `switching`·`switched`(한빛센터 미읽음, 승인 알림 읽기 전), has T·global F `read-home-center-unread`, has F·global T `first-home-loading`·`first-home`·`pass-error`·`menu-one`·`home-two`·`menu`·`access-lost`(흐름 4 승인으로 진입, 승인 알림 읽기 전), has F·global F `read-home-loading`·`read-home`(흐름 6 `inbox-read-busy`에서 유일한 미읽음을 29로 읽고 진입, 흐름 6 `inbox-center-read`·`inbox-center-all-read`를 닫을 때도). 센터 없음은 흐름 4 `none-rejected`에 점, `none`·`none-pending`(둘 다 false)은 점 없음. 센터 없음 종 이동은 점과 맞춘다: 점 없는 `loading`·`error`·`none` → 흐름 6 `inbox-empty`, 승인 대기 카드 `none-pending`·`pull-refresh`·`cancel-dialog`·`cancel-busy` → `inbox-empty-pending`(닫으면 `none-pending`), `offline` → `inbox-error`, 점 있는 `none-rejected`는 거절 알림이 읽지 않음인 흐름 6 `inbox-rejected`(닫으면 `none-rejected`), 그 알림을 읽은 뒤의 거절 카드 `none-rejected-read`(점 없음)는 `inbox-rejected-read`로 간다(문구 확정 1차에서 추가, 거절 알림 가상 정보·문구는 [copy.md 4절](../copy.md#4-거절-알림-가상-정보흐름-시안용)). 흐름 6 닫기는 그 내역의 미읽음 맥락(센터 있음·없음, global_unread, 승인 대기 카드)과 맞춘다: 센터 없음 내역은 연 곳별로 조회 중·오류를 나눠 신청 없음 맥락(`inbox-empty`·`inbox-loading`·`inbox-error-none`·`inbox-not-active`) → `none`, 승인 대기 맥락(`inbox-empty-pending`·`inbox-loading-pending`) → `none-pending`, 연결 실패 `inbox-error` → `offline`, 거절 맥락 `inbox-rejected` → `none-rejected`, 읽은 뒤 `inbox-rejected-read`·`inbox-rejected-all-read` → `none-rejected-read`로 닫는다. 등록 거절 알림은 누르면 29로 읽기만 하고 이동하지 않는다(02 3.4). 센터 없음 내역에 등록 승인이 보이면 승인이 반영된 것이라 닫으면 첫 승인 홈으로 간다: 읽지 않음 `inbox` → 흐름 5 `first-home-loading`(점 있음), 모두 읽음 뒤 `inbox-all-read` → `read-home-loading`(점 없음). 흐름 5에서 한빛센터를 선택한 `switching`·`switched`·`access-lost`의 종은 흐름 6에 한빛센터 내역이 없어 가상센터 내역으로 선택 센터가 바뀌지 않도록 범위 밖(누르면 바뀌지 않음)으로 두었다(6절 한계) |
-| 4 | 알림 권한 첫 안내 시점 | 센터 가입 신청 직후(“승인되면 알려 드릴까요?” 맥락). 앱 첫 실행·로그인 직후에는 묻지 않음 | screen-flows.md 29·92·196줄, 대조표 72줄. 흐름 4 `processing`·`checking`의 DONE(첫 안내 전) → 흐름 6 `perm-intro` → `perm-os` → 흐름 4 `done`. 흐름 6의 로그인 연결을 없앴다. 시안은 "직후"를 06 결과 DONE(신청 완료) 직후, 검색 목록으로 돌아가기 전으로 그렸다. 충돌하던 [02-requirements.md](../../foundation/02-requirements.md) 248줄 NTF-07과 [09-member-design.md](../../plan/stages/09-member-design.md) 11줄의 첫 실행 권한 문장도 결정에 맞췄다(2026-12-17 결정 표기) |
-| 5 | 약관 원문 표시 방식 | 앱 안에서 약관 웹페이지(W HTML)를 연다. TERMS_CHANGED 재조회 횟수·간격 제한 값은 약관 문구 작업 때 정함(미정 유지) | screen-flows.md 94·154줄, 대조표 33줄, 흐름 2 `terms-doc`의 자리 글. 반복 실패 화면은 제한 값이 미정이라 여전히 그리지 않음 |
-| 6 | 인증번호 유효 시간과 재요청 간격 | 유효 3분(180초), 재요청 60초로 분리. 화면에는 "다시 받기까지 n초"만 표시하고 유효 시간 카운트다운은 표시하지 않음. 만료는 오류 안내 | screen-flows.md 95줄, 대조표 35줄, [01-tech-stack.md](../../foundation/01-tech-stack.md) 9장 표·10장 결정 표, [08-backend.md](../../plan/stages/08-backend.md) "8-9 이후 확인 항목"(로컬 config.jsonc·클라우드 180초 적용과 확인, 로컬 CLI 3.6.0 6000초 상수 문제). 흐름 2·3 문자 화면에서 유효시간 표시를 없앴다. 충돌하던 [02-requirements.md](../../foundation/02-requirements.md) 148줄 회원가입 3단계의 "남은 시간" 표시도 결정에 맞췄다(2026-12-17 결정 표기). 01 10장의 옛 "문자 인증번호 유효 시간" 미정 행은 결정 행과 겹쳐 지웠다. config.jsonc와 클라우드 설정은 바꾸지 않았다 |
+| 3 | 미읽음 표시 조합 | 종 아이콘 점은 선택 센터 미읽음(`has_unread`)과 센터 무관 전역 미읽음(`global_unread`) 중 하나라도 있으면 표시 | [screen-flows.md](../screen-flows.md) 196줄, [startup-api-matrix.md](../startup-api-matrix.md) 81줄. 흐름 5는 상태마다 has_unread·global_unread로 점을 계산한다. 센터 있음 네 조합: has T·global T `switching`·`switched`(한빛센터 미읽음, 승인 알림 읽기 전), has T·global F `read-home-center-unread`, has F·global T `first-home-loading`·`first-home`·`pass-error`·`menu-one`·`home-two`·`menu`·`access-lost`(흐름 4 승인으로 진입, 승인 알림 읽기 전), has F·global F `read-home-loading`·`read-home`(흐름 6 `inbox-read-busy`에서 유일한 미읽음을 29로 읽고 진입, 흐름 6 `inbox-center-read`·`inbox-center-all-read`를 닫을 때도). 센터 없음은 흐름 4 `none-rejected`에 점, `none`·`none-pending`(둘 다 false)은 점 없음. 센터 없음 종 이동은 점과 맞춘다: 점 없는 `loading`·`error`·`none` → 흐름 6 `inbox-empty`, 승인 대기 카드 `none-pending`·`pull-refresh`·`cancel-dialog`·`cancel-busy` → `inbox-empty-pending`(닫으면 `none-pending`), `offline` → `inbox-error`, 점 있는 `none-rejected`는 거절 알림이 읽지 않음인 흐름 6 `inbox-rejected`(닫으면 `none-rejected`), 그 알림을 읽은 뒤의 거절 카드 `none-rejected-read`(점 없음)는 `inbox-rejected-read`로 간다(문구 확정 1차에서 추가, 거절 알림 가상 정보·문구는 [copy.md 4절](../copy.md#4-거절-알림-가상-정보흐름-시안용)). 흐름 6 닫기는 그 내역의 미읽음 맥락(센터 있음·없음, global_unread, 승인 대기 카드)과 맞춘다: 센터 없음 내역은 연 곳별로 조회 중·오류를 나눠 신청 없음 맥락(`inbox-empty`·`inbox-loading`·`inbox-error-none`·`inbox-not-active`) → `none`, 승인 대기 맥락(`inbox-empty-pending`·`inbox-loading-pending`) → `none-pending`, 연결 실패 `inbox-error` → `offline`, 거절 맥락 `inbox-rejected` → `none-rejected`, 읽은 뒤 `inbox-rejected-read`·`inbox-rejected-all-read` → `none-rejected-read`로 닫는다. 등록 거절 알림은 누르면 29로 읽기만 하고 이동하지 않는다(02 3.4). 센터 없음 내역에 등록 승인이 보이면 승인이 반영된 것이라 닫으면 첫 승인 홈으로 간다: 읽지 않음 `inbox` → 흐름 5 `first-home-loading`(점 있음), 모두 읽음 뒤 `inbox-all-read` → `read-home-loading`(점 없음). 흐름 5에서 한빛센터를 선택한 `switching`·`switched`·`access-lost`의 종은 흐름 6에 한빛센터 내역이 없어 가상센터 내역으로 선택 센터가 바뀌지 않도록 범위 밖(누르면 바뀌지 않음)으로 두었다(6절 한계) |
+| 4 | 알림 권한 첫 안내 시점 | 센터 가입 신청 직후(“승인되면 알려 드릴까요?” 맥락). 앱 첫 실행·로그인 직후에는 묻지 않음 | screen-flows.md 29·92·196줄, 대조표 77줄. 흐름 4 `submitting` 성공·`checking`의 DONE(첫 안내 전) → 흐름 6 `perm-intro` → `perm-os` → 흐름 4 `done`. 흐름 6의 로그인 연결을 없앴다. 시안은 "직후"를 06 결과 DONE(신청 완료) 직후, 검색 목록으로 돌아가기 전으로 그렸다. 충돌하던 [02-requirements.md](../../foundation/02-requirements.md) 248줄 NTF-07과 [09-member-design.md](../../plan/stages/09-member-design.md) 11줄의 첫 실행 권한 문장도 결정에 맞췄다(2026-12-17 결정 표기) |
+| 5 | 약관 원문 표시 방식 | 앱 안에서 약관 웹페이지(W HTML)를 연다. TERMS_CHANGED 재조회 횟수·간격 제한 값은 약관 문구 작업 때 정함(미정 유지) | screen-flows.md 94·154줄, 대조표 35줄, 흐름 2 `terms-doc`의 자리 글. 반복 실패 화면은 제한 값이 미정이라 여전히 그리지 않음 |
+| 6 | 인증번호 유효 시간과 재요청 간격 | 유효 3분(180초), 재요청 60초로 분리. 화면에는 "다시 받기까지 n초"만 표시하고 유효 시간 카운트다운은 표시하지 않음. 만료는 오류 안내 | screen-flows.md 95줄, 대조표 37줄, [01-tech-stack.md](../../foundation/01-tech-stack.md) 9장 표·10장 결정 표, [08-backend.md](../../plan/stages/08-backend.md) "8-9 이후 확인 항목"(로컬 config.jsonc·클라우드 180초 적용과 확인, 로컬 CLI 3.6.0 6000초 상수 문제). 흐름 2·3 문자 화면에서 유효시간 표시를 없앴다. 충돌하던 [02-requirements.md](../../foundation/02-requirements.md) 148줄 회원가입 3단계의 "남은 시간" 표시도 결정에 맞췄다(2026-12-17 결정 표기). 01 10장의 옛 "문자 인증번호 유효 시간" 미정 행은 결정 행과 겹쳐 지웠다. config.jsonc와 클라우드 설정은 바꾸지 않았다 |
 | 7 | 새 비밀번호 화면 구성 | 가입 2의 비밀번호 규칙과 같은 조건 표시 + 확인 칸 하나 | screen-flows.md 95줄. 흐름 3 `new-password`·`same-password`는 이미 이 구성이었고 "새 비밀번호" 라벨의 임시 표시를 뗐다 |
 | 8 | 성별 선택지 | 여성·남성(문서 근거로 확정, 임시 표시 해제) | screen-flows.md 94줄, 흐름 2 회원 정보 |
-| 9 | 신청 06·취소 07·삭제 08의 확인창 | 06은 동의 시트가 확인 역할이라 별도 확인창 없음, 07 신청 취소는 확인창 유지, 08 거절 카드 지우기(결정 원문 "알림 지우기(08)")는 확인창 없이 바로 실행 | screen-flows.md 154·156줄, 대조표 60·68줄. 흐름 4 동작은 이미 같았고 근거·참고를 결정으로 바꿨다 |
+| 9 | 신청 06·취소 07·삭제 08의 확인창 | 06은 동의 시트가 확인 역할이라 별도 확인창 없음, 07 신청 취소는 확인창 유지, 08 거절 카드 지우기(결정 원문 "알림 지우기(08)")는 확인창 없이 바로 실행 | screen-flows.md 154·156줄, 대조표 65·73줄. 흐름 4 동작은 이미 같았고 근거·참고를 결정으로 바꿨다 |
 | 10 | 디자인 시스템에 없던 부품 | 시안에 쓴 부품을 디자인 시스템에 추가 | [design-system.md](../design-system.md) 7절 12종(동의 체크 행·목록 행·신청 카드·상태 칩·센터 선택 목록·빈 화면 그림·로딩 표시·갱신 표시·비밀번호 조건 목록·단계 표시·아이콘 글자 버튼·글자 버튼. 9-8 목록 11항목에서 로딩·갱신 표시를 둘로 나눴다), 3절 대비 4쌍, 8절 색 없이 읽기 4행, 아티팩트 버전 `1797481976-89b9`(아티팩트 접근성 규칙에도 8절 색 없이 읽기 표 전체를 넣었다). 시안에서 비활성 모양이 빠져 있던 아이콘 글자 버튼·글자 버튼에 공통 CSS로 비활성 모양을 더했다 |
 | 11 | 큰 글자에서 하단 버튼 위치 | 화면 하단 고정 버튼은 고정하지 않고 본문 뒤에 두어 함께 스크롤. 바텀시트 하단 버튼은 고정. 디자인 시스템 규칙으로 명시 | design-system.md 5절 큰 글자, 아티팩트 서체·간격 절. 시안 동작은 이미 같았고 공통 CSS 주석을 규칙으로 바꿨다 |
 | 12 | 센터 없음 화면 제목 | **확정**: 현재 해석 유지(screen-flows.md 151줄 한 문장을 제목과 설명 두 줄로) | 바꿈 없음 |
@@ -242,9 +242,9 @@
 
 | 파일 | 내용 | 상태 | 대표 스크린샷 |
 |---|---|---|---|
-| [flow-7-settings.html](flow-7-settings.html) | 설정 목록(센터 있음·없음) → 로그인 정보(X2) → 프로필 수정(04, 만 14세 미만·완료 뒤 조회 실패, 마이페이지에서 연 경로) → 휴대폰 번호 변경(A3 → 교체 확인 → 01 → A6 → A2 phone_change → 교체 확인, 가입된 번호·미완료 점유·오입력·만료·HTTP 500) → 알림(X2·31, 저장 중·실패·전체 끔·폰 권한 거부·미요청·OS 요청) → 화면 테마 → 앱 정보(X1 최신·아님·실패, 이용약관·개인정보처리방침) | 44 | [라이트](screenshots/flow7-light.png) · [다크](screenshots/flow7-dark.png) · [라이트 2](screenshots/flow7-light-2.png) · [흐름 7~11 120%](screenshots/flow7-11-120.png) |
-| [flow-8-centers.html](flow-8-centers.html) | 센터 관리(09, 등록 카드·신청 카드·센터 없음) → 순서 바꾸기(10, STATE_CHANGED) → 신청 취소 07·거절 지우기 08(STATE_CHANGED 포함) → 연결 끊기(11 미리보기·실패 → 확인창 → 12 처리 중·PENDING·UNKNOWN·DONE·이미 해제·마지막 센터 → 흐름 4 센터 없음) | 29 | [라이트](screenshots/flow8-light.png) · [다크](screenshots/flow8-dark.png) |
-| [flow-9-exit.html](flow-9-exit.html) | 로그아웃 확인창·오프라인·진행(E1 → 33 → E3 → E4 → 흐름 1 로그인), 서비스 탈퇴 상세 → 비밀번호 A3·틀림 → 교체 확인 → 34·E5 처리 중·5분 지남·결과 불명·완료 → 흐름 1 로그인 | 12 | [라이트](screenshots/flow9-light.png) · [다크](screenshots/flow9-dark.png) |
+| [flow-7-settings.html](flow-7-settings.html) | 설정 목록(센터 있음·없음) → 로그인 정보(X2) → 프로필 수정(04, 만 14세 미만·완료 뒤 조회 실패, 마이페이지에서 연 경로) → 휴대폰 번호 변경(password-check → 01 → A1(change_phone) → A6 → X2, 비밀번호 확인 잠금·10분 지남·가입된 번호·미완료 점유·발송 제한·오입력·만료·시도 초과·잠금 대기 초과) → 알림(X2·31, 저장 중·실패·전체 끔·폰 권한 거부·미요청·OS 요청) → 화면 테마 → 앱 정보(X1 최신·아님·실패, 이용약관·개인정보처리방침) | 47 | [라이트](screenshots/flow7-light.png) · [다크](screenshots/flow7-dark.png) · [라이트 2](screenshots/flow7-light-2.png) · [흐름 7~11 120%](screenshots/flow7-11-120.png) |
+| [flow-8-centers.html](flow-8-centers.html) | 센터 관리(09, 등록 카드·신청 카드·센터 없음) → 순서 바꾸기(10, STATE_CHANGED) → 신청 취소 07·거절 지우기 08(STATE_CHANGED 포함) → 연결 끊기(11 미리보기·실패 → 확인창 → 12 처리 중·응답 유실 X8 확인·UNKNOWN·완료·이미 해제·마지막 센터 → 흐름 4 센터 없음) | 29 | [라이트](screenshots/flow8-light.png) · [다크](screenshots/flow8-dark.png) |
+| [flow-9-exit.html](flow-9-exit.html) | 로그아웃 확인창·오프라인·진행(32 확정 → E1 한 번 → 흐름 1 로그인), 서비스 탈퇴 상세 → 비밀번호 확인(password-check)·틀림·잠금 → 34 처리 중·5분 지남·결과 불명·완료 → 흐름 1 로그인 | 12 | [라이트](screenshots/flow9-light.png) · [다크](screenshots/flow9-dark.png) |
 | [flow-10-passes.html](flow-10-passes.html) | 수강권 탭 카드 → 권 상세(17·18, 기간제·실패·회수) → 홀딩 신청(날짜 시트·요약·확인창·오늘 시작·19 처리·완료·한도 부족·충돌·오늘 시작한 수업·회수) → 홀딩 관리(예정 취소 20, 진행 중 지금 끝내기 21, 단축 충돌, 숨긴 권 단축 충돌, 오늘 끝낸 뒤 새 신청 충돌, 상태 바뀜, 회수) → 회수 뒤 17(남은 카드 한 장) | 39 | [라이트](screenshots/flow10-light.png) · [다크](screenshots/flow10-dark.png) · [핑크](screenshots/flow10-pink.png) · [120%](screenshots/flow10-120.png) |
 | [flow-11-notices.html](flow-11-notices.html) | 공지 목록(26, 고정 먼저)·상세(27) → 빈 목록·접근 거절의 02 → 09 확인 절차(빈 성공·접근 불가·센터 빠짐·확인 장애) → 알림 내역의 공지·새 수강권 알림(29 → 27, 29 → 17) | 16 | [라이트](screenshots/flow11-light.png) · [다크](screenshots/flow11-dark.png) |
 | [flow-12-my.html](flow-12-my.html) | 마이페이지(X2·09 → 16, 빈 성공·영역별 실패, 프로필 수정 저장 뒤) → 수업 시트 예약중(23 확인창·처리·완료·한도 없음·취소 마감 지남)·대기중(25 확인창·처리·완료·승격 선착), 흐름 10 홀딩 충돌에서 연 시트(뒤 배경은 홀딩 신청 화면) → 지난 수업(한 달씩, 기록 없음·실패·열람) | 28 | [라이트](screenshots/flow12-light.png) · [다크](screenshots/flow12-dark.png) · [120%](screenshots/flow12-120.png) |
@@ -279,7 +279,7 @@
 | D17 | 지난 수업 범위 | ① 한 달씩 | `12#past`·`past-dec`·`past-nov` |
 | K14~K25 | 핵심 문구 12개 | 모두 확정안(①) | [copy.md 3절](../copy.md#3-핵심-문구2026-12-17-사용자-확정) |
 
-**문서 근거로 확정 처리한 것**(결정 목록에 넣지 않음): (1) 설정은 톱니바퀴에서 센터 유무와 상관없이 여는 전체 화면, 닫으면 원래 탭이나 센터 없음, 마이페이지에서 연 프로필 수정은 마이페이지로(screen-flows.md:215, 02-requirements.md:114. 마이페이지 경로는 2026-12-17 검증 지적으로 `7#profile-edit-my` → `7#profile-saving-my` → `12#my-profile-saved`에 그림) (2) 설정 메뉴 순서(02-requirements.md:262) (3) 알림 종류 이름은 02 4.9 표, 순서는 X2가 주는 07 Kind 순서(07-api-specification.md:103·252~257) (4) 화면 테마 세 선택지·기본 시스템 설정 따름·바로 반영·폰별 저장(02-requirements.md:272·273, screen-flows.md:342, 01-tech-stack.md:556) (5) 번호 변경 순서 A3 → 교체 확인 → 01 → A6 → A2 phone_change → 교체 확인 → X2(07-api-specification.md:136·157) (6) 프로필 세 필드 필수·만 14세 미만 차단·저장 뒤 오류는 X2만(screen-flows.md:219) (7) 연결 끊기 확인창은 일정과 건수를 묶음별로, 위험 버튼, 완료 뒤 캐시 제거·09·28, 마지막 센터면 센터 없음(screen-flows.md:224, 07-api-specification.md:182, 02-requirements.md:684) (8) 로그아웃은 온라인에서만, E1 → 33 → E3 → E4 뒤 로그인(02-requirements.md:848, 7-api-specification.md:155) (9) 탈퇴는 A3 → 교체 확인 → 34 → E5, DONE만 완료, 5분 지나면 A3부터, 일정 영향은 일반 설명·보관 기간 약속 없음(screen-flows.md:233·234, 01-tech-stack.md:449) (10) 권 상세는 화면, 무제한·제한 없음·0회 표시, 홀딩 한도 0이면 영역 숨김(02-requirements.md:304·328·630) (11) 홀딩 날짜 칸별 달력, 고를 수 있는 날 범위, 남은 일수 초과 불가, 사유 칸 없음, 예정·진행 홀딩이 있으면 신청 막음(02-requirements.md:307·308·329·628, 7-api-specification.md:240) (12) 홀딩 충돌은 17 → 16 → L별 14로 겹치는 일정을 보이고 먼저 취소 안내, 자동 취소 없음(07-api-specification.md:242) (13) 20은 시작 전만·21은 진행 중만, 둘 다 확인창(screen-flows.md:278) (14) 공지 정렬·빈 목록과 접근 거절의 02 → 09 확인(screen-flows.md:325, 07-api-specification.md:271~275) (15) 내 일정은 09 today로 16 upcoming만, 행에는 16이 주는 값만(07-api-specification.md:210) (16) 지난 수업은 취소 제외·출석 결과 구분·기록 없음과 실패 구분(02-requirements.md:441, screen-flows.md:323) (17) 센터 관리 신청 카드는 흐름 4와 같은 카드(screen-flows.md:33·156).
+**문서 근거로 확정 처리한 것**(결정 목록에 넣지 않음): (1) 설정은 톱니바퀴에서 센터 유무와 상관없이 여는 전체 화면, 닫으면 원래 탭이나 센터 없음, 마이페이지에서 연 프로필 수정은 마이페이지로(screen-flows.md:215, 02-requirements.md:114. 마이페이지 경로는 2026-12-17 검증 지적으로 `7#profile-edit-my` → `7#profile-saving-my` → `12#my-profile-saved`에 그림) (2) 설정 메뉴 순서(02-requirements.md:262) (3) 알림 종류 이름은 02 4.9 표, 순서는 X2가 주는 07 Kind 순서(07-api-specification.md:103·252~257) (4) 화면 테마 세 선택지·기본 시스템 설정 따름·바로 반영·폰별 저장(02-requirements.md:272·273, screen-flows.md:342, 01-tech-stack.md:556) (5) 번호 변경 순서 password-check → 01 → A1(change_phone) → A6 → X2(07-api-specification.md:189) (6) 프로필 세 필드 필수·만 14세 미만 차단·저장 뒤 오류는 X2만(screen-flows.md:219) (7) 연결 끊기 확인창은 일정과 건수를 묶음별로, 위험 버튼, 완료 뒤 캐시 제거·09·28, 마지막 센터면 센터 없음(screen-flows.md:224, 07-api-specification.md:182, 02-requirements.md:684) (8) 로그아웃은 온라인에서만, 32 확정 → E1 뒤 로그인(02-requirements.md:848, 07-api-specification.md:197·199) (9) 탈퇴는 password-check → 34 한 번, 5분 지나면 password-check부터, 응답이 끊기면 같은 34를 다시 보내고 SESSION_INVALID와 01 false일 때만 완료(07-api-specification.md:203, 이 판정은 제안안), 일정 영향은 일반 설명·보관 기간 약속 없음(screen-flows.md:232·233·234, 01-tech-stack.md:449) (10) 권 상세는 화면, 무제한·제한 없음·0회 표시, 홀딩 한도 0이면 영역 숨김(02-requirements.md:304·328·630) (11) 홀딩 날짜 칸별 달력, 고를 수 있는 날 범위, 남은 일수 초과 불가, 사유 칸 없음, 예정·진행 홀딩이 있으면 신청 막음(02-requirements.md:307·308·329·628, 7-api-specification.md:240) (12) 홀딩 충돌은 17 → 16 → L별 14로 겹치는 일정을 보이고 먼저 취소 안내, 자동 취소 없음(07-api-specification.md:242) (13) 20은 시작 전만·21은 진행 중만, 둘 다 확인창(screen-flows.md:278) (14) 공지 정렬·빈 목록과 접근 거절의 02 → 09 확인(screen-flows.md:325, 07-api-specification.md:271~275) (15) 내 일정은 09 today로 16 upcoming만, 행에는 16이 주는 값만(07-api-specification.md:210) (16) 지난 수업은 취소 제외·출석 결과 구분·기록 없음과 실패 구분(02-requirements.md:441, screen-flows.md:323) (17) 센터 관리 신청 카드는 흐름 4와 같은 카드(screen-flows.md:33·156).
 
 **고치지 않고 기록한 문서 차이**:
 
@@ -344,7 +344,7 @@
 | O4 | 홀딩 충돌에서 연 시트의 뒤 배경 | 연 화면(흐름 10 홀딩 신청 화면)을 확장 스크립트의 같은 함수로 그림 | `12#sheet-b0-hold`·`sheet-b1-hold`·`sheet-b2-hold`·`sheet-b3`·`cancel-b3-dialog`·`cancel-b3-busy` |
 | O5 | 설정·알림 내역 닫기 | 정적 시안의 한계로 기록 | 6절 |
 | O6 | K22 시안 없던 두 경우 | `10#hold-started-today`(오늘 이미 시작한 수업, 19:30 가정)·`10#hold-end-conflict-hidden`(숨긴 권 단축) | copy.md F10-55·59·60 |
-| O7 | 07 갈래 중 상태 없는 것 | 그림: `8#req-cancel-changed`·`8#rej-delete-changed`·`7#phone-switching2`(새 글 F7-52). 기존 상태가 맡음: 02 false → 흐름 1 `incomplete`, 23 접수 시점 CANCEL_CLOSED → `12#sheet-b0`. 11단계 인계: 02 역할 거절, 23 상태 거절 | p0-rest-api-check.md 끝 표, 8.1절 |
+| O7 | 07 갈래 중 상태 없는 것 | 그림: `8#req-cancel-changed`·`8#rej-delete-changed`. `7#phone-switching2`(F7-52)는 세션 교체가 없어져 지움(2026-12-22). 기존 상태가 맡음: 02 false → 흐름 1 `incomplete`, 23 접수 시점 CANCEL_CLOSED → `12#sheet-b0`. 11단계 인계: 02 역할 거절, 23 상태 거절 | p0-rest-api-check.md 끝 표, 8.1절 |
 | O8 | copy.md 2.14 ID 순서 | F12-23을 끝으로 | copy.md 2.14절 |
 | O9·O10 | 아티팩트 준비물 형식, design-system.md 1절 | 그대로(지시) | - |
 
@@ -598,7 +598,7 @@
 | 흐름 14의 78개 상태 × 세 색상(청록·데님·핑크) × 라이트·다크 × 글자 기본·120% = 936회. 가로 넘침·잘림, 겹침·가림(누르는 요소의 세 점), 마지막 항목 가림, 44px 미만, 글자 대비 4.5:1·기호 3:1 미만, 스크립트 오류 | 0건. 글자 대비 최저 4.59:1, 기호·경계 최저 3.37:1 |
 | 회원에게 보이는 글의 정지·중단·재개 표현(낭독 이름과 버튼 사유 포함) | 0건 |
 | Esc | 확인창 10개 상태 중 6개는 돌아가기와 같은 곳, 처리 중 4개는 무변화. 시트와 센터 선택 목록 16개 어긋남 0 |
-| 실제 클릭 | 78개 상태의 누르는 요소 515회 클릭, 어긋남 0 |
+| 실제 클릭 | 78개 상태의 누르는 요소 515회 클릭, 어긋남 0(재검증 지적을 고치기 전 판의 수치) |
 | 이동 | 휴대폰 안 이동과 조작판 "이어 보기" 대상이 모두 있는 파일·상태다 |
 | 공통 구간 | `tokens-b.css`·`common-b.css`·`common-b.js` 구간이 흐름 1~14와 parts-b.html 15개 파일에서 원본 파일과 글자 그대로 같다 |
 | 다른 흐름 | 흐름 1~13과 parts-b.html은 `FLOWS` 한 줄만 바뀌었다 |
@@ -606,7 +606,47 @@
 
 ### 15.5 한계와 남은 사항
 
-- 독립 검증 전이다. 실기기·실제 낭독기는 확인하지 않았다.
+- 독립 검증 전이다. 앞 재검증의 지적은 고쳤다([16.1절](#server-sync-14)). 실기기·실제 낭독기는 확인하지 않았다.
 - 새 글 43개는 모두 [확정 전 임시 문구](temp-phrases.md#temp-2026-12-22)다("남았어요"·"다음 수업" 등 일부는 흐름 10·12·13과 같은 글이다).
 - 정적 시안이라 흐름 7(프로필 수정·설정)이나 흐름 10~13으로 나가면 평소 상태의 화면으로 이어진다. 한빛센터의 탭 내용과 기간제 권 상세, 07·08의 응답 유실, 연결 끊기 미리보기 실패는 평소 흐름과 같아 따로 그리지 않았다.
 - 15.3의 가정은 07 초안이 확정될 때 다시 맞춘다. 정지 전용 계약 시험 번호가 생기면 조작판의 사례 칸을 바꾼다.
+
+<a id="server-sync"></a>
+## 16. 흐름 1~13 서버 규칙 맞춤(2026-12-22)
+
+**작성 완료, 독립 검증 전**이다. 앞 판(407개 상태)의 독립 검증 기록은 [14절](#verify-fix)에 그대로 둔다. 흐름 1~12를 현재 [07 계약](../../backend/07-api-specification.md)에 맞췄고, 흐름 13은 이미 맞아 고치지 않았다. 접수(ACCEPTED)·X7·PENDING, 세션 교체와 E2~E4, 탈퇴 E5가 없어져 이 단계만 보이던 상태 4개를 지우고, 빠져 있던 상태 15개를 더했다.
+
+| 흐름 | 전 | 뒤 | 더함 | 지움 |
+|---|---|---|---|---|
+| 1 | 17 | 18 | `login-locked` | - |
+| 2 | 27 | 30 | `info-limited` `otp-exceeded` `otp-limited` | - |
+| 3 | 14 | 17 | `phone-limited` `otp-exceeded` `otp-limited` | - |
+| 4 | 34 | 35 | `detail-closed` `detail-rejected-closed` | `processing` |
+| 7 | 44 | 47 | `phone-pw-locked` `phone-reauth` `phone-new-limited` `phone-otp-exceeded` `phone-otp-limited` | `phone-switching` `phone-switching2` |
+| 9 | 12 | 12 | `wd-pw-locked` | `wd-switching` |
+| 5·6·8·10·11·12·13 | 259 | 259 | - | - |
+| 합계 | 407 | 418 | 15개 | 4개 |
+
+흐름 14의 78개를 더하면 496개다.
+
+- **등록을 받지 않는 센터**: 꺼진 “센터 등록” 버튼과 “지금은 새 등록을 받지 않아요”([02](../../foundation/02-requirements.md#32-센터-검색과-등록) 확정 문구). 거절 이력이 있으면 “이전 신청이 거절됐어요”만 남긴다. 흐름 14 `detail-sus`·`detail-left`·`detail-rejected`와 배치·글이 같다(센터 정보와 돌아갈 곳만 다르다). `canRequestJoin`은 07의 초안이다.
+- **잠금·발송 제한·시도 초과·10분 지남**: 남은 시간은 서버의 Retry-After만 쓴다. 새 글 22개는 [확정 전 임시 문구](temp-phrases.md#temp-2026-12-22)다. 흐름 2·3·7에는 재전송 대기 자리를 “25분”으로 바꾸는 흐름 전용 도우미 `waitMinutes`가 있다.
+- **서버 미구현 표시**: 26·27·29·30·31과 X2(GET `/me`)는 [07 구현 목록](../../backend/07-api-specification.md#id-map)과 [생성 계약](../../../contracts/README.md)에 없어 조작판에 “서버 미구현, 구현 후 동작”을 적었다. X2는 흐름 7의 로그인 정보·프로필 저장·번호 변경 완료·알림 설정, 흐름 12·14의 마이페이지다.
+- **제안·확인 대상**: 탈퇴 응답이 끊겼을 때의 완료 판정(SESSION_INVALID + 01 false)은 07의 제안안이다. A6의 INVALID_INPUT은 인증번호 오입력과 번호 점유를 구별하지 못한다. 시안은 오입력 안내를 기본으로 가정했고 백엔드 확인이 필요하다.
+- 공통 구간은 바꾸지 않았다. 대표 스크린샷은 지운 상태가 들어 있던 `flow9-dark`만 다시 찍었다. 새 상태의 대표 스크린샷은 더하지 않았다.
+
+**자체 점검**(헤드리스 Chrome): 흐름 1~12의 302개 상태 × 세 색상 × 라이트·다크 × 글자 기본·120% = 3,624회에서 가로 넘침·잘림·가림·44px 미만·대비 미달·스크립트 오류 0건(글자 대비 최저 4.59:1, 기호·경계 최저 3.14:1). 흐름 14를 합친 뒤 496개 상태의 이동 대상은 모두 있는 파일·상태다. 그 뒤 더한 X2 표시와 흐름 14 근거 줄은 조작판 글이라 휴대폰 화면은 같다. 실기기·실제 낭독기는 확인하지 않았다.
+
+<a id="server-sync-14"></a>
+### 16.1 흐름 14 재검증 지적 반영
+
+상태 수와 id는 그대로다. 역시 **독립 검증 전**이다.
+
+| 지적 | 고친 것 |
+|---|---|
+| `pass-tab-holding`의 근거가 없는 상태를 가리킴 | 흐름 10 `pass-tab-ongoing`으로 바꿨다 |
+| `unknown`·`offline`에서 다른 일정을 눌러도 1월 12일 기초 요가 시트가 열림 | 저녁 요가·필라테스의 이동을 뺐다. 기초 요가만 맞는 시트로 이어진다 |
+| 끊기 결과 확인 중·모름에서 같은 센터의 "연결 끊기"가 다시 눌림 | 흐름 8·14의 `dc-checking`·`dc-unknown`에서 가상센터의 버튼만 껐다([화면 흐름](../screen-flows.md) 177줄 중복 제출 막음). 한빛센터는 그대로 눌린다 |
+| `inbox-notice-closed`에 전화 버튼이 없음 | 다른 막힌 자리와 같은 "센터에 전화 걸기"를 안내와 한 카드에 뒀다 |
+
+흐름 8·14의 107개 상태 × 세 색상 × 라이트·다크 × 기본·120% = 1,284회를 다시 그려 넘침·잘림·가림·44px 미만·대비 미달·스크립트 오류 0건이다(글자 대비 최저 4.59:1, 기호·경계 최저 3.37:1). 바뀐 화면이 들어 있던 대표 스크린샷 `flow8-dark`를 다시 찍었다.
