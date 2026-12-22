@@ -6,7 +6,7 @@
 
 - 상태: **문구 확정(2026-12-17)**. 2026-12-17 사용자 결정("워커가 전체 초안을 쓰고, 앱 동작을 정하는 핵심 문구 10~15개만 골라 사용자가 검토한다. 나머지는 초안대로 확정")에 따라 1차로 2절의 핵심이 아닌 글을 확정하고, 핵심 13개(3절)는 확정안을 시안에 넣어 파선 밑줄로 표시한 채 사용자 검토에 올렸다. 같은 날 검증 지적을 보완했다: 1.2 입력 오류 꼴을 원문(02-requirements.md 161줄)에 맞추고, 제목이 할 일이던 4개(F1-20·F1-26·F2-17·F3-07)를 무슨 일 제목으로 바꾸고(핵심 K04·K07·K09는 1차 확정안을 대안으로 남김), 시간 뒤 표기를 원문 “잠시 뒤에”로 맞췄다. 이어 1.2·1.3에 목록 설명 요소를 더해 어느 요소에도 들지 않던 F6-14를 분류했다(화면 글은 그대로). 이어 같은 날 사용자가 핵심 13개를 **확정**했다("전부 권고대로"): K05는 대안 ③(상황별)을 골라 가입·찾기 중인 다섯 상태의 진행 표시·사유를 “인증” 정리로 바꾸고 K09 본문을 그에 맞췄으며(C-18·C-19·F3-08), 나머지 12개는 확정안 그대로다(3절). 시안의 파선 밑줄 표시와 조작판의 검토 대기 목록은 뗐다([흐름 시안 문구 규칙](flows/README.md#문구-규칙)). 이어 같은 날 사용자 결정 A로 02-requirements.md 161줄(AUTH-07)의 만료 안내를 K07 확정안에 맞추고, 그 문서 첫 문단에 화면에 보이는 글의 최종 원문은 이 문서가 기준이라고 적었다(1.7절). 이어 같은 날 범위 밖이던 P0 11행의 흐름 시안 7~12를 그리며 새 글을 2.9~2.15절에 더하고, 사용자가 미리 정한 핵심 12개(K14~K25, 2026-12-17 사용자 확정 “전부 권고대로”)를 3절에, 가상 정보를 7절에 더했다(나머지 새 글은 결정 D03에 따라 이 초안대로 확정). 이어 같은 날 독립 검증 지적을 반영했다: K16·K19 확정 글을 사용자가 확정한 결정 목록 5절 ①과 같게 되돌려 탈퇴 상세 소제목 “탈퇴하면 이렇게 돼요”(옛 F9-08, 번호는 비워 둠)와 홀딩 확인창 기간 줄의 일수(F10-28)·오늘 시작 경고의 끝 마침표(F10-29)를 뺐고, 길이 상한을 넘던 F8-21(22자)·F10-31(29자)을 상한 안으로 줄이고, F10-09에 마침표를 찍었다. 2.9~2.15절 위치 열은 위치 추출의 틀 자리를 값 종류(숫자·날짜·이름)로만 받도록 고쳐 다시 모아 F8-08의 잘못 걸린 26곳을 뺐고, 흐름 시안에 더한 상태(마이페이지에서 연 프로필 수정, 번호 변경 두 번째 교체 확인, 신청 카드 STATE_CHANGED, 홀딩 회수·오늘 시작한 수업·숨긴 권 단축, 홀딩 충돌에서 연 수업 시트)의 글을 넣었다(새 글은 F7-52 하나). 확정 글과 화면 글의 허용 차이는 3절 머리에 적었다. 이어 같은 날 재검증 지적으로 회수 뒤 17을 다시 읽은 수강권 탭(`10#pass-tab-revoked`, 남은 카드 한 장)을 더해 그 상태의 글을 위치 열에 넣었다(새 글 없음).
 - 기준: 흐름 시안 main `8eda1db`의 임시 문구 목록(보이는 글 144개, 밑줄로 표시하지 못하는 글 14개)과 [검토 기록 5절](flows/README.md#5-결정-결과) #3의 거절 알림 후속 작업.
-- 범위: 9단계 첫 공동 결과물 흐름 시안(흐름 1~6)의 글과, 시안이 없는 번호 변경 실패 재시도(핵심 K08). 범위 밖이던 P0 11행(설정·센터 관리·로그아웃·탈퇴·수강권 상세·홀딩·공지·마이페이지)의 흐름 시안 7~12 글은 2026-12-17 2.9~2.15절에 더했다(K08은 흐름 7 `phone-fail`에 쓰였다). 수업예약 탭(대표 화면 D) 등 아직 흐름 시안이 없는 화면의 문구는 그 화면을 그릴 때 더한다.
+- 범위: 9단계 첫 공동 결과물 흐름 시안(흐름 1~6)의 글과, 시안이 없는 번호 변경 실패 재시도(핵심 K08). 범위 밖이던 P0 11행(설정·센터 관리·로그아웃·탈퇴·수강권 상세·홀딩·공지·마이페이지)의 흐름 시안 7~12 글은 2026-12-17 2.9~2.15절에 더했다(K08은 흐름 7 `phone-fail`에 쓰였다). 2026-12-22 수업예약 탭(흐름 13)·색상 고르기(흐름 7)·수강권 카드(흐름 10)에 생긴 새 글은 **아직 확정하지 않은 임시 문구**라 이 문서에 넣지 않고 [임시 문구 목록](flows/temp-phrases.md#temp-2026-12-22)에 두었다.
 
 ## 1. 작성 규칙
 
@@ -338,7 +338,7 @@
 | F7-43 | 안내 설명 · `7#noti-os-undetermined` | (새 문구) | 허용하면 등록 결과와 예약 소식을 바로 알려 드려요. | K24: screen-flows.md:196 등록 결과와 예약 결과·변경을 알려주는 이유 | [K24](#k24) |
 | F7-44 | 보조 버튼 · `7#noti-os-undetermined` | (새 문구) | 알림 허용 | K24 | [K24](#k24) |
 | F7-45 | 빈 화면 제목 · `7#noti-error` | (새 문구) | 알림 설정을 불러오지 못했어요 | screen-flows.md:171 일시 오류는 다시 시도 |  |
-| F7-46 | 본문(보조) · `7#theme-dark` `7#theme-light` `7#theme-system` | (새 문구) | 고른 테마는 이 폰에만 저장돼요. | 02-requirements.md:291 회원이 고른 테마는 폰마다 따로 저장 |  |
+| F7-46 | 본문(보조) · `7#theme-dark` `7#theme-light` `7#theme-system` | (새 문구) | 고른 테마는 이 폰에만 저장돼요. | 02-requirements.md:291 회원이 고른 테마는 폰마다 따로 저장. 2026-12-22부터 밝기와 색상 모두에 해당한다 |  |
 | F7-47 | 라벨 · `7#app-info` `7#app-info-old` | (새 문구) | 최신 버전 | 02 SET-13 최신 버전 여부, F1-05 “지금 버전”과 짝 |  |
 | F7-48 | 완료 안내 제목 · `7#app-info` | (새 문구) | 최신 버전을 쓰고 있어요 | 02 SET-13, screen-flows.md:223 X1 최신 여부 |  |
 | F7-49 | 안내 제목 · `7#app-info-error` | (새 문구) | 최신 버전인지 확인하지 못했어요 | screen-flows.md:223 불명은 최신이라고 단정하지 않는다, 규칙 1.5 알 수 없는 결과 |  |
@@ -415,9 +415,9 @@
 
 | ID | 위치(요소 · 상태) | 기존 임시 문구 | 확정안 | 근거 | 핵심 |
 |---|---|---|---|---|---|
-| F10-01 | 라벨(카드) · `10#hold-cancel-busy` `10#hold-cancel-dialog` `10#hold-cancel-done` `10#hold-done` `10#hold-end-busy` `10#hold-end-conflict` `10#hold-end-conflict-hidden` `10#hold-end-dialog` `10#hold-end-done` `10#hold-state-changed` `10#pass-detail` `10#pass-detail-loading` `10#pass-detail-unlimited` `10#pass-history-error` `10#pass-tab` `10#pass-tab-2` `10#pass-tab-hold` `10#pass-tab-ongoing` `10#pass-tab-revoked` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#cancel-busy` `12#cancel-dialog` `12#cancel-limit` `12#sheet-b0` `12#sheet-b0-hold` `12#sheet-b1` `12#sheet-b1-hold` `12#sheet-b2` `12#sheet-b2-hold` `12#sheet-b3` `12#wait-cancel-busy` `12#wait-cancel-dialog` `12#wait-promoted` | (새 문구) | 남은 횟수 | 02-requirements.md:319~322 표시 “남은 횟수”(PASS-03 숫자 뜻 표) |  |
-| F10-02 | 라벨 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-detail-unlimited` `10#pass-history-error` | (새 문구) | 기간 | 02 PASS-03·07 기간 |  |
-| F10-03 | 라벨 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 전체 횟수 | 02-requirements.md:321 표시 “전체 횟수” |  |
+| F10-01 | 라벨 · `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#cancel-busy` `12#cancel-dialog` `12#cancel-limit` `12#sheet-b0` `12#sheet-b0-hold` `12#sheet-b1` `12#sheet-b1-hold` `12#sheet-b2` `12#sheet-b2-hold` `12#sheet-b3` `12#wait-cancel-busy` `12#wait-cancel-dialog` `12#wait-promoted` | (새 문구) | 남은 횟수 | 02-requirements.md:319~322 표시 “남은 횟수”(PASS-03 숫자 뜻 표). 2026-12-22 수강권 카드에서는 이 라벨을 쓰지 않는다(임시 문구 “남았어요”) |  |
+| F10-02 | 라벨 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-detail-unlimited` `10#pass-history-error` | (새 문구) | 기간 | 02 PASS-03·07 기간. 2026-12-22 새 카드 모양에서 라벨 없이 값만 보여 지금 시안에는 없다 |  |
+| F10-03 | 라벨 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 전체 횟수 | 02-requirements.md:321 표시 “전체 횟수”. 2026-12-22 새 카드에서 링 안의 임시 문구 “전체”로 바뀌어 지금 시안에는 없다 |  |
 | F10-04 | 소제목 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 홀딩 | 02 PASS-04 센터가 설정한 홀딩 정보 |  |
 | F10-05 | 라벨 · `10#hold-busy` `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` `10#hold-conflict` `10#hold-conflict-today` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-done` `10#hold-form` `10#hold-limit` `10#hold-ready` `10#hold-ready18` `10#hold-start-picked` `10#hold-start18` `10#hold-started-today` `10#hold-today-blocked` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` | (새 문구) | 남은 홀딩 일수 | 02 PASS-04(02-requirements.md:303) 남은 홀딩 일수 |  |
 | F10-06 | 라벨 · `10#hold-busy` `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` `10#hold-conflict` `10#hold-conflict-today` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-done` `10#hold-form` `10#hold-limit` `10#hold-ready` `10#hold-ready18` `10#hold-start-picked` `10#hold-start18` `10#hold-started-today` `10#hold-today-blocked` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` | (새 문구) | 남은 홀딩 횟수 | 02 PASS-04 남은 홀딩 횟수 |  |
@@ -528,7 +528,7 @@
 |---|---|---|---|---|---|
 | H-14 | 낭독 이름(목록) · `7#set-home` `7#set-home-none` `9#logout-dialog` `9#logout-offline` | (새 문구) | 설정 메뉴 | 02-requirements.md:259 설정 메뉴 |  |
 | H-15 | 낭독 이름(묶음) · `7#noti` `7#noti-all-off` `7#noti-os-denied` `7#noti-os-prompt` `7#noti-os-undetermined` `7#noti-save-fail` `7#noti-saved` `7#noti-saving` | (새 문구) | 종류별 알림 | F7-32와 같은 글 |  |
-| H-16 | 낭독 이름(선택 묶음) · `7#theme-dark` `7#theme-light` `7#theme-system` | (새 문구) | 화면 테마 | 02 SET-07 화면 테마 |  |
+| H-16 | 낭독 이름(선택 묶음) · `7#theme-dark` `7#theme-light` `7#theme-system` | (새 문구) | 화면 테마 | 02 SET-07 화면 테마. 색상 묶음의 낭독 이름 “색상”은 임시 문구다 |  |
 | H-17 | 낭독 이름(목록) · `8#reorder` `8#reorder-changed` `8#reorder-moved` `8#reorder-saving` | (새 문구) | 센터 순서 | 02 SET-10 |  |
 | H-18 | 낭독 이름(이동 버튼) · `8#reorder` `8#reorder-changed` `8#reorder-moved` `8#reorder-saving` | (새 문구) | {센터 이름} 위로<br>예: 가상센터 위로 | 결정 D08 위·아래 버튼에 대상 이름(design-system.md 7절 아이콘 글자 버튼 낭독 이름 규칙) |  |
 | H-19 | 낭독 이름(이동 버튼) · `8#reorder` `8#reorder-changed` `8#reorder-moved` `8#reorder-saving` | (새 문구) | {센터 이름} 아래로<br>예: 가상센터 아래로 | H-18과 짝 |  |
@@ -545,7 +545,7 @@
 | H-30 | 낭독 이름(목록) · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-detail-unlimited` `10#pass-history-error` | (새 문구) | 사용 내역 | F10-10과 같은 글 |  |
 | H-31 | 낭독 이름(목록) · `12#cancel-busy` `12#cancel-dialog` `12#cancel-done` `12#cancel-limit` `12#my` `12#my-empty` `12#my-profile-error` `12#my-profile-saved` `12#my-schedule-error` `12#sheet-b0` `12#sheet-b1` `12#sheet-b2` `12#wait-cancel-busy` `12#wait-cancel-dialog` `12#wait-cancel-done` `12#wait-promoted` | (새 문구) | 내 일정 | F12-02와 같은 글 |  |
 | H-32 | 낭독 이름(목록) · `12#cancel-busy` `12#cancel-dialog` `12#cancel-done` `12#cancel-limit` `12#my` `12#my-empty` `12#my-profile-error` `12#my-profile-saved` `12#my-schedule-error` `12#past` `12#past-dec` `12#past-error` `12#past-nov` `12#past-sheet` `12#sheet-b0` `12#sheet-b1` `12#sheet-b2` `12#wait-cancel-busy` `12#wait-cancel-dialog` `12#wait-cancel-done` `12#wait-promoted` | (새 문구) | 지난 수업 | F12-03과 같은 글 |  |
-| H-33 | 낭독 이름(목록) · `11#inbox-notice` `11#inbox-notice-read` `11#notice-read-busy` `11#pass-read-busy` | (새 문구) | 알림 내역 | 흐름 6과 같은 낭독 이름 |  |
+| H-33 | 낭독 이름(목록) · `11#inbox-notice` `11#inbox-notice-read` `11#notice-read-busy` `11#pass-read-busy` | (새 문구) | 알림 내역 | 흐름 6과 같은 낭독 이름. 화면 제목도 2026-12-22 “알림”에서 “알림 내역”으로 바꿔 흐름 6과 같다(설정의 “알림”은 그대로) |  |
 | H-34 | 닫기 버튼 낭독 이름 · `8#reorder` `8#reorder-changed` `8#reorder-moved` | (새 문구) | 취소 | screen-flows.md:157 순서 편집 취소 시 원래 순서로 |  |
 
 ## 3. 핵심 문구(2026-12-17 사용자 확정)

@@ -385,4 +385,127 @@
 | `past-error` | 지난 수업 | 16 실패 → 다시 시도 | 16 → TEMPORARILY_UNAVAILABLE (p0-rest-api-check.md 19행) | T30 | screen-flows.md:323 기록 없음과 조회 실패를 구분 |
 | `past-sheet` | 지난 수업 | 지난 수업 14 열람(출석, 쓴 수강권) | 14 → 지난 확정, attendance present, usedPassName (p0-rest-api-check.md 19행) | T15 | screen-flows.md:323 지난 수업도 14 열람 · 02-requirements.md:369 내 예약이 있던 지난 수업이면 그 예약에 쓴 수강권 · 07-api-specification.md:225 지난 확정도 동일, 회수권은 이름만 |
 
-합계 291개 상태(흐름 1~6 123개, 흐름 7~12 168개).
+## 흐름 13 · 수업예약
+
+[flow-13-booking.html](flow-13-booking.html) · 상태 116개
+
+| 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
+|---|---|---|---|---|---|
+| `book-loading` | 처음 열기·조회 | 수업예약 탭 처음 열기 · 13·15 조회 중 | 09 → today 2027-01-10 → 13(C, 2027-01-10)·15(C, 2027-01-10~01-17) 조회 중 | - | 02 CLS-10(02-requirements.md:343) 처음 열면 오늘이 선택돼 있고 주 단위 · screen-flows.md:168 첫 조회는 진행 표시 · 07-api-specification.md:247·249 13·15 |
+| `book-today` | 처음 열기·조회 | 오늘(1월 10일) · 주 달력 · 수업 6개 | 13(C, 2027-01-10) | T13, T21 | 02 CLS-01~08(02-requirements.md:334~341) · 02-requirements.md:517~532 버튼 상태를 위에서부터 판정 · 02-requirements.md:544 끝과 시작이 같으면 겹치지 않는다(18:00~19:00 필라테스와 19:00 저녁 요가) · screen-flows.md:288·290 |
+| `pull-refresh` | 처음 열기·조회 | 당겨서 새로고침 · 13·15 다시 | 13·15 다시 | - | 02 CLS-09(02-requirements.md:342) 목록을 당겨서 새로고침 · screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께 |
+| `day-error` | 처음 열기·조회 | 13 실패 → 목록만 다시 시도 | 13 → TEMPORARILY_UNAVAILABLE · 15 결과는 유지 | T30 | screen-flows.md:288 오류는 실패한 영역 재시도 · 07-api-specification.md:142 503 |
+| `cal-error` | 처음 열기·조회 | 15 실패 → 달력 표시만 다시 시도 | 15 → TEMPORARILY_UNAVAILABLE · 13 결과는 유지 | T30 | screen-flows.md:288 오류는 실패한 영역 재시도 · screen-flows.md:286 표시 없는 날짜도 13을 연다 |
+| `offline` | 처음 열기·조회 | 오프라인 · 읽어 둔 정보와 안내 | 연결 없음 · 변경은 보내지 않는다 | T30 | screen-flows.md:171 오프라인 안내와 다시 시도, 예약·대기·취소를 보내거나 연결 회복 때 자동 제출하지 않는다 |
+| `access-lost` | 처음 열기·조회 | 접근 거절(ACCESS_DENIED) → 09로 센터 다시 확인 | 13·14·15·22~25 → ACCESS_DENIED(센터 연결 끊김) → 09 | T05, T28 | screen-flows.md:172 즉시 내용과 동작을 가리고 관련 조회 중단, 허용된 09로 선택 복구 · 흐름 5 access-lost와 같은 안내 |
+| `day-5` | 수업 목록 | 1월 5일 · 출석한 수업 | 13(C, 2027-01-05) → action present | - | 02 CLS-03(02-requirements.md:336) 지난 날짜도 볼 수 있다 · 02-requirements.md:522 |
+| `day-7` | 수업 목록 | 1월 7일 · 결석한 수업 | 13(C, 2027-01-07) → action absent | - | 02-requirements.md:522 |
+| `day-9` | 수업 목록 | 1월 9일 · 출석 확인 전 | 13(C, 2027-01-09) → action unchecked | - | 02-requirements.md:361 아직 체크하지 않은 지난 예약은 예약 표시 ○ |
+| `day-11` | 수업 목록 | 1월 11일 · 수업 없음 | 13(C, 2027-01-11) → [] | - | 02 CLS-04(02-requirements.md:337) "예정된 수업이 없습니다" 문구와 아이콘 |
+| `day-12` | 수업 목록 | 1월 12일 · 예약중 · 시간 중복 | 13(C, 2027-01-12) | T08 | 02 BKG-04(02-requirements.md:379) 관리자가 대신 예약해도 예약중 · 02 BKG-16(02-requirements.md:391) |
+| `day-13` | 수업 목록 | 1월 13일 · 예약하기 · 대기 신청 | 13(C, 2027-01-13) | T06, T08 | 02 CLS-06·08(02-requirements.md:339·341) 정원과 예약 인원, 만석이면 대기 인원 · 02 BKG-05(02-requirements.md:380) 정원이 차면 대기 신청 |
+| `day-14` | 수업 목록 | 1월 14일 · 대기중(내 대기 1번) · 시간 중복 | 13(C, 2027-01-14) | T08 | 02 CLS-08(02-requirements.md:341) 내가 대기 중이면 순번도 · screen-flows.md:290 중복은 겹치는 제목 |
+| `day-15` | 수업 목록 | 1월 15일 · 폐강 · 수강권 필요 | 13(C, 2027-01-15) | - | 02 BKG-07·10(02-requirements.md:382·385) 수강권 필요도 누를 수 있다 · 02-requirements.md:521 폐강 |
+| `day-16` | 수업 목록 | 1월 16일 · 센터가 미노출로 둔 날 | 13(C, 2027-01-16) → [](노출 회차만) | - | 02 CLS-04(02-requirements.md:337) 미노출도 같은 문구 |
+| `day-19` | 수업 목록 | 1월 19일 · 다음 주 예약중 | 13(C, 2027-01-19) | - | 02 CLS-02(02-requirements.md:335) |
+| `day-26` | 수업 목록 | 1월 26일 · 오픈 전 | 13(C, 2027-01-26) | T21 | 02-requirements.md:526 카드에 오픈 일시 표시 · screen-flows.md:290 오픈 전은 일시 |
+| `week-prev` | 주·월 이동 | 이전 주(1월 3일~9일) · 고른 날은 그대로 | 15(C, 2027-01-03~01-10) | - | 07-api-specification.md:27 일·주·월 이동은 범위를 새로 요청 · 02 CLS-02·03(02-requirements.md:335·336) |
+| `week-next` | 주·월 이동 | 다음 주(1월 17일~23일) | 15(C, 2027-01-17~01-24) | - | 07-api-specification.md:27 |
+| `week-next2` | 주·월 이동 | 그다음 주(1월 24일~30일) | 15(C, 2027-01-24~01-31) | - | 07-api-specification.md:27 |
+| `month` | 주·월 이동 | 월 달력 · 1월 10일 (일) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-10) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-5` | 주·월 이동 | 월 달력 · 1월 5일 (화) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-05) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-7` | 주·월 이동 | 월 달력 · 1월 7일 (목) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-07) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-9` | 주·월 이동 | 월 달력 · 1월 9일 (토) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-09) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-11` | 주·월 이동 | 월 달력 · 1월 11일 (월) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-11) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-12` | 주·월 이동 | 월 달력 · 1월 12일 (화) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-12) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-13` | 주·월 이동 | 월 달력 · 1월 13일 (수) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-13) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-14` | 주·월 이동 | 월 달력 · 1월 14일 (목) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-14) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-15` | 주·월 이동 | 월 달력 · 1월 15일 (금) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-15) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-16` | 주·월 이동 | 월 달력 · 1월 16일 (토) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-16) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-19` | 주·월 이동 | 월 달력 · 1월 19일 (화) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-19) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-26` | 주·월 이동 | 월 달력 · 1월 26일 (화) | 15(C, 2027-01-01~02-01)·13(C, 2027-01-26) | - | 02 CLS-01·02·03(02-requirements.md:334~336) · screen-flows.md:286 주·월 전환과 지난 날짜 선택 |
+| `month-marks` | 주·월 이동 | 월 달력 · 하루에 기록이 여럿(별도 가정) | 15 → 5일 [present, absent], 7일 [present, absent, confirmed], 10일 [present, confirmed, waiting], 12일 [confirmed, waiting] | T22 | 02-requirements.md:358 종류별 하나씩 최대 3개, 네 종류면 대기를 뺀다 · 07-api-specification.md:249 present·absent·confirmed·waiting 순 |
+| `month-dec` | 주·월 이동 | 이전 달(2026년 12월) | 15(C, 2026-12-01~2027-01-01) → 29일 present | - | 02 CLS-03(02-requirements.md:336) · copy.md 1.4절 올해가 아니면 연도를 붙인다 |
+| `month-feb` | 주·월 이동 | 다음 달(2월) · 기록 없음 | 15(C, 2027-02-01~03-01) → [] | - | screen-flows.md:286 표시 없는 날짜도 13을 연다 |
+| `sheet-loading` | 수업 상세 · 예약 | 14·17 조회 중 | 14(L)·17(C) 조회 중 | - | screen-flows.md:168 필요한 값이 없으면 제출을 막는다 · 07-api-specification.md:248 14 |
+| `sheet-error` | 수업 상세 · 예약 | 14 실패 → 다시 시도 | 14 → TEMPORARILY_UNAVAILABLE | T30 | screen-flows.md:171 다시 시도 · 07-api-specification.md:142 |
+| `class-gone` | 수업 상세 · 예약 | 14 미노출 거절 → 목록으로 | 14(L) → ACCESS_DENIED(미노출) → 09에 C 있음 → 13 다시 | T28 | screen-flows.md:298 미노출 거절은 허용된 목록으로 · 07-api-specification.md:248 미노출은 권한 · copy.md F4-19와 같은 꼴 |
+| `sheet-book` | 수업 상세 · 예약 | 예약하기 · 두 권 중 한 권만 쓸 수 있음 | 14(L) → action book, choices[P2 eligible=false PASS_TYPE_MISMATCH, P1 eligible=true afterBooking 3·cancelsLeft 2], selectedPassId P1 | T09 | 02 BKG-01·09·11·12(02-requirements.md:376·384·386·387) · 02-requirements.md:395~414 바텀시트 내용과 선택 박스 · screen-flows.md:302 종료일순, 첫 적격 권 기본 선택 · 09-member-design.md 예약 시안 질문 1 |
+| `sheet-two` | 수업 상세 · 예약 | 두 권 모두 쓸 수 있음 · 종료일이 가까운 기간제가 기본 | 14(L) → choices[P2 eligible, P1 eligible], selectedPassId P2 | T09 | 02-requirements.md:413 여러 개면 종료일이 가장 가까운 수강권이 미리 선택 · 02-requirements.md:399 제한 없음 · 02-requirements.md:564 기간제는 차감과 복구가 없다 |
+| `sheet-two-p1` | 수업 상세 · 예약 | 다른 권(그룹 10회권)으로 바꿈 | 14의 choices로 다시 계산(호출 없음) | T09 | design-system.md 7절 수강권 행 · 권을 바꾸면 예상 결과를 바로 다시 보인다 |
+| `sheet-late` | 수업 상세 · 예약 | 취소 마감이 지난 새 예약 경고(1월 10일 18:00) | 14(L) → action book, cancelClosed=true, bookingClosed=false | T10 | 02-requirements.md:583 취소 마감이 이미 지난 수업을 예약할 때도 같은 안내 · 07-api-specification.md:268 · 09-member-design.md 예약 시안 질문 3 |
+| `sheet-limit0` | 수업 상세 · 예약 | 취소 가능 횟수 0회 권으로 새 예약(별도 가정) | 14(L) → P1 eligible, cancelsLeft 0 | T10 | 02-requirements.md:583 취소 가능 횟수가 0인 수강권으로 예약하거나 대기 신청할 때 안내 · screen-flows.md:302 0회는 "⚠ 0회" · design-system.md 7절 예상 결과 상자 |
+| `sheet-need` | 수업 상세 · 예약 | 수강권 필요 · 쓸 수 있는 권이 하나도 없음 | 14(L) → action need_pass, choices 모두 eligible=false PASS_TYPE_MISMATCH, selectedPassId null | T05 | 02 BKG-07·10(02-requirements.md:382·385) · 02-requirements.md:414 모두 고를 수 없고 맨 아래 버튼도 비활성 · screen-flows.md:302 |
+| `sheet-need-why` | 수업 상세 · 예약 | 수강권 필요 · 네 가지 사유(별도 가정) | 14(L) → PASS_TYPE_MISMATCH·PASS_EXHAUSTED·PASS_ON_HOLD(blockedHold)·PASS_OUT_OF_PERIOD | T07, T10 | 02-requirements.md:405~411 사유별로 빨간색 부분과 문구 · 02 BKG-08(02-requirements.md:383) 기간 밖도 수강권 필요 · 07-api-specification.md:263 시작 전·홀딩 구간 |
+| `sheet-nopass` | 수업 상세 · 예약 | 수강권 필요 · 보유한 수강권이 없음(별도 가정) | 14(L) → action need_pass, choices [] | - | 02-requirements.md:416 선택 박스 자리에 "보유한 수강권이 없어요" |
+| `sheet-offline` | 수업 상세 · 예약 | 시트를 연 채 연결이 끊김 · 제출 막음 | 연결 없음 · 22를 보내지 않는다 | T30 | screen-flows.md:171 예약·대기·취소를 보내거나 연결 회복 때 자동 제출하지 않는다 · copy.md 1.5절 비활성 사유 |
+| `book-dialog` | 예약 확정(22) | 예약 확인창 · 차감·취소 가능 횟수·취소 마감 | 제출 직전 14 갱신 → 22 전 | T09 | screen-flows.md:302 확인창은 차감 다음 줄에 취소 가능 횟수 · design-system.md 7절 확인창 예약 영향 목록 · 07-api-specification.md:267 제출 직전 14를 갱신 |
+| `book-dialog-late` | 예약 확정(22) | 예약 확인창 · 취소할 수 없는 예약(마감 지남) | 22 전 · cancelClosed=true | T10 | design-system.md 7절 취소 불가면 경고 줄이 맨 앞 · 02-requirements.md:583 |
+| `book-dialog-limit0` | 예약 확정(22) | 예약 확인창 · 취소 가능 0회(별도 가정) | 22 전 · cancelsLeft 0 | T10 | screen-flows.md:302 0회는 "⚠ 0회" · design-system.md 7절 |
+| `book-dialog-free` | 예약 확정(22) | 예약 확인창 · 기간제(차감 없음) | 22(L, P2) 전 | T09 | screen-flows.md:302 횟수제만 1회 차감 · 02-requirements.md:399·564 |
+| `book-dialog-p1` | 예약 확정(22) | 예약 확인창 · 바꾼 권(그룹 10회권) | 22(L, P1) 전 | T09 | design-system.md 7절 선택한 권 기준 |
+| `book-busy` | 예약 확정(22) | 22 처리 중 | 22 book_class(L, P1, R) → 결과를 바로 받는다. TEMPORARILY_UNAVAILABLE이면 같은 R로 최대 2회 자동 재시도 | T06, T07, T19 | 07-api-specification.md:119·120 결과 즉시 반환과 자동 재시도 · 07-api-specification.md:256 22 · screen-flows.md:177 결과까지 중복 제출을 막음 · design-system.md 7절 처리 중에는 닫기·뒤로 막음 |
+| `book-done` | 예약 확정(22) | 예약 완료 → 시트 닫힘, 목록·달력 갱신 | 22 → B · 13·14·15·16·17·18·28·09 갱신 → 8/8명 예약중, 13일 confirmed | T06 | 02 BKG-02·15(02-requirements.md:377·390) · screen-flows.md:311 시트를 닫고 목록 버튼을 최신 상태로 |
+| `book-done-stale` | 예약 확정(22) | 예약은 완료, 다시 읽기 실패 → 조회만 | 22 → B · 13·15 → TEMPORARILY_UNAVAILABLE | T30 | screen-flows.md:180 완료를 유지하고 조회만 제공 · copy.md 1.7절·F4-33 "신청 완료 · 상태 다시 확인"과 같은 꼴 |
+| `book-done-late` | 예약 확정(22) | 예약 완료 · 취소할 수 없는 예약(1월 10일 18:00) | 22 → B · 13·14·15·16·17·18·28·09 갱신 → 18:00 필라테스 confirmed | T10 | 02 BKG-02(02-requirements.md:377) · screen-flows.md:311 |
+| `book-done-two` | 예약 확정(22) | 예약 완료 · 1월 13일 18:00 기초 요가 | 22(L, 고른 권) → B · 13·14·15·16·17·18·28·09 갱신 → 18:00 기초 요가 confirmed | T09 | 02 BKG-02(02-requirements.md:377) · screen-flows.md:311 |
+| `sheet-booked-new` | 예약 확정(22) | 방금 예약한 수업의 상세 · 예약중 | 14(L) → Mine confirmed, usedPassName · 17 → 남은 3회 | T09 | screen-flows.md:304 |
+| `book-full` | 예약 확정(22) | 마지막 자리를 놓침(CLASS_FULL) → 대기는 직접 선택 | 22 → CLASS_FULL → 13·14·16·17 갱신 → action join_waitlist | T06 | screen-flows.md:312 차감 없이 갱신 후 회원이 직접 대기를 선택 · 07-api-specification.md:138·256 · 09-member-design.md 예약 시안 질문 2 |
+| `day-13-full` | 예약 확정(22) | 만석 안내를 닫은 목록 | 13 갱신 → 8/8명 join_waitlist | T06 | screen-flows.md:312 |
+| `book-closed` | 예약 확정(22) | 그사이 예약 마감(BOOKING_CLOSED) | 22 → BOOKING_CLOSED → 13·14 갱신 → action booking_closed | T21, T30 | 07-api-specification.md:138 해당 날짜 13·대상 14 재조회 · screen-flows.md:180 확정 거절은 사유와 최신 상태를 보인다 |
+| `book-conflict` | 예약 확정(22) | 그사이 겹치는 예약이 생김(TIME_CONFLICT) | 22 → TIME_CONFLICT → 13·14 갱신 → conflictTitles [기초 요가] | T08 | 02 BKG-16(02-requirements.md:391) · 07-api-specification.md:138·270 |
+| `book-pass` | 예약 확정(22) | 고른 권을 쓸 수 없게 됨(PASS_ON_HOLD) → 다시 확인 | 22 → PASS_ON_HOLD → 14·17 갱신 → action need_pass | T07, T10 | screen-flows.md:312 권 오류는 14·17에서 다시 확인하고 임의로 권을 바꾸지 않는다 · 07-api-specification.md:139 |
+| `book-already` | 예약 확정(22) | 이미 예약된 수업(STATE_CHANGED) → 예약중으로 | 22 → STATE_CHANGED → 13·14·16 갱신 → Mine confirmed | T05 | 07-api-specification.md:137 원 조회를 갱신 · 07-api-specification.md:270 같은 수업 중복은 상태 · 02 BKG-04(02-requirements.md:379) |
+| `book-fail` | 예약 확정(22) | 일시 오류가 이어짐 → 다시 시도 | 22 → TEMPORARILY_UNAVAILABLE(자동 재시도 2회 포함, 효과 없음) | T30 | 07-api-specification.md:120 효과가 없다, 최대 2회 자동 재시도 · 07-api-specification.md:142 그 뒤 재시도 버튼과 지연 |
+| `book-checking` | 예약 결과 확인(X8) | 응답 유실 → X8로 결과 확인 중 | X8 get_command_result(book_class, R, null, {L, P1}) | T19 | 07-api-specification.md:120 응답 유실은 X8로 먼저 확인, 회원의 UNKNOWN은 원 주체와 권한이 확인될 때만 같은 R로 · 07-api-specification.md:112 X8 · screen-flows.md:177 결과 확인 중까지 중복 제출 막음 |
+| `book-unknown` | 예약 결과 확인(X8) | 결과를 아직 모름 → 결과 확인만 | X8 → 응답 없음 · 간격을 늘려 같은 조회 반복 | T19 | screen-flows.md:178·179 X8 유실은 X8로 확인, 알 수 없는 결과는 보류 · copy.md F4-28·F8-27과 같은 꼴 |
+| `day-13-unknown` | 예약 결과 확인(X8) | 결과를 모른 채 시트를 닫은 목록 · 그 수업 잠금 | R 보관 · 22 재전송 없음 | T19 | screen-flows.md:177 다른 입구·재탭·화면 복귀 모두 중복 제출을 막는다, 창을 닫아도 취소로 간주하지 않는다 |
+| `book-denied` | 예약 결과 확인(X8) | X8 접근 거절 → 확인 중단, 09로 | X8 → ACCESS_DENIED · 확인과 재전송 중단 → 09 | T19, T28 | screen-flows.md:179 접근 거절은 확인과 재전송을 중단하고 허용된 09로 · 07-api-specification.md:125 22~25는 현재 등록이 있어야 한다 · copy.md F4-29·30과 같은 꼴 |
+| `sheet-wait` | 대기 신청(24) | 대기 신청 시트 · 지금은 차감 없음 | 14(L) → action join_waitlist, waitingCount 2, choices[P2 불가, P1] | T08 | 02 BKG-05(02-requirements.md:380) · 02-requirements.md:398 자리가 나면 자동으로 예약되고 횟수가 차감된다 · screen-flows.md:302 24는 지금 차감 없이 빈자리 발생 시 자동 확정 |
+| `wait-dialog` | 대기 신청(24) | 대기 확인창 | 제출 직전 14 갱신 → 24 전 | T08 | design-system.md 7절 확인창 대기 신청 영향 목록 · 07-api-specification.md:272 대기 시 자동 확정과 차감을 안내 |
+| `wait-busy` | 대기 신청(24) | 24 처리 중 | 24 join_waitlist(L, P1, R) → 결과를 바로 받는다 | T08, T19 | 07-api-specification.md:258 24 |
+| `wait-done` | 대기 신청(24) | 대기 신청 완료 → 대기중과 내 순번 | 24 → B(waiting) · 13·14·15·16 갱신 → 13일 waiting | T08 | 02 BKG-06(02-requirements.md:381) 버튼이 대기중으로 · 07-api-specification.md:272 차감·알림 없이 순번을 부여 |
+| `wait-checking` | 대기 신청(24) | 응답 유실 → X8로 결과 확인 중 | X8(join_waitlist, R, null, {L, P1}) | T19 | 07-api-specification.md:120 |
+| `full-wait-dialog` | 대기 신청(24) | 대기 확인창 · 마지막 자리를 놓친 수업 | 제출 직전 14 갱신 → 24 전 | T08 | design-system.md 7절 확인창 대기 신청 영향 목록 · 07-api-specification.md:272 대기 시 자동 확정과 차감을 안내 |
+| `full-wait-busy` | 대기 신청(24) | 24 처리 중 · 마지막 자리를 놓친 수업 | 24 join_waitlist(L, P1, R) → 결과를 바로 받는다 | T08, T19 | 07-api-specification.md:258 24 |
+| `full-wait-done` | 대기 신청(24) | 대기 신청 완료 → 대기중과 내 순번 · 마지막 자리를 놓친 수업 | 24 → B(waiting) · 13·14·15·16 갱신 → 13일 waiting | T08 | 02 BKG-06(02-requirements.md:381) 버튼이 대기중으로 · 07-api-specification.md:272 차감·알림 없이 순번을 부여 |
+| `sheet-waiting-new` | 대기 신청(24) | 방금 신청한 대기의 상세 · 내 대기 3번 | 14(L) → Mine waiting rank 3, waitingPass | T12 | screen-flows.md:305 |
+| `wait-new-dialog` | 대기 신청(24) | 방금 신청한 대기 취소 확인창 | 25 전 · 14로 같은 대기인지 확인 | T12 | screen-flows.md:305 25는 취소 한도와 무관하고 복구가 없다 |
+| `wait-new-done` | 대기 신청(24) | 방금 신청한 대기 취소 완료 → 처음 목록 | 25 → B · 13·14·15·16 갱신 → 13일 표시 없음 | T12 | screen-flows.md:311 |
+| `wait-closed` | 대기 신청(24) | 그사이 대기가 마감됨(WAITLIST_CLOSED) | 24 → WAITLIST_CLOSED → 13·14·16 갱신 → action waitlist_closed | T21 | screen-flows.md:312 24 거절은 13·14·16으로 빈자리와 대기 마감을 확인 · 02-requirements.md:537 대기 정원이 찼거나 취소 마감이 지남 |
+| `wait-seat` | 대기 신청(24) | 그사이 자리가 남(STATE_CHANGED) → 예약은 직접 선택 | 24 → STATE_CHANGED(만석 미만) → 13·14·16 갱신 → action book | T08 | 07-api-specification.md:258 만석 미만은 상태 · 07-api-specification.md:138 자동으로 대기나 다른 권을 선택하지 않는다 |
+| `sheet-waiting` | 대기중(25) | 대기중 상세 · 내 대기 1번 | 14(L) → Mine waiting rank 1, waitingPass{remainingUses 4, afterBooking 3, cancelsLeft 2} | T12 | 02 BKG-06(02-requirements.md:381) · screen-flows.md:305 순번·취소 마감·권 이름과 잔여·예상 잔여 · 07-api-specification.md:266 |
+| `wait-cancel-dialog` | 대기중(25) | 대기 취소 확인창 | 25 전 · 14로 같은 대기인지 확인 | T12 | screen-flows.md:305 25는 취소 한도와 무관하고 복구가 없다 · 02-requirements.md:596 뒤 순번이 당겨짐 |
+| `wait-cancel-busy` | 대기중(25) | 25 처리 중 | 25 cancel_wait(B, R) | T12, T29 | 07-api-specification.md:259 승격 선착은 상태 |
+| `wait-cancel-done` | 대기중(25) | 대기 취소 완료 → 겹치던 수업도 풀림 | 25 → B · 13·14·15·16 갱신 → 14일 표시 없음 | T12 | screen-flows.md:311 · 02-requirements.md:538 먼저 잡아 둔 예약이나 대기를 취소하면 다른 수업을 할 수 있다 |
+| `wait-cancel-checking` | 대기중(25) | 응답 유실 → X8로 결과 확인 중 | X8(cancel_wait, R, null, {B}) | T19 | 07-api-specification.md:120 |
+| `wait-promoted` | 대기중(25) | 승격이 먼저(STATE_CHANGED) → 예약중, 23 자동 호출 없음 | 25 → STATE_CHANGED → 14(Mine confirmed, 같은 B)·16 갱신 | T29 | screen-flows.md:307 승격이 먼저면 14·16을 갱신하고 자동으로 23을 보내지 않는다 · 07-api-specification.md:267 |
+| `promoted` | 대기중(25) | 새로고침에서 자동 예약 확인 · 대기중 → 예약중 | 앞사람 23 → 승격(같은 B, 차감 1회) → 13·15 다시 → 14일 confirmed | T09, T27, T29 | 02 BKG-14(02-requirements.md:389) · screen-flows.md:310 같은 예약 ID로 확정 · 09-member-design.md 예약 시안 질문 4 |
+| `wait-ended` | 대기중(25) | 취소 마감까지 자리가 없음 → 대기 종료(오늘이 1월 14일인 별도 가정) | 1월 14일 16:00 대기 종료(expired) → 13·15 다시 → action waitlist_closed, 14일 표시 없음 | T21 | 02-requirements.md:595 취소 마감 시각이 되면 남은 대기는 모두 끝나고 알림이 간다 · 02-requirements.md:537 취소 마감이 지나 대기할 수 없으면 대기 마감 · screen-flows.md:309 취소 마감이 먼저면 대기는 종료 · 09-member-design.md 예약 시안 질문 3 |
+| `sheet-promoted` | 대기중(25) | 자동 예약된 수업의 상세 · 남은 3회 | 14(L) → Mine confirmed · 17 → 남은 3회·취소 가능 2회 | T29 | 02-requirements.md:594 자동 예약 후는 일반 예약과 같다 |
+| `sheet-booked` | 예약중(23) | 예약중 상세 · 예약취소 | 14(L) → Mine confirmed, choices [], usedPassName, cancelBlock null · 17 → 남은 4회·취소 가능 2회 | T09 | 02 BKG-03(02-requirements.md:378) · screen-flows.md:304 선택 박스 대신 사용 권, 17로 잔여와 한도 · 07-api-specification.md:265 |
+| `sheet-booked-19` | 예약중(23) | 예약중 상세(1월 19일) | 14(L) → Mine confirmed | T09 | screen-flows.md:304 |
+| `sheet-booked-closed` | 예약중(23) | 취소할 수 없는 예약 · 취소 마감 지남 | 14(L) → cancelClosed=true, cancelBlock CANCEL_CLOSED | T09, T21 | 02 BKG-13(02-requirements.md:388) · 07-api-specification.md:268 cancelBlock으로 23을 비활성화하고 이유를 표시 |
+| `cancel-dialog` | 예약중(23) | 예약 취소 확인창 · 복구와 취소 가능 횟수 | 제출 직전 14 갱신 → 23 전 | T09 | 02-requirements.md:397 "횟수 1회가 복구돼요"·"취소 가능 횟수가 1회 줄어요" · design-system.md 7절 취소 확정은 위험 버튼 |
+| `cancel-new-dialog` | 예약중(23) | 방금 한 예약의 취소 확인창 · 3회 → 4회 | 23 전 · 14 갱신 | T09 | design-system.md 7절 확인창 예약 취소 영향 목록 |
+| `cancel-new-done` | 예약중(23) | 방금 한 예약 취소 완료 → 처음 목록 | 23 → B · 13·14·15·16·17·18·28·09 갱신 → 7/8명 book, 13일 표시 없음 | T09 | screen-flows.md:311 |
+| `cancel-norebook` | 예약중(23) | 예약 취소 확인창 · 예약 마감이 지나 다시 예약할 수 없음(별도 가정) | 14(L) → bookingClosed=true, cancelClosed=false, canRebook=false | T09 | 02-requirements.md:397 예약 마감이 이미 지난 수업이면 "취소하면 다시 예약할 수 없어요" · 02-requirements.md:601 예약 마감이 취소 마감보다 이른 센터 · 09-member-design.md 예약 시안 질문 3 |
+| `cancel-busy` | 예약중(23) | 23 처리 중 | 23 cancel_booking(B1, R) | T09, T21 | 07-api-specification.md:257 23 · 07-api-specification.md:272 취소 마감 미만이며 취소 잔여가 있어야 한다 |
+| `cancel-done` | 예약중(23) | 예약 취소 완료 → 예약하기로, 12일 표시 없음 | 23 → B1 · 13·14·15·16·17·18·28·09 갱신 → 6/8명, 남은 5회·취소 가능 1회 | T09 | 02 BKG-03·15(02-requirements.md:378·390) · screen-flows.md:311 |
+| `cancel-done-full` | 예약중(23) | 취소 뒤 자리가 대기자에게 넘어감 → 대기 신청(별도 가정) | 23 → 승격 → 13 갱신 → 8/8명 join_waitlist | T09, T27 | 02 BKG-03(02-requirements.md:378) 정원이 다시 차면 대기 신청 · screen-flows.md:311 |
+| `cancel-limit` | 예약중(23) | 취소 가능 횟수가 남지 않음(CANCEL_LIMIT_EXCEEDED) | 23 → CANCEL_LIMIT_EXCEEDED → 13·14·16·17 → cancelBlock CANCEL_LIMIT_EXCEEDED | T09 | 02 BKG-13(02-requirements.md:388) · screen-flows.md:312 이유를 갱신 |
+| `cancel-closed` | 예약중(23) | 그사이 취소 마감이 지남(CANCEL_CLOSED) | 23 → CANCEL_CLOSED → 13·14·16·17 → cancelBlock CANCEL_CLOSED | T21 | 07-api-specification.md:140·257 · 02-requirements.md:557 |
+| `cancel-checking` | 예약중(23) | 응답 유실 → X8로 결과 확인 중 | X8(cancel_booking, R, null, {B1}) | T19 | 07-api-specification.md:120 |
+| `sheet-present` | 수업 상세 · 읽기 전용 | 출석한 수업 | 14(L) → 지난 본인 확정, attendance present, usedPassName | T15 | 02-requirements.md:369 내 예약이 있던 지난 수업이면 그 예약에 쓴 수강권도 함께 · 02-requirements.md:522 시작한 내 예약은 출석·결석·확인 전 · 07-api-specification.md:265 지난 회수권은 이름만 |
+| `sheet-absent` | 수업 상세 · 읽기 전용 | 결석한 수업 | 14(L) → 지난 본인 확정, attendance absent, usedPassName | T15 | 02-requirements.md:369 내 예약이 있던 지난 수업이면 그 예약에 쓴 수강권도 함께 · 02-requirements.md:522 시작한 내 예약은 출석·결석·확인 전 · 07-api-specification.md:265 지난 회수권은 이름만 |
+| `sheet-unchecked` | 수업 상세 · 읽기 전용 | 출석 확인 전 | 14(L) → 지난 본인 확정, attendance null, usedPassName | T15 | 02-requirements.md:369 내 예약이 있던 지난 수업이면 그 예약에 쓴 수강권도 함께 · 02-requirements.md:522 시작한 내 예약은 출석·결석·확인 전 · 07-api-specification.md:265 지난 회수권은 이름만 |
+| `view-finished` | 수업 상세 · 읽기 전용 | 종료(내 예약 없음) | 14(L) → action finished, choices는 있어도 신청하지 않음 | - | 02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다 · 07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다 · 02-requirements.md:523 |
+| `view-closed` | 수업 상세 · 읽기 전용 | 예약 마감 | 14(L) → action booking_closed, choices는 있어도 신청하지 않음 | - | 02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다 · 07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다 · 02-requirements.md:527 |
+| `view-conflict` | 수업 상세 · 읽기 전용 | 시간 중복(저녁 요가) | 14(L) → action conflict, choices는 있어도 신청하지 않음 | T08 | 02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다 · 07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다 · 02-requirements.md:528 겹치는 수업 이름 |
+| `view-waitclosed` | 수업 상세 · 읽기 전용 | 대기 마감 | 14(L) → action waitlist_closed, choices는 있어도 신청하지 않음 | - | 02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다 · 07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다 · 02-requirements.md:529·537 |
+| `view-conflict-12` | 수업 상세 · 읽기 전용 | 시간 중복(기초 요가) | 14(L) → action conflict, choices는 있어도 신청하지 않음 | T08 | 02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다 · 07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다 |
+| `view-conflict-14` | 수업 상세 · 읽기 전용 | 시간 중복(대기 중인 필라테스) | 14(L) → action conflict, choices는 있어도 신청하지 않음 | T08 | 02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다 · 07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다 · 02-requirements.md:545 예약과 대기 사이도 겹칠 수 없다 |
+| `view-cancelled` | 수업 상세 · 읽기 전용 | 폐강 | 14(L) → action cancelled, choices는 있어도 신청하지 않음 | - | 02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다 · 07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다 · 02-requirements.md:521 · screen-flows.md:298 폐강·지난 상태를 구분 |
+| `view-notopen` | 수업 상세 · 읽기 전용 | 오픈 전 | 14(L) → action not_open, choices는 있어도 신청하지 않음 | T21 | 02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다 · 07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다 · 02-requirements.md:526 · 02-requirements.md:368 다음 주에 열리는 수업의 설명을 미리 읽을 수 있다 |
+
+합계 407개 상태(흐름 1~6 123개, 흐름 7~12 168개, 흐름 13 116개).
