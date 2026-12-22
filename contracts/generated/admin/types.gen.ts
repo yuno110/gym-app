@@ -359,6 +359,13 @@ export type CoachSuccess = {
 export type StaffVersionBody = {
     expectedVersion: number;
     requestId: string;
+} | {
+    expectedVersion: number;
+    /**
+     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     */
+    reason: string;
+    requestId: string;
 };
 
 export type StaffRefSuccess = {
@@ -370,6 +377,14 @@ export type StaffRefSuccess = {
 export type CoachPermissionsBody = {
     expectedVersion: number;
     permissions: StaffPermissions;
+    requestId: string;
+} | {
+    expectedVersion: number;
+    permissions: StaffPermissions;
+    /**
+     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     */
+    reason: string;
     requestId: string;
 };
 
@@ -619,12 +634,20 @@ export type StaffHistorySuccess = {
     ok: true;
 };
 
-export type StaffHistory = Array<{
+export type StaffHistory = Array<StaffEvent>;
+
+export type StaffEvent = {
     accountId?: string;
     actorLoginId: string;
+    actorRole: 'head' | 'coach';
     occurredAt: string;
     operation: 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach';
-}>;
+} | {
+    accountId?: string;
+    actorRole: 'app_admin';
+    occurredAt: string;
+    operation: 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach';
+};
 
 export type AdminCentersSuccess = {
     data: AdminCenters;
@@ -669,6 +692,15 @@ export type StaffAccountSuccess = {
     data: StaffAccount;
     error: null;
     ok: true;
+};
+
+export type HeadResetBody = {
+    expectedVersion: number;
+    /**
+     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     */
+    reason: string;
+    requestId: string;
 };
 
 export type StaffCentersSuccess = {
@@ -760,6 +792,13 @@ export type AdminCommand = {
     input: {
         accountId: string;
         expectedVersion: number;
+    } | {
+        accountId: string;
+        expectedVersion: number;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
     };
     operation: 'deactivate_coach';
     requestId: string;
@@ -769,6 +808,14 @@ export type AdminCommand = {
         accountId: string;
         expectedVersion: number;
         permissions: StaffPermissions;
+    } | {
+        accountId: string;
+        expectedVersion: number;
+        permissions: StaffPermissions;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
     };
     operation: 'replace_coach_permissions';
     requestId: string;
@@ -778,6 +825,14 @@ export type AdminCommand = {
         accountId: string;
         expectedVersion: number;
         permissions: StaffPermissions;
+    } | {
+        accountId: string;
+        expectedVersion: number;
+        permissions: StaffPermissions;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
     };
     operation: 'reactivate_coach';
     requestId: string;
@@ -786,6 +841,13 @@ export type AdminCommand = {
     input: {
         accountId: string;
         expectedVersion: number;
+    } | {
+        accountId: string;
+        expectedVersion: number;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
     };
     operation: 'reset_coach';
     requestId: string;
@@ -909,6 +971,13 @@ export type AdminCommand = {
 } | {
     centerId?: null;
     input: {
+        accountId: string;
+        expectedVersion: number;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
+    } | {
         accountId: string;
         expectedVersion: number;
     };
@@ -2607,7 +2676,7 @@ export type GetStaffAccountResponses = {
 export type GetStaffAccountResponse = GetStaffAccountResponses[keyof GetStaffAccountResponses];
 
 export type ResetHeadData = {
-    body: StaffVersionBody;
+    body: HeadResetBody;
     path: {
         accountId: string;
     };

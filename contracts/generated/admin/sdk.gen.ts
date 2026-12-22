@@ -153,7 +153,7 @@ export const getClassRoster = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * 자기 센터 최고 관리자만 활성·비활성 코치를 조회한다.
+ * 자기 센터 최고 관리자와 센터를 고른 앱 관리자만 활성·비활성 코치를 조회한다.
  */
 export const listCoaches = <ThrowOnError extends boolean = false>(options: Options<ListCoachesData, ThrowOnError>): RequestResult<ListCoachesResponses, ListCoachesErrors, ThrowOnError> => (options.client ?? client).get<ListCoachesResponses, ListCoachesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -162,7 +162,7 @@ export const listCoaches = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
- * 자기 센터 최고 관리자가 확인한 전체 권한 조합으로 코치를 발급한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ * 자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 확인한 전체 권한 조합으로 코치를 발급한다. 최고 관리자 발급 전에도 가능하다. reason은 받지 않는다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
  */
 export const issueCoach = <ThrowOnError extends boolean = false>(options: Options<IssueCoachData, ThrowOnError>): RequestResult<IssueCoachResponses, IssueCoachErrors, ThrowOnError> => (options.client ?? client).post<IssueCoachResponses, IssueCoachErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -175,7 +175,7 @@ export const issueCoach = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * 자기 센터 최고 관리자만 코치와 편집 버전을 조회한다.
+ * 자기 센터 최고 관리자와 센터를 고른 앱 관리자만 코치와 편집 버전을 조회한다.
  */
 export const getCoach = <ThrowOnError extends boolean = false>(options: Options<GetCoachData, ThrowOnError>): RequestResult<GetCoachResponses, GetCoachErrors, ThrowOnError> => (options.client ?? client).get<GetCoachResponses, GetCoachErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -184,7 +184,7 @@ export const getCoach = <ThrowOnError extends boolean = false>(options: Options<
 });
 
 /**
- * 자기 센터 최고 관리자가 코치의 세션과 임시값을 폐기한다. 기존 이력은 남는다.
+ * 자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 코치의 세션과 임시값을 폐기한다. 기존 이력은 남는다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 최고 관리자가 보내면 INVALID_INPUT이다.
  */
 export const deactivateCoach = <ThrowOnError extends boolean = false>(options: Options<DeactivateCoachData, ThrowOnError>): RequestResult<DeactivateCoachResponses, DeactivateCoachErrors, ThrowOnError> => (options.client ?? client).post<DeactivateCoachResponses, DeactivateCoachErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -197,7 +197,7 @@ export const deactivateCoach = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * 자기 센터 최고 관리자가 활성 코치의 전체 권한을 교체한다. 다음 요청부터 적용된다.
+ * 자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 활성 코치의 전체 권한을 교체한다. 다음 요청부터 적용된다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 최고 관리자가 보내면 INVALID_INPUT이다.
  */
 export const replaceCoachPermissions = <ThrowOnError extends boolean = false>(options: Options<ReplaceCoachPermissionsData, ThrowOnError>): RequestResult<ReplaceCoachPermissionsResponses, ReplaceCoachPermissionsErrors, ThrowOnError> => (options.client ?? client).put<ReplaceCoachPermissionsResponses, ReplaceCoachPermissionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -210,7 +210,7 @@ export const replaceCoachPermissions = <ThrowOnError extends boolean = false>(op
 });
 
 /**
- * 자기 센터 최고 관리자가 전체 권한을 재확인하고 임시 비밀번호를 새로 발급한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ * 자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 전체 권한을 재확인하고 임시 비밀번호를 새로 발급한다. 앱 관리자는 저장된 권한 집합이 달라질 때만 reason을 보낸다. 필요한데 없거나 필요 없는데 있으면 INVALID_INPUT이다. 최고 관리자는 보내지 않는다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
  */
 export const reactivateCoach = <ThrowOnError extends boolean = false>(options: Options<ReactivateCoachData, ThrowOnError>): RequestResult<ReactivateCoachResponses, ReactivateCoachErrors, ThrowOnError> => (options.client ?? client).post<ReactivateCoachResponses, ReactivateCoachErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -223,7 +223,7 @@ export const reactivateCoach = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * 자기 센터 최고 관리자가 활성 코치의 임시 비밀번호를 재발급하고 기존 세션을 종료한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ * 자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 활성 코치의 임시 비밀번호를 재발급하고 기존 세션을 종료한다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 최고 관리자가 보내면 INVALID_INPUT이다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
  */
 export const resetCoach = <ThrowOnError extends boolean = false>(options: Options<ResetCoachData, ThrowOnError>): RequestResult<ResetCoachResponses, ResetCoachErrors, ThrowOnError> => (options.client ?? client).post<ResetCoachResponses, ResetCoachErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -364,7 +364,7 @@ export const adjustUses = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * 자기 센터 최고 관리자와 history_read 코치만 조회한다. 대상 계정 ID는 최고 관리자만 받는다.
+ * 자기 센터 최고 관리자와 history_read 코치, 센터를 고른 앱 관리자가 조회한다. 대상 accountId는 최고 관리자와 앱 관리자만 받는다. 앱 관리자가 처리한 행은 actorRole이 app_admin이고 actorLoginId가 없다. 사유와 전후 값은 주지 않는다.
  */
 export const listStaffHistory = <ThrowOnError extends boolean = false>(options: Options<ListStaffHistoryData, ThrowOnError>): RequestResult<ListStaffHistoryResponses, ListStaffHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListStaffHistoryResponses, ListStaffHistoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -410,7 +410,7 @@ export const getStaffAccount = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * 앱 관리자가 최고 관리자의 임시 비밀번호를 재발급한다. 모든 기존 세션이 종료된다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ * 앱 관리자가 최고 관리자의 임시 비밀번호를 재발급한다. 모든 기존 세션이 종료된다. 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 항상 필수다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
  */
 export const resetHead = <ThrowOnError extends boolean = false>(options: Options<ResetHeadData, ThrowOnError>): RequestResult<ResetHeadResponses, ResetHeadErrors, ThrowOnError> => (options.client ?? client).post<ResetHeadResponses, ResetHeadErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -445,7 +445,7 @@ export const issueHead = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * 원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 앱 관리자는 38·46·47의 reason과 48·51의 note도 원 입력대로 보낸다. 관리자는 현재 직원 권한 또는 앱 관리자 자격으로 처리한 결과만 찾는다. 관리자 UNKNOWN은 재전송하지 않는다.
+ * 원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 앱 관리자는 38·46·47과 AM11-head·ST3~5의 reason, 48·51의 note도 원 입력대로 보낸다. 사유를 받기 전의 reset_head만 reason 없이 대조한다. 관리자는 현재 직원 권한 또는 앱 관리자 자격으로 처리한 결과만 찾는다. 관리자 UNKNOWN은 재전송하지 않는다.
  */
 export const getCommandResult = <ThrowOnError extends boolean = false>(options: Options<GetCommandResultData, ThrowOnError>): RequestResult<GetCommandResultResponses, GetCommandResultErrors, ThrowOnError> => (options.client ?? client).post<GetCommandResultResponses, GetCommandResultErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

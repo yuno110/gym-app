@@ -46,6 +46,10 @@ const card = {
   choices: array(ref('PassChoice')),
 };
 
+const staffEvent = { occurredAt: instant, accountId: uuid,
+  operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
+    'deactivate_coach', 'reactivate_coach') };
+
 export const models = {
   StaffCenters: array(object({ centerId: uuid, name: text, address: text, headIssued: bool })),
   StaffAccount: { oneOf: [
@@ -62,9 +66,13 @@ export const models = {
   StaffRef: object({ accountId: uuid }),
   StaffIssued: { oneOf: [ref('StaffRef'), object({ accountId: uuid,
     temporaryPassword: { type: 'string', readOnly: true }, temporaryUntil: instant })] },
-  StaffHistory: array(object({ occurredAt: instant, actorLoginId: text,
-    operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
-      'deactivate_coach', 'reactivate_coach'), accountId: uuid }, ['occurredAt', 'actorLoginId', 'operation'])),
+  // 앱 관리자가 처리한 행에는 역할만 있다. 대상 accountId는 최고 관리자와 앱 관리자에게만 준다.
+  StaffEvent: { oneOf: [
+    object({ ...staffEvent, actorRole: strings('head', 'coach'), actorLoginId: text },
+      ['occurredAt', 'operation', 'actorRole', 'actorLoginId']),
+    object({ ...staffEvent, actorRole: strings('app_admin') }, ['occurredAt', 'operation', 'actorRole']),
+  ] },
+  StaffHistory: array(ref('StaffEvent')),
   Empty: object({}),
   Registration: object({ registered: bool }),
   // 06·37은 지워진 신청의 같은 요청 키를 대조할 때 빈 객체도 돌려준다.

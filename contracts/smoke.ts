@@ -344,7 +344,8 @@ async function staffAccounts() {
   const target = { auth: f.admin, path: { ...path, accountId: coach.accountId } };
   assert.equal((await success(admin.listCoaches(center))).length, 1);
   assert.ok((await success(admin.getCoach(target))).active);
-  await failure(admin.listCoaches({ auth, path }), 403, 'ACCESS_DENIED');
+  // 앱 관리자는 고른 센터에서 최고 관리자와 같은 코치를 읽는다.
+  assert.deepEqual(await success(admin.listCoaches({ auth, path })), await success(admin.listCoaches(center)));
   assert.ok(!(await success(admin.listStaffAccounts({ auth }))).some(row => row.accountId === coach.accountId));
   const command = { ...path, ...request, input, operation: 'issue_coach' as const };
   assert.deepEqual(await success(admin.getCommandResult({ auth: f.admin, body: command })),
@@ -358,7 +359,11 @@ async function staffAccounts() {
   await success(admin.adminInitialPassword({ auth: restricted.accessToken, headers, body: { password } }));
   const worker = await success(admin.adminLogin({ headers, body: { loginId: input.loginId, password } }));
   const scope = { auth: worker.accessToken, path };
-  assert.ok((await success(admin.listStaffHistory(scope))).every(row => !('accountId' in row)));
+  await failure(admin.listCoaches(scope), 403, 'ACCESS_DENIED');
+  const seen = await success(admin.listStaffHistory(scope));
+  assert.ok(seen.every(row => !('accountId' in row)));
+  assert.deepEqual(seen.map(row => [row.operation, row.actorRole, 'actorLoginId' in row]),
+    [['issue_coach', 'head', true], ['issue_head', 'app_admin', false]]);
   await success(admin.replaceCoachPermissions({ ...target, body: { ...key(), permissions: [], expectedVersion: 1 } }));
   await failure(admin.listStaffHistory(scope), 403, 'ACCESS_DENIED');
   await failure(admin.deactivateCoach({ ...target, body: { ...key(), expectedVersion: 1 } }), 409, 'STATE_CHANGED');
@@ -368,12 +373,23 @@ async function staffAccounts() {
   await success(admin.reactivateCoach({ ...target, body: { ...key(), expectedVersion: 4, permissions: ['notice_read'] } }));
   assert.equal((await success(admin.listStaffHistory(center))).length, 6);
   return { operator: auth, resetHead: async () => {
-    const body = { ...key(), expectedVersion: 1 };
+    const reason = '계약 초기화 사유';
+    const body = { ...key(), expectedVersion: 1, reason };
+    // 명세에 어긋난 요청은 보내지 않는다. 서버의 400은 백엔드 시험이 확인한다.
+    const schema = requestValidator('AM11-head');
+    assert.ok(schema(body));
+    for (const wrong of [undefined, null, '', '  ', 7]) {
+      const { reason: _, ...rest } = body;
+      assert.equal(schema(wrong === undefined ? rest : { ...rest, reason: wrong }), false);
+    }
     const reset = await success(admin.resetHead({ auth, path: headPath, body }));
     assert.ok('temporaryPassword' in reset);
     assert.deepEqual(await success(admin.getCommandResult({ auth, body: { operation: 'reset_head',
-      requestId: body.requestId, input: { accountId, expectedVersion: 1 } } })),
+      requestId: body.requestId, input: { accountId, expectedVersion: 1, reason } } })),
       { state: 'DONE', result: { accountId } });
+    // 사유 없는 옛 형식은 결과 대조에만 남아 있다.
+    assert.deepEqual(await success(admin.getCommandResult({ auth, body: { operation: 'reset_head',
+      ...key(), input: { accountId, expectedVersion: 1 } } })), { state: 'UNKNOWN' });
     await success(admin.adminLogout({ headers, auth }));
   } };
 }
@@ -493,6 +509,77 @@ async function appBusiness(auth: string, a: string, b: string) {
   }
 }
 
+// 앱 관리자가 최고 관리자 미발급 센터에서 직원 관리 8개와 변경 5개의 X8을 부른다.
+async function appStaff(auth: string) {
+  const place = { centerId: f.otherCenter };
+  const at = { auth, path: place };
+  const reason = '계약 직원 사유';
+  assert.deepEqual(await success(admin.listCoaches(at)), []);
+  assert.deepEqual(await success(admin.listStaffHistory(at)), []);
+  const input = { loginId: 'contract.app.coach', permissions: ['notice_read'] as admin.StaffPermissions };
+  let r = key();
+  const issued = await success(admin.issueCoach({ ...at, body: { ...input, ...r } }));
+  assert.ok('temporaryPassword' in issued);
+  const { accountId } = issued;
+  const one = { auth, path: { ...place, accountId } };
+  type Query = admin.QueryBody;
+  type Asked = Query extends infer Q ? Q extends Query ? Omit<Q, 'centerId' | 'requestId'> : never : never;
+  const done = async (asked: Asked, requestId: string) => {
+    const body = { ...place, requestId, ...asked } as Query;
+    assert.deepEqual(await success(admin.getCommandResult({ auth, body })), { state: 'DONE', result: { accountId } });
+    await failure(admin.getCommandResult({ auth, body: { ...body, centerId: f.centerId } as Query }), 409, 'REQUEST_CONFLICT');
+    await failure(admin.getCommandResult({ auth: f.admin, body }), 403, 'ACCESS_DENIED');
+  };
+  await done({ operation: 'issue_coach', input }, r.requestId);
+  const permissions: admin.StaffPermissions = ['schedule_read', 'notice_read'];
+  await failure(admin.replaceCoachPermissions({ ...one, body: { ...key(), expectedVersion: 1, permissions } }), 400, 'INVALID_INPUT');
+  r = key();
+  await success(admin.replaceCoachPermissions({ ...one, body: { ...r, expectedVersion: 1, permissions, reason } }));
+  await done({ operation: 'replace_coach_permissions', input: { accountId, expectedVersion: 1, permissions, reason } }, r.requestId);
+  await failure(admin.resetCoach({ ...one, body: { ...key(), expectedVersion: 2 } }), 400, 'INVALID_INPUT');
+  r = key();
+  const reset = await success(admin.resetCoach({ ...one, body: { ...r, expectedVersion: 2, reason } }));
+  assert.ok('temporaryPassword' in reset);
+  await done({ operation: 'reset_coach', input: { accountId, expectedVersion: 2, reason } }, r.requestId);
+  await failure(admin.deactivateCoach({ ...one, body: { ...key(), expectedVersion: 3 } }), 400, 'INVALID_INPUT');
+  r = key();
+  await success(admin.deactivateCoach({ ...one, body: { ...r, expectedVersion: 3, reason } }));
+  await done({ operation: 'deactivate_coach', input: { accountId, expectedVersion: 3, reason } }, r.requestId);
+  // 재활성화는 저장된 권한 집합이 달라질 때만 사유를 받는다.
+  await failure(admin.reactivateCoach({ ...one, body: { ...key(), expectedVersion: 4, permissions, reason } }), 400, 'INVALID_INPUT');
+  await failure(admin.reactivateCoach({ ...one, body: { ...key(), expectedVersion: 4, permissions: [] } }), 400, 'INVALID_INPUT');
+  r = key();
+  await success(admin.reactivateCoach({ ...one, body: { ...r, expectedVersion: 4, permissions } }));
+  await done({ operation: 'reactivate_coach', input: { accountId, expectedVersion: 4, permissions } }, r.requestId);
+  await success(admin.deactivateCoach({ ...one, body: { ...key(), expectedVersion: 5, reason } }));
+  r = key();
+  await success(admin.reactivateCoach({ ...one, body: { ...r, expectedVersion: 6, permissions: [], reason } }));
+  await done({ operation: 'reactivate_coach', input: { accountId, expectedVersion: 6, permissions: [], reason } }, r.requestId);
+  assert.deepEqual(await success(admin.getCoach(one)),
+    { accountId, loginId: input.loginId, active: true, permissions: [], version: 7 });
+  const history = await success(admin.listStaffHistory(at));
+  assert.equal(history.length, 7);
+  for (const row of history) {
+    assert.deepEqual(Object.keys(row).sort(), ['accountId', 'actorRole', 'occurredAt', 'operation']);
+    assert.equal(row.actorRole, 'app_admin');
+  }
+  assert.ok(!JSON.stringify(history).includes(reason));
+  assert.ok(!(await success(admin.listStaffAccounts({ auth }))).some(row => row.accountId === accountId));
+
+  // 다른 센터의 코치, 없는 센터, 최고 관리자의 사유는 거절한다.
+  await failure(admin.getCoach({ auth, path: { ...path, accountId } }), 403, 'ACCESS_DENIED');
+  await failure(admin.listCoaches({ auth, path: { centerId: randomUUID() } }), 403, 'ACCESS_DENIED');
+  const [mine] = await success(admin.listCoaches(center));
+  await failure(admin.resetCoach({ auth: f.admin, path: { ...path, accountId: mine.accountId },
+    body: { ...key(), expectedVersion: mine.version, reason } }), 400, 'INVALID_INPUT');
+  for (const id of ['ST4', 'ST5-deactivate'] as const) {
+    const body = requestValidator(id);
+    const fields = { ...key(), expectedVersion: 1 };
+    assert.ok(body(fields) && body({ ...fields, reason }));
+    for (const wrong of [null, '', '  ', 7]) assert.equal(body({ ...fields, reason: wrong }), false);
+  }
+}
+
 async function main() {
   const { operator, resetHead } = await staffAccounts();
   const a = await startup();
@@ -500,6 +587,7 @@ async function main() {
   const second = await approve(f.member);
   await bookings(a, f.member, first, second);
   await appBusiness(operator, a, f.member);
+  await appStaff(operator);
   await success(member.passwordCheck({ auth: a, body: { password } }));
   await success(member.requestWithdrawal({ auth: a, body: key() }));
   await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');

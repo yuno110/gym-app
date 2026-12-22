@@ -1,6 +1,6 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V22까지 구현한 **77개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V23까지 구현한 **77개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
@@ -17,7 +17,7 @@ npm ci --ignore-scripts
 npm test
 ~~~
 
-- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~22를 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
+- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~23을 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
 - `npm run typecheck`는 저장된 양쪽 SDK와 시험 코드의 타입만 검사한다. Docker 없이 실행할 수 있다.
 - 의도한 계약 변경은 `npm run generate`로 반영한 뒤 `npm test`를 실행한다. 생성 폴더의 예상 밖 파일은 자동으로 지우지 않는다. 이전 생성 파일인지 확인하고 정리한다. `git diff -- openapi.json generated`와 `git status --short`로 삭제·추가와 호환 영향을 함께 검토한다. 재생성 검사는 차이를 검출하며 변경의 하위 호환성이나 배포 여부를 판정하지 않는다.
 - 변경마다 [기존 백엔드 시험](../backend/README.md#시험)도 별도로 실행한다. Windows는 `backend`에서 `.\gradlew.bat test --rerun --console=plain`, 다른 환경은 `./gradlew test --rerun --console=plain`이다.
@@ -99,7 +99,7 @@ if (session.passwordChangeRequired) {
 
 ### 센터 직원 계정
 
-[계약 13개와 권한 조합](../docs/backend/07-api-specification.md#staff-accounts)을 적용한다. 앱 관리자는 `listStaffCenters`에서 기존 센터를 선택해 `issueHead`로 발급한다. `listStaffAccounts`·`getStaffAccount`는 앱 관리자·최고 관리자만 반환하고 `resetHead`는 최고 관리자 전용 초기화다. 최고 관리자는 자기 센터에서 `listCoaches`·`getCoach`·`issueCoach`·`replaceCoachPermissions`·`resetCoach`·`deactivateCoach`·`reactivateCoach`를 사용한다. `listStaffHistory`는 최고 관리자와 history_read 코치에게 서로 다른 범위를 반환한다.
+[계약 13개와 권한 조합](../docs/backend/07-api-specification.md#staff-accounts)을 적용한다. 앱 관리자는 `listStaffCenters`에서 기존 센터를 선택해 `issueHead`로 발급한다. `listStaffAccounts`·`getStaffAccount`는 앱 관리자·최고 관리자만 반환하고 `resetHead`는 최고 관리자 전용 초기화다. 최고 관리자는 자기 센터에서 `listCoaches`·`getCoach`·`issueCoach`·`replaceCoachPermissions`·`resetCoach`·`deactivateCoach`·`reactivateCoach`를 사용한다. V23부터 앱 관리자도 고른 센터에서 같은 7개를 쓴다. `listStaffHistory`는 최고 관리자·앱 관리자와 history_read 코치에게 서로 다른 범위를 반환한다.
 
 `adminCenters`의 권한·버전은 요청 시점 기준이다. 권한 저장과 재활성화에는 확인한 전체 목록을 보내고, 기존 대상의 변경에는 직전 조회의 version을 expectedVersion으로 넣는다. 변경 뒤 대상과 목록을 다시 읽는다. 아래는 처리 중에만 원 요청을 유지하는 발급과 유실 확인의 입력 예다.
 
@@ -132,13 +132,34 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 
 [관리자 웹 결정](../docs/admin-web/screen-flows.md#premise) 중 U33은 별도 미확인 목록을 제외한다. U34~41은 지점별 계정, 발급·인계·임시 비밀번호와 권한 관리를 정한다. U42~44는 업무별 정보 범위·선행 권한·이력 최소화를 정한다. [Q-53~60의 이행 제안](../docs/admin-web/backend-requests.md#roles)과 현재 API를 구별한다. 38·47~50·52와 해당 X8은 직원 중 최고 관리자만 허용한다. 앱 관리자는 V22부터 아래 18개를 선택한 센터에서 처리한다.
 
-**앱 관리자의 센터 업무(V22)** · `listStaffCenters`에서 고른 `centerId`를 X3·35·X4·X5·X6과 36~38·40·41·45~52에 그대로 넣는다. Y3는 계속 빈 배열이며 센터를 고르는 별도 호출은 없다. 직원 관리(ST)와 그 X8에는 아직 접근할 수 없다.
+**앱 관리자의 센터 업무(V22)** · `listStaffCenters`에서 고른 `centerId`를 X3·35·X4·X5·X6과 36~38·40·41·45~52에 그대로 넣는다. Y3는 계속 빈 배열이며 센터를 고르는 별도 호출은 없다.
 
 - `adminDisconnect`·`revokePass`·`changePassEnd`는 `reason`이, `adjustUses`는 기존 `note`가 필수다. `adminCancelBooking`은 종료 전에도 `note`·`cancelReview`·`warningConfirmed`가 모두 필수다. X5의 `noteRequired`도 앱 관리자에게는 항상 true다. 나머지 8개 변경은 사유를 받지 않는다. 직원이 `reason`을 보내면 `INVALID_INPUT`이다.
 - 본문 타입은 직원 입력(`reason` 없음)과 앱 관리자 입력(`reason` 필수)의 합이다. 타입만으로 현재 처리자를 구별하지 못하므로 화면은 AM2의 `isAppAdmin`으로 입력을 고른다. 51은 두 처리자의 형태가 같아 앱 관리자의 `note` 필수를 타입이 아닌 설명과 서버가 정한다.
 - X8에는 `reason`·`note`를 포함한 원 입력을 보낸다. 현재 자격으로 처리한 결과만 DONE이다. 자격이 회수된 뒤 다시 부여되면 이전 결과는 UNKNOWN이며 재전송하지 않는다. 사유·전후 값·처리자는 어떤 응답에도 없다. [HTTP 예시](smoke.ts)의 `appBusiness`가 최고 관리자 미발급 센터에서 18개와 X8을 부른다.
 
-U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연결·해제 전용 X8은 구현 전에 폐기했다. 일반 변경의 R과 단건 X8은 유지한다. [V20 이후 목표](../docs/backend/07-api-specification.md#app-admin)는 위 18개를 포함해 앱 관리자가 전체 센터 목록에서 센터를 직접 선택해 최고 관리자와 같은 업무를 조회·변경하는 것이다. 센터 소속이나 A를 만들지 않고 실제 앱 관리자 계정과 당시 자격, 대상 센터를 기록한다. [정지한 센터에서의 회원·직원 접근 제한과 대기 처리](../docs/backend/07-api-specification.md#suspended-center), 직원 관리의 변경 사유·이력 표시 제한, 로그인 시 인증 앱 OTP와 기록 조회도 후속이다. ST-history의 처리자 아이디 반환은 V20 기준이다.
+<a id="v23-app"></a>
+
+**앱 관리자의 직원 관리(V23)** · 같은 `centerId`로 코치 조회·발급·권한 교체·초기화·비활성화·재활성화와 `listStaffHistory`를 부른다. 최고 관리자 발급 전인 센터에서도 된다.
+
+| 호출 | 앱 관리자의 `reason` |
+|---|---|
+| `resetHead`, `replaceCoachPermissions`, `resetCoach`, `deactivateCoach` | 필수 |
+| `reactivateCoach` | 저장된 권한 집합이 달라질 때만 필수. 같으면 키를 보내지 않는다 |
+| `issueHead`, `issueCoach` | 받지 않음 |
+
+최고 관리자는 어디에도 `reason`을 보내지 않는다. 어긋나면 `INVALID_INPUT`이다. X8에는 보낸 `reason`을 그대로 넣는다. [HTTP 예시](smoke.ts)의 `appStaff`가 미발급 센터에서 8개와 X8을 부른다.
+
+**V23에서 호환되지 않는 타입 변경**
+
+| 타입 | 바뀐 점 | 옮기는 방법 |
+|---|---|---|
+| `HeadResetBody`(새 이름) | `resetHead`의 본문이 `StaffVersionBody`에서 바뀌고 `reason`이 필수다 | 최고 관리자 초기화 화면에 사유 칸을 두고 빈 값을 막는다. 응답 유실 확인용 X8 input에도 같은 `reason`을 넣는다 |
+| `StaffHistory` | 행이 `StaffEvent` 합 타입이다. `actorRole`이 추가되고 `actorLoginId`는 직원 처리 행에만 있다 | `row.actorRole === 'app_admin'`이면 ‘앱 관리자’로 표시하고 그 밖에서만 `actorLoginId`를 읽는다 |
+| `StaffVersionBody`, `CoachPermissionsBody` | 최고 관리자 형태와 `reason`이 있는 앱 관리자 형태의 합이다. 기존 최고 관리자 호출은 그대로 컴파일된다 | AM2의 `isAppAdmin`으로 사유 칸을 보이고 앱 관리자일 때만 `reason`을 넣는다 |
+| X8 `reset_head`의 input | `reason`이 있는 형태와 없는 옛 형태의 합이다 | 새 요청은 `reason`을 넣는다. 옛 형태는 V23 전 요청의 확인에만 쓴다 |
+
+U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연결·해제 전용 X8은 구현 전에 폐기했다. 일반 변경의 R과 단건 X8은 유지한다. [V20 이후 목표](../docs/backend/07-api-specification.md#app-admin)는 위 18개와 직원 관리를 포함해 앱 관리자가 전체 센터 목록에서 센터를 직접 선택해 최고 관리자와 같은 업무를 조회·변경하는 것이다. 센터 소속이나 A를 만들지 않고 실제 앱 관리자 계정과 당시 자격, 대상 센터를 기록한다. [정지한 센터에서의 회원·직원 접근 제한과 대기 처리](../docs/backend/07-api-specification.md#suspended-center), 사유와 전후 값을 보여 주는 이력 상세, 로그인 시 인증 앱 OTP와 기록 조회도 후속이다.
 
 웹 센터 개설·수정, 다른 앱 관리자 초기화, Y3 외의 Y 요청은 후속이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
 
@@ -171,3 +192,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V22 앱 관리자 센터 업무 시험 (2026-12-22)
 
 `npm run generate`, `npm run typecheck`, `npm test`로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 259회로 전체 77개 호출의 성공과 400·401·403·409·429·503을 확인했다. 앱 관리자 토큰으로 최고 관리자 미발급 센터의 업무 18개와 변경 13개의 X8, 사유 누락, 센터 불일치, 없는 센터의 거절을 확인했다.
+
+### V23 앱 관리자 직원 관리 시험 (2026-12-22)
+
+`npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 301회로 전체 77개 호출의 성공과 400·401·403·409·429·503을 확인했다. 앱 관리자 토큰으로 최고 관리자 미발급 센터의 직원 관리 8개와 변경 5개의 X8, 사유 누락과 불필요한 사유, 다른 센터의 코치, 이력의 처리자 표시를 확인했다.
