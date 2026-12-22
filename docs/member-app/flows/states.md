@@ -2,7 +2,7 @@
 
 [검토 기록](README.md)
 
-각 흐름 HTML의 상태 정의에서 생성한 목록이다. 2026-12-22 흐름 1~12를 현행 서버 계약에 맞춰 다시 생성했다(**수정 완료, 독립 검증 통과(2026-12-22)**, [바뀐 점과 07 줄 번호 읽는 법](README.md#server-sync)). 이어 같은 날 임시 문구 확정을 반영하며 흐름 4에 두 상태를 더했다(**작성 완료, 독립 검증 전**, [바뀐 점](README.md#phrases-final)). 아래 줄 번호 설명은 그 전 기준이고, 이때 고친 상태의 startup-api-matrix.md·07-api-specification.md 줄은 현재 줄이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 원문 줄 번호는 모두 현재 원문(원격 `main` `c5872ff`. 이 브랜치의 원문 문서도 같다)의 줄이다. 시안을 처음 그린 기준 커밋 `fdfbf73`과 견주면 screen-flows.md·startup-api-matrix.md·07-api-specification.md는 그 뒤 줄을 제자리에서만 고쳐 줄 번호가 같고("2026-12-17 결정"이 붙은 근거처럼 고친 줄의 글은 현재 원문의 글이다), 01-tech-stack.md·terms-site-hosting.md는 그 뒤 참조한 줄보다 앞에 줄이 더해져 `fdfbf73`의 줄 번호와 다르다. 흐름 7~12(범위 밖이던 P0 11행, 2026-12-17)의 "호출과 응답"은 07 기준 요청·응답이며 괄호 안은 [07 대조표](p0-rest-api-check.md)의 행 번호다. 그 원문 줄 번호는 기준 커밋 `d1953fd`의 줄이다(이 브랜치에서 줄 수가 바뀐 원문은 design-system.md뿐이고 흐름 7~12는 그 문서를 절 이름으로만 가리킨다).
+각 흐름 HTML의 상태 정의에서 생성한 목록이다. 2026-12-22 흐름 1~12를 현행 서버 계약에 맞춰 다시 생성했다(**수정 완료, 독립 검증 통과(2026-12-22)**, [바뀐 점과 07 줄 번호 읽는 법](README.md#server-sync)). 이어 같은 날 임시 문구 확정을 반영하며 흐름 4에 두 상태를 더했다(**수정 완료, 독립 검증 통과(2026-12-22)**, [바뀐 점](README.md#phrases-final)). 아래 줄 번호 설명은 그 전 기준이고, 이때 고친 상태의 startup-api-matrix.md·07-api-specification.md 줄은 현재 줄이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 원문 줄 번호는 모두 현재 원문(원격 `main` `c5872ff`. 이 브랜치의 원문 문서도 같다)의 줄이다. 시안을 처음 그린 기준 커밋 `fdfbf73`과 견주면 screen-flows.md·startup-api-matrix.md·07-api-specification.md는 그 뒤 줄을 제자리에서만 고쳐 줄 번호가 같고("2026-12-17 결정"이 붙은 근거처럼 고친 줄의 글은 현재 원문의 글이다), 01-tech-stack.md·terms-site-hosting.md는 그 뒤 참조한 줄보다 앞에 줄이 더해져 `fdfbf73`의 줄 번호와 다르다. 흐름 7~12(범위 밖이던 P0 11행, 2026-12-17)의 "호출과 응답"은 07 기준 요청·응답이며 괄호 안은 [07 대조표](p0-rest-api-check.md)의 행 번호다. 그 원문 줄 번호는 기준 커밋 `d1953fd`의 줄이다(이 브랜치에서 줄 수가 바뀐 원문은 design-system.md뿐이고 흐름 7~12는 그 문서를 절 이름으로만 가리킨다).
 
 ## 흐름 1 · 시작·버전·로그인·세션
 
@@ -92,7 +92,7 @@
 
 ## 흐름 4 · 센터 없음·검색·동의·신청
 
-[flow-4-center.html](flow-4-center.html) · 상태 37개 · 새 상태 `detail-closed` `detail-rejected-closed` **수정 완료, 독립 검증 통과(2026-12-22)** · `apply-closed` `apply-rejected-closed` **작성 완료, 독립 검증 전**
+[flow-4-center.html](flow-4-center.html) · 상태 37개 · 새 상태 `detail-closed` `detail-rejected-closed` **수정 완료, 독립 검증 통과(2026-12-22)** · `apply-closed` `apply-rejected-closed` **수정 완료, 독립 검증 통과(2026-12-22)**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
