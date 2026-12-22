@@ -1,6 +1,6 @@
 # 회원 앱 시작부터 첫 센터까지 · 화면별 요청·응답 대조표
 
-> **2026-12-22 계약 인계** · 아래 표는 현행 계약으로 고쳤다. “전환 전” 기록 문단과 일부 JSON 예시의 RPC 이름만 전환 전 것이다. 실제 호출에는 [생성한 회원 클라이언트와 HTTP 예시](../../contracts/README.md)와 [07의 전송 규칙](../backend/07-api-specification.md#wire)을 적용한다. X1 뒤 저장된 갱신 토큰이 있을 때만 A5를 호출하며, 로그인·갱신 성공 뒤 02의 `registered`와 09의 `active`·`requests`·`globalUnread`·`today`를 읽는다. 로그아웃은 E1 한 번이며 신청·취소·삭제(06~08)는 결과를 바로 돌려준다. 이 세 변경의 응답 유실은 X8로 확인한다. [계정 전체 탈퇴 34](screen-flows.md#exit)는 X8을 쓰지 않는다. Q·X7·PENDING, E2~5, 별도 33과 옛 인증 서버 GET은 사용하지 않는다. 29·30과 X2는 미구현이다. 생성 클라이언트의 서버 시험과 아래 화면 실측은 구분한다.
+> **2026-12-22 계약 인계** · 아래 표는 현행 계약으로 고쳤다. “전환 전” 기록 문단과 일부 JSON 예시의 RPC 이름만 전환 전 것이다. 실제 호출에는 [생성한 회원 클라이언트와 HTTP 예시](../../contracts/README.md)와 [07의 전송 규칙](../backend/07-api-specification.md#wire)을 적용한다. X1 뒤 저장된 갱신 토큰이 있을 때만 A5를 호출하며, 로그인·갱신 성공 뒤 02의 `registered`와 09의 `active`·`requests`·`globalUnread`·`today`를 읽는다. 로그아웃은 E1 한 번이며 신청·취소·삭제(06~08)는 결과를 바로 돌려준다. 이 세 변경의 응답 유실은 X8로 확인한다. [계정 전체 탈퇴 34](screen-flows.md#exit)는 X8을 쓰지 않는다. Q·X7·PENDING, E2~5, 별도 33과 옛 인증 서버 GET은 사용하지 않는다. 29·30은 미구현이다. X2는 구현됐고 알림 설정 값만 31과 함께 뒤에 더해진다. 생성 클라이언트의 서버 시험과 아래 화면 실측은 구분한다.
 
 [02 요구사항](../foundation/02-requirements.md) · [01 인증](../foundation/01-tech-stack.md) · [07 전송 규칙](../backend/07-api-specification.md#wire) · [8단계](../plan/stages/08-backend.md) · [9단계](../plan/stages/09-member-design.md)
 
@@ -53,7 +53,7 @@
 
 [센터 계약](../backend/07-api-specification.md#center) · [접수·오류](../backend/07-api-specification.md#command) · [알림·기기](../backend/07-api-specification.md#push)
 
-**전환 후 CTR-02~05** · [검색·신청 계약 초안](../backend/07-api-specification.md#draft-discovery)의 필드·오류는 미구현이다. V20은 생성 직후 검색된다. 아래 검색·상세는 최고 관리자 발급 뒤 자동 노출하는 목표를 적용한다. 09의 신청 취소·카드 삭제는 신청 상태가 맞으면 정지한 센터에서도 연다(2026-12-22 사용자 결정, 계약 반영은 백엔드에 요청). 회원 응답·오류·화면에 운영 정지 표현과 사유를 싣지 않는다.
+**CTR-02~05** · [검색·신청 계약](../backend/07-api-specification.md#draft-discovery)의 필드·오류는 구현됐다(V24 발급 기준 검색과 미발급 센터 신청 거절, V25 `canRequestJoin`과 정지). 아래 검색·상세는 최고 관리자 발급 뒤 자동 노출을 적용한다. 09의 신청 취소·카드 삭제는 신청 상태가 맞으면 정지한 센터에서도 연다(2026-12-22 사용자 결정). 회원 응답·오류·화면에 운영 정지 표현과 사유를 싣지 않는다.
 
 | 화면·요구 ID | 계정·세션·센터 / 목적·단계 | 입력 → 응답 예 | 예상 표시·다음 화면과 호출 | 금지 | 뒤로·복귀 | 실측 |
 |---|---|---|---|---|---|---|
