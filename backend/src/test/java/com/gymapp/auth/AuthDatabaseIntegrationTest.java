@@ -162,7 +162,8 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					where schemaname = 'private' and tablename <> 'shedlock'"""))
 				.isEqualTo("gym_activity_detail;gym_activity_read;gym_actor_check;gym_admin_grant;gym_auth;gym_auth_prune;"
 						+ "gym_command_accept;gym_command_exec;gym_device_write;"
-						+ "gym_incomplete_cleanup;gym_notify;gym_phone_change;gym_platform_log;gym_platform_read;gym_registered_lookup;gym_result_prune;gym_signup;gym_withdrawal");
+						+ "gym_incomplete_cleanup;gym_notify;gym_phone_change;gym_platform_log;gym_platform_read;"
+						+ "gym_push_create;gym_push_prepare;gym_push_read,gym_push_resume;gym_registered_lookup;gym_result_prune;gym_signup;gym_withdrawal");
 
 			// 진입 함수 15개(V2 14개 + V3 auth_change_phone, auth_logout 은 두 인자로 교체): gym_auth 소유 definer,
 			// search_path 고정, gym_app 만 EXECUTE, PUBLIC 없음

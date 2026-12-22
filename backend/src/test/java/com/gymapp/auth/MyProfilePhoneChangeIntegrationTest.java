@@ -65,14 +65,19 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 
 	// ---------------------------------------------------------------- X2
 
+	/** 바꾼 적 없는 푸시 설정. */
+	private static final java.util.List<Map<String, Object>> ALL_ON = PushPreferenceIntegrationTest.KINDS.stream()
+		.map(kind -> map("kind", kind, "enabled", true)).toList();
+
 	@Test
 	void profileReturnsOnlyOwnCurrentValues() throws Exception {
 		Person a = person();
 		Person b = person();
 		JsonNode mine = data(me(a.token()));
-		assertThat(Set.copyOf(mine.propertyNames())).isEqualTo(Set.of("name", "birthDate", "gender", "phone", "loginMethod"));
+		assertThat(Set.copyOf(mine.propertyNames())).isEqualTo(Set.of("name", "birthDate", "gender", "phone", "loginMethod",
+				"pushEnabled", "items"));
 		assertThat(mine).isEqualTo(this.objectMapper.valueToTree(Map.of("name", PROFILE_NAME, "birthDate", PROFILE_BIRTH,
-				"gender", "female", "phone", normalized(a.phone()), "loginMethod", "phone")));
+				"gender", "female", "phone", normalized(a.phone()), "loginMethod", "phone", "pushEnabled", true, "items", ALL_ON)));
 		assertThat(myPhone(b.token())).isEqualTo(normalized(b.phone()));
 
 		// 04와 A6 직후 바뀐 값을 준다. 다른 회원의 값은 그대로다.
@@ -81,7 +86,7 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		String next = newPhone();
 		ok(change(a.token(), next, sendCode(a.token(), next)));
 		assertThat(data(me(a.token()))).isEqualTo(this.objectMapper.valueToTree(Map.of("name", "새 이름", "birthDate",
-				"1999-01-31", "gender", "male", "phone", normalized(next), "loginMethod", "phone")));
+				"1999-01-31", "gender", "male", "phone", normalized(next), "loginMethod", "phone", "pushEnabled", true, "items", ALL_ON)));
 		assertThat(data(me(b.token())).path("name").asString()).isEqualTo(PROFILE_NAME);
 		assertThat(myPhone(b.token())).isEqualTo(normalized(b.phone()));
 	}
