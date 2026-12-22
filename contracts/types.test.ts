@@ -43,6 +43,17 @@ member.signupStatus({ query: { phone: id } });
 const missingSnapshot: admin.ApproveBody = { mode: 'reconnect', confirmed: true, review: id, requestId: id };
 const staffRevoke: admin.RevokeBody = { requestId: id };
 const appRevoke: admin.RevokeBody = { requestId: id, reason: id };
+const headReset: admin.HeadResetBody = { requestId: id, expectedVersion: 1, reason: id };
+// @ts-expect-error AM11-head는 항상 사유가 필요하다.
+const reasonlessReset: admin.HeadResetBody = { requestId: id, expectedVersion: 1 };
+const coachResets: admin.StaffVersionBody[] = [{ requestId: id, expectedVersion: 1 }, { requestId: id, expectedVersion: 1, reason: id }];
+// @ts-expect-error 코치 발급에는 reason 키가 없다.
+const coachReason: admin.CoachIssueBody = { requestId: id, loginId: id, permissions: [], reason: id };
+const oldReset: admin.QueryBody = { operation: 'reset_head', requestId: id, input: { accountId: id, expectedVersion: 1 } };
+declare const event: admin.StaffEvent;
+// @ts-expect-error 앱 관리자가 처리한 행에는 아이디가 없다.
+const processor: string = event.actorLoginId;
+const staffProcessor: string | null = event.actorRole === 'app_admin' ? null : event.actorLoginId;
 // @ts-expect-error 38·46·47의 reason은 null일 수 없다.
 const nullReason: admin.DisconnectBody = { requestId: id, reason: null };
 // @ts-expect-error 사유를 받지 않는 업무에는 reason 키가 없다.

@@ -16,7 +16,7 @@
 | 인증 | 31 계정 id=U, 32 세션의 id=S와 account_id=U 동시 일치 | 관리자 전용을 제외한 본인 가입 상태, 미완료자의 조건부 가입 |
 | 회원 N | 인증과 01.auth_user_id=U | 본인 계정·신청·설정·예외 알림, 센터 검색 |
 | 등록 M(C) | 회원 N과 08.id=M, center_id=C, member_id=N, status=active | 해당 센터 노출 자료와 이 M의 권·예약 |
-| 앱 관리자 | 일반 S, 37의 U와 미회수 자격 | 본인 확인·전체 센터 목록·최고 관리자 및 앱 관리자 계정 조회·최고 관리자 발급과 초기화 및 해당 X8. [V22](#v22-app)부터 선택한 C의 센터 업무 18개와 그 X8. 직원 관리는 후속 |
+| 앱 관리자 | 일반 S, 37의 U와 미회수 자격 | 본인 확인·전체 센터 목록·최고 관리자 및 앱 관리자 계정 조회·최고 관리자 발급과 초기화 및 해당 X8. [V22](#v22-app)부터 선택한 C의 센터 업무 18개와 그 X8. [V23](#v23-app)부터 선택한 C의 직원 관리 8개와 그 X8 |
 | 센터 코치 | 일반 S, 38의 활성 코치, 해당 C의 본인 미회수 04 | [업무별 권한표](07-api-specification.md#staff-business)에 따른 요청과 응답만 허용한다. V21까지 `history_read`는 계정 변경 시각·처리자 아이디·행위만 제공한다. [U52 적용 후](#app-admin)에는 앱 관리자 아이디를 뺀다 |
 | 관리자 A(C) | 일반 S, 38의 활성 최고 관리자와 04.id=A, auth_user_id=U, center_id=C, revoked_at IS NULL | 해당 센터의 명시된 관리자 호출만 |
 | 운영·작업 | Spring 안의 각 작업과 허용 함수, 운영 CLI | 배포·운영, 예약 작업, 발송, 정리, 약관 W·DB 대조(terms 읽기 전용)를 분리 |
@@ -176,7 +176,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 #### V21 앱 관리자 내부 권한과 후속 보호 조치
 
-**인가 기준** · [앱 관리자 정책](../foundation/02-requirements.md#app-admin)은 센터 선택을 권한 부여로 취급하지 않는다. 요청마다 유효한 `admin_web` 일반 S, 31의 관리자 U, 미회수 37의 실제 자격 ID, 요청한 C와 동작을 확인한다. C의 자료만 읽고 쓰며 하위 대상과 부모 C를 모두 대조한다. 전체 센터 조회와 센터 생성처럼 C가 없는 고유 업무는 별도 허용 목록을 쓴다. 자격·소속이 모호하거나 제한 세션이면 거절한다. 계정·역할·A·자격 ID를 요청 값으로 대신하지 않는다. [잠금 후 재검사](05-database-functions.md#app-admin)는 이전 성공 반환에도 필요하다. [V21](#v21-actor)은 내부 실행 경계, [V22](#v22-app)는 센터 업무 18개의 외부 조회·변경·X8까지 적용한 내용이다. 직원 관리 확장, 센터 상태·이력 표시·로그인 보호는 후속이다.
+**인가 기준** · [앱 관리자 정책](../foundation/02-requirements.md#app-admin)은 센터 선택을 권한 부여로 취급하지 않는다. 요청마다 유효한 `admin_web` 일반 S, 31의 관리자 U, 미회수 37의 실제 자격 ID, 요청한 C와 동작을 확인한다. C의 자료만 읽고 쓰며 하위 대상과 부모 C를 모두 대조한다. 전체 센터 조회와 센터 생성처럼 C가 없는 고유 업무는 별도 허용 목록을 쓴다. 자격·소속이 모호하거나 제한 세션이면 거절한다. 계정·역할·A·자격 ID를 요청 값으로 대신하지 않는다. [잠금 후 재검사](05-database-functions.md#app-admin)는 이전 성공 반환에도 필요하다. [V21](#v21-actor)은 내부 실행 경계, [V22](#v22-app)는 센터 업무 18개의 외부 조회·변경·X8, [V23](#v23-app)은 직원 관리 8개와 ST-history의 처리자 표시까지 적용한 내용이다. 센터 상태·이력 상세·로그인 보호는 후속이다.
 
 **센터 정지와 검색(N-17)** · [U51·54·55 적용 후](../admin-web/screen-flows.md#premise)에는 요청마다 실제 C와 권한·상태를 확인한다. 운영·정지 여부와 관계없이 첫 최고 관리자 계정을 발급한 뒤부터 회원 검색·상세에 자동 노출한다. 정지 중에는 신규 신청·재신청을 막고 회원에게 이용 가능한 동작만 알린다. 회원 응답·오류·알림에 정지 사실과 사유를 넣지 않는다. 회원에게는 검색·기본 정보 외에 해당 C의 본인 기록 조회와 [본인 확정 예약·유효 대기 취소](05-database-functions.md#app-admin)만 허용한다. 최고 관리자와 코치는 권한 안에서 조회만 가능하며 코치 계정 변경도 막는다. 앱 관리자의 조회·변경, 직원·회원 본인의 로그인·비밀번호 변경·로그아웃 등 계정 업무와 다른 센터 이용은 그대로다. [서비스 전체 탈퇴 처리](05-database-functions.md#link)는 별도 제안이다.
 
@@ -583,3 +583,18 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 | `gym_deploy` | `center_action_add`가 사유와 26의 인자 일치까지 검사한다. IMMUTABLE INVOKER `app_arguments` EXECUTE는 `gym_command_accept`·`gym_result_read`만 받는다. `center_actions`의 읽기 정책은 여전히 없다 |
 
 `gym.app_center_id`는 권한이 아니라 확인한 C의 전달값이다. 비어 있거나 현재 주체가 유효한 앱 관리자가 아니면 정책은 0행이다. 거래 한정이므로 커밋·롤백 뒤 같은 연결에 남지 않는다. 새 역할과 `gym_app`의 새 권한은 없다. 이관 거래에서만 `gym_deploy`를 포함한 9개 역할의 SET과 필요한 CREATE를 허용하고 회수한다.
+
+<a id="v23-app"></a>
+
+### V23 앱 관리자의 직원 관리 8개와 X8
+
+[V23](../../backend/src/main/resources/db/migration/V23__app_admin_staff_accounts.sql)은 ST1-list·ST1-detail·ST2·ST3·ST4·ST5 두 개·ST-history와 변경 5개의 결과 확인을 선택한 C에서 연다. HTTP 경로와 호출 수 77개는 그대로다.
+
+| 역할 | V23 권한·정책·함수 |
+|---|---|
+| `gym_auth` 함수 | 새 INVOKER `app_center_actor(t,C)`·`staff_manager(t,C)`·`staff_app_center()`와 인자가 늘어난 `staff_request`는 소유자 전용이다. `staff_result_scope`는 앱 관리자의 코치 변경 5개를, `check_issuer`는 선택한 C의 코치 처리를 더한다. `staff_read`·`staff_result`·`staff_command`의 인자와 `gym_app` EXECUTE는 그대로다 |
+| `gym_auth` 열 | 39의 표 단위 SELECT를 회수하고 기존 9개 열만 다시 준다. `reason`·`before_value`·`after_value`는 INSERT만 있다. 이력 상세 조회를 만들기 전에는 어떤 앱 경로도 읽지 못한다 |
+| `gym_auth` 행 | 04 `staff_target_grant`에 선택한 C의 코치를 더한다. 39에 선택한 C만 여는 `staff_event_app_read`를 추가하고 `staff_event_add`는 앱 관리자의 코치 변경을 선택한 C로 제한한다 |
+| `gym_deploy` | 새 IMMUTABLE INVOKER `app_reason(jsonb)` EXECUTE는 `gym_auth`·`gym_command_accept`·`gym_result_read`만 받는다. V22의 `app_arguments`도 이 함수를 쓴다 |
+
+`staff_app_center()`는 현재 주체가 미회수 앱 관리자이고 38 소속이 없을 때만 값을 준다. 직원이 설정값을 흉내 내도 열리지 않는다. 새 역할과 `gym_app`의 새 권한, PUBLIC EXECUTE는 없다. 이관 거래에서만 `gym_deploy`·`gym_auth`의 SET과 `gym_auth`의 private CREATE를 허용하고 회수한다.

@@ -1,5 +1,6 @@
 package com.gymapp.auth;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,7 +24,7 @@ import com.gymapp.common.api.RequestIdDeserializer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
-/** 앱 관리자 고유 업무와 단일 센터의 직원 관리를 구분한다. 주체·권한·대상은 DB에서 다시 판정한다. */
+/** 앱 관리자 고유 업무와 한 센터의 직원 관리(최고 관리자, V23부터 앱 관리자)를 구분한다. 주체·권한·대상·사유는 DB에서 다시 판정한다. */
 @RestController
 @RequestMapping("/api/v1/admin")
 public class StaffAccountController {
@@ -41,10 +42,17 @@ public class StaffAccountController {
 	public record CoachIssueBody(@NotNull JsonNode loginId, @NotNull List<@NotNull String> permissions,
 			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {}
 
-	public record StaffVersionBody(@NotNull JsonNode expectedVersion,
+	/** AM11-head는 앱 관리자 전용이라 사유가 언제나 필수다. */
+	public record HeadResetBody(@NotNull JsonNode expectedVersion, @NotNull JsonNode reason,
 			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {}
 
+	/** ST4·ST5-deactivate. 앱 관리자만 reason을 필수로 보낸다. 최고 관리자가 보내면 DB가 INVALID_INPUT으로 거절한다. */
+	public record StaffVersionBody(@NotNull JsonNode expectedVersion, JsonNode reason,
+			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {}
+
+	/** ST3·ST5-reactivate. 앱 관리자의 reason은 ST3에 필수, 재활성화에는 권한 집합이 달라질 때만 필수다. */
 	public record CoachPermissionsBody(@NotNull JsonNode expectedVersion, @NotNull List<@NotNull String> permissions,
+			JsonNode reason,
 			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {}
 
 	@GetMapping("/platform/centers")
@@ -90,9 +98,9 @@ public class StaffAccountController {
 
 	@PostMapping("/platform/accounts/{accountId}/reset")
 	ApiResponse<JsonNode> resetHead(@PathVariable UUID accountId,
-			@Valid @RequestBody StaffVersionBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+			@Valid @RequestBody HeadResetBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.staff.change(principal.actor(), Change.RESET_HEAD, null,
-			Map.of("accountId", accountId, "expectedVersion", body.expectedVersion()), body.requestId()));
+			target(accountId, body.expectedVersion(), null, body.reason()), body.requestId()));
 	}
 
 	@PostMapping("/centers/{centerId}/coaches")
@@ -106,29 +114,37 @@ public class StaffAccountController {
 	ApiResponse<JsonNode> replaceCoachPermissions(@PathVariable UUID centerId, @PathVariable UUID accountId,
 			@Valid @RequestBody CoachPermissionsBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.staff.change(principal.actor(), Change.REPLACE_COACH_PERMISSIONS, centerId,
-			Map.of("accountId", accountId, "expectedVersion", body.expectedVersion(), "permissions", body.permissions()),
-			body.requestId()));
+			target(accountId, body.expectedVersion(), body.permissions(), body.reason()), body.requestId()));
 	}
 
 	@PostMapping("/centers/{centerId}/coaches/{accountId}/reset")
 	ApiResponse<JsonNode> resetCoach(@PathVariable UUID centerId, @PathVariable UUID accountId,
 			@Valid @RequestBody StaffVersionBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.staff.change(principal.actor(), Change.RESET_COACH, centerId,
-			Map.of("accountId", accountId, "expectedVersion", body.expectedVersion()), body.requestId()));
+			target(accountId, body.expectedVersion(), null, body.reason()), body.requestId()));
 	}
 
 	@PostMapping("/centers/{centerId}/coaches/{accountId}/deactivate")
 	ApiResponse<JsonNode> deactivateCoach(@PathVariable UUID centerId, @PathVariable UUID accountId,
 			@Valid @RequestBody StaffVersionBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.staff.change(principal.actor(), Change.DEACTIVATE_COACH, centerId,
-			Map.of("accountId", accountId, "expectedVersion", body.expectedVersion()), body.requestId()));
+			target(accountId, body.expectedVersion(), null, body.reason()), body.requestId()));
 	}
 
 	@PostMapping("/centers/{centerId}/coaches/{accountId}/reactivate")
 	ApiResponse<JsonNode> reactivateCoach(@PathVariable UUID centerId, @PathVariable UUID accountId,
 			@Valid @RequestBody CoachPermissionsBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.staff.change(principal.actor(), Change.REACTIVATE_COACH, centerId,
-			Map.of("accountId", accountId, "expectedVersion", body.expectedVersion(), "permissions", body.permissions()),
-			body.requestId()));
+			target(accountId, body.expectedVersion(), body.permissions(), body.reason()), body.requestId()));
+	}
+
+	/** 생략한 reason은 넣지 않고 명시적 null은 그대로 넘겨 DB가 거절하게 한다. */
+	private static Map<String, Object> target(UUID accountId, JsonNode version, List<String> permissions, JsonNode reason) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("accountId", accountId);
+		args.put("expectedVersion", version);
+		if (permissions != null) args.put("permissions", permissions);
+		if (reason != null) args.put("reason", reason);
+		return args;
 	}
 }

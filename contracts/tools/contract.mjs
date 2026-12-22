@@ -43,16 +43,24 @@ function request(name, raw) {
   if (name === 'AdjustBody') fields.delta.not = { const: 0 };
   // 51은 원본 JSON 타입을 DB에서 검사한다. note에는 문자열과 null만 허용한다.
   if (name === 'AdminCancelBody') fields.note = { type: 'string' };
-  // 38·46·47의 사유는 앱 관리자에게만 필수다. 직원 입력에는 키가 없어야 하므로 두 본문을 나눈다.
-  const appReason = ['DisconnectBody', 'RevokeBody', 'EndDateBody'].includes(name);
+  if (name === 'HeadResetBody') fields.reason = reason;
+  // 38·46·47과 ST3~5의 사유는 앱 관리자에게만 필요하다. 직원 입력에는 키가 없어야 하므로 두 본문을 나눈다.
+  const appReason = {
+    DisconnectBody: '최고 관리자와 코치 입력. reason을 받지 않는다.',
+    RevokeBody: '최고 관리자와 코치 입력. reason을 받지 않는다.',
+    EndDateBody: '최고 관리자와 코치 입력. reason을 받지 않는다.',
+    StaffVersionBody: '최고 관리자 입력. reason을 받지 않는다.',
+    CoachPermissionsBody: '최고 관리자 입력. 앱 관리자가 권한 집합을 바꾸지 않고 재활성화할 때도 이 형태다.',
+  }[name];
   if (appReason) delete fields.reason;
   const optional = Object.keys(fields).filter(key => !required.includes(key));
   for (const key of optional) fields[key] = nullable(fields[key]);
 
   if (appReason) {
     return { oneOf: [
-      { ...object(fields, required), description: '최고 관리자와 코치 입력. reason을 받지 않는다.' },
-      { ...object({ ...fields, reason }, [...required, 'reason']), description: '앱 관리자 입력' },
+      { ...object(fields, required), description: appReason },
+      { ...object({ ...fields, reason }, [...required, 'reason']), description: name === 'CoachPermissionsBody'
+        ? '앱 관리자 입력. 권한 교체는 항상, 재활성화는 권한 집합을 바꿀 때만 이 형태다.' : '앱 관리자 입력' },
     ] };
   }
   if (name === 'AdminCancelBody') {
@@ -121,6 +129,11 @@ function queryVariant({ operationId, tags, result }, body, params) {
     for (const { name, schema } of params) if (name !== 'centerId') fields[name] = schema;
     return { ...object(fields), ...(variant.description && { description: variant.description }) };
   });
+  // V21까지는 사유 없이 초기화했다. 그 결과는 옛 입력으로만 대조할 수 있다.
+  if (operation === 'reset_head') {
+    const { reason: _, ...old } = input[0].properties;
+    input.push({ ...object(old), description: '사유를 받기 전 요청의 결과 대조 전용. 새 요청에는 쓰지 않는다.' });
+  }
   const shape = object({
     operation: literal(operation), requestId: uuid, centerId: byCenter ? uuid : nil,
     input: input.length === 1 ? input[0] : { oneOf: input },

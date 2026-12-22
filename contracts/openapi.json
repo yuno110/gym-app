@@ -1641,27 +1641,62 @@
         "type": "object"
       },
       "CoachPermissionsBody": {
-        "additionalProperties": false,
-        "properties": {
-          "expectedVersion": {
-            "maximum": 2147483647,
-            "minimum": 1,
-            "type": "integer"
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "최고 관리자 입력. 앱 관리자가 권한 집합을 바꾸지 않고 재활성화할 때도 이 형태다.",
+            "properties": {
+              "expectedVersion": {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "permissions": {
+                "$ref": "#/components/schemas/StaffPermissions"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "expectedVersion",
+              "permissions",
+              "requestId"
+            ],
+            "type": "object"
           },
-          "permissions": {
-            "$ref": "#/components/schemas/StaffPermissions"
-          },
-          "requestId": {
-            "format": "uuid",
-            "type": "string"
+          {
+            "additionalProperties": false,
+            "description": "앱 관리자 입력. 권한 교체는 항상, 재활성화는 권한 집합을 바꿀 때만 이 형태다.",
+            "properties": {
+              "expectedVersion": {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "permissions": {
+                "$ref": "#/components/schemas/StaffPermissions"
+              },
+              "reason": {
+                "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "expectedVersion",
+              "permissions",
+              "reason",
+              "requestId"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "expectedVersion",
-          "permissions",
-          "requestId"
-        ],
-        "type": "object"
+        ]
       },
       "CoachSuccess": {
         "additionalProperties": false,
@@ -3153,6 +3188,31 @@
         },
         "required": [
           "loginId",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "HeadResetBody": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedVersion": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reason",
           "requestId"
         ],
         "type": "object"
@@ -5244,40 +5304,92 @@
         ],
         "type": "object"
       },
+      "StaffEvent": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "accountId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "actorLoginId": {
+                "type": "string"
+              },
+              "actorRole": {
+                "enum": [
+                  "head",
+                  "coach"
+                ],
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "issue_head",
+                  "reset_head",
+                  "issue_coach",
+                  "replace_coach_permissions",
+                  "reset_coach",
+                  "deactivate_coach",
+                  "reactivate_coach"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorLoginId",
+              "actorRole",
+              "occurredAt",
+              "operation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "accountId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "issue_head",
+                  "reset_head",
+                  "issue_coach",
+                  "replace_coach_permissions",
+                  "reset_coach",
+                  "deactivate_coach",
+                  "reactivate_coach"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "occurredAt",
+              "operation"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "StaffHistory": {
         "items": {
-          "additionalProperties": false,
-          "properties": {
-            "accountId": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "actorLoginId": {
-              "type": "string"
-            },
-            "occurredAt": {
-              "format": "date-time",
-              "type": "string"
-            },
-            "operation": {
-              "enum": [
-                "issue_head",
-                "reset_head",
-                "issue_coach",
-                "replace_coach_permissions",
-                "reset_coach",
-                "deactivate_coach",
-                "reactivate_coach"
-              ],
-              "type": "string"
-            }
-          },
-          "required": [
-            "actorLoginId",
-            "occurredAt",
-            "operation"
-          ],
-          "type": "object"
+          "$ref": "#/components/schemas/StaffEvent"
         },
         "type": "array"
       },
@@ -5411,23 +5523,54 @@
         "type": "object"
       },
       "StaffVersionBody": {
-        "additionalProperties": false,
-        "properties": {
-          "expectedVersion": {
-            "maximum": 2147483647,
-            "minimum": 1,
-            "type": "integer"
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "최고 관리자 입력. reason을 받지 않는다.",
+            "properties": {
+              "expectedVersion": {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "expectedVersion",
+              "requestId"
+            ],
+            "type": "object"
           },
-          "requestId": {
-            "format": "uuid",
-            "type": "string"
+          {
+            "additionalProperties": false,
+            "description": "앱 관리자 입력",
+            "properties": {
+              "expectedVersion": {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "reason": {
+                "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "expectedVersion",
+              "reason",
+              "requestId"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "expectedVersion",
-          "requestId"
-        ],
-        "type": "object"
+        ]
       },
       "WithdrawalRequest": {
         "additionalProperties": false,
@@ -5749,23 +5892,54 @@
                 "type": "string"
               },
               "input": {
-                "additionalProperties": false,
-                "properties": {
-                  "accountId": {
-                    "format": "uuid",
-                    "type": "string"
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "최고 관리자 입력. reason을 받지 않는다.",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion"
+                    ],
+                    "type": "object"
                   },
-                  "expectedVersion": {
-                    "maximum": 2147483647,
-                    "minimum": 1,
-                    "type": "integer"
+                  {
+                    "additionalProperties": false,
+                    "description": "앱 관리자 입력",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "reason": {
+                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "pattern": "\\S",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion",
+                      "reason"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "accountId",
-                  "expectedVersion"
-                ],
-                "type": "object"
+                ]
               },
               "operation": {
                 "const": "deactivate_coach",
@@ -5792,27 +5966,62 @@
                 "type": "string"
               },
               "input": {
-                "additionalProperties": false,
-                "properties": {
-                  "accountId": {
-                    "format": "uuid",
-                    "type": "string"
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "최고 관리자 입력. 앱 관리자가 권한 집합을 바꾸지 않고 재활성화할 때도 이 형태다.",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "permissions": {
+                        "$ref": "#/components/schemas/StaffPermissions"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion",
+                      "permissions"
+                    ],
+                    "type": "object"
                   },
-                  "expectedVersion": {
-                    "maximum": 2147483647,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "permissions": {
-                    "$ref": "#/components/schemas/StaffPermissions"
+                  {
+                    "additionalProperties": false,
+                    "description": "앱 관리자 입력. 권한 교체는 항상, 재활성화는 권한 집합을 바꿀 때만 이 형태다.",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "permissions": {
+                        "$ref": "#/components/schemas/StaffPermissions"
+                      },
+                      "reason": {
+                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "pattern": "\\S",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion",
+                      "permissions",
+                      "reason"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "accountId",
-                  "expectedVersion",
-                  "permissions"
-                ],
-                "type": "object"
+                ]
               },
               "operation": {
                 "const": "replace_coach_permissions",
@@ -5839,27 +6048,62 @@
                 "type": "string"
               },
               "input": {
-                "additionalProperties": false,
-                "properties": {
-                  "accountId": {
-                    "format": "uuid",
-                    "type": "string"
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "최고 관리자 입력. 앱 관리자가 권한 집합을 바꾸지 않고 재활성화할 때도 이 형태다.",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "permissions": {
+                        "$ref": "#/components/schemas/StaffPermissions"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion",
+                      "permissions"
+                    ],
+                    "type": "object"
                   },
-                  "expectedVersion": {
-                    "maximum": 2147483647,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "permissions": {
-                    "$ref": "#/components/schemas/StaffPermissions"
+                  {
+                    "additionalProperties": false,
+                    "description": "앱 관리자 입력. 권한 교체는 항상, 재활성화는 권한 집합을 바꿀 때만 이 형태다.",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "permissions": {
+                        "$ref": "#/components/schemas/StaffPermissions"
+                      },
+                      "reason": {
+                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "pattern": "\\S",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion",
+                      "permissions",
+                      "reason"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "accountId",
-                  "expectedVersion",
-                  "permissions"
-                ],
-                "type": "object"
+                ]
               },
               "operation": {
                 "const": "reactivate_coach",
@@ -5886,23 +6130,54 @@
                 "type": "string"
               },
               "input": {
-                "additionalProperties": false,
-                "properties": {
-                  "accountId": {
-                    "format": "uuid",
-                    "type": "string"
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "최고 관리자 입력. reason을 받지 않는다.",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion"
+                    ],
+                    "type": "object"
                   },
-                  "expectedVersion": {
-                    "maximum": 2147483647,
-                    "minimum": 1,
-                    "type": "integer"
+                  {
+                    "additionalProperties": false,
+                    "description": "앱 관리자 입력",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "reason": {
+                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "pattern": "\\S",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion",
+                      "reason"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "accountId",
-                  "expectedVersion"
-                ],
-                "type": "object"
+                ]
               },
               "operation": {
                 "const": "reset_coach",
@@ -6559,23 +6834,53 @@
                 "type": "null"
               },
               "input": {
-                "additionalProperties": false,
-                "properties": {
-                  "accountId": {
-                    "format": "uuid",
-                    "type": "string"
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "reason": {
+                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "pattern": "\\S",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion",
+                      "reason"
+                    ],
+                    "type": "object"
                   },
-                  "expectedVersion": {
-                    "maximum": 2147483647,
-                    "minimum": 1,
-                    "type": "integer"
+                  {
+                    "additionalProperties": false,
+                    "description": "사유를 받기 전 요청의 결과 대조 전용. 새 요청에는 쓰지 않는다.",
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedVersion": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "expectedVersion"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "accountId",
-                  "expectedVersion"
-                ],
-                "type": "object"
+                ]
               },
               "operation": {
                 "const": "reset_head",
@@ -8630,7 +8935,7 @@
     },
     "/api/v1/admin/centers/{centerId}/coaches": {
       "get": {
-        "description": "자기 센터 최고 관리자만 활성·비활성 코치를 조회한다.",
+        "description": "자기 센터 최고 관리자와 센터를 고른 앱 관리자만 활성·비활성 코치를 조회한다.",
         "operationId": "listCoaches",
         "parameters": [
           {
@@ -8716,7 +9021,7 @@
         "x-call-id": "ST1-list"
       },
       "post": {
-        "description": "자기 센터 최고 관리자가 확인한 전체 권한 조합으로 코치를 발급한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.",
+        "description": "자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 확인한 전체 권한 조합으로 코치를 발급한다. 최고 관리자 발급 전에도 가능하다. reason은 받지 않는다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.",
         "operationId": "issueCoach",
         "parameters": [
           {
@@ -8831,7 +9136,7 @@
     },
     "/api/v1/admin/centers/{centerId}/coaches/{accountId}": {
       "get": {
-        "description": "자기 센터 최고 관리자만 코치와 편집 버전을 조회한다.",
+        "description": "자기 센터 최고 관리자와 센터를 고른 앱 관리자만 코치와 편집 버전을 조회한다.",
         "operationId": "getCoach",
         "parameters": [
           {
@@ -8928,7 +9233,7 @@
     },
     "/api/v1/admin/centers/{centerId}/coaches/{accountId}/deactivate": {
       "post": {
-        "description": "자기 센터 최고 관리자가 코치의 세션과 임시값을 폐기한다. 기존 이력은 남는다.",
+        "description": "자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 코치의 세션과 임시값을 폐기한다. 기존 이력은 남는다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 최고 관리자가 보내면 INVALID_INPUT이다.",
         "operationId": "deactivateCoach",
         "parameters": [
           {
@@ -9052,7 +9357,7 @@
     },
     "/api/v1/admin/centers/{centerId}/coaches/{accountId}/permissions": {
       "put": {
-        "description": "자기 센터 최고 관리자가 활성 코치의 전체 권한을 교체한다. 다음 요청부터 적용된다.",
+        "description": "자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 활성 코치의 전체 권한을 교체한다. 다음 요청부터 적용된다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 최고 관리자가 보내면 INVALID_INPUT이다.",
         "operationId": "replaceCoachPermissions",
         "parameters": [
           {
@@ -9176,7 +9481,7 @@
     },
     "/api/v1/admin/centers/{centerId}/coaches/{accountId}/reactivate": {
       "post": {
-        "description": "자기 센터 최고 관리자가 전체 권한을 재확인하고 임시 비밀번호를 새로 발급한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.",
+        "description": "자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 전체 권한을 재확인하고 임시 비밀번호를 새로 발급한다. 앱 관리자는 저장된 권한 집합이 달라질 때만 reason을 보낸다. 필요한데 없거나 필요 없는데 있으면 INVALID_INPUT이다. 최고 관리자는 보내지 않는다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.",
         "operationId": "reactivateCoach",
         "parameters": [
           {
@@ -9300,7 +9605,7 @@
     },
     "/api/v1/admin/centers/{centerId}/coaches/{accountId}/reset": {
       "post": {
-        "description": "자기 센터 최고 관리자가 활성 코치의 임시 비밀번호를 재발급하고 기존 세션을 종료한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.",
+        "description": "자기 센터 최고 관리자 또는 센터를 고른 앱 관리자가 활성 코치의 임시 비밀번호를 재발급하고 기존 세션을 종료한다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 최고 관리자가 보내면 INVALID_INPUT이다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.",
         "operationId": "resetCoach",
         "parameters": [
           {
@@ -10775,7 +11080,7 @@
     },
     "/api/v1/admin/centers/{centerId}/staff-history": {
       "get": {
-        "description": "자기 센터 최고 관리자와 history_read 코치만 조회한다. 대상 계정 ID는 최고 관리자만 받는다.",
+        "description": "자기 센터 최고 관리자와 history_read 코치, 센터를 고른 앱 관리자가 조회한다. 대상 accountId는 최고 관리자와 앱 관리자만 받는다. 앱 관리자가 처리한 행은 actorRole이 app_admin이고 actorLoginId가 없다. 사유와 전후 값은 주지 않는다.",
         "operationId": "listStaffHistory",
         "parameters": [
           {
@@ -11228,7 +11533,7 @@
     },
     "/api/v1/admin/platform/accounts/{accountId}/reset": {
       "post": {
-        "description": "앱 관리자가 최고 관리자의 임시 비밀번호를 재발급한다. 모든 기존 세션이 종료된다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.",
+        "description": "앱 관리자가 최고 관리자의 임시 비밀번호를 재발급한다. 모든 기존 세션이 종료된다. 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 항상 필수다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.",
         "operationId": "resetHead",
         "parameters": [
           {
@@ -11245,7 +11550,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StaffVersionBody"
+                "$ref": "#/components/schemas/HeadResetBody"
               }
             }
           },
@@ -13934,7 +14239,7 @@
     },
     "/api/v1/command-results/query": {
       "post": {
-        "description": "원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 앱 관리자는 38·46·47의 reason과 48·51의 note도 원 입력대로 보낸다. 관리자는 현재 직원 권한 또는 앱 관리자 자격으로 처리한 결과만 찾는다. 관리자 UNKNOWN은 재전송하지 않는다.",
+        "description": "원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 앱 관리자는 38·46·47과 AM11-head·ST3~5의 reason, 48·51의 note도 원 입력대로 보낸다. 사유를 받기 전의 reset_head만 reason 없이 대조한다. 관리자는 현재 직원 권한 또는 앱 관리자 자격으로 처리한 결과만 찾는다. 관리자 UNKNOWN은 재전송하지 않는다.",
         "operationId": "getCommandResult",
         "requestBody": {
           "content": {

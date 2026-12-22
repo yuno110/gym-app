@@ -1,10 +1,12 @@
 package com.gymapp.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 
 import org.flywaydb.core.Flyway;
@@ -63,9 +65,17 @@ class FirstFlowUpgradeTest {
 			checkCenterHistory(s);
 			seedCenterActions(s);
 			String before = v21Rows(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("22")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(v21Rows(s)).isEqualTo(before);
 			checkCenterActions(s);
+			seedReasonlessHeadReset(s);
+			before = v21Rows(s);
+			String actions = centerActions(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(v21Rows(s)).isEqualTo(before);
+			assertThat(centerActions(s)).isEqualTo(actions);
+			checkReasonlessHeadReset(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -149,7 +159,81 @@ class FirstFlowUpgradeTest {
 			""");
 	}
 
-	/** 이관 전후에 같아야 하는 기존 행. V22가 더한 세 열은 뺀다. */
+	private static final String AS_APP_ADMIN = """
+			begin; set local role gym_app;
+			select set_config('gym.actor_account_id','%s',true),set_config('gym.actor_session_id','%s',true)""";
+
+	private static final String RESET = "00000000-0000-4000-8000-00000000b022";
+
+	private static String one(Statement s, String query) throws Exception {
+		try (ResultSet rs = s.executeQuery(query)) {
+			assertThat(rs.next()).isTrue();
+			return rs.getString(1);
+		}
+	}
+
+	private static String appAdmin(Statement s) throws Exception {
+		return one(s, "select id from private.accounts where login_id='upgrade.app'");
+	}
+
+	private static String headReset(Statement s) throws Exception {
+		return "jsonb_build_object('accountId','" + one(s, "select id from private.accounts where login_id='upgrade.head'")
+				+ "','expectedVersion',1)";
+	}
+
+	/** V22의 실제 함수로 사유 없는 reset_head를 실행하고, 사유가 있는 센터 업무 이력도 남긴다. */
+	private static void seedReasonlessHeadReset(Statement s) throws Exception {
+		s.execute("""
+			insert into app.center_admins(center_id,auth_user_id,granted_at)
+			  select center_id,account_id,now() from private.admin_memberships where role='head';
+			insert into private.center_actions(id,center_id,actor_kind,actor_account_id,actor_id,operation,target_id,occurred_at,
+			    reason,before_value,after_value)
+			  select gen_random_uuid(),c.id,'app_admin',p.account_id,p.qualification_id,'admin_disconnect',m.id,now(),'이전 사유',
+			    '{"status":"active"}','{"status":"disconnected"}' from app.centers c,private.app_admins p,app.center_members m;
+			""");
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('"
+				+ appAdmin(s) + "','admin_web',now(),now()+interval '1 day') returning id");
+		String input = headReset(s);
+		s.execute(AS_APP_ADMIN.formatted(appAdmin(s), session));
+		assertThat(one(s, "select issued from private.staff_command(now(),'reset_head',null,'" + RESET + "'," + input
+				+ ",'hash')")).isEqualTo("t");
+		s.execute("commit");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** 과거 행에 사유를 지어내지 않고 X8만 옛 형식을 찾는다. 새 행에는 제약이 적용된다. */
+	private static void checkReasonlessHeadReset(Statement s) throws Exception {
+		assertThat(one(s, "select count(*) from private.staff_events where operation='reset_head' and actor_kind='app_admin' "
+				+ "and version=2")).isEqualTo("1");
+		assertThat(one(s, "select count(*) from private.staff_events where num_nonnulls(reason,before_value,after_value)>0"))
+			.isEqualTo("0");
+		assertThat(one(s, "select string_agg(conname||':'||convalidated,',' order by conname) from pg_constraint where conname in "
+				+ "('staff_events_change_check','staff_events_head_reason_check')"))
+			.isEqualTo("staff_events_change_check:true,staff_events_head_reason_check:false");
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('"
+				+ appAdmin(s) + "','admin_web',now(),now()+interval '1 day') returning id");
+		String input = headReset(s);
+		s.execute(AS_APP_ADMIN.formatted(appAdmin(s), session));
+		assertThat(one(s, "select private.staff_result(now(),'reset_head',null,'" + RESET + "'," + input + ")->>'state'"))
+			.isEqualTo("DONE");
+		s.execute("rollback");
+		s.execute(AS_APP_ADMIN.formatted(appAdmin(s), session));
+		assertThatThrownBy(() -> s.execute("select private.staff_command(now(),'reset_head',null,'" + RESET + "'," + input
+				+ ",'hash')")).isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("GA002"));
+		s.execute("rollback");
+		assertThatThrownBy(() -> s.execute("""
+				insert into private.staff_events(occurred_at,center_id,actor_account_id,actor_kind,actor_id,operation,target_id,version)
+				  select now(),center_id,actor_account_id,actor_kind,actor_id,operation,target_id,3 from private.staff_events
+				  where operation='reset_head'"""))
+			.isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("23514"));
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	private static String centerActions(Statement s) throws Exception {
+		return one(s, "select string_agg(to_jsonb(a)::text,'|' order by a.id) from private.center_actions a");
+	}
+
+	/** 이관 전후에 같아야 하는 기존 행. V22와 V23이 더한 세 열은 뺀다. */
 	private static String v21Rows(Statement s) throws Exception {
 		try (ResultSet rs = s.executeQuery("""
 			select md5(string_agg(v,'|' order by v)) || ':' || count(*) from (
@@ -157,7 +241,7 @@ class FirstFlowUpgradeTest {
 			  union all select to_jsonb(r)::text from app.command_results r
 			  union all select to_jsonb(a)::text from app.center_admins a
 			  union all select to_jsonb(p)::text from private.app_admins p
-			  union all select to_jsonb(e)::text from private.staff_events e
+			  union all select (to_jsonb(e) - array['reason','before_value','after_value'])::text from private.staff_events e
 			  union all select to_jsonb(j)::text from app.join_requests j
 			  union all select to_jsonb(l)::text from app.membership_links l
 			  union all select to_jsonb(p)::text from app.passes p
