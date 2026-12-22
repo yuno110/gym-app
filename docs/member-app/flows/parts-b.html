@@ -895,7 +895,7 @@ function colorChoice() {
   const cur = document.documentElement.dataset.color;
   return '<div class="choice stack" role="radiogroup" aria-label="' + "색상" + '">' + COLORS.map(function (c) {
     const id = uid("o"), on = c[0] === cur;
-    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + T(c[1]) + '</label>';
+    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + c[1] + '</label>';
   }).join("") + '</div>';
 }
 /* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
@@ -942,9 +942,9 @@ function daysLeft(period) {
    종료일 당일이면 "0일 남음" 대신 "오늘까지"로 잇는다(예: "3월 31일 · 오늘까지") */
 function passFace(p, full) {
   const days = p.status !== "시작 전", left = daysLeft(p.period), end = p.period.split(" ~ ")[1];
-  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + T("남았어요") : ' aria-hidden="true">&nbsp;') + '</span></span>' +
-    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
-    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? T(end + "까지") : end) + (days ? " · " + T(left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + "남았어요" : ' aria-hidden="true">&nbsp;') + '</span></span>' +
+    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + "전체" + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? end + "까지" : end) + (days ? " · " + (left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
 }
 /* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
 function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
@@ -1462,7 +1462,7 @@ const FLOW = {
     { id: "pass-cards-today", group: "수강권 카드", name: "종료일 당일 · 카드와 상세", api: "", refs: ["design-system.md 7절 강조 카드", "passCard()·passHero(). 종료일이 오늘(1월 10일)이면 남은 날수 자리가 \"오늘까지\"로 바뀐다"], note: "지금 흐름에는 이 상태의 화면이 없다.",
       render: function () { return xhome({ title: "수강권", body: passCard({ name: "그룹 10회권", status: "사용 중", left: "4회", total: "10회", period: "1월 1일 ~ 1월 10일" }, {}) + passCard({ name: "1개월 자유권", status: "사용 중", left: "무제한", period: "1월 1일 ~ 1월 10일" }, {}) + passHero({ name: "그룹 10회권", status: "사용 중", left: "4회", total: "10회", period: "1월 1일 ~ 1월 10일" }, [["취소 가능 횟수", "2회"]]) }, "pass"); } },
     { id: "toast", group: "결과 알림", name: "하단 탭이 있는 화면", api: "", refs: ["render가 돌려주는 toast: 글. 글 길이만큼만 차지하고 가운데에 뜬다"],
-      render: function () { return xhome({ title: "수업예약", titleSr: true, body: calendar(false) + classes(), toast: T("예약됐어요") }, "class"); } },
+      render: function () { return xhome({ title: "수업예약", titleSr: true, body: calendar(false) + classes(), toast: "예약했어요" }, "class"); } },
     { id: "toast-plain", group: "결과 알림", name: "하단 탭이 없는 화면", api: "", refs: ["design-system.md 7절 결과 알림"],
       render: function () { return { title: "알림", close: back({ go: "settings" }), body: switches(true) + settingsList(), toast: "알림 설정을 저장했어요" }; } },
     { id: "toast-long", group: "결과 알림", name: "글이 길면 두 줄", api: "", refs: ["design-system.md 7절 결과 알림"],

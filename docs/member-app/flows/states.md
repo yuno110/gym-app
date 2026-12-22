@@ -2,7 +2,7 @@
 
 [검토 기록](README.md)
 
-각 흐름 HTML의 상태 정의에서 생성한 목록이다. 2026-12-22 흐름 1~12를 현행 서버 계약에 맞춰 다시 생성했다(**수정 완료, 독립 검증 통과(2026-12-22)**, [바뀐 점과 07 줄 번호 읽는 법](README.md#server-sync)). 아래 줄 번호 설명은 그 전 기준이고, 이때 고친 상태의 startup-api-matrix.md·07-api-specification.md 줄은 현재 줄이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 원문 줄 번호는 모두 현재 원문(원격 `main` `c5872ff`. 이 브랜치의 원문 문서도 같다)의 줄이다. 시안을 처음 그린 기준 커밋 `fdfbf73`과 견주면 screen-flows.md·startup-api-matrix.md·07-api-specification.md는 그 뒤 줄을 제자리에서만 고쳐 줄 번호가 같고("2026-12-17 결정"이 붙은 근거처럼 고친 줄의 글은 현재 원문의 글이다), 01-tech-stack.md·terms-site-hosting.md는 그 뒤 참조한 줄보다 앞에 줄이 더해져 `fdfbf73`의 줄 번호와 다르다. 흐름 7~12(범위 밖이던 P0 11행, 2026-12-17)의 "호출과 응답"은 07 기준 요청·응답이며 괄호 안은 [07 대조표](p0-rest-api-check.md)의 행 번호다. 그 원문 줄 번호는 기준 커밋 `d1953fd`의 줄이다(이 브랜치에서 줄 수가 바뀐 원문은 design-system.md뿐이고 흐름 7~12는 그 문서를 절 이름으로만 가리킨다).
+각 흐름 HTML의 상태 정의에서 생성한 목록이다. 2026-12-22 흐름 1~12를 현행 서버 계약에 맞춰 다시 생성했다(**수정 완료, 독립 검증 통과(2026-12-22)**, [바뀐 점과 07 줄 번호 읽는 법](README.md#server-sync)). 이어 같은 날 임시 문구 확정을 반영하며 흐름 4에 두 상태를 더했다(**수정 완료, 독립 검증 통과(2026-12-22)**, [바뀐 점](README.md#phrases-final)). 아래 줄 번호 설명은 그 전 기준이고, 이때 고친 상태의 startup-api-matrix.md·07-api-specification.md 줄은 현재 줄이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 원문 줄 번호는 모두 현재 원문(원격 `main` `c5872ff`. 이 브랜치의 원문 문서도 같다)의 줄이다. 시안을 처음 그린 기준 커밋 `fdfbf73`과 견주면 screen-flows.md·startup-api-matrix.md·07-api-specification.md는 그 뒤 줄을 제자리에서만 고쳐 줄 번호가 같고("2026-12-17 결정"이 붙은 근거처럼 고친 줄의 글은 현재 원문의 글이다), 01-tech-stack.md·terms-site-hosting.md는 그 뒤 참조한 줄보다 앞에 줄이 더해져 `fdfbf73`의 줄 번호와 다르다. 흐름 7~12(범위 밖이던 P0 11행, 2026-12-17)의 "호출과 응답"은 07 기준 요청·응답이며 괄호 안은 [07 대조표](p0-rest-api-check.md)의 행 번호다. 그 원문 줄 번호는 기준 커밋 `d1953fd`의 줄이다(이 브랜치에서 줄 수가 바뀐 원문은 design-system.md뿐이고 흐름 7~12는 그 문서를 절 이름으로만 가리킨다).
 
 ## 흐름 1 · 시작·버전·로그인·세션
 
@@ -92,7 +92,7 @@
 
 ## 흐름 4 · 센터 없음·검색·동의·신청
 
-[flow-4-center.html](flow-4-center.html) · 상태 35개 · 새 상태 `detail-closed` `detail-rejected-closed` **수정 완료, 독립 검증 통과(2026-12-22)**
+[flow-4-center.html](flow-4-center.html) · 상태 37개 · 새 상태 `detail-closed` `detail-rejected-closed` **수정 완료, 독립 검증 통과(2026-12-22)** · `apply-closed` `apply-rejected-closed` **수정 완료, 독립 검증 통과(2026-12-22)**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -123,6 +123,8 @@
 | `access-denied` | 신청 결과 | 접근 거절(X8 ACCESS_DENIED) → 허용된 09로 | 접근 거절 CTR-05~06 (startup-api-matrix.md:69) X8 → ACCESS_DENIED · 확인 중단·허용된 09로 복귀 | T19, T28 | screen-flows.md:179 X8 접근 거절은 확인과 재전송을 중단하고 허용된 09로 · startup-api-matrix.md:108 |
 | `terms-changed` | 신청 결과 | 신청 거절 TERMS_CHANGED → 현행본 재동의 | 신청 거절 CTR-05 (startup-api-matrix.md:70) TERMS_CHANGED · W 재동의 | T24 | screen-flows.md:154 TERMS_CHANGED면 선택 해제 후 현행본에 재동의 · startup-api-matrix.md:70 새 의사만 새 R |
 | `state-changed` | 신청 결과 | 신청 거절 STATE_CHANGED → 09·05 갱신 결과 승인 대기 중 | STATE_CHANGED · 09·05 갱신, REQUEST_CONFLICT는 원 요청 대조 (startup-api-matrix.md:70) | T02, T25 | screen-flows.md:155 중복 상태 거절은 09·05 갱신 · startup-api-matrix.md:70 관리자 거절 카드 추정·자동 제출 금지 |
+| `apply-closed` | 신청 결과 | 신청 거절 STATE_CHANGED → 09·05 갱신 결과 새 등록을 받지 않음 | 신청 거절 CTR-05 (startup-api-matrix.md:70) 06 → STATE_CHANGED → 09·05 갱신 → none, canRequestJoin=false | T02, T19 | screen-flows.md:154 도중에 막히면 서버가 거절, 05·09 갱신·동의 선택 해제·자동 제출 없음 · 02-requirements.md:213 지금은 새 등록을 받지 않아요 · 흐름 14 apply-rejected와 같은 안내 |
+| `apply-rejected-closed` | 신청 결과 | 신청 거절 STATE_CHANGED → 새 등록을 받지 않음 · 거절 이력 있음 | 신청 거절 CTR-05 (startup-api-matrix.md:70) 다시 신청한 06 → STATE_CHANGED → 09·05 갱신 → rejected, canRequestJoin=false | T19, T25 | screen-flows.md:154 도중에 막히면 서버가 거절, 05·09 갱신·동의 선택 해제·자동 제출 없음 · 02-requirements.md:213 다시 신청하려는 회원에게도 같은 안내 · 흐름 14 apply-rejected와 같은 안내 |
 | `done` | 신청 결과 | 신청 완료(06 성공 또는 X8 DONE) → 05·09 갱신 후 검색 목록 | 신청 완료 CTR-05~06 (startup-api-matrix.md:71) 06 → J 또는 X8 → DONE(result=J) · 05와 09 갱신 후 검색 목록 복귀 | T19 | screen-flows.md:133-137 신청 완료 · 05와 09 갱신 → 검색 목록 복귀 · screen-flows.md:155 · startup-api-matrix.md:109 · screen-flows.md:196 알림 권한 첫 안내는 센터 가입 신청 직후(2026-12-17 결정) |
 | `done-refresh-fail` | 신청 결과 | 완료 뒤 05·09 갱신 실패 · 조회만 | 실패는 완료 유지·최신 정보 재조회만 (startup-api-matrix.md:71) | T19 | screen-flows.md:155 완료 뒤 05 또는 09 실패는 "신청 완료 · 상태 다시 확인"으로 조회만 · screen-flows.md:135-136 완료 유지 · 조회만 재시도 · screen-flows.md:180 직접 성공하거나 X8이 DONE이면 완료를 유지 |
 | `none-pending` | 신청 카드 | 센터 없음 + 승인 대기 카드 | 승인 대기 CTR-05~06·08 (startup-api-matrix.md:72) 09.requests → J,pending · 승인 대기 카드·검색 유지 | T02, T24 | screen-flows.md:139-140 신청 pending → 관리자 승인 대기 카드, 당김·복귀·알림으로 09 · screen-flows.md:151 카드가 있어도 검색 가능 · 02 CTR-08 |
@@ -606,4 +608,4 @@
 | `resumed-wait-ended` | 복구된 뒤 | 대기가 끝남(복구 때 자격을 다시 확인해 탈락 또는 취소 마감 지남) | 복구 거래 → B2 expired(ineligible 또는 deadline)·wait_ended 1건 → 09·16 → upcoming에 B2 없음 <em>(07 12.2절 Q-62 초안과 사용자 결정 기준 · 구현 전)</em> | T21, T27 | 02-requirements.md:908 복구하면 취소 마감 전인 수업만 남은 대기 순서대로 자격을 다시 확인해 빈자리를 채운다 · 07-api-specification.md:812~814 정지 중 승격 0건, 취소 마감 정각부터 대기 종료, 복구 거래에서 취소 마감 전 회차만 순서대로 재검사 · 02-requirements.md:596 자격 재확인에서 탈락하면 대기 종료 알림 |
 | `resumed-wait-kept` | 복구된 뒤 | 대기가 그대로임(빈자리 없음) · 자동 예약이 다시 이어짐 | 복구 거래 → 빈자리 없음 → B2 waiting rank 1 그대로 → 09·16 <em>(07 12.2절 Q-62 초안과 사용자 결정 기준 · 구현 전)</em> | T12 | 02-requirements.md:908 복구하면 취소 마감 전인 수업만 남은 대기 순서대로 자격을 다시 확인해 빈자리를 채운다 · 07-api-specification.md:812~814 정지 중 승격 0건, 취소 마감 정각부터 대기 종료, 복구 거래에서 취소 마감 전 회차만 순서대로 재검사 |
 
-합계 496개 상태(흐름 1~6 131개, 흐름 7~12 171개, 흐름 13 116개, 흐름 14 78개).
+합계 498개 상태(흐름 1~6 133개, 흐름 7~12 171개, 흐름 13 116개, 흐름 14 78개).

@@ -4,9 +4,9 @@
 
 회원 앱 화면 문구의 **원문**(source of truth)이다. 화면 글은 원문 다섯 문서([screen-flows.md](screen-flows.md)·[startup-api-matrix.md](startup-api-matrix.md)·[01-tech-stack.md](../foundation/01-tech-stack.md)·[02-requirements.md](../foundation/02-requirements.md)·[design-system.md](design-system.md))에 화면 글(UI 문구: 따옴표·굵은 글로 적은 화면 글이나 부품 규격의 글)로 있으면 그 문서가 원문이고, 없으면 이 문서가 원문이다. 원문 다섯 문서에 화면 글로 있는 것은 이 문서로 옮기지 않는다([5절](#5-원문에-있어-옮기지-않은-글)). 설명 글에 같은 낱말이 나올 뿐인 글(예: “영문 대문자”, “최소 지원 버전”)은 화면 글이 아니어서 2절에 둔다. 02-requirements.md는 첫 문단에 화면에 보이는 글의 최종 원문은 이 문서가 기준이라고 적었다(2026-12-17 사용자 결정 A, 1.7절). 두 기준의 순서는 결정 A를 따른다: 같은 화면 글이 원문 다섯 문서와 이 문서에 다르게 있으면 이 문서가 기준이고, 원문 문서의 그 글은 고치지 않고 1.7절에 기록한다. 앞의 “원문 다섯 문서에 있으면 그 문서가 원문”은 그 글이 이 문서에 없을 때만 쓴다.
 
-- 상태: **문구 확정(2026-12-17)**. 2026-12-17 사용자 결정("워커가 전체 초안을 쓰고, 앱 동작을 정하는 핵심 문구 10~15개만 골라 사용자가 검토한다. 나머지는 초안대로 확정")에 따라 1차로 2절의 핵심이 아닌 글을 확정하고, 핵심 13개(3절)는 확정안을 시안에 넣어 파선 밑줄로 표시한 채 사용자 검토에 올렸다. 같은 날 검증 지적을 보완했다: 1.2 입력 오류 꼴을 원문(02-requirements.md 164줄)에 맞추고, 제목이 할 일이던 4개(F1-20·F1-26·F2-17·F3-07)를 무슨 일 제목으로 바꾸고(핵심 K04·K07·K09는 1차 확정안을 대안으로 남김), 시간 뒤 표기를 원문 “잠시 뒤에”로 맞췄다. 이어 1.2·1.3에 목록 설명 요소를 더해 어느 요소에도 들지 않던 F6-14를 분류했다(화면 글은 그대로). 이어 같은 날 사용자가 핵심 13개를 **확정**했다("전부 권고대로"): K05는 대안 ③(상황별)을 골라 가입·찾기 중인 다섯 상태의 진행 표시·사유를 “인증” 정리로 바꾸고 K09 본문을 그에 맞췄으며(C-18·C-19·F3-08), 나머지 12개는 확정안 그대로다(3절). 시안의 파선 밑줄 표시와 조작판의 검토 대기 목록은 뗐다([흐름 시안 문구 규칙](flows/README.md#문구-규칙)). 이어 같은 날 사용자 결정 A로 02-requirements.md 164줄(AUTH-07)의 만료 안내를 K07 확정안에 맞추고, 그 문서 첫 문단에 화면에 보이는 글의 최종 원문은 이 문서가 기준이라고 적었다(1.7절). 이어 같은 날 범위 밖이던 P0 11행의 흐름 시안 7~12를 그리며 새 글을 2.9~2.15절에 더하고, 사용자가 미리 정한 핵심 12개(K14~K25, 2026-12-17 사용자 확정 “전부 권고대로”)를 3절에, 가상 정보를 7절에 더했다(나머지 새 글은 결정 D03에 따라 이 초안대로 확정). 이어 같은 날 독립 검증 지적을 반영했다: K16·K19 확정 글을 사용자가 확정한 결정 목록 5절 ①과 같게 되돌려 탈퇴 상세 소제목 “탈퇴하면 이렇게 돼요”(옛 F9-08, 번호는 비워 둠)와 홀딩 확인창 기간 줄의 일수(F10-28)·오늘 시작 경고의 끝 마침표(F10-29)를 뺐고, 길이 상한을 넘던 F8-21(22자)·F10-31(29자)을 상한 안으로 줄이고, F10-09에 마침표를 찍었다. 2.9~2.15절 위치 열은 위치 추출의 틀 자리를 값 종류(숫자·날짜·이름)로만 받도록 고쳐 다시 모아 F8-08의 잘못 걸린 26곳을 뺐고, 흐름 시안에 더한 상태(마이페이지에서 연 프로필 수정, 번호 변경 두 번째 교체 확인, 신청 카드 STATE_CHANGED, 홀딩 회수·오늘 시작한 수업·숨긴 권 단축, 홀딩 충돌에서 연 수업 시트)의 글을 넣었다(새 글은 F7-52 하나). 확정 글과 화면 글의 허용 차이는 3절 머리에 적었다. 이어 같은 날 재검증 지적으로 회수 뒤 17을 다시 읽은 수강권 탭(`10#pass-tab-revoked`, 남은 카드 한 장)을 더해 그 상태의 글을 위치 열에 넣었다(새 글 없음).
+- 상태: **문구 확정(2026-12-17)**. 2026-12-17 사용자 결정("워커가 전체 초안을 쓰고, 앱 동작을 정하는 핵심 문구 10~15개만 골라 사용자가 검토한다. 나머지는 초안대로 확정")에 따라 1차로 2절의 핵심이 아닌 글을 확정하고, 핵심 13개(3절)는 확정안을 시안에 넣어 파선 밑줄로 표시한 채 사용자 검토에 올렸다. 같은 날 검증 지적을 보완했다: 1.2 입력 오류 꼴을 원문(02-requirements.md 164줄)에 맞추고, 제목이 할 일이던 4개(F1-20·F1-26·F2-17·F3-07)를 무슨 일 제목으로 바꾸고(핵심 K04·K07·K09는 1차 확정안을 대안으로 남김), 시간 뒤 표기를 원문 “잠시 뒤에”로 맞췄다. 이어 1.2·1.3에 목록 설명 요소를 더해 어느 요소에도 들지 않던 F6-14를 분류했다(화면 글은 그대로). 이어 같은 날 사용자가 핵심 13개를 **확정**했다("전부 권고대로"): K05는 대안 ③(상황별)을 골라 가입·찾기 중인 다섯 상태의 진행 표시·사유를 “인증” 정리로 바꾸고 K09 본문을 그에 맞췄으며(C-18·C-19·F3-08), 나머지 12개는 확정안 그대로다(3절). 시안의 파선 밑줄 표시와 조작판의 검토 대기 목록은 뗐다([흐름 시안 문구 규칙](flows/README.md#문구-규칙)). 이어 같은 날 사용자 결정 A로 02-requirements.md 164줄(AUTH-07)의 만료 안내를 K07 확정안에 맞추고, 그 문서 첫 문단에 화면에 보이는 글의 최종 원문은 이 문서가 기준이라고 적었다(1.7절). 이어 같은 날 범위 밖이던 P0 11행의 흐름 시안 7~12를 그리며 새 글을 2.9~2.15절에 더하고, 사용자가 미리 정한 핵심 12개(K14~K25, 2026-12-17 사용자 확정 “전부 권고대로”)를 3절에, 가상 정보를 7절에 더했다(나머지 새 글은 결정 D03에 따라 이 초안대로 확정). 이어 같은 날 독립 검증 지적을 반영했다: K16·K19 확정 글을 사용자가 확정한 결정 목록 5절 ①과 같게 되돌려 탈퇴 상세 소제목 “탈퇴하면 이렇게 돼요”(옛 F9-08, 번호는 비워 둠)와 홀딩 확인창 기간 줄의 일수(F10-28)·오늘 시작 경고의 끝 마침표(F10-29)를 뺐고, 길이 상한을 넘던 F8-21(22자)·F10-31(29자)을 상한 안으로 줄이고, F10-09에 마침표를 찍었다. 2.9~2.15절 위치 열은 위치 추출의 틀 자리를 값 종류(숫자·날짜·이름)로만 받도록 고쳐 다시 모아 F8-08의 잘못 걸린 26곳을 뺐고, 흐름 시안에 더한 상태(마이페이지에서 연 프로필 수정, 번호 변경 두 번째 교체 확인, 신청 카드 STATE_CHANGED, 홀딩 회수·오늘 시작한 수업·숨긴 권 단축, 홀딩 충돌에서 연 수업 시트)의 글을 넣었다(새 글은 F7-52 하나). 확정 글과 화면 글의 허용 차이는 3절 머리에 적었다. 이어 같은 날 재검증 지적으로 회수 뒤 17을 다시 읽은 수강권 탭(`10#pass-tab-revoked`, 남은 카드 한 장)을 더해 그 상태의 글을 위치 열에 넣었다(새 글 없음). **2026-12-22 사용자가 흐름 1·2·3·4·7·9·10·12·13·14와 부품 미리보기의 임시 문구 77개를 모두 추천대로 확정**했다. 글을 이 문서로 옮기고 시안의 점선 밑줄을 뗐다(수정 완료, 독립 검증 통과(2026-12-22). 번호별 확정 전 글과 확정 글의 대응은 [확정 기록](flows/temp-phrases.md#temp-2026-12-22)).
 - 기준: 흐름 시안 main `8eda1db`의 임시 문구 목록(보이는 글 144개, 밑줄로 표시하지 못하는 글 14개)과 [검토 기록 5절](flows/README.md#5-결정-결과) #3의 거절 알림 후속 작업.
-- 범위: 9단계 첫 공동 결과물 흐름 시안(흐름 1~6)의 글과, 시안이 없는 번호 변경 실패 재시도(핵심 K08). 범위 밖이던 P0 11행(설정·센터 관리·로그아웃·탈퇴·수강권 상세·홀딩·공지·마이페이지)의 흐름 시안 7~12 글은 2026-12-17 2.9~2.15절에 더했다(K08은 흐름 7 `phone-fail`에 쓰였다). 2026-12-22 수업예약 탭(흐름 13)·색상 고르기(흐름 7)·수강권 카드(흐름 10)에 생긴 새 글은 **아직 확정하지 않은 임시 문구**라 이 문서에 넣지 않고 [임시 문구 목록](flows/temp-phrases.md#temp-2026-12-22)에 두었다.
+- 범위: 9단계 첫 공동 결과물 흐름 시안(흐름 1~6)의 글과, 시안이 없는 번호 변경 실패 재시도(핵심 K08). 범위 밖이던 P0 11행(설정·센터 관리·로그아웃·탈퇴·수강권 상세·홀딩·공지·마이페이지)의 흐름 시안 7~12 글은 2026-12-17 2.9~2.15절에 더했다(K08은 흐름 7 `phone-fail`에 쓰였다). 2026-12-22 수업예약 탭(흐름 13)·색상 고르기(흐름 7)·수강권 카드(흐름 10)에 생긴 새 글과 그 뒤 더한 정지한 센터(흐름 14)·잠금·발송 제한(흐름 1·2·3·7·9)의 새 글은 2026-12-22 확정해 2절에 넣었다. 여러 흐름에서 함께 쓰는 글은 2.1절(C-20~C-25), 흐름 13·14의 글은 2.16·2.17절, 나머지는 그 흐름의 절 끝에 있다.
 
 ## 1. 작성 규칙
 
@@ -47,13 +47,14 @@
 | 알림 제목 / 본문 | 12자 / 60자 | 목록 행 안에서 줄바꿈 |
 | 낱말(띄어쓰기 없는 덩어리) | 8자 | 본문·제목에서 한 줄 안. 2절 확정안의 가장 긴 덩어리는 “업데이트하면” 6자(앱 가칭 “gym-app”과 휴대폰 번호·시각처럼 숫자가 든 덩어리 제외. 숫자는 한글보다 폭이 좁다) |
 
-2절 확정안은 모두 상한 안이다(생성 스크립트로 계산, 2.9~2.15절은 2026-12-17 검증 지적으로 F8-21·F10-31을 줄인 뒤 다시 계산). 실제 넘침은 흐름 시안 123개 상태 × 라이트·다크 × 기본·200% 렌더링 점검으로 확인했다([검토 기록 4절](flows/README.md#4-자체-점검-결과), 흐름 7~12를 더한 점검은 [8.4절](flows/README.md#84-자체-점검-결과2026-12-17)). 이 점검은 당시 기준(200%)이며, B 카드형을 적용한 흐름은 120%로 점검한다([10절](flows/README.md#flows-1-6)).
+2절 확정안은 모두 상한 안이다(생성 스크립트로 계산, 2.9~2.15절은 2026-12-17 검증 지적으로 F8-21·F10-31을 줄인 뒤 다시 계산. 2026-12-22 확정 77개도 같은 기준으로 계산했으며, 표에 요소가 없는 수업 카드 한 줄 F13-05는 21자다). 실제 넘침은 흐름 시안 123개 상태 × 라이트·다크 × 기본·200% 렌더링 점검으로 확인했다([검토 기록 4절](flows/README.md#4-자체-점검-결과), 흐름 7~12를 더한 점검은 [8.4절](flows/README.md#84-자체-점검-결과2026-12-17)). 이 점검은 당시 기준(200%)이며, B 카드형을 적용한 흐름은 120%로 점검한다([10절](flows/README.md#flows-1-6)).
 
 ### 1.4 숫자·날짜·시간
 
 - 숫자는 아라비아 숫자로 쓰고 단위는 붙인다: “30초”, “6자리”, “10분”, “만 14세”, “1회”. 남은 시간처럼 바뀌는 값은 시안 예시값으로 적고 앱은 실제 값을 넣는다(“다시 받기까지 n초”).
 - 휴대폰 번호는 “010-0000-0000” 꼴로 하이픈을 넣어 보인다(screen-flows.md 93줄 010 구분 표시).
 - 날짜는 “M월 D일”, 올해가 아니면 “YYYY년 M월 D일”로 쓰고 앞 0을 붙이지 않는다. 시각은 24시간제 “HH:MM”이며 오전·오후를 쓰지 않는다. 시각은 한국 시각이다.
+- 홀딩 기간이 하루뿐이면 같은 날짜를 두 번 쓰지 않고 “{날짜} 하루”로 쓴다(“1월 13일 하루”). 요일을 넣는 홀딩 신청 확인창과 홀딩 내역에서는 “1월 13일 (수) 하루”다. 이틀부터는 “{시작일} ~ {종료일}”이다(2026-12-22 사용자 결정 1번).
 - 회원이 판단에 쓰는 수업 일시에는 요일을 괄호로 넣는다(원문 “취소 마감 6월 18일 (목) 16:00”). 알림 시각처럼 지난 기록에는 요일을 넣지 않는다(“1월 10일 10:00”).
 - 시간이 지난 뒤를 말할 때는 원문 “잠시 뒤에 다시 시도해 주세요”(02-requirements.md 286줄)처럼 “뒤에”로 쓴다(“30초 뒤에 로그인할 수 있어요”, “잠시 뒤에 자동으로 다시 확인해요”). “확인한 뒤”처럼 동작 뒤는 그대로 쓴다.
 - 입력칸 안내문은 꼴을 영문 기호 대신 예시로 보인다(“예: 2000-01-31”). 자리 수를 보이는 숫자 꼴은 그대로 둔다(“000000”, “010-0000-0000”).
@@ -89,7 +90,7 @@
 
 ## 2. 확정 문구
 
-흐름 시안의 임시 문구 158개(보이는 글 144개, 밑줄로 표시하지 못하는 글 14개)와 거절 알림 등 새 문구의 확정안이다. 위치는 `흐름#상태`(흐름 HTML의 `?s=` 값)다. 기존 임시 문구 중 원문 문서에 이미 있는 7개는 옮기지 않았다([5절](#5-원문에-있어-옮기지-않은-글)). 핵심 열에 번호가 있는 글은 [3절](#3-핵심-문구2026-12-17-사용자-확정) 핵심 문구이며, 2026-12-17 사용자 검토로 확정했다(K05는 대안 ③을 확정해 C-04·C-05에서 가입·찾기 상태를 C-18·C-19로 나눔). `{센터 이름}`·`{휴대폰 번호}`는 값이 들어가는 자리이고 "예:" 뒤는 시안의 가상 값을 넣은 모습이다. 2.9~2.15절은 흐름 시안 7~12의 새 글이며(기존 임시 문구가 없어 그 열은 “(새 문구)”), 위치의 상태는 렌더링 점검으로 모았다. 흐름 7~12에서 2.1~2.8절과 원문 다섯 문서의 글을 그대로 다시 쓴 곳은 이 절에 다시 적지 않았다.
+흐름 시안의 임시 문구 158개(보이는 글 144개, 밑줄로 표시하지 못하는 글 14개)와 거절 알림 등 새 문구의 확정안이다. 위치는 `흐름#상태`(흐름 HTML의 `?s=` 값)다. 기존 임시 문구 중 원문 문서에 이미 있는 7개는 옮기지 않았다([5절](#5-원문에-있어-옮기지-않은-글)). 핵심 열에 번호가 있는 글은 [3절](#3-핵심-문구2026-12-17-사용자-확정) 핵심 문구이며, 2026-12-17 사용자 검토로 확정했다(K05는 대안 ③을 확정해 C-04·C-05에서 가입·찾기 상태를 C-18·C-19로 나눔). `{센터 이름}`·`{휴대폰 번호}`는 값이 들어가는 자리이고 "예:" 뒤는 시안의 가상 값을 넣은 모습이다. 2.9~2.15절은 흐름 시안 7~12의 새 글이며(기존 임시 문구가 없어 그 열은 “(새 문구)”), 위치의 상태는 렌더링 점검으로 모았다. 흐름 7~12에서 2.1~2.8절과 원문 다섯 문서의 글을 그대로 다시 쓴 곳은 이 절에 다시 적지 않았다. 근거 열에 “2026-12-22 확정 n번”이 붙은 행은 2026-12-22 사용자가 확정한 77개이고 n은 [확정 기록](flows/temp-phrases.md#temp-2026-12-22)의 번호다. 이 행의 “기존 임시 문구” 열은 확정 전 시안의 글이다.
 
 ### 2.1 공통(두 흐름 이상)
 
@@ -114,6 +115,12 @@
 | C-17 | 로딩 표시 · `2#done` `3#reset-done` `4#loading` | 등록된 센터 확인 중 | 등록된 센터를 확인하는 중 | screen-flows.md:116 09 등록 센터와 신청 확인, 규칙 1.2 진행 표시 꼴 |  |
 | C-18 | 진행 표시(갱신 표시) · `2#already-member` `2#restart` `2#admin-denied` `3#verify-incomplete` `3#lost` | 이번 세션 종료 확인 중 | 진행 중인 인증을 정리하는 중 | screen-flows.md:79·81·87 "이번 세션 종료 확인 후 …", screen-flows.md:106 찾기 유실·관리자 전용 거절도 이번 S를 끝낸 뒤 다시. 가입·찾기 중에는 회원이 문자 인증만 했을 뿐 로그인했다고 느끼지 않아 “인증”으로 부른다(K05 ③, 2026-12-17 사용자 확정). C-04에서 나눔. 규칙 1.2 진행 표시 꼴, 1.3 진행 표시 20자 안(16자) | [K05](#k05) |
 | C-19 | 버튼 비활성 사유 · `2#already-member` `2#restart` `2#admin-denied` `3#verify-incomplete` `3#lost` | 세션 종료를 확인한 뒤 이동할 수 있어요 | 인증 정리가 끝나면 이동할 수 있어요 | screen-flows.md:231 로그아웃 E1 완료 뒤에만 로그인 또는 지정한 인증 단계로. K05 ③(C-18과 같은 말). C-05에서 나눔. 규칙 1.5 사유는 할 수 있게 되는 조건, 1.3 사유 28자 안(20자) | [K05](#k05) |
+| C-20 | 안내 제목 · `2#info-limited` `2#otp-limited` `3#phone-limited` `3#otp-limited` `7#phone-new-limited` `7#phone-otp-limited` | 지금은 인증번호를 보낼 수 없어요 | 지금은 인증번호를 보낼 수 없어요 | 07-api-specification.md:135·136 발송 제한은 허용 시점까지 대기. 2026-12-22 확정 70번 |  |
+| C-21 | 안내 설명 · `2#info-limited` `2#otp-limited` `3#phone-limited` `3#otp-limited` `7#phone-new-limited` `7#phone-otp-limited` | 25분 뒤에 다시 받을 수 있어요. | {n}분 뒤에 다시 받을 수 있어요.<br>예: 25분 뒤에 다시 받을 수 있어요. | 07-api-specification.md:136. 분은 Retry-After를 올림한 값. 2026-12-22 확정 70번 |  |
+| C-22 | 버튼 비활성 사유 · `2#info-limited` `3#phone-limited` `7#phone-new-limited` | 25분 뒤에 인증번호를 받을 수 있어요 | {n}분 뒤에 인증번호를 받을 수 있어요<br>예: 25분 뒤에 인증번호를 받을 수 있어요 | 07-api-specification.md:136, 규칙 1.5 사유는 조건. 2026-12-22 확정 71번 |  |
+| C-23 | 입력 오류 · `2#otp-exceeded` `3#otp-exceeded` `7#phone-otp-exceeded` | 이 인증번호는 더 쓸 수 없어요 | 이 인증번호는 더 쓸 수 없어요 | 07-api-specification.md:136 시도 초과는 그 인증번호 무효. 버튼 사유는 C-16. 2026-12-22 확정 72번 |  |
+| C-24 | 안내 제목 · `7#phone-pw-locked` `9#wd-pw-locked` | 잠시 비밀번호를 확인할 수 없어요 | 잠시 비밀번호를 확인할 수 없어요 | 07-api-specification.md:179 연속 5회 틀리면 그 세션만 잠금. 2026-12-22 확정 73번 |  |
+| C-25 | 안내 설명 · `7#phone-pw-locked` `9#wd-pw-locked` | 12분 뒤에 다시 시도할 수 있어요. | {n}분 뒤에 다시 시도할 수 있어요.<br>예: 12분 뒤에 다시 시도할 수 있어요. | 07-api-specification.md:136 허용 시점까지 대기. 2026-12-22 확정 73번 |  |
 
 ### 2.2 흐름 1 · 시작·버전·로그인·세션
 
@@ -150,6 +157,8 @@
 | F1-29 | 안내 설명 · `1#session-hold` | 저장된 정보는 그대로 두었어요. 연결을 확인한 뒤 다시 확인해 주세요. | 저장된 정보는 그대로 있어요. 연결을 확인한 뒤 확인 재개를 눌러 주세요. | screen-flows.md:172 확인 장애는 자료를 유지하고 표시만 보류, 버튼 "확인 재개"(원문 글)를 할 일로 |  |
 | F1-30 | 화면 제목 · `1#ending-resume` | 이전 로그인 정리 중 | 이전 로그인을 정리하고 있어요 | screen-flows.md:231 중단된 로그아웃 E1을 다시 보내 이번 S를 종료, 대조표 25줄 종료 재개. 제목은 진행 표시와 겹치지 않게 문장으로 |  |
 | F1-31 | 본문(보조) · `1#ending-resume` | 끝나면 로그인 화면으로 이동해요. | 끝나면 로그인 화면으로 이동해요. | screen-flows.md:231 E1 완료 뒤에만 로그인 |  |
+| F1-32 | 안내 설명 · `1#login-locked` | 12분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요. | {n}분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요.<br>예: 12분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요. | 07-api-specification.md:136 로그인 잠금은 허용 시점까지 대기하거나 비밀번호 찾기로 안내. 분은 Retry-After를 올림한 값. 안내 제목은 F1-20과 같은 글. 2026-12-22 확정 68번 |  |
+| F1-33 | 버튼 비활성 사유 · `1#login-locked` | 12분 뒤에 로그인할 수 있어요 | {n}분 뒤에 로그인할 수 있어요<br>예: 12분 뒤에 로그인할 수 있어요 | 07-api-specification.md:136, F1-22와 같은 꼴. 2026-12-22 확정 69번 |  |
 
 ### 2.3 흐름 2 · 가입과 중단 복구
 
@@ -214,8 +223,8 @@
 | F4-12 | 빈 화면 설명 · `4#search-all-empty` | 나중에 다시 확인해 주세요. | 나중에 다시 확인해 주세요. | screen-flows.md:152 나중에 갱신 |  |
 | F4-13 | 글자 버튼 · `4#search-all-empty` `6#inbox-empty` `6#inbox-empty-pending` | 새로고침 | 새로고침 | screen-flows.md:152·168 갱신 |  |
 | F4-14 | 빈 화면 제목 · `4#search-error` | 센터 목록을 불러오지 못했어요 | 센터 목록을 불러오지 못했어요 | 대조표 61줄 05 시간 초과 → 오류·재시도 |  |
-| F4-15 | 글자 버튼 · `4#detail` `4#detail-closed` `4#detail-pending` `4#detail-rejected` `4#detail-rejected-closed` `4#detail-active` `4#consent` `4#consent-checked` `4#consent-error` `4#submitting` `4#checking` `4#checking-busy` `4#unknown` `4#terms-changed` `4#state-changed` | 전화 걸기 | 전화 걸기 | screen-flows.md:153 전화 앱 연결 |  |
-| F4-16 | 안내 제목 · `4#detail-rejected` `4#detail-rejected-closed` | 이전 신청이 거절됐어요 | 이전 신청이 거절됐어요 | screen-flows.md:153 거절이면 다시 신청 |  |
+| F4-15 | 글자 버튼 · `4#detail` `4#detail-closed` `4#detail-pending` `4#detail-rejected` `4#detail-rejected-closed` `4#detail-active` `4#consent` `4#consent-checked` `4#consent-error` `4#submitting` `4#checking` `4#checking-busy` `4#unknown` `4#terms-changed` `4#state-changed` `4#apply-closed` `4#apply-rejected-closed` | 전화 걸기 | 전화 걸기 | screen-flows.md:153 전화 앱 연결 |  |
+| F4-16 | 안내 제목 · `4#detail-rejected` `4#detail-rejected-closed` `4#apply-rejected-closed` | 이전 신청이 거절됐어요 | 이전 신청이 거절됐어요 | screen-flows.md:153 거절이면 다시 신청 |  |
 | F4-17 | 안내 설명 · `4#detail-rejected` | 다시 신청할 수 있어요. | 다시 신청할 수 있어요. | screen-flows.md:153 신청 가능할 때만. 등록을 받지 않는 센터(`4#detail-rejected-closed`)에서는 이 글을 뺀다 |  |
 | F4-18 | 버튼 비활성 사유 · `4#detail-active` | 이미 등록된 센터예요 | 이미 등록된 센터예요 | screen-flows.md:153 등록 완료면 중복 신청 금지 |  |
 | F4-19 | 안내 제목 · `4#detail-gone` | 이 센터 정보를 더 볼 수 없어요 | 이 센터 정보를 더 볼 수 없어요 | screen-flows.md:153 대상이 사라지면 검색으로 복귀 |  |
@@ -235,6 +244,8 @@
 | F4-34 | 갱신 표시 · `4#pull-refresh` | 새로 확인하는 중 | 새로 확인하는 중 | screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께 |  |
 | F4-35 | 확인창 제목 · `4#cancel-dialog` | 가상센터 신청을 취소할까요? | {센터 이름} 신청을 취소할까요?<br>예: 가상센터 신청을 취소할까요? | screen-flows.md:156 대기는 확인창을 거쳐 신청 취소 07, design-system.md 7절 확인창 제목 질문 | [K11](#k11) |
 | F4-36 | 확인창 본문 · `4#cancel-dialog` | 취소하면 관리자의 신청 목록에서 사라져요. | 취소하면 센터에 보낸 신청이 사라져요. | 02 CTR-08 취소하면 관리자의 신청 목록에서 사라진다. 회원에게는 관리자 대신 센터로 | [K11](#k11) |
+| F4-37 | 안내 제목 · `4#apply-closed` `4#apply-rejected-closed` `14#apply-rejected` | 신청되지 않았어요 | 신청되지 않았어요 | screen-flows.md:154 도중에 막히면 06을 서버에서 거절. 그냥 연 상세(`4#detail-closed` `4#detail-rejected-closed`)에는 보이지 않는다. 2026-12-22 확정 3번 |  |
+| F4-38 | 안내 설명 · `4#apply-closed` `4#apply-rejected-closed` `14#apply-rejected` | 센터에 내 정보를 보내지 않았어요. | 센터에 내 정보를 보내지 않았어요. | 규칙 1.5 바뀌지 않은 것. 정보 제공에 동의한 뒤라 보내지 않았다고 밝힌다. 2026-12-22 확정 3번 |  |
 
 ### 2.6 흐름 5 · 첫 승인 홈·센터 전환
 
@@ -278,8 +289,8 @@
 | H-02 | aria-label · `2#terms` `2#terms-all` `2#terms-error` `2#terms-mismatch` `2#terms-changed` | 개인정보 수집 동의 원문 보기 | 개인정보 수집 동의 원문 보기 | screen-flows.md:94 | |
 | H-03 | aria-label · `4#consent` `4#consent-checked` `4#consent-error` `4#submitting` `4#terms-changed` | 정보 제공 동의 원문 보기 | 정보 제공 동의 원문 보기 | screen-flows.md:154 W 원문을 앱 안 웹페이지로 | |
 | H-04 | aria-label · `5#first-home-loading` `5#first-home` `5#pass-error` `5#menu-one` `5#home-two` `5#menu` `5#read-home-loading` `5#read-home` `5#read-home-center-unread` `5#switching` `5#switched` `5#access-lost` | 센터 선택, 현재 가상센터 · 센터 선택, 현재 한빛센터 | 센터 선택, 현재 {센터 이름}<br>예: 센터 선택, 현재 가상센터 · 센터 선택, 현재 한빛센터 | screen-flows.md:186 상단 왼쪽 센터 선택, design-system.md 7절 센터 선택 목록 낭독 | |
-| H-05 | 낭독 전용 글 · `1#update-block` `1#login-fail` `1#login-offline` `1#session-hold` `2#terms-error` `2#terms-mismatch` `2#terms-changed` `2#reauth` `2#hold` `3#phone-error` `4#offline` `4#consent-error` `4#unknown` `4#access-denied` `4#terms-changed` `4#done-refresh-fail` `5#access-lost` | 경고: | 경고: | design-system.md 7절 경고·안내 상자 낭독(기호를 글로) | |
-| H-06 | 낭독 전용 글 · `1#update-suggest` `1#login-429` `1#session-gone` `1#login-locked` `2#info-registered` `2#info-limited` `2#otp-limited` `3#not-member` `3#phone-limited` `3#otp-limited` `4#detail-rejected` `4#detail-rejected-closed` `4#detail-gone` `4#checking` `4#checking-busy` `4#state-changed` `6#inbox-not-active` | 안내: | 안내: | design-system.md 7절 경고·안내 상자 낭독 | |
+| H-05 | 낭독 전용 글 · `1#update-block` `1#login-fail` `1#login-offline` `1#session-hold` `2#terms-error` `2#terms-mismatch` `2#terms-changed` `2#reauth` `2#hold` `3#phone-error` `4#offline` `4#consent-error` `4#unknown` `4#access-denied` `4#terms-changed` `4#apply-closed` `4#apply-rejected-closed` `4#done-refresh-fail` `5#access-lost` | 경고: | 경고: | design-system.md 7절 경고·안내 상자 낭독(기호를 글로) | |
+| H-06 | 낭독 전용 글 · `1#update-suggest` `1#login-429` `1#session-gone` `1#login-locked` `2#info-registered` `2#info-limited` `2#otp-limited` `3#not-member` `3#phone-limited` `3#otp-limited` `4#detail-rejected` `4#detail-rejected-closed` `4#detail-gone` `4#checking` `4#checking-busy` `4#state-changed` `4#apply-rejected-closed` `6#inbox-not-active` | 안내: | 안내: | design-system.md 7절 경고·안내 상자 낭독 | |
 | H-07 | 낭독 전용 글 · `2#done` `3#reset-done` | 완료: | 완료: | design-system.md 8절 색 없이 읽기(✓ 완료) | |
 | H-08 | 낭독 전용 글 · `2#info` `2#info-errors` | 미충족 | 미충족 | design-system.md 7절 비밀번호 조건 목록(✓·✕와 낭독) | |
 | H-09 | 낭독 전용 글 · `6#inbox-read-busy` `6#inbox-not-active` `6#inbox-all-read` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` `6#inbox-center-read` `6#inbox-center-all-read` | 읽지 않은 알림이 없어요 | 읽지 않은 알림이 없어요 | screen-flows.md:198 모두 읽음 30, 비활성 사유 낭독 | |
@@ -341,6 +352,14 @@
 | F7-49 | 안내 제목 · `7#app-info-error` | (새 문구) | 최신 버전인지 확인하지 못했어요 | screen-flows.md:223 불명은 최신이라고 단정하지 않는다, 규칙 1.5 알 수 없는 결과 |  |
 | F7-50 | 목록 행·화면 제목 · `7#app-info` `7#app-info-error` `7#app-info-old` `7#app-privacy` | (새 문구) | 개인정보처리방침 | 02-requirements.md:279 이용약관과 개인정보처리방침, 결정 D10(W 밖 별도 웹 주소) |  |
 | F7-51 | 시안 자리 글 · `7#app-privacy` | (새 문구) | 이 자리에 개인정보처리방침 웹페이지가 열려요. | 결정 D10. 시안의 자리 표시이며 앱에 나오는 글이 아니다(F2-05와 같은 꼴) |  |
+| F7-53 | 버튼 비활성 사유 · `7#phone-pw-locked` | 12분 뒤에 확인할 수 있어요 | {n}분 뒤에 확인할 수 있어요<br>예: 12분 뒤에 확인할 수 있어요 | 07-api-specification.md:136. 버튼이 “확인”인 번호 바꾸기 화면에만 쓴다(탈퇴 화면은 F9-28). 2026-12-22 확정 74번 |  |
+| F7-54 | 안내 제목 · `7#phone-reauth` | 비밀번호를 확인한 지 10분이 지났어요 | 비밀번호를 확인한 지 10분이 지났어요 | 07-api-specification.md:182 REAUTH_REQUIRED, F9 K18과 같은 꼴. 2026-12-22 확정 75번 |  |
+| F7-55 | 안내 설명 · `7#phone-reauth` | 번호를 바꾸려면 비밀번호를 다시 입력해 주세요. | 번호를 바꾸려면 비밀번호를 다시 입력해 주세요. | 07-api-specification.md:182. 2026-12-22 확정 75번 |  |
+| F7-56 | 소제목 · `7#theme-system` `7#theme-light` `7#theme-dark` | 밝기 | 밝기 | 02-requirements.md:272·273 SET-07·08. 2026-12-22 확정 76번 |  |
+| F7-57 | 소제목 · `7#theme-system` `7#theme-light` `7#theme-dark` | 색상 | 색상 | 02 SET-18 색상 고르기. 2026-12-22 확정 76번 |  |
+| F7-58 | 선택 목록(색상 이름) · `7#theme-system` `7#theme-light` `7#theme-dark` | 청록 | 청록 | 02 SET-18, design-system.md 2절 색상 테마. 2026-12-22 확정 77번 |  |
+| F7-59 | 선택 목록(색상 이름) · `7#theme-system` `7#theme-light` `7#theme-dark` | 데님 | 데님 | 02 SET-18, design-system.md 2절. 2026-12-22 확정 77번 |  |
+| F7-60 | 선택 목록(색상 이름) · `7#theme-system` `7#theme-light` `7#theme-dark` | 핑크 | 핑크 | 02 SET-18, design-system.md 2절. 2026-12-22 확정 77번 |  |
 
 ### 2.10 흐름 8 · 센터 관리·연결 끊기
 
@@ -354,7 +373,7 @@
 | F8-06 | 보조 버튼 · `8#dc-busy` `8#dc-checking` `8#dc-dialog` `8#dc-done` `8#dc-gone` `8#dc-last-busy` `8#dc-last-dialog` `8#dc-loading` `8#dc-none-busy` `8#dc-none-dialog` `8#dc-none-done` `8#dc-preview-error` `8#dc-unknown` `8#mgmt` `8#mgmt-none` `8#rej-delete-busy` `8#rej-delete-changed` `8#rej-delete-done` `8#reorder-done` `8#req-cancel-busy` `8#req-cancel-changed` `8#req-cancel-dialog` `8#req-cancel-done` | (새 문구) | 센터 추가 | 02 SET-12 센터 추가 버튼(F5-03 “+ 센터 추가”와 같은 동작) |  |
 | F8-07 | 본문 · `8#reorder` `8#reorder-changed` `8#reorder-moved` `8#reorder-saving` | (새 문구) | 상단 바 센터 선택 목록에 보일 순서예요. | 02 SET-10 상단 바 드롭다운에 나오는 센터 순서 |  |
 | F8-08 | 순서 행 · `8#reorder` `8#reorder-changed` `8#reorder-moved` `8#reorder-saving` | (새 문구) | {순번}. {센터 이름}<br>예: 1. 가상센터 | 결정 D08 위·아래 이동 버튼과 순번(색 없이 읽기) |  |
-| F8-09 | 버튼 비활성 사유 · `8#reorder` `8#reorder-changed` | (새 문구) | 순서를 바꾸면 저장할 수 있어요 | 규칙 1.5 사유는 조건 |  |
+| F8-09 | 버튼 비활성 사유 · `8#reorder` `8#reorder-changed` | (새 문구) | 순서를 바꾸면 저장할 수 있어요 | 규칙 1.5 사유는 조건. 바꿀 수 있는 순서가 없는 `14#reorder`에서는 F14-25로 바꿔 쓴다 |  |
 | F8-10 | 토스트 · `8#reorder-done` | (새 문구) | 센터 순서를 저장했어요 | screen-flows.md:157 순서 저장 10 후 09 |  |
 | F8-11 | 안내 제목 · `8#reorder-changed` | (새 문구) | 등록한 센터가 바뀌었어요 | screen-flows.md:157 도중 추가 승인·해제 시 최신 전체 목록에서 재편집 |  |
 | F8-12 | 안내 설명 · `8#reorder-changed` | (새 문구) | 최신 목록을 불러왔어요. 순서를 다시 정해 주세요. | screen-flows.md:157 |  |
@@ -406,14 +425,15 @@
 | F9-25 | 안내 설명 · `9#wd-unknown-repeat` | (새 문구) | 다시 탈퇴하지 말고 잠시 뒤에 다시 확인해 주세요. 계속되면 운영팀에 문의해 주세요. | K25: 07-api-specification.md:203 불명확하면 운영 확인 | [K25](#k25) |
 | F9-26 | 완료 안내 제목 · `9#wd-done` | (새 문구) | 탈퇴가 완료됐어요 | K25: 07-api-specification.md:203 34 한 번으로 정리와 계정·세션 삭제까지 끝남, 결정 D12 | [K25](#k25) |
 | F9-27 | 완료 안내 설명 · `9#wd-done` | (새 문구) | 모든 폰에서 로그인이 끝났어요. | K25: 07-api-specification.md:203 성공 시 모든 폰 접근 차단 | [K25](#k25) |
+| F9-28 | 버튼 비활성 사유 · `9#wd-pw-locked` | 12분 뒤에 확인할 수 있어요 | {n}분 뒤에 탈퇴할 수 있어요<br>예: 12분 뒤에 탈퇴할 수 있어요 | 07-api-specification.md:136. 버튼 이름 “탈퇴하기”와 맞춘다. 2026-12-22 확정 11번 |  |
 
 ### 2.12 흐름 10 · 수강권 상세·홀딩
 
 | ID | 위치(요소 · 상태) | 기존 임시 문구 | 확정안 | 근거 | 핵심 |
 |---|---|---|---|---|---|
-| F10-01 | 라벨 · `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#cancel-busy` `12#cancel-dialog` `12#cancel-limit` `12#sheet-b0` `12#sheet-b0-hold` `12#sheet-b1` `12#sheet-b1-hold` `12#sheet-b2` `12#sheet-b2-hold` `12#sheet-b3` `12#wait-cancel-busy` `12#wait-cancel-dialog` `12#wait-promoted` | (새 문구) | 남은 횟수 | 02-requirements.md:322~325 표시 “남은 횟수”(PASS-03 숫자 뜻 표). 2026-12-22 수강권 카드에서는 이 라벨을 쓰지 않는다(임시 문구 “남았어요”) |  |
+| F10-01 | 라벨 · `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#cancel-busy` `12#cancel-dialog` `12#cancel-limit` `12#sheet-b0` `12#sheet-b0-hold` `12#sheet-b1` `12#sheet-b1-hold` `12#sheet-b2` `12#sheet-b2-hold` `12#sheet-b3` `12#wait-cancel-busy` `12#wait-cancel-dialog` `12#wait-promoted` | (새 문구) | 남은 횟수 | 02-requirements.md:322~325 표시 “남은 횟수”(PASS-03 숫자 뜻 표). 2026-12-22 수강권 카드에서는 이 라벨을 쓰지 않는다(F10-64 “남았어요”) |  |
 | F10-02 | 라벨 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-detail-unlimited` `10#pass-history-error` | (새 문구) | 기간 | 02 PASS-03·07 기간. 2026-12-22 새 카드 모양에서 라벨 없이 값만 보여 지금 시안에는 없다 |  |
-| F10-03 | 라벨 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 전체 횟수 | 02-requirements.md:324 표시 “전체 횟수”. 2026-12-22 새 카드에서 링 안의 임시 문구 “전체”로 바뀌어 지금 시안에는 없다 |  |
+| F10-03 | 라벨 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 전체 횟수 | 02-requirements.md:324 표시 “전체 횟수”. 2026-12-22 새 카드에서 링 안의 “전체”(F10-65)로 바뀌어 지금 시안에는 없다 |  |
 | F10-04 | 소제목 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 홀딩 | 02 PASS-04 센터가 설정한 홀딩 정보 |  |
 | F10-05 | 라벨 · `10#hold-busy` `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` `10#hold-conflict` `10#hold-conflict-today` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-done` `10#hold-form` `10#hold-limit` `10#hold-ready` `10#hold-ready18` `10#hold-start-picked` `10#hold-start18` `10#hold-started-today` `10#hold-today-blocked` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` | (새 문구) | 남은 홀딩 일수 | 02 PASS-04(02-requirements.md:306) 남은 홀딩 일수 |  |
 | F10-06 | 라벨 · `10#hold-busy` `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` `10#hold-conflict` `10#hold-conflict-today` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-done` `10#hold-form` `10#hold-limit` `10#hold-ready` `10#hold-ready18` `10#hold-start-picked` `10#hold-start18` `10#hold-started-today` `10#hold-today-blocked` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` | (새 문구) | 남은 홀딩 횟수 | 02 PASS-04 남은 홀딩 횟수 |  |
@@ -438,7 +458,7 @@
 | F10-25 | 라벨(요약·확인창) · `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-ready` `10#hold-ready18` | (새 문구) | 홀딩 일수 | K19: 02-requirements.md:619 | [K19](#k19) |
 | F10-26 | 요약 상자 안내 · `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-ready` `10#hold-ready18` | (새 문구) | 홀딩 기간에는 이 수강권으로 예약할 수 없어요. | K19: 02-requirements.md:621 | [K19](#k19) |
 | F10-27 | 확인창 제목 · `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` | (새 문구) | {수강권 이름}을 홀딩할까요?<br>예: 그룹 10회권을 홀딩할까요? | K19: design-system.md 7절 “기초 요가를 예약할까요?”와 같은 꼴. 조사는 이름 끝소리에 따라 을/를 | [K19](#k19) |
-| F10-28 | 확인창 영향 목록 · `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` | (새 문구) | {시작일} ~ {종료일}<br>예: 1월 25일 (월) ~ 1월 29일 (금) | K19: 기간 줄은 결정 목록 5절 ① 그대로(일수 없음), 규칙 1.4 판단에 쓰는 날짜는 요일을 괄호로 | [K19](#k19) |
+| F10-28 | 확인창 영향 목록 · `10#hold-busy` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` | (새 문구) | {시작일} ~ {종료일}<br>예: 1월 25일 (월) ~ 1월 29일 (금) | K19: 기간 줄은 결정 목록 5절 ① 그대로(일수 없음), 규칙 1.4 판단에 쓰는 날짜는 요일을 괄호로. 하루짜리는 “1월 13일 (수) 하루”(규칙 1.4, 2026-12-22 확정 1번) | [K19](#k19) |
 | F10-29 | 확인창 영향 목록(경고) · `10#hold-dialog-today` | (새 문구) | 오늘 시작하는 홀딩은 취소할 수 없어요. 지금 끝내도 홀딩 횟수는 돌아오지 않아요 | K19: 02-requirements.md:623·627. 확인창 영향 목록 항목이라 마지막 문장에 마침표 없음(규칙 1.2, 결정 목록 5절 ① 그대로) | [K19](#k19) |
 | F10-30 | 토스트 · `10#hold-done` | (새 문구) | 홀딩을 신청했어요 | screen-flows.md:277 19 확정 시 별도 승인 없이 |  |
 | F10-31 | 버튼 비활성 사유 · `10#hold-done` | (새 문구) | 예정된 홀딩이 끝나거나 취소되면 신청할 수 있어요 | 02-requirements.md:628 예정이거나 진행 중인 홀딩은 하나만, 규칙 1.5 사유는 할 수 있게 되는 조건, 1.3 사유 28자 안(27자) |  |
@@ -474,6 +494,11 @@
 | F10-61 | 안내 제목 · `10#hold-state-changed` | (새 문구) | 홀딩 상태가 바뀌었어요 | 07-api-specification.md:240 재처리는 STATE_CHANGED, F4-31과 같은 꼴 |  |
 | F10-62 | 안내 설명 · `10#hold-state-changed` | (새 문구) | 최신 수강권 정보를 불러왔어요. | screen-flows.md:278 이미 종료·회수는 재실행 없이 갱신 |  |
 | F10-63 | 달력 요일 머리 · `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` | (새 문구) | 일 · 월 · 화 · 수 · 목 · 금 · 토 | screen-flows.md:286 주월 달력과 같은 요일 머리(낭독 제외, 날짜 칸 낭독 이름에 요일을 넣음), 규칙 1.4 |  |
+| F10-64 | 단위 글(수강권 카드) · `10#pass-tab` `10#pass-detail-loading` `10#pass-detail` `10#pass-history-error` `10#hold-done` `10#pass-tab-hold` `10#hold-cancel-dialog` `10#hold-cancel-busy` `10#hold-cancel-done` `10#pass-tab-ongoing` `10#hold-end-dialog` `10#hold-end-busy` `10#hold-end-done` `10#hold-end-conflict` `10#hold-end-conflict-hidden` `10#hold-state-changed` `14#return-loading` `14#pass-tab` `14#pass-detail` `14#pass-tab-hold` `14#pass-tab-holding` `14#menu` | 남았어요 | 남았어요 | design-system.md 7절 수강권 카드, 남은 횟수 옆(“4회 남았어요”). 2026-12-22 확정 13번 |  |
+| F10-65 | 라벨(수강권 카드 링) · `10#pass-tab` `10#pass-detail-loading` `10#pass-detail` `10#pass-history-error` `10#hold-done` `10#pass-tab-hold` `10#hold-cancel-dialog` `10#hold-cancel-busy` `10#hold-cancel-done` `10#pass-tab-ongoing` `10#hold-end-dialog` `10#hold-end-busy` `10#hold-end-done` `10#hold-end-conflict` `10#hold-end-conflict-hidden` `10#hold-state-changed` `14#return-loading` `14#pass-tab` `14#pass-detail` `14#pass-tab-hold` `14#pass-tab-holding` `14#menu` | 전체 | 전체 | 02-requirements.md:324 전체 횟수를 링 안에 줄여 씀(“전체 10회”). 2026-12-22 확정 14번 |  |
+| F10-66 | 끝나는 날(수강권 카드) · `10#pass-tab` `10#pass-tab-2` `10#pass-tab-revoked` `10#pass-tab-hold` `10#hold-cancel-dialog` `10#hold-cancel-busy` `10#hold-cancel-done` `10#pass-tab-ongoing` `10#hold-end-dialog` `10#hold-end-busy` `10#hold-end-done` `10#hold-end-conflict` `10#hold-end-conflict-hidden` `10#hold-state-changed` `14#return-loading` `14#pass-tab` `14#pass-tab-2` `14#pass-tab-hold` `14#pass-tab-holding` `14#menu` | 3월 31일까지 | {날짜}까지<br>예: 3월 31일까지 | 02 PASS-07 기간. 카드에는 끝나는 날만, 상세에는 기간 전체. 2026-12-22 확정 15번 |  |
+| F10-67 | 남은 날(수강권 카드·상세) · `10#pass-tab` `10#pass-tab-2` `10#pass-tab-revoked` `10#pass-detail-loading` `10#pass-detail` `10#pass-detail-unlimited` `10#pass-history-error` `10#hold-done` `10#pass-tab-hold` `10#hold-cancel-dialog` `10#hold-cancel-busy` `10#hold-cancel-done` `10#pass-tab-ongoing` `10#hold-end-dialog` `10#hold-end-busy` `10#hold-end-done` `10#hold-end-conflict` `10#hold-end-conflict-hidden` `10#hold-state-changed` `14#return-loading` `14#pass-tab` `14#pass-tab-2` `14#pass-detail` `14#pass-tab-hold` `14#pass-tab-holding` `14#menu` | 80일 남음 | {n}일 남음<br>예: 80일 남음 | design-system.md 7절 수강권 카드 남은 날. 오늘 다음 날부터 종료일 당일까지 센다. 2026-12-22 확정 16번 |  |
+| F10-68 | 남은 날(종료일 당일) · `parts-b#pass-cards-today` | 오늘까지 | 오늘까지<br>예: 1월 10일 · 오늘까지 | design-system.md 7절 수강권 카드 남은 날. “0일 남음”은 이미 끝난 것처럼 읽힌다. 흐름에는 없고 부품 미리보기 `pass-cards-today`에 있다. 2026-12-22 확정 2번 |  |
 
 ### 2.13 흐름 11 · 공지·알림 이동
 
@@ -505,7 +530,7 @@
 | F12-11 | 버튼 비활성 사유 · `12#cancel-limit` | (새 문구) | 취소 가능 횟수가 남지 않았어요 | 02 BKG-13 취소 가능 횟수가 0이면 비활성과 이유 |  |
 | F12-12 | 버튼 비활성 사유 · `12#sheet-b0` `12#sheet-b0-hold` | (새 문구) | 취소 마감이 지났어요 | 02 BKG-13 취소 마감이 지났으면 비활성과 이유 |  |
 | F12-13 | 안내 설명 · `12#sheet-b0` `12#sheet-b0-hold` | (새 문구) | 취소 마감이 지났어요. 수업에 오지 않으면 결석으로 기록돼요. | 02-requirements.md:560 마감 뒤 회원은 취소할 수 없고 오지 않으면 결석(안내 제목은 원문 “이 예약은 앱에서 취소할 수 없어요”) |  |
-| F12-14 | 본문(보조) · `12#sheet-b2` `12#sheet-b2-hold` `12#wait-cancel-busy` `12#wait-cancel-dialog` | (새 문구) | 예상 값이며 자동 예약을 보장하지 않아요. | screen-flows.md:305 예상은 승격 보장이 아니다 |  |
+| F12-14 | 본문(보조) · `12#sheet-b2` `12#sheet-b2-hold` `12#wait-cancel-busy` `12#wait-cancel-dialog` `13#book-full` `13#sheet-wait` `13#wait-dialog` `13#wait-busy` `13#wait-checking` `13#full-wait-dialog` `13#full-wait-busy` `13#sheet-waiting-new` `13#wait-new-dialog` `13#sheet-waiting` `13#wait-cancel-dialog` `13#wait-cancel-busy` `13#wait-cancel-checking` | (새 문구) | 예상 값이며 자동 예약을 보장하지 않아요. | screen-flows.md:305 예상은 승격 보장이 아니다. 흐름 13에서는 “자동 예약되면 남는 횟수” 바로 아래에 둔다(2026-12-22 확정 6번) |  |
 | F12-15 | 확인창 제목 · `12#wait-cancel-busy` `12#wait-cancel-dialog` | (새 문구) | {수업 이름} 대기를 취소할까요?<br>예: 필라테스 대기를 취소할까요? | design-system.md 7절 “기초 요가 대기를 신청할까요?”와 짝. 확인창 여부는 2차 워커 결정(README 5절) |  |
 | F12-16 | 확인창 영향 목록 · `12#wait-cancel-busy` `12#wait-cancel-dialog` | (새 문구) | 대기 순번이 없어져요 | 02-requirements.md:599 대기 취소 시 뒤 순번이 당겨짐 |  |
 | F12-17 | 확인창 영향 목록 · `12#wait-cancel-busy` `12#wait-cancel-dialog` | (새 문구) | 횟수와 취소 가능 횟수는 바뀌지 않아요 | screen-flows.md:305 25는 복구·한도 소비가 없다, 규칙 1.5 바뀌지 않은 것 |  |
@@ -515,6 +540,7 @@
 | F12-21 | 빈 화면 제목 · `12#past-nov` | (새 문구) | 이 달의 지난 수업이 없어요 | screen-flows.md:323 기록 없음과 조회 실패 구분, 결정 D17 한 달씩 |  |
 | F12-22 | 빈 화면 제목 · `12#past-error` | (새 문구) | 지난 수업을 불러오지 못했어요 | screen-flows.md:323 |  |
 | F12-23 | 안내 설명 · `12#cancel-limit` | (새 문구) | 취소 가능 횟수가 남지 않았어요. | 02 BKG-13, 안내 제목은 원문 “이 예약은 앱에서 취소할 수 없어요”(screen-flows.md:303) |  |
+| F12-24 | 소제목(가장 가까운 일정 카드) · `12#my` `12#my-profile-error` `12#my-profile-saved` `12#sheet-b1` `12#cancel-dialog` `12#cancel-busy` `12#cancel-done` `12#cancel-limit` `12#sheet-b0` `12#sheet-b2` `12#wait-cancel-dialog` `12#wait-cancel-busy` `12#wait-cancel-done` `12#wait-promoted` `14#my` `14#sheet-b1` `14#cancel-dialog` `14#cancel-busy` `14#cancel-done` `14#sheet-b0` `14#cancel-closed` `14#cancel-limit` `14#cancel-checking` `14#cancel-unknown` `14#my-unknown` `14#sheet-b2` `14#wait-cancel-dialog` `14#wait-cancel-busy` `14#wait-cancel-done` `14#wait-cancel-ended` `14#wait-ended` `14#unknown` `14#unknown-sheet` `14#offline` `14#offline-sheet` `14#resumed-wait-promoted` `14#resumed-promoted-sheet` `14#resumed-wait-ended` `14#resumed-wait-kept` | 다음 수업 | 다음 수업 | 02 MY-02 내 일정의 첫 카드. 2026-12-22 확정 48번 |  |
 
 ### 2.15 흐름 7~12 밑줄로 표시하지 못하는 글(속성 값·낭독 전용)
 
@@ -524,7 +550,7 @@
 |---|---|---|---|---|---|
 | H-14 | 낭독 이름(목록) · `7#set-home` `7#set-home-none` `9#logout-dialog` `9#logout-offline` | (새 문구) | 설정 메뉴 | 02-requirements.md:262 설정 메뉴 |  |
 | H-15 | 낭독 이름(묶음) · `7#noti` `7#noti-all-off` `7#noti-os-denied` `7#noti-os-prompt` `7#noti-os-undetermined` `7#noti-save-fail` `7#noti-saved` `7#noti-saving` | (새 문구) | 종류별 알림 | F7-32와 같은 글 |  |
-| H-16 | 낭독 이름(선택 묶음) · `7#theme-dark` `7#theme-light` `7#theme-system` | (새 문구) | 화면 테마 | 02 SET-07 화면 테마. 색상 묶음의 낭독 이름 “색상”은 임시 문구다 |  |
+| H-16 | 낭독 이름(선택 묶음) · `7#theme-dark` `7#theme-light` `7#theme-system` | (새 문구) | 화면 테마 | 02 SET-07 화면 테마. 색상 묶음의 낭독 이름은 소제목과 같은 “색상”이다(F7-57) |  |
 | H-17 | 낭독 이름(목록) · `8#reorder` `8#reorder-changed` `8#reorder-moved` `8#reorder-saving` | (새 문구) | 센터 순서 | 02 SET-10 |  |
 | H-18 | 낭독 이름(이동 버튼) · `8#reorder` `8#reorder-changed` `8#reorder-moved` `8#reorder-saving` | (새 문구) | {센터 이름} 위로<br>예: 가상센터 위로 | 결정 D08 위·아래 버튼에 대상 이름(design-system.md 7절 아이콘 글자 버튼 낭독 이름 규칙) |  |
 | H-19 | 낭독 이름(이동 버튼) · `8#reorder` `8#reorder-changed` `8#reorder-moved` `8#reorder-saving` | (새 문구) | {센터 이름} 아래로<br>예: 가상센터 아래로 | H-18과 짝 |  |
@@ -543,6 +569,86 @@
 | H-32 | 낭독 이름(목록) · `12#cancel-busy` `12#cancel-dialog` `12#cancel-done` `12#cancel-limit` `12#my` `12#my-empty` `12#my-profile-error` `12#my-profile-saved` `12#my-schedule-error` `12#past` `12#past-dec` `12#past-error` `12#past-nov` `12#past-sheet` `12#sheet-b0` `12#sheet-b1` `12#sheet-b2` `12#wait-cancel-busy` `12#wait-cancel-dialog` `12#wait-cancel-done` `12#wait-promoted` | (새 문구) | 지난 수업 | F12-03과 같은 글 |  |
 | H-33 | 낭독 이름(목록) · `11#inbox-notice` `11#inbox-notice-read` `11#notice-read-busy` `11#pass-read-busy` | (새 문구) | 알림 내역 | 흐름 6과 같은 낭독 이름. 화면 제목도 2026-12-22 “알림”에서 “알림 내역”으로 바꿔 흐름 6과 같다(설정의 “알림”은 그대로) |  |
 | H-34 | 닫기 버튼 낭독 이름 · `8#reorder` `8#reorder-changed` `8#reorder-moved` | (새 문구) | 취소 | screen-flows.md:157 순서 편집 취소 시 원래 순서로 |  |
+
+### 2.16 흐름 13 · 수업예약
+
+| ID | 위치(요소 · 상태) | 기존 임시 문구 | 확정안 | 근거 | 핵심 |
+|---|---|---|---|---|---|
+| F13-01 | 로딩 표시 · `13#book-loading` | 수업 목록을 불러오는 중 | 수업 목록을 불러오는 중 | screen-flows.md:168 첫 조회는 진행 표시. 2026-12-22 확정 17번 |  |
+| F13-02 | 수업 개수 · `13#book-today` `13#pull-refresh` `13#cal-error` `13#offline` `13#day-5` `13#day-7` `13#day-9` `13#day-12` `13#day-13` `13#day-14` `13#day-15` `13#day-19` `13#day-26` `13#week-prev` `13#week-next` `13#week-next2` `13#month` `13#month-5` `13#month-7` `13#month-9` `13#month-12` `13#month-13` `13#month-14` `13#month-15` `13#month-19` `13#month-26` `13#month-marks` `13#month-dec` `13#month-feb` `13#sheet-loading` `13#sheet-error` `13#class-gone` `13#sheet-book` `13#sheet-two` `13#sheet-two-p1` `13#sheet-late` `13#sheet-limit0` `13#sheet-need` `13#sheet-need-why` `13#sheet-nopass` `13#sheet-offline` `13#book-dialog` `13#book-dialog-late` `13#book-dialog-limit0` `13#book-dialog-free` `13#book-dialog-p1` `13#book-busy` `13#book-done` `13#book-done-stale` `13#book-done-late` `13#book-done-two` `13#sheet-booked-new` `13#book-full` `13#day-13-full` `13#book-closed` `13#book-conflict` `13#book-pass` `13#book-already` `13#book-fail` `13#book-checking` `13#book-unknown` `13#day-13-unknown` `13#sheet-wait` `13#wait-dialog` `13#wait-busy` `13#wait-done` `13#wait-checking` `13#full-wait-dialog` `13#full-wait-busy` `13#full-wait-done` `13#sheet-waiting-new` `13#wait-new-dialog` `13#wait-new-done` `13#wait-closed` `13#wait-seat` `13#sheet-waiting` `13#wait-cancel-dialog` `13#wait-cancel-busy` `13#wait-cancel-done` `13#wait-cancel-checking` `13#wait-promoted` `13#promoted` `13#wait-ended` `13#sheet-promoted` `13#sheet-booked` `13#sheet-booked-19` `13#sheet-booked-closed` `13#cancel-dialog` `13#cancel-new-dialog` `13#cancel-new-done` `13#cancel-norebook` `13#cancel-busy` `13#cancel-done` `13#cancel-done-full` `13#cancel-limit` `13#cancel-closed` `13#cancel-checking` `13#sheet-present` `13#sheet-absent` `13#sheet-unchecked` `13#view-finished` `13#view-closed` `13#view-conflict` `13#view-waitclosed` `13#view-conflict-12` `13#view-conflict-14` `13#view-cancelled` `13#view-notopen` `14#book-list` `14#book-sheet` `14#book-dialog` `14#book-busy` `14#resumed-class` | 3개 수업 | {n}개 수업<br>예: 3개 수업 | 날짜 제목 옆, 그날 수업 수. 2026-12-22 확정 18번 |  |
+| F13-03 | 빈 화면 제목 · `13#day-error` | 수업 목록을 불러오지 못했어요 | 수업 목록을 불러오지 못했어요 | screen-flows.md:288 오류는 실패한 영역 재시도. 2026-12-22 확정 19번 |  |
+| F13-04 | 안내 제목 · `13#cal-error` | 달력 표시를 불러오지 못했어요 | 달력 표시를 불러오지 못했어요 | screen-flows.md:288 오류는 실패한 영역 재시도, 286 표시 없는 날짜도 연다. 2026-12-22 확정 20번 |  |
+| F13-05 | 수업 카드 한 줄·상세 한 줄 · `13#day-26` `13#month-26` `13#view-notopen` | 1월 12일 (화) 19:00부터 예약 | {날짜} {시각}부터 예약<br>예: 1월 12일 (화) 19:00부터 예약 | 02-requirements.md:529 오픈 전은 오픈 일시 표시. 2026-12-22 확정 21번 |  |
+| F13-06 | 수업 카드 한 줄·상세 한 줄 · `13#book-today` `13#pull-refresh` `13#cal-error` `13#day-12` `13#day-14` `13#week-prev` `13#week-next` `13#week-next2` `13#month` `13#month-12` `13#month-14` `13#month-marks` `13#month-dec` `13#month-feb` `13#sheet-late` `13#book-dialog-late` `13#book-done-late` `13#book-closed` `13#book-conflict` `13#sheet-waiting` `13#wait-cancel-dialog` `13#wait-cancel-busy` `13#wait-cancel-checking` `13#wait-promoted` `13#promoted` `13#sheet-promoted` `13#sheet-booked` `13#sheet-booked-closed` `13#cancel-dialog` `13#cancel-norebook` `13#cancel-busy` `13#cancel-limit` `13#cancel-closed` `13#cancel-checking` `13#view-finished` `13#view-closed` `13#view-conflict` `13#view-waitclosed` `13#view-conflict-12` `13#view-conflict-14` | 겹치는 수업 기초 요가 | 겹치는 수업 {수업 이름}<br>예: 겹치는 수업 기초 요가 | 02-requirements.md:531 겹치는 수업 이름 표시, screen-flows.md:290. 2026-12-22 확정 22번 |  |
+| F13-07 | 안내 제목 · `13#class-gone` | 이 수업을 더 볼 수 없어요 | 이 수업을 더 볼 수 없어요 | screen-flows.md:298 미노출 거절은 허용된 목록으로, F4-19와 같은 꼴. 2026-12-22 확정 23번 |  |
+| F13-08 | 안내 설명 · `13#class-gone` | 수업 목록을 새로 불러왔어요. | 수업 목록을 새로 불러왔어요. | screen-flows.md:298. 2026-12-22 확정 23번 |  |
+| F13-09 | 로딩 표시 · `13#sheet-loading` | 수업 정보를 불러오는 중 | 수업 정보를 불러오는 중 | screen-flows.md:168. 2026-12-22 확정 24번 |  |
+| F13-10 | 빈 화면 제목 · `13#sheet-error` | 수업 정보를 불러오지 못했어요 | 수업 정보를 불러오지 못했어요 | screen-flows.md:171 일시 오류는 다시 시도. 2026-12-22 확정 25번 |  |
+| F13-11 | 수강권 선택 행 · `13#sheet-book` `13#sheet-two` `13#sheet-two-p1` `13#sheet-late` `13#sheet-offline` `13#book-dialog` `13#book-dialog-late` `13#book-dialog-free` `13#book-dialog-p1` `13#book-busy` `13#book-full` `13#book-fail` `13#book-checking` `13#book-unknown` `13#sheet-wait` `13#wait-dialog` `13#wait-busy` `13#wait-checking` `13#full-wait-dialog` `13#full-wait-busy` `13#wait-seat` `14#book-sheet` `14#book-dialog` `14#book-busy` | 취소 가능 횟수 2회 | 취소 가능 횟수 {n}회<br>예: 취소 가능 횟수 2회 | 02-requirements.md:398~417 선택 박스 내용. 횟수 제한이 없으면 “제한 없음”, 0이면 “⚠ 0회”(design-system.md 7절). 2026-12-22 확정 26번 |  |
+| F13-12 | 수강권 선택 행(홀딩 기간) · `13#sheet-need-why` `13#book-pass` | 홀딩 기간 1월 13일 ~ 1월 13일 | 홀딩 기간 {날짜} 하루<br>예: 홀딩 기간 1월 13일 하루 | 02-requirements.md:408~414 사유별 표시. 같은 날짜가 두 번 나오지 않게 하루짜리만 “하루”, 이틀부터 “{시작일} ~ {종료일}”(규칙 1.4). 2026-12-22 확정 1번 |  |
+| F13-13 | 요약 상자 안내 · `13#sheet-book` `13#sheet-two-p1` `13#sheet-late` `13#sheet-limit0` `13#sheet-offline` `13#book-dialog` `13#book-dialog-late` `13#book-dialog-limit0` `13#book-dialog-p1` `13#book-busy` `13#book-fail` `13#book-checking` `13#book-unknown` `13#wait-seat` `14#book-sheet` `14#book-dialog` `14#book-busy` | 예약이 확정되면 그룹 10회권에서 1회 차감돼요. | 예약이 확정되면 {수강권 이름}에서 1회 차감돼요.<br>예: 예약이 확정되면 그룹 10회권에서 1회 차감돼요. | screen-flows.md:303 확정 시 횟수제 1회 차감. 2026-12-22 확정 27번 |  |
+| F13-14 | 요약 상자 안내 · `13#sheet-two` `13#book-dialog-free` | 기간제 수강권이라 횟수가 차감되지 않아요. | {수강권 이름}은 횟수가 차감되지 않아요.<br>예: 1개월 자유권은 횟수가 차감되지 않아요. | 02-requirements.md:567 기간제는 차감과 복구가 없다. “기간제”는 회원이 모르는 말이라 고른 수강권의 이름을 넣는다. 조사는 이름 끝소리에 따라 은/는. 2026-12-22 확정 8번 |  |
+| F13-15 | 안내 설명 · `13#sheet-limit0` `13#book-dialog-limit0` | 그룹 10회권의 취소 가능 횟수가 0회예요. | {수강권 이름}의 취소 가능 횟수가 남지 않았어요.<br>예: 그룹 10회권의 취소 가능 횟수가 남지 않았어요. | 02-requirements.md:586 취소 가능 횟수가 0인 수강권으로 예약할 때 안내, F12-23과 같은 말. 2026-12-22 확정 9번 |  |
+| F13-16 | 확인창 영향 목록 · `13#book-dialog-free` | 1개월 자유권으로 예약하고 횟수는 차감되지 않아요 | {수강권 이름}으로 예약하고 횟수는 차감되지 않아요<br>예: 1개월 자유권으로 예약하고 횟수는 차감되지 않아요 | 02-requirements.md:567, screen-flows.md:302 횟수제만 1회 차감. 2026-12-22 확정 28번 |  |
+| F13-17 | 버튼 비활성 사유 · `13#sheet-need` `13#sheet-need-why` `13#sheet-nopass` `13#book-pass` | 쓸 수 있는 수강권이 있으면 예약할 수 있어요 | 쓸 수 있는 수강권이 있으면 예약할 수 있어요 | 02-requirements.md:417 모두 고를 수 없으면 버튼도 비활성, 규칙 1.5 사유는 조건. 2026-12-22 확정 29번 |  |
+| F13-18 | 버튼 비활성 사유 · `13#sheet-offline` | 연결되면 예약할 수 있어요 | 연결되면 예약할 수 있어요 | screen-flows.md:171, F1-19와 같은 꼴. 2026-12-22 확정 30번 |  |
+| F13-19 | 토스트 · `13#book-done` `13#book-done-late` `13#book-done-two` | 예약됐어요 | 예약했어요 | screen-flows.md:311 확정 결과 후 시트를 닫고 갱신. 다른 토스트(“예약을 취소했어요”)와 같은 “~했어요”. 2026-12-22 확정 4번 |  |
+| F13-20 | 안내 제목 · `13#book-done-stale` | 예약 완료 · 상태 다시 확인 | 예약 완료 · 상태 다시 확인 | screen-flows.md:180 완료를 유지하고 조회만, F4-33과 같은 꼴. 2026-12-22 확정 31번 |  |
+| F13-21 | 안내 설명 · `13#book-done-stale` | 예약은 완료됐어요. 최신 상태를 불러오지 못했어요. | 예약은 완료됐어요. 최신 상태를 불러오지 못했어요. | screen-flows.md:180. 2026-12-22 확정 31번 |  |
+| F13-22 | 안내 설명 · `13#book-full` | 예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기를 직접 신청해 주세요. | 예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기 신청을 눌러 주세요. | screen-flows.md:312 차감 없이 갱신 후 회원이 직접 대기를 선택, 규칙 1.5 할 일은 버튼 이름으로. 2026-12-22 확정 7번 |  |
+| F13-23 | 요약 상자 안내 · `13#book-full` `13#sheet-wait` `13#wait-dialog` `13#wait-busy` `13#wait-checking` `13#full-wait-dialog` `13#full-wait-busy` | 지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요. 남는 횟수는 예상이며 자동 예약을 보장하지 않아요. | 지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요. | screen-flows.md:303 24는 지금 차감 없이 취소 마감 전 빈자리에 자동 확정. 뒤 문장은 F12-14로 나눠 “자동 예약되면 남는 횟수” 바로 아래에 둔다(규칙 1.3 두 문장·60자). 2026-12-22 확정 6번 |  |
+| F13-24 | 안내 제목 · `13#book-closed` | 예약 마감이 지났어요 | 예약 마감이 지났어요 | 07-api-specification.md:138 BOOKING_CLOSED. 2026-12-22 확정 32번 |  |
+| F13-25 | 안내 제목 · `13#book-conflict` | 같은 시간에 다른 예약이 있어요 | 시간이 겹치는 예약이나 대기가 있어요 | 02-requirements.md:394 겹치는 다른 수업에 예약이나 대기가 있으면 예약할 수 없다. 2026-12-22 확정 5번 |  |
+| F13-26 | 안내 제목 · `13#book-pass` | 고른 수강권을 쓸 수 없어요 | 고른 수강권을 쓸 수 없어요 | screen-flows.md:312 권 오류는 다시 확인하고 임의로 권을 바꾸지 않는다. 2026-12-22 확정 33번 |  |
+| F13-27 | 안내 설명 · `13#book-closed` `13#book-conflict` `13#book-pass` | 예약되지 않았고 횟수도 차감되지 않았어요. | 예약되지 않았고 횟수도 차감되지 않았어요. | 규칙 1.5 바뀌지 않은 것. 2026-12-22 확정 34번 |  |
+| F13-28 | 안내 제목 · `13#book-already` | 이미 예약된 수업이에요 | 이미 예약된 수업이에요 | 07-api-specification.md:270 같은 수업 중복은 상태. 2026-12-22 확정 35번 |  |
+| F13-29 | 안내 제목 · `13#book-fail` | 예약하지 못했어요 | 예약하지 못했어요 | 07-api-specification.md:142 자동 재시도 뒤 재시도 버튼. 2026-12-22 확정 36번 |  |
+| F13-30 | 안내 제목 · `13#book-checking` | 예약 결과를 확인하는 중 | 예약 결과를 확인하는 중 | 07-api-specification.md:120 응답 유실은 X8로 먼저 확인. 2026-12-22 확정 37번 |  |
+| F13-31 | 안내 제목 · `13#book-unknown` `13#day-13-unknown` | 예약 결과 확인 중 | 예약 결과 확인 중 | screen-flows.md:179 알 수 없는 결과는 보류, F8-27과 같은 꼴. 2026-12-22 확정 38번 |  |
+| F13-32 | 안내 설명 · `13#book-unknown` `13#day-13-unknown` | 예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요. | 예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요. | screen-flows.md:177 중복 제출 막음, 규칙 1.5. 2026-12-22 확정 38번 |  |
+| F13-33 | 수업 카드 상태·상태 칩 · `13#day-13-unknown` `14#my-unknown` | 확인 중 | 확인 중 | screen-flows.md:177. 결과를 모르는 수업의 “예약중” 자리. 2026-12-22 확정 39번 |  |
+| F13-34 | 안내 제목 · `13#book-denied` | 이 예약의 결과를 확인할 수 없어요 | 이 예약의 결과를 확인할 수 없어요 | screen-flows.md:179 접근 거절은 확인을 중단하고 09로. 2026-12-22 확정 40번 |  |
+| F13-35 | 토스트 · `13#wait-done` `13#full-wait-done` | 대기 신청됐어요 | 대기를 신청했어요 | 07-api-specification.md:272 차감·알림 없이 순번을 부여. “홀딩을 신청했어요”와 같은 꼴. 2026-12-22 확정 4번 |  |
+| F13-36 | 안내 제목 · `13#wait-checking` | 대기 신청 결과를 확인하는 중 | 대기 신청 결과를 확인하는 중 | 07-api-specification.md:120. 2026-12-22 확정 41번 |  |
+| F13-37 | 안내 제목 · `13#wait-closed` | 대기가 마감됐어요 | 대기가 마감됐어요 | screen-flows.md:312 24 거절은 빈자리와 대기 마감을 확인. 2026-12-22 확정 42번 |  |
+| F13-38 | 안내 설명 · `13#wait-closed` | 대기는 신청되지 않았어요. | 대기는 신청되지 않았어요. | 규칙 1.5 바뀌지 않은 것. 2026-12-22 확정 42번 |  |
+| F13-39 | 안내 제목 · `13#wait-seat` | 방금 자리가 났어요 | 방금 자리가 났어요 | 07-api-specification.md:258 만석 미만은 상태. 2026-12-22 확정 43번 |  |
+| F13-40 | 안내 설명 · `13#wait-seat` | 대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요. | 대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요. | 07-api-specification.md:138 자동으로 다른 동작을 고르지 않는다. 2026-12-22 확정 43번 |  |
+| F13-41 | 안내 제목 · `13#wait-cancel-checking` | 대기 취소 결과를 확인하는 중 | 대기 취소 결과를 확인하는 중 | 07-api-specification.md:120. 2026-12-22 확정 44번 |  |
+| F13-42 | 안내 제목 · `13#cancel-checking` `14#cancel-checking` | 예약 취소 결과를 확인하는 중 | 예약 취소 결과를 확인하는 중 | 07-api-specification.md:120. 2026-12-22 확정 45번 |  |
+
+### 2.17 흐름 14 · 정지한 센터
+
+| ID | 위치(요소 · 상태) | 기존 임시 문구 | 확정안 | 근거 | 핵심 |
+|---|---|---|---|---|---|
+| F14-01 | 안내 제목 · `14#cancel-unknown` `14#my-unknown` | 예약 취소 결과 확인 중 | 예약 취소 결과 확인 중 | screen-flows.md:179 알 수 없는 결과는 보류. 2026-12-22 확정 46번 |  |
+| F14-02 | 안내 설명 · `14#cancel-unknown` | 취소됐는지 아직 알 수 없어요. 다시 취소하지 말고 결과 확인을 눌러 주세요. | 취소됐는지 아직 알 수 없어요. 다시 취소하지 말고 결과 확인을 눌러 주세요. | screen-flows.md:177 중복 제출 막음, 규칙 1.5. 2026-12-22 확정 46번 |  |
+| F14-03 | 안내 제목 · `14#wait-cancel-ended` | 대기가 이미 끝났어요 | 대기가 이미 끝났어요 | 07-api-specification.md:781 상태가 달라지면 STATE_CHANGED. 2026-12-22 확정 47번 |  |
+| F14-04 | 안내 설명 · `14#wait-cancel-ended` | 취소 마감이 지나 대기가 끝났어요. 횟수는 차감되지 않았어요. | 취소 마감이 지나 대기가 끝났어요. 횟수는 차감되지 않았어요. | 02-requirements.md:907 취소 마감에 대기가 끝난다. 2026-12-22 확정 47번 |  |
+| F14-05 | 진행 표시(갱신 표시) · `14#return-loading` | 센터 정보를 확인하는 중 | 센터 정보를 확인하는 중 | 07-api-specification.md:782 복귀 때 허용 동작을 다시 읽는다. 2026-12-22 확정 49번 |  |
+| F14-06 | 안내 제목 · `14#found-change` | 예약되지 않았어요 | 예약되지 않았어요 | 07-api-specification.md:778 정지로 막힌 동작은 STATE_CHANGED. 2026-12-22 확정 50번 |  |
+| F14-07 | 안내 설명 · `14#found-change` | 횟수는 차감되지 않았어요. | 횟수는 차감되지 않았어요. | 규칙 1.5 바뀌지 않은 것. 2026-12-22 확정 50번 |  |
+| F14-08 | 빈 화면 제목 · `14#found-change` `14#class-tab` `14#class-tab-none` | 지금은 새 예약을 받지 않아요 | 지금은 새 예약을 받지 않아요 | 02-requirements.md:905 할 수 없는 일을 기능별로 안내. 2026-12-22 확정 51번 |  |
+| F14-09 | 빈 화면 설명 · `14#found-change` `14#class-tab` | 이미 예약했거나 대기 중인 수업은 그대로 있어요. 마이페이지에서 보고 취소할 수 있어요. | 이미 예약했거나 대기 중인 수업은 그대로 있어요. 마이페이지에서 보고 취소할 수 있어요. | 02-requirements.md:906 확정 예약·유효 대기는 취소할 수 있다. 2026-12-22 확정 52번 |  |
+| F14-10 | 보조 버튼 · `14#found-change` `14#class-tab` | 내 일정 보기 | 내 일정 보기 | 02-requirements.md:906. 2026-12-22 확정 53번 |  |
+| F14-11 | 빈 화면 설명·안내 설명 · `14#found-change` `14#class-tab` `14#class-tab-none` `14#notice-tab` `14#inbox-notice-closed` | 궁금한 점은 센터에 문의해 주세요. | 궁금한 점은 센터에 문의해 주세요. | 02-requirements.md:905. 2026-12-22 확정 54번 |  |
+| F14-12 | 글자 버튼 · `14#found-change` `14#pass-detail` `14#pass-tab-hold` `14#pass-tab-holding` `14#class-tab` `14#class-tab-none` `14#notice-tab` `14#inbox-notice-closed` | 센터에 전화 걸기 | 센터에 전화 걸기 | 옆에 전화번호가 없는 자리라 센터 상세의 “전화 걸기”에 “센터에”를 붙인다. 2026-12-22 확정 55번 |  |
+| F14-13 | 안내 제목 · `14#sheet-b2` `14#wait-cancel-dialog` `14#wait-cancel-busy` | 지금은 자리가 나도 자동으로 예약되지 않아요 | 지금은 자리가 나도 자동으로 예약되지 않아요 | 02-requirements.md:907 자동 예약되지 않는다는 점을 이유 없이 알린다. 2026-12-22 확정 56번 |  |
+| F14-14 | 안내 설명 · `14#sheet-b2` `14#wait-cancel-dialog` `14#wait-cancel-busy` | 취소 마감까지 예약으로 바뀌지 않으면 대기가 끝나요. | 취소 마감까지 예약으로 바뀌지 않으면 대기가 끝나요. | 02-requirements.md:907. 2026-12-22 확정 56번 |  |
+| F14-15 | 확인창 영향 목록(경고) · `14#cancel-dialog` `14#cancel-busy` | 지금은 새 예약을 받지 않아서, 취소하면 다시 예약하지 못할 수 있어요 | 지금은 새 예약을 받지 않아요. 취소하면 다시 예약하지 못할 수 있어요 | 07-api-specification.md:780 canRebook=false. 등록 신청 취소와 연결 끊기의 경고처럼 두 문장. 2026-12-22 확정 10번 |  |
+| F14-16 | 확인창 영향 목록 · `14#wait-cancel-dialog` `14#wait-cancel-busy` | 지금은 새 대기를 받지 않아서, 취소하면 다시 신청하지 못할 수 있어요 | 지금은 새 대기를 받지 않아요. 취소하면 다시 신청하지 못할 수 있어요 | 07-api-specification.md:780. 예약 취소 경고와 같은 꼴. 2026-12-22 확정 10번 |  |
+| F14-17 | 안내 설명 · `14#unknown` | 확인한 뒤에 예약을 취소할 수 있어요. 다시 시도해 주세요. | 확인한 뒤에 예약을 취소할 수 있어요. 다시 시도해 주세요. | 07-api-specification.md:782 허용 여부를 모르면 변경을 보류. 2026-12-22 확정 57번 |  |
+| F14-18 | 버튼 비활성 사유 · `14#unknown-sheet` | 센터 정보를 확인한 뒤 취소할 수 있어요 | 센터 정보를 확인한 뒤 취소할 수 있어요 | 07-api-specification.md:782, 규칙 1.5 사유는 조건. 2026-12-22 확정 58번 |  |
+| F14-19 | 버튼 비활성 사유 · `14#pass-detail` | 지금은 홀딩을 신청할 수 없어요 | 지금은 홀딩을 신청할 수 없어요 | 02-requirements.md:905·906. 2026-12-22 확정 59번 |  |
+| F14-20 | 버튼 비활성 사유 · `14#pass-tab-hold` | 지금은 홀딩을 취소할 수 없어요 | 지금은 홀딩을 취소할 수 없어요 | 02-requirements.md:905·906. 2026-12-22 확정 60번 |  |
+| F14-21 | 버튼 비활성 사유 · `14#pass-tab-holding` | 지금은 홀딩을 끝낼 수 없어요 | 지금은 홀딩을 끝낼 수 없어요 | 02-requirements.md:905·906. 2026-12-22 확정 61번 |  |
+| F14-22 | 확인창 영향 목록(경고) · `14#dc-dialog` `14#dc-busy` | 지금은 새 등록을 받지 않아요. 연결을 끊으면 새 등록을 받을 때까지 다시 신청할 수 없어요 | 지금은 새 등록을 받지 않아요. 연결을 끊으면 새 등록을 받을 때까지 다시 신청할 수 없어요 | 02-requirements.md:906 연결 끊기 허용, 213 새 등록을 받지 않음. 2026-12-22 확정 62번 |  |
+| F14-23 | 확인창 영향 목록(경고) · `14#req-cancel-dialog` | 지금은 새 등록을 받지 않아요. 취소하면 새 등록을 받을 때까지 다시 신청할 수 없어요 | 지금은 새 등록을 받지 않아요. 취소하면 새 등록을 받을 때까지 다시 신청할 수 없어요 | 02-requirements.md:906 등록 신청 취소 허용, 213. 2026-12-22 확정 63번 |  |
+| F14-24 | 목록 아래 안내 · `14#reorder` `14#reorder-3` `14#reorder-3-moved` | 가상센터는 지금 자리를 바꿀 수 없어요. | {센터 이름}는 지금 자리를 바꿀 수 없어요.<br>예: 가상센터는 지금 자리를 바꿀 수 없어요. | 07-api-specification.md:779 정지 C의 위치를 바꾸지 않는 범위만 허용하는 안. 조사는 이름 끝소리에 따라 은/는. 2026-12-22 확정 64번 |  |
+| F14-25 | 버튼 비활성 사유 · `14#reorder` | 바꿀 수 있는 순서가 없어요. | 바꿀 수 있는 순서가 없어요 | 07-api-specification.md:779. 저장 버튼 위에 두고 이 경우에만 F8-09 “순서를 바꾸면 저장할 수 있어요”를 빼며, 버튼 사유라 마침표가 없다(규칙 1.2). 2026-12-22 확정 12번 |  |
+| F14-26 | 빈 화면 제목 · `14#notice-tab` | 지금은 공지사항을 볼 수 없어요 | 지금은 공지사항을 볼 수 없어요 | 02-requirements.md:905, 07-api-specification.md:780 26·27은 닫힘. 2026-12-22 확정 65번 |  |
+| F14-27 | 안내 제목 · `14#inbox-notice-closed` | 지금은 이 공지를 볼 수 없어요 | 지금은 이 공지를 볼 수 없어요 | screen-flows.md:205 09에서 공지 열람을 허용할 때만 27로. 2026-12-22 확정 66번 |  |
+| F14-28 | 알림 본문 · `14#inbox-wait-ended` | 1월 14일 필라테스 대기가 끝났어요. | {날짜} {수업 이름} 대기가 끝났어요.<br>예: 1월 14일 필라테스 대기가 끝났어요. | 07-api-specification.md:295 wait_ended. 서버가 저장하는 글이라 8단계 서버 알림 글과 맞춘다([6절](#6-남은-사항)). 2026-12-22 확정 67번 |  |
 
 ## 3. 핵심 문구(2026-12-17 사용자 확정)
 
@@ -568,7 +674,7 @@
 | <a id="k16"></a>K16 | 탈퇴 상세 안내: 02-requirements.md 740줄이 반드시 알리라고 한 두 가지를 포함한 글과 버튼 | 확정안 그대로(2026-12-17) | 제목 “서비스 탈퇴” · 항목 “모든 폰에서 로그인이 끝나요.” / “알림 내역과 앱 설정, 승인 대기 중인 센터 신청이 지워져요.” / “취소 마감 전인 예약과 대기는 취소되고 횟수가 복구돼요.” / “취소 마감이 지난 예약은 남아요. 수업에 오지 않으면 결석으로 기록돼요.” / “남은 수강권은 센터에 보관되지만 탈퇴한 동안에는 쓸 수 없어요. 기간과 홀딩은 그대로 흘러요.” / “환불은 센터에 문의해 주세요.” / “센터에는 회원 기록과 이용 기록이 남아요.” / “다시 가입해도 예전 기록은 센터가 확인한 뒤에 이어져요.” · 버튼 “계속 이용하기”(주)·“탈퇴”(보조) | ② 세 줄 요약 + “자세히 보기”로 나머지 펼침 ③ 확정안 + 맨 아래 확인 체크 “위 내용을 확인했어요”(체크해야 탈퇴 활성) | 02 4.11 표를 빠짐없이 옮기고 보관 기간을 약속하지 않는다(screen-flows.md 233줄). ②는 접힌 내용을 놓칠 수 있고 ③은 문서에 없는 단계를 더한다. 다음에 비밀번호 확인이 있어 실수로 바로 끝나지 않는다. 위험 버튼은 확인창에만 쓴다(design-system.md 7절) | `9#wd-detail` |
 | <a id="k17"></a>K17 | 번호 변경: 쓸 수 없는 새 번호(다른 완료 계정, 가입을 끝내지 않은 계정) | 확정안 그대로(2026-12-17) | 완료 계정: 입력 오류 “이미 가입된 번호예요. 다른 번호를 입력해 주세요” · 미완료 점유: ⚠ “지금은 이 번호로 바꿀 수 없어요” / “잠시 뒤에 다시 시도해 주세요.”(원문 02-requirements.md 286줄) | ② 완료 계정 “다른 계정이 쓰는 번호예요” · 미완료 점유는 입력 오류 “잠시 뒤에 다시 시도해 주세요”(원문 글만) | 앞 문장은 가입 화면 원문(screen-flows.md 94줄)과 같아 같은 말로 읽히고, 미완료 점유는 무슨 일과 할 일을 나눈다(1.5). 가입 여부를 숨기지 않는 방침(01-tech-stack.md 366·501줄)이라 “이미 가입된”을 써도 된다 | `7#phone-new-registered` `7#phone-new-incomplete` |
 | <a id="k18"></a>K18 | 비밀번호 다시 확인(번호 변경·탈퇴): 틀렸을 때와 탈퇴 재인증 5분 경과 | 확정안 그대로(2026-12-17) | 틀림: 입력 오류 “비밀번호가 맞지 않아요. 다시 입력해 주세요” · 5분 경과: ⚠ “비밀번호를 확인한 지 5분이 지났어요” / “탈퇴하려면 비밀번호를 다시 입력해 주세요.” | ② 틀림은 로그인과 같은 통합 글(K02) “휴대폰 번호 또는 비밀번호가 맞지 않아요” · 5분 경과 “다시 확인이 필요해요” / 같은 설명 | 번호를 입력받지 않는 화면이라 비밀번호라고 밝혀도 계정 존재를 드러내지 않는다(통합 오류 규칙 screen-flows.md 93줄은 로그인 화면용). 5분 경과는 K07 재인증과 같은 꼴(제목 무슨 일, 설명 할 일). 5분은 01-tech-stack.md 465줄 | `7#phone-pw-wrong` `9#wd-pw-wrong` `9#wd-reauth` |
-| <a id="k19"></a>K19 | 홀딩 신청 요약과 확인창 | 확정안 그대로(2026-12-17) | 요약 상자 “홀딩하면” · “홀딩 횟수 2회 → 1회” / “홀딩 일수 10일 → 5일” / “종료일 3월 31일 → 4월 5일” / “홀딩 기간에는 이 수강권으로 예약할 수 없어요.” · 확인창 제목 “{수강권 이름}을 홀딩할까요?”(예: 그룹 10회권을 홀딩할까요?) · 목록 기간 “1월 25일 (월) ~ 1월 29일 (금)” + 요약의 세 줄 · 오늘 시작이면 맨 앞에 ⚠ “오늘 시작하는 홀딩은 취소할 수 없어요. 지금 끝내도 홀딩 횟수는 돌아오지 않아요” · 버튼 “돌아가기”·“홀딩 신청” | ② 확인창 제목 “12월 10일부터 5일 홀딩할까요?”, 목록은 확정안과 같음 | 예약 확인창 “기초 요가를 예약할까요?”(design-system.md 7절)와 같은 꼴이고, 되돌리기 어려운 오늘 시작(02-requirements.md 623·627줄)을 미리 알린다 | `10#hold-ready` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-busy` |
+| <a id="k19"></a>K19 | 홀딩 신청 요약과 확인창 | 확정안 그대로(2026-12-17) | 요약 상자 “홀딩하면” · “홀딩 횟수 2회 → 1회” / “홀딩 일수 10일 → 5일” / “종료일 3월 31일 → 4월 5일” / “홀딩 기간에는 이 수강권으로 예약할 수 없어요.” · 확인창 제목 “{수강권 이름}을 홀딩할까요?”(예: 그룹 10회권을 홀딩할까요?) · 목록 기간 “1월 25일 (월) ~ 1월 29일 (금)” + 요약의 세 줄(하루짜리는 “1월 13일 (수) 하루”, 2026-12-22 확정 1번) · 오늘 시작이면 맨 앞에 ⚠ “오늘 시작하는 홀딩은 취소할 수 없어요. 지금 끝내도 홀딩 횟수는 돌아오지 않아요” · 버튼 “돌아가기”·“홀딩 신청” | ② 확인창 제목 “12월 10일부터 5일 홀딩할까요?”, 목록은 확정안과 같음 | 예약 확인창 “기초 요가를 예약할까요?”(design-system.md 7절)와 같은 꼴이고, 되돌리기 어려운 오늘 시작(02-requirements.md 623·627줄)을 미리 알린다 | `10#hold-ready` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-busy` |
 | <a id="k20"></a>K20 | 홀딩 지금 끝내기 확인창(21): 돌려받는 것과 못 돌려받는 것 | 확정안 그대로(2026-12-17) | 제목 “홀딩을 오늘 끝낼까요?” · 목록 “오늘(1월 10일)까지 쉰 것으로 계산해요” / “쓰지 않은 2일은 돌려받고, 홀딩 횟수 1회는 돌아오지 않아요” / “종료일 4월 5일 → 4월 3일” / “내일부터 예약할 수 있어요” · 버튼 “돌아가기”·“지금 끝내기”(위험, 원문 02-requirements.md 310줄) | ② 제목 “지금 끝낼까요?”, 목록은 확정안과 같음 | 무엇을 끝내는지 제목에 밝히고 02-requirements.md 626·627·632줄과 07-api-specification.md 240줄(내일부터 이용)을 그대로 옮긴다 | `10#hold-end-dialog` `10#hold-end-busy` |
 | <a id="k21"></a>K21 | 예정된 홀딩 취소 확인창(20) | 확정안 그대로(2026-12-17) | 제목 “예정된 홀딩을 취소할까요?” · 목록 “홀딩 횟수 1회와 5일이 돌아와요” / “종료일 4월 5일 → 3월 31일” · 버튼 “돌아가기”·“홀딩 취소”(위험) | ② 제목 “홀딩을 취소할까요?”, 목록은 확정안과 같음 | 지금 끝내기(K20)와 헷갈리지 않게 “예정된”을 밝힌다(02-requirements.md 623줄 시작 전만 취소) | `10#hold-cancel-dialog` `10#hold-cancel-busy` |
 | <a id="k22"></a>K22 | 홀딩 충돌(HOLD_CONFLICT) 안내: 서버가 막은 이유별 | 확정안 그대로(2026-12-17) | 신청 기간 예약·대기: ⚠ “이 기간에 예약한 수업이 있어요” / “아래 수업을 먼저 취소한 뒤 다시 신청해 주세요.” + 겹치는 일정 목록 · 오늘 이미 시작한 수업: ⚠ “오늘부터는 홀딩할 수 없어요” / “오늘 시작한 수업이 있어요. 내일부터 신청해 주세요.” · 오늘 끝낸 홀딩: ⚠ “오늘은 새 홀딩을 신청할 수 없어요” / “오늘 끝낸 홀딩이 있어요. 내일 다시 신청해 주세요.” · 20·21 단축 충돌: ⚠ “줄어드는 기간에 예약한 수업이 있어요” / “아래 수업을 먼저 취소해 주세요.” · 단축 기간을 모를 때(숨은 권): “줄어드는 기간의 예약이나 대기를 먼저 취소해 주세요.”(07-api-specification.md 244줄 글) | ② 모든 경우 한 글 ⚠ “홀딩을 신청할 수 없어요” / “이 기간의 예약이나 대기를 먼저 취소해 주세요.” | 회원이 할 일이 경우마다 달라(취소 또는 내일) 이유를 나눈다. ②는 오늘 끝낸 홀딩처럼 취소할 것이 없는 경우에도 취소하라고 읽힌다. 근거 07-api-specification.md 240·242·244줄, 02-requirements.md 622·628줄 | `10#hold-conflict` `10#hold-conflict-today` `10#hold-end-conflict` `10#hold-today-blocked` |
@@ -608,11 +714,12 @@
 | 읽지 않음 | design-system.md 7절 목록 행 알림 “읽지 않음” |
 | 읽음 | design-system.md 7절 목록 행 알림 “읽음” |
 | 센터 선택 | screen-flows.md 186줄 상단 왼쪽 센터 선택, design-system.md 7절 센터 선택 목록 |
-| 지금은 새 등록을 받지 않아요 | 02-requirements.md 213줄 새로 신청하거나 다시 신청하려는 회원에게 “지금은 새 등록을 받지 않아요”라고 안내. 쓰인 자리: 버튼 비활성 사유(센터 등록) · `4#detail-closed` `4#detail-rejected-closed` `14#detail-sus` `14#detail-rejected` `14#apply-rejected` `14#detail-left` |
+| 지금은 새 등록을 받지 않아요 | 02-requirements.md 213줄 새로 신청하거나 다시 신청하려는 회원에게 “지금은 새 등록을 받지 않아요”라고 안내. 쓰인 자리: 버튼 비활성 사유(센터 등록) · `4#detail-closed` `4#detail-rejected-closed` `4#apply-closed` `4#apply-rejected-closed` `14#detail-sus` `14#detail-rejected` `14#apply-rejected` `14#detail-left` |
 
 ## 6. 남은 사항
 
 - 거절 알림 제목·본문(K13)은 서버가 저장하는 글이다. 2026-12-17 확정됐으니 8단계 서버 알림 생성 글과 맞추고, 대조표에 거절 알림 시험 자료를 넣을지는 따로 정한다(이 작업은 대조표를 고치지 않음).
+- 대기 종료 알림 본문(확정 67번 “1월 14일 필라테스 대기가 끝났어요.”)도 서버가 저장하는 글이다. 지금 서버(`V5__classes_passes_bookings.sql`의 `core.notify`)는 제목은 “대기 종료”로 같지만 본문을 “1월 14일 (목) 19:00 필라테스”처럼 일시와 수업 이름만 저장한다. 8단계 서버 알림 글과 맞춘다.
 - K08 번호 변경 재시도에서 인증번호를 새로 받아야 하는지는 10단계 실측으로 정한다.
 - TERMS_CHANGED 반복 실패 문구는 재조회 횟수·간격 제한 값(결정 #5 미정)과 함께 정한다.
 - 1.7절 원문 글 중 로그아웃 확인창은 K14로 해결했다. 남은 셋(“예정된 수업이 없습니다”·“완료됐어요. 최신 정보를 다시 불러오세요”·“계정이 없으신가요?”)과 “잠시 후”(02-requirements.md 829줄)는 해당 화면(수업예약·공통 완료 뒤 조회 실패·로그인·탈퇴 뒤 재가입) 문구를 정할 때 다룬다. 만료 안내(02-requirements.md 164줄)는 2026-12-17 사용자 결정 A로 K07 확정안에 맞춰 남은 사항이 아니다(1.7절).

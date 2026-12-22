@@ -902,7 +902,7 @@ function colorChoice() {
   const cur = document.documentElement.dataset.color;
   return '<div class="choice stack" role="radiogroup" aria-label="' + "색상" + '">' + COLORS.map(function (c) {
     const id = uid("o"), on = c[0] === cur;
-    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + T(c[1]) + '</label>';
+    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + c[1] + '</label>';
   }).join("") + '</div>';
 }
 /* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
@@ -949,9 +949,9 @@ function daysLeft(period) {
    종료일 당일이면 "0일 남음" 대신 "오늘까지"로 잇는다(예: "3월 31일 · 오늘까지") */
 function passFace(p, full) {
   const days = p.status !== "시작 전", left = daysLeft(p.period), end = p.period.split(" ~ ")[1];
-  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + T("남았어요") : ' aria-hidden="true">&nbsp;') + '</span></span>' +
-    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
-    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? T(end + "까지") : end) + (days ? " · " + T(left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + "남았어요" : ' aria-hidden="true">&nbsp;') + '</span></span>' +
+    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + "전체" + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? end + "까지" : end) + (days ? " · " + (left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
 }
 /* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
 function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
@@ -1459,7 +1459,7 @@ const FLOW = {
       api: "password-check → 429 LOGIN_LOCKED + Retry-After 초. 같은 세션 연속 5회 실패 뒤 15분", cases: ["T28"],
       refs: ["07-api-specification.md:136 허용 시점까지 대기", "07-api-specification.md:179 같은 세션에서 연속 5회 틀리면 그 세션만 잠금"],
       note: "12분은 예시다. 남은 시간은 서버의 Retry-After 초를 올림한 분으로만 적고 횟수·잠금 길이는 적지 않는다. 잠금은 이 세션의 비밀번호 확인에만 걸리고 로그인은 그대로다. 시간이 지나면 다시 입력할 수 있다. 흐름 7 phone-pw-locked와 같은 글이다.",
-      render: function () { return { title: "비밀번호 확인", close: back({ go: "wd-detail" }), body: wdPw({ empty: true, top: notice("info", T("잠시 비밀번호를 확인할 수 없어요"), T("12분 뒤에 다시 시도할 수 있어요.")) }), foot: btn("탈퇴하기", { kind: "secondary", disabled: T("12분 뒤에 확인할 수 있어요") }) }; } },
+      render: function () { return { title: "비밀번호 확인", close: back({ go: "wd-detail" }), body: wdPw({ empty: true, top: notice("info", "잠시 비밀번호를 확인할 수 없어요", "12분 뒤에 다시 시도할 수 있어요.") }), foot: btn("탈퇴하기", { kind: "secondary", disabled: "12분 뒤에 탈퇴할 수 있어요" }) }; } },
     { id: "wd-processing", group: "서비스 탈퇴", name: "34 처리 중",
       next: [["34 OK", "wd-done"], ["REAUTH_REQUIRED(5분 지남)", "wd-reauth"], ["다시 보낸 34 → SESSION_INVALID · 01 false", "wd-done"], ["응답 유실·불명", "wd-unknown"], ["다시 확인도 불명", "wd-unknown-repeat"]],
       api: "34 DELETE /api/v1/me(R) → OK. 한 거래로 정리와 계정·세션 삭제까지 끝난다 (p0-rest-api-check.md 11행)", cases: ["T17"],
