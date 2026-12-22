@@ -524,6 +524,18 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V21 `center_actions` | `reason`·`before_value`·`after_value`와 동작별 필수·금지 CHECK를 추가했다. 기존 행은 모두 NULL이다 |
 | V20 `get_command_result` | 현재 처리자 종류를 DB가 정한다. 직원·앱 관리자·이전 자격의 결과를 서로 넘기지 않는다 |
 
+## V23 앱 관리자의 직원 관리 (2026-12-22)
+
+[V23](../src/main/resources/db/migration/V23__app_admin_staff_accounts.sql)은 V19 직원 관리 8개와 X8을 선택한 센터의 앱 관리자에게 연다. V1~22는 유지하고 기존 행의 값은 바꾸지 않는다. 역할별 권한은 [06 V23](../../docs/backend/06-security.md#v23-app)에 있다.
+
+| 기존 구현 | V23 변경 |
+|---|---|
+| V19·21 `staff_events` | `reason`·`before_value`·`after_value`와 동작별 필수·금지 CHECK를 추가했다. reset_head의 사유 필수 제약은 NOT VALID라 기존 행은 검사하지 않고 새 행부터 적용한다 |
+| V19 `staff_request` | X8 여부 인자와 사유 출력을 더해 다시 만들었다. 처리자 판정은 새 `staff_manager`로 옮겼다 |
+| V19·21 `staff_read`·`staff_result`·`staff_command` | 인자와 실행 권한은 그대로다. 앱 관리자 분기와 전후 값 기록을 더했다. 이력 응답에 `actorRole`을 넣고 앱 관리자 행의 아이디를 뺐다 |
+| V17 `check_issuer`, V21 `staff_result_scope`, V19·21의 04·39 정책 | 앱 관리자의 코치 처리를 이 거래에서 선택한 센터로 한정해 추가했다 |
+| V22 `app_business_actor`·`app_arguments` | 자격 조건과 사유 정리를 `app_center_actor`·`app_reason`으로 떼어 함께 쓴다. 허용 동작과 결과는 같다 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

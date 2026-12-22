@@ -366,17 +366,17 @@ Access는 `{accountId,sessionId,accessToken,expiresAt,passwordChangeRequired}`�
 | AM6-list | GET `/platform/accounts` | 앱 관리자가 최고 관리자와 유효 앱 관리자를 아이디·U순으로 읽는다. `{accountId,loginId,role,centerId,version}[]`. head는 C와 버전이 있고 app_admin은 두 값이 null이다. 코치·회원·미분류 제외 |
 | AM6-detail | GET `/platform/accounts/{accountId}` | AM6-list 범위의 한 건 |
 | AM-head | POST `/platform/centers/{centerId}/head` | `issue_head(loginId,R)`. 앱 관리자가 해당 C의 최고 관리자 U·소속·A와 임시값을 한 거래에 발급한다 |
-| AM11-head | POST `/platform/accounts/{accountId}/reset` | `reset_head(expectedVersion,R)`. 앱 관리자가 최고 관리자만 초기화한다. C 입력 없음 |
-| ST1-list | GET `/centers/{centerId}/coaches` | 해당 센터 최고 관리자만 활성·비활성 코치를 아이디·U순으로 읽는다. `{accountId,loginId,active,permissions,version}[]` |
+| AM11-head | POST `/platform/accounts/{accountId}/reset` | `reset_head(expectedVersion,reason,R)`. 앱 관리자가 최고 관리자만 초기화한다. C 입력 없음. V23부터 `reason` 필수 |
+| ST1-list | GET `/centers/{centerId}/coaches` | 해당 센터 최고 관리자와 C를 고른 앱 관리자(V23)만 활성·비활성 코치를 아이디·U순으로 읽는다. `{accountId,loginId,active,permissions,version}[]` |
 | ST1-detail | GET `/centers/{centerId}/coaches/{accountId}` | ST1-list 범위의 한 건 |
 | ST2 | POST `/centers/{centerId}/coaches` | `issue_coach(loginId,permissions,R)`. 새 코치 U·소속·A·권한·임시값 동시 발급 |
 | ST3 | PUT `/centers/{centerId}/coaches/{accountId}/permissions` | `replace_coach_permissions(expectedVersion,permissions,R)`. 활성 코치의 전체 권한 교체. 세션을 유지하며 다음 요청부터 적용 |
 | ST4 | POST `/centers/{centerId}/coaches/{accountId}/reset` | `reset_coach(expectedVersion,R)`. 활성 코치 초기화 |
 | ST5-deactivate | POST `/centers/{centerId}/coaches/{accountId}/deactivate` | `deactivate_coach(expectedVersion,R)`. 모든 S·갱신 수단·임시값 폐기. U·소속·A·이력 보존 |
-| ST5-reactivate | POST `/centers/{centerId}/coaches/{accountId}/reactivate` | `reactivate_coach(expectedVersion,permissions,R)`. 비활성 코치 권한 재확인과 임시값 재발급. 옛 비밀번호·S는 복구하지 않는다 |
-| ST-history | GET `/centers/{centerId}/staff-history` | 해당 C의 계정 변경 성공만 발생 시각·기록 번호 내림차순으로 준다. 최고 관리자는 `{occurredAt,actorLoginId,operation,accountId}[]`, history_read 코치는 대상 accountId를 제외한 세 필드만 받는다 |
+| ST5-reactivate | POST `/centers/{centerId}/coaches/{accountId}/reactivate` | `reactivate_coach(expectedVersion,permissions,R)`. 비활성 코치 권한 재확인과 임시값 재발급. 상태와 버전이 맞은 뒤에 앱 관리자의 사유 필요 여부를 판정한다. 옛 비밀번호·S는 복구하지 않는다 |
+| ST-history | GET `/centers/{centerId}/staff-history` | 해당 C의 계정 변경 성공만 발생 시각·기록 번호 내림차순으로 준다. V23부터 `{occurredAt,operation,actorRole}[]`에 선택 키를 더한다. `actorRole`은 head/coach/app_admin이고 지금 직원 처리 행은 모두 head다. `actorLoginId`는 직원 처리 행에만, 대상 `accountId`는 최고 관리자와 앱 관리자에게만 준다. 사유와 전후 값은 없다 |
 
-**변경과 인계** ST2~5는 자기 센터의 유효 A를 가진 최고 관리자만 호출한다. R은 본문의 필수 UUID `requestId`다. 성공 결과는 `{accountId}`다. AM-head·AM11-head·ST2·ST4·ST5-reactivate의 최초 성공에만 `temporaryPassword`와 UTC `temporaryUntil`이 추가된다. 발급자는 본인 확인 후 직접 전달한다. 자동 발송하지 않는다. 평문·해시·토큰을 URL·로그·결과·이력·브라우저 저장소에 남기지 않는다. 인증 영역에는 검증용 해시만 넣는다. 24시간 미만·첫 인증 즉시 소진·필수 변경은 [AM1](#admin-auth)을 따른다. 초기화는 이전 임시값과 모든 S를 폐기한다.
+**변경과 인계** ST2~5는 자기 센터의 유효 A를 가진 최고 관리자와, V23부터 C를 고른 앱 관리자가 호출한다. 앱 관리자는 최고 관리자 발급 전인 C에서도 된다. 표의 입력은 최고 관리자 기준이며 앱 관리자는 ST3·ST4·ST5-deactivate에 `reason`이 필수다. ST5-reactivate는 저장된 권한 집합이 달라질 때만 필수이고 같으면 받지 않는다. ST2와 AM-head, 최고 관리자의 모든 ST 입력에 있는 `reason`은 INVALID_INPUT이다. R은 본문의 필수 UUID `requestId`다. 성공 결과는 `{accountId}`다. AM-head·AM11-head·ST2·ST4·ST5-reactivate의 최초 성공에만 `temporaryPassword`와 UTC `temporaryUntil`이 추가된다. 발급자는 본인 확인 후 직접 전달한다. 자동 발송하지 않는다. 평문·해시·토큰을 URL·로그·결과·이력·브라우저 저장소에 남기지 않는다. 인증 영역에는 검증용 해시만 넣는다. 24시간 미만·첫 인증 즉시 소진·필수 변경은 [AM1](#admin-auth)을 따른다. 초기화는 이전 임시값과 모든 S를 폐기한다.
 
 **편집과 권한** version은 1에서 시작한다. 기존 대상 변경은 양의 정수 expectedVersion을 대조하고 성공마다 1 증가시킨다. 다시 읽고 변경 차이를 확인한다. Y3의 최고 관리자는 12종 모두와 별도 전용 업무, 코치는 저장한 조합만 가진다. [U43 표](../admin-web/screen-specs-staff.md#permissions) 순서로 초기 선택 4개는 `schedule_read, roster_read, attendance_write, notice_read`, 미선택 8개는 `member_read, application_manage, pass_read, pass_manage, class_manage, booking_manage, notice_manage, history_read`다. 화면은 선행 항목과 이유를 표시하고 해제 영향 확인 후 전체 목록을 보낸다. 빈 배열도 가능하다. 서버는 누락·중복·미등록·전용 항목과 선행 조건 위반을 거절한다.
 
@@ -388,9 +388,9 @@ Access는 `{accountId,sessionId,accessToken,expiresAt,passwordChangeRequired}`�
 | attendance_write | schedule_read 및 roster_read |
 | notice_manage | notice_read |
 
-예약 관리에 명단을, 신청 관리에 수강권 조회를 더하지 않는다. 권한 저장으로 미구현 업무를 열지 않는다. 현재 허용하는 코치 업무는 [V20 표](#staff-business)를 따른다. 전체 Y9, [앱 관리자의 직원 관리](#app-admin), 정상 인계의 기술 절차는 후속이다. 다른 앱 관리자 초기화는 V20과 초기 한 명 운영 범위에 없다.
+예약 관리에 명단을, 신청 관리에 수강권 조회를 더하지 않는다. 권한 저장으로 미구현 업무를 열지 않는다. 현재 허용하는 코치 업무는 [V20 표](#staff-business)를 따른다. 전체 Y9와 정상 인계의 기술 절차는 후속이다. 다른 앱 관리자 초기화는 V20과 초기 한 명 운영 범위에 없다.
 
-**단건 X8** operation은 표의 동작명이다. V19·20에서 앱 관리자는 현재 37 자격 ID, ST는 현재 발급자 A로만 확인한다. AM11-head는 C 생략 또는 null, 나머지는 원 C 필수다. input에는 경로의 대상 accountId까지 넣고 R과 최상위 C만 뺀다. 아이디·UUID와 권한 순서를 정규화한다. 기존 결과를 돌려줄 때도 현재 역할·소속·발급자와 대상의 유효 A를 확인한다. 초기화처럼 상태가 달라진 뒤에도 같은 키와 원 입력이면 효과를 반복하지 않는다. 중복 성공과 DONE의 result는 `{accountId}`만 준다. 응답 유실 시 X8을 먼저 확인한다. 임시값 유실은 성공·대상 확인 뒤에만 별도 초기화를 새로 확인받는다. UNKNOWN에서 같은 R과 새 R 모두 재전송하지 않는다. 처리 중인 원 요청만 확인하며 Y11은 없다.
+**단건 X8** operation은 표의 동작명이다. 앱 관리자는 현재 37 자격 ID, 최고 관리자는 현재 A로만 확인하며 서로의 결과와 재부여 전 자격의 결과는 UNKNOWN이다. 앱 관리자는 보낸 `reason`도 input에 넣는다. V23 전에 사유 없이 처리한 reset_head는 `reason` 없는 옛 input으로만 대조한다. AM11-head는 C 생략 또는 null, 나머지는 원 C 필수다. input에는 경로의 대상 accountId까지 넣고 R과 최상위 C만 뺀다. 아이디·UUID와 권한 순서를 정규화한다. 기존 결과를 돌려줄 때도 현재 역할·소속·발급자와 대상의 유효 A를 확인한다. 초기화처럼 상태가 달라진 뒤에도 같은 키와 원 입력이면 효과를 반복하지 않는다. 중복 성공과 DONE의 result는 `{accountId}`만 준다. 응답 유실 시 X8을 먼저 확인한다. 임시값 유실은 성공·대상 확인 뒤에만 별도 초기화를 새로 확인받는다. UNKNOWN에서 같은 R과 새 R 모두 재전송하지 않는다. 처리 중인 원 요청만 확인하며 Y11은 없다.
 
 **실패 처리** 필수 입력·버전 형식·권한 조합 오류, AM6·AM11-head의 범위 밖 대상(코치 포함), 자기 초기화와 없는 발급 센터는 INVALID_INPUT이다. 타 센터·타 역할·A 회수는 ACCESS_DENIED, 세션 폐기는 SESSION_INVALID다. O3로 A를 회수한 대상은 재부여 전까지 변경을 차단한다. 아이디·센터 최고 관리자 중복, 활성 상태·버전 경합은 STATE_CHANGED, 같은 결과 키의 다른 입력은 REQUEST_CONFLICT다. 효과 없는 일시 실패와 응답 유실을 [변경 규칙](#command)대로 구분한다.
 
@@ -412,7 +412,7 @@ V20은 [확정한 다섯 가지 계약](admin-web-request-answers.md#staff-busin
 | pass_manage | 45·46 | Y10 |
 | class_manage | 40·41 | 42·44·Y6·템플릿 |
 | booking_manage | X5의 B와 확정 예약 대조·경고·사유 조건, 51. X6 허용 시 확정 건 대조값 | 대리 예약·대기 취소 제외 |
-| history_read | ST-history의 시각·처리자 아이디·행위 | 전체 Y9 |
+| history_read | ST-history의 시각·행위·처리자 역할과 직원 처리 행의 처리자 아이디 | 전체 Y9 |
 | 최고 관리자 전용 | ST1~5와 38·47~50·52. 12종을 모두 선택한 코치도 거절 | 39·Y7과 베타 이후 43은 이번에 개방하지 않음 |
 
 현재 소속과 A, 역할·업무를 조회·접수·잠금 후 실행·중복 결과·단건 X8에서 확인한다. ST3 변경은 로그인한 채 다음 요청부터 적용한다. Y3의 버전은 유지하고 모든 응답에 버전을 붙이는 방안은 후속이다. 화면은 변경을 감지하면 이미 받은 자료와 늦은 응답을 폐기한다. A를 새로 부여해도 이전 A의 결과는 넘기지 않는다. 권한 부족은 ACCESS_DENIED, 폐기한 세션은 SESSION_INVALID다.
@@ -636,13 +636,13 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 ## 11. 앱 관리자 정책 전환
 
-**적용 기준** · `983ac13` 당시에는 V20까지 구현했다. 이후 [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. [V22](../plan/stages/08-backend.md#v22-app)는 선택한 센터의 업무 18개(X3·35·X4·X5·X6, 36~38·40·41·45~52)와 그 X8을 앱 관리자에게 열었다. [외부 HTTP 호출](../../contracts/README.md#staff-business)은 77개 그대로다. [7절](#admin)의 V17~20 표에서 “최고 관리자만”은 해당 버전의 제한이다. 앱 관리자 업무를 확장할 때는 [2026-12-22 확정 목표](../foundation/02-requirements.md#app-admin)를 이전 제안보다 우선한다. 직원 관리(ST)와 해당 X8, 센터 정지·생성, 이력 조회, OTP 등 목표 열과 11.1~11.4절의 나머지 요건은 아직 HTTP·SDK에 반영되지 않았다.
+**적용 기준** · `983ac13` 당시에는 V20까지 구현했다. 이후 [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. [V22](../plan/stages/08-backend.md#v22-app)는 선택한 센터의 업무 18개(X3·35·X4·X5·X6, 36~38·40·41·45~52)와 그 X8을 앱 관리자에게 열었다. [V23](../plan/stages/08-backend.md#v23-app)은 직원 관리 8개와 그 X8, AM11-head의 사유, ST-history의 처리자 표시를 구현했다. [외부 HTTP 호출](../../contracts/README.md#staff-business)은 77개 그대로다. [7절](#admin)의 V17~20 표에서 “최고 관리자만”은 해당 버전의 제한이다. 앱 관리자 업무를 확장할 때는 [2026-12-22 확정 목표](../foundation/02-requirements.md#app-admin)를 이전 제안보다 우선한다. 센터 정지·생성, 이력 상세 조회, OTP 등 목표 열과 11.1~11.4절의 나머지 요건은 아직 HTTP·SDK에 반영되지 않았다.
 
 | 업무 | V20에서 앱 관리자가 할 수 있는 일 | 확정 목표와 후속 범위 |
 |---|---|---|
 | 본인과 센터 선택 | AM2의 `isAppAdmin` 확인 후 AM3로 **전체 센터** 조회. Y3는 `[]` | AW-70에서 C 하나를 선택해 최고 관리자 화면을 사용한다. 센터 전환·목록 복귀는 화면 이동이며 권한을 부여·회수하지 않는다. 앱 관리자의 Y3는 계속 빈 배열이다 |
-| 계정 관리 | AM6 목록·상세는 최고 관리자와 앱 관리자만. AM-head로 기존 C에 최고 관리자 최초 발급, AM11-head로 초기화 | 기존 고유 업무 유지. 선택한 C에서 ST1~5의 코치 조회·발급·권한 변경·초기화·비활성·재활성 및 ST-history를 연다. 코치는 센터 안에서 관리한다. 일반 AM6에 합치지 않는다 |
-| 센터 업무 | 앱 관리자는 [V20 업무](#staff-business)와 그 X8, ST와 그 X8에 접근할 수 없다. **V22 구현**: X3~6, 35~38, 40·41, 45~52와 그 X8. ST는 아직 접근할 수 없다 | 선택한 C에서 최고 관리자와 같은 조회·변경. X3~6, 35~38, 40·41, 45~52뿐 아니라 향후 설정·수업 변경·출석·공지·집계·이력·템플릿 등에도 적용한다. 코치 권한과 회원 본인 범위를 유지하고 아래 정지·이력 규칙을 적용한다 |
+| 계정 관리 | AM6 목록·상세는 최고 관리자와 앱 관리자만. AM-head로 기존 C에 최고 관리자 최초 발급, AM11-head로 초기화 | 기존 고유 업무 유지. 선택한 C에서 ST1~5의 코치 조회·발급·권한 변경·초기화·비활성·재활성 및 ST-history를 연다. 코치는 센터 안에서 관리한다. 일반 AM6에 합치지 않는다. **V23 구현** |
+| 센터 업무 | 앱 관리자는 [V20 업무](#staff-business)와 그 X8, ST와 그 X8에 접근할 수 없다. **V22 구현**: X3~6, 35~38, 40·41, 45~52와 그 X8. **V23 구현**: ST와 그 X8 | 선택한 C에서 최고 관리자와 같은 조회·변경. X3~6, 35~38, 40·41, 45~52뿐 아니라 향후 설정·수업 변경·출석·공지·집계·이력·템플릿 등에도 적용한다. 코치 권한과 회원 본인 범위를 유지하고 아래 정지·이력 규칙을 적용한다 |
 | 센터 운영 | AM3에서 기존 센터를 찾는다. O2·O3는 [운영 전용](#server)이다 | AM4 생성·AM5 기본 정보 수정과 센터 정지·복구는 앱 관리자 고유 업무다. 센터 설정 39와 구분한다. [정지·복구 시 동작](#suspended-center)은 확정했다. [회원 검색](#draft-discovery)은 최고 관리자 발급 후 자동 노출하며 정지 중에도 유지한다 |
 | 지원 관련 요청 | AM8·AM9·AM10은 미구현이다. 최고 관리자 최초 발급은 AM-head로 통합했다 | AM8·AM9의 지원 연결·해제와 해당 X8, AM10의 지원 목록·이력은 구현하지 않는다. 일반 04의 권한 이력과 운영 O3는 유지한다. AM10에서 일반 이력을 제공할지는 별도 검토한다. [폐기한 요청과 유지할 예외](admin-web-request-answers.md#app-admin)를 따른다 |
 
@@ -664,7 +664,7 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 앱 관리자에게만 적용할 **사유 필수·전후 이력** 대상은 센터 정지·복구, 최고 관리자·코치 비밀번호 초기화, 코치 비활성화·권한 변경, 수강권 회수·조정, 회원 센터 연결 해제, 예약 대리 취소, 출석 정정, 예약자가 있는 수업 취소로 한정한다. 51은 수업 종료 전에도 적용한다. 최초 출석 입력과 예약자가 없는 수업 취소 등 나머지 변경은 누가 언제 무엇을 처리했는지만 남긴다. 등록 거절(37)은 사유를 받거나 저장하지 않는다(U28). 인증 정보는 사유·전후 값·결과 이력에 남기지 않는다.
 
-내부에는 실제 계정과 당시 자격을 기록한다. 센터 이력에는 처리자를 ‘앱 관리자’로만 표시한다. V20의 ST-history는 처리자 아이디(`actorLoginId`)를 반환하므로 앱 관리자 처리 건에서 이 키를 빼야 한다. **[U52 정정](../foundation/02-requirements.md#admin-changes)**에 따라 해당 센터를 선택한 앱 관리자와 그 센터 최고 관리자는 이력 상세에서 지정 변경의 사유와 전후 값을 열람할 수 있다. 코치와 회원에게는 세 항목 모두 숨긴다. 이력 조회 코치에게는 대상 계정도 주지 않는다. 회원 기록·알림은 일반 센터 처리와 동일하다.
+내부에는 실제 계정과 당시 자격을 기록한다. 센터 이력에는 처리자를 ‘앱 관리자’로만 표시한다. V22까지의 ST-history는 모든 행에 처리자 아이디(`actorLoginId`)를 반환했다. V23부터 앱 관리자 처리 건에는 이 키가 없고 `actorRole`만 있다. **[U52 정정](../foundation/02-requirements.md#admin-changes)**에 따라 해당 센터를 선택한 앱 관리자와 그 센터 최고 관리자는 이력 상세에서 지정 변경의 사유와 전후 값을 열람할 수 있다. 코치와 회원에게는 세 항목 모두 숨긴다. 이력 조회 코치에게는 대상 계정도 주지 않는다. 회원 기록·알림은 일반 센터 처리와 동일하다.
 
 ### 11.3 앱 관리자 로그인과 기록(N-20)
 
@@ -822,12 +822,12 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 #### U50 대상과 입력 변경
 
-앱 관리자가 아래 조건을 충족할 때만 **사유 한 칸과 실제 전후 값**이 필수다. 기존 [7절](#admin)의 입력·출력에 표의 차이만 적용한다. 전후 값은 서버가 잠금 뒤 읽고 성공 직후 계산한 `before`·`after` 객체다. 두 객체는 행마다 같은 타입이고 기존 값이 없는 경우만 해당 필드에 null을 쓴다. 클라이언트가 보낸 전후 값은 받지 않는다. 38·46·47·48·51은 [V22](../plan/stages/08-backend.md#v22-app)에서 아래 본문대로 구현했고 DB에는 같은 이름의 snake_case 키로 저장한다. 나머지 행과 이력 조회는 후속이다.
+앱 관리자가 아래 조건을 충족할 때만 **사유 한 칸과 실제 전후 값**이 필수다. 기존 [7절](#admin)의 입력·출력에 표의 차이만 적용한다. 전후 값은 서버가 잠금 뒤 읽고 성공 직후 계산한 `before`·`after` 객체다. 두 객체는 행마다 같은 타입이고 기존 값이 없는 경우만 해당 필드에 null을 쓴다. 클라이언트가 보낸 전후 값은 받지 않는다. 38·46·47·48·51은 [V22](../plan/stages/08-backend.md#v22-app)에서, 최고 관리자·코치 초기화와 코치 권한 변경·비활성화는 [V23](../plan/stages/08-backend.md#v23-app)에서 아래 본문대로 구현했고 DB에는 같은 이름의 snake_case 키로 저장한다. 나머지 행과 이력 상세 조회는 후속이다.
 
 | 대상 | 변경 본문·판정 | 전후 각각의 필수 필드 제안 |
 |---|---|---|
 | 정지·복구 | [12.2절](#draft-q62)의 `reason:s` | `CenterState` |
-| 최고 관리자·코치 비밀번호 초기화 | POST `/platform/accounts/{accountId}/reset`(AM11-head)와 POST `…/coaches/{accountId}/reset`(ST4)에서 앱 관리자는 `{expectedVersion:i,reason:s,R}` → `accountId`와 최초 성공 시 임시값. V20은 두 초기화 모두 사유가 없다 | `version:i,passwordChangeRequired:b`. 변경 전후의 대상 버전·필수 변경 여부만 남긴다 |
+| 최고 관리자·코치 비밀번호 초기화 | POST `/platform/accounts/{accountId}/reset`(AM11-head)와 POST `…/coaches/{accountId}/reset`(ST4)에서 앱 관리자는 `{expectedVersion:i,reason:s,R}` → `accountId`와 최초 성공 시 임시값. V22까지는 AM11-head에 사유가 없었다 | `version:i,passwordChangeRequired:b`. 변경 전후의 대상 버전·필수 변경 여부만 남긴다 |
 | 코치 권한 변경·비활성화 | ST3 `{expectedVersion:i,permissions:s[],reason:s,R}`, ST5-deactivate `{expectedVersion:i,reason:s,R}` → `{accountId:u}` | 권한 변경은 `version:i,permissions:s[]`, 비활성화는 `version:i,active:b` |
 | 수강권 회수·조정 | 46 `{reason:s,R}`, 47 `{endsOn:d,reason:s,R}`, 48 `{delta:i,note:s,R}` → P. 48은 기존 `note` 하나만 쓴다 | 46 `revokedAt:z?,remainingUses:i?`, 47 `endsOn:d`, 48 `totalUses:i,remainingUses:i` |
 | 회원 센터 연결 해제 | 38 `{reason:s,R}` → M | `status:active/disconnected` |
@@ -836,7 +836,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 | 예약자가 있는 수업 폐강 | POST `…/classes/{classId}/cancel`(44) `{expectedConfirmedCount:i,expectedWaitingCount:i,R}` → L. X6에서 읽은 두 건수는 0 이상, 확정 예약이 있으면 `reason:s` 추가 | `cancelledAt:z?,confirmedCount:i,waitingCount:i` |
 
 - **범위 해석 제안** · [회원 화면](../admin-web/screen-specs-members.md#aw-31)과 [기능 구분](../admin-web/screen-flows.md#premise)에 맞춰 수강권 조정은 기간·횟수 변경(47·48), 예약자는 확정 예약자로 매핑했다. 49 홀딩 취소·52 대기 대리 취소와 대기만 있는 폐강은 각각 별개로 보았다. 이는 U50 문구를 호출에 대응한 초안이다. 베타 이후인 38·43·47~50·52의 화면 일정은 그대로다.
-- 최초 출석·예약자 없는 폐강·최고 관리자 최초 발급(POST `/platform/centers/{centerId}/head` `{loginId:s,R}`)·코치 최초 발급·단순 재활성화 등 나머지는 기본 사건만 남기고 사유 키는 받지 않는다. ST5-reactivate의 권한 재확인 때 **기존 집합까지 변경**하면 권한 변경 부분만 ST3과 같은 `reason`·전후 권한을 적용하는 안이다. 버전과 저장된 집합을 대조한다. 임시값을 발급한다는 이유만으로 초기화로 분류하지 않는다. 등록 거절(37)은 어떤 역할에도 사유 입력·저장·표시가 없다(U28).
+- 최초 출석·예약자 없는 폐강·최고 관리자 최초 발급(POST `/platform/centers/{centerId}/head` `{loginId:s,R}`)·코치 최초 발급·단순 재활성화 등 나머지는 기본 사건만 남기고 사유 키는 받지 않는다. ST5-reactivate의 권한 재확인 때 **기존 집합까지 변경**하면 권한 변경 부분만 ST3과 같은 `reason`·전후 권한을 적용한다(V23 구현). 버전과 저장된 집합을 대조한다. 임시값을 발급한다는 이유만으로 초기화로 분류하지 않는다. 등록 거절(37)은 어떤 역할에도 사유 입력·저장·표시가 없다(U28).
 - **상태와 입력 오류 구분** · [AW-22](../admin-web/screen-specs-classes.md#aw-22)는 53 전에 X6의 확정 B·기존 출석을, 44 확인창에서 Y2·X6의 종료·폐강 여부와 확정·유효 대기 건수를 읽는다. 서버는 형식·접근 검사 뒤 잠금과 마감 정리를 거쳐 상태를 다시 판정한다. 다른 기존 값·같은 값 재체크·건수 차이·이미 종료된 폐강 대상 등은 `STATE_CHANGED`다. 최초 입력이 정정으로 바뀌거나 예약자가 생기거나 사라져도 기존 요청에 사유를 덧붙여 실행하지 않는다. 재조회·영향 재확인 후 새 의사로 처리한다. 상태가 맞을 때 필수 사유 누락·공백 또는 불필요한 사유 키는 `INVALID_INPUT`으로 입력 화면에 돌려보낸다.
 - **51과 직원 호환** · [AW-27](../admin-web/screen-specs-classes.md#aw-27) 진입·제출 직전 X5에서 B·대조값·경고를 확인한다. [기존 51](#staff-business)의 `cancelReview`와 `warningConfirmed`를 앱 관리자도 반드시 보낸다. 직원 51은 종료 정각부터만 `note` 필수이며 기존 최고 관리자의 두 대조 키 동시 생략 입력과 X8을 유지한다. 직원 48의 `note`도 유지한다. 직원 ST·44·53 등에는 앱 관리자 전용 사유나 대조 키를 요구하지 않는다.
 - 사유 칸에 해당 센터를 선택한 앱 관리자와 그 센터 최고 관리자가 볼 수 있음을 알리고 개인정보·인증정보를 쓰지 않도록 안내한다. 앱 관리자 `reason`과 48·51 `note`는 같은 규칙으로 양끝 유니코드 공백만 제거하고 내부 공백을 보존한다. 빈 문자열은 거절한다. 원장·사건에서 업무상 필요한 기존 `note`와 이력을 같은 사건으로 연결하고 중복 입력을 요구하지 않는다. 비밀번호·임시값·해시·OTP·토큰·QR·요청 원문은 전후 값과 이력에 넣지 않는다.
@@ -845,7 +845,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 | 호출 | 입력 | 성공 data 제안 |
 |---|---|---|
-| ST-history 변경 | GET `…/staff-history`, C만 | 계정 변경 성공 7종의 `StaffEvent[]`. `{occurredAt:z,operation:s,actorRole:head/coach/app_admin}`에 아래 권한별 선택 키를 더한다. 현재 필수 `actorLoginId:s`를 직원 처리 건의 조건부 키로 바꾼다 |
+| ST-history 변경(V23 구현) | GET `…/staff-history`, C만 | 계정 변경 성공 7종의 `StaffEvent[]`. `{occurredAt:z,operation:s,actorRole:head/coach/app_admin}`에 아래 권한별 선택 키를 더한다. 필수였던 `actorLoginId:s`는 직원 처리 건의 조건부 키로 바꿨다 |
 | Y9 신규 | GET `…/activities`, C와 질의 `{Range,operation:s?}` | `{eventId:u,occurredAt:z,operation:s,actorRole:head/coach/app_admin,targetType:s}[]`와 허용된 선택 키. 해당 C의 고유·일반 업무 성공을 발생 시각·사건 ID 내림차순으로 준다 |
 | Y9 한 건 신규 | GET `…/activities/{eventId}`, C·사건 UUID | 위 행 한 건과 아래에서 허용한 상세 키. 범위 밖 또는 없는 사건은 `ACCESS_DENIED` |
 
