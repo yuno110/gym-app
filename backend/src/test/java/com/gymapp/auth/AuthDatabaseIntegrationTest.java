@@ -37,7 +37,7 @@ import tools.jackson.databind.JsonNode;
 class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 
 	private static final String[] AUTH_TABLES = { "accounts", "auth_sessions", "auth_refresh_tokens", "otp_challenges",
-			"password_failures", "phone_status_lookups", "app_admins", "admin_memberships", "staff_events" };
+			"password_failures", "phone_status_lookups", "app_admins", "admin_memberships", "staff_events", "center_actions" };
 
 	private final SecureRandom random = new SecureRandom();
 
@@ -148,7 +148,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'"""))
 				.isEqualTo("accounts:gym_deploy:truetrue,admin_memberships:gym_deploy:truetrue,"
 						+ "app_admins:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
-						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
+						+ "auth_sessions:gym_deploy:truetrue,center_actions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
 						+ "password_failures:gym_deploy:truetrue,pending_commands:gym_deploy:truetrue,"
 						+ "phone_status_lookups:gym_deploy:truetrue,shedlock:gym_deploy:truetrue,staff_events:gym_deploy:truetrue");
 

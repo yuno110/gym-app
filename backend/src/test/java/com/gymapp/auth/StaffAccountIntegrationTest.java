@@ -389,7 +389,8 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 			  or grantee='gym_auth' and privilege_type not in ('SELECT','INSERT'))""")).isZero();
 		assertThat(count("""
 			select count(*) from information_schema.columns where table_schema='private' and table_name='staff_events'
-			  and column_name not in ('id','occurred_at','center_id','actor_account_id','actor_id','operation','target_id','version')
+			  and column_name not in ('id','occurred_at','center_id','actor_account_id','actor_id','actor_kind',
+			    'staff_id','operation','target_id','version')
 			""")).isZero();
 	}
 }

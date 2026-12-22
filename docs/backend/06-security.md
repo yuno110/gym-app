@@ -16,7 +16,7 @@
 | 인증 | 31 계정 id=U, 32 세션의 id=S와 account_id=U 동시 일치 | 관리자 전용을 제외한 본인 가입 상태, 미완료자의 조건부 가입 |
 | 회원 N | 인증과 01.auth_user_id=U | 본인 계정·신청·설정·예외 알림, 센터 검색 |
 | 등록 M(C) | 회원 N과 08.id=M, center_id=C, member_id=N, status=active | 해당 센터 노출 자료와 이 M의 권·예약 |
-| 앱 관리자 | 일반 S, 37의 U와 미회수 자격 | V20은 본인 확인·전체 센터 목록·최고 관리자 및 앱 관리자 계정 조회·최고 관리자 발급과 초기화 및 해당 X8. [센터 업무 전환](#app-admin)은 설계 단계 |
+| 앱 관리자 | 일반 S, 37의 U와 미회수 자격 | V21까지 HTTP는 본인 확인·전체 센터 목록·최고 관리자 및 앱 관리자 계정 조회·최고 관리자 발급과 초기화 및 해당 X8. [센터 업무 내부 함수](#v21-actor)는 소유자 전용 |
 | 센터 코치 | 일반 S, 38의 활성 코치, 해당 C의 본인 미회수 04 | [업무별 권한표](07-api-specification.md#staff-business)에 따른 요청과 응답만 허용한다. V20에서 history_read는 계정 변경 시각·처리자 아이디·행위만 제공한다 |
 | 관리자 A(C) | 일반 S, 38의 활성 최고 관리자와 04.id=A, auth_user_id=U, center_id=C, revoked_at IS NULL | 해당 센터의 명시된 관리자 호출만 |
 | 운영·작업 | Spring 안의 각 작업과 허용 함수, 운영 CLI | 배포·운영, 예약 작업, 발송, 정리, 약관 W·DB 대조(terms 읽기 전용)를 분리 |
@@ -39,7 +39,7 @@
 
 1. DB를 HTTP로 직접 노출하지 않는다. Spring 접속 역할(`gym_app`, 로그인 가능·NOINHERIT·NOBYPASSRLS)은 api 진입 함수와 28 조회, 허용된 private 진입점 EXECUTE와 아래 잠금 표 권한만 받는다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 `gym_deploy` 소유다([역할 표](#roles)). 전환 전에는 `auth.users` FK 때문에 31만 `postgres` 소유 예외였으나 31이 우리 계정 표가 되면서 이 예외는 없다. 31~38도 `gym_deploy` 소유와 ENABLE·FORCE RLS를 적용한다.
 2. 앱 객체의 PUBLIC·Spring 접속 역할·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html). 전역 회수는 함수를 만드는 `gym_*` 역할마다 배포 거래 안에서 `SET ROLE` 뒤 `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`으로 한다. 관리 역할이 `FOR ROLE`로 대신 실행하면 그 역할의 권한 상속(INHERIT)이 필요해 `42501 permission denied to change default privileges`로 거절된 실측이 있다(8-9, Supabase `postgres` 기준). 관리형 공급자의 관리 역할에서 같은지는 **D6 뒤 재확인**한다. 우리 마이그레이션은 public에 객체를 만들지 않는다.
-3. Spring 접속 역할은 api와 필요한 private 진입점의 스키마 USAGE, 공지 열 조회를 구현하면 app USAGE를 받는다(V20까지는 없음). core 사용 금지다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. 관리 역할도 `gym_*` 역할의 구성원 INHERIT와 SET을 평소 모두 FALSE로 둔다. `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다. 예외는 두 가지다. 배포(마이그레이션) 거래 안에서는 `SET ROLE`로 소유자를 정하는 구간 동안만 SET을 켜고([배포 거래의 SET](#deploy-set)), 백업 복원 작업 동안은 복원 대상 역할의 INHERIT·SET을 일시 완화한다([백업 복원](#restore)). 어느 쪽이든 끝나면 `pg_auth_members`에서 INHERIT·SET이 모두 FALSE인지 확인한다(사용자 결정 2026-12-17: 배포 때만 SET TRUE). 두 예외의 구체 방식은 관리형 공급자에서 **D6 뒤 재확인**한다.
+3. Spring 접속 역할은 api와 필요한 private 진입점의 스키마 USAGE, 공지 열 조회를 구현하면 app USAGE를 받는다(V21까지는 없음). core 사용 금지다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. 관리 역할도 `gym_*` 역할의 구성원 INHERIT와 SET을 평소 모두 FALSE로 둔다. `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다. 예외는 두 가지다. 배포(마이그레이션) 거래 안에서는 `SET ROLE`로 소유자를 정하는 구간 동안만 SET을 켜고([배포 거래의 SET](#deploy-set)), 백업 복원 작업 동안은 복원 대상 역할의 INHERIT·SET을 일시 완화한다([백업 복원](#restore)). 어느 쪽이든 끝나면 `pg_auth_members`에서 INHERIT·SET이 모두 FALSE인지 확인한다(사용자 결정 2026-12-17: 배포 때만 SET TRUE). 두 예외의 구체 방식은 관리형 공급자에서 **D6 뒤 재확인**한다.
 4. 표 전부(01~28, 31~39) ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS 역할은 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 전환 전의 예외(auth 관리 객체 읽기 래퍼, 미러 정기 대조)는 폐기했다. [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 따른다.
 
 <a id="roles"></a>
@@ -174,9 +174,9 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 <a id="app-admin"></a>
 
-#### V21 이후 앱 관리자 권한과 출시 전 보호 조치 (설계)
+#### V21 앱 관리자 내부 권한과 후속 보호 조치
 
-**인가 기준** · [앱 관리자 정책](../foundation/02-requirements.md#app-admin)은 센터 선택을 권한 부여로 취급하지 않는다. 요청마다 유효한 `admin_web` 일반 S, 31의 관리자 U, 미회수 37의 실제 자격 ID, 요청한 C와 동작을 확인한다. C의 자료만 읽고 쓰며 하위 대상과 부모 C를 모두 대조한다. 전체 센터 조회와 센터 생성처럼 C가 없는 고유 업무는 별도 허용 목록을 쓴다. 자격·소속이 모호하거나 제한 세션이면 거절한다. 계정·역할·A·자격 ID를 요청 값으로 대신하지 않는다. [잠금 후 재검사](05-database-functions.md#app-admin)는 이전 성공 반환에도 필요하다.
+**인가 기준** · [앱 관리자 정책](../foundation/02-requirements.md#app-admin)은 센터 선택을 권한 부여로 취급하지 않는다. 요청마다 유효한 `admin_web` 일반 S, 31의 관리자 U, 미회수 37의 실제 자격 ID, 요청한 C와 동작을 확인한다. C의 자료만 읽고 쓰며 하위 대상과 부모 C를 모두 대조한다. 전체 센터 조회와 센터 생성처럼 C가 없는 고유 업무는 별도 허용 목록을 쓴다. 자격·소속이 모호하거나 제한 세션이면 거절한다. 계정·역할·A·자격 ID를 요청 값으로 대신하지 않는다. [잠금 후 재검사](05-database-functions.md#app-admin)는 이전 성공 반환에도 필요하다. [V21의 역할·열·함수 표](#v21-actor)는 내부 실행 경계까지 적용한 내용이다. 아래 전환 항목 중 외부 조회·변경·X8 확장과 센터 상태·표시·로그인 보호는 후속이다.
 
 [정지한 센터(N-17)](../foundation/02-requirements.md#suspended-center)는 기존 권한에 추가로 요청마다 상태를 검사한다. 직원은 허용된 조회만, 회원은 그 센터의 본인 기록 조회와 기존 확정 예약·유효 대기 취소만 가능하다. 앱 관리자는 정상 조회·변경한다. 다른 센터에는 영향을 주지 않는다. [취소·마감 정리와 복구 후 승격](05-database-functions.md#app-admin)을 구분한다.
 
@@ -187,7 +187,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 변경과 결과 | `gym_command_accept`·`gym_command_exec`의 26 삽입·조회·삭제, 업무 표의 USING·WITH CHECK, 25 저장과 `gym_result_read`의 단건 조회를 함께 대조한다. 거래 안의 원 처리자·동작·대상 C·R과 일치해야 한다. 직원 변경은 `gym_auth`의 별도 25·38·39 및 대상 A·센터 정책도 갱신한다 |
 | 기록 | [처리자 제약](04-table-specification.md#app-admin)과 추가형 이력에 ENABLE·FORCE RLS, 최소 열·함수 권한을 적용한다. 담당 함수 외 수정·삭제를 허용하지 않는다. 센터 이력은 해당 C로 한정하고 로그인·복구 등 보안 기록은 분리한다 |
 
-**센터 이력과 회원 표시(N-16·18)** · [지정한 앱 관리자 변경](../foundation/02-requirements.md#admin-changes)에만 필수 사유와 전후 값을 남긴다. 그 밖에는 누가 언제 무엇을 했는지만 기록한다. 실제 처리자 계정과 당시 자격은 내부에서 보존한다. 센터 이력에는 처리자를 ‘앱 관리자’로만 표시하고 아이디를 응답에서 제외한다. 사유는 해당 센터 최고 관리자만 열람한다. 이력 권한 코치에게도 대상 계정이나 사유를 주지 않는다. 목록·검색·상세에도 같은 제한을 적용한다. 회원은 일반 센터 처리와 같은 기록·알림을 받는다.
+**센터 이력과 회원 표시(N-16·18)** · [지정한 앱 관리자 변경](../foundation/02-requirements.md#admin-changes)에만 필수 사유와 전후 값을 남긴다. 그 밖에는 누가 언제 무엇을 했는지만 기록한다. 실제 처리자 계정과 당시 자격은 내부에서 보존한다. 센터 이력에는 처리자를 ‘앱 관리자’로만 표시하고 아이디를 응답에서 제외한다. 이력 상세에서 사유와 전후 값은 해당 센터를 선택한 앱 관리자와 그 센터 최고 관리자만 열람한다. 코치와 회원에게는 이 세 항목을 제공하지 않는다. 이력 권한 코치에게도 대상 계정이나 사유를 주지 않는다. 목록·검색·상세에도 같은 제한을 적용한다. 회원은 일반 센터 처리와 같은 기록·알림을 받는다.
 
 **출시 전 필수(N-20)** · V20에는 아이디·비밀번호 인증, 본인 비밀번호 변경용 재확인과 단독 복구 CLI가 있다. 아래는 출시 목표다. 센터 전환으로 재로그인하거나 세션을 연장하지 않는다. 기존 무활동 만료(직원 8시간·앱 관리자 1시간)와 갱신·쿠키 보호를 유지한다.
 
@@ -262,7 +262,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 ### 테이블별 적용표
 
-관리자 열은 해당 센터에서 가능한 작업의 상한이다. 실제 접근은 위 V20 표의 업무별 권한과 행·열 정책을 함께 적용한다. 앱 관리자의 센터 업무는 [V21 이후 변경](#app-admin)을 적용할 때 표별로 확장한다.
+관리자 열은 해당 센터에서 가능한 작업의 상한이다. 실제 접근은 위 V20 표의 업무별 권한과 행·열 정책을 함께 적용한다. [V21의 추가 권한](#v21-actor)은 내부 명령에만 적용한다.
 
 | 04 객체 | 회원·등록 | 관리자 | 운영·서버·공통 효과와 행·열 경계 |
 |---|---|---|---|
@@ -544,3 +544,22 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 - 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다. V20 관리자 로그인은 아이디 + 비밀번호다(U8). 앱 관리자의 [출시 전 인증과 기록](#app-admin)은 후속이다. 번호 조회 제한은 V16에서 확정했다. 푸시 발송 주기·N-20의 1년 보관 외 개인정보 보관과 파기·오인계 복구는 미정이다. 25 보관 최소 30일(기기 등록은 원 세션 소멸까지), 즉시 삭제 대상과 30일 알림 수명은 유지한다. 보존 자료는 기산일과 근거가 확정되기 전 일반 삭제 권한을 열지 않는다.
 
 > 2026-12-20 Spring Boot 전환 결정과 동시성 단순화 결정 1~9에 맞춰 개정했다([결정 기록](spring-migration-decision.md)). 전환 전 원문은 `git show 51030d8:docs/backend/06-security.md`로 볼 수 있다.
+
+<a id="v21-actor"></a>
+
+### V21 앱 관리자 처리자와 센터 업무 이력
+
+HTTP 77개와 일반 X8은 V20 범위다. 내부 명령은 승인·거절, 수업 종류·회차 생성, 수강권 발급, 홀딩 취소, 대리 예약·대기 취소(36·37·40·41·45·49·50·52)만 허용한다. 별도 소속이나 04를 만들지 않는다. 사유·전후 값이 필요한 변경, 출석 실행, 이력 조회 확장과 외부 API 연결은 후속이다.
+
+| 역할 | V21 권한·정책·함수 |
+|---|---|
+| `gym_app`·`gym_result_read` | 로그인·풀·진입점·X8·표 권한 변경 없음. `gym_app`은 새 함수·이력을 직접 실행하거나 읽고 쓸 수 없다 |
+| `gym_deploy` | `private.center_actions` 소유. ENABLE·FORCE RLS, PUBLIC 권한 없음. `center_action_add`는 같은 거래 26의 Q·C·종류·U·당시 A 또는 자격 ID·동작·시각과 요청 U·S가 일치해야 한다. 읽기·수정·삭제 정책 없음 |
+| `gym_auth` | STABLE DEFINER `app_business_actor(t,C,op)` EXECUTE는 `gym_command_accept`·`gym_command_exec`, VOLATILE DEFINER `lock_app_business_actor(t)`는 `gym_command_exec`만 받는다. 39에 INSERT(actor_kind) 추가. 기존 SELECT 유지. `staff_command`의 명시적 종류를 `staff_event_add`가 발급자·대상 역할·C·버전·`staff_result_scope`와 대조한다 |
+| `gym_command_accept` | DEFINER `accept_app_command(t,op,R,C,args)` 소유. EXECUTE는 `gym_command_entry`만 받는다. 기존 26 INSERT 열을 쓴다. `app_business_accept`는 일반 S·실제 U·현재 37 자격·C·허용 동작을 다시 검사한다 |
+| `gym_command_entry` | DEFINER `call_app_command` 소유. 다른 역할에 EXECUTE를 부여하지 않는다. 표 권한 없이 Q만 인계한다 |
+| `gym_command_exec` | 기존 DEFINER `run_command`, INVOKER `core.recheck_actor`와 업무 함수 교체. 새 INVOKER `core.app_action`은 소유자 전용이다. 26의 `app_business_context`는 앱 관리자 행을 같은 거래·요청 U·S로 제한한다. 25의 결과 키·신청 참조 정리 정책 유지 |
+| `gym_command_exec` 열·행 | `app_action_id`는 06·16 UPDATE, 10·14·18·19 INSERT 추가. 14·17은 기존 표 SELECT 유지. 17 출석 UPDATE 없음. 01은 신청자 조회·잠금, 06은 결정·재신청, 10·12~19는 각 업무의 기존 C 범위와 신규 처리자 조건을 적용한다. 18의 회원·시스템 정책을 분리한다. `center_actions`에는 INSERT(id,center_id,actor_kind,actor_account_id,actor_id,operation,target_id,occurred_at)만 부여한다 |
+| `gym_link_read` | 06·10의 SELECT(app_action_id) 추가. X4가 같은 C·신청과 두 처리자 열을 함께 대조한다. 기존 직원 접근 조건과 응답 M 유지 |
+
+새 역할은 없다. 배포 계정은 `gym_deploy`·`gym_auth`·`gym_link_read`·`gym_command_accept`·`gym_command_entry`·`gym_command_exec`에 INHERIT FALSE를 유지한다. 이관 거래 안에서만 이 여섯 역할의 SET, 소유자 `gym_deploy`를 제외한 다섯 역할의 private CREATE, `gym_command_exec`의 core CREATE를 허용하고 회수한다. 함수의 search_path는 비우고 PUBLIC EXECUTE는 허용하지 않는다.

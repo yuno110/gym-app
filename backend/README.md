@@ -2,7 +2,7 @@
 
 회원 앱·관리자 웹의 앱 서버다. 저장소 안의 **독립 Gradle 프로젝트**이며 저장소 루트에는 빌드 파일을 두지 않는다(결정 D14). 설계 근거는 [전환 결정](../docs/backend/spring-migration-decision.md), [로컬 준비](../docs/backend/local-setup.md), [8단계 계획](../docs/plan/stages/08-backend.md)이다.
 
-현재 구현된 HTTP 호출 77개는 [OpenAPI 계약](../contracts/README.md)으로 관리한다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수), V2(인증 표 31~35, 주체 전달 함수, 인증 진입 함수), V3(회원 01·약관 02·가입 동의 03·기기 23·요청 결과 25, 가입 완료·가입 상태·번호 변경·탈퇴·기기 등록·로그아웃 기기 정리), V4(센터 05·관리 권한 04·센터 기본값 11·신청 06·제공 동의 07·센터 회원 08·종료 사본 09·승인 이력 10·개인 알림 21·거래 안 문맥 행 26, 실행 통로, 운영 O2·O3, 센터 검색·신청·취소·거절 카드 삭제·내 센터·표시 순서, 관리자 신청 목록·연결 후보·승인·거절·승인 연결, 탈퇴의 센터 정리, V3 이월 보완), V5(수업 종류 12·수업 회차 13·수강권 14·허용 종류 15·홀딩 16(표만)·예약과 대기 17·예약 사건 18·수강권 원장 19, 관리자 40·41·45, 회원 조회 13·14·16·17·18과 예약 22·취소 23·대기 24·대기 취소 25, 승격·마감 대기 정리·원장·소진·알림), V6(탈퇴·연결 종료 회원의 예약·대기 정리 `core.close_member_bookings`, 탈퇴 34에 연결), V7(탈퇴 정리의 26 문맥 행 검사를 현재 거래 행으로 좁힘), V8(센터 연결 끊기: 회원 미리보기 11·해제 12, 관리자 해제 38과 요약 알림 disconnected, 공용 `core.disconnect`), V9(회원 달력 15, 관리자 회원 상세 X5·수업 명단 X6, 회원·관리자 결과 확인 X8과 새 소유자 `gym_result_read`), V10(회원 홀딩 19·20·21, 관리자 수강권 회수 46·종료일 변경 47·횟수 조정 48·홀딩 취소 49, 관리자 대리 예약 50·취소 51·대기 취소 52, pass_changed 알림, 지난 상세의 회수권 이름과 새 소유자 `gym_past_pass`, 15·16 날짜 상한 검사), V11(X8 회차 노출 검사), V12(마감 대기·수업 및 수강권 예고), V13(알림·결과·인증·미완료 정리), V14(수강권 표시·사용 기간), V15(04 프로필·28 알림 내역·X1 앱 버전과 O4), V16(01 공개 가입 여부와 전용 집계 36), V17(관리자 계정·소속·발급), V18(관리자 로그인·세션), V19(센터 직원 계정·권한·결과·성공 이력), V20(코치의 업무별 접근과 응답 제한)까지 있다. 출석(53)·수업 변경·발송 대기(24)와 해제의 발송 중단은 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
+현재 구현된 HTTP 호출 77개는 [OpenAPI 계약](../contracts/README.md)으로 관리한다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수), V2(인증 표 31~35, 주체 전달 함수, 인증 진입 함수), V3(회원 01·약관 02·가입 동의 03·기기 23·요청 결과 25, 가입 완료·가입 상태·번호 변경·탈퇴·기기 등록·로그아웃 기기 정리), V4(센터 05·관리 권한 04·센터 기본값 11·신청 06·제공 동의 07·센터 회원 08·종료 사본 09·승인 이력 10·개인 알림 21·거래 안 문맥 행 26, 실행 통로, 운영 O2·O3, 센터 검색·신청·취소·거절 카드 삭제·내 센터·표시 순서, 관리자 신청 목록·연결 후보·승인·거절·승인 연결, 탈퇴의 센터 정리, V3 이월 보완), V5(수업 종류 12·수업 회차 13·수강권 14·허용 종류 15·홀딩 16(표만)·예약과 대기 17·예약 사건 18·수강권 원장 19, 관리자 40·41·45, 회원 조회 13·14·16·17·18과 예약 22·취소 23·대기 24·대기 취소 25, 승격·마감 대기 정리·원장·소진·알림), V6(탈퇴·연결 종료 회원의 예약·대기 정리 `core.close_member_bookings`, 탈퇴 34에 연결), V7(탈퇴 정리의 26 문맥 행 검사를 현재 거래 행으로 좁힘), V8(센터 연결 끊기: 회원 미리보기 11·해제 12, 관리자 해제 38과 요약 알림 disconnected, 공용 `core.disconnect`), V9(회원 달력 15, 관리자 회원 상세 X5·수업 명단 X6, 회원·관리자 결과 확인 X8과 새 소유자 `gym_result_read`), V10(회원 홀딩 19·20·21, 관리자 수강권 회수 46·종료일 변경 47·횟수 조정 48·홀딩 취소 49, 관리자 대리 예약 50·취소 51·대기 취소 52, pass_changed 알림, 지난 상세의 회수권 이름과 새 소유자 `gym_past_pass`, 15·16 날짜 상한 검사), V11(X8 회차 노출 검사), V12(마감 대기·수업 및 수강권 예고), V13(알림·결과·인증·미완료 정리), V14(수강권 표시·사용 기간), V15(04 프로필·28 알림 내역·X1 앱 버전과 O4), V16(01 공개 가입 여부와 전용 집계 36), V17(관리자 계정·소속·발급), V18(관리자 로그인·세션), V19(센터 직원 계정·권한·결과·성공 이력), V20(코치의 업무별 접근과 응답 제한), V21(앱 관리자 내부 명령·처리자 참조와 센터 업무 이력)까지 있다. 출석(53)·수업 변경·발송 대기(24)와 해제의 발송 중단은 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
 
 ## 구성
 
@@ -133,13 +133,30 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 배포 계정의 SET은 위 9개 역할에서 이관 거래 동안만 허용하고 INHERIT FALSE를 유지한다. private CREATE는 이 중 `gym_deploy`·`gym_actor_check`를 제외한 7개 역할, core CREATE는 `gym_command_exec`에만 일시 부여한다. 이관 끝에 SET과 임시 CREATE를 회수한다.
 
+### V21 앱 관리자 처리자와 센터 업무 이력
+
+HTTP 77개와 일반 X8은 V20 범위다. 내부 명령은 승인·거절, 수업 종류·회차 생성, 수강권 발급, 홀딩 취소, 대리 예약·대기 취소(36·37·40·41·45·49·50·52)만 허용한다. 별도 소속이나 04를 만들지 않는다. 사유·전후 값이 필요한 변경, 출석 실행, 이력 조회 확장과 외부 API 연결은 후속이다.
+
+| 역할 | V21 권한·정책·함수 |
+|---|---|
+| `gym_app`·`gym_result_read` | 로그인·풀·진입점·X8·표 권한 변경 없음. `gym_app`은 새 함수·이력을 직접 실행하거나 읽고 쓸 수 없다 |
+| `gym_deploy` | `private.center_actions` 소유. ENABLE·FORCE RLS, PUBLIC 권한 없음. `center_action_add`는 같은 거래 26의 Q·C·종류·U·당시 A 또는 자격 ID·동작·시각과 요청 U·S가 일치해야 한다. 읽기·수정·삭제 정책 없음 |
+| `gym_auth` | STABLE DEFINER `app_business_actor(t,C,op)` EXECUTE는 `gym_command_accept`·`gym_command_exec`, VOLATILE DEFINER `lock_app_business_actor(t)`는 `gym_command_exec`만 받는다. 39에 INSERT(actor_kind) 추가. 기존 SELECT 유지. `staff_command`의 명시적 종류를 `staff_event_add`가 발급자·대상 역할·C·버전·`staff_result_scope`와 대조한다 |
+| `gym_command_accept` | DEFINER `accept_app_command(t,op,R,C,args)` 소유. EXECUTE는 `gym_command_entry`만 받는다. 기존 26 INSERT 열을 쓴다. `app_business_accept`는 일반 S·실제 U·현재 37 자격·C·허용 동작을 다시 검사한다 |
+| `gym_command_entry` | DEFINER `call_app_command` 소유. 다른 역할에 EXECUTE를 부여하지 않는다. 표 권한 없이 Q만 인계한다 |
+| `gym_command_exec` | 기존 DEFINER `run_command`, INVOKER `core.recheck_actor`와 업무 함수 교체. 새 INVOKER `core.app_action`은 소유자 전용이다. 26의 `app_business_context`는 앱 관리자 행을 같은 거래·요청 U·S로 제한한다. 25의 결과 키·신청 참조 정리 정책 유지 |
+| `gym_command_exec` 열·행 | `app_action_id`는 06·16 UPDATE, 10·14·18·19 INSERT 추가. 14·17은 기존 표 SELECT 유지. 17 출석 UPDATE 없음. 01은 신청자 조회·잠금, 06은 결정·재신청, 10·12~19는 각 업무의 기존 C 범위와 신규 처리자 조건을 적용한다. 18의 회원·시스템 정책을 분리한다. `center_actions`에는 INSERT(id,center_id,actor_kind,actor_account_id,actor_id,operation,target_id,occurred_at)만 부여한다 |
+| `gym_link_read` | 06·10의 SELECT(app_action_id) 추가. X4가 같은 C·신청과 두 처리자 열을 함께 대조한다. 기존 직원 접근 조건과 응답 M 유지 |
+
+새 역할은 없다. 배포 계정은 `gym_deploy`·`gym_auth`·`gym_link_read`·`gym_command_accept`·`gym_command_entry`·`gym_command_exec`에 INHERIT FALSE를 유지한다. 이관 거래 안에서만 이 여섯 역할의 SET, 소유자 `gym_deploy`를 제외한 다섯 역할의 private CREATE, `gym_command_exec`의 core CREATE를 허용하고 회수한다. 함수의 search_path는 비우고 PUBLIC EXECUTE는 허용하지 않는다.
+
 <a id="admin-auth"></a>
 
 ### 관리자 인증 실행
 
 [AM1·AM2·Y3 계약](../docs/backend/07-api-specification.md#admin-auth)은 8개 경로다. 브라우저와 API를 동일 사이트에 두고 `GYM_ADMIN_ORIGINS`에 허용할 정확한 HTTPS 출처를 쉼표로 구분한다. 운영 기본값은 빈 목록이다. local과 test는 `http://localhost:5173`을 사용한다. 허용 범위는 관리자 경로와 공용 X8이다. 관리자 인증 변경은 Origin과 `X-Admin-Request: 1`을 함께 검사한다. [SDK 예시](../contracts/README.md#admin-auth)처럼 credentials를 include로 설정한다. 접근 토큰은 메모리에만 두고 갱신 토큰은 브라우저의 `__Secure-gym-admin` 쿠키로만 주고받는다(HttpOnly, Secure, SameSite=Strict, Domain 미지정, Path=/api/v1/admin/auth).
 
-**서버 운영 명령**은 배포된 V20 DB와 `gym_op_bootstrap`으로 SET LOCAL ROLE 할 수 있는 전용 운영 접속 계정이 필요하다. 운영 접속 계정 발급은 배포 환경에서 분리한다. `GYM_OPERATOR_DB_URL`에는 자격 정보 없는 JDBC URL, `GYM_OPERATOR_DB_USER`에는 그 접속 계정 이름만 넣는다. 일반 서버와 별도 프로세스로 실행한다. backend에서 `gradlew.bat bootJar`로 빌드한 뒤 대화형 콘솔에서 필요한 한 명령을 선택한다.
+**서버 운영 명령**은 배포된 V21 DB와 `gym_op_bootstrap`으로 SET LOCAL ROLE 할 수 있는 전용 운영 접속 계정이 필요하다. 운영 접속 계정 발급은 배포 환경에서 분리한다. `GYM_OPERATOR_DB_URL`에는 자격 정보 없는 JDBC URL, `GYM_OPERATOR_DB_USER`에는 그 접속 계정 이름만 넣는다. 일반 서버와 별도 프로세스로 실행한다. backend에서 `gradlew.bat bootJar`로 빌드한 뒤 대화형 콘솔에서 필요한 한 명령을 선택한다.
 
 | 목적 | 명령 |
 |---|---|
@@ -304,7 +321,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 ~~~
 
 - Testcontainers가 개발용 Compose 컨테이너와 별개인 일회용 `postgres:17` 컨테이너를 띄우고(같은 initdb 스크립트·시간대), Flyway를 배포 계정으로 적용한 뒤 앱을 `gym_app`으로 띄운다. 개발용 DB가 꺼져 있어도 된다.
-- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1~V20 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
+- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1~V21 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
 - `auth.StaffAccountIntegrationTest`는 격리 PostgreSQL 17에서 직원 계정 HTTP, U43 의존 조합, 처리 중 X8과 롤백, 중복과 경합, 자격·A 회수, 이력 열람 및 실행 권한을 확인한다.
 - `auth.StaffBusinessIntegrationTest`는 코치별 DB 권한·HTTP 응답과 변경·X8, 51의 경고 변경·마감 조건, 요청 키·센터 잠금 대기 중 회수와 재부여, 이종 결과 참조 보호를 확인한다.
 - `auth.PhoneStatusIntegrationTest`, `auth.PhoneStatusGlobalLimitIntegrationTest`는 01·02의 분리, 가입 전후와 탈퇴, 등록·미등록의 동일한 제한, 동시 요청·창 경계·OTP 독립성, HMAC 열과 권한, 24시간 정리를 확인한다.
@@ -315,6 +332,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 - `auth.AuthConcurrencyIntegrationTest`: 실제 스레드 동시 요청(CountDownLatch, 각 3회 반복). 같은 번호 틀린 비밀번호 15개 동시 → 35 행(=비교 횟수) 정확히 5·나머지 LOGIN_LOCKED·뒤의 맞는 비밀번호 거절, 15개 묶음 12번째에 맞는 비밀번호 → 5칸 안이면 성공 1건(그 전 실패 4건 이하)·밖이면 성공 없음, 같은 세션 password-check 12개 동시 → 비교 5. 같은 세 시험을 요청마다 시각을 0~50ms 앞당기는 흔들린 시험 시계(`MutableClock.jitter`)로도 반복한다(성공이 끼면 성공 전 해제 4건 이하·성공 뒤 미해제 5건 이하).
 - `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 31~38 직접 접근 거절(42501)·표와 열 권한 없음·FORCE RLS·회원 인증 함수 속성(`auth_*` 진입 15개·내부 4개), 잠금 이름 공간 72001~72008·IP 해시 키, IP별·전체·일일 발송 제한, 미가입 찾기 거절 행과 제한 우선 순서, 확정 전에 남은 비밀번호 시도 예약의 실패 집계, 1ms씩 줄어드는·뒤섞인 판정 시각으로 차례로 부른 로그인 예약(번호별 5·IP별 20)·password-check 예약(세션별 5)·발송(IP별 4·번호별 1시간 3·번호별 24시간 2·60초 재요청 1)이 상한을 넘지 않음(함수 직접).
 - `auth.AdminAuthIntegrationTest`는 최초 앱 관리자 생성·복구, 임시 비밀번호와 제한 세션, 쿠키 회전·무활동 만료, 로그인 잠금, 코치 비활성화, 앱 관리자 자격 회수 후 세션 폐기(401), 센터 권한 회수 후 빈 Y3와 관리자 X8 거절(403), 관리자 진입 함수 10개와 내부 함수의 실행 권한을 확인한다.
+- `auth.AppAdminActorIntegrationTest`는 V21 내부 명령을 격리 DB에서 조합 함수 소유자로 호출한다. 센터 분리, 7개 처리자 참조, 중복·회수·재부여·잠금 경합, 회원·시스템 처리, 기존 HTTP와 X8 제한을 확인한다. `auth.FirstFlowUpgradeTest`는 V20 업무·계정 이력과 결과 보존, Flyway 검증과 재실행을 확인한다.
 - `auth.MemberFlowIntegrationTest`(V3, HTTP): 가입 흐름(A1 sign_in → A2 → A4 → 03 → 02), 같은 R·새 R·다른 입력(REQUEST_CONFLICT), 비밀번호 없음·인증번호 10분 초과·비밀번호 로그인 세션의 REAUTH_REQUIRED, 이름·성별·날짜·R 누락·추가 필드 거절, 약관 누락·옛 버전·다른 종류·없는 id의 TERMS_CHANGED, 만 14세 전날 거절·당일 허용, 거절 뒤 회원·결과 0건, 두 기기 동시 가입 10건 → 회원 1·동의 2, 미완료 계정의 찾기 발송 거절(제한에 셈)·완료 뒤 발송, 번호 변경(성공·새 번호 로그인·옛 번호 실패·10분 초과 REAUTH·그사이 점유된 번호 거절·동시 변경 1건만 성공), 탈퇴(5분 안 성공·모든 세션·갱신 401·01·31·23·25 삭제·03 유지·같은 번호 재가입 새 U·N, 가입 세션·5분 초과 REAUTH, 미완료 SIGNUP_INCOMPLETE), 기기 등록(유지·reset·교체·다른 세션·다른 회원 인계·재전송·충돌·입력 오류·미완료), E1 기기 정리(V 생략 STATE_CHANGED·자기 기기만·인계된 V 보존·미완료 세션), 재사용 감지·A4의 세션 삭제에 따른 기기 연쇄 삭제.
 - `auth.MemberDatabaseIntegrationTest`(V3): `gym_app`의 01·02·03·23·25 직접 접근과 내부 함수(change_phone·remove_device·actor_session·도우미·core.check_terms) 거절(42501), 표 소유·FORCE RLS, 새 소유자 속성·private CREATE 회수, 진입 함수 definer·빈 search_path·EXECUTE 범위, PUBLIC EXECUTE 0, 23 FK 연쇄, 72007, 번호 변경 함수의 비밀번호 재판정, 미완료 계정 찾기의 제한 우선 순서, V2 이월 보완 (a) 로그인·password-check 성공 시 1분 넘게 이른 pending 해제(1분 안은 유지).
 - `auth.CenterFlowIntegrationTest`(V4, HTTP): 검색 → 신청 → X3 → 35 → 승인 → X4 → 09·알림, 같은 R 재전송·다른 입력, 검토값 불일치·조합 오류, 거절 → 카드 표시·새 신청이 카드 종료·카드 삭제, 취소 뒤 늦은 승인·거절 STATE_CHANGED와 비워진 결과 참조, 표시 순서(순열·누락·중복·새 승인 맨 뒤), 다른 회원·다른 센터 관리자·토큰 대상·회수된 권한·세션 삭제의 거절(IDOR), 탈퇴의 08·09·06 정리와 같은 번호 재가입의 restore 승인, O2·O3 입력 검사와 재호출.

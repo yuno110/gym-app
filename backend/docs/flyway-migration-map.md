@@ -483,6 +483,34 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 배포 계정의 SET은 위 9개 역할에서 이관 거래 동안만 허용하고 INHERIT FALSE를 유지한다. private CREATE는 이 중 `gym_deploy`·`gym_actor_check`를 제외한 7개 역할, core CREATE는 `gym_command_exec`에만 일시 부여한다. 이관 끝에 SET과 임시 CREATE를 회수한다.
 
+## V21 센터 업무 처리자 (2026-12-22)
+
+[V21](../src/main/resources/db/migration/V21__app_admin_actor.sql)은 [앱 관리자 정책 전환](../../docs/backend/05-database-functions.md#app-admin)의 첫 내부 구현이다. V1~20은 유지한다. 기존 처리자의 A와 결과·계정 버전은 바꾸지 않는다.
+
+| 기존 구현 | V21 변경 |
+|---|---|
+| V17·19의 37~39 | 기존 39의 발급·초기화와 코치 변경을 당시 역할로 분류하고 새 성공에는 종류를 명시한다. 재부여 후 현재 37을 과거 행에 적용하지 않는다 |
+| V4·5의 06·10·14·16~19 | 기존 직원 복합 FK와 함께 [앱 관리자 복합 FK 7곳](../../docs/backend/04-table-specification.md#app-admin)을 둔다. 이력은 업무에서 대상 ID를 정한 뒤 추가하며 같은 거래의 커밋 때 참조를 검사한다 |
+| V3·4·12·19·20의 25·26과 실행 통로 | 별도 내부 접수와 기존 실행 통로에서 U·S·37·C·동작을 대조한다. R → U·S → 필요 시 N → C 잠금과 재검사, 기존 키의 자격 구분, 거절 신청 삭제 때 참조 정리를 유지한다 |
+| V4·5·10·20의 업무·X4 | 승인 이력과 발급 원장, 홀딩 종료·대리 사건에서 같은 처리자를 확인한다. 39와 별도로 새 센터 업무 성공만 기록한다. 기존 이력에 없던 사유나 전후 값은 추가하지 않는다 |
+
+### V21 앱 관리자 처리자와 센터 업무 이력
+
+HTTP 77개와 일반 X8은 V20 범위다. 내부 명령은 승인·거절, 수업 종류·회차 생성, 수강권 발급, 홀딩 취소, 대리 예약·대기 취소(36·37·40·41·45·49·50·52)만 허용한다. 별도 소속이나 04를 만들지 않는다. 사유·전후 값이 필요한 변경, 출석 실행, 이력 조회 확장과 외부 API 연결은 후속이다.
+
+| 역할 | V21 권한·정책·함수 |
+|---|---|
+| `gym_app`·`gym_result_read` | 로그인·풀·진입점·X8·표 권한 변경 없음. `gym_app`은 새 함수·이력을 직접 실행하거나 읽고 쓸 수 없다 |
+| `gym_deploy` | `private.center_actions` 소유. ENABLE·FORCE RLS, PUBLIC 권한 없음. `center_action_add`는 같은 거래 26의 Q·C·종류·U·당시 A 또는 자격 ID·동작·시각과 요청 U·S가 일치해야 한다. 읽기·수정·삭제 정책 없음 |
+| `gym_auth` | STABLE DEFINER `app_business_actor(t,C,op)` EXECUTE는 `gym_command_accept`·`gym_command_exec`, VOLATILE DEFINER `lock_app_business_actor(t)`는 `gym_command_exec`만 받는다. 39에 INSERT(actor_kind) 추가. 기존 SELECT 유지. `staff_command`의 명시적 종류를 `staff_event_add`가 발급자·대상 역할·C·버전·`staff_result_scope`와 대조한다 |
+| `gym_command_accept` | DEFINER `accept_app_command(t,op,R,C,args)` 소유. EXECUTE는 `gym_command_entry`만 받는다. 기존 26 INSERT 열을 쓴다. `app_business_accept`는 일반 S·실제 U·현재 37 자격·C·허용 동작을 다시 검사한다 |
+| `gym_command_entry` | DEFINER `call_app_command` 소유. 다른 역할에 EXECUTE를 부여하지 않는다. 표 권한 없이 Q만 인계한다 |
+| `gym_command_exec` | 기존 DEFINER `run_command`, INVOKER `core.recheck_actor`와 업무 함수 교체. 새 INVOKER `core.app_action`은 소유자 전용이다. 26의 `app_business_context`는 앱 관리자 행을 같은 거래·요청 U·S로 제한한다. 25의 결과 키·신청 참조 정리 정책 유지 |
+| `gym_command_exec` 열·행 | `app_action_id`는 06·16 UPDATE, 10·14·18·19 INSERT 추가. 14·17은 기존 표 SELECT 유지. 17 출석 UPDATE 없음. 01은 신청자 조회·잠금, 06은 결정·재신청, 10·12~19는 각 업무의 기존 C 범위와 신규 처리자 조건을 적용한다. 18의 회원·시스템 정책을 분리한다. `center_actions`에는 INSERT(id,center_id,actor_kind,actor_account_id,actor_id,operation,target_id,occurred_at)만 부여한다 |
+| `gym_link_read` | 06·10의 SELECT(app_action_id) 추가. X4가 같은 C·신청과 두 처리자 열을 함께 대조한다. 기존 직원 접근 조건과 응답 M 유지 |
+
+새 역할은 없다. 배포 계정은 `gym_deploy`·`gym_auth`·`gym_link_read`·`gym_command_accept`·`gym_command_entry`·`gym_command_exec`에 INHERIT FALSE를 유지한다. 이관 거래 안에서만 이 여섯 역할의 SET, 소유자 `gym_deploy`를 제외한 다섯 역할의 private CREATE, `gym_command_exec`의 core CREATE를 허용하고 회수한다. 함수의 search_path는 비우고 PUBLIC EXECUTE는 허용하지 않는다.
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

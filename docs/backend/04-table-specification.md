@@ -25,7 +25,7 @@
 | 기본 PK | 별도 PK가 없으면 `id uuid NOT NULL DEFAULT gen_random_uuid()`. 행의 불변 식별자다. 별도 PK에는 id를 추가하지 않는다. |
 | 공통 시각 | 37~39를 제외한 모든 표에 `created_at timestamptz NOT NULL DEFAULT clock_timestamp()`(저장 시각). **변경형**은 `updated_at timestamptz NOT NULL`도 두고 쓰기 함수가 최초 created_at과 같게, 변경마다 실제 DB 시각으로 기록한다. **추가형**은 수정하지 않는다. |
 | 열 표 | `?`만 NULL 허용, 최초 값은 별도 입력이 없으면 NULL이다. 나머지는 NOT NULL이다. `기본` 표시 외에는 DB 기본값 없이 표에 적은 주체가 값을 준다. 한 줄에 나열한 열에는 같은 타입을 각각 적용한다. 모든 FK 열은 uuid다. 입력 주체가 열 표에 생략된 경우 해당 절의 생성·변경 주체를 따른다. |
-| C · M · A | 각각 실제 열 `center_id`, `center_member_id`, `admin_id`의 약칭이다. C가 있으면 항상 `center_id → centers(id)`를 둔다. 단 26의 대상은 사본이다. V20에서 센터 관리자를 가리키는 A·issued_by·checked_by는 `(C, 해당 열) → center_admins(center_id,id)`다. |
+| C · M · A | 각각 실제 열 `center_id`, `center_member_id`, `admin_id`의 약칭이다. C가 있으면 항상 `center_id → centers(id)`를 둔다. 단 26의 대상은 사본이다. 센터 직원을 가리키는 A·issued_by·checked_by는 `(C, 해당 열) → center_admins(center_id,id)`다. |
 | U · F | U는 UNIQUE, 조건이 있으면 부분 고유 인덱스다. F는 FK다. `F(C,x) → 표`는 부모 `(center_id,id)`, `F(x) → 표`는 부모 `(id)`다. 긴 키는 부모 열도 명시한다. FK는 별도 표시 외 ON DELETE RESTRICT, 참조 키 변경 전파 없음이다. |
 | CHECK | 코드 목록은 허용값 전체다. 한 쌍·한 묶음은 전부 NULL 또는 전부 존재를 검사한다. 필수 분기는 IS NOT NULL까지 명시하고 조건 전체가 TRUE일 때만 통과시킨다. 선택 복합 FK는 MATCH SIMPLE로 끝의 선택 ID가 없을 때만 참조가 생략되게 하고 나머지 열은 필수로 둔다. |
 | 예 | 인공 데이터의 일부 열만 표시한다. U1(계정), N1(회원), C1(센터), A1(관리자), M1(센터 회원) 등은 UUID 별칭이다. 날짜와 시각은 별도 언급이 없으면 2026년 12월 한국 시각이다. 각 예는 독립적인 시점이다. |
@@ -34,7 +34,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 **시간** · 날짜는 Asia/Seoul, 수업일은 `(starts_at AT TIME ZONE 'Asia/Seoul')::date`다. 일·월 검색은 한국 자정부터 다음 경계 미만, 기간·홀딩은 양 끝 날짜 포함이다. 아래 t는 효과를 낸 호출의 판정 시각(Spring이 주입한 `Clock` 시각, 사용자 결정 2026-12-20)이고, ‘기록 시각’은 실제 저장 시각이다. 업무 판정과 이력 순서에 created_at만 쓰지 않는다. 시각을 줄여 적은 예도 실제 열에는 시간대가 있는 값을 쓴다.
 
-**권한과 수명** · 각 절의 회원은 유효한 본인 세션과 가입 완료, ‘등록’은 해당 센터 active까지 요구한다. 센터 관리자는 해당 센터의 유효 권한이 필요하다. V20에서 앱 관리자에게는 37의 유효 자격으로 [고유 업무](07-api-specification.md#staff-accounts)만 연다. 각 표와 관계 검산의 04 참조는 [새 처리자 설계](#app-admin) 적용 전 기준이다. 명시하지 않은 접근은 거절한다. 시스템은 적힌 함수·작업 범위에서만 읽고 쓴다. 인증되지 않은 변경은 받지 않으며 회원 id와 관리자 권한은 세션에서 구한다. 관리자가 지정할 수 있는 것은 대리 처리 대상이다. ‘센터 보존’은 연결 해제·탈퇴에도 유지하며 별도 파기 정책 확정 전 일반 삭제를 제공하지 않는다는 뜻이다. 회원·관리자의 변경은 모두 함수 경유다.
+**권한과 수명** · 각 절의 회원은 유효한 본인 세션과 가입 완료, ‘등록’은 해당 센터 active까지 요구한다. 센터 관리자는 해당 센터의 유효 권한이 필요하다. V21까지 HTTP에서 앱 관리자에게는 37의 유효 자격으로 [고유 업무](07-api-specification.md#staff-accounts)만 연다. 각 표와 관계 검산의 04 참조는 센터 직원용이다. 앱 관리자 업무는 [V21의 처리 사건](#app-admin)을 참조한다. 명시하지 않은 접근은 거절한다. 시스템은 적힌 함수·작업 범위에서만 읽고 쓴다. 인증되지 않은 변경은 받지 않으며 회원 id와 관리자 권한은 세션에서 구한다. 관리자가 지정할 수 있는 것은 대리 처리 대상이다. ‘센터 보존’은 연결 해제·탈퇴에도 유지하며 별도 파기 정책 확정 전 일반 삭제를 제공하지 않는다는 뜻이다. 회원·관리자의 변경은 모두 함수 경유다.
 
 <a id="auth"></a>
 
@@ -166,10 +166,10 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `member_id` | `uuid?` | 본인 회원, 탈퇴 시 해제 |
 | `status` | `text` | 기본 pending, 관리자 처리로 approved / rejected |
 | `resolved_at` | `timestamptz?` | 처리 함수가 기록한 결정 시각 |
-| `admin_id` | `uuid?` | 결정한 관리자 |
+| `admin_id`, `app_action_id` | `uuid?` | 결정한 직원 A 또는 [앱 관리자 사건](#app-admin) |
 | `rejection_card_ended_at` | `timestamptz?` | 재신청 성립 시 서버가 기록한 표시 종료 |
 
-- **DB** · U(C,id), F(member_id) → members ON DELETE SET NULL. pending은 회원 필수·결정 시각과 A 없음, 나머지는 시각과 A 모두 필수. 표시 종료는 rejected에서만 가능하고 결정 이후(같은 시각 포함)다. U(C,member_id) WHERE status=pending, 별도 U(C,member_id) WHERE status=rejected AND rejection_card_ended_at IS NULL AND member_id IS NOT NULL.
+- **DB** · U(C,id), F(member_id) → members ON DELETE SET NULL. pending은 회원 필수·결정 시각과 처리자 없음, 나머지는 시각과 처리자 한 명 필수. 표시 종료는 rejected에서만 가능하고 결정 이후(같은 시각 포함)다. U(C,member_id) WHERE status=pending, 별도 U(C,member_id) WHERE status=rejected AND rejection_card_ended_at IS NULL AND member_id IS NOT NULL.
 - **조회** · (C,status,created_at)로 관리자 대기열, (member_id,C)로 본인 카드와 탈퇴 대상 조회.
 - **처리** · request_join은 등록 중이면 거절한다. 기존 표시 거절을 종료하고 새 행과 07을 함께 쓴다. 실패하면 전부 복원한다. approve_join·reject_join은 pending 조건으로 한 번만 처리한다. 관리자는 대기 동안만 신청자 프로필을 본다. 회원은 cancel_join으로 본인의 pending 신청만, delete_rejected_join으로 본인의 표시 중인 거절 신청(`status = rejected AND rejection_card_ended_at IS NULL`)만 즉시 삭제한다. 탈퇴도 대기 건을 먼저 삭제한다. 승인 및 종료된 거절은 보존하며 후속 신청 삭제로 과거 카드를 되살리지 않는다.
 - **예** · J1, C1, N1, approved, 03일 10시, A1, NULL.
@@ -244,7 +244,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `center_id`, `request_id` | `uuid` | 승인 센터와 신청 |
-| `center_member_id`, `admin_id` | `uuid` | 연결 대상과 승인자 |
+| `center_member_id`, `admin_id`, `app_action_id` | `uuid`, `uuid?`, `uuid?` | 연결 대상과 06의 승인자 한 명 |
 | `mode` | `text` | 승인 함수의 new / reconnect / restore |
 | `previous_snapshot_id` | `uuid?` | 직전 사본 |
 | `linked_at` | `timestamptz` | 서버 승인 시각 |
@@ -324,7 +324,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `center_id`, `center_member_id` | `uuid` | 발급 센터와 소유자 |
-| `issued_by` | `uuid` | 발급 관리자 |
+| `issued_by`, `app_action_id` | `uuid?` | 발급 직원 A 또는 [앱 관리자 사건](#app-admin) 중 하나 필수 |
 | `name`, `kind` | `text` | 관리자 입력 명칭과 count / unlimited |
 | `starts_on`, `ends_on` | `date` | 관리자 지정 유효기간 |
 | `revoked_at` | `timestamptz?` | 회수 처리 시각 |
@@ -369,10 +369,10 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `starts_on`, `requested_end` | `date` | 회원 신청 시작·종료 |
 | `effective_end` | `date` | 신청 종료로 초기화, 조기 종료 시 변경 |
 | `cancelled_at`, `ended_early_at` | `timestamptz?` | 취소 또는 조기 종료 처리 시각 |
-| `ended_by` | `text?` | 종료 처리자 member / admin / system |
-| `admin_id` | `uuid?` | 관리자 처리 시 해당 권한 |
+| `ended_by` | `text?` | 종료 처리자 member / admin / app_admin / system |
+| `admin_id`, `app_action_id` | `uuid?` | 종료 직원 A 또는 앱 관리자 사건 |
 
-- **DB** · F(C,pass_id) → passes, U(C,pass_id,id). starts_on ≤ effective_end ≤ requested_end. 두 처리 시각은 최대 하나, 하나가 있을 때만 ended_by 필수다. admin이면 A 필수, 그 외에는 A가 NULL이다. 조기 종료 외에는 effective_end=requested_end다.
+- **DB** · F(C,pass_id) → passes, U(C,pass_id,id). starts_on ≤ effective_end ≤ requested_end. 두 처리 시각은 최대 하나, 하나가 있을 때만 ended_by 필수다. admin만 A, app_admin만 [앱 관리자 사건](#app-admin)이 필수다. 나머지 참조는 NULL이다. 조기 종료 외에는 effective_end=requested_end다.
 - **조회** · (pass_id,effective_end) WHERE cancelled_at IS NULL로 수업일 포함 여부와 예정·진행 홀딩을 조회한다. 조기 종료 당일도 starts_on부터 effective_end까지의 이용 제한에 포함한다. 취소 포함 이력은 19와 대조한다.
 - **처리** · 등록 회원은 본인의 홀딩 내역을 본다. create_hold·cancel_hold·end_hold는 센터 잠금 후 변경 직전에 등록 상태·소유권·미회수(`revoked_at IS NULL`)를 다시 확인한다. 관리자는 소속 조회와 admin_cancel_hold를 사용한다. 시스템은 14·19와 함께 아래 한도·기간 계산을 적용한다. 취소도 지우지 않고 과거 대리 예약에는 취소되지 않은 당시 구간을 적용한다. 센터 보존한다.
 - **예** · H1, C1, P1, 10~14일 신청, 12일 실제 종료, 12일 11시 조기 종료, member.
@@ -397,7 +397,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `close_reason` | `text?` | 처리 함수의 종료 원인 |
 | `attendance` | `text?` | 관리자 판정 present / absent |
 | `checked_at` | `timestamptz?` | 출석 확인 시각 |
-| `checked_by` | `uuid?` | 확인 관리자 |
+| `checked_by`, `app_action_id` | `uuid?` | 출석 확인 직원 A 또는 앱 관리자 사건 |
 
 - **DB** · F(C,class_id) → classes, F(C,M,pass_id) → passes(C,M,id)로 M까지 확인한다. U(C,M,id), U(C,pass_id,id)는 18·19용이다. U(M,class_id) WHERE status IN (waiting,confirmed), U(class_id,wait_no) WHERE wait_no IS NOT NULL. 아래 상태표를 강제한다. reminder_created_at이 있으면 confirmed_at이 있고 상태는 confirmed 또는 cancelled여야 한다.
 - **조회** · (class_id,status,wait_no)로 인원·후보, (M,status,class_id)로 내 일정·충돌, (pass_id,status,class_id)로 홀딩·회수를 찾는다. 순번 U는 종료된 행까지 번호 재사용을 막는다.
@@ -405,7 +405,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 - **시작 전 알림** · 센터 잠금 아래 유효 확정과 수신 조건을 재검사하고 21 신규 생성·적격 기기의 24 추가와 같은 거래에서만 reminder_created_at을 NULL에서 한 번 채운다. 취소·출석 정정·21 및 24 삭제 후에도 예약과 함께 보존한다. 재예약은 새 id에 NULL로 시작한다. 표식만 기록할 때는 상태·출석·수강권 변동이 없어 18·19를 추가하지 않는다.
 - **예** · B1, C1, M1, L1, P1, confirmed, 2번, 15일 09시 대기, 16일 10시 automatic.
 
-대기 쌍(wait_no·waited_at), 확정 쌍(confirmed_at·confirmed_via), 종료 쌍(closed_at·close_reason), 출석 묶음(attendance·checked_at·checked_by)은 각각 모두 존재하거나 모두 비어야 한다. 순번은 양수다. automatic은 대기 필수, member 확정은 대기 없음, admin은 둘 다 가능하다.
+대기 쌍(wait_no·waited_at), 확정 쌍(confirmed_at·confirmed_via), 종료 쌍(closed_at·close_reason), 출석 묶음(attendance·checked_at·처리자 한 명)은 각각 모두 존재하거나 모두 비어야 한다. 순번은 양수다. automatic은 대기 필수, member 확정은 대기 없음, admin은 둘 다 가능하다.
 
 | 상태 | 대기 | 확정 | 종료 | 출석 |
 |---|---|---|---|---|
@@ -432,17 +432,17 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `old_pass_id` | `uuid?` | 이전 수강권 |
 | `new_pass_id` | `uuid?` | 변경 후 수강권 |
 | `old_attendance`, `new_attendance` | `text?` | 변경 전·후 출석 |
-| `actor_kind` | `text` | 검증한 member / admin / system |
-| `admin_id` | `uuid?` | 처리 관리자 |
+| `actor_kind` | `text` | 검증한 member / admin / app_admin / system |
+| `admin_id`, `app_action_id` | `uuid?` | 처리 직원 A 또는 앱 관리자 사건 |
 | `reason_code`, `note` | `text?` | 종료 코드·관리자 설명 |
 
-- **DB** · F(C,M,booking_id) → bookings(C,M,id), F(C,M,old_pass_id) → passes(C,M,id), F(C,M,new_pass_id) → passes(C,M,id). U(booking_id,event_no), 순번 양수. admin과 A 존재는 동치다. 상태·출석 코드는 17과 같다. 아래 전이별 필수값을 검사한다.
+- **DB** · F(C,M,booking_id) → bookings(C,M,id), F(C,M,old_pass_id) → passes(C,M,id), F(C,M,new_pass_id) → passes(C,M,id). U(booking_id,event_no), 순번 양수. admin만 A, app_admin만 [앱 관리자 사건](#app-admin)이 필수다. 나머지 참조는 NULL이다. 상태·출석 코드는 17과 같다. 아래 전이별 필수값을 검사한다.
 - **조회** · U로 시도별 최초부터 최종 사건을 재생한다.
 - **처리** · 17의 생성·상태 전이·출석 처리 함수가 빠짐없이 추가한다. 실제 이전 상태·수강권·출석과 대조한다. 관리자만 소속 처리 이력을 확인하고 등록 회원은 본인 일정·출석 결과만 본다. 시작 후 confirmed에만 출석과 정정을 허용한다. 지난 수업 관리자 취소는 설명 필수다. 취소 후 출석 집계에서 제외해도 사건은 센터 보존한다.
 - **예** · C1, M1, B1, 2, promote, waiting → confirmed, P1 → P1, system.
 
 - create는 from_status·old_pass_id 없이 waiting 또는 confirmed로 시작한다. 이후 두 열은 필수다. new_pass_id는 생성·승격에 필수, 그 밖에는 NULL로 두고 이전 권을 유지한다. 변경은 관리자 승격만 가능하다.
-- promote는 waiting → confirmed, cancel은 waiting 또는 confirmed → cancelled, expire는 waiting → expired다. cancel·expire에만 17의 종료 코드가 필수다. attendance는 confirmed → confirmed이며 admin·새 출석이 필수다. 출석 사건 외에는 두 출석 열을 비운다.
+- promote는 waiting → confirmed, cancel은 waiting 또는 confirmed → cancelled, expire는 waiting → expired다. cancel·expire에만 17의 종료 코드가 필수다. attendance는 confirmed → confirmed이며 관리자 한 명과 새 출석이 필수다. 출석 사건 외에는 두 출석 열을 비운다.
 
 <a id="s19"></a>
 
@@ -460,12 +460,12 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `cancels_delta` | `integer` | 취소 잔여 증감 |
 | `hold_days_delta`, `holds_delta` | `integer` | 홀딩 잔여 일수·횟수 증감 |
 | `old_end`, `new_end` | `date?` | 변경 전·후 종료일 |
-| `actor_kind` | `text` | 검증한 member / admin / system |
-| `admin_id` | `uuid?` | 처리 관리자 |
+| `actor_kind` | `text` | 검증한 member / admin / app_admin / system |
+| `admin_id`, `app_action_id` | `uuid?` | 처리 직원 A 또는 앱 관리자 사건 |
 | `reason_code` | `text` | 시스템이 정한 원인 코드 |
 | `note` | `text?` | 관리자 설명 |
 
-- **DB** · F(C,pass_id) → passes, F(C,pass_id,booking_id) → bookings(C,pass_id,id), F(C,pass_id,hold_id) → pass_holds(C,pass_id,id). U(pass_id,entry_no), 순번 양수. U(booking_id,kind) WHERE kind IN (debit,refund,cancel_use), U(pass_id) WHERE kind=issue. admin이면 A 필수, 그 외에는 A가 NULL이다. 아래 원인과 증감 형식을 검사한다.
+- **DB** · F(C,pass_id) → passes, F(C,pass_id,booking_id) → bookings(C,pass_id,id), F(C,pass_id,hold_id) → pass_holds(C,pass_id,id). U(pass_id,entry_no), 순번 양수. U(booking_id,kind) WHERE kind IN (debit,refund,cancel_use), U(pass_id) WHERE kind=issue. admin만 A, app_admin만 [앱 관리자 사건](#app-admin)이 필수다. 나머지 참조는 NULL이다. 아래 원인과 증감 형식을 검사한다.
 - **조회** · 순번 U 역순으로 get_pass_history를 읽는다. 같은 거래의 동시각 변동도 정렬되므로 별도 created_at 후보를 생략한다.
 - **처리** · 14·16·17 변경 함수가 실제 전후 차를 계산하고 원장과 함께 확정한다. 복구 전 같은 권·예약의 차감 존재를 확인한다. 정정은 원본을 수정하지 않고 조정으로 추가한다. 관리자는 센터 내역, 등록 회원은 본인 사용·복구·센터 조정만 필요한 열로 본다. 센터 보존한다.
 - **예** · C1, P1, B1, 2, debit, 증감 (0,-1,0,0,0), system, promote.
@@ -649,8 +649,8 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 |---|---|---|
 | `received_at` | `timestamptz` | 판정 시각 t(Spring 주입 `Clock` 시각, 사용자 결정 2026-12-20) |
 | `center_id` | `uuid?` | 검증 대상 센터 사본, 전체 탈퇴만 NULL |
-| `actor_kind` | `text` | 검증한 member / admin / system |
-| `actor_id` | `uuid?` | 회원 또는 관리자 권한 사본 |
+| `actor_kind` | `text` | 검증한 member / admin / app_admin / system |
+| `actor_id` | `uuid?` | 회원 N, 센터 직원 A 또는 당시 37의 qualification_id 사본 |
 | `auth_user_id`, `session_id` | `uuid?` | 검증한 계정·세션 사본 |
 | `reauthenticated_at` | `timestamptz?` | 탈퇴용 검증된 최근 비밀번호 확인 시각 |
 | `operation` | `text` | 진입점이 정한 변경·예약 작업명 |
@@ -853,13 +853,13 @@ V20은 이 표의 구조와 저장값을 유지한다. [업무별 권한](07-api
 
 ### 39. private.staff_events · 센터 계정 변경 이력
 
-V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)의 성공만 같은 거래에서 한 행씩 기록한다. **추가형**이며 25의 30일 정리와 독립이다. `gym_deploy`가 소유하고 ENABLE·FORCE RLS를 적용한다. 모든 열은 필수다.
+V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)의 성공만 같은 거래에서 한 행씩 기록한다. **추가형**이며 25의 30일 정리와 독립이다. `gym_deploy`가 소유하고 ENABLE·FORCE RLS를 적용한다. `staff_id` 외에는 모두 필수다.
 
 | 열 | PostgreSQL | 의미와 제약 |
 |---|---|---|
 | id | bigint | 자동 증가 PK |
 | occurred_at, center_id | timestamptz, uuid | 판정 시각 t와 05 센터 FK |
-| actor_account_id, actor_id | uuid, uuid | 처리자 31 FK 및 당시 37 자격 ID 또는 04 A 사본 |
+| `actor_kind`, `actor_account_id`, `actor_id`, `staff_id` | `text`, `uuid`, `uuid`, `uuid?` | 처리자 종류·31 FK·당시 37 자격 ID 또는 04 A 사본. 직원만 A를 생성 열 `staff_id`로도 참조한다 |
 | operation | text | 최고 관리자 발급·초기화와 코치 발급·권한 교체·초기화·비활성화·재활성화 |
 | target_id, version | uuid, integer | 대상 38 FK와 변경 직후 양의 버전. 두 열 조합 고유 |
 
@@ -867,7 +867,7 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 
 <a id="app-admin"></a>
 
-### V21 이후 설계 · 센터 업무 처리자와 이력
+### V21 센터 업무 처리자와 이력
 
 **목표와 현행 제약** · 앱 관리자 처리에는 31의 실제 계정 U, 당시 유효한 37의 `qualification_id`, 대상 센터 C와 처리자 종류 `app_admin`이 필요하다. 선택을 소속으로 저장하거나 가짜 04·38을 만들지 않는다. 기존 최고 관리자의 A를 빌려 쓰거나 A 자리에 자격 ID를 넣어도 안 된다. [V4](../../backend/src/main/resources/db/migration/V4__centers_join_requests.sql)·[V5](../../backend/src/main/resources/db/migration/V5__classes_passes_bookings.sql)의 다음 일곱 곳은 모두 `(center_id, 처리자 열) → app.center_admins(center_id, id)` 복합 FK다.
 
@@ -881,12 +881,12 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 | 18 `booking_events.admin_id` | 대리·출석 등 관리자 사건의 처리자와 상태 전이를 대조하고 회원·자동 승격 사건을 구별한다 |
 | 19 `pass_ledger.admin_id` | 관리자 원장의 처리자와 동작별 증감·사유 조건을 지킨다. 회원·시스템 원장과 섞지 않는다 |
 
-**이관 제안** · 기존 A 열과 복합 FK는 센터 직원용으로 유지한다. 앱 관리자 업무가 성공할 때 C·U·당시 자격 ID를 담은 변경 불가 기록을 만들고, 해당 업무 행에 `(C, 기록 ID)` 복합 FK를 추가한다. 이 기록은 실제 처리 시점에만 생성하며 권한 근거로 사용하지 않는다. 재부여 때 바뀌는 37의 현재 자격 ID에 과거 이력을 직접 FK로 묶지 않는다. 처리자가 필요한 상태에서는 기존 A와 새 참조 중 정확히 하나, 그 밖에는 둘 다 비어야 한다. 10·14의 기존 NOT NULL을 바꿀 때도 이 제약을 함께 건다. 06·10의 동일 승인과 14·19의 동일 발급은 같은 처리 기록을 참조한다. 16의 `ended_by`, 17 출석 묶음, 18·19의 `actor_kind`와 동작별 CHECK·색인·조회 조인도 함께 검토한다. 이후 20 공지 등 새 업무도 처음부터 두 종류의 처리자를 구분한다.
+**[V21 이관](../../backend/src/main/resources/db/migration/V21__app_admin_actor.sql)** · 직원은 기존 A와 복합 FK를 쓴다. 앱 관리자는 위 일곱 표에서 `app_action_id`를 쓰며, 처리자가 필요한 상태에서만 둘 중 정확히 하나를 요구한다. 새 복합 FK는 `(center_id, app_action_id, app_operation, 대상 ID)`로 `private.center_actions`의 앱 관리자 사건만 참조한다. 동작과 대상은 행의 상태·사건·원인에서 정한다. 업무 후 대상 ID가 정해지므로 같은 거래의 커밋 때 검사한다. 06의 승인과 10의 연결, 14와 19의 발급은 직원·앱 관리자 양쪽 모두 같은 처리자를 강제한다. 16의 종료와 18의 대리 사건도 관련 19가 같은 앱 관리자 사건을 참조한다. 17의 앱 관리자 출석은 18의 같은 B·사건·출석 값이 필요하다. 53 실행은 후속이다.
 
-- **25·26** · 25는 V19부터 `app_admin`을 허용하나 기존 고유 업무만 쓴다. 센터 업무의 26은 현재 member/admin/system만 허용한다. [실행과 X8](05-database-functions.md#app-admin)에 맞춰 26의 종류·필수값·정책을 바꾸고 25 키에는 자격 ID를 쓴다. 거절 신청 삭제로 06이 없어질 때도 기존 참조 정리·프로필 차단을 유지한다.
-- **39** · V19의 `staff_event_add`는 동작이 최고 관리자 발급·초기화이면 앱 관리자, 코치 변경이면 센터 최고 관리자로 추론한다. 코치 관리를 양쪽에 열기 전에 처리자 종류를 명시하고 `actor_account_id`·당시 `actor_id`와 함께 검사한다. 기존 7종은 당시 동작 기준으로만 분류하고 재부여 후의 현재 자격을 소급 적용하지 않는다. 대상·버전 고유성, 비활성·회수 후 이력, 코치의 열 제한을 유지한다.
+- **25·26** · 26의 `app_admin`은 계정 U·일반 S·C·미회수 자격 ID·동작·R이 필수다. 25는 자격 ID를 키에, 원 C를 정규화 입력 해시에 넣는다. [내부 명령](05-database-functions.md#app-admin)도 거절 신청 삭제 시 25의 참조만 비우고 프로필을 닫는다. 새 이력의 대상 ID로 삭제된 신청을 복원하지 않는다. 공개 X8은 기존 범위를 유지한다.
+- **39** · 기존 7종은 최고 관리자 발급·초기화이면 `app_admin`, 코치 변경이면 `admin`으로 한 번만 분류한다. 새 행은 `staff_command`가 판정한 `actor_kind`를 `actor_account_id`·당시 `actor_id`와 함께 쓴다. 직원은 `staff_id`로 같은 C의 A를 참조한다. 대상·버전 고유성, 비활성·회수 후 이력, 코치의 열 제한을 유지한다.
 - **센터 상태(N-17)** · V20의 05에는 정지 상태가 없다. [정지·복구](../foundation/02-requirements.md#suspended-center)를 센터별로 구분하고 08 연결과 13 수업·17 예약을 정지 때문에 종료하지 않는다. 정지 중에도 본인 예약·대기 취소와 기존 마감 정리는 유지한다. 빈자리 발생 시 남은 대기의 `wait_no`를 유지하고 승격 사건·차감 원장·승격 알림은 만들지 않는다. [복구 거래](05-database-functions.md#app-admin)에서 취소 마감 전인 수업의 유효 대기만 기존 순서로 재검사한다.
-- **변경 이력(N-16·18)** · [D-15의 성공 이력](admin-web-request-answers.md#app-admin)을 확장해 실제 처리자(계정·당시 자격 또는 A)·시각·무엇을 했는지(센터·업무·대상)를 기록한다. 앱 관리자는 [지정한 변경](../foundation/02-requirements.md#admin-changes)에만 사유와 필요한 전후 값을 필수로 남긴다. 등록 거절 사유와 인증 정보는 제외한다. 센터 이력에는 앱 관리자 아이디를 빼고 역할만 주며 사유는 해당 최고 관리자만 읽는다. 수업 개설 등 처리자 열이 없는 업무도 포함하고 25와 독립된 추가형 이력에 39의 같은 사건을 중복 표시하지 않는다.
+- **변경 이력(N-16·18)** · V21의 `private.center_actions`는 39와 겹치지 않는 센터 업무 성공마다 Q를 기본 키로 C·처리 시각·동작·대상·처리자 종류·U·당시 A 또는 자격 ID를 추가한다. 센터별 시각·ID 내림차순으로 색인한다. 직원은 `staff_id`로 04를 참조하고 앱 관리자의 당시 자격은 재부여로 바뀌는 37과 독립 보존한다. 이력 자체로 접근권을 주지 않는다. V20 이전 업무를 소급 생성하지 않는다. [지정한 변경](../foundation/02-requirements.md#admin-changes)의 앱 관리자 사유·전후 값과 [이력 열람 제한](06-security.md#app-admin)은 후속이다. 등록 거절 사유와 인증 정보는 수집하지 않는다. [D-15](admin-web-request-answers.md#app-admin)의 성공 이력과 별도로 25는 기존 수명을 따른다.
 - **로그인·활동 기록(N-20)** · V20의 [35](#s35)는 비밀번호 실패 횟수를 제한하는 데 쓴다. 관리자 로그인 성공 시 해당 `pending` 행만 삭제하고 같은 아이디의 미해제 `failed` 행에는 `cleared_at`을 기록한다. 관리자 로그인 행은 해제 여부와 무관하게 `failed_at`부터 7일 이상 지나면 [매시 10분 정리 작업](../../backend/docs/scheduled-jobs.md)에서 삭제한다. 출시 전 목표는 앱 관리자의 로그인 성공·실패와 활동 기록을 1년 보관하고 [앱 관리자 화면에서 조회](06-security.md#app-admin)하는 것이다. 35의 실패 제한 기록과 39의 직원 계정 변경 성공 이력만으로는 이 요건을 충족할 수 없다. 법정 보관 기간은 출시 전 확인한다. 인증 앱 등록 정보와 기록의 저장 구조, 센터 업무 원장의 별도 파기 기준은 후속 설계다.
 
 <a id="relations"></a>

@@ -155,7 +155,7 @@ erDiagram
 
 - 별도 표기가 없으면 기본 키(PK)는 `id uuid`예요. `*_id`는 참조하는 행의 ID이고, 외래 키(FK)로 관계를 검사해요. 계정 삭제 후에도 남기는 기록용 식별자는 별도로 표시해요.
 - 표의 `?`는 빈 값(`NULL`)을 허용한다는 뜻이에요. 일수와 횟수는 정수, 번호와 이름은 문자열, `is_*`와 `enabled` 계열은 참·거짓, 상태와 종류는 허용값을 제한한 문자열이에요. 생성 시각 `created_at`은 공통이고, 변경 가능한 행에는 `updated_at`을 둬요.
-- 별도 스키마 표기가 없는 업무 테이블은 `app`에 둬요. V20에서 `admin_id`, `issued_by`, `checked_by`는 해당 센터의 `center_admins.id`를 가리켜요. 앱 관리자를 처리자로 남기는 [후속 설계](04-table-specification.md#app-admin)는 이 경로를 확장해요. `session_id`는 세션 표의 세션 ID 사본으로만 보관하고 세션 삭제를 막는 FK를 만들지 않아요.
+- 별도 스키마 표기가 없는 업무 테이블은 `app`에 둬요. V20에서 `admin_id`, `issued_by`, `checked_by`는 해당 센터의 `center_admins.id`를 가리켜요. 앱 관리자를 처리자로 남기는 [V21 복합 FK](04-table-specification.md#app-admin)는 이 경로를 확장해요. `session_id`는 세션 표의 세션 ID 사본으로만 보관하고 세션 삭제를 막는 FK를 만들지 않아요.
 - 시각은 `timestamptz`, 생년월일·수강권·홀딩 날짜는 `date`예요. 날짜는 `Asia/Seoul` 기준이에요. 수업 날짜는 `(starts_at AT TIME ZONE 'Asia/Seoul')::date`로 구해요. 수강권과 홀딩은 시작일과 종료일을 모두 포함해요.
 - 센터 소속 행은 `center_id`를 가져요. 같은 센터에 속해야 하는 관계에는 `(center_id, id)` 고유 제약을 부모에 두고 자식에서 두 열을 함께 참조해요. 한 센터의 수업과 다른 센터의 수강권을 같은 예약에 넣을 수 없어요.
 - 회수, 폐강, 취소는 상태로 남겨요. 이력의 부모를 실수로 지우지 않도록 기본 삭제 정책은 `RESTRICT`예요. 계정 전용 정보의 삭제와 보관 기한이 끝난 자료의 파기는 별도로 처리해요.
@@ -180,7 +180,7 @@ erDiagram
 
 **앱 관리자와 센터의 관계** · [새 정책](../foundation/02-requirements.md#app-admin)에서 센터 선택은 업무 대상을 정하는 동작이에요. 앱 관리자의 자격은 37, 계정은 31, 대상 센터는 05로 확인해요. 선택·전환·목록 복귀 때 38의 일반 소속이나 04의 센터 권한 A를 만들거나 회수하지 않아요. 센터마다 최고 관리자 한 명, 센터 계정당 소속 한 곳이라는 제약도 유지해요. 최고 관리자가 발급되지 않은 센터도 전체 목록에 나와요.
 
-처리자가 앱 관리자라면 당시 계정 U와 37의 자격 ID, 실제 대상 C를 함께 남겨요. [센터 이력](../foundation/02-requirements.md#admin-changes)에는 처리자 역할만 표시하고 사유는 그 센터 최고 관리자만 볼 수 있어요. 자격이 바뀌어도 과거 처리자가 바뀌지 않게 해요. 위 그림의 관리자 관계는 V20의 센터 업무 기준이에요. [처리자 제약과 이력](04-table-specification.md#app-admin), [요청 단위 검사](05-database-functions.md#app-admin)를 갖춘 뒤에야 앱 관리자가 센터 업무를 처리할 수 있어요.
+그림은 V20의 센터 직원 기준이에요. [V21](../../backend/src/main/resources/db/migration/V21__app_admin_actor.sql)부터 센터 업무가 성공하면 당시 계정 U와 04의 A 또는 37의 자격 ID, 실제 대상 C를 [변경 이력](04-table-specification.md#app-admin)에 남겨요. 자격을 회수하고 다시 줘도 이전 처리자는 바뀌지 않아요. 앱 관리자에게는 [내부 함수](05-database-functions.md#app-admin)만 준비했고 센터 업무 API는 아직 열지 않았어요. [센터 이력](../foundation/02-requirements.md#admin-changes)에는 앱 관리자 역할만 표시하고, 해당 센터를 선택한 앱 관리자와 그 센터 최고 관리자만 상세에서 사유와 전후 값을 볼 수 있도록 할 예정이에요.
 
 가입 화면은 공개 웹 페이지(약관 공개 사이트 W)에서 약관 버전과 원문을 읽어요. W는 앱 서버 밖 정적 호스팅에 두고 요청 시각에 현행 약관을 골라 알려줘요([호스팅 결정](terms-site-hosting.md)). 가입 완료 시 DB에서 현재 필수 버전과 비교하고, 읽는 동안 문서가 바뀌었다면 새 버전 동의를 받아요. 센터별 정보 제공 동의도 신청 시점의 버전을 확인해요.
 
@@ -287,7 +287,7 @@ erDiagram
 
 ### 4.3 수강권 변동 이력
 
-`pass_ledger`에는 `center_id, pass_id, booking_id?, hold_id?, kind, total_delta, uses_delta, cancels_delta, hold_days_delta, holds_delta, old_end?, new_end?, actor_kind, admin_id?, reason_code, note?, created_at`을 저장해요. 각 증감은 **처리 후 값에서 처리 전 값을 뺀 수**예요. 적용 대상이 없는 증감은 0으로 기록해요.
+`pass_ledger`에는 `center_id, pass_id, booking_id?, hold_id?, kind, total_delta, uses_delta, cancels_delta, hold_days_delta, holds_delta, old_end?, new_end?, actor_kind, admin_id?, app_action_id?, reason_code, note?, created_at`을 저장해요. 각 증감은 **처리 후 값에서 처리 전 값을 뺀 수**예요. 적용 대상이 없는 증감은 0으로 기록해요.
 
 | 처리 | 전체 횟수 | 잔여 횟수 | 취소 가능 횟수 |
 |---|---:|---:|---:|
@@ -338,7 +338,7 @@ erDiagram
                     └── 마감·자격 상실·폐강 등 ──────────────────→ expired
 ```
 
-`booking_events(center_id, booking_id, event_kind, from_status?, to_status, old_pass_id?, new_pass_id?, old_attendance?, new_attendance?, actor_kind, admin_id?, reason_code?, note?, created_at)`에 생성·승격·취소·종료·출석 정정을 기록해요. 회원, 관리자, 자동 작업을 구분해요. 관리자가 대기자를 다른 수강권으로 확정하면 두 수강권 ID를 모두 남겨요.
+`booking_events(center_id, booking_id, event_kind, from_status?, to_status, old_pass_id?, new_pass_id?, old_attendance?, new_attendance?, actor_kind, admin_id?, app_action_id?, reason_code?, note?, created_at)`에 생성·승격·취소·종료·출석 정정을 기록해요. 회원, 관리자, 자동 작업을 구분해요. 관리자가 대기자를 다른 수강권으로 확정하면 두 수강권 ID를 모두 남겨요.
 
 수업이 시작된 뒤에만 예약 상태가 `confirmed`인 회원의 출석을 처리해요. 확인 전·출석·결석은 모두 이미 차감된 예약이에요. 지난 예약을 취소하면 출석 이력은 보존하고 달력과 마이페이지의 유효 출석 집계에서 빼요.
 
@@ -716,7 +716,7 @@ V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#ad
 |---|---|---|
 | 로컬 골격 전 | Spring Boot 버전과 springdoc·Flyway·Testcontainers 호환(결정 D13), DB 함수 호출부의 JdbcClient 병용(D2 메모), Spring 접속 역할과 작업별 권한 배치([06 역할 표](06-security.md#roles)에서 공통 로그인 확정) | 스키마·기본 권한과 서버 연결 |
 | 인증 구현 전 | 세션 표의 최근 인증 시각 판정(재확인은 같은 세션의 시각 기록, 번호 변경 10분은 사용자 결정 2026-12-20. 허용 시간은 결정, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 인증 표 열 이름, 비밀번호 해시 방식, 관리자 계정 표 배치 | 가입 완료·탈퇴·미완료 계정 정리와 관리자 권한 매핑·미완료 정리 제외 |
-| 관리자 계정 관리 구현 전 | [쿠키·무활동·제한 세션](07-api-specification.md#admin-auth)은 확정. V19에서 발급·초기화·직원 관리 결과와 이력을 구현했다. [앱 관리자 센터 업무와 활동 이력](../plan/stages/08-backend.md#app-admin)은 후속 | 순서 6 |
+| 관리자 계정 관리 구현 전 | [쿠키·무활동·제한 세션](07-api-specification.md#admin-auth)은 확정. V19에서 발급·초기화·직원 관리 결과와 이력을 구현했다. [앱 관리자 센터 업무와 활동 이력](../plan/stages/08-backend.md#app-admin)은 V21 처리자 기록부터 적용한다. API 개방과 활동 기록은 후속 | 순서 6 |
 | 첫 예약 구현 전 | 새 환경에서 잠금 대기·문장 시간 초과 값(재검증), 요청 결과 보관 기간(30일 결정 유지) | 경합 처리와 안전하게 재시도할 수 있는 기간 |
 | 알림 구현 전 | 발송 작업자 주기(푸시 제공자 Expo, 만료 알림 시각은 결정) | 예약 작업과 발송 대상 |
 | 클라우드 배포 전 | DB 공급자(D6)·앱 서버 호스팅(D7)·SMS 업체(D8), 공급자의 SET ROLE·백업 복원 방식 | 배포와 운영 |

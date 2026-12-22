@@ -31,7 +31,7 @@
 
 ### 권한과 경계
 
-DB는 HTTP로 직접 노출하지 않는다. Spring 접속 역할은 허용한 api·private 진입점만 실행한다. V20까지의 실제 허용 범위는 [06 역할 표](06-security.md#roles)에 따른다. 인증 절차 외에 로그인 없이 부를 수 있는 것은 is_registered와 app_versions 네 열뿐이다. 단순 invoker 조회에는 열 권한과 [RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 함께 적용한다. 전 표 기본 거절, PUBLIC·Spring 접속 역할과 객체 생성자별 불필요한 기본 실행 권한 회수가 출발점이다. 집계와 쓰기는 api의 얇은 invoker → private의 제한된 진입점 → core 순이다. 예를 들어 api.book_class → private.call_command(조합 역할 소유) → private.run_command → core.book_class이며 한 거래다(동시성 단순화 결정 1·9, 이름은 가칭). 호출 가능한 private 함수도 자체 검증하고 definer는 전용 소유자·빈 search_path·스키마 한정 이름을 쓴다. Spring에는 core 실행과 원본 직접 쓰기를 주지 않는다. 정기 작업용 실행권과 잠금 표 권한은 N12·N13에 따른다.
+DB는 HTTP로 직접 노출하지 않는다. Spring 접속 역할은 허용한 api·private 진입점만 실행한다. V21까지의 실제 허용 범위는 [06 역할 표](06-security.md#roles)에 따른다. 인증 절차 외에 로그인 없이 부를 수 있는 것은 is_registered와 app_versions 네 열뿐이다. 단순 invoker 조회에는 열 권한과 [RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 함께 적용한다. 전 표 기본 거절, PUBLIC·Spring 접속 역할과 객체 생성자별 불필요한 기본 실행 권한 회수가 출발점이다. 집계와 쓰기는 api의 얇은 invoker → private의 제한된 진입점 → core 순이다. 예를 들어 api.book_class → private.call_command(조합 역할 소유) → private.run_command → core.book_class이며 한 거래다(동시성 단순화 결정 1·9, 이름은 가칭). 호출 가능한 private 함수도 자체 검증하고 definer는 전용 소유자·빈 search_path·스키마 한정 이름을 쓴다. Spring에는 core 실행과 원본 직접 쓰기를 주지 않는다. 정기 작업용 실행권과 잠금 표 권한은 N12·N13에 따른다.
 
 1. private.check_actor(검증된 U,S,필요 역할:s,C?,M?) → N?,A?,M?는 32 세션의 id=S와 account_id=U, 31 계정의 존재를 대조한다. 회원은 01.auth_user_id, 등록은 08.member_id·status, 관리자는 04.auth_user_id·center_id·revoked_at IS NULL까지 검사한다. V17의 check_actor 관리자 분기는 admin_head로 최고 관리자를 확인한다. V20의 센터 업무는 [업무별 권한](07-api-specification.md#staff-business)을 판정하는 business_actor를 사용한다. V19의 별도 직원 관리·이력은 staff_actor와 해당 진입점에서 역할·권한을 대조한다. 정보가 없거나 다른 소유자면 존재 여부를 숨긴다. 01이 없어도 31.kind=admin이거나 04 매핑이 있으면 관리자 전용으로 분리한다. 센터 계정에는 유효 A의 허용 업무만 열고 회원 가입·비밀번호 재설정 흐름은 ACCESS_DENIED로 중단한다. 그 외 미완료자는 signup_status와 가입 요건을 갖춘 complete_signup만 추가 허용한다. 이 검사를 보호된 조회·RLS·실행 통로·푸시 모두에 적용하고 확인 실패 시 접근을 닫는다. 전환 전의 세션 미러·관리 표시 미러·27 차단 검사는 없어졌다.
 2. Spring이 접근 토큰의 서명·발급자·대상(audience)·만료를 검증하고 sub=U·sid=S를 거래 한정 설정값으로 넘긴다(결정 D3·D9). private.request_actor()가 그 값을 읽으며 값이 없으면 거절한다. 요청 본문의 역할·시각은 신뢰하지 않는다. 시스템 작업은 별도 진입점과 동작 허용 목록으로 제한한다. 내부 함수는 별도 표시가 없으면 호출 거래의 검증된 문맥 X=(actor_kind:s,N?,A?,U?,S?,C?,R?,t:z)를 첫 인자로 상속한다. 외부에서 X를 조립할 수 없다.
@@ -62,7 +62,7 @@ DB는 HTTP로 직접 노출하지 않는다. Spring 접속 역할은 허용한 a
 ### 한 거래의 처리 순서
 
 1. api 진입 함수가 private.call_command(operation:s,R,C,arguments:jsonb)를 부른다. 이 함수는 조합 역할(가칭 `gym_command_entry`, NOLOGIN·NOINHERIT·NOBYPASSRLS, 표 권한 없음) 소유다(단순화 결정 9). 판정 시각 t는 Spring이 주입한 `Clock`에서 DB 호출 전에 읽어 call_command 인자로 넘긴다(사용자 결정 2026-12-20, 운영 서버 시계는 NTP로 맞추는 것을 전제). 이 인자를 줄 수 있는 호출자는 EXECUTE를 가진 `gym_app`뿐이다. Spring을 거치지 않는 운영 O2·O3만 첫 동작으로 [clock_timestamp()](https://www.postgresql.org/docs/current/functions-datetime.html)를 한 번 읽어 t로 쓴다. 잠금 대기·거래 시작은 판정 시각이 아니다.
-2. 세션과 주체, 센터 및 인자 형태를 확인하고 26에 id=Q, received_at=t, C, actor_kind·actor_id(V20의 일반 업무는 N 또는 A, [앱 관리자 전환](#app-admin) 후에는 37의 자격 ID도 포함), U,S, operation,R, arguments를 넣는다. 탈퇴만 C가 없고 reauthenticated_at이 있다. 동작별 최소 인자만 허용하고 25·26·로그에 비밀번호·인증번호·토큰·기기 토큰·프로필·동의 원문·전체 응답을 남기지 않는다. 이어 Q를 거래 한정 설정값(가칭 `gym.command_handoff`)에 두고 private.run_command(Q)(gym_command_exec 소유)를 부른다. run_command는 설정값과 Q를 대조한 뒤 비우고 주체를 다시 확인한다. 전환 전의 가상 ID 관찰과 도착 순서 대조는 없다. 시스템의 26에는 U·S·N·A가 없고 9절의 고정 동작만 허용한다. 25 키·결과 단계를 생략하고 센터 잠금 후 대상만 재검사한다.
+2. 세션과 주체, 센터 및 인자 형태를 확인하고 26에 id=Q, received_at=t, C, actor_kind·actor_id(V20의 일반 업무는 N 또는 A, [V21 내부 명령](#app-admin)은 37의 자격 ID도 포함), U,S, operation,R, arguments를 넣는다. 탈퇴만 C가 없고 reauthenticated_at이 있다. 동작별 최소 인자만 허용하고 25·26·로그에 비밀번호·인증번호·토큰·기기 토큰·프로필·동의 원문·전체 응답을 남기지 않는다. 이어 Q를 거래 한정 설정값(가칭 `gym.command_handoff`)에 두고 private.run_command(Q)(gym_command_exec 소유)를 부른다. run_command는 설정값과 Q를 대조한 뒤 비우고 주체를 다시 확인한다. 전환 전의 가상 ID 관찰과 도착 순서 대조는 없다. 시스템의 26에는 U·S·N·A가 없고 9절의 고정 동작만 허용한다. 25 키·결과 단계를 생략하고 센터 잠금 후 대상만 재검사한다.
 3. 25.command_results의 키 (actor_kind,actor_id,operation,R)를 확보한다. 행이 없어도 [거래 단위 advisory lock](https://www.postgresql.org/docs/current/explicit-locking.html)으로 같은 키를 직렬화한다. 잠금용 해시 충돌은 대기만 늘리고 판정은 전체 키로 한다. 계정 잠금은 별도 이름 공간으로 키 다음에 잡는다. advisory 잠금은 두 int4 키 형식 `pg_advisory_xact_lock(이름 공간, 키)`만 쓴다. 이 형식은 pg_locks에서 objsubid=2로 잡혀 단일 bigint 키(objsubid=1)와 공간이 나뉜다. 이름 공간은 72001~72099를 이 앱에 예약했고 `account`=72001, `request_key`=72002다(결정 D4). 계정 키는 UUID 앞 32비트(16진 8자리)를 int4로 바꾼 값으로, 해시 함수 버전에 의존하지 않고 충돌은 대기만 늘린다. 이 규약은 `private.lock_namespace`·`account_lock_key`·`lock_account`(모두 SECURITY INVOKER)로 구현했고, `lock_account(NULL)`은 잠그지 않고 넘어가지 않도록 22004 오류를 낸다(2026-12-17 8-9, [실행 기록](evidence/2026-12-17-first-migration.md) 3.3. 새 환경에서 회귀 시험으로 다시 확인). 회원 N이 아직 없는 가입은 3절 순서(01 삽입 → U 계정 잠금 → 재검사)로 잠근다. 전환 전의 Auth FK 행 쓰기 순서 규칙은 31이 우리 표가 되면서 없어졌다.
 4. 필요 회원 01 → 센터 05를 각각 UUID 오름차순 FOR NO KEY UPDATE로 잡는다. 신청·승인·해제는 대상 회원부터, 탈퇴는 본인 잠금 뒤 센터 목록을 구한다. 센터를 잡고 나서 새 회원 쓰기 잠금을 요구하지 않는다. 승격 대상은 센터 안에서 08과 권을 대조한다. 센터별 쓰기가 직렬화되므로 13~19는 같은 센터 잠금 아래 필요한 행만 갱신한다. [VOLATILE 함수의 새 문장](https://www.postgresql.org/docs/current/xfunc-volatility.html)으로 세션·권한·소유·상태·인원·잔여를 재조회한다.
 5. private.resolve_result(X,operation:s,input:jsonb) → 기존 결과 또는 신규. C와 대상·선택·명시한 옵션을 포함해 타입과 NULL, UUID, 날짜, UTC 시각, 객체 키 순서를 통일하고 집합은 정렬하되 표시 순열은 보존한다. 서버가 정하는 t·Q·세션과 동적 기본값은 제외한다. 단, register_device와 그 결과 조회는 검증한 S를 token·platform·reset과 함께 해시한다. 정규화 바이트의 SHA-256을 input_hash로 쓴다. 기존 해시가 다르면 REQUEST_CONFLICT, 같으면 기존 result_code와 접근 가능한 result_ref만 반환한다. 중복이면 마감이나 승격도 재실행하지 않는다. 변경으로 없어진 신청은 코드만 준다.
@@ -136,17 +136,17 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 
 <a id="app-admin"></a>
 
-### 앱 관리자 업무 확장 설계 (V21 이후, 미구현)
+### V21 앱 관리자 내부 명령과 후속 권한 전환
 
-[V20](../../backend/src/main/resources/db/migration/V20__staff_business_permissions.sql)은 `business_access`에서 37이 있는 계정을 제외한다. `business_actor`와 `core.recheck_actor`는 센터 관리자의 A를 전제한다. [V19](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)의 직원 변경 경로는 최고 관리자를 발급·초기화할 때만 `app_admin`을 쓴다. 이 두 경로를 모두 바꿔야 한다.
+[V20](../../backend/src/main/resources/db/migration/V20__staff_business_permissions.sql)의 `business_access`·`business_actor`와 [V19](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)의 직원 관리 범위를 유지한다. [V21](../../backend/src/main/resources/db/migration/V21__app_admin_actor.sql)의 `private.call_app_command(t,op,R,C,args)`는 소유자 전용이다. 36·37·40·41·45·49·50·52를 내부에서만 실행한다. `gym_app`에는 실행권을 주지 않으며 Spring의 기존 경로와 응답은 그대로다.
 
-1. **조회·접수** · 일반 관리자 세션 S의 U를 기준으로 센터 직원은 기존 38·04·역할·업무를, 앱 관리자는 37의 미회수 자격 ID와 요청 C의 존재·상태·허용 동작을 확인한다. 조회는 같은 문장 안에서 C와 모든 대상의 부모를 대조한다. 기존 `admin_id` 한 칸으로 두 역할을 표현할 수 없다. 서버에서 처리자 종류와 해당 A 또는 자격 ID를 구분해 넘기고 `accept_command`는 26에 U·S·C·동작·R과 함께 넣는다.
-2. **잠금과 재검사** · `run_command`는 실행 진입과 R 잠금 직후, `core.prepare_admin` 등은 대상 잠금 후 새 문장으로 원 거래의 26과 현재 U·S·처리자 종류·자격 ID 또는 A·C·업무를 다시 대조한다. 기존 회원 N → 센터 C 순서를 지키고 대상·상태·잔여·경고를 재검사한다. 자격 회수와 쓰기를 직렬화하도록 앱 관리자 변경은 R 다음에 발급·회수와 공통인 U 잠금을 잡고 필요한 S를 잠근 뒤 N·C로 가는 안을 제안한다. 회수·세션 종료가 먼저 확정되면 중복 성공 반환도 거절한다. 센터 정지·복구와 경합하면 아래 N-17에 따라 잠금 뒤 다시 판정한다.
-3. **기록** · 승인·연결, 수강권 발급·홀딩·차감·복구, 출석과 `record_booking_event`·`apply_ledger` 등에서 [실제 처리자와 C](04-table-specification.md#app-admin)를 전달한다. 회원·시스템의 독립 처리와 자동 승격은 기존 주체를 지킨다. 업무·원장·알림·성공 이력·25를 같은 거래에서 한 번만 확정하고 26을 지운다. 거절·실패는 함께 롤백한다. 이 롤백 규칙은 업무 성공 이력에 적용한다. [로그인 실패 기록](06-security.md#app-admin)은 별도로 남긴다.
-4. **직원 계정** · 26을 거치지 않는 `staff_read`·`staff_request`·`staff_command`, 내부 `check_issuer`와 발급·초기화 함수까지 같은 자격 판정을 적용한다. R → 관련 U 오름차순 → 발급자 S → C 잠금 뒤 발급자와 실제 대상의 센터·역할·유효 A·상태·편집 버전을 동작별로 재검사한다. 기존 `staff_result_scope`와 39의 입력 정책도 앱 관리자의 코치 관리까지 확장한다. 임시값 발급 여부, 세션 폐기와 버전 증가는 신규 성공 때만 적용한다.
-5. **중복과 X8** · 현재 [CommandResultService](../../backend/src/main/java/com/gymapp/command/CommandResultService.java)는 직원 변경을 별도로 보내며 일반 관리자 업무에는 토큰 대상에 따라 `admin`을 전달한다. `get_command_result`는 현재 A로 결과를 찾는다. 전환 후에는 같은 관리자 웹 토큰 대상 안에서 DB가 U·S와 권한을 대조해 실제 처리자 종류와 ID를 결정해야 한다. `staff_result`와 일반 업무 모두 앱 관리자라면 25 키 `(app_admin, qualification_id, operation, R)`와 [원 요청의 C 규칙](07-api-specification.md#app-admin)에 맞춘 정규화 입력 해시를 대조한다. 이전 자격의 결과나 같은 C의 타인 결과는 넘기지 않는다. 기존 결과를 읽을 때 현재 권한은 검사하되 이미 처리한 업무의 실행 조건을 다시 적용하지 않는다.
+1. **접수** · 직원은 `accept_command`에서 기존 A를 확인한다. 앱 관리자 내부 명령은 `accept_app_command`에서 `app_business_actor`로 일반 관리자 S·실제 관리자 U·37의 부여 시각과 미회수 자격·38과 유효 A 부재·C 존재·허용 동작을 검사한다. 요청에는 처리자 키를 받지 않는다. `business_arguments`로 정규화한 뒤 26에 Q·U·S·C·시각·`app_admin`·자격 ID·동작·R·인자를 넣고 기존 인계 절차를 쓴다. 조회 API 확장은 후속이다.
+2. **잠금과 재검사** · `run_command` 진입 시 `core.recheck_actor`로 확인한다. 앱 관리자는 R → `lock_app_business_actor`의 U·S 순서로 잠근 뒤 같은 거래의 원래 26과 현재 U·S·자격 ID·C·동작을 다시 대조한다. 회수·로그아웃이 먼저 확정되면 중복 성공도 반환하지 않는다. 새 실행은 신청의 N → C 또는 업무의 C를 잠근 뒤 `lock_pending_join`·`prepare_admin`에서 새 문장으로 다시 검사한다. 대상·상태·잔여 조건을 유지한다. 정지·복구 후속은 아래 N-17을 따른다.
+3. **기록** · 앱 관리자일 때 직원 A는 비워 둔다. `core.app_action`은 같은 거래·C의 앱 관리자 Q를 찾는다. 승인·연결과 발급, 홀딩 취소, `record_booking_event`·`apply_ledger`는 [같은 사건](04-table-specification.md#app-admin)을 참조한다. 회원·시스템과 자동 승격은 기존 주체를 지킨다. 새 직원·앱 관리자 업무 성공 때만 `center_actions` 한 행과 25를 업무·원장·알림과 함께 확정하고 26을 지운다. 실패는 함께 롤백한다. [로그인 실패 기록](06-security.md#app-admin)은 별도다.
+4. **직원 계정 후속** · 26을 거치지 않는 `staff_read`·`staff_request`·`staff_command`, 내부 `check_issuer`와 발급·초기화 함수까지 같은 자격 판정을 적용한다. R → 관련 U 오름차순 → 발급자 S → C 잠금 뒤 발급자와 실제 대상의 센터·역할·유효 A·상태·편집 버전을 동작별로 재검사한다. 기존 `staff_result_scope`와 39의 입력 정책도 앱 관리자의 코치 관리까지 확장한다. 임시값 발급 여부, 세션 폐기와 버전 증가는 신규 성공 때만 적용한다.
+5. **중복과 X8** · V21 내부 명령은 같은 자격·동작·R에서 C 포함 입력 해시가 같을 때만 기존 결과를 돌려준다. 현재 [CommandResultService](../../backend/src/main/java/com/gymapp/command/CommandResultService.java)는 직원 변경을 별도로 보내며 일반 관리자 업무에는 토큰 대상에 따라 `admin`을 전달한다. `get_command_result`는 현재 A로 결과를 찾는다. 전환 후에는 같은 관리자 웹 토큰 대상 안에서 DB가 U·S와 권한을 대조해 실제 처리자 종류와 ID를 결정해야 한다. `staff_result`와 일반 업무 모두 앱 관리자라면 25 키 `(app_admin, qualification_id, operation, R)`와 [원 요청의 C 규칙](07-api-specification.md#app-admin)에 맞춘 정규화 입력 해시를 대조한다. 이전 자격의 결과나 같은 C의 타인 결과는 넘기지 않는다. 기존 결과를 읽을 때 현재 권한은 검사하되 이미 처리한 업무의 실행 조건을 다시 적용하지 않는다.
 
-**앱 관리자 변경 기록(N-16·18)** · [사유 필수 목록](../foundation/02-requirements.md#admin-changes)에만 공백 아닌 사유를 요구하고 실제 변경 전후를 함께 기록한다. 수업 취소는 잠금 뒤 예약자 유무, 출석은 최초 입력과 정정 여부를 구분한다. 그 밖에는 실제 처리자·시각·업무와 대상만 기록한다. 등록 거절 사유는 받거나 기록하지 않는다(U28). 비밀번호·임시값 등 인증 정보는 이력에서 제외한다. 센터 이력은 [처리자 역할과 사유 열람 제한](06-security.md#app-admin)을 적용한다.
+**앱 관리자 변경 기록 후속(N-16·18)** · [사유 필수 목록](../foundation/02-requirements.md#admin-changes)에만 공백 아닌 사유를 요구하고 실제 변경 전후를 함께 기록한다. 수업 취소는 잠금 뒤 예약자 유무, 출석은 최초 입력과 정정 여부를 구분한다. 그 밖에는 실제 처리자·시각·업무와 대상만 기록한다. 등록 거절 사유는 받거나 기록하지 않는다(U28). 비밀번호·임시값 등 인증 정보는 이력에서 제외한다. 센터 이력은 [처리자 역할과 사유 열람 제한](06-security.md#app-admin)을 적용한다.
 
 **센터 정지·복구(N-17)** · 아래 각 업무의 일반 규칙에 다음 조건을 적용한다.
 
@@ -199,7 +199,7 @@ core.erase_join(C,J,N,expected_status:s) → 삭제 수 i는 06 조건부 삭제
 
 1. 같은 C·N에 disconnected가 있으면 reconnect로 해당 M과 최신 사본만 허용한다. 번호가 바뀌어도 이 경로가 우선이다. active면 중복 승인 거절이다.
 2. 없으면 같은 C의 withdrawn마다 09.snapshot_no 최대 한 행을 먼저 고르고 phone이 같은 후보를 모두 보여준다. 이름은 공백 제거 후, 생일은 날짜로 일치를 표시한다. 후보가 있으면 confirmed=true로 new 또는 한 건 restore를 명시한다. 후보가 없으면 new다. new는 M과 사본 입력이 없고 나머지는 두 값이 일치해야 한다.
-3. V20은 06을 approved와 resolved_at·A로 바꾸고 08을 생성 또는 재활성화한다. member_id=N, approved_at=이번 승인 판정 시각 t, sort_order=본인 active 최대+1(없으면 1), 두 종료 시각 NULL이다. 10(C,J,M,A,mode,previous_snapshot_id,linked_at)을 추가한다. 신청별 이력 하나, 결정 A와 연결 A, 당시 N 일치를 검산한다. 예전 09·10과 M의 잔여·출석은 보존하고 계정 알림은 인계하지 않는다. [앱 관리자 업무 확장](#app-admin) 뒤에는 A 대신 실제 앱 관리자 처리 기록으로 동일 승인임을 대조한다.
+3. V20은 06을 approved와 resolved_at·A로 바꾸고 08을 생성 또는 재활성화한다. member_id=N, approved_at=이번 승인 판정 시각 t, sort_order=본인 active 최대+1(없으면 1), 두 종료 시각 NULL이다. 10(C,J,M,A,mode,previous_snapshot_id,linked_at)을 추가한다. 신청별 이력 하나, 결정 A와 연결 A, 당시 N 일치를 검산한다. 예전 09·10과 M의 잔여·출석은 보존하고 계정 알림은 인계하지 않는다. [V21 내부 명령](#app-admin)과 X4에서는 A 또는 앱 관리자 사건으로 동일 승인임을 대조한다.
 
 ### 해제와 탈퇴
 
@@ -248,7 +248,7 @@ core.check_booking(M,L,P,mode:s,exclude_booking_id:uuid?) → 가능 여부와 �
 | 관리자 admin_cancel_wait(B) → B | 유효 waiting만 cancelled/admin_cancel과 wait_ended다. 확정 뒤 요청이면 STATE_CHANGED다. |
 | 관리자 set_attendance(B,attendance) → B | t ≥ starts_at인 confirmed에 present/absent와 checked_at·checked_by=A를 쓴다. 정정도 이전값을 남기며 차감은 없다. 시작 전·취소 건은 STATE_CHANGED다. |
 
-**사건 기록**. core.record_booking_event(B,event_kind,이전:17행?,이후:17행,note?) → 18.id는 8절의 reminder_created_at 표식만 갱신하는 경우를 제외하고 17을 바꿀 때마다 C,M,B와 event_no=해당 B 최대+1을 기록한다. create는 이전 상태와 권 없이 waiting 또는 confirmed로, promote는 waiting에서 confirmed로 가며 둘만 new_pass_id를 쓴다. 생성 외에는 from_status·old_pass_id를 채운다. 관리자 promote만 권 교체가 된다. cancel은 waiting/confirmed → cancelled, expire는 waiting → expired다. 두 종료에만 closed_at·close_reason을 17에 쓰고 18.reason_code로 복사한다. attendance만 confirmed 유지와 old_attendance·new_attendance를 기록한다. to_status와 실제 전후를 대조한다. actor_kind는 직접 처리자, 자동 처리는 system이며 admin일 때만 A가 있다. 종료 후에도 원래 대기·확정·출석 열은 보존하고 집계에서 뺀다. 새 신청은 새 B다.
+**사건 기록**. core.record_booking_event(B,event_kind,이전:17행?,이후:17행,note?) → 18.id는 8절의 reminder_created_at 표식만 갱신하는 경우를 제외하고 17을 바꿀 때마다 C,M,B와 event_no=해당 B 최대+1을 기록한다. create는 이전 상태와 권 없이 waiting 또는 confirmed로, promote는 waiting에서 confirmed로 가며 둘만 new_pass_id를 쓴다. 생성 외에는 from_status·old_pass_id를 채운다. 관리자 promote만 권 교체가 된다. cancel은 waiting/confirmed → cancelled, expire는 waiting → expired다. 두 종료에만 closed_at·close_reason을 17에 쓰고 18.reason_code로 복사한다. attendance만 confirmed 유지와 old_attendance·new_attendance를 기록한다. to_status와 실제 전후를 대조한다. actor_kind는 직접 처리자, 자동 처리는 system이며 admin이면 A, app_admin이면 처리 사건을 참조한다. 종료 후에도 원래 대기·확정·출석 열은 보존하고 집계에서 뺀다. 새 신청은 새 B다.
 
 ### 일괄 정리와 승격
 
@@ -287,7 +287,7 @@ core.close_bookings(booking_ids:uuid[],reason:s,suppress_member_id:uuid?) → �
 
 ### 원장과 소진일
 
-core.apply_ledger(P,kind,B?,H?,reason_code,note?,변경 전후:14행 쌍) → 19.id는 적용 열의 실제 차이와 아래 델타가 일치할 때만 14와 19를 함께 확정한다. 발급 전 수치는 0으로 본다. 순서는 total_delta, uses_delta, cancels_delta, hold_days_delta, holds_delta다. 미적용 값은 0이다. entry_no는 P별 최대+1, actor_kind와 A는 18과 같은 규칙이다. reason_code는 kind, 종료 원인 또는 promote다. 기존 원장은 수정하지 않는다.
+core.apply_ledger(P,kind,B?,H?,reason_code,note?,변경 전후:14행 쌍) → 19.id는 적용 열의 실제 차이와 아래 델타가 일치할 때만 14와 19를 함께 확정한다. 발급 전 수치는 0으로 본다. 순서는 total_delta, uses_delta, cancels_delta, hold_days_delta, holds_delta다. 미적용 값은 0이다. entry_no는 P별 최대+1, actor_kind와 처리자 참조는 18과 같은 규칙이다. reason_code는 kind, 종료 원인 또는 promote다. 기존 원장은 수정하지 않는다.
 
 | kind와 원인 | 델타와 제한 |
 |---|---|
@@ -481,7 +481,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 23 push_devices | register_device, remove_device, 32 삭제 연쇄, prune_command_results의 원 세션 판정 |
 | 24 push_outbox | notify, claim_push, prepare_push, finish_push, read_push, resume_push |
 | 25 command_results | resolve_result, run_command, get_command_result, prune_command_results, check_actor |
-| 26 private.pending_commands | call_command, call_system_command, accept_system, run_command |
+| 26 private.pending_commands | call_command, accept_command, call_app_command, accept_app_command, call_system_command, accept_system, run_command |
 | 27 private.account_deletions | 축소(새 기준선에서 만들지 않는 안) |
 | 28 api.app_versions | release_version, app_versions |
 | 31~35 인증 표 | Spring 인증 처리의 전용 함수, check_actor, change_phone, request_withdrawal, incomplete_accounts, cleanup_incomplete, prune_auth |
