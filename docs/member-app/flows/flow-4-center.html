@@ -896,7 +896,7 @@ function colorChoice() {
   const cur = document.documentElement.dataset.color;
   return '<div class="choice stack" role="radiogroup" aria-label="' + "색상" + '">' + COLORS.map(function (c) {
     const id = uid("o"), on = c[0] === cur;
-    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + T(c[1]) + '</label>';
+    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + c[1] + '</label>';
   }).join("") + '</div>';
 }
 /* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
@@ -943,9 +943,9 @@ function daysLeft(period) {
    종료일 당일이면 "0일 남음" 대신 "오늘까지"로 잇는다(예: "3월 31일 · 오늘까지") */
 function passFace(p, full) {
   const days = p.status !== "시작 전", left = daysLeft(p.period), end = p.period.split(" ~ ")[1];
-  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + T("남았어요") : ' aria-hidden="true">&nbsp;') + '</span></span>' +
-    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
-    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? T(end + "까지") : end) + (days ? " · " + T(left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + "남았어요" : ' aria-hidden="true">&nbsp;') + '</span></span>' +
+    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + "전체" + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? end + "까지" : end) + (days ? " · " + (left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
 }
 /* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
 function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
@@ -1443,6 +1443,8 @@ function noneBody(o) {
   const text = "다니는 센터를 찾아 등록해 보세요";
   return (o.top || "") + (o.card ? lead(text) + o.card : empty("building", text, "", "", true));
 }
+/* 06이 등록 불가로 거절돼 돌아온 상세의 안내(흐름 14 apply-rejected와 같은 글) */
+const NOT_APPLIED = notice("warn", "신청되지 않았어요", "센터에 내 정보를 보내지 않았어요.");
 const FLOW = {
   id: "flow-4-center",
   title: "흐름 4 · 센터 없음·검색·동의·신청",
@@ -1508,7 +1510,7 @@ const FLOW = {
       next: [["다시 조회해 허용됨", "detail"]],
       api: "등록 불가 CTR-02~05 (startup-api-matrix.md:64) 05 항목 → none, canRequestJoin=false", cases: ["T02"],
       refs: ["02-requirements.md:213 새로 신청하려는 회원에게 \"지금은 새 등록을 받지 않아요\", 동의·신청 버튼을 닫음", "screen-flows.md:153 정지 여부·사유는 노출하지 않는다", "07-api-specification.md:798 canRequestJoin false면 동의·신청을 열지 않음"],
-      note: "정지라는 말과 이유는 쓰지 않는다. 기본 정보와 전화 걸기는 그대로 둔다. canRequestJoin은 07 초안의 제안 필드다(서버 미구현, 구현 후 동작). 동의 시트에서 06이 거절돼 돌아온 경우도 이 화면이며, 동의 선택은 지우고 다시 허용돼도 자동 제출하지 않는다.",
+      note: "정지라는 말과 이유는 쓰지 않는다. 기본 정보와 전화 걸기는 그대로 둔다. canRequestJoin은 07 초안의 제안 필드다(서버 미구현, 구현 후 동작). 그냥 상세를 연 경우다. 동의 시트에서 06이 거절돼 돌아온 경우는 신청되지 않았다는 안내가 있는 apply-closed다.",
       render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), foot: btn("센터 등록", { disabled: "지금은 새 등록을 받지 않아요" }) }; } },
     { id: "detail-pending", group: "센터 상세", name: "상세 · 승인 대기 중(pending)",
       api: "09.requests → J,pending · 상세 버튼 (startup-api-matrix.md:72)", cases: ["T02", "T24"],
@@ -1524,7 +1526,7 @@ const FLOW = {
       next: [["다시 조회해 허용됨", "detail-rejected"]],
       api: "등록 불가 CTR-02~05 (startup-api-matrix.md:64) 05 항목 → rejected, canRequestJoin=false", cases: ["T25"],
       refs: ["02-requirements.md:213 다시 신청하려는 회원에게도 같은 안내", "screen-flows.md:153 불가하면 \"지금은 새 등록을 받지 않아요\"", "07-api-specification.md:798 거절 등 기존 기록은 보존"],
-      note: "정지라는 말과 이유는 쓰지 않는다. 기본 정보와 전화 걸기는 그대로 둔다. canRequestJoin은 07 초안의 제안 필드다(서버 미구현, 구현 후 동작). 거절 사실은 남기되 다시 신청할 수 있다는 글은 뺀다. 센터 없음·센터 관리의 거절됨 카드에서 다시 신청을 눌러도 05를 다시 읽어 이 화면이 될 수 있다.",
+      note: "정지라는 말과 이유는 쓰지 않는다. 기본 정보와 전화 걸기는 그대로 둔다. canRequestJoin은 07 초안의 제안 필드다(서버 미구현, 구현 후 동작). 거절 사실은 남기되 다시 신청할 수 있다는 글은 뺀다. 센터 없음·센터 관리의 거절됨 카드에서 다시 신청을 눌러도 05를 다시 읽어 이 화면이 될 수 있다. 06이 거절돼 돌아온 경우는 apply-rejected-closed다.",
       render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "이전 신청이 거절됐어요")), foot: btn("센터 등록", { disabled: "지금은 새 등록을 받지 않아요" }) }; } },
     { id: "detail-active", group: "센터 상세", name: "상세 · 등록 완료(중복 신청 금지)",
       api: "05 항목 → active (startup-api-matrix.md:63 active 중복 신청 금지)", cases: ["T02"],
@@ -1549,7 +1551,7 @@ const FLOW = {
       refs: ["screen-flows.md:154 W 오류는 원문 재조회", "terms-site-hosting.md R6"],
       render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(), sheet: consentSheet({ werr: true, top: notice("warn", "약관을 불러오지 못했어요", "동의하려면 약관을 다시 불러와 주세요.") }) }; } },
     { id: "submitting", group: "신청 결과", name: "06 전송 중(R2 보호·재탭 막음)",
-      next: [["성공(J) · 알림 권한 첫 안내 전 → 흐름 6 권한 안내", "flow-6-alerts.html?s=perm-intro"], ["성공(J) · 이미 안내함", "done"], ["응답 유실 → X8", "checking"], ["TERMS_CHANGED", "terms-changed"], ["STATE_CHANGED → 갱신하니 승인 대기 중", "state-changed"], ["STATE_CHANGED → 갱신하니 등록 완료", "detail-active"], ["STATE_CHANGED → 갱신하니 등록 불가", "detail-closed"], ["STATE_CHANGED → 등록 불가 · 거절 이력", "detail-rejected-closed"], ["ACCESS_DENIED(미발급 센터)", "detail-gone"]],
+      next: [["성공(J) · 알림 권한 첫 안내 전 → 흐름 6 권한 안내", "flow-6-alerts.html?s=perm-intro"], ["성공(J) · 이미 안내함", "done"], ["응답 유실 → X8", "checking"], ["TERMS_CHANGED", "terms-changed"], ["STATE_CHANGED → 갱신하니 승인 대기 중", "state-changed"], ["STATE_CHANGED → 갱신하니 등록 완료", "detail-active"], ["STATE_CHANGED → 갱신하니 등록 불가", "apply-closed"], ["STATE_CHANGED → 등록 불가 · 거절 이력", "apply-rejected-closed"], ["ACCESS_DENIED(미발급 센터)", "detail-gone"]],
       api: "신청 처리 CTR-05·APP-02 (startup-api-matrix.md:66) 06(C,T3,R2) → J를 바로 받는다 · TEMPORARILY_UNAVAILABLE이면 같은 R2로 최대 2회 자동 재시도", cases: ["T19"],
       refs: ["screen-flows.md:177 확정한 동작 하나에 R 하나, 전송부터 결과 확인까지 중복 제출을 막음", "screen-flows.md:178 성공 응답을 받으면 완료, 응답 유실은 X8", "screen-flows.md:154 도중에 막히면 서버가 거절, 05·09 갱신·동의 선택 해제·자동 제출 없음", "07-api-specification.md:119·120 결과 즉시 반환과 자동 재시도", "design-system.md 7절 처리 중에는 시트 닫기·뒤로·끌어내리기를 막는다"],
       note: "연타·새 R 금지. 처리 중에는 시트 닫기 버튼이 없다. STATE_CHANGED·ACCESS_DENIED면 05·09를 다시 읽은 결과로 화면을 고르고 동의 선택은 지운다. 등록 불가에는 \"신청 상태가 바뀌었어요\"를 쓰지 않는다. 등록 불가 거절은 서버 미구현, 구현 후 동작.",
@@ -1583,8 +1585,20 @@ const FLOW = {
     { id: "state-changed", group: "신청 결과", name: "신청 거절 STATE_CHANGED → 09·05 갱신 결과 승인 대기 중",
       api: "STATE_CHANGED · 09·05 갱신, REQUEST_CONFLICT는 원 요청 대조 (startup-api-matrix.md:70)", cases: ["T02", "T25"],
       refs: ["screen-flows.md:155 중복 상태 거절은 09·05 갱신", "startup-api-matrix.md:70 관리자 거절 카드 추정·자동 제출 금지"],
-      note: "이미 승인 대기 중인 신청이 있던 경우다. 갱신 결과가 등록 완료면 detail-active, 등록 불가면 detail-closed 또는 detail-rejected-closed로 간다.",
+      note: "이미 승인 대기 중인 신청이 있던 경우다. 갱신 결과가 등록 완료면 detail-active, 등록 불가면 apply-closed 또는 apply-rejected-closed로 간다.",
       render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(notice("info", "신청 상태가 바뀌었어요", "최신 상태로 다시 보여 드려요.")), foot: btn("승인 대기 중", { disabled: "센터에서 승인하면 이용할 수 있어요" }) }; } },
+    { id: "apply-closed", group: "신청 결과", name: "신청 거절 STATE_CHANGED → 09·05 갱신 결과 새 등록을 받지 않음",
+      next: [["다시 조회해 허용됨", "detail"]],
+      api: "신청 거절 CTR-05 (startup-api-matrix.md:70) 06 → STATE_CHANGED → 09·05 갱신 → none, canRequestJoin=false", cases: ["T02", "T19"],
+      refs: ["screen-flows.md:154 도중에 막히면 서버가 거절, 05·09 갱신·동의 선택 해제·자동 제출 없음", "02-requirements.md:213 지금은 새 등록을 받지 않아요", "흐름 14 apply-rejected와 같은 안내"],
+      note: "그냥 상세를 연 detail-closed와 달리 방금 누른 신청이 되지 않았고 정보를 보내지 않았다고 알린다. 동의 선택은 지우고 다시 허용돼도 자동 제출하지 않는다. 상세를 닫았다가 다시 열면 detail-closed다. 등록 불가 거절은 서버 미구현, 구현 후 동작.",
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(NOT_APPLIED), foot: btn("센터 등록", { disabled: "지금은 새 등록을 받지 않아요" }) }; } },
+    { id: "apply-rejected-closed", group: "신청 결과", name: "신청 거절 STATE_CHANGED → 새 등록을 받지 않음 · 거절 이력 있음",
+      next: [["다시 조회해 허용됨", "detail-rejected"]],
+      api: "신청 거절 CTR-05 (startup-api-matrix.md:70) 다시 신청한 06 → STATE_CHANGED → 09·05 갱신 → rejected, canRequestJoin=false", cases: ["T19", "T25"],
+      refs: ["screen-flows.md:154 도중에 막히면 서버가 거절, 05·09 갱신·동의 선택 해제·자동 제출 없음", "02-requirements.md:213 다시 신청하려는 회원에게도 같은 안내", "흐름 14 apply-rejected와 같은 안내"],
+      note: "방금 누른 신청의 안내를 먼저, 이전 신청의 거절 사실을 그 아래에 둔다. 상세를 닫았다가 다시 열면 detail-rejected-closed다. 등록 불가 거절은 서버 미구현, 구현 후 동작.",
+      render: function () { return { title: C.name, close: DETAIL_BACK, body: detailBody(NOT_APPLIED + notice("info", "이전 신청이 거절됐어요")), foot: btn("센터 등록", { disabled: "지금은 새 등록을 받지 않아요" }) }; } },
     { id: "done", group: "신청 결과", name: "신청 완료(06 성공 또는 X8 DONE) → 05·09 갱신 후 검색 목록",
       next: [["갱신 실패", "done-refresh-fail"], ["검색 닫기 → 센터 없음", "none-pending"]],
       api: "신청 완료 CTR-05~06 (startup-api-matrix.md:71) 06 → J 또는 X8 → DONE(result=J) · 05와 09 갱신 후 검색 목록 복귀", cases: ["T19"],

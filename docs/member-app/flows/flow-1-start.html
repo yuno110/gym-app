@@ -896,7 +896,7 @@ function colorChoice() {
   const cur = document.documentElement.dataset.color;
   return '<div class="choice stack" role="radiogroup" aria-label="' + "색상" + '">' + COLORS.map(function (c) {
     const id = uid("o"), on = c[0] === cur;
-    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + T(c[1]) + '</label>';
+    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + c[1] + '</label>';
   }).join("") + '</div>';
 }
 /* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
@@ -943,9 +943,9 @@ function daysLeft(period) {
    종료일 당일이면 "0일 남음" 대신 "오늘까지"로 잇는다(예: "3월 31일 · 오늘까지") */
 function passFace(p, full) {
   const days = p.status !== "시작 전", left = daysLeft(p.period), end = p.period.split(" ~ ")[1];
-  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + T("남았어요") : ' aria-hidden="true">&nbsp;') + '</span></span>' +
-    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
-    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? T(end + "까지") : end) + (days ? " · " + T(left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + "남았어요" : ' aria-hidden="true">&nbsp;') + '</span></span>' +
+    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + "전체" + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? end + "까지" : end) + (days ? " · " + (left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
 }
 /* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
 function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
@@ -1464,7 +1464,7 @@ const FLOW = {
       api: "A3 → 429 LOGIN_LOCKED + Retry-After 초. 같은 번호 연속 5회 실패 뒤 15분, 같은 IP 1시간 20회 실패", cases: ["T28"],
       refs: ["07-api-specification.md:136 로그인 잠금은 허용 시점까지 대기하거나 비밀번호 찾기로 안내", "07-api-specification.md:179 잠금 중에는 맞는 비밀번호도 거절, 없는 번호도 같은 응답", "screen-flows.md:171 429는 허용 시점까지 대기"],
       note: "12분은 예시다. 남은 시간은 서버의 Retry-After 초를 올림한 분으로만 적고 횟수·잠금 길이는 적지 않는다. 시간이 지나면 login-filled와 같다. 회원 앱에는 인증번호 로그인 입구가 없어 안내하지 않는다. 비밀번호 찾기는 잠금 중에도 된다.",
-      render: function () { return { bar: "brand", title: "로그인", body: loginForm({ filled: true, top: notice("info", "잠시 로그인할 수 없어요", T("12분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요.")) }), foot: loginFoot({ disabled: T("12분 뒤에 로그인할 수 있어요") }) }; } },
+      render: function () { return { bar: "brand", title: "로그인", body: loginForm({ filled: true, top: notice("info", "잠시 로그인할 수 없어요", "12분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요.") }), foot: loginFoot({ disabled: "12분 뒤에 로그인할 수 있어요" }) }; } },
     { id: "incomplete", next: [["E1 완료", "incomplete-ready"]], group: "세션 복구", name: "미완료(02 false) · 이번 세션 종료 확인 중",
       api: "미완료 AUTH-03·08·10 (startup-api-matrix.md:23) 02() → false · 가입 미완료 안내, 임시 종료 후 가입 W", cases: ["T01", "T28"],
       refs: ["screen-flows.md:100 일반 A3 또는 복원 A5의 false → 미완료 안내 → 이번 S 종료 확인 → 가입 1", "01-tech-stack.md:401·403 \"가입을 마치지 않았어요\", 이번 세션 로그아웃", "07-api-specification.md:197·199 E1 한 번으로 세션 삭제, 가입 전 임시 로그인은 기기 처리 없음"],

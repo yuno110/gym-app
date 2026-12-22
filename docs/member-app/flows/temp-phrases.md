@@ -8,146 +8,127 @@
 
 | 표시 | 뜻 | 개수 |
 |---|---|---|
-| 점선 밑줄(`T()`) | 원문(원문 다섯 문서와 copy.md)에 없는 임시 문구 | 흐름 1·2·3·7·9·10·12·13의 글 80개, 흐름 14의 글 43개와 부품 미리보기의 “오늘까지” 1개([아래 표](#temp-2026-12-22)). 흐름 4~6·8·11은 0개 |
+| 점선 밑줄(`T()`) | 원문(원문 다섯 문서와 copy.md)에 없는 임시 문구. 2026-12-22 77개를 모두 확정해 뗐다. 새 글을 지어 넣을 때 다시 쓰도록 함수와 조작판의 표시 체크 상자는 남겼다 | 0개 |
 | 파선 밑줄(`K()`) | copy.md 3절 핵심 문구가 사용자 검토를 기다리는 동안 쓴 표시. 2026-12-17 확정으로 뗐다 | 0개 |
 
 <a id="temp-2026-12-22"></a>
-## 확정 전 임시 문구(2026-12-22)
+## 2026-12-22 전부 확정
 
-B 카드형 통합과 수업예약 흐름, 정지한 센터 흐름(14), 서버 규칙 맞춤(흐름 1·2·3·7·9의 잠금·발송 제한·시도 초과·10분 지남)에서 새로 생긴 글이다. **확정이 아니며** 시안에서 점선 밑줄로 보인다. 확정하면 [copy.md](../copy.md)로 옮기고 표시를 뗀다. 상태 칸은 그 글이 보이는 상태를 HTML에서 모은 것이다.
+B 카드형 통합과 수업예약 흐름, 정지한 센터 흐름(14), 서버 규칙 맞춤(흐름 1·2·3·7·9의 잠금·발송 제한·시도 초과·10분 지남)에서 생긴 임시 문구 **77개를 2026-12-22 사용자가 모두 추천대로 확정했다**. 글은 [copy.md](../copy.md) 2절로 옮겼고 이제 그 문서가 원문이다. 시안의 점선 밑줄은 뗐다. 이 반영은 **작성 완료, 독립 검증 전**이다. 확정 전 목록(표 124행)은 main `d18899d`의 이 파일에 있다.
 
-| 흐름 | 글 | 쓰인 상태 |
-|---|---|---|
-| 1 | 12분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요. | `login-locked` |
-| 1 | 12분 뒤에 로그인할 수 있어요 | `login-locked` |
-| 2 | 지금은 인증번호를 보낼 수 없어요 | `info-limited` `otp-limited` |
-| 2 | 25분 뒤에 다시 받을 수 있어요. | `info-limited` `otp-limited` |
-| 2 | 25분 뒤에 인증번호를 받을 수 있어요 | `info-limited` |
-| 2 | 이 인증번호는 더 쓸 수 없어요 | `otp-exceeded` |
-| 3 | 지금은 인증번호를 보낼 수 없어요 | `phone-limited` `otp-limited` |
-| 3 | 25분 뒤에 다시 받을 수 있어요. | `phone-limited` `otp-limited` |
-| 3 | 25분 뒤에 인증번호를 받을 수 있어요 | `phone-limited` |
-| 3 | 이 인증번호는 더 쓸 수 없어요 | `otp-exceeded` |
-| 7 | 밝기 | `theme-system` `theme-light` `theme-dark` |
-| 7 | 색상 | `theme-system` `theme-light` `theme-dark` |
-| 7 | 청록 | `theme-system` `theme-light` `theme-dark` |
-| 7 | 데님 | `theme-system` `theme-light` `theme-dark` |
-| 7 | 핑크 | `theme-system` `theme-light` `theme-dark` |
-| 7 | 잠시 비밀번호를 확인할 수 없어요 | `phone-pw-locked` |
-| 7 | 12분 뒤에 다시 시도할 수 있어요. | `phone-pw-locked` |
-| 7 | 12분 뒤에 확인할 수 있어요 | `phone-pw-locked` |
-| 7 | 비밀번호를 확인한 지 10분이 지났어요 | `phone-reauth` |
-| 7 | 번호를 바꾸려면 비밀번호를 다시 입력해 주세요. | `phone-reauth` |
-| 7 | 지금은 인증번호를 보낼 수 없어요 | `phone-new-limited` `phone-otp-limited` |
-| 7 | 25분 뒤에 다시 받을 수 있어요. | `phone-new-limited` `phone-otp-limited` |
-| 7 | 25분 뒤에 인증번호를 받을 수 있어요 | `phone-new-limited` |
-| 7 | 이 인증번호는 더 쓸 수 없어요 | `phone-otp-exceeded` |
-| 9 | 잠시 비밀번호를 확인할 수 없어요 | `wd-pw-locked` |
-| 9 | 12분 뒤에 다시 시도할 수 있어요. | `wd-pw-locked` |
-| 9 | 12분 뒤에 확인할 수 있어요 | `wd-pw-locked` |
-| 10 | 남았어요 | `pass-tab` 외 15개 |
-| 10 | 전체 | `pass-tab` 외 15개 |
-| 10 | 3월 31일까지 | `pass-tab` `hold-cancel-done` `hold-end-conflict-hidden` |
-| 10 | 80일 남음 | `pass-tab` `pass-detail-loading` `pass-detail` `pass-history-error` `hold-cancel-done` `hold-end-conflict-hidden` |
-| 10 | 1월 31일까지 | `pass-tab-2` `pass-tab-revoked` |
-| 10 | 21일 남음 | `pass-tab-2` `pass-tab-revoked` `pass-detail-unlimited` |
-| 10 | 85일 남음 | `hold-done` 외 7개 |
-| 10 | 4월 5일까지 | `pass-tab-hold` 외 6개 |
-| 10 | 4월 3일까지 | `hold-end-done` `hold-state-changed` |
-| 10 | 83일 남음 | `hold-end-done` `hold-state-changed` |
-| 12 | 다음 수업 | `my` 외 13개 |
-| 13 | 수업 목록을 불러오는 중 | `book-loading` |
-| 13 | 6개 수업 | `book-today` 외 18개 |
-| 13 | 수업 목록을 불러오지 못했어요 | `day-error` |
-| 13 | 달력 표시를 불러오지 못했어요 | `cal-error` |
-| 13 | 3개 수업 | `offline` 외 44개 |
-| 13 | 1개 수업 | `day-5` 외 14개 |
-| 13 | 2개 수업 | `day-12` 외 28개 |
-| 13 | 1월 12일 (화) 19:00부터 예약 | `day-26` `month-26` `view-notopen` |
-| 13 | 수업 정보를 불러오는 중 | `sheet-loading` |
-| 13 | 수업 정보를 불러오지 못했어요 | `sheet-error` |
-| 13 | 이 수업을 더 볼 수 없어요 | `class-gone` |
-| 13 | 수업 목록을 새로 불러왔어요. | `class-gone` |
-| 13 | 예약이 확정되면 그룹 10회권에서 1회 차감돼요. | `sheet-book` 외 13개 |
-| 13 | 기간제 수강권이라 횟수가 차감되지 않아요. | `sheet-two` `book-dialog-free` |
-| 13 | 그룹 10회권의 취소 가능 횟수가 0회예요. | `sheet-limit0` `book-dialog-limit0` |
-| 13 | 쓸 수 있는 수강권이 있으면 예약할 수 있어요 | `sheet-need` `sheet-need-why` `sheet-nopass` `book-pass` |
-| 13 | 연결되면 예약할 수 있어요 | `sheet-offline` |
-| 13 | 1개월 자유권으로 예약하고 횟수는 차감되지 않아요 | `book-dialog-free` |
-| 13 | 예약됐어요 | `book-done` `book-done-late` `book-done-two` |
-| 13 | 예약 완료 · 상태 다시 확인 | `book-done-stale` |
-| 13 | 예약은 완료됐어요. 최신 상태를 불러오지 못했어요. | `book-done-stale` |
-| 13 | 예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기를 직접 신청해 주세요. | `book-full` |
-| 13 | 지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요. 남는 횟수는 예상이며 자동 예약을 보장하지 않아요. | `book-full` 외 6개 |
-| 13 | 예약 마감이 지났어요 | `book-closed` |
-| 13 | 예약되지 않았고 횟수도 차감되지 않았어요. | `book-closed` `book-conflict` `book-pass` |
-| 13 | 같은 시간에 다른 예약이 있어요 | `book-conflict` |
-| 13 | 고른 수강권을 쓸 수 없어요 | `book-pass` |
-| 13 | 이미 예약된 수업이에요 | `book-already` |
-| 13 | 예약하지 못했어요 | `book-fail` |
-| 13 | 예약 결과를 확인하는 중 | `book-checking` |
-| 13 | 예약 결과 확인 중 | `book-unknown` `day-13-unknown` |
-| 13 | 예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요. | `book-unknown` `day-13-unknown` |
-| 13 | 확인 중 | `day-13-unknown` |
-| 13 | 이 예약의 결과를 확인할 수 없어요 | `book-denied` |
-| 13 | 대기 신청됐어요 | `wait-done` `full-wait-done` |
-| 13 | 대기 신청 결과를 확인하는 중 | `wait-checking` |
-| 13 | 대기가 마감됐어요 | `wait-closed` |
-| 13 | 대기는 신청되지 않았어요. | `wait-closed` |
-| 13 | 방금 자리가 났어요 | `wait-seat` |
-| 13 | 대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요. | `wait-seat` |
-| 13 | 대기 취소 결과를 확인하는 중 | `wait-cancel-checking` |
-| 13 | 예약 취소 결과를 확인하는 중 | `cancel-checking` |
-| 14 | 센터 정보를 확인하는 중 | `return-loading` |
-| 14 | 남았어요 | `return-loading` `pass-tab` `pass-detail` `pass-tab-hold` `pass-tab-holding` `menu` |
-| 14 | 전체 | `return-loading` `pass-tab` `pass-detail` `pass-tab-hold` `pass-tab-holding` `menu` |
-| 14 | 3월 31일까지 | `return-loading` `pass-tab` `menu` |
-| 14 | 80일 남음 | `return-loading` `pass-tab` `pass-detail` `menu` |
-| 14 | 3개 수업 | `book-list` `book-sheet` `book-dialog` `book-busy` `resumed-class` |
-| 14 | 예약이 확정되면 그룹 10회권에서 1회 차감돼요. | `book-sheet` `book-dialog` `book-busy` |
-| 14 | 예약되지 않았어요 | `found-change` |
-| 14 | 횟수는 차감되지 않았어요. | `found-change` |
-| 14 | 지금은 새 예약을 받지 않아요 | `found-change` `class-tab` `class-tab-none` |
-| 14 | 이미 예약했거나 대기 중인 수업은 그대로 있어요. 마이페이지에서 보고 취소할 수 있어요. | `found-change` `class-tab` |
-| 14 | 궁금한 점은 센터에 문의해 주세요. | `found-change` `class-tab` `class-tab-none` `notice-tab` `inbox-notice-closed` |
-| 14 | 내 일정 보기 | `found-change` `class-tab` |
-| 14 | 센터에 전화 걸기 | `found-change` 외 7개 |
-| 14 | 1월 31일까지 | `pass-tab-2` |
-| 14 | 21일 남음 | `pass-tab-2` |
-| 14 | 지금은 홀딩을 신청할 수 없어요 | `pass-detail` |
-| 14 | 4월 5일까지 | `pass-tab-hold` `pass-tab-holding` |
-| 14 | 85일 남음 | `pass-tab-hold` `pass-tab-holding` |
-| 14 | 지금은 홀딩을 취소할 수 없어요 | `pass-tab-hold` |
-| 14 | 지금은 홀딩을 끝낼 수 없어요 | `pass-tab-holding` |
-| 14 | 지금은 공지사항을 볼 수 없어요 | `notice-tab` |
-| 14 | 다음 수업 | `my` 외 24개 |
-| 14 | 지금은 이 공지를 볼 수 없어요 | `inbox-notice-closed` |
-| 14 | 지금은 새 예약을 받지 않아서, 취소하면 다시 예약하지 못할 수 있어요 | `cancel-dialog` `cancel-busy` |
-| 14 | 예약 취소 결과를 확인하는 중 | `cancel-checking` |
-| 14 | 예약 취소 결과 확인 중 | `cancel-unknown` `my-unknown` |
-| 14 | 취소됐는지 아직 알 수 없어요. 다시 취소하지 말고 결과 확인을 눌러 주세요. | `cancel-unknown` |
-| 14 | 확인 중 | `my-unknown` |
-| 14 | 지금은 자리가 나도 자동으로 예약되지 않아요 | `sheet-b2` `wait-cancel-dialog` `wait-cancel-busy` |
-| 14 | 취소 마감까지 예약으로 바뀌지 않으면 대기가 끝나요. | `sheet-b2` `wait-cancel-dialog` `wait-cancel-busy` |
-| 14 | 지금은 새 대기를 받지 않아서, 취소하면 다시 신청하지 못할 수 있어요 | `wait-cancel-dialog` `wait-cancel-busy` |
-| 14 | 대기가 이미 끝났어요 | `wait-cancel-ended` |
-| 14 | 취소 마감이 지나 대기가 끝났어요. 횟수는 차감되지 않았어요. | `wait-cancel-ended` |
-| 14 | 1월 14일 필라테스 대기가 끝났어요. | `inbox-wait-ended` |
-| 14 | 신청되지 않았어요 | `apply-rejected` |
-| 14 | 센터에 내 정보를 보내지 않았어요. | `apply-rejected` |
-| 14 | 가상센터는 지금 자리를 바꿀 수 없어요. | `reorder` `reorder-3` `reorder-3-moved` |
-| 14 | 바꿀 수 있는 순서가 없어요. | `reorder` |
-| 14 | 지금은 새 등록을 받지 않아요. 연결을 끊으면 새 등록을 받을 때까지 다시 신청할 수 없어요 | `dc-dialog` `dc-busy` |
-| 14 | 지금은 새 등록을 받지 않아요. 취소하면 새 등록을 받을 때까지 다시 신청할 수 없어요 | `req-cancel-dialog` |
-| 14 | 확인한 뒤에 예약을 취소할 수 있어요. 다시 시도해 주세요. | `unknown` |
-| 14 | 센터 정보를 확인한 뒤 취소할 수 있어요 | `unknown-sheet` |
-| 부품 | 오늘까지 | `parts-b.html`의 `pass-cards-today` |
+1~12번은 글이나 쓰는 자리를 골라야 했던 것이고(2번은 그대로), 13~77번은 그대로 확정한 글이다. “확정 전 글”이 “같음”이면 글이 바뀌지 않았다. 상태는 HTML을 렌더링해 모았고, 전체 상태는 copy.md의 그 번호 행에 있다.
 
-"3월 31일까지"·"80일 남음"처럼 값이 든 글은 "{날짜}까지"·"{n}일 남음"·"{n}개 수업"·"{날짜}부터 예약"의 예다. 흐름 10의 카드 글은 [부품 미리보기](parts-b.html?s=pass-cards)에도 있다. "오늘까지"는 종료일 당일에 "{n}일 남음" 자리에 들어가며, 탭은 "1월 10일 · 오늘까지", 상세는 "1월 1일 ~ 1월 10일 · 오늘까지"처럼 한 줄로 읽힌다([규칙](../design-system.md#7-부품-상태-규격)의 수강권 카드). "예약됐어요"·"대기 신청됐어요"부터 "지금은 차감되지 않아요. …"까지 여섯 글은 대표 화면 시안(`mockups/`)에만 있던 글이라 2026-12-22 검증 지적으로 표시를 더했다. "12분 뒤에 …"·"25분 뒤에 …"의 분은 서버가 준 Retry-After를 올림한 값의 예다.
+| 번호 | 확정 전 글 | 확정 글 | copy.md | 쓰인 상태 |
+|---|---|---|---|---|
+| 1 | 홀딩 기간 1월 13일 ~ 1월 13일 | 홀딩 기간 {날짜} 하루 (예: 홀딩 기간 1월 13일 하루) | F13-12 | `13#sheet-need-why` `13#book-pass` |
+| 2 | 오늘까지 | 오늘까지 (예: 1월 10일 · 오늘까지) | F10-68 | 부품 미리보기 `pass-cards-today` |
+| 3 | 같음(흐름 14 `apply-rejected`에만 있던 글을 흐름 4에도 보임) | 신청되지 않았어요 | F4-37 | `4#apply-closed` `4#apply-rejected-closed` `14#apply-rejected` |
+| 3 | 같음(흐름 14 `apply-rejected`에만 있던 글을 흐름 4에도 보임) | 센터에 내 정보를 보내지 않았어요. | F4-38 | `4#apply-closed` `4#apply-rejected-closed` `14#apply-rejected` |
+| 4 | 예약됐어요 | 예약했어요 | F13-19 | `13#book-done` `13#book-done-late` `13#book-done-two` |
+| 4 | 대기 신청됐어요 | 대기를 신청했어요 | F13-35 | `13#wait-done` `13#full-wait-done` |
+| 5 | 같은 시간에 다른 예약이 있어요 | 시간이 겹치는 예약이나 대기가 있어요 | F13-25 | `13#book-conflict` |
+| 6 | 지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요. 남는 횟수는 예상이며 자동 예약을 보장하지 않아요. | 두 글로 나눔: 지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요. / 예상 값이며 자동 예약을 보장하지 않아요. | F13-23 · F12-14 | `13#book-full` `13#sheet-wait` `13#wait-dialog` `13#wait-busy` `13#wait-checking` `13#full-wait-dialog` `13#full-wait-busy` |
+| 7 | 예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기를 직접 신청해 주세요. | 예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기 신청을 눌러 주세요. | F13-22 | `13#book-full` |
+| 8 | 기간제 수강권이라 횟수가 차감되지 않아요. | {수강권 이름}은 횟수가 차감되지 않아요. (예: 1개월 자유권은 횟수가 차감되지 않아요.) | F13-14 | `13#sheet-two` `13#book-dialog-free` |
+| 9 | 그룹 10회권의 취소 가능 횟수가 0회예요. | {수강권 이름}의 취소 가능 횟수가 남지 않았어요. (예: 그룹 10회권의 취소 가능 횟수가 남지 않았어요.) | F13-15 | `13#sheet-limit0` `13#book-dialog-limit0` |
+| 10 | 지금은 새 예약을 받지 않아서, 취소하면 다시 예약하지 못할 수 있어요 | 지금은 새 예약을 받지 않아요. 취소하면 다시 예약하지 못할 수 있어요 | F14-15 | `14#cancel-dialog` `14#cancel-busy` |
+| 10 | 지금은 새 대기를 받지 않아서, 취소하면 다시 신청하지 못할 수 있어요 | 지금은 새 대기를 받지 않아요. 취소하면 다시 신청하지 못할 수 있어요 | F14-16 | `14#wait-cancel-dialog` `14#wait-cancel-busy` |
+| 11 | 12분 뒤에 확인할 수 있어요 | {n}분 뒤에 탈퇴할 수 있어요 (예: 12분 뒤에 탈퇴할 수 있어요) | F9-28 | `9#wd-pw-locked` |
+| 12 | 바꿀 수 있는 순서가 없어요. | 바꿀 수 있는 순서가 없어요 | F14-25 | `14#reorder` |
+| 13 | 같음 | 남았어요 | F10-64 | `10#pass-tab` `10#pass-detail-loading` `10#pass-detail` `10#pass-history-error` `10#hold-done` `10#pass-tab-hold` 외 16곳 |
+| 14 | 같음 | 전체 | F10-65 | `10#pass-tab` `10#pass-detail-loading` `10#pass-detail` `10#pass-history-error` `10#hold-done` `10#pass-tab-hold` 외 16곳 |
+| 15 | 같음 | {날짜}까지 (예: 3월 31일까지) | F10-66 | `10#pass-tab` `10#pass-tab-2` `10#pass-tab-revoked` `10#pass-tab-hold` `10#hold-cancel-dialog` `10#hold-cancel-busy` 외 14곳 |
+| 16 | 같음 | {n}일 남음 (예: 80일 남음) | F10-67 | `10#pass-tab` `10#pass-tab-2` `10#pass-tab-revoked` `10#pass-detail-loading` `10#pass-detail` `10#pass-detail-unlimited` 외 20곳 |
+| 17 | 같음 | 수업 목록을 불러오는 중 | F13-01 | `13#book-loading` |
+| 18 | 같음 | {n}개 수업 (예: 3개 수업) | F13-02 | `13#book-today` `13#pull-refresh` `13#cal-error` `13#offline` `13#day-5` `13#day-7` 외 107곳 |
+| 19 | 같음 | 수업 목록을 불러오지 못했어요 | F13-03 | `13#day-error` |
+| 20 | 같음 | 달력 표시를 불러오지 못했어요 | F13-04 | `13#cal-error` |
+| 21 | 같음 | {날짜} {시각}부터 예약 (예: 1월 12일 (화) 19:00부터 예약) | F13-05 | `13#day-26` `13#month-26` `13#view-notopen` |
+| 22 | 같음 | 겹치는 수업 {수업 이름} (예: 겹치는 수업 기초 요가) | F13-06 | `13#book-today` `13#pull-refresh` `13#cal-error` `13#day-12` `13#day-14` `13#week-prev` 외 34곳 |
+| 23 | 같음 | 이 수업을 더 볼 수 없어요 | F13-07 | `13#class-gone` |
+| 23 | 같음 | 수업 목록을 새로 불러왔어요. | F13-08 | `13#class-gone` |
+| 24 | 같음 | 수업 정보를 불러오는 중 | F13-09 | `13#sheet-loading` |
+| 25 | 같음 | 수업 정보를 불러오지 못했어요 | F13-10 | `13#sheet-error` |
+| 26 | 같음 | 취소 가능 횟수 {n}회 (예: 취소 가능 횟수 2회) | F13-11 | `13#sheet-book` `13#sheet-two` `13#sheet-two-p1` `13#sheet-late` `13#sheet-offline` `13#book-dialog` 외 18곳 |
+| 27 | 같음 | 예약이 확정되면 {수강권 이름}에서 1회 차감돼요. (예: 예약이 확정되면 그룹 10회권에서 1회 차감돼요.) | F13-13 | `13#sheet-book` `13#sheet-two-p1` `13#sheet-late` `13#sheet-limit0` `13#sheet-offline` `13#book-dialog` 외 11곳 |
+| 28 | 같음 | {수강권 이름}으로 예약하고 횟수는 차감되지 않아요 (예: 1개월 자유권으로 예약하고 횟수는 차감되지 않아요) | F13-16 | `13#book-dialog-free` |
+| 29 | 같음 | 쓸 수 있는 수강권이 있으면 예약할 수 있어요 | F13-17 | `13#sheet-need` `13#sheet-need-why` `13#sheet-nopass` `13#book-pass` |
+| 30 | 같음 | 연결되면 예약할 수 있어요 | F13-18 | `13#sheet-offline` |
+| 31 | 같음 | 예약 완료 · 상태 다시 확인 | F13-20 | `13#book-done-stale` |
+| 31 | 같음 | 예약은 완료됐어요. 최신 상태를 불러오지 못했어요. | F13-21 | `13#book-done-stale` |
+| 32 | 같음 | 예약 마감이 지났어요 | F13-24 | `13#book-closed` |
+| 33 | 같음 | 고른 수강권을 쓸 수 없어요 | F13-26 | `13#book-pass` |
+| 34 | 같음 | 예약되지 않았고 횟수도 차감되지 않았어요. | F13-27 | `13#book-closed` `13#book-conflict` `13#book-pass` |
+| 35 | 같음 | 이미 예약된 수업이에요 | F13-28 | `13#book-already` |
+| 36 | 같음 | 예약하지 못했어요 | F13-29 | `13#book-fail` |
+| 37 | 같음 | 예약 결과를 확인하는 중 | F13-30 | `13#book-checking` |
+| 38 | 같음 | 예약 결과 확인 중 | F13-31 | `13#book-unknown` `13#day-13-unknown` |
+| 38 | 같음 | 예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요. | F13-32 | `13#book-unknown` `13#day-13-unknown` |
+| 39 | 같음 | 확인 중 | F13-33 | `13#day-13-unknown` `14#my-unknown` |
+| 40 | 같음 | 이 예약의 결과를 확인할 수 없어요 | F13-34 | `13#book-denied` |
+| 41 | 같음 | 대기 신청 결과를 확인하는 중 | F13-36 | `13#wait-checking` |
+| 42 | 같음 | 대기가 마감됐어요 | F13-37 | `13#wait-closed` |
+| 42 | 같음 | 대기는 신청되지 않았어요. | F13-38 | `13#wait-closed` |
+| 43 | 같음 | 방금 자리가 났어요 | F13-39 | `13#wait-seat` |
+| 43 | 같음 | 대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요. | F13-40 | `13#wait-seat` |
+| 44 | 같음 | 대기 취소 결과를 확인하는 중 | F13-41 | `13#wait-cancel-checking` |
+| 45 | 같음 | 예약 취소 결과를 확인하는 중 | F13-42 | `13#cancel-checking` `14#cancel-checking` |
+| 46 | 같음 | 예약 취소 결과 확인 중 | F14-01 | `14#cancel-unknown` `14#my-unknown` |
+| 46 | 같음 | 취소됐는지 아직 알 수 없어요. 다시 취소하지 말고 결과 확인을 눌러 주세요. | F14-02 | `14#cancel-unknown` |
+| 47 | 같음 | 대기가 이미 끝났어요 | F14-03 | `14#wait-cancel-ended` |
+| 47 | 같음 | 취소 마감이 지나 대기가 끝났어요. 횟수는 차감되지 않았어요. | F14-04 | `14#wait-cancel-ended` |
+| 48 | 같음 | 다음 수업 | F12-24 | `12#my` `12#my-profile-error` `12#my-profile-saved` `12#sheet-b1` `12#cancel-dialog` `12#cancel-busy` 외 33곳 |
+| 49 | 같음 | 센터 정보를 확인하는 중 | F14-05 | `14#return-loading` |
+| 50 | 같음 | 예약되지 않았어요 | F14-06 | `14#found-change` |
+| 50 | 같음 | 횟수는 차감되지 않았어요. | F14-07 | `14#found-change` |
+| 51 | 같음 | 지금은 새 예약을 받지 않아요 | F14-08 | `14#found-change` `14#class-tab` `14#class-tab-none` |
+| 52 | 같음 | 이미 예약했거나 대기 중인 수업은 그대로 있어요. 마이페이지에서 보고 취소할 수 있어요. | F14-09 | `14#found-change` `14#class-tab` |
+| 53 | 같음 | 내 일정 보기 | F14-10 | `14#found-change` `14#class-tab` |
+| 54 | 같음 | 궁금한 점은 센터에 문의해 주세요. | F14-11 | `14#found-change` `14#class-tab` `14#class-tab-none` `14#notice-tab` `14#inbox-notice-closed` |
+| 55 | 같음 | 센터에 전화 걸기 | F14-12 | `14#found-change` `14#pass-detail` `14#pass-tab-hold` `14#pass-tab-holding` `14#class-tab` `14#class-tab-none` `14#notice-tab` `14#inbox-notice-closed` |
+| 56 | 같음 | 지금은 자리가 나도 자동으로 예약되지 않아요 | F14-13 | `14#sheet-b2` `14#wait-cancel-dialog` `14#wait-cancel-busy` |
+| 56 | 같음 | 취소 마감까지 예약으로 바뀌지 않으면 대기가 끝나요. | F14-14 | `14#sheet-b2` `14#wait-cancel-dialog` `14#wait-cancel-busy` |
+| 57 | 같음 | 확인한 뒤에 예약을 취소할 수 있어요. 다시 시도해 주세요. | F14-17 | `14#unknown` |
+| 58 | 같음 | 센터 정보를 확인한 뒤 취소할 수 있어요 | F14-18 | `14#unknown-sheet` |
+| 59 | 같음 | 지금은 홀딩을 신청할 수 없어요 | F14-19 | `14#pass-detail` |
+| 60 | 같음 | 지금은 홀딩을 취소할 수 없어요 | F14-20 | `14#pass-tab-hold` |
+| 61 | 같음 | 지금은 홀딩을 끝낼 수 없어요 | F14-21 | `14#pass-tab-holding` |
+| 62 | 같음 | 지금은 새 등록을 받지 않아요. 연결을 끊으면 새 등록을 받을 때까지 다시 신청할 수 없어요 | F14-22 | `14#dc-dialog` `14#dc-busy` |
+| 63 | 같음 | 지금은 새 등록을 받지 않아요. 취소하면 새 등록을 받을 때까지 다시 신청할 수 없어요 | F14-23 | `14#req-cancel-dialog` |
+| 64 | 같음 | {센터 이름}는 지금 자리를 바꿀 수 없어요. (예: 가상센터는 지금 자리를 바꿀 수 없어요.) | F14-24 | `14#reorder` `14#reorder-3` `14#reorder-3-moved` |
+| 65 | 같음 | 지금은 공지사항을 볼 수 없어요 | F14-26 | `14#notice-tab` |
+| 66 | 같음 | 지금은 이 공지를 볼 수 없어요 | F14-27 | `14#inbox-notice-closed` |
+| 67 | 같음 | {날짜} {수업 이름} 대기가 끝났어요. (예: 1월 14일 필라테스 대기가 끝났어요.) | F14-28 | `14#inbox-wait-ended` |
+| 68 | 같음 | {n}분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요. (예: 12분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요.) | F1-32 | `1#login-locked` |
+| 69 | 같음 | {n}분 뒤에 로그인할 수 있어요 (예: 12분 뒤에 로그인할 수 있어요) | F1-33 | `1#login-locked` |
+| 70 | 같음 | 지금은 인증번호를 보낼 수 없어요 | C-20 | `2#info-limited` `2#otp-limited` `3#phone-limited` `3#otp-limited` `7#phone-new-limited` `7#phone-otp-limited` |
+| 70 | 같음 | {n}분 뒤에 다시 받을 수 있어요. (예: 25분 뒤에 다시 받을 수 있어요.) | C-21 | `2#info-limited` `2#otp-limited` `3#phone-limited` `3#otp-limited` `7#phone-new-limited` `7#phone-otp-limited` |
+| 71 | 같음 | {n}분 뒤에 인증번호를 받을 수 있어요 (예: 25분 뒤에 인증번호를 받을 수 있어요) | C-22 | `2#info-limited` `3#phone-limited` `7#phone-new-limited` |
+| 72 | 같음 | 이 인증번호는 더 쓸 수 없어요 | C-23 | `2#otp-exceeded` `3#otp-exceeded` `7#phone-otp-exceeded` |
+| 73 | 같음 | 잠시 비밀번호를 확인할 수 없어요 | C-24 | `7#phone-pw-locked` `9#wd-pw-locked` |
+| 73 | 같음 | {n}분 뒤에 다시 시도할 수 있어요. (예: 12분 뒤에 다시 시도할 수 있어요.) | C-25 | `7#phone-pw-locked` `9#wd-pw-locked` |
+| 74 | 같음 | {n}분 뒤에 확인할 수 있어요 (예: 12분 뒤에 확인할 수 있어요) | F7-53 | `7#phone-pw-locked` |
+| 75 | 같음 | 비밀번호를 확인한 지 10분이 지났어요 | F7-54 | `7#phone-reauth` |
+| 75 | 같음 | 번호를 바꾸려면 비밀번호를 다시 입력해 주세요. | F7-55 | `7#phone-reauth` |
+| 76 | 같음 | 밝기 | F7-56 | `7#theme-system` `7#theme-light` `7#theme-dark` |
+| 76 | 같음 | 색상 | F7-57 | `7#theme-system` `7#theme-light` `7#theme-dark` |
+| 77 | 같음 | 청록 | F7-58 | `7#theme-system` `7#theme-light` `7#theme-dark` |
+| 77 | 같음 | 데님 | F7-59 | `7#theme-system` `7#theme-light` `7#theme-dark` |
+| 77 | 같음 | 핑크 | F7-60 | `7#theme-system` `7#theme-light` `7#theme-dark` |
 
-흐름 14는 회원에게 정지·운영 중단이라는 말과 이유, 다시 운영한다는 사실을 알리지 않는다(2026-12-22 사용자 결정, [검토 기록 15.2절](README.md#flow-14)). 할 수 없는 일만 “지금은 ~” 꼴로 적는다. “지금은 새 등록을 받지 않아요”는 [02](../../foundation/02-requirements.md#32-센터-검색과-등록)의 확정 문구라 점선이 없다. “남았어요”·“전체”·“{날짜}까지”·“{n}일 남음”·“다음 수업”·“{n}개 수업”·“예약이 확정되면 그룹 10회권에서 1회 차감돼요.”·“예약 취소 결과를 확인하는 중”·“확인 중”은 흐름 10·12·13과 같은 글이다. “1월 14일 필라테스 대기가 끝났어요.”는 서버가 저장하는 알림 글의 예라 8단계 서버 알림 글과 맞춘다. “센터 정보를 확인하는 중”은 갱신 표시의 글이다.
+글과 함께 바뀐 것:
 
-점선은 없지만 함께 확인할 글(흐름 13): "겹치는 수업 {이름}"(copy.md의 낭독 이름을 화면 글로 씀), "취소 가능 횟수 2회", "홀딩 기간 1월 13일 ~ 1월 13일".
+- **1번**: 홀딩 기간이 하루뿐일 때만 “하루”로 쓴다. 홀딩 신청 확인창과 홀딩 내역은 요일을 넣어 “1월 13일 (수) 하루”다. 하루짜리 확인창·내역은 시안에 상태가 없어 규칙만 적었다([copy.md 1.4절](../copy.md#14-숫자날짜시간)).
+- **3번**: 동의하고 신청한 사이에 센터가 등록을 닫은 경우를 흐름 4에도 그렸다(`4#apply-closed` 신청 이력 없음, `4#apply-rejected-closed` 거절 이력 있음). 신청을 보내지 않고 그냥 연 상세(`4#detail-closed` `4#detail-rejected-closed`)에는 이 안내가 없다.
+- **6번**: 나눈 뒤 글은 “자동 예약되면 남는 횟수” 바로 아래에 둔다.
+- **11번**: 버튼이 “탈퇴하기”인 흐름 9만 바꿨다. 버튼이 “확인”인 `7#phone-pw-locked`는 74번 “12분 뒤에 확인할 수 있어요” 그대로다.
+- **12번**: 저장 버튼 위 사유 자리로 옮기고, `14#reorder`에서만 “순서를 바꾸면 저장할 수 있어요”를 뺐다.
+
+값이 든 글은 `{…}` 자리의 예다. “오늘까지”는 종료일 당일에 “{n}일 남음” 자리에 들어가며, 탭은 “1월 10일 · 오늘까지”, 상세는 “1월 1일 ~ 1월 10일 · 오늘까지”처럼 한 줄로 읽힌다([규칙](../design-system.md#7-부품-상태-규격)의 수강권 카드).
+
+흐름 14는 회원에게 정지·운영 중단이라는 말과 이유, 다시 운영한다는 사실을 알리지 않는다(2026-12-22 사용자 결정, [검토 기록 15.2절](README.md#flow-14)). 할 수 없는 일만 “지금은 ~” 꼴로 적는다. “지금은 새 등록을 받지 않아요”는 [02](../../foundation/02-requirements.md#32-센터-검색과-등록)의 확정 문구라 이 표에 없다.
+
+점선 없이 함께 확인하던 글(흐름 13) 세 개는 모두 이번 확정에 들어 있다: “홀딩 기간 1월 13일 ~ 1월 13일”은 1번(글이 바뀜), “겹치는 수업 {수업 이름}”은 22번, “취소 가능 횟수 2회”는 26번이다. 이번 확정에서 빠진 글은 없다.
 
 ## 핵심 문구(2026-12-17 사용자 확정)
 

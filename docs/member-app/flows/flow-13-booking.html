@@ -915,7 +915,7 @@ function colorChoice() {
   const cur = document.documentElement.dataset.color;
   return '<div class="choice stack" role="radiogroup" aria-label="' + "색상" + '">' + COLORS.map(function (c) {
     const id = uid("o"), on = c[0] === cur;
-    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + T(c[1]) + '</label>';
+    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + c[1] + '</label>';
   }).join("") + '</div>';
 }
 /* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
@@ -962,9 +962,9 @@ function daysLeft(period) {
    종료일 당일이면 "0일 남음" 대신 "오늘까지"로 잇는다(예: "3월 31일 · 오늘까지") */
 function passFace(p, full) {
   const days = p.status !== "시작 전", left = daysLeft(p.period), end = p.period.split(" ~ ")[1];
-  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + T("남았어요") : ' aria-hidden="true">&nbsp;') + '</span></span>' +
-    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
-    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? T(end + "까지") : end) + (days ? " · " + T(left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + "남았어요" : ' aria-hidden="true">&nbsp;') + '</span></span>' +
+    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + "전체" + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? end + "까지" : end) + (days ? " · " + (left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
 }
 /* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
 function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
@@ -1424,7 +1424,7 @@ const KIM = "김하늘 강사", LEE = "이수민 강사";
 function cls(time, name, n, w, act, go, note) { return { time: time, name: name, coach: name === "필라테스" || name === "기구 필라테스" ? LEE : KIM, n: n, w: w, act: act, go: go, note: note }; }
 const BOOK = ["예약하기", "book"], WAIT = ["대기 신청", "wait"], NEED = ["수강권 필요", "wait"], MINE = ["예약중", "booked"], INLINE = ["대기중", "waiting"];
 const OVERLAP = function (name) { return "겹치는 수업 " + name; };
-const OPENS = T("1월 12일 (화) 19:00부터 예약");
+const OPENS = "1월 12일 (화) 19:00부터 예약";
 const DAY = {
   5: [cls("19:00~20:00", "기초 요가", 7, 0, [ATT.p, "att"], "sheet-present")],
   7: [cls("19:00~20:00", "필라테스", 6, 0, [ATT.a, "att"], "sheet-absent")],
@@ -1471,7 +1471,7 @@ function monthId(d) { return d === 10 ? "month" : "month-" + d; }
 function page(o) {
   const d = o.d, has = DAY[d].length && !o.list;
   return xhome({ title: "수업예약", titleSr: true, toast: o.toast, sheet: o.sheet, dialog: o.dialog,
-    body: (o.top || "") + (o.cal || calendar(o)) + (o.mid || "") + secHead(dn(d), has ? T(DAY[d].length + "개 수업") : "") + (o.list || classList(d, o.patch)) }, "class");
+    body: (o.top || "") + (o.cal || calendar(o)) + (o.mid || "") + secHead(dn(d), has ? DAY[d].length + "개 수업" : "") + (o.list || classList(d, o.patch)) }, "class");
 }
 
 /* ----- 14 상세 시트 ----- */
@@ -1481,8 +1481,8 @@ function lesson(d, i, over) {
 }
 const WHY = { type: "이 수업에 쓸 수 없는 수강권이에요", period: "기간이 맞지 않아요", left: "남은 횟수가 없어요", hold: "홀딩 기간이에요" };
 const G10 = { name: "그룹 10회권", period: "1월 1일 ~ 3월 31일", left: "4회", after: "3회", cancel: "2회" };
-/* 1월 13일 하루 홀딩 중인 같은 권(종료일은 하루 늘어난다). 12일 예약·14일 대기와 겹치지 않는 기간이다 */
-const G10_HOLD = Object.assign({}, G10, { period: "1월 1일 ~ 4월 1일", hold: "1월 13일 ~ 1월 13일" });
+/* 1월 13일 하루 홀딩 중인 같은 권(종료일은 하루 늘어난다). 12일 예약·14일 대기와 겹치지 않는 기간이다. 하루짜리 홀딩은 "~" 대신 "하루"로 적는다(copy.md 1.4절) */
+const G10_HOLD = Object.assign({}, G10, { period: "1월 1일 ~ 4월 1일", hold: "1월 13일 하루" });
 const FREE = { name: "1개월 자유권", period: "1월 1일 ~ 1월 31일", left: "무제한", after: "무제한", cancel: "제한 없음" };
 /* 수강권 고르기. list [[권, { bad 불가 사유, go 고르기 이동 }]]는 종료일순, on 고른 번호, wait면 지금 차감이 없어 현재 잔여만 보인다 */
 function passPick(list, on, wait) {
@@ -1495,9 +1495,9 @@ function passPick(list, on, wait) {
       '<span class="po-left"><span class="sr">남은 횟수 </span>' + (sel && !wait && p.left !== p.after ? p.left + ' → ' + p.after : p.left) + '</span></label>';
   }).join("") + '</div>');
 }
-function sumBook(p) { return summary("예약하면", [["예약 후 남는 횟수", V(p.after)], ["취소 가능 횟수", p.cancel === "⚠ 0회" ? ZERO : V(p.cancel)]], p === FREE ? T("기간제 수강권이라 횟수가 차감되지 않아요.") : T("예약이 확정되면 " + p.name + "에서 1회 차감돼요.")); }
-/* 대기는 지금 차감이 없다는 말을 맨 앞에 */
-const SUM_WAIT = '<div class="summary"><p class="card-title">대기 신청하면</p><p class="muted">' + T("지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요. 남는 횟수는 예상이며 자동 예약을 보장하지 않아요.") + '</p>' + kv([["자동 예약되면 남는 횟수", V("3회")], ["취소 가능 횟수", V("2회")]]) + '</div>';
+function sumBook(p) { return summary("예약하면", [["예약 후 남는 횟수", V(p.after)], ["취소 가능 횟수", p.cancel === "⚠ 0회" ? ZERO : V(p.cancel)]], p === FREE ? p.name + "은 횟수가 차감되지 않아요." : "예약이 확정되면 " + p.name + "에서 1회 차감돼요."); }
+/* 대기는 지금 차감이 없다는 말을 맨 앞에, 예상이라는 말은 예상 횟수 바로 아래에(대기중 시트와 같은 글) */
+const SUM_WAIT = '<div class="summary"><p class="card-title">대기 신청하면</p><p class="muted">' + "지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요." + '</p>' + kv([["자동 예약되면 남는 횟수", V("3회")]]) + '<p class="muted">' + CB2.tail + '</p>' + kv([["취소 가능 횟수", V("2회")]]) + '</div>';
 const PICK = [[FREE, { bad: "type" }], [G10]];
 function bookSheet(c, o) {
   o = o || {};
@@ -1511,7 +1511,7 @@ function askDialog(title, lines, ok, o) {
 }
 function bookDialog(c, o) {
   const p = o.p || G10;
-  return askDialog(c.title + "를 예약할까요?", (o.late ? [{ alert: "⚠ " + NO_CANCEL }] : []).concat([p === FREE ? T("1개월 자유권으로 예약하고 횟수는 차감되지 않아요") : p.name + '에서 1회 차감 <span class="num">(' + p.left + " → " + p.after + ')</span>',
+  return askDialog(c.title + "를 예약할까요?", (o.late ? [{ alert: "⚠ " + NO_CANCEL }] : []).concat([p === FREE ? "1개월 자유권으로 예약하고 횟수는 차감되지 않아요" : p.name + '에서 1회 차감 <span class="num">(' + p.left + " → " + p.after + ')</span>',
     "취소 가능 횟수 " + (p.cancel === "⚠ 0회" ? ZERO : V(p.cancel)), "취소 마감 " + V(c.close)]), "예약 확정", o);
 }
 function waitDialog(c, o) { return askDialog(c.title + " 대기를 신청할까요?", ["지금은 차감되지 않아요", "빈자리가 생기면 자동으로 예약되고 1회 차감돼요", "취소 마감 " + V(c.close)], "대기 신청 확정", o); }
@@ -1546,9 +1546,9 @@ function waitSet(id, c, i, doneRow, from, base) {
       next: [["성공", id + "-done"]].concat(id === "wait" ? [["WAITLIST_CLOSED", "wait-closed"], ["STATE_CHANGED(자리가 남)", "wait-seat"], ["응답 유실", "wait-checking"], ["ACCESS_DENIED", "access-lost"]] : []),
       render: function () { return page({ d: 13, patch: patch, sheet: waitSheet(c, { lock: true, foot: btn("대기 신청", {}) }), dialog: waitDialog(c, { busy: true }) }); } },
     { id: id + "-done", group: g, name: "대기 신청 완료 → 대기중과 내 순번" + tag, api: "24 → B(waiting) · 13·14·15·16 갱신 → 13일 waiting", cases: ["T08"], refs: ["02 BKG-06(02-requirements.md:384) 버튼이 대기중으로", "07-api-specification.md:272 차감·알림 없이 순번을 부여"], note: id === "wait" ? undefined : "대기중 카드부터는 sheet-waiting-new와 같아 잇지 않는다.",
-      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["wait"] } }), patch: after, toast: T("대기 신청됐어요") }); } }
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["wait"] } }), patch: after, toast: "대기를 신청했어요" }); } }
   ].concat(id === "wait" ? [{ id: "wait-checking", group: g, name: "응답 유실 → X8로 결과 확인 중", next: [["DONE", "wait-done"], ["UNKNOWN → 같은 R로 24 다시", "wait-busy"], ["ACCESS_DENIED", "book-denied"]], api: "X8(join_waitlist, R, null, {L, P1})", cases: ["T19"], refs: ["07-api-specification.md:120"],
-    render: function () { return page({ d: 13, sheet: waitSheet(c, { top: notice("info", T("대기 신청 결과를 확인하는 중"), "잠시 뒤에 자동으로 다시 확인해요."), lock: true, foot: btn("결과 확인", { busy: true }) }) }); } }] : []);
+    render: function () { return page({ d: 13, sheet: waitSheet(c, { top: notice("info", "대기 신청 결과를 확인하는 중", "잠시 뒤에 자동으로 다시 확인해요."), lock: true, foot: btn("결과 확인", { busy: true }) }) }); } }] : []);
 }
 /* 자동 예약(승격)된 1월 14일 필라테스 */
 const PROMOTED = { w: 1, act: MINE, note: null, go: "sheet-promoted" };
@@ -1566,7 +1566,7 @@ const NEW_WAIT = Object.assign({}, C_WAIT, { count: "8/8명 · 대기 3", rank: 
 function checking(d, sheet, o) { return page({ d: d, sheet: Object.assign(sheet, o) }); }
 const AUTO_CHECK = "잠시 뒤에 자동으로 다시 확인해요.";
 function deadBtn(label, why) { return btn(label, { disabled: why }); }
-const NEED_WHY = T("쓸 수 있는 수강권이 있으면 예약할 수 있어요");
+const NEED_WHY = "쓸 수 있는 수강권이 있으면 예약할 수 있어요";
 
 const FLOW = {
   id: "flow-13-booking",
@@ -1578,7 +1578,7 @@ const FLOW = {
       api: "09 → today 2027-01-10 → 13(C, 2027-01-10)·15(C, 2027-01-10~01-17) 조회 중", cases: [],
       refs: ["02 CLS-10(02-requirements.md:346) 처음 열면 오늘이 선택돼 있고 주 단위", "screen-flows.md:168 첫 조회는 진행 표시", "07-api-specification.md:247·249 13·15"],
       note: "달력 틀은 오늘 날짜만으로 그리고 기록 기호는 15가 온 뒤에 채운다.",
-      render: function () { return page({ d: 10, cal: calendar({ d: 10, noMarks: true }), list: loading(T("수업 목록을 불러오는 중")) }); } },
+      render: function () { return page({ d: 10, cal: calendar({ d: 10, noMarks: true }), list: loading("수업 목록을 불러오는 중") }); } },
     dayState(10, "오늘(1월 10일) · 주 달력 · 수업 6개", { group: "처음 열기·조회", cases: ["T13", "T21"],
       refs: ["02 CLS-01~08(02-requirements.md:337~344)", "02-requirements.md:520~535 버튼 상태를 위에서부터 판정", "02-requirements.md:547 끝과 시작이 같으면 겹치지 않는다(18:00~19:00 필라테스와 19:00 저녁 요가)", "screen-flows.md:288·290"],
       note: "종료·예약 마감·예약하기·예약중·시간 중복·대기 마감이 한 화면에 있다. 20:00 필라테스는 취소 마감(17:00)이 되어 대기를 받지 않는다. 카드 어디를 눌러도 상세가 열린다(CLS-11)." }),
@@ -1587,11 +1587,11 @@ const FLOW = {
       render: function () { return page({ d: 10, top: refreshing("새로 확인하는 중") }); } },
     { id: "day-error", group: "처음 열기·조회", name: "13 실패 → 목록만 다시 시도", api: "13 → TEMPORARILY_UNAVAILABLE · 15 결과는 유지", cases: ["T30"],
       refs: ["screen-flows.md:288 오류는 실패한 영역 재시도", "07-api-specification.md:142 503"],
-      render: function () { return page({ d: 10, list: empty("cloudoff", T("수업 목록을 불러오지 못했어요"), "연결을 확인한 뒤 다시 시도해 주세요.", btn("다시 시도", { kind: "secondary", block: false, go: "book-today" })) }); } },
+      render: function () { return page({ d: 10, list: empty("cloudoff", "수업 목록을 불러오지 못했어요", "연결을 확인한 뒤 다시 시도해 주세요.", btn("다시 시도", { kind: "secondary", block: false, go: "book-today" })) }); } },
     { id: "cal-error", group: "처음 열기·조회", name: "15 실패 → 달력 표시만 다시 시도", api: "15 → TEMPORARILY_UNAVAILABLE · 13 결과는 유지", cases: ["T30"],
       refs: ["screen-flows.md:288 오류는 실패한 영역 재시도", "screen-flows.md:286 표시 없는 날짜도 13을 연다"],
       note: "기호가 없는 것이 기록 없음으로 읽히지 않게 달력 바로 아래에 알린다. 날짜와 목록은 그대로 쓸 수 있다.",
-      render: function () { return page({ d: 10, cal: calendar({ d: 10, noMarks: true }), mid: card(notice("warn", T("달력 표시를 불러오지 못했어요"), "연결을 확인한 뒤 다시 시도해 주세요.") + btn("다시 시도", { kind: "secondary", go: "book-today" })) }); } },
+      render: function () { return page({ d: 10, cal: calendar({ d: 10, noMarks: true }), mid: card(notice("warn", "달력 표시를 불러오지 못했어요", "연결을 확인한 뒤 다시 시도해 주세요.") + btn("다시 시도", { kind: "secondary", go: "book-today" })) }); } },
     { id: "offline", group: "처음 열기·조회", name: "오프라인 · 읽어 둔 정보와 안내", api: "연결 없음 · 변경은 보내지 않는다", cases: ["T30"],
       refs: ["screen-flows.md:171 오프라인 안내와 다시 시도, 예약·대기·취소를 보내거나 연결 회복 때 자동 제출하지 않는다"],
       note: "카드를 누르면 14를 읽을 수 없어 sheet-error가 열린다.",
@@ -1640,12 +1640,12 @@ const FLOW = {
     /* ----- 상세 시트: 새 예약 ----- */
     { id: "sheet-loading", group: "수업 상세 · 예약", name: "14·17 조회 중", next: [["성공", "sheet-book"], ["실패", "sheet-error"], ["미노출(ACCESS_DENIED)", "class-gone"]], api: "14(L)·17(C) 조회 중", cases: [],
       refs: ["screen-flows.md:168 필요한 값이 없으면 제출을 막는다", "07-api-specification.md:248 14"], note: "카드를 누르면 이 상태를 거친다. 휴대폰 안 이동은 바로 결과 시트로 잇는다.",
-      render: function () { return page({ d: 13, sheet: { title: C_BOOK.title, close: TO13, body: loading(T("수업 정보를 불러오는 중")) } }); } },
+      render: function () { return page({ d: 13, sheet: { title: C_BOOK.title, close: TO13, body: loading("수업 정보를 불러오는 중") } }); } },
     { id: "sheet-error", group: "수업 상세 · 예약", name: "14 실패 → 다시 시도", api: "14 → TEMPORARILY_UNAVAILABLE", cases: ["T30"], refs: ["screen-flows.md:171 다시 시도", "07-api-specification.md:142"],
-      render: function () { return page({ d: 13, sheet: { title: C_BOOK.title, close: TO13, body: empty("cloudoff", T("수업 정보를 불러오지 못했어요"), "연결을 확인한 뒤 다시 시도해 주세요.", btn("다시 시도", { kind: "secondary", block: false, go: "sheet-book" })) } }); } },
+      render: function () { return page({ d: 13, sheet: { title: C_BOOK.title, close: TO13, body: empty("cloudoff", "수업 정보를 불러오지 못했어요", "연결을 확인한 뒤 다시 시도해 주세요.", btn("다시 시도", { kind: "secondary", block: false, go: "sheet-book" })) } }); } },
     { id: "class-gone", group: "수업 상세 · 예약", name: "14 미노출 거절 → 목록으로", api: "14(L) → ACCESS_DENIED(미노출) → 09에 C 있음 → 13 다시", cases: ["T28"],
       refs: ["screen-flows.md:298 미노출 거절은 허용된 목록으로", "07-api-specification.md:248 미노출은 권한", "copy.md F4-19와 같은 꼴"], note: "센터가 그사이 수업을 미노출로 바꾼 가정. 센터 자체의 접근 상실은 access-lost.",
-      render: function () { const r = page({ d: 13, top: notice("info", T("이 수업을 더 볼 수 없어요"), T("수업 목록을 새로 불러왔어요.")), list: '<ul class="list" aria-label="수업 목록">' + DAY[13].slice(1).map(classItem).join("") + '</ul>' }); r.body = r.body.replace("</h2></div>", '</h2><span class="muted num">' + T("2개 수업") + '</span></div>'); return r; } },
+      render: function () { const r = page({ d: 13, top: notice("info", "이 수업을 더 볼 수 없어요", "수업 목록을 새로 불러왔어요."), list: '<ul class="list" aria-label="수업 목록">' + DAY[13].slice(1).map(classItem).join("") + '</ul>' }); r.body = r.body.replace("</h2></div>", '</h2><span class="muted num">' + "2개 수업" + '</span></div>'); return r; } },
     { id: "sheet-book", group: "수업 상세 · 예약", name: "예약하기 · 두 권 중 한 권만 쓸 수 있음", api: "14(L) → action book, choices[P2 eligible=false PASS_TYPE_MISMATCH, P1 eligible=true afterBooking 3·cancelsLeft 2], selectedPassId P1", cases: ["T09"],
       refs: ["02 BKG-01·09·11·12(02-requirements.md:379·387·389·390)", "02-requirements.md:398~417 바텀시트 내용과 선택 박스", "screen-flows.md:302 종료일순, 첫 적격 권 기본 선택", "09-member-design.md 예약 시안 질문 1"],
       note: "1개월 자유권은 이 시안에서 요가 수업에만 쓰는 권으로 가정한다.",
@@ -1661,7 +1661,7 @@ const FLOW = {
       render: function () { return page({ d: 10, sheet: bookSheet(C_LATE, { warn: WARN_CLOSED, close: { go: "book-today" }, foot: btn("예약하기", { go: "book-dialog-late" }) }) }); } },
     { id: "sheet-limit0", group: "수업 상세 · 예약", name: "취소 가능 횟수 0회 권으로 새 예약(별도 가정)", api: "14(L) → P1 eligible, cancelsLeft 0", cases: ["T10"],
       refs: ["02-requirements.md:586 취소 가능 횟수가 0인 수강권으로 예약하거나 대기 신청할 때 안내", "screen-flows.md:302 0회는 \"⚠ 0회\"", "design-system.md 7절 예상 결과 상자"], note: "예약은 할 수 있다. 대기 신청 시트에서도 같은 안내와 값을 보인다.",
-      render: function () { const p = Object.assign({}, G10, { cancel: "⚠ 0회" }); return page({ d: 13, sheet: bookSheet(C_BOOK, { pick: [[FREE, { bad: "type" }], [Object.assign({}, p, { cancel: ZERO })]], p: p, warn: notice("warn", NO_CANCEL, T("그룹 10회권의 취소 가능 횟수가 0회예요.")), close: TO13, foot: btn("예약하기", { go: "book-dialog-limit0" }) }) }); } },
+      render: function () { const p = Object.assign({}, G10, { cancel: "⚠ 0회" }); return page({ d: 13, sheet: bookSheet(C_BOOK, { pick: [[FREE, { bad: "type" }], [Object.assign({}, p, { cancel: ZERO })]], p: p, warn: notice("warn", NO_CANCEL, p.name + "의 취소 가능 횟수가 남지 않았어요."), close: TO13, foot: btn("예약하기", { go: "book-dialog-limit0" }) }) }); } },
     { id: "sheet-need", group: "수업 상세 · 예약", name: "수강권 필요 · 쓸 수 있는 권이 하나도 없음", api: "14(L) → action need_pass, choices 모두 eligible=false PASS_TYPE_MISMATCH, selectedPassId null", cases: ["T05"],
       refs: ["02 BKG-07·10(02-requirements.md:385·388)", "02-requirements.md:417 모두 고를 수 없고 맨 아래 버튼도 비활성", "screen-flows.md:302"],
       render: function () { return page({ d: 15, sheet: classSheet(C_NEED, { pass: passPick([[FREE, { bad: "type" }], [G10, { bad: "type" }]], -1), close: { go: "day-15" }, foot: deadBtn("예약하기", NEED_WHY) }) }); } },
@@ -1671,7 +1671,7 @@ const FLOW = {
     { id: "sheet-nopass", group: "수업 상세 · 예약", name: "수강권 필요 · 보유한 수강권이 없음(별도 가정)", api: "14(L) → action need_pass, choices []", cases: [], refs: ["02-requirements.md:419 선택 박스 자리에 \"보유한 수강권이 없어요\""],
       render: function () { return page({ d: 13, sheet: classSheet(C_BOOK, { pass: card('<h3 class="card-title">사용할 수강권</h3><p class="muted">보유한 수강권이 없어요</p>'), close: TO13, foot: deadBtn("예약하기", NEED_WHY) }) }); } },
     { id: "sheet-offline", group: "수업 상세 · 예약", name: "시트를 연 채 연결이 끊김 · 제출 막음", next: [["연결 회복 → 14 다시", "sheet-book"]], api: "연결 없음 · 22를 보내지 않는다", cases: ["T30"], refs: ["screen-flows.md:171 예약·대기·취소를 보내거나 연결 회복 때 자동 제출하지 않는다", "copy.md 1.5절 비활성 사유"],
-      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { top: notice("warn", "인터넷에 연결되어 있지 않아요", "연결되면 다시 시도해 주세요."), close: TO13, foot: deadBtn("예약하기", T("연결되면 예약할 수 있어요")) }) }); } },
+      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { top: notice("warn", "인터넷에 연결되어 있지 않아요", "연결되면 다시 시도해 주세요."), close: TO13, foot: deadBtn("예약하기", "연결되면 예약할 수 있어요") }) }); } },
 
     /* ----- 예약 확정 22 ----- */
     { id: "book-dialog", group: "예약 확정(22)", name: "예약 확인창 · 차감·취소 가능 횟수·취소 마감", api: "제출 직전 14 갱신 → 22 전", cases: ["T09"],
@@ -1680,7 +1680,7 @@ const FLOW = {
     { id: "book-dialog-late", group: "예약 확정(22)", name: "예약 확인창 · 취소할 수 없는 예약(마감 지남)", api: "22 전 · cancelClosed=true", cases: ["T10"], refs: ["design-system.md 7절 취소 불가면 경고 줄이 맨 앞", "02-requirements.md:586"], note: "처리 중은 book-busy와 같아 건너뛰고 바로 결과로 잇는다.",
       render: function () { return page({ d: 10, sheet: bookSheet(C_LATE, { warn: WARN_CLOSED, close: { go: "book-today" }, foot: btn("예약하기", {}) }), dialog: bookDialog(C_LATE, { late: true, back: "sheet-late" , go: "book-done-late"}) }); } },
     { id: "book-dialog-limit0", group: "예약 확정(22)", name: "예약 확인창 · 취소 가능 0회(별도 가정)", api: "22 전 · cancelsLeft 0", cases: ["T10"], refs: ["screen-flows.md:302 0회는 \"⚠ 0회\"", "design-system.md 7절"], note: "처리 중은 book-busy와 같아 건너뛰고 바로 결과로 잇는다. 이 상태만의 가정(취소 가능 0회)은 결과 뒤로 이어지지 않아, book-done의 카드를 열면 기본 가정의 2회로 보인다.",
-      render: function () { const p = Object.assign({}, G10, { cancel: "⚠ 0회" }); return page({ d: 13, sheet: bookSheet(C_BOOK, { pick: [[FREE, { bad: "type" }], [Object.assign({}, p, { cancel: ZERO })]], p: p, warn: notice("warn", NO_CANCEL, T("그룹 10회권의 취소 가능 횟수가 0회예요.")), close: TO13, foot: btn("예약하기", {}) }), dialog: bookDialog(C_BOOK, { p: p, late: true, back: "sheet-limit0" , go: "book-done"}) }); } },
+      render: function () { const p = Object.assign({}, G10, { cancel: "⚠ 0회" }); return page({ d: 13, sheet: bookSheet(C_BOOK, { pick: [[FREE, { bad: "type" }], [Object.assign({}, p, { cancel: ZERO })]], p: p, warn: notice("warn", NO_CANCEL, p.name + "의 취소 가능 횟수가 남지 않았어요."), close: TO13, foot: btn("예약하기", {}) }), dialog: bookDialog(C_BOOK, { p: p, late: true, back: "sheet-limit0" , go: "book-done"}) }); } },
     { id: "book-dialog-free", group: "예약 확정(22)", name: "예약 확인창 · 기간제(차감 없음)", api: "22(L, P2) 전", cases: ["T09"], refs: ["screen-flows.md:302 횟수제만 1회 차감", "02-requirements.md:402·567"], note: "처리 중은 book-busy와 같아 건너뛰고 바로 결과로 잇는다.",
       render: function () { return page({ d: 13, sheet: bookSheet(C_TWO, { pick: [[FREE], [G10]], on: 0, p: FREE, close: TO13, foot: btn("예약하기", {}) }), dialog: bookDialog(C_TWO, { p: FREE, back: "sheet-two" , go: "book-done-two"}) }); } },
     { id: "book-dialog-p1", group: "예약 확정(22)", name: "예약 확인창 · 바꾼 권(그룹 10회권)", api: "22(L, P1) 전", cases: ["T09"], refs: ["design-system.md 7절 선택한 권 기준"], note: "처리 중은 book-busy와 같아 건너뛰고 바로 결과로 잇는다.",
@@ -1691,41 +1691,41 @@ const FLOW = {
       render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { lock: true, foot: btn("예약하기", {}) }), dialog: bookDialog(C_BOOK, { busy: true }) }); } },
     { id: "book-done", group: "예약 확정(22)", name: "예약 완료 → 시트 닫힘, 목록·달력 갱신", api: "22 → B · 13·14·15·16·17·18·28·09 갱신 → 8/8명 예약중, 13일 confirmed", cases: ["T06"],
       refs: ["02 BKG-02·15(02-requirements.md:380·393)", "screen-flows.md:311 시트를 닫고 목록 버튼을 최신 상태로"], note: "13일 아래 ○가 생기고 카드가 예약중으로 바뀐다. 흐름 10·12에는 이 예약이 반영되지 않는다(정적 시안).",
-      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, toast: T("예약됐어요") }); } },
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, toast: "예약했어요" }); } },
     { id: "book-done-stale", group: "예약 확정(22)", name: "예약은 완료, 다시 읽기 실패 → 조회만", api: "22 → B · 13·15 → TEMPORARILY_UNAVAILABLE", cases: ["T30"],
       refs: ["screen-flows.md:180 완료를 유지하고 조회만 제공", "copy.md 1.7절·F4-33 \"신청 완료 · 상태 다시 확인\"과 같은 꼴"], note: "원문 \"완료됐어요. 최신 정보를 다시 불러오세요\"는 copy.md 1.7절이 어긋난 글로 남겨 흐름 4의 확정 꼴을 따랐다. 인원과 달력 기호는 추정하지 않고 예약중만 바꾼다.",
-      render: function () { return page({ d: 13, patch: { 0: { act: MINE, go: "sheet-booked-new" } }, top: card(notice("warn", T("예약 완료 · 상태 다시 확인"), T("예약은 완료됐어요. 최신 상태를 불러오지 못했어요.")) + btn("상태 다시 확인", { kind: "secondary", go: "book-done" })) }); } },
+      render: function () { return page({ d: 13, patch: { 0: { act: MINE, go: "sheet-booked-new" } }, top: card(notice("warn", "예약 완료 · 상태 다시 확인", "예약은 완료됐어요. 최신 상태를 불러오지 못했어요.") + btn("상태 다시 확인", { kind: "secondary", go: "book-done" })) }); } },
     { id: "book-done-late", group: "예약 확정(22)", name: "예약 완료 · 취소할 수 없는 예약(1월 10일 18:00)", api: "22 → B · 13·14·15·16·17·18·28·09 갱신 → 18:00 필라테스 confirmed", cases: ["T10"], refs: ["02 BKG-02(02-requirements.md:380)", "screen-flows.md:311"], note: "예약한 카드의 상세는 sheet-booked-closed와 같은 꼴이라 잇지 않는다.",
-      render: function () { return page({ d: 10, patch: { 2: { n: 6, act: MINE, go: null } }, toast: T("예약됐어요") }); } },
+      render: function () { return page({ d: 10, patch: { 2: { n: 6, act: MINE, go: null } }, toast: "예약했어요" }); } },
     { id: "book-done-two", group: "예약 확정(22)", name: "예약 완료 · 1월 13일 18:00 기초 요가", api: "22(L, 고른 권) → B · 13·14·15·16·17·18·28·09 갱신 → 18:00 기초 요가 confirmed", cases: ["T09"], refs: ["02 BKG-02(02-requirements.md:380)", "screen-flows.md:311"], note: "어느 권으로 예약해도 목록은 같다. 예약한 카드의 상세는 sheet-booked-new와 같은 꼴이라 잇지 않는다.",
-      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: { 1: { n: 6, act: MINE, go: null } }, toast: T("예약됐어요") }); } },
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: { 1: { n: 6, act: MINE, go: null } }, toast: "예약했어요" }); } },
     { id: "sheet-booked-new", group: "예약 확정(22)", name: "방금 예약한 수업의 상세 · 예약중", api: "14(L) → Mine confirmed, usedPassName · 17 → 남은 3회", cases: ["T09"], refs: ["screen-flows.md:304"], note: "예약취소를 누르면 방금 한 예약을 되돌리는 확인창이 열린다.",
       render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, sheet: mineSheet(NEW_BOOK, { close: { go: "book-done" }, foot: btn("예약취소", { kind: "secondary", go: "cancel-new-dialog" }) }) }); } },
     { id: "book-full", group: "예약 확정(22)", name: "마지막 자리를 놓침(CLASS_FULL) → 대기는 직접 선택", api: "22 → CLASS_FULL → 13·14·16·17 갱신 → action join_waitlist", cases: ["T06"],
       refs: ["screen-flows.md:312 차감 없이 갱신 후 회원이 직접 대기를 선택", "07-api-specification.md:138·256", "09-member-design.md 예약 시안 질문 2"], note: "대기를 자동으로 신청하지 않는다. 대기 신청을 누르면 새 확인창과 새 R이다.",
-      render: function () { return page({ d: 13, patch: FULL_ROW, sheet: waitSheet(C_FULL, { top: notice("info", "방금 마지막 자리가 찼어요", T("예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기를 직접 신청해 주세요.")), close: { go: "day-13-full" }, foot: btn("대기 신청", { go: "full-wait-dialog" }) }) }); } },
+      render: function () { return page({ d: 13, patch: FULL_ROW, sheet: waitSheet(C_FULL, { top: notice("info", "방금 마지막 자리가 찼어요", "예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기 신청을 눌러 주세요."), close: { go: "day-13-full" }, foot: btn("대기 신청", { go: "full-wait-dialog" }) }) }); } },
     { id: "day-13-full", group: "예약 확정(22)", name: "만석 안내를 닫은 목록", api: "13 갱신 → 8/8명 join_waitlist", cases: ["T06"], refs: ["screen-flows.md:312"],
       render: function () { return page({ d: 13, patch: FULL_ROW }); } },
     { id: "book-closed", group: "예약 확정(22)", name: "그사이 예약 마감(BOOKING_CLOSED)", api: "22 → BOOKING_CLOSED → 13·14 갱신 → action booking_closed", cases: ["T21", "T30"], refs: ["07-api-specification.md:138 해당 날짜 13·대상 14 재조회", "screen-flows.md:180 확정 거절은 사유와 최신 상태를 보인다"], note: "확인창을 오래 열어 둔 가정(1월 10일 18:00 필라테스, 17:30을 넘김).",
-      render: function () { return page({ d: 10, patch: { 2: { act: ["예약 마감", "closed"], go: "view-closed" } }, sheet: classSheet(lesson(10, 2, { close: null }), { top: notice("warn", T("예약 마감이 지났어요"), T("예약되지 않았고 횟수도 차감되지 않았어요.")), side: chip("예약 마감", "off"), close: { go: "book-today" } }) }); } },
+      render: function () { return page({ d: 10, patch: { 2: { act: ["예약 마감", "closed"], go: "view-closed" } }, sheet: classSheet(lesson(10, 2, { close: null }), { top: notice("warn", "예약 마감이 지났어요", "예약되지 않았고 횟수도 차감되지 않았어요."), side: chip("예약 마감", "off"), close: { go: "book-today" } }) }); } },
     { id: "book-conflict", group: "예약 확정(22)", name: "그사이 겹치는 예약이 생김(TIME_CONFLICT)", api: "22 → TIME_CONFLICT → 13·14 갱신 → conflictTitles [기초 요가]", cases: ["T08"], refs: ["02 BKG-16(02-requirements.md:394)", "07-api-specification.md:138·270"], note: "관리자가 같은 시간의 다른 수업을 대신 예약한 가정.",
-      render: function () { return page({ d: 13, patch: { 0: { act: ["시간 중복", "closed"], note: OVERLAP("기초 요가") } }, sheet: classSheet(lesson(13, 0, { close: null }), { top: notice("warn", T("같은 시간에 다른 예약이 있어요"), T("예약되지 않았고 횟수도 차감되지 않았어요.")), side: chip("시간 중복", "off"), extra: OVERLAP("기초 요가"), close: TO13 }) }); } },
+      render: function () { return page({ d: 13, patch: { 0: { act: ["시간 중복", "closed"], note: OVERLAP("기초 요가") } }, sheet: classSheet(lesson(13, 0, { close: null }), { top: notice("warn", "시간이 겹치는 예약이나 대기가 있어요", "예약되지 않았고 횟수도 차감되지 않았어요."), side: chip("시간 중복", "off"), extra: OVERLAP("기초 요가"), close: TO13 }) }); } },
     { id: "book-pass", group: "예약 확정(22)", name: "고른 권을 쓸 수 없게 됨(PASS_ON_HOLD) → 다시 확인", api: "22 → PASS_ON_HOLD → 14·17 갱신 → action need_pass", cases: ["T07", "T10"], refs: ["screen-flows.md:312 권 오류는 14·17에서 다시 확인하고 임의로 권을 바꾸지 않는다", "07-api-specification.md:139"], note: "다른 폰에서 1월 13일 하루 홀딩을 신청한 가정(12일 예약·14일 대기와 겹치지 않아 신청할 수 있다. 02-requirements.md:622). PASS_EXHAUSTED·PASS_OUT_OF_PERIOD도 같은 화면에서 해당 사유로 바뀐다. PASS_REVOKED면 그 권이 목록에서 빠진다.",
-      render: function () { return page({ d: 13, patch: { 0: { act: NEED } }, sheet: classSheet(C_BOOK, { top: notice("warn", T("고른 수강권을 쓸 수 없어요"), T("예약되지 않았고 횟수도 차감되지 않았어요.")), pass: passPick([[FREE, { bad: "type" }], [G10_HOLD, { bad: "hold" }]], -1), close: TO13, foot: deadBtn("예약하기", NEED_WHY) }) }); } },
+      render: function () { return page({ d: 13, patch: { 0: { act: NEED } }, sheet: classSheet(C_BOOK, { top: notice("warn", "고른 수강권을 쓸 수 없어요", "예약되지 않았고 횟수도 차감되지 않았어요."), pass: passPick([[FREE, { bad: "type" }], [G10_HOLD, { bad: "hold" }]], -1), close: TO13, foot: deadBtn("예약하기", NEED_WHY) }) }); } },
     { id: "book-already", group: "예약 확정(22)", name: "이미 예약된 수업(STATE_CHANGED) → 예약중으로", api: "22 → STATE_CHANGED → 13·14·16 갱신 → Mine confirmed", cases: ["T05"], refs: ["07-api-specification.md:137 원 조회를 갱신", "07-api-specification.md:270 같은 수업 중복은 상태", "02 BKG-04(02-requirements.md:382)"], note: "관리자가 먼저 대신 예약한 가정.",
-      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, sheet: mineSheet(NEW_BOOK, { top: notice("info", T("이미 예약된 수업이에요"), "최신 상태로 다시 보여 드려요."), close: { go: "book-done" }, foot: btn("예약취소", { kind: "secondary", go: "cancel-new-dialog" }) }) }); } },
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, sheet: mineSheet(NEW_BOOK, { top: notice("info", "이미 예약된 수업이에요", "최신 상태로 다시 보여 드려요."), close: { go: "book-done" }, foot: btn("예약취소", { kind: "secondary", go: "cancel-new-dialog" }) }) }); } },
     { id: "book-fail", group: "예약 확정(22)", name: "일시 오류가 이어짐 → 다시 시도", api: "22 → TEMPORARILY_UNAVAILABLE(자동 재시도 2회 포함, 효과 없음)", cases: ["T30"], refs: ["07-api-specification.md:120 효과가 없다, 최대 2회 자동 재시도", "07-api-specification.md:142 그 뒤 재시도 버튼과 지연"],
-      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { top: notice("warn", T("예약하지 못했어요"), "잠시 뒤에 다시 시도해 주세요."), close: TO13, foot: btn("예약하기", { go: "book-dialog" }) }) }); } },
+      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { top: notice("warn", "예약하지 못했어요", "잠시 뒤에 다시 시도해 주세요."), close: TO13, foot: btn("예약하기", { go: "book-dialog" }) }) }); } },
     { id: "book-checking", group: "예약 결과 확인(X8)", name: "응답 유실 → X8로 결과 확인 중", next: [["DONE", "book-done"], ["UNKNOWN → 같은 R로 22 다시", "book-busy"], ["X8도 응답 없음", "book-unknown"], ["ACCESS_DENIED", "book-denied"]],
       api: "X8 get_command_result(book_class, R, null, {L, P1})", cases: ["T19"], refs: ["07-api-specification.md:120 응답 유실은 X8로 먼저 확인, 회원의 UNKNOWN은 원 주체와 권한이 확인될 때만 같은 R로", "07-api-specification.md:112 X8", "screen-flows.md:177 결과 확인 중까지 중복 제출 막음"],
       note: "확인이 끝날 때까지 시트를 닫지 않는다. 앱을 나갔다 와도 같은 R의 확인부터 잇고 새 R로 다시 예약하지 않는다.",
-      render: function () { return checking(13, bookSheet(C_BOOK, { top: notice("info", T("예약 결과를 확인하는 중"), AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
+      render: function () { return checking(13, bookSheet(C_BOOK, { top: notice("info", "예약 결과를 확인하는 중", AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
     { id: "book-unknown", group: "예약 결과 확인(X8)", name: "결과를 아직 모름 → 결과 확인만", api: "X8 → 응답 없음 · 간격을 늘려 같은 조회 반복", cases: ["T19"], refs: ["screen-flows.md:178·179 X8 유실은 X8로 확인, 알 수 없는 결과는 보류", "copy.md F4-28·F8-27과 같은 꼴"],
-      render: function () { return checking(13, bookSheet(C_BOOK, { top: notice("warn", T("예약 결과 확인 중"), T("예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요.")), close: { go: "day-13-unknown" }, foot: btn("결과 확인", { go: "book-checking" }) })); } },
+      render: function () { return checking(13, bookSheet(C_BOOK, { top: notice("warn", "예약 결과 확인 중", "예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요."), close: { go: "day-13-unknown" }, foot: btn("결과 확인", { go: "book-checking" }) })); } },
     { id: "day-13-unknown", group: "예약 결과 확인(X8)", name: "결과를 모른 채 시트를 닫은 목록 · 그 수업 잠금", api: "R 보관 · 22 재전송 없음", cases: ["T19"], refs: ["screen-flows.md:177 다른 입구·재탭·화면 복귀 모두 중복 제출을 막는다, 창을 닫아도 취소로 간주하지 않는다"], note: "그 수업의 예약하기 자리를 확인 중으로 바꾸고 누르면 결과 확인 시트로 돌아간다.",
-      render: function () { return page({ d: 13, patch: { 0: { act: [T("확인 중"), "closed"], go: "book-unknown" } }, top: card(notice("warn", T("예약 결과 확인 중"), T("예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요.")) + btn("결과 확인", { go: "book-checking" })) }); } },
+      render: function () { return page({ d: 13, patch: { 0: { act: ["확인 중", "closed"], go: "book-unknown" } }, top: card(notice("warn", "예약 결과 확인 중", "예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요.") + btn("결과 확인", { go: "book-checking" })) }); } },
     { id: "book-denied", group: "예약 결과 확인(X8)", name: "X8 접근 거절 → 확인 중단, 09로", api: "X8 → ACCESS_DENIED · 확인과 재전송 중단 → 09", cases: ["T19", "T28"], refs: ["screen-flows.md:179 접근 거절은 확인과 재전송을 중단하고 허용된 09로", "07-api-specification.md:125 22~25는 현재 등록이 있어야 한다", "copy.md F4-29·30과 같은 꼴"],
-      render: function () { const r = page({ d: 13 }); r.body = notice("warn", T("이 예약의 결과를 확인할 수 없어요"), "내 센터 정보를 다시 불러올게요.") + btn("확인", { go: "access-lost" }); return r; } },
+      render: function () { const r = page({ d: 13 }); r.body = notice("warn", "이 예약의 결과를 확인할 수 없어요", "내 센터 정보를 다시 불러올게요.") + btn("확인", { go: "access-lost" }); return r; } },
 
     /* ----- 대기 신청 24 ----- */
     { id: "sheet-wait", group: "대기 신청(24)", name: "대기 신청 시트 · 지금은 차감 없음", api: "14(L) → action join_waitlist, waitingCount 2, choices[P2 불가, P1]", cases: ["T08"],
@@ -1739,9 +1739,9 @@ const FLOW = {
     { id: "wait-new-done", group: "대기 신청(24)", name: "방금 신청한 대기 취소 완료 → 처음 목록", api: "25 → B · 13·14·15·16 갱신 → 13일 표시 없음", cases: ["T12"], refs: ["screen-flows.md:311"],
       render: function () { return page({ d: 13, toast: "대기를 취소했어요" }); } },
     { id: "wait-closed", group: "대기 신청(24)", name: "그사이 대기가 마감됨(WAITLIST_CLOSED)", api: "24 → WAITLIST_CLOSED → 13·14·16 갱신 → action waitlist_closed", cases: ["T21"], refs: ["screen-flows.md:312 24 거절은 13·14·16으로 빈자리와 대기 마감을 확인", "02-requirements.md:540 대기 정원이 찼거나 취소 마감이 지남"], note: "대기 정원 5명이 먼저 찬 가정.",
-      render: function () { return page({ d: 13, patch: { 2: { w: 5, act: ["대기 마감", "closed"] } }, sheet: classSheet(lesson(13, 2, { close: null, count: "8/8명 · 대기 5" }), { top: notice("warn", T("대기가 마감됐어요"), T("대기는 신청되지 않았어요.")), side: chip("대기 마감", "off"), close: TO13 }) }); } },
+      render: function () { return page({ d: 13, patch: { 2: { w: 5, act: ["대기 마감", "closed"] } }, sheet: classSheet(lesson(13, 2, { close: null, count: "8/8명 · 대기 5" }), { top: notice("warn", "대기가 마감됐어요", "대기는 신청되지 않았어요."), side: chip("대기 마감", "off"), close: TO13 }) }); } },
     { id: "wait-seat", group: "대기 신청(24)", name: "그사이 자리가 남(STATE_CHANGED) → 예약은 직접 선택", api: "24 → STATE_CHANGED(만석 미만) → 13·14·16 갱신 → action book", cases: ["T08"], refs: ["07-api-specification.md:258 만석 미만은 상태", "07-api-specification.md:138 자동으로 대기나 다른 권을 선택하지 않는다"], note: "앞 대기 2명이 모두 취소하고 자리가 난 가정. 예약하기부터는 sheet-book 여정과 같아 잇지 않는다.",
-      render: function () { return page({ d: 13, patch: { 2: { n: 7, w: 0, act: BOOK } }, sheet: bookSheet(lesson(13, 2, { count: "7/8명" }), { top: notice("info", T("방금 자리가 났어요"), T("대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요.")), close: TO13, foot: btn("예약하기", {}) }) }); } },
+      render: function () { return page({ d: 13, patch: { 2: { n: 7, w: 0, act: BOOK } }, sheet: bookSheet(lesson(13, 2, { count: "7/8명" }), { top: notice("info", "방금 자리가 났어요", "대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요."), close: TO13, foot: btn("예약하기", {}) }) }); } },
 
     /* ----- 대기중 25 ----- */
     { id: "sheet-waiting", group: "대기중(25)", name: "대기중 상세 · 내 대기 1번", api: "14(L) → Mine waiting rank 1, waitingPass{remainingUses 4, afterBooking 3, cancelsLeft 2}", cases: ["T12"], refs: ["02 BKG-06(02-requirements.md:384)", "screen-flows.md:305 순번·취소 마감·권 이름과 잔여·예상 잔여", "07-api-specification.md:266"], note: "흐름 12 sheet-b2와 같은 시트다.",
@@ -1753,7 +1753,7 @@ const FLOW = {
     { id: "wait-cancel-done", group: "대기중(25)", name: "대기 취소 완료 → 겹치던 수업도 풀림", api: "25 → B · 13·14·15·16 갱신 → 14일 표시 없음", cases: ["T12"], refs: ["screen-flows.md:311", "02-requirements.md:541 먼저 잡아 둔 예약이나 대기를 취소하면 다른 수업을 할 수 있다"], note: "대기가 사라져 같은 시간 기초 요가가 시간 중복에서 예약하기로 바뀐다. 카드부터는 1월 13일 여정과 같아 잇지 않는다.",
       render: function () { return page({ d: 14, cal: calendar({ d: 14, marks: { 14: null } }), patch: { 0: { w: 1, act: WAIT, note: null, go: null }, 1: { act: BOOK, note: null, go: null } }, toast: "대기를 취소했어요" }); } },
     { id: "wait-cancel-checking", group: "대기중(25)", name: "응답 유실 → X8로 결과 확인 중", next: [["DONE", "wait-cancel-done"], ["UNKNOWN → 같은 R로 25 다시", "wait-cancel-busy"], ["ACCESS_DENIED", "book-denied"]], api: "X8(cancel_wait, R, null, {B})", cases: ["T19"], refs: ["07-api-specification.md:120"],
-      render: function () { return checking(14, mineSheet(CB2, { top: notice("info", T("대기 취소 결과를 확인하는 중"), AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
+      render: function () { return checking(14, mineSheet(CB2, { top: notice("info", "대기 취소 결과를 확인하는 중", AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
     { id: "wait-promoted", group: "대기중(25)", name: "승격이 먼저(STATE_CHANGED) → 예약중, 23 자동 호출 없음", api: "25 → STATE_CHANGED → 14(Mine confirmed, 같은 B)·16 갱신", cases: ["T29"], refs: ["screen-flows.md:307 승격이 먼저면 14·16을 갱신하고 자동으로 23을 보내지 않는다", "07-api-specification.md:267"], note: "흐름 12 wait-promoted와 같은 시트다. 흐름 12는 승격 뒤 인원을 8/8명으로만 적고, 여기는 뒤에 남은 대기 1명까지 적는다.",
       render: function () { return page({ d: 14, cal: calendar({ d: 14, marks: { 14: ["booked"] } }), patch: { 0: PROMOTED }, sheet: promotedSheet({ top: notice("info", "방금 예약이 확정됐어요", "대기 취소는 하지 않았어요. 예약을 취소하려면 예약취소를 눌러 주세요."), close: { go: "promoted" } }) }); } },
     { id: "promoted", group: "대기중(25)", name: "새로고침에서 자동 예약 확인 · 대기중 → 예약중", api: "앞사람 23 → 승격(같은 B, 차감 1회) → 13·15 다시 → 14일 confirmed", cases: ["T09", "T27", "T29"], refs: ["02 BKG-14(02-requirements.md:392)", "screen-flows.md:310 같은 예약 ID로 확정", "09-member-design.md 예약 시안 질문 4"], note: "자동 예약은 알림으로도 온다(흐름 11). 자동 예약은 예약 마감 뒤라도 취소 마감 전까지 이어진다.",
@@ -1791,7 +1791,7 @@ const FLOW = {
     { id: "cancel-closed", group: "예약중(23)", name: "그사이 취소 마감이 지남(CANCEL_CLOSED)", api: "23 → CANCEL_CLOSED → 13·14·16·17 → cancelBlock CANCEL_CLOSED", cases: ["T21"], refs: ["07-api-specification.md:140·257", "02-requirements.md:560"], note: "확인창을 오래 열어 1월 12일 16:00을 넘긴 가정.",
       render: function () { return page({ d: 12, sheet: mineSheet(CB1, { warn: WARN_CLOSED, close: TO12, foot: btn("예약취소", { kind: "secondary", disabled: "취소 마감이 지났어요" }) }) }); } },
     { id: "cancel-checking", group: "예약중(23)", name: "응답 유실 → X8로 결과 확인 중", next: [["DONE", "cancel-done"], ["UNKNOWN → 같은 R로 23 다시", "cancel-busy"], ["ACCESS_DENIED", "book-denied"]], api: "X8(cancel_booking, R, null, {B1})", cases: ["T19"], refs: ["07-api-specification.md:120"],
-      render: function () { return checking(12, mineSheet(CB1, { top: notice("info", T("예약 취소 결과를 확인하는 중"), AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
+      render: function () { return checking(12, mineSheet(CB1, { top: notice("info", "예약 취소 결과를 확인하는 중", AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
 
     /* ----- 읽기 전용 상세 ----- */
     pastState("sheet-present", 5, "출석한 수업", ATT.p, "present"),
