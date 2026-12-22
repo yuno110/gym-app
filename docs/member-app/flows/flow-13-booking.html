@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="system" data-color="teal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; img-src data:">
+<title>흐름 13 · 수업예약 · 회원 앱 P0 흐름 시안</title>
+<!-- 9단계 P0 흐름 시안 · B 카드형. 수업 시트는 흐름 12와 같은 구간을 쓴다. 이 파일 하나로 열린다. 글꼴(Google Fonts의 Gothic A1)만 인터넷에서 받고, 받지 못하면 시스템 서체로 보인다.
+     토큰·공통 부품·공통 스크립트 구간은 tokens-b.css·common-b.css·common-b.js와 글자 그대로 같다. 사용법과 검토 기록은 README.md. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<style>
+/* ===== tokens-b.css 시작 =====
+   회원 앱 디자인 시스템 B 카드형(docs/member-app/design-system.md 2·5·6절)의 값. 출처: https://claude.ai/artifact/4jkMBMkKee7UGgx5rHrnj2
+   이 구간은 HTML 안의 같은 구간과 글자 그대로 같다. 아직 B로 바꾸지 않은 흐름은 tokens.css를 쓴다.
+   밝기(data-eff-theme)와 색상 테마(data-color), 글자 크기(data-text)는 따로 고른다. 화면 규칙은 역할 이름만 쓴다.
+   색상 테마를 더하려면 (1) 아래 "색상 테마"에 라이트·다크 블록 한 쌍, (2) common-b.js의 COLORS에 한 줄을 더한다. 크기 단위는 1pt = CSS 1px. */
+html {
+  /* 색 역할 · 밝기 공통(라이트) */
+  --bg: #F4F5F7;  /* 화면 바탕, 시트 바탕 */
+  --surface: #FFFFFF;  /* 카드·하단 탭·확인창 */
+  --text: #16191D;  /* 본문 */
+  --muted: #5A616B;  /* 보조 글 */
+  --line: #E2E5E9;  /* 장식 선(대비 기준 제외) */
+  --fill: #EDEFF2;  /* 옅은 채움(돌아가기 버튼, 진행 막대 바탕) */
+  --fill-pressed: #DFE3E8;  /* 옅은 채움 누름 */
+  --warn: #C0261C;  /* 경고 글·위험 버튼 */
+  --warn-soft: #FDEEEC;  /* 경고 상자 바탕 */
+  --on-warn: #FFFFFF;  /* 위험 버튼 글자 */
+  --warn-pressed: #981C14;  /* 위험 버튼 누름 */
+  --disabled: #7F8690;  /* 조작 요소 경계(입력칸·라디오 테두리) */
+  --disabled-bg: #EDEFF2;  /* 비활성 바탕 */
+  --disabled-text: #646B75;  /* 비활성 글자 */
+  --focus: #0B57D0;  /* 초점 윤곽선 */
+  --success: #1E7B34;  /* 출석·완료 기호 */
+  --mark-reserved: #1F5FBF;  /* 달력 예약 기호 */
+  --inv: #1C1F23;  /* 토스트 바탕 */
+  --on-inv: #FFFFFF;  /* 토스트 글자 */
+  --scrim: rgba(15, 18, 20, 0.5);  /* 시트·확인창 뒤 가림막 */
+  /* 색상 테마 · 청록(기본) 라이트 */
+  --accent: #0B6E69;  /* 주 버튼·선택 날짜 채움 */
+  --accent-pressed: #085752;  /* 주 버튼 누름 */
+  --accent-soft: #E1F2F0;  /* 선택·상태 칩·현재 탭의 옅은 바탕 */
+  --on-accent: #FFFFFF;  /* accent 위 글자 */
+  --accent-text: #0B6E69;  /* 바탕·표면 위 강조 글자와 뜻을 전하는 선·기호 */
+  --hero: #0B6E69;  /* 강조 카드 바탕 */
+  --hero-pressed: #085752;  /* 강조 카드 누름 */
+  --on-hero: #FFFFFF;  /* 강조 카드 글자·횟수 링 */
+  --hero-sel: #FFFFFF;  /* 강조 카드 위 칩 바탕 */
+  --on-hero-sel: #0B6E69;  /* 강조 카드 위 칩 글자 */
+  /* 그림자 */
+  --shadow-tabbar: 0 8px 24px rgba(15, 18, 20, 0.12);
+  /* 서체 단계(크기 / 줄 높이) */
+  --font: "Gothic A1", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --num-30: 30px; --num-30-lh: 34px;          /* 횟수 링 숫자 800 */
+  --title-26: 26px; --title-26-lh: 35px;      /* 시트 제목 800 */
+  --title-24: 24px; --title-24-lh: 32px;      /* 화면 제목, 강조 카드 이름 800 */
+  --heading-19: 19px; --heading-19-lh: 27px;  /* 확인창 제목 700 */
+  --heading-18: 18px; --heading-18-lh: 25px;  /* 바탕 위 묶음 제목 800 */
+  --heading-17: 17px; --heading-17-lh: 25px;  /* 카드 제목·달력 달 이름 800, 강조 값 700 */
+  --button-17: 17px; --button-17-lh: 24px;    /* 하단 주 버튼 800 */
+  --body-16: 16px; --body-16-lh: 23px;        /* 목록 이름·카드 안 버튼 700, 입력값 */
+  --body-15: 15px; --body-15-lh: 22px;        /* 본문, 라벨·값 */
+  --label-14: 14px; --label-14-lh: 20px;      /* 보조 글, 사유, 도움말 */
+  --small-13: 13px; --small-13-lh: 19px;      /* 칩 700, 내역 시각, 강조 카드 라벨 */
+  --caption-12: 12px; --caption-12-lh: 16px;  /* 탭 라벨, 요일, 링 안 라벨 */
+  /* 간격 */
+  --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-10: 10px; --space-12: 12px; --space-14: 14px;
+  --space-16: 16px; --space-18: 18px; --space-20: 20px; --space-24: 24px; --space-32: 32px;
+  /* 모서리 */
+  --radius-16: 16px;    /* 날짜 칸, 확인창 버튼, 토스트 */
+  --radius-18: 18px;    /* 카드 안 상자, 입력칸 */
+  --radius-20: 20px;    /* 경고·안내 상자 */
+  --radius-22: 22px;    /* 한 줄 목록 카드 */
+  --radius-24: 24px;    /* 카드, 확인창, 현재 탭 */
+  --radius-28: 28px;    /* 강조 카드, 바텀시트 위 모서리 */
+  --radius-30: 30px;    /* 하단 탭 */
+  --radius-full: 999px; /* 버튼, 칩, 아이콘 버튼 */
+  /* 크기·터치 영역 */
+  --touch-min: 44px;
+  --button-height: 58px;         /* 화면·시트 하단 주 버튼 */
+  --card-button-height: 50px;    /* 카드 안 버튼, 확인창 버튼 */
+  --field-min: 56px;
+  --bar-height: 52px;            /* 상단 바 */
+  --tab-height: 56px;            /* 하단 탭 한 칸 */
+  --tabbar-space: 90px;          /* 화면 아래 끝에서 떠 있는 하단 탭 위 끝까지(20 + 70) */
+  --ring: 112px;
+  --icon: 24px;
+  --focus-width: 3px; --focus-offset: 2px;
+  --border-control: 1.5px;
+  --border-hairline: 1px;
+}
+html[data-eff-theme="dark"] {
+  /* 색 역할 · 밝기 공통(다크) */
+  --bg: #0F1214;
+  --surface: #1A1E22;
+  --text: #F0F2F4;
+  --muted: #A7AEB8;
+  --line: #2E343A;
+  --fill: #282D33;
+  --fill-pressed: #363C44;
+  --warn: #FFB4AB;
+  --warn-soft: #3B2220;
+  --on-warn: #3B0A06;
+  --warn-pressed: #F0988D;
+  --disabled: #727983;
+  --disabled-bg: #282D33;
+  --disabled-text: #969DA7;
+  --focus: #8AB4F8;
+  --success: #7FD28F;
+  --mark-reserved: #8AB4F8;
+  --inv: #F0F2F4;
+  --on-inv: #14181B;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --shadow-tabbar: none;  /* 다크는 테두리 선으로 구분 */
+  /* 색상 테마 · 청록(기본) 다크 */
+  --accent: #5CCFC4; --accent-pressed: #45B0A6; --accent-soft: #17322F; --on-accent: #08211F; --accent-text: #7ADCD2; --hero: #123532; --hero-pressed: #0D2826; --on-hero: #E6F7F5; --hero-sel: #5CCFC4; --on-hero-sel: #08211F;
+}
+/* 색상 테마(청록 말고). 배치·부품은 그대로이고 아래 열 역할만 바뀐다 */
+html[data-color="orange"] { /* 오렌지 라이트 */
+  --accent: #FF7A1F; --accent-pressed: #E8660C; --accent-soft: #FFEDE0; --on-accent: #2A1200; --accent-text: #A84300; --hero: #FF8A3A; --hero-pressed: #F0761F; --on-hero: #2A1200; --hero-sel: #2A1200; --on-hero-sel: #FFFFFF;
+}
+html[data-color="orange"][data-eff-theme="dark"] { /* 오렌지 다크 */
+  --accent: #FF9A52; --accent-pressed: #E98238; --accent-soft: #3A2415; --on-accent: #2A1200; --accent-text: #FFB27A; --hero: #40260F; --hero-pressed: #321D0B; --on-hero: #FFEFE2; --hero-sel: #FF9A52; --on-hero-sel: #2A1200;
+}
+html[data-color="pink"] { /* 핑크 라이트 */
+  --accent: #D22F68; --accent-pressed: #AD1F52; --accent-soft: #FDE9F0; --on-accent: #FFFFFF; --accent-text: #AD1F52; --hero: #D22F68; --hero-pressed: #AD1F52; --on-hero: #FFFFFF; --hero-sel: #FFFFFF; --on-hero-sel: #AD1F52;
+}
+html[data-color="pink"][data-eff-theme="dark"] { /* 핑크 다크 */
+  --accent: #FF8FB3; --accent-pressed: #EA7299; --accent-soft: #3C1F2B; --on-accent: #3A0A1E; --accent-text: #FFA9C4; --hero: #431D2C; --hero-pressed: #341521; --on-hero: #FFEAF1; --hero-sel: #FF8FB3; --on-hero-sel: #3A0A1E;
+}
+/* 글자 크기 120%: 휴대폰 글자 크기 설정을 120%까지만 따른다(그 이상도 120%). 글자와 줄 높이만 커지고 간격·아이콘·최소 높이는 그대로다 */
+html[data-text="120"] {
+  --num-30: 36px; --num-30-lh: 40.8px;
+  --title-26: 31.2px; --title-26-lh: 42px;
+  --title-24: 28.8px; --title-24-lh: 38.4px;
+  --heading-19: 22.8px; --heading-19-lh: 32.4px;
+  --heading-18: 21.6px; --heading-18-lh: 30px;
+  --heading-17: 20.4px; --heading-17-lh: 30px;
+  --button-17: 20.4px; --button-17-lh: 28.8px;
+  --body-16: 19.2px; --body-16-lh: 27.6px;
+  --body-15: 18px; --body-15-lh: 26.4px;
+  --label-14: 16.8px; --label-14-lh: 24px;
+  --small-13: 15.6px; --small-13-lh: 22.8px;
+  --caption-12: 14.4px; --caption-12-lh: 19.2px;
+}
+/* ===== tokens-b.css 끝 ===== */
+
+/* ===== common-b.css 시작 =====
+   흐름 시안 공통 부품 · B 카드형(design-system.md 7절). tokens-b.css의 역할 이름만 쓴다. HTML 안의 같은 구간과 글자 그대로 같다.
+   흐름 하나에만 쓰는 모양은 이 구간에 넣지 않고 HTML의 "흐름 전용 부품" 구간에 둔다. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  background: #DADDE2; color: #1B1D21; font-size: 14px;
+}
+html[data-eff-theme="dark"] body { background: #08090A; color: #ECEDEF; }
+button, input { font: inherit; color: inherit; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ----- 조작판(휴대폰 틀 밖) ----- */
+.stage { display: flex; gap: 24px; align-items: flex-start; padding: 24px; }
+.panel { width: 340px; font-size: 14px; line-height: 1.45; flex: none; }
+.panel h1 { font-size: 18px; margin: 0 0 4px; }
+.panel h2 { font-size: 15px; margin: 12px 0 4px; }
+.panel p { margin: 0 0 8px; }
+.panel fieldset { border: 1px solid #9AA0A8; border-radius: 8px; margin: 0 0 10px; padding: 6px 10px 8px; }
+.panel legend { font-weight: 700; padding: 0 4px; }
+.panel label { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
+.panel select { width: 100%; min-height: 32px; font: inherit; }
+.panel nav { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; }
+.panel nav a { color: inherit; }
+.panel nav a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.panel button { min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #9AA0A8; background: transparent; cursor: pointer; }
+.panel .swatch { width: 14px; height: 14px; border-radius: 50%; }
+.panel .meta { font-size: 13px; }
+.panel .meta dt { font-weight: 700; margin-top: 6px; }
+.panel .meta dd { margin: 0; }
+.panel ul { margin: 0; padding-left: 18px; }
+.panel .nexts button { margin: 2px 0; }
+html[data-shot="1"] .panel { display: none; }
+html[data-shot="1"] .stage { padding: 0; }
+html[data-shot="1"] body { background: var(--bg); }
+html[data-shot="1"] .phone { border: 0; border-radius: 0; box-shadow: none; }
+html[data-tmp="1"] .tmp { text-decoration: underline dotted var(--muted) 2px; text-underline-offset: 3px; }
+
+/* ----- 휴대폰 틀 390×844 ----- */
+.phone {
+  position: relative; flex: none; width: 390px; height: 844px; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  border: 1px solid #7D838C; border-radius: 36px; box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  display: flex; flex-direction: column;
+  font-family: var(--font); font-size: var(--body-15); line-height: var(--body-15-lh);
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.phone :focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+:where(.phone p, .phone h1, .phone h2, .phone h3, .phone dl, .phone dd) { margin: 0; }
+:where(.phone ul) { margin: 0; padding: 0; list-style: none; }
+.phone button { -webkit-tap-highlight-color: transparent; }
+.safe-top { height: 28px; flex: none; }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-12) var(--space-16) var(--space-32); scrollbar-width: none; }
+.content > * + * { margin-top: var(--space-12); }
+.content > p { padding: 0 var(--space-4); }
+.screen-title { font-size: var(--title-24); line-height: var(--title-24-lh); font-weight: 800; padding: var(--space-8) var(--space-4) var(--space-4); outline: none; }
+/* 제목 바로 아래 글: 단계 이름과 설명은 제목에 붙이고, 그다음 내용과는 더 띄운다 */
+.step { color: var(--accent-text); font-weight: 700; }
+.lead { color: var(--muted); }
+.content > .screen-title + .step, .content > .screen-title + .lead { margin-top: 0; }
+.content > .step + .lead { margin-top: var(--space-2); }
+.content > .step + *, .content > .lead + * { margin-top: var(--space-18); }
+/* 시작 화면(제목과 진행 표시만): 가운데에 모은다 */
+.content.splash { display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: calc(var(--space-32) + var(--bar-height)); }
+.splash .screen-title { padding: 0; color: var(--accent-text); font-size: var(--num-30); line-height: var(--num-30-lh); }
+.splash .loading { margin-top: var(--space-24); padding: 0; background: transparent; }
+.h2 { font-size: var(--heading-18); line-height: var(--heading-18-lh); font-weight: 800; }
+.content > .h2, .sec-head { margin-top: var(--space-24); padding: 0 var(--space-6); }
+/* 바탕 위 묶음 제목과 오른쪽 짧은 글(예: 개수) */
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12); }
+.content > .sec-head { margin-top: var(--space-24); }
+.sec-head .muted { flex: none; font-size: var(--label-14); line-height: var(--label-14-lh); }
+.muted { color: var(--muted); }
+.bold { font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; }
+.big-num { font-size: var(--title-24); line-height: var(--title-24-lh); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* 떠 있는 하단 탭이 있는 화면: 마지막 항목이 탭 위에서 끝나고, 탭 둘레로 본문이 비치지 않게 바탕색으로 덮는다 */
+.phone.has-tab .content { padding-bottom: calc(var(--tabbar-space) + var(--space-32)); }
+.phone.has-tab .screen::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar-space) + var(--space-24)); background: linear-gradient(to bottom, transparent, var(--bg) var(--space-24)); pointer-events: none; }
+/* 화면 하단 고정 버튼. 위 끝에서 본문이 부드럽게 사라진다 */
+.foot { position: relative; flex: none; padding: var(--space-8) var(--space-16) var(--space-32); background: var(--bg); display: flex; flex-direction: column; gap: var(--space-10); }
+.foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--space-24); background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+.foot .reason { text-align: center; }
+/* 하단 버튼 아래 이동 글(비밀번호 찾기, 회원가입). 줄마다 44라 사이를 더 띄우지 않는다 */
+.foot .links { display: flex; flex-direction: column; margin-bottom: calc(-1 * var(--space-12)); }
+
+/* ----- 상단 바: 탭 화면은 센터 이름, 하위 화면은 뒤로(왼쪽)나 닫기(오른쪽) ----- */
+.appbar { position: relative; z-index: 1; flex: none; display: flex; align-items: center; height: var(--bar-height); padding: 0 var(--space-6) 0 var(--space-16); }
+/* 스크롤한 본문이 상단 바 아래에서 부드럽게 사라진다 */
+.appbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--space-12); background: linear-gradient(to bottom, var(--bg), transparent); pointer-events: none; }
+.appbar .center-btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch-min); padding: 0 var(--space-12) 0 var(--space-18); border: 0; border-radius: var(--radius-full); background: var(--surface); font-weight: 700; font-size: var(--body-16); line-height: var(--body-16-lh); cursor: pointer; margin-right: auto; text-align: left; }
+.appbar .center-btn:active { background: var(--fill-pressed); }
+.appbar .center-btn svg { width: 20px; height: 20px; flex: none; }
+.appbar .brand { margin-right: auto; padding: 0 var(--space-4); color: var(--accent-text); font-weight: 800; font-size: var(--heading-18); line-height: var(--heading-18-lh); }
+.icon-btn { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--touch-min); height: var(--touch-min); border: 0; background: transparent; border-radius: var(--radius-full); cursor: pointer; color: var(--text); padding: 0; }
+.icon-btn svg { width: var(--icon); height: var(--icon); }
+.icon-btn:active { background: var(--fill-pressed); }
+.icon-btn[aria-disabled="true"] { color: var(--disabled-text); cursor: not-allowed; background: transparent; }
+.appbar .icon-btn.back { background: var(--surface); }
+.appbar .icon-btn.back:active { background: var(--fill-pressed); }
+.appbar .icon-btn.close { margin-left: auto; }
+.unread-dot { position: absolute; top: 8px; right: 9px; width: 12px; height: 12px; border-radius: 50%; background: var(--warn); border: 2px solid var(--bg); }
+
+/* ----- 떠 있는 하단 탭 ----- */
+.tabbar { position: absolute; left: var(--space-16); right: var(--space-16); bottom: var(--space-20); z-index: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px; background: var(--surface); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-30); box-shadow: var(--shadow-tabbar); }
+.tab { height: var(--tab-height); border: 0; padding: 0; border-radius: var(--radius-24); background: transparent; color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: var(--caption-12); line-height: var(--caption-12-lh); font-weight: 500; }
+.tab svg { width: var(--icon); height: var(--icon); }
+.tab[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
+
+/* ----- 버튼 ----- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); min-height: var(--card-button-height); min-width: var(--touch-min); padding: var(--space-4) var(--space-20); border-radius: var(--radius-full); border: var(--border-control) solid transparent; font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; }
+.btn.block { width: 100%; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.primary:active { background: var(--accent-pressed); }
+.btn.secondary { background: var(--surface); border-color: var(--accent-text); color: var(--accent-text); }
+.btn.secondary:active { background: var(--accent-soft); }
+.btn.danger { background: var(--warn); color: var(--on-warn); }
+.btn.danger:active { background: var(--warn-pressed); }
+.btn[aria-disabled="true"]:not([aria-busy="true"]) { background: var(--disabled-bg); border-color: transparent; color: var(--disabled-text); cursor: not-allowed; }
+.btn[aria-busy="true"] { cursor: progress; }
+.foot .btn { min-height: var(--button-height); font-size: var(--button-17); line-height: var(--button-17-lh); font-weight: 800; }
+.foot .btn[aria-disabled="true"]:not([aria-busy="true"]) { background: var(--fill-pressed); color: var(--muted); }
+.spin { display: inline-block; flex: none; width: 1.1em; height: 1.1em; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; border-right-color: currentColor; } }
+html[data-shot="1"] .spin { animation: none; }
+.reason { color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.textbtn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-min); min-width: var(--touch-min); padding: 0 var(--space-8); border: 0; background: transparent; color: var(--accent-text); font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; border-radius: var(--radius-full); }
+.textbtn:not([aria-disabled="true"]):active { background: var(--accent-soft); }
+.textbtn[aria-disabled="true"] { color: var(--disabled-text); text-decoration: none; cursor: not-allowed; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-4) var(--space-8); }
+/* 두 버튼을 반씩 나란히(지우기·다시 신청) */
+.btn-pair { display: flex; gap: var(--space-8); }
+.btn-pair .btn { flex: 1 1 0; min-width: 0; padding: var(--space-4) var(--space-10); }
+
+/* ----- 카드와 카드 안 글 ----- */
+.card { background: var(--surface); border-radius: var(--radius-24); padding: var(--space-18); }
+.card > * + * { margin-top: var(--space-14); }
+.card .h2, .card-title { font-size: var(--heading-17); line-height: var(--heading-17-lh); font-weight: 800; }
+.card-sub { font-size: var(--body-15); line-height: var(--body-15-lh); font-weight: 700; }
+.card > .card-sub { margin-top: var(--space-20); }
+.card > .card-sub + * { margin-top: var(--space-6); }
+/* 라벨·값: 라벨 왼쪽, 값 오른쪽 */
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-10) var(--space-16); }
+.kv dt { color: var(--muted); }
+.kv dd { font-weight: 700; text-align: right; }
+/* 값 옆 글자 버튼(전화 걸기): 누르는 영역은 44, 줄 간격은 글 줄 그대로 */
+.kv .textbtn { padding-right: 0; margin: calc((var(--body-15-lh) - var(--touch-min)) / 2) 0 calc((var(--body-15-lh) - var(--touch-min)) / 2) var(--space-4); vertical-align: top; }
+/* 입력 카드: 칸 사이를 카드 안 다른 요소보다 넓게 */
+.card.form > * + * { margin-top: var(--space-20); }
+.card.form > .checklist { margin-top: var(--space-14); }
+/* 결과 요약("예약하면"·"홀딩하면") */
+.summary { background: var(--accent-soft); border-radius: var(--radius-24); padding: var(--space-18); }
+.summary > * + * { margin-top: var(--space-12); }
+.summary .kv dd { color: var(--accent-text); }
+.summary > .muted { font-size: var(--label-14); line-height: var(--label-14-lh); }
+
+/* ----- 강조 카드(수강권·다음 수업) ----- */
+.hero { display: block; width: 100%; border: 0; text-align: left; background: var(--hero); color: var(--on-hero); border-radius: var(--radius-28); padding: var(--space-24); }
+button.hero { cursor: pointer; }
+button.hero:active { background: var(--hero-pressed); }
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: var(--ring); }
+.hero-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-10); }
+.hero-name { font-size: var(--title-24); line-height: var(--title-24-lh); font-weight: 800; }
+.hero-label { display: block; font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 400; }
+.hero-value { display: block; font-size: var(--heading-17); line-height: var(--heading-17-lh); font-weight: 700; font-variant-numeric: tabular-nums; }
+.hero-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); margin-top: var(--space-20); padding-top: var(--space-16); border-top: var(--border-hairline) solid var(--on-hero); }
+.hero-foot .wide { grid-column: 1 / -1; }
+.hero .chip { background: var(--hero-sel); color: var(--on-hero-sel); }
+.ring { position: relative; flex: none; width: var(--ring); height: var(--ring); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring .rl { font-size: var(--caption-12); line-height: var(--caption-12-lh); font-weight: 400; }
+.ring .rv { font-size: var(--num-30); line-height: var(--num-30-lh); font-weight: 800; font-variant-numeric: tabular-nums; }
+.ring .rv.long { font-size: var(--heading-19); line-height: var(--heading-19-lh); }
+.pager { display: flex; align-items: center; justify-content: center; gap: var(--space-14); }
+.pager .pos { min-width: 32px; text-align: center; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pager .icon-btn:not([aria-disabled="true"]) { background: var(--surface); }
+.pager .icon-btn:not([aria-disabled="true"]):active { background: var(--fill-pressed); }
+/* 다음 수업(마이페이지): 강조 카드에 글 네 줄 */
+.hero.next { padding: 22px var(--space-24); }
+.next > span { display: block; }
+.next .n-label { font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.next .hero-name { margin-top: var(--space-4); }
+.next .n-when { margin-top: var(--space-4); font-size: var(--body-16); line-height: var(--body-16-lh); font-variant-numeric: tabular-nums; }
+.next .n-sub { margin-top: var(--space-2); font-size: var(--label-14); line-height: var(--label-14-lh); }
+
+/* ----- 목록 ----- */
+.list { display: flex; flex-direction: column; gap: var(--space-10); }
+.item { display: flex; align-items: center; gap: var(--space-12); width: 100%; min-height: 60px; padding: var(--space-14) var(--space-14) var(--space-14) var(--space-18); background: var(--surface); border: 0; border-radius: var(--radius-22); text-align: left; cursor: pointer; color: var(--text); }
+.item:active { background: var(--fill); }
+.item .grow { flex: 1; min-width: 0; }
+.item .grow > .bold { font-size: var(--body-16); line-height: var(--body-16-lh); }
+.item .muted { font-size: var(--label-14); line-height: var(--label-14-lh); }
+.item .when { display: block; color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.item .chev { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.item[aria-disabled="true"] { background: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed; }
+.item[aria-busy="true"] { background: var(--surface); color: var(--text); cursor: progress; }
+.item .spin { color: var(--accent-text); }
+.item.still { cursor: default; }
+.item.still:active { background: var(--surface); }
+/* 묶은 목록(설정 메뉴, 종류별 스위치): 흰 카드 하나에 줄을 모은다 */
+.list.group { gap: 0; padding: var(--space-6); background: var(--surface); border-radius: var(--radius-24); }
+.group .item, .group .switchrow { min-height: 56px; padding: var(--space-10) var(--space-12); background: transparent; border-radius: var(--radius-18); }
+.group .item:active { background: var(--fill); }
+.group .item[aria-disabled="true"], .group .switchrow[aria-disabled="true"] { background: transparent; }
+.item .reason { padding: 0; }
+/* 날짜 칸이 있는 일정 줄 */
+.item.sched { gap: var(--space-14); padding-left: var(--space-14); }
+.date-tile { flex: none; min-width: 50px; min-height: 54px; padding: 7px var(--space-6); border-radius: var(--radius-16); background: var(--accent-soft); color: var(--accent-text); text-align: center; }
+.date-tile span { display: block; font-size: var(--caption-12); line-height: var(--caption-12-lh); }
+.date-tile b { display: block; font-size: var(--heading-19); line-height: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* 알림 줄: 제목 → 본문 → 시각과 읽음 여부를 한 줄에 */
+.item.alert { align-items: center; padding-top: var(--space-16); padding-bottom: var(--space-16); }
+.alert .a-body { display: block; margin-top: var(--space-2); }
+.alert .a-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-12); margin-top: var(--space-8); }
+/* 목록 위 줄: 왼쪽 설명, 오른쪽 글자 버튼(모두 읽음) */
+.list-head { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-12); padding: 0 0 0 var(--space-4); }
+.list-head .muted { flex: 1; min-width: 0; padding: var(--space-4) 0; font-size: var(--label-14); line-height: var(--label-14-lh); }
+.list-head .textbtn { flex: none; font-size: var(--label-14); line-height: var(--label-14-lh); }
+.content > .screen-title + .list-head, .content > .list-head + * { margin-top: 0; }
+/* 누를 수 없는 기록 줄. 카드 안에서는 줄만, 바탕 위에서는 줄마다 카드 */
+.row { display: flex; align-items: center; gap: var(--space-12); min-height: var(--touch-min); padding: var(--space-14) var(--space-18); background: var(--surface); border-radius: var(--radius-22); }
+.row .grow { flex: 1; min-width: 0; }
+.row .delta { flex: none; font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.row .delta.plus { color: var(--accent-text); }
+.card .list { gap: 0; }
+.card .row { padding: var(--space-10) 0; background: transparent; border-radius: 0; }
+.row .meta1 { display: block; color: var(--muted); font-size: var(--small-13); line-height: var(--small-13-lh); }
+.row .main1 { display: block; font-size: var(--body-15); line-height: var(--body-15-lh); font-weight: 600; }
+/* 사용 내역 한 줄: 왼쪽은 수업 이름 아래 종류와 수업 일시, 오른쪽은 증감 아래 처리 시각 */
+.use-name { display: block; font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; }
+.use-sub { display: flex; flex-wrap: wrap; column-gap: var(--space-6); }
+.use-sub, .row .delta .at { margin-top: var(--space-4); color: var(--muted); font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 400; font-variant-numeric: tabular-nums; }
+.use-kind { font-weight: 700; }
+.row .delta .at { display: block; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-4); flex: none; padding: 7px var(--space-12) 5px; border-radius: var(--radius-full); background: var(--accent-soft); color: var(--accent-text); font-size: var(--small-13); line-height: calc(var(--small-13-lh) - 1px); font-weight: 700; white-space: nowrap; }
+.chip.wait, .chip.off { background: var(--fill); color: var(--text); }
+.chip.off { color: var(--muted); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+
+/* ----- 경고·안내 상자 ----- */
+.notice { border-radius: var(--radius-20); padding: var(--space-16) var(--space-18); background: var(--surface); }
+.notice .nt { display: flex; gap: var(--space-8); font-weight: 700; }
+.notice .nt .sym { flex: none; width: 20px; text-align: center; font-size: var(--heading-17); }
+.notice .nd { display: block; margin-top: var(--space-4); padding-left: 28px; font-size: var(--label-14); line-height: var(--label-14-lh); }
+.notice.warn { background: var(--warn-soft); }
+.notice.warn .nt { color: var(--warn); }
+.notice.info .sym { color: var(--accent-text); }
+.notice.ok .sym { color: var(--success); }
+
+/* ----- 빈 화면·조회 실패·로딩·갱신 ----- */
+.empty { text-align: center; color: var(--muted); padding: var(--space-32) var(--space-20); background: var(--surface); border-radius: var(--radius-24); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.empty svg { width: 64px; height: 64px; padding: var(--space-18); display: block; margin: 0 auto var(--space-14); border-radius: 50%; background: var(--fill); color: var(--muted); }
+.empty .et { color: var(--text); font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; margin-bottom: var(--space-4); }
+.empty .row-actions { margin-top: var(--space-18); }
+.empty .row-actions:has(.textbtn) { margin-top: var(--space-8); margin-bottom: calc(-1 * var(--space-12)); }
+/* 다음 행동을 권하는 그림(센터 찾기, 알림 권한): 강조색 원 */
+.empty.invite svg { width: 72px; height: 72px; padding: 20px; background: var(--accent-soft); color: var(--accent-text); }
+.empty .ed { color: var(--text); font-size: var(--body-15); line-height: var(--body-15-lh); }
+.empty .ed + p { margin-top: var(--space-10); }
+.card .empty { padding: var(--space-14) 0 var(--space-6); background: transparent; border-radius: 0; }
+.empty-line { padding: var(--space-24) var(--space-8); text-align: center; color: var(--muted); }
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-16); color: var(--muted); padding: 44px var(--space-20); background: var(--surface); border-radius: var(--radius-24); }
+.loading .ls { margin-top: calc(-1 * var(--space-10)); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.loading .spin { width: 28px; height: 28px; border-width: 3px; color: var(--accent-text); }
+.refreshing { display: flex; align-items: center; gap: var(--space-8); color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.refreshing .spin { color: var(--accent-text); }
+/* 카드 밖에서는 한 줄 카드로 */
+.content > .refreshing { min-height: 52px; padding: var(--space-10) var(--space-18); background: var(--surface); border-radius: var(--radius-22); }
+
+/* ----- 입력 필드: 테두리 상자 하나에 값과 동작 버튼을 함께 담는다 ----- */
+.content > .field > label { padding-left: var(--space-4); }
+.field { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.field > label, .field > .flabel { font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 700; }
+.input-wrap { display: flex; align-items: center; min-height: var(--field-min); padding-right: 6px; border: var(--border-control) solid var(--disabled); border-radius: var(--radius-18); background: var(--surface); }
+.input { flex: 1; min-width: 0; width: 100%; min-height: 52px; padding: 0 var(--space-8) 0 var(--space-16); border: 0; border-radius: var(--radius-16); background: transparent; color: var(--text); font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 600; font-variant-numeric: tabular-nums; }
+.input-wrap > svg { flex: none; width: 20px; height: 20px; margin-left: var(--space-16); color: var(--muted); }
+.input-wrap > svg + .input { padding-left: var(--space-10); }
+.input::-webkit-search-cancel-button { display: none; }
+.input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
+.phone .input:focus { outline: none; }
+.input-wrap:has(.input:focus) { outline: var(--focus-width) solid var(--focus); outline-offset: -2px; }
+.field.error .input-wrap { border-color: var(--warn); }
+.input-wrap:has(.input[disabled]) { background: var(--disabled-bg); border-color: transparent; }
+.input[disabled] { color: var(--disabled-text); -webkit-text-fill-color: var(--disabled-text); opacity: 1; cursor: not-allowed; }
+.input[disabled]::placeholder { color: var(--disabled-text); }
+.help { font-size: var(--label-14); line-height: var(--label-14-lh); color: var(--muted); }
+.err { font-size: var(--label-14); line-height: var(--label-14-lh); color: var(--warn); font-weight: 700; }
+.pick { flex: none; min-height: var(--touch-min); min-width: var(--touch-min); padding: 0 var(--space-14); border-radius: var(--radius-16); border: 0; background: var(--accent-soft); color: var(--accent-text); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 700; cursor: pointer; }
+.pick:active { background: var(--fill-pressed); }
+.pick[aria-disabled="true"] { background: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed; }
+.otp { padding-right: 0; letter-spacing: 0.3em; font-size: var(--title-24); line-height: var(--title-24-lh); font-weight: 700; text-align: center; }
+.input-wrap:has(.otp) { padding-right: 0; }
+/* 다시 받기: 기다리는 동안은 남은 초와 작은 버튼을 한 줄에 */
+.resend { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.resend .reason { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.resend .btn { flex: none; min-height: var(--touch-min); font-size: var(--label-14); line-height: var(--label-14-lh); }
+
+/* ----- 고르는 행: 라디오·동의 체크·스위치 ----- */
+.choice { display: flex; flex-wrap: wrap; gap: var(--space-10); }
+.choice label, .check { flex: 1 1 120px; min-width: 0; display: flex; align-items: center; gap: var(--space-12); min-height: 56px; padding: var(--space-10) var(--space-16); border-radius: var(--radius-18); background: var(--surface); cursor: pointer; }
+.choice.stack label { flex: 1 1 100%; }
+.choice label:not([aria-disabled="true"]):active, .check:not([aria-disabled="true"]):active { background: var(--fill); }
+.choice label.on, .check.on { background: var(--accent-soft); font-weight: 700; }
+.check.all { font-weight: 700; }
+/* 카드 안의 선택지는 입력칸처럼 테두리로 구분한다 */
+.card .choice label { border: var(--border-control) solid var(--disabled); }
+.card .choice label.on { border-color: var(--accent-text); }
+.check[aria-disabled="true"] { background: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed; }
+.choice input, .check input { appearance: none; -webkit-appearance: none; flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 2px solid var(--disabled); border-radius: 50%; background: transparent; }
+.check input { border-radius: 9px; }
+.choice input:checked, .check input:checked { background: var(--accent); border-color: var(--accent-text); }
+.choice input:checked::after, .check input:checked::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.choice label[aria-disabled="true"], .card .choice label[aria-disabled="true"] { background: var(--disabled-bg); border-color: transparent; color: var(--disabled-text); cursor: not-allowed; }
+.choice input:checked:disabled, .check input:checked:disabled { background: var(--disabled); border-color: var(--disabled); }
+.choice input:checked:disabled::after, .check input:checked:disabled::after { border-color: var(--surface); }
+/* 동의 카드: 전체 선택 줄 → 항목 줄(체크와 원문 보기). 항목의 동의 여부는 체크 상자로 보인다 */
+.card.consent { padding: var(--space-10); }
+.consent > * + * { margin-top: var(--space-4); }
+.consent-row { display: flex; align-items: center; gap: var(--space-4); padding-right: var(--space-4); }
+.consent .check { padding: var(--space-10) var(--space-12); }
+.consent .consent-row .check, .consent .consent-row .check[aria-disabled="true"] { flex: 1; background: transparent; font-weight: 400; }
+.consent .check.all { flex: none; background: var(--fill); }
+.consent .check.all.on { background: var(--accent-soft); }
+.check .req { margin-right: var(--space-2); color: var(--accent-text); font-weight: 700; }
+.check[aria-disabled="true"] .req { color: inherit; }
+.switchrow { display: flex; align-items: center; gap: var(--space-12); min-height: 60px; padding: var(--space-12) var(--space-16) var(--space-12) var(--space-18); border-radius: var(--radius-22); background: var(--surface); cursor: pointer; }
+.switchrow .grow { flex: 1; min-width: 0; }
+.switchrow .grow .muted { font-size: var(--label-14); line-height: var(--label-14-lh); }
+.switchrow.all { font-weight: 700; }
+.switchrow .swstate { flex: none; font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; color: var(--muted); min-width: 2em; text-align: right; }
+.sw { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0; border-radius: var(--radius-full); border: var(--border-control) solid var(--disabled); background: var(--fill); cursor: pointer; }
+.sw::after { content: ""; position: absolute; top: 4.5px; left: 4.5px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); }
+.sw:checked { background: var(--accent); border-color: var(--accent-text); }
+.sw:checked::after { left: 24.5px; background: var(--on-accent); }
+.sw:disabled { border-color: var(--disabled); background: var(--disabled-bg); cursor: not-allowed; }
+.sw:disabled::after { background: var(--disabled); }
+.switchrow[aria-disabled="true"] { background: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed; }
+.switchrow[aria-busy="true"] { cursor: progress; }
+.switchrow .spin { color: var(--accent-text); }
+.checklist { padding: 0 var(--space-2); display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4) var(--space-8); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.checklist li.ok .mk { color: var(--success); font-weight: 700; }
+.checklist li.no { color: var(--warn); font-weight: 700; }
+.checklist.idle li.no { color: var(--muted); font-weight: 400; }
+
+/* ----- 달력(날짜 고르기) ----- */
+.cal-head { display: flex; align-items: center; gap: var(--space-4); padding-left: var(--space-6); }
+.cal-head .h2 { flex: 1; min-width: 0; }
+/* 갈 수 있는 달만 둥근 바탕을 둔다(수강권 넘기기와 같은 구분) */
+.cal-head .icon-btn:not([aria-disabled="true"]) { background: var(--fill); }
+.cal-head .icon-btn:not([aria-disabled="true"]):active { background: var(--fill-pressed); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(var(--touch-min), 1fr)); gap: 2px; }
+.cal .wd { text-align: center; font-size: var(--caption-12); line-height: 18px; color: var(--muted); padding: var(--space-4) 0; }
+.cal .day, .cal .pad { min-height: 46px; min-width: var(--touch-min); }
+.cal .day { border: 0; padding: 0; border-radius: var(--radius-16); background: transparent; color: var(--text); font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cal .day:not([aria-disabled="true"]):active { background: var(--accent-soft); }
+.cal .day.today { box-shadow: inset 0 0 0 1.5px var(--text); }
+.cal .day.inrange { background: var(--accent-soft); }
+.cal .day.sel { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-text); }
+.cal .day[aria-disabled="true"] { color: var(--disabled-text); font-weight: 400; text-decoration: line-through; text-decoration-thickness: 1px; cursor: not-allowed; }
+.cal-card { padding: var(--space-12); }
+.cal-card > * + * { margin-top: var(--space-6); }
+.cal-card > .muted { padding: var(--space-6) var(--space-6) var(--space-4); font-size: var(--label-14); line-height: var(--label-14-lh); }
+
+/* ----- 수업예약 달력(주·월). 날짜 아래에 기록 기호 한 줄이 있다 ----- */
+.bcal { padding: var(--space-12) var(--space-12) var(--space-14); }
+.bcal > * + * { margin-top: var(--space-10); }
+.bcal-head { display: flex; align-items: center; padding-left: var(--space-8); }
+.bcal-head .h2 { margin-right: var(--space-4); font-size: var(--heading-19); line-height: var(--heading-19-lh); font-weight: 800; }
+.bcal-head .icon-btn { color: var(--muted); }
+.bcal-head .icon-btn svg { width: 20px; height: 20px; }
+/* 둘 중 하나 고르기(주·월). 보이는 알약은 38, 누르는 영역은 44 */
+.segment { display: flex; margin-left: auto; background: var(--fill); border-radius: var(--radius-full); }
+.segment button { min-width: 48px; min-height: var(--touch-min); padding: 3px; border: 0; border-radius: var(--radius-full); background: transparent content-box; color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); cursor: pointer; }
+.segment button[aria-pressed="true"] { background-color: var(--surface); color: var(--text); font-weight: 700; }
+.bcal-grid { display: grid; grid-template-columns: repeat(7, minmax(var(--touch-min), 1fr)); row-gap: var(--space-4); justify-items: center; }
+.bcal-grid .wd { font-size: var(--caption-12); line-height: var(--caption-12-lh); color: var(--muted); }
+.bday { width: 100%; max-width: 46px; min-width: var(--touch-min); min-height: 54px; padding: var(--space-4) 0 0; border: 0; border-radius: var(--radius-16); background: transparent; color: var(--text); font-size: var(--body-16); line-height: 28px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+.bday .mark { height: 16px; font-size: var(--caption-12); line-height: 14px; font-weight: 800; }
+.bday:active { background: var(--accent-soft); }
+.bday.past { color: var(--muted); }
+.bday.today { box-shadow: inset 0 0 0 1.5px var(--text); font-weight: 700; }
+.bday[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--accent-text); }
+.mark-present { color: var(--success); }
+.mark-absent { color: var(--warn); }
+.mark-booked { color: var(--mark-reserved); }
+.mark-wait { color: var(--muted); }
+.bday[aria-pressed="true"] .mark { color: var(--on-accent); }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-16); color: var(--muted); font-size: var(--caption-12); line-height: var(--caption-12-lh); }
+.legend b { font-weight: 800; }
+
+/* ----- 수업 카드: 시각·이름·강사, 오른쪽 위 동작, 아래 정원 막대. 카드 어디를 눌러도 상세가 열리고 동작 버튼은 따로 눌린다 ----- */
+.class-card { position: relative; }
+.class-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-12); }
+.class-main { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.class-main::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-24); }
+.class-main:focus-visible { outline: none; }
+.class-main:focus-visible::after { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.class-card:has(.class-main:active) { background: var(--fill); }
+.class-main span { display: block; }
+.class-time, .class-coach { color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.class-time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.class-name { margin: 3px 0; font-size: var(--heading-18); line-height: var(--heading-18-lh); font-weight: 700; }
+.class-card.closed .class-name { color: var(--muted); }
+.class-act { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 84px; min-height: var(--touch-min); padding: 0 var(--space-14); border: var(--border-control) solid transparent; border-radius: var(--radius-full); background: transparent; color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 700; }
+button.class-act { cursor: pointer; }
+.class-act.book { background: var(--accent); color: var(--on-accent); }
+.class-act.book:active { background: var(--accent-pressed); }
+.class-act.wait { background: var(--surface); border-color: var(--accent-text); color: var(--accent-text); }
+.class-act.wait:active { background: var(--accent-soft); }
+.class-act.booked { background: var(--accent-soft); color: var(--accent-text); }
+.class-act.waiting { background: var(--fill); color: var(--text); }
+.seats { display: flex; align-items: center; gap: var(--space-12); font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.seats .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.seats .bar span { display: block; height: 6px; border-radius: 3px; background: var(--accent); }
+.seats.full { color: var(--warn); }
+
+/* ----- 바텀시트: 바탕색 시트 위에 흰 카드. 높이는 내용만큼, 최대 770 ----- */
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 5; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 770px; z-index: 6; background: var(--bg); border-radius: var(--radius-28) var(--radius-28) 0 0; display: flex; flex-direction: column; }
+.sheet-head { flex: none; display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-24) var(--space-10) var(--space-16) var(--space-24); }
+.sheet-head .h2 { flex: 1; min-width: 0; font-size: var(--title-26); line-height: var(--title-26-lh); outline: none; }
+.sheet-head .icon-btn { margin-top: -4px; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 var(--space-16) var(--space-32); scrollbar-width: none; }
+.sheet-body > * + * { margin-top: var(--space-12); }
+
+/* ----- 확인창 ----- */
+.dialog, .os-dialog { position: absolute; left: var(--space-24); right: var(--space-24); top: 50%; transform: translateY(-50%); z-index: 8; background: var(--surface); border-radius: var(--radius-24); padding: var(--space-24) var(--space-20) var(--space-20); max-height: calc(100% - 48px); overflow-y: auto; scrollbar-width: none; }
+.dialog .h2, .os-dialog .h2 { font-size: var(--heading-19); line-height: var(--heading-19-lh); font-weight: 700; margin-bottom: var(--space-14); }
+.os-dialog .osnote { font-size: var(--label-14); line-height: var(--label-14-lh); color: var(--muted); }
+.dialog .dbtns { display: flex; gap: var(--space-8); margin-top: var(--space-24); }
+.dialog .dbtns .btn { flex: 1 1 0; border-radius: var(--radius-16); padding: var(--space-4) var(--space-10); }
+.dialog .dbtns .btn.secondary { background: var(--fill); border-color: transparent; color: var(--text); font-weight: 600; }
+.dialog .dbtns .btn.secondary:active { background: var(--fill-pressed); }
+.dialog .dbtns .btn.secondary[aria-disabled="true"] { color: var(--disabled-text); }
+.dialog-scrim { z-index: 7; }
+.os-dialog .dbtns { display: flex; gap: var(--space-8); margin-top: var(--space-20); }
+.os-dialog .dbtns .btn { flex: 1 1 0; border-radius: var(--radius-16); padding: var(--space-4) var(--space-10); }
+/* 항목 목록(확인창 영향, 탈퇴 상세) */
+.bullets li { position: relative; padding-left: var(--space-14); }
+.bullets li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 4px; height: 4px; border-radius: 50%; background: var(--muted); }
+.bullets li + li { margin-top: var(--space-8); }
+.bullets.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8) var(--space-12); }
+.bullets.two li { margin: 0; }
+.dialog .bullets { color: var(--muted); }
+.dialog .bullets .num { color: var(--text); font-weight: 700; }
+.bullets li.alert { padding: var(--space-12) var(--space-14); border-radius: var(--radius-16); background: var(--warn-soft); color: var(--warn); }
+.bullets li.alert::before { content: none; }
+.slots { margin-top: var(--space-4); color: var(--muted); }
+.slots li { font-variant-numeric: tabular-nums; }
+
+/* ----- 결과 알림(토스트) -----
+   --toast-bottom은 화면 아래 끝에서 알림까지, --toast-height는 알림 높이(공통 스크립트가 잰 값. 글이 두 줄이어도 맞는다) */
+.phone.has-toast { --toast-height: 50px; --toast-bottom: var(--space-20); }
+.phone.has-tab.has-toast { --toast-bottom: calc(var(--tabbar-space) + var(--space-12)); }
+.toast { position: absolute; left: var(--space-16); right: var(--space-16); bottom: var(--toast-bottom); z-index: 9; background: var(--inv); color: var(--on-inv); border-radius: var(--radius-16); padding: var(--space-14) var(--space-18); font-weight: 600; }
+/* 알림 둘레와 아래로 본문이 비치거나 글자가 잘려 보이지 않게 바탕색으로 덮는다. 탭이 있으면 탭의 덮개를 알림 위까지 늘린다 */
+.phone.has-toast .screen::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--toast-bottom) + var(--toast-height) + var(--space-24)); background: linear-gradient(to bottom, transparent, var(--bg) var(--space-24)); pointer-events: none; }
+/* 알림이 떠 있는 동안에도 마지막 항목까지 스크롤해 볼 수 있다 */
+.phone.has-toast .content { padding-bottom: calc(var(--toast-bottom) + var(--toast-height) + var(--space-32)); }
+
+/* ----- 그 밖의 부품(센터 선택 목록·알림·센터 관리·프로필·출석·원문) ----- */
+.menu { position: absolute; left: var(--space-16); right: var(--space-16); top: calc(28px + var(--bar-height) + var(--space-4)); z-index: 6; background: var(--surface); border-radius: var(--radius-24); padding: var(--space-10); max-height: 70%; overflow-y: auto; }
+.menu h2 { padding: var(--space-10) var(--space-12) var(--space-8); outline: none; }
+.menu .list { gap: var(--space-4); }
+.menu .item { min-height: 56px; padding: var(--space-10) var(--space-12); border-radius: var(--radius-18); font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; }
+.menu .item .unread-mark { margin-left: var(--space-8); }
+.menu .item.add { color: var(--accent-text); }
+.menu .item[aria-current="true"] { background: var(--accent-soft); }
+.unread-mark { display: inline-flex; align-items: center; gap: var(--space-6); color: var(--warn); font-weight: 700; font-size: var(--small-13); line-height: var(--small-13-lh); }
+.unread-mark::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.read-mark { color: var(--muted); font-size: var(--small-13); line-height: var(--small-13-lh); }
+.reorder { display: flex; align-items: center; gap: var(--space-4); min-height: 60px; padding: var(--space-8) var(--space-8) var(--space-8) var(--space-18); background: var(--surface); border-radius: var(--radius-22); }
+.reorder .grow { flex: 1; min-width: 0; font-weight: 700; }
+.reorder.moved { background: var(--accent-soft); }
+.ccard, .profile { display: flex; align-items: center; gap: var(--space-12); }
+.ccard { align-items: flex-start; }
+.ccard .grow, .profile .grow { flex: 1; min-width: 0; }
+.ccard .grow > * + * { margin-top: var(--space-4); }
+/* 신청 카드: 센터 이름과 상태 칩을 한 줄에, 설명, 동작 */
+.req-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.req-head .bold { flex: 1; min-width: 0; font-size: var(--heading-17); line-height: var(--heading-17-lh); font-weight: 800; }
+.req-head + .muted { margin-top: var(--space-4); }
+/* 약관 원문: 앱 안 웹페이지가 열리는 자리. 남은 화면을 채운다 */
+.content:has(> .doc-box) { display: flex; flex-direction: column; }
+.doc-box { flex: 1; display: grid; place-items: center; min-height: 240px; padding: var(--space-24); background: var(--surface); border-radius: var(--radius-24); color: var(--muted); text-align: center; }
+.doc-body { white-space: pre-line; }
+.att-present { color: var(--success); font-weight: 700; }
+.att-absent { color: var(--warn); font-weight: 700; }
+.att-unchecked { color: var(--mark-reserved); font-weight: 700; }
+/* ===== common-b.css 끝 ===== */
+
+/* ===== 흐름 전용 부품 시작 ===== */
+/* ----- 수업 시트(흐름 12·13 같은 구간) 시작 -----
+   14 상세 시트의 모양. 두 흐름의 이 구간은 글자 그대로 같다. 순서: 제목 → (만석·승격 안내) → 일시·취소 마감 → (취소 불가 안내) → 강사·인원 → 수강권 → 예상 결과 → 수업 설명 → 하단 버튼 */
+/* 처리 중에 닫기가 빠져도 시트 높이가 그대로다 */
+.sheet-head .h2 { min-height: 40px; }
+.sheet-head:has(+ .sheet-body > .cs-when:first-child) { padding-bottom: var(--space-4); }
+.cs-when { padding: 0 var(--space-8); }
+.sheet-body > .cs-when + * { margin-top: var(--space-16); }
+.sheet-body > .notice + .cs-when { margin-top: var(--space-18); }
+.cs-date { color: var(--accent-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cs-close { margin-top: var(--space-2); color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); font-variant-numeric: tabular-nums; }
+/* 강사와 오른쪽 상태(내 대기 순번·출석 결과·예약할 수 없는 까닭), 아래에 정원 막대와 인원 */
+.cs-who { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-12); min-height: 26px; }
+.cs-who > :first-child { font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; }
+.card > .cs-extra { margin-top: var(--space-10); font-size: var(--label-14); line-height: var(--label-14-lh); color: var(--muted); }
+/* 이 예약에 쓴 수강권: 고른 수강권 행과 같은 바탕 */
+.cs-pass { padding: var(--space-14) var(--space-16); border-radius: var(--radius-18); background: var(--accent-soft); }
+.cs-pass-name { font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; }
+.cs-pass .kv { margin-top: var(--space-10); gap: var(--space-6) var(--space-16); }
+.cs-pass .kv dd { color: var(--accent-text); }
+.cs-zero { color: var(--warn); }
+.cs-tail { color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); }
+/* 확인창의 "4회 → 3회"는 큰 글자에서도 갈라지지 않는다 */
+.dialog .num { white-space: nowrap; }
+/* ----- 수업 시트(흐름 12·13 같은 구간) 끝 ----- */
+/* 수업 카드: 강사 아래 한 줄(내 대기 순번·오픈 일시·겹치는 수업). 버튼이 아닌 상태 글 위를 눌러도 카드가 열리고, 바탕 없는 글은 카드 오른쪽 끝에 맞춘다 */
+.class-main .class-note { margin-top: var(--space-4); color: var(--text); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.class-main .class-note .tmp { display: inline; }
+span.class-act { pointer-events: none; }
+/* 카드 버튼이 하단 탭·알림 둘레의 덮개 위로 올라오지 않게 쌓임을 카드 안에 가둔다 */
+.class-card { isolation: isolate; }
+.class-act.closed, .class-act.att { min-width: 0; padding: 0; }
+/* 하루에 기록이 여럿이면 종류별로 하나씩 나란히(최대 셋) */
+.bday .mark b { font-weight: 800; }
+.bday .mark b + b { margin-left: 1px; }
+.bday[aria-pressed="true"] .mark b { color: var(--on-accent); }
+/* 사용할 수강권 고르기: 고를 수 있으면 원과 옅은 바탕, 고를 수 없으면 원 없이 까닭을 적는다 */
+.po-list { flex-direction: column; flex-wrap: nowrap; gap: var(--space-4); }
+.card > .po-list { margin: var(--space-10) calc(-1 * var(--space-6)) calc(-1 * var(--space-6)); }
+.card .po-list label, .po-no { flex: none; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-14) var(--space-14); border: 0; border-radius: var(--radius-18); }
+.po-no { padding-left: 52px; }
+/* 고를 권이 하나도 없으면 원 자리를 비우지 않고 제목에 맞춘다 */
+.po-list:not(:has(label)) .po-no { padding: var(--space-10) var(--space-6); }
+.po { flex: 1; min-width: 0; }
+.po > span { display: block; }
+.po-name { font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; }
+.po-no .po-name { color: var(--muted); }
+.po-sub { color: var(--muted); font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 400; font-variant-numeric: tabular-nums; }
+.po-why { margin-top: var(--space-2); color: var(--warn); font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 600; }
+.po-left { flex: none; font-size: var(--heading-17); line-height: var(--heading-17-lh); font-weight: 700; font-variant-numeric: tabular-nums; }
+.on .po-left { color: var(--accent-text); font-weight: 800; }
+.po-no .po-left { color: var(--muted); font-size: var(--body-15); }
+.po-sub.bad, .po-no .po-left.bad { color: var(--warn); font-weight: 700; }
+/* ===== 흐름 전용 부품 끝 ===== */
+</style>
+</head>
+<body>
+<div class="stage">
+<aside class="panel" id="panel" aria-label="시안 조작판"></aside>
+<div class="phone" id="phone"></div>
+</div>
+<script>
+/* ===== common-b.js 시작 =====
+   흐름 시안 공통 스크립트 · B 카드형. HTML 안의 같은 구간과 글자 그대로 같다.
+   순서: 이 구간 → 흐름 정의(const FLOW) → App.init(). 이동·초점·조작판 동작은 이전 공통 스크립트와 같고 마크업과 색상 테마만 다르다. */
+"use strict";
+const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"]];
+/* 색상 테마 [주소 값, 이름, 조작판 견본색]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록 */
+const COLORS = [["teal", "청록", "#0B6E69"], ["orange", "오렌지", "#FF7A1F"], ["pink", "핑크", "#D22F68"]];
+/* 글자 크기 [주소 값, 이름]. 앱은 휴대폰 글자 크기 설정을 120%까지만 따른다. 예전 큰 글자(text=large)는 모르는 값이라 무시한다 */
+const TEXTS = [["100", "기본"], ["120", "120%"]];
+/* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
+function T(s) { return '<span class="tmp">' + s + '</span>'; }
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+let _uid = 0;
+function uid(p) { _uid += 1; return (p || "u") + _uid; }
+
+const ICON = {
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9 M19 7h1 M4 17h1 M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>',
+  right: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>',
+  building: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 21v-4h6v4M8 7h2M14 7h2M8 11h2M14 11h2"/></svg>',
+  ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 0 0 4v4a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-4a2 2 0 0 0 0-4V5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" transform="translate(0 2)"/></svg>',
+  bellbig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  cloudoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l20 20M5.8 8.2A6 6 0 0 0 7 20h10M20.6 17.6A4.5 4.5 0 0 0 17.5 10h-1.3A6 6 0 0 0 9.6 5.3"/></svg>',
+  tabPass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z M14 6v2 M14 11v2 M14 16v2"/></svg>',
+  tabClass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M4 10h16 M8 3v4 M16 3v4"/></svg>',
+  tabNotice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l6 4V6l-6 4z M17.5 9.5a4 4 0 0 1 0 5"/></svg>',
+  tabMy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>'
+};
+const XICON = {
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
+  dn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>'
+};
+
+/* ----- 부품 도우미(디자인 시스템 7절) ----- */
+function nav(o) {
+  if (!o) return "";
+  const e = o.esc ? " data-esc" : "";
+  if (o.go) return ' data-go="' + o.go + '"' + e;
+  if (o.href) return ' data-href="' + o.href + '"' + e;
+  return e;
+}
+/* 버튼: kind primary|secondary|danger, disabled에는 사유 글, busy는 처리 중 */
+function btn(label, o) {
+  o = o || {};
+  const kind = o.kind || "primary";
+  const cls = "btn " + kind + (o.block === false ? "" : " block");
+  if (o.busy) {
+    return '<button type="button" class="' + cls + '" aria-disabled="true" aria-busy="true"><span class="spin" aria-hidden="true"></span>' + (o.busyLabel || "처리 중…") + '</button>';
+  }
+  if (o.disabled) {
+    const rid = uid("r");
+    return '<p class="reason" id="' + rid + '">' + o.disabled + '</p><button type="button" class="' + cls + '" aria-disabled="true" aria-describedby="' + rid + '">' + label + '</button>';
+  }
+  return '<button type="button" class="' + cls + '"' + nav(o) + (o.id ? ' id="' + o.id + '"' : "") + '>' + label + '</button>';
+}
+function textBtn(label, o) { return '<button type="button" class="textbtn"' + nav(o) + '>' + label + '</button>'; }
+function iconBtn(icon, name, o) { return '<button type="button" class="icon-btn" aria-label="' + esc(name) + '"' + nav(o) + '>' + ICON[icon] + '</button>'; }
+/* 버튼 둘을 반씩 나란히 */
+function btnPair(a, b) { return '<div class="btn-pair">' + a + b + '</div>'; }
+/* 입력 필드: label·value·type·help·error·pw(비밀번호 보기)·pick(오른쪽 버튼)·disabled·icon(왼쪽 장식 그림, 예: search) */
+function field(o) {
+  const id = uid("f");
+  const hid = uid("h");
+  const desc = [];
+  let below = "";
+  if (o.error) { below += '<p class="err" id="' + hid + 'e">⚠ ' + o.error + '</p>'; desc.push(hid + "e"); }
+  if (o.help) { below += '<p class="help" id="' + hid + '">' + o.help + '</p>'; desc.push(hid); }
+  const type = o.type || "text";
+  const input = '<input class="input' + (o.cls ? " " + o.cls : "") + '" id="' + id + '" type="' + type + '"' +
+    (o.value != null ? ' value="' + esc(o.value) + '"' : "") +
+    (o.placeholder ? ' placeholder="' + esc(o.placeholder) + '"' : "") +
+    (o.inputmode ? ' inputmode="' + o.inputmode + '"' : "") +
+    (o.disabled ? " disabled" : "") +
+    (o.error ? ' aria-invalid="true"' : "") +
+    (desc.length ? ' aria-describedby="' + desc.join(" ") + '"' : "") + '>';
+  let extra = "";
+  if (o.pw) extra = '<button type="button" class="pick" data-pw="' + id + '" aria-pressed="false">비밀번호 보기</button>';
+  if (o.pick) extra = '<button type="button" class="pick"' + nav(o.pick) + '>' + o.pick.label + '</button>';
+  return '<div class="field' + (o.error ? " error" : "") + '"><label for="' + id + '">' + o.label + '</label>' +
+    '<div class="input-wrap">' + (o.icon ? ICON[o.icon] : "") + input + extra + '</div>' + below + '</div>';
+}
+function notice(kind, title, desc) {
+  const sym = kind === "warn" ? "⚠" : kind === "ok" ? "✓" : "ⓘ";
+  return '<div class="notice ' + kind + '" role="status"><span class="nt"><span class="sym" aria-hidden="true">' + sym + '</span> ' +
+    '<span><span class="sr">' + (kind === "warn" ? "경고: " : kind === "ok" ? "완료: " : "안내: ") + '</span>' + title + '</span></span>' + (desc ? '<span class="nd">' + desc + '</span>' : "") + '</div>';
+}
+/* 설명 글(제목 바로 아래) */
+function lead(text) { return '<p class="lead">' + text + '</p>'; }
+/* 빈 화면·조회 실패. invite는 다음 행동을 권하는 자리(강조색 그림) */
+function empty(icon, title, desc, actions, invite) {
+  return '<div class="empty' + (invite ? " invite" : "") + '">' + (ICON[icon] || "") + '<p class="et">' + title + '</p>' + (desc ? '<p>' + desc + '</p>' : "") + (actions ? '<div class="row-actions">' + actions + '</div>' : "") + '</div>';
+}
+/* 첫 조회 진행 표시. sub는 이어지는 보조 글 */
+function loading(text, sub) { return '<div class="loading" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span>' + text + '</span>' + (sub ? '<span class="ls">' + sub + '</span>' : "") + '</div>'; }
+function refreshing(text) { return '<p class="refreshing" role="status"><span class="spin" aria-hidden="true"></span>' + text + '</p>'; }
+/* 동의 체크 행: on, go(바꿀 때 갈 상태), all(전체), disabled(사유) */
+function check(label, o) {
+  o = o || {};
+  const id = uid("c");
+  if (o.disabled) {
+    return '<label class="check' + (o.all ? " all" : "") + '" aria-disabled="true" for="' + id + '"><input type="checkbox" id="' + id + '"' + (o.on ? " checked" : "") + ' disabled><span>' + label + '</span></label>';
+  }
+  return '<label class="check' + (o.on ? " on" : "") + (o.all ? " all" : "") + '" for="' + id + '"><input type="checkbox" id="' + id + '"' + (o.on ? " checked" : "") + nav(o) + '><span>' + label + '</span></label>';
+}
+/* 원문이 있는 필수 동의 한 줄: check와 같은 옵션에 docName(낭독 이름)·doc(원문 보기 이동). 동의 카드 card(..., "consent") 안에 둔다 */
+function consentRow(label, o) {
+  return '<div class="consent-row">' + check('<span class="req">필수</span> ' + label, o) +
+    '<button type="button" class="pick"' + (o.disabled ? ' aria-disabled="true"' : nav(o.doc)) + ' aria-label="' + esc(o.docName) + ' 원문 보기">원문 보기</button></div>';
+}
+/* 비밀번호 조건. idle은 아직 아무것도 입력하지 않은 때(✕는 그대로, 경고색은 쓰지 않는다) */
+function checklist(items, label, idle) {
+  return '<ul class="checklist' + (idle ? " idle" : "") + '" aria-label="' + esc(label || "비밀번호 조건") + '">' + items.map(function (x) {
+    return x[1] ? '<li class="ok"><span class="mk" aria-hidden="true">✓</span> ' + x[0] + '<span class="sr"> 충족</span></li>'
+                : '<li class="no"><span aria-hidden="true">✕</span> ' + x[0] + '<span class="sr"> 미충족</span></li>';
+  }).join("") + '</ul>';
+}
+function kv(pairs) { return '<dl class="kv">' + pairs.map(function (p) { return '<dt>' + p[0] + '</dt><dd>' + p[1] + '</dd>'; }).join("") + '</dl>'; }
+function item(main, sub, o) {
+  o = o || {};
+  return '<li><button type="button" class="item"' + nav(o) + '><span class="grow"><span class="bold">' + main + '</span>' +
+    (sub ? '<br><span class="muted">' + sub + '</span>' : "") + (o.extra || "") + '</span>' + (o.chip || "") + ICON.right + '</button></li>';
+}
+/* 단일 선택. off면 고른 값만 보이고 바꿀 수 없다(처리 중) */
+function choice(name, opts, onIdx, off) {
+  return '<div class="choice" role="radiogroup" aria-label="' + esc(name) + '">' + opts.map(function (t, i) {
+    const id = uid("o");
+    return '<label class="' + (i === onIdx ? "on" : "") + '"' + (off ? ' aria-disabled="true"' : "") + ' for="' + id + '"><input type="radio" name="' + esc(name) + '" id="' + id + '"' + (i === onIdx ? " checked" : "") + (off ? " disabled" : "") + '>' + t + '</label>';
+  }).join("") + '</div>';
+}
+
+/* 인증번호 입력(가입·비밀번호 찾기·번호 변경). phone 받은 번호, code·error·lock, resend(지금 다시 받을 수 있음), go(다시 받기 이동), top(맨 위 안내), change(번호 바꾸기 이동) */
+function otpForm(o) {
+  return (o.top || "") + lead(o.phone + "로 보낸 인증번호 6자리를 입력해 주세요.") +
+    card(field({ label: "인증번호", type: "text", inputmode: "numeric", value: o.code || "", placeholder: "000000", cls: "otp", disabled: o.lock, error: o.error || null }) +
+      (o.resend ? btn("다시 받기", { kind: "secondary", go: o.go }) : '<div class="resend">' + btn("다시 받기", { kind: "secondary", block: false, disabled: '다시 받기까지 <span class="num">42</span>초' }) + '</div>'), "form") +
+    (o.change ? '<div class="row-actions">' + textBtn("번호 바꾸기", o.change) + '</div>' : "");
+}
+/* 신청 카드: kind pending|rejected, actions 버튼 */
+function requestCard(name, kind, actions) {
+  return '<div class="req-head"><p class="bold">' + name + '</p>' + (kind === "pending" ? chip("승인 대기 중") : chip('<span aria-hidden="true">✕</span> 거절됨', "warn")) + '</div>' +
+    (kind === "pending" ? '<p class="muted">센터에서 승인하면 이용할 수 있어요.</p>' : "") + actions;
+}
+/* 알림 한 줄(li): title·body·time, read, busy(읽음 처리 중), 이동(go·href). 이동도 처리도 없으면 누를 수 없는 줄 */
+function alertItem(a) {
+  const text = '<span class="grow"><span class="bold">' + a.title + '</span><span class="a-body">' + a.body + '</span><span class="a-meta"><span class="muted num">' + a.time + '</span>' +
+    (a.busy && !a.keepMark ? "" : a.read ? '<span class="read-mark">읽음</span>' : '<span class="unread-mark">읽지 않음</span>') + '</span></span>';
+  if (a.busy) return '<li><button type="button" class="item alert" aria-disabled="true" aria-busy="true">' + text + '<span class="spin" aria-hidden="true"></span><span class="sr">처리 중</span></button></li>';
+  if (a.still) return '<li><div class="item alert still">' + text + '</div></li>';
+  return '<li><button type="button" class="item alert"' + nav(a) + '>' + text + ICON.right + '</button></li>';
+}
+/* 목록 위 줄: 왼쪽 설명(없어도 됨)과 오른쪽 글자 버튼 */
+function listHead(text, action) { return '<div class="list-head">' + (text ? '<p class="muted">' + text + '</p>' : "") + action + '</div>'; }
+
+/* ----- 수강권·홀딩·설정에서 함께 쓰는 도우미 -----
+   가상 정보: 오늘은 서버 한국 날짜 2027-01-10(일)·17:00. 값과 가상 응답은 docs/member-app/copy.md 7절. */
+/* 같은 파일 안 상태는 data-go, 다른 흐름 파일은 data-href */
+function L(file, id) { return file === FLOW.id + ".html" ? { go: id } : { href: file + "?s=" + id }; }
+function xIconBtn(icon, name, o) {
+  if (o && o.disabled) return '<button type="button" class="icon-btn" aria-label="' + esc(name) + '" aria-disabled="true">' + XICON[icon] + '</button>';
+  return '<button type="button" class="icon-btn" aria-label="' + esc(name) + '"' + nav(o) + '>' + XICON[icon] + '</button>';
+}
+/* 스위치 행: on, go(바꾼 뒤 상태), disabled(사유 글 id), busy, all(전체 스위치), sub(보조 글) */
+function sw(label, o) {
+  o = o || {};
+  const id = uid("s");
+  const off = o.disabled || o.busy;
+  return '<label class="switchrow' + (o.all ? " all" : "") + '" for="' + id + '"' + (o.disabled ? ' aria-disabled="true"' : "") + (o.busy ? ' aria-busy="true"' : "") + '>' +
+    '<span class="grow">' + label + (o.sub ? '<br><span class="muted">' + o.sub + '</span>' : "") + '</span>' +
+    (o.busy ? '<span class="spin" aria-hidden="true"></span><span class="sr">처리 중</span>' : "") +
+    '<span class="swstate" aria-hidden="true">' + (o.on ? "켬" : "끔") + '</span>' +
+    '<input type="checkbox" role="switch" class="sw" id="' + id + '"' + (o.on ? " checked" : "") + (off ? " disabled" : "") +
+    (o.disabled ? ' aria-describedby="' + o.disabled + '"' : "") + (!off && o.go ? ' data-go="' + o.go + '"' : "") + '></label>';
+}
+/* 단일 선택 목록(화면 테마). 고르면 그 상태로 가고 시안 테마도 바뀐다(아래 클릭 처리) */
+function themeChoice(cur) {
+  const opts = [["system", "시스템 설정 따름"], ["light", "라이트"], ["dark", "다크"]];
+  return '<div class="choice stack" role="radiogroup" aria-label="화면 테마">' + opts.map(function (t) {
+    const id = uid("o");
+    return '<label class="' + (t[0] === cur ? "on" : "") + '" for="' + id + '" data-go="theme-' + t[0] + '" data-theme-pick="' + t[0] + '"><input type="radio" name="theme-pick" id="' + id + '"' + (t[0] === cur ? " checked" : "") + '>' + t[1] + '</label>';
+  }).join("") + '</div>';
+}
+/* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
+document.addEventListener("click", function (e) {
+  const t = e.target.closest ? e.target.closest("#phone [data-theme-pick]") : null;
+  if (!t) return;
+  const v = t.dataset.themePick;
+  setTimeout(function () {
+    App.set({ theme: v, s: document.getElementById("phone").dataset.state });
+    Array.prototype.forEach.call(document.querySelectorAll('#panel input[name="theme"]'), function (el) { el.checked = el.value === v; });
+  }, 0);
+}, true);
+/* 달력(2027년 1월, 1일은 금요일). day(d) → { off: true } | { sel: true } | { inrange: true } | {} 와 go */
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+function cal(title, day) {
+  let h = '<div class="cal-head"><h3 class="h2">' + title + '</h3>' + xIconBtn("prev", "이전 달", { disabled: true }) + xIconBtn("next", "다음 달", {}) + '</div>' +
+    '<div class="cal" role="group" aria-label="' + esc(title) + '">' + WD.map(function (w) { return '<span class="wd" aria-hidden="true">' + w + '</span>'; }).join("");
+  for (let i = 0; i < 5; i++) h += '<span class="pad" aria-hidden="true"></span>';
+  for (let d = 1; d <= 31; d++) {
+    const s = day(d) || {};
+    const wd = WD[(d + 4) % 7];
+    const name = "1월 " + d + "일 (" + wd + ")" + (d === 10 ? ", 오늘" : "") + (s.off ? ", 고를 수 없음" : "");
+    const cls = "day" + (d === 10 ? " today" : "") + (s.sel ? " sel" : "") + (s.inrange ? " inrange" : "");
+    if (s.off) h += '<button type="button" class="' + cls + '" aria-label="' + esc(name) + '" aria-disabled="true">' + d + '</button>';
+    else h += '<button type="button" class="' + cls + '" aria-label="' + esc(name) + '"' + (s.sel ? ' aria-pressed="true"' : "") + nav(s.go ? { go: s.go } : null) + '>' + d + '</button>';
+  }
+  return h + '</div>';
+}
+/* 남은 횟수 링. ratio는 남은 횟수 ÷ 전체 횟수. 기간제처럼 전체가 없으면 null이고 바탕 원만 그린다. 뜻은 글이 전하고 원은 장식이다 */
+function ringArc(ratio) {
+  return '<svg viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" aria-hidden="true"><circle cx="56" cy="56" r="50" opacity="0.22"/>' +
+    (ratio ? '<circle cx="56" cy="56" r="50" stroke-dasharray="' + (ratio * 314.16).toFixed(1) + ' 315" transform="rotate(-90 56 56)"/>' : "") + '</svg>';
+}
+function ringNum(v) { return 'class="rv' + (v.length > 3 || !/^\d/.test(v) ? " long" : "") + '"'; }
+/* 수강권 카드 한 장(PASS-01·07): 이름·상태·남은 횟수·기간. 카드 전체가 버튼 하나 */
+function passCard(p, o) {
+  return '<button type="button" class="hero"' + nav(o) + '><span class="hero-top"><span class="hero-main"><span class="hero-name">' + p.name + '</span><span class="chip">' + p.status + '</span></span>' +
+    '<span class="ring">' + ringArc(p.ratio) + '<span class="rl">남은 횟수</span><span ' + ringNum(p.left) + '>' + p.left + '</span></span></span>' +
+    '<span class="hero-foot"><span class="hero-value wide">' + p.period + '</span></span></button>';
+}
+/* 수강권 상세 머리(PASS-02·03): 카드와 같은 모양에 라벨을 붙인다. more는 아래 칸의 [라벨, 값] */
+function passHero(p, more) {
+  return '<div class="hero"><div class="hero-top"><div class="hero-main"><span class="chip">' + p.status + '</span><dl><dt class="hero-label">기간</dt><dd class="hero-value">' + p.period + '</dd></dl></div>' +
+    '<div class="ring">' + ringArc(p.ratio) + '<dl><dt class="rl">남은 횟수</dt><dd ' + ringNum(p.left) + '>' + p.left + '</dd></dl></div></div>' +
+    '<dl class="hero-foot">' + more.map(function (x) { return '<div><dt class="hero-label">' + x[0] + '</dt><dd class="hero-value">' + x[1] + '</dd></div>'; }).join("") + '</dl></div>';
+}
+function pager(pos, prev, next) {
+  return '<div class="pager">' + xIconBtn("prev", "이전 수강권", prev ? prev : { disabled: true }) + '<span class="pos">' + pos + '</span>' + xIconBtn("next", "다음 수강권", next ? next : { disabled: true }) + '</div>';
+}
+function card(inner, cls) { return '<section class="card' + (cls ? " " + cls : "") + '">' + inner + '</section>'; }
+function chip(text, kind) { return '<span class="chip' + (kind ? " " + kind : "") + '">' + text + '</span>'; }
+function summary(head, pairs, tail) { return '<div class="summary"><p class="card-title">' + head + '</p>' + kv(pairs) + (tail ? '<p class="muted">' + tail + '</p>' : "") + '</div>'; }
+/* 기록 줄: [본문, 오른쪽 값, 값 아래 작은 글]. 늘어난 값(+)은 강조 글자색 */
+function rows(list, label) {
+  return '<ul class="list"' + (label ? ' aria-label="' + esc(label) + '"' : "") + '>' + list.map(function (x) {
+    return '<li class="row"><span class="grow">' + x[0] + '</span>' + (x[1] ? '<span class="delta' + (x[1].charAt(0) === "+" ? " plus" : "") + '">' + x[1] + (x[2] ? ' <span class="at">' + x[2] + '</span>' : "") + '</span>' : "") + '</li>';
+  }).join("") + '</ul>';
+}
+/* 사용 내역 한 줄: { name 수업 이름, kind 종류, when 그 수업의 일시, delta, at 처리 시각 }. 왼쪽은 수업 이름(크게) 아래 종류와 수업 일시, 오른쪽은 증감 아래 처리 시각.
+   두 날짜를 양 끝으로 떼어 놓는다. 수업 정보가 없으면(센터 조정, 미노출 수업) 왼쪽은 종류 한 줄이다. rows()에 넣는다 */
+function useRow(u) {
+  return ['<span class="use-name">' + (u.name || u.kind) + '</span>' + (u.name ? ' <span class="use-sub"><span class="use-kind">' + u.kind + '</span> <span class="num">' + u.when + '</span></span>' : ""), u.delta, u.at];
+}
+/* 항목 목록. 항목이 { alert: 글 }이면 경고 상자로 보인다. two면 짧은 항목을 두 열로 */
+function bullets(list, two) { return '<ul class="bullets' + (two ? " two" : "") + '">' + list.map(function (x) { return x.alert ? '<li class="alert">' + x.alert + '</li>' : '<li>' + x + '</li>'; }).join("") + '</ul>'; }
+/* ----- 수업예약·마이페이지 부품(B 원본). 글과 이동은 부르는 쪽이 준다 ----- */
+/* 묶음 제목과 오른쪽 짧은 글 */
+function secHead(title, right) { return '<div class="sec-head"><h2 class="h2">' + title + '</h2>' + (right ? '<span class="muted num">' + right + '</span>' : "") + '</div>'; }
+/* 둘 중 하나 고르기: opts [[글, 이동]], cur 고른 번호 */
+function segment(name, opts, cur) {
+  return '<div class="segment" role="group" aria-label="' + esc(name) + '">' + opts.map(function (x, i) { return '<button type="button" aria-pressed="' + (i === cur) + '"' + nav(x[1]) + '>' + x[0] + '</button>'; }).join("") + '</div>';
+}
+const MARKS = { present: ["●", "출석"], absent: ["×", "결석"], booked: ["○", "예약"], wait: ["—", "대기"] };
+/* 수업예약 달력. title 달 이름, name(d) 낭독 이름의 날짜, days [{ d, sel, past, today, off, mark(MARKS 이름), go }], blanks 첫 줄 앞 빈칸 수, view 0 주·1 월,
+   views [주 이동, 월 이동], prev·next [낭독 이름, 이동](이동이 { disabled: true }면 비활성) */
+function bookCal(o) {
+  return '<section class="card bcal"><div class="bcal-head"><h2 class="h2">' + o.title + '</h2>' + (o.prev ? xIconBtn("prev", o.prev[0], o.prev[1]) + xIconBtn("next", o.next[0], o.next[1]) : "") + segment("달력 보기", [["주", o.views[0]], ["월", o.views[1]]], o.view) + '</div>' +
+    '<div class="bcal-grid" role="group" aria-label="' + esc(o.title) + '">' + WD.map(function (w) { return '<span class="wd" aria-hidden="true">' + w + '</span>'; }).join("") + new Array((o.blanks || 0) + 1).join('<span aria-hidden="true"></span>') +
+    o.days.map(function (x) {
+      const m = MARKS[x.mark];
+      return '<button type="button" class="bday' + (x.past ? " past" : "") + (x.today ? " today" : "") + '" aria-label="' + esc(o.name(x.d) + (x.today ? ", 오늘" : "") + (m ? ", " + m[1] : "")) + '" aria-pressed="' + !!x.sel + '"' + (x.off ? ' aria-disabled="true"' : nav(x)) + '>' + x.d +
+        '<span class="mark' + (m ? " mark-" + x.mark : "") + '" aria-hidden="true">' + (m ? m[0] : "") + '</span></button>';
+    }).join("") + '</div><p class="legend">' + Object.keys(MARKS).map(function (k) { return '<span><b class="mark-' + k + '" aria-hidden="true">' + MARKS[k][0] + '</b> ' + MARKS[k][1] + '</span>'; }).join("") + '</p></section>';
+}
+/* 수업 카드(li): time·name·coach, seats 자리 글, ratio 찬 비율(0~1), full 만석, go·href 상세, act { label, kind: book|wait|booked|waiting|closed, go·href } */
+function classCard(c) {
+  const a = c.act, live = a.kind === "book" || a.kind === "wait";
+  return '<li class="card class-card' + (a.kind === "closed" ? " closed" : "") + '"><div class="class-top"><button type="button" class="class-main"' + nav(c) + '><span class="class-time">' + c.time + '</span> <span class="class-name">' + c.name + '</span> <span class="class-coach">' + c.coach + '</span></button>' +
+    (live ? '<button type="button" class="class-act ' + a.kind + '" aria-label="' + esc(c.name + " " + a.label) + '"' + nav(a) + '>' + a.label + '</button>' : '<span class="class-act ' + a.kind + '">' + a.label + '</span>') + '</div>' +
+    '<div class="seats' + (c.full ? " full" : "") + '"><span class="bar" aria-hidden="true"><span style="width:' + Math.round(c.ratio * 100) + '%"></span></span><span>' + c.seats + '</span></div></li>';
+}
+/* 다음 수업 강조 카드: label·name·when·sub */
+function nextClass(n, o) {
+  return '<button type="button" class="hero next"' + nav(o) + '><span class="n-label">' + n.label + '</span><span class="hero-name">' + n.name + '</span><span class="n-when">' + n.when + '</span><span class="n-sub">' + n.sub + '</span></button>';
+}
+/* 일정 한 줄(li): month·day 날짜 칸, name, sub, chip */
+function schedItem(s, o) {
+  return '<li><button type="button" class="item sched"' + nav(o) + '><span class="date-tile"><span>' + s.month + '</span> <b>' + s.day + '</b></span><span class="grow"><span class="bold">' + s.name + '</span><br><span class="muted num">' + s.sub + '</span></span>' + (s.chip || "") + '</button></li>';
+}
+/* 순서 바꾸기 한 줄(li): n 번호, up·down 이동(첫 줄·끝 줄·처리 중은 { disabled: true }), moved 방금 옮김 */
+function reorderItem(n, name, o) {
+  return '<li class="reorder' + (o.moved ? " moved" : "") + '"><span class="grow">' + n + '. ' + name + '</span>' + xIconBtn("up", name + " 위로", o.up) + xIconBtn("dn", name + " 아래로", o.down) + '</li>';
+}
+/* 홀딩 신청 화면(흐름 10). 흐름 12에서 홀딩 충돌의 겹치는 수업 시트를 열면 이 화면이 시트 뒤 배경이다(시트는 연 화면 위에 열린다) */
+const F10X = "flow-10-passes.html", F12X = "flow-12-my.html";
+function V(s) { return '<span class="num">' + s + '</span>'; }
+/* 홀딩 신청 화면 본문: s 시작일, e 종료일 글, 각 칸의 달력 이동 */
+function holdForm(o) {
+  o = o || {};
+  return (o.top || "") + card('<p class="card-title">그룹 10회권</p>' + kv([["남은 홀딩 일수", '<span class="num">' + (o.days || "10일") + '</span>'], ["남은 홀딩 횟수", '<span class="num">' + (o.count || "2회") + '</span>']])) +
+    card(field({ label: "시작일", value: o.s || "", placeholder: "날짜를 골라 주세요", disabled: o.lock, pick: o.lock ? null : Object.assign({ label: "달력" }, L(F10X, o.sGo || "hold-cal-start")) }) +
+    field({ label: "종료일", value: o.e || "", placeholder: "날짜를 골라 주세요", disabled: o.lock || !o.s, pick: o.lock || !o.s ? null : Object.assign({ label: "달력" }, L(F10X, o.eGo)) })) +
+    (o.sum ? summary("홀딩하면", o.sum, "홀딩 기간에는 이 수강권으로 예약할 수 없어요.") : "");
+}
+/* 홀딩 충돌(HOLD_CONFLICT) 화면: 17 → 16(신청 기간) → L별 14로 같은 P1의 겹치는 일정. today: 1월 10일~14일(취소할 수 없는 1월 10일 포함), 18: 1월 18일~22일 */
+function holdConflictScreen(kind) {
+  const today = kind === "today";
+  const list = today
+    ? [["1월 10일 (일) 19:00", "저녁 요가", "예약중", "sheet-b0-hold"], ["1월 12일 (화) 19:00", "기초 요가", "예약중", "sheet-b1-hold"], ["1월 14일 (목) 19:00", "필라테스", "대기중", "sheet-b2-hold"]]
+    : [["1월 19일 (화) 19:00", "기초 요가", "예약중", "sheet-b3"]];
+  const top = notice("warn", "이 기간에 예약한 수업이 있어요", "아래 수업을 먼저 취소한 뒤 다시 신청해 주세요.") + '<ul class="list" aria-label="겹치는 수업">' + list.map(function (x) {
+    return item('<span class="when num">' + x[0] + '</span> ' + x[1], "", Object.assign({ chip: chip(x[2], x[2] === "대기중" ? "wait" : "") }, L(F12X, x[3])));
+  }).join("") + '</ul>';
+  return { title: "홀딩 신청", close: back(L(F10X, "pass-detail")),
+    body: holdForm(today ? { s: "1월 10일 (일)", e: "1월 14일 (목)", eGo: "hold-cal-end", top: top } : { s: "1월 18일 (월)", e: "1월 22일 (금)", eGo: "hold-cal-end18", top: top }),
+    foot: today ? btn("신청", { disabled: "겹치는 수업을 취소하면 신청할 수 있어요" }) : btn("신청", L(F10X, "hold-dialog18")) };
+}
+/* 고정 상단 바와 네 탭(흐름 7~12의 가상센터 홈). 가상센터에 읽지 않은 일반 알림 두 건(공지 등록·새 수강권, 흐름 11)이 있어 종에 점(has_unread=true) */
+function xhome(r, tab) {
+  r.bar = "app"; r.center = "가상센터"; r.unread = true; r.tab = tab;
+  r.bellNav = L("flow-11-notices.html", "inbox-notice");
+  r.gearNav = L("flow-7-settings.html", "set-home");
+  r.tabNav = { pass: L("flow-10-passes.html", "pass-tab"), notice: L("flow-11-notices.html", "notice-loading"), my: L("flow-12-my.html", "my-loading") };
+  return r;
+}
+/* 막힌 줄(li): 이름 아래에 사유 */
+function offItem(main, why) { return '<li><button type="button" class="item" aria-disabled="true"><span class="grow"><span class="bold">' + main + '</span><br><span class="reason">' + why + '</span></span></button></li>'; }
+/* 설정 목록(02 3.5 메뉴 순서). o.offline이면 로그아웃·탈퇴를 막고 사유를 보인다 */
+function settingsList(o) {
+  o = o || {};
+  const f7 = "flow-7-settings.html", f8 = "flow-8-centers.html", f9 = "flow-9-exit.html";
+  const exitRows = o.offline
+    ? offItem("로그아웃", "연결되면 로그아웃할 수 있어요") + offItem("서비스 탈퇴", "연결되면 탈퇴할 수 있어요")
+    : item("로그아웃", "", L(f9, "logout-dialog")) + item("서비스 탈퇴", "", L(f9, "wd-detail"));
+  return '<ul class="list group" aria-label="설정 메뉴">' + item("로그인 정보", "", L(f7, "account-loading")) + item("알림", "", L(f7, "noti-loading")) + item("화면", "", L(f7, "theme-system")) +
+    item("센터 관리", "", L(f8, o.none ? "mgmt-none" : "mgmt-loading")) + item("앱 정보", "", L(f7, "app-info-loading")) + exitRows + '</ul>';
+}
+const SETTINGS_CLOSE = { label: "닫기", href: "flow-10-passes.html?s=pass-tab" };
+/* 처리 중·확인 중에 막아 둔 버튼(사유는 확인창 본문의 진행 표시가 알린다) */
+function disBtn(label, kind) { return '<button type="button" class="btn ' + kind + '" aria-disabled="true">' + label + '</button>'; }
+/* 하위 화면 닫기(뒤로) */
+function back(to) { return { icon: "back", label: "뒤로", go: to.go, href: to.href }; }
+
+/* ----- 화면 조립 ----- */
+const App = (function () {
+  const html = document.documentElement;
+  const params = new URLSearchParams(location.search);
+  const st = {
+    s: params.get("s"),
+    theme: params.get("theme") || "system",
+    color: pickEnv(COLORS, "flow-color", params.get("color")),
+    text: pickEnv(TEXTS, "flow-text", params.get("text")),
+    tmp: params.get("tmp") !== "0"
+  };
+  if (params.get("shot") === "1") html.dataset.shot = "1";
+  const byId = {};
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+
+  /* 색상 테마·글자 크기: 주소 값 → 같은 창에서 마지막에 고른 값 → 목록의 첫 값. 아직 B로 바꾸지 않은 흐름은 이 값을 모르므로
+     그 흐름에 다녀와도 고른 값이 남도록 창 저장소에도 둔다. 모르는 값은 무시한다 */
+  function pickEnv(list, key, v) {
+    let saved = null;
+    try { saved = sessionStorage.getItem(key); } catch (e) { /* 저장소를 막은 브라우저 */ }
+    const known = function (k) { return list.some(function (c) { return c[0] === k; }); };
+    return known(v) ? v : known(saved) ? saved : list[0][0];
+  }
+  function saveEnv(key, v) { try { sessionStorage.setItem(key, v); } catch (e) { /* 저장소를 막은 브라우저 */ } }
+  function applyEnv() {
+    html.dataset.color = st.color;
+    html.dataset.text = st.text;
+    saveEnv("flow-color", st.color);
+    saveEnv("flow-text", st.text);
+    html.dataset.theme = st.theme;
+    html.dataset.effTheme = st.theme === "system" ? (mq.matches ? "dark" : "light") : st.theme;
+    html.dataset.tmp = st.tmp ? "1" : "0";
+  }
+  function query(extra) {
+    const q = new URLSearchParams();
+    if (extra) q.set("s", extra);
+    if (st.theme !== "system") q.set("theme", st.theme);
+    if (st.color !== COLORS[0][0]) q.set("color", st.color);
+    if (st.text !== TEXTS[0][0]) q.set("text", st.text);
+    if (!st.tmp) q.set("tmp", "0");
+    return q;
+  }
+  function syncUrl() {
+    const q = query(st.s);
+    if (html.dataset.shot === "1") q.set("shot", "1");
+    history.replaceState(null, "", "?" + q.toString());
+  }
+  function withEnv(href) {
+    const parts = href.split("?");
+    const q = new URLSearchParams(parts[1] || "");
+    const env = query();
+    env.forEach(function (v, k) { q.set(k, v); });
+    return parts[0] + "?" + q.toString();
+  }
+
+  function appbar(r) {
+    if (r.bar === "app") {
+      return '<header class="appbar">' +
+        '<button type="button" class="center-btn" aria-haspopup="true" aria-expanded="' + (r.menu ? "true" : "false") + '" aria-label="센터 선택, 현재 ' + esc(r.center) + '"' + nav(r.centerNav) + '>' + r.center + ICON.down + '</button>' +
+        '<button type="button" class="icon-btn" aria-label="알림' + (r.unread ? ", 읽지 않은 알림 있음" : "") + '"' + nav(r.bellNav) + '>' + ICON.bell + (r.unread ? '<span class="unread-dot" aria-hidden="true"></span>' : "") + '</button>' +
+        '<button type="button" class="icon-btn" aria-label="설정"' + nav(r.gearNav) + '>' + ICON.gear + '</button></header>';
+    }
+    /* 로그인: 앱 이름만(장식). 화면 제목이 따로 있다 */
+    if (r.bar === "brand") return '<header class="appbar"><span class="brand" aria-hidden="true">gym-app</span></header>';
+    if (r.bar === "nocenter") {
+      return '<header class="appbar"><span class="brand">gym-app</span>' +
+        '<button type="button" class="icon-btn" aria-label="알림' + (r.unread ? ", 읽지 않은 알림 있음" : "") + '"' + nav(r.bellNav) + '>' + ICON.bell + (r.unread ? '<span class="unread-dot" aria-hidden="true"></span>' : "") + '</button>' +
+        '<button type="button" class="icon-btn" aria-label="설정"' + nav(r.gearNav) + '>' + ICON.gear + '</button></header>';
+    }
+    /* 하위 화면: 뒤로는 왼쪽, 닫기는 오른쪽. 막힌 화면(처리 중 등)은 자리만 비워 제목이 움직이지 않게 한다 */
+    const c = r.close;
+    return '<header class="appbar">' + (c ? iconBtn(c.icon || "close", c.label, c).replace('class="icon-btn"', 'class="icon-btn ' + (c.icon || "close") + '"') : "") + '</header>';
+  }
+  function tabbar(r) {
+    if (!r.tab) return "";
+    const tabs = [["pass", "수강권", "tabPass"], ["class", "수업예약", "tabClass"], ["notice", "공지사항", "tabNotice"], ["my", "마이페이지", "tabMy"]];
+    return '<nav class="tabbar" aria-label="하단 탭">' + tabs.map(function (t) {
+      const cur = t[0] === r.tab;
+      return '<button type="button" class="tab"' + (cur ? ' aria-current="page"' : "") + nav(r.tabNav && r.tabNav[t[0]]) + '>' + ICON[t[2]] + '<span>' + t[1] + '</span>' + (cur ? '<span class="sr">, 현재 페이지</span>' : "") + '</button>';
+    }).join("") + '</nav>';
+  }
+  function screen(r) {
+    const head = '<h1 class="screen-title' + (r.titleSr ? " sr" : "") + '" id="scr-title" tabindex="-1">' + r.title + '</h1>';
+    return '<main class="screen" aria-labelledby="scr-title"><div class="content' + (r.splash ? " splash" : "") + '">' + head + (r.step ? '<p class="step">' + r.step + '</p>' : "") + (r.body || "") + '</div>' +
+      (r.foot ? '<div class="foot">' + r.foot + '</div>' : "") + '</main>';
+  }
+  function overlays(r) {
+    let o = "";
+    if (r.menu) o += '<div class="scrim"' + nav(r.menuClose) + '></div><section class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title">' + r.menu + '</section>';
+    if (r.sheet) {
+      const s = r.sheet;
+      o += '<div class="scrim"></div><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+        '<div class="sheet-head"><h2 class="h2" id="sheet-title" tabindex="-1">' + s.title + '</h2>' +
+        (s.close ? iconBtn("close", "닫기", s.close) : "") + '</div>' +
+        '<div class="sheet-body">' + s.body + '</div>' + (s.foot ? '<div class="foot">' + s.foot + '</div>' : "") + '</section>';
+    }
+    if (r.dialog) {
+      const d = r.dialog;
+      o += '<div class="scrim dialog-scrim"></div><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-body">' +
+        '<h2 class="h2" id="dlg-title">' + d.title + '</h2><div id="dlg-body">' + d.body + '</div><div class="dbtns">' + d.buttons + '</div></section>';
+    }
+    if (r.os) o += '<div class="scrim dialog-scrim"></div><section class="os-dialog" role="alertdialog" aria-modal="true" aria-labelledby="os-title">' + r.os + '</section>';
+    if (r.toast) o += '<div class="toast" role="status" aria-live="polite">' + r.toast + '</div>';
+    return o;
+  }
+
+  /* 결과 알림의 실제 높이를 재서 본문 아래 여백과 덮개에 쓴다 */
+  function measure() {
+    const phone = document.getElementById("phone"), t = phone.querySelector(".toast");
+    if (t) phone.style.setProperty("--toast-height", t.offsetHeight + "px"); else phone.style.removeProperty("--toast-height");
+  }
+  function render() {
+    _uid = 0;
+    const s = byId[st.s];
+    const r = s.render();
+    const phone = document.getElementById("phone");
+    const modal = !!(r.sheet || r.dialog || r.menu || r.os);
+    phone.innerHTML = '<div class="safe-top"></div>' + appbar(r) + screen(r) + tabbar(r) + overlays(r);
+    phone.classList.toggle("has-tab", !!r.tab);
+    phone.classList.toggle("has-toast", !!r.toast);
+    measure();
+    if (modal) {
+      Array.prototype.forEach.call(phone.querySelectorAll(":scope > .appbar, :scope > .screen, :scope > .tabbar"), function (el) { el.inert = true; el.setAttribute("aria-hidden", "true"); });
+      if (r.sheet && (r.dialog || r.os)) phone.querySelector(".sheet").inert = true;
+    }
+    phone.dataset.state = s.id;
+    renderPanelInfo(s);
+    syncUrl();
+    /* 초점(design-system.md 8절 2): 확인창은 돌아가기(첫 버튼), 시트·목록은 제목, 화면은 제목. 휴대폰 안 조작으로 바뀐 때만 옮긴다 */
+    if (html.dataset.shot !== "1" && st.focus) {
+      st.focus = false;
+      const order = [".dialog .btn", ".os-dialog .btn", "#sheet-title", "#menu-title", "#scr-title"];
+      for (let i = 0; i < order.length; i++) { const t = phone.querySelector(order[i]); if (t) { if (t.id) t.setAttribute("tabindex", "-1"); t.focus(); break; } }
+    }
+  }
+  function go(id, fromPhone) { if (byId[id]) { st.s = id; st.focus = !!fromPhone; render(); } }
+
+  /* ----- 조작판 ----- */
+  function buildPanel() {
+    const p = document.getElementById("panel");
+    const groups = [];
+    FLOW.states.forEach(function (x) { if (groups.indexOf(x.group) < 0) groups.push(x.group); });
+    const opts = groups.map(function (g) {
+      return '<optgroup label="' + esc(g) + '">' + FLOW.states.filter(function (x) { return x.group === g; }).map(function (x) {
+        return '<option value="' + x.id + '">' + esc(x.name) + '</option>';
+      }).join("") + '</optgroup>';
+    }).join("");
+    p.innerHTML = '<h1>' + esc(FLOW.title) + '</h1><p>회원 앱 9단계 P0 흐름 시안 · 정적 HTML(서버 호출 없음)</p>' +
+      '<nav aria-label="흐름">' + FLOWS.map(function (f) { return '<a href="' + f[0] + '"' + (f[0].indexOf(FLOW.id) === 0 ? ' aria-current="page"' : "") + ' data-flow>' + esc(f[1]) + '</a>'; }).join("") + '</nav>' +
+      '<fieldset><legend>상태</legend><select id="pick-state" aria-label="상태">' + opts + '</select>' +
+      '<p style="margin-top:6px"><button type="button" id="reset">처음 상태로</button> <button type="button" id="prev">이전 상태</button> <button type="button" id="next">다음 상태</button></p></fieldset>' +
+      '<fieldset><legend>밝기</legend>' + ["system:시스템 설정 따름", "light:라이트", "dark:다크"].map(function (t) { const k = t.split(":"); return '<label><input type="radio" name="theme" value="' + k[0] + '">' + k[1] + '</label>'; }).join("") + '</fieldset>' +
+      '<fieldset><legend>색상 테마</legend>' + COLORS.map(function (c) { return '<label><input type="radio" name="color" value="' + c[0] + '"><span class="swatch" style="background:' + c[2] + '" aria-hidden="true"></span>' + c[1] + '</label>'; }).join("") + '</fieldset>' +
+      '<fieldset><legend>글자 크기</legend>' + TEXTS.map(function (t) { return '<label><input type="radio" name="text" value="' + t[0] + '">' + t[1] + '</label>'; }).join("") + '</fieldset>' +
+      '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선 밑줄</label></fieldset>' +
+      '<div class="meta" id="meta" aria-live="polite"></div>';
+    p.querySelector("#pick-state").addEventListener("change", function (e) { go(e.target.value); });
+    p.querySelector("#reset").addEventListener("click", function () { go(FLOW.start); });
+    function step(d) { const i = FLOW.states.findIndex(function (x) { return x.id === st.s; }); const n = FLOW.states[i + d]; if (n) go(n.id); }
+    p.querySelector("#prev").addEventListener("click", function () { step(-1); });
+    p.querySelector("#next").addEventListener("click", function () { step(1); });
+    ["theme", "color", "text"].forEach(function (k) {
+      Array.prototype.forEach.call(p.querySelectorAll('input[name="' + k + '"]'), function (el) {
+        el.checked = el.value === st[k];
+        el.addEventListener("change", function () { st[k] = el.value; applyEnv(); syncUrl(); measure(); });
+      });
+    });
+    const tmp = p.querySelector("#tmp");
+    tmp.checked = st.tmp;
+    tmp.addEventListener("change", function () { st.tmp = tmp.checked; applyEnv(); syncUrl(); });
+    p.addEventListener("click", function (e) {
+      const a = e.target.closest("a[data-flow]");
+      if (a) { e.preventDefault(); location.href = withEnv(a.getAttribute("href")); return; }
+      const n = e.target.closest("[data-next]");
+      if (n) { go(n.dataset.next); return; }
+      const f = e.target.closest("[data-flowhref]");
+      if (f) location.href = withEnv(f.dataset.flowhref);
+    });
+  }
+  function renderPanelInfo(s) {
+    document.getElementById("pick-state").value = s.id;
+    const tmps = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#phone .tmp"), function (el) { const t = el.textContent.trim(); if (tmps.indexOf(t) < 0) tmps.push(t); });
+    document.getElementById("meta").innerHTML =
+      '<dl><dt>상태</dt><dd>' + esc(s.group) + ' · ' + esc(s.name) + ' <code>' + s.id + '</code></dd>' +
+      (s.next ? '<dt>서버 응답 가정으로 이어 보기</dt><dd class="nexts">' + s.next.map(function (n) {
+        return '<button type="button" ' + (n[1].indexOf(".html") > 0 ? 'data-flowhref="' + n[1] + '"' : 'data-next="' + n[1] + '"') + '>' + esc(n[0]) + '</button>';
+      }).join(" ") + '</dd>' : "") +
+      '<dt>호출과 응답(startup-api-matrix 행)</dt><dd>' + (s.api || "-") + '</dd>' +
+      '<dt>계약 시험 사례</dt><dd>' + (s.cases && s.cases.length ? s.cases.join(", ") : "-") + '</dd>' +
+      '<dt>문서 근거</dt><dd>' + (s.refs || []).map(esc).join("<br>") + '</dd>' +
+      (s.note ? '<dt>참고</dt><dd>' + s.note + '</dd>' : "") +
+      '<dt>임시 문구(' + tmps.length + ')</dt><dd>' + (tmps.length ? '<ul>' + tmps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") + '</ul>' : "없음") + '</dd></dl>';
+  }
+
+  /* ----- 휴대폰 안 조작 ----- */
+  function onPhoneClick(e) {
+    const pw = e.target.closest("[data-pw]");
+    if (pw) {
+      const inp = document.getElementById(pw.dataset.pw);
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      pw.setAttribute("aria-pressed", show ? "true" : "false");
+      return;
+    }
+    const el = e.target.closest("[data-go],[data-href]");
+    if (!el || el.getAttribute("aria-disabled") === "true") return;
+    if (el.tagName === "INPUT") return; /* 체크 상자는 change에서 */
+    e.preventDefault();
+    if (el.dataset.go) go(el.dataset.go, true);
+    else location.href = withEnv(el.dataset.href);
+  }
+  function onPhoneChange(e) {
+    const el = e.target;
+    if (el.type === "radio") {
+      Array.prototype.forEach.call(el.closest(".choice").querySelectorAll("label"), function (l) { l.classList.toggle("on", l.contains(el)); });
+      return;
+    }
+    if (el.type === "checkbox") {
+      if (el.dataset.go) go(el.dataset.go, true);
+      else if (el.dataset.href) location.href = withEnv(el.dataset.href);
+      else el.closest(".check").classList.toggle("on", el.checked);
+    }
+  }
+  function onKey(e) {
+    if (e.key !== "Escape") return;
+    const phone = document.getElementById("phone");
+    const c = phone.querySelector(".dialog [data-esc], .sheet-head [data-go], .scrim[data-go]");
+    if (c) c.click();
+  }
+
+  function init() {
+    FLOW.states.forEach(function (x) { byId[x.id] = x; });
+    if (!byId[st.s]) st.s = FLOW.start;
+    applyEnv();
+    mq.addEventListener("change", applyEnv);
+    buildPanel();
+    const phone = document.getElementById("phone");
+    phone.addEventListener("click", onPhoneClick);
+    phone.addEventListener("change", onPhoneChange);
+    document.addEventListener("keydown", onKey);
+    render();
+  }
+  return {
+    init: init, go: go,
+    ids: function () { return FLOW.states.map(function (x) { return x.id; }); },
+    set: function (o) { if (o.theme) st.theme = o.theme; if (o.color) st.color = pickEnv(COLORS, "flow-color", o.color); if (o.text) st.text = pickEnv(TEXTS, "flow-text", o.text); applyEnv(); measure(); if (o.s) { st.s = o.s; render(); } }
+  };
+})();
+/* ===== common-b.js 끝 ===== */
+</script>
+<script>
+/* ===== 흐름 정의 시작 ===== */
+/* 흐름 13 · 수업예약(CLS-01~11, BKG-01~16): 달력(15)·수업 목록(13) → 수업 상세 시트(14·17) → 예약 22·대기 24·예약 취소 23·대기 취소 25 → 결과와 갱신, 응답 유실은 X8.
+   변경은 07 2절의 현행 계약을 따른다: 결과를 바로 받고(접수 Q·X7·PENDING 없음), TEMPORARILY_UNAVAILABLE은 같은 R로 최대 2회 자동 재시도, 응답 유실은 X8로 먼저 확인한다.
+   가상 정보(copy.md 7절, 흐름 10·12와 같음): 오늘 2027-01-10(일) 17:00. P1 그룹 10회권(1월 1일~3월 31일, 남은 4회·취소 가능 2회), P2 1개월 자유권(기간제, 1월 1일~1월 31일, 취소 제한 없음).
+   내 일정: 1월 10일 저녁 요가·12일 기초 요가·19일 기초 요가 예약, 14일 필라테스 대기 1번. 지난 수업: 1월 5일 출석, 7일 결석, 9일 확인 전, 2026년 12월 29일 출석.
+   이 흐름에서 더한 가정: 정원 8명, 예약 오픈 14일 전 같은 시각, 예약 마감 30분 전, 취소 마감 3시간 전, 대기 정원 5명. P2는 요가 수업에만 쓸 수 있고 P1은 기초 요가·저녁 요가·필라테스에 쓸 수 있다.
+   "별도 가정"이라고 적은 상태는 다른 센터 설정이나 다른 수강권을 가정한다. */
+/* ----- 수업 시트(흐름 12·13 같은 구간) 시작 ----- */
+/* c 수업: title, when 일시, close 취소 마감(읽기 전용이면 없음), teacher, count "7/8명" 꼴, desc.
+   o: top 제목 바로 뒤 안내(만석·승격), warn 취소 마감 뒤 안내(취소 불가), side 강사 오른쪽 상태, extra 인원 아래 글, pass 수강권 카드, sum 예상 결과, foot, close 닫기 이동, lock 처리 중(닫기 없음) */
+function classSheet(c, o) {
+  const seats = c.count.match(/(\d+)\/(\d+)/), ratio = seats[1] / seats[2];
+  return { title: c.title, close: o.lock ? null : o.close, foot: o.foot, body: (o.top || "") +
+    '<div class="cs-when"><p class="cs-date">' + c.when + '</p>' + (c.close ? '<p class="cs-close">취소 마감 ' + c.close + '</p>' : "") + '</div>' + (o.warn || "") +
+    card('<div class="cs-who"><span>' + c.teacher + '</span>' + (o.side || "") + '</div><div class="seats' + (ratio >= 1 ? " full" : "") + '"><span class="bar" aria-hidden="true"><span style="width:' + Math.round(ratio * 100) + '%"></span></span><span>' + c.count + '</span></div>' +
+      (o.extra ? '<p class="cs-extra">' + o.extra + '</p>' : "")) +
+    (o.pass || "") + (o.sum || "") + card('<p>' + c.desc + '</p>') };
+}
+/* 이 예약에 쓴 수강권. 회수된 지난 권처럼 값이 없으면 이름만 */
+function usedPass(name, pairs, tail) {
+  return card('<h3 class="card-title">이 예약에 쓴 수강권</h3><div class="cs-pass"><p class="cs-pass-name">' + name + '</p>' + (pairs ? kv(pairs) : "") + '</div>' + (tail ? '<p class="cs-tail">' + tail + '</p>' : ""));
+}
+const ZERO = '<span class="cs-zero">⚠ 0회</span>';
+const DESC = { yoga: "호흡과 기본 자세를 익혀요", pila: "코어 근육을 기르는 기구 없는 수업이에요", eve: "하루를 마치며 몸을 풀어요" };
+const LEFT4 = [["남은 횟수", V("4회")], ["취소 가능 횟수", V("2회")]];
+/* 내 일정의 네 수업(16 upcoming). 모두 그룹 10회권으로 예약·대기 */
+const CB0 = { title: "저녁 요가", when: "1월 10일 (일) 19:00~20:00", close: "1월 10일 (일) 16:00", teacher: "김하늘 강사", count: "8/8명", desc: DESC.eve, pairs: LEFT4 };
+const CB1 = { title: "기초 요가", when: "1월 12일 (화) 19:00~20:00", close: "1월 12일 (화) 16:00", teacher: "김하늘 강사", count: "7/8명", desc: DESC.yoga, pairs: LEFT4 };
+const CB2 = { title: "필라테스", when: "1월 14일 (목) 19:00~20:00", close: "1월 14일 (목) 16:00", teacher: "이수민 강사", count: "8/8명 · 대기 2", rank: "내 대기 1번", desc: DESC.pila,
+  pairs: [["남은 횟수", V("4회")], ["자동 예약되면 남는 횟수", V("3회")], ["취소 가능 횟수", V("2회")]], tail: "예상 값이며 자동 예약을 보장하지 않아요." };
+const CB3 = { title: "기초 요가", when: "1월 19일 (화) 19:00~20:00", close: "1월 19일 (화) 16:00", teacher: "김하늘 강사", count: "6/8명", desc: DESC.yoga, pairs: LEFT4 };
+/* 예약중·대기중 시트: 고르는 칸 대신 쓴 수강권을 보인다 */
+function mineSheet(c, o) {
+  return classSheet(c, Object.assign({ side: c.rank ? chip(c.rank, "wait") : "", pass: usedPass("그룹 10회권", c.pairs, c.tail) }, o));
+}
+const NO_CANCEL = "이 예약은 앱에서 취소할 수 없어요";
+const WARN_CLOSED = notice("warn", NO_CANCEL, "취소 마감이 지났어요. 수업에 오지 않으면 결석으로 기록돼요.");
+/* 예약 취소 확인창(23). last는 예약 마감이 지난 수업의 재예약 불가 줄 */
+function cancelDialog(name, o) {
+  return { title: name + " 예약을 취소할까요?", body: bullets(['횟수 1회가 복구돼요 <span class="num">(4회 → 5회)</span>', '취소 가능 횟수가 1회 줄어요 <span class="num">(2회 → 1회)</span>'].concat(o.last || [])),
+    buttons: o.busy ? disBtn("돌아가기", "secondary") + btn("예약취소", { kind: "danger", block: false, busy: true }) : btn("돌아가기", { kind: "secondary", block: false, go: o.back, esc: true }) + btn("예약취소", { kind: "danger", block: false, go: o.go }) };
+}
+/* 대기 취소 확인창(25) */
+function waitCancelDialog(name, o) {
+  return { title: name + " 대기를 취소할까요?", body: bullets(["대기 순번이 없어져요", "횟수와 취소 가능 횟수는 바뀌지 않아요"]),
+    buttons: o.busy ? disBtn("돌아가기", "secondary") + btn("대기 취소", { kind: "danger", block: false, busy: true }) : btn("돌아가기", { kind: "secondary", block: false, go: o.back, esc: true }) + btn("대기 취소", { kind: "danger", block: false, go: o.go }) };
+}
+const ATT = { p: '<span class="att-present"><span aria-hidden="true">● </span>출석</span>', a: '<span class="att-absent"><span aria-hidden="true">× </span>결석</span>', u: '<span class="att-unchecked"><span aria-hidden="true">○ </span>확인 전</span>' };
+/* ----- 수업 시트(흐름 12·13 같은 구간) 끝 ----- */
+const F12 = "flow-12-my.html";
+function dn(d) { return "1월 " + d + "일 (" + WD[(d + 4) % 7] + ")"; }
+
+/* ----- 13 list_classes: 날짜별 수업. n 확정 수, w 유효 대기 수(만석일 때만 보임), act [글, 종류], go 시트 상태, note 강사 아래 한 줄 ----- */
+const KIM = "김하늘 강사", LEE = "이수민 강사";
+function cls(time, name, n, w, act, go, note) { return { time: time, name: name, coach: name === "필라테스" || name === "기구 필라테스" ? LEE : KIM, n: n, w: w, act: act, go: go, note: note }; }
+const BOOK = ["예약하기", "book"], WAIT = ["대기 신청", "wait"], NEED = ["수강권 필요", "wait"], MINE = ["예약중", "booked"], INLINE = ["대기중", "waiting"];
+const OVERLAP = function (name) { return "겹치는 수업 " + name; };
+const OPENS = T("1월 12일 (화) 19:00부터 예약");
+const DAY = {
+  5: [cls("19:00~20:00", "기초 요가", 7, 0, [ATT.p, "att"], "sheet-present")],
+  7: [cls("19:00~20:00", "필라테스", 6, 0, [ATT.a, "att"], "sheet-absent")],
+  9: [cls("10:00~11:00", "기초 요가", 6, 0, [ATT.u, "att"], "sheet-unchecked")],
+  10: [cls("10:00~11:00", "기초 요가", 6, 0, ["종료", "closed"], "view-finished"), cls("17:00~18:00", "기초 요가", 5, 0, ["예약 마감", "closed"], "view-closed"), cls("18:00~19:00", "필라테스", 5, 0, BOOK, "sheet-late"),
+    cls("19:00~20:00", "저녁 요가", 8, 0, MINE, "sheet-booked-closed"), cls("19:00~20:00", "필라테스", 6, 0, ["시간 중복", "closed"], "view-conflict", OVERLAP("저녁 요가")), cls("20:00~21:00", "필라테스", 8, 0, ["대기 마감", "closed"], "view-waitclosed")],
+  11: [],
+  12: [cls("19:00~20:00", "기초 요가", 7, 0, MINE, "sheet-booked"), cls("19:00~20:00", "필라테스", 5, 0, ["시간 중복", "closed"], "view-conflict-12", OVERLAP("기초 요가"))],
+  13: [cls("10:00~11:00", "필라테스", 7, 0, BOOK, "sheet-book"), cls("18:00~19:00", "기초 요가", 5, 0, BOOK, "sheet-two"), cls("19:00~20:00", "필라테스", 8, 2, WAIT, "sheet-wait")],
+  14: [cls("19:00~20:00", "필라테스", 8, 2, INLINE, "sheet-waiting", "내 대기 1번"), cls("19:00~20:00", "기초 요가", 4, 0, ["시간 중복", "closed"], "view-conflict-14", OVERLAP("필라테스"))],
+  15: [cls("10:00~11:00", "필라테스", 0, 0, ["폐강", "closed"], "view-cancelled"), cls("19:00~20:00", "기구 필라테스", 4, 0, NEED, "sheet-need")],
+  16: [],
+  19: [cls("19:00~20:00", "기초 요가", 6, 0, MINE, "sheet-booked-19")],
+  26: [cls("19:00~20:00", "기초 요가", 0, 0, ["오픈 전", "closed"], "view-notopen", OPENS)]
+};
+function classItem(c) {
+  const full = c.n >= 8;
+  return classCard({ time: c.time, name: c.name, coach: c.coach + (c.note ? ' <span class="class-note num">' + c.note + '</span>' : ""), seats: c.n + "/8명" + (full && c.w ? " · 대기 " + c.w : ""), ratio: c.n / 8, full: full, go: c.go, act: { label: c.act[0], kind: c.act[1], go: c.go } });
+}
+/* patch: { 순서: 바뀐 값 }. 결과 뒤 13을 다시 읽은 모습 */
+function classList(d, patch) {
+  const list = DAY[d];
+  if (!list.length) return empty("tabClass", "예정된 수업이 없습니다", "");
+  return '<ul class="list" aria-label="수업 목록">' + list.map(function (c, i) { return classItem(Object.assign({}, c, patch && patch[i])); }).join("") + '</ul>';
+}
+
+/* ----- 15 get_calendar: 표시 있는 날만. 하루에 여럿이면 종류별 하나씩 ----- */
+const MARK = { 5: ["present"], 7: ["absent"], 9: ["booked"], 10: ["booked"], 12: ["booked"], 14: ["wait"], 19: ["booked"] };
+const WEEK = { 3: "week-prev", 10: "book-today", 17: "week-next", 24: "week-next2" };
+function weekOf(d) { return d < 10 ? 3 : d < 17 ? 10 : d < 24 ? 17 : 24; }
+/* bookCal은 하루에 기호 하나만 받아, 여럿인 날은 만든 뒤 바꾼다 */
+function manyMarks(html, marks, nameOf) {
+  Object.keys(marks).forEach(function (d) {
+    const m = marks[d];
+    if (!m || m.length < 2) return;
+    html = html.replace(d + '<span class="mark mark-' + m[0] + '" aria-hidden="true">' + MARKS[m[0]][0] + '</span>', d + '<span class="mark" aria-hidden="true">' + m.map(function (k) { return '<b class="mark-' + k + '">' + MARKS[k][0] + '</b>'; }).join("") + '</span>')
+      .replace(new RegExp('(aria-label="' + nameOf(+d).replace(/[()]/g, "\\$&") + '(?:, 오늘)?), ' + MARKS[m[0]][1] + '"'), '$1, ' + m.map(function (k) { return MARKS[k][1]; }).join(", ") + '"');
+  });
+  return html;
+}
+/* o: d 고른 날, today 오늘(없으면 10일), month 월 달력, from 주 시작일(없으면 d가 있는 주), marks 표시(없으면 MARK), noMarks 표시를 읽기 전·실패 */
+function calendar(o) {
+  const marks = o.noMarks ? {} : Object.assign({}, MARK, o.marks), days = [];
+  const from = o.month ? 1 : o.from || weekOf(o.d), to = o.month ? 31 : Math.min(from + 6, 31);
+  for (let d = from; d <= to; d += 1) days.push({ d: d, sel: d === o.d, past: d < (o.today || 10), today: d === (o.today || 10), mark: marks[d] && marks[d][0], go: DAY[d] ? (o.month ? monthId(d) : dayId(d)) : null });
+  const wk = from;
+  return manyMarks(bookCal({ title: "1월", name: dn, view: o.month ? 1 : 0, views: [{ go: dayId(o.d) }, { go: monthId(o.d) }], blanks: o.month ? 5 : 0, days: days,
+    prev: o.month ? ["이전 달", { go: "month-dec" }] : ["이전 주", { go: WEEK[wk - 7] }], next: o.month ? ["다음 달", { go: "month-feb" }] : ["다음 주", { go: WEEK[wk + 7] }] }), marks, dn);
+}
+function dayId(d) { return d === 10 ? "book-today" : "day-" + d; }
+function monthId(d) { return d === 10 ? "month" : "month-" + d; }
+
+/* 수업예약 탭 한 화면. list로 목록 자리를, cal로 달력 자리를 바꿀 수 있다 */
+function page(o) {
+  const d = o.d, has = DAY[d].length && !o.list;
+  const r = xhome({ title: "수업예약", titleSr: true, toast: o.toast, sheet: o.sheet, dialog: o.dialog,
+    body: (o.top || "") + (o.cal || calendar(o)) + (o.mid || "") + secHead(dn(d), has ? T(DAY[d].length + "개 수업") : "") + (o.list || classList(d, o.patch)) }, "class");
+  r.tabNav["class"] = { go: "book-today" };
+  return r;
+}
+
+/* ----- 14 상세 시트 ----- */
+function lesson(d, i, over) {
+  const c = DAY[d][i], h = +c.time.slice(0, 2);
+  return Object.assign({ title: c.name, when: dn(d) + " " + c.time, close: dn(d) + " " + ("0" + (h - 3)).slice(-2) + ":00", teacher: c.coach, count: c.n + "/8명" + (c.w ? " · 대기 " + c.w : ""), desc: c.name === "저녁 요가" ? DESC.eve : c.name === "기초 요가" ? DESC.yoga : DESC.pila }, over);
+}
+const WHY = { type: "이 수업에 쓸 수 없는 수강권이에요", period: "기간이 맞지 않아요", left: "남은 횟수가 없어요", hold: "홀딩 기간이에요" };
+const G10 = { name: "그룹 10회권", period: "1월 1일 ~ 3월 31일", left: "4회", after: "3회", cancel: "2회" };
+const FREE = { name: "1개월 자유권", period: "1월 1일 ~ 1월 31일", left: "무제한", after: "무제한", cancel: "제한 없음" };
+/* 수강권 고르기. list [[권, { bad 불가 사유, go 고르기 이동 }]]는 종료일순, on 고른 번호, wait면 지금 차감이 없어 현재 잔여만 보인다 */
+function passPick(list, on, wait) {
+  return card('<h3 class="card-title">사용할 수강권</h3><div class="choice po-list" role="radiogroup" aria-label="사용할 수강권">' + list.map(function (x, i) {
+    const p = x[0], o = x[1] || {};
+    if (o.bad) return '<div class="po-no"><span class="po"><span class="po-name">' + p.name + '<span class="sr"> (선택할 수 없음)</span></span><span class="po-sub' + (o.bad === "period" ? " bad" : "") + '">' + p.period + '</span>' +
+      (o.bad === "hold" ? '<span class="po-sub bad">홀딩 기간 ' + p.hold + '</span>' : "") + '<span class="po-why"><span aria-hidden="true">✕ </span>' + WHY[o.bad] + '</span></span><span class="po-left' + (o.bad === "left" ? " bad" : "") + '"><span class="sr">남은 횟수 </span>' + p.left + '</span></div>';
+    const id = uid("p"), sel = i === on;
+    return '<label class="' + (sel ? "on" : "") + '" for="' + id + '"' + nav(o) + '><input type="radio" name="pass" id="' + id + '"' + (sel ? " checked" : "") + '><span class="po"><span class="po-name">' + p.name + (sel ? '<span class="sr"> (선택됨)</span>' : "") + '</span><span class="po-sub">' + p.period + '</span><span class="po-sub">취소 가능 횟수 ' + p.cancel + '</span></span>' +
+      '<span class="po-left"><span class="sr">남은 횟수 </span>' + (sel && !wait && p.left !== p.after ? p.left + ' → ' + p.after : p.left) + '</span></label>';
+  }).join("") + '</div>');
+}
+function sumBook(p) { return summary("예약하면", [["예약 후 남는 횟수", V(p.after)], ["취소 가능 횟수", p.cancel === "⚠ 0회" ? ZERO : V(p.cancel)]], p === FREE ? T("기간제 수강권이라 횟수가 차감되지 않아요.") : "예약이 확정되면 " + p.name + "에서 1회 차감돼요."); }
+/* 대기는 지금 차감이 없다는 말을 맨 앞에 */
+const SUM_WAIT = '<div class="summary"><p class="card-title">대기 신청하면</p><p class="muted">지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요. 남는 횟수는 예상이며 자동 예약을 보장하지 않아요.</p>' + kv([["자동 예약되면 남는 횟수", V("3회")], ["취소 가능 횟수", V("2회")]]) + '</div>';
+const PICK = [[FREE, { bad: "type" }], [G10]];
+function bookSheet(c, o) {
+  o = o || {};
+  const p = o.p || G10;
+  return classSheet(c, Object.assign({ pass: passPick(o.pick || PICK, o.on === undefined ? 1 : o.on), sum: sumBook(p) }, o));
+}
+function waitSheet(c, o) { return classSheet(c, Object.assign({ pass: passPick(PICK, 1, true), sum: SUM_WAIT }, o)); }
+/* 확정 전 확인창(22·24). late는 취소할 수 없는 예약 */
+function askDialog(title, lines, ok, o) {
+  return { title: title, body: bullets(lines), buttons: o.busy ? disBtn("돌아가기", "secondary") + btn(ok, { block: false, busy: true }) : btn("돌아가기", { kind: "secondary", block: false, go: o.back, esc: true }) + btn(ok, { block: false, go: o.go }) };
+}
+function bookDialog(c, o) {
+  const p = o.p || G10;
+  return askDialog(c.title + "를 예약할까요?", (o.late ? [{ alert: "⚠ " + NO_CANCEL }] : []).concat([p === FREE ? T("1개월 자유권으로 예약하고 횟수는 차감되지 않아요") : p.name + '에서 1회 차감 <span class="num">(' + p.left + " → " + p.after + ')</span>',
+    "취소 가능 횟수 " + (p.cancel === "⚠ 0회" ? ZERO : V(p.cancel)), "취소 마감 " + V(c.close)]), "예약 확정", o);
+}
+function waitDialog(c, o) { return askDialog(c.title + " 대기를 신청할까요?", ["지금은 차감되지 않아요", "빈자리가 생기면 자동으로 예약되고 1회 차감돼요", "취소 마감 " + V(c.close)], "대기 신청 확정", o); }
+
+/* 누를 수 없는 표시의 읽기 전용 상세(CLS-11): 마감·버튼·수강권 없이 정보만. id, 날짜, 순서, 상태 이름 */
+function viewState(id, d, i, name, o) {
+  o = o || {};
+  const c = DAY[d][i];
+  return { id: id, group: "수업 상세 · 읽기 전용", name: name, api: "14(L) → action " + o.action + ", choices는 있어도 신청하지 않음", cases: o.cases || [],
+    refs: ["02 CLS-11(02-requirements.md:344·368) 누를 수 없는 표시가 나온 수업도 상세를 볼 수 있고 예약 버튼은 없다", "07-api-specification.md:261 카드 판정 순서, 카드 상세는 항상 열 수 있다"].concat(o.refs || []), note: o.note,
+    render: function () { return page({ d: d, sheet: classSheet(lesson(d, i, { close: null }), { close: { go: dayId(d) }, side: chip(c.act[0], "off"), extra: c.note }) }); } };
+}
+/* 지난 내 예약(출석·결석·확인 전) */
+function pastState(id, d, name, att, value) {
+  return { id: id, group: "수업 상세 · 읽기 전용", name: name, api: "14(L) → 지난 본인 확정, attendance " + value + ", usedPassName", cases: ["T15"],
+    refs: ["02-requirements.md:369 내 예약이 있던 지난 수업이면 그 예약에 쓴 수강권도 함께", "02-requirements.md:522 시작한 내 예약은 출석·결석·확인 전", "07-api-specification.md:265 지난 회수권은 이름만"],
+    note: "흐름 12 past-sheet와 같은 시트다.",
+    render: function () { return page({ d: d, sheet: classSheet(lesson(d, 0, { close: null }), { close: { go: dayId(d) }, side: att, pass: usedPass("그룹 10회권") }) }); } };
+}
+/* 고른 날의 목록 상태(주 달력) */
+function dayState(d, name, o) {
+  return Object.assign({ id: dayId(d), group: "수업 목록", name: name, api: "13(C, 2027-01-" + ("0" + d).slice(-2) + ")", cases: [], refs: [], render: function () { return page({ d: d }); } }, o);
+}
+/* 대기 신청 확인창 → 처리 중 → 완료 한 벌. 1월 13일 19:00(기본)과 마지막 자리를 놓친 10:00에서 함께 쓴다 */
+function waitSet(id, c, i, doneRow, from, base) {
+  const g = "대기 신청(24)", tag = id === "wait" ? "" : " · 마지막 자리를 놓친 수업", to = { go: id === "wait" ? "day-13" : "day-13-full" };
+  const patch = Object.assign({}, base), after = Object.assign({}, base); after[i] = doneRow;
+  return [
+    { id: id + "-dialog", group: g, name: "대기 확인창" + tag, api: "제출 직전 14 갱신 → 24 전", cases: ["T08"], refs: ["design-system.md 7절 확인창 대기 신청 영향 목록", "07-api-specification.md:272 대기 시 자동 확정과 차감을 안내"],
+      render: function () { return page({ d: 13, patch: patch, sheet: waitSheet(c, { close: to, foot: btn("대기 신청", {}) }), dialog: waitDialog(c, { back: from, go: id + "-busy" }) }); } },
+    { id: id + "-busy", group: g, name: "24 처리 중" + tag, api: "24 join_waitlist(L, P1, R) → 결과를 바로 받는다", cases: ["T08", "T19"], refs: ["07-api-specification.md:258 24"],
+      next: [["성공", id + "-done"]].concat(id === "wait" ? [["WAITLIST_CLOSED", "wait-closed"], ["STATE_CHANGED(자리가 남)", "wait-seat"], ["응답 유실", "wait-checking"], ["ACCESS_DENIED", "access-lost"]] : []),
+      render: function () { return page({ d: 13, patch: patch, sheet: waitSheet(c, { lock: true, foot: btn("대기 신청", {}) }), dialog: waitDialog(c, { busy: true }) }); } },
+    { id: id + "-done", group: g, name: "대기 신청 완료 → 대기중과 내 순번" + tag, api: "24 → B(waiting) · 13·14·15·16 갱신 → 13일 waiting", cases: ["T08"], refs: ["02 BKG-06(02-requirements.md:381) 버튼이 대기중으로", "07-api-specification.md:272 차감·알림 없이 순번을 부여"], note: id === "wait" ? undefined : "대기중 카드부터는 sheet-waiting-new와 같아 잇지 않는다.",
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["wait"] } }), patch: after, toast: "대기 신청됐어요" }); } }
+  ].concat(id === "wait" ? [{ id: "wait-checking", group: g, name: "응답 유실 → X8로 결과 확인 중", next: [["DONE", "wait-done"], ["UNKNOWN → 같은 R로 24 다시", "wait-busy"], ["ACCESS_DENIED", "book-denied"]], api: "X8(join_waitlist, R, null, {L, P1})", cases: ["T19"], refs: ["07-api-specification.md:120"],
+    render: function () { return page({ d: 13, sheet: waitSheet(c, { top: notice("info", T("대기 신청 결과를 확인하는 중"), "잠시 뒤에 자동으로 다시 확인해요."), lock: true, foot: btn("결과 확인", { busy: true }) }) }); } }] : []);
+}
+/* 자동 예약(승격)된 1월 14일 필라테스 */
+const PROMOTED = { w: 1, act: MINE, note: null, go: "sheet-promoted" };
+function promotedSheet(o) { return mineSheet(Object.assign({}, CB2, { count: "8/8명 · 대기 1", rank: null, tail: null, pairs: [["남은 횟수", V("3회")], ["취소 가능 횟수", V("2회")]] }), Object.assign({ foot: btn("예약취소", { kind: "secondary" }) }, o)); }
+/* 시트를 만드는 수업 */
+const C_BOOK = lesson(13, 0), C_TWO = lesson(13, 1), C_WAIT = lesson(13, 2), C_LATE = lesson(10, 2), C_NEED = lesson(15, 1);
+const C_FULL = lesson(13, 0, { count: "8/8명" });
+const TO13 = { go: "day-13" }, TO12 = { go: "day-12" }, TO14 = { go: "day-14" };
+const FULL_ROW = { 0: { n: 8, act: WAIT, go: "book-full" } };
+const DONE_ROW = { 0: { n: 8, act: MINE, go: "sheet-booked-new" } };
+/* 방금 한 예약(남은 3회)과 방금 한 대기 신청(내 대기 3번) */
+const NEW_BOOK = Object.assign({}, C_FULL, { pairs: [["남은 횟수", V("3회")], ["취소 가능 횟수", V("2회")]] });
+const NEW_WAIT = Object.assign({}, C_WAIT, { count: "8/8명 · 대기 3", rank: "내 대기 3번", pairs: CB2.pairs, tail: CB2.tail });
+/* 결과를 모르는 동안의 시트: 같은 자리에 안내와 결과 확인만 둔다(X8) */
+function checking(d, sheet, o) { return page({ d: d, sheet: Object.assign(sheet, o) }); }
+const AUTO_CHECK = "잠시 뒤에 자동으로 다시 확인해요.";
+function deadBtn(label, why) { return btn(label, { disabled: why }); }
+const NEED_WHY = T("쓸 수 있는 수강권이 있으면 예약할 수 있어요");
+
+const FLOW = {
+  id: "flow-13-booking",
+  title: "흐름 13 · 수업예약",
+  start: "book-loading",
+  states: [
+    /* ----- 목록과 달력 ----- */
+    { id: "book-loading", group: "처음 열기·조회", name: "수업예약 탭 처음 열기 · 13·15 조회 중", next: [["성공", "book-today"], ["수업 없음", "day-11"], ["13 실패", "day-error"], ["15 실패", "cal-error"], ["오프라인", "offline"]],
+      api: "09 → today 2027-01-10 → 13(C, 2027-01-10)·15(C, 2027-01-10~01-17) 조회 중", cases: [],
+      refs: ["02 CLS-10(02-requirements.md:343) 처음 열면 오늘이 선택돼 있고 주 단위", "screen-flows.md:168 첫 조회는 진행 표시", "07-api-specification.md:247·249 13·15"],
+      note: "달력 틀은 오늘 날짜만으로 그리고 기록 기호는 15가 온 뒤에 채운다.",
+      render: function () { return page({ d: 10, cal: calendar({ d: 10, noMarks: true }), list: loading(T("수업 목록을 불러오는 중")) }); } },
+    dayState(10, "오늘(1월 10일) · 주 달력 · 수업 6개", { group: "처음 열기·조회", cases: ["T13", "T21"],
+      refs: ["02 CLS-01~08(02-requirements.md:334~341)", "02-requirements.md:517~532 버튼 상태를 위에서부터 판정", "02-requirements.md:544 끝과 시작이 같으면 겹치지 않는다(18:00~19:00 필라테스와 19:00 저녁 요가)", "screen-flows.md:288·290"],
+      note: "종료·예약 마감·예약하기·예약중·시간 중복·대기 마감이 한 화면에 있다. 20:00 필라테스는 취소 마감(17:00)이 되어 대기를 받지 않는다. 카드 어디를 눌러도 상세가 열린다(CLS-11)." }),
+    { id: "pull-refresh", group: "처음 열기·조회", name: "당겨서 새로고침 · 13·15 다시", next: [["성공", "book-today"], ["실패", "day-error"]], api: "13·15 다시", cases: [],
+      refs: ["02 CLS-09(02-requirements.md:342) 목록을 당겨서 새로고침", "screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께"],
+      render: function () { return page({ d: 10, top: refreshing("새로 확인하는 중") }); } },
+    { id: "day-error", group: "처음 열기·조회", name: "13 실패 → 목록만 다시 시도", api: "13 → TEMPORARILY_UNAVAILABLE · 15 결과는 유지", cases: ["T30"],
+      refs: ["screen-flows.md:288 오류는 실패한 영역 재시도", "07-api-specification.md:142 503"],
+      render: function () { return page({ d: 10, list: empty("cloudoff", T("수업 목록을 불러오지 못했어요"), "연결을 확인한 뒤 다시 시도해 주세요.", btn("다시 시도", { kind: "secondary", block: false, go: "book-today" })) }); } },
+    { id: "cal-error", group: "처음 열기·조회", name: "15 실패 → 달력 표시만 다시 시도", api: "15 → TEMPORARILY_UNAVAILABLE · 13 결과는 유지", cases: ["T30"],
+      refs: ["screen-flows.md:288 오류는 실패한 영역 재시도", "screen-flows.md:286 표시 없는 날짜도 13을 연다"],
+      note: "기호가 없는 것이 기록 없음으로 읽히지 않게 달력 바로 아래에 알린다. 날짜와 목록은 그대로 쓸 수 있다.",
+      render: function () { return page({ d: 10, cal: calendar({ d: 10, noMarks: true }), mid: card(notice("warn", T("달력 표시를 불러오지 못했어요"), "연결을 확인한 뒤 다시 시도해 주세요.") + btn("다시 시도", { kind: "secondary", go: "book-today" })) }); } },
+    { id: "offline", group: "처음 열기·조회", name: "오프라인 · 읽어 둔 정보와 안내", api: "연결 없음 · 변경은 보내지 않는다", cases: ["T30"],
+      refs: ["screen-flows.md:171 오프라인 안내와 다시 시도, 예약·대기·취소를 보내거나 연결 회복 때 자동 제출하지 않는다"],
+      note: "카드를 누르면 14를 읽을 수 없어 sheet-error가 열린다.",
+      render: function () { const all = {}; DAY[13].forEach(function (c, i) { all[i] = { go: "sheet-error" }; });
+        return page({ d: 13, patch: all, top: notice("warn", "인터넷에 연결되어 있지 않아요", "연결되면 다시 시도해 주세요.") + btn("다시 시도", { kind: "secondary", go: "day-13" }) }); } },
+    { id: "access-lost", group: "처음 열기·조회", name: "접근 거절(ACCESS_DENIED) → 09로 센터 다시 확인", next: [["09 남은 센터 → 흐름 5", "flow-5-home.html?s=access-lost"], ["09 0곳 → 흐름 4", "flow-4-center.html?s=none"]],
+      api: "13·14·15·22~25 → ACCESS_DENIED(센터 연결 끊김) → 09", cases: ["T05", "T28"],
+      refs: ["screen-flows.md:172 즉시 내용과 동작을 가리고 관련 조회 중단, 허용된 09로 선택 복구", "흐름 5 access-lost와 같은 안내"],
+      render: function () { const r = page({ d: 10 }); r.body = notice("warn", "이 센터를 이용할 수 없어요", "내 센터 정보를 다시 불러오고 있어요.") + loading("센터를 확인하는 중"); return r; } },
+
+    dayState(5, "1월 5일 · 출석한 수업", { api: "13(C, 2027-01-05) → action present", refs: ["02 CLS-03(02-requirements.md:336) 지난 날짜도 볼 수 있다", "02-requirements.md:522"] }),
+    dayState(7, "1월 7일 · 결석한 수업", { api: "13(C, 2027-01-07) → action absent", refs: ["02-requirements.md:522"] }),
+    dayState(9, "1월 9일 · 출석 확인 전", { api: "13(C, 2027-01-09) → action unchecked", refs: ["02-requirements.md:361 아직 체크하지 않은 지난 예약은 예약 표시 ○"] }),
+    dayState(11, "1월 11일 · 수업 없음", { api: "13(C, 2027-01-11) → []", refs: ["02 CLS-04(02-requirements.md:337) \"예정된 수업이 없습니다\" 문구와 아이콘"], note: "\"예정된 수업이 없습니다\"는 원문 글이다. copy.md 1.7절이 해요체와 어긋난다고 남긴 글이라 바꾸지 않고 보고한다." }),
+    dayState(12, "1월 12일 · 예약중 · 시간 중복", { cases: ["T08"], refs: ["02 BKG-04(02-requirements.md:379) 관리자가 대신 예약해도 예약중", "02 BKG-16(02-requirements.md:391)"] }),
+    dayState(13, "1월 13일 · 예약하기 · 대기 신청", { cases: ["T06", "T08"], refs: ["02 CLS-06·08(02-requirements.md:339·341) 정원과 예약 인원, 만석이면 대기 인원", "02 BKG-05(02-requirements.md:380) 정원이 차면 대기 신청"], note: "예약·대기 신청의 기본 여정이 여기서 시작한다." }),
+    dayState(14, "1월 14일 · 대기중(내 대기 1번) · 시간 중복", { cases: ["T08"], refs: ["02 CLS-08(02-requirements.md:341) 내가 대기 중이면 순번도", "screen-flows.md:290 중복은 겹치는 제목"], next: [["빈자리 발생 → 새로고침에서 승격 확인", "promoted"], ["취소 마감까지 자리가 없음 → 대기 종료", "wait-ended"]] }),
+    dayState(15, "1월 15일 · 폐강 · 수강권 필요", { refs: ["02 BKG-07·10(02-requirements.md:382·385) 수강권 필요도 누를 수 있다", "02-requirements.md:521 폐강"], note: "폐강은 확정이 모두 취소되어 0명이다." }),
+    dayState(16, "1월 16일 · 센터가 미노출로 둔 날", { api: "13(C, 2027-01-16) → [](노출 회차만)", refs: ["02 CLS-04(02-requirements.md:337) 미노출도 같은 문구"], note: "빈 날과 같은 화면이다. 미노출이라는 사실은 알리지 않는다." }),
+    dayState(19, "1월 19일 · 다음 주 예약중", { refs: ["02 CLS-02(02-requirements.md:335)"] }),
+    dayState(26, "1월 26일 · 오픈 전", { cases: ["T21"], refs: ["02-requirements.md:526 카드에 오픈 일시 표시", "screen-flows.md:290 오픈 전은 일시"] }),
+
+    { id: "week-prev", group: "주·월 이동", name: "이전 주(1월 3일~9일) · 고른 날은 그대로", api: "15(C, 2027-01-03~01-10)", cases: [], refs: ["07-api-specification.md:27 일·주·월 이동은 범위를 새로 요청", "02 CLS-02·03(02-requirements.md:335·336)"],
+      note: "주를 옮기면 달력만 바뀌고 고른 날과 목록은 날짜를 누를 때 바뀐다(B 원본 동작, 문서에 정한 글 없음). 이 시안은 자료를 둔 날(5·7·9일)만 이어진다.",
+      render: function () { return page({ d: 10, cal: calendar({ d: 10, from: 3 }) }); } },
+    { id: "week-next", group: "주·월 이동", name: "다음 주(1월 17일~23일)", api: "15(C, 2027-01-17~01-24)", cases: [], refs: ["07-api-specification.md:27"], note: "자료를 둔 19일만 이어진다.",
+      render: function () { return page({ d: 10, cal: calendar({ d: 10, from: 17 }) }); } },
+    { id: "week-next2", group: "주·월 이동", name: "그다음 주(1월 24일~30일)", api: "15(C, 2027-01-24~01-31)", cases: [], refs: ["07-api-specification.md:27"], note: "자료를 둔 26일만 이어진다. 더 뒤의 주는 잇지 않는다.",
+      render: function () { return page({ d: 10, cal: calendar({ d: 10, from: 24 }) }); } }
+  ].concat([10, 5, 7, 9, 11, 12, 13, 14, 15, 16, 19, 26].map(function (d) {
+    return { id: monthId(d), group: "주·월 이동", name: "월 달력 · " + dn(d), api: "15(C, 2027-01-01~02-01)·13(C, 2027-01-" + ("0" + d).slice(-2) + ")", cases: [],
+      refs: ["02 CLS-01·02·03(02-requirements.md:334~336)", "screen-flows.md:286 주·월 전환과 지난 날짜 선택"], note: "주를 누르면 고른 날이 든 주로 간다. 이 시안에서 월 달력에서 연 시트를 닫으면 같은 날의 주 달력으로 돌아간다(앱은 연 화면 그대로).",
+      render: function () { return page({ d: d, cal: calendar({ d: d, month: true }) }); } };
+  }), [
+    { id: "month-marks", group: "주·월 이동", name: "월 달력 · 하루에 기록이 여럿(별도 가정)", api: "15 → 5일 [present, absent], 7일 [present, absent, confirmed], 10일 [present, confirmed, waiting], 12일 [confirmed, waiting]", cases: ["T22"],
+      refs: ["02-requirements.md:358 종류별 하나씩 최대 3개, 네 종류면 대기를 뺀다", "07-api-specification.md:249 present·absent·confirmed·waiting 순"],
+      note: "기호를 한 줄에 나란히 둔다. 공통 bookCal이 하루에 기호 하나만 받아 이 흐름에서 더한 모양이다.",
+      render: function () { return page({ d: 10, cal: calendar({ d: 10, month: true, marks: { 5: ["present", "absent"], 7: ["present", "absent", "booked"], 10: ["present", "booked", "wait"], 12: ["booked", "wait"] } }) }); } },
+    { id: "month-dec", group: "주·월 이동", name: "이전 달(2026년 12월)", api: "15(C, 2026-12-01~2027-01-01) → 29일 present", cases: [], refs: ["02 CLS-03(02-requirements.md:336)", "copy.md 1.4절 올해가 아니면 연도를 붙인다"], note: "날짜와 더 앞의 달은 잇지 않는다.",
+      render: function () { const days = []; for (let d = 1; d <= 31; d += 1) days.push({ d: d, past: true, mark: d === 29 ? "present" : null });
+        return page({ d: 10, cal: bookCal({ title: "2026년 12월", name: function (d) { return "2026년 12월 " + d + "일 (" + WD[(d + 1) % 7] + ")"; }, view: 1, views: [{ go: "book-today" }, { go: "month-dec" }], blanks: 2, days: days, prev: ["이전 달", {}], next: ["다음 달", { go: "month" }] }) }); } },
+    { id: "month-feb", group: "주·월 이동", name: "다음 달(2월) · 기록 없음", api: "15(C, 2027-02-01~03-01) → []", cases: [], refs: ["screen-flows.md:286 표시 없는 날짜도 13을 연다"], note: "날짜와 더 뒤의 달은 잇지 않는다.",
+      render: function () { const days = []; for (let d = 1; d <= 28; d += 1) days.push({ d: d });
+        return page({ d: 10, cal: bookCal({ title: "2월", name: function (d) { return "2월 " + d + "일 (" + WD[d % 7] + ")"; }, view: 1, views: [{ go: "book-today" }, { go: "month-feb" }], blanks: 1, days: days, prev: ["이전 달", { go: "month" }], next: ["다음 달", {}] }) }); } },
+
+    /* ----- 상세 시트: 새 예약 ----- */
+    { id: "sheet-loading", group: "수업 상세 · 예약", name: "14·17 조회 중", next: [["성공", "sheet-book"], ["실패", "sheet-error"], ["미노출(ACCESS_DENIED)", "class-gone"]], api: "14(L)·17(C) 조회 중", cases: [],
+      refs: ["screen-flows.md:168 필요한 값이 없으면 제출을 막는다", "07-api-specification.md:248 14"], note: "카드를 누르면 이 상태를 거친다. 휴대폰 안 이동은 바로 결과 시트로 잇는다.",
+      render: function () { return page({ d: 13, sheet: { title: C_BOOK.title, close: TO13, body: loading(T("수업 정보를 불러오는 중")) } }); } },
+    { id: "sheet-error", group: "수업 상세 · 예약", name: "14 실패 → 다시 시도", api: "14 → TEMPORARILY_UNAVAILABLE", cases: ["T30"], refs: ["screen-flows.md:171 다시 시도", "07-api-specification.md:142"],
+      render: function () { return page({ d: 13, sheet: { title: C_BOOK.title, close: TO13, body: empty("cloudoff", T("수업 정보를 불러오지 못했어요"), "연결을 확인한 뒤 다시 시도해 주세요.", btn("다시 시도", { kind: "secondary", block: false, go: "sheet-book" })) } }); } },
+    { id: "class-gone", group: "수업 상세 · 예약", name: "14 미노출 거절 → 목록으로", api: "14(L) → ACCESS_DENIED(미노출) → 09에 C 있음 → 13 다시", cases: ["T28"],
+      refs: ["screen-flows.md:298 미노출 거절은 허용된 목록으로", "07-api-specification.md:248 미노출은 권한", "copy.md F4-19와 같은 꼴"], note: "센터가 그사이 수업을 미노출로 바꾼 가정. 센터 자체의 접근 상실은 access-lost.",
+      render: function () { const r = page({ d: 13, top: notice("info", T("이 수업을 더 볼 수 없어요"), T("수업 목록을 새로 불러왔어요.")), list: '<ul class="list" aria-label="수업 목록">' + DAY[13].slice(1).map(classItem).join("") + '</ul>' }); r.body = r.body.replace("</h2></div>", '</h2><span class="muted num">' + T("2개 수업") + '</span></div>'); return r; } },
+    { id: "sheet-book", group: "수업 상세 · 예약", name: "예약하기 · 두 권 중 한 권만 쓸 수 있음", api: "14(L) → action book, choices[P2 eligible=false PASS_TYPE_MISMATCH, P1 eligible=true afterBooking 3·cancelsLeft 2], selectedPassId P1", cases: ["T09"],
+      refs: ["02 BKG-01·09·11·12(02-requirements.md:376·384·386·387)", "02-requirements.md:395~414 바텀시트 내용과 선택 박스", "screen-flows.md:302 종료일순, 첫 적격 권 기본 선택", "09-member-design.md 예약 시안 질문 1"],
+      note: "1개월 자유권은 이 시안에서 요가 수업에만 쓰는 권으로 가정한다.",
+      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { close: TO13, foot: btn("예약하기", { go: "book-dialog" }) }) }); } },
+    { id: "sheet-two", group: "수업 상세 · 예약", name: "두 권 모두 쓸 수 있음 · 종료일이 가까운 기간제가 기본", api: "14(L) → choices[P2 eligible, P1 eligible], selectedPassId P2", cases: ["T09"],
+      refs: ["02-requirements.md:413 여러 개면 종료일이 가장 가까운 수강권이 미리 선택", "02-requirements.md:399 제한 없음", "02-requirements.md:564 기간제는 차감과 복구가 없다"], note: "행을 누르면 그 권 기준으로 예상 결과를 다시 보인다.",
+      render: function () { return page({ d: 13, sheet: bookSheet(C_TWO, { pick: [[FREE, { go: "sheet-two" }], [G10, { go: "sheet-two-p1" }]], on: 0, p: FREE, close: TO13, foot: btn("예약하기", { go: "book-dialog-free" }) }) }); } },
+    { id: "sheet-two-p1", group: "수업 상세 · 예약", name: "다른 권(그룹 10회권)으로 바꿈", api: "14의 choices로 다시 계산(호출 없음)", cases: ["T09"], refs: ["design-system.md 7절 수강권 행 · 권을 바꾸면 예상 결과를 바로 다시 보인다"], note: "제출 뒤 모습은 sheet-book 여정과 같아 확인창까지만 잇는다.",
+      render: function () { return page({ d: 13, sheet: bookSheet(C_TWO, { pick: [[FREE, { go: "sheet-two" }], [G10, { go: "sheet-two-p1" }]], on: 1, close: TO13, foot: btn("예약하기", { go: "book-dialog-p1" }) }) }); } },
+    { id: "sheet-late", group: "수업 상세 · 예약", name: "취소 마감이 지난 새 예약 경고(1월 10일 18:00)", api: "14(L) → action book, cancelClosed=true, bookingClosed=false", cases: ["T10"],
+      refs: ["02-requirements.md:583 취소 마감이 이미 지난 수업을 예약할 때도 같은 안내", "07-api-specification.md:268", "09-member-design.md 예약 시안 질문 3"],
+      note: "취소 마감 15:00이 지났고 예약 마감 17:30 전이다. 폰 시각이 아니라 14의 cancelClosed로 판정한다.",
+      render: function () { return page({ d: 10, sheet: bookSheet(C_LATE, { warn: WARN_CLOSED, close: { go: "book-today" }, foot: btn("예약하기", { go: "book-dialog-late" }) }) }); } },
+    { id: "sheet-limit0", group: "수업 상세 · 예약", name: "취소 가능 횟수 0회 권으로 새 예약(별도 가정)", api: "14(L) → P1 eligible, cancelsLeft 0", cases: ["T10"],
+      refs: ["02-requirements.md:583 취소 가능 횟수가 0인 수강권으로 예약하거나 대기 신청할 때 안내", "screen-flows.md:302 0회는 \"⚠ 0회\"", "design-system.md 7절 예상 결과 상자"], note: "예약은 할 수 있다. 대기 신청 시트에서도 같은 안내와 값을 보인다.",
+      render: function () { const p = Object.assign({}, G10, { cancel: "⚠ 0회" }); return page({ d: 13, sheet: bookSheet(C_BOOK, { pick: [[FREE, { bad: "type" }], [Object.assign({}, p, { cancel: ZERO })]], p: p, warn: notice("warn", NO_CANCEL, "그룹 10회권의 취소 가능 횟수가 0회예요."), close: TO13, foot: btn("예약하기", { go: "book-dialog-limit0" }) }) }); } },
+    { id: "sheet-need", group: "수업 상세 · 예약", name: "수강권 필요 · 쓸 수 있는 권이 하나도 없음", api: "14(L) → action need_pass, choices 모두 eligible=false PASS_TYPE_MISMATCH, selectedPassId null", cases: ["T05"],
+      refs: ["02 BKG-07·10(02-requirements.md:382·385)", "02-requirements.md:414 모두 고를 수 없고 맨 아래 버튼도 비활성", "screen-flows.md:302"],
+      render: function () { return page({ d: 15, sheet: classSheet(C_NEED, { pass: passPick([[FREE, { bad: "type" }], [G10, { bad: "type" }]], -1), close: { go: "day-15" }, foot: deadBtn("예약하기", NEED_WHY) }) }); } },
+    { id: "sheet-need-why", group: "수업 상세 · 예약", name: "수강권 필요 · 네 가지 사유(별도 가정)", api: "14(L) → PASS_TYPE_MISMATCH·PASS_EXHAUSTED·PASS_ON_HOLD(blockedHold)·PASS_OUT_OF_PERIOD", cases: ["T07", "T10"],
+      refs: ["02-requirements.md:405~411 사유별로 빨간색 부분과 문구", "02 BKG-08(02-requirements.md:383) 기간 밖도 수강권 필요", "07-api-specification.md:263 시작 전·홀딩 구간"], note: "수강권 네 장을 가진 회원을 가정한다. 값이 까닭이면 그 값을, 종류 불일치면 글 자체를 빨갛게 한다.",
+      render: function () { return page({ d: 13, sheet: classSheet(C_BOOK, { pass: passPick([[FREE, { bad: "type" }], [{ name: "개인 5회권", period: "1월 1일 ~ 2월 28일", left: "0회" }, { bad: "left" }], [Object.assign({ hold: "1월 11일 ~ 1월 15일" }, G10), { bad: "hold" }], [{ name: "3개월 자유권", period: "2월 1일 ~ 4월 30일", left: "무제한" }, { bad: "period" }]], -1), close: TO13, foot: deadBtn("예약하기", NEED_WHY) }) }); } },
+    { id: "sheet-nopass", group: "수업 상세 · 예약", name: "수강권 필요 · 보유한 수강권이 없음(별도 가정)", api: "14(L) → action need_pass, choices []", cases: [], refs: ["02-requirements.md:416 선택 박스 자리에 \"보유한 수강권이 없어요\""],
+      render: function () { return page({ d: 13, sheet: classSheet(C_BOOK, { pass: card('<h3 class="card-title">사용할 수강권</h3><p class="muted">보유한 수강권이 없어요</p>'), close: TO13, foot: deadBtn("예약하기", NEED_WHY) }) }); } },
+    { id: "sheet-offline", group: "수업 상세 · 예약", name: "시트를 연 채 연결이 끊김 · 제출 막음", next: [["연결 회복 → 14 다시", "sheet-book"]], api: "연결 없음 · 22를 보내지 않는다", cases: ["T30"], refs: ["screen-flows.md:171 예약·대기·취소를 보내거나 연결 회복 때 자동 제출하지 않는다", "copy.md 1.5절 비활성 사유"],
+      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { top: notice("warn", "인터넷에 연결되어 있지 않아요", "연결되면 다시 시도해 주세요."), close: TO13, foot: deadBtn("예약하기", T("연결되면 예약할 수 있어요")) }) }); } },
+
+    /* ----- 예약 확정 22 ----- */
+    { id: "book-dialog", group: "예약 확정(22)", name: "예약 확인창 · 차감·취소 가능 횟수·취소 마감", api: "제출 직전 14 갱신 → 22 전", cases: ["T09"],
+      refs: ["screen-flows.md:302 확인창은 차감 다음 줄에 취소 가능 횟수", "design-system.md 7절 확인창 예약 영향 목록", "07-api-specification.md:267 제출 직전 14를 갱신"],
+      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { close: TO13, foot: btn("예약하기", {}) }), dialog: bookDialog(C_BOOK, { back: "sheet-book", go: "book-busy" }) }); } },
+    { id: "book-dialog-late", group: "예약 확정(22)", name: "예약 확인창 · 취소할 수 없는 예약(마감 지남)", api: "22 전 · cancelClosed=true", cases: ["T10"], refs: ["design-system.md 7절 취소 불가면 경고 줄이 맨 앞", "02-requirements.md:583"], note: "처리 중은 book-busy와 같아 건너뛰고 바로 결과로 잇는다.",
+      render: function () { return page({ d: 10, sheet: bookSheet(C_LATE, { warn: WARN_CLOSED, close: { go: "book-today" }, foot: btn("예약하기", {}) }), dialog: bookDialog(C_LATE, { late: true, back: "sheet-late" , go: "book-done-late"}) }); } },
+    { id: "book-dialog-limit0", group: "예약 확정(22)", name: "예약 확인창 · 취소 가능 0회(별도 가정)", api: "22 전 · cancelsLeft 0", cases: ["T10"], refs: ["screen-flows.md:302 0회는 \"⚠ 0회\"", "design-system.md 7절"], note: "처리 중은 book-busy와 같아 건너뛰고 바로 결과로 잇는다.",
+      render: function () { const p = Object.assign({}, G10, { cancel: "⚠ 0회" }); return page({ d: 13, sheet: bookSheet(C_BOOK, { pick: [[FREE, { bad: "type" }], [Object.assign({}, p, { cancel: ZERO })]], p: p, warn: notice("warn", NO_CANCEL, "그룹 10회권의 취소 가능 횟수가 0회예요."), close: TO13, foot: btn("예약하기", {}) }), dialog: bookDialog(C_BOOK, { p: p, late: true, back: "sheet-limit0" , go: "book-done"}) }); } },
+    { id: "book-dialog-free", group: "예약 확정(22)", name: "예약 확인창 · 기간제(차감 없음)", api: "22(L, P2) 전", cases: ["T09"], refs: ["screen-flows.md:302 횟수제만 1회 차감", "02-requirements.md:399·564"], note: "처리 중은 book-busy와 같아 건너뛰고 바로 결과로 잇는다.",
+      render: function () { return page({ d: 13, sheet: bookSheet(C_TWO, { pick: [[FREE], [G10]], on: 0, p: FREE, close: TO13, foot: btn("예약하기", {}) }), dialog: bookDialog(C_TWO, { p: FREE, back: "sheet-two" , go: "book-done-two"}) }); } },
+    { id: "book-dialog-p1", group: "예약 확정(22)", name: "예약 확인창 · 바꾼 권(그룹 10회권)", api: "22(L, P1) 전", cases: ["T09"], refs: ["design-system.md 7절 선택한 권 기준"], note: "처리 중은 book-busy와 같아 건너뛰고 바로 결과로 잇는다.",
+      render: function () { return page({ d: 13, sheet: bookSheet(C_TWO, { pick: [[FREE], [G10]], on: 1, close: TO13, foot: btn("예약하기", {}) }), dialog: bookDialog(C_TWO, { back: "sheet-two-p1" , go: "book-done-two"}) }); } },
+    { id: "book-busy", group: "예약 확정(22)", name: "22 처리 중", next: [["성공", "book-done"], ["성공 · 다시 읽기 실패", "book-done-stale"], ["CLASS_FULL", "book-full"], ["BOOKING_CLOSED", "book-closed"], ["TIME_CONFLICT", "book-conflict"], ["권 오류(PASS_ON_HOLD)", "book-pass"], ["STATE_CHANGED(이미 예약됨)", "book-already"], ["TEMPORARILY_UNAVAILABLE 두 번 더 실패", "book-fail"], ["응답 유실", "book-checking"], ["ACCESS_DENIED", "access-lost"]],
+      api: "22 book_class(L, P1, R) → 결과를 바로 받는다. TEMPORARILY_UNAVAILABLE이면 같은 R로 최대 2회 자동 재시도", cases: ["T06", "T07", "T19"],
+      refs: ["07-api-specification.md:119·120 결과 즉시 반환과 자동 재시도", "07-api-specification.md:256 22", "screen-flows.md:177 결과까지 중복 제출을 막음", "design-system.md 7절 처리 중에는 닫기·뒤로 막음"], note: "자동 재시도 중에도 같은 모습이다.",
+      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { lock: true, foot: btn("예약하기", {}) }), dialog: bookDialog(C_BOOK, { busy: true }) }); } },
+    { id: "book-done", group: "예약 확정(22)", name: "예약 완료 → 시트 닫힘, 목록·달력 갱신", api: "22 → B · 13·14·15·16·17·18·28·09 갱신 → 8/8명 예약중, 13일 confirmed", cases: ["T06"],
+      refs: ["02 BKG-02·15(02-requirements.md:377·390)", "screen-flows.md:311 시트를 닫고 목록 버튼을 최신 상태로"], note: "13일 아래 ○가 생기고 카드가 예약중으로 바뀐다. 흐름 10·12에는 이 예약이 반영되지 않는다(정적 시안).",
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, toast: "예약됐어요" }); } },
+    { id: "book-done-stale", group: "예약 확정(22)", name: "예약은 완료, 다시 읽기 실패 → 조회만", api: "22 → B · 13·15 → TEMPORARILY_UNAVAILABLE", cases: ["T30"],
+      refs: ["screen-flows.md:180 완료를 유지하고 조회만 제공", "copy.md 1.7절·F4-33 \"신청 완료 · 상태 다시 확인\"과 같은 꼴"], note: "원문 \"완료됐어요. 최신 정보를 다시 불러오세요\"는 copy.md 1.7절이 어긋난 글로 남겨 흐름 4의 확정 꼴을 따랐다. 인원과 달력 기호는 추정하지 않고 예약중만 바꾼다.",
+      render: function () { return page({ d: 13, patch: { 0: { act: MINE, go: "sheet-booked-new" } }, top: card(notice("warn", T("예약 완료 · 상태 다시 확인"), T("예약은 완료됐어요. 최신 상태를 불러오지 못했어요.")) + btn("상태 다시 확인", { kind: "secondary", go: "book-done" })) }); } },
+    { id: "book-done-late", group: "예약 확정(22)", name: "예약 완료 · 취소할 수 없는 예약(1월 10일 18:00)", api: "22 → B · 13·14·15·16·17·18·28·09 갱신 → 18:00 필라테스 confirmed", cases: ["T10"], refs: ["02 BKG-02(02-requirements.md:377)", "screen-flows.md:311"], note: "예약한 카드의 상세는 sheet-booked-closed와 같은 꼴이라 잇지 않는다.",
+      render: function () { return page({ d: 10, patch: { 2: { n: 6, act: MINE, go: null } }, toast: "예약됐어요" }); } },
+    { id: "book-done-two", group: "예약 확정(22)", name: "예약 완료 · 1월 13일 18:00 기초 요가", api: "22(L, 고른 권) → B · 13·14·15·16·17·18·28·09 갱신 → 18:00 기초 요가 confirmed", cases: ["T09"], refs: ["02 BKG-02(02-requirements.md:377)", "screen-flows.md:311"], note: "어느 권으로 예약해도 목록은 같다. 예약한 카드의 상세는 sheet-booked-new와 같은 꼴이라 잇지 않는다.",
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: { 1: { n: 6, act: MINE, go: null } }, toast: "예약됐어요" }); } },
+    { id: "sheet-booked-new", group: "예약 확정(22)", name: "방금 예약한 수업의 상세 · 예약중", api: "14(L) → Mine confirmed, usedPassName · 17 → 남은 3회", cases: ["T09"], refs: ["screen-flows.md:304"], note: "예약취소를 누르면 방금 한 예약을 되돌리는 확인창이 열린다.",
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, sheet: mineSheet(NEW_BOOK, { close: { go: "book-done" }, foot: btn("예약취소", { kind: "secondary", go: "cancel-new-dialog" }) }) }); } },
+    { id: "book-full", group: "예약 확정(22)", name: "마지막 자리를 놓침(CLASS_FULL) → 대기는 직접 선택", api: "22 → CLASS_FULL → 13·14·16·17 갱신 → action join_waitlist", cases: ["T06"],
+      refs: ["screen-flows.md:312 차감 없이 갱신 후 회원이 직접 대기를 선택", "07-api-specification.md:138·256", "09-member-design.md 예약 시안 질문 2"], note: "대기를 자동으로 신청하지 않는다. 대기 신청을 누르면 새 확인창과 새 R이다.",
+      render: function () { return page({ d: 13, patch: FULL_ROW, sheet: waitSheet(C_FULL, { top: notice("info", "방금 마지막 자리가 찼어요", "예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기를 직접 신청해 주세요."), close: { go: "day-13-full" }, foot: btn("대기 신청", { go: "full-wait-dialog" }) }) }); } },
+    { id: "day-13-full", group: "예약 확정(22)", name: "만석 안내를 닫은 목록", api: "13 갱신 → 8/8명 join_waitlist", cases: ["T06"], refs: ["screen-flows.md:312"],
+      render: function () { return page({ d: 13, patch: FULL_ROW }); } },
+    { id: "book-closed", group: "예약 확정(22)", name: "그사이 예약 마감(BOOKING_CLOSED)", api: "22 → BOOKING_CLOSED → 13·14 갱신 → action booking_closed", cases: ["T21", "T30"], refs: ["07-api-specification.md:138 해당 날짜 13·대상 14 재조회", "screen-flows.md:180 확정 거절은 사유와 최신 상태를 보인다"], note: "확인창을 오래 열어 둔 가정(1월 10일 18:00 필라테스, 17:30을 넘김).",
+      render: function () { return page({ d: 10, patch: { 2: { act: ["예약 마감", "closed"], go: "view-closed" } }, sheet: classSheet(lesson(10, 2, { close: null }), { top: notice("warn", T("예약 마감이 지났어요"), T("예약되지 않았고 횟수도 차감되지 않았어요.")), side: chip("예약 마감", "off"), close: { go: "book-today" } }) }); } },
+    { id: "book-conflict", group: "예약 확정(22)", name: "그사이 겹치는 예약이 생김(TIME_CONFLICT)", api: "22 → TIME_CONFLICT → 13·14 갱신 → conflictTitles [기초 요가]", cases: ["T08"], refs: ["02 BKG-16(02-requirements.md:391)", "07-api-specification.md:138·270"], note: "관리자가 같은 시간의 다른 수업을 대신 예약한 가정.",
+      render: function () { return page({ d: 13, patch: { 0: { act: ["시간 중복", "closed"], note: OVERLAP("기초 요가") } }, sheet: classSheet(lesson(13, 0, { close: null }), { top: notice("warn", T("같은 시간에 다른 예약이 있어요"), T("예약되지 않았고 횟수도 차감되지 않았어요.")), side: chip("시간 중복", "off"), extra: OVERLAP("기초 요가"), close: TO13 }) }); } },
+    { id: "book-pass", group: "예약 확정(22)", name: "고른 권을 쓸 수 없게 됨(PASS_ON_HOLD) → 다시 확인", api: "22 → PASS_ON_HOLD → 14·17 갱신 → action need_pass", cases: ["T07", "T10"], refs: ["screen-flows.md:312 권 오류는 14·17에서 다시 확인하고 임의로 권을 바꾸지 않는다", "07-api-specification.md:139"], note: "다른 폰에서 홀딩을 신청한 가정. PASS_EXHAUSTED·PASS_OUT_OF_PERIOD도 같은 화면에서 해당 사유로 바뀐다. PASS_REVOKED면 그 권이 목록에서 빠진다.",
+      render: function () { return page({ d: 13, patch: { 0: { act: NEED } }, sheet: classSheet(C_BOOK, { top: notice("warn", T("고른 수강권을 쓸 수 없어요"), T("예약되지 않았고 횟수도 차감되지 않았어요.")), pass: passPick([[FREE, { bad: "type" }], [Object.assign({ hold: "1월 11일 ~ 1월 15일" }, G10), { bad: "hold" }]], -1), close: TO13, foot: deadBtn("예약하기", NEED_WHY) }) }); } },
+    { id: "book-already", group: "예약 확정(22)", name: "이미 예약된 수업(STATE_CHANGED) → 예약중으로", api: "22 → STATE_CHANGED → 13·14·16 갱신 → Mine confirmed", cases: ["T05"], refs: ["07-api-specification.md:137 원 조회를 갱신", "07-api-specification.md:270 같은 수업 중복은 상태", "02 BKG-04(02-requirements.md:379)"], note: "관리자가 먼저 대신 예약한 가정.",
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, sheet: mineSheet(NEW_BOOK, { top: notice("info", T("이미 예약된 수업이에요"), "최신 상태로 다시 보여 드려요."), close: { go: "book-done" }, foot: btn("예약취소", { kind: "secondary", go: "cancel-new-dialog" }) }) }); } },
+    { id: "book-fail", group: "예약 확정(22)", name: "일시 오류가 이어짐 → 다시 시도", api: "22 → TEMPORARILY_UNAVAILABLE(자동 재시도 2회 포함, 효과 없음)", cases: ["T30"], refs: ["07-api-specification.md:120 효과가 없다, 최대 2회 자동 재시도", "07-api-specification.md:142 그 뒤 재시도 버튼과 지연"],
+      render: function () { return page({ d: 13, sheet: bookSheet(C_BOOK, { top: notice("warn", T("예약하지 못했어요"), "잠시 뒤에 다시 시도해 주세요."), close: TO13, foot: btn("예약하기", { go: "book-dialog" }) }) }); } },
+    { id: "book-checking", group: "예약 결과 확인(X8)", name: "응답 유실 → X8로 결과 확인 중", next: [["DONE", "book-done"], ["UNKNOWN → 같은 R로 22 다시", "book-busy"], ["X8도 응답 없음", "book-unknown"], ["ACCESS_DENIED", "book-denied"]],
+      api: "X8 get_command_result(book_class, R, null, {L, P1})", cases: ["T19"], refs: ["07-api-specification.md:120 응답 유실은 X8로 먼저 확인, 회원의 UNKNOWN은 원 주체와 권한이 확인될 때만 같은 R로", "07-api-specification.md:112 X8", "screen-flows.md:177 결과 확인 중까지 중복 제출 막음"],
+      note: "확인이 끝날 때까지 시트를 닫지 않는다. 앱을 나갔다 와도 같은 R의 확인부터 잇고 새 R로 다시 예약하지 않는다.",
+      render: function () { return checking(13, bookSheet(C_BOOK, { top: notice("info", T("예약 결과를 확인하는 중"), AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
+    { id: "book-unknown", group: "예약 결과 확인(X8)", name: "결과를 아직 모름 → 결과 확인만", api: "X8 → 응답 없음 · 간격을 늘려 같은 조회 반복", cases: ["T19"], refs: ["screen-flows.md:178·179 X8 유실은 X8로 확인, 알 수 없는 결과는 보류", "copy.md F4-28·F8-27과 같은 꼴"],
+      render: function () { return checking(13, bookSheet(C_BOOK, { top: notice("warn", T("예약 결과 확인 중"), T("예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요.")), close: { go: "day-13-unknown" }, foot: btn("결과 확인", { go: "book-checking" }) })); } },
+    { id: "day-13-unknown", group: "예약 결과 확인(X8)", name: "결과를 모른 채 시트를 닫은 목록 · 그 수업 잠금", api: "R 보관 · 22 재전송 없음", cases: ["T19"], refs: ["screen-flows.md:177 다른 입구·재탭·화면 복귀 모두 중복 제출을 막는다, 창을 닫아도 취소로 간주하지 않는다"], note: "그 수업의 예약하기 자리를 확인 중으로 바꾸고 누르면 결과 확인 시트로 돌아간다.",
+      render: function () { return page({ d: 13, patch: { 0: { act: [T("확인 중"), "closed"], go: "book-unknown" } }, top: card(notice("warn", T("예약 결과 확인 중"), T("예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요.")) + btn("결과 확인", { kind: "secondary", go: "book-checking" })) }); } },
+    { id: "book-denied", group: "예약 결과 확인(X8)", name: "X8 접근 거절 → 확인 중단, 09로", api: "X8 → ACCESS_DENIED · 확인과 재전송 중단 → 09", cases: ["T19", "T28"], refs: ["screen-flows.md:179 접근 거절은 확인과 재전송을 중단하고 허용된 09로", "07-api-specification.md:125 22~25는 현재 등록이 있어야 한다", "copy.md F4-29·30과 같은 꼴"],
+      render: function () { const r = page({ d: 13 }); r.body = notice("warn", T("이 예약의 결과를 확인할 수 없어요"), "내 센터 정보를 다시 불러올게요.") + btn("확인", { go: "access-lost" }); return r; } },
+
+    /* ----- 대기 신청 24 ----- */
+    { id: "sheet-wait", group: "대기 신청(24)", name: "대기 신청 시트 · 지금은 차감 없음", api: "14(L) → action join_waitlist, waitingCount 2, choices[P2 불가, P1]", cases: ["T08"],
+      refs: ["02 BKG-05(02-requirements.md:380)", "02-requirements.md:398 자리가 나면 자동으로 예약되고 횟수가 차감된다", "screen-flows.md:302 24는 지금 차감 없이 빈자리 발생 시 자동 확정"],
+      render: function () { return page({ d: 13, sheet: waitSheet(C_WAIT, { close: TO13, foot: btn("대기 신청", { go: "wait-dialog" }) }) }); } }
+  ], waitSet("wait", C_WAIT, 2, { act: INLINE, w: 3, note: "내 대기 3번", go: "sheet-waiting-new" }, "sheet-wait", {}), waitSet("full-wait", C_FULL, 0, { n: 8, w: 1, act: INLINE, note: "내 대기 1번", go: null }, "book-full", FULL_ROW), [
+    { id: "sheet-waiting-new", group: "대기 신청(24)", name: "방금 신청한 대기의 상세 · 내 대기 3번", api: "14(L) → Mine waiting rank 3, waitingPass", cases: ["T12"], refs: ["screen-flows.md:305"], note: "대기 취소를 누르면 방금 한 신청을 되돌리는 확인창이 열린다.",
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["wait"] } }), patch: { 2: { act: INLINE, w: 3, note: "내 대기 3번" } }, sheet: mineSheet(NEW_WAIT, { close: { go: "wait-done" }, foot: btn("대기 취소", { kind: "secondary", go: "wait-new-dialog" }) }) }); } },
+    { id: "wait-new-dialog", group: "대기 신청(24)", name: "방금 신청한 대기 취소 확인창", api: "25 전 · 14로 같은 대기인지 확인", cases: ["T12"], refs: ["screen-flows.md:305 25는 취소 한도와 무관하고 복구가 없다"], note: "처리 중은 wait-cancel-busy와 같아 건너뛴다.",
+      render: function () { return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["wait"] } }), patch: { 2: { act: INLINE, w: 3, note: "내 대기 3번" } }, sheet: mineSheet(NEW_WAIT, { close: { go: "wait-done" }, foot: btn("대기 취소", { kind: "secondary" }) }), dialog: waitCancelDialog("필라테스", { back: "sheet-waiting-new", go: "wait-new-done" }) }); } },
+    { id: "wait-new-done", group: "대기 신청(24)", name: "방금 신청한 대기 취소 완료 → 처음 목록", api: "25 → B · 13·14·15·16 갱신 → 13일 표시 없음", cases: ["T12"], refs: ["screen-flows.md:311"],
+      render: function () { return page({ d: 13, toast: "대기를 취소했어요" }); } },
+    { id: "wait-closed", group: "대기 신청(24)", name: "그사이 대기가 마감됨(WAITLIST_CLOSED)", api: "24 → WAITLIST_CLOSED → 13·14·16 갱신 → action waitlist_closed", cases: ["T21"], refs: ["screen-flows.md:312 24 거절은 13·14·16으로 빈자리와 대기 마감을 확인", "02-requirements.md:537 대기 정원이 찼거나 취소 마감이 지남"], note: "대기 정원 5명이 먼저 찬 가정.",
+      render: function () { return page({ d: 13, patch: { 2: { w: 5, act: ["대기 마감", "closed"] } }, sheet: classSheet(lesson(13, 2, { close: null, count: "8/8명 · 대기 5" }), { top: notice("warn", T("대기가 마감됐어요"), T("대기는 신청되지 않았어요.")), side: chip("대기 마감", "off"), close: TO13 }) }); } },
+    { id: "wait-seat", group: "대기 신청(24)", name: "그사이 자리가 남(STATE_CHANGED) → 예약은 직접 선택", api: "24 → STATE_CHANGED(만석 미만) → 13·14·16 갱신 → action book", cases: ["T08"], refs: ["07-api-specification.md:258 만석 미만은 상태", "07-api-specification.md:138 자동으로 대기나 다른 권을 선택하지 않는다"], note: "앞 대기 2명이 모두 취소하고 자리가 난 가정. 예약하기부터는 sheet-book 여정과 같아 잇지 않는다.",
+      render: function () { return page({ d: 13, patch: { 2: { n: 7, w: 0, act: BOOK } }, sheet: bookSheet(lesson(13, 2, { count: "7/8명" }), { top: notice("info", T("방금 자리가 났어요"), T("대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요.")), close: TO13, foot: btn("예약하기", {}) }) }); } },
+
+    /* ----- 대기중 25 ----- */
+    { id: "sheet-waiting", group: "대기중(25)", name: "대기중 상세 · 내 대기 1번", api: "14(L) → Mine waiting rank 1, waitingPass{remainingUses 4, afterBooking 3, cancelsLeft 2}", cases: ["T12"], refs: ["02 BKG-06(02-requirements.md:381)", "screen-flows.md:305 순번·취소 마감·권 이름과 잔여·예상 잔여", "07-api-specification.md:266"], note: "흐름 12 sheet-b2와 같은 시트다.",
+      render: function () { return page({ d: 14, sheet: mineSheet(CB2, { close: TO14, foot: btn("대기 취소", { kind: "secondary", go: "wait-cancel-dialog" }) }) }); } },
+    { id: "wait-cancel-dialog", group: "대기중(25)", name: "대기 취소 확인창", api: "25 전 · 14로 같은 대기인지 확인", cases: ["T12"], refs: ["screen-flows.md:305 25는 취소 한도와 무관하고 복구가 없다", "02-requirements.md:596 뒤 순번이 당겨짐"],
+      render: function () { return page({ d: 14, sheet: mineSheet(CB2, { close: TO14, foot: btn("대기 취소", { kind: "secondary" }) }), dialog: waitCancelDialog("필라테스", { back: "sheet-waiting", go: "wait-cancel-busy" }) }); } },
+    { id: "wait-cancel-busy", group: "대기중(25)", name: "25 처리 중", next: [["성공", "wait-cancel-done"], ["STATE_CHANGED(승격이 먼저)", "wait-promoted"], ["응답 유실", "wait-cancel-checking"], ["ACCESS_DENIED", "access-lost"]], api: "25 cancel_wait(B, R)", cases: ["T12", "T29"], refs: ["07-api-specification.md:259 승격 선착은 상태"],
+      render: function () { return page({ d: 14, sheet: mineSheet(CB2, { lock: true, foot: btn("대기 취소", { kind: "secondary" }) }), dialog: waitCancelDialog("필라테스", { busy: true }) }); } },
+    { id: "wait-cancel-done", group: "대기중(25)", name: "대기 취소 완료 → 겹치던 수업도 풀림", api: "25 → B · 13·14·15·16 갱신 → 14일 표시 없음", cases: ["T12"], refs: ["screen-flows.md:311", "02-requirements.md:538 먼저 잡아 둔 예약이나 대기를 취소하면 다른 수업을 할 수 있다"], note: "대기가 사라져 같은 시간 기초 요가가 시간 중복에서 예약하기로 바뀐다. 카드부터는 1월 13일 여정과 같아 잇지 않는다.",
+      render: function () { return page({ d: 14, cal: calendar({ d: 14, marks: { 14: null } }), patch: { 0: { w: 1, act: WAIT, note: null, go: null }, 1: { act: BOOK, note: null, go: null } }, toast: "대기를 취소했어요" }); } },
+    { id: "wait-cancel-checking", group: "대기중(25)", name: "응답 유실 → X8로 결과 확인 중", next: [["DONE", "wait-cancel-done"], ["UNKNOWN → 같은 R로 25 다시", "wait-cancel-busy"], ["ACCESS_DENIED", "book-denied"]], api: "X8(cancel_wait, R, null, {B})", cases: ["T19"], refs: ["07-api-specification.md:120"],
+      render: function () { return checking(14, mineSheet(CB2, { top: notice("info", T("대기 취소 결과를 확인하는 중"), AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
+    { id: "wait-promoted", group: "대기중(25)", name: "승격이 먼저(STATE_CHANGED) → 예약중, 23 자동 호출 없음", api: "25 → STATE_CHANGED → 14(Mine confirmed, 같은 B)·16 갱신", cases: ["T29"], refs: ["screen-flows.md:307 승격이 먼저면 14·16을 갱신하고 자동으로 23을 보내지 않는다", "07-api-specification.md:267"], note: "흐름 12 wait-promoted와 같은 시트다. 흐름 12는 승격 뒤 인원을 8/8명으로만 적고, 여기는 뒤에 남은 대기 1명까지 적는다.",
+      render: function () { return page({ d: 14, cal: calendar({ d: 14, marks: { 14: ["booked"] } }), patch: { 0: PROMOTED }, sheet: promotedSheet({ top: notice("info", "방금 예약이 확정됐어요", "대기 취소는 하지 않았어요. 예약을 취소하려면 예약취소를 눌러 주세요."), close: { go: "promoted" } }) }); } },
+    { id: "promoted", group: "대기중(25)", name: "새로고침에서 자동 예약 확인 · 대기중 → 예약중", api: "앞사람 23 → 승격(같은 B, 차감 1회) → 13·15 다시 → 14일 confirmed", cases: ["T09", "T27", "T29"], refs: ["02 BKG-14(02-requirements.md:389)", "screen-flows.md:310 같은 예약 ID로 확정", "09-member-design.md 예약 시안 질문 4"], note: "자동 예약은 알림으로도 온다(흐름 11). 자동 예약은 예약 마감 뒤라도 취소 마감 전까지 이어진다.",
+      render: function () { return page({ d: 14, cal: calendar({ d: 14, marks: { 14: ["booked"] } }), patch: { 0: PROMOTED } }); } },
+    { id: "wait-ended", group: "대기중(25)", name: "취소 마감까지 자리가 없음 → 대기 종료(오늘이 1월 14일인 별도 가정)", api: "1월 14일 16:00 대기 종료(expired) → 13·15 다시 → action waitlist_closed, 14일 표시 없음", cases: ["T21"],
+      refs: ["02-requirements.md:595 취소 마감 시각이 되면 남은 대기는 모두 끝나고 알림이 간다", "02-requirements.md:537 취소 마감이 지나 대기할 수 없으면 대기 마감", "screen-flows.md:309 취소 마감이 먼저면 대기는 종료", "09-member-design.md 예약 시안 질문 3"], note: "대기중이던 카드가 대기 마감으로 바뀌고 달력 표시가 사라진다. 차감은 없다. 겹치던 기초 요가는 예약 마감 전이라 예약하기로 풀린다. 끝났다는 알림은 흐름 11에서 온다. 카드부터는 view-waitclosed·sheet-late와 같은 꼴이라 잇지 않는다.",
+      render: function () { return page({ d: 14, cal: calendar({ d: 14, today: 14, marks: { 14: null } }), patch: { 0: { w: 0, act: ["대기 마감", "closed"], note: null, go: null }, 1: { act: BOOK, note: null, go: null } } }); } },
+    { id: "sheet-promoted", group: "대기중(25)", name: "자동 예약된 수업의 상세 · 남은 3회", api: "14(L) → Mine confirmed · 17 → 남은 3회·취소 가능 2회", cases: ["T29"], refs: ["02-requirements.md:594 자동 예약 후는 일반 예약과 같다"], note: "예약취소부터는 sheet-booked와 같아 잇지 않는다.",
+      render: function () { return page({ d: 14, cal: calendar({ d: 14, marks: { 14: ["booked"] } }), patch: { 0: PROMOTED }, sheet: promotedSheet({ close: { go: "promoted" } }) }); } },
+
+    /* ----- 예약중 23 ----- */
+    { id: "sheet-booked", group: "예약중(23)", name: "예약중 상세 · 예약취소", api: "14(L) → Mine confirmed, choices [], usedPassName, cancelBlock null · 17 → 남은 4회·취소 가능 2회", cases: ["T09"], refs: ["02 BKG-03(02-requirements.md:378)", "screen-flows.md:304 선택 박스 대신 사용 권, 17로 잔여와 한도", "07-api-specification.md:265"], note: "흐름 12 sheet-b1과 같은 시트다.",
+      render: function () { return page({ d: 12, sheet: mineSheet(CB1, { close: TO12, foot: btn("예약취소", { kind: "secondary", go: "cancel-dialog" }) }) }); } },
+    { id: "sheet-booked-19", group: "예약중(23)", name: "예약중 상세(1월 19일)", api: "14(L) → Mine confirmed", cases: ["T09"], refs: ["screen-flows.md:304"], note: "흐름 12 sheet-b3와 같은 시트다. 예약취소부터는 1월 12일과 같아 잇지 않는다.",
+      render: function () { return page({ d: 19, sheet: mineSheet(CB3, { close: { go: "day-19" }, foot: btn("예약취소", { kind: "secondary" }) }) }); } },
+    { id: "sheet-booked-closed", group: "예약중(23)", name: "취소할 수 없는 예약 · 취소 마감 지남", api: "14(L) → cancelClosed=true, cancelBlock CANCEL_CLOSED", cases: ["T09", "T21"], refs: ["02 BKG-13(02-requirements.md:388)", "07-api-specification.md:268 cancelBlock으로 23을 비활성화하고 이유를 표시"], note: "흐름 12 sheet-b0와 같은 시트다.",
+      render: function () { return page({ d: 10, sheet: mineSheet(CB0, { warn: WARN_CLOSED, close: { go: "book-today" }, foot: btn("예약취소", { kind: "secondary", disabled: "취소 마감이 지났어요" }) }) }); } },
+    { id: "cancel-dialog", group: "예약중(23)", name: "예약 취소 확인창 · 복구와 취소 가능 횟수", api: "제출 직전 14 갱신 → 23 전", cases: ["T09"], refs: ["02-requirements.md:397 \"횟수 1회가 복구돼요\"·\"취소 가능 횟수가 1회 줄어요\"", "design-system.md 7절 취소 확정은 위험 버튼"],
+      render: function () { return page({ d: 12, sheet: mineSheet(CB1, { close: TO12, foot: btn("예약취소", { kind: "secondary" }) }), dialog: cancelDialog("기초 요가", { back: "sheet-booked", go: "cancel-busy" }) }); } },
+    { id: "cancel-new-dialog", group: "예약중(23)", name: "방금 한 예약의 취소 확인창 · 3회 → 4회", api: "23 전 · 14 갱신", cases: ["T09"], refs: ["design-system.md 7절 확인창 예약 취소 영향 목록"], note: "처리 중은 cancel-busy와 같아 건너뛴다.",
+      render: function () { const d = cancelDialog("필라테스", { back: "sheet-booked-new", go: "cancel-new-done" }); d.body = d.body.replace("4회 → 5회", "3회 → 4회");
+        return page({ d: 13, cal: calendar({ d: 13, marks: { 13: ["booked"] } }), patch: DONE_ROW, sheet: mineSheet(NEW_BOOK, { close: { go: "book-done" }, foot: btn("예약취소", { kind: "secondary" }) }), dialog: d }); } },
+    { id: "cancel-new-done", group: "예약중(23)", name: "방금 한 예약 취소 완료 → 처음 목록", api: "23 → B · 13·14·15·16·17·18·28·09 갱신 → 7/8명 book, 13일 표시 없음", cases: ["T09"], refs: ["screen-flows.md:311"],
+      render: function () { return page({ d: 13, toast: "예약을 취소했어요" }); } },
+    { id: "cancel-norebook", group: "예약중(23)", name: "예약 취소 확인창 · 예약 마감이 지나 다시 예약할 수 없음(별도 가정)", api: "14(L) → bookingClosed=true, cancelClosed=false, canRebook=false", cases: ["T09"], refs: ["02-requirements.md:397 예약 마감이 이미 지난 수업이면 \"취소하면 다시 예약할 수 없어요\"", "02-requirements.md:601 예약 마감이 취소 마감보다 이른 센터", "09-member-design.md 예약 시안 질문 3"], note: "예약 마감이 취소 마감보다 이른 센터를 가정한다. 확정 뒤 카드는 예약 마감으로 바뀐다.",
+      render: function () { return page({ d: 12, sheet: mineSheet(CB1, { close: TO12, foot: btn("예약취소", { kind: "secondary" }) }), dialog: cancelDialog("기초 요가", { back: "sheet-booked", last: ["취소하면 다시 예약할 수 없어요"] }) }); } },
+    { id: "cancel-busy", group: "예약중(23)", name: "23 처리 중", next: [["성공", "cancel-done"], ["성공 · 자리가 대기자에게 넘어감", "cancel-done-full"], ["CANCEL_LIMIT_EXCEEDED", "cancel-limit"], ["CANCEL_CLOSED", "cancel-closed"], ["응답 유실", "cancel-checking"], ["ACCESS_DENIED", "access-lost"]], api: "23 cancel_booking(B1, R)", cases: ["T09", "T21"], refs: ["07-api-specification.md:257 23", "07-api-specification.md:272 취소 마감 미만이며 취소 잔여가 있어야 한다"],
+      render: function () { return page({ d: 12, sheet: mineSheet(CB1, { lock: true, foot: btn("예약취소", { kind: "secondary" }) }), dialog: cancelDialog("기초 요가", { busy: true }) }); } },
+    { id: "cancel-done", group: "예약중(23)", name: "예약 취소 완료 → 예약하기로, 12일 표시 없음", api: "23 → B1 · 13·14·15·16·17·18·28·09 갱신 → 6/8명, 남은 5회·취소 가능 1회", cases: ["T09"], refs: ["02 BKG-03·15(02-requirements.md:378·390)", "screen-flows.md:311"], note: "같은 시간 필라테스도 시간 중복이 풀린다. 카드부터는 1월 13일 여정과 같아 잇지 않는다.",
+      render: function () { return page({ d: 12, cal: calendar({ d: 12, marks: { 12: null } }), patch: { 0: { n: 6, act: BOOK, go: null }, 1: { act: BOOK, note: null, go: null } }, toast: "예약을 취소했어요" }); } },
+    { id: "cancel-done-full", group: "예약중(23)", name: "취소 뒤 자리가 대기자에게 넘어감 → 대기 신청(별도 가정)", api: "23 → 승격 → 13 갱신 → 8/8명 join_waitlist", cases: ["T09", "T27"], refs: ["02 BKG-03(02-requirements.md:378) 정원이 다시 차면 대기 신청", "screen-flows.md:311"], note: "8/8명에 대기 2명이 있던 수업을 가정한다.",
+      render: function () { return page({ d: 12, cal: calendar({ d: 12, marks: { 12: null } }), patch: { 0: { n: 8, w: 1, act: WAIT, go: null }, 1: { act: BOOK, note: null, go: null } }, toast: "예약을 취소했어요" }); } },
+    { id: "cancel-limit", group: "예약중(23)", name: "취소 가능 횟수가 남지 않음(CANCEL_LIMIT_EXCEEDED)", api: "23 → CANCEL_LIMIT_EXCEEDED → 13·14·16·17 → cancelBlock CANCEL_LIMIT_EXCEEDED", cases: ["T09"], refs: ["02 BKG-13(02-requirements.md:388)", "screen-flows.md:312 이유를 갱신"], note: "흐름 12 cancel-limit과 같은 시트다. 다른 폰에서 먼저 취소해 한도를 쓴 가정.",
+      render: function () { return page({ d: 12, sheet: mineSheet(Object.assign({}, CB1, { pairs: [["남은 횟수", V("4회")], ["취소 가능 횟수", ZERO]] }), { warn: notice("warn", NO_CANCEL, "취소 가능 횟수가 남지 않았어요."), close: TO12, foot: btn("예약취소", { kind: "secondary", disabled: "취소 가능 횟수가 남지 않았어요" }) }) }); } },
+    { id: "cancel-closed", group: "예약중(23)", name: "그사이 취소 마감이 지남(CANCEL_CLOSED)", api: "23 → CANCEL_CLOSED → 13·14·16·17 → cancelBlock CANCEL_CLOSED", cases: ["T21"], refs: ["07-api-specification.md:140·257", "02-requirements.md:557"], note: "확인창을 오래 열어 1월 12일 16:00을 넘긴 가정.",
+      render: function () { return page({ d: 12, sheet: mineSheet(CB1, { warn: WARN_CLOSED, close: TO12, foot: btn("예약취소", { kind: "secondary", disabled: "취소 마감이 지났어요" }) }) }); } },
+    { id: "cancel-checking", group: "예약중(23)", name: "응답 유실 → X8로 결과 확인 중", next: [["DONE", "cancel-done"], ["UNKNOWN → 같은 R로 23 다시", "cancel-busy"], ["ACCESS_DENIED", "book-denied"]], api: "X8(cancel_booking, R, null, {B1})", cases: ["T19"], refs: ["07-api-specification.md:120"],
+      render: function () { return checking(12, mineSheet(CB1, { top: notice("info", T("예약 취소 결과를 확인하는 중"), AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) })); } },
+
+    /* ----- 읽기 전용 상세 ----- */
+    pastState("sheet-present", 5, "출석한 수업", ATT.p, "present"),
+    pastState("sheet-absent", 7, "결석한 수업", ATT.a, "absent"),
+    pastState("sheet-unchecked", 9, "출석 확인 전", ATT.u, "null"),
+    viewState("view-finished", 10, 0, "종료(내 예약 없음)", { action: "finished", refs: ["02-requirements.md:523"] }),
+    viewState("view-closed", 10, 1, "예약 마감", { action: "booking_closed", refs: ["02-requirements.md:527"] }),
+    viewState("view-conflict", 10, 4, "시간 중복(저녁 요가)", { action: "conflict", cases: ["T08"], refs: ["02-requirements.md:528 겹치는 수업 이름"] }),
+    viewState("view-waitclosed", 10, 5, "대기 마감", { action: "waitlist_closed", refs: ["02-requirements.md:529·537"] }),
+    viewState("view-conflict-12", 12, 1, "시간 중복(기초 요가)", { action: "conflict", cases: ["T08"] }),
+    viewState("view-conflict-14", 14, 1, "시간 중복(대기 중인 필라테스)", { action: "conflict", cases: ["T08"], refs: ["02-requirements.md:545 예약과 대기 사이도 겹칠 수 없다"] }),
+    viewState("view-cancelled", 15, 0, "폐강", { action: "cancelled", refs: ["02-requirements.md:521", "screen-flows.md:298 폐강·지난 상태를 구분"] }),
+    viewState("view-notopen", 26, 0, "오픈 전", { action: "not_open", cases: ["T21"], refs: ["02-requirements.md:526", "02-requirements.md:368 다음 주에 열리는 수업의 설명을 미리 읽을 수 있다"] })
+  ])
+};
+/* ===== 흐름 정의 끝 ===== */
+App.init();
+</script>
+</body>
+</html>
