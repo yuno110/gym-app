@@ -24,7 +24,7 @@
 
 | 항목 | 값 |
 |---|---|
-| B 카드형 원본 | https://claude.ai/artifact/4jkMBMkKee7UGgx5rHrnj2 (수업예약·수업 상세·수강권·마이페이지. 모양만 가져왔고 예시 문구·정보는 쓰지 않는다) |
+| B 카드형 원본 | 2026-12-22 사용자가 삭제해 열 수 없다. 이제 이 문서가 기준이다(원본은 수업예약·수업 상세·수강권·마이페이지 화면이었고, 모양만 가져왔으며 예시 문구·정보는 쓰지 않는다) |
 | 값과 부품 파일 | [tokens-b.css](flows/tokens-b.css)(토큰), [common-b.css](flows/common-b.css)(공통 부품), [common-b.js](flows/common-b.js)(공통 스크립트). 흐름 HTML 안의 같은 구간과 글자 그대로 같다. 부르는 법은 [공통 부품 사용법](flows/README.md#parts-b) |
 | 이전 디자인 시스템 아티팩트 | https://claude.ai/artifact/7z3wtpWMeBhjqZkhxedB3T (조합 시안 D 기준, 버전 `1797518662-1ccb`). B로 바꾸지 않았으므로 새 화면의 근거로 쓰지 않는다 |
 
