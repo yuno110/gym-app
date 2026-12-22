@@ -3,7 +3,7 @@
    그래서 조작판에서 고른 폭이 실제 화면 폭이 되고 CSS의 화면 폭 조건이 그대로 동작한다. */
 "use strict";
 const Proto = (() => {
-  const FLOWS = [["flow-1-login.html", "1 로그인"], ["flow-2-centers.html", "2 센터 목록·상세"], ["flow-3-members.html", "3 회원 목록·상세"], ["flow-4-classes.html", "4 수업 일정·상세"], ["flow-5-dashboard.html", "5 대시보드와 계정"], ["flow-6-requests.html", "6 등록 신청"], ["flow-7-passes.html", "7 수강권"]];
+  const FLOWS = [["flow-1-login.html", "1 로그인"], ["flow-2-centers.html", "2 센터 목록·상세"], ["flow-3-members.html", "3 회원 목록·상세"], ["flow-4-classes.html", "4 수업 일정·상세"], ["flow-5-dashboard.html", "5 대시보드와 계정"], ["flow-6-requests.html", "6 등록 신청"], ["flow-7-passes.html", "7 수강권"], ["flow-8-class-new.html", "8 수업 만들기"], ["flow-9-templates.html", "9 수업 종류·템플릿"], ["flow-10-notices.html", "10 공지"]];
   const ROLES = [["head", "최고 관리자"], ["coach", "코치(권한 적음)"], ["app", "앱 관리자"]];
   const WIDTHS = [["fit", "창에 맞춤"], ["1440", "PC 1440"], ["1024", "태블릿 가로 1024"], ["768", "태블릿 세로 768"], ["360", "휴대폰 360"]];
   const COMMON_STATES = [
@@ -44,7 +44,7 @@ const Proto = (() => {
         if (!ui || !ui.keepScroll) window.scrollTo(0, 0);
       },
       set(patch, focus) { Object.assign(ctx.ui, patch); if ("toast" in patch) armToast(); render(focus); },
-      /* 승인·등록·회수처럼 여러 화면에 보일 변화를 주소의 log에 적는다. 예시 자료(Sample)가 이것을 읽어 목록과 횟수를 맞춘다 */
+      /* 승인·개설·회수처럼 여러 화면에 보일 변화를 주소의 log에 적는다. 예시 자료(Sample)가 이것을 읽어 목록과 횟수를 맞춘다 */
       record(change) { ctx.args.log = JSON.stringify(Sample.log.concat(change)); Sample.log = JSON.parse(ctx.args.log); },
       /* 글자를 넣는 동안에는 화면을 다시 그리지 않고 data-live가 붙은 자리(글자 수, 오류, 요약)만 바꾼다. 날짜 칸의 입력이 끊기지 않는다 */
       live() {
@@ -53,7 +53,12 @@ const Proto = (() => {
         root.querySelectorAll("[data-live]").forEach(el => { const now = fresh.get(el.dataset.live); if (now && !now.isEqualNode(el)) el.replaceWith(now); });
         next.querySelectorAll("input[id], textarea[id], select[id]").forEach(el => {
           const old = root.querySelector("#" + CSS.escape(el.id));
-          if (old) ["aria-invalid", "aria-describedby"].forEach(a => el.hasAttribute(a) ? old.setAttribute(a, el.getAttribute(a)) : old.removeAttribute(a));
+          if (!old) return;
+          ["aria-invalid", "aria-describedby"].forEach(a => el.hasAttribute(a) ? old.setAttribute(a, el.getAttribute(a)) : old.removeAttribute(a));
+          /* 지금 입력하는 칸이 아니면 따라 바뀐 값과 막힘도 맞춘다 */
+          if (old === document.activeElement) return;
+          old.disabled = el.disabled;
+          if (el.tagName !== "SELECT" && old.type !== "checkbox" && old.type !== "radio" && old.value !== el.value) old.value = el.value;
         });
       },
       /* 저장하지 않은 입력이 있으면 먼저 묻고 옮긴다. ask는 물은 뒤 할 일을 적은 값이다 */
@@ -79,6 +84,7 @@ const Proto = (() => {
       ctx.args = { ...state.args, ...args };
       if (typeof Sample !== "undefined") try { Sample.log = JSON.parse(ctx.args.log || "[]"); } catch (e) { Sample.log = []; }
       ctx.ui = { ...structuredClone(state.ui || {}), ...ui };
+      if (flow.enter && !Frame.COMMON[ctx.s]) flow.enter(ctx);   /* 화면이 처음부터 채워 둘 값 */
       if (ctx.args.say) { ctx.ui.toast = Frame.SAY[ctx.args.say]; delete ctx.args.say; }
       armToast();
       render();

@@ -43,3 +43,19 @@ body:has(.login) #app { display: grid; align-items: center; min-height: 100dvh; 
 .form-bar .btn { min-width: 112px; }
 .tab-switch, .full-pane > .segment { align-self: flex-start; }
 .form-bar-note { text-align: right; }
+
+/* 삭제는 저장 줄보다 아래에 떨어뜨린다 */
+.form > .form-bar { order: 1; }
+.form > .danger-zone { order: 2; margin-top: var(--space-12); }
+
+/* 표 */
+.table { width: 100%; }
+.table thead th { padding: var(--space-4) var(--space-12) var(--space-12) 0; font-size: var(--label-14); line-height: var(--label-14-lh); color: var(--muted); white-space: nowrap; }
+.table tbody th, .table td { padding: var(--space-12) var(--space-12) var(--space-12) 0; border-top: var(--border-hairline) solid var(--line); vertical-align: middle; }
+.table tr > :last-child { padding-right: 0; }
+.cell-type { min-width: 104px; }
+.cell-buttons { justify-content: flex-end; }
+
+/* 수업 종류: 만들기 버튼을 이름 칸의 판 바로 아래에 둔다 */
+.type-form .form-bar { justify-content: flex-end; }
+.type-form .type-list { order: 2; }

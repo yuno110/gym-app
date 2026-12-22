@@ -50,3 +50,20 @@
 .form--narrow { max-width: var(--dialog-width); }
 [data-live^="errors-"]:not(:has(*)) { display: none; }
 .field-error + .field-help { flex-basis: 100%; }
+
+/* 두 열 가운데 한 열에 판이 둘 이상일 때 */
+.form-stack { display: grid; gap: var(--space-20); min-width: 0; }
+.choice.is-off { cursor: not-allowed; }
+.choice.is-off:not(.is-on) { background: var(--disabled-bg); color: var(--disabled-text); }
+.choice.is-off .row-sub { color: inherit; }
+.live-notes:not(:has(*)) { display: none; }
+/* 제목 줄과 안내도 입력 폭에 맞춘다 */
+.full-pane:has(> .form) > * { width: 100%; max-width: var(--form-width); }
+.full-pane:has(> .form--narrow) > * { max-width: var(--dialog-width); }
+.fields > .blank { padding: var(--space-16); }
+.form-tips { display: flex; flex-direction: column; gap: var(--space-8); }
+
+/* 창에서 하나 고르기: 누르면 바로 고른다 */
+.pick-list { display: grid; gap: var(--space-8); }
+.pick-row { display: flex; flex-direction: column; width: 100%; padding: var(--space-12) var(--space-16); border: var(--border-control) solid var(--disabled); border-radius: var(--radius-16); background: var(--surface); text-align: left; }
+.pick-row:active { background: var(--accent-soft); }

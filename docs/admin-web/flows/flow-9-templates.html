@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>수업 종류·템플릿 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 수업 템플릿 목록. PC는 표, 휴대폰은 카드 -->
+<template id="screen-templates">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><h1 class="heading" id="page-title">수업 템플릿</h1>
+    <div class="list-title-actions"><button type="button" class="btn btn--icon" data-act="reload-list" data-key="reload-list" aria-label="수업 템플릿 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+      <a class="btn btn--primary" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy" data-key="create" data-temp><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>템플릿 등록</a></div></header>
+  <div class="panel" data-if="list.block"><div data-use="block" data-with="block: list.block"></div></div>
+  <div class="panel table-panel" data-if="list.rows"><table class="table">
+    <caption class="visually-hidden">수업 템플릿 목록</caption>
+    <thead><tr><th scope="col" data-temp>템플릿</th><th scope="col">종류·강사</th><th scope="col" data-temp>소요 시간</th><th scope="col">정원</th><th scope="col"><span class="visually-hidden">할 일</span></th></tr></thead>
+    <tbody><tr data-each="t : list.rows">
+      <th scope="row" class="cell-name"><span class="cell-title"><span class="row-name" data-text="t.name"></span><span class="chip chip--line" data-if="t.hidden">미노출</span></span><span class="cell-sub" data-text="t.title"></span></th>
+      <td class="cell-type"><span data-text="t.type"></span><span class="cell-sub" data-text="t.coach"></span></td>
+      <td class="cell-length nowrap" data-text="t.length"></td>
+      <td class="cell-cap"><span class="nowrap"><span class="phone-only">정원</span> <span data-text="t.cap"></span></span><span class="cell-sub" data-text="t.wait"></span></td>
+      <td class="cell-acts"><div class="cell-buttons"><a class="btn" data-attr="href: t.open; aria-label: t.openLabel; aria-disabled: list.locked; aria-describedby: list.lockedBy" data-temp>이 템플릿으로 개설</a><a class="btn btn--neutral" data-attr="href: t.edit; aria-label: t.editLabel; aria-disabled: list.locked; aria-describedby: list.lockedBy; data-key: t.editKey">수정</a></div></td>
+    </tr></tbody>
+  </table></div>
+</section>
+</template>
+
+<!-- 템플릿 등록·수정. PC는 두 열, 휴대폰은 한 열이고 삭제는 맨 아래에 떨어뜨린다 -->
+<template id="screen-template">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><h1 class="heading" id="page-title" data-text="page.title" data-temp></h1></header>
+  <div class="panel" data-if="page.block"><div data-use="block" data-with="block: page.block"></div></div>
+  <div data-each="note : page.notes" data-use="notice"></div>
+  <form class="form" novalidate data-if="form" data-submit="tpl-submit">
+    <div data-use="form-errors"></div>
+    <div class="form-columns">
+      <section class="panel"><div class="panel-head"><h2 class="subheading">기본 정보</h2></div>
+        <div class="fields">
+          <div data-use="form-field" data-with="f: form.f.name"></div>
+          <div data-if="page.typeBlock" data-use="block" data-with="block: page.typeBlock"></div>
+          <div data-if="!page.typeBlock" data-use="form-field" data-with="f: form.f.type"></div>
+          <div data-use="form-field" data-with="f: form.f.title"></div>
+          <div data-use="form-field" data-with="f: form.f.text"></div>
+          <div data-use="form-field" data-with="f: form.f.coach"></div>
+        </div></section>
+      <section class="panel"><div class="panel-head"><h2 class="subheading" data-temp>시간과 인원, 노출</h2></div>
+        <div class="fields">
+          <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.hours"></div><div data-use="form-field" data-with="f: form.f.mins"></div></div>
+          <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.cap"></div><div data-use="form-field" data-with="f: form.f.wait"></div></div>
+          <div data-use="form-field" data-with="f: form.f.shown"></div>
+        </div></section>
+    </div>
+    <p class="field-help" data-temp>템플릿을 고치거나 지워도 이미 개설한 수업은 바뀌지 않아요.</p>
+    <div class="danger-zone" data-if="page.canDelete"><p data-attr="id: page.deleteNoteId" data-text="page.deleteNote" data-temp></p><button type="button" class="btn btn--danger" data-act="ask-open" data-attr="data-arg: page.deleteId; data-key: page.deleteKey; aria-disabled: page.deleteBlocked; aria-describedby: page.deleteWhy" data-temp>템플릿 삭제</button></div>
+    <div class="form-bar" data-live="bar">
+      <a class="btn btn--neutral" data-attr="href: page.back" data-key="back">취소</a>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why; aria-busy: page.busy"><span class="spinner" aria-hidden="true" data-if="page.busy"></span><span data-text="page.saveLabel" data-temp></span></button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+    </div>
+  </form>
+</section>
+</template>
+
+<!-- 수업 종류. 위에서 만들고 아래에서 본다 -->
+<template id="screen-types">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><h1 class="heading" id="page-title">수업 종류</h1>
+    <button type="button" class="btn btn--icon" data-act="reload-types" data-key="reload-types" aria-label="수업 종류 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
+  <div data-each="note : page.notes" data-use="notice"></div>
+  <form class="form form--narrow type-form" novalidate data-submit="type-submit">
+    <div data-use="form-errors"></div>
+    <section class="panel type-new"><div class="panel-head"><h2 class="subheading" data-temp>새 종류 만들기</h2></div>
+      <div data-use="form-field" data-with="f: form.f.name"></div>
+      <p class="field-help" id="type-once" data-temp>만든 뒤에는 이름을 바꾸거나 지울 수 없어요.</p>
+    </section>
+    <section class="panel type-list"><div class="panel-head"><h2 class="subheading" data-temp>만든 종류</h2><span class="count" data-if="page.count" data-text="page.count"></span></div>
+      <div data-if="page.block" data-use="block" data-with="block: page.block"></div>
+      <ul class="lines" data-if="page.rows"><li data-each="t : page.rows"><div><p class="row-name" data-text="t.name"></p><p class="row-sub" data-text="t.at" data-temp></p></div></li></ul>
+    </section>
+    <div class="form-bar" data-live="bar">
+      <a class="btn btn--neutral" data-if="page.ret" data-attr="href: page.back" data-key="back" data-temp>수업 개설로</a>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why; aria-busy: page.busy"><span class="spinner" aria-hidden="true" data-if="page.busy"></span><span data-text="page.saveLabel" data-temp></span></button>
+    </div>
+  </form>
+</section>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="js/class-fields.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const FILE = Frame.FILE;
+const filled = v => !!String(v || "").trim();
+const isTypes = ctx => ctx.s.startsWith("types");
+const isEdit = ctx => ctx.s.startsWith("edit") || ctx.s.startsWith("delete");
+const isForm = ctx => isEdit(ctx) || ctx.s.startsWith("new");
+const minutesOf = v => (Number(v.hours) || 0) * 60 + (Number(v.mins) || 0);
+const LENGTH = "소요 시간은 1분부터 24시간까지 정할 수 있어요.";
+const lengthOk = v => (minutesOf(v) >= 1 && minutesOf(v) <= 1440 ? null : LENGTH);
+
+/* 같은 이름이 이미 있으면 알리기만 하고 막지 않는다. 수정하는 템플릿 자신은 뺀다 */
+const sameTemplate = ctx => { const { name } = Form.values(ctx, "tpl"); return filled(name) && Sample.templates.some(t => t.name === name && t.id !== (isEdit(ctx) ? ctx.args.g : null)); };
+const defsOf = (ctx, type) => [
+  { name: "name", label: "템플릿 이름", kind: "text", need: true, max: 100, empty: "템플릿 이름을 입력해 주세요.", help: sameTemplate(ctx) ? "같은 이름의 템플릿이 있어요. 그대로 저장할 수도 있어요." : null },
+  type, ClassFields.title(), ClassFields.body(), ClassFields.coach({ spaces: "강사 이름을 적거나 비워 주세요.", help: "비워도 돼요. 수업을 개설할 때 채울 수 있어요." }),
+  { name: "hours", label: "소요 시간(시간)", kind: "number", unit: "시간", need: true, empty: all => (filled(all.mins) ? lengthOk(all) : "소요 시간을 입력해 주세요."), check: (v, all) => lengthOk(all) },
+  { name: "mins", label: "소요 시간(분)", kind: "number", unit: "분" },
+  ClassFields.cap(), ClassFields.wait(), ClassFields.shown()
+];
+const valuesOf = t => ({ name: t.name, ...ClassFields.from(t), hours: String(Math.floor(t.minutes / 60)), mins: String(t.minutes % 60) });
+const changed = ctx => Form.dirty(ctx, "tpl", ctx.ui.base);
+const sameType = ctx => { const { name } = Form.values(ctx, "kind"); return filled(name) && Sample.classTypes.some(t => t.name === name); };
+const typeDefs = ctx => [{ name: "name", label: "종류 이름", kind: "text", need: true, max: 50, empty: "종류 이름을 입력해 주세요.", help: sameType(ctx) && !["error", "empty", "loading"].includes(ctx.ui.types) ? "같은 이름의 종류가 있어요. 그대로 만들 수도 있어요." : null }];
+
+const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
+const FILLED = { name: "주말 매트 60분", type: "t2", title: "주말 매트 베이직", text: "처음 오신 분도 따라 하기 쉬운 수업이에요.", coach: "박샘플", hours: "1", mins: "0", cap: "6", wait: "", shown: "shown" };
+
+Proto.start({
+  title: "9 수업 종류·템플릿", first: "list", frame: () => ({ kind: "center" }),
+  states: [
+    st("템플릿 목록", "list", "기본", "TT 4.1절, U5·61·68"),
+    st("템플릿 목록", "list-empty", "등록한 템플릿이 없음", "TT 4.1절 빈 결과", {}, { list: "empty" }),
+    st("템플릿 목록", "list-loading", "불러오는 중", "CM 4.1절", {}, { list: "loading" }),
+    st("템플릿 목록", "list-error", "일시 장애", "TT 4.1절 ⑤, CM 4.1절", {}, { list: "error" }),
+    st("템플릿 등록", "new", "빈 입력", "TT 4.2절, U62·66"),
+    st("템플릿 등록", "new-filled", "입력을 마침", "TT 4.2절", {}, { forms: { tpl: FILLED } }),
+    st("템플릿 등록", "new-invalid", "고칠 곳이 있음", "TT 4.2절 ④, U66", {}, { tried: { tpl: true }, forms: { tpl: { name: "주말 매트 60분", type: "t2", title: " ", coach: " ", hours: "25", mins: "0", cap: "0", shown: "shown" } } }),
+    st("템플릿 등록", "new-same", "같은 이름이 있음", "TT 4.2절 같은 이름 안내", {}, { forms: { tpl: { ...FILLED, name: "강사 연습" } } }),
+    st("템플릿 등록", "new-types", "수업 종류를 읽지 못함", "TT 4.2절 수업 종류 칸", {}, { types: "error" }),
+    st("템플릿 등록", "new-error", "일시 장애", "CM 4.2절", {}, { forms: { tpl: FILLED }, save: { id: "add/주말 매트 60분", phase: "error" } }),
+    st("템플릿 등록", "new-unknown", "등록 결과를 확인하지 못함", "TT 4.2절 ⑤, CM 4.3절", {}, { forms: { tpl: FILLED }, save: { id: "add/주말 매트 60분", phase: "unknown" } }),
+    st("템플릿 수정", "edit", "현재값", "TT 4.2절", { g: "g5" }),
+    st("템플릿 수정", "edit-busy", "저장하는 중", "CM 4.2절", { g: "g2" }, { forms: { tpl: { cap: "9" } }, save: { id: "tpl/g2", phase: "busy" } }),
+    st("템플릿 수정", "edit-types", "수업 종류를 읽지 못함", "TT 4.2절 수업 종류 칸", { g: "g2" }, { types: "error" }),
+    st("템플릿 수정", "edit-load-error", "현재값을 읽지 못함", "TT 4.2절 ⑤ TM1 실패", { g: "g2" }, { detail: "error" }),
+    st("템플릿 수정", "edit-gone", "이미 지워진 템플릿", "TT 4.2절 수정일 때", { g: "none" }),
+    st("템플릿 수정", "edit-changed", "저장하는 사이 지워짐", "TT 4.2절 ⑤ STATE_CHANGED", { g: "g2" }, { forms: { tpl: { cap: "9" } }, save: { id: "tpl/g2", phase: "changed" } }),
+    st("템플릿 수정", "edit-unknown", "저장 결과를 확인하지 못함", "TT 4.2절 ⑤, CM 4.3절", { g: "g2" }, { forms: { tpl: { cap: "9" } }, save: { id: "tpl/g2", phase: "unknown" } }),
+    st("템플릿 삭제", "delete", "확인창", "TT 4.2절 삭제 확인창, U68", { g: "g4" }, { ask: { id: "tplDel/g4", phase: "form" } }),
+    st("템플릿 삭제", "delete-changed", "다른 사람이 먼저 지움", "TT 4.2절 ⑤ STATE_CHANGED", { g: "g4" }, { ask: { id: "tplDel/g4", phase: "changed" } }),
+    st("템플릿 삭제", "delete-unknown", "삭제 결과를 확인하지 못함", "TT 4.2절 ⑤, CM 4.3절", { g: "g4" }, { ask: { id: "tplDel/g4", phase: "unknown" } }),
+    st("수업 종류", "types", "기본", "CL 6절, U6·61·62"),
+    st("수업 종류", "types-from", "수업 개설에서 들어옴", "CL 6절 만든 뒤", { ret: "1" }, {}, "만들면 수업 개설로 돌아가 그 종류를 골라 둔다"),
+    st("수업 종류", "types-empty", "만든 종류가 없음", "CL 6절, CM 3.1절", {}, { types: "empty" }),
+    st("수업 종류", "types-error", "목록을 읽지 못함", "CL 6절 Y6를 읽지 못할 때", {}, { types: "error" }, "만들기는 할 수 있다"),
+    st("수업 종류", "types-same", "같은 이름이 있음", "CL 6절 새 종류 만들기", {}, { forms: { kind: { name: "요가" } } }),
+    st("수업 종류", "types-invalid", "고칠 곳이 있음", "CL 6절 ④, U66", {}, { tried: { kind: true }, forms: { kind: { name: "" } } }),
+    st("수업 종류", "types-unknown", "만든 결과를 확인하지 못함", "CL 6절 ⑤, CM 4.3절", {}, { forms: { kind: { name: "기구 필라테스" } }, save: { id: "type/기구 필라테스", phase: "unknown" } }),
+    st("정지 센터·권한", "list-suspended", "정지 센터 템플릿 목록", "CM 7절, U51", { stop: "1" }, {}, "앱 관리자는 평소대로 바꾼다"),
+    st("정지 센터·권한", "types-suspended", "정지 센터 수업 종류", "CM 7절, U51", { stop: "1" }),
+    st("정지 센터·권한", "list-denied", "수업 관리 권한 없음(코치)", "ST 1절, CM 5절", { role: "coach" })
+  ],
+  enter(ctx) {
+    const u = ctx.ui;
+    const t = isEdit(ctx) && Sample.templateOf(ctx.args.g);
+    u.base = t ? valuesOf(t) : {};
+    if (isForm(ctx)) u.forms = { tpl: { ...u.base, ...(u.forms || {}).tpl } };
+    if (u.save && u.save.phase === "unknown") Frame.unsure.add(ctx, u.save.id);
+  },
+  dirty: ctx => (isTypes(ctx) ? Form.dirty(ctx, "kind") : isForm(ctx) && changed(ctx)),
+  view(ctx) {
+    const perms = Frame.permsOf(ctx.role);
+    if (!perms.includes("classManage")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
+    const readOnly = !!ctx.args.stop && ctx.role !== "app";
+    return (isTypes(ctx) ? typesView : isForm(ctx) ? formView : listView)(ctx, ctx.ui, perms, readOnly);
+  },
+  actions: {
+    ...ClassFields.actions("tpl"),
+    "reload-list": ctx => { ctx.set({ list: "loading", toast: null }, "reload-list"); ctx.later(700, () => ctx.set({ list: null }, "reload-list")); },
+    "reload-types": ctx => { ctx.set({ types: "loading", toast: null }, "reload-types"); ctx.later(700, () => ctx.set({ types: null }, "reload-types")); },
+    "reload-detail": ctx => { ctx.set({ detail: "loading" }); ctx.later(700, () => ctx.set({ detail: null })); },
+    check: ctx => { const href = ctx.link(null, { s: "list" }); if (ctx.dirty()) ctx.set({ leaving: { href } }); else ctx.follow(href); },
+    "to-list": ctx => { ctx.record({ t: "tplDel", id: ctx.args.g }); ctx.go("list", keep(ctx)); },
+    "tpl-submit": (ctx, a, form) => {
+      if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return;
+      if (!Form.ready(ctx, "tpl", defsOf(ctx, ClassFields.type(ctx, "tpl").def))) return;
+      Confirm.save(ctx, saveId(ctx), () => {
+        const v = Form.values(ctx, "tpl");
+        const value = { name: v.name, ...ClassFields.to(v), minutes: minutesOf(v) };
+        const edit = isEdit(ctx);
+        ctx.record(edit ? { t: "tplEdit", id: ctx.args.g, v: value } : { t: "tplNew", id: "g" + (Sample.log.length + 100), v: value });
+        ctx.go("list", keep(ctx), { toast: edit ? "템플릿을 저장했어요" : "템플릿을 등록했어요" });
+      });
+    },
+    "ask-close": ctx => { const { phase } = ctx.ui.ask; Frame.actions["ask-close"](ctx); if (phase === "changed") ctx.act("to-list"); },
+    "ask-run": ctx => Confirm.run(ctx, false, () => { ctx.record({ t: "tplDel", id: ctx.args.g }); ctx.go("list", keep(ctx), { toast: "템플릿을 삭제했어요" }); }),
+    "type-submit": (ctx, a, form) => {
+      if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return;
+      if (!Form.ready(ctx, "kind", typeDefs(ctx))) return;
+      Confirm.save(ctx, saveId(ctx), () => {
+        const id = "t" + (Sample.log.length + 100);
+        ctx.record({ t: "type", id, name: Form.values(ctx, "kind").name });
+        if (ctx.args.ret) return ctx.leave(ctx.link(FILE.classNew, { s: "new", type: id, date: ctx.args.date, say: "typed" }));
+        Form.clear(ctx, "kind");
+        ctx.set({ save: null, types: null, toast: Frame.SAY.typed }, "kind-name");
+      });
+    }
+  }
+});
+
+function keep(ctx) { return { stop: ctx.args.stop, center: ctx.args.center, log: ctx.args.log }; }
+function saveId(ctx) { return isTypes(ctx) ? "type/" + (Form.values(ctx, "kind").name || "") : isEdit(ctx) ? "tpl/" + ctx.args.g : "add/" + (Form.values(ctx, "tpl").name || ""); }
+
+function listView(ctx, u, perms, readOnly) {
+  const create = ctx.link(null, { s: "new" });
+  const list = Sample.templates;
+  return { template: "screen-templates", sub: "수업 템플릿", frame: { perms, pane: "full" }, model: { list: {
+    create, locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null,
+    block: u.list === "loading" ? block.loading("수업 템플릿을 불러오고 있어요") : u.list === "error" ? block.error("수업 템플릿을 불러오지 못했어요", "reload-list")
+      : u.list === "empty" || !list.length ? block.empty("등록한 템플릿이 없어요", "자주 여는 수업을 등록해 두면 개설할 때 불러올 수 있어요.", { icon: "document", ...(readOnly ? {} : { href: create, actLabel: "템플릿 등록" }) }) : null,
+    rows: u.list || !list.length ? null : list.map(t => ({ name: t.name, title: t.title, hidden: t.hidden, type: t.type, coach: t.coach ? `${t.coach} 강사` : "강사 미입력", length: Sample.lengthText(t.minutes), cap: `${t.cap.toLocaleString("ko-KR")}명`, wait: `대기 ${ClassFields.waitText(t.waitCap)}`,
+      open: ctx.link(FILE.classNew, { s: "new", tpl: t.id }), openLabel: `${t.name}, 이 템플릿으로 개설`, edit: ctx.link(null, { s: "edit", g: t.id }), editLabel: `${t.name} 수정`, editKey: "edit-" + t.id }))
+  } } };
+}
+
+function formView(ctx, u, perms, readOnly) {
+  const edit = isEdit(ctx);
+  const t = edit ? Sample.templateOf(ctx.args.g) : null;
+  const back = ctx.link(null, { s: "list" });
+  const frame = { perms, pane: "full", back, backLabel: "템플릿 목록으로" };
+  const page = { title: edit ? "템플릿 수정" : "템플릿 등록", back, notes: [] };
+  const model = { page, form: null };
+  const view = { template: "screen-template", model, dialogs: [], sub: "수업 템플릿", frame };
+  page.block = u.detail === "loading" ? block.loading("템플릿을 불러오고 있어요") : u.detail === "error" ? block.error("템플릿을 읽을 수 없어 수정할 수 없어요", "reload-detail")
+    : edit && !t ? block.empty("이미 지워진 템플릿이에요", null, { icon: "document", href: back, actLabel: "템플릿 목록으로" }) : null;
+  if (page.block) return view;
+
+  const id = saveId(ctx);
+  const verb = edit ? "저장" : "등록";
+  const gone = { title: "이미 지워진 템플릿이에요", text: "다른 사람이 먼저 지웠어요. 목록에서 다시 확인해 주세요." };
+  const save = Confirm.saving(ctx, id, { verb, changed: gone, unknown: edit ? "템플릿 목록에서 바꾼 값이 보이는지 확인해 주세요." : "템플릿 목록에 같은 이름의 템플릿이 늘었는지 확인해 주세요." });
+  const wasGone = u.save && u.save.phase === "changed";
+  const type = ClassFields.type(ctx, "tpl", ctx.link(null, { s: "types" }));
+  const deleteId = "tplDel/" + ctx.args.g;
+  const lostDelete = edit && Frame.unsure.has(ctx, deleteId);
+  const whyText = readOnly || save.busy || save.lost || wasGone ? null : type.block ? (u.types === "loading" ? "수업 종류를 읽고 있어요." : "수업 종류를 골라야 등록할 수 있어요.") : edit && !changed(ctx) ? "바꾼 내용이 없어요." : null;
+  model.form = Form.model(ctx, "tpl", defsOf(ctx, type.def), { busy: save.busy });
+  Object.assign(page, { typeBlock: type.block, key: "ask-" + id, saveLabel: save.label, busy: save.busy || null, whyText,
+    blocked: readOnly || save.busy || save.lost || wasGone || !!whyText || null, why: readOnly ? "suspend-note" : save.lost || wasGone ? "save-note" : whyText ? "bar-why" : null,
+    notes: save.notes.map(n => (save.lost ? { ...n, act: "check", actLabel: "목록에서 확인" } : wasGone ? { ...n, act: "to-list", actLabel: "목록으로" } : n)),
+    canDelete: edit, deleteId, deleteKey: "ask-" + deleteId, deleteBlocked: readOnly || save.busy || lostDelete || wasGone || null, deleteNoteId: "delete-note", deleteNote: lostDelete ? Frame.unsure.text("삭제") + " 템플릿 목록에서 사라졌는지 확인해 주세요." : "삭제하면 되돌릴 수 없어요.", deleteWhy: readOnly ? "suspend-note" : wasGone ? "save-note" : "delete-note" });
+  if (u.ask && edit && !readOnly) {
+    Object.assign(model, Confirm.model(ctx, { title: "템플릿을 삭제할까요?", verb: "삭제", danger: true, facts: [{ name: "템플릿", lines: [t.name] }, { name: "수업 제목", lines: [t.title] }],
+      effects: ["목록에서 사라지고 되돌릴 수 없어요. 다시 쓰려면 새로 등록해야 해요.", "이 템플릿으로 이미 개설한 수업은 그대로 있어요.", "회원에게는 아무 알림도 가지 않아요."], changed: gone, unknown: "템플릿 목록에서 사라졌는지 확인해 주세요." }));
+    view.dialogs.push("confirm-dialog");
+  }
+  return view;
+}
+
+function typesView(ctx, u, perms, readOnly) {
+  const id = saveId(ctx);
+  const save = Confirm.saving(ctx, id, { verb: "만들기", unknown: "" });
+  const state = ["loading", "error", "empty"].includes(u.types) ? u.types : Sample.classTypes.length ? null : "empty";
+  const back = ctx.link(FILE.classNew, { s: "new", date: ctx.args.date });
+  const notes = save.lost ? [{ id: "save-note", tone: "notice--warn", role: "alert", title: "만들어졌는지 확인하지 못했어요. 같은 이름으로 다시 만들지 마세요.", text: "목록을 다시 읽어 같은 이름의 종류가 늘었는지 확인해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.", act: "reload-types", actLabel: "다시 읽기" }]
+    : save.notes;
+  return { template: "screen-types", sub: "수업 종류", frame: { perms, pane: "full", back: ctx.args.ret ? back : null, backLabel: "수업 개설로" }, model: {
+    form: Form.model(ctx, "kind", typeDefs(ctx), { busy: save.busy }),
+    page: { notes, ret: !!ctx.args.ret, back, key: "ask-" + id, saveLabel: save.busy ? "만드는 중" : "만들기", busy: save.busy || null, blocked: readOnly || save.busy || save.lost || null, why: readOnly ? "suspend-note" : save.lost ? "save-note" : "type-once",
+      count: state ? null : Sample.classTypes.length + "개",
+      block: state === "loading" ? block.loading("수업 종류를 불러오고 있어요") : state === "error" ? block.error("수업 종류를 불러오지 못했어요", "reload-types", { text: "새 종류는 지금도 만들 수 있어요." }) : state === "empty" ? block.empty("아직 만든 종류가 없어요", "수업을 개설하려면 종류가 하나 이상 있어야 해요.", { icon: "calendar" }) : null,
+      rows: state ? null : Sample.classTypes.map(t => ({ name: t.name, at: `${t.at}에 만들었어요` })) }
+  } };
+}
+</script>
+</body>
+</html>

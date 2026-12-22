@@ -2,7 +2,7 @@
    권한은 최고 관리자(head)·코치(coach)·앱 관리자(app)로 나누고, 코치는 허용된 업무만 메뉴와 버튼을 본다. */
 "use strict";
 const Frame = (() => {
-  const FILE = { login: "flow-1-login.html", centers: "flow-2-centers.html", members: "flow-3-members.html", classes: "flow-4-classes.html", dashboard: "flow-5-dashboard.html", requests: "flow-6-requests.html", passes: "flow-7-passes.html" };
+  const FILE = { login: "flow-1-login.html", centers: "flow-2-centers.html", members: "flow-3-members.html", classes: "flow-4-classes.html", dashboard: "flow-5-dashboard.html", requests: "flow-6-requests.html", passes: "flow-7-passes.html", classNew: "flow-8-class-new.html", templates: "flow-9-templates.html", notices: "flow-10-notices.html" };
 
   /* 코치에게 고를 수 있는 업무. 시안의 코치는 초기 선택 항목에 회원 조회만 더 가진다 */
   const ALL = ["schedule", "roster", "attendance", "notice", "member", "join", "pass", "passManage", "classManage", "booking", "noticeManage", "history", "center", "staff"];
@@ -12,8 +12,8 @@ const Frame = (() => {
     center: [
       { icon: "dash", name: "대시보드", file: FILE.dashboard },
       { icon: "user", name: "회원", subs: [{ name: "등록 신청", need: "join", badge: true, file: FILE.requests }, { name: "회원 목록", need: "member", file: FILE.members }] },
-      { icon: "calendar", name: "수업", subs: [{ name: "수업 일정", need: "schedule", file: FILE.classes }, { name: "수업 개설", need: "classManage" }, { name: "수업 템플릿", need: "classManage" }, { name: "수업 종류", need: "classManage" }] },
-      { icon: "notice", name: "공지", subs: [{ name: "공지 목록", need: "notice" }, { name: "공지 작성", need: "noticeManage" }] },
+      { icon: "calendar", name: "수업", subs: [{ name: "수업 일정", need: "schedule", file: FILE.classes }, { name: "수업 개설", need: "classManage", file: FILE.classNew }, { name: "수업 템플릿", need: "classManage", file: FILE.templates }, { name: "수업 종류", need: "classManage", file: FILE.templates, s: "types" }] },
+      { icon: "notice", name: "공지", subs: [{ name: "공지 목록", need: "notice", file: FILE.notices }, { name: "공지 작성", need: "noticeManage", file: FILE.notices, s: "write" }] },
       { icon: "settings", name: "센터 설정", subs: [{ name: "예약 규칙 설정", need: "center" }] },
       { icon: "staff", name: "직원 관리", need: "staff" },
       { icon: "history", name: "처리 이력", need: "history" }
@@ -129,7 +129,7 @@ const Frame = (() => {
   Template.define("block", `
 <div class="blank" data-if="block.kind=loading" role="status"><span class="spinner" aria-hidden="true"></span><p class="blank-text" data-text="block.title" data-temp></p></div>
 <div class="blank" data-if="block.kind=empty"><svg class="icon" aria-hidden="true"><use data-attr="href: block.iconRef"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.actLabel"></a><button type="button" class="btn" data-if="block.act" data-attr="data-act: block.act" data-text="block.actLabel"></button></div>
-<div class="blank" data-if="block.kind=error" role="alert"><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><button type="button" class="btn" data-attr="data-act: block.act" data-text="block.actLabel"></button></div>`);
+<div class="blank" data-if="block.kind=error" role="alert"><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><button type="button" class="btn" data-attr="data-act: block.act" data-text="block.actLabel"></button><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.hrefLabel" data-temp></a></div>`);
 
   /* 안내 상자: note = {tone, title, text, act, actLabel, id}. id는 막힌 버튼이 이유로 가리킬 때만 준다 */
   Template.define("notice", `
@@ -148,7 +148,7 @@ const Frame = (() => {
   function menusOf(ctx, kind, perms, currentSub) {
     const ok = x => !x.need || perms.includes(x.need);
     const badge = kind === "center" && perms.includes("join") ? Sample.requests().length : 0;
-    const target = x => x.file ? ctx.link(x.file, { s: "" }) : ctx.link(null, { s: x.later ? "later" : "stub", n: x.name });
+    const target = x => x.file ? ctx.link(x.file, { s: x.s || "" }) : ctx.link(null, { s: x.later ? "later" : "stub", n: x.name });
     return MENU[kind].filter(ok).map(m => {
       const subs = (m.subs || []).filter(ok).map(s => ({ name: s.name, href: target(s), current: s.name === currentSub ? "page" : null, badge: s.badge ? badge : 0, badgeLabel: `처리 대기 ${badge}건` }));
       return { name: m.name, iconRef: icon(m.icon), subs, href: subs.length ? (subs.find(s => m.name !== "회원" ? true : s.name === "회원 목록") || subs[0]).href : target(m), current: subs.some(s => s.current) || m.name === currentSub ? "page" : null, badge: m.name === "회원" ? badge : 0, badgeLabel: `처리 대기 ${badge}건`, hasSubs: !!m.subs };
@@ -200,7 +200,7 @@ const Frame = (() => {
   const block = {
     loading: title => ({ kind: "loading", title }),
     empty: (title, text, more) => ({ kind: "empty", iconRef: icon("search"), title, text, ...more, ...(more && more.icon ? { iconRef: icon(more.icon) } : {}) }),
-    error: (title, act) => ({ kind: "error", title, text: "잠시 뒤 다시 시도해 주세요.", act, actLabel: "다시 시도" })
+    error: (title, act, more) => ({ kind: "error", title, text: "잠시 뒤 다시 시도해 주세요.", act, actLabel: "다시 시도", ...more })
   };
   function reason(ctx, { need, required, busy }) {
     const invalid = !!ctx.ui.reasonError;
@@ -222,6 +222,6 @@ const Frame = (() => {
   /* 모든 화면 위에 뜰 수 있는 창(나가기 확인, 계정). 각 함수는 (ctx, model)을 받아 띄울 템플릿 id를 돌려준다 */
   const overlays = [];
   /* 다른 흐름에서 일을 끝내고 돌아왔을 때의 결과 알림. 주소의 say로 받는다 */
-  const SAY = { issued: "수강권을 등록했어요. 회원에게 알림이 가요.", rejected: "등록 신청을 거절했어요" };
+  const SAY = { issued: "수강권을 등록했어요. 회원에게 알림이 가요.", rejected: "등록 신청을 거절했어요", opened: "수업을 개설했어요", edited: "수업을 수정했어요", typed: "수업 종류를 만들었어요" };
   return { FILE, ALL, COACH, model, permsOf, COMMON, block, reason, unsure, actions, inputs, overlays, SAY };
 })();

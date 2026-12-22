@@ -15,52 +15,13 @@
 <body>
 <div id="app"></div>
 
-<!-- 수업 일정(왼쪽)과 수업 상세·명단(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
+<!-- 수업 일정(왼쪽, js/class-list.js)과 수업 상세·명단(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
 <template id="screen-classes">
-<section class="list-pane" data-scroll="list" aria-labelledby="list-title">
-  <div class="list-head">
-    <div class="list-title">
-      <h1 class="heading" id="list-title">수업 일정</h1>
-      <div class="list-title-actions">
-        <button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="수업 일정 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
-        <a class="btn btn--primary" data-if="list.canOpen" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>수업 개설</a>
-      </div>
-    </div>
-    <div class="date-nav">
-      <button type="button" class="btn btn--icon btn--neutral" data-act="day-prev" data-key="day-prev" data-attr="aria-label: list.prevLabel"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg></button>
-      <label class="btn btn--neutral date-pick"><span class="visually-hidden">날짜 고르기</span><span aria-hidden="true" data-text="list.dateLabel"></span><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg><input class="date-input" type="date" data-key="day" data-change="day" data-attr="value: list.date"></label>
-      <button type="button" class="btn btn--icon btn--neutral" data-act="day-next" data-key="day-next" data-attr="aria-label: list.nextLabel"><svg class="icon" aria-hidden="true"><use href="#icon-right"></use></svg></button>
-      <button type="button" class="btn" data-act="day-today" data-key="day-today">오늘</button>
-    </div>
-    <div class="list-options">
-      <div class="segment" role="group" aria-label="보기 방식"><button type="button" class="segment-item" data-act="span" data-arg="day" data-key="span-day" data-attr="aria-pressed: list.isDay">하루</button><button type="button" class="segment-item" data-act="span" data-arg="week" data-key="span-week" data-attr="aria-pressed: list.isWeek">주</button></div>
-      <label class="check"><input type="checkbox" data-change="hide" data-key="hide" data-attr="checked: list.hide"><span>미노출·폐강 숨기기</span></label>
-    </div>
-    <div class="list-note"><div data-each="note : list.notes" data-use="notice"></div></div>
-  </div>
-  <div class="list-body" data-class="is-refreshing: list.refreshing">
-    <div data-use="block" data-with="block: list.block" data-if="list.block"></div>
-    <ul class="rows" data-if="list.rows"><li class="row class-row" data-each="c : list.rows" data-class="is-current: c.current"><div class="class-line"><div data-use="class-row"></div></div></li></ul>
-    <!-- 주 보기: 날짜별로 묶는다. 휴대폰은 오늘만 펼쳐 둔다 -->
-    <details class="day-group" data-each="d : list.days" data-attr="open: d.open">
-      <summary><span class="day-name" data-text="d.label"></span><span class="chip" data-if="d.today">오늘</span><span class="muted" data-text="d.count"></span><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></summary>
-      <ul class="rows" data-if="d.rows"><li class="row class-row" data-each="c : d.rows" data-class="is-current: c.current"><div class="class-line"><div data-use="class-row"></div></div></li></ul>
-    </details>
-  </div>
-</section>
+<div data-use="class-list"></div>
 <section class="work-pane" data-scroll="work" aria-label="수업 상세">
   <div data-use="block" data-with="block: detail.block" data-if="detail.block"></div>
   <div data-use="class-detail" data-if="cls"></div>
 </section>
-</template>
-
-<!-- 수업 한 줄: 시각, 제목, 상태, 종류·강사, 인원 -->
-<template id="class-row">
-  <p class="class-time"><span class="row-name" data-text="c.start"></span><span class="row-sub" data-text="c.endLabel"></span></p>
-  <div class="class-body">
-    <div class="class-top"><a class="row-link row-name" data-attr="href: c.href; aria-current: c.current" data-text="c.title"></a><span class="chips"><span class="chip" data-each="t : c.tags" data-class="t.tone" data-text="t.name"></span></span></div>
-    <div class="class-bottom"><p class="row-sub"><span class="nowrap" data-text="c.type"></span> · <span class="nowrap" data-text="c.coachLabel"></span></p><p class="class-count" data-if="c.count"><strong data-class="warn-text: c.isFull" data-text="c.count"></strong><span class="muted" data-if="c.wait" data-text="c.wait"></span></p></div>
-  </div>
 </template>
 
 <template id="class-detail">
@@ -90,7 +51,7 @@
     <aside class="class-side" id="class-info" data-if="cls.showSide" data-class="is-open: cls.infoOpen" aria-label="수업 정보">
       <section class="panel" data-if="cls.known">
         <div class="panel-head"><h3 class="subheading">수업 정보</h3></div>
-        <p data-text="cls.text"></p>
+        <p class="prewrap" data-if="cls.text" data-text="cls.text"></p>
         <dl class="side-facts"><div class="no-side-only"><dt>종류·강사</dt><dd data-text="cls.typeCoach"></dd></div><div><dt>예약 오픈</dt><dd data-text="cls.opens"></dd></div><div><dt>예약 마감</dt><dd data-text="cls.bookBy"></dd></div><div><dt>취소 마감</dt><dd data-text="cls.cancelBy"></dd></div><div><dt>시작 전 알림</dt><dd data-text="cls.remind"></dd></div></dl>
         <div class="side-actions side-only" data-if="cls.canManage">
           <a class="btn btn--block" data-if="cls.canEdit" data-attr="href: cls.edit; aria-disabled: cls.locked; aria-describedby: cls.lockedBy">수정</a>
@@ -174,13 +135,13 @@
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
 <script src="js/cancel-dialog.js"></script>
+<script src="js/class-list.js"></script>
 <script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
 const { block } = Frame;
 const MARKS = { present: ["●", "출석", "is-present"], absent: ["✕", "결석", "is-absent"], none: ["○", "확인 전", "is-none"] };
-const PHASE = { live: { name: "진행 중", tone: "chip--solid" }, ended: { name: "끝남", tone: "" } };
 const live = (id, name, ref, ui, more) => ({ id, group: "출석", name, ref, args: { k: "k7" }, ui: { pane: "work", ...ui }, ...more });
 const cancel = (id, name, ref, ui, k = "k7") => ({ id, group: "대리 취소", name, ref, args: { k }, ui: { pane: "work", ...ui, cancel: { id: k + "-m6", phase: "form", ...ui.cancel } } });
 
@@ -241,34 +202,16 @@ Proto.start({
     if (!has("schedule")) return { template: "screen-all", sub: "전체", model: {}, frame: { perms, pane: "full" } };
     const suspended = !!ctx.args.stop;
     const readOnly = suspended && !isApp;
-    const stub = n => ctx.link(null, { s: "stub", n });
-    const closedNow = u.closed || [];
     const removed = u.removed || [];
-    const countOf = c => confirmedCount(ctx, c);
-    const classes = Sample.classes.map(c => closedNow.includes(c.id) ? { ...c, closed: true } : c);
-    const tags = c => [c.closed ? { name: "폐강", tone: "chip--warn" } : PHASE[c.phase], c.hidden && { name: "미노출", tone: "chip--line" }].filter(Boolean);
-
-    /* 일정 */
-    const date = u.date || (Sample.classOf(ctx.args.k) || {}).date || Sample.TODAY;
-    const week = u.span === "week";
-    const monday = Sample.addDays(date, -((new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7));
-    const line = c => ({ ...c, endLabel: "~" + c.end, tags: tags(c), coachLabel: `${c.coach} 강사`, count: c.closed ? null : `${countOf(c)}/${c.cap}명`, isFull: countOf(c) >= c.cap, wait: !c.closed && (c.wait || c.waitCap) ? ` · 대기 ${Sample.rosterOf(c).waiting.length}/${c.waitCap}명` : null, current: c.id === ctx.args.k ? "true" : null, href: ctx.link(null, { s: Sample.viewOf(c), k: c.id }) });
-    const shown = classes.filter(c => !u.hide || (!c.closed && !c.hidden));
-    const inDay = shown.filter(c => c.date === date).map(line);
-    const days = week ? [0, 1, 2, 3, 4, 5, 6].map(n => Sample.addDays(monday, n)).map(d => { const rows = shown.filter(c => c.date === d).map(line); return { label: Sample.dayLabel(d), today: d === Sample.TODAY, count: rows.length ? rows.length + "개" : "수업 없음", rows: rows.length ? rows : null, open: ctx.layout() !== "phone" || d === Sample.TODAY }; }) : [];
+    const { tags } = ClassList;
     const canManage = has("classManage");
-    const listBlock = u.list === "loading" ? block.loading("수업 일정을 불러오고 있어요") : u.list === "error" ? block.error("수업 일정을 불러오지 못했어요", "reload-list")
-      : !week && !inDay.length ? block.empty("이날은 수업이 없어요", null, { icon: "calendar", ...(canManage && !readOnly ? { href: stub("수업 개설"), actLabel: "수업 개설" } : {}) }) : null;
-    const unit = week ? "주" : "날";
 
     /* 상세 */
-    const c = classes.find(x => x.id === ctx.args.k);
+    const c = Sample.classOf(ctx.args.k);
     const detailBlock = u.list ? null : !c ? block.empty("수업을 골라 주세요", "목록에서 고르면 여기에 상세가 보여요.", { icon: "calendar" })
       : u.detail === "loading" ? block.loading("수업 정보를 불러오고 있어요") : u.detail === "error" ? block.error("수업 정보를 불러오지 못했어요", "reload-detail") : null;
     const model = {
-      list: { canOpen: canManage, create: stub("수업 개설"), locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null, date, dateLabel: week ? `${monday.slice(5)} ~ ${Sample.addDays(monday, 6).slice(5)}` : Sample.dayLabel(date), prevLabel: `이전 ${unit}`, nextLabel: `다음 ${unit}`, isDay: !week, isWeek: week, hide: !!u.hide, refreshing: u.refreshing, block: listBlock,
-        notes: u.stale ? [{ tone: "notice--warn", role: "alert", title: "새로 읽지 못했어요", text: "아래 내용은 최신이 아닐 수 있어요.", act: "reload-list", actLabel: "다시 시도" }] : [],
-        rows: listBlock || week ? null : inDay, days: listBlock ? [] : days },
+      list: ClassList.model(ctx, { canManage, readOnly }),
       detail: { block: detailBlock }, cls: null, roster: null
     };
     const dialogs = [];
@@ -277,7 +220,7 @@ Proto.start({
       const people = Sample.rosterOf(c);
       const marks = u.marks || {};
       const rows = people.confirmed.filter(r => !removed.includes(r.id)).map(r => ({ ...r, mark: marks[r.id] || r.mark }));
-      const count = has("roster") ? rows.length : countOf(c);
+      const count = has("roster") ? rows.length : ClassList.countOf(ctx, c);
       const saving = u.saving || [];
       const started = !known || c.phase !== "before";   /* 수업 정보(Y2)가 없으면 막지 않고 서버 응답으로 안내한다 */
       const closeUnsure = Frame.unsure.has(ctx, "close/" + c.id);
@@ -285,10 +228,10 @@ Proto.start({
       const closeReasonId = id => readOnly ? "suspend-note" : closeReason ? id : saving.length ? "saving-note" : null;
       const time = `${c.start}~${c.end}`;
       model.cls = {
-        ...c, known, title: known ? c.title : "수업", date: Sample.dayLabel(c.date), time, when: `${Sample.dayLabel(c.date)} ${time}`, tags: known ? tags(c) : [], tagText: tags(c).map(t => " · " + t.name).join(""), coachLabel: `${c.coach} 강사`, typeCoach: `${c.type}, ${c.coach} 강사`,
+        ...c, known, title: known ? c.title : "수업", date: Sample.dayLabel(c.date), time, when: `${Sample.dayLabel(c.date)} ${time}`, tags: known ? tags(c) : [], tagText: tags(c).map(t => " · " + t.name).join(""), typeCoach: `${c.type}, ${c.coachLabel}`,
         count: c.closed ? null : `${count}/${c.cap}명`, isFull: known && count >= c.cap && !c.closed,
         infoOpen: !!u.info, infoLabel: `수업 정보 ${u.info ? "접기" : "펼치기"}`, infoIcon: u.info ? "#icon-up" : "#icon-down",
-        canManage, showSide: known || canManage, saving: saving.length > 0, moreOpen: u.menu === "more", canEdit: known && !c.closed && c.phase !== "ended", edit: stub("수업 수정"), copy: stub("수업 개설"), locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null,
+        canManage, showSide: known || canManage, saving: saving.length > 0, moreOpen: u.menu === "more", canEdit: known && !c.closed && c.phase !== "ended", edit: ctx.link(Frame.FILE.classNew, { s: "edit", k: c.id }), copy: ctx.link(Frame.FILE.classNew, { s: "new", copy: c.id }), locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null,
         closeBlocked: readOnly || saving.length > 0 || !!closeReason || null, closeReason, closeReasonId: closeReasonId("close-reason"), closeMenuReasonId: closeReasonId("close-reason-menu"),
         notes: known ? [] : [{ tone: "notice--warn", role: "alert", title: "수업 정보를 불러오지 못했어요", text: "명단은 계속 쓸 수 있어요.", act: "reload-detail", actLabel: "다시 시도" }]
       };
@@ -346,14 +289,9 @@ Proto.start({
   },
   actions: {
     ...CancelDialog.actions,
-    "day-prev": ctx => move(ctx, -1), "day-next": ctx => move(ctx, 1),
-    "day-today": ctx => ctx.set({ date: Sample.TODAY, stale: false }),
-    day: (ctx, v) => { if (v) ctx.set({ date: v }); },
-    span: (ctx, v) => ctx.set({ span: v }),
-    hide: (ctx, v, el) => ctx.set({ hide: el.checked }),
+    ...ClassList.actions,
     info: ctx => ctx.set({ info: !ctx.ui.info }),
     expand: (ctx, id) => ctx.set({ open: ctx.ui.open === id ? null : id }),
-    "reload-list": ctx => { ctx.set({ refreshing: true, stale: false, list: ctx.ui.list ? "loading" : null, toast: null }); ctx.later(700, () => ctx.set({ refreshing: false, list: null })); },
     "reload-detail": ctx => { ctx.set({ detail: "loading", toast: null, rosterNote: null, unknown: [], failed: [] }); ctx.later(700, () => ctx.set({ detail: null })); },
     /* 출석: 누르면 바로 저장한다. 앱 관리자가 이미 체크한 값을 바꿀 때만 사유를 먼저 받는다 */
     mark(ctx, arg) {
@@ -379,17 +317,12 @@ Proto.start({
     "close-run": ctx => {
       if (closeNeedsReason(ctx, Sample.classOf(ctx.args.k)) && !(ctx.ui.reason || "").trim()) return ctx.set({ reasonError: true }, "reason");
       ctx.set({ close: "busy", reasonError: false });
-      ctx.later(900, () => ctx.set({ close: null, detail: null, closed: (ctx.ui.closed || []).concat(ctx.args.k), toast: "수업을 폐강했어요" }, "reload-detail"));
+      ctx.later(900, () => { ctx.record({ t: "close", c: ctx.args.k }); ctx.set({ close: null, detail: null, toast: "수업을 폐강했어요" }, "reload-detail"); });
     }
   }
 });
-function confirmedCount(ctx, c) { return (c.closed ? c.count : Sample.rosterOf(c).confirmed.length) - (ctx.ui.removed || []).filter(id => id.startsWith(c.id + "-")).length; }
 /* 앱 관리자도 확정 예약이 있을 때만 폐강 사유를 받는다(U50). 사유 칸 표시와 실행 조건이 함께 쓴다 */
-function closeNeedsReason(ctx, c) { return ctx.role === "app" && confirmedCount(ctx, c) > 0; }
-function move(ctx, n) {
-  const date = ctx.ui.date || (Sample.classOf(ctx.args.k) || {}).date || Sample.TODAY;
-  ctx.set({ date: Sample.addDays(date, n * (ctx.ui.span === "week" ? 7 : 1)), stale: false });
-}
+function closeNeedsReason(ctx, c) { return ctx.role === "app" && ClassList.countOf(ctx, c) > 0; }
 function save(ctx, id, value, focus) {
   const others = list => (list || []).filter(x => x.id !== id);
   ctx.set({ saving: others(ctx.ui.saving).concat({ id, value }), failed: others(ctx.ui.failed), toast: null, rosterNote: null }, focus);

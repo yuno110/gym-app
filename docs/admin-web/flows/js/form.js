@@ -7,17 +7,17 @@ const Form = (() => {
 <div class="field" data-if="f.isBox" data-class="f.size" data-attr="id: f.wrapId">
   <label class="field-label" data-attr="for: f.id"><span data-text="f.label"></span> <span class="field-need" data-text="f.need"></span></label>
   <div class="field-box">
-    <input class="input" data-if="f.isInput" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; type: f.type; inputmode: f.mode; autocomplete: f.auto; value: f.value; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described">
+    <input class="input" data-if="f.isInput" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; type: f.type; max: f.last; inputmode: f.mode; autocomplete: f.auto; value: f.value; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described">
     <textarea class="input input--area" data-if="f.isArea" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; rows: f.rows; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described" data-text="f.value"></textarea>
-    <span class="select" data-if="f.isSelect"><select class="input" data-change="field-select" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described"><option value="" data-text="f.any"></option><option data-each="o : f.options" data-attr="value: o.id; selected: o.on" data-text="o.name"></option></select><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></span>
+    <span class="select" data-if="f.isSelect"><select class="input" data-change="field-select" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described"><option value="" data-text="f.any"></option><option data-each="o : f.options" data-attr="value: o.id; selected: o.on; disabled: o.off" data-text="o.name"></option></select><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></span>
     <span class="field-unit" data-if="f.unit" data-text="f.unit"></span>
-    <label class="check field-none" data-if="f.none"><input type="checkbox" data-change="field-none" data-attr="data-arg: f.arg; data-key: f.noneKey; checked: f.noneOn; disabled: f.busy"><span data-text="f.none"></span></label>
+    <label class="check field-none" data-if="f.none"><input type="checkbox" data-change="field-none" data-attr="data-arg: f.arg; data-key: f.noneKey; checked: f.noneOn; disabled: f.fixed"><span data-text="f.none"></span></label>
   </div>
   <div data-use="form-field-foot"></div>
 </div>
 <fieldset class="field" data-if="f.isChoice" data-attr="id: f.wrapId; aria-describedby: f.described">
   <legend class="field-label"><span data-text="f.label"></span> <span class="field-need" data-text="f.need"></span></legend>
-  <div class="choices"><label class="choice" data-each="o : f.options" data-class="is-on: o.on"><input type="radio" data-change="field-pick" data-attr="name: f.id; data-arg: o.arg; data-key: o.key; checked: o.on; disabled: f.busy"><span class="choice-text"><span class="choice-name" data-text="o.name"></span><span class="row-sub" data-if="o.text" data-text="o.text" data-temp></span></span></label></div>
+  <div class="choices"><label class="choice" data-each="o : f.options" data-class="is-on: o.on; is-off: o.off"><input type="radio" data-change="field-pick" data-attr="name: f.id; data-arg: o.arg; data-key: o.key; checked: o.on; disabled: o.off"><span class="choice-text"><span class="choice-name" data-text="o.name"></span><span class="row-sub" data-if="o.text" data-text="o.text" data-temp></span></span></label></div>
   <div data-use="form-field-foot"></div>
 </fieldset>
 <fieldset class="field picker" data-if="f.isChecks" data-attr="id: f.wrapId; aria-describedby: f.described">
@@ -46,7 +46,7 @@ const Form = (() => {
   <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="leave-stay" data-temp>계속 입력하기</button><button type="button" class="btn btn--danger-fill" data-act="leave-go" data-temp>나가기</button></div>
 </dialog>`);
 
-  const BOX = ["text", "number", "date", "time", "password", "area", "select"];
+  const BOX = ["text", "number", "date", "time", "datetime-local", "password", "area", "select"];
   const INT_MAX = 2147483647;
   const size = v => [...String(v)].length;   /* 서버와 같게 코드 포인트로 센다 */
   const values = (ctx, id) => (ctx.ui.forms || {})[id] || {};
@@ -55,13 +55,15 @@ const Form = (() => {
 
   /* 이름 뒤의 은·는. 받침이 있으면 은 */
   const topic = word => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? "은" : "는");
-  /* 필드 하나를 검사해 고칠 말을 돌려준다. d.check(값, 전체 값)로 화면마다 다른 규칙을 더한다 */
+  /* 필드 하나를 검사해 고칠 말을 돌려준다. d.check(값, 전체 값)로 화면마다 다른 규칙을 더한다. 잠근 칸(d.lock)은 검사하지 않는다 */
   function problem(d, all) {
     const v = all[d.name];
+    if (d.lock) return null;
     if ((d.off && d.off(all)) || (d.none && all[d.name + ":none"])) return null;
-    if (blank(v)) return d.need ? d.empty : null;
+    if (blank(v)) return d.need ? (typeof d.empty === "function" ? d.empty(all) : d.empty) : (v && d.spaces) || null;   /* spaces: 비워도 되지만 공백만은 안 되는 칸 */
     if (d.max && size(v) > d.max) return `${topic(d.label)} ${d.max.toLocaleString("ko-KR")}자까지 적을 수 있어요.`;
-    if (d.kind === "number" && (!/^\d+$/.test(v.trim()) || Number(v) > INT_MAX)) return `${topic(d.label)} 0 이상의 숫자로 입력해 주세요.`;
+    if (d.kind === "number" && (!/^\d+$/.test(v.trim()) || Number(v) < (d.min || 0))) return `${topic(d.label)} ${d.min || 0} 이상의 숫자로 입력해 주세요.`;
+    if (d.kind === "number" && Number(v) > INT_MAX) return `${topic(d.label)} ${INT_MAX.toLocaleString("ko-KR")} 이하의 숫자로 입력해 주세요.`;
     return (d.check && d.check(v, all)) || null;
   }
   const problems = (defs, all) => defs.map(d => ({ d, text: problem(d, all) })).filter(x => x.text);
@@ -81,14 +83,17 @@ const Form = (() => {
       const error = text || (opt.server || {})[d.name] || null;
       const key = `${id}-${d.name}`;
       if (tried && text) list.push({ wrapId: "f-" + key, text });
-      const options = (d.options || []).map(o => ({ ...o, on: d.kind === "checks" ? (v || []).includes(o.id) : v === o.id, arg: `${id}/${d.name}/${o.id}`, key: `${key}-${o.id}` }));
+      const fixed = opt.busy || d.lock || null;   /* 처리 중이거나 고칠 수 없는 칸 */
+      const options = (d.options || []).map(o => ({ ...o, off: fixed || o.off || null, on: d.kind === "checks" ? (v || []).includes(o.id) : v === o.id, arg: `${id}/${d.name}/${o.id}`, key: `${key}-${o.id}` }));
       f[d.name] = {
         id: key, wrapId: "f-" + key, footId: "foot-" + key, listId: "list-" + key, arg: `${id}/${d.name}`, label: d.label, need: d.need ? "(필수)" : d.need === false ? "(선택)" : "",
         isBox: BOX.includes(d.kind), isInput: BOX.includes(d.kind) && !["area", "select"].includes(d.kind), isArea: d.kind === "area", isSelect: d.kind === "select", isChoice: d.kind === "choice", isChecks: d.kind === "checks",
         type: d.kind === "number" ? "text" : d.kind, mode: d.kind === "number" ? "numeric" : null, auto: d.auto || "off", rows: d.rows || 4, unit: d.unit, size: d.kind === "number" || d.kind === "time" ? "field--short" : "",
-        value: noneOn || off ? "" : v || "", busy: opt.busy || null, disabled: opt.busy || noneOn || off || null, options, none: d.none, noneOn, noneKey: key + "-none",
+        /* 최댓값이 있어야 연도를 네 자리에서 끊고 월로 넘어간다 */
+        last: d.kind === "date" ? "9999-12-31" : d.kind === "datetime-local" ? "9999-12-31T23:59" : null,
+        value: noneOn || off ? "" : v || "", busy: opt.busy || null, fixed, disabled: fixed || noneOn || off || null, options, none: d.none, noneOn, noneKey: key + "-none",
         open: ctx.ui.openField === `${id}/${d.name}`, openKey: key + "-open", summary: options.filter(o => o.on).map(o => o.name).join(", ") || "골라 주세요",
-        error, errorId: "error-" + key, invalid: error ? "true" : null, any: d.any || "골라 주세요", help: d.help, helpId: "help-" + key, described: [error && "error-" + key, d.help && "help-" + key].filter(Boolean).join(" ") || null,
+        error, errorId: "error-" + key, invalid: error ? "true" : null, any: d.any || "골라 주세요", help: d.help, helpId: "help-" + key, described: [error && "error-" + key, d.help && "help-" + key, d.lock && d.why].filter(Boolean).join(" ") || null,
         count: d.max ? `${size(v || "").toLocaleString("ko-KR")} / ${d.max.toLocaleString("ko-KR")}자` : null, over
       };
     });
@@ -104,11 +109,18 @@ const Form = (() => {
   /* 저장하지 않은 입력이 있는지. 화면이 처음부터 채워 둔 값(base)과 같으면 입력한 것이 아니다 */
   const dirty = (ctx, id, base = {}) => Object.entries(values(ctx, id)).some(([k, v]) => String(v || "") !== String(base[k] || ""));
 
+  /* 한 칸을 고치면 다른 칸도 따라 바뀌는 화면(시작을 고르면 종료를 채움)이 쓴다. fn(ctx, 고친 칸 이름) */
+  const watchers = {};
+  const watch = (id, fn) => { watchers[id] = fn; };
+  /* 화면이 대신 값을 넣고 따라 바뀔 칸까지 맞춘다 */
+  const fill = (ctx, id, patch) => Object.entries(patch).forEach(([k, v]) => { put(ctx, id, k, v); changed(ctx, id, k); });
+  const changed = (ctx, id, name) => { if (watchers[id]) watchers[id](ctx, name); };
+
   Object.assign(Frame.inputs, {
-    field: (ctx, value, el, e) => { const [id, name] = el.dataset.arg.split("/"); put(ctx, id, name, value); if (!e.isComposing) ctx.live(); }
+    field: (ctx, value, el, e) => { const [id, name] = el.dataset.arg.split("/"); put(ctx, id, name, value); changed(ctx, id, name); if (!e.isComposing) ctx.live(); }
   });
   Object.assign(Frame.actions, {
-    "field-select": (ctx, value, el) => { const [id, name] = el.dataset.arg.split("/"); put(ctx, id, name, value); ctx.set({}); },
+    "field-select": (ctx, value, el) => { const [id, name] = el.dataset.arg.split("/"); put(ctx, id, name, value); changed(ctx, id, name); ctx.set({}); },
     "field-pick": (ctx, value, el) => {
       const [id, name, option] = el.dataset.arg.split("/");
       const now = values(ctx, id)[name];
@@ -129,5 +141,5 @@ const Form = (() => {
   /* 버튼으로 입력을 접을 때도 같은 확인을 거친다 */
   const leave = (ctx, act, arg) => (ctx.dirty() ? ctx.set({ leaving: { act, arg }, menu: null }) : ctx.act(act, arg));
   Frame.overlays.push(ctx => (ctx.ui.leaving ? "leave-dialog" : null));
-  return { model, ready, values, put, clear, dirty, leave };
+  return { model, ready, values, put, clear, dirty, leave, watch, fill };
 })();

@@ -20,16 +20,31 @@ const Confirm = (() => {
 </dialog>`);
 
   const warn = (title, text) => ({ tone: "notice--warn", role: "alert", title, text });
+  function notesOf(phase, spec) {
+    const rejects = { changed: spec.changed, ...spec.rejects };
+    return phase === "error" ? [warn("잠시 문제가 생겼어요", `${spec.verb}하지 않았어요. 잠시 뒤 다시 시도해 주세요.`)]
+      : phase === "unknown" ? [warn(`${spec.verb}됐는지 확인하지 못했어요`, `다시 ${spec.verb}하지 마세요. ${spec.unknown} 계속 확인되지 않으면 운영자에게 문의해 주세요.`)]
+      : rejects[phase] ? [warn(rejects[phase].title, rejects[phase].text)] : [];
+  }
+  /* 확인창 없이 바로 저장하는 화면. ui.save = {id: "동작/대상", phase: busy|error|changed|unknown}. 실패는 화면 위쪽 안내로 보인다 */
+  function save(ctx, id, done) {
+    ctx.set({ save: { id, phase: "busy" }, toast: null }, "ask-" + id);
+    ctx.later(900, done);
+  }
+  /* 저장 버튼에 붙일 값과 안내. 결과를 모르는 대상은 다른 화면에 다녀와도 막아 둔다 */
+  function saving(ctx, id, spec) {
+    const phase = ctx.ui.save && ctx.ui.save.id === id ? ctx.ui.save.phase : null;
+    const lost = phase === "unknown" || Frame.unsure.has(ctx, id);
+    const busy = phase === "busy";
+    return { busy, lost, label: busy ? `${spec.verb}하는 중` : spec.run || spec.verb, notes: notesOf(lost ? "unknown" : phase, spec).map(n => ({ ...n, id: "save-note" })) };
+  }
   /* spec = {title, verb: "승인", run: 실행 버튼 이름, danger, facts: [{name, lines}], effectsTitle, effects, needReason,
              changed: {title, text}, unknown: 다시 하지 말라는 말 뒤에 붙일 확인 방법, rejects: {단계 이름: {title, text}}} */
   function model(ctx, spec) {
     const { phase } = ctx.ui.ask;
     const busy = phase === "busy";
     const form = ["form", "busy", "error"].includes(phase);
-    const rejects = { changed: spec.changed, ...spec.rejects };
-    const notes = phase === "error" ? [warn("잠시 문제가 생겼어요", `${spec.verb}하지 않았어요. 잠시 뒤 다시 시도해 주세요.`)]
-      : phase === "unknown" ? [warn(`${spec.verb}됐는지 확인하지 못했어요`, `다시 ${spec.verb}하지 마세요. ${spec.unknown} 계속 확인되지 않으면 운영자에게 문의해 주세요.`)]
-      : rejects[phase] ? [warn(rejects[phase].title, rejects[phase].text)] : [];
+    const notes = notesOf(phase, spec);
     return {
       ask: { title: spec.title, notes, facts: spec.facts, form, busy, busyAria: busy || null, closeAct: busy ? "none" : "ask-close", effectsTitle: spec.effectsTitle || `${spec.verb}하면`, effects: form ? spec.effects : null, needReason: form && spec.needReason,
         runLabel: busy ? `${spec.verb}하는 중` : spec.run || spec.verb, runClass: spec.danger ? "btn--danger-fill" : "btn--primary" },
@@ -47,5 +62,5 @@ const Confirm = (() => {
     /* 결과를 모르는 채 닫으면 그 대상의 같은 동작만 막아 둔다 */
     "ask-close": ctx => { const { id, phase } = ctx.ui.ask; ctx.set({ ask: null, reasonError: false, ...(phase === "unknown" ? { unsure: Frame.unsure.add(ctx, id) } : {}) }, "ask-" + id); }
   });
-  return { model, run, warn };
+  return { model, run, save, saving, warn };
 })();

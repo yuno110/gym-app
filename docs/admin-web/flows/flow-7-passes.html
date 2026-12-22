@@ -133,7 +133,7 @@ const ISSUE = [
   { name: "cancelLimit", label: "취소 가능 횟수", kind: "number", unit: "회", need: true, none: "제한 없음", empty: "횟수를 입력하거나 제한 없음을 골라 주세요." },
   { name: "holdDays", label: "홀딩 가능 일수", kind: "number", unit: "일", need: true, empty: "홀딩 가능 일수를 입력해 주세요." },
   { name: "holdCount", label: "홀딩 가능 횟수", kind: "number", unit: "회", need: true, empty: "홀딩 가능 횟수를 입력해 주세요." },
-  { name: "types", label: "예약할 수 있는 수업 종류", kind: "checks", need: true, empty: "수업 종류를 하나 이상 골라 주세요.", options: Sample.classTypes }
+  { name: "types", label: "예약할 수 있는 수업 종류", kind: "checks", need: true, empty: "수업 종류를 하나 이상 골라 주세요.", get options() { return Sample.classTypes; } }
 ];
 const holdDefs = p => {
   const first = p.from > Sample.TODAY ? p.from : Sample.TODAY;

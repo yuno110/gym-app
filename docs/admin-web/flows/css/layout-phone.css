@@ -118,3 +118,29 @@
 .pass-row-count { font-size: var(--label-14); }
 .action-bar { position: sticky; bottom: 84px; z-index: 5; display: flex; }
 .action-bar .btn { flex: 1 1 0; min-height: var(--field-height); }
+
+/* 표를 카드로: 이름·제목·소요 시간을 크게, 종류와 정원을 작게, 버튼은 아래에 */
+.table, .table tbody { display: grid; gap: var(--space-8); }
+.table-panel { padding: 0; background: transparent; border-radius: 0; }
+.table thead { display: none; }
+.table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4) var(--space-12); padding: var(--space-16); border-radius: var(--radius-16); background: var(--surface); }
+.table td, .table tbody th { padding: 0; }
+.cell-name .cell-sub { font-size: var(--body-15); line-height: var(--body-15-lh); color: var(--text); }
+.cell-length { font-weight: 700; }
+/* 안내의 버튼은 글 아래로 내려 글이 좁아지지 않게 한다 */
+.notice:has(> .btn) { flex-wrap: wrap; }
+.notice:has(> .btn) > .notice-body { flex-basis: 80%; }
+.notice > .btn { margin-left: auto; }
+.cell-name { grid-area: 1 / 1; }
+.cell-length { grid-area: 1 / 2; text-align: right; white-space: nowrap; }
+.cell-type { grid-area: 2 / 1; }
+.cell-cap { grid-area: 2 / 2; }
+.cell-type, .cell-cap { font-size: var(--small-13); line-height: var(--small-13-lh); color: var(--muted); }
+.cell-cap { text-align: right; }
+.cell-acts { grid-column: 1 / -1; margin-top: var(--space-8); }
+.cell-buttons .btn:first-child { flex: 1 1 0; }
+.list-pane:has(> .action-bar) { display: flex; flex-direction: column; gap: var(--space-12); }
+.list-pane > .action-bar { margin-top: auto; }
+.preview .btn--edge { min-width: var(--touch-min); }
+.preview-body { display: none; }
+.preview-body.is-open { display: flex; }

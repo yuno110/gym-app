@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>공지 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 공지 목록(왼쪽)과 공지 상세(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
+<template id="screen-notices">
+<section class="list-pane" data-scroll="list" aria-labelledby="list-title">
+  <div class="list-head">
+    <div class="list-title">
+      <div class="list-title-text"><h1 class="heading" id="list-title">공지 목록</h1><span class="count" data-if="list.count" data-text="list.count"></span></div>
+      <div class="list-title-actions"><button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="공지 목록 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+        <a class="btn btn--primary wide-only" data-if="list.canWrite" data-attr="href: list.write; aria-disabled: list.locked; aria-describedby: list.lockedBy"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>공지 작성</a></div>
+    </div>
+    <div class="filters"><label class="search"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span class="visually-hidden">제목으로 찾기</span><input class="search-input" type="search" placeholder="제목" data-key="q" data-input="q" data-attr="value: list.q"></label></div>
+  </div>
+  <div class="list-body">
+    <div data-if="list.block" data-use="block" data-with="block: list.block"></div>
+    <ul class="rows" data-if="list.rows"><li class="row notice-row" data-each="n : list.rows" data-class="is-current: n.current">
+      <a class="row-link" data-attr="href: n.href; aria-current: n.current"><span class="row-name" data-text="n.title"></span><span class="row-sub"><span class="wide-only nowrap" data-text="n.at"></span><span class="phone-only nowrap" data-text="n.day"></span></span></a>
+      <span class="chip chip--accent" data-if="n.pinned">고정</span></li></ul>
+  </div>
+  <div class="action-bar phone-only" data-if="list.canWrite"><a class="btn btn--primary" data-attr="href: list.write; aria-disabled: list.locked; aria-describedby: list.lockedBy"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>공지 작성</a></div>
+</section>
+<section class="work-pane" data-scroll="work" aria-label="공지 상세">
+  <div data-if="detail.block" data-use="block" data-with="block: detail.block"></div>
+  <article class="notice-article" data-if="notice">
+    <header class="detail-head"><div class="detail-title"><div class="detail-title-line"><h2 class="title" data-text="notice.title"></h2><span class="chip chip--accent" data-if="notice.pinned">고정</span></div><p class="muted"><span class="nowrap" data-text="notice.at"></span> 게시</p></div></header>
+    <div class="panel"><p class="prewrap" data-text="notice.body"></p></div>
+    <p class="field-help" data-temp>게시한 공지는 고치거나 지울 수 없어요.</p>
+  </article>
+</section>
+</template>
+
+<!-- 공지 작성. PC는 왼쪽 입력·오른쪽 미리 보기, 휴대폰은 한 열이고 미리 보기를 눌러서 편다 -->
+<template id="screen-notice-new">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><h1 class="heading" id="page-title">공지 작성</h1></header>
+  <div class="notice notice--surface"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-temp>게시한 뒤에는 고치거나 지울 수 없어요</p><p data-temp>제목, 본문, 고정 여부를 확인하고 게시해 주세요.</p></div></div>
+  <div class="live-notes" data-live="notes"><div data-each="note : page.notes" data-use="notice"></div></div>
+  <form class="form" novalidate data-submit="post-submit">
+    <div data-use="form-errors"></div>
+    <div class="form-columns">
+      <section class="panel" aria-label="공지 내용"><div class="fields">
+          <div data-use="form-field" data-with="f: form.f.title"></div>
+          <div data-use="form-field" data-with="f: form.f.body"></div>
+          <div data-use="form-field" data-with="f: form.f.pin"></div>
+        </div></section>
+      <section class="panel preview" aria-labelledby="preview-title">
+        <div class="panel-head"><h2 class="subheading" id="preview-title" data-temp>미리 보기</h2><button type="button" class="btn btn--text btn--edge phone-only" data-act="preview" data-key="preview" aria-controls="preview" data-attr="aria-expanded: page.open; aria-label: page.openLabel" data-text="page.openText"></button></div>
+        <div class="preview-body" id="preview" data-class="is-open: page.open">
+          <p class="field-help" data-temp>회원 앱의 실제 모습과 조금 다를 수 있어요.</p>
+          <h3 class="field-label" data-temp>회원 앱 목록</h3>
+          <div class="preview-card" data-live="preview-row"><p class="row-name" data-class="muted: preview.noTitle" data-text="preview.title"></p><p class="preview-meta"><span class="chip chip--accent" data-if="preview.pinned">고정</span><span class="row-sub" data-text="preview.day"></span></p></div>
+          <h3 class="field-label" data-temp>회원 앱 상세</h3>
+          <div class="preview-card" data-live="preview-detail"><p class="subheading" data-class="muted: preview.noTitle" data-text="preview.title"></p><p class="preview-meta"><span class="chip chip--accent" data-if="preview.pinned">고정</span><span class="row-sub" data-text="preview.day"></span></p><p class="prewrap preview-text" data-class="muted: preview.noBody" data-text="preview.body"></p></div>
+        </div></section>
+    </div>
+    <div class="form-bar">
+      <a class="btn btn--neutral" data-attr="href: page.back" data-key="back">취소</a>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-temp>게시</button>
+    </div>
+  </form>
+</section>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const isWrite = ctx => ctx.s.startsWith("write");
+const POST = "notice/new";
+const BASE = { pin: "no" };
+const DEFS = [
+  { name: "title", label: "제목", kind: "text", need: true, max: 100, empty: "제목을 입력해 주세요." },
+  { name: "body", label: "본문", kind: "area", need: true, max: 5000, rows: 10, empty: "본문을 입력해 주세요." },
+  { name: "pin", label: "고정 여부", kind: "choice", need: true, help: "고정하면 회원 앱 공지 목록 맨 위에 계속 보여요. 나중에 고정을 풀 수 없어요.", options: [{ id: "no", name: "고정 안 함" }, { id: "yes", name: "고정" }] }
+];
+const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
+const FILLED = { title: "1월 넷째 주 수업 시간 안내", body: "1월 25일 (월)부터 저녁 수업이 10분 늦게 시작해요.\n\n- 저녁 리포머 밸런스: 19:10\n- 리커버리 요가: 21:10\n\n예약하신 수업의 시각을 확인해 주세요.", pin: "no" };
+
+Proto.start({
+  title: "10 공지", first: "list", frame: () => ({ kind: "center" }),
+  states: [
+    st("목록", "list", "기본", "AN 2절, U61", {}, {}, "PC는 오른쪽에서 공지를 고르라고 안내한다"),
+    st("목록", "list-search", "제목으로 거른 결과가 없음", "AN 2절 거르기", {}, { q: "주차" }),
+    st("목록", "list-empty", "게시한 공지가 없음", "AN 2절 빈 목록", {}, { list: "empty" }),
+    st("목록", "list-loading", "불러오는 중", "CM 4.1절", {}, { list: "loading" }),
+    st("목록", "list-error", "일시 장애", "AN 2절 ⑤, CM 4.1절", {}, { list: "error" }),
+    st("상세", "detail", "고정한 공지", "AN 4절", { n: "n1" }),
+    st("상세", "detail-long", "제목이 긴 공지", "AN 4절, 5.3절", { n: "n4" }),
+    st("상세", "detail-loading", "불러오는 중", "CM 4.1절", { n: "n1" }, { detail: "loading" }),
+    st("상세", "detail-error", "일시 장애", "CM 4.1절", { n: "n1" }, { detail: "error" }),
+    st("상세", "detail-missing", "볼 수 없는 공지", "AN 4절 ⑤", { n: "none" }),
+    st("작성", "write", "빈 입력", "AN 3절, U62·66"),
+    st("작성", "write-filled", "입력을 마침", "AN 3절 미리 보기", {}, { forms: { post: FILLED }, preview: true }),
+    st("작성", "write-invalid", "고칠 곳이 있음", "AN 3절 ④, U66", {}, { tried: { post: true }, forms: { post: { title: "가".repeat(101), body: " " } } }),
+    st("작성", "write-ask", "게시 확인창", "AN 3절 게시 확인창", {}, { forms: { post: { ...FILLED, pin: "yes" } }, ask: { id: POST, phase: "form" } }),
+    st("작성", "write-error", "일시 장애", "CM 4.2절", {}, { forms: { post: FILLED }, ask: { id: POST, phase: "error" } }),
+    st("작성", "write-unknown", "게시 결과를 확인하지 못함", "AN 3절 ⑤, CM 4.3절", {}, { forms: { post: FILLED }, ask: { id: POST, phase: "unknown" } }),
+    st("작성", "write-leave", "입력하다가 나가기", "CM 3.3절", {}, { forms: { post: { title: "1월 넷째 주" } }, leaving: { href: "flow-10-notices.html?s=list&panel=0" } }),
+    st("정지 센터·권한", "list-suspended", "정지 센터 목록", "CM 7절, U51", { stop: "1", n: "n2" }, {}, "앱 관리자는 평소대로 게시한다"),
+    st("정지 센터·권한", "list-coach", "공지 관리 권한 없는 코치", "ST 1절", { role: "coach" }, {}, "공지 작성 버튼과 메뉴가 없다"),
+    st("정지 센터·권한", "write-suspended", "정지 센터 작성", "CM 7절, U51", { stop: "1" }, { forms: { post: FILLED } }),
+    st("정지 센터·권한", "write-denied", "작성 화면을 직접 엶(코치)", "ST 1절, CM 5절", { role: "coach" })
+  ],
+  enter(ctx) { if (isWrite(ctx)) ctx.ui.forms = { post: { ...BASE, ...(ctx.ui.forms || {}).post } }; },
+  dirty: ctx => isWrite(ctx) && Form.dirty(ctx, "post", BASE),
+  view(ctx) {
+    const u = ctx.ui;
+    const perms = Frame.permsOf(ctx.role);
+    const has = p => perms.includes(p);
+    if (!has(isWrite(ctx) ? "noticeManage" : "notice")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
+    const readOnly = !!ctx.args.stop && ctx.role !== "app";
+    return isWrite(ctx) ? writeView(ctx, u, perms, readOnly) : listView(ctx, u, perms, has, readOnly);
+  },
+  inputs: { q: (ctx, v, el, e) => { ctx.ui.q = v; if (!e.isComposing) ctx.set({}); } },
+  actions: {
+    "reload-list": ctx => { ctx.set({ list: "loading", toast: null }, "reload-list"); ctx.later(700, () => ctx.set({ list: null }, "reload-list")); },
+    "reload-detail": ctx => { ctx.set({ detail: "loading" }); ctx.later(700, () => ctx.set({ detail: null })); },
+    "q-clear": ctx => ctx.set({ q: "" }, "q"),
+    preview: ctx => ctx.set({ preview: !ctx.ui.preview }),
+    check: ctx => { const href = ctx.link(null, { s: "list" }); if (ctx.dirty()) ctx.set({ leaving: { href } }); else ctx.follow(href); },
+    "post-submit": (ctx, a, form) => { if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return; if (Form.ready(ctx, "post", DEFS)) ctx.act("ask-open", POST); },
+    "ask-run": ctx => Confirm.run(ctx, false, () => {
+      const v = Form.values(ctx, "post");
+      const n = { id: "w" + Sample.log.length, pinned: v.pin === "yes", at: Sample.NOW_TEXT, title: v.title, body: v.body };
+      ctx.record({ t: "notice", n });
+      ctx.go("detail", { n: n.id, stop: ctx.args.stop, center: ctx.args.center, log: ctx.args.log }, { toast: "공지를 게시했어요. 등록된 회원에게 알림이 갔어요." });
+    })
+  }
+});
+
+function listView(ctx, u, perms, has, readOnly) {
+  const q = (u.q || "").trim().toLowerCase();
+  const all = u.list === "empty" ? [] : Sample.notices;
+  const found = all.filter(n => n.title.toLowerCase().includes(q));
+  const n = Sample.noticeOf(ctx.args.n);
+  const write = ctx.link(null, { s: "write" });
+  const canWrite = has("noticeManage");
+  const listBlock = u.list === "loading" ? block.loading("공지를 불러오고 있어요") : u.list === "error" ? block.error("공지를 불러오지 못했어요", "reload-list")
+    : !all.length ? block.empty("게시한 공지가 없어요", null, { icon: "notice", ...(canWrite && !readOnly ? { href: write, actLabel: "공지 작성" } : {}) })
+    : !found.length ? block.empty("제목이 맞는 공지가 없어요", null, { act: "q-clear", actLabel: "검색어 지우기" }) : null;
+  const inDetail = ctx.s.startsWith("detail");
+  const back = ctx.link(null, { s: "list" });
+  const detailBlock = u.detail === "loading" ? block.loading("공지를 불러오고 있어요") : u.detail === "error" ? block.error("공지를 불러오지 못했어요", "reload-detail")
+    : n ? null : inDetail ? block.empty("이 공지를 볼 수 없어요", "공지 목록에서 다시 확인해 주세요.", { icon: "alert", href: back, actLabel: "공지 목록으로" }) : block.empty("공지를 골라 주세요", "목록에서 고르면 여기에 내용이 보여요.", { icon: "notice" });
+  return { template: "screen-notices", sub: "공지 목록", frame: { perms, pane: inDetail ? "work" : "list", back: inDetail ? back : null, backLabel: "공지 목록으로" }, model: {
+    list: { count: listBlock ? null : found.length + "개", q: u.q || "", canWrite, write, locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null, block: listBlock,
+      rows: listBlock ? null : found.map(x => ({ title: x.title, pinned: x.pinned, at: x.at, day: x.at.slice(0, 10), current: x === n ? "true" : null, href: ctx.link(null, { s: "detail", n: x.id }) })) },
+    detail: { block: detailBlock }, notice: detailBlock ? null : n
+  } };
+}
+
+function writeView(ctx, u, perms, readOnly) {
+  const v = Form.values(ctx, "post");
+  const text = s => ((s || "").trim() ? s : null);
+  const lost = Frame.unsure.has(ctx, POST);
+  const back = ctx.link(null, { s: "list" });
+  const pinned = v.pin === "yes";
+  const dialogs = [];
+  const model = { form: Form.model(ctx, "post", DEFS),
+    preview: { title: text(v.title) || "제목이 여기에 보여요", noTitle: !text(v.title), body: text(v.body) || "본문이 여기에 보여요", noBody: !text(v.body), pinned, day: Sample.TODAY },
+    page: { back, key: "ask-" + POST, open: !!u.preview, openText: u.preview ? "접기" : "펼치기", openLabel: `미리 보기 ${u.preview ? "접기" : "펼치기"}`, blocked: readOnly || lost || null, why: readOnly ? "suspend-note" : lost ? "post-lost" : null,
+      notes: lost ? [{ id: "post-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("게시"), text: "공지 목록에 같은 제목의 공지가 생겼는지 확인해 주세요. 다시 게시하면 같은 공지가 둘이 되고 지울 수 없어요.", act: "check", actLabel: "목록에서 확인" }] : [] } };
+  if (u.ask && !readOnly) {
+    const letters = [...(v.body || "")];
+    Object.assign(model, Confirm.model(ctx, { title: "공지를 게시할까요?", verb: "게시",
+      facts: [{ name: "제목", lines: [v.title] }, { name: "고정", lines: [pinned ? "고정" : "고정 안 함"] }, { name: "본문", lines: [letters.slice(0, 60).join("") + (letters.length > 60 ? "…" : "")] }],
+      effects: ["제목, 본문, 고정 여부를 고치거나 공지를 지울 수 없어요.", "등록된 회원 모두에게 공지사항 등록 알림이 가요. 연결이 끊긴 회원에게는 가지 않아요.", pinned ? "회원 앱 공지사항 탭의 맨 위에 바로 보여요." : "회원 앱 공지사항 탭에 바로 보여요."],
+      unknown: "공지 목록에 같은 제목의 공지가 생겼는지 확인해 주세요." }));
+    dialogs.push("confirm-dialog");
+  }
+  return { template: "screen-notice-new", model, dialogs, sub: "공지 작성", frame: { perms, pane: "full", back, backLabel: "공지 목록으로" } };
+}
+</script>
+</body>
+</html>

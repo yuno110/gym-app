@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>수업 만들기 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 수업 개설. PC는 두 열(왼쪽 기본 정보, 오른쪽 일시·인원·노출), 휴대폰은 한 열 -->
+<template id="screen-class-new">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><div><h1 class="heading" id="page-title">수업 개설</h1><p class="row-sub" data-if="page.source" data-text="page.source" data-temp></p></div>
+    <button type="button" class="btn" data-act="pick-open" data-key="pick-open" data-temp>템플릿 불러오기</button></header>
+  <div class="live-notes" data-live="notes"><div data-each="note : page.notes" data-use="notice"></div></div>
+  <form class="form" novalidate data-submit="open-submit">
+    <div data-use="form-errors"></div>
+    <div class="form-columns">
+      <section class="panel"><div class="panel-head"><h2 class="subheading">기본 정보</h2></div>
+        <div class="fields">
+          <div data-if="page.typeBlock" data-use="block" data-with="block: page.typeBlock"></div>
+          <div data-if="!page.typeBlock" data-use="form-field" data-with="f: form.f.type"></div>
+          <div data-use="form-field" data-with="f: form.f.title"></div>
+          <div data-use="form-field" data-with="f: form.f.text"></div>
+          <div data-use="form-field" data-with="f: form.f.coach"></div>
+        </div></section>
+      <div class="form-stack">
+        <section class="panel"><div class="panel-head"><h2 class="subheading" data-temp>일시</h2></div>
+          <div class="fields">
+            <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.date"></div><div data-use="form-field" data-with="f: form.f.start"></div></div>
+            <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.endDate"></div><div data-use="form-field" data-with="f: form.f.end"></div></div>
+            <p class="field-help" data-live="end-note" data-text="page.endNote" data-temp></p>
+          </div></section>
+        <section class="panel"><div class="panel-head"><h2 class="subheading" data-temp>인원과 노출</h2></div>
+          <div class="fields">
+            <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.cap"></div><div data-use="form-field" data-with="f: form.f.wait"></div></div>
+            <div data-use="form-field" data-with="f: form.f.shown"></div>
+          </div></section>
+      </div>
+    </div>
+    <section class="form-tips" aria-labelledby="tips-title"><h2 class="field-label" id="tips-title" data-temp>개설하기 전에</h2><ul class="effects field-help"><li data-each="t : page.tips" data-text="t" data-temp></li></ul></section>
+    <div class="form-bar" data-live="bar">
+      <a class="btn btn--neutral" data-attr="href: page.back" data-key="back">취소</a>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-temp>개설</button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+    </div>
+  </form>
+</section>
+</template>
+
+<!-- 수업 수정. 수업 상세 자리에 열린다. PC는 왼쪽에 일정이 그대로 있다 -->
+<template id="screen-class-edit">
+<div data-use="class-list"></div>
+<section class="work-pane" data-scroll="work" aria-label="수업 수정">
+  <div data-if="page.block" data-use="block" data-with="block: page.block"></div>
+  <header class="page-head" data-if="form"><div><h2 class="title" id="page-title" data-temp>수업 수정</h2><p class="muted"><strong data-text="page.title"></strong> · <span class="nowrap" data-text="page.when"></span></p></div></header>
+  <div data-each="note : page.notes" data-use="notice"></div>
+  <form class="form" novalidate data-if="form" data-submit="edit-submit">
+    <div data-use="form-errors"></div>
+    <section class="panel"><div class="panel-head"><h3 class="subheading">기본 정보</h3></div>
+      <div class="fields">
+          <div data-if="page.typeBlock" data-use="block" data-with="block: page.typeBlock"></div>
+          <div data-if="!page.typeBlock" data-use="form-field" data-with="f: form.f.type"></div>
+          <div data-use="form-field" data-with="f: form.f.title"></div>
+          <div data-use="form-field" data-with="f: form.f.text"></div>
+          <div data-use="form-field" data-with="f: form.f.coach"></div>
+          <div data-use="form-field" data-with="f: form.f.shown"></div>
+      </div></section>
+    <section class="panel"><div class="panel-head"><h3 class="subheading" data-temp>시각</h3></div>
+      <div class="fields">
+          <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.date"></div><div data-use="form-field" data-with="f: form.f.start"></div></div>
+          <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.endDate"></div><div data-use="form-field" data-with="f: form.f.end"></div></div>
+          <p class="field-help" data-live="clock-note" id="clock-note" data-text="page.clockNote" data-temp></p>
+          <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.opens"></div><div data-use="form-field" data-with="f: form.f.bookBy"></div></div>
+          <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.cancelBy"></div><div data-use="form-field" data-with="f: form.f.remind"></div></div>
+      </div></section>
+    <div class="form-bar" data-live="bar">
+      <a class="btn btn--neutral" data-attr="href: page.back" data-key="back">취소</a>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why; aria-busy: page.busy"><span class="spinner" aria-hidden="true" data-if="page.busy"></span><span data-text="page.saveLabel" data-temp></span></button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+    </div>
+  </form>
+</section>
+</template>
+
+<!-- 템플릿 고르기 창. 이미 입력한 값이 있으면 바꿔도 되는지 묻는다 -->
+<template id="pick-dialog">
+<dialog class="dialog dialog--page" data-modal data-attr="data-close: pick.closeAct" aria-labelledby="pick-title">
+  <div class="dialog-head"><h2 class="dialog-title" id="pick-title" data-text="pick.title" data-temp></h2><button type="button" class="btn btn--icon phone-only" data-act="pick-close" aria-label="닫기"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+  <div class="dialog-body" data-scroll="pick">
+    <div data-if="pick.block" data-use="block" data-with="block: pick.block"></div>
+    <ul class="pick-list" data-if="pick.rows"><li data-each="t : pick.rows"><button type="button" class="pick-row" data-act="pick-choose" data-attr="data-arg: t.id; data-key: t.key"><span class="choice-name" data-text="t.name"></span><span class="row-sub"><span data-text="t.title"></span> · <span class="nowrap" data-text="t.length"></span></span></button></li></ul>
+    <p data-if="pick.over" data-temp>지금 입력한 종류, 제목, 설명, 강사, 정원, 대기 정원, 노출 여부가 템플릿의 값으로 바뀌어요. 종료 시각도 다시 계산해요.</p>
+    <p data-if="pick.over" data-temp>날짜와 시작 시각은 그대로 둬요.</p>
+  </div>
+  <div class="dialog-foot" data-if="!pick.over"><button type="button" class="btn btn--neutral wide-only" data-act="pick-close">닫기</button><a class="btn" data-attr="href: pick.manage" data-temp>템플릿 관리</a></div>
+  <div class="dialog-foot" data-if="pick.over"><button type="button" class="btn btn--neutral" data-act="pick-back" data-temp>돌아가기</button><button type="button" class="btn btn--primary" data-act="pick-use" data-key="pick-use" data-temp>불러오기</button></div>
+</dialog>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="js/class-fields.js"></script>
+<script src="js/class-list.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const { isDay } = ClassFields;
+const FILE = Frame.FILE;
+const filled = v => !!String(v || "").trim();
+const isEdit = ctx => ctx.s.startsWith("edit");
+const local = v => v.replace(" ", "T");          /* 저장한 때 → 날짜·시각 칸의 값 */
+const stored = v => (v || "").replace("T", " ");
+const startOf = v => (isDay(v.date) && filled(v.start) ? `${v.date} ${v.start}` : null);
+const endOf = v => (isDay(v.endDate) && filled(v.end) ? `${v.endDate} ${v.end}` : null);
+const CLOCKS = [["opens", "예약 오픈", "opensAt"], ["bookBy", "예약 마감", "bookByAt"], ["cancelBy", "취소 마감", "cancelByAt"], ["remind", "시작 전 알림", "remindAt"]];
+
+/* 개설과 수정이 함께 쓰는 시작·종료 칸 */
+const TIMES = more => [
+  { name: "date", label: "시작 날짜", kind: "date", need: true, empty: "시작 날짜를 골라 주세요.", check: v => (isDay(v) && v < "9999-12-31" ? null : "9999-12-30까지의 날짜로 골라 주세요."), ...more },
+  { name: "start", label: "시작 시각", kind: "time", need: true, empty: "시작 시각을 골라 주세요.", ...more },
+  { name: "endDate", label: "종료 날짜", kind: "date", need: true, empty: "종료 날짜를 골라 주세요.", check: (v, all) => (!isDay(v) ? "9999-12-31까지의 날짜로 골라 주세요." : isDay(all.date) && v < all.date ? "종료 날짜는 시작 날짜와 같거나 뒤여야 해요." : null), ...more },
+  { name: "end", label: "종료 시각", kind: "time", need: true, empty: "종료 시각을 골라 주세요.", check: (v, all) => (all.date === all.endDate && filled(all.start) && v <= all.start ? "종료 시각은 시작 시각보다 뒤여야 해요." : null), ...more }
+];
+const openDefs = type => [type, ClassFields.title(), ClassFields.body(), ClassFields.coach(), ...TIMES(), ClassFields.cap(), ClassFields.wait(), ClassFields.shown()];
+
+/* 수정: 유효한 예약이나 대기가 있으면 종류와 시각, 미노출 전환을 잠근다. 시작을 옮기면 서버가 예약 시각 네 개를 같은 간격으로 옮기고
+   시작과 네 시각을 함께 보낼 수 없으므로 네 칸을 잠근다. 종료는 서버가 옮기지 않아 화면이 같은 길이로 채워 함께 보낸다 */
+const reserved = c => { const r = Sample.rosterOf(c); return r.confirmed.length + r.waiting.length > 0; };
+const moved = ctx => { const v = Form.values(ctx, "edit"), b = ctx.ui.base; return v.date !== b.date || v.start !== b.start; };
+function editDefs(ctx, c, type) {
+  const lock = reserved(c) ? { lock: true, why: "edit-locked" } : {};
+  const clock = lock.lock ? lock : moved(ctx) ? { lock: true, why: "clock-note" } : {};
+  const rule = {
+    opens: (v, all) => (filled(all.bookBy) && v >= all.bookBy ? "예약 오픈은 예약 마감보다 앞서야 해요." : null),
+    bookBy: (v, all) => (startOf(all) && stored(v) > startOf(all) ? "예약 마감은 시작과 같거나 앞서야 해요." : null),
+    cancelBy: (v, all) => (startOf(all) && stored(v) > startOf(all) ? "취소 마감은 시작과 같거나 앞서야 해요." : null),
+    remind: (v, all) => (startOf(all) && stored(v) > Sample.shift(startOf(all), -1) ? "시작 전 알림은 시작 1분 전까지 정할 수 있어요." : null)
+  };
+  const shown = ClassFields.shown();
+  if (lock.lock && !c.hidden) shown.options = shown.options.map(o => (o.id === "hidden" ? { ...o, off: true, text: "예약이나 대기가 있어 바꿀 수 없어요" } : o));
+  return [{ ...type, ...lock }, ClassFields.title(), ClassFields.body(), ClassFields.coach(), shown, ...TIMES(lock),
+    ...CLOCKS.map(([name, label]) => ({ name, label, kind: "datetime-local", need: true, empty: `${label} 시각을 골라 주세요.`, check: rule[name], ...clock }))];
+}
+const changedOf = (ctx, id) => { const v = Form.values(ctx, id); return Object.keys(ctx.ui.base).filter(k => String(v[k] || "") !== String(ctx.ui.base[k] || "")); };
+/* 확인창을 거칠 변경: 시각이 바뀌거나 노출에서 미노출로 바뀔 때 */
+const needsAsk = (ctx, keys) => keys.some(k => ["date", "start", "endDate", "end", ...CLOCKS.map(x => x[0])].includes(k)) || (keys.includes("shown") && Form.values(ctx, "edit").shown === "hidden");
+
+/* 시작을 고르면 종료를 채운다. ui.time = {len: 소요 시간(분), fixed: 종료를 직접 고침, day: 바로 앞의 시작 날짜} */
+Form.watch("open", (ctx, name) => {
+  const v = Form.values(ctx, "open");
+  const t = ctx.ui.time;
+  if ((name === "end" || name === "endDate") && t.len) t.fixed = true;
+  if (name !== "date" && name !== "start") return;
+  if (t.len && !t.fixed) fillEnd(ctx, "open", t.len);
+  else if (name === "date" && isDay(v.date)) Form.put(ctx, "open", "endDate", isDay(v.endDate) && t.day ? Sample.addDays(v.endDate, Sample.gap(t.day + " 00:00", v.date + " 00:00") / 1440) : v.date);
+  if (isDay(v.date)) t.day = v.date;
+});
+Form.watch("edit", (ctx, name) => {
+  const v = Form.values(ctx, "edit");
+  if (name === "end" || name === "endDate") { if (startOf(v) && endOf(v) && endOf(v) > startOf(v)) ctx.ui.time.len = Sample.gap(startOf(v), endOf(v)); return; }
+  if ((name !== "date" && name !== "start") || !startOf(v)) return;
+  fillEnd(ctx, "edit", ctx.ui.time.len);
+  const by = Sample.gap(`${ctx.ui.base.date} ${ctx.ui.base.start}`, startOf(v));
+  CLOCKS.forEach(([k]) => Form.put(ctx, "edit", k, local(Sample.shift(stored(ctx.ui.base[k]), by))));
+});
+function fillEnd(ctx, id, minutes) {
+  const at = startOf(Form.values(ctx, id));
+  const end = at ? Sample.shift(at, minutes) : "";
+  Form.put(ctx, id, "endDate", end.slice(0, 10));
+  Form.put(ctx, id, "end", end.slice(11));
+}
+
+const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
+const TPL = { tpl: "g3" };
+const FILLED = { date: "2027-01-19", start: "19:00", endDate: "2027-01-19", end: "20:00", coach: "최보기" };
+const OPEN_ID = "open/2027-01-19 19:00 리커버리 요가";
+
+Proto.start({
+  title: "8 수업 만들기", first: "new", frame: () => ({ kind: "center" }),
+  states: [
+    st("개설", "new", "빈 입력", "CL 3절, U12·62·66"),
+    st("개설", "new-date", "일정에서 날짜를 고르고 들어옴", "CL 3절 ①, TT 5.1절", { date: "2027-01-15" }),
+    st("개설", "new-template", "템플릿으로 개설", "TT 5.1~5.3절, U5", { tpl: "g3" }, {}, "시작을 고르면 종료가 소요 시간만큼 뒤로 채워진다"),
+    st("개설", "new-copy", "이 수업으로 새로 개설", "CL 3절 복사 개설, U21", { copy: "k9" }, {}, "날짜와 시작 시각만 비운다"),
+    st("개설", "new-filled", "입력을 마침", "CL 3절", TPL, { forms: { open: FILLED } }),
+    st("개설", "new-end", "종료를 직접 고침", "TT 5.3절", TPL, { forms: { open: { ...FILLED, end: "20:30" } }, time: { fixed: true } }),
+    st("개설", "new-invalid", "고칠 곳이 있음", "CL 3절 ④, U66", {}, { tried: { open: true }, forms: { open: { type: "t2", title: "가".repeat(101), date: "2027-01-19", start: "19:00", endDate: "2027-01-19", end: "18:00", cap: "0", wait: "-1" } } }),
+    st("개설", "new-types", "수업 종류를 읽지 못함", "CL 3절 수업 종류 칸", {}, { types: "error" }),
+    st("개설", "new-types-empty", "수업 종류가 없음", "CL 3절 수업 종류 칸", {}, { types: "empty" }),
+    st("개설", "new-types-template", "종류를 읽지 못했지만 템플릿을 불러옴", "TT 5.2절 수업 종류", { tpl: "g2" }, { types: "error" }),
+    st("개설", "new-gone", "지워진 템플릿으로 들어옴", "TT 5.1절", { tpl: "none" }),
+    st("개설", "new-leave", "입력하다가 나가기", "CM 3.3절", TPL, { forms: { open: { date: "2027-01-19" } }, leaving: { href: "flow-9-templates.html?panel=0" } }),
+    st("템플릿 불러오기", "pick", "고르기 창", "TT 5.1절", {}, { pick: { phase: "list" } }),
+    st("템플릿 불러오기", "pick-empty", "등록한 템플릿이 없음", "TT 4.1절 빈 결과", {}, { pick: { phase: "empty" } }),
+    st("템플릿 불러오기", "pick-error", "템플릿을 읽지 못함", "TT 5.1절, CM 4.1절", {}, { pick: { phase: "error" } }),
+    st("템플릿 불러오기", "pick-over", "이미 입력한 값이 있음", "TT 5.1절", TPL, { forms: { open: FILLED }, pick: { phase: "over", id: "g2" } }),
+    st("개설 실행", "ask", "확인창", "CL 3절 버튼 개설", TPL, { forms: { open: FILLED }, ask: { id: OPEN_ID, phase: "form" } }),
+    st("개설 실행", "ask-invalid", "서버가 입력을 거절함", "CL 3절 ⑤ INVALID_INPUT", TPL, { forms: { open: FILLED }, ask: { id: OPEN_ID, phase: "invalid" } }),
+    st("개설 실행", "ask-unknown", "개설 결과를 확인하지 못함", "CL 3절 ⑤, CM 4.3절", TPL, { forms: { open: FILLED }, ask: { id: OPEN_ID, phase: "unknown" } }),
+    st("수정", "edit", "예약이 없는 수업", "CL 5절", { k: "k13" }),
+    st("수정", "edit-locked", "예약이나 대기가 있는 수업", "CL 5절 예약·대기가 있을 때", { k: "k9" }),
+    st("수정", "edit-moved", "시작을 옮김", "CL 5절 시작을 옮길 때", { k: "k13" }, { move: { date: "2027-01-15", start: "11:00" } }, "종료와 예약 시각 네 칸이 같은 간격으로 옮겨진다"),
+    st("수정", "edit-invalid", "고칠 곳이 있음", "CL 5절 ④", { k: "k13" }, { tried: { edit: true }, forms: { edit: { title: "", bookBy: "2027-01-14T10:30", remind: "2027-01-14T10:00" } } }),
+    st("수정", "edit-ask", "시각을 바꿀 때 확인창", "CL 5절 버튼 저장", { k: "k13" }, { move: { date: "2027-01-15", start: "11:00" }, ask: { id: "edit/k13", phase: "form" } }),
+    st("수정", "edit-busy", "확인창 없이 저장하는 중", "CL 5절 버튼 저장, CM 4.2절", { k: "k9" }, { forms: { edit: { coach: "박샘플" } }, save: { id: "edit/k9", phase: "busy" } }),
+    st("수정", "edit-error", "일시 장애", "CM 4.2절", { k: "k9" }, { forms: { edit: { coach: "박샘플" } }, save: { id: "edit/k9", phase: "error" } }),
+    st("수정", "edit-changed", "그사이 예약이 생김", "CL 5절 ⑤ STATE_CHANGED", { k: "k10" }, { forms: { edit: { title: "매트 베이직 플러스" } }, save: { id: "edit/k10", phase: "changed" } }, "종류와 시각은 잠그고 제목·설명·강사 입력은 남긴다"),
+    st("수정", "edit-unknown", "저장 결과를 확인하지 못함", "CL 5절 ⑤, CM 4.3절", { k: "k13" }, { forms: { edit: { coach: "박샘플" } }, save: { id: "edit/k13", phase: "unknown" } }),
+    st("수정", "edit-types", "수업 종류를 읽지 못함", "CL 5절 ②, CL 3절", { k: "k13" }, { types: "error" }),
+    st("수정", "edit-load-error", "현재값을 읽지 못함", "CL 5절 현재값 채우기", { k: "k13" }, { detail: "error" }),
+    st("수정", "edit-ended", "끝난 수업을 직접 엶", "CL 5절 폐강·종료된 수업", { k: "k3" }),
+    st("정지 센터·권한", "new-suspended", "정지 센터 개설", "CM 7절, U51", { stop: "1", tpl: "g3" }, { forms: { open: FILLED } }, "앱 관리자는 평소대로 개설한다"),
+    st("정지 센터·권한", "new-denied", "수업 관리 권한 없음(코치)", "ST 1절, CM 5절", { role: "coach" })
+  ],
+  /* 처음 채울 값: 템플릿, 복사할 수업, 일정에서 고른 날짜, 방금 만든 종류. 수정은 그 수업의 현재값 */
+  enter(ctx) {
+    const u = ctx.ui;
+    const a = ctx.args;
+    if (isEdit(ctx)) {
+      const c = Sample.classOf(a.k);
+      if (!c) return;
+      u.base = { ...ClassFields.from(c), date: c.date, start: c.start, endDate: c.endAt.slice(0, 10), end: c.endAt.slice(11), ...Object.fromEntries(CLOCKS.map(([k, , at]) => [k, local(c[at])])) };
+      u.time = { len: Sample.gap(c.startAt, c.endAt) };
+      u.forms = { edit: { ...u.base, ...(u.forms || {}).edit } };
+      if (u.move) Form.fill(ctx, "edit", u.move);
+      if (u.save && u.save.phase === "unknown") Frame.unsure.add(ctx, u.save.id);
+      return;
+    }
+    const copy = a.copy && Sample.classOf(a.copy);
+    const tpl = a.tpl && Sample.templateOf(a.tpl);
+    const from = copy || tpl;
+    const len = copy ? Sample.gap(copy.startAt, copy.endAt) : tpl ? tpl.minutes : null;
+    u.base = { ...(from ? ClassFields.from(from) : {}), ...(copy ? { wait: String(copy.waitCap) } : {}), ...(a.date ? { date: a.date, ...(len ? {} : { endDate: a.date }) } : {}), ...(a.type ? { type: a.type } : {}) };
+    u.time = { len, day: a.date, ...u.time };
+    u.source = copy ? { copy: copy.title } : tpl ? { tpl: tpl.name } : null;
+    u.gone = !!a.tpl && !tpl;
+    u.forms = { open: { ...u.base, ...(u.forms || {}).open } };
+  },
+  dirty: ctx => !!ctx.ui.base && Form.dirty(ctx, isEdit(ctx) ? "edit" : "open", ctx.ui.base),
+  view(ctx) {
+    const u = ctx.ui;
+    const perms = Frame.permsOf(ctx.role);
+    if (!perms.includes("classManage")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
+    const readOnly = !!ctx.args.stop && ctx.role !== "app";
+    return isEdit(ctx) ? editView(ctx, u, perms, readOnly) : newView(ctx, u, perms, readOnly);
+  },
+  actions: {
+    ...ClassList.actions,
+    ...ClassFields.actions("open"),
+    "types-retry": ctx => ClassFields.actions(isEdit(ctx) ? "edit" : "open")["types-retry"](ctx),
+    check: (ctx, href) => (ctx.dirty() ? ctx.set({ leaving: { href: checkHref(ctx) } }) : ctx.follow(checkHref(ctx))),
+    "reload-detail": ctx => { ctx.set({ detail: "loading" }); ctx.later(700, () => ctx.set({ detail: null })); },
+    /* 템플릿 고르기 */
+    "pick-open": ctx => { ctx.set({ pick: { phase: "loading" }, toast: null }); ctx.later(500, () => ctx.set({ pick: { phase: Sample.templates.length ? "list" : "empty" } }, Sample.templates.length ? "pick-" + Sample.templates[0].id : null)); },
+    "pick-close": ctx => ctx.set({ pick: null }, "pick-open"),
+    "pick-back": ctx => ctx.set({ pick: { phase: "list" } }, "pick-" + ctx.ui.pick.id),
+    "pick-choose": (ctx, id) => {
+      const v = Form.values(ctx, "open");
+      if (["type", "title", "text", "coach", "cap", "wait", "shown", "end"].some(k => filled(v[k]))) return ctx.set({ pick: { phase: "over", id } }, "pick-use");
+      ctx.ui.pick = { id };
+      ctx.act("pick-use");
+    },
+    "pick-use": ctx => {
+      const t = Sample.templateOf(ctx.ui.pick.id);
+      const v = { ...Form.values(ctx, "open"), ...ClassFields.from(t) };
+      ctx.ui.forms = { ...ctx.ui.forms, open: v };
+      ctx.ui.time = { len: t.minutes, fixed: false, day: v.date };
+      fillEnd(ctx, "open", t.minutes);
+      ctx.set({ pick: null, source: { tpl: t.name }, gone: false }, "pick-open");
+    },
+    "open-submit": (ctx, a, form) => {
+      if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return;
+      if (Form.ready(ctx, "open", openDefs(ClassFields.type(ctx, "open").def))) ctx.act("ask-open", openId(ctx));
+    },
+    "edit-submit": (ctx, a, form) => {
+      if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return;
+      const c = Sample.classOf(ctx.args.k);
+      if (!Form.ready(ctx, "edit", editDefs(ctx, c, ClassFields.type(ctx, "edit").def))) return;
+      if (needsAsk(ctx, changedOf(ctx, "edit"))) return ctx.act("ask-open", "edit/" + c.id);
+      Confirm.save(ctx, "edit/" + c.id, () => saveEdit(ctx));
+    },
+    "ask-run": ctx => Confirm.run(ctx, false, () => {
+      if (isEdit(ctx)) return saveEdit(ctx);
+      const v = Form.values(ctx, "open");
+      const id = "n" + Sample.log.length;
+      ctx.record({ t: "open", c: { id, ...ClassFields.to(v), startAt: startOf(v), endAt: endOf(v) } });
+      ctx.leave(ctx.link(FILE.classes, { s: Sample.viewOf(Sample.classOf(id)), k: id, say: "opened" }));
+    })
+  }
+});
+
+function openId(ctx) { const v = Form.values(ctx, "open"); return `open/${startOf(v) || ""} ${v.title || ""}`; }
+function checkHref(ctx) { return isEdit(ctx) ? ctx.link(FILE.classes, { s: Sample.viewOf(Sample.classOf(ctx.args.k)), k: ctx.args.k }) : ctx.link(FILE.classes, { s: "none", date: Form.values(ctx, "open").date }); }
+function saveEdit(ctx) {
+  const v = Form.values(ctx, "edit");
+  const { cap, waitCap, ...rest } = ClassFields.to(v);   /* 정원과 대기 정원은 이 화면에서 바꾸지 않는다 */
+  ctx.record({ t: "edit", c: ctx.args.k, patch: { ...rest, startAt: startOf(v), endAt: endOf(v), ...Object.fromEntries(CLOCKS.map(([k, , at]) => [at, stored(v[k])])) } });
+  ctx.leave(ctx.link(FILE.classes, { s: Sample.viewOf(Sample.classOf(ctx.args.k)), k: ctx.args.k, say: "edited" }));
+}
+function range(a, b) { return `${Sample.atLabel(a)} ~ ${b.slice(0, 10) === a.slice(0, 10) ? b.slice(11) : Sample.atLabel(b)}`; }
+
+function newView(ctx, u, perms, readOnly) {
+  const a = ctx.args;
+  const v = Form.values(ctx, "open");
+  const makeHref = ctx.link(FILE.templates, { s: "types", ret: "1", date: v.date });
+  const type = ClassFields.type(ctx, "open", makeHref);
+  const id = openId(ctx);
+  const lost = Frame.unsure.has(ctx, id);
+  const whyText = readOnly || lost || !type.block ? null : u.types === "loading" ? "수업 종류를 읽고 있어요." : "수업 종류를 골라야 개설할 수 있어요.";
+  const back = a.copy ? ctx.link(FILE.classes, { s: Sample.viewOf(Sample.classOf(a.copy)), k: a.copy }) : a.tpl ? ctx.link(FILE.templates, { s: "list" }) : ctx.link(FILE.classes, { s: "none", date: a.date });
+  const t = u.time;
+  const len = t.len ? Sample.lengthText(t.len) : "";
+  const model = {
+    form: Form.model(ctx, "open", openDefs(type.def)),
+    page: {
+      source: u.source ? (u.source.tpl ? `템플릿 "${u.source.tpl}"에서 불러왔어요` : `수업 "${u.source.copy}"의 내용으로 채웠어요`) : null,
+      notes: [u.gone && { tone: "notice--warn", role: "alert", title: "고른 템플릿이 이미 지워졌어요", text: "직접 입력하거나 다른 템플릿을 불러와 주세요." }, lost && { tone: "notice--warn", role: "alert", id: "open-lost", title: Frame.unsure.text("개설"), text: "수업 일정에서 같은 시각과 제목의 수업이 생겼는지 확인해 주세요.", act: "check", actLabel: "일정에서 확인" }].filter(Boolean),
+      typeBlock: type.block, back, key: "ask-" + id, blocked: readOnly || lost || !!whyText || null, why: readOnly ? "suspend-note" : lost ? "open-lost" : whyText ? "bar-why" : null, whyText,
+      endNote: !t.len ? "종료 날짜는 시작 날짜와 같게 채워요. 자정을 넘기면 바꿔 주세요." : t.fixed ? "종료를 직접 고쳐서 시작을 바꿔도 따라 바뀌지 않아요." : startOf(v) ? `시작에서 ${len} 뒤로 채웠어요.` : `시작을 고르면 종료를 ${len} 뒤로 채워요.`,
+      tips: ["예약 오픈, 예약 마감, 취소 마감, 시작 전 알림 시각은 개설할 때의 센터 설정으로 정해져요. 개설한 뒤 수업 상세에서 볼 수 있어요.", "노출로 개설하면 회원 앱에 바로 보여요. 예약 오픈 시각이 이미 지났으면 바로 예약을 받아요.", "값을 확인한 뒤에 열고 싶으면 미노출로 개설하고, 예약이 생기기 전에 수정에서 노출로 바꿔 주세요."]
+    }
+  };
+  const dialogs = [];
+  if (u.pick) {
+    const p = u.pick;
+    const over = p.phase === "over";
+    model.pick = { over, closeAct: over ? "pick-back" : "pick-close", title: over ? "입력한 내용을 바꿀까요?" : "템플릿 불러오기", manage: ctx.link(FILE.templates, { s: "list" }),
+      block: p.phase === "loading" ? block.loading("템플릿을 불러오고 있어요") : p.phase === "error" ? block.error("템플릿을 불러오지 못했어요", "pick-open") : p.phase === "empty" ? block.empty("등록한 템플릿이 없어요", "템플릿 관리에서 먼저 등록해 주세요.", { icon: "document" }) : null,
+      rows: p.phase === "list" ? Sample.templates.map(x => ({ id: x.id, key: "pick-" + x.id, name: x.name, title: x.title, length: Sample.lengthText(x.minutes) })) : null };
+    dialogs.push("pick-dialog");
+  }
+  if (u.ask && !readOnly && startOf(v) && endOf(v)) {
+    const c = ClassFields.to(v);
+    Object.assign(model, Confirm.model(ctx, { title: "수업을 개설할까요?", verb: "개설",
+      facts: [["수업", [c.title, ClassFields.typeText(c.typeId)]], ["강사", [c.coach.trim() || "미입력"]], ["일시", [range(startOf(v), endOf(v))]], ["정원", [`${c.cap.toLocaleString("ko-KR")}명`]], ["대기 정원", [ClassFields.waitText(c.waitCap)]], ["노출", [c.hidden ? "미노출" : "노출"]]].map(([name, lines]) => ({ name, lines })),
+      effects: ["예약과 알림 시각은 지금 센터 설정으로 정해져요.", c.hidden ? "회원 앱에는 보이지 않아요. 예약이 생기기 전에 수정에서 노출로 바꿀 수 있어요." : "회원 앱에 바로 보여요. 예약 오픈 시각이 지났으면 바로 예약을 받아요."],
+      rejects: { invalid: { title: "개설하지 못했어요", text: "시각, 정원, 글자 수를 다시 확인해 주세요. 입력한 내용은 그대로 있어요." } },
+      unknown: "수업 일정에서 같은 시각과 제목의 수업이 생겼는지 확인해 주세요." }));
+    dialogs.push("confirm-dialog");
+  }
+  return { template: "screen-class-new", model, dialogs, sub: "수업 개설", frame: { perms, pane: "full", back, backLabel: a.copy ? "수업 상세로" : a.tpl ? "템플릿 목록으로" : "수업 일정으로" } };
+}
+
+function editView(ctx, u, perms, readOnly) {
+  const c = Sample.classOf(ctx.args.k);
+  const back = c ? checkHref(ctx) : ctx.link(FILE.classes, { s: "none" });
+  const model = { list: ClassList.model(ctx, { canManage: true, readOnly }), form: null, page: { notes: [], back } };
+  const frame = { perms, pane: "work", back, backLabel: "수업 상세로" };
+  const dialogs = [];
+  const { page } = model;
+  page.block = u.detail === "loading" ? block.loading("수업 정보를 불러오고 있어요")
+    : u.detail === "error" ? block.error("수업 정보를 읽을 수 없어 수정할 수 없어요", "reload-detail")
+    : !c ? block.empty("이 수업을 찾을 수 없어요", null, { icon: "calendar", href: back, actLabel: "수업 일정으로" })
+    : c.closed || c.phase === "ended" ? block.empty(c.closed ? "폐강한 수업은 수정할 수 없어요" : "끝난 수업은 수정할 수 없어요", null, { icon: "calendar", href: back, actLabel: "수업 상세로" }) : null;
+  if (page.block) return { template: "screen-class-edit", model, dialogs, sub: "수업 일정", frame };
+
+  const id = "edit/" + c.id;
+  const spec = { verb: "저장", changed: { title: "그사이 예약이나 대기가 생겼어요", text: "저장하지 않았어요. 제목, 설명, 강사는 입력한 그대로 있어요. 확인하고 다시 저장해 주세요." }, unknown: "수업 상세를 다시 읽어 바뀌었는지 확인해 주세요." };
+  const save = Confirm.saving(ctx, id, spec);
+  const locked = reserved(c);
+  const type = ClassFields.type(ctx, "edit", ctx.link(FILE.templates, { s: "types" }));
+  const keys = changedOf(ctx, "edit");
+  const v = Form.values(ctx, "edit");
+  const whyText = readOnly || save.busy || save.lost || keys.length ? null : "바꾼 내용이 없어요.";
+  model.form = Form.model(ctx, "edit", editDefs(ctx, c, type.def), { busy: save.busy });
+  Object.assign(page, { title: c.title, when: `${Sample.dayLabel(c.date)} ${c.start}~${c.end}`, typeBlock: type.block, key: "ask-" + id, saveLabel: save.label, busy: save.busy || null, whyText,
+    blocked: readOnly || save.busy || save.lost || !!whyText || null, why: readOnly ? "suspend-note" : save.lost ? "save-note" : whyText ? "bar-why" : null,
+    notes: save.notes.map(n => (save.lost ? { ...n, act: "check", actLabel: "수업 상세 보기" } : n)).concat(locked ? { id: "edit-locked", tone: "notice--surface", title: "예약이나 대기가 있어 종류와 시각은 바꿀 수 없어요", text: "필요하면 폐강하고 다시 개설해 주세요. 제목, 설명, 강사는 바꿀 수 있어요." } : []),
+    clockNote: locked ? "종류와 시각은 잠겨 있어요." : moved(ctx) ? "종료를 같은 길이로 다시 채웠어요. 아래 네 시각은 시작과 같은 간격으로 옮겨져요. 따로 고치려면 저장한 뒤 다시 수정해 주세요." : "시작을 옮기면 종료를 같은 길이로 다시 채우고, 아래 네 시각도 같은 간격으로 옮겨요." });
+  if (u.ask && !readOnly && !locked && startOf(v) && endOf(v)) {
+    const facts = [{ name: "수업", lines: [c.title] }];
+    const then = (name, from, to) => facts.push({ name, lines: [from, "→ " + to] });
+    if (["date", "start", "endDate", "end"].some(k => keys.includes(k))) then("일시", range(c.startAt, c.endAt), range(startOf(v), endOf(v)));
+    CLOCKS.filter(([k]) => keys.includes(k)).forEach(([k, name, at]) => then(name, Sample.atLabel(c[at]), Sample.atLabel(stored(v[k]))));
+    if (keys.includes("shown")) then("노출", c.hidden ? "미노출" : "노출", v.shown === "hidden" ? "미노출" : "노출");
+    const others = [["type", "종류"], ["title", "제목"], ["text", "설명"], ["coach", "강사"]].filter(([k]) => keys.includes(k)).map(x => x[1]);
+    if (others.length) facts.push({ name: "함께 저장", lines: [others.join(", ")] });
+    Object.assign(model, Confirm.model(ctx, { ...spec, title: "바뀐 내용을 저장할까요?", facts,
+      effects: [keys.includes("shown") && v.shown === "hidden" ? "회원 앱의 수업 목록에서 사라져요." : null, "회원에게 수정 알림은 가지 않아요. 회원 앱에는 바뀐 내용이 보여요."].filter(Boolean) }));
+    dialogs.push("confirm-dialog");
+  }
+  return { template: "screen-class-edit", model, dialogs, sub: "수업 일정", frame };
+}
+</script>
+</body>
+</html>
