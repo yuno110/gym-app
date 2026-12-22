@@ -212,7 +212,7 @@
 | F4-10 | 빈 화면 설명 · `4#search-empty` | 다른 이름으로 찾아보세요. | 다른 이름으로 찾아보세요. | screen-flows.md:152 검색어 변경 |  |
 | F4-11 | 빈 화면 제목 · `4#search-all-empty` | 앱에 등록된 센터가 아직 없어요 | 앱에 등록된 센터가 아직 없어요 | screen-flows.md:152 전체가 비면 나중에 갱신 |  |
 | F4-12 | 빈 화면 설명 · `4#search-all-empty` | 나중에 다시 확인해 주세요. | 나중에 다시 확인해 주세요. | screen-flows.md:152 나중에 갱신 |  |
-| F4-13 | 글자 버튼 · `4#search-all-empty` | 새로고침 | 새로고침 | screen-flows.md:152·168 갱신 |  |
+| F4-13 | 글자 버튼 · `4#search-all-empty` `6#inbox-empty` `6#inbox-empty-pending` | 새로고침 | 새로고침 | screen-flows.md:152·168 갱신 |  |
 | F4-14 | 빈 화면 제목 · `4#search-error` | 센터 목록을 불러오지 못했어요 | 센터 목록을 불러오지 못했어요 | 대조표 57줄 05 시간 초과 → 오류·재시도 |  |
 | F4-15 | 글자 버튼 · `4#detail` `4#detail-pending` `4#detail-rejected` `4#detail-active` `4#consent` `4#consent-checked` `4#consent-error` `4#submitting` `4#processing` `4#checking` `4#checking-busy` `4#unknown` `4#terms-changed` `4#state-changed` | 전화 걸기 | 전화 걸기 | screen-flows.md:153 전화 앱 연결 |  |
 | F4-16 | 안내 제목 · `4#detail-rejected` | 이전 신청이 거절됐어요 | 이전 신청이 거절됐어요 | screen-flows.md:153 거절이면 다시 신청 |  |
