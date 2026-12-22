@@ -51,7 +51,7 @@ public class AdminPassController {
 	}
 
 	/** 51은 코치에게 X5 대조값과 경고 확인값이 필수다. 두 값을 생략한 기존 최고 관리자 요청도 지원한다. */
-	public record AdminCancelBody(String note, JsonNode cancelReview, JsonNode warningConfirmed,
+	public record AdminCancelBody(JsonNode note, JsonNode cancelReview, JsonNode warningConfirmed,
 			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {
 	}
 

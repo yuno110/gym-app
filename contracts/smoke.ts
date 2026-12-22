@@ -245,7 +245,11 @@ async function bookings(a: string, b: string, first: string, second: string) {
   assert.equal(notices.filter(n => n.kind === 'promoted').length, 1);
 
   const proxy = await success(admin.adminBook({ ...center, body: { centerMemberId: first, classId, passId, ...key() } }));
-  await success(admin.adminCancelBooking({ auth: f.admin, path: { ...path, ...proxy }, body: key() }));
+  const headCancel = key();
+  await success(admin.adminCancelBooking({ auth: f.admin, path: { ...path, ...proxy }, body: headCancel }));
+  assert.deepEqual(await success(admin.getCommandResult({ auth: f.admin, body: {
+    ...path, ...headCancel, operation: 'admin_cancel_booking', input: { ...proxy, note: null },
+  } })), { state: 'DONE', result: proxy });
   await coachPermissions(first, classId, passId);
   await success(admin.adjustUses({ ...passA, body: { delta: 1, note: '시험', ...key() } }));
   await success(admin.revokePass({ ...passA, body: key() }));
@@ -291,14 +295,21 @@ async function coachPermissions(centerMemberId: string, classId: string, passId:
   assert.ok(before?.cancelReview && before.noteRequired === false && before.warningRequired === false);
   assert.ok(!('passId' in before) && !('classId' in before));
   const request = key();
-  const input = { bookingId, note: null, cancelReview: before.cancelReview, warningConfirmed: false };
-  const lookup = () => admin.getCommandResult({ auth, body: {
-    ...path, ...request, operation: 'admin_cancel_booking', input,
-  } });
+  const review = { cancelReview: before.cancelReview, warningConfirmed: false };
+  const query = { ...path, ...request, operation: 'admin_cancel_booking' as const };
+  const cancelSchema = requestValidator('51');
+  const querySchema = requestValidator('X8');
+  for (const fields of [
+    { cancelReview: null }, { warningConfirmed: null }, { cancelReview: null, warningConfirmed: null },
+    { ...review, note: 123 }, { ...review, note: true },
+  ]) {
+    assert.equal(cancelSchema({ ...request, ...fields }), false);
+    assert.equal(querySchema({ ...query, input: { bookingId, note: null, ...fields } }), false);
+  }
+  const input = { bookingId, note: null, ...review };
+  const lookup = () => admin.getCommandResult({ auth, body: { ...query, input } });
   assert.deepEqual(await read(), before);
-  await success(admin.adminCancelBooking({ auth, path: { ...path, bookingId }, body: {
-    ...request, cancelReview: input.cancelReview, warningConfirmed: false,
-  } }));
+  await success(admin.adminCancelBooking({ auth, path: { ...path, bookingId }, body: { ...request, ...review } }));
   assert.deepEqual(await success(lookup()), { state: 'DONE', result: { bookingId } });
   await change(['member_read', 'pass_read']);
   await failure(lookup(), 403, 'ACCESS_DENIED');

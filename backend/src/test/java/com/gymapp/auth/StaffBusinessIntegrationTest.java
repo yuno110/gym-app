@@ -9,10 +9,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.NullNode;
 
 /** V20. 가상 계정·A와 S만 격리 DB에 준비하고 ST3, 업무, X8은 같은 로그인에서 HTTP로 호출한다. */
 class StaffBusinessIntegrationTest extends HoldPassSupport {
@@ -232,6 +237,77 @@ class StaffBusinessIntegrationTest extends HoldPassSupport {
 		body.put("warningConfirmed", warning);
 		body.put("note", note);
 		return post(adminBase(c) + "/bookings/" + b + "/cancel", actor.token(), body);
+	}
+
+	static Stream<Arguments> invalidCancelInputs() {
+		var nil = NullNode.getInstance();
+		return Stream.of(
+				Arguments.of("head", Map.of("cancelReview", nil)),
+				Arguments.of("head", Map.of("warningConfirmed", nil)),
+				Arguments.of("head", Map.of("cancelReview", nil, "warningConfirmed", nil)),
+				Arguments.of("coach", Map.of("note", 123)),
+				Arguments.of("coach", Map.of("note", true)));
+	}
+
+	private static Map<String, Object> cancelInput(UUID booking, Map<String, Object> body) {
+		var input = new LinkedHashMap<>(body);
+		input.remove("requestId");
+		input.put("bookingId", booking);
+		input.putIfAbsent("note", null);
+		return input;
+	}
+
+	@ParameterizedTest
+	@MethodSource("invalidCancelInputs")
+	void invalidCancelLeavesNoEffectsAndCorrectedInputMatchesX8(String role, Map<String, Object> invalid) throws Exception {
+		Gym gym = newGym("취소 입력");
+		UUID c = gym.center();
+		Member n = registered(gym);
+		Member waiting = registered(gym);
+		UUID l = newClass(gym, Duration.ofHours(4), 1, 1);
+		UUID p = holdPass(gym, n);
+		UUID b = bookOk(n, l, p);
+		UUID w = waitOk(waiting, l, holdPass(gym, waiting));
+		UUID r = UUID.randomUUID();
+		String path = adminBase(c) + "/bookings/" + b + "/cancel";
+		String op = "admin_cancel_booking";
+		boolean head = role.equals("head");
+		Admin actor = head ? gym.admin() : coach(gym, "member_read", "booking_manage");
+		var valid = new LinkedHashMap<String, Object>();
+		valid.put("requestId", r);
+		if (!head) {
+			var row = data(details(gym, actor, n)).path("bookings").get(0);
+			valid.put("cancelReview", row.path("cancelReview").asString());
+			valid.put("warningConfirmed", false);
+			valid.put("note", null);
+		}
+		var bad = new LinkedHashMap<>(valid);
+		bad.putAll(invalid);
+		assertFailure(post(path, actor.token(), bad), 400, "INVALID_INPUT");
+		assertFailure(x8(actor.token(), op, r, c, cancelInput(b, bad)), 400, "INVALID_INPUT");
+		assertThat(closeOf(b)).isEqualTo("confirmed/-");
+		assertThat(bookingStatus(w)).isEqualTo("waiting");
+		assertThat(remaining(p)).isEqualTo(9);
+		assertThat(ledger(b, "refund")).isZero();
+		assertThat(count("select count(*) from app.booking_events where booking_id=? and event_kind='cancel'", b)).isZero();
+		assertThat(notifications(c, "booking_cancelled")).isZero();
+		assertThat(notifications(c, "promoted")).isZero();
+		assertThat(count("select count(*) from private.pending_commands where request_id=?", r)).isZero();
+		assertThat(count("select count(*) from app.command_results where request_id=?", r)).isZero();
+
+		// 거절된 R은 소진되지 않는다. 최고 관리자는 두 키와 사유 생략, 코치는 대조 후 null 사유로 제출한다.
+		var input = cancelInput(b, valid);
+		assertThat(data(x8(actor.token(), op, r, c, input)).path("state").asString()).isEqualTo("UNKNOWN");
+		ok(post(path, actor.token(), valid));
+		ok(post(path, actor.token(), valid));
+		var result = data(x8(actor.token(), op, r, c, input));
+		assertThat(result.path("state").asString()).isEqualTo("DONE");
+		assertThat(result.path("result").path("bookingId").asString()).isEqualTo(b.toString());
+		assertThat(count("select count(*) from app.command_results where request_id=?", r)).isOne();
+		assertThat(ledger(b, "refund")).isOne();
+		assertThat(bookingStatus(w)).isEqualTo("confirmed");
+		assertThat(notifications(c, "booking_cancelled")).isOne();
+		assertThat(notifications(c, "promoted")).isOne();
 	}
 
 	@Test

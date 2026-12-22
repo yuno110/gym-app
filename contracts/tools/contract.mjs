@@ -41,6 +41,8 @@ function request(name, raw) {
     for (const key of ['cancelLimit', 'totalUses', 'holdDaysLimit', 'holdCountLimit']) fields[key].minimum = 0;
   }
   if (name === 'AdjustBody') fields.delta.not = { const: 0 };
+  // 51은 원본 JSON 타입을 DB에서 검사한다. note에는 문자열과 null만 허용한다.
+  if (name === 'AdminCancelBody') fields.note = { type: 'string' };
   const optional = Object.keys(fields).filter(key => !required.includes(key));
   for (const key of optional) fields[key] = nullable(fields[key]);
 

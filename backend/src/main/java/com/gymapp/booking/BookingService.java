@@ -192,14 +192,16 @@ public class BookingService {
 				"class_id", classId.toString(), "pass_id", passId.toString()));
 	}
 
-	public UUID adminCancelBooking(AuthPrincipal principal, UUID centerId, UUID bookingId, String note,
+	public UUID adminCancelBooking(AuthPrincipal principal, UUID centerId, UUID bookingId, JsonNode note,
 			JsonNode cancelReview, JsonNode warningConfirmed, UUID requestId) {
 		Map<String, Object> args = new LinkedHashMap<>();
 		args.put("booking_id", bookingId.toString());
+		// X8처럼 사유 생략은 null로 채운다. 나머지 키는 생략(Java null)과 명시적 null(NullNode)을 구분해 DB에 넘긴다.
 		args.put("note", note);
-		// JSON 형식을 그대로 DB에서 검사한다. "false"나 숫자를 경고 확인으로 변환하지 않는다.
-		if ((cancelReview != null && !cancelReview.isNull()) || (warningConfirmed != null && !warningConfirmed.isNull())) {
+		if (cancelReview != null) {
 			args.put("cancel_review", cancelReview);
+		}
+		if (warningConfirmed != null) {
 			args.put("warning_confirmed", warningConfirmed);
 		}
 		return admin(principal, ADMIN_CANCEL_BOOKING, requestId, centerId, args);

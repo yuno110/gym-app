@@ -123,8 +123,8 @@ const notes = {
   X3: '신청 관리 권한이 필요하다. 대기 신청의 requestedAt은 UTC 저장 시각이다.',
   X5: '회원 조회는 프로필·예약 제목과 시각·상태·출석을 포함한다. 수강권 조회는 passes와 passId, 일정 조회는 classId, 예약 관리는 bookingId와 확정 건의 대조·경고·사유 조건을 추가한다.',
   X6: '명단 조회 권한이 필요하다. 참석자 개인정보는 이름만 준다. 예약 관리자는 확정 건의 cancelReview도 받는다.',
-  '51': '예약 관리자가 진입과 제출 직전 X5를 대조한다. 코치는 cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)가 필수다. 종료 시각부터 공백이 아닌 note가 필요하다.',
-  X8: '원 동작·요청 키와 입력을 대조한다. 선택 키도 원 입력에 맞춰 명시적 null을 넣는다. 관리자 UNKNOWN은 재전송하지 않는다.',
+  '51': '예약 관리자가 진입과 제출 직전 X5를 대조한다. cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)를 함께 보낸다. 최고 관리자만 두 키를 함께 생략할 수 있다. 두 키에 null은 허용하지 않는다. 종료 시각부터 공백이 아닌 note가 필요하다.',
+  X8: '원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 관리자 UNKNOWN은 재전송하지 않는다.',
 };
 
 export function metadata(source, path) {

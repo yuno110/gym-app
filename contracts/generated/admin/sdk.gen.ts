@@ -111,7 +111,7 @@ export const adminBook = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * 예약 관리자가 진입과 제출 직전 X5를 대조한다. 코치는 cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)가 필수다. 종료 시각부터 공백이 아닌 note가 필요하다.
+ * 예약 관리자가 진입과 제출 직전 X5를 대조한다. cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)를 함께 보낸다. 최고 관리자만 두 키를 함께 생략할 수 있다. 두 키에 null은 허용하지 않는다. 종료 시각부터 공백이 아닌 note가 필요하다.
  */
 export const adminCancelBooking = <ThrowOnError extends boolean = false>(options: Options<AdminCancelBookingData, ThrowOnError>): RequestResult<AdminCancelBookingResponses, AdminCancelBookingErrors, ThrowOnError> => (options.client ?? client).post<AdminCancelBookingResponses, AdminCancelBookingErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -427,7 +427,7 @@ export const issueHead = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * 원 동작·요청 키와 입력을 대조한다. 선택 키도 원 입력에 맞춰 명시적 null을 넣는다. 관리자 UNKNOWN은 재전송하지 않는다.
+ * 원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 관리자 UNKNOWN은 재전송하지 않는다.
  */
 export const getCommandResult = <ThrowOnError extends boolean = false>(options: Options<GetCommandResultData, ThrowOnError>): RequestResult<GetCommandResultResponses, GetCommandResultErrors, ThrowOnError> => (options.client ?? client).post<GetCommandResultResponses, GetCommandResultErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
