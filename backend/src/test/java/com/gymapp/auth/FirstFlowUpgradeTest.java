@@ -106,8 +106,16 @@ class FirstFlowUpgradeTest {
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(one(s, "select string_agg(event_id::text,',' order by id) from private.staff_events")).isEqualTo(events);
 			checkBasicReads(s);
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("29")
+					.load().migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkBasicReads(s);
+			checkAttendance(s);
+			String details = rosterAndDetails(s);
+			assertThat(details).contains("cancel_review").contains("기존 회원");
 			assertThat(flyway.migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(rosterAndDetails(s)).isEqualTo(details);
 			checkBasicReads(s);
 			checkAttendance(s);
 			try (ResultSet rs = s.executeQuery("""
@@ -405,6 +413,21 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, "select private.count_join_requests('" + at + "','" + center + "')->>'count'")).isEqualTo("0");
 		s.execute("rollback");
 		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** V30 전후에 같아야 하는 모든 수업의 명단(X6)과 모든 회원의 상세(X5). */
+	private static String rosterAndDetails(Statement s) throws Exception {
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day') returning id");
+		String calls = one(s, "select string_agg(q,' union all ' order by q) from (select format('select private.get_class_roster(now(),%L,%L)::text v',"
+				+ "center_id,id) q from app.classes union all select format('select private.get_center_member(now(),%L,%L)::text',center_id,id) "
+				+ "from app.center_members) z");
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		String found = one(s, "select string_agg(v,E'\n' order by v) from (" + calls + ") z(v)");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
+		return found;
 	}
 
 	private static String centerActions(Statement s) throws Exception {

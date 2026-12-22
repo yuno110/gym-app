@@ -699,3 +699,22 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 - **이력 제약** · 앱 관리자의 출석 이력은 사유와 전후 값이 모두 없거나(첫 입력), 공백이 아닌 사유와 서로 다른 `present`·`absent` 전후 값이 모두 있어야 한다(정정). 직원 이력에는 셋 다 없다.
 - **행** · 13·17은 `reading_center('get_today_summary')`, 06은 `reading_center('count_join_requests')`가 연 센터 하나의 확정·대기와 pending 행만 보인다.
 - **변경 없음** · 표의 열·인덱스·자료는 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+
+<a id="v30-app"></a>
+
+### V30 명단과 회원 상세의 읽는 방법
+
+[V30](../../backend/src/main/resources/db/migration/V30__roster_member_reads.sql)은 X5와 X6이 예약이 쌓일수록 느려지던 문제를 고친다. **누가 어떤 행과 열을 볼 수 있는지는 그대로다.** HTTP 호출은 91개, 역할과 열 권한도 그대로다.
+
+| 역할 | 바꾼 정책 | 열리는 행(V22와 같음) |
+|---|---|---|
+| `gym_roster_read` | `roster_classes`, `roster_bookings` | 13은 명단 조회 또는 예약 관리의 C. 17은 명단 조회면 확정·대기, 예약 관리면 확정만 |
+| `gym_roster_read` | `roster_members`, `roster_names`, `roster_snapshots` | 명단 조회의 C에서 위 17이 있는 08, 그중 등록 중인 01의 이름과 끝난 회원의 09 이름 |
+| `gym_roster_read` | `roster_warnings` | 예약 관리의 C에서 확정 17이 있는 14 |
+| `gym_admin_read` | 01의 `members_admin_read_select`·`members_admin_read_center_select` | 볼 수 있는 pending 신청자와 등록 회원 |
+| `gym_admin_read` | 14·15·16·19의 `admin_reads_pass` | 수강권 조회의 C |
+
+- **판정 횟수** · 행마다 부르던 `business_access`를 `(select private.reading_center('업무'))`로 바꿨다. 명단 조회와 예약 관리는 계속 따로 판정한다. `reading_center` 실행권은 두 역할에 더했다.
+- **읽는 범위** · 바깥 행과 이어지지 않아 모든 센터를 읽던 `in (select …)`을 이어진 `exists`로 바꿨다. 두 진입 함수의 `enable_seqscan=off`는 계획 선택만 바꾸고 권한에는 영향이 없다.
+- **함수** · `booking_review`는 예약 ID 배열을 받는다. 소유자는 `gym_roster_read`, 외부 EXECUTE는 `gym_admin_read`만으로 전과 같다.
+- **변경 없음** · 강제 RLS, 표·열·인덱스·자료, `gym_app`의 권한은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.

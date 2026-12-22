@@ -120,6 +120,8 @@ core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종�
 
 **V20 업무별 검사** · business_access(t,C,op)는 허용 목록에 든 조회·변경과 유효한 32·38·04를 대조하고 미구현 동작은 닫는다. business_actor는 staff_actor로 일반 세션을 확인하고 같은 스냅샷에서 현재 A와 권한을 구한다. 조회와 X8은 STABLE이고 응답에서 미허용 키를 생략한다. ST3의 커밋 뒤에는 새 토큰을 발급받을 필요가 없다.
 
+**V30 조회당 한 번의 판정** · [V30](../../backend/src/main/resources/db/migration/V30__roster_member_reads.sql)부터 X5와 X6의 행 정책은 `business_access`를 행마다 부르지 않고 V28의 `reading_center(업무)`를 조회마다 한 번 부른다. 현재 세션이 그 업무로 열 수 있는 센터 하나를 돌려주므로 열리는 행은 V22와 같다. `booking_review(t,C,B[])`는 확정 예약 여러 건의 대조값·경고·사유 필요 여부를 한 번에 계산해 B별로 준다. 한 건이라도 읽지 못하면 전부 거절한다. 두 진입 함수는 `enable_seqscan=off`로 실행해 쌓인 예약 수와 무관하게 인덱스로 찾는다. [정책 목록](06-security.md#v30-app)은 06에 있다.
+
 - accept_command에서 동작 권한과 business_arguments를 확인한다. run_command 진입, R 잠금 직후와 업무별 센터 잠금 뒤 core.recheck_actor가 현재 거래의 26에서 원 동작·U·S·A를 다시 대조한다. 회원 승인 시 기존 N → C 순서를 유지한다. 동일 입력의 성공을 돌려주기 전에도 권한을 확인한다.
 - business_arguments는 기존 정규화를 유지하고 새 51의 두 키를 원 입력 해시에 포함한다. get_command_result도 같은 형식을 사용한다. X8은 결과와 현재 권한을 대조하므로 성공 후 바뀐 예약 상태나 경고를 다시 실행 조건으로 쓰지 않는다. 신청 삭제는 25의 request_join·reject_join 참조만 비운다.
 
@@ -219,7 +221,7 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 | 등록 get_calendar(C,from_date:d,until_date:d), list_my_bookings(C,from_date:d,until_date:d) | 한국 자정부터 끝 날짜 자정 미만의 주·월 또는 지정 범위다. 13·17에서 본인 confirmed와 유효 waiting만 날짜순으로 준다. 달력은 날짜별 present·absent·예약(미확인 포함)·대기 중 각 한 표시, 네 가지면 대기 제외다. 달력의 날짜별 상세는 일정에서 조회한다. 일정은 예정과 이미 시작한 이력을 구분하고 B,L,시각·제목·상태·출석을 준다. 취소는 제외한다. |
 | 등록 list_passes(C), get_pass_history(P) | P와 14의 이름·종류·기간·전체·잔여·취소 및 홀딩 한도와 잔여, 15 허용 K, 16의 H·신청·적용 기간과 상태를 반환한다. 사용 중 우선, 종료일 가까운 순이다. 19.entry_no 역순으로 debit·refund·adjust의 일시·증감·관련 수업을 주고 조정은 ‘센터 조정’으로 표시한다. 관리자 설명·타인 이력은 숨긴다. 호출 17은 표시 카드와 독립적으로 본인 미회수 표 14와 표 16에서 D 기준 예정·진행 중인 manageableHolds(P,H,startsOn,requestedEnd,effectiveEnd,status)를 startsOn·H순으로 준다. 취소·종료·조기 종료는 제외하며 숨긴 카드의 이름·잔여·이력을 보충하지 않는다. |
 | 관리자 list_join_requests(), get_approved_link(J) | 신청 관리자가 06.pending만 created_at·J 순으로 J·requestedAt·07 동의 여부·01 프로필과 번호를 준다. 단건은 해당 C의 approved J와 10을 대조해 M만 준다. 타 센터·거절·미승인은 ACCESS_DENIED다. X3의 pending마다 C·J와 01의 현재 이름·생년월일·성별·번호로 만든 불투명 profileVersion:s를 같은 시점에 준다. |
-| 관리자 get_center_member(M) | 회원 조회로 같은 C의 08 상태와 M, 현재 01 또는 종료 시 최신 09 프로필·번호와 t의 한국 날짜 today를 준다. 예약 제목·시작과 종료·상태·출석은 기본이다. 수강권 조회는 P·권 전체와 홀딩·이력, 일정 조회는 L, 예약 관리는 B와 확정 건 booking_review의 대조값·경고·사유 필요 여부를 추가한다 |
+| 관리자 get_center_member(M) | 회원 조회로 같은 C의 08 상태와 M, 현재 01 또는 종료 시 최신 09 프로필·번호와 t의 한국 날짜 today를 준다. 예약 제목·시작과 종료·상태·출석은 기본이다. 수강권 조회는 P·권 전체와 홀딩·이력, 일정 조회는 L, 예약 관리는 B와 확정 건 booking_review의 대조값·경고·사유 필요 여부를 추가한다. V30부터 확정 건 전체를 한 번에 계산한다 |
 | 관리자 get_class_roster(L) | 명단 조회로 같은 C의 L·K·시각, 확정 B순·마감 전 유효 대기 순번순으로 B·M·상태·순번·출석과 이름만 준다. 현재 이름, 끊김은 최신 사본, 탈퇴는 “탈퇴 회원”이다. P는 제외한다. 예약 관리가 있으면 확정 건에만 대조값을 추가한다 |
 
 **수업 카드**는 02 4.4 순서로 첫 일치만 쓴다. 폐강 → 시작한 내 확정의 출석·결석·확인 전 → 끝난 미예약 수업의 종료 → 예약중 → 대기중 → 오픈 전 → 예약 마감 → 시간 중복 → 만석이며 대기 불가 → 수강권 필요 → 만석이면 대기 신청 → 예약하기다. 정원 초과도 만석이다. 마감 미정리 waiting은 집계와 충돌에서 뺀다. 순위는 앞선 유효 wait_no 수 + 1이다. 예약·대기 중이면 선택 대신 사용 권을 보여준다.

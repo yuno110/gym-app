@@ -817,7 +817,7 @@ class AttendanceDashboardIntegrationTest extends CenterSuspensionSupport {
 			assertCountedOnce(gym);
 		}
 		finally {
-			// X6은 DB 전체 예약 수에 비례해 느려진다(V20 행 정책). 다른 시험을 늦추지 않게 이 자료만 지운다.
+			// 다른 시험이 같은 DB를 쓰므로 이 자료만 지운다.
 			for (Gym g : List.of(gym, far)) {
 				for (String table : List.of("bookings", "classes", "passes", "center_members")) {
 					sql("delete from app." + table + " where center_id=?", g.center());
