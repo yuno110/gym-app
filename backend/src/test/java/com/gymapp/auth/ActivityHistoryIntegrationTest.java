@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -333,8 +334,15 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		}
 		// 앱 관리자의 식별 값, 직원 메모, 연락처와 생일은 어디에도 없다.
 		String qualification = text("select qualification_id from private.app_admins where account_id=?", app.accountId());
-		assertThat(bodies).noneMatch(body -> Stream.of(app.accountId().toString(), loginOfApp(), qualification, STAFF_NOTE, "8210",
+		assertThat(bodies).noneMatch(body -> Stream.of(app.accountId().toString(), loginOfApp(), qualification, STAFF_NOTE,
 				PROFILE_BIRTH, "actorId", "accountId").anyMatch(body::contains));
+		// 네 글자만 찾으면 무작위 UUID에도 걸린다. 저장 형식과 국내 표기의 번호 전체를 찾고, 실제 회원 번호도 하나씩 대조한다.
+		Pattern phone = Pattern.compile("(82|0)10[0-9]{8}");
+		assertThat(phone.matcher("8210" + "12345678").find()).isTrue();
+		assertThat(bodies).noneMatch(body -> phone.matcher(body).find());
+		String phones = text("""
+				select string_agg(substr(z.phone,3),',') from (select m.phone from app.members m union select s.phone from app.member_snapshots s) z""");
+		assertThat(phones.split(",")).isNotEmpty().allSatisfy(number -> assertThat(bodies).noneMatch(body -> body.contains(number)));
 	}
 
 	private String loginOfApp() {
