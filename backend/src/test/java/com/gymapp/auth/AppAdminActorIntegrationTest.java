@@ -439,7 +439,9 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		assertThat(count("""
 			select count(*) from information_schema.column_privileges where table_schema='private'
 			  and table_name='center_actions' and grantee<>'gym_deploy'
-			  and (grantee not in ('gym_command_exec','gym_auth') or privilege_type<>'INSERT')""")).isZero();
+			  and (grantee not in ('gym_command_exec','gym_auth') or privilege_type<>'INSERT')
+			  and (grantee<>'gym_activity_read' or privilege_type<>'SELECT' or column_name in ('reason','before_value','after_value'))
+			  and (grantee<>'gym_activity_detail' or privilege_type<>'SELECT')""")).isZero();
 		assertThat(count("""
 			select count(*) from pg_constraint where confrelid='private.center_actions'::regclass
 			  and contype='f' and convalidated and array_length(conkey,1)=4""")).isEqualTo(7);
