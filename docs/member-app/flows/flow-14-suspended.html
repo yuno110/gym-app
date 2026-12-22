@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; img-src data:">
 <title>흐름 14 · 정지한 센터 · 회원 앱 P0 흐름 시안</title>
-<!-- 9단계 P0 흐름 시안 · B 카드형. 정지한 센터의 회원 화면(07 12.2절 초안과 2026-12-22 사용자 결정 기준). 이 파일 하나로 열린다. 글꼴(Google Fonts의 Gothic A1)만 인터넷에서 받고, 받지 못하면 시스템 서체로 보인다.
+<!-- 9단계 P0 흐름 시안 · B 카드형. 정지한 센터의 회원 화면(07 12.2절 V24·V25 계약과 2026-12-22 사용자 결정 기준). 이 파일 하나로 열린다. 글꼴(Google Fonts의 Gothic A1)만 인터넷에서 받고, 받지 못하면 시스템 서체로 보인다.
      토큰·공통 부품·공통 스크립트 구간은 tokens-b.css·common-b.css·common-b.js와 글자 그대로 같다. 사용법과 검토 기록은 README.md. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -1443,8 +1443,8 @@ const App = (function () {
 /* ===== 흐름 정의 시작 ===== */
 /* 흐름 14 · 정지한 센터: 앱 관리자가 센터를 정지하면 회원은 그 센터에서 본인 기록 조회, 기존 예약(23)·대기(25) 취소, 센터 연결 끊기(11·12), 등록 신청 취소(07), 거절 카드 지우기(08)만 할 수 있다(02-requirements.md #suspended-center, 2026-12-22 사용자 결정).
    회원에게는 정지했다는 사실·이유와 다시 운영한다는 사실을 알리지 않는다. 할 수 없는 일만 그 자리에서 기능별로 알리고 다음에 할 수 있는 일(내 일정 보기, 센터 전화)을 둔다. 그래서 휴대폰 안의 글에는 "정지"·"중단"을 쓰지 않는다. 조작판의 이름·호출·참고에만 쓴다.
-   계약은 07-api-specification.md 11.1절과 12.2절(Q-62, #draft-discovery)의 **구현 전 초안**이다: 05 행의 canRequestJoin, 09 active 행의 canBrowseClasses·canReadAnnouncements·canBook·canManageHolds·canDisconnect, 09 requests 행의 canCancelRequest·canDeleteRequest, 14의 canCancelBooking·canCancelWait.
-   초안은 정지한 센터의 canDisconnect·canCancelRequest·canDeleteRequest를 거짓으로 적지만 사용자 결정에 따라 참으로 그렸다(백엔드에 변경 요청). canRequestAgain은 초안에 없는 우리 제안이다. 초안이 바뀌면 이 시안도 다시 맞춘다.
+   계약은 07-api-specification.md 11.1절(#center-status)과 12.2절의 확정 계약이다(V24·V25 서버 구현): 05 행의 canRequestJoin, 09 active 행의 canBrowseClasses·canReadAnnouncements·canBook·canManageHolds·canDisconnect, 09 requests 행의 canCancelRequest·canDeleteRequest·canRequestAgain, 11의 canRequestAgain, 14의 canCancelBooking·canCancelWait·canAutoConfirm.
+   정지한 센터는 active 행의 앞 네 값과 canRequestAgain·canRequestJoin·canAutoConfirm만 거짓이다. canDisconnect는 항상 참이고, 센터 순서 바꾸기(10)는 정지한 센터가 섞여도 제한이 없어 흐름 8로 그대로 잇는다. 공지(26·27)와 읽음(29·30)은 아직 서버에 없다(07-api-specification.md:49).
    가상 정보(copy.md 7절, 흐름 8·10·12·13과 같음): 오늘 2027-01-10(일) 17:00. 09 → active=[가상센터(정지됨: canBrowseClasses·canReadAnnouncements·canBook·canManageHolds=false, canDisconnect=true), 한빛센터(모두 true)], requests=[새봄센터 pending, 푸른센터 rejected].
    17(가상센터) → P1 그룹 10회권(1월 1일~3월 31일, 남은 4회·취소 가능 2회), P2 1개월 자유권. 16 upcoming → B0 1월 10일 저녁 요가(취소 마감 지남), B1 1월 12일 기초 요가, B2 1월 14일 필라테스 대기 1번, B3 1월 19일 기초 요가.
    이 흐름에서 더한 가정: 도담센터(주소 예시·문의 예시·10:00~21:00, 신청 없음)는 검색에서 고르는 정지한 센터다. "별도 가정"이라고 적은 상태는 그 상태만의 값(새봄·푸른센터도 정지, 등록 센터 세 곳, 예정·진행 중 홀딩, 오늘이 1월 14일)을 쓴다. */
@@ -1454,18 +1454,19 @@ const N = "가상센터";
 const R02N = "02-requirements.md:905 회원에게 정지 표현·사유, 다시 운영한다는 사실은 보내지 않고 할 수 없는 일을 그 자리에서 기능별로 안내한다";
 const R02M = "02-requirements.md:906 회원은 본인 기록 조회, 확정 예약·유효 대기 취소, 센터 연결 끊기, 등록 신청 취소, 거절 카드 지우기를 할 수 있다. 새 등록·재신청·예약·대기·홀딩, 수업 목록과 공지는 할 수 없다";
 const R02W = "02-requirements.md:907 빈자리가 나도 대기 순서를 유지하고 자동 예약이 없다. 자동 예약되지 않는다는 점과 취소 마감에 끝난다는 점을 이유 없이 알린다";
-const R02R = "02-requirements.md:908 복구하면 취소 마감 전인 수업만 남은 대기 순서대로 자격을 다시 확인해 빈자리를 채운다";
+const R02R = "02-requirements.md:909 복구하면 취소 마감 전인 수업만 남은 대기 순서대로 자격을 다시 확인해 빈자리를 채운다";
 const APP05 = "02 APP-05(02-requirements.md:454·458) 정지됐거나 다시 운영한다는 사실은 알리지 않고 할 수 없는 일을 기능별로 안내한다. 다른 센터는 평소대로";
-const R07A = "07-api-specification.md:657 회원은 본인 기록 조회와 23·25 허용, 06·22·24 등은 차단(11.1절)";
-const R07T = "07-api-specification.md:776 U51 권한표 회원 행: 새 등록·예약·대기·홀딩과 일반 수업 탐색 차단";
-const R07E = "07-api-specification.md:778 원래 가능한 동작을 정지로 막을 때는 409 STATE_CHANGED, 회원은 09·05로 허용 동작을 다시 읽는다. 권한 상실과 혼동하지 않는다";
-const R07Q = "07-api-specification.md:780 13·26·27은 닫고 14는 본인 확정·유효 대기가 있는 L만, canCancelBooking·canCancelWait, choices=[]·canRebook=false";
-const R07C = "07-api-specification.md:781 23·25 재사용: CANCEL_CLOSED·CANCEL_LIMIT_EXCEEDED, 상태가 달라지면 STATE_CHANGED. 성공·경합 뒤 09·16·17 갱신";
-const R07S = "07-api-specification.md:782 진입·전환·복귀 때 허용 동작과 목록을 다시 읽는다. 허용 여부를 모르면 변경을 보류한다. 막혔던 요청을 자동 실행하지 않는다";
-const R07P = "07-api-specification.md:800 09 active 행의 canBrowseClasses·canReadAnnouncements·canBook·canManageHolds·canDisconnect, requests 행의 canCancelRequest·canDeleteRequest(제안). 정지라는 표현·사유·CenterState를 넣지 않는다";
-const R07J = "07-api-specification.md:796·798 05 행의 canRequestJoin=false면 \"지금은 새 등록을 받지 않아요\", 동의·신청·재신청을 열지 않는다. active·pending 표시가 먼저다";
-const R07W = "07-api-specification.md:812~814 정지 중 승격 0건, 취소 마감 정각부터 대기 종료, 복구 거래에서 취소 마감 전 회차만 순서대로 재검사";
-const ASK = "2026-12-22 사용자 결정으로 허용. 07-api-specification.md:776·800 초안은 아직 차단(false)이라 백엔드에 변경을 요청한다";
+const R07A = "07-api-specification.md:742 회원은 본인 기록 조회와 23·25 허용, 06·22·24 등은 차단(11.1절, V25 구현)";
+const R07T = "07-api-specification.md:861 U51 권한표 회원 행: 새 등록·예약·대기·홀딩과 일반 수업 탐색 차단";
+const R07E = "07-api-specification.md:863 원래 가능한 동작을 정지로 막을 때는 409 STATE_CHANGED, 회원은 09·05로 허용 동작을 다시 읽는다. 권한 상실과 혼동하지 않는다";
+const R07Q = "07-api-specification.md:865 13·26·27은 닫고 14는 본인 확정(지난 것 포함)·유효 대기가 있는 L만, canCancelBooking·canCancelWait·canAutoConfirm, choices=[]·canRebook=false";
+const R07C = "07-api-specification.md:866 23·25 재사용: CANCEL_CLOSED·CANCEL_LIMIT_EXCEEDED, 상태가 달라지면 STATE_CHANGED. 성공·경합 뒤 09·16·17 갱신";
+const R07S = "07-api-specification.md:867 진입·전환·복귀 때 허용 동작과 목록을 다시 읽는다. 허용 여부를 모르면 변경을 보류한다. 막혔던 요청을 자동 실행하지 않는다";
+const R07P = "07-api-specification.md:885 정지 C는 09 active 행의 canBrowseClasses·canReadAnnouncements·canBook·canManageHolds와 canRequestAgain만 false다. 정지라는 표현·사유·CenterState를 넣지 않는다";
+const R07J = "07-api-specification.md:881·883 05 행의 canRequestJoin=false면 \"지금은 새 등록을 받지 않아요\", 동의·신청·재신청을 열지 않는다. active·pending 표시가 먼저다";
+const R07W = "07-api-specification.md:897~899 정지 중 승격 0건, 취소 마감 정각부터 대기 종료, 복구 거래에서 취소 마감 전 회차만 순서대로 재검사";
+const R07D = "07-api-specification.md:885 canDisconnect는 항상 true, 신청 카드는 정지와 관계없이 pending에서 취소만·rejected에서 삭제만 허용한다(2026-12-22 사용자 결정, V25 구현)";
+const R07G = "07-api-specification.md:475 canRequestAgain은 신청을 거두거나 연결을 끊은 뒤 지금 다시 신청할 수 있다는 뜻이다(09 requests 행과 11)";
 const R09 = "09-member-design.md:39 센터 정지·복구 행";
 
 /* ----- 할 수 없는 일 옆의 다음 행동 ----- */
@@ -1652,7 +1653,7 @@ function mgmtBody(o) {
   const pending = o.noPending ? "" : '<li class="card">' + requestCard("새봄센터", "pending", btn("신청 취소", o.busyCancel ? { kind: "secondary", busy: true } : { kind: "secondary", go: o.left ? null : "req-cancel-dialog" })) + '</li>';
   const rejected = o.noRejected ? "" : '<li class="card">' + requestCard("푸른센터", "rejected", btnPair(btn("지우기", o.busyDelete ? { kind: "secondary", block: false, busy: true } : { kind: "secondary", block: false, go: o.left ? null : "rej-delete-busy" }), btn("다시 신청", { block: false, go: o.left ? null : "detail-rejected" }))) + '</li>';
   return (o.top || "") + '<h2 class="h2">' + "등록한 센터" + '</h2><ul class="list">' + (o.left ? "" : ccard(C1, o.lockDc ? null : "dc-loading")) + ccard(C2) + '</ul>' +
-    (o.left ? add : btnPair(btn("순서 바꾸기", { kind: "secondary", block: false, go: "reorder" }), add)) +
+    (o.left ? add : btnPair(btn("순서 바꾸기", { kind: "secondary", block: false, href: F8 + "?s=reorder" }), add)) +
     '<h2 class="h2">' + "내 신청" + '</h2><ul class="list">' + pending + rejected + '</ul>';
 }
 function mgmt(o, r) { return Object.assign({ title: "센터 관리", close: back({ go: "set-home" }), body: mgmtBody(o) }, r); }
@@ -1670,22 +1671,17 @@ function dcDialog(o) {
     buttons: o.busy ? disBtn("돌아가기", "secondary") + btn("연결 끊기", { kind: "danger", block: false, busy: true })
       : btn("돌아가기", { kind: "secondary", block: false, go: "mgmt", esc: true }) + btn("연결 끊기", { kind: "danger", block: false, go: "dc-busy" }) };
 }
-const OFF = { disabled: true };
-function fixedRow(n) { return '<li class="reorder"><span class="grow">' + n + '. ' + N + '</span>' + xIconBtn("up", N + " 위로", OFF) + xIconBtn("dn", N + " 아래로", OFF) + '</li>'; }
-const REORDER_LEAD = lead("상단 바 센터 선택 목록에 보일 순서예요.");
-const FIXED = N + "는 지금 자리를 바꿀 수 없어요.";
-const SAVE_WHY = "순서를 바꾸면 저장할 수 있어요";
 
 const FLOW = {
   id: "flow-14-suspended",
-  title: "흐름 14 · 정지한 센터(07 12.2절 초안·사용자 결정 기준)",
+  title: "흐름 14 · 정지한 센터",
   start: "return-loading",
   states: [
     /* ----- 허용 동작이 바뀜 ----- */
     { id: "return-loading", group: "허용 동작이 바뀜", name: "앱 복귀·당겨서 새로 읽기 · 09로 허용 동작 다시 확인 중",
       next: [["09 → 가상센터 제한됨", "pass-tab"], ["09 실패(허용 여부 모름)", "unknown"], ["오프라인", "offline"], ["09 → 모두 허용(그대로 또는 복구됨)", F10 + "?s=pass-tab"]],
       api: "09 list_my_centers 다시 → 응답 대기 · 보던 화면(17)은 읽어 둔 값", cases: ["T28"],
-      refs: [APP05, R07S, R02N, "07-api-specification.md:653 복귀·센터 전환 시 회원은 허용 동작을 다시 읽고 서버는 요청마다 대상 C를 확인한다"],
+      refs: [APP05, R07S, R02N, "07-api-specification.md:738 복귀·센터 전환 시 회원은 허용 동작을 다시 읽고 서버는 요청마다 대상 C를 확인한다"],
       note: "읽어 둔 수강권 탭이다. 다시 읽은 값으로 버튼과 탭만 바꾸고, 바뀌었다거나 왜 바뀌었는지는 알리지 않는다. 복구된 때도 알리지 않고 평소 화면(흐름 10)이 된다. 신청 상태나 소속으로 정지를 추정하지 않는다. 이 화면의 탭은 평소 흐름(10~13)으로 간다.",
       render: function () { return xhome({ title: "수강권", body: refreshing("센터 정보를 확인하는 중") + passCard(P1, {}) + pager("1/2", null, {}) }, "pass"); } },
     { id: "book-list", group: "허용 동작이 바뀜", name: "정지되기 전에 읽어 둔 수업예약 화면(1월 13일)",
@@ -1705,11 +1701,11 @@ const FLOW = {
     { id: "book-busy", group: "허용 동작이 바뀜", name: "22 처리 중",
       next: [["STATE_CHANGED(정지됨)", "found-change"]],
       api: "22 book_class(L, P1, R) → 응답 대기", cases: ["T19"],
-      refs: [R07E, "07-api-specification.md:778 조회와 변경 접수 때, 같은 C 잠금 후 실행 직전에 다시 검사한다"],
+      refs: [R07E, "07-api-specification.md:863 조회와 변경 접수 때, 같은 C 잠금 후 실행 직전에 다시 검사한다"],
       render: function () { return bookPage({ sheet: bookSheet({ lock: true, foot: btn("예약하기", {}) }), dialog: bookDialog({ busy: true }) }); } },
     { id: "found-change", group: "허용 동작이 바뀜", name: "예약(22)이 STATE_CHANGED로 거절됨 → 09를 다시 읽고 수업예약이 닫힘",
       api: "22 → 409 STATE_CHANGED → 09 → canBrowseClasses=false, canBook=false → 13·15 중단, 16·17 다시", cases: ["T19"],
-      refs: [R07E, R07S, R02N, "07-api-specification.md:778 정지가 먼저 확정되면 후속 금지 업무의 효과·성공 기록은 없다"],
+      refs: [R07E, R07S, R02N, "07-api-specification.md:863 정지가 먼저 확정되면 후속 금지 업무의 효과·성공 기록은 없다"],
       note: "예약은 만들어지지 않았고 차감도 없다. 까닭은 \"새 예약을 받지 않는다\"까지만 알린다. 같은 요청을 다시 보내지 않는다. 09에서 canBook이 여전히 참이면 평소처럼 13·14를 다시 읽는다(흐름 13). 홀딩 신청(19)·대기 신청(24)이 거절된 때도 같은 순서다.",
       render: function () { return shome({ title: "수업예약", titleSr: true, body: classClosed({ top: notice("warn", "예약되지 않았어요", "횟수는 차감되지 않았어요.") }) }, "class"); } },
     /* ----- 탭별 모습 ----- */
@@ -1749,14 +1745,14 @@ const FLOW = {
       note: "예정된 일정이 없으면 마이페이지 안내와 버튼을 빼고 센터 전화만 둔다.",
       render: function () { return shome({ title: "수업예약", titleSr: true, body: classClosed({ none: true }) }, "class"); } },
     { id: "notice-tab", group: "탭별 모습", name: "공지사항 탭 · 닫힘",
-      api: "09 → canReadAnnouncements=false → 26 list_announcements·27은 부르지 않는다", cases: ["T28"],
+      api: "09 → canReadAnnouncements=false → 26 list_announcements·27은 부르지 않는다 · 26·27 서버 미구현, 구현 후 동작", cases: ["T28"],
       refs: [R07P, R02N, "screen-flows.md:205 09에서 공지 열람을 허용할 때만 27로"],
-      note: "읽어 둔 공지 목록도 남기지 않는다. 빈 목록(공지 없음)이나 조회 실패와 다른 글로 구분한다.",
+      note: "읽어 둔 공지 목록도 남기지 않는다. 이 화면은 09의 값만으로 정해지고, 열렸을 때 부를 26·27은 서버 미구현이라 구현 후 동작한다. 빈 목록(공지 없음)이나 조회 실패와 다른 글로 구분한다.",
       render: function () { return shome({ title: "공지사항", body: noticeClosed() }, "notice"); } },
     { id: "my", group: "탭별 모습", name: "마이페이지 · 본인 일정과 지난 수업은 그대로",
-      api: "X2, 09 → today=2027-01-10 → 16(C, 2027-01-10, 9999-12-31) → upcoming 4건 · X2 서버 미구현, 구현 후 동작", cases: ["T13"],
+      api: "X2, 09 → today=2027-01-10 → 16(C, 2027-01-10, 9999-12-31) → upcoming 4건", cases: ["T13"],
       refs: [R02M, R07A, R07C, "흐름 12 my와 같은 화면"],
-      note: "서버 미구현, 구현 후 동작(X2). 평소 마이페이지와 똑같다. 본인 일정을 눌러 14를 열고 거기서 취소한다. 1월 19일 기초 요가는 1월 12일과 같은 시트라 잇지 않는다. 프로필 수정은 계정 정보라 평소와 같다(흐름 7로 가고 돌아오면 흐름 12의 마이페이지다. 정적 시안의 한계).",
+      note: "평소 마이페이지와 똑같다. 본인 일정을 눌러 14를 열고 거기서 취소한다. 1월 19일 기초 요가는 1월 12일과 같은 시트라 잇지 않는다. 프로필 수정은 계정 정보라 평소와 같다(흐름 7로 가고 돌아오면 흐름 12의 마이페이지다. 정적 시안의 한계).",
       render: function () { return myHome({ body: myBody() }); } },
     { id: "past", group: "탭별 모습", name: "지난 수업 · 2027년 1월",
       api: "16(C, 2027-01-01, 2027-01-11) → past 3건", cases: ["T13"],
@@ -1764,7 +1760,7 @@ const FLOW = {
       note: "다른 달은 흐름 12와 같아 잇지 않는다.",
       render: function () { return { title: "지난 수업", close: BACK_MY, body: monthNav("2027년 1월") + pastList() }; } },
     { id: "past-sheet", group: "탭별 모습", name: "지난 수업 14 열람(출석, 쓴 수강권)",
-      api: "14(L) → 지난 본인 확정, attendance present, usedPassName, canCancelBooking=false", cases: ["T15"],
+      api: "14(L) → 지난 본인 확정(정지 중에도 열림), attendance present, usedPassName, canCancelBooking=false", cases: ["T15"],
       refs: [R07Q, "흐름 12 past-sheet와 같은 시트"],
       note: "지난 확정 예약도 본인 기록이라 14로 열린다(screen-flows.md:323 정지 중 14는 본인 확정 예약만 열람).",
       render: function () { return { title: "지난 수업", close: BACK_MY, body: monthNav("2027년 1월") + pastList(),
@@ -1772,18 +1768,18 @@ const FLOW = {
     { id: "inbox", group: "탭별 모습", name: "알림 내역 · 28은 그대로",
       api: "28 list_notifications(C=가상센터) → announcement(G1)·pass_issued(P2) 읽지 않음", cases: ["T18"],
       refs: [R07Q, "흐름 11 inbox-notice와 같은 목록"],
-      note: "28은 초안에서 허용된 본인 기록이다. 새 수강권 알림은 수강권 탭(17)으로 간다. 모두 읽음과 읽음 처리(29·30)는 아직 미구현이고 초안에 정지 중 허용 여부가 없어 잇지 않았다.",
+      note: "28은 정지 중에도 허용된 본인 기록이다. 새 수강권 알림은 수강권 탭(17)으로 간다. 모두 읽음과 읽음 처리(29·30)는 서버 미구현이고 정지 중 허용 여부도 아직 정해지지 않아 잇지 않았다.",
       render: function () { return { title: "알림 내역", close: { label: "닫기", go: "pass-tab" }, body: listHead(N + " 알림과 모든 센터의 등록 결과", textBtn("모두 읽음", {})) + '<ul class="list" aria-label="알림 내역">' +
         alertItem({ title: "새 공지", body: "1월 휴무 안내", time: "1월 2일 09:00", go: "inbox-notice-closed" }) + alertItem({ title: "새 수강권", body: "1개월 자유권이 등록됐어요.", time: "1월 1일 10:00", go: "pass-tab-2" }) + '</ul>' }; } },
     { id: "inbox-notice-closed", group: "탭별 모습", name: "공지 알림을 눌렀지만 공지는 닫힘",
-      api: "09 → canReadAnnouncements=false → 27 get_announcement(G1)는 부르지 않는다 · 읽음 처리 없음(가정)", cases: ["T18"],
+      api: "09 → canReadAnnouncements=false → 27 get_announcement(G1)는 부르지 않는다 · 읽음 처리 없음(가정) · 27·29 서버 미구현, 구현 후 동작", cases: ["T18"],
       refs: [R07P, R02N, "screen-flows.md:205 공지 등록 알림은 09에서 공지 열람을 허용할 때만 해당 27로"],
       note: "이동할 화면이 닫혀 내역에 머물며 까닭을 알린다. 열지 못한 알림을 읽음으로 바꾸지 않았다(가정).",
       render: function () { return { title: "알림 내역", close: { label: "닫기", go: "pass-tab" }, body: card(notice("info", "지금은 이 공지를 볼 수 없어요", CONTACT) + callRow()) + '<ul class="list" aria-label="알림 내역">' +
         alertItem({ title: "새 공지", body: "1월 휴무 안내", time: "1월 2일 09:00", go: "inbox-notice-closed" }) + alertItem({ title: "새 수강권", body: "1개월 자유권이 등록됐어요.", time: "1월 1일 10:00", go: "pass-tab-2" }) + '</ul>' }; } },
     { id: "set-home", group: "탭별 모습", name: "설정 · 계정 설정은 평소와 같고 센터 관리만 이 흐름으로",
       api: "새 조회 없음", cases: [],
-      refs: ["07-api-specification.md:807 정지 중에도 서비스 전체 탈퇴는 허용한다(제안)", "흐름 7 set-home과 같은 목록"],
+      refs: ["07-api-specification.md:892 정지 중에도 서비스 전체 탈퇴는 허용한다(V25 구현)", "흐름 7 set-home과 같은 목록"],
       note: "센터 관리만 이 흐름의 mgmt로 가고 나머지는 흐름 7·9의 평소 화면이다. 정지한 센터가 있어도 서비스 탈퇴는 평소와 같다.",
       render: function () { return { title: "설정", close: { label: "닫기", go: "pass-tab" }, body: '<ul class="list group" aria-label="설정 메뉴">' + item("로그인 정보", "", L(F7, "account-loading")) + item("알림", "", L(F7, "noti-loading")) + item("화면", "", L(F7, "theme-system")) +
         item("센터 관리", "", { go: "mgmt" }) + item("앱 정보", "", L(F7, "app-info-loading")) + item("로그아웃", "", L("flow-9-exit.html", "logout-dialog")) + item("서비스 탈퇴", "", L("flow-9-exit.html", "wd-detail")) + '</ul>' }; } },
@@ -1805,7 +1801,7 @@ const FLOW = {
       render: function () { return myHome({ body: myBody(), sheet: bookedSheet({ lock: true, foot: btn("예약취소", { kind: "secondary" }) }), dialog: cancelDialog("기초 요가", { busy: true, last: [NO_REBOOK] }) }); } },
     { id: "cancel-done", group: "본인 예약 취소(23)", name: "예약 취소 완료 → 시트 닫힘, 09·16·17 갱신",
       api: "23 → B1 · 09·16·17 갱신(14는 권한이 사라져 다시 부르지 않는다) → 남은 5회·취소 가능 1회", cases: ["T09"],
-      refs: [R07C, "07-api-specification.md:781 취소 후 권한이 사라진 14를 재호출해 성공을 판정하지 않는다", "07-api-specification.md:812 정지 중 취소로 난 빈자리는 승격하지 않고 보존"],
+      refs: [R07C, "07-api-specification.md:866 취소 후 권한이 사라진 14를 재호출해 성공을 판정하지 않는다", "07-api-specification.md:897 정지 중 취소로 난 빈자리는 승격하지 않고 보존"],
       note: "횟수 1회가 복구되고 취소 가능 횟수가 1회 준다(평소와 같음). 난 자리는 대기자에게 넘어가지 않는다. 수업예약이 닫혀 있는 동안에는 다시 예약할 수 없다.",
       render: function () { return myHome({ body: myBody({ skip: ["b1"] }), toast: "예약을 취소했어요" }); } },
     { id: "sheet-b0", group: "본인 예약 취소(23)", name: "취소 마감 지남 · 예약취소 비활성",
@@ -1827,7 +1823,7 @@ const FLOW = {
     { id: "cancel-checking", group: "본인 예약 취소(23)", name: "응답 유실 → X8로 결과 확인 중",
       next: [["DONE", "cancel-done"], ["UNKNOWN → 같은 R로 23 다시", "cancel-busy"], ["X8도 응답 없음", "cancel-unknown"]],
       api: "X8(cancel_booking, R, null, {B1}) · 정지 중에도 허용된 본인 X8", cases: ["T19"],
-      refs: ["07-api-specification.md:947 정지 중에도 결과 확인은 조회다. 회원 X8은 23·25에 C 생략, input {bookingId}", "흐름 13 cancel-checking과 같은 시트"],
+      refs: ["07-api-specification.md:1032 정지 중에도 결과 확인은 조회다. 회원 X8은 23·25에 C 생략, input {bookingId}", "흐름 13 cancel-checking과 같은 시트"],
       render: function () { return myHome({ body: myBody(), sheet: bookedSheet({ top: notice("info", "예약 취소 결과를 확인하는 중", AUTO_CHECK), lock: true, foot: btn("결과 확인", { busy: true }) }) }); } },
     { id: "cancel-unknown", group: "본인 예약 취소(23)", name: "결과를 아직 모름 → 결과 확인만",
       api: "X8 → 응답 없음 · 간격을 늘려 같은 조회 반복 · 23 재전송 없음", cases: ["T19"],
@@ -1841,18 +1837,18 @@ const FLOW = {
       render: function () { return myHome({ body: myBody({ top: card(notice("warn", CANCEL_UNKNOWN_T) + btn("결과 확인", { go: "cancel-checking" })), chips: { b1: chip("확인 중", "off") }, go: { b1: { go: "cancel-unknown" } } }) }); } },
     /* ----- 본인 대기 취소(25) ----- */
     { id: "sheet-b2", group: "본인 대기 취소(25)", name: "14 시트 · 대기중(내 대기 1번) · 지금은 자동 예약되지 않음을 알림",
-      api: "14 → Mine waiting rank 1, canCancelWait=true, waitingPass{remainingUses 4, afterBooking 3, cancelsLeft 2} · 09 canBook=false", cases: ["T12"],
-      refs: [R02W, R07W, R07Q, "02-requirements.md:599 회원은 센터 정지 중에도 아직 마감되지 않은 본인 대기를 취소할 수 있다", "흐름 12 sheet-b2와 같은 시트"],
-      note: "자동 예약되지 않는다는 점과 취소 마감(1월 14일 16:00)에 끝난다는 점을 까닭 없이 사실만 알린다. 자동 예약이 멈췄다는 값이 초안에 없어 09의 canBook=false로 판단한 가정이다. 평소 시트의 \"자동 예약되면 남는 횟수\"와 예상 값 설명은 이 안내와 어긋나 보여 뺐다.",
+      api: "14 → Mine waiting rank 1, canCancelWait=true, canAutoConfirm=false, waitingPass{remainingUses 4, afterBooking 3, cancelsLeft 2}", cases: ["T12"],
+      refs: [R02W, R07W, R07Q, "07-api-specification.md:478 canAutoConfirm은 본인의 유효 대기이고 운영 중이며 폐강 전일 때만 true", "02-requirements.md:599 회원은 센터 정지 중에도 아직 마감되지 않은 본인 대기를 취소할 수 있다", "흐름 12 sheet-b2와 같은 시트"],
+      note: "자동 예약되지 않는다는 점과 취소 마감(1월 14일 16:00)에 끝난다는 점을 까닭 없이 사실만 알린다. 안내를 보일지는 14의 canAutoConfirm=false로만 정한다(09의 canBook으로 미루어 판단하지 않는다). 참이면 평소 시트(흐름 12 sheet-b2)다. 평소 시트의 \"자동 예약되면 남는 횟수\"와 예상 값 설명은 이 안내와 어긋나 보여 뺐다.",
       render: function () { return myHome({ body: myBody(), sheet: waitingSheet() }); } },
     { id: "wait-cancel-dialog", group: "본인 대기 취소(25)", name: "대기 취소 확인창",
-      api: "25 전 · 14로 같은 대기인지 확인 → canCancelWait=true", cases: ["T12"],
+      api: "25 전 · 14로 같은 대기인지 확인 → canCancelWait=true, canAutoConfirm=false", cases: ["T12"],
       refs: ["screen-flows.md:305 25는 취소 한도·잔여와 무관하고 복구·한도 소비·취소 알림이 없다", R07C],
       render: function () { return myHome({ body: myBody(), sheet: waitingSheet({ foot: btn("대기 취소", { kind: "secondary" }) }), dialog: susWaitDialog({ back: "sheet-b2", go: "wait-cancel-busy" }) }); } },
     { id: "wait-cancel-busy", group: "본인 대기 취소(25)", name: "25 처리 중",
       next: [["성공", "wait-cancel-done"], ["STATE_CHANGED(마감으로 이미 끝남)", "wait-cancel-ended"], ["STATE_CHANGED(그사이 복구되어 자동 예약)", "resumed-wait-promoted"]],
       api: "25 cancel_wait(B2, R) → 결과를 바로 받는다", cases: ["T12", "T29"],
-      refs: [R07C, "07-api-specification.md:781 이미 승격·종료 등 상태가 달라지면 STATE_CHANGED"],
+      refs: [R07C, "07-api-specification.md:866 이미 승격·종료 등 상태가 달라지면 STATE_CHANGED"],
       note: "응답 유실은 예약 취소와 같은 X8 확인(cancel-checking 꼴)이라 따로 그리지 않았다.",
       render: function () { return myHome({ body: myBody(), sheet: waitingSheet({ lock: true, foot: btn("대기 취소", { kind: "secondary" }) }), dialog: susWaitDialog({ busy: true }) }); } },
     { id: "wait-cancel-done", group: "본인 대기 취소(25)", name: "대기 취소 완료 → 09·16 갱신",
@@ -1921,7 +1917,7 @@ const FLOW = {
     { id: "detail-rejected", group: "센터 검색·신청", name: "거절된 센터 상세 · 새 등록을 받지 않음(푸른센터도 정지인 별도 가정)",
       api: "05 항목 → status rejected, canRequestJoin=false · 06은 보내지 않는다", cases: ["T25"],
       refs: [R07J, R02M, "screen-flows.md:156 재신청은 05 상세에서 가능 여부를 확인한다", "흐름 4 detail-rejected-closed와 같은 화면"],
-      note: "센터 관리의 거절 카드에서 다시 신청을 누르면 온다. 09 requests 행에는 신청 가능 값이 없어 카드에서 미리 끄지 않고 05를 읽은 상세에서 막는다. 거절 카드는 센터 관리에서 지울 수 있다.",
+      note: "센터 관리의 거절 카드에서 다시 신청을 누르면 온다. 09 requests 행의 canRequestAgain=false로도 알 수 있지만, 까닭과 센터 전화를 함께 보이도록 카드에서 미리 끄지 않고 05를 새로 읽은 상세에서 막는다. 거절 카드는 센터 관리에서 지울 수 있다.",
       render: function () { return { title: PR.name, close: back({ go: "mgmt" }), body: detailBody(PR, notice("info", "이전 신청이 거절됐어요")), foot: btn("센터 등록", { disabled: APPLY_WHY }) }; } },
     { id: "apply-detail", group: "센터 검색·신청", name: "신청이 열려 있던 때 읽어 둔 도담센터 상세(별도 가정)",
       api: "05 항목 → status none, canRequestJoin=true(읽어 둔 값)", cases: [],
@@ -1944,48 +1940,33 @@ const FLOW = {
       render: function () { return { title: D.name, close: DETAIL_BACK, body: detailBody(D, notice("warn", "신청되지 않았어요", "센터에 내 정보를 보내지 않았어요.")), foot: btn("센터 등록", { disabled: APPLY_WHY }) }; } },
     /* ----- 센터 관리 ----- */
     { id: "mgmt", group: "센터 관리", name: "센터 관리 · 연결 끊기·신청 취소·지우기는 평소대로(새봄·푸른센터도 정지인 별도 가정)",
-      api: "09 → active=[가상센터 canDisconnect=true, 한빛센터], requests=[새봄센터 pending canCancelRequest=true, 푸른센터 rejected canDeleteRequest=true]", cases: ["T02", "T25"],
-      refs: [R02M, ASK, "흐름 8 mgmt와 같은 화면"],
-      note: "평소 센터 관리와 똑같다. 다시 신청은 상세(detail-rejected)에서 막힌다. 한빛센터의 연결 끊기는 평소와 같아(흐름 8) 잇지 않는다.",
+      api: "09 → active=[가상센터 canDisconnect=true, 한빛센터], requests=[새봄센터 pending canCancelRequest=true, 푸른센터 rejected canDeleteRequest=true], 두 카드 모두 canRequestAgain=false", cases: ["T02", "T25"],
+      refs: [R02M, R07D, "07-api-specification.md:864 전체 센터 순서(10)는 회원 개인의 표시 순서라 정지 C가 섞여도 제한하지 않는다", "흐름 8 mgmt와 같은 화면"],
+      note: "평소 센터 관리와 똑같다. 순서 바꾸기도 제한이 없어 흐름 8의 reorder로 간다(그 뒤로는 흐름 8 화면이다. 정적 시안의 한계). 다시 신청은 상세(detail-rejected)에서 막힌다. 한빛센터의 연결 끊기는 평소와 같아(흐름 8) 잇지 않는다.",
       render: function () { return mgmt(); } },
-    { id: "reorder", group: "센터 관리", name: "순서 바꾸기 · 가상센터 자리는 그대로(두 곳이라 바꿀 순서 없음)",
-      api: "10 전 · 09 active 순서 [가상센터(정지됨), 한빛센터]", cases: [],
-      refs: ["07-api-specification.md:779 전체 센터 순서(10)처럼 여러 C가 섞이는 입력은 정지 C의 위치를 바꾸지 않는 범위만 허용하는 안이다", "흐름 8 reorder와 같은 화면"],
-      note: "\"위치를 바꾸지 않는 범위\"를 그 센터가 목록에서 차지한 번호가 그대로인 것으로 읽었다(가정). 두 곳뿐이면 한빛센터를 옮길 자리가 없어 모든 화살표가 꺼진다. 저장 버튼 위에는 \"순서를 바꾸면…\" 대신 바꿀 순서가 없다는 까닭을 둔다. 앱이 어느 센터가 고정인지 알 값이 초안에 없어 백엔드에 묻는다.",
-      render: function () { return { title: "순서 바꾸기", close: { label: "취소", go: "mgmt" }, body: REORDER_LEAD + '<ul class="list" aria-label="센터 순서">' + fixedRow(1) + reorderItem(2, "한빛센터", { up: OFF, down: OFF }) + '</ul><p class="reason">' + FIXED + '</p>', foot: btn("저장", { disabled: "바꿀 수 있는 순서가 없어요" }) }; } },
-    { id: "reorder-3", group: "센터 관리", name: "순서 바꾸기 · 등록 센터 세 곳(별도 가정) · 나머지끼리만 바꿈",
-      api: "10 전 · 09 active 순서 [가상센터(정지됨), 한빛센터, 새봄센터]", cases: [],
-      refs: ["07-api-specification.md:779 전체 센터 순서(10)처럼 여러 C가 섞이는 입력은 정지 C의 위치를 바꾸지 않는 범위만 허용하는 안이다"],
-      note: "가상센터는 1번에 고정이고 한빛센터와 새봄센터만 서로 바꿀 수 있다.",
-      render: function () { return { title: "순서 바꾸기", close: { label: "취소", go: "mgmt" }, body: REORDER_LEAD + '<ul class="list" aria-label="센터 순서">' + fixedRow(1) + reorderItem(2, "한빛센터", { up: OFF, down: { go: "reorder-3-moved" } }) + reorderItem(3, "새봄센터", { up: { go: "reorder-3-moved" }, down: OFF }) + '</ul><p class="reason">' + FIXED + '</p>', foot: btn("저장", { disabled: SAVE_WHY }) }; } },
-    { id: "reorder-3-moved", group: "센터 관리", name: "새봄센터를 위로 옮김 · 저장할 수 있음",
-      api: "10 reorder_centers 전 · 새 순서 [가상센터, 새봄센터, 한빛센터](정지 C는 1번 그대로)", cases: [],
-      refs: ["07-api-specification.md:779 전체 센터 순서(10)처럼 여러 C가 섞이는 입력은 정지 C의 위치를 바꾸지 않는 범위만 허용하는 안이다", "흐름 8 reorder-moved와 같은 화면"],
-      note: "저장부터는 흐름 8(reorder-saving)과 같아 잇지 않는다.",
-      render: function () { return { title: "순서 바꾸기", close: { label: "취소", go: "mgmt" }, body: REORDER_LEAD + '<ul class="list" aria-label="센터 순서">' + fixedRow(1) + reorderItem(2, "새봄센터", { moved: true, up: OFF, down: { go: "reorder-3" } }) + reorderItem(3, "한빛센터", { up: { go: "reorder-3" }, down: OFF }) + '</ul><p class="reason">' + FIXED + '</p>', foot: btn("저장", {}) }; } },
     /* ----- 센터 연결 끊기(11·12) ----- */
     { id: "dc-loading", group: "센터 연결 끊기(11·12)", name: "연결 끊기 · 11 미리보기 조회 중",
       next: [["11 성공", "dc-dialog"], ["11 실패(흐름 8과 같음)", F8 + "?s=dc-preview-error"]],
       api: "11 preview_disconnect(C=가상센터) 조회 중", cases: ["T16"],
-      refs: [R02M, ASK, "흐름 8 dc-loading과 같은 확인창"],
+      refs: [R02M, R07D, "흐름 8 dc-loading과 같은 확인창"],
       note: "11 실패는 흐름 8 dc-preview-error와 같다.",
       render: function () { return mgmt({}, { dialog: { title: DC_TITLE, body: loading("바뀌는 일정을 확인하는 중"), buttons: btn("돌아가기", { kind: "secondary", block: false, go: "mgmt", esc: true }) + disBtn("연결 끊기", "danger") } }); } },
     { id: "dc-dialog", group: "센터 연결 끊기(11·12)", name: "연결 끊기 확인창 · 다시 신청할 수 없음을 먼저 알림",
-      api: "11 → cancel 2·endWait 1·keep 1, refundUses 2 · canRequestAgain=false(초안에 없는 우리 제안)", cases: ["T16"],
-      refs: ["02-requirements.md:683~688 끊을 때 처리와 확인 팝업", R02M, ASK, "07-api-specification.md:219 11 반환", "흐름 8 dc-dialog와 같은 글"],
-      note: "맨 위 한 줄 말고는 평소 확인창과 같다. 05의 canRequestJoin은 등록 중(active)이면 늘 false라 이 줄을 보일지 정할 수 없다. 11 응답에 다시 신청할 수 있는지를 더하는 안을 백엔드에 묻는다.",
+      api: "11 → cancel 2·endWait 1·keep 1, refundUses 2, canRequestAgain=false", cases: ["T16"],
+      refs: ["02-requirements.md:683~688 끊을 때 처리와 확인 팝업", R02M, R07D, R07G, "07-api-specification.md:243 11 반환", "흐름 8 dc-dialog와 같은 글"],
+      note: "맨 위 한 줄 말고는 평소 확인창과 같다. 05의 canRequestJoin은 등록 중(active)이면 늘 false라 쓰지 않고, 11의 canRequestAgain=false일 때만 이 줄을 보인다. 참이면 평소 확인창(흐름 8 dc-dialog)이다.",
       render: function () { return mgmt({}, { dialog: dcDialog({}) }); } },
     { id: "dc-busy", group: "센터 연결 끊기(11·12)", name: "12 처리 중",
       next: [["성공 → 09·28", "dc-done"], ["응답 유실", "dc-checking"], ["이미 해제됨(흐름 8과 같음)", F8 + "?s=dc-gone"]],
       api: "12 disconnect_center(C=가상센터, R) → 응답 대기", cases: ["T16", "T19"],
-      refs: [ASK, "07-api-specification.md:220 실행 시 active와 마감 재검사", "02-requirements.md:907 연결 끊기로 빈자리가 나도 자동 예약(승격)은 없다"],
+      refs: [R07D, "07-api-specification.md:244 실행 시 active와 마감 재검사", "02-requirements.md:907 연결 끊기로 빈자리가 나도 자동 예약(승격)은 없다"],
       note: "취소 마감 전 예약·대기만 취소하고 횟수를 복구하며 취소 가능 횟수는 줄지 않는다. 난 자리는 다른 대기 회원에게 넘어가지 않는다. 이미 끊긴 경우는 흐름 8 dc-gone과 같다.",
       render: function () { return mgmt({}, { close: null, dialog: dcDialog({ busy: true }) }); } },
     { id: "dc-checking", group: "센터 연결 끊기(11·12)", name: "응답 유실 → X8로 결과 확인 중",
       next: [["DONE", "dc-done"], ["UNKNOWN", "dc-unknown"]],
       api: "X8(disconnect_center, R, C, {}) → 응답 대기", cases: ["T19"],
-      refs: ["07-api-specification.md:220 유실은 X8로 확인하고 결과가 있으면 등록 없이 DONE", "screen-flows.md:178 응답 유실은 X8에서 먼저 원 동작·R을 대조", "흐름 8 dc-checking과 같은 화면"],
-      note: "정지한 센터에서도 12의 결과를 확인할 수 있어야 한다(X8 범위에 12 추가 요청). 결과를 확인하는 동안 가상센터의 \"연결 끊기\"는 눌리지 않는다(중복 제출 막음, screen-flows.md:177).",
+      refs: ["07-api-specification.md:244 유실은 X8로 확인하고 결과가 있으면 등록 없이 DONE", "screen-flows.md:178 응답 유실은 X8에서 먼저 원 동작·R을 대조", "흐름 8 dc-checking과 같은 화면"],
+      note: "정지한 센터에서도 X8로 12의 결과를 확인한다(07-api-specification.md:1032). 결과를 확인하는 동안 가상센터의 \"연결 끊기\"는 눌리지 않는다(중복 제출 막음, screen-flows.md:177).",
       render: function () { return mgmt({ lockDc: true, top: notice("info", "연결 끊기 결과를 확인하는 중", AUTO_CHECK) }, { close: null }); } },
     { id: "dc-unknown", group: "센터 연결 끊기(11·12)", name: "결과를 아직 모름 → 다시 보내지 않고 확인만",
       api: "X8 → UNKNOWN · 12 재전송 없음", cases: ["T19"],
@@ -1999,7 +1980,7 @@ const FLOW = {
       render: function () { return mgmt({ left: true }, { close: back({ go: "set-left" }), toast: "가상센터 연결을 끊었어요" }); } },
     { id: "set-left", group: "센터 연결 끊기(11·12)", name: "연결을 끊은 뒤의 설정",
       api: "새 조회 없음", cases: [],
-      refs: ["07-api-specification.md:807 정지 중에도 서비스 전체 탈퇴는 허용한다(제안)", "흐름 7 set-home과 같은 목록"],
+      refs: ["07-api-specification.md:892 정지 중에도 서비스 전체 탈퇴는 허용한다(V25 구현)", "흐름 7 set-home과 같은 목록"],
       note: "닫으면 한빛센터의 수강권 탭(other-left)이다.",
       render: function () { return { title: "설정", close: { label: "닫기", go: "other-left" }, body: '<ul class="list group" aria-label="설정 메뉴">' + item("로그인 정보", "", L(F7, "account-loading")) + item("알림", "", L(F7, "noti-loading")) + item("화면", "", L(F7, "theme-system")) +
         item("센터 관리", "", { go: "dc-done" }) + item("앱 정보", "", L(F7, "app-info-loading")) + item("로그아웃", "", L("flow-9-exit.html", "logout-dialog")) + item("서비스 탈퇴", "", L("flow-9-exit.html", "wd-detail")) + '</ul>' }; } },
@@ -2020,24 +2001,24 @@ const FLOW = {
       render: function () { return { title: N, close: { label: "뒤로", icon: "back", go: "search-left" }, body: detailBody(G), foot: btn("센터 등록", { disabled: APPLY_WHY }) }; } },
     /* ----- 신청 카드(07·08) ----- */
     { id: "req-cancel-dialog", group: "신청 카드(07·08)", name: "승인 대기 신청 취소 확인창(07)",
-      api: "07 cancel_join(C,J) 전 · 09 canCancelRequest=true, canRequestAgain=false(초안에 없는 우리 제안)", cases: ["T02", "T24"],
-      refs: [R02M, ASK, "02 CTR-08(02-requirements.md:193)", "흐름 8 req-cancel-dialog와 같은 확인창"],
-      note: "연결 끊기와 같은 까닭으로, 취소하면 새 등록을 받을 때까지 다시 신청할 수 없다는 줄을 더했다(작성 쪽 제안).",
+      api: "07 cancel_join(C,J) 전 · 09 canCancelRequest=true, canRequestAgain=false", cases: ["T02", "T24"],
+      refs: [R02M, R07D, R07G, "02 CTR-08(02-requirements.md:193)", "흐름 8 req-cancel-dialog와 같은 확인창"],
+      note: "연결 끊기와 같은 까닭으로, 취소하면 새 등록을 받을 때까지 다시 신청할 수 없다는 줄을 보인다. 그 카드의 canRequestAgain=false일 때만이고, 참이면 평소 확인창(흐름 8 req-cancel-dialog)이다.",
       render: function () { return mgmt({}, { dialog: { title: "새봄센터 신청을 취소할까요?", body: '<p>' + "취소하면 센터에 보낸 신청이 사라져요." + '</p>' + bullets([{ alert: "지금은 새 등록을 받지 않아요. 취소하면 새 등록을 받을 때까지 다시 신청할 수 없어요" }]), buttons: btn("돌아가기", { kind: "secondary", block: false, go: "mgmt", esc: true }) + btn("신청 취소", { kind: "danger", block: false, go: "req-cancel-busy" }) } }); } },
     { id: "req-cancel-busy", group: "신청 카드(07·08)", name: "07 처리 중",
       next: [["성공 → 09", "req-cancel-done"], ["STATE_CHANGED(승인이 먼저, 흐름 8과 같음)", F8 + "?s=req-cancel-changed"]],
       api: "07(C,J,R) → 응답 대기", cases: ["T02"],
-      refs: [ASK, "07-api-specification.md:215 본인 pending만, 승인 선착은 상태", "흐름 8 req-cancel-busy와 같은 화면"],
-      note: "응답 유실은 다른 변경과 같이 X8로 확인한다(따로 그리지 않음).",
+      refs: [R07D, "07-api-specification.md:239 본인 pending만, 승인 선착은 상태", "흐름 8 req-cancel-busy와 같은 화면"],
+      note: "응답 유실은 다른 변경과 같이 X8로 확인한다(정지 중에도 같다. 따로 그리지 않음).",
       render: function () { return mgmt({ busyCancel: true }); } },
     { id: "req-cancel-done", group: "신청 카드(07·08)", name: "신청 취소 완료(새봄센터 카드 사라짐)",
       api: "07 OK → 09 requests=[푸른센터 rejected]", cases: ["T24"],
-      refs: ["07-api-specification.md:222 07·08은 해당 신청과 동의를 지운다"],
+      refs: ["07-api-specification.md:246 07·08은 해당 신청과 동의를 지운다"],
       render: function () { return mgmt({ noPending: true }, { toast: "신청을 취소했어요" }); } },
     { id: "rej-delete-busy", group: "신청 카드(07·08)", name: "거절 카드 지우기 08 처리 중(확인창 없음)",
       next: [["성공 → 09", "rej-delete-done"], ["STATE_CHANGED(이미 지운 신청, 흐름 8과 같음)", F8 + "?s=rej-delete-changed"]],
       api: "08 delete_rejected_join(C,J,R) → 응답 대기 · 09 canDeleteRequest=true", cases: ["T25"],
-      refs: [R02M, ASK, "screen-flows.md:156 거절은 확인창 없이 바로 지운다(08)", "흐름 8 rej-delete-busy와 같은 화면"],
+      refs: [R02M, R07D, "screen-flows.md:156 거절은 확인창 없이 바로 지운다(08)", "흐름 8 rej-delete-busy와 같은 화면"],
       render: function () { return mgmt({ busyDelete: true }); } },
     { id: "rej-delete-done", group: "신청 카드(07·08)", name: "거절 카드 지움(푸른센터 카드 사라짐)",
       api: "08 OK → 09 requests=[새봄센터 pending]", cases: ["T25"],
@@ -2094,8 +2075,6 @@ const FLOW = {
       render: function () { return xhome({ title: "마이페이지", titleSr: true, body: myBody({ go: { b0: L(F12, "sheet-b0"), b1: L(F12, "sheet-b1"), b2: L(F12, "sheet-b2") }, past: L(F12, "past") }) }, "my"); } }
   ]
 };
-/* 12.2절은 구현 전 초안이다. 조작판의 호출 칸마다 밝힌다 */
-FLOW.states.forEach(function (s) { s.api += ' <em>(07 12.2절 Q-62 초안과 사용자 결정 기준 · 구현 전)</em>'; });
 /* ===== 흐름 정의 끝 ===== */
 App.init();
 </script>
