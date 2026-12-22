@@ -351,7 +351,7 @@ class DisconnectIntegrationTest extends BookingIntegrationTestSupport {
 		assertThat(withdraw(leaver.token()).status()).isEqualTo(200);
 		assertFailure(adminDisconnect(gym.admin(), gym.center(), gone.centerMemberId(), UUID.randomUUID()), 409,
 				"STATE_CHANGED");
-		Admin revoked = newAdmin(gym.center());
+		Admin revoked = gym.admin();
 		revokeAdmin(gym.center(), revoked.adminId());
 		assertFailure(adminDisconnect(revoked, gym.center(), mine.centerMemberId(), UUID.randomUUID()), 403,
 				"ACCESS_DENIED");

@@ -108,7 +108,7 @@ public class AuthService {
 		Instant now = this.clock.instant();
 		if (purpose == OtpPurpose.CHANGE_PHONE) {
 			// 번호 변경은 현 세션 필요(07 A1), 서버가 비밀번호 확인 뒤 10분을 강제(01 9장, 사용자 결정 2026-12-20).
-			if (principalOrNull == null) {
+			if (principalOrNull == null || !TokenService.AUDIENCE_MEMBER.equals(principalOrNull.audience())) {
 				throw new ApiException(ErrorCode.SESSION_INVALID);
 			}
 			if (!RecentAuthentication.isRecent(principalOrNull.passwordVerifiedAt(),

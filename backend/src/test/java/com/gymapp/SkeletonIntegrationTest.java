@@ -104,10 +104,10 @@ class SkeletonIntegrationTest {
 	@Test
 	void flywayAppliedBaselineAndAppConnectsAsAppRole() throws Exception {
 		try (Connection c = deployConnection()) {
-			// V16(가입 여부 조회)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
+			// V18(관리자 로그인)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
 			assertThat(queryString(c, "select string_agg(version || ':' || success, ',' order by installed_rank) "
 					+ "from flyway.flyway_schema_history where version is not null"))
-				.isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true,9:true,10:true,11:true,12:true,13:true,14:true,15:true,16:true");
+				.isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true,9:true,10:true,11:true,12:true,13:true,14:true,15:true,16:true,17:true,18:true");
 			assertThat(queryString(c, "show server_version")).startsWith("17.");
 			assertThat(queryString(c, "show timezone")).isEqualTo("Asia/Seoul");
 		}

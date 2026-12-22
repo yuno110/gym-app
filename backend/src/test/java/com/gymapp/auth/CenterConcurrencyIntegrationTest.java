@@ -61,11 +61,12 @@ class CenterConcurrencyIntegrationTest extends CenterIntegrationTestSupport {
 	}
 
 	@Test
-	void concurrentDecisionsByDifferentAdminsApplyOnce() throws Exception {
+	void concurrentDecisionsByDifferentHeadSessionsApplyOnce() throws Exception {
 		UUID center = provisionCenter("관리자경합-" + UUID.randomUUID());
 		List<Admin> admins = new ArrayList<>();
+		Admin head = newAdmin(center);
 		for (int i = 0; i < 4; i++) {
-			admins.add(newAdmin(center));
+			admins.add(adminSession(head.accountId(), head.adminId()));
 		}
 		String token = newMemberToken();
 		UUID joinId = join(token, center);

@@ -38,5 +38,13 @@ const wrongMember: member.QueryBody = { operation: 'reject_join', centerId: id, 
 const wrongAdmin: admin.QueryBody = { operation: 'book_class', input: { classId: id, passId: id }, requestId: id };
 // @ts-expect-error 신청 승인은 회원 기능이 아니다.
 member.approveJoin;
-// @ts-expect-error 관리자 아이디 로그인 미구현. 회원 로그인도 이 앱에 없다.
+declare const account: admin.AdminLoginResponse;
+const mustChange: boolean = account.data.passwordChangeRequired;
+// @ts-expect-error 관리자 토큰 갱신은 쿠키 전용이다.
+account.data.refreshToken;
+// @ts-expect-error 관리자 로그인은 회원 SDK에 노출하지 않는다.
+member.adminLogin;
+// @ts-expect-error 관리자 인증 변경에는 전용 헤더가 필요하다.
+admin.adminLogin({ body: { loginId: id, password: id } });
+// @ts-expect-error 회원 로그인은 관리자 SDK에 없다.
 admin.login;

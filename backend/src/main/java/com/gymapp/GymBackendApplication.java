@@ -25,6 +25,10 @@ public class GymBackendApplication {
 
 	public static void main(String[] args) {
 		TimeZone.setDefault(TimeZone.getTimeZone(SERVICE_TIME_ZONE));
+		if (args.length > 0 && "admin-bootstrap".equals(args[0])) {
+			com.gymapp.auth.AdminBootstrap.run(args);
+			return;
+		}
 		SpringApplication.run(GymBackendApplication.class, args);
 	}
 

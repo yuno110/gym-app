@@ -22,7 +22,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * V4 센터·신청 시험의 공통 부분. 센터는 운영 실행 역할(gym_op_center)로 O2 를, 관리자는 시험용 관리자 계정·admin_web 세션을
- * 배포 계정으로 직접 넣은 뒤 운영 실행 역할(gym_op_admin)로 O3 grant_admin 을 불러 만든다(관리자 로그인·쿠키 D17 은 다음 단계).
+ * 배포 계정으로 직접 넣은 뒤 운영 실행 역할(gym_op_admin)로 O3 grant_admin 을 불러 만든다(V17 최고 관리자, 인증 시험은 실제 로그인).
  * 관리자 접근 토큰은 앱과 같은 {@link TokenService} 로 대상 admin_web 을 발급한다.
  */
 abstract class CenterIntegrationTestSupport extends AuthIntegrationTestSupport {
@@ -57,17 +57,25 @@ abstract class CenterIntegrationTestSupport extends AuthIntegrationTestSupport {
 	/** 시험용 관리자 계정·admin_web 세션을 넣고 O3 grant_admin 으로 C 의 권한을 준다. */
 	Admin newAdmin(UUID centerId) throws SQLException {
 		UUID account = UUID.randomUUID();
-		UUID session = UUID.randomUUID();
 		UUID admin = UUID.randomUUID();
+		UUID center = centerId == null ? provisionCenter("미배정-" + account) : centerId;
 		try (Connection c = deployConnection()) {
 			exec(c, "insert into private.accounts (id, kind, login_id) values (?, 'admin', ?)", account,
-					"admin-" + account);
-			exec(c, "insert into private.auth_sessions (id, account_id, audience, last_active_at, expires_at) "
-					+ "values (?, ?, 'admin_web', ?, ?)", session, account, odt(this.clock.base()),
-					odt(this.clock.base().plus(Duration.ofDays(30))));
+					"admin-" + account.toString().substring(0, 22));
+			exec(c, "insert into private.admin_memberships(account_id,center_id,role) values(?,?,'head')", account, center);
 		}
 		if (centerId != null) {
 			grantAdmin(centerId, account, admin);
+		}
+		return adminSession(account, admin);
+	}
+
+	Admin adminSession(UUID account, UUID admin) throws SQLException {
+		UUID session = UUID.randomUUID();
+		try (Connection c = deployConnection()) {
+			exec(c, "insert into private.auth_sessions (id, account_id, audience, last_active_at, expires_at) "
+					+ "values (?, ?, 'admin_web', ?, ?)", session, account, odt(this.clock.base()),
+					odt(this.clock.base().plus(Duration.ofDays(30))));
 		}
 		String token = this.tokens.issueAccessToken(account, session, TokenService.AUDIENCE_ADMIN).value();
 		return new Admin(account, session, admin, token);

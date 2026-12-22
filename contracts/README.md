@@ -1,11 +1,11 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5](../docs/plan/stages/08-backend.md)에서 V16까지 구현한 **56개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V18까지 구현한 **64개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
 | [회원 앱](generated/member/) | X1, 01~25, 28, 32, 34, A1~6, password-check, E1, X8 | 38 |
-| [관리자 웹](generated/admin/) | X3~6, 35~38, 40·41, 45~52, X8 | 19 |
+| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, X3~6, 35~38, 40·41, 45~52, X8 | 27 |
 
 ## 재현
 
@@ -67,9 +67,37 @@ async function start(baseUrl: string, auth: string) {
 
 X1 미게시 때는 빌드를 추정하지 않는다. 회원 A3은 전화번호·비밀번호를, A5는 갱신 토큰을 본문에 넣고 Login을 받는다. A1의 sign_in·reset은 공개이며 change_phone은 현재 세션과 최근 비밀번호 확인이 필요하다. A2는 sign_in·reset, 번호 변경은 A6이다. 일반 로그인과 가입 중단은 02가 같아도 복귀점이 다르다. E1의 requestId는 필수이며 해당 세션에 등록된 기기가 있다면 deviceId도 보낸다.
 
+<a id="admin-auth"></a>
+
+### 관리자 인증과 생성 클라이언트
+
+[AM1·AM2·Y3](../docs/backend/07-api-specification.md#admin-auth)는 관리자 SDK 전용이다. 관리자 웹과 API는 동일 사이트에 배포한다. 설정한 정확한 출처에서 브라우저가 Origin을 붙인다. 인증을 변경하는 여섯 호출은 모두 전용 헤더를 함께 보낸다. 아래는 성공 경로 예시다. `baseUrl`·`loginId`·`password`·`nextPassword`는 실행 시 전달받는다.
+
+```ts
+import * as admin from './generated/admin';
+import { client } from './generated/admin/client.gen';
+
+client.setConfig({ baseUrl, credentials: 'include' });
+const headers = { 'X-Admin-Request': '1' } as const;
+const response = await admin.adminLogin({ headers, body: { loginId, password }, throwOnError: true });
+const session = response.data.data;
+const auth = session.accessToken;
+if (session.passwordChangeRequired) {
+  await admin.adminInitialPassword({ auth, headers, body: { password: nextPassword }, throwOnError: true });
+  // 새 비밀번호로 로그인한다.
+} else {
+  const identity = await admin.adminMe({ auth, throwOnError: true });
+  const centers = await admin.adminCenters({ auth, throwOnError: true });
+}
+```
+
+- 일반 로그인은 15분 접근 토큰을 메모리에만 둔다. 30일 갱신 쿠키는 브라우저가 관리한다. 접근 만료 때 `adminRefresh({ headers })`를 한 번만 호출하고 같은 쿠키로 동시 갱신하지 않는다. 갱신에는 별도 auth나 본문을 주지 않는다. 401로 갱신도 실패하면 해당 세션을 정리한다. 갱신은 센터 8시간·앱 1시간 무활동 기한을 연장하지 않는다.
+- 필수 변경은 제한 세션 발급 뒤 10분 안에 끝낸다. 이때 허용하는 다른 동작은 `adminLogout`뿐이다. 일반 변경은 `adminPasswordCheck` → 10분 안에 `adminPassword` 순서다. 429는 Retry-After를 따른다.
+- [실제 HTTP 시험](smoke.ts)은 격리 DB에서 임시값을 한 번 사용하고 최초 변경과 일반 재로그인을 거친다. Node 시험에서만 Set-Cookie를 읽어 Cookie로 보낸다. 브라우저에서 직접 읽거나 저장하지 않는다. [서버의 허용 출처와 운영 CLI](../backend/README.md#admin-auth)를 함께 본다.
+
 ### 관리자 업무와 미구현 범위
 
-X3 신청 목록 → 35 후보와 검토값 → 36 승인 → X4 연결 확인 → 40 종류·41 수업 개설 → 45 발급을 [시험 코드](smoke.ts)에서 확인할 수 있다. X8에서 관리자 변경이 UNKNOWN이면 같은 키·새 키 모두 재전송하지 않는다. 시험은 [기존 도우미](../backend/src/test/java/com/gymapp/auth/CenterIntegrationTestSupport.java)가 격리 DB에 만든 admin_web 세션과 해당 센터의 권한만 사용한다.
+X3 신청 목록 → 35 후보와 검토값 → 36 승인 → X4 연결 확인 → 40 종류·41 수업 개설 → 45 발급을 [시험 코드](smoke.ts)에서 확인할 수 있다. X8에서 관리자 변경이 UNKNOWN이면 같은 키·새 키 모두 재전송하지 않는다. 시험에서 사용하는 업무 토큰은 AM1로 로그인한 최고 관리자의 토큰이다.
 
 41과 X8 `create_class`의 `startsAt`·`endsAt`은 오프셋을 포함한 RFC 3339 문자열이다. 소수초는 생략하거나 1~6자리로 쓴다. 예를 들어 `2026-12-24T11:00:00.123456+09:00`을 보냈다면 X8의 `input`에도 그 문자열을 그대로 넣는다. 생성된 Fetch 클라이언트는 문자열의 정밀도를 검사하지 않는다. 호출 전에 계약 밖의 입력을 거절하고 Date 변환이나 자릿수 절삭을 하지 않는다.
 
@@ -77,9 +105,9 @@ X3 신청 목록 → 35 후보와 검토값 → 36 승인 → X4 연결 확인 �
 
 X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자에게 `ACCESS_DENIED`다. 공용 명세는 두 코드를 포함하고 각 SDK는 해당 역할의 코드만 노출한다.
 
-[U33~45](../docs/admin-web/screen-flows.md#premise)는 확정된 제품 정책이다. U33은 별도 미확인 목록을 제외한다. U34~41은 지점별 계정, 발급·인계·임시 비밀번호와 권한 관리를 정한다. U42~45는 업무별 정보 범위·선행 권한·이력 최소화·지원 조회를 정한다. [Q-53~60의 이행 제안](../docs/admin-web/backend-requests.md#roles)과 현재 API를 구별한다. 기존 X3·X5·X6 등은 센터 단위로 허용한다. 코치와 지원 접속에 그대로 노출하면 안 된다.
+[U33~45](../docs/admin-web/screen-flows.md#premise)는 확정된 제품 정책이다. U33은 별도 미확인 목록을 제외한다. U34~41은 지점별 계정, 발급·인계·임시 비밀번호와 권한 관리를 정한다. U42~45는 업무별 정보 범위·선행 권한·이력 최소화·지원 조회를 정한다. [Q-53~60의 이행 제안](../docs/admin-web/backend-requests.md#roles)과 현재 API를 구별한다. 기존 X3·X5·X6 등은 해당 센터의 유효한 최고 관리자에게만 허용한다. 코치와 지원 접속에 그대로 노출하면 안 된다.
 
-관리자 로그인·갱신 쿠키, 코치별 제한, 지원 접속, AM·ST·Y 요청은 미구현이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
+코치별 업무 권한, 지원 접속, AM3~11·ST1~5·Y3 외의 Y 요청은 미구현이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
 
 ## 2026-12-22 작성 단계 시험
 
@@ -92,3 +120,7 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 ### 같은 날 수정 후 회귀
 
 두 SDK의 HTTP 요청은 총 117회다. [계약 시험](smoke.ts)은 41과 X8에서 시작·종료 시각 각각에 대해 소수초 생략과 1·6자리 허용, 7·9자리 제외를 검사한다. 소수초를 생략한 수업과 6자리인 수업을 실제로 개설하고 원 입력을 그대로 보낸 X8에서 각각 같은 `classId`와 DONE을 확인했다. 회원 가입 미완료와 관리자 타 센터 조회의 403을 대조하고 [타입 시험](types.test.ts)에서 역할별 403 코드 집합을 고정했다.
+
+### 순서 6 관리자 인증 시험 (2026-12-22)
+
+`npm ci --ignore-scripts`, `npm run generate`, `npm run typecheck`, `npm test`를 실행했다. 32개 생성 파일과 명세가 일치했고 회원 38개·관리자 27개(공통 X8 포함)를 사용해 129회 HTTP 요청으로 64개 호출의 성공과 400·401·403·409·429·503을 확인했다. 브라우저의 실제 쿠키 보관과 배포 환경은 12단계에서 확인한다. 기존 잠금 파일 기준 설치에서 npm은 의존성 취약점 6건(보통 1·높음 2·심각 3)을 보고했다. 이번 변경에서 버전은 유지했다.

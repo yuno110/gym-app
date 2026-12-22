@@ -83,8 +83,11 @@ public class TokenService {
 	}
 
 	public AccessToken issueAccessToken(UUID accountId, UUID sessionId, String audience) {
+		return issueAccessToken(accountId, sessionId, audience, this.clock.instant().plus(this.accessTokenTtl));
+	}
+
+	AccessToken issueAccessToken(UUID accountId, UUID sessionId, String audience, Instant expiresAt) {
 		Instant now = this.clock.instant();
-		Instant expiresAt = now.plus(this.accessTokenTtl);
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 			.issuer(this.issuer)
 			.subject(accountId.toString())

@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, RevokePassData, RevokePassErrors, RevokePassResponses } from './types.gen.js';
+import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, RevokePassData, RevokePassErrors, RevokePassResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,88 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * 임시 로그인만 가능하다. 성공 뒤 새 비밀번호로 다시 로그인한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminInitialPassword = <ThrowOnError extends boolean = false>(options: Options<AdminInitialPasswordData, ThrowOnError>): RequestResult<AdminInitialPasswordResponses, AdminInitialPasswordErrors, ThrowOnError> => (options.client ?? client).put<AdminInitialPasswordResponses, AdminInitialPasswordErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/initial-password',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminLogin = <ThrowOnError extends boolean = false>(options: Options<AdminLoginData, ThrowOnError>): RequestResult<AdminLoginResponses, AdminLoginErrors, ThrowOnError> => (options.client ?? client).post<AdminLoginResponses, AdminLoginErrors, ThrowOnError>({
+    url: '/api/v1/admin/auth/login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 현재 일반 또는 제한 세션을 종료한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminLogout = <ThrowOnError extends boolean = false>(options: Options<AdminLogoutData, ThrowOnError>): RequestResult<AdminLogoutResponses, AdminLogoutErrors, ThrowOnError> => (options.client ?? client).post<AdminLogoutResponses, AdminLogoutErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/logout',
+    ...options
+});
+
+/**
+ * 본인의 정규화 아이디와 현재 앱 관리자 자격을 확인한다.
+ */
+export const adminMe = <ThrowOnError extends boolean = false>(options?: Options<AdminMeData, ThrowOnError>): RequestResult<AdminMeResponses, AdminMeErrors, ThrowOnError> => (options?.client ?? client).get<AdminMeResponses, AdminMeErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/me',
+    ...options
+});
+
+/**
+ * 같은 세션의 비밀번호 확인 후 10분 안에 호출한다. 성공 시 다른 세션을 종료한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminPassword = <ThrowOnError extends boolean = false>(options: Options<AdminPasswordData, ThrowOnError>): RequestResult<AdminPasswordResponses, AdminPasswordErrors, ThrowOnError> => (options.client ?? client).put<AdminPasswordResponses, AdminPasswordErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/password',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 일반 세션의 현재 비밀번호를 확인한다. 세션별 실패 잠금을 적용한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminPasswordCheck = <ThrowOnError extends boolean = false>(options: Options<AdminPasswordCheckData, ThrowOnError>): RequestResult<AdminPasswordCheckResponses, AdminPasswordCheckErrors, ThrowOnError> => (options.client ?? client).post<AdminPasswordCheckResponses, AdminPasswordCheckErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/password-check',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * HttpOnly 쿠키로만 갱신한다. 갱신은 무활동 시간을 연장하지 않는다. 이미 쓴 쿠키를 다시 보내면 해당 세션이 종료된다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminRefresh = <ThrowOnError extends boolean = false>(options: Options<AdminRefreshData, ThrowOnError>): RequestResult<AdminRefreshResponses, AdminRefreshErrors, ThrowOnError> => (options.client ?? client).post<AdminRefreshResponses, AdminRefreshErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-gym-admin',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/auth/refresh',
+    ...options
+});
 
 export const adminBook = <ThrowOnError extends boolean = false>(options: Options<AdminBookData, ThrowOnError>): RequestResult<AdminBookResponses, AdminBookErrors, ThrowOnError> => (options.client ?? client).post<AdminBookResponses, AdminBookErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -179,6 +261,15 @@ export const adminCancelWait = <ThrowOnError extends boolean = false>(options: O
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * 해당 센터에 유효한 권한이 있는 본인의 소속 한 건 또는 빈 목록. 앱 관리자는 빈 목록이다.
+ */
+export const adminCenters = <ThrowOnError extends boolean = false>(options?: Options<AdminCentersData, ThrowOnError>): RequestResult<AdminCentersResponses, AdminCentersErrors, ThrowOnError> => (options?.client ?? client).get<AdminCentersResponses, AdminCentersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/me/centers',
+    ...options
 });
 
 /**

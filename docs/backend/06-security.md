@@ -8,7 +8,7 @@
 
 ## 1. 요청마다 누구인지 결정한다
 
-회원 앱은 Spring이 발급한 접근 토큰(15분)과 갱신 토큰(30일 회전)을 쓴다(결정 D9). 관리자 웹의 발급·갱신은 후속이다. [현재 계약과 시험](../../contracts/README.md)에서 관리자 호출은 격리 DB의 시험 세션과 관리자 전용 접근 토큰을 사용한다. DB에는 앱이 직접 접속하지 않는다. Spring Security가 접근 토큰의 서명·발급자·대상(audience: 회원 앱 / 관리자 웹)·만료를 확인하고, 토큰의 sub가 U, sid가 S다. 누락·잘못된 형식·다른 대상의 토큰은 보호 경로에서 제외한다. Spring은 거래를 열 때 검증한 U·S를 거래 한정 설정값으로 넘기고 DB 함수가 그 값을 읽는다(결정 D3). 본문의 계정·역할·시각, 오래된 토큰 안의 센터 목록은 근거로 쓰지 않는다.
+회원 앱은 Spring이 발급한 접근 토큰(15분)과 갱신 토큰(30일 회전)을 쓴다(결정 D9). 관리자도 [전용 로그인과 회전 쿠키](07-api-specification.md#admin-auth)를 사용한다. 일반 세션은 무활동을 추가로 검사하고 임시 로그인은 10분 제한 세션만 발급한다. DB에는 앱이 직접 접속하지 않는다. Spring Security가 접근 토큰의 서명·발급자·대상(audience: 회원 앱 / 관리자 웹)·만료를 확인하고, 토큰의 sub가 U, sid가 S다. 누락·잘못된 형식·다른 대상의 토큰은 보호 경로에서 제외한다. Spring은 거래를 열 때 검증한 U·S를 거래 한정 설정값으로 넘기고 DB 함수가 그 값을 읽는다(결정 D3). 본문의 계정·역할·시각, 오래된 토큰 안의 센터 목록은 근거로 쓰지 않는다.
 
 | 기호 | DB에서 확인할 조건 | 범위 |
 |---|---|---|
@@ -16,18 +16,20 @@
 | 인증 | 31 계정 id=U, 32 세션의 id=S와 account_id=U 동시 일치 | 관리자 전용을 제외한 본인 가입 상태, 미완료자의 조건부 가입 |
 | 회원 N | 인증과 01.auth_user_id=U | 본인 계정·신청·설정·예외 알림, 센터 검색 |
 | 등록 M(C) | 회원 N과 08.id=M, center_id=C, member_id=N, status=active | 해당 센터 노출 자료와 이 M의 권·예약 |
-| 관리자 A(C) | 유효 세션과 04.id=A, auth_user_id=U, center_id=C, revoked_at IS NULL | 해당 센터의 명시된 관리자 호출만 |
+| 앱 관리자 | 일반 S, 37의 U와 미회수 자격 | 본인 확인. 센터 지원은 별도 읽기 전용 계약 후 허용 |
+| 센터 코치 | 일반 S, 38의 활성 코치 | 본인 확인·유효 소속. 업무는 후속 권한 검사 후 허용 |
+| 관리자 A(C) | 일반 S, 38의 활성 최고 관리자와 04.id=A, auth_user_id=U, center_id=C, revoked_at IS NULL | 해당 센터의 명시된 관리자 호출만 |
 | 운영·작업 | Spring 안의 각 작업과 허용 함수, 운영 CLI | 배포·운영, 예약 작업, 발송, 정리, 약관 W·DB 대조(terms 읽기 전용)를 분리 |
 
 - private.check_actor가 요구 역할마다 위 관계를 32·31에서 직접 확인한다. 로그아웃·갱신 토큰 재사용 감지·탈퇴는 32 행을 지우므로 그 즉시 S의 모든 요청이 거절된다. S가 없는 작업은 별도 시스템 동작으로만 실행한다. 제한·정지 도입 시 유효 조건에 추가한다. 검사 장애·모호한 매핑·NULL은 허용으로 해석하지 않는다.
-- 01이 없고 31.kind=admin이거나 04 매핑이 있으면 관리자 전용이다. 가입·회원 비밀번호 찾기를 차단하고 유효 A만 연다. 관리자 계정이라는 사실만으로 A를 주지 않는다. [02의 관리자 계정](../foundation/02-requirements.md)은 운영자가 별도 발급한다. 예외적으로 두 자격이 함께 있는 데이터를 만나면 방어적으로 호출 종류마다 따로 검사한다. 대리 대상 M으로 로그인 주체를 바꾸지 않는다.
+- 01이 없고 31.kind=admin이거나 04 매핑이 있으면 관리자 전용이다. 가입·회원 비밀번호 찾기를 차단하고 유효 A만 연다. 관리자 계정이라는 사실만으로 A를 주지 않는다. [02의 관리자 계정](../foundation/02-requirements.md)은 앱 관리자가 센터 최고 관리자에게, 최고 관리자가 같은 센터 코치에게 발급한다. 최초 앱 관리자는 운영 CLI로만 만든다. 예외적으로 두 자격이 함께 있는 데이터를 만나면 방어적으로 호출 종류마다 따로 검사한다. 대리 대상 M으로 로그인 주체를 바꾸지 않는다.
 - 가입 미완료자의 보호된 호출은 signup_status와 complete_signup뿐이다. 32의 최근 인증번호 확인(10분 이내, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 31의 확인된 국내 번호와 비밀번호 설정, 관리자 계정·매핑 부재, 만 14세 이상과 현행 service·privacy 두 버전을 확인한다. 가입 경쟁에서 완료된 본인 N만 재사용하고 덮어쓰지 않는다. 공개 약관 웹 문서는 버전과 id를 싣고 DB 원문 조회를 열지 않는다. 이 문서를 내보내는 약관 공개 사이트 W는 앱 서버 밖 정적 호스팅이며 DB 자격을 갖지 않는다([호스팅 결정](terms-site-hosting.md)).
 - is_registered는 010 번호를 8210 형식으로 통일해 01.phone 존재 여부만 반환한다. 이 기능 자체에 번호 열거 위험이 남는다. 가입 판정 전에 [36](04-table-specification.md#s36)으로 번호별·IP별·전체 속도 제한과 일일 상한을 검사한다. 발송과 별도 집계하고 번호·IP 원문은 남기지 않는다. 미가입이면 비밀번호 찾기 인증번호 발송을 생략한다. 발송 중 소멸 또는 인증 후 미가입도 암호 변경 없이 가입으로 보낸다. 인증 후에만 이번 S를 종료한다. 장애를 미가입으로 바꾸지 않는다.
-- 인증번호 발송·확인, 비밀번호 로그인·설정, 토큰 갱신, 번호 변경, 로그아웃은 Spring의 자체 인증 엔드포인트다([07 3절](07-api-specification.md#auth)). 번호 변경 전 비밀번호 재확인과 관리자 화면 차단도 서버가 강제한다. 관리자 웹은 아이디 + 비밀번호 로그인(관리자 웹 U8)과 갱신 토큰용 HttpOnly 쿠키가 정책이다. 구현 때 CORS 허용 출처와 CSRF 대책을 함께 설계한다(결정 D17). 현재는 센터 소속까지만 검사한다. [U33~45와 후속 요청](../admin-web/backend-requests.md#roles)의 코치별 업무·응답 제한과 지원 접속은 미구현이다.
+- 인증번호 발송·확인, 비밀번호 로그인·설정, 토큰 갱신, 번호 변경, 로그아웃은 Spring의 자체 인증 엔드포인트다([07 3절](07-api-specification.md#auth)). 번호 변경 전 비밀번호 재확인과 관리자 화면 차단도 서버가 강제한다. 관리자 웹은 아이디 + 비밀번호 로그인(관리자 웹 U8)과 갱신 토큰용 HttpOnly 쿠키가 정책이다. 관리자 웹과 API는 동일 사이트에 둔다. 관리자 경로와 공용 X8에 정확한 출처만 허용하며 관리자 인증 POST·PUT은 Origin과 X-Admin-Request 값 1을 함께 검사한다. [인증 계약](07-api-specification.md#admin-auth)과 [브라우저 설정](../../backend/README.md#admin-auth)을 따른다. [U33~45](../admin-web/backend-requests.md#roles)의 코치별 업무·필드 제한과 지원 접속은 후속이다.
 
 ### 인증 표 경계
 
-31~36 인증 표([04](04-table-specification.md#auth-tables))는 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 비밀번호·인증번호·토큰 원문은 저장하지 않고 해시만 둔다. 앱·웹·운영자 SQL은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수로만 접근한다(인증 단계 V2에서 확정). 인증 진입 함수는 `gym_auth`(36 조회 집계는 `gym_registered_lookup`) 소유 SECURITY DEFINER이고 `gym_app`은 그 EXECUTE만 받으며 31~36 표 권한은 없다. 인증 표에는 JPA 엔티티를 두지 않는다(결정 D2, 사용자 결정 2026-12-20). 전환 전의 Supabase 관리 객체 경계(`auth.users`·`auth.sessions` 읽기 금지, 미러·래퍼)는 해당 스키마가 없어져 폐기했다.
+31~38 인증 표([04](04-table-specification.md#auth-tables))는 비노출 스키마에 두고 ENABLE·FORCE RLS를 적용한다. 비밀번호·인증번호·토큰 원문은 저장하지 않고 해시만 둔다. 앱·웹·운영자 SQL은 직접 읽거나 쓰지 않는다. Spring의 인증 처리는 전용 함수로만 접근한다(인증 단계 V2에서 확정). 인증 진입 함수는 `gym_auth`(36 조회 집계는 `gym_registered_lookup`) 소유 SECURITY DEFINER이고 `gym_app`은 그 EXECUTE만 받으며 31~38 표 권한은 없다. 인증 표에는 JPA 엔티티를 두지 않는다(결정 D2, 사용자 결정 2026-12-20). 전환 전의 Supabase 관리 객체 경계(`auth.users`·`auth.sessions` 읽기 금지, 미러·래퍼)는 해당 스키마가 없어져 폐기했다.
 
 <a id="rows"></a>
 
@@ -35,10 +37,10 @@
 
 ### 배포 기준
 
-1. DB를 HTTP로 직접 노출하지 않는다. Spring 접속 역할(`gym_app`, 로그인 가능·NOINHERIT·NOBYPASSRLS)은 api 진입 함수와 28 조회, 허용된 private 진입점 EXECUTE와 아래 잠금 표 권한만 받는다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 `gym_deploy` 소유다([역할 표](#roles)). 전환 전에는 `auth.users` FK 때문에 31만 `postgres` 소유 예외였으나 31이 우리 계정 표가 되면서 이 예외는 없다. 31~36도 `gym_deploy` 소유와 ENABLE·FORCE RLS를 적용한다.
+1. DB를 HTTP로 직접 노출하지 않는다. Spring 접속 역할(`gym_app`, 로그인 가능·NOINHERIT·NOBYPASSRLS)은 api 진입 함수와 28 조회, 허용된 private 진입점 EXECUTE와 아래 잠금 표 권한만 받는다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 `gym_deploy` 소유다([역할 표](#roles)). 전환 전에는 `auth.users` FK 때문에 31만 `postgres` 소유 예외였으나 31이 우리 계정 표가 되면서 이 예외는 없다. 31~38도 `gym_deploy` 소유와 ENABLE·FORCE RLS를 적용한다.
 2. 앱 객체의 PUBLIC·Spring 접속 역할·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html). 전역 회수는 함수를 만드는 `gym_*` 역할마다 배포 거래 안에서 `SET ROLE` 뒤 `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`으로 한다. 관리 역할이 `FOR ROLE`로 대신 실행하면 그 역할의 권한 상속(INHERIT)이 필요해 `42501 permission denied to change default privileges`로 거절된 실측이 있다(8-9, Supabase `postgres` 기준). 관리형 공급자의 관리 역할에서 같은지는 **D6 뒤 재확인**한다. 우리 마이그레이션은 public에 객체를 만들지 않는다.
-3. Spring 접속 역할은 api와 필요한 private 진입점의 스키마 USAGE, 공지 열 조회를 구현하면 app USAGE를 받는다(V16까지는 없음). core 사용 금지다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. 관리 역할도 `gym_*` 역할의 구성원 INHERIT와 SET을 평소 모두 FALSE로 둔다. `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다. 예외는 두 가지다. 배포(마이그레이션) 거래 안에서는 `SET ROLE`로 소유자를 정하는 구간 동안만 SET을 켜고([배포 거래의 SET](#deploy-set)), 백업 복원 작업 동안은 복원 대상 역할의 INHERIT·SET을 일시 완화한다([백업 복원](#restore)). 어느 쪽이든 끝나면 `pg_auth_members`에서 INHERIT·SET이 모두 FALSE인지 확인한다(사용자 결정 2026-12-17: 배포 때만 SET TRUE). 두 예외의 구체 방식은 관리형 공급자에서 **D6 뒤 재확인**한다.
-4. 표 전부(01~28, 31~36) ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS 역할은 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 전환 전의 예외(auth 관리 객체 읽기 래퍼, 미러 정기 대조)는 폐기했다. [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 따른다.
+3. Spring 접속 역할은 api와 필요한 private 진입점의 스키마 USAGE, 공지 열 조회를 구현하면 app USAGE를 받는다(V18까지는 없음). core 사용 금지다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. 관리 역할도 `gym_*` 역할의 구성원 INHERIT와 SET을 평소 모두 FALSE로 둔다. `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다. 예외는 두 가지다. 배포(마이그레이션) 거래 안에서는 `SET ROLE`로 소유자를 정하는 구간 동안만 SET을 켜고([배포 거래의 SET](#deploy-set)), 백업 복원 작업 동안은 복원 대상 역할의 INHERIT·SET을 일시 완화한다([백업 복원](#restore)). 어느 쪽이든 끝나면 `pg_auth_members`에서 INHERIT·SET이 모두 FALSE인지 확인한다(사용자 결정 2026-12-17: 배포 때만 SET TRUE). 두 예외의 구체 방식은 관리형 공급자에서 **D6 뒤 재확인**한다.
+4. 표 전부(01~28, 31~38) ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS 역할은 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 전환 전의 예외(auth 관리 객체 읽기 래퍼, 미러 정기 대조)는 폐기했다. [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 따른다.
 
 <a id="roles"></a>
 
@@ -48,7 +50,7 @@
 
 | 역할 | 상태 | 용도 | 소유 객체와 받는 권한 |
 |---|---|---|---|
-| `gym_deploy` | 유지 | 배포 전용 소유자 | 스키마 `api`·`app`·`private`·`core`, 업무 표와 private.shedlock, 31~36, `private.set_row_timestamps`, 잠금 함수 `private.lock_namespace`·`account_lock_key`·`lock_account` |
+| `gym_deploy` | 유지 | 배포 전용 소유자 | 스키마 `api`·`app`·`private`·`core`, 업무 표와 private.shedlock, 31~38, `private.set_row_timestamps`, 잠금 함수 `private.lock_namespace`·`account_lock_key`·`lock_account` |
 | `gym_signup` | 유지 | complete_signup·signup_status 소유자(V3) | private·app·core USAGE, 잠금 함수 세 개·`request_actor`·가입 도우미·`core.check_terms` EXECUTE, 01·03 가입 경로와 31·32의 가입 판정 열, 02 읽기, 25 가입 결과만 |
 | `gym_phone_change` | 추가(V3) | change_phone 소유자 | private·app USAGE, 잠금 함수 세 개·`request_actor` EXECUTE, 31·01의 phone과 식별 열 SELECT·UPDATE, 32 판정 열 읽기. EXECUTE는 `gym_auth`만 |
 | `gym_withdrawal` | 추가(V3, 가칭) | request_withdrawal 소유자 | private·app USAGE, 잠금 함수 세 개·`request_actor` EXECUTE, 32 판정 열 읽기, 01 잠금·삭제, 31 삭제, 주체 회원의 25 삭제. V6부터 예약 정리 연결 `private.close_withdrawn_bookings` EXECUTE만 더했다(17~19 표 권한 없음). 실행 통로(`gym_command_exec`)로 옮길지는 아직 정하지 않았다 |
@@ -122,8 +124,23 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 | `gym_registered_lookup` | NOLOGIN·NOINHERIT·NOBYPASSRLS, private·app USAGE. DEFINER `is_registered` 소유, `lock_namespace` EXECUTE. 01 phone만 SELECT(`members_registered_lookup_select`, 전체). 36 phone_hash·client_ip_hash·checked_at만 SELECT·INSERT(`phone_status_lookup_read`·`phone_status_lookup_insert`, 전체) |
 | `gym_auth_prune` | 기존 DEFINER `prune_auth` 교체, `gym_app` EXECUTE 유지. `lock_namespace` EXECUTE로 36 삭제 직전 조회와 같은 거래 잠금(72008, 0)을 잡는다. 36 checked_at만 SELECT와 행 DELETE(`phone_status_prune_read`·`phone_status_prune_delete`, DB 문장 시각에서 24시간 경과). 두 해시 열 읽기 불가 |
 
-- Spring 접속 역할에 private USAGE가 생기더라도 인증 표 31~36에는 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다. V2에서 private USAGE를 주었고 `backend/src/test/java/com/gymapp/auth/AuthDatabaseIntegrationTest.java`가 직접 조회·변경 거절(42501)을, V3의 `MemberDatabaseIntegrationTest.java`가 01·02·03·23·25와 내부 함수(change_phone·remove_device·도우미·core.check_terms)의 직접 접근 거절을 확인한다.
+- Spring 접속 역할에 private USAGE가 생기더라도 인증 표 31~38에는 권한이 없고 FORCE RLS가 걸려 있어 막혀야 하므로 회귀 시험(N13)으로 확인한다. V2에서 private USAGE를 주었고 `backend/src/test/java/com/gymapp/auth/AuthDatabaseIntegrationTest.java`가 직접 조회·변경 거절(42501)을, V3의 `MemberDatabaseIntegrationTest.java`가 01·02·03·23·25와 내부 함수(change_phone·remove_device·도우미·core.check_terms)의 직접 접근 거절을 확인한다.
 - 전환 전 `postgres`의 `gym_*` 구성원(명시 행과 ADMIN 행)에 관한 실측은 Supabase 기준이다. 관리형 공급자의 관리 역할로 같은 구성을 만들 수 있는지는 **D6 뒤 재확인**한다.
+
+#### V17·V18 관리자 인증 권한
+
+기존 `gym_app` 공통 로그인·Flyway 배포 계정 분리를 유지한다. 배포 시 `gym_deploy`·`gym_auth`·`gym_admin_grant`·`gym_actor_check` 중 해당 이관에서 필요한 역할에만 SET을 임시 허용하고 같은 거래에서 SET과 private CREATE를 회수한다. 새 운영 역할 및 함수 소유자는 NOLOGIN·NOINHERIT·NOBYPASSRLS다. 새 함수는 빈 search_path로 실행하고 PUBLIC EXECUTE를 주지 않는다.
+
+| 역할 | 변경 권한과 정책 |
+|---|---|
+| `gym_deploy` | private 37 `app_admins`·38 `admin_memberships` 소유, ENABLE·FORCE RLS. 31 임시값 해시·기한·사용 시각, 32 initial_only, 35 login_id와 admin_login 추가. 잠금 72009 아이디·72010 관리자 IP·72011 최초 생성/단독 복구 |
+| `gym_app` | 추가 EXECUTE는 `private.admin_begin`·`admin_fail`·`admin_finish`·`admin_touch`·`admin_rotate`·`admin_password_state`·`admin_password`·`admin_logout`·`admin_identity`·`admin_centers` 10개뿐이다. 31~38 표 권한과 초기 발급·재발급·비활성화 실행권 없음 |
+| `gym_op_bootstrap` | private USAGE와 `bootstrap_app_admin` EXECUTE만. 별도 운영 접속 계정에서 SET LOCAL ROLE. HTTP·예약 작업·표 직접 권한 없음 |
+| `gym_auth` | 위 11개 DEFINER 소유, 회원 전용 `auth_current_session`·`auth_rotate_refresh` 교체. 31 관리자 INSERT(login_id·해시·시각)·UPDATE(해시·시각), 32 admin_web INSERT(initial_only 포함), 35 login_id INSERT. 기존 SELECT와 32·33·35의 회전·폐기·예약 정책 유지. 37 SELECT·INSERT(계정·부여), 38 SELECT·INSERT(계정·센터·역할)·UPDATE(코치 active만). 04 본인 미회수 id·center_id·auth_user_id·revoked_at, 해당 05 id·name SELECT. `grant_admin` EXECUTE 추가. `new_admin_account`·`check_issuer`·`issue_center_admin`·`reset_center_admin`·`admin_enabled`·`admin_live`·`admin_actor`·`admin_retry`는 내부 invoker |
+| `gym_admin_grant` | 38 활성 소속의 account_id·center_id·active SELECT. O3 부여도 해당 U의 단일 C만 허용. `gym_op_admin`의 부여·회수 EXECUTE는 유지 |
+| `gym_actor_check`·`gym_admin_read`·`gym_link_read`·`gym_result_read` | `gym_auth` 소유 DEFINER `admin_head` EXECUTE. `check_actor`의 관리자 분기와 조회 역할 3개의 04 제한 정책에서 활성 최고 관리자·같은 C·일반 세션을 강제한다. 04 유효 A를 별도로 확인한다. 코치·앱 관리자·미분류는 기존 업무와 관리자 X8 접근 불가 |
+
+센터 내부 함수는 격리 시험에서만 호출한다. AM·ST 발급 HTTP와 성공 이력, 요청 키·결과 확인을 함께 구현하기 전에는 앱 접속 역할에 실행권을 열지 않는다.
 
 <a id="deploy-set"></a>
 
@@ -222,12 +239,14 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 | 27 private.account_deletions | – | – | 축소(새 기준선에서 만들지 않는 안, [04](04-table-specification.md#s27)) |
 | 28 api.app_versions | R 공개 | R 공개 | 운영 RIU 플랫폼별 빌드·URL, 최소 이상 최신·역행 금지 |
 | 29·30 미러 | – | – | 폐기([04](04-table-specification.md#s29)) |
-| 31 private.accounts | – | – | `gym_deploy` 소유, 비노출, ENABLE·FORCE RLS. 인증 처리 RIU(로그인·비밀번호·번호 변경), 가입 R, 검사 R 식별·종류, 운영 I 관리자 계정·U 비밀번호 초기화, 탈퇴·미완료 정리 D. 비밀번호 해시는 인증 처리만 R. 클라이언트·운영 SQL 직접 접근 없음 |
+| 31 private.accounts | – | – | `gym_deploy` 소유, 비노출, ENABLE·FORCE RLS. 인증 처리 RIU(로그인·비밀번호·번호 변경), 가입 R, 검사 R 식별·종류, 인증 함수 I 관리자 계정·U 임시값·비밀번호 초기화, 탈퇴·미완료 정리 D. 비밀번호 해시는 인증 처리만 R. 클라이언트·운영 SQL 직접 접근 없음 |
 | 32 private.auth_sessions | – | – | 인증 처리 RIUD(로그인·재확인 시각·마지막 활동·로그아웃·재사용 폐기), 검사 R 매 요청, 기기 정리 R, 31 삭제 연쇄, 만료 정리 RD·결과 보존 판정 R |
 | 33 private.auth_refresh_tokens | – | – | 인증 처리 RIU(발급·회전), 재사용 감지 시 32 삭제 연쇄, 만료 정리 RD, 원문 없음 |
 | 34 private.otp_challenges | – | – | 인증 처리 RIU(발송·찾기 미가입 거절 기록·시도·성공), 발송 7일 경과 정리 RD. 속도 제한 집계 R |
-| 35 private.password_failures | – | – | 인증 처리 RIUD(비교 전 예약 I, 실패 확정 status와 성공 시 cleared_at만 U, 맞은 예약 D), 실패 7일 경과 정리 RD. 실패 제한 집계 R(예약 포함). 계정 존재와 무관하게 번호로 기록 |
+| 35 private.password_failures | – | – | 인증 처리 RIUD(비교 전 예약 I, 실패 확정 status와 성공 시 cleared_at만 U, 맞은 예약 D), 실패 7일 경과 정리 RD. 실패 제한 집계 R(예약 포함). 계정 존재와 무관하게 회원 번호·관리자 아이디로 별도 기록 |
 | 36 private.phone_status_lookups | – | – | 공개 가입 여부 검사 시 전용 집계 RI. 매시 10분 24시간 경과분만 RD |
+| 37 private.app_admins | – | – | 인증 함수 RI, 최초 발급과 자격 확인 |
+| 38 private.admin_memberships | – | – | 인증 함수 RIU, O3 활성 소속 R |
 
 ### 내부 정책의 동작별 조건
 
@@ -348,7 +367,7 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 |---|---|---|
 | 약관·센터·배포 운영 담당별 | publish_terms / provision_center, edit_center / release_version | 각 담당 묶음만, 센터 생성은 설정과 동시, 버전은 플랫폼별 확인. 약관 공개 사이트 W의 배포 권한도 약관 운영 담당(O1)만 가진다. W 게시 파일은 삭제하지 않고 새 항목은 `confirmed: false`로만 추가하며 확정 항목은 수정하지 않는다. 미확정 항목은 철회(DB 행이 없을 때)와 확정(DB 행과 일치할 때)만 허용한다. 배포 직전에 직전 배포본과 manifest·HTML의 sha256을 대조해 위반이면 배포를 막는다([호스팅 결정](terms-site-hosting.md) 4.2) |
 | 약관 대조 작업(CI) | 02의 대조 열만 반환하는 terms 읽기 전용 함수(이름 미정) | W·DB 대조와 게시 마감 점검에만 쓴다. 02의 id·kind·version·document_url·effective_at 읽기 외 권한이 없다. 쓰기·다른 표 접근 없음 |
-| 권한 운영 담당 | grant_admin, revoke_admin, 관리자 계정 생성·비밀번호 초기화 | 31.kind=admin·대상 U·해당 C와 부여 기간 확인. 센터 관리자에게 위임 금지. 운영 CLI 또는 앱 관리자 API(경로는 골격 단계에서 확정) |
+| 권한 운영 담당 | grant_admin, revoke_admin | 동일 소속 O3. 운영 역할은 웹 사용자에게 위임하지 않는다. 앱 관리자 최초 생성·단독 복구는 gym_op_bootstrap만, 센터 계정 발급·초기화는 전용 내부 함수만 허용 |
 | 센터 예약 작업(@Scheduled + ShedLock) | due_centers, call_system_command(t, expire_waits / remind_classes / remind_passes, C) | C별 한 거래. 마감·예고만, 회원·관리자 대리 인자 없음 |
 | 정리 작업 | prune_notifications, prune_command_results, prune_auth | 실행 통로 밖에서 보관 기한과 원 세션 소멸 재검사. 기기는 세션 삭제 시 연쇄 삭제 |
 | 미완료 정리 작업 | incomplete_accounts, cleanup_incomplete | 운영 경계와 관리자 계정 제외 확인, 같은 거래에서 31 삭제 |
@@ -390,7 +409,7 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 
 1. 로그아웃은 한 거래에서 해당 N·S의 기기 전부와 종속 발송을 삭제하고 32의 S를 지운다(V3 `private.auth_logout`이 `private.remove_device`를 부른 뒤 세션 삭제. 23의 세션 FK가 연쇄 삭제라 아래 2의 세션 삭제도 그 세션의 기기를 같은 거래에서 지운다). 33은 연쇄로 사라진다. 미등록만 V=NULL을 허용하고 인계된 V는 건드리지 않는다. 실패하면 롤백하고 세션은 유지된다. 가입 전·관리자 전용 임시 로그인은 기기 처리 없이 세션만 지운다.
 2. 갱신 토큰 재사용이 감지되면 그 세션을 지운다. 비밀번호 초기화(U17)는 그 계정의 세션을 모두 지운다. 회원 비밀번호 찾기 완료는 그 계정의 다른 세션을 모두 지우고 찾기를 한 세션만 남긴다(사용자 결정 2026-12-20). 탈퇴는 계정과 함께 모든 세션을 지운다.
-3. 관리자 자동 로그아웃(U16, 센터 관리자 약 8시간, 앱 관리자 약 1시간)은 32.last_active_at으로 판정하고(제안안), 지나면 세션을 지운다.
+3. 관리자 무활동은 32.last_active_at에서 센터 8시간·앱 1시간이다. 기한에 도달하면 세션을 삭제한다. 갱신 요청은 시각을 늘리지 않는다. 최초 변경은 제한 S를 종료하며 일반 본인 변경은 확인을 마친 S만 남긴다.
 4. 비밀번호 재확인과 번호 변경은 같은 세션의 시각 기록으로 하므로(사용자 결정 2026-12-20) 세션이 바뀌지 않는다. 번호 변경은 비밀번호 확인 뒤 10분, 탈퇴는 5분 안에 해야 한다. 전환 전의 S1 → S2 → S3 교체 확인, 확인증, 외부 local 종료와 S 부재 확인 절차는 필요 없다. 다른 폰은 유지한다.
 
 ### 알림과 푸시
@@ -452,12 +471,12 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 | T28 | 회원 조회 후 로그아웃, 같은 접근 토큰 재사용 | 로그아웃 커밋 뒤 조회·변경·등록·푸시·갱신 0, 롤백이면 세션 유지. 다른 폰 유지 |
 | T29 | 회원 승격·취소·재신청과 옛 취소 재전송 | 승격은 같은 B, 재신청은 새 B. 옛 요청으로 새 B 변경·추가 복구 0. 본인 미회수 P의 옛 B 차감·복구에 같은 노출 수업이 재귀 없이 표시되고 일정에는 취소 0. 타 C·M·P·무관 B·미노출 L의 수업 정보와 adjust의 예약 연결 0 |
 | T30 | 풀 지연·잠금 대기 초과·DB 재시작 | DB 진입 시각으로 마감, 진입 뒤 대기는 t 유지. 일시 실패는 효과 0, 재전송 후 누락·중복 0 |
-| N12·N13 | `gym_app` 무주체 거래와 사용자 거래, 조합 역할 대조 | [05 허용표](05-database-functions.md#tests)대로 작업 진입점·선별·잠금 외 권한 확장 없음. 원본·31~36 직접 접근, run_command 직접 호출, 인계 위조, core 실행 모두 거절 |
+| N12·N13 | `gym_app` 무주체 거래와 사용자 거래, 조합 역할 대조 | [05 허용표](05-database-functions.md#tests)대로 작업 진입점·선별·잠금 외 권한 확장 없음. 원본·31~38 직접 접근, run_command 직접 호출, 인계 위조, core 실행 모두 거절 |
 
 ### 실제 환경에서 별도로 확인할 항목
 
 - 변경형 전체에서 INSERT 시 created_at=updated_at, UPDATE 시 created_at 유지와 DB 기록 시각 반영을 확인한다. 21 읽음·25 참조 제거도 포함한다. 추가형의 updated_at 부재, 공통 시각 임의 지정 거절과 잠금·0건 처리의 시각 불변을 확인한다.
-- 역할별 실제 ACL·기본 ACL·소유자·상속·BYPASSRLS·FORCE·정책·함수 서명과 search_path를 카탈로그와 대조한다. 04의 표(01~28, 31~36)마다 네 동작을 직접 시도하고 허용 열 외 SELECT, RETURNING, upsert, 조인, 원표·뷰·private 직접 호출과 다른 스키마 경로를 검사한다. RLS가 행을 숨기는 경우와 권한 오류를 구별한다. 대체 객체·임시 테이블·오버로드로 실행 대상을 바꿀 수 없어야 한다.
+- 역할별 실제 ACL·기본 ACL·소유자·상속·BYPASSRLS·FORCE·정책·함수 서명과 search_path를 카탈로그와 대조한다. 04의 표(01~28, 31~38)마다 네 동작을 직접 시도하고 허용 열 외 SELECT, RETURNING, upsert, 조인, 원표·뷰·private 직접 호출과 다른 스키마 경로를 검사한다. RLS가 행을 숨기는 경우와 권한 오류를 구별한다. 대체 객체·임시 테이블·오버로드로 실행 대상을 바꿀 수 없어야 한다.
 - 54개와 추가 호출을 역할별로 반복한다. C1·C2 동시 권한 중 C1만 회수하고 접수 직후·잠금 대기·재부여 후 각각 C1 옛 A 거절과 C2 유지를 확인한다. 운영 기준은 관리자 전용 계정이다. 별도 방어 시험에서만 두 자격을 겹쳐 놓고 회원 자격과 관리자 권한이 섞이지 않는지 본다. 미노출 수업·공지 본문·모두 읽음·타인 집계·토큰·로그까지 비교한다.
 - 관리형 PostgreSQL이 정해지면(결정 D6) 그 환경에서 배포 거래의 SET 일시 허용, 백업 복원, 기본 권한 회수, advisory 순서, 잠금 대기·문장 시간 초과 값을 다시 시험한다(**D6 뒤 재확인**, Supabase 실측은 재검증 필요). 기존 미확정 동작을 권한 확대나 세션 검사 생략으로 대체하지 않는다. 허용한 예외는 배포 거래 안의 SET 일시 허용([배포 거래의 SET](#deploy-set))과 복원 작업 동안의 INHERIT·SET 일시 완화([백업 복원](#restore))뿐이다.
 - 동시성은 N0~N16([05 10장](05-database-functions.md#tests))으로 확인한다. T18은 백그라운드·종료·복귀 실기기에서 동일 본문 전달과 계정 격리를 모두 확인한다. 실패하면 해당 전송 방식 채택을 보류한다.

@@ -4,27 +4,33 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
-export type AdminBookBody = {
-    centerMemberId: string;
-    classId: string;
-    passId: string;
-    requestId: string;
+export type PasswordRequest = {
+    password: string;
 };
 
-export type BookingResultSuccess = {
-    data: BookingResult;
+export type EmptySuccess = {
+    data: Empty;
     error: null;
     ok: true;
 };
 
-export type BookingResult = {
-    bookingId: string;
+export type Empty = {
+    [key: string]: never;
 };
 
 export type FailureInvalidInput = {
     data: null;
     error: {
         code: 'INVALID_INPUT';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type FailurePasswordReused = {
+    data: null;
+    error: {
+        code: 'PASSWORD_REUSED';
         retryable: false;
     };
     ok: false;
@@ -46,6 +52,105 @@ export type FailureAccessDenied = {
         retryable: false;
     };
     ok: false;
+};
+
+export type FailureStateChanged = {
+    data: null;
+    error: {
+        code: 'STATE_CHANGED';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type FailureInternalError = {
+    data: null;
+    error: {
+        code: 'INTERNAL_ERROR';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type FailureTemporarilyUnavailable = {
+    data: null;
+    error: {
+        code: 'TEMPORARILY_UNAVAILABLE';
+        retryable: true;
+    };
+    ok: false;
+};
+
+export type AdminLoginRequest = {
+    /**
+     * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
+     */
+    loginId: string;
+    password: string;
+};
+
+export type AccessSuccess = {
+    data: Access;
+    error: null;
+    ok: true;
+};
+
+export type Access = {
+    accessToken: string;
+    accountId: string;
+    /**
+     * 접근 토큰 만료 시각(Unix 초)
+     */
+    expiresAt: number;
+    passwordChangeRequired: boolean;
+    sessionId: string;
+};
+
+export type FailureLoginLocked = {
+    data: null;
+    error: {
+        code: 'LOGIN_LOCKED';
+        retryable: true;
+    };
+    ok: false;
+};
+
+export type IdentitySuccess = {
+    data: Identity;
+    error: null;
+    ok: true;
+};
+
+export type Identity = {
+    accountId: string;
+    isAppAdmin: boolean;
+    loginId: string;
+};
+
+export type FailureReauthRequired = {
+    data: null;
+    error: {
+        code: 'REAUTH_REQUIRED';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type AdminBookBody = {
+    centerMemberId: string;
+    classId: string;
+    passId: string;
+    requestId: string;
+};
+
+export type BookingResultSuccess = {
+    data: BookingResult;
+    error: null;
+    ok: true;
+};
+
+export type BookingResult = {
+    bookingId: string;
 };
 
 export type FailurePassExhausted = {
@@ -111,38 +216,11 @@ export type FailureRequestConflict = {
     ok: false;
 };
 
-export type FailureStateChanged = {
-    data: null;
-    error: {
-        code: 'STATE_CHANGED';
-        retryable: false;
-    };
-    ok: false;
-};
-
 export type FailureTimeConflict = {
     data: null;
     error: {
         code: 'TIME_CONFLICT';
         retryable: false;
-    };
-    ok: false;
-};
-
-export type FailureInternalError = {
-    data: null;
-    error: {
-        code: 'INTERNAL_ERROR';
-        retryable: false;
-    };
-    ok: false;
-};
-
-export type FailureTemporarilyUnavailable = {
-    data: null;
-    error: {
-        code: 'TEMPORARILY_UNAVAILABLE';
-        retryable: true;
     };
     ok: false;
 };
@@ -432,6 +510,21 @@ export type AdjustBody = {
     requestId: string;
 };
 
+export type AdminCentersSuccess = {
+    data: AdminCenters;
+    error: null;
+    ok: true;
+};
+
+export type AdminCenters = Array<Center>;
+
+export type Center = {
+    adminId: string;
+    centerId: string;
+    centerName: string;
+    role: 'head' | 'coach';
+};
+
 export type QueryBody = AdminCommand;
 
 export type AdminCommand = {
@@ -594,9 +687,322 @@ export type AdminQueryResult = {
     state: 'DONE';
 };
 
-export type Empty = {
-    [key: string]: never;
+export type AdminInitialPasswordData = {
+    body: PasswordRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/initial-password';
 };
+
+export type AdminInitialPasswordErrors = {
+    /**
+     * INVALID_INPUT, PASSWORD_REUSED
+     */
+    400: FailureInvalidInput | FailurePasswordReused;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminInitialPasswordError = AdminInitialPasswordErrors[keyof AdminInitialPasswordErrors];
+
+export type AdminInitialPasswordResponses = {
+    /**
+     * 성공
+     */
+    200: EmptySuccess;
+};
+
+export type AdminInitialPasswordResponse = AdminInitialPasswordResponses[keyof AdminInitialPasswordResponses];
+
+export type AdminLoginData = {
+    body: AdminLoginRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/login';
+};
+
+export type AdminLoginErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * LOGIN_LOCKED
+     */
+    429: FailureLoginLocked;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminLoginError = AdminLoginErrors[keyof AdminLoginErrors];
+
+export type AdminLoginResponses = {
+    /**
+     * 성공
+     */
+    200: AccessSuccess;
+};
+
+export type AdminLoginResponse = AdminLoginResponses[keyof AdminLoginResponses];
+
+export type AdminLogoutData = {
+    body?: never;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/logout';
+};
+
+export type AdminLogoutErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminLogoutError = AdminLogoutErrors[keyof AdminLogoutErrors];
+
+export type AdminLogoutResponses = {
+    /**
+     * 성공
+     */
+    200: EmptySuccess;
+};
+
+export type AdminLogoutResponse = AdminLogoutResponses[keyof AdminLogoutResponses];
+
+export type AdminMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/me';
+};
+
+export type AdminMeErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminMeError = AdminMeErrors[keyof AdminMeErrors];
+
+export type AdminMeResponses = {
+    /**
+     * 성공
+     */
+    200: IdentitySuccess;
+};
+
+export type AdminMeResponse = AdminMeResponses[keyof AdminMeResponses];
+
+export type AdminPasswordData = {
+    body: PasswordRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/password';
+};
+
+export type AdminPasswordErrors = {
+    /**
+     * INVALID_INPUT, PASSWORD_REUSED
+     */
+    400: FailureInvalidInput | FailurePasswordReused;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, REAUTH_REQUIRED
+     */
+    403: FailureAccessDenied | FailureReauthRequired;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminPasswordError = AdminPasswordErrors[keyof AdminPasswordErrors];
+
+export type AdminPasswordResponses = {
+    /**
+     * 성공
+     */
+    200: EmptySuccess;
+};
+
+export type AdminPasswordResponse = AdminPasswordResponses[keyof AdminPasswordResponses];
+
+export type AdminPasswordCheckData = {
+    body: PasswordRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/password-check';
+};
+
+export type AdminPasswordCheckErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * LOGIN_LOCKED
+     */
+    429: FailureLoginLocked;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminPasswordCheckError = AdminPasswordCheckErrors[keyof AdminPasswordCheckErrors];
+
+export type AdminPasswordCheckResponses = {
+    /**
+     * 성공
+     */
+    200: EmptySuccess;
+};
+
+export type AdminPasswordCheckResponse = AdminPasswordCheckResponses[keyof AdminPasswordCheckResponses];
+
+export type AdminRefreshData = {
+    body?: never;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/refresh';
+};
+
+export type AdminRefreshErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminRefreshError = AdminRefreshErrors[keyof AdminRefreshErrors];
+
+export type AdminRefreshResponses = {
+    /**
+     * 성공
+     */
+    200: AccessSuccess;
+};
+
+export type AdminRefreshResponse = AdminRefreshResponses[keyof AdminRefreshResponses];
 
 export type AdminBookData = {
     body: AdminBookBody;
@@ -1436,6 +1842,47 @@ export type AdminCancelWaitResponses = {
 };
 
 export type AdminCancelWaitResponse = AdminCancelWaitResponses[keyof AdminCancelWaitResponses];
+
+export type AdminCentersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/me/centers';
+};
+
+export type AdminCentersErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminCentersError = AdminCentersErrors[keyof AdminCentersErrors];
+
+export type AdminCentersResponses = {
+    /**
+     * 성공
+     */
+    200: AdminCentersSuccess;
+};
+
+export type AdminCentersResponse = AdminCentersResponses[keyof AdminCentersResponses];
 
 export type GetCommandResultData = {
     body: AdminCommand;

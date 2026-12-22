@@ -116,7 +116,7 @@ export const isRegistered = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * 회원 앱의 갱신 토큰을 본문에 넣어 회전한다. 관리자 로그인과 쿠키는 미구현이다.
+ * 회원 앱의 갱신 토큰을 본문에 넣어 회전한다.
  */
 export const refresh = <ThrowOnError extends boolean = false>(options: Options<RefreshData, ThrowOnError>): RequestResult<RefreshResponses, RefreshErrors, ThrowOnError> => (options.client ?? client).post<RefreshResponses, RefreshErrors, ThrowOnError>({
     url: '/api/v1/auth/refresh',

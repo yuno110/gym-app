@@ -257,7 +257,7 @@ class CenterFlowIntegrationTest extends CenterIntegrationTestSupport {
 		// 권한 회수 뒤 같은 관리자는 ACCESS_DENIED, 세션이 지워진 관리자는 SESSION_INVALID
 		revokeAdmin(center, admin.adminId());
 		assertFailure(listJoins(admin, center), 403, "ACCESS_DENIED");
-		Admin second = newAdmin(center);
+		Admin second = adminSession(admin.accountId(), admin.adminId());
 		try (var c = deployConnection()) {
 			exec(c, "delete from private.auth_sessions where id = ?", second.sessionId());
 		}

@@ -4,7 +4,7 @@
 
 [전송·공통 타입](#wire) · [실행과 오류](#command) · [로그인·종료](#auth) · [센터](#center) · [수업·수강권](#class) · [알림](#push) · [관리자](#admin) · [서버 경계](#server) · [예제](#example) · [검증표](#test)
 
-기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 56개 호출의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-22). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
+기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 64개 호출의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-22). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
 
 <a id="wire"></a>
 
@@ -19,8 +19,8 @@
 | A·E | Spring의 자체 인증·로그아웃·푸시 수신 엔드포인트(3절·6절) | 접근 토큰과 갱신 토큰을 발급·회전하고 세션 표를 바꾼다. |
 | W | 공개 약관 사이트의 현행 메타데이터와 버전 원문 GET 두 건 | 웹 원문과 게시 메타데이터를 함께 읽는다. terms 테이블은 공개하지 않는다. W는 앱 서버 밖의 정적 호스팅과 현행 약관 선택 함수로 운영한다([호스팅 결정](terms-site-hosting.md)). |
 
-- HTTPS와 UTF-8 JSON(W 원문은 HTML)을 사용한다. 보호 호출에는 `Authorization: Bearer <access_token>`을 쓴다. 회원 앱의 갱신 토큰은 기기 보안 저장소(expo-secure-store)에 두고 A5 본문으로 보낸다. 관리자 웹의 갱신 토큰은 HttpOnly 쿠키로만 주고받으며, 그래서 CORS 허용 출처와 CSRF 대책을 함께 둔다(결정 D17, 방식은 골격 단계에서 확정). 앱·브라우저에 DB 자격이나 서버 비밀을 넣지 않는다. W는 인증을 보내지 않는다. W 기준 주소는 앱 환경 변수(예: `EXPO_PUBLIC_TERMS_BASE_URL`, 로컬은 PC 내부 주소)로 둔다. current.json은 `application/json`과 `Cache-Control: no-store`, 원문 HTML은 `text/html; charset=utf-8`과 `Cache-Control: public, max-age=31536000, immutable`로 응답한다.
-- 공개는 로그인 불필요, 인증은 미완료 포함 본인, 회원은 가입 완료 본인 N, 등록은 해당 C의 active M인 회원, 관리자는 해당 C의 유효 A다. 관리자 전용 계정은 회원 절차에 들어가지 않는다. 일반 보호 호출에서 서버는 서명·발급자·대상(audience)·만료와 sub=U, sid=S, 세션 표의 계정·세션 쌍, 최신 역할·소유를 매번 검사한다. 클라이언트 시각·본문 주체를 신뢰하지 않는다.
+- HTTPS와 UTF-8 JSON(W 원문은 HTML)을 사용한다. 보호 호출에는 `Authorization: Bearer <access_token>`을 쓴다. 회원 앱의 갱신 토큰은 기기 보안 저장소(expo-secure-store)에 두고 A5 본문으로 보낸다. 관리자 웹의 갱신 토큰은 HttpOnly 쿠키로만 주고받으며, 그래서 CORS 허용 출처와 CSRF 대책을 함께 둔다(결정 D17, [관리자 본인 인증](#admin-auth)에서 확정). 앱·브라우저에 DB 자격이나 서버 비밀을 넣지 않는다. W는 인증을 보내지 않는다. W 기준 주소는 앱 환경 변수(예: `EXPO_PUBLIC_TERMS_BASE_URL`, 로컬은 PC 내부 주소)로 둔다. current.json은 `application/json`과 `Cache-Control: no-store`, 원문 HTML은 `text/html; charset=utf-8`과 `Cache-Control: public, max-age=31536000, immutable`로 응답한다.
+- 공개는 로그인 불필요, 인증은 미완료 포함 본인, 회원은 가입 완료 본인 N, 등록은 해당 C의 active M인 회원, 현재 센터 업무는 해당 C의 활성 최고 관리자와 유효 A가 필요하다. 관리자 전용 계정은 회원 절차에 들어가지 않는다. 일반 보호 호출에서 서버는 서명·발급자·대상(audience)·만료와 sub=U, sid=S, 세션 표의 계정·세션 쌍, 최신 역할·소유를 매번 검사한다. 클라이언트 시각·본문 주체를 신뢰하지 않는다.
 - 표의 입력은 이름 있는 객체다. X8 input과 PATCH의 키도 같은 규칙을 적용한다. `()`는 `{}`, 묶음은 같은 깊이에 펼친다. 경로에 들어가는 키(예: centerId, bookingId)는 URL로, 나머지는 camelCase JSON 본문이나 쿼리로 보낸다. Spring이 DB 인자(snake_case)로 바꾸고 응답 키를 camelCase로 돌려준다. 열거값·동작명·불투명 문자열은 바꾸지 않는다. 전화번호·토큰처럼 로그에 남으면 안 되는 값은 URL에 넣지 않는다.
 - 성공은 `{ok:true,data:T,error:null}`, 실패는 `{ok:false,data:null,error:{code:s,retryable:b}}`다(결정 D12, HTTP 상태는 2절 표). 표의 반환은 T다. 단일 별칭은 해당 키 한 개의 객체다. 예를 들어 B는 `{bookingId:u}`, OK는 `{}`다. 고정 결과와 재조회 값은 구분한다. 읽기에는 `[]`와 0도 성공이다. 단건 없음은 권한·대상 은닉 시 ACCESS_DENIED, 확인 가능한 상태 변화면 STATE_CHANGED다. RLS로 가려진 단건도 존재를 추측하지 않는다. 회원 앱은 26의 빈 목록과 27의 ACCESS_DENIED를 표시하기 전에 6절 절차를 따른다.
 - 초기 목록은 별도 page·cursor 없이 지정 범위의 전체 배열(17은 두 배열을 담은 객체)다. 서버는 단일 JSON 집계로 반환하고 앱은 완성된 배열을 화면에서 나눠 그린다. 일·주·월 이동은 범위를 새로 요청한다. 잘림·파싱 실패는 성공으로 캐시하지 않는다. 응답 바이트·지연·메모리는 따로 시험한다. 기본 오름차순, 동률은 대상 UUID 오름차순이고 별도 순서 없는 집합도 UUID순이다. 빈 목록과 로딩·오류를 분리한다.
@@ -46,7 +46,7 @@
 
 ### REST 경로와 호출 ID 대응
 
-전환 전의 혼합안(Supabase Auth 유지 + RPC와 HTTP 병행 + 조회부터 Spring 이전)은 폐기했다([전환 결정](spring-migration-decision.md) 2절). 화면 메서드·자료형·봉투·오류·정렬·R의 의미는 유지한다. 아래 표에서 회원 01~25·28·32·34·X1, 관리자 35~38·40·41·45~52·X3~X6, 공통 X8을 구현했다. 이 밖의 경로는 제안이다. 접두 `/api/v1`과 3절의 인증 경로는 인증 단계(2026-12-20)에서, 02·03·32·34 경로와 A6은 회원 기준선 단계(2026-12-20)에서, 05~10과 X3·35·36·37·X4는 업무 기준선 1부 단계(2026-12-20)에서, 13·14·16·17·18·22~25와 40·41·45는 업무 기준선 2부 단계(2026-12-20)에서 아래 표의 경로 그대로 확정했다. 2026-12-21 V15에서 04·28·X1, V16에서 01 경로를 표대로 확정했다. 13은 `day`, 16은 `fromDate`·`untilDate` 질의 값(YYYY-MM-DD)을 받는다. 변경 호출의 R은 본문 `requestId`이고 관리자 경로는 대상이 관리자 웹인 접근 토큰만 받는다. 관리자 호출은 `/api/v1/admin/centers/{centerId}` 아래에 둔다(아래 표의 `…`).
+전환 전의 혼합안(Supabase Auth 유지 + RPC와 HTTP 병행 + 조회부터 Spring 이전)은 폐기했다([전환 결정](spring-migration-decision.md) 2절). 화면 메서드·자료형·봉투·오류·정렬·R의 의미는 유지한다. 아래 표에서 회원 01~25·28·32·34·X1, 관리자 AM1·AM2·Y3·35~38·40·41·45~52·X3~X6, 공통 X8을 구현했다. 이 밖의 경로는 제안이다. 접두 `/api/v1`과 3절의 인증 경로는 인증 단계(2026-12-20)에서, 02·03·32·34 경로와 A6은 회원 기준선 단계(2026-12-20)에서, 05~10과 X3·35·36·37·X4는 업무 기준선 1부 단계(2026-12-20)에서, 13·14·16·17·18·22~25와 40·41·45는 업무 기준선 2부 단계(2026-12-20)에서 아래 표의 경로 그대로 확정했다. 2026-12-21 V15에서 04·28·X1, V16에서 01 경로를 표대로 확정했다. 13은 `day`, 16은 `fromDate`·`untilDate` 질의 값(YYYY-MM-DD)을 받는다. 변경 호출의 R은 본문 `requestId`이고 관리자 업무는 대상이 관리자 웹인 접근 토큰만 받는다. 센터 업무 호출은 `/api/v1/admin/centers/{centerId}` 아래에 둔다(아래 표의 `…`).
 
 | ID | 경로 | ID | 경로 |
 |---|---|---|---|
@@ -95,7 +95,8 @@
 | S2·S3·S5 | Spring `@Scheduled` + ShedLock 작업 | 결정 D11 |
 | S6~S8 | Spring 발송 작업자 | 결정 D1·D11 |
 | S9 | E6·E7이 부르는 서버 함수 | – |
-| O1~O4 | 운영 CLI 또는 앱 관리자 API(경로는 골격 단계에서 확정) | – |
+| AM1·AM2·Y3 | [관리자 인증 8개 경로](#admin-auth) | 본인 인증·소속 |
+| O1~O4 | 운영 전용. O2·O3 관련 앱 관리자 웹 API는 후속 | – |
 
 화면 문서의 옛 줄 인용 대응은 [인용 대응표](spring-doc-revision-citations.md)에 있다.
 
@@ -166,7 +167,7 @@ W는 공개 약관 사이트 기준 GET `/terms/{kind}/current.json`으로 시�
 
 **01의 공개 조회 제한(사용자 결정 2026-12-21)**. POST 본문으로 `{"phone":"01000000001"}`만 보낸다. 서버는 가입 여부를 판정하기 전에 번호별 1시간 5건·24시간 10건, IP별 1시간 20건, 전체 1분 60건·24시간 5000건을 검사한다(`gym.auth.phone-status` 기본값). 한도에 걸리면 가장 늦게 풀리는 창까지 남은 초를 올림해 429로 응답한다. 허용 건만 [36](04-table-specification.md#s36)에 집계한다. A1의 60초 간격은 적용하지 않으며 발송·로그인·세션에 영향을 주지 않는다.
 
-### 자체 인증 엔드포인트
+### 회원 자체 인증 엔드포인트
 
 A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](../foundation/01-tech-stack.md#가입-절차)). A1~A5·password-check 경로는 인증 단계(2026-12-20)에서, A6 경로는 회원 기준선 단계(2026-12-20)에서 아래 표대로 확정했다. 성공한 로그인의 `Login`은 `U,S,accessToken:s,refreshToken:s,expiresAt`(만료 시각은 Unix 초를 담은 JSON 정수 int64)다. 접근 토큰은 15분, 갱신 토큰은 30일이며 쓸 때마다 새 것으로 바뀐다. 신규 기기의 일반 로그인은 Login·02·09·X2에서 N을 받지 않는다. 앱은 U·S로 인증을 구분하며 N 귀속은 서버가 검사한다. 자격 증명은 보안 저장소에 분리한다. 새 비밀번호는 8자 이상 영문 대·소문자·숫자·특수문자를 모두 포함하고 확인 입력과 같아야 한다.
 
@@ -176,7 +177,7 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 | A2 POST `/api/v1/auth/otp/verify` | 인증번호 수신자 (phone:Phone,code:s,purpose) | sign_in·reset은 Login → 02. 확인 성공 때 번호의 계정이 없으면 만든다(인증 단계 확정). 6자리 문자열, 오입력·만료·시도 초과는 각 코드로 안내하고 재전송은 A1 |
 | A3 POST `/api/v1/auth/login` | 공개 (phone:Phone,password:s) | Login → 02. 실패 확정 시 번호·비밀번호 구별 없이 재입력(INVALID_INPUT). 같은 번호로 연속 5회 실패하면 15분, 같은 IP의 실패가 1시간 20회면 창이 빌 때까지 LOGIN_LOCKED이고 잠금 중에는 맞는 비밀번호도 거절한다. 없는 번호도 같은 방식으로 세어 응답이 같다. 성공하면 그 번호의 연속 실패 수가 0이 된다(사용자 결정 2026-12-20). 서버는 비밀번호 비교 전에 시도를 예약해 실패로 세고, 판정 시각을 잠금을 잡은 뒤 먼저 예약된 행의 시각보다 이르지 않게 올리므로 동시에 보낸 요청도 15분 안의 비교가 번호별 5회, IP별 1시간 20회를 넘지 않는다(password-check도 세션별 5회, A1의 번호별·IP별 발송 제한도 같은 방식, [04 34·35](04-table-specification.md#s35)). password-check도 같은 세션에서 연속 5회 틀리면 15분 동안 그 세션만 LOGIN_LOCKED다. 본인 재확인(번호 변경·탈퇴 전)은 같은 세션의 POST `/api/v1/auth/password-check`(password:s) → OK로 하며 세션이 바뀌지 않는다(방식은 사용자 결정 2026-12-20, 경로는 인증 단계에서 확정). 번호 변경(A6)은 확인 뒤 10분, 탈퇴(34)는 5분 안에 해야 한다 |
 | A4 PUT `/api/v1/auth/password` | 인증번호 확인 또는 재확인 세션 (password:s) | OK → 03 또는 09. 이 세션의 인증번호 확인 10분 안(가입·찾기) 또는 비밀번호 확인 10분 안(로그인 상태 변경: password-check 또는 비밀번호 로그인 뒤, 사용자 결정 2026-12-20)이어야 하고 둘 다 아니면 REAUTH_REQUIRED. 같은 비밀번호는 찾기 인증번호 근거일 때만 PASSWORD_REUSED로 거절하고 미완료 재가입·로그인 상태 변경에서는 성공 처리. 성공하면 같은 거래에서 그 계정의 다른 세션을 모두 지우고 이 세션은 유지한다 |
-| A5 POST `/api/v1/auth/refresh` | 회원 앱 갱신 토큰 (refreshToken:s, 관리자 웹 쿠키는 후속) | Login. 쓰인 토큰이 다시 오면 재사용으로 보고 그 세션을 지운 뒤 SESSION_INVALID. 앱 재시작·토큰 만료 때 이 호출로 세션을 복구·확인한다. 저장값만으로 권한 부여 금지 |
+| A5 POST `/api/v1/auth/refresh` | 회원 앱 갱신 토큰 (refreshToken:s, 관리자 쿠키는 AM1-refresh 전용) | Login. 쓰인 토큰이 다시 오면 재사용으로 보고 그 세션을 지운 뒤 SESSION_INVALID. 앱 재시작·토큰 만료 때 이 호출로 세션을 복구·확인한다. 저장값만으로 권한 부여 금지 |
 | A6 POST `/api/v1/auth/phone-change` | 재확인한 회원 (phone:Phone,code:s) | OK. A1(change_phone)으로 받은 새 번호의 인증번호를 확인하고 같은 거래에서 계정과 회원 번호를 바꾼다. 미완료 계정 포함 번호 점유 시 변경 중지(INVALID_INPUT, 인증번호는 소진되지 않음), 미완료 점유는 정리 후 재시도 안내. 비밀번호 확인 뒤 10분이 지났으면 REAUTH_REQUIRED(사용자 결정 2026-12-20, 인증번호 시도를 쓰지 않음). 인증번호 오입력·만료·시도 초과는 A2와 같은 코드. R은 받지 않는다 |
 
 - 가입은 W 두 원문·프로필·암호를 임시 확인하고 01이 false일 때만 A1 → A2 → 02다. 01 true면 발송 없이 로그인으로 보낸다. A2 전에 가입 목적을 보안 저장하고 성공한 Login과 함께 U·S별로 목적과 03 미시도 단계를 보존한다. 03 전송 직전에 전송 중으로 기록하고 결과 확정까지 유지한다. 03 미시도 중 02 true면 비밀번호 변경 없이 기가입 안내 후 이번 S만 종료(E1)하고 로그인 화면으로, false일 때만 A4 → 03이다. 관리자 계정·매핑이 있으면 신규 가입을 막는다. 경쟁 시 기존 본인 N을 반환하며 프로필을 덮지 않는다. 중단 뒤 미완료 비밀번호 로그인은 이번 S만 종료하고 약관부터 다시 받는다.
@@ -327,9 +328,34 @@ S7·E6·E7의 pushBefore는 class_reminder만 DB 21에 복사한 시작 시각�
 
 <a id="admin"></a>
 
-## 7. 센터 관리자 전용
+## 7. 관리자 웹
 
-**아래 전부 관리자 접근 토큰(대상 값이 관리자 웹)과 첫 입력 C가 필수다. 조회 외에는 변경 호출이고 마지막 R과 X8 규칙(UNKNOWN 재전송 금지)을 적용한다.** 타 센터 참조·권한 회수는 권한 거절이다. 관리자 로그인(아이디 + 비밀번호, 관리자 웹 U8)과 자동 로그아웃(U16)·비밀번호 초기화(U17)는 같은 토큰·세션 체계를 쓰며 경로는 아직 구현하지 않았다. [관리자 웹 후속 결정과 요청](../admin-web/backend-requests.md#roles)을 따른다. 관리자 26·27도 후속이다. 첫 C와 부여 당시 A는 O2·O3의 운영 인계 정보로 식별하고 권한은 서버에서 다시 확인한다. J는 X3, M은 35·X4, P·H는 X5, K·L은 40·41의 생성 결과, B는 X5·X6에서 얻는다. 기존 식별자는 해당 센터의 관리 기록을 사용한다. 이 명세에 관리자용 전체 목록 조회는 없다.
+<a id="admin-auth"></a>
+
+### 관리자 본인 인증과 소속 (AM1·AM2·Y3, V17·V18)
+
+2026-12-22에 확정한 [센터별 독립 계정과 권한](../admin-web/screen-flows.md#premise) 및 [순서 6 첫 묶음](admin-web-request-answers.md#admin-auth-implementation)이다. **여덟 호출 모두 R·X8과 첫 입력 C가 없다.** 아래 경로는 `/api/v1/admin` 기준이다. POST·PUT은 허용한 Origin과 `X-Admin-Request: 1`이 필수다. 로그인·갱신 외에는 명시적인 `admin_web` Bearer를 보낸다. 회원의 A1~A6·E1과 토큰을 교환하지 않는다.
+
+| 호출 | 메서드와 경로 | 입력과 성공 결과 |
+|---|---|---|
+| AM1-login | POST `/auth/login` | `{loginId,password}` → Access. 관리자 전체에서 양끝 공백 제거 후 영문 소문자로 맞춘 4~30자 영문·숫자·점·밑줄·하이픈 아이디가 고유하다. 비활성·없는 아이디·만료 또는 사용된 임시값·불일치는 모두 INVALID_INPUT |
+| AM1-refresh | POST `/auth/refresh` | 본문 없이 HttpOnly 갱신 쿠키로 Access와 새 쿠키를 받는다. 이미 쓴 토큰은 해당 S를 폐기한다. 갱신은 활동 시간을 늘리지 않는다 |
+| AM1-check | POST `/auth/password-check` | 일반 S에서 `{password}` 확인 → OK. 로그인 자체는 재확인 근거가 아니다 |
+| AM1-password | PUT `/auth/password` | 같은 S의 확인 후 10분 미만에 `{password}` → OK. 재확인 근거를 지우고 이 S만 유지한다. 근거가 없으면 REAUTH_REQUIRED |
+| AM1-initial | PUT `/auth/initial-password` | 제한 S에서 새 `{password}` → OK. 임시값을 다시 보내지 않는다. S가 끝나며 새 비밀번호로 다시 로그인한다 |
+| AM1-logout | POST `/auth/logout` | 일반 또는 제한 S, 본문 없음 → OK. 이 S와 갱신 수단을 폐기하고 브라우저 쿠키를 지운다 |
+| AM2 | GET `/auth/me` | `{accountId,loginId,isAppAdmin}` 한 건. 37 자격으로 앱 관리자 여부를 읽는다 |
+| Y3 | GET `/me/centers` | `[{centerId,centerName,adminId,role}]`. 유효 A가 있는 활성 소속 한 건(head 최고 관리자 또는 coach 코치). 미배정·회수·앱 관리자는 빈 배열 |
+
+Access는 `{accountId,sessionId,accessToken,expiresAt,passwordChangeRequired}`다. expiresAt은 Unix 초다. 일반 접근 토큰은 메모리에 15분, 갱신 토큰은 30일 회전 쿠키로만 둔다. 갱신은 접근 만료 시 한 번만 직렬화한다. 센터 8시간·앱 1시간 무활동 정각부터 세션이 무효다. 비활성·폐기·만료는 SESSION_INVALID(401), 자격·단계 위반은 ACCESS_DENIED(403)다.
+
+센터 계정은 시스템에서 발급한 임시값으로 24시간 미만에 첫 인증을 마쳐야 한다. 성공과 동시에 소진한다. passwordChangeRequired=true이면 고정 10분 제한 S와 접근 토큰만 발급하고 이전 쿠키는 삭제한다. 최초 변경·로그아웃 외에는 업무·X8·일반 비밀번호 확인·갱신을 허용하지 않는다. 제한 S를 잃으면 재발급한다. 재발급 시 기존 S와 이전 임시값은 폐기된다. 두 변경 모두 회원과 같은 규칙(UTF-8 72바이트 이하)을 적용한다. 직전 본 비밀번호와 현재 임시값은 PASSWORD_REUSED다. 오류 시 유효한 제한 S에서 입력을 고칠 수 있다.
+
+로그인은 없는 아이디까지 아이디별 연속 5회 실패 시 15분, 관리자 IP별 1시간 20회 제한을 적용한다. 회원과 별도 집계한다. 재확인은 S별 연속 5회 실패 시 15분이다. 잠금 응답은 LOGIN_LOCKED(429)와 Retry-After 초다. [브라우저 설정과 CLI](../../backend/README.md#admin-auth)를 함께 본다.
+
+### 센터 관리자 업무
+
+**아래 전부 관리자 접근 토큰(대상 값이 관리자 웹)과 첫 입력 C가 필수다. 조회 외에는 변경 호출이고 마지막 R과 X8 규칙(UNKNOWN 재전송 금지)을 적용한다.** 타 센터 참조·권한 회수는 권한 거절이다. 현재 아래 업무와 해당 X8은 일반 세션의 활성 최고 관리자에게만 허용한다. 코치와 앱 관리자는 후속 권한 검사·지원 조회를 갖출 때까지 닫는다. [관리자 웹 후속 결정과 요청](../admin-web/backend-requests.md#roles)을 따른다. 관리자 26·27도 후속이다. 첫 C와 부여 당시 A는 Y3로 식별하고 권한은 서버에서 다시 확인한다. J는 X3, M은 35·X4, P·H는 X5, K·L은 40·41의 생성 결과, B는 X5·X6에서 얻는다. 기존 식별자는 해당 센터의 관리 기록을 사용한다. Y1·Y2·Y4~Y10은 후속이다.
 
 - `Settings`는 `openBeforeMin:i,bookBeforeMin:i,cancelBeforeMin:i,remindBeforeMin:i,waitCapacity:i`다. O2·39 모두 remindBeforeMin ≥ 1, 나머지 ≥ 0, openBeforeMin > bookBeforeMin이다. 0분·센터 OFF는 허용하지 않는다. 120분은 개발용 예시이며 회원 푸시 OFF와 독립이다.
 - `NewLesson`은 `K,title:s,description:s,instructorName:s,startsAt:z,endsAt:z,capacity:i,isVisible:b,waitCapacity:i?`다. `Clock`은 `opensAt:z,bookingClosesAt:z,cancelClosesAt:z,remindAt:z`다. 정원 양수, 대기 정원 0 이상, 오픈 < 예약 마감 ≤ 시작 < 종료, 취소 마감 ≤ 시작, remindAt ≤ startsAt − 1분이다. 41 작성과 42 수정은 모두 최종 startsAt을 한국 시각으로 환산해 1절의 배타 상한 이상이면 INVALID_INPUT으로 거절한다.
@@ -378,13 +404,13 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 
 ## 8. 서버 전용 및 내부 호출 경계
 
-아래는 **앱·관리자 웹 경로가 없다**. Spring 안의 예약 작업·발송 작업자와 운영 CLI가 private의 허용 함수만 실행한다. 성공은 내부 값이며 SQL 인자·거래·검산은 [05](05-database-functions.md#jobs), 실행 주체와 열 권한은 [06](06-security.md)에 따른다. 서버 인증 실패는 진입 거절, 업무 위반은 변경 없이 종료, 일시 실패는 다음 주기에 같은 대상으로 다시 실행하되 S6~S8은 아래 점유·유실 규칙을 따른다.
+아래는 현재 서버 전용이다. 최초 앱 관리자 생성과 단독 복구는 운영 CLI에서만 실행한다. 센터 설정과 계정 관리를 위한 AM·ST 웹 진입점은 후속이다. Spring 안의 예약 작업·발송 작업자와 운영 CLI가 private의 허용 함수만 실행한다. 성공은 내부 값이며 SQL 인자·거래·검산은 [05](05-database-functions.md#jobs), 실행 주체와 열 권한은 [06](06-security.md)에 따른다. 서버 인증 실패는 진입 거절, 업무 위반은 변경 없이 종료, 일시 실패는 다음 주기에 같은 대상으로 다시 실행하되 S6~S8은 아래 점유·유실 규칙을 따른다.
 
 | ID·전용 주체 | 입력 → 출력과 후속 |
 |---|---|
 | O1 약관 담당 | publish_terms(id:u,kind:W의 종류,version:s,documentUrl:s,effectiveAt:z,isRequired:b) → id:u. 종류별 버전·적용 시각 중복 거절. 세 종류 모두 isRequired=true 필수다. false·누락·null은 INVALID_INPUT이다. 게시는 W 먼저다. (1) 저장소의 약관 원본에 원문 HTML과 `confirmed: false` manifest 항목을 추가해 리뷰하고(id는 원본에서 정함) W에 배포한다. (2) 배포본을 원본과 대조한다. (3) 같은 manifest에서 만든 입력의 미리보기를 대조한 뒤 publish_terms로 02 행을 만든다(02.id = W의 term_id). (4) 02 행·manifest·HTML meta를 최종 대조한다. (5) `confirmed: true`로 W를 배포하고 확인한다. (5)까지 게시 마감(t − 여유)에 끝낸다. t(effectiveAt)는 게시 작업 시각 + 여유로 두고 즉시 시행은 금지하며, 예외는 해당 종류의 manifest 항목과 02 행이 모두 0건인 최초 게시와 배포 대상 설정값이 운영 W 호스트·운영 DB 프로젝트가 아닌 로컬·시험뿐이다(게시 스크립트가 판정). 02 행 생성 전 실패는 미확정이라 W와 DB가 함께 옛 버전을 유지한다. 마감 전이면 다시 시도하고, 내용을 바꾸거나 마감을 넘기면 원 항목 철회 + 새 id·새 t로만 재게시한다. (4) 불일치면 확정하지 않고 새 id·새 t의 정정 항목을 같은 순서로 게시한다. (5) 실패는 t 이후에도 허용하는 확정 재시도로 복구한다. 마감 시각에 예약 점검이 W·DB를 다시 대조하고 통과하지 못하면 O1·운영 담당에게 알린다. 여유·마감 간격 수치, 알림 채널, 담당자, 재시도 간격·횟수, DB 값 오기 때 정정 항목의 t를 정하는 기준은 O1 관리자 약관 게시 기능 설계 때 정한다([호스팅 결정](terms-site-hosting.md) 4.3). 회원은 03에 현행 가입 약관 UUID 두 개, 06에 현행 센터 제공 약관 UUID 한 개를 제출한다. 서버는 각 성공 거래에서 동의를 생성한다. |
 | O2 센터 담당 | provision_center(Center,Settings) → C, edit_center(Center) → C. 공백 이름 거절, 생성 때 설정 동시 저장 → 05 |
-| O3 권한 담당 | grant_admin(C,U,id:u) → A, revoke_admin(C,A) → A. 관리자 계정 종류·계정·중복 유효 권한 검사. 재부여 새 A → X3 |
+| O3 권한 담당 | grant_admin(C,U,id:u) → A, revoke_admin(C,A) → A. 활성 단일 소속과 같은 C만 부여한다. id는 새 A다. 이미 회수된 같은 A는 그대로 반환한다. 재부여 후 X8은 새 A의 결과만 읽는다 |
 | O4 배포 담당 | release_version(X1의 반환 필드) → platform:Platform. 0 ≤ 최소 ≤ 최신, 최신 역행 금지 → X1 |
 | S2 센터 작업(@Scheduled + ShedLock) | due_centers(t,operation) → C 목록. call_system_command(t,operation,C) → 처리 수 i. 매분 expire_waits, 30초마다 remind_classes, 한국시간 10·13·16·19시 remind_passes. 센터별 한 거래로 마감 대기를 종료하거나 21과 해당 표식을 기록한다. 재실행 신규 효과가 없으면 0건 |
 | S3 정리 작업 | 매시간 prune_notifications(t), prune_auth(t,보관 초), prune_command_results(t) → 삭제 수 i. 21·25 생성 30일 경과(기기 등록은 원 세션 종료도 필요), 32·33 만료와 34·35 발송·실패 7일 경과 재검사. 23은 32 삭제 때 연쇄 삭제 |

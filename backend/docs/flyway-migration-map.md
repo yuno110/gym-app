@@ -417,6 +417,30 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 | `gym_registered_lookup` | NOLOGIN·NOINHERIT·NOBYPASSRLS, private·app USAGE. DEFINER `is_registered` 소유, `lock_namespace` EXECUTE. 01 phone만 SELECT(`members_registered_lookup_select`, 전체). 36 phone_hash·client_ip_hash·checked_at만 SELECT·INSERT(`phone_status_lookup_read`·`phone_status_lookup_insert`, 전체) |
 | `gym_auth_prune` | 기존 DEFINER `prune_auth` 교체, `gym_app` EXECUTE 유지. `lock_namespace` EXECUTE로 36 삭제 직전 조회와 같은 거래 잠금(72008, 0)을 잡는다. 36 checked_at만 SELECT와 행 DELETE(`phone_status_prune_read`·`phone_status_prune_delete`, DB 문장 시각에서 24시간 경과). 두 해시 열 읽기 불가 |
 
+## V17·V18 관리자 인증 (2026-12-22)
+
+| 객체 | 기존 위치 | 새 위치 | 변경 |
+|---|---|---|---|
+| 계정·소속·실행 권한 | V2 31·32·35, V4 04, V16 lock_namespace | [V17](../src/main/resources/db/migration/V17__admin_accounts.sql) | 37·38, 전용 역할, 단일 소속·센터당 최고 관리자 하나. 기존 미분류 데이터는 유지하고 임의의 권한을 부여하지 않는다 |
+| 주체·발급 | V4 grant_admin·check_actor | V17 | O3와 업무·조회 RLS에 새 경계 적용. 최초 앱 관리자 CLI 및 센터별 발급·초기화 내부 함수 |
+| 인증·본인 조회 | V2 회원 로그인·세션·회전 | [V18](../src/main/resources/db/migration/V18__admin_web_sessions.sql) | 회원 경로 분리, 관리자 로그인·갱신·제한 세션·잠금·본인 확인 및 소속 |
+| 미이관 | 관리자 웹 후속 요청 | 순서 6 후속 | AM3~11·ST1~5, 업무별 제한 및 지원 읽기, 변경 이력과 X8 확장 |
+
+### V17·V18 관리자 인증 권한
+
+기존 `gym_app` 공통 로그인·Flyway 배포 계정 분리를 유지한다. 배포 시 `gym_deploy`·`gym_auth`·`gym_admin_grant`·`gym_actor_check` 중 해당 이관에서 필요한 역할에만 SET을 임시 허용하고 같은 거래에서 SET과 private CREATE를 회수한다. 새 운영 역할 및 함수 소유자는 NOLOGIN·NOINHERIT·NOBYPASSRLS다. 새 함수는 빈 search_path로 실행하고 PUBLIC EXECUTE를 주지 않는다.
+
+| 역할 | 변경 권한과 정책 |
+|---|---|
+| `gym_deploy` | private 37 `app_admins`·38 `admin_memberships` 소유, ENABLE·FORCE RLS. 31 임시값 해시·기한·사용 시각, 32 initial_only, 35 login_id와 admin_login 추가. 잠금 72009 아이디·72010 관리자 IP·72011 최초 생성/단독 복구 |
+| `gym_app` | 추가 EXECUTE는 `private.admin_begin`·`admin_fail`·`admin_finish`·`admin_touch`·`admin_rotate`·`admin_password_state`·`admin_password`·`admin_logout`·`admin_identity`·`admin_centers` 10개뿐이다. 31~38 표 권한과 초기 발급·재발급·비활성화 실행권 없음 |
+| `gym_op_bootstrap` | private USAGE와 `bootstrap_app_admin` EXECUTE만. 별도 운영 접속 계정에서 SET LOCAL ROLE. HTTP·예약 작업·표 직접 권한 없음 |
+| `gym_auth` | 위 11개 DEFINER 소유, 회원 전용 `auth_current_session`·`auth_rotate_refresh` 교체. 31 관리자 INSERT(login_id·해시·시각)·UPDATE(해시·시각), 32 admin_web INSERT(initial_only 포함), 35 login_id INSERT. 기존 SELECT와 32·33·35의 회전·폐기·예약 정책 유지. 37 SELECT·INSERT(계정·부여), 38 SELECT·INSERT(계정·센터·역할)·UPDATE(코치 active만). 04 본인 미회수 id·center_id·auth_user_id·revoked_at, 해당 05 id·name SELECT. `grant_admin` EXECUTE 추가. `new_admin_account`·`check_issuer`·`issue_center_admin`·`reset_center_admin`·`admin_enabled`·`admin_live`·`admin_actor`·`admin_retry`는 내부 invoker |
+| `gym_admin_grant` | 38 활성 소속의 account_id·center_id·active SELECT. O3 부여도 해당 U의 단일 C만 허용. `gym_op_admin`의 부여·회수 EXECUTE는 유지 |
+| `gym_actor_check`·`gym_admin_read`·`gym_link_read`·`gym_result_read` | `gym_auth` 소유 DEFINER `admin_head` EXECUTE. `check_actor`의 관리자 분기와 조회 역할 3개의 04 제한 정책에서 활성 최고 관리자·같은 C·일반 세션을 강제한다. 04 유효 A를 별도로 확인한다. 코치·앱 관리자·미분류는 기존 업무와 관리자 X8 접근 불가 |
+
+센터 내부 함수는 격리 시험에서만 호출한다. AM·ST 발급 HTTP와 성공 이력, 요청 키·결과 확인을 함께 구현하기 전에는 앱 접속 역할에 실행권을 열지 않는다.
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

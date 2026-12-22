@@ -2,6 +2,14 @@
 // 성공 data, 공통 오류 외의 업무 오류를 연결한다. 마지막 열의 코드는 Java ErrorCode를 참조한다.
 const booking = 'STATE_CHANGED TIME_CONFLICT PASS_REVOKED PASS_TYPE_MISMATCH PASS_EXPIRED PASS_OUT_OF_PERIOD PASS_ON_HOLD PASS_EXHAUSTED';
 export const operations = {
+  'AdminAuthController.adminLogin': ['AM1-login', 'adminLogin', 'Access', 'ACCESS_DENIED LOGIN_LOCKED'],
+  'AdminAuthController.adminRefresh': ['AM1-refresh', 'adminRefresh', 'Access'],
+  'AdminAuthController.adminPasswordCheck': ['AM1-check', 'adminPasswordCheck', 'Empty', 'LOGIN_LOCKED'],
+  'AdminAuthController.adminPassword': ['AM1-password', 'adminPassword', 'Empty', 'REAUTH_REQUIRED PASSWORD_REUSED STATE_CHANGED'],
+  'AdminAuthController.adminInitialPassword': ['AM1-initial', 'adminInitialPassword', 'Empty', 'PASSWORD_REUSED STATE_CHANGED'],
+  'AdminAuthController.adminLogout': ['AM1-logout', 'adminLogout', 'Empty'],
+  'AdminAuthController.adminMe': ['AM2', 'adminMe', 'Identity'],
+  'AdminAuthController.adminCenters': ['Y3', 'adminCenters', 'AdminCenters'],
   'AppVersionController.version': ['X1', 'appVersions', 'AppVersion'],
   'AuthController.phoneStatus': ['01', 'isRegistered', 'Registration', 'PHONE_STATUS_RATE_LIMITED'],
   'AuthController.sendOtp': ['A1', 'sendOtp', 'Empty', 'SESSION_INVALID REAUTH_REQUIRED OTP_RATE_LIMITED NOT_REGISTERED'],
@@ -64,11 +72,19 @@ export const operations = {
 };
 
 const notes = {
+  'AM1-login': '앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다.',
+  'AM1-refresh': 'HttpOnly 쿠키로만 갱신한다. 갱신은 무활동 시간을 연장하지 않는다. 이미 쓴 쿠키를 다시 보내면 해당 세션이 종료된다.',
+  'AM1-check': '일반 세션의 현재 비밀번호를 확인한다. 세션별 실패 잠금을 적용한다.',
+  'AM1-password': '같은 세션의 비밀번호 확인 후 10분 안에 호출한다. 성공 시 다른 세션을 종료한다.',
+  'AM1-initial': '임시 로그인만 가능하다. 성공 뒤 새 비밀번호로 다시 로그인한다.',
+  'AM1-logout': '현재 일반 또는 제한 세션을 종료한다.',
+  AM2: '본인의 정규화 아이디와 현재 앱 관리자 자격을 확인한다.',
+  Y3: '해당 센터에 유효한 권한이 있는 본인의 소속 한 건 또는 빈 목록. 앱 관리자는 빈 목록이다.',
   X1: 'platform만 허용한다. 해당 행이 없으면 503을 반환한다.',
   '01': '번호는 JSON 본문으로만 받는다. 질의 문자열은 허용하지 않는다.',
   A1: 'sign_in과 reset은 공개다. change_phone은 현재 세션의 Bearer와 10분 내 비밀번호 확인이 필요하다.',
   A4: '10분 내 인증번호 확인 또는 비밀번호 확인이 필요하다.',
-  A5: '회원 앱의 갱신 토큰을 본문에 넣어 회전한다. 관리자 로그인과 쿠키는 미구현이다.',
+  A5: '회원 앱의 갱신 토큰을 본문에 넣어 회전한다.',
   A6: '10분 내 비밀번호 확인 뒤 change_phone으로 받은 코드를 사용한다.',
   E1: '이 세션에 등록된 기기가 있으면 deviceId를 보낸다. requestId는 항상 필수다.',
   '03': '최근 인증과 가입 동의 두 건이 필요하다. 응답 유실 시 02로 확인한다.',
@@ -84,7 +100,7 @@ const notes = {
 
 export function metadata(source, path) {
   const [id, operationId, result, extra] = operations[source];
-  const publicAccess = ['X1', '01', 'A1', 'A2', 'A3', 'A5'].includes(id);
+  const publicAccess = ['X1', '01', 'A1', 'A2', 'A3', 'A5', 'AM1-login'].includes(id);
   const tags = id === 'X8' ? ['member', 'admin'] : [path.startsWith('/api/v1/admin/') ? 'admin' : 'member'];
   const security = tags.map(role => ({ [role + 'Bearer']: [] }));
   const codes = ['INTERNAL_ERROR', 'TEMPORARILY_UNAVAILABLE'];
@@ -94,6 +110,6 @@ export function metadata(source, path) {
   if (extra) codes.push(...extra.split(' '));
   return {
     id, operationId, tags, result, codes, description: notes[id],
-    security: id === 'A1' ? [{}, ...security] : publicAccess ? [] : security,
+    security: id === 'AM1-refresh' ? [{ adminCookie: [] }] : id === 'A1' ? [{}, ...security] : publicAccess ? [] : security,
   };
 }

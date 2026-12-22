@@ -65,7 +65,7 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 		var documented = new TreeSet<String>();
 		spec.path("paths").properties().forEach(path -> path.getValue().propertyNames().forEach(method ->
 			documented.add(method.toUpperCase(java.util.Locale.ROOT) + " " + path.getKey())));
-		assertThat(documented).hasSize(56).isEqualTo(routes);
+		assertThat(documented).hasSize(64).isEqualTo(routes);
 		var errors = new LinkedHashMap<String, Object>();
 		for (ErrorCode code : ErrorCode.values()) {
 			errors.put(code.name(), Map.of("status", code.status().value(), "retryable", code.retryable()));
@@ -95,8 +95,16 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 		String nextPhone = "01000000001";
 		var signup = Map.of("phone", phone, "code", lastCode(phone, OtpPurpose.SIGN_IN),
 				"nextPhone", nextPhone, "nextCode", this.sms.fixedCodeFor(normalized(nextPhone)).orElseThrow());
+		var head = newAdmin(center);
+		String temporary = TemporaryPassword.generate();
+		try (Connection c = deployConnection()) {
+			exec(c, "update private.accounts set login_id='contract.head', temporary_hash=?, temporary_until=? where id=?",
+					new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4).encode(temporary),
+					odt(this.clock.base().plus(java.time.Duration.ofHours(24))), head.accountId());
+			exec(c, "delete from private.auth_sessions where account_id=?", head.accountId());
+		}
 		return Map.of("port", this.port, "centerId", center, "otherCenter", provisionCenter("다른 센터"),
-				"admin", newAdmin(center).token(), "member", newMemberToken(), "share", TERM_CENTER_SHARE,
+				"temporary", temporary, "member", newMemberToken(), "share", TERM_CENTER_SHARE,
 				"service", TERM_SERVICE, "privacy", TERM_PRIVACY, "today", today(), "signup", signup);
 	}
 

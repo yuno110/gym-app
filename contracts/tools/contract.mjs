@@ -6,12 +6,14 @@ const content = schema => ({ content: { 'application/json': { schema } } });
 const literal = value => ({ type: typeof value, const: value });
 const schemaName = schema => schema.$ref.split('/').at(-1);
 const bearer = audience => ({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'aud = ' + audience });
-const schemes = { memberBearer: bearer('member_app'), adminBearer: bearer('admin_web') };
+const schemes = { memberBearer: bearer('member_app'), adminBearer: bearer('admin_web'),
+  adminCookie: { type: 'apiKey', in: 'cookie', name: '__Secure-gym-admin', description: 'HttpOnly 갱신 쿠키. 브라우저가 전달한다.' } };
 
 // Spring MVC가 받는 레코드·@NotNull을 유지하고 DB와 서비스에서 판정하는 입력을 보완한다.
 function request(name, raw) {
   const fields = structuredClone(raw.properties);
   const required = raw.required;
+  if (fields.loginId) fields.loginId.description = '앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자';
   if (fields.phone) fields.phone.pattern = '^010[0-9]{8}$';
   if (fields.code) fields.code.pattern = '^[0-9]{6}$';
   if (fields.platform) fields.platform = platform;
@@ -122,9 +124,12 @@ export function contract({ spec, errors }) {
   const paths = {};
   const schemas = { ...models };
   const raw = spec.components.schemas;
-  for (const name of ['AppVersion', 'Login', 'SignupStatus', 'MemberResult', 'DeviceResult']) {
+  for (const name of ['AppVersion', 'Login', 'SignupStatus', 'MemberResult', 'DeviceResult', 'Access', 'Identity', 'Center']) {
     schemas[name] = object(raw[name].properties);
   }
+  schemas.Center.properties.role = strings('head', 'coach');
+  schemas.AdminCenters = { type: 'array', maxItems: 1, items: ref('Center') };
+  schemas.Access.properties.expiresAt.description = '접근 토큰 만료 시각(Unix 초)';
   schemas.AppVersion.properties.platform = platform;
   schemas.Login.properties.expiresAt.description = '접근 토큰 만료 시각(Unix 초)';
   const variants = [];
@@ -140,6 +145,10 @@ export function contract({ spec, errors }) {
       const { id, operationId, tags, description, result, security } = meta;
       const params = parameters(id, source.parameters);
       const operation = { operationId, 'x-call-id': id, tags, description, security };
+      if (id.startsWith('AM1-')) {
+        params.push({ name: 'X-Admin-Request', in: 'header', required: true, schema: literal('1') });
+        operation.description += ' 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.';
+      }
       if (params.length) operation.parameters = params;
       if (source.requestBody) {
         const type = schemaName(source.requestBody.content['application/json'].schema);
@@ -160,6 +169,10 @@ export function contract({ spec, errors }) {
       const data = raw[schemaName(success)].properties.data;
       if (data.$ref && schemaName(data) !== 'JsonNode') assert.equal(schemaName(data), result);
       operation.responses = responses(schemas, errors, result, meta.codes);
+      if (['AM1-login', 'AM1-refresh', 'AM1-logout'].includes(id)) {
+        operation.responses[200].headers = { 'Set-Cookie': { required: true, schema: { type: 'string' },
+          description: 'HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제.' } };
+      }
       meta.codes.forEach(code => codes.add(code));
       paths[path][method] = operation;
     }
@@ -194,7 +207,7 @@ export function forApp(document, role) {
   for (const [path, methods] of Object.entries(document.paths)) {
     for (const [method, operation] of Object.entries(methods)) {
       if (!operation.tags.includes(role)) continue;
-      const security = operation.security.filter(rule => !Object.keys(rule).length || rule[bearerName]);
+      const security = operation.security.filter(rule => !Object.keys(rule).length || rule[bearerName] || (role === 'admin' && rule.adminCookie));
       const local = { ...operation, tags: [role], security };
       // V15 get_command_result의 관리자 분기는 V4 check_actor의 회원 가입 검사를 거치지 않는다.
       if (operation['x-call-id'] === 'X8' && role === 'admin') {
@@ -206,5 +219,5 @@ export function forApp(document, role) {
       visit(local);
     }
   }
-  return { openapi, info, paths, components: { schemas, securitySchemes: { [bearerName]: schemes[bearerName] } } };
+  return { openapi, info, paths, components: { schemas, securitySchemes: { [bearerName]: schemes[bearerName], ...(role === 'admin' ? { adminCookie: schemes.adminCookie } : {}) } } };
 }

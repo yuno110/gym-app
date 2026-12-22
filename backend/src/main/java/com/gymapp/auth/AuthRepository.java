@@ -162,8 +162,15 @@ public class AuthRepository {
 			.optional());
 	}
 
-	/** 매 요청 세션 검사. 세션이 없으면 GA001(SESSION_INVALID) 예외가 난다. */
+	/** 매 요청 세션 검사. 회원 세션이 없으면 GA001, 관리자 세션이 없거나 만료되면 삭제 커밋 후 null이다. */
 	public AuthPrincipal currentSession(DbActor actor, String audience, Instant now) {
+		if (TokenService.AUDIENCE_ADMIN.equals(audience)) {
+			// 만료 시 빈 인증으로 커밋해야 같은 거래의 세션 삭제도 남는다.
+			return this.tx.asActor(actor, jdbc -> jdbc.sql("select private.admin_touch(?)")
+				.param(odt(now)).query((rs, n) -> rs.getObject(1) == null ? null :
+					new AuthPrincipal(actor.accountId(), actor.sessionId(), audience, "admin", null, null, null,
+							rs.getBoolean(1))).optional().orElse(null));
+		}
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
 				select account_id, session_id, account_kind, otp_purpose, otp_verified_at, password_verified_at
 				from private.auth_current_session(cast(:now as timestamptz), cast(:audience as text))""")
@@ -171,7 +178,7 @@ public class AuthRepository {
 			.param("audience", audience)
 			.query((rs, n) -> new AuthPrincipal(uuid(rs, "account_id"), uuid(rs, "session_id"), audience,
 					rs.getString("account_kind"), rs.getString("otp_purpose"), instant(rs, "otp_verified_at"),
-					instant(rs, "password_verified_at")))
+					instant(rs, "password_verified_at"), false))
 			.single());
 	}
 

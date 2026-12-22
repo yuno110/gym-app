@@ -171,7 +171,9 @@ erDiagram
 | `members` | `auth_user_id`, `phone`, `name`, `birth_date`, `gender`, `push_enabled` | `auth_user_id`와 `phone` 각각 고유. `auth_user_id`는 자체 계정 표의 계정 ID를 참조해요(열 이름은 전환 전 그대로 두고 골격 단계에서 바꿀지 정해요). 전체 푸시는 기본 켜짐이에요. |
 | `terms` | `kind`, `version`, `document_url`, `effective_at`, `is_required` | `(kind, version)` 고유. 동의한 내용을 다시 확인할 수 있게 기존 버전의 원문을 유지해요. 현 세 종류는 is_required가 항상 true예요. |
 | `term_acceptances` | `subject_id`, `term_id`, `accepted_at` | `(subject_id, term_id)` 고유. `subject_id`는 가입 당시의 서비스 회원 UUID 사본이에요. 보관 정책을 따로 적용해요. |
-| `center_admins` | `center_id`, `auth_user_id?`, `granted_at`, `revoked_at?` | 유효한 `(center_id, auth_user_id)`는 한 건이에요. 운영자가 부여해요. 계정 삭제 시 권한을 회수하고 연결을 비워도 관리자 행의 ID는 이력에 남아요. |
+| `center_admins` | `center_id`, `auth_user_id?`, `granted_at`, `revoked_at?` | 유효한 `(center_id, auth_user_id)`는 한 건이에요. V17부터 활성 소속과 같은 C에만 부여해요. 계정 삭제 시 권한을 회수하고 연결을 비워도 관리자 행의 ID는 이력에 남아요. |
+| `private.app_admins` | `account_id`, `granted_at`, `revoked_at?` | 앱 관리자 자격이에요. 유효한 04만으로 앱 관리자 자격을 주지 않아요. |
+| `private.admin_memberships` | `account_id`, `center_id`, `role`, `active` | 최고 관리자와 코치는 한 센터에 고정해요. 계정이 기본 키이고 센터당 최고 관리자만 부분 고유 제약을 적용해요. |
 
 가입 화면은 공개 웹 페이지(약관 공개 사이트 W)에서 약관 버전과 원문을 읽어요. W는 앱 서버 밖 정적 호스팅에 두고 요청 시각에 현행 약관을 골라 알려줘요([호스팅 결정](terms-site-hosting.md)). 가입 완료 시 DB에서 현재 필수 버전과 비교하고, 읽는 동안 문서가 바뀌었다면 새 버전 동의를 받아요. 센터별 정보 제공 동의도 신청 시점의 버전을 확인해요.
 
@@ -545,7 +547,7 @@ B는 예정된 예약이 있어 ‘사용 중’이에요. B가 푸시를 꺼 �
 | 공지·알림 ANN, NTF, SET | `list_announcements`, `get_announcement`, `list_notifications`, `mark_read`, `mark_all_read`, `set_push_preferences`, `register_device`, `remove_device` | `GET /api/v1/me/notifications` 등 |
 | 탈퇴 SET | `request_withdrawal` → 같은 거래에서 서버 전용 정리 함수 | `DELETE /api/v1/me` |
 
-관리자용 함수는 회원 앱부터 개발하는 동안 시드와 함께 테스트해요. 서비스 운영자가 만든 관리자 계정과 센터의 권한 매핑, 가입 미완료 정리에서 관리자 제외까지가 현재 관리자 인증 관련 범위예요. 관리자 로그인은 아이디 + 비밀번호(관리자 웹 U8)이고 회원과 같은 토큰·세션 체계에 대상 값을 달리해요(결정 D17).
+V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#admin-auth)을 구현했어요. 최고 관리자·코치는 38 한 건과 04의 현재 권한을 함께 읽어요. 기존 센터 업무와 X8은 일반 세션의 해당 최고 관리자만 사용할 수 있어요. 코치 업무와 앱 관리자의 지원 조회는 업무별 반환 범위와 별도 연결을 준비한 뒤 열어요.
 
 | 관리자 기능 | 대표 함수 | 공통으로 쓰는 처리 |
 |---|---|---|
@@ -704,7 +706,7 @@ B는 예정된 예약이 있어 ‘사용 중’이에요. B가 푸시를 꺼 �
 |---|---|---|
 | 로컬 골격 전 | Spring Boot 버전과 springdoc·Flyway·Testcontainers 호환(결정 D13), DB 함수 호출부의 JdbcClient 병용(D2 메모), Spring 접속 역할과 작업별 권한 배치([06 역할 표](06-security.md#roles)에서 공통 로그인 확정) | 스키마·기본 권한과 서버 연결 |
 | 인증 구현 전 | 세션 표의 최근 인증 시각 판정(재확인은 같은 세션의 시각 기록, 번호 변경 10분은 사용자 결정 2026-12-20. 허용 시간은 결정, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 인증 표 열 이름, 비밀번호 해시 방식, 관리자 계정 표 배치 | 가입 완료·탈퇴·미완료 계정 정리와 관리자 권한 매핑·미완료 정리 제외 |
-| 관리자 웹 인증 구현 전 | 관리자 쿠키의 CORS·CSRF 대책, 자동 로그아웃 판정(U16), 비밀번호 초기화(U17) | 관리자 웹 인증 |
+| 관리자 계정 관리 구현 전 | [쿠키·무활동·제한 세션](07-api-specification.md#admin-auth)은 확정. AM·ST의 변경 결과·기록 및 지원 권한은 후속 | 순서 6 |
 | 첫 예약 구현 전 | 새 환경에서 잠금 대기·문장 시간 초과 값(재검증), 요청 결과 보관 기간(30일 결정 유지) | 경합 처리와 안전하게 재시도할 수 있는 기간 |
 | 알림 구현 전 | 발송 작업자 주기(푸시 제공자 Expo, 만료 알림 시각은 결정) | 예약 작업과 발송 대상 |
 | 클라우드 배포 전 | DB 공급자(D6)·앱 서버 호스팅(D7)·SMS 업체(D8), 공급자의 SET ROLE·백업 복원 방식 | 배포와 운영 |

@@ -47,6 +47,8 @@ management:
 
 # 자체 인증(01 9장, 결정 D9·D10). 값은 이 단계에서 확정했다. 비밀값 두 개는 환경 변수로만 받는다(01 6장 비밀값).
 gym:
+  # 운영 관리자 웹의 정확한 출처를 쉼표로 구분한다. 비어 있으면 브라우저 인증을 닫는다.
+  admin-origins: ${GYM_ADMIN_ORIGINS:}
   jobs:
     enabled: true
     auth-retention: 7d

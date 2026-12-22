@@ -106,7 +106,7 @@ public class AuthController {
 		return ApiResponse.success(Map.of());
 	}
 
-	/** A5 공개(갱신 토큰 본문). 관리자 웹 쿠키는 관리자 단계에서 더한다. */
+	/** A5 공개(갱신 토큰 본문). 관리자 갱신 쿠키는 AdminAuthController에서만 받는다. */
 	@PostMapping("/refresh")
 	ApiResponse<Login> refresh(@Valid @RequestBody RefreshRequest body) {
 		return ApiResponse.success(this.auth.refresh(body.refreshToken()));

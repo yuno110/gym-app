@@ -50,10 +50,9 @@ abstract class HoldPassSupport extends BookingIntegrationTestSupport {
 				m.centerMemberId());
 	}
 
-	/** 관리자 토큰 재발급. */
-	Admin fresh(Admin a) {
-		return new Admin(a.accountId(), a.sessionId(), a.adminId(),
-				this.tokens.issueAccessToken(a.accountId(), a.sessionId(), TokenService.AUDIENCE_ADMIN).value());
+	/** 무활동 8시간을 넘기는 날짜 이동도 있어 같은 최고 관리자·A로 새 시험 세션을 시작한다. */
+	Admin fresh(Admin a) throws java.sql.SQLException {
+		return adminSession(a.accountId(), a.adminId());
 	}
 
 	static Instant kst(LocalDate day, int hour, int minute) {

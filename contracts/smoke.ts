@@ -8,22 +8,48 @@ import { client as adminClient } from './generated/admin/client.gen';
 import { capture, failure, report, requestValidator, success } from './tools/verify';
 
 type Fixtures = {
-  port: number; centerId: string; otherCenter: string; admin: string; member: string;
+  port: number; centerId: string; otherCenter: string; temporary: string; member: string;
   share: string; service: string; privacy: string; today: string;
   signup: { phone: string; code: string; nextPhone: string; nextCode: string };
 };
-const f: Fixtures = JSON.parse(readFileSync(0, 'utf8'));
+const f: Fixtures & { admin: string } = { ...JSON.parse(readFileSync(0, 'utf8')), admin: '' };
 assert.ok(Number.isInteger(f.port));
 const baseUrl = 'http://127.0.0.1:' + f.port;
 memberClient.setConfig({ baseUrl });
-adminClient.setConfig({ baseUrl });
+adminClient.setConfig({ baseUrl, credentials: 'include' });
 memberClient.interceptors.request.use(capture);
 adminClient.interceptors.request.use(capture);
 const key = () => ({ requestId: randomUUID() });
 const path = { centerId: f.centerId };
-const center = { auth: f.admin, path };
+const center = { get auth() { return f.admin; }, path };
 const password = 'Aa1!' + randomUUID();
 const day = (offset: number) => new Date(Date.parse(f.today) + offset * 86400000).toISOString().slice(0, 10);
+
+// Node Fetch에는 브라우저 쿠키 저장소가 없다. 시험에서만 응답 쿠키를 다음 한 요청에 직접 연결한다.
+const headers = { Origin: 'http://localhost:5173', 'X-Admin-Request': '1' } as const;
+async function signInAdmin() {
+  const loginId = ' Contract.Head ';
+  const first = await success(admin.adminLogin({ headers, body: { loginId, password: f.temporary } }));
+  assert.equal(first.passwordChangeRequired, true);
+  await failure(admin.adminMe({ auth: first.accessToken }), 403, 'ACCESS_DENIED');
+  await success(admin.adminInitialPassword({ headers, auth: first.accessToken, body: { password } }));
+  await failure(admin.adminMe({ auth: first.accessToken }), 401, 'SESSION_INVALID');
+  const normal = admin.adminLogin({ headers, body: { loginId, password } });
+  assert.equal((await success(normal)).passwordChangeRequired, false);
+  const cookie = (await normal).response?.headers.get('set-cookie')?.split(';')[0];
+  assert.ok(cookie && cookie.startsWith('__Secure-gym-admin='));
+  const rotated = await success(admin.adminRefresh({ headers: { ...headers, Cookie: cookie } }));
+  f.admin = rotated.accessToken;
+  const auth = f.admin;
+  assert.deepEqual(await success(admin.adminMe({ auth })), {
+    accountId: rotated.accountId, loginId: 'contract.head', isAppAdmin: false,
+  });
+  const [membership] = await success(admin.adminCenters({ auth }));
+  assert.equal(membership.role, 'head');
+  assert.equal(membership.centerId, f.centerId);
+  await success(admin.adminPasswordCheck({ headers, auth, body: { password } }));
+  await success(admin.adminPassword({ headers, auth, body: { password: 'Abc!3' + randomUUID() } }));
+}
 
 async function startup() {
   const ios = await success(member.appVersions({ path: { platform: 'ios' } }));
@@ -228,6 +254,7 @@ async function bookings(a: string, b: string, first: string, second: string) {
 }
 
 async function main() {
+  await signInAdmin();
   const a = await startup();
   const first = await registration(a);
   const second = await approve(f.member);
@@ -235,6 +262,8 @@ async function main() {
   await success(member.passwordCheck({ auth: a, body: { password } }));
   await success(member.requestWithdrawal({ auth: a, body: key() }));
   await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');
+  await success(admin.adminLogout({ headers, auth: f.admin }));
+  await failure(admin.adminMe({ auth: f.admin }), 401, 'SESSION_INVALID');
   report();
 }
 

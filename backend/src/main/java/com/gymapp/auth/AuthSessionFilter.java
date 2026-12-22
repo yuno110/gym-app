@@ -24,7 +24,7 @@ import com.gymapp.common.db.SqlStateErrorTranslator;
  * 매 요청 세션 유효 검사(결정 D9, auth-constraint-design 결정 3의 목적 유지).
  *
  * <p>{@code Authorization: Bearer} 가 있으면 서명·발급자·만료·대상(member_app, V4 부터 admin_web 도)을 검증하고, 거래 한정 설정값으로
- * U·S 를 넘겨 {@code private.auth_current_session} 으로 세션 행이 살아 있는지 확인한다. 하나라도 실패하면 인증하지
+ * U·S 를 넘겨 회원 auth_current_session·관리자 admin_touch 로 세션 행이 살아 있는지 확인한다. 하나라도 실패하면 인증하지
  * 않은 요청으로 두고, 보호 경로는 진입점이 401 SESSION_INVALID 로 끝낸다. DB 장애는 세션 무효로 바꾸지 않고
  * 503 TEMPORARILY_UNAVAILABLE 로 끝낸다(07 2장 "장애를 무효로 해석하지 않는다").
  */
@@ -54,6 +54,12 @@ public class AuthSessionFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
+		// 자동 갱신에 이전 접근 토큰이 함께 와도 마지막 활동 시각을 연장하지 않는다.
+		String path = request.getServletPath();
+		if (path.equals("/api/v1/admin/auth/refresh") || path.equals("/api/v1/admin/auth/login")) {
+			chain.doFilter(request, response);
+			return;
+		}
 		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 		if (header != null && header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
 			String token = header.substring(BEARER.length()).trim();
@@ -63,13 +69,11 @@ public class AuthSessionFilter extends OncePerRequestFilter {
 				claims = this.tokens.verify(token, TokenService.AUDIENCE_ADMIN);
 			}
 			if (claims.isPresent()) {
+				AuthPrincipal principal = null;
 				try {
-					AuthPrincipal principal = this.repository.currentSession(
+					principal = this.repository.currentSession(
 							new DbActor(claims.get().accountId(), claims.get().sessionId()), claims.get().audience(),
 							this.clock.instant());
-					SecurityContext context = SecurityContextHolder.createEmptyContext();
-					context.setAuthentication(new AuthSessionAuthentication(principal));
-					SecurityContextHolder.setContext(context);
 				}
 				catch (DataAccessException ex) {
 					ErrorCode code = this.translator.translate(ex);
@@ -77,6 +81,16 @@ public class AuthSessionFilter extends OncePerRequestFilter {
 						this.errors.write(response, code);
 						return;
 					}
+				}
+				if (principal != null) {
+					if (principal.initialOnly() && !(path.equals("/api/v1/admin/auth/initial-password")
+							|| path.equals("/api/v1/admin/auth/logout"))) {
+						this.errors.write(response, ErrorCode.ACCESS_DENIED);
+						return;
+					}
+					SecurityContext context = SecurityContextHolder.createEmptyContext();
+					context.setAuthentication(new AuthSessionAuthentication(principal));
+					SecurityContextHolder.setContext(context);
 				}
 			}
 		}

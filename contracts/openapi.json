@@ -1,6 +1,59 @@
 {
   "components": {
     "schemas": {
+      "Access": {
+        "additionalProperties": false,
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "accountId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "접근 토큰 만료 시각(Unix 초)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "passwordChangeRequired": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accessToken",
+          "accountId",
+          "expiresAt",
+          "passwordChangeRequired",
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "AccessSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "AdjustBody": {
         "additionalProperties": false,
         "properties": {
@@ -74,6 +127,51 @@
         },
         "required": [
           "requestId"
+        ],
+        "type": "object"
+      },
+      "AdminCenters": {
+        "items": {
+          "$ref": "#/components/schemas/Center"
+        },
+        "maxItems": 1,
+        "type": "array"
+      },
+      "AdminCentersSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminCenters"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "AdminLoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "loginId": {
+            "description": "앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자",
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "loginId",
+          "password"
         ],
         "type": "object"
       },
@@ -389,6 +487,36 @@
           "data",
           "error",
           "ok"
+        ],
+        "type": "object"
+      },
+      "Center": {
+        "additionalProperties": false,
+        "properties": {
+          "adminId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "centerId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "centerName": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "head",
+              "coach"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "adminId",
+          "centerId",
+          "centerName",
+          "role"
         ],
         "type": "object"
       },
@@ -2851,6 +2979,48 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/HoldResult"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "Identity": {
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isAppAdmin": {
+            "type": "boolean"
+          },
+          "loginId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "isAppAdmin",
+          "loginId"
+        ],
+        "type": "object"
+      },
+      "IdentitySuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Identity"
           },
           "error": {
             "type": "null"
@@ -6057,6 +6227,12 @@
         "scheme": "bearer",
         "type": "http"
       },
+      "adminCookie": {
+        "description": "HttpOnly 갱신 쿠키. 브라우저가 전달한다.",
+        "in": "cookie",
+        "name": "__Secure-gym-admin",
+        "type": "apiKey"
+      },
       "memberBearer": {
         "bearerFormat": "JWT",
         "description": "aud = member_app",
@@ -6071,6 +6247,745 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/auth/initial-password": {
+      "put": {
+        "description": "임시 로그인만 가능하다. 성공 뒤 새 비밀번호로 다시 로그인한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminInitialPassword",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureInvalidInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailurePasswordReused"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "INVALID_INPUT, PASSWORD_REUSED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-initial"
+      }
+    },
+    "/api/v1/admin/auth/login": {
+      "post": {
+        "description": "앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminLogin",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessSuccess"
+                }
+              }
+            },
+            "description": "성공",
+            "headers": {
+              "Set-Cookie": {
+                "description": "HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureLoginLocked"
+                }
+              }
+            },
+            "description": "LOGIN_LOCKED",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도하기까지 남은 초",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-login"
+      }
+    },
+    "/api/v1/admin/auth/logout": {
+      "post": {
+        "description": "현재 일반 또는 제한 세션을 종료한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminLogout",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptySuccess"
+                }
+              }
+            },
+            "description": "성공",
+            "headers": {
+              "Set-Cookie": {
+                "description": "HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-logout"
+      }
+    },
+    "/api/v1/admin/auth/me": {
+      "get": {
+        "description": "본인의 정규화 아이디와 현재 앱 관리자 자격을 확인한다.",
+        "operationId": "adminMe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM2"
+      }
+    },
+    "/api/v1/admin/auth/password": {
+      "put": {
+        "description": "같은 세션의 비밀번호 확인 후 10분 안에 호출한다. 성공 시 다른 세션을 종료한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminPassword",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureInvalidInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailurePasswordReused"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "INVALID_INPUT, PASSWORD_REUSED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureReauthRequired"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, REAUTH_REQUIRED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-password"
+      }
+    },
+    "/api/v1/admin/auth/password-check": {
+      "post": {
+        "description": "일반 세션의 현재 비밀번호를 확인한다. 세션별 실패 잠금을 적용한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminPasswordCheck",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureLoginLocked"
+                }
+              }
+            },
+            "description": "LOGIN_LOCKED",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도하기까지 남은 초",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-check"
+      }
+    },
+    "/api/v1/admin/auth/refresh": {
+      "post": {
+        "description": "HttpOnly 쿠키로만 갱신한다. 갱신은 무활동 시간을 연장하지 않는다. 이미 쓴 쿠키를 다시 보내면 해당 세션이 종료된다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminRefresh",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessSuccess"
+                }
+              }
+            },
+            "description": "성공",
+            "headers": {
+              "Set-Cookie": {
+                "description": "HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-refresh"
+      }
+    },
     "/api/v1/admin/centers/{centerId}/bookings": {
       "post": {
         "operationId": "adminBook",
@@ -8106,6 +9021,83 @@
         "x-call-id": "52"
       }
     },
+    "/api/v1/admin/me/centers": {
+      "get": {
+        "description": "해당 센터에 유효한 권한이 있는 본인의 소속 한 건 또는 빈 목록. 앱 관리자는 빈 목록이다.",
+        "operationId": "adminCenters",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCentersSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y3"
+      }
+    },
     "/api/v1/app-versions/{platform}": {
       "get": {
         "description": "platform만 허용한다. 해당 행이 없으면 503을 반환한다.",
@@ -8958,7 +9950,7 @@
     },
     "/api/v1/auth/refresh": {
       "post": {
-        "description": "회원 앱의 갱신 토큰을 본문에 넣어 회전한다. 관리자 로그인과 쿠키는 미구현이다.",
+        "description": "회원 앱의 갱신 토큰을 본문에 넣어 회전한다.",
         "operationId": "refresh",
         "requestBody": {
           "content": {

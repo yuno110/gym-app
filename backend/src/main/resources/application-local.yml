@@ -15,6 +15,7 @@ server:
 
 # 로컬 개발 전용 비밀값과 가짜 SMS. 운영·클라우드에서 쓰지 말 것(운영 금지). 이 값은 공개 저장소에 있으므로 비밀이 아니다.
 gym:
+  admin-origins: http://localhost:5173
   auth:
     jwt:
       secret: ${GYM_JWT_SECRET:bG9jYWwtb25seS1qd3Qta2V5LWRvLW5vdC11c2UtaW4tcHJvZHVjdGlvbiEhIQ==}

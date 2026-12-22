@@ -138,7 +138,8 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					select string_agg(relname || ':' || pg_get_userbyid(relowner) || ':' || relrowsecurity || relforcerowsecurity,
 					                  ',' order by relname)
 					from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'"""))
-				.isEqualTo("accounts:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
+				.isEqualTo("accounts:gym_deploy:truetrue,admin_memberships:gym_deploy:truetrue,"
+						+ "app_admins:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
 						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
 						+ "password_failures:gym_deploy:truetrue,pending_commands:gym_deploy:truetrue,"
 						+ "phone_status_lookups:gym_deploy:truetrue,shedlock:gym_deploy:truetrue");
