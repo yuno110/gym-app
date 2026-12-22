@@ -244,14 +244,14 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 		assertThat(count("select count(*) from app.booking_events where booking_id=? and event_kind='promote'", v.b1())).isOne();
 	}
 
-	/** 세션 활동 시각을 뺀 app·private의 모든 행. 거절이 아무 효과도 남기지 않았는지 본다. */
+	/** 세션 활동 시각과 앱 관리자의 활동 기록(V36은 거절과 조회도 남긴다)을 뺀 app·private의 모든 행. 거절이 아무 효과도 남기지 않았는지 본다. */
 	static String everything() throws Exception {
 		try (Connection db = deployConnection(); Statement s = db.createStatement()) {
 			StringBuilder union = new StringBuilder();
 			try (ResultSet rs = s.executeQuery("""
 					select format('select %L||to_jsonb(x)::text v from %s x',c.oid::regclass||':',c.oid::regclass) from pg_class c
 					where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace)
-					  and c.relname not in ('auth_sessions','shedlock') order by c.oid""")) {
+					  and c.relname not in ('auth_sessions','shedlock','app_admin_activities') order by c.oid""")) {
 				while (rs.next()) {
 					union.append(union.isEmpty() ? "" : " union all ").append(rs.getString(1));
 				}

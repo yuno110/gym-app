@@ -162,10 +162,17 @@ class FirstFlowUpgradeTest {
 			everyColumn = allColumns(s);
 			String old = seedAdminSessions(s);
 			String accounts = accountRows(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("35")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(accountRows(s)).isEqualTo(accounts);
 			checkAppAdminOtp(s, old);
+			seedSecurityEvents(s);
+			everyColumn = allColumns(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkOwnHistory(s);
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -655,6 +662,35 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, "select stage||':'||(sid is null)||':'||(until_at=now()+interval '5 minutes') from private.admin_finish('"
 				+ attempt + "','hash',false,sha256('r'::bytea),now(),2592000,sha256('b'::bytea),null,300)")).isEqualTo("enroll:true:true");
 		s.execute("rollback");
+	}
+
+	/** V35의 로그인 기록. 동작마다 한 행이다. */
+	private static void seedSecurityEvents(Statement s) throws Exception {
+		s.execute("insert into private.admin_security_events(occurred_at,account_id,qualification_id,operation,outcome) "
+				+ "select now(),'" + appAdmin(s) + "',gen_random_uuid(),o,'success' from unnest(array['login_password','otp_qr','otp_enroll',"
+				+ "'login_otp','login_lock','replace_start','replace_confirm','replace_cancel','replace_lock','server_recover','server_reset_otp']) o");
+	}
+
+	/** V36 전의 로그인 기록이 그대로 보이고, 기존 센터의 업무는 활동 기록과 이어진다. 전의 센터 이력은 소급하지 않는다. */
+	private static void checkOwnHistory(Statement s) throws Exception {
+		assertThat(one(s, "select count(*) from private.app_admin_activities")).isEqualTo("0");
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at,app_otp_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day',now()) returning id");
+		String center = one(s, "select id from app.centers where name='기존 센터'");
+		String list = "(now(),(now() at time zone 'Asia/Seoul')::date-1,(now() at time zone 'Asia/Seoul')::date+2,";
+		String settings = "select private.call_command(now(),'update_center_settings',gen_random_uuid(),'" + center
+				+ "','{\"open_before_min\":777,\"book_before_min\":7,\"cancel_before_min\":8,\"remind_before_min\":9,\"wait_capacity\":0}')";
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		assertThat(one(s, "select jsonb_array_length(private.list_login_history" + list + "null,null))")).isEqualTo("11");
+		// 활동 ID를 넘기지 않는 옛 서버의 변경은 그대로 되고 활동 기록만 없다.
+		assertThat(one(s, settings)).isEqualTo(center);
+		assertThat(one(s, "select private.list_app_activities" + list + "null,null,null)::text")).isEqualTo("[]");
+		s.execute("select set_config('gym.activity_id',gen_random_uuid()::text,true)");
+		assertThat(one(s, settings.replace("777", "778"))).isEqualTo(center);
+		assertThat(one(s, "select private.list_app_activities" + list + "null,null,null)->0->>'operation'")).isEqualTo("update_center_settings");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}
 
 	/** V30 전후에 같아야 하는 모든 수업의 명단(X6)과 모든 회원의 상세(X5). */

@@ -411,9 +411,27 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		return "app." + app.accountId().toString().substring(0, 20);
 	}
 
+	/** 앱 관리자의 활동 기록(V36). 앱 관리자가 한 32개 동작의 성공은 원 사건마다 한 행씩 이어지고, 재전송은 이어지지 않은 한 행씩이다. */
+	private void appActivitiesFollowTheSourceEvents(Admin head) throws Exception {
+		String source = """
+				(select id key,center_id,actor_id,operation,occurred_at from private.center_actions where actor_kind='app_admin' and actor_account_id=?
+				 union all select event_id,center_id,actor_id,operation,occurred_at from private.staff_events
+				   where actor_kind='app_admin' and actor_account_id=?) s""";
+		long events = count("select count(*) from " + source, app.accountId(), app.accountId());
+		assertThat(count("select count(distinct operation) from " + source, app.accountId(), app.accountId())).isEqualTo(32);
+		assertThat(count("select count(*) from " + source + " " + """
+				 join private.app_admin_activities a on coalesce(a.center_action_id,a.staff_event_id)=s.key and a.outcome='success'
+				  and (a.center_id,a.qualification_id,a.operation,a.occurred_at)=(s.center_id,s.actor_id,s.operation,s.occurred_at)
+				  and a.account_id=?""", app.accountId(), app.accountId(), app.accountId())).isEqualTo(events);
+		String changes = "select count(*) from private.app_admin_activities a join private.activity_operations() o using(operation) where account_id=?";
+		assertThat(count(changes, app.accountId())).isEqualTo(events * 2);
+		assertThat(count(changes + " and outcome='failure'", app.accountId())).isZero();
+		assertThat(count(changes, head.accountId())).isZero();
+	}
+
 	@Test
 	void filtersAcceptExactlyTheOpenedOperations() throws Exception {
-		everyOperation();
+		appActivitiesFollowTheSourceEvents(everyOperation());
 		String allowed = text("select string_agg(operation,',' order by operation) from private.activity_operations()");
 		assertThat(allowed.split(",")).hasSize(34);
 		// 이력을 쓸 수 있는 동작은 모두 목록에 있다.

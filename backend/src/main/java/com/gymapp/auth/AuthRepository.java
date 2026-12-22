@@ -166,10 +166,15 @@ public class AuthRepository {
 	public AuthPrincipal currentSession(DbActor actor, String audience, Instant now) {
 		if (TokenService.AUDIENCE_ADMIN.equals(audience)) {
 			// 만료 시 빈 인증으로 커밋해야 같은 거래의 세션 삭제도 남는다.
-			return this.tx.asActor(actor, jdbc -> jdbc.sql("select private.admin_touch(?)")
-				.param(odt(now)).query((rs, n) -> rs.getObject(1) == null ? null :
-					new AuthPrincipal(actor.accountId(), actor.sessionId(), audience, "admin", null, null, null,
-							rs.getBoolean(1))).optional().orElse(null));
+			return this.tx.asActor(actor, jdbc -> jdbc.sql("select initial, qualification from private.admin_visit(?)")
+				.param(odt(now)).query((rs, n) -> {
+					if (rs.getObject("initial") == null) {
+						return null;
+					}
+					UUID qualification = uuid(rs, "qualification");
+					return new AuthPrincipal(actor.accountId(), actor.sessionId(), audience, "admin", null, null, null,
+							rs.getBoolean("initial"), qualification, qualification == null ? null : UUID.randomUUID());
+				}).optional().orElse(null));
 		}
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
 				select account_id, session_id, account_kind, otp_purpose, otp_verified_at, password_verified_at
@@ -178,7 +183,7 @@ public class AuthRepository {
 			.param("audience", audience)
 			.query((rs, n) -> new AuthPrincipal(uuid(rs, "account_id"), uuid(rs, "session_id"), audience,
 					rs.getString("account_kind"), rs.getString("otp_purpose"), instant(rs, "otp_verified_at"),
-					instant(rs, "password_verified_at"), false))
+					instant(rs, "password_verified_at"), false, null, null))
 			.single());
 	}
 

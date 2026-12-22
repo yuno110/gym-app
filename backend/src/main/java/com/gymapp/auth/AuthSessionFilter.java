@@ -25,7 +25,7 @@ import com.gymapp.common.db.SqlStateErrorTranslator;
  * 매 요청 세션 유효 검사(결정 D9, auth-constraint-design 결정 3의 목적 유지).
  *
  * <p>{@code Authorization: Bearer} 가 있으면 서명·발급자·만료·대상(member_app, V4 부터 admin_web 도)을 검증하고, 거래 한정 설정값으로
- * U·S 를 넘겨 회원 auth_current_session·관리자 admin_touch 로 세션 행이 살아 있는지 확인한다. 하나라도 실패하면 인증하지
+ * U·S 를 넘겨 회원 auth_current_session·관리자 admin_visit 로 세션 행이 살아 있는지 확인한다. 하나라도 실패하면 인증하지
  * 않은 요청으로 두고, 보호 경로는 진입점이 401 SESSION_INVALID 로 끝낸다. DB 장애는 세션 무효로 바꾸지 않고
  * 503 TEMPORARILY_UNAVAILABLE 로 끝낸다(07 2장 "장애를 무효로 해석하지 않는다").
  */

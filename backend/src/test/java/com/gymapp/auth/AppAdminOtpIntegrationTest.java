@@ -790,6 +790,99 @@ class AppAdminOtpIntegrationTest extends CenterIntegrationTestSupport {
 		});
 	}
 
+	// ---------------------------------------------------------------- 로그인 이력(V36)
+
+	private String history(Web w, String filter) throws Exception {
+		var day = this.clock.base().atZone(java.time.ZoneId.of("Asia/Seoul")).toLocalDate();
+		var out = new ArrayList<String>();
+		ok(call("GET", "/api/v1/admin/platform/login-history?fromDate=" + day.minusDays(2) + "&untilDate=" + day.plusDays(2) + filter,
+				w.token(), null)).forEach(r -> out.add(r.path("operation").asString() + ":" + r.path("outcome").asString()));
+		return String.join(",", out.reversed());
+	}
+
+	/** 한 번의 시도가 한 번씩, 처음부터 끝까지 시간순으로 남는다. */
+	@Test
+	void loginHistoryShowsEachStepOnce() throws Exception {
+		Try first = start();
+		nextStep();
+		OtpApp phone = OtpApp.scan(ok(qr(first)).path("qrPng").asString());
+		nextStep();
+		assertFailure(verify(first, phone.wrong(this.clock.base())), 400, "INVALID_INPUT");
+		nextStep();
+		ok(verify(first, phone.code(this.clock.base())));
+		nextStep();
+		assertFailure(password(this.login, "wrong", null), 400, "INVALID_INPUT");
+		nextStep();
+		Try second = start();
+		nextStep();
+		Web web = web(verify(second, phone.code(this.clock.base())));
+		nextStep();
+		assertFailure(send("POST", AUTH + "password-check", web.token(), null, Map.of("password", "wrong")), 400, "INVALID_INPUT");
+		nextStep();
+		ok(send("POST", AUTH + "password-check", web.token(), null, Map.of("password", PASS)));
+		nextStep();
+		ok(send("PUT", AUTH + "password", web.token(), null, Map.of("password", NEXT)));
+		nextStep();
+		JsonNode gone = ok(replace(web, NEXT));
+		nextStep();
+		ok(cancel(web, gone));
+		nextStep();
+		JsonNode started = ok(replace(web, NEXT));
+		nextStep();
+		OtpApp fresh = OtpApp.scan(started.path("qrPng").asString());
+		ok(confirm(web, started, fresh.code(this.clock.base())));
+		nextStep();
+		String steps = "login_password:success,otp_qr:success,otp_enroll:failure,otp_enroll:success,login_password:failure,"
+				+ "login_password:success,login_otp:success,password_check:failure,password_check:success,password_change:success,"
+				+ "replace_start:success,replace_cancel:success,replace_start:success,replace_confirm:success";
+		assertThat(history(web, "")).isEqualTo(steps);
+		assertThat(history(web, "&outcome=failure")).isEqualTo("otp_enroll:failure,login_password:failure,password_check:failure");
+
+		// 갱신과 본인 조회, 형식 오류, 재인증 없는 변경은 남지 않는다.
+		web = web(rotate(web.cookie()));
+		ok(me(web));
+		assertFailure(send("POST", AUTH + "password-check", web.token(), null, Map.of("x", 1)), 400, "INVALID_INPUT");
+		assertFailure(send("PUT", AUTH + "password", web.token(), null, Map.of("password", PASS)), 403, "REAUTH_REQUIRED");
+		// 없는 아이디와 직원 아이디의 시도는 어떤 앱 관리자에게도 붙지 않는다.
+		long all = count("select count(*) from private.admin_security_events");
+		assertFailure(password("nobody." + this.login.substring(4, 16), PASS, null), 400, "INVALID_INPUT");
+		Admin head = newAdmin(provisionCenter("이력 밖 직원"));
+		assertFailure(password(value("select login_id from private.accounts where id=?", head.accountId()), PASS, null), 400, "INVALID_INPUT");
+		ok(send("POST", AUTH + "logout", head.token(), null, null));
+		assertThat(count("select count(*) from private.admin_security_events")).isEqualTo(all);
+		assertThat(history(web, "")).isEqualTo(steps);
+
+		// 비밀번호 확인 잠금은 잠기는 순간 한 번이다. 잠긴 동안의 시도는 비교하지 않아 남지 않는다.
+		for (int i = 0; i < 4; i++) {
+			assertFailure(send("POST", AUTH + "password-check", web.token(), null, Map.of("password", "wrong")), 400, "INVALID_INPUT");
+			this.clock.advance(Duration.ofSeconds(1));
+		}
+		for (int i = 0; i < 3; i++) {
+			assertThat(send("POST", AUTH + "password-check", web.token(), null, Map.of("password", "wrong")).status()).isEqualTo(429);
+			this.clock.advance(Duration.ofSeconds(1));
+		}
+		String failed = "password_check:failure";
+		assertThat(events()).endsWith(String.join(",", failed, failed, failed, failed, failed, "password_check_lock:failure"));
+		ok(send("POST", AUTH + "logout", web.token(), null, null));
+		assertThat(events()).endsWith("password_check_lock:failure,logout:success");
+		assertFailure(send("POST", AUTH + "logout", web.token(), null, null), 401, "SESSION_INVALID");
+		assertThat(count("select count(*) from private.admin_security_events where account_id=? and operation='logout'", this.account)).isOne();
+		// 로그인 단계는 활동 기록에 남지 않는다.
+		assertThat(count("select count(*) from private.app_admin_activities where account_id=?", this.account)).isZero();
+	}
+
+	/** 동시에 틀려도 잠금은 한 번만 적힌다. */
+	@Test
+	void simultaneousPasswordCheckFailuresRecordOneLock() throws Exception {
+		Web web = signIn(enrolled());
+		var replies = concurrently(8, i -> () -> send("POST", AUTH + "password-check", web.token(), null, Map.of("password", "wrong")));
+		assertThat(replies).allMatch(r -> r.status() == 400 || r.status() == 429);
+		assertThat(count("select count(*) from private.admin_security_events where account_id=? and operation='password_check'", this.account))
+			.isEqualTo(5);
+		assertThat(count("select count(*) from private.admin_security_events where account_id=? and operation='password_check_lock'", this.account))
+			.isOne();
+	}
+
 	// ---------------------------------------------------------------- 자격, 비밀번호, 직원
 
 	@Test
@@ -900,12 +993,12 @@ class AppAdminOtpIntegrationTest extends CenterIntegrationTestSupport {
 		assertThat(value("select bool_and(pg_get_userbyid(p.proowner)='gym_auth' and p.proconfig @> array['search_path=\"\"'] "
 				+ "and p.prosecdef=(p.proname='close_otp_replacement' or has_function_privilege('gym_app',p.oid,'EXECUTE'))) "
 				+ "from pg_proc p where " + mine)).isEqualTo("t");
-		// 다른 역할은 새 표를 읽지 못한다.
+		// 다른 역할은 새 표를 읽지 못한다. gym_platform_read는 V36 로그인 이력에서 보안 기록만 읽는다.
 		assertThat(value("select string_agg(distinct r.rolname,',' order by r.rolname) from pg_roles r, pg_class c "
 				+ "where c.relnamespace='private'::regnamespace and c.relname in ('admin_otp','admin_otp_challenges',"
 				+ "'admin_otp_replacements','admin_security_events') and r.rolname like 'gym\\_%' "
 				+ "and has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE')"))
-			.isEqualTo("gym_auth,gym_auth_prune,gym_deploy");
+			.isEqualTo("gym_auth,gym_auth_prune,gym_deploy,gym_platform_read");
 	}
 
 }
