@@ -685,6 +685,37 @@ async function appStaff(auth: string) {
   }
 }
 
+// Y9. 앞의 시험들이 남긴 두 센터의 이력을 최고 관리자와 앱 관리자로 읽는다. 응답은 매번 계약 스키마와 대조된다.
+async function activities(auth: string) {
+  const query = { fromDate: day(-1), untilDate: day(2) };
+  const mine = await success(admin.listActivities({ ...center, query }));
+  assert.deepEqual(await success(admin.listActivities({ auth, path, query })), mine);
+  const theirs = await success(admin.listActivities({ auth, path: { centerId: f.otherCenter }, query }));
+  const reasons = new Set<string>();
+  for (const [rows, centerId, viewer] of [[mine, f.centerId, f.admin], [theirs, f.otherCenter, auth]] as const) {
+    assert.ok(rows.length);
+    for (const row of rows) {
+      assert.equal('actorLoginId' in row, row.actorRole !== 'app_admin');
+      assert.equal('memberName' in row, ['pass', 'hold', 'booking'].includes(row.targetType));
+      const detail = await success(admin.getActivity({ auth: viewer, path: { centerId, eventId: row.eventId } }));
+      const { reason, before, after, ...rest } = detail as typeof row & { reason?: string; before?: object; after?: object };
+      assert.deepEqual(rest, row);
+      assert.equal(reason === undefined, before === undefined);
+      assert.equal(reason === undefined, after === undefined);
+      if (reason) reasons.add(row.operation);
+    }
+  }
+  assert.ok(reasons.size >= 5, [...reasons].join());
+  const [first] = mine;
+  const same = await success(admin.listActivities({ ...center, query: { ...query, operation: first.operation } }));
+  assert.deepEqual(same, mine.filter(row => row.operation === first.operation));
+  await failure(admin.listActivities({ ...center, query: { ...query, untilDate: day(100) } }), 400, 'INVALID_INPUT');
+  await failure(admin.listActivities({ auth: f.admin, path: { centerId: f.otherCenter }, query }), 403, 'ACCESS_DENIED');
+  for (const eventId of [theirs[0].eventId, randomUUID()]) {
+    await failure(admin.getActivity({ auth: f.admin, path: { ...path, eventId } }), 403, 'ACCESS_DENIED');
+  }
+}
+
 async function main() {
   const { operator, resetHead } = await staffAccounts();
   const a = await startup();
@@ -694,6 +725,7 @@ async function main() {
   await appStaff(operator);
   await appBusiness(operator, a, f.member);
   await platformCenters(operator, a);
+  await activities(operator);
   await success(member.passwordCheck({ auth: a, body: { password } }));
   await success(member.requestWithdrawal({ auth: a, body: key() }));
   await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');

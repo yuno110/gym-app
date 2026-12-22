@@ -92,9 +92,13 @@ class FirstFlowUpgradeTest {
 			assertThat(allRows(s)).isEqualTo(before);
 			checkIssuedSearch(s);
 			String everyColumn = allColumns(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("26")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkProfile(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkActivities(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -285,7 +289,7 @@ class FirstFlowUpgradeTest {
 		return rows(s, "-''status''-''status_version''");
 	}
 
-	/** V26은 표를 바꾸지 않으므로 V25의 두 열까지 모두 대조한다. */
+	/** V25의 두 열까지 모두 대조한다. V27이 더한 계정 이력의 event_id만 뺀다. */
 	private static String allColumns(Statement s) throws Exception {
 		return rows(s, "");
 	}
@@ -294,7 +298,8 @@ class FirstFlowUpgradeTest {
 		StringBuilder union = new StringBuilder();
 		try (ResultSet rs = s.executeQuery("""
 				select format('select %L||(to_jsonb(x)%s)::text v from %s x',c.oid::regclass||':',
-				  case when c.oid='app.centers'::regclass then '%s' else '' end,c.oid::regclass) from pg_class c
+				  case when c.oid='app.centers'::regclass then '%s'
+				    when c.oid='private.staff_events'::regclass then '-''event_id''' else '' end,c.oid::regclass) from pg_class c
 				where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace) order by c.oid"""
 				.replace("then '%s'", "then '" + centerColumns + "'"))) {
 			while (rs.next()) {
@@ -325,6 +330,27 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, "select concat_ws(',',name,birth_date,gender,phone) from private.get_profile(now())"))
 			.isEqualTo("기존 회원,2000-01-01,female,821000000001");
 		s.execute("rollback");
+	}
+
+	/** V27은 과거 계정 이력 모두에 사건 ID를 채우고, 사유가 없던 행에 사유를 지어내지 않는다. */
+	private static void checkActivities(Statement s) throws Exception {
+		assertThat(one(s, "select count(*)>0 and count(*)=count(distinct event_id) from private.staff_events")).isEqualTo("t");
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('"
+				+ appAdmin(s) + "','admin_web',now(),now()+interval '1 day') returning id");
+		String center = one(s, "select center_id from private.staff_events where operation='reset_head' and version=2");
+		String stored = one(s, "select (select count(*) from private.staff_events where center_id='" + center
+				+ "')+(select count(*) from private.center_actions where center_id='" + center + "')");
+		String old = one(s, "select event_id from private.staff_events where operation='reset_head' and version=2");
+		String reasoned = one(s, "select id from private.center_actions where reason='이전 사유' and center_id='" + center + "' limit 1");
+		String span = "(now() at time zone 'Asia/Seoul')::date-60,(now() at time zone 'Asia/Seoul')::date+2";
+		s.execute(AS_APP_ADMIN.formatted(appAdmin(s), session));
+		assertThat(one(s, "select jsonb_array_length(private.list_activities(now(),'" + center + "'," + span + ",null))"))
+			.isEqualTo(stored);
+		assertThat(one(s, "select string_agg(k,',' order by k) from jsonb_object_keys(private.get_activity(now(),'" + center + "','"
+				+ old + "')) k")).isEqualTo("actorRole,eventId,occurredAt,operation,targetId,targetLabel,targetType");
+		assertThat(one(s, "select private.get_activity(now(),'" + center + "','" + reasoned + "')->>'reason'")).isEqualTo("이전 사유");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}
 
 	private static String centerActions(Statement s) throws Exception {

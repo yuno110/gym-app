@@ -795,7 +795,7 @@ class AppAdminStaffIntegrationTest extends HoldPassSupport {
 		assertThat(text("""
 				select string_agg(distinct grantee||':'||privilege_type,',') from information_schema.column_privileges
 				where table_schema='private' and table_name='staff_events' and grantee<>'gym_deploy'
-				  and column_name in ('reason','before_value','after_value')""")).isEqualTo("gym_auth:INSERT");
+				  and column_name in ('reason','before_value','after_value')""")).isEqualTo("gym_activity_detail:SELECT,gym_auth:INSERT");
 		assertThat(count("""
 				select count(*) from pg_proc p where p.pronamespace in ('private'::regnamespace,'core'::regnamespace)
 				  and has_function_privilege('public',p.oid,'EXECUTE')""")).isZero();

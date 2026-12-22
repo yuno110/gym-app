@@ -136,6 +136,268 @@ export type FailureReauthRequired = {
     ok: false;
 };
 
+export type ActivitiesSuccess = {
+    data: Activities;
+    error: null;
+    ok: true;
+};
+
+export type Activities = Array<Activity>;
+
+export type Activity = {
+    actorLoginId: string;
+    actorRole: 'head' | 'coach';
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: ActivityOperation;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: ActivityOperation;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+};
+
+export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait';
+
+export type ActivityDetailSuccess = {
+    data: ActivityDetail;
+    error: null;
+    ok: true;
+};
+
+export type ActivityDetail = Activity | {
+    actorRole: 'app_admin';
+    after: {
+        centerStatus: 'active' | 'suspended';
+        statusVersion: number;
+    };
+    before: {
+        centerStatus: 'active' | 'suspended';
+        statusVersion: number;
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'suspend_center' | 'resume_center';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        passwordChangeRequired: boolean;
+        version: number;
+    };
+    before: {
+        passwordChangeRequired: boolean;
+        version: number;
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'reset_head' | 'reset_coach';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        permissions: StaffPermissions;
+        version: number;
+    };
+    before: {
+        permissions: StaffPermissions;
+        version: number;
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'replace_coach_permissions' | 'reactivate_coach';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        active: boolean;
+        version: number;
+    };
+    before: {
+        active: boolean;
+        version: number;
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'deactivate_coach';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        status: 'active' | 'disconnected';
+    };
+    before: {
+        status: 'active' | 'disconnected';
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'admin_disconnect';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        remainingUses: number | null;
+        revokedAt: string | null;
+    };
+    before: {
+        remainingUses: number | null;
+        revokedAt: string | null;
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'revoke_pass';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        endsOn: string;
+    };
+    before: {
+        endsOn: string;
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'change_pass_end';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        remainingUses: number;
+        totalUses: number;
+    };
+    before: {
+        remainingUses: number;
+        totalUses: number;
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'adjust_uses';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        remainingUses: number | null;
+        status: 'confirmed' | 'cancelled';
+    };
+    before: {
+        remainingUses: number | null;
+        status: 'confirmed' | 'cancelled';
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'admin_cancel_booking';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+};
+
+/**
+ * U43 선행 권한을 포함한 전체 선택 목록. 빈 배열 허용. 자동 부여하지 않는다.
+ */
+export type StaffPermissions = Array<'schedule_read' | 'roster_read' | 'attendance_write' | 'notice_read' | 'member_read' | 'application_manage' | 'pass_read' | 'pass_manage' | 'class_manage' | 'booking_manage' | 'notice_manage' | 'history_read'>;
+
 export type AdminBookBody = {
     centerMemberId: string;
     classId: string;
@@ -320,11 +582,6 @@ export type Coach = {
     version: number;
 };
 
-/**
- * U43 선행 권한을 포함한 전체 선택 목록. 빈 배열 허용. 자동 부여하지 않는다.
- */
-export type StaffPermissions = Array<'schedule_read' | 'roster_read' | 'attendance_write' | 'notice_read' | 'member_read' | 'application_manage' | 'pass_read' | 'pass_manage' | 'class_manage' | 'booking_manage' | 'notice_manage' | 'history_read'>;
-
 export type CoachIssueBody = {
     /**
      * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
@@ -362,7 +619,7 @@ export type StaffVersionBody = {
 } | {
     expectedVersion: number;
     /**
-     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
      */
     reason: string;
     requestId: string;
@@ -382,7 +639,7 @@ export type CoachPermissionsBody = {
     expectedVersion: number;
     permissions: StaffPermissions;
     /**
-     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
      */
     reason: string;
     requestId: string;
@@ -558,7 +815,7 @@ export type DisconnectBody = {
     requestId: string;
 } | {
     /**
-     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
      */
     reason: string;
     requestId: string;
@@ -606,7 +863,7 @@ export type EndDateBody = {
 } | {
     endsOn: string;
     /**
-     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
      */
     reason: string;
     requestId: string;
@@ -616,7 +873,7 @@ export type RevokeBody = {
     requestId: string;
 } | {
     /**
-     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
      */
     reason: string;
     requestId: string;
@@ -699,7 +956,7 @@ export type StaffAccountSuccess = {
 export type HeadResetBody = {
     expectedVersion: number;
     /**
-     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
      */
     reason: string;
     requestId: string;
@@ -785,7 +1042,7 @@ export type HeadIssueBody = {
 export type CenterStateBody = {
     expectedStatusVersion: number;
     /**
-     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
      */
     reason: string;
     requestId: string;
@@ -863,7 +1120,7 @@ export type AdminCommand = {
         accountId: string;
         expectedVersion: number;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -880,7 +1137,7 @@ export type AdminCommand = {
         expectedVersion: number;
         permissions: StaffPermissions;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -897,7 +1154,7 @@ export type AdminCommand = {
         expectedVersion: number;
         permissions: StaffPermissions;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -912,7 +1169,7 @@ export type AdminCommand = {
         accountId: string;
         expectedVersion: number;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -958,7 +1215,7 @@ export type AdminCommand = {
     } | {
         centerMemberId: string;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -1000,7 +1257,7 @@ export type AdminCommand = {
         endsOn: string;
         passId: string;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -1013,7 +1270,7 @@ export type AdminCommand = {
     } | {
         passId: string;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -1041,7 +1298,7 @@ export type AdminCommand = {
         accountId: string;
         expectedVersion: number;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     } | {
@@ -1095,7 +1352,7 @@ export type AdminCommand = {
     input: {
         expectedStatusVersion: number;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -1106,7 +1363,7 @@ export type AdminCommand = {
     input: {
         expectedStatusVersion: number;
         /**
-         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
          */
         reason: string;
     };
@@ -1460,6 +1717,97 @@ export type AdminRefreshResponses = {
 };
 
 export type AdminRefreshResponse = AdminRefreshResponses[keyof AdminRefreshResponses];
+
+export type ListActivitiesData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query: {
+        fromDate: string;
+        untilDate: string;
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait';
+    };
+    url: '/api/v1/admin/centers/{centerId}/activities';
+};
+
+export type ListActivitiesErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListActivitiesError = ListActivitiesErrors[keyof ListActivitiesErrors];
+
+export type ListActivitiesResponses = {
+    /**
+     * 성공
+     */
+    200: ActivitiesSuccess;
+};
+
+export type ListActivitiesResponse = ListActivitiesResponses[keyof ListActivitiesResponses];
+
+export type GetActivityData = {
+    body?: never;
+    path: {
+        centerId: string;
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/activities/{eventId}';
+};
+
+export type GetActivityErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetActivityError = GetActivityErrors[keyof GetActivityErrors];
+
+export type GetActivityResponses = {
+    /**
+     * 성공
+     */
+    200: ActivityDetailSuccess;
+};
+
+export type GetActivityResponse = GetActivityResponses[keyof GetActivityResponses];
 
 export type AdminBookData = {
     body: AdminBookBody;

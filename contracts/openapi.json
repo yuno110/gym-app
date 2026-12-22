@@ -54,6 +54,1166 @@
         ],
         "type": "object"
       },
+      "Activities": {
+        "items": {
+          "$ref": "#/components/schemas/Activity"
+        },
+        "type": "array"
+      },
+      "ActivitiesSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Activities"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "Activity": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorLoginId": {
+                "type": "string"
+              },
+              "actorRole": {
+                "enum": [
+                  "head",
+                  "coach"
+                ],
+                "type": "string"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "$ref": "#/components/schemas/ActivityOperation"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorLoginId",
+              "actorRole",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "$ref": "#/components/schemas/ActivityOperation"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "targetType"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ActivityDetail": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Activity"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "centerStatus": {
+                    "enum": [
+                      "active",
+                      "suspended"
+                    ],
+                    "type": "string"
+                  },
+                  "statusVersion": {
+                    "format": "int32",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "centerStatus",
+                  "statusVersion"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "centerStatus": {
+                    "enum": [
+                      "active",
+                      "suspended"
+                    ],
+                    "type": "string"
+                  },
+                  "statusVersion": {
+                    "format": "int32",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "centerStatus",
+                  "statusVersion"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "suspend_center",
+                  "resume_center"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "passwordChangeRequired": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "passwordChangeRequired",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "passwordChangeRequired": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "passwordChangeRequired",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "reset_head",
+                  "reset_coach"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "permissions": {
+                    "$ref": "#/components/schemas/StaffPermissions"
+                  },
+                  "version": {
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "permissions",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "permissions": {
+                    "$ref": "#/components/schemas/StaffPermissions"
+                  },
+                  "version": {
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "permissions",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "replace_coach_permissions",
+                  "reactivate_coach"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "active",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "active",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "deactivate_coach"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "active",
+                      "disconnected"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "active",
+                      "disconnected"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "admin_disconnect"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "remainingUses": {
+                    "anyOf": [
+                      {
+                        "format": "int32",
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "revokedAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "remainingUses",
+                  "revokedAt"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "remainingUses": {
+                    "anyOf": [
+                      {
+                        "format": "int32",
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "revokedAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "remainingUses",
+                  "revokedAt"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "revoke_pass"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "endsOn": {
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "endsOn"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "endsOn": {
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "endsOn"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "change_pass_end"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "remainingUses": {
+                    "format": "int32",
+                    "type": "integer"
+                  },
+                  "totalUses": {
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "remainingUses",
+                  "totalUses"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "remainingUses": {
+                    "format": "int32",
+                    "type": "integer"
+                  },
+                  "totalUses": {
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "remainingUses",
+                  "totalUses"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "adjust_uses"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "remainingUses": {
+                    "anyOf": [
+                      {
+                        "format": "int32",
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "confirmed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "remainingUses",
+                  "status"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "remainingUses": {
+                    "anyOf": [
+                      {
+                        "format": "int32",
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "confirmed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "remainingUses",
+                  "status"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "admin_cancel_booking"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ActivityDetailSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ActivityDetail"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "ActivityOperation": {
+        "enum": [
+          "create_center",
+          "edit_center",
+          "suspend_center",
+          "resume_center",
+          "issue_head",
+          "reset_head",
+          "issue_coach",
+          "replace_coach_permissions",
+          "reset_coach",
+          "deactivate_coach",
+          "reactivate_coach",
+          "approve_join",
+          "reject_join",
+          "admin_disconnect",
+          "create_class_type",
+          "create_class",
+          "issue_pass",
+          "revoke_pass",
+          "change_pass_end",
+          "adjust_uses",
+          "admin_cancel_hold",
+          "admin_book",
+          "admin_cancel_booking",
+          "admin_cancel_wait"
+        ],
+        "type": "string"
+      },
       "AdjustBody": {
         "additionalProperties": false,
         "properties": {
@@ -1131,7 +2291,7 @@
             "type": "integer"
           },
           "reason": {
-            "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+            "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
             "pattern": "\\S",
             "type": "string"
           },
@@ -1882,7 +3042,7 @@
                 "$ref": "#/components/schemas/StaffPermissions"
               },
               "reason": {
-                "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                 "pattern": "\\S",
                 "type": "string"
               },
@@ -2064,7 +3224,7 @@
             "description": "앱 관리자 입력",
             "properties": {
               "reason": {
-                "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                 "pattern": "\\S",
                 "type": "string"
               },
@@ -2211,7 +3371,7 @@
                 "type": "string"
               },
               "reason": {
-                "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                 "pattern": "\\S",
                 "type": "string"
               },
@@ -3480,7 +4640,7 @@
             "type": "integer"
           },
           "reason": {
-            "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+            "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
             "pattern": "\\S",
             "type": "string"
           },
@@ -5236,7 +6396,7 @@
             "description": "앱 관리자 입력",
             "properties": {
               "reason": {
-                "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                 "pattern": "\\S",
                 "type": "string"
               },
@@ -6009,7 +7169,7 @@
                 "type": "integer"
               },
               "reason": {
-                "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                 "pattern": "\\S",
                 "type": "string"
               },
@@ -6382,7 +7542,7 @@
                         "type": "integer"
                       },
                       "reason": {
-                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                         "pattern": "\\S",
                         "type": "string"
                       }
@@ -6463,7 +7623,7 @@
                         "$ref": "#/components/schemas/StaffPermissions"
                       },
                       "reason": {
-                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                         "pattern": "\\S",
                         "type": "string"
                       }
@@ -6545,7 +7705,7 @@
                         "$ref": "#/components/schemas/StaffPermissions"
                       },
                       "reason": {
-                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                         "pattern": "\\S",
                         "type": "string"
                       }
@@ -6620,7 +7780,7 @@
                         "type": "integer"
                       },
                       "reason": {
-                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                         "pattern": "\\S",
                         "type": "string"
                       }
@@ -6860,7 +8020,7 @@
                         "type": "string"
                       },
                       "reason": {
-                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                         "pattern": "\\S",
                         "type": "string"
                       }
@@ -7103,7 +8263,7 @@
                         "type": "string"
                       },
                       "reason": {
-                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                         "pattern": "\\S",
                         "type": "string"
                       }
@@ -7166,7 +8326,7 @@
                         "type": "string"
                       },
                       "reason": {
-                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                         "pattern": "\\S",
                         "type": "string"
                       }
@@ -7303,7 +8463,7 @@
                         "type": "integer"
                       },
                       "reason": {
-                        "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                         "pattern": "\\S",
                         "type": "string"
                       }
@@ -7556,7 +8716,7 @@
                     "type": "integer"
                   },
                   "reason": {
-                    "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                    "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                     "pattern": "\\S",
                     "type": "string"
                   }
@@ -7600,7 +8760,7 @@
                     "type": "integer"
                   },
                   "reason": {
-                    "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                    "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
                     "pattern": "\\S",
                     "type": "string"
                   }
@@ -9057,6 +10217,243 @@
           "admin"
         ],
         "x-call-id": "AM1-refresh"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/activities": {
+      "get": {
+        "description": "자기 센터 최고 관리자와 history_read 코치, 센터를 고른 앱 관리자가 성공한 관리자 변경을 최신순으로 조회한다. 정지한 센터에서도 된다. 한국 날짜 fromDate 이상 untilDate 미만, 최대 93일이다. operation은 하나만 받고 생략하면 전체다. 빈 값·중복·다른 키는 거절한다. 사유와 전후 값은 한 건 조회에만 있다. 앱 관리자가 처리한 행은 actorRole이 app_admin이고 actorLoginId가 없다. 볼 수 없거나 지금 읽을 수 없는 대상은 targetId와 targetLabel이 없다. 수강권·홀딩·예약 행에는 회원 이름 memberName이 따로 있다.",
+        "operationId": "listActivities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "untilDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operation",
+            "required": false,
+            "schema": {
+              "enum": [
+                "create_center",
+                "edit_center",
+                "suspend_center",
+                "resume_center",
+                "issue_head",
+                "reset_head",
+                "issue_coach",
+                "replace_coach_permissions",
+                "reset_coach",
+                "deactivate_coach",
+                "reactivate_coach",
+                "approve_join",
+                "reject_join",
+                "admin_disconnect",
+                "create_class_type",
+                "create_class",
+                "issue_pass",
+                "revoke_pass",
+                "change_pass_end",
+                "adjust_uses",
+                "admin_cancel_hold",
+                "admin_book",
+                "admin_cancel_booking",
+                "admin_cancel_wait"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitiesSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y9-list"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/activities/{eventId}": {
+      "get": {
+        "description": "목록과 같은 자격으로 한 건을 조회한다. 최고 관리자와 앱 관리자에게는 사유가 저장된 앱 관리자 중요 변경에 reason·before·after를 함께 준다. 코치에게는 세 키가 없다. 다른 센터의 사건과 없는 사건은 똑같이 ACCESS_DENIED다.",
+        "operationId": "getActivity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityDetailSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y9-detail"
       }
     },
     "/api/v1/admin/centers/{centerId}/bookings": {

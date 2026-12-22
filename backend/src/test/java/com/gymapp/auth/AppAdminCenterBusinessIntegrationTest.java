@@ -869,7 +869,8 @@ class AppAdminCenterBusinessIntegrationTest extends HoldPassSupport {
 		assertThat(count("""
 				select count(*) from information_schema.column_privileges where table_schema='private' and table_name='center_actions'
 				  and column_name in ('reason','before_value','after_value') and grantee<>'gym_deploy'
-				  and (grantee not in ('gym_command_exec','gym_auth') or privilege_type<>'INSERT')""")).isZero();
+				  and (grantee not in ('gym_command_exec','gym_auth') or privilege_type<>'INSERT')
+				  and (grantee<>'gym_activity_detail' or privilege_type<>'SELECT')""")).isZero();
 		assertThat(count("""
 				select count(*) from pg_proc p where p.pronamespace in ('private'::regnamespace,'core'::regnamespace)
 				  and has_function_privilege('public',p.oid,'EXECUTE')""")).isZero();

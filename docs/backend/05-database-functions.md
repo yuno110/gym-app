@@ -209,6 +209,7 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 |---|---|
 | 공개 app_versions(platform) 단건 조회 | 28의 platform, minimum_build, latest_build, store_url. 최소 미만은 차단, 최신 미만은 업데이트 안내다. 누락은 정상 최신으로 간주하지 않고 재조회한다. |
 | 회원 get_profile() | V26은 본인 01의 프로필·phone만 읽고 로그인 수단 휴대폰은 Spring이 붙인다. push_enabled와 22.kind·enabled(누락 설정은 true)는 31과 함께 더한다(후속). 테마·시스템 설정 따름은 앱이 처리한다. |
+| 관리자 list_activities(C, from, until, 동작?)·get_activity(C, 사건) | [V27](../../backend/src/main/resources/db/migration/V27__center_activity_history.sql). `history_viewer`로 열람 자격을 확인한 뒤 `center_actions`와 39를 센터·기간으로 먼저 좁혀 합치고 대상 종류마다 한 번씩 이름을 붙인다. 기간은 한국 날짜 최대 93일이다. 목록 함수의 소유자는 사유·전후 값을 읽지 못하고 한 건 함수만 읽는다. [노출 규칙](07-api-specification.md#draft-q63)은 07에 있다. |
 | 회원 search_centers(query:s?) | 05.name 부분 일치, 생략 시 검색 대상 전체를 name,id 순으로 읽는다. [V24](#app-admin)부터 최고 관리자를 발급한 센터만 검색한다. C와 기본 정보, 본인 06·08의 신청·등록 상태를 돌려준다. V25부터 `canRequestJoin`을 더한다. 미가입은 SIGNUP_INCOMPLETE다. |
 | 회원 list_my_centers() | C와 기본 정보를 포함한 08.active를 sort_order 순으로 05와 조인하고 06의 pending·표시 중 rejected 카드(J·상태·C·센터명)를 분리한다. 21의 30일 미만 미읽음 여부를 센터별·전역 예외별로 준다. 첫 active가 기본 센터, 0개면 센터 없음이다. 09는 active가 없어도 조회 t의 한국 날짜 D를 today:d로 준다. V25부터 [기능별 가능 여부](07-api-specification.md#center-status)를 더한다. |
 | 등록 preview_disconnect(C) | 13·17·14로 아래 5절의 취소 예정 확정·대기, 복구 횟수, 유지 예약을 구별해 건수와 대상 일정을 반환한다. 마감이 지나면 유지 쪽으로 옮겨진다. 실행 보장은 없다. |

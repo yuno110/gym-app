@@ -303,7 +303,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 36 private.phone_status_lookups | – | – | 공개 가입 여부 검사 시 전용 집계 RI. 매시 10분 24시간 경과분만 RD |
 | 37 private.app_admins | – | – | 인증 함수 RI, 최초 발급과 자격 확인·부여 기간별 키 |
 | 38 private.admin_memberships | – | – | 인증 함수 RIU, O3 활성 소속 R |
-| 39 private.staff_events | – | R 허용 범위 | V19 계정 변경 성공만 인증 함수 RI. 이력 권한 코치에게는 대상 미표시 |
+| 39 private.staff_events | – | R 허용 범위 | V19 계정 변경 성공만 인증 함수 RI. 이력 권한 코치에게는 대상 미표시. V27 활동 이력 조회 역할 2개의 R은 [아래](#v27-app) |
 
 ### 내부 정책의 동작별 조건
 
@@ -646,3 +646,22 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 - **점유 노출** · 01은 완료 회원만, A1은 로그인하고 비밀번호를 확인한 회원에게 점유(미완료 포함)를 이미 알린다. A6의 PHONE_TAKEN은 그 번호의 문자를 읽은 사람에게만 나오고 완료 여부를 구별하지 않는다. 이미 쓴 인증번호는 맞더라도 점유를 답하지 않는다. 시도 횟수를 셀 수 없는 자리라 코드를 맞혀 볼 수 있기 때문이다.
 - **본인 번호** · PHONE_UNCHANGED는 인증번호와 무관하다. 같은 세션이 X2로 읽을 수 있는 값이다.
 - **로그** · 결과 이름만 남기고 번호·인증번호·프로필은 남기지 않는다.
+
+<a id="v27-app"></a>
+
+### V27 센터 활동 이력 조회
+
+[V27](../../backend/src/main/resources/db/migration/V27__center_activity_history.sql)은 Y9 목록과 한 건을 연다. HTTP 호출은 83개에서 85개가 된다. 새 NOLOGIN·NOINHERIT·NOBYPASSRLS 역할이 둘이다.
+
+| 역할 | V27 권한·함수 |
+|---|---|
+| `gym_app` | `private.list_activities`·`private.get_activity` EXECUTE만 더한다. 두 이력 표는 여전히 직접 읽지 못한다 |
+| `gym_activity_read` | 두 이력 표에서 사유·전후 값을 **뺀** 열과 표시에 쓰는 이름·제목·아이디 열의 SELECT. 전화번호·생년월일·성별 열은 읽지 못한다. DEFINER `list_activities`와 내부 `activity_rows`를 갖는다 |
+| `gym_activity_detail` | 두 이력 표의 사건 ID·센터·동작과 사유·전후 값 SELECT. DEFINER `get_activity`를 갖는다 |
+| `gym_auth` | 열람자 판정 DEFINER `history_viewer`(ST-history와 공용)와 RLS용 `activity_center`를 갖는다. 실행권은 위 두 역할에만 준다 |
+| `gym_deploy` | 동작 목록 `activity_operations`와 전후 값 키 표 `activity_change`(IMMUTABLE INVOKER) |
+
+- **행** · 모든 정책이 `activity_center()`가 현재 세션에서 확인한 센터 하나만 연다. 직원은 활성 소속과 회수되지 않은 권한, 앱 관리자는 같은 거래에서 고른 센터와 현재 자격이 필요하다. 상세 역할의 정책은 코치에게 닫힌다.
+- **앱 관리자의 아이디** · 계정 표 정책이 그 센터에 소속이 있는 계정만 열어, 목록 역할은 앱 관리자의 아이디를 읽을 수 없다. 응답에는 역할만 있다.
+- **정하지 않은 값** · 동작 목록이나 전후 값 키 표에 없는 값이 나오면 일부만 내보내지 않고 서버 오류로 끝낸다.
+- **보관** · 센터 이력을 지우는 작업과 DELETE 권한은 없다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
