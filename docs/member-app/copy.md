@@ -69,7 +69,7 @@
 ### 1.6 금지 표현
 
 - 책임 전가: 회원 탓으로 읽히는 말(“잘못 입력하셨어요”, “시도가 너무 많아요”), 이유 없는 사과(“죄송합니다”).
-- 기술 용어와 내부 이름: 세션·서버·토큰·API·RPC·HTTP·호출 번호(A3·09 등)·W·OTP·429, 오류 코드(`unexpected_failure`·`TERMS_CHANGED` 등), 영문 상태값.
+- 기술 용어와 내부 이름: 세션·서버·토큰·API·RPC·HTTP·호출 번호(A3·09 등)·W·OTP·429, 오류 코드(`STATE_CHANGED`·`TERMS_CHANGED` 등), 영문 상태값.
 - 모호한 실패: “오류가 발생했습니다”, “문제가 생겼어요”처럼 무엇이 안 됐는지 없는 글.
 - 느낌표·물음 남발, 줄임말, 합쇼체(“~습니다”, “~하시겠습니까”)와 명령형 “~하세요”(권유 “~해 보세요”는 1.1대로 쓸 수 있음).
 - 관리자 전용 거절처럼 밝히면 안 되는 이유(계정 종류·내부 판정)는 쓰지 않는다.
@@ -96,24 +96,24 @@
 | ID | 위치(요소 · 상태) | 기존 임시 문구 | 확정안 | 근거 | 핵심 |
 |---|---|---|---|---|---|
 | C-01 | 빈 화면 설명·안내 설명 · `1#version-error` `3#phone-error` `4#error` `4#search-error` `5#pass-error` `6#inbox-error` `6#inbox-error-none` | 연결을 확인한 뒤 다시 시도해 주세요. | 연결을 확인한 뒤 다시 시도해 주세요. | screen-flows.md:171 연결 끊김·일시 오류는 다시 시도, 02 APP-02. 무슨 일(제목) + 할 일 구조의 할 일 |  |
-| C-02 | 안내 제목 · `1#login-offline` `4#offline` | 인터넷에 연결되어 있지 않아요 | 인터넷에 연결되어 있지 않아요 | screen-flows.md:171 오프라인 안내, 대조표 9줄 오프라인 미전송 | [K03](#k03) |
+| C-02 | 안내 제목 · `1#login-offline` `4#offline` | 인터넷에 연결되어 있지 않아요 | 인터넷에 연결되어 있지 않아요 | screen-flows.md:171 오프라인 안내, 대조표 11줄 오프라인 미전송 | [K03](#k03) |
 | C-03 | 안내 설명 · `1#login-offline` `4#offline` | 연결한 뒤 다시 시도해 주세요. | 연결되면 다시 시도해 주세요. | screen-flows.md:171 연결 회복 때 자동 제출하지 않음 → 회원이 다시 시도 | [K03](#k03) |
 | C-04 | 진행 표시(갱신 표시·로딩) · `1#incomplete` `1#ending-resume` | 이번 세션 종료 확인 중 | 이 폰의 로그인을 정리하는 중 | screen-flows.md:79·81·87 "이번 세션 종료 확인 후 …", 규칙 1.6 기술 용어(세션) 금지. K05 ③ 확정(2026-12-17)으로 로그인에서 온 상태만 남기고 가입·찾기 상태는 C-18로 나눴다(흐름 1만 남았으나 짝인 C-18 곁에 두려고 ID 유지) | [K05](#k05) |
-| C-05 | 버튼 비활성 사유 · `1#incomplete` | 세션 종료를 확인한 뒤 이동할 수 있어요 | 로그인 정리가 끝나면 이동할 수 있어요 | screen-flows.md:231 E4 부재 확인 뒤에만 로그인 또는 지정한 인증 단계로. K05 ③ 확정으로 가입·찾기 상태는 C-19로 나눴다(ID 유지는 C-04와 같은 이유) | [K05](#k05) |
-| C-06 | 안내 제목 · `2#terms-error` `4#consent-error` | 약관을 불러오지 못했어요 | 약관을 불러오지 못했어요 | screen-flows.md:154 W 오류는 원문 재조회, 대조표 33·60줄 |  |
+| C-05 | 버튼 비활성 사유 · `1#incomplete` | 세션 종료를 확인한 뒤 이동할 수 있어요 | 로그인 정리가 끝나면 이동할 수 있어요 | screen-flows.md:231 로그아웃 E1 완료 뒤에만 로그인 또는 지정한 인증 단계로. K05 ③ 확정으로 가입·찾기 상태는 C-19로 나눴다(ID 유지는 C-04와 같은 이유) | [K05](#k05) |
+| C-06 | 안내 제목 · `2#terms-error` `4#consent-error` | 약관을 불러오지 못했어요 | 약관을 불러오지 못했어요 | screen-flows.md:154 W 오류는 원문 재조회, 대조표 35·65줄 |  |
 | C-07 | 안내 설명 · `2#terms-error` `4#consent-error` | 동의하려면 약관을 다시 불러와 주세요. | 동의하려면 약관을 다시 불러와 주세요. | screen-flows.md:154 W 오류는 원문 재조회 |  |
 | C-08 | 보조 버튼 · `2#terms-error` `4#consent-error` | 다시 불러오기 | 다시 불러오기 | screen-flows.md:154 원문 재조회 |  |
 | C-09 | 안내 제목 · `2#terms-mismatch` `2#terms-changed` `4#terms-changed` | 약관이 바뀌었어요 | 약관이 바뀌었어요 | screen-flows.md:106·154 TERMS_CHANGED는 선택 해제 후 현행본 재동의 | [K10](#k10) |
 | C-10 | 안내 설명 · `2#terms-mismatch` `2#terms-changed` `4#terms-changed` | 바뀐 약관을 확인하고 다시 동의해 주세요. | 바뀐 약관을 확인하고 다시 동의해 주세요. | screen-flows.md:106·154 | [K10](#k10) |
-| C-11 | 비밀번호 조건 항목 · `2#info` `2#info-filled` `2#info-errors` `2#info-checking` `2#info-registered` `3#new-password` `3#pw-busy` `3#same-password` | 영문 대문자 | 영문 대문자 | screen-flows.md:94 영문 대·소문자를 항목별로, 02 AUTH-05 |  |
-| C-12 | 비밀번호 조건 항목 · `2#info` `2#info-filled` `2#info-errors` `2#info-checking` `2#info-registered` `3#new-password` `3#pw-busy` `3#same-password` | 영문 소문자 | 영문 소문자 | screen-flows.md:94 영문 대·소문자를 항목별로 |  |
-| C-13 | 비밀번호 조건 항목 · `2#info` `2#info-filled` `2#info-errors` `2#info-checking` `2#info-registered` `3#new-password` `3#pw-busy` `3#same-password` | 비밀번호 일치 | 비밀번호 일치 | screen-flows.md:94 일치 여부를 항목별로, design-system.md 7절 비밀번호 조건 목록 "확인 칸 일치" |  |
+| C-11 | 비밀번호 조건 항목 · `2#info` `2#info-filled` `2#info-errors` `2#info-checking` `2#info-registered` `2#info-limited` `3#new-password` `3#pw-busy` `3#same-password` | 영문 대문자 | 영문 대문자 | screen-flows.md:94 영문 대·소문자를 항목별로, 02 AUTH-05 |  |
+| C-12 | 비밀번호 조건 항목 · `2#info` `2#info-filled` `2#info-errors` `2#info-checking` `2#info-registered` `2#info-limited` `3#new-password` `3#pw-busy` `3#same-password` | 영문 소문자 | 영문 소문자 | screen-flows.md:94 영문 대·소문자를 항목별로 |  |
+| C-13 | 비밀번호 조건 항목 · `2#info` `2#info-filled` `2#info-errors` `2#info-checking` `2#info-registered` `2#info-limited` `3#new-password` `3#pw-busy` `3#same-password` | 비밀번호 일치 | 비밀번호 일치 | screen-flows.md:94 일치 여부를 항목별로, design-system.md 7절 비밀번호 조건 목록 "확인 칸 일치" |  |
 | C-14 | 본문 · `2#otp` `2#otp-wrong` `2#otp-expired` `2#otp-verifying` `2#reauth` `3#otp` `3#otp-expired` `3#otp-verifying` | 010-0000-0001로 보낸 인증번호 6자리를 입력해 주세요. | {휴대폰 번호}로 보낸 인증번호 6자리를 입력해 주세요.<br>예: 010-0000-0001로 보낸 인증번호 6자리를 입력해 주세요. | screen-flows.md:95 6자리 코드, 숫자 규칙 1.4(번호는 010-0000-0000 꼴) |  |
-| C-15 | 주 버튼 · `2#otp` `2#otp-wrong` `2#otp-expired` `2#reauth` `3#otp` `3#otp-expired` `4#access-denied` | 확인 | 확인 | screen-flows.md:95 6자리 코드 확인(A2), 대조표 64줄 접근 거절 확인 뒤 09 |  |
-| C-16 | 버튼 비활성 사유 · `2#otp-expired` `2#reauth` `3#otp-expired` | 인증번호를 다시 받아 주세요 | 새 인증번호를 받아 주세요 | screen-flows.md:95 만료는 오류 안내 후 다시 받기 | [K07](#k07) |
+| C-15 | 주 버튼 · `2#otp` `2#otp-wrong` `2#otp-expired` `2#reauth` `2#otp-exceeded` `2#otp-limited` `3#otp` `3#otp-expired` `3#otp-exceeded` `3#otp-limited` `4#access-denied` | 확인 | 확인 | screen-flows.md:95 6자리 코드 확인(A2), 대조표 69줄 접근 거절 확인 뒤 09 |  |
+| C-16 | 버튼 비활성 사유 · `2#otp-expired` `2#reauth` `2#otp-exceeded` `3#otp-expired` `3#otp-exceeded` | 인증번호를 다시 받아 주세요 | 새 인증번호를 받아 주세요 | screen-flows.md:95 만료는 오류 안내 후 다시 받기 | [K07](#k07) |
 | C-17 | 로딩 표시 · `2#done` `3#reset-done` `4#loading` | 등록된 센터 확인 중 | 등록된 센터를 확인하는 중 | screen-flows.md:116 09 등록 센터와 신청 확인, 규칙 1.2 진행 표시 꼴 |  |
 | C-18 | 진행 표시(갱신 표시) · `2#already-member` `2#restart` `2#admin-denied` `3#verify-incomplete` `3#lost` | 이번 세션 종료 확인 중 | 진행 중인 인증을 정리하는 중 | screen-flows.md:79·81·87 "이번 세션 종료 확인 후 …", screen-flows.md:106 찾기 유실·관리자 전용 거절도 이번 S를 끝낸 뒤 다시. 가입·찾기 중에는 회원이 문자 인증만 했을 뿐 로그인했다고 느끼지 않아 “인증”으로 부른다(K05 ③, 2026-12-17 사용자 확정). C-04에서 나눔. 규칙 1.2 진행 표시 꼴, 1.3 진행 표시 20자 안(16자) | [K05](#k05) |
-| C-19 | 버튼 비활성 사유 · `2#already-member` `2#restart` `2#admin-denied` `3#verify-incomplete` `3#lost` | 세션 종료를 확인한 뒤 이동할 수 있어요 | 인증 정리가 끝나면 이동할 수 있어요 | screen-flows.md:231 E4 부재 확인 뒤에만 로그인 또는 지정한 인증 단계로. K05 ③(C-18과 같은 말). C-05에서 나눔. 규칙 1.5 사유는 할 수 있게 되는 조건, 1.3 사유 28자 안(20자) | [K05](#k05) |
+| C-19 | 버튼 비활성 사유 · `2#already-member` `2#restart` `2#admin-denied` `3#verify-incomplete` `3#lost` | 세션 종료를 확인한 뒤 이동할 수 있어요 | 인증 정리가 끝나면 이동할 수 있어요 | screen-flows.md:231 로그아웃 E1 완료 뒤에만 로그인 또는 지정한 인증 단계로. K05 ③(C-18과 같은 말). C-05에서 나눔. 규칙 1.5 사유는 할 수 있게 되는 조건, 1.3 사유 28자 안(20자) | [K05](#k05) |
 
 ### 2.2 흐름 1 · 시작·버전·로그인·세션
 
@@ -123,8 +123,8 @@
 | F1-02 | 화면 제목 · `1#update-block` | 업데이트가 필요해요 | 업데이트가 필요해요 | screen-flows.md:59·92 최소 미만은 스토어 이동과 재조회만, 02 APP-01 | [K01](#k01) |
 | F1-03 | 안내 제목 · `1#update-block` | 지금 버전으로는 이용할 수 없어요 | 지금 버전으로는 이용할 수 없어요 | screen-flows.md:92 뒤로 가기로 차단 우회 불가 | [K01](#k01) |
 | F1-04 | 안내 설명 · `1#update-block` | 스토어에서 최신 버전으로 업데이트한 뒤 다시 열어 주세요. | 스토어에서 최신 버전으로 업데이트해 주세요. | screen-flows.md:60 스토어 복귀 때 X1 재조회(다시 열 필요 없음) | [K01](#k01) |
-| F1-05 | 라벨 · `1#update-block` | 지금 버전 | 지금 버전 | 02 APP-01 버전 판정, 대조표 17줄 빌드 9 |  |
-| F1-06 | 라벨 · `1#update-block` | 최소 지원 버전 | 최소 지원 버전 | 02 APP-01 "최소 지원 버전보다"(450줄), 대조표 17줄 최소 10 |  |
+| F1-05 | 라벨 · `1#update-block` | 지금 버전 | 지금 버전 | 02 APP-01 버전 판정, 대조표 19줄 빌드 9 |  |
+| F1-06 | 라벨 · `1#update-block` | 최소 지원 버전 | 최소 지원 버전 | 02 APP-01 "최소 지원 버전보다"(450줄), 대조표 19줄 최소 10 |  |
 | F1-07 | 주 버튼 · `1#update-block` `1#update-suggest` | 스토어로 이동 | 스토어로 이동 | screen-flows.md:92 스토어 이동 |  |
 | F1-08 | 보조 버튼 · `1#update-block` | 다시 확인 | 다시 확인 | screen-flows.md:92 재조회 |  |
 | F1-09 | 화면 제목 · `1#update-suggest` | 새 버전이 있어요 | 새 버전이 있어요 | screen-flows.md:92 최소 이상 최신 미만은 업데이트 안내 후 계속 |  |
@@ -138,18 +138,18 @@
 | F1-17 | 안내 제목 · `1#login-fail` | 휴대폰 번호 또는 비밀번호를 확인해 주세요 | 휴대폰 번호 또는 비밀번호가 맞지 않아요 | screen-flows.md:93 A3 실패 시 두 값 중 어느 것이 틀렸는지 구별하지 않는다 | [K02](#k02) |
 | F1-18 | 안내 설명 · `1#login-fail` | (새 문구) | 확인한 뒤 다시 입력해 주세요. | 규칙 1.5 무슨 일 + 할 일. K02 제목과 짝 | [K02](#k02) |
 | F1-19 | 버튼 비활성 사유 · `1#login-offline` | 연결된 뒤 로그인할 수 있어요 | 연결되면 로그인할 수 있어요 | screen-flows.md:171 연결 회복 때 자동 제출하지 않는다 | [K03](#k03) |
-| F1-20 | 안내 제목 · `1#login-429` | 요청이 많아 잠시 기다려야 해요 | 잠시 로그인할 수 없어요 | screen-flows.md:171 429는 허용 시점까지 대기, 대조표 9줄. 규칙 1.5 제목은 무슨 일 | [K04](#k04) |
+| F1-20 | 안내 제목 · `1#login-429` `1#login-locked` | 요청이 많아 잠시 기다려야 해요 | 잠시 로그인할 수 없어요 | screen-flows.md:171 429는 허용 시점까지 대기, 대조표 11줄. 규칙 1.5 제목은 무슨 일 | [K04](#k04) |
 | F1-21 | 안내 설명 · `1#login-429` | 30초 뒤 다시 시도할 수 있어요. | 요청이 많아 30초 뒤에 다시 시도할 수 있어요. | screen-flows.md:171 429 허용 시점. 30초는 시안 예시(n초) | [K04](#k04) |
 | F1-22 | 버튼 비활성 사유 · `1#login-429` | 30초 뒤 다시 시도할 수 있어요 | 30초 뒤에 로그인할 수 있어요 | screen-flows.md:171 허용 시점까지 제출 막음, 규칙 1.4 “뒤에” | [K04](#k04) |
 | F1-23 | 본문 · `1#incomplete` `1#incomplete-ready` | 회원가입을 약관 동의부터 다시 진행해 주세요. | 회원가입을 약관 동의부터 다시 진행해 주세요. | screen-flows.md:100 02 false → 미완료 안내 → 이번 S 종료 확인 → 가입 1 |  |
 | F1-24 | 주 버튼 · `1#incomplete` `1#incomplete-ready` | 회원가입 처음부터 | 처음부터 가입하기 | screen-flows.md:81 종료 확인 후 가입 처음, 규칙 1.2 버튼은 동작으로 끝맺음 |  |
-| F1-25 | 화면 제목 · `1#session-invalid` | 로그인 상태 확인 | 로그인 상태 확인 | screen-flows.md:173 일반 세션 무효 확인 중 내용 가림 |  |
-| F1-26 | 안내 제목 · `1#session-gone` | 다시 로그인해 주세요 | 이 폰의 로그인이 끝났어요 | screen-flows.md:173 같은 U·S의 원격 소멸 확정, 규칙 1.1 기기는 "폰". 규칙 1.5 제목은 무슨 일(1차 확정안 “다시 로그인해 주세요”는 설명으로 내림) |  |
-| F1-27 | 안내 설명 · `1#session-gone` | 이 폰의 로그인이 끝났어요. | 다시 로그인해 주세요. | screen-flows.md:173 원격 소멸 확정 때만 로그인으로. 규칙 1.5 할 일은 설명에 |  |
+| F1-25 | 화면 제목 · `1#session-invalid` | 로그인 상태 확인 | 로그인 상태 확인 | screen-flows.md:173 A5로 한 번 갱신해 확인하는 동안 내용 가림 |  |
+| F1-26 | 안내 제목 · `1#session-gone` | 다시 로그인해 주세요 | 이 폰의 로그인이 끝났어요 | screen-flows.md:173 갱신도 세션 무효이고 같은 U·S, 규칙 1.1 기기는 "폰". 규칙 1.5 제목은 무슨 일(1차 확정안 “다시 로그인해 주세요”는 설명으로 내림) |  |
+| F1-27 | 안내 설명 · `1#session-gone` | 이 폰의 로그인이 끝났어요. | 다시 로그인해 주세요. | screen-flows.md:173 갱신도 세션 무효일 때만 로그인으로. 규칙 1.5 할 일은 설명에 |  |
 | F1-28 | 안내 제목 · `1#session-hold` | 로그인 상태를 확인하지 못했어요 | 로그인 상태를 확인하지 못했어요 | screen-flows.md:89·173 판정 불가 → 접근 보류·확인 재개 |  |
 | F1-29 | 안내 설명 · `1#session-hold` | 저장된 정보는 그대로 두었어요. 연결을 확인한 뒤 다시 확인해 주세요. | 저장된 정보는 그대로 있어요. 연결을 확인한 뒤 확인 재개를 눌러 주세요. | screen-flows.md:172 확인 장애는 자료를 유지하고 표시만 보류, 버튼 "확인 재개"(원문 글)를 할 일로 |  |
-| F1-30 | 화면 제목 · `1#ending-resume` | 이전 로그인 정리 중 | 이전 로그인을 정리하고 있어요 | screen-flows.md:231 이번 S 종료 E1~E4, 대조표 23줄 종료 재개. 제목은 진행 표시와 겹치지 않게 문장으로 |  |
-| F1-31 | 본문(보조) · `1#ending-resume` | 끝나면 로그인 화면으로 이동해요. | 끝나면 로그인 화면으로 이동해요. | screen-flows.md:231 E4 부재 확인 뒤에만 로그인 |  |
+| F1-30 | 화면 제목 · `1#ending-resume` | 이전 로그인 정리 중 | 이전 로그인을 정리하고 있어요 | screen-flows.md:231 중단된 로그아웃 E1을 다시 보내 이번 S를 종료, 대조표 25줄 종료 재개. 제목은 진행 표시와 겹치지 않게 문장으로 |  |
+| F1-31 | 본문(보조) · `1#ending-resume` | 끝나면 로그인 화면으로 이동해요. | 끝나면 로그인 화면으로 이동해요. | screen-flows.md:231 E1 완료 뒤에만 로그인 |  |
 
 ### 2.3 흐름 2 · 가입과 중단 복구
 
@@ -160,19 +160,19 @@
 | F2-03 | 버튼 비활성 사유 · `2#terms-loading` `2#terms` `2#terms-error` `2#terms-mismatch` `2#terms-changed` | 필수 약관에 모두 동의해야 다음으로 갈 수 있어요 | 필수 약관에 모두 동의해 주세요 | screen-flows.md:17 필수 동의, 규칙 1.5 사유는 할 일로 짧게 |  |
 | F2-04 | 로딩 표시 · `2#terms-loading` | 약관을 불러오는 중 | 약관을 불러오는 중 | screen-flows.md:168 첫 조회는 진행 표시 |  |
 | F2-05 | 시안 자리 글 · `2#terms-doc` | 약관 원문(W의 버전 HTML)을 앱 안 웹페이지로 이 자리에 열어요. 원문 문구는 아직 정하지 않았어요. | 이 자리에 약관 원문 웹페이지가 열려요. | screen-flows.md:94 원문은 앱 안에서 W 약관 웹페이지(버전 HTML)를 연다(2026-12-17 결정 #5). 시안의 자리 표시이며 앱에 나오는 글이 아니다. 약관 원문 문구는 이 문서 범위 밖 |  |
-| F2-06 | 아이콘 글자 버튼 · `2#info` `2#info-filled` `2#info-errors` | 달력 | 달력 | screen-flows.md:94 생년월일 달력 |  |
+| F2-06 | 아이콘 글자 버튼 · `2#info` `2#info-filled` `2#info-errors` `2#info-limited` | 달력 | 달력 | screen-flows.md:94 생년월일 달력 |  |
 | F2-07 | 입력 오류 · `2#info-errors` | 비밀번호가 일치하지 않아요 | 비밀번호가 일치하지 않아요 | screen-flows.md:94 일치 여부 |  |
 | F2-08 | 입력 오류 · `2#info-errors` | 실명을 입력해 주세요 | 실명을 입력해 주세요 | screen-flows.md:94 실명 필수 |  |
 | F2-09 | 버튼 비활성 사유 · `2#info` | 모든 항목을 입력해 주세요 | 모든 항목을 입력해 주세요 | screen-flows.md:94 미입력은 발송 전 차단 |  |
 | F2-10 | 버튼 비활성 사유 · `2#info-errors` | 표시된 항목을 고쳐 주세요 | 표시된 항목을 고쳐 주세요 | screen-flows.md:94 만 14세 미만·미입력 발송 전 차단 |  |
 | F2-11 | 글자 버튼 · `2#info` `2#info-filled` | 이전 단계 | 이전 단계 | screen-flows.md:96 인증 전 뒤로 가기는 이전 입력 단계 |  |
 | F2-12 | 안내 설명 · `2#info-registered` | 이 번호로 로그인해 주세요. | 이 번호로 로그인해 주세요. | screen-flows.md:94 01 true면 "이미 가입된 번호예요"와 로그인 |  |
-| F2-13 | 글자 버튼 · `2#otp` `2#otp-wrong` `2#otp-expired` `2#otp-verifying` `2#reauth` | 번호 바꾸기 | 번호 바꾸기 | screen-flows.md:96 번호를 바꾸면 이전 코드는 버린다 |  |
+| F2-13 | 글자 버튼 · `2#otp` `2#otp-wrong` `2#otp-expired` `2#otp-verifying` `2#reauth` `2#otp-exceeded` `2#otp-limited` | 번호 바꾸기 | 번호 바꾸기 | screen-flows.md:96 번호를 바꾸면 이전 코드는 버린다 |  |
 | F2-14 | 입력 오류 · `2#otp-wrong` | 인증번호가 맞지 않아요. 다시 입력해 주세요 | 인증번호가 맞지 않아요. 다시 입력해 주세요 | screen-flows.md:95 오입력은 다시 입력. 규칙 1.2 입력 오류 꼴(무슨 일 + 할 일, 옛 02-requirements.md 164줄 만료 안내와 같은 꼴), 앞 문장은 원문 02-requirements.md 164줄 “인증번호가 맞지 않아요” |  |
-| F2-15 | 로딩 표시 · `2#finishing` | 가입을 마무리하는 중 | 가입을 마무리하는 중 | screen-flows.md:101 A4 후 03, 대조표 36줄 |  |
+| F2-15 | 로딩 표시 · `2#finishing` | 가입을 마무리하는 중 | 가입을 마무리하는 중 | screen-flows.md:101 A4 후 03, 대조표 38줄 |  |
 | F2-16 | 완료 안내 제목 · `2#done` | 가입이 완료됐어요 | 가입이 완료됐어요 | screen-flows.md:101 03 성공 시 로그인 유지 → 09 |  |
 | F2-17 | 안내 제목 · `2#reauth` | 문자 인증을 다시 해 주세요 | 인증한 지 10분이 지났어요 | screen-flows.md:106 인증 근거가 부족하면 문자 인증부터 재확인(REAUTH_REQUIRED), auth-constraint-design.md 결정 4(otp 10분). 규칙 1.5 제목은 무슨 일 | [K07](#k07) |
-| F2-18 | 안내 설명 · `2#reauth` | 인증한 지 10분이 지나 가입을 마칠 수 없어요. | 가입을 마치려면 새 인증번호를 받아 주세요. | auth-constraint-design.md 결정 4(otp 10분), 대조표 37줄. 무슨 일(10분 경과)은 제목, 할 일은 설명 | [K07](#k07) |
+| F2-18 | 안내 설명 · `2#reauth` | 인증한 지 10분이 지나 가입을 마칠 수 없어요. | 가입을 마치려면 새 인증번호를 받아 주세요. | auth-constraint-design.md 결정 4(otp 10분), 대조표 39줄. 무슨 일(10분 경과)은 제목, 할 일은 설명 | [K07](#k07) |
 | F2-19 | 로딩 표시 · `2#state-changed` | 가입 상태 확인 중 | 가입 상태를 확인하는 중 | screen-flows.md:106 번호 선점은 같은 S의 02로 가입 상태 재확인 |  |
 | F2-20 | 본문 · `2#already-member` `2#already-member-ready` | 이 번호의 계정으로 로그인해 주세요. | 이 번호의 계정으로 로그인해 주세요. | screen-flows.md:101 기가입 안내 → 종료 확인 → 로그인 |  |
 | F2-21 | 로딩 표시 · `2#lost` | 가입 결과 확인 중 | 가입 결과를 확인하는 중 | screen-flows.md:103 03 전송 후 응답 유실은 02 확인 |  |
@@ -186,9 +186,9 @@
 
 | ID | 위치(요소 · 상태) | 기존 임시 문구 | 확정안 | 근거 | 핵심 |
 |---|---|---|---|---|---|
-| F3-01 | 본문 · `3#phone` `3#phone-checking` `3#not-member` `3#phone-error` | 가입한 휴대폰 번호로 인증번호를 보내요. | 가입한 휴대폰 번호로 인증번호를 보내요. | screen-flows.md:19·71 찾기 번호 확인 01 → A1 |  |
+| F3-01 | 본문 · `3#phone` `3#phone-checking` `3#not-member` `3#phone-error` `3#phone-limited` | 가입한 휴대폰 번호로 인증번호를 보내요. | 가입한 휴대폰 번호로 인증번호를 보내요. | screen-flows.md:19·71 찾기 번호 확인 01 → A1 |  |
 | F3-02 | 안내 설명·본문 · `3#not-member` `3#verify-incomplete` | 이 번호로 회원가입할 수 있어요. | 이 번호로 회원가입할 수 있어요. | screen-flows.md:95 "가입된 계정이 없어요" 후 가입 1 |  |
-| F3-03 | 안내 제목 · `3#phone-error` | 번호를 확인하지 못했어요 | 번호를 확인하지 못했어요 | 대조표 43줄 장애는 미가입으로 보지 않고 다시 시도 |  |
+| F3-03 | 안내 제목 · `3#phone-error` | 번호를 확인하지 못했어요 | 번호를 확인하지 못했어요 | 대조표 45줄 장애는 미가입으로 보지 않고 다시 시도 |  |
 | F3-04 | 단계 표시 · `3#new-password` `3#pw-busy` `3#same-password` | 새 비밀번호 정하기 | 새 비밀번호 정하기 | screen-flows.md:83 찾기 true 미시도 → 새 암호 A4 |  |
 | F3-05 | 주 버튼 · `3#new-password` `3#same-password` | 비밀번호 변경 | 비밀번호 변경 | screen-flows.md:95 새 비밀번호와 확인 칸(2026-12-17 결정 #7), A4 |  |
 | F3-06 | 완료 안내 제목 · `3#reset-done` | 비밀번호를 바꿨어요 | 비밀번호를 바꿨어요 | screen-flows.md:84 성공 기록 → 09 |  |
@@ -201,7 +201,7 @@
 | ID | 위치(요소 · 상태) | 기존 임시 문구 | 확정안 | 근거 | 핵심 |
 |---|---|---|---|---|---|
 | F4-01 | 화면 제목 · `4#error` | 센터 정보를 확인하지 못했어요 | 센터 정보를 확인하지 못했어요 | screen-flows.md:116 09 오류 → 판정 보류·다시 시도 |  |
-| F4-02 | 소제목 · `4#offline` `4#none-pending` `4#pull-refresh` `4#cancel-dialog` `4#cancel-busy` `4#none-rejected` `4#none-rejected-read` | 내 신청 | 내 신청 | screen-flows.md:147·156 신청 카드, 대조표 67·68줄 |  |
+| F4-02 | 소제목 · `4#offline` `4#none-pending` `4#pull-refresh` `4#cancel-dialog` `4#cancel-busy` `4#none-rejected` `4#none-rejected-read` | 내 신청 | 내 신청 | screen-flows.md:147·156 신청 카드, 대조표 72·73줄 |  |
 | F4-03 | 카드 설명 · `4#offline` `4#none-pending` `4#pull-refresh` `4#cancel-dialog` `4#cancel-busy` | 관리자가 승인하면 이용할 수 있어요. | 센터에서 승인하면 이용할 수 있어요. | screen-flows.md:139 관리자 승인 대기 카드. 회원에게는 관리자 대신 센터로 부른다(규칙 1.1) |  |
 | F4-04 | 버튼 비활성 사유 · `4#detail-pending` `4#state-changed` | 관리자가 승인하면 이용할 수 있어요 | 센터에서 승인하면 이용할 수 있어요 | screen-flows.md:153 pending이면 "승인 대기 중"(비활성) |  |
 | F4-05 | 버튼 비활성 사유 · `4#offline` | 연결된 뒤 취소할 수 있어요 | 연결되면 취소할 수 있어요 | screen-flows.md:171 취소를 보내거나 연결 회복 때 자동 제출하지 않는다 | [K03](#k03) |
@@ -213,10 +213,10 @@
 | F4-11 | 빈 화면 제목 · `4#search-all-empty` | 앱에 등록된 센터가 아직 없어요 | 앱에 등록된 센터가 아직 없어요 | screen-flows.md:152 전체가 비면 나중에 갱신 |  |
 | F4-12 | 빈 화면 설명 · `4#search-all-empty` | 나중에 다시 확인해 주세요. | 나중에 다시 확인해 주세요. | screen-flows.md:152 나중에 갱신 |  |
 | F4-13 | 글자 버튼 · `4#search-all-empty` `6#inbox-empty` `6#inbox-empty-pending` | 새로고침 | 새로고침 | screen-flows.md:152·168 갱신 |  |
-| F4-14 | 빈 화면 제목 · `4#search-error` | 센터 목록을 불러오지 못했어요 | 센터 목록을 불러오지 못했어요 | 대조표 57줄 05 시간 초과 → 오류·재시도 |  |
-| F4-15 | 글자 버튼 · `4#detail` `4#detail-pending` `4#detail-rejected` `4#detail-active` `4#consent` `4#consent-checked` `4#consent-error` `4#submitting` `4#processing` `4#checking` `4#checking-busy` `4#unknown` `4#terms-changed` `4#state-changed` | 전화 걸기 | 전화 걸기 | screen-flows.md:153 전화 앱 연결 |  |
-| F4-16 | 안내 제목 · `4#detail-rejected` | 이전 신청이 거절됐어요 | 이전 신청이 거절됐어요 | screen-flows.md:153 거절이면 다시 신청 |  |
-| F4-17 | 안내 설명 · `4#detail-rejected` | 다시 신청할 수 있어요. | 다시 신청할 수 있어요. | screen-flows.md:153 다시 신청 |  |
+| F4-14 | 빈 화면 제목 · `4#search-error` | 센터 목록을 불러오지 못했어요 | 센터 목록을 불러오지 못했어요 | 대조표 61줄 05 시간 초과 → 오류·재시도 |  |
+| F4-15 | 글자 버튼 · `4#detail` `4#detail-closed` `4#detail-pending` `4#detail-rejected` `4#detail-rejected-closed` `4#detail-active` `4#consent` `4#consent-checked` `4#consent-error` `4#submitting` `4#checking` `4#checking-busy` `4#unknown` `4#terms-changed` `4#state-changed` | 전화 걸기 | 전화 걸기 | screen-flows.md:153 전화 앱 연결 |  |
+| F4-16 | 안내 제목 · `4#detail-rejected` `4#detail-rejected-closed` | 이전 신청이 거절됐어요 | 이전 신청이 거절됐어요 | screen-flows.md:153 거절이면 다시 신청 |  |
+| F4-17 | 안내 설명 · `4#detail-rejected` | 다시 신청할 수 있어요. | 다시 신청할 수 있어요. | screen-flows.md:153 신청 가능할 때만. 등록을 받지 않는 센터(`4#detail-rejected-closed`)에서는 이 글을 뺀다 |  |
 | F4-18 | 버튼 비활성 사유 · `4#detail-active` | 이미 등록된 센터예요 | 이미 등록된 센터예요 | screen-flows.md:153 등록 완료면 중복 신청 금지 |  |
 | F4-19 | 안내 제목 · `4#detail-gone` | 이 센터 정보를 더 볼 수 없어요 | 이 센터 정보를 더 볼 수 없어요 | screen-flows.md:153 대상이 사라지면 검색으로 복귀 |  |
 | F4-20 | 안내 설명 · `4#detail-gone` | 검색 결과를 새로 불러왔어요. | 검색 결과를 새로 불러왔어요. | screen-flows.md:152 상태를 새로 읽는다 |  |
@@ -225,8 +225,7 @@
 | F4-23 | 버튼 비활성 사유 · `4#consent` `4#terms-changed` | 정보 제공에 동의해야 신청할 수 있어요 | 정보 제공에 동의하면 신청할 수 있어요 | screen-flows.md:154 매회 동의해야 06 활성화. 할 수 있는 길로 쓴다 |  |
 | F4-24 | 주 버튼 · `4#consent` `4#consent-checked` `4#consent-error` `4#terms-changed` | 동의하고 신청 | 동의하고 신청 | screen-flows.md:154 동의 시트가 확인 단계라 별도 확인창 없음(2026-12-17 결정 #9) |  |
 | F4-25 | 버튼 비활성 사유 · `4#consent-error` | 원문을 불러온 뒤 동의할 수 있어요 | 원문을 불러온 뒤 동의할 수 있어요 | screen-flows.md:154 W 오류는 원문 재조회 |  |
-| F4-26 | 안내 설명 · `4#processing` | 신청을 접수했어요. 결과를 확인하고 있어요. | 신청을 접수했어요. 결과를 확인하고 있어요. | screen-flows.md:178 접수 ACCEPTED는 "처리 중"으로 표시하고 X7 |  |
-| F4-27 | 안내 설명 · `4#checking` | 잠시 뒤 다시 확인해요. | 잠시 뒤에 자동으로 다시 확인해요. | screen-flows.md:178 PENDING은 간격을 늘려 같은 조회를 반복(앱이 자동으로), 규칙 1.4 “뒤에” |  |
+| F4-27 | 안내 설명 · `4#checking` | 잠시 뒤 다시 확인해요. | 잠시 뒤에 자동으로 다시 확인해요. | screen-flows.md:178 응답 유실은 X8로 확인하고 X8 유실도 X8로 다시 확인(앱이 자동으로), 규칙 1.4 “뒤에” |  |
 | F4-28 | 안내 설명 · `4#unknown` | 결과를 아직 알 수 없어요. 새로 신청하지 말고 결과를 확인해 주세요. | 신청이 처리됐는지 아직 알 수 없어요. 다시 신청하지 말고 결과 확인을 눌러 주세요. | screen-flows.md:179 UNKNOWN은 미실행 증거가 아니다, screen-flows.md:155 "신청 결과 확인 중"과 결과 확인만 | [K06](#k06) |
 | F4-29 | 안내 제목 · `4#access-denied` | 이 신청의 결과를 확인할 수 없어요 | 이 신청의 결과를 확인할 수 없어요 | screen-flows.md:179 X8 접근 거절은 확인과 재전송을 중단 |  |
 | F4-30 | 안내 설명 · `4#access-denied` | 내 센터 정보를 다시 불러올게요. | 내 센터 정보를 다시 불러올게요. | screen-flows.md:179 허용된 09로 복귀 |  |
@@ -241,8 +240,8 @@
 
 | ID | 위치(요소 · 상태) | 기존 임시 문구 | 확정안 | 근거 | 핵심 |
 |---|---|---|---|---|---|
-| F5-01 | 로딩 표시 · `5#first-home-loading` `5#switching` `5#read-home-loading` | 수강권을 불러오는 중 | 수강권을 불러오는 중 | screen-flows.md:168 첫 조회는 진행 표시, 대조표 69·70줄 17 |  |
-| F5-02 | 빈 화면 제목 · `5#pass-error` | 수강권을 불러오지 못했어요 | 수강권을 불러오지 못했어요 | screen-flows.md:168, 대조표 57줄 조회 오류·재시도 |  |
+| F5-01 | 로딩 표시 · `5#first-home-loading` `5#switching` `5#read-home-loading` | 수강권을 불러오는 중 | 수강권을 불러오는 중 | screen-flows.md:168 첫 조회는 진행 표시, 대조표 74·75줄 17 |  |
+| F5-02 | 빈 화면 제목 · `5#pass-error` | 수강권을 불러오지 못했어요 | 수강권을 불러오지 못했어요 | screen-flows.md:168, 대조표 61줄 조회 오류·재시도 |  |
 | F5-03 | 목록 행 · `5#menu-one` `5#menu` | + 센터 추가 | + 센터 추가 | screen-flows.md:186 센터가 하나여도 목록을 열고 끝에 센터 추가 |  |
 | F5-04 | 안내 제목 · `5#access-lost` | 이 센터를 이용할 수 없어요 | 이 센터를 이용할 수 없어요 | screen-flows.md:172 접근 상실은 즉시 가림 |  |
 | F5-05 | 안내 설명 · `5#access-lost` | 내 센터 정보를 다시 불러오고 있어요. | 내 센터 정보를 다시 불러오고 있어요. | screen-flows.md:172 허용된 09로 선택 복구 |  |
@@ -260,14 +259,14 @@
 | F6-06 | 모의 OS 버튼 · `6#perm-os` | 허용 안 함 | 허용 안 함 | OS가 그리는 글(모의) |  |
 | F6-07 | 모의 OS 버튼 · `6#perm-os` | 허용 | 허용 | OS가 그리는 글(모의) |  |
 | F6-08 | 로딩 표시 · `6#inbox-loading` `6#inbox-loading-pending` | 알림을 불러오는 중 | 알림을 불러오는 중 | screen-flows.md:198 28 조회 |  |
-| F6-09 | 알림 시각 · `6#inbox` `6#inbox-read-busy` `6#inbox-not-active` `6#inbox-all-read` `6#inbox-center` `6#inbox-center-read` `6#inbox-center-all-read` `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` | 1월 10일 10:00 | 1월 10일 10:00 | 대조표 115줄 created_at 2027-01-10T01:00:00Z의 한국 시각. 규칙 1.4 기록 시각은 요일 없이 M월 D일 HH:MM |  |
+| F6-09 | 알림 시각 · `6#inbox` `6#inbox-read-busy` `6#inbox-not-active` `6#inbox-all-read` `6#inbox-center` `6#inbox-center-read` `6#inbox-center-all-read` `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` | 1월 10일 10:00 | 1월 10일 10:00 | 대조표 120줄 created_at 2027-01-10T01:00:00Z의 한국 시각. 규칙 1.4 기록 시각은 요일 없이 M월 D일 HH:MM |  |
 | F6-10 | 안내 제목 · `6#inbox-not-active` | 이 센터는 지금 이용할 수 없어요 | 이 센터는 지금 이용할 수 없어요 | screen-flows.md:202 이미 해제된 승인은 센터를 바꾸지 않고 28에서 확인 |  |
 | F6-11 | 안내 설명 · `6#inbox-not-active` | 내 센터 목록을 확인해 주세요. | 내 센터 목록을 확인해 주세요. | screen-flows.md:202 |  |
 | F6-12 | 토스트 · `6#inbox-all-read` `6#inbox-center-all-read` `6#inbox-rejected-all-read` | 모두 읽음으로 표시했어요 | 모두 읽음으로 표시했어요 | screen-flows.md:198 상단 모두 읽음 30 |  |
 | F6-13 | 빈 화면 제목 · `6#inbox-error` `6#inbox-error-none` | 알림을 불러오지 못했어요 | 알림을 불러오지 못했어요 | screen-flows.md:198 실패는 재조회 |  |
 | F6-14 | 목록 설명 · `6#inbox-center` `6#inbox-center-read` `6#inbox-center-all-read` | 가상센터 알림과 모든 센터의 등록 결과 | {센터 이름} 알림과 모든 센터의 등록 결과<br>예: 가상센터 알림과 모든 센터의 등록 결과 | screen-flows.md:198 28은 선택 센터 일반 건과 모든 센터의 승인·거절·관리자 해제. 규칙 1.2·1.3 목록 설명(명사구, 21자) |  |
-| F6-15 | 알림 제목(가상 알림) · `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` | (새 문구) | 등록 거절 | 02 4.9 센터 등록 승인 / 거절, 대조표 115줄 승인 알림 제목 "등록 승인"과 짝. 서버 알림 글(4절) | [K13](#k13) |
-| F6-16 | 알림 본문(가상 알림) · `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` | (새 문구) | {센터 이름} 등록이 거절됐어요.<br>예: 가상센터 등록이 거절됐어요. | 대조표 115줄 승인 본문 "가상센터 등록이 승인됐어요."와 짝. 서버 알림 글(4절) | [K13](#k13) |
+| F6-15 | 알림 제목(가상 알림) · `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` | (새 문구) | 등록 거절 | 02 4.9 센터 등록 승인 / 거절, 대조표 120줄 승인 알림 제목 "등록 승인"과 짝. 서버 알림 글(4절) | [K13](#k13) |
+| F6-16 | 알림 본문(가상 알림) · `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` | (새 문구) | {센터 이름} 등록이 거절됐어요.<br>예: 가상센터 등록이 거절됐어요. | 대조표 120줄 승인 본문 "가상센터 등록이 승인됐어요."와 짝. 서버 알림 글(4절) | [K13](#k13) |
 
 ### 2.8 밑줄로 표시하지 못하는 글(속성 값·낭독 전용)
 
@@ -280,7 +279,7 @@
 | H-03 | aria-label · `4#consent` `4#consent-checked` `4#consent-error` `4#submitting` `4#terms-changed` | 정보 제공 동의 원문 보기 | 정보 제공 동의 원문 보기 | screen-flows.md:154 W 원문을 앱 안 웹페이지로 | |
 | H-04 | aria-label · `5#first-home-loading` `5#first-home` `5#pass-error` `5#menu-one` `5#home-two` `5#menu` `5#read-home-loading` `5#read-home` `5#read-home-center-unread` `5#switching` `5#switched` `5#access-lost` | 센터 선택, 현재 가상센터 · 센터 선택, 현재 한빛센터 | 센터 선택, 현재 {센터 이름}<br>예: 센터 선택, 현재 가상센터 · 센터 선택, 현재 한빛센터 | screen-flows.md:186 상단 왼쪽 센터 선택, design-system.md 7절 센터 선택 목록 낭독 | |
 | H-05 | 낭독 전용 글 · `1#update-block` `1#login-fail` `1#login-offline` `1#session-hold` `2#terms-error` `2#terms-mismatch` `2#terms-changed` `2#reauth` `2#hold` `3#phone-error` `4#offline` `4#consent-error` `4#unknown` `4#access-denied` `4#terms-changed` `4#done-refresh-fail` `5#access-lost` | 경고: | 경고: | design-system.md 7절 경고·안내 상자 낭독(기호를 글로) | |
-| H-06 | 낭독 전용 글 · `1#update-suggest` `1#login-429` `1#session-gone` `2#info-registered` `3#not-member` `4#detail-rejected` `4#detail-gone` `4#processing` `4#checking` `4#checking-busy` `4#state-changed` `6#inbox-not-active` | 안내: | 안내: | design-system.md 7절 경고·안내 상자 낭독 | |
+| H-06 | 낭독 전용 글 · `1#update-suggest` `1#login-429` `1#session-gone` `1#login-locked` `2#info-registered` `2#info-limited` `2#otp-limited` `3#not-member` `3#phone-limited` `3#otp-limited` `4#detail-rejected` `4#detail-rejected-closed` `4#detail-gone` `4#checking` `4#checking-busy` `4#state-changed` `6#inbox-not-active` | 안내: | 안내: | design-system.md 7절 경고·안내 상자 낭독 | |
 | H-07 | 낭독 전용 글 · `2#done` `3#reset-done` | 완료: | 완료: | design-system.md 8절 색 없이 읽기(✓ 완료) | |
 | H-08 | 낭독 전용 글 · `2#info` `2#info-errors` | 미충족 | 미충족 | design-system.md 7절 비밀번호 조건 목록(✓·✕와 낭독) | |
 | H-09 | 낭독 전용 글 · `6#inbox-read-busy` `6#inbox-not-active` `6#inbox-all-read` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` `6#inbox-center-read` `6#inbox-center-all-read` | 읽지 않은 알림이 없어요 | 읽지 않은 알림이 없어요 | screen-flows.md:198 모두 읽음 30, 비활성 사유 낭독 | |
@@ -306,20 +305,18 @@
 | F7-11 | 라벨 · `7#phone-detail` | (새 문구) | 지금 번호 | 02-requirements.md:286 바꾸는 순서, F1-05 “지금 버전”과 같은 꼴 |  |
 | F7-12 | 안내 제목 · `7#phone-detail` | (새 문구) | 휴대폰 번호는 로그인 아이디예요 | 02-requirements.md:286 휴대폰 번호는 로그인 아이디예요(SET-02 설명 글), screen-flows.md:220 새 번호가 로그인 ID임을 알린다 |  |
 | F7-13 | 안내 설명 · `7#phone-detail` | (새 문구) | 번호를 바꾸면 새 번호로 로그인해요. | 02-requirements.md:286 바꾼 뒤에는 새 번호로 로그인해요 |  |
-| F7-14 | 주 버튼 · `7#phone-detail` `7#phone-otp` `7#phone-otp-expired` `7#phone-otp-wrong` | (새 문구) | 번호 바꾸기 | 02 SET-02 상세 화면에서 바꿈. F2-13(문자 화면의 번호 바꾸기)과 같은 말 |  |
-| F7-15 | 화면 제목 · `7#phone-pw` `7#phone-pw-wrong` `7#phone-switching` `9#wd-pw` `9#wd-pw-wrong` `9#wd-reauth` `9#wd-switching` | (새 문구) | 비밀번호 확인 | 02-requirements.md:286 현재 비밀번호 확인 → 새 번호 → 문자, 02 SET-17 비밀번호를 한 번 더 확인 |  |
-| F7-16 | 본문 · `7#phone-pw` `7#phone-pw-wrong` | (새 문구) | 번호를 바꾸려면 지금 비밀번호를 입력해 주세요. | 01-tech-stack.md:444 번호 변경 전 비밀번호 다시 확인 |  |
+| F7-14 | 주 버튼 · `7#phone-detail` `7#phone-otp` `7#phone-otp-expired` `7#phone-otp-wrong` `7#phone-otp-exceeded` `7#phone-otp-limited` | (새 문구) | 번호 바꾸기 | 02 SET-02 상세 화면에서 바꿈. F2-13(문자 화면의 번호 바꾸기)과 같은 말 |  |
+| F7-15 | 화면 제목 · `7#phone-pw` `7#phone-pw-wrong` `7#phone-pw-locked` `7#phone-reauth` `9#wd-pw` `9#wd-pw-wrong` `9#wd-reauth` `9#wd-pw-locked` | (새 문구) | 비밀번호 확인 | 02-requirements.md:286 현재 비밀번호 확인 → 새 번호 → 문자, 02 SET-17 비밀번호를 한 번 더 확인 |  |
+| F7-16 | 본문 · `7#phone-pw` `7#phone-pw-wrong` `7#phone-pw-locked` `7#phone-reauth` | (새 문구) | 번호를 바꾸려면 지금 비밀번호를 입력해 주세요. | 01-tech-stack.md:444 번호 변경 전 비밀번호 다시 확인 |  |
 | F7-17 | 입력 오류 · `7#phone-pw-wrong` `9#wd-pw-wrong` | (새 문구) | 비밀번호가 맞지 않아요. 다시 입력해 주세요 | K18: 번호를 입력받지 않는 재확인 화면이라 비밀번호라고 밝혀도 계정 존재를 드러내지 않음. 규칙 1.2 두 문장 꼴 | [K18](#k18) |
-| F7-18 | 버튼 비활성 사유 · `7#phone-pw-wrong` `9#wd-pw-wrong` `9#wd-reauth` | (새 문구) | 비밀번호를 입력해 주세요 | screen-flows.md:168 필요한 값이 없으면 제출을 막는다, 규칙 1.5 사유는 할 일 |  |
-| F7-19 | 진행 표시(갱신 표시) · `7#phone-switching` `7#phone-switching2` `9#wd-switching` | (새 문구) | 이전 로그인을 정리하는 중 | 07-api-specification.md:159 교체 때마다 직전 S의 E4 부재 확인까지 다음 인증을 막는다, F1-30 “이전 로그인을 정리하고 있어요”와 같은 말 |  |
-| F7-20 | 본문(보조) · `7#phone-switching` | (새 문구) | 끝나면 새 번호 입력으로 이동해요. | F1-31 “끝나면 로그인 화면으로 이동해요.”와 같은 꼴 |  |
-| F7-21 | 화면 제목 · `7#phone-new` `7#phone-new-incomplete` `7#phone-new-registered` | (새 문구) | 새 번호 입력 | 02-requirements.md:286 새 번호 입력 |  |
-| F7-22 | 본문 · `7#phone-new` `7#phone-new-registered` | (새 문구) | 바꿀 휴대폰 번호로 인증번호를 보내요. | F3-01 “가입한 휴대폰 번호로 인증번호를 보내요.”와 같은 꼴, 07-api-specification.md:119 A6 |  |
-| F7-23 | 입력 라벨 · `7#phone-new` `7#phone-new-incomplete` `7#phone-new-registered` | (새 문구) | 새 휴대폰 번호 | 02 SET-02 새 번호 |  |
+| F7-18 | 버튼 비활성 사유 · `7#phone-pw-wrong` `7#phone-reauth` `9#wd-pw-wrong` `9#wd-reauth` | (새 문구) | 비밀번호를 입력해 주세요 | screen-flows.md:168 필요한 값이 없으면 제출을 막는다, 규칙 1.5 사유는 할 일 |  |
+| F7-21 | 화면 제목 · `7#phone-new` `7#phone-new-incomplete` `7#phone-new-registered` `7#phone-new-limited` | (새 문구) | 새 번호 입력 | 02-requirements.md:286 새 번호 입력 |  |
+| F7-22 | 본문 · `7#phone-new` `7#phone-new-registered` | (새 문구) | 바꿀 휴대폰 번호로 인증번호를 보내요. | F3-01 “가입한 휴대폰 번호로 인증번호를 보내요.”와 같은 꼴, 07-api-specification.md:177 A1(change_phone) |  |
+| F7-23 | 입력 라벨 · `7#phone-new` `7#phone-new-incomplete` `7#phone-new-registered` `7#phone-new-limited` | (새 문구) | 새 휴대폰 번호 | 02 SET-02 새 번호 |  |
 | F7-24 | 입력 오류 · `7#phone-new-registered` | (새 문구) | 이미 가입된 번호예요. 다른 번호를 입력해 주세요 | K17: 앞 문장은 screen-flows.md:94 원문, 01-tech-stack.md:501 가입 여부는 숨기지 않음 | [K17](#k17) |
 | F7-25 | 안내 제목 · `7#phone-new-incomplete` | (새 문구) | 지금은 이 번호로 바꿀 수 없어요 | K17: 02-requirements.md:286 미완료 가입 점유는 지워질 때까지 바꿀 수 없음(설명은 원문 “잠시 뒤에 다시 시도해 주세요.”) | [K17](#k17) |
-| F7-26 | 화면 제목 · `7#phone-fail` `7#phone-otp` `7#phone-otp-expired` `7#phone-otp-wrong` `7#phone-switching2` | (새 문구) | 문자 확인 | screen-flows.md:18 가입 3 문자 확인과 같은 말 |  |
-| F7-27 | 안내 제목 · `7#phone-done` | (새 문구) | 휴대폰 번호를 바꿨어요 | 07-api-specification.md:136 → X2, 규칙 1.5 완료 제목은 무슨 일 |  |
+| F7-26 | 화면 제목 · `7#phone-fail` `7#phone-otp` `7#phone-otp-expired` `7#phone-otp-wrong` `7#phone-otp-exceeded` `7#phone-otp-limited` | (새 문구) | 문자 확인 | screen-flows.md:18 가입 3 문자 확인과 같은 말 |  |
+| F7-27 | 안내 제목 · `7#phone-done` | (새 문구) | 휴대폰 번호를 바꿨어요 | 07-api-specification.md:189 A6 → X2, 규칙 1.5 완료 제목은 무슨 일 |  |
 | F7-28 | 안내 설명 · `7#phone-done` | (새 문구) | 다음부터 새 번호로 로그인해요. | 02-requirements.md:286 바꾼 뒤에는 새 번호로 로그인해요 |  |
 | F7-29 | 로딩 표시 · `7#noti-loading` | (새 문구) | 알림 설정을 불러오는 중 | screen-flows.md:221 X2의 전체와 12종 |  |
 | F7-30 | 본문(보조) · `7#noti` `7#noti-all-off` `7#noti-os-denied` `7#noti-os-prompt` `7#noti-os-undetermined` `7#noti-save-fail` `7#noti-saved` `7#noti-saving` | (새 문구) | 알림을 꺼도 알림 내역에는 계속 쌓여요. | 02-requirements.md:290 스위치는 푸시만 끄고 알림 내역에는 계속 쌓여요 |  |
@@ -344,7 +341,6 @@
 | F7-49 | 안내 제목 · `7#app-info-error` | (새 문구) | 최신 버전인지 확인하지 못했어요 | screen-flows.md:223 불명은 최신이라고 단정하지 않는다, 규칙 1.5 알 수 없는 결과 |  |
 | F7-50 | 목록 행·화면 제목 · `7#app-info` `7#app-info-error` `7#app-info-old` `7#app-privacy` | (새 문구) | 개인정보처리방침 | 02-requirements.md:279 이용약관과 개인정보처리방침, 결정 D10(W 밖 별도 웹 주소) |  |
 | F7-51 | 시안 자리 글 · `7#app-privacy` | (새 문구) | 이 자리에 개인정보처리방침 웹페이지가 열려요. | 결정 D10. 시안의 자리 표시이며 앱에 나오는 글이 아니다(F2-05와 같은 꼴) |  |
-| F7-52 | 본문(보조) · `7#phone-switching2` | (새 문구) | 끝나면 로그인 정보로 이동해요. | 07-api-specification.md:136 A2 phone_change → 교체 확인 → X2, F7-20 “끝나면 새 번호 입력으로 이동해요.”와 같은 꼴 |  |
 
 ### 2.10 흐름 8 · 센터 관리·연결 끊기
 
@@ -374,7 +370,7 @@
 | F8-22 | 안내 제목 · `8#dc-preview-error` | (새 문구) | 바뀌는 일정을 확인하지 못했어요 | screen-flows.md:224 미리보기 실패는 11 재조회 |  |
 | F8-23 | 안내 설명 · `8#dc-preview-error` | (새 문구) | 확인한 뒤에 연결을 끊을 수 있어요. 다시 시도해 주세요. | screen-flows.md:224, 규칙 1.5 |  |
 | F8-24 | 토스트 · `8#dc-done` `8#dc-none-done` | (새 문구) | {센터 이름} 연결을 끊었어요<br>예: 가상센터 연결을 끊었어요 | screen-flows.md:224 완료 후 캐시 제거와 09·28 |  |
-| F8-25 | 안내 제목 · `8#dc-checking` | (새 문구) | 연결 끊기 결과를 확인하는 중 | screen-flows.md:178 PENDING은 간격을 늘려 재조회(설명은 F4-27) |  |
+| F8-25 | 안내 제목 · `8#dc-checking` | (새 문구) | 연결 끊기 결과를 확인하는 중 | screen-flows.md:178 응답 유실은 X8로 확인(설명은 F4-27) |  |
 | F8-26 | 안내 제목 · `8#dc-unknown` | (새 문구) | 연결 끊기 결과 확인 중 | screen-flows.md:155 원문 “신청 결과 확인 중”과 같은 꼴(K06), UNKNOWN |  |
 | F8-27 | 안내 설명 · `8#dc-unknown` | (새 문구) | 연결이 끊겼는지 아직 알 수 없어요. 다시 끊지 말고 결과 확인을 눌러 주세요. | screen-flows.md:179 UNKNOWN은 미실행 증거가 아니다, K06과 같은 꼴 |  |
 | F8-28 | 안내 제목 · `8#dc-gone` | (새 문구) | 이미 연결이 끊긴 센터예요 | 07-api-specification.md:180 종료 경합은 상태 또는 권한, screen-flows.md:224 선행 해제는 접근 복구 |  |
@@ -389,7 +385,7 @@
 | F9-03 | 주 버튼 · `7#set-home` `7#set-home-none` `9#logout-dialog` `9#logout-offline` | (새 문구) | 로그아웃 | K14: 02-requirements.md:262·280 메뉴 이름 로그아웃 | [K14](#k14) |
 | F9-04 | 버튼 비활성 사유 · `9#logout-offline` | (새 문구) | 연결되면 로그아웃할 수 있어요 | 02-requirements.md:848 로그아웃은 온라인에서만, F1-19 “연결되면 로그인할 수 있어요”와 같은 꼴 |  |
 | F9-05 | 버튼 비활성 사유 · `9#logout-offline` | (새 문구) | 연결되면 탈퇴할 수 있어요 | 07-api-specification.md:155 오프라인에서는 시작하지 않는다(종료·탈퇴) |  |
-| F9-06 | 화면 제목 · `9#logout-ending` | (새 문구) | 로그아웃하고 있어요 | screen-flows.md:231 E1 → 33 → E3 → E4, F1-30 “이전 로그인을 정리하고 있어요”와 같은 꼴 |  |
+| F9-06 | 화면 제목 · `9#logout-ending` | (새 문구) | 로그아웃하고 있어요 | screen-flows.md:231 E1 한 번으로 세션과 기기 등록을 지움, F1-30 “이전 로그인을 정리하고 있어요”와 같은 꼴 |  |
 | F9-07 | 화면 제목·목록 행 · `7#set-home` `7#set-home-none` `9#logout-dialog` `9#logout-offline` `9#wd-detail` `9#wd-done` `9#wd-processing` `9#wd-unknown` `9#wd-unknown-repeat` | (새 문구) | 서비스 탈퇴 | 02-requirements.md:262 설정 메뉴 서비스 탈퇴 |  |
 | F9-09 | 본문 항목 · `9#wd-detail` | (새 문구) | 모든 폰에서 로그인이 끝나요. | K16: 02-requirements.md:718 모든 기기의 앱 접근 차단 | [K16](#k16) |
 | F9-10 | 본문 항목 · `9#wd-detail` | (새 문구) | 알림 내역과 앱 설정, 승인 대기 중인 센터 신청이 지워져요. | K16: 02-requirements.md:719·721 | [K16](#k16) |
@@ -400,16 +396,16 @@
 | F9-15 | 본문 항목 · `9#wd-detail` | (새 문구) | 센터에는 회원 기록과 이용 기록이 남아요. | K16: 02-requirements.md:740 “센터에는 이용 기록이 남는다”, 723·724 | [K16](#k16) |
 | F9-16 | 본문 항목 · `9#wd-detail` | (새 문구) | 다시 가입해도 예전 기록은 센터가 확인한 뒤에 이어져요. | K16: 02-requirements.md:740 “다시 가입해도 예전 기록은 센터가 확인한 뒤에 이어진다” | [K16](#k16) |
 | F9-17 | 보조 버튼 · `9#wd-detail` | (새 문구) | 탈퇴 | 02-requirements.md:281 “계속 이용하기”와 “탈퇴”(원문). design-system.md 7절 위험 버튼은 확인창에만 | [K16](#k16) |
-| F9-18 | 본문 · `9#wd-pw` `9#wd-pw-wrong` `9#wd-reauth` `9#wd-switching` | (새 문구) | 탈퇴하려면 지금 비밀번호를 입력해 주세요. | 02 SET-17 비밀번호를 한 번 더 확인, F7-16과 같은 꼴 |  |
-| F9-19 | 보조 버튼 · `9#wd-pw` `9#wd-pw-wrong` `9#wd-reauth` | (새 문구) | 탈퇴하기 | 07-api-specification.md:161 A3 뒤 34 접수. 비밀번호 확인 버튼이 곧 탈퇴 접수라 동작 이름으로 |  |
-| F9-20 | 안내 제목 · `9#wd-reauth` | (새 문구) | 비밀번호를 확인한 지 5분이 지났어요 | K18: 01-tech-stack.md:449 탈퇴는 비밀번호 로그인 뒤 5분, K07 재인증과 같은 꼴 | [K18](#k18) |
-| F9-21 | 안내 설명 · `9#wd-reauth` | (새 문구) | 탈퇴하려면 비밀번호를 다시 입력해 주세요. | K18: 07-api-specification.md:153 REAUTH_REQUIRED → A3 | [K18](#k18) |
-| F9-22 | 로딩 표시 · `9#wd-processing` | (새 문구) | 탈퇴를 처리하는 중 | K25: 07-api-specification.md:153 E5 PENDING | [K25](#k25) |
-| F9-23 | 안내 제목 · `9#wd-unknown` `9#wd-unknown-repeat` | (새 문구) | 탈퇴가 처리됐는지 아직 알 수 없어요 | K25: 07-api-specification.md:161 Q 부재나 SESSION_INVALID만으로 성공을 표시하지 않는다 | [K25](#k25) |
+| F9-18 | 본문 · `9#wd-pw` `9#wd-pw-wrong` `9#wd-reauth` `9#wd-pw-locked` | (새 문구) | 탈퇴하려면 지금 비밀번호를 입력해 주세요. | 02 SET-17 비밀번호를 한 번 더 확인, F7-16과 같은 꼴 |  |
+| F9-19 | 보조 버튼 · `9#wd-pw` `9#wd-pw-wrong` `9#wd-reauth` `9#wd-pw-locked` | (새 문구) | 탈퇴하기 | 07-api-specification.md:203 비밀번호 확인 뒤 34. 비밀번호 확인 버튼이 곧 탈퇴 요청이라 동작 이름으로 |  |
+| F9-20 | 안내 제목 · `9#wd-reauth` | (새 문구) | 비밀번호를 확인한 지 5분이 지났어요 | K18: 01-tech-stack.md:449 탈퇴는 비밀번호 확인 뒤 5분, K07 재인증과 같은 꼴 | [K18](#k18) |
+| F9-21 | 안내 설명 · `9#wd-reauth` | (새 문구) | 탈퇴하려면 비밀번호를 다시 입력해 주세요. | K18: 07-api-specification.md:165 REAUTH_REQUIRED → 비밀번호 다시 확인 | [K18](#k18) |
+| F9-22 | 로딩 표시 · `9#wd-processing` | (새 문구) | 탈퇴를 처리하는 중 | K25: 07-api-specification.md:203 34 한 번을 처리하는 동안 | [K25](#k25) |
+| F9-23 | 안내 제목 · `9#wd-unknown` `9#wd-unknown-repeat` | (새 문구) | 탈퇴가 처리됐는지 아직 알 수 없어요 | K25: 07-api-specification.md:203 SESSION_INVALID만으로 성공을 표시하지 않고 그 번호가 미가입인지까지 확인한다(제안안) | [K25](#k25) |
 | F9-24 | 안내 설명 · `9#wd-unknown` | (새 문구) | 다시 탈퇴하지 말고 잠시 뒤에 다시 확인해 주세요. | K25: K06과 같은 꼴(하지 말 일 먼저) | [K25](#k25) |
-| F9-25 | 안내 설명 · `9#wd-unknown-repeat` | (새 문구) | 다시 탈퇴하지 말고 잠시 뒤에 다시 확인해 주세요. 계속되면 운영팀에 문의해 주세요. | K25: 07-api-specification.md:161 불명확하면 운영 확인 | [K25](#k25) |
-| F9-26 | 완료 안내 제목 · `9#wd-done` | (새 문구) | 탈퇴가 완료됐어요 | K25: 07-api-specification.md:163 E5 DONE은 서비스 탈퇴 완료, 결정 D12 | [K25](#k25) |
-| F9-27 | 완료 안내 설명 · `9#wd-done` | (새 문구) | 모든 폰에서 로그인이 끝났어요. | K25: 07-api-specification.md:161 성공 시 모든 폰 접근 차단 | [K25](#k25) |
+| F9-25 | 안내 설명 · `9#wd-unknown-repeat` | (새 문구) | 다시 탈퇴하지 말고 잠시 뒤에 다시 확인해 주세요. 계속되면 운영팀에 문의해 주세요. | K25: 07-api-specification.md:203 불명확하면 운영 확인 | [K25](#k25) |
+| F9-26 | 완료 안내 제목 · `9#wd-done` | (새 문구) | 탈퇴가 완료됐어요 | K25: 07-api-specification.md:203 34 한 번으로 정리와 계정·세션 삭제까지 끝남, 결정 D12 | [K25](#k25) |
+| F9-27 | 완료 안내 설명 · `9#wd-done` | (새 문구) | 모든 폰에서 로그인이 끝났어요. | K25: 07-api-specification.md:203 성공 시 모든 폰 접근 차단 | [K25](#k25) |
 
 ### 2.12 흐름 10 · 수강권 상세·홀딩
 
@@ -423,7 +419,7 @@
 | F10-06 | 라벨 · `10#hold-busy` `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` `10#hold-conflict` `10#hold-conflict-today` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-done` `10#hold-form` `10#hold-limit` `10#hold-ready` `10#hold-ready18` `10#hold-start-picked` `10#hold-start18` `10#hold-started-today` `10#hold-today-blocked` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` | (새 문구) | 남은 홀딩 횟수 | 02 PASS-04 남은 홀딩 횟수 |  |
 | F10-07 | 보조 버튼·화면 제목 · `10#hold-busy` `10#hold-cal-end` `10#hold-cal-end18` `10#hold-cal-start` `10#hold-conflict` `10#hold-conflict-today` `10#hold-dialog` `10#hold-dialog-today` `10#hold-dialog18` `10#hold-done` `10#hold-form` `10#hold-limit` `10#hold-ready` `10#hold-ready18` `10#hold-revoked` `10#hold-start-picked` `10#hold-start18` `10#hold-started-today` `10#hold-today-blocked` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` `12#cancel-b3-busy` `12#cancel-b3-dialog` `12#sheet-b0-hold` `12#sheet-b1-hold` `12#sheet-b2-hold` `12#sheet-b3` | (새 문구) | 홀딩 신청 | screen-flows.md:245 날짜 시트 → 홀딩 신청 19, 02 PASS-08 홀딩 신청 내역 |  |
 | F10-08 | 본문 소제목 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 홀딩 내역 | 02 PASS-08 홀딩 신청 내역 |  |
-| F10-09 | 본문(보조) · `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 홀딩 내역이 없어요. | 07-api-specification.md:200 holds 빈 배열, 규칙 1.2 설명·본문은 문장마다 마침표(F7-05·F7-20과 같은 요소) |  |
+| F10-09 | 본문(보조) · `10#pass-detail` `10#pass-detail-loading` `10#pass-history-error` | (새 문구) | 홀딩 내역이 없어요. | 07-api-specification.md:200 holds 빈 배열, 규칙 1.2 설명·본문은 문장마다 마침표(F7-05와 같은 요소) |  |
 | F10-10 | 소제목 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` `10#pass-detail-unlimited` `10#pass-history-error` | (새 문구) | 사용 내역 | 02 PASS-09 수강권의 사용 내역 |  |
 | F10-11 | 사용 내역 종류 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` | (새 문구) | 차감 | screen-flows.md:276 18 최신순 차감·복구·센터 조정(Entry debit) |  |
 | F10-12 | 사용 내역 종류 · `10#hold-done` `10#pass-detail` `10#pass-detail-loading` | (새 문구) | 복구 | screen-flows.md:276(Entry refund) |  |
@@ -561,12 +557,12 @@
 | <a id="k05"></a>K05 | 이번 세션 종료 확인 중: 종료 확인이 끝날 때까지 이동을 막는 표시 | 대안 ③(상황별)을 확정안으로 올림 | 상황별(대안 ③): 로그인에서 온 `1#incomplete`·`1#ending-resume`은 진행 “이 폰의 로그인을 정리하는 중” · 사유 “로그인 정리가 끝나면 이동할 수 있어요”(C-04·C-05), 가입·찾기 중인 `2#already-member`·`2#restart`·`2#admin-denied`·`3#verify-incomplete`·`3#lost`는 진행 “진행 중인 인증을 정리하는 중” · 사유 “인증 정리가 끝나면 이동할 수 있어요”(C-18·C-19). K09 본문도 “진행 중인 인증을 정리한 뒤”(F3-08) | 처음 확정안(일곱 상태에 한 말): 진행 “이 폰의 로그인을 정리하는 중” · 사유 “로그인 정리가 끝나면 이동할 수 있어요” ① “이번 로그인을 끝내는 중” / “로그인이 끝나면 이동할 수 있어요” ② 기존 “이번 세션 종료 확인 중” / “세션 종료를 확인한 뒤 이동할 수 있어요” ③ 상황별(확정안 칸으로 올림) | “세션”은 기술 용어다(1.6). 이번 폰의 세션만 끝내고 다른 폰은 그대로이므로(screen-flows.md 230줄) “이 폰의”를 밝혔다. ①의 “끝내는”은 로그아웃·탈퇴로 읽힐 수 있다. 다만 가입·찾기 중(③의 다섯 상태)에는 회원이 문자 인증만 했을 뿐 로그인했다고 느끼지 않아 “로그인”이 낯설 수 있다. 처음 확정안은 이 상태들도 문자 인증으로 열린 이번 로그인을 끝내는 같은 절차라 한 말로 맞췄으나, 2026-12-17 사용자가 낯섦을 줄이는 ③을 골랐다(로그인에서 온 두 상태는 처음 확정안과 같은 글). 새 글은 진행 표시 16자(1.3 상한 20자)·사유 20자(28자)이고 진행 표시 꼴(1.2)과 사유는 조건으로 쓰기(1.5)를 지킨다 | `1#incomplete` `1#ending-resume` `2#already-member` `2#restart` `2#admin-denied` `3#verify-incomplete` `3#lost` |
 | <a id="k06"></a>K06 | 결과 불명(X8 UNKNOWN): 신청 결과를 모를 때 중복 신청을 막는 안내 | 확정안 그대로 | ⚠ “신청 결과 확인 중”(원문) / “신청이 처리됐는지 아직 알 수 없어요. 다시 신청하지 말고 결과 확인을 눌러 주세요.” | ① 기존 “결과를 아직 알 수 없어요. 새로 신청하지 말고 결과를 확인해 주세요.” ② “신청이 접수됐는지 확인하고 있어요. 신청이 두 번 되지 않도록 결과 확인을 눌러 주세요.” | UNKNOWN은 실행되지 않았다는 증거가 아니므로(screen-flows.md 179줄) 성공·실패로 단정하지 않고, 할 일을 버튼 이름 “결과 확인”으로 정확히 부른다. 하지 말 일(다시 신청)을 먼저 쓴다 | `4#unknown` |
 | <a id="k07"></a>K07 | 인증번호 만료·재요청: 만료와 10분 경과 재인증에서 새 번호를 받게 하는 안내 | 확정안 그대로 | 만료: 입력 오류 “인증 시간이 지났어요”(원문 02-requirements.md 164줄) · 확인 버튼 사유 “새 인증번호를 받아 주세요” · 재인증 ⚠ “인증한 지 10분이 지났어요” / “가입을 마치려면 새 인증번호를 받아 주세요.” | ① 기존 사유 “인증번호를 다시 받아 주세요” · 재인증 ⚠ “문자 인증을 다시 해 주세요” / “인증한 지 10분이 지나 가입을 마칠 수 없어요.” ② 1차 확정안 재인증 ⚠ “문자 인증을 다시 해 주세요”(할 일 제목) / “인증한 지 10분이 지나 가입을 마칠 수 없어요. 새 인증번호를 받아 주세요.” ③ 옛 원문 꼴: 만료 입력 오류 “인증 시간이 지났어요. 다시 받아 주세요”(결정 A 전 02-requirements.md 164줄 그대로) · 사유 “인증번호를 다시 받아 주세요” ④ 재인증 ⚠ “인증 시간이 지났어요” / “다시 받기를 눌러 새 인증번호를 받아 주세요.” | 옛 원문 02-requirements.md 164줄의 만료 안내는 “인증 시간이 지났어요. 다시 받아 주세요”였다. 확정안은 앞 문장(02-requirements.md 164줄 “인증 시간이 지났어요”)만 입력 오류로 두고, 할 일은 확인 버튼 사유 “새 인증번호를 받아 주세요”로 따로 적었다. 옛 원문과 다른 점은 “다시 받아” → “새 인증번호를 받아” 하나이며, “다시 받아”는 같은 번호를 다시 받는다고 읽힐 수 있어 새 번호임을 밝혔다(1.7절). 옛 원문 그대로인 안은 ③이다. 2026-12-17 사용자 결정 A로 02-requirements.md 164줄을 이 확정안에 맞췄다. 재인증 제목은 무슨 일(10분 경과)을 쓰고 할 일은 설명에 둔다(1.5). 만료는 오류 안내 후 다시 받기(screen-flows.md 95줄), 10분은 otp 10분 결정(auth-constraint-design.md 결정 4). 버튼 “다시 받기”는 원문 | `2#otp-expired` `2#reauth` `3#otp-expired` |
-| <a id="k08"></a>K08 | 번호 변경 실패 재시도: A2 phone_change가 HTTP 500 `unexpected_failure`(번호 동기화 잠금 대기 2초 초과, 2026-12-17 결정)로 끝났을 때 | 확정안 그대로 | ⚠ “번호를 바꾸지 못했어요” / “지금 번호는 그대로예요. 잠시 뒤에 다시 시도해 주세요.” · 버튼 “다시 시도”(원문) | ① “잠시 뒤에 다시 시도해 주세요”(할 일 제목) / “번호 변경을 마치지 못했어요. 지금 번호로 계속 로그인할 수 있어요.” ② “번호 변경이 잠시 밀렸어요” / “잠시 뒤에 다시 시도해 주세요.” | 이 실패는 롤백이라 번호가 바뀌지 않았다([07](../backend/07-api-specification.md) 136줄, [05](../backend/05-database-functions.md) 111줄). 회원이 새 번호로 로그인하려다 막히지 않게 “지금 번호는 그대로”를 밝힌다. 잠금·오류 코드는 쓰지 않는다(1.6). 재시도 때 인증번호를 새로 받아야 하는지는 10단계 실측으로 정한다. “잠시 뒤에 다시 시도해 주세요”는 원문 02-requirements.md 286줄 SET-02 안내와 같은 글이다(1.4) | `7#phone-fail`(2026-12-17 흐름 7에 그림. 첫 공동 결과물 때는 시안 없음) |
+| <a id="k08"></a>K08 | 번호 변경 실패 재시도: A6이 `TEMPORARILY_UNAVAILABLE`(잠금 대기 초과)로 끝났을 때 | 확정안 그대로 | ⚠ “번호를 바꾸지 못했어요” / “지금 번호는 그대로예요. 잠시 뒤에 다시 시도해 주세요.” · 버튼 “다시 시도”(원문) | ① “잠시 뒤에 다시 시도해 주세요”(할 일 제목) / “번호 변경을 마치지 못했어요. 지금 번호로 계속 로그인할 수 있어요.” ② “번호 변경이 잠시 밀렸어요” / “잠시 뒤에 다시 시도해 주세요.” | 이 실패는 롤백이라 번호가 바뀌지 않았다([07](../backend/07-api-specification.md) 189줄). 회원이 새 번호로 로그인하려다 막히지 않게 “지금 번호는 그대로”를 밝힌다. 잠금·오류 코드는 쓰지 않는다(1.6). 인증번호도 쓰이지 않아 유효 시간 안이면 같은 번호로 다시 시도하고, 지났으면 새로 받는다. “잠시 뒤에 다시 시도해 주세요”는 원문 02-requirements.md 286줄 SET-02 안내와 같은 글이다(1.4) | `7#phone-fail`(2026-12-17 흐름 7에 그림. 첫 공동 결과물 때는 시안 없음) |
 | <a id="k09"></a>K09 | 비밀번호 변경 결과 불명(찾기 A4 유실): 새 비밀번호 적용 여부를 모를 때 | 확정안 그대로(본문은 K05 ③에 맞춤) | 제목 “비밀번호 변경을 확인하지 못했어요” · 본문 “안전을 위해 진행 중인 인증을 정리한 뒤 비밀번호 찾기를 처음부터 다시 해요.” · 버튼 “처음부터 다시 찾기” | 처음 확정안 본문 “안전을 위해 이 폰의 로그인을 정리한 뒤 비밀번호 찾기를 처음부터 다시 해요.”(K05 ③ 확정으로 바꿈, 제목·버튼은 같음) ① 기존 제목 “비밀번호 변경 결과를 확인하지 못했어요”(21자, 200%에서 세 줄) / “안전을 위해 이 로그인을 끝내고 비밀번호 찾기를 처음부터 다시 해요.” ② 1차 확정안 제목 “비밀번호 찾기를 다시 해 주세요”(할 일 제목) / “비밀번호가 바뀌었는지 확인하지 못했어요. 안전을 위해 이 폰의 로그인을 정리한 뒤 처음부터 다시 찾아요.” ③ 제목 “처음부터 다시 찾아 주세요”(할 일 제목) / ②와 같은 본문 | 제목은 무슨 일(변경 여부를 확인하지 못함)을 쓰고 성공·실패로 단정하지 않는다(1.5). 기존 제목 21자를 18자로 줄였다(1.3). 할 일(처음부터 다시 찾기)은 본문과 버튼이 맡는다. 결과를 모르면 회원이 어느 비밀번호를 써야 할지 헷갈리므로 할 일을 제목에 올린 ②·③도 남겼다. A4 반복·09를 막고 종료 뒤 01부터 다시 찾는 절차(screen-flows.md 106줄)와 같다. K05 ③ 확정(2026-12-17)에 따라 본문의 “이 폰의 로그인을 정리한 뒤”를 “진행 중인 인증을 정리한 뒤”로 바꿨다(43자, 1.3 설명 60자·두 문장 안) | `3#lost` `3#lost-ready` |
 | <a id="k10"></a>K10 | 약관 변경 재동의(TERMS_CHANGED): 동의가 풀린 이유와 할 일 | 확정안 그대로 | ⚠ “약관이 바뀌었어요” / “바뀐 약관을 확인하고 다시 동의해 주세요.” | ① “약관 동의가 풀렸어요” / “약관이 바뀌었어요. 원문 보기로 바뀐 내용을 확인한 뒤 다시 동의해 주세요.” ② “동의한 약관이 최신이 아니에요” / “최신 약관에 다시 동의해 주세요.” | 체크가 풀린 이유를 먼저 알리고, 원문 보기로 확인한 뒤 다시 체크하게 한다(screen-flows.md 106·154줄). ①은 화면에 보이는 결과(체크 해제)를 제목으로 먼저 알리고 할 일을 화면 글 “원문 보기”로 부르지만, 풀린 이유가 설명으로 밀린다. ②의 “최신이 아니에요”는 회원이 오래된 것을 고른 것처럼 읽힌다. 재조회 횟수·간격 제한 값과 반복 실패 문구는 결정 #5대로 미정 | `2#terms-mismatch` `2#terms-changed` `4#terms-changed` |
 | <a id="k11"></a>K11 | 신청 취소 확인창(07): 되돌릴 수 없는 취소 전 영향 | 확정안 그대로 | 제목 “{센터 이름} 신청을 취소할까요?” · 본문 “취소하면 센터에 보낸 신청이 사라져요.” · 버튼 “돌아가기”·“신청 취소”(원문) | ① 본문 “취소하면 센터에 보낸 신청이 사라지고, 다시 신청하려면 처음부터 해야 해요.” ② 기존 본문 “취소하면 관리자의 신청 목록에서 사라져요.” | 회원이 아는 말(센터)로 결과를 쓴다(1.1). 02 CTR-08 “관리자의 신청 목록에서 사라진다”와 뜻이 같다. ①은 정보 제공 동의부터 다시 해야 함까지 알리지만 두 줄을 넘는다 | `4#cancel-dialog` |
 | <a id="k12"></a>K12 | 알림 권한 첫 안내(신청 직후): OS 권한 요청 전 이유 | 확정안 그대로 | 제목 “승인되면 알려 드릴까요?”(원문) · 본문 “센터가 신청을 승인하거나 거절하면 바로 알려 드려요. 예약 결과와 변경 사항도 알려 드려요.” · 보조 “허용하지 않아도 앱을 그대로 쓸 수 있고, 나중에 폰 설정에서 바꿀 수 있어요.” · 버튼 “계속” | ① 버튼 “알림 받기”와 보조 버튼 “나중에” ② 본문을 줄여 “신청 결과와 예약 소식을 바로 알려 드려요.” | 거부해도 쓸 수 있음을 먼저 밝혀 강요로 읽히지 않게 한다(screen-flows.md 196줄). 버튼 “계속”은 다음에 OS 창이 뜨는 흐름과 맞고, ①의 “알림 받기”는 앱 버튼만으로 알림이 켜지는 것처럼 읽히며 “나중에”는 OS 요청을 건너뛰는 별도 동작을 새로 만든다 | `6#perm-intro` `6#perm-os` |
-| <a id="k13"></a>K13 | 등록(가입) 거절 알림: 센터가 등록 신청을 거절했을 때 알림 내역·푸시의 제목과 본문 | 확정안 그대로 | 제목 “등록 거절” · 본문 “{센터 이름} 등록이 거절됐어요.” | ① 본문 “{센터 이름} 등록 신청이 거절됐어요. 다시 신청할 수 있어요.” ② 제목 “등록 결과” / 본문 “{센터 이름}에서 등록 신청을 거절했어요.” | 승인 알림(대조표 115줄 “등록 승인” / “가상센터 등록이 승인됐어요.”)과 같은 꼴이라 내역에서 나란히 읽힌다. 거절 사유는 자료에 없어 쓰지 않고, 다시 신청은 거절 카드 버튼 “다시 신청”이 맡는다. 거절 알림은 누르면 읽기만 하고 이동하지 않는다(02 3.4) | `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` |
+| <a id="k13"></a>K13 | 등록(가입) 거절 알림: 센터가 등록 신청을 거절했을 때 알림 내역·푸시의 제목과 본문 | 확정안 그대로 | 제목 “등록 거절” · 본문 “{센터 이름} 등록이 거절됐어요.” | ① 본문 “{센터 이름} 등록 신청이 거절됐어요. 다시 신청할 수 있어요.” ② 제목 “등록 결과” / 본문 “{센터 이름}에서 등록 신청을 거절했어요.” | 승인 알림(대조표 120줄 “등록 승인” / “가상센터 등록이 승인됐어요.”)과 같은 꼴이라 내역에서 나란히 읽힌다. 거절 사유는 자료에 없어 쓰지 않고, 다시 신청은 거절 카드 버튼 “다시 신청”이 맡는다. 거절 알림은 누르면 읽기만 하고 이동하지 않는다(02 3.4) | `6#inbox-rejected` `6#inbox-rejected-read-busy` `6#inbox-rejected-read` `6#inbox-rejected-all-read` |
 | <a id="k14"></a>K14 | 로그아웃 확인창: 원문 제목 “로그아웃 하시겠습니까”(합쇼체)를 쓸지 | 확정안 그대로(2026-12-17) | 제목 “로그아웃할까요?” · 본문 “이 폰에서만 로그아웃돼요. 다른 폰은 그대로예요.” · 버튼 “돌아가기”·“로그아웃”(주 버튼) | ② 원문 그대로 “로그아웃 하시겠습니까”, 본문·버튼은 확정안과 같음 ③ 제목 “이 폰에서 로그아웃할까요?”, 본문 없음 | 해요체 규칙(1.1)과 확인창 꼴(“~할까요?”)을 지키고, 한 폰만 끝난다는 사실(02-requirements.md 848줄)로 다른 폰도 끊기는지 걱정을 막는다. 결정 A로 이 문서가 기준이라 원문 합쇼체(1.7절)를 따를 필요가 없다. 다시 로그인하면 되는 동작이라 위험 버튼이 아니다 | `9#logout-dialog` |
 | <a id="k15"></a>K15 | 연결 끊기 확인창: 11의 예상 결과를 회원이 아는 말로 | 확정안 그대로(2026-12-17) | 제목 “{센터 이름} 연결을 끊을까요?” · 목록 “취소 마감 전인 예약 {n}건과 대기 {n}건이 취소되고 횟수 {n}회가 복구돼요”(+ 그 일정) / “취소 마감이 지난 예약 {n}건은 그대로 남아요. 수업에 오지 않으면 결석으로 기록돼요”(+ 그 일정) / “취소 가능 횟수는 줄지 않아요” / “예정되거나 진행 중인 홀딩과 수강권 기간은 그대로 흘러요. 환불은 센터에 문의해 주세요” · 영향이 없으면 “취소되거나 남는 예약·대기가 없어요.” · 버튼 “돌아가기”·“연결 끊기”(위험) | ② 묶음 제목 꼴 “취소돼요 · 예약 2건, 대기 1건(횟수 2회 복구)” / “그대로 남아요 · 예약 1건(오지 않으면 결석)” / ⓘ 기간·홀딩·환불 한 줄 ③ 건수만 한 문장(일정 목록 없음) | 원문 예시(02-requirements.md 688줄)와 가장 가깝고 screen-flows.md 224줄·07-api-specification.md 182줄이 요구하는 일정·건수·복구 횟수·결석·기간과 홀딩 지속을 모두 담는다. ③은 일정 목록이 없어 224줄을 채우지 못한다 | `8#dc-dialog` `8#dc-none-dialog` `8#dc-busy` `8#dc-last-dialog` |
 | <a id="k16"></a>K16 | 탈퇴 상세 안내: 02-requirements.md 740줄이 반드시 알리라고 한 두 가지를 포함한 글과 버튼 | 확정안 그대로(2026-12-17) | 제목 “서비스 탈퇴” · 항목 “모든 폰에서 로그인이 끝나요.” / “알림 내역과 앱 설정, 승인 대기 중인 센터 신청이 지워져요.” / “취소 마감 전인 예약과 대기는 취소되고 횟수가 복구돼요.” / “취소 마감이 지난 예약은 남아요. 수업에 오지 않으면 결석으로 기록돼요.” / “남은 수강권은 센터에 보관되지만 탈퇴한 동안에는 쓸 수 없어요. 기간과 홀딩은 그대로 흘러요.” / “환불은 센터에 문의해 주세요.” / “센터에는 회원 기록과 이용 기록이 남아요.” / “다시 가입해도 예전 기록은 센터가 확인한 뒤에 이어져요.” · 버튼 “계속 이용하기”(주)·“탈퇴”(보조) | ② 세 줄 요약 + “자세히 보기”로 나머지 펼침 ③ 확정안 + 맨 아래 확인 체크 “위 내용을 확인했어요”(체크해야 탈퇴 활성) | 02 4.11 표를 빠짐없이 옮기고 보관 기간을 약속하지 않는다(screen-flows.md 233줄). ②는 접힌 내용을 놓칠 수 있고 ③은 문서에 없는 단계를 더한다. 다음에 비밀번호 확인이 있어 실수로 바로 끝나지 않는다. 위험 버튼은 확인창에만 쓴다(design-system.md 7절) | `9#wd-detail` |
@@ -578,11 +574,11 @@
 | <a id="k22"></a>K22 | 홀딩 충돌(HOLD_CONFLICT) 안내: 서버가 막은 이유별 | 확정안 그대로(2026-12-17) | 신청 기간 예약·대기: ⚠ “이 기간에 예약한 수업이 있어요” / “아래 수업을 먼저 취소한 뒤 다시 신청해 주세요.” + 겹치는 일정 목록 · 오늘 이미 시작한 수업: ⚠ “오늘부터는 홀딩할 수 없어요” / “오늘 시작한 수업이 있어요. 내일부터 신청해 주세요.” · 오늘 끝낸 홀딩: ⚠ “오늘은 새 홀딩을 신청할 수 없어요” / “오늘 끝낸 홀딩이 있어요. 내일 다시 신청해 주세요.” · 20·21 단축 충돌: ⚠ “줄어드는 기간에 예약한 수업이 있어요” / “아래 수업을 먼저 취소해 주세요.” · 단축 기간을 모를 때(숨은 권): “줄어드는 기간의 예약이나 대기를 먼저 취소해 주세요.”(07-api-specification.md 244줄 글) | ② 모든 경우 한 글 ⚠ “홀딩을 신청할 수 없어요” / “이 기간의 예약이나 대기를 먼저 취소해 주세요.” | 회원이 할 일이 경우마다 달라(취소 또는 내일) 이유를 나눈다. ②는 오늘 끝낸 홀딩처럼 취소할 것이 없는 경우에도 취소하라고 읽힌다. 근거 07-api-specification.md 240·242·244줄, 02-requirements.md 622·628줄 | `10#hold-conflict` `10#hold-conflict-today` `10#hold-end-conflict` `10#hold-today-blocked` |
 | <a id="k23"></a>K23 | 공지 접근 불가(27): 존재 여부를 밝히지 않는 글 | 확정안 그대로(2026-12-17) | ⚠ “이 공지를 볼 수 없어요” / “공지 목록을 새로 불러왔어요.” | ② “이 공지를 더 볼 수 없어요” / 같은 설명(F4-19와 같은 꼴) | 알림에서 처음 여는 경우에도 맞는다. ②의 “더”는 전에 본 적이 있다는 뜻이 들어간다. 근거 screen-flows.md 325줄 | `11#notice-denied` |
 | <a id="k24"></a>K24 | 폰 알림 꺼짐 안내(결정 D07 ①) | 확정안 그대로(2026-12-17) | 거부: ⓘ “이 폰에서는 알림이 꺼져 있어요” / “폰 설정에서 알림을 허용하면 받을 수 있어요.” · 버튼 “폰 설정 열기” · 아직 묻지 않음: ⓘ “이 폰에서 알림을 아직 허용하지 않았어요” / “허용하면 등록 결과와 예약 소식을 바로 알려 드려요.” · 버튼 “알림 허용” | ② 두 경우 한 글 ⓘ “폰 설정에서 알림이 꺼져 있어요”(02-requirements.md 289줄의 꼴) · 버튼 “폰 설정 열기” | 할 일이 다른 두 상태(설정 앱으로 가기, 지금 허용)를 나눈다. 계정 스위치(모든 폰 공통)와 섞이지 않게 “이 폰에서는”을 밝힌다 | `7#noti-os-denied` `7#noti-os-undetermined` |
-| <a id="k25"></a>K25 | 탈퇴 처리 중·결과 불명·완료 | 확정안 그대로(2026-12-17) | 처리 중: 진행 “탈퇴를 처리하는 중” · 결과 불명: ⚠ “탈퇴가 처리됐는지 아직 알 수 없어요” / “다시 탈퇴하지 말고 잠시 뒤에 다시 확인해 주세요.” · 버튼 “다시 확인”, 다시 확인도 실패하면 설명 끝에 “계속되면 운영팀에 문의해 주세요.” · 완료(결정 D12 ①): 제목 “탈퇴가 완료됐어요” / “모든 폰에서 로그인이 끝났어요.” · 버튼 “확인” → 로그인 화면 | ② 결과 불명 “탈퇴 결과를 확인하지 못했어요” / “잠시 뒤에 다시 시도해 주세요. 계속되면 운영팀에 문의해 주세요.”(02-requirements.md 829줄 꼴) | K06(신청 결과 불명)과 같은 꼴로 성공·실패를 단정하지 않고 중복 접수를 막는다(07-api-specification.md 161줄 Q 부재나 세션 무효로 성공을 추정하지 않음). ②의 “다시 시도”는 탈퇴를 다시 누르라는 뜻으로 읽힐 수 있다 | `9#wd-processing` `9#wd-unknown` `9#wd-unknown-repeat` `9#wd-done` |
+| <a id="k25"></a>K25 | 탈퇴 처리 중·결과 불명·완료 | 확정안 그대로(2026-12-17) | 처리 중: 진행 “탈퇴를 처리하는 중” · 결과 불명: ⚠ “탈퇴가 처리됐는지 아직 알 수 없어요” / “다시 탈퇴하지 말고 잠시 뒤에 다시 확인해 주세요.” · 버튼 “다시 확인”, 다시 확인도 실패하면 설명 끝에 “계속되면 운영팀에 문의해 주세요.” · 완료(결정 D12 ①): 제목 “탈퇴가 완료됐어요” / “모든 폰에서 로그인이 끝났어요.” · 버튼 “확인” → 로그인 화면 | ② 결과 불명 “탈퇴 결과를 확인하지 못했어요” / “잠시 뒤에 다시 시도해 주세요. 계속되면 운영팀에 문의해 주세요.”(02-requirements.md 829줄 꼴) | K06(신청 결과 불명)과 같은 꼴로 성공·실패를 단정하지 않고 다시 탈퇴를 누르지 않게 한다(07-api-specification.md 203줄. 응답이 끊기면 앱이 같은 요청을 다시 보내고, 세션 무효이면서 그 번호가 미가입일 때만 완료로 본다. 이 판정은 07의 제안안이다). ②의 “다시 시도”는 탈퇴를 다시 누르라는 뜻으로 읽힐 수 있다 | `9#wd-processing` `9#wd-unknown` `9#wd-unknown-repeat` `9#wd-done` |
 
 ## 4. 거절 알림 가상 정보(흐름 시안용)
 
-[검토 기록 5절](flows/README.md#5-결정-결과) #3에서 범위 밖으로 둔 흐름 4 `none-rejected`의 종 이동을 살리려고 만든 시험 자료다. [startup-api-matrix.md](startup-api-matrix.md) 113줄(09 → requests rejected, global_unread true)의 짝이며, 같은 문서 115줄 승인 알림과 같은 꼴로 썼다. 대조표는 이 작업에서 고치지 않았다. 알림 제목·본문은 서버가 알림을 만들 때 저장하는 글이다(05 `core.notify`의 title·body).
+[검토 기록 5절](flows/README.md#5-결정-결과) #3에서 범위 밖으로 둔 흐름 4 `none-rejected`의 종 이동을 살리려고 만든 시험 자료다. [startup-api-matrix.md](startup-api-matrix.md) 118줄(09 → requests rejected, global_unread true)의 짝이며, 같은 문서 120줄 승인 알림과 같은 꼴로 썼다. 대조표는 이 작업에서 고치지 않았다. 알림 제목·본문은 서버가 알림을 만들 때 저장하는 글이다(05 `core.notify`의 title·body).
 
 ```json
 [
@@ -624,7 +620,7 @@
 
 ## 7. 흐름 7~12 가상 정보(흐름 시안용)
 
-범위 밖이던 P0 11행의 흐름 시안(흐름 7~12, [검토 기록 8절](flows/README.md#8-범위-밖이던-p0-11행흐름-712))이 쓰는 시험 자료다. 07 응답 꼴을 따르되 대조표(startup-api-matrix.md)에 없는 새 값이라 이 문서에 둔다. 서버 시각은 2027-01-10(일) 17:00(한국), 09의 today는 "2027-01-10"(startup-api-matrix.md 90줄과 같은 날)이다. 이름·날짜·횟수는 화면 문구가 아니라 시안의 가상 값이며, 아래 표의 표시 꼴은 1.4절 규칙으로 바꾼 모습이다. 알림 제목·본문(새 공지·새 수강권)은 서버가 알림을 만들 때 저장하는 글이라 8단계 서버 알림 글과 맞춘다(4절 거절 알림과 같음).
+범위 밖이던 P0 11행의 흐름 시안(흐름 7~12, [검토 기록 8절](flows/README.md#8-범위-밖이던-p0-11행흐름-712))이 쓰는 시험 자료다. 07 응답 꼴을 따르되 대조표(startup-api-matrix.md)에 없는 새 값이라 이 문서에 둔다. 서버 시각은 2027-01-10(일) 17:00(한국), 09의 today는 "2027-01-10"(startup-api-matrix.md 95줄과 같은 날)이다. 이름·날짜·횟수는 화면 문구가 아니라 시안의 가상 값이며, 아래 표의 표시 꼴은 1.4절 규칙으로 바꾼 모습이다. 알림 제목·본문(새 공지·새 수강권)은 서버가 알림을 만들 때 저장하는 글이라 8단계 서버 알림 글과 맞춘다(4절 거절 알림과 같음).
 
 | 호출 | 가상 응답(앱 표기 요약) | 쓰는 흐름 |
 |---|---|---|
