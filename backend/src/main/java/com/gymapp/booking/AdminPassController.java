@@ -24,7 +24,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * 관리자 수강권 변경과 대리 처리(07 7장 46 revoke_pass·47 change_pass_end·48 adjust_uses·49 admin_cancel_hold·50 admin_book·
- * 51 admin_cancel_booking·52 admin_cancel_wait, 1장 경로 대응표). 관리자 웹 접근 토큰이 필요하고 해당 C 의 직원 권한(04) 또는
+ * 51 admin_cancel_booking·52 admin_cancel_wait·53 set_attendance, 1장 경로 대응표). 관리자 웹 접근 토큰이 필요하고 해당 C 의 직원 권한(04) 또는
  * 앱 관리자 자격(37)은 DB 함수가 매 호출 다시 확인한다(V22). 응답 유실 때는 같은 R·새 R 모두 재전송하지 않고 X8 로 확인한다(07 2장 3).
  */
 @RestController
@@ -57,6 +57,14 @@ public class AdminPassController {
 	/** 51은 코치에게 X5 대조값과 경고 확인값이, 앱 관리자에게 note 까지 세 값이 필수다. 두 값을 생략한 기존 최고 관리자 요청도 지원한다. */
 	public record AdminCancelBody(JsonNode note, JsonNode cancelReview, JsonNode warningConfirmed,
 			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {
+	}
+
+	/**
+	 * 53은 직원에게 attendance만 받는다. 앱 관리자는 X6에서 읽은 expectedAttendance(미체크면 null)를 늘 보내고, 이미 있는 값을 바꿀 때만
+	 * reason을 보낸다. 키의 생략과 명시적 null을 DB가 구분하도록 원본을 넘긴다.
+	 */
+	public record AttendanceBody(@NotNull String attendance, JsonNode expectedAttendance, JsonNode reason,
+			@NotNull UUID requestId) {
 	}
 
 	/** 46 revoke_pass → P. */
@@ -107,6 +115,15 @@ public class AdminPassController {
 		return ApiResponse.success(BookingController.ref("bookingId",
 				this.bookings.adminCancelBooking(principal, centerId, bookingId, body.note(),
 						body.cancelReview(), body.warningConfirmed(), body.requestId())));
+	}
+
+	/** 53 set_attendance → B. 시작 정각부터 확정 예약만. 횟수와 예약 상태는 그대로다. */
+	@PutMapping("/bookings/{bookingId}/attendance")
+	ApiResponse<Map<String, Object>> setAttendance(@PathVariable UUID centerId, @PathVariable UUID bookingId,
+			@Valid @RequestBody AttendanceBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("bookingId",
+				this.bookings.setAttendance(principal, centerId, bookingId, body.attendance(), body.expectedAttendance(),
+						body.reason(), body.requestId())));
 	}
 
 	/** 52 admin_cancel_wait → B. */

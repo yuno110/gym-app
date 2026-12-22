@@ -171,7 +171,7 @@ export type Activity = {
     targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
 };
 
-export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait';
+export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
 
 export type ActivityDetailSuccess = {
     data: ActivityDetail;
@@ -391,6 +391,28 @@ export type ActivityDetail = Activity | {
     targetId?: string;
     targetLabel?: string;
     targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        attendance: 'present' | 'absent';
+    };
+    before: {
+        attendance: 'present' | 'absent';
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'set_attendance';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
 };
 
 /**
@@ -485,6 +507,23 @@ export type FailureTimeConflict = {
         retryable: false;
     };
     ok: false;
+};
+
+export type AttendanceBody = {
+    attendance: 'present' | 'absent';
+    requestId: string;
+} | {
+    attendance: 'present' | 'absent';
+    expectedAttendance: null;
+    requestId: string;
+} | {
+    attendance: 'present' | 'absent';
+    expectedAttendance: 'present' | 'absent';
+    /**
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
+     */
+    reason: string;
+    requestId: string;
 };
 
 export type AdminCancelBody = {
@@ -688,6 +727,32 @@ export type CoachPermissionsBody = {
     requestId: string;
 };
 
+export type TodaySummarySuccess = {
+    data: TodaySummary;
+    error: null;
+    ok: true;
+};
+
+export type TodaySummary = {
+    asOf: string;
+    attendance: {
+        absent: number;
+        present: number;
+        target: number;
+        unchecked: number;
+    };
+    bookings: {
+        confirmed: number;
+        waiting: number;
+    };
+    classes: {
+        cancelled: number;
+        hidden: number;
+        total: number;
+    };
+    today: string;
+};
+
 export type RequestKeyBody = {
     requestId: string;
 };
@@ -718,6 +783,16 @@ export type Applications = Array<{
     profileVersion: string;
     requestedAt: string;
 }>;
+
+export type PendingCountSuccess = {
+    data: PendingCount;
+    error: null;
+    ok: true;
+};
+
+export type PendingCount = {
+    count: number;
+};
 
 export type ApproveBody = {
     centerMemberId?: null;
@@ -1121,6 +1196,26 @@ export type AdminCommand = {
         passId: string;
     };
     operation: 'admin_book';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        attendance: 'present' | 'absent';
+        bookingId: string;
+    } | {
+        attendance: 'present' | 'absent';
+        bookingId: string;
+        expectedAttendance: null;
+    } | {
+        attendance: 'present' | 'absent';
+        bookingId: string;
+        expectedAttendance: 'present' | 'absent';
+        /**
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
+         */
+        reason: string;
+    };
+    operation: 'set_attendance';
     requestId: string;
 } | {
     centerId: string;
@@ -1789,7 +1884,7 @@ export type ListActivitiesData = {
     query: {
         fromDate: string;
         untilDate: string;
-        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait';
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
     };
     url: '/api/v1/admin/centers/{centerId}/activities';
 };
@@ -1918,6 +2013,54 @@ export type AdminBookResponses = {
 };
 
 export type AdminBookResponse = AdminBookResponses[keyof AdminBookResponses];
+
+export type SetAttendanceData = {
+    body: AttendanceBody;
+    path: {
+        centerId: string;
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/bookings/{bookingId}/attendance';
+};
+
+export type SetAttendanceErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type SetAttendanceError = SetAttendanceErrors[keyof SetAttendanceErrors];
+
+export type SetAttendanceResponses = {
+    /**
+     * 성공
+     */
+    200: BookingResultSuccess;
+};
+
+export type SetAttendanceResponse = SetAttendanceResponses[keyof SetAttendanceResponses];
 
 export type AdminCancelBookingData = {
     body: AdminCancelBody;
@@ -2521,6 +2664,49 @@ export type ResetCoachResponses = {
 
 export type ResetCoachResponse = ResetCoachResponses[keyof ResetCoachResponses];
 
+export type GetTodaySummaryData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/dashboard/today';
+};
+
+export type GetTodaySummaryErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetTodaySummaryError = GetTodaySummaryErrors[keyof GetTodaySummaryErrors];
+
+export type GetTodaySummaryResponses = {
+    /**
+     * 성공
+     */
+    200: TodaySummarySuccess;
+};
+
+export type GetTodaySummaryResponse = GetTodaySummaryResponses[keyof GetTodaySummaryResponses];
+
 export type AdminCancelHoldData = {
     body: RequestKeyBody;
     path: {
@@ -2611,6 +2797,49 @@ export type ListJoinRequestsResponses = {
 };
 
 export type ListJoinRequestsResponse = ListJoinRequestsResponses[keyof ListJoinRequestsResponses];
+
+export type CountJoinRequestsData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/join-requests/pending-count';
+};
+
+export type CountJoinRequestsErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type CountJoinRequestsError = CountJoinRequestsErrors[keyof CountJoinRequestsErrors];
+
+export type CountJoinRequestsResponses = {
+    /**
+     * 성공
+     */
+    200: PendingCountSuccess;
+};
+
+export type CountJoinRequestsResponse = CountJoinRequestsResponses[keyof CountJoinRequestsResponses];
 
 export type ApproveJoinData = {
     body: ApproveBody;

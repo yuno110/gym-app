@@ -101,7 +101,7 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 		return text("select status||':'||status_version from app.centers where id=?", c);
 	}
 
-	/** 직원 업무 13개의 HTTP 요청. input은 X8에 그대로 보내는 원 입력(경로 ID 포함)이다. */
+	/** 직원 업무의 HTTP 요청. input은 X8에 그대로 보내는 원 입력(경로 ID 포함)이다. */
 	Reply business(Admin actor, UUID c, String op, Map<String, Object> input, UUID r) throws Exception {
 		Map<String, Object> body = new LinkedHashMap<>(input);
 		body.put("requestId", r);
@@ -119,6 +119,7 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			case "admin_book" -> "/bookings";
 			case "admin_cancel_booking" -> "/bookings/" + body.remove("bookingId") + "/cancel";
 			case "admin_cancel_wait" -> "/waitlist/" + body.remove("bookingId") + "/cancel";
+			case "set_attendance" -> "/bookings/" + body.remove("bookingId") + "/attendance";
 			case "issue_coach" -> "/coaches";
 			case "replace_coach_permissions" -> "/coaches/" + body.remove("accountId") + "/permissions";
 			case "reset_coach" -> "/coaches/" + body.remove("accountId") + "/reset";
@@ -126,7 +127,7 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			case "reactivate_coach" -> "/coaches/" + body.remove("accountId") + "/reactivate";
 			default -> throw new IllegalArgumentException(op);
 		};
-		boolean put = op.equals("change_pass_end") || op.equals("replace_coach_permissions");
+		boolean put = op.equals("change_pass_end") || op.equals("replace_coach_permissions") || op.equals("set_attendance");
 		return call(put ? "PUT" : "POST", path, actor.token(), body);
 	}
 

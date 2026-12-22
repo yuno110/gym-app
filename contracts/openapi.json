@@ -1161,6 +1161,104 @@
               "targetType"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "actorRole": {
+                "enum": [
+                  "app_admin"
+                ],
+                "type": "string"
+              },
+              "after": {
+                "additionalProperties": false,
+                "properties": {
+                  "attendance": {
+                    "enum": [
+                      "present",
+                      "absent"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "attendance"
+                ],
+                "type": "object"
+              },
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "attendance": {
+                    "enum": [
+                      "present",
+                      "absent"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "attendance"
+                ],
+                "type": "object"
+              },
+              "eventId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "memberName": {
+                "description": "수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.",
+                "type": "string"
+              },
+              "occurredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "set_attendance"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "저장된 처리 사유 원문",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "targetId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "targetType": {
+                "enum": [
+                  "center",
+                  "account",
+                  "application",
+                  "member",
+                  "classType",
+                  "class",
+                  "pass",
+                  "hold",
+                  "booking"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "actorRole",
+              "after",
+              "before",
+              "eventId",
+              "occurredAt",
+              "operation",
+              "reason",
+              "targetType"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -1210,7 +1308,8 @@
           "admin_cancel_hold",
           "admin_book",
           "admin_cancel_booking",
-          "admin_cancel_wait"
+          "admin_cancel_wait",
+          "set_attendance"
         ],
         "type": "string"
       },
@@ -1749,6 +1848,94 @@
           "ok"
         ],
         "type": "object"
+      },
+      "AttendanceBody": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "최고 관리자와 코치 입력. expectedAttendance와 reason을 받지 않는다.",
+            "properties": {
+              "attendance": {
+                "enum": [
+                  "present",
+                  "absent"
+                ],
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "attendance",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "앱 관리자의 첫 입력",
+            "properties": {
+              "attendance": {
+                "enum": [
+                  "present",
+                  "absent"
+                ],
+                "type": "string"
+              },
+              "expectedAttendance": {
+                "type": "null"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "attendance",
+              "expectedAttendance",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "앱 관리자의 정정",
+            "properties": {
+              "attendance": {
+                "enum": [
+                  "present",
+                  "absent"
+                ],
+                "type": "string"
+              },
+              "expectedAttendance": {
+                "enum": [
+                  "present",
+                  "absent"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "attendance",
+              "expectedAttendance",
+              "reason",
+              "requestId"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "BookingResult": {
         "additionalProperties": false,
@@ -6438,6 +6625,40 @@
         ],
         "type": "object"
       },
+      "PendingCount": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
+      "PendingCountSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PendingCount"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "PhoneChangeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7486,6 +7707,117 @@
           }
         ]
       },
+      "TodaySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "attendance": {
+            "additionalProperties": false,
+            "properties": {
+              "absent": {
+                "format": "int32",
+                "type": "integer"
+              },
+              "present": {
+                "format": "int32",
+                "type": "integer"
+              },
+              "target": {
+                "format": "int32",
+                "type": "integer"
+              },
+              "unchecked": {
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "absent",
+              "present",
+              "target",
+              "unchecked"
+            ],
+            "type": "object"
+          },
+          "bookings": {
+            "additionalProperties": false,
+            "properties": {
+              "confirmed": {
+                "format": "int32",
+                "type": "integer"
+              },
+              "waiting": {
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "confirmed",
+              "waiting"
+            ],
+            "type": "object"
+          },
+          "classes": {
+            "additionalProperties": false,
+            "properties": {
+              "cancelled": {
+                "format": "int32",
+                "type": "integer"
+              },
+              "hidden": {
+                "format": "int32",
+                "type": "integer"
+              },
+              "total": {
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "cancelled",
+              "hidden",
+              "total"
+            ],
+            "type": "object"
+          },
+          "today": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asOf",
+          "attendance",
+          "bookings",
+          "classes",
+          "today"
+        ],
+        "type": "object"
+      },
+      "TodaySummarySuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TodaySummary"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "WithdrawalRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7533,6 +7865,118 @@
               },
               "operation": {
                 "const": "admin_book",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "최고 관리자와 코치 입력. expectedAttendance와 reason을 받지 않는다.",
+                    "properties": {
+                      "attendance": {
+                        "enum": [
+                          "present",
+                          "absent"
+                        ],
+                        "type": "string"
+                      },
+                      "bookingId": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "attendance",
+                      "bookingId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "앱 관리자의 첫 입력",
+                    "properties": {
+                      "attendance": {
+                        "enum": [
+                          "present",
+                          "absent"
+                        ],
+                        "type": "string"
+                      },
+                      "bookingId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedAttendance": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "attendance",
+                      "bookingId",
+                      "expectedAttendance"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "앱 관리자의 정정",
+                    "properties": {
+                      "attendance": {
+                        "enum": [
+                          "present",
+                          "absent"
+                        ],
+                        "type": "string"
+                      },
+                      "bookingId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "expectedAttendance": {
+                        "enum": [
+                          "present",
+                          "absent"
+                        ],
+                        "type": "string"
+                      },
+                      "reason": {
+                        "description": "앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.",
+                        "pattern": "\\S",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "attendance",
+                      "bookingId",
+                      "expectedAttendance",
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "set_attendance",
                 "type": "string"
               },
               "requestId": {
@@ -10579,7 +11023,8 @@
                 "admin_cancel_hold",
                 "admin_book",
                 "admin_cancel_booking",
-                "admin_cancel_wait"
+                "admin_cancel_wait",
+                "set_attendance"
               ],
               "type": "string"
             }
@@ -10888,6 +11333,130 @@
           "admin"
         ],
         "x-call-id": "50"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/bookings/{bookingId}/attendance": {
+      "put": {
+        "description": "최고 관리자와 attendance_write 코치, 센터를 고른 앱 관리자가 수업 시작 정각부터 확정 예약의 출석을 넣거나 고친다. 미체크로 되돌릴 수 없고 횟수·예약 상태·알림은 그대로다. 같은 값, 시작 전, 확정이 아닌 예약, 폐강은 STATE_CHANGED다. 앱 관리자는 X6에서 읽은 expectedAttendance를 늘 보내고(다르면 STATE_CHANGED), 이미 있는 값을 바꿀 때만 reason을 보낸다. 직원이 두 키를 보내면 INVALID_INPUT이다.",
+        "operationId": "setAttendance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "53"
       }
     },
     "/api/v1/admin/centers/{centerId}/bookings/{bookingId}/cancel": {
@@ -12340,6 +12909,94 @@
         "x-call-id": "ST4"
       }
     },
+    "/api/v1/admin/centers/{centerId}/dashboard/today": {
+      "get": {
+        "description": "활성 직원 모두와 센터를 고른 앱 관리자가 한국 날짜 오늘의 수업·예약·출석 숫자를 조회한다. 업무 권한이 하나도 없는 코치도 된다. classes.total은 폐강을 뺀 수(미노출 포함), hidden은 그중 미노출, cancelled는 폐강이다. waiting은 취소 마감 전 대기만, attendance는 시작한 수업의 확정 예약만 센다. 정지한 센터에서도 된다.",
+        "operationId": "getTodaySummary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodaySummarySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y8"
+      }
+    },
     "/api/v1/admin/centers/{centerId}/holds/{holdId}/cancel": {
       "post": {
         "operationId": "adminCancelHold",
@@ -12549,6 +13206,94 @@
           "admin"
         ],
         "x-call-id": "X3"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/join-requests/pending-count": {
+      "get": {
+        "description": "신청 관리 권한이 있는 직원과 센터를 고른 앱 관리자가 승인 대기 중인 등록 신청 수를 조회한다. 날짜 제한이 없고 X3의 행 수와 같다. 정지한 센터에서도 된다.",
+        "operationId": "countJoinRequests",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingCountSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "X3-count"
       }
     },
     "/api/v1/admin/centers/{centerId}/join-requests/{joinRequestId}/approve": {

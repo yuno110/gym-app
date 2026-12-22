@@ -101,10 +101,15 @@ class FirstFlowUpgradeTest {
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkActivities(s);
 			String events = one(s, "select string_agg(event_id::text,',' order by id) from private.staff_events");
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("28")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(one(s, "select string_agg(event_id::text,',' order by id) from private.staff_events")).isEqualTo(events);
 			checkBasicReads(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkBasicReads(s);
+			checkAttendance(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -374,6 +379,30 @@ class FirstFlowUpgradeTest {
 				+ "from jsonb_array_elements(private.list_center_classes(now(),'" + center + "',(now() at time zone 'Asia/Seoul')::date,"
 				+ "(now() at time zone 'Asia/Seoul')::date+3,null)->'classes') e where e->>'confirmedCount'<>'0' or e->>'waitingCount'<>'0'"))
 			.isEqualTo("1,1,0 2,0,1");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** V29 전부터 있던 확정 예약에 출석을 넣고 고칠 수 있고, 오늘 현황도 그 자료를 센다. */
+	private static void checkAttendance(Statement s) throws Exception {
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('"
+				+ appAdmin(s) + "','admin_web',now(),now()+interval '30 days') returning id");
+		String booking = one(s, "select b.id from app.bookings b join app.classes l on l.id=b.class_id where b.status='confirmed' "
+				+ "and b.attendance is null and l.cancelled_at is null order by l.starts_at limit 1");
+		String center = one(s, "select center_id from app.bookings where id='" + booking + "'");
+		// 시작 시각을 요청 시각으로 준다. 세션은 그 시각에도 살아 있게 옮긴다.
+		String account = appAdmin(s);
+		String at = one(s, "select greatest(l.starts_at,now())::text from app.classes l join app.bookings b on b.class_id=l.id where b.id='" + booking + "'");
+		s.execute("begin");
+		s.execute("update private.auth_sessions set last_active_at='" + at + "' where id='" + session + "'");
+		s.execute("set local role gym_app");
+		s.execute("select set_config('gym.actor_account_id','" + account + "',true),set_config('gym.actor_session_id','" + session + "',true)");
+		String call = "select private.call_command('" + at + "','set_attendance',gen_random_uuid(),'" + center + "','{\"booking_id\":\"" + booking
+				+ "\",\"attendance\":\"%s\",\"expected_attendance\":%s}')";
+		assertThat(one(s, call.formatted("present", "null"))).isEqualTo(booking);
+		assertThat(one(s, call.replace("}')", ",\"reason\":\"정정\"}')").formatted("absent", "\"present\""))).isEqualTo(booking);
+		assertThat(one(s, "select private.get_today_summary('" + at + "','" + center + "')->'attendance'->>'absent'")).isEqualTo("1");
+		assertThat(one(s, "select private.count_join_requests('" + at + "','" + center + "')->>'count'")).isEqualTo("0");
 		s.execute("rollback");
 		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}

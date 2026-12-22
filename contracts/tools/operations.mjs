@@ -33,6 +33,8 @@ export const operations = {
   'CenterReadController.classTypes': ['Y6', 'listClassTypes', 'ClassTypes'],
   'CenterReadController.members': ['Y1', 'queryMembers', 'MemberList'],
   'CenterReadController.classes': ['Y2', 'listAdminClasses', 'AdminClassList'],
+  'CenterReadController.today': ['Y8', 'getTodaySummary', 'TodaySummary'],
+  'CenterReadController.pendingCount': ['X3-count', 'countJoinRequests', 'PendingCount'],
   'AppVersionController.version': ['X1', 'appVersions', 'AppVersion'],
   'AuthController.phoneStatus': ['01', 'isRegistered', 'Registration', 'PHONE_STATUS_RATE_LIMITED'],
   'AuthController.sendOtp': ['A1', 'sendOtp', 'Empty', 'SESSION_INVALID REAUTH_REQUIRED OTP_RATE_LIMITED NOT_REGISTERED'],
@@ -91,6 +93,7 @@ export const operations = {
   'AdminPassController.book': ['50', 'adminBook', 'BookingResult', booking],
   'AdminPassController.cancelBooking': ['51', 'adminCancelBooking', 'BookingResult', 'STATE_CHANGED'],
   'AdminPassController.cancelWait': ['52', 'adminCancelWait', 'BookingResult', 'STATE_CHANGED'],
+  'AdminPassController.setAttendance': ['53', 'setAttendance', 'BookingResult', 'STATE_CHANGED'],
 
   'CommandResultController.query': ['X8', 'getCommandResult', 'CommandResult', 'REQUEST_CONFLICT SIGNUP_INCOMPLETE'],
 };
@@ -127,6 +130,9 @@ const notes = {
   Y6: '최고 관리자와 pass_read·pass_manage·class_manage 중 하나가 있는 코치, 센터를 고른 앱 관리자가 그 센터의 모든 수업 종류를 이름·ID순으로 조회한다. 이름은 겹칠 수 있다. 정지한 센터에서도 된다.',
   Y1: '최고 관리자와 member_read 코치, 센터를 고른 앱 관리자가 회원을 이름·ID순으로 조회한다. 읽기 전용이며 검색 값은 본문으로만 받고 질의 문자열이 붙으면 거절한다. 세 조건은 모두 선택이고 함께 보내면 모두 맞아야 한다. 연결이 끝난 회원은 당시 이름과 번호로 찾고 보여 준다. 정지한 센터에서도 된다.',
   Y2: '최고 관리자와 schedule_read 코치, 센터를 고른 앱 관리자가 미노출·폐강을 포함한 수업을 시작 시각·ID순으로 조회한다. fromDate와 untilDate 한 쌍(한국 날짜, 시작 포함·끝 제외, 최대 93일) 또는 반복한 classIds(1~100개) 중 하나만 보낸다. 섞거나 모두 생략하면 INVALID_INPUT이다. 볼 수 없는 수업 ID가 하나라도 있으면 전체가 ACCESS_DENIED다. waitingCount는 취소 마감부터 0이다. 정지한 센터에서도 된다.',
+  Y8: '활성 직원 모두와 센터를 고른 앱 관리자가 한국 날짜 오늘의 수업·예약·출석 숫자를 조회한다. 업무 권한이 하나도 없는 코치도 된다. classes.total은 폐강을 뺀 수(미노출 포함), hidden은 그중 미노출, cancelled는 폐강이다. waiting은 취소 마감 전 대기만, attendance는 시작한 수업의 확정 예약만 센다. 정지한 센터에서도 된다.',
+  'X3-count': '신청 관리 권한이 있는 직원과 센터를 고른 앱 관리자가 승인 대기 중인 등록 신청 수를 조회한다. 날짜 제한이 없고 X3의 행 수와 같다. 정지한 센터에서도 된다.',
+  '53': '최고 관리자와 attendance_write 코치, 센터를 고른 앱 관리자가 수업 시작 정각부터 확정 예약의 출석을 넣거나 고친다. 미체크로 되돌릴 수 없고 횟수·예약 상태·알림은 그대로다. 같은 값, 시작 전, 확정이 아닌 예약, 폐강은 STATE_CHANGED다. 앱 관리자는 X6에서 읽은 expectedAttendance를 늘 보내고(다르면 STATE_CHANGED), 이미 있는 값을 바꿀 때만 reason을 보낸다. 직원이 두 키를 보내면 INVALID_INPUT이다.',
   X1: 'platform만 허용한다. 해당 행이 없으면 503을 반환한다.',
   '01': '번호는 JSON 본문으로만 받는다. 질의 문자열은 허용하지 않는다.',
   A1: 'sign_in과 reset은 공개다. change_phone은 현재 세션의 Bearer와 10분 내 비밀번호 확인이 필요하다.',

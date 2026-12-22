@@ -207,7 +207,8 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 		Gym gym = newGym("검색 조건");
 		registered(gym);
 		String path = adminBase(gym.center()) + "/members/query";
-		List<String> bad = List.of("{\"name\":\"\"}", "{\"name\":\"  \"}", "{\"name\":7777123}", "{\"name\":[\"비밀이름\"]}",
+		List<String> bad = List.of("{\"name\":\"\"}", "{\"name\":\"  \"}", "{\"name\":\"\\t\"}", "{\"name\":\"\u3000\"}",
+				"{\"name\":\" \\n\u3000\u00a0\"}", "{\"name\":\"\ufeff\"}", "{\"name\":7777123}", "{\"name\":[\"비밀이름\"]}",
 				"{\"name\":\"비밀이름\\u0000\"}", "{\"name\":\"비밀이름\\ud800\"}", "{\"phoneDigits\":\"\"}", "{\"phoneDigits\":7777123}",
 				"{\"phoneDigits\":\"010-7777\"}", "{\"phoneDigits\":\"010 7777\"}", "{\"phoneDigits\":\"7777123\\n\"}",
 				"{\"phoneDigits\":\"\uFF10\uFF11\uFF10\"}", "{\"phoneDigits\":\"0107777123456\"}", "{\"phoneDigits\":\"+8210\"}",
@@ -452,7 +453,7 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 
 	// ---------------------------------------------------------------- DB 권한
 
-	private static void as(Connection db, Admin user, String role, UUID chosen) throws SQLException {
+	static void as(Connection db, Admin user, String role, UUID chosen) throws SQLException {
 		exec(db, "reset role");
 		exec(db, "select set_config('gym.actor_account_id',?,true),set_config('gym.actor_session_id',?,true),"
 				+ "set_config('gym.app_center_id',?,true)", user.accountId().toString(), user.sessionId().toString(),
@@ -460,7 +461,7 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 		exec(db, "set local role " + role);
 	}
 
-	private static String read(Connection db, String query) throws SQLException {
+	static String read(Connection db, String query) throws SQLException {
 		try (Statement s = db.createStatement(); var rs = s.executeQuery(query)) {
 			rs.next();
 			return rs.getString(1);
@@ -558,7 +559,7 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 			+ "[^\\n]*|Bitmap Index Scan on [^\\n]*)loops=(\\d+)");
 
 	/** 함수 안의 실행 계획을 auto_explain으로 받아 업무 표를 읽는 노드가 몇 번씩 돌았는지 본다. */
-	private static List<String> scans(Admin viewer, String function) throws Exception {
+	static List<String> scans(Admin viewer, String function) throws Exception {
 		StringBuilder plans = new StringBuilder();
 		try (Connection db = deployConnection(); Statement s = db.createStatement()) {
 			db.setAutoCommit(false);

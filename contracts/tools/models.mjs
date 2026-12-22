@@ -26,7 +26,8 @@ const status = strings('confirmed', 'waiting');
 export const memberStatus = strings('active', 'disconnected', 'withdrawn');
 export const reason = { type: 'string', pattern: '\\S', description: '앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.' };
 export const cancelReview = { type: 'string', pattern: '^[a-f0-9]{64}$' };
-const attendance = nullable(strings('present', 'absent'));
+export const attended = strings('present', 'absent');
+const attendance = nullable(attended);
 const slot = { bookingId: uuid, classId: uuid, title: text, ...times, status };
 const hold = { holdId: uuid, startsOn: date, requestedEnd: date, effectiveEnd: date };
 const balance = {
@@ -56,12 +57,12 @@ const staffEvent = { occurredAt: instant, accountId: uuid,
   operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
     'deactivate_coach', 'reactivate_coach') };
 
-// Y9. V27 private.activity_operations와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
+// Y9. private.activity_operations(V29)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
 export const activityOperation = strings('create_center', 'edit_center', 'suspend_center', 'resume_center',
   'issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach', 'deactivate_coach', 'reactivate_coach',
   'approve_join', 'reject_join', 'admin_disconnect', 'create_class_type', 'create_class',
   'issue_pass', 'revoke_pass', 'change_pass_end', 'adjust_uses', 'admin_cancel_hold',
-  'admin_book', 'admin_cancel_booking', 'admin_cancel_wait');
+  'admin_book', 'admin_cancel_booking', 'admin_cancel_wait', 'set_attendance');
 const activity = { eventId: uuid, occurredAt: instant, operation: ref('ActivityOperation'),
   targetType: strings('center', 'account', 'application', 'member', 'classType', 'class', 'pass', 'hold', 'booking'),
   targetId: uuid, targetLabel: text,
@@ -116,6 +117,7 @@ export const models = {
     changed({ endsOn: date }, 'change_pass_end'),
     changed({ totalUses: integer, remainingUses: integer }, 'adjust_uses'),
     changed({ status: strings('confirmed', 'cancelled'), remainingUses: nullable(integer) }, 'admin_cancel_booking'),
+    changed({ attendance: attended }, 'set_attendance'),
   ] },
   Empty: object({}),
   Registration: object({ registered: bool }),
@@ -202,6 +204,14 @@ export const models = {
   // Y1에는 성별을 주지 않는다. Y2는 X6과 같은 기준으로 센 인원만 주고 참석자는 X6으로 본다.
   MemberList: array(object({ centerMemberId: uuid, status: memberStatus, name: text, phone: profile.phone, birthDate: date })),
   AdminClassList: object({ today: date, asOf: instant, classes: array(object({ ...lesson, isVisible: bool })) }),
+  // Y8. 예약과 출석은 폐강을 뺀 오늘 수업의 연인원이다. 이름·번호·식별 값은 없다.
+  TodaySummary: object({
+    today: date, asOf: instant,
+    classes: object({ total: integer, hidden: integer, cancelled: integer }),
+    bookings: object({ confirmed: integer, waiting: integer }),
+    attendance: object({ target: integer, present: integer, absent: integer, unchecked: integer }),
+  }),
+  PendingCount: object({ count: integer }),
   Roster: object({
     classId: uuid, classTypeId: uuid, ...times,
     confirmed: array(ref('RosterEntry')), waiting: array(ref('RosterEntry')),

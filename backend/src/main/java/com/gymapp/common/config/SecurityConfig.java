@@ -122,6 +122,10 @@ public class SecurityConfig {
 						"/api/v1/admin/centers/*/bookings", "/api/v1/admin/centers/*/bookings/*/cancel",
 						"/api/v1/admin/centers/*/waitlist/*/cancel").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/passes/*/end-date").hasRole("ADMIN_WEB")
+				// V29 출석 입력·정정(53), 오늘 현황(Y8), 승인 대기 건수
+				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/bookings/*/attendance").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/dashboard/today",
+						"/api/v1/admin/centers/*/join-requests/pending-count").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)
