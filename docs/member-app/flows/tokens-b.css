@@ -1,7 +1,7 @@
 /* ===== tokens-b.css 시작 =====
    회원 앱 디자인 시스템 B 카드형(docs/member-app/design-system.md 2·5·6절)의 값. 출처: https://claude.ai/artifact/4jkMBMkKee7UGgx5rHrnj2
-   이 구간은 HTML 안의 같은 구간과 글자 그대로 같다. 아직 B로 바꾸지 않은 흐름은 tokens.css를 쓴다.
-   밝기(data-eff-theme)와 색상 테마(data-color)는 따로 고른다. 화면 규칙은 역할 이름만 쓴다.
+   이 구간은 HTML 안의 같은 구간과 글자 그대로 같다.
+   밝기(data-eff-theme)와 색상 테마(data-color), 글자 크기(data-text)는 따로 고른다. 화면 규칙은 역할 이름만 쓴다.
    색상 테마를 더하려면 (1) 아래 "색상 테마"에 라이트·다크 블록 한 쌍, (2) common-b.js의 COLORS에 한 줄을 더한다. 크기 단위는 1pt = CSS 1px. */
 html {
   /* 색 역할 · 밝기 공통(라이트) */
@@ -10,7 +10,7 @@ html {
   --text: #16191D;  /* 본문 */
   --muted: #5A616B;  /* 보조 글 */
   --line: #E2E5E9;  /* 장식 선(대비 기준 제외) */
-  --fill: #EDEFF2;  /* 옅은 채움(돌아가기 버튼, 진행 막대 바탕) */
+  --fill: #EDEFF2;  /* 옅은 채움(달 이동 버튼, 약한 칩, 진행 막대 바탕) */
   --fill-pressed: #DFE3E8;  /* 옅은 채움 누름 */
   --warn: #C0261C;  /* 경고 글·위험 버튼 */
   --warn-soft: #FDEEEC;  /* 경고 상자 바탕 */
@@ -22,25 +22,25 @@ html {
   --focus: #0B57D0;  /* 초점 윤곽선 */
   --success: #1E7B34;  /* 출석·완료 기호 */
   --mark-reserved: #1F5FBF;  /* 달력 예약 기호 */
-  --inv: #1C1F23;  /* 토스트 바탕 */
-  --on-inv: #FFFFFF;  /* 토스트 글자 */
+  --raised: #FFFFFF;  /* 결과 알림 바탕(떠 있는 표면) */
+  --raised-line: #D9DDE3;  /* 결과 알림 테두리(장식 선, 대비 기준 제외) */
   --scrim: rgba(15, 18, 20, 0.5);  /* 시트·확인창 뒤 가림막 */
   /* 색상 테마 · 청록(기본) 라이트 */
-  --accent: #0B6E69;  /* 주 버튼·선택 날짜 채움 */
-  --accent-pressed: #085752;  /* 주 버튼 누름 */
-  --accent-soft: #E1F2F0;  /* 선택·상태 칩·현재 탭의 옅은 바탕 */
+  --accent: #2C7D73;  /* 주 버튼·선택 날짜 채움 */
+  --accent-pressed: #226358;  /* 주 버튼 누름 */
+  --accent-soft: #DDF2EC;  /* 선택·상태 칩·현재 탭의 옅은 바탕 */
   --on-accent: #FFFFFF;  /* accent 위 글자 */
-  --accent-text: #0B6E69;  /* 바탕·표면 위 강조 글자와 뜻을 전하는 선·기호 */
-  --hero: #0B6E69;  /* 강조 카드 바탕 */
-  --hero-pressed: #085752;  /* 강조 카드 누름 */
-  --on-hero: #FFFFFF;  /* 강조 카드 글자·횟수 링 */
-  --hero-sel: #FFFFFF;  /* 강조 카드 위 칩 바탕 */
-  --on-hero-sel: #0B6E69;  /* 강조 카드 위 칩 글자 */
+  --accent-text: #257067;  /* 바탕·표면 위 강조 글자와 뜻을 전하는 선·기호 */
+  --hero: #C4E8DF;  /* 강조 카드 바탕 */
+  --hero-pressed: #AFDACE;  /* 강조 카드 누름 */
+  --hero-deco: #B3DFD4;  /* 강조 카드 바탕의 큰 원(장식) */
+  --on-hero: #173F3A;  /* 강조 카드 글자·횟수 링 */
   /* 그림자 */
   --shadow-tabbar: 0 8px 24px rgba(15, 18, 20, 0.12);
   /* 서체 단계(크기 / 줄 높이) */
   --font: "Gothic A1", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
-  --num-30: 30px; --num-30-lh: 34px;          /* 횟수 링 숫자 800 */
+  --num-44: 44px; --num-44-lh: 52px;          /* 강조 카드의 남은 횟수 800 */
+  --num-30: 30px; --num-30-lh: 34px;          /* 시작 화면 앱 이름 800 */
   --title-26: 26px; --title-26-lh: 35px;      /* 시트 제목 800 */
   --title-24: 24px; --title-24-lh: 32px;      /* 화면 제목, 강조 카드 이름 800 */
   --heading-19: 19px; --heading-19-lh: 27px;  /* 확인창 제목 700 */
@@ -56,14 +56,14 @@ html {
   --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-10: 10px; --space-12: 12px; --space-14: 14px;
   --space-16: 16px; --space-18: 18px; --space-20: 20px; --space-24: 24px; --space-32: 32px;
   /* 모서리 */
-  --radius-16: 16px;    /* 날짜 칸, 확인창 버튼, 토스트 */
+  --radius-16: 16px;    /* 날짜 칸, 확인창 안 상자 */
   --radius-18: 18px;    /* 카드 안 상자, 입력칸 */
   --radius-20: 20px;    /* 경고·안내 상자 */
   --radius-22: 22px;    /* 한 줄 목록 카드 */
   --radius-24: 24px;    /* 카드, 확인창, 현재 탭 */
   --radius-28: 28px;    /* 강조 카드, 바텀시트 위 모서리 */
   --radius-30: 30px;    /* 하단 탭 */
-  --radius-full: 999px; /* 버튼, 칩, 아이콘 버튼 */
+  --radius-full: 999px; /* 누르는 버튼 전부, 칩 */
   /* 크기·터치 영역 */
   --touch-min: 44px;
   --button-height: 58px;         /* 화면·시트 하단 주 버튼 */
@@ -80,41 +80,57 @@ html {
 }
 html[data-eff-theme="dark"] {
   /* 색 역할 · 밝기 공통(다크) */
-  --bg: #0F1214;
-  --surface: #1A1E22;
-  --text: #F0F2F4;
-  --muted: #A7AEB8;
-  --line: #2E343A;
-  --fill: #282D33;
-  --fill-pressed: #363C44;
-  --warn: #FFB4AB;
-  --warn-soft: #3B2220;
-  --on-warn: #3B0A06;
-  --warn-pressed: #F0988D;
-  --disabled: #727983;
-  --disabled-bg: #282D33;
-  --disabled-text: #969DA7;
-  --focus: #8AB4F8;
-  --success: #7FD28F;
-  --mark-reserved: #8AB4F8;
-  --inv: #F0F2F4;
-  --on-inv: #14181B;
-  --scrim: rgba(0, 0, 0, 0.62);
-  --shadow-tabbar: none;  /* 다크는 테두리 선으로 구분 */
+  --bg: #282A36;
+  --surface: #343746;
+  --text: #F1F1F5;
+  --muted: #B4B7C6;
+  --line: #4A4E61;
+  --fill: #414559;
+  --fill-pressed: #3B3F52;
+  --warn: #FFB8B0;
+  --warn-soft: #6A3A3A;
+  --on-warn: #451512;
+  --warn-pressed: #EE9A91;
+  --disabled: #8E94AC;
+  --disabled-bg: #414559;
+  --disabled-text: #B0B4C6;
+  --focus: #A8C7FA;
+  --success: #8EDDA0;
+  --mark-reserved: #A8C7FA;
+  --raised: #484D64;  /* 카드보다 밝다 */
+  --raised-line: #6A708C;
+  --scrim: rgba(14, 15, 22, 0.62);
+  --shadow-tabbar: 0 8px 24px rgba(14, 15, 22, 0.32);  /* 다크는 테두리 선과 함께 구분 */
   /* 색상 테마 · 청록(기본) 다크 */
-  --accent: #5CCFC4; --accent-pressed: #45B0A6; --accent-soft: #17322F; --on-accent: #08211F; --accent-text: #7ADCD2; --hero: #123532; --hero-pressed: #0D2826; --on-hero: #E6F7F5; --hero-sel: #5CCFC4; --on-hero-sel: #08211F;
+  --accent: #9ADCCB; --accent-pressed: #7FC9B6; --accent-soft: #354C4E; --on-accent: #12332C; --accent-text: #A9E3D4; --hero: #3A5A58; --hero-pressed: #334F4E; --hero-deco: #446664; --on-hero: #ECF8F5;
 }
-/* 색상 테마(청록 말고). 배치·부품은 그대로이고 아래 열 역할만 바뀐다 */
-html[data-color="orange"] { /* 오렌지 라이트 */
-  --accent: #FF7A1F; --accent-pressed: #E8660C; --accent-soft: #FFEDE0; --on-accent: #2A1200; --accent-text: #A84300; --hero: #FF8A3A; --hero-pressed: #F0761F; --on-hero: #2A1200; --hero-sel: #2A1200; --on-hero-sel: #FFFFFF;
+/* 색상 테마(청록 말고). 배치·부품은 그대로이고 아래 아홉 역할만 바뀐다 */
+html[data-color="denim"] { /* 데님 라이트 */
+  --accent: #3F6C8F; --accent-pressed: #335A78; --accent-soft: #E3ECF2; --on-accent: #FFFFFF; --accent-text: #375F7E; --hero: #CEDDE8; --hero-pressed: #C0D2DF; --hero-deco: #BDD0DE; --on-hero: #1D3545;
 }
-html[data-color="orange"][data-eff-theme="dark"] { /* 오렌지 다크 */
-  --accent: #FF9A52; --accent-pressed: #E98238; --accent-soft: #3A2415; --on-accent: #2A1200; --accent-text: #FFB27A; --hero: #40260F; --hero-pressed: #321D0B; --on-hero: #FFEFE2; --hero-sel: #FF9A52; --on-hero-sel: #2A1200;
+html[data-color="denim"][data-eff-theme="dark"] { /* 데님 다크 */
+  --accent: #A5C6DC; --accent-pressed: #8DB2CB; --accent-soft: #3B4858; --on-accent: #142938; --accent-text: #B7D3E5; --hero: #435467; --hero-pressed: #3A4A5B; --hero-deco: #506378; --on-hero: #EFF5F9;
 }
 html[data-color="pink"] { /* 핑크 라이트 */
-  --accent: #D22F68; --accent-pressed: #AD1F52; --accent-soft: #FDE9F0; --on-accent: #FFFFFF; --accent-text: #AD1F52; --hero: #D22F68; --hero-pressed: #AD1F52; --on-hero: #FFFFFF; --hero-sel: #FFFFFF; --on-hero-sel: #AD1F52;
+  --accent: #B54C78; --accent-pressed: #963B62; --accent-soft: #FBE6EE; --on-accent: #FFFFFF; --accent-text: #A33F69; --hero: #F8D3E0; --hero-pressed: #F0BFD0; --hero-deco: #F3C3D4; --on-hero: #5A2239;
 }
 html[data-color="pink"][data-eff-theme="dark"] { /* 핑크 다크 */
-  --accent: #FF8FB3; --accent-pressed: #EA7299; --accent-soft: #3C1F2B; --on-accent: #3A0A1E; --accent-text: #FFA9C4; --hero: #431D2C; --hero-pressed: #341521; --on-hero: #FFEAF1; --hero-sel: #FF8FB3; --on-hero-sel: #3A0A1E;
+  --accent: #F2A7C3; --accent-pressed: #E08FAF; --accent-soft: #523E50; --on-accent: #40152A; --accent-text: #F7B9D0; --hero: #624759; --hero-pressed: #573F4F; --hero-deco: #705266; --on-hero: #FEF0F5;
+}
+/* 글자 크기 120%: 휴대폰 글자 크기 설정을 120%까지만 따른다(그 이상도 120%). 글자와 줄 높이만 커지고 간격·아이콘·최소 높이는 그대로다 */
+html[data-text="120"] {
+  --num-44: 52.8px; --num-44-lh: 62.4px;
+  --num-30: 36px; --num-30-lh: 40.8px;
+  --title-26: 31.2px; --title-26-lh: 42px;
+  --title-24: 28.8px; --title-24-lh: 38.4px;
+  --heading-19: 22.8px; --heading-19-lh: 32.4px;
+  --heading-18: 21.6px; --heading-18-lh: 30px;
+  --heading-17: 20.4px; --heading-17-lh: 30px;
+  --button-17: 20.4px; --button-17-lh: 28.8px;
+  --body-16: 19.2px; --body-16-lh: 27.6px;
+  --body-15: 18px; --body-15-lh: 26.4px;
+  --label-14: 16.8px; --label-14-lh: 24px;
+  --small-13: 15.6px; --small-13-lh: 22.8px;
+  --caption-12: 14.4px; --caption-12-lh: 19.2px;
 }
 /* ===== tokens-b.css 끝 ===== */

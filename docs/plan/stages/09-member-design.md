@@ -7,11 +7,11 @@
 <a id="visual-b"></a>
 ## 시각 디자인 교체(2026-12-22)
 
-흐름 시안의 형식·이동·상태·문구·근거는 유지하고 휴대폰 틀 안의 디자인만 **B 카드형**으로 바꾼다. 라이트·다크를 먼저 지원하고, 오렌지·핑크 등 색상 테마는 이후에 추가한다([02](../../foundation/02-requirements.md) SET-18, P2). 색만 바꿔 끼우는 구조로 미리 준비한다. 큰 글자(200%) 모드는 만들지 않는다. 휴대폰 글자 크기를 120%까지 따를지 고정할지는 미결이다. 기준은 [디자인 시스템](../../member-app/design-system.md)이다.
+흐름 시안의 형식·이동·상태·문구·근거는 유지하고 휴대폰 틀 안의 디자인만 **B 카드형**으로 바꾼다. 첫 출시에 밝기(시스템 설정 따름·라이트·다크)와 색상(청록 기본·데님·핑크)을 고를 수 있게 한다([02](../../foundation/02-requirements.md) SET-07·08·18). 색상 테마를 출시 뒤에 추가하기로 했던 앞 결정을 2026-12-22 사용자 결정으로 바꿨고, 오렌지는 뺐다. 휴대폰 글자 크기 설정은 120%까지만 따른다(더 크게 설정해도 120%). 기준은 [디자인 시스템](../../member-app/design-system.md)이다.
 
-1. [흐름 10](../../member-app/flows/flow-10-passes.html)에 먼저 적용했다. **사용자 확인이 남아 있다.**
-2. 확인 뒤 나머지 11개 흐름에 적용한다. 흐름 7 설정의 화면 테마는 시스템 설정 따름·라이트·다크 그대로이며, 색상 고르기의 자리와 문구는 색상 테마를 추가할 때 정한다.
-3. 수업예약 흐름을 더한다.
+1. [흐름 10](../../member-app/flows/flow-10-passes.html)에 먼저 적용했고 2026-12-22 사용자가 승인했다. 그 뒤 수강권 카드 모양과 색을 사용자 결정으로 다시 바꿨다.
+2. 나머지 11개 흐름에도 적용했다. **수정 완료, 독립 검증 통과(2026-12-22)**다([바뀐 점과 점검](../../member-app/flows/README.md#flows-7-13), [검증 지적 반영](../../member-app/flows/README.md#verify-fix)). 흐름 7 설정 > 화면에는 밝기 아래에 색상 고르기를 더했다.
+3. [흐름 13 수업예약](../../member-app/flows/flow-13-booking.html)을 새로 그렸다(상태 116개, **수정 완료, 독립 검증 통과(2026-12-22)**). 새로 생긴 글은 [확정 전 임시 문구](../../member-app/flows/temp-phrases.md#temp-2026-12-22)다.
 
 ## 10에 먼저 넘길 설계
 
@@ -31,10 +31,10 @@
 
 | 상황 | 시안에서 수행할 행동과 판정 |
 |---|---|
-| 두 권 중 한 권만 사용 가능 | 상세에서 선택 불가 이유를 글로 읽고, 가능한 권의 예상 잔여와 취소 마감·한도를 확인한다. 사용 가능한 권이 없어도 상세는 열린다. |
-| 두 회원이 마지막 한 자리에 동시 22 | 한 명만 확정된다. CLASS_FULL인 회원은 차감 없이 13·14·16·17을 갱신한 뒤 직접 대기를 선택한다. |
-| 취소 마감과 예약 마감 순서가 다름 | 신규 예약 경고, 취소 불가 사유, 대기 종료를 구별한다. 취소 뒤 다시 예약할 수 없는 경우를 안내한다. |
-| 22 → 24 → 23 순차 취소·승격 | 첫 회원의 취소 결과 확인 후 잔여 3회·취소 가능 0회, 둘째의 대기 중 잔여 1회와 같은 ID로 승격 후 잔여 0회를 내 일정·권 내역·알림과 맞춰 본다. |
+| 두 권 중 한 권만 사용 가능 | 상세에서 선택 불가 이유를 글로 읽고, 가능한 권의 예상 잔여와 취소 마감·한도를 확인한다. 사용 가능한 권이 없어도 상세는 열린다. 시안: [sheet-book](../../member-app/flows/flow-13-booking.html?s=sheet-book)·[sheet-need](../../member-app/flows/flow-13-booking.html?s=sheet-need)·[sheet-need-why](../../member-app/flows/flow-13-booking.html?s=sheet-need-why). |
+| 두 회원이 마지막 한 자리에 동시 22 | 한 명만 확정된다. CLASS_FULL인 회원은 차감 없이 13·14·16·17을 갱신한 뒤 직접 대기를 선택한다. 시안: [book-full](../../member-app/flows/flow-13-booking.html?s=book-full) → [full-wait-dialog](../../member-app/flows/flow-13-booking.html?s=full-wait-dialog)(자리를 놓친 회원 쪽만 있다). |
+| 취소 마감과 예약 마감 순서가 다름 | 신규 예약 경고, 취소 불가 사유, 대기 종료를 구별한다. 취소 뒤 다시 예약할 수 없는 경우를 안내한다. 시안: [sheet-late](../../member-app/flows/flow-13-booking.html?s=sheet-late)·[book-dialog-late](../../member-app/flows/flow-13-booking.html?s=book-dialog-late)·[sheet-booked-closed](../../member-app/flows/flow-13-booking.html?s=sheet-booked-closed)·[cancel-norebook](../../member-app/flows/flow-13-booking.html?s=cancel-norebook)·[wait-ended](../../member-app/flows/flow-13-booking.html?s=wait-ended). |
+| 22 → 24 → 23 순차 취소·승격 | 첫 회원의 취소 결과 확인 후 잔여 3회·취소 가능 0회, 둘째의 대기 중 잔여 1회와 같은 ID로 승격 후 잔여 0회를 내 일정·권 내역·알림과 맞춰 본다. 시안: [promoted](../../member-app/flows/flow-13-booking.html?s=promoted)·[sheet-promoted](../../member-app/flows/flow-13-booking.html?s=sheet-promoted). 일부만 있다. 시안 수치는 4회 → 3회이고 두 회원의 잔여를 맞춰 보는 화면은 없다. |
 | [센터 정지·복구](../../foundation/02-requirements.md#suspended-center) | 본인 기록과 기존 예약·대기 취소만 열고 정지 중 대기 유지와 마감 종료를 구분한다. 복구 후 순위·확정 여부를 다시 읽고 다른 센터는 그대로 이용한다. |
 
 [11](11-member-features.md)에는 10의 실행 기반 위에서 8의 실제 호출과 상태 설계가 준비된 기능부터 넘긴다. 첫 여정에는 순차 승격·동시 예약과 내 일정·권 내역·알림의 조회·복귀 상태를 포함하고 이후 홀딩·내역·달력, 공지·알림 진입, 연결 해제·탈퇴의 영향과 복구까지 확장한다. 각 화면에 요구 ID, 호출, 정상·예외 상태, 뒤로 가기와 복귀 동작을 연결한다. 실제 응답과 차이가 나면 해당 화면 구현 전에 8과 판정 근거를 맞춘다.

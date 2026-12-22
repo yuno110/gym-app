@@ -8,8 +8,79 @@
 
 | 표시 | 뜻 | 개수 |
 |---|---|---|
-| 점선 밑줄(`T()`) | 원문(원문 다섯 문서와 copy.md)에 없는 임시 문구 | 0개(흐름 7~12 포함. 흐름 7~12의 새 글은 copy.md 2.9~2.15절로 바로 확정) |
+| 점선 밑줄(`T()`) | 원문(원문 다섯 문서와 copy.md)에 없는 임시 문구 | 흐름 7·10·12·13의 글 58개와 부품 미리보기의 “오늘까지” 1개([아래 표](#temp-2026-12-22)). 흐름 1~6·8·9·11은 0개 |
 | 파선 밑줄(`K()`) | copy.md 3절 핵심 문구가 사용자 검토를 기다리는 동안 쓴 표시. 2026-12-17 확정으로 뗐다 | 0개 |
+
+<a id="temp-2026-12-22"></a>
+## 확정 전 임시 문구(2026-12-22)
+
+B 카드형 통합과 수업예약 흐름에서 새로 생긴 글이다. **확정이 아니며** 시안에서 점선 밑줄로 보인다. 확정하면 [copy.md](../copy.md)로 옮기고 표시를 뗀다. 상태 칸은 그 글이 보이는 상태를 HTML에서 모은 것이다.
+
+| 흐름 | 글 | 쓰인 상태 |
+|---|---|---|
+| 7 | 밝기 | `theme-system` `theme-light` `theme-dark` |
+| 7 | 색상 | `theme-system` `theme-light` `theme-dark` |
+| 7 | 청록 | `theme-system` `theme-light` `theme-dark` |
+| 7 | 데님 | `theme-system` `theme-light` `theme-dark` |
+| 7 | 핑크 | `theme-system` `theme-light` `theme-dark` |
+| 10 | 남았어요 | `pass-tab` 외 15개 |
+| 10 | 전체 | `pass-tab` 외 15개 |
+| 10 | 3월 31일까지 | `pass-tab` `hold-cancel-done` `hold-end-conflict-hidden` |
+| 10 | 80일 남음 | `pass-tab` `pass-detail-loading` `pass-detail` `pass-history-error` `hold-cancel-done` `hold-end-conflict-hidden` |
+| 10 | 1월 31일까지 | `pass-tab-2` `pass-tab-revoked` |
+| 10 | 21일 남음 | `pass-tab-2` `pass-tab-revoked` `pass-detail-unlimited` |
+| 10 | 85일 남음 | `hold-done` 외 7개 |
+| 10 | 4월 5일까지 | `pass-tab-hold` 외 6개 |
+| 10 | 4월 3일까지 | `hold-end-done` `hold-state-changed` |
+| 10 | 83일 남음 | `hold-end-done` `hold-state-changed` |
+| 12 | 다음 수업 | `my` 외 13개 |
+| 13 | 수업 목록을 불러오는 중 | `book-loading` |
+| 13 | 6개 수업 | `book-today` 외 18개 |
+| 13 | 수업 목록을 불러오지 못했어요 | `day-error` |
+| 13 | 달력 표시를 불러오지 못했어요 | `cal-error` |
+| 13 | 3개 수업 | `offline` 외 44개 |
+| 13 | 1개 수업 | `day-5` 외 14개 |
+| 13 | 2개 수업 | `day-12` 외 28개 |
+| 13 | 1월 12일 (화) 19:00부터 예약 | `day-26` `month-26` `view-notopen` |
+| 13 | 수업 정보를 불러오는 중 | `sheet-loading` |
+| 13 | 수업 정보를 불러오지 못했어요 | `sheet-error` |
+| 13 | 이 수업을 더 볼 수 없어요 | `class-gone` |
+| 13 | 수업 목록을 새로 불러왔어요. | `class-gone` |
+| 13 | 예약이 확정되면 그룹 10회권에서 1회 차감돼요. | `sheet-book` 외 13개 |
+| 13 | 기간제 수강권이라 횟수가 차감되지 않아요. | `sheet-two` `book-dialog-free` |
+| 13 | 그룹 10회권의 취소 가능 횟수가 0회예요. | `sheet-limit0` `book-dialog-limit0` |
+| 13 | 쓸 수 있는 수강권이 있으면 예약할 수 있어요 | `sheet-need` `sheet-need-why` `sheet-nopass` `book-pass` |
+| 13 | 연결되면 예약할 수 있어요 | `sheet-offline` |
+| 13 | 1개월 자유권으로 예약하고 횟수는 차감되지 않아요 | `book-dialog-free` |
+| 13 | 예약됐어요 | `book-done` `book-done-late` `book-done-two` |
+| 13 | 예약 완료 · 상태 다시 확인 | `book-done-stale` |
+| 13 | 예약은 완료됐어요. 최신 상태를 불러오지 못했어요. | `book-done-stale` |
+| 13 | 예약되지 않았고 횟수도 차감되지 않았어요. 원하면 대기를 직접 신청해 주세요. | `book-full` |
+| 13 | 지금은 차감되지 않아요. 취소 마감 전에 빈자리가 생기면 자동으로 예약되고 그때 1회 차감돼요. 남는 횟수는 예상이며 자동 예약을 보장하지 않아요. | `book-full` 외 6개 |
+| 13 | 예약 마감이 지났어요 | `book-closed` |
+| 13 | 예약되지 않았고 횟수도 차감되지 않았어요. | `book-closed` `book-conflict` `book-pass` |
+| 13 | 같은 시간에 다른 예약이 있어요 | `book-conflict` |
+| 13 | 고른 수강권을 쓸 수 없어요 | `book-pass` |
+| 13 | 이미 예약된 수업이에요 | `book-already` |
+| 13 | 예약하지 못했어요 | `book-fail` |
+| 13 | 예약 결과를 확인하는 중 | `book-checking` |
+| 13 | 예약 결과 확인 중 | `book-unknown` `day-13-unknown` |
+| 13 | 예약됐는지 아직 알 수 없어요. 다시 예약하지 말고 결과 확인을 눌러 주세요. | `book-unknown` `day-13-unknown` |
+| 13 | 확인 중 | `day-13-unknown` |
+| 13 | 이 예약의 결과를 확인할 수 없어요 | `book-denied` |
+| 13 | 대기 신청됐어요 | `wait-done` `full-wait-done` |
+| 13 | 대기 신청 결과를 확인하는 중 | `wait-checking` |
+| 13 | 대기가 마감됐어요 | `wait-closed` |
+| 13 | 대기는 신청되지 않았어요. | `wait-closed` |
+| 13 | 방금 자리가 났어요 | `wait-seat` |
+| 13 | 대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요. | `wait-seat` |
+| 13 | 대기 취소 결과를 확인하는 중 | `wait-cancel-checking` |
+| 13 | 예약 취소 결과를 확인하는 중 | `cancel-checking` |
+| 부품 | 오늘까지 | `parts-b.html`의 `pass-cards-today` |
+
+"3월 31일까지"·"80일 남음"처럼 값이 든 글은 "{날짜}까지"·"{n}일 남음"·"{n}개 수업"·"{날짜}부터 예약"의 예다. 흐름 10의 카드 글은 [부품 미리보기](parts-b.html?s=pass-cards)에도 있다. "오늘까지"는 종료일 당일에 "{n}일 남음" 자리에 들어가며, 탭은 "1월 10일 · 오늘까지", 상세는 "1월 1일 ~ 1월 10일 · 오늘까지"처럼 한 줄로 읽힌다([규칙](../design-system.md#7-부품-상태-규격)의 수강권 카드). "예약됐어요"·"대기 신청됐어요"부터 "지금은 차감되지 않아요. …"까지 여섯 글은 대표 화면 시안(`mockups/`)에만 있던 글이라 2026-12-22 검증 지적으로 표시를 더했다.
+
+점선은 없지만 함께 확인할 글(흐름 13): "겹치는 수업 {이름}"(copy.md의 낭독 이름을 화면 글로 씀), "취소 가능 횟수 2회", "홀딩 기간 1월 13일 ~ 1월 13일".
 
 ## 핵심 문구(2026-12-17 사용자 확정)
 
