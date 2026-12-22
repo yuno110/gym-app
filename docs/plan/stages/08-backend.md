@@ -67,7 +67,7 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 
 ### 순서 6 앱 관리자 정책 전환 (2026-12-22 설계·첫 구현)
 
-**현행 `d308ad4`** · [V21](#v21-actor)은 V1~20과 기존 결과를 보존하면서 처리자 기록과 앱 관리자 내부 명령 8종을 추가했다. Spring·OpenAPI·양 SDK의 [외부 HTTP 77개](../../../contracts/README.md#staff-business)와 일반 X8은 V20 범위를 유지한다. 아래는 [센터 운영 요건](../../foundation/02-requirements.md#app-admin)과 [U50~56 및 U52 정정](../../admin-web/screen-flows.md#premise)을 적용할 후속 계획이다. [07 API 초안](../../backend/07-api-specification.md#admin-contract-draft)의 경로·필드·오류·저장 방식은 검증 전 제안이다.
+**현행 `d308ad4`** · [V21](#v21-actor)은 V1~20과 기존 결과를 보존하면서 처리자 기록과 앱 관리자 내부 명령 8종을 추가했다. 이어 [V22](#v22-app)에서 센터 업무 18개와 그 X8을 앱 관리자에게 열었다. 직원 관리 8개, 이력 조회, 센터 정지·생성, OTP는 남아 있다. 아래는 [센터 운영 요건](../../foundation/02-requirements.md#app-admin)과 [U50~56 및 U52 정정](../../admin-web/screen-flows.md#premise)을 적용할 후속 계획이다. [07 API 초안](../../backend/07-api-specification.md#admin-contract-draft)의 경로·필드·오류·저장 방식은 검증 전 제안이다.
 
 | 순서 | 작업 | 다음 단계에 넘길 증거 |
 |---|---|---|
@@ -90,6 +90,17 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 - `AppAdminActorIntegrationTest` 11건은 미발급 센터와 두 센터 분리, 제한 세션·실제 계정, 처리자 일치·누락·중복, 자격 회수·재부여, R·U·S·C 경합, 거절 신청 삭제, 중복·롤백, 회원·자동 승격과 외부 X8 제한을 검사했다. 출석은 DB 참조만 시험했다.
 - `backend/gradlew.bat test --rerun --console=plain` 첫 전체 실행에서 기존 예약 마감 경합 시험 N5-b 한 건이 잠금 시간 초과(55P03)로 실패했다. 코드·제한 시간 변경 없이 전체를 다시 실행해 308건(기존 297건)에서 실패·오류·건너뜀이 각각 0건이었다. [계약 시험](../../../contracts/README.md)에서 strict 타입 검사, OpenAPI와 두 SDK 생성 파일 32개 일치, 실제 Spring HTTP 177회로 77개 호출을 확인했다.
 - 앱 관리자 센터 업무의 외부 API와 X8 확장, 직원 관리 확장, 사유·전후 값과 열람 제한, 검색 노출 시점 변경, 센터 정지·복구, OTP·보안 기록은 후속이다. 실제 운영 계정과 화면은 다루지 않았다. [서비스 전체 탈퇴(34) 제안](../../backend/05-database-functions.md#link)은 회원의 센터 연결 해제(12)와 구분해 운영·정지 센터가 섞인 경우에도 운영 센터에서만 승격되는지 확인한다.
+
+<a id="v22-app"></a>
+
+### 순서 6 앱 관리자의 센터 업무 18개와 X8 (2026-12-22 작성 단계)
+
+기준 `c2866bfc49e4559edc0abfcbdcfab2a5397f6e35`에서 [V22](../../../backend/src/main/resources/db/migration/V22__app_admin_center_business.sql)를 추가했다. 앱 관리자는 AM3에서 고른 C를 기존 경로의 `centerId`에 넣어 X3·35·X4·X5·X6과 36~38·40·41·45~52를 처리하고 변경 13개를 X8로 확인한다. 새 HTTP 경로는 없다. [판정과 처리 순서](../../backend/05-database-functions.md#app-admin), [역할·정책](../../backend/06-security.md#v22-app), [이력 열](../../backend/04-table-specification.md#app-admin)을 함께 바꿨다.
+
+- 38·46·47의 `reason`과 48·51의 `note`는 앱 관리자에게 필수다. 사유와 전후 값은 이력에만 남고 변경 응답·X8·X5·회원 이력·알림에는 나오지 않는다. 직원·회원의 입력과 응답은 그대로다.
+- `AppAdminCenterBusinessIntegrationTest`는 최고 관리자 미발급 센터를 포함한 두 센터에서 18개를 실제 HTTP로 처리하고 조회 비교, 사유·전후 값, 격리와 연결 재사용, 권한 거절, 동시 회수·로그아웃·같은 키, DB 권한을 확인한다. `FirstFlowUpgradeTest`는 V21 자료가 있는 DB의 V22 적용 전후 행을 대조한다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 331건(기존 308건)에서 실패·오류·건너뜀은 각각 0건이었다. [계약 시험](../../../contracts/README.md#staff-business)에서 strict 타입 검사, OpenAPI와 두 SDK 생성 파일 32개 일치, 실제 Spring HTTP 259회로 77개 호출을 확인했다.
+- 직원 관리 8개·AM11-head 사유·ST-history 표시, 이력 조회, 센터 생성·수정·정지·복구, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
 
 ## 로컬 골격 전에
 
