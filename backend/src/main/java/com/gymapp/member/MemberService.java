@@ -51,6 +51,10 @@ public class MemberService {
 		return member;
 	}
 
+	public MemberController.MyProfile profile(AuthPrincipal principal) {
+		return this.repository.profile(principal.actor(), this.clock.instant());
+	}
+
 	public UUID updateProfile(AuthPrincipal principal, ProfileInput profile, UUID requestId) {
 		return this.repository.updateProfile(principal.actor(), profile, requestId, this.clock.instant());
 	}

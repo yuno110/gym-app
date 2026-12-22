@@ -201,9 +201,9 @@ class MemberFlowIntegrationTest extends AuthIntegrationTestSupport {
 
 		assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(normalized(target));
 		assertThat(text("select phone from app.members where id = ?", member)).isEqualTo(normalized(target));
-		// 세션은 바뀌지 않는다. 같은 인증번호는 다시 쓸 수 없다
+		// 세션은 바뀌지 않는다. 같은 요청을 다시 보내면 이미 본인 번호라고 답한다(V26)
 		assertThat(passwordCheck(token, PASSWORD).status()).isEqualTo(200);
-		assertFailure(phoneChange(token, target, code), 400, "INVALID_INPUT");
+		assertFailure(phoneChange(token, target, code), 409, "PHONE_UNCHANGED");
 		// 새 번호로 로그인되고 옛 번호는 실패
 		assertThat(login(target, PASSWORD).status()).isEqualTo(200);
 		assertFailure(login(phone, PASSWORD), 400, "INVALID_INPUT");
@@ -240,7 +240,7 @@ class MemberFlowIntegrationTest extends AuthIntegrationTestSupport {
 		String code = lastCode(target, OtpPurpose.CHANGE_PHONE);
 		// 그사이 그 번호로 다른 사람이 가입을 시작했다(미완료 계정도 점유)
 		otpLogin(target, OtpPurpose.SIGN_IN);
-		assertFailure(phoneChange(token, target, code), 400, "INVALID_INPUT");
+		assertFailure(phoneChange(token, target, code), 409, "PHONE_TAKEN");
 		assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(normalized(phone));
 		// 거절은 인증번호 소진까지 롤백한다
 		assertThat(text("select (consumed_at is null)::text from private.otp_challenges "

@@ -29,7 +29,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * 회원 기준선 엔드포인트(07 1장 경로 대응표의 02·03·04·28·32·34). 모두 회원 앱 접근 토큰이 필요하고
+ * 회원 기준선 엔드포인트(07 1장 경로 대응표의 X2·02·03·04·28·32·34). 모두 회원 앱 접근 토큰이 필요하고
  * 가입 완료 여부·최근 인증은 DB 함수가 판정한다. 변경(03·04·32·34)은 마지막 R(requestId)이 필수다(07 2장).
  */
 @RestController
@@ -66,7 +66,17 @@ public class MemberController {
 	public record MemberResult(UUID memberId) {
 	}
 
+	/** X2 출력. phone 은 8210 뒤 8자리, loginMethod 는 항상 phone 이다. 알림 설정은 31 과 함께 더한다. */
+	public record MyProfile(String name, LocalDate birthDate, String gender, String phone, String loginMethod) {
+	}
+
 	public record DeviceResult(UUID deviceId) {
+	}
+
+	/** X2 get_profile: 본인 프로필과 번호. 센터 연결 여부와 무관하다. */
+	@GetMapping
+	ApiResponse<MyProfile> profile(@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.members.profile(principal));
 	}
 
 	/** 02 signup_status: registered 만. 관리자 전용 계정은 ACCESS_DENIED. */

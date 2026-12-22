@@ -12,7 +12,7 @@ public enum ErrorCode {
 	SESSION_INVALID(HttpStatus.UNAUTHORIZED, false),
 	SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, false),
 	ACCESS_DENIED(HttpStatus.FORBIDDEN, false),
-	/** 형식·제약, 잘못된 로그인·인증번호, 번호 점유, 비밀번호 규칙 위반(07 2장). */
+	/** 형식·제약, 잘못된 로그인·인증번호, 발송(A1) 전 번호 점유, 비밀번호 규칙 위반(07 2장). */
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, false),
 	/** 제출한 약관 id 가 종류별 현행본과 다름(07 2장 400·409·403 행, 회원 단계에서 409 로 확정). W 를 다시 읽는다. */
 	TERMS_CHANGED(HttpStatus.CONFLICT, false),
@@ -35,6 +35,10 @@ public enum ErrorCode {
 	LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, true),
 	/** 비밀번호 찾기 대상 번호에 가입된 계정이 없음(01 9장 "가입된 계정이 없어요"). */
 	NOT_REGISTERED(HttpStatus.CONFLICT, false),
+	/** 번호 변경(A6)에서 인증번호는 맞았지만 새 번호를 다른 계정이 쓰고 있음(V26 GA024). 가입 완료 여부는 구별하지 않는다. */
+	PHONE_TAKEN(HttpStatus.CONFLICT, false),
+	/** 번호 변경(A6)의 새 번호가 이미 이 계정의 번호임. 응답 유실 뒤 재전송이면 앞선 변경이 끝난 것이다. */
+	PHONE_UNCHANGED(HttpStatus.CONFLICT, false),
 	/** 비밀번호 찾기에서 예전과 같은 비밀번호(01 9장). */
 	PASSWORD_REUSED(HttpStatus.BAD_REQUEST, false),
 	/**

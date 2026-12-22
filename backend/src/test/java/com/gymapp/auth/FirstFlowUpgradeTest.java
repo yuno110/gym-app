@@ -85,11 +85,16 @@ class FirstFlowUpgradeTest {
 			checkIssuedSearch(s);
 			seedPlatformActions(s);
 			before = allRows(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("25")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(one(s, "select string_agg(distinct status||':'||status_version,',')||'/'||count(*) from app.centers"))
 				.isEqualTo("active:1/2");
 			assertThat(allRows(s)).isEqualTo(before);
 			checkIssuedSearch(s);
+			String everyColumn = allColumns(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkProfile(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -277,11 +282,21 @@ class FirstFlowUpgradeTest {
 
 	/** app·private 스키마의 모든 표에서 모든 행의 해시와 수. 이관이 자료를 고치지 않았는지 본다. V25가 더한 05의 두 열은 뺀다. */
 	private static String allRows(Statement s) throws Exception {
+		return rows(s, "-''status''-''status_version''");
+	}
+
+	/** V26은 표를 바꾸지 않으므로 V25의 두 열까지 모두 대조한다. */
+	private static String allColumns(Statement s) throws Exception {
+		return rows(s, "");
+	}
+
+	private static String rows(Statement s, String centerColumns) throws Exception {
 		StringBuilder union = new StringBuilder();
 		try (ResultSet rs = s.executeQuery("""
 				select format('select %L||(to_jsonb(x)%s)::text v from %s x',c.oid::regclass||':',
-				  case when c.oid='app.centers'::regclass then '-''status''-''status_version''' else '' end,c.oid::regclass) from pg_class c
-				where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace) order by c.oid""")) {
+				  case when c.oid='app.centers'::regclass then '%s' else '' end,c.oid::regclass) from pg_class c
+				where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace) order by c.oid"""
+				.replace("then '%s'", "then '" + centerColumns + "'"))) {
 			while (rs.next()) {
 				union.append(union.isEmpty() ? "" : " union all ").append(rs.getString(1));
 			}
@@ -299,6 +314,16 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, "select string_agg(e->>'name',',') from jsonb_array_elements(private.search_centers(now(),null)) e"))
 			.isEqualTo("기존 센터");
 		assertThat(one(s, "select private.list_my_centers(now())::text")).contains("기존 미발급 센터");
+		s.execute("rollback");
+	}
+
+	/** V26 전부터 있던 회원도 X2로 본인 정보를 읽는다. */
+	private static void checkProfile(Statement s) throws Exception {
+		String member = one(s, "select auth_user_id from app.members");
+		String session = one(s, "select id from private.auth_sessions where account_id='" + member + "'");
+		s.execute(AS_APP_ADMIN.formatted(member, session));
+		assertThat(one(s, "select concat_ws(',',name,birth_date,gender,phone) from private.get_profile(now())"))
+			.isEqualTo("기존 회원,2000-01-01,female,821000000001");
 		s.execute("rollback");
 	}
 

@@ -28,7 +28,7 @@ import com.gymapp.common.db.SqlStateErrorTranslator;
 
 /**
  * 보안 설정. 헬스 체크와 공개 엔드포인트(X1·01·A1·A2·A3·A5)만 익명으로 열고, A4·password-check·A6·E1 과 회원 경로
- * (02·03·04·28·32·34, V4 의 05~10)는 세션 검사를 통과한 회원 앱 접근 토큰, V4 관리자 경로(X3·35·36·37·X4)는 관리자 웹 접근 토큰이
+ * (X2·02·03·04·28·32·34, V4 의 05~10)는 세션 검사를 통과한 회원 앱 접근 토큰, V4 관리자 경로(X3·35·36·37·X4)는 관리자 웹 접근 토큰이
  * 필요하다(가입 완료 여부는 각 DB 함수가 판정한다). V9 의 X8 결과 확인은 두 토큰 모두 받는다. 그 밖의 경로는 모두 거절한다. 서버 세션·폼 로그인·HTTP Basic·CSRF 토큰은 쓰지 않는다
  * (관리자 인증 변경에는 AdminBrowserFilter가 출처·사용자 지정 헤더를 강제한다).
  *
@@ -56,7 +56,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PUT, "/api/v1/auth/password").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.POST, "/api/v1/auth/password-check", "/api/v1/auth/logout",
 						"/api/v1/auth/phone-change", "/api/v1/me/signup").hasRole("MEMBER_APP")
-				.requestMatchers(HttpMethod.GET, "/api/v1/me/signup-status", "/api/v1/me/notifications").hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/me/signup-status",
+						"/api/v1/me/notifications").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.PUT, "/api/v1/me/devices", "/api/v1/me/profile").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.DELETE, "/api/v1/me").hasRole("MEMBER_APP")
 				// V4 센터·신청(07 4장 05~10)

@@ -328,8 +328,9 @@ public class AuthService {
 	/**
 	 * 같은 세션의 비밀번호 확인 뒤 10분 안에만 허용한다(07 A6, 사용자 결정 2026-12-20. 지나면 REAUTH_REQUIRED). A1
 	 * (change_phone)으로 새 번호에 받은 인증번호를 확인하고 같은 거래에서 계정(31)과 회원(01)의 번호를 바꾼다. 세션은
-	 * 바뀌지 않는다. 새 번호를 다른 계정(미완료 포함)이 쓰면 INVALID_INPUT 이고 번호는 바뀌지 않는다. 오입력·만료·시도
-	 * 초과는 A2 와 같은 코드다. 최근 비밀번호 확인은 DB 함수도 같은 경계로 다시 판정한다.
+	 * 바뀌지 않는다. 오입력·만료·시도 초과는 A2 와 같은 코드다. 인증번호가 맞았는데 새 번호를 다른 계정(미완료 포함)이 쓰면
+	 * PHONE_TAKEN 이고 인증번호 소진까지 롤백한다. 이미 이 계정의 번호면 인증번호를 보지 않고 PHONE_UNCHANGED 다. 최근
+	 * 비밀번호 확인은 DB 함수도 같은 경계로 다시 판정한다.
 	 */
 	public void changePhone(AuthPrincipal principal, String rawPhone, String code) {
 		String phone = PhoneNumbers.normalize(rawPhone);
@@ -347,6 +348,7 @@ public class AuthService {
 		count("gym.auth.phone_change", result);
 		switch (result) {
 			case "ok" -> log.info("번호 변경 완료");
+			case "unchanged" -> throw new ApiException(ErrorCode.PHONE_UNCHANGED);
 			case "expired" -> throw new ApiException(ErrorCode.OTP_EXPIRED);
 			case "attempts_exceeded" -> throw new ApiException(ErrorCode.OTP_ATTEMPTS_EXCEEDED);
 			default -> throw new ApiException(ErrorCode.INVALID_INPUT);
