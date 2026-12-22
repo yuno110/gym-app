@@ -169,7 +169,7 @@ HTTP 2xx만 성공으로 보고 봉투의 ok도 함께 확인한다. 비2xx 응�
 | 02 signup_status | 인증 조회 () | 번호 입력 없이 현재 세션 본인의 registered:b만 반환한다. 관리자 전용은 권한 → 신규 인증번호 확인·복구 분기는 아래 절차 적용 |
 | 03 complete_signup | 인증 즉시 (Profile,termIds:u[],R) | N. 이 세션의 최근 인증번호 확인(10분)·확인된 번호·비밀번호 설정·가입 동의 두 종류·나이 확인(만 14세, 한국 날짜 기준 당일 허용). TERMS_CHANGED(409), REAUTH_REQUIRED, 번호 선점은 상태. 이미 가입한 계정은 같은 R·같은 입력이면 저장한 N, 새 R이면 기존 N(프로필을 덮지 않음), 같은 R에 다른 입력이면 REQUEST_CONFLICT → 성공 09, 유실 02, N 생성 전 거절은 결과 미기록 |
 | 04 update_profile | 회원 즉시 (Profile) | N. R 필수, 세 필드 모두 교체. 이름 양끝 공백(U+00A0 등 유니코드 공백 포함)을 제거하고 내부 공백은 보존한다. 재전송·X8도 동일하게 정규화한다. 공백뿐인 이름·나이 위반은 입력. 활성 연결에만 즉시 반영 → X2 |
-| X2 get_profile | 회원 조회 () | V26 구현. Profile,phone:Phone,loginMethod:phone. 본인의 현재 값만 준다. phone은 8210 뒤 8자리이고 loginMethod는 항상 phone이다. 센터 등록이 없거나 정지한 센터만 있어도 된다. 가입 전은 SIGNUP_INCOMPLETE, 관리자 토큰은 권한. 알림 설정 `pushEnabled:b,items:Pref[]`(Kind 표 순서로 종류별 한 번씩, 누락 설정 true)는 31과 함께 더한다(후속) → 04·A3 |
+| X2 get_profile | 회원 조회 () | V26 구현. Profile,phone:Phone,loginMethod:phone. 본인의 현재 값만 준다. phone은 8210 뒤 8자리이고 loginMethod는 항상 phone이다. 센터 등록이 없거나 정지한 센터만 있어도 된다. 가입 전은 SIGNUP_INCOMPLETE, 관리자 토큰은 권한. V37부터 알림 설정 `pushEnabled:b,items:Pref[]`(Kind 표 순서로 종류별 한 번씩, 누락 설정 true)를 함께 준다 → 04·A3 |
 | 34 request_withdrawal | 회원 변경 (R) | OK. 같은 세션의 최근 비밀번호 확인(5분)이 없으면 REAUTH_REQUIRED, 가입 미완료 계정은 SIGNUP_INCOMPLETE. R은 형식만 검사하고 기록하지 않는다(아래 탈퇴 절). 한 거래로 정리(등록 센터의 취소 마감 전 예약·대기 취소와 횟수 복구 포함, V6)와 계정·세션 삭제까지 끝낸다 → 로컬 정리·로그인 화면 |
 
 W는 공개 약관 사이트 기준 GET `/terms/{kind}/current.json`으로 시작한다. 웹 서버는 해당 종류 중 effective_at ≤ 서버 현재 시각인 최신 한 건을 application/json `{kind:s,version:s,effective_at:z,term_id:u,document_url:s}`로 준다. document_url은 같은 사이트의 GET `/terms/{kind}/{term_id}.html`에 해당하는 불변 HTTPS 주소다. text/html 원문의 head에 kind·version·effective_at·term_id를 각각 같은 이름의 meta name과 content로 싣는다. 요청 종류·주소·네 값의 일치를 확인하고 effectiveAt·termId·documentUrl로 변환해 원문 HTML을 body로 준다. 누락·불일치·전송 실패면 동의를 막고 현행본부터 다시 읽는다. 03에는 표시한 [service, privacy]의 termId 두 개, 06에는 center_share의 termId만 보낸다. 서버는 t 기준으로 현행 여부를 재판정한다. W의 현행 후보는 버전 목록(manifest)에서 DB 등록을 확인해 확정(`confirmed: true`)했고 철회되지 않은 항목뿐이며, 선택 함수가 요청마다 effective_at ≤ 현재 시각인 최신 건을 고른다. 미래 시행 버전을 미리 게시해 두면 그 시각에 자동으로 현행이 된다. 해당 종류에 현행이 없으면 404 또는 503이고 앱은 동의를 막는다. 게시한 원문 HTML과 manifest 항목은 지우지 않는다. 확정 항목은 바꾸지 않고, 미확정 항목은 철회(`withdrawn_at`)와 확정만 허용한다. W와 DB 서버의 시계 차이로 시행 직후 생기는 짧은 불일치는 앱의 재조회로 해소한다. TERMS_CHANGED에 따른 재조회에는 횟수·간격 제한을 두고(값은 O1 설계 때 정함), 제한에 걸리면 동의를 중단하고 다시 시도하도록 안내한다([호스팅 결정](terms-site-hosting.md) 4.2·4.3).
@@ -333,10 +333,10 @@ A6의 응답이 유실되면 다음 순서로 확인한다.
 | 28 list_notifications | 회원 조회 (C?) | Notification[]. createdAt 최신순·F → 29·30 |
 | 29 mark_read (V33 구현) | 회원 변경 (C?,F,R) | F. 범위 밖은 권한, 기존 읽음 시각 보존 → 28·09 |
 | 30 mark_all_read (V33 구현) | 회원 변경 (C?,R) | OK. 같은 범위 미읽음만 → 28·09 |
-| 31 set_push_preferences | 회원 즉시 (pushEnabled:b?,items:Pref[]?) | OK. 전체 또는 한 종류 이상 필수, items는 Kind 표 순서로 정규화하는 집합, 중복·미지원은 입력 → X2 |
+| 31 set_push_preferences | 회원 즉시 (pushEnabled:b?,items:Pref[]?) | OK. 전체 또는 한 종류 이상 필수, items는 Kind 표 순서로 정규화하는 집합, 중복·미지원은 입력. V37 구현. null과 빈 배열은 없는 것으로 본다. 가입 미완료는 SIGNUP_INCOMPLETE → X2 |
 | 32 register_device | 회원 즉시 (token:s,platform:Platform,reset:b,R) | V. 공백 토큰은 입력, 가입 미완료는 SIGNUP_INCOMPLETE. 같은 N·S·토큰의 reset=false는 V 유지, 그 밖에는 같은 N·S 또는 같은 토큰의 행을 지우고 새 V(회원 기준선 단계 구현). 로그인·시작·복귀 때 확정된 U·S에 V를 묶어 등록, 유실은 원 S의 X8 → E6·E1 |
-| E6 push-read | 회원 GET `/api/v1/me/push/deliveries?reference=&deviceId=` (reference:s,V) | Delivery[] 0~1건. 불일치·만료·삭제·skipped는 빈 배열 → 표시 전 재검사 |
-| E7 push-resume | 회원 GET `/api/v1/me/push/pending?deviceId=` (V) | Delivery[] 생성 최신순·F. 같은 등록에서 시도된 적격 건만 → 표시 후 32 |
+| E6 push-read | 회원 GET `/api/v1/me/push/deliveries?reference=&deviceId=` (reference:s,V) | Delivery[] 0~1건. 불일치·만료·삭제·skipped는 빈 배열. V37 구현. 두 값 모두 필수이고 다른 키는 입력 → 표시 전 재검사 |
+| E7 push-resume | 회원 GET `/api/v1/me/push/pending?deviceId=` (V) | Delivery[] 생성 최신순·F. 같은 등록에서 시도된 적격 건만. V37 구현 → 표시 후 32 |
 
 <a id="notices"></a>
 
@@ -372,6 +372,10 @@ A6의 응답이 유실되면 다음 순서로 확인한다.
 기기에서 32끼리, 또 인증·로그아웃과 직렬화한다. 전송 전에 원 U·S·R·token·platform·reset을 보호하고 V를 저장할 때까지 E1을 보류한다. 유실되면 재시작 후에도 원 S로 X8(register_device,R,null,{token,platform,reset})을 조회한다. DONE은 원 요청 결과다. 아직 미결인 원 U·S·R에만 V를 복구한다. 이미 끝난 R의 늦은 결과로 현 V나 표시 기록을 덮어쓰지 않는다. 미결 중 토큰 변경 등으로 재교체가 필요하면 수신을 계속 막고 원 요청 확정 뒤 최신 토큰으로 새 R의 reset=true를 한 번 실행한다. 종료 시작 전 UNKNOWN은 동일 S·R·입력으로만 복구한다. 같은 R에서 token·platform·reset 또는 검증한 S가 다르면 REQUEST_CONFLICT다. 종료 중 새 등록·자동 재전송은 막고 원 요청의 결과 확인만 허용한다. V나 미등록 여부가 불명확하면 null로 대체하지 않고 재조회·운영 확인한다.
 
 업체(Expo)에는 자동 표시·소리·배지 없는 불투명 참조만 보낸다. 미완료 로그아웃을 먼저 복구한 앱은 신호 수신 시 E6(reference,현재 V), 시작·복귀 시 28을 호출한다. 마지막 토큰·U·S·V 및 표시 기록이 유지된 경우에만 등록 갱신 **전** E7을 호출한다. 서버는 S7에서 대상 S의 유효성과 N 귀속을, E6·E7에서 인증된 U·S의 현재 N을 확인한다. 세 경로 모두 이력·발송·등록의 N 일치, F·V·S·등록 시각, 수명·연결·세션과 전체·종류별 ON을 다시 확인한다. E6는 입력 V가 참조·현 등록·발송의 V와 모두 같고 참조 S와 등록 시각도 현재 인증 세션 및 등록과 일치해야 한다. 불일치는 []다. sending도 허용한다. 앱은 계정·등록 교체와 표시를 직렬화하고 표시 직전 요청 당시와 현재의 U·S·V·토큰 및 표시 이력을 대조해 현재 등록이 유지되고 미표시일 때 F별 한 번만 이력과 동일한 제목·본문으로 표시한다. 이전 표시·예약·늦은 응답은 폐기한다. 이력 조회 자체를 푸시로 표시하지 않는다. [백그라운드 실행 제약](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app) 때문에 T18 실기기 확인 전 전달을 보장하지 않는다. 같은 토큰·U·S·V와 표시 기록(정상적인 빈 기록 포함)이 유지된 복귀는 E7 확인·표시 후 32(reset=false)로 갱신한다. 최초 등록·토큰 또는 U·S 변경·V나 표시 기록 유실은 이전 E7 없이 인증 확정 후 32(reset=true)로 등록한다. 토큰 변경 감지·로그인 전환 시작·V 유실 또는 같은 토큰·U·S·V에서 표시 기록만 유실된 순간부터 진행 중 응답을 무효화하고 E6·E7과 표시를 막는다. 미결 32가 있으면 원 입력으로 먼저 복구한다. 정상 갱신 결과만으로 유실된 기록을 빈 기록으로 대체하지 않는다. 교체 결과인 새 V와 빈 표시 기록을 저장하고 해당 R의 미결 상태를 해제하는 작업을 원자적으로 마친 뒤 수신을 재개한다. 정상 갱신에서 서버의 기존 등록이 없어 새 V가 발급돼도 새 기록을 함께 저장한다.
+
+<a id="push-signal"></a>
+
+**V37의 신호** · 업체로 가는 값은 `to`, `data:{reference}`, `contentAvailable:true`, `priority:"normal"`, `ttl`뿐이다. 앱은 `data.reference`를 E6의 `reference`에 그대로 넣는다. 참조는 보낼 때부터 24시간(수업 시작 전 알림은 시작까지) 유효하고 보낼 때마다 다르다. 같은 알림인지는 E6·E7의 `notificationId`로 판정한다. 알림이 생긴 지 24시간이 지나면 새로 보내지 않는다. 32의 정상 갱신(reset=false)도 등록 시각을 바꿔 그전에 보낸 참조의 E6은 `[]`가 된다. 그래서 복귀 때 E7을 32보다 먼저 부른다.
 
 S7·E6·E7의 pushBefore는 class_reminder만 DB 21에 복사한 시작 시각이고 나머지는 null이다. class_reminder는 실제 시각이 이 값 미만일 때만 준비 승인·업체 호출·수신 및 복귀 조회·표시를 허용한다. 정각부터 유효 점유의 미승인 준비는 skipped, 이미 승인했으면 호출을 생략하고 점유 만료 후 재검사한다. 정각부터 해당 건을 E6·E7에서 제외하고 앱도 표시 직전 다시 검사한다. 기존 내역은 유지하고 전송한 신호의 회수는 보장하지 않는다.
 
@@ -721,7 +725,7 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 | S2 센터 작업(@Scheduled + ShedLock) | due_centers(t,operation) → C 목록. call_system_command(t,operation,C) → 처리 수 i. 매분 expire_waits, 30초마다 remind_classes, 한국시간 10·13·16·19시 remind_passes. 센터별 한 거래로 마감 대기를 종료하거나 21과 해당 표식을 기록한다. 재실행 신규 효과가 없으면 0건 |
 | S3 정리 작업 | 매시간 prune_notifications(t), prune_auth(t,보관 초), prune_command_results(t) → 삭제 수 i. 21·25 생성 30일 경과(기기 등록은 원 세션 종료도 필요), 32·33 만료와 34·35 발송·실패 7일 경과 재검사. 23은 32 삭제 때 연쇄 삭제 |
 | S5 미완료 정리 작업 | 10분마다 incomplete_accounts(cutoff:z)로 U를 선별하고 cleanup_incomplete(U,cutoff:z) → 정리 수 i. member 계정만, 관리자·완료 제외. U 잠금 아래 재검사 후 같은 거래에서 계정과 세션을 지운다 |
-| S6 발송 작업자 | claim_push(outboxId:u,leaseSeconds:i) → 0건 또는 attempt:i,leaseUntil:z. 도래 pending·점유 만료 sending만 양수 기간 점유, 시도 증가와 승인 번호 초기화 → S7 |
+| S6 발송 작업자 | V37 구현([인자와 결과](05-database-functions.md#push-v37)). claim_push(outboxId:u,leaseSeconds:i) → 0건 또는 attempt:i,leaseUntil:z. 도래 pending·점유 만료 sending만 양수 기간 점유, 시도 증가와 승인 번호 초기화 → S7 |
 | S7 준비 전용 | prepare_push(outboxId:u,attempt:i) → 0건/skipped 또는 token:s,F,V,S,registeredAt:z,leaseUntil:z,pushBefore:z?,reference:s. 6절의 N 귀속·전체 및 종류별 ON 등 발송 조건을 다시 검사하고 현 시도·미만료·승인 번호 NULL인 sending에서만 수신 거절을 skipped로 바꾼다. 허용은 같은 조건으로 승인 번호를 현 시도로 원자적으로 갱신한 한 건만 반환한다. 중복은 무변경 0건. 커밋 후 기한 내 업체 한 번 호출 → S8 |
 | S8 결과 전용 | finish_push(outboxId:u,attempt:i,result:s,errorCode:s?,V,S,registeredAt:z) → 반영 수 i. 현재 점유·시도·승인 번호·기한 불일치 0건. sent, 재시도 pending, 최종 failed. 무효 토큰은 같은 등록만 삭제. S7 확정 롤백은 유효한 같은 점유로 재시도한다. S7 승인 응답 유실은 발송·같은 점유 재준비 없이 만료 후 S6부터, 업체 응답 유실은 S8에서 재시도 pending으로 처리한다. 외부 전달은 중복될 수 있다. 재시도 간격 30초 → 2분 → 10분 → 1시간 → 6시간, 점유 60초는 기존 결정대로 |
 | S9 수신 함수 | private.read_push(U,S,reference:s,V) → E6, private.resume_push(U,S,V) → E7. Spring이 검증한 U·S와 앱의 필수 V를 전달하며 등록 불일치는 [], 토큰 반환 금지 |
@@ -741,7 +745,7 @@ S2의 시작 전 알림은 미폐강·확정·등록 상태에서 확정과 최�
 | I1 | 보호 진입점·정책 → private.check_actor. 13·14 → private.class_counts(숫자만), 지난 상세 → private.past_pass_name(이름만) |
 | I2 | 변경 → private.call_command, private.run_command, private.resolve_result. 판정 시각·주체·해시 대조 후 업무 분기, 일시 실패는 저장점 없이 오류로 거래 전체 롤백(Spring이 TEMPORARILY_UNAVAILABLE로 변환) |
 | I3 | 03·06 → core.check_terms. A6 → change_phone(계정과 01.phone 동시 변경). 충돌은 거래 롤백 |
-| I4 | 36 → private.max_active_order, 34 → private.withdrawal_centers, 07·08·34 → core.erase_join, 12·38·34 → core.disconnect. 해제 시 private.skip_disconnected_push로 일반 미발송만 중단. V8: 12·38만 core.disconnect를 부르고(34는 같은 정리 함수를 직접), 24가 없어 발송 중단은 24 단계에서 잇는다 |
+| I4 | 36 → private.max_active_order, 34 → private.withdrawal_centers, 07·08·34 → core.erase_join, 12·38·34 → core.disconnect. 해제 시 private.skip_disconnected_push로 일반 미발송만 중단. V8: 12·38만 core.disconnect를 부른다(34는 같은 정리 함수를 직접). V37에서 발송 중단을 이었고 34는 연쇄 삭제로 24가 사라진다 |
 | I5 | 13·14·22~25·관리자 변경 → core.check_booking, core.close_bookings, core.promote_waitlist. 상태 전이마다 core.record_booking_event |
 | I6 | 권·예약 효과 → core.apply_ledger, core.refresh_exhaustion. 사건별 core.notify는 수신자·원인 키 중복 검사 후 DB 21을 생성하고 생성 당시 전체·종류별 ON인 유효 S 기기에만 같은 거래에서 DB 24 추가. 이후 ON 소급 없음 |
 

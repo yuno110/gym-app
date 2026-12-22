@@ -700,6 +700,19 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V21 `center_actions`, V19 `staff_events` | 앱 관리자 행에 45와 잇는 트리거를 더했다. 열과 값은 그대로다 |
 | 없음 | 45 `app_admin_activities`, `gym_platform_log`·`gym_platform_read`, 저장·조회 함수와 동작 목록 |
 
+## V37 푸시 설정과 발송 (2026-12-23)
+
+[V37](../src/main/resources/db/migration/V37__push_preferences_and_delivery.sql)은 J6의 22·24와 발송 함수를 Spring 구조로 옮긴다. V1~36의 파일과 기존 행의 값은 그대로다. 권한은 [06 V37](../../docs/backend/06-security.md#v37-app)에 있다.
+
+| 기존 구현 | V37 변경 |
+|---|---|
+| J6 22·24 | 같은 뜻으로 만들고 24에 영수증용 티켓 열 네 개를 더했다 |
+| J6 발송 함수(pg_cron·pg_net·Edge) | Spring `PushWorker`가 점유·준비·결과 함수를 부른다. 토큰 읽기, 결과 반영, 내용 조회의 역할을 나눴다 |
+| J6 알림 생성 함수 안의 발송 대기 생성 | 21의 문장 트리거 `create_push_outbox`로 옮겼다 |
+| V8 `core.disconnect` | 해제할 때 `skip_disconnected_push`를 부르는 한 줄을 더했다 |
+| V26 `get_profile` | 다시 만들어 `push_enabled`와 `items`를 더했다 |
+| V34 `get_command_result` | `set_push_preferences`의 대조를 더했다 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
-J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
+J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

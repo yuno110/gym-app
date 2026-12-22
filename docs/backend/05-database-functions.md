@@ -138,6 +138,31 @@ core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종�
 - **거래 경계** · 성공한 변경의 기록은 업무와 한 거래다. 응답을 잃거나 서버가 멈춰도 업무와 함께 남고, 기록할 수 없으면 업무도 확정되지 않는다. 조회·거절·오류·재전송은 업무 거래 밖의 짧은 거래로 저장한다. 업무가 되돌려져도 실패 기록은 남는다.
 - **로그인 이력** · `admin_fail`·`admin_finish`·`admin_password`·`admin_logout`에 44 기록을 더했다. 직원에게는 아무것도 남지 않는다.
 
+<a id="push-v37"></a>
+
+### 푸시 설정과 발송 (V37)
+
+위 [8절](#notify)의 규칙을 아래 함수로 만들었다. 작업자 함수는 모두 첫 인자로 시각 t를 받고 `greatest(t, clock_timestamp())`로 판정한다. 회원이나 관리자 문맥에서 부르면 거절한다.
+
+| 함수 | 처리 |
+|---|---|
+| `set_push_preferences(t,input,R)` | 01 행을 잠그고 보낸 항목만 저장한다. 공통 25 결과를 남기며 X8이 같은 규칙으로 입력을 정규화한다 |
+| `create_push_outbox()` | 21 INSERT 문장이 끝날 때 도는 트리거. 알림이 생기는 길이 늘어도 빠지지 않는다. 한 문장의 알림 전체를 한 번에 처리하고 기기를 id 순서로 FOR KEY SHARE 잠근다 |
+| `due_push(t,limit)` | 도래한 pending과 점유가 끝난 sending의 id. 잠그지 않는다 |
+| `claim_push(t,id,lease_seconds)` | 8절 1번. 이미 6번 시도한 채 점유가 끝난 행은 failed(`lease_expired`)로 끝낸다 |
+| `prepare_push(t,id,attempt)` | 8절 2번. `ready`와 발송 값 또는 `skipped`를 준다. 참조는 Spring이 만든다. 알림이 생긴 지 24시간이 지났으면 skipped(`expired`), 그 밖의 불허는 skipped(`not_receivable`)다 |
+| `finish_push(t,id,attempt,result,error_code,V,S,registered_at,ticket)` | 8절 3번. result는 sent·retry·failed·unregistered다. retry는 다음 간격이 없으면 failed가 된다 |
+| `close_push(t,all,limit)` | 켜져 있으면 24시간 넘게 밀린 pending을 skipped(`expired`)로, 꺼져 있으면 남은 pending과 점유가 끝난 sending을 모두 skipped(`disabled`)로 끝낸다 |
+| `claim_receipts(t,limit)`·`finish_receipt(t,id,ticket,result,error_code)` | 티켓을 받은 지 15분 뒤부터 15분마다 영수증을 확인한다. 24시간이 지나면 그만둔다. 일시 오류면 다시 pending, 무효 토큰이면 보낼 때와 같은 등록만 지운다 |
+| `read_push(t,id,V,S,registered_at,expires_at,current_V)` | 8절 5번. 참조는 Spring이 풀어 값으로 넘긴다 |
+| `resume_push(t,V)` | 8절 6번. 시도한 적이 있고 skipped가 아닌 행을 최신순으로 준다. failed도 포함한다 |
+| `skip_disconnected_push(C,N)` | `core.disconnect`가 12·38 거래에서 부른다. 34는 계정 삭제 연쇄로 24가 사라진다 |
+
+- **순서** · 23 → 24 순으로 잠근다. 업체를 부르는 동안에는 DB 거래를 열어 두지 않는다.
+- **재시도** · 30초 → 2분 → 10분 → 1시간 → 6시간이라 최대 6번 시도한다. 알림이 생긴 지 24시간이 지나면 남은 횟수와 관계없이 끝난다.
+- **발송 스위치** · `gym.push.enabled`(기본 꺼짐)를 DB 연결마다 설정값 `gym.push_enabled`로 넘긴다. 꺼져 있으면 24를 만들지 않아 나중에 켜도 밀린 것이 나가지 않는다.
+- **작업자** · 발송은 `@Scheduled`가 아니라 자기 스레드 하나로 5초마다 돈다. ShedLock을 쓰지 않고 행 점유로 여러 서버의 중복을 막는다. 한 요청에 최대 100건을 보낸다.
+
 ### 제한된 운영 작업
 
 [관리자 본인 인증](07-api-specification.md#admin-auth)은 [V17·V18 전용 함수](06-security.md#roles)를 쓴다. admin_begin의 예약 뒤 거래 밖에서 BCrypt를 대조하고 admin_fail 또는 admin_finish로 확정한다. 계정 잠금 뒤 상태와 해시를 다시 대조하고 임시값이면 소진과 제한 S 생성을 함께 커밋한다. admin_touch는 만료 시 삭제를 커밋하고 빈 인증을 반환한다. admin_rotate는 재사용 폐기를 커밋하며 무활동 시간을 연장하지 않는다. admin_password는 최근 확인과 해시를 재검사하고 일반 변경은 현재 S만 유지하며 최초 변경은 모든 S를 종료한다.
@@ -245,7 +270,7 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 | 주체·호출 | 읽는 열과 반환 예 |
 |---|---|
 | 공개 app_versions(platform) 단건 조회 | 28의 platform, minimum_build, latest_build, store_url. 최소 미만은 차단, 최신 미만은 업데이트 안내다. 누락은 정상 최신으로 간주하지 않고 재조회한다. |
-| 회원 get_profile() | V26은 본인 01의 프로필·phone만 읽고 로그인 수단 휴대폰은 Spring이 붙인다. push_enabled와 22.kind·enabled(누락 설정은 true)는 31과 함께 더한다(후속). 테마·시스템 설정 따름은 앱이 처리한다. |
+| 회원 get_profile() | V26은 본인 01의 프로필·phone만 읽고 로그인 수단 휴대폰은 Spring이 붙인다. V37부터 push_enabled와 22의 종류 12개(누락 설정은 true)를 Kind 표 순서로 함께 준다. 테마·시스템 설정 따름은 앱이 처리한다. |
 | 관리자 list_activities(C, from, until, 동작?)·get_activity(C, 사건) | [V27](../../backend/src/main/resources/db/migration/V27__center_activity_history.sql). `history_viewer`로 열람 자격을 확인한 뒤 `center_actions`와 39를 센터·기간으로 먼저 좁혀 합치고 대상 종류마다 한 번씩 이름을 붙인다. 기간은 한국 날짜 최대 93일이다. 목록 함수의 소유자는 사유·전후 값을 읽지 못하고 한 건 함수만 읽는다. [노출 규칙](07-api-specification.md#draft-q63)은 07에 있다. |
 | 관리자 list_class_types(C)·query_center_members(C, 이름?, 번호?, 상태[]?)·list_center_classes(C, from?, until?, L[]?) | [V28](../../backend/src/main/resources/db/migration/V28__center_basic_reads.sql). 공통 입구 `center_reader`가 `center_actor`로 자격을 확인하고, 행 정책이 같은 센터를 여는지까지 본다. 회원은 등록 중이면 현재 값, 끝났으면 최신 사본을 붙인 뒤 거른다. 수업은 센터와 기간 또는 ID로 먼저 좁히고 예약을 한 번에 센다. 수업 ID가 하나라도 맞지 않으면 전부 GA004다. [조건과 응답](07-api-specification.md#draft-q61)은 07에 있다. |
 | 관리자 get_today_summary(C)·count_join_requests(C) | [V29](../../backend/src/main/resources/db/migration/V29__attendance_dashboard.sql). 입구는 V28의 `center_reader`다. 오늘 현황은 그날 수업을 한 번 읽고 예약을 한 번에 센다. 활성 직원이면 권한 없이 부르고, 승인 대기 건수는 `application_manage`가 필요하다. 둘 다 숫자만 준다. [세는 기준](07-api-specification.md#draft-beta-order)은 07에 있다. |
@@ -447,7 +472,7 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 
 ### 커밋 후 발송 작업자
 
-서버 전용이며 각 DB 단계는 짧은 별도 거래다. 발송은 Spring의 발송 작업자가 24를 짧은 주기로 훑어 수행한다(전환 전 U2의 pg_cron 5초 + pg_net을 재해석, 주기는 골격 단계에서 확정). 업체(Expo) 대기 동안 업무 잠금을 잡지 않는다. read_push와 resume_push는 X 없이 Spring이 검증한 U·S로 check_actor를 다시 거친다. 외부에는 자동 표시·소리·배지 없는 데이터 신호만 보낸다. 난수 기반 불투명 참조(서버만 해석 가능한 인증 암호문에 24.id·V·S·등록 시각·만료를 결합) 외에 제목·본문·계정·센터·이동 정보는 싣지 않는다. 참조 자체로 조회 권한은 생기지 않는다. class_reminder는 준비 승인 직전·업체 호출 직전·수신 및 복귀 조회·앱 표시 직전마다 실제 시각이 21.push_before 미만이어야 한다. 정각부터 미승인 준비는 수신 불허, 호출은 생략하고 조회 결과와 표시에서 제외한다. 이미 승인한 뒤 기한을 넘기면 보내지 않고 점유 만료 후 재검사한다. 기존 내역은 유지한다.
+서버 전용이며 각 DB 단계는 짧은 별도 거래다. 발송은 Spring의 발송 작업자가 24를 짧은 주기로 훑어 수행한다(전환 전 U2의 pg_cron 5초 + pg_net을 재해석, 주기는 V37에서 다시 5초로 정했다). 업체(Expo) 대기 동안 업무 잠금을 잡지 않는다. read_push와 resume_push는 X 없이 Spring이 검증한 U·S로 check_actor를 다시 거친다. 외부에는 자동 표시·소리·배지 없는 데이터 신호만 보낸다. 난수 기반 불투명 참조(서버만 해석 가능한 인증 암호문에 24.id·V·S·등록 시각·만료를 결합) 외에 제목·본문·계정·센터·이동 정보는 싣지 않는다. 참조 자체로 조회 권한은 생기지 않는다. class_reminder는 준비 승인 직전·업체 호출 직전·수신 및 복귀 조회·앱 표시 직전마다 실제 시각이 21.push_before 미만이어야 한다. 정각부터 미승인 준비는 수신 불허, 호출은 생략하고 조회 결과와 표시에서 제외한다. 이미 승인한 뒤 기한을 넘기면 보내지 않고 점유 만료 후 재검사한다. 기존 내역은 유지한다.
 
 1. claim_push(outbox_id:uuid,lease_seconds:i) → 시도 번호 i와 기한 z. 24의 도래한 pending 또는 lease_until이 지난 sending만 조건부로 sending으로 바꾸고 attempts를 1 늘려 새 기한과 approved_attempt=NULL을 쓴다. 기한은 서버가 정한 양수다. 이미 점유 중이면 0건이다.
 2. prepare_push(outbox_id:uuid,attempt:i) → 0건, skipped 또는 (token,F,V,S,registered_at:z,lease_until:z,push_before:z?,신호 참조:s). 23 → 24 순으로 잠그고 새 문장에서 24 존재·sending·같은 attempts·approved_attempt IS NULL·현재 시각 < lease_until을 검사한다. 하나라도 틀리면 무변경 0건이다. 유효 점유에 한해 21 수명·push_before·N, 23의 N·S·V·등록 시각과 유효 세션, 01·22 스위치, 08 연결(두 예외 제외)을 직전 재검사한다. 수신 불허일 때만 같은 점유 조건으로 skipped와 기한 NULL을 쓰고, 조건을 잃으면 0건이다. 허용 시 위 조건으로 approved_attempt=attempts를 원자적으로 갱신한 1건만 커밋 후 신호 한 번을 승인한다. 중복 준비는 0건이다. 확정 롤백이면 유효한 같은 점유로 재시도하고 승인 응답 유실이면 업체 호출·같은 점유 재준비 없이 기한 후 재점유한다. 발송 작업자는 기한이 지났으면 보내지 않고 새 점유부터 시작한다. 인계가 먼저면 이전 V로 승인할 수 없고 승인 직후 인계돼도 이미 나간 신호로 이전 내용을 표시할 수 없다.
