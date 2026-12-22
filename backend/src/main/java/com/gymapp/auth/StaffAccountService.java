@@ -24,7 +24,8 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 public class StaffAccountService {
 
-	private static final Set<String> INPUT_KEYS = Set.of("loginId", "accountId", "expectedVersion", "permissions");
+	private static final Set<String> INPUT_KEYS = Set.of("loginId", "accountId", "expectedVersion", "permissions",
+			"reason");
 
 	enum Change {
 		ISSUE_HEAD(true), RESET_HEAD(true), ISSUE_COACH(true), REPLACE_COACH_PERMISSIONS(false),

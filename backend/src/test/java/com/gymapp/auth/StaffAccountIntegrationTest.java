@@ -43,7 +43,8 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 		history = ROOT + "centers/" + center + "/staff-history";
 		try (Connection db = deployConnection()) {
 			exec(db,"insert into private.accounts(id,kind,login_id) values (?,'admin',?)",operator,id());
-			exec(db,"insert into private.app_admins(account_id,granted_at) values (?,now())",operator);
+			exec(db,"insert into private.app_admins(account_id,granted_at) values (?,?)",operator,
+				odt(clock.base().minusSeconds(1)));
 		}
 		app = adminSession(operator,null).token();
 	}
@@ -99,6 +100,11 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 		return Map.of("expectedVersion",n,"requestId",UUID.randomUUID());
 	}
 
+	/** AM11-head는 V23부터 사유가 필수다. */
+	private static Map<String,Object> headReset(int n) {
+		return Map.of("expectedVersion",n,"reason","본인 요청","requestId",UUID.randomUUID());
+	}
+
 	private static Map<String,Object> permissions(int n,List<String> values) {
 		return Map.of("expectedVersion",n,"permissions",values,"requestId",UUID.randomUUID());
 	}
@@ -138,22 +144,23 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 		assertThat(ok(get(ME,token)).get(0).path("permissions").size()).isEqualTo(12);
 		assertFailure(get(ACCOUNTS,token),403,"ACCESS_DENIED");
 		assertFailure(get(PLATFORM+"centers",newMemberToken()),403,"ACCESS_DENIED");
-		assertFailure(post(ACCOUNTS+"/"+operator+"/reset",app,version(1)),400,"INVALID_INPUT");
-		var reset = version(1);
+		assertFailure(post(ACCOUNTS+"/"+operator+"/reset",app,headReset(1)),400,"INVALID_INPUT");
+		var reset = headReset(1);
 		String path = ACCOUNTS+"/"+u+"/reset";
 		var renewed = ok(post(path,app,reset));
 		assertFailure(get(ME,token),401,"SESSION_INVALID");
 		assertFailure(signIn(name,PASSWORD),400,"INVALID_INPUT");
 		assertThat(ok(post(path,app,reset)).size()).isOne();
-		assertFailure(post(path,app,version(1)),409,"STATE_CHANGED");
-		var args = Map.of("accountId",u,"expectedVersion",1);
+		assertFailure(post(path,app,version(1)),400,"INVALID_INPUT");
+		assertFailure(post(path,app,headReset(1)),409,"STATE_CHANGED");
+		var args = Map.of("accountId",u,"expectedVersion",1,"reason","본인 요청");
 		assertThat(ok(query(app,"reset_head",(UUID)reset.get("requestId"),null,args)).path("result").size()).isOne();
 		assertFailure(query(app,"reset_head",(UUID)reset.get("requestId"),center,args),400,"INVALID_INPUT");
-		ok(post(path,app,version(2)));
+		ok(post(path,app,headReset(2)));
 		assertFailure(signIn(name,renewed.path("temporaryPassword").asString()),400,"INVALID_INPUT");
 		assertThat(count("select count(*) from private.staff_events where center_id=?",center)).isEqualTo(3);
 		try (Connection db = deployConnection()) {
-			exec(db,"update private.app_admins set revoked_at=now() where account_id=?",operator);
+			exec(db,"update private.app_admins set revoked_at=? where account_id=?",odt(clock.base()),operator);
 			exec(db,"update private.app_admins set revoked_at=null where account_id=?",operator);
 		}
 		assertFailure(get(ACCOUNTS,app),401,"SESSION_INVALID");
@@ -179,8 +186,8 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 			assertThat(row.path("role").asString()).isIn("app_admin","head");
 		}
 		assertFailure(get(ACCOUNTS+"/"+u,app),400,"INVALID_INPUT");
-		assertFailure(post(ACCOUNTS+"/"+u+"/reset",app,version(1)),400,"INVALID_INPUT");
-		for (String other : List.of(coach,app,newAdmin(provisionCenter("다른 지점")).token())) {
+		assertFailure(post(ACCOUNTS+"/"+u+"/reset",app,headReset(1)),400,"INVALID_INPUT");
+		for (String other : List.of(coach,newAdmin(provisionCenter("다른 지점")).token())) {
 			assertFailure(get(coaches,other),403,"ACCESS_DENIED");
 			assertFailure(get(path,other),403,"ACCESS_DENIED");
 			assertFailure(get(history,other),403,"ACCESS_DENIED");
@@ -188,6 +195,13 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 			assertFailure(query(other,"issue_coach",(UUID)initial.get("requestId"),center,
 				Map.of("loginId",name,"permissions",INITIAL)),403,"ACCESS_DENIED");
 		}
+		// V23부터 앱 관리자는 같은 코치와 이력을 읽는다. 사유 없는 초기화와 최고 관리자의 결과는 열리지 않는다.
+		assertThat(ok(get(coaches,app))).isEqualTo(ok(get(coaches,head)));
+		assertThat(ok(get(path,app))).isEqualTo(ok(get(path,head)));
+		assertThat(ok(get(history,app))).isEqualTo(ok(get(history,head)));
+		assertFailure(post(path+"/reset",app,version(1)),400,"INVALID_INPUT");
+		assertThat(ok(query(app,"issue_coach",(UUID)initial.get("requestId"),center,
+			Map.of("loginId",name,"permissions",INITIAL))).path("state").asString()).isEqualTo("UNKNOWN");
 		assertFailure(get(coaches+"/"+operator,head),403,"ACCESS_DENIED");
 		assertThat(ok(call("PUT",path+"/permissions",head,permissions(1,HISTORY))).size()).isOne();
 		var mine = ok(get(ME,coach)).get(0);
@@ -196,12 +210,14 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 		assertFailure(get(ROOT+"centers/"+center+"/join-requests",coach),403,"ACCESS_DENIED");
 		var log = ok(get(history,coach));
 		assertThat(log.size()).isEqualTo(3);
-		for (var event : log) assertThat(event.propertyNames())
-			.containsExactlyInAnyOrder("occurredAt","actorLoginId","operation");
+		for (var event : log) assertThat(event.propertyNames()).containsExactlyInAnyOrderElementsOf(
+			event.path("operation").asString().equals("issue_head") ? List.of("occurredAt","operation","actorRole")
+				: List.of("occurredAt","operation","actorRole","actorLoginId"));
 		var events = ok(get(history,head));
 		assertThat(events.get(0).path("accountId").asString()).isEqualTo(u);
-		for (var event : events) assertThat(event.propertyNames())
-			.containsExactlyInAnyOrder("occurredAt","actorLoginId","operation","accountId");
+		for (var event : events) assertThat(event.propertyNames()).containsExactlyInAnyOrderElementsOf(
+			event.path("operation").asString().equals("issue_head") ? List.of("occurredAt","operation","actorRole","accountId")
+				: List.of("occurredAt","operation","actorRole","actorLoginId","accountId"));
 		ok(call("PUT",path+"/permissions",head,permissions(2,List.of())));
 		assertFailure(get(history,coach),403,"ACCESS_DENIED");
 		assertThat(ok(get(ME,coach)).get(0).path("permissions").size()).isZero();
@@ -340,7 +356,7 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 		assertThat(ok(query(head,"issue_coach",r,center,args)).path("state").asString()).isEqualTo("DONE");
 		revokeAdmin(center,actor);
 		assertFailure(get(coaches,head),403,"ACCESS_DENIED");
-		assertFailure(post(ACCOUNTS+"/"+headAccount+"/reset",app,version(1)),403,"ACCESS_DENIED");
+		assertFailure(post(ACCOUNTS+"/"+headAccount+"/reset",app,headReset(1)),403,"ACCESS_DENIED");
 		assertFailure(query(head,"issue_coach",r,center,args),403,"ACCESS_DENIED");
 		grantAdmin(center,headAccount,UUID.randomUUID());
 		assertThat(ok(query(head,"issue_coach",r,center,args)).path("state").asString()).isEqualTo("UNKNOWN");
@@ -390,7 +406,7 @@ class StaffAccountIntegrationTest extends CenterIntegrationTestSupport {
 		assertThat(count("""
 			select count(*) from information_schema.columns where table_schema='private' and table_name='staff_events'
 			  and column_name not in ('id','occurred_at','center_id','actor_account_id','actor_id','actor_kind',
-			    'staff_id','operation','target_id','version')
+			    'staff_id','operation','target_id','version','reason','before_value','after_value')
 			""")).isZero();
 	}
 }
