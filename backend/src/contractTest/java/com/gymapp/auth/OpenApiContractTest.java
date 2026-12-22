@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeSet;
@@ -95,7 +97,14 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 			AdminBootstrap.execute(c, "contract.operator", operatorPassword, false);
 		}
 		// 부여 시각은 DB 시계, 요청 시각은 멈춘 시험 시계다. 부여 뒤 요청이 되도록 다른 자료를 만들기 전에 맞춘다.
-		this.clock.advance(Duration.between(this.clock.instant(), Instant.now()).plusSeconds(5));
+		// 초 단위를 지킨다(AuthTestConfig). 마이크로초 아래 자리가 섞이면 DB가 올림한 인증 시각이 멈춘 시계보다 뒤가 되어 REAUTH_REQUIRED가 난다.
+		Instant granted;
+		try (Connection c = deployConnection(); var row = c.createStatement().executeQuery("select clock_timestamp()")) {
+			row.next();
+			granted = row.getObject(1, OffsetDateTime.class).toInstant();
+		}
+		this.clock.advance(Duration.between(this.clock.base(), granted.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1)));
+		assertThat(this.clock.base()).isAfter(granted).isEqualTo(this.clock.base().truncatedTo(ChronoUnit.SECONDS));
 		ensureTerms();
 		var center = provisionCenter("계약 시험");
 		String phone = newPhone();

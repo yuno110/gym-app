@@ -14,8 +14,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -333,6 +337,40 @@ class AppAdminCenterBusinessIntegrationTest extends HoldPassSupport {
 			assertFailure(x8(app.token(), t.op(), r, c, other), 409, "REQUEST_CONFLICT");
 			assertThat(actions()).as(t.op()).isEqualTo(before + 1);
 		}
+	}
+
+	/** jsonb에 담을 수 없는 NUL은 입력 오류다. 응답과 앱 로그에 입력값을 남기지 않는다. */
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void nulInReasonsIsAnInputErrorWithoutEffectsOrLeaks(CapturedOutput output) throws Exception {
+		Gym gym = newGym("NUL 사유");
+		UUID c = gym.center();
+		UUID p = holdPass(gym, registered(gym));
+		String row = "select to_jsonb(p)::text from app.passes p where id=?";
+		String before = text(row, p);
+		long ledger = count("select count(*) from app.pass_ledger where pass_id=?", p);
+		long history = count("select count(*) from private.center_actions where target_id=?", p);
+		// DB 오류 문맥은 앞이 잘리므로 잘려도 남는 길이의 값으로 찾는다.
+		String secret = UUID.randomUUID().toString();
+		String bad = secret + "\u0000" + secret;
+		record Case(Admin actor, String op, Map<String, Object> input) {
+		}
+		for (Case t : List.of(new Case(app, "revoke_pass", map("passId", p, "reason", bad)),
+				new Case(app, "adjust_uses", map("passId", p, "delta", 2, "note", bad)),
+				new Case(gym.admin(), "adjust_uses", map("passId", p, "delta", 2, "note", bad)))) {
+			UUID r = UUID.randomUUID();
+			for (Reply reply : List.of(send(t.actor(), c, t.op(), t.input(), r),
+					x8(t.actor().token(), t.op(), r, c, t.input()))) {
+				assertFailure(reply, 400, "INVALID_INPUT");
+				assertThat(reply.raw().body()).doesNotContain(secret);
+			}
+			assertThat(count("select count(*) from app.command_results where request_id=?", r)).isZero();
+		}
+		assertThat(text(row, p)).isEqualTo(before);
+		assertThat(count("select count(*) from app.pass_ledger where pass_id=?", p)).isEqualTo(ledger);
+		assertThat(count("select count(*) from private.center_actions where target_id=?", p)).isEqualTo(history);
+		assertThat(count("select count(*) from private.pending_commands")).isZero();
+		assertThat(output.getAll()).doesNotContain(secret);
 	}
 
 	@Test

@@ -99,7 +99,7 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 
 - 38·46·47의 `reason`과 48·51의 `note`는 앱 관리자에게 필수다. 사유와 전후 값은 이력에만 남고 변경 응답·X8·X5·회원 이력·알림에는 나오지 않는다. 직원·회원의 입력과 응답은 그대로다.
 - `AppAdminCenterBusinessIntegrationTest`는 최고 관리자 미발급 센터를 포함한 두 센터에서 18개를 실제 HTTP로 처리하고 조회 비교, 사유·전후 값, 격리와 연결 재사용, 권한 거절, 동시 회수·로그아웃·같은 키, DB 권한을 확인한다. `FirstFlowUpgradeTest`는 V21 자료가 있는 DB의 V22 적용 전후 행을 대조한다.
-- `backend/gradlew.bat test --rerun --console=plain` 전체 331건(기존 308건)에서 실패·오류·건너뜀은 각각 0건이었다. [계약 시험](../../../contracts/README.md#staff-business)에서 strict 타입 검사, OpenAPI와 두 SDK 생성 파일 32개 일치, 실제 Spring HTTP 259회로 77개 호출을 확인했다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 332건(기존 308건)에서 실패·오류·건너뜀은 각각 0건이었다. [계약 시험](../../../contracts/README.md#staff-business)에서 strict 타입 검사, OpenAPI와 두 SDK 생성 파일 32개 일치, 실제 Spring HTTP 259회로 77개 호출을 확인했다.
 - 직원 관리 8개·AM11-head 사유·ST-history 표시, 이력 조회, 센터 생성·수정·정지·복구, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
 
 ## 로컬 골격 전에

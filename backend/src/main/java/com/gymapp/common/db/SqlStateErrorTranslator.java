@@ -42,6 +42,8 @@ public class SqlStateErrorTranslator {
 			Map.entry("GA021", ErrorCode.CANCEL_LIMIT_EXCEEDED),
 			Map.entry("GA022", ErrorCode.HOLD_CONFLICT),
 			Map.entry("GA023", ErrorCode.HOLD_LIMIT_EXCEEDED),
+			// 입력 문자열의 NUL(U+0000)은 jsonb에 담을 수 없다. 저장된 jsonb에는 있을 수 없으므로 언제나 입력 오류다.
+			Map.entry("22P05", ErrorCode.INVALID_INPUT),
 			Map.entry("55P03", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40P01", ErrorCode.TEMPORARILY_UNAVAILABLE),
 			Map.entry("40001", ErrorCode.TEMPORARILY_UNAVAILABLE),
