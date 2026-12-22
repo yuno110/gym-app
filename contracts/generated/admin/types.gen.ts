@@ -89,11 +89,13 @@ export type AdminLoginRequest = {
     password: string;
 };
 
-export type AccessSuccess = {
-    data: Access;
+export type LoginStepSuccess = {
+    data: LoginStep;
     error: null;
     ok: true;
 };
+
+export type LoginStep = Access | OtpChallenge;
 
 export type Access = {
     accessToken: string;
@@ -104,6 +106,12 @@ export type Access = {
     expiresAt: number;
     passwordChangeRequired: boolean;
     sessionId: string;
+};
+
+export type OtpChallenge = {
+    challengeId: string;
+    expiresAt: string;
+    step: 'enroll' | 'verify';
 };
 
 export type FailureLoginLocked = {
@@ -125,6 +133,96 @@ export type Identity = {
     accountId: string;
     isAppAdmin: boolean;
     loginId: string;
+};
+
+export type AdminOtpEnrollmentRequest = {
+    challengeId: string;
+};
+
+export type OtpEnrollmentSuccess = {
+    data: OtpEnrollment;
+    error: null;
+    ok: true;
+};
+
+export type OtpEnrollment = {
+    expiresAt: string;
+    /**
+     * 등록용 QR의 PNG를 Base64로 적은 본문. 비밀값이므로 저장·기록하지 않고 완료·이탈·만료 때 지운다.
+     */
+    qrPng: string;
+};
+
+export type FailureOtpExpired = {
+    data: null;
+    error: {
+        code: 'OTP_EXPIRED';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type OtpReplacementSuccess = {
+    data: OtpReplacement;
+    error: null;
+    ok: true;
+};
+
+export type OtpReplacement = {
+    expiresAt: string;
+    /**
+     * 등록용 QR의 PNG를 Base64로 적은 본문. 비밀값이므로 저장·기록하지 않고 완료·이탈·만료 때 지운다.
+     */
+    qrPng: string;
+    replacementId: string;
+    version: number;
+};
+
+export type AdminOtpCancelRequest = {
+    replacementId: string;
+};
+
+export type OtpReplacementResultSuccess = {
+    data: OtpReplacementResult;
+    error: null;
+    ok: true;
+};
+
+export type OtpReplacementResult = {
+    replacementId: string;
+    state: 'completed' | 'cancelled';
+    version: number;
+};
+
+export type AdminOtpConfirmRequest = {
+    code: string;
+    expectedVersion: number;
+    replacementId: string;
+};
+
+export type OtpStatusSuccess = {
+    data: OtpStatus;
+    error: null;
+    ok: true;
+};
+
+export type OtpStatus = {
+    expiresAt: string | null;
+    registered: boolean;
+    replacementId: string | null;
+    state: 'none' | 'pending' | 'completed' | 'cancelled' | 'expired';
+    version: number;
+};
+
+export type AdminOtpVerifyRequest = {
+    challengeId: string;
+    code: string;
+};
+
+export type AccessSuccess = {
+    data: Access;
+    error: null;
+    ok: true;
 };
 
 export type FailureReauthRequired = {
@@ -2033,7 +2131,7 @@ export type AdminLoginResponses = {
     /**
      * 성공
      */
-    200: AccessSuccess;
+    200: LoginStepSuccess;
 };
 
 export type AdminLoginResponse = AdminLoginResponses[keyof AdminLoginResponses];
@@ -2122,6 +2220,295 @@ export type AdminMeResponses = {
 };
 
 export type AdminMeResponse = AdminMeResponses[keyof AdminMeResponses];
+
+export type AdminOtpEnrollData = {
+    body: AdminOtpEnrollmentRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/otp/enrollment';
+};
+
+export type AdminOtpEnrollErrors = {
+    /**
+     * INVALID_INPUT, OTP_EXPIRED
+     */
+    400: FailureInvalidInput | FailureOtpExpired;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * LOGIN_LOCKED
+     */
+    429: FailureLoginLocked;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminOtpEnrollError = AdminOtpEnrollErrors[keyof AdminOtpEnrollErrors];
+
+export type AdminOtpEnrollResponses = {
+    /**
+     * 성공
+     */
+    200: OtpEnrollmentSuccess;
+};
+
+export type AdminOtpEnrollResponse = AdminOtpEnrollResponses[keyof AdminOtpEnrollResponses];
+
+export type AdminOtpReplaceData = {
+    body: PasswordRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/otp/replacements';
+};
+
+export type AdminOtpReplaceErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * LOGIN_LOCKED
+     */
+    429: FailureLoginLocked;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminOtpReplaceError = AdminOtpReplaceErrors[keyof AdminOtpReplaceErrors];
+
+export type AdminOtpReplaceResponses = {
+    /**
+     * 성공
+     */
+    200: OtpReplacementSuccess;
+};
+
+export type AdminOtpReplaceResponse = AdminOtpReplaceResponses[keyof AdminOtpReplaceResponses];
+
+export type AdminOtpReplaceCancelData = {
+    body: AdminOtpCancelRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/otp/replacements/cancel';
+};
+
+export type AdminOtpReplaceCancelErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminOtpReplaceCancelError = AdminOtpReplaceCancelErrors[keyof AdminOtpReplaceCancelErrors];
+
+export type AdminOtpReplaceCancelResponses = {
+    /**
+     * 성공
+     */
+    200: OtpReplacementResultSuccess;
+};
+
+export type AdminOtpReplaceCancelResponse = AdminOtpReplaceCancelResponses[keyof AdminOtpReplaceCancelResponses];
+
+export type AdminOtpReplaceConfirmData = {
+    body: AdminOtpConfirmRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/otp/replacements/confirm';
+};
+
+export type AdminOtpReplaceConfirmErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * LOGIN_LOCKED
+     */
+    429: FailureLoginLocked;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminOtpReplaceConfirmError = AdminOtpReplaceConfirmErrors[keyof AdminOtpReplaceConfirmErrors];
+
+export type AdminOtpReplaceConfirmResponses = {
+    /**
+     * 성공
+     */
+    200: OtpReplacementResultSuccess;
+};
+
+export type AdminOtpReplaceConfirmResponse = AdminOtpReplaceConfirmResponses[keyof AdminOtpReplaceConfirmResponses];
+
+export type AdminOtpStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/otp/status';
+};
+
+export type AdminOtpStatusErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminOtpStatusError = AdminOtpStatusErrors[keyof AdminOtpStatusErrors];
+
+export type AdminOtpStatusResponses = {
+    /**
+     * 성공
+     */
+    200: OtpStatusSuccess;
+};
+
+export type AdminOtpStatusResponse = AdminOtpStatusResponses[keyof AdminOtpStatusResponses];
+
+export type AdminOtpVerifyData = {
+    body: AdminOtpVerifyRequest;
+    headers: {
+        'X-Admin-Request': '1';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/auth/otp/verify';
+};
+
+export type AdminOtpVerifyErrors = {
+    /**
+     * INVALID_INPUT, OTP_EXPIRED
+     */
+    400: FailureInvalidInput | FailureOtpExpired;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * LOGIN_LOCKED
+     */
+    429: FailureLoginLocked;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type AdminOtpVerifyError = AdminOtpVerifyErrors[keyof AdminOtpVerifyErrors];
+
+export type AdminOtpVerifyResponses = {
+    /**
+     * 성공
+     */
+    200: AccessSuccess;
+};
+
+export type AdminOtpVerifyResponse = AdminOtpVerifyResponses[keyof AdminOtpVerifyResponses];
 
 export type AdminPasswordData = {
     body: PasswordRequest;

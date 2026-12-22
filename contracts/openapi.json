@@ -1776,6 +1776,74 @@
         ],
         "type": "object"
       },
+      "AdminOtpCancelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "replacementId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "replacementId"
+        ],
+        "type": "object"
+      },
+      "AdminOtpConfirmRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "type": "string"
+          },
+          "expectedVersion": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "replacementId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "expectedVersion",
+          "replacementId"
+        ],
+        "type": "object"
+      },
+      "AdminOtpEnrollmentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challengeId"
+        ],
+        "type": "object"
+      },
+      "AdminOtpVerifyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challengeId",
+          "code"
+        ],
+        "type": "object"
+      },
       "AnnouncementBody": {
         "additionalProperties": false,
         "properties": {
@@ -6348,6 +6416,37 @@
         ],
         "type": "object"
       },
+      "LoginStep": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Access"
+          },
+          {
+            "$ref": "#/components/schemas/OtpChallenge"
+          }
+        ]
+      },
+      "LoginStepSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LoginStep"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "LoginSuccess": {
         "additionalProperties": false,
         "properties": {
@@ -6992,6 +7091,167 @@
         ],
         "type": "object"
       },
+      "OtpChallenge": {
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "enroll",
+              "verify"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "challengeId",
+          "expiresAt",
+          "step"
+        ],
+        "type": "object"
+      },
+      "OtpEnrollment": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "qrPng": {
+            "description": "등록용 QR의 PNG를 Base64로 적은 본문. 비밀값이므로 저장·기록하지 않고 완료·이탈·만료 때 지운다.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expiresAt",
+          "qrPng"
+        ],
+        "type": "object"
+      },
+      "OtpEnrollmentSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OtpEnrollment"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "OtpReplacement": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "qrPng": {
+            "description": "등록용 QR의 PNG를 Base64로 적은 본문. 비밀값이므로 저장·기록하지 않고 완료·이탈·만료 때 지운다.",
+            "type": "string"
+          },
+          "replacementId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expiresAt",
+          "qrPng",
+          "replacementId",
+          "version"
+        ],
+        "type": "object"
+      },
+      "OtpReplacementResult": {
+        "additionalProperties": false,
+        "properties": {
+          "replacementId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "replacementId",
+          "state",
+          "version"
+        ],
+        "type": "object"
+      },
+      "OtpReplacementResultSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OtpReplacementResult"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "OtpReplacementSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OtpReplacement"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "OtpSendRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7011,6 +7271,79 @@
         "required": [
           "phone",
           "purpose"
+        ],
+        "type": "object"
+      },
+      "OtpStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registered": {
+            "type": "boolean"
+          },
+          "replacementId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "none",
+              "pending",
+              "completed",
+              "cancelled",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expiresAt",
+          "registered",
+          "replacementId",
+          "state",
+          "version"
+        ],
+        "type": "object"
+      },
+      "OtpStatusSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OtpStatus"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
         ],
         "type": "object"
       },
@@ -11932,6 +12265,12 @@
         "name": "__Secure-gym-admin",
         "type": "apiKey"
       },
+      "adminOtpCookie": {
+        "description": "앱 관리자의 로그인 시도를 시작한 브라우저 확인용 HttpOnly 쿠키. 5분 유효하며 브라우저가 전달한다.",
+        "in": "cookie",
+        "name": "__Secure-gym-admin-otp",
+        "type": "apiKey"
+      },
       "memberBearer": {
         "bearerFormat": "JWT",
         "description": "aud = member_app",
@@ -12063,7 +12402,7 @@
     },
     "/api/v1/admin/auth/login": {
       "post": {
-        "description": "앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "description": "앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다. 앱 관리자는 Access 대신 step을 받는다. enroll이면 QR 등록부터, verify이면 번호 확인만 남았다. 이 단계의 값으로는 다른 호출을 할 수 없다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
         "operationId": "adminLogin",
         "parameters": [
           {
@@ -12091,14 +12430,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccessSuccess"
+                  "$ref": "#/components/schemas/LoginStepSuccess"
                 }
               }
             },
             "description": "성공",
             "headers": {
               "Set-Cookie": {
-                "description": "HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제.",
+                "description": "HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제. 앱 관리자면 갱신 쿠키를 지우고 5분짜리 __Secure-gym-admin-otp를 준다.",
                 "required": true,
                 "schema": {
                   "type": "string"
@@ -12346,6 +12685,706 @@
           "admin"
         ],
         "x-call-id": "AM2"
+      }
+    },
+    "/api/v1/admin/auth/otp/enrollment": {
+      "post": {
+        "description": "앱 관리자의 enroll 단계에서만 인증 앱 등록 QR을 준다. 로그인 첫 응답의 전용 쿠키가 함께 와야 한다. 다시 부르면 이전 QR은 못 쓰고 만료 시각은 그대로다. 만료는 OTP_EXPIRED, 끝났거나 다른 로그인으로 대체된 시도는 STATE_CHANGED, 다른 브라우저나 verify 단계는 ACCESS_DENIED다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminOtpEnroll",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOtpEnrollmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpEnrollmentSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureInvalidInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureOtpExpired"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "INVALID_INPUT, OTP_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureLoginLocked"
+                }
+              }
+            },
+            "description": "LOGIN_LOCKED",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도하기까지 남은 초",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminOtpCookie": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-otp-enroll"
+      }
+    },
+    "/api/v1/admin/auth/otp/replacements": {
+      "post": {
+        "description": "로그인한 앱 관리자가 현재 비밀번호를 확인하고 새 기기의 QR을 받는다. 확인을 마칠 때까지 이전 기기가 유효하다. 다시 부르면 이전 QR은 못 쓴다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminOtpReplace",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpReplacementSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureLoginLocked"
+                }
+              }
+            },
+            "description": "LOGIN_LOCKED",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도하기까지 남은 초",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-otp-replace"
+      }
+    },
+    "/api/v1/admin/auth/otp/replacements/cancel": {
+      "post": {
+        "description": "진행 중인 교체를 그만둔다. 이전 기기는 그대로다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminOtpReplaceCancel",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOtpCancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpReplacementResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-otp-cancel"
+      }
+    },
+    "/api/v1/admin/auth/otp/replacements/confirm": {
+      "post": {
+        "description": "새 기기의 6자리를 확인해 교체를 마친다. version이 1 늘고 이 세션만 남는다. 만료·취소·버전 불일치는 STATE_CHANGED다. 교체 비밀번호와 번호의 실패는 이 세션에서 합쳐 5번째부터 LOGIN_LOCKED다. 응답을 잃으면 다시 보내지 말고 상태를 조회한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminOtpReplaceConfirm",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOtpConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpReplacementResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureLoginLocked"
+                }
+              }
+            },
+            "description": "LOGIN_LOCKED",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도하기까지 남은 초",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-otp-confirm"
+      }
+    },
+    "/api/v1/admin/auth/otp/status": {
+      "get": {
+        "description": "본인의 등록 여부와 가장 최근 교체의 상태. expiresAt은 pending일 때만 있다. QR은 다시 주지 않는다.",
+        "operationId": "adminOtpStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpStatusSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-otp-status"
+      }
+    },
+    "/api/v1/admin/auth/otp/verify": {
+      "post": {
+        "description": "인증 앱의 6자리를 확인하고 로그인을 마친다. enroll이면 이때 기기가 등록된다. 틀린 번호와 이미 쓴 번호는 INVALID_INPUT이다. 비밀번호와 번호의 실패를 합쳐 5번째부터 LOGIN_LOCKED이고 15분 동안 막힌다. 응답을 잃으면 다시 보내지 말고 새로 로그인한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.",
+        "operationId": "adminOtpVerify",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Request",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOtpVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessSuccess"
+                }
+              }
+            },
+            "description": "성공",
+            "headers": {
+              "Set-Cookie": {
+                "description": "HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제. 갱신 쿠키를 주고 __Secure-gym-admin-otp는 지운다.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureInvalidInput"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureOtpExpired"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "INVALID_INPUT, OTP_EXPIRED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureLoginLocked"
+                }
+              }
+            },
+            "description": "LOGIN_LOCKED",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도하기까지 남은 초",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminOtpCookie": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM1-otp-verify"
       }
     },
     "/api/v1/admin/auth/password": {

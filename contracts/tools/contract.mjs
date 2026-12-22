@@ -7,7 +7,8 @@ const literal = value => ({ type: typeof value, const: value });
 const schemaName = schema => schema.$ref.split('/').at(-1);
 const bearer = audience => ({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'aud = ' + audience });
 const schemes = { memberBearer: bearer('member_app'), adminBearer: bearer('admin_web'),
-  adminCookie: { type: 'apiKey', in: 'cookie', name: '__Secure-gym-admin', description: 'HttpOnly 갱신 쿠키. 브라우저가 전달한다.' } };
+  adminCookie: { type: 'apiKey', in: 'cookie', name: '__Secure-gym-admin', description: 'HttpOnly 갱신 쿠키. 브라우저가 전달한다.' },
+  adminOtpCookie: { type: 'apiKey', in: 'cookie', name: '__Secure-gym-admin-otp', description: '앱 관리자의 로그인 시도를 시작한 브라우저 확인용 HttpOnly 쿠키. 5분 유효하며 브라우저가 전달한다.' } };
 
 // Spring MVC가 받는 레코드·@NotNull을 유지하고 DB와 서비스에서 판정하는 입력을 보완한다.
 function request(name, raw) {
@@ -252,14 +253,25 @@ export function contract({ spec, errors }) {
   const paths = {};
   const schemas = { ...models };
   const raw = spec.components.schemas;
-  for (const name of ['AppVersion', 'Login', 'SignupStatus', 'MemberResult', 'DeviceResult', 'Access', 'Identity', 'Center']) {
-    schemas[name] = object(raw[name].properties);
+  for (const name of ['AppVersion', 'Login', 'SignupStatus', 'MemberResult', 'DeviceResult', 'Access', 'Identity', 'Center',
+    'OtpChallenge', 'OtpEnrollment', 'OtpReplacement', 'OtpReplacementResult', 'OtpStatus']) {
+    // sealed LoginStep을 구현한 두 응답은 springdoc이 [부모, 본문]의 allOf로 준다.
+    schemas[name] = object((raw[name].allOf?.[1] ?? raw[name]).properties);
   }
   schemas.Center.properties.role = strings('head', 'coach');
   schemas.Center.properties.permissions = ref('StaffPermissions');
   Object.assign(schemas.Center.properties, centerState);
   schemas.AdminCenters = { type: 'array', maxItems: 1, items: ref('Center') };
   schemas.Access.properties.expiresAt.description = '접근 토큰 만료 시각(Unix 초)';
+  // 직원은 Access, 앱 관리자는 OtpChallenge다. step이 있는지로 구별한다.
+  schemas.LoginStep = { oneOf: [ref('Access'), ref('OtpChallenge')] };
+  schemas.OtpChallenge.properties.step = strings('enroll', 'verify');
+  schemas.OtpReplacementResult.properties.state = strings('completed', 'cancelled');
+  Object.assign(schemas.OtpStatus.properties, { state: strings('none', 'pending', 'completed', 'cancelled', 'expired'),
+    replacementId: nullable(uuid), expiresAt: nullable({ type: 'string', format: 'date-time' }) });
+  for (const name of ['OtpEnrollment', 'OtpReplacement']) {
+    schemas[name].properties.qrPng.description = '등록용 QR의 PNG를 Base64로 적은 본문. 비밀값이므로 저장·기록하지 않고 완료·이탈·만료 때 지운다.';
+  }
   schemas.AppVersion.properties.platform = platform;
   schemas.Login.properties.expiresAt.description = '접근 토큰 만료 시각(Unix 초)';
   const variants = [];
@@ -275,7 +287,7 @@ export function contract({ spec, errors }) {
       const { id, operationId, tags, description, result, security } = meta;
       const params = parameters(id, source.parameters);
       const operation = { operationId, 'x-call-id': id, tags, description, security };
-      if (id.startsWith('AM1-')) {
+      if (id.startsWith('AM1-') && method !== 'get') {
         params.push({ name: 'X-Admin-Request', in: 'header', required: true, schema: literal('1') });
         operation.description += ' 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.';
       }
@@ -299,9 +311,11 @@ export function contract({ spec, errors }) {
       const data = raw[schemaName(success)].properties.data;
       if (data.$ref && schemaName(data) !== 'JsonNode') assert.equal(schemaName(data), result);
       operation.responses = responses(schemas, errors, result, meta.codes);
-      if (['AM1-login', 'AM1-refresh', 'AM1-logout'].includes(id)) {
+      if (['AM1-login', 'AM1-refresh', 'AM1-logout', 'AM1-otp-verify'].includes(id)) {
         operation.responses[200].headers = { 'Set-Cookie': { required: true, schema: { type: 'string' },
-          description: 'HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제.' } };
+          description: 'HttpOnly, Secure, SameSite=Strict, Path=/api/v1/admin/auth. 임시 로그인·로그아웃이면 쿠키 삭제.'
+            + (id === 'AM1-login' ? ' 앱 관리자면 갱신 쿠키를 지우고 5분짜리 __Secure-gym-admin-otp를 준다.'
+              : id === 'AM1-otp-verify' ? ' 갱신 쿠키를 주고 __Secure-gym-admin-otp는 지운다.' : '') } };
       }
       meta.codes.forEach(code => codes.add(code));
       paths[path][method] = operation;
@@ -337,7 +351,7 @@ export function forApp(document, role) {
   for (const [path, methods] of Object.entries(document.paths)) {
     for (const [method, operation] of Object.entries(methods)) {
       if (!operation.tags.includes(role)) continue;
-      const security = operation.security.filter(rule => !Object.keys(rule).length || rule[bearerName] || (role === 'admin' && rule.adminCookie));
+      const security = operation.security.filter(rule => !Object.keys(rule).length || rule[bearerName] || (role === 'admin' && (rule.adminCookie || rule.adminOtpCookie)));
       const local = { ...operation, tags: [role], security };
       // V15 get_command_result의 관리자 분기는 V4 check_actor의 회원 가입 검사를 거치지 않는다.
       if (operation['x-call-id'] === 'X8' && role === 'admin') {
@@ -349,5 +363,5 @@ export function forApp(document, role) {
       visit(local);
     }
   }
-  return { openapi, info, paths, components: { schemas, securitySchemes: { [bearerName]: schemes[bearerName], ...(role === 'admin' ? { adminCookie: schemes.adminCookie } : {}) } } };
+  return { openapi, info, paths, components: { schemas, securitySchemes: { [bearerName]: schemes[bearerName], ...(role === 'admin' ? { adminCookie: schemes.adminCookie, adminOtpCookie: schemes.adminOtpCookie } : {}) } } };
 }

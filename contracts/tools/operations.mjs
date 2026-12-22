@@ -2,7 +2,13 @@
 // 성공 data, 공통 오류 외의 업무 오류를 연결한다. 마지막 열의 코드는 Java ErrorCode를 참조한다.
 const booking = 'STATE_CHANGED TIME_CONFLICT PASS_REVOKED PASS_TYPE_MISMATCH PASS_EXPIRED PASS_OUT_OF_PERIOD PASS_ON_HOLD PASS_EXHAUSTED';
 export const operations = {
-  'AdminAuthController.adminLogin': ['AM1-login', 'adminLogin', 'Access', 'ACCESS_DENIED LOGIN_LOCKED'],
+  'AdminAuthController.adminLogin': ['AM1-login', 'adminLogin', 'LoginStep', 'ACCESS_DENIED LOGIN_LOCKED'],
+  'AdminAuthController.adminOtpEnroll': ['AM1-otp-enroll', 'adminOtpEnroll', 'OtpEnrollment', 'ACCESS_DENIED OTP_EXPIRED STATE_CHANGED LOGIN_LOCKED'],
+  'AdminAuthController.adminOtpVerify': ['AM1-otp-verify', 'adminOtpVerify', 'Access', 'ACCESS_DENIED OTP_EXPIRED STATE_CHANGED LOGIN_LOCKED'],
+  'AdminAuthController.adminOtpReplace': ['AM1-otp-replace', 'adminOtpReplace', 'OtpReplacement', 'STATE_CHANGED LOGIN_LOCKED'],
+  'AdminAuthController.adminOtpReplaceConfirm': ['AM1-otp-confirm', 'adminOtpReplaceConfirm', 'OtpReplacementResult', 'STATE_CHANGED LOGIN_LOCKED'],
+  'AdminAuthController.adminOtpReplaceCancel': ['AM1-otp-cancel', 'adminOtpReplaceCancel', 'OtpReplacementResult', 'STATE_CHANGED'],
+  'AdminAuthController.adminOtpStatus': ['AM1-otp-status', 'adminOtpStatus', 'OtpStatus'],
   'AdminAuthController.adminRefresh': ['AM1-refresh', 'adminRefresh', 'Access'],
   'AdminAuthController.adminPasswordCheck': ['AM1-check', 'adminPasswordCheck', 'Empty', 'LOGIN_LOCKED'],
   'AdminAuthController.adminPassword': ['AM1-password', 'adminPassword', 'Empty', 'REAUTH_REQUIRED PASSWORD_REUSED STATE_CHANGED'],
@@ -116,7 +122,13 @@ export const operations = {
 };
 
 const notes = {
-  'AM1-login': '앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다.',
+  'AM1-login': '앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다. 앱 관리자는 Access 대신 step을 받는다. enroll이면 QR 등록부터, verify이면 번호 확인만 남았다. 이 단계의 값으로는 다른 호출을 할 수 없다.',
+  'AM1-otp-enroll': '앱 관리자의 enroll 단계에서만 인증 앱 등록 QR을 준다. 로그인 첫 응답의 전용 쿠키가 함께 와야 한다. 다시 부르면 이전 QR은 못 쓰고 만료 시각은 그대로다. 만료는 OTP_EXPIRED, 끝났거나 다른 로그인으로 대체된 시도는 STATE_CHANGED, 다른 브라우저나 verify 단계는 ACCESS_DENIED다.',
+  'AM1-otp-verify': '인증 앱의 6자리를 확인하고 로그인을 마친다. enroll이면 이때 기기가 등록된다. 틀린 번호와 이미 쓴 번호는 INVALID_INPUT이다. 비밀번호와 번호의 실패를 합쳐 5번째부터 LOGIN_LOCKED이고 15분 동안 막힌다. 응답을 잃으면 다시 보내지 말고 새로 로그인한다.',
+  'AM1-otp-replace': '로그인한 앱 관리자가 현재 비밀번호를 확인하고 새 기기의 QR을 받는다. 확인을 마칠 때까지 이전 기기가 유효하다. 다시 부르면 이전 QR은 못 쓴다.',
+  'AM1-otp-confirm': '새 기기의 6자리를 확인해 교체를 마친다. version이 1 늘고 이 세션만 남는다. 만료·취소·버전 불일치는 STATE_CHANGED다. 교체 비밀번호와 번호의 실패는 이 세션에서 합쳐 5번째부터 LOGIN_LOCKED다. 응답을 잃으면 다시 보내지 말고 상태를 조회한다.',
+  'AM1-otp-cancel': '진행 중인 교체를 그만둔다. 이전 기기는 그대로다.',
+  'AM1-otp-status': '본인의 등록 여부와 가장 최근 교체의 상태. expiresAt은 pending일 때만 있다. QR은 다시 주지 않는다.',
   'AM1-refresh': 'HttpOnly 쿠키로만 갱신한다. 갱신은 무활동 시간을 연장하지 않는다. 이미 쓴 쿠키를 다시 보내면 해당 세션이 종료된다.',
   'AM1-check': '일반 세션의 현재 비밀번호를 확인한다. 세션별 실패 잠금을 적용한다.',
   'AM1-password': '같은 세션의 비밀번호 확인 후 10분 안에 호출한다. 성공 시 다른 세션을 종료한다.',
@@ -202,7 +214,7 @@ const notes = {
 
 export function metadata(source, path) {
   const [id, operationId, result, extra] = operations[source];
-  const publicAccess = ['X1', '01', 'A1', 'A2', 'A3', 'A5', 'AM1-login'].includes(id);
+  const publicAccess = ['X1', '01', 'A1', 'A2', 'A3', 'A5', 'AM1-login', 'AM1-otp-enroll', 'AM1-otp-verify'].includes(id);
   const tags = id === 'X8' ? ['member', 'admin'] : [path.startsWith('/api/v1/admin/') ? 'admin' : 'member'];
   const security = tags.map(role => ({ [role + 'Bearer']: [] }));
   const codes = ['INTERNAL_ERROR', 'TEMPORARILY_UNAVAILABLE'];
@@ -213,6 +225,6 @@ export function metadata(source, path) {
   return {
     id, operationId, tags, result, codes, description: result === 'StaffIssued'
       ? notes[id] + ' 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.' : notes[id],
-    security: id === 'AM1-refresh' ? [{ adminCookie: [] }] : id === 'A1' ? [{}, ...security] : publicAccess ? [] : security,
+    security: id === 'AM1-refresh' ? [{ adminCookie: [] }] : ['AM1-otp-enroll', 'AM1-otp-verify'].includes(id) ? [{ adminOtpCookie: [] }] : id === 'A1' ? [{}, ...security] : publicAccess ? [] : security,
   };
 }
