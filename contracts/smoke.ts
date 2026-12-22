@@ -407,7 +407,7 @@ async function platformCenters(auth: string, a: string) {
   assert.deepEqual(await success(admin.getCommandResult({ auth, body: { ...lookup, ...r } })), { state: 'DONE', result: made });
   await failure(admin.createCenter({ auth, body: { ...input, phone: '다름', ...r } }), 409, 'REQUEST_CONFLICT');
   await failure(admin.createCenter({ auth, body: { ...input, openBeforeMin: 30, ...key() } }), 400, 'INVALID_INPUT');
-  assert.deepEqual(await success(admin.getPlatformCenter({ auth, path: made })), { ...made, ...basic, headIssued: false });
+  assert.deepEqual(await success(admin.getPlatformCenter({ auth, path: made })), { ...made, ...basic, headIssued: false, centerStatus: 'active', statusVersion: 1 });
   const hidden = () => member.searchCenters({ auth: a, query: { query: '새 계약' } });
   assert.deepEqual(await success(hidden()), []);
   const ask = () => member.requestJoin({ auth: a, path: made, body: { termId: f.share, ...key() } });
@@ -419,11 +419,13 @@ async function platformCenters(auth: string, a: string) {
   assert.deepEqual(await success(admin.getCommandResult({ auth, body: { operation: 'edit_center', ...made, ...r, input: next } })),
     { state: 'DONE', result: made });
   await success(admin.issueHead({ auth, path: made, body: { loginId: 'contract.new.head', ...key() } }));
-  assert.deepEqual(await success(hidden()), [{ ...made, ...next, status: 'none' }]);
+  assert.deepEqual(await success(hidden()), [{ ...made, ...next, status: 'none', canRequestJoin: true }]);
   const { joinRequestId } = await success(ask());
   assert.ok(joinRequestId);
   await success(member.cancelJoin({ auth: a, path: { ...made, joinRequestId }, body: key() }));
   assert.equal((await success(admin.getPlatformCenter({ auth, path: made }))).headIssued, true);
+
+  await suspension(auth, a, made);
 
   // 최고 관리자에게는 닫혀 있고, 없는 센터는 입력 오류다.
   await failure(admin.getPlatformCenter({ auth: f.admin, path }), 403, 'ACCESS_DENIED');
@@ -442,6 +444,47 @@ async function platformCenters(auth: string, a: string) {
   }
   for (const wrong of [{ reason: '사유' }, { waitCapacity: 1 }, { expectedVersion: 1 }]) {
     assert.equal(edit({ ...basic, ...wrong, ...key() }), false);
+  }
+}
+
+// 정지 중에는 새 신청과 직원 변경이 막히고 조회와 결과 확인은 된다. 복구하면 다시 열린다.
+async function suspension(auth: string, a: string, made: { centerId: string }) {
+  const input = { expectedStatusVersion: 1, reason: '계약 시험 정지' };
+  const target = { auth, path: made };
+  const r = key();
+  const lookup = { operation: 'suspend_center' as const, ...made, ...r, input };
+  assert.deepEqual(await success(admin.suspendCenter({ ...target, body: { ...input, ...r } })), made);
+  assert.deepEqual(await success(admin.suspendCenter({ ...target, body: { ...input, ...r } })), made);
+  assert.deepEqual(await success(admin.getCommandResult({ auth, body: lookup })), { state: 'DONE', result: made });
+  await failure(admin.suspendCenter({ ...target, body: { ...input, reason: '다름', ...r } }), 409, 'REQUEST_CONFLICT');
+  await failure(admin.suspendCenter({ ...target, body: { ...input, expectedStatusVersion: 2, ...key() } }), 409, 'STATE_CHANGED');
+  await failure(admin.suspendCenter({ auth: f.admin, path, body: { ...input, ...key() } }), 403, 'ACCESS_DENIED');
+  const seen = await success(admin.getPlatformCenter(target));
+  assert.ok(seen.centerStatus === 'suspended' && seen.statusVersion === 2);
+  const found = () => member.searchCenters({ auth: a, query: { query: '새 계약' } });
+  assert.equal((await success(found()))[0].canRequestJoin, false);
+  await failure(member.requestJoin({ auth: a, path: made, body: { termId: f.share, ...key() } }), 409, 'STATE_CHANGED');
+  await failure(admin.resumeCenter({ ...target, body: { ...input, ...key() } }), 409, 'STATE_CHANGED');
+  const back = { ...input, expectedStatusVersion: 2, ...key() };
+  assert.deepEqual(await success(admin.resumeCenter({ ...target, body: back })), made);
+  assert.equal((await success(found()))[0].canRequestJoin, true);
+
+  // 직원의 센터에서는 Y3가 상태를 알리고 변경만 막힌다.
+  await success(admin.suspendCenter({ auth, path, body: { ...input, ...key() } }));
+  const [mine] = await success(admin.adminCenters({ auth: f.admin }));
+  assert.ok(mine.centerStatus === 'suspended' && mine.statusVersion === 2);
+  await success(admin.listJoinRequests(center));
+  await failure(admin.createClassType({ ...center, body: { name: '막힘', ...key() } }), 409, 'STATE_CHANGED');
+  await success(admin.resumeCenter({ auth, path, body: { ...input, expectedStatusVersion: 2, ...key() } }));
+  await success(admin.createClassType({ ...center, body: { name: '다시 열림', ...key() } }));
+
+  for (const id of ['AM-suspend', 'AM-resume']) {
+    const check = requestValidator(id);
+    assert.ok(check({ ...input, ...key() }));
+    for (const wrong of [{ expectedStatusVersion: 0 }, { expectedStatusVersion: 1.5 }, { expectedStatusVersion: '1' },
+      { reason: ' ' }, { reason: null }, { expectedVersion: 1 }]) {
+      assert.equal(check({ ...input, ...wrong, ...key() }), false);
+    }
   }
 }
 

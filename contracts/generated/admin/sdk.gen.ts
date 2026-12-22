@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CreateCenterData, CreateCenterErrors, CreateCenterResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, DeactivateCoachData, DeactivateCoachErrors, DeactivateCoachResponses, EditCenterData, EditCenterErrors, EditCenterResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCoachData, GetCoachErrors, GetCoachResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPlatformCenterData, GetPlatformCenterErrors, GetPlatformCenterResponses, GetStaffAccountData, GetStaffAccountErrors, GetStaffAccountResponses, IssueCoachData, IssueCoachErrors, IssueCoachResponses, IssueHeadData, IssueHeadErrors, IssueHeadResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListCoachesData, ListCoachesErrors, ListCoachesResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, ListStaffAccountsData, ListStaffAccountsErrors, ListStaffAccountsResponses, ListStaffCentersData, ListStaffCentersErrors, ListStaffCentersResponses, ListStaffHistoryData, ListStaffHistoryErrors, ListStaffHistoryResponses, ReactivateCoachData, ReactivateCoachErrors, ReactivateCoachResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, ReplaceCoachPermissionsData, ReplaceCoachPermissionsErrors, ReplaceCoachPermissionsResponses, ResetCoachData, ResetCoachErrors, ResetCoachResponses, ResetHeadData, ResetHeadErrors, ResetHeadResponses, RevokePassData, RevokePassErrors, RevokePassResponses } from './types.gen.js';
+import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CreateCenterData, CreateCenterErrors, CreateCenterResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, DeactivateCoachData, DeactivateCoachErrors, DeactivateCoachResponses, EditCenterData, EditCenterErrors, EditCenterResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCoachData, GetCoachErrors, GetCoachResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPlatformCenterData, GetPlatformCenterErrors, GetPlatformCenterResponses, GetStaffAccountData, GetStaffAccountErrors, GetStaffAccountResponses, IssueCoachData, IssueCoachErrors, IssueCoachResponses, IssueHeadData, IssueHeadErrors, IssueHeadResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListCoachesData, ListCoachesErrors, ListCoachesResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, ListStaffAccountsData, ListStaffAccountsErrors, ListStaffAccountsResponses, ListStaffCentersData, ListStaffCentersErrors, ListStaffCentersResponses, ListStaffHistoryData, ListStaffHistoryErrors, ListStaffHistoryResponses, ReactivateCoachData, ReactivateCoachErrors, ReactivateCoachResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, ReplaceCoachPermissionsData, ReplaceCoachPermissionsErrors, ReplaceCoachPermissionsResponses, ResetCoachData, ResetCoachErrors, ResetCoachResponses, ResetHeadData, ResetHeadErrors, ResetHeadResponses, ResumeCenterData, ResumeCenterErrors, ResumeCenterResponses, RevokePassData, RevokePassErrors, RevokePassResponses, SuspendCenterData, SuspendCenterErrors, SuspendCenterResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -383,7 +383,7 @@ export const adminCancelWait = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * 유효한 소속 한 건의 권한과 버전 또는 빈 목록. 앱 관리자는 빈 목록이다. 최고 관리자 전용 업무는 role로 판단한다.
+ * 유효한 소속 한 건의 권한과 버전, 센터의 운영 상태 또는 빈 목록. centerStatus가 suspended면 조회와 X8만 되고 변경은 STATE_CHANGED다. 앱 관리자는 빈 목록이다. 최고 관리자 전용 업무는 role로 판단한다.
  */
 export const adminCenters = <ThrowOnError extends boolean = false>(options?: Options<AdminCentersData, ThrowOnError>): RequestResult<AdminCentersResponses, AdminCentersErrors, ThrowOnError> => (options?.client ?? client).get<AdminCentersResponses, AdminCentersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -423,7 +423,7 @@ export const resetHead = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * 앱 관리자만 기존 센터와 최고 관리자 발급 여부를 조회한다.
+ * 앱 관리자만 기존 센터와 최고 관리자 발급 여부, 운영 상태를 조회한다.
  */
 export const listStaffCenters = <ThrowOnError extends boolean = false>(options?: Options<ListStaffCentersData, ThrowOnError>): RequestResult<ListStaffCentersResponses, ListStaffCentersErrors, ThrowOnError> => (options?.client ?? client).get<ListStaffCentersResponses, ListStaffCentersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -445,7 +445,7 @@ export const createCenter = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * 앱 관리자만 센터 기본 정보와 최고 관리자 발급 여부를 조회한다. 없는 센터는 INVALID_INPUT이다.
+ * 앱 관리자만 센터 기본 정보와 최고 관리자 발급 여부, 운영 상태와 그 버전을 조회한다. 없는 센터는 INVALID_INPUT이다.
  */
 export const getPlatformCenter = <ThrowOnError extends boolean = false>(options: Options<GetPlatformCenterData, ThrowOnError>): RequestResult<GetPlatformCenterResponses, GetPlatformCenterErrors, ThrowOnError> => (options.client ?? client).get<GetPlatformCenterResponses, GetPlatformCenterErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -472,6 +472,32 @@ export const editCenter = <ThrowOnError extends boolean = false>(options: Option
 export const issueHead = <ThrowOnError extends boolean = false>(options: Options<IssueHeadData, ThrowOnError>): RequestResult<IssueHeadResponses, IssueHeadErrors, ThrowOnError> => (options.client ?? client).post<IssueHeadResponses, IssueHeadErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/platform/centers/{centerId}/head',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 앱 관리자가 정지한 센터를 복구한다. 취소 마감 전 수업의 빈자리를 기존 대기 순서로 자격을 다시 검사해 채운다. 전부 성공하거나 전부 되돌린다. 이미 운영 중이거나 버전이 다르면 STATE_CHANGED다.
+ */
+export const resumeCenter = <ThrowOnError extends boolean = false>(options: Options<ResumeCenterData, ThrowOnError>): RequestResult<ResumeCenterResponses, ResumeCenterErrors, ThrowOnError> => (options.client ?? client).post<ResumeCenterResponses, ResumeCenterErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/platform/centers/{centerId}/resume',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 앱 관리자가 센터를 정지한다. 상세에서 읽은 statusVersion과 처리 사유 reason을 보낸다. 이미 정지했거나 버전이 다르면 STATE_CHANGED다. 기존 수업과 예약은 그대로이고 자동 승격만 멈춘다. 없는 센터는 INVALID_INPUT이다.
+ */
+export const suspendCenter = <ThrowOnError extends boolean = false>(options: Options<SuspendCenterData, ThrowOnError>): RequestResult<SuspendCenterResponses, SuspendCenterErrors, ThrowOnError> => (options.client ?? client).post<SuspendCenterResponses, SuspendCenterErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/platform/centers/{centerId}/suspend',
     ...options,
     headers: {
         'Content-Type': 'application/json',

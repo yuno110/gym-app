@@ -661,8 +661,10 @@ export type Center = {
     adminId: string;
     centerId: string;
     centerName: string;
+    centerStatus: 'active' | 'suspended';
     permissions: StaffPermissions;
     role: 'head' | 'coach';
+    statusVersion: number;
     version: number;
 };
 
@@ -712,8 +714,10 @@ export type StaffCentersSuccess = {
 export type StaffCenters = Array<{
     address: string;
     centerId: string;
+    centerStatus: 'active' | 'suspended';
     headIssued: boolean;
     name: string;
+    statusVersion: number;
 }>;
 
 export type CenterCreateBody = {
@@ -752,11 +756,13 @@ export type PlatformCenterSuccess = {
 export type PlatformCenter = {
     address: string;
     centerId: string;
+    centerStatus: 'active' | 'suspended';
     description: string;
     headIssued: boolean;
     name: string;
     openingHours: string;
     phone: string;
+    statusVersion: number;
 };
 
 export type CenterEditBody = {
@@ -773,6 +779,15 @@ export type HeadIssueBody = {
      * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
      */
     loginId: string;
+    requestId: string;
+};
+
+export type CenterStateBody = {
+    expectedStatusVersion: number;
+    /**
+     * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+     */
+    reason: string;
     requestId: string;
 };
 
@@ -1074,6 +1089,28 @@ export type AdminCommand = {
         loginId: string;
     };
     operation: 'issue_head';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        expectedStatusVersion: number;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
+    };
+    operation: 'resume_center';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        expectedStatusVersion: number;
+        /**
+         * 앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.
+         */
+        reason: string;
+    };
+    operation: 'suspend_center';
     requestId: string;
 };
 
@@ -1542,9 +1579,9 @@ export type CreateClassTypeErrors = {
      */
     403: FailureAccessDenied;
     /**
-     * REQUEST_CONFLICT
+     * REQUEST_CONFLICT, STATE_CHANGED
      */
-    409: FailureRequestConflict;
+    409: FailureRequestConflict | FailureStateChanged;
     /**
      * INTERNAL_ERROR
      */
@@ -1589,9 +1626,9 @@ export type CreateClassErrors = {
      */
     403: FailureAccessDenied;
     /**
-     * REQUEST_CONFLICT
+     * REQUEST_CONFLICT, STATE_CHANGED
      */
-    409: FailureRequestConflict;
+    409: FailureRequestConflict | FailureStateChanged;
     /**
      * INTERNAL_ERROR
      */
@@ -2373,9 +2410,9 @@ export type IssuePassErrors = {
      */
     403: FailureAccessDenied;
     /**
-     * REQUEST_CONFLICT
+     * REQUEST_CONFLICT, STATE_CHANGED
      */
-    409: FailureRequestConflict;
+    409: FailureRequestConflict | FailureStateChanged;
     /**
      * INTERNAL_ERROR
      */
@@ -2421,9 +2458,9 @@ export type ChangePassEndErrors = {
      */
     403: FailureAccessDenied;
     /**
-     * PASS_REVOKED, REQUEST_CONFLICT
+     * PASS_REVOKED, REQUEST_CONFLICT, STATE_CHANGED
      */
-    409: FailurePassRevoked | FailureRequestConflict;
+    409: FailurePassRevoked | FailureRequestConflict | FailureStateChanged;
     /**
      * INTERNAL_ERROR
      */
@@ -2517,9 +2554,9 @@ export type AdjustUsesErrors = {
      */
     403: FailureAccessDenied;
     /**
-     * PASS_REVOKED, REQUEST_CONFLICT
+     * PASS_REVOKED, REQUEST_CONFLICT, STATE_CHANGED
      */
-    409: FailurePassRevoked | FailureRequestConflict;
+    409: FailurePassRevoked | FailureRequestConflict | FailureStateChanged;
     /**
      * INTERNAL_ERROR
      */
@@ -3026,6 +3063,100 @@ export type IssueHeadResponses = {
 };
 
 export type IssueHeadResponse = IssueHeadResponses[keyof IssueHeadResponses];
+
+export type ResumeCenterData = {
+    body: CenterStateBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/platform/centers/{centerId}/resume';
+};
+
+export type ResumeCenterErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ResumeCenterError = ResumeCenterErrors[keyof ResumeCenterErrors];
+
+export type ResumeCenterResponses = {
+    /**
+     * 성공
+     */
+    200: CenterRefSuccess;
+};
+
+export type ResumeCenterResponse = ResumeCenterResponses[keyof ResumeCenterResponses];
+
+export type SuspendCenterData = {
+    body: CenterStateBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/platform/centers/{centerId}/suspend';
+};
+
+export type SuspendCenterErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type SuspendCenterError = SuspendCenterErrors[keyof SuspendCenterErrors];
+
+export type SuspendCenterResponses = {
+    /**
+     * 성공
+     */
+    200: CenterRefSuccess;
+};
+
+export type SuspendCenterResponse = SuspendCenterResponses[keyof SuspendCenterResponses];
 
 export type GetCommandResultData = {
     body: AdminCommand;

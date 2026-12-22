@@ -547,6 +547,13 @@
           "centerName": {
             "type": "string"
           },
+          "centerStatus": {
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "type": "string"
+          },
           "permissions": {
             "$ref": "#/components/schemas/StaffPermissions"
           },
@@ -557,6 +564,11 @@
             ],
             "type": "string"
           },
+          "statusVersion": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
           "version": {
             "format": "int32",
             "type": "integer"
@@ -566,8 +578,10 @@
           "adminId",
           "centerId",
           "centerName",
+          "centerStatus",
           "permissions",
           "role",
+          "statusVersion",
           "version"
         ],
         "type": "object"
@@ -1044,6 +1058,9 @@
             "address": {
               "type": "string"
             },
+            "canRequestJoin": {
+              "type": "boolean"
+            },
             "centerId": {
               "format": "uuid",
               "type": "string"
@@ -1072,6 +1089,7 @@
           },
           "required": [
             "address",
+            "canRequestJoin",
             "centerId",
             "description",
             "name",
@@ -1101,6 +1119,31 @@
           "data",
           "error",
           "ok"
+        ],
+        "type": "object"
+      },
+      "CenterStateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedStatusVersion": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedStatusVersion",
+          "reason",
+          "requestId"
         ],
         "type": "object"
       },
@@ -1322,6 +1365,15 @@
           "bookingClosesAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "canAutoConfirm": {
+            "type": "boolean"
+          },
+          "canCancelBooking": {
+            "type": "boolean"
+          },
+          "canCancelWait": {
+            "type": "boolean"
           },
           "canRebook": {
             "type": "boolean"
@@ -1575,6 +1627,9 @@
           "asOf",
           "bookingClosed",
           "bookingClosesAt",
+          "canAutoConfirm",
+          "canCancelBooking",
+          "canCancelWait",
           "canRebook",
           "cancelBlock",
           "cancelClosed",
@@ -2029,6 +2084,9 @@
       "DisconnectPreview": {
         "additionalProperties": false,
         "properties": {
+          "canRequestAgain": {
+            "type": "boolean"
+          },
           "cancel": {
             "items": {
               "$ref": "#/components/schemas/Slot"
@@ -2065,6 +2123,7 @@
           }
         },
         "required": [
+          "canRequestAgain",
           "cancel",
           "cancelCount",
           "endWait",
@@ -3944,6 +4003,21 @@
                 "address": {
                   "type": "string"
                 },
+                "canBook": {
+                  "type": "boolean"
+                },
+                "canBrowseClasses": {
+                  "type": "boolean"
+                },
+                "canDisconnect": {
+                  "type": "boolean"
+                },
+                "canManageHolds": {
+                  "type": "boolean"
+                },
+                "canReadAnnouncements": {
+                  "type": "boolean"
+                },
                 "centerId": {
                   "format": "uuid",
                   "type": "string"
@@ -3966,6 +4040,11 @@
               },
               "required": [
                 "address",
+                "canBook",
+                "canBrowseClasses",
+                "canDisconnect",
+                "canManageHolds",
+                "canReadAnnouncements",
                 "centerId",
                 "description",
                 "hasUnread",
@@ -3984,6 +4063,15 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "canCancelRequest": {
+                  "type": "boolean"
+                },
+                "canDeleteRequest": {
+                  "type": "boolean"
+                },
+                "canRequestAgain": {
+                  "type": "boolean"
+                },
                 "centerId": {
                   "format": "uuid",
                   "type": "string"
@@ -4004,6 +4092,9 @@
                 }
               },
               "required": [
+                "canCancelRequest",
+                "canDeleteRequest",
+                "canRequestAgain",
                 "centerId",
                 "joinRequestId",
                 "name",
@@ -4799,6 +4890,13 @@
             "format": "uuid",
             "type": "string"
           },
+          "centerStatus": {
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "type": "string"
+          },
           "description": {
             "type": "string"
           },
@@ -4813,16 +4911,23 @@
           },
           "phone": {
             "type": "string"
+          },
+          "statusVersion": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [
           "address",
           "centerId",
+          "centerStatus",
           "description",
           "headIssued",
           "name",
           "openingHours",
-          "phone"
+          "phone",
+          "statusVersion"
         ],
         "type": "object"
       },
@@ -5472,18 +5577,32 @@
               "format": "uuid",
               "type": "string"
             },
+            "centerStatus": {
+              "enum": [
+                "active",
+                "suspended"
+              ],
+              "type": "string"
+            },
             "headIssued": {
               "type": "boolean"
             },
             "name": {
               "type": "string"
+            },
+            "statusVersion": {
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
             }
           },
           "required": [
             "address",
             "centerId",
+            "centerStatus",
             "headIssued",
-            "name"
+            "name",
+            "statusVersion"
           ],
           "type": "object"
         },
@@ -7290,6 +7409,94 @@
               "requestId"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedStatusVersion": {
+                    "maximum": 2147483647,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expectedStatusVersion",
+                  "reason"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "resume_center",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedStatusVersion": {
+                    "maximum": 2147483647,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "description": "앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.",
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expectedStatusVersion",
+                  "reason"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "suspend_center",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -9050,11 +9257,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FailureRequestConflict"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
                 }
               }
             },
-            "description": "REQUEST_CONFLICT"
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
           },
           "500": {
             "content": {
@@ -9157,11 +9371,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FailureRequestConflict"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
                 }
               }
             },
-            "description": "REQUEST_CONFLICT"
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
           },
           "500": {
             "content": {
@@ -11027,11 +11248,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FailureRequestConflict"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
                 }
               }
             },
-            "description": "REQUEST_CONFLICT"
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
           },
           "500": {
             "content": {
@@ -11150,12 +11378,15 @@
                     },
                     {
                       "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
                     }
                   ]
                 }
               }
             },
-            "description": "PASS_REVOKED, REQUEST_CONFLICT"
+            "description": "PASS_REVOKED, REQUEST_CONFLICT, STATE_CHANGED"
           },
           "500": {
             "content": {
@@ -11398,12 +11629,15 @@
                     },
                     {
                       "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
                     }
                   ]
                 }
               }
             },
-            "description": "PASS_REVOKED, REQUEST_CONFLICT"
+            "description": "PASS_REVOKED, REQUEST_CONFLICT, STATE_CHANGED"
           },
           "500": {
             "content": {
@@ -11650,7 +11884,7 @@
     },
     "/api/v1/admin/me/centers": {
       "get": {
-        "description": "유효한 소속 한 건의 권한과 버전 또는 빈 목록. 앱 관리자는 빈 목록이다. 최고 관리자 전용 업무는 role로 판단한다.",
+        "description": "유효한 소속 한 건의 권한과 버전, 센터의 운영 상태 또는 빈 목록. centerStatus가 suspended면 조회와 X8만 되고 변경은 STATE_CHANGED다. 앱 관리자는 빈 목록이다. 최고 관리자 전용 업무는 role로 판단한다.",
         "operationId": "adminCenters",
         "responses": {
           "200": {
@@ -12007,7 +12241,7 @@
     },
     "/api/v1/admin/platform/centers": {
       "get": {
-        "description": "앱 관리자만 기존 센터와 최고 관리자 발급 여부를 조회한다.",
+        "description": "앱 관리자만 기존 센터와 최고 관리자 발급 여부, 운영 상태를 조회한다.",
         "operationId": "listStaffCenters",
         "responses": {
           "200": {
@@ -12179,7 +12413,7 @@
     },
     "/api/v1/admin/platform/centers/{centerId}": {
       "get": {
-        "description": "앱 관리자만 센터 기본 정보와 최고 관리자 발급 여부를 조회한다. 없는 센터는 INVALID_INPUT이다.",
+        "description": "앱 관리자만 센터 기본 정보와 최고 관리자 발급 여부, 운영 상태와 그 버전을 조회한다. 없는 센터는 INVALID_INPUT이다.",
         "operationId": "getPlatformCenter",
         "parameters": [
           {
@@ -12484,6 +12718,236 @@
           "admin"
         ],
         "x-call-id": "AM-head"
+      }
+    },
+    "/api/v1/admin/platform/centers/{centerId}/resume": {
+      "post": {
+        "description": "앱 관리자가 정지한 센터를 복구한다. 취소 마감 전 수업의 빈자리를 기존 대기 순서로 자격을 다시 검사해 채운다. 전부 성공하거나 전부 되돌린다. 이미 운영 중이거나 버전이 다르면 STATE_CHANGED다.",
+        "operationId": "resumeCenter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CenterStateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CenterRefSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM-resume"
+      }
+    },
+    "/api/v1/admin/platform/centers/{centerId}/suspend": {
+      "post": {
+        "description": "앱 관리자가 센터를 정지한다. 상세에서 읽은 statusVersion과 처리 사유 reason을 보낸다. 이미 정지했거나 버전이 다르면 STATE_CHANGED다. 기존 수업과 예약은 그대로이고 자동 승격만 멈춘다. 없는 센터는 INVALID_INPUT이다.",
+        "operationId": "suspendCenter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CenterStateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CenterRefSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "AM-suspend"
       }
     },
     "/api/v1/app-versions/{platform}": {
@@ -13678,7 +14142,7 @@
     },
     "/api/v1/centers": {
       "get": {
-        "description": "최고 관리자가 한 번이라도 발급된 센터만 나온다.",
+        "description": "최고 관리자가 한 번이라도 발급된 센터만 나온다. canRequestJoin이 false면 지금 새 신청을 할 수 없다.",
         "operationId": "searchCenters",
         "parameters": [
           {
@@ -13885,6 +14349,7 @@
     },
     "/api/v1/centers/{centerId}/classes": {
       "get": {
+        "description": "09의 canBrowseClasses가 false인 센터는 STATE_CHANGED다.",
         "operationId": "listClasses",
         "parameters": [
           {
@@ -13953,6 +14418,16 @@
               }
             },
             "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
           },
           "500": {
             "content": {
@@ -14109,6 +14584,7 @@
     },
     "/api/v1/centers/{centerId}/disconnect-preview": {
       "get": {
+        "description": "canRequestAgain은 연결을 끊은 뒤 지금 다시 신청할 수 있는지다.",
         "operationId": "previewDisconnect",
         "parameters": [
           {
@@ -14203,7 +14679,7 @@
     },
     "/api/v1/centers/{centerId}/join-requests": {
       "post": {
-        "description": "검색에 나오지 않는 센터에는 없는 센터와 같은 ACCESS_DENIED를 준다.",
+        "description": "검색에 나오지 않는 센터에는 없는 센터와 같은 ACCESS_DENIED를 준다. 지금 새 신청을 받지 않는 센터는 STATE_CHANGED다.",
         "operationId": "requestJoin",
         "parameters": [
           {
@@ -14795,6 +15271,7 @@
     },
     "/api/v1/classes/{classId}": {
       "get": {
+        "description": "canBrowseClasses가 false인 센터에서는 본인의 확정 또는 유효 대기가 있는 수업만 열리고 그 밖은 STATE_CHANGED다. canAutoConfirm은 본인 대기가 자리가 나면 자동 예약될 수 있는 상태인지이며 수강권 자격은 승격할 때 다시 검사한다.",
         "operationId": "getClassOptions",
         "parameters": [
           {
@@ -14854,6 +15331,16 @@
               }
             },
             "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
           },
           "500": {
             "content": {
@@ -15358,7 +15845,7 @@
     },
     "/api/v1/me/centers": {
       "get": {
-        "description": "today는 서버의 한국 날짜다. 등록 센터가 없으면 active는 빈 배열이다.",
+        "description": "today는 서버의 한국 날짜다. 등록 센터가 없으면 active는 빈 배열이다. can으로 시작하는 값은 지금 그 기능을 쓸 수 있는지다. canRequestAgain은 신청을 거두거나 카드를 지운 뒤 지금 다시 신청할 수 있는지다.",
         "operationId": "listMyCenters",
         "responses": {
           "200": {
@@ -16211,12 +16698,15 @@
                     },
                     {
                       "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
                     }
                   ]
                 }
               }
             },
-            "description": "HOLD_CONFLICT, HOLD_LIMIT_EXCEEDED, PASS_REVOKED, REQUEST_CONFLICT"
+            "description": "HOLD_CONFLICT, HOLD_LIMIT_EXCEEDED, PASS_REVOKED, REQUEST_CONFLICT, STATE_CHANGED"
           },
           "500": {
             "content": {

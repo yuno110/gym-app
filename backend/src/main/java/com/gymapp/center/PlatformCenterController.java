@@ -23,7 +23,7 @@ import com.gymapp.common.api.RequestIdDeserializer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
-/** 앱 관리자 고유 업무 중 센터 상세·생성·기본 정보 수정(07 12.2절). 목록 AM3와 최고 관리자 발급은 StaffAccountController에 있다. */
+/** 앱 관리자 고유 업무 중 센터 상세·생성·기본 정보 수정·정지·복구(07 12.2절). 목록 AM3와 최고 관리자 발급은 StaffAccountController에 있다. */
 @RestController
 @RequestMapping("/api/v1/admin/platform/centers")
 public class PlatformCenterController {
@@ -70,6 +70,18 @@ public class PlatformCenterController {
 
 	}
 
+	public record CenterStateBody(@NotNull JsonNode expectedStatusVersion, @NotNull JsonNode reason,
+			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {
+
+		Map<String, Object> fields() {
+			Map<String, Object> out = new LinkedHashMap<>();
+			out.put("expectedStatusVersion", this.expectedStatusVersion);
+			out.put("reason", this.reason);
+			return out;
+		}
+
+	}
+
 	@GetMapping("/{centerId}")
 	ApiResponse<JsonNode> getPlatformCenter(@PathVariable UUID centerId,
 			@AuthenticationPrincipal AuthPrincipal principal) {
@@ -90,6 +102,22 @@ public class PlatformCenterController {
 			@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(Map.of("centerId", this.centers.change(principal.actor(),
 				PlatformCenterService.EDIT, centerId, body.requestId(), body.fields())));
+	}
+
+	/** 정지한다. 이미 정지했거나 본 뒤로 상태가 바뀌었으면 STATE_CHANGED다. */
+	@PostMapping("/{centerId}/suspend")
+	ApiResponse<Map<String, UUID>> suspendCenter(@PathVariable UUID centerId, @Valid @RequestBody CenterStateBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(Map.of("centerId", this.centers.change(principal.actor(),
+				PlatformCenterService.SUSPEND, centerId, body.requestId(), body.fields())));
+	}
+
+	/** 복구하고 취소 마감 전 회차의 빈자리를 대기 순서대로 채운다. 한 거래라 일부만 반영되지 않는다. */
+	@PostMapping("/{centerId}/resume")
+	ApiResponse<Map<String, UUID>> resumeCenter(@PathVariable UUID centerId, @Valid @RequestBody CenterStateBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(Map.of("centerId", this.centers.change(principal.actor(),
+				PlatformCenterService.RESUME, centerId, body.requestId(), body.fields())));
 	}
 
 }

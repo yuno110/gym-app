@@ -372,6 +372,7 @@ export type CenterSearchSuccess = {
 
 export type CenterSearch = Array<{
     address: string;
+    canRequestJoin: boolean;
     centerId: string;
     description: string;
     name: string;
@@ -451,6 +452,7 @@ export type DisconnectPreviewSuccess = {
 };
 
 export type DisconnectPreview = {
+    canRequestAgain: boolean;
     cancel: Array<Slot>;
     cancelCount: number;
     endWait: Array<Slot>;
@@ -576,6 +578,9 @@ export type ClassDetail = {
     asOf: string;
     bookingClosed: boolean;
     bookingClosesAt: string;
+    canAutoConfirm: boolean;
+    canCancelBooking: boolean;
+    canCancelWait: boolean;
     canRebook: boolean;
     cancelBlock: 'CANCEL_CLOSED' | 'CANCEL_LIMIT_EXCEEDED' | null;
     cancelClosed: boolean;
@@ -779,6 +784,11 @@ export type MyCentersSuccess = {
 export type MyCenters = {
     active: Array<{
         address: string;
+        canBook: boolean;
+        canBrowseClasses: boolean;
+        canDisconnect: boolean;
+        canManageHolds: boolean;
+        canReadAnnouncements: boolean;
         centerId: string;
         description: string;
         hasUnread: boolean;
@@ -788,6 +798,9 @@ export type MyCenters = {
     }>;
     globalUnread: boolean;
     requests: Array<{
+        canCancelRequest: boolean;
+        canDeleteRequest: boolean;
+        canRequestAgain: boolean;
         centerId: string;
         joinRequestId: string;
         name: string;
@@ -1515,6 +1528,10 @@ export type ListClassesErrors = {
      */
     403: FailureAccessDenied | FailureSignupIncomplete;
     /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
      * INTERNAL_ERROR
      */
     500: FailureInternalError;
@@ -1879,6 +1896,10 @@ export type GetClassOptionsErrors = {
      * ACCESS_DENIED, SIGNUP_INCOMPLETE
      */
     403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
     /**
      * INTERNAL_ERROR
      */
@@ -2447,9 +2468,9 @@ export type CreateHoldErrors = {
      */
     403: FailureAccessDenied | FailureSignupIncomplete;
     /**
-     * HOLD_CONFLICT, HOLD_LIMIT_EXCEEDED, PASS_REVOKED, REQUEST_CONFLICT
+     * HOLD_CONFLICT, HOLD_LIMIT_EXCEEDED, PASS_REVOKED, REQUEST_CONFLICT, STATE_CHANGED
      */
-    409: FailureHoldConflict | FailureHoldLimitExceeded | FailurePassRevoked | FailureRequestConflict;
+    409: FailureHoldConflict | FailureHoldLimitExceeded | FailurePassRevoked | FailureRequestConflict | FailureStateChanged;
     /**
      * INTERNAL_ERROR
      */

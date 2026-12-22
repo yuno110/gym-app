@@ -65,6 +65,15 @@ member.createCenter;
 declare const found: member.SearchCentersResponse;
 // @ts-expect-error 회원에게 최고 관리자 발급 여부를 알리지 않는다.
 found.data[0].headIssued;
+const joinable: boolean = found.data[0].canRequestJoin;
+const card: boolean = centers.data.active[0].canBrowseClasses && centers.data.requests[0].canRequestAgain;
+// @ts-expect-error 회원에게 센터의 운영 상태를 알리지 않는다.
+centers.data.active[0].centerStatus;
+// @ts-expect-error 정지는 회원 SDK에 노출하지 않는다.
+member.suspendCenter;
+const closing: admin.CenterStateBody = { requestId: id, expectedStatusVersion: 1, reason: id };
+// @ts-expect-error 정지·복구에는 사유가 필요하다.
+const silent: admin.CenterStateBody = { requestId: id, expectedStatusVersion: 1 };
 declare const event: admin.StaffEvent;
 // @ts-expect-error 앱 관리자가 처리한 행에는 아이디가 없다.
 const processor: string = event.actorLoginId;

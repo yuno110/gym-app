@@ -19,6 +19,8 @@ const integer = { type: 'integer', format: 'int32' };
 const instant = { type: 'string', format: 'date-time' };
 const times = { startsAt: instant, endsAt: instant };
 const center = { centerId: uuid, name: text, address: text, phone: text, openingHours: text, description: text };
+// 관리자에게만 준다. 회원에게는 기능별 가능 여부만 준다.
+export const centerState = { centerStatus: strings('active', 'suspended'), statusVersion: { type: 'integer', format: 'int32', minimum: 1 } };
 const profile = { name: text, birthDate: date, gender, phone: { type: 'string', pattern: '^8210[0-9]{8}$' } };
 const status = strings('confirmed', 'waiting');
 export const reason = { type: 'string', pattern: '\\S', description: '앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.' };
@@ -51,8 +53,8 @@ const staffEvent = { occurredAt: instant, accountId: uuid,
     'deactivate_coach', 'reactivate_coach') };
 
 export const models = {
-  StaffCenters: array(object({ centerId: uuid, name: text, address: text, headIssued: bool })),
-  PlatformCenter: object({ ...center, headIssued: bool }),
+  StaffCenters: array(object({ centerId: uuid, name: text, address: text, headIssued: bool, ...centerState })),
+  PlatformCenter: object({ ...center, headIssued: bool, ...centerState }),
   CenterRef: object({ centerId: uuid }),
   StaffAccount: { oneOf: [
     object({ accountId: uuid, loginId: text, role: strings('head'), centerId: uuid, version: integer }),
@@ -87,16 +89,19 @@ export const models = {
   PassResult: object({ passId: uuid }),
   HoldResult: object({ holdId: uuid }),
 
-  CenterSearch: array(object({ ...center, status: strings('none', 'pending', 'rejected', 'active') })),
+  CenterSearch: array(object({ ...center, status: strings('none', 'pending', 'rejected', 'active'), canRequestJoin: bool })),
   MyCenters: object({
-    active: array(object({ ...center, hasUnread: bool })),
-    requests: array(object({ joinRequestId: uuid, centerId: uuid, name: text, status: strings('pending', 'rejected') })),
+    active: array(object({ ...center, hasUnread: bool, canBrowseClasses: bool, canReadAnnouncements: bool, canBook: bool,
+      canManageHolds: bool, canDisconnect: bool })),
+    requests: array(object({ joinRequestId: uuid, centerId: uuid, name: text, status: strings('pending', 'rejected'),
+      canCancelRequest: bool, canDeleteRequest: bool, canRequestAgain: bool })),
     globalUnread: bool, today: date,
   }),
   Slot: object(slot),
   DisconnectPreview: object({
     cancel: array(ref('Slot')), endWait: array(ref('Slot')), keep: array(ref('Slot')),
     cancelCount: integer, waitCount: integer, keepCount: integer, refundUses: integer,
+    canRequestAgain: bool,
   }),
   PassChoice: object({
     passId: uuid, name: text, startsOn: date, endsOn: date, remainingUses: nullable(integer),
@@ -110,6 +115,7 @@ export const models = {
     ...card, asOf: instant, bookingClosed: bool, cancelClosed: bool, selectedPassId: nullable(uuid),
     usedPassName: nullable(text), waitingPass: nullable(object({ ...balance, afterBooking: nullable(integer) })),
     cancelBlock: nullable(strings('CANCEL_CLOSED', 'CANCEL_LIMIT_EXCEEDED')), canRebook: bool,
+    canCancelBooking: bool, canCancelWait: bool, canAutoConfirm: bool,
   }),
   CalendarDays: array(object({
     day: date, marks: { ...array(strings('present', 'absent', 'confirmed', 'waiting')), maxItems: 3, uniqueItems: true },

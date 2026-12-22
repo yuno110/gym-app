@@ -148,7 +148,7 @@ export const cancelBooking = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * 최고 관리자가 한 번이라도 발급된 센터만 나온다.
+ * 최고 관리자가 한 번이라도 발급된 센터만 나온다. canRequestJoin이 false면 지금 새 신청을 할 수 없다.
  */
 export const searchCenters = <ThrowOnError extends boolean = false>(options?: Options<SearchCentersData, ThrowOnError>): RequestResult<SearchCentersResponses, SearchCentersErrors, ThrowOnError> => (options?.client ?? client).get<SearchCentersResponses, SearchCentersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -165,6 +165,9 @@ export const getCalendar = <ThrowOnError extends boolean = false>(options: Optio
     ...options
 });
 
+/**
+ * 09의 canBrowseClasses가 false인 센터는 STATE_CHANGED다.
+ */
 export const listClasses = <ThrowOnError extends boolean = false>(options: Options<ListClassesData, ThrowOnError>): RequestResult<ListClassesResponses, ListClassesErrors, ThrowOnError> => (options.client ?? client).get<ListClassesResponses, ListClassesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/centers/{centerId}/classes',
@@ -181,6 +184,9 @@ export const disconnectCenter = <ThrowOnError extends boolean = false>(options: 
     }
 });
 
+/**
+ * canRequestAgain은 연결을 끊은 뒤 지금 다시 신청할 수 있는지다.
+ */
 export const previewDisconnect = <ThrowOnError extends boolean = false>(options: Options<PreviewDisconnectData, ThrowOnError>): RequestResult<PreviewDisconnectResponses, PreviewDisconnectErrors, ThrowOnError> => (options.client ?? client).get<PreviewDisconnectResponses, PreviewDisconnectErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/centers/{centerId}/disconnect-preview',
@@ -188,7 +194,7 @@ export const previewDisconnect = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * 검색에 나오지 않는 센터에는 없는 센터와 같은 ACCESS_DENIED를 준다.
+ * 검색에 나오지 않는 센터에는 없는 센터와 같은 ACCESS_DENIED를 준다. 지금 새 신청을 받지 않는 센터는 STATE_CHANGED다.
  */
 export const requestJoin = <ThrowOnError extends boolean = false>(options: Options<RequestJoinData, ThrowOnError>): RequestResult<RequestJoinResponses, RequestJoinErrors, ThrowOnError> => (options.client ?? client).post<RequestJoinResponses, RequestJoinErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -235,6 +241,9 @@ export const listPasses = <ThrowOnError extends boolean = false>(options: Option
     ...options
 });
 
+/**
+ * canBrowseClasses가 false인 센터에서는 본인의 확정 또는 유효 대기가 있는 수업만 열리고 그 밖은 STATE_CHANGED다. canAutoConfirm은 본인 대기가 자리가 나면 자동 예약될 수 있는 상태인지이며 수강권 자격은 승격할 때 다시 검사한다.
+ */
 export const getClassOptions = <ThrowOnError extends boolean = false>(options: Options<GetClassOptionsData, ThrowOnError>): RequestResult<GetClassOptionsResponses, GetClassOptionsErrors, ThrowOnError> => (options.client ?? client).get<GetClassOptionsResponses, GetClassOptionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/classes/{classId}',
@@ -288,7 +297,7 @@ export const requestWithdrawal = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * today는 서버의 한국 날짜다. 등록 센터가 없으면 active는 빈 배열이다.
+ * today는 서버의 한국 날짜다. 등록 센터가 없으면 active는 빈 배열이다. can으로 시작하는 값은 지금 그 기능을 쓸 수 있는지다. canRequestAgain은 신청을 거두거나 카드를 지운 뒤 지금 다시 신청할 수 있는지다.
  */
 export const listMyCenters = <ThrowOnError extends boolean = false>(options?: Options<ListMyCentersData, ThrowOnError>): RequestResult<ListMyCentersResponses, ListMyCentersErrors, ThrowOnError> => (options?.client ?? client).get<ListMyCentersResponses, ListMyCentersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

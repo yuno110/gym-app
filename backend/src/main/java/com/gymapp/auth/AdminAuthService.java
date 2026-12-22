@@ -48,7 +48,7 @@ public class AdminAuthService {
 			boolean passwordChangeRequired) {}
 	public record Identity(UUID accountId, String loginId, boolean isAppAdmin) {}
 	public record Center(UUID centerId, String centerName, UUID adminId, String role, List<String> permissions,
-			int version) {}
+			int version, String centerStatus, int statusVersion) {}
 	record Issued(Access access, String refresh) {}
 	private record Session(UUID account, UUID sid, Boolean initial) {}
 	private record Attempt(UUID id, String hash, Integer retry) {}
@@ -169,6 +169,7 @@ public class AdminAuthService {
 	List<Center> centers(DbActor actor) {
 		return transaction(actor, jdbc -> jdbc.sql("select * from private.admin_centers(?)").param(now())
 			.query((rs, n) -> new Center(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
-				rs.getString(4), List.of((String[]) rs.getArray(5).getArray()), rs.getInt(6))).list());
+				rs.getString(4), List.of((String[]) rs.getArray(5).getArray()), rs.getInt(6),
+				rs.getString(7), rs.getInt(8))).list());
 	}
 }

@@ -23,6 +23,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** V24. 앱 관리자의 센터 상세·생성·수정과 X8, 최고 관리자 발급 기준의 회원 검색(05)·신청(06). 업무는 실제 HTTP로 부른다. */
 class PlatformCenterIntegrationTest extends HoldPassSupport {
@@ -101,6 +102,11 @@ class PlatformCenterIntegrationTest extends HoldPassSupport {
 		return out;
 	}
 
+	/** V25부터 상세에 실리는 운영 상태. */
+	private static Map<String, Object> opened(Map<String, Object> center) {
+		return with(with(center, "centerStatus", "active"), "statusVersion", 1);
+	}
+
 	private Reply create(String token, Map<String, Object> input, UUID r) throws Exception {
 		return post(CENTERS, token, with(input, "requestId", r));
 	}
@@ -170,7 +176,7 @@ class PlatformCenterIntegrationTest extends HoldPassSupport {
 				select concat_ws(',',open_before_min,book_before_min,cancel_before_min,remind_before_min,wait_capacity)
 				from app.center_settings where center_id=?""", c)).isEqualTo("10080,60,120,30,4");
 		JsonNode seen = data(centerDetail(app.token(), c));
-		assertThat(seen).isEqualTo(objectMapper.valueToTree(with(with(basic(name), "centerId", c), "headIssued", false)));
+		assertThat(seen).isEqualTo(objectMapper.valueToTree(opened(with(with(basic(name), "centerId", c), "headIssued", false))));
 		assertThat(find(data(call("GET", CENTERS, app.token(), null)), "centerId", c).path("headIssued").asBoolean()).isFalse();
 		// 같은 이름을 허용하고 새 요청 키는 다른 센터다.
 		assertThat(created(input)).isNotEqualTo(c);
@@ -189,7 +195,7 @@ class PlatformCenterIntegrationTest extends HoldPassSupport {
 		assertThat(id(edit(app.token(), c, next, e))).isEqualTo(c);
 		recorded(EDIT, c, e);
 		assertThat(text(rest, head, c)).isEqualTo(before);
-		assertThat(data(centerDetail(app.token(), c))).isEqualTo(objectMapper.valueToTree(with(with(next, "centerId", c), "headIssued", true)));
+		assertThat(data(centerDetail(app.token(), c))).isEqualTo(objectMapper.valueToTree(opened(with(with(next, "centerId", c), "headIssued", true))));
 
 		// 버전 없이 나중 저장이 남고, 앞선 요청의 재전송은 되돌리지 않는다.
 		Map<String, Object> last = basic(name + " 최종");
@@ -526,7 +532,7 @@ class PlatformCenterIntegrationTest extends HoldPassSupport {
 
 		UUID head = issueHead(c);
 		JsonNode shown = searched(member, c);
-		assertThat(shown).isEqualTo(objectMapper.valueToTree(with(with(basic(name), "centerId", c), "status", "none")));
+		assertThat(shown).isEqualTo(objectMapper.valueToTree(with(with(with(basic(name), "centerId", c), "status", "none"), "canRequestJoin", true)));
 		assertThat(data(search(member, name)).size()).isOne();
 		// 첫 로그인 전이고, 비밀번호 초기화와 코치 권한 회수 뒤에도 계속 보인다. 같은 요청 키로 다시 신청할 수 있다.
 		assertThat(count("select count(*) from private.accounts where id=? and temporary_hash is not null", head)).isOne();
@@ -565,6 +571,10 @@ class PlatformCenterIntegrationTest extends HoldPassSupport {
 		assertThat(data(centerDetail(app.token(), c)).path("headIssued").asBoolean()).isFalse();
 		for (int i = 0; i < tokens.length; i++) {
 			assertThat(searched(tokens[i], c)).isNull();
+			// 다시 신청할 수 있는지(V25)만 미발급에 맞춰 바뀐다.
+			for (JsonNode row : mine.get(i).path("requests")) {
+				((ObjectNode) row).put("canRequestAgain", false);
+			}
 			assertThat(data(myCenters(tokens[i]))).isEqualTo(mine.get(i));
 			assertFailure(requestJoin(tokens[i], c, UUID.randomUUID()), 403, "ACCESS_DENIED");
 		}

@@ -4,7 +4,7 @@
 
 [전송·공통 타입](#wire) · [실행과 오류](#command) · [로그인·종료](#auth) · [센터](#center) · [수업·수강권](#class) · [알림](#push) · [관리자](#admin) · [서버 경계](#server) · [예제](#example) · [검증표](#test) · [앱 관리자 전환](#app-admin)
 
-기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 80개 호출(회원 38개·관리자 43개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-22). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
+기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 82개 호출(회원 38개·관리자 45개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-22). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
 
 <a id="wire"></a>
 
@@ -20,7 +20,7 @@
 | W | 공개 약관 사이트의 현행 메타데이터와 버전 원문 GET 두 건 | 웹 원문과 게시 메타데이터를 함께 읽는다. terms 테이블은 공개하지 않는다. W는 앱 서버 밖의 정적 호스팅과 현행 약관 선택 함수로 운영한다([호스팅 결정](terms-site-hosting.md)). |
 
 - HTTPS와 UTF-8 JSON(W 원문은 HTML)을 사용한다. 보호 호출에는 `Authorization: Bearer <access_token>`을 쓴다. 회원 앱의 갱신 토큰은 기기 보안 저장소(expo-secure-store)에 두고 A5 본문으로 보낸다. 관리자 웹의 갱신 토큰은 HttpOnly 쿠키로만 주고받으며, 그래서 CORS 허용 출처와 CSRF 대책을 함께 둔다(결정 D17, [관리자 본인 인증](#admin-auth)에서 확정). 앱·브라우저에 DB 자격이나 서버 비밀을 넣지 않는다. W는 인증을 보내지 않는다. W 기준 주소는 앱 환경 변수(예: `EXPO_PUBLIC_TERMS_BASE_URL`, 로컬은 PC 내부 주소)로 둔다. current.json은 `application/json`과 `Cache-Control: no-store`, 원문 HTML은 `text/html; charset=utf-8`과 `Cache-Control: public, max-age=31536000, immutable`로 응답한다.
-- 공개는 로그인 불필요, 인증은 미완료 포함 본인, 회원은 가입 완료 본인 N, 등록은 해당 C의 active M인 회원, [V20 센터 업무](#staff-business)는 해당 C의 활성 소속·유효 A와 업무별 권한이 필요하다. 앱 관리자 고유 업무는 37의 자격을 확인한다. [센터 업무 18개](#app-admin)는 V22부터, [직원 관리 8개](#staff-accounts)는 V23부터 소속 없이 같은 자격으로 연다. 관리자 전용 계정은 회원 절차에 들어가지 않는다. 일반 보호 호출에서 서버는 서명·발급자·대상(audience)·만료와 sub=U, sid=S, 세션 표의 계정·세션 쌍, 최신 역할·소유를 매번 검사한다. 클라이언트 시각·본문 주체를 신뢰하지 않는다.
+- 공개는 로그인 불필요, 인증은 미완료 포함 본인, 회원은 가입 완료 본인 N, 등록은 해당 C의 active M인 회원, [V20 센터 업무](#staff-business)는 해당 C의 활성 소속·유효 A와 업무별 권한이 필요하다. 앱 관리자 고유 업무는 37의 자격을 확인한다. [센터 업무 18개](#app-admin)는 V22부터, [직원 관리 8개](#staff-accounts)는 V23부터 소속 없이 같은 자격으로 연다. [센터 생성·수정·상세](#platform-centers)와 [정지·복구](#center-status)는 앱 관리자 고유 업무다. 정지한 센터에서는 같은 권한이라도 [되는 업무가 줄어든다](#center-status). 관리자 전용 계정은 회원 절차에 들어가지 않는다. 일반 보호 호출에서 서버는 서명·발급자·대상(audience)·만료와 sub=U, sid=S, 세션 표의 계정·세션 쌍, 최신 역할·소유를 매번 검사한다. 클라이언트 시각·본문 주체를 신뢰하지 않는다.
 - 표의 입력은 이름 있는 객체다. X8 input과 PATCH의 키도 같은 규칙을 적용한다. `()`는 `{}`, 묶음은 같은 깊이에 펼친다. 경로에 들어가는 키(예: centerId, bookingId)는 URL로, 나머지는 camelCase JSON 본문이나 쿼리로 보낸다. Spring이 DB 인자(snake_case)로 바꾸고 응답 키를 camelCase로 돌려준다. 열거값·동작명·불투명 문자열은 바꾸지 않는다. 전화번호·토큰처럼 로그에 남으면 안 되는 값은 URL에 넣지 않는다.
 - 성공은 `{ok:true,data:T,error:null}`, 실패는 `{ok:false,data:null,error:{code:s,retryable:b}}`다(결정 D12, HTTP 상태는 2절 표). 표의 반환은 T다. 단일 별칭은 해당 키 한 개의 객체다. 예를 들어 B는 `{bookingId:u}`, OK는 `{}`다. 고정 결과와 재조회 값은 구분한다. 읽기에는 `[]`와 0도 성공이다. 단건 없음은 권한·대상 은닉 시 ACCESS_DENIED, 확인 가능한 상태 변화면 STATE_CHANGED다. RLS로 가려진 단건도 존재를 추측하지 않는다. 회원 앱은 26의 빈 목록과 27의 ACCESS_DENIED를 표시하기 전에 6절 절차를 따른다.
 - 초기 목록은 별도 page·cursor 없이 지정 범위의 전체 배열(17은 두 배열을 담은 객체)다. 서버는 단일 JSON 집계로 반환하고 앱은 완성된 배열을 화면에서 나눠 그린다. 일·주·월 이동은 범위를 새로 요청한다. 잘림·파싱 실패는 성공으로 캐시하지 않는다. 응답 바이트·지연·메모리는 따로 시험한다. 기본 오름차순, 동률은 대상 UUID 오름차순이고 별도 순서 없는 집합도 UUID순이다. 빈 목록과 로딩·오류를 분리한다.
@@ -98,7 +98,8 @@
 | AM1·AM2·Y3 | [관리자 인증 8개 경로](#admin-auth) | 본인 인증·소속 |
 | AM3·AM6·AM-head·AM11-head·ST | [센터 직원 계정 13개 경로](#staff-accounts) | 계정·권한·이력 |
 | AM3 상세·AM4·AM5 | [센터 상세·생성·수정 3개 경로](#platform-centers) | 앱 관리자 전용 |
-| O1~O4 | 운영 전용. [센터 생성·수정·정지·복구](#app-admin)의 웹 API는 미구현 | – |
+| 센터 정지·복구 | [2개 경로](#center-status) | 앱 관리자 전용 |
+| O1~O4 | 운영 전용. 웹에서는 위 센터 호출을 쓴다 | – |
 
 화면 문서의 옛 줄 인용 대응은 [인용 대응표](spring-doc-revision-citations.md)에 있다.
 
@@ -207,17 +208,17 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 
 ## 4. 센터 선택과 신청
 
-`Center`는 `C,name:s,address:s,phone:s,openingHours:s,description:s`다. `Card`는 `J,C,name:s,status:pending/rejected`, `Slot`은 `B,L,title:s,startsAt:z,endsAt:z,status:confirmed/waiting`이다. [센터 정지 시 회원 조회·취소 범위](#suspended-center)는 V20 이후 목표다.
+`Center`는 `C,name:s,address:s,phone:s,openingHours:s,description:s`다. `Card`는 `J,C,name:s,status:pending/rejected`, `Slot`은 `B,L,title:s,startsAt:z,endsAt:z,status:confirmed/waiting`이다. 정지한 센터의 동작은 [V25](#center-status)를 따른다.
 
 | ID와 함수 | 경로·입력 | 반환·검사 → 다음 |
 |---|---|---|
-| 05 search_centers | 회원 조회 (query:s?) | `{Center,status:none/pending/rejected/active}[]`. V24부터 최고 관리자를 한 번이라도 발급한 센터만. 센터명 부분 일치, 초기 생략 시 전체(대규모 전환은 1절), name·C순. 상세도 이 값 사용 → W·06 |
-| 06 request_join | 회원 변경 (C,termId:u) | J. V24부터 최고 관리자 미발급 C는 없는 센터와 같은 ACCESS_DENIED. 현행 center_share 아니면 TERMS_CHANGED, active·pending 중복은 상태. 새 신청 성공 때만 이전 거절 카드 종료 → 09 |
+| 05 search_centers | 회원 조회 (query:s?) | `{Center,status:none/pending/rejected/active,canRequestJoin:b}[]`. V24부터 최고 관리자를 한 번이라도 발급한 센터만. 센터명 부분 일치, 초기 생략 시 전체(대규모 전환은 1절), name·C순. 상세도 이 값 사용 → W·06 |
+| 06 request_join | 회원 변경 (C,termId:u) | J. V24부터 최고 관리자 미발급 C는 없는 센터와 같은 ACCESS_DENIED. V25부터 정지 C는 STATE_CHANGED. 현행 center_share 아니면 TERMS_CHANGED, active·pending 중복은 상태. 새 신청 성공 때만 이전 거절 카드 종료 → 09 |
 | 07 cancel_join | 회원 변경 (C,J) | OK. 본인 pending만, 승인 선착은 상태 → 09 |
 | 08 delete_rejected_join | 회원 변경 (C,J) | OK. 표시 중인 본인 rejected만, 숨긴 건은 상태 → 09 |
-| 09 list_my_centers | 회원 조회 () | `active:{Center,hasUnread:b}[],requests:Card[],globalUnread:b,today:d`. today는 이 조회의 D이며 active가 없어도 반환한다. MY-02 진입·복귀 시 갱신 → 16. active 표시 순, 카드는 신청 최신순·J. 첫 active 기본, 없으면 센터 없음 → 05·17·28 |
+| 09 list_my_centers | 회원 조회 () | `active:{Center,hasUnread:b,canBrowseClasses:b,canReadAnnouncements:b,canBook:b,canManageHolds:b,canDisconnect:b}[],requests:{Card,canCancelRequest:b,canDeleteRequest:b,canRequestAgain:b}[],globalUnread:b,today:d`. today는 이 조회의 D이며 active가 없어도 반환한다. MY-02 진입·복귀 시 갱신 → 16. active 표시 순, 카드는 신청 최신순·J. 첫 active 기본, 없으면 센터 없음 → 05·17·28 |
 | 10 reorder_centers | 회원 즉시 (centerIds:u[]) | OK. 현재 active 전체 순열, 누락·추가 승인 시 상태 → 09 |
-| 11 preview_disconnect | 등록 조회 (C) | `cancel:Slot[],endWait:Slot[],keep:Slot[],cancelCount:i,waitCount:i,keepCount:i,refundUses:i`. 시작·L순, 각 배열 길이와 횟수제 복구 합 → 확인 후 12 |
+| 11 preview_disconnect | 등록 조회 (C) | `cancel:Slot[],endWait:Slot[],keep:Slot[],cancelCount:i,waitCount:i,keepCount:i,refundUses:i,canRequestAgain:b`. 시작·L순, 각 배열 길이와 횟수제 복구 합 → 확인 후 12 |
 | 12 disconnect_center | 등록 변경 (C) | OK. 실행 시 active와 마감 재검사, 종료 경합은 상태 또는 권한. 유실은 X8(disconnect_center,R,C,{})로 확인하고 결과가 있으면 등록 없이 DONE(2절, 사용자 결정 2026-12-21) → 캐시 제거·09·28 |
 
 07·08은 해당 신청과 동의 및 결과 참조를 지운다. 과거 승인·표시 종료 거절은 복원하지 않으며 독립 알림은 유지한다. 11은 예상치다. keep은 t < startsAt이고 t ≥ cancelClosesAt인 남은 확정만 집계한다. 시작한 과거 기록은 유지하되 건수에서 뺀다. 확인창은 취소·대기 종료·복구 횟수와 유지 일정·미참석 시 결석·기간과 홀딩 지속을 구분한다. 12·38·탈퇴는 마감 전 확정만 한도 소비 없이 복구하고 유효 대기는 종료한다. 마감 후 확정은 유지하고 마감 대기는 정리한다. 기간·홀딩은 계속 흐른다. 해제 당사자 건별 알림을 억제하고 38만 요약 한 건을 보낸다.
@@ -272,7 +273,7 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 
 24는 차감·알림 없이 순번을 부여한다. 25는 복구·알림이 없다. 23은 취소 마감 미만이며 취소 잔여가 null 또는 양수여야 한다. 확인창에서 횟수제 1회 복구, 유한 취소 한도 1회 소비, 예약 마감 뒤 재예약 불가를 안내한다. 대기 시 자동 확정과 차감을 안내한다. 취소 후 재신청은 새 B다. 다른 취소 원인은 한도를 쓰지 않는다.
 
-V20에서 **자동 승격**은 빈자리 발생 거래 안에서만 한다. [정지·복구 도입 후](#suspended-center)에는 정지 중 승격을 멈추고 복구 거래에서 다시 검사한다. 일괄 정리는 대상 대기 전체 종료 → 확정 취소·원권 복구 → 시작·L순 승격이다. 별개 요청은 먼저 센터 잠금을 얻은 순이다. 취소 마감 전이면 예약 마감 뒤에도 가능하다. 폐강·만석이면 멈춘다. 대기 순서대로 자격을 다시 검사해 탈락자는 expired와 wait_ended, 적격자는 같은 B의 confirmed와 차감·promoted를 남긴다. 검사 장애는 거래 전체를 되돌린다.
+**자동 승격**은 빈자리 발생 거래와 센터 복구 거래 안에서만 한다. V25부터 [정지 중](#center-status)에는 승격을 멈춘다. 일괄 정리는 대상 대기 전체 종료 → 확정 취소·원권 복구 → 시작·L순 승격이다. 별개 요청은 먼저 센터 잠금을 얻은 순이다. 취소 마감 전이면 예약 마감 뒤에도 가능하다. 폐강·만석이면 멈춘다. 대기 순서대로 자격을 다시 검사해 탈락자는 expired와 wait_ended, 적격자는 같은 B의 confirmed와 차감·promoted를 남긴다. 검사 장애는 거래 전체를 되돌린다.
 
 **권과 홀딩**은 [05 7절](05-database-functions.md#pass)을 따른다. 횟수제만 확정 시 1회 차감한다. 잔여 0이고 미래 확정이 없을 때 0이 된 날과 마지막 유효 확정 시작일 중 늦은 날부터 소진이다. 복구하면 재계산한다. 17의 passes는 시작 전부터 종료일 당일까지 소진 후 경과일과 무관하게 표시한다. 종료일 다음 날부터는 잔여가 있어도 숨긴다. 기존 확정·대기 상태는 그대로다.
 
@@ -403,16 +404,58 @@ Access는 `{accountId,sessionId,accessToken,expiresAt,passwordChangeRequired}`�
 
 | ID | 경로 | 입력과 결과 |
 |---|---|---|
-| AM3 상세 | GET `/platform/centers/{centerId}` | `{centerId,name,address,phone,openingHours,description,headIssued}`. 예약 설정은 없다(Y7 후속) |
+| AM3 상세 | GET `/platform/centers/{centerId}` | `{centerId,name,address,phone,openingHours,description,headIssued,centerStatus,statusVersion}`. 상태 두 키는 V25부터다. 예약 설정은 없다(Y7 후속) |
 | AM4 `create_center` | POST `/platform/centers` | `{Basic,Settings,R}` → `{centerId}`. 서버가 C를 만들고 05와 11을 함께 저장한다. 최고 관리자 발급은 AM-head로 따로 한다 |
 | AM5 `edit_center` | PUT `/platform/centers/{centerId}` | `{Basic,R}` → `{centerId}`. 기본 정보 다섯 값을 모두 교체한다. 설정·직원·회원 자료는 바꾸지 않는다 |
 
-- **Basic** · `name`(100자)·`address`(200자)·`phone`(50자)·`openingHours`(500자)·`description`(2000자). 다섯 키 모두 필수이고 글자 수는 코드 포인트 기준이다. 공백뿐인 이름은 거절하고 나머지는 빈 문자열을 받는다. 앞뒤 공백을 지우지 않는다. 동명은 허용한다.
+- **Basic** · `name`(100자)·`address`(200자)·`phone`(50자)·`openingHours`(500자)·`description`(2000자). 다섯 키 모두 필수이고 글자 수는 코드 포인트 기준이다. 이 상한은 2026-12-22 사용자 결정으로 확정했다. 상한보다 긴 값이 이미 저장된 센터는 이름만 바꾸려 해도 INVALID_INPUT이므로 긴 값을 함께 줄여야 한다. 조회와 검색은 그대로 된다. 공백뿐인 이름은 거절하고 나머지는 빈 문자열을 받는다. 앞뒤 공백을 지우지 않는다. 동명은 허용한다.
 - **Settings** · `openBeforeMin`·`bookBeforeMin`·`cancelBeforeMin`·`waitCapacity`는 0 이상, `remindBeforeMin`은 1 이상의 int32 정수다. 오픈 분은 예약 마감 분보다 커야 한다.
 - **사유와 버전** · 둘 다 받지 않는다. `reason`이나 `expectedVersion`을 보내면 INVALID_INPUT이다. 수정은 나중 저장이 남는다.
 - **오류** · 입력 오류와 없는 C는 INVALID_INPUT, 같은 R의 다른 입력은 REQUEST_CONFLICT다.
 - **X8** · AM4는 `centerId`를 생략하거나 null로 보내고 AM5는 원 C를 보낸다. `input`은 R을 뺀 본문이다. DONE의 result는 `{centerId}`다. 생성 응답을 잃으면 X8로 확인하며 UNKNOWN이면 재전송하지 않는다.
-- **후속** · 정지·복구와 `centerStatus`·`statusVersion`은 아직 없다. 목록과 상세에도 나오지 않는다.
+
+<a id="center-status"></a>
+
+### 센터 정지·복구(V25)
+
+V25 구현이다. [정책](../foundation/02-requirements.md#suspended-center)과 [처리 순서](05-database-functions.md#center-status)를 따른다. 앱 관리자만 호출하고 직원과 회원은 ACCESS_DENIED다.
+
+| 동작 | 경로 | 입력과 결과 |
+|---|---|---|
+| `suspend_center` | POST `/api/v1/admin/platform/centers/{centerId}/suspend` | `{expectedStatusVersion:i,reason:s,R}` → `{centerId}`. 운영 중일 때만 |
+| `resume_center` | POST `/api/v1/admin/platform/centers/{centerId}/resume` | 위와 같다. 정지 중일 때만. 대기 승격까지 한 거래로 끝낸다 |
+
+- **상태** · 관리자 AM3 목록·상세와 직원 Y3에 `centerStatus:active/suspended,statusVersion:i`가 있다. 기존 센터와 새 센터는 `active`·1이고 전환 성공마다 1씩 오른다. AM5는 이 버전을 바꾸지 않는다.
+- **오류** · 버전이 다르거나 이미 목표 상태이면 STATE_CHANGED, 입력 오류·없는 C·빈 사유는 INVALID_INPUT, 같은 R의 다른 입력은 REQUEST_CONFLICT다. 사유는 앞뒤 유니코드 공백을 뺀 값으로 저장하고 견준다. 재인증은 없다.
+- **X8** · 원 C와 `{expectedStatusVersion,reason}`을 보낸다. 현재 자격 ID로만 찾는다. UNKNOWN이면 재전송하지 않고 상태를 다시 읽는다.
+- **표시** · 응답에 처리자와 사유가 없다. 사유와 전후 상태는 이력에만 남는다. 정지·복구 알림은 만들지 않는다.
+
+**정지 중 결과** · 권한이 없으면 지금처럼 ACCESS_DENIED가 먼저다. 막힌 호출은 STATE_CHANGED이고 효과가 없다.
+
+| 주체 | 되는 것 | 막는 것 |
+|---|---|---|
+| 회원 | 05·09·11·15~18·28, 신청 취소·카드 삭제(07·08), 표시 순서(10), 연결 끊기(12), 예약·대기 취소(23·25), 탈퇴(34), 계정·기기 업무, X8. 14는 본인의 확정(지난 것 포함) 또는 유효 대기가 있는 회차만 | 06, 13, 그 밖의 14, 19~21, 22·24 |
+| 최고 관리자·코치 | 기존 권한의 조회와 X8, 본인 계정 업무 | 변경 18개(36~38·40·41·45~52, ST2~ST5) |
+| 앱 관리자 | 평소와 같다 | – |
+
+- 정지 전에 성공한 요청을 같은 R로 다시 보내면 정지 중에도 원래 성공 결과를 준다.
+- 자리가 나는 여덟 경로(12·23·34·38·46·47·49·51) 모두 승격하지 않는다. 취소 마감 정각의 대기 종료, 수업 전 알림과 만료 예고는 평소대로다.
+- 정지 중에도 수강권 기간은 그대로 흐른다. 자동으로 늘리지 않고 필요한 회원만 관리자가 47로 종료일을 바꾼다(2026-12-22 사용자 결정).
+
+**회원에게 주는 값** · 정지 여부, 까닭, 상태 값은 어디에도 없다.
+
+| 자리 | 값 | 참인 조건 |
+|---|---|---|
+| 05 각 행 | `canRequestJoin` | 관계가 none·rejected이고 운영 중 |
+| 09 `active[]` | `canBrowseClasses`·`canReadAnnouncements`·`canBook`·`canManageHolds` | 운영 중. 각 업무의 자격은 따로 검사한다 |
+| 09 `active[]` | `canDisconnect` | 항상 |
+| 09 `requests[]` | `canCancelRequest`, `canDeleteRequest` | 각각 pending, rejected. 운영 상태와 무관 |
+| 09 `requests[]`, 11 | `canRequestAgain` | 발급됐고 운영 중. 신청을 거두거나 연결을 끊은 뒤 지금 다시 신청할 수 있다는 뜻 |
+| 14 | `canCancelBooking` | 본인 확정이고 `cancelBlock`이 null |
+| 14 | `canCancelWait` | 본인의 유효 대기 |
+| 14 | `canAutoConfirm` | 본인의 유효 대기이고 운영 중이며 폐강 전. 수강권 자격은 승격할 때 다시 검사하므로 이 값에 넣지 않는다 |
+
+정지 중 14의 `choices`는 `[]`, `canRebook`은 false다.
 
 <a id="staff-business"></a>
 
@@ -492,7 +535,7 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 
 ## 8. 서버 전용 및 내부 호출 경계
 
-아래는 현재 서버 전용이다. 최초 앱 관리자 생성과 단독 복구는 운영 CLI에서만 실행한다. [센터 직원 발급·초기화](#staff-accounts)는 별도 진입점이고 웹에서의 센터 개설·설정 변경은 후속이다. Spring 안의 예약 작업·발송 작업자와 운영 CLI가 private의 허용 함수만 실행한다. 성공은 내부 값이며 SQL 인자·거래·검산은 [05](05-database-functions.md#jobs), 실행 주체와 열 권한은 [06](06-security.md)에 따른다. 서버 인증 실패는 진입 거절, 업무 위반은 변경 없이 종료, 일시 실패는 다음 주기에 같은 대상으로 다시 실행하되 S6~S8은 아래 점유·유실 규칙을 따른다.
+아래는 현재 서버 전용이다. 최초 앱 관리자 생성과 단독 복구는 운영 CLI에서만 실행한다. [센터 직원 발급·초기화](#staff-accounts)는 별도 진입점이고 웹에서는 [센터 개설·기본 정보 수정](#platform-centers)을 쓰며 예약 설정 변경(39)은 후속이다. Spring 안의 예약 작업·발송 작업자와 운영 CLI가 private의 허용 함수만 실행한다. 성공은 내부 값이며 SQL 인자·거래·검산은 [05](05-database-functions.md#jobs), 실행 주체와 열 권한은 [06](06-security.md)에 따른다. 서버 인증 실패는 진입 거절, 업무 위반은 변경 없이 종료, 일시 실패는 다음 주기에 같은 대상으로 다시 실행하되 S6~S8은 아래 점유·유실 규칙을 따른다.
 
 | ID·전용 주체 | 입력 → 출력과 후속 |
 |---|---|
@@ -656,29 +699,29 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 ## 11. 앱 관리자 정책 전환
 
-**적용 기준** · `983ac13` 당시에는 V20까지 구현했다. 이후 [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. [V22](../plan/stages/08-backend.md#v22-app)는 선택한 센터의 업무 18개(X3·35·X4·X5·X6, 36~38·40·41·45~52)와 그 X8을 앱 관리자에게 열었다. [V23](../plan/stages/08-backend.md#v23-app)은 직원 관리 8개와 그 X8, AM11-head의 사유, ST-history의 처리자 표시를 구현했다. 여기까지 [외부 HTTP 호출](../../contracts/README.md#staff-business)은 77개였다. [V24](../plan/stages/08-backend.md#v24-app)는 [센터 상세·생성·수정](#platform-centers) 3개와 그 X8, 회원 검색·신청의 발급 기준을 더해 80개가 됐다. [7절](#admin)의 V17~20 표에서 “최고 관리자만”은 해당 버전의 제한이다. 앱 관리자 업무를 확장할 때는 [2026-12-22 확정 목표](../foundation/02-requirements.md#app-admin)를 이전 제안보다 우선한다. 센터 정지, 이력 상세 조회, OTP 등 목표 열과 11.1~11.4절의 나머지 요건은 아직 HTTP·SDK에 반영되지 않았다.
+**적용 기준** · `983ac13` 당시에는 V20까지 구현했다. 이후 [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. [V22](../plan/stages/08-backend.md#v22-app)는 선택한 센터의 업무 18개(X3·35·X4·X5·X6, 36~38·40·41·45~52)와 그 X8을 앱 관리자에게 열었다. [V23](../plan/stages/08-backend.md#v23-app)은 직원 관리 8개와 그 X8, AM11-head의 사유, ST-history의 처리자 표시를 구현했다. 여기까지 [외부 HTTP 호출](../../contracts/README.md#staff-business)은 77개였다. [V24](../plan/stages/08-backend.md#v24-app)는 [센터 상세·생성·수정](#platform-centers) 3개와 그 X8, 회원 검색·신청의 발급 기준을 더해 80개가 됐다. [V25](../plan/stages/08-backend.md#v25-app)는 [센터 정지·복구](#center-status) 2개와 그 X8, 정지 중 제한을 더해 82개가 됐다. [7절](#admin)의 V17~20 표에서 “최고 관리자만”은 해당 버전의 제한이다. 앱 관리자 업무를 확장할 때는 [2026-12-22 확정 목표](../foundation/02-requirements.md#app-admin)를 이전 제안보다 우선한다. 이력 상세 조회, OTP 등 목표 열과 11.1~11.4절의 나머지 요건은 아직 HTTP·SDK에 반영되지 않았다.
 
 | 업무 | V20에서 앱 관리자가 할 수 있는 일 | 확정 목표와 후속 범위 |
 |---|---|---|
 | 본인과 센터 선택 | AM2의 `isAppAdmin` 확인 후 AM3로 **전체 센터** 조회. Y3는 `[]` | AW-70에서 C 하나를 선택해 최고 관리자 화면을 사용한다. 센터 전환·목록 복귀는 화면 이동이며 권한을 부여·회수하지 않는다. 앱 관리자의 Y3는 계속 빈 배열이다 |
 | 계정 관리 | AM6 목록·상세는 최고 관리자와 앱 관리자만. AM-head로 기존 C에 최고 관리자 최초 발급, AM11-head로 초기화 | 기존 고유 업무 유지. 선택한 C에서 ST1~5의 코치 조회·발급·권한 변경·초기화·비활성·재활성 및 ST-history를 연다. 코치는 센터 안에서 관리한다. 일반 AM6에 합치지 않는다. **V23 구현** |
 | 센터 업무 | 앱 관리자는 [V20 업무](#staff-business)와 그 X8, ST와 그 X8에 접근할 수 없다. **V22 구현**: X3~6, 35~38, 40·41, 45~52와 그 X8. **V23 구현**: ST와 그 X8 | 선택한 C에서 최고 관리자와 같은 조회·변경. X3~6, 35~38, 40·41, 45~52뿐 아니라 향후 설정·수업 변경·출석·공지·집계·이력·템플릿 등에도 적용한다. 코치 권한과 회원 본인 범위를 유지하고 아래 정지·이력 규칙을 적용한다 |
-| 센터 운영 | AM3에서 기존 센터를 찾는다. O2·O3는 [운영 전용](#server)이다 | AM4 생성·AM5 기본 정보 수정과 센터 정지·복구는 앱 관리자 고유 업무다. 센터 설정 39와 구분한다. [정지·복구 시 동작](#suspended-center)은 확정했다. [회원 검색](#draft-discovery)은 최고 관리자 발급 후 자동 노출하며 정지 중에도 유지한다. **V24 구현**: AM3 상세·AM4·AM5와 회원 검색 기준. 정지·복구는 후속 |
+| 센터 운영 | AM3에서 기존 센터를 찾는다. O2·O3는 [운영 전용](#server)이다 | AM4 생성·AM5 기본 정보 수정과 센터 정지·복구는 앱 관리자 고유 업무다. 센터 설정 39와 구분한다. [정지·복구 시 동작](#suspended-center)은 확정했다. [회원 검색](#draft-discovery)은 최고 관리자 발급 후 자동 노출하며 정지 중에도 유지한다. **V24 구현**: AM3 상세·AM4·AM5와 회원 검색 기준. **V25 구현**: 정지·복구 |
 | 지원 관련 요청 | AM8·AM9·AM10은 미구현이다. 최고 관리자 최초 발급은 AM-head로 통합했다 | AM8·AM9의 지원 연결·해제와 해당 X8, AM10의 지원 목록·이력은 구현하지 않는다. 일반 04의 권한 이력과 운영 O3는 유지한다. AM10에서 일반 이력을 제공할지는 별도 검토한다. [폐기한 요청과 유지할 예외](admin-web-request-answers.md#app-admin)를 따른다 |
 
 <a id="suspended-center"></a>
 
 ### 11.1 센터 정지와 복구(N-17)
 
-[회원 앱 요구사항](../foundation/02-requirements.md#suspended-center)에 맞춰 4~5절과 7절에 아래 제한을 추가한다. V20의 05·09와 AM3에는 운영 상태가 없다. 신청 상태나 소속으로 정지를 추정하지 않는다. [회원 검색과 등록](../foundation/02-requirements.md#32-센터-검색과-등록)은 최고 관리자 발급 전에는 정지 여부에 관계없이 숨기고 발급 후 별도 공개 조작 없이 검색에 표시한다. 정지 중에도 발급된 센터의 검색·기본 정보는 유지하고 새 신청을 차단한다. 회원에게는 이용 가능한 동작만 안내하고 운영 정지 여부·사유를 공개하지 않는다. 복귀·센터 전환 시 회원은 허용 동작을, 관리자는 상태를 다시 읽고 서버는 요청마다 대상 C를 확인한다.
+[회원 앱 요구사항](../foundation/02-requirements.md#suspended-center)에 맞춘 제한이다. V25에서 구현했고 호출별 결과와 필드는 [7절](#center-status)에 있다. 신청 상태나 소속으로 정지를 추정하지 않는다. [회원 검색과 등록](../foundation/02-requirements.md#32-센터-검색과-등록)은 최고 관리자 발급 전에는 정지 여부에 관계없이 숨기고 발급 후 별도 공개 조작 없이 검색에 표시한다. 정지 중에도 발급된 센터의 검색·기본 정보는 유지하고 새 신청을 차단한다. 회원에게는 이용 가능한 동작만 안내하고 운영 정지 여부·사유를 공개하지 않는다. 복귀·센터 전환 시 회원은 허용 동작을, 관리자는 상태를 다시 읽고 서버는 요청마다 대상 C를 확인한다.
 
 | 대상 | 정지 중 해당 C에서 허용할 범위 |
 |---|---|
-| 회원 | 발급된 센터의 검색·기본 정보 외에 본인 기록 조회와 본인 확정 예약 취소(23)·유효 대기 취소(25)만 허용한다. 09의 본인 센터, 14·16의 본인 일정, 17·18의 본인 수강권 등 취소에 필요한 조회를 유지한다. 14는 본인 예약·대기에 한정한다. 23의 마감·한도·복구와 25의 무차감·무복구 규칙은 유지한다. 새 등록(06)·예약(22)·대기 신청(24) 등은 차단한다 |
+| 회원 | 발급된 센터의 검색·기본 정보 외에 본인 기록 조회, 본인 확정 예약 취소(23)·유효 대기 취소(25), 센터 연결 끊기(11·12), 등록 신청 취소(07), 거절 카드 지우기(08)를 허용한다. 09의 본인 센터, 14·16의 본인 일정, 17·18의 본인 수강권 등 취소에 필요한 조회를 유지한다. 14는 본인 예약·대기에 한정한다. 23의 마감·한도·복구와 25의 무차감·무복구 규칙은 유지한다. 표시 순서(10)와 계정 업무, 탈퇴(34)도 그대로다. 새 등록·재신청(06), 수업 목록(13), 홀딩(19~21), 예약(22), 대기 신청(24)은 차단한다 |
 | 최고 관리자·코치 | 기존 권한 안에서 조회만 허용한다. 센터 업무와 직원 관리 변경을 거절한다 |
 | 앱 관리자 | 선택한 센터 업무와 고유 업무를 정상 조회·변경한다. 정지 자체로 기존 수업과 예약을 자동 취소하지 않는다 |
 
-정지 중에는 확정 예약 취소나 정원 증가 등으로 자리가 나도 남은 대기 순서를 유지한다. 자동 승격과 이에 따른 차감·`promoted`는 없다. 기존 [S2](#server)의 매분 마감 정리와 업무 전 정리는 유지한다. 취소 마감 정각부터 대기는 무효이며 `expired/deadline`과 허용된 `wait_ended`를 한 번만 남긴다. 센터 복구 시 **취소 마감 전**인 수업만 기존 순서로 [자격을 재검사하고 빈자리를 채운다](05-database-functions.md#app-admin). 예약 마감이 먼저 지났어도 가능하다. 취소·종료된 대기는 복원하지 않는다.
+정지 중에는 확정 예약 취소, 연결 끊기, 정원 증가 등으로 자리가 나도 남은 대기 순서를 유지한다. 자동 승격과 이에 따른 차감·`promoted`는 없다. 기존 [S2](#server)의 매분 마감 정리와 업무 전 정리는 유지한다. 취소 마감 정각부터 대기는 무효이며 `expired/deadline`과 허용된 `wait_ended`를 한 번만 남긴다. 센터 복구 시 **취소 마감 전**인 수업만 기존 순서로 [자격을 재검사하고 빈자리를 채운다](05-database-functions.md#app-admin). 예약 마감이 먼저 지났어도 가능하다. 취소·종료된 대기는 복원하지 않는다.
 
 ### 11.2 앱 관리자 변경과 이력(N-16·18)
 
@@ -704,7 +747,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 [원문 10.2절](../admin-web/backend-requests.md#platform) · [번호별 답변](admin-web-request-answers.md#answers-q61) · [센터 선택](#draft-q61) · [센터 운영](#draft-q62) · [변경 사유와 이력](#draft-q63) · [X8](#draft-q64) · [로그인과 기록](#draft-q65)
 
-**기준 `983ac13` · 초안**. AM3 상세·AM4·AM5와 회원 검색의 발급 기준은 [V24](#platform-centers)로 구현했고 그 절이 우선한다. [11절](#app-admin)의 확정 목표를 구현하기 위한 제안이다. [V20의 77개 호출](../../contracts/README.md#staff-business)에서 바꿀 점과 새 호출을 구별한다. 아래의 경로·필드·오류 선택·저장 방식은 아직 배포 계약이 아니다. 기존 호출은 [경로표](#id-map)와 [7절](#admin)의 메서드·입출력·업무 오류를 유지하고, 이 절의 변경분을 적용한다. 아직 없는 업무는 해당 계약과 인가·기록·결과 확인이 함께 준비될 때 연다.
+**기준 `983ac13` · 초안**. AM3 상세·AM4·AM5와 회원 검색의 발급 기준은 [V24](#platform-centers)로, 정지·복구는 [V25](#center-status)로 구현했고 그 절이 우선한다. [11절](#app-admin)의 확정 목표를 구현하기 위한 제안이다. [V20의 77개 호출](../../contracts/README.md#staff-business)에서 바꿀 점과 새 호출을 구별한다. 아래의 경로·필드·오류 선택·저장 방식은 아직 배포 계약이 아니다. 기존 호출은 [경로표](#id-map)와 [7절](#admin)의 메서드·입출력·업무 오류를 유지하고, 이 절의 변경분을 적용한다. 아직 없는 업무는 해당 계약과 인가·기록·결과 확인이 함께 준비될 때 연다.
 
 - [1절](#wire)의 성공·실패 봉투와 타입을 쓴다. 표는 성공 `data` 기준이다. 관리자 경로는 `/api/v1/admin` 아래, `…`는 그 아래 `/centers/{centerId}`다. 경로의 C·대상 ID는 필수 UUID이며 본문에 중복하지 않는다. 계정 대상은 `accountId:u`다. GET은 본문 없이 호출한다. 업무 변경은 본문에 `requestId:u`(R)가 필수다. 일반 조회와 인증은 R·X8을 쓰지 않는다. X8 자체는 원 R만 받는다.
 - 별칭은 같은 깊이로 펼친다. 별도 표시가 없으면 키 필수·null 금지다. `?`는 입력 생략 또는 null, 응답 필수 키에 null 허용이다. **제외**한 키는 서버가 응답에서 빼고 입력에서도 받지 않는다. 집합은 중복·null 원소를 거절한다. 목록은 지정 범위 전체 배열이며 빈 결과는 `[]`다. Y2처럼 `data`가 객체이면 목록 필드만 `[]`로 두고 나머지 필수 키도 반환한다. 조건 밖 추가 키·형식 오류는 400 `INVALID_INPUT`이다.
@@ -719,7 +762,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 | 화면 | 호출과 입력 | 반환·처리 |
 |---|---|---|
 | AW-01·02 본인 | GET `/auth/me`, 입력 없음 | `{accountId:u,loginId:s,isAppAdmin:b}`. 일반 세션에서 true면 AW-70, 실패하면 진입 보류. 임시 로그인은 AW-04 필수 변경·로그아웃만 가능 |
-| 직원 소속 Y3 | GET `/me/centers`, 입력 없음 | `{C,centerName:s,A,role:head/coach,permissions:s[],version:i,centerStatus:active/suspended,statusVersion:i}[]`. 상태 두 키는 [신규](#draft-q62). 활성 소속과 유효 A가 있으면 한 건, 미배정·회수·앱 관리자는 `[]`. 빈 배열로 앱 관리자 여부를 판정하지 않는다 |
+| 직원 소속 Y3 | GET `/me/centers`, 입력 없음 | `{C,centerName:s,A,role:head/coach,permissions:s[],version:i,centerStatus:active/suspended,statusVersion:i}[]`. 상태 두 키는 [V25 구현](#center-status). 활성 소속과 유효 A가 있으면 한 건, 미배정·회수·앱 관리자는 `[]`. 빈 배열로 앱 관리자 여부를 판정하지 않는다 |
 | 앱 관리자 AW-70 | GET `/platform/centers`, 입력 없음 | [AM3](#draft-q62)에서 전체 목록을 읽고 C 하나를 선택한다. 최고 관리자 미발급도 목록에 포함한다. 선택·전환·복귀는 화면 이동이다. 소속·권한·새 세션을 만들지 않는다 |
 | AW-74~76 | GET `/platform/accounts` 또는 GET `/platform/accounts/{accountId}` | [AM6](#staff-accounts)의 `{accountId:u,loginId:s,role:head/app_admin,C?,version:i?}` 배열 또는 한 건. head는 C·버전 필수, 앱 관리자는 둘 다 null. 코치 제외. 본인 대조는 AM2, 최고 관리자 발급·초기화는 [12.3절](#draft-q63) |
 
@@ -771,18 +814,18 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 | 이름 | 필수 필드와 제약 |
 |---|---|
-| Basic | `name:s,address:s,phone:s,openingHours:s,description:s`. 다섯 키 모두 필요하다. 공백뿐인 이름은 금지하고 동명은 허용한다. 전화는 문의용 문자열이다. 나머지 빈 문자열을 화면에서 막는 안과 D-11의 서버 길이 상한을 구분한다. 상한 초과는 입력 오류이며 칸별 수치는 [V24](#platform-centers)에서 정했다 |
+| Basic | `name:s,address:s,phone:s,openingHours:s,description:s`. 다섯 키 모두 필요하다. 공백뿐인 이름은 금지하고 동명은 허용한다. 전화는 문의용 문자열이다. 나머지 빈 문자열을 화면에서 막는 안과 D-11의 서버 길이 상한을 구분한다. 상한 초과는 입력 오류이며 칸별 수치는 [V24](#platform-centers)와 같이 확정했다(2026-12-22 사용자 결정) |
 | Settings | `openBeforeMin:i,bookBeforeMin:i,cancelBeforeMin:i,remindBeforeMin:i,waitCapacity:i`. 알림은 1 이상, 나머지 0 이상, 오픈 분 > 예약 마감 분. 취소 마감과 예약 마감의 선후는 제한하지 않는다 |
-| CenterState | `centerStatus:active/suspended,statusVersion:i`. 기존·신규 센터는 운영 중(active)·버전 1에서 시작하는 안이다. 상태 전환 성공마다 1을 더하고 기본 정보·설정·직원 편집 버전과 분리한다. `headIssued:b`는 38의 최고 관리자 존재 여부일 뿐이다 |
+| CenterState | `centerStatus:active/suspended,statusVersion:i`. V25 구현. 기존·신규 센터는 운영 중(active)·버전 1에서 시작한다. 상태 전환 성공마다 1을 더하고 기본 정보·설정·직원 편집 버전과 분리한다. `headIssued:b`는 38의 최고 관리자 존재 여부일 뿐이다 |
 
 | 호출 | 메서드와 경로 | 입력 → 성공 data와 다음 조회 |
 |---|---|---|
-| AM3 확장 | GET `/platform/centers` | 없음 → `{C,name:s,address:s,headIssued:b,CenterState}[]`. 이름·C순. 정지·미발급 포함 |
-| AM3 상세(V24 구현, CenterState 제외) | GET `/platform/centers/{centerId}` | C → `{C,Basic,headIssued:b,CenterState}`. AW-72·73에서 사용한다. 설정은 Y7에서 읽는다 |
+| AM3 확장(V25 구현) | GET `/platform/centers` | 없음 → `{C,name:s,address:s,headIssued:b,CenterState}[]`. 이름·C순. 정지·미발급 포함 |
+| AM3 상세(V24 구현, CenterState는 V25) | GET `/platform/centers/{centerId}` | C → `{C,Basic,headIssued:b,CenterState}`. AW-72·73에서 사용한다. 설정은 Y7에서 읽는다 |
 | AM4 `create_center`(V24 구현) | POST `/platform/centers` | `{Basic,Settings,R}` → C. 서버가 C를 만들고 05와 11을 동시에 생성한다. 발급은 별도 AM-head다. AM3·상세 갱신 |
 | AM5 `edit_center`(V24 구현) | PUT `/platform/centers/{centerId}` | C와 `{Basic,R}` → C. 기본 정보만 전체 교체하고 AM3·상세 갱신 |
-| `suspend_center` | POST `/platform/centers/{centerId}/suspend` | C와 `{expectedStatusVersion:i,reason:s,R}` → C. active에서만 정지. AM3·상세 갱신 |
-| `resume_center` | POST `/platform/centers/{centerId}/resume` | C와 `{expectedStatusVersion:i,reason:s,R}` → C. suspended에서만 복구. 대기 처리까지 완료한 뒤 AM3·상세·영향받은 업무 갱신 |
+| `suspend_center`(V25 구현) | POST `/platform/centers/{centerId}/suspend` | C와 `{expectedStatusVersion:i,reason:s,R}` → C. active에서만 정지. AM3·상세 갱신 |
+| `resume_center`(V25 구현) | POST `/platform/centers/{centerId}/resume` | C와 `{expectedStatusVersion:i,reason:s,R}` → C. suspended에서만 복구. 대기 처리까지 완료한 뒤 AM3·상세·영향받은 업무 갱신 |
 
 **동시 수정** · [D-10과 D-11](../admin-web/screen-flows.md#premise)의 적용 범위를 구분한다. AM5는 확인창을 열 때 상세를, 39는 Y7을 다시 읽어 차이를 알린다. 재조회 실패 시 중단한다. 두 호출은 기대 버전을 받지 않으며 재확인 뒤의 경합은 나중 저장값이 남는다. 39의 같은 값 거절도 유지한다. 정지·복구는 AW-72에서 C·이름·주소·현재 상태·영향을 다시 확인한다. 양의 `expectedStatusVersion`과 잠금 뒤 상태를 대조해 다른 버전·이미 목표 상태이면 `STATE_CHANGED`로 재조회한다. 같은 성공의 중복은 [X8과 같은 대조](#draft-q64)를 먼저 한다. 허용된 플랫폼 호출에서 없는 C·잘못된 값·사유 누락은 `INVALID_INPUT`이다. O2의 같은 C 다른 값 생성 충돌은 `STATE_CHANGED`이며 웹은 새 C를 지정할 수 없다.
 
@@ -793,11 +836,11 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 | 앱 관리자 | 고유 업무와 선택한 C의 최고 관리자 업무 | 동일한 조회·변경과 결과 확인, 복구. 직접 대리 취소도 가능 | 다른 C의 대상을 섞는 등 평소의 금지 사항 유지 |
 | 최고 관리자 | 자기 C의 업무와 코치 관리 | 기존 조회·ST1·허용된 이력·본인 X8 | 설정·코치 발급·초기화 등 모든 센터 변경 |
 | 코치 | 현재 역할과 선행 권한 조합 안의 업무 | 기존 조회·허용된 열·본인 X8 | 권한이 있는 업무도 변경 불가 |
-| 회원 | 본인·현재 등록과 업무별 조건 적용 | 발급 후 검색·기본 정보, 해당 C의 본인 기록 조회, 본인 확정 예약 취소(23)와 유효 대기 취소(25), 허용된 본인 X8 | 새 등록·예약·대기·홀딩, 신청 취소·거절 카드 삭제·센터 연결 해제 등 그 밖의 센터 변경과 타인·일반 수업 탐색 |
+| 회원 | 본인·현재 등록과 업무별 조건 적용 | 발급 후 검색·기본 정보, 해당 C의 본인 기록 조회, 본인 확정 예약 취소(23)와 유효 대기 취소(25), 센터 연결 끊기(11·12), 신청 취소(07), 거절 카드 지우기(08), 허용된 본인 X8 | 새 등록·예약·대기·홀딩과 타인·일반 수업 탐색 |
 
-- 먼저 주체와 실제 C·대상 접근을 검사한다. 경로에 C가 없어도 L·B·P·H에서 찾는다. 권한 밖은 `ACCESS_DENIED`다. 원래 가능한 동작을 정지로 막을 때는 공통 409 `STATE_CHANGED`로 거절하고 관리자는 AM3 상세·Y3로 상태를, 회원은 09·05로 허용 동작을 다시 읽는다. 권한 상실과 정지를 혼동하지 않는다. 조회와 변경 접수 때, 같은 C 잠금 후 실행 직전에 다시 검사한다. 정지가 먼저 확정되면 후속 금지 업무의 효과·성공 기록은 없다. 먼저 완료한 수업·예약·대기와 소속·세션은 정지만으로 취소하거나 지우지 않는다.
-- AW-02는 직원 Y3에 추가한 `CenterState`로 정지를 알리고 변경 버튼을 닫는다. 앱 관리자 모드는 상태를 표시하면서 변경을 유지한다. 직원 본인 로그인·필수 변경·비밀번호 변경·로그아웃 등 인증 업무, 다른 C의 업무는 그대로다. 전체 센터 순서(10)처럼 여러 C가 섞이는 입력은 정지 C의 위치를 바꾸지 않는 범위만 허용하는 안이다.
-- [회원 05·06·09](#draft-discovery)는 아래처럼 허용 동작을 전달한다. 09·15·16·17·18·28에서 허용된 본인 기록을 유지하고 정지 C의 일반 수업 탐색(13)과 공지 열람(26·27)은 닫는다. [14](#class)는 본인의 확정 또는 유효 대기가 있는 L만 열고 `Detail`에 `canCancelBooking:b,canCancelWait:b`를 추가한다. 정지 시 `choices=[]`, `canRebook=false`로 신규 동작을 막는다. `canCancelBooking`은 `mine.status=confirmed`이고 `cancelBlock=null`일 때만 true, `canCancelWait`는 본인의 유효한 `waiting`일 때만 true다. 다른 회원 정보와 신규 선택지는 주지 않는다.
+- 먼저 주체와 실제 C·대상 접근을 검사한다. 경로에 C가 없어도 L·B·P·H에서 찾는다. 권한 밖은 `ACCESS_DENIED`다. 원래 가능한 동작을 정지로 막을 때는 공통 409 `STATE_CHANGED`로 거절하고 관리자는 AM3 상세·Y3로 상태를, 회원은 09·05로 허용 동작을 다시 읽는다. 권한 상실과 정지를 혼동하지 않는다. 운영 상태는 C를 잠근 뒤 새 실행만 지나는 자리에서 검사한다. 접수에서 막으면 정지 전에 성공한 요청의 재전송까지 거절되기 때문이다. 조회는 13·14에서만 검사한다. 정지가 먼저 확정되면 후속 금지 업무의 효과·성공 기록은 없다. 먼저 완료한 수업·예약·대기와 소속·세션은 정지만으로 취소하거나 지우지 않는다.
+- AW-02는 직원 Y3에 추가한 `CenterState`로 정지를 알리고 변경 버튼을 닫는다. 앱 관리자 모드는 상태를 표시하면서 변경을 유지한다. 직원 본인 로그인·필수 변경·비밀번호 변경·로그아웃 등 인증 업무, 다른 C의 업무는 그대로다. 전체 센터 순서(10)는 회원 개인의 표시 순서라 정지 C가 섞여도 제한하지 않는다.
+- [회원 05·06·09](#draft-discovery)는 아래처럼 허용 동작을 전달한다. 09·15·16·17·18·28에서 허용된 본인 기록을 유지하고 정지 C의 일반 수업 탐색(13)과 공지 열람(26·27)은 닫는다. [14](#class)는 본인의 확정(지난 것 포함) 또는 유효 대기가 있는 L만 열고 `Detail`에 `canCancelBooking:b,canCancelWait:b,canAutoConfirm:b`를 추가했다. 정지 시 `choices=[]`, `canRebook=false`로 신규 동작을 막는다. `canCancelBooking`은 `mine.status=confirmed`이고 `cancelBlock=null`일 때만 true, `canCancelWait`는 본인의 유효한 `waiting`일 때만 true다. 다른 회원 정보와 신규 선택지는 주지 않는다.
 - **회원 변경 재사용** · 16에서 본인 일정을 고르고 14를 갱신한다. POST `/api/v1/bookings/{bookingId}/cancel`(23)과 POST `/api/v1/waitlist/{bookingId}/cancel`(25)은 각각 `{R}` → B다. 23은 confirmed·`t < cancelClosesAt`·한도 확인 후 원권 복구와 한도 사용, 마감·한도 오류는 `CANCEL_CLOSED`·`CANCEL_LIMIT_EXCEEDED`다. 25는 유효 waiting만 허용하고 차감·복구·한도 사용이 없다. 이미 승격·종료 등 상태가 달라지면 `STATE_CHANGED`다. 성공·경합 뒤 09·16·17과 아직 열 수 있는 14·18을 갱신한다. 취소 후 권한이 사라진 14를 재호출해 성공을 판정하지 않는다.
 - 진입·전환·복귀·제한 감지·복구 때 허용 동작과 해당 목록·상세·명단·수강권을 다시 읽는다. 허용 여부를 모르면 변경을 보류한다. 복구 뒤에는 남은 권한과 재조회 결과로 버튼을 연다. 막혔던 요청을 자동 실행하지 않는다.
 
@@ -805,9 +848,9 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 #### 회원 검색·신청과 관리자 표시의 구분
 
-**현행** · [Spring 05·06](../../backend/src/main/java/com/gymapp/center/CenterController.java)과 [V4](../../backend/src/main/resources/db/migration/V4__centers_join_requests.sql)의 `private.search_centers`·`core.request_join`은 V23까지 최고 관리자 발급 여부를 검사하지 않아 생성 직후 05에서 검색됐다. [V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)부터 발급된 센터만 검색하고 미발급 C의 06은 아래 표대로 거절한다. 운영 정지는 아직 검사하지 않는다. [V19의 AM3](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)는 이미 38의 최고 관리자 존재 여부를 `headIssued`로 읽는다.
+**현행** · [Spring 05·06](../../backend/src/main/java/com/gymapp/center/CenterController.java)과 [V4](../../backend/src/main/resources/db/migration/V4__centers_join_requests.sql)의 `private.search_centers`·`core.request_join`은 V23까지 최고 관리자 발급 여부를 검사하지 않아 생성 직후 05에서 검색됐다. [V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)부터 발급된 센터만 검색하고 미발급 C의 06은 아래 표대로 거절한다. [V25](../../backend/src/main/resources/db/migration/V25__center_suspension.sql)부터 운영 정지도 아래 표대로 검사한다. [V19의 AM3](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)는 이미 38의 최고 관리자 존재 여부를 `headIssued`로 읽는다.
 
-**확정 목표** · [CTR-02~05](../foundation/02-requirements.md#32-센터-검색과-등록)에 따라 AM4·O2로 센터를 생성한 것만으로는 검색에 나오지 않는다. AM-head 발급 거래가 성공하면 다음 조회부터 자동 노출한다. 공개 버튼은 두지 않는다. 첫 로그인·임시 비밀번호 변경은 노출 조건이 아니며 비밀번호 초기화 뒤에도 노출을 유지한다. 아래 표의 미발급 행은 V24에서 구현했다. `canRequestJoin`과 정지 행은 **제안**이다.
+**확정 목표** · [CTR-02~05](../foundation/02-requirements.md#32-센터-검색과-등록)에 따라 AM4·O2로 센터를 생성한 것만으로는 검색에 나오지 않는다. AM-head 발급 거래가 성공하면 다음 조회부터 자동 노출한다. 공개 버튼은 두지 않는다. 첫 로그인·임시 비밀번호 변경은 노출 조건이 아니며 비밀번호 초기화 뒤에도 노출을 유지한다. 아래 표의 미발급 행은 V24에서, `canRequestJoin`과 정지 행은 V25에서 구현했다.
 
 | 서버가 확인한 자격·상태 | 회원 05 목록·이름 검색·상세 | 회원 06 새 신청·재신청 |
 |---|---|---|
@@ -815,21 +858,21 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 | 발급 후 운영 | 기본 정보·본인 상태 표시, none·rejected만 `canRequestJoin=true` | 기존 현행 약관·동의·중복 검사 후 신청 가능 |
 | 발급 후 정지 | 검색·상세 유지, `canRequestJoin=false` | 409 `STATE_CHANGED`. 신청·새 동의·거절 카드 종료 없음 |
 
-- GET `/api/v1/centers`(05)의 기존 각 행에 `canRequestJoin:b`만 추가한다. `status`는 회원과 센터의 관계다. 발급 여부는 AM3와 같은 기준으로 서버가 먼저 걸러 이름 부분 일치·이름과 C 순 정렬을 적용한다. 가입 완료 회원이라는 이유만으로 38의 계정 정보를 읽을 수는 없다. [회원 상세](../member-app/screen-flows.md#center)에서 active·pending은 기존 등록·승인 대기 표시를 우선한다. 그 밖에 false면 “지금은 새 등록을 받지 않아요”라고 안내하고 동의·신청·재신청을 열지 않는다. 승인 대기·거절 등 기존 기록은 보존한다.
-- POST `/api/v1/centers/{centerId}/join-requests`(06)의 `{termId:u,R}` → J는 유지한다. `headIssued`와 상태를 클라이언트 입력으로 받지 않는다. 새 실행은 접수 때와 N → C 잠금 뒤에 다시 검사한다. 동의 도중 제한되면 저장 전에 거절한다. [단건 결과](#command)로 확인하는 기존 성공은 다시 실행하지 않는다. 거절 뒤 05·09를 갱신하고 사라진 대상은 닫는다. 복구 후에도 자동 제출하지 않는다.
-- 09의 `active[]`에는 `canBrowseClasses:b,canReadAnnouncements:b,canBook:b,canManageHolds:b,canDisconnect:b`, `requests[]`에는 `canCancelRequest:b,canDeleteRequest:b`를 제안한다. 정지 C는 모두 false다. 운영 C의 신청 카드는 pending에서 취소만, rejected에서 삭제만 허용한다. 각 업무의 상태·권한 검사도 유지한다. 기존 예약·대기 취소는 14로 따로 판단한다. 회원 응답·오류·알림·화면에는 **정지라는 표현, 사유, `CenterState` 두 키, `headIssued`를 넣지 않는다**. 관리자 AM3·Y3의 운영 표시와 [Y9 상세](#draft-q63)의 사유 노출은 각 권한을 따른다.
+- GET `/api/v1/centers`(05)의 기존 각 행에 `canRequestJoin:b`만 추가했다. `status`는 회원과 센터의 관계다. 발급 여부는 AM3와 같은 기준으로 서버가 먼저 걸러 이름 부분 일치·이름과 C 순 정렬을 적용한다. 가입 완료 회원이라는 이유만으로 38의 계정 정보를 읽을 수는 없다. [회원 상세](../member-app/screen-flows.md#center)에서 active·pending은 기존 등록·승인 대기 표시를 우선한다. 그 밖에 false면 “지금은 새 등록을 받지 않아요”라고 안내하고 동의·신청·재신청을 열지 않는다. 승인 대기·거절 등 기존 기록은 보존한다.
+- POST `/api/v1/centers/{centerId}/join-requests`(06)의 `{termId:u,R}` → J는 유지한다. `headIssued`와 상태를 클라이언트 입력으로 받지 않는다. 새 실행은 N → C 잠금 뒤에 검사한다. 동의 도중 제한되면 저장 전에 거절한다. [단건 결과](#command)로 확인하는 기존 성공은 다시 실행하지 않는다. 거절 뒤 05·09를 갱신하고 사라진 대상은 닫는다. 복구 후에도 자동 제출하지 않는다.
+- 09의 `active[]`에는 `canBrowseClasses:b,canReadAnnouncements:b,canBook:b,canManageHolds:b,canDisconnect:b`, `requests[]`에는 `canCancelRequest:b,canDeleteRequest:b,canRequestAgain:b`를, 11에는 `canRequestAgain:b`를 추가했다. 정지 C는 `active[]`의 앞 네 값과 `canRequestAgain`만 false다. `canDisconnect`는 항상 true다. 신청 카드는 정지와 관계없이 pending에서 취소만, rejected에서 삭제만 허용한다. 각 업무의 상태·권한 검사도 유지한다. 기존 예약·대기 취소는 14로 따로 판단한다. 회원 응답·오류·알림·화면에는 **정지라는 표현, 사유, `CenterState` 두 키, `headIssued`를 넣지 않는다**. 관리자 AM3·Y3의 운영 표시와 [Y9 상세](#draft-q63)의 사유 노출은 각 권한을 따른다.
 
 <a id="draft-withdrawal"></a>
 
 #### 정지한 센터가 있는 회원의 서비스 전체 탈퇴(34)
 
-- **현행** · [34](#auth)는 [회원 계정 단위 DELETE `/api/v1/me`](../../backend/src/main/java/com/gymapp/member/MemberController.java)다. [V6](../../backend/src/main/resources/db/migration/V6__withdrawal_booking_cleanup.sql)의 `private.request_withdrawal`은 관련 C를 UUID순으로 잠그고, [V7](../../backend/src/main/resources/db/migration/V7__withdrawal_cleanup_context_scope.sql)의 `private.close_withdrawn_bookings`를 거쳐 `core.close_member_bookings`에서 빈자리에 `core.promote_waitlist`를 호출한다. V20에는 운영 정지 분기가 없다.
-- **제안** · 정지 중에도 [서비스 전체 탈퇴](../foundation/02-requirements.md#411-서비스-탈퇴)는 허용한다. 센터별 연결 해제(12)와 구별한다. 같은 S의 최근 비밀번호 확인(5분), R 형식 검사와 X8 제외, 한 거래에서 대기 중인 신청·동의 정리, 등록 중이던 M의 사본 보존, 계정·세션 삭제를 유지한다. 어느 한 센터의 처리라도 실패하면 전체를 롤백한다.
+- **현행** · [34](#auth)는 [회원 계정 단위 DELETE `/api/v1/me`](../../backend/src/main/java/com/gymapp/member/MemberController.java)다. [V6](../../backend/src/main/resources/db/migration/V6__withdrawal_booking_cleanup.sql)의 `private.request_withdrawal`은 관련 C를 UUID순으로 잠그고, [V7](../../backend/src/main/resources/db/migration/V7__withdrawal_cleanup_context_scope.sql)의 `private.close_withdrawn_bookings`를 거쳐 `core.close_member_bookings`에서 빈자리에 `core.promote_waitlist`를 호출한다. V25부터 `core.promote_waitlist`가 정지 C의 승격만 건너뛴다.
+- **V25 구현** · 정지 중에도 [서비스 전체 탈퇴](../foundation/02-requirements.md#411-서비스-탈퇴)는 허용한다. 센터별 연결 해제(12)도 허용하지만 34는 등록된 모든 센터를 한 번에 정리하는 별개 동작이다. 같은 S의 최근 비밀번호 확인(5분), R 형식 검사와 X8 제외, 한 거래에서 대기 중인 신청·동의 정리, 등록 중이던 M의 사본 보존, 계정·세션 삭제를 유지한다. 어느 한 센터의 처리라도 실패하면 전체를 롤백한다.
 - 처리 시각 t와 잠금 뒤 C별 상태로 판정한다. 등록 중이던 센터마다 마감 대기를 정리하고 탈퇴자 본인의 유효 대기를 종료한 뒤 취소 마감 전 확정만 취소한다. 횟수권은 원권에 복구하며 취소 한도를 쓰지 않는다. 마감 정각부터 확정 예약은 유지한다. 정지 C에서는 빈자리가 나도 아래 승격 중지를 적용한다. 다른 운영 C는 종전대로 승격한다. 정지 C의 남은 대기는 복구 시 마감·자격을 다시 검사한다.
 
 #### 대기 처리 순서
 
-1. [05의 마감·승격](05-database-functions.md#app-admin)과 같이 Spring에서 한 번 정한 t를 잠금 대기 후에도 유지한다. 정지 중 23·51·정원 증가·회수·일괄 정리 등 모든 빈자리에서 자동 승격을 멈춘다. 취소 자체의 복구·알림은 유지하되 남은 `wait_no` 순서와 빈자리를 보존한다. 승격에 따른 확정·차감·`promoted`는 모두 0건이다.
+1. [05의 마감·승격](05-database-functions.md#app-admin)과 같이 Spring에서 한 번 정한 t를 잠금 대기 후에도 유지한다. 정지 중 12·23·51·정원 증가·회수·일괄 정리 등 모든 빈자리에서 자동 승격을 멈춘다. 취소 자체의 복구·알림은 유지하되 남은 `wait_no` 순서와 빈자리를 보존한다. 승격에 따른 확정·차감·`promoted`는 모두 0건이다.
 2. 정지 중에도 S2 매분 정리와 업무 전 마감 정리를 유지한다. **취소 마감 정각부터** 유효 대기에서 제외한다. `t >= cancelClosesAt`인 waiting만 `expired/deadline`으로 바꾸고 종료 사건과 허용된 `wait_ended`를 한 번 남긴다. 회원이 먼저 취소한 대기와 종료된 행은 다시 처리하지 않는다.
 3. 복구 거래에서 C 잠금·자격·버전 확인 후 마감분을 먼저 정리한다. 운영 상태로 바꾸고 `t < cancelClosesAt`인 미폐강 회차만 `(startsAt,L)` 오름차순, 빈자리마다 기존 `wait_no`순으로 검사한다. 예약 마감만 지난 회차도 대상이다. 현재 등록·소유·종류·기간·회수·홀딩·잔여와 자기 B를 제외한 충돌을 다시 본다. 부적격은 `expired/ineligible`과 허용된 종료 알림 후 다음 사람으로, 적격은 같은 B를 확정하고 규칙에 따른 원장·차감과 `promoted`를 한 번 기록한다. 정원이 차면 멈춘다.
 4. 검사 장애는 상태·버전·대기·원장·알림·이력·결과를 함께 롤백한다. S2·취소·복구 경합은 같은 C 잠금과 전이 전 상태로 직렬화한다. 중복 성공·X8은 승격을 반복하지 않고 다른 R의 중복 복구는 상태·버전으로 막는다.
@@ -842,7 +885,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 #### U50 대상과 입력 변경
 
-앱 관리자가 아래 조건을 충족할 때만 **사유 한 칸과 실제 전후 값**이 필수다. 기존 [7절](#admin)의 입력·출력에 표의 차이만 적용한다. 전후 값은 서버가 잠금 뒤 읽고 성공 직후 계산한 `before`·`after` 객체다. 두 객체는 행마다 같은 타입이고 기존 값이 없는 경우만 해당 필드에 null을 쓴다. 클라이언트가 보낸 전후 값은 받지 않는다. 38·46·47·48·51은 [V22](../plan/stages/08-backend.md#v22-app)에서, 최고 관리자·코치 초기화와 코치 권한 변경·비활성화는 [V23](../plan/stages/08-backend.md#v23-app)에서 아래 본문대로 구현했고 DB에는 같은 이름의 snake_case 키로 저장한다. 나머지 행과 이력 상세 조회는 후속이다.
+앱 관리자가 아래 조건을 충족할 때만 **사유 한 칸과 실제 전후 값**이 필수다. 기존 [7절](#admin)의 입력·출력에 표의 차이만 적용한다. 전후 값은 서버가 잠금 뒤 읽고 성공 직후 계산한 `before`·`after` 객체다. 두 객체는 행마다 같은 타입이고 기존 값이 없는 경우만 해당 필드에 null을 쓴다. 클라이언트가 보낸 전후 값은 받지 않는다. 38·46·47·48·51은 [V22](../plan/stages/08-backend.md#v22-app)에서, 최고 관리자·코치 초기화와 코치 권한 변경·비활성화는 [V23](../plan/stages/08-backend.md#v23-app)에서, 정지·복구는 [V25](../plan/stages/08-backend.md#v25-app)에서 아래 본문대로 구현했고 DB에는 같은 이름의 snake_case 키로 저장한다. 나머지 행과 이력 상세 조회는 후속이다.
 
 | 대상 | 변경 본문·판정 | 전후 각각의 필수 필드 제안 |
 |---|---|---|
@@ -909,8 +952,8 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 |---|---|---|---|---|
 | AM4 | `create_center` | 센터 생성 | `center` | V24 구현 |
 | AM5 | `edit_center` | 센터 기본 정보 수정 | `center` | V24 구현 |
-| 정지 | `suspend_center` | 센터 정지 | `center` | 설계 |
-| 복구 | `resume_center` | 센터 복구 | `center` | 설계 |
+| 정지 | `suspend_center` | 센터 정지 | `center` | V25 구현 |
+| 복구 | `resume_center` | 센터 복구 | `center` | V25 구현 |
 | AM-head | `issue_head` | 최고 관리자 최초 발급 | `account` | 현행 |
 | AM11-head | `reset_head` | 최고 관리자 비밀번호 초기화 | `account` | 현행 |
 | ST2 | `issue_coach` | 코치 계정 발급 | `account` | 현행 |
@@ -954,7 +997,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 |---|---|---|
 | AM4 `create_center`(V24 구현) | 생략 또는 null | `{Basic,Settings}` → `{centerId:u}`. 성공 거래에서 새 C를 25의 결과 참조에 연결한다. 원 자격·동작·R로 찾고 C 없는 원 입력을 대조한 뒤 생성한 C의 현재 열람 가능 여부까지 확인한다 |
 | AM5 `edit_center`(V24 구현), 39 `update_center_settings` | 원 C 필수 | 각각 `{Basic}`, `{Settings}` → C |
-| `suspend_center`·`resume_center` | 원 C 필수 | `{expectedStatusVersion:i,reason:s}` → C. 현재 상태·버전은 AM3 상세에서 다시 읽는다 |
+| `suspend_center`·`resume_center`(V25 구현) | 원 C 필수 | `{expectedStatusVersion:i,reason:s}` → C. 현재 상태·버전은 AM3 상세에서 다시 읽는다 |
 | AM-head `issue_head` | 원 C 필수 | `{loginId:s}` → `{accountId:u}` |
 | AM11-head `reset_head` | 생략 또는 null | `{accountId:u,expectedVersion:i,reason:s}` → `{accountId:u}`. 대상 최고 관리자의 C와 당시 결과의 실제 C를 서버가 대조한다 |
 | ST2~5 | 원 C 필수 | [7절 명령명](#staff-accounts)과 각 본문에서 R을 빼고 기존 대상이면 `accountId:u`를 더한다. 앱 관리자의 [사유 조건](#draft-q63) 포함 → `{accountId:u}` |
@@ -964,7 +1007,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 1. [Spring의 기존 분기](../../backend/src/main/java/com/gymapp/command/CommandResultService.java)는 직원 계정 변경을 `staff_result`에 보내고 일반 업무는 토큰 대상에 따라 `admin` 또는 `member`로 전달한다. 전환 후 두 관리자 경로 모두 DB가 일반 S·실제 U로 처리자 종류를 결정한다. `app_admin`은 현재 37의 미회수 `qualification_id`, 직원 `admin`은 원 C의 현재 A다. 본문에 요청자·자격·A를 받지 않는다.
 2. **권한을 먼저 검사한다.** 원 동작과 실제 C·대상 범위, 현재 역할·업무·세션을 검사하고 25의 `(actor_kind,actor_id,operation,R)`에서 본인 건만 대조한다. AM4·AM11-head처럼 요청에 C가 없는 경우 위 표대로 처리한다. 대상 직원의 역할·소속·유효 A도 유지한다. 타인·타 센터 참조, 회수·역할 상실은 `ACCESS_DENIED`, 세션 폐기는 `SESSION_INVALID`다. 자격이나 A가 재부여되면 같은 U라도 새 키다. 옛 키를 탐색하거나 결과를 넘기지 않는다. 유효한 새 범위에 본인 결과가 없으면 `UNKNOWN`이다.
 3. **입력 전체를 대조한다.** [정규화 규칙](#command)에 따라 C·동작별 대상·옵션·기대 버전·확인값·사유까지 원 변경과 같은 방식으로 해시를 계산한다. UUID·로그인 ID·날짜·시각·권한 집합과 생략 가능 키의 null 처리는 해당 명령과 같다. 44·53은 원 건수·기존 출석·조건부 사유, 48·51은 단일 `note`를 대조한다. 실행 후 현황으로 사유 필요 여부를 다시 정하지 않는다. 허용되지 않는 형태는 `INVALID_INPUT`, 같은 키에서 허용된 다른 C·입력·사유는 `REQUEST_CONFLICT`다. 기존 V20의 사유 없는 `reset_head`는 옛 성공 대조에만 종전 형식을 허용하고 새 변경에 쓰지 않는다.
-4. **정지 중에도 결과 확인은 조회다.** 원 C의 조회 권한과 원 업무 권한이 남아 있으면 정지 전 직원 변경과 정지·복구 결과를 확인할 수 있다. 이미 바뀐 상태·버전·잔여·마감 등 실행 조건을 재적용하지 않는다. 중복 성공도 같은 자격·C·입력과 현재 허용된 참조만 확인한다. 새 실행은 정지 검사를 거친다. 회원 X8은 [2절](#command)대로 23·25에 C 생략 또는 null, `input:{bookingId:u}`로 본인 등록·B를 검사한다. 정지로 금지된 회원 동작을 결과 조회로 실행할 수 없다.
+4. **정지 중에도 결과 확인은 조회다.** 원 C의 조회 권한과 원 업무 권한이 남아 있으면 정지 전 직원 변경과 정지·복구 결과를 확인할 수 있다. 이미 바뀐 상태·버전·잔여·마감 등 실행 조건을 재적용하지 않는다. 중복 성공도 같은 자격·C·입력과 현재 허용된 참조만 확인한다. 새 실행은 정지 검사를 거친다. 회원 X8은 [2절](#command)대로 23·25에 C 생략 또는 null, `input:{bookingId:u}`로 본인 등록·B를 검사한다. 12·07·08도 정지 중에 실행할 수 있으므로 같은 X8로 결과를 확인한다. 정지로 금지된 회원 동작을 결과 조회로 실행할 수 없다.
 5. 성공 응답은 `{state:"DONE",result:T}` 또는 `{state:"UNKNOWN"}`다. `T`는 고정 참조만 주며 2절의 삭제된 참조는 `{}`도 가능하다. 사유·전후 값·처리자·비밀값은 반환하지 않는다. 변경의 중복 성공도 같은 참조만 준다. `DONE`이면 현재 허용된 자료만 다시 읽는다. 이력은 [U52](#draft-q63)를 다시 적용한다. AM4는 반환한 C로 상세를 연다. 임시값 유실은 성공과 대상을 확인한 뒤 별도 초기화를 새로 확인받아야 한다.
 
 **웹 복구** · U31·33에 따라 원 U·S·모드·C·동작·R·입력을 처리 중에만 메모리에 분리한다. 전환·목록 복귀 후에도 원 C로 자동 확인하고 현재 화면의 C로 바꾸지 않는다. 다른 센터 화면에는 결과·늦은 응답을 표시하지 않는다. 원 입력이나 주체를 잃으면 확인을 멈춘다. 브라우저 장기 저장·공유·Y11·지원 전용 X8은 없다.
