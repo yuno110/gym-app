@@ -140,6 +140,13 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/announcements",
 						"/api/v1/admin/centers/*/announcements/*").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/announcements").hasRole("ADMIN_WEB")
+				// V34 센터 설정(Y7·39)과 수업 템플릿(TM1~4)
+				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/settings", "/api/v1/admin/centers/*/class-templates")
+				.hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/settings", "/api/v1/admin/centers/*/class-templates/*")
+				.hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/class-templates",
+						"/api/v1/admin/centers/*/class-templates/*/delete").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)

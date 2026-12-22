@@ -139,9 +139,18 @@ class FirstFlowUpgradeTest {
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			seedUnread(s);
 			everyColumn = allColumns(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("33")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(rosterAndDetails(s)).isEqualTo(details);
+			checkAnnouncements(s);
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(one(s, "select count(*) from app.class_templates")).isEqualTo("0");
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(rosterAndDetails(s)).isEqualTo(details);
+			checkSettingsAndTemplates(s);
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkAnnouncements(s);
 			checkProxyHold(s);
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
@@ -582,6 +591,32 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, "select count(*) from app.notifications where read_at is null and event_key like 'upgrade:%'")).isEqualTo("0");
 		s.execute("rollback");
 		s.execute("delete from private.auth_sessions where id in ('" + session + "','" + phone + "')");
+	}
+
+	/** V34 전에 있던 센터, 설정, 수업 종류에 새 호출이 통하고 있던 수업은 그대로다. 모두 되돌린다. */
+	private static void checkSettingsAndTemplates(Statement s) throws Exception {
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day') returning id");
+		String center = one(s, "select id from app.centers where name='기존 센터'");
+		String kind = one(s, "select id from app.class_types where center_id='" + center + "' order by id limit 1");
+		String old = one(s, "select md5(string_agg(to_jsonb(l)::text,'|' order by id)) from app.classes l");
+		assertThat(old).isNotNull();
+		String call = "select private.call_command(now(),'%s',gen_random_uuid(),'" + center + "','%s')";
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		assertThat(one(s, call.formatted("update_center_settings",
+				"{\"open_before_min\":777,\"book_before_min\":7,\"cancel_before_min\":8,\"remind_before_min\":9,\"wait_capacity\":0}")))
+			.isEqualTo(center);
+		assertThat(one(s, "select private.get_center_settings(now(),'" + center + "')->>'openBeforeMin'")).isEqualTo("777");
+		String made = one(s, call.formatted("create_class_template", "{\"name\":\"이관 뒤\",\"class_type_id\":\"" + kind
+				+ "\",\"title\":\"제목\",\"description\":\"\",\"instructor_name\":null,\"duration_minutes\":50,\"capacity\":1,"
+				+ "\"wait_capacity\":null,\"is_visible\":true}"));
+		assertThat(one(s, "select private.list_class_templates(now(),'" + center + "')->0->>'classTemplateId'")).isEqualTo(made);
+		assertThat(one(s, call.formatted("delete_class_template", "{\"class_template_id\":\"" + made + "\"}"))).isEqualTo(made);
+		s.execute("reset role");
+		assertThat(one(s, "select md5(string_agg(to_jsonb(l)::text,'|' order by id)) from app.classes l")).isEqualTo(old);
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}
 
 	/** V30 전후에 같아야 하는 모든 수업의 명단(X6)과 모든 회원의 상세(X5). */

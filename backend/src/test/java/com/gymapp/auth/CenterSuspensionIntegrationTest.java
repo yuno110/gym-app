@@ -402,7 +402,9 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		return coach(c, "schedule_read").accountId();
 	}
 
-	/** 직원 변경 23개를 한 번씩 성공시킬 수 있는 독립된 대상. 사유는 앱 관리자에게만 붙인다. */
+	private int round;
+
+	/** 직원 변경 27개를 한 번씩 성공시킬 수 있는 독립된 대상. 사유는 앱 관리자에게만 붙인다. */
 	private List<Task> tasks(Gym gym) throws Exception {
 		UUID c = gym.center();
 		Member n = registered(gym);
@@ -425,6 +427,12 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		pass.remove("requestId");
 		Map<String, Object> lessonBody = lessonBody(gym.classType(), "새 수업", threeDays(), threeDays().plusSeconds(3000), 2, 1, true);
 		lessonBody.remove("requestId");
+		UUID form = templateOk(gym.admin(), c, gym.classType(), "정지 전 템플릿");
+		UUID spareForm = templateOk(gym.admin(), c, gym.classType(), "지울 템플릿");
+		Map<String, Object> changed = template(gym.classType(), "고친 템플릿");
+		changed.put("classTemplateId", form);
+		// 같은 값은 입력 오류라 부를 때마다 다른 값을 만든다.
+		int remind = Integer.parseInt(text("select remind_before_min from app.center_settings where center_id=?", c)) + ++round;
 		return List.of(
 				new Task("approve_join", map("joinRequestId", ask, "mode", "new", "review", review.path("review").asString(),
 						"centerMemberId", null, "previousSnapshotId", null, "confirmed", true), true),
@@ -450,7 +458,12 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 				new Task("reset_coach", map("accountId", coachId(c), "expectedVersion", 1), false),
 				new Task("deactivate_coach", map("accountId", coachId(c), "expectedVersion", 1), false),
 				new Task("reactivate_coach", map("accountId", idle, "expectedVersion", 2, "permissions", List.of("notice_read")), false),
-				new Task("publish_announcement", map("title", "정지 전후 공지", "body", "본문", "isPinned", false), true));
+				new Task("publish_announcement", map("title", "정지 전후 공지", "body", "본문", "isPinned", false), true),
+				new Task("update_center_settings", map("openBeforeMin", 10080, "bookBeforeMin", 60, "cancelBeforeMin", 120,
+						"remindBeforeMin", remind, "waitCapacity", 5), false),
+				new Task("create_class_template", template(gym.classType(), "새 템플릿"), true),
+				new Task("update_class_template", changed, true),
+				new Task("delete_class_template", map("classTemplateId", spareForm), true));
 	}
 
 	/** 발급 응답의 임시 비밀번호는 한 번만 나오므로 대상 ID만 견준다. */
@@ -464,7 +477,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		UUID c = gym.center();
 		Admin head = gym.admin();
 		Admin worker = coach(c, ALL_PERMISSIONS.toArray(String[]::new));
-		// 정지 전에 성공한 23개.
+		// 정지 전에 성공한 27개.
 		List<Task> earlier = tasks(gym);
 		List<UUID> keys = new ArrayList<>();
 		List<String> results = new ArrayList<>();
@@ -473,7 +486,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 			keys.add(r);
 			results.add(target(data(business(head, c, task.op(), task.input(), r))));
 		}
-		assertThat(earlier).hasSize(23);
+		assertThat(earlier).hasSize(27);
 		List<Task> later = tasks(gym);
 		Gym other = newGym("다른 센터");
 		UUID lesson = newClassAt(gym, threeDays().plusSeconds(20000), threeDays().plusSeconds(23000), 1, 3, true);
@@ -483,7 +496,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		approveOk(head, c, linked);
 		List<String> reads = List.of("/join-requests", "/join-requests/" + ask + "/link-candidates",
 				"/join-requests/" + linked + "/link", "/members/" + seen.centerMemberId(), "/classes/" + lesson + "/roster",
-				"/coaches", "/coaches/" + worker.accountId(), "/staff-history");
+				"/coaches", "/coaches/" + worker.accountId(), "/staff-history", "/settings", "/class-templates");
 		List<JsonNode> before = new ArrayList<>();
 		for (Admin actor : List.of(head, worker, app)) {
 			for (String path : reads) {
@@ -492,12 +505,12 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		}
 		ok(suspend(c, 1));
 
-		// X3·35·X4·X5·X6·ST1·ST-history는 세 주체 모두 정지 전과 같은 응답이다(코치의 ST1은 원래 거절).
+		// X3·35·X4·X5·X6·ST1·ST-history·Y7·TM1은 세 주체 모두 정지 전과 같은 응답이다(코치의 ST1과 Y7은 원래 거절).
 		int i = 0;
 		for (Admin actor : List.of(head, worker, app)) {
 			for (String path : reads) {
 				Reply reply = call("GET", adminBase(c) + path, actor.token(), null);
-				if (actor == worker && path.startsWith("/coaches")) {
+				if (actor == worker && (path.startsWith("/coaches") || path.equals("/settings"))) {
 					denied(reply);
 				}
 				else {

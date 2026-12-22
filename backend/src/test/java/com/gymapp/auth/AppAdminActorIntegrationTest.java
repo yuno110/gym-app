@@ -149,10 +149,11 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		Admin mixed = new Admin(account, gym.admin().sessionId(), null, app.token());
 		fails("GA001", () -> command(mixed, c, "create_class_type", request, name));
 		fails("GA002", () -> command(app, c, "create_class_type", request, Map.of("name", "시험", "actor_id", qualification)));
-		// V22에서 연 다섯 업무와 V29의 출석, V31의 수업 변경, V32의 대신 홀딩 신청, V33의 공지는 필수 입력이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
+		// V22에서 연 다섯 업무와 V29의 출석, V31의 수업 변경, V32의 대신 홀딩 신청, V33의 공지, V34의 설정과 템플릿은 필수 입력이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
 		for (String op : List.of("admin_cancel_booking", "revoke_pass", "admin_disconnect", "change_pass_end",
 				"adjust_uses", "set_attendance", "update_class", "change_capacity", "cancel_class",
-				"admin_create_hold", "publish_announcement")) {
+				"admin_create_hold", "publish_announcement", "update_center_settings", "create_class_template",
+				"update_class_template", "delete_class_template")) {
 			fails("GA002", () -> command(app, c, op, request, Map.of()));
 		}
 		for (String op : List.of("reset_coach", "unknown")) {
@@ -441,6 +442,7 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 			select count(*) from information_schema.column_privileges where table_schema='private'
 			  and table_name='center_actions' and grantee<>'gym_deploy'
 			  and (grantee not in ('gym_command_exec','gym_auth') or privilege_type<>'INSERT')
+			  and (grantee<>'gym_command_exec' or privilege_type<>'SELECT' or column_name not in ('center_id','operation','target_id'))
 			  and (grantee<>'gym_activity_read' or privilege_type<>'SELECT' or column_name in ('reason','before_value','after_value'))
 			  and (grantee<>'gym_activity_detail' or privilege_type<>'SELECT')""")).isZero();
 		assertThat(count("""

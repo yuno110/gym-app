@@ -139,6 +139,10 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			case "admin_cancel_wait" -> "/waitlist/" + body.remove("bookingId") + "/cancel";
 			case "set_attendance" -> "/bookings/" + body.remove("bookingId") + "/attendance";
 			case "publish_announcement" -> "/announcements";
+			case "update_center_settings" -> "/settings";
+			case "create_class_template" -> "/class-templates";
+			case "update_class_template" -> "/class-templates/" + body.remove("classTemplateId");
+			case "delete_class_template" -> "/class-templates/" + body.remove("classTemplateId") + "/delete";
 			case "issue_coach" -> "/coaches";
 			case "replace_coach_permissions" -> "/coaches/" + body.remove("accountId") + "/permissions";
 			case "reset_coach" -> "/coaches/" + body.remove("accountId") + "/reset";
@@ -147,8 +151,19 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			default -> throw new IllegalArgumentException(op);
 		};
 		boolean put = op.equals("change_pass_end") || op.equals("replace_coach_permissions") || op.equals("set_attendance")
-				|| op.equals("change_capacity");
+				|| op.equals("change_capacity") || op.equals("update_center_settings") || op.equals("update_class_template");
 		return call(put ? "PUT" : op.equals("update_class") ? "PATCH" : "POST", path, actor.token(), body);
+	}
+
+	/** TM2의 아홉 값. TM3은 여기에 classTemplateId를 더한다. */
+	static Map<String, Object> template(UUID classType, Object name) {
+		return map("name", name, "classTypeId", classType, "title", "저녁 필라테스", "description", "준비물 없음", "instructorName", "김강사",
+				"durationMinutes", 50, "capacity", 8, "waitCapacity", 3, "isVisible", true);
+	}
+
+	UUID templateOk(Admin actor, UUID c, UUID classType, String name) throws Exception {
+		return UUID.fromString(data(business(actor, c, "create_class_template", template(classType, name), UUID.randomUUID()))
+			.path("classTemplateId").asString());
 	}
 
 	Admin coach(UUID c, String... permissions) throws Exception {
