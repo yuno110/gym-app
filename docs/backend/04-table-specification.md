@@ -148,10 +148,12 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `phone` | `text` | 문의용 번호 |
 | `opening_hours` | `text` | 운영 시간 안내 |
 | `description` | `text` | 소개 |
+| `status` | `text` | V25. 운영 중 active, 정지 suspended. 기본 active. 앱 관리자의 정지·복구만 바꾼다 |
+| `status_version` | `integer` | V25. 상태 전환마다 1씩 오르는 1 이상의 버전. 기본 1. 기본 정보 수정과 무관 |
 
 - **DB** · 이름 공백 불가, 이름 중복 허용. 추가 FK·U 없음.
 - **조회** · 센터가 적을 때 이름 부분 일치는 순차 검색하고 (name,id) 순으로 정렬한다. 실행 계획 확인 후 검색 인덱스를 검토한다.
-- **처리** · 운영 경로(O2)와 [V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)의 앱 관리자 호출(AM4·AM5)이 11과 함께 개설하고 기본 정보를 수정한다. 두 경로 모두 같은 운영 함수로 쓴다. AM4·AM5는 이름 100자·주소 200자·전화 50자·운영 시간 500자·소개 2000자까지 받는다. 이 상한은 호출에서만 검사하며 표 제약은 없다. V24부터 [38](#s38)에 최고 관리자 행이 있는 센터만 회원 `search_centers`에 나온다. AM3의 `headIssued`와 같은 기준이다. 센터는 이력의 부모로 보존한다.
+- **처리** · 운영 경로(O2)와 [V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)의 앱 관리자 호출(AM4·AM5)이 11과 함께 개설하고 기본 정보를 수정한다. 두 경로 모두 같은 운영 함수로 쓴다. AM4·AM5는 이름 100자·주소 200자·전화 50자·운영 시간 500자·소개 2000자까지 받는다(2026-12-22 사용자 결정으로 확정). 이 상한은 호출에서만 검사하며 표 제약은 없다. 상한보다 긴 기존 값은 그대로 남고, 그 센터를 수정할 때 줄여야 한다. V24부터 [38](#s38)에 최고 관리자 행이 있는 센터만 회원 `search_centers`에 나온다. AM3의 `headIssued`와 같은 기준이다. 센터는 이력의 부모로 보존한다.
 - **예** · C1, 새봄, 예시로 1, 02-000-0000, 평일 09~21시, 소그룹 운동.
 
 <a id="s6"></a>
@@ -171,7 +173,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · U(C,id), F(member_id) → members ON DELETE SET NULL. pending은 회원 필수·결정 시각과 처리자 없음, 나머지는 시각과 처리자 한 명 필수. 표시 종료는 rejected에서만 가능하고 결정 이후(같은 시각 포함)다. U(C,member_id) WHERE status=pending, 별도 U(C,member_id) WHERE status=rejected AND rejection_card_ended_at IS NULL AND member_id IS NOT NULL.
 - **조회** · (C,status,created_at)로 관리자 대기열, (member_id,C)로 본인 카드와 탈퇴 대상 조회.
-- **처리** · request_join은 등록 중이면 거절한다. [발급·운영 조건](05-database-functions.md#app-admin) 도입 후 미발급 또는 정지 중에는 직접 신청·재신청도 거절하며 카드와 동의를 그대로 둔다. 신청을 받을 때는 기존 거절 카드 표시를 종료하고 새 행과 07을 함께 쓴다. 실패하면 전부 복원한다. approve_join·reject_join은 pending 조건으로 한 번만 처리한다. 관리자는 대기 동안만 신청자 프로필을 본다. 회원은 변경이 허용될 때 cancel_join으로 본인의 pending 신청만, delete_rejected_join으로 본인의 표시 중인 거절 신청(`status = rejected AND rejection_card_ended_at IS NULL`)만 즉시 삭제한다. 탈퇴도 대기 건을 먼저 삭제한다. 승인 및 종료된 거절은 보존하며 후속 신청 삭제로 과거 카드를 되살리지 않는다.
+- **처리** · request_join은 등록 중이면 거절한다. V24부터 미발급 센터, V25부터 정지 중인 센터에는 [직접 신청·재신청도 거절](05-database-functions.md#app-admin)하며 카드와 동의를 그대로 둔다. 신청을 받을 때는 기존 거절 카드 표시를 종료하고 새 행과 07을 함께 쓴다. 실패하면 전부 복원한다. approve_join·reject_join은 pending 조건으로 한 번만 처리한다. 관리자는 대기 동안만 신청자 프로필을 본다. 회원은 변경이 허용될 때 cancel_join으로 본인의 pending 신청만, delete_rejected_join으로 본인의 표시 중인 거절 신청(`status = rejected AND rejection_card_ended_at IS NULL`)만 즉시 삭제한다. 탈퇴도 대기 건을 먼저 삭제한다. 승인 및 종료된 거절은 보존하며 후속 신청 삭제로 과거 카드를 되살리지 않는다.
 - **예** · J1, C1, N1, approved, 03일 10시, A1, NULL.
 
 <a id="s7"></a>
@@ -887,8 +889,9 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 - **25·26** · 26의 `app_admin`은 계정 U·일반 S·C·미회수 자격 ID·동작·R이 필수다. 25는 자격 ID를 키에, 원 C를 정규화 입력 해시에 넣는다. [내부 명령](05-database-functions.md#app-admin)도 거절 신청 삭제 시 25의 참조만 비우고 프로필을 닫는다. 새 이력의 대상 ID로 삭제된 신청을 복원하지 않는다. V22부터 공개 접수도 앱 관리자를 `app_admin`과 자격 ID로 기록하고 X8은 현재 자격 ID의 결과만 찾는다.
 - **V22 사유와 전후 값** · [V22](../../backend/src/main/resources/db/migration/V22__app_admin_center_business.sql)는 `private.center_actions`에 `reason text`, `before_value jsonb`, `after_value jsonb`를 더한다. 앱 관리자의 38·46·47·48·51만 셋 다 필수이고 그 밖의 앱 관리자 처리와 모든 직원 처리는 셋 다 NULL이다. 객체 키는 38 `status`, 46 `revoked_at,remaining_uses`, 47 `ends_on`, 48 `total_uses,remaining_uses`, 51 `status,remaining_uses`로 CHECK에서 고정한다. 48·51의 사유는 기존 `note` 값이다. V21까지의 행에는 값을 만들지 않는다.
 - **V24 센터 생성·수정 이력** · [V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)는 `private.center_actions`의 동작에 `create_center`·`edit_center`를 더한다. 앱 관리자만 남길 수 있고 `target_id`는 `center_id`와 같아야 한다. 사유와 전후 값은 NULL이다. 26을 거치지 않고 25와 같은 거래에서 한 건을 쓴다. 생성의 25는 C 없이 만든 입력 해시와 새 C를 `result_ref`로 가진다.
+- **V25 정지·복구 이력** · [V25](../../backend/src/main/resources/db/migration/V25__center_suspension.sql)는 같은 표에 `suspend_center`·`resume_center`를 더한다. 앱 관리자만 남길 수 있고 `target_id`는 `center_id`와 같다. 사유와 전후 값 `{center_status,status_version}`이 필수이며, 동작에 맞는 방향과 버전 1 증가를 CHECK로 확인한다.
 - **39** · 기존 7종은 최고 관리자 발급·초기화이면 `app_admin`, 코치 변경이면 `admin`으로 한 번만 분류한다. V23부터 코치 변경도 처리자에 따라 `app_admin` 또는 `admin`이다. 새 행은 `staff_command`가 판정한 `actor_kind`를 `actor_account_id`·당시 `actor_id`와 함께 쓴다. 직원은 `staff_id`로 같은 C의 A를 참조한다. 대상·버전 고유성, 비활성·회수 후 이력, 코치의 열 제한을 유지한다.
-- **센터 상태와 발급 여부(N-17)** · V24부터 첫 최고 관리자 계정 발급 전까지 회원 검색에서 숨기고 신청을 받지 않으며 발급 뒤 자동 노출한다. 별도 열은 없고 38로 판정한다. 05에는 아직 정지 상태가 없다. [U51·54·55의 정지](../admin-web/screen-flows.md#premise)는 후속이다. 정지하면 신청·재신청을 막되 기존 06·07 신청과 동의, 08 연결, 13 수업과 17 예약은 유지한다. 본인 예약·대기 취소와 마감 정리는 계속한다. 빈자리가 나도 남은 `wait_no` 순서를 보존하고 승격 사건·차감 원장·승격 알림은 만들지 않는다. [복구 거래](05-database-functions.md#app-admin)에서 취소 마감 전인 수업만 다시 검사한다.
+- **센터 상태와 발급 여부(N-17)** · V24부터 첫 최고 관리자 계정 발급 전까지 회원 검색에서 숨기고 신청을 받지 않으며 발급 뒤 자동 노출한다. 발급은 별도 열 없이 38로 판정한다. V25부터 05의 `status`가 정지 상태를 가진다. 정지하면 신청·재신청을 막되 기존 06·07 신청과 동의, 08 연결, 13 수업과 17 예약은 유지한다. 본인 예약·대기 취소, 연결 끊기, 신청 취소, 거절 카드 지우기와 마감 정리는 계속한다. 수강권 기간도 그대로 흐른다. 빈자리가 나도 남은 `wait_no` 순서를 보존하고 승격 사건·차감 원장·승격 알림은 만들지 않는다. [복구 거래](05-database-functions.md#app-admin)에서 취소 마감 전인 수업만 다시 검사한다.
 - **변경 이력(N-16·18)** · V21의 `private.center_actions`에는 직원 또는 앱 관리자의 센터 업무 변경이 성공할 때만 39와 중복 없이 한 건을 남긴다. Q를 기본 키로 C·처리 시각·동작·대상·처리자 종류·실제 U·당시 A 또는 자격 ID를 기록한다. 센터별 시각·ID 내림차순으로 색인한다. 직원은 `staff_id`로 04를 참조하고 앱 관리자의 당시 자격은 재부여로 바뀌는 37과 독립 보존한다. [성공 이력(D-15)](admin-web-request-answers.md#app-admin)은 25의 정리와 무관하며 과거 사건을 소급 생성하지 않는다. 후속 이관에서 [U50 지정 변경](../foundation/02-requirements.md#admin-changes)에만 앱 관리자의 사유·전후 값을 함께 남긴다. 과거 미수집 값은 만들지 않고 등록 거절 사유와 인증 정보는 저장하지 않는다. 이력 자체로는 접근권을 주지 않는다. [U52 정정](06-security.md#app-admin)에 따라 해당 C를 선택한 앱 관리자와 그 센터 최고 관리자만 이력 상세에서 사유와 전후 값을 읽는다.
 - **로그인·활동 기록(N-20)** · V21의 [35](#s35)는 비밀번호 실패 횟수를 제한하는 데 쓴다. 관리자 로그인 성공 시 해당 `pending` 행만 삭제하고 같은 아이디의 미해제 `failed` 행에는 `cleared_at`을 기록한다. 관리자 로그인 행은 해제 여부와 무관하게 `failed_at`부터 7일 이상 지나면 [매시 10분 정리 작업](../../backend/docs/scheduled-jobs.md)에서 삭제한다. 출시 전 목표는 앱 관리자의 로그인 성공·실패와 활동 기록을 1년 보관하고 [앱 관리자 화면에서 조회](06-security.md#app-admin)하는 것이다. 35의 실패 제한 기록과 39의 직원 계정 변경 성공 이력만으로는 이 요건을 충족할 수 없다. 법정 보관 기간은 출시 전 확인한다. [기기 교체](06-security.md#app-admin) 때 새 앱의 6자리 번호 확인 전에는 기존 등록을 유지한다. 인증 앱 등록 정보와 기록의 저장 구조, 센터 업무 원장의 별도 파기 기준은 후속 설계다.
 
@@ -913,7 +916,7 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 | 31 → 37·38, 05 → 38 | 없는 계정·센터 참조, 한 계정의 중복 소속, 한 센터의 최고 관리자 중복 | 발급 때 새 관리자 계정에 37 또는 38 한쪽만 생성. 04 부여는 38의 활성 소속과 같은 센터만 허용 |
 | 31·05·38 → 39 | 없는 처리자·센터·대상, 같은 대상·버전 중복 | 25와 한 거래로 당시 주체와 대상 소속·버전을 대조해 추가 |
 
-**연결 해제와 탈퇴** · t 기준 취소 마감 전 예약·대기를 한 센터 또는 전 센터에서 정리한다. 취소 한도 0도 허용하고 한도는 쓰지 않는다. 마감 후 확정은 유지하고 마감 대기는 일반 종료 원칙을 따른다. 홀딩과 권 기간은 계속 흐른다. 연결이 끊겨도 변경 권한이 있는 관리자는 남은 예약의 출석 처리·취소와 기존 수강권 변경·회수를 할 수 있다. 해제·탈퇴로 정리할 때 당사자 건별 알림은 없고 다른 승격자는 현 연결을 확인한다. 구현(V6)은 공용 정리 `core.close_member_bookings`가 08을 먼저 비활성으로 바꾼 M에 대해 마감 대기 정리 → 본인 대기 expired → 마감 전 확정 cancelled와 횟수권 복구 → 자리 난 회차 승격 순으로 처리한다. 원인 코드는 withdrawal·disconnect, 18·19 처리자는 system이다. V6에서 탈퇴(34)에, V8에서 해제(12·38)에 연결했다. 정지 중 회원의 연결 해제(12) 제한과 계정 전체 탈퇴(34) 처리 제안은 [05의 해제와 탈퇴](05-database-functions.md#link)을 따른다. 36의 restore·reconnect는 08만 되돌리므로 정리된 예약·대기는 되살아나지 않는다.
+**연결 해제와 탈퇴** · t 기준 취소 마감 전 예약·대기를 한 센터 또는 전 센터에서 정리한다. 취소 한도 0도 허용하고 한도는 쓰지 않는다. 마감 후 확정은 유지하고 마감 대기는 일반 종료 원칙을 따른다. 홀딩과 권 기간은 계속 흐른다. 연결이 끊겨도 변경 권한이 있는 관리자는 남은 예약의 출석 처리·취소와 기존 수강권 변경·회수를 할 수 있다. 해제·탈퇴로 정리할 때 당사자 건별 알림은 없고 다른 승격자는 현 연결을 확인한다. 구현(V6)은 공용 정리 `core.close_member_bookings`가 08을 먼저 비활성으로 바꾼 M에 대해 마감 대기 정리 → 본인 대기 expired → 마감 전 확정 cancelled와 횟수권 복구 → 자리 난 회차 승격 순으로 처리한다. 원인 코드는 withdrawal·disconnect, 18·19 처리자는 system이다. V6에서 탈퇴(34)에, V8에서 해제(12·38)에 연결했다. 정지 중에도 회원의 연결 해제(12)와 계정 전체 탈퇴(34)를 허용하며 정지한 센터에서는 승격하지 않는다([05의 해제와 탈퇴](05-database-functions.md#link)). 36의 restore·reconnect는 08만 되돌리므로 정리된 예약·대기는 되살아나지 않는다.
 
 1. 탈퇴는 비밀번호 재확인 후 request_withdrawal 한 호출로 처리한다. 진입점이 세션과 32의 최근 비밀번호 확인 시각을 확인하고 아래 2·3을 같은 거래에서 끝낸다(동시성 단순화 결정 5).
 2. 활성 센터에만 09를 추가한다. 해제는 08의 회원을 유지하고 탈퇴는 이미 끊긴 센터까지 withdrawn과 회원 NULL을 함께 쓴다. 탈퇴의 pending 신청과 그 동의는 즉시 제거한다. 남은 신청의 회원 FK만 SET NULL이 가능하다.

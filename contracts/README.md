@@ -1,11 +1,11 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V24까지 구현한 **80개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V25까지 구현한 **82개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
 | [회원 앱](generated/member/) | X1, 01~25, 28, 32, 34, A1~6, password-check, E1, X8 | 38 |
-| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), X3~6, 35~38, 40·41, 45~52, X8 | 43 |
+| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), X3~6, 35~38, 40·41, 45~52, X8 | 45 |
 
 ## 재현
 
@@ -17,7 +17,7 @@ npm ci --ignore-scripts
 npm test
 ~~~
 
-- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~24를 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
+- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~25를 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
 - `npm run typecheck`는 저장된 양쪽 SDK와 시험 코드의 타입만 검사한다. Docker 없이 실행할 수 있다.
 - 의도한 계약 변경은 `npm run generate`로 반영한 뒤 `npm test`를 실행한다. 생성 폴더의 예상 밖 파일은 자동으로 지우지 않는다. 이전 생성 파일인지 확인하고 정리한다. `git diff -- openapi.json generated`와 `git status --short`로 삭제·추가와 호환 영향을 함께 검토한다. 재생성 검사는 차이를 검출하며 변경의 하위 호환성이나 배포 여부를 판정하지 않는다.
 - 변경마다 [기존 백엔드 시험](../backend/README.md#시험)도 별도로 실행한다. Windows는 `backend`에서 `.\gradlew.bat test --rerun --console=plain`, 다른 환경은 `./gradlew test --rerun --console=plain`이다.
@@ -167,13 +167,22 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 - `openBeforeMin > bookBeforeMin`은 명세로 표현하지 못해 서버가 400으로 거절한다.
 - 생성 응답을 잃으면 X8에 `create_center`, 원 `requestId`, `input`만 보낸다. `centerId`는 보내지 않는다. DONE의 `result.centerId`가 새 센터다. UNKNOWN이면 재전송하지 않는다.
 - `searchCenters`에는 `issueHead`가 성공한 센터만 나온다. 응답 형식은 그대로다. 미발급 센터의 `requestJoin`은 403 `ACCESS_DENIED`다.
-- [HTTP 예시](smoke.ts)의 `platformCenters`가 생성부터 발급·검색·신청까지 부른다. 정지·복구와 상태 필드는 후속이다.
+- [HTTP 예시](smoke.ts)의 `platformCenters`가 생성부터 발급·검색·신청까지 부른다.
 
 기존 호출의 입력과 응답 타입은 그대로다. 관리자 X8의 요청 합에 두 동작이, 결과 합에 `CenterRef`가 더해졌다.
 
-U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연결·해제 전용 X8은 구현 전에 폐기했다. 일반 변경의 R과 단건 X8은 유지한다. [V20 이후 목표](../docs/backend/07-api-specification.md#app-admin)는 위 18개와 직원 관리를 포함해 앱 관리자가 전체 센터 목록에서 센터를 직접 선택해 최고 관리자와 같은 업무를 조회·변경하는 것이다. 센터 소속이나 A를 만들지 않고 실제 앱 관리자 계정과 당시 자격, 대상 센터를 기록한다. [정지한 센터에서의 회원·직원 접근 제한과 대기 처리](../docs/backend/07-api-specification.md#suspended-center), 사유와 전후 값을 보여 주는 이력 상세, 로그인 시 인증 앱 OTP와 기록 조회도 후속이다.
+<a id="v25-app"></a>
 
-센터 정지·복구, 다른 앱 관리자 초기화, Y3 외의 Y 요청은 후속이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
+**센터 정지·복구(V25)** · 관리자 `suspendCenter`·`resumeCenter`를 쓴다. `getPlatformCenter`에서 읽은 `statusVersion`을 `expectedStatusVersion`으로 보내고 `reason`은 필수다. 회원 SDK에는 이 호출도, 상태 값도 없다.
+
+- 관리자 `listStaffCenters`·`getPlatformCenter`·`adminCenters`에 `centerStatus`·`statusVersion`이 더해졌다. 직원은 `centerStatus`가 `suspended`면 조회와 X8만 된다.
+- 회원 응답에는 가능 여부만 더해졌다. `searchCenters`의 `canRequestJoin`, `listMyCenters`의 `active[]` 5개와 `requests[]` 3개, `previewDisconnect`의 `canRequestAgain`, `getClassOptions`의 `canCancelBooking`·`canCancelWait`·`canAutoConfirm`이다. [뜻과 조건](../docs/backend/07-api-specification.md#center-status)은 07에 있다.
+- 409 `STATE_CHANGED`가 새로 생긴 호출은 회원 13·14·19, 관리자 40·41·45·47·48이다. 이미 이 오류가 있던 06·20~22·24와 직원의 나머지 변경도 정지 중에는 같은 오류다.
+- [HTTP 예시](smoke.ts)의 `suspension`이 정지·재전송·X8·막힌 호출·복구를 부른다.
+
+U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연결·해제 전용 X8은 구현 전에 폐기했다. 일반 변경의 R과 단건 X8은 유지한다. [V20 이후 목표](../docs/backend/07-api-specification.md#app-admin)는 위 18개와 직원 관리를 포함해 앱 관리자가 전체 센터 목록에서 센터를 직접 선택해 최고 관리자와 같은 업무를 조회·변경하는 것이다. 센터 소속이나 A를 만들지 않고 실제 앱 관리자 계정과 당시 자격, 대상 센터를 기록한다. [정지한 센터에서의 접근 제한과 대기 처리](../docs/backend/07-api-specification.md#center-status)는 V25에서 구현했다. 사유와 전후 값을 보여 주는 이력 상세, 로그인 시 인증 앱 OTP와 기록 조회도 후속이다.
+
+다른 앱 관리자 초기화, Y3 외의 Y 요청은 후속이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
 
 ## 2026-12-22 작성 단계 시험
 
@@ -212,3 +221,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V24 앱 관리자 센터 생성·수정 시험 (2026-12-22)
 
 `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 323회로 전체 80개 호출의 성공과 400·401·403·409·429·503을 확인했다. 센터 생성·재전송·X8·수정, 최고 관리자 발급 전후의 회원 검색과 신청, 최고 관리자의 접근 거절을 확인했다.
+
+### V25 센터 정지·복구 시험 (2026-12-22)
+
+`npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 341회로 전체 82개 호출의 성공과 400·401·403·409·429·503을 확인했다. 정지·재전송·X8·복구와 정지 중 직원·회원의 거절, 기능별 가능 여부를 확인했고 회원 SDK에 상태 값과 정지 호출이 없음을 생성 때 검사한다.

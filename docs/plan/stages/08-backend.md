@@ -67,7 +67,7 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 
 ### 순서 6 앱 관리자 정책 전환 (2026-12-22 설계·첫 구현)
 
-**현행 `d308ad4`** · [V21](#v21-actor)은 V1~20과 기존 결과를 보존하면서 처리자 기록과 앱 관리자 내부 명령 8종을 추가했다. 이어 [V22](#v22-app)에서 센터 업무 18개와 그 X8을, [V23](#v23-app)에서 직원 관리 8개와 그 X8을 앱 관리자에게 열었다. [V24](#v24-app)는 센터 상세·생성·수정과 회원 검색의 발급 기준을 더했다. 이력 상세 조회, 센터 정지·복구, OTP는 남아 있다. 아래는 [센터 운영 요건](../../foundation/02-requirements.md#app-admin)과 [U50~56 및 U52 정정](../../admin-web/screen-flows.md#premise)을 적용할 후속 계획이다. [07 API 초안](../../backend/07-api-specification.md#admin-contract-draft)의 경로·필드·오류·저장 방식은 검증 전 제안이다.
+**현행 `d308ad4`** · [V21](#v21-actor)은 V1~20과 기존 결과를 보존하면서 처리자 기록과 앱 관리자 내부 명령 8종을 추가했다. 이어 [V22](#v22-app)에서 센터 업무 18개와 그 X8을, [V23](#v23-app)에서 직원 관리 8개와 그 X8을 앱 관리자에게 열었다. [V24](#v24-app)는 센터 상세·생성·수정과 회원 검색의 발급 기준을, [V25](#v25-app)는 센터 정지·복구를 더했다. 이력 상세 조회와 OTP는 남아 있다. 아래는 [센터 운영 요건](../../foundation/02-requirements.md#app-admin)과 [U50~56 및 U52 정정](../../admin-web/screen-flows.md#premise)을 적용할 후속 계획이다. [07 API 초안](../../backend/07-api-specification.md#admin-contract-draft)의 경로·필드·오류·저장 방식은 검증 전 제안이다.
 
 | 순서 | 작업 | 다음 단계에 넘길 증거 |
 |---|---|---|
@@ -100,7 +100,7 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 - 38·46·47의 `reason`과 48·51의 `note`는 앱 관리자에게 필수다. 사유와 전후 값은 이력에만 남고 변경 응답·X8·X5·회원 이력·알림에는 나오지 않는다. 직원·회원의 입력과 응답은 그대로다.
 - `AppAdminCenterBusinessIntegrationTest`는 최고 관리자 미발급 센터를 포함한 두 센터에서 18개를 실제 HTTP로 처리하고 조회 비교, 사유·전후 값, 격리와 연결 재사용, 권한 거절, 동시 회수·로그아웃·같은 키, DB 권한을 확인한다. `FirstFlowUpgradeTest`는 V21 자료가 있는 DB의 V22 적용 전후 행을 대조한다.
 - `backend/gradlew.bat test --rerun --console=plain` 전체 332건(기존 308건)에서 실패·오류·건너뜀은 각각 0건이었다. [계약 시험](../../../contracts/README.md#staff-business)에서 strict 타입 검사, OpenAPI와 두 SDK 생성 파일 32개 일치, 실제 Spring HTTP 259회로 77개 호출을 확인했다.
-- 직원 관리 8개·AM11-head 사유·ST-history 표시는 [V23](#v23-app)에서 이어 구현했다. 이력 조회, 센터 생성·수정·정지·복구, 출석 53, OTP는 후속이다. 위 시험 수치는 독립 검증과 main 병합 전의 작성 결과다.
+- 직원 관리 8개·AM11-head 사유·ST-history 표시는 [V23](#v23-app)에서 이어 구현했다. 센터 생성·수정·정지·복구는 [V24](#v24-app)·[V25](#v25-app)에서 구현했다. 이력 조회, 출석 53, OTP는 후속이다. 위 시험 수치는 독립 검증과 main 병합 전의 작성 결과다.
 
 <a id="v23-app"></a>
 
@@ -112,7 +112,7 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 - ST-history에 `actorRole`을 더하고 앱 관리자 처리 행에서 아이디를 뺐다. AM11-head와 함께 기존 SDK와 호환되지 않는다. [옮기는 방법](../../../contracts/README.md#v23-app)을 따른다.
 - `AppAdminStaffIntegrationTest` 25건은 두 센터의 8개 업무, 사유, 세 시점의 이력, 센터 격리, 권한 거절, 회수·로그아웃·같은 키·버전 경합, 재부여, DB 권한을 확인한다. `FirstFlowUpgradeTest`는 V22의 사유 없는 초기화가 있는 DB에 V23을 적용한다.
 - `backend/gradlew.bat test --rerun --console=plain` 전체 357건(기존 332건)에서 실패·오류·건너뜀은 각각 0건이었다. 직전 전체 실행에서는 자격 회수 시각에 실제 시각을 쓴 기존 시험 한 건이 실패해 시험 시계로 맞췄다. [계약 시험](../../../contracts/README.md#v23-app)은 HTTP 301회로 77개 호출을 확인했다.
-- 이력 상세 조회, 센터 생성·수정·정지·복구, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
+- 센터 생성·수정·정지·복구는 [V24](#v24-app)·[V25](#v25-app)에서 이어 구현했다. 이력 상세 조회, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
 
 <a id="v24-app"></a>
 
@@ -125,7 +125,20 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 - `PlatformCenterIntegrationTest` 25건은 상세·생성·수정, 입력 경계, 권한 거절, 경합, 재부여, 발급 전후의 검색과 신청, 생성부터 예약까지의 흐름과 DB 권한을 확인한다. `FirstFlowUpgradeTest`는 V23 자료의 모든 행이 V24 전후에 같은지 대조한다.
 - `backend/gradlew.bat test --rerun --console=plain` 전체 382건(기존 357건)에서 실패·오류·건너뜀은 각각 0건이었다. 시험 자료를 고치기 전 첫 전체 실행에서는 발급하지 않은 센터에 신청하던 시험 등 기존 6건이 실패했다. [계약 시험](../../../contracts/README.md#v24-app)은 HTTP 323회로 80개 호출을 확인했다.
 - [배포 전 확인](../../../backend/README.md#v24-deploy)에서 최고 관리자가 없는 기존 센터를 찾는다. 이관은 자료를 고치지 않는다.
-- 센터 정지·복구와 상태 필드, 이력 상세 조회, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
+- 정지·복구와 상태 필드는 [V25](#v25-app)에서 이어 구현했다. 이력 상세 조회, 출석 53, OTP는 후속이다. 위 시험 수치는 독립 검증과 main 병합 전의 작성 결과다.
+
+<a id="v25-app"></a>
+
+### 순서 6 센터 정지·복구와 회원·직원·승격 연계 (2026-12-22 작성 단계)
+
+기준 `eeefe71004744615298432d42486be6c0f6ff5f5`에서 [V25](../../../backend/src/main/resources/db/migration/V25__center_suspension.sql)를 추가했다. 앱 관리자는 사유를 넣어 [센터를 정지·복구](../../backend/07-api-specification.md#center-status)하고 X8로 확인한다. 전체 호출은 80개에서 82개, 관리자 호출은 43개에서 45개가 됐다. [처리 순서](../../backend/05-database-functions.md#center-status)와 [역할·정책](../../backend/06-security.md#v25-app)을 함께 바꿨다.
+
+- 정지 중 직원의 변경 18개와 회원의 새 활동은 STATE_CHANGED다. 본인 기록 조회, 예약·대기 취소, 연결 끊기, 신청 취소, 거절 카드 지우기, 탈퇴는 된다. 회원에게는 기능별 가능 여부만 준다.
+- 자리가 나는 여덟 경로 모두 정지 중에는 승격하지 않는다. 복구하면 취소 마감 전 수업만 시작 순서와 기존 대기 순서로 다시 검사해 한 거래로 채운다.
+- 수강권 기간은 정지 중에도 흐른다. 센터 기본 정보의 글자 수 상한과 함께 2026-12-22 사용자 결정으로 확정했다.
+- `CenterSuspensionIntegrationTest`는 호출별 허용·차단 표, 재전송·X8, 여덟 경로, 복구의 마감 경계·자격·순서·롤백, 정기 작업, DB 권한을 본다. `CenterSuspensionConcurrencyIntegrationTest`는 다른 업무와의 경합을 양쪽 순서로 재현하고 대기가 많은 복구의 시간을 잰다. 개발 PC에서 수업 300개·대기 3,000건(승격 1,500건)의 복구에 1.8초가 걸렸다. 그동안 같은 센터의 다른 변경은 기다리며 2초를 넘기면 503이 될 수 있다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 434건(기존 382건)에서 실패·오류·건너뜀은 각각 0건이었다. 첫 전체 실행에서는 이력의 사유 열을 쓰는 역할을 하나로 못 박은 기존 단언 1건이 실패해 `gym_auth`의 INSERT를 더했다. [계약 시험](../../../contracts/README.md#v25-app)은 HTTP 341회로 82개 호출을 확인했다.
+- 이력 상세 조회, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
 
 ## 로컬 골격 전에
 

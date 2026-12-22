@@ -547,6 +547,22 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V21·22 `center_actions` | 동작 두 개와 앱 관리자·대상 일치 CHECK, `gym_auth`의 INSERT 열과 정책을 추가했다 |
 | V23 `app_center_actor`·`staff_result_scope` | 자격 조건을 `app_actor`로 떼어 함께 쓰고 결과 범위에 두 동작을 더했다. 기존 동작의 결과는 같다 |
 
+## V25 센터 정지·복구 (2026-12-22)
+
+[V25](../src/main/resources/db/migration/V25__center_suspension.sql)는 센터 상태와 전용 버전을 더하고 정지 중 제한과 복구 재검사를 적용한다. V1~24는 유지한다. 기존 센터는 모두 운영 중·버전 1이 되고 다른 행은 바꾸지 않는다. 역할별 권한은 [06 V25](../../docs/backend/06-security.md#v25-app)에 있다.
+
+| 기존 구현 | V25 변경 |
+|---|---|
+| V5 `promote_waitlist` | 첫머리에서 정지면 0건을 돌려준다. 나머지는 같다 |
+| V4 `lock_pending_join`, V5 `prepare_admin`, V22 `admin_disconnect` | 처리자가 A이고 정지면 GA005 |
+| V5 `book_class`, V10 `member_pass`, V24 `request_join` | 정지면 GA005 |
+| V5 `list_classes`, V10 `get_class_options` | 정지 중 일반 수업 탐색을 닫고 14에 가능 여부 세 값을 더했다 |
+| V4 `list_my_centers`, V8 `preview_disconnect`, V24 `search_centers` | 기능별 가능 여부를 더했다 |
+| V19 `admin_centers`, V23 `staff_read`, V24 `platform_center` | 상태와 버전을 더했다. `admin_centers`는 새로 만들고 실행권을 다시 줬다 |
+| V23 `staff_command` | 직원의 새 변경만 정지 중 GA005 |
+| V24 `center_request`·`center_command`·`staff_result_scope`, V22·24 `center_actions` 제약 | 정지·복구 두 동작과 사유·전후 값을 더했다 |
+| V6 26의 system 행 정책 | `resume_center` 문맥을 더했다 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
