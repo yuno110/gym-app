@@ -67,14 +67,16 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PUT, "/api/v1/me/centers/order").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/auth/login", "/api/v1/admin/auth/refresh").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/auth/me", "/api/v1/admin/me/centers").hasRole("ADMIN_WEB")
-				.requestMatchers(HttpMethod.GET, "/api/v1/admin/platform/centers", "/api/v1/admin/platform/accounts",
+				.requestMatchers(HttpMethod.GET, "/api/v1/admin/platform/centers", "/api/v1/admin/platform/centers/*",
+						"/api/v1/admin/platform/accounts",
 						"/api/v1/admin/platform/accounts/*", "/api/v1/admin/centers/*/coaches",
 						"/api/v1/admin/centers/*/coaches/*", "/api/v1/admin/centers/*/staff-history").hasRole("ADMIN_WEB")
-				.requestMatchers(HttpMethod.POST, "/api/v1/admin/platform/centers/*/head",
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/platform/centers", "/api/v1/admin/platform/centers/*/head",
 						"/api/v1/admin/platform/accounts/*/reset", "/api/v1/admin/centers/*/coaches",
 						"/api/v1/admin/centers/*/coaches/*/reset", "/api/v1/admin/centers/*/coaches/*/deactivate",
 						"/api/v1/admin/centers/*/coaches/*/reactivate").hasRole("ADMIN_WEB")
-				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/coaches/*/permissions").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/platform/centers/*",
+						"/api/v1/admin/centers/*/coaches/*/permissions").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/auth/password-check", "/api/v1/admin/auth/logout")
 					.hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/auth/password", "/api/v1/admin/auth/initial-password")

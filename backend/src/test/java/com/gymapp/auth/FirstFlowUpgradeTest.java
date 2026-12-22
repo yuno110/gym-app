@@ -72,10 +72,16 @@ class FirstFlowUpgradeTest {
 			seedReasonlessHeadReset(s);
 			before = v21Rows(s);
 			String actions = centerActions(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("23")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(v21Rows(s)).isEqualTo(before);
 			assertThat(centerActions(s)).isEqualTo(actions);
 			checkReasonlessHeadReset(s);
+			seedUnissuedCenter(s);
+			before = allRows(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allRows(s)).isEqualTo(before);
+			checkIssuedSearch(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -227,6 +233,43 @@ class FirstFlowUpgradeTest {
 				  where operation='reset_head'"""))
 			.isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("23514"));
 		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** 최고 관리자 소속 행이 없는 기존 센터. V24부터 검색에서 빠지지만 자료는 그대로여야 한다. */
+	private static void seedUnissuedCenter(Statement s) throws Exception {
+		s.execute("""
+			with gym as (insert into app.centers(id,name,address,phone,opening_hours,description)
+			  values(gen_random_uuid(),'기존 미발급 센터','','','','') returning id),
+			g as (insert into app.center_settings(center_id,open_before_min,book_before_min,cancel_before_min,remind_before_min,wait_capacity)
+			  select id,1440,30,60,10,2 from gym)
+			insert into app.center_members(center_id,member_id,status,approved_at,sort_order)
+			  select gym.id,m.id,'active',now(),2 from gym,app.members m""");
+	}
+
+	/** app·private 스키마의 모든 표에서 모든 행의 해시와 수. 이관이 자료를 고치지 않았는지 본다. */
+	private static String allRows(Statement s) throws Exception {
+		StringBuilder union = new StringBuilder();
+		try (ResultSet rs = s.executeQuery("""
+				select format('select %L||to_jsonb(x)::text v from %s x',c.oid::regclass||':',c.oid::regclass) from pg_class c
+				where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace) order by c.oid""")) {
+			while (rs.next()) {
+				union.append(union.isEmpty() ? "" : " union all ").append(rs.getString(1));
+			}
+		}
+		return one(s, "select md5(string_agg(v,'|' order by v))||':'||count(*) from (" + union + ") z");
+	}
+
+	/** 발급된 기존 센터만 검색되고, 미발급 기존 센터의 회원은 내 센터에 그대로 남는다. */
+	private static void checkIssuedSearch(Statement s) throws Exception {
+		assertThat(one(s, "select string_agg(name||':'||private.head_issued(id),',' order by name collate \"C\") from app.centers"))
+			.isEqualTo("기존 미발급 센터:false,기존 센터:true");
+		String member = one(s, "select auth_user_id from app.members");
+		String session = one(s, "select id from private.auth_sessions where account_id='" + member + "'");
+		s.execute(AS_APP_ADMIN.formatted(member, session));
+		assertThat(one(s, "select string_agg(e->>'name',',') from jsonb_array_elements(private.search_centers(now(),null)) e"))
+			.isEqualTo("기존 센터");
+		assertThat(one(s, "select private.list_my_centers(now())::text")).contains("기존 미발급 센터");
+		s.execute("rollback");
 	}
 
 	private static String centerActions(Statement s) throws Exception {

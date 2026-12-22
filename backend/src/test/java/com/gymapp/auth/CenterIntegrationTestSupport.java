@@ -152,6 +152,22 @@ abstract class CenterIntegrationTestSupport extends AuthIntegrationTestSupport {
 		return UUID.fromString(r.data().path("joinRequestId").asString());
 	}
 
+	/**
+	 * V24부터 최고 관리자 미발급 센터는 새 신청을 받지 않는다. 그 전에 받은 신청이 남은 미발급 센터를 만들 때만 쓴다(신청하는 동안만
+	 * 최고 관리자 소속 행을 둔다).
+	 */
+	UUID joinBeforeIssueRule(String token, UUID centerId) throws Exception {
+		UUID account = UUID.randomUUID();
+		try (Connection c = deployConnection()) {
+			exec(c, "insert into private.accounts (id, kind, login_id) values (?, 'admin', ?)", account,
+					"legacy-" + account.toString().substring(0, 20));
+			exec(c, "insert into private.admin_memberships(account_id,center_id,role) values(?,?,'head')", account, centerId);
+			UUID joinId = join(token, centerId);
+			exec(c, "delete from private.admin_memberships where account_id=?", account);
+			return joinId;
+		}
+	}
+
 	Reply cancelJoin(String token, UUID centerId, UUID joinId, UUID requestId) throws Exception {
 		return post("/api/v1/centers/" + centerId + "/join-requests/" + joinId + "/cancel", token,
 				Map.of("requestId", requestId.toString()));

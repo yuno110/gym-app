@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import com.gymapp.auth.AuthPrincipal;
 import com.gymapp.auth.StaffAccountService;
 import com.gymapp.auth.TokenService;
+import com.gymapp.center.PlatformCenterService;
 import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ErrorCode;
 import com.gymapp.common.db.JsonKeys;
@@ -34,9 +35,12 @@ public class CommandResultService {
 
 	private final StaffAccountService staff;
 
+	private final PlatformCenterService centers;
+
 	public CommandResultService(CommandResultRepository repository, ObjectMapper objectMapper, Clock clock,
-			StaffAccountService staff) {
+			StaffAccountService staff, PlatformCenterService centers) {
 		this.staff = staff;
+		this.centers = centers;
 		this.repository = repository;
 		this.objectMapper = objectMapper;
 		this.clock = clock;
@@ -45,6 +49,9 @@ public class CommandResultService {
 	public JsonNode query(AuthPrincipal principal, String operation, UUID requestId, UUID centerId, JsonNode input) {
 		if (StaffAccountService.handles(operation)) {
 			return this.staff.result(principal, operation, requestId, centerId, input);
+		}
+		if (PlatformCenterService.handles(operation)) {
+			return this.centers.result(principal, operation, requestId, centerId, input);
 		}
 		if ("update_profile".equals(operation)) {
 			ProfileInput.parse(input);

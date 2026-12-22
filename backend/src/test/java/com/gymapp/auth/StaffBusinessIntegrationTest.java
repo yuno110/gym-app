@@ -75,6 +75,7 @@ class StaffBusinessIntegrationTest extends HoldPassSupport {
 		denied(reject(a, c, j, r));
 		replace(gym, a, 1, "member_read", "application_manage");
 		UUID other = provisionCenter("다른 지점");
+		newAdmin(other);
 		denied(listJoins(a, other));
 		denied(candidates(a, c, join(newMemberToken(), other)));
 		var first = data(listJoins(a, c)).get(0);
