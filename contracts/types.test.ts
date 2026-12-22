@@ -31,6 +31,16 @@ const adminForbidden: Record<admin.GetCommandResultErrors[403]['error']['code'],
 const memberForbidden: Record<member.GetCommandResultErrors[403]['error']['code'], true> = {
   ACCESS_DENIED: true, SIGNUP_INCOMPLETE: true,
 };
+// A6의 점유와 이미 본인 번호는 오입력(400)과 다른 409 코드다.
+const phoneConflict: Record<member.ChangePhoneErrors[409]['error']['code'], true> = {
+  PHONE_TAKEN: true, PHONE_UNCHANGED: true,
+};
+declare const mine: member.GetProfileResponse;
+const birthDate: string = mine.data.birthDate;
+// @ts-expect-error X2는 내부 회원 ID를 주지 않는다.
+mine.data.memberId;
+// @ts-expect-error 알림 설정은 아직 X2에 없다.
+mine.data.pushEnabled;
 // @ts-expect-error X1에는 지원 플랫폼만 보낸다.
 member.appVersions({ path: { platform: 'web' } });
 // @ts-expect-error 13 day는 필수다.

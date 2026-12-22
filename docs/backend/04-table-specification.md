@@ -72,7 +72,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `name` | `text` | 회원 입력 실명 |
 | `birth_date` | `date` | 회원 입력 생년월일 |
 | `gender` | `text` | 회원 선택 male / female |
-| `push_enabled` | `boolean` | 전체 푸시, 기본 true |
+| `push_enabled` | `boolean` | 전체 푸시, 기본 true. 저장(31)과 조회(X2)는 후속 |
 
 - **DB** · F(auth_user_id) → 31 계정(id). U(auth_user_id), U(phone). 번호는 `^8210[0-9]{8}$`, 이름은 공백 제거 후 비어 있지 않아야 한다.
 - **조회** · 두 U로 signup_status의 계정 확인과 is_registered의 번호 존재 확인을 처리한다.

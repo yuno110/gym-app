@@ -377,7 +377,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 호출 | 주체·경로 | 허용 범위 |
 |---|---|---|
 | app_versions | 공개 테이블 SELECT | 28의 플랫폼별 네 열. 함수 EXECUTE 없음 |
-| get_profile | 회원 조회 | 프로필·번호·로그인 수단과 전체·종류별 설정 |
+| get_profile | 회원 조회 | 본인 프로필·번호·로그인 수단([V26](#v26-app)). 전체·종류별 설정은 31과 함께 더한다 |
 | list_join_requests, get_approved_link | 신청 관리 | pending의 J·requestedAt·동의 여부·현재 프로필과 번호·profileVersion, approved J는 이력 대조 후 M만 |
 | get_center_member | 회원 조회 | 현재 또는 종료 프로필·today·예약 제목과 일시·상태·출석. 수강권 조회에 passes와 P, 일정 조회에 L, 예약 관리에 B와 확정 대조·경고·사유 조건을 추가한다 |
 | get_class_roster | 명단 조회 | 해당 C·L·K·시각과 확정·유효 대기 B·M·이름·상태·순번·출석. 예약 관리가 허용된 확정 건에만 대조값을 추가한다. P·연락처·생년월일 제외 |
@@ -418,7 +418,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 ### 번호 변경
 
 - 전환 전에는 Supabase Auth의 확정 번호를 01에 옮기려고 auth.users 트리거(`sync_confirmed_phone`)와 실행 소유자 `gym_phone_sync`, 잠금 대기 2초 실패 처리를 두었다. 31이 우리 표가 되면서 이 트리거·역할·정책(`members_phone_sync_*`)은 폐기했다([전환 결정](spring-migration-decision.md) 6절).
-- 번호 변경은 change_phone 소유자(`gym_phone_change`, V3)가 A6 진입 함수(`gym_auth`의 `private.auth_change_phone`)의 인증번호 확인과 같은 거래에서 U 계정 잠금 → 31·32·01 재조회와 최근 비밀번호 확인(10분) → 새 번호 점유 검사 → 31.phone과 01.phone 갱신 순으로 처리한다. 소유자는 31·01의 phone과 식별 열만 SELECT·UPDATE하고, 01 정책은 계정 연결 행과 정규화 번호 형식(`^8210[0-9]{8}$`)을 WITH CHECK로 요구한다. 형식·고유 충돌은 전체 롤백이다.
+- 번호 변경은 change_phone 소유자(`gym_phone_change`, V3)가 A6 진입 함수(`gym_auth`의 `private.auth_change_phone`)의 인증번호 확인과 같은 거래에서 U 계정 잠금 → 31·32·01 재조회와 최근 비밀번호 확인(10분) → 새 번호 점유 검사 → 31.phone과 01.phone 갱신 순으로 처리한다. 점유는 인증번호가 맞은 요청에만 알리고, 틀린 인증번호의 응답은 점유 여부와 무관하게 같다([V26](#v26-app)). 소유자는 31·01의 phone과 식별 열만 SELECT·UPDATE하고, 01 정책은 계정 연결 행과 정규화 번호 형식(`^8210[0-9]{8}$`)을 WITH CHECK로 요구한다. 형식·고유 충돌은 전체 롤백이다.
 
 ### 운영과 서버 진입점
 
@@ -630,3 +630,19 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 | `gym_member_read`·`gym_booking_read` | 05의 `status` SELECT. 뒤 역할은 본인이 등록된 C만 보는 정책과 `head_issued` EXECUTE를 함께 더한다 |
 
 상태를 읽지 못하면 통과시키지 않고 오류로 끝낸다. 회원 응답·오류·알림에는 상태 값과 까닭이 없고 막힌 동작은 공통 `STATE_CHANGED`다. 새 역할과 PUBLIC EXECUTE는 없다. 이관 거래에서만 6개 역할의 SET과 필요한 CREATE를 허용하고 회수한다.
+
+<a id="v26-app"></a>
+
+### V26 내 정보 조회와 번호 변경 결과
+
+[V26](../../backend/src/main/resources/db/migration/V26__my_profile_phone_change_result.sql)은 X2를 열고 A6의 거절을 나눈다. HTTP 호출은 82개에서 83개가 된다. 새 역할·표·정책은 없다.
+
+| 역할 | V26 권한·함수 |
+|---|---|
+| `gym_app` | `private.get_profile` EXECUTE만 더한다. 01은 여전히 직접 읽지 못한다 |
+| `gym_member_read` | 01의 `name`·`birth_date`·`gender`·`phone` SELECT를 더하고 DEFINER `get_profile`을 갖는다. 행은 V4의 본인 행 정책 그대로다. 함수는 `check_actor`로 회원 앱 세션과 가입 완료를 확인한다 |
+| `gym_phone_change`·`gym_auth` | `change_phone`·`auth_change_phone` 본문만 바꾼다. 소유자·EXECUTE·열 권한은 V3 그대로다 |
+
+- **점유 노출** · 01은 완료 회원만, A1은 로그인하고 비밀번호를 확인한 회원에게 점유(미완료 포함)를 이미 알린다. A6의 PHONE_TAKEN은 그 번호의 문자를 읽은 사람에게만 나오고 완료 여부를 구별하지 않는다. 이미 쓴 인증번호는 맞더라도 점유를 답하지 않는다. 시도 횟수를 셀 수 없는 자리라 코드를 맞혀 볼 수 있기 때문이다.
+- **본인 번호** · PHONE_UNCHANGED는 인증번호와 무관하다. 같은 세션이 X2로 읽을 수 있는 값이다.
+- **로그** · 결과 이름만 남기고 번호·인증번호·프로필은 남기지 않는다.

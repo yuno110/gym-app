@@ -140,6 +140,17 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 - `backend/gradlew.bat test --rerun --console=plain` 전체 434건(기존 382건)에서 실패·오류·건너뜀은 각각 0건이었다. 첫 전체 실행에서는 이력의 사유 열을 쓰는 역할을 하나로 못 박은 기존 단언 1건이 실패해 `gym_auth`의 INSERT를 더했다. [계약 시험](../../../contracts/README.md#v25-app)은 HTTP 341회로 82개 호출을 확인했다.
 - 이력 상세 조회, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
 
+<a id="v26-app"></a>
+
+### 회원 내 정보 조회와 번호 변경 결과 (2026-12-22 구현)
+
+기준 `28e2e98a6370277bcb75912cde9728b8d98e46e5`에서 [V26](../../../backend/src/main/resources/db/migration/V26__my_profile_phone_change_result.sql)을 추가했다. 회원 앱의 로그인 정보와 마이페이지가 쓰는 X2를 열고, A6에서 번호 점유(PHONE_TAKEN)와 이미 본인 번호(PHONE_UNCHANGED)를 오입력과 구별했다. 전체 호출은 82개에서 83개, 회원 호출은 38개에서 39개가 됐다.
+
+- A6의 응답이 유실되면 앱은 X2의 번호로 확인한다. [결과별 처리와 순서](../../backend/07-api-specification.md#phone-change-result)를 07에 정했다.
+- 점유는 인증번호가 맞은 요청에만 알린다. 인증번호 소진과 시도 횟수를 되돌리는 기존 동작은 유지한다. [권한과 노출 범위](../../backend/06-security.md#v26-app)는 06에 있다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 448건(기존 434건)에서 실패·오류·건너뜀은 각각 0건이었다. 앞선 전체 실행 두 번은 시험끼리 시계와 발송 기록이 섞여 2건, 1건이 실패했다. 제품 코드는 그대로 두고 새 세션 만료 시험과 관리자 인증 시험의 뒷정리를 고쳤다. [계약 시험](../../../contracts/README.md#v26-app)은 HTTP 347회로 83개 호출을 확인했다.
+- X2의 알림 설정(`pushEnabled`·`items`)은 저장 호출 31과 함께 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
+
 ## 로컬 골격 전에
 
 1. [로컬 준비](../../backend/local-setup.md)의 사전점검으로 JDK 21·Docker·WSL2·Compose를 확인한다. 워크트리 간 포트 충돌을 피하고 로컬 대상과 이후 클라우드 대상을 구분한다. 예시 설정에는 변수명만 둔다.

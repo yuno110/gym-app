@@ -191,6 +191,24 @@ export type PhoneChangeRequest = {
     phone: string;
 };
 
+export type FailurePhoneTaken = {
+    data: null;
+    error: {
+        code: 'PHONE_TAKEN';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type FailurePhoneUnchanged = {
+    data: null;
+    error: {
+        code: 'PHONE_UNCHANGED';
+        retryable: false;
+    };
+    ok: false;
+};
+
 export type PhoneStatusRequest = {
     phone: string;
 };
@@ -775,6 +793,20 @@ export type WithdrawalRequest = {
     requestId: string;
 };
 
+export type MyProfileSuccess = {
+    data: MyProfile;
+    error: null;
+    ok: true;
+};
+
+export type MyProfile = {
+    birthDate: string;
+    gender: 'male' | 'female';
+    loginMethod: 'phone';
+    name: string;
+    phone: string;
+};
+
 export type MyCentersSuccess = {
     data: MyCenters;
     error: null;
@@ -1227,6 +1259,10 @@ export type ChangePhoneErrors = {
      * ACCESS_DENIED, REAUTH_REQUIRED
      */
     403: FailureAccessDenied | FailureReauthRequired;
+    /**
+     * PHONE_TAKEN, PHONE_UNCHANGED
+     */
+    409: FailurePhoneTaken | FailurePhoneUnchanged;
     /**
      * INTERNAL_ERROR
      */
@@ -2104,6 +2140,43 @@ export type RequestWithdrawalResponses = {
 };
 
 export type RequestWithdrawalResponse = RequestWithdrawalResponses[keyof RequestWithdrawalResponses];
+
+export type GetProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me';
+};
+
+export type GetProfileErrors = {
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     */
+    403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetProfileError = GetProfileErrors[keyof GetProfileErrors];
+
+export type GetProfileResponses = {
+    /**
+     * 성공
+     */
+    200: MyProfileSuccess;
+};
+
+export type GetProfileResponse = GetProfileResponses[keyof GetProfileResponses];
 
 export type ListMyCentersData = {
     body?: never;

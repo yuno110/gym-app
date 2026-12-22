@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,18 @@ class AdminAuthIntegrationTest extends CenterIntegrationTestSupport {
 	void bootstrap() throws Exception {
 		try (Connection db = deployConnection()) {
 			app = AdminBootstrap.execute(db, " Gym.Operator ", PASS, false);
+		}
+	}
+
+	/**
+	 * 이 클래스의 시계는 다른 시험보다 며칠 앞설 수 있다. 같은 IP 의 앞선 발송 기록이 남으면 A1 이 판정 시각을 최대 5분 끌어올려
+	 * 뒤 시험의 재요청 간격(429)에 걸리므로 지운다.
+	 */
+	@AfterAll
+	static void removeFutureOtp() throws Exception {
+		try (Connection db = deployConnection(); var s = db.createStatement()) {
+			int removed = s.executeUpdate("delete from private.otp_challenges where sent_at > now() + interval '1 day'");
+			assertThat(removed).isPositive();
 		}
 	}
 

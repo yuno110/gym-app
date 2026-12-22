@@ -53,6 +53,7 @@ const staffEvent = { occurredAt: instant, accountId: uuid,
     'deactivate_coach', 'reactivate_coach') };
 
 export const models = {
+  MyProfile: object({ ...profile, loginMethod: strings('phone') }),
   StaffCenters: array(object({ centerId: uuid, name: text, address: text, headIssued: bool, ...centerState })),
   PlatformCenter: object({ ...center, headIssued: bool, ...centerState }),
   CenterRef: object({ centerId: uuid }),
