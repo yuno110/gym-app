@@ -23,7 +23,7 @@ const center = { centerId: uuid, name: text, address: text, phone: text, opening
 export const centerState = { centerStatus: strings('active', 'suspended'), statusVersion: { type: 'integer', format: 'int32', minimum: 1 } };
 const profile = { name: text, birthDate: date, gender, phone: { type: 'string', pattern: '^8210[0-9]{8}$' } };
 const status = strings('confirmed', 'waiting');
-export const reason = { type: 'string', pattern: '\\S', description: '앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.' };
+export const reason = { type: 'string', pattern: '\\S', description: '앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.' };
 export const cancelReview = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 const attendance = nullable(strings('present', 'absent'));
 const slot = { bookingId: uuid, classId: uuid, title: text, ...times, status };
@@ -52,6 +52,22 @@ const staffEvent = { occurredAt: instant, accountId: uuid,
   operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
     'deactivate_coach', 'reactivate_coach') };
 
+// Y9. V27 private.activity_operations와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
+export const activityOperation = strings('create_center', 'edit_center', 'suspend_center', 'resume_center',
+  'issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach', 'deactivate_coach', 'reactivate_coach',
+  'approve_join', 'reject_join', 'admin_disconnect', 'create_class_type', 'create_class',
+  'issue_pass', 'revoke_pass', 'change_pass_end', 'adjust_uses', 'admin_cancel_hold',
+  'admin_book', 'admin_cancel_booking', 'admin_cancel_wait');
+const activity = { eventId: uuid, occurredAt: instant, operation: ref('ActivityOperation'),
+  targetType: strings('center', 'account', 'application', 'member', 'classType', 'class', 'pass', 'hold', 'booking'),
+  targetId: uuid, targetLabel: text,
+  memberName: { type: 'string', description: '수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.' } };
+const activityKeys = ['eventId', 'occurredAt', 'operation', 'targetType', 'actorRole'];
+// 앱 관리자의 중요 변경. 동작마다 전후 값의 키가 정해져 있다.
+const changed = (values, ...operations) => object({ ...activity, operation: strings(...operations), actorRole: strings('app_admin'),
+  reason: { ...reason, description: '저장된 처리 사유 원문' }, before: object(values), after: object(values) },
+[...activityKeys, 'reason', 'before', 'after']);
+
 export const models = {
   MyProfile: object({ ...profile, loginMethod: strings('phone') }),
   StaffCenters: array(object({ centerId: uuid, name: text, address: text, headIssued: bool, ...centerState })),
@@ -78,6 +94,25 @@ export const models = {
     object({ ...staffEvent, actorRole: strings('app_admin') }, ['occurredAt', 'operation', 'actorRole']),
   ] },
   StaffHistory: array(ref('StaffEvent')),
+  ActivityOperation: activityOperation,
+  // 앱 관리자가 처리한 행에는 역할만 있다. targetId와 targetLabel은 볼 수 있고 지금 읽을 수 있을 때만 준다.
+  Activity: { oneOf: [
+    object({ ...activity, actorRole: strings('head', 'coach'), actorLoginId: text }, [...activityKeys, 'actorLoginId']),
+    object({ ...activity, actorRole: strings('app_admin') }, activityKeys),
+  ] },
+  Activities: array(ref('Activity')),
+  ActivityDetail: { oneOf: [
+    ref('Activity'),
+    changed(centerState, 'suspend_center', 'resume_center'),
+    changed({ version: integer, passwordChangeRequired: bool }, 'reset_head', 'reset_coach'),
+    changed({ version: integer, permissions: ref('StaffPermissions') }, 'replace_coach_permissions', 'reactivate_coach'),
+    changed({ version: integer, active: bool }, 'deactivate_coach'),
+    changed({ status: strings('active', 'disconnected') }, 'admin_disconnect'),
+    changed({ revokedAt: nullable(instant), remainingUses: nullable(integer) }, 'revoke_pass'),
+    changed({ endsOn: date }, 'change_pass_end'),
+    changed({ totalUses: integer, remainingUses: integer }, 'adjust_uses'),
+    changed({ status: strings('confirmed', 'cancelled'), remainingUses: nullable(integer) }, 'admin_cancel_booking'),
+  ] },
   Empty: object({}),
   Registration: object({ registered: bool }),
   // 06·37은 지워진 신청의 같은 요청 키를 대조할 때 빈 객체도 돌려준다.

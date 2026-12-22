@@ -88,6 +88,23 @@ declare const event: admin.StaffEvent;
 // @ts-expect-error 앱 관리자가 처리한 행에는 아이디가 없다.
 const processor: string = event.actorLoginId;
 const staffProcessor: string | null = event.actorRole === 'app_admin' ? null : event.actorLoginId;
+declare const activity: admin.Activity;
+// @ts-expect-error 앱 관리자가 처리한 활동에는 아이디가 없다.
+activity.actorLoginId;
+// @ts-expect-error 볼 수 없는 대상은 키가 없을 수 있다.
+const activityTarget: string = activity.targetId;
+const activityMember: string | undefined = activity.memberName;
+declare const activityDetail: admin.ActivityDetail;
+const activityChange = 'reason' in activityDetail && activityDetail.operation === 'change_pass_end'
+  ? [activityDetail.reason, activityDetail.before.endsOn, activityDetail.after.endsOn] : [];
+// @ts-expect-error 사유가 없는 행도 있다.
+activityDetail.reason;
+// @ts-expect-error 기간은 필수다.
+admin.listActivities({ path: { centerId: id }, query: { fromDate: id } });
+// @ts-expect-error 열리지 않은 동작으로는 거를 수 없다.
+admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'set_attendance' } });
+// @ts-expect-error 활동 이력은 회원 앱에 노출하지 않는다.
+member.listActivities;
 // @ts-expect-error 38·46·47의 reason은 null일 수 없다.
 const nullReason: admin.DisconnectBody = { requestId: id, reason: null };
 // @ts-expect-error 사유를 받지 않는 업무에는 reason 키가 없다.
