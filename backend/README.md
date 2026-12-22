@@ -111,7 +111,9 @@ V17의 발급·초기화 내부 함수는 V19의 변경 함수에서만 호출�
 | `gym_auth` 결과와 기록 | 25의 주체 종류·ID·동작·R·입력 해시·결과 코드·참조 SELECT·INSERT는 해당 주체의 계정 관리 동작만 허용한다. 39 SELECT는 유효 A와 활성 소속 및 최고 관리자 또는 이력 권한이 필요하다. INSERT는 발생 시각·센터·처리 계정·당시 자격 또는 A·동작·대상·버전만 허용하고 주체와 대상 소속·버전을 확인한다. 25·39 UPDATE·DELETE 권한은 없다 |
 | `gym_auth` 내부 호출 | `staff_permissions`·`valid_staff_permissions`·`request_lock_key`·`lock_request_key`·`command_input_hash`·`resolve_result` EXECUTE를 추가한다. `staff_actor`·`staff_result_scope`·`staff_request`는 내부 invoker다. O2·O3 운영 역할과 기존 업무 조회 역할은 그대로 둔다 |
 
-[센터 직원 13개 경로](../docs/backend/07-api-specification.md#staff-accounts)는 O2로 미리 개설한 센터를 사용한다. 앱 관리자가 최고 관리자를, 해당 최고 관리자가 코치를 발급·초기화한다. 시스템 임시값은 최초 성공 응답에만 포함하므로 담당자가 직접 전달한다. 단건 X8으로 처리 여부를 확인해도 값이 다시 나오지 않는다. 센터 지원 접속과 웹 센터 개설은 후속이다. 비활성화는 O3 회수가 아니다. O3는 활성 소속에만 A를 재부여한다. 비활성 코치의 A를 운영 경로에서 따로 회수하면 현재 O3와 ST5만으로는 복구할 수 없다.
+[센터 직원 13개 경로](../docs/backend/07-api-specification.md#staff-accounts)는 O2로 미리 개설한 센터를 사용한다. 앱 관리자가 최고 관리자를, 해당 최고 관리자가 코치를 발급·초기화한다. 시스템 임시값은 최초 성공 응답에만 포함하므로 담당자가 직접 전달한다. 단건 X8으로 처리 여부를 확인해도 값이 다시 나오지 않는다. 센터 지원 접속과 웹 센터 개설은 후속이다.
+
+ST5로 코치를 비활성화해도 자격 A가 유지되어 재활성화할 수 있다. 재활성화할 예정이면 비활성 상태에서 O3로 A를 따로 회수하지 않는다. 현재 O3 재부여에는 활성 소속이, ST5 재활성화에는 유효한 A가 필요하므로 회수하면 어느 쪽으로도 복구할 수 없다.
 
 <a id="admin-auth"></a>
 
