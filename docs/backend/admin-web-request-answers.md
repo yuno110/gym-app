@@ -915,6 +915,7 @@ Y8은 서버 한국 날짜의 수업(폐강 제외 전체·그중 미노출·폐
 - [현행 V20](../../backend/src/main/resources/db/migration/V20__staff_business_permissions.sql)의 `business_access`는 앱 관리자를 제외한다. [V19](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)의 ST도 앱 관리자에게 열려 있지 않다. 전환 뒤 서버는 요청마다 일반 세션·실제 계정·현재 37 자격·대상 C·자원 관계·업무·입출력 키를 대조한다. [권한 관계](03-database-design.md#app-admin)대로 직원 소속이나 지원 A를 만들지 않는다. [Q-59](#answer-q59)의 자기 연결·해제·읽기 제한, AM8·9와 AW-77은 폐기했다.
 - 선택한 C에서 최고 관리자와 같은 회원·신청·수강권·홀딩·예약·대기·출석·수업·공지·설정·코치 업무를 연다. [ST1~5](07-api-specification.md#staff-accounts)의 역할·상태·버전, 선행 권한과 기존 업무별 검사를 유지한다. Y7은 별도 조회를 제안한다(N-3). 39는 Y7의 다섯 값을 검사하며 이후 개설분에 적용한다. [U51](#answer-q62) 정지 중에도 앱 관리자의 범위는 같다.
 - [AW-12](../admin-web/screen-specs-members.md#aw-12)는 전체 휴대폰·생년월일까지, [AW-13](../admin-web/screen-specs-members.md#aw-13)은 성별과 허용된 수강권·예약까지 제공한다. X6 명단의 개인정보는 이름만, 이력은 업무 식별에 필요한 최소 항목만 준다. U10·11·42~44를 지키고 코치의 미허용 키는 서버에서 뺀다. [세부 계약과 후속 조회](07-api-specification.md#draft-q61)를 적용한다.
+- [AW-20 수업 일정](../admin-web/screen-specs-classes.md#aw-20)의 Y2는 기간·수업 ID 집합 조회 모두 성공 `data`로 `{today:d,asOf:z,classes:{Lesson,isVisible:b,confirmedCount:i,waitingCount:i}[]}`를 제안한다. 세 키는 필수·null 금지다. 서버 조회 시각 `asOf`(RFC 3339, UTC Z)와 그 시각의 한국 날짜 `today`(Asia/Seoul, YYYY-MM-DD)는 응답 전체에 한 번씩 준다. 첫 조회에서 PC 날짜와 `today`가 다르면 `classes=[]`여도 같은 C에서 `today` 하루를 한국 자정 기준으로 다시 읽은 뒤 표시한다. 직접 선택한 기간은 유지한다. [빈 결과와 보정 조회 예시](07-api-specification.md#admin-draft-tests)를 참고한다.
 
 <a id="answer-q62"></a>
 
@@ -952,6 +953,8 @@ Y8은 서버 한국 날짜의 수업(폐강 제외 전체·그중 미노출·폐
 
 **답** · [현행 AM1](../../backend/src/main/java/com/gymapp/auth/AdminAuthController.java)은 아이디·비밀번호 로그인이고 [운영 CLI](../../backend/README.md#admin-auth)는 비밀번호 복구까지만 한다. [U53의 계약 초안](07-api-specification.md#draft-q65)은 앱 관리자만 AW-01에서 비밀번호에 이어 인증 앱 OTP를 확인한다. 최초·서버 초기화 직후에는 QR을 먼저 스캔한다. 확인 전 업무·결과 조회·갱신을 열지 않는다. 번호 입력은 로그인에만 둔다. 문자 OTP·복구 코드·중요 작업 재인증은 제외한다. 직원 로그인과 D-4 본인 비밀번호 변경 전 현재 비밀번호 확인은 그대로다.
 
-[AW-04](../admin-web/screen-specs-account-settings.md#aw-04)에서는 로그인한 본인이 현재 비밀번호를 확인하고 새 QR을 스캔하는 안이다. 교체 완료 전 실패·취소는 기존 등록을 유지하고 결과 유실 시 상태를 먼저 조회한다. 로그인 전 비밀번호만으로 다시 등록할 수 없다. 로그인할 수 없으면 U19·D-2 서버 직접 복구로 등록을 초기화하고 이전 OTP·세션·갱신 수단을 무효화한 뒤 다음 로그인에서 QR 등록과 번호 확인을 마친다.
+[AW-01](../admin-web/screen-specs-account-settings.md#aw-01)에서 OTP 로그인 완료 응답을 잃으면 그 탭은 원 시도의 성공·실패를 단정하지 않고 늦은 응답을 버린다. AM1-refresh의 `Access`와 AM2에는 원 `challengeId`가 없어 같은 계정의 다른 탭에서 성공한 세션과 구별할 수 없다. 결과 확인용 갱신·본인 조회와 원 요청 재전송은 하지 않는다. 사용자가 아이디·비밀번호부터 새로 로그인한다. 최초 등록·서버 초기화 후 재등록이 미완료이면 새 QR과 OTP(`enroll`), 이미 등록됐으면 등록된 기기의 새 번호만(`verify`) 확인한다. 이 탭에서 새 시도의 OTP 확인 성공 응답을 받은 뒤에만 AM2 → AM3로 간다. 일반 세션의 갱신은 접근 토큰 만료 시에만 한 번 직렬로 처리한다.
+
+[AW-04](../admin-web/screen-specs-account-settings.md#aw-04)에서는 로그인한 본인이 현재 비밀번호를 확인하고 새 QR을 스캔하는 안이다. 교체 완료 전 실패·취소는 기존 등록을 유지한다. 교체 완료 응답을 잃으면 재전송 없이 본인 일반 세션으로 상태를 조회해 원 `replacementId` 일치·`state=completed`·`version=expectedVersion+1`을 모두 확인해야 성공으로 표시한다. 두 화면 모두 중복 제출과 자동 재시도를 막는다. 로그인 전 비밀번호만으로 다시 등록할 수 없다. 로그인할 수 없으면 U19·D-2 서버 직접 복구로 등록을 초기화하고 이전 OTP·세션·갱신 수단을 무효화한 뒤 다음 로그인에서 QR 등록과 번호 확인을 마친다.
 
 [로그인 성공·실패와 앱 관리자 활동 기록](06-security.md#app-admin)은 1년 보관하고 앱 관리자 화면에서 조회한다. 본인 기록을 기간별로 조회하는 안이며 인증정보와 센터 사유는 복사하지 않는다. **법정 보관 기간은 출시 전 확인**한다. 센터 성공 이력 보존·파기와 구분한다. 초기 서비스 운영자 한 명, DB 인원 제한 없음, 추가 앱 관리자 생성 화면·세부 권한 구분 초기 제외를 유지한다.
