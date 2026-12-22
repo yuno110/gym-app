@@ -179,24 +179,59 @@ V25는 모든 기존 센터를 운영 중·상태 버전 1로 시작하고 다�
 
 ### 관리자 인증 실행
 
-[AM1·AM2·Y3 계약](../docs/backend/07-api-specification.md#admin-auth)은 8개 경로다. 브라우저와 API를 동일 사이트에 두고 `GYM_ADMIN_ORIGINS`에 허용할 정확한 HTTPS 출처를 쉼표로 구분한다. 운영 기본값은 빈 목록이다. local과 test는 `http://localhost:5173`을 사용한다. 허용 범위는 관리자 경로와 공용 X8이다. 관리자 인증 변경은 Origin과 `X-Admin-Request: 1`을 함께 검사한다. [SDK 예시](../contracts/README.md#admin-auth)처럼 credentials를 include로 설정한다. 접근 토큰은 메모리에만 두고 갱신 토큰은 브라우저의 `__Secure-gym-admin` 쿠키로만 주고받는다(HttpOnly, Secure, SameSite=Strict, Domain 미지정, Path=/api/v1/admin/auth).
+[AM1·AM2·Y3 계약](../docs/backend/07-api-specification.md#admin-auth)은 8개 경로이고 [앱 관리자 인증 앱](../docs/backend/07-api-specification.md#app-admin-otp)이 6개다. 브라우저와 API를 동일 사이트에 두고 `GYM_ADMIN_ORIGINS`에 허용할 정확한 HTTPS 출처를 쉼표로 구분한다. 운영 기본값은 빈 목록이다. local과 test는 `http://localhost:5173`을 사용한다. 허용 범위는 관리자 경로와 공용 X8이다. 관리자 인증 변경은 Origin과 `X-Admin-Request: 1`을 함께 검사한다. [SDK 예시](../contracts/README.md#admin-auth)처럼 credentials를 include로 설정한다. 접근 토큰은 메모리에만 두고 갱신 토큰은 브라우저의 `__Secure-gym-admin` 쿠키로만 주고받는다(HttpOnly, Secure, SameSite=Strict, Domain 미지정, Path=/api/v1/admin/auth).
 
-**서버 운영 명령**은 배포된 V25 DB와 `gym_op_bootstrap`으로 SET LOCAL ROLE 할 수 있는 전용 운영 접속 계정이 필요하다. 운영 접속 계정 발급은 배포 환경에서 분리한다. `GYM_OPERATOR_DB_URL`에는 자격 정보 없는 JDBC URL, `GYM_OPERATOR_DB_USER`에는 그 접속 계정 이름만 넣는다. 일반 서버와 별도 프로세스로 실행한다. backend에서 `gradlew.bat bootJar`로 빌드한 뒤 대화형 콘솔에서 필요한 한 명령을 선택한다.
+**서버 운영 명령**은 배포된 V35 DB와 `gym_op_bootstrap`으로 SET LOCAL ROLE 할 수 있는 전용 운영 접속 계정이 필요하다. 운영 접속 계정 발급은 배포 환경에서 분리한다. `GYM_OPERATOR_DB_URL`에는 자격 정보 없는 JDBC URL, `GYM_OPERATOR_DB_USER`에는 그 접속 계정 이름만 넣는다. 일반 서버와 별도 프로세스로 실행한다. backend에서 `gradlew.bat bootJar`로 빌드한 뒤 대화형 콘솔에서 필요한 한 명령을 선택한다.
 
 | 목적 | 명령 |
 |---|---|
 | 첫 앱 관리자 생성 | `java -jar build/libs/gym-backend-0.0.1-SNAPSHOT.jar admin-bootstrap create` |
 | 유효 앱 관리자가 한 명뿐일 때 본인 복구 | `java -jar build/libs/gym-backend-0.0.1-SNAPSHOT.jar admin-bootstrap recover` |
+| 위 복구와 함께 인증 앱 등록도 초기화(휴대폰 분실) | `java -jar build/libs/gym-backend-0.0.1-SNAPSHOT.jar admin-bootstrap recover --reset-otp` |
 
 아이디를 입력하고 DB 비밀번호, 새 관리자 비밀번호와 확인 값을 비공개 프롬프트에 입력한다. 서버·작업·Flyway를 띄우지 않고 Spring JDBC 전용 함수만 실행한다. 최초 생성은 37에 이력이 있으면 거절한다. 복구는 현재 유일한 앱 관리자 아이디가 일치해야 하며 해당 계정의 모든 세션을 폐기한다. 실 운영 계정 생성은 시험에 포함되지 않는다. `AdminAuthIntegrationTest`는 격리 PostgreSQL 17의 운영 실행 역할로 같은 실행 함수와 관리자 HTTP를 시험한다.
 
-위 명령은 V20의 비밀번호 복구 범위다. [앱 관리자 로그인에만 적용할 인증 앱 OTP와 기기 분실 시 서버 초기화](../docs/backend/06-security.md#app-admin)는 출시 전 구현 목표다. 현재 명령은 OTP를 초기화하지 않는다.
+`recover`는 비밀번호만 바꾸고 인증 앱 등록은 남긴다. 휴대폰을 잃어 번호를 볼 수 없으면 `recover --reset-otp`를 쓴다. 성공하면 콘솔에 `ENROLL_REQUIRED`가 나온다. 다음 로그인에서 새 비밀번호 → QR → 6자리 순으로 다시 등록한다. 이전 휴대폰의 번호와 열린 세션은 모두 무효다. 정한 세 형태가 아닌 인자는 거절한다. 중간에 실패하면 아무것도 바뀌지 않는다. 결과를 못 봤으면 다시 실행하기 전에 새 비밀번호로 로그인해 등록 화면이 나오는지 확인한다.
+
+<a id="admin-otp-keys"></a>
+
+### 앱 관리자 인증 앱의 열쇠
+
+인증 앱의 비밀값은 AES-256-GCM으로 암호화해 DB에 둔다. 열쇠는 DB와 저장소 밖에 있어야 한다.
+
+| 환경 변수 | 값 |
+|---|---|
+| `GYM_ADMIN_OTP_KEYS` | `번호:Base64 32바이트`. 여러 개면 쉼표로 잇고 **맨 앞이 지금 쓰는 열쇠**다. 번호는 1 이상의 정수다 |
+| `GYM_ADMIN_OTP_ISSUER` | 인증 앱에 보이는 서비스 이름. 기본값 `gym-app` |
+
+**만들기** · PowerShell에서 아래 한 줄이 새 열쇠를 출력한다. 출력값은 운영 비밀 저장소에만 넣고 문서·대화·저장소에 남기지 않는다.
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+**바꾸기**
+
+1. 새 열쇠를 만들어 맨 앞에 둔다. 예: `2:새열쇠,1:옛열쇠`. 서버가 여러 대면 먼저 모든 서버에 `1:옛열쇠,2:새열쇠`를 배포한 뒤 순서를 바꾼다.
+2. 서버를 다시 시작한다. 앱 관리자가 다음에 로그인할 때 그 등록이 새 열쇠로 다시 암호화된다.
+3. 배포 계정으로 아래 조회의 결과가 0이 되고 5분이 지나면 옛 열쇠를 뺀다.
+
+```sql
+select count(*) from private.admin_otp where key_no = 1;
+```
+
+옛 열쇠가 유출됐으면 암호화를 바꾸는 것만으로는 부족하다. 새 열쇠로 바꾼 뒤 앱 관리자가 인증 앱을 다시 등록한다(관리자 웹의 기기 교체 또는 `recover --reset-otp`). 열쇠를 잃으면 등록을 풀 수 없으므로 새 열쇠를 넣고 `recover --reset-otp`로 다시 등록한다.
+
+**설정이 없거나 틀리면** 서버는 기동하지만 앱 관리자 로그인이 503으로 닫힌다. 기동 로그의 `앱 관리자 로그인을 열 수 없음: GYM_ADMIN_OTP_KEYS …`에 원인이 나온다. 등록에 쓴 열쇠가 빠졌으면 로그인할 때 열쇠 번호가 로그에 남는다. 회원과 직원의 로그인은 그대로다. 번호 확인을 끄는 설정은 없다. 서버 시각이 30초 넘게 어긋나면 맞는 번호도 거절되므로 시각 동기화를 켠다.
+
+**로컬에서 로그인하기** · `application-local.yml`의 로컬 전용 열쇠를 쓴다. 관리자 웹에서 비밀번호를 넣고 QR을 실제 인증 앱으로 스캔한 뒤 6자리를 넣는다. 처음 한 번만 등록한다. 시험은 [OtpApp](src/test/java/com/gymapp/auth/OtpApp.java)이 응답의 QR을 읽어 번호를 만들고, 계약 시험도 이 도우미로 같은 순서를 밟는다.
 
 ### 설정과 비밀값
 
 - `application.yml`에는 비밀값이 없다. 접속 정보는 환경 변수 `GYM_DB_URL`, `GYM_APP_DB_USER`(기본 `gym_app`), `GYM_APP_DB_PASSWORD`, `GYM_DB_DEPLOY_USER`, `GYM_DB_DEPLOY_PASSWORD`로 받는다. 프로필 없이 실행하면 이 값이 없어서 기동이 실패한다.
 - `application-local.yml`과 `compose.yaml`에는 **로컬 개발용 기본값만** 있다(`gym_local_admin`, `gym_app_local`). 운영·클라우드에서 쓰지 않는다. 바꾸려면 같은 이름의 환경 변수를 주거나 `backend/.env`(Git 제외)에 적는다. Compose와 Spring 양쪽에 같은 값을 줘야 한다.
 - 로그인 역할의 암호는 마이그레이션에 넣지 않는다(Flyway 파일·이력에 남지 않게).
+- 앱 관리자 인증 앱의 암호화 열쇠는 [`GYM_ADMIN_OTP_KEYS`](#admin-otp-keys)로 받는다.
 - 인증 비밀값은 `GYM_JWT_SECRET`(접근 토큰 HS256 서명 키), `GYM_OTP_HASH_SECRET`(인증번호·IP 해시 HMAC 키)로 받는다. 둘 다 Base64, 디코드 32바이트 이상이어야 기동한다. `application-local.yml`의 값은 **로컬 전용**이고 운영에서 쓰지 않는다.
 - 가짜 SMS 발송기는 `local`·`test` 프로필에서 `gym.auth.sms.fake.enabled=true`일 때만 생기고 `prod`가 함께 켜지면 기동을 거부한다. 인증번호를 로그에 찍는 것은 이 가짜 발송기의 local·test 출력뿐이다(06 6절의 로그 금지 규칙의 유일한 예외, 번호는 뒤 4자리만). 그 밖의 프로필에는 발송기가 설정되지 않아 A1이 TEMPORARILY_UNAVAILABLE을 돌려준다(실제 SMS 업체는 결정 D8 보류).
 
@@ -361,6 +396,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 - `auth.AuthConcurrencyIntegrationTest`: 실제 스레드 동시 요청(CountDownLatch, 각 3회 반복). 같은 번호 틀린 비밀번호 15개 동시 → 35 행(=비교 횟수) 정확히 5·나머지 LOGIN_LOCKED·뒤의 맞는 비밀번호 거절, 15개 묶음 12번째에 맞는 비밀번호 → 5칸 안이면 성공 1건(그 전 실패 4건 이하)·밖이면 성공 없음, 같은 세션 password-check 12개 동시 → 비교 5. 같은 세 시험을 요청마다 시각을 0~50ms 앞당기는 흔들린 시험 시계(`MutableClock.jitter`)로도 반복한다(성공이 끼면 성공 전 해제 4건 이하·성공 뒤 미해제 5건 이하).
 - `auth.AuthDatabaseIntegrationTest`: `request_actor`의 거래 한정 값, `gym_app`의 인증 표 31~38 직접 접근 거절(42501)·표와 열 권한 없음·FORCE RLS·회원 인증 함수 속성(`auth_*` 진입 15개·내부 4개), 잠금 이름 공간 72001~72008·IP 해시 키, IP별·전체·일일 발송 제한, 미가입 찾기 거절 행과 제한 우선 순서, 확정 전에 남은 비밀번호 시도 예약의 실패 집계, 1ms씩 줄어드는·뒤섞인 판정 시각으로 차례로 부른 로그인 예약(번호별 5·IP별 20)·password-check 예약(세션별 5)·발송(IP별 4·번호별 1시간 3·번호별 24시간 2·60초 재요청 1)이 상한을 넘지 않음(함수 직접).
 - `auth.AdminAuthIntegrationTest`는 최초 앱 관리자 생성·복구, 임시 비밀번호와 제한 세션, 쿠키 회전·무활동 만료, 로그인 잠금, 코치 비활성화, 앱 관리자 자격 회수 후 세션 폐기(401), 센터 권한 회수 후 빈 Y3와 관리자 X8 거절(403), 관리자 진입 함수 10개와 내부 함수의 실행 권한을 확인한다.
+- `auth.AppAdminOtpIntegrationTest`는 앱 관리자의 등록·번호 확인·재사용·잠금·기기 교체·서버 초기화와 각 경합, 비밀값 미노출을 본다. `auth.TotpTest`는 RFC 6238의 SHA-1 시험 값과 대조한다. 일부러 내는 DB 오류는 `aFailureInTheMiddleOfConfirmationRollsEverythingBack`의 `otp event stop`(P0001) 하나다.
 - `auth.AppAdminActorIntegrationTest`는 V21 처리자 기록을 공용 `call_command`로 확인한다. 센터 분리, 7개 처리자 참조, 중복·회수·재부여·잠금 경합, 회원·시스템 처리를 본다. `auth.AppAdminCenterBusinessIntegrationTest`는 V22의 업무 18개와 X8을 실제 HTTP로 부르고 조회 비교, 사유·전후 값과 비노출, 센터 격리, 권한 거절, 동시 요청을 확인한다. `auth.AppAdminStaffIntegrationTest`는 V23의 직원 관리 8개와 X8, AM11-head 사유, ST-history의 세 시점, 센터 격리와 권한 거절, 회수·로그아웃·같은 키·버전 경합, DB 권한을 확인한다. `auth.FirstFlowUpgradeTest`는 V20 업무·계정 이력, V21 이력·결과, V22의 사유 없는 최고 관리자 초기화 보존, V23 자료의 모든 행이 V24 뒤에도, V24 자료의 모든 행이 V25 뒤에도 같은지와 Flyway 검증·재실행을 확인한다. `auth.PlatformCenterIntegrationTest`는 V24의 상세·생성·수정과 X8, 입력 경계, 권한 거절, 같은 키·회수·로그아웃·발급 경합, 재부여, 발급 전후의 회원 검색과 신청, 생성부터 예약까지의 흐름, DB 권한을 확인한다. `auth.CenterSuspensionIntegrationTest`는 V25의 정지·복구와 X8, 정지 중 회원·직원·앱 관리자의 호출별 결과, 여덟 경로의 승격 0건, 복구의 마감·자격·순서·롤백, 정기 작업, DB 권한을 확인한다. `auth.CenterSuspensionConcurrencyIntegrationTest`는 정지·복구와 다른 업무의 경합을 양쪽 순서로 재현한다. 환경 변수 `GYM_RESUME_CLASSES=20,100,300`을 주면 그 수업 수로 복구 시간을 잰다(수업마다 대기 10건, 기본 20).
 - `auth.MemberFlowIntegrationTest`(V3, HTTP): 가입 흐름(A1 sign_in → A2 → A4 → 03 → 02), 같은 R·새 R·다른 입력(REQUEST_CONFLICT), 비밀번호 없음·인증번호 10분 초과·비밀번호 로그인 세션의 REAUTH_REQUIRED, 이름·성별·날짜·R 누락·추가 필드 거절, 약관 누락·옛 버전·다른 종류·없는 id의 TERMS_CHANGED, 만 14세 전날 거절·당일 허용, 거절 뒤 회원·결과 0건, 두 기기 동시 가입 10건 → 회원 1·동의 2, 미완료 계정의 찾기 발송 거절(제한에 셈)·완료 뒤 발송, 번호 변경(성공·새 번호 로그인·옛 번호 실패·10분 초과 REAUTH·그사이 점유된 번호 거절·동시 변경 1건만 성공), 탈퇴(5분 안 성공·모든 세션·갱신 401·01·31·23·25 삭제·03 유지·같은 번호 재가입 새 U·N, 가입 세션·5분 초과 REAUTH, 미완료 SIGNUP_INCOMPLETE), 기기 등록(유지·reset·교체·다른 세션·다른 회원 인계·재전송·충돌·입력 오류·미완료), E1 기기 정리(V 생략 STATE_CHANGED·자기 기기만·인계된 V 보존·미완료 세션), 재사용 감지·A4의 세션 삭제에 따른 기기 연쇄 삭제.
 - `auth.MemberDatabaseIntegrationTest`(V3): `gym_app`의 01·02·03·23·25 직접 접근과 내부 함수(change_phone·remove_device·actor_session·도우미·core.check_terms) 거절(42501), 표 소유·FORCE RLS, 새 소유자 속성·private CREATE 회수, 진입 함수 definer·빈 search_path·EXECUTE 범위, PUBLIC EXECUTE 0, 23 FK 연쇄, 72007, 번호 변경 함수의 비밀번호 재판정, 미완료 계정 찾기의 제한 우선 순서, V2 이월 보완 (a) 로그인·password-check 성공 시 1분 넘게 이른 pending 해제(1분 안은 유지).
@@ -426,4 +462,5 @@ docker compose down -v       # 볼륨까지 삭제: 로컬 데이터가 모두 �
 | Hibernate | 7.4.18.Final | Boot BOM |
 | Testcontainers | 2.0.5 | Boot BOM 값이 Maven Central 최신과 같음. Docker Engine 29.9.2에서 동작 확인 |
 | PostgreSQL 이미지 | `postgres:17` (실측 17.12) | 01 6장. 부 버전은 공급자(D6)와 함께 맞춘다 |
+| ZXing core | 3.5.4 | Apache-2.0, 딸린 의존성 없음. 인증 앱 등록 QR을 서버가 외부 서비스 없이 그리는 데 쓴다. JDK에 QR 기능이 없다 |
 | springdoc-openapi | 3.3.0 | [공식 호환표](https://springdoc.org/#what-is-the-compatibility-matrix-of-springdoc-openapi-with-spring-boot)의 Boot 4.2.x 범위. 2026-12-22 Boot 4.2.1에서 계약 시험 전용 webmvc-api로 OpenAPI 3.1 추출 확인 |

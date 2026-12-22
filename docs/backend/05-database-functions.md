@@ -103,6 +103,26 @@ core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종�
 4. 비밀번호 찾기는 is_registered(phone)가 false면 인증번호를 보내지 않는다. true면 가입 목적이 아닌 인증번호를 보낸다(계정이 없으면 만들지 않음). 발송 도중 계정이 사라져 미가입 오류가 나면 최초 false와 같이 처리한다. 두 경우 모두 재설정을 멈추고 “가입된 계정이 없어요”라고 안내해 회원가입으로 보낸다. 이때 종료할 새 세션은 없다.
 5. 확인 성공으로 얻은 S에서 signup_status가 false면 같은 안내 후 이번 S만 종료하고 회원가입으로 보낸다. 관리자 전용은 ACCESS_DENIED로 이번 S만 종료하고 가입·재설정을 모두 막는다. 통신 장애나 인증 실패를 미가입으로 해석하지 않는다. true일 때만 비밀번호 설정(A4)을 호출한다. 같은 값이면 “예전과 다른 비밀번호를 입력해 주세요”라고 안내해 다시 입력받고, 성공하면 이 폰의 로그인은 유지하고, 같은 거래에서 그 계정의 다른 기기 세션(32 행)은 모두 지운다(사용자 결정 2026-12-20).
 
+<a id="app-admin-otp"></a>
+
+### 앱 관리자 인증 앱 (V35)
+
+[V35](../../backend/src/main/resources/db/migration/V35__app_admin_otp.sql)의 함수다. 비밀번호 비교처럼 짧은 거래에서 예약하고, 거래 밖에서 Spring이 복호화와 번호 비교를 한 뒤, 다른 짧은 거래에서 확정한다. 실패 기록과 후보 폐기는 거절해도 남아야 하므로 예상한 거절은 오류가 아닌 `result`(ok·denied·expired·closed·locked·invalid)로 돌려준다.
+
+| 함수 | 처리 |
+|---|---|
+| `admin_finish` | 앱 관리자면 S 대신 42를 만든다. 같은 브라우저의 이전 시도를 닫는다. 실패 횟수는 지우지 않고 해당 예약만 푼다 |
+| `app_otp_begin` | 42의 브라우저·기한·자격·등록 버전과 아이디·IP 잠금을 확인한다. 번호 확인이면 35를 예약한다 |
+| `app_otp_candidate` | enroll의 새 후보를 저장한다. 이전 후보는 덮어쓴다 |
+| `app_otp_fail` | 실패를 확정한다. 한도에 닿으면 그 아이디의 시도를 모두 닫는다. 열쇠 문제로 비교하지 못했으면 예약만 푼다 |
+| `app_otp_finish` | 예약과 시도를 다시 확인하고 번호 소진, 첫 등록, 실패 해제, S와 갱신 수단 발급, 기록을 한 거래로 끝낸다 |
+| `app_replace_begin`·`fail`·`start`·`confirm`·`cancel` | 32의 S 잠금 아래 35의 `otp_replace`를 예약하고 43을 바꾼다. 완료는 41 교체, 버전 증가, 다른 S 삭제, 진행 중인 로그인 시도 폐기를 한 거래로 끝낸다 |
+| `app_otp_status` | 본인의 등록과 최신 교체. 비밀값은 주지 않는다 |
+| `bootstrap_app_admin` | 넷째 인자가 true면 41의 비밀값, 42·43의 진행 중인 후보, 모든 S를 함께 폐기한다. false면 기존 비밀번호 복구와 같고 등록은 남는다 |
+
+- **잠금 순서** · 31 계정 → 아이디(72009) → IP(72010) → 32 S → 35 → 42·43. 등록·로그인·교체·복구가 모두 계정 행부터 잠그므로 한 번에 하나만 등록을 바꾼다.
+- **세션 판정** · `admin_live`는 유효한 37 자격이 있는 계정의 S에 `app_otp_at`이 있는지도 본다. 비밀번호만 맞은 S가 있어도 업무·갱신·X8이 열리지 않는다.
+
 ### 제한된 운영 작업
 
 [관리자 본인 인증](07-api-specification.md#admin-auth)은 [V17·V18 전용 함수](06-security.md#roles)를 쓴다. admin_begin의 예약 뒤 거래 밖에서 BCrypt를 대조하고 admin_fail 또는 admin_finish로 확정한다. 계정 잠금 뒤 상태와 해시를 다시 대조하고 임시값이면 소진과 제한 S 생성을 함께 커밋한다. admin_touch는 만료 시 삭제를 커밋하고 빈 인증을 반환한다. admin_rotate는 재사용 폐기를 커밋하며 무활동 시간을 연장하지 않는다. admin_password는 최근 확인과 해시를 재검사하고 일반 변경은 현재 S만 유지하며 최초 변경은 모든 S를 종료한다.
@@ -433,7 +453,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 30초마다 remind_classes(C) | 13 미폐강, 17.confirmed, reminder_created_at IS NULL, confirmed_at ≤ remind_at ≤ t < starts_at, 08.active와 해당 M의 최근 approved_at ≤ remind_at를 대조해 8절에서 class_reminder와 예약 표식을 함께 기록한다. 알림 기준 뒤 예약은 제외한다. |
 | 10·13·16·19시 remind_passes(C) | 14.revoked_at IS NULL, D=ends_on−5, 08.active를 다시 확인한다. t·D는 유지하고 8절의 생성 직전 실제 한국 날짜 조건도 적용한다. 지난 작업은 중복 키가 삭제됐어도 0건으로 마친다. 소진 포함, 회수·해제 제외다. 같은 종료일은 한 번만 생성한다. |
 | 매시 05분 prune_notifications(t) | 21.created_at부터 30일 경과한 행만 삭제한다. 17 표식은 유지한다. 기기는 32 세션이 사라질 때 23 FK로 연쇄 삭제한다. |
-| 매시 10분 prune_auth(t,보관 초) | 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 36.checked_at부터 24시간 경과분은 독립적으로 정리한다. |
+| 매시 10분 prune_auth(t,보관 초) | 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 36.checked_at부터 24시간 경과분은 독립적으로 정리한다. V35부터 41~44도 정리한다. 만료된 후보의 비밀값은 다음 실행에서, 42 행은 만료 24시간 뒤, 43·44는 한국 달력 1년 뒤 지운다. |
 | 매시 15분 prune_command_results(t) | 25 생성 30일 경과 시 요청 키 잠금을 얻고 재검사한다. 잠긴 키는 건너뛴다. 기기 등록은 원 S가 사라져야 한다. 기존 결과는 23으로 원 S를 찾고 불명이면 회원 세션 전체가 사라질 때까지 보존한다. |
 
 전환 전의 drain_commands(26 선두 실행)는 한 거래 실행으로 없어졌다.
@@ -546,13 +566,14 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 31~35 인증 표 | Spring 인증 처리의 전용 함수, check_actor, change_phone, request_withdrawal, incomplete_accounts, cleanup_incomplete, prune_auth |
 | 36 가입 여부 조회 | is_registered, prune_auth |
 | 37 private.app_admins · 앱 관리자 자격 | bootstrap_app_admin, check_issuer, admin_enabled, admin_live, admin_head, admin_identity, admin_centers |
+| 41~44 앱 관리자 인증 앱 | admin_finish, app_otp_begin·candidate·fail·finish·status, app_replace_begin·fail·start·confirm·cancel, bootstrap_app_admin, close_otp_replacement, rotate_app_qualification, admin_password, prune_auth |
 | 38 private.admin_memberships · 일반 소속 | issue_center_admin, reset_center_admin, grant_admin, admin_enabled, admin_head, admin_centers |
 
 ### 보완 시험과 남은 결정
 
 - 01~05·11~13·28은 관리자 권한 회수 직후 거절, 약관 교체, 만 14세 경계, 설정 변경 후 옛 회차 시각 불변, 미노출 제한, 최소 빌드 경계를 확인한다. 14~19는 기간제와 횟수제 각각 취소 한도 유무에 따른 NULL 유지·델타 0·기간제 debit/refund 부재, 타 관리자 발급 권으로 대기 권 교체와 만료·회수 취소 전 경고, 관리자 홀딩 취소, 출석 정정 후 과거 취소를 대조한다. 20~24는 공지 고정 순서·선택 센터 모두 읽음·푸시 OFF·점유 만료·30일 경과 삭제를 검사한다. 25·26·31~34는 가입과 미완료 정리의 선착 양쪽, 로그아웃한 세션의 요청 거절을 확인한다.
 - 전환 전 Supabase에서 확인한 잠금·세션 관련 실측은 새 환경에서 **재검증 필요**하다. 실제 PostgreSQL 버전과 관리형 공급자의 역할·SET ROLE·백업 복원(결정 D6), 잠금 대기·문장 시간 초과 값, 다중 센터 처리량·대기 한계, 발송 작업자와 ShedLock의 다중 인스턴스 동작은 실험 대상이다.
-- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다(가입 인증번호 확인 10분, 탈퇴 비밀번호 확인 5분, 번호 변경 비밀번호 확인 10분은 사용자 결정 2026-12-20). V21까지 관리자 로그인은 아이디 + 비밀번호다(U8). 출시 전 [앱 관리자 로그인 OTP와 교체 등록 시 새 앱 번호 확인](06-security.md#app-admin)을 적용한다. 문자와 가입 조회 한도는 V2·V16에서 확정했다. SMS 업체(결정 D8), 푸시 발송 주기, N-20의 1년 보관 외 개인정보의 보관·파기 정책은 미확정이다. 25 보관은 30일이며 기기 등록은 원 세션 소멸 조건도 적용한다. 신청 즉시 삭제 범위는 유지한다.
+- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다(가입 인증번호 확인 10분, 탈퇴 비밀번호 확인 5분, 번호 변경 비밀번호 확인 10분은 사용자 결정 2026-12-20). 관리자 로그인은 아이디 + 비밀번호다(U8). 앱 관리자는 [V35](#app-admin-otp)부터 인증 앱 번호도 확인한다. 문자와 가입 조회 한도는 V2·V16에서 확정했다. SMS 업체(결정 D8), 푸시 발송 주기, N-20의 1년 보관 외 개인정보의 보관·파기 정책은 미확정이다. 25 보관은 30일이며 기기 등록은 원 세션 소멸 조건도 적용한다. 신청 즉시 삭제 범위는 유지한다.
 - 기간제 이용 제한·지난 권 화면·공지 첨부·추가 알림·오인계 복구는 후속 범위다. P0에는 강사 계정·결제·QR 출석을 추가하지 않는다.
 
 > 2026-12-20 Spring Boot 전환 결정과 동시성 단순화 결정 1~9에 맞춰 개정했다([결정 기록](spring-migration-decision.md)). 전환 전 원문은 `git show 51030d8:docs/backend/05-database-functions.md`로 볼 수 있다.
