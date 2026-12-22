@@ -13,7 +13,7 @@
 ## 1. 읽는 법
 
 - AW-70~76은 앱 관리자 고유 화면이다. AW-77은 폐기했고 AW-78·79는 자리만 둔다.
-- 센터 양도·직접 인계는 [ST](screen-specs-staff.md) 3절을 따른다(U39·40). 화면 배치와 문구는 [제안]이다.
+- 센터 양도·직접 인계는 [ST](screen-specs-staff.md) 3절을 따른다(U39·40). 화면 배치와 문구는 [제안]이다. 시안 1차에 있는 문구는 [CM 1.1절](screen-specs-common.md#scope)에 따라 확정이다(U81).
 - C는 센터 식별자, U는 계정 식별자, R은 요청 키다. SF는 [화면 흐름](screen-flows.md), CM은 [공통 규칙](screen-specs-common.md), AS는 [계정·설정](screen-specs-account-settings.md), BR은 [백엔드 요청](backend-requests.md)이다.
 
 ### 1.1 이 문서의 화면이 쓰는 호출과 상태
@@ -42,7 +42,7 @@ O2의 센터 생성·기본 정보 수정은 서버 전용이다. 웹에서 쓸 
 
 ### 2.1 화면 틀
 
-[CM 2.4절](screen-specs-common.md#frame)과 [AW-02](screen-specs-common.md#aw-02)를 따른다. PC·모바일에서 앱 관리자 모드와 대상 센터를 항상 표시하며 센터 전환과 목록 복귀를 제공한다.
+[CM 2.4절](screen-specs-common.md#frame)과 [AW-02](screen-specs-common.md#aw-02)를 따른다. PC·모바일에서 앱 관리자 모드와 대상 센터를 항상 표시하며 센터 전환과 목록 복귀를 제공한다. 센터를 고르기 전 휴대폰 하단 탭은 `센터 관리 / 계정 관리 / 전체`다 [확정 U79].
 
 ### 2.2 이 문서의 화면에 공통인 원칙
 
