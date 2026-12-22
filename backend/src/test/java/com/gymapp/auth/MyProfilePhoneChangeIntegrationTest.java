@@ -109,7 +109,9 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		assertFailure(me(login.path("accessToken").asString()), 401, "SESSION_INVALID");
 		JsonNode next = data(refresh(login.path("refreshToken").asString()));
 		assertThat(myPhone(next.path("accessToken").asString())).isEqualTo(normalized(phone));
-		this.clock.advance(Duration.ofDays(31));
+		// 시계는 다른 시험과 함께 쓰므로 며칠씩 옮기지 않고 이 세션의 만료 시각만 지금으로 당긴다(만료 시각부터 거절)
+		sql("update private.auth_sessions set expires_at=? where id=?", odt(this.clock.base()),
+				UUID.fromString(next.path("sessionId").asString()));
 		assertFailure(me(next.path("accessToken").asString()), 401, "SESSION_INVALID");
 		assertFailure(refresh(next.path("refreshToken").asString()), 401, "SESSION_INVALID");
 	}
