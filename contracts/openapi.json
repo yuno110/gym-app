@@ -129,7 +129,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -186,7 +187,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -302,7 +304,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -404,7 +407,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -506,7 +510,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -607,7 +612,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -706,7 +712,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -837,7 +844,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -930,7 +938,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -1033,7 +1042,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -1156,7 +1166,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -1255,7 +1266,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -1382,7 +1394,8 @@
                   "pass",
                   "hold",
                   "booking",
-                  "announcement"
+                  "announcement",
+                  "classTemplate"
                 ],
                 "type": "string"
               }
@@ -1453,7 +1466,11 @@
           "admin_cancel_booking",
           "admin_cancel_wait",
           "set_attendance",
-          "publish_announcement"
+          "publish_announcement",
+          "update_center_settings",
+          "create_class_template",
+          "update_class_template",
+          "delete_class_template"
         ],
         "type": "string"
       },
@@ -2949,6 +2966,60 @@
         ],
         "type": "object"
       },
+      "CenterSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "bookBeforeMin": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "cancelBeforeMin": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "openBeforeMin": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "remindBeforeMin": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "waitCapacity": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bookBeforeMin",
+          "cancelBeforeMin",
+          "openBeforeMin",
+          "remindBeforeMin",
+          "waitCapacity"
+        ],
+        "type": "object"
+      },
+      "CenterSettingsSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CenterSettings"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "CenterStateBody": {
         "additionalProperties": false,
         "properties": {
@@ -3745,6 +3816,227 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ClassResult"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "ClassTemplateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "classTypeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "durationMinutes": {
+            "format": "int32",
+            "maximum": 1440,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "instructorName": {
+            "anyOf": [
+              {
+                "description": "생략, null, 공백은 모두 미입력이고 목록에는 null로 나온다.",
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isVisible": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 100,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 100,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "waitCapacity": {
+            "anyOf": [
+              {
+                "description": "null이면 개설할 때 센터 기본값을 쓴다.",
+                "format": "int32",
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "capacity",
+          "classTypeId",
+          "description",
+          "durationMinutes",
+          "isVisible",
+          "name",
+          "requestId",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ClassTemplateDeleteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "ClassTemplateResult": {
+        "additionalProperties": false,
+        "properties": {
+          "classTemplateId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classTemplateId"
+        ],
+        "type": "object"
+      },
+      "ClassTemplateResultSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ClassTemplateResult"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "ClassTemplates": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "capacity": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "classTemplateId": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "classTypeId": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "classTypeName": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "durationMinutes": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "instructorName": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "isVisible": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "waitCapacity": {
+              "anyOf": [
+                {
+                  "format": "int32",
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "capacity",
+            "classTemplateId",
+            "classTypeId",
+            "classTypeName",
+            "description",
+            "durationMinutes",
+            "instructorName",
+            "isVisible",
+            "name",
+            "title",
+            "waitCapacity"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "ClassTemplatesSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ClassTemplates"
           },
           "error": {
             "type": "null"
@@ -7740,6 +8032,55 @@
         ],
         "type": "object"
       },
+      "SettingsBody": {
+        "additionalProperties": false,
+        "properties": {
+          "bookBeforeMin": {
+            "format": "int32",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cancelBeforeMin": {
+            "format": "int32",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "openBeforeMin": {
+            "description": "bookBeforeMin보다 커야 한다.",
+            "format": "int32",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "remindBeforeMin": {
+            "format": "int32",
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "waitCapacity": {
+            "format": "int32",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bookBeforeMin",
+          "cancelBeforeMin",
+          "openBeforeMin",
+          "remindBeforeMin",
+          "requestId",
+          "waitCapacity"
+        ],
+        "type": "object"
+      },
       "SignupRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8709,6 +9050,248 @@
               },
               "operation": {
                 "const": "admin_cancel_booking",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "capacity": {
+                    "format": "int32",
+                    "maximum": 2147483647,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "classTypeId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "durationMinutes": {
+                    "format": "int32",
+                    "maximum": 1440,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "instructorName": {
+                    "anyOf": [
+                      {
+                        "description": "생략, null, 공백은 모두 미입력이고 목록에는 null로 나온다.",
+                        "maxLength": 50,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "isVisible": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "waitCapacity": {
+                    "anyOf": [
+                      {
+                        "description": "null이면 개설할 때 센터 기본값을 쓴다.",
+                        "format": "int32",
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "capacity",
+                  "classTypeId",
+                  "description",
+                  "durationMinutes",
+                  "instructorName",
+                  "isVisible",
+                  "name",
+                  "title",
+                  "waitCapacity"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "create_class_template",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "capacity": {
+                    "format": "int32",
+                    "maximum": 2147483647,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "classTemplateId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "classTypeId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "durationMinutes": {
+                    "format": "int32",
+                    "maximum": 1440,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "instructorName": {
+                    "anyOf": [
+                      {
+                        "description": "생략, null, 공백은 모두 미입력이고 목록에는 null로 나온다.",
+                        "maxLength": 50,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "isVisible": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "waitCapacity": {
+                    "anyOf": [
+                      {
+                        "description": "null이면 개설할 때 센터 기본값을 쓴다.",
+                        "format": "int32",
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "capacity",
+                  "classTemplateId",
+                  "classTypeId",
+                  "description",
+                  "durationMinutes",
+                  "instructorName",
+                  "isVisible",
+                  "name",
+                  "title",
+                  "waitCapacity"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "update_class_template",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "classTemplateId": {
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "classTemplateId"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "delete_class_template",
                 "type": "string"
               },
               "requestId": {
@@ -10143,6 +10726,74 @@
               "input": {
                 "additionalProperties": false,
                 "properties": {
+                  "bookBeforeMin": {
+                    "format": "int32",
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "cancelBeforeMin": {
+                    "format": "int32",
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "openBeforeMin": {
+                    "description": "bookBeforeMin보다 커야 한다.",
+                    "format": "int32",
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "remindBeforeMin": {
+                    "format": "int32",
+                    "maximum": 2147483647,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "waitCapacity": {
+                    "format": "int32",
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "bookBeforeMin",
+                  "cancelBeforeMin",
+                  "openBeforeMin",
+                  "remindBeforeMin",
+                  "waitCapacity"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "update_center_settings",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
                   "bookingId": {
                     "format": "uuid",
                     "type": "string"
@@ -10555,6 +11206,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ClassResult"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ClassTemplateResult"
                   },
                   {
                     "$ref": "#/components/schemas/ClassTypeResult"
@@ -12098,7 +12752,11 @@
                 "admin_cancel_booking",
                 "admin_cancel_wait",
                 "set_attendance",
-                "publish_announcement"
+                "publish_announcement",
+                "update_center_settings",
+                "create_class_template",
+                "update_class_template",
+                "delete_class_template"
               ],
               "type": "string"
             }
@@ -12953,6 +13611,455 @@
           "admin"
         ],
         "x-call-id": "51"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/class-templates": {
+      "get": {
+        "description": "최고 관리자와 class_manage 코치, 센터를 고른 앱 관리자가 수업 템플릿을 이름·ID순으로 모두 조회한다. 정지한 센터에서도 된다.",
+        "operationId": "listClassTemplates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassTemplatesSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "TM1"
+      },
+      "post": {
+        "description": "최고 관리자와 class_manage 코치, 센터를 고른 앱 관리자가 수업 개설 화면을 채울 값을 저장한다. 이름은 겹칠 수 있다. instructorName은 생략·null·공백이 모두 미입력(null)이고 waitCapacity의 null은 개설할 때 센터 기본값을 쓴다는 뜻이다. 다른 센터의 수업 종류와 없는 종류는 똑같이 ACCESS_DENIED다. reason은 받지 않는다. 정지한 센터에서 직원은 STATE_CHANGED이고 앱 관리자는 된다.",
+        "operationId": "createClassTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassTemplateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassTemplateResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "TM2"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/class-templates/{classTemplateId}": {
+      "put": {
+        "description": "TM2와 같은 아홉 값 전부를 바꾼다. 생략한 선택 값은 null로 저장된다. 이미 개설한 수업은 그대로다. 값이 같아도 성공하고 두 사람이 함께 고치면 나중 저장이 남는다. 이 센터에서 지운 템플릿은 STATE_CHANGED, 다른 센터의 템플릿과 없는 템플릿은 똑같이 ACCESS_DENIED다.",
+        "operationId": "updateClassTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "classTemplateId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassTemplateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassTemplateResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "TM3"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/class-templates/{classTemplateId}/delete": {
+      "post": {
+        "description": "템플릿을 지운다. 되돌릴 수 없고 이미 개설한 수업은 그대로다. 같은 requestId의 재전송은 첫 결과를 주고, 새 요청으로 다시 지우면 STATE_CHANGED다.",
+        "operationId": "deleteClassTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "classTemplateId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassTemplateDeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassTemplateResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "TM4"
       }
     },
     "/api/v1/admin/centers/{centerId}/class-types": {
@@ -16422,6 +17529,207 @@
           "admin"
         ],
         "x-call-id": "48"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/settings": {
+      "get": {
+        "description": "최고 관리자와 센터를 고른 앱 관리자가 예약 설정 다섯 값을 조회한다. 코치는 어떤 권한이 있어도 ACCESS_DENIED다. 정지한 센터에서도 된다.",
+        "operationId": "getCenterSettings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CenterSettingsSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y7"
+      },
+      "put": {
+        "description": "최고 관리자와 센터를 고른 앱 관리자가 다섯 값을 모두 보내 한꺼번에 바꾼다. 이후에 개설하는 수업부터 적용되고 이미 개설한 수업의 오픈·마감·알림 시각과 대기 정원은 그대로다. 다섯 값이 모두 지금과 같으면 INVALID_INPUT이다. 두 사람이 함께 고치면 나중 저장이 남는다. reason은 받지 않는다. 정지한 센터에서 직원은 STATE_CHANGED이고 앱 관리자는 된다.",
+        "operationId": "updateCenterSettings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CenterRefSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "39"
       }
     },
     "/api/v1/admin/centers/{centerId}/staff-history": {
@@ -21295,7 +22603,7 @@
     },
     "/api/v1/me/notifications/read-all": {
       "post": {
-        "description": "모든 센터의 등록 결과와, centerId를 지정하면 그 등록 센터의 일반 알림까지 읽음으로 바꾼다. 다른 센터의 일반 알림은 그대로다. 읽을 것이 없어도 성공한다. 요청을 받은 뒤 생긴 알림은 바꾸지 않는다. 재시도는 처음 requestId로 보낸다.",
+        "description": "모든 센터의 등록 결과와, centerId를 지정하면 그 등록 센터의 일반 알림까지 읽음으로 바꾼다. 다른 센터의 일반 알림은 그대로다. 읽을 것이 없어도 성공한다. 서버가 처리를 시작한 뒤 생긴 알림은 바꾸지 않는다. 재시도는 처음 requestId로 보낸다.",
         "operationId": "markAllRead",
         "requestBody": {
           "content": {

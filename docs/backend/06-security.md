@@ -277,7 +277,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 08 center_members | RU 본인 | RIU 해당 C | 검사·작업·알림 생성 R, 준비·수신·복구 R 대상 N·C·status, 승인 순서 전용 R 해당 N의 전체 active 최대 순서만, 탈퇴 RU 관련 M. 회원은 active 표시 순서·해제만, 승인만 생성·재연결 |
 | 09 member_snapshots | RI 해제 순번·추가 | RI 종료·후보 | 탈퇴 RI 활성 종료. C·M별 마지막 사본, 네 프로필 값만 복사 |
 | 10 membership_links | – | RI 승인 | C·J·M·A와 당시 대상 일치, 신규·재연결·인계별 이전 사본 검사. 승인 J로 M만 반환 |
-| 11 center_settings | – | RU 해당 C | 운영 RI 개설 시 기본값과 중복 대조, 회차 생성 R, 기존 회차 소급 변경 없음 |
+| 11 center_settings | – | RU 해당 C. V34부터 최고 관리자·앱 관리자만 | 운영 RI 개설 시 기본값과 중복 대조, 회차 생성 R, 기존 회차 소급 변경 없음 |
 | 12 class_types | R 등록 | RI 해당 C | 자격 판정 R. 같은 C의 K와 이름만, 종류 추가만 |
 | 13 classes | R 등록 | RIU 해당 C | 정리·작업·알림 생성 R, 명단 R 소속 L·K·시각. 회원은 is_visible만, 이력 전용은 연결된 C·L·노출 판정과 제목·시각만 R, 관리자 설정·정원·폐강은 05의 변경 가능 상태와 열만 |
 | 14 passes | R 등록 | RIU 해당 C | 알림 생성 R 원인 P, 원장·소진 RU. 17 목록은 시작 전부터 종료일까지 미회수만(소진 포함), 지난 본인 확정 B의 회수 P 이름만 별도 R. M 소유, 발급은 active, 회수·기간 변경·조정과 잔여 반영 분리 |
@@ -305,6 +305,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 37 private.app_admins | – | – | 인증 함수 RI, 최초 발급과 자격 확인·부여 기간별 키 |
 | 38 private.admin_memberships | – | – | 인증 함수 RIU, O3 활성 소속 R |
 | 39 private.staff_events | – | R 허용 범위 | V19 계정 변경 성공만 인증 함수 RI. 이력 권한 코치에게는 대상 미표시. V27 활동 이력 조회 역할 2개의 R은 [아래](#v27-app) |
+| 40 class_templates | – | RIUD 해당 C, 수업 관리 | [V34](#v34-app). 수정·삭제는 접수한 템플릿 하나만, 활동 이력은 이름만 R |
 
 ### 내부 정책의 동작별 조건
 
@@ -365,7 +366,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 34 | request_withdrawal | 회원 접수 | 같은 세션의 최근 비밀번호 확인, 한 거래로 정리와 계정·세션 삭제 |
 | 35 | list_link_candidates | 관리자 조회 | 해당 C의 pending J, 선택용 정보만. 후보 경로 mode와 X3와 같은 불투명 profileVersion 포함 |
 | 36~38 | approve_join, reject_join, admin_disconnect | 관리자 접수 | 36·37 신청 관리와 해당 신청·동의, 38 최고 관리자와 active M |
-| 39~42 | update_center_settings, create_class_type, create_class, update_class | 관리자 접수 | 40·41 수업 관리와 소속 C·K·L, 정원 변경 분리. 39·41·42는 O2와 같이 알림 최소 1분 전 강제 |
+| 39~42, TM2~4 | update_center_settings, create_class_type, create_class, update_class, create·update·delete_class_template | 관리자 접수 | 39 최고 관리자, 40·41·TM2~4 수업 관리와 소속 C·K·L, 정원 변경 분리. 39·41·42는 O2와 같이 알림 최소 1분 전 강제 |
 | 43~44 | change_capacity, cancel_class | 관리자 접수 | 43 최고 관리자, 44 수업 관리. 유효 인원·폐강 가능 시각 재검사 |
 | 45~49 | issue_pass, revoke_pass, change_pass_end, adjust_uses, admin_cancel_hold | 관리자 접수 | 45·46 수강권 관리, 47~49 최고 관리자. C·M·P·H 확인, 발급 A가 달라도 같은 C의 권만 |
 | Y10 | admin_create_hold | 관리자 접수 | 수강권 관리([V32](#v32-app)). 같은 C의 권·active 회원·미회수 확인 뒤 19와 같은 판정 |
@@ -770,4 +771,22 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 
 - **변경 불가** · 20을 UPDATE·DELETE할 수 있는 실행 역할이 없다. 처리자 열 `admin_id`·`app_action_id`를 읽는 실행 역할도 없다.
 - **잠금** · 54는 다른 관리자 변경처럼 센터를 잠그고 한 거래로 끝난다. 29·30은 센터를 잠그지 않고 본인 01만 잠근다. 두 경로 모두 `lock_timeout`은 2초다.
+- **자료** · 기존 행은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+
+<a id="v34-app"></a>
+
+### V34 센터 설정과 수업 템플릿
+
+[V34](../../backend/src/main/resources/db/migration/V34__center_settings_and_class_templates.sql)는 Y7·39와 TM1~4를 연다. HTTP 호출은 102개에서 108개가 된다. 새 표 40 `app.class_templates`는 `gym_deploy` 소유이고 ENABLE·FORCE RLS다. 새 역할은 없다. `gym_app`은 새 조회 함수 두 개의 EXECUTE만 더 받고 변경은 기존 `call_command`를 쓴다.
+
+| 역할 | V34 권한·함수 |
+|---|---|
+| `gym_class_list` | Y7 `get_center_settings`, TM1 `list_class_templates`. 11의 C와 다섯 값, 40의 시각을 뺀 열 SELECT. 정책은 `reading_center`가 그 조회로 확인한 센터 하나 |
+| `gym_command_exec` | 11의 다섯 값 UPDATE, 40의 INSERT·UPDATE·DELETE와 `id,center_id` SELECT. 정책은 이번 거래의 동작과 센터이고 수정·삭제는 접수한 템플릿 하나다. 지운 템플릿을 가리려고 `private.center_actions`의 `center_id,operation,target_id`를 읽되 이번 센터의 `delete_class_template` 사건만 보인다 |
+| `gym_activity_read` | Y9 표시용 40의 `id,center_id,name` SELECT |
+| `gym_auth` | `business_access`에서 Y7·39는 최고 관리자, TM1~4는 `class_manage`다. `app_business_actor`에도 여섯 동작을 더했다 |
+| `gym_result_read` | X8에 네 동작을 더했다 |
+
+- **출석 담당 코치의 X8** · 04의 제한 정책 `admin_reads_results`에 `set_attendance`를 더했다. 그 전에는 회원 조회·수업 관리·공지 관리가 모두 없는 출석 담당 코치가 자기 53의 결과를 X8로 확인하지 못하고 UNKNOWN을 받았다. 시험이 허용되는 권한 조합 441개에서 코치의 모든 동작을 확인한다.
+- **입력** · 새 네 동작의 입력은 `private.business_arguments`가 접수와 X8에서 똑같이 정규화한다.
 - **자료** · 기존 행은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.

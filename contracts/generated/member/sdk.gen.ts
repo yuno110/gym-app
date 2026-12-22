@@ -362,7 +362,7 @@ export const listNotifications = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
- * 모든 센터의 등록 결과와, centerId를 지정하면 그 등록 센터의 일반 알림까지 읽음으로 바꾼다. 다른 센터의 일반 알림은 그대로다. 읽을 것이 없어도 성공한다. 요청을 받은 뒤 생긴 알림은 바꾸지 않는다. 재시도는 처음 requestId로 보낸다.
+ * 모든 센터의 등록 결과와, centerId를 지정하면 그 등록 센터의 일반 알림까지 읽음으로 바꾼다. 다른 센터의 일반 알림은 그대로다. 읽을 것이 없어도 성공한다. 서버가 처리를 시작한 뒤 생긴 알림은 바꾸지 않는다. 재시도는 처음 requestId로 보낸다.
  */
 export const markAllRead = <ThrowOnError extends boolean = false>(options: Options<MarkAllReadData, ThrowOnError>): RequestResult<MarkAllReadResponses, MarkAllReadErrors, ThrowOnError> => (options.client ?? client).post<MarkAllReadResponses, MarkAllReadErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

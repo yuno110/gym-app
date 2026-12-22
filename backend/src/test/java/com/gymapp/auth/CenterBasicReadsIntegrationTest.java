@@ -482,6 +482,9 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 				+ "center_members.status,member_snapshots.birth_date,member_snapshots.center_id,member_snapshots.center_member_id,"
 				+ "member_snapshots.name,member_snapshots.phone,member_snapshots.snapshot_no,members.birth_date,members.id,members.name,members.phone");
 		assertThat(text(columns.formatted("gym_class_list"))).isEqualTo("bookings.center_id,bookings.class_id,bookings.status,"
+				+ "center_settings.book_before_min,center_settings.cancel_before_min,center_settings.center_id,center_settings.open_before_min,center_settings.remind_before_min,center_settings.wait_capacity,"
+				+ "class_templates.capacity,class_templates.center_id,class_templates.class_type_id,class_templates.description,class_templates.duration_minutes,class_templates.id,"
+				+ "class_templates.instructor_name,class_templates.is_visible,class_templates.name,class_templates.title,class_templates.wait_capacity,"
 				+ "class_types.center_id,class_types.created_at,class_types.id,class_types.name,classes.booking_closes_at,"
 				+ "classes.cancel_closes_at,classes.cancelled_at,classes.capacity,classes.center_id,classes.class_type_id,classes.description,"
 				+ "classes.ends_at,classes.id,classes.instructor_name,classes.is_visible,classes.opens_at,classes.remind_at,classes.starts_at,"

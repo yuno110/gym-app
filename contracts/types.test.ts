@@ -102,7 +102,7 @@ activityDetail.reason;
 // @ts-expect-error 기간은 필수다.
 admin.listActivities({ path: { centerId: id }, query: { fromDate: id } });
 // @ts-expect-error 열리지 않은 동작으로는 거를 수 없다.
-admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'update_center_settings' } });
+admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'update_center' } });
 admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'set_attendance' } });
 // @ts-expect-error 활동 이력은 회원 앱에 노출하지 않는다.
 member.listActivities;
@@ -140,6 +140,24 @@ const unpinned: admin.AnnouncementBody = { title: id, body: id, requestId: id };
 member.publishAnnouncement;
 // @ts-expect-error 알림 읽음은 관리자 웹에 없다.
 admin.markAllRead;
+const settingsInput: admin.SettingsBody = { requestId: id, ...settings };
+// @ts-expect-error 다섯 값을 늘 함께 보낸다.
+const partSettings: admin.SettingsBody = { requestId: id, waitCapacity: 1 };
+// @ts-expect-error 예약 설정 변경에는 사유가 없다.
+const settingsReason: admin.SettingsBody = { requestId: id, ...settings, reason: id };
+// @ts-expect-error 예약 설정은 회원 앱에 노출하지 않는다.
+member.getCenterSettings;
+const templateInput: admin.ClassTemplateBody = { requestId: id, name: id, classTypeId: id, title: id, description: id, durationMinutes: 50,
+  capacity: 1, isVisible: true };
+admin.updateClassTemplate({ path: { centerId: id, classTemplateId: id }, body: { ...templateInput, instructorName: null, waitCapacity: null } });
+// @ts-expect-error 템플릿 수정도 전체 값을 보낸다.
+const partTemplate: admin.ClassTemplateBody = { requestId: id, name: id };
+declare const templateRow: admin.ClassTemplates[number];
+const defaultWait: number | null = templateRow.waitCapacity;
+// @ts-expect-error 강사는 비어 있을 수 있다.
+const templateTeacher: string = templateRow.instructorName;
+// @ts-expect-error 수업 템플릿은 회원 앱에 노출하지 않는다.
+member.listClassTemplates;
 declare const noticeRow: member.Announcements[number];
 // @ts-expect-error 목록에는 본문이 없다.
 noticeRow.body;

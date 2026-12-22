@@ -631,6 +631,48 @@ async function appBusiness(auth: string, a: string, b: string) {
   for (const wrong of [{ title: ' ' }, { title: '가'.repeat(101) }, { body: '\n' }, { body: '가'.repeat(5001) }, { isPinned: 'true' }, { reason }])
     assert.equal(writing({ ...notice, ...key(), ...wrong }), false);
 
+  // Y7·39. 뒤에 만드는 수업에 영향이 없도록 끝에 원래 값으로 돌린다.
+  const before = await success(admin.getCenterSettings(at({})));
+  const changed = { ...before, openBeforeMin: before.openBeforeMin + 1, waitCapacity: 0 };
+  r = key();
+  assert.deepEqual(await success(admin.updateCenterSettings({ ...at({}), body: { ...changed, ...r } })), place);
+  await done({ operation: 'update_center_settings', input: changed }, r.requestId, place);
+  assert.deepEqual(await success(admin.getCenterSettings(at({}))), changed);
+  await failure(admin.updateCenterSettings({ ...at({}), body: { ...before, ...r } }), 409, 'REQUEST_CONFLICT');
+  await failure(admin.updateCenterSettings({ ...at({}), body: { ...changed, ...key() } }), 400, 'INVALID_INPUT');
+  await success(admin.updateCenterSettings({ ...at({}), body: { ...before, ...key() } }));
+  const setting = requestValidator('39');
+  assert.ok(setting({ openBeforeMin: 1, bookBeforeMin: 0, cancelBeforeMin: 0, remindBeforeMin: 1, waitCapacity: 2147483647, ...key() }));
+  for (const wrong of [{ openBeforeMin: '1' }, { bookBeforeMin: 1.5 }, { cancelBeforeMin: -1 }, { remindBeforeMin: 0 }, { waitCapacity: null }, { reason }])
+    assert.equal(setting({ ...before, ...key(), ...wrong }), false);
+
+  // TM1~4. 응답 행은 저장한 값에 ID와 종류 이름을 더한 것이다.
+  assert.deepEqual(await success(admin.listClassTemplates(at({}))), []);
+  const [listed] = await success(admin.listClassTypes(at({})));
+  assert.ok(listed);
+  const form = { name: '계약 템플릿', classTypeId: listed.classTypeId, title: '저녁 수업', description: '', instructorName: null, durationMinutes: 50,
+    capacity: 8, waitCapacity: null, isVisible: true };
+  r = key();
+  const saved = await success(admin.createClassTemplate({ ...at({}), body: { ...form, ...r } }));
+  await done({ operation: 'create_class_template', input: form }, r.requestId, saved);
+  assert.deepEqual(await success(admin.listClassTemplates(at({}))), [{ ...form, ...saved, classTypeName: listed.name }]);
+  await failure(admin.createClassTemplate({ ...at({}), body: { ...form, classTypeId: randomUUID(), ...key() } }), 403, 'ACCESS_DENIED');
+  const renamed = { ...form, name: '고친 템플릿', instructorName: '강사', waitCapacity: 2 };
+  r = key();
+  assert.deepEqual(await success(admin.updateClassTemplate({ ...at(saved), body: { ...renamed, ...r } })), saved);
+  await done({ operation: 'update_class_template', input: { ...renamed, ...saved } }, r.requestId, saved);
+  assert.deepEqual(await success(admin.listClassTemplates(at({}))), [{ ...renamed, ...saved, classTypeName: listed.name }]);
+  r = key();
+  assert.deepEqual(await success(admin.deleteClassTemplate({ ...at(saved), body: r })), saved);
+  await done({ operation: 'delete_class_template', input: saved }, r.requestId, saved);
+  await failure(admin.deleteClassTemplate({ ...at(saved), body: key() }), 409, 'STATE_CHANGED');
+  await failure(admin.updateClassTemplate({ ...at({ classTemplateId: randomUUID() }), body: { ...form, ...key() } }), 403, 'ACCESS_DENIED');
+  const templating = requestValidator('TM2');
+  assert.ok(templating({ ...form, name: '🏋'.repeat(100), durationMinutes: 1440, ...key() }));
+  for (const wrong of [{ name: ' ' }, { name: '가'.repeat(101) }, { title: '' }, { description: null }, { instructorName: '가'.repeat(51) },
+    { durationMinutes: 1441 }, { capacity: 0 }, { waitCapacity: -1 }, { isVisible: 1 }, { reason }])
+    assert.equal(templating({ ...form, ...key(), ...wrong }), false);
+
   const adjust = { delta: 1, note: reason };
   r = key();
   await success(admin.adjustUses({ ...at(pass), body: { ...adjust, ...r } }));

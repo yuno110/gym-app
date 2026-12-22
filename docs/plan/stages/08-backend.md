@@ -248,7 +248,18 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 
 - 게시와 회원별 알림을 한 거래로 저장한다. 고정 여부는 게시할 때만 정한다. 정지한 센터에서 회원의 26·27은 닫히고 29·30은 된다. [규칙과 문구](../../backend/07-api-specification.md#notices), [DB 권한](../../backend/06-security.md#v33-app)은 각 문서에 있다.
 - `backend/gradlew.bat test --rerun --console=plain` 전체 624건(기존 593건)이 모두 통과했다. 계약 시험은 연속 3회 통과했고 HTTP 519회로 102개 호출을 확인했다. 등록 회원 2,000명 센터의 게시는 로컬에서 약 0.06초, 알림 5,000건의 30은 약 0.15초였다.
-- 공지의 수정·삭제·예약 게시·첨부, 푸시 발송, 템플릿은 없다. 독립 검증과 main 병합 전의 작성 결과다.
+- 공지의 수정·삭제·예약 게시·첨부, 푸시 발송은 없다. 템플릿은 [V34](#v34-app)에서 구현했다. 독립 검증과 main 병합 전의 작성 결과다.
+
+<a id="v34-app"></a>
+
+### 센터 설정과 수업 템플릿 (2026-12-23 구현)
+
+기준 `3ecfe8f83a82b929e0b1277a318ac540f40481eb`에서 [V34](../../../backend/src/main/resources/db/migration/V34__center_settings_and_class_templates.sql)를 추가했다. 최고 관리자와 앱 관리자가 예약 설정을 보고 바꾼다(Y7·39). 수업 관리 코치까지 수업 템플릿을 보고 등록·수정·삭제한다(TM1~4). 전체 호출은 102개에서 108개, 관리자 호출은 60개에서 66개가 됐고 회원 호출은 43개 그대로다.
+
+- 새 설정은 이후에 개설하는 수업부터 적용한다. 템플릿을 고치거나 지워도 개설한 수업은 그대로다. [규칙](../../backend/07-api-specification.md#center-settings), [표](../../backend/04-table-specification.md#s40), [DB 권한](../../backend/06-security.md#v34-app)은 각 문서에 있다.
+- 출석 담당 코치가 자기 출석 처리 결과를 X8로 찾지 못하던 정책을 고쳤다. 허용되는 코치 권한 조합 441개를 모두 확인했다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 657건(기존 624건)이 모두 통과했다. 계약 시험은 연속 3회 통과했고 HTTP 552회로 108개 호출을 확인했다.
+- 반복 개설과 템플릿 개수 상한은 없다. 독립 검증과 main 병합 전의 작성 결과다.
 
 ## 로컬 골격 전에
 

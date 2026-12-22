@@ -270,7 +270,10 @@ core.erase_join(C,J,N,expected_status:s) → 삭제 수 i는 06 조건부 삭제
 
 | 입력 → 결과 | 읽기와 변경·경계 예 |
 |---|---|
-| update_center_settings(설정) → C | 11의 다섯 수치를 바꾼다. O2와 같은 범위를 적용한다. 같으면 INVALID_INPUT, 새 설정은 기존 회차에 전파하지 않는다. |
+| update_center_settings(설정) → C | 11의 다섯 수치를 바꾼다. O2와 같은 범위를 적용한다. 다섯 값이 모두 같으면 INVALID_INPUT, 새 설정은 기존 회차에 전파하지 않는다. 센터 잠금으로 create_class와 순서를 정한다. V34 구현. |
+| create_class_template(9값), update_class_template(F,9값) → F (V34) | `core.save_class_template`가 40을 만들거나 아홉 값 전부를 바꾼다. 글자 상한 → 센터 잠금·자격·정지 → 템플릿 → 12 소속 순서로 본다. 이 센터에서 지운 템플릿은 STATE_CHANGED, 타 센터·없는 템플릿과 종류는 ACCESS_DENIED다. |
+| delete_class_template(F) → F (V34) | 40의 행을 지운다. 13은 그대로다. 대상 판정은 위와 같다. |
+| 관리자 get_center_settings(C), list_class_templates(C) (V34) | 11의 다섯 값과 40의 목록을 준다. 정지한 센터에서도 된다. 11이 없으면 빈 값이 아니라 서버 오류다. |
 | create_class_type(name) → K | 12에 C와 공백 아닌 이름을 새로 넣는다. 동명이라도 id가 다르면 별개다. |
 | create_class(K,title,description,instructor_name,starts_at,ends_at,capacity,is_visible,wait_capacity?) → L | 12 소속 확인 → 11의 네 분 값을 시작에서 각각 빼고 대기 정원은 입력 또는 기본값을 쓰며 13을 생성한다. 10080분은 정확히 168시간이다. 타 센터 K는 ACCESS_DENIED다. |
 | update_class(L,patch:jsonb) → L | 생성 인자 중 정원 두 개를 뺀 필드와 네 시각만 같은 타입으로 부분 허용한다. 시작 이동은 네 시각도 같은 간격으로 옮긴다. 이동과 충돌하는 명시 시각은 별도 수정으로 분리한다. 17 유효 건이 있으면 시간·종류·네 시각·미노출 전환은 STATE_CHANGED다. 제목·설명·강사는 변경 가능하다. |
@@ -522,6 +525,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 09 member_snapshots | disconnect, request_withdrawal, list_link_candidates |
 | 10 membership_links | approve_join, get_approved_link |
 | 11 center_settings | provision_center, update_center_settings, create_class |
+| 40 class_templates | create_class_template, update_class_template, delete_class_template |
 | 12 class_types | create_class_type, check_booking |
 | 13 classes | create_class, update_class, change_capacity, cancel_class, visible_class_center, due_centers, remind_classes |
 | 14 passes | issue_pass, apply_ledger, refresh_exhaustion, due_centers, remind_passes |

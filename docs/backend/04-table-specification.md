@@ -7,7 +7,7 @@
 | 읽는 법 | [공통 규칙](#rules) · [인증과 진입점](#auth) · [한 호출 한 거래](#order) |
 | 가입과 권한 | [members](#s1) · [terms](#s2) · [term_acceptances](#s3) · [center_admins](#s4) |
 | 센터 연결 | [centers](#s5) · [join_requests](#s6) · [center_consents](#s7) · [center_members](#s8) · [member_snapshots](#s9) · [membership_links](#s10) |
-| 수업 | [center_settings](#s11) · [class_types](#s12) · [classes](#s13) |
+| 수업 | [center_settings](#s11) · [class_types](#s12) · [classes](#s13) · [class_templates](#s40) |
 | 수강권과 예약 | [passes](#s14) · [pass_class_types](#s15) · [pass_holds](#s16) · [bookings](#s17) · [booking_events](#s18) · [pass_ledger](#s19) |
 | 공지와 발송 | [announcements](#s20) · [notifications](#s21) · [notification_preferences](#s22) · [push_devices](#s23) · [push_outbox](#s24) |
 | 실행과 운영 | [command_results](#s25) · [private.pending_commands](#s26) · [private.account_deletions(축소)](#s27) · [api.app_versions](#s28) |
@@ -18,7 +18,7 @@
 
 ## 공통 규칙
 
-**범위** · 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 31~38 인증 표와 39 계정 이력은 비노출 스키마 `private`에 둔다(31~35는 인증 단계 V2, 36은 V16, 37·38은 V17 및 V19, 39는 V19, 01·02·03·23·25는 회원 기준선 단계 V3, 04~11·21·26은 업무 기준선 1부 V4, 12~19는 업무 기준선 2부 V5에서 이 배치로 만들었다. 나머지 표는 해당 단계에서 같은 배치로 만든다. V4의 21은 열과 종류별 CHECK를 모두 두고, 13·14를 가리키는 FK는 V5에서 더했으며 20 FK는 20을 만드는 단계에서 더한다. 21을 쓰는 경로는 registration(V4)과 booked·promoted·booking_cancelled·wait_ended·pass_issued(V5)다. 16은 V5에서 표만 만들고 홀딩 쓰기는 다음 단계다. 26은 신청·연결 변경과 예약·관리자 40·41·45의 실행 통로가 쓴다. 탈퇴는 실행 통로를 거치지 않고, V6의 예약·대기 정리 동안만 센터마다 system 문맥 행(operation `withdrawal_cleanup`)을 같은 거래에서 넣고 지운다. [이관 대응표](../../backend/docs/flyway-migration-map.md) V4~V6 절). 29·30 Auth 미러 표는 2026-12-20 Spring Boot 전환으로 폐기했다([전환 결정](spring-migration-decision.md) 6절). 모든 표는 배포 전용 역할 소유다([06 배포 기준](06-security.md#rows)). 전환 전에는 31만 `auth.users` FK 때문에 `postgres` 소유였으나 자체 인증에서는 그 이유가 없다. 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
+**범위** · 01~25와 40(V34)은 `app`, 26~27은 `private`, 28은 `api`에 두고, 31~38 인증 표와 39 계정 이력은 비노출 스키마 `private`에 둔다(31~35는 인증 단계 V2, 36은 V16, 37·38은 V17 및 V19, 39는 V19, 01·02·03·23·25는 회원 기준선 단계 V3, 04~11·21·26은 업무 기준선 1부 V4, 12~19는 업무 기준선 2부 V5에서 이 배치로 만들었다. 나머지 표는 해당 단계에서 같은 배치로 만든다. V4의 21은 열과 종류별 CHECK를 모두 두고, 13·14를 가리키는 FK는 V5에서 더했으며 20 FK는 20을 만드는 단계에서 더한다. 21을 쓰는 경로는 registration(V4)과 booked·promoted·booking_cancelled·wait_ended·pass_issued(V5)다. 16은 V5에서 표만 만들고 홀딩 쓰기는 다음 단계다. 26은 신청·연결 변경과 예약·관리자 40·41·45의 실행 통로가 쓴다. 탈퇴는 실행 통로를 거치지 않고, V6의 예약·대기 정리 동안만 센터마다 system 문맥 행(operation `withdrawal_cleanup`)을 같은 거래에서 넣고 지운다. [이관 대응표](../../backend/docs/flyway-migration-map.md) V4~V6 절). 29·30 Auth 미러 표는 2026-12-20 Spring Boot 전환으로 폐기했다([전환 결정](spring-migration-decision.md) 6절). 모든 표는 배포 전용 역할 소유다([06 배포 기준](06-security.md#rows)). 전환 전에는 31만 `auth.users` FK 때문에 `postgres` 소유였으나 자체 인증에서는 그 이유가 없다. 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
 
 | 반복 표기 | 실제 적용 |
 |---|---|
@@ -273,7 +273,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · PK(center_id), remind_before_min ≥ 1, 나머지 수치 ≥ 0, open_before_min > book_before_min.
 - **조회** · 센터 PK로 한 행을 읽는다.
-- **처리** · 운영자가 센터와 동시 생성하고 관리자가 update_center_settings로 수치를 지정한다. 시스템은 신규 회차에만 복사한다. 회원은 회차의 적용값만 본다. 센터와 함께 유지한다.
+- **처리** · 운영자가 센터와 동시 생성하고 최고 관리자나 앱 관리자가 update_center_settings로 다섯 값을 한꺼번에 바꾼다(V34). 시스템은 신규 회차에만 복사한다. 회원은 회차의 적용값만 본다. 센터와 함께 유지한다.
 - **예** · C1, 10080, 60, 180, 120, 5. 120분은 임시 예시다.
 
 <a id="s12"></a>
@@ -869,6 +869,27 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 
 센터별 발생 시각·id 내림차순 인덱스를 둔다. V22까지 ST-history는 31에서 처리자 아이디를 읽어 앱 관리자 처리 건에도 반환했다. V23부터 해당 건에는 `actorRole=app_admin`만 주고 아이디를 뺀다. 아이디 사본·요청 원문·비밀번호·해시·토큰을 저장하지 않는다. 권한 전후 값은 위 앱 관리자 변경에만 남긴다. 재조회·중복 반환·거절·로그인은 기록하지 않는다. 비활성화와 A 회수 시 과거 기록을 유지한다.
 
+<a id="s40"></a>
+
+### 40. class_templates · 수업 템플릿
+
+수업 개설 화면을 채우려고 저장해 두는 값 한 벌이다. **변경형**이며 [V34](../../backend/src/main/resources/db/migration/V34__center_settings_and_class_templates.sql)에서 만들었다. `gym_deploy`가 소유하고 ENABLE·FORCE RLS를 적용한다.
+
+| 열 | PostgreSQL | 의미와 제약 |
+|---|---|---|
+| `center_id` | `uuid` | 05 센터 FK |
+| `class_type_id` | `uuid` | (C,K) → 12. RESTRICT라 템플릿이 쓰는 종류는 지울 수 없다 |
+| `name`, `title` | `text` | 템플릿 이름과 수업 제목. 공백 불가, 각 100자 |
+| `description` | `text` | 2,000자. 빈 글 허용 |
+| `instructor_name` | `text?` | 50자. 미입력은 NULL 하나로 저장한다 |
+| `duration_minutes` | `integer` | 1~1440 |
+| `capacity`, `wait_capacity` | `integer`, `integer?` | 1 이상, 0 이상. NULL이면 개설할 때 11의 기본값 |
+| `is_visible` | `boolean` | 회원 노출 |
+
+- **조회** · (C,name COLLATE "C",id)로 목록 순서를 정한다. 이름은 겹칠 수 있다.
+- **처리** · TM2~4가 센터 잠금 아래 만들고 고치고 지운다. 13은 이 표를 가리키지 않는다. 삭제는 행을 없애고 되살리지 않는다. 지운 사실은 `private.center_actions`의 `delete_class_template` 사건으로 남으며, 이미 지운 템플릿인지도 그 사건으로 가린다.
+- **예** · C1, K1, 평일 저녁반, 저녁 매트, 빈 설명, NULL, 50, 8, NULL, true.
+
 <a id="app-admin"></a>
 
 ### V21 센터 업무 처리자와 이력
@@ -893,6 +914,7 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 - **V31 수업 변경 이력** · [V31](../../backend/src/main/resources/db/migration/V31__class_changes.sql)은 동작에 `update_class`·`change_capacity`·`cancel_class`를 더한다. 대상은 수업이다. 앱 관리자가 확정 예약이 있는 수업을 폐강할 때만 사유와 전후 값이 모두 있고 키는 `cancelled_at,confirmed_count,waiting_count`다. 그 밖에는 셋 다 NULL이다.
 - **V32 대신 홀딩 신청** · [V32](../../backend/src/main/resources/db/migration/V32__admin_create_hold.sql)은 동작에 `admin_create_hold`를 더한다. 대상은 홀딩이고 사유와 전후 값은 늘 NULL이다. 19의 앱 관리자 사건은 hold에서 `admin_create_hold`, hold_cancel에서 `admin_cancel_hold`를 가리킨다. 16의 `app_action_id`는 종료한 사건이라 신청 원장과 맞지 않으므로, 두 표의 사건이 같은지는 hold_cancel에만 값이 있는 생성 열 `cancelled_hold_id`로 대조한다.
 - **V33 공지 이력** · [V33](../../backend/src/main/resources/db/migration/V33__announcements_and_read_state.sql)은 동작에 `publish_announcement`를 더한다. 대상은 공지이고 사유와 전후 값은 늘 NULL이다.
+- **V34 설정과 템플릿 이력** · [V34](../../backend/src/main/resources/db/migration/V34__center_settings_and_class_templates.sql)는 동작에 `update_center_settings`·`create_class_template`·`update_class_template`·`delete_class_template`를 더한다. 39의 대상은 센터, 나머지는 템플릿이다. 사유와 전후 값은 늘 NULL이다.
 - **V25 정지·복구 이력** · [V25](../../backend/src/main/resources/db/migration/V25__center_suspension.sql)는 같은 표에 `suspend_center`·`resume_center`를 더한다. 앱 관리자만 남길 수 있고 `target_id`는 `center_id`와 같다. 사유와 전후 값 `{center_status,status_version}`이 필수이며, 동작에 맞는 방향과 버전 1 증가를 CHECK로 확인한다.
 - **V27 조회** · Y9는 이 표와 39를 시각·사건 ID 순으로 합쳐 읽는다. 이 표의 사건 ID는 기본 키 Q다. 표의 구조와 값은 바꾸지 않았고 지우는 작업도 없다.
 - **39** · 기존 7종은 최고 관리자 발급·초기화이면 `app_admin`, 코치 변경이면 `admin`으로 한 번만 분류한다. V23부터 코치 변경도 처리자에 따라 `app_admin` 또는 `admin`이다. 새 행은 `staff_command`가 판정한 `actor_kind`를 `actor_account_id`·당시 `actor_id`와 함께 쓴다. 직원은 `staff_id`로 같은 C의 A를 참조한다. 대상·버전 고유성, 비활성·회수 후 이력, 코치의 열 제한을 유지한다.
