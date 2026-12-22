@@ -145,7 +145,8 @@ class FirstFlowUpgradeTest {
 			assertThat(rosterAndDetails(s)).isEqualTo(details);
 			checkAnnouncements(s);
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("34")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(one(s, "select count(*) from app.class_templates")).isEqualTo("0");
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(rosterAndDetails(s)).isEqualTo(details);
@@ -158,6 +159,13 @@ class FirstFlowUpgradeTest {
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkBasicReads(s);
 			checkAttendance(s);
+			everyColumn = allColumns(s);
+			String old = seedAdminSessions(s);
+			String accounts = accountRows(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(accountRows(s)).isEqualTo(accounts);
+			checkAppAdminOtp(s, old);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -359,6 +367,7 @@ class FirstFlowUpgradeTest {
 				select format('select %L||(to_jsonb(x)%s)::text v from %s x',c.oid::regclass||':',
 				  case when c.oid='app.centers'::regclass then '%s'
 				    when c.oid='private.staff_events'::regclass then '-''event_id'''
+				    when c.oid='private.auth_sessions'::regclass then '-''app_otp_at'''
 				    when c.oid='app.pass_ledger'::regclass then '-''cancelled_hold_id''' else '' end,c.oid::regclass) from pg_class c
 				where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace) order by c.oid"""
 				.replace("then '%s'", "then '" + centerColumns + "'"))) {
@@ -617,6 +626,35 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, "select md5(string_agg(to_jsonb(l)::text,'|' order by id)) from app.classes l")).isEqualTo(old);
 		s.execute("rollback");
 		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** V35 전에 비밀번호만으로 연 앱 관리자 세션과 갱신 토큰. */
+	private static String seedAdminSessions(Statement s) throws Exception {
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('"
+				+ appAdmin(s) + "','admin_web',now(),now()+interval '1 day') returning id");
+		s.execute("insert into private.auth_refresh_tokens(session_id,token_hash,expires_at) values ('" + session
+				+ "',sha256('v34'::bytea),now()+interval '1 day')");
+		return session;
+	}
+
+	private static String accountRows(Statement s) throws Exception {
+		return one(s, "select md5(string_agg(v,'|' order by v)) from (select to_jsonb(k)::text v from private.accounts k "
+				+ "union all select to_jsonb(p)::text from private.app_admins p "
+				+ "union all select to_jsonb(m)::text from private.admin_memberships m) z");
+	}
+
+	/** 앱 관리자의 옛 세션만 끝난다. 계정·비밀번호·자격은 남고 다음 로그인은 등록 단계다. 직원과 회원의 세션은 그대로다. */
+	private static void checkAppAdminOtp(Statement s, String old) throws Exception {
+		assertThat(one(s, "select count(*) from private.auth_sessions where id='" + old + "'")).isEqualTo("0");
+		assertThat(one(s, "select count(*) from private.auth_refresh_tokens where token_hash=sha256('v34'::bytea)")).isEqualTo("0");
+		assertThat(one(s, "select count(*) from private.admin_otp")).isEqualTo("0");
+		s.execute("begin");
+		s.execute("update private.accounts set password_hash='hash',password_changed_at=now() where id='" + appAdmin(s) + "'");
+		s.execute("set local role gym_app");
+		String attempt = one(s, "select attempt from private.admin_begin('upgrade.app',sha256('ip'::bytea),false,now(),5,900,3600,20)");
+		assertThat(one(s, "select stage||':'||(sid is null)||':'||(until_at=now()+interval '5 minutes') from private.admin_finish('"
+				+ attempt + "','hash',false,sha256('r'::bytea),now(),2592000,sha256('b'::bytea),null,300)")).isEqualTo("enroll:true:true");
+		s.execute("rollback");
 	}
 
 	/** V30 전후에 같아야 하는 모든 수업의 명단(X6)과 모든 회원의 상세(X5). */

@@ -73,9 +73,11 @@ abstract class CenterIntegrationTestSupport extends AuthIntegrationTestSupport {
 	Admin adminSession(UUID account, UUID admin) throws SQLException {
 		UUID session = UUID.randomUUID();
 		try (Connection c = deployConnection()) {
-			exec(c, "insert into private.auth_sessions (id, account_id, audience, last_active_at, expires_at) "
-					+ "values (?, ?, 'admin_web', ?, ?)", session, account, odt(this.clock.base()),
-					odt(this.clock.base().plus(Duration.ofDays(30))));
+			// 앱 관리자의 세션은 번호 확인 시각이 있어야 살아 있다(V35).
+			exec(c, "insert into private.auth_sessions (id, account_id, audience, last_active_at, expires_at, app_otp_at) "
+					+ "select ?, a, 'admin_web', t, ?, case when exists(select 1 from private.app_admins p "
+					+ "where p.account_id = a and p.revoked_at is null) then t end from (values (?::uuid, ?::timestamptz)) v(a, t)",
+					session, odt(this.clock.base().plus(Duration.ofDays(30))), account, odt(this.clock.base()));
 		}
 		String token = this.tokens.issueAccessToken(account, session, TokenService.AUDIENCE_ADMIN).value();
 		return new Admin(account, session, admin, token);

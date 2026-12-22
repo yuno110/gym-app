@@ -2,11 +2,14 @@ package com.gymapp.auth;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -22,42 +25,96 @@ import com.gymapp.auth.AdminAuthService.Access;
 import com.gymapp.auth.AdminAuthService.Center;
 import com.gymapp.auth.AdminAuthService.Identity;
 import com.gymapp.auth.AdminAuthService.Issued;
+import com.gymapp.auth.AdminAuthService.LoginResult;
+import com.gymapp.auth.AdminAuthService.LoginStep;
+import com.gymapp.auth.AdminOtpService.Enrollment;
+import com.gymapp.auth.AdminOtpService.Replaced;
+import com.gymapp.auth.AdminOtpService.Replacement;
+import com.gymapp.auth.AdminOtpService.Status;
 import com.gymapp.auth.AuthController.PasswordRequest;
 import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ApiResponse;
 import com.gymapp.common.api.ErrorCode;
+import com.gymapp.common.api.RequestIdDeserializer;
+
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminAuthController {
 
 	private static final String COOKIE = "__Secure-gym-admin";
+	/** 앱 관리자의 로그인 시도를 시작한 브라우저를 확인한다. 업무 권한은 없다. */
+	private static final String OTP_COOKIE = "__Secure-gym-admin-otp";
 	private final AdminAuthService auth;
+	private final AdminOtpService otp;
 
-	AdminAuthController(AdminAuthService auth) {
+	AdminAuthController(AdminAuthService auth, AdminOtpService otp) {
 		this.auth = auth;
+		this.otp = otp;
 	}
 
 	public record AdminLoginRequest(@NotNull String loginId, @NotNull String password) {}
 
 	@PostMapping("/auth/login")
-	ApiResponse<Access> adminLogin(@Valid @RequestBody AdminLoginRequest body, HttpServletRequest request,
+	ApiResponse<LoginStep> adminLogin(@Valid @RequestBody AdminLoginRequest body, HttpServletRequest request,
 			HttpServletResponse response) {
-		Issued result = this.auth.login(body.loginId(), body.password(), request.getRemoteAddr());
+		String old = cookie(request, OTP_COOKIE);
+		LoginResult result = this.auth.login(body.loginId(), body.password(), request.getRemoteAddr(), old);
 		setCookie(response, result.refresh());
+		if (old != null || result.browser() != null) setOtpCookie(response, result.browser());
+		return ApiResponse.success(result.step());
+	}
+
+	public record OtpEnrollmentRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID challengeId) {}
+	public record OtpVerifyRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID challengeId,
+			@NotNull @Pattern(regexp = "[0-9]{6}") String code) {}
+	public record OtpConfirmRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID replacementId,
+			@NotNull @Positive Integer expectedVersion, @NotNull @Pattern(regexp = "[0-9]{6}") String code) {}
+	public record OtpCancelRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID replacementId) {}
+
+	@PostMapping("/auth/otp/enrollment")
+	ApiResponse<Enrollment> adminOtpEnroll(@Valid @RequestBody OtpEnrollmentRequest body, HttpServletRequest request) {
+		return ApiResponse.success(this.otp.enroll(body.challengeId(), cookie(request, OTP_COOKIE), request.getRemoteAddr()));
+	}
+
+	@PostMapping("/auth/otp/verify")
+	ApiResponse<Access> adminOtpVerify(@Valid @RequestBody OtpVerifyRequest body, HttpServletRequest request,
+			HttpServletResponse response) {
+		Issued result = this.otp.verify(body.challengeId(), cookie(request, OTP_COOKIE), body.code(),
+				request.getRemoteAddr());
+		setCookie(response, result.refresh());
+		setOtpCookie(response, null);
 		return ApiResponse.success(result.access());
+	}
+
+	@PostMapping("/auth/otp/replacements")
+	ApiResponse<Replacement> adminOtpReplace(@Valid @RequestBody PasswordRequest body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.otp.replace(principal.actor(), body.password()));
+	}
+
+	@PostMapping("/auth/otp/replacements/confirm")
+	ApiResponse<Replaced> adminOtpReplaceConfirm(@Valid @RequestBody OtpConfirmRequest body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.otp.confirm(principal.actor(), body.replacementId(), body.expectedVersion(),
+				body.code()));
+	}
+
+	@PostMapping("/auth/otp/replacements/cancel")
+	ApiResponse<Replaced> adminOtpReplaceCancel(@Valid @RequestBody OtpCancelRequest body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.otp.cancel(principal.actor(), body.replacementId()));
+	}
+
+	@GetMapping("/auth/otp/status")
+	ApiResponse<Status> adminOtpStatus(@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.otp.status(principal.actor()));
 	}
 
 	@PostMapping("/auth/refresh")
 	ApiResponse<Access> adminRefresh(HttpServletRequest request, HttpServletResponse response) {
-		String token = null;
-		if (request.getCookies() != null) {
-			for (var cookie : request.getCookies()) {
-				if (!COOKIE.equals(cookie.getName())) continue;
-				if (token != null) throw new ApiException(ErrorCode.SESSION_INVALID);
-				token = cookie.getValue();
-			}
-		}
+		String token = cookie(request, COOKIE);
 		try {
 			Issued result = this.auth.refresh(token);
 			setCookie(response, result.refresh());
@@ -69,10 +126,31 @@ public class AdminAuthController {
 		}
 	}
 
+	/** 없거나 같은 이름이 둘 이상이거나 서버가 만든 형식이 아니면 null이다. */
+	private static String cookie(HttpServletRequest request, String name) {
+		String value = null;
+		if (request.getCookies() != null) {
+			for (var cookie : request.getCookies()) {
+				if (!name.equals(cookie.getName())) continue;
+				if (value != null) return null;
+				value = cookie.getValue();
+			}
+		}
+		return value != null && value.matches("[A-Za-z0-9_-]{43}") ? value : null;
+	}
+
 	private void setCookie(HttpServletResponse response, String value) {
-		ResponseCookie cookie = ResponseCookie.from(COOKIE, value == null ? "" : value)
+		setCookie(response, COOKIE, value, this.auth.lifetime());
+	}
+
+	private void setOtpCookie(HttpServletResponse response, String value) {
+		setCookie(response, OTP_COOKIE, value, this.otp.lifetime());
+	}
+
+	private static void setCookie(HttpServletResponse response, String name, String value, int seconds) {
+		ResponseCookie cookie = ResponseCookie.from(name, value == null ? "" : value)
 			.httpOnly(true).secure(true).sameSite("Strict").path("/api/v1/admin/auth")
-			.maxAge(value == null ? 0 : this.auth.lifetime()).build();
+			.maxAge(value == null ? 0 : seconds).build();
 		response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
 	}
 

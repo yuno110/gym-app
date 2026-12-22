@@ -21,6 +21,9 @@ gym:
       secret: ${GYM_JWT_SECRET:bG9jYWwtb25seS1qd3Qta2V5LWRvLW5vdC11c2UtaW4tcHJvZHVjdGlvbiEhIQ==}
     otp:
       hash-secret: ${GYM_OTP_HASH_SECRET:bG9jYWwtb25seS1vdHAtaGFzaC1zZWNyZXQtZG8tbm90LXVzZS1pbi1wcm9kIQ==}
+    admin-otp:
+      keys: ${GYM_ADMIN_OTP_KEYS:1:bG9jYWwtb25seS1hZG1pbi1vdHAtbm90LWluLXByb2Q=}
+      issuer: ${GYM_ADMIN_OTP_ISSUER:gym-app local}
     sms:
       fake:
         enabled: true

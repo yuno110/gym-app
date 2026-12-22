@@ -43,6 +43,8 @@ dependencies {
 	implementation 'org.flywaydb:flyway-database-postgresql'
 	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.13.0'
 	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.13.0'
+	// 앱 관리자 인증 앱 등록용 QR. 비밀값을 외부 서비스에 보내지 않고 서버에서 그린다. Apache-2.0, 딸린 의존성 없음.
+	implementation 'com.google.zxing:core:3.5.4'
 	runtimeOnly 'org.postgresql:postgresql'
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
