@@ -156,7 +156,7 @@ export type Activity = {
     operation: ActivityOperation;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     eventId: string;
@@ -168,10 +168,10 @@ export type Activity = {
     operation: ActivityOperation;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 };
 
-export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
+export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement';
 
 export type ActivityDetailSuccess = {
     data: ActivityDetail;
@@ -202,7 +202,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -226,7 +226,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -250,7 +250,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -274,7 +274,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -296,7 +296,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -320,7 +320,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -342,7 +342,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -366,7 +366,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -390,7 +390,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -412,7 +412,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -438,13 +438,72 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
 };
 
 /**
  * U43 선행 권한을 포함한 전체 선택 목록. 빈 배열 허용. 자동 부여하지 않는다.
  */
 export type StaffPermissions = Array<'schedule_read' | 'roster_read' | 'attendance_write' | 'notice_read' | 'member_read' | 'application_manage' | 'pass_read' | 'pass_manage' | 'class_manage' | 'booking_manage' | 'notice_manage' | 'history_read'>;
+
+export type AnnouncementsSuccess = {
+    data: Announcements;
+    error: null;
+    ok: true;
+};
+
+export type Announcements = Array<{
+    announcementId: string;
+    isPinned: boolean;
+    publishedAt: string;
+    title: string;
+}>;
+
+export type AnnouncementBody = {
+    body: string;
+    /**
+     * 맨 위에 고정할지. 게시할 때만 정한다.
+     */
+    isPinned: boolean;
+    requestId: string;
+    title: string;
+};
+
+export type AnnouncementResultSuccess = {
+    data: AnnouncementResult;
+    error: null;
+    ok: true;
+};
+
+export type AnnouncementResult = {
+    announcementId: string;
+};
+
+export type FailureRequestConflict = {
+    data: null;
+    error: {
+        code: 'REQUEST_CONFLICT';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type AnnouncementDetailSuccess = {
+    data: AnnouncementDetail;
+    error: null;
+    ok: true;
+};
+
+export type AnnouncementDetail = {
+    announcementId: string;
+    /**
+     * 저장한 그대로의 글. 줄바꿈을 지키고 서식 없는 글자로만 보여 준다.
+     */
+    body: string;
+    isPinned: boolean;
+    publishedAt: string;
+    title: string;
+};
 
 export type AdminBookBody = {
     centerMemberId: string;
@@ -512,15 +571,6 @@ export type FailurePassTypeMismatch = {
     data: null;
     error: {
         code: 'PASS_TYPE_MISMATCH';
-        retryable: false;
-    };
-    ok: false;
-};
-
-export type FailureRequestConflict = {
-    data: null;
-    error: {
-        code: 'REQUEST_CONFLICT';
         retryable: false;
     };
     ok: false;
@@ -1307,6 +1357,18 @@ export type QueryBody = AdminCommand;
 export type AdminCommand = {
     centerId: string;
     input: {
+        body: string;
+        /**
+         * 맨 위에 고정할지. 게시할 때만 정한다.
+         */
+        isPinned: boolean;
+        title: string;
+    };
+    operation: 'publish_announcement';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
         centerMemberId: string;
         classId: string;
         passId: string;
@@ -1740,7 +1802,7 @@ export type CommandResult = AdminQueryResult;
 export type AdminQueryResult = {
     state: 'UNKNOWN';
 } | {
-    result: Approved | BookingResult | CenterMemberResult | CenterRef | ClassResult | ClassTypeResult | Empty | HoldResult | JoinResult | PassResult | StaffRef;
+    result: AnnouncementResult | Approved | BookingResult | CenterMemberResult | CenterRef | ClassResult | ClassTypeResult | Empty | HoldResult | JoinResult | PassResult | StaffRef;
     state: 'DONE';
 };
 
@@ -2084,7 +2146,7 @@ export type ListActivitiesData = {
     query: {
         fromDate: string;
         untilDate: string;
-        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement';
     };
     url: '/api/v1/admin/centers/{centerId}/activities';
 };
@@ -2166,6 +2228,140 @@ export type GetActivityResponses = {
 };
 
 export type GetActivityResponse = GetActivityResponses[keyof GetActivityResponses];
+
+export type ListCenterAnnouncementsData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/announcements';
+};
+
+export type ListCenterAnnouncementsErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListCenterAnnouncementsError = ListCenterAnnouncementsErrors[keyof ListCenterAnnouncementsErrors];
+
+export type ListCenterAnnouncementsResponses = {
+    /**
+     * 성공
+     */
+    200: AnnouncementsSuccess;
+};
+
+export type ListCenterAnnouncementsResponse = ListCenterAnnouncementsResponses[keyof ListCenterAnnouncementsResponses];
+
+export type PublishAnnouncementData = {
+    body: AnnouncementBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/announcements';
+};
+
+export type PublishAnnouncementErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type PublishAnnouncementError = PublishAnnouncementErrors[keyof PublishAnnouncementErrors];
+
+export type PublishAnnouncementResponses = {
+    /**
+     * 성공
+     */
+    200: AnnouncementResultSuccess;
+};
+
+export type PublishAnnouncementResponse = PublishAnnouncementResponses[keyof PublishAnnouncementResponses];
+
+export type GetCenterAnnouncementData = {
+    body?: never;
+    path: {
+        centerId: string;
+        announcementId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/announcements/{announcementId}';
+};
+
+export type GetCenterAnnouncementErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetCenterAnnouncementError = GetCenterAnnouncementErrors[keyof GetCenterAnnouncementErrors];
+
+export type GetCenterAnnouncementResponses = {
+    /**
+     * 성공
+     */
+    200: AnnouncementDetailSuccess;
+};
+
+export type GetCenterAnnouncementResponse = GetCenterAnnouncementResponses[keyof GetCenterAnnouncementResponses];
 
 export type AdminBookData = {
     body: AdminBookBody;

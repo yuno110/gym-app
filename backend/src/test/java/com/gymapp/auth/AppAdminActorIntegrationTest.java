@@ -149,10 +149,10 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		Admin mixed = new Admin(account, gym.admin().sessionId(), null, app.token());
 		fails("GA001", () -> command(mixed, c, "create_class_type", request, name));
 		fails("GA002", () -> command(app, c, "create_class_type", request, Map.of("name", "시험", "actor_id", qualification)));
-		// V22에서 연 다섯 업무와 V29의 출석, V31의 수업 변경, V32의 대신 홀딩 신청은 사유·대상이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
+		// V22에서 연 다섯 업무와 V29의 출석, V31의 수업 변경, V32의 대신 홀딩 신청, V33의 공지는 필수 입력이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
 		for (String op : List.of("admin_cancel_booking", "revoke_pass", "admin_disconnect", "change_pass_end",
 				"adjust_uses", "set_attendance", "update_class", "change_capacity", "cancel_class",
-				"admin_create_hold")) {
+				"admin_create_hold", "publish_announcement")) {
 			fails("GA002", () -> command(app, c, op, request, Map.of()));
 		}
 		for (String op : List.of("reset_coach", "unknown")) {
@@ -445,7 +445,7 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 			  and (grantee<>'gym_activity_detail' or privilege_type<>'SELECT')""")).isZero();
 		assertThat(count("""
 			select count(*) from pg_constraint where confrelid='private.center_actions'::regclass
-			  and contype='f' and convalidated and array_length(conkey,1)=4""")).isEqualTo(7);
+			  and contype='f' and convalidated and array_length(conkey,1)=4""")).isEqualTo(8);
 		try (Connection db = deployConnection()) {
 			db.setAutoCommit(false);
 			actor(db, app);

@@ -399,6 +399,36 @@ export type CenterSearch = Array<{
     status: 'none' | 'pending' | 'rejected' | 'active';
 }>;
 
+export type AnnouncementsSuccess = {
+    data: Announcements;
+    error: null;
+    ok: true;
+};
+
+export type Announcements = Array<{
+    announcementId: string;
+    isPinned: boolean;
+    publishedAt: string;
+    title: string;
+}>;
+
+export type AnnouncementDetailSuccess = {
+    data: AnnouncementDetail;
+    error: null;
+    ok: true;
+};
+
+export type AnnouncementDetail = {
+    announcementId: string;
+    /**
+     * 저장한 그대로의 글. 줄바꿈을 지키고 서식 없는 글자로만 보여 준다.
+     */
+    body: string;
+    isPinned: boolean;
+    publishedAt: string;
+    title: string;
+};
+
 export type CalendarDaysSuccess = {
     data: CalendarDays;
     error: null;
@@ -713,6 +743,20 @@ export type MemberCommand = {
     operation: 'register_device';
     requestId: string;
 } | {
+    centerId?: string | null;
+    input: {
+        [key: string]: never;
+    };
+    operation: 'mark_all_read';
+    requestId: string;
+} | {
+    centerId?: string | null;
+    input: {
+        notificationId: string;
+    };
+    operation: 'mark_read';
+    requestId: string;
+} | {
     centerId?: null;
     input: {
         birthDate: string;
@@ -758,7 +802,7 @@ export type CommandResult = MemberQueryResult;
 export type MemberQueryResult = {
     state: 'UNKNOWN';
 } | {
-    result: BookingResult | DeviceResult | Empty | HoldResult | JoinResult | MemberResult;
+    result: BookingResult | DeviceResult | Empty | HoldResult | JoinResult | MemberResult | NotificationResult;
     state: 'DONE';
 };
 
@@ -772,6 +816,10 @@ export type HoldResult = {
 
 export type MemberResult = {
     memberId: string;
+};
+
+export type NotificationResult = {
+    notificationId: string;
 };
 
 export type HoldResultSuccess = {
@@ -879,6 +927,17 @@ export type Notifications = Array<{
     registrationResult: 'approved' | 'rejected' | null;
     title: string;
 }>;
+
+export type ReadBody = {
+    centerId?: string | null;
+    requestId: string;
+};
+
+export type NotificationResultSuccess = {
+    data: NotificationResult;
+    error: null;
+    ok: true;
+};
 
 export type ProfileRequest = {
     birthDate: string;
@@ -1492,6 +1551,101 @@ export type SearchCentersResponses = {
 };
 
 export type SearchCentersResponse = SearchCentersResponses[keyof SearchCentersResponses];
+
+export type ListAnnouncementsData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/centers/{centerId}/announcements';
+};
+
+export type ListAnnouncementsErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     */
+    403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListAnnouncementsError = ListAnnouncementsErrors[keyof ListAnnouncementsErrors];
+
+export type ListAnnouncementsResponses = {
+    /**
+     * 성공
+     */
+    200: AnnouncementsSuccess;
+};
+
+export type ListAnnouncementsResponse = ListAnnouncementsResponses[keyof ListAnnouncementsResponses];
+
+export type GetAnnouncementData = {
+    body?: never;
+    path: {
+        centerId: string;
+        announcementId: string;
+    };
+    query?: never;
+    url: '/api/v1/centers/{centerId}/announcements/{announcementId}';
+};
+
+export type GetAnnouncementErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     */
+    403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * STATE_CHANGED
+     */
+    409: FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetAnnouncementError = GetAnnouncementErrors[keyof GetAnnouncementErrors];
+
+export type GetAnnouncementResponses = {
+    /**
+     * 성공
+     */
+    200: AnnouncementDetailSuccess;
+};
+
+export type GetAnnouncementResponse = GetAnnouncementResponses[keyof GetAnnouncementResponses];
 
 export type GetCalendarData = {
     body?: never;
@@ -2347,6 +2501,98 @@ export type ListNotificationsResponses = {
 };
 
 export type ListNotificationsResponse = ListNotificationsResponses[keyof ListNotificationsResponses];
+
+export type MarkAllReadData = {
+    body: ReadBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/notifications/read-all';
+};
+
+export type MarkAllReadErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     */
+    403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * REQUEST_CONFLICT
+     */
+    409: FailureRequestConflict;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type MarkAllReadError = MarkAllReadErrors[keyof MarkAllReadErrors];
+
+export type MarkAllReadResponses = {
+    /**
+     * 성공
+     */
+    200: EmptySuccess;
+};
+
+export type MarkAllReadResponse = MarkAllReadResponses[keyof MarkAllReadResponses];
+
+export type MarkReadData = {
+    body: ReadBody;
+    path: {
+        notificationId: string;
+    };
+    query?: never;
+    url: '/api/v1/me/notifications/{notificationId}/read';
+};
+
+export type MarkReadErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     */
+    403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * REQUEST_CONFLICT
+     */
+    409: FailureRequestConflict;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type MarkReadError = MarkReadErrors[keyof MarkReadErrors];
+
+export type MarkReadResponses = {
+    /**
+     * 성공
+     */
+    200: NotificationResultSuccess;
+};
+
+export type MarkReadResponse = MarkReadResponses[keyof MarkReadResponses];
 
 export type UpdateProfileData = {
     body: ProfileRequest;

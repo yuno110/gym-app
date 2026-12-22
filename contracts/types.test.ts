@@ -131,6 +131,20 @@ admin.adminCreateHold({ path: { centerId: id, passId: id }, body: proxyHold });
 admin.adminCreateHold({ path: { centerId: id, passId: id }, body: { ...proxyHold, reason: id } });
 // @ts-expect-error 센터의 대신 신청은 회원 앱에 노출하지 않는다.
 member.adminCreateHold;
+const announcementInput: admin.AnnouncementBody = { title: id, body: id, isPinned: true, requestId: id };
+// @ts-expect-error 공지에는 사유가 없다.
+admin.publishAnnouncement({ path: { centerId: id }, body: { ...announcementInput, reason: id } });
+// @ts-expect-error 고정 여부는 늘 보낸다.
+const unpinned: admin.AnnouncementBody = { title: id, body: id, requestId: id };
+// @ts-expect-error 공지 게시는 회원 앱에 노출하지 않는다.
+member.publishAnnouncement;
+// @ts-expect-error 알림 읽음은 관리자 웹에 없다.
+admin.markAllRead;
+declare const noticeRow: member.Announcements[number];
+// @ts-expect-error 목록에는 본문이 없다.
+noticeRow.body;
+const readInputs: member.ReadBody[] = [{ requestId: id }, { requestId: id, centerId: null }, { requestId: id, centerId: id }];
+const readLookup: member.QueryBody = { operation: 'mark_all_read', centerId: null, requestId: id, input: {} };
 const classClosings: admin.ClassCancelBody[] = [{ requestId: id }, { requestId: id, expectedConfirmedCount: 0, expectedWaitingCount: 1 },
   { requestId: id, expectedConfirmedCount: 1, expectedWaitingCount: 1, reason: id }];
 const closedAt = 'reason' in activityDetail && activityDetail.operation === 'cancel_class'

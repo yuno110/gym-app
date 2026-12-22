@@ -39,7 +39,7 @@
 
 1. DB를 HTTP로 직접 노출하지 않는다. Spring 접속 역할(`gym_app`, 로그인 가능·NOINHERIT·NOBYPASSRLS)은 api 진입 함수와 28 조회, 허용된 private 진입점 EXECUTE와 아래 잠금 표 권한만 받는다. 런타임에는 CREATE·소유권·역할 전환·TRUNCATE·REFERENCES·TRIGGER·GRANT OPTION을 주지 않는다. 테이블과 스키마는 배포 전용 NOLOGIN 역할 `gym_deploy` 소유다([역할 표](#roles)). 전환 전에는 `auth.users` FK 때문에 31만 `postgres` 소유 예외였으나 31이 우리 계정 표가 되면서 이 예외는 없다. 31~38도 `gym_deploy` 소유와 ENABLE·FORCE RLS를 적용한다.
 2. 앱 객체의 PUBLIC·Spring 접속 역할·기타 자동 부여된 역할에서 기존 테이블·열·시퀀스·함수·스키마 권한을 먼저 회수한다. 실제 생성 역할별로 전역 기본 PUBLIC EXECUTE를 회수하고 각 스키마의 추가 기본 부여도 제거한다. 기존 객체는 별도 처리하고 생성·회수·선별 부여를 같은 거래로 묶는다. [기본 권한은 기존 객체에 소급되지 않으며 전역 부여는 스키마별 회수로 취소되지 않는다](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html). 전역 회수는 함수를 만드는 `gym_*` 역할마다 배포 거래 안에서 `SET ROLE` 뒤 `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`으로 한다. 관리 역할이 `FOR ROLE`로 대신 실행하면 그 역할의 권한 상속(INHERIT)이 필요해 `42501 permission denied to change default privileges`로 거절된 실측이 있다(8-9, Supabase `postgres` 기준). 관리형 공급자의 관리 역할에서 같은지는 **D6 뒤 재확인**한다. 우리 마이그레이션은 public에 객체를 만들지 않는다.
-3. Spring 접속 역할은 api와 필요한 private 진입점의 스키마 USAGE, 공지 열 조회를 구현하면 app USAGE를 받는다(V21까지는 없음). core 사용 금지다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. 관리 역할도 `gym_*` 역할의 구성원 INHERIT와 SET을 평소 모두 FALSE로 둔다. `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다. 예외는 두 가지다. 배포(마이그레이션) 거래 안에서는 `SET ROLE`로 소유자를 정하는 구간 동안만 SET을 켜고([배포 거래의 SET](#deploy-set)), 백업 복원 작업 동안은 복원 대상 역할의 INHERIT·SET을 일시 완화한다([백업 복원](#restore)). 어느 쪽이든 끝나면 `pg_auth_members`에서 INHERIT·SET이 모두 FALSE인지 확인한다(사용자 결정 2026-12-17: 배포 때만 SET TRUE). 두 예외의 구체 방식은 관리형 공급자에서 **D6 뒤 재확인**한다.
+3. Spring 접속 역할은 api와 필요한 private 진입점의 스키마 USAGE, app USAGE는 받지 않는다. 공지도 V33의 진입 함수로 읽는다. core 사용 금지다. 소유자는 참조 스키마 USAGE와 실제 사용하는 열·함수만 받는다. 권한 상속·SET ROLE로 다른 소유자가 되지 못하게 한다. 관리 역할도 `gym_*` 역할의 구성원 INHERIT와 SET을 평소 모두 FALSE로 둔다. `gym_*` 역할끼리는 구성원 관계가 없어 서로 `SET ROLE`할 수 없다. 예외는 두 가지다. 배포(마이그레이션) 거래 안에서는 `SET ROLE`로 소유자를 정하는 구간 동안만 SET을 켜고([배포 거래의 SET](#deploy-set)), 백업 복원 작업 동안은 복원 대상 역할의 INHERIT·SET을 일시 완화한다([백업 복원](#restore)). 어느 쪽이든 끝나면 `pg_auth_members`에서 INHERIT·SET이 모두 FALSE인지 확인한다(사용자 결정 2026-12-17: 배포 때만 SET TRUE). 두 예외의 구체 방식은 관리형 공급자에서 **D6 뒤 재확인**한다.
 4. 표 전부(01~28, 31~39) ENABLE 및 FORCE ROW LEVEL SECURITY를 적용한다. 객체 소유자에게 실행 계정을 겸하게 하지 않는다. superuser·BYPASSRLS 역할은 정책을 우회할 수 있어 요청 처리에 사용하지 않는다. 전환 전의 예외(auth 관리 객체 읽기 래퍼, 미러 정기 대조)는 폐기했다. [행 보안과 소유자 예외](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)를 따른다.
 
 <a id="roles"></a>
@@ -71,7 +71,7 @@
 | `gym_result_read` | 추가(V9, 가칭) | X8 `private.get_command_result` 소유자 | private·app USAGE, 25 actor_kind·actor_id·operation·request_id·input_hash·result_code·result_ref SELECT와 현재 주체 정책(회원은 본인 계정의 01 N, 관리자는 본인 계정의 미회수 04 A의 행), 정책용 01 id·auth_user_id(본인)·04 id·auth_user_id·revoked_at(본인) SELECT. `request_actor`·`check_actor`·`command_center`·`command_arguments`·`json_integer`·`utc_text`·`command_input_hash`·`resolve_result` EXECUTE. EXECUTE는 `gym_app`만. 접수 소유자는 "검사와 26 추가만"이라 결과 읽기를 더하지 않고 따로 둠 |
 | `gym_command_entry` | 추가 | 조합 함수 call_command·call_system_command 소유자(단순화 결정 9) | 표 권한 없음. 접수 함수와 run_command와 작업 문맥 검사 EXECUTE만 |
 | `gym_auth` | 추가 | 인증 진입 함수 소유자(V2) | private USAGE, 31~35의 동작별 열 권한과 정책, 잠금 함수 세 개와 `private.request_actor` EXECUTE. 진입 함수 15개(`private.auth_*`, V3에서 A6 `auth_change_phone` 추가·`auth_logout` 인자 변경)를 SECURITY DEFINER로 소유. V3부터 01 `auth_user_id` 읽기(찾기 발송의 가입 완료 확인)와 change_phone·remove_device EXECUTE |
-| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 공지 열, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 EXECUTE(V3 기준 15개), V3부터 signup_status·complete_signup·request_withdrawal·register_device EXECUTE, V4부터 센터·신청 진입 7개, V5부터 회원 조회 13·14·16·17·18 진입 5개 EXECUTE(변경은 V4의 call_command), V8부터 11 `private.preview_disconnect` EXECUTE(12·38 변경은 V4의 call_command), V9부터 15 `private.get_calendar`·X5 `private.get_center_member`·X6 `private.get_class_roster`·X8 `private.get_command_result` EXECUTE, V10은 추가 없음(19~21·46~52 변경은 V4의 call_command). 31~39과 업무 표(01~26) 권한, app·core USAGE 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). V12·13 공통 작업과 V15~20의 추가 권한은 아래 표 참조 |
+| `gym_app` | 추가(확정) | Spring 접속 역할(LOGIN) | api USAGE·EXECUTE, 28 SELECT, 허용 진입점 EXECUTE. V2부터 private USAGE와 인증 진입 함수 EXECUTE(V3 기준 15개), V3부터 signup_status·complete_signup·request_withdrawal·register_device EXECUTE, V4부터 센터·신청 진입 7개, V5부터 회원 조회 13·14·16·17·18 진입 5개 EXECUTE(변경은 V4의 call_command), V8부터 11 `private.preview_disconnect` EXECUTE(12·38 변경은 V4의 call_command), V9부터 15 `private.get_calendar`·X5 `private.get_center_member`·X6 `private.get_class_roster`·X8 `private.get_command_result` EXECUTE, V10은 추가 없음(19~21·46~52 변경은 V4의 call_command). 31~39과 업무 표(01~26) 권한, app·core USAGE 없음. 역할은 V1이 NOLOGIN으로 만들고 LOGIN·암호는 환경 준비 단계가 준다(로컬은 `backend/docker/initdb`가 DB를 처음 만들 때 생성). V12·13 공통 작업과 V15~20의 추가 권한은 아래 표 참조 |
 | `gym_session_mirror`·`gym_admin_flag_mirror`·`gym_phone_sync` | 폐기 | 전환 전 미러·번호 동기화 트리거 소유자 | 해당 표·트리거와 함께 없앤다 |
 | `gym_op_drain`·`gym_op_commands` | 폐기 | 전환 전 실행기·정지 제어 | 한 거래 실행으로 필요 없다(동시성 단순화) |
 
@@ -236,6 +236,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 **직접 권한**은 `private.shedlock`의 위 열·동작과 V15의 28 공개 네 열 SELECT만 허용한다. 추후 20의 Spring 접속 역할 열 SELECT를 추가한다. 그 외 모든 표에서 공개·미완료·회원·등록·관리자·운영·작업·Spring의 직접 네 동작은 모두 거절한다. 20도 원표 직접 경로는 없다. 업무 표는 공개 및 로그인 후 모두 직접 쓰기 금지다. PUBLIC 자체에 부여하지 않는다.
 
 - 28은 Spring 접속 역할의 SELECT USING을 platform이 ios 또는 android인 행으로 제한하고 platform, minimum_build, latest_build, store_url만 준다. 추가 열과 공통 시각은 숨긴다. 전환 전 정책 `app_versions_public_select`의 대상 역할(anon, authenticated)만 Spring 접속 역할로 바꾸고 조건은 그대로 둔다(결정 D3).
+- **V33 구현은 이 설계와 다르다.** Spring 접속 역할에 20의 권한을 주지 않고 회원용·관리자용 진입 함수로 읽는다([V33](#v33-app)). 아래는 이전 설계다.
 - 20은 Spring 접속 역할의 SELECT USING을 비노출 판정 함수 private.can_read_announcement(center_id)가 참일 때로 둔다. 함수는 거래 한정 설정값의 현재 세션으로 등록 M(C) 또는 A(C)인지 확인해 참·거짓만 준다. 별도 주체 인자를 받지 않는다. id, center_id, title, body, is_pinned, published_at만 허용한다. 목록은 body도 뺀다. 본문은 같은 범위의 상세에서만 반환한다. 열 권한만으로 본문과 목록을 구분할 수 없으므로 api 반환형도 고정한다.
 - **함수 내부 표기**에서 R/I/U/D는 각각 SELECT/INSERT/UPDATE/DELETE다. ‘등록’은 회원 권한도 포함한다. 각 칸은 해당 주체의 허용 호출이 일으킬 수 있는 효과의 상한이다. 빈 권한은 –로 쓴다. 관리자 R도 호출별 반환 열을 합쳐 공개하지 않는다. R에는 내부 판정·집계가 포함되며 클라이언트 반환은 3절로 좁힌다. 공통 검사·잠금·접수·후속 처리와 자동 부수 효과는 마지막 칸을 합쳐 읽는다. 운영·서버도 마지막 칸의 지정 경로에만 해당한다. 연쇄 삭제·SET NULL은 FK 효과로만 허용하며 자식에 독립 변경 권한을 추가하지 않는다. 탈퇴 센터 선별과 신청 삭제 검산의 R은 각각 06·07의 지정 키만 내부에서 읽는 권한이다.
 - **공통 시각**은 [04의 구분](04-table-specification.md#rules)과 [05의 기록 시각](05-database-functions.md#contract)을 따른다. 37·38에는 공통 시각 열이 없다. 나머지 표는 INSERT 시 created_at을 DB 기본값 clock_timestamp()로 채운다. 변경형(01·04~06·08·11·13·14·16·17·21~25·28·31~35)에만 비노출 SECURITY INVOKER 행 트리거 함수를 둔다. BEFORE INSERT는 NEW.updated_at을 NEW.created_at과 같게, BEFORE UPDATE는 created_at을 보존하고 NEW.updated_at을 clock_timestamp()로 설정해 NEW를 반환한다. 별도 테이블 쓰기 없이 WITH CHECK 전에 적용한다. [PostgreSQL 행 트리거](https://www.postgresql.org/docs/current/trigger-definition.html)를 따른다.
@@ -328,7 +329,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 ### 경로 규칙
 
-- api 함수 소유자는 테이블 권한이 없는 배포 전용 역할이다. 모두 SECURITY INVOKER다. **열 조회**는 20의 RLS와 열 권한을 그대로 쓴다. private.can_read_announcement는 Spring 접속 역할에만 EXECUTE를 주는 검사 전용 SECURITY DEFINER다. 비공개 check_actor는 검사 소유자로 01·04·08과 31·32의 최소 식별·상태 판정 열만 읽는다. 이 역할의 SELECT 정책에는 다시 검사 함수를 넣지 않는다. 자기 참조 재귀와 임의 U·S 조회를 막는다. 회원 조회 소유자는 정책 평가에 필요한 private USAGE와 현재 세션 판정 함수 EXECUTE만 검사 경로에서 받는다. 정책용 함수는 행의 식별자를 받아 거래 한정 설정값의 주체로 check_actor를 호출하고 일치 여부만 반환한다.
+- api 함수 소유자는 테이블 권한이 없는 배포 전용 역할이다. 모두 SECURITY INVOKER다. 20의 열 조회와 private.can_read_announcement는 만들지 않았다([V33](#v33-app)). 비공개 check_actor는 검사 소유자로 01·04·08과 31·32의 최소 식별·상태 판정 열만 읽는다. 이 역할의 SELECT 정책에는 다시 검사 함수를 넣지 않는다. 자기 참조 재귀와 임의 U·S 조회를 막는다. 회원 조회 소유자는 정책 평가에 필요한 private USAGE와 현재 세션 판정 함수 EXECUTE만 검사 경로에서 받는다. 정책용 함수는 행의 식별자를 받아 거래 한정 설정값의 주체로 check_actor를 호출하고 일치 여부만 반환한다.
 - **조회·즉시·변경**은 api의 얇은 invoker와 대응하는 private 진입점 양쪽의 정확한 서명에 EXECUTE가 필요하다. 모두 Spring 접속 역할에만 부여한다. 공개·회원·관리자 구분은 Spring의 엔드포인트 보호와 진입점이 함께 강제한다. 예를 들어 api.book_class → private.call_command이며 직접 후자를 불러도 같은 검사를 거친다. 시각·역할·주체를 인자로 받지 않는다. V19 직원 계정은 별도 api 래퍼 없이 위 전용 private 진입점만 호출한다.
 - private 진입점은 원본·민감 열과 변경 권한을 호출자에게 주지 않기 위해 SECURITY DEFINER로 둔다. 소유자는 공개 번호 검사, 본인 조회, 등록 집계, 관리자 조회, 가입, 개인 변경, 조합, 접수, 실행, 각 서버 작업별로 분리한다. 공개용은 01.phone 존재 검사와 36 전용 집계만 가능하다. 조회용은 읽기 전용이다. 접수용은 검사와 26 추가만 가능하고 실행 권한을 갖지 않는다(원칙 유지). 조합 함수 소유자(`gym_command_entry`)는 표 권한 없이 접수 함수와 run_command만 부른다. run_command는 거래 한정 handoff 값과 Q가 맞을 때만 실행한다(동시성 단순화 결정 9).
 - 내부 private·core는 상위 전용 소유자가 이미 필요한 권한을 가진 경우 invoker, 검사·업무별 권한을 분리할 때만 별도 소유자의 definer로 둔다. 아래 표에서 ‘전용’은 그 기능의 역할이 소유하는 definer, ‘상속’은 실행 문맥을 유지하는 invoker다. 상속 함수의 정의 소유자도 배포 전용이다. definer 안에서는 current_user가 소유자이므로 사용자 식별에 쓰지 않는다. 역할별 테이블 권한은 2절과 담당 함수의 실제 참조 교집합만 준다. 권 이력·발송 준비·신호 수신·복구·승인 순서·인원 집계·지난 권 이름·알림 생성·해제 중단은 서로 다른 전용 역할이다. 05에 없는 전용 함수 이름은 구현 후보로 둔다.
@@ -356,7 +357,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 19~21 | create_hold, cancel_hold, end_hold | 등록 접수 | 본인 미회수 P·해당 H의 상태 |
 | 22~23 | book_class, cancel_booking | 등록 접수 | 자기 권 신규·자기 확정만 취소 |
 | 24~25 | join_waitlist, cancel_wait | 등록 접수 | 만석·대기 가능, 자기 유효 대기만 취소 |
-| 26~27 | list_announcements, get_announcement | 등록 또는 관리자 열 조회 | C 일치, 상세 G 일치 |
+| 26~27 | list_announcements, get_announcement / list_center_announcements, get_center_announcement | 등록 조회 / 관리자 조회([V33](#v33-app)) | C 일치, 상세 G 일치. 회원은 운영 중인 C만 |
 | 28 | list_notifications | 회원 조회 | 5절 표시 범위 |
 | 29~30 | mark_read, mark_all_read | 회원 즉시 | 같은 표시 범위, 기존 읽음 유지 |
 | 31 | set_push_preferences | 회원 즉시 | 전체와 허용 종류별 설정만 |
@@ -492,7 +493,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 - 비노출 함수는 HTTP로 노출하지 않는다. Spring만 DB에 접속하고 작업별 함수 EXECUTE로 범위를 나눈다. DB 자격·접근 토큰 서명 키·인증번호 해시 비밀(IP 해시 겸용)·SMS 업체 키·푸시 업체 키·신호 암호화 키는 서버 비밀 저장소에 용도별로 격리하고 교체·폐기 경로를 시험한다. 로컬은 `.env`, 클라우드 비밀 저장소는 호스팅을 정할 때 확정한다(결정 D7).
 - 갱신 토큰은 키 없는 SHA-256으로 해시하므로 따로 둘 비밀이 없다. 토큰 원문이 256비트 난수라 키 없이도 해시에서 원문을 찾을 수 없다(04 33).
 - 앱·웹·Git·URL·예약 명령·오류에 비밀을 남기지 않는다. 로그는 동작·결과 코드·비식별 상관값과 처리 건수 위주로 제한한다. 본문·파라미터·토큰·인증번호·번호·이름·생일·성별·사본·동의 원문·기기 토큰·인계 검토 원문·기기 참조는 DB 오류와 외부 추적 도구까지 마스킹한다. 예외는 `local`·`test` 프로필의 가짜 SMS 발송기 하나로, 문자를 보내지 않는 대신 인증번호와 번호 뒤 4자리를 로그에 찍는다. 이 발송기는 그 두 프로필에서 설정을 켰을 때만 만들어지고 `prod`가 함께 켜지면 기동을 거부한다([01 9장](../foundation/01-tech-stack.md#개발-중-테스트)). 25·26에는 05가 정한 해시·참조·실행 최소 인자만 둔다. 운영 조회도 담당 범위로 제한한다.
-- Spring Security는 요청마다 접근 토큰을 검증하고, 거래를 열어 검증한 U·S만 거래 한정 설정값으로 넘긴다(`set_config(…, true)`). DB는 회원 업무에 check_actor, 센터 업무에 business_actor, 직원 계정 관리에 staff_actor를 사용해 세션 표를 재검사한다. 연결 풀에 주체나 역할 상태를 남기지 않으며 값이 없으면 진입점이 거절한다. HTTP 본문의 주체를 전달하지 않는다. 공지처럼 invoker에 의존한 조회도 2절의 동일한 SELECT USING을 유지한다.
+- Spring Security는 요청마다 접근 토큰을 검증하고, 거래를 열어 검증한 U·S만 거래 한정 설정값으로 넘긴다(`set_config(…, true)`). DB는 회원 업무에 check_actor, 센터 업무에 business_actor, 직원 계정 관리에 staff_actor를 사용해 세션 표를 재검사한다. 연결 풀에 주체나 역할 상태를 남기지 않으며 값이 없으면 진입점이 거절한다. HTTP 본문의 주체를 전달하지 않는다. 공지도 V33부터 진입 함수가 같은 검사를 한다.
 - 업무 로직을 Java로 옮길 때는 기능 하나씩 옮기고 같은 업무를 DB 함수와 Java가 동시에 갱신하지 않는다(결정 D1). 옮길 때마다 같은 요청 키·결과·오류 코드를 유지하고 4절의 거래 경계와 7절 시험을 다시 통과한다. 옮긴 기능의 이전 EXECUTE와 열 권한은 회수한다.
 
 <a id="tests"></a>
@@ -749,3 +750,24 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 
 - **노출** · 센터 직원에게는 앱 관리자의 역할만 보이고 회원에게는 신청한 사람이 보이지 않는다. 사유와 전후 값은 없다.
 - **자료** · 19의 생성 열 `app_operation`의 식을 고치고 생성 열 `cancelled_hold_id`를 더한다. 이관하는 동안 19가 잠기고 표를 다시 쓴다. 기존 행의 값은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+
+<a id="v33-app"></a>
+
+### V33 공지와 알림 읽음
+
+[V33](../../backend/src/main/resources/db/migration/V33__announcements_and_read_state.sql)은 54, 회원·관리자의 26·27, 29·30을 연다. HTTP 호출은 95개에서 102개가 된다. 새 표 20 `app.announcements`는 `gym_deploy` 소유이고 ENABLE·FORCE RLS다. `gym_app`은 새 진입 함수 여섯 개의 EXECUTE만 더 받는다.
+
+| 역할 | V33 권한·함수 |
+|---|---|
+| `gym_notice_read`(새 역할) | 관리자 26·27 `list_center_announcements`·`get_center_announcement`. 20의 `id,center_id,title,body,is_pinned,published_at` SELECT. 정책은 `reading_center('list_announcements')`가 확인한 센터 하나 |
+| `gym_inbox_write`(새 역할) | 29·30 `mark_read`·`mark_all_read`. 21의 `read_at` UPDATE와 판정 열 SELECT, 본인 01 잠금, 본인 `mark_read`·`mark_all_read`의 25 SELECT·INSERT |
+| `gym_booking_read` | 회원 26·27. 20의 같은 여섯 열 SELECT. 정책은 본인이 active이고 운영 중인 센터 |
+| `gym_command_exec` | 20의 INSERT와 `id,center_id` SELECT. 정책은 이번 거래의 `publish_announcement` 센터와 처리자. 본문은 다시 읽지 못한다. `core.publish_announcement`를 갖는다 |
+| `gym_notify` | 20의 `id,center_id,title` SELECT와 21의 announcement INSERT. 이번 거래의 게시 센터만. `core.notify_announcement`를 갖는다 |
+| `gym_activity_read` | Y9 표시용 20의 `id,center_id,title` SELECT |
+| `gym_auth` | `business_access`와 `app_business_actor`에 `list_announcements`(`notice_read`)와 `publish_announcement`(`notice_manage`)를 더했다 |
+| `gym_result_read` | X8에 세 동작을 더했다. 04의 제한 정책 `admin_reads_results`에 공지 관리를 더해, 회원 조회나 수업 관리 권한이 없는 코치도 자기 게시 결과를 찾는다 |
+
+- **변경 불가** · 20을 UPDATE·DELETE할 수 있는 실행 역할이 없다. 처리자 열 `admin_id`·`app_action_id`를 읽는 실행 역할도 없다.
+- **잠금** · 54는 다른 관리자 변경처럼 센터를 잠그고 한 거래로 끝난다. 29·30은 센터를 잠그지 않고 본인 01만 잠근다. 두 경로 모두 `lock_timeout`은 2초다.
+- **자료** · 기존 행은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.

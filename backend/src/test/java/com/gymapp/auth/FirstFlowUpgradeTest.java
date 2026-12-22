@@ -131,9 +131,18 @@ class FirstFlowUpgradeTest {
 			seedHoldsAndBlankTitle(s);
 			everyColumn = allColumns(s);
 			details = rosterAndDetails(s);
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("32")
+					.load().migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(rosterAndDetails(s)).isEqualTo(details);
+			checkProxyHold(s);
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			seedUnread(s);
+			everyColumn = allColumns(s);
 			assertThat(flyway.migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(rosterAndDetails(s)).isEqualTo(details);
+			checkAnnouncements(s);
 			checkProxyHold(s);
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkClassChanges(s);
@@ -538,6 +547,41 @@ class FirstFlowUpgradeTest {
 			.isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("GA002"));
 		s.execute("rollback");
 		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** V32까지 쌓인 알림. 읽음 열은 V4부터 있었지만 바꾸는 호출이 없었다. */
+	private static void seedUnread(Statement s) throws Exception {
+		s.execute("""
+				insert into app.notifications(member_id,center_id,kind,event_key,title,body,registration_result)
+				  select m.id,c.id,'registration','upgrade:'||n,'가입 거절','V33 전 알림','rejected'
+				    from app.members m,app.centers c,generate_series(1,2) n where c.name='기존 센터'""");
+	}
+
+	/** V33 전에 있던 센터와 알림에 새 호출이 통한다. 모두 되돌린다. */
+	private static void checkAnnouncements(Statement s) throws Exception {
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day') returning id");
+		String member = one(s, "select auth_user_id from app.members");
+		String phone = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('" + member
+				+ "','member_app',now(),now()+interval '1 day') returning id");
+		String center = one(s, "select id from app.centers where name='기존 센터'");
+		String active = one(s, "select count(*) from app.center_members where status='active' and center_id='" + center + "'");
+		String first = one(s, "select id from app.notifications where event_key='upgrade:1'");
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		String made = one(s, "select private.call_command(now(),'publish_announcement',gen_random_uuid(),'" + center
+				+ "','{\"title\":\"이관 뒤 공지\",\"body\":\"본문\",\"is_pinned\":true}')");
+		assertThat(one(s, "select private.get_center_announcement(now(),'" + center + "','" + made + "')->>'title'")).isEqualTo("이관 뒤 공지");
+		s.execute("reset role");
+		assertThat(one(s, "select count(*) from app.notifications where announcement_id='" + made + "'")).isEqualTo(active);
+		s.execute("rollback");
+		s.execute(AS_APP_ADMIN.formatted(member, phone));
+		assertThat(one(s, "select private.mark_read(now(),null,'" + first + "',gen_random_uuid())")).isEqualTo(first);
+		s.execute("select private.mark_all_read(now(),null,gen_random_uuid())");
+		s.execute("reset role");
+		assertThat(one(s, "select count(*) from app.notifications where read_at is null and event_key like 'upgrade:%'")).isEqualTo("0");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id in ('" + session + "','" + phone + "')");
 	}
 
 	/** V30 전후에 같아야 하는 모든 수업의 명단(X6)과 모든 회원의 상세(X5). */

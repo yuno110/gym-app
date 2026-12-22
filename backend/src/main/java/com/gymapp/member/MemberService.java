@@ -15,7 +15,7 @@ import com.gymapp.auth.AuthProperties;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 회원 가입 완료·가입 상태·프로필·알림 조회·기기 등록·탈퇴(05 3장·5장·8장). 업무 판정은 모두 회원 DB 함수가 한 거래로 하고(결정 D1),
+ * 회원 가입 완료·가입 상태·프로필·알림 조회와 읽음·기기 등록·탈퇴(05 3장·5장·8장). 업무 판정은 모두 회원 DB 함수가 한 거래로 하고(결정 D1),
  * 여기서는 판정 시각(주입한 {@link Clock})과 허용 시간 설정만 넘긴다. 로그에는 동작만 남기고 프로필·토큰은 남기지 않는다.
  */
 @Service
@@ -61,6 +61,14 @@ public class MemberService {
 
 	public JsonNode notifications(AuthPrincipal principal, UUID centerId) {
 		return this.repository.notifications(principal.actor(), centerId, this.clock.instant());
+	}
+
+	public UUID markRead(AuthPrincipal principal, UUID centerId, UUID notificationId, UUID requestId) {
+		return this.repository.markRead(principal.actor(), centerId, notificationId, requestId, this.clock.instant());
+	}
+
+	public void markAllRead(AuthPrincipal principal, UUID centerId, UUID requestId) {
+		this.repository.markAllRead(principal.actor(), centerId, requestId, this.clock.instant());
 	}
 
 	public UUID registerDevice(AuthPrincipal principal, String token, String platform, boolean reset, UUID requestId) {

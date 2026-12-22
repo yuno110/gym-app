@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AppVersionsData, AppVersionsErrors, AppVersionsResponses, BookClassData, BookClassErrors, BookClassResponses, CancelBookingData, CancelBookingErrors, CancelBookingResponses, CancelHoldData, CancelHoldErrors, CancelHoldResponses, CancelJoinData, CancelJoinErrors, CancelJoinResponses, CancelWaitData, CancelWaitErrors, CancelWaitResponses, ChangePhoneData, ChangePhoneErrors, ChangePhoneResponses, CompleteSignupData, CompleteSignupErrors, CompleteSignupResponses, CreateHoldData, CreateHoldErrors, CreateHoldResponses, DeleteRejectedJoinData, DeleteRejectedJoinErrors, DeleteRejectedJoinResponses, DisconnectCenterData, DisconnectCenterErrors, DisconnectCenterResponses, EndHoldData, EndHoldErrors, EndHoldResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetClassOptionsData, GetClassOptionsErrors, GetClassOptionsResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPassHistoryData, GetPassHistoryErrors, GetPassHistoryResponses, GetProfileData, GetProfileErrors, GetProfileResponses, IsRegisteredData, IsRegisteredErrors, IsRegisteredResponses, JoinWaitlistData, JoinWaitlistErrors, JoinWaitlistResponses, ListClassesData, ListClassesErrors, ListClassesResponses, ListMyBookingsData, ListMyBookingsErrors, ListMyBookingsResponses, ListMyCentersData, ListMyCentersErrors, ListMyCentersResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPassesData, ListPassesErrors, ListPassesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PasswordCheckData, PasswordCheckErrors, PasswordCheckResponses, PreviewDisconnectData, PreviewDisconnectErrors, PreviewDisconnectResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, ReorderCentersData, ReorderCentersErrors, ReorderCentersResponses, RequestJoinData, RequestJoinErrors, RequestJoinResponses, RequestWithdrawalData, RequestWithdrawalErrors, RequestWithdrawalResponses, SearchCentersData, SearchCentersErrors, SearchCentersResponses, SendOtpData, SendOtpErrors, SendOtpResponses, SetPasswordData, SetPasswordErrors, SetPasswordResponses, SignupStatusData, SignupStatusErrors, SignupStatusResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen.js';
+import type { AppVersionsData, AppVersionsErrors, AppVersionsResponses, BookClassData, BookClassErrors, BookClassResponses, CancelBookingData, CancelBookingErrors, CancelBookingResponses, CancelHoldData, CancelHoldErrors, CancelHoldResponses, CancelJoinData, CancelJoinErrors, CancelJoinResponses, CancelWaitData, CancelWaitErrors, CancelWaitResponses, ChangePhoneData, ChangePhoneErrors, ChangePhoneResponses, CompleteSignupData, CompleteSignupErrors, CompleteSignupResponses, CreateHoldData, CreateHoldErrors, CreateHoldResponses, DeleteRejectedJoinData, DeleteRejectedJoinErrors, DeleteRejectedJoinResponses, DisconnectCenterData, DisconnectCenterErrors, DisconnectCenterResponses, EndHoldData, EndHoldErrors, EndHoldResponses, GetAnnouncementData, GetAnnouncementErrors, GetAnnouncementResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetClassOptionsData, GetClassOptionsErrors, GetClassOptionsResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPassHistoryData, GetPassHistoryErrors, GetPassHistoryResponses, GetProfileData, GetProfileErrors, GetProfileResponses, IsRegisteredData, IsRegisteredErrors, IsRegisteredResponses, JoinWaitlistData, JoinWaitlistErrors, JoinWaitlistResponses, ListAnnouncementsData, ListAnnouncementsErrors, ListAnnouncementsResponses, ListClassesData, ListClassesErrors, ListClassesResponses, ListMyBookingsData, ListMyBookingsErrors, ListMyBookingsResponses, ListMyCentersData, ListMyCentersErrors, ListMyCentersResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPassesData, ListPassesErrors, ListPassesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MarkAllReadData, MarkAllReadErrors, MarkAllReadResponses, MarkReadData, MarkReadErrors, MarkReadResponses, PasswordCheckData, PasswordCheckErrors, PasswordCheckResponses, PreviewDisconnectData, PreviewDisconnectErrors, PreviewDisconnectResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, ReorderCentersData, ReorderCentersErrors, ReorderCentersResponses, RequestJoinData, RequestJoinErrors, RequestJoinResponses, RequestWithdrawalData, RequestWithdrawalErrors, RequestWithdrawalResponses, SearchCentersData, SearchCentersErrors, SearchCentersResponses, SendOtpData, SendOtpErrors, SendOtpResponses, SetPasswordData, SetPasswordErrors, SetPasswordResponses, SignupStatusData, SignupStatusErrors, SignupStatusResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -153,6 +153,24 @@ export const cancelBooking = <ThrowOnError extends boolean = false>(options: Opt
 export const searchCenters = <ThrowOnError extends boolean = false>(options?: Options<SearchCentersData, ThrowOnError>): RequestResult<SearchCentersResponses, SearchCentersErrors, ThrowOnError> => (options?.client ?? client).get<SearchCentersResponses, SearchCentersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/centers',
+    ...options
+});
+
+/**
+ * 등록 중인 센터의 공지를 고정, 게시 최신순, ID순으로 모두 조회한다. 본문은 27에만 있다. 09의 canReadAnnouncements가 false인 센터는 STATE_CHANGED, 등록 중이 아니면 ACCESS_DENIED다.
+ */
+export const listAnnouncements = <ThrowOnError extends boolean = false>(options: Options<ListAnnouncementsData, ThrowOnError>): RequestResult<ListAnnouncementsResponses, ListAnnouncementsErrors, ThrowOnError> => (options.client ?? client).get<ListAnnouncementsResponses, ListAnnouncementsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/centers/{centerId}/announcements',
+    ...options
+});
+
+/**
+ * 공지 한 건의 전문. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다. canReadAnnouncements가 false인 센터는 공지가 있든 없든 STATE_CHANGED다. 28의 announcementId로 연다.
+ */
+export const getAnnouncement = <ThrowOnError extends boolean = false>(options: Options<GetAnnouncementData, ThrowOnError>): RequestResult<GetAnnouncementResponses, GetAnnouncementErrors, ThrowOnError> => (options.client ?? client).get<GetAnnouncementResponses, GetAnnouncementErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/centers/{centerId}/announcements/{announcementId}',
     ...options
 });
 
@@ -341,6 +359,32 @@ export const listNotifications = <ThrowOnError extends boolean = false>(options?
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/me/notifications',
     ...options
+});
+
+/**
+ * 모든 센터의 등록 결과와, centerId를 지정하면 그 등록 센터의 일반 알림까지 읽음으로 바꾼다. 다른 센터의 일반 알림은 그대로다. 읽을 것이 없어도 성공한다. 요청을 받은 뒤 생긴 알림은 바꾸지 않는다. 재시도는 처음 requestId로 보낸다.
+ */
+export const markAllRead = <ThrowOnError extends boolean = false>(options: Options<MarkAllReadData, ThrowOnError>): RequestResult<MarkAllReadResponses, MarkAllReadErrors, ThrowOnError> => (options.client ?? client).post<MarkAllReadResponses, MarkAllReadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/notifications/read-all',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 본인 알림 한 건을 읽음으로 바꾼다. 범위는 28과 같다. centerId를 생략하면 등록 결과만, 지정하면 그 등록 센터의 일반 알림도 된다. 다시 읽어도 성공하고 처음 읽은 시각이 남는다. 남의 알림과 없는 알림은 똑같이 ACCESS_DENIED다. canReadAnnouncements가 false인 센터에서도 된다.
+ */
+export const markRead = <ThrowOnError extends boolean = false>(options: Options<MarkReadData, ThrowOnError>): RequestResult<MarkReadResponses, MarkReadErrors, ThrowOnError> => (options.client ?? client).post<MarkReadResponses, MarkReadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/notifications/{notificationId}/read',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

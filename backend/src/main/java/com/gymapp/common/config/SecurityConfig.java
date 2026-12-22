@@ -132,6 +132,14 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/classes/*/cancel").hasRole("ADMIN_WEB")
 				// V32 대신 홀딩 신청(Y10)
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/passes/*/holds").hasRole("ADMIN_WEB")
+				// V33 공지(회원 26·27, 관리자 26·27·54)와 알림 읽음(29·30)
+				.requestMatchers(HttpMethod.GET, "/api/v1/centers/*/announcements", "/api/v1/centers/*/announcements/*")
+				.hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.POST, "/api/v1/me/notifications/*/read", "/api/v1/me/notifications/read-all")
+				.hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/announcements",
+						"/api/v1/admin/centers/*/announcements/*").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/announcements").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)

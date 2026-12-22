@@ -128,7 +128,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -184,7 +185,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -299,7 +301,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -400,7 +403,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -501,7 +505,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -601,7 +606,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -699,7 +705,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -829,7 +836,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -921,7 +929,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -1023,7 +1032,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -1145,7 +1155,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -1243,7 +1254,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -1369,7 +1381,8 @@
                   "class",
                   "pass",
                   "hold",
-                  "booking"
+                  "booking",
+                  "announcement"
                 ],
                 "type": "string"
               }
@@ -1439,7 +1452,8 @@
           "admin_book",
           "admin_cancel_booking",
           "admin_cancel_wait",
-          "set_attendance"
+          "set_attendance",
+          "publish_announcement"
         ],
         "type": "string"
       },
@@ -1742,6 +1756,172 @@
         "required": [
           "loginId",
           "password"
+        ],
+        "type": "object"
+      },
+      "AnnouncementBody": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "isPinned": {
+            "description": "맨 위에 고정할지. 게시할 때만 정한다.",
+            "type": "boolean"
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 100,
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "isPinned",
+          "requestId",
+          "title"
+        ],
+        "type": "object"
+      },
+      "AnnouncementDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "announcementId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "body": {
+            "description": "저장한 그대로의 글. 줄바꿈을 지키고 서식 없는 글자로만 보여 준다.",
+            "type": "string"
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "announcementId",
+          "body",
+          "isPinned",
+          "publishedAt",
+          "title"
+        ],
+        "type": "object"
+      },
+      "AnnouncementDetailSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnnouncementDetail"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "AnnouncementResult": {
+        "additionalProperties": false,
+        "properties": {
+          "announcementId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "announcementId"
+        ],
+        "type": "object"
+      },
+      "AnnouncementResultSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnnouncementResult"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "Announcements": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "announcementId": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "isPinned": {
+              "type": "boolean"
+            },
+            "publishedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "announcementId",
+            "isPinned",
+            "publishedAt",
+            "title"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "AnnouncementsSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Announcements"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
         ],
         "type": "object"
       },
@@ -6338,6 +6518,40 @@
         ],
         "type": "object"
       },
+      "NotificationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "notificationId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notificationId"
+        ],
+        "type": "object"
+      },
+      "NotificationResultSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/NotificationResult"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "Notifications": {
         "items": {
           "additionalProperties": false,
@@ -7159,6 +7373,30 @@
             "$ref": "#/components/schemas/adminCommand"
           }
         ]
+      },
+      "ReadBody": {
+        "additionalProperties": false,
+        "properties": {
+          "centerId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "type": "object"
       },
       "RefreshRequest": {
         "additionalProperties": false,
@@ -8191,6 +8429,55 @@
       },
       "adminCommand": {
         "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "maxLength": 5000,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "isPinned": {
+                    "description": "맨 위에 고정할지. 게시할 때만 정한다.",
+                    "type": "boolean"
+                  },
+                  "title": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "body",
+                  "isPinned",
+                  "title"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "publish_announcement",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
           {
             "additionalProperties": false,
             "properties": {
@@ -10252,6 +10539,9 @@
               "result": {
                 "anyOf": [
                   {
+                    "$ref": "#/components/schemas/AnnouncementResult"
+                  },
+                  {
                     "$ref": "#/components/schemas/Approved"
                   },
                   {
@@ -10675,6 +10965,84 @@
             "additionalProperties": false,
             "properties": {
               "centerId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              },
+              "operation": {
+                "const": "mark_all_read",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "notificationId": {
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "notificationId"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "mark_read",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
                 "type": "null"
               },
               "input": {
@@ -10877,6 +11245,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/MemberResult"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NotificationResult"
                   }
                 ]
               },
@@ -11726,7 +12097,8 @@
                 "admin_book",
                 "admin_cancel_booking",
                 "admin_cancel_wait",
-                "set_attendance"
+                "set_attendance",
+                "publish_announcement"
               ],
               "type": "string"
             }
@@ -11900,6 +12272,304 @@
           "admin"
         ],
         "x-call-id": "Y9-detail"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/announcements": {
+      "get": {
+        "description": "최고 관리자와 notice_read 코치, 센터를 고른 앱 관리자가 그 센터의 공지를 고정, 게시 최신순, ID순으로 모두 조회한다. 게시한 사람은 주지 않는다. 정지한 센터에서도 된다.",
+        "operationId": "listCenterAnnouncements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementsSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "26-admin"
+      },
+      "post": {
+        "description": "최고 관리자와 notice_manage 코치, 센터를 고른 앱 관리자가 공지를 바로 게시한다. 그 센터의 등록 중 회원에게 새 공지 알림이 한 건씩 간다. 제목 100자, 본문 5,000자까지이고 공백만 있으면 INVALID_INPUT이다. 글은 저장한 그대로 돌려준다. 게시한 뒤 수정·삭제하거나 고정을 바꿀 수 없다. reason은 받지 않는다. 정지한 센터에서 직원은 STATE_CHANGED이고 앱 관리자는 된다.",
+        "operationId": "publishAnnouncement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "54"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/announcements/{announcementId}": {
+      "get": {
+        "description": "목록과 같은 자격으로 공지 한 건의 전문을 조회한다. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다. 정지한 센터에서도 된다.",
+        "operationId": "getCenterAnnouncement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "announcementId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementDetailSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "27-admin"
       }
     },
     "/api/v1/admin/centers/{centerId}/bookings": {
@@ -18334,6 +19004,225 @@
         "x-call-id": "05"
       }
     },
+    "/api/v1/centers/{centerId}/announcements": {
+      "get": {
+        "description": "등록 중인 센터의 공지를 고정, 게시 최신순, ID순으로 모두 조회한다. 본문은 27에만 있다. 09의 canReadAnnouncements가 false인 센터는 STATE_CHANGED, 등록 중이 아니면 ACCESS_DENIED다.",
+        "operationId": "listAnnouncements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementsSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureSignupIncomplete"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "tags": [
+          "member"
+        ],
+        "x-call-id": "26"
+      }
+    },
+    "/api/v1/centers/{centerId}/announcements/{announcementId}": {
+      "get": {
+        "description": "공지 한 건의 전문. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다. canReadAnnouncements가 false인 센터는 공지가 있든 없든 STATE_CHANGED다. 28의 announcementId로 연다.",
+        "operationId": "getAnnouncement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "announcementId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementDetailSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureSignupIncomplete"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureStateChanged"
+                }
+              }
+            },
+            "description": "STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "tags": [
+          "member"
+        ],
+        "x-call-id": "27"
+      }
+    },
     "/api/v1/centers/{centerId}/calendar": {
       "get": {
         "description": "한국 날짜 fromDate 이상 untilDate 미만이다.",
@@ -20402,6 +21291,225 @@
           "member"
         ],
         "x-call-id": "28"
+      }
+    },
+    "/api/v1/me/notifications/read-all": {
+      "post": {
+        "description": "모든 센터의 등록 결과와, centerId를 지정하면 그 등록 센터의 일반 알림까지 읽음으로 바꾼다. 다른 센터의 일반 알림은 그대로다. 읽을 것이 없어도 성공한다. 요청을 받은 뒤 생긴 알림은 바꾸지 않는다. 재시도는 처음 requestId로 보낸다.",
+        "operationId": "markAllRead",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureSignupIncomplete"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureRequestConflict"
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "tags": [
+          "member"
+        ],
+        "x-call-id": "30"
+      }
+    },
+    "/api/v1/me/notifications/{notificationId}/read": {
+      "post": {
+        "description": "본인 알림 한 건을 읽음으로 바꾼다. 범위는 28과 같다. centerId를 생략하면 등록 결과만, 지정하면 그 등록 센터의 일반 알림도 된다. 다시 읽어도 성공하고 처음 읽은 시각이 남는다. 남의 알림과 없는 알림은 똑같이 ACCESS_DENIED다. canReadAnnouncements가 false인 센터에서도 된다.",
+        "operationId": "markRead",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notificationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureSignupIncomplete"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureRequestConflict"
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "tags": [
+          "member"
+        ],
+        "x-call-id": "29"
       }
     },
     "/api/v1/me/profile": {

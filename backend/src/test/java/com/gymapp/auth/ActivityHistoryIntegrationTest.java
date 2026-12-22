@@ -154,7 +154,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				"previousSnapshotId", null, "confirmed", true);
 	}
 
-	/** 29개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
+	/** 30개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
 	private Admin everyOperation() throws Exception {
 		String name = "활동 이력 지점";
 		Map<String, Object> basic = map("name", "처음 이름", "address", "서울", "phone", "0212345678", "openingHours", "", "description", "");
@@ -272,6 +272,11 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		act(app, "cancel_class", map("classId", vacant, "expectedConfirmedCount", 0, "expectedWaitingCount", 0), "class",
 				"빈 수업 · " + LABEL.format(start.plusSeconds(7200)));
 
+		for (Admin actor : List.of(app, head)) {
+			String title = actor == app ? "앱 공지" : "센터 공지";
+			act(actor, "publish_announcement", map("title", title, "body", "이력에 없는 본문", "isPinned", false), "announcement", title);
+		}
+
 		Instant revoked = clock.base().plusSeconds(1);
 		act(app, "revoke_pass", map("passId", p, "reason", WHY), "pass", "시험 수강권", map("revokedAt", null, "remainingUses", 11),
 				map("revokedAt", UTC.format(revoked), "remainingUses", 11));
@@ -297,14 +302,15 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		return out;
 	}
 
-	/** 최신순 기대 행. 코치면 계정 대상을 빼고, 신청과 수업은 해당 권한이 있을 때만 남긴다. */
+	/** 최신순 기대 행. 코치면 계정 대상을 빼고, 신청·수업·공지는 해당 권한이 있을 때만 남긴다. */
 	private List<JsonNode> expected(List<String> coach) {
 		List<JsonNode> out = new ArrayList<>();
 		for (Event event : log.reversed()) {
 			ObjectNode row = event.row().deepCopy();
 			String type = row.path("targetType").asString();
 			if (coach != null && (type.equals("account") || (type.equals("application") && !coach.contains("application_manage"))
-					|| (type.equals("class") && !coach.contains("schedule_read")))) {
+					|| (type.equals("class") && !coach.contains("schedule_read"))
+					|| (type.equals("announcement") && !coach.contains("notice_read")))) {
 				row.remove(List.of("targetId", "targetLabel"));
 			}
 			out.add(row);
@@ -316,12 +322,12 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		return Stream.concat(HISTORY.stream(), Arrays.stream(more)).toList();
 	}
 
-	// ---------------------------------------------------------------- 29개 동작과 노출
+	// ---------------------------------------------------------------- 30개 동작과 노출
 
 	@Test
 	void everyOperationAppearsOnceAndEachViewerGetsExactlyTheAllowedKeys() throws Exception {
 		Admin head = everyOperation();
-		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(29);
+		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(30);
 		String before = everything();
 		// 실패한 변경은 행을 남기지 않는다.
 		invalid(business(head, c, "create_class_type", map("name", " "), UUID.randomUUID()));
@@ -354,7 +360,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 					SUSPEND, RESUME);
 
 		// 이력 코치는 추가 권한에 따라 대상만 달라지고 상세에도 목록과 같은 키만 있다.
-		for (List<String> rights : List.of(HISTORY, plus("application_manage"), plus("schedule_read"),
+		for (List<String> rights : List.of(HISTORY, plus("application_manage"), plus("schedule_read"), plus("notice_read"), plus("notice_read", "notice_manage"),
 				plus("application_manage", "schedule_read", "roster_read", "class_manage", "booking_manage", "pass_manage"),
 				ALL_PERMISSIONS)) {
 			Admin worker = coach(c, rights.toArray(String[]::new));
@@ -390,7 +396,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 	void filtersAcceptExactlyTheOpenedOperations() throws Exception {
 		everyOperation();
 		String allowed = text("select string_agg(operation,',' order by operation) from private.activity_operations()");
-		assertThat(allowed.split(",")).hasSize(29);
+		assertThat(allowed.split(",")).hasSize(30);
 		// 이력을 쓸 수 있는 동작은 모두 목록에 있다.
 		assertThat(text("""
 				select string_agg(m[1],',' order by m[1]) from pg_constraint k,
@@ -428,7 +434,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				"?fromDate=2026-02-30&untilDate=2026-03-02", "?fromDate=20260101&untilDate=20260102",
 				"?fromDate=" + d + "T00:00&untilDate=" + d.plusDays(1), "?fromDate=%2B300000-01-01&untilDate=%2B300000-01-02",
 				"?fromDate=0000-01-01&untilDate=0000-01-02", span + "&fromDate=" + d, span + "&operation=", span + "&operation=update_center_settings",
-				span + "&operation=publish_announcement", span + "&operation=CREATE_CLASS", span + "&operation=create_class%20",
+				span + "&operation=mark_read", span + "&operation=CREATE_CLASS", span + "&operation=create_class%20",
 				span + "&operation=" + URLEncoder.encode("수업 개설", StandardCharsets.UTF_8),
 				span + "&operation=create_class&operation=issue_pass", span + "&operation=create_class,issue_pass",
 				span + "&reason=x", span + "&actorLoginId=x", span + "&targetId=" + gym.center());
