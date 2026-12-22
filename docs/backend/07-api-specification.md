@@ -4,7 +4,7 @@
 
 [전송·공통 타입](#wire) · [실행과 오류](#command) · [로그인·종료](#auth) · [센터](#center) · [수업·수강권](#class) · [알림](#push) · [관리자](#admin) · [서버 경계](#server) · [예제](#example) · [검증표](#test) · [앱 관리자 전환](#app-admin)
 
-기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 114개 호출(회원 43개·관리자 72개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-23). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
+기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 116개 호출(회원 43개·관리자 74개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-23). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
 
 <a id="wire"></a>
 
@@ -46,7 +46,7 @@
 
 ### REST 경로와 호출 ID 대응
 
-전환 전의 혼합안(Supabase Auth 유지 + RPC와 HTTP 병행 + 조회부터 Spring 이전)은 폐기했다([전환 결정](spring-migration-decision.md) 2절). 화면 메서드·자료형·봉투·오류·정렬·R의 의미는 유지한다. 아래 표에서 회원 01~30·32·34·X1·X2, 관리자 AM1·AM2·Y3·[센터 직원 13개](#staff-accounts)·[센터 상세·생성·수정 3개](#platform-centers)·[정지·복구 2개](#center-status)·26·27·35~54·X3~X6과 승인 대기 건수, [Y1·Y2](#draft-q61)·[Y6·Y8](#draft-beta-order)·[Y9](#draft-q63)·[Y10](#proxy-hold), [Y7·39와 수업 템플릿 TM1~4](#center-settings), [앱 관리자 인증 앱 6개](#app-admin-otp), 공통 X8을 구현했다. 이 밖의 경로는 제안이다. 접두 `/api/v1`과 3절의 인증 경로는 인증 단계(2026-12-20)에서, 02·03·32·34 경로와 A6은 회원 기준선 단계(2026-12-20)에서, 05~10과 X3·35·36·37·X4는 업무 기준선 1부 단계(2026-12-20)에서, 13·14·16·17·18·22~25와 40·41·45는 업무 기준선 2부 단계(2026-12-20)에서 아래 표의 경로 그대로 확정했다. 2026-12-21 V15에서 04·28·X1, V16에서 01 경로를, 2026-12-22 V26에서 X2 경로를, 2026-12-23 V31에서 42~44, V33에서 26·27·29·30·54, V34에서 39 경로를 표대로 확정했다. Y7과 TM1~4 경로는 V34, 앱 관리자 인증 앱 경로는 V35에서 새로 정했다. 13은 `day`, 16은 `fromDate`·`untilDate` 질의 값(YYYY-MM-DD)을 받는다. 변경 호출의 R은 본문 `requestId`이고 관리자 업무는 대상이 관리자 웹인 접근 토큰만 받는다. 센터 업무 호출은 `/api/v1/admin/centers/{centerId}` 아래에 둔다(아래 표의 `…`).
+전환 전의 혼합안(Supabase Auth 유지 + RPC와 HTTP 병행 + 조회부터 Spring 이전)은 폐기했다([전환 결정](spring-migration-decision.md) 2절). 화면 메서드·자료형·봉투·오류·정렬·R의 의미는 유지한다. 아래 표에서 회원 01~30·32·34·X1·X2, 관리자 AM1·AM2·Y3·[센터 직원 13개](#staff-accounts)·[센터 상세·생성·수정 3개](#platform-centers)·[정지·복구 2개](#center-status)·26·27·35~54·X3~X6과 승인 대기 건수, [Y1·Y2](#draft-q61)·[Y6·Y8](#draft-beta-order)·[Y9](#draft-q63)·[Y10](#proxy-hold), [Y7·39와 수업 템플릿 TM1~4](#center-settings), [앱 관리자 인증 앱 6개](#app-admin-otp), [앱 관리자 본인 기록 2개](#app-admin-history), 공통 X8을 구현했다. 이 밖의 경로는 제안이다. 접두 `/api/v1`과 3절의 인증 경로는 인증 단계(2026-12-20)에서, 02·03·32·34 경로와 A6은 회원 기준선 단계(2026-12-20)에서, 05~10과 X3·35·36·37·X4는 업무 기준선 1부 단계(2026-12-20)에서, 13·14·16·17·18·22~25와 40·41·45는 업무 기준선 2부 단계(2026-12-20)에서 아래 표의 경로 그대로 확정했다. 2026-12-21 V15에서 04·28·X1, V16에서 01 경로를, 2026-12-22 V26에서 X2 경로를, 2026-12-23 V31에서 42~44, V33에서 26·27·29·30·54, V34에서 39 경로를 표대로 확정했다. Y7과 TM1~4 경로는 V34, 앱 관리자 인증 앱 경로는 V35, 본인 기록 경로는 V36에서 새로 정했다. 13은 `day`, 16은 `fromDate`·`untilDate` 질의 값(YYYY-MM-DD)을 받는다. 변경 호출의 R은 본문 `requestId`이고 관리자 업무는 대상이 관리자 웹인 접근 토큰만 받는다. 센터 업무 호출은 `/api/v1/admin/centers/{centerId}` 아래에 둔다(아래 표의 `…`).
 
 | ID | 경로 | ID | 경로 |
 |---|---|---|---|
@@ -100,7 +100,7 @@
 | S2·S3·S5 | Spring `@Scheduled` + ShedLock 작업 | 결정 D11 |
 | S6~S8 | Spring 발송 작업자 | 결정 D1·D11 |
 | S9 | E6·E7이 부르는 서버 함수 | – |
-| AM1·AM2·Y3 | [관리자 인증 8개 경로](#admin-auth), V35부터 [앱 관리자 인증 앱 6개](#app-admin-otp) | 본인 인증·소속 |
+| AM1·AM2·Y3 | [관리자 인증 8개 경로](#admin-auth), V35부터 [앱 관리자 인증 앱 6개](#app-admin-otp), V36부터 [본인 기록 2개](#app-admin-history) | 본인 인증·소속·기록 |
 | AM3·AM6·AM-head·AM11-head·ST | [센터 직원 계정 13개 경로](#staff-accounts) | 계정·권한·이력 |
 | AM3 상세·AM4·AM5 | [센터 상세·생성·수정 3개 경로](#platform-centers) | 앱 관리자 전용 |
 | 센터 정지·복구 | [2개 경로](#center-status) | 앱 관리자 전용 |
@@ -423,6 +423,38 @@ Access는 `{accountId,sessionId,accessToken,expiresAt,passwordChangeRequired}`�
 - **오류와 잠금** · [12.5절의 표](#draft-otp-errors)대로다. 비밀번호와 번호의 실패를 같은 아이디로 합쳐 5번째부터 15분, IP별 1시간 20회다. 교체의 비밀번호와 번호는 세션별로 따로 합쳐 5번째부터 15분이다.
 - **기존 앱 관리자** · V35를 적용하면 앱 관리자의 열린 세션과 갱신 수단이 모두 끝난다. 계정과 비밀번호는 그대로이고 다음 로그인에서 QR을 등록한다.
 - **열쇠 문제** · 서버의 암호화 열쇠가 없거나 틀리면 앱 관리자 로그인만 503 TEMPORARILY_UNAVAILABLE이다. 번호 확인 없이 통과시키지 않고, 비교하지 못한 확인은 실패로 세지 않는다. [열쇠 준비](../../backend/README.md#admin-otp-keys)를 본다.
+
+<a id="app-admin-history"></a>
+
+### 앱 관리자 본인의 로그인 이력과 활동 기록 (V36)
+
+[V36](../../backend/src/main/resources/db/migration/V36__app_admin_history.sql)에서 [12.5절](#draft-q65)의 두 조회와 활동 기록 저장을 구현했다. 번호 확인을 마친 앱 관리자가 **본인 계정의 기록만** 본다. 다른 앱 관리자의 기록을 보는 방법은 없다. 최고 관리자·코치·회원은 ACCESS_DENIED다.
+
+| 호출 | 질의 | 성공 data |
+|---|---|---|
+| Q65-login GET `/platform/login-history` | `fromDate`, `untilDate`, `outcome?`, `beforeEventId?` | `{eventId,occurredAt,operation,outcome}[]` |
+| Q65-activity GET `/platform/activity-history` | `fromDate`, `untilDate`, `centerId?`, `operation?`, `beforeEventId?` | `{eventId,occurredAt,operation,outcome,centerId}[]`. centerId는 null일 수 있다 |
+
+- **기간** · 한국 날짜 `fromDate` 이상 `untilDate` 미만이다. 상한은 없다. 1년이 지난 행은 정리 전이라도 나오지 않는다.
+- **순서와 이어 보기** · 시각·사건 ID 내림차순으로 한 번에 최대 200건이다. 200건을 받으면 마지막 행의 `eventId`를 `beforeEventId`로 보내 다음 행을 받는다. 같은 시각의 행도 빠지거나 겹치지 않는다. 조회도 기록하므로 하루 수백 건이 될 수 있어 V36에서 더했다.
+- **거절** · 기간 누락·역전, 빈 값, 중복, 모르는 키·값, 본인 기록이 아니거나 같은 조건에 없는 `beforeEventId`는 INVALID_INPUT이다.
+- **outcome** · success / failure. 활동 기록은 HTTP 200대면 success다. 업무를 확정한 뒤 응답을 잃어도 success다.
+- **로그인 이력의 operation** · `login_password` 비밀번호, `otp_qr` 등록 QR 발급, `otp_enroll` 첫 등록 확인, `login_otp` 번호 확인, `login_lock` 로그인 잠금, `replace_start`·`replace_confirm`·`replace_cancel`·`replace_lock` 기기 교체의 시작·완료·취소·잠금, `password_check`·`password_check_lock` 본인 비밀번호 확인과 잠금, `password_change` 본인 비밀번호 변경, `logout` 로그아웃, `server_recover` 서버 복구, `server_reset_otp` 서버의 인증 앱 초기화다. V36 전의 비밀번호 확인·변경과 로그아웃은 없다.
+- **활동 기록의 operation** · 변경 34개는 [Y9](#draft-q63)와 같은 이름이다. 조회 23개는 [명세](../../contracts/openapi.json)의 `AppActivityOperation`에 있다.
+
+**한 요청이 한 행이다.** 앱 관리자가 부른 센터 업무와 고유 업무의 조회·변경, 거절, 오류를 모두 남긴다. 같은 요청의 재전송도 한 행씩이다. 성공한 변경만 원래 센터 이력과 이어지고, 재전송은 이어지지 않는다.
+
+| 남기지 않는 요청 | 이유 |
+|---|---|
+| AM1·AM2와 인증 앱 호출 | 본인 인증이다. 로그인 이력이 맡는다 |
+| Y3 | 앱 관리자에게는 늘 빈 목록이다 |
+| X8 | 앞선 변경의 결과를 다시 묻는 호출이다. 원 요청이 이미 남아 있다 |
+| 위 두 조회 | 볼 때마다 목록이 밀린다 |
+| 세션이 무효이거나 출처 검사에서 막힌 요청 | 누구의 요청인지 확인되지 않았다 |
+
+- **centerId** · 경로에 적힌 센터다. 성공한 변경은 원 이력의 센터를 쓰므로 센터 생성과 최고 관리자 초기화에도 값이 있다. 센터를 고르지 않은 조회, 실패하거나 재전송한 센터 생성·최고 관리자 초기화, 없는 센터로 보낸 요청은 null이다. 이름은 주지 않는다. 화면은 AM3의 목록과 맞춰 지금 이름을 보인다.
+- **저장하지 않는 것** · 검색어, 본문, 대상 ID, 이름·전화번호, 사유, 전후 값, IP, 기기, 토큰이다. 모르는 경로 값도 남기지 않는다.
+- **저장 시점** · 성공한 변경은 업무와 같은 거래에서 남는다. 둘은 함께 확정되거나 함께 되돌려진다. 나머지는 업무 거래가 끝난 뒤 응답을 마치기 전에 따로 저장한다. 이 저장이 실패해도 응답은 그대로이고 서버 로그와 측정값에 남는다([운영](../../backend/README.md#app-activity)).
 
 <a id="staff-accounts"></a>
 
@@ -842,7 +874,7 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 ## 11. 앱 관리자 정책 전환
 
-**적용 기준** · `983ac13` 당시에는 V20까지 구현했다. 이후 [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. [V22](../plan/stages/08-backend.md#v22-app)는 선택한 센터의 업무 18개(X3·35·X4·X5·X6, 36~38·40·41·45~52)와 그 X8을 앱 관리자에게 열었다. [V23](../plan/stages/08-backend.md#v23-app)은 직원 관리 8개와 그 X8, AM11-head의 사유, ST-history의 처리자 표시를 구현했다. 여기까지 [외부 HTTP 호출](../../contracts/README.md#staff-business)은 77개였다. [V24](../plan/stages/08-backend.md#v24-app)는 [센터 상세·생성·수정](#platform-centers) 3개와 그 X8, 회원 검색·신청의 발급 기준을 더해 80개가 됐다. [V25](../plan/stages/08-backend.md#v25-app)는 [센터 정지·복구](#center-status) 2개와 그 X8, 정지 중 제한을 더해 82개가 됐다. [7절](#admin)의 V17~20 표에서 “최고 관리자만”은 해당 버전의 제한이다. 앱 관리자 업무를 확장할 때는 [2026-12-22 확정 목표](../foundation/02-requirements.md#app-admin)를 이전 제안보다 우선한다. [V26](../plan/stages/08-backend.md#v26-app)은 회원의 X2를 더하고 A6의 결과를 나눠 83개가 됐다. [V27](../plan/stages/08-backend.md#v27-app)은 [센터 활동 이력](#draft-q63) 목록과 한 건을 더해 85개가 됐다. [V28](../plan/stages/08-backend.md#v28-app)은 [회원 목록·수업 일정](#draft-q61)과 [수업 종류](#draft-beta-order) 조회를 더해 88개가 됐다. [V29](../plan/stages/08-backend.md#v29-app)는 출석 입력·정정(53)과 [오늘 현황·승인 대기 건수](#draft-beta-order)를 더해 91개가 됐다. [V30](../plan/stages/08-backend.md#v30-app)은 X5와 X6의 읽는 방법만 바꿨고 호출 수와 입출력은 그대로다. [V31](../plan/stages/08-backend.md#v31-app)은 [수업 수정·정원 변경·폐강](#class-change)을 더해 94개, [V32](../plan/stages/08-backend.md#v32-app)는 [대신 홀딩 신청](#proxy-hold)을 더해 95개, [V33](../plan/stages/08-backend.md#v33-app)은 [공지와 알림 읽음](#notices)을 더해 **102개**가 됐다. OTP 등 목표 열과 11.1~11.4절의 나머지 요건은 아직 HTTP·SDK에 반영되지 않았다.
+**적용 기준** · `983ac13` 당시에는 V20까지 구현했다. 이후 [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. [V22](../plan/stages/08-backend.md#v22-app)는 선택한 센터의 업무 18개(X3·35·X4·X5·X6, 36~38·40·41·45~52)와 그 X8을 앱 관리자에게 열었다. [V23](../plan/stages/08-backend.md#v23-app)은 직원 관리 8개와 그 X8, AM11-head의 사유, ST-history의 처리자 표시를 구현했다. 여기까지 [외부 HTTP 호출](../../contracts/README.md#staff-business)은 77개였다. [V24](../plan/stages/08-backend.md#v24-app)는 [센터 상세·생성·수정](#platform-centers) 3개와 그 X8, 회원 검색·신청의 발급 기준을 더해 80개가 됐다. [V25](../plan/stages/08-backend.md#v25-app)는 [센터 정지·복구](#center-status) 2개와 그 X8, 정지 중 제한을 더해 82개가 됐다. [7절](#admin)의 V17~20 표에서 “최고 관리자만”은 해당 버전의 제한이다. 앱 관리자 업무를 확장할 때는 [2026-12-22 확정 목표](../foundation/02-requirements.md#app-admin)를 이전 제안보다 우선한다. [V26](../plan/stages/08-backend.md#v26-app)은 회원의 X2를 더하고 A6의 결과를 나눠 83개가 됐다. [V27](../plan/stages/08-backend.md#v27-app)은 [센터 활동 이력](#draft-q63) 목록과 한 건을 더해 85개가 됐다. [V28](../plan/stages/08-backend.md#v28-app)은 [회원 목록·수업 일정](#draft-q61)과 [수업 종류](#draft-beta-order) 조회를 더해 88개가 됐다. [V29](../plan/stages/08-backend.md#v29-app)는 출석 입력·정정(53)과 [오늘 현황·승인 대기 건수](#draft-beta-order)를 더해 91개가 됐다. [V30](../plan/stages/08-backend.md#v30-app)은 X5와 X6의 읽는 방법만 바꿨고 호출 수와 입출력은 그대로다. [V31](../plan/stages/08-backend.md#v31-app)은 [수업 수정·정원 변경·폐강](#class-change)을 더해 94개, [V32](../plan/stages/08-backend.md#v32-app)는 [대신 홀딩 신청](#proxy-hold)을 더해 95개, [V33](../plan/stages/08-backend.md#v33-app)은 [공지와 알림 읽음](#notices)을 더해 102개, [V34](../plan/stages/08-backend.md#v34-app)는 [센터 설정과 수업 템플릿](#center-settings)을 더해 108개, [V35](../plan/stages/08-backend.md#v35-app)는 [앱 관리자 인증 앱](#app-admin-otp)을 더해 114개, [V36](../plan/stages/08-backend.md#v36-app)은 [앱 관리자 본인의 두 기록](#app-admin-history)을 더해 **116개**가 됐다.
 
 | 업무 | V20에서 앱 관리자가 할 수 있는 일 | 확정 목표와 후속 범위 |
 |---|---|---|
@@ -876,7 +908,7 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 [V35](#app-admin-otp)부터 앱 관리자의 로그인에 인증 앱 OTP를 확인하고 완료 전에는 일반 업무를 허용하지 않는다. 중요 작업 재인증과 복구 코드는 제외한다. 직원 로그인과 본인 비밀번호 변경 전 AM1-check(D-4)는 유지한다.
 
-최초 등록 시 인증 앱으로 관리자 웹의 QR을 스캔한다. 기기 교체·분실 시 로그인된 관리자 웹에서 현재 비밀번호를 확인하고 QR을 스캔한 뒤 **새 인증 앱의 6자리 번호를 한 번 확인해야** 교체된다. 이는 등록 절차이며 이전 기기 번호는 요구하지 않는다. 오입력·만료 시 기존 등록을 유지한다. 로그인 불가 시 기존 U19·D-2 절차로 서버에서 직접 OTP 등록을 초기화한다. 다음 로그인 때 인증 앱으로 관리자 웹의 QR을 스캔해 다시 등록한다. 로그인 전 비밀번호만으로 재등록할 수 없다. 앱 관리자의 로그인 성공·실패와 활동 기록은 1년 보관하고 앱 관리자 화면에서 조회한다. 법정 기간은 출시 전 확인한다. 인증·복구와 로그인·교체의 보안 기록은 V35에서 구현했다. [활동 기록 저장과 두 기록의 조회](#draft-q65)는 미구현이다.
+최초 등록 시 인증 앱으로 관리자 웹의 QR을 스캔한다. 기기 교체·분실 시 로그인된 관리자 웹에서 현재 비밀번호를 확인하고 QR을 스캔한 뒤 **새 인증 앱의 6자리 번호를 한 번 확인해야** 교체된다. 이는 등록 절차이며 이전 기기 번호는 요구하지 않는다. 오입력·만료 시 기존 등록을 유지한다. 로그인 불가 시 기존 U19·D-2 절차로 서버에서 직접 OTP 등록을 초기화한다. 다음 로그인 때 인증 앱으로 관리자 웹의 QR을 스캔해 다시 등록한다. 로그인 전 비밀번호만으로 재등록할 수 없다. 앱 관리자의 로그인 성공·실패와 활동 기록은 1년 보관하고 앱 관리자 화면에서 조회한다. 법정 기간은 출시 전 확인한다. 인증·복구와 로그인·교체의 보안 기록은 V35에서 구현했다. [활동 기록 저장과 두 기록의 조회](#app-admin-history)는 V36에서 구현했다.
 
 ### 11.4 변경 결과 확인
 
@@ -1175,7 +1207,7 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 ### 12.5 Q-65 · 출시 전 앱 관리자 로그인과 보안 기록
 
-> 로그인·등록·교체·복구는 [V35](#app-admin-otp)에서 아래 내용대로 구현했다. 이 절의 ‘제안’과 ‘신규’는 구현 전 표현이다. **활동 기록의 저장과 두 기록의 조회만 후속**이다.
+> 로그인·등록·교체·복구는 [V35](#app-admin-otp)에서 아래 내용대로 구현했다. 이 절의 ‘제안’과 ‘신규’는 구현 전 표현이다. 활동 기록의 저장과 두 기록의 조회는 [V36](#app-admin-history)에서 구현했다.
 
 [U53·N-20](06-security.md#app-admin)과 [교체 등록에 대한 추가 결정](../foundation/02-requirements.md#admin-changes)을 함께 적용한다. 직원은 [AM1-login](#admin-auth)의 비밀번호 확인만으로 Access를 받는다. 앱 관리자의 평소 OTP 확인은 로그인 때만 한다. **추가 확정** · 기기 교체의 마지막 6자리 확인은 새 인증 앱 등록 절차에 포함한다. 문자 OTP·복구 코드·중요 작업 재인증은 두지 않는다. 인증 호출은 R·X8 대상에서 제외한다. 관리자 인증 POST·PUT은 허용 Origin과 `X-Admin-Request: 1`을 검사한다. QR·번호·비밀번호·토큰은 웹 주소·로그·분석·이력·브라우저 저장소에 남기지 않는다. 인증 응답은 `Cache-Control: no-store`다.
 
@@ -1256,6 +1288,8 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 #### 로그인·활동 기록 조회
 
+> [V36](#app-admin-history)에서 구현했다. 양이 많아 한 번에 200건씩 주고 `beforeEventId`로 이어 보는 방식을 더했다. 서버 복구(`server_recover`·`server_reset_otp`)는 로그인 이력에만 있다.
+
 **출시 조건** · 앱 관리자 로그인 성공·실패와 활동 기록을 **1년간 보관**하고 앱 관리자 화면에서 조회한다. [35의 실패 제한 자료와 39의 계정 성공 이력](04-table-specification.md#app-admin)은 일부만 포함한다. 별도 보안 기록에는 로그인 성공·실패·잠금, OTP 등록·교체·서버 복구, 앱 관리자 고유 업무와 센터별 조회·변경의 시각·주체·행위·결과·대상 C를 남긴다. 실패는 업무 롤백과 분리해 보존한다. 성공 변경은 원 사건과 연결해 중복을 막는다. 사유·전후 값·인증정보·요청 본문을 복사하지 않는다. 미등록 아이디 시도를 특정 앱 관리자에게 귀속하지 않는다.
 
 | 신규 호출 | 권한·질의 | 성공 data |
@@ -1285,7 +1319,7 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 | Q-65 | OTP 전 직접 진입·갱신, 번호 재사용, QR 교체 취소·완료, 서버 복구 뒤 옛 기기와 세션 사용을 시도한다 | 미완료·재사용·폐기된 수단은 거절한다. 취소 시 기존 등록을 유지한다. 성공·실패·복구 기록의 1년 조회 범위와 인증정보 미노출을 확인한다 |
 | Q-65 · 제한 | 같은 아이디의 비밀번호 2회·번호 3회 실패, IP 20번째 실패와 교체 전용 S 5번째 실패, 5분 만료 정각을 각각 비교한다 | 한도 도달부터 429와 `Retry-After` 초를 반환한다. 잠금·만료 후보로는 완료 불가다. QR 재발급·비밀번호 단계 성공으로 제한을 풀지 않는다 |
 | Q-65 · 교체 | S1에서 현재 비밀번호 → QR → 새 앱 번호 순으로 진행한다. 오입력·후보 만료·정상 완료와 S2 동시 갱신을 대조한다 | 성공 전 등록은 유지한다. 성공하면 S1만 남고 S2 접근·갱신과 이전 기기 OTP를 거절한다. QR 외 보조 링크·키 원문은 없다 |
-| Q-65 · 시험 | 위 두 행과 아래 응답 유실 행 | [AppAdminOtpIntegrationTest](../../backend/src/test/java/com/gymapp/auth/AppAdminOtpIntegrationTest.java)가 HTTP와 DB로 확인한다. 1년 기록의 조회 범위만 후속이다 |
+| Q-65 · 시험 | 위 두 행과 아래 응답 유실 행 | [AppAdminOtpIntegrationTest](../../backend/src/test/java/com/gymapp/auth/AppAdminOtpIntegrationTest.java)가 HTTP와 DB로 확인한다. 1년 기록의 저장·조회는 [PlatformHistoryIntegrationTest](../../backend/src/test/java/com/gymapp/auth/PlatformHistoryIntegrationTest.java)가 확인한다 |
 | Q-65 · 응답 유실 | 탭 A에서 최초·서버 초기화 후 등록 또는 기등록 로그인 완료 응답을 잃고 탭 B에서 같은 계정으로 로그인한다. 별도로 AW-04 교체 완료 응답을 잃는다 | A는 원 요청 재전송·갱신·업무 진입 없이 새 로그인부터 시작한다. B의 성공을 A의 성공으로 표시하지 않는다. AW-04는 원 교체 ID·완료 상태·증가한 버전을 대조한다 |
 
 **Y2 보정 조회 성공 `data` 예시**

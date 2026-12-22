@@ -1,11 +1,11 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V35까지 구현한 **114개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V36까지 구현한 **116개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
 | [회원 앱](generated/member/) | X1, X2, 01~30, 32, 34, A1~6, password-check, E1, X8 | 43 |
-| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [앱 관리자 인증 앱 6개](#v35-app), [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), [출석과 현황 3개](#v29-app), [수업 변경 3개](#v31-app), [대신 홀딩 신청 Y10](#v32-app), [공지 3개](#v33-app), [설정과 템플릿 6개](#v34-app), X3~6, 35~38, 40·41, 45~52, X8 | 72 |
+| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [앱 관리자 인증 앱 6개](#v35-app), [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), [출석과 현황 3개](#v29-app), [수업 변경 3개](#v31-app), [대신 홀딩 신청 Y10](#v32-app), [공지 3개](#v33-app), [설정과 템플릿 6개](#v34-app), [앱 관리자 본인 기록 2개](#v36-app), X3~6, 35~38, 40·41, 45~52, X8 | 74 |
 
 ## 재현
 
@@ -17,7 +17,7 @@ npm ci --ignore-scripts
 npm test
 ~~~
 
-- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~34를 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
+- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~36을 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
 - `npm run typecheck`는 저장된 양쪽 SDK와 시험 코드의 타입만 검사한다. Docker 없이 실행할 수 있다.
 - 의도한 계약 변경은 `npm run generate`로 반영한 뒤 `npm test`를 실행한다. 생성 폴더의 예상 밖 파일은 자동으로 지우지 않는다. 이전 생성 파일인지 확인하고 정리한다. `git diff -- openapi.json generated`와 `git status --short`로 삭제·추가와 호환 영향을 함께 검토한다. 재생성 검사는 차이를 검출하며 변경의 하위 호환성이나 배포 여부를 판정하지 않는다.
 - 변경마다 [기존 백엔드 시험](../backend/README.md#시험)도 별도로 실행한다. Windows는 `backend`에서 `.\gradlew.bat test --rerun --console=plain`, 다른 환경은 `./gradlew test --rerun --console=plain`이다.
@@ -112,6 +112,22 @@ const access = await admin.adminOtpVerify({ headers, body: { challengeId, code }
 - 교체는 `adminOtpReplace` → QR → `adminOtpReplaceConfirm`이다. 확인 응답을 잃으면 다시 보내지 말고 `adminOtpStatus`를 읽는다.
 - `qrPng`와 번호는 저장하거나 기록하지 않는다. 화면을 떠나거나 끝나면 지운다.
 - [계약 시험](smoke.ts)은 실제 순서대로 등록한다. 시험용 인증 앱(`backend`의 `OtpApp`)이 응답의 QR을 읽어 번호를 돌려준다. 번호 확인을 건너뛰는 설정은 없다.
+
+<a id="v36-app"></a>
+
+**앱 관리자 본인 기록(V36)** · `listLoginHistory`와 `listActivityHistory`가 더해졌다. 번호 확인을 마친 앱 관리자만 부르고 본인 기록만 받는다. [값의 뜻](../docs/backend/07-api-specification.md#app-admin-history)은 07에 있다.
+
+```ts
+const query = { fromDate, untilDate, centerId, operation };
+const first = await admin.listActivityHistory({ auth, query, throwOnError: true });
+const rows = first.data.data;
+// 200건이면 더 있을 수 있다. 같은 조건에 마지막 eventId를 붙인다.
+const next = await admin.listActivityHistory({ auth, query: { ...query, beforeEventId: rows.at(-1)!.eventId }, throwOnError: true });
+```
+
+- `centerId`가 null이면 센터 없이 보인다. 이름은 `listStaffCenters`의 지금 이름과 맞춘다.
+- 두 조회는 기록에 남지 않으므로 새로 고쳐도 목록이 밀리지 않는다. `outcome`은 로그인 이력에서만 거를 수 있다.
+- 회원 SDK는 바뀌지 않았다.
 
 <a id="staff-accounts"></a>
 
@@ -366,3 +382,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V35 앱 관리자 인증 앱 시험 (2026-12-23)
 
 `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회가 통과했다. 매번 HTTP 568회로 114개 호출의 성공과 400·401·403·409·429·503을 확인했다. `backend`의 전체 시험 685건도 모두 통과했다. 독립 검증 전의 작성 결과다.
+
+### V36 앱 관리자 본인 기록 시험 (2026-12-23)
+
+`npm run generate`와 `npm run typecheck`가 통과했다. `npm test`는 첫 회에 새 시험의 건수 가정이 틀려 실패했고, 시험을 고친 뒤 연속 3회 통과했다. 매번 HTTP 582회로 116개 호출의 성공과 400·401·403·409·429·503을 확인했다. `backend`의 전체 시험 701건도 모두 통과했다. 독립 검증 전의 작성 결과다.

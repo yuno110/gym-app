@@ -11,7 +11,7 @@
 | 수강권과 예약 | [passes](#s14) · [pass_class_types](#s15) · [pass_holds](#s16) · [bookings](#s17) · [booking_events](#s18) · [pass_ledger](#s19) |
 | 공지와 발송 | [announcements](#s20) · [notifications](#s21) · [notification_preferences](#s22) · [push_devices](#s23) · [push_outbox](#s24) |
 | 실행과 운영 | [command_results](#s25) · [private.pending_commands](#s26) · [private.account_deletions(축소)](#s27) · [api.app_versions](#s28) |
-| 인증 표 | [폐기된 미러 29·30](#s29) · [계정](#s31) · [세션](#s32) · [갱신 토큰](#s33) · [인증번호 시도](#s34) · [비밀번호 실패](#s35) · [가입 여부 조회](#s36) · [앱 관리자 자격](#s37) · [센터 소속](#s38) · [계정 변경 이력](#s39) · [앱 관리자 인증 앱 41~44](#s41) |
+| 인증 표 | [폐기된 미러 29·30](#s29) · [계정](#s31) · [세션](#s32) · [갱신 토큰](#s33) · [인증번호 시도](#s34) · [비밀번호 실패](#s35) · [가입 여부 조회](#s36) · [앱 관리자 자격](#s37) · [센터 소속](#s38) · [계정 변경 이력](#s39) · [앱 관리자 인증 앱 41~44](#s41) · [앱 관리자 활동 기록](#s45) |
 | 검산 | [앱 관리자 처리자 전환](#app-admin) · [관계와 삭제](#relations) · [T01~T30](#tests) · [후속 확인](#later) |
 
 <a id="rules"></a>
@@ -945,17 +945,36 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 
 ### 44. private.admin_security_events · 앱 관리자 보안 기록
 
-앱 관리자의 로그인·등록·교체·서버 복구의 성공과 실패 한 건이다. **추가형**
+앱 관리자의 로그인·등록·교체·서버 복구와 본인 비밀번호 확인·변경, 로그아웃의 성공과 실패 한 건이다. **추가형**
 
 | 열 | PostgreSQL | 의미와 제약 |
 |---|---|---|
 | `occurred_at` | `timestamptz` | 발생 시각 |
 | `account_id`, `qualification_id` | `uuid` | 계정과 당시 자격. 없는 아이디와 직원의 시도는 남기지 않는다 |
-| `operation` | `text` | `login_password`, `otp_qr`, `otp_enroll`, `login_otp`, `login_lock`, `replace_start`, `replace_confirm`, `replace_cancel`, `replace_lock`, `server_recover`, `server_reset_otp` |
+| `operation` | `text` | `login_password`, `otp_qr`, `otp_enroll`, `login_otp`, `login_lock`, `replace_start`, `replace_confirm`, `replace_cancel`, `replace_lock`, `server_recover`, `server_reset_otp`. V36부터 `password_check`, `password_check_lock`, `password_change`, `logout` |
 | `outcome` | `text` | success / failure |
 
-- **제외** · 아이디·IP·번호·비밀값·QR·시도 ID·세션 ID를 두지 않는다. 앱의 어떤 경로도 아직 이 표를 읽지 못한다. (계정, 시각, ID) 내림차순 색인은 다음 묶음의 본인 조회용이다.
+- **제외** · 아이디·IP·번호·비밀값·QR·시도 ID·세션 ID를 두지 않는다. V36부터 `gym_platform_read`의 [본인 조회](07-api-specification.md#app-admin-history)만 이 표를 읽는다. (계정, 시각, ID) 내림차순 색인을 쓴다.
 - **정리** · 매시 `prune_auth`가 한국 달력으로 1년이 된 정각부터 지운다.
+
+<a id="s45"></a>
+
+### 45. private.app_admin_activities · 앱 관리자 활동 기록
+
+[V36](../../backend/src/main/resources/db/migration/V36__app_admin_history.sql)에서 만들었다. 앱 관리자의 요청 한 번이 한 행이다. `gym_deploy` 소유이고 ENABLE·FORCE RLS다. `gym_app`은 직접 읽거나 쓰지 못한다. **추가형**
+
+| 열 | PostgreSQL | 의미와 제약 |
+|---|---|---|
+| `id` | `uuid` | 서버가 요청마다 하나 만든 사건 ID. 두 번 적어도 한 행이다 |
+| `occurred_at` | `timestamptz` | 요청 시각. 이어진 원 이력이 있으면 그 처리 시각 |
+| `account_id`, `qualification_id` | `uuid` | 31의 계정과 당시 37 자격. 조회는 계정으로 묶는다 |
+| `operation` | `text` | `private.app_activity_operations()`의 57개. 변경 34개는 Y9와 같다 |
+| `outcome` | `text` | success / failure |
+| `center_id` | `uuid?` | 05. 센터를 고르지 않았거나 없는 센터면 NULL |
+| `center_action_id`, `staff_event_id` | `uuid?` | 성공한 변경의 원 이력. 둘 중 하나만, 각각 고유하다. 변경의 성공인데 둘 다 없으면 재전송이다 |
+
+- **제외** · 검색어·본문·대상 ID·개인정보·사유·전후 값·IP·기기를 두지 않는다. 열이 없다.
+- **정리** · 매시 `prune_auth`가 44와 같은 한국 달력 1년에 지운다. 원 이력은 그대로다.
 
 <a id="app-admin"></a>
 
@@ -987,7 +1006,7 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 - **39** · 기존 7종은 최고 관리자 발급·초기화이면 `app_admin`, 코치 변경이면 `admin`으로 한 번만 분류한다. V23부터 코치 변경도 처리자에 따라 `app_admin` 또는 `admin`이다. 새 행은 `staff_command`가 판정한 `actor_kind`를 `actor_account_id`·당시 `actor_id`와 함께 쓴다. 직원은 `staff_id`로 같은 C의 A를 참조한다. 대상·버전 고유성, 비활성·회수 후 이력, 코치의 열 제한을 유지한다.
 - **센터 상태와 발급 여부(N-17)** · V24부터 첫 최고 관리자 계정 발급 전까지 회원 검색에서 숨기고 신청을 받지 않으며 발급 뒤 자동 노출한다. 발급은 별도 열 없이 38로 판정한다. V25부터 05의 `status`가 정지 상태를 가진다. 정지하면 신청·재신청을 막되 기존 06·07 신청과 동의, 08 연결, 13 수업과 17 예약은 유지한다. 본인 예약·대기 취소, 연결 끊기, 신청 취소, 거절 카드 지우기와 마감 정리는 계속한다. 수강권 기간도 그대로 흐른다. 빈자리가 나도 남은 `wait_no` 순서를 보존하고 승격 사건·차감 원장·승격 알림은 만들지 않는다. [복구 거래](05-database-functions.md#app-admin)에서 취소 마감 전인 수업만 다시 검사한다.
 - **변경 이력(N-16·18)** · V21의 `private.center_actions`에는 직원 또는 앱 관리자의 센터 업무 변경이 성공할 때만 39와 중복 없이 한 건을 남긴다. Q를 기본 키로 C·처리 시각·동작·대상·처리자 종류·실제 U·당시 A 또는 자격 ID를 기록한다. 센터별 시각·ID 내림차순으로 색인한다. 직원은 `staff_id`로 04를 참조하고 앱 관리자의 당시 자격은 재부여로 바뀌는 37과 독립 보존한다. [성공 이력(D-15)](admin-web-request-answers.md#app-admin)은 25의 정리와 무관하며 과거 사건을 소급 생성하지 않는다. 후속 이관에서 [U50 지정 변경](../foundation/02-requirements.md#admin-changes)에만 앱 관리자의 사유·전후 값을 함께 남긴다. 과거 미수집 값은 만들지 않고 등록 거절 사유와 인증 정보는 저장하지 않는다. 이력 자체로는 접근권을 주지 않는다. [U52 정정](06-security.md#app-admin)에 따라 해당 C를 선택한 앱 관리자와 그 센터 최고 관리자만 이력 상세에서 사유와 전후 값을 읽는다.
-- **로그인·활동 기록(N-20)** · V21의 [35](#s35)는 비밀번호 실패 횟수를 제한하는 데 쓴다. 관리자 로그인 성공(앱 관리자는 번호 확인까지) 시 해당 `pending` 행만 삭제하고 같은 아이디의 미해제 `failed` 행에는 `cleared_at`을 기록한다. 관리자 로그인 행은 해제 여부와 무관하게 `failed_at`부터 7일 이상 지나면 [매시 10분 정리 작업](../../backend/docs/scheduled-jobs.md)에서 삭제한다. 출시 전 목표는 앱 관리자의 로그인 성공·실패와 활동 기록을 1년 보관하고 [앱 관리자 화면에서 조회](06-security.md#app-admin)하는 것이다. 로그인·등록·교체·복구는 V35부터 [44](#s44)에 1년 보관한다. 활동 기록의 저장과 두 기록의 조회는 후속이다. 법정 보관 기간은 출시 전 확인한다. [기기 교체](06-security.md#app-admin) 때 새 앱의 6자리 번호 확인 전에는 기존 등록을 유지한다. 센터 업무 원장의 별도 파기 기준은 후속 설계다.
+- **로그인·활동 기록(N-20)** · V21의 [35](#s35)는 비밀번호 실패 횟수를 제한하는 데 쓴다. 관리자 로그인 성공(앱 관리자는 번호 확인까지) 시 해당 `pending` 행만 삭제하고 같은 아이디의 미해제 `failed` 행에는 `cleared_at`을 기록한다. 관리자 로그인 행은 해제 여부와 무관하게 `failed_at`부터 7일 이상 지나면 [매시 10분 정리 작업](../../backend/docs/scheduled-jobs.md)에서 삭제한다. 출시 전 목표는 앱 관리자의 로그인 성공·실패와 활동 기록을 1년 보관하고 [앱 관리자 화면에서 조회](06-security.md#app-admin)하는 것이다. 로그인·등록·교체·복구는 V35부터 [44](#s44)에 1년 보관한다. 활동 기록은 V36부터 [45](#s45)에 1년 보관하고 두 기록 모두 [본인만 조회](07-api-specification.md#app-admin-history)한다. 법정 보관 기간은 출시 전 확인한다. [기기 교체](06-security.md#app-admin) 때 새 앱의 6자리 번호 확인 전에는 기존 등록을 유지한다. 센터 업무 원장의 별도 파기 기준은 후속 설계다.
 
 <a id="relations"></a>
 
