@@ -1,0 +1,34 @@
+/* 600px 이상(세로 태블릿과 PC): 구분선이 있는 목록 줄과 한 줄짜리 예약·명단 */
+:root { --layout: wide; }
+.phone-only { display: none !important; }
+.login { padding: var(--space-32) 0; }
+.login-card { padding: var(--space-32); }
+.login-help { padding: 0 var(--space-32); }
+body:has(.login) #app { display: grid; align-items: center; min-height: 100dvh; }
+
+.topbar { padding: 0 var(--space-16) 0 var(--space-20); }
+.topbar-center, .center-switch { font-size: var(--body-16); line-height: var(--body-16-lh); }
+.list-pane { background: var(--surface); }
+.list-head { padding: var(--space-16) var(--space-20); border-bottom: var(--border-hairline) solid var(--line); }
+.row { padding: var(--space-10) var(--space-20); border-bottom: var(--border-hairline) solid var(--line); }
+.status-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-16); }
+.status-filter legend { float: left; padding: 0; }
+
+.center-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "main main enter" "chip head enter"; row-gap: var(--space-6); }
+.passes { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.panel--rows { padding-bottom: var(--space-8); }
+.booking { display: flex; align-items: center; min-height: 72px; padding: var(--space-12) 0; border-top: var(--border-hairline) solid var(--line); }
+.booking-main { flex: 1 1 0; min-width: 0; }
+.booking-state { flex: none; width: 80px; }
+.booking-actions { flex: none; display: flex; align-items: center; justify-content: flex-start; width: 196px; }
+.booking-actions .btn--row-danger { margin-left: auto; }
+.btn--row-danger { padding-left: var(--space-12); padding-right: 0; border-color: transparent; background: transparent; }
+.btn--row-danger[aria-disabled="true"] { background: transparent; border-color: transparent; }
+.attendees { border-bottom: var(--border-hairline) solid var(--line); }
+.attendee { display: flex; flex-wrap: wrap; align-items: center; min-height: 64px; padding: var(--space-8) 0; border-top: var(--border-hairline) solid var(--line); }
+.attendee-name { flex: 1 1 0; min-width: 0; padding-top: 2px; }
+.att { width: 84px; }
+.attendee-actions { flex: none; display: flex; justify-content: flex-end; width: 100px; }
+.attendee-actions.is-empty { display: none; }
+.attendee-note { flex: 1 0 100%; padding-top: var(--space-8); }
+.waiting { min-height: 56px; padding: var(--space-16) 0 var(--space-8); }

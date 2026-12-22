@@ -1,0 +1,67 @@
+/* 관리자 웹 시안의 값(색·서체·간격·모서리).
+   1구역은 회원 앱 docs/member-app/flows/tokens-b.css의 라이트·청록과 이름과 값이 같다. 그 파일이 바뀌면 여기도 맞춘다.
+   2구역은 관리자 웹에만 있는 값이다. 배치가 바뀌는 화면 폭은 admin.css 한 곳에 있다. */
+:root {
+  /* ---- 1. 회원 앱과 같은 값 ---- */
+  --bg: #F4F5F7;             /* 화면 바탕 */
+  --surface: #FFFFFF;        /* 목록·카드·상단 바·확인창 */
+  --text: #16191D;           /* 본문 */
+  --muted: #5A616B;          /* 보조 글 */
+  --line: #E2E5E9;           /* 장식 선 */
+  --fill: #EDEFF2;           /* 옅은 채움 */
+  --fill-pressed: #DFE3E8;   /* 옅은 채움 누름, 떨어뜨린 구역의 선 */
+  --warn: #C0261C;           /* 경고 글·위험한 버튼 */
+  --warn-soft: #FDEEEC;      /* 경고 바탕 */
+  --on-warn: #FFFFFF;
+  --warn-pressed: #981C14;
+  --disabled: #7F8690;       /* 입력칸·버튼 경계 */
+  --disabled-bg: #EDEFF2;
+  --disabled-text: #646B75;
+  --focus: #0B57D0;          /* 초점 윤곽선 */
+  --success: #1E7B34;        /* 출석 기호 */
+  --mark-reserved: #1F5FBF;  /* 확인 전 기호 */
+  --raised: #FFFFFF;         /* 결과 알림·펼침 메뉴 바탕 */
+  --raised-line: #D9DDE3;
+  --scrim: rgba(15, 18, 20, 0.5);
+  --accent: #2C7D73;         /* 주 버튼 */
+  --accent-pressed: #226358;
+  --accent-soft: #DDF2EC;    /* 고른 줄·상태 표시·현재 메뉴 */
+  --on-accent: #FFFFFF;
+  --accent-text: #257067;    /* 강조 글자·보조 버튼 선 */
+
+  --font: "Gothic A1", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --title-26: 26px;   --title-26-lh: 35px;    /* 상세 제목 800 */
+  --heading-19: 19px; --heading-19-lh: 27px;  /* 확인창 제목 700 */
+  --heading-17: 17px; --heading-17-lh: 25px;  /* 구역 제목 800 */
+  --button-17: 17px;  --button-17-lh: 24px;   /* 로그인 버튼 */
+  --body-16: 16px;    --body-16-lh: 23px;     /* 목록 이름 700, 입력값 */
+  --body-15: 15px;    --body-15-lh: 22px;     /* 본문, 버튼 700 */
+  --label-14: 14px;   --label-14-lh: 20px;    /* 라벨, 도움말 */
+  --small-13: 13px;   --small-13-lh: 19px;    /* 상태 표시 700, 목록 보조 글 */
+  --caption-12: 12px; --caption-12-lh: 16px;  /* 하단 탭 이름 */
+
+  --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-10: 10px; --space-12: 12px;
+  --space-16: 16px; --space-20: 20px; --space-24: 24px; --space-32: 32px;
+
+  --radius-16: 16px;     /* 한 건(카드·줄), 입력칸 */
+  --radius-20: 20px;     /* 영역(흰 판) */
+  --radius-24: 24px;     /* 확인창, 아래에서 올라오는 목록 */
+  --radius-full: 999px;  /* 버튼, 상태 표시 */
+
+  --touch-min: 44px;
+  --icon: 24px;
+  --focus-width: 3px; --focus-offset: 2px;
+  --border-control: 1.5px; --border-hairline: 1px;
+
+  /* ---- 2. 관리자 웹에만 있는 값 ---- */
+  --heading-20: 20px; --heading-20-lh: 28px;  /* 목록 제목 800 */
+  --icon-20: 20px; --icon-16: 16px;
+  --field-height: 52px;      /* 로그인·확인창 입력칸, 로그인 버튼 */
+  --topbar-height: 60px;     /* 상단 바, 하위 메뉴 줄 */
+  --rail-width: 88px;        /* PC 아이콘 메뉴 */
+  --list-width: 416px;       /* PC 목록. 1280px 미만에서는 layout-pc-narrow.css가 줄인다 */
+  --side-width: 272px;       /* 수업 상세의 오른쪽 정보 */
+  --row-min: 64px;           /* 목록 한 줄 */
+  --dialog-width: 520px;
+  --shadow-raised: 0 8px 24px rgba(15, 18, 20, 0.12);
+}

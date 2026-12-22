@@ -2,7 +2,7 @@
 
 > **2026-12-21 반영** · [백엔드 답변서](../backend/admin-web-request-answers.md)의 [기존 90건](backend-requests.md#answers)은 `38d28ef` 당시 기록이다. [후속 7건과 V10 현황](backend-requests.md#followup)은 답변서 8절과 `6b0d612` 기준이다. Y8~Y10과 관리자 로그인은 당시 미구현이었다. 기존 원문 줄 번호·전환 당시 조사(`c8c75f5`)와 구별한다. D-번호는 사용자 확정 정책(백엔드 반영 예정), F-번호는 미반영 문서 수정 제안이다. 화면·계약 초안 중 결정과 겹치는 부분은 결정이 우선한다.
 
-[로드맵](../plan/roadmap.md) · [12단계 계획](../plan/stages/12-admin-web.md) · [기획 02 6장](../foundation/02-requirements.md#6-관리자-쪽-전제) · [관리자 호출 07 7절](../backend/07-api-specification.md#admin) · [회원 앱 화면 흐름](../member-app/screen-flows.md)
+[로드맵](../plan/roadmap.md) · [12단계 계획](../plan/stages/12-admin-web.md) · [기획 02 6장](../foundation/02-requirements.md#6-관리자-쪽-전제) · [관리자 호출 07 7절](../backend/07-api-specification.md#admin) · [회원 앱 화면 흐름](../member-app/screen-flows.md) · [HTML·CSS 시안](flows/README.md)
 
 > 현행은 U34~44와 **U46~74** 및 [직원 관리·업무 권한표(ST)](screen-specs-staff.md#permissions)다. U45는 철회됐다. U8의 로그인과 U34·35의 발급 주체는 유지한다. 센터 계정의 진입·조회·변경에는 ST를 적용한다. 명단 권한 없이 수업을 관리할 때는 X6 대신 집계와 수정 조건을 요청한다. [현행 계약과 추가 요청](backend-requests.md#platform)을 이전 조사보다 우선한다.
 

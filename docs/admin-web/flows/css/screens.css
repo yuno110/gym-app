@@ -1,0 +1,86 @@
+/* 화면별 부품: 로그인, 센터, 회원, 수업 */
+/* 로그인 */
+.login { display: flex; flex-direction: column; gap: var(--space-24); width: 100%; max-width: 440px; margin: 0 auto; }
+.login-card { display: flex; flex-direction: column; gap: var(--space-24); border-radius: var(--radius-20); background: var(--surface); }
+.login-intro { display: flex; flex-direction: column; gap: var(--space-4); }
+.login-form { display: flex; flex-direction: column; gap: var(--space-16); }
+.login-submit { margin-top: var(--space-8); }
+.login-help { display: flex; flex-direction: column; gap: var(--space-20); }
+.login-help p { margin-top: var(--space-4); color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.qr { display: grid; place-items: center; width: 200px; height: 200px; margin: 0 auto; border: var(--border-control) dashed var(--disabled); border-radius: var(--radius-16); background: var(--fill); color: var(--muted); font-size: var(--label-14); }
+
+/* 센터 */
+.center-row { display: grid; align-items: center; column-gap: var(--space-8); }
+.center-main { grid-area: main; min-width: 0; }
+.center-chip { grid-area: chip; }
+.center-head { grid-area: head; min-width: 0; display: flex; flex-direction: column; font-size: var(--small-13); line-height: var(--small-13-lh); }
+.center-head .is-missing { font-weight: 700; }
+.center-enter { grid-area: enter; position: relative; z-index: 1; }
+.issue { display: flex; flex-direction: column; gap: var(--space-16); }
+.account-link { min-height: 24px; }
+
+/* 회원 */
+.member-row { display: flex; align-items: center; gap: var(--space-12); }
+.member-main { flex: 1 1 0; min-width: 0; }
+.passes { display: grid; gap: var(--space-12); margin-top: var(--space-12); }
+.pass { position: relative; display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-16); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-16); }
+.pass-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 24px; }
+.pass-body { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-12); }
+.pass-left { flex: none; font-weight: 600; line-height: 28px; white-space: nowrap; }
+.pass-left strong { font-size: var(--heading-20); font-weight: 800; }
+.none-text { padding: var(--space-12) 0; }
+.expand { display: inline-flex; align-items: center; gap: var(--space-4); max-width: 100%; padding: 0; border: 0; background: transparent; font-weight: 700; text-align: left; }
+.expand .icon { color: var(--muted); }
+.booking-state { display: flex; flex-direction: column; }
+.booking-state strong { font-weight: 700; }
+.btn--edge { padding-right: 0; padding-left: 0; border-left: 0; border-right: 0; }
+
+/* 수업 일정 */
+.date-nav { display: flex; gap: var(--space-8); }
+.date-pick { position: relative; flex: 1 1 0; min-width: 0; padding-left: var(--space-8); padding-right: var(--space-8); }
+.date-pick:focus-within { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.date-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.date-input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.list-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-12); }
+.class-line { display: flex; gap: var(--space-8); }
+.class-time { flex: none; width: 48px; }
+.class-body { flex: 1 1 0; min-width: 0; }
+.class-top, .class-bottom { display: flex; align-items: flex-start; justify-content: space-between; gap: 0 var(--space-8); }
+.class-top .chips { flex: none; flex-wrap: nowrap; }
+.class-bottom { margin-top: 2px; }
+.class-count { flex: none; font-size: var(--small-13); line-height: var(--small-13-lh); white-space: nowrap; }
+.day-group summary { display: flex; align-items: center; gap: var(--space-8); min-height: 48px; font-size: var(--label-14); line-height: var(--label-14-lh); cursor: pointer; list-style: none; }
+.day-group summary::-webkit-details-marker { display: none; }
+.day-group summary .icon { margin-left: auto; color: var(--muted); }
+.day-group[open] summary .icon { transform: rotate(180deg); }
+.day-name { font-weight: 700; }
+
+/* 수업 상세 */
+.class-columns { display: grid; gap: var(--space-20); align-items: start; }
+.class-side { min-width: 0; display: flex; flex-direction: column; gap: var(--space-32); }
+.side-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-12); margin-top: var(--space-12); }
+.side-facts dt { font-size: var(--small-13); line-height: var(--small-13-lh); color: var(--muted); }
+.side-facts dd { font-weight: 600; }
+.side-actions { display: flex; flex-direction: column; gap: var(--space-8); margin-top: var(--space-16); }
+.side-danger { display: flex; flex-direction: column; gap: var(--space-12); padding-top: var(--space-20); border-top: var(--border-hairline) solid var(--fill-pressed); }
+.roster .notice { margin-bottom: var(--space-12); }
+.tally { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 700; }
+.tally li { white-space: nowrap; }
+.tally strong { color: var(--text); font-weight: 600; }
+.is-present { color: var(--success); }
+.is-absent { color: var(--warn); }
+.is-none { color: var(--mark-reserved); }
+.name-link { text-decoration: none; }
+.name-link:hover { text-decoration: underline; }
+.attendance { display: flex; gap: var(--space-8); flex: none; }
+.att { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-4); min-height: var(--touch-min); padding: 2px 0 0; border: var(--border-control) solid var(--disabled); border-radius: var(--radius-full); background: var(--surface); font-size: var(--body-15); line-height: var(--body-15-lh); font-weight: 700; white-space: nowrap; }
+.att:active { background: var(--fill); }
+.att[aria-disabled="true"] { border-color: var(--disabled-bg); background: var(--disabled-bg); color: var(--disabled-text); }
+.att--present[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.att--absent[aria-pressed="true"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.att-sign { font-size: 12px; }
+.att .spinner { width: 14px; height: 14px; }
+.attendance-text { font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 700; white-space: nowrap; }
+.attendee-note { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); color: var(--warn); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.waiting-list { display: grid; margin-top: var(--space-4); }
+.waiting-list li { display: flex; align-items: center; gap: var(--space-12); min-height: 40px; }

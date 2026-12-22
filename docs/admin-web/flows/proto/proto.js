@@ -1,0 +1,235 @@
+/* 시안을 보는 도구. 제품 코드가 아니다. 상태 고르기, 화면 이동, 조작판을 맡는다.
+   주소에 panel=0이 있으면 제품 화면만 그린다. 없으면 조작판을 그리고 그 안의 창(iframe)에 같은 파일을 panel=0으로 연다.
+   그래서 조작판에서 고른 폭이 실제 화면 폭이 되고 CSS의 화면 폭 조건이 그대로 동작한다. */
+"use strict";
+const Proto = (() => {
+  const FLOWS = [["flow-1-login.html", "1 로그인"], ["flow-2-centers.html", "2 센터 목록·상세"], ["flow-3-members.html", "3 회원 목록·상세"], ["flow-4-classes.html", "4 수업 일정·상세"]];
+  const ROLES = [["head", "최고 관리자"], ["coach", "코치(권한 적음)"], ["app", "앱 관리자"]];
+  const WIDTHS = [["fit", "창에 맞춤"], ["1440", "PC 1440"], ["1024", "태블릿 가로 1024"], ["768", "태블릿 세로 768"], ["360", "휴대폰 360"]];
+  const COMMON_STATES = [
+    { id: "all", group: "공통 틀", name: "전체 탭 화면", ref: "CM 2.3절, U58" },
+    { id: "denied", group: "공통 틀", name: "볼 수 없는 화면", ref: "AS 2.1절 ⑤" },
+    { id: "stub", group: "공통 틀", name: "이번 시안에 없는 화면", ref: "시안 안내" }
+  ];
+  const query = new URLSearchParams(location.search);
+  const file = location.pathname.split("/").pop();
+  const inFrame = window.parent !== window;
+
+  function start(flow) {
+    flow.states = flow.states.concat(flow.noFrame ? [] : COMMON_STATES);
+    if (query.get("panel") === "0") app(flow); else viewer(flow);
+  }
+
+  /* ---------- 제품 화면 ---------- */
+  function app(flow) {
+    const root = document.getElementById("app");
+    let timers = [];
+    let opener = null;
+    const find = id => flow.states.find(s => s.id === id);
+    const ctx = {
+      ui: {}, args: {}, s: "", role: "head",
+      link(target, args) {
+        const p = new URLSearchParams();
+        /* stop(정지 센터)과 center(앱 관리자가 들어간 센터)는 화면을 옮겨도 이어진다 */
+        const keep = { stop: ctx.args.stop, center: ctx.args.center };
+        Object.entries({ ...keep, ...args, role: args.role || ctx.role, panel: "0" }).forEach(([k, v]) => { if (v) p.set(k, v); });
+        return (target || file) + "?" + p;
+      },
+      go(s, args = {}, ui) {
+        const role = args.role || ctx.role;
+        enter({ ...args, s, role }, ui);
+        try { history.pushState(null, "", ctx.link(null, { ...args, s: ctx.s })); } catch (e) { /* 파일로 열어 주소를 바꿀 수 없으면 화면만 바꾼다 */ }
+        if (!ui || !ui.keepScroll) window.scrollTo(0, 0);
+      },
+      set(patch, focus) { Object.assign(ctx.ui, patch); render(focus); },
+      later(ms, fn) { timers.push(setTimeout(fn, ms)); },
+      layout: () => getComputedStyle(document.documentElement).getPropertyValue("--layout").trim(),
+      leave(href) { if (inFrame) window.parent.postMessage({ proto: "leave", href }, "*"); else location.href = href; }
+    };
+    function enter(args, ui) {
+      timers.forEach(clearTimeout); timers = [];
+      const state = find(args.s) || find(flow.first);
+      ctx.s = state.id;
+      ctx.role = ROLES.some(r => r[0] === args.role) ? args.role : (state.args || {}).role || flow.role || "head";
+      ctx.args = { ...state.args, ...args };
+      ctx.ui = { ...structuredClone(state.ui || {}), ...ui };
+      render();
+    }
+    function part(view) {
+      const page = document.createDocumentFragment();
+      const model = view.model;
+      if (view.frame) {
+        model.frame = Frame.model(ctx, { sub: view.sub, ...view.frame });
+        page.append(Template.render("frame", model));
+        page.querySelector("[data-use-slot]").append(Template.render(view.template, model));
+        page.querySelector("[data-use-slot]").removeAttribute("data-use-slot");
+      } else page.append(Template.render(view.template, model));
+      (view.dialogs || []).forEach(id => page.append(Template.render(id, model)));
+      return page;
+    }
+    function view() {
+      const common = !flow.noFrame && Frame.COMMON[ctx.s];
+      if (!common) return flow.view(ctx);
+      const v = common(ctx);
+      return { template: v.template, sub: v.sub, model: v, frame: { pane: "full", ...(flow.frame ? flow.frame(ctx) : {}) } };
+    }
+    function render(focus) {
+      const active = document.activeElement;
+      const next = view();
+      /* 확인창을 열면 연 버튼을 기억했다가 닫을 때 그 버튼으로 초점을 돌려준다 */
+      const hadDialog = !!root.querySelector("dialog[open]");
+      const hasDialog = !!(next.dialogs && next.dialogs.length);
+      const activeKey = active && active.dataset && active.dataset.key;
+      if (!hadDialog && hasDialog) opener = activeKey;
+      const key = focus || (hadDialog && !hasDialog ? opener : activeKey);
+      const caret = active && active.selectionStart;
+      const scrolls = [...root.querySelectorAll("[data-scroll]")].map(el => [el.dataset.scroll, el.scrollTop]);
+      root.replaceChildren(part(next));
+      root.querySelectorAll("dialog[data-modal]").forEach(d => {
+        d.showModal();
+        d.addEventListener("cancel", e => { e.preventDefault(); act(d.dataset.close, null, d); });
+      });
+      scrolls.forEach(([k, top]) => { const el = root.querySelector(`[data-scroll="${k}"]`); if (el) el.scrollTop = top; });
+      const back = key && root.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      if (back) { back.focus({ preventScroll: !focus }); if (caret != null && back.setSelectionRange && back.type !== "checkbox") try { back.setSelectionRange(caret, caret); } catch (e) { /* 날짜 칸 */ } }
+      document.title = flow.title + " · 관리자 웹 시안";
+      if (inFrame) window.parent.postMessage({ proto: "state", s: ctx.s, role: ctx.role, args: ctx.args, temps: temps() }, "*");
+    }
+    const temps = () => [...new Set([...root.querySelectorAll("[data-temp]")].map(el => (el.placeholder || el.textContent).trim()).filter(Boolean))];
+    const handlers = { ...Frame.actions, ...flow.actions };
+    const inputs = { ...Frame.inputs, ...flow.inputs };
+    function act(name, arg, el) { if (handlers[name]) handlers[name](ctx, arg, el); }
+
+    root.addEventListener("click", e => {
+      const el = e.target.closest("a, [data-act]");
+      if (!el) return;
+      if (el.getAttribute("aria-disabled") === "true") { e.preventDefault(); return; }
+      if (el.dataset.act) { e.preventDefault(); act(el.dataset.act, el.dataset.arg, el); return; }
+      const href = el.getAttribute("href") || "";
+      if (!href.includes(".html") || e.ctrlKey || e.metaKey || e.shiftKey || el.target) return;
+      e.preventDefault();
+      const url = new URL(href, location.href);
+      if (url.pathname !== location.pathname) return ctx.leave(href);
+      const args = Object.fromEntries(url.searchParams);
+      delete args.panel;
+      ctx.go(args.s, args);
+    });
+    root.addEventListener("submit", e => { e.preventDefault(); act(e.target.dataset.submit, null, e.target); });
+    root.addEventListener("input", e => { const n = e.target.dataset.input; if (n && inputs[n]) inputs[n](ctx, e.target.value, e.target, e); });
+    root.addEventListener("compositionend", e => { const n = e.target.dataset.input; if (n && inputs[n]) inputs[n](ctx, e.target.value, e.target, {}); });
+    root.addEventListener("change", e => { const n = e.target.dataset.change; if (n) act(n, e.target.value, e.target); });
+    document.addEventListener("click", e => { if (ctx.ui.menu && ctx.ui.menu !== "drawer" && !e.target.closest(".menu")) ctx.set({ menu: null }); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && ctx.ui.menu && ctx.ui.menu !== "drawer") ctx.set({ menu: null }); });
+    window.addEventListener("popstate", () => enter(Object.fromEntries(new URLSearchParams(location.search))));
+    let layout = ctx.layout();
+    window.addEventListener("resize", () => { const now = ctx.layout(); if (now !== layout) { layout = now; render(); } });
+    window.addEventListener("message", e => {
+      if (e.source !== window.parent || !e.data) return;
+      if (e.data.proto === "go") ctx.go(e.data.s, { role: e.data.role });
+      if (e.data.proto === "mark") document.body.classList.toggle("proto-mark", e.data.on);
+    });
+    document.body.classList.toggle("proto-mark", query.get("mark") === "1");
+    /* 점검용: 상태 목록과 임시 문구를 밖에서 읽는다 */
+    window.PROTO = { states: flow.states.map(s => s.id), temps, ctx, open: enter };
+    enter(Object.fromEntries(query));
+  }
+
+  /* ---------- 조작판 ---------- */
+  function viewer(flow) {
+    document.title = flow.title + " · 관리자 웹 시안(조작판)";
+    document.body.className = "proto-viewer";
+    document.getElementById("app").remove();
+    let s = flow.states.some(x => x.id === query.get("s")) ? query.get("s") : flow.first;
+    const roleOf = (id, fallback) => (flow.states.find(x => x.id === id).args || {}).role || fallback;
+    let chosen = query.get("role") || flow.role || "head";   /* 조작판에서 고른 역할. 상태가 역할을 정해 두었으면 그 상태에서만 바뀐다 */
+    let role = query.get("role") || roleOf(s, chosen);
+    let width = WIDTHS.some(w => w[0] === query.get("w")) ? query.get("w") : "fit";
+    let mark = query.get("mark") === "1";
+    let args = Object.fromEntries([...query].filter(([k]) => !["s", "role", "w", "mark", "panel", "fold"].includes(k)));
+    const narrow = window.innerWidth < 900;
+    let folded = query.has("fold") ? query.get("fold") === "1" : narrow;
+    const esc = v => String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const search = extra => "?" + new URLSearchParams(Object.entries({ ...args, s, role, w: width, mark: mark ? "1" : "", fold: folded ? "1" : "0", ...extra }).filter(([, v]) => v));
+
+    const groups = [...new Set(flow.states.map(x => x.group))];
+    document.body.insertAdjacentHTML("afterbegin", `
+<header class="proto-bar"><strong>시안 조작판</strong><span class="proto-now"></span><button type="button" class="proto-btn" data-p="fold"></button></header>
+<div class="proto-main">
+<aside class="proto-panel" aria-label="시안 조작판">
+  <p class="proto-hint">시안을 보는 도구입니다. 제품 화면은 옆의 창입니다.</p>
+  <h2>흐름</h2><div class="proto-links">${FLOWS.map(([f, n]) => `<a data-flow="${f}" href="${f}"${f === file ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</div>
+  <h2>보는 폭</h2><div class="proto-choices">${WIDTHS.map(([v, n]) => `<button type="button" data-p="width" data-v="${v}">${n}</button>`).join("")}</div>
+  <h2>역할</h2><div class="proto-choices">${ROLES.map(([v, n]) => `<button type="button" data-p="role" data-v="${v}">${n}</button>`).join("")}</div>
+  <h2>상태 <span class="proto-count"></span></h2><div class="proto-choices"><button type="button" data-p="prev">이전</button><button type="button" data-p="next">다음</button></div>
+  ${groups.map(g => `<h3>${esc(g)}</h3><div class="proto-states">${flow.states.filter(x => x.group === g).map(x => `<button type="button" data-p="state" data-v="${x.id}">${esc(x.name)}</button>`).join("")}</div>`).join("")}
+  <h2>이 상태의 근거</h2><p class="proto-ref"></p>
+  <h2>임시 문구</h2><label class="proto-check"><input type="checkbox" data-p="mark"${mark ? " checked" : ""}> 점선으로 표시</label><ul class="proto-temps"></ul>
+  <p><a class="proto-open" target="_blank" rel="noopener">제품 화면만 새 탭으로 열기</a></p>
+</aside>
+<div class="proto-stage"><iframe title="제품 화면"></iframe></div>
+</div>`);
+    const $ = q => document.querySelector(q);
+    const frame = $("iframe");
+    frame.src = file + search({ panel: "0", w: "", fold: "" });
+    const send = data => frame.contentWindow.postMessage(data, "*");
+
+    function fit() {
+      const stage = $(".proto-stage");
+      const w = width === "fit" ? stage.clientWidth : Number(width);
+      const scale = Math.min(1, stage.clientWidth / w);
+      const tall = { 360: 800, 768: 1024 }[width];
+      const h = Math.min(stage.clientHeight / scale, tall || Infinity);
+      Object.assign(frame.style, { width: w + "px", height: h + "px", transform: scale < 1 ? `scale(${scale})` : "", marginLeft: Math.max(0, (stage.clientWidth - w * scale) / 2) + "px" });
+    }
+    function sync(temps) {
+      const state = flow.states.find(x => x.id === s);
+      document.body.classList.toggle("proto-folded", folded);
+      $('[data-p="fold"]').textContent = folded ? "조작판 펴기" : "조작판 숨기기";
+      $('[data-p="fold"]').setAttribute("aria-expanded", String(!folded));
+      $(".proto-now").textContent = `${flow.title} · ${state.name}`;
+      $(".proto-count").textContent = `${flow.states.indexOf(state) + 1} / ${flow.states.length}`;
+      $(".proto-ref").textContent = [state.ref, state.note].filter(Boolean).join(" · ");
+      document.querySelectorAll("[data-v]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === { width, role, state: s }[b.dataset.p])));
+      if (temps) $(".proto-temps").innerHTML = temps.length ? temps.map(t => `<li>${esc(t)}</li>`).join("") : "<li>없음</li>";
+      $(".proto-open").href = file + search({ panel: "0", w: "", fold: "" });
+      document.querySelectorAll("[data-flow]").forEach(a => { a.href = a.dataset.flow + "?" + new URLSearchParams({ role: a.dataset.flow.includes("centers") ? "app" : role, w: width, fold: folded ? "1" : "0" }); });
+      try { history.replaceState(null, "", file + search()); } catch (e) { /* 주소를 바꿀 수 없으면 그대로 둔다 */ }
+      fit();
+    }
+    document.addEventListener("click", e => {
+      const b = e.target.closest("[data-p]");
+      if (!b || b.type === "checkbox") return;
+      const { p, v } = b.dataset;
+      if (p === "fold") folded = !folded;
+      if (p === "width") width = v;
+      const list = flow.states;
+      const at = list.findIndex(x => x.id === s);
+      const go = id => send({ proto: "go", s: id, role: roleOf(id, chosen) });
+      if (p === "state") go(v);
+      if (p === "role") { chosen = v; send({ proto: "go", s, role: v }); }
+      if (p === "prev" || p === "next") go(list[(at + (p === "next" ? 1 : list.length - 1)) % list.length].id);
+      sync();
+    });
+    document.addEventListener("change", e => { if (e.target.dataset.p === "mark") { mark = e.target.checked; send({ proto: "mark", on: mark }); sync(); } });
+    window.addEventListener("message", e => {
+      if (e.source !== frame.contentWindow || !e.data) return;
+      if (e.data.proto === "state") {
+        s = e.data.s; role = e.data.role;
+        args = Object.fromEntries(Object.entries(e.data.args || {}).filter(([k, v]) => !["s", "role", "panel", "mark"].includes(k) && v));
+        sync(e.data.temps);
+      }
+      if (e.data.proto === "leave") {
+        const url = new URL(e.data.href, location.href);
+        if (!FLOWS.some(f => url.pathname.endsWith("/" + f[0]))) return;
+        url.searchParams.delete("panel");
+        url.searchParams.set("w", width);
+        url.searchParams.set("fold", folded ? "1" : "0");
+        if (mark) url.searchParams.set("mark", "1");
+        location.href = url.href;
+      }
+    });
+    window.addEventListener("resize", fit);
+    sync();
+  }
+  return { start };
+})();

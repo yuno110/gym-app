@@ -1,0 +1,4 @@
+/* 1279px까지: 수업 정보는 접어 두고 버튼으로 편다. 수정·폐강은 더보기 안에 있다 */
+.side-only { display: none !important; }
+.class-side { display: none; }
+.class-side.is-open { display: flex; }

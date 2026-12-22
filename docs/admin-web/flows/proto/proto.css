@@ -1,0 +1,30 @@
+/* 시안 조작판의 모양. 제품 CSS가 아니다. 제품과 헷갈리지 않게 어두운 바탕을 쓴다 */
+.proto-viewer { display: flex; flex-direction: column; height: 100dvh; background: #C9CED6; }
+.proto-bar { flex: none; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 8px 4px 16px; background: #23272E; color: #F2F4F7; font-size: 13px; line-height: 18px; }
+.proto-now { flex: 1 1 0; min-width: 0; color: #C4CAD3; }
+.proto-btn, .proto-choices button, .proto-states button { min-height: 32px; padding: 4px 10px; border: 1px solid #5B6370; border-radius: 6px; background: transparent; color: #F2F4F7; font-size: 13px; line-height: 18px; text-align: left; }
+.proto-main { flex: 1 1 0; min-height: 0; display: flex; }
+.proto-panel { flex: none; width: 288px; padding: 12px 16px 24px; overflow-y: auto; background: #2E333B; color: #F2F4F7; font-size: 13px; line-height: 18px; }
+.proto-panel h2 { margin: 20px 0 8px; font-size: 13px; line-height: 18px; font-weight: 700; }
+.proto-panel h3 { margin: 12px 0 6px; font-size: 12px; line-height: 16px; font-weight: 500; color: #C4CAD3; }
+.proto-hint, .proto-ref, .proto-temps { color: #C4CAD3; }
+.proto-links { display: grid; gap: 4px; }
+.proto-links a { padding: 6px 10px; border-radius: 6px; text-decoration: none; }
+.proto-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.proto-states { display: grid; gap: 4px; }
+.proto-viewer [aria-pressed="true"], .proto-links [aria-current] { background: #F2F4F7; border-color: #F2F4F7; color: #23272E; font-weight: 700; }
+.proto-check { display: flex; align-items: center; gap: 8px; }
+.proto-temps { margin-top: 8px; padding-left: 16px; list-style: disc; }
+.proto-open { color: #F2F4F7; }
+.proto-panel p { margin-top: 12px; }
+.proto-stage { flex: 1 1 0; min-width: 0; overflow: hidden; }
+.proto-stage iframe { display: block; border: 0; background: #F4F5F7; transform-origin: 0 0; }
+.proto-folded .proto-panel { display: none; }
+.proto-viewer :focus-visible { outline-color: #8AB4F8; }
+@media (max-width: 899px) {
+  .proto-main { flex-direction: column; }
+  .proto-panel { width: auto; max-height: 45%; }
+}
+/* 제품 화면 안에 나타나는 시안 표시 둘 */
+.proto-note { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; border: 2px dashed #7F8690; border-radius: 16px; }
+.proto-mark [data-temp] { text-decoration: underline dotted #A33F69 2px; text-underline-offset: 4px; }

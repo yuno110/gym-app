@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>수업 일정·상세 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 수업 일정(왼쪽)과 수업 상세·명단(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
+<template id="screen-classes">
+<section class="list-pane" data-scroll="list" aria-labelledby="list-title">
+  <div class="list-head">
+    <div class="list-title">
+      <h1 class="heading" id="list-title">수업 일정</h1>
+      <div class="list-title-actions">
+        <button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="수업 일정 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+        <a class="btn btn--primary" data-if="list.canOpen" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>수업 개설</a>
+      </div>
+    </div>
+    <div class="date-nav">
+      <button type="button" class="btn btn--icon btn--neutral" data-act="day-prev" data-key="day-prev" data-attr="aria-label: list.prevLabel"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg></button>
+      <label class="btn btn--neutral date-pick"><span class="visually-hidden">날짜 고르기</span><span aria-hidden="true" data-text="list.dateLabel"></span><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg><input class="date-input" type="date" data-key="day" data-change="day" data-attr="value: list.date"></label>
+      <button type="button" class="btn btn--icon btn--neutral" data-act="day-next" data-key="day-next" data-attr="aria-label: list.nextLabel"><svg class="icon" aria-hidden="true"><use href="#icon-right"></use></svg></button>
+      <button type="button" class="btn" data-act="day-today" data-key="day-today">오늘</button>
+    </div>
+    <div class="list-options">
+      <div class="segment" role="group" aria-label="보기 방식"><button type="button" class="segment-item" data-act="span" data-arg="day" data-key="span-day" data-attr="aria-pressed: list.isDay">하루</button><button type="button" class="segment-item" data-act="span" data-arg="week" data-key="span-week" data-attr="aria-pressed: list.isWeek">주</button></div>
+      <label class="check"><input type="checkbox" data-change="hide" data-key="hide" data-attr="checked: list.hide"><span>미노출·폐강 숨기기</span></label>
+    </div>
+    <div class="list-note"><div data-each="note : list.notes" data-use="notice"></div></div>
+  </div>
+  <div class="list-body" data-class="is-refreshing: list.refreshing">
+    <div data-use="block" data-with="block: list.block" data-if="list.block"></div>
+    <ul class="rows" data-if="list.rows"><li class="row class-row" data-each="c : list.rows" data-class="is-current: c.current"><div class="class-line"><div data-use="class-row"></div></div></li></ul>
+    <!-- 주 보기: 날짜별로 묶는다. 휴대폰은 오늘만 펼쳐 둔다 -->
+    <details class="day-group" data-each="d : list.days" data-attr="open: d.open">
+      <summary><span class="day-name" data-text="d.label"></span><span class="chip" data-if="d.today">오늘</span><span class="muted" data-text="d.count"></span><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></summary>
+      <ul class="rows" data-if="d.rows"><li class="row class-row" data-each="c : d.rows" data-class="is-current: c.current"><div class="class-line"><div data-use="class-row"></div></div></li></ul>
+    </details>
+  </div>
+</section>
+<section class="work-pane" data-scroll="work" aria-label="수업 상세">
+  <div data-use="block" data-with="block: detail.block" data-if="detail.block"></div>
+  <div data-use="class-detail" data-if="cls"></div>
+</section>
+</template>
+
+<!-- 수업 한 줄: 시각, 제목, 상태, 종류·강사, 인원 -->
+<template id="class-row">
+  <p class="class-time"><span class="row-name" data-text="c.start"></span><span class="row-sub" data-text="c.endLabel"></span></p>
+  <div class="class-body">
+    <div class="class-top"><a class="row-link row-name" data-attr="href: c.href; aria-current: c.current" data-text="c.title"></a><span class="chips"><span class="chip" data-each="t : c.tags" data-class="t.tone" data-text="t.name"></span></span></div>
+    <div class="class-bottom"><p class="row-sub"><span class="nowrap" data-text="c.type"></span> · <span class="nowrap" data-text="c.coachLabel"></span></p><p class="class-count" data-if="c.count"><strong data-class="warn-text: c.isFull" data-text="c.count"></strong><span class="muted" data-if="c.wait" data-text="c.wait"></span></p></div>
+  </div>
+</template>
+
+<template id="class-detail">
+  <header class="detail-head class-head">
+    <div class="detail-title">
+      <div class="detail-title-line"><h2 class="title" data-text="cls.title"></h2><span class="chips wide-only"><span class="chip" data-each="t : cls.tags" data-class="t.tone" data-text="t.name"></span></span></div>
+      <p class="class-meta muted"><span class="wide-only nowrap" data-text="cls.date"></span> <span class="nowrap" data-text="cls.time"></span><span data-if="cls.known"><span class="wide-only"> · <span class="nowrap" data-text="cls.type"></span> · <span class="nowrap" data-text="cls.coachLabel"></span></span><span class="phone-only"><span data-if="cls.count"> · <strong data-class="warn-text: cls.isFull" data-text="cls.count"></strong></span><span class="nowrap" data-text="cls.tagText"></span></span></span></p>
+    </div>
+    <div class="detail-actions">
+      <button type="button" class="btn btn--icon info-toggle no-side-only" data-if="cls.known" data-act="info" data-key="info" aria-controls="class-info" data-attr="aria-expanded: cls.infoOpen; aria-label: cls.infoLabel"><span class="tablet-only">수업 정보</span><svg class="icon" aria-hidden="true"><use data-attr="href: cls.infoIcon"></use></svg></button>
+      <button type="button" class="btn btn--icon" data-act="reload-detail" data-key="reload-detail" aria-label="수업 상세 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+      <div class="menu no-side-only" data-if="cls.canManage">
+        <button type="button" class="btn btn--icon" data-act="menu" data-arg="more" data-key="more" aria-label="더보기" data-attr="aria-expanded: cls.moreOpen"><svg class="icon" aria-hidden="true"><use href="#icon-more"></use></svg></button>
+        <div class="menu-panel" data-if="cls.moreOpen" role="group" aria-label="수업 더보기">
+          <a class="menu-item" data-if="cls.canEdit" data-attr="href: cls.edit; aria-disabled: cls.locked; aria-describedby: cls.lockedBy">수정</a>
+          <a class="menu-item" data-attr="href: cls.copy; aria-disabled: cls.locked; aria-describedby: cls.lockedBy">이 수업으로 새로 개설</a>
+          <div class="menu-split"></div>
+          <button type="button" class="menu-item menu-item--danger" data-act="close-open" data-attr="aria-disabled: cls.closeBlocked">폐강</button>
+          <p class="menu-note" data-if="cls.closeReason" data-text="cls.closeReason" data-temp></p>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div data-each="note : cls.notes" data-use="notice"></div>
+  <div class="class-columns">
+    <aside class="class-side" id="class-info" data-if="cls.known" data-class="is-open: cls.infoOpen" aria-label="수업 정보">
+      <section class="panel">
+        <div class="panel-head"><h3 class="subheading">수업 정보</h3></div>
+        <p data-text="cls.text"></p>
+        <dl class="side-facts"><div class="no-side-only"><dt>종류·강사</dt><dd data-text="cls.typeCoach"></dd></div><div><dt>예약 오픈</dt><dd data-text="cls.opens"></dd></div><div><dt>예약 마감</dt><dd data-text="cls.bookBy"></dd></div><div><dt>취소 마감</dt><dd data-text="cls.cancelBy"></dd></div><div><dt>시작 전 알림</dt><dd data-text="cls.remind"></dd></div></dl>
+        <div class="side-actions side-only" data-if="cls.canManage">
+          <a class="btn btn--block" data-if="cls.canEdit" data-attr="href: cls.edit; aria-disabled: cls.locked; aria-describedby: cls.lockedBy">수정</a>
+          <a class="btn btn--block" data-attr="href: cls.copy; aria-disabled: cls.locked; aria-describedby: cls.lockedBy">이 수업으로 새로 개설</a>
+        </div>
+      </section>
+      <div class="side-danger side-only" data-if="cls.canManage"><p class="field-help" id="close-reason" data-if="cls.closeReason" data-text="cls.closeReason" data-temp></p><button type="button" class="btn btn--danger btn--block" data-act="close-open" data-key="close-open" data-attr="aria-disabled: cls.closeBlocked; aria-describedby: cls.closeReasonId">폐강</button></div>
+    </aside>
+
+    <section class="panel panel--rows roster" data-if="roster" aria-label="명단">
+      <div class="panel-head roster-head"><div class="panel-title"><h3 class="subheading">확정 명단</h3><strong data-if="roster.count" data-class="warn-text: cls.isFull" data-text="roster.count"></strong></div>
+        <ul class="tally" data-if="roster.tally" aria-label="출석 현황"><li data-each="t : roster.tally" data-class="t.tone"><span aria-hidden="true" data-text="t.sign"></span> <span data-text="t.name"></span> <strong data-text="t.count"></strong></li></ul></div>
+      <div data-each="note : roster.notes" data-use="notice"></div>
+      <div data-use="block" data-with="block: roster.block" data-if="roster.block"></div>
+      <ul class="attendees" data-if="roster.rows">
+        <li class="attendee" data-each="r : roster.rows" data-class="is-open: r.open">
+          <div class="attendee-name">
+            <p class="row-name">
+              <a class="name-link wide-only" data-if="r.href" data-attr="href: r.href" data-text="r.name"></a>
+              <span data-if="!r.href" data-class="wide-only: r.hasActions" data-text="r.name"></span>
+              <button type="button" class="expand phone-only" data-if="r.hasActions" data-act="expand" data-attr="data-arg: r.id; data-key: r.expandKey; aria-expanded: r.open; aria-label: r.expandLabel"><span data-text="r.name"></span><svg class="icon icon--16" aria-hidden="true"><use data-attr="href: r.expandIcon"></use></svg></button>
+            </p>
+            <p class="row-sub" data-if="r.fromWait" data-temp>대기에서 확정</p>
+          </div>
+          <div class="attendance" role="group" data-if="r.canMark" data-attr="aria-label: r.groupLabel; aria-busy: r.saving">
+            <button type="button" class="att att--present" data-act="mark" data-attr="data-arg: r.presentArg; data-key: r.presentKey; aria-pressed: r.isPresent; aria-disabled: r.presentOff; aria-describedby: r.offBy"><span class="spinner" aria-hidden="true" data-if="r.savingPresent"></span><span class="att-sign" aria-hidden="true" data-if="r.isPresent">●</span>출석</button>
+            <button type="button" class="att att--absent" data-act="mark" data-attr="data-arg: r.absentArg; data-key: r.absentKey; aria-pressed: r.isAbsent; aria-disabled: r.absentOff; aria-describedby: r.offBy"><span class="spinner" aria-hidden="true" data-if="r.savingAbsent"></span><span class="att-sign" aria-hidden="true" data-if="r.isAbsent">✕</span>결석</button>
+          </div>
+          <p class="attendance-text" data-if="!r.canMark" data-class="r.markTone"><span aria-hidden="true" data-text="r.markSign"></span> <span data-text="r.markName"></span></p>
+          <div class="attendee-actions" data-if="r.hasActions" data-class="is-empty: !r.canCancel">
+            <a class="btn phone-only" data-if="r.href" data-attr="href: r.href; aria-label: r.memberLabel">회원 보기</a>
+            <button type="button" class="btn btn--danger btn--row-danger" data-if="r.canCancel" data-act="cancel-open" data-attr="data-arg: r.id; data-key: r.cancelKey; aria-label: r.cancelLabel; aria-disabled: r.cancelOff; aria-describedby: r.offBy">대리 취소</button>
+          </div>
+          <div class="attendee-note" data-if="r.message" role="alert"><p data-text="r.message" data-temp></p><button type="button" class="btn" data-if="r.retry" data-act="mark-retry" data-attr="data-arg: r.retry">다시 시도</button></div>
+        </li>
+      </ul>
+      <div class="waiting" data-if="roster.waitTitle">
+        <div class="panel-title"><h3 class="subheading">대기 명단</h3><span class="muted" data-text="roster.waitTitle"></span></div>
+        <ol class="waiting-list" data-if="roster.waiting"><li data-each="w : roster.waiting"><span class="muted" data-text="w.no"></span> <span class="row-name" data-text="w.name"></span></li></ol>
+      </div>
+    </section>
+  </div>
+</template>
+
+<!-- 폐강 확인창 -->
+<template id="close-dialog">
+<dialog class="dialog dialog--page" data-modal data-attr="data-close: close.closeAct" aria-labelledby="close-title">
+  <div class="dialog-head"><h2 class="dialog-title" id="close-title" data-temp>수업을 폐강할까요?</h2><button type="button" class="btn btn--icon phone-only" data-act="close-close" aria-label="닫기" data-attr="aria-disabled: close.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+  <div class="dialog-body" data-scroll="close">
+    <div data-each="note : close.notes" data-use="notice"></div>
+    <dl class="facts"><dt>수업</dt><dd><span data-text="cls.title"></span><br><span data-text="cls.when"></span></dd><dt>인원</dt><dd><span data-text="close.people"></span><br><span class="field-help" data-temp>이 창을 연 때의 인원이에요.</span></dd></dl>
+    <section class="dialog-section" data-if="close.form"><h3 class="field-label">폐강하면</h3><ul class="effects"><li data-each="e : close.effects" data-text="e" data-temp></li></ul></section>
+    <div data-use="reason-field" data-if="close.needReason"></div>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn--neutral wide-only" data-act="close-close" data-attr="aria-disabled: close.busyAria">닫기</button>
+    <button type="button" class="btn btn--danger-fill" data-if="close.form" data-act="close-run" data-key="close-run" data-attr="aria-disabled: close.busyAria; aria-busy: close.busyAria"><span class="spinner" aria-hidden="true" data-if="close.busy"></span><span data-text="close.runLabel"></span></button>
+    <button type="button" class="btn btn--primary" data-if="!close.form" data-act="close-close" data-temp>돌아가기</button>
+  </div>
+</dialog>
+</template>
+
+<!-- 앱 관리자가 이미 체크한 출석을 바꿀 때만 여는 사유 창 -->
+<template id="fix-dialog">
+<dialog class="dialog" data-modal data-close="fix-close" aria-labelledby="fix-title">
+  <div class="dialog-head"><h2 class="dialog-title" id="fix-title" data-temp>출석을 바꿀까요?</h2></div>
+  <div class="dialog-body">
+    <dl class="facts"><dt>회원</dt><dd data-text="fix.name"></dd><dt>출석</dt><dd data-text="fix.change"></dd></dl>
+    <div data-use="reason-field"></div>
+  </div>
+  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="fix-close">닫기</button><button type="button" class="btn btn--primary" data-act="fix-run" data-key="fix-run" data-temp>바꾸기</button></div>
+</dialog>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/cancel-dialog.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const MARKS = { present: ["●", "출석", "is-present"], absent: ["✕", "결석", "is-absent"], none: ["○", "확인 전", "is-none"] };
+const PHASE = { live: { name: "진행 중", tone: "chip--solid" }, ended: { name: "끝남", tone: "" } };
+const live = (id, name, ref, ui, more) => ({ id, group: "출석", name, ref, args: { k: "k7" }, ui: { pane: "work", ...ui }, ...more });
+const cancel = (id, name, ref, ui, k = "k7") => ({ id, group: "대리 취소", name, ref, args: { k }, ui: { pane: "work", ...ui, cancel: { id: k + "-m6", phase: "form", ...ui.cancel } } });
+
+Proto.start({
+  title: "4 수업 일정·상세", first: "home", frame: () => ({ kind: "center" }),
+  states: [
+    { id: "home", group: "일정", name: "기본(오늘 하루)", ref: "CL 2·4절, U38·61·70", note: "PC는 수업 하나를 고른 모습, 휴대폰은 목록", args: { k: "k7" } },
+    { id: "none", group: "일정", name: "아직 고르지 않음", ref: "CL 2절", note: "오른쪽 빈 자리의 안내는 제안" },
+    { id: "week", group: "일정", name: "주 보기", ref: "CL 2절 보기 방식·⑦", ui: { span: "week" } },
+    { id: "noclass", group: "일정", name: "수업이 없는 날", ref: "CL 2절 빈 결과", ui: { date: "2027-01-15" } },
+    { id: "loading", group: "일정", name: "불러오는 중", ref: "CM 4.1절", ui: { list: "loading" } },
+    { id: "error", group: "일정", name: "일시 장애", ref: "CM 4.1·5절", ui: { list: "error" } },
+    { id: "stale", group: "일정", name: "다시 읽기 실패", ref: "CM 4.1절 조회 오류", ui: { stale: true } },
+    { id: "live", group: "수업 상세", name: "진행 중", ref: "CL 4절, U70·71·72", args: { k: "k7" }, ui: { pane: "work" } },
+    { id: "before", group: "수업 상세", name: "시작 전", ref: "CL 4절 출석 체크를 누를 수 있는 때", args: { k: "k8" }, ui: { pane: "work" } },
+    { id: "full", group: "수업 상세", name: "정원 참, 대기 있음", ref: "CL 4절 인원·대기 명단", args: { k: "k9" }, ui: { pane: "work" } },
+    { id: "ended", group: "수업 상세", name: "끝남", ref: "CL 4절 폐강 누를 수 없는 때·수정", args: { k: "k3" }, ui: { pane: "work" } },
+    { id: "closed", group: "수업 상세", name: "폐강", ref: "CL 2절 폐강 수업, 4절", args: { k: "k5" }, ui: { pane: "work" } },
+    { id: "hidden", group: "수업 상세", name: "미노출, 예약 없음", ref: "CL 2절 미노출 수업, 4절 빈 명단", args: { k: "k6" }, ui: { pane: "work" } },
+    { id: "info", group: "수업 상세", name: "수업 정보 펼침(좁은 화면)", ref: "CL 4절 ⑦", args: { k: "k7" }, ui: { pane: "work", info: true } },
+    { id: "more", group: "수업 상세", name: "더보기 펼침(좁은 화면)", ref: "CL 4절 ⑦, U62", args: { k: "k7" }, ui: { pane: "work", menu: "more" } },
+    { id: "detail-loading", group: "수업 상세", name: "불러오는 중", ref: "CM 4.1절", args: { k: "k7" }, ui: { pane: "work", detail: "loading" } },
+    { id: "detail-error", group: "수업 상세", name: "일시 장애", ref: "CM 4.1절", args: { k: "k7" }, ui: { pane: "work", detail: "error" } },
+    { id: "info-error", group: "수업 상세", name: "수업 정보만 실패", ref: "CL 4절 Y2가 없을 때", args: { k: "k7" }, ui: { pane: "work", detail: "info" } },
+    live("open", "명단 카드를 펼침(휴대폰)", "CL 4절 ⑦, U59", { open: "k7-m6" }),
+    live("saving", "저장 중", "CL 4절 처리 중인 줄", { saving: { id: "k7-m6", value: "present" } }),
+    live("save-fail", "저장 실패(일시 장애)", "CM 4.2절 일시 장애", { failed: { id: "k7-m6", value: "present" } }),
+    live("save-changed", "그사이 예약이 바뀜", "CL 4절 ⑤ 53", { rosterNote: "changed", removed: ["k7-m6"] }),
+    live("save-unknown", "저장 결과를 확인하지 못함", "CL 4절 ⑤ 결과 확인 필요, U31", { unknown: ["k7-m6"] }),
+    live("fix", "정정 사유(앱 관리자)", "CL 4절 53 앱 관리자, U50", { fix: { id: "k7-m7", value: "absent" } }, { args: { k: "k7", role: "app" } }),
+    cancel("cancel", "확인창", "CL 7절, U42·59·62", {}),
+    cancel("cancel-checking", "예약 대조 중", "CL 7절 실행 누를 수 없는 때", { cancel: { phase: "checking" } }),
+    cancel("cancel-next", "대기자에게 넘어가는 수업", "CL 7절 취소하면 생기는 일 ⑤", {}, "k9"),
+    cancel("cancel-warning", "쓸 수 없는 수강권 경고", "CL 7절 경고", { cancel: { expired: true } }),
+    cancel("cancel-reason", "끝난 수업, 사유가 비었음", "CL 7절 ④ 사유", { reasonError: true }, "k3"),
+    cancel("cancel-busy", "취소하는 중", "CM 4.2절", { cancel: { phase: "busy" }, reason: "회원 요청" }),
+    cancel("cancel-error", "일시 장애", "CL 7절 ⑤, CM 4.2절", { cancel: { phase: "error" } }),
+    cancel("cancel-stale", "그사이 예약이 바뀜", "CL 7절 ⑤ 대조 불일치", { cancel: { phase: "stale" } }),
+    cancel("cancel-unknown", "결과를 확인하지 못함", "CL 7절 ⑤, CM 4.3절", { cancel: { phase: "unknown" } }),
+    { id: "cancel-done", group: "대리 취소", name: "취소 끝남", ref: "CL 7절 끝나면", args: { k: "k7" }, ui: { pane: "work", removed: ["k7-m6"], toast: "예약을 취소했어요" } },
+    { id: "close", group: "폐강", name: "확인창", ref: "CL 4절 폐강 확인창, U50·62", args: { k: "k9" }, ui: { pane: "work", close: "form" } },
+    { id: "close-changed", group: "폐강", name: "그사이 상태가 바뀜", ref: "CL 4절 ⑤ 44", args: { k: "k9" }, ui: { pane: "work", close: "changed" } },
+    { id: "close-unknown", group: "폐강", name: "결과를 확인하지 못함", ref: "CL 4절 ⑤, CM 4.3절", args: { k: "k9" }, ui: { pane: "work", close: "unknown" } },
+    { id: "suspended", group: "정지 센터·권한", name: "정지 센터 일정", ref: "CM 7절, ST 4절, U51", note: "최고 관리자와 코치는 조회만, 앱 관리자는 평소대로 변경", args: { k: "k7", stop: "1" } },
+    { id: "suspended-detail", group: "정지 센터·권한", name: "정지 센터 수업 상세", ref: "CM 7절, ST 4절, U51", args: { k: "k7", stop: "1" }, ui: { pane: "work" } },
+    { id: "suspended-cancel", group: "정지 센터·권한", name: "정지 센터 대리 취소(앱 관리자)", ref: "CL 7절 ⑤의 표시, U51", args: { k: "k9", stop: "1", role: "app" }, ui: { pane: "work", cancel: { id: "k9-m6", phase: "form" } } },
+    { id: "noroster", group: "정지 센터·권한", name: "명단 권한 없는 코치", ref: "ST 1절, CL 4절 명단 부분", args: { k: "k7", role: "coach" }, ui: { pane: "work", perms: ["schedule", "notice"] } },
+    { id: "onlyall", group: "정지 센터·권한", name: "전체 탭만 남는 코치", ref: "CM 2.3절, U73", note: "첫 화면은 대시보드이고 여기서는 전체 탭을 보인다. PC는 같은 메뉴가 왼쪽에 있다", args: { role: "coach" }, ui: { perms: ["notice"] } }
+  ],
+  view(ctx) {
+    const u = ctx.ui;
+    const isApp = ctx.role === "app";
+    const perms = u.perms || Frame.permsOf(ctx.role);
+    const has = p => perms.includes(p);
+    if (!has("schedule")) return { template: "screen-all", sub: "전체", model: {}, frame: { perms, pane: "full" } };
+    const suspended = !!ctx.args.stop;
+    const readOnly = suspended && !isApp;
+    const stub = n => ctx.link(null, { s: "stub", n });
+    const closedNow = u.closed || [];
+    const removed = u.removed || [];
+    const classes = Sample.classes.map(c => closedNow.includes(c.id) ? { ...c, closed: true } : c);
+    const countOf = c => c.count - removed.filter(id => id.startsWith(c.id + "-")).length;
+    const tags = c => [c.closed ? { name: "폐강", tone: "chip--warn" } : PHASE[c.phase], c.hidden && { name: "미노출", tone: "chip--line" }].filter(Boolean);
+
+    /* 일정 */
+    const date = u.date || (Sample.classOf(ctx.args.k) || {}).date || Sample.TODAY;
+    const week = u.span === "week";
+    const monday = Sample.addDays(date, -((new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7));
+    const line = c => ({ ...c, endLabel: "~" + c.end, tags: tags(c), coachLabel: `${c.coach} 강사`, count: c.closed ? null : `${countOf(c)}/${c.cap}명`, isFull: countOf(c) >= c.cap, wait: !c.closed && (c.wait || c.waitCap) ? ` · 대기 ${c.wait}/${c.waitCap}명` : null, current: c.id === ctx.args.k ? "true" : null, href: ctx.link(null, { s: Sample.viewOf(c), k: c.id }) });
+    const shown = classes.filter(c => !u.hide || (!c.closed && !c.hidden));
+    const inDay = shown.filter(c => c.date === date).map(line);
+    const days = week ? [0, 1, 2, 3, 4, 5, 6].map(n => Sample.addDays(monday, n)).map(d => { const rows = shown.filter(c => c.date === d).map(line); return { label: Sample.dayLabel(d), today: d === Sample.TODAY, count: rows.length ? rows.length + "개" : "수업 없음", rows: rows.length ? rows : null, open: ctx.layout() !== "phone" || d === Sample.TODAY }; }) : [];
+    const canManage = has("classManage");
+    const listBlock = u.list === "loading" ? block.loading("수업 일정을 불러오고 있어요") : u.list === "error" ? block.error("수업 일정을 불러오지 못했어요", "reload-list")
+      : !week && !inDay.length ? block.empty("이날은 수업이 없어요", null, { icon: "calendar", ...(canManage && !readOnly ? { href: stub("수업 개설"), actLabel: "수업 개설" } : {}) }) : null;
+    const unit = week ? "주" : "날";
+
+    /* 상세 */
+    const c = classes.find(x => x.id === ctx.args.k);
+    const detailBlock = u.list ? null : !c ? block.empty("수업을 골라 주세요", "목록에서 고르면 여기에 상세가 보여요.", { icon: "calendar" })
+      : u.detail === "loading" ? block.loading("수업 정보를 불러오고 있어요") : u.detail === "error" ? block.error("수업 정보를 불러오지 못했어요", "reload-detail") : null;
+    const model = {
+      list: { canOpen: canManage, create: stub("수업 개설"), locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null, date, dateLabel: week ? `${monday.slice(5)} ~ ${Sample.addDays(monday, 6).slice(5)}` : Sample.dayLabel(date), prevLabel: `이전 ${unit}`, nextLabel: `다음 ${unit}`, isDay: !week, isWeek: week, hide: !!u.hide, refreshing: u.refreshing, block: listBlock,
+        notes: u.stale ? [{ tone: "notice--warn", role: "alert", title: "새로 읽지 못했어요", text: "아래 내용은 최신이 아닐 수 있어요.", act: "reload-list", actLabel: "다시 시도" }] : [],
+        rows: listBlock || week ? null : inDay, days: listBlock ? [] : days },
+      detail: { block: detailBlock }, cls: null, roster: null
+    };
+    const dialogs = [];
+    if (c && !detailBlock && !u.list) {
+      const known = u.detail !== "info";
+      const people = Sample.rosterOf(c);
+      const marks = u.marks || {};
+      const rows = people.confirmed.filter(r => !removed.includes(r.id)).map(r => ({ ...r, mark: marks[r.id] || r.mark }));
+      const count = has("roster") ? rows.length : countOf(c);
+      const busyRow = u.saving && u.saving.id;
+      const started = c.phase !== "before";
+      const time = `${c.start}~${c.end}`;
+      model.cls = {
+        ...c, known, title: known ? c.title : "수업", date: Sample.dayLabel(c.date), time, when: `${Sample.dayLabel(c.date)} ${time}`, tags: known ? tags(c) : [], tagText: tags(c).map(t => " · " + t.name).join(""), coachLabel: `${c.coach} 강사`, typeCoach: `${c.type}, ${c.coach} 강사`,
+        count: c.closed ? null : `${count}/${c.cap}명`, isFull: known && count >= c.cap && !c.closed,
+        infoOpen: !!u.info, infoLabel: `수업 정보 ${u.info ? "접기" : "펼치기"}`, infoIcon: u.info ? "#icon-up" : "#icon-down",
+        canManage: known && canManage, moreOpen: u.menu === "more", canEdit: !c.closed && c.phase !== "ended", edit: stub("수업 수정"), copy: stub("수업 개설"), locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null,
+        closeBlocked: readOnly || !!busyRow || c.closed || c.phase === "ended" || null, closeReason: c.closed ? "이미 폐강한 수업이에요." : c.phase === "ended" ? "끝난 수업은 폐강할 수 없어요. 예약을 하나씩 대리 취소해 주세요." : null, closeReasonId: readOnly ? "suspend-note" : c.closed || c.phase === "ended" ? "close-reason" : null,
+        notes: known ? [] : [{ tone: "notice--warn", role: "alert", title: "수업 정보를 불러오지 못했어요", text: "명단은 계속 쓸 수 있어요.", act: "reload-detail", actLabel: "다시 시도" }]
+      };
+      if (has("roster")) {
+        const canMark = has("attendance") && !c.closed;
+        const notes = [];
+        if (u.rosterNote === "changed") notes.push({ tone: "notice--warn", role: "alert", title: "지금은 체크할 수 없는 예약이에요", text: "그사이 예약이 바뀌어 명단을 다시 읽었어요." });
+        if (canMark && !started && rows.length) notes.push({ title: "수업이 시작한 뒤에 출석을 체크할 수 있어요", text: "시작했다면 다시 읽어 주세요." });
+        const total = k => rows.filter(r => (r.mark || "none") === k).length + "명";
+        model.roster = {
+          count: known && !c.closed ? `${rows.length}/${c.cap}명` : rows.length ? rows.length + "명" : null, notes,
+          tally: rows.length ? Object.keys(MARKS).map(k => ({ sign: MARKS[k][0], name: MARKS[k][1], tone: MARKS[k][2], count: total(k) })) : null,
+          block: rows.length ? null : block.empty(c.closed ? "폐강해서 예약이 모두 취소됐어요" : "확정 예약이 없어요", null, { icon: "user" }),
+          rows: rows.length ? rows.map(r => {
+            const mine = busyRow === r.id;
+            const unknown = (u.unknown || []).includes(r.id);
+            const failed = u.failed && u.failed.id === r.id;
+            const off = !started || readOnly || mine || unknown;
+            const mark = MARKS[r.mark || "none"];
+            const href = has("member") ? ctx.link(Frame.FILE.members, { s: "detail", m: r.member.id }) : null;
+            const canCancel = has("booking");
+            const open = u.open === r.id;
+            return { id: r.id, name: r.member.name, href, fromWait: r.fromWait, open, hasActions: !!href || canCancel, expandKey: "x-" + r.id, expandIcon: open ? "#icon-up" : "#icon-down", expandLabel: `${r.member.name}, 할 일 ${open ? "접기" : "펼치기"}`,
+              canMark, groupLabel: `${r.member.name} 출석`, saving: mine || null, savingPresent: mine && u.saving.value === "present", savingAbsent: mine && u.saving.value === "absent",
+              isPresent: r.mark === "present", isAbsent: r.mark === "absent", presentOff: off || r.mark === "present" || null, absentOff: off || r.mark === "absent" || null, offBy: readOnly ? "suspend-note" : null,
+              presentArg: r.id + "/present", absentArg: r.id + "/absent", presentKey: "p-" + r.id, absentKey: "a-" + r.id, markSign: mark[0], markName: mark[1], markTone: mark[2],
+              memberLabel: `${r.member.name} 회원 보기`, canCancel, cancelKey: "c-" + r.id, cancelLabel: `${r.member.name} 대리 취소`, cancelOff: readOnly || !!busyRow || null,
+              message: unknown ? "저장됐는지 확인하지 못했어요. 다시 누르지 말고 명단을 다시 읽어 확인해 주세요." : failed ? "저장하지 못했어요." : null, retry: failed ? r.id + "/" + u.failed.value : null };
+          }) : null,
+          waitTitle: known && !c.closed && (c.waitCap || people.waiting.length) ? `${people.waiting.length}/${c.waitCap}명` : null, waiting: people.waiting.length ? people.waiting : null
+        };
+        const target = u.cancel && people.confirmed.find(r => r.id === u.cancel.id);
+        if (target && has("booking") && !readOnly) { Object.assign(model, CancelDialog.model(ctx, { member: target.member, cls: c }, { perms, suspended })); dialogs.push("cancel-dialog"); }
+        const fix = u.fix && rows.find(r => r.id === u.fix.id);
+        if (fix && isApp) { model.fix = { name: fix.member.name, change: `${MARKS[fix.mark][1]}에서 ${MARKS[u.fix.value][1]}(으)로` }; model.reason = Frame.reason(ctx, { need: "(필수)" }); dialogs.push("fix-dialog"); }
+      }
+      if (u.close && canManage && !readOnly) {
+        const busy = u.close === "busy";
+        const form = u.close === "form" || busy;
+        model.close = {
+          form, busy, busyAria: busy || null, closeAct: busy ? "none" : "close-close", people: `확정 ${count}명, 대기 ${people.waiting.length}명`, runLabel: busy ? "폐강하는 중" : "폐강", needReason: form && isApp && count > 0,
+          effects: ["되돌릴 수 없어요.", "확정 예약이 모두 취소되고 예약마다 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.", "출석을 체크한 예약도 함께 취소돼요.", "대기는 모두 끝나요.", "예약하거나 대기한 회원에게 폐강 알림이 가요.", "회원의 취소 가능 횟수는 줄지 않아요."],
+          notes: u.close === "changed" ? [{ tone: "notice--warn", role: "alert", title: "그사이 수업이나 예약이 바뀌었어요", text: "폐강하지 않았어요. 돌아가서 지금 상태를 다시 확인해 주세요." }]
+            : u.close === "unknown" ? [{ tone: "notice--warn", role: "alert", title: "폐강됐는지 확인하지 못했어요", text: "다시 폐강하지 마세요. 수업 상태를 확인해 보고, 계속 확인되지 않으면 운영자에게 문의해 주세요." }] : []
+        };
+        model.reason = Frame.reason(ctx, { need: "(필수)", busy });
+        dialogs.push("close-dialog");
+      }
+    }
+    const work = u.pane === "work";
+    return { template: "screen-classes", model, dialogs, sub: "수업 일정", frame: { perms, pane: u.pane || "list", hideTabs: work, back: work ? ctx.link(null, { s: "none" }) : null, backLabel: "수업 일정으로" } };
+  },
+  actions: {
+    ...CancelDialog.actions,
+    "day-prev": ctx => move(ctx, -1), "day-next": ctx => move(ctx, 1),
+    "day-today": ctx => ctx.set({ date: Sample.TODAY, stale: false }),
+    day: (ctx, v) => { if (v) ctx.set({ date: v }); },
+    span: (ctx, v) => ctx.set({ span: v }),
+    hide: (ctx, v, el) => ctx.set({ hide: el.checked }),
+    info: ctx => ctx.set({ info: !ctx.ui.info }),
+    expand: (ctx, id) => ctx.set({ open: ctx.ui.open === id ? null : id }),
+    "reload-list": ctx => { ctx.set({ refreshing: true, stale: false, list: ctx.ui.list ? "loading" : null, toast: null }); ctx.later(700, () => ctx.set({ refreshing: false, list: null })); },
+    "reload-detail": ctx => { ctx.set({ detail: "loading", toast: null, rosterNote: null, unknown: [], failed: null }); ctx.later(700, () => ctx.set({ detail: null })); },
+    /* 출석: 누르면 바로 저장한다. 앱 관리자가 이미 체크한 값을 바꿀 때만 사유를 먼저 받는다 */
+    mark(ctx, arg) {
+      const [id, value] = arg.split("/");
+      const row = Sample.rosterOf(Sample.classOf(ctx.args.k)).confirmed.find(r => r.id === id);
+      const now = (ctx.ui.marks || {})[id] || row.mark;
+      if (ctx.ui.saving) return;
+      if (ctx.role === "app" && now) return ctx.set({ fix: { id, value }, reason: "", reasonError: false });
+      save(ctx, id, value);
+    },
+    "mark-retry": (ctx, arg) => save(ctx, ...arg.split("/")),
+    "fix-close": ctx => ctx.set({ fix: null, reasonError: false }),
+    "fix-run": ctx => {
+      if (!(ctx.ui.reason || "").trim()) return ctx.set({ reasonError: true }, "reason");
+      const { id, value } = ctx.ui.fix;
+      ctx.set({ fix: null, reasonError: false });
+      save(ctx, id, value);
+    },
+    "cancel-run": ctx => CancelDialog.actions.run(ctx, Sample.classOf(ctx.args.k), id => ctx.set({ cancel: null, open: null, removed: (ctx.ui.removed || []).concat(id), toast: "예약을 취소했어요" }, "reload-detail")),
+    "close-open": ctx => ctx.set({ close: "form", menu: null, reason: "", reasonError: false, toast: null }),
+    "close-close": ctx => ctx.set({ close: null, reasonError: false }),
+    "close-run": ctx => {
+      if (ctx.role === "app" && !(ctx.ui.reason || "").trim()) return ctx.set({ reasonError: true }, "reason");
+      ctx.set({ close: "busy", reasonError: false });
+      ctx.later(900, () => ctx.set({ close: null, closed: (ctx.ui.closed || []).concat(ctx.args.k), toast: "수업을 폐강했어요" }, "reload-detail"));
+    }
+  }
+});
+function move(ctx, n) {
+  const date = ctx.ui.date || (Sample.classOf(ctx.args.k) || {}).date || Sample.TODAY;
+  ctx.set({ date: Sample.addDays(date, n * (ctx.ui.span === "week" ? 7 : 1)), stale: false });
+}
+function save(ctx, id, value) {
+  ctx.set({ saving: { id, value }, failed: null, toast: null, rosterNote: null });
+  ctx.later(700, () => ctx.set({ saving: null, marks: { ...ctx.ui.marks, [id]: value } }));
+}
+</script>
+</body>
+</html>

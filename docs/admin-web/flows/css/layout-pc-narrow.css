@@ -1,0 +1,9 @@
+/* 1024~1279px: 목록과 여백을 줄인다 */
+:root { --list-width: 360px; }
+.work-pane, .full-pane { padding: var(--space-20); }
+.panel { padding-left: var(--space-20); padding-right: var(--space-20); }
+.att { width: 72px; }
+.attendee-actions { width: 84px; }
+.booking-actions { width: 180px; }
+.booking-state { width: 64px; }
+.date-pick { gap: var(--space-4); font-size: var(--label-14); }

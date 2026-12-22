@@ -1,0 +1,214 @@
+/* 화면 틀(상단 바·메뉴·하단 탭)과 여러 화면이 같이 쓰는 마크업, 그리고 역할별 메뉴.
+   권한은 최고 관리자(head)·코치(coach)·앱 관리자(app)로 나누고, 코치는 허용된 업무만 메뉴와 버튼을 본다. */
+"use strict";
+const Frame = (() => {
+  const FILE = { login: "flow-1-login.html", centers: "flow-2-centers.html", members: "flow-3-members.html", classes: "flow-4-classes.html" };
+
+  /* 코치에게 고를 수 있는 업무. 시안의 코치는 초기 선택 항목에 회원 조회만 더 가진다 */
+  const ALL = ["schedule", "roster", "attendance", "notice", "member", "join", "pass", "passManage", "classManage", "booking", "noticeManage", "history", "center", "staff"];
+  const COACH = ["schedule", "roster", "attendance", "notice", "member"];
+
+  const MENU = {
+    center: [
+      { icon: "dash", name: "대시보드" },
+      { icon: "user", name: "회원", subs: [{ name: "등록 신청", need: "join", badge: true }, { name: "회원 목록", need: "member", file: FILE.members }] },
+      { icon: "calendar", name: "수업", subs: [{ name: "수업 일정", need: "schedule", file: FILE.classes }, { name: "수업 개설", need: "classManage" }, { name: "수업 템플릿", need: "classManage" }, { name: "수업 종류", need: "classManage" }] },
+      { icon: "notice", name: "공지", subs: [{ name: "공지 목록", need: "notice" }, { name: "공지 작성", need: "noticeManage" }] },
+      { icon: "settings", name: "센터 설정", subs: [{ name: "예약 규칙 설정", need: "center" }] },
+      { icon: "staff", name: "직원 관리", need: "staff" },
+      { icon: "history", name: "처리 이력", need: "history" }
+    ],
+    admin: [
+      { icon: "center", name: "센터 관리", subs: [{ name: "센터 목록", file: FILE.centers }, { name: "센터 생성" }] },
+      { icon: "key", name: "계정 관리", subs: [{ name: "관리자 계정 목록" }, { name: "최고 관리자 계정 생성" }] },
+      { icon: "document", name: "약관 게시", later: true },
+      { icon: "phone", name: "앱 버전", later: true }
+    ]
+  };
+  /* 하단 탭. 앱 관리자가 센터를 고르기 전의 탭은 아직 정하지 않은 제안이다 */
+  const TABS = {
+    center: [{ icon: "calendar", name: "수업", sub: "수업 일정" }, { icon: "user", name: "회원", sub: "회원 목록" }, { icon: "inbox", name: "등록 신청", sub: "등록 신청" }],
+    admin: [{ icon: "center", name: "센터 관리", sub: "센터 목록" }, { icon: "key", name: "계정 관리", sub: "관리자 계정 목록" }]
+  };
+
+  Template.define("frame", `
+<div class="app" data-attr="data-pane: frame.pane">
+  <a class="skip-link" href="#content">본문으로 건너뛰기</a>
+  <header class="topbar">
+    <button type="button" class="btn btn--icon tablet-only" data-act="drawer" aria-label="메뉴"><svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg></button>
+    <a class="btn btn--icon one-pane-only" data-if="frame.back" data-attr="href: frame.back; aria-label: frame.backLabel"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg></a>
+    <div class="topbar-where">
+      <span class="chip chip--solid" data-if="frame.isApp">앱 관리자 모드</span>
+      <span class="topbar-center" data-if="frame.plainCenter" data-text="frame.centerName"></span>
+      <span class="muted" data-if="frame.isAdminMenu" data-temp>들어간 센터가 없어요</span>
+      <div class="menu" data-if="frame.canSwitch">
+        <button type="button" class="center-switch" data-act="menu" data-arg="switch" data-key="switch" data-attr="aria-expanded: frame.menu.switch; aria-label: frame.switchLabel">
+          <span data-text="frame.centerName"></span><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg>
+        </button>
+        <div class="menu-panel menu-panel--left" data-if="frame.menu.switch" role="group" aria-label="센터 전환">
+          <a class="menu-item" data-attr="href: frame.toCenters">센터 목록으로 돌아가기</a>
+          <div class="menu-split"></div>
+          <a class="menu-item" data-each="c : frame.centers" data-attr="href: c.href; aria-current: c.current"><span class="menu-item-text"><span data-text="c.name"></span><small data-text="c.address"></small></span></a>
+        </div>
+      </div>
+      <span class="chip chip--warn" data-if="frame.isApp & frame.suspended">정지</span>
+    </div>
+    <div class="menu">
+      <button type="button" class="btn btn--text account-btn" data-act="menu" data-arg="account" data-key="account" aria-label="계정" data-attr="aria-expanded: frame.menu.account">
+        <svg class="icon" aria-hidden="true"><use href="#icon-user"></use></svg><span class="wide-only">계정</span><svg class="icon icon--16 wide-only" aria-hidden="true"><use href="#icon-down"></use></svg>
+      </button>
+      <div class="menu-panel" data-if="frame.menu.account" role="group" aria-label="계정">
+        <p class="menu-note" data-text="frame.loginId"></p>
+        <a class="menu-item" data-each="i : frame.accountItems" data-attr="href: i.href" data-text="i.name"></a>
+        <p class="menu-note" data-temp>조작이 없으면 자동으로 로그아웃돼요.</p>
+      </div>
+    </div>
+  </header>
+  <p class="suspend-bar" id="suspend-note" data-if="frame.readOnly"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>센터 정지 중에는 조회만 할 수 있어요</p>
+  <div class="app-body">
+    <nav class="rail pc-only" aria-label="메뉴">
+      <ul class="rail-list">
+        <li data-each="m : frame.menus"><a class="rail-item" data-attr="href: m.href; aria-current: m.current">
+          <svg class="icon icon--24" aria-hidden="true"><use data-attr="href: m.iconRef"></use></svg><span data-text="m.name"></span><span class="badge" data-if="m.badge" data-attr="aria-label: m.badgeLabel" role="img" data-text="m.badge"></span>
+        </a></li>
+      </ul>
+    </nav>
+    <div class="app-main">
+      <nav class="subnav wide-only" data-if="frame.subs" data-attr="aria-label: frame.subsLabel">
+        <ul class="subnav-list">
+          <li data-each="s : frame.subs"><a class="subnav-item" data-attr="href: s.href; aria-current: s.current"><span data-text="s.name"></span><span class="badge" data-if="s.badge" data-attr="aria-label: s.badgeLabel" role="img" data-text="s.badge"></span></a></li>
+        </ul>
+      </nav>
+      <main class="workspace" id="content" tabindex="-1" data-use-slot></main>
+    </div>
+  </div>
+  <nav class="tabbar phone-only" aria-label="하단 메뉴" data-if="frame.tabs">
+    <ul class="tabbar-list">
+      <li data-each="t : frame.tabs"><a class="tab" data-attr="href: t.href; aria-current: t.current">
+        <svg class="icon icon--24" aria-hidden="true"><use data-attr="href: t.iconRef"></use></svg><span data-text="t.name"></span><span class="badge" data-if="t.badge" data-attr="aria-label: t.badgeLabel" role="img" data-text="t.badge"></span>
+      </a></li>
+    </ul>
+  </nav>
+  <dialog class="drawer" data-if="frame.menu.drawer" data-modal data-close="menu-close" aria-label="메뉴">
+    <div class="drawer-head"><p class="subheading">메뉴</p><button type="button" class="btn btn--icon" data-act="menu-close" aria-label="메뉴 닫기"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+    <div data-use="all-menu"></div>
+  </dialog>
+  <p class="toast" role="status" data-if="frame.toast" data-text="frame.toast" data-temp></p>
+</div>`);
+
+  Template.define("all-menu", `
+<nav class="all-menu" aria-label="전체 메뉴">
+  <section class="all-group" data-each="g : frame.allGroups">
+    <h2 class="all-group-title"><svg class="icon" aria-hidden="true"><use data-attr="href: g.iconRef"></use></svg><span data-text="g.name"></span></h2>
+    <ul><li data-each="i : g.items"><a class="all-item" data-attr="href: i.href; aria-current: i.current"><span data-text="i.name"></span><span class="badge" data-if="i.badge" data-attr="aria-label: i.badgeLabel" role="img" data-text="i.badge"></span></a></li></ul>
+  </section>
+</nav>`);
+
+  Template.define("screen-all", `
+<section class="full-pane all-screen"><h1 class="heading">전체</h1><div class="panel" data-use="all-menu"></div></section>`);
+
+  /* 시안에 아직 없는 화면. 제품 화면이 아니라 시안의 안내다 */
+  Template.define("screen-stub", `
+<section class="full-pane"><div class="proto-note">
+  <h1 class="heading" data-text="stub.name"></h1>
+  <p>이 화면은 이번 시안에 없어요. (시안 안내)</p>
+  <a class="btn" data-attr="href: stub.back">시안 화면으로 돌아가기</a>
+</div></section>`);
+  /* 자리만 두는 메뉴(약관 게시·앱 버전)의 제품 화면 */
+  Template.define("screen-later", `
+<section class="full-pane"><h1 class="heading" data-text="stub.name"></h1><div class="panel blank"><svg class="icon" aria-hidden="true"><use href="#icon-document"></use></svg><p class="blank-title" data-temp>아직 열지 않은 메뉴예요</p></div></section>`);
+  Template.define("screen-denied", `
+<section class="full-pane"><div class="panel blank"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+  <h1 class="blank-title" data-temp>볼 수 없는 화면이에요</h1>
+  <p class="blank-text" data-temp>지금 계정으로 쓸 수 있는 첫 화면으로 가 주세요.</p>
+  <a class="btn btn--primary" data-attr="href: frame.first" data-temp>첫 화면으로 가기</a></div></section>`);
+
+  /* 상태 자리: block = {kind: loading|empty|error, title, text, act, actLabel, href} */
+  Template.define("block", `
+<div class="blank" data-if="block.kind=loading" role="status"><span class="spinner" aria-hidden="true"></span><p class="blank-text" data-text="block.title" data-temp></p></div>
+<div class="blank" data-if="block.kind=empty"><svg class="icon" aria-hidden="true"><use data-attr="href: block.iconRef"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.actLabel"></a><button type="button" class="btn" data-if="block.act" data-attr="data-act: block.act" data-text="block.actLabel"></button></div>
+<div class="blank" data-if="block.kind=error" role="alert"><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><button type="button" class="btn" data-attr="data-act: block.act" data-text="block.actLabel"></button></div>`);
+
+  /* 안내 상자: note = {tone, title, text, act, actLabel} */
+  Template.define("notice", `
+<div class="notice" data-class="note.tone" data-attr="role: note.role"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="note.title" data-temp></p><p data-if="note.text" data-text="note.text" data-temp></p></div><button type="button" class="btn" data-if="note.act" data-attr="data-act: note.act; data-key: note.act" data-text="note.actLabel"></button></div>`);
+
+  /* 앱 관리자가 중요한 변경에 쓰는 사유 칸 */
+  Template.define("reason-field", `
+<div class="field">
+  <label class="field-label" for="reason"><span>사유</span> <span class="field-need" data-text="reason.need"></span></label>
+  <textarea class="input input--area" id="reason" data-key="reason" data-input="reason" rows="3" data-attr="aria-invalid: reason.invalid; aria-describedby: reason.described; disabled: reason.busy" data-text="reason.value"></textarea>
+  <p class="field-error" id="reason-error" data-if="reason.error" role="alert" data-text="reason.error" data-temp></p>
+  <div class="field-help" id="reason-help" data-if="reason.isApp"><p>이 센터의 최고 관리자와 앱 관리자가 볼 수 있어요.</p><p data-temp>개인정보와 비밀번호는 적지 마세요.</p></div>
+</div>`);
+
+  const icon = name => "#icon-" + name;
+  function menusOf(ctx, kind, perms, currentSub) {
+    const ok = x => !x.need || perms.includes(x.need);
+    const badge = kind === "center" && perms.includes("join") ? 3 : 0;
+    const target = x => x.file ? ctx.link(x.file, { s: "" }) : ctx.link(null, { s: x.later ? "later" : "stub", n: x.name });
+    return MENU[kind].filter(ok).map(m => {
+      const subs = (m.subs || []).filter(ok).map(s => ({ name: s.name, href: target(s), current: s.name === currentSub ? "page" : null, badge: s.badge ? badge : 0, badgeLabel: `처리 대기 ${badge}건` }));
+      return { name: m.name, iconRef: icon(m.icon), subs, href: subs.length ? (subs.find(s => m.name !== "회원" ? true : s.name === "회원 목록") || subs[0]).href : target(m), current: subs.some(s => s.current) || m.name === currentSub ? "page" : null, badge: m.name === "회원" ? badge : 0, badgeLabel: `처리 대기 ${badge}건`, hasSubs: !!m.subs };
+    }).filter(m => !m.hasSubs || m.subs.length);
+  }
+
+  /* opt = {kind, sub, pane, back, backLabel, perms, hideTabs}. 정지 여부와 센터는 주소의 stop·center에서 온다 */
+  function model(ctx, opt) {
+    const kind = opt.kind || "center";
+    const isApp = ctx.role === "app";
+    const perms = opt.perms || permsOf(ctx.role);
+    const suspended = kind === "center" && !!ctx.args.stop;
+    const center = Sample.centers.find(c => c.id === ctx.args.center) || (suspended ? Sample.centers.find(c => c.suspended) : Sample.center);
+    const menus = menusOf(ctx, kind, perms, opt.sub);
+    const group = menus.find(m => m.current);
+    const flat = menus.flatMap(m => m.subs.length ? m.subs : [m]);
+    const inTabs = TABS[kind].map(t => t.sub);
+    const allGroups = (all) => menus.map(m => ({ name: m.name, iconRef: m.iconRef, items: m.subs.length ? m.subs.filter(s => all || !inTabs.includes(s.name)) : [m] })).filter(g => g.items.length);
+    const isAll = opt.sub === "전체";
+    const tabs = TABS[kind].map(t => { const hit = flat.find(f => f.name === t.sub); return hit && { name: t.name, iconRef: icon(t.icon), href: hit.href, current: hit.current, badge: hit.badge, badgeLabel: hit.badgeLabel }; }).filter(Boolean);
+    const inTab = tabs.some(t => t.current);
+    tabs.push({ name: "전체", iconRef: icon("menu"), href: ctx.link(null, { s: "all" }), current: isAll || !inTab ? "page" : null });
+    const open = ctx.ui.menu;
+    const stub = n => ctx.link(null, { s: "stub", n });
+    return {
+      pane: opt.pane || "full", back: opt.back, backLabel: opt.backLabel || "뒤로",
+      isApp, isAdminMenu: isApp && kind === "admin", canSwitch: isApp && kind === "center", plainCenter: !isApp,
+      centerName: center.name, switchLabel: `${center.name}, 센터 전환`, toCenters: ctx.link(FILE.centers, { s: "", stop: "", center: "" }),
+      centers: Sample.centers.map(c => ({ name: c.name, address: c.address, href: ctx.link(FILE.classes, { s: "", center: c.id, stop: c.suspended ? "1" : "" }), current: c.id === center.id ? "true" : null })),
+      suspended, readOnly: suspended && !isApp,
+      loginId: isApp ? "example-admin" : ctx.role === "head" ? "example-head" : "example-coach",
+      accountItems: [{ name: "비밀번호 변경", href: stub("비밀번호 변경") }, { name: "비밀번호를 잊었을 때", href: stub("비밀번호를 잊었을 때") }]
+        .concat(isApp ? [{ name: "OTP 다시 등록", href: stub("OTP 다시 등록") }, { name: "로그인 및 활동 기록", href: stub("로그인 및 활동 기록") }] : [], [{ name: "로그아웃", href: ctx.link(FILE.login, { s: "", stop: "", center: "" }) }]),
+      menu: { switch: open === "switch", account: open === "account", drawer: open === "drawer" },
+      menus, subs: group && group.subs.length ? group.subs : null, subsLabel: group ? group.name + " 하위 메뉴" : null,
+      allGroups: allGroups(isAll ? false : true), tabs: opt.hideTabs ? null : tabs,
+      first: ctx.link(isApp ? FILE.centers : FILE.classes, { s: "", stop: "", center: "" }), toast: ctx.ui.toast
+    };
+  }
+  const permsOf = role => (role === "coach" ? COACH : ALL);
+
+  /* 모든 흐름에 있는 상태: 전체 탭, 시안에 없는 화면, 자리만 둔 메뉴, 볼 수 없는 화면 */
+  const COMMON = {
+    all: () => ({ template: "screen-all", sub: "전체" }),
+    stub: ctx => ({ template: "screen-stub", sub: ctx.args.n, stub: { name: ctx.args.n || "이번 시안에 없는 화면", back: ctx.link(null, { s: "" }) } }),
+    later: ctx => ({ template: "screen-later", sub: ctx.args.n, stub: { name: ctx.args.n || "약관 게시" } }),
+    denied: () => ({ template: "screen-denied", sub: "" })
+  };
+  const block = {
+    loading: title => ({ kind: "loading", title }),
+    empty: (title, text, more) => ({ kind: "empty", iconRef: icon("search"), title, text, ...more, ...(more && more.icon ? { iconRef: icon(more.icon) } : {}) }),
+    error: (title, act) => ({ kind: "error", title, text: "잠시 뒤 다시 시도해 주세요.", act, actLabel: "다시 시도" })
+  };
+  function reason(ctx, { need, required, busy }) {
+    const invalid = !!ctx.ui.reasonError;
+    return { need, required, busy, isApp: ctx.role === "app", value: ctx.ui.reason || "", invalid: invalid || null, error: invalid ? "사유를 적어 주세요." : null, described: [invalid && "reason-error", ctx.role === "app" && "reason-help"].filter(Boolean).join(" ") || null };
+  }
+  const actions = {
+    menu: (ctx, arg) => ctx.set({ menu: ctx.ui.menu === arg ? null : arg }),
+    drawer: ctx => ctx.set({ menu: "drawer" }),
+    "menu-close": ctx => ctx.set({ menu: null })
+  };
+  const inputs = { reason: (ctx, value) => { ctx.ui.reason = value; } };
+  return { FILE, ALL, COACH, model, permsOf, COMMON, block, reason, actions, inputs };
+})();

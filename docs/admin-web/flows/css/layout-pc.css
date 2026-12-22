@@ -1,0 +1,13 @@
+/* 1024px 이상: 집중형. 아이콘 메뉴 + 목록 + 넓은 작업 영역. 목록과 작업 영역은 따로 스크롤한다 */
+.tablet-only, .one-pane-only { display: none !important; }
+.app { height: 100dvh; }
+.list-pane { flex: none; width: var(--list-width); overflow-y: auto; border-right: var(--border-hairline) solid var(--line); }
+.work-pane, .full-pane { overflow-y: auto; padding: var(--space-32); }
+.rail { overflow-y: auto; }
+.app-main { min-height: 0; }
+.work-pane > .blank { flex: 1 1 auto; }
+.row.is-current { background: var(--accent-soft); }
+.row.is-current .chip--accent { background: var(--surface); }
+.day-group summary { padding: 0 var(--space-20); border-bottom: var(--border-hairline) solid var(--line); background: var(--bg); }
+.work-pane > .danger-zone { margin-top: auto; }
+.all-screen .panel { max-width: 480px; }

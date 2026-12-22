@@ -1,0 +1,5 @@
+/* 1280px 이상: 수업 정보를 명단 오른쪽에 늘 보인다 */
+.no-side-only { display: none !important; }
+.class-columns { grid-template-columns: minmax(0, 1fr) var(--side-width); }
+.class-columns > .roster { grid-column: 1; grid-row: 1; }
+.class-side { grid-column: 2; grid-row: 1; }

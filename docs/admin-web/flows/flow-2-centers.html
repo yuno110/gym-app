@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>센터 목록·상세 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 센터 목록(왼쪽)과 센터 상세(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
+<template id="screen-centers">
+<section class="list-pane" data-scroll="list" aria-labelledby="list-title">
+  <div class="list-head">
+    <div class="list-title">
+      <div class="list-title-text"><h1 class="heading" id="list-title">센터 목록</h1><span class="count" data-if="list.count" data-text="list.count"></span></div>
+      <div class="list-title-actions">
+        <button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="센터 목록 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+        <a class="btn btn--primary" data-attr="href: list.create"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>센터 생성</a>
+      </div>
+    </div>
+    <div class="filters"><label class="search"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span class="visually-hidden">센터 이름이나 주소로 찾기</span><input class="search-input" type="search" placeholder="센터 이름이나 주소" data-key="search" data-input="search" data-attr="value: list.search"></label></div>
+    <div class="list-note"><div data-each="note : list.notes" data-use="notice"></div></div>
+  </div>
+  <div class="list-body" data-class="is-refreshing: list.refreshing" data-part="list">
+    <div data-use="block" data-with="block: list.block" data-if="list.block"></div>
+    <ul class="rows" data-if="list.rows">
+      <li class="row center-row" data-each="c : list.rows" data-class="is-current: c.current">
+        <a class="row-link center-main" data-attr="href: c.href; aria-current: c.current"><span class="row-name" data-text="c.name"></span><span class="row-sub" data-text="c.address"></span></a>
+        <span class="chip center-chip" data-class="c.chip" data-text="c.state"></span>
+        <span class="center-head"><span data-class="is-missing: c.missing" data-text="c.head"></span><span class="muted" data-if="c.missing" data-temp>회원 앱에서 아직 검색되지 않아요</span></span>
+        <a class="btn center-enter" data-attr="href: c.enter; aria-label: c.enterLabel">들어가기</a>
+      </li>
+    </ul>
+  </div>
+</section>
+<section class="work-pane" data-scroll="work" aria-label="센터 상세">
+  <div data-use="block" data-with="block: detail.block" data-if="detail.block"></div>
+  <div data-each="note : detail.notes" data-use="notice"></div>
+  <div data-use="center-detail" data-if="center"></div>
+</section>
+</template>
+
+<template id="center-detail">
+  <header class="detail-head">
+    <div class="detail-title">
+      <h2 class="title" data-text="center.name"></h2>
+      <span class="chips"><span class="chip" data-class="center.chip" data-text="center.state"></span><span class="chip chip--surface" data-text="center.head"></span></span>
+    </div>
+    <div class="detail-actions">
+      <button type="button" class="btn btn--icon" data-act="reload-detail" data-key="reload-detail" aria-label="센터 상세 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+      <a class="btn btn--primary enter-main" data-attr="href: center.enter">센터 들어가기</a>
+    </div>
+  </header>
+  <section class="panel">
+    <div class="panel-head"><h3 class="subheading">기본 정보</h3><a class="btn" data-attr="href: center.edit">기본 정보 수정</a></div>
+    <dl class="facts"><dt>주소</dt><dd data-text="center.address"></dd><dt>전화번호</dt><dd data-text="center.phone"></dd><dt>운영 시간</dt><dd data-text="center.hours"></dd><dt>소개</dt><dd data-text="center.intro"></dd></dl>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h3 class="subheading">최고 관리자</h3></div>
+    <dl class="facts" data-if="center.issued"><dt>아이디</dt><dd><a class="account-link" data-attr="href: center.account" data-text="center.headId"></a></dd></dl>
+    <div class="issue" data-if="!center.issued"><p data-temp>최고 관리자 계정을 만들어야 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.</p>
+      <div class="action-bar"><a class="btn btn--primary" data-attr="href: center.issue">최고 관리자 계정 생성</a></div></div>
+  </section>
+  <section class="panel" data-if="center.suspended">
+    <div class="panel-head"><h3 class="subheading" data-temp>정지 중에 할 수 있는 일</h3></div>
+    <ul class="effects"><li data-each="e : center.limits" data-text="e" data-temp></li></ul>
+  </section>
+  <div class="danger-zone">
+    <p data-text="center.zone" data-temp></p>
+    <button type="button" class="btn btn--danger" data-if="!center.suspended" data-act="suspend-open" data-key="suspend-open">센터 정지</button>
+    <button type="button" class="btn" data-if="center.suspended" data-act="suspend-open" data-key="suspend-open">센터 복구</button>
+  </div>
+</template>
+
+<!-- 정지·복구 확인창 -->
+<template id="suspend-dialog">
+<dialog class="dialog dialog--page" data-modal data-attr="data-close: suspend.closeAct" aria-labelledby="suspend-title">
+  <div class="dialog-head"><h2 class="dialog-title" id="suspend-title" data-text="suspend.title" data-temp></h2><button type="button" class="btn btn--icon phone-only" data-act="suspend-close" aria-label="닫기" data-attr="aria-disabled: suspend.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+  <div class="dialog-body" data-scroll="suspend">
+    <div data-each="note : suspend.notes" data-use="notice"></div>
+    <dl class="facts"><dt>센터</dt><dd data-text="center.name"></dd><dt>주소</dt><dd data-text="center.address"></dd><dt>센터 번호</dt><dd data-text="center.code"></dd><dt>지금 상태</dt><dd data-text="center.state"></dd></dl>
+    <section class="dialog-section" data-if="suspend.form"><h3 class="field-label" data-text="suspend.effectsTitle" data-temp></h3><ul class="effects"><li data-each="e : suspend.effects" data-text="e" data-temp></li></ul></section>
+    <div data-use="reason-field" data-if="suspend.form"></div>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn--neutral wide-only" data-act="suspend-close" data-attr="aria-disabled: suspend.busyAria">닫기</button>
+    <button type="button" class="btn" data-if="suspend.form" data-class="suspend.runClass" data-act="suspend-run" data-key="suspend-run" data-attr="aria-disabled: suspend.busyAria; aria-busy: suspend.busyAria"><span class="spinner" aria-hidden="true" data-if="suspend.busy"></span><span data-text="suspend.runLabel"></span></button>
+    <button type="button" class="btn btn--primary" data-if="!suspend.form" data-act="suspend-close" data-temp>돌아가기</button>
+  </div>
+</dialog>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const SUSPEND_LIMITS = [
+  "직원은 조회만 할 수 있어요. 앱 관리자는 평소처럼 조회하고 변경할 수 있어요.",
+  "회원은 내 기록 보기, 기존 예약·대기 취소, 센터 연결 끊기, 등록 신청 취소, 거절된 신청 카드 지우기만 할 수 있어요.",
+  "이미 잡힌 수업과 예약은 자동으로 취소되지 않아요.",
+  "빈자리가 나도 대기자가 자동으로 확정되지 않고, 횟수 차감과 알림도 없어요. 대기 순서는 그대로예요.",
+  "정지 중에도 취소 마감이 되면 남은 대기는 끝나고 대기 종료 알림이 가요.",
+  "수강권 기간은 그대로 흘러요. 필요한 회원만 종료일을 늘려 주세요."
+];
+const SEARCH_LIMIT = "회원 앱 검색에는 계속 보이지만 새 등록 신청은 받지 않아요. 회원에게는 “지금은 새 등록을 받지 않아요”라고만 보여요.";
+const NOT_SEARCHED = "최고 관리자 계정을 만들기 전이라 회원 앱에서 검색되지 않아요.";
+const RESUME_EFFECTS = [
+  "정지로 막혔던 일을 다시 할 수 있어요.",
+  "취소 마감 전인 수업만 대기자를 기존 순서대로 다시 확인해 확정해요."
+];
+
+Proto.start({
+  title: "2 센터 목록·상세", first: "home", role: "app",
+  frame: ctx => ({ kind: ctx.role === "app" ? "admin" : "center" }),
+  states: [
+    { id: "home", group: "목록", name: "기본", ref: "AP 3.1·3.2절, U38·61·70", note: "PC는 센터 하나를 고른 모습, 휴대폰은 목록", args: { c: "c2" } },
+    { id: "none", group: "목록", name: "아직 고르지 않음", ref: "AP 3.1절", note: "오른쪽 빈 자리의 안내는 제안" },
+    { id: "loading", group: "목록", name: "불러오는 중", ref: "CM 4.1절", ui: { list: "loading" } },
+    { id: "empty", group: "목록", name: "센터가 하나도 없음", ref: "CM 3.1절", ui: { list: "empty" } },
+    { id: "noresult", group: "목록", name: "검색 결과 없음", ref: "CM 3.1절", ui: { search: "없는 센터" } },
+    { id: "error", group: "목록", name: "일시 장애", ref: "CM 4.1·5절", ui: { list: "error" } },
+    { id: "stale", group: "목록", name: "다시 읽기 실패", ref: "CM 4.1절 조회 오류", ui: { stale: true } },
+    { id: "detail", group: "상세", name: "운영 중", ref: "AP 3.2절", args: { c: "c2" }, ui: { pane: "work" } },
+    { id: "unissued", group: "상세", name: "최고 관리자 미발급", ref: "AP 3.2절, U54", args: { c: "c6" }, ui: { pane: "work" } },
+    { id: "suspended", group: "상세", name: "정지된 센터", ref: "AP 3.2절, U51·55·64·65", args: { c: "c5" }, ui: { pane: "work" } },
+    { id: "detail-loading", group: "상세", name: "불러오는 중", ref: "CM 4.1절", args: { c: "c2" }, ui: { pane: "work", detail: "loading" } },
+    { id: "detail-error", group: "상세", name: "일시 장애", ref: "CM 4.1절, AP 2.3절", args: { c: "c2" }, ui: { pane: "work", detail: "error" } },
+    { id: "suspend", group: "정지·복구", name: "정지 확인창", ref: "AP 3.2절, U50·51·55·64·65", args: { c: "c2" }, ui: { pane: "work", suspend: "form" } },
+    { id: "suspend-unissued", group: "정지·복구", name: "정지 확인창(미발급 센터)", ref: "AP 3.2절, U54", args: { c: "c6" }, ui: { pane: "work", suspend: "form" } },
+    { id: "suspend-reason", group: "정지·복구", name: "사유가 비었음", ref: "ST 4절 사유 규칙", args: { c: "c2" }, ui: { pane: "work", suspend: "form", reasonError: true } },
+    { id: "suspend-busy", group: "정지·복구", name: "정지하는 중", ref: "CM 4.2절", args: { c: "c2" }, ui: { pane: "work", suspend: "busy", reason: "가상 점검" } },
+    { id: "suspend-changed", group: "정지·복구", name: "그사이 상태가 바뀜", ref: "AP 2.3절 STATE_CHANGED", args: { c: "c2" }, ui: { pane: "work", suspend: "changed" } },
+    { id: "suspend-unknown", group: "정지·복구", name: "결과를 확인하지 못함", ref: "CM 4.3절, U31", args: { c: "c2" }, ui: { pane: "work", suspend: "unknown" } },
+    { id: "resume", group: "정지·복구", name: "복구 확인창", ref: "AP 3.2절, U51", args: { c: "c5" }, ui: { pane: "work", suspend: "form" } },
+    { id: "later", group: "공통 틀", name: "아직 열지 않은 메뉴(약관 게시)", ref: "SF 3.5절, CM 2.4절, U7", args: { n: "약관 게시" } }
+  ],
+  view(ctx) {
+    const u = ctx.ui;
+    if (ctx.role !== "app") return { template: "screen-denied", model: {}, frame: { kind: "center", pane: "full" } };
+    const over = u.changed || {};
+    const centers = Sample.centers.map(c => ({ ...c, ...over[c.id] }));
+    const stub = n => ctx.link(null, { s: "stub", n });
+    const badge = c => (c.suspended ? { chip: "chip--warn", state: "정지" } : { chip: "chip--accent", state: "운영 중" });
+    const enter = c => ctx.link(Frame.FILE.classes, { s: "", center: c.id, stop: c.suspended ? "1" : "" });
+    const q = (u.search || "").trim();
+    const found = u.list ? [] : centers.filter(c => !q || (c.name + " " + c.address).includes(q));
+    const blocks = {
+      loading: block.loading("센터 목록을 불러오고 있어요"), error: block.error("센터 목록을 불러오지 못했어요", "reload-list"),
+      empty: block.empty("아직 센터가 없어요", "센터를 만들면 여기에 보여요.", { icon: "center" })
+    };
+    const listBlock = blocks[u.list] || (!found.length && block.empty("찾는 센터가 없어요", "이름이나 주소를 다시 확인해 주세요.", { act: "clear-search", actLabel: "검색 지우기" }));
+    const c = centers.find(x => x.id === ctx.args.c);
+    const detailBlock = u.list ? null : !c ? block.empty("센터를 골라 주세요", "목록에서 고르면 여기에 상세가 보여요.", { icon: "center" })
+      : u.detail === "loading" ? block.loading("센터 정보를 불러오고 있어요") : u.detail === "error" ? block.error("센터 정보를 불러오지 못했어요", "reload-detail") : null;
+    const center = c && !detailBlock && !u.list ? { ...c, ...badge(c), code: "가상-" + c.id.slice(1).padStart(4, "0"), head: c.issued ? "최고 관리자 발급됨" : "최고 관리자 미발급", enter: enter(c), edit: stub("센터 기본 정보 수정"), account: stub("계정 상세"), issue: stub("최고 관리자 계정 생성"),
+      limits: SUSPEND_LIMITS.concat(c.issued ? SEARCH_LIMIT : NOT_SEARCHED), zone: c.suspended ? "복구하면 정지로 막혔던 일을 다시 할 수 있어요." : "정지하면 직원은 조회만 할 수 있어요." } : null;
+    const model = {
+      list: { count: u.list && u.list !== "empty" ? null : found.length + "곳", create: stub("센터 생성"), search: u.search || "", refreshing: u.refreshing === "list", block: listBlock,
+        notes: u.stale ? [{ tone: "notice--warn", role: "alert", title: "새로 읽지 못했어요", text: "아래 내용은 최신이 아닐 수 있어요.", act: "reload-list", actLabel: "다시 시도" }] : [],
+        rows: listBlock ? null : found.map(x => ({ ...x, ...badge(x), head: x.issued ? "최고 관리자 발급됨" : "최고 관리자 미발급", missing: !x.issued, current: x.id === ctx.args.c ? "true" : null, href: ctx.link(null, { s: x.suspended ? "suspended" : x.issued ? "detail" : "unissued", c: x.id }), enter: enter(x), enterLabel: `${x.name}, ${x.address} 센터 들어가기` })) },
+      detail: { block: detailBlock, notes: [] }, center
+    };
+    const dialogs = [];
+    if (u.suspend && center) {
+      const busy = u.suspend === "busy";
+      const form = u.suspend === "form" || busy;
+      const name = c.suspended ? "복구" : "정지";
+      model.suspend = {
+        title: c.suspended ? "센터를 복구할까요?" : "센터를 정지할까요?", form, busy, busyAria: busy || null, closeAct: busy ? "none" : "suspend-close",
+        effectsTitle: c.suspended ? "복구하면" : "정지하면", effects: c.suspended ? RESUME_EFFECTS : SUSPEND_LIMITS.concat(c.issued ? SEARCH_LIMIT : NOT_SEARCHED),
+        runLabel: busy ? name + "하는 중" : "센터 " + name, runClass: c.suspended ? "btn--primary" : "btn--danger-fill",
+        notes: u.suspend === "changed" ? [{ tone: "notice--warn", role: "alert", title: "그사이 센터 상태가 바뀌었어요", text: name + "하지 않았어요. 돌아가서 지금 상태를 다시 확인해 주세요." }]
+          : u.suspend === "unknown" ? [{ tone: "notice--warn", role: "alert", title: name + "됐는지 확인하지 못했어요", text: "다시 " + name + "하지 마세요. 센터 상태를 확인해 보고, 계속 확인되지 않으면 운영 기록을 확인해 주세요." }] : []
+      };
+      model.reason = Frame.reason(ctx, { need: "(필수)", busy });
+      dialogs.push("suspend-dialog");
+    }
+    return { template: "screen-centers", model, dialogs, sub: "센터 목록", frame: { kind: "admin", pane: u.pane || "list", back: u.pane === "work" ? ctx.link(null, { s: "none" }) : null, backLabel: "센터 목록으로" } };
+  },
+  inputs: { search: (ctx, v, el, e) => { ctx.ui.search = v; if (!e.isComposing) ctx.set({ stale: false }); } },
+  actions: {
+    "clear-search": ctx => ctx.set({ search: "" }, "search"),
+    "reload-list": ctx => { ctx.set({ refreshing: "list", stale: false, list: ctx.ui.list ? "loading" : null, toast: null }); ctx.later(700, () => ctx.set({ refreshing: null, list: null })); },
+    "reload-detail": ctx => { ctx.set({ detail: "loading", toast: null }); ctx.later(700, () => ctx.set({ detail: null })); },
+    "suspend-open": ctx => ctx.set({ suspend: "form", reason: "", reasonError: false, toast: null }),
+    "suspend-close": ctx => ctx.set({ suspend: null, reasonError: false }, "suspend-open"),
+    "suspend-run": ctx => {
+      if (!(ctx.ui.reason || "").trim()) return ctx.set({ reasonError: true }, "reason");
+      ctx.set({ suspend: "busy", reasonError: false });
+      ctx.later(900, () => {
+        const id = ctx.args.c;
+        const now = { ...Sample.centers.find(c => c.id === id), ...(ctx.ui.changed || {})[id] };
+        ctx.set({ suspend: null, reason: "", changed: { ...ctx.ui.changed, [id]: { suspended: !now.suspended } }, toast: now.suspended ? "센터를 복구했어요" : "센터를 정지했어요" }, "suspend-open");
+      });
+    }
+  }
+});
+</script>
+</body>
+</html>

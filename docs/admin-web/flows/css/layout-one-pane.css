@@ -1,0 +1,5 @@
+/* 1023px까지: 한 화면에 목록이나 상세 하나만 보인다. 보일 쪽은 .app의 data-pane이 정한다 */
+.pc-only { display: none !important; }
+.app[data-pane="list"] .work-pane, .app[data-pane="work"] .list-pane { display: none; }
+.list-pane { flex: 1 1 0; }
+.row.is-current { background: var(--surface); }

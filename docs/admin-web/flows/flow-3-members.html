@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>회원 목록·상세 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 회원 목록(왼쪽)과 회원 상세(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
+<template id="screen-members">
+<section class="list-pane" data-scroll="list" aria-labelledby="list-title">
+  <div class="list-head">
+    <div class="list-title">
+      <div class="list-title-text"><h1 class="heading" id="list-title">회원 목록</h1><span class="count" data-if="list.count" data-text="list.count"></span></div>
+      <div class="list-title-actions"><button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="회원 목록 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div>
+    </div>
+    <!-- 검색 조건. 넓은 화면은 이름과 번호 칸을 나누고 휴대폰은 한 칸에서 찾는다 -->
+    <div class="filters">
+      <label class="search wide-only"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span class="visually-hidden">이름으로 찾기</span><input class="search-input" type="search" placeholder="이름" data-key="name" data-input="name" data-attr="value: list.name"></label>
+      <label class="search wide-only"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span class="visually-hidden">휴대폰 번호로 찾기</span><input class="search-input" type="search" inputmode="numeric" placeholder="휴대폰 번호" data-key="digits" data-input="digits" data-attr="value: list.digits"></label>
+      <label class="search phone-only"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span class="visually-hidden">이름이나 번호로 찾기</span><input class="search-input" type="search" placeholder="이름이나 번호" data-key="any" data-input="any" data-attr="value: list.any"></label>
+      <button type="button" class="btn btn--icon btn--wide phone-only" data-act="status-toggle" data-key="status-toggle" aria-controls="status-filter" data-attr="aria-expanded: list.statusOpen; aria-label: list.statusLabel"><span><span class="muted status-word">상태</span> <span data-text="list.statusText"></span></span><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></button>
+    </div>
+    <fieldset class="status-filter" id="status-filter" data-class="is-open: list.statusOpen">
+      <legend class="field-label">상태</legend>
+      <label class="check" data-each="s : list.statuses"><input type="checkbox" data-change="status" data-attr="value: s.id; checked: s.on; data-key: s.key"><span data-text="s.name"></span></label>
+    </fieldset>
+    <div class="list-note"><p class="field-error" data-if="list.digitsError" role="alert" data-text="list.digitsError" data-temp></p><div data-each="note : list.notes" data-use="notice"></div></div>
+  </div>
+  <div class="list-body" data-class="is-refreshing: list.refreshing">
+    <div data-use="block" data-with="block: list.block" data-if="list.block"></div>
+    <ul class="rows" data-if="list.rows">
+      <li class="row member-row" data-each="m : list.rows" data-class="is-current: m.current">
+        <a class="row-link member-main" data-attr="href: m.href; aria-current: m.current"><span class="row-name" data-text="m.name"></span><span class="row-sub"><span class="nowrap" data-text="m.phone"></span> · <span class="nowrap" data-text="m.birth"></span></span></a>
+        <span class="chip" data-class="m.chip" data-text="m.statusName"></span>
+      </li>
+    </ul>
+  </div>
+</section>
+<section class="work-pane" data-scroll="work" aria-label="회원 상세">
+  <div data-use="block" data-with="block: detail.block" data-if="detail.block"></div>
+  <div data-use="member-detail" data-if="member"></div>
+</section>
+</template>
+
+<template id="member-detail">
+  <header class="detail-head">
+    <div class="detail-title">
+      <div class="detail-title-line"><h2 class="title" data-text="member.name"></h2><span class="chip" data-class="member.chip" data-text="member.statusName"></span></div>
+      <dl class="inline-facts"><div><dt>휴대폰 번호</dt> <dd class="nowrap" data-text="member.phone"></dd></div><div><dt>생년월일</dt> <dd class="nowrap" data-text="member.birth"></dd></div><div><dt>성별</dt> <dd data-text="member.sex"></dd></div></dl>
+    </div>
+    <div class="detail-actions"><button type="button" class="btn btn--icon" data-act="reload-detail" data-key="reload-detail" aria-label="회원 상세 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div>
+  </header>
+  <div data-each="note : member.notes" data-use="notice"></div>
+
+  <section class="panel" data-if="member.showPasses">
+    <div class="panel-head"><h3 class="subheading">수강권</h3><a class="btn btn--primary" data-if="member.canAddPass" data-attr="href: member.addPass; aria-disabled: member.addBlocked; aria-describedby: member.addReason"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>수강권 등록</a></div>
+    <p class="field-help" id="add-pass-reason" data-if="member.notActive" data-temp>등록된 회원에게만 수강권을 등록할 수 있어요.</p>
+    <ul class="passes" data-if="member.passes">
+      <li class="pass" data-each="p : member.passes">
+        <div class="pass-head"><a class="row-link row-name" data-attr="href: p.href" data-text="p.name"></a><span class="chip" data-if="p.mark" data-class="p.chip" data-text="p.mark"></span></div>
+        <div class="pass-body"><div class="row-sub"><p data-text="p.kind"></p><p class="nowrap" data-text="p.period"></p></div><p class="pass-left"><strong data-if="p.total" data-text="p.left"></strong><span data-text="p.leftText"></span></p></div>
+      </li>
+    </ul>
+    <p class="muted none-text" data-if="!member.passes" data-temp>등록된 수강권이 없어요.</p>
+  </section>
+
+  <section class="panel panel--rows">
+    <div class="panel-head"><h3 class="subheading">예약</h3><button type="button" class="btn btn--text btn--edge" data-act="past" data-key="past" data-attr="aria-pressed: member.past" data-text="member.pastLabel"></button></div>
+    <ul class="bookings" data-if="member.bookings">
+      <li class="booking" data-each="b : member.bookings" data-class="is-open: b.open">
+        <div class="booking-main">
+          <p class="row-name"><span data-class="wide-only: b.hasActions" data-text="b.title"></span><button type="button" class="expand phone-only" data-if="b.hasActions" data-act="expand" data-attr="data-arg: b.id; data-key: b.expandKey; aria-expanded: b.open; aria-label: b.expandLabel"><span data-text="b.title"></span><svg class="icon icon--16" aria-hidden="true"><use data-attr="href: b.expandIcon"></use></svg></button></p>
+          <p class="row-sub"><span class="nowrap" data-text="b.when"></span><span data-if="b.pass"> · <span class="nowrap" data-text="b.pass"></span></span></p>
+        </div>
+        <p class="booking-state"><strong data-text="b.status"></strong><span class="row-sub" data-if="b.mark" data-text="b.mark"></span></p>
+        <div class="booking-actions" data-if="b.hasActions">
+          <a class="btn" data-if="b.classHref" data-attr="href: b.classHref; aria-label: b.classLabel">수업 보기</a>
+          <button type="button" class="btn btn--danger btn--row-danger" data-if="b.canCancel" data-act="cancel-open" data-attr="data-arg: b.id; data-key: b.cancelKey; aria-label: b.cancelLabel; aria-disabled: b.cancelBlocked; aria-describedby: b.cancelReason">대리 취소</button>
+        </div>
+      </li>
+    </ul>
+    <p class="muted none-text" data-if="!member.bookings" data-text="member.noBookings" data-temp></p>
+  </section>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/cancel-dialog.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const MARK = { present: "출석", absent: "결석" };
+const CHIP = { active: "chip--accent", disconnected: "chip--line", withdrawn: "" };
+
+Proto.start({
+  title: "3 회원 목록·상세", first: "home", frame: () => ({ kind: "center" }),
+  states: [
+    { id: "home", group: "목록", name: "기본", ref: "MB 4·5절, U11·61·70", note: "PC는 회원 한 명을 고른 모습, 휴대폰은 목록. 검색과 상태 거르기가 동작한다", args: { m: "m6" } },
+    { id: "none", group: "목록", name: "아직 고르지 않음", ref: "MB 4절", note: "오른쪽 빈 자리의 안내는 제안" },
+    { id: "loading", group: "목록", name: "불러오는 중", ref: "CM 4.1절", ui: { list: "loading" } },
+    { id: "noresult", group: "목록", name: "조건에 맞는 회원 없음", ref: "MB 4절 빈 목록", ui: { name: "없는이름" } },
+    { id: "empty", group: "목록", name: "회원이 아직 없음", ref: "MB 4절 빈 목록", ui: { list: "empty" } },
+    { id: "nostatus", group: "목록", name: "상태를 모두 해제", ref: "MB 4절 조건을 바꾸면", ui: { statuses: [], statusOpen: true } },
+    { id: "digits", group: "목록", name: "번호 조건이 잘못됨", ref: "MB 4절 번호로 찾기", ui: { digits: "010-가나다", any: "010-가나다" } },
+    { id: "error", group: "목록", name: "일시 장애", ref: "CM 4.1·5절", ui: { list: "error" } },
+    { id: "stale", group: "목록", name: "다시 읽기 실패", ref: "CM 4.1절 조회 오류", ui: { stale: true } },
+    { id: "nomember", group: "목록", name: "권한 없음(회원 조회 없는 코치)", ref: "ST 1절, CM 5절 ACCESS_DENIED", args: { role: "coach" }, ui: { perms: ["schedule", "roster", "attendance", "notice"] } },
+    { id: "detail", group: "상세", name: "등록된 회원", ref: "MB 5절", args: { m: "m6" }, ui: { pane: "work" } },
+    { id: "open", group: "상세", name: "예약 카드를 펼침(휴대폰)", ref: "MB 5절 ⑦, U59", args: { m: "m6" }, ui: { pane: "work", open: "k7-m6" } },
+    { id: "past", group: "상세", name: "지난 예약까지 보기", ref: "MB 5절 예약 목록 거르기", args: { m: "m1" }, ui: { pane: "work", past: true } },
+    { id: "nothing", group: "상세", name: "수강권과 예약이 없음", ref: "MB 5절", args: { m: "m12" }, ui: { pane: "work" } },
+    { id: "holding", group: "상세", name: "수강권 홀딩 중", ref: "MB 5절 수강권 상태 표시", args: { m: "m5" }, ui: { pane: "work" } },
+    { id: "disconnected", group: "상세", name: "연결이 끊긴 회원", ref: "MB 5절 회원 정보, CM 6.2절", args: { m: "m4" }, ui: { pane: "work", statuses: ["active", "disconnected"] } },
+    { id: "withdrawn", group: "상세", name: "탈퇴 회원", ref: "MB 5절 회원 정보, CM 6.2절", args: { m: "m8" }, ui: { pane: "work", statuses: ["active", "withdrawn"] } },
+    { id: "detail-loading", group: "상세", name: "불러오는 중", ref: "CM 4.1절", args: { m: "m6" }, ui: { pane: "work", detail: "loading" } },
+    { id: "detail-error", group: "상세", name: "일시 장애", ref: "CM 4.1절", args: { m: "m6" }, ui: { pane: "work", detail: "error" } },
+    { id: "suspended", group: "정지 센터", name: "목록", ref: "CM 7절, ST 4절, U51", note: "최고 관리자와 코치는 조회만, 앱 관리자는 평소대로 변경", args: { m: "m6", stop: "1" } },
+    { id: "suspended-detail", group: "정지 센터", name: "상세(조회만)", ref: "CM 7절, ST 4절, U51", args: { m: "m6", stop: "1" }, ui: { pane: "work" } },
+    { id: "cancel", group: "대리 취소", name: "확인창", ref: "CL 7절, U42·59·62", args: { m: "m6" }, ui: { pane: "work", cancel: { id: "k11-m6", phase: "form" } } }
+  ],
+  view(ctx) {
+    const u = ctx.ui;
+    const perms = u.perms || Frame.permsOf(ctx.role);
+    const has = p => perms.includes(p);
+    if (!has("member")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
+    const readOnly = !!ctx.args.stop && ctx.role !== "app";
+    const statuses = u.statuses || ["active"];
+    const digits = (u.digits || "").replace(/[-\s]/g, "");
+    const digitsError = digits && !/^\d{1,12}$/.test(digits) ? "숫자만 12자리까지 입력해 주세요." : null;
+    const name = (u.name || "").trim();
+    const found = Sample.members.filter(m => statuses.includes(m.status) && (!name || m.name.toLowerCase().includes(name.toLowerCase())) && (!digits || m.phone.replace(/-/g, "").includes(digits) || ("82" + m.phone.replace(/-/g, "").slice(1)).includes(digits)));
+    const listBlock = u.list === "loading" ? block.loading("회원 목록을 불러오고 있어요") : u.list === "error" ? block.error("회원 목록을 불러오지 못했어요", "reload-list")
+      : u.list === "empty" ? block.empty("아직 등록된 회원이 없어요", "등록 신청을 승인하면 여기에 보여요.", { icon: "user" })
+      : !statuses.length ? block.empty("상태를 하나 이상 골라 주세요") : digitsError ? block.empty("검색 조건을 고쳐 주세요")
+      : !found.length ? block.empty("조건에 맞는 회원이 없어요", "이름, 번호, 상태를 다시 확인해 주세요.", { act: "clear-search", actLabel: "검색 지우기" }) : null;
+    const m = Sample.members.find(x => x.id === ctx.args.m);
+    const detailBlock = u.list ? null : !m ? block.empty("회원을 골라 주세요", "목록에서 고르면 여기에 상세가 보여요.", { icon: "user" })
+      : u.detail === "loading" ? block.loading("회원 정보를 불러오고 있어요") : u.detail === "error" ? block.error("회원 정보를 불러오지 못했어요", "reload-detail") : null;
+    const stub = n => ctx.link(null, { s: "stub", n });
+    const passes = m ? Sample.passesOf(m.id) : [];
+    const cancelled = u.cancelled || [];
+    const rows = m ? Sample.bookingsOf(m.id).filter(b => u.past || b.cls.date >= Sample.TODAY) : [];
+    const stateOf = { active: "detail", disconnected: "disconnected", withdrawn: "withdrawn" };
+    const model = {
+      list: {
+        count: listBlock ? null : found.length + "명", name: u.name || "", digits: u.digits || "", any: u.any || "", digitsError, refreshing: u.refreshing, block: listBlock,
+        statusOpen: !!u.statusOpen, statusText: statuses.length === 1 ? Sample.statusName[statuses[0]] : statuses.length + "개", statusLabel: `상태 고르기, 지금은 ${statuses.map(s => Sample.statusName[s]).join(", ") || "없음"}`,
+        statuses: [["active", "등록됨"], ["disconnected", "연결 끊김"], ["withdrawn", "탈퇴"]].map(([id, n]) => ({ id, name: n, on: statuses.includes(id), key: "status-" + id })),
+        notes: u.stale ? [{ tone: "notice--warn", role: "alert", title: "새로 읽지 못했어요", text: "아래 내용은 최신이 아닐 수 있어요.", act: "reload-list", actLabel: "다시 시도" }] : [],
+        rows: listBlock ? null : found.map(x => ({ ...x, chip: CHIP[x.status], statusName: Sample.statusName[x.status], current: x.id === ctx.args.m ? "true" : null, href: ctx.link(null, { s: stateOf[x.status], m: x.id }) }))
+      },
+      detail: { block: detailBlock },
+      member: m && !detailBlock && !u.list ? {
+        ...m, chip: CHIP[m.status], statusName: Sample.statusName[m.status], notActive: m.status !== "active" && has("pass"),
+        notes: m.status === "active" ? [] : [{ tone: "notice--surface", title: m.status === "withdrawn" ? "탈퇴한 시점의 정보예요" : "연결이 끊긴 시점의 정보예요", text: "그 뒤에 바뀐 이름이나 번호는 보이지 않아요." }],
+        showPasses: has("pass"), canAddPass: has("passManage"), addPass: stub("수강권 등록"), addBlocked: m.status !== "active" || readOnly || null, addReason: m.status !== "active" ? "add-pass-reason" : readOnly ? "suspend-note" : null,
+        passes: passes.map(p => ({ name: p.name, kind: p.kind, period: `${p.from} ~ ${p.to}`, total: p.total, left: p.left, leftText: p.total ? ` / ${p.total}회 남음` : "무제한", mark: p.mark, chip: p.mark === "회수됨" ? "chip--warn" : "", href: stub("수강권 상세") })),
+        past: !!u.past, pastLabel: u.past ? "오늘 이후만 보기" : "지난 예약 보기", noBookings: u.past ? "예약한 기록이 없어요." : "오늘 이후 예약이 없어요.",
+        bookings: rows.map(b => {
+          const done = cancelled.includes(b.id);
+          const canCancel = has("booking") && b.status === "예약" && !done;
+          const canSee = has("schedule");
+          const when = `${Sample.dayLabel(b.cls.date)} ${b.cls.start}~${b.cls.end}`;
+          const open = u.open === b.id;
+          return { id: b.id, title: b.cls.title, when, pass: has("pass") && passes[0] ? passes[0].name : null, status: done ? "취소됨" : b.status, mark: done || b.status !== "예약" ? null : MARK[b.mark] || "확인 전",
+            hasActions: canCancel || canSee, open, expandKey: "x-" + b.id, expandIcon: open ? "#icon-up" : "#icon-down", expandLabel: `${b.cls.title}, 할 일 ${open ? "접기" : "펼치기"}`,
+            classHref: canSee ? ctx.link(Frame.FILE.classes, { s: Sample.viewOf(b.cls), k: b.cls.id }) : null, classLabel: `${when} ${b.cls.title} 수업 보기`,
+            canCancel, cancelKey: "c-" + b.id, cancelLabel: `${when} ${b.cls.title} 대리 취소`, cancelBlocked: readOnly || null, cancelReason: readOnly ? "suspend-note" : null };
+        })
+      } : null
+    };
+    const dialogs = [];
+    const target = u.cancel && m && Sample.bookingsOf(m.id).find(b => b.id === u.cancel.id);
+    if (target && model.member && has("booking") && !readOnly) {
+      Object.assign(model, CancelDialog.model(ctx, { member: m, cls: target.cls }, { perms, suspended: !!ctx.args.stop }));
+      dialogs.push("cancel-dialog");
+    }
+    return { template: "screen-members", model, dialogs, sub: "회원 목록", frame: { perms, pane: u.pane || "list", back: u.pane === "work" ? ctx.link(null, { s: "none" }) : null, backLabel: "회원 목록으로" } };
+  },
+  inputs: {
+    name: (ctx, v, el, e) => { Object.assign(ctx.ui, { name: v, any: v }); if (!e.isComposing) ctx.set({ stale: false }); },
+    digits: (ctx, v, el, e) => { Object.assign(ctx.ui, { digits: v, any: v }); if (!e.isComposing) ctx.set({ stale: false }); },
+    any: (ctx, v, el, e) => { const num = /^[\d\s-]+$/.test(v); Object.assign(ctx.ui, { any: v, name: num ? "" : v, digits: num ? v : "" }); if (!e.isComposing) ctx.set({ stale: false }); }
+  },
+  actions: {
+    ...CancelDialog.actions,
+    status: (ctx, id, el) => { const now = ctx.ui.statuses || ["active"]; ctx.set({ statuses: el.checked ? now.concat(id) : now.filter(s => s !== id) }); },
+    "status-toggle": ctx => ctx.set({ statusOpen: !ctx.ui.statusOpen }),
+    "clear-search": ctx => ctx.set({ name: "", digits: "", any: "", list: null }),
+    "reload-list": ctx => { ctx.set({ refreshing: true, stale: false, list: ctx.ui.list ? "loading" : null, toast: null }); ctx.later(700, () => ctx.set({ refreshing: false, list: null })); },
+    "reload-detail": ctx => { ctx.set({ detail: "loading", toast: null }); ctx.later(700, () => ctx.set({ detail: null })); },
+    past: ctx => ctx.set({ past: !ctx.ui.past }),
+    expand: (ctx, id) => ctx.set({ open: ctx.ui.open === id ? null : id }),
+    "cancel-run": ctx => {
+      const b = Sample.bookingsOf(ctx.args.m).find(x => x.id === ctx.ui.cancel.id);
+      CancelDialog.actions.run(ctx, b.cls, id => ctx.set({ cancel: null, cancelled: (ctx.ui.cancelled || []).concat(id), toast: "예약을 취소했어요" }, "reload-detail"));
+    }
+  }
+});
+</script>
+</body>
+</html>

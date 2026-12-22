@@ -1,0 +1,18 @@
+/* 관리자 웹 시안의 유일한 진입 파일. HTML은 이 파일만 연결한다.
+   화면 폭에 따라 배치가 바뀌는 값은 모두 여기에 있다 [제안].
+     ~599px        휴대폰: 하단 탭, 카드, 한 화면에 목록 또는 상세 하나
+     600~1023px    세로 태블릿: 메뉴를 접음, 한 화면에 목록 또는 상세 하나
+     1024~1279px   가로 태블릿·좁은 PC: 아이콘 메뉴 + 목록 + 작업 영역
+     1280px~       PC: 위와 같고 목록이 넓으며 수업 정보를 오른쪽에 늘 보임 */
+@import url("tokens.css");
+@import url("parts.css");
+@import url("frame.css");
+@import url("screens.css");
+@import url("layout-phone.css")     (max-width: 599.98px);
+@import url("layout-wide.css")      (min-width: 600px);
+@import url("layout-one-pane.css")  (max-width: 1023.98px);
+@import url("layout-tablet.css")     (min-width: 600px) and (max-width: 1023.98px);
+@import url("layout-pc.css")        (min-width: 1024px);
+@import url("layout-pc-narrow.css") (min-width: 1024px) and (max-width: 1279.98px);
+@import url("layout-no-side.css")   (max-width: 1279.98px);
+@import url("layout-pc-side.css")   (min-width: 1280px);

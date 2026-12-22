@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>로그인 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 로그인. 단계: 아이디·비밀번호 → (앱 관리자만) QR 등록 → 인증 앱 번호 -->
+<template id="screen-login">
+<main class="login">
+  <section class="login-card">
+    <div class="login-intro">
+      <h1 class="title" data-text="login.title"></h1>
+      <p class="muted" data-text="login.lead" data-temp></p>
+    </div>
+    <div data-each="note : login.notes" data-use="notice"></div>
+
+    <form class="login-form" data-if="login.step=password" data-submit="login" novalidate>
+      <div class="field">
+        <label class="field-label" for="login-id">아이디</label>
+        <input class="input" id="login-id" data-key="login-id" name="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" data-input="id" data-attr="value: login.id; aria-invalid: login.idInvalid; aria-describedby: login.idDescribed; disabled: login.busy">
+        <p class="field-error" id="login-id-error" data-if="login.idError" data-text="login.idError" data-temp></p>
+      </div>
+      <div class="field">
+        <label class="field-label" for="login-password">비밀번호</label>
+        <input class="input" id="login-password" data-key="login-password" name="password" type="password" autocomplete="current-password" data-attr="value: login.password; aria-invalid: login.passwordInvalid; aria-describedby: login.passwordDescribed; disabled: login.busy">
+        <p class="field-error" id="login-password-error" data-if="login.passwordError" data-text="login.passwordError" data-temp></p>
+      </div>
+      <button class="btn btn--primary btn--large btn--block login-submit" type="submit" data-key="login-submit" data-attr="aria-disabled: login.blocked; aria-busy: login.busyAria"><span class="spinner" aria-hidden="true" data-if="login.busy"></span><span data-text="login.submit"></span></button>
+    </form>
+
+    <div class="login-form" data-if="login.step=qr">
+      <div class="qr" role="img" aria-label="등록 QR 자리"><span>등록 QR 자리</span></div>
+      <p class="muted">컴퓨터나 다른 기기에서 관리자 웹을 열고 이 휴대폰의 인증 앱으로 QR을 스캔해 주세요.</p>
+      <button type="button" class="btn btn--block" data-act="qr-again" data-temp>QR 다시 받기</button>
+      <button type="button" class="btn btn--primary btn--large btn--block" data-act="qr-next" data-temp>번호 입력하기</button>
+    </div>
+
+    <form class="login-form" data-if="login.step=otp" data-submit="otp" novalidate>
+      <div class="field">
+        <label class="field-label" for="login-otp">인증 앱 번호</label>
+        <input class="input" id="login-otp" data-key="login-otp" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-attr="aria-describedby: login.otpDescribed; aria-invalid: login.otpInvalid; disabled: login.busy">
+        <p class="field-error" id="login-otp-error" data-if="login.otpError" role="alert" data-text="login.otpError" data-temp></p>
+        <p class="field-help" id="login-otp-help" data-temp>인증 앱에 보이는 숫자 6자리를 입력해 주세요.</p>
+      </div>
+      <button class="btn btn--primary btn--large btn--block login-submit" type="submit" data-attr="aria-disabled: login.blocked; aria-busy: login.busyAria"><span class="spinner" aria-hidden="true" data-if="login.busy"></span><span data-text="login.submit"></span></button>
+      <a class="btn btn--text btn--block" data-attr="href: login.restart" data-temp>처음부터 다시 로그인하기</a>
+    </form>
+
+    <div class="login-form" data-if="login.step=check">
+      <button type="button" class="btn btn--primary btn--large btn--block" data-act="recheck">다시 시도</button>
+    </div>
+  </section>
+
+  <section class="login-help" data-if="login.help">
+    <div><h2 class="field-label" data-temp>비밀번호를 잊었을 때</h2>
+      <p data-temp>코치는 센터 최고 관리자에게 초기화를 요청해 주세요.</p>
+      <p data-temp>최고 관리자는 앱 관리자에게 초기화를 요청해 주세요.</p></div>
+    <div><h2 class="field-label" data-temp>계정이 없을 때</h2>
+      <p data-temp>따로 가입하지 않아요.</p>
+      <p data-temp>코치 계정은 센터 최고 관리자가, 최고 관리자 계정은 앱 관리자가 만들어요.</p></div>
+  </section>
+  <section class="login-help" data-if="login.otpHelp">
+    <div><h2 class="field-label" data-temp>휴대폰을 쓸 수 없을 때</h2>
+      <p data-temp>로그인할 수 없으면 서버에서 인증 앱 등록을 초기화해야 해요.</p></div>
+  </section>
+</main>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+/* 로그인은 누구든 같은 화면이다. 조작판의 역할은 로그인에 성공했을 때 어디로 가는지를 정한다. */
+const ID_RULE = /^[a-z0-9._-]{4,30}$/;
+Proto.start({
+  title: "1 로그인", first: "login", noFrame: true,
+  states: [
+    { id: "login", group: "아이디·비밀번호", name: "기본", ref: "AS 2.1절 ③, U8", note: "역할을 고르고 로그인하면 그 역할의 첫 화면으로 간다(U38)" },
+    { id: "ended", group: "아이디·비밀번호", name: "로그인이 끝나서 돌아옴", ref: "AS 2.1절 ③, CM 5절 SESSION_INVALID", ui: { note: "ended" } },
+    { id: "empty", group: "아이디·비밀번호", name: "입력이 비었음", ref: "AS 2.1절 ④", ui: { id: "", idError: "아이디를 입력해 주세요.", passwordError: "비밀번호를 입력해 주세요." } },
+    { id: "format", group: "아이디·비밀번호", name: "아이디 형식이 맞지 않음", ref: "AS 2.1절 ④, D-8", ui: { id: "가상코치", idError: "영문 소문자, 숫자, 점(.), 밑줄(_), 붙임표(-)로 4~30자를 입력해 주세요." } },
+    { id: "busy", group: "아이디·비밀번호", name: "로그인하는 중", ref: "AS 2.1절 ③ 연타 막기", ui: { busy: true } },
+    { id: "wrong", group: "아이디·비밀번호", name: "아이디나 비밀번호가 다름", ref: "AS 2.1절 ⑤, D-3", ui: { note: "wrong" } },
+    { id: "locked", group: "아이디·비밀번호", name: "잠김(남은 시간 있음)", ref: "AS 2.1절 ⑤, OTP 잠금과 대기, D-3", ui: { note: "locked", locked: true } },
+    { id: "limited", group: "아이디·비밀번호", name: "잠김(남은 시간 모름)", ref: "AS 2.1절 OTP 잠금과 대기", ui: { note: "limited" } },
+    { id: "down", group: "아이디·비밀번호", name: "일시 장애", ref: "AS 2.1절 ⑤, CM 5절", ui: { note: "down" } },
+    { id: "check", group: "로그인 뒤", name: "계정 확인 실패", ref: "AS 2.1절 첫 화면의 갈래", ui: { step: "check" } },
+    { id: "qr", group: "앱 관리자(서버 미구현)", name: "QR 등록", ref: "AS 2.1절 로그인 단계 2, U53", note: "역할은 앱 관리자만 해당", ui: { step: "qr" } },
+    { id: "otp", group: "앱 관리자(서버 미구현)", name: "인증 앱 번호", ref: "AS 2.1절 로그인 단계 3, U53", ui: { step: "otp" } },
+    { id: "otp-wrong", group: "앱 관리자(서버 미구현)", name: "번호가 틀림", ref: "AS 2.1절 ⑤", ui: { step: "otp", otpError: "번호가 맞지 않아요. 인증 앱의 새 번호를 입력해 주세요." } },
+    { id: "otp-expired", group: "앱 관리자(서버 미구현)", name: "로그인 시도 시간이 지남", ref: "AS 2.1절 ⑤ OTP_EXPIRED", ui: { note: "expired" } }
+  ],
+  view(ctx) {
+    const u = ctx.ui;
+    const step = u.step || "password";
+    const id = u.id === undefined ? "example-coach" : u.id;
+    const NOTES = {
+      ended: { title: "로그인이 끝났어요", text: "다시 로그인해 주세요." },
+      wrong: { tone: "notice--warn", role: "alert", title: "아이디나 비밀번호가 맞지 않아요", text: "비밀번호를 잊었다면 아래 안내를 확인해 주세요." },
+      locked: { tone: "notice--warn", role: "alert", title: "지금은 로그인할 수 없어요", text: "14분 30초 뒤에 다시 시도해 주세요." },
+      limited: { tone: "notice--warn", role: "alert", title: "지금은 로그인할 수 없어요", text: "잠시 뒤 다시 시도해 주세요." },
+      down: { tone: "notice--warn", role: "alert", title: "잠시 문제가 생겼어요", text: "로그인 버튼을 눌러 다시 시도해 주세요." },
+      expired: { tone: "notice--warn", role: "alert", title: "시간이 지났어요", text: "아이디와 비밀번호부터 다시 입력해 주세요." }
+    };
+    const LEAD = { password: "발급받은 아이디로 로그인해 주세요.", qr: "인증 앱으로 QR을 스캔해 등록해 주세요.", otp: "로그인하려면 번호를 확인해야 해요.", check: "로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+    return { template: "screen-login", model: { login: {
+      step, title: { qr: "인증 앱 등록", otp: "번호 확인", check: "계정 확인" }[step] || "관리자 웹", lead: LEAD[step],
+      notes: u.note ? [NOTES[u.note]] : [], id, password: u.busy ? "example" : "",
+      idError: u.idError, idInvalid: u.idError ? "true" : null, idDescribed: u.idError ? "login-id-error" : null,
+      passwordError: u.passwordError, passwordInvalid: u.passwordError ? "true" : null, passwordDescribed: u.passwordError ? "login-password-error" : null,
+      otpError: u.otpError, otpDescribed: u.otpError ? "login-otp-error login-otp-help" : "login-otp-help", otpInvalid: u.otpError ? "true" : null,
+      busy: !!u.busy, busyAria: u.busy || null, blocked: u.busy || u.locked || null, submit: u.busy ? "확인하는 중" : step === "otp" ? "확인" : "로그인",
+      restart: ctx.link(null, { s: "login" }), help: step === "password", otpHelp: step === "qr" || step === "otp"
+    } } };
+  },
+  inputs: { id: (ctx, v) => { ctx.ui.id = v; } },
+  actions: {
+    login(ctx, arg, form) {
+      if (ctx.ui.busy || ctx.ui.locked) return;
+      const id = form.elements.loginId.value.trim().toLowerCase();
+      const password = form.elements.password.value;
+      const idError = !id ? "아이디를 입력해 주세요." : ID_RULE.test(id) ? null : "영문 소문자, 숫자, 점(.), 밑줄(_), 붙임표(-)로 4~30자를 입력해 주세요.";
+      const passwordError = password ? null : "비밀번호를 입력해 주세요.";
+      if (idError || passwordError) return ctx.set({ id, idError, passwordError, note: null }, idError ? "login-id" : "login-password");
+      ctx.set({ id, idError, passwordError, note: null, busy: true });
+      ctx.later(900, () => ctx.role === "app" ? ctx.go("otp") : ctx.leave(ctx.link(Frame.FILE.classes, { s: "" })));
+    },
+    otp(ctx, arg, form) {
+      if (ctx.ui.busy) return;
+      if (!/^\d{6}$/.test(form.elements.code.value)) return ctx.set({ otpError: "숫자 6자리를 입력해 주세요." }, "login-otp");
+      ctx.set({ busy: true, otpError: null });
+      ctx.later(900, () => ctx.leave(ctx.link(Frame.FILE.centers, { s: "", role: "app" })));
+    },
+    "qr-again": ctx => ctx.set({}),
+    "qr-next": ctx => ctx.go("otp"),
+    recheck: ctx => ctx.leave(ctx.link(ctx.role === "app" ? Frame.FILE.centers : Frame.FILE.classes, { s: "" }))
+  }
+});
+</script>
+</body>
+</html>

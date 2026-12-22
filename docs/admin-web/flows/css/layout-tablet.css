@@ -1,0 +1,4 @@
+/* 600~1023px(세로 태블릿): 메뉴를 접고 상단 바의 메뉴 버튼으로 연다. 본문은 한 열이다 */
+.work-pane, .full-pane { padding: var(--space-24) var(--space-20); }
+.day-group summary { padding: 0 var(--space-20); border-bottom: var(--border-hairline) solid var(--line); background: var(--bg); }
+.info-toggle { width: auto; padding: 0 var(--space-16); }

@@ -1,0 +1,73 @@
+/* 화면 틀: 상단 바, 아이콘 메뉴, 하위 메뉴, 접은 메뉴, 하단 탭, 목록·작업 영역 */
+.app { display: flex; flex-direction: column; min-height: 100dvh; }
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 60; padding: 12px 16px; border-radius: var(--radius-16); background: var(--surface); }
+.skip-link:focus { top: 8px; }
+
+.topbar { position: sticky; top: 0; z-index: 20; flex: none; display: flex; align-items: center; gap: var(--space-8); min-height: var(--topbar-height); background: var(--surface); border-bottom: var(--border-hairline) solid var(--line); }
+.topbar:has([aria-expanded="true"]) { z-index: 40; }
+.topbar-where { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--space-4) var(--space-12); }
+.topbar-center { padding-top: 2px; font-weight: 700; text-wrap: balance; }
+.center-switch { display: flex; align-items: center; gap: var(--space-4); min-height: var(--touch-min); padding: 2px var(--space-8) 0; border: 0; border-radius: 12px; background: transparent; font-weight: 700; text-align: left; }
+.account-btn { border-color: transparent; color: var(--text); }
+
+.suspend-bar { flex: none; display: flex; align-items: center; gap: var(--space-8); padding: var(--space-10) var(--space-20); background: var(--warn-soft); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 700; }
+.suspend-bar .icon { color: var(--warn); }
+
+.app-body { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; }
+.app-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.workspace { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; }
+.list-pane { min-width: 0; }
+.work-pane { min-width: 0; flex: 1 1 0; display: flex; flex-direction: column; gap: var(--space-20); }
+.full-pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-16); }
+
+.rail { flex: none; width: var(--rail-width); padding: var(--space-12) var(--space-8); background: var(--surface); border-right: var(--border-hairline) solid var(--line); }
+.rail-list { display: flex; flex-direction: column; gap: var(--space-4); }
+.rail-item, .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); border-radius: var(--radius-16); color: var(--muted); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.rail-item { min-height: 64px; font-size: var(--small-13); line-height: 18px; }
+.rail-item[aria-current], .tab[aria-current] { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
+.rail-item .badge, .tab .badge { position: absolute; top: 4px; left: calc(50% + 6px); }
+
+.subnav { flex: none; min-height: var(--topbar-height); padding: var(--space-8) var(--space-20); background: var(--surface); border-bottom: var(--border-hairline) solid var(--line); }
+.subnav-list { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.subnav-item { display: flex; align-items: center; gap: var(--space-6); min-height: var(--touch-min); padding: 2px var(--space-16) 0; border-radius: var(--radius-full); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.subnav-item[aria-current] { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
+
+/* 세로 태블릿의 접은 메뉴. 메뉴 버튼을 누르면 왼쪽에서 열린다 */
+.drawer { width: 304px; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--space-12); border: 0; background: var(--surface); color: var(--text); overflow-y: auto; }
+.drawer::backdrop { background: var(--scrim); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding-left: var(--space-12); }
+
+/* 전체 메뉴: 접은 메뉴와 휴대폰의 전체 탭이 같이 쓴다 */
+.all-group + .all-group { margin-top: var(--space-12); }
+.all-group-title { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 700; color: var(--muted); }
+.all-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 48px; padding: 2px var(--space-12) 0; border-radius: 12px; font-weight: 600; text-decoration: none; }
+.all-item[aria-current] { background: var(--accent-soft); color: var(--accent-text); }
+
+.tabbar { position: sticky; bottom: 0; z-index: 20; flex: none; padding: var(--space-8) var(--space-12) max(var(--space-12), env(safe-area-inset-bottom)); background: var(--surface); border-top: var(--border-hairline) solid var(--line); }
+.tabbar-list { display: flex; gap: var(--space-4); }
+.tabbar-list > li { flex: 1 1 0; min-width: 0; }
+.tab { min-height: 56px; font-size: var(--caption-12); line-height: var(--caption-12-lh); }
+
+/* 목록 머리와 줄 */
+.list-head { display: flex; flex-direction: column; gap: var(--space-12); }
+.list-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: var(--touch-min); }
+.list-title-text { display: flex; align-items: baseline; gap: var(--space-8); padding-top: 2px; }
+.list-title-actions { display: flex; gap: var(--space-8); }
+.filters { display: flex; gap: var(--space-8); }
+.list-note { display: flex; flex-direction: column; gap: var(--space-8); }
+.list-note:empty { display: none; }
+.row { position: relative; min-height: var(--row-min); background: var(--surface); }
+.row-link { color: inherit; text-decoration: none; }
+.row-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.row-link:focus-visible { outline: none; }
+.row-link:focus-visible::after { outline: var(--focus-width) solid var(--focus); outline-offset: -3px; }
+.row-name { display: block; font-size: var(--body-16); line-height: var(--body-16-lh); font-weight: 700; }
+.row-sub { display: block; font-size: var(--small-13); line-height: var(--small-13-lh); color: var(--muted); font-weight: 400; }
+
+/* 상세 머리 */
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-12); }
+.detail-title { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); padding-top: 4px; }
+.detail-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); }
+.detail-actions { display: flex; gap: var(--space-8); flex: none; }
+.danger-zone { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding-top: var(--space-20); border-top: var(--border-hairline) solid var(--fill-pressed); }
+.danger-zone p { font-size: var(--label-14); line-height: var(--label-14-lh); color: var(--muted); }
