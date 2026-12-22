@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cancelReview, reason, date, gender, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
+import { cancelReview, centerState, reason, date, gender, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
 import { metadata, operations } from './operations.mjs';
 
 const content = schema => ({ content: { 'application/json': { schema } } });
@@ -55,7 +55,8 @@ function request(name, raw) {
     }
     fields.openBeforeMin.description = 'bookBeforeMin보다 커야 한다.';
   }
-  if (name === 'HeadResetBody') fields.reason = reason;
+  if (['HeadResetBody', 'CenterStateBody'].includes(name)) fields.reason = reason;
+  if (fields.expectedStatusVersion) fields.expectedStatusVersion = { type: 'integer', minimum: 1, maximum: 2147483647 };
   // 38·46·47과 ST3~5의 사유는 앱 관리자에게만 필요하다. 직원 입력에는 키가 없어야 하므로 두 본문을 나눈다.
   const appReason = {
     DisconnectBody: '최고 관리자와 코치 입력. reason을 받지 않는다.',
@@ -157,7 +158,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 14 : 22);
+    assert.equal(entries.length, role === 'member' ? 14 : 24);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [
@@ -178,6 +179,7 @@ export function contract({ spec, errors }) {
   }
   schemas.Center.properties.role = strings('head', 'coach');
   schemas.Center.properties.permissions = ref('StaffPermissions');
+  Object.assign(schemas.Center.properties, centerState);
   schemas.AdminCenters = { type: 'array', maxItems: 1, items: ref('Center') };
   schemas.Access.properties.expiresAt.description = '접근 토큰 만료 시각(Unix 초)';
   schemas.AppVersion.properties.platform = platform;
