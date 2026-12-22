@@ -111,7 +111,7 @@ V17의 발급·초기화 내부 함수는 V19의 변경 함수에서만 호출�
 | `gym_auth` 결과와 기록 | 25의 주체 종류·ID·동작·R·입력 해시·결과 코드·참조 SELECT·INSERT는 해당 주체의 계정 관리 동작만 허용한다. 39 SELECT는 유효 A와 활성 소속 및 최고 관리자 또는 이력 권한이 필요하다. INSERT는 발생 시각·센터·처리 계정·당시 자격 또는 A·동작·대상·버전만 허용하고 주체와 대상 소속·버전을 확인한다. 25·39 UPDATE·DELETE 권한은 없다 |
 | `gym_auth` 내부 호출 | `staff_permissions`·`valid_staff_permissions`·`request_lock_key`·`lock_request_key`·`command_input_hash`·`resolve_result` EXECUTE를 추가한다. `staff_actor`·`staff_result_scope`·`staff_request`는 내부 invoker다. O2·O3 운영 역할과 기존 업무 조회 역할은 그대로 둔다 |
 
-[센터 직원 13개 경로](../docs/backend/07-api-specification.md#staff-accounts)는 O2로 미리 개설한 센터를 사용한다. 앱 관리자가 최고 관리자를, 해당 최고 관리자가 코치를 발급·초기화한다. 시스템 임시값은 최초 성공 응답에만 포함하므로 담당자가 직접 전달한다. 단건 X8으로 처리 여부를 확인해도 값이 다시 나오지 않는다. 센터 지원 접속과 웹 센터 개설은 후속이다.
+[센터 직원 13개 경로](../docs/backend/07-api-specification.md#staff-accounts)는 O2로 미리 개설한 센터를 사용한다. 앱 관리자가 최고 관리자를, 해당 최고 관리자가 코치를 발급·초기화한다. 시스템 임시값은 최초 성공 응답에만 포함하므로 담당자가 직접 전달한다. 단건 X8으로 처리 여부를 확인해도 값이 다시 나오지 않는다. 웹 센터 개설은 후속이다. 읽기 전용 지원 접속 계획은 폐기했다. [V20 이후 목표](../docs/backend/07-api-specification.md#app-admin)는 앱 관리자가 전체 센터 목록에서 직접 선택한 센터의 업무를 조회·변경하는 것이다. 센터 소속을 만들지 않고 실제 앱 관리자 계정을 처리자로 기록한다.
 
 ST5로 코치를 비활성화해도 자격 A가 유지되어 재활성화할 수 있다. 재활성화할 예정이면 비활성 상태에서 O3로 A를 따로 회수하지 않는다. 현재 O3 재부여에는 활성 소속이, ST5 재활성화에는 유효한 A가 필요하므로 회수하면 어느 쪽으로도 복구할 수 없다.
 
@@ -147,6 +147,8 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 유효 앱 관리자가 한 명뿐일 때 본인 복구 | `java -jar build/libs/gym-backend-0.0.1-SNAPSHOT.jar admin-bootstrap recover` |
 
 아이디를 입력하고 DB 비밀번호, 새 관리자 비밀번호와 확인 값을 비공개 프롬프트에 입력한다. 서버·작업·Flyway를 띄우지 않고 Spring JDBC 전용 함수만 실행한다. 최초 생성은 37에 이력이 있으면 거절한다. 복구는 현재 유일한 앱 관리자 아이디가 일치해야 하며 해당 계정의 모든 세션을 폐기한다. 실 운영 계정 생성은 시험에 포함되지 않는다. `AdminAuthIntegrationTest`는 격리 PostgreSQL 17의 운영 실행 역할로 같은 실행 함수와 관리자 HTTP를 시험한다.
+
+위 명령은 V20의 비밀번호 복구 범위다. [앱 관리자 로그인에만 적용할 인증 앱 OTP와 기기 분실 시 서버 초기화](../docs/backend/06-security.md#app-admin)는 출시 전 구현 목표다. 현재 명령은 OTP를 초기화하지 않는다.
 
 ### 설정과 비밀값
 
