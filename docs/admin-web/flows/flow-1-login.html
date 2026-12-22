@@ -36,13 +36,13 @@
         <input class="input" id="login-password" data-key="login-password" name="password" type="password" autocomplete="current-password" data-attr="value: login.password; aria-invalid: login.passwordInvalid; aria-describedby: login.passwordDescribed; disabled: login.busy">
         <p class="field-error" id="login-password-error" data-if="login.passwordError" data-text="login.passwordError" data-temp></p>
       </div>
-      <button class="btn btn--primary btn--large btn--block login-submit" type="submit" data-key="login-submit" data-attr="aria-disabled: login.blocked; aria-busy: login.busyAria"><span class="spinner" aria-hidden="true" data-if="login.busy"></span><span data-text="login.submit"></span></button>
+      <button class="btn btn--primary btn--large btn--block login-submit" type="submit" data-key="login-submit" data-attr="aria-disabled: login.blocked; aria-busy: login.busyAria; aria-describedby: login.blockedBy"><span class="spinner" aria-hidden="true" data-if="login.busy"></span><span data-text="login.submit"></span></button>
     </form>
 
     <div class="login-form" data-if="login.step=qr">
-      <div class="qr" role="img" aria-label="등록 QR 자리"><span>등록 QR 자리</span></div>
+      <div class="qr" role="img" data-attr="aria-label: login.qrText"><span class="spinner" aria-hidden="true" data-if="login.qrBusy"></span><span data-if="!login.qrBusy" data-text="login.qrText"></span></div>
       <p class="muted">컴퓨터나 다른 기기에서 관리자 웹을 열고 이 휴대폰의 인증 앱으로 QR을 스캔해 주세요.</p>
-      <button type="button" class="btn btn--block" data-act="qr-again" data-temp>QR 다시 받기</button>
+      <button type="button" class="btn btn--block" data-act="qr-again" data-key="qr-again" data-attr="aria-disabled: login.qrBusy; aria-busy: login.qrBusy" data-text="login.qrLabel" data-temp></button>
       <button type="button" class="btn btn--primary btn--large btn--block" data-act="qr-next" data-temp>번호 입력하기</button>
     </div>
 
@@ -111,7 +111,7 @@ Proto.start({
     const NOTES = {
       ended: { title: "로그인이 끝났어요", text: "다시 로그인해 주세요." },
       wrong: { tone: "notice--warn", role: "alert", title: "아이디나 비밀번호가 맞지 않아요", text: "비밀번호를 잊었다면 아래 안내를 확인해 주세요." },
-      locked: { tone: "notice--warn", role: "alert", title: "지금은 로그인할 수 없어요", text: "14분 30초 뒤에 다시 시도해 주세요." },
+      locked: { id: "login-locked", tone: "notice--warn", role: "alert", title: "지금은 로그인할 수 없어요", text: "14분 30초 뒤에 다시 시도해 주세요." },
       limited: { tone: "notice--warn", role: "alert", title: "지금은 로그인할 수 없어요", text: "잠시 뒤 다시 시도해 주세요." },
       down: { tone: "notice--warn", role: "alert", title: "잠시 문제가 생겼어요", text: "로그인 버튼을 눌러 다시 시도해 주세요." },
       expired: { tone: "notice--warn", role: "alert", title: "시간이 지났어요", text: "아이디와 비밀번호부터 다시 입력해 주세요." }
@@ -123,8 +123,8 @@ Proto.start({
       idError: u.idError, idInvalid: u.idError ? "true" : null, idDescribed: u.idError ? "login-id-error" : null,
       passwordError: u.passwordError, passwordInvalid: u.passwordError ? "true" : null, passwordDescribed: u.passwordError ? "login-password-error" : null,
       otpError: u.otpError, otpDescribed: u.otpError ? "login-otp-error login-otp-help" : "login-otp-help", otpInvalid: u.otpError ? "true" : null,
-      busy: !!u.busy, busyAria: u.busy || null, blocked: u.busy || u.locked || null, submit: u.busy ? "확인하는 중" : step === "otp" ? "확인" : "로그인",
-      restart: ctx.link(null, { s: "login" }), help: step === "password", otpHelp: step === "qr" || step === "otp"
+      busy: !!u.busy, busyAria: u.busy || null, blocked: u.busy || u.locked || null, blockedBy: u.locked && u.note === "locked" ? "login-locked" : null, submit: u.busy ? "확인하는 중" : step === "otp" ? "확인" : "로그인",
+      restart: ctx.link(null, { s: "login" }), qrBusy: u.qr === "busy" || null, qrText: u.qr === "new" ? "새 등록 QR 자리" : "등록 QR 자리", qrLabel: u.qr === "busy" ? "QR 다시 받는 중" : "QR 다시 받기", help: step === "password", otpHelp: step === "qr" || step === "otp"
     } } };
   },
   inputs: { id: (ctx, v) => { ctx.ui.id = v; } },
@@ -145,7 +145,7 @@ Proto.start({
       ctx.set({ busy: true, otpError: null });
       ctx.later(900, () => ctx.leave(ctx.link(Frame.FILE.centers, { s: "", role: "app" })));
     },
-    "qr-again": ctx => ctx.set({}),
+    "qr-again": ctx => { ctx.set({ qr: "busy" }); ctx.later(700, () => ctx.set({ qr: "new" })); },
     "qr-next": ctx => ctx.go("otp"),
     recheck: ctx => ctx.leave(ctx.link(ctx.role === "app" ? Frame.FILE.centers : Frame.FILE.classes, { s: "" }))
   }

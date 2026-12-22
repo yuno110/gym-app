@@ -129,9 +129,9 @@ const Frame = (() => {
 <div class="blank" data-if="block.kind=empty"><svg class="icon" aria-hidden="true"><use data-attr="href: block.iconRef"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.actLabel"></a><button type="button" class="btn" data-if="block.act" data-attr="data-act: block.act" data-text="block.actLabel"></button></div>
 <div class="blank" data-if="block.kind=error" role="alert"><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><button type="button" class="btn" data-attr="data-act: block.act" data-text="block.actLabel"></button></div>`);
 
-  /* 안내 상자: note = {tone, title, text, act, actLabel} */
+  /* 안내 상자: note = {tone, title, text, act, actLabel, id}. id는 막힌 버튼이 이유로 가리킬 때만 준다 */
   Template.define("notice", `
-<div class="notice" data-class="note.tone" data-attr="role: note.role"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="note.title" data-temp></p><p data-if="note.text" data-text="note.text" data-temp></p></div><button type="button" class="btn" data-if="note.act" data-attr="data-act: note.act; data-key: note.act" data-text="note.actLabel"></button></div>`);
+<div class="notice" data-class="note.tone" data-attr="role: note.role; id: note.id"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="note.title" data-temp></p><p data-if="note.text" data-text="note.text" data-temp></p></div><button type="button" class="btn" data-if="note.act" data-attr="data-act: note.act; data-key: note.act" data-text="note.actLabel"></button></div>`);
 
   /* 앱 관리자가 중요한 변경에 쓰는 사유 칸 */
   Template.define("reason-field", `
@@ -204,11 +204,17 @@ const Frame = (() => {
     const invalid = !!ctx.ui.reasonError;
     return { need, required, busy, isApp: ctx.role === "app", value: ctx.ui.reason || "", invalid: invalid || null, error: invalid ? "사유를 적어 주세요." : null, described: [invalid && "reason-error", ctx.role === "app" && "reason-help"].filter(Boolean).join(" ") || null };
   }
+  /* 결과를 확인하지 못한 변경을 "동작/대상"으로 기억한다. 그 대상의 같은 동작만 막고 이유를 보인다(CM 4.3절) */
+  const unsure = {
+    has: (ctx, key) => (ctx.ui.unsure || []).includes(key),
+    add: (ctx, key) => [...new Set((ctx.ui.unsure || []).concat(key))],
+    text: name => `${name}됐는지 확인하지 못했어요. 다시 ${name}하지 마세요.`
+  };
   const actions = {
     menu: (ctx, arg) => ctx.set({ menu: ctx.ui.menu === arg ? null : arg }),
     drawer: ctx => ctx.set({ menu: "drawer" }),
     "menu-close": ctx => ctx.set({ menu: null })
   };
   const inputs = { reason: (ctx, value) => { ctx.ui.reason = value; } };
-  return { FILE, ALL, COACH, model, permsOf, COMMON, block, reason, actions, inputs };
+  return { FILE, ALL, COACH, model, permsOf, COMMON, block, reason, unsure, actions, inputs };
 })();

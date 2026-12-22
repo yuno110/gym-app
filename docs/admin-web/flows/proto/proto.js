@@ -25,6 +25,8 @@ const Proto = (() => {
     const root = document.getElementById("app");
     let timers = [];
     let opener = null;
+    let toastTimer = 0;
+    const TOAST_MS = 4000;
     const find = id => flow.states.find(s => s.id === id);
     const ctx = {
       ui: {}, args: {}, s: "", role: "head",
@@ -41,11 +43,18 @@ const Proto = (() => {
         try { history.pushState(null, "", ctx.link(null, { ...args, s: ctx.s })); } catch (e) { /* 파일로 열어 주소를 바꿀 수 없으면 화면만 바꾼다 */ }
         if (!ui || !ui.keepScroll) window.scrollTo(0, 0);
       },
-      set(patch, focus) { Object.assign(ctx.ui, patch); render(focus); },
+      set(patch, focus) { Object.assign(ctx.ui, patch); if ("toast" in patch) armToast(); render(focus); },
       later(ms, fn) { timers.push(setTimeout(fn, ms)); },
       layout: () => getComputedStyle(document.documentElement).getPropertyValue("--layout").trim(),
       leave(href) { if (inFrame) window.parent.postMessage({ proto: "leave", href }, "*"); else location.href = href; }
     };
+    /* 결과 알림은 잠시 뒤 저절로 사라진다. 입력 중일 수 있어 화면을 다시 그리지 않고 알림만 뺀다 */
+    function armToast() {
+      clearTimeout(toastTimer);
+      if (ctx.ui.toast) toastTimer = setTimeout(() => { ctx.ui.toast = null; const el = root.querySelector(".toast"); if (el) el.remove(); }, TOAST_MS);
+    }
+    /* 결과를 모르는 변경은 같은 화면 안에서 다른 대상을 보고 와도 기억한다 */
+    const carried = () => (ctx.ui.unsure ? { unsure: ctx.ui.unsure } : {});
     function enter(args, ui) {
       timers.forEach(clearTimeout); timers = [];
       const state = find(args.s) || find(flow.first);
@@ -53,6 +62,7 @@ const Proto = (() => {
       ctx.role = ROLES.some(r => r[0] === args.role) ? args.role : (state.args || {}).role || flow.role || "head";
       ctx.args = { ...state.args, ...args };
       ctx.ui = { ...structuredClone(state.ui || {}), ...ui };
+      armToast();
       render();
     }
     function part(view) {
@@ -88,6 +98,8 @@ const Proto = (() => {
       root.querySelectorAll("dialog[data-modal]").forEach(d => {
         d.showModal();
         d.addEventListener("cancel", e => { e.preventDefault(); act(d.dataset.close, null, d); });
+        /* 브라우저가 막기를 무시하고 닫았을 때: 처리 중이면 다시 열고, 아니면 닫는 동작을 한다 */
+        d.addEventListener("close", () => { if (!d.isConnected) return; if (d.dataset.close === "none") d.showModal(); else act(d.dataset.close, null, d); });
       });
       scrolls.forEach(([k, top]) => { const el = root.querySelector(`[data-scroll="${k}"]`); if (el) el.scrollTop = top; });
       const back = key && root.querySelector(`[data-key="${CSS.escape(key)}"]`);
@@ -112,15 +124,22 @@ const Proto = (() => {
       if (url.pathname !== location.pathname) return ctx.leave(href);
       const args = Object.fromEntries(url.searchParams);
       delete args.panel;
-      ctx.go(args.s, args);
+      ctx.go(args.s, args, carried());
     });
     root.addEventListener("submit", e => { e.preventDefault(); act(e.target.dataset.submit, null, e.target); });
     root.addEventListener("input", e => { const n = e.target.dataset.input; if (n && inputs[n]) inputs[n](ctx, e.target.value, e.target, e); });
     root.addEventListener("compositionend", e => { const n = e.target.dataset.input; if (n && inputs[n]) inputs[n](ctx, e.target.value, e.target, {}); });
     root.addEventListener("change", e => { const n = e.target.dataset.change; if (n) act(n, e.target.value, e.target); });
     document.addEventListener("click", e => { if (ctx.ui.menu && ctx.ui.menu !== "drawer" && !e.target.closest(".menu")) ctx.set({ menu: null }); });
+    /* Chrome은 Esc를 거듭 누르면 cancel을 막아도 창을 닫는다. 그래서 Esc를 먼저 받아 처리 중에는 닫지 않는다 */
+    document.addEventListener("keydown", e => {
+      const d = e.key === "Escape" && !e.isComposing && [...root.querySelectorAll("dialog[open]")].pop();
+      if (!d) return;
+      e.preventDefault();
+      if (!e.repeat) act(d.dataset.close, null, d);
+    });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && ctx.ui.menu && ctx.ui.menu !== "drawer") ctx.set({ menu: null }); });
-    window.addEventListener("popstate", () => enter(Object.fromEntries(new URLSearchParams(location.search))));
+    window.addEventListener("popstate", () => enter(Object.fromEntries(new URLSearchParams(location.search)), carried()));
     let layout = ctx.layout();
     window.addEventListener("resize", () => { const now = ctx.layout(); if (now !== layout) { layout = now; render(); } });
     window.addEventListener("message", e => {

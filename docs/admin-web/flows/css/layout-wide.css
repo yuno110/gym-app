@@ -18,6 +18,7 @@ body:has(.login) #app { display: grid; align-items: center; min-height: 100dvh; 
 .passes { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .panel--rows { padding-bottom: var(--space-8); }
 .booking { display: flex; align-items: center; min-height: 72px; padding: var(--space-12) 0; border-top: var(--border-hairline) solid var(--line); }
+.booking:has(.attendee-note) { flex-wrap: wrap; }
 .booking-main { flex: 1 1 0; min-width: 0; }
 .booking-state { flex: none; width: 80px; }
 .booking-actions { flex: none; display: flex; align-items: center; justify-content: flex-start; width: 196px; }

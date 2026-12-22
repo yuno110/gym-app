@@ -45,16 +45,17 @@ const Sample = (() => {
   ].map(([id, name, phone, birth, sex, status]) => ({ id, name, phone, birth, sex, status }));
   const statusName = { active: "등록됨", disconnected: "연결 끊김", withdrawn: "탈퇴 회원" };
 
-  const group10 = { id: "p1", name: "그룹 10회권", kind: "횟수제", from: "2027-01-04", to: "2027-04-03", left: 7, total: 10 };
+  /* 예약은 그 수강권의 기간 안에 있고 홀딩 기간에는 없다. 남은 횟수는 전체에서 아래 수업의 예약 수를 뺀 값이다 */
+  const group10 = { id: "p1", name: "그룹 10회권", kind: "횟수제", from: "2027-01-04", to: "2027-04-03", total: 10 };
   const passes = {
     m4: [{ id: "p3", name: "그룹 10회권", kind: "횟수제", from: "2026-09-01", to: "2026-11-30", left: 2, total: 10, mark: "회수됨" }],
-    m5: [{ ...group10, left: 5, mark: "홀딩 중" }],
+    m5: [{ ...group10, mark: "홀딩 중" }],
     m6: [group10, { id: "p2", name: "요가 1개월권", kind: "기간제", from: "2026-12-01", to: "2026-12-31", mark: "만료" }],
     m8: [{ id: "p4", name: "요가 1개월권", kind: "기간제", from: "2026-08-01", to: "2026-08-31", mark: "만료" }],
-    m11: [{ ...group10, from: "2027-01-20", to: "2027-04-19", left: 10, mark: "시작 전" }],
+    m11: [{ id: "p5", name: "그룹 10회권", kind: "횟수제", from: "2026-10-20", to: "2027-01-19", left: 1, total: 10 }, { id: "p6", name: "그룹 10회권", kind: "횟수제", from: "2027-01-20", to: "2027-04-19", left: 10, total: 10, mark: "시작 전" }],
     m12: []
   };
-  const passesOf = id => passes[id] || [group10];
+  const passesOf = id => (passes[id] || [group10]).map(p => p.id === "p1" ? { ...p, left: p.total - bookingsOf(id).filter(b => b.status === "예약").length } : p);
 
   /* 수업: 한 주(월~일). count는 확정 인원, wait는 대기 인원 */
   const classes = [
@@ -66,10 +67,11 @@ const Sample = (() => {
     ["k6", "2027-01-12", "17:00", "강사 연습 수업", "요가", "최보기", 0, 10, 0, 0, "hidden"],
     ["k7", "2027-01-12", "19:00", "저녁 리포머 밸런스", "그룹 필라테스", "이예시", 8, 8, 0, 3],
     ["k8", "2027-01-12", "20:00", "체형 교정을 위한 소도구 필라테스 집중 클래스", "그룹 필라테스", "박샘플", 7, 8, 0, 0],
-    ["k9", "2027-01-12", "21:00", "리커버리 요가", "요가", "최보기", 10, 10, 2, 3],
+    ["k9", "2027-01-12", "21:00", "리커버리 요가", "요가", "최보기", 8, 8, 2, 3],
     ["k10", "2027-01-13", "10:00", "매트 베이직", "그룹 필라테스", "박샘플", 4, 10, 0, 0],
+    ["k13", "2027-01-14", "10:00", "강사 연습 수업", "요가", "최보기", 0, 10, 0, 0, "hidden"],
     ["k11", "2027-01-14", "19:00", "저녁 리포머 밸런스", "그룹 필라테스", "이예시", 6, 8, 0, 3],
-    ["k12", "2027-01-16", "10:00", "주말 매트 베이직", "그룹 필라테스", "박샘플", 8, 8, 1, 3]
+    ["k12", "2027-01-16", "10:00", "주말 매트 베이직", "그룹 필라테스", "박샘플", 6, 6, 1, 3]
   ].map(([id, date, start, title, type, coach, count, cap, wait, waitCap, flag]) => {
     const end = clock(minutes(start) + 50);
     const done = date < TODAY || (date === TODAY && minutes(end) <= NOW);
@@ -88,11 +90,12 @@ const Sample = (() => {
   const classOf = id => classes.find(c => c.id === id);
 
   /* 명단: 서버가 준 순서(예약 순) 그대로. 출석 값은 present·absent·null(확인 전) */
-  const order = ["m7", "m2", "m1", "m9", "m6", "m3", "m10", "m5", "m11", "m12"];
+  const order = ["m7", "m2", "m1", "m9", "m6", "m3", "m10", "m5", "m11"];
+  const HOLD_FROM = TODAY;   /* m5(서보기)의 홀딩 시작일. 이날부터 예약이 없다 */
   const checked = { k7: ["present", "present", "absent", "present"], k3: ["present", "present", "present", "absent", "present", "present", "present", null], k4: ["present", "present", "present", "present", "absent"], k1: ["present", "present", "present", "present", "present", "absent"], k2: ["present", "present", "present", "present", "present", "present", "present", "present", "absent"] };
   function rosterOf(cls) {
     if (!cls || cls.closed) return { confirmed: [], waiting: [] };
-    const seat = cls.id === "k12" ? order.filter(id => id !== "m6") : order;
+    const seat = order.filter(id => !(id === "m5" && cls.date >= HOLD_FROM) && !(id === "m6" && cls.id === "k12"));
     const confirmed = seat.slice(0, cls.count).map((id, i) => ({
       id: cls.id + "-" + id, member: members.find(m => m.id === id), mark: (checked[cls.id] || [])[i] || null, fromWait: cls.id === "k7" && i === 3
     }));

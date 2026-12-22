@@ -163,8 +163,8 @@ button { cursor: pointer; }
 .menu-note { padding: var(--space-8) var(--space-12); }
 .menu-split { margin: var(--space-8) var(--space-12); border-top: var(--border-hairline) solid var(--line); }
 
-/* 결과 알림 */
-.toast { position: fixed; z-index: 50; left: 50%; bottom: 32px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 14px var(--space-20) var(--space-12); border: var(--border-hairline) solid var(--raised-line); border-radius: var(--radius-24); background: var(--raised); box-shadow: var(--shadow-raised); font-weight: 700; }
+/* 결과 알림. 4초 뒤 사라지고, 떠 있는 동안에도 아래 버튼을 누를 수 있다 */
+.toast { pointer-events: none; position: fixed; z-index: 50; left: 50%; bottom: 32px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 14px var(--space-20) var(--space-12); border: var(--border-hairline) solid var(--raised-line); border-radius: var(--radius-24); background: var(--raised); box-shadow: var(--shadow-raised); font-weight: 700; }
 
 /* 버튼이 있는 구역 제목 바로 아래 내용은 버튼과 떨어뜨린다 */
 .panel-head:has(.btn) + * { margin-top: var(--space-8); }

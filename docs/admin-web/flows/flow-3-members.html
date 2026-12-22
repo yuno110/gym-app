@@ -87,6 +87,7 @@
           <a class="btn" data-if="b.classHref" data-attr="href: b.classHref; aria-label: b.classLabel">수업 보기</a>
           <button type="button" class="btn btn--danger btn--row-danger" data-if="b.canCancel" data-act="cancel-open" data-attr="data-arg: b.id; data-key: b.cancelKey; aria-label: b.cancelLabel; aria-disabled: b.cancelBlocked; aria-describedby: b.cancelReason">대리 취소</button>
         </div>
+        <div class="attendee-note" data-if="b.unsure" role="alert"><p data-attr="id: b.noteId" data-text="b.unsure" data-temp></p></div>
       </li>
     </ul>
     <p class="muted none-text" data-if="!member.bookings" data-text="member.noBookings" data-temp></p>
@@ -129,7 +130,8 @@ Proto.start({
     { id: "detail-error", group: "상세", name: "일시 장애", ref: "CM 4.1절", args: { m: "m6" }, ui: { pane: "work", detail: "error" } },
     { id: "suspended", group: "정지 센터", name: "목록", ref: "CM 7절, ST 4절, U51", note: "최고 관리자와 코치는 조회만, 앱 관리자는 평소대로 변경", args: { m: "m6", stop: "1" } },
     { id: "suspended-detail", group: "정지 센터", name: "상세(조회만)", ref: "CM 7절, ST 4절, U51", args: { m: "m6", stop: "1" }, ui: { pane: "work" } },
-    { id: "cancel", group: "대리 취소", name: "확인창", ref: "CL 7절, U42·59·62", args: { m: "m6" }, ui: { pane: "work", cancel: { id: "k11-m6", phase: "form" } } }
+    { id: "cancel", group: "대리 취소", name: "확인창", ref: "CL 7절, U42·59·62", args: { m: "m6" }, ui: { pane: "work", cancel: { id: "k11-m6", phase: "form" } } },
+    { id: "cancel-unknown", group: "대리 취소", name: "결과를 확인하지 못함", ref: "CL 7절 ⑤, CM 4.3절", args: { m: "m6" }, ui: { pane: "work", cancel: { id: "k11-m6", phase: "unknown" } } }
   ],
   view(ctx) {
     const u = ctx.ui;
@@ -175,10 +177,12 @@ Proto.start({
           const canSee = has("schedule");
           const when = `${Sample.dayLabel(b.cls.date)} ${b.cls.start}~${b.cls.end}`;
           const open = u.open === b.id;
+          const unsure = canCancel && Frame.unsure.has(ctx, "cancel/" + b.id);
+          const noteId = "note-" + b.id;
           return { id: b.id, title: b.cls.title, when, pass: has("pass") && passes[0] ? passes[0].name : null, status: done ? "취소됨" : b.status, mark: done || b.status !== "예약" ? null : MARK[b.mark] || "확인 전",
             hasActions: canCancel || canSee, open, expandKey: "x-" + b.id, expandIcon: open ? "#icon-up" : "#icon-down", expandLabel: `${b.cls.title}, 할 일 ${open ? "접기" : "펼치기"}`,
             classHref: canSee ? ctx.link(Frame.FILE.classes, { s: Sample.viewOf(b.cls), k: b.cls.id }) : null, classLabel: `${when} ${b.cls.title} 수업 보기`,
-            canCancel, cancelKey: "c-" + b.id, cancelLabel: `${when} ${b.cls.title} 대리 취소`, cancelBlocked: readOnly || null, cancelReason: readOnly ? "suspend-note" : null };
+            canCancel, cancelKey: "c-" + b.id, cancelLabel: `${when} ${b.cls.title} 대리 취소`, cancelBlocked: readOnly || unsure || null, cancelReason: readOnly ? "suspend-note" : unsure ? noteId : null, unsure: unsure ? Frame.unsure.text("취소") : null, noteId };
         })
       } : null
     };
