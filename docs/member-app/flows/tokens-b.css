@@ -105,6 +105,12 @@ html[data-eff-theme="dark"] {
   --accent: #9ADCCB; --accent-pressed: #7FC9B6; --accent-soft: #354C4E; --on-accent: #12332C; --accent-text: #A9E3D4; --hero: #3A5A58; --hero-pressed: #334F4E; --hero-deco: #446664; --on-hero: #ECF8F5;
 }
 /* 색상 테마(청록 말고). 배치·부품은 그대로이고 아래 아홉 역할만 바뀐다 */
+html[data-color="denim"] { /* 데님 라이트 */
+  --accent: #3F6C8F; --accent-pressed: #335A78; --accent-soft: #E3ECF2; --on-accent: #FFFFFF; --accent-text: #375F7E; --hero: #CEDDE8; --hero-pressed: #C0D2DF; --hero-deco: #BDD0DE; --on-hero: #1D3545;
+}
+html[data-color="denim"][data-eff-theme="dark"] { /* 데님 다크 */
+  --accent: #A5C6DC; --accent-pressed: #8DB2CB; --accent-soft: #3B4858; --on-accent: #142938; --accent-text: #B7D3E5; --hero: #435467; --hero-pressed: #3A4A5B; --hero-deco: #506378; --on-hero: #EFF5F9;
+}
 html[data-color="pink"] { /* 핑크 라이트 */
   --accent: #B54C78; --accent-pressed: #963B62; --accent-soft: #FBE6EE; --on-accent: #FFFFFF; --accent-text: #A33F69; --hero: #F8D3E0; --hero-pressed: #F0BFD0; --hero-deco: #F3C3D4; --on-hero: #5A2239;
 }

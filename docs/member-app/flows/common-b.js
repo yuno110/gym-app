@@ -4,7 +4,7 @@
 "use strict";
 const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"],["flow-13-booking.html","13 수업예약"]];
 /* 색상 테마 [주소 값, 이름]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록에만 있고 색 동그라미도 거기서 읽는다(applyEnv의 --swatch-이름) */
-const COLORS = [["teal", "청록"], ["pink", "핑크"]];
+const COLORS = [["teal", "청록"], ["denim", "데님"], ["pink", "핑크"]];
 /* 글자 크기 [주소 값, 이름]. 앱은 휴대폰 글자 크기 설정을 120%까지만 따른다. 예전 큰 글자(text=large)는 모르는 값이라 무시한다 */
 const TEXTS = [["100", "기본"], ["120", "120%"]];
 /* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
@@ -237,12 +237,13 @@ function daysLeft(period) {
   return Math.round((Date.UTC(2027, m[1] - 1, +m[2]) - Date.UTC(2027, 0, 10)) / 864e5);
 }
 /* 수강권 카드의 틀. p: name, status, left(남은 횟수 "4회" 또는 "무제한"), total(전체 횟수 "10회", 기간제는 없음), period.
-   전체 횟수가 없으면 "남았어요"와 링을 그리지 않는다. 시작 전이면 남은 날수 대신 기간만 보인다. full이면 끝나는 날 대신 기간 전체를 보인다 */
+   전체 횟수가 없으면 링을 그리지 않고 "남았어요" 자리는 빈 줄로 둔다(이름·큰 글자·날짜 줄과 카드 높이가 횟수제와 같다). 시작 전이면 남은 날수 대신 기간만 보인다. full이면 끝나는 날 대신 기간 전체를 보인다.
+   종료일 당일이면 "0일 남음" 대신 "오늘까지"로 잇는다(예: "3월 31일 · 오늘까지") */
 function passFace(p, full) {
-  const days = p.status !== "시작 전";
-  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + (p.total ? ' <span class="hero-unit">' + T("남았어요") + '</span>' : "") + '</span>' +
+  const days = p.status !== "시작 전", left = daysLeft(p.period), end = p.period.split(" ~ ")[1];
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + T("남았어요") : ' aria-hidden="true">&nbsp;') + '</span></span>' +
     (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
-    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : T(p.period.split(" ~ ")[1] + "까지")) + (days ? " · " + T(daysLeft(p.period) + "일 남음") : "") + '</span></span>';
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? T(end + "까지") : end) + (days ? " · " + T(left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
 }
 /* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
 function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
@@ -661,7 +662,8 @@ const App = (function () {
   function onKey(e) {
     if (e.key !== "Escape") return;
     const phone = document.getElementById("phone");
-    const c = phone.querySelector(".dialog [data-esc], .sheet-head [data-go], .scrim[data-go]");
+    /* 확인창이 떠 있으면 돌아가기만 누른다. 처리 중이라 돌아가기가 막혔으면 뒤의 시트도 닫지 않는다. 시트·목록만 있으면 닫기 */
+    const c = phone.querySelector(".dialog, .os-dialog") ? phone.querySelector(".dialog [data-esc]") : phone.querySelector(".sheet-head [data-go], .sheet-head [data-href], .scrim[data-go]");
     if (c) c.click();
   }
 

@@ -115,6 +115,12 @@ html[data-eff-theme="dark"] {
   --accent: #9ADCCB; --accent-pressed: #7FC9B6; --accent-soft: #354C4E; --on-accent: #12332C; --accent-text: #A9E3D4; --hero: #3A5A58; --hero-pressed: #334F4E; --hero-deco: #446664; --on-hero: #ECF8F5;
 }
 /* 색상 테마(청록 말고). 배치·부품은 그대로이고 아래 아홉 역할만 바뀐다 */
+html[data-color="denim"] { /* 데님 라이트 */
+  --accent: #3F6C8F; --accent-pressed: #335A78; --accent-soft: #E3ECF2; --on-accent: #FFFFFF; --accent-text: #375F7E; --hero: #CEDDE8; --hero-pressed: #C0D2DF; --hero-deco: #BDD0DE; --on-hero: #1D3545;
+}
+html[data-color="denim"][data-eff-theme="dark"] { /* 데님 다크 */
+  --accent: #A5C6DC; --accent-pressed: #8DB2CB; --accent-soft: #3B4858; --on-accent: #142938; --accent-text: #B7D3E5; --hero: #435467; --hero-pressed: #3A4A5B; --hero-deco: #506378; --on-hero: #EFF5F9;
+}
 html[data-color="pink"] { /* 핑크 라이트 */
   --accent: #B54C78; --accent-pressed: #963B62; --accent-soft: #FBE6EE; --on-accent: #FFFFFF; --accent-text: #A33F69; --hero: #F8D3E0; --hero-pressed: #F0BFD0; --hero-deco: #F3C3D4; --on-hero: #5A2239;
 }
@@ -699,7 +705,7 @@ span.class-act { pointer-events: none; }
 "use strict";
 const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"],["flow-13-booking.html","13 수업예약"]];
 /* 색상 테마 [주소 값, 이름]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록에만 있고 색 동그라미도 거기서 읽는다(applyEnv의 --swatch-이름) */
-const COLORS = [["teal", "청록"], ["pink", "핑크"]];
+const COLORS = [["teal", "청록"], ["denim", "데님"], ["pink", "핑크"]];
 /* 글자 크기 [주소 값, 이름]. 앱은 휴대폰 글자 크기 설정을 120%까지만 따른다. 예전 큰 글자(text=large)는 모르는 값이라 무시한다 */
 const TEXTS = [["100", "기본"], ["120", "120%"]];
 /* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
@@ -932,12 +938,13 @@ function daysLeft(period) {
   return Math.round((Date.UTC(2027, m[1] - 1, +m[2]) - Date.UTC(2027, 0, 10)) / 864e5);
 }
 /* 수강권 카드의 틀. p: name, status, left(남은 횟수 "4회" 또는 "무제한"), total(전체 횟수 "10회", 기간제는 없음), period.
-   전체 횟수가 없으면 "남았어요"와 링을 그리지 않는다. 시작 전이면 남은 날수 대신 기간만 보인다. full이면 끝나는 날 대신 기간 전체를 보인다 */
+   전체 횟수가 없으면 링을 그리지 않고 "남았어요" 자리는 빈 줄로 둔다(이름·큰 글자·날짜 줄과 카드 높이가 횟수제와 같다). 시작 전이면 남은 날수 대신 기간만 보인다. full이면 끝나는 날 대신 기간 전체를 보인다.
+   종료일 당일이면 "0일 남음" 대신 "오늘까지"로 잇는다(예: "3월 31일 · 오늘까지") */
 function passFace(p, full) {
-  const days = p.status !== "시작 전";
-  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + (p.total ? ' <span class="hero-unit">' + T("남았어요") + '</span>' : "") + '</span>' +
+  const days = p.status !== "시작 전", left = daysLeft(p.period), end = p.period.split(" ~ ")[1];
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + ' <span class="hero-unit"' + (p.total ? '>' + T("남았어요") : ' aria-hidden="true">&nbsp;') + '</span></span>' +
     (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
-    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : T(p.period.split(" ~ ")[1] + "까지")) + (days ? " · " + T(daysLeft(p.period) + "일 남음") : "") + '</span></span>';
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : left ? T(end + "까지") : end) + (days ? " · " + T(left ? left + "일 남음" : "오늘까지") : "") + '</span></span>';
 }
 /* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
 function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
@@ -1356,7 +1363,8 @@ const App = (function () {
   function onKey(e) {
     if (e.key !== "Escape") return;
     const phone = document.getElementById("phone");
-    const c = phone.querySelector(".dialog [data-esc], .sheet-head [data-go], .scrim[data-go]");
+    /* 확인창이 떠 있으면 돌아가기만 누른다. 처리 중이라 돌아가기가 막혔으면 뒤의 시트도 닫지 않는다. 시트·목록만 있으면 닫기 */
+    const c = phone.querySelector(".dialog, .os-dialog") ? phone.querySelector(".dialog [data-esc]") : phone.querySelector(".sheet-head [data-go], .sheet-head [data-href], .scrim[data-go]");
     if (c) c.click();
   }
 
@@ -1451,8 +1459,10 @@ const FLOW = {
       render: function () { return xhome({ title: "수강권", body: passCard({ name: "그룹 10회권", status: "사용 중", left: "4회", total: "10회", period: "1월 1일 ~ 3월 31일" }, {}) + passCard({ name: "1개월 자유권", status: "사용 중", left: "무제한", period: "1월 1일 ~ 1월 31일" }, {}) }, "pass"); } },
     { id: "pass-cards-2", group: "수강권 카드", name: "소진·시작 전", api: "", refs: ["02-requirements.md:318 카드 상태. 지금 흐름에는 이 두 상태의 화면이 없다"],
       render: function () { return xhome({ title: "수강권", body: passCard({ name: "그룹 10회권", status: "소진", left: "0회", total: "10회", period: "1월 1일 ~ 3월 31일" }, {}) + passCard({ name: "그룹 10회권", status: "시작 전", left: "10회", total: "10회", period: "2월 1일 ~ 4월 30일" }, {}) }, "pass"); } },
+    { id: "pass-cards-today", group: "수강권 카드", name: "종료일 당일 · 카드와 상세", api: "", refs: ["design-system.md 7절 강조 카드", "passCard()·passHero(). 종료일이 오늘(1월 10일)이면 남은 날수 자리가 \"오늘까지\"로 바뀐다"], note: "지금 흐름에는 이 상태의 화면이 없다.",
+      render: function () { return xhome({ title: "수강권", body: passCard({ name: "그룹 10회권", status: "사용 중", left: "4회", total: "10회", period: "1월 1일 ~ 1월 10일" }, {}) + passCard({ name: "1개월 자유권", status: "사용 중", left: "무제한", period: "1월 1일 ~ 1월 10일" }, {}) + passHero({ name: "그룹 10회권", status: "사용 중", left: "4회", total: "10회", period: "1월 1일 ~ 1월 10일" }, [["취소 가능 횟수", "2회"]]) }, "pass"); } },
     { id: "toast", group: "결과 알림", name: "하단 탭이 있는 화면", api: "", refs: ["render가 돌려주는 toast: 글. 글 길이만큼만 차지하고 가운데에 뜬다"],
-      render: function () { return xhome({ title: "수업예약", titleSr: true, body: calendar(false) + classes(), toast: "예약됐어요" }, "class"); } },
+      render: function () { return xhome({ title: "수업예약", titleSr: true, body: calendar(false) + classes(), toast: T("예약됐어요") }, "class"); } },
     { id: "toast-plain", group: "결과 알림", name: "하단 탭이 없는 화면", api: "", refs: ["design-system.md 7절 결과 알림"],
       render: function () { return { title: "알림", close: back({ go: "settings" }), body: switches(true) + settingsList(), toast: "알림 설정을 저장했어요" }; } },
     { id: "toast-long", group: "결과 알림", name: "글이 길면 두 줄", api: "", refs: ["design-system.md 7절 결과 알림"],
