@@ -3,6 +3,7 @@ package com.gymapp.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
@@ -115,6 +116,12 @@ class AdminProxyIntegrationTest extends HoldPassSupport {
 	 */
 	@Test
 	void adminBookPastClassUsesPeriodAtThatTime() throws Exception {
+		// 30분 뒤 수업이 오늘 안에 있어야 한다. 늦은 밤이면 다음 날 아침으로만 옮겨 날짜 경계를 피한다.
+		LocalDate day = today();
+		Instant start = this.clock.base();
+		if (start.isAfter(kst(day, 21, 0))) {
+			this.clock.advance(Duration.between(start, kst(day.plusDays(1), 9, 0)));
+		}
 		Gym gym = newGym("prx-c");
 		Member n = registered(gym);
 		LocalDate d = today();

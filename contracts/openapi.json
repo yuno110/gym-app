@@ -1356,6 +1356,149 @@
         ],
         "type": "object"
       },
+      "AdminClassList": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "classes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bookingClosesAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "cancelClosesAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "cancelledAt": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "capacity": {
+                  "format": "int32",
+                  "type": "integer"
+                },
+                "classId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "classTypeId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "classTypeName": {
+                  "type": "string"
+                },
+                "confirmedCount": {
+                  "format": "int32",
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "instructorName": {
+                  "type": "string"
+                },
+                "isVisible": {
+                  "type": "boolean"
+                },
+                "opensAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "remindAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "startsAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "waitCapacity": {
+                  "format": "int32",
+                  "type": "integer"
+                },
+                "waitingCount": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "bookingClosesAt",
+                "cancelClosesAt",
+                "cancelledAt",
+                "capacity",
+                "classId",
+                "classTypeId",
+                "classTypeName",
+                "confirmedCount",
+                "description",
+                "endsAt",
+                "instructorName",
+                "isVisible",
+                "opensAt",
+                "remindAt",
+                "startsAt",
+                "title",
+                "waitCapacity",
+                "waitingCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asOf",
+          "classes",
+          "today"
+        ],
+        "type": "object"
+      },
+      "AdminClassListSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminClassList"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "AdminLoginRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2935,6 +3078,52 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ClassTypeResult"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "ClassTypes": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "classTypeId": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "createdAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "classTypeId",
+            "createdAt",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "ClassTypesSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ClassTypes"
           },
           "error": {
             "type": "null"
@@ -5189,6 +5378,116 @@
         "required": [
           "requestId"
         ],
+        "type": "object"
+      },
+      "MemberList": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "birthDate": {
+              "format": "date",
+              "type": "string"
+            },
+            "centerMemberId": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "phone": {
+              "pattern": "^8210[0-9]{8}$",
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "active",
+                "disconnected",
+                "withdrawn"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "birthDate",
+            "centerMemberId",
+            "name",
+            "phone",
+            "status"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "MemberListSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MemberList"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "MemberQueryBody": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "description": "이름의 일부. 앞뒤 공백은 빼고 찾으며 특수 문자도 글자 그대로 본다.",
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phoneDigits": {
+            "anyOf": [
+              {
+                "description": "번호에 이어져 있는 숫자. 010과 8210 어느 표기로도 찾는다.",
+                "pattern": "^[0-9]{1,12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statuses": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "active",
+                    "disconnected",
+                    "withdrawn"
+                  ],
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "type": "object"
       },
       "MemberResult": {
@@ -10716,6 +11015,92 @@
       }
     },
     "/api/v1/admin/centers/{centerId}/class-types": {
+      "get": {
+        "description": "최고 관리자와 pass_read·pass_manage·class_manage 중 하나가 있는 코치, 센터를 고른 앱 관리자가 그 센터의 모든 수업 종류를 이름·ID순으로 조회한다. 이름은 겹칠 수 있다. 정지한 센터에서도 된다.",
+        "operationId": "listClassTypes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassTypesSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y6"
+      },
       "post": {
         "operationId": "createClassType",
         "parameters": [
@@ -10830,6 +11215,127 @@
       }
     },
     "/api/v1/admin/centers/{centerId}/classes": {
+      "get": {
+        "description": "최고 관리자와 schedule_read 코치, 센터를 고른 앱 관리자가 미노출·폐강을 포함한 수업을 시작 시각·ID순으로 조회한다. fromDate와 untilDate 한 쌍(한국 날짜, 시작 포함·끝 제외, 최대 93일) 또는 반복한 classIds(1~100개) 중 하나만 보낸다. 섞거나 모두 생략하면 INVALID_INPUT이다. 볼 수 없는 수업 ID가 하나라도 있으면 전체가 ACCESS_DENIED다. waitingCount는 취소 마감부터 0이다. 정지한 센터에서도 된다.",
+        "operationId": "listAdminClasses",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromDate",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "untilDate",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": true,
+            "in": "query",
+            "name": "classIds",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClassListSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y2"
+      },
       "post": {
         "operationId": "createClass",
         "parameters": [
@@ -12483,6 +12989,104 @@
           "admin"
         ],
         "x-call-id": "37"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/members/query": {
+      "post": {
+        "description": "최고 관리자와 member_read 코치, 센터를 고른 앱 관리자가 회원을 이름·ID순으로 조회한다. 읽기 전용이며 검색 값은 본문으로만 받고 질의 문자열이 붙으면 거절한다. 세 조건은 모두 선택이고 함께 보내면 모두 맞아야 한다. 연결이 끝난 회원은 당시 이름과 번호로 찾고 보여 준다. 정지한 센터에서도 된다.",
+        "operationId": "queryMembers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberQueryBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberListSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Y1"
       }
     },
     "/api/v1/admin/centers/{centerId}/members/{centerMemberId}": {

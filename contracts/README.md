@@ -1,11 +1,11 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V27까지 구현한 **85개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V28까지 구현한 **88개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
 | [회원 앱](generated/member/) | X1, X2, 01~25, 28, 32, 34, A1~6, password-check, E1, X8 | 39 |
-| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), X3~6, 35~38, 40·41, 45~52, X8 | 47 |
+| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), X3~6, 35~38, 40·41, 45~52, X8 | 50 |
 
 ## 재현
 
@@ -199,9 +199,19 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 - `reason`·`before`·`after`는 한 건 조회에만 있고 셋이 함께 있거나 함께 없다. `'reason' in detail` 뒤 `operation`으로 좁히면 전후 값의 타입이 정해진다. 코치 응답에는 세 키가 없다.
 - 없는 사건과 다른 센터의 사건은 똑같이 403 `ACCESS_DENIED`다. 기존 `listStaffHistory`의 입력과 응답은 그대로다.
 
+<a id="v28-app"></a>
+
+**관리자 웹 기본 조회(V28)** · 관리자 `listClassTypes`(Y6), `queryMembers`(Y1), `listAdminClasses`(Y2)가 더해졌다. 최고 관리자와 센터를 고른 앱 관리자는 모두 부르고, 코치는 차례로 `pass_read`·`pass_manage`·`class_manage` 중 하나, `member_read`, `schedule_read`가 필요하다. 정지한 센터에서도 된다. 페이지 나누기는 없고 결과가 없으면 빈 배열이다.
+
+- `listClassTypes`는 이름이 같은 종류도 모두 준다. `createdAt`으로 구별한다.
+- `queryMembers`는 변경이 아니라 조회이며 `requestId`가 없다. 조건은 본문으로만 보낸다. 전부 생략한 `{}`가 전체 목록이고, 함께 보낸 조건은 모두 맞아야 한다. 빈 문자열이나 빈 배열은 400이므로 입력이 비면 키를 뺀다.
+- `phoneDigits`는 하이픈 없는 숫자 1~12자리 **문자열**이다. `010…`과 `8210…` 어느 표기로도 찾고 응답 `phone`은 항상 `8210` 뒤 8자리다. 연결이 끝난 회원은 당시 이름과 번호로 찾고 보여 준다.
+- `listAdminClasses`는 `fromDate`·`untilDate` 한 쌍(최대 93일) 또는 `classIds`(1~100개) 중 하나만 보낸다. 타입은 셋 다 선택이지만 섞거나 모두 빼면 400이다. 볼 수 없는 수업 ID가 하나라도 있으면 전체가 403이고 어느 ID인지 알리지 않는다.
+- `today`와 `asOf`는 수업이 없어도 항상 있다. `waitingCount`는 취소 마감부터 0이고 `confirmedCount`는 대리 예약으로 정원을 넘을 수 있다.
+
 U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연결·해제 전용 X8은 구현 전에 폐기했다. 일반 변경의 R과 단건 X8은 유지한다. [V20 이후 목표](../docs/backend/07-api-specification.md#app-admin)는 위 18개와 직원 관리를 포함해 앱 관리자가 전체 센터 목록에서 센터를 직접 선택해 최고 관리자와 같은 업무를 조회·변경하는 것이다. 센터 소속이나 A를 만들지 않고 실제 앱 관리자 계정과 당시 자격, 대상 센터를 기록한다. [정지한 센터에서의 접근 제한과 대기 처리](../docs/backend/07-api-specification.md#center-status)는 V25에서 구현했다. 사유와 전후 값을 보여 주는 이력 상세는 [V27](#v27-app)에서 구현했다. 로그인 시 인증 앱 OTP와 기록 조회는 후속이다.
 
-다른 앱 관리자 초기화, Y3·Y9 외의 Y 요청은 후속이다. 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
+다른 앱 관리자 초기화, Y1~3·Y6·Y9 외의 Y 요청은 후속이다. 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
 
 ## 2026-12-22 작성 단계 시험
 
@@ -252,3 +262,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V27 센터 활동 이력 시험 (2026-12-22)
 
 `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 409회로 전체 85개 호출의 성공과 400·401·403·409·429·503을 확인했다. 두 센터의 모든 이력 행을 목록과 한 건으로 읽어 대조했다. 회원 생성 파일은 바뀌지 않았다.
+
+### V28 관리자 웹 기본 조회 시험 (2026-12-22)
+
+`npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 430회로 전체 88개 호출의 성공과 400·401·403·409·429·503을 확인했다. 회원 목록은 X5, 수업 인원은 X6과 대조했다. 회원 생성 파일은 바뀌지 않았다.

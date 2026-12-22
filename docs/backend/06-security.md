@@ -665,3 +665,20 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 - **앱 관리자의 아이디** · 계정 표 정책이 그 센터에 소속이 있는 계정만 열어, 목록 역할은 앱 관리자의 아이디를 읽을 수 없다. 응답에는 역할만 있다.
 - **정하지 않은 값** · 동작 목록이나 전후 값 키 표에 없는 값이 나오면 일부만 내보내지 않고 서버 오류로 끝낸다.
 - **보관** · 센터 이력을 지우는 작업과 DELETE 권한은 없다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+
+<a id="v28-app"></a>
+
+### V28 관리자 웹 기본 조회
+
+[V28](../../backend/src/main/resources/db/migration/V28__center_basic_reads.sql)은 Y6·Y1·Y2를 연다. HTTP 호출은 85개에서 88개가 된다. 새 NOLOGIN·NOINHERIT·NOBYPASSRLS 역할이 둘이다.
+
+| 역할 | V28 권한·함수 |
+|---|---|
+| `gym_app` | `private.list_class_types`·`private.query_center_members`·`private.list_center_classes` EXECUTE만 더한다. 표는 여전히 직접 읽지 못한다 |
+| `gym_member_list` | 08의 C·M·N·상태, 01과 09의 이름·번호·생년월일 SELECT. 성별과 로그인 계정 열은 읽지 못한다. DEFINER `query_center_members`를 갖는다 |
+| `gym_class_list` | 12와 13의 표시 열, 17의 C·L·상태 SELECT. 예약자와 수강권 열은 읽지 못한다. DEFINER `list_class_types`·`list_center_classes`를 갖는다 |
+| `gym_auth` | `business_access`·`app_business_actor`의 허용 업무에 세 조회를 더했다. 공통 입구 `center_reader`와 RLS용 `reading_center`를 갖고 실행권은 위 두 역할에만 준다 |
+
+- **행** · 모든 정책이 `reading_center(업무)`가 현재 세션에서 확인한 센터 하나만 연다. 직원은 활성 소속과 그 업무 권한, 앱 관리자는 같은 거래에서 고른 센터와 현재 자격이 필요하다. 01은 그 센터에 등록 중인 회원의 행만 열어, 연결이 끝난 회원의 현재 이름과 번호는 읽을 수도 검색할 수도 없다.
+- **검색 값** · 이름과 번호는 본문으로만 받는다. 앱 로그와 오류 응답에 넣지 않는다.
+- **변경 없음** · 표·인덱스·자료는 그대로다. 새 PUBLIC EXECUTE와 쓰기 권한은 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.

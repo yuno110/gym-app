@@ -23,6 +23,7 @@ const center = { centerId: uuid, name: text, address: text, phone: text, opening
 export const centerState = { centerStatus: strings('active', 'suspended'), statusVersion: { type: 'integer', format: 'int32', minimum: 1 } };
 const profile = { name: text, birthDate: date, gender, phone: { type: 'string', pattern: '^8210[0-9]{8}$' } };
 const status = strings('confirmed', 'waiting');
+export const memberStatus = strings('active', 'disconnected', 'withdrawn');
 export const reason = { type: 'string', pattern: '\\S', description: '앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.' };
 export const cancelReview = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 const attendance = nullable(strings('present', 'absent'));
@@ -37,11 +38,14 @@ const pass = {
   holdDaysLimit: integer, holdDaysLeft: integer, holdCountLimit: integer, holdsLeft: integer,
   classTypeIds: array(uuid), holds: array(ref('Hold')), history: array(ref('PassEntry')),
 };
-const card = {
+const lesson = {
   classId: uuid, classTypeId: uuid, classTypeName: text, title: text, description: text, instructorName: text,
   ...times, capacity: integer, waitCapacity: integer, opensAt: instant, bookingClosesAt: instant,
   cancelClosesAt: instant, remindAt: instant, cancelledAt: nullable(instant),
-  confirmedCount: integer, waitingCount: integer, conflictTitles: array(text),
+  confirmedCount: integer, waitingCount: integer,
+};
+const card = {
+  ...lesson, conflictTitles: array(text),
   mine: nullable(object({ bookingId: uuid, status, rank: nullable(integer), attendance })),
   action: strings('cancelled', 'present', 'absent', 'unchecked', 'finished', 'confirmed', 'waiting',
     'not_open', 'booking_closed', 'conflict', 'waitlist_closed', 'need_pass', 'join_waitlist', 'book'),
@@ -183,7 +187,7 @@ export const models = {
     })),
   }),
   CenterMember: object({
-    centerMemberId: uuid, today: date, status: strings('active', 'disconnected', 'withdrawn'), ...profile,
+    centerMemberId: uuid, today: date, status: memberStatus, ...profile,
     passes: array(object({ ...pass, revokedAt: nullable(instant) })),
     bookings: array(object({
       title: text, ...times, status: strings('confirmed', 'waiting', 'cancelled', 'expired'), attendance,
@@ -194,6 +198,10 @@ export const models = {
     bookingId: uuid, centerMemberId: uuid, name: text, status, attendance, cancelReview,
     waitNo: nullable({ type: 'string', pattern: '^[0-9]+$' }),
   }, ['bookingId', 'centerMemberId', 'name', 'status', 'attendance', 'waitNo']),
+  ClassTypes: array(object({ classTypeId: uuid, name: text, createdAt: instant })),
+  // Y1에는 성별을 주지 않는다. Y2는 X6과 같은 기준으로 센 인원만 주고 참석자는 X6으로 본다.
+  MemberList: array(object({ centerMemberId: uuid, status: memberStatus, name: text, phone: profile.phone, birthDate: date })),
+  AdminClassList: object({ today: date, asOf: instant, classes: array(object({ ...lesson, isVisible: bool })) }),
   Roster: object({
     classId: uuid, classTypeId: uuid, ...times,
     confirmed: array(ref('RosterEntry')), waiting: array(ref('RosterEntry')),

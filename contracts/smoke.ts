@@ -716,6 +716,44 @@ async function activities(auth: string) {
   }
 }
 
+// Y6·Y1·Y2. 앞의 시험들이 만든 종류·회원·수업을 최고 관리자와 앱 관리자로 읽고 X5·X6과 대조한다.
+async function basicReads(auth: string) {
+  const foreign = { auth: f.admin, path: { centerId: f.otherCenter } };
+  const kinds = await success(admin.listClassTypes(center));
+  assert.ok(kinds.length);
+  assert.deepEqual(await success(admin.listClassTypes({ auth, path })), kinds);
+  await failure(admin.listClassTypes(foreign), 403, 'ACCESS_DENIED');
+
+  const members = await success(admin.queryMembers({ ...center, body: {} }));
+  assert.ok(members.length);
+  assert.deepEqual(await success(admin.queryMembers({ auth, path, body: {} })), members);
+  for (const row of members) {
+    const one = await success(admin.getCenterMember({ ...center, path: { ...path, centerMemberId: row.centerMemberId } }));
+    assert.deepEqual({ ...row }, { centerMemberId: one.centerMemberId, status: one.status, name: one.name, phone: one.phone, birthDate: one.birthDate });
+    for (const phoneDigits of [row.phone, '0' + row.phone.slice(2)]) {
+      const found = await success(admin.queryMembers({ ...center, body: { phoneDigits, name: row.name, statuses: [row.status] } }));
+      assert.ok(found.some(m => m.centerMemberId === row.centerMemberId) && found.every(m => m.phone === row.phone));
+    }
+  }
+  await failure(admin.queryMembers({ ...center, body: { name: '계약\u0000' } }), 400, 'INVALID_INPUT');
+  await failure(admin.queryMembers({ ...foreign, body: {} }), 403, 'ACCESS_DENIED');
+
+  const query = { fromDate: day(0), untilDate: day(30) };
+  const { classes, today } = await success(admin.listAdminClasses({ ...center, query }));
+  assert.ok(classes.length > 1 && today === f.today);
+  assert.deepEqual((await success(admin.listAdminClasses({ auth, path, query }))).classes, classes);
+  const classIds = classes.map(row => row.classId);
+  assert.deepEqual((await success(admin.listAdminClasses({ ...center, query: { classIds: classIds.toReversed() } }))).classes, classes);
+  for (const row of classes) {
+    assert.ok(kinds.some(kind => kind.classTypeId === row.classTypeId && kind.name === row.classTypeName));
+    const roster = await success(admin.getClassRoster({ ...center, path: { ...path, classId: row.classId } }));
+    assert.deepEqual([row.confirmedCount, row.waitingCount], [roster.confirmed.length, roster.waiting.length]);
+  }
+  await failure(admin.listAdminClasses(center), 400, 'INVALID_INPUT');
+  await failure(admin.listAdminClasses({ ...center, query: { ...query, classIds } }), 400, 'INVALID_INPUT');
+  await failure(admin.listAdminClasses({ ...center, query: { classIds: [classIds[0], randomUUID()] } }), 403, 'ACCESS_DENIED');
+}
+
 async function main() {
   const { operator, resetHead } = await staffAccounts();
   const a = await startup();
@@ -726,6 +764,7 @@ async function main() {
   await appBusiness(operator, a, f.member);
   await platformCenters(operator, a);
   await activities(operator);
+  await basicReads(operator);
   await success(member.passwordCheck({ auth: a, body: { password } }));
   await success(member.requestWithdrawal({ auth: a, body: key() }));
   await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');

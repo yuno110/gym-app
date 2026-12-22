@@ -96,9 +96,15 @@ class FirstFlowUpgradeTest {
 					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkProfile(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("27")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkActivities(s);
+			String events = one(s, "select string_agg(event_id::text,',' order by id) from private.staff_events");
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(one(s, "select string_agg(event_id::text,',' order by id) from private.staff_events")).isEqualTo(events);
+			checkBasicReads(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -349,6 +355,25 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, "select string_agg(k,',' order by k) from jsonb_object_keys(private.get_activity(now(),'" + center + "','"
 				+ old + "')) k")).isEqualTo("actorRole,eventId,occurredAt,operation,targetId,targetLabel,targetType");
 		assertThat(one(s, "select private.get_activity(now(),'" + center + "','" + reasoned + "')->>'reason'")).isEqualTo("이전 사유");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** V28 전부터 있던 종류·회원·수업을 세 조회가 모두 읽는다. */
+	private static void checkBasicReads(Statement s) throws Exception {
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('"
+				+ appAdmin(s) + "','admin_web',now(),now()+interval '1 day') returning id");
+		String center = one(s, "select id from app.centers where name='기존 센터'");
+		String kinds = one(s, "select count(*) from app.class_types where center_id='" + center + "'");
+		s.execute(AS_APP_ADMIN.formatted(appAdmin(s), session));
+		assertThat(one(s, "select jsonb_array_length(private.list_class_types(now(),'" + center + "'))")).isEqualTo(kinds);
+		assertThat(one(s, "select concat_ws(',',e->>'name',e->>'phone',e->>'birthDate',e->>'status') from "
+				+ "jsonb_array_elements(private.query_center_members(now(),'" + center + "',null,'0100000',null)) e"))
+			.isEqualTo("기존 회원,821000000001,2000-01-01,active");
+		assertThat(one(s, "select string_agg(concat_ws(',',e->>'title',e->>'confirmedCount',e->>'waitingCount'),' ' order by e->>'title') "
+				+ "from jsonb_array_elements(private.list_center_classes(now(),'" + center + "',(now() at time zone 'Asia/Seoul')::date,"
+				+ "(now() at time zone 'Asia/Seoul')::date+3,null)->'classes') e where e->>'confirmedCount'<>'0' or e->>'waitingCount'<>'0'"))
+			.isEqualTo("1,1,0 2,0,1");
 		s.execute("rollback");
 		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}

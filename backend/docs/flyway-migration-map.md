@@ -583,6 +583,16 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V25 `private.staff_read`의 `history` 분기 | 열람자 판정을 `private.history_viewer`로 옮겼다. 입력과 응답은 같다 |
 | 없음 | 역할 `gym_activity_read`·`gym_activity_detail`, `list_activities`·`get_activity`와 내부 함수 `activity_rows`·`activity_center`·`activity_operations`·`activity_change` |
 
+## V28 관리자 웹 기본 조회 (2026-12-22)
+
+[V28](../src/main/resources/db/migration/V28__center_basic_reads.sql)은 Y6 수업 종류, Y1 회원 목록·검색, Y2 수업 일정을 새로 만든다. V1~27의 파일과 표·자료는 그대로다. 권한은 [06 V28](../../docs/backend/06-security.md#v28-app)에 있다.
+
+| 기존 구현 | V28 변경 |
+|---|---|
+| V20 `private.business_access` | 허용 업무에 `list_class_types`·`query_center_members`·`list_center_classes`를 더했다. 나머지 조건은 같다 |
+| V23 `private.app_business_actor` | 같은 세 업무를 허용 목록에 더했다 |
+| 없음 | 역할 `gym_member_list`·`gym_class_list`, 위 세 이름의 조회 함수와 내부 함수 `center_reader`·`reading_center` |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
