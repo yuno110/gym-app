@@ -8,7 +8,7 @@ const Confirm = (() => {
   <div class="dialog-head"><h2 class="dialog-title" id="ask-title" data-text="ask.title" data-temp></h2><button type="button" class="btn btn--icon phone-only" data-act="ask-close" aria-label="닫기" data-attr="aria-disabled: ask.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
   <div class="dialog-body" data-scroll="ask">
     <div data-each="note : ask.notes" data-use="notice"></div>
-    <dl class="facts" data-if="ask.facts"><div class="fact" data-each="x : ask.facts"><dt data-text="x.name"></dt><dd><span class="fact-line" data-each="l : x.lines" data-text="l"></span></dd></div></dl>
+    <dl class="facts" data-if="ask.facts"><div class="fact" data-each="x : ask.facts"><dt data-text="x.name" data-attr="data-temp: x.temp"></dt><dd><span class="fact-line" data-each="l : x.lines" data-text="l.text" data-attr="data-temp: l.temp"></span></dd></div></dl>
     <section class="dialog-section" data-if="ask.effects"><h3 class="field-label" data-text="ask.effectsTitle" data-temp></h3><ul class="effects"><li data-each="e : ask.effects" data-text="e" data-temp></li></ul></section>
     <div data-use="reason-field" data-if="ask.needReason"></div>
   </div>
@@ -38,15 +38,17 @@ const Confirm = (() => {
     const busy = phase === "busy";
     return { busy, lost, label: busy ? `${spec.verb}하는 중` : spec.run || spec.verb, notes: notesOf(lost ? "unknown" : phase, spec).map(n => ({ ...n, id: "save-note" })) };
   }
-  /* spec = {title, verb: "승인", run: 실행 버튼 이름, danger, facts: [{name, lines}], effectsTitle, effects, needReason,
+  /* spec = {title, verb: "승인", run: 실행 버튼 이름, danger, facts: [{name, lines, temp}], effectsTitle, effects, needReason,
              changed: {title, text}, unknown: 다시 하지 말라는 말 뒤에 붙일 확인 방법, rejects: {단계 이름: {title, text}}} */
+  /* 줄은 글 또는 {text, temp}. temp는 새로 지은 임시 문구라는 표시다 */
+  const linesOf = list => (list || []).map(x => ({ ...x, lines: x.lines.map(l => (typeof l === "string" ? { text: l } : l)) }));
   function model(ctx, spec) {
     const { phase } = ctx.ui.ask;
     const busy = phase === "busy";
     const form = ["form", "busy", "error"].includes(phase);
     const notes = notesOf(phase, spec);
     return {
-      ask: { title: spec.title, notes, facts: spec.facts, form, busy, busyAria: busy || null, closeAct: busy ? "none" : "ask-close", effectsTitle: spec.effectsTitle || `${spec.verb}하면`, effects: form ? spec.effects : null, needReason: form && spec.needReason,
+      ask: { title: spec.title, notes, facts: linesOf(spec.facts), form, busy, busyAria: busy || null, closeAct: busy ? "none" : "ask-close", effectsTitle: spec.effectsTitle || `${spec.verb}하면`, effects: form ? spec.effects : null, needReason: form && spec.needReason,
         runLabel: busy ? `${spec.verb}하는 중` : spec.run || spec.verb, runClass: spec.danger ? "btn--danger-fill" : "btn--primary" },
       reason: Frame.reason(ctx, { need: "(필수)", busy })
     };
@@ -62,5 +64,5 @@ const Confirm = (() => {
     /* 결과를 모르는 채 닫으면 그 대상의 같은 동작만 막아 둔다 */
     "ask-close": ctx => { const { id, phase } = ctx.ui.ask; ctx.set({ ask: null, reasonError: false, ...(phase === "unknown" ? { unsure: Frame.unsure.add(ctx, id) } : {}) }, "ask-" + id); }
   });
-  return { model, run, save, saving, warn };
+  return { model, linesOf, run, save, saving, warn };
 })();

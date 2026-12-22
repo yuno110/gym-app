@@ -23,7 +23,8 @@ const Proto = (() => {
   /* ---------- 제품 화면 ---------- */
   function app(flow) {
     const root = document.getElementById("app");
-    let timers = [];
+    const jobs = new Set();   /* 끝나기를 기다리는 읽기와 처리 */
+    let quiet = false;        /* 떠난 화면의 처리를 마저 끝내는 동안에는 그리거나 옮기지 않는다 */
     let opener = null;
     let toastTimer = 0;
     const TOAST_MS = 4000;
@@ -38,12 +39,24 @@ const Proto = (() => {
         return (target || file) + "?" + p;
       },
       go(s, args = {}, ui) {
+        if (quiet) return;
         const role = args.role || ctx.role;
         enter({ ...args, s, role }, ui);
-        try { history.pushState(null, "", ctx.link(null, { ...args, s: ctx.s, say: "" })); } catch (e) { /* 파일로 열어 주소를 바꿀 수 없으면 화면만 바꾼다 */ }
+        push(ctx.link(null, { ...args, s: ctx.s, say: "" }));
         if (!ui || !ui.keepScroll) window.scrollTo(0, 0);
       },
-      set(patch, focus) { Object.assign(ctx.ui, patch); if ("toast" in patch) armToast(); render(focus); },
+      set(patch, focus) {
+        Object.assign(ctx.ui, patch);
+        if (quiet) return;
+        const { leaving, account } = ctx.ui;
+        const busy = Frame.working(ctx);
+        if (patch.leaving) ctx.ui.leaving = { ...leaving, busy };
+        /* 묻는 사이에 처리가 끝났으면 물음을 거두고 결과를 보인다 */
+        else if (!busy && leaving && leaving.busy) ctx.ui.leaving = null;
+        if (!busy && account && account.waiting) ctx.ui.account = null;
+        if ("toast" in patch) armToast();
+        render(focus);
+      },
       /* 승인·개설·회수처럼 여러 화면에 보일 변화를 주소의 log에 적는다. 예시 자료(Sample)가 이것을 읽어 목록과 횟수를 맞춘다 */
       record(change) {
         const why = ctx.role === "app" && change.t !== "unsure" ? (ctx.ui.reason || "").trim() : "";
@@ -67,11 +80,22 @@ const Proto = (() => {
       },
       /* 저장하지 않은 입력이 있으면 먼저 묻고 옮긴다. ask는 물은 뒤 할 일을 적은 값이다 */
       dirty: () => !!(flow.dirty && flow.dirty(ctx)),
-      follow,
+      /* 처리 중에 보내지 않은 입력이 따로 남아 있는지. flow.apart는 화면의 입력과 상관없는 동작 이름이다 */
+      apart: () => ctx.dirty() && (!ctx.ui.ask || ctx.ui.ask.phase !== "busy" ? !(ctx.ui.save && ctx.ui.save.phase === "busy") : (flow.apart || []).includes(ctx.ui.ask.id.split("/")[0])),
+      /* 화면을 나가도 처리는 계속된다. 남은 처리를 화면 없이 끝내고, 그 결과(log)를 담은 주소를 돌려준다 */
+      finish(href) {
+        quiet = true;
+        try { [...jobs].forEach(job => { clearTimeout(job.id); job.fn(); }); } finally { quiet = false; jobs.clear(); }
+        if (!href || !ctx.args.log) return href;
+        const url = new URL(href, location.href);
+        url.searchParams.set("log", ctx.args.log);
+        return url.pathname.split("/").pop() + url.search;
+      },
+      follow, back,
       act: (name, arg) => act(name, arg),
-      later(ms, fn) { timers.push(setTimeout(fn, ms)); },
+      later(ms, fn) { if (quiet) return; const job = { fn }; job.id = setTimeout(() => { jobs.delete(job); fn(); }, ms); jobs.add(job); },
       layout: () => getComputedStyle(document.documentElement).getPropertyValue("--layout").trim(),
-      leave(href) { if (inFrame) window.parent.postMessage({ proto: "leave", href }, "*"); else location.href = href; }
+      leave(href) { if (quiet) return; if (inFrame) window.parent.postMessage({ proto: "leave", href }, "*"); else location.href = href; }
     };
     /* 결과 알림은 잠시 뒤 저절로 사라진다. 입력 중일 수 있어 화면을 다시 그리지 않고 알림만 뺀다 */
     function armToast() {
@@ -81,7 +105,7 @@ const Proto = (() => {
     /* 결과를 모르는 변경은 같은 화면 안에서 다른 대상을 보고 와도 기억한다 */
     const carried = () => (ctx.ui.unsure ? { unsure: ctx.ui.unsure } : {});
     function enter(args, ui) {
-      timers.forEach(clearTimeout); timers = [];
+      jobs.forEach(job => clearTimeout(job.id)); jobs.clear();
       const state = find(args.s) || find(flow.first);
       ctx.s = state.id;
       ctx.role = ROLES.some(r => r[0] === args.role) ? args.role : (state.args || {}).role || flow.role || "head";
@@ -114,11 +138,27 @@ const Proto = (() => {
     }
     /* 링크를 따라간다. 같은 흐름이면 화면만 바꾸고 다른 흐름이면 그 파일을 연다 */
     function follow(href) {
+      if (quiet) return;
       const url = new URL(href, location.href);
       if (url.pathname !== location.pathname) return ctx.leave(href);
       const args = Object.fromEntries(url.searchParams);
       delete args.panel;
       ctx.go(args.s, args, carried());
+    }
+    /* data-key가 없는 링크와 버튼은 모양과 글로 다시 찾는다. 닫힌 메뉴 안에 있던 것이면 그 메뉴를 연 버튼을 찾는다 */
+    const looks = el => [el.tagName, el.className, el.getAttribute("aria-label") || el.textContent.trim()].join("|");
+    const alike = (box, look) => [...box.querySelectorAll("a, button")].filter(el => looks(el) === look);
+    function spotOf(el) {
+      if (!el || !root.contains(el)) return null;
+      if (el.dataset.key) return { key: el.dataset.key };
+      const menu = el.closest(".menu");
+      const toggle = menu && menu.querySelector("[aria-expanded][data-key]");
+      return { look: looks(el), nth: alike(root, looks(el)).indexOf(el), key: toggle && toggle.dataset.key };
+    }
+    function locate(box, spot) {
+      const seen = el => el && el.getClientRects().length;
+      const same = spot.look && alike(root, spot.look)[spot.nth];
+      return seen(same) && box.contains(same) ? same : spot.key && [...box.querySelectorAll(`[data-key="${CSS.escape(spot.key)}"]`)].find(seen);
     }
     function render(focus) {
       const active = document.activeElement;
@@ -127,9 +167,9 @@ const Proto = (() => {
       const page = part(next);
       const hadDialog = !!root.querySelector("dialog[open]");
       const hasDialog = !!page.querySelector("dialog");
-      const activeKey = active && active.dataset && active.dataset.key;
-      if (!hadDialog && hasDialog) opener = activeKey;
-      const key = focus || (hadDialog && !hasDialog ? opener : activeKey);
+      const here = spotOf(active);
+      if (!hadDialog && hasDialog) opener = here;
+      const spot = focus ? { key: focus } : hadDialog && !hasDialog ? opener : here;
       const caret = active && active.selectionStart;
       const scrolls = [...root.querySelectorAll("[data-scroll]")].map(el => [el.dataset.scroll, el.scrollTop]);
       root.replaceChildren(page);
@@ -142,8 +182,8 @@ const Proto = (() => {
       });
       scrolls.forEach(([k, top]) => { const el = root.querySelector(`[data-scroll="${k}"]`); if (el) el.scrollTop = top; });
       const top = [...root.querySelectorAll("dialog[open]")].pop() || root;
-      const back = key && [...top.querySelectorAll(`[data-key="${CSS.escape(key)}"]`)].find(el => el.getClientRects().length);
-      if (back) { back.focus({ preventScroll: !focus }); if (caret != null && back.setSelectionRange && back.type !== "checkbox") try { back.setSelectionRange(caret, caret); } catch (e) { /* 날짜 칸 */ } }
+      const target = spot && locate(top, spot);
+      if (target) { target.focus({ preventScroll: !focus }); if (caret != null && target.setSelectionRange && target.type !== "checkbox") try { target.setSelectionRange(caret, caret); } catch (e) { /* 날짜 칸 */ } }
       document.title = flow.title + " · 관리자 웹 시안";
       if (inFrame) window.parent.postMessage({ proto: "state", s: ctx.s, role: ctx.role, args: ctx.args, temps: temps() }, "*");
     }
@@ -160,7 +200,7 @@ const Proto = (() => {
       const href = el.getAttribute("href") || "";
       if (!href.includes(".html") || e.ctrlKey || e.metaKey || e.shiftKey || el.target) return;
       e.preventDefault();
-      if (ctx.dirty()) return ctx.set({ leaving: { href }, menu: null });
+      if (Frame.working(ctx) || ctx.dirty()) return ctx.set({ leaving: { href }, menu: null });
       follow(href);
     });
     root.addEventListener("submit", e => { e.preventDefault(); act(e.target.dataset.submit, null, e.target); });
@@ -176,13 +216,26 @@ const Proto = (() => {
       if (!e.repeat) act(d.dataset.close, null, d);
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && ctx.ui.menu && ctx.ui.menu !== "drawer") ctx.set({ menu: null }); });
+    /* 뒤로 가기. 파일마다 맨 앞에 빈 자리(0)를 하나 두어, 다른 흐름으로 돌아가는 뒤로 가기도 먼저 받는다 */
+    const place = () => (history.state || {}).at || 0;
+    let at = 0;
+    function push(href) { try { history.pushState({ at: place() + 1 }, "", href); } catch (e) { /* 파일로 열어 주소를 바꿀 수 없으면 화면만 바꾼다 */ } at = place(); }
+    /* 앞의 흐름으로 돌아간다. 돌아갈 곳이 없으면 지금 화면을 새로 그린다 */
+    function back(steps) {
+      history.go(-steps);
+      setTimeout(() => { if (!place()) push(location.href); if (steps > 1) enter({ ...ctx.args, s: ctx.s, role: ctx.role }, carried()); }, 300);
+    }
     window.addEventListener("popstate", () => {
+      const first = place() === 0 && at === 1;
+      const ask = Frame.working(ctx) || ctx.dirty();
+      if (first && !ask) return back(1);
       const args = Object.fromEntries(new URLSearchParams(location.search));
       if (ctx.args.log) args.log = ctx.args.log;   /* 뒤로 가도 이미 처리한 일은 되돌아가지 않는다 */
-      if (ctx.dirty()) {
-        try { history.pushState(null, "", ctx.link(null, { ...ctx.args, s: ctx.s })); } catch (e) { /* 주소를 바꿀 수 없으면 묻기만 한다 */ }
-        return ctx.set({ leaving: { href: ctx.link(null, args) }, menu: null });
+      if (ask) {
+        push(ctx.link(null, { ...ctx.args, s: ctx.s }));
+        return ctx.set({ leaving: first ? { back: true } : { href: ctx.link(null, args) }, menu: null });
       }
+      at = place();
       enter(args, carried());
     });
     let layout = ctx.layout();
@@ -196,6 +249,7 @@ const Proto = (() => {
     /* 점검용: 상태 목록과 임시 문구를 밖에서 읽는다 */
     window.PROTO = { states: flow.states.map(s => s.id), temps, ctx, open: enter };
     enter(Object.fromEntries(query));
+    if (!place()) push(location.href); else at = place();
   }
 
   /* ---------- 조작판 ---------- */

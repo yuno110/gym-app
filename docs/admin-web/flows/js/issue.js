@@ -27,7 +27,7 @@ const Issue = (() => {
     "secret-stay": ctx => ctx.set({}, "secret-ack"),
     "secret-close": ctx => ctx.set({ secret: null }, ctx.ui.secret.focus)
   });
-  Frame.overlays.push((ctx, model) => {
+  Frame.overlays.unshift((ctx, model) => {
     const s = ctx.ui.secret;
     if (!s) return null;
     model.secret = { ...s, effects: EFFECTS, blocked: s.ack ? null : true, why: s.ack ? null : "secret-why" };

@@ -102,25 +102,26 @@ Proto.start({
     st("목록", "list-search", "찾는 계정이 없음", "AP 3.5절 거르기", {}, { q: "nobody" }),
     st("목록", "list-loading", "불러오는 중", "CM 4.1절", {}, { list: "loading" }),
     st("목록", "list-error", "일시 장애", "CM 4.1절", {}, { list: "error" }),
-    st("상세", "detail", "최고 관리자 계정", "AP 3.7절 AW-76", HEAD),
-    st("상세", "detail-app", "앱 관리자 계정", "AP 3.7절 AW-76, U19", { a: "example-admin-2" }, {}, "초기화 버튼이 없다"),
+    st("상세", "detail", "최고 관리자 계정", "AP 3.6절 AW-76", HEAD),
+    st("상세", "detail-app", "앱 관리자 계정", "AP 3.6절 AW-76, U19", { a: "example-admin-2" }, {}, "초기화 버튼이 없다"),
     st("상세", "detail-loading", "불러오는 중", "CM 4.1절", HEAD, { detail: "loading" }),
     st("상세", "detail-error", "일시 장애", "CM 4.1절", HEAD, { detail: "error" }),
     st("상세", "detail-missing", "볼 수 없는 계정", "AP 2.3절", { a: "none" }),
-    st("비밀번호 초기화", "reset", "초기화 확인창", "AP 3.7절, U41·50", HEAD, { ask: { id: "headReset/example-head-c3", phase: "form" } }),
+    st("상세", "detail-issue-unknown", "생성 결과를 확인하지 못한 계정", "AP 3.6·3.7절", HEAD, { unsure: ["headIssue/c3"] }, "목록에 보여도 초기화와 전달을 보류한다"),
+    st("비밀번호 초기화", "reset", "초기화 확인창", "AP 3.6절, U41·50", HEAD, { ask: { id: "headReset/example-head-c3", phase: "form" } }),
     st("비밀번호 초기화", "reset-reason", "사유가 비었음", "ST 4절 사유 규칙, U50", HEAD, { ask: { id: "headReset/example-head-c3", phase: "form" }, reasonError: true }),
     st("비밀번호 초기화", "reset-changed", "그사이 계정이 바뀜", "AP 2.3절 STATE_CHANGED", HEAD, { ask: { id: "headReset/example-head-c3", phase: "changed" } }),
-    st("비밀번호 초기화", "reset-unknown", "초기화 결과를 확인하지 못함", "AP 3.7절, CM 4.3절", HEAD, { ask: { id: "headReset/example-head-c3", phase: "unknown" } }),
+    st("비밀번호 초기화", "reset-unknown", "초기화 결과를 확인하지 못함", "AP 3.6절, CM 4.3절", HEAD, { ask: { id: "headReset/example-head-c3", phase: "unknown" } }),
     st("비밀번호 초기화", "reset-done", "임시 비밀번호 전달", "ST 3절, U41", HEAD, { secret: Issue.make("example-head-c3") }),
-    st("최고 관리자 계정 생성", "new", "빈 입력", "AP 3.6절 AW-75, U54"),
-    st("최고 관리자 계정 생성", "new-filled", "센터 상세에서 들어와 아이디를 적음", "AP 3.6절", { c: "c6" }, { forms: { head: FILLED } }),
-    st("최고 관리자 계정 생성", "new-invalid", "고칠 곳이 있음", "AP 3.6절 ④", {}, { tried: { head: true }, forms: { head: { loginId: "ab" } } }),
+    st("최고 관리자 계정 생성", "new", "빈 입력", "AP 3.7절 AW-75, U54"),
+    st("최고 관리자 계정 생성", "new-filled", "센터 상세에서 들어와 아이디를 적음", "AP 3.7절", { c: "c6" }, { forms: { head: FILLED } }),
+    st("최고 관리자 계정 생성", "new-invalid", "고칠 곳이 있음", "AP 3.7절 ④", {}, { tried: { head: true }, forms: { head: { loginId: "ab" } } }),
     st("최고 관리자 계정 생성", "new-taken", "이미 쓰는 아이디", "AP 2.3절 이미 쓰는 아이디", { c: "c6" }, { forms: { head: { center: "c6", loginId: "example-head" } }, taken: "example-head" }),
-    st("최고 관리자 계정 생성", "new-ask", "생성 확인창", "AP 3.6절", { c: "c6" }, { forms: { head: FILLED }, ask: { id: "headIssue/c6", phase: "form" } }),
+    st("최고 관리자 계정 생성", "new-ask", "생성 확인창", "AP 3.7절", { c: "c6" }, { forms: { head: FILLED }, ask: { id: "headIssue/c6", phase: "form" } }),
     st("최고 관리자 계정 생성", "new-issued", "그사이 최고 관리자가 생김", "AP 2.3절 최고 관리자 중복", { c: "c6" }, { forms: { head: FILLED }, ask: { id: "headIssue/c6", phase: "changed" } }),
-    st("최고 관리자 계정 생성", "new-unknown", "생성 결과를 확인하지 못함", "AP 3.6절, CM 4.3절", { c: "c6" }, { forms: { head: FILLED }, ask: { id: "headIssue/c6", phase: "unknown" } }),
-    st("최고 관리자 계정 생성", "new-none", "모든 센터에 최고 관리자가 있음", "AP 3.6절", {}, { centers: "none" }),
-    st("최고 관리자 계정 생성", "new-error", "센터를 읽지 못함", "AP 3.6절, CM 4.1절", {}, { centers: "error" })
+    st("최고 관리자 계정 생성", "new-unknown", "생성 결과를 확인하지 못함", "AP 3.7절, CM 4.3절", { c: "c6" }, { forms: { head: FILLED }, ask: { id: "headIssue/c6", phase: "unknown" } }),
+    st("최고 관리자 계정 생성", "new-none", "모든 센터에 최고 관리자가 있음", "AP 3.7절", {}, { centers: "none" }),
+    st("최고 관리자 계정 생성", "new-error", "센터를 읽지 못함", "AP 3.7절, CM 4.1절", {}, { centers: "error" })
   ],
   enter(ctx) {
     const u = ctx.ui;
@@ -168,11 +169,13 @@ function listView(ctx, u) {
   if (!detailBlock) {
     const resetId = "headReset/" + a.id;
     const lost = Frame.unsure.has(ctx, resetId);
+    /* 이 센터의 계정 생성 결과를 모르는 동안에는 초기화도 막는다(AP 3.6절) */
+    const lostIssue = a.role === "head" && Frame.unsure.has(ctx, "headIssue/" + a.center.id);
     const self = a.id === "example-admin";
     const c = a.center;
-    model.account = { id: a.id, ...looks(a), center: c && c.name, address: c && c.address, centerHref: c && ctx.link(FILE.centers, { s: c.suspended ? "suspended" : "detail", c: c.id }), canReset: a.role === "head", resetId, resetKey: "ask-" + resetId, resetOff: lost || null, resetWhy: "reset-note",
-      resetNote: lost ? Frame.unsure.text("초기화") + " 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요." : a.role === "head" ? "최고 관리자가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요." : self ? "내 비밀번호는 오른쪽 위 계정 메뉴에서 바꿔 주세요." : "앱 관리자의 비밀번호는 본인이 계정 메뉴에서 바꿔요. 잊었다면 서버에서 초기화해야 해요." };
-    if (u.ask && a.role === "head") {
+    model.account = { id: a.id, ...looks(a), center: c && c.name, address: c && c.address, centerHref: c && ctx.link(FILE.centers, { s: c.suspended ? "suspended" : "detail", c: c.id }), canReset: a.role === "head", resetId, resetKey: "ask-" + resetId, resetOff: lost || lostIssue || null, resetWhy: "reset-note",
+      resetNote: lostIssue ? "이 센터의 최고 관리자 계정이 생성됐는지 확인하지 못했어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영자에게 문의해 주세요." : lost ? Frame.unsure.text("초기화") + " 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요." : a.role === "head" ? "최고 관리자가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요." : self ? "내 비밀번호는 오른쪽 위 계정 메뉴에서 바꿔 주세요." : "앱 관리자의 비밀번호는 본인이 계정 메뉴에서 바꿔요. 잊었다면 서버에서 초기화해야 해요." };
+    if (u.ask && a.role === "head" && !lostIssue) {
       Object.assign(model, Confirm.model(ctx, { title: "비밀번호를 초기화할까요?", verb: "초기화", danger: true, needReason: true, facts: [{ name: "센터", lines: [c.name, c.address] }, { name: "아이디", lines: [a.id] }],
         effects: ["지금 비밀번호와 전에 만든 임시 비밀번호는 바로 못 쓰게 돼요.", "로그인한 모든 기기에서 로그아웃돼요.", "임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요.", "최고 관리자는 로그인할 때 새 비밀번호를 정해야 해요."],
         changed: { title: "그사이 계정이 바뀌었어요", text: "초기화하지 않았어요. 돌아가면 계정 정보를 다시 읽어요." }, unknown: "최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요." }));
@@ -194,12 +197,12 @@ function newView(ctx, u) {
     : u.centers === "none" || !waiting().length ? block.empty("최고 관리자가 없는 센터가 없어요", "센터마다 최고 관리자는 한 명이에요. 비밀번호를 잊었다면 계정 상세에서 초기화해 주세요.", { icon: "key", href: ctx.link(null, { s: "list" }), actLabel: "계정 목록으로" }) : null;
   if (!page.block) {
     model.form = Form.model(ctx, "head", defsOf(), { server: Issue.takenError(ctx, "head") });
-    if (lost) page.notes.push({ id: "head-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("생성"), text: "계정 목록에 이 센터의 최고 관리자가 생겼는지 확인해 주세요. 생겼다면 비밀번호를 초기화해서 전달해 주세요.", act: "check", actLabel: "목록에서 확인" });
+    if (lost) page.notes.push({ id: "head-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("생성"), text: "계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.", act: "check", actLabel: "목록에서 확인" });
     const c = Sample.centers.find(x => x.id === v.center);
     if (u.ask && c) {
       Object.assign(model, Confirm.model(ctx, { title: "최고 관리자 계정을 만들까요?", verb: "생성", facts: [{ name: "센터", lines: [c.name, c.address] }, { name: "아이디", lines: [Issue.norm(v.loginId)] }],
         effects: ["이 센터가 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.", "임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요."],
-        changed: { title: "이 센터에는 이미 최고 관리자가 있어요", text: "만들지 않았어요. 돌아가면 센터를 다시 읽어요." }, unknown: "계정 목록에 이 센터의 최고 관리자가 생겼는지 확인해 주세요." }));
+        changed: { title: "이 센터에는 이미 최고 관리자가 있어요", text: "만들지 않았어요. 돌아가면 센터를 다시 읽어요." }, unknown: "계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요." }));
       dialogs.push("confirm-dialog");
     }
   }

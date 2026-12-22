@@ -120,7 +120,7 @@ const Frame = (() => {
   /* 상태 자리: block = {kind: loading|empty|error, title, text, act, actLabel, href} */
   Template.define("block", `
 <div class="blank" data-if="block.kind=loading" role="status"><span class="spinner" aria-hidden="true"></span><p class="blank-text" data-text="block.title" data-temp></p></div>
-<div class="blank" data-if="block.kind=empty"><svg class="icon" aria-hidden="true"><use data-attr="href: block.iconRef"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.actLabel"></a><button type="button" class="btn" data-if="block.act" data-attr="data-act: block.act" data-text="block.actLabel"></button></div>
+<div class="blank" data-if="block.kind=empty"><svg class="icon" aria-hidden="true"><use data-attr="href: block.iconRef"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.actLabel"></a><button type="button" class="btn" data-if="block.act" data-attr="data-act: block.act; data-temp: block.actTemp" data-text="block.actLabel"></button></div>
 <div class="blank" data-if="block.kind=error" role="alert"><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><button type="button" class="btn" data-attr="data-act: block.act" data-text="block.actLabel"></button><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.hrefLabel" data-temp></a></div>`);
 
   /* 안내 상자: note = {tone, title, text, act, actLabel, id}. id는 막힌 버튼이 이유로 가리킬 때만 준다 */
@@ -171,7 +171,7 @@ const Frame = (() => {
       centerName: center.name, switchLabel: `${center.name}, 센터 전환`, toCenters: ctx.link(FILE.centers, { s: "", stop: "", center: "" }),
       centers: Sample.centers.map(c => ({ name: c.name, address: c.address, href: ctx.link(FILE.classes, { s: "", center: c.id, stop: c.suspended ? "1" : "" }), current: c.id === center.id ? "true" : null })),
       suspended, readOnly: suspended && !isApp && !opt.bare,
-      loginId: isApp ? "example-admin" : ctx.role === "head" ? "example-head" : "example-coach",
+      loginId: isApp ? "example-admin" : ctx.role === "head" ? center.headId || "example-head" : "example-coach",
       accountItems: [{ name: "비밀번호 변경", act: "account", arg: "password" }, { name: "비밀번호를 잊었을 때", act: "account", arg: "forgot" }]
         .concat(isApp ? [{ name: "OTP 다시 등록", act: "account", arg: "otp" }, { name: "로그인 및 활동 기록", href: ctx.link(FILE.dashboard, { s: "logs" }) }] : [], [{ name: "로그아웃", act: "logout" }]),
       menu: { switch: open === "switch", account: open === "account", drawer: open === "drawer" },
@@ -205,6 +205,8 @@ const Frame = (() => {
     /* 다른 흐름으로 옮겨도 잊지 않게 바뀐 일 기록(Sample.log)에 함께 남긴다 */
     text: name => `${name}됐는지 확인하지 못했어요. 다시 ${name}하지 마세요.`
   };
+  /* 결과를 기다리는 변경이 있는지: 바로 저장, 확인창, 대리 취소, 폐강, 정지·복구, 출석, 비밀번호와 OTP */
+  const working = ({ ui: u }) => [u.save, u.ask, u.cancel, u.account, u.initial].some(x => !!x && x.phase === "busy") || u.close === "busy" || u.suspend === "busy" || (u.saving || []).length > 0;
   const actions = {
     menu: (ctx, arg) => ctx.set({ menu: ctx.ui.menu === arg ? null : arg }),
     drawer: ctx => ctx.set({ menu: "drawer" }),
@@ -215,5 +217,5 @@ const Frame = (() => {
   const overlays = [];
   /* 다른 흐름에서 일을 끝내고 돌아왔을 때의 결과 알림. 주소의 say로 받는다 */
   const SAY = { issued: "수강권을 등록했어요. 회원에게 알림이 가요.", rejected: "등록 신청을 거절했어요", opened: "수업을 개설했어요", edited: "수업을 수정했어요", typed: "수업 종류를 만들었어요", centerMade: "센터를 만들었어요. 이제 최고 관리자 계정을 만들어 주세요.", centerSaved: "센터 기본 정보를 저장했어요" };
-  return { FILE, ALL, model, permsOf, COMMON, block, reason, unsure, actions, inputs, overlays, SAY };
+  return { FILE, ALL, model, permsOf, COMMON, block, reason, unsure, working, actions, inputs, overlays, SAY };
 })();

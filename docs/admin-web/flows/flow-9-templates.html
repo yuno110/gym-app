@@ -41,7 +41,7 @@
 <section class="full-pane" data-scroll="work" aria-labelledby="page-title">
   <header class="page-head"><h1 class="heading" id="page-title" data-text="page.title" data-temp></h1></header>
   <div class="panel" data-if="page.block"><div data-use="block" data-with="block: page.block"></div></div>
-  <div data-each="note : page.notes" data-use="notice"></div>
+  <div class="live-notes" data-live="notes"><div data-each="note : page.notes" data-use="notice"></div></div>
   <form class="form" novalidate data-if="form" data-submit="tpl-submit">
     <div data-use="form-errors"></div>
     <div class="form-columns">
@@ -77,7 +77,7 @@
 <section class="full-pane" data-scroll="work" aria-labelledby="page-title">
   <header class="page-head"><h1 class="heading" id="page-title">수업 종류</h1>
     <button type="button" class="btn btn--icon" data-act="reload-types" data-key="reload-types" aria-label="수업 종류 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
-  <div data-each="note : page.notes" data-use="notice"></div>
+  <div class="live-notes" data-live="notes"><div data-each="note : page.notes" data-use="notice"></div></div>
   <form class="form form--narrow type-form" novalidate data-submit="type-submit">
     <div data-use="form-errors"></div>
     <section class="panel type-new"><div class="panel-head"><h2 class="subheading" data-temp>새 종류 만들기</h2></div>
@@ -110,7 +110,8 @@
 "use strict";
 const { block } = Frame;
 const FILE = Frame.FILE;
-const filled = v => !!String(v || "").trim();
+const trim = v => String(v || "").trim();
+const filled = v => !!trim(v);
 const isTypes = ctx => ctx.s.startsWith("types");
 const isEdit = ctx => ctx.s.startsWith("edit") || ctx.s.startsWith("delete");
 const isForm = ctx => isEdit(ctx) || ctx.s.startsWith("new");
@@ -219,7 +220,7 @@ Proto.start({
 });
 
 function keep(ctx) { return { stop: ctx.args.stop, center: ctx.args.center, log: ctx.args.log }; }
-function saveId(ctx) { return isTypes(ctx) ? "type/" + (Form.values(ctx, "kind").name || "") : isEdit(ctx) ? "tpl/" + ctx.args.g : "add/" + (Form.values(ctx, "tpl").name || ""); }
+function saveId(ctx) { return isTypes(ctx) ? "type/" + trim(Form.values(ctx, "kind").name) : isEdit(ctx) ? "tpl/" + ctx.args.g : "add/" + trim(Form.values(ctx, "tpl").name); }
 
 function listView(ctx, u, perms, readOnly) {
   const create = ctx.link(null, { s: "new" });

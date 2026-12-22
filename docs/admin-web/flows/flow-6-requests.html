@@ -57,17 +57,17 @@
   </header>
   <div data-each="note : req.notes" data-use="notice"></div>
   <section class="panel"><div class="panel-head"><h3 class="subheading">신청자 정보</h3></div>
-    <dl class="facts"><dt>휴대폰 번호</dt><dd data-text="req.phone"></dd><dt>생년월일</dt><dd data-text="req.birth"></dd><dt>성별</dt><dd data-text="req.sex"></dd><dt>신청한 때</dt><dd data-text="req.at"></dd></dl>
+    <dl class="facts"><dt>휴대폰 번호</dt><dd data-text="req.phone"></dd><dt>생년월일</dt><dd data-text="req.birth"></dd><dt>성별</dt><dd data-text="req.sex"></dd><dt data-temp>신청한 때</dt><dd data-text="req.at"></dd></dl>
   </section>
   <section class="panel">
     <div class="panel-head"><h3 class="subheading" data-text="req.pathTitle" data-temp></h3></div>
     <div data-if="req.block" data-use="block" data-with="block: req.block"></div>
     <p data-if="req.pathText" data-text="req.pathText" data-temp></p>
-    <div class="candidate candidate--plain candidates" data-if="req.plain"><div class="candidate-pick"><div><span class="choice-name" data-temp>연결이 끊긴 회원 기록</span><span class="chips"><span class="chip" data-each="c : req.plain" data-class="c.chip" data-text="c.text"></span></span></div></div></div>
-    <fieldset class="candidates" data-if="req.candidates"><legend class="visually-hidden">이어 줄 기록 고르기</legend>
+    <div class="candidate candidate--plain candidates" data-if="req.plain"><div class="candidate-pick"><div><span class="choice-name" data-temp>연결이 끊긴 회원 기록</span><span class="chips"><span class="chip" data-each="c : req.plain" data-class="c.chip" data-text="c.text" data-temp></span></span></div></div></div>
+    <fieldset class="candidates" data-if="req.candidates"><legend class="visually-hidden" data-temp>이어 줄 기록 고르기</legend>
       <div class="candidate" data-each="c : req.candidates" data-class="is-on: c.on">
-        <label class="candidate-pick"><input type="radio" name="pick" data-change="pick" data-attr="value: c.id; data-key: c.key; checked: c.on"><span><span class="choice-name" data-text="c.name" data-temp></span><span class="row-sub" data-if="c.text" data-text="c.text" data-temp></span><span class="chips" data-if="c.chips"><span class="chip" data-each="x : c.chips" data-class="x.chip" data-text="x.text"></span></span></span></label>
-        <div class="candidate-open" data-if="c.canOpen"><button type="button" class="btn btn--text btn--edge" data-act="candidate-open" data-attr="data-arg: c.id; data-key: c.openKey; aria-expanded: c.open; aria-label: c.openLabel" data-text="c.openText"></button></div>
+        <label class="candidate-pick"><input type="radio" name="pick" data-change="pick" data-attr="value: c.id; data-key: c.key; checked: c.on"><span><span class="choice-name" data-text="c.name" data-temp></span><span class="row-sub" data-if="c.text" data-text="c.text" data-temp></span><span class="chips" data-if="c.chips"><span class="chip" data-each="x : c.chips" data-class="x.chip" data-text="x.text" data-temp></span></span></span></label>
+        <div class="candidate-open" data-if="c.canOpen"><button type="button" class="btn btn--text btn--edge" data-act="candidate-open" data-attr="data-arg: c.id; data-key: c.openKey; aria-expanded: c.open; aria-label: c.openLabel" data-text="c.openText" data-temp></button></div>
         <div class="candidate-more" data-if="c.open">
           <div data-if="c.block" data-use="block" data-with="block: c.block"></div>
           <dl class="facts" data-if="c.old"><dt>이름</dt><dd data-text="c.old.name"></dd><dt>휴대폰 번호</dt><dd data-text="c.old.phone"></dd><dt>생년월일</dt><dd data-text="c.old.birth"></dd><dt>성별</dt><dd data-text="c.old.sex"></dd></dl>
@@ -186,7 +186,7 @@ Proto.start({
         Object.assign(model, u.ask.id === rejectId
           ? Confirm.model(ctx, { title: "등록 신청을 거절할까요?", verb: "거절", danger: true, facts: [who], effects: ["신청자 정보를 더 볼 수 없어요.", "회원에게 등록 거절 알림이 가요. 알림에 사유는 없어요."], changed, unknown: "등록 신청 목록에 이 신청이 남아 있는지 확인해 주세요." })
           : Confirm.model(ctx, u.ask.step === 2
-            ? { title: "예전 기록을 이어 줄까요?", verb: "승인", run: "이어서 승인", facts: [who, { name: "이을 기록", lines: [way] }], effectsTitle: "한 번 더 확인해 주세요", effects: ["이 회원에게 예전 기록과 수강권이 보이게 돼요", "승인한 뒤에는 이 화면에서 되돌릴 수 없어요."], changed, unknown: "등록 신청과 회원 목록을 확인해 주세요." }
+            ? { title: "예전 기록을 이어 줄까요?", verb: "승인", run: "이어서 승인", facts: [who, { name: "이을 기록", temp: true, lines: [way] }], effectsTitle: "한 번 더 확인해 주세요", effects: ["이 회원에게 예전 기록과 수강권이 보이게 돼요", "승인한 뒤에는 이 화면에서 되돌릴 수 없어요."], changed, unknown: "등록 신청과 회원 목록을 확인해 주세요." }
             : { title: "등록 신청을 승인할까요?", verb: "승인", run: old ? "다음" : "승인", facts: [who, { name: "승인 방법", lines: [way] }], effects: ["회원에게 등록 승인 알림이 가요."], changed, unknown: "등록 신청과 회원 목록을 확인해 주세요." }));
         dialogs.push("confirm-dialog");
       }

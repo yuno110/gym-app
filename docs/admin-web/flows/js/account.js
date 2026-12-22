@@ -13,12 +13,12 @@ const Account = (() => {
     password: [now, next, again],
     initial: [next, again],
     otpCheck: [now],
-    otpCode: [{ name: "code", label: "새 인증 앱 번호", kind: "text", need: true, auto: "one-time-code", empty: "숫자 6자리를 입력해 주세요.", help: "새 인증 앱에 보이는 숫자 6자리를 입력해 주세요.", check: v => (/^\d{6}$/.test(v) ? null : "숫자 6자리를 입력해 주세요.") }]
+    otpCode: [{ name: "code", label: "새 인증 앱 번호", temp: true, kind: "text", need: true, auto: "one-time-code", empty: "숫자 6자리를 입력해 주세요.", help: "새 인증 앱에 보이는 숫자 6자리를 입력해 주세요.", check: v => (/^\d{6}$/.test(v) ? null : "숫자 6자리를 입력해 주세요.") }]
   };
 
   Template.define("account-dialog", `
 <dialog class="dialog dialog--page" data-modal data-attr="data-close: account.closeAct" aria-labelledby="account-title">
-  <div class="dialog-head"><h2 class="dialog-title" id="account-title" data-text="account.title"></h2><button type="button" class="btn btn--icon phone-only" data-act="account-close" aria-label="닫기" data-attr="aria-disabled: account.busy"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+  <div class="dialog-head"><h2 class="dialog-title" id="account-title" data-text="account.title" data-attr="data-temp: account.titleTemp"></h2><button type="button" class="btn btn--icon phone-only" data-act="account-close" aria-label="닫기" data-attr="aria-disabled: account.busy"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
   <form class="dialog-body" id="account-form" novalidate data-scroll="account" data-attr="data-submit: account.submit">
     <p data-if="account.lead" data-text="account.lead" data-temp></p>
     <div data-each="note : account.notes" data-use="notice"></div>
@@ -51,8 +51,8 @@ const Account = (() => {
       return { ...base, title: "비밀번호 변경", submit: "password-run", run: busy ? "바꾸는 중" : "바꾸기", ...form("password", { now: "지금 비밀번호가 맞지 않아요." }), ...locked, ...down };
     }
     if (a.view === "forgot") return { ...base, title: "비밀번호를 잊었을 때", list: ["코치는 센터 최고 관리자에게 초기화를 요청해 주세요.", "최고 관리자는 앱 관리자에게 초기화를 요청해 주세요."].concat(ctx.role === "app" ? "앱 관리자는 서버에서 비밀번호를 초기화해야 해요." : []) };
-    if (a.view === "logout" && a.phase === "error") return { ...base, title: "로그아웃하지 못했어요", notes: [warn("아직 로그인되어 있어요", "잠시 뒤 다시 시도해 주세요. 함께 쓰는 기기라면 로그아웃될 때까지 자리를 비우지 마세요.")], submit: "logout-run", run: "다시 시도" };
-    if (a.view === "logout") return { ...base, title: "로그아웃할까요?", lead: "처리 중인 일이 있어요.", list: ["로그아웃하면 결과를 이 화면에서 바로 확인할 수 없어요.", "다시 로그인하면 확인할 수 있는 결과를 자동으로 확인해요."], submit: "logout-run", run: "로그아웃" };
+    if (a.view === "logout" && a.phase === "error") return { ...base, title: "로그아웃하지 못했어요", titleTemp: true, notes: [warn("아직 로그인되어 있어요", "잠시 뒤 다시 시도해 주세요. 함께 쓰는 기기라면 로그아웃될 때까지 자리를 비우지 마세요.")], submit: "logout-run", run: "다시 시도" };
+    if (a.view === "logout") return { ...base, title: "로그아웃할까요?", titleTemp: true, lead: "처리 중인 일이 있어요.", list: ["로그아웃하면 결과를 이 화면에서 바로 확인할 수 없어요.", "다시 로그인하면 확인할 수 있는 결과를 자동으로 확인해요."], submit: "logout-run", run: "로그아웃" };
     /* OTP 다시 등록: 본인 확인 → QR → 새 번호 확인 → 완료 */
     const otp = { ...base, title: "OTP 다시 등록" };
     if (a.phase === "restart") return { ...otp, notes: [warn("이 QR로는 바꿀 수 없어요", "시간이 지났거나 등록 상태가 바뀌었어요. 지금 비밀번호부터 다시 시작해 주세요.")], submit: "otp-restart", run: "처음부터 다시 하기" };
@@ -75,10 +75,11 @@ const Account = (() => {
     "otp-code": ctx => step(ctx, "otpCode", () => again2(ctx, "otpCode", { step: "done", phase: null })),
     "otp-restart": ctx => again2(ctx, "otpCheck", { step: "check", phase: null }, "otpCheck-now"),
     "otp-recheck": ctx => { ctx.set({ account: { ...ctx.ui.account, phase: "busy", step: "code" } }); ctx.later(700, () => again2(ctx, "otpCode", { step: "done", phase: null })); },
-    logout: ctx => { if (ctx.dirty()) return ctx.set({ leaving: { act: "logout" }, menu: null }); if ((ctx.ui.saving || []).length) return ctx.set({ menu: null, account: { view: "logout" } }); ctx.act("logout-run"); },
+    /* 처리 중이면 그것부터 알린다. waiting: 처리가 먼저 끝나면 창을 닫는다 */
+    logout: ctx => { if (Frame.working(ctx)) return ctx.set({ menu: null, account: { view: "logout", waiting: true } }); if (ctx.dirty()) return ctx.set({ leaving: { act: "logout" }, menu: null }); ctx.act("logout-run"); },
     "logout-run": ctx => ctx.leave(ctx.link(Frame.FILE.login, { s: "", stop: "", center: "", log: "" }))
   });
-  Frame.overlays.push((ctx, model) => {
+  Frame.overlays.unshift((ctx, model) => {
     if (!ctx.ui.account || (ctx.ui.account.view === "otp" && ctx.role !== "app")) return null;
     model.account = view(ctx);
     return "account-dialog";

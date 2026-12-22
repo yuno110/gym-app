@@ -13,7 +13,8 @@ const Sample = (() => {
   const NOW_TEXT = `${TODAY} 19:20`;
 
   const dayName = iso => "일월화수목금토"[new Date(iso + "T00:00:00Z").getUTCDay()];
-  const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  /* 9999년을 넘으면 빈 값 */
+  const addDays = (iso, n) => { const d = new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5); return d.getUTCFullYear() > 9999 ? "" : d.toISOString().slice(0, 10); };
   const dayLabel = iso => `${iso} (${dayName(iso)})`;
   const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 

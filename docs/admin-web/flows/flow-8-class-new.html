@@ -219,6 +219,7 @@ Proto.start({
     st("수정", "edit-invalid", "고칠 곳이 있음", "CL 5절 ④", { k: "k13" }, { tried: { edit: true }, forms: { edit: { title: "", bookBy: "2027-01-14T10:30", remind: "2027-01-14T10:00" } } }),
     st("수정", "edit-ask", "시각을 바꿀 때 확인창", "CL 5절 버튼 저장", { k: "k13" }, { move: { date: "2027-01-15", start: "11:00" }, ask: { id: "edit/k13", phase: "form" } }),
     st("수정", "edit-busy", "확인창 없이 저장하는 중", "CL 5절 버튼 저장, CM 4.2절", { k: "k9" }, { forms: { edit: { coach: "박샘플" } }, save: { id: "edit/k9", phase: "busy" } }),
+    st("수정", "edit-busy-leave", "저장하는 중에 나가기", "CM 4.2절 처리 중 이동", { k: "k9" }, { forms: { edit: { coach: "박샘플" } }, save: { id: "edit/k9", phase: "busy" }, leaving: { href: "flow-4-classes.html?panel=0", busy: true } }, "처리가 끝나기 전에 메뉴나 뒤로 가기를 눌렀을 때. 끝나면 물음이 저절로 닫힌다"),
     st("수정", "edit-error", "일시 장애", "CM 4.2절", { k: "k9" }, { forms: { edit: { coach: "박샘플" } }, save: { id: "edit/k9", phase: "error" } }),
     st("수정", "edit-changed", "그사이 예약이 생김", "CL 5절 ⑤ STATE_CHANGED", { k: "k10" }, { forms: { edit: { title: "매트 베이직 플러스" } }, save: { id: "edit/k10", phase: "changed" } }, "종류와 시각은 잠그고 제목·설명·강사 입력은 남긴다"),
     st("수정", "edit-unknown", "저장 결과를 확인하지 못함", "CL 5절 ⑤, CM 4.3절", { k: "k13" }, { forms: { edit: { coach: "박샘플" } }, save: { id: "edit/k13", phase: "unknown" } }),
@@ -305,7 +306,7 @@ Proto.start({
   }
 });
 
-function openId(ctx) { const v = Form.values(ctx, "open"); return `open/${startOf(v) || ""} ${v.title || ""}`; }
+function openId(ctx) { const v = Form.values(ctx, "open"); return `open/${startOf(v) || ""} ${(v.title || "").trim()}`; }
 function checkHref(ctx) { return isEdit(ctx) ? ctx.link(FILE.classes, { s: Sample.viewOf(Sample.classOf(ctx.args.k)), k: ctx.args.k }) : ctx.link(FILE.classes, { s: "none", date: Form.values(ctx, "open").date }); }
 function saveEdit(ctx) {
   const v = Form.values(ctx, "edit");

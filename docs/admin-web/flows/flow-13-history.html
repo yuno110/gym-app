@@ -40,7 +40,7 @@
         <tr class="history-more" data-if="r.open" data-attr="id: r.moreId"><td colspan="5">
           <div data-if="one.block" data-use="block" data-with="block: one.block"></div>
           <div class="history-one" data-if="one.facts">
-            <dl class="facts"><div class="fact" data-each="x : one.facts"><dt data-text="x.name" data-temp></dt><dd><span class="fact-line" data-each="l : x.lines" data-text="l"></span></dd></div></dl>
+            <dl class="facts"><div class="fact" data-each="x : one.facts"><dt data-text="x.name" data-temp></dt><dd><span class="fact-line" data-each="l : x.lines" data-text="l.text" data-attr="data-temp: l.temp"></span></dd></div></dl>
             <div class="history-links" data-if="one.links"><a class="btn" data-each="l : one.links" data-attr="href: l.href" data-text="l.name" data-temp></a></div>
           </div>
         </td></tr>
@@ -108,7 +108,7 @@ Proto.start({
     const pick = { reset: x => x.op === "코치 비밀번호 초기화", class: x => x.op === "수업 수정" }[u.open];
     const openId = pick ? (found.find(pick) || {}).id : u.open;
     const b = u.load === "loading" ? block.loading("처리 이력을 불러오고 있어요") : u.load === "error" ? block.error("처리 이력을 불러오지 못했어요", "reload")
-      : !inRange.length ? block.empty("이 기간에 남은 이력이 없어요", "기간을 바꿔 보세요.", { icon: "history" }) : !found.length ? block.empty("이 기간에 고른 일을 한 이력이 없어요", "기간이나 한 일을 바꿔 보세요.", { icon: "history", act: "clear-op", actLabel: "전체 보기" }) : null;
+      : !inRange.length ? block.empty("이 기간에 남은 이력이 없어요", "기간을 바꿔 보세요.", { icon: "history" }) : !found.length ? block.empty("이 기간에 고른 일을 한 이력이 없어요", "기간이나 한 일을 바꿔 보세요.", { icon: "history", act: "clear-op", actLabel: "전체 보기", actTemp: true }) : null;
     const shown = pick ? Math.max(STEP, found.findIndex(pick) + 1) : u.shown || STEP;
     const rest = found.length - shown;
     const form = Form.model(ctx, "log", DEFS);
@@ -152,13 +152,13 @@ function oneOf(ctx, x, perms) {
   if (x.memberName) facts.push({ name: "회원", lines: [x.memberName] });
   if (ctx.role !== "coach" && x.reason) {
     facts.push({ name: "사유", lines: [x.reason] });
-    x.changes.forEach(([name, before, after]) => facts.push({ name, lines: [`바꾸기 전: ${before}`, `바꾼 뒤: ${after}`] }));
+    x.changes.forEach(([name, before, after]) => facts.push({ name, lines: [{ text: `바꾸기 전: ${before}`, temp: true }, { text: `바꾼 뒤: ${after}`, temp: true }] }));
   }
   const links = [];
   const { type, id } = x.target;
   if (type === "class" && perms.includes("schedule")) links.push({ name: "수업 보기", href: ctx.link(FILE.classes, { s: Sample.viewOf(Sample.classOf(id)), k: id }) });
   if (type === "account" && perms.includes("staff") && Sample.coachOf(id)) links.push({ name: "코치 보기", href: ctx.link(FILE.staff, { s: "detail", a: id }) });
-  return { facts, links: links.length ? links : null };
+  return { facts: Confirm.linesOf(facts), links: links.length ? links : null };
 }
 </script>
 </body>

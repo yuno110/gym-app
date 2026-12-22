@@ -20,7 +20,7 @@
 <section class="full-pane" data-scroll="work" aria-labelledby="page-title">
   <header class="page-head"><h1 class="heading" id="page-title" data-text="page.title"></h1><button type="button" class="btn btn--icon" data-if="page.edit" data-act="reload" data-key="reload" aria-label="센터 기본 정보 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
   <div class="notice notice--surface" data-if="page.lead"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="page.lead" data-temp></p><p data-if="page.leadText" data-text="page.leadText" data-temp></p></div></div>
-  <div data-each="note : page.notes" data-use="notice"></div>
+  <div class="live-notes" data-live="notes"><div data-each="note : page.notes" data-use="notice"></div></div>
   <div class="panel" data-if="page.block"><div data-use="block" data-with="block: page.block"></div></div>
   <form class="form" novalidate data-if="form" data-class="form--narrow: page.edit" data-submit="center-submit">
     <div data-use="form-errors"></div>
@@ -140,7 +140,7 @@ Proto.start({
     if (lost) page.notes.push({ id: "center-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text(verb), text: edit ? "다시 읽어서 값이 바뀌었는지 비교해 주세요." : "센터 목록에 같은 이름의 센터가 생겼는지 확인해 주세요. 다시 만들면 센터가 둘이 되고 지울 수 없어요.", act: edit ? "reload" : "check", actLabel: edit ? "다시 읽기" : "목록에서 확인" });
     if (u.ask) {
       Object.assign(model, Confirm.model(ctx, edit
-        ? { title: "센터 기본 정보를 저장할까요?", verb, facts: changed.map(k => ({ name: labels[k], lines: ["지금:", ...lines(now[k]), "저장하면:", ...lines(v[k])] })), effects: [c.issued ? "회원 앱의 센터 검색과 안내에 바로 보여요." : "최고 관리자 계정을 만든 뒤부터 회원 앱에 보여요."], unknown: "센터 상세에서 값이 바뀌었는지 확인해 주세요." }
+        ? { title: "센터 기본 정보를 저장할까요?", verb, facts: changed.map(k => ({ name: labels[k], lines: [{ text: "지금:", temp: true }, ...lines(now[k]), { text: "저장하면:", temp: true }, ...lines(v[k])] })), effects: [c.issued ? "회원 앱의 센터 검색과 안내에 바로 보여요." : "최고 관리자 계정을 만든 뒤부터 회원 앱에 보여요."], unknown: "센터 상세에서 값이 바뀌었는지 확인해 주세요." }
         : { title: "센터를 만들까요?", verb, facts: KEYS.map(k => ({ name: labels[k], lines: lines(v[k]) })).concat(RuleFields.LIST.map(x => ({ name: x.label, lines: [RuleFields.line(x.name, v[x.name])] }))),
           effects: ["만든 직후에는 회원 앱에서 검색되지 않아요. 최고 관리자 계정을 만들면 검색돼요.", "만든 센터는 지울 수 없어요.", "예약 규칙은 나중에 바꿀 수 있어요. 바꾼 규칙은 그 뒤에 개설하는 수업부터 적용돼요."], unknown: "센터 목록에 같은 이름의 센터가 생겼는지 확인해 주세요." }));
       view.dialogs.push("confirm-dialog");

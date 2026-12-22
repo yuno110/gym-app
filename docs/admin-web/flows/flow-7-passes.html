@@ -79,7 +79,7 @@
   </header>
   <div data-each="note : pass.notes" data-use="notice"></div>
   <section class="panel"><div class="panel-head"><h3 class="subheading">기본 정보</h3></div>
-    <dl class="facts"><div class="fact" data-each="x : pass.facts"><dt data-text="x.name"></dt><dd data-text="x.value"></dd></div></dl>
+    <dl class="facts"><div class="fact" data-each="x : pass.facts"><dt data-text="x.name" data-attr="data-temp: x.temp"></dt><dd data-text="x.value"></dd></div></dl>
   </section>
   <div class="segment tab-switch" role="group" aria-label="보는 내용"><button type="button" class="segment-item" data-each="t : pass.tabs" data-act="tab" data-attr="data-arg: t.id; data-key: t.key; aria-pressed: t.on" data-text="t.name"></button></div>
   <div class="tab-panels">
@@ -139,7 +139,7 @@ const holdDefs = p => {
   const first = p.from > Sample.TODAY ? p.from : Sample.TODAY;
   return [
     { name: "from", label: "시작일", kind: "date", need: true, empty: "시작일을 골라 주세요.", check: v => (v < first ? `${first}부터 고를 수 있어요.` : v > p.to ? `수강권 종료일 ${p.to}까지 고를 수 있어요.` : null) },
-    { name: "to", label: "종료일", kind: "date", need: true, empty: "종료일을 골라 주세요.", check: (v, all) => (all.from && v < all.from ? "종료일은 시작일과 같거나 뒤여야 해요." : v > p.to ? `수강권 종료일 ${p.to}까지 고를 수 있어요.` : all.from && Sample.daysOf(all.from, v) > p.holdDaysLeft ? `홀딩은 ${p.holdDaysLeft}일 남았어요. 기간을 줄여 주세요.` : null) }
+    { name: "to", label: "종료일", kind: "date", need: true, empty: "종료일을 골라 주세요.", check: (v, all) => (all.from && v < all.from ? "종료일은 시작일과 같거나 뒤여야 해요." : v > p.to ? `수강권 종료일 ${p.to}까지 고를 수 있어요.` : all.from && Sample.daysOf(all.from, v) > p.holdDaysLeft ? `홀딩은 ${p.holdDaysLeft}일 남았어요. 기간을 줄여 주세요.` : all.from && !Sample.addDays(p.to, Sample.daysOf(all.from, v)) ? `수강권 종료일이 ${LAST}을 넘어 신청할 수 없어요.` : null) }
   ];
 };
 const FILLED = { name: "그룹 20회권", kind: "횟수제", from: "2027-01-12", to: "2027-06-11", total: "20", cancelLimit: "10", holdDays: "14", holdCount: "2", types: ["t2", "t3"] };
@@ -148,7 +148,7 @@ const HOLD = { tab: "hold", holdOpen: true };
 const HOLD_VALUES = { forms: { hold: { from: "2027-02-01", to: "2027-02-07" } } };
 
 Proto.start({
-  title: "7 수강권", first: "detail", frame: () => ({ kind: "center" }),
+  title: "7 수강권", first: "detail", apart: ["revoke"], frame: () => ({ kind: "center" }),
   states: [
     st("등록", "new", "빈 입력", "MB 6절, U62·66", { m: "m12" }),
     st("등록", "new-filled", "입력을 마침", "MB 6절", { m: "m12" }, { forms: { issue: FILLED } }),
@@ -239,17 +239,18 @@ Proto.start({
       const defs = holdDefs(p);
       const hv = Form.values(ctx, "hold");
       const days = isDay(hv.from || "") && isDay(hv.to || "") && hv.from <= hv.to ? Sample.daysOf(hv.from, hv.to) : 0;
+      const nextTo = days ? Sample.addDays(p.to, days) : "";   /* 9999년을 넘으면 빈 값 */
       if (holdOpen) model.form = Form.model(ctx, "hold", defs);
       const holdRows = p.holds.map(h => ({ period: `${h.from} ~ ${h.to}`, status: h.status, chip: h.status === "진행 중" ? "chip--accent" : "", note: h.status === "조기 종료" ? `${h.end}에 끝났어요` : null }));
       const history = p.history.map(h => ({ kind: h.kind, at: h.at, delta: (h.delta > 0 ? "+" : "") + h.delta + "회", use: h.title, when: h.when }));
       model.pass = {
         name: p.name, mark: p.mark, chip: chip(p),
         notes: [lostRevoke && { tone: "notice--warn", role: "alert", title: Frame.unsure.text("회수"), text: "다시 읽어 회수됨으로 바뀌었는지 확인해 주세요.", id: "lost-revoke" }, lostHold && { tone: "notice--warn", role: "alert", title: Frame.unsure.text("신청"), text: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. " + askHistory, id: "lost-hold" }].filter(Boolean),
-        facts: [["종류", p.kind], ["기간", period(p)], ["남은 횟수", p.total == null ? "무제한" : `${p.left}회 / 전체 ${p.total}회`], ["남은 취소", p.cancelLimit == null ? "제한 없음" : `${p.cancelsLeft}회 / 한도 ${p.cancelLimit}회`], ["홀딩 한도", `${p.holdDays}일 · ${p.holdCount}회`], ["수업 종류", u.types === "error" ? `종류 ${p.types.length}개` : typeNames(p.types)]].concat(p.revoked ? [["회수한 때", p.revoked]] : []).map(([name, value]) => ({ name, value })),
+        facts: [["종류", p.kind], ["기간", period(p)], ["남은 횟수", p.total == null ? "무제한" : `${p.left}회 / 전체 ${p.total}회`], ["남은 취소", p.cancelLimit == null ? "제한 없음" : `${p.cancelsLeft}회 / 한도 ${p.cancelLimit}회`, true], ["홀딩 한도", `${p.holdDays}일 · ${p.holdCount}회`], ["수업 종류", u.types === "error" ? `종류 ${p.types.length}개` : typeNames(p.types)]].concat(p.revoked ? [["회수한 때", p.revoked, true]] : []).map(([name, value, temp]) => ({ name, value, temp })),
         tabs: [["hold", "홀딩"], ["history", "사용 이력"], ["bookings", "예약"]].map(([id, name]) => ({ id, name, key: "tab-" + id, on: String(tab === id) })), offHold: tab !== "hold", offHistory: tab !== "history", offBookings: tab !== "bookings",
         holdButton: canHold && !holdOpen, holdBlocked: holdBlocked || null, holdWhy: readOnly ? "suspend-note" : lostHold ? "lost-hold" : holdWhy ? "hold-why" : null, holdWhyText: canHold ? holdWhy : null,
         holdDaysText: `${p.holdDaysLeft}일`, holdCountText: `${p.holdsLeft}회`, holdRows: holdRows.length ? holdRows : null, holdOpen, holdKey: "ask-" + holdId,
-        holdSum: days ? `${days}일을 써요. 수강권 종료일이 ${Sample.addDays(p.to, days)}까지 늘어나요.` : "신청한 일수만큼 수강권 종료일이 늘어나요.",
+        holdSum: days && !nextTo ? `수강권 종료일이 ${LAST}을 넘어 신청할 수 없어요.` : days ? `${days}일을 써요. 수강권 종료일이 ${nextTo}까지 늘어나요.` : "신청한 일수만큼 수강권 종료일이 늘어나요.",
         history: history.length ? history : null, noHistory: p.total == null ? "기간제는 횟수를 차감하지 않아 이력이 없어요." : "사용한 기록이 없어요.",
         bookings: bookings.length ? bookings.map(b => ({ title: b.cls.title, when: `${Sample.dayLabel(b.cls.date)} ${b.cls.start}~${b.cls.end}`, status: b.status === "예약" && b.mark ? MARK[b.mark] : b.status })) : null,
         canRevoke: has("passManage") && !p.revoked, revokeId, revokeKey: "ask-" + revokeId, revokeBlocked: readOnly || lostRevoke || null, revokeWhy: readOnly ? "suspend-note" : lostRevoke ? "lost-revoke" : null
@@ -265,9 +266,9 @@ Proto.start({
           changed: { title: "이미 회수된 수강권이에요", text: "다른 사람이 먼저 회수했어요. 돌아가면 수강권을 다시 읽어요." }, unknown: "수강권을 다시 읽어 회수됨으로 바뀌었는지 확인해 주세요." }));
         dialogs.push("confirm-dialog");
       }
-      if (kind === "hold" && holdOpen && days) {
+      if (kind === "hold" && holdOpen && nextTo) {
         Object.assign(model, Confirm.model(ctx, { title: "홀딩을 대신 신청할까요?", verb: "신청",
-          facts: [whoFact, { name: "수강권", lines: [p.name] }, { name: "홀딩 기간", lines: [`${hv.from} ~ ${hv.to} (${days}일)`] }, { name: "수강권 종료일", lines: [`${p.to} → ${Sample.addDays(p.to, days)}`] }, { name: "신청 뒤 남은 홀딩", lines: [`${p.holdDaysLeft - days}일 · ${p.holdsLeft - 1}회`] }],
+          facts: [whoFact, { name: "수강권", lines: [p.name] }, { name: "홀딩 기간", lines: [`${hv.from} ~ ${hv.to} (${days}일)`] }, { name: "수강권 종료일", lines: [`${p.to} → ${nextTo}`] }, { name: "신청 뒤 남은 홀딩", temp: true, lines: [`${p.holdDaysLeft - days}일 · ${p.holdsLeft - 1}회`] }],
           effects: ["바로 확정돼요. 홀딩하는 동안 이 수강권으로 예약할 수 없어요.", "회원에게 수강권 변경 알림이 가요."], changed: { title: "그사이 수강권이나 회원 상태가 바뀌었어요", text: "신청하지 않았어요. 돌아가서 다시 확인해 주세요." },
           rejects: { conflict: { title: "이 기간에는 홀딩할 수 없어요", text: "홀딩 기간에 예약이나 대기가 있거나 다른 홀딩이 있어요. 예약을 자동으로 취소하지 않아요. 먼저 취소하거나 기간을 바꿔 주세요." } }, unknown: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. " + askHistory }));
         dialogs.push("confirm-dialog");
@@ -297,7 +298,7 @@ Proto.start({
         const { from, to } = Form.values(ctx, "hold");
         const mine = Sample.passesOf(m)[0].id === p ? Sample.bookingsOf(m) : [];
         /* 확정 예약은 오늘 이미 시작한 수업까지 본다. 거절된 뒤 창을 닫으면 수강권을 다시 읽는다 */
-        if (mine.some(b => b.status !== "취소됨" && b.status !== "폐강" && b.cls.date >= from && b.cls.date <= to)) return ctx.set({ ask: { ...ctx.ui.ask, phase: "conflict" } });
+        if (mine.some(b => (b.status === "예약" || b.status === "대기") && b.cls.date >= from && b.cls.date <= to)) return ctx.set({ ask: { ...ctx.ui.ask, phase: "conflict" } });
         ctx.record({ t: "hold", m, p, from, to });
         Form.clear(ctx, "hold");
         ctx.set({ ask: null, holdOpen: false, toast: "홀딩을 신청했어요" }, "reload-detail");

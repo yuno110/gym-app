@@ -5,7 +5,7 @@
 const Form = (() => {
   Template.define("form-field", `
 <div class="field" data-if="f.isBox" data-class="f.size" data-attr="id: f.wrapId">
-  <label class="field-label" data-attr="for: f.id"><span data-text="f.label"></span> <span class="field-need" data-text="f.need"></span></label>
+  <label class="field-label" data-attr="for: f.id"><span data-text="f.label" data-attr="data-temp: f.temp"></span> <span class="field-need" data-text="f.need"></span></label>
   <div class="field-box">
     <input class="input" data-if="f.isInput" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; type: f.type; max: f.last; inputmode: f.mode; autocomplete: f.auto; value: f.value; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described">
     <textarea class="input input--area" data-if="f.isArea" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; rows: f.rows; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described" data-text="f.value"></textarea>
@@ -41,9 +41,9 @@ const Form = (() => {
 
   Template.define("leave-dialog", `
 <dialog class="dialog" data-modal data-close="leave-stay" aria-labelledby="leave-title">
-  <div class="dialog-head"><h2 class="dialog-title" id="leave-title" data-temp>입력한 내용이 사라져요</h2></div>
-  <div class="dialog-body"><p data-temp>저장하지 않고 나가면 입력한 내용을 다시 불러올 수 없어요.</p></div>
-  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="leave-stay" data-temp>계속 입력하기</button><button type="button" class="btn btn--danger-fill" data-act="leave-go" data-temp>나가기</button></div>
+  <div class="dialog-head"><h2 class="dialog-title" id="leave-title" data-text="leave.title" data-temp></h2></div>
+  <div class="dialog-body"><p data-text="leave.text" data-temp></p><p data-if="leave.more" data-text="leave.more" data-temp></p></div>
+  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="leave-stay" data-text="leave.stay" data-temp></button><button type="button" class="btn btn--danger-fill" data-act="leave-go" data-temp>나가기</button></div>
 </dialog>`);
 
   const BOX = ["text", "number", "date", "time", "datetime-local", "password", "area", "select"];
@@ -88,7 +88,7 @@ const Form = (() => {
       const options = optionsOf(d.options);
       const groups = (d.groups || []).map(g => ({ name: g.name, options: optionsOf(g.options) }));   /* 긴 목록(select)을 묶어 보일 때 */
       f[d.name] = {
-        id: key, wrapId: "f-" + key, footId: "foot-" + key, listId: "list-" + key, arg: `${id}/${d.name}`, label: d.label, need: d.need ? "(필수)" : d.need === false ? "(선택)" : "",
+        id: key, wrapId: "f-" + key, footId: "foot-" + key, listId: "list-" + key, arg: `${id}/${d.name}`, label: d.label, temp: d.temp, need: d.need ? "(필수)" : d.need === false ? "(선택)" : "",
         isBox: BOX.includes(d.kind), isInput: BOX.includes(d.kind) && !["area", "select"].includes(d.kind), isArea: d.kind === "area", isSelect: d.kind === "select", isChoice: d.kind === "choice", isChecks: d.kind === "checks",
         type: d.kind === "number" ? "text" : d.kind, mode: d.kind === "number" ? "numeric" : null, auto: d.auto || "off", rows: d.rows || 4, unit: d.unit, size: d.kind === "number" || d.kind === "time" ? "field--short" : "",
         /* 최댓값이 있어야 연도를 네 자리에서 끊고 월로 넘어간다 */
@@ -137,11 +137,18 @@ const Form = (() => {
       if (el) { (box.getClientRects().length ? box : el).scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
     },
     "leave-stay": ctx => ctx.set({ leaving: null }),
-    /* 나가기: 입력을 버리고 가려던 곳으로 가거나 하려던 동작을 한다 */
-    "leave-go": ctx => { const to = ctx.ui.leaving; Object.assign(ctx.ui, { leaving: null, forms: {}, tried: {} }); if (to.href) ctx.follow(to.href); else ctx.act(to.act, to.arg); }
+    /* 나가기: 입력을 버리고 가려던 곳으로 가거나 하려던 동작을 한다. 처리 중이던 일은 나가도 끝난다 */
+    "leave-go": ctx => { const to = ctx.ui.leaving; const href = to.busy ? ctx.finish(to.href) : to.href; Object.assign(ctx.ui, { leaving: null, forms: {}, tried: {} }); if (to.back) ctx.back(2); else if (href) ctx.follow(href); else ctx.act(to.act, to.arg); }
   });
   /* 버튼으로 입력을 접을 때도 같은 확인을 거친다 */
   const leave = (ctx, act, arg) => (ctx.dirty() ? ctx.set({ leaving: { act, arg }, menu: null }) : ctx.act(act, arg));
-  Frame.overlays.push(ctx => (ctx.ui.leaving ? "leave-dialog" : null));
+  /* ui.leaving.busy: 처리 중에 나가려는 것(CM 4.2절). 처리가 먼저 끝나면 물음은 저절로 닫힌다. 다른 창 위에 떠야 해서 overlays의 맨 뒤에 둔다 */
+  Frame.overlays.push((ctx, model) => {
+    const to = ctx.ui.leaving;
+    if (!to) return null;
+    model.leave = to.busy ? { title: "처리 중인 일이 있어요", text: "지금 나가도 처리는 계속돼요. 결과는 이 화면에서 바로 확인할 수 없어요.", more: ctx.apart() ? "따로 입력하던 내용은 사라져요." : null, stay: "기다리기" }
+      : { title: "입력한 내용이 사라져요", text: "저장하지 않고 나가면 입력한 내용을 다시 불러올 수 없어요.", stay: "계속 입력하기" };
+    return "leave-dialog";
+  });
   return { model, ready, values, put, clear, dirty, leave, watch, fill };
 })();
