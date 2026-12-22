@@ -4,7 +4,7 @@
 
 [전송·공통 타입](#wire) · [실행과 오류](#command) · [로그인·종료](#auth) · [센터](#center) · [수업·수강권](#class) · [알림](#push) · [관리자](#admin) · [서버 경계](#server) · [예제](#example) · [검증표](#test) · [앱 관리자 전환](#app-admin)
 
-기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 85개 호출(회원 39개·관리자 47개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-22). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
+기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 88개 호출(회원 39개·관리자 50개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-22). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
 
 <a id="wire"></a>
 
@@ -488,22 +488,22 @@ V20은 [확정한 다섯 가지 계약](admin-web-request-answers.md#staff-busin
 
 | 권한 | 구현한 호출과 추가 필드 | 후속 또는 제한 |
 |---|---|---|
-| schedule_read | X5 예약의 L. X5 진입에는 회원 조회 필요 | Y2 |
+| schedule_read | X5 예약의 L. X5 진입에는 회원 조회 필요. V28부터 [Y2](#draft-q61) | – |
 | roster_read | X6. 서버가 C·L·M을 대조해 이름만 제공 | 출석 입력은 별도 |
 | attendance_write | X6 출석 상태는 명단 권한으로 조회 | 53 |
 | notice_read / notice_manage | 현재 호출 없음 | 관리자 26·27 / 54 |
-| member_read | X5 프로필과 예약 제목·시각·상태·출석 | Y1 |
+| member_read | X5 프로필과 예약 제목·시각·상태·출석. V28부터 [Y1](#draft-q61) | – |
 | application_manage | X3·35·36·37·X4 | 전용 집계 |
-| pass_read | X5의 passes 전체와 예약 P | Y6 |
-| pass_manage | 45·46 | Y10 |
-| class_manage | 40·41 | 42·44·Y6·템플릿 |
+| pass_read | X5의 passes 전체와 예약 P. V28부터 [Y6](#draft-beta-order) | – |
+| pass_manage | 45·46, V28부터 Y6 | Y10 |
+| class_manage | 40·41, V28부터 Y6 | 42·44·템플릿 |
 | booking_manage | X5의 B와 확정 예약 대조·경고·사유 조건, 51. X6 허용 시 확정 건 대조값 | 대리 예약·대기 취소 제외 |
 | history_read | ST-history의 시각·행위·처리자 역할과 직원 처리 행의 처리자 아이디. V27부터 [Y9](#draft-q63) 목록과 한 건(사유·전후 값과 직원 계정 대상 제외) | – |
 | 최고 관리자 전용 | ST1~5와 38·47~50·52. 12종을 모두 선택한 코치도 거절 | 39·Y7과 베타 이후 43은 이번에 개방하지 않음 |
 
 현재 소속과 A, 역할·업무를 조회·접수·잠금 후 실행·중복 결과·단건 X8에서 확인한다. ST3 변경은 로그인한 채 다음 요청부터 적용한다. Y3의 버전은 유지하고 모든 응답에 버전을 붙이는 방안은 후속이다. 화면은 변경을 감지하면 이미 받은 자료와 늦은 응답을 폐기한다. A를 새로 부여해도 이전 A의 결과는 넘기지 않는다. 권한 부족은 ACCESS_DENIED, 폐기한 세션은 SESSION_INVALID다.
 
-**아래 전부 관리자 접근 토큰(대상 값이 관리자 웹)과 첫 입력 C가 필수다. 조회 외에는 변경 호출이고 마지막 R과 X8 규칙(UNKNOWN 재전송 금지)을 적용한다.** 타 센터 참조·권한 회수는 권한 거절이다. 일반 세션에서 활성 최고 관리자는 해당 센터의 구현된 업무 전체를, 코치는 위 표의 범위만 사용한다. 앱 관리자는 고른 센터에서 최고 관리자와 같은 업무를 쓴다([V22·V23](#app-admin)). 관리자 26·27도 후속이다. 센터 계정의 첫 C와 부여 당시 A는 Y3로 식별하고 권한은 서버에서 다시 확인한다. J는 X3, M은 35·X4, P·H는 X5, K·L은 40·41의 생성 결과, B는 X5·X6에서 얻는다. 기존 식별자는 해당 센터의 관리 기록을 사용한다. Y1·Y2·Y4~Y8·Y10은 후속이다. Y9는 V27에서 [12.3절](#draft-q63)대로 구현했다.
+**아래 전부 관리자 접근 토큰(대상 값이 관리자 웹)과 첫 입력 C가 필수다. 조회 외에는 변경 호출이고 마지막 R과 X8 규칙(UNKNOWN 재전송 금지)을 적용한다.** 타 센터 참조·권한 회수는 권한 거절이다. 일반 세션에서 활성 최고 관리자는 해당 센터의 구현된 업무 전체를, 코치는 위 표의 범위만 사용한다. 앱 관리자는 고른 센터에서 최고 관리자와 같은 업무를 쓴다([V22·V23](#app-admin)). 관리자 26·27도 후속이다. 센터 계정의 첫 C와 부여 당시 A는 Y3로 식별하고 권한은 서버에서 다시 확인한다. J는 X3, M은 35·X4, P·H는 X5, K·L은 40·41의 생성 결과, B는 X5·X6에서 얻는다. 기존 식별자는 해당 센터의 관리 기록을 사용한다. Y4·Y5·Y7·Y8·Y10은 후속이다. Y9는 V27에서 [12.3절](#draft-q63)대로, Y1·Y2는 V28에서 [12.1절](#draft-q61)대로, Y6은 V28에서 [순서 6](#draft-beta-order)대로 구현했다.
 
 - `Settings`는 `openBeforeMin:i,bookBeforeMin:i,cancelBeforeMin:i,remindBeforeMin:i,waitCapacity:i`다. O2·39 모두 remindBeforeMin ≥ 1, 나머지 ≥ 0, openBeforeMin > bookBeforeMin이다. 0분·센터 OFF는 허용하지 않는다. 120분은 개발용 예시이며 회원 푸시 OFF와 독립이다.
 - `NewLesson`은 `K,title:s,description:s,instructorName:s,startsAt:z,endsAt:z,capacity:i,isVisible:b,waitCapacity:i?`다. `Clock`은 `opensAt:z,bookingClosesAt:z,cancelClosesAt:z,remindAt:z`다. 정원 양수, 대기 정원 0 이상, 오픈 < 예약 마감 ≤ 시작 < 종료, 취소 마감 ≤ 시작, remindAt ≤ startsAt − 1분이다. 41 작성과 42 수정은 모두 최종 startsAt을 한국 시각으로 환산해 1절의 배타 상한 이상이면 INVALID_INPUT으로 거절한다.
@@ -722,7 +722,7 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 ## 11. 앱 관리자 정책 전환
 
-**적용 기준** · `983ac13` 당시에는 V20까지 구현했다. 이후 [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. [V22](../plan/stages/08-backend.md#v22-app)는 선택한 센터의 업무 18개(X3·35·X4·X5·X6, 36~38·40·41·45~52)와 그 X8을 앱 관리자에게 열었다. [V23](../plan/stages/08-backend.md#v23-app)은 직원 관리 8개와 그 X8, AM11-head의 사유, ST-history의 처리자 표시를 구현했다. 여기까지 [외부 HTTP 호출](../../contracts/README.md#staff-business)은 77개였다. [V24](../plan/stages/08-backend.md#v24-app)는 [센터 상세·생성·수정](#platform-centers) 3개와 그 X8, 회원 검색·신청의 발급 기준을 더해 80개가 됐다. [V25](../plan/stages/08-backend.md#v25-app)는 [센터 정지·복구](#center-status) 2개와 그 X8, 정지 중 제한을 더해 82개가 됐다. [7절](#admin)의 V17~20 표에서 “최고 관리자만”은 해당 버전의 제한이다. 앱 관리자 업무를 확장할 때는 [2026-12-22 확정 목표](../foundation/02-requirements.md#app-admin)를 이전 제안보다 우선한다. [V26](../plan/stages/08-backend.md#v26-app)은 회원의 X2를 더하고 A6의 결과를 나눠 83개가 됐다. [V27](../plan/stages/08-backend.md#v27-app)은 [센터 활동 이력](#draft-q63) 목록과 한 건을 더해 **85개**가 됐다. OTP 등 목표 열과 11.1~11.4절의 나머지 요건은 아직 HTTP·SDK에 반영되지 않았다.
+**적용 기준** · `983ac13` 당시에는 V20까지 구현했다. 이후 [V21](../plan/stages/08-backend.md#v21-actor)에서 앱 관리자 내부 명령 8종과 처리자 참조 7곳을 추가했다. [V22](../plan/stages/08-backend.md#v22-app)는 선택한 센터의 업무 18개(X3·35·X4·X5·X6, 36~38·40·41·45~52)와 그 X8을 앱 관리자에게 열었다. [V23](../plan/stages/08-backend.md#v23-app)은 직원 관리 8개와 그 X8, AM11-head의 사유, ST-history의 처리자 표시를 구현했다. 여기까지 [외부 HTTP 호출](../../contracts/README.md#staff-business)은 77개였다. [V24](../plan/stages/08-backend.md#v24-app)는 [센터 상세·생성·수정](#platform-centers) 3개와 그 X8, 회원 검색·신청의 발급 기준을 더해 80개가 됐다. [V25](../plan/stages/08-backend.md#v25-app)는 [센터 정지·복구](#center-status) 2개와 그 X8, 정지 중 제한을 더해 82개가 됐다. [7절](#admin)의 V17~20 표에서 “최고 관리자만”은 해당 버전의 제한이다. 앱 관리자 업무를 확장할 때는 [2026-12-22 확정 목표](../foundation/02-requirements.md#app-admin)를 이전 제안보다 우선한다. [V26](../plan/stages/08-backend.md#v26-app)은 회원의 X2를 더하고 A6의 결과를 나눠 83개가 됐다. [V27](../plan/stages/08-backend.md#v27-app)은 [센터 활동 이력](#draft-q63) 목록과 한 건을 더해 85개가 됐다. [V28](../plan/stages/08-backend.md#v28-app)은 [회원 목록·수업 일정](#draft-q61)과 [수업 종류](#draft-beta-order) 조회를 더해 **88개**가 됐다. OTP 등 목표 열과 11.1~11.4절의 나머지 요건은 아직 HTTP·SDK에 반영되지 않았다.
 
 | 업무 | V20에서 앱 관리자가 할 수 있는 일 | 확정 목표와 후속 범위 |
 |---|---|---|
@@ -802,7 +802,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 | 업무 | V20 호출 재사용과 추가 제안 | 입력·반환과 재검사 |
 |---|---|---|
-| 신청·회원 | X3·35~38·X4·X5 재사용, Y1 신규 | X3·35의 `profileVersion`, 36의 `review`·동의·본인 및 사본·확인, X4의 동일 승인, 38의 active를 유지한다. 37은 C·J 경로와 본문 `{R}`만 받는다. 신청 처리 뒤 신청자 프로필을 닫는다 |
+| 신청·회원 | X3·35~38·X4·X5 재사용, Y1(V28 구현) | X3·35의 `profileVersion`, 36의 `review`·동의·본인 및 사본·확인, X4의 동일 승인, 38의 active를 유지한다. 37은 C·J 경로와 본문 `{R}`만 받는다. 신청 처리 뒤 신청자 프로필을 닫는다 |
 | 수강권·홀딩 | 45~49 재사용 | [Issue와 P·H별 명령](#staff-business)을 유지한다. K·M·기간·횟수·회수·홀딩·예약 정리·원장과 알림을 대조한다. 47·48의 `PASS_REVOKED` 포함. 성공 뒤 X5와 허용된 X6를 다시 읽는다 |
 | 예약·명단 | X6·50~52 재사용 | 50의 동일 C·M·L·P, 충돌·잔여·기간·대기 B 유지, 51의 확정 B·경고, 52의 유효 대기를 검사한다. 관리자 대리 업무에서 회원 13~17을 부르지 않는다 |
 | 수업·출석 | 40·41 재사용. 42~44·53은 [경로표](#id-map)와 [7절](#staff-business)의 미구현 설계 | K·시간·정원·Clock·예약 상태 검사 유지. 42는 종료·폐강 후 어떤 수정도 `STATE_CHANGED`(D-12). 44·53의 실행 직전 대조는 [사유 표](#draft-q63)를 따른다 |
@@ -810,11 +810,13 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 | 공지 | 관리자 26·27과 54 신규 | GET `…/announcements` → `Notice[]`, GET `…/announcements/{announcementId}` → `{Notice,body:s}`. [6절](#push) 정렬과 필드 유지. POST `…/announcements` `{title:s,body:s,isPinned:b,R}` → G. 공백 제목·본문 거절, active별 알림 동시 확정. 코치는 각 `notice_read`·`notice_manage` 필요 |
 | 설정 | Y7 신규 제안, 39 설계 | GET `…/settings` → `{Settings}`, PUT `…/settings` `{Settings,R}` → C. 둘 다 최고 관리자·앱 관리자만. [AW-50](../admin-web/screen-specs-account-settings.md#aw-50)에서 저장 직전·직후 Y7을 다시 읽는다. 설정 누락은 오류다. 다섯 값이 전부 같으면 `INVALID_INPUT`, 기존 회차는 유지한다 |
 
-- **Y1 제안** · [AW-12](../admin-web/screen-specs-members.md#requests)에서 개인정보가 URL에 남지 않도록 POST `…/members/query`를 읽기 전용으로 쓴다. 본문 `{name:s?,phoneDigits:s?,statuses:s[]?}`. 이름 부분 일치·번호 숫자 부분 일치·상태 집합을 함께 적용한다. 생략 시 전체, 빈 검색어·숫자 외 문자(번호)·빈 상태 집합·미지원 상태는 입력 오류다. `{M,status:active/disconnected/withdrawn,name:s,phone:Phone,birthDate:d}[]`를 이름·M순으로 준다. 전체 번호와 생년월일을 포함하고 성별은 뺀다. active는 현재값, 종료는 최신 사본이다. 명단을 채우려고 Y1을 부르지 않는다.
-  - **번호 대조 제안** · [Spring의 번호 정규화](../../backend/src/main/java/com/gymapp/auth/PhoneNumbers.java)와 [3절 Phone](#auth)을 유지한다. `phoneDigits`는 전체 번호 입력과 구별해 앞의 0을 유지한 ASCII 숫자 1~12자리 문자열만 받는다. 서버는 같은 C에서 열람 가능한 현재값 또는 종료 사본의 `8210` 뒤 8자리 번호와, 맨 앞 `82`만 `0`으로 바꾼 국내 표기 양쪽에 연속 부분 일치를 적용한다. 어느 쪽이든 맞으면 M당 한 번만 반환한다. 예를 들어 `821012345678`은 `010`·`0101234`·`3456`·`82101234`로 찾을 수 있다. DB와 반환 `phone`은 `8210` 형식 그대로다. 하이픈·공백을 포함하거나 길이를 벗어나면 400 `INVALID_INPUT`이다. 검색값은 로그·분석에 남기지 않는다.
+- **Y1(V28 구현)** · [AW-12](../admin-web/screen-specs-members.md#requests)에서 개인정보가 URL에 남지 않도록 POST `…/members/query`를 읽기 전용으로 쓴다. 본문 `{name:s?,phoneDigits:s?,statuses:s[]?}`. 이름 부분 일치·번호 숫자 부분 일치·상태 집합을 함께 적용한다. 생략 시 전체, 빈 검색어·숫자 외 문자(번호)·빈 상태 집합·미지원 상태는 입력 오류다. `{M,status:active/disconnected/withdrawn,name:s,phone:Phone,birthDate:d}[]`를 이름·M순으로 준다. 전체 번호와 생년월일을 포함하고 성별은 뺀다. active는 현재값, 종료는 최신 사본이다. 명단을 채우려고 Y1을 부르지 않는다.
+  - **번호 대조(V28 구현)** · [Spring의 번호 정규화](../../backend/src/main/java/com/gymapp/auth/PhoneNumbers.java)와 [3절 Phone](#auth)을 유지한다. `phoneDigits`는 전체 번호 입력과 구별해 앞의 0을 유지한 ASCII 숫자 1~12자리 문자열만 받는다. 서버는 같은 C에서 열람 가능한 현재값 또는 종료 사본의 `8210` 뒤 8자리 번호와, 맨 앞 `82`만 `0`으로 바꾼 국내 표기 양쪽에 연속 부분 일치를 적용한다. 어느 쪽이든 맞으면 M당 한 번만 반환한다. 예를 들어 `821012345678`은 `010`·`0101234`·`3456`·`82101234`로 찾을 수 있다. DB와 반환 `phone`은 `8210` 형식 그대로다. 하이픈·공백을 포함하거나 길이를 벗어나면 400 `INVALID_INPUT`이다. 검색값은 로그·분석에 남기지 않는다.
+  - **V28에서 정한 세부** · 이름은 앞뒤 공백을 빼고 영문 대소문자를 가리지 않으며 `%`·`_`·`\`도 글자 그대로 찾는다. 공백뿐인 이름, 문자열이 아닌 값, 모르는 키, 질의 문자열이 붙은 요청은 `INVALID_INPUT`이다. 키가 null이면 생략과 같다. 연결이 끝난 회원의 현재 이름·번호로는 찾을 수 없다. 페이지 나누기는 없다.
 - **X5와 X6** · [AW-13](../admin-web/screen-specs-members.md#aw-13)은 `{M,today:d,status,Profile,phone:Phone,passes,bookings}`로 성별까지 본다. `passes`와 예약의 P, L, B 및 확정 건의 `cancelReview:s,warningRequired:b,noteRequired:b`는 [7절](#staff-business)의 권한별 키를 따른다. 앱 관리자는 전부 받으며 확정 건 `noteRequired=true`다. 코치는 회원 조회만으로도 예약 제목·시각·상태·출석을 읽는다. X6의 `confirmed`·`waiting`에는 B·M·이름·상태·순번·출석과 허용된 확정 건 대조값만 준다. 개인정보는 이름만이며 P·전화·생일·성별을 제외한다. 이력은 [U44·52](#draft-q63)로 다시 제한한다.
-- **수업 일정 조회 제안** · [Y2](../admin-web/screen-specs-classes.md#requests)는 GET `…/classes`에 `Range` 또는 비어 있지 않은 반복 질의 `classIds:u[]` 중 하나를 받는다. 두 경우 모두 성공 `data`는 `{today:d,asOf:z,classes:{Lesson,isVisible:b,confirmedCount:i,waitingCount:i}[]}`다. 세 키는 필수·null 금지다. `classes`는 미노출·폐강을 포함해 시작 시각·L순으로 정렬한다. 각 행은 [Lesson](#class)에 노출 여부와 확정·유효 대기 수를 더한다. 코치는 `schedule_read`가 필요하다. Y1·X5는 `member_read`, X6은 `roster_read`가 필요하다.
-  - **ID 집합 제안** · [AW-22·23·27](../admin-web/screen-specs-classes.md#requests)의 한 건 조회도 같은 규칙이다. 기간과 ID 동시 지정·둘 다 생략·불완전한 기간·빈 값·UUID 형식 오류·중복은 400 `INVALID_INPUT`이다. 서버는 C·업무 권한 확인 뒤 같은 조회 시점에 해당 C에서 읽을 수 있는 L 집합과 요청 집합의 일치를 검사한다. 타 센터·없는 수업·열람 불가 수업이 한 건이라도 섞이면 전부 403 `ACCESS_DENIED`다. 어느 ID가 원인인지, 일치 건수나 일부 행은 주지 않는다. 화면은 변경을 보류하고 C·권한 확인 후 허용된 기간으로 다시 읽는다. ID를 쪼개 재시도하지 않는다. 정상 기간 조회의 빈 결과는 성공이다.
+- **수업 일정 조회(V28 구현)** · [Y2](../admin-web/screen-specs-classes.md#requests)는 GET `…/classes`에 `Range` 또는 비어 있지 않은 반복 질의 `classIds:u[]` 중 하나를 받는다. 두 경우 모두 성공 `data`는 `{today:d,asOf:z,classes:{Lesson,isVisible:b,confirmedCount:i,waitingCount:i}[]}`다. 세 키는 필수·null 금지다. `classes`는 미노출·폐강을 포함해 시작 시각·L순으로 정렬한다. 각 행은 [Lesson](#class)에 노출 여부와 확정·유효 대기 수를 더한다. 코치는 `schedule_read`가 필요하다. Y1·X5는 `member_read`, X6은 `roster_read`가 필요하다.
+  - **ID 집합(V28 구현)** · [AW-22·23·27](../admin-web/screen-specs-classes.md#requests)의 한 건 조회도 같은 규칙이다. 기간과 ID 동시 지정·둘 다 생략·불완전한 기간·빈 값·UUID 형식 오류·중복은 400 `INVALID_INPUT`이다. 서버는 C·업무 권한 확인 뒤 같은 조회 시점에 해당 C에서 읽을 수 있는 L 집합과 요청 집합의 일치를 검사한다. 타 센터·없는 수업·열람 불가 수업이 한 건이라도 섞이면 전부 403 `ACCESS_DENIED`다. 어느 ID가 원인인지, 일치 건수나 일부 행은 주지 않는다. 화면은 변경을 보류하고 C·권한 확인 후 허용된 기간으로 다시 읽는다. ID를 쪼개 재시도하지 않는다. 정상 기간 조회의 빈 결과는 성공이다.
+  - **V28에서 정한 세부** · 기간은 한 번에 최대 93일, `classIds`는 1~100개이며 넘으면 `INVALID_INPUT`이다. 대소문자만 다른 같은 UUID도 중복이다. 쉼표로 이은 값과 모르는 질의 키는 거절한다. `confirmedCount`는 정원을 넘을 수 있고, `waitingCount`는 X6처럼 `asOf`가 취소 마감 전일 때만 센다. 폐강 여부는 `cancelledAt`으로 본다.
 - **조회 시각과 오늘** · 서버 판정 시각 `asOf`(RFC 3339, UTC Z)와 그 시각의 한국 날짜 `today`(Asia/Seoul, YYYY-MM-DD)는 응답 전체에 한 번씩 준다. 모든 행의 유효 대기와 진행·종료 표시는 같은 `asOf`를 기준으로 한다. [AW-20](../admin-web/screen-specs-classes.md#aw-20)은 처음 열 때 PC 날짜로 하루를 조회한다. PC 날짜와 `today`가 다르면 `classes=[]`여도 같은 C에서 `today`의 한국 자정부터 다음 날 자정 전까지 다시 조회한다. 그 결과로 일정이나 수업이 없다는 안내를 표시한다. 사용자가 직접 고른 날짜·기간은 보정하지 않는다.
 - Y7을 별도 조회로 두는 이유는 앱 관리자의 Y3가 비고 로그인마다 설정이 필요하지 않기 때문이다(N-3 제안). Y4·5 등 [별도 요청](../admin-web/backend-requests.md#requests)은 여는 시점에 같은 C·처리자 기준을 적용한다.
 
@@ -822,9 +824,9 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 #### 순서 6의 다음 계약
 
-이번 보완 뒤 아래 순서로 베타 계약을 각각 작성할 예정이다. [화면별 요청](../admin-web/screen-flows.md#premise)과 [직원 권한표](../admin-web/screen-specs-staff.md#permissions)를 기준으로 한다. V20에는 아래 호출이 없고 이 절에서 경로와 입출력을 확정하지 않는다.
+이번 보완 뒤 아래 순서로 베타 계약을 각각 작성할 예정이다. [화면별 요청](../admin-web/screen-flows.md#premise)과 [직원 권한표](../admin-web/screen-specs-staff.md#permissions)를 기준으로 한다. V20에는 아래 호출이 없다. 1번은 V28에서 구현했고 나머지는 이 절에서 경로와 입출력을 확정하지 않는다.
 
-1. Y6 수업 종류 목록은 수강권 조회·관리와 수업 관리에서 허용된 K와 이름을 고를 수 있게 한다.
+1. Y6 수업 종류 목록은 수강권 조회·관리와 수업 관리에서 허용된 K와 이름을 고를 수 있게 한다. **V28 구현** · GET `…/class-types` → `{classTypeId:u,name:s,createdAt:z}[]`. 그 센터의 모든 종류를 이름·ID순으로 준다. 이름은 겹칠 수 있어 만든 시각을 함께 준다. `pass_read`·`pass_manage`·`class_manage` 중 하나가 있는 코치, 최고 관리자, 센터를 고른 앱 관리자가 부르며 정지한 센터에서도 된다.
 2. [AW-05](../admin-web/screen-specs-common.md#aw-05)의 Y8 오늘 수업·예약·출석 집계(D-14)와 날짜 제한 없는 승인 대기 건수는 분리한다. 대시보드 기본 권한에는 집계만 준다. X3·X6의 개인정보나 개별 행을 집계용으로 내려주지 않는다.
 3. [AW-31](../admin-web/screen-specs-members.md#aw-31)의 Y10 대신 홀딩 신청은 관리자 변경이다. 회원 19와 같은 제한, 비활성 회원 거절(D-18), 성공 알림 한 건(D-17), R·X8과 Y9를 함께 다룬다.
 4. [수업 템플릿](../admin-web/screen-specs-class-templates.md#requests)은 TM1 조회·TM2 등록이 요청 범위다. TM3 수정·TM4 삭제는 제안이며, 서버 준비가 늦으면 수업 복사부터 연다(U21).
@@ -937,7 +939,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 - `operation`은 아래 [행위표](#draft-y9-operations)의 동작명이고 `targetType`은 같은 행의 대상 유형이다. ST-history는 [7절의 계정 동작과 정렬](#staff-accounts)을 유지한다. 직원 이력 표 39와 신규 이력에서 같은 사건은 한 번만 보인다. 표 39의 기존 7종은 최고 관리자 발급·초기화이면 앱 관리자, 코치 변경이면 최고 관리자로 분류한다. 전환 후에는 실제 처리자 종류를 명시한다. 과거에 없던 사유나 전후 값은 만들지 않는다.
 - **모든 센터 이력** · 앱 관리자 처리 행은 `actorRole=app_admin`으로만 표시한다. 해당 행에서 `actorLoginId`·처리자 계정 ID·자격 ID를 응답에서 빼고 ‘앱 관리자’로 그린다. 직원 처리 건에만 `actorLoginId:s`를 준다. 역할은 처리 당시 기준이다. `accountId:u`는 ST-history의 **대상** 계정 키로 해당 센터를 선택한 앱 관리자와 그 센터 최고 관리자에게만 준다. Y9 대상은 허용된 경우에만 `targetId:u`로 표시한다. 거절 신청 프로필과 삭제되어 볼 수 없는 참조는 복원하지 않는다.
-- **현재 열람자별 선택 키** · 최고 관리자와 해당 C를 선택한 앱 관리자는 Y9에서 현재 열람 가능한 대상의 `targetId:u`와 [아래 표시명](#draft-y9-labels)을 받는다. `history_read` 코치는 대상 계정 ID·표시명·권한 차이를 받지 않는다. 다른 대상도 현재 업무별 열람 범위 안에서만 식별한다. 이력 권한 없는 코치와 회원은 Y9·ST-history를 열 수 없다.
+- **현재 열람자별 선택 키** · 최고 관리자와 해당 C를 선택한 앱 관리자는 Y9에서 현재 열람 가능한 대상의 `targetId:u`와 [아래 표시명](#draft-y9-labels)을 받는다. `history_read` 코치는 대상 계정 ID·표시명·권한 차이를 받지 않는다. 다른 대상도 현재 업무별 열람 범위 안에서만 식별한다. 예약 행의 `targetId`는 이력 권한만으로 주지만 취소 권한을 뜻하지 않으며, 취소 같은 변경 때는 서버가 `booking_manage`를 따로 검사한다. 이력 권한 없는 코치와 회원은 Y9·ST-history를 열 수 없다.
 - **[U52 정정 확정](../foundation/02-requirements.md#admin-changes)** · 해당 C를 선택한 앱 관리자와 해당 센터 최고 관리자는 **Y9 상세**에서 U50 사건의 `reason:s,before:object,after:object`를 위 표의 형태로 읽는다. 본인 처리 건으로 한정하지 않는다. 48·51도 사유 키는 `reason` 하나다. U50 이외 사건·과거 미수집 건, 코치·회원 응답, Y9 목록·ST-history·보안 기록·X8에는 이 세 키를 넣지 않는다. 직원 48·51의 기존 사유는 이 초안으로 공개하지 않는다. 회원 기록·알림·X5·원장 조회로도 우회 노출하지 않는다.
 - 기간은 한국 날짜 `fromDate` 포함·`untilDate` 제외다. 서버는 허용한 행·키로만 목록·상세·검색·필터·건수를 계산한다. 화면은 내려받은 범위 안에서만 나눠 표시한다. 실패 시 조건을 유지하고 조회만 재시도하되 권한 상실·전환 시 펼친 자료까지 지운다. 한 번에 최대 93일이며 넘으면 `INVALID_INPUT`이다. 더 오래된 기록은 기간을 옮겨 본다. 센터 이력을 지우는 작업은 없다.
 - **AM10 검토** · 지원 목록과 전용 이력은 폐기했다. 일반 이력은 04의 권한 이력을 보존하고 Y9·ST-history와 [앱 관리자 기록](#draft-q65)으로 목적과 권한을 나눈다. 별도 AM10에 다시 합치면 센터별 공개 범위와 계정 보안 기록이 섞이므로 이 초안에는 추가하지 않는다.
@@ -973,7 +975,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 [AW-60](../admin-web/screen-specs-common.md#aw-60)의 한글 표시는 웹에서 아래 표로 변환한다. 서버 필터는 필수 `Range`에 **선택한 동작명 하나**를 `operation=admin_cancel_booking`처럼 붙여 정확히 일치하는 사건만 조회한다. 전체는 키를 생략한다. 빈 값·중복 지정·한글 이름·미지원 코드·잘못된 기간·숨긴 키의 검색이나 필터는 400 `INVALID_INPUT`이다. 허용된 조건의 결과 없음은 `[]`다. 이력 권한은 같은 C의 다른 처리자 행까지 허용하며 대상 열람 제한은 필터 유무와 관계없이 같다.
 
-‘현행’은 [V19 계정 7종](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)과 [V20까지의 센터 업무 13종](../../backend/src/main/resources/db/migration/V20__staff_business_permissions.sql)에 **변경 호출이 있다**는 뜻이다. Y9는 V27에서 ‘현행’과 V24·V25 구현 행 **24개**로 열었다. 모르는 질의 키도 거절한다. 설계·후속 행은 해당 변경을 열 때 `private.activity_operations`와 계약의 `ActivityOperation`에 함께 추가하며 그 전에는 필터에서 거절한다. `announcement`·`classTemplate` 표시도 그때 더한다. 조회·로그인·본인 인증·배치·회원 동작·실패·X8·철회한 지원 연결은 제외한다.
+‘현행’은 [V19 계정 7종](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)과 [V20까지의 센터 업무 13종](../../backend/src/main/resources/db/migration/V20__staff_business_permissions.sql)에 **변경 호출이 있다**는 뜻이다. Y9는 V27에서 ‘현행’과 V24·V25 구현 행 **24개**로 열었다. 모르는 질의 키도 거절한다. 설계·후속 행은 해당 변경을 열 때 `private.activity_operations`와 계약의 `ActivityOperation`에 함께 추가하며 그 전에는 필터에서 거절한다. `announcement`·`classTemplate` 표시도 그때 더한다. **53을 열 때**는 `private.activity_operations`, 계약의 `ActivityOperation`, 전후 값의 키 표 `private.activity_change`를 함께 고치고 시험의 53 예외도 없앤다. 하나라도 빠뜨리면 53 기록이 든 기간의 이력 조회가 500이 된다. 조회·로그인·본인 인증·배치·회원 동작·실패·X8·철회한 지원 연결은 제외한다.
 
 | 변경 | `operation` | 한글 표시명 | `targetType` | 변경 호출 |
 |---|---|---|---|---|
