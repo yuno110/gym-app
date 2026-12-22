@@ -92,7 +92,7 @@ SF 7.1절 27행 중 위 11건과 아래 3건, X3·35·36·X4·45까지 총 19건
 |---|---|---|---|---|---|---|
 | X5 | get_center_member · 회원 한 명의 정보·수강권·이력·예약 | 구현됨(답변서 1절) | 07 계약 | 베타 | AW-11(후보 상세 U26), AW-13, AW-31, AW-27, AW-30 | [MB 5절](screen-specs-members.md#aw-13) |
 | X6 | get_class_roster · 수업 명단 | 구현됨(답변서 1절) | 07 계약 | 베타 | AW-22, AW-27, AW-23 | [CL 4절](screen-specs-classes.md#aw-22) |
-| X8 | get_command_result · 응답이 끊겼을 때의 변경 결과 확인 | 구현됨(답변서 1절 및 V10) | 07 계약 | 베타. 현재 36·37·38·40·41·45~52 지원 | 모든 변경 화면 | [SF 6.1절](screen-flows.md#common), CM 4.2절 |
+| X8 | get_command_result · 응답이 끊겼을 때의 변경 결과 확인 | 구현됨(답변서 1절, V10, V19, V22~V25) | 07 계약 | 베타. 센터 업무·직원 계정·센터 생성·수정·정지·복구를 지원하며 전체 범위는 [SF 7.1절](screen-flows.md#api)을 따른다 | 모든 변경 화면 | [SF 6.1절](screen-flows.md#common), CM 4.2절 |
 
 ### 2.2 추가를 요청하는 조회와 변경
 

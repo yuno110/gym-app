@@ -40,7 +40,7 @@
 
 - 경로의 `…`는 `/api/v1/admin/centers/{centerId}`다. 46~49는 [V10 관리자 경로](backend-requests.md#followup)와 X8이 구현됐다. 46~48 결과는 passId, 49는 holdId다.
 - 구현된 호출(X3·35·36·37·X4·45)의 거절 조건과 코드는 컨트롤러가 부르는 DB 함수에서 읽어 각 화면 ⑤에 적었다. DB 함수가 내는 SQLSTATE는 Spring이 07의 코드로 바꾼다(GA002 = INVALID_INPUT, GA004 = ACCESS_DENIED, GA005 = STATE_CHANGED, GA006 = REQUEST_CONFLICT, `be/common/db/SqlStateErrorTranslator.java:22-26`).
-- X5는 GET `…/members/{centerMemberId}`로 M·today·status·Profile·phone·회수권을 포함한 passes(revokedAt)·bookings를 준다. X8은 현재 36·37·38·40·41·45~52에만 적용한다. 알림 생성과 별도로 24 발송 대기는 미구현이다.
+- X5는 GET `…/members/{centerMemberId}`로 M·today·status·Profile·phone·회수권을 포함한 passes(revokedAt)·bookings를 준다. 이 문서의 구현된 변경 36·37·38·45~49는 모두 X8로 확인한다. 전체 지원 범위는 [SF 7.1절](screen-flows.md#api)을 따른다. 알림 생성과 별도로 24 발송 대기는 미구현이다.
 - **Y6**: 수업 종류 목록에 이 문서가 붙인 임시 이름이고 SF 7.2절 Y6 행도 이 이름을 쓴다 **[제안]**. 이 조회를 베타 전에 추가 요청하는 것은 **[확정 U6]** 이다(SF 2.1절 U6). 서버에 구현된 뒤에도(GET `…/class-types`, V28) 이 문서들은 같은 이름으로 부른다.
 
 <a id="aw-10"></a>
@@ -164,7 +164,7 @@
 
 | 조건 | 보내는 값 | 비었을 때 |
 |---|---|---|
-| 이름 | `name`(일부 일치, 영문 대소문자를 가리지 않음). 화면에서 앞뒤 공백을 탭·전각 공백까지 지우고 보낸다 | 키를 보내지 않는다. 빈 문자열이나 공백만 보내면 입력 오류다 |
+| 이름 | `name`(일부 일치, 영문 대소문자를 가리지 않음). 화면에서 앞뒤 공백을 탭·전각 공백까지 지우고 보낸다 | 지운 뒤 비었으면 키를 보내지 않는다. 서버는 빈 문자열이나 일반 공백만 받으면 입력 오류로 거절한다. 탭·전각 공백은 서버가 지우지 않고 글자 그대로 찾으므로 화면에서 먼저 지운다 |
 | 휴대폰 번호 | `phoneDigits`. 하이픈과 공백을 지운 숫자 1~12자리 문자열. 맨 앞의 0도 그대로 보낸다 | 키를 보내지 않는다 |
 | 상태 | `statuses`. 고른 상태의 목록(중복 없음) | 빈 목록을 보내지 않고 위 안내로 막는다. 전체를 볼 때는 키를 생략한다 |
 
