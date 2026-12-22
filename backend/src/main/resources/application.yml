@@ -77,6 +77,14 @@ gym:
         global-window-max: 60
         phone-daily-max: 10
         global-daily-max: 5000
+    # 앱 관리자 로그인의 인증 앱 확인(07 12.5절). 실패 횟수와 잠금은 아래 password.lockout을 함께 쓴다.
+    admin-otp:
+      # 인증 앱 비밀값의 암호화 열쇠. "번호:Base64 32바이트"를 쉼표로 잇고 맨 앞이 지금 쓰는 열쇠다(backend/README.md).
+      # 없거나 틀리면 앱 관리자 로그인만 503으로 닫히고 기동 로그에 원인이 남는다. 확인을 건너뛰는 설정은 없다.
+      keys: ${GYM_ADMIN_OTP_KEYS:}
+      # 인증 앱에 보이는 서비스 이름
+      issuer: ${GYM_ADMIN_OTP_ISSUER:gym-app}
+      challenge-ttl: 5m
     # 01 조회만 센다. A1 발송·재요청 간격과 독립적이며 일일 상한은 직전 24시간 기준이다.
     phone-status:
       phone-window: 1h

@@ -8,7 +8,7 @@ import { client as adminClient } from './generated/admin/client.gen';
 import { capture, failure, report, requestValidator, success } from './tools/verify';
 
 type Fixtures = {
-  port: number; centerId: string; otherCenter: string; operatorPassword: string; member: string;
+  port: number; centerId: string; otherCenter: string; operatorPassword: string; phonePort: number; member: string;
   share: string; service: string; privacy: string; today: string;
   signup: { phone: string; code: string; nextPhone: string; nextCode: string };
 };
@@ -27,15 +27,70 @@ const day = (offset: number) => new Date(Date.parse(f.today) + offset * 86400000
 
 // Node Fetch에는 브라우저 쿠키 저장소가 없다. 시험에서만 응답 쿠키를 다음 한 요청에 직접 연결한다.
 const headers = { Origin: 'http://localhost:5173', 'X-Admin-Request': '1' } as const;
+type LoginInput = Parameters<typeof admin.adminLogin>[0]['body'];
+/** 직원 로그인. 앱 관리자의 중간 단계가 오면 실패한다. */
+async function staffLogin(body: LoginInput) {
+  const login = await success(admin.adminLogin({ headers, body }));
+  assert.ok(!('step' in login));
+  return login;
+}
+const cookieOf = (response: Response | undefined, name: string) => response?.headers.getSetCookie()
+  .find(value => value.startsWith(name + '='))?.split(';')[0] ?? '';
+/** 시험 쪽 인증 앱. QR 그림만 보내고 앞 구간·지금·다음 구간의 번호를 받는다. */
+async function scan(qrPng: string): Promise<string[]> {
+  return (await fetch('http://127.0.0.1:' + f.phonePort, { method: 'POST', body: qrPng })).json();
+}
+/** 비밀번호 단계. 다음 호출에 붙일 시도와 전용 쿠키를 돌려준다. */
+async function operatorStep(step: 'enroll' | 'verify') {
+  const call = admin.adminLogin({ headers, body: { loginId: 'contract.operator', password: f.operatorPassword } });
+  const login = await success(call);
+  assert.ok('step' in login && login.step === step);
+  const cookie = cookieOf((await call).response, '__Secure-gym-admin-otp');
+  assert.ok(cookie.length > 40);
+  return { challengeId: login.challengeId, headers: { ...headers, Cookie: cookie } };
+}
+/** 앱 관리자의 첫 등록, 다음 로그인, 기기 교체와 취소. */
+async function signInOperator() {
+  const first = await operatorStep('enroll');
+  const { qrPng } = await success(admin.adminOtpEnroll({ headers: first.headers, body: { challengeId: first.challengeId } }));
+  const numbers = await scan(qrPng);
+  await failure(admin.adminOtpVerify({ headers, body: { challengeId: first.challengeId, code: numbers[0] } }), 403, 'ACCESS_DENIED');
+  const enrolled = await success(admin.adminOtpVerify({ headers: first.headers, body: { challengeId: first.challengeId, code: numbers[0] } }));
+  const next = await operatorStep('verify');
+  await failure(admin.adminOtpEnroll({ headers: next.headers, body: { challengeId: next.challengeId } }), 403, 'ACCESS_DENIED');
+  await failure(admin.adminOtpVerify({ headers: next.headers, body: { challengeId: next.challengeId, code: numbers[0] } }), 400, 'INVALID_INPUT');
+  const call = admin.adminOtpVerify({ headers: next.headers, body: { challengeId: next.challengeId, code: numbers[1] } });
+  const { accessToken: auth } = await success(call);
+  assert.ok(cookieOf((await call).response, '__Secure-gym-admin').length > 40);
+  await failure(admin.adminOtpVerify({ headers: next.headers, body: { challengeId: next.challengeId, code: numbers[2] } }), 409, 'STATE_CHANGED');
+  assert.deepEqual(await success(admin.adminOtpStatus({ auth })),
+    { registered: true, version: 1, replacementId: null, state: 'none', expiresAt: null });
+  const start = () => success(admin.adminOtpReplace({ headers, auth, body: { password: f.operatorPassword } }));
+  const dropped = await start();
+  const { replacementId } = dropped;
+  assert.deepEqual(await success(admin.adminOtpStatus({ auth })),
+    { registered: true, version: 1, replacementId, state: 'pending', expiresAt: dropped.expiresAt });
+  assert.deepEqual(await success(admin.adminOtpReplaceCancel({ headers, auth, body: { replacementId } })),
+    { replacementId, state: 'cancelled', version: 1 });
+  const chosen = await start();
+  const body = { replacementId: chosen.replacementId, expectedVersion: chosen.version, code: (await scan(chosen.qrPng))[0] };
+  assert.deepEqual(await success(admin.adminOtpReplaceConfirm({ headers, auth, body })),
+    { replacementId: chosen.replacementId, state: 'completed', version: 2 });
+  await failure(admin.adminOtpReplaceConfirm({ headers, auth, body }), 409, 'STATE_CHANGED');
+  await failure(admin.adminMe({ auth: enrolled.accessToken }), 401, 'SESSION_INVALID');
+  return auth;
+}
+
 async function signInAdmin(temporary: string) {
   const loginId = ' Contract.Head ';
-  const first = await success(admin.adminLogin({ headers, body: { loginId, password: temporary } }));
+  const first = await staffLogin({ loginId, password: temporary });
   assert.equal(first.passwordChangeRequired, true);
   await failure(admin.adminMe({ auth: first.accessToken }), 403, 'ACCESS_DENIED');
   await success(admin.adminInitialPassword({ headers, auth: first.accessToken, body: { password } }));
   await failure(admin.adminMe({ auth: first.accessToken }), 401, 'SESSION_INVALID');
   const normal = admin.adminLogin({ headers, body: { loginId, password } });
-  assert.equal((await success(normal)).passwordChangeRequired, false);
+  const signed = await success(normal);
+  assert.ok(!('step' in signed) && !signed.passwordChangeRequired);
   const cookie = (await normal).response?.headers.get('set-cookie')?.split(';')[0];
   assert.ok(cookie && cookie.startsWith('__Secure-gym-admin='));
   const rotated = await success(admin.adminRefresh({ headers: { ...headers, Cookie: cookie } }));
@@ -271,9 +326,9 @@ async function coachPermissions(centerMemberId: string, classId: string, passId:
   const loginId = 'contract.permissions';
   const coach = await success(admin.issueCoach({ ...center, body: { ...key(), loginId, permissions: ['member_read'] } }));
   assert.ok('temporaryPassword' in coach);
-  const first = await success(admin.adminLogin({ headers, body: { loginId, password: coach.temporaryPassword } }));
+  const first = await staffLogin({ loginId, password: coach.temporaryPassword });
   await success(admin.adminInitialPassword({ auth: first.accessToken, headers, body: { password } }));
-  const { accessToken: auth } = await success(admin.adminLogin({ headers, body: { loginId, password } }));
+  const { accessToken: auth } = await staffLogin({ loginId, password });
   let version = 1;
   const change = (permissions: admin.StaffPermissions) => success(admin.replaceCoachPermissions({
     auth: f.admin, path: { ...path, accountId: coach.accountId }, body: { ...key(), expectedVersion: version++, permissions },
@@ -327,10 +382,7 @@ async function coachPermissions(centerMemberId: string, classId: string, passId:
 }
 
 async function staffAccounts() {
-  const login = await success(admin.adminLogin({ headers, body: {
-    loginId: 'contract.operator', password: f.operatorPassword,
-  } }));
-  const auth = login.accessToken;
+  const auth = await signInOperator();
   const gyms = await success(admin.listStaffCenters({ auth }));
   assert.ok(gyms.some(gym => gym.centerId === path.centerId && !gym.headIssued));
   const issue = { auth, path, body: { ...key(), loginId: 'contract.head' } };
@@ -361,11 +413,9 @@ async function staffAccounts() {
   // 결과를 모르면 원 변경은 재전송하지 않는다.
   assert.deepEqual(await success(admin.getCommandResult({ auth: f.admin, body: { ...command, ...key() } })),
     { state: 'UNKNOWN' });
-  const restricted = await success(admin.adminLogin({ headers, body: {
-    loginId: input.loginId, password: coach.temporaryPassword,
-  } }));
+  const restricted = await staffLogin({ loginId: input.loginId, password: coach.temporaryPassword });
   await success(admin.adminInitialPassword({ auth: restricted.accessToken, headers, body: { password } }));
-  const worker = await success(admin.adminLogin({ headers, body: { loginId: input.loginId, password } }));
+  const worker = await staffLogin({ loginId: input.loginId, password });
   const scope = { auth: worker.accessToken, path };
   await failure(admin.listCoaches(scope), 403, 'ACCESS_DENIED');
   const seen = await success(admin.listStaffHistory(scope));

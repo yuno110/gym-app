@@ -673,6 +673,20 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V33 `accept_command`·`run_command`·`get_command_result`·`business_access`·`app_business_actor`·`activity_operations`·`activity_rows`, `center_actions`의 동작 CHECK | 새 동작과 템플릿 이름 표시를 더했다 |
 | 없음 | 40 `app.class_templates`, `core.save_class_template`·`delete_class_template`·`require_class_template`, `private.get_center_settings`·`list_class_templates` |
 
+## V35 앱 관리자 인증 앱 (2026-12-23)
+
+옛 이관에 없던 기능이라 새로 만들었다.
+
+| 기존 구현 | V35 변경 |
+|---|---|
+| V18 `admin_finish` | 삭제하고 9인자로 다시 만들었다. 앱 관리자는 S 대신 42를 받는다 |
+| V18 `admin_live`·`admin_fail`·`admin_password` | 번호 확인 시각을 판정하고, 앱 관리자의 실패를 기록하고, 비밀번호 변경 때 로그인 시도를 닫는다 |
+| V17 `bootstrap_app_admin`(3인자) | 삭제하고 OTP 초기화 인자를 더한 4인자로 다시 만들었다 |
+| V21 `rotate_app_qualification` | 자격이 바뀌면 시도와 후보를 닫는다 |
+| V16 `prune_auth` | 42~44 정리를 더했다. 기존 정리는 그대로다 |
+| 32·35 | 32 `app_otp_at`, 35의 `otp_replace`를 더했다. 앱 관리자의 S와 갱신 토큰만 지우고 다른 행은 그대로다 |
+| 없음 | 41~44, `app_otp_*`·`app_replace_*` 함수, 세션 삭제 트리거 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

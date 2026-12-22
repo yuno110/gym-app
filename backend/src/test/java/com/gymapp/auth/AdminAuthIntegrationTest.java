@@ -34,6 +34,7 @@ class AdminAuthIntegrationTest extends CenterIntegrationTestSupport {
 	private static final String NEXT = "Other!12345";
 	@Autowired PasswordEncoder encoder;
 	UUID app;
+	private OtpApp phone;
 
 	record Staff(UUID account, String login, String temporary) {}
 
@@ -75,8 +76,21 @@ class AdminAuthIntegrationTest extends CenterIntegrationTestSupport {
 		return new Reply(response.statusCode(), this.objectMapper.readTree(response.body()), response);
 	}
 
+	/** 앱 관리자는 V35부터 비밀번호 뒤에 인증 앱 번호까지 확인한다. 같은 시각의 여러 로그인을 위해 쓴 번호 기록만 되돌린다. */
 	private Reply signIn(String id, String pass) throws Exception {
-		return browser("POST", BASE + "login", null, Map.of("loginId", id, "password", pass), null, ORIGIN, true);
+		Reply first = browser("POST", BASE + "login", null, Map.of("loginId", id, "password", pass), null, ORIGIN, true);
+		if (first.status() != 200 || !first.data().has("step")) return first;
+		String challenge = first.data().path("challengeId").asString();
+		String otpCookie = first.raw().headers().allValues("Set-Cookie").get(1).split(";")[0];
+		if (first.data().path("step").asString().equals("enroll")) {
+			this.phone = OtpApp.scan(browser("POST", BASE + "otp/enrollment", null, Map.of("challengeId", challenge),
+					otpCookie, ORIGIN, true).data().path("qrPng").asString());
+		}
+		try (Connection db = deployConnection()) {
+			exec(db, "update private.admin_otp set last_step=0 where secret is not null");
+		}
+		return browser("POST", BASE + "otp/verify", null,
+				Map.of("challengeId", challenge, "code", this.phone.code(this.clock.base())), otpCookie, ORIGIN, true);
 	}
 
 	private static String cookie(Reply r) {

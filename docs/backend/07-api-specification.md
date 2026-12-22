@@ -4,7 +4,7 @@
 
 [전송·공통 타입](#wire) · [실행과 오류](#command) · [로그인·종료](#auth) · [센터](#center) · [수업·수강권](#class) · [알림](#push) · [관리자](#admin) · [서버 경계](#server) · [예제](#example) · [검증표](#test) · [앱 관리자 전환](#app-admin)
 
-기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 108개 호출(회원 43개·관리자 66개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-23). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
+기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 114개 호출(회원 43개·관리자 72개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-23). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
 
 <a id="wire"></a>
 
@@ -46,7 +46,7 @@
 
 ### REST 경로와 호출 ID 대응
 
-전환 전의 혼합안(Supabase Auth 유지 + RPC와 HTTP 병행 + 조회부터 Spring 이전)은 폐기했다([전환 결정](spring-migration-decision.md) 2절). 화면 메서드·자료형·봉투·오류·정렬·R의 의미는 유지한다. 아래 표에서 회원 01~30·32·34·X1·X2, 관리자 AM1·AM2·Y3·[센터 직원 13개](#staff-accounts)·[센터 상세·생성·수정 3개](#platform-centers)·[정지·복구 2개](#center-status)·26·27·35~54·X3~X6과 승인 대기 건수, [Y1·Y2](#draft-q61)·[Y6·Y8](#draft-beta-order)·[Y9](#draft-q63)·[Y10](#proxy-hold), [Y7·39와 수업 템플릿 TM1~4](#center-settings), 공통 X8을 구현했다. 이 밖의 경로는 제안이다. 접두 `/api/v1`과 3절의 인증 경로는 인증 단계(2026-12-20)에서, 02·03·32·34 경로와 A6은 회원 기준선 단계(2026-12-20)에서, 05~10과 X3·35·36·37·X4는 업무 기준선 1부 단계(2026-12-20)에서, 13·14·16·17·18·22~25와 40·41·45는 업무 기준선 2부 단계(2026-12-20)에서 아래 표의 경로 그대로 확정했다. 2026-12-21 V15에서 04·28·X1, V16에서 01 경로를, 2026-12-22 V26에서 X2 경로를, 2026-12-23 V31에서 42~44, V33에서 26·27·29·30·54, V34에서 39 경로를 표대로 확정했다. Y7과 TM1~4 경로는 V34에서 새로 정했다. 13은 `day`, 16은 `fromDate`·`untilDate` 질의 값(YYYY-MM-DD)을 받는다. 변경 호출의 R은 본문 `requestId`이고 관리자 업무는 대상이 관리자 웹인 접근 토큰만 받는다. 센터 업무 호출은 `/api/v1/admin/centers/{centerId}` 아래에 둔다(아래 표의 `…`).
+전환 전의 혼합안(Supabase Auth 유지 + RPC와 HTTP 병행 + 조회부터 Spring 이전)은 폐기했다([전환 결정](spring-migration-decision.md) 2절). 화면 메서드·자료형·봉투·오류·정렬·R의 의미는 유지한다. 아래 표에서 회원 01~30·32·34·X1·X2, 관리자 AM1·AM2·Y3·[센터 직원 13개](#staff-accounts)·[센터 상세·생성·수정 3개](#platform-centers)·[정지·복구 2개](#center-status)·26·27·35~54·X3~X6과 승인 대기 건수, [Y1·Y2](#draft-q61)·[Y6·Y8](#draft-beta-order)·[Y9](#draft-q63)·[Y10](#proxy-hold), [Y7·39와 수업 템플릿 TM1~4](#center-settings), [앱 관리자 인증 앱 6개](#app-admin-otp), 공통 X8을 구현했다. 이 밖의 경로는 제안이다. 접두 `/api/v1`과 3절의 인증 경로는 인증 단계(2026-12-20)에서, 02·03·32·34 경로와 A6은 회원 기준선 단계(2026-12-20)에서, 05~10과 X3·35·36·37·X4는 업무 기준선 1부 단계(2026-12-20)에서, 13·14·16·17·18·22~25와 40·41·45는 업무 기준선 2부 단계(2026-12-20)에서 아래 표의 경로 그대로 확정했다. 2026-12-21 V15에서 04·28·X1, V16에서 01 경로를, 2026-12-22 V26에서 X2 경로를, 2026-12-23 V31에서 42~44, V33에서 26·27·29·30·54, V34에서 39 경로를 표대로 확정했다. Y7과 TM1~4 경로는 V34, 앱 관리자 인증 앱 경로는 V35에서 새로 정했다. 13은 `day`, 16은 `fromDate`·`untilDate` 질의 값(YYYY-MM-DD)을 받는다. 변경 호출의 R은 본문 `requestId`이고 관리자 업무는 대상이 관리자 웹인 접근 토큰만 받는다. 센터 업무 호출은 `/api/v1/admin/centers/{centerId}` 아래에 둔다(아래 표의 `…`).
 
 | ID | 경로 | ID | 경로 |
 |---|---|---|---|
@@ -100,7 +100,7 @@
 | S2·S3·S5 | Spring `@Scheduled` + ShedLock 작업 | 결정 D11 |
 | S6~S8 | Spring 발송 작업자 | 결정 D1·D11 |
 | S9 | E6·E7이 부르는 서버 함수 | – |
-| AM1·AM2·Y3 | [관리자 인증 8개 경로](#admin-auth) | 본인 인증·소속 |
+| AM1·AM2·Y3 | [관리자 인증 8개 경로](#admin-auth), V35부터 [앱 관리자 인증 앱 6개](#app-admin-otp) | 본인 인증·소속 |
 | AM3·AM6·AM-head·AM11-head·ST | [센터 직원 계정 13개 경로](#staff-accounts) | 계정·권한·이력 |
 | AM3 상세·AM4·AM5 | [센터 상세·생성·수정 3개 경로](#platform-centers) | 앱 관리자 전용 |
 | 센터 정지·복구 | [2개 경로](#center-status) | 앱 관리자 전용 |
@@ -387,7 +387,7 @@ S7·E6·E7의 pushBefore는 class_reminder만 DB 21에 복사한 시작 시각�
 
 | 호출 | 메서드와 경로 | 입력과 성공 결과 |
 |---|---|---|
-| AM1-login | POST `/auth/login` | `{loginId,password}` → Access. 관리자 전체에서 양끝 공백 제거 후 영문 소문자로 맞춘 4~30자 영문·숫자·점·밑줄·하이픈 아이디가 고유하다. 비활성·없는 아이디·만료 또는 사용된 임시값·불일치는 모두 INVALID_INPUT |
+| AM1-login | POST `/auth/login` | `{loginId,password}` → Access. 관리자 전체에서 양끝 공백 제거 후 영문 소문자로 맞춘 4~30자 영문·숫자·점·밑줄·하이픈 아이디가 고유하다. 비활성·없는 아이디·만료 또는 사용된 임시값·불일치는 모두 INVALID_INPUT. V35부터 앱 관리자만 Access 대신 `{step,challengeId,expiresAt}`를 받는다([인증 앱](#app-admin-otp)) |
 | AM1-refresh | POST `/auth/refresh` | 본문 없이 HttpOnly 갱신 쿠키로 Access와 새 쿠키를 받는다. 이미 쓴 토큰은 해당 S를 폐기한다. 갱신은 활동 시간을 늘리지 않는다 |
 | AM1-check | POST `/auth/password-check` | 일반 S에서 `{password}` 확인 → OK. 로그인 자체는 재확인 근거가 아니다 |
 | AM1-password | PUT `/auth/password` | 같은 S의 확인 후 10분 미만에 `{password}` → OK. 재확인 근거를 지우고 이 S만 유지한다. 근거가 없으면 REAUTH_REQUIRED |
@@ -401,6 +401,28 @@ Access는 `{accountId,sessionId,accessToken,expiresAt,passwordChangeRequired}`�
 센터 계정은 시스템에서 발급한 임시값으로 24시간 미만에 첫 인증을 마쳐야 한다. 성공과 동시에 소진한다. passwordChangeRequired=true이면 고정 10분 제한 S와 접근 토큰만 발급하고 이전 쿠키는 삭제한다. 최초 변경·로그아웃 외에는 업무·X8·일반 비밀번호 확인·갱신을 허용하지 않는다. 제한 S를 잃으면 재발급한다. 재발급 시 기존 S와 이전 임시값은 폐기된다. 두 변경 모두 회원과 같은 규칙(UTF-8 72바이트 이하)을 적용한다. 직전 본 비밀번호와 현재 임시값은 PASSWORD_REUSED다. 오류 시 유효한 제한 S에서 입력을 고칠 수 있다.
 
 로그인은 없는 아이디까지 아이디별 연속 5회 실패 시 15분, 관리자 IP별 1시간 20회 제한을 적용한다. 회원과 별도 집계한다. 재확인은 S별 연속 5회 실패 시 15분이다. 잠금 응답은 LOGIN_LOCKED(429)와 Retry-After 초다. [브라우저 설정과 CLI](../../backend/README.md#admin-auth)를 함께 본다.
+
+<a id="app-admin-otp"></a>
+
+### 앱 관리자 인증 앱(OTP) 로그인 (V35)
+
+[V35](../../backend/src/main/resources/db/migration/V35__app_admin_otp.sql)에서 [12.5절](#draft-q65)을 구현했다. 앱 관리자만 비밀번호 다음에 인증 앱의 6자리를 확인한다. 직원의 요청·응답·동작은 그대로다. 아래 여섯 호출도 R·X8과 C가 없고 POST에는 Origin과 `X-Admin-Request: 1`이 필수다. 모든 응답은 `no-store`다.
+
+| 호출 | 메서드와 경로 | 인증 | 입력과 성공 결과 |
+|---|---|---|---|
+| AM1-otp-enroll | POST `/auth/otp/enrollment` | 시도 쿠키 | `{challengeId}` → `{qrPng,expiresAt}`. enroll 단계만 |
+| AM1-otp-verify | POST `/auth/otp/verify` | 시도 쿠키 | `{challengeId,code}` → Access와 갱신 쿠키 |
+| AM1-otp-replace | POST `/auth/otp/replacements` | 앱 관리자 Bearer | `{password}` → `{replacementId,qrPng,expiresAt,version}` |
+| AM1-otp-confirm | POST `/auth/otp/replacements/confirm` | 앱 관리자 Bearer | `{replacementId,expectedVersion,code}` → `{replacementId,state,version}`. state는 completed |
+| AM1-otp-cancel | POST `/auth/otp/replacements/cancel` | 앱 관리자 Bearer | `{replacementId}` → `{replacementId,state,version}`. state는 cancelled |
+| AM1-otp-status | GET `/auth/otp/status` | 앱 관리자 Bearer | `{registered,version,replacementId,state,expiresAt}`. 교체 이력이 없으면 state는 none이고 ID와 시각은 null이다 |
+
+- **로그인 첫 응답** · `step`은 enroll(등록 필요) 또는 verify(번호 확인)다. 이때 이전 갱신 쿠키를 지우고 시도 쿠키 `__Secure-gym-admin-otp`를 준다(HttpOnly·Secure·SameSite=Strict, Path `/api/v1/admin/auth`, 300초). `challengeId`는 이 쿠키를 가진 브라우저에서만 쓸 수 있다. 화면은 응답에 `step`이 있는지로 직원과 앱 관리자를 구별한다. enroll과 verify의 차이는 비밀번호가 맞은 뒤에만 알 수 있다.
+- **번호** · 숫자 6자리 문자열이다. TOTP(RFC 6238) SHA-1·30초이고 앞뒤 한 구간(±30초)까지 받는다. 한 번 쓴 번호와 그보다 앞선 구간의 번호는 INVALID_INPUT이며 실패로 센다.
+- **기한** · 로그인 시도와 교체 후보는 각각 발급부터 5분이고 정각부터 쓸 수 없다. 로그인 시도의 만료는 OTP_EXPIRED, 교체 후보의 만료는 STATE_CHANGED다. QR을 다시 받아도 시도의 기한은 늘지 않는다.
+- **오류와 잠금** · [12.5절의 표](#draft-otp-errors)대로다. 비밀번호와 번호의 실패를 같은 아이디로 합쳐 5번째부터 15분, IP별 1시간 20회다. 교체의 비밀번호와 번호는 세션별로 따로 합쳐 5번째부터 15분이다.
+- **기존 앱 관리자** · V35를 적용하면 앱 관리자의 열린 세션과 갱신 수단이 모두 끝난다. 계정과 비밀번호는 그대로이고 다음 로그인에서 QR을 등록한다.
+- **열쇠 문제** · 서버의 암호화 열쇠가 없거나 틀리면 앱 관리자 로그인만 503 TEMPORARILY_UNAVAILABLE이다. 번호 확인 없이 통과시키지 않고, 비교하지 못한 확인은 실패로 세지 않는다. [열쇠 준비](../../backend/README.md#admin-otp-keys)를 본다.
 
 <a id="staff-accounts"></a>
 
@@ -852,9 +874,9 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 
 ### 11.3 앱 관리자 로그인과 기록(N-20)
 
-V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 전 앱 관리자의 일반 로그인에 인증 앱 OTP를 추가하고 완료 전에는 일반 업무를 허용하지 않는다. 중요 작업 재인증과 복구 코드는 제외한다. 직원 로그인과 본인 비밀번호 변경 전 AM1-check(D-4)는 유지한다.
+[V35](#app-admin-otp)부터 앱 관리자의 로그인에 인증 앱 OTP를 확인하고 완료 전에는 일반 업무를 허용하지 않는다. 중요 작업 재인증과 복구 코드는 제외한다. 직원 로그인과 본인 비밀번호 변경 전 AM1-check(D-4)는 유지한다.
 
-최초 등록 시 인증 앱으로 관리자 웹의 QR을 스캔한다. 기기 교체·분실 시 로그인된 관리자 웹에서 현재 비밀번호를 확인하고 QR을 스캔한 뒤 **새 인증 앱의 6자리 번호를 한 번 확인해야** 교체된다. 이는 등록 절차이며 이전 기기 번호는 요구하지 않는다. 오입력·만료 시 기존 등록을 유지한다. 로그인 불가 시 기존 U19·D-2 절차로 서버에서 직접 OTP 등록을 초기화한다. 다음 로그인 때 인증 앱으로 관리자 웹의 QR을 스캔해 다시 등록한다. 로그인 전 비밀번호만으로 재등록할 수 없다. 앱 관리자의 로그인 성공·실패와 활동 기록은 1년 보관하고 앱 관리자 화면에서 조회한다. 법정 기간은 출시 전 확인한다. [인증·복구와 기록](06-security.md#app-admin)의 경로·요청·응답은 미구현이다.
+최초 등록 시 인증 앱으로 관리자 웹의 QR을 스캔한다. 기기 교체·분실 시 로그인된 관리자 웹에서 현재 비밀번호를 확인하고 QR을 스캔한 뒤 **새 인증 앱의 6자리 번호를 한 번 확인해야** 교체된다. 이는 등록 절차이며 이전 기기 번호는 요구하지 않는다. 오입력·만료 시 기존 등록을 유지한다. 로그인 불가 시 기존 U19·D-2 절차로 서버에서 직접 OTP 등록을 초기화한다. 다음 로그인 때 인증 앱으로 관리자 웹의 QR을 스캔해 다시 등록한다. 로그인 전 비밀번호만으로 재등록할 수 없다. 앱 관리자의 로그인 성공·실패와 활동 기록은 1년 보관하고 앱 관리자 화면에서 조회한다. 법정 기간은 출시 전 확인한다. 인증·복구와 로그인·교체의 보안 기록은 V35에서 구현했다. [활동 기록 저장과 두 기록의 조회](#draft-q65)는 미구현이다.
 
 ### 11.4 변경 결과 확인
 
@@ -1153,7 +1175,9 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 ### 12.5 Q-65 · 출시 전 앱 관리자 로그인과 보안 기록
 
-[U53·N-20](06-security.md#app-admin)과 [교체 등록에 대한 추가 결정](../foundation/02-requirements.md#admin-changes)을 함께 적용한다. [현행 AM1-login](#admin-auth)은 비밀번호 확인으로 Access를 발급한다. 직원 응답은 유지한다. 앱 관리자의 평소 OTP 확인은 로그인 때만 한다. **추가 확정** · 기기 교체의 마지막 6자리 확인은 새 인증 앱 등록 절차에 포함한다. 문자 OTP·복구 코드·중요 작업 재인증은 두지 않는다. 인증 호출은 R·X8 대상에서 제외한다. 관리자 인증 POST·PUT은 허용 Origin과 `X-Admin-Request: 1`을 검사한다. QR·번호·비밀번호·토큰은 웹 주소·로그·분석·이력·브라우저 저장소에 남기지 않는다. 인증 응답은 `Cache-Control: no-store`다.
+> 로그인·등록·교체·복구는 [V35](#app-admin-otp)에서 아래 내용대로 구현했다. 이 절의 ‘제안’과 ‘신규’는 구현 전 표현이다. **활동 기록의 저장과 두 기록의 조회만 후속**이다.
+
+[U53·N-20](06-security.md#app-admin)과 [교체 등록에 대한 추가 결정](../foundation/02-requirements.md#admin-changes)을 함께 적용한다. 직원은 [AM1-login](#admin-auth)의 비밀번호 확인만으로 Access를 받는다. 앱 관리자의 평소 OTP 확인은 로그인 때만 한다. **추가 확정** · 기기 교체의 마지막 6자리 확인은 새 인증 앱 등록 절차에 포함한다. 문자 OTP·복구 코드·중요 작업 재인증은 두지 않는다. 인증 호출은 R·X8 대상에서 제외한다. 관리자 인증 POST·PUT은 허용 Origin과 `X-Admin-Request: 1`을 검사한다. QR·번호·비밀번호·토큰은 웹 주소·로그·분석·이력·브라우저 저장소에 남기지 않는다. 인증 응답은 `Cache-Control: no-store`다.
 
 #### AW-01 · 최초 등록, 서버 초기화 직후와 일반 로그인
 
@@ -1175,7 +1199,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 #### AW-04 · 휴대폰 교체·분실 시 로그인한 웹에서 다시 등록
 
-**추가 확정** · 로그인한 앱 관리자 본인이 현재 비밀번호를 확인한 뒤 관리자 웹의 QR을 새 인증 앱으로 스캔한다. **새 앱의 6자리 번호 확인에 한 번 성공해야** 교체한다. 이전 기기의 OTP는 요구하지 않는다. 이 확인 결과를 다른 업무나 D-4의 비밀번호 변경 근거로 사용하지 않는다. [AW-04](../admin-web/screen-specs-account-settings.md#aw-04)에 아래 경로와 처리를 제안한다. V20에는 모두 없는 호출이다.
+**추가 확정** · 로그인한 앱 관리자 본인이 현재 비밀번호를 확인한 뒤 관리자 웹의 QR을 새 인증 앱으로 스캔한다. **새 앱의 6자리 번호 확인에 한 번 성공해야** 교체한다. 이전 기기의 OTP는 요구하지 않는다. 이 확인 결과를 다른 업무나 D-4의 비밀번호 변경 근거로 사용하지 않는다. [AW-04](../admin-web/screen-specs-account-settings.md#aw-04)의 경로와 처리는 아래와 같다.
 
 | 신규 호출 | 입력 | 성공 data와 처리 |
 |---|---|---|
@@ -1195,17 +1219,17 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 
 #### 로그인 불가 시 서버 직접 복구와 오류
 
-- **현행** · [운영 CLI](../../backend/README.md#admin-auth)의 `admin-bootstrap create`는 최초 생성, `admin-bootstrap recover`는 유효한 앱 관리자가 한 명이고 아이디가 일치할 때 비밀번호 복구와 세션 폐기를 한다. V20은 OTP 초기화를 하지 않는다. 초기 운영자 한 명은 DB의 인원 제한이 아니다.
-- **확장 제안** · U19·D-2의 전용 운영 역할과 본인 확인 절차에서만 `admin-bootstrap recover --reset-otp`를 추가한다. 공개 HTTP 경로는 없다. 기존 대화형 아이디·운영 인증·새 비밀번호와 확인 입력을 사용한다. 일치·단독 조건을 잠금 뒤 재검사하고 이전 OTP·등록 후보·진행 중인 로그인 시도·모든 세션과 갱신 수단을 무효화한다. 다음 로그인 상태를 enroll로 바꾸고 서버 복구 사건을 기록한다. 콘솔에는 성공 시 `ENROLL_REQUIRED`, 조건 불일치·실패 시 실패와 비정상 종료만 남긴다. 실패는 전체 롤백한다. 결과 유실 시 운영 기록과 등록 상태를 먼저 확인한다. 다음 AW-01에서 비밀번호 → QR → OTP를 모두 거친다.
+- **현행** · [운영 CLI](../../backend/README.md#admin-auth)의 `admin-bootstrap create`는 최초 생성, `admin-bootstrap recover`는 유효한 앱 관리자가 한 명이고 아이디가 일치할 때 비밀번호 복구와 세션 폐기를 한다. `recover`만으로는 인증 앱 등록을 지우지 않는다. 초기 운영자 한 명은 DB의 인원 제한이 아니다.
+- **OTP 초기화(V35)** · U19·D-2의 전용 운영 역할과 본인 확인 절차에서만 `admin-bootstrap recover --reset-otp`를 쓴다. 공개 HTTP 경로는 없다. 기존 대화형 아이디·운영 인증·새 비밀번호와 확인 입력을 사용한다. 일치·단독 조건을 잠금 뒤 재검사하고 이전 OTP·등록 후보·진행 중인 로그인 시도·모든 세션과 갱신 수단을 무효화한다. 다음 로그인 상태를 enroll로 바꾸고 서버 복구 사건을 기록한다. 콘솔에는 성공 시 `ENROLL_REQUIRED`, 조건 불일치·실패 시 실패와 비정상 종료만 남긴다. 실패는 전체 롤백한다. 결과 유실 시 운영 기록과 등록 상태를 먼저 확인한다. 다음 AW-01에서 비밀번호 → QR → OTP를 모두 거친다.
 - **유지** · 직원은 AM1과 U41을 유지한다. 정상 인계는 [U40의 당사자 직접 인계](../foundation/02-requirements.md#app-admin)를 따르며 별도 기능을 만들지 않는다. D-4는 본인 비밀번호 변경에만 `POST /auth/password-check` `{password:s}` → `{}` 뒤 같은 S에서 10분 미만에 `PUT /auth/password` `{password:s}` → `{}`를 사용한다. 성공하면 해당 S만 유지하고 확인 근거를 지운다. 근거 누락은 `REAUTH_REQUIRED`다. 세션별 5회 실패 시 15분 잠금, D-5 무활동 만료(앱 관리자 1시간·직원 8시간), 접근 만료 시 한 번의 직렬 갱신과 쿠키 보호는 유지한다.
 
 <a id="draft-otp-errors"></a>
 
 #### OTP 오류와 잠금 제안
 
-**현행 기준** · [AdminAuthService](../../backend/src/main/java/com/gymapp/auth/AdminAuthService.java)와 [V18](../../backend/src/main/resources/db/migration/V18__admin_web_sessions.sql)의 `admin_begin`·`admin_fail`·`admin_finish`는 비밀번호 비교 전에 시도를 예약한다. [설정값](../../backend/src/main/resources/application.yml)은 D-3 아이디별 연속 5회 실패 시 15분, IP별 1시간 20회, D-4 비밀번호 확인은 S별 5회 실패 시 15분이다. [오류 처리](../../backend/src/main/java/com/gymapp/common/api/GlobalExceptionHandler.java)와 [브라우저 헤더](../../backend/src/main/java/com/gymapp/auth/AdminBrowserFilter.java)는 이미 `Retry-After`를 지원한다. OTP 추가 시에는 비밀번호 일치만으로 세션을 만들거나 실패 횟수를 지우는 현행 처리를 나눠야 한다.
+**현행 기준** · [AdminAuthService](../../backend/src/main/java/com/gymapp/auth/AdminAuthService.java)와 [V18](../../backend/src/main/resources/db/migration/V18__admin_web_sessions.sql)의 `admin_begin`·`admin_fail`·`admin_finish`는 비밀번호 비교 전에 시도를 예약한다. [설정값](../../backend/src/main/resources/application.yml)은 D-3 아이디별 연속 5회 실패 시 15분, IP별 1시간 20회, D-4 비밀번호 확인은 S별 5회 실패 시 15분이다. [오류 처리](../../backend/src/main/java/com/gymapp/common/api/GlobalExceptionHandler.java)와 [브라우저 헤더](../../backend/src/main/java/com/gymapp/auth/AdminBrowserFilter.java)는 이미 `Retry-After`를 지원한다. V35부터 앱 관리자는 비밀번호가 맞아도 세션을 만들지 않고 실패 횟수도 지우지 않는다. 번호 확인을 마쳐야 둘 다 처리한다.
 
-**추가 제안** · [OTP 재사용 방지와 실패 제한](https://pages.nist.gov/800-63-4/sp800-63b.html)에 맞춰 확인을 직렬화한다. 아래 시간·횟수는 프로젝트 제안이다. [공통 실패 봉투](#wire)는 유지하고 남은 시도 횟수·계정 존재·어느 제한인지·비밀값을 돌려주지 않는다.
+**추가 규칙(V35)** · [OTP 재사용 방지와 실패 제한](https://pages.nist.gov/800-63-4/sp800-63b.html)에 맞춰 확인을 직렬화한다. 아래 시간·횟수는 프로젝트 제안이다. [공통 실패 봉투](#wire)는 유지하고 남은 시도 횟수·계정 존재·어느 제한인지·비밀값을 돌려주지 않는다.
 
 | 단계와 조건 | HTTP·코드 | 서버 처리와 다음 행동 |
 |---|---|---|
@@ -1261,6 +1285,7 @@ V20의 AM1-login은 아이디·비밀번호로 Access를 발급한다. 출시 �
 | Q-65 | OTP 전 직접 진입·갱신, 번호 재사용, QR 교체 취소·완료, 서버 복구 뒤 옛 기기와 세션 사용을 시도한다 | 미완료·재사용·폐기된 수단은 거절한다. 취소 시 기존 등록을 유지한다. 성공·실패·복구 기록의 1년 조회 범위와 인증정보 미노출을 확인한다 |
 | Q-65 · 제한 | 같은 아이디의 비밀번호 2회·번호 3회 실패, IP 20번째 실패와 교체 전용 S 5번째 실패, 5분 만료 정각을 각각 비교한다 | 한도 도달부터 429와 `Retry-After` 초를 반환한다. 잠금·만료 후보로는 완료 불가다. QR 재발급·비밀번호 단계 성공으로 제한을 풀지 않는다 |
 | Q-65 · 교체 | S1에서 현재 비밀번호 → QR → 새 앱 번호 순으로 진행한다. 오입력·후보 만료·정상 완료와 S2 동시 갱신을 대조한다 | 성공 전 등록은 유지한다. 성공하면 S1만 남고 S2 접근·갱신과 이전 기기 OTP를 거절한다. QR 외 보조 링크·키 원문은 없다 |
+| Q-65 · 시험 | 위 두 행과 아래 응답 유실 행 | [AppAdminOtpIntegrationTest](../../backend/src/test/java/com/gymapp/auth/AppAdminOtpIntegrationTest.java)가 HTTP와 DB로 확인한다. 1년 기록의 조회 범위만 후속이다 |
 | Q-65 · 응답 유실 | 탭 A에서 최초·서버 초기화 후 등록 또는 기등록 로그인 완료 응답을 잃고 탭 B에서 같은 계정으로 로그인한다. 별도로 AW-04 교체 완료 응답을 잃는다 | A는 원 요청 재전송·갱신·업무 진입 없이 새 로그인부터 시작한다. B의 성공을 A의 성공으로 표시하지 않는다. AW-04는 원 교체 ID·완료 상태·증가한 버전을 대조한다 |
 
 **Y2 보정 조회 성공 `data` 예시**

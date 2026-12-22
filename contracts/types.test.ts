@@ -192,7 +192,19 @@ const wrongAdmin: admin.QueryBody = { operation: 'book_class', input: { classId:
 // @ts-expect-error 신청 승인은 회원 기능이 아니다.
 member.approveJoin;
 declare const account: admin.AdminLoginResponse;
-const mustChange: boolean = account.data.passwordChangeRequired;
+// @ts-expect-error 앱 관리자는 토큰 대신 step을 받으므로 먼저 구별해야 한다.
+account.data.accessToken;
+if ('step' in account.data) {
+  const step: 'enroll' | 'verify' = account.data.step;
+  // @ts-expect-error 번호를 확인하기 전에는 접근 토큰이 없다.
+  account.data.accessToken;
+} else {
+  const mustChange: boolean = account.data.passwordChangeRequired;
+}
+// @ts-expect-error 교체 확인에는 발급 때 받은 버전이 필요하다.
+const confirmOtp: admin.AdminOtpConfirmRequest = { replacementId: id, code: '000000' };
+// @ts-expect-error 인증 앱 확인은 회원 SDK에 없다.
+member.adminOtpVerify;
 // @ts-expect-error 관리자 토큰 갱신은 쿠키 전용이다.
 account.data.refreshToken;
 // @ts-expect-error 관리자 로그인은 회원 SDK에 노출하지 않는다.

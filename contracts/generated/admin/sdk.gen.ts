@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminCreateHoldData, AdminCreateHoldErrors, AdminCreateHoldResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, CancelClassData, CancelClassErrors, CancelClassResponses, ChangeCapacityData, ChangeCapacityErrors, ChangeCapacityResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CountJoinRequestsData, CountJoinRequestsErrors, CountJoinRequestsResponses, CreateCenterData, CreateCenterErrors, CreateCenterResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTemplateData, CreateClassTemplateErrors, CreateClassTemplateResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, DeactivateCoachData, DeactivateCoachErrors, DeactivateCoachResponses, DeleteClassTemplateData, DeleteClassTemplateErrors, DeleteClassTemplateResponses, EditCenterData, EditCenterErrors, EditCenterResponses, GetActivityData, GetActivityErrors, GetActivityResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterAnnouncementData, GetCenterAnnouncementErrors, GetCenterAnnouncementResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetCenterSettingsData, GetCenterSettingsErrors, GetCenterSettingsResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCoachData, GetCoachErrors, GetCoachResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPlatformCenterData, GetPlatformCenterErrors, GetPlatformCenterResponses, GetStaffAccountData, GetStaffAccountErrors, GetStaffAccountResponses, GetTodaySummaryData, GetTodaySummaryErrors, GetTodaySummaryResponses, IssueCoachData, IssueCoachErrors, IssueCoachResponses, IssueHeadData, IssueHeadErrors, IssueHeadResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListActivitiesData, ListActivitiesErrors, ListActivitiesResponses, ListAdminClassesData, ListAdminClassesErrors, ListAdminClassesResponses, ListCenterAnnouncementsData, ListCenterAnnouncementsErrors, ListCenterAnnouncementsResponses, ListClassTemplatesData, ListClassTemplatesErrors, ListClassTemplatesResponses, ListClassTypesData, ListClassTypesErrors, ListClassTypesResponses, ListCoachesData, ListCoachesErrors, ListCoachesResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, ListStaffAccountsData, ListStaffAccountsErrors, ListStaffAccountsResponses, ListStaffCentersData, ListStaffCentersErrors, ListStaffCentersResponses, ListStaffHistoryData, ListStaffHistoryErrors, ListStaffHistoryResponses, PublishAnnouncementData, PublishAnnouncementErrors, PublishAnnouncementResponses, QueryMembersData, QueryMembersErrors, QueryMembersResponses, ReactivateCoachData, ReactivateCoachErrors, ReactivateCoachResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, ReplaceCoachPermissionsData, ReplaceCoachPermissionsErrors, ReplaceCoachPermissionsResponses, ResetCoachData, ResetCoachErrors, ResetCoachResponses, ResetHeadData, ResetHeadErrors, ResetHeadResponses, ResumeCenterData, ResumeCenterErrors, ResumeCenterResponses, RevokePassData, RevokePassErrors, RevokePassResponses, SetAttendanceData, SetAttendanceErrors, SetAttendanceResponses, SuspendCenterData, SuspendCenterErrors, SuspendCenterResponses, UpdateCenterSettingsData, UpdateCenterSettingsErrors, UpdateCenterSettingsResponses, UpdateClassData, UpdateClassErrors, UpdateClassResponses, UpdateClassTemplateData, UpdateClassTemplateErrors, UpdateClassTemplateResponses } from './types.gen.js';
+import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminCreateHoldData, AdminCreateHoldErrors, AdminCreateHoldResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminOtpEnrollData, AdminOtpEnrollErrors, AdminOtpEnrollResponses, AdminOtpReplaceCancelData, AdminOtpReplaceCancelErrors, AdminOtpReplaceCancelResponses, AdminOtpReplaceConfirmData, AdminOtpReplaceConfirmErrors, AdminOtpReplaceConfirmResponses, AdminOtpReplaceData, AdminOtpReplaceErrors, AdminOtpReplaceResponses, AdminOtpStatusData, AdminOtpStatusErrors, AdminOtpStatusResponses, AdminOtpVerifyData, AdminOtpVerifyErrors, AdminOtpVerifyResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, CancelClassData, CancelClassErrors, CancelClassResponses, ChangeCapacityData, ChangeCapacityErrors, ChangeCapacityResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CountJoinRequestsData, CountJoinRequestsErrors, CountJoinRequestsResponses, CreateCenterData, CreateCenterErrors, CreateCenterResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTemplateData, CreateClassTemplateErrors, CreateClassTemplateResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, DeactivateCoachData, DeactivateCoachErrors, DeactivateCoachResponses, DeleteClassTemplateData, DeleteClassTemplateErrors, DeleteClassTemplateResponses, EditCenterData, EditCenterErrors, EditCenterResponses, GetActivityData, GetActivityErrors, GetActivityResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterAnnouncementData, GetCenterAnnouncementErrors, GetCenterAnnouncementResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetCenterSettingsData, GetCenterSettingsErrors, GetCenterSettingsResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCoachData, GetCoachErrors, GetCoachResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPlatformCenterData, GetPlatformCenterErrors, GetPlatformCenterResponses, GetStaffAccountData, GetStaffAccountErrors, GetStaffAccountResponses, GetTodaySummaryData, GetTodaySummaryErrors, GetTodaySummaryResponses, IssueCoachData, IssueCoachErrors, IssueCoachResponses, IssueHeadData, IssueHeadErrors, IssueHeadResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListActivitiesData, ListActivitiesErrors, ListActivitiesResponses, ListAdminClassesData, ListAdminClassesErrors, ListAdminClassesResponses, ListCenterAnnouncementsData, ListCenterAnnouncementsErrors, ListCenterAnnouncementsResponses, ListClassTemplatesData, ListClassTemplatesErrors, ListClassTemplatesResponses, ListClassTypesData, ListClassTypesErrors, ListClassTypesResponses, ListCoachesData, ListCoachesErrors, ListCoachesResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, ListStaffAccountsData, ListStaffAccountsErrors, ListStaffAccountsResponses, ListStaffCentersData, ListStaffCentersErrors, ListStaffCentersResponses, ListStaffHistoryData, ListStaffHistoryErrors, ListStaffHistoryResponses, PublishAnnouncementData, PublishAnnouncementErrors, PublishAnnouncementResponses, QueryMembersData, QueryMembersErrors, QueryMembersResponses, ReactivateCoachData, ReactivateCoachErrors, ReactivateCoachResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, ReplaceCoachPermissionsData, ReplaceCoachPermissionsErrors, ReplaceCoachPermissionsResponses, ResetCoachData, ResetCoachErrors, ResetCoachResponses, ResetHeadData, ResetHeadErrors, ResetHeadResponses, ResumeCenterData, ResumeCenterErrors, ResumeCenterResponses, RevokePassData, RevokePassErrors, RevokePassResponses, SetAttendanceData, SetAttendanceErrors, SetAttendanceResponses, SuspendCenterData, SuspendCenterErrors, SuspendCenterResponses, UpdateCenterSettingsData, UpdateCenterSettingsErrors, UpdateCenterSettingsResponses, UpdateClassData, UpdateClassErrors, UpdateClassResponses, UpdateClassTemplateData, UpdateClassTemplateErrors, UpdateClassTemplateResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -32,7 +32,7 @@ export const adminInitialPassword = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * 앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ * 앞뒤 공백 제거·영문 소문자화 후 관리자 아이디와 비밀번호를 확인한다. 임시 로그인은 10분 내 최초 변경 또는 로그아웃만 허용한다. 앱 관리자는 Access 대신 step을 받는다. enroll이면 QR 등록부터, verify이면 번호 확인만 남았다. 이 단계의 값으로는 다른 호출을 할 수 없다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
  */
 export const adminLogin = <ThrowOnError extends boolean = false>(options: Options<AdminLoginData, ThrowOnError>): RequestResult<AdminLoginResponses, AdminLoginErrors, ThrowOnError> => (options.client ?? client).post<AdminLoginResponses, AdminLoginErrors, ThrowOnError>({
     url: '/api/v1/admin/auth/login',
@@ -59,6 +59,88 @@ export const adminMe = <ThrowOnError extends boolean = false>(options?: Options<
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/auth/me',
     ...options
+});
+
+/**
+ * 앱 관리자의 enroll 단계에서만 인증 앱 등록 QR을 준다. 로그인 첫 응답의 전용 쿠키가 함께 와야 한다. 다시 부르면 이전 QR은 못 쓰고 만료 시각은 그대로다. 만료는 OTP_EXPIRED, 끝났거나 다른 로그인으로 대체된 시도는 STATE_CHANGED, 다른 브라우저나 verify 단계는 ACCESS_DENIED다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminOtpEnroll = <ThrowOnError extends boolean = false>(options: Options<AdminOtpEnrollData, ThrowOnError>): RequestResult<AdminOtpEnrollResponses, AdminOtpEnrollErrors, ThrowOnError> => (options.client ?? client).post<AdminOtpEnrollResponses, AdminOtpEnrollErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-gym-admin-otp',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/auth/otp/enrollment',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 로그인한 앱 관리자가 현재 비밀번호를 확인하고 새 기기의 QR을 받는다. 확인을 마칠 때까지 이전 기기가 유효하다. 다시 부르면 이전 QR은 못 쓴다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminOtpReplace = <ThrowOnError extends boolean = false>(options: Options<AdminOtpReplaceData, ThrowOnError>): RequestResult<AdminOtpReplaceResponses, AdminOtpReplaceErrors, ThrowOnError> => (options.client ?? client).post<AdminOtpReplaceResponses, AdminOtpReplaceErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/otp/replacements',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 진행 중인 교체를 그만둔다. 이전 기기는 그대로다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminOtpReplaceCancel = <ThrowOnError extends boolean = false>(options: Options<AdminOtpReplaceCancelData, ThrowOnError>): RequestResult<AdminOtpReplaceCancelResponses, AdminOtpReplaceCancelErrors, ThrowOnError> => (options.client ?? client).post<AdminOtpReplaceCancelResponses, AdminOtpReplaceCancelErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/otp/replacements/cancel',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 새 기기의 6자리를 확인해 교체를 마친다. version이 1 늘고 이 세션만 남는다. 만료·취소·버전 불일치는 STATE_CHANGED다. 교체 비밀번호와 번호의 실패는 이 세션에서 합쳐 5번째부터 LOGIN_LOCKED다. 응답을 잃으면 다시 보내지 말고 상태를 조회한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminOtpReplaceConfirm = <ThrowOnError extends boolean = false>(options: Options<AdminOtpReplaceConfirmData, ThrowOnError>): RequestResult<AdminOtpReplaceConfirmResponses, AdminOtpReplaceConfirmErrors, ThrowOnError> => (options.client ?? client).post<AdminOtpReplaceConfirmResponses, AdminOtpReplaceConfirmErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/otp/replacements/confirm',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 본인의 등록 여부와 가장 최근 교체의 상태. expiresAt은 pending일 때만 있다. QR은 다시 주지 않는다.
+ */
+export const adminOtpStatus = <ThrowOnError extends boolean = false>(options?: Options<AdminOtpStatusData, ThrowOnError>): RequestResult<AdminOtpStatusResponses, AdminOtpStatusErrors, ThrowOnError> => (options?.client ?? client).get<AdminOtpStatusResponses, AdminOtpStatusErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/auth/otp/status',
+    ...options
+});
+
+/**
+ * 인증 앱의 6자리를 확인하고 로그인을 마친다. enroll이면 이때 기기가 등록된다. 틀린 번호와 이미 쓴 번호는 INVALID_INPUT이다. 비밀번호와 번호의 실패를 합쳐 5번째부터 LOGIN_LOCKED이고 15분 동안 막힌다. 응답을 잃으면 다시 보내지 말고 새로 로그인한다. 허용한 Origin과 X-Admin-Request 헤더를 함께 요구한다. 브라우저는 credentials: include로 보낸다.
+ */
+export const adminOtpVerify = <ThrowOnError extends boolean = false>(options: Options<AdminOtpVerifyData, ThrowOnError>): RequestResult<AdminOtpVerifyResponses, AdminOtpVerifyErrors, ThrowOnError> => (options.client ?? client).post<AdminOtpVerifyResponses, AdminOtpVerifyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-gym-admin-otp',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/auth/otp/verify',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

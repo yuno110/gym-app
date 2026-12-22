@@ -67,6 +67,13 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.DELETE, "/api/v1/centers/*/join-requests/*").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.PUT, "/api/v1/me/centers/order").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/auth/login", "/api/v1/admin/auth/refresh").permitAll()
+				// V35 앱 관리자 인증 앱. 등록·확인은 로그인 시도와 전용 쿠키로, 교체와 상태는 번호 확인을 마친 세션으로 받는다
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/auth/otp/enrollment", "/api/v1/admin/auth/otp/verify")
+				.permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/auth/otp/replacements",
+						"/api/v1/admin/auth/otp/replacements/confirm", "/api/v1/admin/auth/otp/replacements/cancel")
+				.hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.GET, "/api/v1/admin/auth/otp/status").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/auth/me", "/api/v1/admin/me/centers").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/platform/centers", "/api/v1/admin/platform/centers/*",
 						"/api/v1/admin/platform/accounts",

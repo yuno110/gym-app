@@ -3,6 +3,7 @@ package com.gymapp.auth;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.Set;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -32,6 +33,10 @@ public class AuthSessionFilter extends OncePerRequestFilter {
 
 	private static final String BEARER = "Bearer ";
 
+	/** 접근 토큰 없이 부르는 관리자 인증 경로. */
+	private static final Set<String> NO_BEARER = Set.of("/api/v1/admin/auth/refresh", "/api/v1/admin/auth/login",
+			"/api/v1/admin/auth/otp/enrollment", "/api/v1/admin/auth/otp/verify");
+
 	private final TokenService tokens;
 
 	private final AuthRepository repository;
@@ -56,7 +61,7 @@ public class AuthSessionFilter extends OncePerRequestFilter {
 			throws ServletException, IOException {
 		// 자동 갱신에 이전 접근 토큰이 함께 와도 마지막 활동 시각을 연장하지 않는다.
 		String path = request.getServletPath();
-		if (path.equals("/api/v1/admin/auth/refresh") || path.equals("/api/v1/admin/auth/login")) {
+		if (NO_BEARER.contains(path)) {
 			chain.doFilter(request, response);
 			return;
 		}

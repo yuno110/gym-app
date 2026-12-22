@@ -1,11 +1,11 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V34까지 구현한 **108개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V35까지 구현한 **114개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
 | [회원 앱](generated/member/) | X1, X2, 01~30, 32, 34, A1~6, password-check, E1, X8 | 43 |
-| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), [출석과 현황 3개](#v29-app), [수업 변경 3개](#v31-app), [대신 홀딩 신청 Y10](#v32-app), [공지 3개](#v33-app), [설정과 템플릿 6개](#v34-app), X3~6, 35~38, 40·41, 45~52, X8 | 66 |
+| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [앱 관리자 인증 앱 6개](#v35-app), [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), [출석과 현황 3개](#v29-app), [수업 변경 3개](#v31-app), [대신 홀딩 신청 Y10](#v32-app), [공지 3개](#v33-app), [설정과 템플릿 6개](#v34-app), X3~6, 35~38, 40·41, 45~52, X8 | 72 |
 
 ## 재현
 
@@ -82,6 +82,7 @@ client.setConfig({ baseUrl, credentials: 'include' });
 const headers = { 'X-Admin-Request': '1' } as const;
 const response = await admin.adminLogin({ headers, body: { loginId, password }, throwOnError: true });
 const session = response.data.data;
+if ('step' in session) return; // 앱 관리자는 아래 인증 앱 확인으로 이어 간다.
 const auth = session.accessToken;
 if (session.passwordChangeRequired) {
   await admin.adminInitialPassword({ auth, headers, body: { password: nextPassword }, throwOnError: true });
@@ -95,6 +96,22 @@ if (session.passwordChangeRequired) {
 - 일반 로그인은 15분 접근 토큰을 메모리에만 둔다. 30일 갱신 쿠키는 브라우저가 관리한다. 접근 만료 때 `adminRefresh({ headers })`를 한 번만 호출하고 같은 쿠키로 동시 갱신하지 않는다. 갱신에는 별도 auth나 본문을 주지 않는다. 401로 갱신도 실패하면 해당 세션을 정리한다. 갱신은 센터 8시간·앱 1시간 무활동 기한을 연장하지 않는다.
 - 필수 변경은 제한 세션 발급 뒤 10분 안에 끝낸다. 이때 허용하는 다른 동작은 `adminLogout`뿐이다. 일반 변경은 `adminPasswordCheck` → 10분 안에 `adminPassword` 순서다. 429는 Retry-After를 따른다.
 - [실제 HTTP 시험](smoke.ts)은 격리 DB에서 임시값을 한 번 사용하고 최초 변경과 일반 재로그인을 거친다. Node 시험에서만 Set-Cookie를 읽어 Cookie로 보낸다. 브라우저에서 직접 읽거나 저장하지 않는다. [서버의 허용 출처와 운영 CLI](../backend/README.md#admin-auth)를 함께 본다.
+
+<a id="v35-app"></a>
+
+**앱 관리자 인증 앱(V35)** · `adminLogin`의 결과는 직원이면 `Access`, 앱 관리자면 `{step,challengeId,expiresAt}`다. `'step' in session`으로 구별한다. [규칙과 오류](../docs/backend/07-api-specification.md#app-admin-otp)는 07에 있다.
+
+```ts
+// step이 enroll일 때만 QR을 받는다. 번호는 사용자가 인증 앱을 보고 넣는다.
+const { data } = await admin.adminOtpEnroll({ headers, body: { challengeId }, throwOnError: true });
+const image = 'data:image/png;base64,' + data.data.qrPng;
+const access = await admin.adminOtpVerify({ headers, body: { challengeId, code }, throwOnError: true });
+```
+
+- 시도 쿠키는 브라우저가 관리한다. 5분이 지나거나 STATE_CHANGED·OTP_EXPIRED를 받으면 비밀번호부터 다시 한다. INVALID_INPUT이면 같은 `challengeId`로 새 번호를 넣는다.
+- 교체는 `adminOtpReplace` → QR → `adminOtpReplaceConfirm`이다. 확인 응답을 잃으면 다시 보내지 말고 `adminOtpStatus`를 읽는다.
+- `qrPng`와 번호는 저장하거나 기록하지 않는다. 화면을 떠나거나 끝나면 지운다.
+- [계약 시험](smoke.ts)은 실제 순서대로 등록한다. 시험용 인증 앱(`backend`의 `OtpApp`)이 응답의 QR을 읽어 번호를 돌려준다. 번호 확인을 건너뛰는 설정은 없다.
 
 <a id="staff-accounts"></a>
 
@@ -345,3 +362,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V34 센터 설정과 수업 템플릿 시험 (2026-12-23)
 
 `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회가 통과했다. 매번 HTTP 552회로 108개 호출의 성공과 400·401·403·409·429·503을 확인했다. `backend`의 전체 시험 657건도 모두 통과했다. 독립 검증 전의 작성 결과다.
+
+### V35 앱 관리자 인증 앱 시험 (2026-12-23)
+
+`npm run generate`, `npm run typecheck`와 `npm test` 연속 3회가 통과했다. 매번 HTTP 568회로 114개 호출의 성공과 400·401·403·409·429·503을 확인했다. `backend`의 전체 시험 685건도 모두 통과했다. 독립 검증 전의 작성 결과다.

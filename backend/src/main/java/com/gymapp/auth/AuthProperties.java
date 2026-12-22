@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("gym.auth")
 public record AuthProperties(Jwt jwt, Duration refreshTokenTtl, Otp otp, Limits phoneStatus,
-		Password password, Recent recent, Sms sms) {
+		Password password, Recent recent, Sms sms, AdminOtp adminOtp) {
 
 	/** 접근 토큰: HS256 서명 키(Base64, 32바이트 이상), 발급자, 수명 15분. */
 	public record Jwt(String secret, String issuer, Duration accessTokenTtl) {
@@ -42,6 +42,13 @@ public record AuthProperties(Jwt jwt, Duration refreshTokenTtl, Otp otp, Limits 
 	 */
 	public record Recent(Duration passwordSetOtp, Duration passwordSetPassword, Duration signupOtp,
 			Duration changePhonePassword, Duration withdrawalPassword) {
+	}
+
+	/**
+	 * 앱 관리자 인증 앱 확인(07 12.5절). keys 는 "번호:Base64 32바이트"를 쉼표로 이은 값이고 맨 앞이 새 암호화에 쓰는 열쇠다.
+	 * issuer 는 인증 앱에 보이는 서비스 이름, challengeTtl 은 로그인 시도와 교체 후보의 유효 시간이다.
+	 */
+	public record AdminOtp(String keys, String issuer, Duration challengeTtl) {
 	}
 
 	public record Sms(Fake fake) {

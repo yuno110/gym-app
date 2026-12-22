@@ -19,6 +19,9 @@ gym:
         ip-window-max: 100000
         global-window-max: 100000
         global-daily-max: 100000
+    admin-otp:
+      keys: "1:dGVzdC1vbmx5LWFkbWluLW90cC1rZXktMDEhISEhISE="
+      issuer: gym-app test
     password:
       bcrypt-strength: 4
       lockout:

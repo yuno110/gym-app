@@ -52,6 +52,36 @@ class ScheduledCleanupIntegrationTest extends ScheduledJobIntegrationSupport {
 		this.app.queryForObject("select private.prune_auth(?,604800)", Integer.class, this.now);
 	}
 
+	/** V35. 만료된 시도와 후보의 비밀값은 바로, 시도 행은 24시간, 교체와 보안 기록은 한국 달력 1년 뒤 지운다. */
+	@Test
+	void appAdminOtpSecretsAndSecurityEventsFollowTheirOwnDeadlines() throws Exception {
+		UUID u = UUID.randomUUID();
+		this.seed.update("insert into private.accounts(id,kind,login_id) values (?,'admin',?)", u, "prune." + u.toString().substring(0, 18));
+		var year = this.now.atZoneSameInstant(java.time.ZoneId.of("Asia/Seoul")).minusYears(1).toOffsetDateTime();
+		byte[] sealed = new byte[48];
+		for (var at : List.of(this.now, this.now.plusHours(1), this.now.minusHours(24), this.now.minusHours(24).plusSeconds(1))) {
+			this.seed.update("""
+					insert into private.admin_otp_challenges(account_id,qualification_id,step,version,browser_hash,secret,key_no,expires_at,updated_at)
+					  values (?,gen_random_uuid(),'enroll',0,sha256('x'::bytea),?,1,?,now())""", u, sealed, at);
+		}
+		for (var at : List.of(this.now, year, year.plusSeconds(1))) {
+			this.seed.update("""
+					insert into private.admin_otp_replacements(account_id,qualification_id,session_id,version,state,secret,key_no,expires_at,updated_at)
+					  values (?,gen_random_uuid(),gen_random_uuid(),1,case when ? then 'pending' else 'completed' end,
+					    case when ? then ?::bytea end,case when ? then 1 end,?,now())""",
+					u, at == this.now, at == this.now, sealed, at == this.now, at);
+			this.seed.update("insert into private.admin_security_events(occurred_at,account_id,qualification_id,operation,outcome) "
+					+ "values (?,?,gen_random_uuid(),'login_otp','success')", at, u);
+		}
+		pruneAuth();
+		assertThat(text("select string_agg(state||':'||(secret is null),',' order by expires_at) "
+				+ "from private.admin_otp_challenges where account_id=?", u)).isEqualTo("closed:true,closed:true,open:false");
+		assertThat(text("select string_agg(state||':'||(secret is null),',' order by expires_at) "
+				+ "from private.admin_otp_replacements where account_id=?", u)).isEqualTo("completed:true,expired:true");
+		assertThat(count("select count(*) from private.admin_security_events where account_id=?", u)).isEqualTo(2);
+		assertThat(count("select count(*) from private.admin_security_events where account_id=? and occurred_at<=?", u, year)).isZero();
+	}
+
 	@Test
 	void expiredSessionCascadesButRotatedSessionKeepsItsDevice() throws Exception {
 		String phone = newPhone();

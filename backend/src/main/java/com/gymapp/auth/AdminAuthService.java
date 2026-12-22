@@ -3,6 +3,7 @@ package com.gymapp.auth;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -19,7 +20,7 @@ import com.gymapp.common.api.ErrorCode;
 import com.gymapp.common.db.ActorTransactions;
 import com.gymapp.common.db.DbActor;
 
-/** AM1·AM2·Y3. 비교 시도 예약과 확정은 각각 짧은 거래다. BCrypt는 두 거래 밖에서 실행한다. */
+/** AM1·AM2·Y3. 앱 관리자의 비밀번호 단계는 세션 대신 로그인 시도를 주고 {@link AdminOtpService}가 이어받는다. 비교 시도 예약과 확정은 각각 짧은 거래다. BCrypt는 두 거래 밖에서 실행한다. */
 @Service
 public class AdminAuthService {
 
@@ -30,10 +31,11 @@ public class AdminAuthService {
 	private final TokenService tokens;
 	private final OtpCodes codes;
 	private final Clock clock;
+	private final AdminOtpCipher cipher;
 	private final String dummy;
 
 	AdminAuthService(ActorTransactions tx, PasswordEncoder encoder, PasswordPolicy policy, AuthProperties properties,
-			TokenService tokens, OtpCodes codes, Clock clock) {
+			TokenService tokens, OtpCodes codes, Clock clock, AdminOtpCipher cipher) {
 		this.tx = tx;
 		this.encoder = encoder;
 		this.policy = policy;
@@ -41,16 +43,24 @@ public class AdminAuthService {
 		this.tokens = tokens;
 		this.codes = codes;
 		this.clock = clock;
+		this.cipher = cipher;
 		this.dummy = encoder.encode(UUID.randomUUID().toString());
 	}
 
+	/** 로그인 첫 응답. 직원은 Access, 앱 관리자는 번호 확인이 남은 Challenge다. */
+	public sealed interface LoginStep permits Access, OtpChallenge {}
 	public record Access(UUID accountId, UUID sessionId, String accessToken, long expiresAt,
-			boolean passwordChangeRequired) {}
+			boolean passwordChangeRequired) implements LoginStep {}
+	public record OtpChallenge(String step, UUID challengeId, Instant expiresAt) implements LoginStep {}
 	public record Identity(UUID accountId, String loginId, boolean isAppAdmin) {}
 	public record Center(UUID centerId, String centerName, UUID adminId, String role, List<String> permissions,
 			int version, String centerStatus, int statusVersion) {}
 	record Issued(Access access, String refresh) {}
+	/** browser는 앱 관리자의 로그인 시도를 이 브라우저에 묶는 쿠키 값이다. 직원이면 null이다. */
+	record LoginResult(LoginStep step, String refresh, String browser) {}
 	private record Session(UUID account, UUID sid, Boolean initial) {}
+	private record Passed(UUID account, UUID sid, Boolean initial, UUID challenge, String step, OffsetDateTime until,
+			byte[] secret, Integer keyNo) {}
 	private record Attempt(UUID id, String hash, Integer retry) {}
 	private record PasswordState(String actual, String temporary, OffsetDateTime verified) {}
 
@@ -74,20 +84,28 @@ public class AdminAuthService {
 		}
 	}
 
-	Issued login(String id, String password, String ip) {
+	LoginResult login(String id, String password, String ip, String oldBrowser) {
 		if (ip == null || ip.isBlank()) throw new ApiException(ErrorCode.TEMPORARILY_UNAVAILABLE);
 		String refresh = this.tokens.newRefreshToken();
+		String browser = this.tokens.newRefreshToken();
 		OffsetDateTime t = now();
-		Session session = authenticate(null, normalize(id), this.codes.ipHash(ip), password, refresh, t);
-		return issue(session, refresh, t);
+		Passed passed = authenticate(null, normalize(id), this.codes.ipHash(ip), password, refresh, browser, oldBrowser, t);
+		if (passed.challenge() != null) {
+			// 열쇠가 없거나 틀리면 번호 단계로 보내지 않고 여기서 닫는다.
+			this.cipher.requireUsable(passed.account(), passed.secret(), passed.keyNo());
+			return new LoginResult(new OtpChallenge(passed.step(), passed.challenge(),
+					passed.until().toInstant()), null, browser);
+		}
+		Issued issued = issue(passed.account(), passed.sid(), passed.initial(), refresh, t);
+		return new LoginResult(issued.access(), issued.refresh(), null);
 	}
 
 	void verify(DbActor actor, String password) {
-		authenticate(actor, null, null, password, null, now());
+		authenticate(actor, null, null, password, null, null, null, now());
 	}
 
-	private Session authenticate(DbActor actor, String id, byte[] ip, String password, String refresh,
-			OffsetDateTime t) {
+	private Passed authenticate(DbActor actor, String id, byte[] ip, String password, String refresh,
+			String browser, String oldBrowser, OffsetDateTime t) {
 		boolean checking = actor != null;
 		AuthProperties.Lockout limit = this.properties.password().lockout();
 		int duration = Math.toIntExact(limit.lockDuration().toSeconds());
@@ -97,32 +115,43 @@ public class AdminAuthService {
 			.query((rs, n) -> new Attempt(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, Integer.class)))
 			.single());
 		checkLimit(attempt.retry());
-		boolean lengthOk = password.getBytes(StandardCharsets.UTF_8).length <= PasswordPolicy.MAX_UTF8_BYTES;
-		boolean matched = this.encoder.matches(lengthOk ? password : "", attempt.hash() == null ? this.dummy : attempt.hash());
-		if (!lengthOk || !matched || attempt.hash() == null) {
+		if (!matches(password, attempt.hash())) {
 			int retry = transaction(actor, jdbc -> jdbc.sql("select coalesce(private.admin_fail(?,?,?,?,?,?,?),0)")
 				.params(attempt.id(), checking, t, limit.maxFailures(), duration, window, limit.ipWindowMax())
 				.query(Integer.class).single());
 			if (retry > 0) checkLimit(retry);
 			throw new ApiException(ErrorCode.INVALID_INPUT);
 		}
-		Session session = transaction(actor, jdbc -> jdbc.sql("select * from private.admin_finish(?,?,?,?,?,?)")
-			.params(attempt.id(), attempt.hash(), checking, checking ? null : TokenService.refreshTokenHash(refresh),
-					t, lifetime()).query(Session.class).single());
-		if (session.account() == null) throw new ApiException(ErrorCode.INVALID_INPUT);
-		return session;
+		Passed passed = transaction(actor, jdbc -> jdbc.sql("select * from private.admin_finish(?,?,?,?,?,?,?,?,?)")
+			.params(attempt.id(), attempt.hash(), checking, hash(refresh), t, lifetime(), hash(browser), hash(oldBrowser),
+					Math.toIntExact(this.properties.adminOtp().challengeTtl().toSeconds()))
+			.query((rs, n) -> new Passed(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+				rs.getObject(3, Boolean.class), rs.getObject(4, UUID.class), rs.getString(5),
+				rs.getObject(6, OffsetDateTime.class), rs.getBytes(7), rs.getObject(8, Integer.class))).single());
+		if (passed.account() == null) throw new ApiException(ErrorCode.INVALID_INPUT);
+		return passed;
+	}
+
+	private static byte[] hash(String token) {
+		return token == null ? null : TokenService.refreshTokenHash(token);
+	}
+
+	/** 저장된 해시가 없거나 비밀번호가 너무 길어도 같은 시간의 비교를 거친다. */
+	boolean matches(String password, String hash) {
+		boolean lengthOk = password.getBytes(StandardCharsets.UTF_8).length <= PasswordPolicy.MAX_UTF8_BYTES;
+		return this.encoder.matches(lengthOk ? password : "", hash == null ? this.dummy : hash) && lengthOk && hash != null;
 	}
 
 	int lifetime() {
 		return Math.toIntExact(this.properties.refreshTokenTtl().toSeconds());
 	}
 
-	private Issued issue(Session session, String refresh, OffsetDateTime t) {
-		Duration life = session.initial() ? Duration.ofMinutes(10) : this.properties.jwt().accessTokenTtl();
-		TokenService.AccessToken access = this.tokens.issueAccessToken(session.account(), session.sid(),
+	Issued issue(UUID account, UUID sid, boolean initial, String refresh, OffsetDateTime t) {
+		Duration life = initial ? Duration.ofMinutes(10) : this.properties.jwt().accessTokenTtl();
+		TokenService.AccessToken access = this.tokens.issueAccessToken(account, sid,
 				TokenService.AUDIENCE_ADMIN, t.toInstant().plus(life));
-		return new Issued(new Access(session.account(), session.sid(), access.value(), access.expiresAt().getEpochSecond(),
-				session.initial()), session.initial() ? null : refresh);
+		return new Issued(new Access(account, sid, access.value(), access.expiresAt().getEpochSecond(), initial),
+				initial ? null : refresh);
 	}
 
 	Issued refresh(String cookie) {
@@ -133,7 +162,7 @@ public class AdminAuthService {
 			.params(TokenService.refreshTokenHash(cookie), TokenService.refreshTokenHash(next), t, lifetime())
 			.query(Session.class).single());
 		if (session.account() == null) throw new ApiException(ErrorCode.SESSION_INVALID);
-		return issue(session, next, t);
+		return issue(session.account(), session.sid(), session.initial(), next, t);
 	}
 
 	void change(DbActor actor, String password, boolean initial) {
