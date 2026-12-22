@@ -364,6 +364,7 @@ const App = (function () {
     phone.innerHTML = '<div class="safe-top"></div>' + appbar(r) + screen(r) + tabbar(r) + overlays(r);
     phone.classList.toggle("has-tab", !!r.tab);
     phone.classList.toggle("has-toast", !!r.toast);
+    if (r.toast) phone.style.setProperty("--toast-height", phone.querySelector(".toast").offsetHeight + "px");
     if (modal) {
       Array.prototype.forEach.call(phone.querySelectorAll(":scope > .appbar, :scope > .screen, :scope > .tabbar"), function (el) { el.inert = true; el.setAttribute("aria-hidden", "true"); });
       if (r.sheet && (r.dialog || r.os)) phone.querySelector(".sheet").inert = true;

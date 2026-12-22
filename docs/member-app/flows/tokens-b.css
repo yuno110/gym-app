@@ -44,8 +44,8 @@ html {
   --title-26: 26px; --title-26-lh: 35px;      /* 시트 제목 800 */
   --title-24: 24px; --title-24-lh: 32px;      /* 화면 제목, 강조 카드 이름 800 */
   --heading-19: 19px; --heading-19-lh: 27px;  /* 확인창 제목 700 */
-  --heading-18: 18px; --heading-18-lh: 25px;  /* 바탕 위 묶음 제목, 달력 달 이름 800 */
-  --heading-17: 17px; --heading-17-lh: 25px;  /* 카드 제목 800, 강조 값 700 */
+  --heading-18: 18px; --heading-18-lh: 25px;  /* 바탕 위 묶음 제목 800 */
+  --heading-17: 17px; --heading-17-lh: 25px;  /* 카드 제목·달력 달 이름 800, 강조 값 700 */
   --button-17: 17px; --button-17-lh: 24px;    /* 하단 주 버튼 800 */
   --body-16: 16px; --body-16-lh: 23px;        /* 목록 이름·카드 안 버튼 700, 입력값 */
   --body-15: 15px; --body-15-lh: 22px;        /* 본문, 라벨·값 */
