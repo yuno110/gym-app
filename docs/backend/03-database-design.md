@@ -178,9 +178,9 @@ erDiagram
 
 <a id="app-admin"></a>
 
-**앱 관리자와 센터의 관계** · [새 정책](../foundation/02-requirements.md#app-admin)에서 센터 선택은 업무 대상을 정하는 동작이에요. 앱 관리자의 자격은 37, 계정은 31, 대상 센터는 05로 확인해요. 선택·전환·목록 복귀 때 38의 일반 소속이나 04의 센터 권한 A를 만들거나 회수하지 않아요. 센터마다 최고 관리자 한 명, 센터 계정당 소속 한 곳이라는 제약도 유지해요. 최고 관리자가 발급되지 않은 센터도 전체 목록에 나와요.
+**앱 관리자와 센터의 관계** · [새 정책](../foundation/02-requirements.md#app-admin)에서 센터 선택은 업무 대상을 정하는 동작이에요. 앱 관리자의 자격은 37, 계정은 31, 대상 센터는 05로 확인해요. 선택·전환·목록 복귀 때 38의 일반 소속이나 04의 센터 권한 A를 만들거나 회수하지 않아요. 센터마다 최고 관리자 한 명, 센터 계정당 소속 한 곳이라는 제약도 유지해요. 앱 관리자의 전체 목록(AM3)에는 최고 관리자 미발급 센터도 나와요. 회원 검색과는 범위가 달라요.
 
-그림은 V20의 센터 직원 기준이에요. [V21](../../backend/src/main/resources/db/migration/V21__app_admin_actor.sql)부터 센터 업무가 성공하면 당시 계정 U와 04의 A 또는 37의 자격 ID, 실제 대상 C를 [변경 이력](04-table-specification.md#app-admin)에 남겨요. 자격을 회수하고 다시 줘도 이전 처리자는 바뀌지 않아요. 앱 관리자에게는 [내부 함수](05-database-functions.md#app-admin)만 준비했고 센터 업무 API는 아직 열지 않았어요. [센터 이력](../foundation/02-requirements.md#admin-changes)에는 앱 관리자 역할만 표시하고, 해당 센터를 선택한 앱 관리자와 그 센터 최고 관리자만 상세에서 사유와 전후 값을 볼 수 있도록 할 예정이에요.
+그림은 V20의 센터 직원 기준이에요. [V21](../../backend/src/main/resources/db/migration/V21__app_admin_actor.sql)부터 관리자 업무가 성공하면 실제 계정 U, 당시 직원 권한 A 또는 앱 관리자 자격 ID와 대상 센터 C를 [이력](04-table-specification.md#app-admin)에 남겨요. 자격을 다시 줘도 과거 처리자는 바뀌지 않아요. 앱 관리자의 센터 업무는 [내부 명령 8종](05-database-functions.md#app-admin)까지 구현했어요. [U52 정정에 따른 공개 범위](06-security.md#app-admin)는 후속 목표예요. 센터에는 아이디 없이 ‘앱 관리자’로만 표시해요. 해당 센터를 선택한 앱 관리자와 그 센터 최고 관리자만 이력 상세에서 U50 변경의 사유와 전후 값을 보고, 코치와 회원에게는 세 항목을 숨겨요.
 
 가입 화면은 공개 웹 페이지(약관 공개 사이트 W)에서 약관 버전과 원문을 읽어요. W는 앱 서버 밖 정적 호스팅에 두고 요청 시각에 현행 약관을 골라 알려줘요([호스팅 결정](terms-site-hosting.md)). 가입 완료 시 DB에서 현재 필수 버전과 비교하고, 읽는 동안 문서가 바뀌었다면 새 버전 동의를 받아요. 센터별 정보 제공 동의도 신청 시점의 버전을 확인해요.
 
@@ -197,14 +197,14 @@ erDiagram
 
 | 테이블 | 주요 열 | 제약과 쓰임 |
 |---|---|---|
-| `centers` | `name`, `address`, `phone`, `opening_hours`, `description` | 검색과 상세에 필요한 기본 정보예요. 센터명 중복을 허용해요. |
-| `join_requests` | `center_id`, `member_id?`, `status`, `resolved_at?`, `admin_id?`, `rejection_card_ended_at?` | 신청마다 새 행을 만들어요. `pending / approved / rejected` 중 하나예요. 카드 표시 종료 시각은 재신청으로 표시가 끝난 거절 건에만 기록해요. |
+| `centers` | `name`, `address`, `phone`, `opening_hours`, `description` | 같은 센터명을 허용해요. V21에서는 생성 즉시 검색돼요. [U54·55 적용 후](../admin-web/screen-flows.md#premise)에는 첫 최고 관리자 계정 발급이 성공한 뒤부터 별도 공개 버튼 없이 회원 검색·상세에 나와요. 정지 여부와 관계없이 같은 기준을 써요. |
+| `join_requests` | `center_id`, `member_id?`, `status`, `resolved_at?`, `admin_id?`, `app_action_id?`, `rejection_card_ended_at?` | 신청마다 새 행을 만들어요. `pending / approved / rejected` 중 하나예요. 카드 표시 종료 시각은 재신청으로 표시가 끝난 거절 건에만 기록해요. |
 | `center_consents` | `request_id`(PK), `center_id`, `subject_id`, `term_id`, `accepted_at` | 신청과 함께 저장해요. 신청 당시 회원 UUID 사본과 제공 문구의 버전을 남겨요. |
 | `center_members` | `center_id`, `member_id?`, `status`, `approved_at`, `sort_order?`, `disconnected_at?`, `withdrawn_at?` | `active / disconnected / withdrawn`. 등록과 연결 끊김에는 계정 연결이 있고 탈퇴에는 없어요. |
 | `member_snapshots` | `center_id`, `center_member_id`, `name`, `phone`, `birth_date`, `gender`, `captured_at`, `reason` | 연결이 끝날 때의 사본이에요. 같은 기록을 여러 번 이어도 이전 사본을 덮어쓰지 않아요. |
-| `membership_links` | `center_id`, `request_id`, `center_member_id`, `admin_id`, `mode`, `previous_snapshot_id?`, `linked_at` | 승인한 신청당 한 건. 신규 `new`, 같은 계정 재연결 `reconnect`, 탈퇴 기록 인계 `restore`를 구분해요. |
+| `membership_links` | `center_id`, `request_id`, `center_member_id`, `admin_id?`, `app_action_id?`, `mode`, `previous_snapshot_id?`, `linked_at` | 승인한 신청당 한 건. 신규 `new`, 같은 계정 재연결 `reconnect`, 탈퇴 기록 인계 `restore`를 구분해요. |
 
-- 신청 중인 `(center_id, member_id)`와 `member_id`가 남은 센터 회원의 `(center_id, member_id)`에 각각 부분 고유 인덱스를 둬요. 등록 중인 센터에는 새 신청을 막아요. 연결을 끊은 계정은 기존 센터 회원 행을 유지한 채 다시 신청할 수 있어요. 탈퇴 기록은 같은 번호로 여러 개 있을 수 있어요.
+- 신청 중인 `(center_id, member_id)`와 `member_id`가 남은 센터 회원의 `(center_id, member_id)`에 각각 부분 고유 인덱스를 둬요. 등록 중에는 새 신청을 막고, 연결을 끊은 뒤에는 기존 회원 행을 유지한 채 재신청할 수 있어요. [정책 전환 후](05-database-functions.md#app-admin)에는 최고 관리자 미발급 또는 정지 중인 센터에 신청·재신청할 수 없어요. 탈퇴 기록은 같은 번호로 여러 개 있을 수 있어요.
 - 신청마다 새로 동의받아요. 승인·거절·신청 취소는 `pending`일 때 한 번만 처리해요. 처리 후 신청에 프로필 사본을 남기지 않아요. 거절·취소 즉시 관리자의 신청자 조회 권한이 끝나요.
 - **거절만으로는 삭제하지 않아요.** 거절 카드는 본인의 해당 센터 신청 중 `status = rejected`이고 `rejection_card_ended_at IS NULL`인 건만 조회해요.
 - **재신청** 시 같은 회원·센터의 새 신청과 새 동의를 저장하는 트랜잭션에서 현재 표시 중인 거절 건에 표시 종료 시각을 기록해요. 실패하면 모두 되돌려 기존 카드와 신청·동의를 그대로 유지해요. 성공하면 이전 신청·동의는 보존하고 이후 새 신청이 삭제돼도 이전 카드의 표시 종료 시각을 지우거나 남은 최신 신청을 다시 표시하지 않아요.
@@ -271,7 +271,7 @@ erDiagram
 
 | 열 | 값과 규칙 |
 |---|---|
-| `center_id`, `center_member_id`, `name`, `issued_by` | 소속 센터, 소유자, 수강권명, 발급 관리자예요. |
+| `center_id`, `center_member_id`, `name`, `issued_by?`, `app_action_id?` | 소속 센터, 소유자, 수강권명과 발급 처리자예요. 직원 A와 앱 관리자 사건 중 하나만 남겨요. |
 | `kind`, `starts_on`, `ends_on`, `revoked_at?` | `count` 횟수제, `unlimited` 기간제. 시작일 ≤ 종료일. 회수는 기간이 남아도 사용을 막아요. |
 | `total_uses?`, `remaining_uses?` | 횟수제는 두 값이 모두 있고 `0 ≤ 잔여 ≤ 전체`예요. 기간제는 둘 다 `NULL`이에요. |
 | `cancel_limit?`, `cancels_left?` | 둘 다 `NULL`이면 제한 없음, 0이면 직접 취소 불가예요. 기간제도 같은 조건이에요. |
@@ -306,7 +306,7 @@ erDiagram
 
 ### 4.4 홀딩과 기간 변경
 
-`pass_holds(center_id, pass_id, starts_on, requested_end, effective_end, cancelled_at?, ended_early_at?, ended_by?, admin_id?)`에 신청 기간과 실제 적용 기간을 구분해 저장해요. 사유는 받지 않아요. 취소되지 않은 행의 `starts_on ~ effective_end` 전체를 예약 검사에 사용해요. 지난 수업 대리 예약에도 과거 홀딩을 반영해요.
+`pass_holds(center_id, pass_id, starts_on, requested_end, effective_end, cancelled_at?, ended_early_at?, ended_by?, admin_id?, app_action_id?)`에 신청 기간과 실제 적용 기간을 구분해 저장해요. 사유는 받지 않아요. 취소되지 않은 행의 `starts_on ~ effective_end` 전체를 예약 검사에 사용해요. 지난 수업 대리 예약에도 과거 홀딩을 반영해요.
 
 1. **신청** 시 등록 상태, 소유권, 미회수, 오늘 이후(오늘 포함), 연장 전 유효기간, 잔여 일수·횟수를 검사해요. 예정·진행 중인 홀딩은 한 장당 한 건이에요. 같은 수강권으로 기간 안에 예약이나 대기가 있으면 거절해요. 오늘 이미 시작된 예약도 포함해요.
 2. **일수**는 `종료일 - 시작일 + 1`이에요. 즉시 일수와 횟수 1회를 차감하고 `ends_on`을 그 일수만큼 늘려요.
@@ -329,7 +329,7 @@ erDiagram
 | `wait_no?`, `waited_at?` | 수업별 발급 순번과 대기 시작 시각. 승격 후에도 보존해요. |
 | `confirmed_at?`, `confirmed_via?` | 확정 시각과 경로 `member / automatic / admin` |
 | `closed_at?`, `close_reason?` | 취소·종료 시각과 원인. 누구의 요청이었는지는 이력에 남겨요. |
-| `attendance?`, `checked_at?`, `checked_by?` | `present / absent`, 미확인은 `NULL`. 처리한 관리자를 기록해요. |
+| `attendance?`, `checked_at?`, `checked_by?`, `app_action_id?` | `present / absent`, 미확인은 `NULL`. V21은 출석 처리자 참조까지 마련했고 출석 입력은 후속이에요. |
 
 ```text
 신규 ── 직접·대리 예약 ────────────────────→ confirmed ── 취소·폐강 ──→ cancelled
@@ -371,7 +371,7 @@ erDiagram
 
 ### 5.4 취소와 대량 변경
 
-- 회원 직접 취소는 **확정된 본인의 예약**이고 `t < cancel_closes_at`이며 취소 한도가 남아 있을 때만 가능해요. 대기 취소 요청은 `waiting`일 때만 가능해요. 이미 승격된 경우 최신 상태를 알려주고 다시 확인받아요.
+- 회원 직접 취소는 **확정된 본인의 예약**이고 `t < cancel_closes_at`이며 취소 한도가 남아 있을 때만 가능해요. 본인의 대기도 취소 마감 전 유효한 `waiting`일 때만 취소할 수 있고 차감·복구·한도 사용은 없어요. 이미 승격된 경우 최신 상태를 알려주고 다시 확인받아요.
 - 관리자 대리 취소는 수업 종료 후에도 가능해요. 만료·회수된 수강권에도 횟수는 기록상 돌려주되 회수 상태는 유지해요. 센터 직원은 수업 종료 후, [앱 관리자](../foundation/02-requirements.md#admin-changes)는 수업 종료 여부와 관계없이 사유가 필수예요.
 - 폐강은 회차를 먼저 폐강 처리하고 모든 예약을 복구하고 대기를 종료해요. 도중에 빈자리를 채우지 않아요. 현재 연결된 대상자마다 폐강 알림 한 건만 만들어요.
 - 수강권 회수·단축, 홀딩 취소, 연결 끊기, 탈퇴는 먼저 변경 후의 자격과 종료일을 계산하고 **전체 취소 대상을 확정**해요. 해당 대기를 먼저 정리하고 예약을 취소하고 횟수를 복구한 뒤 수업별로 한 번씩 5.3절에 따라 승격 여부를 판단해요.
@@ -511,17 +511,17 @@ B는 예정된 예약이 있어 ‘사용 중’이에요. B가 푸시를 꺼 �
 
 ### 8.1 누가 무엇을 볼 수 있나
 
-앱과 관리자 웹은 모두 우리 서버가 발급한 접근 토큰을 써요. Spring이 토큰과 세션을 검증하고 회원·관리자 대상 값을 구분한 뒤, 서비스 가입과 센터 권한 또는 앱 관리자 자격은 DB 함수가 다시 확인해요. [정지한 센터](../foundation/02-requirements.md#suspended-center)에서는 아래 범위 중 회원은 본인 기록 조회와 기존 예약·대기 취소만, 직원은 조회만 가능해요. 앱 관리자는 정상적으로 조회·변경해요.
+Spring이 접근 토큰과 세션을 검증하고 회원·관리자 대상을 구분해요. DB 함수가 가입 상태와 센터 권한 또는 앱 관리자 자격을 다시 확인해요. [센터 정지 도입 후](05-database-functions.md#app-admin)에는 최고 관리자 계정을 발급한 센터의 검색·상세를 유지해요. 해당 센터에서 회원은 본인 기록 조회와 확정 예약·유효 대기 취소만, 직원은 권한 내 조회만 할 수 있어요. 회원에게는 새 등록을 받지 않는다고만 알리고 정지 사실과 사유는 숨겨요. 앱 관리자 업무와 다른 센터 이용은 평소와 같아요.
 
 | 호출자 | 조회할 수 있는 범위 | 가능한 변경 |
 |---|---|---|
 | 로그인 전 | `api.app_versions`의 공개 정보, 전화번호별 가입 여부 | 서비스 테이블 변경 불가 |
 | 로그인했지만 가입 미완료 | 본인의 가입 상태와 공개 정보 | 조건을 만족할 때 가입 완료 |
-| 가입 완료 회원 | 본인 프로필·신청·설정·알림, 모든 센터의 검색용 기본 정보 | 본인 프로필 변경, 신청·취소, 본인 거절 카드와 해당 신청 삭제, 설정 변경 |
+| 가입 완료 회원 | 본인 프로필·신청·설정·알림, [3.2절](#32-등록-신청과-센터-회원-기록)의 검색 대상 센터 기본 정보 | 본인 프로필 변경, 신청·취소, 본인 거절 카드와 해당 신청 삭제, 설정 변경 |
 | 해당 센터에 등록된 회원 | 노출 수업, 공지, 본인 수강권·이력·예약, 집계 인원과 내 순번 | 본인의 예약·대기·홀딩·연결 끊기 |
-| 연결 끊김·탈퇴 | 끊긴 센터의 일반 정보와 이력 접근 차단. 남은 계정은 검색용 정보와 예외 알림 조회 가능 | 끊긴 계정은 재신청 가능. 탈퇴 계정의 요청은 거절 |
+| 연결 끊김·탈퇴 | 끊긴 센터의 일반 정보와 이력 접근 차단. 남은 계정은 검색용 정보와 예외 알림 조회 가능 | 연결을 끊은 계정은 신청을 받는 센터에 재신청 가능. 탈퇴 계정의 요청은 거절 |
 | 센터 관리자 | 권한이 있는 센터의 신청자와 회원 정보·수업·수강권·예약. 승인 후보는 3.3절 조건 적용 | 소속 센터의 승인·인계, 수업·수강권 관리, 대리 처리, 출석, 공지 |
-| 앱 관리자 | V20은 전체 센터와 최고 관리자·앱 관리자 계정 조회. 목표는 선택한 센터에서 최고 관리자와 같은 업무 자료 조회 | V20은 최고 관리자 발급·초기화. 목표는 센터 운영과 코치 관리 전부, 센터 생성·수정·정지·복구 등 고유 업무 |
+| 앱 관리자 | 현행 API는 전체 센터 목록과 최고 관리자·앱 관리자 계정 조회를 제공해요. 목표는 선택한 센터에서 최고 관리자와 같은 업무 자료를 보는 거예요. | 현행 API는 최고 관리자 발급·초기화를 제공해요. 목표는 센터 운영과 코치 관리 전부, 센터 생성·수정·정지·복구 등 고유 업무예요. |
 | 예약 작업·발송 작업자 | 담당 작업에 필요한 데이터 | 전용 함수로만 수행 |
 
 `api.app_versions(platform PK, minimum_build, latest_build, store_url)`은 iOS와 Android별로 한 행이에요. 플랫폼별로 증가하는 정수 빌드 번호를 사용하고 `minimum_build ≤ latest_build`를 검사해요. 로그인 전에도 업데이트를 안내할 수 있도록 이 테이블의 공개 열에만 읽기 권한을 줘요. 로그인 없이 부르는 DB 함수는 기술 스택 6장대로 가입 여부 확인 하나예요.
@@ -548,16 +548,16 @@ B는 예정된 예약이 있어 ‘사용 중’이에요. B가 푸시를 꺼 �
 | 기능과 요구사항 | DB 함수 | REST 경로 예시(골격 단계에서 확정) |
 |---|---|---|
 | 가입·프로필 AUTH, SET | `is_registered`, `signup_status`, `complete_signup`, `update_profile` | `POST /api/v1/auth/phone-status`, `GET /api/v1/me/signup-status`, `POST /api/v1/me/signup`, `PUT /api/v1/me/profile`. 로그인·토큰 갱신은 자체 인증 엔드포인트([07 3절](07-api-specification.md#auth)) |
-| 검색·신청 CTR | `search_centers`, `request_join`, `cancel_join`, `delete_rejected_join` | `GET /api/v1/centers`, `POST /api/v1/centers/{id}/requests` |
+| 검색·신청 CTR | `search_centers`, `request_join`, `cancel_join`, `delete_rejected_join` | `GET /api/v1/centers`, `POST /api/v1/centers/{centerId}/join-requests` |
 | 센터 전환 HOME, SET | `list_my_centers`, `reorder_centers`, `preview_disconnect`, `disconnect_center` | `GET /api/v1/me/centers` 등 |
 | 수업과 내 일정 CLS, MY | `list_classes`, `get_class_options`, `get_calendar`, `list_my_bookings` | `GET /api/v1/centers/{id}/classes` 등 |
 | 수강권 PASS | `list_passes`, `get_pass_history`, `create_hold`, `cancel_hold`, `end_hold` | `POST /api/v1/passes/{id}/holds` 등 |
 | 예약 BKG | `book_class`, `cancel_booking` | `POST /api/v1/bookings`, `POST /api/v1/bookings/{id}/cancel` |
-| 대기 BKG | `join_waitlist`, `cancel_wait` | `POST /api/v1/waits`, `POST /api/v1/waits/{id}/cancel` |
+| 대기 BKG | `join_waitlist`, `cancel_wait` | `POST /api/v1/waitlist`, `POST /api/v1/waitlist/{bookingId}/cancel` |
 | 공지·알림 ANN, NTF, SET | `list_announcements`, `get_announcement`, `list_notifications`, `mark_read`, `mark_all_read`, `set_push_preferences`, `register_device`, `remove_device` | `GET /api/v1/me/notifications` 등 |
 | 탈퇴 SET | `request_withdrawal` → 같은 거래에서 서버 전용 정리 함수 | `DELETE /api/v1/me` |
 
-V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#admin-auth)을 구현했어요. 최고 관리자·코치는 38 한 건과 04의 현재 권한을 함께 읽어요. V20부터 [구현된 센터 업무와 X8](07-api-specification.md#staff-business)은 일반 세션에서 현재 A와 업무별 권한을 확인해요. 회원과 명단의 읽기 역할을 분리하고 대리 취소는 수강권 필드를 주지 않고도 경고 여부를 대조해요. 앱 관리자의 [센터 업무 접근](07-api-specification.md#app-admin)은 아직 구현하지 않았어요. V19의 [센터 직원 계정 관리](07-api-specification.md#staff-accounts)는 앱 관리자와 해당 최고 관리자를 구분해요. V20에서 이력 조회 권한이 있는 코치는 자기 센터 계정 변경 이력에서 시각·처리자 아이디·행위만 볼 수 있어요.
+V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#admin-auth)을 구현했어요. 최고 관리자·코치는 38 한 건과 04의 현재 권한을 함께 읽어요. V20부터 [구현된 센터 업무와 X8](07-api-specification.md#staff-business)은 일반 세션에서 현재 A와 업무별 권한을 확인해요. 회원과 명단의 읽기 역할을 분리하고 대리 취소는 수강권 필드를 주지 않고도 경고 여부를 대조해요. 앱 관리자의 [센터 업무 API와 해당 X8](07-api-specification.md#app-admin)은 아직 열지 않았어요. V19의 [센터 직원 계정 관리](07-api-specification.md#staff-accounts)는 앱 관리자와 해당 최고 관리자를 구분해요. V21에서도 이력 권한이 있는 코치는 자기 센터 계정 변경 이력에서 시각·처리자 아이디·행위를 받아요. 앱 관리자 처리 건의 아이디는 [U52 적용 때](#app-admin) 응답에서 뺄 예정이에요.
 
 | 관리자 기능 | 대표 함수 | 공통으로 쓰는 처리 |
 |---|---|---|
