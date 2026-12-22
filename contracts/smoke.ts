@@ -367,7 +367,7 @@ async function staffAccounts() {
   await success(admin.deactivateCoach({ ...target, body: { ...key(), expectedVersion: 3 } }));
   await success(admin.reactivateCoach({ ...target, body: { ...key(), expectedVersion: 4, permissions: ['notice_read'] } }));
   assert.equal((await success(admin.listStaffHistory(center))).length, 6);
-  return async () => {
+  return { operator: auth, resetHead: async () => {
     const body = { ...key(), expectedVersion: 1 };
     const reset = await success(admin.resetHead({ auth, path: headPath, body }));
     assert.ok('temporaryPassword' in reset);
@@ -375,15 +375,131 @@ async function staffAccounts() {
       requestId: body.requestId, input: { accountId, expectedVersion: 1 } } })),
       { state: 'DONE', result: { accountId } });
     await success(admin.adminLogout({ headers, auth }));
+  } };
+}
+
+// 앱 관리자가 최고 관리자 미발급 센터를 골라 같은 토큰으로 센터 업무 18개와 X8을 부른다.
+async function appBusiness(auth: string, a: string, b: string) {
+  const place = { centerId: f.otherCenter };
+  const at = <T extends object>(target: T) => ({ auth, path: { ...place, ...target } });
+  assert.deepEqual(await success(admin.adminCenters({ auth })), []);
+  const chosen = (await success(admin.listStaffCenters({ auth }))).find(gym => gym.centerId === place.centerId);
+  assert.ok(chosen && !chosen.headIssued);
+  // operation·input 조합은 생성된 X8 입력 타입으로 검사한다.
+  type Query = admin.QueryBody;
+  type Asked = Query extends infer Q ? Q extends Query ? Omit<Q, 'centerId' | 'requestId'> : never : never;
+  const done = async (asked: Asked, requestId: string, result: object) => {
+    const body = { ...place, requestId, ...asked } as Query;
+    assert.deepEqual(await success(admin.getCommandResult({ auth, body })), { state: 'DONE', result });
+    await failure(admin.getCommandResult({ auth, body: { ...body, centerId: f.centerId } as Query }), 409, 'REQUEST_CONFLICT');
+    // 같은 센터의 최고 관리자에게도 앱 관리자의 결과를 넘기지 않는다.
+    await failure(admin.getCommandResult({ auth: f.admin, body }), 403, 'ACCESS_DENIED');
   };
+  const reason = ' 계약 확인 사유 ';
+  const type = { name: '앱 관리자 종류' };
+  let r = key();
+  const kind = await success(admin.createClassType({ ...at({}), body: { ...type, ...r } }));
+  await done({ operation: 'create_class_type', input: type }, r.requestId, kind);
+
+  const enter = async (member_: string) => {
+    const { joinRequestId } = await success(member.requestJoin({ auth: member_, path: place, body: { termId: f.share, ...key() } }));
+    assert.ok(joinRequestId);
+    return { joinRequestId };
+  };
+  const refused = await enter(a);
+  r = key();
+  const refusal = await success(admin.rejectJoin({ ...at(refused), body: r }));
+  await done({ operation: 'reject_join', input: refused }, r.requestId, refusal);
+  const admit = async (member_: string) => {
+    const join = await enter(member_);
+    assert.equal((await success(admin.listJoinRequests(at({})))).length, 1);
+    const { review } = await success(admin.listLinkCandidates(at(join)));
+    const input = { review, mode: 'new', confirmed: true, centerMemberId: null, previousSnapshotId: null } as const;
+    r = key();
+    const approved = await success(admin.approveJoin({ ...at(join), body: { ...input, ...r } }));
+    await done({ operation: 'approve_join', input: { ...input, ...join } }, r.requestId, approved);
+    return success(admin.getApprovedLink(at(join)));
+  };
+  const first = await admit(a);
+  const second = await admit(b);
+
+  const lesson = { ...kind, title: '앱 수업', description: '', instructorName: '강사', capacity: 1, isVisible: true,
+    waitCapacity: 2, startsAt: day(2) + 'T05:00:00Z', endsAt: day(2) + 'T06:00:00Z' };
+  r = key();
+  const opened = await success(admin.createClass({ ...at({}), body: { ...lesson, ...r } }));
+  await done({ operation: 'create_class', input: lesson }, r.requestId, opened);
+  const issue = async (owner: { centerMemberId: string }) => {
+    const input = { ...owner, name: '앱 발급권', kind: 'count', startsOn: f.today, endsOn: day(30), totalUses: 5,
+      cancelLimit: null, holdDaysLimit: 10, holdCountLimit: 3, classTypeIds: [kind.classTypeId] } as const;
+    const body = { ...input, classTypeIds: [kind.classTypeId] };
+    r = key();
+    const pass = await success(admin.issuePass({ ...at({}), body: { ...body, ...r } }));
+    await done({ operation: 'issue_pass', input: body }, r.requestId, pass);
+    return pass;
+  };
+  const pass = await issue(first);
+  const other = await issue(second);
+  const proxy = { ...first, ...opened, ...pass };
+  r = key();
+  const booked = await success(admin.adminBook({ ...at({}), body: { ...proxy, ...r } }));
+  await done({ operation: 'admin_book', input: proxy }, r.requestId, booked);
+  const waiting = await success(member.joinWaitlist({ auth: b, body: { ...opened, ...other, ...key() } }));
+  const roster = await success(admin.getClassRoster(at(opened)));
+  assert.ok(roster.confirmed.length === 1 && roster.waiting.length === 1);
+  r = key();
+  await success(admin.adminCancelWait({ ...at(waiting), body: r }));
+  await done({ operation: 'admin_cancel_wait', input: waiting }, r.requestId, waiting);
+
+  const row = (await success(admin.getCenterMember(at(first)))).bookings.find(x => x.bookingId === booked.bookingId);
+  assert.ok(row?.cancelReview && row.noteRequired === true && row.warningRequired === false);
+  await failure(admin.adminCancelBooking({ ...at(booked), body: key() }), 400, 'INVALID_INPUT');
+  const cancel = { cancelReview: row.cancelReview, warningConfirmed: false, note: reason };
+  r = key();
+  await success(admin.adminCancelBooking({ ...at(booked), body: { ...cancel, ...r } }));
+  await done({ operation: 'admin_cancel_booking', input: { ...cancel, ...booked } }, r.requestId, booked);
+
+  const hold = await success(member.createHold({ auth: a, path: pass, body: { startsOn: day(8), requestedEnd: day(9), ...key() } }));
+  r = key();
+  await success(admin.adminCancelHold({ ...at(hold), body: r }));
+  await done({ operation: 'admin_cancel_hold', input: hold }, r.requestId, hold);
+  const adjust = { delta: 1, note: reason };
+  r = key();
+  await success(admin.adjustUses({ ...at(pass), body: { ...adjust, ...r } }));
+  await done({ operation: 'adjust_uses', input: { ...adjust, ...pass } }, r.requestId, pass);
+
+  const endsOn = day(20);
+  await failure(admin.changePassEnd({ ...at(pass), body: { endsOn, ...key() } }), 400, 'INVALID_INPUT');
+  r = key();
+  await success(admin.changePassEnd({ ...at(pass), body: { endsOn, reason, ...r } }));
+  await done({ operation: 'change_pass_end', input: { endsOn, reason, ...pass } }, r.requestId, pass);
+  await failure(admin.revokePass({ ...at(pass), body: key() }), 400, 'INVALID_INPUT');
+  r = key();
+  await success(admin.revokePass({ ...at(pass), body: { reason, ...r } }));
+  await done({ operation: 'revoke_pass', input: { reason, ...pass } }, r.requestId, pass);
+  const detail = JSON.stringify(await success(admin.getCenterMember(at(first))));
+  assert.ok(detail.includes('앱 발급권') && !detail.includes(reason.trim()));
+  await failure(admin.adminDisconnect({ ...at(first), body: key() }), 400, 'INVALID_INPUT');
+  r = key();
+  await success(admin.adminDisconnect({ ...at(first), body: { reason, ...r } }));
+  await done({ operation: 'admin_disconnect', input: { reason, ...first } }, r.requestId, first);
+
+  // 직원 입력에는 reason이 없고 다른 센터 토큰은 거절된다.
+  await failure(admin.revokePass({ auth: f.admin, path: { ...place, ...other }, body: key() }), 403, 'ACCESS_DENIED');
+  await failure(admin.listJoinRequests({ auth, path: { centerId: randomUUID() } }), 403, 'ACCESS_DENIED');
+  for (const id of ['38', '46'] as const) {
+    const body = requestValidator(id);
+    assert.ok(body(key()) && body({ ...key(), reason }));
+    for (const wrong of [null, '', '  ', 7]) assert.equal(body({ ...key(), reason: wrong }), false);
+  }
 }
 
 async function main() {
-  const resetHead = await staffAccounts();
+  const { operator, resetHead } = await staffAccounts();
   const a = await startup();
   const first = await registration(a);
   const second = await approve(f.member);
   await bookings(a, f.member, first, second);
+  await appBusiness(operator, a, f.member);
   await success(member.passwordCheck({ auth: a, body: { password } }));
   await success(member.requestWithdrawal({ auth: a, body: key() }));
   await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');

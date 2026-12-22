@@ -21,6 +21,7 @@ const times = { startsAt: instant, endsAt: instant };
 const center = { centerId: uuid, name: text, address: text, phone: text, openingHours: text, description: text };
 const profile = { name: text, birthDate: date, gender, phone: { type: 'string', pattern: '^8210[0-9]{8}$' } };
 const status = strings('confirmed', 'waiting');
+export const reason = { type: 'string', pattern: '\\S', description: '앱 관리자 처리 사유. 응답·회원 이력·알림에는 나오지 않는다.' };
 export const cancelReview = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 const attendance = nullable(strings('present', 'absent'));
 const slot = { bookingId: uuid, classId: uuid, title: text, ...times, status };

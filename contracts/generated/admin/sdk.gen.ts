@@ -111,7 +111,7 @@ export const adminBook = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * 예약 관리자가 진입과 제출 직전 X5를 대조한다. cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)를 함께 보낸다. 최고 관리자만 두 키를 함께 생략할 수 있다. 두 키에 null은 허용하지 않는다. 종료 시각부터 공백이 아닌 note가 필요하다.
+ * 예약 관리자가 진입과 제출 직전 X5를 대조한다. cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)를 함께 보낸다. 최고 관리자만 두 키를 함께 생략할 수 있다. 두 키에 null은 허용하지 않는다. 종료 시각부터 공백이 아닌 note가 필요하다. 앱 관리자는 note·cancelReview·warningConfirmed가 항상 모두 필수다.
  */
 export const adminCancelBooking = <ThrowOnError extends boolean = false>(options: Options<AdminCancelBookingData, ThrowOnError>): RequestResult<AdminCancelBookingResponses, AdminCancelBookingErrors, ThrowOnError> => (options.client ?? client).post<AdminCancelBookingResponses, AdminCancelBookingErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -144,7 +144,7 @@ export const createClass = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
- * 명단 조회 권한이 필요하다. 참석자 개인정보는 이름만 준다. 예약 관리자는 확정 건의 cancelReview도 받는다.
+ * 명단 조회 권한이 필요하다. 참석자 개인정보는 이름만 준다. 예약 관리자는 확정 건의 cancelReview도 받는다. 앱 관리자는 최고 관리자와 같은 응답을 받는다.
  */
 export const getClassRoster = <ThrowOnError extends boolean = false>(options: Options<GetClassRosterData, ThrowOnError>): RequestResult<GetClassRosterResponses, GetClassRosterErrors, ThrowOnError> => (options.client ?? client).get<GetClassRosterResponses, GetClassRosterErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -246,7 +246,7 @@ export const adminCancelHold = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * 신청 관리 권한이 필요하다. 대기 신청의 requestedAt은 UTC 저장 시각이다.
+ * 신청 관리 권한이 필요하다. 앱 관리자는 AM3에서 고른 센터를 소속 없이 조회한다. 대기 신청의 requestedAt은 UTC 저장 시각이다.
  */
 export const listJoinRequests = <ThrowOnError extends boolean = false>(options: Options<ListJoinRequestsData, ThrowOnError>): RequestResult<ListJoinRequestsResponses, ListJoinRequestsErrors, ThrowOnError> => (options.client ?? client).get<ListJoinRequestsResponses, ListJoinRequestsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -264,12 +264,18 @@ export const approveJoin = <ThrowOnError extends boolean = false>(options: Optio
     }
 });
 
+/**
+ * 신청 관리 권한 또는 앱 관리자 자격이 필요하다.
+ */
 export const getApprovedLink = <ThrowOnError extends boolean = false>(options: Options<GetApprovedLinkData, ThrowOnError>): RequestResult<GetApprovedLinkResponses, GetApprovedLinkErrors, ThrowOnError> => (options.client ?? client).get<GetApprovedLinkResponses, GetApprovedLinkErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/join-requests/{joinRequestId}/link',
     ...options
 });
 
+/**
+ * 신청 관리 권한 또는 앱 관리자 자격이 필요하다.
+ */
 export const listLinkCandidates = <ThrowOnError extends boolean = false>(options: Options<ListLinkCandidatesData, ThrowOnError>): RequestResult<ListLinkCandidatesResponses, ListLinkCandidatesErrors, ThrowOnError> => (options.client ?? client).get<ListLinkCandidatesResponses, ListLinkCandidatesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/join-requests/{joinRequestId}/link-candidates',
@@ -287,7 +293,7 @@ export const rejectJoin = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * 회원 조회는 프로필·예약 제목과 시각·상태·출석을 포함한다. 수강권 조회는 passes와 passId, 일정 조회는 classId, 예약 관리는 bookingId와 확정 건의 대조·경고·사유 조건을 추가한다.
+ * 회원 조회는 프로필·예약 제목과 시각·상태·출석을 포함한다. 수강권 조회는 passes와 passId, 일정 조회는 classId, 예약 관리는 bookingId와 확정 건의 대조·경고·사유 조건을 추가한다. 앱 관리자는 전체 키를 받고 확정 건의 noteRequired가 항상 true다.
  */
 export const getCenterMember = <ThrowOnError extends boolean = false>(options: Options<GetCenterMemberData, ThrowOnError>): RequestResult<GetCenterMemberResponses, GetCenterMemberErrors, ThrowOnError> => (options.client ?? client).get<GetCenterMemberResponses, GetCenterMemberErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -295,6 +301,9 @@ export const getCenterMember = <ThrowOnError extends boolean = false>(options: O
     ...options
 });
 
+/**
+ * 최고 관리자 또는 앱 관리자만 처리한다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 직원이 보내면 INVALID_INPUT이다.
+ */
 export const adminDisconnect = <ThrowOnError extends boolean = false>(options: Options<AdminDisconnectData, ThrowOnError>): RequestResult<AdminDisconnectResponses, AdminDisconnectErrors, ThrowOnError> => (options.client ?? client).post<AdminDisconnectResponses, AdminDisconnectErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/members/{centerMemberId}/disconnect',
@@ -315,6 +324,9 @@ export const issuePass = <ThrowOnError extends boolean = false>(options: Options
     }
 });
 
+/**
+ * 최고 관리자 또는 앱 관리자만 처리한다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 직원이 보내면 INVALID_INPUT이다.
+ */
 export const changePassEnd = <ThrowOnError extends boolean = false>(options: Options<ChangePassEndData, ThrowOnError>): RequestResult<ChangePassEndResponses, ChangePassEndErrors, ThrowOnError> => (options.client ?? client).put<ChangePassEndResponses, ChangePassEndErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/passes/{passId}/end-date',
@@ -325,6 +337,9 @@ export const changePassEnd = <ThrowOnError extends boolean = false>(options: Opt
     }
 });
 
+/**
+ * 수강권 관리 권한 또는 앱 관리자 자격이 필요하다. 앱 관리자는 처리 사유 reason(앞뒤 공백을 뺀 값이 비면 거절)이 필수다. 직원이 보내면 INVALID_INPUT이다.
+ */
 export const revokePass = <ThrowOnError extends boolean = false>(options: Options<RevokePassData, ThrowOnError>): RequestResult<RevokePassResponses, RevokePassErrors, ThrowOnError> => (options.client ?? client).post<RevokePassResponses, RevokePassErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/passes/{passId}/revoke',
@@ -335,6 +350,9 @@ export const revokePass = <ThrowOnError extends boolean = false>(options: Option
     }
 });
 
+/**
+ * 최고 관리자 또는 앱 관리자만 처리한다. note는 공백일 수 없다. 앱 관리자에게는 처리 사유다.
+ */
 export const adjustUses = <ThrowOnError extends boolean = false>(options: Options<AdjustUsesData, ThrowOnError>): RequestResult<AdjustUsesResponses, AdjustUsesErrors, ThrowOnError> => (options.client ?? client).post<AdjustUsesResponses, AdjustUsesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/passes/{passId}/use-adjustments',
@@ -427,7 +445,7 @@ export const issueHead = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * 원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 관리자 UNKNOWN은 재전송하지 않는다.
+ * 원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 앱 관리자는 38·46·47의 reason과 48·51의 note도 원 입력대로 보낸다. 관리자는 현재 직원 권한 또는 앱 관리자 자격으로 처리한 결과만 찾는다. 관리자 UNKNOWN은 재전송하지 않는다.
  */
 export const getCommandResult = <ThrowOnError extends boolean = false>(options: Options<GetCommandResultData, ThrowOnError>): RequestResult<GetCommandResultResponses, GetCommandResultErrors, ThrowOnError> => (options.client ?? client).post<GetCommandResultResponses, GetCommandResultErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -236,7 +236,7 @@ export const getClassOptions = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * 원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 관리자 UNKNOWN은 재전송하지 않는다.
+ * 원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 앱 관리자는 38·46·47의 reason과 48·51의 note도 원 입력대로 보낸다. 관리자는 현재 직원 권한 또는 앱 관리자 자격으로 처리한 결과만 찾는다. 관리자 UNKNOWN은 재전송하지 않는다.
  */
 export const getCommandResult = <ThrowOnError extends boolean = false>(options: Options<GetCommandResultData, ThrowOnError>): RequestResult<GetCommandResultResponses, GetCommandResultErrors, ThrowOnError> => (options.client ?? client).post<GetCommandResultResponses, GetCommandResultErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
