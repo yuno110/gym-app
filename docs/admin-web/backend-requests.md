@@ -441,7 +441,7 @@ SF 2.5절의 D1~D16를 정리했다. 원문 위치와 관리자 웹이 필요로
 | 50 | 2.1 | V10 진행 중 | 07:353, POST `…/bookings` 제안. V10 병합 뒤 확정 | 병합 후 경로·코드·X8 |
 | 51 | 2.1 | V10 진행 중 | 07:354, POST `…/bookings/{bookingId}/cancel` 제안. V10 병합 뒤 확정 | 병합 후 경로·코드·X8 |
 | 52 | 2.1 | V10 진행 중 | 07:355, POST `…/waitlist/{bookingId}/cancel` 제안. V10 병합 뒤 확정 | 병합 후 경로·코드·X8 |
-| 53 | 2.1 | 계획됨 | 07:356, PUT `…/bookings/{bookingId}/attendance` 제안. 출석 기록이 아직 없다(이관 대응표 V9 절 295행: 시험에서 표에 직접 넣어 확인). V10 범위 아님, 순서 6 | 계약·구현 |
+| 53 | 2.1 | 계획됨 | 07:356, PUT `…/bookings/{bookingId}/attendance` 제안. 출석 기록이 아직 없다(이관 대응표 V9 절 295행: 시험에서 표에 직접 넣어 확인). V10 범위 아님, 순서 6 | 계약·구현 **이후 변경(2026-12-23)** [구현됨(V29)](../backend/07-api-specification.md#draft-q63) |
 | 54 | 2.1 | 계획됨 | 07:357, POST `…/announcements` 제안. 공지 표 20이 마이그레이션에 없다(`git grep announcements -- backend/src/main/resources/db/migration` 결과 없음). 공지 알림은 24 발송과도 이어진다. 순서 6 | 표 20·24 연계 **이후 변경(2026-12-23)** [구현됨(V33)](../backend/07-api-specification.md#notices). 푸시 발송(24)은 아직 없다 |
 | 26 | 2.1 | 계획됨 | 07:292, 경로 GET `/api/v1/centers/{centerId}/announcements`(07:66)는 회원 경로다. 공지 표가 없어 미구현. 관리자 쪽 경로는 D-13(Q-31) 결정에 따른다 | 계약·구현 **이후 변경(2026-12-23)** 관리자 경로 [구현됨(V33)](../backend/07-api-specification.md#notices) |
 | 27 | 2.1 | 계획됨 | 07:293, 26과 같음 | 계약·구현 **이후 변경(2026-12-23)** 관리자 경로 [구현됨(V33)](../backend/07-api-specification.md#notices) |

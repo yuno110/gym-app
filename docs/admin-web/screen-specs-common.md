@@ -61,7 +61,7 @@
 
 ### 1.5 처음 나오는 용어
 
-- **변경 호출·X8·UNKNOWN**: SF 1절의 풀이를 따른다. 관리자 변경은 한 번의 호출이 한 거래로 최종 결과까지 끝내고 성공 응답에 결과를 바로 담는다(07:113). 응답이 끊기거나 시간 초과로 결과를 모를 때만 X8로 결과를 묻는다. UNKNOWN은 "결과를 알 수 없음"이다(07:110, 07:114). 전환 전의 접수(ACCEPTED)·X7·PENDING은 없어졌다(07:93).
+- **변경 호출·X8·UNKNOWN**: SF 1절의 풀이를 따른다. 관리자 변경은 한 번의 호출이 한 거래로 최종 결과까지 끝내고 성공 응답에 결과를 바로 담는다(07:113). 응답이 끊기거나 시간 초과로, 또는 INTERNAL_ERROR를 받아(5절) 결과를 모를 때만 X8로 결과를 묻는다. UNKNOWN은 "결과를 알 수 없음"이다(07:110, 07:114). 전환 전의 접수(ACCEPTED)·X7·PENDING은 없어졌다(07:93).
 - **봉투**: 서버 응답의 겉모양. 성공은 `{ok:true,data,error:null}`, 실패는 `{ok:false,data:null,error:{code,retryable}}`다(07:25). 화면은 `code`로 안내를 고른다.
 - **요청 키(R)**: 변경 한 번마다 화면이 새로 만드는 UUID. 같은 요청을 서버가 두 번 실행하지 않게 하는 열쇠다(07:106, 07:112).
 - **확인창**: 버튼을 누른 뒤 실제로 보내기 전에 한 번 더 묻는 작은 창(모달). 스프링 웹으로 치면 `confirm()` 단계다.
@@ -396,7 +396,7 @@ AM4 결과를 잃으면 C를 생략하거나 null로 두고 원 기본 정보와
 | CANCEL_CLOSED, CANCEL_LIMIT_EXCEEDED(409) | 회원 23용 | 처리하지 못했다 | SIGNUP_INCOMPLETE와 같다 [제안] |
 | HOLD_CONFLICT, HOLD_LIMIT_EXCEEDED(409) | Y10(구현됨 V32) | 기간 충돌 또는 한도 부족 | [MB 7.1절](screen-specs-members.md#hold-request)대로 X5 재조회 |
 | 인증 코드: OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED, PASSWORD_REUSED, NOT_REGISTERED, OTP_RATE_LIMITED, LOGIN_LOCKED(400·409·429) | AM1 로그인 잠금은 LOGIN_LOCKED(D-3), 본인 재확인 잠금은 D-4다. PASSWORD_REUSED는 관리자 변경에도 적용한다. 앱 관리자 인증 앱 OTP는 [12.5절 초안](../backend/07-api-specification.md#draft-q65)·미구현을 따른다(U53). 번호가 틀리거나 이미 쓴 번호면 INVALID_INPUT, 로그인 시도 만료는 OTP_EXPIRED, 이미 끝난 시도·등록 변경은 STATE_CHANGED, 단계 위반은 ACCESS_DENIED다. 번호를 여러 번 틀리면 로그인과 다시 등록 모두 LOGIN_LOCKED다([잠금과 대기](screen-specs-account-settings.md#otp-lock)). 다시 등록 후보의 만료는 OTP_EXPIRED가 아니라 STATE_CHANGED다. OTP_ATTEMPTS_EXCEEDED·OTP_RATE_LIMITED는 회원 문자 인증용이라 쓰지 않는다 | 로그인 잠금이면 잠시 뒤 다시 시도하라는 뜻 [제안] | 429는 Retry-After를 따른다. 로그인과 본인 확인의 실패 횟수를 구분한다(AS 2절) |
-| INTERNAL_ERROR(분류되지 않은 서버 오류, 500, retryable=false) | 모든 호출 | 처리하지 못했다 | 자동 반복 없이 운영 확인 [확정] 07:132 |
+| INTERNAL_ERROR(분류되지 않은 서버 오류, 500, retryable=false) | 모든 호출 | 처리하지 못했다 | 자동 반복 없이 운영 확인 [확정] 07:132. 변경은 다시 보내지 않고, X8이 지원하는 호출이면 원 요청의 결과를 X8로 먼저 확인한다 [제안]. DONE이면 완료로 처리하고, UNKNOWN이면 같은 R로도 새 R로도 다시 보내지 않고 4.3절을 따른다 |
 | TEMPORARILY_UNAVAILABLE(잠금 대기 초과·일시 서버 실패, 503) | 모든 호출 | 잠시 문제가 생겼다 | 조회는 "다시 시도" 버튼과 지연 [확정] 07:133. X8의 일시 실패는 4.2절대로 X8만 재조회한다. 효과가 없다고 응답받은 변경은 같은 R·입력으로 최대 2회 자동 재시도(새 t로 판정)한 뒤 "다시 시도" 버튼과 지연, 응답 자체를 받지 못했으면 결과 확인(X8)부터, 관리자 UNKNOWN은 조회만 [확정] 07:114, 07:133. 로그인의 아이디·비밀번호 단계는 아직 계정 종류를 모르므로 누구든 예외로 자동 재시도하지 않는다. 앱 관리자의 로그인 번호 확인·QR 발급과 OTP 다시 등록의 비밀번호·QR 발급·교체 확인도 같다([AW-01](screen-specs-account-settings.md#aw-01), [AW-04](screen-specs-account-settings.md#aw-04), 초안·미구현) |
 | (코드 없음) 모르는 전송 오류·잘못된 응답 | 모든 호출 | 결과를 확인하지 못했다 | 성공이나 실패로 해석하지 않고 보류한다. 일시 장애만 재시도, 스키마 불일치는 운영 확인 [확정] 07:135 |
 | (보내지 않음) 화면 사전 검사 위반 | 입력 화면 | 그 칸의 규칙 | 전송하지 않는다 [확정] 07:137 |

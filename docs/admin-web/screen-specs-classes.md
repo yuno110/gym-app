@@ -19,7 +19,7 @@
 - 근거 약칭은 [CM 1.3절](screen-specs-common.md#scope)과 같다(`02`, `06`, `07`, `12`, `copy`, `SF`, `CM`, `MB`). `be/경로:줄`·`dbm/V번호:줄`(예: `dbm/V5:1474`)은 [SF 1절](screen-flows.md#scope)의 약칭이다. 여기에 `AN` = `docs/admin-web/screen-specs-announcements.md`(공지 영역 문서)를 더한다.
 - 표시 규칙은 CM 1.4절, 구현과 계획은 SF 7절·답변서 1~2절과 V10 기준이다.
 - 여러 화면에 같은 규칙(목록·상세·입력·확인창, 처리 중·완료·결과 확인 필요, 오류 안내, 날짜·개인정보·상태 이름 표시)은 CM을 가리키고 되풀이하지 않는다. 각 화면의 ⑤에는 **공통 규칙과 다른 점**과 그 화면 호출이 돌려줄 수 있는 오류만 적는다.
-- 변경의 처리(변경 호출 한 번이 결과를 바로 돌려주고, 일시 장애는 같은 R로 자동 재시도하며, 응답이 끊겼을 때만 X8로 확인하고 UNKNOWN이면 다시 보내지 않는다)는 [SF 6.1절](screen-flows.md#common)과 CM 4.2절·4.3절을 따른다. 각 화면에는 결과를 업무 조회로 확인하는 길처럼 화면마다 다른 점만 적는다.
+- 변경의 처리(변경 호출 한 번이 결과를 바로 돌려주고, 일시 장애는 같은 R로 자동 재시도하며, 응답이 끊기거나 INTERNAL_ERROR를 받았을 때만 X8로 확인하고 UNKNOWN이면 다시 보내지 않는다)는 [SF 6.1절](screen-flows.md#common)과 CM 4.2절·4.3절을 따른다. 각 화면에는 결과를 업무 조회로 확인하는 길처럼 화면마다 다른 점만 적는다.
 - 오류 코드는 07의 해당 호출 행과 공통 표(07:123-133)에서 가져왔다. "상태"는 STATE_CHANGED, "입력"은 INVALID_INPUT, "권한"은 ACCESS_DENIED다(07:121). **공통 넷**(SESSION_INVALID·ACCESS_DENIED·TEMPORARILY_UNAVAILABLE·REQUEST_CONFLICT)과 "조회 셋"(앞의 셋), UNKNOWN을 "결과 확인 필요"로 따로 적는 방식은 [MB 1절](screen-specs-members.md#scope)과 같다. 처리는 CM 5절이다.
 - 응답 항목은 07의 이름(camelCase, 07:24)으로 적는다. 예: X6의 `confirmed[].attendance`.
 

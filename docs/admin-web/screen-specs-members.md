@@ -18,7 +18,7 @@
 - **기준 커밋**: `c8c75f519633ffb86edfc39b3916511b8b826bf2`. `경로:줄` 근거의 줄 번호와 구현 상태가 어느 커밋 기준인지는 [SF 1절](screen-flows.md#scope) "기준 커밋과 근거 표기"를 따른다.
 - 근거 약칭, 표시 규칙([확정]·[제안]·[결정 필요 …]), 구현 상태 표시는 [공통 문서 1절](screen-specs-common.md#scope)과 같다. `be/경로:줄`·`dbm/V번호:줄`(예: `dbm/V4:1545`)은 [SF 1절](screen-flows.md#scope)의 약칭이다. `CM`은 공통 문서, `SF`는 화면 흐름 문서다.
 - 여러 화면에 같은 규칙(목록·입력·확인창, 처리 중·완료·결과 확인 필요, 오류 안내, 날짜·개인정보·상태 이름 표시)은 CM을 가리키고 되풀이하지 않는다. 각 화면의 ⑤에는 **공통 규칙과 다른 점**과 그 화면 호출이 돌려줄 수 있는 오류만 적는다.
-- 변경의 처리(변경 호출 한 번이 결과를 바로 돌려주고, 일시 장애는 같은 R로 자동 재시도하며, 응답이 끊겼을 때만 X8로 확인하고 UNKNOWN이면 다시 보내지 않는다)는 [SF 6.1절](screen-flows.md#common)과 CM 4.2절·4.3절을 따른다. 각 화면에는 결과를 업무 조회로 확인하는 길처럼 화면마다 다른 점만 적는다. Y10도 같은 규칙을 따른다(7.1절).
+- 변경의 처리(변경 호출 한 번이 결과를 바로 돌려주고, 일시 장애는 같은 R로 자동 재시도하며, 응답이 끊기거나 INTERNAL_ERROR를 받았을 때만 X8로 확인하고 UNKNOWN이면 다시 보내지 않는다)는 [SF 6.1절](screen-flows.md#common)과 CM 4.2절·4.3절을 따른다. 각 화면에는 결과를 업무 조회로 확인하는 길처럼 화면마다 다른 점만 적는다. Y10도 같은 규칙을 따른다(7.1절).
 - 오류 코드는 07의 해당 호출 행과 공통 표(07:123-133)에서 가져왔다. "상태"는 STATE_CHANGED, "입력"은 INVALID_INPUT, "권한"은 ACCESS_DENIED다(07:121). 모든 관리자 호출은 SESSION_INVALID·ACCESS_DENIED·TEMPORARILY_UNAVAILABLE을 받을 수 있고, 모든 변경은 REQUEST_CONFLICT를 받을 수 있으며 응답이 끊겨 X8로 물으면 UNKNOWN이 나올 수 있다(07:110, 07:125-133, 07:323). 분류되지 않은 서버 오류 INTERNAL_ERROR(07:132)도 모든 호출에서 나올 수 있고 CM 5절로 처리한다. 아래 표에서는 앞의 오류 코드 넷(SESSION_INVALID·ACCESS_DENIED·TEMPORARILY_UNAVAILABLE·REQUEST_CONFLICT)을 "공통 넷"으로 줄인다. UNKNOWN은 오류 코드가 아니라 X8이 돌려주는 상태(07:110)라 넷에 넣지 않고 "결과 확인 필요"로 따로 적는다. 처리는 CM 5절이다.
 - 호출 상태는 [V10과 후속 답변](backend-requests.md#followup) 및 SF 7절을 따른다.
 
@@ -339,7 +339,7 @@
 
 여러 문제가 겹쳐도 오류는 하나만 온다. 형식 → 권한 → 거꾸로 된 기간 → 정지 센터 → 수강권 확인 → 회원 연결 → 회수 → 기간 → 한도 → 충돌 순으로 먼저 걸린 것이다. 그래서 안내한 문제를 고친 뒤 다른 이유로 다시 거절될 수 있다. 한 번에 모든 문제를 확인했다고 말하지 않는다.
 
-R은 필수다. TEMPORARILY_UNAVAILABLE·REQUEST_CONFLICT는 CM 4~5절을 따른다. 응답이 끊기거나 INTERNAL_ERROR이면 X8에 `admin_create_hold`, 원 C·R과 input `{passId,startsOn,requestedEnd}`를 보내 먼저 확인한다. 정지 전에 끝난 요청은 정지 중에도 직원이 원래 결과를 확인할 수 있다. DONE이면 holdId로 완료한다. UNKNOWN이면 **같은 R·새 R 모두 재전송하지 않는다**. 거절된 요청도 UNKNOWN이고, 그사이 관리자 자격이 바뀌었을 수도 있다. X5의 holds에는 신청자가 없고 history에는 debit·refund·adjust만 있어 같은 기간이 보여도 이 요청의 성공을 단정할 수 없다. 이력 조회를 할 수 있으면 Y9의 `admin_create_hold`로 누가 언제 신청했는지 대조한다. X5에 신청 주체를 추가하는 방안은 보류다.
+R은 필수다. TEMPORARILY_UNAVAILABLE·REQUEST_CONFLICT는 CM 4~5절을 따른다. 응답이 끊기거나 INTERNAL_ERROR를 받으면 신청을 다시 보내지 않고 X8에 `admin_create_hold`, 원 C·R과 input `{passId,startsOn,requestedEnd}`를 보내 먼저 확인한다(CM 4.3절·5절). 정지 전에 끝난 요청은 정지 중에도 직원이 원래 결과를 확인할 수 있다. DONE이면 holdId로 완료한다. UNKNOWN이면 **같은 R·새 R 모두 재전송하지 않는다**. 거절된 요청도 UNKNOWN이고, 그사이 관리자 자격이 바뀌었을 수도 있다. X5의 holds에는 신청자가 없고 history에는 debit·refund·adjust만 있어 같은 기간이 보여도 이 요청의 성공을 단정할 수 없다. 이력 조회를 할 수 있으면 Y9의 `admin_create_hold`로 누가 언제 신청했는지 대조한다. X5에 신청 주체를 추가하는 방안은 보류다.
 
 <a id="requests"></a>
 
