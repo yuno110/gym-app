@@ -42,6 +42,7 @@
     <div class="login-form" data-if="login.step=qr">
       <div class="qr" role="img" data-attr="aria-label: login.qrText"><span class="spinner" aria-hidden="true" data-if="login.qrBusy"></span><span data-if="!login.qrBusy" data-text="login.qrText"></span></div>
       <p class="muted">컴퓨터나 다른 기기에서 관리자 웹을 열고 이 휴대폰의 인증 앱으로 QR을 스캔해 주세요.</p>
+      <p class="field-help" data-temp>5분 안에 번호까지 확인해 주세요. QR을 다시 받으면 앞의 QR은 쓸 수 없고 시간은 늘지 않아요.</p>
       <button type="button" class="btn btn--block" data-act="qr-again" data-key="qr-again" data-attr="aria-disabled: login.qrBusy; aria-busy: login.qrBusy" data-text="login.qrLabel"></button>
       <button type="button" class="btn btn--primary btn--large btn--block" data-act="qr-next">번호 입력하기</button>
     </div>
@@ -81,36 +82,43 @@
 <script src="js/template.js"></script>
 <script src="js/sample-data.js"></script>
 <script src="js/frame.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
-/* 로그인은 누구든 같은 화면이다. 조작판의 역할은 로그인에 성공했을 때 어디로 가는지를 정한다. */
+/* 로그인 시도는 화면에만 둔다. 번호 단계의 주소를 따로 만들지 않아 새로고침하면 아이디·비밀번호부터 다시 한다.
+   로그인은 누구든 같은 화면이다. 조작판의 역할은 로그인에 성공했을 때 어디로 가는지를 정한다. */
+const APP = { role: "app" };
+const IDS = { head: "example-head", coach: "example-coach", app: "example-admin" };
+const WRONG = "번호가 맞지 않아요. 인증 앱의 새 번호를 입력해 주세요.";
+const MISS_CODE = "000000";   /* 시안에서 틀린 번호로 다룰 값 */
+const MISS_MAX = 5;           /* 이 횟수째 틀리면 잠긴다 */
 const ID_RULE = /^[a-z0-9._-]{4,30}$/;
 Proto.start({
   title: "1 로그인", first: "login", noFrame: true,
   states: [
-    { id: "login", group: "아이디·비밀번호", name: "기본", ref: "AS 2.1절 ③, U8", note: "역할을 고르고 로그인하면 그 역할의 첫 화면으로 간다(U38)" },
+    { id: "login", group: "아이디·비밀번호", name: "기본", ref: "AS 2.1절 ③, U8", note: "역할을 고르고 로그인하면 그 역할의 첫 화면으로 간다(U38). 앱 관리자는 번호 확인이 이어진다. 번호 단계에서 새로고침하면 이 화면부터 다시 한다" },
     { id: "ended", group: "아이디·비밀번호", name: "로그인이 끝나서 돌아옴", ref: "AS 2.1절 ③, CM 5절 SESSION_INVALID", ui: { note: "ended" } },
     { id: "empty", group: "아이디·비밀번호", name: "입력이 비었음", ref: "AS 2.1절 ④", ui: { id: "", idError: "아이디를 입력해 주세요.", passwordError: "비밀번호를 입력해 주세요." } },
     { id: "format", group: "아이디·비밀번호", name: "아이디 형식이 맞지 않음", ref: "AS 2.1절 ④, D-8", ui: { id: "가상코치", idError: "영문 소문자, 숫자, 점(.), 밑줄(_), 붙임표(-)로 4~30자를 입력해 주세요." } },
     { id: "busy", group: "아이디·비밀번호", name: "로그인하는 중", ref: "AS 2.1절 ③ 연타 막기", ui: { busy: true } },
     { id: "wrong", group: "아이디·비밀번호", name: "아이디나 비밀번호가 다름", ref: "AS 2.1절 ⑤, D-3", ui: { note: "wrong" } },
-    { id: "locked", group: "아이디·비밀번호", name: "잠김(남은 시간 있음)", ref: "AS 2.1절 ⑤, OTP 잠금과 대기, D-3", ui: { note: "locked", locked: true } },
+    { id: "locked", group: "아이디·비밀번호", name: "잠김(남은 시간 있음)", ref: "AS 2.1절 ⑤, OTP 잠금과 대기, D-3", note: "앱 관리자는 비밀번호와 번호를 틀린 횟수를 함께 센다. 번호를 틀려 잠겨도 이 화면으로 온다", ui: { note: "locked", locked: true } },
     { id: "limited", group: "아이디·비밀번호", name: "잠김(남은 시간 모름)", ref: "AS 2.1절 OTP 잠금과 대기", ui: { note: "limited" } },
-    { id: "down", group: "아이디·비밀번호", name: "일시 장애", ref: "AS 2.1절 ⑤, CM 5절", ui: { note: "down" } },
+    { id: "down", group: "아이디·비밀번호", name: "일시 장애", ref: "AS 2.1절 ⑤, CM 5절", note: "자동으로 다시 보내지 않는다", ui: { note: "down" } },
     { id: "temporary", group: "로그인 뒤", name: "임시 비밀번호로 로그인", ref: "AS 2.1절 첫 화면의 갈래, U35·41", note: "로그인하면 비밀번호를 바꾸는 필수 단계로 간다", ui: { temporary: true } },
     { id: "changed", group: "로그인 뒤", name: "임시 비밀번호를 바꾸고 돌아옴", ref: "AS 머리말 AM1-initial", ui: { note: "changed" } },
     { id: "check", group: "로그인 뒤", name: "계정 확인 실패", ref: "AS 2.1절 첫 화면의 갈래", ui: { step: "check" } },
-    { id: "qr", group: "앱 관리자(서버 미구현)", name: "QR 등록", ref: "AS 2.1절 로그인 단계 2, U53", note: "역할은 앱 관리자만 해당", ui: { step: "qr" } },
-    { id: "otp", group: "앱 관리자(서버 미구현)", name: "인증 앱 번호", ref: "AS 2.1절 로그인 단계 3, U53", ui: { step: "otp" } },
-    { id: "otp-wrong", group: "앱 관리자(서버 미구현)", name: "번호가 틀림", ref: "AS 2.1절 ⑤", ui: { step: "otp", otpError: "번호가 맞지 않아요. 인증 앱의 새 번호를 입력해 주세요." } },
-    { id: "otp-expired", group: "앱 관리자(서버 미구현)", name: "로그인 시도 시간이 지남", ref: "AS 2.1절 ⑤ OTP_EXPIRED", ui: { note: "expired" } }
+    { id: "qr", group: "앱 관리자", name: "QR 등록", ref: "AS 2.1절 로그인 단계 2, U53", note: "첫 등록과 서버 초기화 뒤에만 나온다. 이미 등록했으면 번호로 바로 간다", args: APP, ui: { step: "qr" } },
+    { id: "otp", group: "앱 관리자", name: "인증 앱 번호", ref: "AS 2.1절 로그인 단계 3, U53", note: "000000은 틀린 번호로 다룬다. 다섯 번째에 잠긴다", args: APP, ui: { step: "otp" } },
+    { id: "otp-wrong", group: "앱 관리자", name: "번호가 틀림", ref: "AS 2.1절 ⑤ INVALID_INPUT", note: "이미 쓴 번호도 같다. 같은 로그인 시도로 다시 입력한다", args: APP, ui: { step: "otp", otpError: WRONG, misses: 1 } },
+    { id: "otp-expired", group: "앱 관리자", name: "5분이 지남", ref: "AS 2.1절 ⑤ OTP_EXPIRED", args: APP, ui: { note: "expired" } },
+    { id: "otp-void", group: "앱 관리자", name: "더 이어갈 수 없는 로그인", ref: "AS 2.1절 ⑤ STATE_CHANGED·ACCESS_DENIED", note: "새 로그인이나 비밀번호 변경으로 무효가 됐거나 로그인을 시작한 브라우저가 아닐 때", args: APP, ui: { note: "void" } },
+    { id: "otp-lost", group: "앱 관리자", name: "번호 확인의 응답을 받지 못함", ref: "AS 2.1절 ⑤", note: "성공이나 실패로 말하지 않고 번호를 다시 보내지 않는다", args: APP, ui: { note: "lost" } }
   ],
   view(ctx) {
     const u = ctx.ui;
     const step = u.step || "password";
-    const id = u.id === undefined ? "example-coach" : u.id;
+    const id = u.id === undefined ? IDS[ctx.role] : u.id;
     const NOTES = {
       ended: { title: "로그인이 끝났어요", text: "다시 로그인해 주세요." },
       changed: { title: "비밀번호를 바꿨어요", text: "새 비밀번호로 다시 로그인해 주세요." },
@@ -118,7 +126,9 @@ Proto.start({
       locked: { id: "login-locked", tone: "notice--warn", role: "alert", title: "지금은 로그인할 수 없어요", text: "14분 30초 뒤에 다시 시도해 주세요." },
       limited: { tone: "notice--warn", role: "alert", title: "지금은 로그인할 수 없어요", text: "잠시 뒤 다시 시도해 주세요." },
       down: { tone: "notice--warn", role: "alert", title: "잠시 문제가 생겼어요", text: "로그인 버튼을 눌러 다시 시도해 주세요." },
-      expired: { tone: "notice--warn", role: "alert", title: "시간이 지났어요", text: "아이디와 비밀번호부터 다시 입력해 주세요." }
+      expired: { tone: "notice--warn", role: "alert", title: "시간이 지났어요", text: "아이디와 비밀번호부터 다시 입력해 주세요." },
+      void: { tone: "notice--warn", role: "alert", temp: true, title: "이 로그인은 이어갈 수 없어요", text: "아이디와 비밀번호부터 다시 입력해 주세요." },
+      lost: { tone: "notice--warn", role: "alert", temp: true, title: "로그인됐는지 확인하지 못했어요", text: "아이디와 비밀번호부터 다시 로그인해 주세요. 번호는 인증 앱에 새로 나온 것을 입력해 주세요." }
     };
     const LEAD = { password: "발급받은 아이디로 로그인해 주세요.", qr: "인증 앱으로 QR을 스캔해 등록해 주세요.", otp: "로그인하려면 번호를 확인해야 해요.", check: "로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
     return { template: "screen-login", model: { login: {
@@ -141,16 +151,23 @@ Proto.start({
       const passwordError = password ? null : "비밀번호를 입력해 주세요.";
       if (idError || passwordError) return ctx.set({ id, idError, passwordError, note: null }, idError ? "login-id" : "login-password");
       ctx.set({ id, idError, passwordError, note: null, busy: true });
-      ctx.later(900, () => ctx.ui.temporary ? ctx.leave(ctx.link(Frame.FILE.dashboard, { s: "initial", role: ctx.role === "app" ? "coach" : ctx.role })) : ctx.role === "app" ? ctx.go("otp") : ctx.leave(ctx.link(Frame.FILE.classes, { s: "" })));
+      ctx.later(900, () => ctx.ui.temporary ? ctx.leave(ctx.link(Frame.FILE.dashboard, { s: "initial", role: ctx.role === "app" ? "coach" : ctx.role })) : ctx.role === "app" ? ctx.set({ busy: false, step: "otp" }, "login-otp") : ctx.leave(ctx.link(Frame.FILE.classes, { s: "" })));
     },
     otp(ctx, arg, form) {
       if (ctx.ui.busy) return;
-      if (!/^\d{6}$/.test(form.elements.code.value)) return ctx.set({ otpError: "숫자 6자리를 입력해 주세요." }, "login-otp");
+      const code = form.elements.code.value;
+      if (!/^\d{6}$/.test(code)) return ctx.set({ otpError: "숫자 6자리를 입력해 주세요." }, "login-otp");
       ctx.set({ busy: true, otpError: null });
-      ctx.later(900, () => ctx.leave(ctx.link(Frame.FILE.centers, { s: "", role: "app" })));
+      ctx.later(900, () => {
+        if (code !== MISS_CODE) return ctx.leave(ctx.link(Frame.FILE.centers, { s: "", role: "app" }));
+        const misses = (ctx.ui.misses || 0) + 1;
+        /* 잠기면 받은 시도와 QR을 버리고 아이디·비밀번호부터 다시 한다 */
+        if (misses >= MISS_MAX) return ctx.set({ busy: false, step: null, misses: 0, note: "locked", locked: true }, "login-id");
+        ctx.set({ busy: false, misses, otpError: WRONG }, "login-otp");
+      });
     },
     "qr-again": ctx => { ctx.set({ qr: "busy" }); ctx.later(700, () => ctx.set({ qr: "new" })); },
-    "qr-next": ctx => ctx.go("otp"),
+    "qr-next": ctx => ctx.set({ step: "otp" }, "login-otp"),
     recheck: ctx => ctx.leave(ctx.link(ctx.role === "app" ? Frame.FILE.centers : Frame.FILE.classes, { s: "" }))
   }
 });

@@ -20,18 +20,18 @@
 <section class="list-pane" data-scroll="list" aria-labelledby="list-title">
   <div class="list-head">
     <div class="list-title">
-      <div class="list-title-text"><h1 class="heading" id="list-title" data-temp>코치 목록</h1><span class="count" data-if="list.count" data-text="list.count"></span></div>
+      <div class="list-title-text"><h1 class="heading" id="list-title">코치 목록</h1><span class="count" data-if="list.count" data-text="list.count"></span></div>
       <div class="list-title-actions"><button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="코치 목록 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
-        <a class="btn btn--primary wide-only" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy" data-temp><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>코치 생성</a></div>
+        <a class="btn btn--primary wide-only" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>코치 생성</a></div>
     </div>
   </div>
   <div class="list-body">
     <div data-if="list.block" data-use="block" data-with="block: list.block"></div>
     <ul class="rows" data-if="list.rows"><li class="row account-row" data-each="c : list.rows" data-class="is-current: c.current">
-      <a class="row-link" data-attr="href: c.href; aria-current: c.current"><span class="row-name" data-text="c.id"></span><span class="row-sub" data-text="c.sum" data-temp></span></a>
+      <a class="row-link" data-attr="href: c.href; aria-current: c.current"><span class="row-name" data-text="c.id"></span><span class="row-sub" data-text="c.sum"></span></a>
       <span class="chip" data-class="c.chip" data-text="c.state"></span></li></ul>
   </div>
-  <div class="action-bar phone-only"><a class="btn btn--primary" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy" data-temp><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>코치 생성</a></div>
+  <div class="action-bar phone-only"><a class="btn btn--primary" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>코치 생성</a></div>
 </section>
 <section class="work-pane" data-scroll="work" data-attr="aria-label: page.label">
   <div data-if="page.block" data-use="block" data-with="block: page.block"></div>
@@ -44,34 +44,34 @@
     <div data-use="form-errors"></div>
     <section class="panel" data-if="page.isNew"><div data-use="form-field" data-with="f: form.f.loginId"></div></section>
     <section class="panel" aria-labelledby="perm-title">
-      <div class="panel-head"><h3 class="subheading" id="perm-title" data-temp>맡길 업무</h3><span class="count" data-text="page.count"></span></div>
-      <p class="field-help" data-temp>대시보드는 고르지 않아도 늘 볼 수 있어요. 고른 업무는 센터 전체에 적용돼요.</p>
-      <p class="perm-auto" role="status"><span data-if="page.auto" data-text="page.auto" data-temp></span></p>
-      <div class="perm-groups"><fieldset class="perm-group" data-each="g : page.groups"><legend class="field-label" data-text="g.name" data-temp></legend>
-        <div class="perm" data-each="p : g.list"><label class="check"><input type="checkbox" data-change="perm" data-attr="data-arg: p.id; data-key: p.key; checked: p.on; disabled: p.off; aria-describedby: p.why"><span data-text="p.name"></span></label><span class="chip" data-if="p.mark" data-class="p.markChip" data-text="p.mark" data-temp></span>
-          <p class="cell-sub" data-if="p.need" data-attr="id: p.needId" data-text="p.need" data-temp></p></div></fieldset></div>
+      <div class="panel-head"><h3 class="subheading" id="perm-title">맡길 업무</h3><span class="count" data-text="page.count"></span></div>
+      <p class="field-help">대시보드는 고르지 않아도 늘 볼 수 있어요. 고른 업무는 센터 전체에 적용돼요.</p>
+      <p class="perm-auto" role="status"><span data-if="page.auto" data-text="page.auto"></span></p>
+      <div class="perm-groups"><fieldset class="perm-group" data-each="g : page.groups"><legend class="field-label" data-text="g.name"></legend>
+        <div class="perm" data-each="p : g.list"><label class="check"><input type="checkbox" data-change="perm" data-attr="data-arg: p.id; data-key: p.key; checked: p.on; disabled: p.off; aria-describedby: p.why"><span data-text="p.name"></span></label><span class="chip" data-if="p.mark" data-class="p.markChip" data-text="p.mark"></span>
+          <p class="cell-sub" data-if="p.need" data-attr="id: p.needId" data-text="p.need"></p></div></fieldset></div>
     </section>
     <div class="form-bar" data-live="bar">
       <a class="btn btn--neutral" data-if="page.isNew" data-attr="href: page.back" data-key="back">취소</a>
-      <button type="button" class="btn btn--neutral" data-if="page.coach" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy" data-temp>되돌리기</button>
-      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-text="page.run" data-temp></button>
-      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+      <button type="button" class="btn btn--neutral" data-if="page.coach" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy">되돌리기</button>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-text="page.run"></button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText"></p></div>
     </div>
   </form>
   <section class="panel coach-reset" data-if="page.active">
-    <div><h3 class="subheading">비밀번호</h3><p class="field-help" id="reset-note" data-text="page.resetNote" data-temp></p></div>
+    <div><h3 class="subheading">비밀번호</h3><p class="field-help" id="reset-note" data-text="page.resetNote"></p></div>
     <button type="button" class="btn" data-act="ask-open" data-attr="data-arg: page.resetId; data-key: page.resetKey; aria-disabled: page.resetOff; aria-describedby: page.resetWhy">비밀번호 초기화</button>
   </section>
-  <div class="danger-zone" data-if="page.active"><p id="off-note" data-text="page.offNote" data-temp></p><button type="button" class="btn btn--danger" data-act="off-open" data-attr="data-arg: page.offId; data-key: page.offKey; aria-disabled: page.offOff; aria-describedby: page.offWhy" data-temp>계정 비활성화</button></div>
+  <div class="danger-zone" data-if="page.active"><p id="off-note" data-text="page.offNote"></p><button type="button" class="btn btn--danger" data-act="off-open" data-attr="data-arg: page.offId; data-key: page.offKey; aria-disabled: page.offOff; aria-describedby: page.offWhy">계정 비활성화</button></div>
 </section>
 </template>
 
 <!-- 선행 권한을 풀 때: 함께 풀리는 업무를 보이고 확인받는다 -->
 <template id="cut-dialog">
 <dialog class="dialog" data-modal data-close="cut-stay" aria-labelledby="cut-title">
-  <div class="dialog-head"><h2 class="dialog-title" id="cut-title" data-temp>함께 해제되는 업무가 있어요</h2></div>
-  <div class="dialog-body"><p data-text="cut.lead" data-temp></p><ul class="effects"><li data-each="n : cut.names" data-text="n"></li></ul></div>
-  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="cut-stay" data-temp>그대로 두기</button><button type="button" class="btn btn--primary" data-act="cut-go" data-key="cut-go" data-temp>모두 해제</button></div>
+  <div class="dialog-head"><h2 class="dialog-title" id="cut-title">함께 해제되는 업무가 있어요</h2></div>
+  <div class="dialog-body"><p data-text="cut.lead"></p><ul class="effects"><li data-each="n : cut.names" data-text="n"></li></ul></div>
+  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="cut-stay">그대로 두기</button><button type="button" class="btn btn--primary" data-act="cut-go" data-key="cut-go">모두 해제</button></div>
 </dialog>
 </template>
 
@@ -83,7 +83,6 @@
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
 <script src="js/issue.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";

@@ -19,7 +19,7 @@
 <template id="screen-dashboard">
 <section class="full-pane" data-scroll="work" aria-labelledby="page-title">
   <header class="page-head">
-    <div><h1 class="heading" id="page-title">대시보드</h1><p class="row-sub"><span data-text="dash.center"></span> · <span class="nowrap" data-text="dash.date"></span><span class="nowrap" data-if="dash.time" data-text="dash.time" data-temp></span></p></div>
+    <div><h1 class="heading" id="page-title">대시보드</h1><p class="row-sub"><span data-text="dash.center"></span> · <span class="nowrap" data-text="dash.date"></span><span class="nowrap" data-if="dash.time" data-text="dash.time"></span></p></div>
     <button type="button" class="btn btn--icon btn--neutral" data-act="reload" data-key="reload" aria-label="오늘 현황 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
   </header>
   <div data-each="note : dash.notes" data-use="notice"></div>
@@ -28,7 +28,7 @@
       <h2 class="tile-name"><a class="row-link" data-if="t.href" data-attr="href: t.href" data-text="t.name"></a><span data-if="!t.href" data-text="t.name"></span></h2>
       <p class="tile-value"><span class="visually-hidden" data-if="t.loading">불러오는 중</span><span aria-hidden="true" data-if="t.loading">–</span><strong data-if="t.shown" data-text="t.value"></strong><span data-if="t.shown" data-text="t.unit"></span></p>
       <dl class="tile-parts" data-if="t.parts"><div data-each="p : t.parts"><dt data-text="p.name"></dt> <dd data-text="p.value"></dd></div></dl>
-      <p class="tile-parts tile-text" data-if="t.text" data-text="t.text" data-temp></p>
+      <p class="tile-parts tile-text" data-if="t.text" data-text="t.text"></p>
       <div data-if="t.note" data-use="notice" data-with="note: t.note"></div>
     </section>
   </div>
@@ -40,9 +40,9 @@
 <section class="full-pane">
   <div class="panel" data-if="scope.block" data-use="block" data-with="block: scope.block"></div>
   <div class="panel blank" data-if="scope.none"><svg class="icon" aria-hidden="true"><use href="#icon-center"></use></svg>
-    <h1 class="blank-title" data-temp>담당하는 센터가 없어요</h1>
-    <p class="blank-text" data-temp>앱 관리자에게 센터 배정을 확인해 달라고 요청해 주세요.</p>
-    <p class="blank-text" data-temp>코치의 업무 권한은 센터 최고 관리자에게 요청해 주세요.</p>
+    <h1 class="blank-title">담당하는 센터가 없어요</h1>
+    <p class="blank-text">앱 관리자에게 센터 배정을 확인해 달라고 요청해 주세요.</p>
+    <p class="blank-text">코치의 업무 권한은 센터 최고 관리자에게 요청해 주세요.</p>
     <button type="button" class="btn btn--primary" data-act="recheck" data-key="recheck" data-attr="aria-disabled: scope.busy; aria-busy: scope.busy"><span class="spinner" aria-hidden="true" data-if="scope.busy"></span><span data-text="scope.label"></span></button></div>
 </section>
 </template>
@@ -50,14 +50,14 @@
 <!-- 임시 비밀번호로 로그인했을 때의 필수 변경 -->
 <template id="screen-initial">
 <section class="full-pane" aria-labelledby="page-title">
-  <h1 class="heading" id="page-title" data-temp>새 비밀번호를 정해 주세요</h1>
-  <p data-if="initial.open" data-temp>임시 비밀번호로 로그인했어요. 비밀번호를 바꾸면 업무를 시작할 수 있어요.</p>
+  <h1 class="heading" id="page-title">새 비밀번호를 정해 주세요</h1>
+  <p data-if="initial.open">임시 비밀번호로 로그인했어요. 비밀번호를 바꾸면 업무를 시작할 수 있어요.</p>
   <div data-each="note : initial.notes" data-use="notice"></div>
   <form class="form form--narrow" novalidate data-submit="initial-run" data-if="initial.open">
     <div class="panel fields"><div data-use="form-errors"></div><div class="field-slot" data-each="f : initial.fields" data-use="form-field"></div></div>
     <div class="form-bar"><button type="submit" class="btn btn--primary" data-key="initial-run" data-attr="aria-disabled: initial.busy; aria-busy: initial.busy"><span class="spinner" aria-hidden="true" data-if="initial.busy"></span><span data-text="initial.run"></span></button></div>
   </form>
-  <div data-if="!initial.open"><button type="button" class="btn btn--primary" data-act="logout" data-temp>로그인 화면으로 가기</button></div>
+  <div data-if="!initial.open"><button type="button" class="btn btn--primary" data-act="logout">로그인 화면으로 가기</button></div>
 </section>
 </template>
 
@@ -72,9 +72,10 @@
   </form>
   <section class="panel" data-attr="aria-label: logs.label">
     <div data-if="logs.block" data-use="block" data-with="block: logs.block"></div>
-    <ul class="records" data-if="logs.rows"><li class="record" data-each="r : logs.rows"><span class="record-time" data-text="r.at"></span><strong data-text="r.what"></strong><span data-text="r.center"></span><span class="chip" data-class="r.chip" data-text="r.result"></span></li></ul>
+    <ul class="records" data-if="logs.rows"><li class="record" data-each="r : logs.rows"><span class="record-time" data-text="r.at" data-attr="data-key: r.key; tabindex: r.tab"></span><strong data-text="r.what" data-attr="data-temp: r.view"></strong><span data-text="r.center"></span><span class="chip" data-class="r.chip" data-text="r.result"></span></li></ul>
+    <div class="record-next" data-if="logs.more"><div data-if="logs.moreNote" data-use="notice" data-with="note: logs.moreNote"></div><button type="button" class="btn" data-if="!logs.moreNote" data-act="logs-more" data-key="logs-more" data-attr="aria-disabled: logs.moreBusy; aria-busy: logs.moreBusy"><span class="spinner" aria-hidden="true" data-if="logs.moreBusy"></span><span data-text="logs.moreLabel" data-temp></span></button></div>
   </section>
-  <p class="field-help" data-temp>내 기록만 보이고 1년 동안 보관해요.</p>
+  <ul class="effects field-help"><li>내 기록만 보이고 1년 동안 보관해요.</li><li data-each="t : logs.tips" data-text="t" data-temp></li></ul>
 </section>
 </template>
 
@@ -85,7 +86,7 @@
 <script src="js/form.js"></script>
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
+<script src="js/admin-records.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
@@ -95,11 +96,13 @@ const DAY = [
   { name: "to", label: "종료일", kind: "date", need: true, empty: "종료일을 골라 주세요.", check: (v, all) => (all.from && v < all.from ? "종료일은 시작일과 같거나 뒤여야 해요." : null) }
 ];
 const LOGS = {
-  login: { name: "로그인", defs: DAY.concat({ name: "result", label: "결과", kind: "select", any: "전체", options: [{ id: "성공", name: "성공" }, { id: "실패", name: "실패" }] }),
-    rows: [["2027-01-12 09:02", "번호 확인", "성공"], ["2027-01-12 09:01", "비밀번호 확인", "성공"], ["2027-01-11 18:40", "번호 확인", "성공"], ["2027-01-11 18:39", "번호 확인", "실패"], ["2027-01-11 18:38", "비밀번호 확인", "성공"], ["2027-01-05 10:15", "비밀번호 확인", "실패"]].map(([at, what, result]) => ({ at, what, result })) },
-  work: { name: "활동", defs: DAY.concat({ name: "center", label: "센터", kind: "select", any: "전체", get options() { return Sample.centers.map(c => ({ id: c.id, name: c.name })); } }, { name: "what", label: "한 일", kind: "select", any: "전체", groups: Sample.OPS.map(([name, list]) => ({ name, options: list.map(n => ({ id: n, name: n })) })) }),
-    get rows() { return Sample.adminActivities().map(x => ({ at: x.at, what: x.op, result: "성공", center: x.center.id })); } }
+  login: { name: "로그인", defs: DAY.concat({ name: "result", label: "결과", kind: "select", any: "전체", options: [{ id: "성공", name: "성공" }, { id: "실패", name: "실패" }] }), rows: AdminRecords.login,
+    tips: ["비밀번호 입력에 성공해도 번호까지 확인해야 로그인이 끝나요.", "실패한 이유는 보이지 않아요."] },
+  work: { name: "활동", defs: DAY.concat({ name: "center", label: "센터", kind: "select", any: "전체", get options() { return Sample.centers.map(c => ({ id: c.id, name: c.name })); } }, { name: "what", label: "한 일", kind: "select", any: "전체", groups: Sample.OPS.concat([["조회", AdminRecords.views]]).map(([name, list]) => ({ name, options: list.map(n => ({ id: n, name: n })) })) }), rows: AdminRecords.work,
+    tips: ["화면을 하나 열어도 여러 줄이 남을 수 있어서 비슷한 줄이 이어지기도 해요.", "실패한 이유와 대상은 보이지 않아요. 바꾼 내용은 센터의 처리 이력에서 볼 수 있어요."] }
 };
+/* 한 번에 200건까지 읽는다. 200건을 꽉 채워 받았으면 이어서 볼 수 있다. 전체 건수는 서버가 주지 않는다 */
+const rowsOf = (u, log) => { const q = u.query || RANGE; return log.rows().filter(r => { const day = r.at.slice(0, 10); return day >= q.from && day <= q.to && (!q.result || (r.failed ? "실패" : "성공") === q.result) && (!q.center || r.center === q.center) && (!q.what || r.what === q.what); }); };
 const RANGE = { from: "2027-01-06", to: Sample.TODAY };
 const acc = (id, name, ref, account, more = {}) => ({ id, group: "비밀번호와 로그아웃", name, ref, ui: { account, ...more.ui }, args: more.args, note: more.note });
 const otp = (id, name, account, more) => ({ id, group: "OTP 다시 등록(앱 관리자)", name, ref: "AS 2.2절 OTP 다시 등록, U53", args: { role: "app" }, ui: { account: { view: "otp", ...account }, ...more } });
@@ -139,6 +142,7 @@ Proto.start({
     otp("otp-done", "4 완료", { step: "done" }),
     { id: "logs", group: "내 기록(앱 관리자)", name: "로그인 기록", ref: "AS 2.2절 로그인 및 활동 기록, U53·69", args: { role: "app", k: "admin" }, ui: { log: "login" } },
     { id: "logs-work", group: "내 기록(앱 관리자)", name: "활동 기록", ref: "AS 2.2절 로그인 및 활동 기록, U53·69", args: { role: "app", k: "admin" }, ui: { log: "work" } },
+    { id: "logs-more-error", group: "내 기록(앱 관리자)", name: "이어 보기 실패", ref: "AS 2.2절", note: "먼저 읽은 200건은 그대로 둔다. 맨 아래로 내려 본다", args: { role: "app", k: "admin" }, ui: { log: "work", logMore: "error" } },
     { id: "logs-empty", group: "내 기록(앱 관리자)", name: "기록 없음", ref: "AS 2.2절", args: { role: "app", k: "admin" }, ui: { log: "login", forms: { "logs-login": { from: "2026-12-24", to: "2026-12-25" } }, query: { from: "2026-12-24", to: "2026-12-25" } } },
     { id: "logs-error", group: "내 기록(앱 관리자)", name: "일시 장애", ref: "AS 2.2절", args: { role: "app", k: "admin" }, ui: { log: "login", logState: "error" } },
     { id: "later", group: "공통 틀", name: "아직 열지 않은 메뉴", ref: "SF 3.5절, U7", args: { role: "app", k: "admin", n: "약관 게시" } }
@@ -163,11 +167,14 @@ Proto.start({
       const id = "logs-" + u.log;
       if (!(u.forms || {})[id]) Object.entries(RANGE).forEach(([k, v]) => Form.put(ctx, id, k, v));
       const form = Form.model(ctx, id, log.defs);
-      const q = u.query || RANGE;
-      const rows = log.rows.filter(r => r.at.slice(0, 10) >= q.from && r.at.slice(0, 10) <= q.to && (!q.result || r.result === q.result) && (!q.center || r.center === q.center) && (!q.what || r.what === q.what));
+      const shown = u.shown || AdminRecords.PAGE;
+      const rows = rowsOf(u, log).slice(0, shown);
+      const more = u.logMore;
       const b = u.logState === "loading" ? block.loading("기록을 불러오고 있어요") : u.logState === "error" ? block.error("기록을 불러오지 못했어요", "logs-reload") : !rows.length ? block.empty("이 조건에 맞는 기록이 없어요", "기간이나 조건을 바꿔 보세요.") : null;
       return { template: "screen-logs", model: { form, logs: { label: log.name + " 기록", fields: Object.values(form.f), block: b, tabs: Object.entries(LOGS).map(([k, v]) => ({ id: k, key: "tab-" + k, name: v.name + " 기록", on: String(k === u.log) })),
-        rows: b ? null : rows.map(r => ({ ...r, center: r.center ? Sample.centers.find(c => c.id === r.center).name : "", chip: r.result === "실패" ? "chip--warn" : "" })) } }, frame: { kind: ctx.args.k === "admin" ? "admin" : "center" } };
+        tips: log.tips, more: !b && rows.length === shown, moreBusy: more === "loading" || null, moreLabel: more === "loading" ? "불러오는 중" : "이전 기록 더 보기",
+        moreNote: more === "error" ? { tone: "notice--warn", role: "alert", temp: true, title: "이전 기록을 더 불러오지 못했어요", act: "logs-more", actLabel: "다시 시도" } : null,
+        rows: b ? null : rows.map((r, i) => ({ ...r, result: r.failed ? "실패" : "성공", ...(i && i % AdminRecords.PAGE === 0 ? { key: "log-" + i, tab: "-1" } : {}), center: r.center ? Sample.centers.find(c => c.id === r.center).name : "", chip: r.failed ? "chip--warn" : "" })) } }, frame: { kind: ctx.args.k === "admin" ? "admin" : "center" } };
     }
     const t = u.today === "zero" ? { classes: { total: 0, hidden: 0, cancelled: 0 }, bookings: { confirmed: 0, waiting: 0 }, attendance: { target: 0, present: 0, absent: 0, unchecked: 0 } } : Sample.today();
     const todayClasses = perms.includes("schedule") ? ctx.link(Frame.FILE.classes, { s: "" }) : null;
@@ -197,9 +204,14 @@ Proto.start({
       ctx.set({ initial: { phase: "busy" } });
       ctx.later(900, () => ctx.leave(ctx.link(Frame.FILE.login, { s: "changed" })));
     },
-    "logs-tab": (ctx, id) => ctx.set({ log: id, query: null, logState: null, forms: {}, tried: {} }),
+    "logs-tab": (ctx, id) => ctx.set({ log: id, query: null, logState: null, logMore: null, shown: null, forms: {}, tried: {} }),
     "logs-run": ctx => { const id = "logs-" + ctx.ui.log; if (!Form.ready(ctx, id, LOGS[ctx.ui.log].defs)) return; ctx.set({ query: { ...Form.values(ctx, id) } }); ctx.act("logs-reload"); },
-    "logs-reload": ctx => { ctx.set({ logState: "loading" }); ctx.later(700, () => ctx.set({ logState: null })); }
+    "logs-more": ctx => {
+      const shown = ctx.ui.shown || AdminRecords.PAGE;
+      ctx.set({ logMore: "loading" }, "logs-more");
+      ctx.later(700, () => ctx.set({ logMore: null, shown: shown + AdminRecords.PAGE }, rowsOf(ctx.ui, LOGS[ctx.ui.log])[shown] && "log-" + shown));
+    },
+    "logs-reload": ctx => { ctx.set({ logState: "loading", logMore: null, shown: null }); ctx.later(700, () => ctx.set({ logState: null })); }
   }
 });
 </script>

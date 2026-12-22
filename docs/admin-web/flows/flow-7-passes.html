@@ -23,14 +23,14 @@
   <form class="form" novalidate data-submit="issue-submit">
     <div data-use="form-errors"></div>
     <div class="form-columns">
-      <section class="panel"><div class="panel-head"><h2 class="subheading" data-temp>기본 정보</h2></div>
+      <section class="panel"><div class="panel-head"><h2 class="subheading">기본 정보</h2></div>
         <div class="fields">
           <div data-use="form-field" data-with="f: form.f.name"></div>
           <div data-use="form-field" data-with="f: form.f.kind"></div>
           <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.from"></div><div data-use="form-field" data-with="f: form.f.to"></div></div>
           <div data-use="form-field" data-with="f: form.f.total"></div>
         </div></section>
-      <section class="panel"><div class="panel-head"><h2 class="subheading" data-temp>한도와 수업 종류</h2></div>
+      <section class="panel"><div class="panel-head"><h2 class="subheading">한도와 수업 종류</h2></div>
         <div class="fields">
           <div data-use="form-field" data-with="f: form.f.cancelLimit"></div>
           <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.holdDays"></div><div data-use="form-field" data-with="f: form.f.holdCount"></div></div>
@@ -38,11 +38,11 @@
           <div data-if="!issue.typesBlock" data-use="form-field" data-with="f: form.f.types"></div>
         </div></section>
     </div>
-    <p class="field-help" data-text="issue.once" data-temp></p>
+    <p class="field-help" data-text="issue.once"></p>
     <div class="form-bar">
       <a class="btn btn--neutral" data-attr="href: issue.back" data-key="issue-back">취소</a>
       <button type="submit" class="btn btn--primary" data-attr="data-key: issue.key; aria-disabled: issue.blocked; aria-describedby: issue.why">등록</button>
-      <div class="form-bar-note"><p id="issue-why" data-if="issue.whyText" data-text="issue.whyText" data-temp></p></div>
+      <div class="form-bar-note"><p id="issue-why" data-if="issue.whyText" data-text="issue.whyText"></p></div>
     </div>
   </form>
 </section>
@@ -79,32 +79,32 @@
   </header>
   <div data-each="note : pass.notes" data-use="notice"></div>
   <section class="panel"><div class="panel-head"><h3 class="subheading">기본 정보</h3></div>
-    <dl class="facts"><div class="fact" data-each="x : pass.facts"><dt data-text="x.name" data-attr="data-temp: x.temp"></dt><dd data-text="x.value"></dd></div></dl>
+    <dl class="facts"><div class="fact" data-each="x : pass.facts"><dt data-text="x.name"></dt><dd data-text="x.value"></dd></div></dl>
   </section>
   <div class="segment tab-switch" role="group" aria-label="보는 내용"><button type="button" class="segment-item" data-each="t : pass.tabs" data-act="tab" data-attr="data-arg: t.id; data-key: t.key; aria-pressed: t.on" data-text="t.name"></button></div>
   <div class="tab-panels">
-    <section class="panel tab-panel" data-class="is-off: pass.offHold"><div class="panel-head"><h3 class="subheading">홀딩</h3><button type="button" class="btn" data-if="pass.holdButton" data-act="hold-open" data-key="hold-open" data-attr="aria-disabled: pass.holdBlocked; aria-describedby: pass.holdWhy" data-temp>대신 홀딩 신청</button></div>
-      <p class="field-help" id="hold-why" data-if="pass.holdWhyText" data-text="pass.holdWhyText" data-temp></p>
+    <section class="panel tab-panel" data-class="is-off: pass.offHold"><div class="panel-head"><h3 class="subheading">홀딩</h3><button type="button" class="btn" data-if="pass.holdButton" data-act="hold-open" data-key="hold-open" data-attr="aria-disabled: pass.holdBlocked; aria-describedby: pass.holdWhy">대신 홀딩 신청</button></div>
+      <p class="field-help" id="hold-why" data-if="pass.holdWhyText" data-text="pass.holdWhyText"></p>
       <dl class="limits inline-facts"><div><dt>남은 일수</dt> <dd data-text="pass.holdDaysText"></dd></div><div><dt>남은 횟수</dt> <dd data-text="pass.holdCountText"></dd></div></dl>
       <div class="hold-grid" data-class="has-form: pass.holdOpen">
-        <div><ul class="lines" data-if="pass.holdRows"><li data-each="h : pass.holdRows"><div><p class="nowrap" data-text="h.period"></p><p class="row-sub" data-if="h.note" data-text="h.note" data-temp></p></div><span class="chip" data-class="h.chip" data-text="h.status"></span></li></ul><p class="muted none-text" data-if="!pass.holdRows" data-temp>홀딩한 기록이 없어요.</p></div>
+        <div><ul class="lines" data-if="pass.holdRows"><li data-each="h : pass.holdRows"><div><p class="nowrap" data-text="h.period"></p><p class="row-sub" data-if="h.note" data-text="h.note"></p></div><span class="chip" data-class="h.chip" data-text="h.status"></span></li></ul><p class="muted none-text" data-if="!pass.holdRows">홀딩한 기록이 없어요.</p></div>
         <form class="hold-form" novalidate data-if="pass.holdOpen" data-submit="hold-submit">
-          <h4 class="field-label" data-temp>회원이 요청한 홀딩 기간</h4>
+          <h4 class="field-label">회원이 요청한 홀딩 기간</h4>
           <div data-use="form-errors"></div>
           <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.from"></div><div data-use="form-field" data-with="f: form.f.to"></div></div>
-          <p class="field-help" data-live="hold-sum" data-text="pass.holdSum" data-temp></p>
+          <p class="field-help" data-live="hold-sum" data-text="pass.holdSum"></p>
           <div class="form-bar"><button type="button" class="btn btn--neutral" data-act="hold-close" data-key="hold-close">취소</button><button type="submit" class="btn btn--primary" data-attr="data-key: pass.holdKey">신청</button></div>
         </form>
       </div>
     </section>
     <section class="panel tab-panel" data-class="is-off: pass.offHistory"><div class="panel-head"><h3 class="subheading">사용 이력</h3></div>
       <ul class="lines" data-if="pass.history"><li data-each="h : pass.history"><div><p><strong data-text="h.kind"></strong><span data-if="h.use"> · <span data-text="h.use"></span> <span class="nowrap" data-text="h.when"></span></span></p><p class="row-sub" data-text="h.at"></p></div><span class="delta" data-text="h.delta"></span></li></ul>
-      <p class="muted none-text" data-if="!pass.history" data-text="pass.noHistory" data-temp></p></section>
+      <p class="muted none-text" data-if="!pass.history" data-text="pass.noHistory"></p></section>
     <section class="panel tab-panel" data-class="is-off: pass.offBookings"><div class="panel-head"><h3 class="subheading">이 수강권의 예약</h3></div>
       <ul class="lines" data-if="pass.bookings"><li data-each="b : pass.bookings"><div><p><strong data-text="b.title"></strong></p><p class="row-sub" data-text="b.when"></p></div><span data-text="b.status"></span></li></ul>
       <p class="muted none-text" data-if="!pass.bookings">예약한 기록이 없어요.</p></section>
   </div>
-  <div class="danger-zone one-pane-only" data-if="pass.canRevoke"><p data-temp>회수하면 되돌릴 수 없어요.</p><button type="button" class="btn btn--danger" data-act="ask-open" data-attr="data-arg: pass.revokeId; data-key: pass.revokeKey; aria-disabled: pass.revokeBlocked; aria-describedby: pass.revokeWhy">수강권 회수</button></div>
+  <div class="danger-zone one-pane-only" data-if="pass.canRevoke"><p>회수하면 되돌릴 수 없어요.</p><button type="button" class="btn btn--danger" data-act="ask-open" data-attr="data-arg: pass.revokeId; data-key: pass.revokeKey; aria-disabled: pass.revokeBlocked; aria-describedby: pass.revokeWhy">수강권 회수</button></div>
 </template>
 
 <script src="js/icons.js"></script>
@@ -114,7 +114,6 @@
 <script src="js/form.js"></script>
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
@@ -248,7 +247,7 @@ Proto.start({
       model.pass = {
         name: p.name, mark: p.mark, chip: chip(p),
         notes: [lostRevoke && { tone: "notice--warn", role: "alert", title: Frame.unsure.text("회수"), text: "다시 읽어 회수됨으로 바뀌었는지 확인해 주세요.", id: "lost-revoke" }, lostHold && { tone: "notice--warn", role: "alert", title: Frame.unsure.text("신청"), text: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. " + askHistory, id: "lost-hold" }].filter(Boolean),
-        facts: [["종류", p.kind], ["기간", period(p)], ["남은 횟수", p.total == null ? "무제한" : `${p.left}회 / 전체 ${p.total}회`], ["남은 취소", p.cancelLimit == null ? "제한 없음" : `${p.cancelsLeft}회 / 한도 ${p.cancelLimit}회`, true], ["홀딩 한도", `${p.holdDays}일 · ${p.holdCount}회`], ["수업 종류", u.types === "error" ? `종류 ${p.types.length}개` : typeNames(p.types)]].concat(p.revoked ? [["회수한 때", p.revoked, true]] : []).map(([name, value, temp]) => ({ name, value, temp })),
+        facts: [["종류", p.kind], ["기간", period(p)], ["남은 횟수", p.total == null ? "무제한" : `${p.left}회 / 전체 ${p.total}회`], ["남은 취소", p.cancelLimit == null ? "제한 없음" : `${p.cancelsLeft}회 / 한도 ${p.cancelLimit}회`], ["홀딩 한도", `${p.holdDays}일 · ${p.holdCount}회`], ["수업 종류", u.types === "error" ? `종류 ${p.types.length}개` : typeNames(p.types)]].concat(p.revoked ? [["회수한 때", p.revoked, true]] : []).map(([name, value]) => ({ name, value })),
         tabs: [["hold", "홀딩"], ["history", "사용 이력"], ["bookings", "예약"]].map(([id, name]) => ({ id, name, key: "tab-" + id, on: String(tab === id) })), offHold: tab !== "hold", offHistory: tab !== "history", offBookings: tab !== "bookings",
         holdButton: canHold && !holdOpen, holdBlocked: holdBlocked || null, holdWhy: readOnly ? "suspend-note" : lostHold ? "lost-hold" : holdWhy ? "hold-why" : null, holdWhyText: canHold ? holdWhy : null,
         holdDaysText: `${p.holdDaysLeft}일`, holdCountText: `${p.holdsLeft}회`, holdRows: holdRows.length ? holdRows : null, holdOpen, holdKey: "ask-" + holdId,
@@ -270,7 +269,7 @@ Proto.start({
       }
       if (kind === "hold" && holdOpen && nextTo) {
         Object.assign(model, Confirm.model(ctx, { title: "홀딩을 대신 신청할까요?", verb: "신청",
-          facts: [whoFact, { name: "수강권", lines: [p.name] }, { name: "홀딩 기간", lines: [`${hv.from} ~ ${hv.to} (${days}일)`] }, { name: "수강권 종료일", lines: [`${p.to} → ${nextTo}`] }, { name: "신청 뒤 남은 홀딩", temp: true, lines: [`${p.holdDaysLeft - days}일 · ${p.holdsLeft - 1}회`] }],
+          facts: [whoFact, { name: "수강권", lines: [p.name] }, { name: "홀딩 기간", lines: [`${hv.from} ~ ${hv.to} (${days}일)`] }, { name: "수강권 종료일", lines: [`${p.to} → ${nextTo}`] }, { name: "신청 뒤 남은 홀딩", lines: [`${p.holdDaysLeft - days}일 · ${p.holdsLeft - 1}회`] }],
           effects: ["바로 확정돼요. 홀딩하는 동안 이 수강권으로 예약할 수 없어요.", "회원에게 수강권 변경 알림이 가요."], changed: { title: "그사이 수강권이나 회원 상태가 바뀌었어요", text: "신청하지 않았어요. 돌아가서 다시 확인해 주세요." },
           rejects: { limit: { title: "남은 홀딩이 부족해요", text: "신청하지 않았어요. 그사이 남은 일수나 횟수가 줄었어요. 돌아가면 수강권을 다시 읽어요." },
             revoked: { title: "이미 회수된 수강권이에요", text: "신청하지 않았어요. 회수된 수강권은 홀딩할 수 없어요. 돌아가면 수강권을 다시 읽어요." },

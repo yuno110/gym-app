@@ -39,7 +39,7 @@
   <article class="notice-article" data-if="notice">
     <header class="detail-head"><div class="detail-title"><div class="detail-title-line"><h2 class="title" data-text="notice.title"></h2><span class="chip chip--accent" data-if="notice.pinned">고정</span></div><p class="muted"><span class="nowrap" data-text="notice.at"></span> 게시</p></div></header>
     <div class="panel"><p class="prewrap" data-text="notice.body"></p></div>
-    <p class="field-help" data-temp>게시한 공지는 고치거나 지울 수 없어요.</p>
+    <p class="field-help">게시한 공지는 고치거나 지울 수 없어요.</p>
   </article>
 </section>
 </template>
@@ -48,7 +48,7 @@
 <template id="screen-notice-new">
 <section class="full-pane" data-scroll="work" aria-labelledby="page-title">
   <header class="page-head"><h1 class="heading" id="page-title">공지 작성</h1></header>
-  <div class="notice notice--surface"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-temp>게시한 뒤에는 고치거나 지울 수 없어요</p><p data-temp>제목, 본문, 고정 여부를 확인하고 게시해 주세요.</p></div></div>
+  <div class="notice notice--surface"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title">게시한 뒤에는 고치거나 지울 수 없어요</p><p>제목, 본문, 고정 여부를 확인하고 게시해 주세요.</p></div></div>
   <div class="live-notes" data-live="notes"><div data-each="note : page.notes" data-use="notice"></div></div>
   <form class="form" novalidate data-submit="post-submit">
     <div data-use="form-errors"></div>
@@ -59,18 +59,18 @@
           <div data-use="form-field" data-with="f: form.f.pin"></div>
         </div></section>
       <section class="panel preview" aria-labelledby="preview-title">
-        <div class="panel-head"><h2 class="subheading" id="preview-title" data-temp>미리 보기</h2><button type="button" class="btn btn--text btn--edge phone-only" data-act="preview" data-key="preview" aria-controls="preview" data-attr="aria-expanded: page.open; aria-label: page.openLabel" data-text="page.openText"></button></div>
+        <div class="panel-head"><h2 class="subheading" id="preview-title">미리 보기</h2><button type="button" class="btn btn--text btn--edge phone-only" data-act="preview" data-key="preview" aria-controls="preview" data-attr="aria-expanded: page.open; aria-label: page.openLabel" data-text="page.openText"></button></div>
         <div class="preview-body" id="preview" data-class="is-open: page.open">
-          <p class="field-help" data-temp>회원 앱의 실제 모습과 조금 다를 수 있어요.</p>
-          <h3 class="field-label" data-temp>회원 앱 목록</h3>
+          <p class="field-help">회원 앱의 실제 모습과 조금 다를 수 있어요.</p>
+          <h3 class="field-label">회원 앱 목록</h3>
           <div class="preview-card" data-live="preview-row"><p class="row-name" data-class="muted: preview.noTitle" data-text="preview.title"></p><p class="preview-meta"><span class="chip chip--accent" data-if="preview.pinned">고정</span><span class="row-sub" data-text="preview.day"></span></p></div>
-          <h3 class="field-label" data-temp>회원 앱 상세</h3>
+          <h3 class="field-label">회원 앱 상세</h3>
           <div class="preview-card" data-live="preview-detail"><p class="subheading" data-class="muted: preview.noTitle" data-text="preview.title"></p><p class="preview-meta"><span class="chip chip--accent" data-if="preview.pinned">고정</span><span class="row-sub" data-text="preview.day"></span></p><p class="prewrap preview-text" data-class="muted: preview.noBody" data-text="preview.body"></p></div>
         </div></section>
     </div>
     <div class="form-bar">
       <a class="btn btn--neutral" data-attr="href: page.back" data-key="back">취소</a>
-      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-temp>게시</button>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why">게시</button>
     </div>
   </form>
 </section>
@@ -83,7 +83,6 @@
 <script src="js/form.js"></script>
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";

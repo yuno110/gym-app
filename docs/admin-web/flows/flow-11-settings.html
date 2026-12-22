@@ -19,23 +19,23 @@
 <template id="screen-rules">
 <section class="full-pane" data-scroll="work" aria-labelledby="page-title">
   <header class="page-head"><h1 class="heading" id="page-title">예약 규칙 설정</h1><button type="button" class="btn btn--icon" data-act="reload" data-key="reload" aria-label="예약 규칙 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
-  <div class="notice notice--surface"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-temp>바꾼 규칙은 앞으로 개설하는 수업부터 적용돼요</p><p data-temp>이미 개설한 수업의 예약 시각과 대기 정원은 바뀌지 않아요.</p></div></div>
+  <div class="notice notice--surface"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title">바꾼 규칙은 앞으로 개설하는 수업부터 적용돼요</p><p>이미 개설한 수업의 예약 시각과 대기 정원은 바뀌지 않아요.</p></div></div>
   <div data-each="note : page.notes" data-use="notice"></div>
   <div class="panel" data-if="page.block"><div data-use="block" data-with="block: page.block"></div></div>
   <form class="form" novalidate data-if="form" data-submit="rules-submit">
     <div data-use="form-errors"></div>
     <section class="panel rule-rows" aria-label="예약 규칙">
       <div class="rule-row" data-each="r : rules">
-        <p class="rule-mean" data-text="r.mean" data-temp></p>
-        <p class="rule-now"><span class="field-need">현재값</span> <strong data-text="r.now"></strong><span class="cell-sub" data-text="r.nowSay" data-temp></span></p>
+        <p class="rule-mean" data-text="r.mean"></p>
+        <p class="rule-now"><span class="field-need">현재값</span> <strong data-text="r.now"></strong><span class="cell-sub" data-text="r.nowSay"></span></p>
         <div class="field-slot" data-use="form-field" data-with="f: r.f"></div>
-        <p class="rule-say" data-attr="data-live: r.live"><span class="chip chip--accent" data-if="r.changed" data-temp>바꿈</span><span data-if="r.say" data-text="r.say" data-temp></span></p>
+        <p class="rule-say" data-attr="data-live: r.live"><span class="chip chip--accent" data-if="r.changed">바꿈</span><span data-if="r.say" data-text="r.say"></span></p>
       </div>
     </section>
     <div class="form-bar" data-live="bar">
-      <button type="button" class="btn btn--neutral" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy" data-temp>되돌리기</button>
+      <button type="button" class="btn btn--neutral" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy">되돌리기</button>
       <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why">저장</button>
-      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText"></p></div>
     </div>
   </form>
 </section>
@@ -49,18 +49,17 @@
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
 <script src="js/rule-fields.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
 const { block } = Frame;
 const { LIST } = RuleFields;
 const ID = "rules/center";
-const DEFS = RuleFields.defs();
 const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
 const EDITED = { cancel: "180", remind: "120" };
 /* 지금 값. ui.now는 그사이 다른 사람이 바꾼 값이다 */
 const nowOf = ctx => ({ ...Sample.rules, ...ctx.ui.now });
+const defsOf = ctx => RuleFields.defs(null, nowOf(ctx));
 const changedOf = ctx => { const v = Form.values(ctx, "rules"); const now = RuleFields.from(nowOf(ctx)); return LIST.filter(x => String(v[x.name] || "").trim() !== now[x.name]); };
 const typed = ctx => Form.dirty(ctx, "rules", ctx.ui.base);
 
@@ -69,7 +68,7 @@ Proto.start({
   states: [
     st("예약 규칙", "rules", "현재값", "AS 2.3절, U9"),
     st("예약 규칙", "edited", "두 값을 고침", "AS 2.3절 바뀐 칸 표시", {}, { forms: { rules: EDITED } }),
-    st("예약 규칙", "invalid", "고칠 곳이 있음", "AS 2.3절 값의 뜻과 규칙", {}, { tried: { rules: true }, forms: { rules: { open: "30", book: "60", remind: "0", wait: "" } } }, "예약 오픈이 예약 마감보다 작으면 두 칸 모두에 알린다"),
+    st("예약 규칙", "invalid", "고칠 곳이 있음", "AS 2.3절 값의 뜻과 규칙, U89", {}, { tried: { rules: true }, forms: { rules: { open: "30", book: "60", cancel: "525601", remind: "0", wait: "" } } }, "예약 오픈이 예약 마감보다 작으면 두 칸 모두에 알린다. 네 시간 값은 1년(525,600분)까지다(U89)"),
     st("예약 규칙", "loading", "불러오는 중", "CM 4.1절", {}, { load: "loading" }),
     st("예약 규칙", "error", "현재값을 읽지 못함", "AS 2.3절 ⑤, CM 4.1절", {}, { load: "error" }, "값을 모르면 칸을 열지 않는다"),
     st("저장", "ask", "저장 확인창", "AS 2.3절 저장 확인창", {}, { forms: { rules: EDITED }, ask: { id: ID, phase: "form" } }),
@@ -96,7 +95,7 @@ Proto.start({
     page.block = u.load === "loading" ? block.loading("예약 규칙을 불러오고 있어요") : u.load === "error" ? block.error("예약 규칙을 불러오지 못했어요", "load") : null;
     if (!page.block) {
       const v = Form.values(ctx, "rules");
-      model.form = Form.model(ctx, "rules", DEFS, { busy: readOnly });
+      model.form = Form.model(ctx, "rules", defsOf(ctx), { busy: readOnly });
       model.rules = LIST.map(x => ({ mean: x.mean, now: RuleFields.amount(x.name, now[x.name]), nowSay: RuleFields.say(x.name, now[x.name]), f: { ...model.form.f[x.name], need: "" }, live: "say-" + x.name, changed: changed.includes(x), say: changed.includes(x) ? RuleFields.say(x.name, v[x.name]) : null }));
       if (u.drift) page.notes.push({ tone: "notice--warn", role: "alert", title: "그사이 예약 규칙이 바뀌었어요", text: "저장하지 않았어요. 새 현재값을 확인하고 다시 저장해 주세요. 입력한 값은 그대로 있어요." });
       if (lost) page.notes.push({ id: "rules-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("저장"), text: "다시 읽어서 현재값이 바뀌었는지 비교해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요." });
@@ -116,7 +115,7 @@ Proto.start({
     /* 다시 읽으면 고친 값은 버리고 현재값으로 채운다 */
     load: ctx => { ctx.set({ load: "loading", drift: null, now: null, toast: null }, "reload"); ctx.later(700, () => { ctx.ui.base = RuleFields.from(Sample.rules); ctx.ui.forms = { rules: { ...ctx.ui.base } }; ctx.set({ load: null, tried: {} }, "reload"); }); },
     revert: ctx => { ctx.ui.base = RuleFields.from(nowOf(ctx)); ctx.ui.forms = { rules: { ...ctx.ui.base } }; ctx.set({ tried: {}, drift: null }, "rules-open"); },
-    "rules-submit": (ctx, a, form) => { if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return; if (Form.ready(ctx, "rules", DEFS)) { ctx.ui.drift = null; ctx.act("ask-open", ID); } },
+    "rules-submit": (ctx, a, form) => { if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return; if (Form.ready(ctx, "rules", defsOf(ctx))) { ctx.ui.drift = null; ctx.act("ask-open", ID); } },
     "ask-run": ctx => Confirm.run(ctx, false, () => {
       ctx.record({ t: "rules", v: RuleFields.to(Form.values(ctx, "rules")) });
       ctx.ui.base = RuleFields.from(Sample.rules);

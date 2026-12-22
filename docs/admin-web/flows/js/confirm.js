@@ -4,17 +4,18 @@
 "use strict";
 const Confirm = (() => {
   Template.define("confirm-dialog", `
-<dialog class="dialog dialog--page" data-modal data-attr="data-close: ask.closeAct" aria-labelledby="ask-title">
-  <div class="dialog-head"><h2 class="dialog-title" id="ask-title" data-text="ask.title" data-temp></h2><button type="button" class="btn btn--icon phone-only" data-act="ask-close" aria-label="닫기" data-attr="aria-disabled: ask.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+<dialog class="dialog" data-class="dialog--page: ask.page" data-modal data-attr="data-close: ask.closeAct" aria-labelledby="ask-title">
+  <div class="dialog-head"><h2 class="dialog-title" id="ask-title" data-text="ask.title" data-attr="data-temp: ask.temp"></h2><button type="button" class="btn btn--icon phone-only" data-if="ask.page" data-act="ask-close" aria-label="닫기" data-attr="aria-disabled: ask.busyAria"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
   <div class="dialog-body" data-scroll="ask">
     <div data-each="note : ask.notes" data-use="notice"></div>
     <dl class="facts" data-if="ask.facts"><div class="fact" data-each="x : ask.facts"><dt data-text="x.name" data-attr="data-temp: x.temp"></dt><dd><span class="fact-line" data-each="l : x.lines" data-text="l.text" data-attr="data-temp: l.temp"></span></dd></div></dl>
-    <section class="dialog-section" data-if="ask.effects"><h3 class="field-label" data-text="ask.effectsTitle" data-temp></h3><ul class="effects"><li data-each="e : ask.effects" data-text="e" data-temp></li></ul></section>
+    <p data-if="ask.text" data-text="ask.text"></p>
+    <section class="dialog-section" data-if="ask.effects"><h3 class="field-label" data-text="ask.effectsTitle"></h3><ul class="effects"><li data-each="e : ask.effects" data-text="e"></li></ul></section>
     <div data-use="reason-field" data-if="ask.needReason"></div>
   </div>
   <div class="dialog-foot">
-    <button type="button" class="btn btn--neutral wide-only" data-act="ask-close" data-attr="aria-disabled: ask.busyAria">닫기</button>
-    <button type="button" class="btn" data-if="ask.form" data-class="ask.runClass" data-act="ask-run" data-key="ask-run" data-attr="aria-disabled: ask.busyAria; aria-busy: ask.busyAria"><span class="spinner" aria-hidden="true" data-if="ask.busy"></span><span data-text="ask.runLabel" data-temp></span></button>
+    <button type="button" class="btn btn--neutral" data-if="ask.closeShown" data-class="wide-only: ask.page" data-act="ask-close" data-attr="aria-disabled: ask.busyAria" data-text="ask.closeLabel"></button>
+    <button type="button" class="btn" data-if="ask.form" data-class="ask.runClass" data-act="ask-run" data-key="ask-run" data-attr="aria-disabled: ask.busyAria; aria-busy: ask.busyAria; aria-describedby: ask.runWhy"><span class="spinner" aria-hidden="true" data-if="ask.busy"></span><span data-text="ask.runLabel"></span></button>
     <button type="button" class="btn btn--primary" data-if="!ask.form" data-act="ask-close">돌아가기</button>
   </div>
 </dialog>`);
@@ -22,9 +23,9 @@ const Confirm = (() => {
   const warn = (title, text) => ({ tone: "notice--warn", role: "alert", title, text });
   function notesOf(phase, spec) {
     const rejects = { changed: spec.changed, ...spec.rejects };
-    return phase === "error" ? [warn("잠시 문제가 생겼어요", `${spec.verb}하지 않았어요. 잠시 뒤 다시 시도해 주세요.`)]
-      : phase === "unknown" ? [warn(`${spec.verb}됐는지 확인하지 못했어요`, `다시 ${spec.verb}하지 마세요. ${spec.unknown} 계속 확인되지 않으면 운영자에게 문의해 주세요.`)]
-      : rejects[phase] ? [warn(rejects[phase].title, rejects[phase].text)] : [];
+    return rejects[phase] ? [warn(rejects[phase].title, rejects[phase].text)]
+      : phase === "error" ? [warn("잠시 문제가 생겼어요", `${spec.verb}하지 않았어요. 잠시 뒤 다시 시도해 주세요.`)]
+      : phase === "unknown" ? [warn(`${spec.verb}됐는지 확인하지 못했어요`, `다시 ${spec.verb}하지 마세요. ${spec.unknown} 계속 확인되지 않으면 운영자에게 문의해 주세요.`)] : [];
   }
   /* 확인창 없이 바로 저장하는 화면. ui.save = {id: "동작/대상", phase: busy|error|changed|unknown}. 실패는 화면 위쪽 안내로 보인다 */
   function save(ctx, id, done) {
@@ -39,17 +40,19 @@ const Confirm = (() => {
     return { busy, lost, label: busy ? `${spec.verb}하는 중` : spec.run || spec.verb, notes: notesOf(lost ? "unknown" : phase, spec).map(n => ({ ...n, id: "save-note" })) };
   }
   /* spec = {title, verb: "승인", run: 실행 버튼 이름, danger, facts: [{name, lines, temp}], effectsTitle, effects, needReason,
-             changed: {title, text}, unknown: 다시 하지 말라는 말 뒤에 붙일 확인 방법, rejects: {단계 이름: {title, text}}} */
+             changed: {title, text}, unknown: 다시 하지 말라는 말 뒤에 붙일 확인 방법, rejects: {단계 이름: {title, text}} error와 unknown도 여기에 적으면 그 말을 쓴다,
+             heads: 실행은 막지 않고 미리 알릴 안내, text: 내용 아래 한 줄, small: 휴대폰에서도 가운데 작은 창, close·busyLabel: 버튼 이름, temp: 제목이 임시 문구} */
   /* 줄은 글 또는 {text, temp}. temp는 새로 지은 임시 문구라는 표시다 */
   const linesOf = list => (list || []).map(x => ({ ...x, lines: x.lines.map(l => (typeof l === "string" ? { text: l } : l)) }));
   function model(ctx, spec) {
     const { phase } = ctx.ui.ask;
     const busy = phase === "busy";
     const form = ["form", "busy", "error"].includes(phase);
-    const notes = notesOf(phase, spec);
+    const heads = form && spec.heads ? spec.heads.map((n, i) => ({ id: "ask-heads-" + i, ...n })) : [];
+    const notes = notesOf(phase, spec).concat(heads);
     return {
-      ask: { title: spec.title, notes, facts: linesOf(spec.facts), form, busy, busyAria: busy || null, closeAct: busy ? "none" : "ask-close", effectsTitle: spec.effectsTitle || `${spec.verb}하면`, effects: form ? spec.effects : null, needReason: form && spec.needReason,
-        runLabel: busy ? `${spec.verb}하는 중` : spec.run || spec.verb, runClass: spec.danger ? "btn--danger-fill" : "btn--primary" },
+      ask: { title: spec.title, notes, facts: linesOf(spec.facts), form, busy, busyAria: busy || null, closeAct: busy ? "none" : "ask-close", effectsTitle: spec.effectsTitle || `${spec.verb}하면`, effects: form ? spec.effects : null, text: form ? spec.text : null, temp: spec.temp, page: !spec.small, closeShown: form || !spec.small, closeLabel: spec.close || "닫기", runWhy: heads.map(n => n.id).join(" ") || null, needReason: form && spec.needReason,
+        runLabel: busy ? spec.busyLabel || `${spec.verb}하는 중` : spec.run || spec.verb, runClass: spec.danger ? "btn--danger-fill" : "btn--primary" },
       reason: Frame.reason(ctx, { need: "(필수)", busy })
     };
   }

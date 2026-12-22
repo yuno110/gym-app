@@ -18,8 +18,8 @@
 <!-- 수업 개설. PC는 두 열(왼쪽 기본 정보, 오른쪽 일시·인원·노출), 휴대폰은 한 열 -->
 <template id="screen-class-new">
 <section class="full-pane" data-scroll="work" aria-labelledby="page-title">
-  <header class="page-head"><div><h1 class="heading" id="page-title">수업 개설</h1><p class="row-sub" data-if="page.source" data-text="page.source" data-temp></p></div>
-    <button type="button" class="btn" data-act="pick-open" data-key="pick-open" data-temp>템플릿 불러오기</button></header>
+  <header class="page-head"><div><h1 class="heading" id="page-title">수업 개설</h1><p class="row-sub" data-if="page.source" data-text="page.source"></p></div>
+    <button type="button" class="btn" data-act="pick-open" data-key="pick-open">템플릿 불러오기</button></header>
   <div class="live-notes" data-live="notes"><div data-each="note : page.notes" data-use="notice"></div></div>
   <form class="form" novalidate data-submit="open-submit">
     <div data-use="form-errors"></div>
@@ -33,24 +33,24 @@
           <div data-use="form-field" data-with="f: form.f.coach"></div>
         </div></section>
       <div class="form-stack">
-        <section class="panel"><div class="panel-head"><h2 class="subheading" data-temp>일시</h2></div>
+        <section class="panel"><div class="panel-head"><h2 class="subheading">일시</h2></div>
           <div class="fields">
             <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.date"></div><div data-use="form-field" data-with="f: form.f.start"></div></div>
             <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.endDate"></div><div data-use="form-field" data-with="f: form.f.end"></div></div>
-            <p class="field-help" data-live="end-note" data-text="page.endNote" data-temp></p>
+            <p class="field-help" data-live="end-note" data-text="page.endNote"></p>
           </div></section>
-        <section class="panel"><div class="panel-head"><h2 class="subheading" data-temp>인원과 노출</h2></div>
+        <section class="panel"><div class="panel-head"><h2 class="subheading">인원과 노출</h2></div>
           <div class="fields">
             <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.cap"></div><div data-use="form-field" data-with="f: form.f.wait"></div></div>
             <div data-use="form-field" data-with="f: form.f.shown"></div>
           </div></section>
       </div>
     </div>
-    <section class="form-tips" aria-labelledby="tips-title"><h2 class="field-label" id="tips-title" data-temp>개설하기 전에</h2><ul class="effects field-help"><li data-each="t : page.tips" data-text="t" data-temp></li></ul></section>
+    <section class="form-tips" aria-labelledby="tips-title"><h2 class="field-label" id="tips-title">개설하기 전에</h2><ul class="effects field-help"><li data-each="t : page.tips" data-text="t"></li></ul></section>
     <div class="form-bar" data-live="bar">
       <a class="btn btn--neutral" data-attr="href: page.back" data-key="back">취소</a>
-      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-temp>개설</button>
-      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why">개설</button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText"></p></div>
     </div>
   </form>
 </section>
@@ -60,7 +60,7 @@
 <template id="screen-class-edit">
 <div data-use="class-list"></div>
 <section class="work-pane" data-scroll="work" aria-label="수업 수정">
-  <header class="page-head" data-if="form"><div><h2 class="title" id="page-title" data-temp>수업 수정</h2><p class="muted"><strong data-text="page.title"></strong> · <span class="nowrap" data-text="page.when"></span></p></div></header>
+  <header class="page-head" data-if="form"><div><h2 class="title" id="page-title">수업 수정</h2><p class="muted"><strong data-text="page.title"></strong> · <span class="nowrap" data-text="page.when"></span></p></div></header>
   <div data-each="note : page.notes" data-use="notice"></div>
   <div data-if="page.block" data-use="block" data-with="block: page.block"></div>
   <form class="form" novalidate data-if="form" data-submit="edit-submit">
@@ -74,18 +74,18 @@
           <div data-use="form-field" data-with="f: form.f.coach"></div>
           <div data-use="form-field" data-with="f: form.f.shown"></div>
       </div></section>
-    <section class="panel"><div class="panel-head"><h3 class="subheading" data-temp>시각</h3></div>
+    <section class="panel"><div class="panel-head"><h3 class="subheading">시각</h3></div>
       <div class="fields">
           <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.date"></div><div data-use="form-field" data-with="f: form.f.start"></div></div>
           <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.endDate"></div><div data-use="form-field" data-with="f: form.f.end"></div></div>
-          <p class="field-help" data-live="clock-note" id="clock-note" data-text="page.clockNote" data-temp></p>
+          <p class="field-help" data-live="clock-note" id="clock-note" data-text="page.clockNote"></p>
           <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.opens"></div><div data-use="form-field" data-with="f: form.f.bookBy"></div></div>
           <div class="fields fields--pair"><div data-use="form-field" data-with="f: form.f.cancelBy"></div><div data-use="form-field" data-with="f: form.f.remind"></div></div>
       </div></section>
     <div class="form-bar" data-live="bar">
       <a class="btn btn--neutral" data-attr="href: page.back" data-key="back">취소</a>
-      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why; aria-busy: page.busy"><span class="spinner" aria-hidden="true" data-if="page.busy"></span><span data-text="page.saveLabel" data-temp></span></button>
-      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why; aria-busy: page.busy"><span class="spinner" aria-hidden="true" data-if="page.busy"></span><span data-text="page.saveLabel"></span></button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText"></p></div>
     </div>
   </form>
 </section>
@@ -94,15 +94,15 @@
 <!-- 템플릿 고르기 창. 이미 입력한 값이 있으면 바꿔도 되는지 묻는다 -->
 <template id="pick-dialog">
 <dialog class="dialog dialog--page" data-modal data-attr="data-close: pick.closeAct" aria-labelledby="pick-title">
-  <div class="dialog-head"><h2 class="dialog-title" id="pick-title" data-text="pick.title" data-temp></h2><button type="button" class="btn btn--icon phone-only" data-act="pick-close" aria-label="닫기"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
+  <div class="dialog-head"><h2 class="dialog-title" id="pick-title" data-text="pick.title"></h2><button type="button" class="btn btn--icon phone-only" data-act="pick-close" aria-label="닫기"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
   <div class="dialog-body" data-scroll="pick">
     <div data-if="pick.block" data-use="block" data-with="block: pick.block"></div>
     <ul class="pick-list" data-if="pick.rows"><li data-each="t : pick.rows"><button type="button" class="pick-row" data-act="pick-choose" data-attr="data-arg: t.id; data-key: t.key"><span class="choice-name" data-text="t.name"></span><span class="row-sub"><span data-text="t.title"></span> · <span class="nowrap" data-text="t.length"></span></span></button></li></ul>
-    <p data-if="pick.over" data-temp>지금 입력한 종류, 제목, 설명, 강사, 정원, 대기 정원, 노출 여부가 템플릿의 값으로 바뀌어요. 종료 시각도 다시 계산해요.</p>
-    <p data-if="pick.over" data-temp>날짜와 시작 시각은 그대로 둬요.</p>
+    <p data-if="pick.over">지금 입력한 종류, 제목, 설명, 강사, 정원, 대기 정원, 노출 여부가 템플릿의 값으로 바뀌어요. 종료 시각도 다시 계산해요.</p>
+    <p data-if="pick.over">날짜와 시작 시각은 그대로 둬요.</p>
   </div>
-  <div class="dialog-foot" data-if="!pick.over"><button type="button" class="btn btn--neutral wide-only" data-act="pick-close">닫기</button><a class="btn" data-attr="href: pick.manage" data-temp>템플릿 관리</a></div>
-  <div class="dialog-foot" data-if="pick.over"><button type="button" class="btn btn--neutral" data-act="pick-back" data-temp>돌아가기</button><button type="button" class="btn btn--primary" data-act="pick-use" data-key="pick-use" data-temp>불러오기</button></div>
+  <div class="dialog-foot" data-if="!pick.over"><button type="button" class="btn btn--neutral wide-only" data-act="pick-close">닫기</button><a class="btn" data-attr="href: pick.manage">템플릿 관리</a></div>
+  <div class="dialog-foot" data-if="pick.over"><button type="button" class="btn btn--neutral" data-act="pick-back">돌아가기</button><button type="button" class="btn btn--primary" data-act="pick-use" data-key="pick-use">불러오기</button></div>
 </dialog>
 </template>
 
@@ -115,7 +115,6 @@
 <script src="js/account.js"></script>
 <script src="js/class-fields.js"></script>
 <script src="js/class-list.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
@@ -190,6 +189,7 @@ function fillEnd(ctx, id, minutes) {
 const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
 const TPL = { tpl: "g3" };
 const FILLED = { date: "2027-01-19", start: "19:00", endDate: "2027-01-19", end: "20:00", coach: "최보기" };
+const PAST = { ...FILLED, date: "2027-01-12", start: "18:00", endDate: "2027-01-12", end: "19:00" };
 const OPEN_ID = "open/2027-01-19 19:00 리커버리 요가";
 
 Proto.start({
@@ -212,6 +212,7 @@ Proto.start({
     st("템플릿 불러오기", "pick-error", "템플릿을 읽지 못함", "TT 5.1절, CM 4.1절", {}, { pick: { phase: "error" } }),
     st("템플릿 불러오기", "pick-over", "이미 입력한 값이 있음", "TT 5.1절", TPL, { forms: { open: FILLED }, pick: { phase: "over", id: "g2" } }),
     st("개설 실행", "ask", "확인창", "CL 3절 버튼 개설", TPL, { forms: { open: FILLED }, ask: { id: OPEN_ID, phase: "form" } }),
+    st("개설 실행", "ask-past", "시작이 이미 지난 시각", "CL 3절 버튼 개설, U84", TPL, { forms: { open: PAST }, ask: { id: "open/2027-01-12 18:00 리커버리 요가", phase: "form" } }, "막지 않고 알린다. 시안의 지금은 2027-01-12 19:20이다"),
     st("개설 실행", "ask-invalid", "서버가 입력을 거절함", "CL 3절 ⑤ INVALID_INPUT", TPL, { forms: { open: FILLED }, ask: { id: OPEN_ID, phase: "invalid" } }),
     st("개설 실행", "ask-unknown", "개설 결과를 확인하지 못함", "CL 3절 ⑤, CM 4.3절", TPL, { forms: { open: FILLED }, ask: { id: OPEN_ID, phase: "unknown" } }),
     st("수정", "edit", "예약이 없는 수업", "CL 5절", { k: "k13" }),
@@ -354,6 +355,8 @@ function newView(ctx, u, perms, readOnly) {
   if (u.ask && !readOnly && startOf(v) && endOf(v)) {
     const c = ClassFields.to(v);
     Object.assign(model, Confirm.model(ctx, { title: "수업을 개설할까요?", verb: "개설",
+      /* 지난 시각이어도 막지 않는다. 지금은 확인창을 연 때다(U84) */
+      heads: startOf(v) < Sample.NOW_TEXT ? [{ tone: "notice--warn", title: "이미 지난 시각이에요. 날짜와 시각을 확인해 주세요.", temp: true }] : null,
       facts: [["수업", [c.title, ClassFields.typeText(c.typeId)]], ["강사", [c.coach.trim() || "미입력"]], ["일시", [range(startOf(v), endOf(v))]], ["정원", [`${c.cap.toLocaleString("ko-KR")}명`]], ["대기 정원", [ClassFields.waitText(c.waitCap)]], ["노출", [c.hidden ? "미노출" : "노출"]]].map(([name, lines]) => ({ name, lines })),
       effects: ["예약과 알림 시각은 지금 센터 설정으로 정해져요.", c.hidden ? "회원 앱에는 보이지 않아요. 예약이 생기기 전에 수정에서 노출로 바꿀 수 있어요." : "회원 앱에 바로 보여요. 예약 오픈 시각이 지났으면 바로 예약을 받아요."],
       rejects: { invalid: { title: "개설하지 못했어요", text: "시각, 정원, 글자 수를 다시 확인해 주세요. 입력한 내용은 그대로 있어요." } },

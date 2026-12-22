@@ -94,7 +94,7 @@ const Frame = (() => {
     <div class="drawer-head"><p class="subheading">메뉴</p><button type="button" class="btn btn--icon" data-act="menu-close" aria-label="메뉴 닫기"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
     <div data-use="all-menu"></div>
   </dialog>
-  <p class="toast" role="status" data-if="frame.toast" data-text="frame.toast" data-temp></p>
+  <p class="toast" role="status" data-if="frame.toast" data-text="frame.toast"></p>
 </div>`);
 
   Template.define("all-menu", `
@@ -119,20 +119,20 @@ const Frame = (() => {
 
   /* 상태 자리: block = {kind: loading|empty|error, title, text, act, actLabel, href} */
   Template.define("block", `
-<div class="blank" data-if="block.kind=loading" role="status"><span class="spinner" aria-hidden="true"></span><p class="blank-text" data-text="block.title" data-temp></p></div>
-<div class="blank" data-if="block.kind=empty"><svg class="icon" aria-hidden="true"><use data-attr="href: block.iconRef"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.actLabel"></a><button type="button" class="btn" data-if="block.act" data-attr="data-act: block.act; data-temp: block.actTemp" data-text="block.actLabel"></button></div>
-<div class="blank" data-if="block.kind=error" role="alert"><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><p class="blank-title" data-text="block.title" data-temp></p><p class="blank-text" data-if="block.text" data-text="block.text" data-temp></p><button type="button" class="btn" data-attr="data-act: block.act" data-text="block.actLabel"></button><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.hrefLabel" data-temp></a></div>`);
+<div class="blank" data-if="block.kind=loading" role="status"><span class="spinner" aria-hidden="true"></span><p class="blank-text" data-text="block.title"></p></div>
+<div class="blank" data-if="block.kind=empty"><svg class="icon" aria-hidden="true"><use data-attr="href: block.iconRef"></use></svg><p class="blank-title" data-text="block.title"></p><p class="blank-text" data-if="block.text" data-text="block.text"></p><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.actLabel"></a><button type="button" class="btn" data-if="block.act" data-attr="data-act: block.act" data-text="block.actLabel"></button></div>
+<div class="blank" data-if="block.kind=error" role="alert"><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><p class="blank-title" data-text="block.title"></p><p class="blank-text" data-if="block.text" data-text="block.text"></p><button type="button" class="btn" data-attr="data-act: block.act" data-text="block.actLabel"></button><a class="btn" data-if="block.href" data-attr="href: block.href" data-text="block.hrefLabel"></a></div>`);
 
-  /* 안내 상자: note = {tone, title, text, act, actLabel, id}. id는 막힌 버튼이 이유로 가리킬 때만 준다 */
+  /* 안내 상자: note = {tone, title, text, act, actLabel, id, temp}. id는 막힌 버튼이 이유로 가리킬 때만 준다 */
   Template.define("notice", `
-<div class="notice" data-class="note.tone" data-attr="role: note.role; id: note.id"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="note.title" data-temp></p><p data-if="note.text" data-text="note.text" data-temp></p></div><button type="button" class="btn" data-if="note.act" data-attr="data-act: note.act; data-key: note.act" data-text="note.actLabel"></button></div>`);
+<div class="notice" data-class="note.tone" data-attr="role: note.role; id: note.id"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="note.title" data-attr="data-temp: note.temp"></p><p data-if="note.text" data-text="note.text" data-attr="data-temp: note.temp"></p></div><button type="button" class="btn" data-if="note.act" data-attr="data-act: note.act; data-key: note.act" data-text="note.actLabel"></button></div>`);
 
   /* 앱 관리자가 중요한 변경에 쓰는 사유 칸 */
   Template.define("reason-field", `
 <div class="field">
   <label class="field-label" for="reason"><span>사유</span> <span class="field-need" data-text="reason.need"></span></label>
   <textarea class="input input--area" id="reason" data-key="reason" data-input="reason" rows="3" data-attr="aria-invalid: reason.invalid; aria-describedby: reason.described; disabled: reason.busy" data-text="reason.value"></textarea>
-  <p class="field-error" id="reason-error" data-if="reason.error" role="alert" data-text="reason.error" data-temp></p>
+  <p class="field-error" id="reason-error" data-if="reason.error" role="alert" data-text="reason.error"></p>
   <div class="field-help" id="reason-help" data-if="reason.isApp"><p>이 센터의 최고 관리자와 앱 관리자가 볼 수 있어요.</p><p>개인정보와 비밀번호는 적지 마세요.</p></div>
 </div>`);
 

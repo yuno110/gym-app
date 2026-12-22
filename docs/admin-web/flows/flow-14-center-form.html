@@ -19,7 +19,7 @@
 <template id="screen-center-form">
 <section class="full-pane" data-scroll="work" aria-labelledby="page-title">
   <header class="page-head"><h1 class="heading" id="page-title" data-text="page.title"></h1><button type="button" class="btn btn--icon" data-if="page.edit" data-act="reload" data-key="reload" aria-label="센터 기본 정보 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
-  <div class="notice notice--surface" data-if="page.lead"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="page.lead" data-temp></p><p data-if="page.leadText" data-text="page.leadText" data-temp></p></div></div>
+  <div class="notice notice--surface" data-if="page.lead"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="page.lead"></p><p data-if="page.leadText" data-text="page.leadText"></p></div></div>
   <div class="live-notes" data-live="notes"><div data-each="note : page.notes" data-use="notice"></div></div>
   <div class="panel" data-if="page.block"><div data-use="block" data-with="block: page.block"></div></div>
   <form class="form" novalidate data-if="form" data-class="form--narrow: page.edit" data-submit="center-submit">
@@ -28,16 +28,16 @@
       <section class="panel" aria-labelledby="basic-title"><div class="panel-head"><h2 class="subheading" id="basic-title">기본 정보</h2></div>
         <div class="fields">
           <div data-each="x : basics"><div data-use="form-field" data-with="f: x.f"></div>
-            <p class="changed-line" data-if="page.edit" data-attr="data-live: x.live"><span class="chip chip--accent" data-if="x.changed" data-temp>바꿈</span><span class="field-help" data-if="x.changed" data-text="x.was" data-temp></span></p></div>
+            <p class="changed-line" data-if="page.edit" data-attr="data-live: x.live"><span class="chip chip--accent" data-if="x.changed">바꿈</span><span class="field-help" data-if="x.changed" data-text="x.was"></span></p></div>
         </div></section>
       <section class="panel" aria-labelledby="rules-title" data-if="rules"><div class="panel-head"><h2 class="subheading" id="rules-title">예약 규칙</h2></div>
         <div class="fields"><div class="field-slot" data-each="f : rules" data-use="form-field"></div></div></section>
     </div>
     <div class="form-bar" data-live="bar">
       <a class="btn btn--neutral" data-if="!page.edit" data-attr="href: page.back" data-key="back">취소</a>
-      <button type="button" class="btn btn--neutral" data-if="page.edit" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy" data-temp>되돌리기</button>
+      <button type="button" class="btn btn--neutral" data-if="page.edit" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy">되돌리기</button>
       <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-text="page.run"></button>
-      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText"></p></div>
     </div>
   </form>
 </section>
@@ -51,7 +51,6 @@
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
 <script src="js/rule-fields.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
@@ -89,7 +88,7 @@ Proto.start({
     st("센터 생성", "new", "빈 입력", "AP 3.3절, U7·54·66"),
     st("센터 생성", "new-filled", "입력을 마침", "AP 3.3절", {}, { forms: { center: FILLED } }),
     st("센터 생성", "new-same", "같은 이름의 센터가 있음", "AP 3.3절 이름 알림", {}, { forms: { center: { ...FILLED, name: "가상 새벽 요가" } } }, "막지 않는다"),
-    st("센터 생성", "new-invalid", "고칠 곳이 있음", "AP 3.3절 입력 값의 뜻과 규칙, U66", {}, { tried: { center: true }, forms: { center: { ...FILLED, name: " ", address: "가".repeat(201), open: "30", book: "60", remind: "0" } } }),
+    st("센터 생성", "new-invalid", "고칠 곳이 있음", "AP 3.3절 입력 값의 뜻과 규칙, U66·89", {}, { tried: { center: true }, forms: { center: { ...FILLED, name: " ", address: "가".repeat(201), open: "30", book: "60", cancel: "525601", remind: "0" } } }),
     st("센터 생성", "new-ask", "생성 확인창", "AP 3.3절 확인창", {}, { forms: { center: FILLED }, ask: { id: NEW_ID, phase: "form" } }),
     st("센터 생성", "new-error", "일시 장애", "CM 4.2절", {}, { forms: { center: FILLED }, ask: { id: NEW_ID, phase: "error" } }),
     st("센터 생성", "new-unknown", "생성 결과를 확인하지 못함", "AP 3.3절 ⑤, CM 4.3절", {}, { forms: { center: FILLED }, ask: { id: NEW_ID, phase: "unknown" } }),
@@ -140,7 +139,7 @@ Proto.start({
     if (lost) page.notes.push({ id: "center-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text(verb), text: edit ? "다시 읽어서 값이 바뀌었는지 비교해 주세요." : "센터 목록에 같은 이름의 센터가 생겼는지 확인해 주세요. 다시 만들면 센터가 둘이 되고 지울 수 없어요.", act: edit ? "reload" : "check", actLabel: edit ? "다시 읽기" : "목록에서 확인" });
     if (u.ask) {
       Object.assign(model, Confirm.model(ctx, edit
-        ? { title: "센터 기본 정보를 저장할까요?", verb, facts: changed.map(k => ({ name: labels[k], lines: [{ text: "지금:", temp: true }, ...lines(now[k]), { text: "저장하면:", temp: true }, ...lines(v[k])] })), effects: [c.issued ? "회원 앱의 센터 검색과 안내에 바로 보여요." : "최고 관리자 계정을 만든 뒤부터 회원 앱에 보여요."], unknown: "센터 상세에서 값이 바뀌었는지 확인해 주세요." }
+        ? { title: "센터 기본 정보를 저장할까요?", verb, facts: changed.map(k => ({ name: labels[k], lines: ["지금:", ...lines(now[k]), "저장하면:", ...lines(v[k])] })), effects: [c.issued ? "회원 앱의 센터 검색과 안내에 바로 보여요." : "최고 관리자 계정을 만든 뒤부터 회원 앱에 보여요."], unknown: "센터 상세에서 값이 바뀌었는지 확인해 주세요." }
         : { title: "센터를 만들까요?", verb, facts: KEYS.map(k => ({ name: labels[k], lines: lines(v[k]) })).concat(RuleFields.LIST.map(x => ({ name: x.label, lines: [RuleFields.line(x.name, v[x.name])] }))),
           effects: ["만든 직후에는 회원 앱에서 검색되지 않아요. 최고 관리자 계정을 만들면 검색돼요.", "만든 센터는 지울 수 없어요.", "예약 규칙은 나중에 바꿀 수 있어요. 바꾼 규칙은 그 뒤에 개설하는 수업부터 적용돼요."], unknown: "센터 목록에 같은 이름의 센터가 생겼는지 확인해 주세요." }));
       view.dialogs.push("confirm-dialog");

@@ -30,7 +30,7 @@
     <ul class="rows" data-if="list.rows">
       <li class="row request-row" data-each="r : list.rows" data-class="is-current: r.current">
         <a class="row-link" data-attr="href: r.href; aria-current: r.current"><span class="row-name" data-text="r.name"></span><span class="row-sub request-phone nowrap" data-text="r.phone"></span><span class="row-sub"><span class="nowrap" data-text="r.birth"></span> · <span data-text="r.sex"></span></span></a>
-        <span class="request-side"><span class="request-time" data-text="r.time"></span><span class="chip chip--warn" data-if="r.noConsent" data-temp>동의 확인 안 됨</span></span>
+        <span class="request-side"><span class="request-time" data-text="r.time"></span><span class="chip chip--warn" data-if="r.noConsent">동의 확인 안 됨</span></span>
       </li>
     </ul>
   </div>
@@ -44,30 +44,30 @@
 
 <template id="request-done">
   <section class="panel done-panel" role="status">
-    <h2 class="title" data-text="done.title" data-temp></h2>
-    <p data-text="done.text" data-temp></p>
-    <div class="done-actions"><a class="btn btn--primary" data-if="done.href" data-key="done-member" data-attr="href: done.href" data-temp>회원 상세로 가기</a><a class="btn" data-key="done-list" data-attr="href: done.list" data-temp>등록 신청 목록으로</a></div>
+    <h2 class="title" data-text="done.title"></h2>
+    <p data-text="done.text"></p>
+    <div class="done-actions"><a class="btn btn--primary" data-if="done.href" data-key="done-member" data-attr="href: done.href">회원 상세로 가기</a><a class="btn" data-key="done-list" data-attr="href: done.list">등록 신청 목록으로</a></div>
   </section>
 </template>
 
 <template id="request-review">
   <header class="detail-head">
-    <div class="detail-title"><div class="detail-title-line"><h2 class="title" data-text="req.name"></h2><span class="chip chip--warn" data-if="req.noConsent" data-temp>동의 확인 안 됨</span></div></div>
+    <div class="detail-title"><div class="detail-title-line"><h2 class="title" data-text="req.name"></h2><span class="chip chip--warn" data-if="req.noConsent">동의 확인 안 됨</span></div></div>
     <div class="detail-actions"><button type="button" class="btn btn--icon" data-act="reload-detail" data-key="reload-detail" aria-label="신청 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div>
   </header>
   <div data-each="note : req.notes" data-use="notice"></div>
   <section class="panel"><div class="panel-head"><h3 class="subheading">신청자 정보</h3></div>
-    <dl class="facts"><dt>휴대폰 번호</dt><dd data-text="req.phone"></dd><dt>생년월일</dt><dd data-text="req.birth"></dd><dt>성별</dt><dd data-text="req.sex"></dd><dt data-temp>신청한 때</dt><dd data-text="req.at"></dd></dl>
+    <dl class="facts"><dt>휴대폰 번호</dt><dd data-text="req.phone"></dd><dt>생년월일</dt><dd data-text="req.birth"></dd><dt>성별</dt><dd data-text="req.sex"></dd><dt>신청한 때</dt><dd data-text="req.at"></dd></dl>
   </section>
   <section class="panel">
-    <div class="panel-head"><h3 class="subheading" data-text="req.pathTitle" data-temp></h3></div>
+    <div class="panel-head"><h3 class="subheading" data-text="req.pathTitle"></h3></div>
     <div data-if="req.block" data-use="block" data-with="block: req.block"></div>
-    <p data-if="req.pathText" data-text="req.pathText" data-temp></p>
-    <div class="candidate candidate--plain candidates" data-if="req.plain"><div class="candidate-pick"><div><span class="choice-name" data-temp>연결이 끊긴 회원 기록</span><span class="chips"><span class="chip" data-each="c : req.plain" data-class="c.chip" data-text="c.text" data-temp></span></span></div></div></div>
-    <fieldset class="candidates" data-if="req.candidates"><legend class="visually-hidden" data-temp>이어 줄 기록 고르기</legend>
+    <p data-if="req.pathText" data-text="req.pathText"></p>
+    <div class="candidate candidate--plain candidates" data-if="req.plain"><div class="candidate-pick"><div><span class="choice-name">연결이 끊긴 회원 기록</span><span class="chips"><span class="chip" data-each="c : req.plain" data-class="c.chip" data-text="c.text"></span></span></div></div></div>
+    <fieldset class="candidates" data-if="req.candidates"><legend class="visually-hidden">이어 줄 기록 고르기</legend>
       <div class="candidate" data-each="c : req.candidates" data-class="is-on: c.on">
-        <label class="candidate-pick"><input type="radio" name="pick" data-change="pick" data-attr="value: c.id; data-key: c.key; checked: c.on"><span><span class="choice-name" data-text="c.name" data-temp></span><span class="row-sub" data-if="c.text" data-text="c.text" data-temp></span><span class="chips" data-if="c.chips"><span class="chip" data-each="x : c.chips" data-class="x.chip" data-text="x.text" data-temp></span></span></span></label>
-        <div class="candidate-open" data-if="c.canOpen"><button type="button" class="btn btn--text btn--edge" data-act="candidate-open" data-attr="data-arg: c.id; data-key: c.openKey; aria-expanded: c.open; aria-label: c.openLabel" data-text="c.openText" data-temp></button></div>
+        <label class="candidate-pick"><input type="radio" name="pick" data-change="pick" data-attr="value: c.id; data-key: c.key; checked: c.on"><span><span class="choice-name" data-text="c.name"></span><span class="row-sub" data-if="c.text" data-text="c.text"></span><span class="chips" data-if="c.chips"><span class="chip" data-each="x : c.chips" data-class="x.chip" data-text="x.text"></span></span></span></label>
+        <div class="candidate-open" data-if="c.canOpen"><button type="button" class="btn btn--text btn--edge" data-act="candidate-open" data-attr="data-arg: c.id; data-key: c.openKey; aria-expanded: c.open; aria-label: c.openLabel" data-text="c.openText"></button></div>
         <div class="candidate-more" data-if="c.open">
           <div data-if="c.block" data-use="block" data-with="block: c.block"></div>
           <dl class="facts" data-if="c.old"><dt>이름</dt><dd data-text="c.old.name"></dd><dt>휴대폰 번호</dt><dd data-text="c.old.phone"></dd><dt>생년월일</dt><dd data-text="c.old.birth"></dd><dt>성별</dt><dd data-text="c.old.sex"></dd></dl>
@@ -80,7 +80,7 @@
   <div class="form-bar">
     <button type="button" class="btn btn--danger" data-act="ask-open" data-attr="data-arg: req.rejectId; data-key: req.rejectKey; aria-disabled: req.rejectBlocked; aria-describedby: req.rejectWhy">거절</button>
     <button type="button" class="btn btn--primary" data-act="ask-open" data-attr="data-arg: req.approveId; data-key: req.approveKey; aria-disabled: req.approveBlocked; aria-describedby: req.approveWhy">승인</button>
-    <div class="form-bar-note"><p id="approve-why" data-if="req.why" data-text="req.why" data-temp></p></div>
+    <div class="form-bar-note"><p id="approve-why" data-if="req.why" data-text="req.why"></p></div>
   </div>
 </template>
 
@@ -91,7 +91,6 @@
 <script src="js/form.js"></script>
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
@@ -186,7 +185,7 @@ Proto.start({
         Object.assign(model, u.ask.id === rejectId
           ? Confirm.model(ctx, { title: "등록 신청을 거절할까요?", verb: "거절", danger: true, facts: [who], effects: ["신청자 정보를 더 볼 수 없어요.", "회원에게 등록 거절 알림이 가요. 알림에 사유는 없어요."], changed, unknown: "등록 신청 목록에 이 신청이 남아 있는지 확인해 주세요." })
           : Confirm.model(ctx, u.ask.step === 2
-            ? { title: "예전 기록을 이어 줄까요?", verb: "승인", run: "이어서 승인", facts: [who, { name: "이을 기록", temp: true, lines: [way] }], effectsTitle: "한 번 더 확인해 주세요", effects: ["이 회원에게 예전 기록과 수강권이 보이게 돼요", "승인한 뒤에는 이 화면에서 되돌릴 수 없어요."], changed, unknown: "등록 신청과 회원 목록을 확인해 주세요." }
+            ? { title: "예전 기록을 이어 줄까요?", verb: "승인", run: "이어서 승인", facts: [who, { name: "이을 기록", lines: [way] }], effectsTitle: "한 번 더 확인해 주세요", effects: ["이 회원에게 예전 기록과 수강권이 보이게 돼요", "승인한 뒤에는 이 화면에서 되돌릴 수 없어요."], changed, unknown: "등록 신청과 회원 목록을 확인해 주세요." }
             : { title: "등록 신청을 승인할까요?", verb: "승인", run: old ? "다음" : "승인", facts: [who, { name: "승인 방법", lines: [way] }], effects: ["회원에게 등록 승인 알림이 가요."], changed, unknown: "등록 신청과 회원 목록을 확인해 주세요." }));
         dialogs.push("confirm-dialog");
       }

@@ -103,7 +103,11 @@
 .record-filters { display: flex; flex-direction: column; gap: var(--space-16); }
 .records { display: grid; }
 .record { display: grid; gap: var(--space-2) var(--space-16); padding: var(--space-12) 0; border-top: var(--border-hairline) solid var(--line); }
+.record > .chip { justify-self: start; }
 .record-time { color: var(--muted); white-space: nowrap; }
+.record-next { display: flex; justify-content: center; margin-top: var(--space-16); }
+.record-next > .notice { flex: 1 1 auto; }
+.record-time:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
 .record:first-child { border-top: 0; }
 
 /* 등록 신청 */
@@ -179,8 +183,10 @@
 /* 임시 비밀번호 창 */
 .secret { display: grid; gap: var(--space-16); padding: var(--space-16) var(--space-20); border-radius: var(--radius-16); background: var(--fill); }
 .secret dt { color: var(--muted); font-size: var(--label-14); line-height: var(--label-14-lh); }
-.secret dd { font-weight: 700; user-select: all; }
-.secret-value { font-size: var(--title-26); line-height: var(--title-26-lh); }
+.secret dd { font-weight: 700; }
+.secret-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-12); }
+.secret-note { font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.secret-value { user-select: all; font-size: var(--title-26); line-height: var(--title-26-lh); }
 .dialog-foot--end { flex-direction: row-reverse; justify-content: flex-start; }
 .dialog-foot--end .field-help { flex: 1 1 0; }
 

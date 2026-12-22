@@ -8,6 +8,8 @@ const RuleFields = (() => {
     { name: "remind", label: "수업 시작 전 알림", mean: "수업 시작 몇 분 전에 알림을 보낼지", unit: "분", min: 1 },
     { name: "wait", label: "대기 정원", mean: "수업마다 기다릴 수 있는 회원 수", unit: "명" }
   ];
+  /* 네 시간 값은 1년까지(U89). 전에 저장해 둔 더 큰 값은 고치지 않으면 막지 않는다 */
+  const YEAR = 525600, OVER = "최대 1년까지 정할 수 있어요.";
   const isNumber = v => /^\d+$/.test(String(v == null ? "" : v).trim());
   const comma = n => Number(n).toLocaleString("ko-KR");
   function length(min) {
@@ -24,8 +26,9 @@ const RuleFields = (() => {
     open: later("예약 오픈은 예약 마감보다 커야 해요.", all => Number(all.open) > Number(all.book)),
     book: later("예약 마감은 예약 오픈보다 작아야 해요.", all => Number(all.open) > Number(all.book))
   };
-  /* 필드의 뜻. helpOf(이름)로 칸 아래에 붙일 말을 정한다 */
-  const defs = helpOf => LIST.map(x => ({ name: x.name, label: x.label, kind: "number", unit: x.unit, min: x.min, need: true, empty: x.unit === "명" ? "대기 정원을 입력해 주세요. 받지 않으면 0을 적어 주세요." : `${x.label} 시간을 분으로 입력해 주세요.`, check: check[x.name], help: helpOf ? helpOf(x) : null }));
+  /* 필드의 뜻. helpOf(이름)로 칸 아래에 붙일 말을 정한다. now는 이미 저장된 값이다 */
+  const checkOf = (x, now) => (v, all) => (x.unit === "분" && Number(v) > YEAR && !(now && Number(v) === Number(now[x.name])) ? OVER : check[x.name] ? check[x.name](v, all) : null);
+  const defs = (helpOf, now) => LIST.map(x => ({ name: x.name, label: x.label, kind: "number", unit: x.unit, min: x.min, need: true, empty: x.unit === "명" ? "대기 정원을 입력해 주세요. 받지 않으면 0을 적어 주세요." : `${x.label} 시간을 분으로 입력해 주세요.`, check: checkOf(x, now), temp: OVER, help: helpOf ? helpOf(x) : null }));
   const from = rules => Object.fromEntries(LIST.map(x => [x.name, String(rules[x.name])]));
   const to = values => Object.fromEntries(LIST.map(x => [x.name, Number(values[x.name])]));
   return { LIST, defs, say, amount, line, from, to };

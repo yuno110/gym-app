@@ -21,14 +21,14 @@
   <header class="page-head"><h1 class="heading" id="page-title">처리 이력</h1><button type="button" class="btn btn--icon" data-act="reload" data-key="reload" aria-label="처리 이력 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
   <form class="panel" novalidate data-submit="log-run" aria-label="이력 고르기">
     <div data-use="form-errors"></div>
-    <div class="record-filters"><div class="field-slot" data-each="f : log.fields" data-use="form-field"></div><button type="submit" class="btn btn--primary" data-key="log-run" data-temp>이력 보기</button></div>
+    <div class="record-filters"><div class="field-slot" data-each="f : log.fields" data-use="form-field"></div><button type="submit" class="btn btn--primary" data-key="log-run">이력 보기</button></div>
   </form>
   <section class="panel table-panel" aria-label="처리 이력 목록">
-    <div class="history-head"><p class="count" data-if="log.count" data-text="log.count" data-temp></p></div>
+    <div class="history-head"><p class="count" data-if="log.count" data-text="log.count"></p></div>
     <div data-if="log.block" data-use="block" data-with="block: log.block"></div>
     <table class="table history" data-if="log.rows">
       <caption class="visually-hidden">처리 이력</caption>
-      <thead><tr><th scope="col">시각</th><th scope="col" data-temp>한 일</th><th scope="col">대상</th><th scope="col">처리자</th><th scope="col"><span class="visually-hidden">펼치기</span></th></tr></thead>
+      <thead><tr><th scope="col">시각</th><th scope="col">한 일</th><th scope="col">대상</th><th scope="col">처리자</th><th scope="col"><span class="visually-hidden">펼치기</span></th></tr></thead>
       <tbody data-each="r : log.rows" data-class="is-open: r.open">
         <tr class="history-row">
           <td class="history-at nowrap" data-text="r.at"></td>
@@ -40,13 +40,13 @@
         <tr class="history-more" data-if="r.open" data-attr="id: r.moreId"><td colspan="5">
           <div data-if="one.block" data-use="block" data-with="block: one.block"></div>
           <div class="history-one" data-if="one.facts">
-            <dl class="facts"><div class="fact" data-each="x : one.facts"><dt data-text="x.name" data-temp></dt><dd><span class="fact-line" data-each="l : x.lines" data-text="l.text" data-attr="data-temp: l.temp"></span></dd></div></dl>
-            <div class="history-links" data-if="one.links"><a class="btn" data-each="l : one.links" data-attr="href: l.href" data-text="l.name" data-temp></a></div>
+            <dl class="facts"><div class="fact" data-each="x : one.facts"><dt data-text="x.name"></dt><dd><span class="fact-line" data-each="l : x.lines" data-text="l.text"></span></dd></div></dl>
+            <div class="history-links" data-if="one.links"><a class="btn" data-each="l : one.links" data-attr="href: l.href" data-text="l.name"></a></div>
           </div>
         </td></tr>
       </tbody>
     </table>
-    <div class="history-next" data-if="log.more"><button type="button" class="btn" data-act="more" data-key="more" data-text="log.more" data-temp></button></div>
+    <div class="history-next" data-if="log.more"><button type="button" class="btn" data-act="more" data-key="more" data-text="log.more"></button></div>
   </section>
 </section>
 </template>
@@ -58,7 +58,6 @@
 <script src="js/form.js"></script>
 <script src="js/confirm.js"></script>
 <script src="js/account.js"></script>
-<script src="proto/confirmed-phrases.js"></script>
 <script src="proto/proto.js"></script>
 <script>
 "use strict";
@@ -109,7 +108,7 @@ Proto.start({
     const q = u.query;
     const { inRange, found, openId, shown } = listOf(ctx);
     const b = u.load === "loading" ? block.loading("처리 이력을 불러오고 있어요") : u.load === "error" ? block.error("처리 이력을 불러오지 못했어요", "reload")
-      : !inRange.length ? block.empty("이 기간에 남은 이력이 없어요", "기간을 바꿔 보세요.", { icon: "history" }) : !found.length ? block.empty("이 기간에 고른 일을 한 이력이 없어요", "기간이나 한 일을 바꿔 보세요.", { icon: "history", act: "clear-op", actLabel: "전체 보기", actTemp: true }) : null;
+      : !inRange.length ? block.empty("이 기간에 남은 이력이 없어요", "기간을 바꿔 보세요.", { icon: "history" }) : !found.length ? block.empty("이 기간에 고른 일을 한 이력이 없어요", "기간이나 한 일을 바꿔 보세요.", { icon: "history", act: "clear-op", actLabel: "전체 보기" }) : null;
     const rest = found.length - shown;
     const form = Form.model(ctx, "log", DEFS);
     const one = found.find(x => x.id === openId);
@@ -160,7 +159,7 @@ function oneOf(ctx, x, perms) {
   if (x.memberName) facts.push({ name: "회원", lines: [x.memberName] });
   if (ctx.role !== "coach" && x.reason) {
     facts.push({ name: "사유", lines: [x.reason] });
-    x.changes.forEach(([name, before, after]) => facts.push({ name, lines: [{ text: `바꾸기 전: ${before}`, temp: true }, { text: `바꾼 뒤: ${after}`, temp: true }] }));
+    x.changes.forEach(([name, before, after]) => facts.push({ name, lines: [`바꾸기 전: ${before}`, `바꾼 뒤: ${after}`] }));
   }
   const links = [];
   const { type, id } = x.target;

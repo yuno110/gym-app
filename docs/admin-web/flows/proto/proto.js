@@ -173,7 +173,6 @@ const Proto = (() => {
       const caret = active && active.selectionStart;
       const scrolls = [...root.querySelectorAll("[data-scroll]")].map(el => [el.dataset.scroll, el.scrollTop]);
       root.replaceChildren(page);
-      root.querySelectorAll("[data-temp]").forEach(el => { if (ConfirmedPhrases.has((el.placeholder || el.textContent).trim())) el.removeAttribute("data-temp"); });
       root.querySelectorAll("dialog[data-modal]").forEach(d => {
         d.showModal();
         d.addEventListener("cancel", e => { e.preventDefault(); act(d.dataset.close, null, d); });
