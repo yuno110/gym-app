@@ -364,7 +364,7 @@
 
 ## 9. 흐름 10 B 카드형 적용(2026-12-22)
 
-형식·상태·이동·문구·조작판 근거는 그대로 두고 휴대폰 틀 안의 디자인만 바꿨다. 규격은 [design-system.md](../design-system.md), 출처는 [B 카드형 원본](https://claude.ai/artifact/4jkMBMkKee7UGgx5rHrnj2)이다.
+형식·상태·이동·문구·조작판 근거는 그대로 두고 휴대폰 틀 안의 디자인만 바꿨다. 규격은 [design-system.md](../design-system.md)를 따른다. 출처인 B 카드형 원본은 2026-12-22 삭제돼 이제 design-system.md가 기준이다.
 
 **파일 구성**: 토큰 → 공통 부품 → 흐름 전용 부품(CSS), 공통 스크립트 → 흐름 정의 순서다. 앞의 공통 구간 셋은 `tokens-b.css`·`common-b.css`·`common-b.js`와 글자 그대로 같다. 다른 흐름을 옮기는 방법은 [11절](#parts-b)에 있다. 색상을 더하는 방법은 `tokens-b.css` 머리 주석에 있다.
 
