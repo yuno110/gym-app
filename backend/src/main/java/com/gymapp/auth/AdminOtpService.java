@@ -55,10 +55,10 @@ class AdminOtpService {
 		this.clock = clock;
 	}
 
-	public record Enrollment(String qrPng, Instant expiresAt) {}
-	public record Replacement(UUID replacementId, String qrPng, Instant expiresAt, int version) {}
-	public record Replaced(UUID replacementId, String state, int version) {}
-	public record Status(boolean registered, int version, UUID replacementId, String state, Instant expiresAt) {}
+	public record OtpEnrollment(String qrPng, Instant expiresAt) {}
+	public record OtpReplacement(UUID replacementId, String qrPng, Instant expiresAt, int version) {}
+	public record OtpReplacementResult(UUID replacementId, String state, int version) {}
+	public record OtpStatus(boolean registered, int version, UUID replacementId, String state, Instant expiresAt) {}
 
 	private record Login(String result, Integer retry, UUID attempt, UUID account, String login, String step,
 			byte[] secret, Integer keyNo, Long used) {}
@@ -73,7 +73,7 @@ class AdminOtpService {
 
 	// ---------------------------------------------------------------- 로그인
 
-	Enrollment enroll(UUID challenge, String browser, String ip) {
+	OtpEnrollment enroll(UUID challenge, String browser, String ip) {
 		OffsetDateTime t = now();
 		Login login = begin(challenge, browser, ip, false, t);
 		byte[] secret = Totp.newSecret();
@@ -83,7 +83,7 @@ class AdminOtpService {
 			.params(challenge, TokenService.refreshTokenHash(browser), sealed.value(), sealed.keyNo(), t)
 			.query((rs, n) -> new Candidate(rs.getString(1), null, rs.getObject(2, OffsetDateTime.class), null)).single());
 		requireLogin(made.result(), null);
-		return new Enrollment(qr, utc(made.until()));
+		return new OtpEnrollment(qr, utc(made.until()));
 	}
 
 	Issued verify(UUID challenge, String browser, String code, String ip) {
@@ -146,7 +146,7 @@ class AdminOtpService {
 
 	// ---------------------------------------------------------------- 교체
 
-	Replacement replace(DbActor actor, String password) {
+	OtpReplacement replace(DbActor actor, String password) {
 		OffsetDateTime t = now();
 		Change change = begin(actor, null, null, t);
 		if (!this.auth.matches(password, change.password())) {
@@ -168,10 +168,10 @@ class AdminOtpService {
 			.query((rs, n) -> new Candidate(rs.getString(1), rs.getObject(2, UUID.class),
 				rs.getObject(3, OffsetDateTime.class), rs.getObject(4, Integer.class))).single());
 		requireChange(made.result(), null);
-		return new Replacement(made.id(), qr, utc(made.until()), made.version());
+		return new OtpReplacement(made.id(), qr, utc(made.until()), made.version());
 	}
 
-	Replaced confirm(DbActor actor, UUID replacement, int expected, String code) {
+	OtpReplacementResult confirm(DbActor actor, UUID replacement, int expected, String code) {
 		OffsetDateTime t = now();
 		Change change = begin(actor, replacement, expected, t);
 		byte[] secret;
@@ -191,13 +191,13 @@ class AdminOtpService {
 				change.attempt(), replacement, expected, step, t);
 	}
 
-	Replaced cancel(DbActor actor, UUID replacement) {
+	OtpReplacementResult cancel(DbActor actor, UUID replacement) {
 		return finish(actor, replacement, "cancelled", "select * from private.app_replace_cancel(?,?)", replacement, now());
 	}
 
-	Status status(DbActor actor) {
+	OtpStatus status(DbActor actor) {
 		return this.tx.asActor(actor, jdbc -> jdbc.sql("select * from private.app_otp_status(?)").param(now())
-			.query((rs, n) -> new Status(rs.getBoolean(1), rs.getInt(2), rs.getObject(3, UUID.class), rs.getString(4),
+			.query((rs, n) -> new OtpStatus(rs.getBoolean(1), rs.getInt(2), rs.getObject(3, UUID.class), rs.getString(4),
 				utc(rs.getObject(5, OffsetDateTime.class)))).single());
 	}
 
@@ -219,11 +219,11 @@ class AdminOtpService {
 			.query((rs, n) -> new Done(null, rs.getObject(1, Integer.class), null, null)).single()).retry();
 	}
 
-	private Replaced finish(DbActor actor, UUID replacement, String state, String sql, Object... args) {
+	private OtpReplacementResult finish(DbActor actor, UUID replacement, String state, String sql, Object... args) {
 		Candidate done = this.tx.asActor(actor, jdbc -> jdbc.sql(sql).params(args)
 			.query((rs, n) -> new Candidate(rs.getString(1), null, null, rs.getObject(2, Integer.class))).single());
 		requireChange(done.result(), null);
-		return new Replaced(replacement, state, done.version());
+		return new OtpReplacementResult(replacement, state, done.version());
 	}
 
 	private static void requireChange(String result, Integer retry) {

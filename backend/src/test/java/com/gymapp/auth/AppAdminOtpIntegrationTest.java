@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 
 import com.gymapp.GymPostgresContainer;
+import com.gymapp.common.api.ApiException;
+import com.gymapp.common.api.ErrorCode;
+import com.gymapp.common.db.ActorTransactions;
 
 import tools.jackson.databind.JsonNode;
 
@@ -46,6 +50,9 @@ class AppAdminOtpIntegrationTest extends CenterIntegrationTestSupport {
 	private static final String OTP_COOKIE = "__Secure-gym-admin-otp=";
 
 	@Autowired PasswordEncoder encoder;
+	@Autowired ActorTransactions tx;
+	@Autowired OtpCodes codes;
+	@Autowired AuthProperties properties;
 
 	private final List<UUID> made = new ArrayList<>();
 	private UUID account;
@@ -416,6 +423,60 @@ class AppAdminOtpIntegrationTest extends CenterIntegrationTestSupport {
 		ok(verify(after, phone.code(this.clock.base())));
 		assertThat(count("select count(*) from private.password_failures where login_id=? and cleared_at is null", this.login))
 			.isZero();
+	}
+
+	/** 서버가 다시 뜬 것처럼 서비스를 새로 만들어도 잠금과 시도는 DB에 남아 있다. */
+	@Test
+	void theLockAndTheAttemptSurviveARestart() throws Exception {
+		OtpApp phone = enrolled();
+		Try open = start();
+		var cipher = new AdminOtpCipher(this.properties);
+		var auth = new AdminAuthService(this.tx, this.encoder, new PasswordPolicy(), this.properties, this.tokens,
+				this.codes, this.clock, cipher);
+		var otp = new AdminOtpService(this.tx, auth, cipher, this.tokens, this.codes, this.properties, this.clock);
+		String browser = open.cookie().substring(OTP_COOKIE.length());
+		assertThat(otp.verify(UUID.fromString(open.id()), browser, phone.code(this.clock.base()), "127.0.0.1").access()
+			.accountId()).isEqualTo(this.account);
+		nextStep();
+		Try next = start();
+		String wrong = phone.wrong(this.clock.base());
+		for (int i = 0; i < 4; i++) assertFailure(verify(next, wrong), 400, "INVALID_INPUT");
+		locked(verify(next, wrong), 900);
+		for (ThrowingCallable work : List.<ThrowingCallable>of(
+				() -> auth.login(this.login, PASS, "127.0.0.1", null),
+				() -> otp.verify(UUID.fromString(next.id()), next.cookie().substring(OTP_COOKIE.length()),
+						phone.code(this.clock.base()), "127.0.0.1"))) {
+			assertThatThrownBy(work).isInstanceOfSatisfying(ApiException.class,
+					ex -> assertThat(ex.code()).isEqualTo(ErrorCode.LOGIN_LOCKED));
+		}
+	}
+
+	/** 완료 응답을 잃은 탭 A는 새로 로그인하고, 그 사이 다른 탭 B의 세션은 끊기지 않는다. */
+	@Test
+	void aLostCompletionIsRecoveredByANewLoginWithoutTouchingOtherSessions() throws Exception {
+		Try a = start();
+		OtpApp phone = OtpApp.scan(ok(qr(a)).path("qrPng").asString());
+		// 등록을 마친 응답을 잃었다고 보고 버린다. 서버에는 등록과 세션이 남아 있다.
+		ok(verify(a, phone.code(this.clock.base())));
+		assertFailure(verify(a, phone.code(this.clock.base())), 409, "STATE_CHANGED");
+		nextStep();
+		Web b = signIn(phone);
+		Try again = start();
+		assertThat(again.step()).isEqualTo("verify");
+		assertFailure(qr(again), 403, "ACCESS_DENIED");
+		Web w = web(verify(again, phone.code(this.clock.base())));
+		ok(me(w));
+		ok(me(b));
+		assertThat(sessions()).isEqualTo(3);
+		// 완료되지 않은 등록이면 새 로그인에서 새 QR을 받는다.
+		this.login = "otp." + UUID.randomUUID().toString().substring(0, 18);
+		this.account = appAdmin(this.login);
+		Try lost = start();
+		ok(qr(lost));
+		Try fresh = start();
+		assertThat(fresh.step()).isEqualTo("enroll");
+		OtpApp registered = OtpApp.scan(ok(qr(fresh)).path("qrPng").asString());
+		ok(verify(fresh, registered.code(this.clock.base())));
 	}
 
 	@Test

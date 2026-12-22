@@ -6,10 +6,12 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
 
 import javax.imageio.ImageIO;
 
 import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
 import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
@@ -22,7 +24,8 @@ record OtpApp(String uri, byte[] secret) {
 		int w = image.getWidth();
 		int h = image.getHeight();
 		var bitmap = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(w, h, image.getRGB(0, 0, w, h, null, 0, w))));
-		String uri = new QRCodeReader().decode(bitmap).getText();
+		// 화면을 찍은 사진이 아니라 원본 그림이므로 위치를 찾지 않고 바로 읽는다. 위치 찾기는 정상 그림도 약 1%에서 실패했다.
+		String uri = new QRCodeReader().decode(bitmap, Map.of(DecodeHintType.PURE_BARCODE, true)).getText();
 		String encoded = URI.create(uri).getRawQuery().replaceAll(".*secret=([A-Z2-7]+).*", "$1");
 		return new OtpApp(uri, base32(encoded));
 	}

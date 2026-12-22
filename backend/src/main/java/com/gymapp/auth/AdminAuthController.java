@@ -27,10 +27,10 @@ import com.gymapp.auth.AdminAuthService.Identity;
 import com.gymapp.auth.AdminAuthService.Issued;
 import com.gymapp.auth.AdminAuthService.LoginResult;
 import com.gymapp.auth.AdminAuthService.LoginStep;
-import com.gymapp.auth.AdminOtpService.Enrollment;
-import com.gymapp.auth.AdminOtpService.Replaced;
-import com.gymapp.auth.AdminOtpService.Replacement;
-import com.gymapp.auth.AdminOtpService.Status;
+import com.gymapp.auth.AdminOtpService.OtpEnrollment;
+import com.gymapp.auth.AdminOtpService.OtpReplacementResult;
+import com.gymapp.auth.AdminOtpService.OtpReplacement;
+import com.gymapp.auth.AdminOtpService.OtpStatus;
 import com.gymapp.auth.AuthController.PasswordRequest;
 import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ApiResponse;
@@ -66,20 +66,20 @@ public class AdminAuthController {
 		return ApiResponse.success(result.step());
 	}
 
-	public record OtpEnrollmentRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID challengeId) {}
-	public record OtpVerifyRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID challengeId,
-			@NotNull @Pattern(regexp = "[0-9]{6}") String code) {}
-	public record OtpConfirmRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID replacementId,
-			@NotNull @Positive Integer expectedVersion, @NotNull @Pattern(regexp = "[0-9]{6}") String code) {}
-	public record OtpCancelRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID replacementId) {}
+	public record AdminOtpEnrollmentRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID challengeId) {}
+	public record AdminOtpVerifyRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID challengeId,
+			@NotNull @Pattern(regexp = "^[0-9]{6}$") String code) {}
+	public record AdminOtpConfirmRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID replacementId,
+			@NotNull @Positive Integer expectedVersion, @NotNull @Pattern(regexp = "^[0-9]{6}$") String code) {}
+	public record AdminOtpCancelRequest(@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID replacementId) {}
 
 	@PostMapping("/auth/otp/enrollment")
-	ApiResponse<Enrollment> adminOtpEnroll(@Valid @RequestBody OtpEnrollmentRequest body, HttpServletRequest request) {
+	ApiResponse<OtpEnrollment> adminOtpEnroll(@Valid @RequestBody AdminOtpEnrollmentRequest body, HttpServletRequest request) {
 		return ApiResponse.success(this.otp.enroll(body.challengeId(), cookie(request, OTP_COOKIE), request.getRemoteAddr()));
 	}
 
 	@PostMapping("/auth/otp/verify")
-	ApiResponse<Access> adminOtpVerify(@Valid @RequestBody OtpVerifyRequest body, HttpServletRequest request,
+	ApiResponse<Access> adminOtpVerify(@Valid @RequestBody AdminOtpVerifyRequest body, HttpServletRequest request,
 			HttpServletResponse response) {
 		Issued result = this.otp.verify(body.challengeId(), cookie(request, OTP_COOKIE), body.code(),
 				request.getRemoteAddr());
@@ -89,26 +89,26 @@ public class AdminAuthController {
 	}
 
 	@PostMapping("/auth/otp/replacements")
-	ApiResponse<Replacement> adminOtpReplace(@Valid @RequestBody PasswordRequest body,
+	ApiResponse<OtpReplacement> adminOtpReplace(@Valid @RequestBody PasswordRequest body,
 			@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.otp.replace(principal.actor(), body.password()));
 	}
 
 	@PostMapping("/auth/otp/replacements/confirm")
-	ApiResponse<Replaced> adminOtpReplaceConfirm(@Valid @RequestBody OtpConfirmRequest body,
+	ApiResponse<OtpReplacementResult> adminOtpReplaceConfirm(@Valid @RequestBody AdminOtpConfirmRequest body,
 			@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.otp.confirm(principal.actor(), body.replacementId(), body.expectedVersion(),
 				body.code()));
 	}
 
 	@PostMapping("/auth/otp/replacements/cancel")
-	ApiResponse<Replaced> adminOtpReplaceCancel(@Valid @RequestBody OtpCancelRequest body,
+	ApiResponse<OtpReplacementResult> adminOtpReplaceCancel(@Valid @RequestBody AdminOtpCancelRequest body,
 			@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.otp.cancel(principal.actor(), body.replacementId()));
 	}
 
 	@GetMapping("/auth/otp/status")
-	ApiResponse<Status> adminOtpStatus(@AuthenticationPrincipal AuthPrincipal principal) {
+	ApiResponse<OtpStatus> adminOtpStatus(@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.otp.status(principal.actor()));
 	}
 

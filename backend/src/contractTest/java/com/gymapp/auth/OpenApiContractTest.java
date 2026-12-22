@@ -2,6 +2,9 @@ package com.gymapp.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +31,7 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import com.gymapp.common.api.ErrorCode;
+import com.sun.net.httpserver.HttpServer;
 
 /** 실제 컨트롤러를 읽되 springdoc은 시험 JVM의 MockMvc에서만 사용한다. */
 @Import(OpenApiContractTest.Metadata.class)
@@ -69,7 +73,7 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 		var documented = new TreeSet<String>();
 		spec.path("paths").properties().forEach(path -> path.getValue().propertyNames().forEach(method ->
 			documented.add(method.toUpperCase(java.util.Locale.ROOT) + " " + path.getKey())));
-		assertThat(documented).hasSize(108).isEqualTo(routes);
+		assertThat(documented).hasSize(114).isEqualTo(routes);
 		var errors = new LinkedHashMap<String, Object>();
 		for (ErrorCode code : ErrorCode.values()) {
 			errors.put(code.name(), Map.of("status", code.status().value(), "retryable", code.retryable()));
@@ -81,8 +85,35 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 		if ("check".equals(mode)) {
 			assertFailure(call("GET", "/v3/api-docs", null, null), 401, "SESSION_INVALID");
 			node("node_modules/typescript/bin/tsc", "--pretty", Map.of());
-			node("build/smoke.js", "--http", fixtures());
+			HttpServer phone = phone();
+			try {
+				var input = new LinkedHashMap<>(fixtures());
+				input.put("phonePort", phone.getAddress().getPort());
+				node("build/smoke.js", "--http", input);
+			}
+			finally {
+				phone.stop(0);
+			}
 		}
+	}
+
+	/** 계약 시험의 인증 앱. 응답의 QR 그림을 읽어 멈춘 시험 시계의 앞 구간·지금·다음 구간 번호를 준다. 비밀값은 주지 않는다. */
+	private HttpServer phone() throws IOException {
+		HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+		server.createContext("/", exchange -> {
+			try (exchange) {
+				OtpApp app = OtpApp.scan(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.US_ASCII));
+				byte[] codes = this.objectMapper.writeValueAsBytes(java.util.stream.IntStream.rangeClosed(-1, 1)
+					.mapToObj(i -> app.code(this.clock.base(), i)).toList());
+				exchange.sendResponseHeaders(200, codes.length);
+				exchange.getResponseBody().write(codes);
+			}
+			catch (Exception ex) {
+				throw new IOException("QR을 읽지 못함", ex);
+			}
+		});
+		server.start();
+		return server;
 	}
 
 	private Map<String, Object> fixtures() throws Exception {

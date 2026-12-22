@@ -48,10 +48,10 @@ public class AdminAuthService {
 	}
 
 	/** 로그인 첫 응답. 직원은 Access, 앱 관리자는 번호 확인이 남은 Challenge다. */
-	public sealed interface LoginStep permits Access, Challenge {}
+	public sealed interface LoginStep permits Access, OtpChallenge {}
 	public record Access(UUID accountId, UUID sessionId, String accessToken, long expiresAt,
 			boolean passwordChangeRequired) implements LoginStep {}
-	public record Challenge(String step, UUID challengeId, Instant expiresAt) implements LoginStep {}
+	public record OtpChallenge(String step, UUID challengeId, Instant expiresAt) implements LoginStep {}
 	public record Identity(UUID accountId, String loginId, boolean isAppAdmin) {}
 	public record Center(UUID centerId, String centerName, UUID adminId, String role, List<String> permissions,
 			int version, String centerStatus, int statusVersion) {}
@@ -93,7 +93,7 @@ public class AdminAuthService {
 		if (passed.challenge() != null) {
 			// 열쇠가 없거나 틀리면 번호 단계로 보내지 않고 여기서 닫는다.
 			this.cipher.requireUsable(passed.account(), passed.secret(), passed.keyNo());
-			return new LoginResult(new Challenge(passed.step(), passed.challenge(),
+			return new LoginResult(new OtpChallenge(passed.step(), passed.challenge(),
 					passed.until().toInstant()), null, browser);
 		}
 		Issued issued = issue(passed.account(), passed.sid(), passed.initial(), refresh, t);
