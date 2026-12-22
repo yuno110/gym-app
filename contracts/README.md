@@ -1,11 +1,11 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V29까지 구현한 **91개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V31까지 구현한 **94개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
 | [회원 앱](generated/member/) | X1, X2, 01~25, 28, 32, 34, A1~6, password-check, E1, X8 | 39 |
-| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), [출석과 현황 3개](#v29-app), X3~6, 35~38, 40·41, 45~52, X8 | 53 |
+| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), [출석과 현황 3개](#v29-app), [수업 변경 3개](#v31-app), X3~6, 35~38, 40·41, 45~52, X8 | 56 |
 
 ## 재현
 
@@ -17,7 +17,7 @@ npm ci --ignore-scripts
 npm test
 ~~~
 
-- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~26을 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
+- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~31을 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
 - `npm run typecheck`는 저장된 양쪽 SDK와 시험 코드의 타입만 검사한다. Docker 없이 실행할 수 있다.
 - 의도한 계약 변경은 `npm run generate`로 반영한 뒤 `npm test`를 실행한다. 생성 폴더의 예상 밖 파일은 자동으로 지우지 않는다. 이전 생성 파일인지 확인하고 정리한다. `git diff -- openapi.json generated`와 `git status --short`로 삭제·추가와 호환 영향을 함께 검토한다. 재생성 검사는 차이를 검출하며 변경의 하위 호환성이나 배포 여부를 판정하지 않는다.
 - 변경마다 [기존 백엔드 시험](../backend/README.md#시험)도 별도로 실행한다. Windows는 `backend`에서 `.\gradlew.bat test --rerun --console=plain`, 다른 환경은 `./gradlew test --rerun --console=plain`이다.
@@ -28,7 +28,7 @@ npm test
 
 1. [전용 Gradle 소스 세트](../backend/build.gradle)에서만 springdoc webmvc-api를 불러온다. [계약 시험](../backend/src/contractTest/java/com/gymapp/auth/OpenApiContractTest.java)은 MockMvc로 내부 명세를 추출하고 전체 MVC 등록 경로·메서드와 대조한다. 일반 HTTP의 보안 필터는 유지한다. `/v3/api-docs`로 익명 접근하면 401이다. 운영 JAR에 springdoc, UI, 시험 세션 발급 기능을 넣지 않는다.
 2. [계약 조립](tools/contract.mjs)은 springdoc의 경로·메서드·인자·요청 레코드·필수 키와 응답 레코드를 사용한다. [호출별 정의](tools/operations.mjs)에서 이름·권한·업무 오류를 연결하고 [ErrorCode](../backend/src/main/java/com/gymapp/common/api/ErrorCode.java)에서 상태·재시도 가능 여부를 읽는다. [공개 응답 모델](tools/models.mjs)은 자동 추론할 수 없는 Map과 DB JSON의 필드·배열·null을 정의한다. DB 함수가 JSON을 바꾸면 이 모델과 대응 시험도 바꾼다. 날짜 조회(13·15·16)는 서비스가 필수로 검사하며, 28은 centerId 생략만 전역 조회로 허용한다.
-3. [생성기](tools/generate.mjs)는 외부 참조를 허용하지 않는다. 서버 주소·실행 시각을 명세에 넣지 않고 키와 줄바꿈을 고정한다. 각 앱의 경로와 연결된 모델만 독립 복사해 타입과 Fetch 코드를 생성한다. X8은 회원 14개와 관리자 25개 동작을 분리한다. 새 호출을 추가할 때는 대응표, 대상별 호출 수 검사와 [HTTP 검사](tools/verify.ts)를 함께 갱신한다.
+3. [생성기](tools/generate.mjs)는 외부 참조를 허용하지 않는다. 서버 주소·실행 시각을 명세에 넣지 않고 키와 줄바꿈을 고정한다. 각 앱의 경로와 연결된 모델만 독립 복사해 타입과 Fetch 코드를 생성한다. X8은 회원 14개와 관리자 28개 동작을 분리한다. 새 호출을 추가할 때는 대응표, 대상별 호출 수 검사와 [HTTP 검사](tools/verify.ts)를 함께 갱신한다.
 4. 응답은 `{ok:true,data:T,error:null}` 또는 `{ok:false,data:null,error:{code,retryable}}`다. OK의 data는 빈 객체다. 예를 들어 06·37의 삭제된 신청 참조는 없어질 수 있고 28의 readAt은 값이 없어도 키와 null을 준다. 일반 입력에서 생략 가능한 값도 X8 원 입력을 대조할 때는 null을 명시한다. 단, 기존 최고 관리자의 51은 대조·경고 키가 없는 원래 입력을 유지한다. 19~25의 X8은 centerId를 생략하거나 null로 보내고 센터 업무는 원래의 centerId를 보낸다. 03과 34는 X8 대상에서 제외된다.
 
 ## 앱에 연결할 때
@@ -219,6 +219,17 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 - `getTodaySummary`는 모든 활성 직원이 부른다. `classes.total`은 폐강을 뺀 수이고 `hidden`은 그 안에 든다. `countJoinRequests`는 신청 관리 권한이 없으면 403이므로 권한을 보고 부른다. 숫자에 `asOf`를 붙이지 않는다.
 - `ActivityOperation`에 `set_attendance`가 더해졌다. 앱 관리자의 정정 한 건에는 `before.attendance`와 `after.attendance`가 있다.
 
+<a id="v31-app"></a>
+
+**수업 변경(V31)** · 관리자 `updateClass`(42), `changeCapacity`(43), `cancelClass`(44)가 더해졌다. 결과는 모두 `{classId}`다. [규칙](../docs/backend/07-api-specification.md#class-change)은 07에 있다.
+
+- `updateClass`는 바꿀 항목과 `requestId`만 보낸다. 시작 시각과 예약 오픈·예약 마감·취소 마감·알림 시각은 나누어 보낸다. TypeScript 타입은 함께 보내는 것을 막지 못하고 서버가 400 `INVALID_INPUT`으로 거절한다.
+- `changeCapacity`는 `capacity`와 `waitCapacity`를 모두 보낸다. 최고 관리자와 앱 관리자만 쓴다.
+- `cancelClass`의 본문은 처리자마다 다르다. 직원은 `{requestId}`, 앱 관리자는 읽은 `expectedConfirmedCount`·`expectedWaitingCount`를 더하고 확정이 1명 이상이면 `reason`도 보낸다. 인원이 달라졌으면 409 `STATE_CHANGED`이므로 X6을 다시 읽는다.
+- 40·41·42·45의 이름과 설명에 `maxLength`가 생겼다. X8의 40·41·45 입력에는 상한이 없다. 상한 전에 끝난 요청도 확인할 수 있어야 하기 때문이다.
+- `ActivityOperation`은 28개다. 앱 관리자가 확정 예약이 있는 수업을 폐강한 한 건에는 전후 `cancelledAt`·`confirmedCount`·`waitingCount`가 있다.
+- 회원 SDK는 바뀌지 않았다. `class_cancelled` 알림 종류는 전부터 있었다.
+
 U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연결·해제 전용 X8은 구현 전에 폐기했다. 일반 변경의 R과 단건 X8은 유지한다. [V20 이후 목표](../docs/backend/07-api-specification.md#app-admin)는 위 18개와 직원 관리를 포함해 앱 관리자가 전체 센터 목록에서 센터를 직접 선택해 최고 관리자와 같은 업무를 조회·변경하는 것이다. 센터 소속이나 A를 만들지 않고 실제 앱 관리자 계정과 당시 자격, 대상 센터를 기록한다. [정지한 센터에서의 접근 제한과 대기 처리](../docs/backend/07-api-specification.md#center-status)는 V25에서 구현했다. 사유와 전후 값을 보여 주는 이력 상세는 [V27](#v27-app)에서 구현했다. 로그인 시 인증 앱 OTP와 기록 조회는 후속이다.
 
 다른 앱 관리자 초기화, Y1~3·Y6·Y8·Y9 외의 Y 요청은 후속이다. 26·27, 29~31, 39, 42~44, 54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
@@ -280,3 +291,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V29 출석과 오늘 현황 시험 (2026-12-23)
 
 `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 463회로 전체 91개 호출의 성공과 400·401·403·409·429·503을 확인했다. 오늘 현황은 Y2·X6, 승인 대기 건수는 X3과 대조했다. 회원 생성 파일은 바뀌지 않았다.
+
+### V31 수업 변경 시험 (2026-12-23)
+
+`npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 487회로 전체 94개 호출의 성공과 400·401·403·409·429·503을 확인했다. 폐강 알림은 회원의 알림 내역으로 확인했다. 회원 생성 파일은 바뀌지 않았다.

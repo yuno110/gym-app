@@ -102,7 +102,7 @@ activityDetail.reason;
 // @ts-expect-error 기간은 필수다.
 admin.listActivities({ path: { centerId: id }, query: { fromDate: id } });
 // @ts-expect-error 열리지 않은 동작으로는 거를 수 없다.
-admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'cancel_class' } });
+admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'update_center_settings' } });
 admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'set_attendance' } });
 // @ts-expect-error 활동 이력은 회원 앱에 노출하지 않는다.
 member.listActivities;
@@ -119,10 +119,22 @@ const attendanceInputs: admin.AttendanceBody[] = [{ requestId: id, attendance: '
 const unchecked: admin.AttendanceBody = { requestId: id, attendance: null };
 const attendanceChange = 'reason' in activityDetail && activityDetail.operation === 'set_attendance'
   ? [activityDetail.before.attendance, activityDetail.after.attendance] : [];
+const classEdits: admin.ClassEditBody[] = [{ requestId: id, title: id }, { requestId: id, startsAt: id, endsAt: id },
+  { requestId: id, opensAt: id, remindAt: id }];
+// @ts-expect-error 수업 수정에는 null을 보내지 않는다.
+const nullEdit: admin.ClassEditBody = { requestId: id, title: null };
+// @ts-expect-error 정원은 수업 수정으로 바꿀 수 없다.
+const seatEdit: admin.ClassEditBody = { requestId: id, capacity: 1 };
+const classClosings: admin.ClassCancelBody[] = [{ requestId: id }, { requestId: id, expectedConfirmedCount: 0, expectedWaitingCount: 1 },
+  { requestId: id, expectedConfirmedCount: 1, expectedWaitingCount: 1, reason: id }];
+const closedAt = 'reason' in activityDetail && activityDetail.operation === 'cancel_class'
+  ? [activityDetail.before.confirmedCount, activityDetail.after.cancelledAt] : [];
 declare const summary: admin.TodaySummary;
 const uncheckedCount: number = summary.attendance.unchecked;
 // @ts-expect-error 승인 대기 건수는 오늘 현황에 섞지 않는다.
 summary.pending;
+// @ts-expect-error 폐강은 회원 앱에 노출하지 않는다.
+member.cancelClass;
 // @ts-expect-error 출석 입력은 회원 앱에 노출하지 않는다.
 member.setAttendance;
 // @ts-expect-error 오늘 현황은 회원 앱에 노출하지 않는다.

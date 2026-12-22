@@ -171,7 +171,7 @@ export type Activity = {
     targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
 };
 
-export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
+export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
 
 export type ActivityDetailSuccess = {
     data: ActivityDetail;
@@ -413,6 +413,32 @@ export type ActivityDetail = Activity | {
     targetId?: string;
     targetLabel?: string;
     targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
+} | {
+    actorRole: 'app_admin';
+    after: {
+        cancelledAt: string | null;
+        confirmedCount: number;
+        waitingCount: number;
+    };
+    before: {
+        cancelledAt: string | null;
+        confirmedCount: number;
+        waitingCount: number;
+    };
+    eventId: string;
+    /**
+     * 수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.
+     */
+    memberName?: string;
+    occurredAt: string;
+    operation: 'cancel_class';
+    /**
+     * 저장된 처리 사유 원문
+     */
+    reason: string;
+    targetId?: string;
+    targetLabel?: string;
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking';
 };
 
 /**
@@ -621,6 +647,72 @@ export type ClassResultSuccess = {
 
 export type ClassResult = {
     classId: string;
+};
+
+export type ClassEditBody = {
+    classTypeId?: string;
+    description?: string;
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+     */
+    endsAt?: string;
+    instructorName?: string;
+    isVisible?: boolean;
+    requestId: string;
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+     */
+    startsAt: string;
+    title?: string;
+} | {
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+     */
+    bookingClosesAt?: string;
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+     */
+    cancelClosesAt?: string;
+    classTypeId?: string;
+    description?: string;
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+     */
+    endsAt?: string;
+    instructorName?: string;
+    isVisible?: boolean;
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+     */
+    opensAt?: string;
+    /**
+     * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+     */
+    remindAt?: string;
+    requestId: string;
+    title?: string;
+};
+
+export type ClassCancelBody = {
+    requestId: string;
+} | {
+    expectedConfirmedCount: 0;
+    expectedWaitingCount: number;
+    requestId: string;
+} | {
+    expectedConfirmedCount: number;
+    expectedWaitingCount: number;
+    /**
+     * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
+     */
+    reason: string;
+    requestId: string;
+};
+
+export type CapacityBody = {
+    capacity: number;
+    requestId: string;
+    waitCapacity: number;
 };
 
 export type RosterSuccess = {
@@ -1261,6 +1353,81 @@ export type AdminCommand = {
 } | {
     centerId: string;
     input: {
+        classId: string;
+        classTypeId?: string;
+        description?: string;
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+         */
+        endsAt?: string;
+        instructorName?: string;
+        isVisible?: boolean;
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+         */
+        startsAt: string;
+        title?: string;
+    } | {
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+         */
+        bookingClosesAt?: string;
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+         */
+        cancelClosesAt?: string;
+        classId: string;
+        classTypeId?: string;
+        description?: string;
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+         */
+        endsAt?: string;
+        instructorName?: string;
+        isVisible?: boolean;
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+         */
+        opensAt?: string;
+        /**
+         * 오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.
+         */
+        remindAt?: string;
+        title?: string;
+    };
+    operation: 'update_class';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        classId: string;
+    } | {
+        classId: string;
+        expectedConfirmedCount: 0;
+        expectedWaitingCount: number;
+    } | {
+        classId: string;
+        expectedConfirmedCount: number;
+        expectedWaitingCount: number;
+        /**
+         * 앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.
+         */
+        reason: string;
+    };
+    operation: 'cancel_class';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        capacity: number;
+        classId: string;
+        waitCapacity: number;
+    };
+    operation: 'change_capacity';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
         /**
          * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
          */
@@ -1884,7 +2051,7 @@ export type ListActivitiesData = {
     query: {
         fromDate: string;
         untilDate: string;
-        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance';
     };
     url: '/api/v1/admin/centers/{centerId}/activities';
 };
@@ -2293,6 +2460,150 @@ export type CreateClassResponses = {
 };
 
 export type CreateClassResponse = CreateClassResponses[keyof CreateClassResponses];
+
+export type UpdateClassData = {
+    body: ClassEditBody;
+    path: {
+        centerId: string;
+        classId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/classes/{classId}';
+};
+
+export type UpdateClassErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type UpdateClassError = UpdateClassErrors[keyof UpdateClassErrors];
+
+export type UpdateClassResponses = {
+    /**
+     * 성공
+     */
+    200: ClassResultSuccess;
+};
+
+export type UpdateClassResponse = UpdateClassResponses[keyof UpdateClassResponses];
+
+export type CancelClassData = {
+    body: ClassCancelBody;
+    path: {
+        centerId: string;
+        classId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/classes/{classId}/cancel';
+};
+
+export type CancelClassErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type CancelClassError = CancelClassErrors[keyof CancelClassErrors];
+
+export type CancelClassResponses = {
+    /**
+     * 성공
+     */
+    200: ClassResultSuccess;
+};
+
+export type CancelClassResponse = CancelClassResponses[keyof CancelClassResponses];
+
+export type ChangeCapacityData = {
+    body: CapacityBody;
+    path: {
+        centerId: string;
+        classId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/classes/{classId}/capacity';
+};
+
+export type ChangeCapacityErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ChangeCapacityError = ChangeCapacityErrors[keyof ChangeCapacityErrors];
+
+export type ChangeCapacityResponses = {
+    /**
+     * 성공
+     */
+    200: ClassResultSuccess;
+};
+
+export type ChangeCapacityResponse = ChangeCapacityResponses[keyof ChangeCapacityResponses];
 
 export type GetClassRosterData = {
     body?: never;

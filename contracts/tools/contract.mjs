@@ -26,6 +26,10 @@ function request(name, raw) {
   if (name === 'ProfileRequest') Object.assign(fields, { name: { type: 'string' }, birthDate: date });
   if (name === 'OtpSendRequest') fields.purpose = strings('sign_in', 'reset', 'change_phone');
   if (name === 'OtpVerifyRequest') fields.purpose = strings('sign_in', 'reset');
+  // 글자 수 상한(V31)은 새로 저장할 때 DB가 코드 포인트로 센다.
+  const longest = { NewLessonBody: { title: 100, description: 2000, instructorName: 50 }, ClassTypeBody: { name: 50 },
+    IssueBody: { name: 100 } }[name] ?? {};
+  for (const [key, maxLength] of Object.entries(longest)) fields[key].maxLength = maxLength;
   if (name === 'NewLessonBody') {
     // 41은 UTC 마이크로초로 저장하고 X8은 V10에서 원본 문자열을 검사한다.
     // queryVariant도 같은 필드 정의를 사용한다.
@@ -72,6 +76,33 @@ function request(name, raw) {
     CoachPermissionsBody: '최고 관리자 입력. 앱 관리자가 권한 집합을 바꾸지 않고 재활성화할 때도 이 형태다.',
   }[name];
   if (appReason) delete fields.reason;
+  // 42. 부분 수정이라 생략은 그대로 두는 것이고 null은 받지 않는다. 시작 이동과 네 시각 수정은 함께 보낼 수 없다.
+  if (name === 'ClassEditBody') {
+    const at = { type: 'string', format: 'date-time', description: '오프셋 필수 RFC 3339 시각. 소수초는 1~6자리까지다.',
+      pattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.source };
+    const base = { classTypeId: uuid, title: { type: 'string', maxLength: 100, pattern: '\\S' },
+      description: { type: 'string', maxLength: 2000 }, instructorName: { type: 'string', maxLength: 50 },
+      isVisible: { type: 'boolean' }, endsAt: at, requestId: fields.requestId };
+    return { oneOf: [
+      { ...object({ ...base, startsAt: at }, ['startsAt', 'requestId']),
+        description: '시작 이동. 오픈·예약 마감·취소 마감·알림 시각도 같은 간격으로 움직인다.' },
+      { ...object({ ...base, opensAt: at, bookingClosesAt: at, cancelClosesAt: at, remindAt: at }, ['requestId']), minProperties: 2,
+        description: '시작을 옮기지 않는 수정. 바꿀 항목이 하나 이상 있어야 한다.' },
+    ] };
+  }
+  const people = minimum => ({ type: 'integer', format: 'int32', minimum, maximum: 2147483647 });
+  if (name === 'CapacityBody') return object({ capacity: people(1), waitCapacity: people(0), requestId: fields.requestId });
+  // 44. 직원은 키만 보내고 앱 관리자는 확정 예약이 있는지에 따라 사유를 보낸다.
+  if (name === 'ClassCancelBody') {
+    const { requestId } = fields;
+    return { oneOf: [
+      { ...object({ requestId }), description: '최고 관리자와 코치 입력. 인원과 reason을 받지 않는다.' },
+      { ...object({ expectedConfirmedCount: { type: 'integer', const: 0 }, expectedWaitingCount: people(0), requestId }),
+        description: '앱 관리자 입력. 확정 예약이 없는 수업' },
+      { ...object({ expectedConfirmedCount: people(1), expectedWaitingCount: people(0), reason, requestId }),
+        description: '앱 관리자 입력. 확정 예약이 있는 수업' },
+    ] };
+  }
   // 53. 처리자와 첫 입력·정정에 따라 보내는 키가 다르다.
   if (name === 'AttendanceBody') {
     const base = { attendance: attended, requestId: fields.requestId };
@@ -160,7 +191,16 @@ function queryVariant({ operationId, tags, result }, body, params) {
   const input = (body.oneOf ?? [body]).map(variant => {
     const { requestId, ...fields } = variant.properties;
     for (const { name, schema } of params) if (name !== 'centerId') fields[name] = schema;
-    return { ...object(fields), ...(variant.description && { description: variant.description }) };
+    // V31 전에 성공한 긴 값도 원래 입력으로 결과를 찾을 수 있어야 한다.
+    if (['create_class_type', 'create_class', 'issue_pass'].includes(operation)) {
+      for (const [name, schema] of Object.entries(fields)) if (schema.maxLength) fields[name] = { ...schema, maxLength: undefined };
+    }
+    // 42만 부분 수정이라 보낸 항목과 classId만 있다.
+    const partial = operation === 'update_class';
+    const kept = variant.required.filter(name => name !== 'requestId');
+    return { ...(partial ? object(fields, [...kept, 'classId']) : object(fields)),
+      ...(partial && variant.minProperties && { minProperties: variant.minProperties }),
+      ...(variant.description && { description: variant.description }) };
   });
   // V21까지는 사유 없이 초기화했다. 그 결과는 옛 입력으로만 대조할 수 있다.
   if (operation === 'reset_head') {
@@ -178,7 +218,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 14 : 25);
+    assert.equal(entries.length, role === 'member' ? 14 : 28);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [
