@@ -6989,6 +6989,15 @@
             ],
             "type": "string"
           },
+          "items": {
+            "description": "종류 12개를 항상 같은 순서로 준다. 저장한 적 없는 종류는 켜짐이다.",
+            "items": {
+              "$ref": "#/components/schemas/PushPreference"
+            },
+            "maxItems": 12,
+            "minItems": 12,
+            "type": "array"
+          },
           "loginMethod": {
             "enum": [
               "phone"
@@ -7001,14 +7010,20 @@
           "phone": {
             "pattern": "^8210[0-9]{8}$",
             "type": "string"
+          },
+          "pushEnabled": {
+            "description": "푸시 전체 스위치",
+            "type": "boolean"
           }
         },
         "required": [
           "birthDate",
           "gender",
+          "items",
           "loginMethod",
           "name",
-          "phone"
+          "phone",
+          "pushEnabled"
         ],
         "type": "object"
       },
@@ -8179,6 +8194,219 @@
           "birthDate",
           "gender",
           "name",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "PushDeliveries": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "announcementId": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "body": {
+              "type": "string"
+            },
+            "centerId": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "classDate": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "classId": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "enum": [
+                "registration",
+                "disconnected",
+                "booked",
+                "promoted",
+                "booking_cancelled",
+                "wait_ended",
+                "class_cancelled",
+                "class_reminder",
+                "pass_issued",
+                "pass_changed",
+                "pass_expiring",
+                "announcement"
+              ],
+              "type": "string"
+            },
+            "notificationId": {
+              "description": "같은 값을 이미 표시했으면 다시 표시하지 않는다.",
+              "format": "uuid",
+              "type": "string"
+            },
+            "passId": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pushBefore": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "이 시각부터는 표시하지 않는다. 수업 시작 전 알림에만 있다."
+            },
+            "registrationResult": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "approved",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "announcementId",
+            "body",
+            "centerId",
+            "classDate",
+            "classId",
+            "kind",
+            "notificationId",
+            "passId",
+            "pushBefore",
+            "registrationResult",
+            "title"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "PushDeliveriesSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PushDeliveries"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "PushPreference": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "registration",
+              "disconnected",
+              "booked",
+              "promoted",
+              "booking_cancelled",
+              "wait_ended",
+              "class_cancelled",
+              "class_reminder",
+              "pass_issued",
+              "pass_changed",
+              "pass_expiring",
+              "announcement"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "PushPreferencesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "anyOf": [
+              {
+                "description": "바꿀 종류만 보낸다. 종류는 겹칠 수 없다.",
+                "items": {
+                  "$ref": "#/components/schemas/PushPreference"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pushEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
           "requestId"
         ],
         "type": "object"
@@ -12260,6 +12488,63 @@
               },
               "operation": {
                 "const": "update_profile",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "type": "null"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "description": "바꿀 종류만 보낸다. 종류는 겹칠 수 없다.",
+                        "items": {
+                          "$ref": "#/components/schemas/PushPreference"
+                        },
+                        "maxItems": 12,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pushEnabled": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "items",
+                  "pushEnabled"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "set_push_preferences",
                 "type": "string"
               },
               "requestId": {
@@ -24462,6 +24747,310 @@
           "member"
         ],
         "x-call-id": "04"
+      }
+    },
+    "/api/v1/me/push-preferences": {
+      "put": {
+        "description": "보낸 항목만 바꾼다. pushEnabled와 items 가운데 하나는 있어야 하며 빈 items는 없는 것과 같다. 같은 종류를 두 번 보내면 INVALID_INPUT이다. 회원의 모든 기기에 같은 값이 쓰인다. 끄면 푸시만 멈추고 28의 내역은 계속 쌓인다. 다시 켜도 꺼져 있는 동안의 알림은 보내지 않는다.",
+        "operationId": "setPushPreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushPreferencesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureSignupIncomplete"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureRequestConflict"
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "tags": [
+          "member"
+        ],
+        "x-call-id": "31"
+      }
+    },
+    "/api/v1/me/push/deliveries": {
+      "get": {
+        "description": "받은 신호의 data.reference와 32에서 받은 deviceId로 표시할 내용을 0건 또는 1건 받는다. 지금 로그인한 본인의 현재 등록이 아니거나 스위치를 껐거나 표시할 시기가 지났으면 이유를 구별하지 않고 빈 배열이다. 읽음으로 바꾸지 않는다.",
+        "operationId": "readPushDelivery",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reference",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deviceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDeliveriesSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureSignupIncomplete"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "tags": [
+          "member"
+        ],
+        "x-call-id": "E6"
+      }
+    },
+    "/api/v1/me/push/pending": {
+      "get": {
+        "description": "앱으로 돌아왔을 때 이 기기로 보내려 한 알림 가운데 지금도 보여 줄 수 있는 것을 최신순으로 받는다. 이미 표시한 notificationId는 앱이 거른다. 읽음으로 바꾸지 않는다.",
+        "operationId": "listPendingPushDeliveries",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "deviceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDeliveriesSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureSignupIncomplete"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "tags": [
+          "member"
+        ],
+        "x-call-id": "E7"
       }
     },
     "/api/v1/me/signup": {

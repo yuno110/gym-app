@@ -88,8 +88,15 @@ const changed = (values, ...operations) => object({ ...activity, operation: stri
   reason: { ...reason, description: '저장된 처리 사유 원문' }, before: object(values), after: object(values) },
 [...activityKeys, 'reason', 'before', 'after']);
 
+const noticeKind = strings('registration', 'disconnected', 'booked', 'promoted', 'booking_cancelled', 'wait_ended',
+  'class_cancelled', 'class_reminder', 'pass_issued', 'pass_changed', 'pass_expiring', 'announcement');
+const target = { registrationResult: nullable(strings('approved', 'rejected')), classId: nullable(uuid), classDate: nullable(date),
+  passId: nullable(uuid), announcementId: nullable(uuid) };
+
 export const models = {
-  MyProfile: object({ ...profile, loginMethod: strings('phone') }),
+  MyProfile: object({ ...profile, loginMethod: strings('phone'), pushEnabled: { ...bool, description: '푸시 전체 스위치' },
+    items: { ...array(ref('PushPreference')), minItems: 12, maxItems: 12, description: '종류 12개를 항상 같은 순서로 준다. 저장한 적 없는 종류는 켜짐이다.' } }),
+  PushPreference: object({ kind: noticeKind, enabled: bool }),
   StaffCenters: array(object({ centerId: uuid, name: text, address: text, headIssued: bool, ...centerState })),
   PlatformCenter: object({ ...center, headIssued: bool, ...centerState }),
   CenterRef: object({ centerId: uuid }),
@@ -200,10 +207,12 @@ export const models = {
   }),
   Notifications: array(object({
     notificationId: uuid, centerId: uuid, title: text, body: text,
-    kind: strings('registration', 'disconnected', 'booked', 'promoted', 'booking_cancelled', 'wait_ended',
-      'class_cancelled', 'class_reminder', 'pass_issued', 'pass_changed', 'pass_expiring', 'announcement'),
-    registrationResult: nullable(strings('approved', 'rejected')), classId: nullable(uuid), classDate: nullable(date),
-    passId: nullable(uuid), announcementId: nullable(uuid), createdAt: instant, readAt: nullable(instant),
+    kind: noticeKind, ...target, createdAt: instant, readAt: nullable(instant),
+  })),
+  // E6·E7. 받은 신호를 앱이 표시할 내용이다. 토큰과 발송 상태는 주지 않는다.
+  PushDeliveries: array(object({
+    notificationId: { ...uuid, description: '같은 값을 이미 표시했으면 다시 표시하지 않는다.' }, centerId: uuid, title: text, body: text,
+    kind: noticeKind, ...target, pushBefore: { ...nullable(instant), description: '이 시각부터는 표시하지 않는다. 수업 시작 전 알림에만 있다.' },
   })),
 
   // 26·27. 회원과 관리자가 같은 모양을 받는다. 본문은 상세에만 있고 처리자는 어디에도 없다.

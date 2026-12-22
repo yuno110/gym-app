@@ -768,6 +768,14 @@ export type MemberCommand = {
 } | {
     centerId?: null;
     input: {
+        items: Array<PushPreference> | null;
+        pushEnabled: boolean | null;
+    };
+    operation: 'set_push_preferences';
+    requestId: string;
+} | {
+    centerId?: null;
+    input: {
         passId: string;
         requestedEnd: string;
         startsOn: string;
@@ -789,6 +797,11 @@ export type MemberCommand = {
     };
     operation: 'cancel_wait';
     requestId: string;
+};
+
+export type PushPreference = {
+    enabled: boolean;
+    kind: 'registration' | 'disconnected' | 'booked' | 'promoted' | 'booking_cancelled' | 'wait_ended' | 'class_cancelled' | 'class_reminder' | 'pass_issued' | 'pass_changed' | 'pass_expiring' | 'announcement';
 };
 
 export type CommandResultSuccess = {
@@ -850,9 +863,30 @@ export type MyProfileSuccess = {
 export type MyProfile = {
     birthDate: string;
     gender: 'male' | 'female';
+    /**
+     * 종류 12개를 항상 같은 순서로 준다. 저장한 적 없는 종류는 켜짐이다.
+     */
+    items: [
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference,
+        PushPreference
+    ];
     loginMethod: 'phone';
     name: string;
     phone: string;
+    /**
+     * 푸시 전체 스위치
+     */
+    pushEnabled: boolean;
 };
 
 export type MyCentersSuccess = {
@@ -951,6 +985,38 @@ export type MemberResultSuccess = {
     error: null;
     ok: true;
 };
+
+export type PushPreferencesBody = {
+    items?: Array<PushPreference> | null;
+    pushEnabled?: boolean | null;
+    requestId: string;
+};
+
+export type PushDeliveriesSuccess = {
+    data: PushDeliveries;
+    error: null;
+    ok: true;
+};
+
+export type PushDeliveries = Array<{
+    announcementId: string | null;
+    body: string;
+    centerId: string;
+    classDate: string | null;
+    classId: string | null;
+    kind: 'registration' | 'disconnected' | 'booked' | 'promoted' | 'booking_cancelled' | 'wait_ended' | 'class_cancelled' | 'class_reminder' | 'pass_issued' | 'pass_changed' | 'pass_expiring' | 'announcement';
+    /**
+     * 같은 값을 이미 표시했으면 다시 표시하지 않는다.
+     */
+    notificationId: string;
+    passId: string | null;
+    /**
+     * 이 시각부터는 표시하지 않는다. 수업 시작 전 알림에만 있다.
+     */
+    pushBefore: string | null;
+    registrationResult: 'approved' | 'rejected' | null;
+    title: string;
+}>;
 
 export type SignupRequest = {
     birthDate: string;
@@ -2638,6 +2704,138 @@ export type UpdateProfileResponses = {
 };
 
 export type UpdateProfileResponse = UpdateProfileResponses[keyof UpdateProfileResponses];
+
+export type SetPushPreferencesData = {
+    body: PushPreferencesBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/push-preferences';
+};
+
+export type SetPushPreferencesErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     */
+    403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * REQUEST_CONFLICT
+     */
+    409: FailureRequestConflict;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type SetPushPreferencesError = SetPushPreferencesErrors[keyof SetPushPreferencesErrors];
+
+export type SetPushPreferencesResponses = {
+    /**
+     * 성공
+     */
+    200: EmptySuccess;
+};
+
+export type SetPushPreferencesResponse = SetPushPreferencesResponses[keyof SetPushPreferencesResponses];
+
+export type ReadPushDeliveryData = {
+    body?: never;
+    path?: never;
+    query: {
+        reference: string;
+        deviceId: string;
+    };
+    url: '/api/v1/me/push/deliveries';
+};
+
+export type ReadPushDeliveryErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     */
+    403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ReadPushDeliveryError = ReadPushDeliveryErrors[keyof ReadPushDeliveryErrors];
+
+export type ReadPushDeliveryResponses = {
+    /**
+     * 성공
+     */
+    200: PushDeliveriesSuccess;
+};
+
+export type ReadPushDeliveryResponse = ReadPushDeliveryResponses[keyof ReadPushDeliveryResponses];
+
+export type ListPendingPushDeliveriesData = {
+    body?: never;
+    path?: never;
+    query: {
+        deviceId: string;
+    };
+    url: '/api/v1/me/push/pending';
+};
+
+export type ListPendingPushDeliveriesErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED, SIGNUP_INCOMPLETE
+     */
+    403: FailureAccessDenied | FailureSignupIncomplete;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListPendingPushDeliveriesError = ListPendingPushDeliveriesErrors[keyof ListPendingPushDeliveriesErrors];
+
+export type ListPendingPushDeliveriesResponses = {
+    /**
+     * 성공
+     */
+    200: PushDeliveriesSuccess;
+};
+
+export type ListPendingPushDeliveriesResponse = ListPendingPushDeliveriesResponses[keyof ListPendingPushDeliveriesResponses];
 
 export type CompleteSignupData = {
     body: SignupRequest;
