@@ -130,6 +130,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PATCH, "/api/v1/admin/centers/*/classes/*").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/classes/*/capacity").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/classes/*/cancel").hasRole("ADMIN_WEB")
+				// V32 대신 홀딩 신청(Y10)
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/passes/*/holds").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)

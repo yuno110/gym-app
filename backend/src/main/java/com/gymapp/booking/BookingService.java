@@ -56,6 +56,8 @@ public class BookingService {
 
 	static final String ADJUST_USES = "adjust_uses";
 
+	static final String ADMIN_CREATE_HOLD = "admin_create_hold";
+
 	static final String ADMIN_CANCEL_HOLD = "admin_cancel_hold";
 
 	static final String ADMIN_BOOK = "admin_book";
@@ -128,8 +130,8 @@ public class BookingService {
 	}
 
 	public UUID createClass(AuthPrincipal principal, UUID centerId, UUID classTypeId, String title, String description,
-			String instructorName, OffsetDateTime startsAt, OffsetDateTime endsAt, int capacity, boolean isVisible,
-			Integer waitCapacity, UUID requestId) {
+			String instructorName, OffsetDateTime startsAt, OffsetDateTime endsAt, JsonNode capacity, boolean isVisible,
+			JsonNode waitCapacity, UUID requestId) {
 		Map<String, Object> args = new LinkedHashMap<>();
 		args.put("class_type_id", classTypeId.toString());
 		args.put("title", title);
@@ -206,8 +208,18 @@ public class BookingService {
 
 	public UUID createHold(AuthPrincipal principal, UUID passId, LocalDate startsOn, LocalDate requestedEnd,
 			UUID requestId) {
-		return member(principal, CREATE_HOLD, requestId, Map.of("pass_id", passId.toString(), "starts_on",
-				dateText(startsOn), "requested_end", dateText(requestedEnd)));
+		return member(principal, CREATE_HOLD, requestId, holdArgs(passId, startsOn, requestedEnd));
+	}
+
+	/** Y10. 19와 같은 입력을 센터 업무로 보낸다. */
+	public UUID adminCreateHold(AuthPrincipal principal, UUID centerId, UUID passId, LocalDate startsOn,
+			LocalDate requestedEnd, UUID requestId) {
+		return admin(principal, ADMIN_CREATE_HOLD, requestId, centerId, holdArgs(passId, startsOn, requestedEnd));
+	}
+
+	private static Map<String, Object> holdArgs(UUID passId, LocalDate startsOn, LocalDate requestedEnd) {
+		return Map.of("pass_id", passId.toString(), "starts_on", dateText(startsOn), "requested_end",
+				dateText(requestedEnd));
 	}
 
 	public UUID cancelHold(AuthPrincipal principal, UUID holdId, UUID requestId) {

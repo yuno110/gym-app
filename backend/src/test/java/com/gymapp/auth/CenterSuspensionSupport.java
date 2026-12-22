@@ -132,6 +132,7 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			case "revoke_pass" -> "/passes/" + body.remove("passId") + "/revoke";
 			case "change_pass_end" -> "/passes/" + body.remove("passId") + "/end-date";
 			case "adjust_uses" -> "/passes/" + body.remove("passId") + "/use-adjustments";
+			case "admin_create_hold" -> "/passes/" + body.remove("passId") + "/holds";
 			case "admin_cancel_hold" -> "/holds/" + body.remove("holdId") + "/cancel";
 			case "admin_book" -> "/bookings";
 			case "admin_cancel_booking" -> "/bookings/" + body.remove("bookingId") + "/cancel";

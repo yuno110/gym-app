@@ -281,6 +281,8 @@ core.erase_join(C,J,N,expected_status:s) → 삭제 수 i는 06 조건부 삭제
 
 **V31 구현** · [V31](../../backend/src/main/resources/db/migration/V31__class_changes.sql)의 `core.update_class`·`core.change_capacity`·`core.cancel_class`는 `core.prepare_admin`으로 센터 잠금, 자격 재확인, 지난 대기 정리를 마친 뒤 `core.open_class`에서 같은 C의 미종료·미폐강 L을 확인한다. 잠금 순서는 [기존 명령](#order)과 같고 수강권 행은 센터 잠금 안에서 잠근다. 42의 시작 이동과 네 시각을 함께 보낸 입력은 INVALID_INPUT이다. 44는 앱 관리자의 두 인원을 잠금 뒤 현재 값과 대조한다. 예약 18과 원장 19의 처리자는 system이고 실제 처리자는 `private.center_actions` 한 건에만 남는다. 글자 수는 `core.check_length`가 기존 결과를 찾은 뒤에 검사하므로 재전송과 X8에는 영향이 없다. 자세한 입력은 [07](07-api-specification.md#class-change)에 있다.
 
+**V32 보완** · [V32](../../backend/src/main/resources/db/migration/V32__admin_create_hold.sql)부터 41은 공백뿐인 제목과 정수가 아닌 정원을, 42는 UTC로 서기 1년보다 앞서는 시각을 INVALID_INPUT으로 거절한다. 제목은 글자 수처럼 `core.create_class`가 검사한다. 정원과 시각은 `private.command_arguments`가 V31과 같은 값으로 정규화한 뒤 `invalid` 표시만 붙이고 `run_command`가 기존 결과를 찾지 못했을 때 거절한다. 표시는 입력 해시에 넣지 않는다. 그래서 전에 끝난 요청의 재전송과 X8은 원래 결과를 준다.
+
 ### 공통 자격과 변경 함수
 
 core.check_booking(M,L,P,mode:s,exclude_booking_id:uuid?) → 가능 여부와 사유는 08·12~17을 읽는다. mode는 member, wait, admin, automatic 중 내부 호출부가 정한다. 화면 미리보기와 실제 검사에 같은 판정식을 쓴다. 아래 항목은 검사 묶음이다. 실제 신규 처리에서는 소유·권한을 먼저 확인하고 공통 자격(1·3)을 통과한 뒤 경로별 조건(2)을 검사한다.
@@ -327,11 +329,12 @@ core.close_bookings(booking_ids:uuid[],reason:s,suppress_member_id:uuid?) → �
 | 등록 create_hold(P,starts_on,requested_end) → H | 아래 검사 후 16(C,P,시작,신청 종료,effective_end=신청 종료) 생성 → hold 반영. 5일이면 5일 연장한다. |
 | 등록 cancel_hold(H) → H | 시작 전만 cancelled_at·ended_by=member와 hold_cancel을 쓴다. 시작 정각부터 STATE_CHANGED다. |
 | 등록 end_hold(H) → H | 진행 중만 ended_early_at·ended_by=member, effective_end=D와 hold_end를 쓴다. 오늘까지 제한하고 내일부터 이용한다. 같은 날 다시 종료하면 STATE_CHANGED다. |
+| 관리자 admin_create_hold(P,starts_on,requested_end) → H (V32) | 같은 C의 P인지, 그 회원이 active인지(아니면 STATE_CHANGED), 미회수인지 본 뒤 create_hold와 같은 `core.place_hold`로 판정하고 저장한다. 원장 hold의 처리자만 관리자다. pass_changed를 한 건 보낸다. |
 | 관리자 admin_cancel_hold(H) → H | 예정·진행 모두 cancelled_at·ended_by=admin·A와 hold_cancel을 쓴다. 전액 복구 후 범위 밖 예정 건을 자동 정리하고 pass_changed를 보낸다. 이미 끝난 건(회수·단축 자동 정리로 조기 종료된 건 포함)과 회수된 권의 건은 STATE_CHANGED다(사용자 결정 2026-12-21, V10). |
 
 ### 홀딩·기간 계산
 
-1. 회원 세 함수는 변경 직전 08.active·14 소유와 revoked_at IS NULL을 다시 본다. 타인·해제는 ACCESS_DENIED, 회수는 PASS_REVOKED로 14·16·19 모두 불변이다. 신청은 max(D,시작일) ≤ 신청 시작 ≤ 신청 종료 ≤ 연장 전 종료일이다. 사유는 받지 않는다. h=종료−시작+1일과 횟수 1이 부족하면 HOLD_LIMIT_EXCEEDED다.
+1. 회원 세 함수는 변경 직전 08.active·14 소유와 revoked_at IS NULL을 다시 본다. 타인·해제는 ACCESS_DENIED, 회수는 PASS_REVOKED로 14·16·19 모두 불변이다. 센터의 대신 신청은 다른 센터·없는 P가 ACCESS_DENIED, 연결이 끝난 회원이 STATE_CHANGED, 회수가 PASS_REVOKED이고 나머지는 회원 신청과 같다. 신청은 max(D,시작일) ≤ 신청 시작 ≤ 신청 종료 ≤ 연장 전 종료일이다. 사유는 받지 않는다. h=종료−시작+1일과 횟수 1이 부족하면 HOLD_LIMIT_EXCEEDED다.
 2. 미취소 16 중 effective_end ≥ D인 예정·진행 건, 또는 신청 구간에 이 P의 13·17 유효 확정·대기(오늘 이미 시작한 것도 포함)가 있으면 HOLD_CONFLICT다. 과거 대리 예약도 cancelled_at IS NULL인 starts_on~effective_end를 적용한다. 조기 종료일을 이용 가능일로 앞당기지 않는다.
 3. 취소·조기 종료·자동 정리는 cancelled_at과 ended_early_at 모두 NULL인 건만 한 번 처리한다. 취소는 h와 1회, 조기 종료는 requested_end−D일과 0회를 돌린다. 현재 ends_on에서 돌린 일수만 뺀다. 회원 변경으로 새 종료일 밖에 확정·대기가 남으면 HOLD_CONFLICT로 전부 거절한다. 관리자 취소는 그 건을 hold_cancel 원인으로 정리한다.
 4. 회수·단축에서는 system이 예정 홀딩은 전액 취소하고 진행 중은 D까지로 조기 종료한다. 이때 홀딩 원장의 전후 종료일은 동일하다. 단축은 change_end에서만 입력일로 바꾸고 새 범위 밖, 회수는 전체 예정(starts_at > t) 확정·대기를 6절로 넘긴다. 시작한 예약은 유지한다. 한 거래의 여러 변동은 대표 변경 알림에 요약한다.
@@ -398,7 +401,7 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 | booked, promoted | 각각 직접·대리 확정과 자동 승격의 B. 아래 수업 종류들과 함께 L·당시 class_date를 쓴다. |
 | booking_cancelled, wait_ended | B. 직접·대리·자동 예약 취소, 마감·탈락·관리자 취소·권 변경 대기 종료다. 연결 종료·탈퇴 본인 건(마감 사전 정리 포함), 회원 대기 신청과 직접 대기 취소는 제외한다. |
 | class_cancelled, class_reminder | 폐강은 L이다. 시작 전 알림은 B를 쓰고 13.starts_at을 21.push_before에 복사한다. 17.reminder_created_at으로 21 삭제 후에도 재생성을 막는다. 폐강은 개별 취소 알림을 대체한다. 지난 수업 대리 추가·취소에는 제목으로 과거 기록이라고 표시한다. V31부터 폐강과 대기 종료 본문은 날짜와 수업 이름을 넣은 문장이다. 60자를 넘으면 수업 이름만 줄여 문장 끝을 남긴다. |
-| pass_issued, pass_changed | P와 대표 19.id. 발급 또는 회수·기간·횟수 변경·관리자 홀딩 취소의 전후와 홀딩 정리를 요약한다. |
+| pass_issued, pass_changed | P와 대표 19.id. 발급 또는 회수·기간·횟수 변경·관리자 홀딩 취소의 전후와 홀딩 정리를 요약한다. V32부터 센터의 대신 홀딩 신청도 보낸다. 회원이 직접 신청하면 보내지 않는다. |
 | pass_expiring | P와 현재 ends_on 조합. 종료일 변경 뒤에는 새 날짜를 검사한다. C 잠금 후 21 삽입 직전에 권마다 D와 `(clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date`가 모두 현재 ends_on−5인지 확인한다. [PostgreSQL 시각 함수](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)의 now()·CURRENT_TIMESTAMP는 거래 시작 시각이므로 실제 검사 시각으로 쓰지 않는다. 하나라도 다르면 해당 권은 21·24 생성 0건이다. |
 | announcement | G. 게시 직후 제목과 요약을 담는다. |
 
@@ -523,7 +526,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 13 classes | create_class, update_class, change_capacity, cancel_class, visible_class_center, due_centers, remind_classes |
 | 14 passes | issue_pass, apply_ledger, refresh_exhaustion, due_centers, remind_passes |
 | 15 pass_class_types | issue_pass, check_booking |
-| 16 pass_holds | create_hold, cancel_hold, end_hold, admin_cancel_hold |
+| 16 pass_holds | create_hold, cancel_hold, end_hold, admin_create_hold, admin_cancel_hold |
 | 17 bookings | book_class, join_waitlist, admin_book, close_bookings, promote_waitlist, set_attendance, due_centers, expire_waits, remind_classes, notify |
 | 18 booking_events | record_booking_event |
 | 19 pass_ledger | apply_ledger, get_pass_history |

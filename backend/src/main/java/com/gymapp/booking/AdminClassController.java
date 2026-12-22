@@ -43,10 +43,10 @@ public class AdminClassController {
 	public record ClassTypeBody(@NotNull String name, @NotNull UUID requestId) {
 	}
 
-	/** 41 입력: NewLesson(K,title,description,instructorName,startsAt,endsAt,capacity,isVisible,waitCapacity?), R. */
+	/** 41 입력: NewLesson(K,title,description,instructorName,startsAt,endsAt,capacity,isVisible,waitCapacity?), R. 두 정원은 43처럼 DB가 판정한다. */
 	public record NewLessonBody(@NotNull UUID classTypeId, @NotNull String title, @NotNull String description,
 			@NotNull String instructorName, @NotNull OffsetDateTime startsAt, @NotNull OffsetDateTime endsAt,
-			@NotNull Integer capacity, @NotNull Boolean isVisible, Integer waitCapacity, @NotNull UUID requestId) {
+			@NotNull JsonNode capacity, @NotNull Boolean isVisible, JsonNode waitCapacity, @NotNull UUID requestId) {
 	}
 
 	/**

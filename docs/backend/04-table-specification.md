@@ -367,8 +367,8 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
-| `center_id`, `pass_id` | `uuid` | 회원이 선택한 소속 수강권 |
-| `starts_on`, `requested_end` | `date` | 회원 신청 시작·종료 |
+| `center_id`, `pass_id` | `uuid` | 홀딩할 소속 수강권 |
+| `starts_on`, `requested_end` | `date` | 신청 시작·종료 |
 | `effective_end` | `date` | 신청 종료로 초기화, 조기 종료 시 변경 |
 | `cancelled_at`, `ended_early_at` | `timestamptz?` | 취소 또는 조기 종료 처리 시각 |
 | `ended_by` | `text?` | 종료 처리자 member / admin / app_admin / system |
@@ -376,7 +376,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · F(C,pass_id) → passes, U(C,pass_id,id). starts_on ≤ effective_end ≤ requested_end. 두 처리 시각은 최대 하나, 하나가 있을 때만 ended_by 필수다. admin만 A, app_admin만 [앱 관리자 사건](#app-admin)이 필수다. 나머지 참조는 NULL이다. 조기 종료 외에는 effective_end=requested_end다.
 - **조회** · (pass_id,effective_end) WHERE cancelled_at IS NULL로 수업일 포함 여부와 예정·진행 홀딩을 조회한다. 조기 종료 당일도 starts_on부터 effective_end까지의 이용 제한에 포함한다. 취소 포함 이력은 19와 대조한다.
-- **처리** · 등록 회원은 본인의 홀딩 내역을 본다. create_hold·cancel_hold·end_hold는 센터 잠금 후 변경 직전에 등록 상태·소유권·미회수(`revoked_at IS NULL`)를 다시 확인한다. 관리자는 소속 조회와 admin_cancel_hold를 사용한다. 시스템은 14·19와 함께 아래 한도·기간 계산을 적용한다. 취소도 지우지 않고 과거 대리 예약에는 취소되지 않은 당시 구간을 적용한다. 센터 보존한다.
+- **처리** · 등록 회원은 본인의 홀딩 내역을 본다. create_hold·cancel_hold·end_hold는 센터 잠금 후 변경 직전에 등록 상태·소유권·미회수(`revoked_at IS NULL`)를 다시 확인한다. 관리자는 소속 조회와 admin_create_hold(V32)·admin_cancel_hold를 사용한다. 이 표의 처리자 열은 종료한 사람만 가리키므로 센터가 대신 신청한 사람은 19의 hold 항목과 `private.center_actions`에 남는다. 시스템은 14·19와 함께 아래 한도·기간 계산을 적용한다. 취소도 지우지 않고 과거 대리 예약에는 취소되지 않은 당시 구간을 적용한다. 센터 보존한다.
 - **예** · H1, C1, P1, 10~14일 신청, 12일 실제 종료, 12일 11시 조기 종료, member.
 
 <a id="s17"></a>
@@ -486,7 +486,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 ### 기간과 잔여를 함께 갱신하는 절차
 
-1. 센터 쓰기 순서에 따라 잠근 뒤 회원의 홀딩 신청·취소·조기 종료 직전에 해당 센터 등록과 수강권 소유권, `revoked_at IS NULL`을 재검사한다. 하나라도 실패하면 홀딩·기간·한도·원장을 변경하지 않는다. 홀딩 신청은 연장 전 기간 안에서 오늘 이후(오늘 포함), 양 끝 포함 일수와 횟수 여유를 확인한다. 취소되지 않은 예정·진행 건이 하나라도 있거나 같은 권의 유효 예약·대기가 해당 날짜에 있으면 거절한다. 오늘 이미 시작한 예약도 포함한다.
+1. 센터 쓰기 순서에 따라 잠근 뒤 회원의 홀딩 신청·취소·조기 종료 직전에 해당 센터 등록과 수강권 소유권, `revoked_at IS NULL`을 재검사한다. 센터의 대신 신청(V32)도 같은 센터의 등록 회원 수강권인지와 미회수를 재검사하고 아래 조건을 똑같이 적용한다. 하나라도 실패하면 홀딩·기간·한도·원장을 변경하지 않는다. 홀딩 신청은 연장 전 기간 안에서 오늘 이후(오늘 포함), 양 끝 포함 일수와 횟수 여유를 확인한다. 취소되지 않은 예정·진행 건이 하나라도 있거나 같은 권의 유효 예약·대기가 해당 날짜에 있으면 거절한다. 오늘 이미 시작한 예약도 포함한다.
 2. 신청은 일수만큼 종료일을 늘린다. 회원 취소는 시작 전에만 일수와 횟수를 모두 복구한다. 진행 중 조기 종료는 오늘까지 이용을 제한하고 미사용 일수만 복구한다. 취소·조기 종료·자동 정리는 `cancelled_at IS NULL AND ended_early_at IS NULL`인 건만 처리해 당일에도 중복 복구를 막는다. 복구 일수만 현재 종료일에서 빼서 별도 연장을 보존한다. 줄어든 범위에 예약·대기가 있으면 회원 변경 전부를 거절한다. 관리자 취소는 예정·진행 모두 전액 복구하고 범위 밖 건을 자동 정리한다.
 3. 회원 요청과 별도로 회수·단축 처리 중 시스템이 예정 홀딩 전부 취소, 진행 중은 오늘까지로 정리한다. 단축은 오늘·시작일 이상인 입력일을 최종값으로 쓴다. 이 경우 홀딩 원장의 전후 종료일을 동일하게 두고 change_end에만 변경을 반영해 이중 차감을 막는다. 회수는 모든 예정 건, 단축은 새 범위 밖 예정 건만 취소한다. 시작한 예약은 유지한다.
 4. 횟수제 확정은 remaining_uses > 0 조건으로 한 행 변경을 확인한다. 직접 취소는 한도가 있으면 양수일 때만 1을 쓴다. 대기·관리자·자동 취소는 한도를 쓰지 않는다. 만료·회수권도 원래 권에 복구하되 회수를 풀지 않는다. 대기·출석·결석은 원장을 만들지 않는다. 발급부터 다섯 증감의 합을 적용 가능한 현재 값과 각각 대조한다.
@@ -554,7 +554,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | class_cancelled | class_id·class_date, 회차 id | 폐강 당시 예약·대기 회원마다 한 건만 |
 | class_reminder | class_id·class_date·push_before, 예약 id | 17.reminder_created_at IS NULL인 유효 확정이며 confirmed_at ≤ remind_at ≤ t < starts_at. 삽입 직전 실제 시각과 공통 기본값 clock_timestamp()으로 기록한 21.created_at 모두 push_before(시작 시각) 미만이어야 한다. 저장 시각이 경계 이상이면 해당 예약의 신규 21·표식·24만 원자적으로 취소하고 0건 처리 |
 | pass_expiring | pass_id, 권 id와 현재 ends_on | 한국 날짜가 종료 5일 전인 미회수권, 소진 포함 |
-| pass_issued / pass_changed | pass_id, 발급 또는 변경 대표 원장 id | 발급 / 관리자 회수·기간·횟수 변경·홀딩 취소. 전후와 홀딩 정리 요약 포함 |
+| pass_issued / pass_changed | pass_id, 발급 또는 변경 대표 원장 id | 발급 / 관리자 회수·기간·횟수 변경·홀딩 취소, 센터의 대신 홀딩 신청(V32). 전후와 홀딩 정리 요약 포함 |
 | announcement | announcement_id, 공지 id | 게시 즉시 |
 
 발생 센터 잠금 아래 일반 알림 생성 직전에 active와 현재 소유자를 다시 확인한다. 수강권은 M의 현재 회원, 예약은 해당 신청의 M과 대조한다. 예약 작업도 같은 검사와 종료일 재검사를 거친다. 위 첫 두 종류만 연결 예외다. 회원의 대기 신청·직접 대기 취소, 연결 종료·탈퇴의 본인 건별 알림은 없다. 해제 중 사건은 소급하지 않는다. 폐강은 개별 취소·종료 알림을 대체한다. 지난 회차 대리는 과거 기록임을 문구에 밝힌다. 열 때 접근을 다시 확인하고 거절·해제는 이동하지 않는다. push_before부터 발송 준비·수신·복귀 표시를 생략하며 기존 내역은 유지한다.
@@ -891,6 +891,7 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 - **V22 사유와 전후 값** · [V22](../../backend/src/main/resources/db/migration/V22__app_admin_center_business.sql)는 `private.center_actions`에 `reason text`, `before_value jsonb`, `after_value jsonb`를 더한다. 앱 관리자의 38·46·47·48·51만 셋 다 필수이고 그 밖의 앱 관리자 처리와 모든 직원 처리는 셋 다 NULL이다. 객체 키는 38 `status`, 46 `revoked_at,remaining_uses`, 47 `ends_on`, 48 `total_uses,remaining_uses`, 51 `status,remaining_uses`로 CHECK에서 고정한다. 48·51의 사유는 기존 `note` 값이다. V21까지의 행에는 값을 만들지 않는다.
 - **V24 센터 생성·수정 이력** · [V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)는 `private.center_actions`의 동작에 `create_center`·`edit_center`를 더한다. 앱 관리자만 남길 수 있고 `target_id`는 `center_id`와 같아야 한다. 사유와 전후 값은 NULL이다. 26을 거치지 않고 25와 같은 거래에서 한 건을 쓴다. 생성의 25는 C 없이 만든 입력 해시와 새 C를 `result_ref`로 가진다.
 - **V31 수업 변경 이력** · [V31](../../backend/src/main/resources/db/migration/V31__class_changes.sql)은 동작에 `update_class`·`change_capacity`·`cancel_class`를 더한다. 대상은 수업이다. 앱 관리자가 확정 예약이 있는 수업을 폐강할 때만 사유와 전후 값이 모두 있고 키는 `cancelled_at,confirmed_count,waiting_count`다. 그 밖에는 셋 다 NULL이다.
+- **V32 대신 홀딩 신청** · [V32](../../backend/src/main/resources/db/migration/V32__admin_create_hold.sql)은 동작에 `admin_create_hold`를 더한다. 대상은 홀딩이고 사유와 전후 값은 늘 NULL이다. 19의 앱 관리자 사건은 hold에서 `admin_create_hold`, hold_cancel에서 `admin_cancel_hold`를 가리킨다. 16의 `app_action_id`는 종료한 사건이라 신청 원장과 맞지 않으므로, 두 표의 사건이 같은지는 hold_cancel에만 값이 있는 생성 열 `cancelled_hold_id`로 대조한다.
 - **V25 정지·복구 이력** · [V25](../../backend/src/main/resources/db/migration/V25__center_suspension.sql)는 같은 표에 `suspend_center`·`resume_center`를 더한다. 앱 관리자만 남길 수 있고 `target_id`는 `center_id`와 같다. 사유와 전후 값 `{center_status,status_version}`이 필수이며, 동작에 맞는 방향과 버전 1 증가를 CHECK로 확인한다.
 - **V27 조회** · Y9는 이 표와 39를 시각·사건 ID 순으로 합쳐 읽는다. 이 표의 사건 ID는 기본 키 Q다. 표의 구조와 값은 바꾸지 않았고 지우는 작업도 없다.
 - **39** · 기존 7종은 최고 관리자 발급·초기화이면 `app_admin`, 코치 변경이면 `admin`으로 한 번만 분류한다. V23부터 코치 변경도 처리자에 따라 `app_admin` 또는 `admin`이다. 새 행은 `staff_command`가 판정한 `actor_kind`를 `actor_account_id`·당시 `actor_id`와 함께 쓴다. 직원은 `staff_id`로 같은 C의 A를 참조한다. 대상·버전 고유성, 비활성·회수 후 이력, 코치의 열 제한을 유지한다.

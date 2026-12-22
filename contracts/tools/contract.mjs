@@ -37,8 +37,10 @@ function request(name, raw) {
       fields[key].pattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.source;
       fields[key].description = '오프셋 필수 RFC 3339 시각. 소수초는 생략하거나 1~6자리로 쓰고 X8에도 원문 그대로 보낸다.';
     }
-    fields.capacity.minimum = 1;
-    fields.waitCapacity.minimum = 0;
+    // 두 정원은 V32부터 43처럼 DB가 정수인지 판정한다. 공백 제목도 새로 저장할 때만 거절하므로 X8 입력에는 이 조건이 없다.
+    fields.capacity = { type: 'integer', format: 'int32', minimum: 1 };
+    fields.waitCapacity = { type: 'integer', format: 'int32', minimum: 0 };
+    fields.title.pattern = '\\S';
   }
   if (name === 'IssueBody') {
     Object.assign(fields.classTypeIds, { uniqueItems: true, minItems: 1 });
@@ -195,6 +197,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
     if (['create_class_type', 'create_class', 'issue_pass'].includes(operation)) {
       for (const [name, schema] of Object.entries(fields)) if (schema.maxLength) fields[name] = { ...schema, maxLength: undefined };
     }
+    if (operation === 'create_class') fields.title = { ...fields.title, pattern: undefined };
     // 42만 부분 수정이라 보낸 항목과 classId만 있다.
     const partial = operation === 'update_class';
     const kept = variant.required.filter(name => name !== 'requestId');
@@ -218,7 +221,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 14 : 28);
+    assert.equal(entries.length, role === 'member' ? 14 : 29);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [

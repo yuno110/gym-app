@@ -24,7 +24,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * 관리자 수강권 변경과 대리 처리(07 7장 46 revoke_pass·47 change_pass_end·48 adjust_uses·49 admin_cancel_hold·50 admin_book·
- * 51 admin_cancel_booking·52 admin_cancel_wait·53 set_attendance, 1장 경로 대응표). 관리자 웹 접근 토큰이 필요하고 해당 C 의 직원 권한(04) 또는
+ * 51 admin_cancel_booking·52 admin_cancel_wait·53 set_attendance, 1장 경로 대응표)과 대신 홀딩 신청(Y10 admin_create_hold). 관리자 웹 접근 토큰이 필요하고 해당 C 의 직원 권한(04) 또는
  * 앱 관리자 자격(37)은 DB 함수가 매 호출 다시 확인한다(V22). 응답 유실 때는 같은 R·새 R 모두 재전송하지 않고 X8 로 확인한다(07 2장 3).
  */
 @RestController
@@ -90,6 +90,14 @@ public class AdminPassController {
 			@Valid @RequestBody AdjustBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(BookingController.ref("passId",
 				this.bookings.adjustUses(principal, centerId, passId, body.delta(), body.note(), body.requestId())));
+	}
+
+	/** Y10 admin_create_hold → H. 회원의 19와 같은 입력·판정·한도이고 사유는 받지 않는다(V32). */
+	@PostMapping("/passes/{passId}/holds")
+	ApiResponse<Map<String, Object>> createHold(@PathVariable UUID centerId, @PathVariable UUID passId,
+			@Valid @RequestBody HoldController.HoldBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(BookingController.ref("holdId", this.bookings.adminCreateHold(principal, centerId,
+				passId, body.startsOn(), body.requestedEnd(), body.requestId())));
 	}
 
 	/** 49 admin_cancel_hold → H. */

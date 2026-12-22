@@ -583,6 +583,17 @@ async function appBusiness(auth: string, a: string, b: string) {
   r = key();
   await success(admin.adminCancelHold({ ...at(hold), body: r }));
   await done({ operation: 'admin_cancel_hold', input: hold }, r.requestId, hold);
+
+  // Y10. 회원의 19와 같은 입력이고 사유는 받지 않는다.
+  const period = { startsOn: day(8), requestedEnd: day(9) };
+  r = key();
+  const helped = await success(admin.adminCreateHold({ ...at(pass), body: { ...period, ...r } }));
+  await done({ operation: 'admin_create_hold', input: { ...period, ...pass } }, r.requestId, helped);
+  await failure(admin.adminCreateHold({ ...at(pass), body: { ...period, ...key() } }), 409, 'HOLD_CONFLICT');
+  await failure(admin.adminCreateHold({ ...at(pass), body: { startsOn: day(9), requestedEnd: day(8), ...key() } }), 400, 'INVALID_INPUT');
+  assert.ok((await success(member.listNotifications({ auth: a, query: place }))).some(n => n.kind === 'pass_changed'
+    && n.title === '수강권 변경' && n.body.includes('홀딩이 신청됐어요.')));
+  await success(admin.adminCancelHold({ ...at(helped), body: key() }));
   const adjust = { delta: 1, note: reason };
   r = key();
   await success(admin.adjustUses({ ...at(pass), body: { ...adjust, ...r } }));
@@ -610,6 +621,8 @@ async function appBusiness(auth: string, a: string, b: string) {
   await success(admin.cancelClass({ ...at(spare), body: { ...closing, ...r } }));
   await done({ operation: 'cancel_class', input: { ...closing, ...spare } }, r.requestId, spare);
   assert.ok((await success(member.listNotifications({ auth: a, query: place }))).some(n => n.kind === 'class_cancelled' && n.title === '수업 폐강'));
+  const opening = requestValidator('41');
+  assert.ok(opening({ ...lesson, ...key() }) && !opening({ ...lesson, title: ' ', ...key() }) && !opening({ ...lesson, capacity: 1.5, ...key() }));
   const change = requestValidator('42');
   assert.ok(change({ title: '가'.repeat(100), ...key() }) && !change({ title: '가'.repeat(101), ...key() }) && !change(key()));
   assert.ok(!change({ title: null, ...key() }) && !change({ startsAt: day(2) + 'T00:00:00Z', opensAt: day(1) + 'T00:00:00Z', ...key() }));
