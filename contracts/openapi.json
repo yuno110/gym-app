@@ -3057,6 +3057,78 @@
         ],
         "type": "object"
       },
+      "FailurePhoneTaken": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "PHONE_TAKEN",
+                "type": "string"
+              },
+              "retryable": {
+                "const": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "retryable"
+            ],
+            "type": "object"
+          },
+          "ok": {
+            "const": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "FailurePhoneUnchanged": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "PHONE_UNCHANGED",
+                "type": "string"
+              },
+              "retryable": {
+                "const": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "retryable"
+            ],
+            "type": "object"
+          },
+          "ok": {
+            "const": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "FailureReauthRequired": {
         "additionalProperties": false,
         "properties": {
@@ -4122,6 +4194,64 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/MyCenters"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "MyProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "birthDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "gender": {
+            "enum": [
+              "male",
+              "female"
+            ],
+            "type": "string"
+          },
+          "loginMethod": {
+            "enum": [
+              "phone"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "pattern": "^8210[0-9]{8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "birthDate",
+          "gender",
+          "loginMethod",
+          "name",
+          "phone"
+        ],
+        "type": "object"
+      },
+      "MyProfileSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MyProfile"
           },
           "error": {
             "type": "null"
@@ -13615,7 +13745,7 @@
     },
     "/api/v1/auth/phone-change": {
       "post": {
-        "description": "10분 내 비밀번호 확인 뒤 change_phone으로 받은 코드를 사용한다.",
+        "description": "10분 내 비밀번호 확인 뒤 change_phone으로 받은 코드를 사용한다. INVALID_INPUT은 코드가 맞지 않거나 쓸 수 없는 것이고, PHONE_TAKEN은 코드는 맞지만 다른 계정이 그 번호를 쓰는 것이다. PHONE_UNCHANGED는 이미 본인 번호라는 뜻이다. 응답이 유실되면 X2의 phone으로 확인한다.",
         "operationId": "changePhone",
         "requestBody": {
           "content": {
@@ -13684,6 +13814,23 @@
               }
             },
             "description": "ACCESS_DENIED, REAUTH_REQUIRED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailurePhoneTaken"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailurePhoneUnchanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "PHONE_TAKEN, PHONE_UNCHANGED"
           },
           "500": {
             "content": {
@@ -15841,6 +15988,78 @@
           "member"
         ],
         "x-call-id": "34"
+      },
+      "get": {
+        "description": "본인의 현재 프로필과 번호다. 센터 등록이 없어도 된다. phone은 8210 뒤 8자리이며 loginMethod는 항상 phone이다.",
+        "operationId": "getProfile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProfileSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAccessDenied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureSignupIncomplete"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "ACCESS_DENIED, SIGNUP_INCOMPLETE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "tags": [
+          "member"
+        ],
+        "x-call-id": "X2"
       }
     },
     "/api/v1/me/centers": {

@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AppVersionsData, AppVersionsErrors, AppVersionsResponses, BookClassData, BookClassErrors, BookClassResponses, CancelBookingData, CancelBookingErrors, CancelBookingResponses, CancelHoldData, CancelHoldErrors, CancelHoldResponses, CancelJoinData, CancelJoinErrors, CancelJoinResponses, CancelWaitData, CancelWaitErrors, CancelWaitResponses, ChangePhoneData, ChangePhoneErrors, ChangePhoneResponses, CompleteSignupData, CompleteSignupErrors, CompleteSignupResponses, CreateHoldData, CreateHoldErrors, CreateHoldResponses, DeleteRejectedJoinData, DeleteRejectedJoinErrors, DeleteRejectedJoinResponses, DisconnectCenterData, DisconnectCenterErrors, DisconnectCenterResponses, EndHoldData, EndHoldErrors, EndHoldResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetClassOptionsData, GetClassOptionsErrors, GetClassOptionsResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPassHistoryData, GetPassHistoryErrors, GetPassHistoryResponses, IsRegisteredData, IsRegisteredErrors, IsRegisteredResponses, JoinWaitlistData, JoinWaitlistErrors, JoinWaitlistResponses, ListClassesData, ListClassesErrors, ListClassesResponses, ListMyBookingsData, ListMyBookingsErrors, ListMyBookingsResponses, ListMyCentersData, ListMyCentersErrors, ListMyCentersResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPassesData, ListPassesErrors, ListPassesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PasswordCheckData, PasswordCheckErrors, PasswordCheckResponses, PreviewDisconnectData, PreviewDisconnectErrors, PreviewDisconnectResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, ReorderCentersData, ReorderCentersErrors, ReorderCentersResponses, RequestJoinData, RequestJoinErrors, RequestJoinResponses, RequestWithdrawalData, RequestWithdrawalErrors, RequestWithdrawalResponses, SearchCentersData, SearchCentersErrors, SearchCentersResponses, SendOtpData, SendOtpErrors, SendOtpResponses, SetPasswordData, SetPasswordErrors, SetPasswordResponses, SignupStatusData, SignupStatusErrors, SignupStatusResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen.js';
+import type { AppVersionsData, AppVersionsErrors, AppVersionsResponses, BookClassData, BookClassErrors, BookClassResponses, CancelBookingData, CancelBookingErrors, CancelBookingResponses, CancelHoldData, CancelHoldErrors, CancelHoldResponses, CancelJoinData, CancelJoinErrors, CancelJoinResponses, CancelWaitData, CancelWaitErrors, CancelWaitResponses, ChangePhoneData, ChangePhoneErrors, ChangePhoneResponses, CompleteSignupData, CompleteSignupErrors, CompleteSignupResponses, CreateHoldData, CreateHoldErrors, CreateHoldResponses, DeleteRejectedJoinData, DeleteRejectedJoinErrors, DeleteRejectedJoinResponses, DisconnectCenterData, DisconnectCenterErrors, DisconnectCenterResponses, EndHoldData, EndHoldErrors, EndHoldResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetClassOptionsData, GetClassOptionsErrors, GetClassOptionsResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPassHistoryData, GetPassHistoryErrors, GetPassHistoryResponses, GetProfileData, GetProfileErrors, GetProfileResponses, IsRegisteredData, IsRegisteredErrors, IsRegisteredResponses, JoinWaitlistData, JoinWaitlistErrors, JoinWaitlistResponses, ListClassesData, ListClassesErrors, ListClassesResponses, ListMyBookingsData, ListMyBookingsErrors, ListMyBookingsResponses, ListMyCentersData, ListMyCentersErrors, ListMyCentersResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPassesData, ListPassesErrors, ListPassesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PasswordCheckData, PasswordCheckErrors, PasswordCheckResponses, PreviewDisconnectData, PreviewDisconnectErrors, PreviewDisconnectResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, ReorderCentersData, ReorderCentersErrors, ReorderCentersResponses, RequestJoinData, RequestJoinErrors, RequestJoinResponses, RequestWithdrawalData, RequestWithdrawalErrors, RequestWithdrawalResponses, SearchCentersData, SearchCentersErrors, SearchCentersResponses, SendOtpData, SendOtpErrors, SendOtpResponses, SetPasswordData, SetPasswordErrors, SetPasswordResponses, SignupStatusData, SignupStatusErrors, SignupStatusResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -91,7 +91,7 @@ export const passwordCheck = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * 10분 내 비밀번호 확인 뒤 change_phone으로 받은 코드를 사용한다.
+ * 10분 내 비밀번호 확인 뒤 change_phone으로 받은 코드를 사용한다. INVALID_INPUT은 코드가 맞지 않거나 쓸 수 없는 것이고, PHONE_TAKEN은 코드는 맞지만 다른 계정이 그 번호를 쓰는 것이다. PHONE_UNCHANGED는 이미 본인 번호라는 뜻이다. 응답이 유실되면 X2의 phone으로 확인한다.
  */
 export const changePhone = <ThrowOnError extends boolean = false>(options: Options<ChangePhoneData, ThrowOnError>): RequestResult<ChangePhoneResponses, ChangePhoneErrors, ThrowOnError> => (options.client ?? client).post<ChangePhoneResponses, ChangePhoneErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -294,6 +294,15 @@ export const requestWithdrawal = <ThrowOnError extends boolean = false>(options:
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * 본인의 현재 프로필과 번호다. 센터 등록이 없어도 된다. phone은 8210 뒤 8자리이며 loginMethod는 항상 phone이다.
+ */
+export const getProfile = <ThrowOnError extends boolean = false>(options?: Options<GetProfileData, ThrowOnError>): RequestResult<GetProfileResponses, GetProfileErrors, ThrowOnError> => (options?.client ?? client).get<GetProfileResponses, GetProfileErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me',
+    ...options
 });
 
 /**

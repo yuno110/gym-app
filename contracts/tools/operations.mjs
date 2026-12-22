@@ -36,9 +36,10 @@ export const operations = {
   'AuthController.setPassword': ['A4', 'setPassword', 'Empty', 'REAUTH_REQUIRED PASSWORD_REUSED STATE_CHANGED'],
   'AuthController.passwordCheck': ['password-check', 'passwordCheck', 'Empty', 'LOGIN_LOCKED'],
   'AuthController.refresh': ['A5', 'refresh', 'Login', 'SESSION_INVALID'],
-  'AuthController.changePhone': ['A6', 'changePhone', 'Empty', 'REAUTH_REQUIRED OTP_EXPIRED OTP_ATTEMPTS_EXCEEDED'],
+  'AuthController.changePhone': ['A6', 'changePhone', 'Empty', 'REAUTH_REQUIRED OTP_EXPIRED OTP_ATTEMPTS_EXCEEDED PHONE_TAKEN PHONE_UNCHANGED'],
   'AuthController.logout': ['E1', 'logout', 'Empty', 'STATE_CHANGED'],
 
+  'MemberController.profile': ['X2', 'getProfile', 'MyProfile', 'SIGNUP_INCOMPLETE'],
   'MemberController.signupStatus': ['02', 'signupStatus', 'SignupStatus'],
   'MemberController.completeSignup': ['03', 'completeSignup', 'MemberResult', 'REAUTH_REQUIRED TERMS_CHANGED STATE_CHANGED'],
   'MemberController.updateProfile': ['04', 'updateProfile', 'MemberResult'],
@@ -123,7 +124,8 @@ const notes = {
   A5: '회원 앱의 갱신 토큰을 본문에 넣어 회전한다.',
   '05': '최고 관리자가 한 번이라도 발급된 센터만 나온다. canRequestJoin이 false면 지금 새 신청을 할 수 없다.',
   '06': '검색에 나오지 않는 센터에는 없는 센터와 같은 ACCESS_DENIED를 준다. 지금 새 신청을 받지 않는 센터는 STATE_CHANGED다.',
-  A6: '10분 내 비밀번호 확인 뒤 change_phone으로 받은 코드를 사용한다.',
+  A6: '10분 내 비밀번호 확인 뒤 change_phone으로 받은 코드를 사용한다. INVALID_INPUT은 코드가 맞지 않거나 쓸 수 없는 것이고, PHONE_TAKEN은 코드는 맞지만 다른 계정이 그 번호를 쓰는 것이다. PHONE_UNCHANGED는 이미 본인 번호라는 뜻이다. 응답이 유실되면 X2의 phone으로 확인한다.',
+  X2: '본인의 현재 프로필과 번호다. 센터 등록이 없어도 된다. phone은 8210 뒤 8자리이며 loginMethod는 항상 phone이다.',
   E1: '이 세션에 등록된 기기가 있으면 deviceId를 보낸다. requestId는 항상 필수다.',
   '03': '최근 인증과 가입 동의 두 건이 필요하다. 응답 유실 시 02로 확인한다.',
   '04': '이름, 생년월일, 성별을 함께 교체한다. 질의 문자열은 받지 않는다.',
@@ -154,7 +156,7 @@ export function metadata(source, path) {
   const tags = id === 'X8' ? ['member', 'admin'] : [path.startsWith('/api/v1/admin/') ? 'admin' : 'member'];
   const security = tags.map(role => ({ [role + 'Bearer']: [] }));
   const codes = ['INTERNAL_ERROR', 'TEMPORARILY_UNAVAILABLE'];
-  if (!['02', '09'].includes(id)) codes.push('INVALID_INPUT');
+  if (!['X2', '02', '09'].includes(id)) codes.push('INVALID_INPUT');
   if (!publicAccess) codes.push('SESSION_INVALID', 'ACCESS_DENIED');
   if (tags.includes('member') && Number(id) >= 4) codes.push('SIGNUP_INCOMPLETE');
   if (extra) codes.push(...extra.split(' '));

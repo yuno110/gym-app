@@ -67,6 +67,7 @@ async function startup() {
   const signup = await success(member.verifyOtp({ body: { phone, code, purpose: 'sign_in' } }));
   const session = { auth: signup.accessToken };
   assert.equal((await success(member.signupStatus(session))).registered, false);
+  await failure(member.getProfile(session), 403, 'SIGNUP_INCOMPLETE');
   await failure(member.listMyCenters(session), 403, 'SIGNUP_INCOMPLETE');
   await failure(member.getCommandResult({ ...session, body: {
     ...path, ...key(), operation: 'request_join', input: { termId: f.share },
@@ -90,17 +91,24 @@ async function startup() {
   });
   const updated = await success(member.updateProfile({ auth, body: { ...profile, name: '변경 시험', ...key() } }));
   assert.ok(registered.memberId === updated.memberId);
+  const mine = { ...profile, name: '변경 시험', loginMethod: 'phone' };
+  assert.deepEqual(await success(member.getProfile({ auth })), { ...mine, phone: '82' + phone.slice(1) });
   await success(member.passwordCheck({ auth, body: { password } }));
   const change = { auth, body: { phone: nextPhone, purpose: 'change_phone' as const } };
   await success(member.sendOtp(change));
   await failure(member.sendOtp(change), 429, 'OTP_RATE_LIMITED');
-  await success(member.changePhone({ auth, body: { phone: nextPhone, code: nextCode } }));
+  const move = { auth, body: { phone: nextPhone, code: nextCode } };
+  await failure(member.changePhone({ ...move, body: { ...move.body, code: '000000' } }), 400, 'INVALID_INPUT');
+  await success(member.changePhone(move));
+  await failure(member.changePhone(move), 409, 'PHONE_UNCHANGED');
+  assert.deepEqual(await success(member.getProfile({ auth })), { ...mine, phone: '82' + nextPhone.slice(1) });
   const device = await success(member.registerDevice({
     auth, body: { token: randomUUID(), platform: 'ios', reset: false, ...key() },
   }));
   await failure(member.logout({ auth, body: key() }), 409, 'STATE_CHANGED');
   await success(member.logout({ auth, body: { deviceId: device.deviceId, ...key() } }));
   await failure(member.signupStatus({ auth }), 401, 'SESSION_INVALID');
+  await failure(member.getProfile({ auth }), 401, 'SESSION_INVALID');
   return (await success(member.login({ body: { phone: nextPhone, password } }))).accessToken;
 }
 
