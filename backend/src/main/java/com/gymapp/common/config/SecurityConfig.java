@@ -75,6 +75,10 @@ public class SecurityConfig {
 				// V27 센터 활동 이력 Y9. 관리자 웹 접근 토큰만
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/activities",
 						"/api/v1/admin/centers/*/activities/*").hasRole("ADMIN_WEB")
+				// V28 기본 조회 Y6·Y2·Y1. Y1은 검색 값을 본문으로 받는 읽기 전용 POST다
+				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/class-types",
+						"/api/v1/admin/centers/*/classes").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/members/query").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/platform/centers", "/api/v1/admin/platform/centers/*/head",
 						"/api/v1/admin/platform/centers/*/suspend", "/api/v1/admin/platform/centers/*/resume",
 						"/api/v1/admin/platform/accounts/*/reset", "/api/v1/admin/centers/*/coaches",
