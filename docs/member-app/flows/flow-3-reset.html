@@ -704,7 +704,7 @@ span.class-act { pointer-events: none; }
    흐름 시안 공통 스크립트 · B 카드형. HTML 안의 같은 구간과 글자 그대로 같다.
    순서: 이 구간 → 흐름 정의(const FLOW) → App.init(). 이동·초점·조작판 동작은 이전 공통 스크립트와 같고 마크업과 색상 테마만 다르다. */
 "use strict";
-const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"],["flow-13-booking.html","13 수업예약"]];
+const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"],["flow-13-booking.html","13 수업예약"],["flow-14-suspended.html","14 정지한 센터"]];
 /* 색상 테마 [주소 값, 이름]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록에만 있고 색 동그라미도 거기서 읽는다(applyEnv의 --swatch-이름) */
 const COLORS = [["teal", "청록"], ["denim", "데님"], ["pink", "핑크"]];
 /* 글자 크기 [주소 값, 이름]. 앱은 휴대폰 글자 크기 설정을 120%까지만 따른다. 예전 큰 글자(text=large)는 모르는 값이라 무시한다 */
@@ -1391,7 +1391,7 @@ const App = (function () {
 </script>
 <script>
 /* ===== 흐름 정의 시작 ===== */
-/* 흐름 3 · 비밀번호 찾기: 번호 → 문자 → 새 비밀번호와 유실 복구. 가상 번호는 startup-api-matrix.md 86줄. */
+/* 흐름 3 · 비밀번호 찾기: 번호 → 문자 → 새 비밀번호와 유실 복구. 가상 번호는 startup-api-matrix.md 91줄. */
 const PHONE = "010-0000-0001";
 const CANCEL = { label: "전체 취소", href: "flow-1-start.html?s=login" };
 function phoneBody(o) {
@@ -1408,6 +1408,8 @@ function pwBody(o) {
     checklist(o.empty ? [["8자 이상", false], ["영문 대문자", false], ["영문 소문자", false], ["숫자", false], ["특수문자", false], ["비밀번호 일치", false]]
       : [["8자 이상", true], ["영문 대문자", true], ["영문 소문자", true], ["숫자", true], ["특수문자", true], ["비밀번호 일치", true]], null, o.empty), "form");
 }
+/* 다시 받기 대기를 초 대신 분으로 보인다(발송 제한, Retry-After). 공통 otpForm의 남은 초 자리만 바꾼다 */
+function waitMinutes(html, min) { return html.replace(/<span class="num">\d+<\/span>초/, function () { return '<span class="num">' + min + '</span>분'; }); }
 const FLOW = {
   id: "flow-3-reset",
   title: "흐름 3 · 비밀번호 찾기",
@@ -1415,73 +1417,88 @@ const FLOW = {
   states: [
     { id: "phone", group: "찾기 번호", name: "번호 입력",
       next: [["01 확인", "phone-checking"]],
-      api: "찾기 번호 AUTH-09 (startup-api-matrix.md:43) 발송 전", cases: ["T01"],
+      api: "찾기 번호 AUTH-09 (startup-api-matrix.md:45) 발송 전", cases: ["T01"],
       refs: ["screen-flows.md:71 찾기 → 번호 확인 01", "01-tech-stack.md:407-410 비밀번호 찾기 1·2", "02 AUTH-09"],
       note: "뒤로·전체 취소는 로그인으로.",
       render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: phoneBody(), foot: btn("인증번호 받기", { go: "phone-checking" }) }; } },
-    { id: "phone-checking", group: "찾기 번호", name: "가입 여부 확인 중(01 → A1 false)",
-      next: [["01 true → A1(false) OK", "otp"], ["01 false 또는 발송 중 미가입 확정", "not-member"], ["장애", "phone-error"]],
-      api: "01 → true면 A1(false) (startup-api-matrix.md:43)", cases: ["T01"],
-      refs: ["startup-api-matrix.md:43 미가입 발송·장애를 미가입 처리 금지"],
+    { id: "phone-checking", group: "찾기 번호", name: "가입 여부 확인 중(01 → A1 reset)",
+      next: [["01 true → A1(reset) OK", "otp"], ["01 false 또는 발송 중 미가입 확정", "not-member"], ["01·A1 → 429", "phone-limited"], ["장애", "phone-error"]],
+      api: "01 → true면 A1(reset) (startup-api-matrix.md:45)", cases: ["T01"],
+      refs: ["startup-api-matrix.md:45 미가입 발송·장애를 미가입 처리 금지"],
       render: function () { return { title: "비밀번호 찾기", body: phoneBody({ lock: true }), foot: btn("인증번호 받기", { busy: true }) }; } },
     { id: "not-member", group: "찾기 번호", name: "미가입(01 false) → 가입 1",
-      api: "01 false 또는 발송 중 미가입 확정 · 미가입 안내 후 가입 W (startup-api-matrix.md:43)", cases: ["T01"],
+      api: "01 false 또는 발송 중 미가입 확정 · 미가입 안내 후 가입 W (startup-api-matrix.md:45)", cases: ["T01"],
       refs: ["screen-flows.md:95 \"가입된 계정이 없어요\" 후 가입 1로", "01-tech-stack.md:409"],
       note: "새 세션이 없으면 종료하지 않는다(없는 S 종료 금지).",
       render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: notice("info", "가입된 계정이 없어요", "이 번호로 회원가입할 수 있어요.") + phoneBody(), foot: btn("회원가입", { href: "flow-2-signup.html?s=terms-loading" }) }; } },
     { id: "phone-error", group: "찾기 번호", name: "확인 장애 → 다시 시도",
-      api: "장애를 미가입 처리 금지 (startup-api-matrix.md:43)", cases: ["T30"],
-      refs: ["startup-api-matrix.md:43", "02 APP-02"],
+      api: "장애를 미가입 처리 금지 (startup-api-matrix.md:45)", cases: ["T30"],
+      refs: ["startup-api-matrix.md:45", "02 APP-02"],
       render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: notice("warn", "번호를 확인하지 못했어요", "연결을 확인한 뒤 다시 시도해 주세요.") + phoneBody(), foot: btn("다시 시도", { go: "phone-checking" }) }; } },
+    { id: "phone-limited", group: "찾기 번호", name: "발송 제한(429) → 허용 시점까지 대기",
+      api: "A1(reset) → OTP_RATE_LIMITED 또는 01 → PHONE_STATUS_RATE_LIMITED, 둘 다 Retry-After 초", cases: ["T01"],
+      refs: ["07-api-specification.md:135 01 제한은 가입 여부를 추정하거나 자동 발송하지 않는다", "07-api-specification.md:136 발송 제한은 허용 시점까지 대기", "screen-flows.md:171 429는 허용 시점까지 대기"],
+      note: "25분은 예시다. 남은 시간은 서버의 Retry-After 초를 올림한 분(1시간이 넘으면 시간)으로만 적는다. 번호별·IP별·전체·일일 제한을 구별해 알리지 않는다. 미가입으로 안내하지 않고 시간이 지나도 자동으로 보내지 않는다.",
+      render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: notice("info", T("지금은 인증번호를 보낼 수 없어요"), T("25분 뒤에 다시 받을 수 있어요.")) + phoneBody(), foot: btn("인증번호 받기", { disabled: T("25분 뒤에 인증번호를 받을 수 있어요") }) }; } },
     { id: "otp", group: "찾기 문자", name: "인증번호 입력",
-      next: [["유효 시간 지남(180초)", "otp-expired"], ["확인", "otp-verifying"]],
-      api: "문자 AUTH-03·07·09 (startup-api-matrix.md:35) A1(찾기 false) → OK · 다시 받기까지 남은 초·재발송", cases: ["T01"],
+      next: [["유효 시간 지남(180초)", "otp-expired"], ["다시 받기 → 429", "otp-limited"], ["확인", "otp-verifying"]],
+      api: "문자 AUTH-03·07·09 (startup-api-matrix.md:37) A1(찾기 reset) → OK · 다시 받기까지 남은 초·재발송", cases: ["T01"],
       refs: ["screen-flows.md:95 가입 3과 찾기는 같은 코드·재전송 규칙, 유효 3분·재전송 60초 분리, 유효 시간 카운트다운 없음(2026-12-17 결정)", "01-tech-stack.md 9장 인증번호 유효 시간 180초·재요청 간격 60초"],
       note: "오입력·재전송 화면은 흐름 2 가입 3과 같다. 유효 시간(180초)은 화면에 보이지 않는다.",
       render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: otpBody({ code: "123456" }), foot: btn("확인", { go: "otp-verifying" }) }; } },
     { id: "otp-expired", group: "찾기 문자", name: "만료(앱이 잰 180초 지남) → 오류 안내·다시 받기",
-      api: "A2 오류 + 앱 타이머 180초 만료 (startup-api-matrix.md:35)", cases: ["T01"],
+      api: "A2 오류 + 앱 타이머 180초 만료 (startup-api-matrix.md:37)", cases: ["T01"],
       refs: ["screen-flows.md:95 만료는 오류 안내 후 다시 받기(2026-12-17 결정)", "02-requirements.md:164 \"인증 시간이 지났어요\""],
       render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: otpBody({ code: "123456", resend: true, error: "인증 시간이 지났어요" }), foot: btn("확인", { disabled: "새 인증번호를 받아 주세요" }) }; } },
+    { id: "otp-exceeded", group: "찾기 문자", name: "시도 초과(OTP_ATTEMPTS_EXCEEDED) → 새 인증번호",
+      api: "A2(reset) → OTP_ATTEMPTS_EXCEEDED · A1부터 다시", cases: ["T01"],
+      refs: ["07-api-specification.md:136 시도 초과는 그 인증번호 무효, A1부터 다시", "01-tech-stack.md:479 틀림·만료·시도 초과를 나눠 돌려준다"],
+      note: "그 인증번호는 무효라 맞는 번호를 넣어도 확인되지 않는다. 횟수는 화면에 적지 않는다. 다시 받기를 누르면 A1부터 다시 한다.",
+      render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: otpBody({ code: "123465", resend: true, error: T("이 인증번호는 더 쓸 수 없어요") }), foot: btn("확인", { disabled: "새 인증번호를 받아 주세요" }) }; } },
+    { id: "otp-limited", group: "찾기 문자", name: "다시 받기 제한(OTP_RATE_LIMITED) → 허용 시점까지 대기",
+      api: "A1(재전송) → 429 OTP_RATE_LIMITED + Retry-After 초", cases: ["T01"],
+      refs: ["07-api-specification.md:136 발송 제한은 허용 시점까지 대기", "07-api-specification.md:177 재전송 간격 60초와 번호별·IP별·전체·일일 상한", "screen-flows.md:95 서버 제한을 함께 지킨다"],
+      note: "25분은 예시다. 남은 시간은 서버의 Retry-After 초를 올림한 분(1시간이 넘으면 시간)으로만 적는다. 번호별·IP별·전체·일일 제한을 구별해 알리지 않는다. 앞서 받은 인증번호는 유효 시간(180초) 안이면 그대로 확인할 수 있다. 지났으면 확인을 막는다.",
+      render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: waitMinutes(otpBody({ code: "123456", top: notice("info", T("지금은 인증번호를 보낼 수 없어요"), T("25분 뒤에 다시 받을 수 있어요.")) }), 25), foot: btn("확인", { go: "otp-verifying" }) }; } },
     { id: "otp-verifying", group: "찾기 문자", name: "A2 → 02 확인 중",
-      next: [["02 true → 새 비밀번호", "new-password"], ["02 false", "verify-incomplete"]],
-      api: "A2(sms) → Login, 02 (startup-api-matrix.md:35·44·45)", cases: ["T01"],
+      next: [["02 true → 새 비밀번호", "new-password"], ["02 false", "verify-incomplete"], ["OTP_EXPIRED", "otp-expired"], ["OTP_ATTEMPTS_EXCEEDED", "otp-exceeded"]],
+      api: "A2(sms) → Login, 02 (startup-api-matrix.md:37·46·47)", cases: ["T01"],
       refs: ["screen-flows.md:104 찾기 A2 후 02"],
       render: function () { return { title: "비밀번호 찾기", body: otpBody({ code: "123456", lock: true }), foot: btn("확인", { busy: true }) }; } },
     { id: "verify-incomplete", group: "찾기 인증", name: "찾기 인증 02 false · 종료 후 가입",
-      next: [["E4 부재 확인 → 가입 1", "flow-2-signup.html?s=terms-loading"]],
-      api: "찾기 인증 AUTH-09 (startup-api-matrix.md:44) 02 → false · 임시 종료 후 미가입 안내·가입 W", cases: ["T01"],
+      next: [["E1 완료 → 가입 1", "flow-2-signup.html?s=terms-loading"]],
+      api: "찾기 인증 AUTH-09 (startup-api-matrix.md:46) 02 → false · 임시 종료 후 미가입 안내·가입 W", cases: ["T01"],
       refs: ["screen-flows.md:104 false → 이번 S 종료 확인 → 미가입 안내 → 가입 1", "01-tech-stack.md:411"],
-      note: "A4·09 금지. E4 확인 후 이동한다.",
+      note: "A4·09 금지. E1 완료 뒤 이동한다. E1 응답이 끊기면 같은 요청을 다시 보내고, SESSION_INVALID가 와도 완료로 본다.",
       render: function () { return { title: "가입된 계정이 없어요", body: card('<p>' + "이 번호로 회원가입할 수 있어요." + '</p>' + refreshing("진행 중인 인증을 정리하는 중")), foot: btn("회원가입", { disabled: "인증 정리가 끝나면 이동할 수 있어요" }) }; } },
     { id: "new-password", group: "새 비밀번호", name: "새 비밀번호 입력(A4 미시도·재입력)",
       next: [["변경", "pw-busy"]],
-      api: "새 암호 AUTH-09·10 (startup-api-matrix.md:45) 02 → true, A4 전", cases: ["T01"],
+      api: "새 암호 AUTH-09·10 (startup-api-matrix.md:47) 02 → true, A4 전", cases: ["T01"],
       refs: ["screen-flows.md:83 찾기 true 미시도 또는 재입력 → 새 암호 A4", "screen-flows.md:95 새 비밀번호 화면은 가입 2와 같은 비밀번호 조건을 항목별로, 새 비밀번호와 확인 칸 하나(2026-12-17 결정)", "01-tech-stack.md:412"],
       note: "복원 A5→02 true에서 A4 미시도·거절이면 이 화면으로 돌아온다. 조건 목록은 가입 2와 같은 여섯 항목이다.",
       render: function () { return { title: "비밀번호 찾기", step: "새 비밀번호 정하기", close: CANCEL, body: pwBody(), foot: btn("비밀번호 변경", { go: "pw-busy" }) }; } },
     { id: "pw-busy", group: "새 비밀번호", name: "A4 처리 중(전송 전 결과 불명 기록)",
-      next: [["OK", "reset-done"], ["same_password", "same-password"], ["결과 불명(유실)", "lost"]],
-      api: "A4 → same_password 또는 OK (startup-api-matrix.md:45), 찾기 A4는 전송 전에 결과 불명으로 기록 (48)", cases: ["T01"],
-      refs: ["startup-api-matrix.md:48"],
+      next: [["OK", "reset-done"], ["PASSWORD_REUSED", "same-password"], ["결과 불명(유실)", "lost"]],
+      api: "A4 → PASSWORD_REUSED 또는 OK (startup-api-matrix.md:47), 찾기 A4는 전송 전에 결과 불명으로 기록 (50)", cases: ["T01"],
+      refs: ["startup-api-matrix.md:50", "07-api-specification.md:180 같은 비밀번호는 찾기 근거일 때만 PASSWORD_REUSED"],
       render: function () { return { title: "비밀번호 찾기", step: "새 비밀번호 정하기", body: pwBody({ lock: true }), foot: btn("비밀번호 변경", { busy: true }) }; } },
-    { id: "same-password", group: "새 비밀번호", name: "같은 비밀번호(same_password) 거절",
-      api: "거절은 다른 암호 입력, 같은 암호 성공 처리 금지 (startup-api-matrix.md:45)", cases: ["T01"],
-      refs: ["01-tech-stack.md:404 \"예전과 다른 비밀번호를 입력해 주세요\"", "screen-flows.md:106 같은 암호는 찾기에서 재입력"],
+    { id: "same-password", group: "새 비밀번호", name: "같은 비밀번호(PASSWORD_REUSED) 거절",
+      api: "거절은 다른 암호 입력, 같은 암호 성공 처리 금지 (startup-api-matrix.md:47)", cases: ["T01"],
+      refs: ["01-tech-stack.md:404 \"예전과 다른 비밀번호를 입력해 주세요\", PASSWORD_REUSED", "screen-flows.md:106 같은 암호는 찾기에서 재입력"],
       render: function () { return { title: "비밀번호 찾기", step: "새 비밀번호 정하기", close: CANCEL, body: pwBody({ same: true }), foot: btn("비밀번호 변경", { go: "pw-busy" }) }; } },
     { id: "reset-done", group: "새 비밀번호", name: "성공 기록 → 이 폰 로그인 유지·09",
       next: [["09 → 흐름 4", "flow-4-center.html?s=loading"]],
-      api: "성공 기록 후 이 폰 유지·09 (startup-api-matrix.md:45)", cases: ["T01", "T28"],
+      api: "성공 기록 후 이 폰 유지·09 (startup-api-matrix.md:47)", cases: ["T01", "T28"],
       refs: ["screen-flows.md:84 성공 기록 → 09", "07-api-specification.md:478 T01 성공 확인은 로그인 유지"],
       render: function () { return { title: "비밀번호 찾기", body: notice("ok", "비밀번호를 바꿨어요") + loading("등록된 센터를 확인하는 중") }; } },
     { id: "lost", group: "찾기 유실", name: "A4 결과 불명 · 이번 세션 종료 확인 중",
-      next: [["E4 부재 확인", "lost-ready"]],
-      api: "찾기 유실 AUTH-09·10 (startup-api-matrix.md:46) A5→02 → true · 회원 종료·E4 확인 후 찾기 01부터 문자 재인증", cases: ["T01"],
+      next: [["E1 완료", "lost-ready"]],
+      api: "찾기 유실 AUTH-09·10 (startup-api-matrix.md:48) A5→02 → true · E1 완료 후 찾기 01부터 문자 재인증", cases: ["T01"],
       refs: ["screen-flows.md:87-88 찾기 true 결과 불명 → 이번 세션 종료 확인 후 찾기", "screen-flows.md:106 02 true여도 A4 반복·09·32를 막는다"],
-      note: "A4 자동 반복·09·32 금지. 뒤로도 미결 유지.",
+      note: "A4 자동 반복·09·32 금지. 뒤로도 미결 유지. E1 응답이 끊기면 같은 요청을 다시 보내고, SESSION_INVALID가 와도 완료로 본다.",
       render: function () { return { title: "비밀번호 변경을 확인하지 못했어요", body: card('<p>' + "안전을 위해 진행 중인 인증을 정리한 뒤 비밀번호 찾기를 처음부터 다시 해요." + '</p>' + refreshing("진행 중인 인증을 정리하는 중")), foot: btn("처음부터 다시 찾기", { disabled: "인증 정리가 끝나면 이동할 수 있어요" }) }; } },
     { id: "lost-ready", group: "찾기 유실", name: "종료 확인 후 찾기 처음",
-      api: "E4 확인 후 찾기 01 (startup-api-matrix.md:46)", cases: ["T01"],
+      api: "E1 완료 뒤 찾기 01 (startup-api-matrix.md:48)", cases: ["T01"],
       refs: ["screen-flows.md:106 이번 회원 S 종료를 끝내고 01부터 다시 찾는다"],
       render: function () { return { title: "비밀번호 변경을 확인하지 못했어요", body: card('<p>' + "안전을 위해 진행 중인 인증을 정리한 뒤 비밀번호 찾기를 처음부터 다시 해요." + '</p>'), foot: btn("처음부터 다시 찾기", { go: "phone" }) }; } }
   ]
