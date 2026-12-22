@@ -37,21 +37,21 @@ html {
   --raised-line: #D9DDE3;  /* 결과 알림 테두리(장식 선, 대비 기준 제외) */
   --scrim: rgba(15, 18, 20, 0.5);  /* 시트·확인창 뒤 가림막 */
   /* 색상 테마 · 청록(기본) 라이트 */
-  --accent: #0B6E69;  /* 주 버튼·선택 날짜 채움 */
-  --accent-pressed: #085752;  /* 주 버튼 누름 */
-  --accent-soft: #E1F2F0;  /* 선택·상태 칩·현재 탭의 옅은 바탕 */
+  --accent: #2C7D73;  /* 주 버튼·선택 날짜 채움 */
+  --accent-pressed: #226358;  /* 주 버튼 누름 */
+  --accent-soft: #DDF2EC;  /* 선택·상태 칩·현재 탭의 옅은 바탕 */
   --on-accent: #FFFFFF;  /* accent 위 글자 */
-  --accent-text: #0B6E69;  /* 바탕·표면 위 강조 글자와 뜻을 전하는 선·기호 */
-  --hero: #0B6E69;  /* 강조 카드 바탕 */
-  --hero-pressed: #085752;  /* 강조 카드 누름 */
-  --on-hero: #FFFFFF;  /* 강조 카드 글자·횟수 링 */
-  --hero-sel: #FFFFFF;  /* 강조 카드 위 칩 바탕 */
-  --on-hero-sel: #0B6E69;  /* 강조 카드 위 칩 글자 */
+  --accent-text: #257067;  /* 바탕·표면 위 강조 글자와 뜻을 전하는 선·기호 */
+  --hero: #C4E8DF;  /* 강조 카드 바탕 */
+  --hero-pressed: #AFDACE;  /* 강조 카드 누름 */
+  --hero-deco: #B3DFD4;  /* 강조 카드 바탕의 큰 원(장식) */
+  --on-hero: #173F3A;  /* 강조 카드 글자·횟수 링 */
   /* 그림자 */
   --shadow-tabbar: 0 8px 24px rgba(15, 18, 20, 0.12);
   /* 서체 단계(크기 / 줄 높이) */
   --font: "Gothic A1", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
-  --num-30: 30px; --num-30-lh: 34px;          /* 횟수 링 숫자 800 */
+  --num-44: 44px; --num-44-lh: 52px;          /* 강조 카드의 남은 횟수 800 */
+  --num-30: 30px; --num-30-lh: 34px;          /* 시작 화면 앱 이름 800 */
   --title-26: 26px; --title-26-lh: 35px;      /* 시트 제목 800 */
   --title-24: 24px; --title-24-lh: 32px;      /* 화면 제목, 강조 카드 이름 800 */
   --heading-19: 19px; --heading-19-lh: 27px;  /* 확인창 제목 700 */
@@ -91,45 +91,40 @@ html {
 }
 html[data-eff-theme="dark"] {
   /* 색 역할 · 밝기 공통(다크) */
-  --bg: #0F1214;
-  --surface: #1A1E22;
-  --text: #F0F2F4;
-  --muted: #A7AEB8;
-  --line: #2E343A;
-  --fill: #282D33;
-  --fill-pressed: #363C44;
-  --warn: #FFB4AB;
-  --warn-soft: #3B2220;
-  --on-warn: #3B0A06;
-  --warn-pressed: #F0988D;
-  --disabled: #727983;
-  --disabled-bg: #282D33;
-  --disabled-text: #969DA7;
-  --focus: #8AB4F8;
-  --success: #7FD28F;
-  --mark-reserved: #8AB4F8;
-  --raised: #2B3138;  /* 카드보다 밝다 */
-  --raised-line: #474F59;
-  --scrim: rgba(0, 0, 0, 0.62);
-  --shadow-tabbar: none;  /* 다크는 테두리 선으로 구분 */
+  --bg: #282A36;
+  --surface: #343746;
+  --text: #F1F1F5;
+  --muted: #B4B7C6;
+  --line: #4A4E61;
+  --fill: #414559;
+  --fill-pressed: #3B3F52;
+  --warn: #FFB8B0;
+  --warn-soft: #6A3A3A;
+  --on-warn: #451512;
+  --warn-pressed: #EE9A91;
+  --disabled: #8E94AC;
+  --disabled-bg: #414559;
+  --disabled-text: #B0B4C6;
+  --focus: #A8C7FA;
+  --success: #8EDDA0;
+  --mark-reserved: #A8C7FA;
+  --raised: #484D64;  /* 카드보다 밝다 */
+  --raised-line: #6A708C;
+  --scrim: rgba(14, 15, 22, 0.62);
+  --shadow-tabbar: 0 8px 24px rgba(14, 15, 22, 0.32);  /* 다크는 테두리 선과 함께 구분 */
   /* 색상 테마 · 청록(기본) 다크 */
-  --accent: #5CCFC4; --accent-pressed: #45B0A6; --accent-soft: #17322F; --on-accent: #08211F; --accent-text: #7ADCD2; --hero: #123532; --hero-pressed: #0D2826; --on-hero: #E6F7F5; --hero-sel: #5CCFC4; --on-hero-sel: #08211F;
+  --accent: #9ADCCB; --accent-pressed: #7FC9B6; --accent-soft: #354C4E; --on-accent: #12332C; --accent-text: #A9E3D4; --hero: #3A5A58; --hero-pressed: #334F4E; --hero-deco: #446664; --on-hero: #ECF8F5;
 }
-/* 색상 테마(청록 말고). 배치·부품은 그대로이고 아래 열 역할만 바뀐다 */
-html[data-color="orange"] { /* 오렌지 라이트 */
-  --accent: #FF7A1F; --accent-pressed: #E8660C; --accent-soft: #FFEDE0; --on-accent: #2A1200; --accent-text: #A84300; --hero: #FF8A3A; --hero-pressed: #F0761F; --on-hero: #2A1200; --hero-sel: #2A1200; --on-hero-sel: #FFFFFF;
-}
-html[data-color="orange"][data-eff-theme="dark"] { /* 오렌지 다크 */
-  --accent: #FF9A52; --accent-pressed: #E98238; --accent-soft: #3A2415; --on-accent: #2A1200; --accent-text: #FFB27A; --hero: #40260F; --hero-pressed: #321D0B; --on-hero: #FFEFE2; --hero-sel: #FF9A52; --on-hero-sel: #2A1200;
-}
+/* 색상 테마(청록 말고). 배치·부품은 그대로이고 아래 아홉 역할만 바뀐다 */
 html[data-color="pink"] { /* 핑크 라이트 */
-  --accent: #D22F68; --accent-pressed: #AD1F52; --accent-soft: #FDE9F0; --on-accent: #FFFFFF; --accent-text: #AD1F52; --hero: #D22F68; --hero-pressed: #AD1F52; --on-hero: #FFFFFF; --hero-sel: #FFFFFF; --on-hero-sel: #AD1F52;
+  --accent: #B54C78; --accent-pressed: #963B62; --accent-soft: #FBE6EE; --on-accent: #FFFFFF; --accent-text: #A33F69; --hero: #F8D3E0; --hero-pressed: #F0BFD0; --hero-deco: #F3C3D4; --on-hero: #5A2239;
 }
 html[data-color="pink"][data-eff-theme="dark"] { /* 핑크 다크 */
-  --accent: #FF8FB3; --accent-pressed: #EA7299; --accent-soft: #3C1F2B; --on-accent: #3A0A1E; --accent-text: #FFA9C4; --hero: #431D2C; --hero-pressed: #341521; --on-hero: #FFEAF1; --hero-sel: #FF8FB3; --on-hero-sel: #3A0A1E;
+  --accent: #F2A7C3; --accent-pressed: #E08FAF; --accent-soft: #523E50; --on-accent: #40152A; --accent-text: #F7B9D0; --hero: #624759; --hero-pressed: #573F4F; --hero-deco: #705266; --on-hero: #FEF0F5;
 }
 /* 글자 크기 120%: 휴대폰 글자 크기 설정을 120%까지만 따른다(그 이상도 120%). 글자와 줄 높이만 커지고 간격·아이콘·최소 높이는 그대로다 */
 html[data-text="120"] {
+  --num-44: 52.8px; --num-44-lh: 62.4px;
   --num-30: 36px; --num-30-lh: 40.8px;
   --title-26: 31.2px; --title-26-lh: 42px;
   --title-24: 28.8px; --title-24-lh: 38.4px;
@@ -310,22 +305,30 @@ html[data-shot="1"] .spin { animation: none; }
 .summary > .muted { font-size: var(--label-14); line-height: var(--label-14-lh); }
 
 /* ----- 강조 카드(수강권·다음 수업) ----- */
-.hero { display: block; width: 100%; border: 0; text-align: left; background: var(--hero); color: var(--on-hero); border-radius: var(--radius-28); padding: var(--space-24); }
+.hero { position: relative; isolation: isolate; overflow: hidden; display: block; width: 100%; border: 0; text-align: left; background: var(--hero); color: var(--on-hero); border-radius: var(--radius-28); padding: var(--space-24); font-variant-numeric: tabular-nums; }
+/* 바탕의 큰 원 둘(장식). 글 뒤에 깔린다 */
+.hero::before, .hero::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; background: var(--hero-deco); }
+.hero::before { top: -100px; right: -88px; width: 236px; height: 236px; }
+.hero::after { top: 122px; right: 22px; width: 148px; height: 148px; }
 button.hero { cursor: pointer; }
 button.hero:active { background: var(--hero-pressed); }
 .hero-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: var(--ring); }
-.hero-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-10); }
+.hero-main { flex: 1; min-width: 0; }
+.hero-main > *, .hero-end { display: block; }
 .hero-name { font-size: var(--title-24); line-height: var(--title-24-lh); font-weight: 800; }
-.hero-label { display: block; font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 400; }
-.hero-value { display: block; font-size: var(--heading-17); line-height: var(--heading-17-lh); font-weight: 700; font-variant-numeric: tabular-nums; }
-.hero-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); margin-top: var(--space-20); padding-top: var(--space-16); border-top: var(--border-hairline) solid var(--on-hero); }
-.hero-foot .wide { grid-column: 1 / -1; }
-.hero .chip { background: var(--hero-sel); color: var(--on-hero-sel); }
+.hero-label { font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.hero-num { margin-top: var(--space-10); font-size: var(--num-44); line-height: var(--num-44-lh); font-weight: 800; letter-spacing: -0.02em; }
+.hero-unit { font-size: var(--body-15); line-height: var(--body-15-lh); font-weight: 600; }
+.hero-end { display: flex; align-items: center; gap: var(--space-8); margin-top: var(--space-20); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.hero-end svg { flex: none; width: 18px; height: 18px; }
+/* 상세에만 있는 줄(취소 가능 횟수) */
+.hero-more { margin-top: var(--space-16); padding-top: var(--space-14); border-top: var(--border-hairline) solid color-mix(in srgb, var(--on-hero) 22%, transparent); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.hero-more > div { display: flex; justify-content: space-between; gap: var(--space-12); }
+.hero-more dd { font-size: var(--heading-17); line-height: var(--heading-17-lh); font-weight: 800; }
 .ring { position: relative; flex: none; width: var(--ring); height: var(--ring); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ring .rl { font-size: var(--caption-12); line-height: var(--caption-12-lh); font-weight: 400; }
-.ring .rv { font-size: var(--num-30); line-height: var(--num-30-lh); font-weight: 800; font-variant-numeric: tabular-nums; }
-.ring .rv.long { font-size: var(--heading-19); line-height: var(--heading-19-lh); }
+.ring .rl { font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 400; }
+.ring .rv { font-size: var(--heading-19); line-height: var(--heading-19-lh); font-weight: 800; }
 .pager { display: flex; align-items: center; justify-content: center; gap: var(--space-14); }
 .pager .pos { min-width: 32px; text-align: center; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pager .icon-btn:not([aria-disabled="true"]) { background: var(--surface); }
@@ -457,6 +460,8 @@ button.hero:active { background: var(--hero-pressed); }
 .choice { display: flex; flex-wrap: wrap; gap: var(--space-10); }
 .choice label, .check { flex: 1 1 120px; min-width: 0; display: flex; align-items: center; gap: var(--space-12); min-height: 56px; padding: var(--space-10) var(--space-16); border-radius: var(--radius-18); background: var(--surface); cursor: pointer; }
 .choice.stack label { flex: 1 1 100%; }
+/* 색상 고르기의 색 동그라미. 색 이름을 항상 옆에 쓴다 */
+.choice .swatch { flex: none; width: 24px; height: 24px; border-radius: 50%; }
 .choice label:not([aria-disabled="true"]):active, .check:not([aria-disabled="true"]):active { background: var(--fill); }
 .choice label.on, .check.on { background: var(--accent-soft); font-weight: 700; }
 .check.all { font-weight: 700; }
@@ -713,8 +718,8 @@ span.class-act { pointer-events: none; }
    순서: 이 구간 → 흐름 정의(const FLOW) → App.init(). 이동·초점·조작판 동작은 이전 공통 스크립트와 같고 마크업과 색상 테마만 다르다. */
 "use strict";
 const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"],["flow-13-booking.html","13 수업예약"]];
-/* 색상 테마 [주소 값, 이름, 조작판 견본색]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록 */
-const COLORS = [["teal", "청록", "#0B6E69"], ["orange", "오렌지", "#FF7A1F"], ["pink", "핑크", "#D22F68"]];
+/* 색상 테마 [주소 값, 이름]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록에만 있고 색 동그라미도 거기서 읽는다(applyEnv의 --swatch-이름) */
+const COLORS = [["teal", "청록"], ["pink", "핑크"]];
 /* 글자 크기 [주소 값, 이름]. 앱은 휴대폰 글자 크기 설정을 120%까지만 따른다. 예전 큰 글자(text=large)는 모르는 값이라 무시한다 */
 const TEXTS = [["100", "기본"], ["120", "120%"]];
 /* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
@@ -898,14 +903,26 @@ function themeChoice(cur) {
     return '<label class="' + (t[0] === cur ? "on" : "") + '" for="' + id + '" data-go="theme-' + t[0] + '" data-theme-pick="' + t[0] + '"><input type="radio" name="theme-pick" id="' + id + '"' + (t[0] === cur ? " checked" : "") + '>' + t[1] + '</label>';
   }).join("") + '</div>';
 }
+/* 색상 고르기(화면 설정). 지금 색상은 시안의 색상 설정을 따르고, 고르면 바로 바뀐다. 색 동그라미와 이름을 함께 보인다 */
+function swatch(color) { return '<span class="swatch" style="background:var(--swatch-' + color + ')" aria-hidden="true"></span>'; }
+function colorChoice() {
+  const cur = document.documentElement.dataset.color;
+  return '<div class="choice stack" role="radiogroup" aria-label="' + "색상" + '">' + COLORS.map(function (c) {
+    const id = uid("o"), on = c[0] === cur;
+    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + T(c[1]) + '</label>';
+  }).join("") + '</div>';
+}
 /* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
 document.addEventListener("click", function (e) {
-  const t = e.target.closest ? e.target.closest("#phone [data-theme-pick]") : null;
+  const t = e.target.closest ? e.target.closest("#phone [data-theme-pick], #phone [data-color-pick]") : null;
   if (!t) return;
-  const v = t.dataset.themePick;
+  const k = t.dataset.themePick ? "theme" : "color", v = t.dataset.themePick || t.dataset.colorPick, o = {};
   setTimeout(function () {
-    App.set({ theme: v, s: document.getElementById("phone").dataset.state });
-    Array.prototype.forEach.call(document.querySelectorAll('#panel input[name="theme"]'), function (el) { el.checked = el.value === v; });
+    o[k] = v; o.s = document.getElementById("phone").dataset.state;
+    App.set(o);
+    Array.prototype.forEach.call(document.querySelectorAll('#panel input[name="' + k + '"]'), function (el) { el.checked = el.value === v; });
+    const now = document.querySelector("#phone .choice [data-" + k + '-pick="' + v + '"] input');
+    if (now) now.focus({ preventScroll: true });
   }, 0);
 }, true);
 /* 달력(2027년 1월, 1일은 금요일). day(d) → { off: true } | { sel: true } | { inrange: true } | {} 와 go */
@@ -924,23 +941,29 @@ function cal(title, day) {
   }
   return h + '</div>';
 }
-/* 남은 횟수 링. ratio는 남은 횟수 ÷ 전체 횟수. 기간제처럼 전체가 없으면 null이고 바탕 원만 그린다. 뜻은 글이 전하고 원은 장식이다 */
+/* 횟수 링(장식). ratio는 남은 횟수 ÷ 전체 횟수 */
 function ringArc(ratio) {
-  return '<svg viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" aria-hidden="true"><circle cx="56" cy="56" r="50" opacity="0.22"/>' +
-    (ratio ? '<circle cx="56" cy="56" r="50" stroke-dasharray="' + (ratio * 314.16).toFixed(1) + ' 315" transform="rotate(-90 56 56)"/>' : "") + '</svg>';
+  return '<svg viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" aria-hidden="true"><circle cx="56" cy="56" r="44" opacity="0.22"/>' +
+    (ratio ? '<circle cx="56" cy="56" r="44" stroke-dasharray="' + (ratio * 276.46).toFixed(1) + ' 277" transform="rotate(-90 56 56)"/>' : "") + '</svg>';
 }
-function ringNum(v) { return 'class="rv' + (v.length > 3 || !/^\d/.test(v) ? " long" : "") + '"'; }
-/* 수강권 카드 한 장(PASS-01·07): 이름·상태·남은 횟수·기간. 카드 전체가 버튼 하나 */
-function passCard(p, o) {
-  return '<button type="button" class="hero"' + nav(o) + '><span class="hero-top"><span class="hero-main"><span class="hero-name">' + p.name + '</span><span class="chip">' + p.status + '</span></span>' +
-    '<span class="ring">' + ringArc(p.ratio) + '<span class="rl">남은 횟수</span><span ' + ringNum(p.left) + '>' + p.left + '</span></span></span>' +
-    '<span class="hero-foot"><span class="hero-value wide">' + p.period + '</span></span></button>';
+/* 종료일까지 남은 날수(오늘 2027년 1월 10일 다음 날부터 종료일 당일까지). period는 "1월 1일 ~ 3월 31일" */
+function daysLeft(period) {
+  const m = period.split(" ~ ")[1].match(/(\d+)월 (\d+)일/);
+  return Math.round((Date.UTC(2027, m[1] - 1, +m[2]) - Date.UTC(2027, 0, 10)) / 864e5);
 }
-/* 수강권 상세 머리(PASS-02·03): 카드와 같은 모양에 라벨을 붙인다. more는 아래 칸의 [라벨, 값] */
+/* 수강권 카드의 틀. p: name, status, left(남은 횟수 "4회" 또는 "무제한"), total(전체 횟수 "10회", 기간제는 없음), period.
+   전체 횟수가 없으면 "남았어요"와 링을 그리지 않는다. 시작 전이면 남은 날수 대신 기간만 보인다. full이면 끝나는 날 대신 기간 전체를 보인다 */
+function passFace(p, full) {
+  const days = p.status !== "시작 전";
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + (p.total ? ' <span class="hero-unit">' + T("남았어요") + '</span>' : "") + '</span>' +
+    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : T(p.period.split(" ~ ")[1] + "까지")) + (days ? " · " + T(daysLeft(p.period) + "일 남음") : "") + '</span></span>';
+}
+/* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
+function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
+/* 수강권 상세 머리(PASS-02·03): 카드와 같은 틀에 기간 전체와 more의 [라벨, 값] 줄을 더한다 */
 function passHero(p, more) {
-  return '<div class="hero"><div class="hero-top"><div class="hero-main"><span class="chip">' + p.status + '</span><dl><dt class="hero-label">기간</dt><dd class="hero-value">' + p.period + '</dd></dl></div>' +
-    '<div class="ring">' + ringArc(p.ratio) + '<dl><dt class="rl">남은 횟수</dt><dd ' + ringNum(p.left) + '>' + p.left + '</dd></dl></div></div>' +
-    '<dl class="hero-foot">' + more.map(function (x) { return '<div><dt class="hero-label">' + x[0] + '</dt><dd class="hero-value">' + x[1] + '</dd></div>'; }).join("") + '</dl></div>';
+  return '<div class="hero">' + passFace(p, true) + '<dl class="hero-more">' + more.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join("") + '</dl></div>';
 }
 function pager(pos, prev, next) {
   return '<div class="pager">' + xIconBtn("prev", "이전 수강권", prev ? prev : { disabled: true }) + '<span class="pos">' + pos + '</span>' + xIconBtn("next", "다음 수강권", next ? next : { disabled: true }) + '</div>';
@@ -1097,7 +1120,7 @@ const App = (function () {
   const st = {
     s: params.get("s"),
     theme: params.get("theme") || "system",
-    color: pickEnv(COLORS, "flow-color", params.get("color")),
+    color: pickEnv(COLORS, "flow-color", params.has("color") && !COLORS.some(function (c) { return c[0] === params.get("color"); }) ? COLORS[0][0] : params.get("color")), /* 없어진 색상의 주소는 기본색으로 연다 */
     text: pickEnv(TEXTS, "flow-text", params.get("text")),
     tmp: params.get("tmp") !== "0"
   };
@@ -1121,6 +1144,14 @@ const App = (function () {
     html.dataset.theme = st.theme;
     html.dataset.effTheme = st.theme === "system" ? (mq.matches ? "dark" : "light") : st.theme;
     html.dataset.tmp = st.tmp ? "1" : "0";
+    /* 색 동그라미는 지금 밝기에서 그 색상의 accent다 */
+    COLORS.forEach(function (c) { html.style.setProperty("--swatch-" + c[0], accentOf(c[0])); });
+  }
+  function accentOf(color) {
+    html.dataset.color = color;
+    const v = getComputedStyle(html).getPropertyValue("--accent").trim();
+    html.dataset.color = st.color;
+    return v;
   }
   function query(extra) {
     const q = new URLSearchParams();
@@ -1269,7 +1300,7 @@ const App = (function () {
       '<fieldset><legend>상태</legend><select id="pick-state" aria-label="상태">' + opts + '</select>' +
       '<p style="margin-top:6px"><button type="button" id="reset">처음 상태로</button> <button type="button" id="prev">이전 상태</button> <button type="button" id="next">다음 상태</button></p></fieldset>' +
       '<fieldset><legend>밝기</legend>' + ["system:시스템 설정 따름", "light:라이트", "dark:다크"].map(function (t) { const k = t.split(":"); return '<label><input type="radio" name="theme" value="' + k[0] + '">' + k[1] + '</label>'; }).join("") + '</fieldset>' +
-      '<fieldset><legend>색상 테마</legend>' + COLORS.map(function (c) { return '<label><input type="radio" name="color" value="' + c[0] + '"><span class="swatch" style="background:' + c[2] + '" aria-hidden="true"></span>' + c[1] + '</label>'; }).join("") + '</fieldset>' +
+      '<fieldset><legend>색상 테마</legend>' + COLORS.map(function (c) { return '<label><input type="radio" name="color" value="' + c[0] + '">' + swatch(c[0]) + c[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>글자 크기</legend>' + TEXTS.map(function (t) { return '<label><input type="radio" name="text" value="' + t[0] + '">' + t[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선 밑줄</label></fieldset>' +
       '<div class="meta" id="meta" aria-live="polite"></div>';
@@ -1281,7 +1312,7 @@ const App = (function () {
     ["theme", "color", "text"].forEach(function (k) {
       Array.prototype.forEach.call(p.querySelectorAll('input[name="' + k + '"]'), function (el) {
         el.checked = el.value === st[k];
-        el.addEventListener("change", function () { st[k] = el.value; applyEnv(); syncUrl(); measure(); });
+        el.addEventListener("change", function () { st[k] = el.value; applyEnv(); if (k === "color") render(); else { syncUrl(); measure(); } });
       });
     });
     const tmp = p.querySelector("#tmp");

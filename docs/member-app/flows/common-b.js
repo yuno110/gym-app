@@ -3,8 +3,8 @@
    순서: 이 구간 → 흐름 정의(const FLOW) → App.init(). 이동·초점·조작판 동작은 이전 공통 스크립트와 같고 마크업과 색상 테마만 다르다. */
 "use strict";
 const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"],["flow-13-booking.html","13 수업예약"]];
-/* 색상 테마 [주소 값, 이름, 조작판 견본색]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록 */
-const COLORS = [["teal", "청록", "#0B6E69"], ["orange", "오렌지", "#FF7A1F"], ["pink", "핑크", "#D22F68"]];
+/* 색상 테마 [주소 값, 이름]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록에만 있고 색 동그라미도 거기서 읽는다(applyEnv의 --swatch-이름) */
+const COLORS = [["teal", "청록"], ["pink", "핑크"]];
 /* 글자 크기 [주소 값, 이름]. 앱은 휴대폰 글자 크기 설정을 120%까지만 따른다. 예전 큰 글자(text=large)는 모르는 값이라 무시한다 */
 const TEXTS = [["100", "기본"], ["120", "120%"]];
 /* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
@@ -188,14 +188,26 @@ function themeChoice(cur) {
     return '<label class="' + (t[0] === cur ? "on" : "") + '" for="' + id + '" data-go="theme-' + t[0] + '" data-theme-pick="' + t[0] + '"><input type="radio" name="theme-pick" id="' + id + '"' + (t[0] === cur ? " checked" : "") + '>' + t[1] + '</label>';
   }).join("") + '</div>';
 }
+/* 색상 고르기(화면 설정). 지금 색상은 시안의 색상 설정을 따르고, 고르면 바로 바뀐다. 색 동그라미와 이름을 함께 보인다 */
+function swatch(color) { return '<span class="swatch" style="background:var(--swatch-' + color + ')" aria-hidden="true"></span>'; }
+function colorChoice() {
+  const cur = document.documentElement.dataset.color;
+  return '<div class="choice stack" role="radiogroup" aria-label="' + "색상" + '">' + COLORS.map(function (c) {
+    const id = uid("o"), on = c[0] === cur;
+    return '<label class="' + (on ? "on" : "") + '" for="' + id + '" data-color-pick="' + c[0] + '"><input type="radio" name="color-pick" id="' + id + '"' + (on ? " checked" : "") + '>' + swatch(c[0]) + T(c[1]) + '</label>';
+  }).join("") + '</div>';
+}
 /* 캡처 단계에서 잡는다(휴대폰 안 조작이 화면을 다시 그리면 누른 요소가 문서에서 빠지기 때문) */
 document.addEventListener("click", function (e) {
-  const t = e.target.closest ? e.target.closest("#phone [data-theme-pick]") : null;
+  const t = e.target.closest ? e.target.closest("#phone [data-theme-pick], #phone [data-color-pick]") : null;
   if (!t) return;
-  const v = t.dataset.themePick;
+  const k = t.dataset.themePick ? "theme" : "color", v = t.dataset.themePick || t.dataset.colorPick, o = {};
   setTimeout(function () {
-    App.set({ theme: v, s: document.getElementById("phone").dataset.state });
-    Array.prototype.forEach.call(document.querySelectorAll('#panel input[name="theme"]'), function (el) { el.checked = el.value === v; });
+    o[k] = v; o.s = document.getElementById("phone").dataset.state;
+    App.set(o);
+    Array.prototype.forEach.call(document.querySelectorAll('#panel input[name="' + k + '"]'), function (el) { el.checked = el.value === v; });
+    const now = document.querySelector("#phone .choice [data-" + k + '-pick="' + v + '"] input');
+    if (now) now.focus({ preventScroll: true });
   }, 0);
 }, true);
 /* 달력(2027년 1월, 1일은 금요일). day(d) → { off: true } | { sel: true } | { inrange: true } | {} 와 go */
@@ -214,23 +226,29 @@ function cal(title, day) {
   }
   return h + '</div>';
 }
-/* 남은 횟수 링. ratio는 남은 횟수 ÷ 전체 횟수. 기간제처럼 전체가 없으면 null이고 바탕 원만 그린다. 뜻은 글이 전하고 원은 장식이다 */
+/* 횟수 링(장식). ratio는 남은 횟수 ÷ 전체 횟수 */
 function ringArc(ratio) {
-  return '<svg viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" aria-hidden="true"><circle cx="56" cy="56" r="50" opacity="0.22"/>' +
-    (ratio ? '<circle cx="56" cy="56" r="50" stroke-dasharray="' + (ratio * 314.16).toFixed(1) + ' 315" transform="rotate(-90 56 56)"/>' : "") + '</svg>';
+  return '<svg viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" aria-hidden="true"><circle cx="56" cy="56" r="44" opacity="0.22"/>' +
+    (ratio ? '<circle cx="56" cy="56" r="44" stroke-dasharray="' + (ratio * 276.46).toFixed(1) + ' 277" transform="rotate(-90 56 56)"/>' : "") + '</svg>';
 }
-function ringNum(v) { return 'class="rv' + (v.length > 3 || !/^\d/.test(v) ? " long" : "") + '"'; }
-/* 수강권 카드 한 장(PASS-01·07): 이름·상태·남은 횟수·기간. 카드 전체가 버튼 하나 */
-function passCard(p, o) {
-  return '<button type="button" class="hero"' + nav(o) + '><span class="hero-top"><span class="hero-main"><span class="hero-name">' + p.name + '</span><span class="chip">' + p.status + '</span></span>' +
-    '<span class="ring">' + ringArc(p.ratio) + '<span class="rl">남은 횟수</span><span ' + ringNum(p.left) + '>' + p.left + '</span></span></span>' +
-    '<span class="hero-foot"><span class="hero-value wide">' + p.period + '</span></span></button>';
+/* 종료일까지 남은 날수(오늘 2027년 1월 10일 다음 날부터 종료일 당일까지). period는 "1월 1일 ~ 3월 31일" */
+function daysLeft(period) {
+  const m = period.split(" ~ ")[1].match(/(\d+)월 (\d+)일/);
+  return Math.round((Date.UTC(2027, m[1] - 1, +m[2]) - Date.UTC(2027, 0, 10)) / 864e5);
 }
-/* 수강권 상세 머리(PASS-02·03): 카드와 같은 모양에 라벨을 붙인다. more는 아래 칸의 [라벨, 값] */
+/* 수강권 카드의 틀. p: name, status, left(남은 횟수 "4회" 또는 "무제한"), total(전체 횟수 "10회", 기간제는 없음), period.
+   전체 횟수가 없으면 "남았어요"와 링을 그리지 않는다. 시작 전이면 남은 날수 대신 기간만 보인다. full이면 끝나는 날 대신 기간 전체를 보인다 */
+function passFace(p, full) {
+  const days = p.status !== "시작 전";
+  return '<span class="hero-top"><span class="hero-main"><span class="hero-label">' + p.name + ' · ' + p.status + '</span> <span class="hero-num">' + p.left + '</span>' + (p.total ? ' <span class="hero-unit">' + T("남았어요") + '</span>' : "") + '</span>' +
+    (p.total ? ' <span class="ring">' + ringArc(parseInt(p.left, 10) / parseInt(p.total, 10)) + '<span class="rl">' + T("전체") + '</span> <span class="rv">' + p.total + '</span></span>' : "") + '</span>' +
+    ' <span class="hero-end">' + XICON.cal + '<span>' + (full || !days ? p.period : T(p.period.split(" ~ ")[1] + "까지")) + (days ? " · " + T(daysLeft(p.period) + "일 남음") : "") + '</span></span>';
+}
+/* 수강권 카드 한 장(PASS-01·07). 카드 전체가 버튼 하나 */
+function passCard(p, o) { return '<button type="button" class="hero"' + nav(o) + '>' + passFace(p) + '</button>'; }
+/* 수강권 상세 머리(PASS-02·03): 카드와 같은 틀에 기간 전체와 more의 [라벨, 값] 줄을 더한다 */
 function passHero(p, more) {
-  return '<div class="hero"><div class="hero-top"><div class="hero-main"><span class="chip">' + p.status + '</span><dl><dt class="hero-label">기간</dt><dd class="hero-value">' + p.period + '</dd></dl></div>' +
-    '<div class="ring">' + ringArc(p.ratio) + '<dl><dt class="rl">남은 횟수</dt><dd ' + ringNum(p.left) + '>' + p.left + '</dd></dl></div></div>' +
-    '<dl class="hero-foot">' + more.map(function (x) { return '<div><dt class="hero-label">' + x[0] + '</dt><dd class="hero-value">' + x[1] + '</dd></div>'; }).join("") + '</dl></div>';
+  return '<div class="hero">' + passFace(p, true) + '<dl class="hero-more">' + more.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join("") + '</dl></div>';
 }
 function pager(pos, prev, next) {
   return '<div class="pager">' + xIconBtn("prev", "이전 수강권", prev ? prev : { disabled: true }) + '<span class="pos">' + pos + '</span>' + xIconBtn("next", "다음 수강권", next ? next : { disabled: true }) + '</div>';
@@ -387,7 +405,7 @@ const App = (function () {
   const st = {
     s: params.get("s"),
     theme: params.get("theme") || "system",
-    color: pickEnv(COLORS, "flow-color", params.get("color")),
+    color: pickEnv(COLORS, "flow-color", params.has("color") && !COLORS.some(function (c) { return c[0] === params.get("color"); }) ? COLORS[0][0] : params.get("color")), /* 없어진 색상의 주소는 기본색으로 연다 */
     text: pickEnv(TEXTS, "flow-text", params.get("text")),
     tmp: params.get("tmp") !== "0"
   };
@@ -411,6 +429,14 @@ const App = (function () {
     html.dataset.theme = st.theme;
     html.dataset.effTheme = st.theme === "system" ? (mq.matches ? "dark" : "light") : st.theme;
     html.dataset.tmp = st.tmp ? "1" : "0";
+    /* 색 동그라미는 지금 밝기에서 그 색상의 accent다 */
+    COLORS.forEach(function (c) { html.style.setProperty("--swatch-" + c[0], accentOf(c[0])); });
+  }
+  function accentOf(color) {
+    html.dataset.color = color;
+    const v = getComputedStyle(html).getPropertyValue("--accent").trim();
+    html.dataset.color = st.color;
+    return v;
   }
   function query(extra) {
     const q = new URLSearchParams();
@@ -559,7 +585,7 @@ const App = (function () {
       '<fieldset><legend>상태</legend><select id="pick-state" aria-label="상태">' + opts + '</select>' +
       '<p style="margin-top:6px"><button type="button" id="reset">처음 상태로</button> <button type="button" id="prev">이전 상태</button> <button type="button" id="next">다음 상태</button></p></fieldset>' +
       '<fieldset><legend>밝기</legend>' + ["system:시스템 설정 따름", "light:라이트", "dark:다크"].map(function (t) { const k = t.split(":"); return '<label><input type="radio" name="theme" value="' + k[0] + '">' + k[1] + '</label>'; }).join("") + '</fieldset>' +
-      '<fieldset><legend>색상 테마</legend>' + COLORS.map(function (c) { return '<label><input type="radio" name="color" value="' + c[0] + '"><span class="swatch" style="background:' + c[2] + '" aria-hidden="true"></span>' + c[1] + '</label>'; }).join("") + '</fieldset>' +
+      '<fieldset><legend>색상 테마</legend>' + COLORS.map(function (c) { return '<label><input type="radio" name="color" value="' + c[0] + '">' + swatch(c[0]) + c[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>글자 크기</legend>' + TEXTS.map(function (t) { return '<label><input type="radio" name="text" value="' + t[0] + '">' + t[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선 밑줄</label></fieldset>' +
       '<div class="meta" id="meta" aria-live="polite"></div>';
@@ -571,7 +597,7 @@ const App = (function () {
     ["theme", "color", "text"].forEach(function (k) {
       Array.prototype.forEach.call(p.querySelectorAll('input[name="' + k + '"]'), function (el) {
         el.checked = el.value === st[k];
-        el.addEventListener("change", function () { st[k] = el.value; applyEnv(); syncUrl(); measure(); });
+        el.addEventListener("change", function () { st[k] = el.value; applyEnv(); if (k === "color") render(); else { syncUrl(); measure(); } });
       });
     });
     const tmp = p.querySelector("#tmp");

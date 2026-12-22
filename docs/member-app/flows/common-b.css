@@ -163,22 +163,30 @@ html[data-shot="1"] .spin { animation: none; }
 .summary > .muted { font-size: var(--label-14); line-height: var(--label-14-lh); }
 
 /* ----- 강조 카드(수강권·다음 수업) ----- */
-.hero { display: block; width: 100%; border: 0; text-align: left; background: var(--hero); color: var(--on-hero); border-radius: var(--radius-28); padding: var(--space-24); }
+.hero { position: relative; isolation: isolate; overflow: hidden; display: block; width: 100%; border: 0; text-align: left; background: var(--hero); color: var(--on-hero); border-radius: var(--radius-28); padding: var(--space-24); font-variant-numeric: tabular-nums; }
+/* 바탕의 큰 원 둘(장식). 글 뒤에 깔린다 */
+.hero::before, .hero::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; background: var(--hero-deco); }
+.hero::before { top: -100px; right: -88px; width: 236px; height: 236px; }
+.hero::after { top: 122px; right: 22px; width: 148px; height: 148px; }
 button.hero { cursor: pointer; }
 button.hero:active { background: var(--hero-pressed); }
 .hero-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: var(--ring); }
-.hero-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-10); }
+.hero-main { flex: 1; min-width: 0; }
+.hero-main > *, .hero-end { display: block; }
 .hero-name { font-size: var(--title-24); line-height: var(--title-24-lh); font-weight: 800; }
-.hero-label { display: block; font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 400; }
-.hero-value { display: block; font-size: var(--heading-17); line-height: var(--heading-17-lh); font-weight: 700; font-variant-numeric: tabular-nums; }
-.hero-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); margin-top: var(--space-20); padding-top: var(--space-16); border-top: var(--border-hairline) solid var(--on-hero); }
-.hero-foot .wide { grid-column: 1 / -1; }
-.hero .chip { background: var(--hero-sel); color: var(--on-hero-sel); }
+.hero-label { font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.hero-num { margin-top: var(--space-10); font-size: var(--num-44); line-height: var(--num-44-lh); font-weight: 800; letter-spacing: -0.02em; }
+.hero-unit { font-size: var(--body-15); line-height: var(--body-15-lh); font-weight: 600; }
+.hero-end { display: flex; align-items: center; gap: var(--space-8); margin-top: var(--space-20); font-size: var(--label-14); line-height: var(--label-14-lh); font-weight: 600; }
+.hero-end svg { flex: none; width: 18px; height: 18px; }
+/* 상세에만 있는 줄(취소 가능 횟수) */
+.hero-more { margin-top: var(--space-16); padding-top: var(--space-14); border-top: var(--border-hairline) solid color-mix(in srgb, var(--on-hero) 22%, transparent); font-size: var(--label-14); line-height: var(--label-14-lh); }
+.hero-more > div { display: flex; justify-content: space-between; gap: var(--space-12); }
+.hero-more dd { font-size: var(--heading-17); line-height: var(--heading-17-lh); font-weight: 800; }
 .ring { position: relative; flex: none; width: var(--ring); height: var(--ring); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ring .rl { font-size: var(--caption-12); line-height: var(--caption-12-lh); font-weight: 400; }
-.ring .rv { font-size: var(--num-30); line-height: var(--num-30-lh); font-weight: 800; font-variant-numeric: tabular-nums; }
-.ring .rv.long { font-size: var(--heading-19); line-height: var(--heading-19-lh); }
+.ring .rl { font-size: var(--small-13); line-height: var(--small-13-lh); font-weight: 400; }
+.ring .rv { font-size: var(--heading-19); line-height: var(--heading-19-lh); font-weight: 800; }
 .pager { display: flex; align-items: center; justify-content: center; gap: var(--space-14); }
 .pager .pos { min-width: 32px; text-align: center; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pager .icon-btn:not([aria-disabled="true"]) { background: var(--surface); }
@@ -310,6 +318,8 @@ button.hero:active { background: var(--hero-pressed); }
 .choice { display: flex; flex-wrap: wrap; gap: var(--space-10); }
 .choice label, .check { flex: 1 1 120px; min-width: 0; display: flex; align-items: center; gap: var(--space-12); min-height: 56px; padding: var(--space-10) var(--space-16); border-radius: var(--radius-18); background: var(--surface); cursor: pointer; }
 .choice.stack label { flex: 1 1 100%; }
+/* 색상 고르기의 색 동그라미. 색 이름을 항상 옆에 쓴다 */
+.choice .swatch { flex: none; width: 24px; height: 24px; border-radius: 50%; }
 .choice label:not([aria-disabled="true"]):active, .check:not([aria-disabled="true"]):active { background: var(--fill); }
 .choice label.on, .check.on { background: var(--accent-soft); font-weight: 700; }
 .check.all { font-weight: 700; }
