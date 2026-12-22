@@ -79,7 +79,15 @@ class FirstFlowUpgradeTest {
 			checkReasonlessHeadReset(s);
 			seedUnissuedCenter(s);
 			before = allRows(s);
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("24")
+					.load().migrate().migrationsExecuted).isOne();
+			assertThat(allRows(s)).isEqualTo(before);
+			checkIssuedSearch(s);
+			seedPlatformActions(s);
+			before = allRows(s);
 			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(one(s, "select string_agg(distinct status||':'||status_version,',')||'/'||count(*) from app.centers"))
+				.isEqualTo("active:1/2");
 			assertThat(allRows(s)).isEqualTo(before);
 			checkIssuedSearch(s);
 			try (ResultSet rs = s.executeQuery("""
@@ -246,11 +254,33 @@ class FirstFlowUpgradeTest {
 			  select gym.id,m.id,'active',now(),2 from gym,app.members m""");
 	}
 
-	/** app·private 스키마의 모든 표에서 모든 행의 해시와 수. 이관이 자료를 고치지 않았는지 본다. */
+	/** V24의 센터 생성·수정 이력과 정지 전 대기·확정 예약. V25의 새 이력 제약도 이 행들을 받아야 한다. */
+	private static void seedPlatformActions(Statement s) throws Exception {
+		s.execute("""
+			insert into private.center_actions(id,center_id,actor_kind,actor_account_id,actor_id,operation,target_id,occurred_at)
+			  select gen_random_uuid(),c.id,'app_admin',p.account_id,p.qualification_id,o,c.id,now()
+			    from app.centers c,private.app_admins p,unnest(array['create_center','edit_center']) o;
+			with l as (insert into app.classes(center_id,class_type_id,title,description,instructor_name,starts_at,ends_at,capacity,
+			    wait_capacity,opens_at,booking_closes_at,cancel_closes_at,remind_at,is_visible)
+			  select t.center_id,t.id,n::text,'','강사',now()+interval '1 day',now()+interval '25 hours',1,1,now()-interval '1 day',
+			    now()+interval '20 hours',now()+interval '20 hours',now()+interval '20 hours',true
+			  from app.class_types t,generate_series(1,2) n
+			  where exists(select 1 from app.passes p where p.center_id=t.center_id) returning id,center_id,title)
+			insert into app.bookings(center_id,center_member_id,class_id,pass_id,status,confirmed_at,confirmed_via,wait_no,waited_at)
+			  select p.center_id,p.center_member_id,l.id,p.id,case l.title when '1' then 'confirmed' else 'waiting' end,
+			    case l.title when '1' then now() end,case l.title when '1' then 'member' end,
+			    case l.title when '2' then 1 end,case l.title when '2' then now() end
+			  from app.passes p join l on l.center_id=p.center_id;
+			""");
+		assertThat(one(s, "select count(*) from app.bookings")).isEqualTo("2");
+	}
+
+	/** app·private 스키마의 모든 표에서 모든 행의 해시와 수. 이관이 자료를 고치지 않았는지 본다. V25가 더한 05의 두 열은 뺀다. */
 	private static String allRows(Statement s) throws Exception {
 		StringBuilder union = new StringBuilder();
 		try (ResultSet rs = s.executeQuery("""
-				select format('select %L||to_jsonb(x)::text v from %s x',c.oid::regclass||':',c.oid::regclass) from pg_class c
+				select format('select %L||(to_jsonb(x)%s)::text v from %s x',c.oid::regclass||':',
+				  case when c.oid='app.centers'::regclass then '-''status''-''status_version''' else '' end,c.oid::regclass) from pg_class c
 				where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace) order by c.oid""")) {
 			while (rs.next()) {
 				union.append(union.isEmpty() ? "" : " union all ").append(rs.getString(1));

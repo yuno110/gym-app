@@ -20,7 +20,7 @@ import com.gymapp.common.db.DbActor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** 앱 관리자의 센터 상세·생성·기본 정보 수정과 그 X8(V24). 자격·입력·중복은 DB가 판정하고 새 센터의 ID도 DB가 만든다. */
+/** 앱 관리자의 센터 상세·생성·기본 정보 수정(V24)과 정지·복구(V25), 그 X8. 자격·입력·중복은 DB가 판정하고 새 센터의 ID도 DB가 만든다. */
 @Service
 public class PlatformCenterService {
 
@@ -28,10 +28,14 @@ public class PlatformCenterService {
 
 	static final String EDIT = "edit_center";
 
-	private static final Set<String> OPERATIONS = Set.of(CREATE, EDIT);
+	static final String SUSPEND = "suspend_center";
 
-	private static final List<String> SETTINGS = List.of("openBeforeMin", "bookBeforeMin", "cancelBeforeMin",
-			"remindBeforeMin", "waitCapacity");
+	static final String RESUME = "resume_center";
+
+	private static final Set<String> OPERATIONS = Set.of(CREATE, EDIT, SUSPEND, RESUME);
+
+	private static final List<String> INTEGERS = List.of("openBeforeMin", "bookBeforeMin", "cancelBeforeMin",
+			"remindBeforeMin", "waitCapacity", "expectedStatusVersion");
 
 	private final ActorTransactions transactions;
 
@@ -78,7 +82,7 @@ public class PlatformCenterService {
 		if (fields == null || !fields.isObject()) {
 			throw new ApiException(ErrorCode.INVALID_INPUT);
 		}
-		for (String key : SETTINGS) {
+		for (String key : INTEGERS) {
 			if (fields.has(key) && !fields.get(key).isIntegralNumber()) {
 				throw new ApiException(ErrorCode.INVALID_INPUT);
 			}

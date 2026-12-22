@@ -72,6 +72,7 @@ public class SecurityConfig {
 						"/api/v1/admin/platform/accounts/*", "/api/v1/admin/centers/*/coaches",
 						"/api/v1/admin/centers/*/coaches/*", "/api/v1/admin/centers/*/staff-history").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/platform/centers", "/api/v1/admin/platform/centers/*/head",
+						"/api/v1/admin/platform/centers/*/suspend", "/api/v1/admin/platform/centers/*/resume",
 						"/api/v1/admin/platform/accounts/*/reset", "/api/v1/admin/centers/*/coaches",
 						"/api/v1/admin/centers/*/coaches/*/reset", "/api/v1/admin/centers/*/coaches/*/deactivate",
 						"/api/v1/admin/centers/*/coaches/*/reactivate").hasRole("ADMIN_WEB")
