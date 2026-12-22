@@ -223,9 +223,11 @@ class StaffBusinessIntegrationTest extends HoldPassSupport {
 		denied(adminCancelHold(a, c, UUID.randomUUID(), r));
 		denied(adminBook(a, c, n.centerMemberId(), l, p, r));
 		denied(adminCancelWait(a, c, UUID.randomUUID(), r));
+		denied(call("PUT", adminBase(c) + "/classes/" + l + "/capacity", a.token(),
+				Map.of("capacity", 2, "waitCapacity", 2, "requestId", r)));
 		denied(call("GET", adminBase(c) + "/coaches", a.token(), null));
 		for (String op : List.of("admin_disconnect", "change_pass_end", "adjust_uses", "admin_cancel_hold", "admin_book",
-				"admin_cancel_wait")) {
+				"admin_cancel_wait", "change_capacity")) {
 			denied(x8(a.token(), op, r, c, Map.of()));
 		}
 		assertThat(count("select count(*) from app.command_results where actor_id=?", a.adminId())).isZero();

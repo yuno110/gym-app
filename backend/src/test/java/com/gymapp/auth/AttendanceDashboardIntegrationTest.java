@@ -416,19 +416,6 @@ class AttendanceDashboardIntegrationTest extends CenterSuspensionSupport {
 		assertChain(room.b(1));
 	}
 
-	private List<Reply> inOrder(UUID c, Call first, Call second) throws Exception {
-		try (Connection db = deployConnection()) {
-			db.setAutoCommit(false);
-			exec(db, "select id from app.centers where id=? for no key update", c);
-			Pending a = start(first);
-			awaitLockWaiters(1);
-			Pending b = start(second);
-			awaitLockWaiters(2);
-			db.commit();
-			return List.of(a.get(), b.get());
-		}
-	}
-
 	@Test
 	void simultaneousCorrectionsKeepTheLastValueAndHistoryTogether() throws Exception {
 		Room room = started(room("동시 정정", 3));

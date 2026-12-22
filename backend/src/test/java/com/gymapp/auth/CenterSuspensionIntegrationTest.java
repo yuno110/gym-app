@@ -402,7 +402,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		return coach(c, "schedule_read").accountId();
 	}
 
-	/** 직원 변경 18개를 한 번씩 성공시킬 수 있는 독립된 대상. 사유는 앱 관리자에게만 붙인다. */
+	/** 직원 변경 21개를 한 번씩 성공시킬 수 있는 독립된 대상. 사유는 앱 관리자에게만 붙인다. */
 	private List<Task> tasks(Gym gym) throws Exception {
 		UUID c = gym.center();
 		Member n = registered(gym);
@@ -411,6 +411,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		Member out = registered(gym);
 		UUID lesson = newClassAt(gym, threeDays(), threeDays().plusSeconds(3000), 1, 3, true);
 		UUID room = newClassAt(gym, threeDays().plusSeconds(7200), threeDays().plusSeconds(9000), 3, 3, true);
+		UUID spare = newClassAt(gym, threeDays().plusSeconds(10800), threeDays().plusSeconds(12600), 3, 3, true);
 		UUID booking = bookOk(b, lesson, holdPass(gym, b));
 		UUID wait = waitOk(w, lesson, holdPass(gym, w));
 		UUID held = holdPass(gym, n);
@@ -430,6 +431,9 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 				new Task("reject_join", map("joinRequestId", join(newMemberToken(), c)), true),
 				new Task("admin_disconnect", map("centerMemberId", out.centerMemberId()), false),
 				new Task("create_class_type", map("name", "요가"), true), new Task("create_class", lessonBody, true),
+				new Task("update_class", map("classId", spare, "title", "고친 수업"), true),
+				new Task("change_capacity", map("classId", spare, "capacity", 4, "waitCapacity", 1), false),
+				new Task("cancel_class", map("classId", spare), true),
 				new Task("issue_pass", pass, true), new Task("revoke_pass", map("passId", holdPass(gym, n)), true),
 				new Task("change_pass_end", map("passId", holdPass(gym, n), "endsOn", today().plusDays(20).toString()), false),
 				new Task("adjust_uses", map("passId", holdPass(gym, n), "delta", 2, "note", WHY), false),
@@ -457,7 +461,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		UUID c = gym.center();
 		Admin head = gym.admin();
 		Admin worker = coach(c, ALL_PERMISSIONS.toArray(String[]::new));
-		// 정지 전에 성공한 18개.
+		// 정지 전에 성공한 21개.
 		List<Task> earlier = tasks(gym);
 		List<UUID> keys = new ArrayList<>();
 		List<String> results = new ArrayList<>();
@@ -466,7 +470,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 			keys.add(r);
 			results.add(target(data(business(head, c, task.op(), task.input(), r))));
 		}
-		assertThat(earlier).hasSize(18);
+		assertThat(earlier).hasSize(21);
 		List<Task> later = tasks(gym);
 		Gym other = newGym("다른 센터");
 		UUID lesson = newClassAt(gym, threeDays().plusSeconds(20000), threeDays().plusSeconds(23000), 1, 3, true);
@@ -528,6 +532,9 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 			if (List.of("admin_disconnect", "revoke_pass", "change_pass_end", "replace_coach_permissions", "reset_coach",
 					"deactivate_coach", "reactivate_coach").contains(task.op())) {
 				input.put("reason", WHY);
+			}
+			if (task.op().equals("cancel_class")) {
+				input.putAll(map("expectedConfirmedCount", 0, "expectedWaitingCount", 0));
 			}
 			UUID r = UUID.randomUUID();
 			String done = target(data(business(app, c, task.op(), input, r)));

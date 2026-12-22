@@ -21,20 +21,6 @@ class CenterSuspensionConcurrencyIntegrationTest extends CenterSuspensionSupport
 		return kst(today().plusDays(3), 10, 0);
 	}
 
-	/** first가 잠금 줄에 선 것을 확인한 뒤 second를 세우고 놓아 준다. */
-	private List<Reply> inOrder(UUID c, Call first, Call second) throws Exception {
-		try (Connection db = deployConnection()) {
-			db.setAutoCommit(false);
-			exec(db, "select id from app.centers where id=? for no key update", c);
-			Pending a = start(first);
-			awaitLockWaiters(1);
-			Pending b = start(second);
-			awaitLockWaiters(2);
-			db.commit();
-			return List.of(a.get(), b.get());
-		}
-	}
-
 	private Reply job(UUID c, String name, Instant at) throws Exception {
 		try (Connection db = appConnection(); var ps = db.prepareStatement("select private.call_system_command(?,?,?)")) {
 			ps.setObject(1, odt(at));

@@ -37,7 +37,7 @@ public final class AdminBrowserFilter extends OncePerRequestFilter {
 			}
 			this.policy.addAllowedOrigin(value);
 		}
-		this.policy.setAllowedMethods(List.of("GET", "POST", "PUT"));
+		this.policy.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH"));
 		this.policy.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Admin-Request"));
 		this.policy.setExposedHeaders(List.of("Retry-After"));
 		this.policy.setAllowCredentials(true);

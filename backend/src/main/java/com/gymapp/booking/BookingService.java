@@ -36,6 +36,12 @@ public class BookingService {
 
 	static final String CREATE_CLASS = "create_class";
 
+	static final String UPDATE_CLASS = "update_class";
+
+	static final String CHANGE_CAPACITY = "change_capacity";
+
+	static final String CANCEL_CLASS = "cancel_class";
+
 	static final String ISSUE_PASS = "issue_pass";
 
 	static final String CREATE_HOLD = "create_hold";
@@ -135,6 +141,48 @@ public class BookingService {
 		args.put("is_visible", isVisible);
 		args.put("wait_capacity", waitCapacity);
 		return admin(principal, CREATE_CLASS, requestId, centerId, args);
+	}
+
+	public UUID updateClass(AuthPrincipal principal, UUID centerId, UUID classId, AdminClassController.ClassEditBody body) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("class_id", classId.toString());
+		putGiven(args, "class_type_id", body.classTypeId());
+		putGiven(args, "title", body.title());
+		putGiven(args, "description", body.description());
+		putGiven(args, "instructor_name", body.instructorName());
+		putGiven(args, "starts_at", body.startsAt());
+		putGiven(args, "ends_at", body.endsAt());
+		putGiven(args, "opens_at", body.opensAt());
+		putGiven(args, "booking_closes_at", body.bookingClosesAt());
+		putGiven(args, "cancel_closes_at", body.cancelClosesAt());
+		putGiven(args, "remind_at", body.remindAt());
+		putGiven(args, "is_visible", body.isVisible());
+		return admin(principal, UPDATE_CLASS, body.requestId(), centerId, args);
+	}
+
+	public UUID changeCapacity(AuthPrincipal principal, UUID centerId, UUID classId, JsonNode capacity,
+			JsonNode waitCapacity, UUID requestId) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("class_id", classId.toString());
+		putGiven(args, "capacity", capacity);
+		putGiven(args, "wait_capacity", waitCapacity);
+		return admin(principal, CHANGE_CAPACITY, requestId, centerId, args);
+	}
+
+	public UUID cancelClass(AuthPrincipal principal, UUID centerId, UUID classId, JsonNode expectedConfirmedCount,
+			JsonNode expectedWaitingCount, JsonNode reason, UUID requestId) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("class_id", classId.toString());
+		putGiven(args, "expected_confirmed_count", expectedConfirmedCount);
+		putGiven(args, "expected_waiting_count", expectedWaitingCount);
+		return admin(principal, CANCEL_CLASS, requestId, centerId, withReason(args, reason));
+	}
+
+	/** 생략한 키(Java null)는 넘기지 않고 명시적 null(NullNode)은 그대로 넘긴다. */
+	private static void putGiven(Map<String, Object> args, String key, JsonNode value) {
+		if (value != null) {
+			args.put(key, value);
+		}
 	}
 
 	public UUID issuePass(AuthPrincipal principal, UUID centerId, UUID centerMemberId, String name, String kind,
