@@ -141,10 +141,18 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 [V20](../../backend/src/main/resources/db/migration/V20__staff_business_permissions.sql)은 `business_access`에서 37이 있는 계정을 제외한다. `business_actor`와 `core.recheck_actor`는 센터 관리자의 A를 전제한다. [V19](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)의 직원 변경 경로는 최고 관리자를 발급·초기화할 때만 `app_admin`을 쓴다. 이 두 경로를 모두 바꿔야 한다.
 
 1. **조회·접수** · 일반 관리자 세션 S의 U를 기준으로 센터 직원은 기존 38·04·역할·업무를, 앱 관리자는 37의 미회수 자격 ID와 요청 C의 존재·상태·허용 동작을 확인한다. 조회는 같은 문장 안에서 C와 모든 대상의 부모를 대조한다. 기존 `admin_id` 한 칸으로 두 역할을 표현할 수 없다. 서버에서 처리자 종류와 해당 A 또는 자격 ID를 구분해 넘기고 `accept_command`는 26에 U·S·C·동작·R과 함께 넣는다.
-2. **잠금과 재검사** · `run_command`는 실행 진입과 R 잠금 직후, `core.prepare_admin` 등은 대상 잠금 후 새 문장으로 원 거래의 26과 현재 U·S·처리자 종류·자격 ID 또는 A·C·업무를 다시 대조한다. 기존 회원 N → 센터 C 순서를 지키고 대상·상태·잔여·경고를 재검사한다. 자격 회수와 쓰기를 직렬화하도록 앱 관리자 변경은 R 다음에 발급·회수와 공통인 U 잠금을 잡고 필요한 S를 잠근 뒤 N·C로 가는 안을 제안한다. 회수·세션 종료가 먼저 확정되면 중복 성공 반환도 거절한다. 센터 정지와 경합하면 확정된 센터 상태별 허용 규칙을 다시 적용한다.
-3. **기록** · 승인·연결, 수강권 발급·홀딩·차감·복구, 출석과 `record_booking_event`·`apply_ledger` 등에서 [실제 처리자와 C](04-table-specification.md#app-admin)를 전달한다. 회원·시스템의 독립 처리와 자동 승격은 기존 주체를 지킨다. 업무·원장·알림·성공 이력·25를 같은 거래에서 한 번만 확정하고 26을 지운다. 거절·실패는 함께 롤백한다.
+2. **잠금과 재검사** · `run_command`는 실행 진입과 R 잠금 직후, `core.prepare_admin` 등은 대상 잠금 후 새 문장으로 원 거래의 26과 현재 U·S·처리자 종류·자격 ID 또는 A·C·업무를 다시 대조한다. 기존 회원 N → 센터 C 순서를 지키고 대상·상태·잔여·경고를 재검사한다. 자격 회수와 쓰기를 직렬화하도록 앱 관리자 변경은 R 다음에 발급·회수와 공통인 U 잠금을 잡고 필요한 S를 잠근 뒤 N·C로 가는 안을 제안한다. 회수·세션 종료가 먼저 확정되면 중복 성공 반환도 거절한다. 센터 정지·복구와 경합하면 아래 N-17에 따라 잠금 뒤 다시 판정한다.
+3. **기록** · 승인·연결, 수강권 발급·홀딩·차감·복구, 출석과 `record_booking_event`·`apply_ledger` 등에서 [실제 처리자와 C](04-table-specification.md#app-admin)를 전달한다. 회원·시스템의 독립 처리와 자동 승격은 기존 주체를 지킨다. 업무·원장·알림·성공 이력·25를 같은 거래에서 한 번만 확정하고 26을 지운다. 거절·실패는 함께 롤백한다. 이 롤백 규칙은 업무 성공 이력에 적용한다. [로그인 실패 기록](06-security.md#app-admin)은 별도로 남긴다.
 4. **직원 계정** · 26을 거치지 않는 `staff_read`·`staff_request`·`staff_command`, 내부 `check_issuer`와 발급·초기화 함수까지 같은 자격 판정을 적용한다. R → 관련 U 오름차순 → 발급자 S → C 잠금 뒤 발급자와 실제 대상의 센터·역할·유효 A·상태·편집 버전을 동작별로 재검사한다. 기존 `staff_result_scope`와 39의 입력 정책도 앱 관리자의 코치 관리까지 확장한다. 임시값 발급 여부, 세션 폐기와 버전 증가는 신규 성공 때만 적용한다.
 5. **중복과 X8** · 현재 [CommandResultService](../../backend/src/main/java/com/gymapp/command/CommandResultService.java)는 직원 변경을 별도로 보내며 일반 관리자 업무에는 토큰 대상에 따라 `admin`을 전달한다. `get_command_result`는 현재 A로 결과를 찾는다. 전환 후에는 같은 관리자 웹 토큰 대상 안에서 DB가 U·S와 권한을 대조해 실제 처리자 종류와 ID를 결정해야 한다. `staff_result`와 일반 업무 모두 앱 관리자라면 25 키 `(app_admin, qualification_id, operation, R)`와 [원 요청의 C 규칙](07-api-specification.md#app-admin)에 맞춘 정규화 입력 해시를 대조한다. 이전 자격의 결과나 같은 C의 타인 결과는 넘기지 않는다. 기존 결과를 읽을 때 현재 권한은 검사하되 이미 처리한 업무의 실행 조건을 다시 적용하지 않는다.
+
+**앱 관리자 변경 기록(N-16·18)** · [사유 필수 목록](../foundation/02-requirements.md#admin-changes)에만 공백 아닌 사유를 요구하고 실제 변경 전후를 함께 기록한다. 수업 취소는 잠금 뒤 예약자 유무, 출석은 최초 입력과 정정 여부를 구분한다. 그 밖에는 실제 처리자·시각·업무와 대상만 기록한다. 등록 거절 사유는 받거나 기록하지 않는다(U28). 비밀번호·임시값 등 인증 정보는 이력에서 제외한다. 센터 이력은 [처리자 역할과 사유 열람 제한](06-security.md#app-admin)을 적용한다.
+
+**센터 정지·복구(N-17)** · 아래 각 업무의 일반 규칙에 다음 조건을 적용한다.
+
+- 같은 C의 직원은 기존 권한 안에서 조회만, 회원은 본인 기록 조회와 자기 확정 예약 취소(23)·유효 대기 취소(25)만 허용한다. 앱 관리자의 정상 조회·변경은 유지한다. C를 직접 받지 않는 경우에도 L·B·P 등에서 실제 C를 확인한다. 정지로 수업·예약을 자동 취소하지 않는다.
+- 정지 중에는 예약 취소·정원 증가·일괄 정리 등 모든 자동 승격 경로에서 `core.promote_waitlist`의 승격 검사를 멈춘다. 취소 자체의 복구·알림은 유지하며 남은 대기의 순서를 보존한다. 승격에 따른 차감과 `promoted`는 없다. [매분 마감 정리](#jobs)와 업무 전 마감 정리, 종료 알림은 종전대로 처리한다.
+- 복구 거래에서 C를 잠근 뒤 복구 요청의 판정 시각 t를 기준으로 마감 대기를 정리하고, 취소 마감 전인 미폐강 회차의 빈자리를 [6절의 순서](#booking)로 채운다. 회차별로 기존 `wait_no` 순서대로 자격을 재검사한다. 취소·종료된 대기는 되살리지 않는다. 예약 마감 뒤에도 취소 마감 전이면 가능하다. 복구 중 오류는 함께 롤백하며 중복 성공·X8은 승격을 반복하지 않는다.
 
 <a id="read"></a>
 
@@ -234,9 +242,9 @@ core.check_booking(M,L,P,mode:s,exclude_booking_id:uuid?) → 가능 여부와 �
 | 등록 book_class(L,P) → B | 신규 confirmed, confirmed_via=member와 confirmed_at=t 기록 → 차감 → booked. 마지막 자리를 잃으면 CLASS_FULL이며 대기를 만들지 않는다. |
 | 등록 join_waitlist(L,P) → B | 신규 waiting, waited_at=t, wait_no=해당 L의 종료 이력 포함 최대+1(첫 번호 1). 차감·알림 없음. 빈자리가 생겨도 자동으로 신규 예약으로 바꾸지 않는다. |
 | 등록 cancel_wait(B) → B | 본인 유효 waiting만 cancelled/member_cancel로 바꾼다. 차감·복구·알림 없음. 이미 승격됐다면 STATE_CHANGED로 확정 상태를 재조회한다. |
-| 등록 cancel_booking(B) → B | 본인 confirmed, t < cancel_closes_at, cancels_left가 NULL 또는 양수여야 한다. 아니면 각각 STATE_CHANGED, CANCEL_CLOSED, CANCEL_LIMIT_EXCEEDED다. cancelled/member_cancel로 바꾸고 7절 복구·한도 사용 → booking_cancelled → 승격한다. |
+| 등록 cancel_booking(B) → B | 본인 confirmed, t < cancel_closes_at, cancels_left가 NULL 또는 양수여야 한다. 아니면 각각 STATE_CHANGED, CANCEL_CLOSED, CANCEL_LIMIT_EXCEEDED다. cancelled/member_cancel로 바꾸고 7절 복구·한도 사용 → booking_cancelled → [센터 상태](#app-admin)에 따라 승격한다. |
 | 관리자 admin_book(M,L,P) → B | 최고 관리자가 get_class_roster(C,L)의 B·M과 get_center_member(C,M)의 B·L을 대조해 후자에서 P를 골라 admin_book(C,M,L,P,R)을 호출한다. 유효 대기가 있으면 B와 대기 쌍을 보존하고 선택 P로 교체 가능하다. 없으면 새 B다. confirmed/admin, confirmed_at=t·차감·booked를 기록한다. 12/12에서 13/12 가능, 겹침은 거절한다. |
-| 관리자 admin_cancel_booking(B,note?,cancelReview,warningConfirmed) → B | 예약 관리자만 confirmed를 cancelled/admin_cancel로 바꾼다. 잠금 뒤 C·B·M·L·P와 경고 여부를 cancel_comparison으로 계산하고 경고 확인값까지 재검사한다. 한국 날짜 기준 만료 또는 회수 시 경고한다. 종료 뒤 공백 아닌 사유가 필요하다. 한도 차감 없이 복구·알림·가능한 승격을 한다. 두 키가 없는 종전 최고 관리자 입력도 허용한다([51과 X8](07-api-specification.md#staff-business)) |
+| 관리자 admin_cancel_booking(B,note?,cancelReview,warningConfirmed) → B | 예약 관리자만 confirmed를 cancelled/admin_cancel로 바꾼다. 잠금 뒤 C·B·M·L·P와 경고 여부를 cancel_comparison으로 계산하고 경고 확인값까지 재검사한다. 한국 날짜 기준 만료 또는 회수 시 경고한다. V20 센터 직원은 종료 뒤, [전환 후 앱 관리자](#app-admin)는 항상 공백 아닌 사유가 필요하다. 한도 차감 없이 복구·알림·가능한 승격을 한다. 두 키가 없는 종전 최고 관리자 입력도 허용한다([51과 X8](07-api-specification.md#staff-business)) |
 | 관리자 admin_cancel_wait(B) → B | 유효 waiting만 cancelled/admin_cancel과 wait_ended다. 확정 뒤 요청이면 STATE_CHANGED다. |
 | 관리자 set_attendance(B,attendance) → B | t ≥ starts_at인 confirmed에 present/absent와 checked_at·checked_by=A를 쓴다. 정정도 이전값을 남기며 차감은 없다. 시작 전·취소 건은 STATE_CHANGED다. |
 
@@ -249,7 +257,7 @@ core.close_bookings(booking_ids:uuid[],reason:s,suppress_member_id:uuid?) → �
 1. 2절 사전 정리부터 suppress_member_id와 같은 N의 연결 종료 관련 개별 21·24를 생략한다. 마감된 대기를 먼저 expired/deadline으로 정리한다. 폐강은 회차를 닫고, 연결 종료는 대상 M을 비활성화하고, 권 변경은 최종 자격을 먼저 정한다. 대상 전체를 정한 뒤 대상 waiting을 모두 종료한다. 회원·관리자 직접 취소만 cancelled, 자동 종료는 expired다. reason은 member_cancel, admin_cancel, class_cancel, disconnect, withdrawal, revoke, shorten, hold_cancel, deadline, ineligible 중 실제 원인이다.
 2. 대상 confirmed를 모두 cancelled로 바꾸고 원래 P에 복구한다. 변경마다 18과 필요한 19·21·24를 같은 거래로 쓴다. 폐강은 중복 개별 알림을 대체하고 연결 종료 당사자는 건별 알림·발송을 생략한다. 대기를 먼저 빼야 취소 대상이 다시 승격되지 않는다.
 3. 자리가 난 서로 다른 회차를 **(starts_at,id) 오름차순**으로 한 번씩 호출한다. 별개 요청은 먼저 센터 잠금을 얻은 순서다. 대기 신청 시각으로 여러 회차를 섞지 않는다. 예를 들어 잔여 1회로 19시부터 대기했어도 동시에 두 자리가 나면 18시부터 검사한다.
-4. core.promote_waitlist(L) → 승격·탈락 B[]는 원인 X.t를 상속한다. 폐강, t ≥ cancel_closes_at, 확정 ≥ 정원이면 즉시 끝낸다. 예약 마감 후라도 취소 마감 전이면 가능하다. wait_no가 작은 유효 대기부터 자기 B를 제외하고 현재 등록·선택 권·충돌을 재검사한다. 업무 자격 탈락은 expired/ineligible과 wait_ended 후 다음 사람으로 간다. 검사 자체 실패는 전체 롤백이다.
+4. core.promote_waitlist(L) → 승격·탈락 B[]는 원인 X.t를 상속한다. [정지 중](#app-admin)이거나 폐강, t ≥ cancel_closes_at, 확정 ≥ 정원이면 즉시 끝낸다. 예약 마감 후라도 취소 마감 전이면 가능하다. wait_no가 작은 유효 대기부터 자기 B를 제외하고 현재 등록·선택 권·충돌을 재검사한다. 업무 자격 탈락은 expired/ineligible과 wait_ended 후 다음 사람으로 간다. 검사 자체 실패는 전체 롤백이다.
 5. 적격은 같은 B의 confirmed_via=automatic, confirmed_at=승격 원인 작업의 t·status 변경, 차감·사건·promoted를 확정한다. 매번 인원·잔여를 다시 읽고 자리가 차면 뒤 대기를 유지한다. 13/12 → 12/12에서는 0명, 11/12에서는 최대 1명이다. 18시 앞 순번이 자리를 채우면 뒤 회원의 18시 대기는 그대로이고 19시에서 마지막 1회를 쓸 수 있다.
 
 <a id="pass"></a>
@@ -363,7 +371,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 
 | 작업·입력 | 선정 → 처리·재실행 예 |
 |---|---|
-| 매분 expire_waits(C) | 13.cancel_closes_at ≤ t인 17.waiting만 deadline 종료하고 18과 허용된 21를 쓴다. V5 core.expire_waits를 호출한다. 해제·탈퇴의 본인 알림 억제는 2절 방식이다. 두 번째 호출은 0건이다. |
+| 매분 expire_waits(C) | 13.cancel_closes_at ≤ t인 17.waiting만 deadline 종료하고 18과 허용된 21을 쓴다. [정지 중](#app-admin)에도 이 마감과 종료 처리를 유지한다. V5 core.expire_waits를 호출한다. 해제·탈퇴의 본인 알림 억제는 2절 방식이다. 두 번째 호출은 0건이다. |
 | 30초마다 remind_classes(C) | 13 미폐강, 17.confirmed, reminder_created_at IS NULL, confirmed_at ≤ remind_at ≤ t < starts_at, 08.active와 해당 M의 최근 approved_at ≤ remind_at를 대조해 8절에서 class_reminder와 예약 표식을 함께 기록한다. 알림 기준 뒤 예약은 제외한다. |
 | 10·13·16·19시 remind_passes(C) | 14.revoked_at IS NULL, D=ends_on−5, 08.active를 다시 확인한다. t·D는 유지하고 8절의 생성 직전 실제 한국 날짜 조건도 적용한다. 지난 작업은 중복 키가 삭제됐어도 0건으로 마친다. 소진 포함, 회수·해제 제외다. 같은 종료일은 한 번만 생성한다. |
 | 매시 05분 prune_notifications(t) | 21.created_at부터 30일 경과한 행만 삭제한다. 17 표식은 유지한다. 기기는 32 세션이 사라질 때 23 FK로 연쇄 삭제한다. |
@@ -485,7 +493,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 
 - 01~05·11~13·28은 관리자 권한 회수 직후 거절, 약관 교체, 만 14세 경계, 설정 변경 후 옛 회차 시각 불변, 미노출 제한, 최소 빌드 경계를 확인한다. 14~19는 기간제와 횟수제 각각 취소 한도 유무에 따른 NULL 유지·델타 0·기간제 debit/refund 부재, 타 관리자 발급 권으로 대기 권 교체와 만료·회수 취소 전 경고, 관리자 홀딩 취소, 출석 정정 후 과거 취소를 대조한다. 20~24는 공지 고정 순서·선택 센터 모두 읽음·푸시 OFF·점유 만료·30일 경과 삭제를 검사한다. 25·26·31~34는 가입과 미완료 정리의 선착 양쪽, 로그아웃한 세션의 요청 거절을 확인한다.
 - 전환 전 Supabase에서 확인한 잠금·세션 관련 실측은 새 환경에서 **재검증 필요**하다. 실제 PostgreSQL 버전과 관리형 공급자의 역할·SET ROLE·백업 복원(결정 D6), 잠금 대기·문장 시간 초과 값, 다중 센터 처리량·대기 한계, 발송 작업자와 ShedLock의 다중 인스턴스 동작은 실험 대상이다.
-- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다(가입 인증번호 확인 10분, 탈퇴 비밀번호 확인 5분, 번호 변경 비밀번호 확인 10분은 사용자 결정 2026-12-20). 관리자 로그인은 아이디 + 비밀번호다(관리자 웹 U8). 문자와 가입 조회 한도는 V2·V16에서 확정했다. SMS 업체(결정 D8), 푸시 발송 주기, 개인정보의 보관·파기 정책은 미확정이다. 25 보관은 30일이며 기기 등록은 원 세션 소멸 조건도 적용한다. 신청 즉시 삭제 범위는 유지한다.
+- 최근 인증 허용 시간은 [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)에서 정했다(가입 인증번호 확인 10분, 탈퇴 비밀번호 확인 5분, 번호 변경 비밀번호 확인 10분은 사용자 결정 2026-12-20). V20 관리자 로그인은 아이디 + 비밀번호다(U8). 출시 전 [앱 관리자 로그인에만 인증 앱 OTP를 추가한다](06-security.md#app-admin). 문자와 가입 조회 한도는 V2·V16에서 확정했다. SMS 업체(결정 D8), 푸시 발송 주기, N-20의 1년 보관 외 개인정보의 보관·파기 정책은 미확정이다. 25 보관은 30일이며 기기 등록은 원 세션 소멸 조건도 적용한다. 신청 즉시 삭제 범위는 유지한다.
 - 기간제 이용 제한·지난 권 화면·공지 첨부·추가 알림·오인계 복구는 후속 범위다. P0에는 강사 계정·결제·QR 출석을 추가하지 않는다.
 
 > 2026-12-20 Spring Boot 전환 결정과 동시성 단순화 결정 1~9에 맞춰 개정했다([결정 기록](spring-migration-decision.md)). 전환 전 원문은 `git show 51030d8:docs/backend/05-database-functions.md`로 볼 수 있다.

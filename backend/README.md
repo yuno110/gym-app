@@ -148,6 +148,8 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 
 아이디를 입력하고 DB 비밀번호, 새 관리자 비밀번호와 확인 값을 비공개 프롬프트에 입력한다. 서버·작업·Flyway를 띄우지 않고 Spring JDBC 전용 함수만 실행한다. 최초 생성은 37에 이력이 있으면 거절한다. 복구는 현재 유일한 앱 관리자 아이디가 일치해야 하며 해당 계정의 모든 세션을 폐기한다. 실 운영 계정 생성은 시험에 포함되지 않는다. `AdminAuthIntegrationTest`는 격리 PostgreSQL 17의 운영 실행 역할로 같은 실행 함수와 관리자 HTTP를 시험한다.
 
+위 명령은 V20의 비밀번호 복구 범위다. [앱 관리자 로그인에만 적용할 인증 앱 OTP와 기기 분실 시 서버 초기화](../docs/backend/06-security.md#app-admin)는 출시 전 구현 목표다. 현재 명령은 OTP를 초기화하지 않는다.
+
 ### 설정과 비밀값
 
 - `application.yml`에는 비밀값이 없다. 접속 정보는 환경 변수 `GYM_DB_URL`, `GYM_APP_DB_USER`(기본 `gym_app`), `GYM_APP_DB_PASSWORD`, `GYM_DB_DEPLOY_USER`, `GYM_DB_DEPLOY_PASSWORD`로 받는다. 프로필 없이 실행하면 이 값이 없어서 기동이 실패한다.
