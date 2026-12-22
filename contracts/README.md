@@ -1,10 +1,10 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V25까지 구현한 **82개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V26까지 구현한 **83개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
-| [회원 앱](generated/member/) | X1, 01~25, 28, 32, 34, A1~6, password-check, E1, X8 | 38 |
+| [회원 앱](generated/member/) | X1, X2, 01~25, 28, 32, 34, A1~6, password-check, E1, X8 | 39 |
 | [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), X3~6, 35~38, 40·41, 45~52, X8 | 45 |
 
 ## 재현
@@ -17,7 +17,7 @@ npm ci --ignore-scripts
 npm test
 ~~~
 
-- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~25를 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
+- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~26을 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
 - `npm run typecheck`는 저장된 양쪽 SDK와 시험 코드의 타입만 검사한다. Docker 없이 실행할 수 있다.
 - 의도한 계약 변경은 `npm run generate`로 반영한 뒤 `npm test`를 실행한다. 생성 폴더의 예상 밖 파일은 자동으로 지우지 않는다. 이전 생성 파일인지 확인하고 정리한다. `git diff -- openapi.json generated`와 `git status --short`로 삭제·추가와 호환 영향을 함께 검토한다. 재생성 검사는 차이를 검출하며 변경의 하위 호환성이나 배포 여부를 판정하지 않는다.
 - 변경마다 [기존 백엔드 시험](../backend/README.md#시험)도 별도로 실행한다. Windows는 `backend`에서 `.\gradlew.bat test --rerun --console=plain`, 다른 환경은 `./gradlew test --rerun --console=plain`이다.
@@ -62,6 +62,7 @@ async function start(baseUrl: string, auth: string) {
 | 02 일반 로그인 또는 갱신 후 | 200 | `{"ok":true,"data":{"registered":true},"error":null}` |
 | 09 GET `/api/v1/me/centers` 등록 전 | 200 | `{"ok":true,"data":{"active":[],"requests":[],"globalUnread":false,"today":"2026-12-22"},"error":null}` |
 | 09 가입 미완료 | 403 | `{"ok":false,"data":null,"error":{"code":"SIGNUP_INCOMPLETE","retryable":false}}` |
+| X2 GET `/api/v1/me` | 200 | `{"ok":true,"data":{"name":"가상 회원","birthDate":"2000-01-01","gender":"female","phone":"821000000001","loginMethod":"phone"},"error":null}` |
 | 02 접근 토큰 누락 또는 세션 종료 | 401 | `{"ok":false,"data":null,"error":{"code":"SESSION_INVALID","retryable":false}}` |
 | 회원 토큰으로 X3, 관리자 토큰으로 02 또는 타 센터 X3 | 403 | `{"ok":false,"data":null,"error":{"code":"ACCESS_DENIED","retryable":false}}` |
 
@@ -180,9 +181,17 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 - 409 `STATE_CHANGED`가 새로 생긴 호출은 회원 13·14·19, 관리자 40·41·45·47·48이다. 이미 이 오류가 있던 06·20~22·24와 직원의 나머지 변경도 정지 중에는 같은 오류다.
 - [HTTP 예시](smoke.ts)의 `suspension`이 정지·재전송·X8·막힌 호출·복구를 부른다.
 
+<a id="v26-app"></a>
+
+**내 정보 조회와 번호 변경 결과(V26)** · 회원 `getProfile`(X2)이 더해졌다. 본인의 `name`·`birthDate`·`gender`·`phone`·`loginMethod`만 있고 회원 ID와 알림 설정은 없다. `phone`은 입력과 달리 `8210` 뒤 8자리다.
+
+- `changePhone`에 409 `PHONE_TAKEN`과 `PHONE_UNCHANGED`가 생겼다. 번호 점유는 더 이상 400 `INVALID_INPUT`이 아니다. `INVALID_INPUT`은 인증번호를 다시 입력하거나 새로 받는 경우다.
+- `changePhone`의 응답이 유실되면 `getProfile`의 `phone`을 새 번호와 견준다. [결과별 처리와 확인 순서](../docs/backend/07-api-specification.md#phone-change-result)는 07에 있다.
+- [HTTP 예시](smoke.ts)의 가입 흐름이 가입 전 거절, 프로필 수정 뒤 조회, 오입력, 변경, 재전송, 로그아웃 뒤 조회를 부른다. 다른 호출의 입력과 응답, 관리자 SDK는 그대로다.
+
 U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연결·해제 전용 X8은 구현 전에 폐기했다. 일반 변경의 R과 단건 X8은 유지한다. [V20 이후 목표](../docs/backend/07-api-specification.md#app-admin)는 위 18개와 직원 관리를 포함해 앱 관리자가 전체 센터 목록에서 센터를 직접 선택해 최고 관리자와 같은 업무를 조회·변경하는 것이다. 센터 소속이나 A를 만들지 않고 실제 앱 관리자 계정과 당시 자격, 대상 센터를 기록한다. [정지한 센터에서의 접근 제한과 대기 처리](../docs/backend/07-api-specification.md#center-status)는 V25에서 구현했다. 사유와 전후 값을 보여 주는 이력 상세, 로그인 시 인증 앱 OTP와 기록 조회도 후속이다.
 
-다른 앱 관리자 초기화, Y3 외의 Y 요청은 후속이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
+다른 앱 관리자 초기화, Y3 외의 Y 요청은 후속이다. 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
 
 ## 2026-12-22 작성 단계 시험
 
@@ -225,3 +234,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V25 센터 정지·복구 시험 (2026-12-22)
 
 `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 341회로 전체 82개 호출의 성공과 400·401·403·409·429·503을 확인했다. 정지·재전송·X8·복구와 정지 중 직원·회원의 거절, 기능별 가능 여부를 확인했고 회원 SDK에 상태 값과 정지 호출이 없음을 생성 때 검사한다.
+
+### V26 내 정보 조회와 번호 변경 결과 시험 (2026-12-22)
+
+`npm run generate`, `npm run typecheck`와 `npm test` 연속 3회로 OpenAPI와 생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 HTTP 347회로 전체 83개 호출의 성공과 400·401·403·409·429·503을 확인했다. 관리자 생성 파일은 바뀌지 않았다.

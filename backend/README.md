@@ -2,7 +2,7 @@
 
 회원 앱·관리자 웹의 앱 서버다. 저장소 안의 **독립 Gradle 프로젝트**이며 저장소 루트에는 빌드 파일을 두지 않는다(결정 D14). 설계 근거는 [전환 결정](../docs/backend/spring-migration-decision.md), [로컬 준비](../docs/backend/local-setup.md), [8단계 계획](../docs/plan/stages/08-backend.md)이다.
 
-현재 구현된 HTTP 호출 82개는 [OpenAPI 계약](../contracts/README.md)으로 관리한다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수), V2(인증 표 31~35, 주체 전달 함수, 인증 진입 함수), V3(회원 01·약관 02·가입 동의 03·기기 23·요청 결과 25, 가입 완료·가입 상태·번호 변경·탈퇴·기기 등록·로그아웃 기기 정리), V4(센터 05·관리 권한 04·센터 기본값 11·신청 06·제공 동의 07·센터 회원 08·종료 사본 09·승인 이력 10·개인 알림 21·거래 안 문맥 행 26, 실행 통로, 운영 O2·O3, 센터 검색·신청·취소·거절 카드 삭제·내 센터·표시 순서, 관리자 신청 목록·연결 후보·승인·거절·승인 연결, 탈퇴의 센터 정리, V3 이월 보완), V5(수업 종류 12·수업 회차 13·수강권 14·허용 종류 15·홀딩 16(표만)·예약과 대기 17·예약 사건 18·수강권 원장 19, 관리자 40·41·45, 회원 조회 13·14·16·17·18과 예약 22·취소 23·대기 24·대기 취소 25, 승격·마감 대기 정리·원장·소진·알림), V6(탈퇴·연결 종료 회원의 예약·대기 정리 `core.close_member_bookings`, 탈퇴 34에 연결), V7(탈퇴 정리의 26 문맥 행 검사를 현재 거래 행으로 좁힘), V8(센터 연결 끊기: 회원 미리보기 11·해제 12, 관리자 해제 38과 요약 알림 disconnected, 공용 `core.disconnect`), V9(회원 달력 15, 관리자 회원 상세 X5·수업 명단 X6, 회원·관리자 결과 확인 X8과 새 소유자 `gym_result_read`), V10(회원 홀딩 19·20·21, 관리자 수강권 회수 46·종료일 변경 47·횟수 조정 48·홀딩 취소 49, 관리자 대리 예약 50·취소 51·대기 취소 52, pass_changed 알림, 지난 상세의 회수권 이름과 새 소유자 `gym_past_pass`, 15·16 날짜 상한 검사), V11(X8 회차 노출 검사), V12(마감 대기·수업 및 수강권 예고), V13(알림·결과·인증·미완료 정리), V14(수강권 표시·사용 기간), V15(04 프로필·28 알림 내역·X1 앱 버전과 O4), V16(01 공개 가입 여부와 전용 집계 36), V17(관리자 계정·소속·발급), V18(관리자 로그인·세션), V19(센터 직원 계정·권한·결과·성공 이력), V20(코치의 업무별 접근과 응답 제한), V21(앱 관리자 내부 명령·처리자 참조와 센터 업무 이력), V22(앱 관리자의 센터 업무 18개와 X8), V23(앱 관리자의 직원 관리 8개와 X8, 직원 이력의 사유·전후 값), V24(앱 관리자의 센터 상세·생성·수정과 X8, 최고 관리자 발급 기준의 회원 검색·신청), V25(센터 정지·복구와 정지 중 제한·승격 중지)까지 있다. 출석(53)·수업 변경·발송 대기(24)와 해제의 발송 중단은 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
+현재 구현된 HTTP 호출 83개는 [OpenAPI 계약](../contracts/README.md)으로 관리한다. Flyway 기준선은 V1(역할·스키마·공통 시각 트리거·advisory 잠금 함수), V2(인증 표 31~35, 주체 전달 함수, 인증 진입 함수), V3(회원 01·약관 02·가입 동의 03·기기 23·요청 결과 25, 가입 완료·가입 상태·번호 변경·탈퇴·기기 등록·로그아웃 기기 정리), V4(센터 05·관리 권한 04·센터 기본값 11·신청 06·제공 동의 07·센터 회원 08·종료 사본 09·승인 이력 10·개인 알림 21·거래 안 문맥 행 26, 실행 통로, 운영 O2·O3, 센터 검색·신청·취소·거절 카드 삭제·내 센터·표시 순서, 관리자 신청 목록·연결 후보·승인·거절·승인 연결, 탈퇴의 센터 정리, V3 이월 보완), V5(수업 종류 12·수업 회차 13·수강권 14·허용 종류 15·홀딩 16(표만)·예약과 대기 17·예약 사건 18·수강권 원장 19, 관리자 40·41·45, 회원 조회 13·14·16·17·18과 예약 22·취소 23·대기 24·대기 취소 25, 승격·마감 대기 정리·원장·소진·알림), V6(탈퇴·연결 종료 회원의 예약·대기 정리 `core.close_member_bookings`, 탈퇴 34에 연결), V7(탈퇴 정리의 26 문맥 행 검사를 현재 거래 행으로 좁힘), V8(센터 연결 끊기: 회원 미리보기 11·해제 12, 관리자 해제 38과 요약 알림 disconnected, 공용 `core.disconnect`), V9(회원 달력 15, 관리자 회원 상세 X5·수업 명단 X6, 회원·관리자 결과 확인 X8과 새 소유자 `gym_result_read`), V10(회원 홀딩 19·20·21, 관리자 수강권 회수 46·종료일 변경 47·횟수 조정 48·홀딩 취소 49, 관리자 대리 예약 50·취소 51·대기 취소 52, pass_changed 알림, 지난 상세의 회수권 이름과 새 소유자 `gym_past_pass`, 15·16 날짜 상한 검사), V11(X8 회차 노출 검사), V12(마감 대기·수업 및 수강권 예고), V13(알림·결과·인증·미완료 정리), V14(수강권 표시·사용 기간), V15(04 프로필·28 알림 내역·X1 앱 버전과 O4), V16(01 공개 가입 여부와 전용 집계 36), V17(관리자 계정·소속·발급), V18(관리자 로그인·세션), V19(센터 직원 계정·권한·결과·성공 이력), V20(코치의 업무별 접근과 응답 제한), V21(앱 관리자 내부 명령·처리자 참조와 센터 업무 이력), V22(앱 관리자의 센터 업무 18개와 X8), V23(앱 관리자의 직원 관리 8개와 X8, 직원 이력의 사유·전후 값), V24(앱 관리자의 센터 상세·생성·수정과 X8, 최고 관리자 발급 기준의 회원 검색·신청), V25(센터 정지·복구와 정지 중 제한·승격 중지), V26(회원 내 정보 조회 X2와 번호 변경 A6의 결과 구별)까지 있다. 출석(53)·수업 변경·발송 대기(24)와 해제의 발송 중단은 다음 단계에서 더한다([대응표](docs/flyway-migration-map.md)).
 
 ## 구성
 
@@ -173,7 +173,7 @@ select id, name from app.centers
  order by name, id;
 ~~~
 
-V25는 모든 기존 센터를 운영 중·상태 버전 1로 시작하고 다른 값은 바꾸지 않는다. 배포 전 확인이나 자료 수정은 필요 없다.
+V25는 모든 기존 센터를 운영 중·상태 버전 1로 시작하고 다른 값은 바꾸지 않는다. 배포 전 확인이나 자료 수정은 필요 없다. V26은 함수와 열 권한만 바꾸고 표와 자료는 그대로 둔다.
 
 <a id="admin-auth"></a>
 
@@ -270,13 +270,14 @@ curl -s http://localhost:8080/actuator/health
 | PUT `/api/v1/auth/password` | A4 | 접근 토큰, 이 세션의 10분 안 인증번호 확인 또는 10분 안 비밀번호 확인(password-check·비밀번호 로그인) | INVALID_INPUT, PASSWORD_REUSED, REAUTH_REQUIRED, STATE_CHANGED, SESSION_INVALID |
 | POST `/api/v1/auth/password-check` | – | 접근 토큰 | INVALID_INPUT, LOGIN_LOCKED(429, 같은 세션 연속 5회 실패 뒤 15분. 동시 요청도 같은 상한, 판정 시각 방식도 A3와 같음), SESSION_INVALID |
 | POST `/api/v1/auth/refresh` | A5 | 갱신 토큰(본문) | SESSION_INVALID(재사용이면 세션 폐기) |
-| POST `/api/v1/auth/phone-change` | A6 | 접근 토큰, 이 세션의 10분 안 비밀번호 확인, 본문 `phone`·`code`(A1 change_phone으로 받은 새 번호의 인증번호) | INVALID_INPUT(오입력·번호 점유), OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED, REAUTH_REQUIRED, SESSION_INVALID |
+| POST `/api/v1/auth/phone-change` | A6 | 접근 토큰, 이 세션의 10분 안 비밀번호 확인, 본문 `phone`·`code`(A1 change_phone으로 받은 새 번호의 인증번호) | INVALID_INPUT(오입력, 받은 인증번호 없음·이미 씀), PHONE_TAKEN(409, 인증번호는 맞지만 다른 계정이 쓰는 번호), PHONE_UNCHANGED(409, 이미 본인 번호), OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED, REAUTH_REQUIRED, SESSION_INVALID |
 | POST `/api/v1/auth/logout` | E1 | 접근 토큰, 본문 `requestId` 필수·`deviceId` 선택 | INVALID_INPUT, STATE_CHANGED(등록된 기기가 있는데 `deviceId` 생략), SESSION_INVALID(이미 끝난 세션) |
 
 ### 회원 API (07 2장·3장·6장)
 
 | 메서드·경로 | ID | 인증 | 주요 오류 코드 |
 |---|---|---|---|
+| GET `/api/v1/me` | X2 | 가입 완료 회원. 본인 `name`·`birthDate`·`gender`·`phone`(8210 형식)·`loginMethod`. 센터 등록과 무관하다. A6 응답 유실도 이 조회로 [확인](../docs/backend/07-api-specification.md#phone-change-result)한다 | SIGNUP_INCOMPLETE, ACCESS_DENIED(관리자), SESSION_INVALID |
 | GET `/api/v1/me/signup-status` | 02 | 접근 토큰 | SESSION_INVALID, ACCESS_DENIED(관리자 전용 계정) |
 | POST `/api/v1/me/signup` | 03 | 접근 토큰, 이 세션의 10분 안 인증번호 확인과 비밀번호 설정. 본문 `name`·`birthDate`·`gender`·`termIds`(service·privacy 현행본)·`requestId` | INVALID_INPUT(이름·성별·만 14세), TERMS_CHANGED(409), REAUTH_REQUIRED, REQUEST_CONFLICT(409), STATE_CHANGED(번호 선점), ACCESS_DENIED, SESSION_INVALID |
 | PUT `/api/v1/me/profile` | 04 | 가입 완료 회원. 본문 `name`·`birthDate`·`gender`·`requestId` 필수. 양끝 유니코드 공백을 제거하고 내부 공백은 보존한다. 본인 세 필드를 교체하고 `memberId`를 돌려준다. X8은 `update_profile`, C 생략, 같은 세 필드로 해시를 대조한다. 두 호출 모두 R은 8-4-4-4-12 형식 UUID 문자열만 받는다 | INVALID_INPUT(공백 이름·만 14세 미만 포함), REQUEST_CONFLICT, SIGNUP_INCOMPLETE, SESSION_INVALID, ACCESS_DENIED |
@@ -335,7 +336,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 
 ## 시험
 
-[OpenAPI 계약 시험](../contracts/README.md)은 별도 명령이다. `contracts/`에서 `npm ci --ignore-scripts` 후 `npm test`를 실행한다. `contractTest` 전용으로 springdoc을 불러오고 MockMvc로 전체 82개 호출을 추출한다. 일반 `test`와 운영 앱에는 springdoc이나 Node 의존성이 없다. 명세를 갱신할 때는 같은 폴더에서 `npm run generate` 후 `npm test`를 실행한다.
+[OpenAPI 계약 시험](../contracts/README.md)은 별도 명령이다. `contracts/`에서 `npm ci --ignore-scripts` 후 `npm test`를 실행한다. `contractTest` 전용으로 springdoc을 불러오고 MockMvc로 전체 83개 호출을 추출한다. 일반 `test`와 운영 앱에는 springdoc이나 Node 의존성이 없다. 명세를 갱신할 때는 같은 폴더에서 `npm run generate` 후 `npm test`를 실행한다.
 
 ~~~powershell
 .\gradlew.bat test          # PowerShell
@@ -346,7 +347,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 ~~~
 
 - Testcontainers가 개발용 Compose 컨테이너와 별개인 일회용 `postgres:17` 컨테이너를 띄우고(같은 initdb 스크립트·시간대), Flyway를 배포 계정으로 적용한 뒤 앱을 `gym_app`으로 띄운다. 개발용 DB가 꺼져 있어도 된다.
-- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1~V25 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
+- `SkeletonIntegrationTest`: 헬스 UP(db 포함, 세부 값 없음), 나머지 경로 거절, Flyway V1~V26 적용·PG 17·시간대, 역할 속성·스키마 소유·함수 실행 권한·기본 권한 회수·구성원 SET/INHERIT FALSE, 시각 트리거, 잠금 키 규약, `lock_account`의 거래 한정 잠금(다른 연결이 같은 키를 못 잡고 커밋 뒤 풀림), NULL 거절(22004), `gym_app`의 잠금 함수 호출 거절(42501).
 - `auth.StaffAccountIntegrationTest`는 격리 PostgreSQL 17에서 직원 계정 HTTP, U43 의존 조합, 처리 중 X8과 롤백, 중복과 경합, 자격·A 회수, 이력 열람 및 실행 권한을 확인한다.
 - `auth.StaffBusinessIntegrationTest`는 코치별 DB 권한·HTTP 응답과 변경·X8, 51의 경고 변경·마감 조건, 요청 키·센터 잠금 대기 중 회수와 재부여, 이종 결과 참조 보호를 확인한다.
 - `auth.PhoneStatusIntegrationTest`, `auth.PhoneStatusGlobalLimitIntegrationTest`는 01·02의 분리, 가입 전후와 탈퇴, 등록·미등록의 동일한 제한, 동시 요청·창 경계·OTP 독립성, HMAC 열과 권한, 24시간 정리를 확인한다.
@@ -375,6 +376,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 - `auth.HoldPassConcurrencyIntegrationTest`(V10): 실제 스레드로 19×22(같은 권, 한쪽만 성공), 46×22(유효 예약 0·복구), 같은 M·L의 50 두 건(한 건), 49×21(원장 한 건), 같은 권의 19 두 건(한 건). 각 기본 5회, 매 시험 뒤 원장 합·예약당 원장 1·회원 확정 ≤ 정원·회수권 미래 예약 0·홀딩 구간 예약 0·26 0건.
 - `auth.CalendarRosterResultIntegrationTest`는 22·24 X8의 미노출·없는 회차 응답 일치와 과거 성공을, `auth.MemberPassPeriodIntegrationTest`는 시작 전·종료일·0회 표시와 예약·승격 경계를 HTTP로 확인한다.
 - `auth.ScheduledCenterIntegrationTest`·`auth.ScheduledCleanupIntegrationTest`는 실제 권한, 마감·예고·보관·미완료 경계, 잠금과 재실행을 검사한다. `auth.SpringScheduledIntegrationTest`는 실제 Spring cron과 두 JDBC 잠금 제공자의 경합을 확인한다.
+- `auth.MyProfilePhoneChangeIntegrationTest`(V26): X2의 본인 값과 키, 04·A6 직후 값, 가입 미완료·탈퇴·만료·로그아웃·관리자, 센터 없음·정지, 함수 권한. A6 결과별 인증번호 소진·시도·번호, 점유와 오입력의 응답 비교, 두 계정·가입·같은 요청의 동시 경합, 응답을 읽지 않고 끊은 요청의 X2 확인, 로그의 번호 부재.
 - `auth.MemberCarryoverIntegrationTest`(V3 이월): 04 매핑(회수 포함) 계정의 02·03 ACCESS_DENIED, A6 OTP_EXPIRED·OTP_ATTEMPTS_EXCEEDED, 가입×번호 변경 경합(T03) 뒤 31·01 번호 일치, 탈퇴×기기 등록 경합의 SESSION_INVALID, 기기 등록×갱신 토큰 재사용·로그아웃 경합의 교착 없음.
 - `auth.SmsProfileTest`, `auth.AuthRulesTest`: 운영 프로필의 가짜 발송기 비활성, 비밀번호·번호·최근 인증 규칙.
 - **경합 시험 반복 횟수**: `BookingConcurrencyIntegrationTest`의 N2(기본 3회)·N3(5회)·N4(6회)·N9(4회)와 `WithdrawalBookingIntegrationTest`의 N15·탈퇴×다른 회원 취소(각 4회), `DisconnectIntegrationTest`의 경합 네 시험(각 4회), `CalendarRosterResultIntegrationTest`의 N7(3회), `HoldPassConcurrencyIntegrationTest`의 다섯 시험(각 5회)은 Gradle 속성 `concurrencyRounds`(시스템 속성 `gym.test.concurrencyRounds`, 1~5000)를 주면 모두 그 횟수로 반복한다. 없으면 위 기본값이다. 05 10장의 "30회 이상 반복"은 예를 들어 `./gradlew test --rerun -PconcurrencyRounds=30 --tests "com.gymapp.auth.BookingConcurrencyIntegrationTest" --tests "com.gymapp.auth.WithdrawalBookingIntegrationTest" --tests "com.gymapp.auth.DisconnectIntegrationTest" --tests "com.gymapp.auth.CalendarRosterResultIntegrationTest" --tests "com.gymapp.auth.HoldPassConcurrencyIntegrationTest"`(PowerShell은 `.\gradlew.bat`, 같은 인자)로 돌린다. N1의 동시 인원(20명)은 반복 횟수가 아니라 바꾸지 않는다.
