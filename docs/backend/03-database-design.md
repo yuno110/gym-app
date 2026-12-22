@@ -463,7 +463,7 @@ CREATE UNIQUE INDEX one_debit_or_refund
 
 | 테이블 | 주요 열 | 제약과 쓰임 |
 |---|---|---|
-| `announcements` | `center_id`, `admin_id`, `title`, `body`, `is_pinned`, `published_at` | 고정 우선, 등록일 내림차순이에요. P1 이미지는 별도 첨부 테이블로 연결해요. |
+| `announcements` | `center_id`, `admin_id?`, `app_action_id?`, `title`, `body`, `is_pinned`, `published_at` | 고정 우선, 등록일 내림차순이에요. 작성자는 센터 관리자와 앱 관리자 처리 기록 중 하나예요(V33). P1 이미지는 별도 첨부 테이블로 연결해요. |
 | `notifications` | `member_id`, `center_id`, `kind`, `event_key`, `title`, `body`, `class_id?`, `push_before?`, `pass_id?`, `announcement_id?`, `read_at?` | `(member_id, event_key)` 고유. 원인이 된 변경 건과 종류를 조합해요. |
 | `notification_preferences` | `member_id`, `kind`, `enabled` | 앞 두 열이 PK예요. 값이 없으면 켜짐이에요. 전체 스위치는 `members.push_enabled`에 있어요. |
 | `push_devices` | `member_id`, `session_id`, `token`, `platform`, `registered_at` | 토큰과 회원·세션 쌍이 각각 고유해요. 세션 ID는 검증한 JWT에서 읽어요. 토큰이 바뀌면 같은 회원·세션의 이전 등록과 제출 토큰의 기존 등록, 양쪽의 발송 행을 한 거래에서 새 등록으로 교체해요. 이전 발송은 복사하지 않아요. |

@@ -648,6 +648,18 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V31 `core.create_class` | 공백 제목을 거절한다 |
 | 없음 | `core.admin_create_hold`·`core.hold_notice`·`private.old_integer` |
 
+## V33 공지와 알림 읽음 (2026-12-23)
+
+[V33](../src/main/resources/db/migration/V33__announcements_and_read_state.sql)은 54, 회원·관리자의 26·27, 29·30을 연다. V1~32의 파일과 기존 행의 값은 그대로다. 권한은 [06 V33](../../docs/backend/06-security.md#v33-app)에 있다.
+
+| 기존 구현 | V33 변경 |
+|---|---|
+| V4 `app.notifications`의 `announcement_id` | 같은 센터의 20을 가리키는 외래 키를 더했다 |
+| V20 04의 제한 정책 `admin_reads_results` | 공지 관리 권한만 있는 코치도 X8에서 자기 결과를 찾게 했다 |
+| V27 `private.activity_rows` | 공지 제목을 표시한다. 코치는 `notice_read`가 있을 때만 본다 |
+| V32 `private.command_arguments`·`accept_command`·`run_command`·`get_command_result`·`business_access`·`app_business_actor`·`activity_operations`, `center_actions`의 동작 CHECK | 새 동작을 더했다. X8은 29·30도 확인한다 |
+| 없음 | 20 `app.announcements`, `gym_notice_read`·`gym_inbox_write`, `core.publish_announcement`·`core.notify_announcement`, 조회 네 개와 `private.mark_read`·`mark_all_read`·`mark_notifications`·`read_input` |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

@@ -368,10 +368,10 @@ core.refresh_exhaustion(P) → exhausted_on:d?는 발급·확정·취소·조정
 
 | 주체·입력 → 결과 | 처리·예 |
 |---|---|
-| 관리자 publish_announcement(title,body,is_pinned) → G | 센터 실행 통로로 20(C,A,제목,본문,고정,published_at) 생성 → 08.active별 announcement 생성이다. 공백 제목·본문은 INVALID_INPUT, 알림 생성 실패는 게시도 롤백한다. 수정·삭제는 P0에 없다. |
-| 등록 또는 관리자 list_announcements(C), get_announcement(C,G) | 20을 is_pinned 내림차순, published_at 내림차순, id 순으로 읽어 G·제목·고정·게시일을 반환한다. 상세는 본문을 더한다. 타 센터 G는 ACCESS_DENIED다. |
+| 관리자 publish_announcement(title,body,is_pinned) → G | 센터 실행 통로로 20(C,A,제목,본문,고정,published_at) 생성 → 08.active별 announcement 생성이다. 공백 제목·본문은 INVALID_INPUT, 알림 생성 실패는 게시도 롤백한다. 수정·삭제는 P0에 없다. V33 구현. 상한은 `core.publish_announcement`가 새로 저장할 때만 검사하고, 알림은 `core.notify_announcement`가 한 문장으로 모두 만든다. |
+| 회원 list_announcements(C), get_announcement(C,G), 관리자 list_center_announcements(C), get_center_announcement(C,G) (V33) | 20을 is_pinned 내림차순, published_at 내림차순, id 순으로 읽어 G·제목·고정·게시일을 반환한다. 상세는 본문을 더한다. 타 센터 G는 ACCESS_DENIED다. 회원은 등록을 먼저, 센터 정지를 그다음에 보고 정지면 G와 무관하게 STATE_CHANGED다. |
 | 회원 list_notifications(C?) | 21 본인의 표시 범위에서 created_at 최신순으로 F·C·종류·제목·본문·시각·read_at·이동 정보를 반환한다. C가 없으면 전역 예외만, 지정 시 현재 active일 때만 그 일반 내역을 더한다. 미등록은 ACCESS_DENIED다. V15의 함수와 RLS가 같은 t에서 세션·본인·30일 미만·등록 조건을 확인한다. 읽음 처리는 하지 않는다. 관리자는 접근할 수 없다. |
-| 회원 mark_read(C?,F) → F, mark_all_read(C?) → OK | 동일 범위의 read_at IS NULL만 현재 시각으로 바꾼다. 이미 읽은 시각은 유지한다. 단건 범위 밖은 ACCESS_DENIED다. 모두 읽음은 다른 센터 일반 건을 보존한다. |
+| 회원 mark_read(C?,F) → F, mark_all_read(C?) → OK (V33) | 동일 범위의 read_at IS NULL만 현재 시각으로 바꾼다. 이미 읽은 시각은 유지한다. 단건 범위 밖은 ACCESS_DENIED다. 모두 읽음은 다른 센터 일반 건을 보존하고, 잠금을 기다리기 전에 보이던 미읽음만 골라 처리하는 동안 확정된 알림은 그대로 둔다. 본인 01을 잠그고 25에 결과를 남긴다. 센터는 잠그지 않는다. |
 | 회원 set_push_preferences(push_enabled?,items:jsonb?) → OK | 적어도 한 변경이 필요하다. 01 전체 값과 22의 (N,kind)별 enabled를 삽입·갱신한다. items는 12종 중 서로 다른 kind:s와 enabled:b의 배열이다. 모르는 종류는 전체 거절한다. 전체 OFF여도 21은 생성한다. |
 | 회원 register_device(token,platform,reset:b) → V | 공백 토큰은 거절하고 01이 없으면 SIGNUP_INCOMPLETE다(회원 기준선 단계 V3 구현, 제출 토큰 잠금은 advisory 72007). 요청 키와 본인 01 잠금 후 종료 여부와 25를 재검사한다. 신규 요청만 제출 토큰 단위 거래 잠금(행 부재 포함)을 잡고, 같은 N·S 또는 제출 토큰에 해당하는 23을 id순으로 잠근 뒤 새 문장으로 두 조건과 세션을 재검사한다. 같은 N·S·토큰에 reset=false일 때만 V를 유지하고 platform과 이전과 구별되는 registered_at만 갱신한다. 그 외에는 두 조건의 합집합(0~2행)과 종속 24 전부를 삭제하고 새 V 한 건과 25를 함께 커밋한다. 첫 등록도 이 경로다. 인계는 이전 S 종료를 대신하지 않는다. 같은 R·해시 재시도와 X8은 원 S에 과거 결과만 반환하며 교체를 재실행하지 않는다. 25에 원 S 사본을 저장하고 생성 30일 경과와 원 S 소멸이 모두 충족될 때까지 보존한다. |
 | 회원 remove_device(V?) → OK | 로그아웃 한 거래 안에서 호출한다(E1 진입 함수 `private.auth_logout`만 부름, 회원 기준선 단계 V3 구현). 01 잠금 후 자기 N·현재 S의 23을 모두 확인한다. 01이 없는 세션은 기기 처리 없이 넘어간다. V 생략은 미등록일 때만 허용하고 등록이 있으면 STATE_CHANGED다. 지정한 V가 이미 없거나 인계됐다면 그 행은 건드리지 않는다. 해당 N·S의 기기와 종속 24 삭제, 32의 S 삭제를 함께 커밋한다. 실패하면 모두 롤백하고 세션은 유지된다. |
@@ -403,7 +403,7 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 | class_cancelled, class_reminder | 폐강은 L이다. 시작 전 알림은 B를 쓰고 13.starts_at을 21.push_before에 복사한다. 17.reminder_created_at으로 21 삭제 후에도 재생성을 막는다. 폐강은 개별 취소 알림을 대체한다. 지난 수업 대리 추가·취소에는 제목으로 과거 기록이라고 표시한다. V31부터 폐강과 대기 종료 본문은 날짜와 수업 이름을 넣은 문장이다. 60자를 넘으면 수업 이름만 줄여 문장 끝을 남긴다. |
 | pass_issued, pass_changed | P와 대표 19.id. 발급 또는 회수·기간·횟수 변경·관리자 홀딩 취소의 전후와 홀딩 정리를 요약한다. V32부터 센터의 대신 홀딩 신청도 보낸다. 회원이 직접 신청하면 보내지 않는다. |
 | pass_expiring | P와 현재 ends_on 조합. 종료일 변경 뒤에는 새 날짜를 검사한다. C 잠금 후 21 삽입 직전에 권마다 D와 `(clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date`가 모두 현재 ends_on−5인지 확인한다. [PostgreSQL 시각 함수](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)의 now()·CURRENT_TIMESTAMP는 거래 시작 시각이므로 실제 검사 시각으로 쓰지 않는다. 하나라도 다르면 해당 권은 21·24 생성 0건이다. |
-| announcement | G. 게시 직후 제목과 요약을 담는다. |
+| announcement | G. 제목은 “새 공지”, 본문은 공지 제목이다. 60자를 넘으면 앞 59자와 “…”를 쓴다. |
 
 21 신규 생성 직후 01.push_enabled와 22.enabled(누락 true)가 모두 켜진 경우에만 23의 본인 유효 세션 기기별로 24(N,F,V,status=pending,attempts=0,available_at=현재)를 쓴다. (F,V)는 유일하다. 23의 회원·세션 고유 제약으로 한 F에 같은 S의 발송은 최대 한 건이다. 교체와 경합해 부모 FK 충돌로 롤백되면 전체 거래를 재시도한다. 기기 0대도 F는 유지한다. 해제 때 기존 일반 미발송 건은 pending·sending에서 조건부 skipped(기한 NULL)로 정리해 재연결 뒤 지연 발송을 피한다.
 
