@@ -126,7 +126,7 @@ const RESUME_EFFECTS = [
 ];
 
 const suspendKey = c => (c.suspended ? "resume/" : "suspend/") + c.id;
-const centerNow = ctx => ({ ...Sample.centers.find(c => c.id === ctx.args.c), ...(ctx.ui.changed || {})[ctx.args.c] });
+const centerNow = ctx => Sample.centers.find(c => c.id === ctx.args.c);
 
 Proto.start({
   title: "2 센터 목록·상세", first: "home", role: "app",
@@ -157,9 +157,8 @@ Proto.start({
   view(ctx) {
     const u = ctx.ui;
     if (ctx.role !== "app") return { template: "screen-denied", model: {}, frame: { kind: "center", pane: "full" } };
-    const over = u.changed || {};
-    const centers = Sample.centers.map(c => ({ ...c, ...over[c.id] }));
-    const stub = n => ctx.link(null, { s: "stub", n });
+    const { centers } = Sample;
+    const { FILE } = Frame;
     const badge = c => (c.suspended ? { chip: "chip--warn", state: "정지" } : { chip: "chip--accent", state: "운영 중" });
     const enter = c => ctx.link(Frame.FILE.classes, { s: "", center: c.id, stop: c.suspended ? "1" : "" });
     const q = (u.search || "").trim();
@@ -173,10 +172,10 @@ Proto.start({
     const detailBlock = u.list ? null : !c ? block.empty("센터를 골라 주세요", "목록에서 고르면 여기에 상세가 보여요.", { icon: "center" })
       : u.detail === "loading" ? block.loading("센터 정보를 불러오고 있어요") : u.detail === "error" ? block.error("센터 정보를 불러오지 못했어요", "reload-detail") : null;
     const unsure = !!c && Frame.unsure.has(ctx, suspendKey(c));
-    const center = c && !detailBlock && !u.list ? { ...c, ...badge(c), code: "가상-" + c.id.slice(1).padStart(4, "0"), head: c.issued ? "최고 관리자 발급됨" : "최고 관리자 미발급", enter: enter(c), edit: stub("센터 기본 정보 수정"), account: stub("계정 상세"), issue: stub("최고 관리자 계정 생성"),
+    const center = c && !detailBlock && !u.list ? { ...c, ...badge(c), code: "가상-" + c.id.slice(1).padStart(4, "0"), head: c.issued ? "최고 관리자 발급됨" : "최고 관리자 미발급", enter: enter(c), edit: ctx.link(FILE.centerForm, { s: "edit", c: c.id }), account: ctx.link(FILE.accounts, { s: "detail", a: c.headId }), issue: ctx.link(FILE.accounts, { s: "new", c: c.id }),
       limits: SUSPEND_LIMITS.concat(c.issued ? SEARCH_LIMIT : NOT_SEARCHED), unsure: unsure || null, unsureBy: unsure ? "zone-note" : null, zone: unsure ? Frame.unsure.text(c.suspended ? "복구" : "정지") : c.suspended ? "복구하면 정지로 막혔던 일을 다시 할 수 있어요." : "정지하면 직원은 조회만 할 수 있어요." } : null;
     const model = {
-      list: { count: u.list && u.list !== "empty" ? null : found.length + "곳", create: stub("센터 생성"), search: u.search || "", refreshing: u.refreshing === "list", block: listBlock,
+      list: { count: u.list && u.list !== "empty" ? null : found.length + "곳", create: ctx.link(FILE.centerForm, { s: "new" }), search: u.search || "", refreshing: u.refreshing === "list", block: listBlock,
         notes: u.stale ? [{ tone: "notice--warn", role: "alert", title: "새로 읽지 못했어요", text: "아래 내용은 최신이 아닐 수 있어요.", act: "reload-list", actLabel: "다시 시도" }] : [],
         rows: listBlock ? null : found.map(x => ({ ...x, ...badge(x), head: x.issued ? "최고 관리자 발급됨" : "최고 관리자 미발급", missing: !x.issued, current: x.id === ctx.args.c ? "true" : null, href: ctx.link(null, { s: x.suspended ? "suspended" : x.issued ? "detail" : "unissued", c: x.id }), enter: enter(x), enterLabel: `${x.name}, ${x.address} 센터 들어가기` })) },
       detail: { block: detailBlock, notes: [] }, center
@@ -210,9 +209,9 @@ Proto.start({
       if (!(ctx.ui.reason || "").trim()) return ctx.set({ reasonError: true }, "reason");
       ctx.set({ suspend: "busy", reasonError: false });
       ctx.later(900, () => {
-        const id = ctx.args.c;
         const now = centerNow(ctx);
-        ctx.set({ suspend: null, reason: "", changed: { ...ctx.ui.changed, [id]: { suspended: !now.suspended } }, toast: now.suspended ? "센터를 복구했어요" : "센터를 정지했어요" }, "suspend-open");
+        ctx.record({ t: now.suspended ? "resume" : "suspend", c: now.id });
+        ctx.set({ suspend: null, reason: "", toast: now.suspended ? "센터를 복구했어요" : "센터를 정지했어요" }, "suspend-open");
       });
     }
   }

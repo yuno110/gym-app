@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>센터 생성·수정 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 센터 생성과 기본 정보 수정. 생성은 PC에서 왼쪽 기본 정보·오른쪽 예약 규칙, 휴대폰은 한 열 -->
+<template id="screen-center-form">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><h1 class="heading" id="page-title" data-text="page.title"></h1><button type="button" class="btn btn--icon" data-if="page.edit" data-act="reload" data-key="reload" aria-label="센터 기본 정보 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
+  <div class="notice notice--surface" data-if="page.lead"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="page.lead" data-temp></p><p data-if="page.leadText" data-text="page.leadText" data-temp></p></div></div>
+  <div data-each="note : page.notes" data-use="notice"></div>
+  <div class="panel" data-if="page.block"><div data-use="block" data-with="block: page.block"></div></div>
+  <form class="form" novalidate data-if="form" data-class="form--narrow: page.edit" data-submit="center-submit">
+    <div data-use="form-errors"></div>
+    <div class="form-columns">
+      <section class="panel" aria-labelledby="basic-title"><div class="panel-head"><h2 class="subheading" id="basic-title">기본 정보</h2></div>
+        <div class="fields">
+          <div data-each="x : basics"><div data-use="form-field" data-with="f: x.f"></div>
+            <p class="changed-line" data-if="page.edit" data-attr="data-live: x.live"><span class="chip chip--accent" data-if="x.changed" data-temp>바꿈</span><span class="field-help" data-if="x.changed" data-text="x.was" data-temp></span></p></div>
+        </div></section>
+      <section class="panel" aria-labelledby="rules-title" data-if="rules"><div class="panel-head"><h2 class="subheading" id="rules-title">예약 규칙</h2></div>
+        <div class="fields"><div class="field-slot" data-each="f : rules" data-use="form-field"></div></div></section>
+    </div>
+    <div class="form-bar" data-live="bar">
+      <a class="btn btn--neutral" data-if="!page.edit" data-attr="href: page.back" data-key="back">취소</a>
+      <button type="button" class="btn btn--neutral" data-if="page.edit" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy" data-temp>되돌리기</button>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-text="page.run"></button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+    </div>
+  </form>
+</section>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="js/rule-fields.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block, FILE } = Frame;
+const isEdit = ctx => ctx.s.startsWith("edit");
+const formId = ctx => (isEdit(ctx) ? "basic" : "center");
+const trim = v => String(v || "").trim();
+/* 같은 이름의 센터는 알리기만 하고 막지 않는다 */
+const sameName = ctx => { const name = trim(Form.values(ctx, formId(ctx)).name); return !!name && Sample.centers.some(c => trim(c.name) === name && c.id !== (isEdit(ctx) ? ctx.args.c : null)); };
+const basicDefs = ctx => [
+  { name: "name", label: "센터 이름", kind: "text", need: true, max: 100, empty: "센터 이름을 입력해 주세요.", help: sameName(ctx) ? "같은 이름의 센터가 있어요. 주소로 구별할 수 있는지 확인해 주세요." : null },
+  { name: "address", label: "주소", kind: "text", need: true, max: 200, empty: "주소를 입력해 주세요." },
+  { name: "phone", label: "전화번호", kind: "text", need: true, max: 50, empty: "전화번호를 입력해 주세요." },
+  { name: "hours", label: "운영 시간", kind: "area", rows: 3, need: true, max: 500, empty: "운영 시간을 입력해 주세요." },
+  { name: "intro", label: "소개", kind: "area", rows: 5, need: true, max: 2000, empty: "소개를 입력해 주세요." }
+];
+const KEYS = ["name", "address", "phone", "hours", "intro"];
+/* 규칙 칸 아래에는 뜻을, 숫자를 넣으면 일·시간으로 푼 말을 보인다 */
+const ruleDefs = ctx => { const v = Form.values(ctx, "center"); return RuleFields.defs(x => RuleFields.say(x.name, v[x.name]) || x.mean); };
+const defsOf = ctx => (isEdit(ctx) ? basicDefs(ctx) : [...basicDefs(ctx), ...ruleDefs(ctx)]);
+const centerOf = ctx => Sample.centers.find(c => c.id === ctx.args.c);
+const nowOf = ctx => { const c = centerOf(ctx); return c ? { ...Object.fromEntries(KEYS.map(k => [k, c[k]])), ...ctx.ui.now } : {}; };
+const changedOf = ctx => { const v = Form.values(ctx, "basic"); const now = nowOf(ctx); return KEYS.filter(k => (v[k] || "") !== now[k]); };
+const saveId = ctx => (isEdit(ctx) ? "centerEdit/" + ctx.args.c : "centerNew/" + trim(Form.values(ctx, "center").name));
+const lines = v => String(v).split("\n").filter(l => l.trim());
+
+const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
+const FILLED = { name: "가상 늘봄 필라테스", address: "가상시 서구 예시로 12, 2층", phone: "02-0000-0000", hours: "평일 06:30~22:30\n토요일 09:00~15:00", intro: "소도구와 기구를 함께 쓰는 소규모 그룹 수업을 운영하는 가상 센터예요.", open: "10080", book: "30", cancel: "180", remind: "60", wait: "3" };
+const NEW_ID = "centerNew/" + FILLED.name;
+const PHONE = { phone: "02-0000-0001" };
+
+Proto.start({
+  title: "14 센터 생성·수정", first: "new", role: "app", frame: ctx => ({ kind: ctx.role === "app" ? "admin" : "center" }),
+  states: [
+    st("센터 생성", "new", "빈 입력", "AP 3.3절, U7·54·66"),
+    st("센터 생성", "new-filled", "입력을 마침", "AP 3.3절", {}, { forms: { center: FILLED } }),
+    st("센터 생성", "new-same", "같은 이름의 센터가 있음", "AP 3.3절 이름 알림", {}, { forms: { center: { ...FILLED, name: "가상 새벽 요가" } } }, "막지 않는다"),
+    st("센터 생성", "new-invalid", "고칠 곳이 있음", "AP 3.3절 입력 값의 뜻과 규칙, U66", {}, { tried: { center: true }, forms: { center: { ...FILLED, name: " ", address: "가".repeat(201), open: "30", book: "60", remind: "0" } } }),
+    st("센터 생성", "new-ask", "생성 확인창", "AP 3.3절 확인창", {}, { forms: { center: FILLED }, ask: { id: NEW_ID, phase: "form" } }),
+    st("센터 생성", "new-error", "일시 장애", "CM 4.2절", {}, { forms: { center: FILLED }, ask: { id: NEW_ID, phase: "error" } }),
+    st("센터 생성", "new-unknown", "생성 결과를 확인하지 못함", "AP 3.3절 ⑤, CM 4.3절", {}, { forms: { center: FILLED }, ask: { id: NEW_ID, phase: "unknown" } }),
+    st("센터 생성", "new-leave", "입력하다가 나가기", "CM 3.3절", {}, { forms: { center: { name: "가상 늘봄 필라테스" } }, leaving: { href: "flow-2-centers.html?role=app&panel=0" } }),
+    st("기본 정보 수정", "edit", "현재값", "AP 3.4절", { c: "c2" }),
+    st("기본 정보 수정", "edit-changed", "값을 고침", "AP 3.4절 바뀐 칸 표시", { c: "c2" }, { forms: { basic: PHONE } }),
+    st("기본 정보 수정", "edit-ask", "저장 확인창", "AP 3.4절", { c: "c2" }, { forms: { basic: PHONE }, ask: { id: "centerEdit/c2", phase: "form" } }),
+    st("기본 정보 수정", "edit-drift", "그사이 다른 사람이 바꿈", "AP 3.4절, 2.3절 STATE_CHANGED", { c: "c2" }, { forms: { basic: PHONE }, now: { hours: "평일 06:00~23:00, 토요일 09:00~14:00" }, drift: true }, "고친 값은 남기고 바뀐 칸을 알린다"),
+    st("기본 정보 수정", "edit-unknown", "저장 결과를 확인하지 못함", "AP 3.4절, CM 4.3절", { c: "c2" }, { forms: { basic: PHONE }, ask: { id: "centerEdit/c2", phase: "unknown" } }),
+    st("기본 정보 수정", "edit-loading", "불러오는 중", "CM 4.1절", { c: "c2" }, { load: "loading" }),
+    st("기본 정보 수정", "edit-error", "현재값을 읽지 못함", "AP 3.4절, CM 4.1절", { c: "c2" }, { load: "error" }),
+    st("기본 정보 수정", "edit-missing", "볼 수 없는 센터", "AP 2.3절", { c: "none" })
+  ],
+  enter(ctx) {
+    const u = ctx.ui;
+    u.base = isEdit(ctx) ? nowOf({ ...ctx, ui: {} }) : {};
+    const id = formId(ctx);
+    u.forms = { [id]: { ...u.base, ...(u.forms || {})[id] } };
+  },
+  dirty: ctx => Form.dirty(ctx, formId(ctx), ctx.ui.base),
+  view(ctx) {
+    if (ctx.role !== "app") return { template: "screen-denied", model: {}, frame: { kind: "center", pane: "full" } };
+    const u = ctx.ui;
+    const edit = isEdit(ctx);
+    const c = edit ? centerOf(ctx) : null;
+    const back = edit ? ctx.link(FILE.centers, { s: "detail", c: ctx.args.c }) : ctx.link(FILE.centers, { s: "none" });
+    const page = { edit, title: edit ? "센터 기본 정보 수정" : "센터 생성", back, notes: [] };
+    const model = { page, form: null };
+    const view = { template: "screen-center-form", model, dialogs: [], sub: edit ? "센터 목록" : "센터 생성", frame: { kind: "admin", pane: "full", back, backLabel: edit ? "센터 상세로" : "센터 목록으로" } };
+    page.block = u.load === "loading" ? block.loading("센터 정보를 불러오고 있어요") : u.load === "error" ? block.error("센터 정보를 읽을 수 없어 수정할 수 없어요", "load")
+      : edit && !c ? block.empty("이 센터를 볼 수 없어요", "센터 목록에서 다시 확인해 주세요.", { icon: "alert", href: ctx.link(FILE.centers, { s: "none" }), actLabel: "센터 목록으로" }) : null;
+    if (page.block) return view;
+
+    const id = saveId(ctx);
+    const verb = edit ? "저장" : "생성";
+    const lost = Frame.unsure.has(ctx, id);
+    const now = edit ? nowOf(ctx) : {};
+    const changed = edit ? changedOf(ctx) : [];
+    const same = edit && !changed.length;
+    const v = Form.values(ctx, formId(ctx));
+    const labels = Object.fromEntries(basicDefs(ctx).map(d => [d.name, d.label]));
+    model.form = Form.model(ctx, formId(ctx), defsOf(ctx));
+    model.basics = KEYS.map(k => ({ f: model.form.f[k], live: "was-" + k, changed: changed.includes(k), was: changed.includes(k) ? `현재값: ${now[k]}` : null }));
+    model.rules = edit ? null : RuleFields.LIST.map(x => model.form.f[x.name]);
+    Object.assign(page, { key: "ask-" + id, run: verb, blocked: lost || same || null, why: lost ? "center-lost" : same ? "bar-why" : null, whyText: same && !lost ? "바꾼 내용이 없어요." : null, revertOff: !ctx.dirty() || null, revertWhy: same && !lost ? "bar-why" : null,
+      lead: edit ? (c.issued ? "저장하면 회원 앱에 바로 보여요" : "최고 관리자 계정을 만들기 전이라 회원 앱에 보이지 않아요") : "센터를 만든 뒤 최고 관리자 계정도 만들어야 회원 앱에서 검색돼요", leadText: edit ? null : "만든 센터를 지우는 화면은 없어요. 이름과 주소를 확인하고 만들어 주세요." });
+    if (u.drift) page.notes.push({ tone: "notice--warn", role: "alert", title: "그사이 센터 정보가 바뀌었어요", text: `저장하지 않았어요. 바뀐 칸: ${Object.keys(u.now).map(k => labels[k]).join(", ")}. 현재값을 확인해 주세요. 입력한 값은 그대로 있어요.` });
+    if (lost) page.notes.push({ id: "center-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text(verb), text: edit ? "다시 읽어서 값이 바뀌었는지 비교해 주세요." : "센터 목록에 같은 이름의 센터가 생겼는지 확인해 주세요. 다시 만들면 센터가 둘이 되고 지울 수 없어요.", act: edit ? "reload" : "check", actLabel: edit ? "다시 읽기" : "목록에서 확인" });
+    if (u.ask) {
+      Object.assign(model, Confirm.model(ctx, edit
+        ? { title: "센터 기본 정보를 저장할까요?", verb, facts: changed.map(k => ({ name: labels[k], lines: ["지금:", ...lines(now[k]), "저장하면:", ...lines(v[k])] })), effects: [c.issued ? "회원 앱의 센터 검색과 안내에 바로 보여요." : "최고 관리자 계정을 만든 뒤부터 회원 앱에 보여요."], unknown: "센터 상세에서 값이 바뀌었는지 확인해 주세요." }
+        : { title: "센터를 만들까요?", verb, facts: KEYS.map(k => ({ name: labels[k], lines: lines(v[k]) })).concat(RuleFields.LIST.map(x => ({ name: x.label, lines: [RuleFields.line(x.name, v[x.name])] }))),
+          effects: ["만든 직후에는 회원 앱에서 검색되지 않아요. 최고 관리자 계정을 만들면 검색돼요.", "만든 센터는 지울 수 없어요.", "예약 규칙은 나중에 바꿀 수 있어요. 바꾼 규칙은 그 뒤에 개설하는 수업부터 적용돼요."], unknown: "센터 목록에 같은 이름의 센터가 생겼는지 확인해 주세요." }));
+      view.dialogs.push("confirm-dialog");
+    }
+    return view;
+  },
+  actions: {
+    reload: ctx => Form.leave(ctx, "load"),
+    load: ctx => { ctx.set({ load: "loading", drift: null, now: null }, "reload"); ctx.later(700, () => { ctx.ui.base = nowOf(ctx); ctx.ui.forms = { basic: { ...ctx.ui.base } }; ctx.set({ load: null, tried: {} }, "reload"); }); },
+    revert: ctx => { ctx.ui.base = nowOf(ctx); ctx.ui.forms = { basic: { ...ctx.ui.base } }; ctx.set({ tried: {}, drift: null }, "basic-name"); },
+    check: ctx => { const href = ctx.link(FILE.centers, { s: "none" }); if (ctx.dirty()) ctx.set({ leaving: { href } }); else ctx.follow(href); },
+    "center-submit": (ctx, a, form) => { if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return; if (Form.ready(ctx, formId(ctx), defsOf(ctx))) { ctx.ui.drift = null; ctx.act("ask-open", saveId(ctx)); } },
+    "ask-run": ctx => Confirm.run(ctx, false, () => {
+      const v = Form.values(ctx, formId(ctx));
+      const pick = keys => Object.fromEntries(keys.map(k => [k, v[k]]));
+      if (isEdit(ctx)) { const { c } = ctx.args; ctx.record({ t: "centerEdit", c, v: pick(changedOf(ctx)) }); const { issued, suspended } = centerOf(ctx); return ctx.leave(ctx.link(FILE.centers, { s: suspended ? "suspended" : issued ? "detail" : "unissued", c, say: "centerSaved" })); }
+      const c = "c" + (Sample.log.length + 100);
+      ctx.record({ t: "centerNew", c, v: pick(KEYS), rules: RuleFields.to(v) });
+      ctx.leave(ctx.link(FILE.centers, { s: "unissued", c, say: "centerMade" }));
+    })
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>직원 관리 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 코치 목록(왼쪽)과 코치 상세·생성(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
+<template id="screen-staff">
+<section class="list-pane" data-scroll="list" aria-labelledby="list-title">
+  <div class="list-head">
+    <div class="list-title">
+      <div class="list-title-text"><h1 class="heading" id="list-title" data-temp>코치 목록</h1><span class="count" data-if="list.count" data-text="list.count"></span></div>
+      <div class="list-title-actions"><button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="코치 목록 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+        <a class="btn btn--primary wide-only" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy" data-temp><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>코치 생성</a></div>
+    </div>
+  </div>
+  <div class="list-body">
+    <div data-if="list.block" data-use="block" data-with="block: list.block"></div>
+    <ul class="rows" data-if="list.rows"><li class="row account-row" data-each="c : list.rows" data-class="is-current: c.current">
+      <a class="row-link" data-attr="href: c.href; aria-current: c.current"><span class="row-name" data-text="c.id"></span><span class="row-sub" data-text="c.sum" data-temp></span></a>
+      <span class="chip" data-class="c.chip" data-text="c.state"></span></li></ul>
+  </div>
+  <div class="action-bar phone-only"><a class="btn btn--primary" data-attr="href: list.create; aria-disabled: list.locked; aria-describedby: list.lockedBy" data-temp><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>코치 생성</a></div>
+</section>
+<section class="work-pane" data-scroll="work" data-attr="aria-label: page.label">
+  <div data-if="page.block" data-use="block" data-with="block: page.block"></div>
+  <header class="detail-head" data-if="form">
+    <div class="detail-title"><div class="detail-title-line"><h2 class="title" data-text="page.title"></h2><span class="chip" data-if="page.state" data-class="page.chip" data-text="page.state"></span></div></div>
+    <div class="detail-actions" data-if="page.coach"><button type="button" class="btn btn--icon" data-act="reload" data-key="reload" aria-label="코치 상세 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div>
+  </header>
+  <div data-each="note : page.notes" data-use="notice"></div>
+  <form class="form" novalidate data-if="form" data-submit="staff-submit">
+    <div data-use="form-errors"></div>
+    <section class="panel" data-if="page.isNew"><div data-use="form-field" data-with="f: form.f.loginId"></div></section>
+    <section class="panel" aria-labelledby="perm-title">
+      <div class="panel-head"><h3 class="subheading" id="perm-title" data-temp>맡길 업무</h3><span class="count" data-text="page.count"></span></div>
+      <p class="field-help" data-temp>대시보드는 고르지 않아도 늘 볼 수 있어요. 고른 업무는 센터 전체에 적용돼요.</p>
+      <p class="perm-auto" role="status"><span data-if="page.auto" data-text="page.auto" data-temp></span></p>
+      <div class="perm-groups"><fieldset class="perm-group" data-each="g : page.groups"><legend class="field-label" data-text="g.name" data-temp></legend>
+        <div class="perm" data-each="p : g.list"><label class="check"><input type="checkbox" data-change="perm" data-attr="data-arg: p.id; data-key: p.key; checked: p.on; disabled: p.off; aria-describedby: p.why"><span data-text="p.name"></span></label><span class="chip" data-if="p.mark" data-class="p.markChip" data-text="p.mark" data-temp></span>
+          <p class="cell-sub" data-if="p.need" data-attr="id: p.needId" data-text="p.need" data-temp></p></div></fieldset></div>
+    </section>
+    <div class="form-bar">
+      <a class="btn btn--neutral" data-if="page.isNew" data-attr="href: page.back" data-key="back">취소</a>
+      <button type="button" class="btn btn--neutral" data-if="page.coach" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy" data-temp>되돌리기</button>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why" data-text="page.run" data-temp></button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+    </div>
+  </form>
+  <section class="panel coach-reset" data-if="page.active">
+    <div><h3 class="subheading">비밀번호</h3><p class="field-help" id="reset-note" data-text="page.resetNote" data-temp></p></div>
+    <button type="button" class="btn" data-act="ask-open" data-attr="data-arg: page.resetId; data-key: page.resetKey; aria-disabled: page.resetOff; aria-describedby: page.resetWhy">비밀번호 초기화</button>
+  </section>
+  <div class="danger-zone" data-if="page.active"><p id="off-note" data-text="page.offNote" data-temp></p><button type="button" class="btn btn--danger" data-act="off-open" data-attr="data-arg: page.offId; data-key: page.offKey; aria-disabled: page.offOff; aria-describedby: page.offWhy" data-temp>계정 비활성화</button></div>
+</section>
+</template>
+
+<!-- 선행 권한을 풀 때: 함께 풀리는 업무를 보이고 확인받는다 -->
+<template id="cut-dialog">
+<dialog class="dialog" data-modal data-close="cut-stay" aria-labelledby="cut-title">
+  <div class="dialog-head"><h2 class="dialog-title" id="cut-title" data-temp>함께 해제되는 업무가 있어요</h2></div>
+  <div class="dialog-body"><p data-text="cut.lead" data-temp></p><ul class="effects"><li data-each="n : cut.names" data-text="n"></li></ul></div>
+  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="cut-stay" data-temp>그대로 두기</button><button type="button" class="btn btn--primary" data-act="cut-go" data-key="cut-go" data-temp>모두 해제</button></div>
+</dialog>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="js/issue.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const { PERMS, START, inOrder, permNames } = Sample;
+const isNew = ctx => ctx.s.startsWith("new");
+const isList = ctx => ctx.s.startsWith("list");
+const keep = ctx => ({ stop: ctx.args.stop, center: ctx.args.center, log: ctx.args.log });
+const permsIn = ctx => Form.values(ctx, "staff").perms || ctx.ui.base.perms;
+const ID_DEFS = [Issue.loginDef()];
+const defsOf = ctx => (isNew(ctx) ? ID_DEFS : []);
+/* 이 화면에서 저장 버튼이 하는 일: 생성, 권한 저장, 재활성화 */
+const saveId = ctx => { if (isNew(ctx)) return "coachNew/" + Issue.norm(Form.values(ctx, "staff").loginId); const c = Sample.coachOf(ctx.args.a); return (c && !c.active ? "coachOn/" : "coachPerms/") + ctx.args.a; };
+const diff = (from, to) => ({ plus: permNames(to.filter(p => !from.includes(p))), minus: permNames(from.filter(p => !to.includes(p))) });
+
+const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
+const A = { a: "example-coach-2" };
+const NEW = { loginId: "example-coach-5" };
+const MORE = { perms: inOrder([...START, "classManage", "member", "booking"]) };
+const LESS = { perms: ["schedule", "notice"] };
+
+Proto.start({
+  title: "12 직원 관리", first: "list", frame: () => ({ kind: "center" }),
+  states: [
+    st("목록", "list", "기본", "ST 2절 AW-51, U61", {}, {}, "PC는 오른쪽에서 코치를 고르라고 안내한다"),
+    st("목록", "list-empty", "코치가 없음", "ST 2절 AW-51", {}, { list: "empty" }),
+    st("목록", "list-loading", "불러오는 중", "ST 2절 AW-51, CM 4.1절", {}, { list: "loading" }),
+    st("목록", "list-error", "일시 장애", "ST 2절 AW-51, CM 4.1절", {}, { list: "error" }),
+    st("코치 생성", "new", "처음 모습(초기 권한)", "ST 1절 코치 초기값, 2절 AW-52, U61"),
+    st("코치 생성", "new-auto", "선행 권한을 함께 고름", "ST 1절 선택과 해제, U43", {}, { forms: { staff: { ...NEW, perms: inOrder([...START, "member", "pass", "passManage"]) } }, auto: ["member", "pass"] }),
+    st("코치 생성", "new-invalid", "아이디가 규칙에 맞지 않음", "ST 2절 AW-52", {}, { tried: { staff: true }, forms: { staff: { loginId: "코치5" } } }),
+    st("코치 생성", "new-ask", "생성 확인창", "ST 2절 AW-52", {}, { forms: { staff: NEW }, ask: { id: "coachNew/example-coach-5", phase: "form" } }),
+    st("코치 생성", "new-taken", "이미 쓰는 아이디", "ST 2절 AW-52 중복", {}, { forms: { staff: { loginId: "example-coach" } }, taken: "example-coach" }),
+    st("코치 생성", "new-unknown", "생성 결과를 확인하지 못함", "ST 2절, CM 4.3절, U31·33", {}, { forms: { staff: NEW }, ask: { id: "coachNew/example-coach-5", phase: "unknown" } }),
+    st("코치 생성", "created", "임시 비밀번호 전달", "ST 3절, U41", { a: "example-coach-4" }, { secret: Issue.make("example-coach-4") }, "발급이 끝났을 때 한 번만 보인다"),
+    st("상세·권한", "detail", "활성 코치", "ST 2절 AW-53, U61", A),
+    st("상세·권한", "edited", "권한을 고침", "ST 2절 AW-53", A, { forms: { staff: MORE } }),
+    st("상세·권한", "cut", "선행 권한을 풀 때", "ST 1절 선택과 해제", { a: "example-coach-4" }, { cut: "member" }),
+    st("상세·권한", "save", "권한 저장 확인창", "ST 2절 AW-53", A, { forms: { staff: { perms: inOrder([...LESS.perms, "member"]) } }, ask: { id: "coachPerms/example-coach-2", phase: "form" } }, "앱 관리자는 사유를 적는다(U50)"),
+    st("상세·권한", "save-changed", "그사이 코치가 바뀜", "ST 2절 AW-53, CM 5절 STATE_CHANGED", A, { forms: { staff: MORE }, ask: { id: "coachPerms/example-coach-2", phase: "changed" } }),
+    st("상세·권한", "save-unknown", "저장 결과를 확인하지 못함", "CM 4.3절", A, { forms: { staff: MORE }, ask: { id: "coachPerms/example-coach-2", phase: "unknown" } }),
+    st("상세·권한", "detail-loading", "불러오는 중", "CM 4.1절", A, { detail: "loading" }),
+    st("상세·권한", "detail-error", "일시 장애", "CM 4.1절", A, { detail: "error" }),
+    st("상세·권한", "detail-missing", "볼 수 없는 코치", "CM 5절 ACCESS_DENIED", { a: "none" }),
+    st("비밀번호·사용", "reset", "비밀번호 초기화 확인창", "ST 2·3절, U41", A, { ask: { id: "coachReset/example-coach-2", phase: "form" } }, "앱 관리자는 사유를 적는다(U50)"),
+    st("비밀번호·사용", "reset-unknown", "초기화 결과를 확인하지 못함", "ST 2절, CM 4.3절", A, { ask: { id: "coachReset/example-coach-2", phase: "unknown" } }),
+    st("비밀번호·사용", "off", "비활성화 확인창", "ST 2절, U37", A, { ask: { id: "coachOff/example-coach-2", phase: "form" } }, "앱 관리자는 사유를 적는다(U50)"),
+    st("비밀번호·사용", "inactive", "비활성 코치", "ST 2절 AW-53, U37", { a: "example-coach-3" }, {}, "권한을 다시 보고 재활성화한다"),
+    st("비밀번호·사용", "on", "재활성화 확인창", "ST 2절, U37", { a: "example-coach-3" }, { ask: { id: "coachOn/example-coach-3", phase: "form" } }, "앱 관리자는 권한을 바꿨을 때만 사유를 적는다"),
+    st("정지 센터·권한", "suspended", "정지 센터", "CM 7절, U51", { ...A, stop: "1" }, {}, "앱 관리자는 평소대로 바꾼다"),
+    st("정지 센터·권한", "list-coach", "코치가 직접 엶", "ST 1절 전용 업무", { role: "coach" })
+  ],
+  enter(ctx) {
+    const u = ctx.ui;
+    const c = Sample.coachOf(ctx.args.a);
+    u.base = { perms: isNew(ctx) ? START : c ? c.perms : [] };
+    u.forms = { staff: { ...u.base, ...(u.forms || {}).staff } };
+  },
+  dirty: ctx => !isList(ctx) && Form.dirty(ctx, "staff", ctx.ui.base),
+  view(ctx) {
+    const u = ctx.ui;
+    const perms = Frame.permsOf(ctx.role);
+    if (!perms.includes("staff")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
+    const readOnly = !!ctx.args.stop && ctx.role !== "app";
+    const list = u.list === "empty" ? [] : Sample.coaches;
+    const create = ctx.link(null, { s: "new" });
+    const back = ctx.link(null, { s: "list" });
+    const looks = c => (c.active ? { chip: "chip--accent", state: "활성" } : { chip: "", state: "비활성" });
+    const sum = ids => { const names = permNames(ids); return !names.length ? "맡은 업무 없음" : names.slice(0, 2).join(", ") + (names.length > 2 ? ` 외 ${names.length - 2}개` : ""); };
+    const model = { form: null, page: { notes: [] }, list: {
+      count: u.list ? null : list.length + "명", create, locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null,
+      block: u.list === "loading" ? block.loading("코치 목록을 불러오고 있어요") : u.list === "error" ? block.error("코치 목록을 불러오지 못했어요", "reload-list") : !list.length ? block.empty("등록된 코치가 없어요", "코치 계정을 만들면 여기에 보여요.", { icon: "staff" }) : null,
+      rows: u.list || !list.length ? null : list.map(c => ({ id: c.id, sum: sum(c.perms), ...looks(c), current: !isNew(ctx) && c.id === ctx.args.a ? "true" : null, href: ctx.link(null, { s: "detail", a: c.id }) }))
+    } };
+    const view = { template: "screen-staff", model, dialogs: [], sub: "직원 관리", frame: { perms, pane: isList(ctx) ? "list" : "work", back: isList(ctx) ? null : back, backLabel: "코치 목록으로" } };
+    work(ctx, u, model, view.dialogs, readOnly, looks);
+    return view;
+  },
+  actions: {
+    "reload-list": ctx => { ctx.set({ list: "loading", toast: null }, "reload-list"); ctx.later(700, () => ctx.set({ list: null }, "reload-list")); },
+    reload: ctx => Form.leave(ctx, "load"),
+    load: ctx => { ctx.set({ detail: "loading", toast: null }); ctx.later(700, () => { Form.put(ctx, "staff", "perms", ctx.ui.base.perms); ctx.set({ detail: null, auto: null }, "reload"); }); },
+    revert: ctx => { Form.put(ctx, "staff", "perms", ctx.ui.base.perms); ctx.set({ auto: null }, "reload"); },
+    check: ctx => { const href = ctx.link(null, { s: "list" }); if (ctx.dirty()) ctx.set({ leaving: { href } }); else ctx.follow(href); },
+    /* 고르면 선행 권한을 함께 고르고, 풀면 그 권한이 필요한 업무를 먼저 알린다 */
+    perm(ctx, v, el) {
+      const id = el.dataset.arg;
+      const now = permsIn(ctx);
+      if (el.checked) {
+        const added = (PERMS.find(p => p.id === id).needs || []).filter(p => !now.includes(p));
+        Form.put(ctx, "staff", "perms", inOrder([...now, id, ...added]));
+        return ctx.set({ auto: added.length ? added : null });
+      }
+      if (relying(id, now).length) return ctx.set({ cut: id, auto: null });
+      Form.put(ctx, "staff", "perms", now.filter(p => p !== id));
+      ctx.set({ auto: null });
+    },
+    "cut-stay": ctx => ctx.set({ cut: null }, "perm-" + ctx.ui.cut),
+    "cut-go": ctx => { const { cut } = ctx.ui; const now = permsIn(ctx); const gone = [cut, ...relying(cut, now)]; Form.put(ctx, "staff", "perms", now.filter(p => !gone.includes(p))); ctx.set({ cut: null }, "perm-" + cut); },
+    "staff-submit": (ctx, a, form) => { if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return; if (Form.ready(ctx, "staff", defsOf(ctx))) ctx.act("ask-open", saveId(ctx)); },
+    "off-open": (ctx, id) => Form.leave(ctx, "ask-open", id),
+    "ask-close": ctx => { const { phase } = ctx.ui.ask; Frame.actions["ask-close"](ctx); if (phase === "changed") ctx.act("load"); },
+    "ask-run": ctx => {
+      const [t, a] = ctx.ui.ask.id.split("/");
+      const perms = permsIn(ctx);
+      Confirm.run(ctx, needReason(ctx, t), () => {
+        if (t === "coachNew" && Sample.loginTaken(a)) return ctx.set({ ask: null, taken: a }, "staff-loginId");
+        ctx.record({ t, a, ...(["coachNew", "coachPerms", "coachOn"].includes(t) ? { perms } : {}) });
+        if (t === "coachReset") return ctx.set({ ask: null, reason: "", secret: Issue.make(a) }, "ask-" + ctx.ui.ask.id);
+        ctx.go("detail", { ...keep(ctx), a }, t === "coachNew" || t === "coachOn" ? { secret: Issue.make(a, "reload") } : { toast: t === "coachPerms" ? "코치 권한을 저장했어요" : "코치 계정을 비활성화했어요" });
+      });
+    }
+  }
+});
+
+/* 이 권한이 필요한, 지금 고른 업무 */
+function relying(id, now) { return PERMS.filter(p => now.includes(p.id) && (p.needs || []).includes(id)).map(p => p.id); }
+/* 앱 관리자의 사유(U50). 생성에는 없고, 재활성화는 권한을 바꿨을 때만 받는다 */
+function needReason(ctx, t) { return ctx.role === "app" && (t === "coachOn" ? Form.dirty(ctx, "staff", ctx.ui.base) : t !== "coachNew"); }
+
+/* 오른쪽: 생성, 상세, 안내 */
+function work(ctx, u, model, dialogs, readOnly, looks) {
+  const c = isNew(ctx) ? null : Sample.coachOf(ctx.args.a);
+  const page = model.page;
+  page.label = isNew(ctx) ? "코치 생성" : "코치 상세";
+  if (isList(ctx) || (!isNew(ctx) && (!c || u.detail))) {
+    page.block = u.detail === "loading" ? block.loading("코치 정보를 불러오고 있어요") : u.detail === "error" ? block.error("코치 정보를 불러오지 못했어요", "load")
+      : isList(ctx) ? block.empty("코치를 골라 주세요", "목록에서 고르면 여기에 상세가 보여요.", { icon: "staff" }) : block.empty("이 코치를 볼 수 없어요", "코치 목록에서 다시 확인해 주세요.", { icon: "alert", href: ctx.link(null, { s: "list" }), actLabel: "코치 목록으로" });
+    return;
+  }
+  const now = permsIn(ctx);
+  const { perms: old } = u.base;
+  const id = saveId(ctx);
+  const [kind] = id.split("/");
+  const verb = { coachNew: "생성", coachPerms: "저장", coachOn: "재활성화" }[kind];
+  const lost = Frame.unsure.has(ctx, id);
+  const same = kind === "coachPerms" && !Form.dirty(ctx, "staff", u.base);
+  const dirty = Form.dirty(ctx, "staff", u.base);
+  model.form = Form.model(ctx, "staff", defsOf(ctx), { busy: readOnly, server: Issue.takenError(ctx, "staff") });
+  const row = p => {
+    const on = now.includes(p.id);
+    const users = relying(p.id, now);
+    const moved = c && on !== old.includes(p.id);
+    return { id: p.id, name: p.name, key: "perm-" + p.id, on, off: readOnly || null, need: users.length ? `${permNames(users).join(", ")}에 필요해요` : null, needId: "need-" + p.id, why: [readOnly && "suspend-note", users.length && "need-" + p.id].filter(Boolean).join(" ") || null, mark: moved ? (on ? "추가" : "해제") : null, markChip: on ? "chip--accent" : "" };
+  };
+  Object.assign(page, {
+    isNew: !c, coach: c, active: c && c.active, title: c ? c.id : "코치 생성", ...(c ? looks(c) : {}), back: ctx.link(null, { s: "list" }), key: "ask-" + id, run: c && !c.active ? "재활성화" : c ? "권한 저장" : "생성",
+    count: `${now.length}개 고름`, auto: u.auto ? `${permNames(u.auto).join(", ")} 권한도 함께 골랐어요.` : null,
+    groups: [...new Set(PERMS.map(p => p.group))].map(name => ({ name, list: PERMS.filter(p => p.group === name).map(row) })),
+    blocked: readOnly || lost || same || null, why: readOnly ? "suspend-note" : lost ? "staff-lost" : same ? "bar-why" : null, whyText: readOnly || lost ? null : same ? "바꾼 권한이 없어요." : c && !dirty ? "바꾼 권한이 없어요. 그대로 재활성화할 수 있어요." : null,
+    revertOff: readOnly || !dirty || null, revertWhy: readOnly ? "suspend-note" : !dirty && !lost ? "bar-why" : null
+  });
+  if (c && !c.active) page.notes.push({ tone: "notice--surface", title: "비활성 계정이라 로그인할 수 없어요", text: "맡길 업무를 다시 확인하고 재활성화해 주세요. 임시 비밀번호를 새로 만들어요." });
+  if (lost) page.notes.push({ id: "staff-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text(verb), text: { coachNew: "코치 목록에 이 아이디가 생겼는지 확인해 주세요. 생겼다면 비밀번호를 초기화해서 전달해 주세요.", coachPerms: "다시 읽어서 권한이 바뀌었는지 확인해 주세요.", coachOn: "다시 읽어서 활성으로 바뀌었는지 확인해 주세요." }[kind], act: c ? "reload" : "check", actLabel: c ? "다시 읽기" : "목록에서 확인" });
+  if (c && c.active) {
+    const [resetId, offId] = ["coachReset/" + c.id, "coachOff/" + c.id];
+    const [lostReset, lostOff] = [resetId, offId].map(k => Frame.unsure.has(ctx, k));
+    Object.assign(page, {
+      resetId, resetKey: "ask-" + resetId, resetOff: readOnly || lostReset || null, resetWhy: readOnly ? "suspend-note" : "reset-note", resetNote: lostReset ? Frame.unsure.text("초기화") + " 코치가 지금 비밀번호로 로그인되는지 먼저 확인해 주세요." : "코치가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요.",
+      offId, offKey: "ask-" + offId, offOff: readOnly || lostOff || null, offWhy: readOnly ? "suspend-note" : "off-note", offNote: lostOff ? Frame.unsure.text("비활성화") + " 다시 읽어서 상태를 확인해 주세요." : "비활성화하면 바로 로그아웃되고 로그인할 수 없어요."
+    });
+  }
+  if (u.cut) { model.cut = { lead: `${permNames([u.cut])[0]} 권한이 있어야 할 수 있는 업무예요. 함께 해제할까요?`, names: permNames(relying(u.cut, now)) }; dialogs.push("cut-dialog"); }
+  if (!u.ask || readOnly) return;
+  const [t] = u.ask.id.split("/");
+  const d = diff(old, now);
+  const names = ids => (ids.length ? permNames(ids) : ["없음(대시보드만 볼 수 있어요)"]);
+  const secret = "임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요.";
+  const who = { name: "코치", lines: [c && c.id] };
+  const changes = [d.plus.length && { name: "추가", lines: d.plus }, d.minus.length && { name: "해제", lines: d.minus }].filter(Boolean);
+  Object.assign(model, Confirm.model(ctx, { needReason: needReason(ctx, t), changed: { title: "그사이 코치 계정이 바뀌었어요", text: "바꾸지 않았어요. 돌아가면 코치 정보를 다시 읽어요." }, ...{
+    coachNew: { title: "코치 계정을 만들까요?", verb: "생성", facts: [{ name: "아이디", lines: [Issue.norm(Form.values(ctx, "staff").loginId)] }, { name: "맡길 업무", lines: names(now) }], effects: [secret, "코치는 처음 로그인할 때 새 비밀번호를 정해야 해요."], unknown: "코치 목록에 이 아이디가 생겼는지 확인해 주세요." },
+    coachPerms: { title: "코치 권한을 저장할까요?", verb: "저장", facts: [who, ...changes], effects: ["로그아웃하지 않고 코치의 다음 조작부터 적용돼요.", "해제한 업무는 메뉴와 화면에서 보이지 않아요."], unknown: "코치 정보를 다시 읽어서 권한이 바뀌었는지 확인해 주세요." },
+    coachReset: { title: "비밀번호를 초기화할까요?", verb: "초기화", danger: true, facts: [who], effects: ["지금 비밀번호와 전에 만든 임시 비밀번호는 바로 못 쓰게 돼요.", "로그인한 모든 기기에서 로그아웃돼요.", secret], unknown: "코치가 지금 비밀번호로 로그인되는지 확인해 주세요." },
+    coachOff: { title: "코치 계정을 비활성화할까요?", verb: "비활성화", danger: true, facts: [who], effects: ["바로 로그아웃되고 로그인할 수 없어요.", "이 코치가 처리한 기록은 그대로 남아요.", "다시 쓰려면 권한을 확인하고 재활성화해야 해요."], unknown: "코치 정보를 다시 읽어서 상태를 확인해 주세요." },
+    coachOn: { title: "코치 계정을 재활성화할까요?", verb: "재활성화", facts: [who, { name: "맡길 업무", lines: names(now) }, ...changes], effects: ["예전 비밀번호로는 로그인할 수 없어요.", secret, "코치는 로그인할 때 새 비밀번호를 정해야 해요."], unknown: "코치 정보를 다시 읽어서 상태를 확인해 주세요." }
+  }[t] }));
+  dialogs.push("confirm-dialog");
+}
+</script>
+</body>
+</html>

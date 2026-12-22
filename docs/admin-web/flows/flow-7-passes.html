@@ -229,8 +229,10 @@ Proto.start({
       const lostHold = Frame.unsure.has(ctx, holdId);
       const bookings = list[0] === p ? Sample.bookingsOf(m.id) : [];
       const tab = u.tab || "hold";
+      const askHistory = has("history") ? "처리 이력에서 누가 신청했는지 확인해 주세요." : "최고 관리자에게 처리 이력 확인을 요청해 주세요.";
+      const endedToday = p.holds.some(h => h.status === "조기 종료" && h.end === Sample.TODAY);
       const liveHold = p.holds.some(h => h.status === "진행 중" || h.status === "예정");
-      const holdWhy = readOnly || lostHold ? null : p.revoked ? "회수된 수강권은 홀딩할 수 없어요." : p.to < Sample.TODAY ? "기간이 끝난 수강권은 홀딩할 수 없어요." : liveHold ? "예정이거나 진행 중인 홀딩이 있어 새로 신청할 수 없어요." : p.holdsLeft < 1 || p.holdDaysLeft < 1 ? "남은 홀딩이 없어요." : null;
+      const holdWhy = readOnly || lostHold ? null : p.revoked ? "회수된 수강권은 홀딩할 수 없어요." : p.to < Sample.TODAY ? "기간이 끝난 수강권은 홀딩할 수 없어요." : liveHold ? "예정이거나 진행 중인 홀딩이 있어 새로 신청할 수 없어요." : endedToday ? "오늘 끝낸 홀딩이 있어 내일부터 신청할 수 있어요." : p.holdsLeft < 1 || p.holdDaysLeft < 1 ? "남은 홀딩이 없어요." : null;
       const canHold = has("passManage") && active;
       const holdBlocked = readOnly || lostHold || !!holdWhy;
       const holdOpen = canHold && !holdBlocked && !!u.holdOpen;
@@ -242,7 +244,7 @@ Proto.start({
       const history = p.history.map(h => ({ kind: h.kind, at: h.at, delta: (h.delta > 0 ? "+" : "") + h.delta + "회", use: h.title, when: h.when }));
       model.pass = {
         name: p.name, mark: p.mark, chip: chip(p),
-        notes: [lostRevoke && { tone: "notice--warn", role: "alert", title: Frame.unsure.text("회수"), text: "다시 읽어 회수됨으로 바뀌었는지 확인해 주세요.", id: "lost-revoke" }, lostHold && { tone: "notice--warn", role: "alert", title: Frame.unsure.text("신청"), text: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. 운영자에게 문의해 주세요.", id: "lost-hold" }].filter(Boolean),
+        notes: [lostRevoke && { tone: "notice--warn", role: "alert", title: Frame.unsure.text("회수"), text: "다시 읽어 회수됨으로 바뀌었는지 확인해 주세요.", id: "lost-revoke" }, lostHold && { tone: "notice--warn", role: "alert", title: Frame.unsure.text("신청"), text: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. " + askHistory, id: "lost-hold" }].filter(Boolean),
         facts: [["종류", p.kind], ["기간", period(p)], ["남은 횟수", p.total == null ? "무제한" : `${p.left}회 / 전체 ${p.total}회`], ["남은 취소", p.cancelLimit == null ? "제한 없음" : `${p.cancelsLeft}회 / 한도 ${p.cancelLimit}회`], ["홀딩 한도", `${p.holdDays}일 · ${p.holdCount}회`], ["수업 종류", u.types === "error" ? `종류 ${p.types.length}개` : typeNames(p.types)]].concat(p.revoked ? [["회수한 때", p.revoked]] : []).map(([name, value]) => ({ name, value })),
         tabs: [["hold", "홀딩"], ["history", "사용 이력"], ["bookings", "예약"]].map(([id, name]) => ({ id, name, key: "tab-" + id, on: String(tab === id) })), offHold: tab !== "hold", offHistory: tab !== "history", offBookings: tab !== "bookings",
         holdButton: canHold && !holdOpen, holdBlocked: holdBlocked || null, holdWhy: readOnly ? "suspend-note" : lostHold ? "lost-hold" : holdWhy ? "hold-why" : null, holdWhyText: canHold ? holdWhy : null,
@@ -267,7 +269,7 @@ Proto.start({
         Object.assign(model, Confirm.model(ctx, { title: "홀딩을 대신 신청할까요?", verb: "신청",
           facts: [whoFact, { name: "수강권", lines: [p.name] }, { name: "홀딩 기간", lines: [`${hv.from} ~ ${hv.to} (${days}일)`] }, { name: "수강권 종료일", lines: [`${p.to} → ${Sample.addDays(p.to, days)}`] }, { name: "신청 뒤 남은 홀딩", lines: [`${p.holdDaysLeft - days}일 · ${p.holdsLeft - 1}회`] }],
           effects: ["바로 확정돼요. 홀딩하는 동안 이 수강권으로 예약할 수 없어요.", "회원에게 수강권 변경 알림이 가요."], changed: { title: "그사이 수강권이나 회원 상태가 바뀌었어요", text: "신청하지 않았어요. 돌아가서 다시 확인해 주세요." },
-          rejects: { conflict: { title: "이 기간에는 홀딩할 수 없어요", text: "홀딩 기간에 예약이나 대기가 있거나 다른 홀딩이 있어요. 예약을 먼저 취소하거나 기간을 바꿔 주세요." } }, unknown: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요." }));
+          rejects: { conflict: { title: "이 기간에는 홀딩할 수 없어요", text: "홀딩 기간에 예약이나 대기가 있거나 다른 홀딩이 있어요. 예약을 자동으로 취소하지 않아요. 먼저 취소하거나 기간을 바꿔 주세요." } }, unknown: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. " + askHistory }));
         dialogs.push("confirm-dialog");
       }
     }
@@ -281,7 +283,7 @@ Proto.start({
     "hold-open": ctx => { Form.clear(ctx, "hold"); ctx.set({ holdOpen: true, toast: null }, "hold-from"); },
     "hold-close": ctx => { if (ctx.dirty()) return ctx.set({ leaving: { act: "hold-close" } }); Form.clear(ctx, "hold"); ctx.set({ holdOpen: false }, "hold-open"); },
     "hold-submit": ctx => { if (Form.ready(ctx, "hold", holdDefs(Sample.passOf(ctx.args.m, ctx.args.p)))) ctx.act("ask-open", `hold/${ctx.args.m}-${ctx.args.p}`); },
-    "ask-close": ctx => { const { id, phase } = ctx.ui.ask; Frame.actions["ask-close"](ctx); if (phase !== "changed") return; if (id.startsWith("revoke")) ctx.record({ t: "revoke", m: ctx.args.m, p: ctx.args.p }); if (!id.startsWith("issue")) ctx.act("reload-detail"); },
+    "ask-close": ctx => { const { id, phase } = ctx.ui.ask; Frame.actions["ask-close"](ctx); if (phase === "conflict") { ctx.set({ detail: "loading" }); return ctx.later(700, () => ctx.set({ detail: null }, "hold-from")); } if (phase !== "changed") return; if (id.startsWith("revoke")) ctx.record({ t: "revoke", m: ctx.args.m, p: ctx.args.p }); if (!id.startsWith("issue")) ctx.act("reload-detail"); },
     "ask-run": ctx => {
       const { m, p } = ctx.args;
       const kind = ctx.ui.ask.id.split("/")[0];
@@ -294,7 +296,8 @@ Proto.start({
         if (kind === "revoke") { ctx.record({ t: "revoke", m, p }); return ctx.set({ ask: null, reason: "", toast: "수강권을 회수했어요" }, "reload-detail"); }
         const { from, to } = Form.values(ctx, "hold");
         const mine = Sample.passesOf(m)[0].id === p ? Sample.bookingsOf(m) : [];
-        if (mine.some(b => (b.status === "예약" || b.status === "대기") && b.cls.date >= from && b.cls.date <= to)) return ctx.set({ ask: { ...ctx.ui.ask, phase: "conflict" } });
+        /* 확정 예약은 오늘 이미 시작한 수업까지 본다. 거절된 뒤 창을 닫으면 수강권을 다시 읽는다 */
+        if (mine.some(b => b.status !== "취소됨" && b.status !== "폐강" && b.cls.date >= from && b.cls.date <= to)) return ctx.set({ ask: { ...ctx.ui.ask, phase: "conflict" } });
         ctx.record({ t: "hold", m, p, from, to });
         Form.clear(ctx, "hold");
         ctx.set({ ask: null, holdOpen: false, toast: "홀딩을 신청했어요" }, "reload-detail");

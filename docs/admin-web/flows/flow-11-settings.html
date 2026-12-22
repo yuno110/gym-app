@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>예약 규칙 설정 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 예약 규칙 설정. PC는 규칙마다 한 줄(이름, 지금 값, 새 값, 풀이), 휴대폰은 규칙마다 카드 한 장 -->
+<template id="screen-rules">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><h1 class="heading" id="page-title">예약 규칙 설정</h1><button type="button" class="btn btn--icon" data-act="reload" data-key="reload" aria-label="예약 규칙 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></header>
+  <div class="notice notice--surface"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-temp>바꾼 규칙은 앞으로 개설하는 수업부터 적용돼요</p><p data-temp>이미 개설한 수업의 예약 시각과 대기 정원은 바뀌지 않아요.</p></div></div>
+  <div data-each="note : page.notes" data-use="notice"></div>
+  <div class="panel" data-if="page.block"><div data-use="block" data-with="block: page.block"></div></div>
+  <form class="form" novalidate data-if="form" data-submit="rules-submit">
+    <div data-use="form-errors"></div>
+    <section class="panel rule-rows" aria-label="예약 규칙">
+      <div class="rule-row" data-each="r : rules">
+        <p class="rule-mean" data-text="r.mean" data-temp></p>
+        <p class="rule-now"><span class="field-need">현재값</span> <strong data-text="r.now"></strong><span class="cell-sub" data-text="r.nowSay" data-temp></span></p>
+        <div class="field-slot" data-use="form-field" data-with="f: r.f"></div>
+        <p class="rule-say" data-attr="data-live: r.live"><span class="chip chip--accent" data-if="r.changed" data-temp>바꿈</span><span data-if="r.say" data-text="r.say" data-temp></span></p>
+      </div>
+    </section>
+    <div class="form-bar" data-live="bar">
+      <button type="button" class="btn btn--neutral" data-act="revert" data-key="revert" data-attr="aria-disabled: page.revertOff; aria-describedby: page.revertWhy" data-temp>되돌리기</button>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why">저장</button>
+      <div class="form-bar-note"><p id="bar-why" data-if="page.whyText" data-text="page.whyText" data-temp></p></div>
+    </div>
+  </form>
+</section>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="js/rule-fields.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block } = Frame;
+const { LIST } = RuleFields;
+const ID = "rules/center";
+const DEFS = RuleFields.defs();
+const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
+const EDITED = { cancel: "180", remind: "120" };
+/* 지금 값. ui.now는 그사이 다른 사람이 바꾼 값이다 */
+const nowOf = ctx => ({ ...Sample.rules, ...ctx.ui.now });
+const changedOf = ctx => { const v = Form.values(ctx, "rules"); const now = RuleFields.from(nowOf(ctx)); return LIST.filter(x => String(v[x.name] || "").trim() !== now[x.name]); };
+const typed = ctx => Form.dirty(ctx, "rules", ctx.ui.base);
+
+Proto.start({
+  title: "11 예약 규칙 설정", first: "rules", frame: () => ({ kind: "center" }),
+  states: [
+    st("예약 규칙", "rules", "현재값", "AS 2.3절, U9"),
+    st("예약 규칙", "edited", "두 값을 고침", "AS 2.3절 바뀐 칸 표시", {}, { forms: { rules: EDITED } }),
+    st("예약 규칙", "invalid", "고칠 곳이 있음", "AS 2.3절 값의 뜻과 규칙", {}, { tried: { rules: true }, forms: { rules: { open: "30", book: "60", remind: "0", wait: "" } } }, "예약 오픈이 예약 마감보다 작으면 두 칸 모두에 알린다"),
+    st("예약 규칙", "loading", "불러오는 중", "CM 4.1절", {}, { load: "loading" }),
+    st("예약 규칙", "error", "현재값을 읽지 못함", "AS 2.3절 ⑤, CM 4.1절", {}, { load: "error" }, "값을 모르면 칸을 열지 않는다"),
+    st("저장", "ask", "저장 확인창", "AS 2.3절 저장 확인창", {}, { forms: { rules: EDITED }, ask: { id: ID, phase: "form" } }),
+    st("저장", "drift", "그사이 다른 사람이 바꿈", "AS 2.3절, D-10", {}, { forms: { rules: EDITED }, now: { cancel: 90 }, drift: true }, "고친 값은 남기고 새 현재값을 보인다"),
+    st("저장", "fail", "일시 장애", "CM 4.2절", {}, { forms: { rules: EDITED }, ask: { id: ID, phase: "error" } }),
+    st("저장", "unknown", "저장 결과를 확인하지 못함", "AS 2.3절 ⑤, CM 4.3절", {}, { forms: { rules: EDITED }, ask: { id: ID, phase: "unknown" } }),
+    st("저장", "leave", "고치다가 나가기", "CM 3.3절", {}, { forms: { rules: EDITED }, leaving: { act: "load" } }),
+    st("정지 센터·권한", "suspended", "정지 센터", "CM 7절, U51", { stop: "1" }, {}, "앱 관리자는 평소대로 바꾼다"),
+    st("정지 센터·권한", "coach", "코치가 직접 엶", "ST 1절 전용 업무", { role: "coach" })
+  ],
+  enter(ctx) { ctx.ui.base = RuleFields.from(Sample.rules); ctx.ui.forms = { rules: { ...ctx.ui.base, ...(ctx.ui.forms || {}).rules } }; },
+  dirty: typed,
+  view(ctx) {
+    const u = ctx.ui;
+    const perms = Frame.permsOf(ctx.role);
+    if (!perms.includes("center")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
+    const readOnly = !!ctx.args.stop && ctx.role !== "app";
+    const now = nowOf(ctx);
+    const lost = Frame.unsure.has(ctx, ID);
+    const changed = changedOf(ctx);
+    const page = { key: "ask-" + ID, notes: [] };
+    const model = { page, form: null };
+    const dialogs = [];
+    page.block = u.load === "loading" ? block.loading("예약 규칙을 불러오고 있어요") : u.load === "error" ? block.error("예약 규칙을 불러오지 못했어요", "load") : null;
+    if (!page.block) {
+      const v = Form.values(ctx, "rules");
+      model.form = Form.model(ctx, "rules", DEFS, { busy: readOnly });
+      model.rules = LIST.map(x => ({ mean: x.mean, now: RuleFields.amount(x.name, now[x.name]), nowSay: RuleFields.say(x.name, now[x.name]), f: { ...model.form.f[x.name], need: "" }, live: "say-" + x.name, changed: changed.includes(x), say: changed.includes(x) ? RuleFields.say(x.name, v[x.name]) : null }));
+      if (u.drift) page.notes.push({ tone: "notice--warn", role: "alert", title: "그사이 예약 규칙이 바뀌었어요", text: "저장하지 않았어요. 새 현재값을 확인하고 다시 저장해 주세요. 입력한 값은 그대로 있어요." });
+      if (lost) page.notes.push({ id: "rules-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("저장"), text: "다시 읽어서 현재값이 바뀌었는지 비교해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요." });
+      const same = !changed.length;
+      const idle = !readOnly && !lost && same;
+      Object.assign(page, { blocked: readOnly || lost || same || null, why: readOnly ? "suspend-note" : lost ? "rules-lost" : same ? "bar-why" : null, whyText: idle ? "바꾼 값이 없어요." : null, revertOff: readOnly || !typed(ctx) || null, revertWhy: readOnly ? "suspend-note" : idle ? "bar-why" : null });
+      if (u.ask && !readOnly) {
+        Object.assign(model, Confirm.model(ctx, { title: "예약 규칙을 저장할까요?", verb: "저장", facts: changed.map(x => ({ name: x.label, lines: [`지금 ${RuleFields.line(x.name, now[x.name])}`, `저장하면 ${RuleFields.line(x.name, v[x.name])}`] })),
+          effects: ["앞으로 개설하는 수업부터 적용돼요.", "이미 개설한 수업은 바뀌지 않아요. 바꾸려면 수업마다 수정해 주세요.", "회원에게는 알림이 가지 않아요."], unknown: "다시 읽어서 현재값이 바뀌었는지 비교해 주세요." }));
+        dialogs.push("confirm-dialog");
+      }
+    }
+    return { template: "screen-rules", model, dialogs, sub: "예약 규칙 설정", frame: { perms, pane: "full" } };
+  },
+  actions: {
+    reload: ctx => Form.leave(ctx, "load"),
+    /* 다시 읽으면 고친 값은 버리고 현재값으로 채운다 */
+    load: ctx => { ctx.set({ load: "loading", drift: null, now: null, toast: null }, "reload"); ctx.later(700, () => { ctx.ui.base = RuleFields.from(Sample.rules); ctx.ui.forms = { rules: { ...ctx.ui.base } }; ctx.set({ load: null, tried: {} }, "reload"); }); },
+    revert: ctx => { ctx.ui.base = RuleFields.from(nowOf(ctx)); ctx.ui.forms = { rules: { ...ctx.ui.base } }; ctx.set({ tried: {}, drift: null }, "rules-open"); },
+    "rules-submit": (ctx, a, form) => { if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return; if (Form.ready(ctx, "rules", DEFS)) { ctx.ui.drift = null; ctx.act("ask-open", ID); } },
+    "ask-run": ctx => Confirm.run(ctx, false, () => {
+      ctx.record({ t: "rules", v: RuleFields.to(Form.values(ctx, "rules")) });
+      ctx.ui.base = RuleFields.from(Sample.rules);
+      ctx.ui.forms = { rules: { ...ctx.ui.base } };
+      ctx.set({ ask: null, now: null, toast: "예약 규칙을 저장했어요. 앞으로 개설하는 수업부터 적용돼요." }, "reload");
+    })
+  }
+});
+</script>
+</body>
+</html>

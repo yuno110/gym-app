@@ -2,11 +2,10 @@
    권한은 최고 관리자(head)·코치(coach)·앱 관리자(app)로 나누고, 코치는 허용된 업무만 메뉴와 버튼을 본다. */
 "use strict";
 const Frame = (() => {
-  const FILE = { login: "flow-1-login.html", centers: "flow-2-centers.html", members: "flow-3-members.html", classes: "flow-4-classes.html", dashboard: "flow-5-dashboard.html", requests: "flow-6-requests.html", passes: "flow-7-passes.html", classNew: "flow-8-class-new.html", templates: "flow-9-templates.html", notices: "flow-10-notices.html" };
+  const FILE = { login: "flow-1-login.html", centers: "flow-2-centers.html", members: "flow-3-members.html", classes: "flow-4-classes.html", dashboard: "flow-5-dashboard.html", requests: "flow-6-requests.html", passes: "flow-7-passes.html", classNew: "flow-8-class-new.html", templates: "flow-9-templates.html", notices: "flow-10-notices.html", settings: "flow-11-settings.html", staff: "flow-12-staff.html", history: "flow-13-history.html", centerForm: "flow-14-center-form.html", accounts: "flow-15-accounts.html" };
 
-  /* 코치에게 고를 수 있는 업무. 시안의 코치는 초기 선택 항목에 회원 조회만 더 가진다 */
-  const ALL = ["schedule", "roster", "attendance", "notice", "member", "join", "pass", "passManage", "classManage", "booking", "noticeManage", "history", "center", "staff"];
-  const COACH = ["schedule", "roster", "attendance", "notice", "member"];
+  /* 최고 관리자와 앱 관리자는 코치에게 줄 수 있는 업무 12개에 센터 설정과 직원 관리를 더 가진다 */
+  const ALL = [...Sample.PERMS.map(p => p.id), "center", "staff"];
 
   const MENU = {
     center: [
@@ -14,13 +13,13 @@ const Frame = (() => {
       { icon: "user", name: "회원", subs: [{ name: "등록 신청", need: "join", badge: true, file: FILE.requests }, { name: "회원 목록", need: "member", file: FILE.members }] },
       { icon: "calendar", name: "수업", subs: [{ name: "수업 일정", need: "schedule", file: FILE.classes }, { name: "수업 개설", need: "classManage", file: FILE.classNew }, { name: "수업 템플릿", need: "classManage", file: FILE.templates }, { name: "수업 종류", need: "classManage", file: FILE.templates, s: "types" }] },
       { icon: "notice", name: "공지", subs: [{ name: "공지 목록", need: "notice", file: FILE.notices }, { name: "공지 작성", need: "noticeManage", file: FILE.notices, s: "write" }] },
-      { icon: "settings", name: "센터 설정", subs: [{ name: "예약 규칙 설정", need: "center" }] },
-      { icon: "staff", name: "직원 관리", need: "staff" },
-      { icon: "history", name: "처리 이력", need: "history" }
+      { icon: "settings", name: "센터 설정", subs: [{ name: "예약 규칙 설정", need: "center", file: FILE.settings }] },
+      { icon: "staff", name: "직원 관리", need: "staff", file: FILE.staff },
+      { icon: "history", name: "처리 이력", need: "history", file: FILE.history }
     ],
     admin: [
-      { icon: "center", name: "센터 관리", subs: [{ name: "센터 목록", file: FILE.centers }, { name: "센터 생성" }] },
-      { icon: "key", name: "계정 관리", subs: [{ name: "관리자 계정 목록" }, { name: "최고 관리자 계정 생성" }] },
+      { icon: "center", name: "센터 관리", subs: [{ name: "센터 목록", file: FILE.centers }, { name: "센터 생성", file: FILE.centerForm }] },
+      { icon: "key", name: "계정 관리", subs: [{ name: "관리자 계정 목록", file: FILE.accounts }, { name: "최고 관리자 계정 생성", file: FILE.accounts, s: "new" }] },
       { icon: "document", name: "약관 게시", later: true },
       { icon: "phone", name: "앱 버전", later: true }
     ]
@@ -109,16 +108,9 @@ const Frame = (() => {
   Template.define("screen-all", `
 <section class="full-pane all-screen"><h1 class="heading">전체</h1><div class="panel" data-use="all-menu"></div></section>`);
 
-  /* 시안에 아직 없는 화면. 제품 화면이 아니라 시안의 안내다 */
-  Template.define("screen-stub", `
-<section class="full-pane"><div class="proto-note">
-  <h1 class="heading" data-text="stub.name"></h1>
-  <p>이 화면은 이번 시안에 없어요. (시안 안내)</p>
-  <a class="btn" data-attr="href: stub.back">시안 화면으로 돌아가기</a>
-</div></section>`);
   /* 자리만 두는 메뉴(약관 게시·앱 버전)의 제품 화면 */
   Template.define("screen-later", `
-<section class="full-pane"><h1 class="heading" data-text="stub.name"></h1><div class="panel blank"><svg class="icon" aria-hidden="true"><use href="#icon-document"></use></svg><p class="blank-title">아직 열지 않은 메뉴예요</p></div></section>`);
+<section class="full-pane"><h1 class="heading" data-text="later.name"></h1><div class="panel blank"><svg class="icon" aria-hidden="true"><use href="#icon-document"></use></svg><p class="blank-title">아직 열지 않은 메뉴예요</p></div></section>`);
   Template.define("screen-denied", `
 <section class="full-pane"><div class="panel blank"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
   <h1 class="blank-title">볼 수 없는 화면이에요</h1>
@@ -148,7 +140,7 @@ const Frame = (() => {
   function menusOf(ctx, kind, perms, currentSub) {
     const ok = x => !x.need || perms.includes(x.need);
     const badge = kind === "center" && perms.includes("join") ? Sample.requests().length : 0;
-    const target = x => x.file ? ctx.link(x.file, { s: x.s || "" }) : ctx.link(null, { s: x.later ? "later" : "stub", n: x.name });
+    const target = x => x.file ? ctx.link(x.file, { s: x.s || "" }) : ctx.link(FILE.centers, { s: "later", n: x.name });
     return MENU[kind].filter(ok).map(m => {
       const subs = (m.subs || []).filter(ok).map(s => ({ name: s.name, href: target(s), current: s.name === currentSub ? "page" : null, badge: s.badge ? badge : 0, badgeLabel: `처리 대기 ${badge}건` }));
       return { name: m.name, iconRef: icon(m.icon), subs, href: subs.length ? (subs.find(s => m.name !== "회원" ? true : s.name === "회원 목록") || subs[0]).href : target(m), current: subs.some(s => s.current) || m.name === currentSub ? "page" : null, badge: m.name === "회원" ? badge : 0, badgeLabel: `처리 대기 ${badge}건`, hasSubs: !!m.subs };
@@ -161,7 +153,7 @@ const Frame = (() => {
     const isApp = ctx.role === "app";
     const perms = opt.perms || permsOf(ctx.role);
     const suspended = kind === "center" && !!ctx.args.stop;
-    const center = Sample.centers.find(c => c.id === ctx.args.center) || (suspended ? Sample.centers.find(c => c.suspended) : Sample.center);
+    const { center } = Sample;
     const menus = menusOf(ctx, kind, perms, opt.sub);
     const group = menus.find(m => m.current);
     const flat = menus.flatMap(m => m.subs.length ? m.subs : [m]);
@@ -188,13 +180,13 @@ const Frame = (() => {
       first: ctx.link(isApp ? FILE.centers : perms.includes("schedule") ? FILE.classes : FILE.dashboard, { s: "", stop: "", center: "" }), toast: ctx.ui.toast
     };
   }
-  const permsOf = role => (role === "coach" ? COACH : ALL);
+  /* 조작판의 코치 역할은 example-coach 계정이다. 직원 관리에서 권한을 바꾸면 메뉴도 따라 바뀐다 */
+  const permsOf = role => (role === "coach" ? (Sample.coachOf("example-coach") || { perms: Sample.START }).perms : ALL);
 
-  /* 모든 흐름에 있는 상태: 전체 탭, 시안에 없는 화면, 자리만 둔 메뉴, 볼 수 없는 화면 */
+  /* 모든 흐름에 있는 상태: 전체 탭, 자리만 둔 메뉴, 볼 수 없는 화면 */
   const COMMON = {
     all: () => ({ template: "screen-all", sub: "전체" }),
-    stub: ctx => ({ template: "screen-stub", sub: ctx.args.n, stub: { name: ctx.args.n || "이번 시안에 없는 화면", back: ctx.link(null, { s: "" }) } }),
-    later: ctx => ({ template: "screen-later", sub: ctx.args.n, stub: { name: ctx.args.n || "약관 게시" } }),
+    later: ctx => ({ template: "screen-later", sub: ctx.args.n, later: { name: ctx.args.n || "약관 게시" } }),
     denied: () => ({ template: "screen-denied", sub: "" })
   };
   const block = {
@@ -208,7 +200,7 @@ const Frame = (() => {
   }
   /* 결과를 확인하지 못한 변경을 "동작/대상"으로 기억한다. 그 대상의 같은 동작만 막고 이유를 보인다(CM 4.3절) */
   const unsure = {
-    has: (ctx, key) => (ctx.ui.unsure || []).includes(key) || Sample.log.some(x => x.t === "unsure" && x.key === key),
+    has: (ctx, key) => (ctx.ui.unsure || []).includes(key) || Sample.mine.some(x => x.t === "unsure" && x.key === key),
     add: (ctx, key) => { ctx.record({ t: "unsure", key }); return ctx.ui.unsure || []; },
     /* 다른 흐름으로 옮겨도 잊지 않게 바뀐 일 기록(Sample.log)에 함께 남긴다 */
     text: name => `${name}됐는지 확인하지 못했어요. 다시 ${name}하지 마세요.`
@@ -222,6 +214,6 @@ const Frame = (() => {
   /* 모든 화면 위에 뜰 수 있는 창(나가기 확인, 계정). 각 함수는 (ctx, model)을 받아 띄울 템플릿 id를 돌려준다 */
   const overlays = [];
   /* 다른 흐름에서 일을 끝내고 돌아왔을 때의 결과 알림. 주소의 say로 받는다 */
-  const SAY = { issued: "수강권을 등록했어요. 회원에게 알림이 가요.", rejected: "등록 신청을 거절했어요", opened: "수업을 개설했어요", edited: "수업을 수정했어요", typed: "수업 종류를 만들었어요" };
-  return { FILE, ALL, COACH, model, permsOf, COMMON, block, reason, unsure, actions, inputs, overlays, SAY };
+  const SAY = { issued: "수강권을 등록했어요. 회원에게 알림이 가요.", rejected: "등록 신청을 거절했어요", opened: "수업을 개설했어요", edited: "수업을 수정했어요", typed: "수업 종류를 만들었어요", centerMade: "센터를 만들었어요. 이제 최고 관리자 계정을 만들어 주세요.", centerSaved: "센터 기본 정보를 저장했어요" };
+  return { FILE, ALL, model, permsOf, COMMON, block, reason, unsure, actions, inputs, overlays, SAY };
 })();

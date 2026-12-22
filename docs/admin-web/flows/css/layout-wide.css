@@ -59,3 +59,14 @@ body:has(.login) #app { display: grid; align-items: center; min-height: 100dvh; 
 /* 수업 종류: 만들기 버튼을 이름 칸의 판 바로 아래에 둔다 */
 .type-form .form-bar { justify-content: flex-end; }
 .type-form .type-list { order: 2; }
+/* 예약 규칙: 규칙마다 한 줄 */
+.rule-row { grid-template-columns: minmax(0, 1fr) 128px 210px; grid-template-areas: "name now box" "mean now box" "say foot foot"; row-gap: var(--space-4); align-items: center; padding: var(--space-16) 0; }
+.rule-row + .rule-row { border-top: var(--border-hairline) solid var(--line); }
+
+/* 처리 이력 표 */
+.history .history-row td { vertical-align: top; }
+.history .history-icon { width: 32px; vertical-align: middle; }
+.history tbody.is-open .history-row td { font-weight: 600; }
+.history .history-more td { padding: var(--space-4) 0 var(--space-20); border-top: 0; }
+.history-one { padding: var(--space-16) var(--space-20); border-radius: var(--radius-16); background: var(--bg); }
+.account-row { align-items: center; }

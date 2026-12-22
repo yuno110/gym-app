@@ -9,7 +9,7 @@ const Form = (() => {
   <div class="field-box">
     <input class="input" data-if="f.isInput" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; type: f.type; max: f.last; inputmode: f.mode; autocomplete: f.auto; value: f.value; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described">
     <textarea class="input input--area" data-if="f.isArea" data-input="field" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; rows: f.rows; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described" data-text="f.value"></textarea>
-    <span class="select" data-if="f.isSelect"><select class="input" data-change="field-select" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described"><option value="" data-text="f.any"></option><option data-each="o : f.options" data-attr="value: o.id; selected: o.on; disabled: o.off" data-text="o.name"></option></select><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></span>
+    <span class="select" data-if="f.isSelect"><select class="input" data-change="field-select" data-attr="id: f.id; data-key: f.id; data-arg: f.arg; disabled: f.disabled; aria-invalid: f.invalid; aria-describedby: f.described"><option value="" data-text="f.any"></option><option data-each="o : f.options" data-attr="value: o.id; selected: o.on; disabled: o.off" data-text="o.name"></option><optgroup data-each="g : f.groups" data-attr="label: g.name"><option data-each="o : g.options" data-attr="value: o.id; selected: o.on; disabled: o.off" data-text="o.name"></option></optgroup></select><svg class="icon icon--16" aria-hidden="true"><use href="#icon-down"></use></svg></span>
     <span class="field-unit" data-if="f.unit" data-text="f.unit"></span>
     <label class="check field-none" data-if="f.none"><input type="checkbox" data-change="field-none" data-attr="data-arg: f.arg; data-key: f.noneKey; checked: f.noneOn; disabled: f.fixed"><span data-text="f.none"></span></label>
   </div>
@@ -84,14 +84,16 @@ const Form = (() => {
       const key = `${id}-${d.name}`;
       if (tried && text) list.push({ wrapId: "f-" + key, text });
       const fixed = opt.busy || d.lock || null;   /* 처리 중이거나 고칠 수 없는 칸 */
-      const options = (d.options || []).map(o => ({ ...o, off: fixed || o.off || null, on: d.kind === "checks" ? (v || []).includes(o.id) : v === o.id, arg: `${id}/${d.name}/${o.id}`, key: `${key}-${o.id}` }));
+      const optionsOf = list => (list || []).map(o => ({ ...o, off: fixed || o.off || null, on: d.kind === "checks" ? (v || []).includes(o.id) : v === o.id, arg: `${id}/${d.name}/${o.id}`, key: `${key}-${o.id}` }));
+      const options = optionsOf(d.options);
+      const groups = (d.groups || []).map(g => ({ name: g.name, options: optionsOf(g.options) }));   /* 긴 목록(select)을 묶어 보일 때 */
       f[d.name] = {
         id: key, wrapId: "f-" + key, footId: "foot-" + key, listId: "list-" + key, arg: `${id}/${d.name}`, label: d.label, need: d.need ? "(필수)" : d.need === false ? "(선택)" : "",
         isBox: BOX.includes(d.kind), isInput: BOX.includes(d.kind) && !["area", "select"].includes(d.kind), isArea: d.kind === "area", isSelect: d.kind === "select", isChoice: d.kind === "choice", isChecks: d.kind === "checks",
         type: d.kind === "number" ? "text" : d.kind, mode: d.kind === "number" ? "numeric" : null, auto: d.auto || "off", rows: d.rows || 4, unit: d.unit, size: d.kind === "number" || d.kind === "time" ? "field--short" : "",
         /* 최댓값이 있어야 연도를 네 자리에서 끊고 월로 넘어간다 */
         last: d.kind === "date" ? "9999-12-31" : d.kind === "datetime-local" ? "9999-12-31T23:59" : null,
-        value: noneOn || off ? "" : v || "", busy: opt.busy || null, fixed, disabled: fixed || noneOn || off || null, options, none: d.none, noneOn, noneKey: key + "-none",
+        value: noneOn || off ? "" : v || "", busy: opt.busy || null, fixed, disabled: fixed || noneOn || off || null, options, groups, none: d.none, noneOn, noneKey: key + "-none",
         open: ctx.ui.openField === `${id}/${d.name}`, openKey: key + "-open", summary: options.filter(o => o.on).map(o => o.name).join(", ") || "골라 주세요",
         error, errorId: "error-" + key, invalid: error ? "true" : null, any: d.any || "골라 주세요", help: d.help, helpId: "help-" + key, described: [error && "error-" + key, d.help && "help-" + key, d.lock && d.why].filter(Boolean).join(" ") || null,
         count: d.max ? `${size(v || "").toLocaleString("ko-KR")} / ${d.max.toLocaleString("ko-KR")}자` : null, over
@@ -132,7 +134,7 @@ const Form = (() => {
     "field-focus": (ctx, wrapId) => {
       const box = document.getElementById(wrapId);
       const el = box && [...box.querySelectorAll("input, textarea, select, button")].find(x => x.getClientRects().length && !x.disabled);
-      if (el) { box.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+      if (el) { (box.getClientRects().length ? box : el).scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
     },
     "leave-stay": ctx => ctx.set({ leaving: null }),
     /* 나가기: 입력을 버리고 가려던 곳으로 가거나 하려던 동작을 한다 */

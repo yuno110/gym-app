@@ -26,5 +26,4 @@
   .proto-panel { width: auto; max-height: 45%; }
 }
 /* 제품 화면 안에 나타나는 시안 표시 둘 */
-.proto-note { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; border: 2px dashed #7F8690; border-radius: 16px; }
 .proto-mark [data-temp] { text-decoration: underline dotted #A33F69 2px; text-underline-offset: 4px; }

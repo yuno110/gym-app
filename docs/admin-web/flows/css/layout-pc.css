@@ -14,3 +14,5 @@
 /* 수강권 상세의 홀딩·이력·예약은 PC에서만 탭으로 나눈다 */
 .tab-panel.is-off { display: none; }
 .hold-grid.has-form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-32); }
+/* 예약 규칙: 풀이까지 한 줄에 */
+.rule-row { grid-template-columns: minmax(0, 1fr) 136px 210px 190px; grid-template-areas: "name now box say" "mean now box say" ". . foot foot"; }

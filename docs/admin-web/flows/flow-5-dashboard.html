@@ -97,8 +97,8 @@ const DAY = [
 const LOGS = {
   login: { name: "로그인", defs: DAY.concat({ name: "result", label: "결과", kind: "select", any: "전체", options: [{ id: "성공", name: "성공" }, { id: "실패", name: "실패" }] }),
     rows: [["2027-01-12 09:02", "번호 확인", "성공"], ["2027-01-12 09:01", "비밀번호 확인", "성공"], ["2027-01-11 18:40", "번호 확인", "성공"], ["2027-01-11 18:39", "번호 확인", "실패"], ["2027-01-11 18:38", "비밀번호 확인", "성공"], ["2027-01-05 10:15", "비밀번호 확인", "실패"]].map(([at, what, result]) => ({ at, what, result })) },
-  work: { name: "활동", defs: DAY.concat({ name: "center", label: "센터", kind: "select", any: "전체", options: Sample.centers.map(c => ({ id: c.id, name: c.name })) }, { name: "what", label: "한 일", kind: "select", any: "전체", options: ["센터 정지", "센터 생성", "수강권 회수", "대리 취소"].map(n => ({ id: n, name: n })) }),
-    rows: [["2027-01-12 11:20", "수강권 회수", "성공", "c2"], ["2027-01-11 18:52", "대리 취소", "성공", "c2"], ["2027-01-11 18:45", "센터 정지", "성공", "c5"], ["2027-01-06 14:03", "센터 생성", "성공", "c6"]].map(([at, what, result, center]) => ({ at, what, result, center })) }
+  work: { name: "활동", defs: DAY.concat({ name: "center", label: "센터", kind: "select", any: "전체", get options() { return Sample.centers.map(c => ({ id: c.id, name: c.name })); } }, { name: "what", label: "한 일", kind: "select", any: "전체", groups: Sample.OPS.map(([name, list]) => ({ name, options: list.map(n => ({ id: n, name: n })) })) }),
+    get rows() { return Sample.adminActivities().map(x => ({ at: x.at, what: x.op, result: "성공", center: x.center.id })); } }
 };
 const RANGE = { from: "2027-01-06", to: Sample.TODAY };
 const acc = (id, name, ref, account, more = {}) => ({ id, group: "비밀번호와 로그아웃", name, ref, ui: { account, ...more.ui }, args: more.args, note: more.note });
@@ -179,7 +179,7 @@ Proto.start({
       tile(u.today, "출석 미체크", t.attendance.unchecked, "명", todayClasses, t.attendance.target ? [part("출석", t.attendance.present), part("결석", t.attendance.absent)] : null, t.attendance.target ? null : "아직 출석을 체크할 예약이 없어요.")
     ];
     if (perms.includes("join")) tiles.push({ ...tile(u.waiting, "등록 승인 대기", Sample.requests().length, "건", ctx.link(Frame.FILE.requests, { s: "" }), null, "날짜와 상관없이 지금 기다리는 신청이에요."), note: u.waiting === "error" ? { tone: "notice--warn", role: "alert", title: "불러오지 못했어요", act: "retry-waiting", actLabel: "다시 시도" } : null });
-    const center = Sample.centers.find(c => c.id === ctx.args.center) || (ctx.args.stop ? Sample.centers.find(c => c.suspended) : Sample.center);
+    const { center } = Sample;
     return { template: "screen-dashboard", sub: "대시보드", model: { dash: { center: center.name, date: Sample.dayLabel(Sample.TODAY), time: u.today === "loading" || u.today === "error" ? null : " 19:20 기준", busy: u.today === "loading" || null, tiles,
       notes: u.today === "error" ? [{ tone: "notice--warn", role: "alert", title: "오늘 수업·예약·출석을 불러오지 못했어요", text: "잠시 뒤 다시 시도해 주세요.", act: "retry-today", actLabel: "다시 시도" }] : [] } }, frame: { perms, pane: "full" } };
   },

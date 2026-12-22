@@ -3,13 +3,13 @@
    그래서 조작판에서 고른 폭이 실제 화면 폭이 되고 CSS의 화면 폭 조건이 그대로 동작한다. */
 "use strict";
 const Proto = (() => {
-  const FLOWS = [["flow-1-login.html", "1 로그인"], ["flow-2-centers.html", "2 센터 목록·상세"], ["flow-3-members.html", "3 회원 목록·상세"], ["flow-4-classes.html", "4 수업 일정·상세"], ["flow-5-dashboard.html", "5 대시보드와 계정"], ["flow-6-requests.html", "6 등록 신청"], ["flow-7-passes.html", "7 수강권"], ["flow-8-class-new.html", "8 수업 만들기"], ["flow-9-templates.html", "9 수업 종류·템플릿"], ["flow-10-notices.html", "10 공지"]];
+  const FLOWS = [["flow-1-login.html", "1 로그인"], ["flow-2-centers.html", "2 센터 목록·상세"], ["flow-3-members.html", "3 회원 목록·상세"], ["flow-4-classes.html", "4 수업 일정·상세"], ["flow-5-dashboard.html", "5 대시보드와 계정"], ["flow-6-requests.html", "6 등록 신청"], ["flow-7-passes.html", "7 수강권"], ["flow-8-class-new.html", "8 수업 만들기"], ["flow-9-templates.html", "9 수업 종류·템플릿"], ["flow-10-notices.html", "10 공지"], ["flow-11-settings.html", "11 예약 규칙 설정"], ["flow-12-staff.html", "12 직원 관리"], ["flow-13-history.html", "13 처리 이력"], ["flow-14-center-form.html", "14 센터 생성·수정"], ["flow-15-accounts.html", "15 관리자 계정"]];
+  const APP_ONLY = ["flow-2-centers.html", "flow-14-center-form.html", "flow-15-accounts.html"];   /* 앱 관리자만 쓰는 흐름 */
   const ROLES = [["head", "최고 관리자"], ["coach", "코치(권한 적음)"], ["app", "앱 관리자"]];
   const WIDTHS = [["fit", "창에 맞춤"], ["1440", "PC 1440"], ["1024", "태블릿 가로 1024"], ["768", "태블릿 세로 768"], ["360", "휴대폰 360"]];
   const COMMON_STATES = [
     { id: "all", group: "공통 틀", name: "전체 탭 화면", ref: "CM 2.3절, U58" },
-    { id: "denied", group: "공통 틀", name: "볼 수 없는 화면", ref: "AS 2.1절 ⑤" },
-    { id: "stub", group: "공통 틀", name: "이번 시안에 없는 화면", ref: "시안 안내" }
+    { id: "denied", group: "공통 틀", name: "볼 수 없는 화면", ref: "AS 2.1절 ⑤" }
   ];
   const query = new URLSearchParams(location.search);
   const file = location.pathname.split("/").pop();
@@ -45,7 +45,11 @@ const Proto = (() => {
       },
       set(patch, focus) { Object.assign(ctx.ui, patch); if ("toast" in patch) armToast(); render(focus); },
       /* 승인·개설·회수처럼 여러 화면에 보일 변화를 주소의 log에 적는다. 예시 자료(Sample)가 이것을 읽어 목록과 횟수를 맞춘다 */
-      record(change) { ctx.args.log = JSON.stringify(Sample.log.concat(change)); Sample.log = JSON.parse(ctx.args.log); },
+      record(change) {
+        const why = ctx.role === "app" && change.t !== "unsure" ? (ctx.ui.reason || "").trim() : "";
+        ctx.args.log = JSON.stringify(Sample.log.concat({ ...change, by: ctx.role, cn: Sample.here, ...(why ? { why } : {}) }));
+        Sample.log = JSON.parse(ctx.args.log);
+      },
       /* 글자를 넣는 동안에는 화면을 다시 그리지 않고 data-live가 붙은 자리(글자 수, 오류, 요약)만 바꾼다. 날짜 칸의 입력이 끊기지 않는다 */
       live() {
         const next = part(view());
@@ -82,6 +86,7 @@ const Proto = (() => {
       ctx.s = state.id;
       ctx.role = ROLES.some(r => r[0] === args.role) ? args.role : (state.args || {}).role || flow.role || "head";
       ctx.args = { ...state.args, ...args };
+      if (typeof Sample !== "undefined") Sample.here = ctx.args.center || (ctx.args.stop ? "c5" : "");
       if (typeof Sample !== "undefined") try { Sample.log = JSON.parse(ctx.args.log || "[]"); } catch (e) { Sample.log = []; }
       ctx.ui = { ...structuredClone(state.ui || {}), ...ui };
       if (flow.enter && !Frame.COMMON[ctx.s]) flow.enter(ctx);   /* 화면이 처음부터 채워 둘 값 */
@@ -251,7 +256,7 @@ const Proto = (() => {
       document.querySelectorAll("[data-v]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === { width, role, state: s }[b.dataset.p])));
       if (temps) $(".proto-temps").innerHTML = temps.length ? temps.map(t => `<li>${esc(t)}</li>`).join("") : "<li>없음</li>";
       $(".proto-open").href = file + search({ panel: "0", w: "", fold: "" });
-      document.querySelectorAll("[data-flow]").forEach(a => { a.href = a.dataset.flow + "?" + new URLSearchParams({ role: a.dataset.flow.includes("centers") ? "app" : role, w: width, fold: folded ? "1" : "0" }); });
+      document.querySelectorAll("[data-flow]").forEach(a => { a.href = a.dataset.flow + "?" + new URLSearchParams({ role: APP_ONLY.includes(a.dataset.flow) ? "app" : role, w: width, fold: folded ? "1" : "0" }); });
       try { history.replaceState(null, "", file + search()); } catch (e) { /* 주소를 바꿀 수 없으면 그대로 둔다 */ }
       fit();
     }

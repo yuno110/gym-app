@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 시안은 서버를 부르거나 값을 보내지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>관리자 계정 · 관리자 웹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="proto/proto.css">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- 관리자 계정 목록(왼쪽)과 계정 상세(오른쪽). 휴대폰과 세로 태블릿은 한 번에 하나만 보인다 -->
+<template id="screen-accounts">
+<section class="list-pane" data-scroll="list" aria-labelledby="list-title">
+  <div class="list-head">
+    <div class="list-title">
+      <div class="list-title-text"><h1 class="heading" id="list-title">관리자 계정 목록</h1><span class="count" data-if="list.count" data-text="list.count"></span></div>
+      <div class="list-title-actions"><button type="button" class="btn btn--icon btn--neutral" data-act="reload-list" data-key="reload-list" aria-label="관리자 계정 목록 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div>
+    </div>
+    <div class="filters"><label class="search"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span class="visually-hidden">아이디로 찾기</span><input class="search-input" type="search" placeholder="아이디" autocapitalize="off" data-key="q" data-input="q" data-attr="value: list.q"></label></div>
+    <a class="btn btn--primary" data-attr="href: list.create"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>최고 관리자 계정 생성</a>
+  </div>
+  <div class="list-body">
+    <div data-if="list.block" data-use="block" data-with="block: list.block"></div>
+    <ul class="rows" data-if="list.rows"><li class="row account-row" data-each="a : list.rows" data-class="is-current: a.current">
+      <a class="row-link" data-attr="href: a.href; aria-current: a.current"><span class="row-name" data-text="a.id"></span><span class="row-sub" data-if="a.center" data-text="a.center"></span></a>
+      <span class="chip" data-class="a.chip" data-text="a.role"></span></li></ul>
+  </div>
+</section>
+<section class="work-pane" data-scroll="work" aria-label="계정 상세">
+  <div data-if="detail.block" data-use="block" data-with="block: detail.block"></div>
+  <header class="detail-head" data-if="account"><div class="detail-title"><div class="detail-title-line"><h2 class="title" data-text="account.id"></h2><span class="chip" data-class="account.chip" data-text="account.role"></span></div></div>
+    <div class="detail-actions"><button type="button" class="btn btn--icon" data-act="reload-detail" data-key="reload-detail" aria-label="계정 상세 다시 읽기"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button></div></header>
+  <section class="panel" data-if="account">
+    <div class="panel-head"><h3 class="subheading">계정 정보</h3></div>
+    <dl class="facts"><dt>아이디</dt><dd data-text="account.id"></dd><dt>역할</dt><dd data-text="account.role"></dd><dt data-if="account.center">센터</dt><dd data-if="account.center"><a class="account-link" data-attr="href: account.centerHref" data-text="account.center"></a><span class="cell-sub" data-text="account.address"></span></dd></dl>
+  </section>
+  <section class="panel coach-reset" data-if="account">
+    <div><h3 class="subheading">비밀번호</h3><p class="field-help" id="reset-note" data-text="account.resetNote" data-temp></p></div>
+    <button type="button" class="btn btn--danger" data-if="account.canReset" data-act="ask-open" data-attr="data-arg: account.resetId; data-key: account.resetKey; aria-disabled: account.resetOff; aria-describedby: account.resetWhy">비밀번호 초기화</button>
+  </section>
+</section>
+</template>
+
+<!-- 최고 관리자 계정 생성. 최고 관리자가 없는 센터를 고르고 아이디를 정한다 -->
+<template id="screen-account-new">
+<section class="full-pane" data-scroll="work" aria-labelledby="page-title">
+  <header class="page-head"><h1 class="heading" id="page-title">최고 관리자 계정 생성</h1></header>
+  <div data-each="note : page.notes" data-use="notice"></div>
+  <div class="panel" data-if="page.block"><div data-use="block" data-with="block: page.block"></div></div>
+  <form class="form form--narrow" novalidate data-if="form" data-submit="new-submit">
+    <div data-use="form-errors"></div>
+    <section class="panel"><div class="fields">
+      <div data-use="form-field" data-with="f: form.f.center"></div>
+      <div data-use="form-field" data-with="f: form.f.loginId"></div>
+    </div></section>
+    <ul class="effects field-help"><li data-temp>비밀번호는 정하지 않아요. 만들면 임시 비밀번호가 한 번만 보여요.</li><li data-temp>본인이 맞는지 확인하고 직접 전달해 주세요. 처음 로그인할 때 새 비밀번호를 정해요.</li></ul>
+    <div class="form-bar">
+      <a class="btn btn--neutral" data-attr="href: page.back" data-key="back">취소</a>
+      <button type="submit" class="btn btn--primary" data-attr="data-key: page.key; aria-disabled: page.blocked; aria-describedby: page.why">생성</button>
+    </div>
+  </form>
+</section>
+</template>
+
+<script src="js/icons.js"></script>
+<script src="js/template.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/form.js"></script>
+<script src="js/confirm.js"></script>
+<script src="js/account.js"></script>
+<script src="js/issue.js"></script>
+<script src="proto/confirmed-phrases.js"></script>
+<script src="proto/proto.js"></script>
+<script>
+"use strict";
+const { block, FILE } = Frame;
+const isNew = ctx => ctx.s.startsWith("new");
+const isList = ctx => ctx.s.startsWith("list");
+const keep = ctx => ({ log: ctx.args.log });
+const waiting = () => Sample.centers.filter(c => !c.issued);
+const defsOf = () => [
+  { name: "center", label: "센터", kind: "select", need: true, empty: "센터를 골라 주세요.", help: "최고 관리자가 없는 센터만 고를 수 있어요.", options: waiting().map(c => ({ id: c.id, name: `${c.name} (${c.address})` })) },
+  Issue.loginDef()
+];
+const looks = a => (a.role === "head" ? { role: "최고 관리자", chip: "chip--accent" } : { role: "앱 관리자", chip: "" });
+const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
+const HEAD = { a: "example-head-c3" };
+const FILLED = { center: "c6", loginId: "example-head-c6" };
+
+Proto.start({
+  title: "15 관리자 계정", first: "list", role: "app", frame: ctx => ({ kind: ctx.role === "app" ? "admin" : "center" }),
+  states: [
+    st("목록", "list", "기본", "AP 3.5절, U61", {}, {}, "코치는 센터의 직원 관리에서 다뤄 여기에 없다"),
+    st("목록", "list-search", "찾는 계정이 없음", "AP 3.5절 거르기", {}, { q: "nobody" }),
+    st("목록", "list-loading", "불러오는 중", "CM 4.1절", {}, { list: "loading" }),
+    st("목록", "list-error", "일시 장애", "CM 4.1절", {}, { list: "error" }),
+    st("상세", "detail", "최고 관리자 계정", "AP 3.7절 AW-76", HEAD),
+    st("상세", "detail-app", "앱 관리자 계정", "AP 3.7절 AW-76, U19", { a: "example-admin-2" }, {}, "초기화 버튼이 없다"),
+    st("상세", "detail-loading", "불러오는 중", "CM 4.1절", HEAD, { detail: "loading" }),
+    st("상세", "detail-error", "일시 장애", "CM 4.1절", HEAD, { detail: "error" }),
+    st("상세", "detail-missing", "볼 수 없는 계정", "AP 2.3절", { a: "none" }),
+    st("비밀번호 초기화", "reset", "초기화 확인창", "AP 3.7절, U41·50", HEAD, { ask: { id: "headReset/example-head-c3", phase: "form" } }),
+    st("비밀번호 초기화", "reset-reason", "사유가 비었음", "ST 4절 사유 규칙, U50", HEAD, { ask: { id: "headReset/example-head-c3", phase: "form" }, reasonError: true }),
+    st("비밀번호 초기화", "reset-changed", "그사이 계정이 바뀜", "AP 2.3절 STATE_CHANGED", HEAD, { ask: { id: "headReset/example-head-c3", phase: "changed" } }),
+    st("비밀번호 초기화", "reset-unknown", "초기화 결과를 확인하지 못함", "AP 3.7절, CM 4.3절", HEAD, { ask: { id: "headReset/example-head-c3", phase: "unknown" } }),
+    st("비밀번호 초기화", "reset-done", "임시 비밀번호 전달", "ST 3절, U41", HEAD, { secret: Issue.make("example-head-c3") }),
+    st("최고 관리자 계정 생성", "new", "빈 입력", "AP 3.6절 AW-75, U54"),
+    st("최고 관리자 계정 생성", "new-filled", "센터 상세에서 들어와 아이디를 적음", "AP 3.6절", { c: "c6" }, { forms: { head: FILLED } }),
+    st("최고 관리자 계정 생성", "new-invalid", "고칠 곳이 있음", "AP 3.6절 ④", {}, { tried: { head: true }, forms: { head: { loginId: "ab" } } }),
+    st("최고 관리자 계정 생성", "new-taken", "이미 쓰는 아이디", "AP 2.3절 이미 쓰는 아이디", { c: "c6" }, { forms: { head: { center: "c6", loginId: "example-head" } }, taken: "example-head" }),
+    st("최고 관리자 계정 생성", "new-ask", "생성 확인창", "AP 3.6절", { c: "c6" }, { forms: { head: FILLED }, ask: { id: "headIssue/c6", phase: "form" } }),
+    st("최고 관리자 계정 생성", "new-issued", "그사이 최고 관리자가 생김", "AP 2.3절 최고 관리자 중복", { c: "c6" }, { forms: { head: FILLED }, ask: { id: "headIssue/c6", phase: "changed" } }),
+    st("최고 관리자 계정 생성", "new-unknown", "생성 결과를 확인하지 못함", "AP 3.6절, CM 4.3절", { c: "c6" }, { forms: { head: FILLED }, ask: { id: "headIssue/c6", phase: "unknown" } }),
+    st("최고 관리자 계정 생성", "new-none", "모든 센터에 최고 관리자가 있음", "AP 3.6절", {}, { centers: "none" }),
+    st("최고 관리자 계정 생성", "new-error", "센터를 읽지 못함", "AP 3.6절, CM 4.1절", {}, { centers: "error" })
+  ],
+  enter(ctx) {
+    const u = ctx.ui;
+    u.base = isNew(ctx) && waiting().some(c => c.id === ctx.args.c) ? { center: ctx.args.c } : {};
+    if (isNew(ctx)) u.forms = { head: { ...u.base, ...(u.forms || {}).head } };
+  },
+  dirty: ctx => isNew(ctx) && Form.dirty(ctx, "head", ctx.ui.base),
+  view(ctx) {
+    if (ctx.role !== "app") return { template: "screen-denied", model: {}, frame: { kind: "center", pane: "full" } };
+    return (isNew(ctx) ? newView : listView)(ctx, ctx.ui);
+  },
+  inputs: { q: (ctx, v, el, e) => { ctx.ui.q = v; if (!e.isComposing) ctx.set({}); } },
+  actions: {
+    "reload-list": ctx => { ctx.set({ list: "loading", toast: null }, "reload-list"); ctx.later(700, () => ctx.set({ list: null }, "reload-list")); },
+    "reload-detail": ctx => { ctx.set({ detail: "loading", toast: null }); ctx.later(700, () => ctx.set({ detail: null }, "reload-detail")); },
+    "reload-centers": ctx => { ctx.set({ centers: "loading" }); ctx.later(700, () => ctx.set({ centers: null })); },
+    "q-clear": ctx => ctx.set({ q: "" }, "q"),
+    check: ctx => { const href = ctx.link(null, { s: "list" }); if (ctx.dirty()) ctx.set({ leaving: { href } }); else ctx.follow(href); },
+    "new-submit": (ctx, a, form) => { if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return; if (Form.ready(ctx, "head", defsOf())) ctx.act("ask-open", "headIssue/" + Form.values(ctx, "head").center); },
+    "ask-close": ctx => { const { id, phase } = ctx.ui.ask; Frame.actions["ask-close"](ctx); if (phase !== "changed") return; if (id.startsWith("headReset")) return ctx.act("reload-detail"); Form.put(ctx, "head", "center", ""); ctx.act("reload-centers"); },
+    "ask-run": ctx => {
+      const [t, target] = ctx.ui.ask.id.split("/");
+      const a = t === "headReset" ? target : Issue.norm(Form.values(ctx, "head").loginId);
+      Confirm.run(ctx, t === "headReset", () => {
+        if (t === "headReset") { ctx.record({ t, a, c: Sample.accounts.find(x => x.id === a).center.id }); return ctx.set({ ask: null, reason: "", secret: Issue.make(a) }, "ask-" + ctx.ui.ask.id); }
+        if (Sample.loginTaken(a)) return ctx.set({ ask: null, taken: a }, "head-loginId");
+        ctx.record({ t, a, c: target });
+        ctx.go("detail", { ...keep(ctx), a }, { secret: Issue.make(a, "reload-detail") });
+      });
+    }
+  }
+});
+
+function listView(ctx, u) {
+  const q = (u.q || "").trim().toLowerCase();
+  const found = Sample.accounts.filter(a => a.id.includes(q));
+  const a = isList(ctx) ? null : Sample.accounts.find(x => x.id === ctx.args.a);
+  const back = ctx.link(null, { s: "list" });
+  const listBlock = u.list === "loading" ? block.loading("관리자 계정을 불러오고 있어요") : u.list === "error" ? block.error("관리자 계정을 불러오지 못했어요", "reload-list") : !found.length ? block.empty("찾는 아이디가 없어요", null, { act: "q-clear", actLabel: "검색어 지우기" }) : null;
+  const detailBlock = u.detail === "loading" ? block.loading("계정 정보를 불러오고 있어요") : u.detail === "error" ? block.error("계정 정보를 불러오지 못했어요", "reload-detail")
+    : isList(ctx) ? block.empty("계정을 골라 주세요", "목록에서 고르면 여기에 상세가 보여요.", { icon: "key" }) : !a ? block.empty("이 계정을 볼 수 없어요", "계정 목록에서 다시 확인해 주세요.", { icon: "alert", href: back, actLabel: "계정 목록으로" }) : null;
+  const model = { detail: { block: detailBlock }, account: null, list: { q: u.q || "", create: ctx.link(null, { s: "new" }), count: listBlock ? null : found.length + "개", block: listBlock,
+    rows: listBlock ? null : found.map(x => ({ id: x.id, center: x.center && x.center.name, ...looks(x), current: x === a || (a && x.id === a.id) ? "true" : null, href: ctx.link(null, { s: x.role === "app" ? "detail-app" : "detail", a: x.id }) })) } };
+  const dialogs = [];
+  if (!detailBlock) {
+    const resetId = "headReset/" + a.id;
+    const lost = Frame.unsure.has(ctx, resetId);
+    const self = a.id === "example-admin";
+    const c = a.center;
+    model.account = { id: a.id, ...looks(a), center: c && c.name, address: c && c.address, centerHref: c && ctx.link(FILE.centers, { s: c.suspended ? "suspended" : "detail", c: c.id }), canReset: a.role === "head", resetId, resetKey: "ask-" + resetId, resetOff: lost || null, resetWhy: "reset-note",
+      resetNote: lost ? Frame.unsure.text("초기화") + " 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요." : a.role === "head" ? "최고 관리자가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요." : self ? "내 비밀번호는 오른쪽 위 계정 메뉴에서 바꿔 주세요." : "앱 관리자의 비밀번호는 본인이 계정 메뉴에서 바꿔요. 잊었다면 서버에서 초기화해야 해요." };
+    if (u.ask && a.role === "head") {
+      Object.assign(model, Confirm.model(ctx, { title: "비밀번호를 초기화할까요?", verb: "초기화", danger: true, needReason: true, facts: [{ name: "센터", lines: [c.name, c.address] }, { name: "아이디", lines: [a.id] }],
+        effects: ["지금 비밀번호와 전에 만든 임시 비밀번호는 바로 못 쓰게 돼요.", "로그인한 모든 기기에서 로그아웃돼요.", "임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요.", "최고 관리자는 로그인할 때 새 비밀번호를 정해야 해요."],
+        changed: { title: "그사이 계정이 바뀌었어요", text: "초기화하지 않았어요. 돌아가면 계정 정보를 다시 읽어요." }, unknown: "최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요." }));
+      dialogs.push("confirm-dialog");
+    }
+  }
+  return { template: "screen-accounts", model, dialogs, sub: "관리자 계정 목록", frame: { kind: "admin", pane: isList(ctx) ? "list" : "work", back: isList(ctx) ? null : back, backLabel: "계정 목록으로" } };
+}
+
+function newView(ctx, u) {
+  const back = ctx.args.c ? ctx.link(FILE.centers, { s: "unissued", c: ctx.args.c }) : ctx.link(null, { s: "list" });
+  const v = Form.values(ctx, "head");
+  const id = "headIssue/" + (v.center || "");
+  const lost = !!v.center && Frame.unsure.has(ctx, id);
+  const page = { back, key: "ask-" + id, notes: [], blocked: lost || null, why: lost ? "head-lost" : null };
+  const model = { page, form: null };
+  const dialogs = [];
+  page.block = u.centers === "loading" ? block.loading("센터를 불러오고 있어요") : u.centers === "error" ? block.error("센터를 불러오지 못했어요", "reload-centers")
+    : u.centers === "none" || !waiting().length ? block.empty("최고 관리자가 없는 센터가 없어요", "센터마다 최고 관리자는 한 명이에요. 비밀번호를 잊었다면 계정 상세에서 초기화해 주세요.", { icon: "key", href: ctx.link(null, { s: "list" }), actLabel: "계정 목록으로" }) : null;
+  if (!page.block) {
+    model.form = Form.model(ctx, "head", defsOf(), { server: Issue.takenError(ctx, "head") });
+    if (lost) page.notes.push({ id: "head-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("생성"), text: "계정 목록에 이 센터의 최고 관리자가 생겼는지 확인해 주세요. 생겼다면 비밀번호를 초기화해서 전달해 주세요.", act: "check", actLabel: "목록에서 확인" });
+    const c = Sample.centers.find(x => x.id === v.center);
+    if (u.ask && c) {
+      Object.assign(model, Confirm.model(ctx, { title: "최고 관리자 계정을 만들까요?", verb: "생성", facts: [{ name: "센터", lines: [c.name, c.address] }, { name: "아이디", lines: [Issue.norm(v.loginId)] }],
+        effects: ["이 센터가 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.", "임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요."],
+        changed: { title: "이 센터에는 이미 최고 관리자가 있어요", text: "만들지 않았어요. 돌아가면 센터를 다시 읽어요." }, unknown: "계정 목록에 이 센터의 최고 관리자가 생겼는지 확인해 주세요." }));
+      dialogs.push("confirm-dialog");
+    }
+  }
+  return { template: "screen-account-new", model, dialogs, sub: "최고 관리자 계정 생성", frame: { kind: "admin", pane: "full", back, backLabel: "뒤로" } };
+}
+</script>
+</body>
+</html>

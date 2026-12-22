@@ -144,3 +144,26 @@
 .preview .btn--edge { min-width: var(--touch-min); }
 .preview-body { display: none; }
 .preview-body.is-open { display: flex; }
+/* 예약 규칙: 규칙마다 카드 한 장 */
+.rule-rows { display: grid; gap: var(--space-8); padding: 0; background: transparent; border-radius: 0; }
+.rule-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "mean" "now" "box" "foot" "say"; padding: var(--space-16); border-radius: var(--radius-16); background: var(--surface); }
+.rule-now { margin: var(--space-8) 0; }
+.rule-now .cell-sub { display: inline; margin-left: var(--space-8); }
+.rule-row .field-foot, .rule-say:has(*) { margin-top: var(--space-8); }
+
+/* 처리 이력 카드: 시각과 한 일, 다음 줄에 대상과 처리자 */
+.history { display: grid; gap: var(--space-8); }
+.history tbody { display: block; border-radius: var(--radius-16); background: var(--surface); }
+.history tbody tr { display: grid; padding: var(--space-12) var(--space-16); background: transparent; }
+.history .history-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "op icon" "at at" "target by"; gap: var(--space-2) var(--space-12); min-height: var(--touch-min); }
+.history-op { grid-area: op; }
+.history-at { grid-area: at; font-size: var(--small-13); line-height: var(--small-13-lh); color: var(--muted); }
+.history-target { grid-area: target; min-width: 0; }
+.history-by { grid-area: by; font-size: var(--small-13); line-height: var(--body-15-lh); color: var(--muted); text-align: right; }
+.history-icon { grid-area: icon; align-self: center; justify-self: end; }
+.history .history-more { grid-template-columns: minmax(0, 1fr); border-top: var(--border-hairline) solid var(--line); border-radius: 0; }
+.dialog--page .dialog-foot--end { flex-wrap: wrap; }
+.dialog--page .dialog-foot--end .btn { flex: 1 0 100%; }
+.coach-reset .btn { flex: 1 0 100%; }
+.history-one .facts { grid-template-columns: 88px minmax(0, 1fr); }
+.form + .coach-reset { margin-top: var(--space-16); }

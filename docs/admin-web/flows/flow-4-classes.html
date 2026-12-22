@@ -326,7 +326,7 @@ function closeNeedsReason(ctx, c) { return ctx.role === "app" && ClassList.count
 function save(ctx, id, value, focus) {
   const others = list => (list || []).filter(x => x.id !== id);
   ctx.set({ saving: others(ctx.ui.saving).concat({ id, value }), failed: others(ctx.ui.failed), toast: null, rosterNote: null }, focus);
-  ctx.later(700, () => ctx.set({ saving: others(ctx.ui.saving), marks: { ...ctx.ui.marks, [id]: value } }));
+  ctx.later(700, () => { ctx.record({ t: "mark", b: id, v: value }); ctx.set({ saving: others(ctx.ui.saving), marks: { ...ctx.ui.marks, [id]: value } }); });
 }
 </script>
 </body>
