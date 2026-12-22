@@ -71,9 +71,12 @@ const DEFS = [
   { name: "to", label: "종료일", kind: "date", need: true, empty: "종료일을 골라 주세요.", check: (v, all) => (!all.from ? null : v < all.from ? "종료일은 시작일과 같거나 뒤여야 해요." : Sample.daysOf(all.from, v) > DAYS ? `한 번에 ${DAYS}일까지 볼 수 있어요. 기간을 줄여 주세요.` : null) },
   { name: "op", label: "한 일", kind: "select", any: "전체", groups: Sample.OPS.map(([name, list]) => ({ name, options: list.map(n => ({ id: n, name: n })) })) }
 ];
+const OPENED = { reset: "코치 비밀번호 초기화", class: "수업 수정", notice: "공지 등록", template: "수업 템플릿 수정" };
 const ROLE = { head: "최고 관리자", coach: "코치", app: "앱 관리자" };
 const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
 const COACH = { role: "coach" };
+/* 한 가지 일만 거른 모습 */
+const only = op => ({ forms: { log: { op } }, query: { ...first, op } });
 /* 이력 조회 권한이 있는 코치. 회원 조회와 수강권 조회를 함께 가진다 */
 const READER = { perms: Sample.inOrder([...Sample.START, "member", "pass", "history"]) };
 
@@ -81,18 +84,20 @@ Proto.start({
   title: "13 처리 이력", first: "log", frame: () => ({ kind: "center" }),
   states: [
     st("목록", "log", "기본(최근 7일)", "CM 2.6절, U23·61·67", {}, {}, "앱 관리자가 한 일에는 아이디가 보이지 않는다(U48)"),
-    st("목록", "filtered", "한 가지 일만 보기", "CM 2.6절 행위 고르기", {}, { forms: { log: { op: "수강권 등록" } }, query: { ...first, op: "수강권 등록" } }),
-    st("목록", "none", "조건에 맞는 이력이 없음", "CM 2.6절 ⑤", {}, { forms: { log: { op: "센터 복구" } }, query: { ...first, op: "센터 복구" } }),
+    st("목록", "filtered", "한 가지 일만 보기", "CM 2.6절 행위 고르기", {}, only("수강권 등록")),
+    st("목록", "none", "조건에 맞는 이력이 없음", "CM 2.6절 ⑤", {}, only("센터 복구")),
     st("목록", "empty", "이 기간에 이력이 없음", "CM 2.6절 ⑤", {}, { forms: { log: { from: "2026-08-01", to: "2026-08-31" } }, query: { from: "2026-08-01", to: "2026-08-31", op: "" } }),
     st("목록", "too-long", "기간이 93일을 넘음", "CM 2.6절 ④", {}, { tried: { log: true }, forms: { log: { from: "2026-09-01" } } }),
     st("목록", "loading", "불러오는 중", "CM 2.6절 ⑤, 4.1절", {}, { load: "loading" }),
     st("목록", "error", "일시 장애", "CM 2.6절 ⑤, 4.1절", {}, { load: "error" }, "고른 조건은 남는다"),
     st("한 건 펼침", "open", "앱 관리자가 한 일(사유와 전후 값)", "CM 2.6절, U50·52·74", {}, { open: "reset" }),
     st("한 건 펼침", "open-plain", "직원이 한 일", "CM 2.6절, U74", {}, { open: "class" }, "직원이 쓴 사유는 서버가 주지 않아 그리지 않는다"),
+    st("한 건 펼침", "open-notice", "공지를 게시한 일", "CM 2.6절 대상 표시, AN 3절", {}, { ...only("공지 등록"), open: "notice" }),
     st("한 건 펼침", "open-loading", "한 건을 읽는 중", "CM 4.1절", {}, { open: "reset", one: "loading" }),
     st("한 건 펼침", "open-error", "한 건을 읽지 못함", "CM 4.1절", {}, { open: "reset", one: "error" }),
     st("코치·정지 센터", "coach", "이력 조회 권한이 있는 코치", "CM 2.6절 ⑥·대상 표시, ST 1절", COACH, READER, "센터 전체를 본다. 계정 이름은 보이지 않는다"),
     st("코치·정지 센터", "coach-open", "코치가 앱 관리자의 일을 펼침", "CM 2.6절, U52", COACH, { ...READER, open: "reset" }, "사유와 전후 값 자리가 없다"),
+    st("코치·정지 센터", "coach-hidden", "볼 권한이 없는 대상을 펼침", "CM 2.6절 대상 표시", COACH, { ...READER, ...only("수업 템플릿 수정"), open: "template" }, "템플릿 이름은 수업 관리 권한도 있어야 보인다. 공지 이름은 공지 조회 권한으로 본다"),
     st("코치·정지 센터", "coach-none", "이력 조회 권한이 없는 코치", "ST 1절, CM 5절", COACH, {}, "메뉴에도 보이지 않는다"),
     st("코치·정지 센터", "suspended", "정지 센터", "CM 2.6절 ⑤, U51", { stop: "1" }, {}, "조회라서 막지 않는다")
   ],
@@ -102,14 +107,9 @@ Proto.start({
     const perms = u.perms || Frame.permsOf(ctx.role);
     if (!perms.includes("history")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
     const q = u.query;
-    const inRange = Sample.activities.filter(x => x.at.slice(0, 10) >= q.from && x.at.slice(0, 10) <= q.to);
-    const found = inRange.filter(x => !q.op || x.op === q.op);
-    /* 상태 목록에서 펼쳐 둘 한 건 */
-    const pick = { reset: x => x.op === "코치 비밀번호 초기화", class: x => x.op === "수업 수정" }[u.open];
-    const openId = pick ? (found.find(pick) || {}).id : u.open;
+    const { inRange, found, openId, shown } = listOf(ctx);
     const b = u.load === "loading" ? block.loading("처리 이력을 불러오고 있어요") : u.load === "error" ? block.error("처리 이력을 불러오지 못했어요", "reload")
       : !inRange.length ? block.empty("이 기간에 남은 이력이 없어요", "기간을 바꿔 보세요.", { icon: "history" }) : !found.length ? block.empty("이 기간에 고른 일을 한 이력이 없어요", "기간이나 한 일을 바꿔 보세요.", { icon: "history", act: "clear-op", actLabel: "전체 보기", actTemp: true }) : null;
-    const shown = pick ? Math.max(STEP, found.findIndex(pick) + 1) : u.shown || STEP;
     const rest = found.length - shown;
     const form = Form.model(ctx, "log", DEFS);
     const one = found.find(x => x.id === openId);
@@ -125,7 +125,7 @@ Proto.start({
     "log-run": ctx => { if (!Form.ready(ctx, "log", DEFS)) return; ctx.ui.query = { ...Form.values(ctx, "log") }; ctx.act("reload"); },
     "clear-op": ctx => { Form.put(ctx, "log", "op", ""); ctx.act("log-run"); },
     reload: ctx => { ctx.set({ load: "loading", open: null, one: null, shown: null }); ctx.later(700, () => ctx.set({ load: null })); },
-    more: ctx => { const shown = (ctx.ui.shown || STEP) + STEP; const next = Sample.activities.filter(x => x.at.slice(0, 10) >= ctx.ui.query.from && x.at.slice(0, 10) <= ctx.ui.query.to && (!ctx.ui.query.op || x.op === ctx.ui.query.op))[shown - STEP]; ctx.set({ shown }, next && "open-" + next.id); },
+    more: ctx => { const { found, shown } = listOf(ctx); ctx.set({ shown: shown + STEP }, found[shown] && "open-" + found[shown].id); },
     /* 펼칠 때 한 건을 따로 읽는다 */
     open: (ctx, id, el) => {
       if (el.getAttribute("aria-expanded") === "true") return ctx.set({ open: null, one: null });
@@ -136,9 +136,17 @@ Proto.start({
   }
 });
 
-/* 대상 이름. 볼 권한이 없으면 서버가 주지 않아 종류만 보인다 */
+/* 조회한 기간의 이력, 그중 고른 일, 펼친 한 건, 보이는 줄 수. 상태 목록이 미리 펼쳐 둔 한 건(OPENED)은 보일 때까지 줄을 늘린다 */
+function listOf(ctx) {
+  const { query: q, open } = ctx.ui;
+  const inRange = Sample.activities.filter(x => x.at.slice(0, 10) >= q.from && x.at.slice(0, 10) <= q.to);
+  const found = inRange.filter(x => !q.op || x.op === q.op);
+  const first = OPENED[open] ? found.findIndex(x => x.op === OPENED[open]) : -1;
+  return { inRange, found, openId: OPENED[open] ? (found[first] || {}).id : open, shown: Math.max(ctx.ui.shown || STEP, first + 1) };
+}
+/* 대상 이름. 볼 권한이 없거나 지워졌으면 서버가 주지 않아 종류만 보인다 */
 function labelOf(ctx, x, perms) {
-  const need = { pass: "pass", hold: "pass", class: "schedule", member: "member" }[x.target.type];
+  const need = { pass: "pass", hold: "pass", class: "schedule", member: "member", announcement: "notice", classTemplate: "classManage" }[x.target.type];
   if (x.target.type === "account" && ctx.role === "coach") return null;
   return need && !perms.includes(need) ? null : x.target.label || null;
 }
@@ -158,6 +166,8 @@ function oneOf(ctx, x, perms) {
   const { type, id } = x.target;
   if (type === "class" && perms.includes("schedule")) links.push({ name: "수업 보기", href: ctx.link(FILE.classes, { s: Sample.viewOf(Sample.classOf(id)), k: id }) });
   if (type === "account" && perms.includes("staff") && Sample.coachOf(id)) links.push({ name: "코치 보기", href: ctx.link(FILE.staff, { s: "detail", a: id }) });
+  if (type === "announcement" && id && perms.includes("notice")) links.push({ name: "공지 보기", href: ctx.link(FILE.notices, { s: "detail", n: id }) });
+  if (type === "classTemplate" && id && perms.includes("classManage")) links.push({ name: "템플릿 보기", href: ctx.link(FILE.templates, { s: "edit", g: id }) });
   return { facts: Confirm.linesOf(facts), links: links.length ? links : null };
 }
 </script>

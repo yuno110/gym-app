@@ -60,7 +60,7 @@ const Form = (() => {
     const v = all[d.name];
     if (d.lock) return null;
     if ((d.off && d.off(all)) || (d.none && all[d.name + ":none"])) return null;
-    if (blank(v)) return d.need ? (typeof d.empty === "function" ? d.empty(all) : d.empty) : (v && d.spaces) || null;   /* spaces: 비워도 되지만 공백만은 안 되는 칸 */
+    if (blank(v)) return d.need ? (typeof d.empty === "function" ? d.empty(all) : d.empty) : null;
     if (d.max && size(v) > d.max) return `${topic(d.label)} ${d.max.toLocaleString("ko-KR")}자까지 적을 수 있어요.`;
     if (d.kind === "number" && (!/^\d+$/.test(v.trim()) || Number(v) < (d.min || 0))) return `${topic(d.label)} ${d.min || 0} 이상의 숫자로 입력해 주세요.`;
     if (d.kind === "number" && Number(v) > INT_MAX) return `${topic(d.label)} ${INT_MAX.toLocaleString("ko-KR")} 이하의 숫자로 입력해 주세요.`;

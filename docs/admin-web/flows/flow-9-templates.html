@@ -123,13 +123,14 @@ const lengthOk = v => (minutesOf(v) >= 1 && minutesOf(v) <= 1440 ? null : LENGTH
 const sameTemplate = ctx => { const { name } = Form.values(ctx, "tpl"); return filled(name) && Sample.templates.some(t => t.name === name && t.id !== (isEdit(ctx) ? ctx.args.g : null)); };
 const defsOf = (ctx, type) => [
   { name: "name", label: "템플릿 이름", kind: "text", need: true, max: 100, empty: "템플릿 이름을 입력해 주세요.", help: sameTemplate(ctx) ? "같은 이름의 템플릿이 있어요. 그대로 저장할 수도 있어요." : null },
-  type, ClassFields.title(), ClassFields.body(), ClassFields.coach({ spaces: "강사 이름을 적거나 비워 주세요.", help: "비워도 돼요. 수업을 개설할 때 채울 수 있어요." }),
+  type, ClassFields.title(), ClassFields.body(), ClassFields.coach({ help: "비워도 돼요. 수업을 개설할 때 채울 수 있어요." }),
   { name: "hours", label: "소요 시간(시간)", kind: "number", unit: "시간", need: true, empty: all => (filled(all.mins) ? lengthOk(all) : "소요 시간을 입력해 주세요."), check: (v, all) => lengthOk(all) },
   { name: "mins", label: "소요 시간(분)", kind: "number", unit: "분" },
   ClassFields.cap(), ClassFields.wait(), ClassFields.shown()
 ];
 const valuesOf = t => ({ name: t.name, ...ClassFields.from(t), hours: String(Math.floor(t.minutes / 60)), mins: String(t.minutes % 60) });
-const changed = ctx => Form.dirty(ctx, "tpl", ctx.ui.base);
+/* 공백뿐인 강사 이름은 비운 것과 같다. 막지 않고 미입력으로 저장한다 */
+const changed = ctx => { const { coach, ...rest } = Form.values(ctx, "tpl"); const { base } = ctx.ui; return trim(coach) ? Form.dirty(ctx, "tpl", base) : filled(base.coach) || Object.keys(rest).some(k => String(rest[k] || "") !== String(base[k] || "")); };
 const sameType = ctx => { const { name } = Form.values(ctx, "kind"); return filled(name) && Sample.classTypes.some(t => t.name === name); };
 const typeDefs = ctx => [{ name: "name", label: "종류 이름", kind: "text", need: true, max: 50, empty: "종류 이름을 입력해 주세요.", help: sameType(ctx) && !["error", "empty", "loading"].includes(ctx.ui.types) ? "같은 이름의 종류가 있어요. 그대로 만들 수도 있어요." : null }];
 
@@ -145,7 +146,7 @@ Proto.start({
     st("템플릿 목록", "list-error", "일시 장애", "TT 4.1절 ⑤, CM 4.1절", {}, { list: "error" }),
     st("템플릿 등록", "new", "빈 입력", "TT 4.2절, U62·66"),
     st("템플릿 등록", "new-filled", "입력을 마침", "TT 4.2절", {}, { forms: { tpl: FILLED } }),
-    st("템플릿 등록", "new-invalid", "고칠 곳이 있음", "TT 4.2절 ④, U66", {}, { tried: { tpl: true }, forms: { tpl: { name: "주말 매트 60분", type: "t2", title: " ", coach: " ", hours: "25", mins: "0", cap: "0", shown: "shown" } } }),
+    st("템플릿 등록", "new-invalid", "고칠 곳이 있음", "TT 4.2절 ④, U66", {}, { tried: { tpl: true }, forms: { tpl: { name: "주말 매트 60분", type: "t2", title: " ", hours: "25", mins: "0", cap: "0", shown: "shown" } } }),
     st("템플릿 등록", "new-same", "같은 이름이 있음", "TT 4.2절 같은 이름 안내", {}, { forms: { tpl: { ...FILLED, name: "강사 연습" } } }),
     st("템플릿 등록", "new-types", "수업 종류를 읽지 못함", "TT 4.2절 수업 종류 칸", {}, { types: "error" }),
     st("템플릿 등록", "new-error", "일시 장애", "CM 4.2절", {}, { forms: { tpl: FILLED }, save: { id: "add/주말 매트 60분", phase: "error" } }),
@@ -191,13 +192,13 @@ Proto.start({
     "reload-types": ctx => { ctx.set({ types: "loading", toast: null }, "reload-types"); ctx.later(700, () => ctx.set({ types: null }, "reload-types")); },
     "reload-detail": ctx => { ctx.set({ detail: "loading" }); ctx.later(700, () => ctx.set({ detail: null })); },
     check: ctx => { const href = ctx.link(null, { s: "list" }); if (ctx.dirty()) ctx.set({ leaving: { href } }); else ctx.follow(href); },
-    "to-list": ctx => { ctx.record({ t: "tplDel", id: ctx.args.g }); ctx.go("list", keep(ctx)); },
+    "to-list": ctx => { ctx.record({ t: "tplDel", id: ctx.args.g, other: "example-coach-2" }); ctx.go("list", keep(ctx)); },
     "tpl-submit": (ctx, a, form) => {
       if (form.querySelector('[type="submit"]').getAttribute("aria-disabled") === "true") return;
       if (!Form.ready(ctx, "tpl", defsOf(ctx, ClassFields.type(ctx, "tpl").def))) return;
       Confirm.save(ctx, saveId(ctx), () => {
         const v = Form.values(ctx, "tpl");
-        const value = { name: v.name, ...ClassFields.to(v), minutes: minutesOf(v) };
+        const value = { name: v.name, ...ClassFields.to(v), coach: filled(v.coach) ? v.coach : "", minutes: minutesOf(v) };
         const edit = isEdit(ctx);
         ctx.record(edit ? { t: "tplEdit", id: ctx.args.g, v: value } : { t: "tplNew", id: "g" + (Sample.log.length + 100), v: value });
         ctx.go("list", keep(ctx), { toast: edit ? "템플릿을 저장했어요" : "템플릿을 등록했어요" });

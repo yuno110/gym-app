@@ -197,7 +197,7 @@ const Sample = (() => {
   function templates() {
     const gone = id => mine().some(x => x.t === "tplDel" && x.id === id);
     const latest = p => (mine().filter(x => x.t === "tplEdit" && x.id === p.id).pop() || { v: p }).v;
-    return kept(baseTemplates).concat(mine().filter(x => x.t === "tplNew").map(x => ({ id: x.id, ...x.v }))).filter(p => !gone(p.id)).map(p => ({ ...latest(p), id: p.id })).map(p => ({ ...p, type: typeName(p.typeId) })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    return kept(baseTemplates).concat(mine().filter(x => x.t === "tplNew").map(x => ({ id: x.id, ...x.v }))).filter(p => !gone(p.id)).map(p => ({ ...latest(p), id: p.id })).map(p => ({ ...p, type: typeName(p.typeId) })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1));
   }
   const templateOf = id => templates().find(p => p.id === id);
 
@@ -287,20 +287,25 @@ const Sample = (() => {
   /* 아이디는 모든 센터를 통틀어 하나뿐이다 */
   const loginTaken = id => accounts().some(a => a.id === id) || baseCoaches.some(c => c.id === id) || state.log.some(x => x.t === "coachNew" && x.a === id);
 
-  /* 처리 이력에서 고를 수 있는 행위 29개. 예약 규칙 변경, 공지, 템플릿은 서버가 아직 이력을 남기지 않는다 */
+  /* 처리 이력에서 고를 수 있는 행위 34개. 이름은 서버 계약의 행위표와 같다 */
   const OPS = [
-    ["센터", ["센터 생성", "센터 기본 정보 수정", "센터 정지", "센터 복구"]],
+    ["센터", ["센터 생성", "센터 기본 정보 수정", "센터 정지", "센터 복구", "예약 규칙 변경"]],
     ["직원 계정", ["최고 관리자 최초 발급", "최고 관리자 비밀번호 초기화", "코치 계정 발급", "코치 권한 변경", "코치 비밀번호 초기화", "코치 비활성화", "코치 재활성화"]],
     ["신청·회원", ["등록 신청 승인", "등록 신청 거절", "회원 센터 연결 해제"]],
     ["수업", ["수업 종류 등록", "수업 개설", "수업 수정", "수업 정원 변경", "수업 폐강"]],
     ["수강권·홀딩", ["수강권 등록", "수강권 회수", "수강권 종료일 변경", "수강권 횟수 조정", "대신 홀딩 신청", "홀딩 대리 취소"]],
-    ["예약·출석", ["대리 예약", "예약 대리 취소", "대기 대리 취소", "출석 입력·정정"]]
+    ["예약·출석", ["대리 예약", "예약 대리 취소", "대기 대리 취소", "출석 입력·정정"]],
+    ["공지", ["공지 등록"]],
+    ["수업 템플릿", ["수업 템플릿 등록", "수업 템플릿 수정", "수업 템플릿 삭제"]]
   ];
-  const TARGET = { center: "센터", account: "직원 계정", application: "등록 신청", member: "회원", pass: "수강권", hold: "홀딩", classType: "수업 종류", class: "수업", booking: "예약" };
+  const TARGET = { center: "센터", account: "직원 계정", application: "등록 신청", member: "회원", pass: "수강권", hold: "홀딩", classType: "수업 종류", class: "수업", booking: "예약", announcement: "공지", classTemplate: "수업 템플릿" };
   const MARK_NAME = { present: "출석", absent: "결석" };
   const toCenter = c => ({ type: "center", label: c.name });
   const toAccount = id => ({ type: "account", label: id, id });
   const toClass = id => { const c = classOf(id); return { type: "class", id, label: `${c.title}, ${dayLabel(c.date)} ${c.start}` }; };
+  const toNotice = id => ({ type: "announcement", id, label: (noticeOf(id) || {}).title });
+  /* 지운 템플릿은 등록·수정한 기록에서도 이름과 식별자가 없다 */
+  const toTemplate = id => { const t = templateOf(id); return { type: "classTemplate", ...(t ? { id, label: t.name } : {}) }; };
   const toBooking = b => { const at = b.lastIndexOf("-"); return { type: "booking", member: b.slice(at + 1), target: { ...toClass(b.slice(0, at)), type: "booking" } }; };
   const toPass = (m, p) => ({ type: "pass", id: p, label: (passOf(m, p) || {}).name });
   /* 앱 관리자가 사유를 적은 처리의 전후 값: [이름, 바꾸기 전, 바꾼 뒤] */
@@ -323,6 +328,11 @@ const Sample = (() => {
     head("2026-11-10 11:30", "수강권 횟수 조정", toPass("m4", "p3"), { member: "m4" });
     head("2026-11-12 14:20", "수강권 회수", toPass("m4", "p3"), { member: "m4" });
     baseClasses.forEach((k, i) => head(k.id === "k12" ? "2027-01-08 15:02" : k.id === "k13" ? "2027-01-06 17:20" : `2027-01-02 11:${String(10 + i)}`, "수업 개설", toClass(k.id)));
+    head("2026-12-28 09:40", "예약 규칙 변경", toCenter(c));
+    baseNotices.forEach(n => head(n.at, "공지 등록", toNotice(n.id)));
+    baseTemplates.forEach((t, i) => head(`2025-09-02 14:0${i}`, "수업 템플릿 등록", toTemplate(t.id)));
+    head("2027-01-09 17:05", "수업 템플릿 삭제", { type: "classTemplate" });
+    add("2027-01-10 21:30", "coach", "example-coach-2", "수업 템플릿 수정", toTemplate("g5"));
     head("2027-01-10 20:12", "수업 수정", toClass("k8"));
     head("2027-01-11 16:30", "수업 폐강", toClass("k5"));
     head("2026-12-31 18:00", "코치 비활성화", toAccount("example-coach-3"));
@@ -343,7 +353,7 @@ const Sample = (() => {
     const during = (n, fn) => { const all = state.log; state.log = all.slice(0, n); try { return fn(); } finally { state.log = all; } };
     const around = (name, fn) => [name, during(i, fn), during(i + 1, fn)];
     const uses = (m, p) => around("남은 횟수", () => { const v = passOf(m, p); return v.left == null ? "무제한" : v.left + "회"; });
-    const why = (name, target, changes, more) => [name, target, { ...more, ...(x.by === "app" && x.why ? { reason: x.why, changes } : {}) }];
+    const why = (name, target, changes, more) => [name, target, { ...more, ...(x.by === "app" && x.why && !x.other ? { reason: x.why, changes } : {}) }];
     const made = {
       centerNew: () => ["센터 생성", toCenter(c)], centerEdit: () => ["센터 기본 정보 수정", toCenter(c)],
       suspend: () => why("센터 정지", toCenter(c), [["상태", "운영 중", "정지"]]), resume: () => why("센터 복구", toCenter(c), [["상태", "정지", "운영 중"]]),
@@ -354,14 +364,17 @@ const Sample = (() => {
       type: () => ["수업 종류 등록", { type: "classType", label: x.name }], open: () => ["수업 개설", toClass(x.c.id)], edit: () => ["수업 수정", toClass(x.c)],
       close: () => why("수업 폐강", toClass(x.c), [["상태", "개설됨", "폐강"], around("확정 예약", () => rosterOf(classOf(x.c)).confirmed.length + "명"), around("대기", () => rosterOf(classOf(x.c)).waiting.length + "명")]),
       issue: () => ["수강권 등록", toPass(x.m, x.pass.id), { member: x.m }], revoke: () => why("수강권 회수", toPass(x.m, x.p), [around("회수 시각", () => passOf(x.m, x.p).revoked || "없음"), uses(x.m, x.p)], { member: x.m }),
+      rules: () => ["예약 규칙 변경", toCenter(c)], notice: () => ["공지 등록", toNotice(x.n.id)],
+      tplNew: () => ["수업 템플릿 등록", toTemplate(x.id)], tplEdit: () => ["수업 템플릿 수정", toTemplate(x.id)], tplDel: () => ["수업 템플릿 삭제", toTemplate(x.id)],
       hold: () => ["대신 홀딩 신청", { ...toPass(x.m, x.p), type: "hold" }, { member: x.m }],
       cancel: () => { const b = toBooking(x.b); const first = passesOf(b.member)[0]; return why("예약 대리 취소", b.target, [["상태", "예약", "취소됨"]].concat(first && first.total ? [uses(b.member, first.id)] : []), { member: b.member }); },
       mark: () => { const b = toBooking(x.b); const before = during(i, () => markOf(classOf(b.target.id), b.member)); return before ? why("출석 입력·정정", b.target, [["출석", MARK_NAME[before], MARK_NAME[x.v]]], { member: b.member }) : ["출석 입력·정정", b.target, { member: b.member }]; }
     }[x.t];
-    if (!made) return null;
+    if (!made || x.own) return null;   /* own: 회원이 앱에서 직접 한 일은 처리 이력에 없다 */
     const [op, target, more] = made();
-    const role = x.by || "head";
-    return { at: NOW_TEXT, role, by: role === "app" ? null : role === "head" ? c.headId : "example-coach", op, target, ...more };
+    /* other: 그사이 다른 사람이 한 일. 최고 관리자가 보고 있었으면 그 코치가, 아니면 최고 관리자가 한 것으로 적는다 */
+    const role = x.other ? (x.by === "head" ? "coach" : "head") : x.by || "head";
+    return { at: NOW_TEXT, role, by: role === "app" ? null : role === "head" ? c.headId : x.other || "example-coach", op, target, ...more };
   }
   const CENTER_WIDE = ["centerNew", "centerEdit", "suspend", "resume", "headIssue", "headReset"];
   /* 지금 보는 센터의 처리 이력. 최신순 */

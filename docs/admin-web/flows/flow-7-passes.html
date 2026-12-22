@@ -175,6 +175,8 @@ Proto.start({
     st("대신 홀딩 신청", "hold-invalid", "남은 일수를 넘음", "MB 7.1절 ④", { m: "m6", p: "p1" }, { ...HOLD, tried: { hold: true }, forms: { hold: { from: "2027-02-01", to: "2027-02-20" } } }),
     st("대신 홀딩 신청", "hold-ask", "확인창", "MB 7.1절 ③", { m: "m6", p: "p1" }, { ...HOLD, ...HOLD_VALUES, ask: { id: "hold/m6-p1", phase: "form" } }),
     st("대신 홀딩 신청", "hold-conflict", "그 기간에 예약이나 대기가 있음", "MB 7.1절", { m: "m6", p: "p1" }, { ...HOLD, forms: { hold: { from: "2027-01-13", to: "2027-01-19" } }, ask: { id: "hold/m6-p1", phase: "conflict" } }),
+    st("대신 홀딩 신청", "hold-limit", "그사이 남은 홀딩이 줄어듦", "MB 7.1절 HOLD_LIMIT_EXCEEDED", { m: "m6", p: "p1" }, { ...HOLD, ...HOLD_VALUES, ask: { id: "hold/m6-p1", phase: "limit" } }, "회원이 앱에서 먼저 신청했을 때. 돌아가면 수강권을 다시 읽는다"),
+    st("대신 홀딩 신청", "hold-revoked", "그사이 수강권이 회수됨", "MB 7.1절 PASS_REVOKED", { m: "m6", p: "p1" }, { ...HOLD, ...HOLD_VALUES, ask: { id: "hold/m6-p1", phase: "revoked" } }, "돌아가면 회수된 수강권으로 보인다"),
     st("대신 홀딩 신청", "hold-unknown", "신청 결과를 확인하지 못함", "MB 7.1절, CM 4.3절", { m: "m6", p: "p1" }, { ...HOLD, ...HOLD_VALUES, ask: { id: "hold/m6-p1", phase: "unknown" } }),
     st("회수", "revoke", "확인창", "MB 7절 버튼 회수, U50", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "form" } }, "앱 관리자는 사유를 적어야 한다"),
     st("회수", "revoke-changed", "다른 사람이 먼저 회수함", "MB 7절 ⑤", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "changed" } }),
@@ -270,7 +272,9 @@ Proto.start({
         Object.assign(model, Confirm.model(ctx, { title: "홀딩을 대신 신청할까요?", verb: "신청",
           facts: [whoFact, { name: "수강권", lines: [p.name] }, { name: "홀딩 기간", lines: [`${hv.from} ~ ${hv.to} (${days}일)`] }, { name: "수강권 종료일", lines: [`${p.to} → ${nextTo}`] }, { name: "신청 뒤 남은 홀딩", temp: true, lines: [`${p.holdDaysLeft - days}일 · ${p.holdsLeft - 1}회`] }],
           effects: ["바로 확정돼요. 홀딩하는 동안 이 수강권으로 예약할 수 없어요.", "회원에게 수강권 변경 알림이 가요."], changed: { title: "그사이 수강권이나 회원 상태가 바뀌었어요", text: "신청하지 않았어요. 돌아가서 다시 확인해 주세요." },
-          rejects: { conflict: { title: "이 기간에는 홀딩할 수 없어요", text: "홀딩 기간에 예약이나 대기가 있거나 다른 홀딩이 있어요. 예약을 자동으로 취소하지 않아요. 먼저 취소하거나 기간을 바꿔 주세요." } }, unknown: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. " + askHistory }));
+          rejects: { limit: { title: "남은 홀딩이 부족해요", text: "신청하지 않았어요. 그사이 남은 일수나 횟수가 줄었어요. 돌아가면 수강권을 다시 읽어요." },
+            revoked: { title: "이미 회수된 수강권이에요", text: "신청하지 않았어요. 회수된 수강권은 홀딩할 수 없어요. 돌아가면 수강권을 다시 읽어요." },
+            conflict: { title: "이 기간에는 홀딩할 수 없어요", text: "홀딩 기간에 예약이나 대기가 있거나 다른 홀딩이 있어요. 예약을 자동으로 취소하지 않아요. 먼저 취소하거나 기간을 바꿔 주세요." } }, unknown: "같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. " + askHistory }));
         dialogs.push("confirm-dialog");
       }
     }
@@ -284,7 +288,13 @@ Proto.start({
     "hold-open": ctx => { Form.clear(ctx, "hold"); ctx.set({ holdOpen: true, toast: null }, "hold-from"); },
     "hold-close": ctx => { if (ctx.dirty()) return ctx.set({ leaving: { act: "hold-close" } }); Form.clear(ctx, "hold"); ctx.set({ holdOpen: false }, "hold-open"); },
     "hold-submit": ctx => { if (Form.ready(ctx, "hold", holdDefs(Sample.passOf(ctx.args.m, ctx.args.p)))) ctx.act("ask-open", `hold/${ctx.args.m}-${ctx.args.p}`); },
-    "ask-close": ctx => { const { id, phase } = ctx.ui.ask; Frame.actions["ask-close"](ctx); if (phase === "conflict") { ctx.set({ detail: "loading" }); return ctx.later(700, () => ctx.set({ detail: null }, "hold-from")); } if (phase !== "changed") return; if (id.startsWith("revoke")) ctx.record({ t: "revoke", m: ctx.args.m, p: ctx.args.p }); if (!id.startsWith("issue")) ctx.act("reload-detail"); },
+    "ask-close": ctx => { const { id, phase } = ctx.ui.ask; Frame.actions["ask-close"](ctx); if (phase === "conflict") { ctx.set({ detail: "loading" }); return ctx.later(700, () => ctx.set({ detail: null }, "hold-from")); } if (!["changed", "limit", "revoked"].includes(phase)) return;
+      /* 다시 읽으면 보일 그사이의 변화: 다른 사람이 회수했거나, 회원이 앱에서 홀딩을 신청했다 */
+      const { m, p } = ctx.args;
+      if (phase === "revoked" || id.startsWith("revoke")) ctx.record({ t: "revoke", m, p, other: "example-coach-4" });
+      if (phase === "limit") ctx.record({ t: "hold", m, p, from: "2027-03-01", to: "2027-03-10", own: true });
+      if (id.startsWith("hold")) Form.clear(ctx, "hold");
+      if (!id.startsWith("issue")) ctx.act("reload-detail"); },
     "ask-run": ctx => {
       const { m, p } = ctx.args;
       const kind = ctx.ui.ask.id.split("/")[0];
