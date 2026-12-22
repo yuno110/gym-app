@@ -901,6 +901,31 @@ async function activities(auth: string) {
   }
 }
 
+// 앱 관리자 본인의 두 기록. 앞의 시험들이 남긴 로그인과 업무를 읽는다. 조회 자체는 기록에 남지 않는다.
+async function ownHistory(auth: string) {
+  const query = { fromDate: day(-1), untilDate: day(2) };
+  const logins = await success(admin.listLoginHistory({ auth, query }));
+  assert.ok(logins.some(row => row.operation === 'login_otp' || row.operation === 'otp_enroll'));
+  const failed = await success(admin.listLoginHistory({ auth, query: { ...query, outcome: 'failure' } }));
+  assert.ok(failed.every(row => row.outcome === 'failure'));
+
+  const recent = await success(admin.listActivityHistory({ auth, query }));
+  // 상한 200건의 경계는 백엔드 시험이 본다. 여기서는 중간부터 이어 봐도 겹치거나 빠지지 않는지 본다.
+  assert.ok(recent.length > 100 && recent.length <= 200);
+  assert.deepEqual(await success(admin.listActivityHistory({ auth, query })), recent);
+  const next = await success(admin.listActivityHistory({ auth, query: { ...query, beforeEventId: recent[99].eventId } }));
+  assert.deepEqual(next.slice(0, recent.length - 100), recent.slice(100));
+  const here = await success(admin.listActivityHistory({ auth, query: { ...query, ...path, operation: 'list_activities' } }));
+  assert.ok(here.length && here.every(row => row.centerId === f.centerId && row.operation === 'list_activities'));
+
+  for (const call of [admin.listLoginHistory, admin.listActivityHistory]) {
+    await failure(call({ auth, query: { ...query, untilDate: query.fromDate } }), 400, 'INVALID_INPUT');
+    await failure(call({ auth, query: { ...query, beforeEventId: randomUUID() } }), 400, 'INVALID_INPUT');
+    await failure(call({ auth: f.admin, query }), 403, 'ACCESS_DENIED');
+    await failure(call({ query }), 401, 'SESSION_INVALID');
+  }
+}
+
 // Y6·Y1·Y2. 앞의 시험들이 만든 종류·회원·수업을 최고 관리자와 앱 관리자로 읽고 X5·X6과 대조한다.
 async function basicReads(auth: string) {
   const foreign = { auth: f.admin, path: { centerId: f.otherCenter } };
@@ -977,6 +1002,7 @@ async function main() {
   await appBusiness(operator, a, f.member);
   await platformCenters(operator, a);
   await activities(operator);
+  await ownHistory(operator);
   await basicReads(operator);
   await dashboard(operator);
   await success(member.passwordCheck({ auth: a, body: { password } }));

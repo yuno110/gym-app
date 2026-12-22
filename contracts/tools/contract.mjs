@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { activityOperation, array, attended, cancelReview, centerState, reason, date, gender, memberStatus, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
+import { activityOperation, appActivityOperation, array, attended, cancelReview, centerState, reason, date, gender, memberStatus, models, nil, nullable, object, platform, recordOutcome, ref, strings, uuid } from './models.mjs';
 import { metadata, operations } from './operations.mjs';
 
 const content = schema => ({ content: { 'application/json': { schema } } });
@@ -173,8 +173,10 @@ function parameters(id, raw = []) {
   for (const p of params) {
     if (p.name === 'platform') p.schema = platform;
     // 형식 오류와 누락을 같은 봉투로 처리하려고 MVC는 nullable, 서비스에서는 필수다.
-    if (['13', '15', '16'].includes(id) || (id === 'Y9-list' && p.name.endsWith('Date'))) p.required = true;
+    if (['13', '15', '16'].includes(id) || (['Y9-list', 'Q65-login', 'Q65-activity'].includes(id) && p.name.endsWith('Date'))) p.required = true;
     if (id === 'Y9-list' && p.name === 'operation') p.schema = activityOperation;
+    if (id === 'Q65-activity' && p.name === 'operation') p.schema = appActivityOperation;
+    if (id === 'Q65-login' && p.name === 'outcome') p.schema = recordOutcome;
   }
   return params;
 }
