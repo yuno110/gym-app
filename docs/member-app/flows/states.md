@@ -2,11 +2,11 @@
 
 [검토 기록](README.md)
 
-각 흐름 HTML의 상태 정의에서 생성한 목록이다. 2026-12-22 흐름 1~12를 현행 서버 계약에 맞춰 다시 생성했다(**작성 완료, 독립 검증 전**, [바뀐 점과 07 줄 번호 읽는 법](README.md#server-sync)). 아래 줄 번호 설명은 그 전 기준이고, 이때 고친 상태의 startup-api-matrix.md·07-api-specification.md 줄은 현재 줄이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 원문 줄 번호는 모두 현재 원문(원격 `main` `c5872ff`. 이 브랜치의 원문 문서도 같다)의 줄이다. 시안을 처음 그린 기준 커밋 `fdfbf73`과 견주면 screen-flows.md·startup-api-matrix.md·07-api-specification.md는 그 뒤 줄을 제자리에서만 고쳐 줄 번호가 같고("2026-12-17 결정"이 붙은 근거처럼 고친 줄의 글은 현재 원문의 글이다), 01-tech-stack.md·terms-site-hosting.md는 그 뒤 참조한 줄보다 앞에 줄이 더해져 `fdfbf73`의 줄 번호와 다르다. 흐름 7~12(범위 밖이던 P0 11행, 2026-12-17)의 "호출과 응답"은 07 기준 요청·응답이며 괄호 안은 [07 대조표](p0-rest-api-check.md)의 행 번호다. 그 원문 줄 번호는 기준 커밋 `d1953fd`의 줄이다(이 브랜치에서 줄 수가 바뀐 원문은 design-system.md뿐이고 흐름 7~12는 그 문서를 절 이름으로만 가리킨다).
+각 흐름 HTML의 상태 정의에서 생성한 목록이다. 2026-12-22 흐름 1~12를 현행 서버 계약에 맞춰 다시 생성했다(**수정 완료, 독립 검증 통과(2026-12-22)**, [바뀐 점과 07 줄 번호 읽는 법](README.md#server-sync)). 아래 줄 번호 설명은 그 전 기준이고, 이때 고친 상태의 startup-api-matrix.md·07-api-specification.md 줄은 현재 줄이다. 상태 id는 주소의 `?s=` 값이다. "호출과 응답"은 [startup-api-matrix.md](../startup-api-matrix.md) 행과 응답 예이고, "사례"는 [07 검증표](../../backend/07-api-specification.md#test)의 계약 시험 번호다. 원문 줄 번호는 모두 현재 원문(원격 `main` `c5872ff`. 이 브랜치의 원문 문서도 같다)의 줄이다. 시안을 처음 그린 기준 커밋 `fdfbf73`과 견주면 screen-flows.md·startup-api-matrix.md·07-api-specification.md는 그 뒤 줄을 제자리에서만 고쳐 줄 번호가 같고("2026-12-17 결정"이 붙은 근거처럼 고친 줄의 글은 현재 원문의 글이다), 01-tech-stack.md·terms-site-hosting.md는 그 뒤 참조한 줄보다 앞에 줄이 더해져 `fdfbf73`의 줄 번호와 다르다. 흐름 7~12(범위 밖이던 P0 11행, 2026-12-17)의 "호출과 응답"은 07 기준 요청·응답이며 괄호 안은 [07 대조표](p0-rest-api-check.md)의 행 번호다. 그 원문 줄 번호는 기준 커밋 `d1953fd`의 줄이다(이 브랜치에서 줄 수가 바뀐 원문은 design-system.md뿐이고 흐름 7~12는 그 문서를 절 이름으로만 가리킨다).
 
 ## 흐름 1 · 시작·버전·로그인·세션
 
-[flow-1-start.html](flow-1-start.html) · 상태 18개 · 새 상태 `login-locked` **작성 완료, 독립 검증 전**(2026-12-22)
+[flow-1-start.html](flow-1-start.html) · 상태 18개 · 새 상태 `login-locked` **수정 완료, 독립 검증 통과(2026-12-22)**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@
 
 ## 흐름 2 · 가입과 중단 복구
 
-[flow-2-signup.html](flow-2-signup.html) · 상태 30개 · 새 상태 `info-limited` `otp-exceeded` `otp-limited` **작성 완료, 독립 검증 전**(2026-12-22)
+[flow-2-signup.html](flow-2-signup.html) · 상태 30개 · 새 상태 `info-limited` `otp-exceeded` `otp-limited` **수정 완료, 독립 검증 통과(2026-12-22)**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -68,7 +68,7 @@
 
 ## 흐름 3 · 비밀번호 찾기
 
-[flow-3-reset.html](flow-3-reset.html) · 상태 17개 · 새 상태 `phone-limited` `otp-exceeded` `otp-limited` **작성 완료, 독립 검증 전**(2026-12-22)
+[flow-3-reset.html](flow-3-reset.html) · 상태 17개 · 새 상태 `phone-limited` `otp-exceeded` `otp-limited` **수정 완료, 독립 검증 통과(2026-12-22)**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -92,7 +92,7 @@
 
 ## 흐름 4 · 센터 없음·검색·동의·신청
 
-[flow-4-center.html](flow-4-center.html) · 상태 35개 · 새 상태 `detail-closed` `detail-rejected-closed` **작성 완료, 독립 검증 전**(2026-12-22)
+[flow-4-center.html](flow-4-center.html) · 상태 35개 · 새 상태 `detail-closed` `detail-rejected-closed` **수정 완료, 독립 검증 통과(2026-12-22)**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -185,7 +185,7 @@
 
 ## 흐름 7 · 설정·로그인 정보·알림·화면·앱 정보
 
-[flow-7-settings.html](flow-7-settings.html) · 상태 47개 · 새 상태 `phone-pw-locked` `phone-reauth` `phone-new-limited` `phone-otp-exceeded` `phone-otp-limited` **작성 완료, 독립 검증 전**(2026-12-22)
+[flow-7-settings.html](flow-7-settings.html) · 상태 47개 · 새 상태 `phone-pw-locked` `phone-reauth` `phone-new-limited` `phone-otp-exceeded` `phone-otp-limited` **수정 완료, 독립 검증 통과(2026-12-22)**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -275,7 +275,7 @@
 
 ## 흐름 9 · 로그아웃·서비스 탈퇴
 
-[flow-9-exit.html](flow-9-exit.html) · 상태 12개 · 새 상태 `wd-pw-locked` **작성 완료, 독립 검증 전**(2026-12-22)
+[flow-9-exit.html](flow-9-exit.html) · 상태 12개 · 새 상태 `wd-pw-locked` **수정 완료, 독립 검증 통과(2026-12-22)**
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
@@ -521,7 +521,7 @@
 
 ## 흐름 14 · 정지한 센터
 
-[flow-14-suspended.html](flow-14-suspended.html) · 상태 78개 · **작성 완료, 독립 검증 전**(2026-12-22)
+[flow-14-suspended.html](flow-14-suspended.html) · 상태 78개 · **수정 완료, 독립 검증 통과(2026-12-22)**
 
 호출과 응답은 [07 11.1절](../../backend/07-api-specification.md#suspended-center)과 [12.2절(Q-62)](../../backend/07-api-specification.md#draft-q62)의 **구현 전 초안**에 [2026-12-22 사용자 결정](../../foundation/02-requirements.md#suspended-center)을 더한 기대값이다. 초안이 바뀌면 이 표도 다시 맞춘다. 문서 근거의 줄 번호는 main `c847559`를 합친 뒤 이 브랜치의 줄이다(07은 `c847559`와 같다). 계약 시험 번호는 가까운 기존 사례이며, 정지 전용 사례 번호는 아직 없다.
 

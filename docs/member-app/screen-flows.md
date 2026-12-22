@@ -328,7 +328,7 @@ flowchart TD
 
 ## 정지한 센터
 
-[요구사항](../foundation/02-requirements.md#suspended-center) · [07 11.1절](../backend/07-api-specification.md#suspended-center) · [07 12.2절 초안](../backend/07-api-specification.md#draft-q62) · 시안: [flows/flow-14-suspended.html](flows/flow-14-suspended.html)(작성 완료, 독립 검증 전)
+[요구사항](../foundation/02-requirements.md#suspended-center) · [07 11.1절](../backend/07-api-specification.md#suspended-center) · [07 12.2절 초안](../backend/07-api-specification.md#draft-q62) · 시안: [flows/flow-14-suspended.html](flows/flow-14-suspended.html)(수정 완료, 독립 검증 통과(2026-12-22))
 
 앱 관리자가 센터를 정지하면 회원은 그 센터에서 본인 기록 조회, 기존 예약·대기 취소, 센터 연결 끊기, 등록 신청 취소와 거절 카드 지우기만 할 수 있다(2026-12-22 사용자 결정). 다른 센터는 평소대로 이용한다. **정지·운영 중단이라는 말과 이유, 다시 운영한다는 사실은 화면에 쓰지 않는다.** 앱은 09·05·14의 허용 동작으로만 버튼과 탭을 닫고, 할 수 없는 일과 다음에 할 수 있는 일을 그 자리에서 기능별로 알린다. 아래 호출·응답은 07 12.2절의 **구현 전 초안**에 사용자 결정을 더한 기대값이다. 초안은 정지한 센터의 `canDisconnect`·`canCancelRequest`·`canDeleteRequest`를 모두 거짓으로 적지만 사용자 결정에 따라 참으로 그렸고, 계약 변경은 백엔드에 요청한다.
 
