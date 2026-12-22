@@ -198,6 +198,8 @@ html[data-tmp="1"] .tmp { text-decoration: underline dotted var(--muted) 2px; te
 .phone button { -webkit-tap-highlight-color: transparent; }
 .safe-top { height: 28px; flex: none; }
 .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* 본문 안에서 겹침 순서를 준 요소(수업 카드의 동작 버튼)가 하단 탭·버튼·알림의 덮개 위로 올라오지 않게 겹침을 본문 안에 가둔다 */
+.content, .sheet-body { isolation: isolate; }
 .content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-12) var(--space-16) var(--space-32); scrollbar-width: none; }
 .content > * + * { margin-top: var(--space-12); }
 .content > p { padding: 0 var(--space-4); }
