@@ -339,7 +339,7 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 
 ## 시험
 
-[OpenAPI 계약 시험](../contracts/README.md)은 별도 명령이다. `contracts/`에서 `npm ci --ignore-scripts` 후 `npm test`를 실행한다. `contractTest` 전용으로 springdoc을 불러오고 MockMvc로 전체 95개 호출을 추출한다. 일반 `test`와 운영 앱에는 springdoc이나 Node 의존성이 없다. 명세를 갱신할 때는 같은 폴더에서 `npm run generate` 후 `npm test`를 실행한다.
+[OpenAPI 계약 시험](../contracts/README.md)은 별도 명령이다. `contracts/`에서 `npm ci --ignore-scripts` 후 `npm test`를 실행한다. `contractTest` 전용으로 springdoc을 불러오고 MockMvc로 전체 102개 호출을 추출한다. 일반 `test`와 운영 앱에는 springdoc이나 Node 의존성이 없다. 명세를 갱신할 때는 같은 폴더에서 `npm run generate` 후 `npm test`를 실행한다.
 
 ~~~powershell
 .\gradlew.bat test          # PowerShell
