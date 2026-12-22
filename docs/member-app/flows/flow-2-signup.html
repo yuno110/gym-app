@@ -1487,7 +1487,7 @@ const FLOW = {
       render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: notice("info", T("지금은 인증번호를 보낼 수 없어요"), T("25분 뒤에 다시 받을 수 있어요.")) + infoBody(), foot: btn("인증번호 받기", { disabled: T("25분 뒤에 인증번호를 받을 수 있어요") }) }; } },
     { id: "otp", group: "가입 3 문자 확인", name: "인증번호 입력 · 다시 받기 대기",
       next: [["오입력", "otp-wrong"], ["시도 초과", "otp-exceeded"], ["유효 시간 지남(180초)", "otp-expired"], ["다시 받기 → 429", "otp-limited"], ["확인", "otp-verifying"]],
-      api: "문자 AUTH-03·07·09 (startup-api-matrix.md:37) A1(가입 true) → OK · 다시 받기까지 남은 초·재발송", cases: ["T01"],
+      api: "문자 AUTH-03·07·09 (startup-api-matrix.md:37) A1(가입 sign_in) → OK · 다시 받기까지 남은 초·재발송", cases: ["T01"],
       refs: ["screen-flows.md:95 6자리 코드와 재전송까지 남은 초(“다시 받기까지 n초”), 유효 3분·재전송 60초 분리, 유효 시간 카운트다운 없음(2026-12-17 결정)", "01-tech-stack.md 9장 인증번호 유효 시간 180초·재요청 간격 60초", "02 AUTH-07"],
       note: "60초 안 재발송 금지. 유효 시간(180초)은 화면에 보이지 않고 앱이 발송 시각부터 재어 만료를 판정한다(2026-12-17 결정). 뒤로(인증 전)는 이전 입력 단계, 번호를 바꾸면 이전 코드는 버린다.",
       render: function () { return { title: "회원가입", step: "3 문자 확인", close: CANCEL, body: otpBody({ code: "123456" }), foot: btn("확인", { go: "otp-verifying" }) }; } },

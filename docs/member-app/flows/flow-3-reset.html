@@ -1442,7 +1442,7 @@ const FLOW = {
       render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: notice("info", T("지금은 인증번호를 보낼 수 없어요"), T("25분 뒤에 다시 받을 수 있어요.")) + phoneBody(), foot: btn("인증번호 받기", { disabled: T("25분 뒤에 인증번호를 받을 수 있어요") }) }; } },
     { id: "otp", group: "찾기 문자", name: "인증번호 입력",
       next: [["유효 시간 지남(180초)", "otp-expired"], ["다시 받기 → 429", "otp-limited"], ["확인", "otp-verifying"]],
-      api: "문자 AUTH-03·07·09 (startup-api-matrix.md:37) A1(찾기 false) → OK · 다시 받기까지 남은 초·재발송", cases: ["T01"],
+      api: "문자 AUTH-03·07·09 (startup-api-matrix.md:37) A1(찾기 reset) → OK · 다시 받기까지 남은 초·재발송", cases: ["T01"],
       refs: ["screen-flows.md:95 가입 3과 찾기는 같은 코드·재전송 규칙, 유효 3분·재전송 60초 분리, 유효 시간 카운트다운 없음(2026-12-17 결정)", "01-tech-stack.md 9장 인증번호 유효 시간 180초·재요청 간격 60초"],
       note: "오입력·재전송 화면은 흐름 2 가입 3과 같다. 유효 시간(180초)은 화면에 보이지 않는다.",
       render: function () { return { title: "비밀번호 찾기", close: CANCEL, body: otpBody({ code: "123456" }), foot: btn("확인", { go: "otp-verifying" }) }; } },
