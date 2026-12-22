@@ -8,13 +8,13 @@
 
 | 표시 | 뜻 | 개수 |
 |---|---|---|
-| 점선 밑줄(`T()`) | 원문(원문 다섯 문서와 copy.md)에 없는 임시 문구 | 흐름 7·10·12·13의 글 58개와 부품 미리보기의 “오늘까지” 1개([아래 표](#temp-2026-12-22)). 흐름 1~6·8·9·11은 0개 |
+| 점선 밑줄(`T()`) | 원문(원문 다섯 문서와 copy.md)에 없는 임시 문구 | 흐름 7·10·12·13의 글 58개, 흐름 14의 글 72개와 부품 미리보기의 “오늘까지” 1개([아래 표](#temp-2026-12-22)). 흐름 1~6·8·9·11은 0개 |
 | 파선 밑줄(`K()`) | copy.md 3절 핵심 문구가 사용자 검토를 기다리는 동안 쓴 표시. 2026-12-17 확정으로 뗐다 | 0개 |
 
 <a id="temp-2026-12-22"></a>
 ## 확정 전 임시 문구(2026-12-22)
 
-B 카드형 통합과 수업예약 흐름에서 새로 생긴 글이다. **확정이 아니며** 시안에서 점선 밑줄로 보인다. 확정하면 [copy.md](../copy.md)로 옮기고 표시를 뗀다. 상태 칸은 그 글이 보이는 상태를 HTML에서 모은 것이다.
+B 카드형 통합과 수업예약 흐름, 정지한 센터 흐름(14)에서 새로 생긴 글이다. **확정이 아니며** 시안에서 점선 밑줄로 보인다. 확정하면 [copy.md](../copy.md)로 옮기고 표시를 뗀다. 상태 칸은 그 글이 보이는 상태를 HTML에서 모은 것이다.
 
 | 흐름 | 글 | 쓰인 상태 |
 |---|---|---|
@@ -76,9 +76,83 @@ B 카드형 통합과 수업예약 흐름에서 새로 생긴 글이다. **확�
 | 13 | 대기는 신청되지 않았어요. 원하면 예약하기를 눌러 주세요. | `wait-seat` |
 | 13 | 대기 취소 결과를 확인하는 중 | `wait-cancel-checking` |
 | 13 | 예약 취소 결과를 확인하는 중 | `cancel-checking` |
+| 14 | 센터 정보를 확인하는 중 | `return-loading` `resume-loading` |
+| 14 | 남았어요 | `return-loading` 외 11개 |
+| 14 | 전체 | `return-loading` 외 11개 |
+| 14 | 3월 31일까지 | `return-loading` 외 7개 |
+| 14 | 80일 남음 | `return-loading` 외 9개 |
+| 14 | 가상센터 운영이 중단됐어요 | `found-return` 외 33개 |
+| 14 | 운영이 중단된 동안에는 내 기록 보기와 예약·대기 취소만 할 수 있어요. 다른 센터는 평소대로 이용할 수 있어요. | `found-return` |
+| 14 | 안내 보기 | `found-return` |
+| 14 | 3개 수업 | `book-list` `book-sheet` `book-dialog` `book-busy` `resumed-class` |
+| 14 | 예약이 확정되면 그룹 10회권에서 1회 차감돼요. | `book-sheet` `book-dialog` `book-busy` |
+| 14 | 예약되지 않았어요 | `found-change` |
+| 14 | 그사이 가상센터 운영이 중단됐어요. 횟수는 차감되지 않았어요. | `found-change` |
+| 14 | 지금은 수업을 예약할 수 없어요 | `found-change` `class-tab` `class-tab-none` `info-class` |
+| 14 | 센터 운영이 중단된 동안에는 수업 목록이 열리지 않아요. 이미 예약했거나 대기 중인 수업은 마이페이지에서 보고 취소할 수 있어요. | `found-change` `class-tab` `info-class` |
+| 14 | 내 일정 보기 | `found-change` `class-tab` `info-class` |
+| 14 | 내 기록 보기와 예약·대기 취소만 할 수 있어요 | `pass-tab` 외 34개 |
+| 14 | 1월 31일까지 | `pass-tab-2` |
+| 14 | 21일 남음 | `pass-tab-2` |
+| 14 | 센터 운영이 중단된 동안에는 홀딩을 신청할 수 없어요 | `pass-detail` |
+| 14 | 4월 5일까지 | `pass-tab-hold` `pass-tab-holding` |
+| 14 | 85일 남음 | `pass-tab-hold` `pass-tab-holding` |
+| 14 | 센터 운영이 중단된 동안에는 홀딩을 취소할 수 없어요 | `pass-tab-hold` |
+| 14 | 센터 운영이 중단된 동안에는 홀딩을 끝낼 수 없어요 | `pass-tab-holding` |
+| 14 | 센터 운영이 중단된 동안에는 수업 목록이 열리지 않아요. | `class-tab-none` |
+| 14 | 지금은 공지사항을 볼 수 없어요 | `notice-tab` `info-notice` |
+| 14 | 센터 운영이 중단된 동안에는 공지사항이 열리지 않아요. | `notice-tab` `info-notice` `inbox-notice-closed` |
+| 14 | 다음 수업 | `my` 외 25개 |
+| 14 | 센터 운영 중단 안내 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 가상센터가 운영을 중단해 새 예약과 신청을 받지 않아요. 이미 한 예약은 그대로 남아 있어요. | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 지금 할 수 있는 일 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 수강권·사용 내역·내 일정·지난 수업 보기 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 취소 마감 전인 예약 취소 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 대기 취소 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 지금 할 수 없는 일 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 새 예약과 대기 신청 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 홀딩 신청·취소·지금 끝내기 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 수업 목록과 공지사항 보기 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 센터 연결 끊기 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 대기 중인 수업 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 자리가 나도 자동으로 예약되지 않아요. 취소 마감까지 운영이 다시 시작되지 않으면 대기가 끝나요. | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 센터 문의 | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 다른 센터는 평소대로 이용할 수 있어요. | `info-pass` `info-class` `info-notice` `info-my` |
+| 14 | 지금은 이 공지를 볼 수 없어요 | `inbox-notice-closed` |
+| 14 | 운영이 중단된 센터예요. 예약 취소는 할 수 있어요. | `sheet-b1` `cancel-dialog` `cancel-busy` `cancel-checking` `cancel-unknown` |
+| 14 | 센터 운영이 중단된 동안에는 다시 예약할 수 없어요 | `cancel-dialog` `cancel-busy` |
+| 14 | 예약 취소 결과를 확인하는 중 | `cancel-checking` |
+| 14 | 예약 취소 결과 확인 중 | `cancel-unknown` `my-unknown` |
+| 14 | 취소됐는지 아직 알 수 없어요. 다시 취소하지 말고 결과 확인을 눌러 주세요. | `cancel-unknown` `my-unknown` |
+| 14 | 확인 중 | `my-unknown` |
+| 14 | 지금은 자리가 나도 자동으로 예약되지 않아요 | `sheet-b2` `wait-cancel-dialog` `wait-cancel-busy` |
+| 14 | 센터 운영이 중단된 동안에는 대기 순서만 유지돼요. 취소 마감까지 운영이 다시 시작되지 않으면 대기가 끝나요. | `sheet-b2` `wait-cancel-dialog` `wait-cancel-busy` |
+| 14 | 센터 운영이 중단된 동안에는 다시 대기를 신청할 수 없어요 | `wait-cancel-dialog` `wait-cancel-busy` |
+| 14 | 대기가 이미 끝났어요 | `wait-cancel-ended` |
+| 14 | 취소 마감이 지나 대기가 끝났어요. 횟수는 차감되지 않았어요. | `wait-cancel-ended` |
+| 14 | 1월 14일 필라테스 대기가 끝났어요. | `inbox-wait-ended` |
+| 14 | 운영 중단 | `menu` 외 8개 |
+| 14 | 한빛센터 운영이 중단됐어요 | `all-other` |
+| 14 | 운영이 중단된 센터예요 | `detail-sus` `detail-mine` |
+| 14 | 지금은 센터 등록을 신청할 수 없어요. | `detail-sus` |
+| 14 | 운영이 중단된 센터라 지금은 신청할 수 없어요 | `detail-sus` `apply-rejected` |
+| 14 | 신청되지 않았어요 | `apply-rejected` |
+| 14 | 그사이 센터 운영이 중단됐어요. 지금은 센터 등록을 신청할 수 없어요. | `apply-rejected` |
+| 14 | 센터 운영이 중단된 동안에는 연결을 끊을 수 없어요 | `mgmt` |
+| 14 | 운영이 중단된 센터예요. 지금은 신청을 취소할 수 없어요 | `mgmt` |
+| 14 | 운영이 중단된 센터예요. 지금은 지우거나 다시 신청할 수 없어요 | `mgmt` |
+| 14 | 운영이 중단된 센터는 자리를 바꿀 수 없어요. 지금은 바꿀 수 있는 순서가 없어요. | `reorder` |
+| 14 | 운영이 중단된 센터는 자리를 바꿀 수 없어요. | `reorder-3` `reorder-3-moved` |
+| 14 | 센터 상태를 확인하지 못했어요 | `unknown` |
+| 14 | 확인될 때까지 예약과 취소를 할 수 없어요. 연결을 확인한 뒤 다시 시도해 주세요. | `unknown` |
+| 14 | 센터 상태를 확인한 뒤 취소할 수 있어요 | `unknown-sheet` |
+| 14 | 가상센터 운영이 다시 시작됐어요 | `resumed` |
+| 14 | 이제 평소대로 이용할 수 있어요. 대기 중이던 수업은 마이페이지 내 일정에서 확인해 주세요. | `resumed` |
 | 부품 | 오늘까지 | `parts-b.html`의 `pass-cards-today` |
 
 "3월 31일까지"·"80일 남음"처럼 값이 든 글은 "{날짜}까지"·"{n}일 남음"·"{n}개 수업"·"{날짜}부터 예약"의 예다. 흐름 10의 카드 글은 [부품 미리보기](parts-b.html?s=pass-cards)에도 있다. "오늘까지"는 종료일 당일에 "{n}일 남음" 자리에 들어가며, 탭은 "1월 10일 · 오늘까지", 상세는 "1월 1일 ~ 1월 10일 · 오늘까지"처럼 한 줄로 읽힌다([규칙](../design-system.md#7-부품-상태-규격)의 수강권 카드). "예약됐어요"·"대기 신청됐어요"부터 "지금은 차감되지 않아요. …"까지 여섯 글은 대표 화면 시안(`mockups/`)에만 있던 글이라 2026-12-22 검증 지적으로 표시를 더했다.
+
+흐름 14는 회원에게 “정지” 대신 “운영 중단”으로 쓴다(02 용어 풀이의 홀딩 “수강권을 일정 기간 정지”와 섞이지 않게, [검토 기록 15.2절](README.md#flow-14)). 흐름 14의 “남았어요”·“전체”·“{날짜}까지”·“{n}일 남음”·“다음 수업”·“{n}개 수업”·“예약이 확정되면 그룹 10회권에서 1회 차감돼요.”·“예약 취소 결과를 확인하는 중”·“확인 중”은 흐름 10·12·13과 같은 글이다. “1월 14일 필라테스 대기가 끝났어요.”는 서버가 저장하는 알림 글의 예라 8단계 서버 알림 글과 맞춘다. “센터 정보를 확인하는 중”은 갱신 표시의 글이다.
 
 점선은 없지만 함께 확인할 글(흐름 13): "겹치는 수업 {이름}"(copy.md의 낭독 이름을 화면 글로 씀), "취소 가능 횟수 2회", "홀딩 기간 1월 13일 ~ 1월 13일".
 

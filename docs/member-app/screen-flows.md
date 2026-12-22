@@ -41,10 +41,10 @@
 | CLS-04, CLS-05, CLS-06, CLS-07, CLS-08, CLS-09, CLS-11 | [날짜별 카드·상세 입구](#classes) | 13, 14 · 마감돼도 열람 | 시안: [flows/flow-13-booking.html](flows/flow-13-booking.html) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
 | BKG-07, BKG-08, BKG-09, BKG-10, BKG-11, BKG-12 | [수업 상세 바텀시트·권 선택](#booking) | 14, 17 · 불가 이유와 예상치 | 시안: [flows/flow-13-booking.html](flows/flow-13-booking.html) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
 | BKG-01, BKG-02, BKG-03, BKG-04, BKG-13, BKG-16 | [예약·취소 확인창·중복 검사](#booking) | 14, 22, 23 · 대리 예약 포함 | 시안: [flows/flow-13-booking.html](flows/flow-13-booking.html)(예약 22·결과·취소 23·시간 중복) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(예약 확인창·처리 중·결과) · [flows/flow-12-my.html](flows/flow-12-my.html)(예약 취소 23·취소 불가). 대리 예약은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
-| BKG-05, BKG-06, BKG-14, BKG-15 | [대기 신청·취소·자동 승격과 탭 갱신](#booking) | 24, 25, 13~18, 28 · 잔여 대조 | 시안: [flows/flow-13-booking.html](flows/flow-13-booking.html)(대기 신청 24·취소 25·자동 승격 뒤) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(대기 신청·대기중) · [flows/flow-12-my.html](flows/flow-12-my.html)(대기 취소 25). 자동 승격 알림은 시안 미작성: 첫 공동 결과물 범위 밖(후속) |
+| BKG-05, BKG-06, BKG-14, BKG-15 | [대기 신청·취소·자동 승격과 탭 갱신](#booking) | 24, 25, 13~18, 28 · 잔여 대조 | 시안: [flows/flow-13-booking.html](flows/flow-13-booking.html)(대기 신청 24·취소 25·자동 승격 뒤) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html)(대기 신청·대기중) · [flows/flow-12-my.html](flows/flow-12-my.html)(대기 취소 25). 자동 승격 알림은 시안 미작성: 첫 공동 결과물 범위 밖(후속) · 정지한 센터의 대기: [flows/flow-14-suspended.html](flows/flow-14-suspended.html?s=sheet-b2)(초안 기준) |
 | ANN-01, ANN-02, ANN-03, ANN-04, ANN-05 | [공지사항 탭·상세](#more) | 26, 27, 02, 09 · 빈 결과 재확인 | 시안: [flows/flow-11-notices.html](flows/flow-11-notices.html) |
 | MY-01, MY-02, MY-03 | [마이페이지 탭·내 일정·지난 수업](#more) | X2, 09, 16, 14 · 프로필과 수업 시트 공유 | 시안: [flows/flow-12-my.html](flows/flow-12-my.html) |
-| APP-02, APP-03, APP-05 | [모든 화면의 조회·오류·복귀와 변경 상태](#state) | 원 조회, X7, X8 · 중복 방지 | 시안: [flows/README.md](flows/README.md) 열세 흐름(로딩·빈 성공·오류·오프라인·429·처리 중·결과 확인 중·완료 뒤 조회 실패) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) |
+| APP-02, APP-03, APP-05 | [모든 화면의 조회·오류·복귀와 변경 상태](#state) | 원 조회, X7, X8 · 중복 방지 | 시안: [flows/README.md](flows/README.md) 열세 흐름과 흐름 14(로딩·빈 성공·오류·오프라인·429·처리 중·결과 확인 중·완료 뒤 조회 실패) · [mockups/mockup-d-combined.html](mockups/mockup-d-combined.html) · 정지한 센터: [flows/flow-14-suspended.html](flows/flow-14-suspended.html)(초안 기준) |
 
 SET-04 등 P1·P2와 관리자 전용 화면은 제외한다. 번호 없는 4장의 횟수제·기간제 및 알림 12종은 수강권·예약·알림에, 5장의 비기능 조건은 공통 처리와 [후속 검증](#evidence)에 포함한다.
 
@@ -323,6 +323,29 @@ flowchart TD
 | 지난 수업 | 16의 지난 본인 일정에서 취소 건 제외, 출석·결석·확인 전을 구분한다. 지난 수업도 14 열람 | 기록 없음과 조회 실패를 구분한다. 날짜 변경·복귀 시 해당 범위 재조회 |
 
 공지 예외는 미결 복구 우선이다. 일반 세션이면 같은 U·S로 02를 한 번만 확인한다. true이고 09에 센터가 남아야 26은 “등록된 공지가 없어요”, 27은 존재 여부를 밝히지 않는 접근 불가다. 센터가 빠졌으면 캐시와 선택을 정리한다. false·역할 거절은 회원 진입을 막고 세션 무효는 일반 소멸 확인으로 보낸다. 확인 장애는 표시 보류 후 재조회하고 재귀 호출하지 않는다.
+
+<a id="suspended"></a>
+
+## 정지한 센터
+
+[요구사항](../foundation/02-requirements.md#suspended-center) · [07 11.1절](../backend/07-api-specification.md#suspended-center) · [07 12.2절 초안](../backend/07-api-specification.md#draft-q62) · 시안: [flows/flow-14-suspended.html](flows/flow-14-suspended.html)(작성 완료, 독립 검증 전)
+
+앱 관리자가 센터를 정지하면 회원은 그 센터에서 본인 기록 조회와 본인의 기존 예약·대기 취소만 할 수 있다. 다른 센터는 평소대로 이용한다. 아래 호출·응답은 07 12.2절의 **구현 전 초안**(05·09 행의 `CenterState`, 14의 `canCancelBooking`·`canCancelWait`, 정지로 막힌 변경의 409 `STATE_CHANGED`)을 따른 기대값이며 초안이 바뀌면 다시 맞춘다. 회원에게 보이는 글은 수강권 홀딩이나 회원 본인의 이용 정지로 읽히지 않게 “운영 중단”으로 쓰고 이유는 적지 않는다.
+
+| 화면·때 | 보이는 것과 할 수 있는 일 | 막는 것과 복귀 |
+|---|---|---|
+| 정지를 알게 됨 | 진입·센터 전환·앱 복귀·당겨서 새로 읽기 때 09의 센터 상태를 다시 읽는다. 처음 알 때 한 번 안내하고 그 뒤 모든 탭 맨 위에 낮은 한 줄로 알린다. 누르면 할 수 있는 일·없는 일 안내 | 신청 상태나 소속으로 정지를 추정하지 않는다. 변경이 `STATE_CHANGED`로 거절되면 09(검색은 05)로 정지인지 구별하고 같은 요청을 다시 보내지 않는다 |
+| 수강권 | 17·18 그대로(카드·상세·사용 내역·홀딩 내역) | 홀딩 신청을 끄고 까닭을 적는다 |
+| 수업예약 | 수업 탐색(13)이 닫혔다는 안내. 예정된 예약·대기가 있으면 마이페이지로 안내 | 달력·목록·예약·대기 신청 없음 |
+| 공지사항 | 닫혔다는 안내 | 26·27을 부르지 않는다. 공지 없음·조회 실패와 구분한다 |
+| 마이페이지 | X2, 09, 16의 내 일정과 지난 수업. 일정을 누르면 14 시트 | 프로필 수정은 계정 업무라 그대로다 |
+| 본인 예약 | 14가 취소할 수 있다고 하면 예약취소 → 확인창(복구 1회·취소 가능 횟수 1회 감소·정지 중에는 다시 예약할 수 없음) → 23. 취소 마감·한도 규칙은 그대로다 | 마감·한도 거절은 이유를 갱신한다. 응답 유실은 X8로 확인하고 모르는 동안 그 일정을 잠근다. 완료 뒤 09·16·17을 다시 읽는다 |
+| 본인 대기 | 순번과 함께 “자리가 나도 자동으로 예약되지 않고 취소 마감이 되면 대기가 끝난다”를 알린다. 대기 취소 → 확인창 → 25 | 그사이 마감으로 끝났으면(`STATE_CHANGED`) 내 일정에서 빼고 차감이 없음을 알린다. 대기 종료 알림은 그대로 온다 |
+| 센터 선택 목록 | 정지한 센터 행에 “운영 중단” 표시. 정지한 센터도 고를 수 있다 | 모든 센터가 정지여도 선택을 유지하고 센터 없음으로 보내지 않는다. 센터 추가는 열려 있다 |
+| 센터 검색·상세 | 검색 결과와 상세에 표시. 주소·전화·운영 시간·소개는 그대로 | 센터 등록을 끄고 까닭을 적는다. 06이 `STATE_CHANGED`면 05·09를 다시 읽는다 |
+| 센터 관리 | 등록 카드와 신청 카드에 표시. 전화 걸기는 그대로 | 정지한 센터의 연결 끊기, 신청 취소, 거절 카드 지우기·다시 신청을 끈다. 순서 바꾸기는 정지한 센터의 자리를 그대로 두는 범위만 |
+| 상태를 모름·오프라인 | 읽어 둔 본인 기록 | 상태를 확인할 때까지 변경을 보류한다. 연결되면 상태부터 다시 읽고 눌러 둔 변경을 자동으로 보내지 않는다 |
+| 복구된 뒤 | 한 번 알리고 알림 줄을 없앤다. 재조회 결과로 버튼을 연다. 대기는 예약으로 바뀌었거나 끝났거나 그대로다 | 정지 중 막혔던 예약·신청·홀딩을 자동으로 다시 실행하지 않는다 |
 
 <a id="design"></a>
 
