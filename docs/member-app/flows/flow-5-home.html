@@ -1396,7 +1396,7 @@ const App = (function () {
    두 번째 활성 센터 한빛센터는 screen-flows.md 333줄의 비교용 가상 센터 이름이며, 17은 matrix 75줄 "두 배열 빈 값"이다.
    종의 점: 선택 센터 has_unread와 global_unread 중 하나라도 참이면 표시(screen-flows.md:196, 2026-12-17 결정). 상태마다 o.has(선택 센터 has_unread, 기본 false)와 o.global(global_unread, 기본 true)로 계산한다.
    흐름 4에서 승인으로 들어온 상태는 승인 알림을 읽기 전이라 global_unread=true(matrix 119줄)다. 흐름 6에서 유일한 미읽음인 승인 알림을 29로 읽고 들어온 상태(묶음 "승인 알림 읽은 뒤")는 global_unread=false다.
-   센터 있음 네 조합: has T·global switching·switched, 한빛센터 미읽음, has T·global F(read-home-center-unread), has F·global first-home 등, has F·global F(read-home-loading·read-home). */
+   센터 있음 네 조합: has T·global T(switching·switched, 한빛센터 미읽음), has T·global F(read-home-center-unread), has F·global T(first-home 등), has F·global F(read-home-loading·read-home). */
 function home(r, o) {
   o = o || {};
   const has = o.has === true, global = o.global !== false;

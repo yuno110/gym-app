@@ -530,7 +530,7 @@
 | F12-11 | 버튼 비활성 사유 · `12#cancel-limit` | (새 문구) | 취소 가능 횟수가 남지 않았어요 | 02 BKG-13 취소 가능 횟수가 0이면 비활성과 이유 |  |
 | F12-12 | 버튼 비활성 사유 · `12#sheet-b0` `12#sheet-b0-hold` | (새 문구) | 취소 마감이 지났어요 | 02 BKG-13 취소 마감이 지났으면 비활성과 이유 |  |
 | F12-13 | 안내 설명 · `12#sheet-b0` `12#sheet-b0-hold` | (새 문구) | 취소 마감이 지났어요. 수업에 오지 않으면 결석으로 기록돼요. | 02-requirements.md:560 마감 뒤 회원은 취소할 수 없고 오지 않으면 결석(안내 제목은 원문 “이 예약은 앱에서 취소할 수 없어요”) |  |
-| F12-14 | 본문(보조) · `12#sheet-b2` `12#sheet-b2-hold` `12#wait-cancel-busy` `12#wait-cancel-dialog` `13#book-full` `13#sheet-wait` `13#wait-dialog` `13#wait-busy` `13#wait-checking` `13#full-wait-dialog` `13#full-wait-busy` | (새 문구) | 예상 값이며 자동 예약을 보장하지 않아요. | screen-flows.md:305 예상은 승격 보장이 아니다. 흐름 13에서는 “자동 예약되면 남는 횟수” 바로 아래에 둔다(2026-12-22 확정 6번) |  |
+| F12-14 | 본문(보조) · `12#sheet-b2` `12#sheet-b2-hold` `12#wait-cancel-busy` `12#wait-cancel-dialog` `13#book-full` `13#sheet-wait` `13#wait-dialog` `13#wait-busy` `13#wait-checking` `13#full-wait-dialog` `13#full-wait-busy` `13#sheet-waiting-new` `13#wait-new-dialog` `13#sheet-waiting` `13#wait-cancel-dialog` `13#wait-cancel-busy` `13#wait-cancel-checking` | (새 문구) | 예상 값이며 자동 예약을 보장하지 않아요. | screen-flows.md:305 예상은 승격 보장이 아니다. 흐름 13에서는 “자동 예약되면 남는 횟수” 바로 아래에 둔다(2026-12-22 확정 6번) |  |
 | F12-15 | 확인창 제목 · `12#wait-cancel-busy` `12#wait-cancel-dialog` | (새 문구) | {수업 이름} 대기를 취소할까요?<br>예: 필라테스 대기를 취소할까요? | design-system.md 7절 “기초 요가 대기를 신청할까요?”와 짝. 확인창 여부는 2차 워커 결정(README 5절) |  |
 | F12-16 | 확인창 영향 목록 · `12#wait-cancel-busy` `12#wait-cancel-dialog` | (새 문구) | 대기 순번이 없어져요 | 02-requirements.md:599 대기 취소 시 뒤 순번이 당겨짐 |  |
 | F12-17 | 확인창 영향 목록 · `12#wait-cancel-busy` `12#wait-cancel-dialog` | (새 문구) | 횟수와 취소 가능 횟수는 바뀌지 않아요 | screen-flows.md:305 25는 복구·한도 소비가 없다, 규칙 1.5 바뀌지 않은 것 |  |
