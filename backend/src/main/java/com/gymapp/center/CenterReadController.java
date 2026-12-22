@@ -21,7 +21,7 @@ import com.gymapp.common.api.ErrorCode;
 
 import tools.jackson.databind.JsonNode;
 
-/** 관리자 웹 기본 조회 Y6 수업 종류, Y1 회원 목록·검색, Y2 수업 일정(07 7장, V28). 권한과 대상 센터는 DB가 판정한다. */
+/** 관리자 웹 기본 조회 Y6 수업 종류, Y1 회원 목록·검색, Y2 수업 일정(V28), Y8 오늘 현황과 승인 대기 건수(V29). 권한과 대상 센터는 DB가 판정한다. */
 @RestController
 @RequestMapping("/api/v1/admin/centers/{centerId}")
 public class CenterReadController {
@@ -56,6 +56,18 @@ public class CenterReadController {
 	ApiResponse<JsonNode> classes(@PathVariable UUID centerId, @RequestParam MultiValueMap<String, String> query,
 			@AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.reads.classes(principal.actor(), centerId, query));
+	}
+
+	/** Y8. 활성 직원 모두에게 숫자만 준다. */
+	@GetMapping("/dashboard/today")
+	ApiResponse<JsonNode> today(@PathVariable UUID centerId, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.reads.today(principal.actor(), centerId));
+	}
+
+	/** 승인 대기 건수. 신청 관리 권한이 따로 필요해 Y8과 나눴다. */
+	@GetMapping("/join-requests/pending-count")
+	ApiResponse<JsonNode> pendingCount(@PathVariable UUID centerId, @AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(this.reads.pendingCount(principal.actor(), centerId));
 	}
 
 }

@@ -23,7 +23,7 @@ import com.gymapp.common.db.DbActor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** 관리자 웹 기본 조회(V28). 여기서는 값의 형식만 보고 자격, 조건의 범위, 대상은 DB가 판정한다. 검색 값은 로그에 남기지 않는다. */
+/** 관리자 웹 기본 조회(V28·V29). 여기서는 값의 형식만 보고 자격, 조건의 범위, 대상은 DB가 판정한다. 검색 값은 로그에 남기지 않는다. */
 @Service
 public class CenterReadService {
 
@@ -57,6 +57,10 @@ public class CenterReadService {
 			}
 			states = statuses.valueStream().map(CenterReadService::text).toArray(String[]::new);
 		}
+		// 탭이나 전각 공백만 있는 이름도 빈 검색어다(OpenAPI의 \S와 같은 범위). DB의 btrim은 일반 공백만 지운다.
+		if (!absent(name) && text(name).matches("[\\s\\p{Z}\\uFEFF]*")) {
+			throw invalid();
+		}
 		return read(actor, "select private.query_center_members(?,?,cast(? as text),cast(? as text),cast(? as text[]))::text", now(),
 				center, absent(name) ? null : text(name), absent(phoneDigits) ? null : text(phoneDigits), states);
 	}
@@ -72,6 +76,14 @@ public class CenterReadService {
 		return read(actor,
 				"select private.list_center_classes(?,?,cast(? as date),cast(? as date),cast(? as uuid[]))::text", now(), center,
 				day(query.get("fromDate")), day(query.get("untilDate")), (ids == null) ? null : ids.toArray(String[]::new));
+	}
+
+	JsonNode today(DbActor actor, UUID center) {
+		return read(actor, "select private.get_today_summary(?,?)::text", now(), center);
+	}
+
+	JsonNode pendingCount(DbActor actor, UUID center) {
+		return read(actor, "select private.count_join_requests(?,?)::text", now(), center);
 	}
 
 	private JsonNode read(DbActor actor, String sql, Object... params) {

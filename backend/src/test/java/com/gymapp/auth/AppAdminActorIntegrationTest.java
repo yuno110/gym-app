@@ -149,12 +149,12 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		Admin mixed = new Admin(account, gym.admin().sessionId(), null, app.token());
 		fails("GA001", () -> command(mixed, c, "create_class_type", request, name));
 		fails("GA002", () -> command(app, c, "create_class_type", request, Map.of("name", "시험", "actor_id", qualification)));
-		// V22에서 연 다섯 업무는 사유·대상이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
+		// V22에서 연 다섯 업무와 V29의 출석은 사유·대상이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
 		for (String op : List.of("admin_cancel_booking", "revoke_pass", "admin_disconnect", "change_pass_end",
-				"adjust_uses")) {
+				"adjust_uses", "set_attendance")) {
 			fails("GA002", () -> command(app, c, op, request, Map.of()));
 		}
-		for (String op : List.of("reset_coach", "set_attendance", "unknown")) {
+		for (String op : List.of("reset_coach", "unknown")) {
 			fails("GA002", () -> command(app, c, op, request, Map.of()));
 			fails("GA004", () -> judge(app, op, c));
 		}
@@ -398,12 +398,12 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 	}
 
 	@Test
-	void attendanceRequiresAnEventForTheSameBookingAndValueWithoutEnablingTheCommand() throws Exception {
+	void attendanceRequiresAnEventForTheSameBookingAndValue() throws Exception {
 		Gym gym = newGym("출석 제약");
 		Member user = registered(gym);
 		UUID lesson = newClass(gym, Duration.ofDays(1), 2, 1);
 		UUID booking = bookOk(user, lesson, newPass(gym, user, 2, null));
-		// 53은 후속이다. 격리 DB의 제약만 검사한 뒤 전체를 되돌린다.
+		// 53을 거치지 않고 표의 제약만 검사한 뒤 전체를 되돌린다.
 		try (Connection db = deployConnection()) {
 			db.setAutoCommit(false);
 			exec(db, """

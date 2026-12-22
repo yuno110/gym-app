@@ -58,6 +58,8 @@ public class BookingService {
 
 	static final String ADMIN_CANCEL_WAIT = "admin_cancel_wait";
 
+	static final String SET_ATTENDANCE = "set_attendance";
+
 	/** DB 의 시각 정규화(UTC 마이크로초)와 같은 표기. 나노초는 마이크로초로 자른다. */
 	private static final DateTimeFormatter UTC_MICROS = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'")
 		.withZone(ZoneOffset.UTC);
@@ -222,6 +224,18 @@ public class BookingService {
 
 	public UUID adminCancelWait(AuthPrincipal principal, UUID centerId, UUID bookingId, UUID requestId) {
 		return admin(principal, ADMIN_CANCEL_WAIT, requestId, centerId, Map.of("booking_id", bookingId.toString()));
+	}
+
+	/** 생략(Java null)한 키는 넘기지 않고 명시적 null(NullNode)은 그대로 넘긴다. 처리자별 필수·금지는 DB가 판정한다. */
+	public UUID setAttendance(AuthPrincipal principal, UUID centerId, UUID bookingId, String attendance,
+			JsonNode expectedAttendance, JsonNode reason, UUID requestId) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("booking_id", bookingId.toString());
+		args.put("attendance", attendance);
+		if (expectedAttendance != null) {
+			args.put("expected_attendance", expectedAttendance);
+		}
+		return admin(principal, SET_ATTENDANCE, requestId, centerId, withReason(args, reason));
 	}
 
 	/**

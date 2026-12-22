@@ -154,7 +154,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				"previousSnapshotId", null, "confirmed", true);
 	}
 
-	/** 24개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
+	/** 25개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
 	private Admin everyOperation() throws Exception {
 		String name = "활동 이력 지점";
 		Map<String, Object> basic = map("name", "처음 이름", "address", "서울", "phone", "0212345678", "openingHours", "", "description", "");
@@ -236,6 +236,18 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		byHead.put("note", STAFF_NOTE);
 		act(head, "admin_cancel_booking", byHead, "booking", lessonLabel);
 
+		// 곧 시작하는 수업에 출석을 넣는다. 앱 관리자의 첫 입력에는 사유와 전후 값이 없고 정정에만 있다.
+		Instant soon = clock.base().plusSeconds(5);
+		String soonLabel = "곧 시작 · " + LABEL.format(soon);
+		UUID now = act(app, "create_class", input(lessonBody(kind, "곧 시작", soon, soon.plusSeconds(3000), 1, 0, true)), "class", soonLabel);
+		UUID came = act(head, "admin_book", map("centerMemberId", m[1].centerMemberId(), "classId", now, "passId", pass[1]), "booking",
+				soonLabel);
+		clock.advance(Duration.ofSeconds(3));
+		act(app, "set_attendance", map("bookingId", came, "attendance", "present", "expectedAttendance", null), "booking", soonLabel);
+		act(app, "set_attendance", map("bookingId", came, "attendance", "absent", "expectedAttendance", "present", "reason", WHY), "booking",
+				soonLabel, map("attendance", "present"), map("attendance", "absent"));
+		act(head, "set_attendance", map("bookingId", came, "attendance", "present"), "booking", soonLabel);
+
 		Instant revoked = clock.base().plusSeconds(1);
 		act(app, "revoke_pass", map("passId", p, "reason", WHY), "pass", "시험 수강권", map("revokedAt", null, "remainingUses", 11),
 				map("revokedAt", UTC.format(revoked), "remainingUses", 11));
@@ -280,12 +292,12 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		return Stream.concat(HISTORY.stream(), Arrays.stream(more)).toList();
 	}
 
-	// ---------------------------------------------------------------- 24개 동작과 노출
+	// ---------------------------------------------------------------- 25개 동작과 노출
 
 	@Test
 	void everyOperationAppearsOnceAndEachViewerGetsExactlyTheAllowedKeys() throws Exception {
 		Admin head = everyOperation();
-		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(24);
+		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(25);
 		String before = everything();
 		// 실패한 변경은 행을 남기지 않는다.
 		invalid(business(head, c, "create_class_type", map("name", " "), UUID.randomUUID()));
@@ -311,10 +323,10 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				bodies.add(reply.raw().body());
 			}
 		}
-		// U50 11개 동작은 모두 앱 관리자의 상세에서 확인했다. 재활성화는 권한을 바꾼 건과 그대로 둔 건을 둘 다 본다.
+		// U50 12개 동작은 모두 앱 관리자의 상세에서 확인했다. 재활성화는 권한을 바꾼 건과 그대로 둔 건을 둘 다 본다.
 		assertThat(log.stream().filter(e -> e.change() != null).map(e -> e.row().path("operation").asString()))
 			.containsExactlyInAnyOrder("reset_head", "replace_coach_permissions", "reset_coach", "deactivate_coach", "reactivate_coach",
-					"change_pass_end", "adjust_uses", "admin_cancel_booking", "revoke_pass", "admin_disconnect", SUSPEND, RESUME);
+					"change_pass_end", "adjust_uses", "admin_cancel_booking", "set_attendance", "revoke_pass", "admin_disconnect", SUSPEND, RESUME);
 
 		// 이력 코치는 추가 권한에 따라 대상만 달라지고 상세에도 목록과 같은 키만 있다.
 		for (List<String> rights : List.of(HISTORY, plus("application_manage"), plus("schedule_read"),
@@ -353,12 +365,12 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 	void filtersAcceptExactlyTheOpenedOperations() throws Exception {
 		everyOperation();
 		String allowed = text("select string_agg(operation,',' order by operation) from private.activity_operations()");
-		assertThat(allowed.split(",")).hasSize(24);
-		// 이력을 쓸 수 있는 동작에서 아직 호출이 없는 53만 빠진다.
+		assertThat(allowed.split(",")).hasSize(25);
+		// 이력을 쓸 수 있는 동작은 모두 목록에 있다.
 		assertThat(text("""
 				select string_agg(m[1],',' order by m[1]) from pg_constraint k,
 				  regexp_matches(pg_get_constraintdef(k.oid),'''([a-z_]+)''::text','g') m
-				where k.conname in ('center_actions_operation_check','staff_events_operation_check') and m[1]<>'set_attendance'"""))
+				where k.conname in ('center_actions_operation_check','staff_events_operation_check')"""))
 			.isEqualTo(allowed);
 		JsonNode contract = objectMapper.readTree(Files.readAllBytes(Path.of("..", "contracts", "openapi.json")));
 		var documented = new TreeSet<String>();
@@ -390,7 +402,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				"?fromDate=" + d + "&untilDate=" + d.minusDays(1), "?fromDate=" + d + "&untilDate=" + d.plusDays(94),
 				"?fromDate=2026-02-30&untilDate=2026-03-02", "?fromDate=20260101&untilDate=20260102",
 				"?fromDate=" + d + "T00:00&untilDate=" + d.plusDays(1), "?fromDate=%2B300000-01-01&untilDate=%2B300000-01-02",
-				"?fromDate=0000-01-01&untilDate=0000-01-02", span + "&fromDate=" + d, span + "&operation=", span + "&operation=set_attendance",
+				"?fromDate=0000-01-01&untilDate=0000-01-02", span + "&fromDate=" + d, span + "&operation=", span + "&operation=cancel_class",
 				span + "&operation=publish_announcement", span + "&operation=CREATE_CLASS", span + "&operation=create_class%20",
 				span + "&operation=" + URLEncoder.encode("수업 개설", StandardCharsets.UTF_8),
 				span + "&operation=create_class&operation=issue_pass", span + "&operation=create_class,issue_pass",
