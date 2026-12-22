@@ -588,6 +588,23 @@ async function appBusiness(auth: string, a: string, b: string) {
   await success(admin.adjustUses({ ...at(pass), body: { ...adjust, ...r } }));
   await done({ operation: 'adjust_uses', input: { ...adjust, ...pass } }, r.requestId, pass);
 
+  // 53. 한국 시간 오늘 0시에 시작한 수업이라 언제 돌려도 이미 시작했다.
+  const past = await success(admin.createClass({ ...at({}), body: { ...lesson, title: '시작한 수업', startsAt: day(-1) + 'T15:00:00Z',
+    endsAt: day(-1) + 'T15:50:00Z', ...key() } }));
+  const came = await success(admin.adminBook({ ...at({}), body: { ...second, ...past, ...other, ...key() } }));
+  await failure(admin.setAttendance({ ...at(came), body: { attendance: 'present', ...key() } }), 400, 'INVALID_INPUT');
+  const entry = { attendance: 'present', expectedAttendance: null } as const;
+  r = key();
+  await success(admin.setAttendance({ ...at(came), body: { ...entry, ...r } }));
+  await done({ operation: 'set_attendance', input: { ...entry, ...came } }, r.requestId, came);
+  await failure(admin.setAttendance({ ...at(came), body: { ...entry, ...key() } }), 409, 'STATE_CHANGED');
+  const correction = { attendance: 'absent', expectedAttendance: 'present', reason } as const;
+  r = key();
+  await success(admin.setAttendance({ ...at(came), body: { ...correction, ...r } }));
+  await done({ operation: 'set_attendance', input: { ...correction, ...came } }, r.requestId, came);
+  const checked = (await success(admin.getClassRoster(at(past)))).confirmed;
+  assert.deepEqual(checked.map(x => x.attendance), ['absent']);
+
   const endsOn = day(20);
   await failure(admin.changePassEnd({ ...at(pass), body: { endsOn, ...key() } }), 400, 'INVALID_INPUT');
   r = key();
@@ -754,6 +771,34 @@ async function basicReads(auth: string) {
   await failure(admin.listAdminClasses({ ...center, query: { classIds: [classIds[0], randomUUID()] } }), 403, 'ACCESS_DENIED');
 }
 
+// Y8과 승인 대기 건수를 Y2·X6·X3과 대조한다. 직원의 53도 여기서 부른다.
+async function dashboard(auth: string) {
+  const query = { fromDate: day(0), untilDate: day(1) };
+  for (const [viewer, centerId] of [[f.admin, f.centerId], [auth, f.centerId], [auth, f.otherCenter]]) {
+    const one = { auth: viewer, path: { centerId } };
+    const summary = await success(admin.getTodaySummary(one));
+    const { today, classes } = await success(admin.listAdminClasses({ ...one, query }));
+    const open = classes.filter(row => !row.cancelledAt);
+    let target = 0, present = 0, absent = 0;
+    for (const row of open.filter(x => x.startsAt <= summary.asOf)) {
+      const { confirmed } = await success(admin.getClassRoster({ ...one, path: { centerId, classId: row.classId } }));
+      target += confirmed.length;
+      present += confirmed.filter(x => x.attendance === 'present').length;
+      absent += confirmed.filter(x => x.attendance === 'absent').length;
+    }
+    assert.deepEqual(summary, { today, asOf: summary.asOf,
+      classes: { total: open.length, hidden: open.filter(x => !x.isVisible).length, cancelled: classes.length - open.length },
+      bookings: { confirmed: open.reduce((n, x) => n + x.confirmedCount, 0), waiting: open.reduce((n, x) => n + x.waitingCount, 0) },
+      attendance: { target, present, absent, unchecked: target - present - absent } });
+    assert.equal((await success(admin.countJoinRequests(one))).count, (await success(admin.listJoinRequests(one))).length);
+  }
+  const foreign = { auth: f.admin, path: { centerId: f.otherCenter } };
+  await failure(admin.getTodaySummary(foreign), 403, 'ACCESS_DENIED');
+  await failure(admin.countJoinRequests(foreign), 403, 'ACCESS_DENIED');
+  const booking = { ...center, path: { ...path, bookingId: randomUUID() } };
+  await failure(admin.setAttendance({ ...booking, body: { attendance: 'present', ...key() } }), 403, 'ACCESS_DENIED');
+}
+
 async function main() {
   const { operator, resetHead } = await staffAccounts();
   const a = await startup();
@@ -765,6 +810,7 @@ async function main() {
   await platformCenters(operator, a);
   await activities(operator);
   await basicReads(operator);
+  await dashboard(operator);
   await success(member.passwordCheck({ auth: a, body: { password } }));
   await success(member.requestWithdrawal({ auth: a, body: key() }));
   await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');

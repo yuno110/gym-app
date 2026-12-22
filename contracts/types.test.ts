@@ -102,6 +102,7 @@ activityDetail.reason;
 // @ts-expect-error 기간은 필수다.
 admin.listActivities({ path: { centerId: id }, query: { fromDate: id } });
 // @ts-expect-error 열리지 않은 동작으로는 거를 수 없다.
+admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'cancel_class' } });
 admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'set_attendance' } });
 // @ts-expect-error 활동 이력은 회원 앱에 노출하지 않는다.
 member.listActivities;
@@ -111,6 +112,21 @@ memberRow.gender;
 // @ts-expect-error 회원 목록은 화면 표시 문구가 아닌 상태 값으로 거른다.
 admin.queryMembers({ path: { centerId: id }, body: { statuses: ['이용 중'] } });
 admin.listAdminClasses({ path: { centerId: id }, query: { classIds: [id] } });
+const attendanceInputs: admin.AttendanceBody[] = [{ requestId: id, attendance: 'present' },
+  { requestId: id, attendance: 'present', expectedAttendance: null },
+  { requestId: id, attendance: 'absent', expectedAttendance: 'present', reason: id }];
+// @ts-expect-error 출석을 미체크로 되돌릴 수 없다.
+const unchecked: admin.AttendanceBody = { requestId: id, attendance: null };
+const attendanceChange = 'reason' in activityDetail && activityDetail.operation === 'set_attendance'
+  ? [activityDetail.before.attendance, activityDetail.after.attendance] : [];
+declare const summary: admin.TodaySummary;
+const uncheckedCount: number = summary.attendance.unchecked;
+// @ts-expect-error 승인 대기 건수는 오늘 현황에 섞지 않는다.
+summary.pending;
+// @ts-expect-error 출석 입력은 회원 앱에 노출하지 않는다.
+member.setAttendance;
+// @ts-expect-error 오늘 현황은 회원 앱에 노출하지 않는다.
+member.getTodaySummary;
 // @ts-expect-error 관리자 회원 목록은 회원 앱에 노출하지 않는다.
 member.queryMembers;
 // @ts-expect-error 관리자 수업 일정은 회원 앱에 노출하지 않는다.

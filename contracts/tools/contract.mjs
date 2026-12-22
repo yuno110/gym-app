@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { activityOperation, array, cancelReview, centerState, reason, date, gender, memberStatus, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
+import { activityOperation, array, attended, cancelReview, centerState, reason, date, gender, memberStatus, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
 import { metadata, operations } from './operations.mjs';
 
 const content = schema => ({ content: { 'application/json': { schema } } });
@@ -72,6 +72,15 @@ function request(name, raw) {
     CoachPermissionsBody: '최고 관리자 입력. 앱 관리자가 권한 집합을 바꾸지 않고 재활성화할 때도 이 형태다.',
   }[name];
   if (appReason) delete fields.reason;
+  // 53. 처리자와 첫 입력·정정에 따라 보내는 키가 다르다.
+  if (name === 'AttendanceBody') {
+    const base = { attendance: attended, requestId: fields.requestId };
+    return { oneOf: [
+      { ...object(base), description: '최고 관리자와 코치 입력. expectedAttendance와 reason을 받지 않는다.' },
+      { ...object({ ...base, expectedAttendance: nil }), description: '앱 관리자의 첫 입력' },
+      { ...object({ ...base, expectedAttendance: attended, reason }), description: '앱 관리자의 정정' },
+    ] };
+  }
   const optional = Object.keys(fields).filter(key => !required.includes(key));
   for (const key of optional) fields[key] = nullable(fields[key]);
 
@@ -169,7 +178,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 14 : 24);
+    assert.equal(entries.length, role === 'member' ? 14 : 25);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [
