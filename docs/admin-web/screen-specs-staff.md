@@ -1,6 +1,6 @@
 # 관리자 웹 화면 상세 · 직원 관리와 업무 권한
 
-[화면 흐름 U34~44·46~56](screen-flows.md#premise)를 적용한다. 센터 계정의 [직원 계약](../backend/07-api-specification.md#staff-accounts)과 앱 관리자의 [추가 요청](backend-requests.md#platform)을 구분한다.
+[화면 흐름 U34~44·46~63](screen-flows.md#premise)를 적용한다. 센터 계정의 [직원 계약](../backend/07-api-specification.md#staff-accounts)과 앱 관리자의 [추가 요청](backend-requests.md#platform)을 구분한다.
 
 <a id="permissions"></a>
 
@@ -60,7 +60,7 @@
 
 ## 2. 직원 관리 흐름 F20
 
-최고 관리자가 ‘직원 관리’에서 시작한다. 데스크톱은 목록과 편집을 나란히, 모바일은 한 화면씩 표시하는 안이다. 다른 센터, 다른 역할의 계정을 대상으로 받지 않는다.
+최고 관리자가 ‘직원 관리’에서 시작한다. PC는 목록 옆에 상세를 나란히 열고, 모바일은 코치별 카드에서 상세를 새 화면으로 연다 [확정 U61]. 코치 생성(AW-52)도 PC는 목록 옆에, 모바일은 새 화면에 여는 안이다 [제안]. 입력과 버튼은 [CM 2.3절](screen-specs-common.md#responsive)을 따른다. 다른 센터, 다른 역할의 계정을 대상으로 받지 않는다.
 
 | 화면 | 입력과 실행 | 결과와 예외 |
 |---|---|---|
