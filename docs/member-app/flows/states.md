@@ -287,7 +287,7 @@
 
 | 상태 id | 묶음 | 상태 | 호출과 응답 | 사례 | 문서 근거 |
 |---|---|---|---|---|---|
-| `pass-tab` | 수강권 탭 | 수강권 탭 · 카드 1/2(그룹 10회권) | 17 list_passes(C) → passes=[P1,P2], manageableHolds=[] (p0-rest-api-check.md 12행) | T12 | 02 PASS-01·07(02-requirements.md:300·306) 카드에 이름·남은 횟수·기간·상태, 가로로 넘김 · screen-flows.md:272 사용 중 우선·종료일 가까운 순 · design-system.md 5절 큰 글자: 카드 하나가 화면 폭, 이전·다음 버튼 · 결정 D15 홀딩 관리 건이 없으면 영역 숨김 |
+| `pass-tab` | 수강권 탭 | 수강권 탭 · 카드 1/2(그룹 10회권) | 17 list_passes(C) → passes=[P1,P2], manageableHolds=[] (p0-rest-api-check.md 12행) | T12 | 02 PASS-01·07(02-requirements.md:300·306) 카드에 이름·남은 횟수·기간·상태, 가로로 넘김 · screen-flows.md:272 사용 중 우선·종료일 가까운 순 · design-system.md 5절 글자 크기: 카드 하나가 화면 폭, 이전·다음 버튼 · 결정 D15 홀딩 관리 건이 없으면 영역 숨김 |
 | `pass-tab-2` | 수강권 탭 | 수강권 탭 · 카드 2/2(1개월 자유권) | 17 passes[1] = P2 unlimited (p0-rest-api-check.md 12행) | T12 | 02-requirements.md:325 기간제는 남은 횟수 대신 "무제한" |
 | `pass-tab-revoked` | 수강권 탭 | 수강권 탭 · 회수 뒤 17 다시(남은 카드 1/1, 1개월 자유권) | 17 다시 → passes=[P2], manageableHolds=[] · 회수된 P1과 그 홀딩이 빠짐 (p0-rest-api-check.md 12·13·14행) | T15 | 02-requirements.md:785 회수한 수강권은 수강권 탭에서 보이지 않음 · 07-api-specification.md:212 18 회수 거절 → 17 · 07-api-specification.md:80 PASS_REVOKED 등은 19~21이면 17 · 07-api-specification.md:238 manageableHolds는 미회수 P에 남은 홀딩만 · design-system.md 7절 수강권 카드 넘기기: 첫 카드의 이전, 마지막 카드의 다음은 비활성 |
 | `pass-detail-loading` | 권 상세 | 권 상세 · 17 값 표시 + 18로 사용 내역 갱신 중 | 17 passes[P1] 표시, 18 get_pass_history(P1) 조회 중 (p0-rest-api-check.md 12행) | T12, T15 | 02 PASS-02(02-requirements.md:301) 카드를 누르면 상세 화면 · 07-api-specification.md:211·212 17 history와 18은 같은 순서 · 결정 D13 상세와 사용 내역 한 화면 · screen-flows.md:168 새로고침은 기존 정보와 갱신 표시를 함께 |
