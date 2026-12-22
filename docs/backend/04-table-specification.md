@@ -289,7 +289,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · U(C,id), 이름 공백 불가.
 - **조회** · U의 C 선두로 센터별 목록을 읽는다.
-- **처리** · create_class_type으로 관리자가 생성하고 시스템은 13·15 양쪽에서 같은 id를 대조한다. 등록 회원은 관련 종류를 본다. 표시 이름으로 합치지 않고 센터 보존한다.
+- **처리** · create_class_type으로 관리자가 생성하고(V31부터 이름 50자 이하) 시스템은 13·15 양쪽에서 같은 id를 대조한다. 등록 회원은 관련 종류를 본다. 표시 이름으로 합치지 않고 센터 보존한다.
 - **예** · K1, C1, 매트.
 
 <a id="s13"></a>
@@ -312,7 +312,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · U(C,id), F(C,class_type_id) → class_types. capacity > 0, wait_capacity ≥ 0. opens_at < booking_closes_at ≤ starts_at < ends_at, cancel_closes_at ≤ starts_at, remind_at ≤ starts_at − 1분.
 - **조회** · (C,starts_at,id)로 일·월 범위와 일괄 순서를 읽는다. (cancel_closes_at), (remind_at)는 각각 WHERE cancelled_at IS NULL로 종료·알림 작업 범위를 좁힌다.
-- **처리** · 관리자 create_class는 시작에서 설정 분을 뺀다. update_class는 시작 이동분을 네 시각에 반영한다. 유효 예약·대기가 있으면 시간·종류·네 시각·미노출 전환을 막고 제목·설명·강사는 허용한다. change_capacity는 감소 시 각 현재 인원 이상을 요구하고 정원 증가 시 승격한다. cancel_class는 종료 전 한 번만 폐강한다. list_classes는 등록 회원에게 노출 회차만 폐강 표시까지 제공한다. 센터 보존한다.
+- **처리** · 관리자 create_class는 시작에서 설정 분을 뺀다. update_class는 시작 이동분을 네 시각에 반영한다. 유효 예약·대기가 있으면 시간·종류·네 시각·미노출 전환을 막고 제목·설명·강사는 허용한다. change_capacity는 감소 시 각 현재 인원 이상을 요구하고 정원 증가 시 승격한다. cancel_class는 종료 전 한 번만 폐강한다. 세 동작은 [V31](../../backend/src/main/resources/db/migration/V31__class_changes.sql)에서 구현했고 실제 처리자는 `private.center_actions`에만 남는다. 제목 100자, 설명 2,000자, 강사 50자는 표 제약이 아니라 새로 저장할 때 함수에서 검사한다. list_classes는 등록 회원에게 노출 회차만 폐강 표시까지 제공한다. 센터 보존한다.
 - **예** · L1, C1, K1, 기초, 호흡 연습, 김예시, 20일 19~20시, 12명, 대기 5명, 13일 19시 오픈, 20일 18시 예약 마감·16시 취소 마감·17시 알림, true.
 
 ## 수강권과 예약
@@ -890,6 +890,7 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 - **25·26** · 26의 `app_admin`은 계정 U·일반 S·C·미회수 자격 ID·동작·R이 필수다. 25는 자격 ID를 키에, 원 C를 정규화 입력 해시에 넣는다. [내부 명령](05-database-functions.md#app-admin)도 거절 신청 삭제 시 25의 참조만 비우고 프로필을 닫는다. 새 이력의 대상 ID로 삭제된 신청을 복원하지 않는다. V22부터 공개 접수도 앱 관리자를 `app_admin`과 자격 ID로 기록하고 X8은 현재 자격 ID의 결과만 찾는다.
 - **V22 사유와 전후 값** · [V22](../../backend/src/main/resources/db/migration/V22__app_admin_center_business.sql)는 `private.center_actions`에 `reason text`, `before_value jsonb`, `after_value jsonb`를 더한다. 앱 관리자의 38·46·47·48·51만 셋 다 필수이고 그 밖의 앱 관리자 처리와 모든 직원 처리는 셋 다 NULL이다. 객체 키는 38 `status`, 46 `revoked_at,remaining_uses`, 47 `ends_on`, 48 `total_uses,remaining_uses`, 51 `status,remaining_uses`로 CHECK에서 고정한다. 48·51의 사유는 기존 `note` 값이다. V21까지의 행에는 값을 만들지 않는다.
 - **V24 센터 생성·수정 이력** · [V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)는 `private.center_actions`의 동작에 `create_center`·`edit_center`를 더한다. 앱 관리자만 남길 수 있고 `target_id`는 `center_id`와 같아야 한다. 사유와 전후 값은 NULL이다. 26을 거치지 않고 25와 같은 거래에서 한 건을 쓴다. 생성의 25는 C 없이 만든 입력 해시와 새 C를 `result_ref`로 가진다.
+- **V31 수업 변경 이력** · [V31](../../backend/src/main/resources/db/migration/V31__class_changes.sql)은 동작에 `update_class`·`change_capacity`·`cancel_class`를 더한다. 대상은 수업이다. 앱 관리자가 확정 예약이 있는 수업을 폐강할 때만 사유와 전후 값이 모두 있고 키는 `cancelled_at,confirmed_count,waiting_count`다. 그 밖에는 셋 다 NULL이다.
 - **V25 정지·복구 이력** · [V25](../../backend/src/main/resources/db/migration/V25__center_suspension.sql)는 같은 표에 `suspend_center`·`resume_center`를 더한다. 앱 관리자만 남길 수 있고 `target_id`는 `center_id`와 같다. 사유와 전후 값 `{center_status,status_version}`이 필수이며, 동작에 맞는 방향과 버전 1 증가를 CHECK로 확인한다.
 - **V27 조회** · Y9는 이 표와 39를 시각·사건 ID 순으로 합쳐 읽는다. 이 표의 사건 ID는 기본 키 Q다. 표의 구조와 값은 바꾸지 않았고 지우는 작업도 없다.
 - **39** · 기존 7종은 최고 관리자 발급·초기화이면 `app_admin`, 코치 변경이면 `admin`으로 한 번만 분류한다. V23부터 코치 변경도 처리자에 따라 `app_admin` 또는 `admin`이다. 새 행은 `staff_command`가 판정한 `actor_kind`를 `actor_account_id`·당시 `actor_id`와 함께 쓴다. 직원은 `staff_id`로 같은 C의 A를 참조한다. 대상·버전 고유성, 비활성·회수 후 이력, 코치의 열 제한을 유지한다.

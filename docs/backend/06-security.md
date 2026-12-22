@@ -365,7 +365,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 35 | list_link_candidates | 관리자 조회 | 해당 C의 pending J, 선택용 정보만. 후보 경로 mode와 X3와 같은 불투명 profileVersion 포함 |
 | 36~38 | approve_join, reject_join, admin_disconnect | 관리자 접수 | 36·37 신청 관리와 해당 신청·동의, 38 최고 관리자와 active M |
 | 39~42 | update_center_settings, create_class_type, create_class, update_class | 관리자 접수 | 40·41 수업 관리와 소속 C·K·L, 정원 변경 분리. 39·41·42는 O2와 같이 알림 최소 1분 전 강제 |
-| 43~44 | change_capacity, cancel_class | 관리자 접수 | 유효 인원·폐강 가능 시각 재검사 |
+| 43~44 | change_capacity, cancel_class | 관리자 접수 | 43 최고 관리자, 44 수업 관리. 유효 인원·폐강 가능 시각 재검사 |
 | 45~49 | issue_pass, revoke_pass, change_pass_end, adjust_uses, admin_cancel_hold | 관리자 접수 | 45·46 수강권 관리, 47~49 최고 관리자. C·M·P·H 확인, 발급 A가 달라도 같은 C의 권만 |
 | 50~53 | admin_book, admin_cancel_booking, admin_cancel_wait, set_attendance | 관리자 접수 | 50·52 최고 관리자, 51 예약 관리와 확정 대상·경고·사유 재검사. 53은 출석 체크 권한([V29](#v29-app)) |
 | 54 | publish_announcement | 관리자 접수 | 해당 C의 게시와 active 수신자만 |
@@ -718,3 +718,18 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 - **읽는 범위** · 바깥 행과 이어지지 않아 모든 센터를 읽던 `in (select …)`을 이어진 `exists`로 바꿨다. 두 진입 함수의 `enable_seqscan=off`는 계획 선택만 바꾸고 권한에는 영향이 없다.
 - **함수** · `booking_review`는 예약 ID 배열을 받는다. 소유자는 `gym_roster_read`, 외부 EXECUTE는 `gym_admin_read`만으로 전과 같다.
 - **변경 없음** · 강제 RLS, 표·열·인덱스·자료, `gym_app`의 권한은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+
+<a id="v31-app"></a>
+
+### V31 수업 수정·정원 변경·폐강
+
+[V31](../../backend/src/main/resources/db/migration/V31__class_changes.sql)은 42·43·44를 연다. HTTP 호출은 91개에서 94개가 된다. 새 역할은 없고 `gym_app`의 권한도 그대로다. 세 동작은 기존 `call_command`로 들어온다.
+
+| 역할 | V31 권한·함수 |
+|---|---|
+| `gym_command_exec` | 13의 수업 종류, 제목·설명·강사, 시각, 노출, 두 정원, `cancelled_at`의 UPDATE. 정책 `classes_exec_update`는 이번 거래의 요청이 가리킨 그 센터의 그 수업 한 행만 연다. `core.update_class`·`core.change_capacity`·`core.cancel_class`와 내부 함수를 갖는다 |
+| `gym_notify` | 17의 `closed_at,close_reason`과 13의 `ends_at` SELECT. 21의 정책에 `class_cancelled`를 더했다 |
+| `gym_auth` | `business_access`에서 42·44는 수업 관리, 43은 최고 관리자만 연다. `app_business_actor`에는 셋을 모두 더했다 |
+
+- **이력 제약** · 앱 관리자의 폐강은 사유와 전후 값이 모두 없거나(확정 예약 없음) 모두 있어야 한다. 나머지 두 동작과 직원 이력에는 셋 다 없다. 코치와 다른 센터에는 사유와 전후 값이 나가지 않는다.
+- **변경 없음** · 표의 열·인덱스·자료는 그대로다. 상한보다 긴 기존 글자도 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
