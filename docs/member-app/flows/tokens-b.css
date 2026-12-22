@@ -1,7 +1,7 @@
 /* ===== tokens-b.css 시작 =====
    회원 앱 디자인 시스템 B 카드형(docs/member-app/design-system.md 2·5·6절)의 값. 출처: https://claude.ai/artifact/4jkMBMkKee7UGgx5rHrnj2
    이 구간은 HTML 안의 같은 구간과 글자 그대로 같다. 아직 B로 바꾸지 않은 흐름은 tokens.css를 쓴다.
-   밝기(data-eff-theme)와 색상 테마(data-color)는 따로 고른다. 화면 규칙은 역할 이름만 쓴다.
+   밝기(data-eff-theme)와 색상 테마(data-color), 글자 크기(data-text)는 따로 고른다. 화면 규칙은 역할 이름만 쓴다.
    색상 테마를 더하려면 (1) 아래 "색상 테마"에 라이트·다크 블록 한 쌍, (2) common-b.js의 COLORS에 한 줄을 더한다. 크기 단위는 1pt = CSS 1px. */
 html {
   /* 색 역할 · 밝기 공통(라이트) */
@@ -116,5 +116,20 @@ html[data-color="pink"] { /* 핑크 라이트 */
 }
 html[data-color="pink"][data-eff-theme="dark"] { /* 핑크 다크 */
   --accent: #FF8FB3; --accent-pressed: #EA7299; --accent-soft: #3C1F2B; --on-accent: #3A0A1E; --accent-text: #FFA9C4; --hero: #431D2C; --hero-pressed: #341521; --on-hero: #FFEAF1; --hero-sel: #FF8FB3; --on-hero-sel: #3A0A1E;
+}
+/* 글자 크기 120%: 휴대폰 글자 크기 설정을 120%까지만 따른다(그 이상도 120%). 글자와 줄 높이만 커지고 간격·아이콘·최소 높이는 그대로다 */
+html[data-text="120"] {
+  --num-30: 36px; --num-30-lh: 40.8px;
+  --title-26: 31.2px; --title-26-lh: 42px;
+  --title-24: 28.8px; --title-24-lh: 38.4px;
+  --heading-19: 22.8px; --heading-19-lh: 32.4px;
+  --heading-18: 21.6px; --heading-18-lh: 30px;
+  --heading-17: 20.4px; --heading-17-lh: 30px;
+  --button-17: 20.4px; --button-17-lh: 28.8px;
+  --body-16: 19.2px; --body-16-lh: 27.6px;
+  --body-15: 18px; --body-15-lh: 26.4px;
+  --label-14: 16.8px; --label-14-lh: 24px;
+  --small-13: 15.6px; --small-13-lh: 22.8px;
+  --caption-12: 14.4px; --caption-12-lh: 19.2px;
 }
 /* ===== tokens-b.css 끝 ===== */

@@ -5,6 +5,8 @@
 const FLOWS = [["flow-1-start.html","1 시작·로그인"],["flow-2-signup.html","2 가입"],["flow-3-reset.html","3 비밀번호 찾기"],["flow-4-center.html","4 센터 없음·신청"],["flow-5-home.html","5 첫 승인 홈·전환"],["flow-6-alerts.html","6 알림 권한·내역"],["flow-7-settings.html","7 설정·회원 정보"],["flow-8-centers.html","8 센터 관리·연결 끊기"],["flow-9-exit.html","9 로그아웃·탈퇴"],["flow-10-passes.html","10 수강권 상세·홀딩"],["flow-11-notices.html","11 공지·알림 이동"],["flow-12-my.html","12 마이페이지·수업 시트"]];
 /* 색상 테마 [주소 값, 이름, 조작판 견본색]. 첫 줄이 기본. 색 값은 tokens-b.css의 html[data-color] 블록 */
 const COLORS = [["teal", "청록", "#0B6E69"], ["orange", "오렌지", "#FF7A1F"], ["pink", "핑크", "#D22F68"]];
+/* 글자 크기 [주소 값, 이름]. 앱은 휴대폰 글자 크기 설정을 120%까지만 따른다. 예전 큰 글자(text=large)는 모르는 값이라 무시한다 */
+const TEXTS = [["100", "기본"], ["120", "120%"]];
 /* 문구 원문은 원문 다섯 문서와 docs/member-app/copy.md다. 원문에 없는 새 시안 글은 T()로 감싼다(점선 밑줄, 조작판 목록에 모임). */
 function T(s) { return '<span class="tmp">' + s + '</span>'; }
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
@@ -61,7 +63,9 @@ function btn(label, o) {
 }
 function textBtn(label, o) { return '<button type="button" class="textbtn"' + nav(o) + '>' + label + '</button>'; }
 function iconBtn(icon, name, o) { return '<button type="button" class="icon-btn" aria-label="' + esc(name) + '"' + nav(o) + '>' + ICON[icon] + '</button>'; }
-/* 입력 필드: label·value·type·help·error·pw(비밀번호 보기)·pick(오른쪽 버튼)·disabled */
+/* 버튼 둘을 반씩 나란히 */
+function btnPair(a, b) { return '<div class="btn-pair">' + a + b + '</div>'; }
+/* 입력 필드: label·value·type·help·error·pw(비밀번호 보기)·pick(오른쪽 버튼)·disabled·icon(왼쪽 장식 그림, 예: search) */
 function field(o) {
   const id = uid("f");
   const hid = uid("h");
@@ -81,29 +85,39 @@ function field(o) {
   if (o.pw) extra = '<button type="button" class="pick" data-pw="' + id + '" aria-pressed="false">비밀번호 보기</button>';
   if (o.pick) extra = '<button type="button" class="pick"' + nav(o.pick) + '>' + o.pick.label + '</button>';
   return '<div class="field' + (o.error ? " error" : "") + '"><label for="' + id + '">' + o.label + '</label>' +
-    '<div class="input-wrap">' + input + extra + '</div>' + below + '</div>';
+    '<div class="input-wrap">' + (o.icon ? ICON[o.icon] : "") + input + extra + '</div>' + below + '</div>';
 }
 function notice(kind, title, desc) {
   const sym = kind === "warn" ? "⚠" : kind === "ok" ? "✓" : "ⓘ";
   return '<div class="notice ' + kind + '" role="status"><span class="nt"><span class="sym" aria-hidden="true">' + sym + '</span> ' +
     '<span><span class="sr">' + (kind === "warn" ? "경고: " : kind === "ok" ? "완료: " : "안내: ") + '</span>' + title + '</span></span>' + (desc ? '<span class="nd">' + desc + '</span>' : "") + '</div>';
 }
-function empty(icon, title, desc, actions) {
-  return '<div class="empty">' + (ICON[icon] || "") + '<p class="et">' + title + '</p>' + (desc ? '<p>' + desc + '</p>' : "") + (actions ? '<div class="row-actions">' + actions + '</div>' : "") + '</div>';
+/* 설명 글(제목 바로 아래) */
+function lead(text) { return '<p class="lead">' + text + '</p>'; }
+/* 빈 화면·조회 실패. invite는 다음 행동을 권하는 자리(강조색 그림) */
+function empty(icon, title, desc, actions, invite) {
+  return '<div class="empty' + (invite ? " invite" : "") + '">' + (ICON[icon] || "") + '<p class="et">' + title + '</p>' + (desc ? '<p>' + desc + '</p>' : "") + (actions ? '<div class="row-actions">' + actions + '</div>' : "") + '</div>';
 }
-function loading(text) { return '<div class="loading" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span>' + text + '</span></div>'; }
+/* 첫 조회 진행 표시. sub는 이어지는 보조 글 */
+function loading(text, sub) { return '<div class="loading" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span>' + text + '</span>' + (sub ? '<span class="ls">' + sub + '</span>' : "") + '</div>'; }
 function refreshing(text) { return '<p class="refreshing" role="status"><span class="spin" aria-hidden="true"></span>' + text + '</p>'; }
 /* 동의 체크 행: on, go(바꿀 때 갈 상태), all(전체), disabled(사유) */
 function check(label, o) {
   o = o || {};
   const id = uid("c");
   if (o.disabled) {
-    return '<label class="check' + (o.all ? " all" : "") + '" aria-disabled="true" for="' + id + '"><input type="checkbox" id="' + id + '" disabled>' + label + '</label>';
+    return '<label class="check' + (o.all ? " all" : "") + '" aria-disabled="true" for="' + id + '"><input type="checkbox" id="' + id + '"' + (o.on ? " checked" : "") + ' disabled><span>' + label + '</span></label>';
   }
-  return '<label class="check' + (o.on ? " on" : "") + (o.all ? " all" : "") + '" for="' + id + '"><input type="checkbox" id="' + id + '"' + (o.on ? " checked" : "") + nav(o) + '>' + label + '</label>';
+  return '<label class="check' + (o.on ? " on" : "") + (o.all ? " all" : "") + '" for="' + id + '"><input type="checkbox" id="' + id + '"' + (o.on ? " checked" : "") + nav(o) + '><span>' + label + '</span></label>';
 }
-function checklist(items, label) {
-  return '<ul class="checklist" aria-label="' + esc(label || "비밀번호 조건") + '">' + items.map(function (x) {
+/* 원문이 있는 필수 동의 한 줄: check와 같은 옵션에 docName(낭독 이름)·doc(원문 보기 이동). 동의 카드 card(..., "consent") 안에 둔다 */
+function consentRow(label, o) {
+  return '<div class="consent-row">' + check('<span class="req">필수</span> ' + label, o) +
+    '<button type="button" class="pick"' + (o.disabled ? ' aria-disabled="true"' : nav(o.doc)) + ' aria-label="' + esc(o.docName) + ' 원문 보기">원문 보기</button></div>';
+}
+/* 비밀번호 조건. idle은 아직 아무것도 입력하지 않은 때(✕는 그대로, 경고색은 쓰지 않는다) */
+function checklist(items, label, idle) {
+  return '<ul class="checklist' + (idle ? " idle" : "") + '" aria-label="' + esc(label || "비밀번호 조건") + '">' + items.map(function (x) {
     return x[1] ? '<li class="ok"><span class="mk" aria-hidden="true">✓</span> ' + x[0] + '<span class="sr"> 충족</span></li>'
                 : '<li class="no"><span aria-hidden="true">✕</span> ' + x[0] + '<span class="sr"> 미충족</span></li>';
   }).join("") + '</ul>';
@@ -114,12 +128,36 @@ function item(main, sub, o) {
   return '<li><button type="button" class="item"' + nav(o) + '><span class="grow"><span class="bold">' + main + '</span>' +
     (sub ? '<br><span class="muted">' + sub + '</span>' : "") + (o.extra || "") + '</span>' + (o.chip || "") + ICON.right + '</button></li>';
 }
-function choice(name, opts, onIdx) {
+/* 단일 선택. off면 고른 값만 보이고 바꿀 수 없다(처리 중) */
+function choice(name, opts, onIdx, off) {
   return '<div class="choice" role="radiogroup" aria-label="' + esc(name) + '">' + opts.map(function (t, i) {
     const id = uid("o");
-    return '<label class="' + (i === onIdx ? "on" : "") + '" for="' + id + '"><input type="radio" name="' + esc(name) + '" id="' + id + '"' + (i === onIdx ? " checked" : "") + '>' + t + '</label>';
+    return '<label class="' + (i === onIdx ? "on" : "") + '"' + (off ? ' aria-disabled="true"' : "") + ' for="' + id + '"><input type="radio" name="' + esc(name) + '" id="' + id + '"' + (i === onIdx ? " checked" : "") + (off ? " disabled" : "") + '>' + t + '</label>';
   }).join("") + '</div>';
 }
+
+/* 인증번호 입력(가입·비밀번호 찾기·번호 변경). phone 받은 번호, code·error·lock, resend(지금 다시 받을 수 있음), go(다시 받기 이동), top(맨 위 안내), change(번호 바꾸기 이동) */
+function otpForm(o) {
+  return (o.top || "") + lead(o.phone + "로 보낸 인증번호 6자리를 입력해 주세요.") +
+    card(field({ label: "인증번호", type: "text", inputmode: "numeric", value: o.code || "", placeholder: "000000", cls: "otp", disabled: o.lock, error: o.error || null }) +
+      (o.resend ? btn("다시 받기", { kind: "secondary", go: o.go }) : '<div class="resend">' + btn("다시 받기", { kind: "secondary", block: false, disabled: '다시 받기까지 <span class="num">42</span>초' }) + '</div>'), "form") +
+    (o.change ? '<div class="row-actions">' + textBtn("번호 바꾸기", o.change) + '</div>' : "");
+}
+/* 신청 카드: kind pending|rejected, actions 버튼 */
+function requestCard(name, kind, actions) {
+  return '<div class="req-head"><p class="bold">' + name + '</p>' + (kind === "pending" ? chip("승인 대기 중") : chip('<span aria-hidden="true">✕</span> 거절됨', "warn")) + '</div>' +
+    (kind === "pending" ? '<p class="muted">센터에서 승인하면 이용할 수 있어요.</p>' : "") + actions;
+}
+/* 알림 한 줄(li): title·body·time, read, busy(읽음 처리 중), 이동(go·href). 이동도 처리도 없으면 누를 수 없는 줄 */
+function alertItem(a) {
+  const text = '<span class="grow"><span class="bold">' + a.title + '</span><span class="a-body">' + a.body + '</span><span class="a-meta"><span class="muted num">' + a.time + '</span>' +
+    (a.busy && !a.keepMark ? "" : a.read ? '<span class="read-mark">읽음</span>' : '<span class="unread-mark">읽지 않음</span>') + '</span></span>';
+  if (a.busy) return '<li><button type="button" class="item alert" aria-disabled="true" aria-busy="true">' + text + '<span class="spin" aria-hidden="true"></span><span class="sr">처리 중</span></button></li>';
+  if (a.still) return '<li><div class="item alert still">' + text + '</div></li>';
+  return '<li><button type="button" class="item alert"' + nav(a) + '>' + text + ICON.right + '</button></li>';
+}
+/* 목록 위 줄: 왼쪽 설명(없어도 됨)과 오른쪽 글자 버튼 */
+function listHead(text, action) { return '<div class="list-head">' + (text ? '<p class="muted">' + text + '</p>' : "") + action + '</div>'; }
 
 /* ----- 수강권·홀딩·설정에서 함께 쓰는 도우미 -----
    가상 정보: 오늘은 서버 한국 날짜 2027-01-10(일)·17:00. 값과 가상 응답은 docs/member-app/copy.md 7절. */
@@ -199,14 +237,57 @@ function pager(pos, prev, next) {
 function card(inner, cls) { return '<section class="card' + (cls ? " " + cls : "") + '">' + inner + '</section>'; }
 function chip(text, kind) { return '<span class="chip' + (kind ? " " + kind : "") + '">' + text + '</span>'; }
 function summary(head, pairs, tail) { return '<div class="summary"><p class="card-title">' + head + '</p>' + kv(pairs) + (tail ? '<p class="muted">' + tail + '</p>' : "") + '</div>'; }
-/* 기록 줄: [본문, 오른쪽 값]. 늘어난 값(+)은 강조 글자색 */
+/* 기록 줄: [본문, 오른쪽 값, 값 아래 작은 글]. 늘어난 값(+)은 강조 글자색 */
 function rows(list, label) {
   return '<ul class="list"' + (label ? ' aria-label="' + esc(label) + '"' : "") + '>' + list.map(function (x) {
-    return '<li class="row"><span class="grow">' + x[0] + '</span>' + (x[1] ? '<span class="delta' + (x[1].charAt(0) === "+" ? " plus" : "") + '">' + x[1] + '</span>' : "") + '</li>';
+    return '<li class="row"><span class="grow">' + x[0] + '</span>' + (x[1] ? '<span class="delta' + (x[1].charAt(0) === "+" ? " plus" : "") + '">' + x[1] + (x[2] ? ' <span class="at">' + x[2] + '</span>' : "") + '</span>' : "") + '</li>';
   }).join("") + '</ul>';
 }
-/* 항목 목록. 항목이 { alert: 글 }이면 경고 상자로 보인다 */
-function bullets(list) { return '<ul class="bullets">' + list.map(function (x) { return x.alert ? '<li class="alert">' + x.alert + '</li>' : '<li>' + x + '</li>'; }).join("") + '</ul>'; }
+/* 사용 내역 한 줄: { name 수업 이름, kind 종류, when 그 수업의 일시, delta, at 처리 시각 }. 왼쪽은 수업 이름(크게) 아래 종류와 수업 일시, 오른쪽은 증감 아래 처리 시각.
+   두 날짜를 양 끝으로 떼어 놓는다. 수업 정보가 없으면(센터 조정, 미노출 수업) 왼쪽은 종류 한 줄이다. rows()에 넣는다 */
+function useRow(u) {
+  return ['<span class="use-name">' + (u.name || u.kind) + '</span>' + (u.name ? ' <span class="use-sub"><span class="use-kind">' + u.kind + '</span> <span class="num">' + u.when + '</span></span>' : ""), u.delta, u.at];
+}
+/* 항목 목록. 항목이 { alert: 글 }이면 경고 상자로 보인다. two면 짧은 항목을 두 열로 */
+function bullets(list, two) { return '<ul class="bullets' + (two ? " two" : "") + '">' + list.map(function (x) { return x.alert ? '<li class="alert">' + x.alert + '</li>' : '<li>' + x + '</li>'; }).join("") + '</ul>'; }
+/* ----- 수업예약·마이페이지 부품(B 원본). 글과 이동은 부르는 쪽이 준다 ----- */
+/* 묶음 제목과 오른쪽 짧은 글 */
+function secHead(title, right) { return '<div class="sec-head"><h2 class="h2">' + title + '</h2>' + (right ? '<span class="muted num">' + right + '</span>' : "") + '</div>'; }
+/* 둘 중 하나 고르기: opts [[글, 이동]], cur 고른 번호 */
+function segment(name, opts, cur) {
+  return '<div class="segment" role="group" aria-label="' + esc(name) + '">' + opts.map(function (x, i) { return '<button type="button" aria-pressed="' + (i === cur) + '"' + nav(x[1]) + '>' + x[0] + '</button>'; }).join("") + '</div>';
+}
+const MARKS = { present: ["●", "출석"], absent: ["×", "결석"], booked: ["○", "예약"], wait: ["—", "대기"] };
+/* 수업예약 달력. title 달 이름, name(d) 낭독 이름의 날짜, days [{ d, sel, past, today, off, mark(MARKS 이름), go }], blanks 첫 줄 앞 빈칸 수, view 0 주·1 월,
+   views [주 이동, 월 이동], prev·next [낭독 이름, 이동](이동이 { disabled: true }면 비활성) */
+function bookCal(o) {
+  return '<section class="card bcal"><div class="bcal-head"><h2 class="h2">' + o.title + '</h2>' + (o.prev ? xIconBtn("prev", o.prev[0], o.prev[1]) + xIconBtn("next", o.next[0], o.next[1]) : "") + segment("달력 보기", [["주", o.views[0]], ["월", o.views[1]]], o.view) + '</div>' +
+    '<div class="bcal-grid" role="group" aria-label="' + esc(o.title) + '">' + WD.map(function (w) { return '<span class="wd" aria-hidden="true">' + w + '</span>'; }).join("") + new Array((o.blanks || 0) + 1).join('<span aria-hidden="true"></span>') +
+    o.days.map(function (x) {
+      const m = MARKS[x.mark];
+      return '<button type="button" class="bday' + (x.past ? " past" : "") + (x.today ? " today" : "") + '" aria-label="' + esc(o.name(x.d) + (x.today ? ", 오늘" : "") + (m ? ", " + m[1] : "")) + '" aria-pressed="' + !!x.sel + '"' + (x.off ? ' aria-disabled="true"' : nav(x)) + '>' + x.d +
+        '<span class="mark' + (m ? " mark-" + x.mark : "") + '" aria-hidden="true">' + (m ? m[0] : "") + '</span></button>';
+    }).join("") + '</div><p class="legend">' + Object.keys(MARKS).map(function (k) { return '<span><b class="mark-' + k + '" aria-hidden="true">' + MARKS[k][0] + '</b> ' + MARKS[k][1] + '</span>'; }).join("") + '</p></section>';
+}
+/* 수업 카드(li): time·name·coach, seats 자리 글, ratio 찬 비율(0~1), full 만석, go·href 상세, act { label, kind: book|wait|booked|waiting|closed, go·href } */
+function classCard(c) {
+  const a = c.act, live = a.kind === "book" || a.kind === "wait";
+  return '<li class="card class-card' + (a.kind === "closed" ? " closed" : "") + '"><div class="class-top"><button type="button" class="class-main"' + nav(c) + '><span class="class-time">' + c.time + '</span> <span class="class-name">' + c.name + '</span> <span class="class-coach">' + c.coach + '</span></button>' +
+    (live ? '<button type="button" class="class-act ' + a.kind + '" aria-label="' + esc(c.name + " " + a.label) + '"' + nav(a) + '>' + a.label + '</button>' : '<span class="class-act ' + a.kind + '">' + a.label + '</span>') + '</div>' +
+    '<div class="seats' + (c.full ? " full" : "") + '"><span class="bar" aria-hidden="true"><span style="width:' + Math.round(c.ratio * 100) + '%"></span></span><span>' + c.seats + '</span></div></li>';
+}
+/* 다음 수업 강조 카드: label·name·when·sub */
+function nextClass(n, o) {
+  return '<button type="button" class="hero next"' + nav(o) + '><span class="n-label">' + n.label + '</span><span class="hero-name">' + n.name + '</span><span class="n-when">' + n.when + '</span><span class="n-sub">' + n.sub + '</span></button>';
+}
+/* 일정 한 줄(li): month·day 날짜 칸, name, sub, chip */
+function schedItem(s, o) {
+  return '<li><button type="button" class="item sched"' + nav(o) + '><span class="date-tile"><span>' + s.month + '</span> <b>' + s.day + '</b></span><span class="grow"><span class="bold">' + s.name + '</span><br><span class="muted num">' + s.sub + '</span></span>' + (s.chip || "") + '</button></li>';
+}
+/* 순서 바꾸기 한 줄(li): n 번호, up·down 이동(첫 줄·끝 줄·처리 중은 { disabled: true }), moved 방금 옮김 */
+function reorderItem(n, name, o) {
+  return '<li class="reorder' + (o.moved ? " moved" : "") + '"><span class="grow">' + n + '. ' + name + '</span>' + xIconBtn("up", name + " 위로", o.up) + xIconBtn("dn", name + " 아래로", o.down) + '</li>';
+}
 /* 홀딩 신청 화면(흐름 10). 흐름 12에서 홀딩 충돌의 겹치는 수업 시트를 열면 이 화면이 시트 뒤 배경이다(시트는 연 화면 위에 열린다) */
 const F10X = "flow-10-passes.html", F12X = "flow-12-my.html";
 function V(s) { return '<span class="num">' + s + '</span>'; }
@@ -239,15 +320,16 @@ function xhome(r, tab) {
   r.tabNav = { pass: L("flow-10-passes.html", "pass-tab"), notice: L("flow-11-notices.html", "notice-loading"), my: L("flow-12-my.html", "my-loading") };
   return r;
 }
+/* 막힌 줄(li): 이름 아래에 사유 */
+function offItem(main, why) { return '<li><button type="button" class="item" aria-disabled="true"><span class="grow"><span class="bold">' + main + '</span><br><span class="reason">' + why + '</span></span></button></li>'; }
 /* 설정 목록(02 3.5 메뉴 순서). o.offline이면 로그아웃·탈퇴를 막고 사유를 보인다 */
 function settingsList(o) {
   o = o || {};
   const f7 = "flow-7-settings.html", f8 = "flow-8-centers.html", f9 = "flow-9-exit.html";
   const exitRows = o.offline
-    ? '<li><p class="reason" id="off-r">' + "연결되면 로그아웃할 수 있어요" + '</p><button type="button" class="item" aria-disabled="true" aria-describedby="off-r"><span class="grow"><span class="bold">로그아웃</span></span>' + ICON.right + '</button></li>' +
-      '<li><button type="button" class="item" aria-disabled="true" aria-describedby="off-r2"><span class="grow"><span class="bold">서비스 탈퇴</span></span>' + ICON.right + '</button><p class="reason" id="off-r2">' + "연결되면 탈퇴할 수 있어요" + '</p></li>'
+    ? offItem("로그아웃", "연결되면 로그아웃할 수 있어요") + offItem("서비스 탈퇴", "연결되면 탈퇴할 수 있어요")
     : item("로그아웃", "", L(f9, "logout-dialog")) + item("서비스 탈퇴", "", L(f9, "wd-detail"));
-  return '<ul class="list" aria-label="설정 메뉴">' + item("로그인 정보", "", L(f7, "account-loading")) + item("알림", "", L(f7, "noti-loading")) + item("화면", "", L(f7, "theme-system")) +
+  return '<ul class="list group" aria-label="설정 메뉴">' + item("로그인 정보", "", L(f7, "account-loading")) + item("알림", "", L(f7, "noti-loading")) + item("화면", "", L(f7, "theme-system")) +
     item("센터 관리", "", L(f8, o.none ? "mgmt-none" : "mgmt-loading")) + item("앱 정보", "", L(f7, "app-info-loading")) + exitRows + '</ul>';
 }
 const SETTINGS_CLOSE = { label: "닫기", href: "flow-10-passes.html?s=pass-tab" };
@@ -263,24 +345,28 @@ const App = (function () {
   const st = {
     s: params.get("s"),
     theme: params.get("theme") || "system",
-    color: pickColor(params.get("color")),
+    color: pickEnv(COLORS, "flow-color", params.get("color")),
+    text: pickEnv(TEXTS, "flow-text", params.get("text")),
     tmp: params.get("tmp") !== "0"
   };
   if (params.get("shot") === "1") html.dataset.shot = "1";
   const byId = {};
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
 
-  /* 색상 테마: 주소의 color → 같은 창에서 마지막에 고른 값 → 청록. 아직 B로 바꾸지 않은 흐름은 color를 주소에서 지우므로
-     그 흐름에 다녀와도 고른 색이 남도록 창 저장소에도 둔다. 모르는 값은 무시한다 */
-  function pickColor(v) {
+  /* 색상 테마·글자 크기: 주소 값 → 같은 창에서 마지막에 고른 값 → 목록의 첫 값. 아직 B로 바꾸지 않은 흐름은 이 값을 모르므로
+     그 흐름에 다녀와도 고른 값이 남도록 창 저장소에도 둔다. 모르는 값은 무시한다 */
+  function pickEnv(list, key, v) {
     let saved = null;
-    try { saved = sessionStorage.getItem("flow-color"); } catch (e) { /* 저장소를 막은 브라우저 */ }
-    const known = function (k) { return COLORS.some(function (c) { return c[0] === k; }); };
-    return known(v) ? v : known(saved) ? saved : COLORS[0][0];
+    try { saved = sessionStorage.getItem(key); } catch (e) { /* 저장소를 막은 브라우저 */ }
+    const known = function (k) { return list.some(function (c) { return c[0] === k; }); };
+    return known(v) ? v : known(saved) ? saved : list[0][0];
   }
+  function saveEnv(key, v) { try { sessionStorage.setItem(key, v); } catch (e) { /* 저장소를 막은 브라우저 */ } }
   function applyEnv() {
     html.dataset.color = st.color;
-    try { sessionStorage.setItem("flow-color", st.color); } catch (e) { /* 저장소를 막은 브라우저 */ }
+    html.dataset.text = st.text;
+    saveEnv("flow-color", st.color);
+    saveEnv("flow-text", st.text);
     html.dataset.theme = st.theme;
     html.dataset.effTheme = st.theme === "system" ? (mq.matches ? "dark" : "light") : st.theme;
     html.dataset.tmp = st.tmp ? "1" : "0";
@@ -290,6 +376,7 @@ const App = (function () {
     if (extra) q.set("s", extra);
     if (st.theme !== "system") q.set("theme", st.theme);
     if (st.color !== COLORS[0][0]) q.set("color", st.color);
+    if (st.text !== TEXTS[0][0]) q.set("text", st.text);
     if (!st.tmp) q.set("tmp", "0");
     return q;
   }
@@ -313,6 +400,8 @@ const App = (function () {
         '<button type="button" class="icon-btn" aria-label="알림' + (r.unread ? ", 읽지 않은 알림 있음" : "") + '"' + nav(r.bellNav) + '>' + ICON.bell + (r.unread ? '<span class="unread-dot" aria-hidden="true"></span>' : "") + '</button>' +
         '<button type="button" class="icon-btn" aria-label="설정"' + nav(r.gearNav) + '>' + ICON.gear + '</button></header>';
     }
+    /* 로그인: 앱 이름만(장식). 화면 제목이 따로 있다 */
+    if (r.bar === "brand") return '<header class="appbar"><span class="brand" aria-hidden="true">gym-app</span></header>';
     if (r.bar === "nocenter") {
       return '<header class="appbar"><span class="brand">gym-app</span>' +
         '<button type="button" class="icon-btn" aria-label="알림' + (r.unread ? ", 읽지 않은 알림 있음" : "") + '"' + nav(r.bellNav) + '>' + ICON.bell + (r.unread ? '<span class="unread-dot" aria-hidden="true"></span>' : "") + '</button>' +
@@ -331,8 +420,8 @@ const App = (function () {
     }).join("") + '</nav>';
   }
   function screen(r) {
-    const head = '<h1 class="screen-title" id="scr-title" tabindex="-1">' + r.title + '</h1>';
-    return '<main class="screen" aria-labelledby="scr-title"><div class="content">' + head + (r.step ? '<p class="step">' + r.step + '</p>' : "") + (r.body || "") + '</div>' +
+    const head = '<h1 class="screen-title' + (r.titleSr ? " sr" : "") + '" id="scr-title" tabindex="-1">' + r.title + '</h1>';
+    return '<main class="screen" aria-labelledby="scr-title"><div class="content' + (r.splash ? " splash" : "") + '">' + head + (r.step ? '<p class="step">' + r.step + '</p>' : "") + (r.body || "") + '</div>' +
       (r.foot ? '<div class="foot">' + r.foot + '</div>' : "") + '</main>';
   }
   function overlays(r) {
@@ -355,6 +444,11 @@ const App = (function () {
     return o;
   }
 
+  /* 결과 알림의 실제 높이를 재서 본문 아래 여백과 덮개에 쓴다 */
+  function measure() {
+    const phone = document.getElementById("phone"), t = phone.querySelector(".toast");
+    if (t) phone.style.setProperty("--toast-height", t.offsetHeight + "px"); else phone.style.removeProperty("--toast-height");
+  }
   function render() {
     _uid = 0;
     const s = byId[st.s];
@@ -364,7 +458,7 @@ const App = (function () {
     phone.innerHTML = '<div class="safe-top"></div>' + appbar(r) + screen(r) + tabbar(r) + overlays(r);
     phone.classList.toggle("has-tab", !!r.tab);
     phone.classList.toggle("has-toast", !!r.toast);
-    if (r.toast) phone.style.setProperty("--toast-height", phone.querySelector(".toast").offsetHeight + "px");
+    measure();
     if (modal) {
       Array.prototype.forEach.call(phone.querySelectorAll(":scope > .appbar, :scope > .screen, :scope > .tabbar"), function (el) { el.inert = true; el.setAttribute("aria-hidden", "true"); });
       if (r.sheet && (r.dialog || r.os)) phone.querySelector(".sheet").inert = true;
@@ -397,6 +491,7 @@ const App = (function () {
       '<p style="margin-top:6px"><button type="button" id="reset">처음 상태로</button> <button type="button" id="prev">이전 상태</button> <button type="button" id="next">다음 상태</button></p></fieldset>' +
       '<fieldset><legend>밝기</legend>' + ["system:시스템 설정 따름", "light:라이트", "dark:다크"].map(function (t) { const k = t.split(":"); return '<label><input type="radio" name="theme" value="' + k[0] + '">' + k[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>색상 테마</legend>' + COLORS.map(function (c) { return '<label><input type="radio" name="color" value="' + c[0] + '"><span class="swatch" style="background:' + c[2] + '" aria-hidden="true"></span>' + c[1] + '</label>'; }).join("") + '</fieldset>' +
+      '<fieldset><legend>글자 크기</legend>' + TEXTS.map(function (t) { return '<label><input type="radio" name="text" value="' + t[0] + '">' + t[1] + '</label>'; }).join("") + '</fieldset>' +
       '<fieldset><legend>표시</legend><label><input type="checkbox" id="tmp">임시 문구 점선 밑줄</label></fieldset>' +
       '<div class="meta" id="meta" aria-live="polite"></div>';
     p.querySelector("#pick-state").addEventListener("change", function (e) { go(e.target.value); });
@@ -404,13 +499,11 @@ const App = (function () {
     function step(d) { const i = FLOW.states.findIndex(function (x) { return x.id === st.s; }); const n = FLOW.states[i + d]; if (n) go(n.id); }
     p.querySelector("#prev").addEventListener("click", function () { step(-1); });
     p.querySelector("#next").addEventListener("click", function () { step(1); });
-    Array.prototype.forEach.call(p.querySelectorAll('input[name="theme"]'), function (el) {
-      el.checked = el.value === st.theme;
-      el.addEventListener("change", function () { st.theme = el.value; applyEnv(); syncUrl(); });
-    });
-    Array.prototype.forEach.call(p.querySelectorAll('input[name="color"]'), function (el) {
-      el.checked = el.value === st.color;
-      el.addEventListener("change", function () { st.color = el.value; applyEnv(); syncUrl(); });
+    ["theme", "color", "text"].forEach(function (k) {
+      Array.prototype.forEach.call(p.querySelectorAll('input[name="' + k + '"]'), function (el) {
+        el.checked = el.value === st[k];
+        el.addEventListener("change", function () { st[k] = el.value; applyEnv(); syncUrl(); measure(); });
+      });
     });
     const tmp = p.querySelector("#tmp");
     tmp.checked = st.tmp;
@@ -491,7 +584,7 @@ const App = (function () {
   return {
     init: init, go: go,
     ids: function () { return FLOW.states.map(function (x) { return x.id; }); },
-    set: function (o) { if (o.theme) st.theme = o.theme; if (o.color) st.color = pickColor(o.color); applyEnv(); if (o.s) { st.s = o.s; render(); } }
+    set: function (o) { if (o.theme) st.theme = o.theme; if (o.color) st.color = pickEnv(COLORS, "flow-color", o.color); if (o.text) st.text = pickEnv(TEXTS, "flow-text", o.text); applyEnv(); measure(); if (o.s) { st.s = o.s; render(); } }
   };
 })();
 /* ===== common-b.js 끝 ===== */
