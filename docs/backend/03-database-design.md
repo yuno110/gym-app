@@ -306,7 +306,7 @@ erDiagram
 
 ### 4.4 홀딩과 기간 변경
 
-`pass_holds(center_id, pass_id, starts_on, requested_end, effective_end, cancelled_at?, ended_early_at?, ended_by?, admin_id?, app_action_id?)`에 신청 기간과 실제 적용 기간을 구분해 저장해요. 사유는 받지 않아요. 취소되지 않은 행의 `starts_on ~ effective_end` 전체를 예약 검사에 사용해요. 지난 수업 대리 예약에도 과거 홀딩을 반영해요.
+`pass_holds(center_id, pass_id, starts_on, requested_end, effective_end, cancelled_at?, ended_early_at?, ended_by?, admin_id?, app_action_id?)`에 신청 기간과 실제 적용 기간을 구분해 저장해요. 회원이 직접 신청하거나 센터가 대신 신청하며 규칙은 같아요. 사유는 받지 않아요. 취소되지 않은 행의 `starts_on ~ effective_end` 전체를 예약 검사에 사용해요. 지난 수업 대리 예약에도 과거 홀딩을 반영해요.
 
 1. **신청** 시 등록 상태, 소유권, 미회수, 오늘 이후(오늘 포함), 연장 전 유효기간, 잔여 일수·횟수를 검사해요. 예정·진행 중인 홀딩은 한 장당 한 건이에요. 같은 수강권으로 기간 안에 예약이나 대기가 있으면 거절해요. 오늘 이미 시작된 예약도 포함해요.
 2. **일수**는 `종료일 - 시작일 + 1`이에요. 즉시 일수와 횟수 1회를 차감하고 `ends_on`을 그 일수만큼 늘려요.
@@ -563,7 +563,7 @@ V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#ad
 |---|---|---|
 | 등록·연결 | `list_link_candidates`, `approve_join`, `reject_join`, `admin_disconnect` | 신청 상태, 동의, 인계 이력, 연결 해제 정리 |
 | 설정·수업 | `update_center_settings`, `create_class_type`, `create_class`, `update_class`, `change_capacity`, `cancel_class` | 노출·변경 제한, 대기 승격, 전체 취소 |
-| 수강권 | `issue_pass`, `revoke_pass`, `change_pass_end`, `adjust_uses`, `admin_cancel_hold` | 이력, 홀딩 정리, 자동 취소와 승격 |
+| 수강권 | `issue_pass`, `revoke_pass`, `change_pass_end`, `adjust_uses`, `admin_create_hold`, `admin_cancel_hold` | 이력, 홀딩 정리, 자동 취소와 승격 |
 | 예약·출석 | `admin_book`, `admin_cancel_booking`, `admin_cancel_wait`, `set_attendance` | 대리 처리 예외, 과거 예약, 출석 정정 |
 | 공지 | `publish_announcement` | 등록 중인 회원에게 알림 생성 |
 

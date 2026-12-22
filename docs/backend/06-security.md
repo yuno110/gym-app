@@ -281,7 +281,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 13 classes | R 등록 | RIU 해당 C | 정리·작업·알림 생성 R, 명단 R 소속 L·K·시각. 회원은 is_visible만, 이력 전용은 연결된 C·L·노출 판정과 제목·시각만 R, 관리자 설정·정원·폐강은 05의 변경 가능 상태와 열만 |
 | 14 passes | R 등록 | RIU 해당 C | 알림 생성 R 원인 P, 원장·소진 RU. 17 목록은 시작 전부터 종료일까지 미회수만(소진 포함), 지난 본인 확정 B의 회수 P 이름만 별도 R. M 소유, 발급은 active, 회수·기간 변경·조정과 잔여 반영 분리 |
 | 15 pass_class_types | R 등록 | RI 발급 | 자격 R, P와 K의 C 동일. 발급 때만 추가 |
-| 16 pass_holds | RIU 등록 | RU 해당 C | 자격·알림 원인 R, 단축·회수 RU 자동 정리. P 소유와 미취소 기간 확인 |
+| 16 pass_holds | RIU 등록 | RIU 해당 C(V32부터 대신 신청 I) | 자격·알림 원인 R, 단축·회수 RU 자동 정리. P 소유와 미취소 기간 확인 |
 | 17 bookings | RIU 등록 | RIU 해당 C | 정리·승격 RU, 알림 생성 R 원인·U 수업 알림 표식만, 명단 응답은 확정·유효 대기의 B·M·이름·상태·순번·출석과 예약 관리가 허용된 확정 건의 대조값만 제공한다. P는 내부 대조용이다. C·M·L·P 일치, 집계 외 회원은 자기 B만, 이력 전용은 원장과 연결된 본인 B의 C·M·P·B·L·status만 R. 알림 표식 변경 시 updated_at 자동 기록 |
 | 18 booking_events | – | R 이용 이력 | 사건 RI 순번 확인·추가. 해당 B 전후와 원인만, 알림 표식 단독 변경 제외 |
 | 19 pass_ledger | R 등록 | R 해당 C | 원장 RI 해당 P 순번·증감, 소진·알림 원인 R. 회원은 debit·refund·adjust의 표시값만 반환, 이력 전용 R에 C·P·booking_id·kind·entry_no 포함, note 비공개 |
@@ -367,6 +367,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 39~42 | update_center_settings, create_class_type, create_class, update_class | 관리자 접수 | 40·41 수업 관리와 소속 C·K·L, 정원 변경 분리. 39·41·42는 O2와 같이 알림 최소 1분 전 강제 |
 | 43~44 | change_capacity, cancel_class | 관리자 접수 | 43 최고 관리자, 44 수업 관리. 유효 인원·폐강 가능 시각 재검사 |
 | 45~49 | issue_pass, revoke_pass, change_pass_end, adjust_uses, admin_cancel_hold | 관리자 접수 | 45·46 수강권 관리, 47~49 최고 관리자. C·M·P·H 확인, 발급 A가 달라도 같은 C의 권만 |
+| Y10 | admin_create_hold | 관리자 접수 | 수강권 관리([V32](#v32-app)). 같은 C의 권·active 회원·미회수 확인 뒤 19와 같은 판정 |
 | 50~53 | admin_book, admin_cancel_booking, admin_cancel_wait, set_attendance | 관리자 접수 | 50·52 최고 관리자, 51 예약 관리와 확정 대상·경고·사유 재검사. 53은 출석 체크 권한([V29](#v29-app)) |
 | 54 | publish_announcement | 관리자 접수 | 해당 C의 게시와 active 수신자만 |
 
@@ -733,3 +734,18 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 
 - **이력 제약** · 앱 관리자의 폐강은 사유와 전후 값이 모두 없거나(확정 예약 없음) 모두 있어야 한다. 나머지 두 동작과 직원 이력에는 셋 다 없다. 코치와 다른 센터에는 사유와 전후 값이 나가지 않는다.
 - **변경 없음** · 표의 열·인덱스·자료는 그대로다. 상한보다 긴 기존 글자도 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+
+<a id="v32-app"></a>
+
+### V32 대신 홀딩 신청
+
+[V32](../../backend/src/main/resources/db/migration/V32__admin_create_hold.sql)는 Y10을 연다. HTTP 호출은 94개에서 95개가 된다. 새 역할은 없고 `gym_app`의 권한도 그대로다.
+
+| 역할 | V32 권한·함수 |
+|---|---|
+| `gym_command_exec` | 16의 INSERT 정책 `pass_holds_exec_admin_insert`. 이번 거래의 `admin_create_hold`가 가리킨 그 센터의 권이고 회원이 active일 때만 연다. 처리자·종료 열이 비어 있어야 한다. 19의 관리자 INSERT 정책에 같은 동작을 더했다. `core.place_hold`·`core.admin_create_hold`·`core.hold_notice`를 갖는다 |
+| `gym_notify` | 19의 `actor_kind` SELECT. hold 항목은 관리자가 신청한 것만 알림의 원인으로 받는다 |
+| `gym_auth` | `business_access`와 `app_business_actor`에 수강권 관리 업무로 더했다 |
+
+- **노출** · 센터 직원에게는 앱 관리자의 역할만 보이고 회원에게는 신청한 사람이 보이지 않는다. 사유와 전후 값은 없다.
+- **자료** · 19의 생성 열 `app_operation`의 식을 고치고 생성 열 `cancelled_hold_id`를 더한다. 이관하는 동안 19가 잠기고 표를 다시 쓴다. 기존 행의 값은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
