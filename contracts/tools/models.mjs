@@ -59,15 +59,16 @@ const staffEvent = { occurredAt: instant, accountId: uuid,
   operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
     'deactivate_coach', 'reactivate_coach') };
 
-// Y9. private.activity_operations(V33)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
+// Y9. private.activity_operations(V34)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
 export const activityOperation = strings('create_center', 'edit_center', 'suspend_center', 'resume_center',
   'issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach', 'deactivate_coach', 'reactivate_coach',
   'approve_join', 'reject_join', 'admin_disconnect', 'create_class_type', 'create_class',
   'update_class', 'change_capacity', 'cancel_class',
   'issue_pass', 'revoke_pass', 'change_pass_end', 'adjust_uses', 'admin_create_hold', 'admin_cancel_hold',
-  'admin_book', 'admin_cancel_booking', 'admin_cancel_wait', 'set_attendance', 'publish_announcement');
+  'admin_book', 'admin_cancel_booking', 'admin_cancel_wait', 'set_attendance', 'publish_announcement',
+  'update_center_settings', 'create_class_template', 'update_class_template', 'delete_class_template');
 const activity = { eventId: uuid, occurredAt: instant, operation: ref('ActivityOperation'),
-  targetType: strings('center', 'account', 'application', 'member', 'classType', 'class', 'pass', 'hold', 'booking', 'announcement'),
+  targetType: strings('center', 'account', 'application', 'member', 'classType', 'class', 'pass', 'hold', 'booking', 'announcement', 'classTemplate'),
   targetId: uuid, targetLabel: text,
   memberName: { type: 'string', description: '수강권·홀딩·예약 행의 회원 이름. 회원이 대상인 행은 targetLabel에 있다.' } };
 const activityKeys = ['eventId', 'occurredAt', 'operation', 'targetType', 'actorRole'];
@@ -134,6 +135,7 @@ export const models = {
   BookingResult: object({ bookingId: uuid }),
   PassResult: object({ passId: uuid }),
   HoldResult: object({ holdId: uuid }),
+  ClassTemplateResult: object({ classTemplateId: uuid }),
   AnnouncementResult: object({ announcementId: uuid }),
   NotificationResult: object({ notificationId: uuid }),
 
@@ -211,6 +213,11 @@ export const models = {
     waitNo: nullable({ type: 'string', pattern: '^[0-9]+$' }),
   }, ['bookingId', 'centerMemberId', 'name', 'status', 'attendance', 'waitNo']),
   ClassTypes: array(object({ classTypeId: uuid, name: text, createdAt: instant })),
+  // Y7. 39도 같은 다섯 값을 받는다.
+  CenterSettings: object({ openBeforeMin: integer, bookBeforeMin: integer, cancelBeforeMin: integer, remindBeforeMin: integer, waitCapacity: integer }),
+  // TM1. 빈 강사와 센터 기본 대기 정원은 null이다. 처리자와 시각은 주지 않는다.
+  ClassTemplates: array(object({ classTemplateId: uuid, name: text, classTypeId: uuid, classTypeName: text, title: text, description: text,
+    instructorName: nullable(text), durationMinutes: integer, capacity: integer, waitCapacity: nullable(integer), isVisible: bool })),
   // Y1에는 성별을 주지 않는다. Y2는 X6과 같은 기준으로 센 인원만 주고 참석자는 X6으로 본다.
   MemberList: array(object({ centerMemberId: uuid, status: memberStatus, name: text, phone: profile.phone, birthDate: date })),
   AdminClassList: object({ today: date, asOf: instant, classes: array(object({ ...lesson, isVisible: bool })) }),

@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminCreateHoldData, AdminCreateHoldErrors, AdminCreateHoldResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, CancelClassData, CancelClassErrors, CancelClassResponses, ChangeCapacityData, ChangeCapacityErrors, ChangeCapacityResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CountJoinRequestsData, CountJoinRequestsErrors, CountJoinRequestsResponses, CreateCenterData, CreateCenterErrors, CreateCenterResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, DeactivateCoachData, DeactivateCoachErrors, DeactivateCoachResponses, EditCenterData, EditCenterErrors, EditCenterResponses, GetActivityData, GetActivityErrors, GetActivityResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterAnnouncementData, GetCenterAnnouncementErrors, GetCenterAnnouncementResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCoachData, GetCoachErrors, GetCoachResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPlatformCenterData, GetPlatformCenterErrors, GetPlatformCenterResponses, GetStaffAccountData, GetStaffAccountErrors, GetStaffAccountResponses, GetTodaySummaryData, GetTodaySummaryErrors, GetTodaySummaryResponses, IssueCoachData, IssueCoachErrors, IssueCoachResponses, IssueHeadData, IssueHeadErrors, IssueHeadResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListActivitiesData, ListActivitiesErrors, ListActivitiesResponses, ListAdminClassesData, ListAdminClassesErrors, ListAdminClassesResponses, ListCenterAnnouncementsData, ListCenterAnnouncementsErrors, ListCenterAnnouncementsResponses, ListClassTypesData, ListClassTypesErrors, ListClassTypesResponses, ListCoachesData, ListCoachesErrors, ListCoachesResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, ListStaffAccountsData, ListStaffAccountsErrors, ListStaffAccountsResponses, ListStaffCentersData, ListStaffCentersErrors, ListStaffCentersResponses, ListStaffHistoryData, ListStaffHistoryErrors, ListStaffHistoryResponses, PublishAnnouncementData, PublishAnnouncementErrors, PublishAnnouncementResponses, QueryMembersData, QueryMembersErrors, QueryMembersResponses, ReactivateCoachData, ReactivateCoachErrors, ReactivateCoachResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, ReplaceCoachPermissionsData, ReplaceCoachPermissionsErrors, ReplaceCoachPermissionsResponses, ResetCoachData, ResetCoachErrors, ResetCoachResponses, ResetHeadData, ResetHeadErrors, ResetHeadResponses, ResumeCenterData, ResumeCenterErrors, ResumeCenterResponses, RevokePassData, RevokePassErrors, RevokePassResponses, SetAttendanceData, SetAttendanceErrors, SetAttendanceResponses, SuspendCenterData, SuspendCenterErrors, SuspendCenterResponses, UpdateClassData, UpdateClassErrors, UpdateClassResponses } from './types.gen.js';
+import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminCreateHoldData, AdminCreateHoldErrors, AdminCreateHoldResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, CancelClassData, CancelClassErrors, CancelClassResponses, ChangeCapacityData, ChangeCapacityErrors, ChangeCapacityResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CountJoinRequestsData, CountJoinRequestsErrors, CountJoinRequestsResponses, CreateCenterData, CreateCenterErrors, CreateCenterResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTemplateData, CreateClassTemplateErrors, CreateClassTemplateResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, DeactivateCoachData, DeactivateCoachErrors, DeactivateCoachResponses, DeleteClassTemplateData, DeleteClassTemplateErrors, DeleteClassTemplateResponses, EditCenterData, EditCenterErrors, EditCenterResponses, GetActivityData, GetActivityErrors, GetActivityResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterAnnouncementData, GetCenterAnnouncementErrors, GetCenterAnnouncementResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetCenterSettingsData, GetCenterSettingsErrors, GetCenterSettingsResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCoachData, GetCoachErrors, GetCoachResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPlatformCenterData, GetPlatformCenterErrors, GetPlatformCenterResponses, GetStaffAccountData, GetStaffAccountErrors, GetStaffAccountResponses, GetTodaySummaryData, GetTodaySummaryErrors, GetTodaySummaryResponses, IssueCoachData, IssueCoachErrors, IssueCoachResponses, IssueHeadData, IssueHeadErrors, IssueHeadResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListActivitiesData, ListActivitiesErrors, ListActivitiesResponses, ListAdminClassesData, ListAdminClassesErrors, ListAdminClassesResponses, ListCenterAnnouncementsData, ListCenterAnnouncementsErrors, ListCenterAnnouncementsResponses, ListClassTemplatesData, ListClassTemplatesErrors, ListClassTemplatesResponses, ListClassTypesData, ListClassTypesErrors, ListClassTypesResponses, ListCoachesData, ListCoachesErrors, ListCoachesResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, ListStaffAccountsData, ListStaffAccountsErrors, ListStaffAccountsResponses, ListStaffCentersData, ListStaffCentersErrors, ListStaffCentersResponses, ListStaffHistoryData, ListStaffHistoryErrors, ListStaffHistoryResponses, PublishAnnouncementData, PublishAnnouncementErrors, PublishAnnouncementResponses, QueryMembersData, QueryMembersErrors, QueryMembersResponses, ReactivateCoachData, ReactivateCoachErrors, ReactivateCoachResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, ReplaceCoachPermissionsData, ReplaceCoachPermissionsErrors, ReplaceCoachPermissionsResponses, ResetCoachData, ResetCoachErrors, ResetCoachResponses, ResetHeadData, ResetHeadErrors, ResetHeadResponses, ResumeCenterData, ResumeCenterErrors, ResumeCenterResponses, RevokePassData, RevokePassErrors, RevokePassResponses, SetAttendanceData, SetAttendanceErrors, SetAttendanceResponses, SuspendCenterData, SuspendCenterErrors, SuspendCenterResponses, UpdateCenterSettingsData, UpdateCenterSettingsErrors, UpdateCenterSettingsResponses, UpdateClassData, UpdateClassErrors, UpdateClassResponses, UpdateClassTemplateData, UpdateClassTemplateErrors, UpdateClassTemplateResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -178,6 +178,54 @@ export const setAttendance = <ThrowOnError extends boolean = false>(options: Opt
 export const adminCancelBooking = <ThrowOnError extends boolean = false>(options: Options<AdminCancelBookingData, ThrowOnError>): RequestResult<AdminCancelBookingResponses, AdminCancelBookingErrors, ThrowOnError> => (options.client ?? client).post<AdminCancelBookingResponses, AdminCancelBookingErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/bookings/{bookingId}/cancel',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 최고 관리자와 class_manage 코치, 센터를 고른 앱 관리자가 수업 템플릿을 이름·ID순으로 모두 조회한다. 정지한 센터에서도 된다.
+ */
+export const listClassTemplates = <ThrowOnError extends boolean = false>(options: Options<ListClassTemplatesData, ThrowOnError>): RequestResult<ListClassTemplatesResponses, ListClassTemplatesErrors, ThrowOnError> => (options.client ?? client).get<ListClassTemplatesResponses, ListClassTemplatesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/class-templates',
+    ...options
+});
+
+/**
+ * 최고 관리자와 class_manage 코치, 센터를 고른 앱 관리자가 수업 개설 화면을 채울 값을 저장한다. 이름은 겹칠 수 있다. instructorName은 생략·null·공백이 모두 미입력(null)이고 waitCapacity의 null은 개설할 때 센터 기본값을 쓴다는 뜻이다. 다른 센터의 수업 종류와 없는 종류는 똑같이 ACCESS_DENIED다. reason은 받지 않는다. 정지한 센터에서 직원은 STATE_CHANGED이고 앱 관리자는 된다.
+ */
+export const createClassTemplate = <ThrowOnError extends boolean = false>(options: Options<CreateClassTemplateData, ThrowOnError>): RequestResult<CreateClassTemplateResponses, CreateClassTemplateErrors, ThrowOnError> => (options.client ?? client).post<CreateClassTemplateResponses, CreateClassTemplateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/class-templates',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * TM2와 같은 아홉 값 전부를 바꾼다. 생략한 선택 값은 null로 저장된다. 이미 개설한 수업은 그대로다. 값이 같아도 성공하고 두 사람이 함께 고치면 나중 저장이 남는다. 이 센터에서 지운 템플릿은 STATE_CHANGED, 다른 센터의 템플릿과 없는 템플릿은 똑같이 ACCESS_DENIED다.
+ */
+export const updateClassTemplate = <ThrowOnError extends boolean = false>(options: Options<UpdateClassTemplateData, ThrowOnError>): RequestResult<UpdateClassTemplateResponses, UpdateClassTemplateErrors, ThrowOnError> => (options.client ?? client).put<UpdateClassTemplateResponses, UpdateClassTemplateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/class-templates/{classTemplateId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 템플릿을 지운다. 되돌릴 수 없고 이미 개설한 수업은 그대로다. 같은 requestId의 재전송은 첫 결과를 주고, 새 요청으로 다시 지우면 STATE_CHANGED다.
+ */
+export const deleteClassTemplate = <ThrowOnError extends boolean = false>(options: Options<DeleteClassTemplateData, ThrowOnError>): RequestResult<DeleteClassTemplateResponses, DeleteClassTemplateErrors, ThrowOnError> => (options.client ?? client).post<DeleteClassTemplateResponses, DeleteClassTemplateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/class-templates/{classTemplateId}/delete',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -519,6 +567,28 @@ export const revokePass = <ThrowOnError extends boolean = false>(options: Option
 export const adjustUses = <ThrowOnError extends boolean = false>(options: Options<AdjustUsesData, ThrowOnError>): RequestResult<AdjustUsesResponses, AdjustUsesErrors, ThrowOnError> => (options.client ?? client).post<AdjustUsesResponses, AdjustUsesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/passes/{passId}/use-adjustments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 최고 관리자와 센터를 고른 앱 관리자가 예약 설정 다섯 값을 조회한다. 코치는 어떤 권한이 있어도 ACCESS_DENIED다. 정지한 센터에서도 된다.
+ */
+export const getCenterSettings = <ThrowOnError extends boolean = false>(options: Options<GetCenterSettingsData, ThrowOnError>): RequestResult<GetCenterSettingsResponses, GetCenterSettingsErrors, ThrowOnError> => (options.client ?? client).get<GetCenterSettingsResponses, GetCenterSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/settings',
+    ...options
+});
+
+/**
+ * 최고 관리자와 센터를 고른 앱 관리자가 다섯 값을 모두 보내 한꺼번에 바꾼다. 이후에 개설하는 수업부터 적용되고 이미 개설한 수업의 오픈·마감·알림 시각과 대기 정원은 그대로다. 다섯 값이 모두 지금과 같으면 INVALID_INPUT이다. 두 사람이 함께 고치면 나중 저장이 남는다. reason은 받지 않는다. 정지한 센터에서 직원은 STATE_CHANGED이고 앱 관리자는 된다.
+ */
+export const updateCenterSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateCenterSettingsData, ThrowOnError>): RequestResult<UpdateCenterSettingsResponses, UpdateCenterSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateCenterSettingsResponses, UpdateCenterSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/settings',
     ...options,
     headers: {
         'Content-Type': 'application/json',

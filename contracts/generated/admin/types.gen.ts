@@ -156,7 +156,7 @@ export type Activity = {
     operation: ActivityOperation;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     eventId: string;
@@ -168,10 +168,10 @@ export type Activity = {
     operation: ActivityOperation;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 };
 
-export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement';
+export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template';
 
 export type ActivityDetailSuccess = {
     data: ActivityDetail;
@@ -202,7 +202,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -226,7 +226,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -250,7 +250,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -274,7 +274,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -296,7 +296,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -320,7 +320,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -342,7 +342,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -366,7 +366,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -390,7 +390,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -412,7 +412,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 } | {
     actorRole: 'app_admin';
     after: {
@@ -438,7 +438,7 @@ export type ActivityDetail = Activity | {
     reason: string;
     targetId?: string;
     targetLabel?: string;
-    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement';
+    targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 };
 
 /**
@@ -610,6 +610,53 @@ export type AdminCancelBody = {
     note?: string | null;
     requestId: string;
     warningConfirmed: boolean;
+};
+
+export type ClassTemplatesSuccess = {
+    data: ClassTemplates;
+    error: null;
+    ok: true;
+};
+
+export type ClassTemplates = Array<{
+    capacity: number;
+    classTemplateId: string;
+    classTypeId: string;
+    classTypeName: string;
+    description: string;
+    durationMinutes: number;
+    instructorName: string | null;
+    isVisible: boolean;
+    name: string;
+    title: string;
+    waitCapacity: number | null;
+}>;
+
+export type ClassTemplateBody = {
+    capacity: number;
+    classTypeId: string;
+    description: string;
+    durationMinutes: number;
+    instructorName?: string | null;
+    isVisible: boolean;
+    name: string;
+    requestId: string;
+    title: string;
+    waitCapacity?: number | null;
+};
+
+export type ClassTemplateResultSuccess = {
+    data: ClassTemplateResult;
+    error: null;
+    ok: true;
+};
+
+export type ClassTemplateResult = {
+    classTemplateId: string;
+};
+
+export type ClassTemplateDeleteBody = {
+    requestId: string;
 };
 
 export type ClassTypesSuccess = {
@@ -1189,6 +1236,42 @@ export type AdjustBody = {
     requestId: string;
 };
 
+export type CenterSettingsSuccess = {
+    data: CenterSettings;
+    error: null;
+    ok: true;
+};
+
+export type CenterSettings = {
+    bookBeforeMin: number;
+    cancelBeforeMin: number;
+    openBeforeMin: number;
+    remindBeforeMin: number;
+    waitCapacity: number;
+};
+
+export type SettingsBody = {
+    bookBeforeMin: number;
+    cancelBeforeMin: number;
+    /**
+     * bookBeforeMin보다 커야 한다.
+     */
+    openBeforeMin: number;
+    remindBeforeMin: number;
+    requestId: string;
+    waitCapacity: number;
+};
+
+export type CenterRefSuccess = {
+    data: CenterRef;
+    error: null;
+    ok: true;
+};
+
+export type CenterRef = {
+    centerId: string;
+};
+
 export type StaffHistorySuccess = {
     data: StaffHistory;
     error: null;
@@ -1298,16 +1381,6 @@ export type CenterCreateBody = {
     waitCapacity: number;
 };
 
-export type CenterRefSuccess = {
-    data: CenterRef;
-    error: null;
-    ok: true;
-};
-
-export type CenterRef = {
-    centerId: string;
-};
-
 export type PlatformCenterSuccess = {
     data: PlatformCenter;
     error: null;
@@ -1407,6 +1480,44 @@ export type AdminCommand = {
         warningConfirmed: boolean;
     };
     operation: 'admin_cancel_booking';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        capacity: number;
+        classTypeId: string;
+        description: string;
+        durationMinutes: number;
+        instructorName: string | null;
+        isVisible: boolean;
+        name: string;
+        title: string;
+        waitCapacity: number | null;
+    };
+    operation: 'create_class_template';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        capacity: number;
+        classTemplateId: string;
+        classTypeId: string;
+        description: string;
+        durationMinutes: number;
+        instructorName: string | null;
+        isVisible: boolean;
+        name: string;
+        title: string;
+        waitCapacity: number | null;
+    };
+    operation: 'update_class_template';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        classTemplateId: string;
+    };
+    operation: 'delete_class_template';
     requestId: string;
 } | {
     centerId: string;
@@ -1708,6 +1819,20 @@ export type AdminCommand = {
 } | {
     centerId: string;
     input: {
+        bookBeforeMin: number;
+        cancelBeforeMin: number;
+        /**
+         * bookBeforeMin보다 커야 한다.
+         */
+        openBeforeMin: number;
+        remindBeforeMin: number;
+        waitCapacity: number;
+    };
+    operation: 'update_center_settings';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
         bookingId: string;
     };
     operation: 'admin_cancel_wait';
@@ -1802,7 +1927,7 @@ export type CommandResult = AdminQueryResult;
 export type AdminQueryResult = {
     state: 'UNKNOWN';
 } | {
-    result: AnnouncementResult | Approved | BookingResult | CenterMemberResult | CenterRef | ClassResult | ClassTypeResult | Empty | HoldResult | JoinResult | PassResult | StaffRef;
+    result: AnnouncementResult | Approved | BookingResult | CenterMemberResult | CenterRef | ClassResult | ClassTemplateResult | ClassTypeResult | Empty | HoldResult | JoinResult | PassResult | StaffRef;
     state: 'DONE';
 };
 
@@ -2146,7 +2271,7 @@ export type ListActivitiesData = {
     query: {
         fromDate: string;
         untilDate: string;
-        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement';
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template';
     };
     url: '/api/v1/admin/centers/{centerId}/activities';
 };
@@ -2505,6 +2630,192 @@ export type AdminCancelBookingResponses = {
 };
 
 export type AdminCancelBookingResponse = AdminCancelBookingResponses[keyof AdminCancelBookingResponses];
+
+export type ListClassTemplatesData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/class-templates';
+};
+
+export type ListClassTemplatesErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListClassTemplatesError = ListClassTemplatesErrors[keyof ListClassTemplatesErrors];
+
+export type ListClassTemplatesResponses = {
+    /**
+     * 성공
+     */
+    200: ClassTemplatesSuccess;
+};
+
+export type ListClassTemplatesResponse = ListClassTemplatesResponses[keyof ListClassTemplatesResponses];
+
+export type CreateClassTemplateData = {
+    body: ClassTemplateBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/class-templates';
+};
+
+export type CreateClassTemplateErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type CreateClassTemplateError = CreateClassTemplateErrors[keyof CreateClassTemplateErrors];
+
+export type CreateClassTemplateResponses = {
+    /**
+     * 성공
+     */
+    200: ClassTemplateResultSuccess;
+};
+
+export type CreateClassTemplateResponse = CreateClassTemplateResponses[keyof CreateClassTemplateResponses];
+
+export type UpdateClassTemplateData = {
+    body: ClassTemplateBody;
+    path: {
+        centerId: string;
+        classTemplateId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/class-templates/{classTemplateId}';
+};
+
+export type UpdateClassTemplateErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type UpdateClassTemplateError = UpdateClassTemplateErrors[keyof UpdateClassTemplateErrors];
+
+export type UpdateClassTemplateResponses = {
+    /**
+     * 성공
+     */
+    200: ClassTemplateResultSuccess;
+};
+
+export type UpdateClassTemplateResponse = UpdateClassTemplateResponses[keyof UpdateClassTemplateResponses];
+
+export type DeleteClassTemplateData = {
+    body: ClassTemplateDeleteBody;
+    path: {
+        centerId: string;
+        classTemplateId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/class-templates/{classTemplateId}/delete';
+};
+
+export type DeleteClassTemplateErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type DeleteClassTemplateError = DeleteClassTemplateErrors[keyof DeleteClassTemplateErrors];
+
+export type DeleteClassTemplateResponses = {
+    /**
+     * 성공
+     */
+    200: ClassTemplateResultSuccess;
+};
+
+export type DeleteClassTemplateResponse = DeleteClassTemplateResponses[keyof DeleteClassTemplateResponses];
 
 export type ListClassTypesData = {
     body?: never;
@@ -3938,6 +4249,96 @@ export type AdjustUsesResponses = {
 };
 
 export type AdjustUsesResponse = AdjustUsesResponses[keyof AdjustUsesResponses];
+
+export type GetCenterSettingsData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/settings';
+};
+
+export type GetCenterSettingsErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetCenterSettingsError = GetCenterSettingsErrors[keyof GetCenterSettingsErrors];
+
+export type GetCenterSettingsResponses = {
+    /**
+     * 성공
+     */
+    200: CenterSettingsSuccess;
+};
+
+export type GetCenterSettingsResponse = GetCenterSettingsResponses[keyof GetCenterSettingsResponses];
+
+export type UpdateCenterSettingsData = {
+    body: SettingsBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/settings';
+};
+
+export type UpdateCenterSettingsErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type UpdateCenterSettingsError = UpdateCenterSettingsErrors[keyof UpdateCenterSettingsErrors];
+
+export type UpdateCenterSettingsResponses = {
+    /**
+     * 성공
+     */
+    200: CenterRefSuccess;
+};
+
+export type UpdateCenterSettingsResponse = UpdateCenterSettingsResponses[keyof UpdateCenterSettingsResponses];
 
 export type ListStaffHistoryData = {
     body?: never;

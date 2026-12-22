@@ -29,9 +29,18 @@ function request(name, raw) {
   // 54는 원본 JSON 타입을 DB에서 검사한다.
   if (name === 'AnnouncementBody') Object.assign(fields, { title: { type: 'string', pattern: '\\S' }, body: { type: 'string', pattern: '\\S' },
     isPinned: { type: 'boolean', description: '맨 위에 고정할지. 게시할 때만 정한다.' } });
+  // 39와 TM2·TM3은 원본 JSON 타입과 범위를 DB에서 검사한다.
+  const whole = (minimum, maximum = 2147483647) => ({ type: 'integer', format: 'int32', minimum, maximum });
+  if (name === 'ClassTemplateBody') Object.assign(fields, {
+    name: { type: 'string', pattern: '\\S' }, classTypeId: uuid, title: { type: 'string', pattern: '\\S' }, description: { type: 'string' },
+    instructorName: { type: 'string', description: '생략, null, 공백은 모두 미입력이고 목록에는 null로 나온다.' },
+    durationMinutes: whole(1, 1440), capacity: whole(1),
+    waitCapacity: { ...whole(0), description: 'null이면 개설할 때 센터 기본값을 쓴다.' }, isVisible: { type: 'boolean' },
+  });
   // 글자 수 상한(V31)은 새로 저장할 때 DB가 코드 포인트로 센다.
   const longest = { NewLessonBody: { title: 100, description: 2000, instructorName: 50 }, ClassTypeBody: { name: 50 },
-    IssueBody: { name: 100 }, AnnouncementBody: { title: 100, body: 5000 } }[name] ?? {};
+    IssueBody: { name: 100 }, AnnouncementBody: { title: 100, body: 5000 },
+    ClassTemplateBody: { name: 100, title: 100, description: 2000, instructorName: 50 } }[name] ?? {};
   for (const [key, maxLength] of Object.entries(longest)) fields[key].maxLength = maxLength;
   if (name === 'NewLessonBody') {
     // 41은 UTC 마이크로초로 저장하고 X8은 V10에서 원본 문자열을 검사한다.
@@ -64,9 +73,9 @@ function request(name, raw) {
     for (const [key, maxLength] of Object.entries(limits)) fields[key] = { type: 'string', maxLength };
     fields.name.pattern = '\\S';
   }
-  if (name === 'CenterCreateBody') {
+  if (['CenterCreateBody', 'SettingsBody'].includes(name)) {
     for (const key of ['openBeforeMin', 'bookBeforeMin', 'cancelBeforeMin', 'remindBeforeMin', 'waitCapacity']) {
-      fields[key] = { type: 'integer', format: 'int32', minimum: key === 'remindBeforeMin' ? 1 : 0, maximum: 2147483647 };
+      fields[key] = whole(key === 'remindBeforeMin' ? 1 : 0);
     }
     fields.openBeforeMin.description = 'bookBeforeMin보다 커야 한다.';
   }
@@ -227,7 +236,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 16 : 30);
+    assert.equal(entries.length, role === 'member' ? 16 : 34);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [
