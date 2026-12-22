@@ -255,6 +255,7 @@ erDiagram
 |---|---|---|
 | `center_settings` | `center_id`(PK), `open_before_min`, `book_before_min`, `cancel_before_min`, `remind_before_min`, `wait_capacity` | 시간은 분 단위로 통일해요. 알림은 1 이상, 나머지는 0 이상이에요. 예약 오픈은 예약 마감보다 빨라야 해요. |
 | `class_types` | `center_id`, `name` | 센터별 수업 종류예요. 수강권이 허용하는 종류와 수업의 종류가 여기서 만나요. |
+| `class_templates` | `center_id`, `class_type_id`, `name`, `title`, `description`, `instructor_name?`, `duration_minutes`, `capacity`, `wait_capacity?`, `is_visible` | 수업 개설 화면을 채우는 값이에요(V34). 수업은 템플릿을 가리키지 않아서 고치거나 지워도 개설한 수업은 그대로예요. |
 | `classes` | `center_id`, `class_type_id`, `title`, `description`, `instructor_name`, `starts_at`, `ends_at` | 한 행이 수업 한 회차예요. 시작 < 종료. 첫 출시의 강사는 이름만 저장해요. |
 | `classes`의 운영 값 | `capacity`, `wait_capacity`, `opens_at`, `booking_closes_at`, `cancel_closes_at`, `remind_at`, `is_visible`, `cancelled_at?` | 정원은 양수, 대기 정원은 0 이상이에요. 노출 여부와 폐강을 구분해요. |
 
@@ -562,7 +563,7 @@ V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#ad
 | 관리자 기능 | 대표 함수 | 공통으로 쓰는 처리 |
 |---|---|---|
 | 등록·연결 | `list_link_candidates`, `approve_join`, `reject_join`, `admin_disconnect` | 신청 상태, 동의, 인계 이력, 연결 해제 정리 |
-| 설정·수업 | `update_center_settings`, `create_class_type`, `create_class`, `update_class`, `change_capacity`, `cancel_class` | 노출·변경 제한, 대기 승격, 전체 취소 |
+| 설정·수업 | `update_center_settings`, `create_class_template`, `update_class_template`, `delete_class_template`, `create_class_type`, `create_class`, `update_class`, `change_capacity`, `cancel_class` | 노출·변경 제한, 대기 승격, 전체 취소 |
 | 수강권 | `issue_pass`, `revoke_pass`, `change_pass_end`, `adjust_uses`, `admin_create_hold`, `admin_cancel_hold` | 이력, 홀딩 정리, 자동 취소와 승격 |
 | 예약·출석 | `admin_book`, `admin_cancel_booking`, `admin_cancel_wait`, `set_attendance` | 대리 처리 예외, 과거 예약, 출석 정정 |
 | 공지 | `publish_announcement` | 등록 중인 회원에게 알림 생성 |
