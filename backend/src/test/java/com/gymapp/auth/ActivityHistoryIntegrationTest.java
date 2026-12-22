@@ -154,7 +154,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				"previousSnapshotId", null, "confirmed", true);
 	}
 
-	/** 28개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
+	/** 29개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
 	private Admin everyOperation() throws Exception {
 		String name = "활동 이력 지점";
 		Map<String, Object> basic = map("name", "처음 이름", "address", "서울", "phone", "0212345678", "openingHours", "", "description", "");
@@ -220,7 +220,8 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				map("totalUses", 10, "remainingUses", 10), map("totalUses", 12, "remainingUses", 12));
 		act(head, "adjust_uses", map("passId", p, "delta", -1, "note", STAFF_NOTE), "pass", "시험 수강권");
 		for (Admin actor : List.of(app, head)) {
-			UUID hold = holdOk(m[0], p, end.plusDays(10), end.plusDays(11));
+			UUID hold = act(actor, "admin_create_hold", map("passId", p, "startsOn", end.plusDays(10).toString(), "requestedEnd",
+					end.plusDays(11).toString()), "hold", "시험 수강권");
 			act(actor, "admin_cancel_hold", map("holdId", hold), "hold", "시험 수강권");
 		}
 
@@ -315,12 +316,12 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		return Stream.concat(HISTORY.stream(), Arrays.stream(more)).toList();
 	}
 
-	// ---------------------------------------------------------------- 28개 동작과 노출
+	// ---------------------------------------------------------------- 29개 동작과 노출
 
 	@Test
 	void everyOperationAppearsOnceAndEachViewerGetsExactlyTheAllowedKeys() throws Exception {
 		Admin head = everyOperation();
-		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(28);
+		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(29);
 		String before = everything();
 		// 실패한 변경은 행을 남기지 않는다.
 		invalid(business(head, c, "create_class_type", map("name", " "), UUID.randomUUID()));
@@ -389,7 +390,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 	void filtersAcceptExactlyTheOpenedOperations() throws Exception {
 		everyOperation();
 		String allowed = text("select string_agg(operation,',' order by operation) from private.activity_operations()");
-		assertThat(allowed.split(",")).hasSize(28);
+		assertThat(allowed.split(",")).hasSize(29);
 		// 이력을 쓸 수 있는 동작은 모두 목록에 있다.
 		assertThat(text("""
 				select string_agg(m[1],',' order by m[1]) from pg_constraint k,

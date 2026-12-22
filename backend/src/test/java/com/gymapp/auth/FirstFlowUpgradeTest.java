@@ -123,9 +123,19 @@ class FirstFlowUpgradeTest {
 			s.execute("update app.passes set name=repeat('권',150)");
 			everyColumn = allColumns(s);
 			details = rosterAndDetails(s);
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("31")
+					.load().migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(rosterAndDetails(s)).isEqualTo(details);
+			checkClassChanges(s);
+			seedHoldsAndBlankTitle(s);
+			everyColumn = allColumns(s);
+			details = rosterAndDetails(s);
 			assertThat(flyway.migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(rosterAndDetails(s)).isEqualTo(details);
+			checkProxyHold(s);
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkClassChanges(s);
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkBasicReads(s);
@@ -320,7 +330,7 @@ class FirstFlowUpgradeTest {
 		return rows(s, "-''status''-''status_version''");
 	}
 
-	/** V25의 두 열까지 모두 대조한다. V27이 더한 계정 이력의 event_id만 뺀다. */
+	/** V25의 두 열까지 모두 대조한다. V27이 더한 계정 이력의 event_id와 V32가 더한 원장의 취소 홀딩 열만 뺀다. */
 	private static String allColumns(Statement s) throws Exception {
 		return rows(s, "");
 	}
@@ -330,7 +340,8 @@ class FirstFlowUpgradeTest {
 		try (ResultSet rs = s.executeQuery("""
 				select format('select %L||(to_jsonb(x)%s)::text v from %s x',c.oid::regclass||':',
 				  case when c.oid='app.centers'::regclass then '%s'
-				    when c.oid='private.staff_events'::regclass then '-''event_id''' else '' end,c.oid::regclass) from pg_class c
+				    when c.oid='private.staff_events'::regclass then '-''event_id'''
+				    when c.oid='app.pass_ledger'::regclass then '-''cancelled_hold_id''' else '' end,c.oid::regclass) from pg_class c
 				where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace) order by c.oid"""
 				.replace("then '%s'", "then '" + centerColumns + "'"))) {
 			while (rs.next()) {
@@ -457,6 +468,74 @@ class FirstFlowUpgradeTest {
 			.isEqualTo("cancelled,class_cancel,2500" + (found.endsWith("-") ? "" : ",0"));
 		assertThat(one(s, "select count(*) from app.notifications where class_id='" + lesson
 				+ "' and kind='class_cancelled' and body like '%고친 제목 수업이 폐강됐어요.'")).isEqualTo("1");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	private static final String BLANK = "00000000-0000-4000-8000-00000000b032";
+
+	private static String blankClass(Statement s) throws Exception {
+		return "'create_class','%s','" + one(s, "select id from app.centers where name='기존 센터'") + "',jsonb_build_object('class_type_id','"
+				+ one(s, "select id from app.class_types where center_id=(select id from app.centers where name='기존 센터') order by id limit 1")
+				+ "','title',' ','description','','instructor_name','','starts_at','2099-01-01T01:00:00Z','ends_at','2099-01-01T02:00:00Z',"
+				+ "'capacity',3,'is_visible',false,'wait_capacity',null)";
+	}
+
+	/** V31에서 만든 빈 제목 수업과, 회원이 신청하고 앱 관리자가 취소한 홀딩. 원장의 새 외래 키가 이 행을 받아야 한다. */
+	private static void seedHoldsAndBlankTitle(Statement s) throws Exception {
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day') returning id");
+		s.execute("""
+				insert into app.center_settings(center_id,open_before_min,book_before_min,cancel_before_min,remind_before_min,wait_capacity)
+				  select id,1440,30,60,10,2 from app.centers where name='기존 센터';
+				with p as (insert into app.passes(center_id,center_member_id,issued_by,name,kind,starts_on,ends_on,hold_days_limit,hold_days_left,
+				    hold_count_limit,holds_left)
+				  select center_id,center_member_id,issued_by,'홀딩 권','unlimited',current_date,current_date+30,9,7,2,1 from app.passes
+				  where name=repeat('권',150) returning *),
+				h as (insert into app.pass_holds(center_id,pass_id,starts_on,requested_end,effective_end)
+				  select center_id,id,current_date+5,current_date+6,current_date+6 from p returning *)
+				insert into app.pass_ledger(center_id,pass_id,hold_id,entry_no,kind,total_delta,uses_delta,cancels_delta,hold_days_delta,holds_delta,
+				    old_end,new_end,actor_kind,admin_id,reason_code)
+				  select center_id,id,null::uuid,1,'issue',0,0,0,9,2,null::date,ends_on-2,'admin',issued_by,'issue' from p
+				  union all select p.center_id,p.id,h.id,2,'hold',0,0,0,-2,-1,p.ends_on-2,p.ends_on,'member',null,'hold' from p,h""");
+		String hold = one(s, "select id from app.pass_holds");
+		String blank = blankClass(s).formatted(BLANK);
+		String center = one(s, "select id from app.centers where name='기존 센터'");
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		assertThat(one(s, "select private.call_command(now(),'admin_cancel_hold',gen_random_uuid(),'" + center + "','{\"hold_id\":\"" + hold
+				+ "\"}')")).isEqualTo(hold);
+		assertThat(one(s, "select private.call_command(now()," + blank + ")")).isNotNull();
+		s.execute("commit");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
+	}
+
+	/** V32 전에 있던 권에 대신 홀딩을 신청할 수 있고, 빈 제목으로 끝난 요청은 원래 결과를 준다. */
+	private static void checkProxyHold(Statement s) throws Exception {
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day') returning id");
+		String pass = one(s, "select id from app.passes where name='홀딩 권'");
+		String days = one(s, "select current_date+1");
+		String made = one(s, "select id from app.classes where title=' '");
+		String known = blankClass(s).formatted(BLANK);
+		String fresh = blankClass(s).formatted("00000000-0000-4000-8000-00000000b132");
+		String center = one(s, "select id from app.centers where name='기존 센터'");
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		assertThat(one(s, "select private.call_command(now()," + known + ")")).isEqualTo(made);
+		assertThat(one(s, "select private.get_command_result(now(),'admin'," + known + ")->'result'->>'class_id'")).isEqualTo(made);
+		String hold = one(s, "select private.call_command(now(),'admin_create_hold',gen_random_uuid(),'" + center + "','{\"pass_id\":\"" + pass
+				+ "\",\"starts_on\":\"" + days + "\",\"requested_end\":\"" + days + "\"}')");
+		s.execute("reset role");
+		assertThat(one(s, "select concat_ws(',',ends_on-current_date,hold_days_left,holds_left) from app.passes where id='" + pass + "'"))
+			.isEqualTo("29,8,1");
+		assertThat(one(s, "select string_agg(kind||':'||(cancelled_hold_id is not null)||':'||(app_action_id is not null),',' order by entry_no) "
+				+ "from app.pass_ledger where pass_id='" + pass + "'")).isEqualTo("issue:false:false,hold:false:false,hold_cancel:true:true,hold:false:true");
+		assertThat(hold).isNotNull();
+		s.execute("rollback");
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		assertThatThrownBy(() -> s.execute("select private.call_command(now()," + fresh + ")"))
+			.isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("GA002"));
 		s.execute("rollback");
 		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}
