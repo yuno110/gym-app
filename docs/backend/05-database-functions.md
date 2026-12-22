@@ -91,7 +91,7 @@ call_command에는 예외 블록(저장점)이 없다. 잠금 대기 초과 55P0
 | 회원 update_profile(프로필) → N | V15의 `private.update_profile`이 R 잠금과 회원 잠금 후 세션·주체를 재확인하고 01 본인의 세 값과 25를 한 거래로 쓴다. `private.profile_input`이 이름 양끝의 공백(U+00A0 등 유니코드 공백 포함)을 제거하고 빈 이름을 거절한다. 내부 공백은 유지하며 저장·재전송·X8에서 같은 정규화 결과로 입력 해시를 만든다. 개명은 active에 바로 반영되고 09는 불변이다. 만 14세 생일 당일과 이후는 허용하고 하루 전이면 전부 거절한다. |
 | 인증 change_phone(new_phone, 인증번호 확인 근거) → OK | 번호 변경은 31과 01.phone을 한 거래에서 바꾼다(이름 `private.change_phone`, 소유 `gym_phone_change`, A6 진입 함수 `private.auth_change_phone`만 부름. 회원 기준선 단계 확정). 새 번호 인증번호 잠금·확인 → U 계정 잠금 → 31·32 재조회와 최근 비밀번호 확인(10분, 없으면 REAUTH_REQUIRED) → 새 번호의 31·01 점유 검사(INVALID_INPUT) → 두 표 갱신 순이다. 회원 행이 없는 계정은 31만 바꾼다. 형식·고유 충돌은 전체 롤백이다. 전환 전의 `sync_confirmed_phone` 트리거·`sync_member_phone`·동기화 역할 `gym_phone_sync`와 그 잠금 대기 2초 HTTP 500 처리는 폐기했다([전환 결정](spring-migration-decision.md) 6절). |
 
-인증 표 31~35는 Spring의 인증 처리가 전용 private 함수(`private.auth_*`, 이름은 인증 단계 V2에서 확정)로만 읽고 쓰며 JPA 엔티티를 두지 않는다. JPA 엔티티는 이후 Java로 옮기는 업무 기능부터 쓴다(결정 D2, 사용자 결정 2026-12-20). 가입은 01을 삽입하기 전에 같은 U 거래 잠금을 먼저 얻고 READ COMMITTED의 새 VOLATILE 문장으로 31·32·01·04를 다시 읽어 검사한 뒤 01을 삽입한다(잠금 → 재조회 → 검사 → 삽입, V3). 번호 변경도 같은 U 잠금을 먼저 잡으므로 가입과 번호 변경이 겹쳐도 한쪽이 끝난 뒤 다른 쪽이 최신 번호를 읽는다. 01·04는 [31 계정](04-table-specification.md#s31)을 참조한다. 탈퇴·미완료 정리는 01 삭제와 04 해제 뒤 같은 거래에서 31을 지운다.
+Spring의 인증 처리는 전용 private 함수(회원 인증 `auth_*`, 가입 여부 조회 `is_registered`, 관리자 인증 `admin_*` 등)로만 인증 표 31~38에 접근하며 JPA 엔티티를 두지 않는다. JPA 엔티티는 이후 Java로 옮기는 업무 기능부터 쓴다(결정 D2, 사용자 결정 2026-12-20). 가입은 01을 삽입하기 전에 같은 U 거래 잠금을 먼저 얻고 READ COMMITTED의 새 VOLATILE 문장으로 31·32·01·04를 다시 읽어 검사한 뒤 01을 삽입한다(잠금 → 재조회 → 검사 → 삽입, V3). 번호 변경도 같은 U 잠금을 먼저 잡으므로 가입과 번호 변경이 겹쳐도 한쪽이 끝난 뒤 다른 쪽이 최신 번호를 읽는다. 01·04는 [31 계정](04-table-specification.md#s31)을 참조한다. 탈퇴·미완료 정리는 01 삭제와 04 해제 뒤 같은 거래에서 31을 지운다.
 
 core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종류별 effective_at ≤ t 중 최신을 구한다. 가입은 service·privacy, 각 신청은 center_share를 필수로 대조한다. 낡은 버전·누락·타 종류면 TERMS_CHANGED다. 각 버전의 공개 웹 문서(약관 공개 사이트 W)에 kind·version·effective_at·term_id(02.id)를 함께 게시한다. id는 저장소의 약관 원본에서 먼저 정하고 그 값으로 W와 02를 함께 만든다. 게시는 W 먼저(W 미확정 배포 → publish_terms → 대조 → W 확정 배포)이며 effective_at은 미래 시각을 허용한다([07 O1](07-api-specification.md#server), [호스팅 결정](terms-site-hosting.md)). 앱은 표시한 원문에서 두 가입 id를 받아 complete_signup(name,birth_date,gender,[service_id,privacy_id],R), 제공 동의 id로 request_join(C,center_share_id,R)을 호출한다. TERMS_CHANGED면 원문부터 다시 보여준다. 공개 DB 조회는 추가하지 않는다. 약관 URL·버전 교체는 새 행으로만 한다.
 
@@ -407,7 +407,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | N10 | 서로 다른 두 센터에 동시에 예약. 서로 기다리지 않음(한쪽 센터를 시험용으로 잠가도 다른 센터 요청은 정상 완료) |
 | N11 | DB 재시작 직전·직후의 요청(로컬 전용). 재시작 중 요청은 오류·유실로 끝나고 효과 0 또는 1(X8로 확인한 결과와 일치). 재시작 뒤 별도 재개 절차 없이 바로 처리 |
 | N12 | (a) 주체 없는 `gym_app`으로 call_system_command(t,expire_waits,C) 호출. 마감 시각 이상인 대기만 expired/deadline·wait_ended, 없으면 0건. 25 없음, 26 커밋 0. (b) 같은 C의 22와 동시 실행해 잠금과 N0 확인. (c) 센터 잠금 2초 초과 시 55P03, 효과·26 잔존 0, 다음 실행 성공. (d) U·S 또는 인계 Q가 있는 거래에서 작업 함수 거절(42501). (e) call_command 경로의 시스템 동작명은 INVALID_INPUT. (f) 같은 작업을 두 인스턴스에서 실행해 ShedLock과 DB 재검사로 중복 처리 0 |
-| N13 | `gym_app` 작업 추가 허용은 due_centers, call_system_command, prune_notifications, prune_auth, prune_command_results, incomplete_accounts, cleanup_incomplete EXECUTE와 private.shedlock SELECT·INSERT·UPDATE(lock_until, locked_at, locked_by)뿐이다. 원본·31~36 직접 접근, core·run_command·accept_system 실행, 소유자 전환은 거절한다. `gym_command_accept`는 run_command·call_system_command 호출 불가. 조합 역할은 NOLOGIN·NOINHERIT·NOBYPASSRLS, 구성원 SET·INHERIT FALSE. 조합 역할로 인계 누락·다른 Q·앞 거래 Q를 넣은 run_command는 거절, 효과·25 없음. 동일 DB 로그인은 주체 없는 거래에서 작업 진입점도 호출할 수 있다 |
+| N13 | `gym_app` 작업 추가 허용은 due_centers, call_system_command, prune_notifications, prune_auth, prune_command_results, incomplete_accounts, cleanup_incomplete EXECUTE와 private.shedlock SELECT·INSERT·UPDATE(lock_until, locked_at, locked_by)뿐이다. 원본·31~38 직접 접근, core·run_command·accept_system 실행, 소유자 전환은 거절한다. `gym_command_accept`는 run_command·call_system_command 호출 불가. 조합 역할은 NOLOGIN·NOINHERIT·NOBYPASSRLS, 구성원 SET·INHERIT FALSE. 조합 역할로 인계 누락·다른 Q·앞 거래 Q를 넣은 run_command는 거절, 효과·25 없음. 동일 DB 로그인은 주체 없는 거래에서 작업 진입점도 호출할 수 있다 |
 | N14 | 문장 시간 초과 주입(전환 뒤 추가, 단순화 결정 4). 효과 0이고 Spring이 봉투로 TEMPORARILY_UNAVAILABLE을 반환한다. X8 확인(UNKNOWN) 뒤 같은 R 재전송은 새 t로 판정해 효과 1 |
 | N15 | 탈퇴와 예약의 경합(전환 뒤 추가, 단순화 결정 5). 탈퇴가 먼저면 예약은 SESSION_INVALID다. 예약이 세션 확인을 통과한 뒤 탈퇴가 먼저 커밋되는 순서에서는 예약이 회원·등록 재확인에서 ACCESS_DENIED(403)로 거절될 수 있고 효과는 같다(0). 예약이 먼저면 탈퇴가 그 예약까지 정리. 어느 쪽이든 N0 통과 |
 | N16 | 승인·해제와 예약의 경합(전환 뒤 추가, 단순화 결정 1의 잠금 순서). 계정 → 회원 → 센터 잠금 순서로 교착 0, N0 통과 |
@@ -450,6 +450,8 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 28 api.app_versions | release_version, app_versions |
 | 31~35 인증 표 | Spring 인증 처리의 전용 함수, check_actor, change_phone, request_withdrawal, incomplete_accounts, cleanup_incomplete, prune_auth |
 | 36 가입 여부 조회 | is_registered, prune_auth |
+| 37 private.app_admins · 앱 관리자 자격 | bootstrap_app_admin, check_issuer, admin_enabled, admin_live, admin_head, admin_identity, admin_centers |
+| 38 private.admin_memberships · 일반 소속 | issue_center_admin, reset_center_admin, grant_admin, admin_enabled, admin_head, admin_centers |
 
 ### 보완 시험과 남은 결정
 

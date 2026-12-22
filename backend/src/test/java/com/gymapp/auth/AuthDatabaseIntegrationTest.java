@@ -31,13 +31,13 @@ import com.gymapp.common.db.SqlStateErrorTranslator;
 import tools.jackson.databind.JsonNode;
 
 /**
- * V2 의 DB 경계 시험: 주체 전달(거래 한정), gym_app 의 최소 권한(N13 일부), FORCE RLS, 함수 속성,
+ * 인증 표 31~38의 DB 경계 시험: 주체 전달(거래 한정), gym_app 의 최소 권한(N13 일부), FORCE RLS, 함수 속성,
  * IP별·전체·일일 발송 제한과 비밀번호 시도 예약(함수 직접 호출).
  */
 class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 
 	private static final String[] AUTH_TABLES = { "accounts", "auth_sessions", "auth_refresh_tokens", "otp_challenges",
-			"password_failures", "phone_status_lookups" };
+			"password_failures", "phone_status_lookups", "app_admins", "admin_memberships" };
 
 	private final SecureRandom random = new SecureRandom();
 
@@ -120,6 +120,14 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			}
 			assertThat(sqlState(() -> s.executeUpdate("insert into private.accounts (kind, phone) values ('member', '821099999999')")))
 				.isEqualTo("42501");
+			// 37·38의 자격·소속 발급과 상태 변경도 직접 실행할 수 없다.
+			for (String sql : new String[] {
+					"insert into private.app_admins (account_id, granted_at) values (gen_random_uuid(), now())",
+					"update private.app_admins set revoked_at = now() where false",
+					"insert into private.admin_memberships (account_id, center_id, role) values (gen_random_uuid(), gen_random_uuid(), 'coach')",
+					"update private.admin_memberships set active = false where false" }) {
+				assertThat(sqlState(() -> s.executeUpdate(sql))).as(sql).isEqualTo("42501");
+			}
 			// 내부 함수·주체 함수·잠금 함수는 직접 부를 수 없다
 			assertThat(sqlState(() -> s.executeQuery("select * from private.request_actor()"))).isEqualTo("42501");
 			assertThat(sqlState(() -> s.executeQuery("select * from private.auth_actor_session(now(), 'member_app', false)")))
@@ -179,10 +187,13 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(queryString(c, """
 					select rolcanlogin || ',' || rolinherit || ',' || rolbypassrls || ',' || has_schema_privilege('gym_auth', 'private', 'CREATE')
 					from pg_roles where rolname = 'gym_auth'""")).isEqualTo("false,false,false,false");
-			// gym_app 의 표 권한은 인증 표 어디에도 없다
+			// 잠금 표를 제외하면 gym_app 은 private 표 전체나 개별 열에 어떤 권한도 없다.
 			assertThat(queryString(c, """
-					select count(*) from information_schema.role_table_grants
-					where grantee = 'gym_app' and table_schema = 'private' and table_name <> 'shedlock'""")).isEqualTo("0");
+					select string_agg(relname, ',' order by relname) from pg_class
+					where relnamespace = 'private'::regnamespace and relkind = 'r' and relname <> 'shedlock'
+					  and (has_table_privilege('gym_app', oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+					       or has_any_column_privilege('gym_app', oid, 'SELECT,INSERT,UPDATE,REFERENCES'))"""))
+				.isNull();
 			// 잠금 이름 공간 72003~72008 추가, 기존 값 유지. IP 키는 해시 앞 4바이트
 			assertThat(queryString(c, "select private.lock_namespace('otp_phone') || ',' || private.lock_namespace('login_phone')"
 					+ " || ',' || private.lock_namespace('login_ip') || ',' || private.lock_namespace('otp_ip')"
