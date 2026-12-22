@@ -608,6 +608,18 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V28 `private.business_access`·`private.app_business_actor` | `set_attendance`·`get_today_summary`·`count_join_requests`를 더했다 |
 | 없음 | 역할 `gym_dashboard`, `core.set_attendance`, 조회 함수 `get_today_summary`·`count_join_requests` |
 
+## V30 명단과 회원 상세의 읽는 방법 (2026-12-23)
+
+[V30](../src/main/resources/db/migration/V30__roster_member_reads.sql)은 X5·X6이 예약이 쌓일수록 느려지던 문제를 고친다. V1~29의 파일과 표·인덱스·자료, 보이는 행과 응답은 그대로다. 정책별 범위는 [06 V30](../../docs/backend/06-security.md#v30-app)에 있다.
+
+| 기존 구현 | V30 변경 |
+|---|---|
+| V20·V22 정책 `roster_classes`·`roster_bookings`·`roster_members`·`roster_names`·`roster_snapshots`·`roster_warnings` | 조회당 한 번의 `reading_center`와 이어진 `exists`로 바꿨다 |
+| V4 `members_admin_read_select`, V9 `members_admin_read_center_select` | 이어진 `exists`로 바꿨다 |
+| V22 정책 `admin_reads_pass` 네 개 | 조회당 한 번의 `reading_center`로 바꿨다 |
+| V22 `private.booking_review(t,C,B)` | 예약 여러 건을 받는 `private.booking_review(t,C,B[])`로 바꿨다 |
+| V22 `private.get_class_roster`·`private.get_center_member` | 대조값을 한 번에 받고 `enable_seqscan=off`로 실행한다 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
