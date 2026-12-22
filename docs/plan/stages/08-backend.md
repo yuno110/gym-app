@@ -67,7 +67,7 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 
 ### 순서 6 앱 관리자 정책 전환 (2026-12-22 설계·첫 구현)
 
-**현행 `d308ad4`** · [V21](#v21-actor)은 V1~20과 기존 결과를 보존하면서 처리자 기록과 앱 관리자 내부 명령 8종을 추가했다. 이어 [V22](#v22-app)에서 센터 업무 18개와 그 X8을, [V23](#v23-app)에서 직원 관리 8개와 그 X8을 앱 관리자에게 열었다. 이력 상세 조회, 센터 정지·생성, OTP는 남아 있다. 아래는 [센터 운영 요건](../../foundation/02-requirements.md#app-admin)과 [U50~56 및 U52 정정](../../admin-web/screen-flows.md#premise)을 적용할 후속 계획이다. [07 API 초안](../../backend/07-api-specification.md#admin-contract-draft)의 경로·필드·오류·저장 방식은 검증 전 제안이다.
+**현행 `d308ad4`** · [V21](#v21-actor)은 V1~20과 기존 결과를 보존하면서 처리자 기록과 앱 관리자 내부 명령 8종을 추가했다. 이어 [V22](#v22-app)에서 센터 업무 18개와 그 X8을, [V23](#v23-app)에서 직원 관리 8개와 그 X8을 앱 관리자에게 열었다. [V24](#v24-app)는 센터 상세·생성·수정과 회원 검색의 발급 기준을 더했다. 이력 상세 조회, 센터 정지·복구, OTP는 남아 있다. 아래는 [센터 운영 요건](../../foundation/02-requirements.md#app-admin)과 [U50~56 및 U52 정정](../../admin-web/screen-flows.md#premise)을 적용할 후속 계획이다. [07 API 초안](../../backend/07-api-specification.md#admin-contract-draft)의 경로·필드·오류·저장 방식은 검증 전 제안이다.
 
 | 순서 | 작업 | 다음 단계에 넘길 증거 |
 |---|---|---|
@@ -113,6 +113,19 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 - `AppAdminStaffIntegrationTest` 25건은 두 센터의 8개 업무, 사유, 세 시점의 이력, 센터 격리, 권한 거절, 회수·로그아웃·같은 키·버전 경합, 재부여, DB 권한을 확인한다. `FirstFlowUpgradeTest`는 V22의 사유 없는 초기화가 있는 DB에 V23을 적용한다.
 - `backend/gradlew.bat test --rerun --console=plain` 전체 357건(기존 332건)에서 실패·오류·건너뜀은 각각 0건이었다. 직전 전체 실행에서는 자격 회수 시각에 실제 시각을 쓴 기존 시험 한 건이 실패해 시험 시계로 맞췄다. [계약 시험](../../../contracts/README.md#v23-app)은 HTTP 301회로 77개 호출을 확인했다.
 - 이력 상세 조회, 센터 생성·수정·정지·복구, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
+
+<a id="v24-app"></a>
+
+### 순서 6 앱 관리자의 센터 생성·수정과 발급 기준 검색 (2026-12-22 작성 단계)
+
+기준 `ea3076250c34d1d0df9cc67b7db06bafea441633`에서 [V24](../../../backend/src/main/resources/db/migration/V24__platform_centers.sql)를 추가했다. 앱 관리자는 [센터 상세·생성·기본 정보 수정](../../backend/07-api-specification.md#platform-centers)을 HTTP로 처리하고 변경 2개를 X8로 확인한다. 전체 호출은 77개에서 80개, 관리자 호출은 40개에서 43개가 됐다. [처리 순서](../../backend/05-database-functions.md#app-admin)와 [역할·정책](../../backend/06-security.md#v24-app)을 함께 바꿨다.
+
+- 회원 검색에는 최고 관리자를 한 번이라도 발급한 센터만 나오고 미발급 센터의 신청은 없는 센터처럼 거절한다. 첫 로그인 전과 비밀번호 초기화 뒤에도 계속 나온다. 내 센터와 기존 예약·신청 취소는 그대로다.
+- 생성·수정에는 사유와 버전이 없다. 누가·언제·무엇을 했는지만 이력에 한 건 남긴다. 센터 ID는 서버가 만들고 생성 응답을 잃으면 X8이 원 입력으로 찾는다.
+- `PlatformCenterIntegrationTest` 25건은 상세·생성·수정, 입력 경계, 권한 거절, 경합, 재부여, 발급 전후의 검색과 신청, 생성부터 예약까지의 흐름과 DB 권한을 확인한다. `FirstFlowUpgradeTest`는 V23 자료의 모든 행이 V24 전후에 같은지 대조한다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 382건(기존 357건)에서 실패·오류·건너뜀은 각각 0건이었다. 시험 자료를 고치기 전 첫 전체 실행에서는 발급하지 않은 센터에 신청하던 시험 등 기존 6건이 실패했다. [계약 시험](../../../contracts/README.md#v24-app)은 HTTP 323회로 80개 호출을 확인했다.
+- [배포 전 확인](../../../backend/README.md#v24-deploy)에서 최고 관리자가 없는 기존 센터를 찾는다. 이관은 자료를 고치지 않는다.
+- 센터 정지·복구와 상태 필드, 이력 상세 조회, 출석 53, OTP는 후속이다. 독립 검증과 main 병합 전의 작성 결과다.
 
 ## 로컬 골격 전에
 

@@ -136,9 +136,9 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 
 <a id="app-admin"></a>
 
-### V21~V23 앱 관리자 명령과 후속 권한 전환
+### V21~V24 앱 관리자 명령과 후속 권한 전환
 
-[V20](../../backend/src/main/resources/db/migration/V20__staff_business_permissions.sql)의 `business_access`·`business_actor`와 [V19](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)의 직원 관리 범위를 유지한다. 처리자 기록은 V21에서, 센터 업무 18개(조회 X3·35·X4·X5·X6, 변경 36~38·40·41·45~52)와 그 X8의 외부 연결은 [V22](../../backend/src/main/resources/db/migration/V22__app_admin_center_business.sql)에서 구현했다. 직원 관리 8개와 그 X8은 [V23](../../backend/src/main/resources/db/migration/V23__app_admin_staff_accounts.sql)에서 구현했다. 센터 정지·OTP는 후속이다. V21 당시에는 다음과 같았다. [V21](../../backend/src/main/resources/db/migration/V21__app_admin_actor.sql)의 `private.call_app_command(t,op,R,C,args)`는 소유자 전용이다. 앱 관리자는 이 내부 경로로만 36·37·40·41·45·49·50·52를 실행할 수 있다. `gym_app`에는 실행권을 주지 않으며 Spring의 [기존 HTTP 77개](../../contracts/README.md#staff-business)와 일반 X8의 접근 범위는 그대로였다. V22는 이 내부 전용 진입점을 없애고 직원과 같은 `call_command` 하나로 합쳤다.
+[V20](../../backend/src/main/resources/db/migration/V20__staff_business_permissions.sql)의 `business_access`·`business_actor`와 [V19](../../backend/src/main/resources/db/migration/V19__staff_accounts.sql)의 직원 관리 범위를 유지한다. 처리자 기록은 V21에서, 센터 업무 18개(조회 X3·35·X4·X5·X6, 변경 36~38·40·41·45~52)와 그 X8의 외부 연결은 [V22](../../backend/src/main/resources/db/migration/V22__app_admin_center_business.sql)에서 구현했다. 직원 관리 8개와 그 X8은 [V23](../../backend/src/main/resources/db/migration/V23__app_admin_staff_accounts.sql)에서, 센터 상세·생성·수정과 회원 검색의 발급 기준은 [V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)에서 구현했다. 센터 정지·OTP는 후속이다. V21 당시에는 다음과 같았다. [V21](../../backend/src/main/resources/db/migration/V21__app_admin_actor.sql)의 `private.call_app_command(t,op,R,C,args)`는 소유자 전용이다. 앱 관리자는 이 내부 경로로만 36·37·40·41·45·49·50·52를 실행할 수 있다. `gym_app`에는 실행권을 주지 않으며 Spring의 [기존 HTTP 77개](../../contracts/README.md#staff-business)와 일반 X8의 접근 범위는 그대로였다. V22는 이 내부 전용 진입점을 없애고 직원과 같은 `call_command` 하나로 합쳤다.
 
 **V22 처리 순서**
 
@@ -156,6 +156,18 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 4. **실행과 이력** · 대상의 버전·활성 상태를 먼저 보고 다르면 STATE_CHANGED다. 이어 재활성화의 권한 집합이 저장된 값과 다른데 사유가 없거나, 같은데 사유가 있으면 INVALID_INPUT이다. 변경 전후의 값은 잠근 뒤 서버가 읽어 39 한 행에 사유와 함께 쓴다. 직원 처리에는 쓰지 않는다.
 5. **X8** · `staff_result`는 현재 처리자의 종류와 A 또는 자격 ID로만 25를 찾는다. 직원·앱 관리자·재부여 전 자격의 결과는 서로 UNKNOWN이고 같은 키의 다른 C·사유는 REQUEST_CONFLICT다.
 
+**V24 센터 상세·생성·수정 처리 순서**
+
+[V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)의 `private.platform_center(t,C)`, `center_command(t,op,C,R,args)`, `center_result(t,op,C,R,args)`를 쓴다. 26과 `call_command`를 거치지 않는다. 센터 업무의 접수는 이미 있는 C를 요구하고 C를 해시에 넣어, C를 서버가 만드는 생성에 맞지 않기 때문이다.
+
+1. **판정** · `app_actor(t)`가 센터 업무와 같은 앱 관리자 자격을 대상 센터 없이 확인한다. 자격이 없으면 입력이나 C의 존재와 관계없이 ACCESS_DENIED다. `app_center_actor`는 이 함수에 C 존재 확인을 더한 것이다.
+2. **입력** · `center_request`가 접수·잠금 뒤 재검사·X8에서 같은 검사를 한다. 모든 키가 필요하고 `reason` 등 다른 키는 거절한다. 글자 수는 코드 포인트로 세며 문자열은 보낸 그대로 저장한다. 유니코드 공백뿐인 이름, 범위 밖 설정, 없는 수정 대상은 INVALID_INPUT이다.
+3. **잠금** · R → U·S → C 순서다. 잠근 뒤 자격과 기존 결과를 다시 읽는다. 생성은 새 C라 C 잠금 대기가 없다.
+4. **실행과 이력** · 생성은 새 C를 정해 `provision_center`로 05와 11을 함께, 수정은 `edit_center`로 05의 기본 정보만 쓴다. 25와 `center_actions` 한 건을 같은 거래에 남긴다. 수정은 버전을 받지 않아 C를 나중에 잠근 저장이 남는다.
+5. **X8** · 생성은 C를 받지 않고 현재 자격 ID·동작·R과 C 없는 입력 해시로 찾아 새 C를 돌려준다. 수정은 원 C까지 대조한다. 재부여 전 자격의 결과는 UNKNOWN이다.
+
+**V24 회원 검색과 신청** · `private.head_issued(C)`는 38에 최고 관리자 행이 있는지만 본다. 이 행은 지우지 않으므로 첫 로그인 전, 비밀번호 초기화나 04 권한 회수 뒤에도 참이다. 05는 이 조건을 만족하는 센터만 주며 이미 등록·신청한 회원에게도 같다. 06은 N → C를 잠근 뒤 같은 조건을 보고 없는 센터와 같은 ACCESS_DENIED를 준다. 발급도 같은 C를 잠그므로 먼저 잠근 쪽이 확정된다. 이미 등록·대기 중이라는 STATE_CHANGED보다 먼저 판정한다. 09와 07·08·11~25는 그대로다.
+
 아래는 V21에서 정한 접수·잠금·기록 원칙과 남은 후속이다. `call_app_command`·`accept_app_command`는 V21 시점의 이름이다.
 
 1. **접수** · 직원은 `accept_command`에서 기존 A를 확인한다. 앱 관리자 내부 명령은 `accept_app_command`에서 `app_business_actor`로 일반 관리자 S·실제 관리자 U·37의 부여 시각과 미회수 자격·38과 유효 A 부재·C 존재·허용 동작을 검사한다. 요청에는 처리자 키를 받지 않는다. `business_arguments`로 정규화한 뒤 26에 Q·U·S·C·시각·`app_admin`·자격 ID·동작·R·인자를 넣고 기존 인계 절차를 쓴다. 조회 API는 V22에서 확장했다.
@@ -166,7 +178,7 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 
 **앱 관리자 변경 기록(N-16·18)** · 센터 업무 13개 중 해당하는 38·46·47·48·51은 V22에서, 최고 관리자·코치 초기화와 코치 권한 변경·비활성화는 V23에서 기록한다. 나머지와 조회는 후속이다. [U50 지정 변경](../admin-web/screen-flows.md#premise)에만 공백 아닌 사유를 요구하고 실제 변경 전후를 같은 거래에서 기록한다. 수업 취소는 잠금 뒤 예약자 유무, 출석은 최초 입력과 정정 여부를 구분한다. 그 밖에는 실제 처리자·시각·업무와 대상만 기록한다. 등록 거절 사유는 받거나 기록하지 않는다(U28). 인증 정보는 이력에서 제외한다. 직원의 기존 업무별 사유 규칙은 유지한다. 조회 시 [U52의 처리자 표시와 상세 열람 제한](06-security.md#app-admin)을 적용한다.
 
-**회원 검색과 센터 정지·복구 후속(N-17)** · V21까지 [회원 05·06](../../backend/src/main/resources/db/migration/V4__centers_join_requests.sql)은 최고 관리자 발급·정지 여부를 검사하지 않는다. [U51·54·55 적용 후](../admin-web/screen-flows.md#premise)에는 운영·정지 모두 최초 최고 관리자 계정 발급 전까지 회원 검색에서 숨긴다. 발급 성공 후에는 별도 공개 버튼이나 첫 로그인 없이 검색·상세에 자동 노출하며 정지 중에도 유지한다. 미발급 또는 정지 중에는 새 신청·재신청을 막고 회원에게 정지 사실과 사유를 보내지 않는다.
+**회원 검색과 센터 정지·복구 후속(N-17)** · 발급 전 검색 제외·신청 차단과 발급 뒤 자동 노출은 V24에서 구현했다. 정지 상태는 아직 없다. [U51·54·55의 정지](../admin-web/screen-flows.md#premise)를 적용하면 발급된 센터의 검색·상세는 정지 중에도 유지하고 새 신청·재신청만 막으며 회원에게 정지 사실과 사유를 보내지 않는다.
 
 - 정지한 C의 직원은 기존 권한 안에서 조회만 할 수 있다. 앱 관리자는 평소대로 조회·변경한다. 회원은 위 검색 외에 본인 기록 조회와 본인의 확정 예약 취소(23)·유효 대기 취소(25)만 가능하다. 일반 수업 탐색과 신청 취소·거절 카드 삭제·연결 해제(07·08·12)는 막는다. C가 생략되면 L·B·P·H 등에서 찾는다. 조회·접수 때 현재 상태를 확인하고 새 변경을 실행하기 직전에 C 잠금 아래 다시 검사한다. 정지 자체로 수업·예약을 취소하지 않는다.
 - 정지 중에는 앱 관리자 대리 취소·정원 증가·일괄 정리 등으로 빈자리가 나도 자동 승격과 그에 따른 차감·`promoted`를 멈춘다. 남은 순서와 빈자리를 유지한다. 23은 기존 취소 마감·한도·원권 복구·알림 규칙을 따르고 25는 차감·복구·한도 사용이 없다. 취소 마감 정각부터 대기는 무효다. [매분 정리](#jobs)와 업무 전 정리가 겹쳐도 마감 종료와 허용된 `wait_ended`는 한 번만 기록한다.
@@ -182,7 +194,7 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 |---|---|
 | 공개 app_versions(platform) 단건 조회 | 28의 platform, minimum_build, latest_build, store_url. 최소 미만은 차단, 최신 미만은 업데이트 안내다. 누락은 정상 최신으로 간주하지 않고 재조회한다. |
 | 회원 get_profile() | 01 프로필·phone, 로그인 수단 휴대폰, push_enabled와 22.kind·enabled를 반환한다. 누락 설정은 true다. 테마·시스템 설정 따름은 앱이 처리한다. |
-| 회원 search_centers(query:s?) | 05.name 부분 일치, 생략 시 검색 대상 전체를 name,id 순으로 읽는다. V21은 생성 직후부터, [U54·55 적용 후](#app-admin)에는 최고 관리자 발급 뒤부터 검색한다. C와 기본 정보, 본인 06·08의 신청·등록 상태를 돌려준다. 미가입은 SIGNUP_INCOMPLETE다. |
+| 회원 search_centers(query:s?) | 05.name 부분 일치, 생략 시 검색 대상 전체를 name,id 순으로 읽는다. [V24](#app-admin)부터 최고 관리자를 발급한 센터만 검색한다. C와 기본 정보, 본인 06·08의 신청·등록 상태를 돌려준다. 미가입은 SIGNUP_INCOMPLETE다. |
 | 회원 list_my_centers() | C와 기본 정보를 포함한 08.active를 sort_order 순으로 05와 조인하고 06의 pending·표시 중 rejected 카드(J·상태·C·센터명)를 분리한다. 21의 30일 미만 미읽음 여부를 센터별·전역 예외별로 준다. 첫 active가 기본 센터, 0개면 센터 없음이다. 09는 active가 없어도 조회 t의 한국 날짜 D를 today:d로 준다. |
 | 등록 preview_disconnect(C) | 13·17·14로 아래 5절의 취소 예정 확정·대기, 복구 횟수, 유지 예약을 구별해 건수와 대상 일정을 반환한다. 마감이 지나면 유지 쪽으로 옮겨진다. 실행 보장은 없다. |
 | 등록 list_classes(C,day:d), get_class_options(L) | L·K와 12·13의 종류·제목·설명·강사·시각·정원·폐강, 17 집계와 본인 B·상태·순위·출석·충돌 제목, 14~16의 P별 선택 가능 여부와 아래 버튼을 반환한다. 일별 starts_at,id 순이다. 상세는 같은 판정에 권별 사유와 취소 안내를 더한다. 만석이어도 상세가 열린다. 호출 14는 조회 판정 t를 asOf:z로 주고 13의 두 마감과 비교한다. 본인 확정·유효 대기는 choices=[]이며 표 17이 가리키는 미회수 표 14의 실제 P를 selectedPassId로, 권 이름을 usedPassName으로 준다. 지난 회수권은 이름만 주고 ID는 null이다. 본인 유효 대기의 미회수권만 카드 표시와 무관하게 같은 시점의 14에서 종류·잔여·취소 한도와 잔여를 읽어 waitingPass에 담는다. 횟수제 양수면 afterBooking은 잔여−1, 0 또는 무제한이면 null이다. 그 외 waitingPass는 null이다. |

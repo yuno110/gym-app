@@ -536,6 +536,17 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V17 `check_issuer`, V21 `staff_result_scope`, V19·21의 04·39 정책 | 앱 관리자의 코치 처리를 이 거래에서 선택한 센터로 한정해 추가했다 |
 | V22 `app_business_actor`·`app_arguments` | 자격 조건과 사유 정리를 `app_center_actor`·`app_reason`으로 떼어 함께 쓴다. 허용 동작과 결과는 같다 |
 
+## V24 앱 관리자의 센터 생성·수정 (2026-12-22)
+
+[V24](../src/main/resources/db/migration/V24__platform_centers.sql)는 앱 관리자에게 센터 상세·생성·기본 정보 수정과 X8을 열고, 회원 검색과 신청을 최고 관리자가 발급된 센터로 한정한다. V1~23은 유지하고 기존 행은 바꾸지 않는다. 역할별 권한은 [06 V24](../../docs/backend/06-security.md#v24-app)에 있다. [배포 전 확인](../README.md#v24-deploy)이 필요하다.
+
+| 기존 구현 | V24 변경 |
+|---|---|
+| V4 `provision_center`·`edit_center` | 함수는 그대로다. `gym_auth`에 EXECUTE를 주어 새 `center_command`가 함께 쓴다 |
+| V4 `search_centers`·`request_join` | 새 `head_issued(C)` 조건만 더해 다시 만들었다. 정렬·상태·중복 규칙은 같다 |
+| V21·22 `center_actions` | 동작 두 개와 앱 관리자·대상 일치 CHECK, `gym_auth`의 INSERT 열과 정책을 추가했다 |
+| V23 `app_center_actor`·`staff_result_scope` | 자격 조건을 `app_actor`로 떼어 함께 쓰고 결과 범위에 두 동작을 더했다. 기존 동작의 결과는 같다 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J4·J8의 설정 변경(39), J9·J10의 수업 변경(42~44), 알림 설정·발송(22·24·`push_outbox`), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
