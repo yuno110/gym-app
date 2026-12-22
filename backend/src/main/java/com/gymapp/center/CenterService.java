@@ -76,9 +76,15 @@ public class CenterService {
 		command(principal, DISCONNECT_CENTER, requestId, centerId, Map.of());
 	}
 
-	public UUID adminDisconnect(AuthPrincipal principal, UUID centerId, UUID centerMemberId, UUID requestId) {
-		return command(principal, ADMIN_DISCONNECT, requestId, centerId,
-				Map.of("center_member_id", centerMemberId.toString()));
+	public UUID adminDisconnect(AuthPrincipal principal, UUID centerId, UUID centerMemberId, JsonNode reason,
+			UUID requestId) {
+		Map<String, Object> args = new LinkedHashMap<>();
+		args.put("center_member_id", centerMemberId.toString());
+		// 앱 관리자 사유. 생략과 명시적 null 을 구분해 넘기고 처리자별 필수·금지는 DB가 판정한다.
+		if (reason != null) {
+			args.put("reason", reason);
+		}
+		return command(principal, ADMIN_DISCONNECT, requestId, centerId, args);
 	}
 
 	public JsonNode listJoinRequests(AuthPrincipal principal, UUID centerId) {

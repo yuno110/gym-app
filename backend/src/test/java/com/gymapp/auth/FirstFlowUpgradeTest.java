@@ -58,8 +58,14 @@ class FirstFlowUpgradeTest {
 			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("20")
 					.load().migrate().migrationsExecuted).isOne();
 			seedCenterHistory(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("21")
+					.load().migrate().migrationsExecuted).isOne();
 			checkCenterHistory(s);
+			seedCenterActions(s);
+			String before = v21Rows(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(v21Rows(s)).isEqualTo(before);
+			checkCenterActions(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -126,6 +132,50 @@ class FirstFlowUpgradeTest {
 			  select 'admin',issued_by,'issue_pass',gen_random_uuid(),sha256('test'::bytea),'OK',id from app.passes;
 			update app.center_admins set revoked_at=clock_timestamp() where id in (select issued_by from app.passes);
 			""");
+	}
+
+	/** V21에서 남긴 직원·앱 관리자 이력과 앱 관리자 결과·참조. 재부여로 현재 자격 ID는 이미 바뀐 상태다. */
+	private static void seedCenterActions(Statement s) throws Exception {
+		s.execute("""
+			insert into private.center_actions(id,center_id,actor_kind,actor_account_id,actor_id,operation,target_id,occurred_at)
+			  select gen_random_uuid(),a.center_id,'admin',a.auth_user_id,a.id,'revoke_pass',p.id,now()
+			    from app.passes p join app.center_admins a on a.id=p.issued_by;
+			with k as (insert into app.class_types(center_id,name) select id,'이전 종류' from app.centers returning id,center_id),
+			e as (insert into private.center_actions(id,center_id,actor_kind,actor_account_id,actor_id,operation,target_id,occurred_at)
+			  select gen_random_uuid(),k.center_id,'app_admin',p.account_id,p.qualification_id,'create_class_type',k.id,now()
+			    from k,private.app_admins p returning actor_id,operation,target_id)
+			insert into app.command_results(actor_kind,actor_id,operation,request_id,input_hash,result_code,result_ref)
+			  select 'app_admin',actor_id,operation,gen_random_uuid(),sha256('app'::bytea),'OK',target_id from e;
+			""");
+	}
+
+	/** 이관 전후에 같아야 하는 기존 행. V22가 더한 세 열은 뺀다. */
+	private static String v21Rows(Statement s) throws Exception {
+		try (ResultSet rs = s.executeQuery("""
+			select md5(string_agg(v,'|' order by v)) || ':' || count(*) from (
+			  select (to_jsonb(a) - array['reason','before_value','after_value'])::text v from private.center_actions a
+			  union all select to_jsonb(r)::text from app.command_results r
+			  union all select to_jsonb(a)::text from app.center_admins a
+			  union all select to_jsonb(p)::text from private.app_admins p
+			  union all select to_jsonb(e)::text from private.staff_events e
+			  union all select to_jsonb(j)::text from app.join_requests j
+			  union all select to_jsonb(l)::text from app.membership_links l
+			  union all select to_jsonb(p)::text from app.passes p
+			  union all select to_jsonb(g)::text from app.pass_ledger g) z""")) {
+			assertThat(rs.next()).isTrue();
+			return rs.getString(1);
+		}
+	}
+
+	private static void checkCenterActions(Statement s) throws Exception {
+		try (ResultSet rs = s.executeQuery("""
+			select count(*) filter(where actor_kind='admin'),count(*) filter(where actor_kind='app_admin'),
+			  count(*) filter(where num_nonnulls(reason,before_value,after_value)>0) from private.center_actions""")) {
+			assertThat(rs.next()).isTrue();
+			assertThat(rs.getInt(1)).isOne();
+			assertThat(rs.getInt(2)).isOne();
+			assertThat(rs.getInt(3)).isZero();
+		}
 	}
 
 	private static void checkCenterHistory(Statement s) throws Exception {

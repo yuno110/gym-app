@@ -24,8 +24,8 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * 관리자 수강권 변경과 대리 처리(07 7장 46 revoke_pass·47 change_pass_end·48 adjust_uses·49 admin_cancel_hold·50 admin_book·
- * 51 admin_cancel_booking·52 admin_cancel_wait, 1장 경로 대응표). 관리자 웹 접근 토큰이 필요하고 해당 C 의 유효 권한(04)은
- * DB 함수가 매 호출 다시 확인한다(V10). 응답 유실 때는 같은 R·새 R 모두 재전송하지 않고 X8 로 확인한다(07 2장 3).
+ * 51 admin_cancel_booking·52 admin_cancel_wait, 1장 경로 대응표). 관리자 웹 접근 토큰이 필요하고 해당 C 의 직원 권한(04) 또는
+ * 앱 관리자 자격(37)은 DB 함수가 매 호출 다시 확인한다(V22). 응답 유실 때는 같은 R·새 R 모두 재전송하지 않고 X8 로 확인한다(07 2장 3).
  */
 @RestController
 @RequestMapping("/api/v1/admin/centers/{centerId}")
@@ -37,11 +37,15 @@ public class AdminPassController {
 		this.bookings = bookings;
 	}
 
-	/** 47 입력: endsOn(d), R. */
-	public record EndDateBody(@NotNull LocalDate endsOn, @NotNull UUID requestId) {
+	/** 46 입력: R. 앱 관리자만 reason(공백 불가)을 필수로 보낸다. 직원이 보내면 DB 가 INVALID_INPUT 으로 거절한다. */
+	public record RevokeBody(JsonNode reason, @NotNull UUID requestId) {
 	}
 
-	/** 48 입력: delta(0 아님), note(공백 불가), R. 결과 잔여 ≥ 0·횟수권 여부는 DB 가 INVALID_INPUT 으로 거절한다. */
+	/** 47 입력: endsOn(d), R. reason 은 46 과 같다. */
+	public record EndDateBody(@NotNull LocalDate endsOn, JsonNode reason, @NotNull UUID requestId) {
+	}
+
+	/** 48 입력: delta(0 아님), note(공백 불가, 앱 관리자에게는 처리 사유), R. 결과 잔여 ≥ 0·횟수권 여부는 DB 가 INVALID_INPUT 으로 거절한다. */
 	public record AdjustBody(@NotNull Integer delta, @NotNull String note, @NotNull UUID requestId) {
 	}
 
@@ -50,7 +54,7 @@ public class AdminPassController {
 			@NotNull UUID requestId) {
 	}
 
-	/** 51은 코치에게 X5 대조값과 경고 확인값이 필수다. 두 값을 생략한 기존 최고 관리자 요청도 지원한다. */
+	/** 51은 코치에게 X5 대조값과 경고 확인값이, 앱 관리자에게 note 까지 세 값이 필수다. 두 값을 생략한 기존 최고 관리자 요청도 지원한다. */
 	public record AdminCancelBody(JsonNode note, JsonNode cancelReview, JsonNode warningConfirmed,
 			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {
 	}
@@ -58,9 +62,9 @@ public class AdminPassController {
 	/** 46 revoke_pass → P. */
 	@PostMapping("/passes/{passId}/revoke")
 	ApiResponse<Map<String, Object>> revoke(@PathVariable UUID centerId, @PathVariable UUID passId,
-			@Valid @RequestBody BookingController.RequestKeyBody body, @AuthenticationPrincipal AuthPrincipal principal) {
+			@Valid @RequestBody RevokeBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(BookingController.ref("passId",
-				this.bookings.revokePass(principal, centerId, passId, body.requestId())));
+				this.bookings.revokePass(principal, centerId, passId, body.reason(), body.requestId())));
 	}
 
 	/** 47 change_pass_end → P. */
@@ -68,7 +72,8 @@ public class AdminPassController {
 	ApiResponse<Map<String, Object>> changeEnd(@PathVariable UUID centerId, @PathVariable UUID passId,
 			@Valid @RequestBody EndDateBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(BookingController.ref("passId",
-				this.bookings.changePassEnd(principal, centerId, passId, body.endsOn(), body.requestId())));
+				this.bookings.changePassEnd(principal, centerId, passId, body.endsOn(), body.reason(),
+						body.requestId())));
 	}
 
 	/** 48 adjust_uses → P. */
