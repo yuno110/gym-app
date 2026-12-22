@@ -174,7 +174,7 @@ erDiagram
 | `center_admins` | `center_id`, `auth_user_id?`, `granted_at`, `revoked_at?` | 유효한 `(center_id, auth_user_id)`는 한 건이에요. V17부터 활성 소속과 같은 C에만 부여해요. 계정 삭제 시 권한을 회수하고 연결을 비워도 관리자 행의 ID는 이력에 남아요. |
 | `private.app_admins` | `account_id`, `qualification_id`, `granted_at`, `revoked_at?` | 앱 관리자 자격이에요. 재부여 때 자격 ID를 교체해요. 유효한 04만으로 앱 관리자 자격을 주지 않아요. |
 | `private.admin_memberships` | `account_id`, `center_id`, `role`, `active`, `permissions`, `version` | 최고 관리자와 코치는 한 센터에 고정해요. 계정이 기본 키이고 센터당 최고 관리자만 부분 고유 제약을 적용해요. |
-| `private.staff_events` | `occurred_at`, `center_id`, `actor_account_id`, `actor_id`, `operation`, `target_id`, `version` | V19 직원 계정 변경 성공마다 한 건을 남겨요. [04 표 39](04-table-specification.md#s39)의 열람 범위를 적용해요. |
+| `private.staff_events` | `event_id`, `occurred_at`, `center_id`, `actor_account_id`, `actor_id`, `operation`, `target_id`, `version` | V19 직원 계정 변경 성공마다 한 건을 남겨요. [04 표 39](04-table-specification.md#s39)의 열람 범위를 적용해요. |
 
 <a id="app-admin"></a>
 
@@ -716,7 +716,7 @@ V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#ad
 |---|---|---|
 | 로컬 골격 전 | Spring Boot 버전과 springdoc·Flyway·Testcontainers 호환(결정 D13), DB 함수 호출부의 JdbcClient 병용(D2 메모), Spring 접속 역할과 작업별 권한 배치([06 역할 표](06-security.md#roles)에서 공통 로그인 확정) | 스키마·기본 권한과 서버 연결 |
 | 인증 구현 전 | 세션 표의 최근 인증 시각 판정(재확인은 같은 세션의 시각 기록, 번호 변경 10분은 사용자 결정 2026-12-20. 허용 시간은 결정, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 인증 표 열 이름, 비밀번호 해시 방식, 관리자 계정 표 배치 | 가입 완료·탈퇴·미완료 계정 정리와 관리자 권한 매핑·미완료 정리 제외 |
-| 관리자 계정 관리 구현 전 | [쿠키·무활동·제한 세션](07-api-specification.md#admin-auth)은 확정. V19에서 발급·초기화·직원 관리 결과와 이력을 구현했다. [앱 관리자 센터 업무와 활동 이력](../plan/stages/08-backend.md#app-admin)은 V21 처리자 기록부터 적용한다. API 개방과 활동 기록은 후속 | 순서 6 |
+| 관리자 계정 관리 구현 전 | [쿠키·무활동·제한 세션](07-api-specification.md#admin-auth)은 확정. V19에서 발급·초기화·직원 관리 결과와 이력을 구현했다. [앱 관리자 센터 업무와 활동 이력](../plan/stages/08-backend.md#app-admin)은 V21 처리자 기록부터 적용한다. 센터 활동 이력 조회(Y9)는 V27에서 구현했다. 앱 관리자의 로그인·활동 기록은 후속 | 순서 6 |
 | 첫 예약 구현 전 | 새 환경에서 잠금 대기·문장 시간 초과 값(재검증), 요청 결과 보관 기간(30일 결정 유지) | 경합 처리와 안전하게 재시도할 수 있는 기간 |
 | 알림 구현 전 | 발송 작업자 주기(푸시 제공자 Expo, 만료 알림 시각은 결정) | 예약 작업과 발송 대상 |
 | 클라우드 배포 전 | DB 공급자(D6)·앱 서버 호스팅(D7)·SMS 업체(D8), 공급자의 SET ROLE·백업 복원 방식 | 배포와 운영 |
