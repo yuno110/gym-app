@@ -11,19 +11,19 @@
 | 수강권과 예약 | [passes](#s14) · [pass_class_types](#s15) · [pass_holds](#s16) · [bookings](#s17) · [booking_events](#s18) · [pass_ledger](#s19) |
 | 공지와 발송 | [announcements](#s20) · [notifications](#s21) · [notification_preferences](#s22) · [push_devices](#s23) · [push_outbox](#s24) |
 | 실행과 운영 | [command_results](#s25) · [private.pending_commands](#s26) · [private.account_deletions(축소)](#s27) · [api.app_versions](#s28) |
-| 인증 표 | [폐기된 미러 29·30](#s29) · [계정](#s31) · [세션](#s32) · [갱신 토큰](#s33) · [인증번호 시도](#s34) · [비밀번호 실패](#s35) · [가입 여부 조회](#s36) · [앱 관리자 자격](#s37) · [센터 소속](#s38) |
+| 인증 표 | [폐기된 미러 29·30](#s29) · [계정](#s31) · [세션](#s32) · [갱신 토큰](#s33) · [인증번호 시도](#s34) · [비밀번호 실패](#s35) · [가입 여부 조회](#s36) · [앱 관리자 자격](#s37) · [센터 소속](#s38) · [계정 변경 이력](#s39) |
 | 검산 | [관계와 삭제](#relations) · [T01~T30](#tests) · [후속 확인](#later) |
 
 <a id="rules"></a>
 
 ## 공통 규칙
 
-**범위** · 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 31~38 인증 표는 비노출 스키마 `private`에 둔다(31~35는 인증 단계 V2, 36은 V16, 37·38은 V17, 01·02·03·23·25는 회원 기준선 단계 V3, 04~11·21·26은 업무 기준선 1부 V4, 12~19는 업무 기준선 2부 V5에서 이 배치로 만들었다. 나머지 표는 해당 단계에서 같은 배치로 만든다. V4의 21은 열과 종류별 CHECK를 모두 두고, 13·14를 가리키는 FK는 V5에서 더했으며 20 FK는 20을 만드는 단계에서 더한다. 21을 쓰는 경로는 registration(V4)과 booked·promoted·booking_cancelled·wait_ended·pass_issued(V5)다. 16은 V5에서 표만 만들고 홀딩 쓰기는 다음 단계다. 26은 신청·연결 변경과 예약·관리자 40·41·45의 실행 통로가 쓴다. 탈퇴는 실행 통로를 거치지 않고, V6의 예약·대기 정리 동안만 센터마다 system 문맥 행(operation `withdrawal_cleanup`)을 같은 거래에서 넣고 지운다. [이관 대응표](../../backend/docs/flyway-migration-map.md) V4~V6 절). 29·30 Auth 미러 표는 2026-12-20 Spring Boot 전환으로 폐기했다([전환 결정](spring-migration-decision.md) 6절). 모든 표는 배포 전용 역할 소유다([06 배포 기준](06-security.md#rows)). 전환 전에는 31만 `auth.users` FK 때문에 `postgres` 소유였으나 자체 인증에서는 그 이유가 없다. 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
+**범위** · 01~25는 `app`, 26~27은 `private`, 28은 `api`에 두고, 31~38 인증 표와 39 계정 이력은 비노출 스키마 `private`에 둔다(31~35는 인증 단계 V2, 36은 V16, 37·38은 V17 및 V19, 39는 V19, 01·02·03·23·25는 회원 기준선 단계 V3, 04~11·21·26은 업무 기준선 1부 V4, 12~19는 업무 기준선 2부 V5에서 이 배치로 만들었다. 나머지 표는 해당 단계에서 같은 배치로 만든다. V4의 21은 열과 종류별 CHECK를 모두 두고, 13·14를 가리키는 FK는 V5에서 더했으며 20 FK는 20을 만드는 단계에서 더한다. 21을 쓰는 경로는 registration(V4)과 booked·promoted·booking_cancelled·wait_ended·pass_issued(V5)다. 16은 V5에서 표만 만들고 홀딩 쓰기는 다음 단계다. 26은 신청·연결 변경과 예약·관리자 40·41·45의 실행 통로가 쓴다. 탈퇴는 실행 통로를 거치지 않고, V6의 예약·대기 정리 동안만 센터마다 system 문맥 행(operation `withdrawal_cleanup`)을 같은 거래에서 넣고 지운다. [이관 대응표](../../backend/docs/flyway-migration-map.md) V4~V6 절). 29·30 Auth 미러 표는 2026-12-20 Spring Boot 전환으로 폐기했다([전환 결정](spring-migration-decision.md) 6절). 모든 표는 배포 전용 역할 소유다([06 배포 기준](06-security.md#rows)). 전환 전에는 31만 `auth.users` FK 때문에 `postgres` 소유였으나 자체 인증에서는 그 이유가 없다. 번호는 문서 내 참조용이다. 생성 순서는 FK 부모부터 정한다. `core`는 검증된 주체와 대상, 서버 시각을 받는 업무 함수 전용이다. 각 절의 **DB**는 선언적 제약, **처리**는 권한을 제한한 함수가 한 트랜잭션에서 보장할 사항이다. **조회**는 추가 B-tree 후보로, 적힌 순서대로 기본 오름차순·전체 행에 적용하고 내림차순과 조건만 별도 표시한다.
 
 | 반복 표기 | 실제 적용 |
 |---|---|
 | 기본 PK | 별도 PK가 없으면 `id uuid NOT NULL DEFAULT gen_random_uuid()`. 행의 불변 식별자다. 별도 PK에는 id를 추가하지 않는다. |
-| 공통 시각 | 37·38을 제외한 모든 표에 `created_at timestamptz NOT NULL DEFAULT clock_timestamp()`(저장 시각). **변경형**은 `updated_at timestamptz NOT NULL`도 두고 쓰기 함수가 최초 created_at과 같게, 변경마다 실제 DB 시각으로 기록한다. **추가형**은 수정하지 않는다. |
+| 공통 시각 | 37~39를 제외한 모든 표에 `created_at timestamptz NOT NULL DEFAULT clock_timestamp()`(저장 시각). **변경형**은 `updated_at timestamptz NOT NULL`도 두고 쓰기 함수가 최초 created_at과 같게, 변경마다 실제 DB 시각으로 기록한다. **추가형**은 수정하지 않는다. |
 | 열 표 | `?`만 NULL 허용, 최초 값은 별도 입력이 없으면 NULL이다. 나머지는 NOT NULL이다. `기본` 표시 외에는 DB 기본값 없이 표에 적은 주체가 값을 준다. 한 줄에 나열한 열에는 같은 타입을 각각 적용한다. 모든 FK 열은 uuid다. 입력 주체가 열 표에 생략된 경우 해당 절의 생성·변경 주체를 따른다. |
 | C · M · A | 각각 실제 열 `center_id`, `center_member_id`, `admin_id`의 약칭이다. C가 있으면 항상 `center_id → centers(id)`를 둔다. 단 26의 대상은 사본이다. 관리자를 가리키는 A·issued_by·checked_by는 항상 `(C, 해당 열) → center_admins(center_id,id)`다. |
 | U · F | U는 UNIQUE, 조건이 있으면 부분 고유 인덱스다. F는 FK다. `F(C,x) → 표`는 부모 `(center_id,id)`, `F(x) → 표`는 부모 `(id)`다. 긴 키는 부모 열도 명시한다. FK는 별도 표시 외 ON DELETE RESTRICT, 참조 키 변경 전파 없음이다. |
@@ -34,7 +34,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 **시간** · 날짜는 Asia/Seoul, 수업일은 `(starts_at AT TIME ZONE 'Asia/Seoul')::date`다. 일·월 검색은 한국 자정부터 다음 경계 미만, 기간·홀딩은 양 끝 날짜 포함이다. 아래 t는 효과를 낸 호출의 판정 시각(Spring이 주입한 `Clock` 시각, 사용자 결정 2026-12-20)이고, ‘기록 시각’은 실제 저장 시각이다. 업무 판정과 이력 순서에 created_at만 쓰지 않는다. 시각을 줄여 적은 예도 실제 열에는 시간대가 있는 값을 쓴다.
 
-**권한과 수명** · 각 절의 회원은 유효한 본인 세션과 가입 완료, ‘등록’은 해당 센터 active까지 요구한다. 관리자는 해당 센터의 유효 권한이 필요하다. 명시하지 않은 접근은 거절한다. 시스템은 적힌 함수·작업 범위에서만 읽고 쓴다. 인증되지 않은 변경은 받지 않으며 회원 id와 관리자 권한은 세션에서 구한다. 관리자가 지정할 수 있는 것은 대리 처리 대상이다. ‘센터 보존’은 연결 해제·탈퇴에도 유지하며 별도 파기 정책 확정 전 일반 삭제를 제공하지 않는다는 뜻이다. 회원·관리자의 변경은 모두 함수 경유다.
+**권한과 수명** · 각 절의 회원은 유효한 본인 세션과 가입 완료, ‘등록’은 해당 센터 active까지 요구한다. 센터 관리자는 해당 센터의 유효 권한이 필요하다. 앱 관리자 고유 업무에는 37의 유효 자격이 필요하다. 명시하지 않은 접근은 거절한다. 시스템은 적힌 함수·작업 범위에서만 읽고 쓴다. 인증되지 않은 변경은 받지 않으며 회원 id와 관리자 권한은 세션에서 구한다. 관리자가 지정할 수 있는 것은 대리 처리 대상이다. ‘센터 보존’은 연결 해제·탈퇴에도 유지하며 별도 파기 정책 확정 전 일반 삭제를 제공하지 않는다는 뜻이다. 회원·관리자의 변경은 모두 함수 경유다.
 
 <a id="auth"></a>
 
@@ -130,7 +130,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 - **DB** · U(C,id), F(auth_user_id) → 31 자체 계정 표(auth_user_id). U(C,auth_user_id) WHERE revoked_at IS NULL. 유효하면 계정 필수, 회수 시각 ≥ 부여 시각.
 - **조회** · 유효 U로 센터 권한 확인, (auth_user_id)로 계정 정리 전 모든 매핑을 찾는다.
-- **처리** · V17부터 센터 계정 발급 거래에서 부여한다. O3 재부여는 38의 같은 활성 C에서 새 A만 가능하다. 회원 접근 불가, 관리자는 본인 유효 센터만 확인한다. 계정 삭제 전 회수와 FK 해제를 함께 수행한다. 과거 처리자 id는 센터 보존한다.
+- **처리** · V17부터 센터 계정 발급 거래에서 부여한다. O3 재부여는 38의 같은 활성 C에서 새 A만 가능하다. 회원 접근 불가, 관리자는 본인 유효 센터만 확인한다. V19는 발급 담당 범위에서 대상의 유효 A도 검사한다. 계정 삭제 전 회수와 FK 해제를 함께 수행한다. 과거 처리자 id는 센터 보존한다.
 - **예** · A1, C1, U2, 01일 09시, NULL.
 
 ## 센터 연결
@@ -625,13 +625,13 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
-| `actor_kind` | `text` | 진입점이 확인한 member / admin |
-| `actor_id` | `uuid` | 회원 또는 관리자 권한 id 사본 |
+| `actor_kind` | `text` | 진입점이 확인한 member / admin / app_admin |
+| `actor_id` | `uuid` | 회원 N, 센터 관리자 A 또는 당시 37의 qualification_id 사본 |
 | `operation` | `text` | 서버가 정한 변경 동작명 |
 | `request_id` | `uuid` | 클라이언트가 한 시도에 부여한 값 |
 | `input_hash` | `bytea` | 서버의 정규화 인자 SHA-256 |
 | `result_code` | `text` | 처리 함수의 성공 코드. 최종 거절은 롤백되어 남지 않는다(사용자 결정 2026-12-20) |
-| `result_ref` | `uuid?` | 결과 대상 id 사본 |
+| `result_ref` | `uuid?` | 결과 대상 id 사본. V19의 계정 변경은 대상 U만 저장 |
 | `device_session_id` | `uuid?` | 기기 등록 결과의 원 세션 ID 사본. 세션 삭제 후에도 최소 보관 기간을 지키므로 FK 없음 |
 
 - **DB** · PK(actor_kind,actor_id,operation,request_id). FK 없음. 해시 32바이트, 동작·결과 공백 불가.
@@ -835,13 +835,31 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 ### 37. private.app_admins · 앱 관리자 자격
 
-계정 `account_id uuid`는 31을 참조하는 PK다(ON DELETE NO ACTION). `granted_at timestamptz`는 필수, `revoked_at timestamptz`는 부여 이후의 회수 시각 또는 NULL이다. 최초 앱 관리자 생성은 운영 CLI만 허용한다. 미회수 자격을 요청마다 읽고 센터 소속과 구분한다.
+계정 `account_id uuid`는 31을 참조하는 PK다(ON DELETE NO ACTION). `granted_at timestamptz`는 필수, `revoked_at timestamptz`는 부여 이후의 회수 시각 또는 NULL이다. 최초 앱 관리자 생성은 운영 CLI만 허용한다. 미회수 자격을 요청마다 읽고 센터 소속과 구분한다. V19의 `qualification_id uuid`는 필수 고유값이다. 신규 자격에 무작위 UUID를 부여하고 재부여 시 새 ID로 교체한다. 회수·재부여 시 32와 종속 갱신 수단을 모두 폐기한다. 이전 ID는 25와 39에서 당시 자격을 구별한다.
 
 <a id="s38"></a>
 
 ### 38. private.admin_memberships · 센터별 일반 소속
 
 31을 참조하는 PK `account_id uuid`, 05의 `center_id uuid`, `role text`(head 또는 coach), `active boolean`(기본 true)은 필수다. 두 FK는 ON DELETE NO ACTION이다. 센터별 head 부분 고유 인덱스를 두고 비활성은 coach에만 허용한다. 발급 때 새 U에 37과 38 중 하나만 만든다. 비활성·04 회수에도 소속은 유지한다. 기존 미분류 31·04와 과거 처리자 참조는 보존하되 자동 분류하지 않는다. 31 아이디 제약은 NOT VALID로 기존 행을 보존하고 신규 발급은 기존 아이디와의 정규화 중복도 거절한다.
+
+V19의 `version integer`는 1에서 시작한다. 초기화·권한 교체·상태 변경마다 증가한다. `permissions text[]`는 기본 빈 배열이다. 최고 관리자는 빈 배열만 저장하고 Y3에서 전체 권한을 계산한다. 코치는 직접 확인한 전체 선택을 정렬해 저장한다. [U43 조합](07-api-specification.md#staff-accounts)과 중복·미등록·NULL 항목 금지를 CHECK와 변경 함수가 함께 보장한다.
+
+<a id="s39"></a>
+
+### 39. private.staff_events · 센터 계정 변경 이력
+
+V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)의 성공만 같은 거래에서 한 행씩 기록한다. **추가형**이며 25의 30일 정리와 독립이다. `gym_deploy`가 소유하고 ENABLE·FORCE RLS를 적용한다. 모든 열은 필수다.
+
+| 열 | PostgreSQL | 의미와 제약 |
+|---|---|---|
+| id | bigint | 자동 증가 PK |
+| occurred_at, center_id | timestamptz, uuid | 판정 시각 t와 05 센터 FK |
+| actor_account_id, actor_id | uuid, uuid | 처리자 31 FK 및 당시 37 자격 ID 또는 04 A 사본 |
+| operation | text | 최고 관리자 발급·초기화와 코치 발급·권한 교체·초기화·비활성화·재활성화 |
+| target_id, version | uuid, integer | 대상 38 FK와 변경 직후 양의 버전. 두 열 조합 고유 |
+
+센터별 발생 시각·id 내림차순 인덱스를 둔다. 처리자 아이디는 31에서 읽는다. 아이디 사본·권한 차이·요청 원문·비밀번호·해시·토큰을 저장하지 않는다. 재조회·중복 반환·거절·로그인은 기록하지 않는다. 비활성화와 A 회수 시 과거 기록을 유지한다.
 
 <a id="relations"></a>
 
@@ -862,6 +880,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | 32 → 35(재확인만 FK, login·admin_login은 FK 없음) | 없는 세션의 재확인 실패 기록 | 비교 전 예약 거래에서 회원 번호·관리자 아이디·세션별 연속 실패와 회원·관리자별로 분리한 IP 실패(예약 포함)로 잠금 판정, 성공 시 예약 삭제·해제와 세션 발급·확인 시각 기록을 함께 커밋 |
 | 36(FK 없음) | 인증번호 발송과 조회 집계 혼용 | 조회 한도 확인 뒤 집계와 01.phone 존재 검사를 같은 거래로 수행 |
 | 31 → 37·38, 05 → 38 | 없는 계정·센터 참조, 한 계정의 중복 소속, 한 센터의 최고 관리자 중복 | 발급 때 새 관리자 계정에 37 또는 38 한쪽만 생성. 04 부여는 38의 활성 소속과 같은 센터만 허용 |
+| 31·05·38 → 39 | 없는 처리자·센터·대상, 같은 대상·버전 중복 | 25와 한 거래로 당시 주체와 대상 소속·버전을 대조해 추가 |
 
 **연결 해제와 탈퇴** · t 기준 취소 마감 전 예약·대기를 한 센터 또는 전 센터에서 정리한다. 취소 한도 0도 허용하고 한도는 쓰지 않는다. 마감 후 확정은 유지하고 마감 대기는 일반 종료 원칙을 따른다. 홀딩과 권 기간은 계속 흐른다. 연결이 끊겨도 관리자는 남은 예약의 출석 처리·취소와 기존 수강권 변경·회수를 할 수 있다. 해제·탈퇴로 정리할 때 당사자 건별 알림은 없고 다른 승격자는 현 연결을 확인한다. 구현(V6)은 공용 정리 `core.close_member_bookings`가 08을 먼저 비활성으로 바꾼 M에 대해 마감 대기 정리 → 본인 대기 expired → 마감 전 확정 cancelled와 횟수권 복구 → 자리 난 회차 승격 순으로 처리한다. 원인 코드는 withdrawal·disconnect, 18·19 처리자는 system이다. 이번에는 탈퇴(34)에만 연결했고 해제 명령 11·12·38은 다음 단계다. 36의 restore·reconnect는 08만 되돌리므로 정리된 예약·대기는 되살아나지 않는다.
 

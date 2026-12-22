@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, RevokePassData, RevokePassErrors, RevokePassResponses } from './types.gen.js';
+import type { AdjustUsesData, AdjustUsesErrors, AdjustUsesResponses, AdminBookData, AdminBookErrors, AdminBookResponses, AdminCancelBookingData, AdminCancelBookingErrors, AdminCancelBookingResponses, AdminCancelHoldData, AdminCancelHoldErrors, AdminCancelHoldResponses, AdminCancelWaitData, AdminCancelWaitErrors, AdminCancelWaitResponses, AdminCentersData, AdminCentersErrors, AdminCentersResponses, AdminDisconnectData, AdminDisconnectErrors, AdminDisconnectResponses, AdminInitialPasswordData, AdminInitialPasswordErrors, AdminInitialPasswordResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminMeData, AdminMeErrors, AdminMeResponses, AdminPasswordCheckData, AdminPasswordCheckErrors, AdminPasswordCheckResponses, AdminPasswordData, AdminPasswordErrors, AdminPasswordResponses, AdminRefreshData, AdminRefreshErrors, AdminRefreshResponses, ApproveJoinData, ApproveJoinErrors, ApproveJoinResponses, ChangePassEndData, ChangePassEndErrors, ChangePassEndResponses, CreateClassData, CreateClassErrors, CreateClassResponses, CreateClassTypeData, CreateClassTypeErrors, CreateClassTypeResponses, DeactivateCoachData, DeactivateCoachErrors, DeactivateCoachResponses, GetApprovedLinkData, GetApprovedLinkErrors, GetApprovedLinkResponses, GetCenterMemberData, GetCenterMemberErrors, GetCenterMemberResponses, GetClassRosterData, GetClassRosterErrors, GetClassRosterResponses, GetCoachData, GetCoachErrors, GetCoachResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetStaffAccountData, GetStaffAccountErrors, GetStaffAccountResponses, IssueCoachData, IssueCoachErrors, IssueCoachResponses, IssueHeadData, IssueHeadErrors, IssueHeadResponses, IssuePassData, IssuePassErrors, IssuePassResponses, ListCoachesData, ListCoachesErrors, ListCoachesResponses, ListJoinRequestsData, ListJoinRequestsErrors, ListJoinRequestsResponses, ListLinkCandidatesData, ListLinkCandidatesErrors, ListLinkCandidatesResponses, ListStaffAccountsData, ListStaffAccountsErrors, ListStaffAccountsResponses, ListStaffCentersData, ListStaffCentersErrors, ListStaffCentersResponses, ListStaffHistoryData, ListStaffHistoryErrors, ListStaffHistoryResponses, ReactivateCoachData, ReactivateCoachErrors, ReactivateCoachResponses, RejectJoinData, RejectJoinErrors, RejectJoinResponses, ReplaceCoachPermissionsData, ReplaceCoachPermissionsErrors, ReplaceCoachPermissionsResponses, ResetCoachData, ResetCoachErrors, ResetCoachResponses, ResetHeadData, ResetHeadErrors, ResetHeadResponses, RevokePassData, RevokePassErrors, RevokePassResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -149,6 +149,89 @@ export const getClassRoster = <ThrowOnError extends boolean = false>(options: Op
     ...options
 });
 
+/**
+ * 자기 센터 최고 관리자만 활성·비활성 코치를 조회한다.
+ */
+export const listCoaches = <ThrowOnError extends boolean = false>(options: Options<ListCoachesData, ThrowOnError>): RequestResult<ListCoachesResponses, ListCoachesErrors, ThrowOnError> => (options.client ?? client).get<ListCoachesResponses, ListCoachesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/coaches',
+    ...options
+});
+
+/**
+ * 자기 센터 최고 관리자가 확인한 전체 권한 조합으로 코치를 발급한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ */
+export const issueCoach = <ThrowOnError extends boolean = false>(options: Options<IssueCoachData, ThrowOnError>): RequestResult<IssueCoachResponses, IssueCoachErrors, ThrowOnError> => (options.client ?? client).post<IssueCoachResponses, IssueCoachErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/coaches',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 자기 센터 최고 관리자만 코치와 편집 버전을 조회한다.
+ */
+export const getCoach = <ThrowOnError extends boolean = false>(options: Options<GetCoachData, ThrowOnError>): RequestResult<GetCoachResponses, GetCoachErrors, ThrowOnError> => (options.client ?? client).get<GetCoachResponses, GetCoachErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}',
+    ...options
+});
+
+/**
+ * 자기 센터 최고 관리자가 코치의 세션과 임시값을 폐기한다. 기존 이력은 남는다.
+ */
+export const deactivateCoach = <ThrowOnError extends boolean = false>(options: Options<DeactivateCoachData, ThrowOnError>): RequestResult<DeactivateCoachResponses, DeactivateCoachErrors, ThrowOnError> => (options.client ?? client).post<DeactivateCoachResponses, DeactivateCoachErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}/deactivate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 자기 센터 최고 관리자가 활성 코치의 전체 권한을 교체한다. 다음 요청부터 적용된다.
+ */
+export const replaceCoachPermissions = <ThrowOnError extends boolean = false>(options: Options<ReplaceCoachPermissionsData, ThrowOnError>): RequestResult<ReplaceCoachPermissionsResponses, ReplaceCoachPermissionsErrors, ThrowOnError> => (options.client ?? client).put<ReplaceCoachPermissionsResponses, ReplaceCoachPermissionsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}/permissions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 자기 센터 최고 관리자가 전체 권한을 재확인하고 임시 비밀번호를 새로 발급한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ */
+export const reactivateCoach = <ThrowOnError extends boolean = false>(options: Options<ReactivateCoachData, ThrowOnError>): RequestResult<ReactivateCoachResponses, ReactivateCoachErrors, ThrowOnError> => (options.client ?? client).post<ReactivateCoachResponses, ReactivateCoachErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}/reactivate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 자기 센터 최고 관리자가 활성 코치의 임시 비밀번호를 재발급하고 기존 세션을 종료한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ */
+export const resetCoach = <ThrowOnError extends boolean = false>(options: Options<ResetCoachData, ThrowOnError>): RequestResult<ResetCoachResponses, ResetCoachErrors, ThrowOnError> => (options.client ?? client).post<ResetCoachResponses, ResetCoachErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}/reset',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
 export const adminCancelHold = <ThrowOnError extends boolean = false>(options: Options<AdminCancelHoldData, ThrowOnError>): RequestResult<AdminCancelHoldResponses, AdminCancelHoldErrors, ThrowOnError> => (options.client ?? client).post<AdminCancelHoldResponses, AdminCancelHoldErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/holds/{holdId}/cancel',
@@ -253,6 +336,15 @@ export const adjustUses = <ThrowOnError extends boolean = false>(options: Option
     }
 });
 
+/**
+ * 자기 센터 최고 관리자와 history_read 코치만 조회한다. 대상 계정 ID는 최고 관리자만 받는다.
+ */
+export const listStaffHistory = <ThrowOnError extends boolean = false>(options: Options<ListStaffHistoryData, ThrowOnError>): RequestResult<ListStaffHistoryResponses, ListStaffHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListStaffHistoryResponses, ListStaffHistoryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/centers/{centerId}/staff-history',
+    ...options
+});
+
 export const adminCancelWait = <ThrowOnError extends boolean = false>(options: Options<AdminCancelWaitData, ThrowOnError>): RequestResult<AdminCancelWaitResponses, AdminCancelWaitErrors, ThrowOnError> => (options.client ?? client).post<AdminCancelWaitResponses, AdminCancelWaitErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/waitlist/{bookingId}/cancel',
@@ -264,12 +356,65 @@ export const adminCancelWait = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * 해당 센터에 유효한 권한이 있는 본인의 소속 한 건 또는 빈 목록. 앱 관리자는 빈 목록이다.
+ * 유효한 소속 한 건의 권한과 버전 또는 빈 목록. 앱 관리자는 빈 목록이다. 최고 관리자 전용 업무는 role로 판단한다.
  */
 export const adminCenters = <ThrowOnError extends boolean = false>(options?: Options<AdminCentersData, ThrowOnError>): RequestResult<AdminCentersResponses, AdminCentersErrors, ThrowOnError> => (options?.client ?? client).get<AdminCentersResponses, AdminCentersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/me/centers',
     ...options
+});
+
+/**
+ * 앱 관리자만 최고 관리자와 앱 관리자 계정을 조회한다. 코치는 제외한다.
+ */
+export const listStaffAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListStaffAccountsData, ThrowOnError>): RequestResult<ListStaffAccountsResponses, ListStaffAccountsErrors, ThrowOnError> => (options?.client ?? client).get<ListStaffAccountsResponses, ListStaffAccountsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/platform/accounts',
+    ...options
+});
+
+/**
+ * 앱 관리자 전용. 앱 관리자 본인도 조회할 수 있다.
+ */
+export const getStaffAccount = <ThrowOnError extends boolean = false>(options: Options<GetStaffAccountData, ThrowOnError>): RequestResult<GetStaffAccountResponses, GetStaffAccountErrors, ThrowOnError> => (options.client ?? client).get<GetStaffAccountResponses, GetStaffAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/platform/accounts/{accountId}',
+    ...options
+});
+
+/**
+ * 앱 관리자가 최고 관리자의 임시 비밀번호를 재발급한다. 모든 기존 세션이 종료된다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ */
+export const resetHead = <ThrowOnError extends boolean = false>(options: Options<ResetHeadData, ThrowOnError>): RequestResult<ResetHeadResponses, ResetHeadErrors, ThrowOnError> => (options.client ?? client).post<ResetHeadResponses, ResetHeadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/platform/accounts/{accountId}/reset',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 앱 관리자만 기존 센터와 최고 관리자 발급 여부를 조회한다.
+ */
+export const listStaffCenters = <ThrowOnError extends boolean = false>(options?: Options<ListStaffCentersData, ThrowOnError>): RequestResult<ListStaffCentersResponses, ListStaffCentersErrors, ThrowOnError> => (options?.client ?? client).get<ListStaffCentersResponses, ListStaffCentersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/platform/centers',
+    ...options
+});
+
+/**
+ * 앱 관리자가 기존 센터에 최고 관리자와 소속, 센터 권한을 함께 발급한다. 임시값은 최초 성공 시 한 번만 표시한다. 중복 성공과 X8은 accountId만 반환한다.
+ */
+export const issueHead = <ThrowOnError extends boolean = false>(options: Options<IssueHeadData, ThrowOnError>): RequestResult<IssueHeadResponses, IssueHeadErrors, ThrowOnError> => (options.client ?? client).post<IssueHeadResponses, IssueHeadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/platform/centers/{centerId}/head',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

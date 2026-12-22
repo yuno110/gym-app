@@ -172,8 +172,9 @@ erDiagram
 | `terms` | `kind`, `version`, `document_url`, `effective_at`, `is_required` | `(kind, version)` 고유. 동의한 내용을 다시 확인할 수 있게 기존 버전의 원문을 유지해요. 현 세 종류는 is_required가 항상 true예요. |
 | `term_acceptances` | `subject_id`, `term_id`, `accepted_at` | `(subject_id, term_id)` 고유. `subject_id`는 가입 당시의 서비스 회원 UUID 사본이에요. 보관 정책을 따로 적용해요. |
 | `center_admins` | `center_id`, `auth_user_id?`, `granted_at`, `revoked_at?` | 유효한 `(center_id, auth_user_id)`는 한 건이에요. V17부터 활성 소속과 같은 C에만 부여해요. 계정 삭제 시 권한을 회수하고 연결을 비워도 관리자 행의 ID는 이력에 남아요. |
-| `private.app_admins` | `account_id`, `granted_at`, `revoked_at?` | 앱 관리자 자격이에요. 유효한 04만으로 앱 관리자 자격을 주지 않아요. |
-| `private.admin_memberships` | `account_id`, `center_id`, `role`, `active` | 최고 관리자와 코치는 한 센터에 고정해요. 계정이 기본 키이고 센터당 최고 관리자만 부분 고유 제약을 적용해요. |
+| `private.app_admins` | `account_id`, `qualification_id`, `granted_at`, `revoked_at?` | 앱 관리자 자격이에요. 재부여 때 자격 ID를 교체해요. 유효한 04만으로 앱 관리자 자격을 주지 않아요. |
+| `private.admin_memberships` | `account_id`, `center_id`, `role`, `active`, `permissions`, `version` | 최고 관리자와 코치는 한 센터에 고정해요. 계정이 기본 키이고 센터당 최고 관리자만 부분 고유 제약을 적용해요. |
+| `private.staff_events` | `occurred_at`, `center_id`, `actor_account_id`, `actor_id`, `operation`, `target_id`, `version` | V19 직원 계정 변경 성공마다 한 건을 남겨요. [04 표 39](04-table-specification.md#s39)의 열람 범위를 적용해요. |
 
 가입 화면은 공개 웹 페이지(약관 공개 사이트 W)에서 약관 버전과 원문을 읽어요. W는 앱 서버 밖 정적 호스팅에 두고 요청 시각에 현행 약관을 골라 알려줘요([호스팅 결정](terms-site-hosting.md)). 가입 완료 시 DB에서 현재 필수 버전과 비교하고, 읽는 동안 문서가 바뀌었다면 새 버전 동의를 받아요. 센터별 정보 제공 동의도 신청 시점의 버전을 확인해요.
 
@@ -401,7 +402,7 @@ erDiagram
 
 ### 6.2 같은 요청을 다시 보냈을 때
 
-`command_results(actor_kind, actor_id, operation, request_id, input_hash, result_code, result_ref?, created_at)`의 앞 네 열을 PK로 둬요. `actor_id`는 검증한 회원 또는 관리자 권한 행의 ID예요. 계정에 종속된 결과는 탈퇴할 때 정리해요.
+`command_results(actor_kind, actor_id, operation, request_id, input_hash, result_code, result_ref?, created_at)`의 앞 네 열을 PK로 둬요. `actor_id`는 검증한 회원 ID, 센터 권한 A 또는 앱 관리자 자격 ID예요. 계정에 종속된 결과는 탈퇴할 때 정리해요.
 
 - 예약, 대기, 취소, 홀딩, 승인, 횟수 조정 등 변경 버튼을 한 번 누를 때 UUID 하나를 만들어요. 일반 변경 응답 유실 시 먼저 X8로 확인해요. 모든 관리자 변경은 권한을 다시 부여받으면 관리자 ID가 바뀔 수 있어 UNKNOWN이면 같은 UUID와 새 UUID 모두 재전송하지 않아요. 허용된 조회와 운영 기록으로 대조하고 불명이면 미결로 둬요. 회원은 07의 호출별 복구 규칙을 따라요.
 - 허용된 재전송은 같은 요청 키를 먼저 잠그므로 앞선 같은 키의 거래가 끝날 때까지 기다려요. 최초 건의 성공 결과가 있으면 현재 계정과 권한을 확인하고 기존 결과 ID(남아 있는 경우)와 코드를 반환해요. 재전송 시각으로 다시 판정하지 않아요. 인자가 다르면 `REQUEST_CONFLICT`로 거절해요. 최초 건이 효과 없이 끝났다면(최종 거절·일시 실패·시간 초과) 결과가 남지 않으므로 재전송은 새 판정 시각으로 다시 판정돼요(최종 거절은 결과를 남기지 않음, 사용자 결정 2026-12-20).
@@ -547,7 +548,7 @@ B는 예정된 예약이 있어 ‘사용 중’이에요. B가 푸시를 꺼 �
 | 공지·알림 ANN, NTF, SET | `list_announcements`, `get_announcement`, `list_notifications`, `mark_read`, `mark_all_read`, `set_push_preferences`, `register_device`, `remove_device` | `GET /api/v1/me/notifications` 등 |
 | 탈퇴 SET | `request_withdrawal` → 같은 거래에서 서버 전용 정리 함수 | `DELETE /api/v1/me` |
 
-V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#admin-auth)을 구현했어요. 최고 관리자·코치는 38 한 건과 04의 현재 권한을 함께 읽어요. 기존 센터 업무와 X8은 일반 세션의 해당 최고 관리자만 사용할 수 있어요. 코치 업무와 앱 관리자의 지원 조회는 업무별 반환 범위와 별도 연결을 준비한 뒤 열어요.
+V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#admin-auth)을 구현했어요. 최고 관리자·코치는 38 한 건과 04의 현재 권한을 함께 읽어요. 기존 센터 업무와 X8은 일반 세션의 해당 최고 관리자만 사용할 수 있어요. 코치 업무와 앱 관리자의 지원 조회는 업무별 반환 범위와 별도 연결을 준비한 뒤 열어요. V19의 [센터 직원 계정 관리](07-api-specification.md#staff-accounts)는 앱 관리자와 해당 최고 관리자를 구분해요. 이력 조회 권한이 있는 코치는 자기 센터 계정 변경 이력에서 시각·처리자 아이디·행위만 볼 수 있어요.
 
 | 관리자 기능 | 대표 함수 | 공통으로 쓰는 처리 |
 |---|---|---|
@@ -706,7 +707,7 @@ V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#ad
 |---|---|---|
 | 로컬 골격 전 | Spring Boot 버전과 springdoc·Flyway·Testcontainers 호환(결정 D13), DB 함수 호출부의 JdbcClient 병용(D2 메모), Spring 접속 역할과 작업별 권한 배치([06 역할 표](06-security.md#roles)에서 공통 로그인 확정) | 스키마·기본 권한과 서버 연결 |
 | 인증 구현 전 | 세션 표의 최근 인증 시각 판정(재확인은 같은 세션의 시각 기록, 번호 변경 10분은 사용자 결정 2026-12-20. 허용 시간은 결정, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 인증 표 열 이름, 비밀번호 해시 방식, 관리자 계정 표 배치 | 가입 완료·탈퇴·미완료 계정 정리와 관리자 권한 매핑·미완료 정리 제외 |
-| 관리자 계정 관리 구현 전 | [쿠키·무활동·제한 세션](07-api-specification.md#admin-auth)은 확정. AM·ST의 변경 결과·기록 및 지원 권한은 후속 | 순서 6 |
+| 관리자 계정 관리 구현 전 | [쿠키·무활동·제한 세션](07-api-specification.md#admin-auth)은 확정. V19에서 발급·초기화·직원 관리 결과와 이력을 구현했다. 지원 접속과 전체 업무 이력은 후속 | 순서 6 |
 | 첫 예약 구현 전 | 새 환경에서 잠금 대기·문장 시간 초과 값(재검증), 요청 결과 보관 기간(30일 결정 유지) | 경합 처리와 안전하게 재시도할 수 있는 기간 |
 | 알림 구현 전 | 발송 작업자 주기(푸시 제공자 Expo, 만료 알림 시각은 결정) | 예약 작업과 발송 대상 |
 | 클라우드 배포 전 | DB 공급자(D6)·앱 서버 호스팅(D7)·SMS 업체(D8), 공급자의 SET ROLE·백업 복원 방식 | 배포와 운영 |

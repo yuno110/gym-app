@@ -298,6 +298,75 @@ export type RosterEntry = {
     waitNo: string | null;
 };
 
+export type CoachesSuccess = {
+    data: Coaches;
+    error: null;
+    ok: true;
+};
+
+export type Coaches = Array<Coach>;
+
+export type Coach = {
+    accountId: string;
+    active: boolean;
+    loginId: string;
+    permissions: StaffPermissions;
+    version: number;
+};
+
+/**
+ * U43 선행 권한을 포함한 전체 선택 목록. 빈 배열 허용. 자동 부여하지 않는다.
+ */
+export type StaffPermissions = Array<'schedule_read' | 'roster_read' | 'attendance_write' | 'notice_read' | 'member_read' | 'application_manage' | 'pass_read' | 'pass_manage' | 'class_manage' | 'booking_manage' | 'notice_manage' | 'history_read'>;
+
+export type CoachIssueBody = {
+    /**
+     * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
+     */
+    loginId: string;
+    permissions: StaffPermissions;
+    requestId: string;
+};
+
+export type StaffIssuedSuccess = {
+    data: StaffIssued;
+    error: null;
+    ok: true;
+};
+
+export type StaffIssued = StaffRef | {
+    accountId: string;
+    readonly temporaryPassword: string;
+    temporaryUntil: string;
+};
+
+export type StaffRef = {
+    accountId: string;
+};
+
+export type CoachSuccess = {
+    data: Coach;
+    error: null;
+    ok: true;
+};
+
+export type StaffVersionBody = {
+    expectedVersion: number;
+    requestId: string;
+};
+
+export type StaffRefSuccess = {
+    data: StaffRef;
+    error: null;
+    ok: true;
+};
+
+export type CoachPermissionsBody = {
+    expectedVersion: number;
+    permissions: StaffPermissions;
+    requestId: string;
+};
+
 export type RequestKeyBody = {
     requestId: string;
 };
@@ -510,6 +579,19 @@ export type AdjustBody = {
     requestId: string;
 };
 
+export type StaffHistorySuccess = {
+    data: StaffHistory;
+    error: null;
+    ok: true;
+};
+
+export type StaffHistory = Array<{
+    accountId?: string;
+    actorLoginId: string;
+    occurredAt: string;
+    operation: 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach';
+}>;
+
 export type AdminCentersSuccess = {
     data: AdminCenters;
     error: null;
@@ -522,7 +604,58 @@ export type Center = {
     adminId: string;
     centerId: string;
     centerName: string;
+    permissions: StaffPermissions;
     role: 'head' | 'coach';
+    version: number;
+};
+
+export type StaffAccountsSuccess = {
+    data: StaffAccounts;
+    error: null;
+    ok: true;
+};
+
+export type StaffAccounts = Array<StaffAccount>;
+
+export type StaffAccount = {
+    accountId: string;
+    centerId: string;
+    loginId: string;
+    role: 'head';
+    version: number;
+} | {
+    accountId: string;
+    centerId: null;
+    loginId: string;
+    role: 'app_admin';
+    version: null;
+};
+
+export type StaffAccountSuccess = {
+    data: StaffAccount;
+    error: null;
+    ok: true;
+};
+
+export type StaffCentersSuccess = {
+    data: StaffCenters;
+    error: null;
+    ok: true;
+};
+
+export type StaffCenters = Array<{
+    address: string;
+    centerId: string;
+    headIssued: boolean;
+    name: string;
+}>;
+
+export type HeadIssueBody = {
+    /**
+     * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
+     */
+    loginId: string;
+    requestId: string;
 };
 
 export type QueryBody = AdminCommand;
@@ -571,6 +704,51 @@ export type AdminCommand = {
         waitCapacity: number | null;
     };
     operation: 'create_class';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        /**
+         * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
+         */
+        loginId: string;
+        permissions: StaffPermissions;
+    };
+    operation: 'issue_coach';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        accountId: string;
+        expectedVersion: number;
+    };
+    operation: 'deactivate_coach';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        accountId: string;
+        expectedVersion: number;
+        permissions: StaffPermissions;
+    };
+    operation: 'replace_coach_permissions';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        accountId: string;
+        expectedVersion: number;
+        permissions: StaffPermissions;
+    };
+    operation: 'reactivate_coach';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        accountId: string;
+        expectedVersion: number;
+    };
+    operation: 'reset_coach';
     requestId: string;
 } | {
     centerId: string;
@@ -670,6 +848,24 @@ export type AdminCommand = {
     };
     operation: 'admin_cancel_wait';
     requestId: string;
+} | {
+    centerId?: null;
+    input: {
+        accountId: string;
+        expectedVersion: number;
+    };
+    operation: 'reset_head';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        /**
+         * 앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자
+         */
+        loginId: string;
+    };
+    operation: 'issue_head';
+    requestId: string;
 };
 
 export type CommandResultSuccess = {
@@ -683,8 +879,23 @@ export type CommandResult = AdminQueryResult;
 export type AdminQueryResult = {
     state: 'UNKNOWN';
 } | {
-    result: Approved | BookingResult | CenterMemberResult | ClassResult | ClassTypeResult | Empty | HoldResult | JoinResult | PassResult;
+    result: Approved | BookingResult | CenterMemberResult | ClassResult | ClassTypeResult | Empty | HoldResult | JoinResult | PassResult | StaffRef;
     state: 'DONE';
+};
+
+export type EmptyWritable = {
+    [key: string]: never;
+};
+
+export type StaffIssuedSuccessWritable = {
+    data: StaffIssuedWritable;
+    error: null;
+    ok: true;
+};
+
+export type StaffIssuedWritable = StaffRef | {
+    accountId: string;
+    temporaryUntil: string;
 };
 
 export type AdminInitialPasswordData = {
@@ -1236,6 +1447,332 @@ export type GetClassRosterResponses = {
 };
 
 export type GetClassRosterResponse = GetClassRosterResponses[keyof GetClassRosterResponses];
+
+export type ListCoachesData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/coaches';
+};
+
+export type ListCoachesErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListCoachesError = ListCoachesErrors[keyof ListCoachesErrors];
+
+export type ListCoachesResponses = {
+    /**
+     * 성공
+     */
+    200: CoachesSuccess;
+};
+
+export type ListCoachesResponse = ListCoachesResponses[keyof ListCoachesResponses];
+
+export type IssueCoachData = {
+    body: CoachIssueBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/coaches';
+};
+
+export type IssueCoachErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type IssueCoachError = IssueCoachErrors[keyof IssueCoachErrors];
+
+export type IssueCoachResponses = {
+    /**
+     * 성공
+     */
+    200: StaffIssuedSuccess;
+};
+
+export type IssueCoachResponse = IssueCoachResponses[keyof IssueCoachResponses];
+
+export type GetCoachData = {
+    body?: never;
+    path: {
+        centerId: string;
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}';
+};
+
+export type GetCoachErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetCoachError = GetCoachErrors[keyof GetCoachErrors];
+
+export type GetCoachResponses = {
+    /**
+     * 성공
+     */
+    200: CoachSuccess;
+};
+
+export type GetCoachResponse = GetCoachResponses[keyof GetCoachResponses];
+
+export type DeactivateCoachData = {
+    body: StaffVersionBody;
+    path: {
+        centerId: string;
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}/deactivate';
+};
+
+export type DeactivateCoachErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type DeactivateCoachError = DeactivateCoachErrors[keyof DeactivateCoachErrors];
+
+export type DeactivateCoachResponses = {
+    /**
+     * 성공
+     */
+    200: StaffRefSuccess;
+};
+
+export type DeactivateCoachResponse = DeactivateCoachResponses[keyof DeactivateCoachResponses];
+
+export type ReplaceCoachPermissionsData = {
+    body: CoachPermissionsBody;
+    path: {
+        centerId: string;
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}/permissions';
+};
+
+export type ReplaceCoachPermissionsErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ReplaceCoachPermissionsError = ReplaceCoachPermissionsErrors[keyof ReplaceCoachPermissionsErrors];
+
+export type ReplaceCoachPermissionsResponses = {
+    /**
+     * 성공
+     */
+    200: StaffRefSuccess;
+};
+
+export type ReplaceCoachPermissionsResponse = ReplaceCoachPermissionsResponses[keyof ReplaceCoachPermissionsResponses];
+
+export type ReactivateCoachData = {
+    body: CoachPermissionsBody;
+    path: {
+        centerId: string;
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}/reactivate';
+};
+
+export type ReactivateCoachErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ReactivateCoachError = ReactivateCoachErrors[keyof ReactivateCoachErrors];
+
+export type ReactivateCoachResponses = {
+    /**
+     * 성공
+     */
+    200: StaffIssuedSuccess;
+};
+
+export type ReactivateCoachResponse = ReactivateCoachResponses[keyof ReactivateCoachResponses];
+
+export type ResetCoachData = {
+    body: StaffVersionBody;
+    path: {
+        centerId: string;
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/coaches/{accountId}/reset';
+};
+
+export type ResetCoachErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ResetCoachError = ResetCoachErrors[keyof ResetCoachErrors];
+
+export type ResetCoachResponses = {
+    /**
+     * 성공
+     */
+    200: StaffIssuedSuccess;
+};
+
+export type ResetCoachResponse = ResetCoachResponses[keyof ResetCoachResponses];
 
 export type AdminCancelHoldData = {
     body: RequestKeyBody;
@@ -1795,6 +2332,49 @@ export type AdjustUsesResponses = {
 
 export type AdjustUsesResponse = AdjustUsesResponses[keyof AdjustUsesResponses];
 
+export type ListStaffHistoryData = {
+    body?: never;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/staff-history';
+};
+
+export type ListStaffHistoryErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListStaffHistoryError = ListStaffHistoryErrors[keyof ListStaffHistoryErrors];
+
+export type ListStaffHistoryResponses = {
+    /**
+     * 성공
+     */
+    200: StaffHistorySuccess;
+};
+
+export type ListStaffHistoryResponse = ListStaffHistoryResponses[keyof ListStaffHistoryResponses];
+
 export type AdminCancelWaitData = {
     body: RequestKeyBody;
     path: {
@@ -1883,6 +2463,225 @@ export type AdminCentersResponses = {
 };
 
 export type AdminCentersResponse = AdminCentersResponses[keyof AdminCentersResponses];
+
+export type ListStaffAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/platform/accounts';
+};
+
+export type ListStaffAccountsErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListStaffAccountsError = ListStaffAccountsErrors[keyof ListStaffAccountsErrors];
+
+export type ListStaffAccountsResponses = {
+    /**
+     * 성공
+     */
+    200: StaffAccountsSuccess;
+};
+
+export type ListStaffAccountsResponse = ListStaffAccountsResponses[keyof ListStaffAccountsResponses];
+
+export type GetStaffAccountData = {
+    body?: never;
+    path: {
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/platform/accounts/{accountId}';
+};
+
+export type GetStaffAccountErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type GetStaffAccountError = GetStaffAccountErrors[keyof GetStaffAccountErrors];
+
+export type GetStaffAccountResponses = {
+    /**
+     * 성공
+     */
+    200: StaffAccountSuccess;
+};
+
+export type GetStaffAccountResponse = GetStaffAccountResponses[keyof GetStaffAccountResponses];
+
+export type ResetHeadData = {
+    body: StaffVersionBody;
+    path: {
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/platform/accounts/{accountId}/reset';
+};
+
+export type ResetHeadErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ResetHeadError = ResetHeadErrors[keyof ResetHeadErrors];
+
+export type ResetHeadResponses = {
+    /**
+     * 성공
+     */
+    200: StaffIssuedSuccess;
+};
+
+export type ResetHeadResponse = ResetHeadResponses[keyof ResetHeadResponses];
+
+export type ListStaffCentersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/platform/centers';
+};
+
+export type ListStaffCentersErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListStaffCentersError = ListStaffCentersErrors[keyof ListStaffCentersErrors];
+
+export type ListStaffCentersResponses = {
+    /**
+     * 성공
+     */
+    200: StaffCentersSuccess;
+};
+
+export type ListStaffCentersResponse = ListStaffCentersResponses[keyof ListStaffCentersResponses];
+
+export type IssueHeadData = {
+    body: HeadIssueBody;
+    path: {
+        centerId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/platform/centers/{centerId}/head';
+};
+
+export type IssueHeadErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type IssueHeadError = IssueHeadErrors[keyof IssueHeadErrors];
+
+export type IssueHeadResponses = {
+    /**
+     * 성공
+     */
+    200: StaffIssuedSuccess;
+};
+
+export type IssueHeadResponse = IssueHeadResponses[keyof IssueHeadResponses];
 
 export type GetCommandResultData = {
     body: AdminCommand;

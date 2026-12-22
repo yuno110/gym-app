@@ -88,7 +88,7 @@ export async function failure(pending: Exchange<unknown>, status: number, code: 
 }
 
 export function report() {
-  assert.equal(covered.size, 64);
+  assert.equal(covered.size, 77);
   assert.deepEqual([...statuses].sort(), [200, 400, 401, 403, 409, 429, 503]);
   console.log('Spring HTTP: ' + calls + ' calls, ' + covered.size + ' successful operations, statuses ' +
     [...statuses].sort().join(', '));

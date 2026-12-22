@@ -8,7 +8,7 @@ import { client as adminClient } from './generated/admin/client.gen';
 import { capture, failure, report, requestValidator, success } from './tools/verify';
 
 type Fixtures = {
-  port: number; centerId: string; otherCenter: string; temporary: string; member: string;
+  port: number; centerId: string; otherCenter: string; operatorPassword: string; member: string;
   share: string; service: string; privacy: string; today: string;
   signup: { phone: string; code: string; nextPhone: string; nextCode: string };
 };
@@ -27,9 +27,9 @@ const day = (offset: number) => new Date(Date.parse(f.today) + offset * 86400000
 
 // Node Fetch에는 브라우저 쿠키 저장소가 없다. 시험에서만 응답 쿠키를 다음 한 요청에 직접 연결한다.
 const headers = { Origin: 'http://localhost:5173', 'X-Admin-Request': '1' } as const;
-async function signInAdmin() {
+async function signInAdmin(temporary: string) {
   const loginId = ' Contract.Head ';
-  const first = await success(admin.adminLogin({ headers, body: { loginId, password: f.temporary } }));
+  const first = await success(admin.adminLogin({ headers, body: { loginId, password: temporary } }));
   assert.equal(first.passwordChangeRequired, true);
   await failure(admin.adminMe({ auth: first.accessToken }), 403, 'ACCESS_DENIED');
   await success(admin.adminInitialPassword({ headers, auth: first.accessToken, body: { password } }));
@@ -253,8 +253,68 @@ async function bookings(a: string, b: string, first: string, second: string) {
   await success(member.disconnectCenter({ auth: b, path, body: key() }));
 }
 
+async function staffAccounts() {
+  const login = await success(admin.adminLogin({ headers, body: {
+    loginId: 'contract.operator', password: f.operatorPassword,
+  } }));
+  const auth = login.accessToken;
+  const gyms = await success(admin.listStaffCenters({ auth }));
+  assert.ok(gyms.some(gym => gym.centerId === path.centerId && !gym.headIssued));
+  const issue = { auth, path, body: { ...key(), loginId: 'contract.head' } };
+  const head = await success(admin.issueHead(issue));
+  assert.ok('temporaryPassword' in head);
+  const accountId = head.accountId;
+  const check = { auth, body: { ...path, requestId: issue.body.requestId,
+    operation: 'issue_head' as const, input: { loginId: issue.body.loginId } } };
+  assert.deepEqual(await success(admin.getCommandResult(check)), { state: 'DONE', result: { accountId } });
+  assert.deepEqual(await success(admin.issueHead(issue)), { accountId });
+  await signInAdmin(head.temporaryPassword);
+  const headPath = { accountId };
+  const account = await success(admin.getStaffAccount({ auth, path: headPath }));
+  assert.ok(account.role === 'head' && account.version === 1);
+  const input = { loginId: 'contract.coach', permissions: ['member_read', 'history_read', 'pass_read'] as admin.StaffPermissions };
+  const request = key();
+  const coach = await success(admin.issueCoach({ ...center, body: { ...input, ...request } }));
+  assert.ok('temporaryPassword' in coach);
+  const target = { auth: f.admin, path: { ...path, accountId: coach.accountId } };
+  assert.equal((await success(admin.listCoaches(center))).length, 1);
+  assert.ok((await success(admin.getCoach(target))).active);
+  await failure(admin.listCoaches({ auth, path }), 403, 'ACCESS_DENIED');
+  assert.ok(!(await success(admin.listStaffAccounts({ auth }))).some(row => row.accountId === coach.accountId));
+  const command = { ...path, ...request, input, operation: 'issue_coach' as const };
+  assert.deepEqual(await success(admin.getCommandResult({ auth: f.admin, body: command })),
+    { state: 'DONE', result: { accountId: coach.accountId } });
+  // 결과를 모르면 원 변경은 재전송하지 않는다.
+  assert.deepEqual(await success(admin.getCommandResult({ auth: f.admin, body: { ...command, ...key() } })),
+    { state: 'UNKNOWN' });
+  const restricted = await success(admin.adminLogin({ headers, body: {
+    loginId: input.loginId, password: coach.temporaryPassword,
+  } }));
+  await success(admin.adminInitialPassword({ auth: restricted.accessToken, headers, body: { password } }));
+  const worker = await success(admin.adminLogin({ headers, body: { loginId: input.loginId, password } }));
+  const scope = { auth: worker.accessToken, path };
+  assert.ok((await success(admin.listStaffHistory(scope))).every(row => !('accountId' in row)));
+  await success(admin.replaceCoachPermissions({ ...target, body: { ...key(), permissions: [], expectedVersion: 1 } }));
+  await failure(admin.listStaffHistory(scope), 403, 'ACCESS_DENIED');
+  await failure(admin.deactivateCoach({ ...target, body: { ...key(), expectedVersion: 1 } }), 409, 'STATE_CHANGED');
+  await success(admin.resetCoach({ ...target, body: { ...key(), expectedVersion: 2 } }));
+  await failure(admin.adminMe({ auth: worker.accessToken }), 401, 'SESSION_INVALID');
+  await success(admin.deactivateCoach({ ...target, body: { ...key(), expectedVersion: 3 } }));
+  await success(admin.reactivateCoach({ ...target, body: { ...key(), expectedVersion: 4, permissions: ['notice_read'] } }));
+  assert.equal((await success(admin.listStaffHistory(center))).length, 6);
+  return async () => {
+    const body = { ...key(), expectedVersion: 1 };
+    const reset = await success(admin.resetHead({ auth, path: headPath, body }));
+    assert.ok('temporaryPassword' in reset);
+    assert.deepEqual(await success(admin.getCommandResult({ auth, body: { operation: 'reset_head',
+      requestId: body.requestId, input: { accountId, expectedVersion: 1 } } })),
+      { state: 'DONE', result: { accountId } });
+    await success(admin.adminLogout({ headers, auth }));
+  };
+}
+
 async function main() {
-  await signInAdmin();
+  const resetHead = await staffAccounts();
   const a = await startup();
   const first = await registration(a);
   const second = await approve(f.member);
@@ -264,6 +324,7 @@ async function main() {
   await failure(member.signupStatus({ auth: a }), 401, 'SESSION_INVALID');
   await success(admin.adminLogout({ headers, auth: f.admin }));
   await failure(admin.adminMe({ auth: f.admin }), 401, 'SESSION_INVALID');
+  await resetHead();
   report();
 }
 

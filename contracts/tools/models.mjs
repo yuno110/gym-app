@@ -45,6 +45,24 @@ const card = {
 };
 
 export const models = {
+  StaffCenters: array(object({ centerId: uuid, name: text, address: text, headIssued: bool })),
+  StaffAccount: { oneOf: [
+    object({ accountId: uuid, loginId: text, role: strings('head'), centerId: uuid, version: integer }),
+    object({ accountId: uuid, loginId: text, role: strings('app_admin'), centerId: nil, version: nil }),
+  ] },
+  StaffAccounts: array(ref('StaffAccount')),
+  StaffPermissions: { ...array(strings('schedule_read', 'roster_read', 'attendance_write', 'notice_read',
+    'member_read', 'application_manage', 'pass_read', 'pass_manage', 'class_manage', 'booking_manage',
+    'notice_manage', 'history_read')), maxItems: 12, uniqueItems: true,
+    description: 'U43 선행 권한을 포함한 전체 선택 목록. 빈 배열 허용. 자동 부여하지 않는다.' },
+  Coach: object({ accountId: uuid, loginId: text, active: bool, permissions: ref('StaffPermissions'), version: integer }),
+  Coaches: array(ref('Coach')),
+  StaffRef: object({ accountId: uuid }),
+  StaffIssued: { oneOf: [ref('StaffRef'), object({ accountId: uuid,
+    temporaryPassword: { type: 'string', readOnly: true }, temporaryUntil: instant })] },
+  StaffHistory: array(object({ occurredAt: instant, actorLoginId: text,
+    operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
+      'deactivate_coach', 'reactivate_coach'), accountId: uuid }, ['occurredAt', 'actorLoginId', 'operation'])),
   Empty: object({}),
   Registration: object({ registered: bool }),
   // 06·37은 지워진 신청의 같은 요청 키를 대조할 때 빈 객체도 돌려준다.

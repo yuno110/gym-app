@@ -424,7 +424,7 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 | 계정·소속·실행 권한 | V2 31·32·35, V4 04, V16 lock_namespace | [V17](../src/main/resources/db/migration/V17__admin_accounts.sql) | 37·38, 전용 역할, 단일 소속·센터당 최고 관리자 하나. 기존 미분류 데이터는 유지하고 임의의 권한을 부여하지 않는다 |
 | 주체·발급 | V4 grant_admin·check_actor | V17 | O3와 업무·조회 RLS에 새 경계 적용. 최초 앱 관리자 CLI 및 센터별 발급·초기화 내부 함수 |
 | 인증·본인 조회 | V2 회원 로그인·세션·회전 | [V18](../src/main/resources/db/migration/V18__admin_web_sessions.sql) | 회원 경로 분리, 관리자 로그인·갱신·제한 세션·잠금·본인 확인 및 소속 |
-| 미이관 | 관리자 웹 후속 요청 | 순서 6 후속 | AM3~11·ST1~5, 업무별 제한 및 지원 읽기, 변경 이력과 X8 확장 |
+| 후속 | 관리자 웹 요청 | V19 및 순서 6 후속 | 아래 계정 관리부터 반영한다. 센터 개설·수정, 지원 연결, 나머지 업무와 전체 Y9는 후속이다 |
 
 ### V17·V18 관리자 인증 권한
 
@@ -439,7 +439,21 @@ V16은 조회 집계와 OTP를 분리한다. 배포 거래에서만 배포 계�
 | `gym_admin_grant` | 38 활성 소속의 account_id·center_id·active SELECT. O3 부여도 해당 U의 단일 C만 허용. `gym_op_admin`의 부여·회수 EXECUTE는 유지 |
 | `gym_actor_check`·`gym_admin_read`·`gym_link_read`·`gym_result_read` | `gym_auth` 소유 DEFINER `admin_head` EXECUTE. `check_actor`의 관리자 분기와 조회 역할 3개의 04 제한 정책에서 활성 최고 관리자·같은 C·일반 세션을 강제한다. 04 유효 A를 별도로 확인한다. 코치·앱 관리자·미분류는 기존 업무와 관리자 X8 접근 불가 |
 
-센터 내부 함수는 격리 시험에서만 호출한다. AM·ST 발급 HTTP와 성공 이력, 요청 키·결과 확인을 함께 구현하기 전에는 앱 접속 역할에 실행권을 열지 않는다.
+## V19 센터 직원 계정 (2026-12-22)
+
+[V19](../src/main/resources/db/migration/V19__staff_accounts.sql)는 37의 자격 ID, 38의 권한·버전, 25의 앱 관리자 주체와 39의 계정 변경 성공 이력을 추가한다. [13개 HTTP 경로와 Y3·X8](../../docs/backend/07-api-specification.md#staff-accounts)은 V17 내부 발급·초기화, V18 본인 인증을 사용한다. 기존 회원과 미분류 행을 유지하며 기존 관리자의 역할을 추정하거나 옮기지 않는다.
+
+### V19 센터 직원 계정 권한
+
+V17의 발급·초기화 내부 함수는 V19의 변경 함수에서만 호출한다. `gym_app`은 여전히 내부 함수를 직접 실행할 수 없다. 새 역할은 없다. `gym_deploy`·`gym_auth`의 배포용 SET과 `gym_auth`의 private CREATE, 트리거 설치에 쓰는 `gym_deploy`의 함수 실행권은 같은 거래에서 회수한다. 모든 함수의 search_path는 비어 있고 PUBLIC EXECUTE는 없다.
+
+| 역할 | 추가 권한과 정책 |
+|---|---|
+| `gym_app` | private의 `staff_read`·`staff_command`·`staff_result` EXECUTE만 추가한다. Y3 `admin_centers`는 반환 형식을 교체하고 다시 EXECUTE를 준다. 04·05·25·31~39 표와 열에 직접 권한이 없다 |
+| `gym_deploy` | 37 자격 ID, 38 권한·버전, 25 주체 종류를 추가한다. 39 `private.staff_events` 소유, ENABLE·FORCE RLS. `staff_permissions`·`valid_staff_permissions`는 내부 invoker |
+| `gym_auth` | 위 진입점과 `rotate_app_qualification` 트리거 함수의 DEFINER 소유자다. 37 회수 시 기존 32 삭제, 재부여 시 자격 ID 교체. 기존 37·38 SELECT, 38 UPDATE(version·permissions) 추가, 코치와 앱 관리자의 최고 관리자 버전 변경을 구분한다. 04 미회수 대상 A 조회는 앱 관리자에게 최고 관리자, 최고 관리자에게 자기 센터 코치만 추가한다. 05 주소 SELECT와 앱 관리자 전체 센터 조회, 앱 관리자·해당 최고 관리자 잠금용 UPDATE(id)는 WITH CHECK(false)다 |
+| `gym_auth` 결과와 기록 | 25의 주체 종류·ID·동작·R·입력 해시·결과 코드·참조 SELECT·INSERT는 해당 주체의 계정 관리 동작만 허용한다. 39 SELECT는 유효 A와 활성 소속 및 최고 관리자 또는 이력 권한이 필요하다. INSERT는 발생 시각·센터·처리 계정·당시 자격 또는 A·동작·대상·버전만 허용하고 주체와 대상 소속·버전을 확인한다. 25·39 UPDATE·DELETE 권한은 없다 |
+| `gym_auth` 내부 호출 | `staff_permissions`·`valid_staff_permissions`·`request_lock_key`·`lock_request_key`·`command_input_hash`·`resolve_result` EXECUTE를 추가한다. `staff_actor`·`staff_result_scope`·`staff_request`는 내부 invoker다. O2·O3 운영 역할과 기존 업무 조회 역할은 그대로 둔다 |
 
 ## 미이식 옛 이관(다음 V 파일 대상)
 

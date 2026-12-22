@@ -13,6 +13,9 @@ const schemes = { memberBearer: bearer('member_app'), adminBearer: bearer('admin
 function request(name, raw) {
   const fields = structuredClone(raw.properties);
   const required = raw.required;
+  if (['HeadIssueBody', 'CoachIssueBody'].includes(name)) fields.loginId = { type: 'string' };
+  if (fields.expectedVersion) fields.expectedVersion = { type: 'integer', minimum: 1, maximum: 2147483647 };
+  if (fields.permissions) fields.permissions = ref('StaffPermissions');
   if (fields.loginId) fields.loginId.description = '앞뒤 공백을 제외한 영문·숫자·점·밑줄·하이픈 4~30자';
   if (fields.phone) fields.phone.pattern = '^010[0-9]{8}$';
   if (fields.code) fields.code.pattern = '^[0-9]{6}$';
@@ -102,13 +105,14 @@ function queryVariant({ operationId, tags, result }, body, params) {
     operation: literal(operation), requestId: uuid, centerId: byCenter ? uuid : nil,
     input: input.length === 1 ? input[0] : { oneOf: input },
   }, byCenter ? ['operation', 'requestId', 'centerId', 'input'] : ['operation', 'requestId', 'input']);
-  return { role: tags[0], result, shape };
+  // 발급 응답의 일회용 임시 비밀번호와 기한은 X8의 결과 타입에서 제외한다.
+  return { role: tags[0], result: result === 'StaffIssued' ? 'StaffRef' : result, shape };
 }
 
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 14 : 13);
+    assert.equal(entries.length, role === 'member' ? 14 : 20);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [
@@ -128,6 +132,7 @@ export function contract({ spec, errors }) {
     schemas[name] = object(raw[name].properties);
   }
   schemas.Center.properties.role = strings('head', 'coach');
+  schemas.Center.properties.permissions = ref('StaffPermissions');
   schemas.AdminCenters = { type: 'array', maxItems: 1, items: ref('Center') };
   schemas.Access.properties.expiresAt.description = '접근 토큰 만료 시각(Unix 초)';
   schemas.AppVersion.properties.platform = platform;

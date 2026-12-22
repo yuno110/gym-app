@@ -42,10 +42,18 @@ V15·16의 HTTP와 PostgreSQL 시험은 `ProfileIntegrationTest`(04·X8, 경합�
 
 ### 순서 6 관리자 인증 (2026-12-22 작성 단계)
 
-V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md#admin-auth)를 구현한다. [역할·권한 및 CLI](../../../backend/README.md#admin-auth)와 [결정 및 남은 의존성](../../backend/admin-web-request-answers.md#admin-auth-implementation)을 적용했다. 첫 앱 관리자 생성과 단독 복구는 운영 명령이며 센터 직원 발급·재발급·코치 비활성화는 아직 격리 시험의 내부 함수 범위다. 기존 센터 업무와 관리자 X8은 활성 최고 관리자의 같은 C·현재 A만 허용한다.
+V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md#admin-auth)를 구현한다. [역할·권한 및 CLI](../../../backend/README.md#admin-auth)와 [결정 및 남은 의존성](../../backend/admin-web-request-answers.md#admin-auth-implementation)을 적용했다. 첫 앱 관리자 생성과 단독 복구는 운영 명령이며 센터 직원 발급·재발급·코치 비활성화는 이 시점에는 격리 시험의 내부 함수 범위다. 기존 센터 업무와 관리자 X8은 활성 최고 관리자의 같은 C·현재 A만 허용한다.
 
 - PostgreSQL 17의 V14 → V16 → V18 이관, 기존 데이터 보존·미분류 차단·재실행, 역할과 강제 RLS를 검사했다. 관리자 HTTP에서 임시값 동시 소진·한계 시각·비밀번호 확인과 변경, 로그인과 IP 잠금, 재발급·로그아웃·자격 회수와 브라우저 출처·갱신을 확인했다. 이전 날짜 이동 시험 두 건은 무활동 기한이 지나면 새 세션을 준비하도록 수정했다.
 - `gradlew.bat test --rerun --console=plain` 전체 274건(기존 264건과 관리자 10건)에서 실패·오류·건너뜀은 각 0건이었다. OpenAPI와 두 SDK를 재생성하고 [계약 시험](../../../contracts/README.md)에서 64개 호출을 확인했다. 운영 계정, 실제 브라우저 및 화면, 순서 7과 10단계는 포함하지 않았다.
+
+### 순서 6 관리자 계정 관리 (2026-12-22 작성 단계)
+
+기준 `5f342085d925728e41ccc48eb93f3c046a862333`에서 [V19](../../../backend/docs/flyway-migration-map.md)와 [앱 관리자 고유 업무 5개·센터 직원 관리 8개](../../backend/07-api-specification.md#staff-accounts)를 추가했다. [사용자 결정 5건](../../backend/admin-web-request-answers.md#staff-implementation)을 반영했다. 기존 센터에 최고 관리자를 한 거래로 발급하고 최고 관리자만 자기 센터 코치를 관리한다. Y3에서 권한과 편집 버전을, X8에서 원 주체의 결과 한 건을 확인한다. 39에는 이번 변경 7종의 성공만 기록한다.
+
+- 격리 PostgreSQL 17에서 V14 → V16 → V18 → V19와 재실행, 회원·미분류 행 유지, NOLOGIN과 강제 RLS, 역할별 함수 권한을 확인했다. `StaffAccountIntegrationTest` 8건에서 가상 계정 HTTP, 9개 의존 조합, 동시 중복 발급·편집, 비활성화·세션 폐기, 자격·A 회수와 재부여, 처리 중 UNKNOWN과 롤백을 확인했다.
+- `backend/`에서 `gradlew.bat test --rerun --console=plain`을 실행해 282건(기존 274건)에서 실패·오류·건너뜀이 각각 0건이었다. [계약 시험](../../../contracts/README.md#staff-accounts)은 OpenAPI와 양쪽 SDK 재생성, strict 타입 검사, HTTP 157회로 전체 77개 호출을 대조했다.
+- 웹 개설·수정·지원 접속, 다른 앱 관리자 초기화, 전체 업무 이력과 코치별 나머지 업무는 순서 6 후속이다. 실제 계정·화면, 순서 7, 10단계는 포함하지 않았다.
 
 ## 로컬 골격 전에
 

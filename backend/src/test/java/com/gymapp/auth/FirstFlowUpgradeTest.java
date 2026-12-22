@@ -47,7 +47,9 @@ class FirstFlowUpgradeTest {
 					insert into private.auth_sessions(account_id,audience,last_active_at,expires_at)
 					  select id,case kind when 'member' then 'member_app' else 'admin_web' end,now(),now()+interval '1 day'
 					  from private.accounts""");
-			assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("18")
+					.load().migrate().migrationsExecuted).isEqualTo(2);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships), (select count(*) from private.auth_sessions),
 					  k.login_id, private.admin_enabled(k.id), a.revoked_at

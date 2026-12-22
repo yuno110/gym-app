@@ -37,7 +37,7 @@ import tools.jackson.databind.JsonNode;
 class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 
 	private static final String[] AUTH_TABLES = { "accounts", "auth_sessions", "auth_refresh_tokens", "otp_challenges",
-			"password_failures", "phone_status_lookups", "app_admins", "admin_memberships" };
+			"password_failures", "phone_status_lookups", "app_admins", "admin_memberships", "staff_events" };
 
 	private final SecureRandom random = new SecureRandom();
 
@@ -150,7 +150,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 						+ "app_admins:gym_deploy:truetrue,auth_refresh_tokens:gym_deploy:truetrue,"
 						+ "auth_sessions:gym_deploy:truetrue,otp_challenges:gym_deploy:truetrue,"
 						+ "password_failures:gym_deploy:truetrue,pending_commands:gym_deploy:truetrue,"
-						+ "phone_status_lookups:gym_deploy:truetrue,shedlock:gym_deploy:truetrue");
+						+ "phone_status_lookups:gym_deploy:truetrue,shedlock:gym_deploy:truetrue,staff_events:gym_deploy:truetrue");
 
 			// 잠금 표를 제외한 private 정책은 함수 소유자만 대상으로 한다.
 			assertThat(queryString(c, """
