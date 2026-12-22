@@ -16,7 +16,7 @@
 | 인증 | 31 계정 id=U, 32 세션의 id=S와 account_id=U 동시 일치 | 관리자 전용을 제외한 본인 가입 상태, 미완료자의 조건부 가입 |
 | 회원 N | 인증과 01.auth_user_id=U | 본인 계정·신청·설정·예외 알림, 센터 검색 |
 | 등록 M(C) | 회원 N과 08.id=M, center_id=C, member_id=N, status=active | 해당 센터 노출 자료와 이 M의 권·예약 |
-| 앱 관리자 | 일반 S, 37의 U와 미회수 자격 | 본인 확인·전체 센터 목록·최고 관리자 및 앱 관리자 계정 조회·최고 관리자 발급과 초기화 및 해당 X8. [V22](#v22-app)부터 선택한 C의 센터 업무 18개와 그 X8. [V23](#v23-app)부터 선택한 C의 직원 관리 8개와 그 X8 |
+| 앱 관리자 | 일반 S, 37의 U와 미회수 자격 | 본인 확인·전체 센터 목록·최고 관리자 및 앱 관리자 계정 조회·최고 관리자 발급과 초기화 및 해당 X8. [V22](#v22-app)부터 선택한 C의 센터 업무 18개와 그 X8. [V23](#v23-app)부터 선택한 C의 직원 관리 8개와 그 X8. [V24](#v24-app)부터 센터 상세·생성·기본 정보 수정과 그 X8 |
 | 센터 코치 | 일반 S, 38의 활성 코치, 해당 C의 본인 미회수 04 | [업무별 권한표](07-api-specification.md#staff-business)에 따른 요청과 응답만 허용한다. V21까지 `history_read`는 계정 변경 시각·처리자 아이디·행위만 제공한다. [U52 적용 후](#app-admin)에는 앱 관리자 아이디를 뺀다 |
 | 관리자 A(C) | 일반 S, 38의 활성 최고 관리자와 04.id=A, auth_user_id=U, center_id=C, revoked_at IS NULL | 해당 센터의 명시된 관리자 호출만 |
 | 운영·작업 | Spring 안의 각 작업과 허용 함수, 운영 CLI | 배포·운영, 예약 작업, 발송, 정리, 약관 W·DB 대조(terms 읽기 전용)를 분리 |
@@ -344,7 +344,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 02 | signup_status | 인증 조회 | 자기 01 존재만 |
 | 03 | complete_signup | 인증 즉시 | 1절 가입 조건, 완료 중복은 신규 생성 금지 |
 | 04 | update_profile | 회원 즉시 | 프로필 세 값만, 생일 정정도 나이 확인 |
-| 05 | search_centers | 회원 조회 | 기본 정보와 내 신청·등록 상태 |
+| 05 | search_centers | 회원 조회 | 최고 관리자를 발급한 센터의 기본 정보와 내 신청·등록 상태 |
 | 06~08 | request_join, cancel_join, delete_rejected_join | 회원 접수 | 본인 C·신청 J와 해당 상태 |
 | 09 | list_my_centers | 회원 조회 | active와 pending·표시 거절 카드, 본인 30일 미만 미읽음 여부를 active 센터별 일반 알림과 전역 예외로 나눠 집계. active가 없어도 서버 D(today) 포함 |
 | 10 | reorder_centers | 회원 즉시 | 본인 active 전체의 순열 |
@@ -598,3 +598,19 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 | `gym_deploy` | 새 IMMUTABLE INVOKER `app_reason(jsonb)` EXECUTE는 `gym_auth`·`gym_command_accept`·`gym_result_read`만 받는다. V22의 `app_arguments`도 이 함수를 쓴다 |
 
 `staff_app_center()`는 현재 주체가 미회수 앱 관리자이고 38 소속이 없을 때만 값을 준다. 직원이 설정값을 흉내 내도 열리지 않는다. 새 역할과 `gym_app`의 새 권한, PUBLIC EXECUTE는 없다. 이관 거래에서만 `gym_deploy`·`gym_auth`의 SET과 `gym_auth`의 private CREATE를 허용하고 회수한다.
+
+<a id="v24-app"></a>
+
+### V24 앱 관리자의 센터 생성·수정과 회원 검색 기준
+
+[V24](../../backend/src/main/resources/db/migration/V24__platform_centers.sql)는 센터 상세·생성·기본 정보 수정과 변경 2개의 결과 확인을 연다. HTTP 호출은 77개에서 80개가 된다.
+
+| 역할 | V24 권한·정책·함수 |
+|---|---|
+| `gym_app` | `platform_center`·`center_result`·`center_command` EXECUTE만 더한다. 05·11·이력의 표 권한과 `head_issued`·운영 함수 실행권은 없다 |
+| `gym_auth` 함수 | 위 세 함수와 `head_issued(C)`의 DEFINER 소유자다. 새 INVOKER `app_actor(t)`·`center_request`는 소유자 전용이다. `staff_result_scope`에 두 동작을 더해 25를 현재 자격으로만 읽고 쓴다 |
+| `gym_auth` 표 | 05의 phone·opening_hours·description SELECT를 더한다. `center_actions`에는 사유와 전후 값을 뺀 8개 열의 INSERT만 있고 `platform_action_add`가 현재 계정·자격과 두 동작으로 제한한다. 읽기 권한은 없다 |
+| `gym_center_provision` | 소유는 그대로다. `provision_center`·`edit_center` EXECUTE를 `gym_op_center`에 더해 `gym_auth`에도 준다. 05·11의 쓰기 권한은 넓히지 않는다 |
+| `gym_member_read`·`gym_command_exec` | `head_issued(C)` EXECUTE만 더한다. 참·거짓만 받으며 38은 읽지 못한다 |
+
+직원과 회원은 자격이 없어 세 호출 모두 `ACCESS_DENIED`다. 센터·회원 응답에는 앱 관리자 아이디·ID와 발급 여부를 넣지 않는다. 미발급 센터에 대한 06은 없는 센터와 같은 응답이다. 새 역할과 PUBLIC EXECUTE는 없다. 이관 거래에서만 `gym_deploy`를 포함한 5개 역할의 SET과 필요한 CREATE를 허용하고 회수한다.

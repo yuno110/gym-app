@@ -19,6 +19,7 @@ class CenterConcurrencyIntegrationTest extends CenterIntegrationTestSupport {
 	@Test
 	void concurrentJoinRequestsLeaveOnePendingRequest() throws Exception {
 		UUID center = provisionCenter("동시신청-" + UUID.randomUUID());
+		newAdmin(center);
 		String token = newMemberToken();
 		ensureTerms();
 		List<Reply> replies = concurrently(8, i -> () -> requestJoin(token, center, UUID.randomUUID()));
@@ -28,6 +29,7 @@ class CenterConcurrencyIntegrationTest extends CenterIntegrationTestSupport {
 
 		// 같은 R 을 동시에 보내도 결과는 하나(요청 키 잠금)
 		UUID other = provisionCenter("동시재전송-" + UUID.randomUUID());
+		newAdmin(other);
 		UUID r = UUID.randomUUID();
 		List<Reply> same = concurrently(8, i -> () -> requestJoin(token, other, r));
 		assertThat(countStatus(same, 200)).isEqualTo(8);

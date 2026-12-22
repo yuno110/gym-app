@@ -195,6 +195,7 @@ class CenterFlowIntegrationTest extends CenterIntegrationTestSupport {
 		UUID c3 = provisionCenter("순서짐C-" + UUID.randomUUID());
 		Admin a1 = newAdmin(c1);
 		Admin a2 = newAdmin(c2);
+		Admin a3 = newAdmin(c3);
 		String token = newMemberToken();
 		approveOk(a1, c1, join(token, c1));
 		approveOk(a2, c2, join(token, c2));
@@ -212,7 +213,6 @@ class CenterFlowIntegrationTest extends CenterIntegrationTestSupport {
 		assertFailure(reorder(token, List.of(c1, c1), UUID.randomUUID()), 400, "INVALID_INPUT");
 		assertThat(activeIds(token)).containsExactly(c2, c1);
 		// 새로 승인된 센터는 맨 뒤
-		Admin a3 = newAdmin(c3);
 		UUID pending = UUID.fromString(myCenters(token).data().path("requests").get(0).path("joinRequestId").asString());
 		approveOk(a3, c3, pending);
 		assertThat(activeIds(token)).containsExactly(c2, c1, c3);

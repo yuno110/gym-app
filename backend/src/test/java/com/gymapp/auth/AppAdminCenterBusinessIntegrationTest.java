@@ -175,6 +175,11 @@ class AppAdminCenterBusinessIntegrationTest extends HoldPassSupport {
 
 	// ---------------------------------------------------------------- 18개 업무
 
+	/** 미발급 센터에는 V24 전에 받은 신청만 있을 수 있다. */
+	private UUID asked(String token, UUID c, UUID unissued) throws Exception {
+		return c.equals(unissued) ? joinBeforeIssueRule(token, c) : join(token, c);
+	}
+
 	@Test
 	void allEighteenOperationsWorkInTwoCentersWithoutAffiliationOrAnIssuedHead() throws Exception {
 		UUID unissued = provisionCenter("최고 관리자 미발급");
@@ -183,12 +188,12 @@ class AppAdminCenterBusinessIntegrationTest extends HoldPassSupport {
 		for (UUID c : List.of(unissued, issued)) {
 			UUID k = change(c, "create_class_type", map("name", "필라테스"), "-");
 			String user = newMemberToken();
-			UUID j = join(user, c);
+			UUID j = asked(user, c, unissued);
 			assertThat(data(listJoins(app, c)).get(0).path("joinRequestId").asString()).isEqualTo(j.toString());
 			change(c, "approve_join", approval(c, j), "-");
 			UUID m = UUID.fromString(data(approvedLink(app, c, j)).path("centerMemberId").asString());
 			Member n = new Member(user, m);
-			change(c, "reject_join", map("joinRequestId", join(newMemberToken(), c)), "-");
+			change(c, "reject_join", map("joinRequestId", asked(newMemberToken(), c, unissued)), "-");
 			Gym gym = new Gym(c, app, k);
 			Map<String, Object> pass = input(passBody(m, "count", 10, null, today(), today().plusDays(30), List.of(k)));
 			pass.put("holdDaysLimit", 10);
@@ -198,7 +203,8 @@ class AppAdminCenterBusinessIntegrationTest extends HoldPassSupport {
 			UUID l = change(c, "create_class", input(lessonBody(k, "수업", start, start.plusSeconds(3000), 1, 2, true)), "-");
 			UUID b = change(c, "admin_book", map("centerMemberId", m, "classId", l, "passId", p), "-");
 			assertThat(roster(app, c, l).path("confirmed").get(0).path("bookingId").asString()).isEqualTo(b.toString());
-			Member w = registered(gym);
+			String second = newMemberToken();
+			Member w = registered(gym, second, asked(second, c, unissued));
 			UUID wait = waitOk(w, l, holdPass(gym, w));
 			change(c, "admin_cancel_wait", map("bookingId", wait), "-");
 			change(c, "admin_cancel_booking", cancelInput(c, m, b), log("{\"status\": \"confirmed\", \"remaining_uses\": 9}",

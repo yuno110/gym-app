@@ -50,6 +50,21 @@ const coachResets: admin.StaffVersionBody[] = [{ requestId: id, expectedVersion:
 // @ts-expect-error 코치 발급에는 reason 키가 없다.
 const coachReason: admin.CoachIssueBody = { requestId: id, loginId: id, permissions: [], reason: id };
 const oldReset: admin.QueryBody = { operation: 'reset_head', requestId: id, input: { accountId: id, expectedVersion: 1 } };
+const basic = { name: id, address: id, phone: id, openingHours: id, description: id };
+const settings = { openBeforeMin: 2, bookBeforeMin: 1, cancelBeforeMin: 0, remindBeforeMin: 1, waitCapacity: 0 };
+const newCenter: admin.CenterCreateBody = { requestId: id, ...basic, ...settings };
+const lookup: admin.QueryBody = { operation: 'create_center', requestId: id, input: { ...basic, ...settings } };
+// @ts-expect-error 센터 ID는 서버가 만든다.
+const chosenCenter: admin.CenterCreateBody = { requestId: id, ...basic, ...settings, centerId: id };
+// @ts-expect-error 센터 수정은 예약 설정을 받지 않는다.
+const editSettings: admin.CenterEditBody = { requestId: id, ...basic, waitCapacity: 1 };
+// @ts-expect-error 센터 생성·수정에는 사유가 없다.
+const editReason: admin.CenterEditBody = { requestId: id, ...basic, reason: id };
+// @ts-expect-error 센터 생성은 회원 SDK에 노출하지 않는다.
+member.createCenter;
+declare const found: member.SearchCentersResponse;
+// @ts-expect-error 회원에게 최고 관리자 발급 여부를 알리지 않는다.
+found.data[0].headIssued;
 declare const event: admin.StaffEvent;
 // @ts-expect-error 앱 관리자가 처리한 행에는 아이디가 없다.
 const processor: string = event.actorLoginId;

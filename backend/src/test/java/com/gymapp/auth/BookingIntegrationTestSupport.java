@@ -64,7 +64,10 @@ abstract class BookingIntegrationTestSupport extends CenterIntegrationTestSuppor
 	}
 
 	Member registered(Gym gym, String token) throws Exception {
-		UUID joinId = join(token, gym.center());
+		return registered(gym, token, join(token, gym.center()));
+	}
+
+	Member registered(Gym gym, String token, UUID joinId) throws Exception {
 		approveOk(gym.admin(), gym.center(), joinId);
 		Reply link = approvedLink(gym.admin(), gym.center(), joinId);
 		assertThat(link.status()).as(link.body().toString()).isEqualTo(200);

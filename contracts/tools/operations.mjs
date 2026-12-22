@@ -11,6 +11,9 @@ export const operations = {
   'AdminAuthController.adminMe': ['AM2', 'adminMe', 'Identity'],
   'AdminAuthController.adminCenters': ['Y3', 'adminCenters', 'AdminCenters'],
   'StaffAccountController.listStaffCenters': ['AM3', 'listStaffCenters', 'StaffCenters'],
+  'PlatformCenterController.getPlatformCenter': ['AM3-detail', 'getPlatformCenter', 'PlatformCenter'],
+  'PlatformCenterController.createCenter': ['AM4', 'createCenter', 'CenterRef'],
+  'PlatformCenterController.editCenter': ['AM5', 'editCenter', 'CenterRef'],
   'StaffAccountController.listStaffAccounts': ['AM6-list', 'listStaffAccounts', 'StaffAccounts'],
   'StaffAccountController.getStaffAccount': ['AM6-detail', 'getStaffAccount', 'StaffAccount'],
   'StaffAccountController.issueHead': ['AM-head', 'issueHead', 'StaffIssued', 'STATE_CHANGED'],
@@ -94,6 +97,9 @@ const notes = {
   AM2: '본인의 정규화 아이디와 현재 앱 관리자 자격을 확인한다.',
   Y3: '유효한 소속 한 건의 권한과 버전 또는 빈 목록. 앱 관리자는 빈 목록이다. 최고 관리자 전용 업무는 role로 판단한다.',
   AM3: '앱 관리자만 기존 센터와 최고 관리자 발급 여부를 조회한다.',
+  'AM3-detail': '앱 관리자만 센터 기본 정보와 최고 관리자 발급 여부를 조회한다. 없는 센터는 INVALID_INPUT이다.',
+  AM4: '앱 관리자가 센터와 예약 설정을 함께 만든다. centerId는 서버가 정한다. 같은 요청 키의 재전송은 처음 만든 센터를 돌려준다. 최고 관리자를 발급하기 전에는 회원 검색에 나오지 않고 신청도 받지 않는다. reason은 받지 않는다. 응답을 잃으면 X8로 확인한다.',
+  AM5: '앱 관리자가 기본 정보 다섯 값을 모두 교체한다. 예약 설정·직원·회원 자료는 그대로다. 버전을 받지 않아 나중 저장이 남는다. reason은 받지 않는다. 없는 센터는 INVALID_INPUT이다.',
   'AM6-list': '앱 관리자만 최고 관리자와 앱 관리자 계정을 조회한다. 코치는 제외한다.',
   'AM6-detail': '앱 관리자 전용. 앱 관리자 본인도 조회할 수 있다.',
   'AM-head': '앱 관리자가 기존 센터에 최고 관리자와 소속, 센터 권한을 함께 발급한다.',
@@ -111,6 +117,8 @@ const notes = {
   A1: 'sign_in과 reset은 공개다. change_phone은 현재 세션의 Bearer와 10분 내 비밀번호 확인이 필요하다.',
   A4: '10분 내 인증번호 확인 또는 비밀번호 확인이 필요하다.',
   A5: '회원 앱의 갱신 토큰을 본문에 넣어 회전한다.',
+  '05': '최고 관리자가 한 번이라도 발급된 센터만 나온다.',
+  '06': '검색에 나오지 않는 센터에는 없는 센터와 같은 ACCESS_DENIED를 준다.',
   A6: '10분 내 비밀번호 확인 뒤 change_phone으로 받은 코드를 사용한다.',
   E1: '이 세션에 등록된 기기가 있으면 deviceId를 보낸다. requestId는 항상 필수다.',
   '03': '최근 인증과 가입 동의 두 건이 필요하다. 응답 유실 시 02로 확인한다.',
@@ -130,7 +138,7 @@ const notes = {
   X5: '회원 조회는 프로필·예약 제목과 시각·상태·출석을 포함한다. 수강권 조회는 passes와 passId, 일정 조회는 classId, 예약 관리는 bookingId와 확정 건의 대조·경고·사유 조건을 추가한다. 앱 관리자는 전체 키를 받고 확정 건의 noteRequired가 항상 true다.',
   X6: '명단 조회 권한이 필요하다. 참석자 개인정보는 이름만 준다. 예약 관리자는 확정 건의 cancelReview도 받는다. 앱 관리자는 최고 관리자와 같은 응답을 받는다.',
   '51': '예약 관리자가 진입과 제출 직전 X5를 대조한다. cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)를 함께 보낸다. 최고 관리자만 두 키를 함께 생략할 수 있다. 두 키에 null은 허용하지 않는다. 종료 시각부터 공백이 아닌 note가 필요하다. 앱 관리자는 note·cancelReview·warningConfirmed가 항상 모두 필수다.',
-  X8: '원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 앱 관리자는 38·46·47과 AM11-head·ST3~5의 reason, 48·51의 note도 원 입력대로 보낸다. 사유를 받기 전의 reset_head만 reason 없이 대조한다. 관리자는 현재 직원 권한 또는 앱 관리자 자격으로 처리한 결과만 찾는다. 관리자 UNKNOWN은 재전송하지 않는다.',
+  X8: '원 동작·요청 키와 입력을 대조한다. 생략한 선택 값은 null로 명시한다. 단, 51에서 최고 관리자가 cancelReview와 warningConfirmed를 모두 생략한 경우에만 X8에서도 두 키를 모두 생략한다. 앱 관리자는 38·46·47과 AM11-head·ST3~5의 reason, 48·51의 note도 원 입력대로 보낸다. 사유를 받기 전의 reset_head만 reason 없이 대조한다. create_center는 centerId 없이 원 입력으로 찾는다. 관리자는 현재 직원 권한 또는 앱 관리자 자격으로 처리한 결과만 찾는다. 관리자 UNKNOWN은 재전송하지 않는다.',
 };
 
 export function metadata(source, path) {
