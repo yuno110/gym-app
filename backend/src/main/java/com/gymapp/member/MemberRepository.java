@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * V3·V15·V26 회원 진입 함수 호출(JdbcClient, 결정 D2 메모). 01·02·03·21·23·25 는 이 함수들로만 읽고 쓴다(gym_app 에 표 권한 없음).
+ * V3·V15·V26·V33 회원 진입 함수 호출(JdbcClient, 결정 D2 메모). 01·02·03·21·23·25 는 이 함수들로만 읽고 쓴다(gym_app 에 표 권한 없음).
  * 메서드 하나가 한 거래다. 거절은 DB 함수의 SQLSTATE(GA0xx)로 끝나 공통 처리기가 07 오류 코드로 바꾼다.
  */
 @Repository
@@ -84,6 +84,27 @@ public class MemberRepository {
 			.query(String.class)
 			.single());
 		return JsonKeys.camel(this.mapper, this.mapper.readTree(json));
+	}
+
+	public UUID markRead(DbActor actor, UUID centerId, UUID notificationId, UUID requestId, Instant now) {
+		return this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.mark_read(cast(:now as timestamptz), cast(:center as uuid), cast(:id as uuid), cast(:request as uuid))""")
+			.param("now", odt(now))
+			.param("center", centerId)
+			.param("id", notificationId)
+			.param("request", requestId)
+			.query(UUID.class)
+			.single());
+	}
+
+	public void markAllRead(DbActor actor, UUID centerId, UUID requestId, Instant now) {
+		this.tx.asActor(actor, jdbc -> jdbc.sql("""
+				select private.mark_all_read(cast(:now as timestamptz), cast(:center as uuid), cast(:request as uuid))""")
+			.param("now", odt(now))
+			.param("center", centerId)
+			.param("request", requestId)
+			.query((rs, n) -> n)
+			.single());
 	}
 
 	public UUID registerDevice(DbActor actor, String token, String platform, boolean reset, UUID requestId,

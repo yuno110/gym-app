@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,8 +30,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * 회원 기준선 엔드포인트(07 1장 경로 대응표의 X2·02·03·04·28·32·34). 모두 회원 앱 접근 토큰이 필요하고
- * 가입 완료 여부·최근 인증은 DB 함수가 판정한다. 변경(03·04·32·34)은 마지막 R(requestId)이 필수다(07 2장).
+ * 회원 기준선 엔드포인트(07 1장 경로 대응표의 X2·02·03·04·28~30·32·34). 모두 회원 앱 접근 토큰이 필요하고
+ * 가입 완료 여부·최근 인증은 DB 함수가 판정한다. 변경(03·04·29·30·32·34)은 마지막 R(requestId)이 필수다(07 2장).
  */
 @RestController
 @RequestMapping("/api/v1/me")
@@ -56,6 +57,11 @@ public class MemberController {
 			@NotNull UUID requestId) {
 	}
 
+	/** 29·30 입력: 지금 고른 센터 C(생략·null이면 전역 예외만), R. */
+	public record ReadBody(@JsonDeserialize(using = RequestIdDeserializer.class) UUID centerId,
+			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {
+	}
+
 	/** 34 입력: R 만(회원 변경 (), 07 2장 "모든 변경 행에 마지막 R"). 탈퇴는 결과를 기록하지 않는다. */
 	public record WithdrawalRequest(@NotNull UUID requestId) {
 	}
@@ -71,6 +77,9 @@ public class MemberController {
 	}
 
 	public record DeviceResult(UUID deviceId) {
+	}
+
+	public record NotificationResult(UUID notificationId) {
 	}
 
 	/** X2 get_profile: 본인 프로필과 번호. 센터 연결 여부와 무관하다. */
@@ -125,6 +134,22 @@ public class MemberController {
 			}
 		}
 		return ApiResponse.success(this.members.notifications(principal, center));
+	}
+
+	/** 29 mark_read → F. 이미 읽은 알림도 성공하고 처음 읽은 시각을 둔다. 28 범위 밖은 ACCESS_DENIED. */
+	@PostMapping("/notifications/{notificationId}/read")
+	ApiResponse<NotificationResult> markRead(@PathVariable UUID notificationId, @Valid @RequestBody ReadBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		return ApiResponse.success(new NotificationResult(
+				this.members.markRead(principal, body.centerId(), notificationId, body.requestId())));
+	}
+
+	/** 30 mark_all_read → OK. 28과 같은 범위에서 이 요청 전에 생긴 미읽음만 바꾼다. */
+	@PostMapping("/notifications/read-all")
+	ApiResponse<Map<String, Object>> markAllRead(@Valid @RequestBody ReadBody body,
+			@AuthenticationPrincipal AuthPrincipal principal) {
+		this.members.markAllRead(principal, body.centerId(), body.requestId());
+		return ApiResponse.success(Map.of());
 	}
 
 	/** 32 register_device → V. */

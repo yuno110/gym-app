@@ -402,7 +402,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		return coach(c, "schedule_read").accountId();
 	}
 
-	/** 직원 변경 22개를 한 번씩 성공시킬 수 있는 독립된 대상. 사유는 앱 관리자에게만 붙인다. */
+	/** 직원 변경 23개를 한 번씩 성공시킬 수 있는 독립된 대상. 사유는 앱 관리자에게만 붙인다. */
 	private List<Task> tasks(Gym gym) throws Exception {
 		UUID c = gym.center();
 		Member n = registered(gym);
@@ -449,7 +449,8 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 						List.of("notice_read")), false),
 				new Task("reset_coach", map("accountId", coachId(c), "expectedVersion", 1), false),
 				new Task("deactivate_coach", map("accountId", coachId(c), "expectedVersion", 1), false),
-				new Task("reactivate_coach", map("accountId", idle, "expectedVersion", 2, "permissions", List.of("notice_read")), false));
+				new Task("reactivate_coach", map("accountId", idle, "expectedVersion", 2, "permissions", List.of("notice_read")), false),
+				new Task("publish_announcement", map("title", "정지 전후 공지", "body", "본문", "isPinned", false), true));
 	}
 
 	/** 발급 응답의 임시 비밀번호는 한 번만 나오므로 대상 ID만 견준다. */
@@ -463,7 +464,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		UUID c = gym.center();
 		Admin head = gym.admin();
 		Admin worker = coach(c, ALL_PERMISSIONS.toArray(String[]::new));
-		// 정지 전에 성공한 22개.
+		// 정지 전에 성공한 23개.
 		List<Task> earlier = tasks(gym);
 		List<UUID> keys = new ArrayList<>();
 		List<String> results = new ArrayList<>();
@@ -472,7 +473,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 			keys.add(r);
 			results.add(target(data(business(head, c, task.op(), task.input(), r))));
 		}
-		assertThat(earlier).hasSize(22);
+		assertThat(earlier).hasSize(23);
 		List<Task> later = tasks(gym);
 		Gym other = newGym("다른 센터");
 		UUID lesson = newClassAt(gym, threeDays().plusSeconds(20000), threeDays().plusSeconds(23000), 1, 3, true);

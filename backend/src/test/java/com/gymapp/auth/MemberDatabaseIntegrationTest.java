@@ -76,8 +76,8 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					select string_agg(relname || ':' || pg_get_userbyid(relowner) || ':' || relrowsecurity || relforcerowsecurity,
 					                  ',' order by relname)
 					from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r'"""))
-				// V4 의 센터·신청 표(05·04·11·06·07·08·09·10·21)와 V5 의 수업·수강권·예약 표(12~19)도 같은 기준이다
-				.isEqualTo("booking_events:gym_deploy:truetrue,bookings:gym_deploy:truetrue,"
+				// V4 의 센터·신청 표(05·04·11·06·07·08·09·10·21)와 V5 의 수업·수강권·예약 표(12~19), V33의 공지 20도 같은 기준이다
+				.isEqualTo("announcements:gym_deploy:truetrue,booking_events:gym_deploy:truetrue,bookings:gym_deploy:truetrue,"
 						+ "center_admins:gym_deploy:truetrue,center_consents:gym_deploy:truetrue,"
 						+ "center_members:gym_deploy:truetrue,center_settings:gym_deploy:truetrue,centers:gym_deploy:truetrue,"
 						+ "class_types:gym_deploy:truetrue,classes:gym_deploy:truetrue,"

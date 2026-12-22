@@ -138,6 +138,7 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			case "admin_cancel_booking" -> "/bookings/" + body.remove("bookingId") + "/cancel";
 			case "admin_cancel_wait" -> "/waitlist/" + body.remove("bookingId") + "/cancel";
 			case "set_attendance" -> "/bookings/" + body.remove("bookingId") + "/attendance";
+			case "publish_announcement" -> "/announcements";
 			case "issue_coach" -> "/coaches";
 			case "replace_coach_permissions" -> "/coaches/" + body.remove("accountId") + "/permissions";
 			case "reset_coach" -> "/coaches/" + body.remove("accountId") + "/reset";
