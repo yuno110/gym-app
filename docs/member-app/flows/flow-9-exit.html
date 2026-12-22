@@ -1390,8 +1390,8 @@ const App = (function () {
 <script>
 /* ===== 흐름 정의 시작 ===== */
 /* 흐름 9 · 설정 > 로그아웃(SET-15)과 서비스 탈퇴(SET-16·17).
-   로그아웃: 확인 → 이번 폰 S만 종료(32 결과 확정 → E1 → 33 → E3 → E4) → 로그인 화면(흐름 1 login). 오프라인이면 시작하지 않는다(07-api-specification.md:155, 02-requirements.md:845).
-   탈퇴: 탈퇴 상세(02 4.11) → 비밀번호 A3 → 교체 확인 → 34 접수 → E5(PENDING/DONE). DONE만 완료. 비밀번호 확인 뒤 5분이 지나면 REAUTH_REQUIRED(01-tech-stack.md:465).
+   로그아웃: 확인 → 이번 폰 S만 종료(32 결과 확정 → E1 → 33 → E3 → E4) → 로그인 화면(흐름 1 login). 오프라인이면 시작하지 않는다(07-api-specification.md:155, 2-requirements.md:845).
+   탈퇴: 탈퇴 상세(02 4.11) → 비밀번호 A3 → 교체 확인 → 34 접수 → E5(PENDING/DONE). DONE만 완료. 비밀번호 확인 뒤 5분이 지나면 REAUTH_REQUIRED(01-tech-stack.md:449).
    가상 정보: 지금 번호 010-0000-0001(흐름 7과 같음). */
 const BACK_SET9 = back({ href: "flow-7-settings.html?s=set-home" });
 function wdItems() {
@@ -1417,31 +1417,31 @@ const FLOW = {
   states: [
     { id: "logout-dialog", group: "로그아웃", name: "로그아웃 확인창(K14)",
       api: "호출 없음(확인 전) (p0-rest-api-check.md 10행)", cases: ["T28"],
-      refs: ["02 SET-15(02-requirements.md:277) 팝업에서 확인하면 로그아웃되고 로그인 화면으로", "screen-flows.md:230 취소하면 설정, 온라인 확인 시 이번 폰의 세션만 종료", "copy.md K14(원문 \"로그아웃 하시겠습니까\"를 해요체로, 결정 A로 copy.md가 기준)"],
+      refs: ["02 SET-15(02-requirements.md:280) 팝업에서 확인하면 로그아웃되고 로그인 화면으로", "screen-flows.md:230 취소하면 설정, 온라인 확인 시 이번 폰의 세션만 종료", "copy.md K14(원문 \"로그아웃 하시겠습니까\"를 해요체로, 결정 A로 copy.md가 기준)"],
       note: "로그아웃은 다시 로그인하면 되는 동작이라 주 버튼이다(위험 버튼 아님). 돌아가기는 설정 목록으로.",
       render: function () { return { title: "설정", close: SETTINGS_CLOSE, body: settingsList(),
         dialog: { title: "로그아웃할까요?", body: '<p>' + "이 폰에서만 로그아웃돼요. 다른 폰은 그대로예요." + '</p>', buttons: btn("돌아가기", { kind: "secondary", block: false, href: "flow-7-settings.html?s=set-home", esc: true }) + btn("로그아웃", { block: false, go: "logout-ending" }) } }; } },
     { id: "logout-offline", group: "로그아웃", name: "오프라인 → 로그아웃·탈퇴 막음",
       api: "보내지 않음(오프라인에서는 종료를 시작하지 않음) (p0-rest-api-check.md 10행)", cases: ["T28"],
-      refs: ["02-requirements.md:845 로그아웃은 온라인에서만", "07-api-specification.md:155 오프라인에서는 시작하지 않는다", "screen-flows.md:171 종료를 보내거나 연결 회복 때 자동 제출하지 않는다"],
+      refs: ["02-requirements.md:848 로그아웃은 온라인에서만", "07-api-specification.md:155 오프라인에서는 시작하지 않는다", "screen-flows.md:171 종료를 보내거나 연결 회복 때 자동 제출하지 않는다"],
       render: function () { return { title: "설정", close: SETTINGS_CLOSE, body: notice("warn", "인터넷에 연결되어 있지 않아요", "연결되면 다시 시도해 주세요.") + settingsList({ offline: true }) }; } },
     { id: "logout-ending", group: "로그아웃", name: "이번 폰 로그아웃 진행(32 확정 → E1 → 33 → E3 → E4)",
       next: [["E4 absent=true → 로그인", "flow-1-start.html?s=login"], ["중단 뒤 재시작", "flow-1-start.html?s=ending-resume"]],
       api: "32 결과 확정 → E1 → 33(V) → E3 → E4 absent=true (p0-rest-api-check.md 10행)", cases: ["T28"],
-      refs: ["screen-flows.md:230·231 종료 의사 저장 후 업무·푸시·자동등록 중지, E1 → 33 → E3 → E4", "07-api-specification.md:146~152 E1~E4", "02-requirements.md:845 한 폰에서 로그아웃해도 다른 폰은 유지"],
+      refs: ["screen-flows.md:230·231 종료 의사 저장 후 업무·푸시·자동등록 중지, E1 → 33 → E3 → E4", "07-api-specification.md:146~152 E1~E4", "02-requirements.md:848 한 폰에서 로그아웃해도 다른 폰은 유지"],
       note: "종료 중에는 재등록·재전송을 막고 화면을 닫을 수 없다. 앱이 중단되면 다음 시작 때 흐름 1 ending-resume에서 이어서 정리한다.",
       render: function () { return { title: "로그아웃하고 있어요", body: loading("이 폰의 로그인을 정리하는 중", "끝나면 로그인 화면으로 이동해요.") }; } },
 
     { id: "wd-detail", group: "서비스 탈퇴", name: "탈퇴 상세(K16) · 계속 이용하기·탈퇴",
       api: "호출 없음(안내) (p0-rest-api-check.md 11행)", cases: ["T17"],
-      refs: ["02 SET-16(02-requirements.md:278) 탈퇴 상세 화면에서 안내하고 계속 이용하기와 탈퇴 중 고른다", "02 4.11(02-requirements.md:713~737) 탈퇴하면, 센터에는 이용 기록이 남는다·다시 가입해도 센터가 확인한 뒤 이어진다", "screen-flows.md:233 미정 보관 기간은 약속하지 않는다", "copy.md K16"],
+      refs: ["02 SET-16(02-requirements.md:281) 탈퇴 상세 화면에서 안내하고 계속 이용하기와 탈퇴 중 고른다", "02 4.11(02-requirements.md:716~740) 탈퇴하면, 센터에는 이용 기록이 남는다·다시 가입해도 센터가 확인한 뒤 이어진다", "screen-flows.md:233 미정 보관 기간은 약속하지 않는다", "copy.md K16"],
       note: "제목 아래 바로 항목 목록이다(소제목 없음, copy.md K16). 일정 영향은 일반 설명이다(07에 탈퇴 미리보기 호출이 없고 screen-flows.md:233은 \"설명한다\"). 위험 버튼은 확인창에만 쓰므로(design-system.md 7절) 탈퇴는 보조 버튼.",
       render: function () { return { title: "서비스 탈퇴", close: BACK_SET9, body: wdItems(),
         foot: btn("계속 이용하기", { href: "flow-7-settings.html?s=set-home" }) + btn("탈퇴", { kind: "secondary", go: "wd-pw" }) }; } },
     { id: "wd-pw", group: "서비스 탈퇴", name: "탈퇴 · 비밀번호 다시 확인(A3)",
       next: [["A3 성공(S 바뀜)", "wd-switching"], ["A3 실패", "wd-pw-wrong"]],
       api: "A3 signInWithPassword(지금 번호, 비밀번호) · 그 전에 보낸 32 결과부터 확정 (p0-rest-api-check.md 11행)", cases: ["T17", "T28"],
-      refs: ["02 SET-17(02-requirements.md:279) 탈퇴를 누르면 비밀번호를 한 번 더 확인", "07-api-specification.md:161 안내·확인 → A3 → 교체 확인 → 34 → E5", "01-tech-stack.md:457 탈퇴는 비밀번호 로그인 시각이 5분 이내인지 검사"],
+      refs: ["02 SET-17(02-requirements.md:282) 탈퇴를 누르면 비밀번호를 한 번 더 확인", "07-api-specification.md:161 안내·확인 → A3 → 교체 확인 → 34 → E5", "01-tech-stack.md:443 탈퇴는 비밀번호 로그인 시각이 5분 이내인지 검사"],
       render: function () { return { title: "비밀번호 확인", close: back({ go: "wd-detail" }), body: wdPw(), foot: btn("탈퇴하기", { kind: "secondary", go: "wd-switching" }) }; } },
     { id: "wd-pw-wrong", group: "서비스 탈퇴", name: "비밀번호 틀림(K18)",
       api: "A3 → INVALID_INPUT(잘못된 로그인) (p0-rest-api-check.md 11행)", cases: ["T28"],
@@ -1461,7 +1461,7 @@ const FLOW = {
       render: function () { return { title: "서비스 탈퇴", close: null, body: loading("탈퇴를 처리하는 중") }; } },
     { id: "wd-reauth", group: "서비스 탈퇴", name: "비밀번호 확인 5분 지남(REAUTH_REQUIRED) → 다시 확인",
       api: "34 또는 E5 → REAUTH_REQUIRED → A3 (p0-rest-api-check.md 11행)", cases: ["T17"],
-      refs: ["07-api-specification.md:77·153 재인증 부족은 REAUTH_REQUIRED → A3", "01-tech-stack.md:465 탈퇴는 비밀번호 로그인 뒤 5분", "copy.md K18"],
+      refs: ["07-api-specification.md:77·153 재인증 부족은 REAUTH_REQUIRED → A3", "01-tech-stack.md:449 탈퇴는 비밀번호 로그인 뒤 5분", "copy.md K18"],
       render: function () { return { title: "비밀번호 확인", close: back({ go: "wd-detail" }), body: wdPw({ empty: true, top: notice("warn", "비밀번호를 확인한 지 5분이 지났어요", "탈퇴하려면 비밀번호를 다시 입력해 주세요.") }), foot: btn("탈퇴하기", { kind: "secondary", disabled: "비밀번호를 입력해 주세요" }) }; } },
     { id: "wd-unknown", group: "서비스 탈퇴", name: "결과 불명 → 다시 탈퇴하지 않고 같은 Q로 확인(K25)",
       next: [["다시 확인 → DONE", "wd-done"], ["다시 확인도 실패", "wd-unknown-repeat"]],

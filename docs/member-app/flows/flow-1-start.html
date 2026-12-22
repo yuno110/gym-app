@@ -1454,7 +1454,7 @@ const FLOW = {
       render: function () { return { bar: "brand", title: "로그인", body: loginForm({ filled: true, top: notice("info", "잠시 로그인할 수 없어요", "요청이 많아 30초 뒤에 다시 시도할 수 있어요.") }), foot: btn("로그인", { disabled: "30초 뒤에 로그인할 수 있어요" }) }; } },
     { id: "incomplete", next: [["E4 부재 확인","incomplete-ready"]], group: "세션 복구", name: "미완료(02 false) · 이번 세션 종료 확인 중",
       api: "미완료 AUTH-03·08·10 (startup-api-matrix.md:21) 02() → false · 가입 미완료 안내, 임시 종료 후 가입 W", cases: ["T01", "T28"],
-      refs: ["screen-flows.md:100 일반 A3 또는 복원 A5의 false → 미완료 안내 → 이번 S 종료 확인 → 가입 1", "01-tech-stack.md:414·416 \"가입을 마치지 않았어요\", E1 → E3 → E4"],
+      refs: ["screen-flows.md:100 일반 A3 또는 복원 A5의 false → 미완료 안내 → 이번 S 종료 확인 → 가입 1", "01-tech-stack.md:401·403 \"가입을 마치지 않았어요\", E1 → E3 → E4"],
       note: "03 직행·09·32 금지. 종료(E4 부재 확인)까지 다음 화면으로 가지 않는다.",
       render: function () { return { title: "가입을 마치지 않았어요", body: card('<p>' + "회원가입을 약관 동의부터 다시 진행해 주세요." + '</p>' + refreshing("이 폰의 로그인을 정리하는 중")), foot: btn("처음부터 가입하기", { disabled: "로그인 정리가 끝나면 이동할 수 있어요" }) }; } },
     { id: "incomplete-ready", group: "세션 복구", name: "미완료 · 종료 확인 후 가입 처음",

@@ -1449,7 +1449,7 @@ const FLOW = {
       render: function () { return xhome({ title: "수업예약", titleSr: true, body: calendar(true) + classes() }, "class"); } },
     { id: "pass-cards", group: "수강권 카드", name: "횟수제·기간제", api: "", refs: ["passCard({ name, status, left, total, period }, 이동). 남은 날수는 기간에서 센다"],
       render: function () { return xhome({ title: "수강권", body: passCard({ name: "그룹 10회권", status: "사용 중", left: "4회", total: "10회", period: "1월 1일 ~ 3월 31일" }, {}) + passCard({ name: "1개월 자유권", status: "사용 중", left: "무제한", period: "1월 1일 ~ 1월 31일" }, {}) }, "pass"); } },
-    { id: "pass-cards-2", group: "수강권 카드", name: "소진·시작 전", api: "", refs: ["02-requirements.md:315 카드 상태. 지금 흐름에는 이 두 상태의 화면이 없다"],
+    { id: "pass-cards-2", group: "수강권 카드", name: "소진·시작 전", api: "", refs: ["02-requirements.md:318 카드 상태. 지금 흐름에는 이 두 상태의 화면이 없다"],
       render: function () { return xhome({ title: "수강권", body: passCard({ name: "그룹 10회권", status: "소진", left: "0회", total: "10회", period: "1월 1일 ~ 3월 31일" }, {}) + passCard({ name: "그룹 10회권", status: "시작 전", left: "10회", total: "10회", period: "2월 1일 ~ 4월 30일" }, {}) }, "pass"); } },
     { id: "toast", group: "결과 알림", name: "하단 탭이 있는 화면", api: "", refs: ["render가 돌려주는 toast: 글. 글 길이만큼만 차지하고 가운데에 뜬다"],
       render: function () { return xhome({ title: "수업예약", titleSr: true, body: calendar(false) + classes(), toast: "예약됐어요" }, "class"); } },
