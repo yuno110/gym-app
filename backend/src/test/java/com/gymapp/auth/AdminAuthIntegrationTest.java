@@ -459,6 +459,6 @@ class AdminAuthIntegrationTest extends CenterIntegrationTestSupport {
 		assertThat(count("""
 				select count(*) from pg_proc p where p.pronamespace='private'::regnamespace
 				 and p.proname like 'admin_%' and p.prosecdef and pg_get_userbyid(p.proowner)='gym_auth'
-				 and has_function_privilege('gym_app',p.oid,'EXECUTE')""")).isEqualTo(10);
+				 and has_function_privilege('gym_app',p.oid,'EXECUTE')""")).isEqualTo(11);
 	}
 }

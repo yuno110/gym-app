@@ -123,6 +123,21 @@ core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종�
 - **잠금 순서** · 31 계정 → 아이디(72009) → IP(72010) → 32 S → 35 → 42·43. 등록·로그인·교체·복구가 모두 계정 행부터 잠그므로 한 번에 하나만 등록을 바꾼다.
 - **세션 판정** · `admin_live`는 유효한 37 자격이 있는 계정의 S에 `app_otp_at`이 있는지도 본다. 비밀번호만 맞은 S가 있어도 업무·갱신·X8이 열리지 않는다.
 
+<a id="app-admin-history"></a>
+
+### 앱 관리자 본인 기록 (V36)
+
+| 함수 | 처리 |
+|---|---|
+| `admin_visit(t)` | 매 요청의 세션 확인. `admin_touch`를 부르고 앱 관리자면 당시 자격 ID를 함께 준다. 직원은 NULL이다 |
+| `link_app_activity()` | `center_actions`와 `staff_events`의 앱 관리자 행이 생길 때 트리거가 45에 옮긴다. 사건 ID는 거래 한정 설정 `gym.activity_id`다. 값이 없으면 적지 않는다 |
+| `record_app_activity(...)` | 업무 거래가 끝난 뒤 같은 사건 ID로 넣는다. 이미 있으면 그대로 둔다. 목록에 없는 동작은 거절하고 없는 센터는 NULL로 둔다 |
+| `list_login_history`·`list_app_activities` | 자격, 조건, 이어 볼 위치 순으로 확인하고 본인 행을 최신순 200건까지 준다 |
+| `app_activity_operations()` | 기록하는 동작 목록. Spring의 `AppActivityRoutes`, 공개 명세와 같은지 시험이 대조한다 |
+
+- **거래 경계** · 성공한 변경의 기록은 업무와 한 거래다. 응답을 잃거나 서버가 멈춰도 업무와 함께 남고, 기록할 수 없으면 업무도 확정되지 않는다. 조회·거절·오류·재전송은 업무 거래 밖의 짧은 거래로 저장한다. 업무가 되돌려져도 실패 기록은 남는다.
+- **로그인 이력** · `admin_fail`·`admin_finish`·`admin_password`·`admin_logout`에 44 기록을 더했다. 직원에게는 아무것도 남지 않는다.
+
 ### 제한된 운영 작업
 
 [관리자 본인 인증](07-api-specification.md#admin-auth)은 [V17·V18 전용 함수](06-security.md#roles)를 쓴다. admin_begin의 예약 뒤 거래 밖에서 BCrypt를 대조하고 admin_fail 또는 admin_finish로 확정한다. 계정 잠금 뒤 상태와 해시를 다시 대조하고 임시값이면 소진과 제한 S 생성을 함께 커밋한다. admin_touch는 만료 시 삭제를 커밋하고 빈 인증을 반환한다. admin_rotate는 재사용 폐기를 커밋하며 무활동 시간을 연장하지 않는다. admin_password는 최근 확인과 해시를 재검사하고 일반 변경은 현재 S만 유지하며 최초 변경은 모든 S를 종료한다.
@@ -453,7 +468,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 30초마다 remind_classes(C) | 13 미폐강, 17.confirmed, reminder_created_at IS NULL, confirmed_at ≤ remind_at ≤ t < starts_at, 08.active와 해당 M의 최근 approved_at ≤ remind_at를 대조해 8절에서 class_reminder와 예약 표식을 함께 기록한다. 알림 기준 뒤 예약은 제외한다. |
 | 10·13·16·19시 remind_passes(C) | 14.revoked_at IS NULL, D=ends_on−5, 08.active를 다시 확인한다. t·D는 유지하고 8절의 생성 직전 실제 한국 날짜 조건도 적용한다. 지난 작업은 중복 키가 삭제됐어도 0건으로 마친다. 소진 포함, 회수·해제 제외다. 같은 종료일은 한 번만 생성한다. |
 | 매시 05분 prune_notifications(t) | 21.created_at부터 30일 경과한 행만 삭제한다. 17 표식은 유지한다. 기기는 32 세션이 사라질 때 23 FK로 연쇄 삭제한다. |
-| 매시 10분 prune_auth(t,보관 초) | 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 36.checked_at부터 24시간 경과분은 독립적으로 정리한다. V35부터 41~44도 정리한다. 만료된 후보의 비밀값은 다음 실행에서, 42 행은 만료 24시간 뒤, 43·44는 한국 달력 1년 뒤 지운다. |
+| 매시 10분 prune_auth(t,보관 초) | 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 36.checked_at부터 24시간 경과분은 독립적으로 정리한다. V35부터 41~44도 정리한다. 만료된 후보의 비밀값은 다음 실행에서, 42 행은 만료 24시간 뒤, 43·44는 한국 달력 1년 뒤 지운다. V36부터 45도 같은 1년에 지운다. |
 | 매시 15분 prune_command_results(t) | 25 생성 30일 경과 시 요청 키 잠금을 얻고 재검사한다. 잠긴 키는 건너뛴다. 기기 등록은 원 S가 사라져야 한다. 기존 결과는 23으로 원 S를 찾고 불명이면 회원 세션 전체가 사라질 때까지 보존한다. |
 
 전환 전의 drain_commands(26 선두 실행)는 한 거래 실행으로 없어졌다.
@@ -567,6 +582,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 36 가입 여부 조회 | is_registered, prune_auth |
 | 37 private.app_admins · 앱 관리자 자격 | bootstrap_app_admin, check_issuer, admin_enabled, admin_live, admin_head, admin_identity, admin_centers |
 | 41~44 앱 관리자 인증 앱 | admin_finish, app_otp_begin·candidate·fail·finish·status, app_replace_begin·fail·start·confirm·cancel, bootstrap_app_admin, close_otp_replacement, rotate_app_qualification, admin_password, prune_auth |
+| 45 private.app_admin_activities · 활동 기록 | record_app_activity, link_app_activity(트리거), list_app_activities, prune_auth |
 | 38 private.admin_memberships · 일반 소속 | issue_center_admin, reset_center_admin, grant_admin, admin_enabled, admin_head, admin_centers |
 
 ### 보완 시험과 남은 결정

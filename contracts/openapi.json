@@ -1435,6 +1435,68 @@
         ],
         "type": "object"
       },
+      "ActivityHistory": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "centerId": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "eventId": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "occurredAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "operation": {
+              "$ref": "#/components/schemas/AppActivityOperation"
+            },
+            "outcome": {
+              "$ref": "#/components/schemas/RecordOutcome"
+            }
+          },
+          "required": [
+            "centerId",
+            "eventId",
+            "occurredAt",
+            "operation",
+            "outcome"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "ActivityHistorySuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ActivityHistory"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "ActivityOperation": {
         "enum": [
           "create_center",
@@ -2009,6 +2071,68 @@
           "ok"
         ],
         "type": "object"
+      },
+      "AppActivityOperation": {
+        "enum": [
+          "create_center",
+          "edit_center",
+          "suspend_center",
+          "resume_center",
+          "issue_head",
+          "reset_head",
+          "issue_coach",
+          "replace_coach_permissions",
+          "reset_coach",
+          "deactivate_coach",
+          "reactivate_coach",
+          "approve_join",
+          "reject_join",
+          "admin_disconnect",
+          "create_class_type",
+          "create_class",
+          "update_class",
+          "change_capacity",
+          "cancel_class",
+          "issue_pass",
+          "revoke_pass",
+          "change_pass_end",
+          "adjust_uses",
+          "admin_create_hold",
+          "admin_cancel_hold",
+          "admin_book",
+          "admin_cancel_booking",
+          "admin_cancel_wait",
+          "set_attendance",
+          "publish_announcement",
+          "update_center_settings",
+          "create_class_template",
+          "update_class_template",
+          "delete_class_template",
+          "list_staff_centers",
+          "get_platform_center",
+          "list_staff_accounts",
+          "get_staff_account",
+          "list_coaches",
+          "get_coach",
+          "list_staff_history",
+          "list_activities",
+          "get_activity",
+          "list_join_requests",
+          "count_join_requests",
+          "list_link_candidates",
+          "get_approved_link",
+          "query_members",
+          "get_center_member",
+          "list_class_types",
+          "list_admin_classes",
+          "get_class_roster",
+          "get_today_summary",
+          "list_center_announcements",
+          "get_center_announcement",
+          "get_center_settings",
+          "list_class_templates"
+        ],
+        "type": "string"
       },
       "AppVersion": {
         "additionalProperties": false,
@@ -6399,6 +6523,76 @@
         ],
         "type": "object"
       },
+      "LoginEventOperation": {
+        "enum": [
+          "login_password",
+          "otp_qr",
+          "otp_enroll",
+          "login_otp",
+          "login_lock",
+          "replace_start",
+          "replace_confirm",
+          "replace_cancel",
+          "replace_lock",
+          "password_check",
+          "password_check_lock",
+          "password_change",
+          "logout",
+          "server_recover",
+          "server_reset_otp"
+        ],
+        "type": "string"
+      },
+      "LoginHistory": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "eventId": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "occurredAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "operation": {
+              "$ref": "#/components/schemas/LoginEventOperation"
+            },
+            "outcome": {
+              "$ref": "#/components/schemas/RecordOutcome"
+            }
+          },
+          "required": [
+            "eventId",
+            "occurredAt",
+            "operation",
+            "outcome"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "LoginHistorySuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LoginHistory"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
       "LoginRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8022,6 +8216,13 @@
           "requestId"
         ],
         "type": "object"
+      },
+      "RecordOutcome": {
+        "enum": [
+          "success",
+          "failure"
+        ],
+        "type": "string"
       },
       "RefreshRequest": {
         "additionalProperties": false,
@@ -19339,6 +19540,188 @@
         "x-call-id": "AM11-head"
       }
     },
+    "/api/v1/admin/platform/activity-history": {
+      "get": {
+        "description": "번호 확인을 마친 앱 관리자가 본인의 센터 업무와 고유 업무 기록을 조회한다. 요청 한 번이 한 행이며 조회와 실패도 있다. centerId가 null이면 센터를 고르지 않은 업무이거나 없는 센터로 보낸 요청이다. 대상·검색어·사유는 저장하지 않는다. 최신순으로 최대 200건을 준다. 200건이면 마지막 eventId를 beforeEventId로 보내 이어 받는다. 한국 날짜 fromDate 이상 untilDate 미만이고 기간 상한은 없으며 1년이 지난 행은 나오지 않는다. 빈 값·중복·다른 키와 같은 조건에서 볼 수 없는 beforeEventId는 INVALID_INPUT이다.",
+        "operationId": "listActivityHistory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fromDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "untilDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "centerId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operation",
+            "required": false,
+            "schema": {
+              "enum": [
+                "create_center",
+                "edit_center",
+                "suspend_center",
+                "resume_center",
+                "issue_head",
+                "reset_head",
+                "issue_coach",
+                "replace_coach_permissions",
+                "reset_coach",
+                "deactivate_coach",
+                "reactivate_coach",
+                "approve_join",
+                "reject_join",
+                "admin_disconnect",
+                "create_class_type",
+                "create_class",
+                "update_class",
+                "change_capacity",
+                "cancel_class",
+                "issue_pass",
+                "revoke_pass",
+                "change_pass_end",
+                "adjust_uses",
+                "admin_create_hold",
+                "admin_cancel_hold",
+                "admin_book",
+                "admin_cancel_booking",
+                "admin_cancel_wait",
+                "set_attendance",
+                "publish_announcement",
+                "update_center_settings",
+                "create_class_template",
+                "update_class_template",
+                "delete_class_template",
+                "list_staff_centers",
+                "get_platform_center",
+                "list_staff_accounts",
+                "get_staff_account",
+                "list_coaches",
+                "get_coach",
+                "list_staff_history",
+                "list_activities",
+                "get_activity",
+                "list_join_requests",
+                "count_join_requests",
+                "list_link_candidates",
+                "get_approved_link",
+                "query_members",
+                "get_center_member",
+                "list_class_types",
+                "list_admin_classes",
+                "get_class_roster",
+                "get_today_summary",
+                "list_center_announcements",
+                "get_center_announcement",
+                "get_center_settings",
+                "list_class_templates"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforeEventId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityHistorySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Q65-activity"
+      }
+    },
     "/api/v1/admin/platform/centers": {
       "get": {
         "description": "앱 관리자만 기존 센터와 최고 관리자 발급 여부, 운영 상태를 조회한다.",
@@ -20048,6 +20431,124 @@
           "admin"
         ],
         "x-call-id": "AM-suspend"
+      }
+    },
+    "/api/v1/admin/platform/login-history": {
+      "get": {
+        "description": "번호 확인을 마친 앱 관리자가 본인의 로그인·인증 앱·비밀번호 기록을 조회한다. 다른 앱 관리자의 기록은 볼 수 없다. 최신순으로 최대 200건을 준다. 200건이면 마지막 eventId를 beforeEventId로 보내 이어 받는다. 한국 날짜 fromDate 이상 untilDate 미만이고 기간 상한은 없으며 1년이 지난 행은 나오지 않는다. 빈 값·중복·다른 키와 같은 조건에서 볼 수 없는 beforeEventId는 INVALID_INPUT이다.",
+        "operationId": "listLoginHistory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fromDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "untilDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "enum": [
+                "success",
+                "failure"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforeEventId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginHistorySuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "Q65-login"
       }
     },
     "/api/v1/app-versions/{platform}": {

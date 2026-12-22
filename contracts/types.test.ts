@@ -106,6 +106,17 @@ admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate:
 admin.listActivities({ path: { centerId: id }, query: { fromDate: id, untilDate: id, operation: 'set_attendance' } });
 // @ts-expect-error 활동 이력은 회원 앱에 노출하지 않는다.
 member.listActivities;
+declare const ownActivity: admin.ActivityHistory[number];
+// @ts-expect-error 센터가 없는 활동이 있다.
+const ownCenter: string = ownActivity.centerId;
+admin.listActivityHistory({ query: { fromDate: id, untilDate: id, centerId: id, operation: 'get_class_roster', beforeEventId: id } });
+// @ts-expect-error 로그인 단계는 활동 기록에 없다.
+admin.listActivityHistory({ query: { fromDate: id, untilDate: id, operation: 'login_otp' } });
+// @ts-expect-error 기간은 필수다.
+admin.listLoginHistory({ query: { fromDate: id } });
+admin.listLoginHistory({ query: { fromDate: id, untilDate: id, outcome: 'failure' } });
+// @ts-expect-error 앱 관리자 기록은 회원 앱에 노출하지 않는다.
+member.listLoginHistory;
 declare const memberRow: admin.MemberList[number];
 // @ts-expect-error 회원 목록에는 성별이 없다.
 memberRow.gender;

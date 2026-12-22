@@ -154,6 +154,9 @@ public class SecurityConfig {
 				.hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/class-templates",
 						"/api/v1/admin/centers/*/class-templates/*/delete").hasRole("ADMIN_WEB")
+				// V36 앱 관리자 본인의 로그인 이력과 활동 기록
+				.requestMatchers(HttpMethod.GET, "/api/v1/admin/platform/login-history",
+						"/api/v1/admin/platform/activity-history").hasRole("ADMIN_WEB")
 				.anyRequest().denyAll())
 			.addFilterBefore(new AuthSessionFilter(tokens, repository, translator, errors, clock),
 					UsernamePasswordAuthenticationFilter.class)

@@ -67,6 +67,17 @@ export const activityOperation = strings('create_center', 'edit_center', 'suspen
   'issue_pass', 'revoke_pass', 'change_pass_end', 'adjust_uses', 'admin_create_hold', 'admin_cancel_hold',
   'admin_book', 'admin_cancel_booking', 'admin_cancel_wait', 'set_attendance', 'publish_announcement',
   'update_center_settings', 'create_class_template', 'update_class_template', 'delete_class_template');
+// 앱 관리자 본인의 두 기록(V36). 활동은 private.app_activity_operations와 같은 목록이며 백엔드 시험이 비교한다.
+export const appActivityOperation = strings(...activityOperation.enum,
+  'list_staff_centers', 'get_platform_center', 'list_staff_accounts', 'get_staff_account',
+  'list_coaches', 'get_coach', 'list_staff_history', 'list_activities', 'get_activity',
+  'list_join_requests', 'count_join_requests', 'list_link_candidates', 'get_approved_link',
+  'query_members', 'get_center_member', 'list_class_types', 'list_admin_classes', 'get_class_roster',
+  'get_today_summary', 'list_center_announcements', 'get_center_announcement', 'get_center_settings', 'list_class_templates');
+const securityOperation = strings('login_password', 'otp_qr', 'otp_enroll', 'login_otp', 'login_lock',
+  'replace_start', 'replace_confirm', 'replace_cancel', 'replace_lock',
+  'password_check', 'password_check_lock', 'password_change', 'logout', 'server_recover', 'server_reset_otp');
+export const recordOutcome = strings('success', 'failure');
 const activity = { eventId: uuid, occurredAt: instant, operation: ref('ActivityOperation'),
   targetType: strings('center', 'account', 'application', 'member', 'classType', 'class', 'pass', 'hold', 'booking', 'announcement', 'classTemplate'),
   targetId: uuid, targetLabel: text,
@@ -104,6 +115,12 @@ export const models = {
   ] },
   StaffHistory: array(ref('StaffEvent')),
   ActivityOperation: activityOperation,
+  AppActivityOperation: appActivityOperation,
+  LoginEventOperation: securityOperation,
+  RecordOutcome: recordOutcome,
+  LoginHistory: array(object({ eventId: uuid, occurredAt: instant, operation: ref('LoginEventOperation'), outcome: ref('RecordOutcome') })),
+  ActivityHistory: array(object({ eventId: uuid, occurredAt: instant, operation: ref('AppActivityOperation'), outcome: ref('RecordOutcome'),
+    centerId: nullable(uuid) })),
   // 앱 관리자가 처리한 행에는 역할만 있다. targetId와 targetLabel은 볼 수 있고 지금 읽을 수 있을 때만 준다.
   Activity: { oneOf: [
     object({ ...activity, actorRole: strings('head', 'coach'), actorLoginId: text }, [...activityKeys, 'actorLoginId']),

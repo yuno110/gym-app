@@ -73,7 +73,7 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 		var documented = new TreeSet<String>();
 		spec.path("paths").properties().forEach(path -> path.getValue().propertyNames().forEach(method ->
 			documented.add(method.toUpperCase(java.util.Locale.ROOT) + " " + path.getKey())));
-		assertThat(documented).hasSize(114).isEqualTo(routes);
+		assertThat(documented).hasSize(116).isEqualTo(routes);
 		var errors = new LinkedHashMap<String, Object>();
 		for (ErrorCode code : ErrorCode.values()) {
 			errors.put(code.name(), Map.of("status", code.status().value(), "retryable", code.retryable()));

@@ -1447,6 +1447,24 @@ export type HeadResetBody = {
     requestId: string;
 };
 
+export type ActivityHistorySuccess = {
+    data: ActivityHistory;
+    error: null;
+    ok: true;
+};
+
+export type ActivityHistory = Array<{
+    centerId: string | null;
+    eventId: string;
+    occurredAt: string;
+    operation: AppActivityOperation;
+    outcome: RecordOutcome;
+}>;
+
+export type AppActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template' | 'list_staff_centers' | 'get_platform_center' | 'list_staff_accounts' | 'get_staff_account' | 'list_coaches' | 'get_coach' | 'list_staff_history' | 'list_activities' | 'get_activity' | 'list_join_requests' | 'count_join_requests' | 'list_link_candidates' | 'get_approved_link' | 'query_members' | 'get_center_member' | 'list_class_types' | 'list_admin_classes' | 'get_class_roster' | 'get_today_summary' | 'list_center_announcements' | 'get_center_announcement' | 'get_center_settings' | 'list_class_templates';
+
+export type RecordOutcome = 'success' | 'failure';
+
 export type StaffCentersSuccess = {
     data: StaffCenters;
     error: null;
@@ -1522,6 +1540,21 @@ export type CenterStateBody = {
     reason: string;
     requestId: string;
 };
+
+export type LoginHistorySuccess = {
+    data: LoginHistory;
+    error: null;
+    ok: true;
+};
+
+export type LoginHistory = Array<{
+    eventId: string;
+    occurredAt: string;
+    operation: LoginEventOperation;
+    outcome: RecordOutcome;
+}>;
+
+export type LoginEventOperation = 'login_password' | 'otp_qr' | 'otp_enroll' | 'login_otp' | 'login_lock' | 'replace_start' | 'replace_confirm' | 'replace_cancel' | 'replace_lock' | 'password_check' | 'password_check_lock' | 'password_change' | 'logout' | 'server_recover' | 'server_reset_otp';
 
 export type QueryBody = AdminCommand;
 
@@ -4990,6 +5023,53 @@ export type ResetHeadResponses = {
 
 export type ResetHeadResponse = ResetHeadResponses[keyof ResetHeadResponses];
 
+export type ListActivityHistoryData = {
+    body?: never;
+    path?: never;
+    query: {
+        fromDate: string;
+        untilDate: string;
+        centerId?: string;
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template' | 'list_staff_centers' | 'get_platform_center' | 'list_staff_accounts' | 'get_staff_account' | 'list_coaches' | 'get_coach' | 'list_staff_history' | 'list_activities' | 'get_activity' | 'list_join_requests' | 'count_join_requests' | 'list_link_candidates' | 'get_approved_link' | 'query_members' | 'get_center_member' | 'list_class_types' | 'list_admin_classes' | 'get_class_roster' | 'get_today_summary' | 'list_center_announcements' | 'get_center_announcement' | 'get_center_settings' | 'list_class_templates';
+        beforeEventId?: string;
+    };
+    url: '/api/v1/admin/platform/activity-history';
+};
+
+export type ListActivityHistoryErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListActivityHistoryError = ListActivityHistoryErrors[keyof ListActivityHistoryErrors];
+
+export type ListActivityHistoryResponses = {
+    /**
+     * 성공
+     */
+    200: ActivityHistorySuccess;
+};
+
+export type ListActivityHistoryResponse = ListActivityHistoryResponses[keyof ListActivityHistoryResponses];
+
 export type ListStaffCentersData = {
     body?: never;
     path?: never;
@@ -5306,6 +5386,52 @@ export type SuspendCenterResponses = {
 };
 
 export type SuspendCenterResponse = SuspendCenterResponses[keyof SuspendCenterResponses];
+
+export type ListLoginHistoryData = {
+    body?: never;
+    path?: never;
+    query: {
+        fromDate: string;
+        untilDate: string;
+        outcome?: 'success' | 'failure';
+        beforeEventId?: string;
+    };
+    url: '/api/v1/admin/platform/login-history';
+};
+
+export type ListLoginHistoryErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type ListLoginHistoryError = ListLoginHistoryErrors[keyof ListLoginHistoryErrors];
+
+export type ListLoginHistoryResponses = {
+    /**
+     * 성공
+     */
+    200: LoginHistorySuccess;
+};
+
+export type ListLoginHistoryResponse = ListLoginHistoryResponses[keyof ListLoginHistoryResponses];
 
 export type GetCommandResultData = {
     body: AdminCommand;

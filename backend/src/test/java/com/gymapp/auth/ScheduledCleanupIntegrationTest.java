@@ -52,7 +52,7 @@ class ScheduledCleanupIntegrationTest extends ScheduledJobIntegrationSupport {
 		this.app.queryForObject("select private.prune_auth(?,604800)", Integer.class, this.now);
 	}
 
-	/** V35. 만료된 시도와 후보의 비밀값은 바로, 시도 행은 24시간, 교체와 보안 기록은 한국 달력 1년 뒤 지운다. */
+	/** V35. 만료된 시도와 후보의 비밀값은 바로, 시도 행은 24시간, 교체와 보안 기록, 활동 기록은 한국 달력 1년 뒤 지운다. */
 	@Test
 	void appAdminOtpSecretsAndSecurityEventsFollowTheirOwnDeadlines() throws Exception {
 		UUID u = UUID.randomUUID();
@@ -72,6 +72,8 @@ class ScheduledCleanupIntegrationTest extends ScheduledJobIntegrationSupport {
 					u, at == this.now, at == this.now, sealed, at == this.now, at);
 			this.seed.update("insert into private.admin_security_events(occurred_at,account_id,qualification_id,operation,outcome) "
 					+ "values (?,?,gen_random_uuid(),'login_otp','success')", at, u);
+			this.seed.update("insert into private.app_admin_activities(id,occurred_at,account_id,qualification_id,operation,outcome) "
+					+ "values (gen_random_uuid(),?,?,gen_random_uuid(),'get_coach','success')", at, u);
 		}
 		pruneAuth();
 		assertThat(text("select string_agg(state||':'||(secret is null),',' order by expires_at) "
@@ -80,6 +82,8 @@ class ScheduledCleanupIntegrationTest extends ScheduledJobIntegrationSupport {
 				+ "from private.admin_otp_replacements where account_id=?", u)).isEqualTo("completed:true,expired:true");
 		assertThat(count("select count(*) from private.admin_security_events where account_id=?", u)).isEqualTo(2);
 		assertThat(count("select count(*) from private.admin_security_events where account_id=? and occurred_at<=?", u, year)).isZero();
+		assertThat(count("select count(*) from private.app_admin_activities where account_id=?", u)).isEqualTo(2);
+		assertThat(count("select count(*) from private.app_admin_activities where account_id=? and occurred_at<=?", u, year)).isZero();
 	}
 
 	@Test

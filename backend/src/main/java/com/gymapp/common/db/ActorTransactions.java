@@ -26,6 +26,9 @@ public class ActorTransactions {
 
 	public static final String SESSION_SETTING = "gym.actor_session_id";
 
+	/** 앱 관리자의 요청에만 넘긴다. V36의 활동 기록 트리거가 읽는다. */
+	public static final String ACTIVITY_SETTING = "gym.activity_id";
+
 	private final JdbcClient jdbc;
 
 	private final TransactionTemplate transactions;
@@ -53,6 +56,12 @@ public class ActorTransactions {
 				.param("sessionId", actor.sessionId().toString())
 				.query((rs, rowNum) -> rowNum)
 				.single();
+			if (actor.activityId() != null) {
+				this.jdbc.sql("select pg_catalog.set_config(?, ?, true)")
+					.params(ACTIVITY_SETTING, actor.activityId().toString())
+					.query((rs, rowNum) -> rowNum)
+					.single();
+			}
 			return work.apply(this.jdbc);
 		});
 	}
