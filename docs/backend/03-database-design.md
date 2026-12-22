@@ -329,7 +329,7 @@ erDiagram
 | `wait_no?`, `waited_at?` | 수업별 발급 순번과 대기 시작 시각. 승격 후에도 보존해요. |
 | `confirmed_at?`, `confirmed_via?` | 확정 시각과 경로 `member / automatic / admin` |
 | `closed_at?`, `close_reason?` | 취소·종료 시각과 원인. 누구의 요청이었는지는 이력에 남겨요. |
-| `attendance?`, `checked_at?`, `checked_by?`, `app_action_id?` | `present / absent`, 미확인은 `NULL`. V21은 출석 처리자 참조까지 마련했고 출석 입력은 후속이에요. |
+| `attendance?`, `checked_at?`, `checked_by?`, `app_action_id?` | `present / absent`, 미확인은 `NULL`. V21에서 출석 처리자 참조를, V29에서 출석 입력과 정정을 열었어요. |
 
 ```text
 신규 ── 직접·대리 예약 ────────────────────→ confirmed ── 취소·폐강 ──→ cancelled

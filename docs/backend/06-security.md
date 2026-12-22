@@ -367,7 +367,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 39~42 | update_center_settings, create_class_type, create_class, update_class | 관리자 접수 | 40·41 수업 관리와 소속 C·K·L, 정원 변경 분리. 39·41·42는 O2와 같이 알림 최소 1분 전 강제 |
 | 43~44 | change_capacity, cancel_class | 관리자 접수 | 유효 인원·폐강 가능 시각 재검사 |
 | 45~49 | issue_pass, revoke_pass, change_pass_end, adjust_uses, admin_cancel_hold | 관리자 접수 | 45·46 수강권 관리, 47~49 최고 관리자. C·M·P·H 확인, 발급 A가 달라도 같은 C의 권만 |
-| 50~53 | admin_book, admin_cancel_booking, admin_cancel_wait, set_attendance | 관리자 접수 | 50·52 최고 관리자, 51 예약 관리와 확정 대상·경고·사유 재검사. 53은 후속 |
+| 50~53 | admin_book, admin_cancel_booking, admin_cancel_wait, set_attendance | 관리자 접수 | 50·52 최고 관리자, 51 예약 관리와 확정 대상·경고·사유 재검사. 53은 출석 체크 권한([V29](#v29-app)) |
 | 54 | publish_announcement | 관리자 접수 | 해당 C의 게시와 active 수신자만 |
 
 [PASS-09](../foundation/02-requirements.md)의 사용·복구 이력은 get_pass_history와 list_passes의 이력 반환 부분에만 2절의 전용 정책을 적용한다. 요청 P(목록은 해당 C의 허용 P별)에서 19를 entry_no 역순으로 읽고 debit·refund만 17의 연결·상태 열을 거쳐 13의 제목·시작·종료 시각을 붙인다. 17의 취소 사유·출석·순번은 읽지 않는다. 미노출 L이면 원장 일시·증감만 유지한다. adjust는 예약 연결 없이 ‘센터 조정’으로 표시한다. 일정·내 예약에는 취소 B를 넣지 않는다.
@@ -682,3 +682,20 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 - **행** · 모든 정책이 `reading_center(업무)`가 현재 세션에서 확인한 센터 하나만 연다. 직원은 활성 소속과 그 업무 권한, 앱 관리자는 같은 거래에서 고른 센터와 현재 자격이 필요하다. 01은 그 센터에 등록 중인 회원의 행만 열어, 연결이 끝난 회원의 현재 이름과 번호는 읽을 수도 검색할 수도 없다.
 - **검색 값** · 이름과 번호는 본문으로만 받는다. 앱 로그와 오류 응답에 넣지 않는다.
 - **변경 없음** · 표·인덱스·자료는 그대로다. 새 PUBLIC EXECUTE와 쓰기 권한은 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+
+<a id="v29-app"></a>
+
+### V29 출석과 오늘 현황
+
+[V29](../../backend/src/main/resources/db/migration/V29__attendance_dashboard.sql)는 53, Y8, 승인 대기 건수를 연다. HTTP 호출은 88개에서 91개가 된다. 새 NOLOGIN·NOINHERIT·NOBYPASSRLS 역할이 하나다.
+
+| 역할 | V29 권한·함수 |
+|---|---|
+| `gym_app` | `private.get_today_summary`·`private.count_join_requests` EXECUTE만 더한다. 53은 기존 `call_command`로 들어온다 |
+| `gym_command_exec` | 17의 `attendance`·`checked_at`·`checked_by`·`app_action_id` UPDATE와 18의 `old_attendance`·`new_attendance` INSERT. `core.set_attendance`를 갖는다. 18과 이력의 INSERT 정책은 이번 거래의 접수와 처리자·센터·사유가 같은 행만 받는다 |
+| `gym_dashboard` | 13의 시작·취소 마감·노출·폐강, 17의 C·L·상태·출석, 06의 C·상태 SELECT. 회원·예약 식별 값과 신청자는 읽지 못한다. 두 조회 함수를 갖는다 |
+| `gym_auth` | `business_access`·`app_business_actor`의 허용 업무에 `set_attendance`(출석 체크), `get_today_summary`(모든 활성 직원), `count_join_requests`(신청 관리)를 더했다 |
+
+- **이력 제약** · 앱 관리자의 출석 이력은 사유와 전후 값이 모두 없거나(첫 입력), 공백이 아닌 사유와 서로 다른 `present`·`absent` 전후 값이 모두 있어야 한다(정정). 직원 이력에는 셋 다 없다.
+- **행** · 13·17은 `reading_center('get_today_summary')`, 06은 `reading_center('count_join_requests')`가 연 센터 하나의 확정·대기와 pending 행만 보인다.
+- **변경 없음** · 표의 열·인덱스·자료는 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
