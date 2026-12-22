@@ -228,6 +228,11 @@ export type FailureTimeConflict = {
 export type AdminCancelBody = {
     note?: string | null;
     requestId: string;
+} | {
+    cancelReview: string;
+    note?: string | null;
+    requestId: string;
+    warningConfirmed: boolean;
 };
 
 export type ClassTypeBody = {
@@ -292,8 +297,9 @@ export type Roster = {
 export type RosterEntry = {
     attendance: 'present' | 'absent' | null;
     bookingId: string;
+    cancelReview?: string;
     centerMemberId: string;
-    passId: string;
+    name: string;
     status: 'confirmed' | 'waiting';
     waitNo: string | null;
 };
@@ -395,6 +401,7 @@ export type Applications = Array<{
     name: string;
     phone: string;
     profileVersion: string;
+    requestedAt: string;
 }>;
 
 export type ApproveBody = {
@@ -475,17 +482,21 @@ export type CenterMember = {
     birthDate: string;
     bookings: Array<{
         attendance: 'present' | 'absent' | null;
-        bookingId: string;
-        classId: string;
+        bookingId?: string;
+        cancelReview?: string;
+        classId?: string;
         endsAt: string;
-        passId: string;
+        noteRequired?: boolean;
+        passId?: string;
         startsAt: string;
         status: 'confirmed' | 'waiting' | 'cancelled' | 'expired';
+        title: string;
+        warningRequired?: boolean;
     }>;
     centerMemberId: string;
     gender: 'male' | 'female';
     name: string;
-    passes: Array<{
+    passes?: Array<{
         cancelLimit: number | null;
         cancelsLeft: number | null;
         classTypeIds: Array<string>;
@@ -674,6 +685,11 @@ export type AdminCommand = {
     input: {
         bookingId: string;
         note: string | null;
+    } | {
+        bookingId: string;
+        cancelReview: string;
+        note: string | null;
+        warningConfirmed: boolean;
     };
     operation: 'admin_cancel_booking';
     requestId: string;

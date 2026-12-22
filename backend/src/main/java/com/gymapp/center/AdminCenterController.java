@@ -22,7 +22,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * 관리자 신청 처리(07 7장 X3·35·36·37·X4, 경로는 1장 대응표의 `/api/v1/admin/centers/{centerId}` 아래로 이 단계에서 확정).
  * 관리자 웹 접근 토큰(대상 admin_web)이 필요하고, 해당 C 의 유효 권한(04)은 DB 함수가 매 호출 다시 확인한다.
- * 관리자 로그인·쿠키(D17)는 다음 단계라 이 단계의 시험은 시험용 관리자 세션을 직접 넣어 쓴다.
+ * V20부터 코치는 회원 등록 신청 관리 권한이 필요하다.
  */
 @RestController
 @RequestMapping("/api/v1/admin/centers/{centerId}/join-requests")
@@ -43,7 +43,7 @@ public class AdminCenterController {
 	public record RejectBody(@NotNull UUID requestId) {
 	}
 
-	/** X3 list_join_requests: pending 만 신청 시각·J 순. */
+	/** X3 list_join_requests: pending만 신청 시각(requestedAt)·J 순. */
 	@GetMapping
 	ApiResponse<JsonNode> list(@PathVariable UUID centerId, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(this.centers.listJoinRequests(principal, centerId));

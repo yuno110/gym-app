@@ -108,27 +108,64 @@
         "type": "object"
       },
       "AdminCancelBody": {
-        "additionalProperties": false,
-        "properties": {
-          "note": {
-            "anyOf": [
-              {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "기존 최고 관리자 전용 입력",
+            "properties": {
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "cancelReview": {
+                "pattern": "^[a-f0-9]{64}$",
                 "type": "string"
               },
-              {
-                "type": "null"
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "warningConfirmed": {
+                "type": "boolean"
               }
-            ]
-          },
-          "requestId": {
-            "format": "uuid",
-            "type": "string"
+            },
+            "required": [
+              "cancelReview",
+              "requestId",
+              "warningConfirmed"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "requestId"
-        ],
-        "type": "object"
+        ]
       },
       "AdminCenters": {
         "items": {
@@ -257,6 +294,10 @@
             },
             "profileVersion": {
               "type": "string"
+            },
+            "requestedAt": {
+              "format": "date-time",
+              "type": "string"
             }
           },
           "required": [
@@ -266,7 +307,8 @@
             "joinRequestId",
             "name",
             "phone",
-            "profileVersion"
+            "profileVersion",
+            "requestedAt"
           ],
           "type": "object"
         },
@@ -558,6 +600,10 @@
                   "format": "uuid",
                   "type": "string"
                 },
+                "cancelReview": {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
                 "classId": {
                   "format": "uuid",
                   "type": "string"
@@ -565,6 +611,9 @@
                 "endsAt": {
                   "format": "date-time",
                   "type": "string"
+                },
+                "noteRequired": {
+                  "type": "boolean"
                 },
                 "passId": {
                   "format": "uuid",
@@ -582,16 +631,20 @@
                     "expired"
                   ],
                   "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "warningRequired": {
+                  "type": "boolean"
                 }
               },
               "required": [
                 "attendance",
-                "bookingId",
-                "classId",
                 "endsAt",
-                "passId",
                 "startsAt",
-                "status"
+                "status",
+                "title"
               ],
               "type": "object"
             },
@@ -774,7 +827,6 @@
           "centerMemberId",
           "gender",
           "name",
-          "passes",
           "phone",
           "status",
           "today"
@@ -4669,12 +4721,15 @@
             "format": "uuid",
             "type": "string"
           },
+          "cancelReview": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
           "centerMemberId": {
             "format": "uuid",
             "type": "string"
           },
-          "passId": {
-            "format": "uuid",
+          "name": {
             "type": "string"
           },
           "status": {
@@ -4700,7 +4755,7 @@
           "attendance",
           "bookingId",
           "centerMemberId",
-          "passId",
+          "name",
           "status",
           "waitNo"
         ],
@@ -5350,28 +5405,65 @@
                 "type": "string"
               },
               "input": {
-                "additionalProperties": false,
-                "properties": {
-                  "bookingId": {
-                    "format": "uuid",
-                    "type": "string"
-                  },
-                  "note": {
-                    "anyOf": [
-                      {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bookingId": {
+                        "format": "uuid",
                         "type": "string"
                       },
-                      {
-                        "type": "null"
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
-                    ]
+                    },
+                    "required": [
+                      "bookingId",
+                      "note"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bookingId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "cancelReview": {
+                        "pattern": "^[a-f0-9]{64}$",
+                        "type": "string"
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "warningConfirmed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "bookingId",
+                      "cancelReview",
+                      "note",
+                      "warningConfirmed"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "bookingId",
-                  "note"
-                ],
-                "type": "object"
+                ]
               },
               "operation": {
                 "const": "admin_cancel_booking",
@@ -7927,7 +8019,7 @@
     },
     "/api/v1/admin/centers/{centerId}/bookings/{bookingId}/cancel": {
       "post": {
-        "description": "수업 종료 시각부터 공백이 아닌 note가 필수다.",
+        "description": "예약 관리자가 진입과 제출 직전 X5를 대조한다. 코치는 cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)가 필수다. 종료 시각부터 공백이 아닌 note가 필요하다.",
         "operationId": "adminCancelBooking",
         "parameters": [
           {
@@ -8265,6 +8357,7 @@
     },
     "/api/v1/admin/centers/{centerId}/classes/{classId}/roster": {
       "get": {
+        "description": "명단 조회 권한이 필요하다. 참석자 개인정보는 이름만 준다. 예약 관리자는 확정 건의 cancelReview도 받는다.",
         "operationId": "getClassRoster",
         "parameters": [
           {
@@ -9278,6 +9371,7 @@
     },
     "/api/v1/admin/centers/{centerId}/join-requests": {
       "get": {
+        "description": "신청 관리 권한이 필요하다. 대기 신청의 requestedAt은 UTC 저장 시각이다.",
         "operationId": "listJoinRequests",
         "parameters": [
           {
@@ -9803,6 +9897,7 @@
     },
     "/api/v1/admin/centers/{centerId}/members/{centerMemberId}": {
       "get": {
+        "description": "회원 조회는 프로필·예약 제목과 시각·상태·출석을 포함한다. 수강권 조회는 passes와 passId, 일정 조회는 classId, 예약 관리는 bookingId와 확정 건의 대조·경고·사유 조건을 추가한다.",
         "operationId": "getCenterMember",
         "parameters": [
           {

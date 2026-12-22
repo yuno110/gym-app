@@ -17,6 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.gymapp.auth.AuthPrincipal;
 import com.gymapp.common.api.ApiResponse;
+import com.gymapp.common.api.RequestIdDeserializer;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * 관리자 수강권 변경과 대리 처리(07 7장 46 revoke_pass·47 change_pass_end·48 adjust_uses·49 admin_cancel_hold·50 admin_book·
@@ -46,8 +50,9 @@ public class AdminPassController {
 			@NotNull UUID requestId) {
 	}
 
-	/** 51 입력: note?(수업 종료 뒤에는 공백 아닌 사유 필수), R. */
-	public record AdminCancelBody(String note, @NotNull UUID requestId) {
+	/** 51은 코치에게 X5 대조값과 경고 확인값이 필수다. 두 값을 생략한 기존 최고 관리자 요청도 지원한다. */
+	public record AdminCancelBody(String note, JsonNode cancelReview, JsonNode warningConfirmed,
+			@NotNull @JsonDeserialize(using = RequestIdDeserializer.class) UUID requestId) {
 	}
 
 	/** 46 revoke_pass → P. */
@@ -95,7 +100,8 @@ public class AdminPassController {
 	ApiResponse<Map<String, Object>> cancelBooking(@PathVariable UUID centerId, @PathVariable UUID bookingId,
 			@Valid @RequestBody AdminCancelBody body, @AuthenticationPrincipal AuthPrincipal principal) {
 		return ApiResponse.success(BookingController.ref("bookingId",
-				this.bookings.adminCancelBooking(principal, centerId, bookingId, body.note(), body.requestId())));
+				this.bookings.adminCancelBooking(principal, centerId, bookingId, body.note(),
+						body.cancelReview(), body.warningConfirmed(), body.requestId())));
 	}
 
 	/** 52 admin_cancel_wait → B. */

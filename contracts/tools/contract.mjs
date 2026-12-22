@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { date, gender, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
+import { cancelReview, date, gender, models, nil, nullable, object, platform, ref, strings, uuid } from './models.mjs';
 import { metadata, operations } from './operations.mjs';
 
 const content = schema => ({ content: { 'application/json': { schema } } });
@@ -44,6 +44,14 @@ function request(name, raw) {
   const optional = Object.keys(fields).filter(key => !required.includes(key));
   for (const key of optional) fields[key] = nullable(fields[key]);
 
+  if (name === 'AdminCancelBody') {
+    const { note, requestId } = fields;
+    return { oneOf: [
+      { ...object({ note, requestId }, ['requestId']), description: '기존 최고 관리자 전용 입력' },
+      object({ note, requestId, cancelReview, warningConfirmed: { type: 'boolean' } },
+        ['requestId', 'cancelReview', 'warningConfirmed']),
+    ] };
+  }
   if (name === 'ApproveBody') {
     fields.confirmed = literal(true);
     return { oneOf: [

@@ -55,6 +55,14 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 - `backend/`에서 `gradlew.bat test --rerun --console=plain`을 실행해 282건(기존 274건)에서 실패·오류·건너뜀이 각각 0건이었다. [계약 시험](../../../contracts/README.md#staff-accounts)은 OpenAPI와 양쪽 SDK 재생성, strict 타입 검사, HTTP 157회로 전체 77개 호출을 대조했다.
 - 웹 개설·수정·지원 접속, 다른 앱 관리자 초기화, 전체 업무 이력과 코치별 나머지 업무는 순서 6 후속이다. 실제 계정·화면, 순서 7, 10단계는 포함하지 않았다.
 
+### 순서 6 센터 업무 권한 (2026-12-22 작성 단계)
+
+기준 `823e6cda4a5b141b946748c3dac87165c9bf8195`에서 [V20](../../../backend/docs/flyway-migration-map.md)으로 [사용자 결정 5건](../../backend/admin-web-request-answers.md#staff-business)을 적용했다. [12종과 선행 조합 9개](../../backend/07-api-specification.md#staff-business)를 구현된 업무에 연결한다. 일반 세션과 현재 A·업무를 조회·접수·잠금 뒤·중복·X8에서 확인한다. 센터 직원 계정과 이력은 V19 기준을 유지한다.
+
+- 격리 PostgreSQL 17의 V14 → V16 → V18 → V19 → V20 업그레이드와 재실행에서 기존 회원·미분류 계정·코치 권한과 버전을 대조했다. `StaffBusinessIntegrationTest` 10건은 신청·회원·명단·수업·수강권·대리 취소, 계정과 업무 경계, 응답 키 생략, 경고 변경과 잠금 경합, 권한 회수와 새 A, X8과 신청 삭제 참조를 확인했다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 292건(기존 282건)에서 실패·오류·건너뜀은 각각 0건이었다. [계약 시험](../../../contracts/README.md#staff-business)은 양 SDK와 OpenAPI를 재생성해 strict 타입 검사, 생성 파일 32개 대조, 실제 Spring HTTP 176회로 전체 77개 호출을 확인했다.
+- 지원 접속, 나머지 AM, 전체 Y9와 센터 업무 목록·집계, 출석 입력·공지·템플릿 등 미구현 업무는 후속이다. 실제 운영 계정, 화면, 순서 7·10단계는 포함하지 않았다.
+
 ## 로컬 골격 전에
 
 1. [로컬 준비](../../backend/local-setup.md)의 사전점검으로 JDK 21·Docker·WSL2·Compose를 확인한다. 워크트리 간 포트 충돌을 피하고 로컬 대상과 이후 클라우드 대상을 구분한다. 예시 설정에는 변수명만 둔다.

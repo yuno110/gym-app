@@ -120,6 +120,7 @@ async function approve(auth: string) {
   const target = { auth: f.admin, path: await apply(auth) };
   const queue = await success(admin.listJoinRequests(center));
   const review = await success(admin.listLinkCandidates(target));
+  assert.match(queue[0].requestedAt, /Z$/);
   assert.ok(queue[0].consented && queue[0].profileVersion === review.profileVersion && review.mode === 'new');
   await success(admin.approveJoin({ ...target, body: { ...key(), review: review.review, mode: 'new', confirmed: true } }));
   const { centerMemberId } = await success(admin.getApprovedLink(target));
@@ -245,12 +246,65 @@ async function bookings(a: string, b: string, first: string, second: string) {
 
   const proxy = await success(admin.adminBook({ ...center, body: { centerMemberId: first, classId, passId, ...key() } }));
   await success(admin.adminCancelBooking({ auth: f.admin, path: { ...path, ...proxy }, body: key() }));
+  await coachPermissions(first, classId, passId);
   await success(admin.adjustUses({ ...passA, body: { delta: 1, note: '시험', ...key() } }));
   await success(admin.revokePass({ ...passA, body: key() }));
-  assert.ok((await success(admin.getCenterMember(owner))).passes[0].revokedAt);
+  assert.ok((await success(admin.getCenterMember(owner))).passes?.[0].revokedAt);
   await success(admin.adminDisconnect({ ...owner, body: key() }));
   assert.equal((await success(member.previewDisconnect({ auth: b, path }))).cancelCount, 1);
   await success(member.disconnectCenter({ auth: b, path, body: key() }));
+}
+
+async function coachPermissions(centerMemberId: string, classId: string, passId: string) {
+  const loginId = 'contract.permissions';
+  const coach = await success(admin.issueCoach({ ...center, body: { ...key(), loginId, permissions: ['member_read'] } }));
+  assert.ok('temporaryPassword' in coach);
+  const first = await success(admin.adminLogin({ headers, body: { loginId, password: coach.temporaryPassword } }));
+  await success(admin.adminInitialPassword({ auth: first.accessToken, headers, body: { password } }));
+  const { accessToken: auth } = await success(admin.adminLogin({ headers, body: { loginId, password } }));
+  let version = 1;
+  const change = (permissions: admin.StaffPermissions) => success(admin.replaceCoachPermissions({
+    auth: f.admin, path: { ...path, accountId: coach.accountId }, body: { ...key(), expectedVersion: version++, permissions },
+  }));
+  const { bookingId } = await success(admin.adminBook({ ...center, body: { centerMemberId, classId, passId, ...key() } }));
+  const detail = () => admin.getCenterMember({ auth, path: { ...path, centerMemberId } });
+  const roster = () => admin.getClassRoster({ auth, path: { ...path, classId } });
+  const minimal = await success(detail());
+  assert.ok(!('passes' in minimal));
+  for (const row of minimal.bookings) {
+    assert.equal(row.title, '예약 시험');
+    assert.deepEqual(Object.keys(row).sort(), ['attendance', 'endsAt', 'startsAt', 'status', 'title']);
+  }
+  await failure(roster(), 403, 'ACCESS_DENIED');
+  await change(['schedule_read', 'roster_read']);
+  await failure(detail(), 403, 'ACCESS_DENIED');
+  const entries = (await success(roster())).confirmed;
+  assert.ok(entries.some(row => row.bookingId === bookingId));
+  for (const row of entries) {
+    assert.ok(row.name);
+    assert.deepEqual(Object.keys(row).sort(), ['attendance', 'bookingId', 'centerMemberId', 'name', 'status', 'waitNo']);
+  }
+  await change(['member_read', 'booking_manage']);
+  await failure(roster(), 403, 'ACCESS_DENIED');
+  const read = async () => (await success(detail())).bookings.find(b => b.bookingId === bookingId);
+  const before = await read();
+  assert.ok(before?.cancelReview && before.noteRequired === false && before.warningRequired === false);
+  assert.ok(!('passId' in before) && !('classId' in before));
+  const request = key();
+  const input = { bookingId, note: null, cancelReview: before.cancelReview, warningConfirmed: false };
+  const lookup = () => admin.getCommandResult({ auth, body: {
+    ...path, ...request, operation: 'admin_cancel_booking', input,
+  } });
+  assert.deepEqual(await read(), before);
+  await success(admin.adminCancelBooking({ auth, path: { ...path, bookingId }, body: {
+    ...request, cancelReview: input.cancelReview, warningConfirmed: false,
+  } }));
+  assert.deepEqual(await success(lookup()), { state: 'DONE', result: { bookingId } });
+  await change(['member_read', 'pass_read']);
+  await failure(lookup(), 403, 'ACCESS_DENIED');
+  const withPass = await success(detail());
+  assert.ok(withPass.passes?.some(p => p.passId === passId));
+  assert.ok(withPass.bookings.every(b => b.passId === passId && !('bookingId' in b)));
 }
 
 async function staffAccounts() {

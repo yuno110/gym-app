@@ -20,7 +20,7 @@
 | W | 공개 약관 사이트의 현행 메타데이터와 버전 원문 GET 두 건 | 웹 원문과 게시 메타데이터를 함께 읽는다. terms 테이블은 공개하지 않는다. W는 앱 서버 밖의 정적 호스팅과 현행 약관 선택 함수로 운영한다([호스팅 결정](terms-site-hosting.md)). |
 
 - HTTPS와 UTF-8 JSON(W 원문은 HTML)을 사용한다. 보호 호출에는 `Authorization: Bearer <access_token>`을 쓴다. 회원 앱의 갱신 토큰은 기기 보안 저장소(expo-secure-store)에 두고 A5 본문으로 보낸다. 관리자 웹의 갱신 토큰은 HttpOnly 쿠키로만 주고받으며, 그래서 CORS 허용 출처와 CSRF 대책을 함께 둔다(결정 D17, [관리자 본인 인증](#admin-auth)에서 확정). 앱·브라우저에 DB 자격이나 서버 비밀을 넣지 않는다. W는 인증을 보내지 않는다. W 기준 주소는 앱 환경 변수(예: `EXPO_PUBLIC_TERMS_BASE_URL`, 로컬은 PC 내부 주소)로 둔다. current.json은 `application/json`과 `Cache-Control: no-store`, 원문 HTML은 `text/html; charset=utf-8`과 `Cache-Control: public, max-age=31536000, immutable`로 응답한다.
-- 공개는 로그인 불필요, 인증은 미완료 포함 본인, 회원은 가입 완료 본인 N, 등록은 해당 C의 active M인 회원, [계정 이력](#staff-accounts) 외 기존 센터 업무는 해당 C의 활성 최고 관리자와 유효 A가 필요하다. 관리자 전용 계정은 회원 절차에 들어가지 않는다. 일반 보호 호출에서 서버는 서명·발급자·대상(audience)·만료와 sub=U, sid=S, 세션 표의 계정·세션 쌍, 최신 역할·소유를 매번 검사한다. 클라이언트 시각·본문 주체를 신뢰하지 않는다.
+- 공개는 로그인 불필요, 인증은 미완료 포함 본인, 회원은 가입 완료 본인 N, 등록은 해당 C의 active M인 회원, [센터 업무](#staff-business)는 해당 C의 활성 소속·유효 A와 업무별 권한이 필요하다. 관리자 전용 계정은 회원 절차에 들어가지 않는다. 일반 보호 호출에서 서버는 서명·발급자·대상(audience)·만료와 sub=U, sid=S, 세션 표의 계정·세션 쌍, 최신 역할·소유를 매번 검사한다. 클라이언트 시각·본문 주체를 신뢰하지 않는다.
 - 표의 입력은 이름 있는 객체다. X8 input과 PATCH의 키도 같은 규칙을 적용한다. `()`는 `{}`, 묶음은 같은 깊이에 펼친다. 경로에 들어가는 키(예: centerId, bookingId)는 URL로, 나머지는 camelCase JSON 본문이나 쿼리로 보낸다. Spring이 DB 인자(snake_case)로 바꾸고 응답 키를 camelCase로 돌려준다. 열거값·동작명·불투명 문자열은 바꾸지 않는다. 전화번호·토큰처럼 로그에 남으면 안 되는 값은 URL에 넣지 않는다.
 - 성공은 `{ok:true,data:T,error:null}`, 실패는 `{ok:false,data:null,error:{code:s,retryable:b}}`다(결정 D12, HTTP 상태는 2절 표). 표의 반환은 T다. 단일 별칭은 해당 키 한 개의 객체다. 예를 들어 B는 `{bookingId:u}`, OK는 `{}`다. 고정 결과와 재조회 값은 구분한다. 읽기에는 `[]`와 0도 성공이다. 단건 없음은 권한·대상 은닉 시 ACCESS_DENIED, 확인 가능한 상태 변화면 STATE_CHANGED다. RLS로 가려진 단건도 존재를 추측하지 않는다. 회원 앱은 26의 빈 목록과 27의 ACCESS_DENIED를 표시하기 전에 6절 절차를 따른다.
 - 초기 목록은 별도 page·cursor 없이 지정 범위의 전체 배열(17은 두 배열을 담은 객체)다. 서버는 단일 JSON 집계로 반환하고 앱은 완성된 배열을 화면에서 나눠 그린다. 일·주·월 이동은 범위를 새로 요청한다. 잘림·파싱 실패는 성공으로 캐시하지 않는다. 응답 바이트·지연·메모리는 따로 시험한다. 기본 오름차순, 동률은 대상 UUID 오름차순이고 별도 순서 없는 집합도 UUID순이다. 빈 목록과 로딩·오류를 분리한다.
@@ -122,7 +122,7 @@ X8의 403은 회원 동작에서 가입 미완료면 SIGNUP_INCOMPLETE, 권한�
 
 센터 관리자 변경의 X8은 현재 유효 A 범위만 본다. [앱 관리자 고유 업무](#staff-accounts)는 현재 37 자격 ID로 구분한다. 48이 A1에서 성공한 뒤 응답이 끊기면 원 A를 확인한 직후에도 회수·재부여로 A2가 될 수 있다. 같은 U·C·R이라도 A2에서는 별도 키로 이중 조정된다. 서버가 재전송과 동시에 원 A 일치를 강제할 입력이 없으므로 UNKNOWN은 미실행의 증거가 아니다. 모든 관리자 변경에서 원 A를 따로 확인했어도 같은 R·새 R 모두 재전송하지 않는다. X8 재조회와 허용된 업무 조회(48은 X5의 잔여·이력), 운영 기록으로 원 처리 여부를 수동 확인한다. 확인 불가 시 미결로 둔다.
 
-X8의 현재 접근 범위(사용자 결정 2026-12-21, V9 구현): V15의 04는 회원 본인의 전역 동작이다. `update_profile`과 원 R, C 생략 또는 null, `input:{name,birthDate,gender}`로 확인한다. 성공 결과는 `{memberId}`이며 승인·등록 여부와 무관하다. 06~08은 가입 완료 회원이면 되고 원 C가 필수다. 22~25는 원 호출처럼 C를 null로 보내고 L·B의 센터에 현재 등록이 있어야 한다. V11부터 22·24의 미노출 L은 과거 성공이 있어도 없는 L과 동일하게 ACCESS_DENIED다. 센터 관리자 동작은 그 C의 현재 유효 A여야 한다. 12만 예외로 본인 키의 결과가 있으면 현재 등록이 없어도 `{state:DONE,result:{}}`이고, 결과가 없고 등록도 없으면 ACCESS_DENIED다. 그래서 12 성공 뒤 응답이 끊기면 X8 한 번으로 완료를 확정한다. 12의 결과가 있지만 입력이 다르면(해시 불일치) 현재 등록이 없어도 REQUEST_CONFLICT다. V10부터 19~21은 22~25처럼 C를 null로 보내고 P·H의 센터에 현재 등록이 있어야 하며(결과 `{holdId}`), 46~52는 관리자 동작 규칙을 따른다(46~48 `{passId}`, 49 `{holdId}`, 50~52 `{bookingId}`). 22~25·19~21에서 다른 회원의 B·P·H와 없는 대상은 모두 ACCESS_DENIED다. 참조는 이 범위 안에서만 나간다. 03·34와 모르는 동작은 INVALID_INPUT, 접근 토큰 대상(회원 앱·관리자 웹)과 동작의 주체 종류가 다르면 ACCESS_DENIED다. input 키는 camelCase이고 경로에 있던 키(예: bookingId, joinRequestId, centerMemberId)도 input에 넣는다. 결과 data는 원 호출의 성공 data(예: 22 `{bookingId}`, 10·12 `{}`, 32 `{deviceId}`)다.
+X8의 현재 접근 범위(사용자 결정 2026-12-21, V9 구현): V15의 04는 회원 본인의 전역 동작이다. `update_profile`과 원 R, C 생략 또는 null, `input:{name,birthDate,gender}`로 확인한다. 성공 결과는 `{memberId}`이며 승인·등록 여부와 무관하다. 06~08은 가입 완료 회원이면 되고 원 C가 필수다. 22~25는 원 호출처럼 C를 null로 보내고 L·B의 센터에 현재 등록이 있어야 한다. V11부터 22·24의 미노출 L은 과거 성공이 있어도 없는 L과 동일하게 ACCESS_DENIED다. 센터 관리자 동작에는 그 C의 현재 유효 A와 [원 업무 권한](#staff-business)이 필요하다. 12만 예외로 본인 키의 결과가 있으면 현재 등록이 없어도 `{state:DONE,result:{}}`이고, 결과가 없고 등록도 없으면 ACCESS_DENIED다. 그래서 12 성공 뒤 응답이 끊기면 X8 한 번으로 완료를 확정한다. 12의 결과가 있지만 입력이 다르면(해시 불일치) 현재 등록이 없어도 REQUEST_CONFLICT다. V10부터 19~21은 22~25처럼 C를 null로 보내고 P·H의 센터에 현재 등록이 있어야 하며(결과 `{holdId}`), 46~52는 관리자 동작 규칙을 따른다(46~48 `{passId}`, 49 `{holdId}`, 50~52 `{bookingId}`). 22~25·19~21에서 다른 회원의 B·P·H와 없는 대상은 모두 ACCESS_DENIED다. 참조는 이 범위 안에서만 나간다. 03·34와 모르는 동작은 INVALID_INPUT, 접근 토큰 대상(회원 앱·관리자 웹)과 동작의 주체 종류가 다르면 ACCESS_DENIED다. input 키는 camelCase이고 경로에 있던 키(예: bookingId, joinRequestId, centerMemberId)도 input에 넣는다. 결과 data는 원 호출의 성공 data(예: 22 `{bookingId}`, 10·12 `{}`, 32 `{deviceId}`)다.
 
 ### 공통 오류와 화면 처리
 
@@ -388,45 +388,67 @@ Access는 `{accountId,sessionId,accessToken,expiresAt,passwordChangeRequired}`�
 | attendance_write | schedule_read 및 roster_read |
 | notice_manage | notice_read |
 
-예약 관리에 명단을, 신청 관리에 수강권 조회를 더하지 않는다. 권한 저장으로 미구현 업무를 열지 않는다. 현재 코치 업무 조회는 ST-history만 지원한다. 지원 접속, 전체 Y9, 웹 센터 개설·수정, 다른 앱 관리자 초기화, 정상 인계 기술 절차는 후속이다.
+예약 관리에 명단을, 신청 관리에 수강권 조회를 더하지 않는다. 권한 저장으로 미구현 업무를 열지 않는다. 현재 허용하는 코치 업무는 [V20 표](#staff-business)를 따른다. 지원 접속, 전체 Y9, 웹 센터 개설·수정, 다른 앱 관리자 초기화, 정상 인계 기술 절차는 후속이다.
 
 **단건 X8** operation은 표의 동작명이다. 앱 관리자는 현재 37 자격 ID, ST는 현재 발급자 A로만 확인한다. AM11-head는 C 생략 또는 null, 나머지는 원 C 필수다. input에는 경로의 대상 accountId까지 넣고 R과 최상위 C만 뺀다. 아이디·UUID와 권한 순서를 정규화한다. 기존 결과를 돌려줄 때도 현재 역할·소속·발급자와 대상의 유효 A를 확인한다. 초기화처럼 상태가 달라진 뒤에도 같은 키와 원 입력이면 효과를 반복하지 않는다. 중복 성공과 DONE의 result는 `{accountId}`만 준다. 응답 유실 시 X8을 먼저 확인한다. 임시값 유실은 성공·대상 확인 뒤에만 별도 초기화를 새로 확인받는다. UNKNOWN에서 같은 R과 새 R 모두 재전송하지 않는다. 처리 중인 원 요청만 확인하며 Y11은 없다.
 
 **실패 처리** 필수 입력·버전 형식·권한 조합 오류, AM6·AM11-head의 범위 밖 대상(코치 포함), 자기 초기화와 없는 발급 센터는 INVALID_INPUT이다. 타 센터·타 역할·A 회수는 ACCESS_DENIED, 세션 폐기는 SESSION_INVALID다. O3로 A를 회수한 대상은 재부여 전까지 변경을 차단한다. 아이디·센터 최고 관리자 중복, 활성 상태·버전 경합은 STATE_CHANGED, 같은 결과 키의 다른 입력은 REQUEST_CONFLICT다. 효과 없는 일시 실패와 응답 유실을 [변경 규칙](#command)대로 구분한다.
 
+<a id="staff-business"></a>
+
 ### 센터 관리자 업무
 
-**아래 전부 관리자 접근 토큰(대상 값이 관리자 웹)과 첫 입력 C가 필수다. 조회 외에는 변경 호출이고 마지막 R과 X8 규칙(UNKNOWN 재전송 금지)을 적용한다.** 타 센터 참조·권한 회수는 권한 거절이다. 현재 아래 업무와 해당 X8은 일반 세션의 활성 최고 관리자에게만 허용한다. 코치와 앱 관리자는 후속 권한 검사·지원 조회를 갖출 때까지 닫는다. [관리자 웹 후속 결정과 요청](../admin-web/backend-requests.md#roles)을 따른다. 관리자 26·27도 후속이다. 첫 C와 부여 당시 A는 Y3로 식별하고 권한은 서버에서 다시 확인한다. J는 X3, M은 35·X4, P·H는 X5, K·L은 40·41의 생성 결과, B는 X5·X6에서 얻는다. 기존 식별자는 해당 센터의 관리 기록을 사용한다. Y1·Y2·Y4~Y10은 후속이다.
+V20은 [확정한 다섯 가지 계약](admin-web-request-answers.md#staff-business)과 [U43의 9개 조합](#staff-accounts)을 적용한다. 등록자·강사 이름과 무관하게 자기 센터 전체에 적용한다. 모든 체크를 해제해도 AM2·Y3는 유지한다. 대시보드 집계와 승인 대기 수는 후속이며 X3·X6으로 대체하지 않는다.
+
+| 권한 | 구현한 호출과 추가 필드 | 후속 또는 제한 |
+|---|---|---|
+| schedule_read | X5 예약의 L. X5 진입에는 회원 조회 필요 | Y2 |
+| roster_read | X6. 서버가 C·L·M을 대조해 이름만 제공 | 출석 입력은 별도 |
+| attendance_write | X6 출석 상태는 명단 권한으로 조회 | 53 |
+| notice_read / notice_manage | 현재 호출 없음 | 관리자 26·27 / 54 |
+| member_read | X5 프로필과 예약 제목·시각·상태·출석 | Y1 |
+| application_manage | X3·35·36·37·X4 | 전용 집계 |
+| pass_read | X5의 passes 전체와 예약 P | Y6 |
+| pass_manage | 45·46 | Y10 |
+| class_manage | 40·41 | 42·44·Y6·템플릿 |
+| booking_manage | X5의 B와 확정 예약 대조·경고·사유 조건, 51. X6 허용 시 확정 건 대조값 | 대리 예약·대기 취소 제외 |
+| history_read | ST-history의 시각·처리자 아이디·행위 | 전체 Y9 |
+| 최고 관리자 전용 | ST1~5와 38·47~50·52. 12종을 모두 선택한 코치도 거절 | 39·Y7과 베타 이후 43은 이번에 개방하지 않음 |
+
+현재 소속과 A, 역할·업무를 조회·접수·잠금 후 실행·중복 결과·단건 X8에서 확인한다. ST3 변경은 로그인한 채 다음 요청부터 적용한다. Y3의 버전은 유지하고 모든 응답에 버전을 붙이는 방안은 후속이다. 화면은 변경을 감지하면 이미 받은 자료와 늦은 응답을 폐기한다. A를 새로 부여해도 이전 A의 결과는 넘기지 않는다. 권한 부족은 ACCESS_DENIED, 폐기한 세션은 SESSION_INVALID다.
+
+**아래 전부 관리자 접근 토큰(대상 값이 관리자 웹)과 첫 입력 C가 필수다. 조회 외에는 변경 호출이고 마지막 R과 X8 규칙(UNKNOWN 재전송 금지)을 적용한다.** 타 센터 참조·권한 회수는 권한 거절이다. 일반 세션에서 활성 최고 관리자는 해당 센터의 구현된 업무 전체를, 코치는 위 표의 범위만 사용한다. 앱 관리자의 지원 접속은 후속이다. [관리자 웹 후속 결정과 요청](../admin-web/backend-requests.md#roles)을 따른다. 관리자 26·27도 후속이다. 첫 C와 부여 당시 A는 Y3로 식별하고 권한은 서버에서 다시 확인한다. J는 X3, M은 35·X4, P·H는 X5, K·L은 40·41의 생성 결과, B는 X5·X6에서 얻는다. 기존 식별자는 해당 센터의 관리 기록을 사용한다. Y1·Y2·Y4~Y10은 후속이다.
 
 - `Settings`는 `openBeforeMin:i,bookBeforeMin:i,cancelBeforeMin:i,remindBeforeMin:i,waitCapacity:i`다. O2·39 모두 remindBeforeMin ≥ 1, 나머지 ≥ 0, openBeforeMin > bookBeforeMin이다. 0분·센터 OFF는 허용하지 않는다. 120분은 개발용 예시이며 회원 푸시 OFF와 독립이다.
 - `NewLesson`은 `K,title:s,description:s,instructorName:s,startsAt:z,endsAt:z,capacity:i,isVisible:b,waitCapacity:i?`다. `Clock`은 `opensAt:z,bookingClosesAt:z,cancelClosesAt:z,remindAt:z`다. 정원 양수, 대기 정원 0 이상, 오픈 < 예약 마감 ≤ 시작 < 종료, 취소 마감 ≤ 시작, remindAt ≤ startsAt − 1분이다. 41 작성과 42 수정은 모두 최종 startsAt을 한국 시각으로 환산해 1절의 배타 상한 이상이면 INVALID_INPUT으로 거절한다.
 - 41과 X8 `create_class`에서 `startsAt`·`endsAt`은 소수초를 생략하거나 1~6자리로 쓴다. 41에 보낸 문자열을 X8에도 그대로 넣는다. 현재 41은 소수초 7~9자리도 마이크로초까지만 반영해 성공할 수 있으나 X8은 원본을 INVALID_INPUT으로 거절하므로 6자리를 초과하는 값은 지원하지 않는다.
-- `Roster`는 `B,M,P,status:confirmed/waiting,waitNo:long?,attendance:present/absent?`다. 대기 이력이 없으면 waitNo는 null이다. `Use`는 `B,L,P,startsAt:z,endsAt:z,status:confirmed/waiting/cancelled/expired,attendance:present/absent?`다.
+- `Roster`는 `B,M,name:s,status:confirmed/waiting,waitNo:long?,attendance:present/absent?`다. 대기 이력이 없으면 waitNo는 null이다. 현재 이름, 연결 끊김은 최신 사본 이름, 탈퇴는 “탈퇴 회원”으로 표시한다. 최고 관리자도 명단으로 P·전화번호·생일·성별을 받지 않는다. 예약 관리 권한이 있으면 확정 건에만 cancelReview를 추가한다.
+- `Use`의 필수 키는 `title:s,startsAt:z,endsAt:z,status:confirmed/waiting/cancelled/expired,attendance:present/absent?`다. 일정 조회에 L, 수강권 조회에 P, 예약 관리에 B를 각각 더한다. 예약 관리의 확정 건은 `cancelReview:s,warningRequired:b,noteRequired:b`도 포함한다. 추가 필드는 미허용 시 키 자체가 없다.
 - `Issue`는 `M,name:s,kind:count/unlimited,startsOn:d,endsOn:d,totalUses:i?,cancelLimit:i?,holdDaysLimit:i,holdCountLimit:i,classTypeIds:u[]`다.
 
 | ID와 함수 | 입력 | 반환·조건 → 다음 |
 |---|---|---|
-| X3 list_join_requests | 조회 () | `{J,consented:b,Profile,phone:Phone,profileVersion:s}[]`. pending만 신청 시각·J순 → 35·37 |
+| X3 list_join_requests | 조회 () | `{J,requestedAt:z,consented:b,Profile,phone:Phone,profileVersion:s}[]`. pending만 신청 저장 시각(created_at, UTC)·J순 → 35·37 |
 | 35 list_link_candidates | 조회 (J) | `profileVersion:s,review:s,mode:new/reconnect/restore,candidates:{M,previousSnapshotId:u,nameMatches:b,birthDateMatches:b}[]`. pending만, M순. mode는 아래 검토 경로 → 36 |
 | 36 approve_join | (J,mode:new/reconnect/restore,review:s,M?,previousSnapshotId:u?,confirmed:b) | J. 동의·선택·사본·신청 재검사, 변경 시 상태 → X3·35 재검토 또는 성공 후 X4 |
 | 37 reject_join | (J) | J. 동의 일치 pending만, 취소 선착 시 상태. 즉시 프로필 차단 → X3 |
 | X4 get_approved_link | 조회 (J) | M. approved와 연결 이력 일치만, 미승인은 권한 → X5 |
-| X5 get_center_member | 조회 (M) | `M,today:d,status:active/disconnected/withdrawn,Profile,phone:Phone,passes:{PassBase,revokedAt:z?,history:Entry[]}[],bookings:Use[]`. today는 조회 시점의 서버 한국 날짜 D다. 회원 정보는 active 현재값, 종료 최신 사본. P순·이력 역순·예약 시작과 B순 → 38·45~53 |
+| X5 get_center_member | 조회 (M) | `M,today:d,status:active/disconnected/withdrawn,Profile,phone:Phone,passes:{PassBase,revokedAt:z?,history:Entry[]}[],bookings:Use[]`. passes는 수강권 조회에만 포함하고, 발급 기록이 없으면 빈 배열이다. today는 조회 시점의 서버 한국 날짜 D다. 회원 정보는 active 현재값, 종료 최신 사본. P순·이력 역순·예약 시작과 B순 → 허용된 업무만 |
 | 38 admin_disconnect | (M) | M. active만, 종료 경합은 상태 → X5 |
 | 39 update_center_settings | (Settings) | C. 위 범위 밖 입력, 기존 회차 유지 → 41 |
 | 40 create_class_type | (name:s) | K. 공백 이름 입력, 동명 허용 → 41·45 |
-| 41 create_class | (NewLesson) | L. 시작에서 설정 분을 각각 빼 Clock 생성, 대기 기본값은 Settings. 제약 위반 입력 → X6 |
+| 41 create_class | (NewLesson) | L. 시작에서 설정 분을 각각 빼 Clock 생성, 대기 기본값은 Settings. 제약 위반 입력 → 명단 권한이 있을 때만 X6 |
 | 42 update_class | (L,patch:object) | L. NewLesson의 두 정원 제외 필드와 Clock만 부분 허용. 유효 예약·대기 중 시간·종류·Clock·미노출 전환은 상태 → X6. 이동 후에도 최소 1분 전 위반은 INVALID_INPUT이다. |
 | 43 change_capacity | (L,capacity:i,waitCapacity:i) | L. 감소하는 쪽이 유효 인원 미만이면 상태. 증가 시 빈자리 승격 → X6 |
 | 44 cancel_class | (L) | L. 종료 전 미폐강만, 나머지 상태. 대기 종료·확정 복구·대상별 폐강 알림만 → X6 |
 | 45 issue_pass | (Issue) | P. active M, 시작 ≤ 종료 ≤ 9999-12-31, 한도·전체 0 이상, count 전체 필수·unlimited 전체 null, 같은 C의 K 한 개 이상. 위반 입력 → X5 |
-| 46 revoke_pass | (P) | P. 재회수 상태. 예정 전체 정리·pass_changed → X5·X6 |
+| 46 revoke_pass | (P) | P. 재회수 상태. 예정 전체 정리·pass_changed → X5, 명단 권한이 있을 때만 X6 |
 | 47 change_pass_end | (P,endsOn:d) | P. 시작 전 또는 단축 시 오늘 전이면 입력. 회수권은 PASS_REVOKED(사용자 결정 2026-12-21). 연장 시 홀딩 유지, pass_changed(현재와 같은 종료일이면 성공·change_end만 남기고 미발송, 사용자 결정 A 2026-12-21) → X5 |
 | 48 adjust_uses | (P,delta:i,note:s) | P. count만, 0 아닌 증감·공백 아닌 사유·결과 잔여 0 이상, 위반 입력. 회수권은 PASS_REVOKED(사용자 결정 2026-12-21). 전체와 잔여 동시 변경, 기존 예약·대기 유지, pass_changed. 유실 시 X8 → UNKNOWN이면 재전송 없이 X5·운영 기록 수동 확인 |
 | 49 admin_cancel_hold | (H) | H. 예정·진행만 전액 복구, 종료 후 상태. 범위 밖 예정 정리·pass_changed → X5·X6 |
-| X6 get_class_roster | 조회 (L) | `L,K,startsAt:z,endsAt:z,confirmed:Roster[],waiting:Roster[]`. 확정 B순·유효 대기 waitNo순. 프로필 제외 → X5·50~53 |
-| 50 admin_book | (M,L,P) | B. 오픈·마감·정원 면제, 중복은 상태 오류다. 상태·TIME_CONFLICT·권 오류 시 같은 C의 X5(M)·X6(L)만 갱신한다. 회원 13~17은 호출하지 않는다. X6의 유효 대기 P를 기본 선택하고 X5로 확인한다. 대기 시 B 유지·P 교체 가능, 대기 없으면 새 B, 확정은 booked → X6·X5 |
-| 51 admin_cancel_booking | (B,note:s?) | B. 직전 X6·X5 대조와 아래 경고 후 제출한다. confirmed만, 아니면 상태. 종료 시점부터 공백 아닌 사유 필수. 마감 후 가능, 한도 소비 없이 복구 → X6·X5 |
+| X6 get_class_roster | 조회 (L) | `L,K,startsAt:z,endsAt:z,confirmed:Roster[],waiting:Roster[]`. 확정 B순·유효 대기 waitNo순. 참석자 개인정보는 이름만. 회원 조회 권한이 있어야 X5로 이동 |
+| 50 admin_book | (M,L,P) | B. 오픈·마감·정원 면제, 중복은 상태 오류다. 상태·TIME_CONFLICT·권 오류 시 같은 C의 X5(M)·X6(L)만 갱신한다. 회원 13~17은 호출하지 않는다. X6의 유효 대기 B·M을 X5의 B·L과 맞춰 X5의 P를 기본 선택한다. 대기 시 B 유지·P 교체 가능, 대기 없으면 새 B, 확정은 booked → X6·X5 |
+| 51 admin_cancel_booking | (B,note:s?,cancelReview:s,warningConfirmed:b) | B. 직전 X5 대조와 아래 경고 후 제출한다. confirmed만, 아니면 상태. 종료 시점부터 공백 아닌 사유 필수. 마감 후 가능, 한도 소비 없이 복구 → X5, 허용된 경우 X6 |
 | 52 admin_cancel_wait | (B) | B. 유효 대기만, 승격 뒤 상태. wait_ended 생성 → X6 |
 | 53 set_attendance | (B,attendance:present/absent) | B. 시작 정각 이후 확정만, 그 외 상태. 정정 이력 유지, 차감 없음 → X6 |
 | 54 publish_announcement | (title:s,body:s,isPinned:b) | G. 공백 제목·본문 입력. active별 알림까지 함께 확정 → 26·27 |
@@ -437,7 +459,12 @@ X3와 35의 profileVersion은 C·J와 현재 신청자 네 필드(번호 포함)
 
 42의 시작 이동은 Clock도 같은 간격으로 옮긴다. 충돌하는 명시 시각은 별도 수정한다. 46·단축 47은 예정 홀딩 전액 취소, 진행 홀딩은 오늘까지로 끝내고 홀딩 정리로 권 종료일을 바꾸지 않는다. 47은 입력 종료일 밖의 예정 건만, 46은 시작 전 전부를 정리한다. 지난 대리 예약은 현재 만료라도 당시 기간·홀딩을 보고 회수권은 막는다.
 
-51 취소 화면을 열 때와 제출 직전에 X6(C,L)의 확정 B·M·P를 다시 읽고 X5(C,M)의 bookings에서 같은 B·L·P와 confirmed를 확인한다. 같은 응답의 passes에서 해당 P의 endsOn < today이면 만료, revokedAt이 null이 아니면 회수다. 둘 중 하나라도 해당하면 “횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요”라고 알리고 확인을 받는다. 대상·상태 불일치나 조회 실패 시 제출을 보류하고, 경고 조건이 바뀌면 다시 확인받는다. PC 시계와 회원 09·14는 사용하지 않는다.
+**51 대리 취소와 단건 X8**
+
+1. 회원 상세에서 예약을 고르면 명단·일정·수강권 조회 없이 진행한다. 명단에서 고르면 확정 B·M·cancelReview를 사용한다. 취소 화면 진입과 제출 직전 각각 X5(C,M)에서 같은 B의 confirmed 상태와 선택한 cancelReview를 대조한다. 대조값은 C·B·M·L·P와 경고 여부에 대응하는 불투명한 64자리 소문자 16진 문자열이다. 화면에서 생성하거나 P를 추정하지 않는다.
+2. warningRequired는 원 수강권의 endsOn이 서버 한국 날짜보다 앞서거나 revokedAt이 있을 때 true다. 오늘까지 유효하면 false다. true이면 “횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요”를 알리고 직접 확인받는다. noteRequired는 수업 종료 정각부터 true다. 대조 실패나 상태·경고 변경 시 제출을 멈추고 다시 확인한다. PC 시각이나 회원 09·14는 사용하지 않는다.
+3. 본문은 `{requestId,note?,cancelReview,warningConfirmed}`다. 경고를 보고 확인했으면 true, 없으면 false를 보낸다. 서버가 잠금 뒤 확정 상태·대상·경고와 사유 조건을 다시 확인한다. 대조값 또는 확인 불일치와 상태 변경은 STATE_CHANGED, 두 키 누락·형식 오류나 종료 뒤 공백 사유는 INVALID_INPUT이다. 최고 관리자의 기존 입력은 두 키를 모두 생략할 수 있다.
+4. X8은 원 C·R, operation `admin_cancel_booking`, input `{bookingId,note,cancelReview,warningConfirmed}`를 사용한다. 사유가 없으면 note는 null이다. 기존 최고 관리자 입력은 두 키를 모두 뺀 원래 형식으로만 대조한다. 성공 뒤 확정 상태가 바뀌어도 같은 입력이면 DONE과 B를 반환한다. 현재 업무 권한은 매번 검사한다. UNKNOWN에서 원 변경은 재전송하지 않는다.
 
 45는 권 이름·종류·기간·횟수 또는 무제한을 pass_issued 본문에 적는다. 46~49는 처리 거래당 대표 pass_changed 한 건에 해당 권 이름과 변경 내용을 담는다. 예외로 47이 현재와 같은 종료일이면 효과가 0이라 성공 처리하고 change_end 기록만 남기며 pass_changed는 보내지 않는다(사용자 결정 A, 2026-12-21). 46은 회수 전후 상태, 47은 전후 종료일, 48은 전체·잔여 전후 횟수, 49는 취소 구간·전후 종료일과 복구 일수·횟수를 적는다. 관리자 메모는 제외한다. 홀딩 정리가 있으면 예정 취소·진행 단축의 원래 구간과 처리 후 구간 또는 취소 상태, 복구량을 함께 적는다. 이미 조기 종료된 건은 다시 정리하지 않는다. 46·47·49는 취소 확정·복구량, 종료 대기와 유지 예약을 구분하고 5절 일괄 순서를 적용한다. 연결 중인 회원의 개별 booking_cancelled·wait_ended와 승격 알림은 별도다. 해제 중 일반 알림은 생성하지 않는다. 50은 대기에서 바뀌어도 promoted 대신 booked 한 건이다.
 

@@ -20,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * V9 조회와 결과 확인(05 2장 X8·4장 get_calendar·get_center_member·get_class_roster, 06 3절 15·X5·X6·X8, 07 1장 경로 대응표,
  * 2장 X8 표와 1~4, 5장 15, 7장 X5·X6). 모두 HTTP 경로로 부른다. 15 는 날짜 경계(한국 자정·월 경계)·표시 순서·네 가지일 때
- * waiting 제외·취소 마감 지난 대기 제외·범위 거절·권한, X6 은 확정 B 순·유효 대기 waitNo 순·프로필 제외·권한, X5 는 active·
+ * waiting 제외·취소 마감 지난 대기 제외·범위 거절·권한, X6 은 확정 B 순·유효 대기 waitNo 순·이름 외 개인정보 제외·권한, X5 는 active·
  * 끊김·탈퇴의 프로필 원본과 권(회수 포함)·이력·홀딩·예약, X8 은 동작별 DONE·UNKNOWN·REQUEST_CONFLICT·현재 접근 범위
  * (사용자 결정 2026-12-21: 12 만 결과가 있으면 등록 없이 DONE)를 본다. 경합(N7: 처리 중 X8 은 UNKNOWN, 끝나면 DONE,
  * PENDING 없음)은 실제 스레드로 보고 반복 횟수는 -PconcurrencyRounds 로 바꾼다.
@@ -255,9 +255,9 @@ class CalendarRosterResultIntegrationTest extends BookingIntegrationTestSupport 
 
 	// ---------------------------------------------------------------- X6 get_class_roster
 
-	/** X6: 확정 B 순·유효 대기 waitNo 순(long 은 문자열), 취소·종료 대기 제외, 프로필 없음, 빈 명단, 권한 거절. */
+	/** X6: 확정 B 순·유효 대기 waitNo 순(long 은 문자열), 취소·종료 대기 제외, 이름만 표시, 빈 명단, 권한 거절. */
 	@Test
-	void rosterListsConfirmedByBookingAndValidWaitsByNumberWithoutProfiles() throws Exception {
+	void rosterListsConfirmedByBookingAndValidWaitsByNumberWithNamesOnly() throws Exception {
 		Gym gym = newGym("명단");
 		Gym other = newGym("명단타");
 		Member a = registered(gym);
@@ -289,7 +289,7 @@ class CalendarRosterResultIntegrationTest extends BookingIntegrationTestSupport 
 		assertThat(first.path("status").asString()).isEqualTo("confirmed");
 		assertThat(first.path("waitNo").isNull()).isTrue();
 		assertThat(first.path("attendance").isNull()).isTrue();
-		assertThat(first.has("passId") && first.has("centerMemberId")).isTrue();
+		assertThat(first.has("name") && first.has("centerMemberId") && first.has("cancelReview")).isTrue();
 		assertThat(v.path("waiting").size()).isEqualTo(1);
 		JsonNode w = v.path("waiting").get(0);
 		assertThat(w.path("bookingId").asString()).isEqualTo(wd.toString());
@@ -297,7 +297,7 @@ class CalendarRosterResultIntegrationTest extends BookingIntegrationTestSupport 
 		assertThat(w.path("waitNo").asString()).isEqualTo("2");
 		assertThat(w.path("status").asString()).isEqualTo("waiting");
 		String json = v.toString();
-		assertThat(json).doesNotContain("name").doesNotContain("phone").doesNotContain("birth");
+		assertThat(json).doesNotContain("passId", "phone", "birthDate", "gender");
 
 		JsonNode none = roster(gym.admin(), gym.center(), empty).data();
 		assertThat(none.path("confirmed").toString()).isEqualTo("[]");
@@ -753,7 +753,7 @@ class CalendarRosterResultIntegrationTest extends BookingIntegrationTestSupport 
 				  join pg_proc p on p.oid = f::regprocedure""")).isEqualTo(String.join(",",
 				"private.get_calendar(timestamptz,uuid,date,date):gym_booking_read:true:s:truefalse",
 				"private.get_center_member(timestamptz,uuid,uuid):gym_admin_read:true:s:truefalse",
-				"private.get_class_roster(timestamptz,uuid,uuid):gym_admin_read:true:s:truefalse",
+				"private.get_class_roster(timestamptz,uuid,uuid):gym_roster_read:true:s:truefalse",
 				"private.get_command_result(timestamptz,text,text,uuid,uuid,jsonb):gym_result_read:true:s:truefalse"));
 		// 앱은 결과·명단 표와 내부 도우미에 직접 닿지 않는다
 		assertThat(text("""

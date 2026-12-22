@@ -34,8 +34,8 @@ public class AdminMemberController {
 	}
 
 	/**
-	 * X5 get_center_member: M·today·status·프로필·번호·passes(회수 포함, P 순, 이력 역순)·bookings(시작·B 순). active 면 현재
-	 * 프로필, 끊김·탈퇴면 최신 사본이다. 다른 센터·없는 M 은 ACCESS_DENIED(V9).
+	 * X5는 회원 조회 권한으로 회원과 예약 요약을 읽는다. 수강권·일정·예약 관리별 허용 키만 추가한다.
+	 * active는 현재 프로필, 끊김·탈퇴는 최신 사본이다. 다른 센터·없는 M은 ACCESS_DENIED다.
 	 */
 	@GetMapping("/{centerMemberId}")
 	ApiResponse<JsonNode> member(@PathVariable UUID centerId, @PathVariable UUID centerMemberId,

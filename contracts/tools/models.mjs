@@ -21,6 +21,7 @@ const times = { startsAt: instant, endsAt: instant };
 const center = { centerId: uuid, name: text, address: text, phone: text, openingHours: text, description: text };
 const profile = { name: text, birthDate: date, gender, phone: { type: 'string', pattern: '^8210[0-9]{8}$' } };
 const status = strings('confirmed', 'waiting');
+export const cancelReview = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 const attendance = nullable(strings('present', 'absent'));
 const slot = { bookingId: uuid, classId: uuid, title: text, ...times, status };
 const hold = { holdId: uuid, startsOn: date, requestedEnd: date, effectiveEnd: date };
@@ -121,7 +122,7 @@ export const models = {
     passId: nullable(uuid), announcementId: nullable(uuid), createdAt: instant, readAt: nullable(instant),
   })),
 
-  Applications: array(object({ joinRequestId: uuid, consented: bool, ...profile, profileVersion: text })),
+  Applications: array(object({ joinRequestId: uuid, requestedAt: instant, consented: bool, ...profile, profileVersion: text })),
   LinkCandidates: object({
     profileVersion: text, review: text, mode: strings('new', 'reconnect', 'restore'),
     candidates: array(object({
@@ -132,14 +133,14 @@ export const models = {
     centerMemberId: uuid, today: date, status: strings('active', 'disconnected', 'withdrawn'), ...profile,
     passes: array(object({ ...pass, revokedAt: nullable(instant) })),
     bookings: array(object({
-      bookingId: uuid, classId: uuid, passId: uuid, ...times,
-      status: strings('confirmed', 'waiting', 'cancelled', 'expired'), attendance,
-    })),
-  }),
+      title: text, ...times, status: strings('confirmed', 'waiting', 'cancelled', 'expired'), attendance,
+      bookingId: uuid, classId: uuid, passId: uuid, cancelReview, warningRequired: bool, noteRequired: bool,
+    }, ['title', 'startsAt', 'endsAt', 'status', 'attendance'])),
+  }, ['centerMemberId', 'today', 'status', ...Object.keys(profile), 'bookings']),
   RosterEntry: object({
-    bookingId: uuid, centerMemberId: uuid, passId: uuid, status, attendance,
+    bookingId: uuid, centerMemberId: uuid, name: text, status, attendance, cancelReview,
     waitNo: nullable({ type: 'string', pattern: '^[0-9]+$' }),
-  }),
+  }, ['bookingId', 'centerMemberId', 'name', 'status', 'attendance', 'waitNo']),
   Roster: object({
     classId: uuid, classTypeId: uuid, ...times,
     confirmed: array(ref('RosterEntry')), waiting: array(ref('RosterEntry')),

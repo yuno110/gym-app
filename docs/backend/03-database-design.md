@@ -548,7 +548,7 @@ B는 예정된 예약이 있어 ‘사용 중’이에요. B가 푸시를 꺼 �
 | 공지·알림 ANN, NTF, SET | `list_announcements`, `get_announcement`, `list_notifications`, `mark_read`, `mark_all_read`, `set_push_preferences`, `register_device`, `remove_device` | `GET /api/v1/me/notifications` 등 |
 | 탈퇴 SET | `request_withdrawal` → 같은 거래에서 서버 전용 정리 함수 | `DELETE /api/v1/me` |
 
-V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#admin-auth)을 구현했어요. 최고 관리자·코치는 38 한 건과 04의 현재 권한을 함께 읽어요. 기존 센터 업무와 X8은 일반 세션의 해당 최고 관리자만 사용할 수 있어요. 코치 업무와 앱 관리자의 지원 조회는 업무별 반환 범위와 별도 연결을 준비한 뒤 열어요. V19의 [센터 직원 계정 관리](07-api-specification.md#staff-accounts)는 앱 관리자와 해당 최고 관리자를 구분해요. 이력 조회 권한이 있는 코치는 자기 센터 계정 변경 이력에서 시각·처리자 아이디·행위만 볼 수 있어요.
+V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#admin-auth)을 구현했어요. 최고 관리자·코치는 38 한 건과 04의 현재 권한을 함께 읽어요. V20부터 [구현된 센터 업무와 X8](07-api-specification.md#staff-business)은 일반 세션에서 현재 A와 업무별 권한을 확인해요. 회원과 명단의 읽기 역할을 분리하고 대리 취소는 수강권 필드를 주지 않고도 경고 여부를 대조해요. 앱 관리자의 지원 조회는 후속이에요. V19의 [센터 직원 계정 관리](07-api-specification.md#staff-accounts)는 앱 관리자와 해당 최고 관리자를 구분해요. 이력 조회 권한이 있는 코치는 자기 센터 계정 변경 이력에서 시각·처리자 아이디·행위만 볼 수 있어요.
 
 | 관리자 기능 | 대표 함수 | 공통으로 쓰는 처리 |
 |---|---|---|

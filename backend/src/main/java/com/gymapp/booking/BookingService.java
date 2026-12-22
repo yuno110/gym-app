@@ -192,10 +192,16 @@ public class BookingService {
 				"class_id", classId.toString(), "pass_id", passId.toString()));
 	}
 
-	public UUID adminCancelBooking(AuthPrincipal principal, UUID centerId, UUID bookingId, String note, UUID requestId) {
+	public UUID adminCancelBooking(AuthPrincipal principal, UUID centerId, UUID bookingId, String note,
+			JsonNode cancelReview, JsonNode warningConfirmed, UUID requestId) {
 		Map<String, Object> args = new LinkedHashMap<>();
 		args.put("booking_id", bookingId.toString());
 		args.put("note", note);
+		// JSON 형식을 그대로 DB에서 검사한다. "false"나 숫자를 경고 확인으로 변환하지 않는다.
+		if ((cancelReview != null && !cancelReview.isNull()) || (warningConfirmed != null && !warningConfirmed.isNull())) {
+			args.put("cancel_review", cancelReview);
+			args.put("warning_confirmed", warningConfirmed);
+		}
 		return admin(principal, ADMIN_CANCEL_BOOKING, requestId, centerId, args);
 	}
 

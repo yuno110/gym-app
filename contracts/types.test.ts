@@ -15,6 +15,15 @@ const retry: true = limit.error.retryable;
 const code: 'PHONE_STATUS_RATE_LIMITED' = limit.error.code;
 declare const roster: admin.GetClassRosterResponse;
 const waitNumber: string | null = roster.data.waiting[0].waitNo;
+const name: string = roster.data.confirmed[0].name;
+// @ts-expect-error 수강권 ID는 명단의 필드가 아니다.
+roster.data.confirmed[0].passId;
+declare const detail: admin.GetCenterMemberResponse;
+const title: string = detail.data.bookings[0].title;
+// @ts-expect-error 회원 조회만으로는 수강권을 받을 수 없다.
+detail.data.passes[0].passId;
+// @ts-expect-error 예약 관리 없이 bookingId를 가정할 수 없다.
+const bookingId: string = detail.data.bookings[0].bookingId;
 // X8에서 각 역할에 허용된 403 코드가 추가되거나 빠지면 컴파일이 실패한다.
 const adminForbidden: Record<admin.GetCommandResultErrors[403]['error']['code'], true> = {
   ACCESS_DENIED: true,

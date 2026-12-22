@@ -111,7 +111,7 @@ export const adminBook = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * 수업 종료 시각부터 공백이 아닌 note가 필수다.
+ * 예약 관리자가 진입과 제출 직전 X5를 대조한다. 코치는 cancelReview와 warningConfirmed(경고를 확인했으면 true, 없으면 false)가 필수다. 종료 시각부터 공백이 아닌 note가 필요하다.
  */
 export const adminCancelBooking = <ThrowOnError extends boolean = false>(options: Options<AdminCancelBookingData, ThrowOnError>): RequestResult<AdminCancelBookingResponses, AdminCancelBookingErrors, ThrowOnError> => (options.client ?? client).post<AdminCancelBookingResponses, AdminCancelBookingErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -143,6 +143,9 @@ export const createClass = <ThrowOnError extends boolean = false>(options: Optio
     }
 });
 
+/**
+ * 명단 조회 권한이 필요하다. 참석자 개인정보는 이름만 준다. 예약 관리자는 확정 건의 cancelReview도 받는다.
+ */
 export const getClassRoster = <ThrowOnError extends boolean = false>(options: Options<GetClassRosterData, ThrowOnError>): RequestResult<GetClassRosterResponses, GetClassRosterErrors, ThrowOnError> => (options.client ?? client).get<GetClassRosterResponses, GetClassRosterErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/classes/{classId}/roster',
@@ -242,6 +245,9 @@ export const adminCancelHold = <ThrowOnError extends boolean = false>(options: O
     }
 });
 
+/**
+ * 신청 관리 권한이 필요하다. 대기 신청의 requestedAt은 UTC 저장 시각이다.
+ */
 export const listJoinRequests = <ThrowOnError extends boolean = false>(options: Options<ListJoinRequestsData, ThrowOnError>): RequestResult<ListJoinRequestsResponses, ListJoinRequestsErrors, ThrowOnError> => (options.client ?? client).get<ListJoinRequestsResponses, ListJoinRequestsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/join-requests',
@@ -280,6 +286,9 @@ export const rejectJoin = <ThrowOnError extends boolean = false>(options: Option
     }
 });
 
+/**
+ * 회원 조회는 프로필·예약 제목과 시각·상태·출석을 포함한다. 수강권 조회는 passes와 passId, 일정 조회는 classId, 예약 관리는 bookingId와 확정 건의 대조·경고·사유 조건을 추가한다.
+ */
 export const getCenterMember = <ThrowOnError extends boolean = false>(options: Options<GetCenterMemberData, ThrowOnError>): RequestResult<GetCenterMemberResponses, GetCenterMemberErrors, ThrowOnError> => (options.client ?? client).get<GetCenterMemberResponses, GetCenterMemberErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/admin/centers/{centerId}/members/{centerMemberId}',

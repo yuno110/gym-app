@@ -58,7 +58,7 @@ public class AdminClassController {
 	}
 
 	/**
-	 * X6 get_class_roster: L·K·시각과 확정(B 순)·유효 대기(waitNo 순)의 Roster. 프로필·이름·전화번호는 없다(X5 로 본다).
+	 * X6는 확정(B 순)·유효 대기(waitNo 순)의 이름만 노출한다. 예약 관리자는 확정 건의 대조값도 받는다.
 	 * 다른 센터·없는 L 은 ACCESS_DENIED(V9).
 	 */
 	@GetMapping("/classes/{classId}/roster")

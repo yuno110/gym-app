@@ -1,6 +1,6 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V19까지 구현한 **77개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5·6](../docs/plan/stages/08-backend.md)에서 V20까지 구현한 **77개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
@@ -29,7 +29,7 @@ npm test
 1. [전용 Gradle 소스 세트](../backend/build.gradle)에서만 springdoc webmvc-api를 불러온다. [계약 시험](../backend/src/contractTest/java/com/gymapp/auth/OpenApiContractTest.java)은 MockMvc로 내부 명세를 추출하고 전체 MVC 등록 경로·메서드와 대조한다. 일반 HTTP의 보안 필터는 유지한다. `/v3/api-docs`로 익명 접근하면 401이다. 운영 JAR에 springdoc, UI, 시험 세션 발급 기능을 넣지 않는다.
 2. [계약 조립](tools/contract.mjs)은 springdoc의 경로·메서드·인자·요청 레코드·필수 키와 응답 레코드를 사용한다. [호출별 정의](tools/operations.mjs)에서 이름·권한·업무 오류를 연결하고 [ErrorCode](../backend/src/main/java/com/gymapp/common/api/ErrorCode.java)에서 상태·재시도 가능 여부를 읽는다. [공개 응답 모델](tools/models.mjs)은 자동 추론할 수 없는 Map과 DB JSON의 필드·배열·null을 정의한다. DB 함수가 JSON을 바꾸면 이 모델과 대응 시험도 바꾼다. 날짜 조회(13·15·16)는 서비스가 필수로 검사하며, 28은 centerId 생략만 전역 조회로 허용한다.
 3. [생성기](tools/generate.mjs)는 외부 참조를 허용하지 않는다. 서버 주소·실행 시각을 명세에 넣지 않고 키와 줄바꿈을 고정한다. 각 앱의 경로와 연결된 모델만 독립 복사해 타입과 Fetch 코드를 생성한다. X8은 회원 14개와 관리자 20개 동작을 분리한다. 새 호출을 추가할 때는 대응표, 대상별 호출 수 검사와 [HTTP 검사](tools/verify.ts)를 함께 갱신한다.
-4. 응답은 `{ok:true,data:T,error:null}` 또는 `{ok:false,data:null,error:{code,retryable}}`다. OK의 data는 빈 객체다. 예를 들어 06·37의 삭제된 신청 참조는 없어질 수 있고 28의 readAt은 값이 없어도 키와 null을 준다. 일반 입력에서 생략 가능한 값도 X8 원 입력을 대조할 때는 null을 명시한다. 19~25의 X8은 centerId를 생략하거나 null로 보내고 센터 업무는 원래의 centerId를 보낸다. 03과 34는 X8 대상에서 제외된다.
+4. 응답은 `{ok:true,data:T,error:null}` 또는 `{ok:false,data:null,error:{code,retryable}}`다. OK의 data는 빈 객체다. 예를 들어 06·37의 삭제된 신청 참조는 없어질 수 있고 28의 readAt은 값이 없어도 키와 null을 준다. 일반 입력에서 생략 가능한 값도 X8 원 입력을 대조할 때는 null을 명시한다. 단, 기존 최고 관리자의 51은 대조·경고 키가 없는 원래 입력을 유지한다. 19~25의 X8은 centerId를 생략하거나 null로 보내고 센터 업무는 원래의 centerId를 보낸다. 03과 34는 X8 대상에서 제외된다.
 
 ## 앱에 연결할 때
 
@@ -112,9 +112,17 @@ const lookup = { auth, body: { operation: 'issue_head' as const, centerId,
 
 `admin.issueHead(issue)`의 성공 data에서 `'temporaryPassword' in data`일 때만 발급 담당자에게 한 번 표시하고 즉시 폐기한다. URL·로그·브라우저 저장소·문의에 남기지 않는다. 수신이 끊기면 `admin.getCommandResult(lookup)`만 호출한다. DONE과 대상 U를 확인한 뒤 새 초기화를 별도로 확인받는다. 중복 성공과 X8에는 임시값이 없다. UNKNOWN은 같은 R·새 R 모두 재전송하지 않는다. [실제 HTTP 예시](smoke.ts)는 격리 DB의 최초 앱 관리자 로그인부터 최고 관리자·코치 발급과 초기화, 권한 회수 및 이력 조회까지 생성 클라이언트를 사용한다.
 
+<a id="staff-business"></a>
+
 ### 관리자 업무와 미구현 범위
 
-X3 신청 목록 → 35 후보와 검토값 → 36 승인 → X4 연결 확인 → 40 종류·41 수업 개설 → 45 발급을 [시험 코드](smoke.ts)에서 확인할 수 있다. X8에서 관리자 변경이 UNKNOWN이면 같은 키·새 키 모두 재전송하지 않는다. 시험에서 사용하는 업무 토큰은 AM1로 로그인한 최고 관리자의 토큰이다.
+[업무별 권한과 반환 키](../docs/backend/07-api-specification.md#staff-business)는 각 요청의 현재 A와 소속, 권한을 기준으로 결정한다. 권한이 바뀌면 로그인은 유지하고 Y3를 다시 읽는다. 허용 밖 필드는 응답에서 생략한다.
+
+- 신청 관리자는 `listJoinRequests`의 requestedAt UTC와 profileVersion을 사용한다. 35의 후보는 기존 회원 프로필을 포함하지 않는다.
+- `getCenterMember`는 회원 조회만으로 프로필·예약 title·시작과 종료·상태·출석을 준다. passes·passId는 수강권 조회, classId는 일정 조회, bookingId는 예약 관리가 있어야 존재한다. `getClassRoster`는 명단 권한으로 name을 직접 주며 최고 관리자에게도 passId와 이름 외 개인정보를 주지 않는다. 50의 대기 P는 X5에서 확인한다.
+- `adminCancelBooking`은 회원 조회와 예약 관리만으로 가능하다. 선택한 확정 건의 cancelReview와 진입·제출 직전 X5의 같은 B·상태·대조값을 확인한다. 경고가 필요하면 확인받고 warningConfirmed에 true, 없으면 false를 보낸다. noteRequired면 공백 아닌 사유가 필수다. 코치의 X8에는 원래의 bookingId·note(생략 시 null)·cancelReview·warningConfirmed를 넣는다. 생성 타입은 대조값과 확인값을 함께 생략한 최고 관리자 입력도 지원한다. [HTTP 예시](smoke.ts)의 `coachPermissions`는 같은 로그인에서 권한 변경, 허용 필드, 대리 취소와 X8 회수를 대조한다.
+
+X3 신청 목록 → 35 후보와 검토값 → 36 승인 → X4 연결 확인 → 40 종류·41 수업 개설 → 45 발급을 [시험 코드](smoke.ts)에서 확인할 수 있다. X8에서 관리자 변경이 UNKNOWN이면 같은 키·새 키 모두 재전송하지 않는다. 시험에서는 AM1로 로그인한 가상 최고 관리자와 코치를 사용한다.
 
 41과 X8 `create_class`의 `startsAt`·`endsAt`은 오프셋을 포함한 RFC 3339 문자열이다. 소수초는 생략하거나 1~6자리로 쓴다. 예를 들어 `2026-12-24T11:00:00.123456+09:00`을 보냈다면 X8의 `input`에도 그 문자열을 그대로 넣는다. 생성된 Fetch 클라이언트는 문자열의 정밀도를 검사하지 않는다. 호출 전에 계약 밖의 입력을 거절하고 Date 변환이나 자릿수 절삭을 하지 않는다.
 
@@ -122,9 +130,9 @@ X3 신청 목록 → 35 후보와 검토값 → 36 승인 → X4 연결 확인 �
 
 X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자에게 `ACCESS_DENIED`다. 공용 명세는 두 코드를 포함하고 각 SDK는 해당 역할의 코드만 노출한다.
 
-[U33~45](../docs/admin-web/screen-flows.md#premise)는 확정된 제품 정책이다. U33은 별도 미확인 목록을 제외한다. U34~41은 지점별 계정, 발급·인계·임시 비밀번호와 권한 관리를 정한다. U42~45는 업무별 정보 범위·선행 권한·이력 최소화·지원 조회를 정한다. [Q-53~60의 이행 제안](../docs/admin-web/backend-requests.md#roles)과 현재 API를 구별한다. 기존 X3·X5·X6 등은 해당 센터의 유효한 최고 관리자에게만 허용한다. 코치와 지원 접속에 그대로 노출하면 안 된다.
+[U33~45](../docs/admin-web/screen-flows.md#premise)는 확정된 제품 정책이다. U33은 별도 미확인 목록을 제외한다. U34~41은 지점별 계정, 발급·인계·임시 비밀번호와 권한 관리를 정한다. U42~45는 업무별 정보 범위·선행 권한·이력 최소화·지원 조회를 정한다. [Q-53~60의 이행 제안](../docs/admin-web/backend-requests.md#roles)과 현재 API를 구별한다. 38·47~50·52 및 해당 X8은 최고 관리자만 허용한다.
 
-계정 이력 외의 코치 업무 개방, 지원 접속, 웹 센터 개설·수정과 연결, 다른 앱 관리자 초기화, Y3 외의 Y 요청은 후속이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
+지원 접속, 웹 센터 개설·수정과 연결, 다른 앱 관리자 초기화, Y3 외의 Y 요청은 후속이다. X2, 26·27, 29~31, 39, 42~44, 53·54, E6·7도 최초 계약에 없다. W 약관 사이트와 운영·정기 작업은 앱 HTTP 범위 밖이다. 별도 33·X7·E2~5는 Spring 전환으로 없어졌다.
 
 ## 2026-12-22 작성 단계 시험
 
@@ -145,3 +153,7 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 ### 순서 6 센터 직원 계정 (V19)
 
 `npm run generate`, `npm run typecheck`, `npm test`로 OpenAPI와 생성 파일 32개를 대조했다. 회원 38개와 관리자 40개에서 공용 X8을 포함한 전체 77개 호출을 PostgreSQL 17과 Spring에 연결했다. HTTP 157회에서 성공과 400·401·403·409·429·503을 확인했다.
+
+### V20 업무 권한 시험 (2026-12-22)
+
+`npm run generate`, `npm run typecheck`, `npm test`로 양 SDK를 재생성하고 strict 타입과 OpenAPI·생성 파일 32개를 대조했다. 격리 PostgreSQL 17과 Spring에서 회원 38개·관리자 40개(공용 X8 포함)로 HTTP 176회, 총 77개 호출의 성공과 400·401·403·409·429·503을 확인했다.
