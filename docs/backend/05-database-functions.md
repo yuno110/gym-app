@@ -568,7 +568,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | T29 | join_waitlist, promote_waitlist, cancel_booking · 17~19,25 | 승격까지 같은 B, 취소 뒤 재신청은 새 B다. 이전 취소를 재전송해도 새 B와 복구 횟수는 불변이다. |
 | T30 | call_command, run_command · 25,26 | HTTP 조기 도착 후 풀 지연으로 DB 정각 진입이면 마감이다. 진입 후 대기는 t 유지다. 잘못된 UUID·인자는 INVALID_INPUT, 스키마 불일치는 배포 오류로 분리한다. 잠금 대기 초과·교착·DB 재시작 중 요청은 효과 0과 TEMPORARILY_UNAVAILABLE이고 재전송 후 누락·중복이 없다. |
 
-**동시성 단순화 시험 N0~N16**(단순화 결정 1~9의 완료 기준). N0~N13의 번호·시나리오·판정은 단순화 원문 7.4절(`git show yuno110/s8-simplify:docs/backend/concurrency-simplification.md`)을 따르고 Supabase 전용 표현(회원 JWT·PostgREST·Supabase 역할)만 Spring 기준으로 바꿨다. N14~N16은 전환 뒤 이 문서에서 더한 시험이다. 모든 시험 뒤에 공통 불변식 N0을 독립 연결로 확인한다. N0-a 커밋된 26 행 0건. N0-b 회원·자동 경로로 확정된 예약 수 ≤ 정원(관리자 대리 확정은 따로 센다). N0-c 수강권마다 발급 값 + 원장 델타 합 = 현재 잔여. N0-d 한 예약당 debit·refund·cancel_use 각 최대 1건, (회원, 수업)당 유효 예약·대기 최대 1건, 25의 키 중복 0. N0-e 알림·발송 대기 수가 실제 확정·취소·승격 수와 일치. 경합 시나리오는 시드를 초기화하며 30회 이상 반복해 모두 통과해야 하고, 서로 다른 HTTP 연결(Spring API)로 동시에 보낸다.
+**동시성 단순화 시험 N0~N16**(단순화 결정 1~9의 완료 기준). N0~N13의 번호·시나리오·판정은 [단순화 원문](concurrency-simplification.md#impl-plan) 7.4절을 따르고 Supabase 전용 표현(회원 JWT·PostgREST·Supabase 역할)만 Spring 기준으로 바꿨다. N14~N16은 전환 뒤 이 문서에서 더한 시험이다. 모든 시험 뒤에 공통 불변식 N0을 독립 연결로 확인한다. N0-a 커밋된 26 행 0건. N0-b 회원·자동 경로로 확정된 예약 수 ≤ 정원(관리자 대리 확정은 따로 센다). N0-c 수강권마다 발급 값 + 원장 델타 합 = 현재 잔여. N0-d 한 예약당 debit·refund·cancel_use 각 최대 1건, (회원, 수업)당 유효 예약·대기 최대 1건, 25의 키 중복 0. N0-e 알림·발송 대기 수가 실제 확정·취소·승격 수와 일치. 경합 시나리오는 시드를 초기화하며 30회 이상 반복해 모두 통과해야 하고, 서로 다른 HTTP 연결(Spring API)로 동시에 보낸다.
 
 | 시험 | 재현과 기대 결과 |
 |---|---|
