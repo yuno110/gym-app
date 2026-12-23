@@ -40,8 +40,8 @@
 
 | 단계 | 하는 일 | 선행 | 만들 화면 | 끝나면 사용자가 할 수 있는 일 | 상태 |
 |---|---|---|---|---|---|
-| [0 준비](implementation/stage-0-prepare.md) | PC, 서버, 계정, 쿠키 확인 | 없음 | 없음 | 로컬 서버가 켜진다 | 시작 전 |
-| [1 기본 틀·로그인·센터 확인](implementation/stage-1-frame-login.md) | 프로젝트, 세션, 화면 틀 | 0-1. 끝내려면 0-4 | AW-01·02·03·70, AW-04 일부 | 로그인해 자기 센터를 확인한다 | 시작 전 |
+| [0 준비](implementation/stage-0-prepare.md) | PC, 서버, 계정, 쿠키 확인 | 없음 | 없음 | 로컬 서버가 켜진다 | 완료(c20c8c0) |
+| [1 기본 틀·로그인·센터 확인](implementation/stage-1-frame-login.md) | 프로젝트, 세션, 화면 틀 | 0-1. 끝내려면 0-4 | AW-01·02·03·70, AW-04 일부 | 로그인해 자기 센터를 확인한다 | 진행 중(1-6) |
 | [2 회원과 수업 조회](implementation/stage-2-lookup.md) | 회원 목록·상세, 수업 일정·명단을 보기만 | 1 | AW-12·20, AW-13·22의 조회 | 회원을 찾고 일정과 명단을 본다 | 시작 전 |
 | [3 등록 승인·수업 개설·수강권 등록](implementation/stage-3-join-class-pass.md) | 회원이 예약할 수 있게 되기까지 | 2 | AW-10·11·21·24·30 | 신청 승인, 수업 열기, 수강권 등록 | 시작 전 |
 | [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 시작 전 |
@@ -49,6 +49,8 @@
 | [6 직원·예약 규칙·대시보드·이력](implementation/stage-6-staff-status.md) | 최고 관리자의 센터 운영 | 5 | AW-05·50·51·52·53·60 | 코치 관리, 규칙 바꾸기, 현황과 이력 보기 | 시작 전 |
 | [7 앱 관리자 업무와 계정](implementation/stage-7-platform-account.md) | 센터와 계정 관리, 내 계정 | 6 | AW-04·71·72·73·74·75·76 | 새 센터를 화면만으로 연다 | 시작 전 |
 | [8 전체 점검](implementation/stage-8-final-check.md) | 두 브라우저, 역할, 센터 전환 | 1~7 | 없음 | 완료 증거를 본다 | 시작 전 |
+
+**단계 1에 남은 확인** · 구현은 끝났고 휴대폰의 인증 앱이 필요한 확인이 남았다. 앱 관리자의 QR 등록과 실제 로그인, 센터 C와 임시 비밀번호의 필수 변경, 앱 관리자의 센터 전환을 실제 서버로 보는 것이다([1-6](implementation/stage-1-frame-login.md#t1-6)). 사용자가 이 확인을 뒤로 미루고 단계 2를 먼저 진행하기로 했다(2026-12-23).
 
 - 단계를 나눈 것과 순서는 [확정]이다([7절](#decisions)). 단계 2는 뒤 단계의 일이 시작되는 화면을 조회만 먼저 만든다. 단계 5~7의 순서는 쓰는 빈도(5는 매일, 6은 가끔, 7은 센터를 열 때)와 다시 쓰는 부품(임시 비밀번호 창, 예약 규칙 칸, 행위 이름표를 6에서 만들고 7이 쓴다)을 따랐다.
 - 한 단계를 끝낼 때마다 사용자가 화면을 보고 다음으로 간다.
@@ -247,9 +249,9 @@ client.setConfig({ baseUrl, credentials: 'include', parseAs: 'json' });
 export const sendWithCookieLock = <T>(send: Send<T>) =>
   navigator.locks.request('gym-admin-cookie', async () => {
     await waitForCutOff(); // 닫힌 화면이 보낸 요청이 있으면 그 쿠키를 기다린다
-    localStorage.setItem(STARTED, String(Date.now()));
+    writeStored('localStorage', STARTED, String(Date.now())); // 저장소의 예외는 삼킨다
     try { return await sendOnce(send, { keepalive: true }); }
-    finally { if (!closing) localStorage.removeItem(STARTED); }
+    finally { if (!closing) removeStored('localStorage', STARTED); }
   });
 
 let inFlight: Promise<RefreshResult> | null = null;
@@ -269,6 +271,7 @@ export function refreshAccess(): Promise<RefreshResult> {
 - `keepalive`를 주면 화면이 닫혀도 요청이 끝까지 가고 새 쿠키가 저장된다. Chrome 66, Edge 15, Safari 13, Firefox 133부터 된다(MDN, 2026-12-23 확인).
 - 응답이 새 화면보다 늦으면 `keepalive`만으로는 막지 못한다. 그래서 보내는 동안 시작 시각을 `localStorage`에 둔다. 잠금을 쥐었는데 시각이 남아 있으면 앞 화면이 닫힌 것이므로, 그 시각부터 3초가 될 때까지 기다렸다가 보낸다.
 - 닫히는 화면에서는 fetch가 실패로 끝난다. `pagehide` 뒤에는 시각을 지우지 않는다.
+- 저장소를 쓸 수 없으면(가득 참, 접근 차단) 기다리지 않고 보낸다. 쿠키와 사이트 데이터를 막은 브라우저는 잠금도 거절하므로 잠금 없이 보낸다. 이때는 갱신 쿠키도 저장되지 않아 새로고침하면 다시 로그인한다.
 - [4.6절](#scope)의 센터 ID와 달리 `sessionStorage`에 두지 않는다. 쿠키는 모든 탭이 함께 쓰므로 다른 탭도 이 시각을 봐야 한다. 값은 시각뿐이고 응답을 받으면 지운다.
 - 브라우저의 사전 확인(OPTIONS)까지 합쳐 응답이 3초 안에 오지 않거나 통신이 끊기면 여전히 풀릴 수 있다([B-4](#backend)).
 
