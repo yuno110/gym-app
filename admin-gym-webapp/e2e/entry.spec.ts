@@ -9,8 +9,9 @@ import {
   TEMPORARY,
   TWO_CENTERS,
 } from './fake/auth'
+import { accountButton, logOut, menus } from './fake/frame'
 import { button, CODE, code, submitLogin } from './fake/login'
-import { expect, look, test } from './fake/test'
+import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
 for (const [name, account, home] of [
   ['최고 관리자', HEAD, '/centers/c1/classes'],
@@ -44,9 +45,9 @@ for (const path of ['/', '/login', '/initial-password']) {
 test('새로고침은 보던 주소를 유지한다', async ({ page, server }) => {
   server.signIn(HEAD)
   await page.goto('/centers/c1/members')
-  await expect(page.getByRole('heading', { name: 'example-head' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '회원 목록' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'example-head' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '회원 목록' })).toBeVisible()
   await expect(page).toHaveURL('/centers/c1/members')
 })
 
@@ -68,40 +69,67 @@ test('임시 비밀번호 세션은 다른 주소로 가지 못한다', async ({
   await expect(page).toHaveURL('/initial-password')
 })
 
-for (const [name, answer] of [
-  ['503', reject(503, 'TEMPORARILY_UNAVAILABLE')],
-  ['응답 없음', disconnect],
-] as const) {
-  test(`시작할 때 갱신이 ${name}이면 로그아웃시키지 않고 확인을 다시 하게 한다`, async ({ page, server }) => {
-    server.signIn(HEAD)
-    server.next('refresh', answer)
-    await page.goto('/centers/c1/members')
-    await expect(page.getByRole('main')).toHaveText(
-      '계정 확인로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.다시 시도',
-    )
-    await expect(page).toHaveURL('/centers/c1/members')
-    await look(page)
+const NOT_CHECKED = '계정 확인로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.다시 시도'
 
-    const held = server.hold('refresh')
+for (const [name, request, answer] of [
+  ['갱신이 503', 'refresh', reject(503, 'TEMPORARILY_UNAVAILABLE')],
+  ['갱신의 응답이 없음', 'refresh', disconnect],
+  ['본인 확인이 503', 'me', reject(503, 'TEMPORARILY_UNAVAILABLE')],
+] as const) {
+  test(`U97 시작할 때 ${name}이면 로그아웃시키지 않고 계정 확인을 다시 하게 한다`, async ({ page, server }) => {
+    server.signIn(HEAD)
+    server.next(request, answer)
+    await page.goto('/centers/c1/members')
+    await expect(page.getByRole('main')).toHaveText(NOT_CHECKED)
+    await expect(page).toHaveURL('/centers/c1/members')
+    for (const menu of Object.values(menus(page))) await expect(menu).toHaveCount(0)
+    await look(page, ALL_WIDTHS)
+
+    const held = server.hold(request)
     await button(page, '다시 시도').click()
     await held.arrived
     await expect(button(page, '확인하는 중')).toHaveAttribute('aria-disabled', 'true')
     held.release()
-    await expect(page.getByRole('heading', { name: 'example-head' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '회원 목록' })).toBeVisible()
     await expect(page).toHaveURL('/centers/c1/members')
   })
 }
+
+test('U97 계정을 확인하지 못했으면 앱 관리자에게도 담당 센터를 말하지 않고, 계정 메뉴에 아이디를 지어내지 않는다', async ({
+  page,
+  server,
+}) => {
+  server.signIn(APP_ADMIN)
+  server.next('me', disconnect)
+  await page.goto('/')
+  await expect(page.getByRole('main')).toHaveText(NOT_CHECKED)
+  await accountButton(page).click()
+  await expect(page.getByRole('dialog', { name: '계정' })).toHaveText(
+    '비밀번호를 잊었을 때로그아웃조작이 없으면 자동으로 로그아웃돼요.',
+  )
+})
+
+test('U97 갱신하지 못해 토큰이 없어도 계정 메뉴에서 로그아웃할 수 있다', async ({ page, server }) => {
+  server.signIn(HEAD)
+  server.next('refresh', reject(503, 'TEMPORARILY_UNAVAILABLE'))
+  await page.goto('/')
+  await expect(page.getByRole('main')).toHaveText(NOT_CHECKED)
+  await logOut(page)
+  await expect(page).toHaveURL('/login')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  expect(server.calls()).toEqual(['refresh', 'logout', 'refresh', 'logout'])
+})
 
 test('확인하지 못한 화면에서 다른 탭의 로그인으로 계정이 바뀌면 그 계정의 첫 화면으로 간다', async ({ page, server }) => {
   server.signIn(HEAD)
   server.next('me', reject(503, 'TEMPORARILY_UNAVAILABLE'))
   await page.goto('/centers/c1/members')
-  await expect(page.getByRole('heading', { name: '계정 확인' })).toBeVisible()
+  await expect(page.getByRole('main')).toHaveText(NOT_CHECKED)
 
   server.expireTokens()
   server.signIn(NO_CENTER)
   await button(page, '다시 시도').click()
-  await expect(page.getByRole('heading', { name: 'example-none' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '담당하는 센터가 없어요' })).toBeVisible()
   await expect(page).toHaveURL('/no-center')
   expect(server.calls()).toEqual(['refresh', 'me', 'me', 'refresh', 'me', 'centers'])
 })

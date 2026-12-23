@@ -38,7 +38,7 @@ test('AW-01 login: 키보드만으로 로그인을 끝내고, 본문은 다듬�
   await page.keyboard.press('Enter')
 
   await expect(page).toHaveURL('/centers/c1/classes')
-  await expect(page.getByRole('heading', { name: 'example-head' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: '수업 일정' })).toBeFocused()
   expect(server.calls()).toEqual(['refresh', 'login', 'me', 'centers'])
   expect(server.requests[1]).toEqual({
     name: 'login',

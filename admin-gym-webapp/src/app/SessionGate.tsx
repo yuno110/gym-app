@@ -1,18 +1,26 @@
-import { Navigate, Outlet, useLocation } from 'react-router'
-import { AccountCheckStep } from '@/features/auth/AccountCheckStep'
+import { useEffect } from 'react'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { LogoutErrorPage } from '@/features/auth/LogoutErrorPage'
-import { useAccountCheck } from '@/features/auth/use-login'
 import { entryPath } from '@/session/entry'
+import { onAccountChanged } from '@/session/refresh'
 import { useSession } from '@/session/session'
-import { Spinner } from '@/ui/Spinner'
+import { EntryCheck } from './EntryCheck'
 
 const LOGIN = '/login'
 const INITIAL_PASSWORD = '/initial-password'
+const NO_CENTER = '/no-center'
+
+/** 로그인을 마친 사람이 머물 화면이 아닌 주소. 갈래가 정한 첫 화면으로 간다. */
+const ENTRANCES = ['/', LOGIN, INITIAL_PASSWORD, NO_CENTER]
 
 /** 세션 상태에 맞는 화면만 연다. 모든 주소가 이것을 거친다. */
 export function SessionGate() {
   const view = useSession((state) => state.view)
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+
+  // 다른 탭의 로그인으로 계정이 바뀌면 어느 화면에 있었든 앞 계정의 주소에 머물지 않고 갈래부터 다시 한다.
+  useEffect(() => onAccountChanged(() => void navigate('/', { replace: true })), [navigate])
 
   switch (view.phase) {
     case 'signed-out':
@@ -22,10 +30,10 @@ export function SessionGate() {
     case 'logout-failed':
       return <LogoutErrorPage />
     case 'ready': {
-      // 새로고침은 보던 주소를 유지한다. 로그인을 마쳤거나 앱의 첫 주소면 갈래가 정한 첫 화면으로 간다.
+      // 새로고침은 보던 주소를 유지한다. 들어갈 센터가 없으면 어느 주소에서나 담당 센터 안내만 보인다.
       const home = entryPath(view)
-      const entering = pathname === '/' || pathname === LOGIN || pathname === INITIAL_PASSWORD
-      return entering && home ? <Navigate to={home} replace /> : <Outlet />
+      const leaving = home === NO_CENTER ? pathname !== NO_CENTER : ENTRANCES.includes(pathname)
+      return leaving && home ? <Navigate to={home} replace /> : <Outlet />
     }
     case 'starting':
       return <EntryCheck />
@@ -34,21 +42,4 @@ export function SessionGate() {
       // 로그인 직후에는 로그인 화면이 확인하는 중과 실패를 이어서 보인다.
       return view.origin === 'login' && pathname === LOGIN ? <Outlet /> : <EntryCheck />
   }
-}
-
-/**
- * 앱이 열릴 때의 확인. 실패해도 로그아웃시키지 않는다.
- * 실패 화면은 로그인의 것을 임시로 쓰고, 작업 1-4가 소속 확인 화면과 함께 만든다.
- */
-function EntryCheck() {
-  const check = useAccountCheck()
-  if (check.failed) return <AccountCheckStep busy={check.busy} onRetry={check.retry} />
-  return (
-    <main className="grid min-h-dvh place-items-center text-gym-accent">
-      <p role="status">
-        <Spinner />
-        <span className="sr-only">확인하는 중</span>
-      </p>
-    </main>
-  )
 }

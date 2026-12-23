@@ -1,8 +1,9 @@
 import { adminCenters, adminMe } from '../../../contracts/generated/admin/sdk.gen.js'
 import type { Access, Center } from '../../../contracts/generated/admin/types.gen.js'
+import { allows } from '@/access/permissions'
 import { callApi } from '@/api/client'
 import { onAccountChanged, refreshAccess } from './refresh'
-import { beginSession, currentCredential, endSession, setView, useSession, type SessionView } from './session'
+import { beginSession, currentCredential, endSession, setView, useSession, type EntryOrigin, type SessionView } from './session'
 
 let starting: Promise<void> | null = null
 
@@ -22,18 +23,18 @@ export async function enterSession(access: Access): Promise<void> {
 export async function checkEntry(): Promise<void> {
   const { view } = useSession.getState()
   const origin = 'origin' in view ? view.origin : 'reload'
-  if (view.phase !== 'starting') setView({ phase: 'checking', origin })
+  if (view.phase !== 'starting') setView({ phase: 'checking', origin, target: 'account' })
 
   if (!currentCredential()) {
     const refreshed = await refreshAccess()
     if (refreshed.kind === 'ended') return endSession('none')
-    if (refreshed.kind === 'failed') return setView({ phase: 'check-failed', origin })
+    if (refreshed.kind === 'failed') return setView({ phase: 'check-failed', origin, target: 'account' })
     if (refreshed.kind !== 'refreshed' || currentCredential()?.restricted) return
   }
 
   const me = await callApi((options) => adminMe(options))
   if (me.kind === 'stale') return
-  if (me.kind !== 'success') return setView({ phase: 'check-failed', origin })
+  if (me.kind !== 'success') return setView({ phase: 'check-failed', origin, target: 'account' })
 
   // 앱 관리자에게는 소속이 없다. 빈 배열을 미배정으로 읽지 않게 부르지 않는다.
   const { loginId, isAppAdmin } = me.data
@@ -41,18 +42,32 @@ export async function checkEntry(): Promise<void> {
     return setView({ phase: 'ready', loginId, isAppAdmin, centers: [], home: '/platform/centers' })
   }
 
+  setView({ phase: 'checking', origin, target: 'centers', loginId })
+  await checkCenters(loginId, origin)
+}
+
+/** 직원의 소속만 다시 확인한다. 담당 센터 안내의 "다시 확인"과 "다시 시도"가 부른다. */
+export async function recheckCenters(): Promise<void> {
+  const { view } = useSession.getState()
+  if (!('loginId' in view)) return
+  // 담당 센터가 없다는 화면은 확인하는 동안에도 그대로 둔다. 나머지는 확인하는 중으로 바꾼다.
+  const staysOpen = view.phase === 'ready' && view.centers.length === 0
+  if (!staysOpen) setView({ phase: 'checking', origin: 'reload', target: 'centers', loginId: view.loginId })
+  await checkCenters(view.loginId, 'reload')
+}
+
+async function checkCenters(loginId: string, origin: EntryOrigin) {
   const centers = await callApi((options) => adminCenters(options))
   if (centers.kind === 'stale') return
-  if (centers.kind !== 'success') return setView({ phase: 'check-failed', origin })
-  setView({ phase: 'ready', loginId, isAppAdmin, centers: centers.data, home: staffHome(centers.data) })
+  if (centers.kind !== 'success') return setView({ phase: 'check-failed', origin, target: 'centers', loginId })
+  setView({ phase: 'ready', loginId, isAppAdmin: false, centers: centers.data, home: staffHome(centers.data) })
 }
 
 /** 소속이 없거나 둘 이상이면 임의로 고르지 않는다. 어느 쪽인지는 /no-center가 centers의 수로 가른다. */
 function staffHome(centers: Center[]): string {
   const [center] = centers
   if (!center || centers.length > 1) return '/no-center'
-  const seesClasses = center.role === 'head' || center.permissions.includes('schedule_read')
-  return `/centers/${center.centerId}/${seesClasses ? 'classes' : 'dashboard'}`
+  return `/centers/${center.centerId}/${allows(center, 'schedule_read') ? 'classes' : 'dashboard'}`
 }
 
 /** 갈래가 정한 주소. 아직 정해지지 않았거나 지금 화면에 머물러야 하면 null이다. */

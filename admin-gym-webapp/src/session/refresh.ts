@@ -19,14 +19,18 @@ export type RefreshResult =
 
 let inFlight: { sessionNo: number; promise: Promise<RefreshResult> } | null = null
 
-const accountChangedHandlers: (() => void)[] = []
+const accountChangedHandlers = new Set<() => void>()
 
 /**
  * 갱신이 다른 계정을 가져와 새 세션으로 바꾼 직후에 할 일을 더한다.
- * entry.ts는 본인과 소속을 다시 확인하고, routes.tsx는 앞 계정이 보던 주소를 떠난다.
+ * entry.ts는 본인과 소속을 다시 확인하고, SessionGate는 앞 계정이 보던 주소를 떠난다.
+ * 돌려주는 함수를 부르면 뺀다.
  */
-export function onAccountChanged(handler: () => void) {
-  accountChangedHandlers.push(handler)
+export function onAccountChanged(handler: () => void): () => void {
+  accountChangedHandlers.add(handler)
+  return () => {
+    accountChangedHandlers.delete(handler)
+  }
 }
 
 /** 이 탭에서 진행 중인 갱신 */

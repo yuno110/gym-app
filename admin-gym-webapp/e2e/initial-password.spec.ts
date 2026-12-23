@@ -26,6 +26,7 @@ test('AW-04 initial: 메뉴 없이 새 비밀번호 두 칸과 로그아웃만 �
   await open(page, server)
   await expect(page.locator('#root')).toHaveText(
     [
+      '본문으로 건너뛰기',
       '관리자 웹',
       '로그아웃',
       '새 비밀번호를 정해 주세요',

@@ -17,13 +17,19 @@ export type SignedOutReason =
   /** 그사이 계정 상태가 바뀌어 임시 비밀번호를 바꾸지 못했다. */
   | 'password-not-changed'
 
+/**
+ * 무엇을 확인하는지. account면 누구인지도 모르므로 역할을 단정하지 않는다.
+ * centers면 센터 직원인 것까지 알고 소속만 모른다.
+ */
+type EntryCheck = { target: 'account' } | { target: 'centers'; loginId: string }
+
 export type SessionView =
   | { phase: 'starting' }
   | { phase: 'signed-out'; reason: SignedOutReason }
   /** 임시 비밀번호로 로그인했다. 새 비밀번호 정하기와 로그아웃만 된다. */
   | { phase: 'restricted' }
   /** 본인과 소속을 확인하는 중이거나 확인하지 못했다. */
-  | { phase: 'checking' | 'check-failed'; origin: EntryOrigin }
+  | ({ phase: 'checking' | 'check-failed'; origin: EntryOrigin } & EntryCheck)
   /** home은 로그인 뒤 갈래가 정한 첫 화면의 주소다. */
   | { phase: 'ready'; loginId: string; isAppAdmin: boolean; centers: Center[]; home: string }
   /** 로그아웃됐는지 알 수 없다. 토큰만 남아 있고 logout()을 다시 부를 수 있다. */
@@ -52,7 +58,7 @@ export function setView(view: SessionView) {
 /** 새 세션을 시작한다. 본인과 소속은 checkEntry가 이어서 확인한다. */
 export function beginSession(access: Access, origin: EntryOrigin) {
   updateCredential(access)
-  changeSession(access.passwordChangeRequired ? { phase: 'restricted' } : { phase: 'checking', origin })
+  changeSession(access.passwordChangeRequired ? { phase: 'restricted' } : { phase: 'checking', origin, target: 'account' })
 }
 
 /** 같은 계정의 새 토큰으로 바꾼다. 세션 번호와 화면은 그대로다. */

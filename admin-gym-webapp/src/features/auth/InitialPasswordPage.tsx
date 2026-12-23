@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { adminInitialPassword } from '../../../../contracts/generated/admin/sdk.gen.js'
 import { callApi } from '@/api/client'
 import { ADMIN_REQUEST } from '@/api/send'
+import { BareFrame } from '@/frame/BareFrame'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
 import { logout } from '@/session/logout'
 import { endSession } from '@/session/session'
@@ -28,39 +29,37 @@ export function InitialPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 flex min-h-gym-topbar-height items-center justify-between gap-gym-8 border-b border-gym-line bg-gym-surface py-gym-8 pr-gym-8 pl-gym-16 sm:py-0 sm:pr-gym-16 sm:pl-gym-20">
-        <p className="text-gym-label-14 font-bold sm:text-gym-body-16">관리자 웹</p>
+    <BareFrame
+      account={
         <ActionButton tone="text" busy={leaving.busy} blocked={changing.busy} onClick={leave}>
           로그아웃
         </ActionButton>
-      </header>
-      <main className="flex w-full flex-1 flex-col gap-gym-16 px-gym-16 py-gym-20 pt-gym-12 sm:px-gym-20 sm:py-gym-24 lg:p-gym-20 xl:p-gym-32">
-        <h1 ref={titleRef} tabIndex={-1} className="max-w-gym-dialog-width text-gym-heading-20 font-extrabold">
-          새 비밀번호를 정해 주세요
-        </h1>
-        {lost ? (
-          <>
-            <Notice tone="warn" title="비밀번호가 바뀌었는지 확인하지 못했어요">
-              <p>
-                새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고
-                관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.
-              </p>
-            </Notice>
-            <ActionButton tone="primary" blocked={leaving.busy} onClick={leave} className="self-start">
-              로그인 화면으로 가기
-            </ActionButton>
-          </>
-        ) : (
-          <>
-            <p className="max-w-gym-dialog-width">
-              임시 비밀번호로 로그인했어요. 비밀번호를 바꾸면 업무를 시작할 수 있어요.
+      }
+    >
+      <h1 ref={titleRef} tabIndex={-1} className="max-w-gym-dialog-width text-gym-heading-20 font-extrabold">
+        새 비밀번호를 정해 주세요
+      </h1>
+      {lost ? (
+        <>
+          <Notice tone="warn" title="비밀번호가 바뀌었는지 확인하지 못했어요">
+            <p>
+              새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고
+              관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.
             </p>
-            <NewPasswordForm changing={changing} blocked={leaving.busy} onLost={showLost} />
-          </>
-        )}
-      </main>
-    </div>
+          </Notice>
+          <ActionButton tone="primary" blocked={leaving.busy} onClick={leave} className="self-start">
+            로그인 화면으로 가기
+          </ActionButton>
+        </>
+      ) : (
+        <>
+          <p className="max-w-gym-dialog-width">
+            임시 비밀번호로 로그인했어요. 비밀번호를 바꾸면 업무를 시작할 수 있어요.
+          </p>
+          <NewPasswordForm changing={changing} blocked={leaving.busy} onLost={showLost} />
+        </>
+      )}
+    </BareFrame>
   )
 }
 

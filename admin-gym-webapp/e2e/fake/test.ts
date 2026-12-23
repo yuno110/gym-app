@@ -50,15 +50,15 @@ export async function look(page: Page, widths = [360, 1440]) {
     await page.setViewportSize({ width, height: HEIGHTS[width]! })
     const found = await page.evaluate(() => {
       const limit = document.documentElement.clientWidth
-      const boxes = [...document.querySelectorAll('main *, header *')]
-        .filter((element) => !element.closest('.sr-only'))
+      const boxes = [...document.querySelectorAll('body *')]
+        .filter((element) => element.checkVisibility() && !element.closest('.sr-only, svg'))
         .map((element) => ({ element, box: element.getBoundingClientRect() }))
       const describe = ({ element }: { element: Element }) => `${element.tagName} ${element.textContent}`
       return {
         overflow: document.documentElement.scrollWidth - limit,
         outside: boxes.filter(({ box }) => box.left < -0.5 || box.right > limit + 0.5).map(describe),
         small: boxes
-          .filter(({ element, box }) => element.matches('button, input') && box.height < 44)
+          .filter(({ element, box }) => element.matches('button, input, a') && box.height < 44)
           .map(describe),
       }
     })

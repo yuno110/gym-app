@@ -39,7 +39,7 @@ npm run dev
 |---|---|
 | 서버 부르기 | `callApi((options) => 생성함수({ ...options, path, body }))`. 토큰, 시간 제한, 갱신을 맡고 결과를 `kind`로 준다. `stale`이면 화면에 그리지 않는다 |
 | 로그인, 번호 확인 | `sendWithCookieLock(({ signal }) => adminLogin({ signal, headers: ADMIN_REQUEST, body }))`. 성공해 `Access`를 받으면 `enterSession(access)` |
-| 앱이 열릴 때 | `startSession()`. 확인에 실패한 뒤의 "다시 시도"는 `checkEntry()` |
+| 앱이 열릴 때 | `startSession()`. 확인에 실패한 뒤의 "다시 시도"는 `checkEntry()`, 직원의 소속만 다시 확인할 때는 `recheckCenters()` |
 | 로그아웃, 그 "다시 시도" | `logout()` |
 | 화면이 볼 상태 | `useSession((state) => state.view)`. 갈 주소는 `entryPath(view)` |
 | 세션을 끝내며 로그인 화면에 이유 보이기 | `endSession(이유)`. 안내 문구는 `PasswordStep.tsx`가 이유마다 갖는다 |
@@ -51,9 +51,23 @@ npm run dev
 
 ## 화면과 시험
 
-- 주소는 `src/app/routes.tsx`에 적는다. 모든 주소가 `SessionGate`를 거치므로 화면은 로그인 전이나 임시 비밀번호 세션을 따로 막지 않는다. `FirstPagePlaceholder`는 작업 1-4가 지울 임시 화면이다.
-- 버튼은 `ActionButton`, 안내 상자는 `Notice`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
+**새 화면을 넣는 법**
+
+1. `src/app/routes.tsx`에서 그 주소의 `notOpen(...)`을 화면으로 바꾼다. 로그인, 역할, 센터, 권한은 이미 막혀 있어 화면이 따로 보지 않는다. 막힌 화면은 그려지지 않으므로 조회도 나가지 않는다.
+2. 메뉴에 있는 화면이면 `src/frame/menu.ts`에서 그 줄의 `ready`를 켜고 `early`가 있으면 지운다. PC 메뉴, 하위 메뉴, 옆 메뉴, 탭, `전체`가 모두 이 표에서 나온다.
+3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목(h1)에는 `useScreenTitle`을 준다.
+
+| 할 일 | 쓰는 것 |
+|---|---|
+| 지금 센터 | `useCenterScope()`. 센터 화면 안에서는 늘 있다 |
+| 버튼을 보일지 | `allows(center, 'pass_manage')`. 최고 관리자 전용은 `'head'` |
+| 변경 버튼을 막을지 | `canWrite(center)`. 정지 센터의 직원이면 false |
+| 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | `StateBlock`의 `kind` |
+| 결과 알림 | `showToast(글)`. 4초 뒤 사라진다 |
+
+- 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
 - 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다. `look(page)`은 폭마다 넘침, 누르는 영역 44px, axe를 본다.
+- 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
 - 응답은 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이다.
 
 ## 모양
