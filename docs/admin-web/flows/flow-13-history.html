@@ -32,7 +32,7 @@
       <tbody data-each="r : log.rows" data-class="is-open: r.open">
         <tr class="history-row">
           <td class="history-at nowrap" data-text="r.at"></td>
-          <td class="history-op"><button type="button" class="history-open" data-act="open" data-attr="data-arg: r.id; data-key: r.key; aria-expanded: r.open; aria-controls: r.controls; data-temp: r.temp" data-text="r.op"></button></td>
+          <td class="history-op"><button type="button" class="history-open" data-act="open" data-attr="data-arg: r.id; data-key: r.key; aria-expanded: r.open; aria-controls: r.controls" data-text="r.op"></button></td>
           <td class="history-target"><span data-text="r.target"></span><span class="cell-sub" data-if="r.sub" data-text="r.sub"></span></td>
           <td class="history-by" data-text="r.by"></td>
           <td class="history-icon"><svg class="icon icon--16" aria-hidden="true"><use data-attr="href: r.icon"></use></svg></td>
@@ -118,7 +118,7 @@ Proto.start({
       form,
       log: { fields: Object.values(form.f), block: b, count: b ? null : `${q.from} ~ ${q.to}, ${found.length}건`, more: !b && rest > 0 ? `${Math.min(rest, STEP)}건 더 보기` : null,
         rows: b ? null : found.slice(0, shown).map(x => { const open = x.id === openId; const kind = Sample.TARGET[x.target.type]; const label = labelOf(ctx, x, perms);
-          return { id: x.id, key: "open-" + x.id, at: x.at, op: x.op, temp: Sample.TEMP_OPS.includes(x.op), open, controls: open ? "more-" + x.id : null, moreId: "more-" + x.id, icon: open ? "#icon-up" : "#icon-down", target: label || kind, sub: [label && x.target.type !== "center" ? kind : null, x.memberName && `${x.memberName} 회원`].filter(Boolean).join(", ") || null, by: x.role === "app" ? ROLE.app : x.by || ROLE[x.role] }; }) },
+          return { id: x.id, key: "open-" + x.id, at: x.at, op: x.op, open, controls: open ? "more-" + x.id : null, moreId: "more-" + x.id, icon: open ? "#icon-up" : "#icon-down", target: label || kind, sub: [label && x.target.type !== "center" ? kind : null, x.memberName && `${x.memberName} 회원`].filter(Boolean).join(", ") || null, by: x.role === "app" ? ROLE.app : x.by || ROLE[x.role] }; }) },
       one: one ? oneOf(ctx, one, perms) : {}
     } };
   },

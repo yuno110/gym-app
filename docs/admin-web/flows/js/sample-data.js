@@ -302,7 +302,6 @@ const Sample = (() => {
     ["공지", ["공지 등록", "공지 수정", "공지 삭제"]],
     ["수업 템플릿", ["수업 템플릿 등록", "수업 템플릿 수정", "수업 템플릿 삭제"]]
   ];
-  const TEMP_OPS = ["공지 수정", "공지 삭제"];   /* 화면에서 확인받기 전인 이름 */
   const TARGET = { center: "센터", account: "직원 계정", application: "등록 신청", member: "회원", pass: "수강권", hold: "홀딩", classType: "수업 종류", class: "수업", booking: "예약", announcement: "공지", classTemplate: "수업 템플릿" };
   const MARK_NAME = { present: "출석", absent: "결석" };
   const toCenter = c => ({ type: "center", label: c.name });
@@ -401,7 +400,7 @@ const Sample = (() => {
   return {
     get log() { return state.log; }, set log(v) { state.log = v; }, get mine() { return mine(); }, get here() { return state.here; }, set here(id) { state.here = id || HOME; },
     get center() { return hereCenter(); }, get centers() { return centersNow(); }, get rules() { return rules(); }, get coaches() { return coaches(); }, get accounts() { return accounts(); }, get activities() { return activities(); }, adminActivities,
-    PERMS, START, OPS, TEMP_OPS, TARGET, inOrder, permNames, coachOf, loginTaken,
+    PERMS, START, OPS, TARGET, inOrder, permNames, coachOf, loginTaken,
     get members() { return membersNow(); }, get classTypes() { return classTypes(); }, get classes() { return classes(); }, get templates() { return templates(); }, get notices() { return notices(); },
     TODAY, NOW_TEXT, memberOf, statusName, requests, requestOf, passesOf, passOf, daysOf, typeName, classOf, templateOf, noticeOf, noticeGone, shift, gap, atLabel, lengthText, viewOf, rosterOf, bookingsOf, today, dayLabel, addDays, dayName
   };

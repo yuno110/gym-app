@@ -72,7 +72,7 @@
   </form>
   <section class="panel" data-attr="aria-label: logs.label">
     <div data-if="logs.block" data-use="block" data-with="block: logs.block"></div>
-    <ul class="records" data-if="logs.rows"><li class="record" data-each="r : logs.rows"><span class="record-time" data-text="r.at" data-attr="data-key: r.key; tabindex: r.tab"></span><strong data-text="r.what" data-attr="data-temp: r.temp"></strong><span data-text="r.center"></span><span class="chip" data-class="r.chip" data-text="r.result"></span></li></ul>
+    <ul class="records" data-if="logs.rows"><li class="record" data-each="r : logs.rows"><span class="record-time" data-text="r.at" data-attr="data-key: r.key; tabindex: r.tab"></span><strong data-text="r.what"></strong><span data-text="r.center"></span><span class="chip" data-class="r.chip" data-text="r.result"></span></li></ul>
     <div class="record-next" data-if="logs.more"><div data-if="logs.moreNote" data-use="notice" data-with="note: logs.moreNote"></div><button type="button" class="btn" data-if="!logs.moreNote" data-act="logs-more" data-key="logs-more" data-attr="aria-disabled: logs.moreBusy; aria-busy: logs.moreBusy"><span class="spinner" aria-hidden="true" data-if="logs.moreBusy"></span><span data-text="logs.moreLabel"></span></button></div>
   </section>
   <ul class="effects field-help"><li>내 기록만 보이고 1년 동안 보관해요.</li><li data-each="t : logs.tips" data-text="t"></li></ul>
@@ -174,7 +174,7 @@ Proto.start({
       return { template: "screen-logs", model: { form, logs: { label: log.name + " 기록", fields: Object.values(form.f), block: b, tabs: Object.entries(LOGS).map(([k, v]) => ({ id: k, key: "tab-" + k, name: v.name + " 기록", on: String(k === u.log) })),
         tips: log.tips, more: !b && rows.length === shown, moreBusy: more === "loading" || null, moreLabel: more === "loading" ? "불러오는 중" : "이전 기록 더 보기",
         moreNote: more === "error" ? { tone: "notice--warn", role: "alert", title: "이전 기록을 더 불러오지 못했어요", act: "logs-more", actLabel: "다시 시도" } : null,
-        rows: b ? null : rows.map((r, i) => ({ ...r, temp: Sample.TEMP_OPS.includes(r.what), result: r.failed ? "실패" : "성공", ...(i && i % AdminRecords.PAGE === 0 ? { key: "log-" + i, tab: "-1" } : {}), center: r.center ? Sample.centers.find(c => c.id === r.center).name : "", chip: r.failed ? "chip--warn" : "" })) } }, frame: { kind: ctx.args.k === "admin" ? "admin" : "center" } };
+        rows: b ? null : rows.map((r, i) => ({ ...r, result: r.failed ? "실패" : "성공", ...(i && i % AdminRecords.PAGE === 0 ? { key: "log-" + i, tab: "-1" } : {}), center: r.center ? Sample.centers.find(c => c.id === r.center).name : "", chip: r.failed ? "chip--warn" : "" })) } }, frame: { kind: ctx.args.k === "admin" ? "admin" : "center" } };
     }
     const t = u.today === "zero" ? { classes: { total: 0, hidden: 0, cancelled: 0 }, bookings: { confirmed: 0, waiting: 0 }, attendance: { target: 0, present: 0, absent: 0, unchecked: 0 } } : Sample.today();
     const todayClasses = perms.includes("schedule") ? ctx.link(Frame.FILE.classes, { s: "" }) : null;
