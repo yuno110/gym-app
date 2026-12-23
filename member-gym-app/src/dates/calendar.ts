@@ -1,0 +1,68 @@
+/**
+ * 달력의 날짜 계산. 날짜는 서버와 같은 'YYYY-MM-DD', 달은 'YYYY-MM' 글자로 다룬다.
+ * 휴대폰의 시간대에 따라 하루가 밀리지 않도록 계산은 모두 UTC로 한다(자바의 LocalDate처럼 쓴다).
+ */
+export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+const utc = (date: string) => new Date(`${date}T00:00:00Z`);
+const toDate = (time: Date) => time.toISOString().slice(0, 10);
+
+/** 한국의 오늘. 휴대폰이 다른 시간대에 있어도 한국 날짜다. */
+export function koreanToday(now: Date = new Date()): string {
+  return toDate(new Date(now.getTime() + 9 * 60 * 60 * 1000));
+}
+
+export function monthOf(date: string): string {
+  return date.slice(0, 7);
+}
+
+export function addMonths(month: string, count: number): string {
+  const first = utc(`${month}-01`);
+  first.setUTCMonth(first.getUTCMonth() + count);
+  return monthOf(toDate(first));
+}
+
+/** 일요일부터 시작하는 주의 목록. 그 달이 아닌 칸은 null이다. */
+export function weeksOf(month: string): (string | null)[][] {
+  const first = utc(`${month}-01`);
+  const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
+  const cells: (string | null)[] = Array(first.getUTCDay()).fill(null);
+  for (let day = 1; day <= lastDay.getUTCDate(); day++) {
+    cells.push(`${month}-${String(day).padStart(2, '0')}`);
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+}
+
+/** 고를 수 있는 범위. 양 끝 날짜를 포함하고, 없으면 그쪽은 제한이 없다. */
+export type DateRange = { min?: string; max?: string };
+
+export function isInRange(date: string, { min, max }: DateRange): boolean {
+  return (!min || date >= min) && (!max || date <= max);
+}
+
+/** 고를 수 있는 날이 하루라도 있는 달인지. 없으면 그 달로 넘기는 버튼을 막는다. */
+export function isMonthInRange(month: string, { min, max }: DateRange): boolean {
+  return (!min || month >= monthOf(min)) && (!max || month <= monthOf(max));
+}
+
+/** 달력을 열 때 처음 보일 달: 고른 날 → 오늘 → 범위의 가까운 끝 */
+export function firstMonth(selected: string | undefined, today: string, range: DateRange): string {
+  if (selected) return monthOf(selected);
+  if (range.min && today < range.min) return monthOf(range.min);
+  if (range.max && today > range.max) return monthOf(range.max);
+  return monthOf(today);
+}
+
+/** 2027년 1월 */
+export function monthLabel(month: string): string {
+  const [year, number] = month.split('-').map(Number);
+  return `${year}년 ${number}월`;
+}
+
+/** 1월 18일 (월). 올해가 아니면 앞에 연도를 붙인다. */
+export function dateLabel(date: string, today: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const prefix = date.slice(0, 4) === today.slice(0, 4) ? '' : `${year}년 `;
+  return `${prefix}${month}월 ${day}일 (${WEEKDAYS[utc(date).getUTCDay()]})`;
+}
