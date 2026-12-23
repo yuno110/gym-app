@@ -47,8 +47,7 @@ export function getPassFace(pass: Pass, today: string): PassFace {
     period: getPeriod(pass, today),
   };
   if (remainingUses === null || totalUses === null) return face;
-  // 센터가 횟수를 더해 주면 남은 횟수가 전체보다 많을 수 있다.
-  const ratio = totalUses > 0 ? Math.min(1, remainingUses / totalUses) : 0;
+  const ratio = totalUses > 0 ? remainingUses / totalUses : 0;
   return { ...face, count: { total: `${totalUses}회`, ratio } };
 }
 

@@ -81,10 +81,12 @@ export function getExpectation(pass: PassChoice, waiting: boolean): {
   title: string;
   lines: (string | Value)[];
 } {
-  const after = uses(pass.afterBooking);
+  const { remainingUses } = pass;
   const cancels = cancelsValue(pass.cancelsLeft);
-  const unlimited = pass.remainingUses === null;
+  const unlimited = remainingUses === null;
   if (waiting) {
+    // 서버는 만석이면 횟수권의 afterBooking도 null로 준다. 그 null은 무제한이 아니다.
+    const after = uses(unlimited ? null : remainingUses - 1);
     return {
       title: '대기 신청하면',
       lines: [
@@ -100,7 +102,7 @@ export function getExpectation(pass: PassChoice, waiting: boolean): {
   return {
     title: '예약하면',
     lines: [
-      { label: '예약 후 남는 횟수', value: after },
+      { label: '예약 후 남는 횟수', value: uses(pass.afterBooking) },
       cancels,
       unlimited
         ? `${withTopic(pass.name)} 횟수가 차감되지 않아요.`

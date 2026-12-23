@@ -69,7 +69,8 @@ export function ClassSheet({
     enabled: visible,
     subscribed: focused,
   });
-  const gone = query.data === ACCESS_LOST;
+  // 다시 열어 새로 읽는 동안은 거짓이라, 또 거절되면 다시 알린다.
+  const gone = query.data === ACCESS_LOST && query.isSuccess && !query.isFetching;
   const detail = query.data === ACCESS_LOST ? undefined : query.data;
   // 예약에 쓴 수강권의 남은 횟수는 17에만 있다.
   const passes = useQuery({
