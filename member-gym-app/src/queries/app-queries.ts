@@ -2,19 +2,33 @@ import { focusManager } from '@tanstack/react-query';
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from 'expo-network';
 import { AppState } from 'react-native';
 
+import { parseBaseUrl } from '../api/base-url';
 import * as api from '../api/centers';
 import { session } from '../session/current-session';
 import { isOffline } from '../session/use-offline';
 import { createMemberQueries, createQueryClient } from './member-queries';
+import { createSignupTermsQuery } from './terms-query';
 
 /** 앱에서 하나만 쓰는 조회 보관소 */
 export const queryClient = createQueryClient();
 
-export const memberQueries = createMemberQueries({ client: queryClient, call: session.call, api });
+export const memberQueries = createMemberQueries({
+  client: queryClient,
+  call: session.call,
+  allowRenewal: session.allowRenewal,
+  api,
+});
 
-// 로그아웃하거나 로그인이 끝나면 받아 둔 것을 모두 지운다.
+/** 가입 약관(W). 로그인하지 않고 읽는다. */
+export const signupTermsQuery = createSignupTermsQuery(
+  parseBaseUrl(process.env.EXPO_PUBLIC_TERMS_BASE_URL, 'EXPO_PUBLIC_TERMS_BASE_URL', 8790),
+);
+
+// 로그아웃하거나 로그인이 끝나면 받아 둔 것을 모두 지운다. 약관은 회원의 것이 아니라 남긴다.
 session.subscribe(() => {
-  if (session.getState().kind !== 'signed-in') queryClient.clear();
+  if (session.getState().kind !== 'signed-in') {
+    queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'terms' });
+  }
 });
 
 // 앱으로 돌아오거나 망이 바뀌면 지금 화면에 붙어 있는 조회만 다시 읽는다.

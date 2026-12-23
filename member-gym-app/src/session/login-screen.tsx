@@ -1,23 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
-import type { TextInputInstance } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import { Button } from '../components/button';
 import { Card } from '../components/card';
 import { Notice } from '../components/notice';
 import { BrandBar, Screen } from '../components/screen';
+import { Text } from '../components/text';
+import { TextButton } from '../components/text-button';
 import { TextField } from '../components/text-field';
+import { space } from '../theme/sizes';
 import { session } from './current-session';
 import { formatPhone, getLoginView, toPhoneNumber } from './login-form';
 import type { LoginFailure } from './session';
 import { useOffline } from './use-offline';
+import { useSecondsUntil } from './use-seconds-until';
 
-/** 로그인 화면. 회원가입과 비밀번호 찾기 버튼은 그 기능을 만드는 11단계에서 넣는다. */
-export function LoginScreen({ notice }: { notice?: 'gone' | 'not-allowed' }) {
+type Props = { notice?: 'gone' | 'not-allowed'; onSignup: () => void };
+
+/** 로그인 화면. 비밀번호 찾기 버튼은 그 기능을 만들 때 넣는다. */
+export function LoginScreen({ notice, onSignup }: Props) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<LoginFailure | null>(null);
-  const { waitSeconds, startWaiting } = useWaitSeconds();
+  const [waitUntil, setWaitUntil] = useState(0);
+  const waitSeconds = useSecondsUntil(waitUntil);
   const { offline, recheck } = useOffline();
   const passwordField = useRef<TextInputInstance>(null);
 
@@ -28,7 +35,9 @@ export function LoginScreen({ notice }: { notice?: 'gone' | 'not-allowed' }) {
     setBusy(true);
     setFailure(null);
     const result = await session.login(toPhoneNumber(phone), password);
-    if (result?.kind === 'rejected') startWaiting(result.retryAfterSeconds ?? 0);
+    if (result?.kind === 'rejected') {
+      setWaitUntil(Date.now() + (result.retryAfterSeconds ?? 0) * 1000);
+    }
     setFailure(result);
     setBusy(false);
   };
@@ -49,6 +58,12 @@ export function LoginScreen({ notice }: { notice?: 'gone' | 'not-allowed' }) {
             disabledReason={view.disabledReason}
             onPress={submit}
           />
+          {!busy && (
+            <View style={styles.signup}>
+              <Text color="muted">계정이 없으신가요?</Text>
+              <TextButton label="회원가입" onPress={onSignup} />
+            </View>
+          )}
         </>
       }
     >
@@ -83,24 +98,12 @@ export function LoginScreen({ notice }: { notice?: 'gone' | 'not-allowed' }) {
   );
 }
 
-/** 남은 초를 센다. 앱이 뒤에 있던 시간도 맞게 끝나는 시각과 비교한다. */
-function useWaitSeconds() {
-  const [until, setUntil] = useState(0);
-  const [waitSeconds, setWaitSeconds] = useState(0);
-  const isWaiting = waitSeconds > 0;
-
-  useEffect(() => {
-    if (!isWaiting) return;
-    const timer = setInterval(
-      () => setWaitSeconds(Math.max(0, Math.ceil((until - Date.now()) / 1000))),
-      1000,
-    );
-    return () => clearInterval(timer);
-  }, [isWaiting, until]);
-
-  const startWaiting = (seconds: number) => {
-    setUntil(Date.now() + seconds * 1000);
-    setWaitSeconds(seconds);
-  };
-  return { waitSeconds, startWaiting };
-}
+const styles = StyleSheet.create({
+  signup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: space.s4,
+  },
+});

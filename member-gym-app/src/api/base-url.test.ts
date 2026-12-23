@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseBaseUrl } from './base-url.ts';
+import { parseBaseUrl as parse } from './base-url.ts';
+
+const parseBaseUrl = (value: string | undefined) => parse(value, 'EXPO_PUBLIC_API_BASE_URL', 8080);
 
 test('http와 https 주소를 받고 끝의 /를 뗀다', () => {
   assert.equal(parseBaseUrl('http://10.0.2.2:8080'), 'http://10.0.2.2:8080');

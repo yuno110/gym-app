@@ -13,6 +13,7 @@ import { StatusChip } from '../components/status-chip';
 import { TabHeader } from '../components/tab-header';
 import { Text } from '../components/text';
 import { memberQueries } from '../queries/app-queries';
+import { useSessionState } from '../session/current-session';
 import { useOffline } from '../session/use-offline';
 import { space } from '../theme/sizes';
 import { getReadStatus } from './center-view';
@@ -26,10 +27,13 @@ function NoCenterBar() {
   return <TabHeader onPressSettings={() => router.push('/settings')} />;
 }
 
-/** 09를 처음 읽는 중 */
+/** 09를 처음 읽는 중. 방금 가입했으면 그 결과부터 알린다. */
 export function CentersLoadingScreen() {
+  const state = useSessionState();
+  const joined = state.kind === 'signed-in' && state.joined;
   return (
-    <Screen bar={<NoCenterBar />}>
+    <Screen title={joined ? '회원가입' : undefined} bar={joined ? undefined : <NoCenterBar />}>
+      {joined && <Notice kind="ok" title="가입이 완료됐어요" />}
       <Loading text="등록된 센터를 확인하는 중" />
     </Screen>
   );

@@ -70,6 +70,7 @@ function setUp(t: TestContext) {
       const result = await request('token');
       return dropped ? { kind: 'dropped' } : result;
     },
+    allowRenewal: () => {},
     api: {
       listMyCenters: (_token, signal) => wait('09', signal) as Promise<ApiResult<MyCenters>>,
       listPasses: (_token, centerId, signal) =>
@@ -346,6 +347,7 @@ test('조회를 버려도 토큰 갱신은 끝까지 하나만 보내고, 새 �
   const queries = createMemberQueries({
     client,
     call: tokens.call,
+    allowRenewal: tokens.allowRenewal,
     api: {
       listMyCenters: async (token, signal) => {
         if (signal.aborted) return timedOut;
@@ -392,6 +394,7 @@ test('토큰 갱신이 끊기면 같은 갱신 토큰을 저절로 다시 보내
   const queries = createMemberQueries({
     client,
     call: tokens.call,
+    allowRenewal: tokens.allowRenewal,
     api: { listMyCenters: unused, listPasses: unused },
   });
   const screen = new QueryObserver(client, queries.centers(owner));
@@ -448,4 +451,76 @@ test('로그인이 바뀌어 버려진 응답은 보관하지 않는다', async 
   await reply('17 a', passesOf('A의 수강권'));
   assert.equal(client.getQueryCache().getAll().length, 0);
   assert.equal(screen.getCurrentResult().data, undefined);
+});
+
+test('A5의 답을 잃으면 저절로 되풀이되는 다른 조회가 A5를 다시 보내지 않는다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
+  const client = createQueryClient();
+  t.after(() => client.clear());
+  const success = <T>(data: T) => ({ kind: 'success', data }) as const;
+  const invalid = {
+    kind: 'rejected',
+    status: 401,
+    code: 'SESSION_INVALID',
+    retryable: false,
+  } as const;
+  /** 서버는 갱신 토큰을 한 번만 받는다. 같은 것이 또 오면 로그인을 끝낸다. */
+  let serverRefresh = 'r1';
+  let loseNextRenewal = false;
+  const renewals: string[] = [];
+  let gone = false;
+  const tokens = createAuthTokens({
+    store: {
+      readLogin: async () => ({ ...owner, refreshToken: 'r1' }),
+      writeLogin: async () => {},
+    },
+    refresh: async (token) => {
+      renewals.push(token);
+      if (token !== serverRefresh) return invalid;
+      if (loseNextRenewal) return lost;
+      serverRefresh = `r${renewals.length + 1}`;
+      return success({
+        authUserId: owner.userId,
+        sessionId: owner.sessionId,
+        accessToken: `a${renewals.length}`,
+        refreshToken: serverRefresh,
+        expiresAt: 0,
+      });
+    },
+    onGone: () => {
+      gone = true;
+    },
+  });
+  await tokens.load();
+  let accepted = '';
+  const queries = createMemberQueries({
+    client,
+    call: tokens.call,
+    allowRenewal: tokens.allowRenewal,
+    api: {
+      // 09는 답이 오지 않아 3초마다 저절로 다시 읽힌다.
+      listMyCenters: async (access) => (accepted && access !== accepted ? invalid : lost),
+      // 17은 접근 토큰이 만료돼 A5를 부른다.
+      listPasses: async (access) => (access === accepted ? success(passesOf('A').data) : invalid),
+    },
+  });
+  const centers = new QueryObserver(client, queries.centers(owner));
+  t.after(centers.subscribe(() => {}));
+  await pass(t, 20_000);
+  assert.deepEqual(renewals, ['r1']);
+
+  accepted = 'a3';
+  loseNextRenewal = true;
+  const passes = new QueryObserver(client, queries.passes(owner, 'a'));
+  t.after(passes.subscribe(() => {}));
+  await pass(t, 60_000);
+  assert.deepEqual(renewals, ['r1', 'r2'], '저절로 다시 보내면 안 된다');
+  assert.equal(gone, false);
+
+  // 사용자가 다시 읽거나 망이 바뀌면 다시 보낸다.
+  loseNextRenewal = false;
+  queries.readAgain();
+  await pass(t, 1_000);
+  assert.deepEqual(renewals, ['r1', 'r2', 'r2']);
+  assert.equal(passes.getCurrentResult().isSuccess, true);
 });

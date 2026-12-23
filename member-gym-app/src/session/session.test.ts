@@ -54,6 +54,10 @@ function createServer() {
       sessions.delete(access.split('/')[0]);
       return success({});
     },
+    // 가입은 signup-session.test.ts에서 시험한다.
+    verifyOtp: async () => assert.fail('A2'),
+    setPassword: async () => assert.fail('A4'),
+    completeSignup: async () => assert.fail('03'),
   };
   return {
     api,
@@ -277,7 +281,7 @@ test('A3가 실패하면 이유를 돌려주고 저장하지 않는다', async (
   assert.deepEqual(phone.log, []);
 });
 
-test('가입 미완료면 이번 세션을 끝낸 뒤 로그인 화면으로 갈 수 있다', async () => {
+test('가입 미완료면 이번 세션을 끝낸 뒤 가입 첫 화면으로 갈 수 있다', async () => {
   const { server, phone, openApp } = setUp();
   server.setRegistered(false);
   const session = openApp();
@@ -287,12 +291,12 @@ test('가입 미완료면 이번 세션을 끝낸 뒤 로그인 화면으로 갈
   await session.login('01000000001', 'password');
   assert.deepEqual(server.calls, ['A3', '02', 'E1 R1']);
   assert.deepEqual(states.slice(-2), [
-    { kind: 'incomplete', ended: false },
-    { kind: 'incomplete', ended: true },
+    { kind: 'stopped', reason: 'incomplete', ended: false },
+    { kind: 'stopped', reason: 'incomplete', ended: true },
   ]);
   assert.deepEqual(phone.disk, { login: null, ending: null });
-  session.leaveIncomplete();
-  assert.deepEqual(session.getState(), { kind: 'signed-out' });
+  session.leaveStopped();
+  assert.deepEqual(session.getState(), { kind: 'signed-out', signup: true });
 });
 
 test('02가 ACCESS_DENIED면 이번 세션을 끝내고 로그인 화면에 알린다', async () => {

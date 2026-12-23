@@ -1,6 +1,6 @@
 # 회원 앱 (member-gym-app)
 
-체육관 예약 서비스의 회원용 앱이에요. Expo SDK 58, React Native, TypeScript로 만들고 안드로이드와 아이폰에서 돌아가요. 지금은 켤 때 서버에서 앱 버전과 로그인을 확인하고, 로그인한 회원에게 하단 네 탭을 보여 줘요. 회원은 센터를 바꿔 가며 센터별 수강권을 볼 수 있고, 등록된 센터가 없으면 탭 대신 신청 상태를 봐요. 나머지 세 탭의 내용은 아직 비어 있어요. 설정에서 밝기와 색상을 고르거나 로그아웃할 수 있어요. 회원가입, 센터 검색과 비밀번호 찾기는 아직 없어요.
+체육관 예약 서비스의 회원용 앱이에요. Expo SDK 58, React Native, TypeScript로 만들고 안드로이드와 아이폰에서 돌아가요. 지금은 켤 때 서버에서 앱 버전과 로그인을 확인하고, 로그인한 회원에게 하단 네 탭을 보여 줘요. 회원은 센터를 바꿔 가며 센터별 수강권을 볼 수 있고, 등록된 센터가 없으면 탭 대신 신청 상태를 봐요. 나머지 세 탭의 내용은 아직 비어 있어요. 설정에서 밝기와 색상을 고르거나 로그아웃할 수 있어요. 계정이 없으면 로그인 화면에서 회원가입할 수 있어요. 센터 검색과 비밀번호 찾기는 아직 없어요.
 
 버전을 정한 이유와 배포 흐름은 [기술 스택 문서](../docs/foundation/01-tech-stack.md)에 있어요.
 
@@ -26,6 +26,7 @@
 | `src/api/` | 서버 호출. 화면은 SDK를 직접 부르지 않고 여기 함수를 불러요. 스프링으로 치면 외부 API를 감싼 `@Service`예요 |
 | `src/startup/` | 앱을 켤 때 하는 버전 확인. 통과해야 화면으로 보내는 점에서 스프링의 `Filter`와 비슷해요 |
 | `src/session/` | 로그인, 로그인 유지, 로그아웃. 아래 "로그인과 세션"에 설명이 있어요 |
+| `src/signup/`, `src/otp/` | 회원가입 화면과 문자 인증. 아래 "회원가입"에 설명이 있어요 |
 | `src/queries/` | 서버 조회 결과의 보관과 다시 읽기. 아래 "조회와 센터"에 설명이 있어요 |
 | `src/centers/` | 지금 센터 고르기, 센터 선택 메뉴, 센터가 없을 때의 화면, 네 탭의 공통 틀(`TabScreen`) |
 | `src/passes/` | 수강권 카드 |
@@ -33,7 +34,7 @@
 | `licenses/` | 앱에 싣는 글꼴 Gothic A1의 라이선스(SIL OFL 1.1). 지우지 않아요 |
 | `app.json` | 앱 이름, 화면 방향, 빌드 번호 같은 앱 설정 |
 | `metro.config.js` | 앱 폴더 밖의 [회원 SDK](../contracts/generated/member/)를 Metro가 읽게 하는 설정 |
-| `.env.example` | 서버 주소 설정의 예시 |
+| `.env.example` | 서버와 약관 사이트 주소 설정의 예시 |
 | `package.json`, `package-lock.json` | 의존성과 고정 버전. 저장소 루트의 것과 별개예요 |
 
 `.expo/`와 `node_modules/`는 자동으로 만들어지고 커밋하지 않아요.
@@ -86,7 +87,7 @@ export default function AccountScreen() {
 
 서버 주소는 `application-local.yml`처럼 PC마다 다른 값이라 Git에 올리지 않는 파일에 둬요.
 
-1. `.env.example`을 `.env.local`로 복사하고 `EXPO_PUBLIC_API_BASE_URL`에 PC의 와이파이 IP를 적어요. IP는 PC에서 `ipconfig`의 IPv4 주소로 확인해요.
+1. `.env.example`을 `.env.local`로 복사하고 두 주소에 PC의 와이파이 IP를 적어요. IP는 PC에서 `ipconfig`의 IPv4 주소로 확인해요.
 2. [백엔드 README](../backend/README.md)대로 DB와 Spring 서버를 켜요.
 3. 앱 버전 행을 넣어요. 방법은 [로컬 준비 문서의 "로컬 앱 버전"](../docs/backend/local-setup.md#로컬-골격-실행)에 있어요. 처음에는 명령의 `10,12`를 `1,1`(최소 1, 최신 1)로 바꿔 넣어요. 최신 번호는 나중에 낮출 수 없어요.
 4. Metro를 다시 켜요. 주소는 Metro가 켜질 때 읽어요.
@@ -99,7 +100,7 @@ export default function AccountScreen() {
 | 최소 이상, 최신 미만 | "새 버전이 있어요". "나중에 하기"로 계속할 수 있어요 |
 | 최소 미만 | "업데이트가 필요해요". 업데이트해야 들어갈 수 있어요 |
 | 서버를 켜지 않았거나 버전 행이 없음 | "앱 버전을 확인하지 못했어요"와 "다시 시도" 버튼. 응답이 아예 없으면 15초 뒤에 보여요 |
-| `EXPO_PUBLIC_API_BASE_URL`이 없거나 모양이 잘못됨 | 고칠 곳을 알려 주는 개발 오류 화면 |
+| `EXPO_PUBLIC_API_BASE_URL`이나 `EXPO_PUBLIC_TERMS_BASE_URL`이 없거나 모양이 잘못됨 | 고칠 곳을 알려 주는 개발 오류 화면 |
 
 ## 로그인과 세션
 
@@ -107,7 +108,7 @@ export default function AccountScreen() {
 
 | 파일 | 역할 |
 |---|---|
-| `src/api/auth.ts` | 로그인(A3), 갱신(A5), 가입 상태(02), 로그아웃(E1) 호출 |
+| `src/api/auth.ts` | 로그인(A3), 갱신(A5), 로그아웃(E1)과 가입에 쓰는 호출(01, A1, A2, 02, A4, 03) |
 | `src/api/auth-tokens.ts` | 토큰 보관과 401 처리. 여러 요청이 함께 만료돼도 A5는 한 번만 보내고 각자 한 번만 다시 보내요 |
 | `src/session/session.ts` | 켤 때, 로그인, 로그아웃의 순서와 지금 상태. 화면을 모르는 일반 함수라 Node로 시험해요 |
 | `src/session/session-gate.tsx` | 상태에 맞는 화면. 로그인한 회원에게만 탭을 그려서 스프링 시큐리티의 필터와 같은 자리예요 |
@@ -144,6 +145,42 @@ docker compose -p gym-member-test down -v
 
 앱 버전 행(`1,1`)과 약관 행의 SQL은 [로컬 준비 문서](../docs/backend/local-setup.md#로컬-골격-실행)에 있어요. 거기 나온 `docker compose exec`에도 `-p gym-member-test`를 붙여요. 비밀번호를 일부러 틀리는 시험이 있어서 한 시간에 세 번 넘게 돌리면 서버가 로그인을 잠가요.
 
+## 회원가입
+
+약관 → 회원 정보 → 문자 확인 순서로 받고, 인증번호를 확인한 뒤 가입 상태(02) → 비밀번호(A4) → 회원 정보와 동의(03)를 차례로 보내요. 끝나면 로그인한 채로 센터 확인으로 가요.
+
+| 파일 | 역할 |
+|---|---|
+| `src/signup/signup-flow.tsx` | 화면 순서와 입력 보관. 입력은 메모리에만 있어요 |
+| `src/signup/terms-step.tsx`, `info-step.tsx` | 약관 동의, 회원 정보 화면 |
+| `src/signup/signup-form.ts`, `password-rules.ts` | 입력 검사. 화면과 떨어진 함수라 Node로 시험해요. 스프링의 `Validator`와 같은 자리예요 |
+| `src/otp/` | 문자 확인 화면과 인증번호의 유효 시간(180초)·다시 받기(60초). 비밀번호 찾기도 쓸 수 있게 따로 뒀어요 |
+| `src/api/terms.ts` | 약관 사이트의 현행 정보와 원문을 읽어 종류·버전·시행 시각·ID를 대조해요. 어긋나면 동의를 막아요 |
+| `src/session/session.ts` | 인증번호를 확인한 뒤의 순서와 끊겼을 때의 판정 |
+
+**도중 기록**은 로그인 자료에 함께 저장하는 `signup` 값 하나예요. 비밀번호와 인증번호는 저장하지 않아요.
+
+| `signup` | 뜻 | 앱을 다시 켜면(02의 답) |
+|---|---|---|
+| `verified` | 인증번호를 확인함. 03은 아직 | 회원이면 "이미 가입된 번호예요", 아니면 약관부터 다시 |
+| `submitting` | 03을 보냄. 보내기 **전에** 적어요 | 회원이면 가입 완료, 아니면 약관부터 다시 |
+| 없음 | 일반 로그인 | 회원이면 들어가고, 아니면 약관부터 다시 |
+
+인증번호 발송, 비밀번호 설정과 03은 답이 없어도 저절로 다시 보내지 않아요. 03의 답을 잃으면 02로 결과를 확인해요. 약관은 조회라서 통신 실패에서 스스로 회복해요.
+
+### 가입 시험하기
+
+약관은 Spring이 아니라 따로 뜨는 [약관 사이트](../terms-site/README.md)에서 읽어요. 저장소 루트에서 켜요.
+
+```bash
+node terms-site/scripts/build.mjs --out terms-site/dist/current
+node terms-site/server.mjs --root terms-site/dist/current --host <PC의 IP>
+```
+
+- `<PC의 IP>`는 `.env.local`의 `EXPO_PUBLIC_TERMS_BASE_URL`에 적은 것과 같아야 해요. 앱은 원문 주소가 이 주소로 시작하는지도 대조해요.
+- DB의 약관은 `seedLocal`이 이 사이트와 같은 것으로 넣어요. 둘이 다르면 가입 마지막에 "약관이 바뀌었어요"가 나와요.
+- 인증번호 `123456`은 010-0000-0001에만 정해져 있어요. 다른 번호의 인증번호는 Spring 창의 `[가짜 SMS…]` 줄에 나와요.
+
 ## 조회와 센터
 
 서버에서 읽은 내용은 `@tanstack/react-query`가 메모리에 보관해요. 스프링의 `@Cacheable`처럼 키로 찾아요.
@@ -157,7 +194,7 @@ docker compose -p gym-member-test down -v
 - **센터 고르기**는 `src/centers/center-view.ts`의 `chooseCenter`가 해요. 고른 센터가 내 센터 목록에 있으면 그대로, 없으면 첫 센터예요. 고른 값은 메모리에만 있어서 앱을 다시 켜면 첫 센터부터 보여요. 화면에서는 `useCenters()`로 읽어요.
 - **다시 읽는 때**는 앱으로 돌아왔을 때, 연결된 망이 바뀌었을 때(끊김 → 휴대폰 데이터 → 와이파이), 화면을 당겼을 때예요. 모두 `readAgain`이 해요. 기다리던 조회를 버리고 내 센터와 지금 보이는 탭을 처음부터 읽어요. 실패해도 보이던 내용은 남겨요.
 - **통신이 안 될 때**는 사용자가 누르지 않아도 스스로 회복해요. 끊긴 조회는 1초 간격으로 다섯 번 더 보낸 뒤에, 15초를 다 기다린 조회는 바로 실패를 보여요. 실패 안내가 떠 있는 동안에도 3초마다 조용히 다시 읽어서 서버에 닿으면 안내가 사라져요. 휴대폰이 끊겨 있거나 앱이 뒤에 있거나 서버가 거절했으면 되풀이하지 않아요.
-- **변경 요청과 토큰 갱신**은 위의 재시도로 되풀이하지 않아요. 조회를 버려도 진행 중인 토큰 갱신은 끝까지 두고, 새 조회가 그 결과를 함께 써요.
+- **변경 요청과 토큰 갱신**은 위의 재시도로 되풀이하지 않아요. 토큰 갱신(A5)의 답을 잃으면, 사용자가 새로고침하거나 망이 바뀌거나 앱으로 돌아올 때만 다시 보내요. 서버가 이미 쓴 갱신 토큰을 또 받으면 로그인을 끝내기 때문이에요. 조회를 버려도 진행 중인 토큰 갱신은 끝까지 두고, 새 조회가 그 결과를 함께 써요.
 - **실패를 보일지**는 `isError` 대신 `hasFailed`로, **갱신 표시를 보일지**는 `isFetching` 대신 `isRefreshing`으로 판정해요. 그래야 조용히 다시 읽는 동안 안내가 깜빡이지 않아요.
 - **센터 안의 새 조회**는 `src/queries/member-queries.ts`에 `passes`처럼 더해요. `readInCenter`로 부르면 센터를 이용할 수 없게 됐을 때(`ACCESS_DENIED`) 내용을 지우고 내 센터부터 다시 읽어요.
 
@@ -196,8 +233,16 @@ docker compose -p gym-member-test down -v
 
 휴대폰이 없으면 PC 안의 가상 안드로이드 폰으로 봐요.
 
-1. Android Studio의 Device Manager에서 가상 기기를 만들어 켜요. 메모리를 많이 쓰니 한 대만 켜고, 다 보면 꺼요.
-2. `npm start`를 켠 터미널에서 `a`를 눌러요. Expo Go가 없으면 설치한 뒤 앱을 열어요.
+Android Studio 없이 Android SDK의 명령줄 도구만 써요. 메모리를 많이 쓰니 한 대만 켜고, 다 보면 꺼요. PowerShell에서 실행해요.
+
+```powershell
+$sdk = "$env:LOCALAPPDATA\Android\Sdk"
+& "$sdk\emulator\emulator.exe" -list-avds              # 만들어 둔 가상 폰의 이름
+& "$sdk\emulator\emulator.exe" -avd <이름> -memory 1536 # 켜기. 이 창은 켜 둬요
+& "$sdk\platform-tools\adb.exe" emu kill               # 새 창에서 끄기
+```
+
+가상 폰이 켜지면 `npm start`를 켠 터미널에서 `a`를 눌러요. Expo Go가 없으면 설치한 뒤 앱을 열어요.
 
 `.env.local`의 주소는 휴대폰에서 쓰던 PC의 와이파이 IP 그대로 두면 돼요.
 

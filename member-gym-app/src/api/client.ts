@@ -1,13 +1,11 @@
 import { client } from '../../../contracts/generated/member/client.gen';
 import { parseBaseUrl } from './base-url';
 import { toApiResult, type ApiResult } from './result';
-
-// 서버는 DB 처리를 최대 10초 기다린 뒤 503을 준다. 그 답을 받을 수 있게 조금 더 기다린다.
-const TIMEOUT_MS = 15_000;
+import { withTimeout } from './timeout';
 
 // EXPO_PUBLIC_ 값은 번들을 만들 때 글자로 바뀌므로 process.env.이름을 그대로 적어야 한다.
 client.setConfig({
-  baseUrl: parseBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL),
+  baseUrl: parseBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, 'EXPO_PUBLIC_API_BASE_URL', 8080),
   parseAs: 'json',
 });
 
@@ -19,16 +17,8 @@ export async function callApi<T>(
   send: (signal: AbortSignal) => Promise<Parameters<typeof toApiResult<T>>[0]>,
   cancelled?: AbortSignal,
 ): Promise<ApiResult<T>> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  const timer = setTimeout(abort, TIMEOUT_MS);
-  if (cancelled?.aborted) abort();
-  cancelled?.addEventListener('abort', abort);
-  try {
-    const result = await send(controller.signal);
-    return toApiResult(result, controller.signal.aborted);
-  } finally {
-    clearTimeout(timer);
-    cancelled?.removeEventListener('abort', abort);
-  }
+  return withTimeout(async (signal) => {
+    const result = await send(signal);
+    return toApiResult(result, signal.aborted);
+  }, cancelled);
 }

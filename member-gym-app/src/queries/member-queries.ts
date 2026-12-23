@@ -1,7 +1,7 @@
 import { notifyManager, onlineManager, QueryClient, queryOptions } from '@tanstack/react-query';
 
 import type { MyCenters, PassList } from '../../../contracts/generated/member';
-import type { LoginOwner, MemberResult } from '../api/auth-tokens';
+import type { CallOptions, LoginOwner, MemberResult } from '../api/auth-tokens';
 import type { ApiResult } from '../api/result';
 
 /**
@@ -74,7 +74,12 @@ export const ACCESS_LOST = 'access-lost';
 type Options = {
   client: QueryClient;
   /** session.call */
-  call<T>(request: (accessToken: string) => Promise<ApiResult<T>>): Promise<MemberResult<T>>;
+  call<T>(
+    request: (accessToken: string) => Promise<ApiResult<T>>,
+    options: CallOptions,
+  ): Promise<MemberResult<T>>;
+  /** 처음부터 다시 읽을 때 부른다. A5의 답을 잃은 뒤에도 다시 갱신할 수 있게 한다. */
+  allowRenewal(): void;
   api: {
     listMyCenters(accessToken: string, signal: AbortSignal): Promise<ApiResult<MyCenters>>;
     listPasses(
@@ -89,7 +94,7 @@ type Options = {
  * 로그인한 회원의 조회. 키는 [계정 U, 세션 S, ...]로 시작하고, 센터의 것은 그 뒤에 센터 C가 온다.
  * 키가 다르면 다른 칸이라, 늦게 온 이전 센터의 응답이 지금 센터의 화면에 들어올 수 없다.
  */
-export function createMemberQueries({ client, call, api }: Options) {
+export function createMemberQueries({ client, call, allowRenewal, api }: Options) {
   const centersKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'my-centers'];
   const centerKey = ({ userId, sessionId }: LoginOwner, centerId: string) => [
     userId,
@@ -100,12 +105,13 @@ export function createMemberQueries({ client, call, api }: Options) {
 
   async function read<T>(request: (accessToken: string) => Promise<ApiResult<T>>): Promise<T> {
     // 토큰 갱신(A5)이 끊긴 것은 다시 보내지 않는다. 서버가 이미 쓴 갱신 토큰을 또 받으면 로그인을 끝낸다.
+    // automatic은 함께 되풀이되던 다른 조회가 그 A5를 다시 보내는 것도 막는다.
     let lost: 'network' | 'timeout' | undefined;
     const result = await call(async (accessToken) => {
       const response = await request(accessToken);
       lost = response.kind === 'no-response' ? response.reason : undefined;
       return response;
-    });
+    }, { automatic: true });
     if (result.kind !== 'success') {
       throw new ReadError(result, result.kind === 'no-response' ? lost : undefined);
     }
@@ -131,6 +137,7 @@ export function createMemberQueries({ client, call, api }: Options) {
    * 조회 요청만 끊는다. 진행 중인 토큰 갱신(A5)은 끝까지 두고, 새 조회도 그 결과를 함께 기다린다.
    */
   function readAgain() {
+    allowRenewal();
     notifyManager.batch(() => {
       for (const query of client.getQueryCache().findAll({ type: 'active' })) {
         if (query.state.data === undefined) query.reset();

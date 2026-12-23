@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { radius, size, space } from '../theme/sizes';
 import { useTheme } from '../theme/theme-provider';
+import { CheckMark } from './check-mark';
 import { Text } from './text';
 import { Touchable } from './touchable';
 
@@ -61,7 +61,7 @@ export function ChoiceList<T extends string>({
               inCard && { borderWidth: size.borderControl, borderColor },
             ]}
           >
-            <Radio checked={checked} disabled={disabled} />
+            <CheckMark round checked={checked} disabled={disabled} />
             {option.swatch && <View style={[styles.swatch, { backgroundColor: option.swatch }]} />}
             <Text
               weight={checked ? 700 : 400}
@@ -73,30 +73,6 @@ export function ChoiceList<T extends string>({
           </Touchable>
         );
       })}
-    </View>
-  );
-}
-
-function Radio({ checked, disabled }: { checked: boolean; disabled: boolean }) {
-  const { colors } = useTheme();
-  const fill = disabled ? colors.disabled : colors.accent;
-  const border = disabled || !checked ? colors.disabled : colors.accentText;
-  return (
-    <View
-      style={[
-        styles.radio,
-        { borderColor: border, backgroundColor: checked ? fill : 'transparent' },
-      ]}
-    >
-      {checked && (
-        <Svg width={16} height={16} viewBox="0 0 16 16" fill="none">
-          <Path
-            d="M3.5 8.3l3 3 6-6.6"
-            stroke={disabled ? colors.surface : colors.onAccent}
-            strokeWidth={2.5}
-          />
-        </Svg>
-      )}
     </View>
   );
 }
@@ -115,13 +91,5 @@ const styles = StyleSheet.create({
   },
   half: { flexGrow: 1, flexBasis: 120 },
   label: { flex: 1 },
-  radio: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   swatch: { width: 24, height: 24, borderRadius: 12 },
 });
