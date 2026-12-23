@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { useCenterSelection } from '@/access/center-selection'
 import { rereadQueries } from '@/lib/query'
 import { currentCredential, useSession } from '@/session/session'
-import { commandKey } from './command-target'
+import { commandKey, type CommandSubject } from './command-target'
 import { askResult, runCommand, type Command, type Outcome, type RunResult } from './run-command'
 
 /** 처리 중이거나 결과를 모르는 변경 한 건 */
@@ -89,6 +89,15 @@ export const releaseCommand = (requestId: string) =>
 
 /** 누른 화면을 떠났다. 처리와 결과 확인은 이어지고 화면에 알리지만 않는다. */
 export const leaveCommand = (requestId: string) => patch(requestId, { notify: undefined })
+
+/** 지금의 세션과 센터가 이어지는지 나중에 묻는 함수. 센터가 없는 변경은 세션만 본다. */
+export function sameScope({ centerId }: CommandSubject) {
+  const { sessionNo } = useSession.getState()
+  const { scopeNo } = useCenterSelection.getState()
+  return () =>
+    useSession.getState().sessionNo === sessionNo &&
+    (centerId === null || useCenterSelection.getState().scopeNo === scopeNo)
+}
 
 function settle(requestId: string, result: RunResult<unknown>) {
   const entry = getState().entries.find((it) => it.requestId === requestId)

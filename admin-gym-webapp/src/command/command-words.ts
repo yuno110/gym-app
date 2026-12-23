@@ -18,6 +18,8 @@ export type CommandWords = {
   /** 결과를 모를 때 */
   unknown: string
   doNotRepeat: string
+  /** 막던 까닭이 풀리면 할 일 */
+  doAgain: string
 }
 
 /**
@@ -31,5 +33,6 @@ export const commandWords = (action: string, others: Partial<CommandWords> = {})
   notDone: `${action}하지 않았어요.`,
   unknown: `${action}됐는지 확인하지 못했어요`,
   doNotRepeat: `다시 ${action}하지 마세요.`,
+  doAgain: `다시 ${action}해 주세요.`,
   ...others,
 })

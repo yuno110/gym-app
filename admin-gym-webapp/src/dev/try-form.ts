@@ -4,9 +4,17 @@ import {
   createClassType,
   issuePass,
   revokePass,
+  setAttendance,
+  updateAnnouncement,
   updateClass,
 } from '../../../contracts/generated/admin/sdk.gen.js'
-import type { ClassResult, ClassTypeResult, PassResult } from '../../../contracts/generated/admin/types.gen.js'
+import type {
+  AnnouncementResult,
+  BookingResult,
+  ClassResult,
+  ClassTypeResult,
+  PassResult,
+} from '../../../contracts/generated/admin/types.gen.js'
 import type { Command } from '@/command/run-command'
 import { addProblem, dateProblem, numberProblem, textProblem, toInteger } from '@/forms/rules'
 import { trimEnds } from '@/lib/text'
@@ -20,6 +28,8 @@ export const DONE = {
   createType: '수업 종류를 만들었어요',
   saveClass: '수업을 수정했어요',
   closeClass: '수업을 폐강했어요',
+  attendance: '출석을 저장했어요',
+  saveNews: '공지를 수정했어요',
 }
 
 export const EMPTY = {
@@ -149,5 +159,36 @@ export function closeClass(centerId: string, classId: string): Command<ClassResu
     rereads: ['classes', 'class'],
     label: { name: classId, done: DONE.closeClass },
     send: (options, requestId) => cancelClass({ ...options, path: { centerId, classId }, body: { requestId } }),
+  }
+}
+
+export function checkAttendance(
+  centerId: string,
+  bookingId: string,
+  attendance: 'present' | 'absent',
+): Command<BookingResult> {
+  return {
+    operation: 'set_attendance',
+    centerId,
+    input: { bookingId, attendance },
+    confirm: 'x8',
+    rereads: ['classRoster'],
+    label: { name: bookingId, done: DONE.attendance },
+    send: (options, requestId) =>
+      setAttendance({ ...options, path: { centerId, bookingId }, body: { attendance, requestId } }),
+  }
+}
+
+export function saveNews(centerId: string, announcementId: string): Command<AnnouncementResult> {
+  const input = { title: '휴관 안내', body: '', isPinned: false }
+  return {
+    operation: 'update_announcement',
+    centerId,
+    input: { announcementId, ...input },
+    confirm: 'reread',
+    rereads: [],
+    label: { name: input.title, done: DONE.saveNews },
+    send: (options, requestId) =>
+      updateAnnouncement({ ...options, path: { centerId, announcementId }, body: { ...input, requestId } }),
   }
 }

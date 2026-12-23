@@ -1,8 +1,15 @@
+import { useLayoutEffect, useRef } from 'react'
 import type { CommandState } from '@/command/use-command'
 import type { CommandWords } from '@/command/command-words'
+import { ActionButton } from './ActionButton'
 import { Notice } from './Notice'
 
-export type NoticeText = { title: string; text: string }
+export type NoticeText = {
+  title: string
+  text: string
+  /** 안내 안의 버튼. "다시 확인"처럼 그 자리에서 까닭을 풀 때 준다. */
+  button?: { label: string; onPress: () => void; busy?: boolean }
+}
 
 type Props = {
   state: CommandState
@@ -16,11 +23,32 @@ type Props = {
 
 /** 변경이 끝나지 못한 까닭. ConfirmDialog 안에 나오고, 확인창 없이 바로 저장하는 화면은 화면 위쪽에 둔다. */
 export function CommandNotice({ state, words, rejected, howToCheck, id }: Props) {
-  const text = noticeText(state, words, howToCheck, rejected)
+  const notice = noticeText(state, words, howToCheck, rejected)
+  const button = notice?.button
+  const box = useRef<HTMLDivElement>(null)
+  const hadButton = useRef(false)
+  // 누른 버튼이 사라지면 바뀐 안내가 초점을 받는다.
+  useLayoutEffect(() => {
+    if (hadButton.current && !button && document.activeElement === document.body) box.current?.focus()
+    hadButton.current = button !== undefined
+  })
   return (
-    text && (
-      <Notice key={state.kind} id={id} tone="warn" title={text.title}>
-        <p>{text.text}</p>
+    notice && (
+      <Notice
+        ref={box}
+        key={state.kind}
+        id={id}
+        tone="warn"
+        title={notice.title}
+        action={
+          button && (
+            <ActionButton busy={button.busy} onClick={button.onPress}>
+              {button.label}
+            </ActionButton>
+          )
+        }
+      >
+        <p>{notice.text}</p>
       </Notice>
     )
   )

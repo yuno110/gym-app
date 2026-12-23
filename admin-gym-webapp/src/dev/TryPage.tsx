@@ -2,9 +2,16 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
-import type { ClassResult, ClassTypeResult, PassResult } from '../../../contracts/generated/admin/types.gen.js'
+import type {
+  AnnouncementResult,
+  BookingResult,
+  ClassResult,
+  ClassTypeResult,
+  PassResult,
+} from '../../../contracts/generated/admin/types.gen.js'
 import { useSuspendedCheck } from '@/access/check-suspended'
 import { canWrite, useCenterScope, type CenterScope } from '@/access/scope'
+import { suspendedNotice } from '@/access/suspended-notice'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
 import { DateField, TimeField } from '@/forms/DateTimeField'
@@ -20,13 +27,25 @@ import { trimEnds } from '@/lib/text'
 import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { BOX } from '@/ui/box-look'
-import { CommandNotice, type NoticeText } from '@/ui/CommandNotice'
+import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { closeClass, createType, DONE, EMPTY, issue, revoke, saveClass, trySchema, type TryForm } from './try-form'
+import {
+  checkAttendance,
+  closeClass,
+  createType,
+  DONE,
+  EMPTY,
+  issue,
+  revoke,
+  saveClass,
+  saveNews,
+  trySchema,
+  type TryForm,
+} from './try-form'
 
 const MEMBER = 'm1'
 const TYPES = [
@@ -42,38 +61,17 @@ const CREATE = commandWords('만들기', {
   notDone: '만들지 않았어요.',
   unknown: '만들어졌는지 확인하지 못했어요.',
   doNotRepeat: '같은 이름으로 다시 만들지 마세요.',
+  doAgain: '다시 만들어 주세요.',
 })
 const ONCE =
   '등록한 뒤에는 수업 종류, 홀딩 한도, 취소 가능 횟수를 고칠 수 없어요. 틀리면 회수하고 다시 등록해야 해요.'
 const CHANGED = { title: '그사이 회원 상태가 바뀌었어요', text: '등록하지 않았어요. 회원 상세를 확인해 주세요.' }
 const CLASS_CHANGED = { title: '그사이 수업이 바뀌었어요', text: '저장하지 않았어요. 바뀐 내용을 확인해 주세요.' }
 
-/** 409 STATE_CHANGED의 안내. 정지부터 확인하고, 정지가 아닐 때만 그 화면의 까닭을 보인다. */
-function changedNotice(
-  { result }: ReturnType<typeof useSuspendedCheck>,
-  notDone: string,
-  changed: NoticeText,
-): NoticeText | undefined {
-  switch (result) {
-    case 'checking':
-      return { title: notDone, text: '센터 상태를 확인하는 중이에요.' }
-    case 'suspended':
-      return {
-        title: '그사이 센터가 정지됐어요',
-        text: `${notDone} 입력한 내용은 이 화면에 그대로 있어요. 정지가 풀리면 다시 시도해 주세요.`,
-      }
-    case 'unknown':
-      return { title: '센터 상태를 확인하지 못했어요', text: `${notDone} 센터 상태를 다시 확인해 주세요.` }
-    case 'active':
-      return changed
-    default:
-      return undefined
-  }
-}
-
 /**
  * 변경 처리와 입력 부품의 시험용 화면. 개발 서버의 /centers/{centerId}/try에만 있고 빌드 결과에는 들어가지 않는다.
- * 수강권 등록의 시안에 다른 칸을 더하고, 작은 확인창과 확인창 없는 저장(머무는 것과 옮기는 것)을 아래에 둔다. 회원과 수업의 ID는 없는 것이다.
+ * 수강권 등록의 시안에 다른 칸을 더하고, 작은 확인창과 확인창 없는 저장(머무는 것과 옮기는 것), 출석, 공지를 아래에 둔다.
+ * 회원, 수업, 예약, 공지의 ID는 없는 것이다.
  */
 export function TryPage() {
   const titleRef = useScreenTitle()
@@ -83,7 +81,7 @@ export function TryPage() {
       <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
         부품 시험
       </h1>
-      <IssueForm centerId={center.centerId} />
+      <IssueForm center={center} />
       <Panel title="수강권" aria-label="수강권">
         <div className="flex gap-gym-8">
           <RevokeButton centerId={center.centerId} passId="p1" needsReason={center.byAppAdmin} />
@@ -93,12 +91,15 @@ export function TryPage() {
       <TypePanel centerId={center.centerId} />
       <SavePanel center={center} />
       <MovePanel centerId={center.centerId} />
+      <AttendancePanel centerId={center.centerId} />
+      <NewsPanel centerId={center.centerId} />
     </FormPane>
   )
 }
 
 /** 확인창을 거치는 입력 화면 */
-function IssueForm({ centerId }: { centerId: string }) {
+function IssueForm({ center }: { center: CenterScope }) {
+  const { centerId } = center
   const navigate = useNavigate()
   const { control, handleSubmit, setFocus, formState } = useForm<TryForm>({
     resolver: zodResolver(trySchema),
@@ -115,9 +116,20 @@ function IssueForm({ centerId }: { centerId: string }) {
   useLeaveGuard(formState.isDirty, command.state.kind === 'running')
   const block = useCommandBlock({ operation: 'issue_pass', centerId, input: { centerMemberId: MEMBER } })
   const lost = block === 'unknown'
+  const changed = suspendedNotice(check, ISSUE, CHANGED)
 
   return (
     <>
+      {/* 정지됐는지 모르는 채 창을 닫았으면 여기서 다시 확인한다. */}
+      {changed && !asking && (
+        <CommandNotice
+          id="issue-changed"
+          state={{ kind: 'rejected', code: 'STATE_CHANGED' }}
+          words={ISSUE}
+          rejected={changed}
+          howToCheck=""
+        />
+      )}
       {lost && !asking && (
         <Notice id="issue-lost" tone="warn" title={`${ISSUE.unknown}. ${ISSUE.doNotRepeat}`}>
           <p>회원 상세에서 새 수강권이 보이는지 확인해 주세요.</p>
@@ -180,8 +192,8 @@ function IssueForm({ centerId }: { centerId: string }) {
             type="submit"
             tone="primary"
             busy={block === 'running'}
-            blocked={lost}
-            aria-describedby={lost ? 'issue-lost' : undefined}
+            blocked={lost || check.blocks || !canWrite(center)}
+            aria-describedby={lost ? 'issue-lost' : changed ? 'issue-changed' : undefined}
           >
             {block === 'running' ? ISSUE.running : ISSUE.run}
           </ActionButton>
@@ -200,7 +212,7 @@ function IssueForm({ centerId }: { centerId: string }) {
           { name: '기간', lines: [`${form.startsOn} ~ ${form.endsOn}`] },
         ]}
         effects={{ title: '등록하기 전에', lines: [ONCE, '회원에게 새 수강권 등록 알림이 가요.'] }}
-        rejected={changedNotice(check, ISSUE.notDone, CHANGED)}
+        rejected={changed}
         howToCheck="회원 상세에서 새 수강권이 보이는지 확인해 주세요."
       />
     </>
@@ -297,10 +309,9 @@ function SavePanel({ center }: { center: CenterScope }) {
           id="save-note"
           state={saveBlock === 'unknown' ? { kind: 'unknown' } : save.state}
           words={SAVE}
-          rejected={changedNotice(check, SAVE.notDone, CLASS_CHANGED)}
+          rejected={suspendedNotice(check, SAVE, CLASS_CHANGED)}
           howToCheck="수업 상세를 다시 읽어 바뀌었는지 확인해 주세요."
         />
-        {check.result === 'unknown' && <ActionButton onClick={check.again}>센터 상태 다시 확인</ActionButton>}
         <div className="flex gap-gym-8">
           <input
             aria-label="강사 이름"
@@ -312,8 +323,8 @@ function SavePanel({ center }: { center: CenterScope }) {
           <ActionButton
             tone="primary"
             busy={saveBlock === 'running'}
-            blocked={saveBlock === 'unknown' || check.result === 'unknown' || check.result === 'checking' || !canWrite(center)}
-            aria-describedby={saveBlock === 'unknown' ? 'save-note' : undefined}
+            blocked={saveBlock === 'unknown' || check.blocks || !canWrite(center)}
+            aria-describedby={saveBlock === 'unknown' || check.result ? 'save-note' : undefined}
             onClick={() => save.run(saveClass(centerId, 'k9', coach))}
             className="self-center"
           >
@@ -321,7 +332,7 @@ function SavePanel({ center }: { center: CenterScope }) {
           </ActionButton>
           <ActionButton
             busy={closeBlock === 'running'}
-            blocked={running || closeBlock === 'unknown' || !canWrite(center)}
+            blocked={running || closeBlock === 'unknown' || check.blocks || !canWrite(center)}
             onClick={() => close.run(closeClass(centerId, 'k9'))}
             className="self-center"
           >
@@ -364,6 +375,49 @@ function MovePanel({ centerId }: { centerId: string }) {
           </ActionButton>
         </div>
       </div>
+    </Panel>
+  )
+}
+
+/** 확인창 없이 줄마다 바로 보낸다. 줄이 다르거나 값이 다르면 이어 눌러도 모두 나간다. */
+function AttendancePanel({ centerId }: { centerId: string }) {
+  return (
+    <Panel title="출석">
+      {['b1', 'b2', 'b3', 'b4'].map((bookingId) => (
+        <AttendanceRow key={bookingId} centerId={centerId} bookingId={bookingId} />
+      ))}
+    </Panel>
+  )
+}
+
+function AttendanceRow({ centerId, bookingId }: { centerId: string; bookingId: string }) {
+  const command = useCommand<BookingResult>((_, { stay }) => stay(), null)
+  const running = command.state.kind === 'running'
+  return (
+    <div className="flex gap-gym-8">
+      <ActionButton busy={running} onClick={() => command.run(checkAttendance(centerId, bookingId, 'present'))}>
+        {`${bookingId} 출석`}
+      </ActionButton>
+      <ActionButton busy={running} onClick={() => command.run(checkAttendance(centerId, bookingId, 'absent'))}>
+        {`${bookingId} 결석`}
+      </ActionButton>
+    </div>
+  )
+}
+
+/** 결과를 몰라도 막아 두지 않는 변경 */
+function NewsPanel({ centerId }: { centerId: string }) {
+  const save = useCommand<AnnouncementResult>((_, { stay }) => {
+    stay()
+    showToast(DONE.saveNews)
+  }, null)
+  return (
+    <Panel title="공지">
+      <ActionButton busy={save.state.kind === 'running'} onClick={() => save.run(saveNews(centerId, 'n1'))}>
+        공지 저장
+      </ActionButton>
+      {/* 안내가 나와도 누르던 버튼이 밀려나지 않게 아래에 둔다. 거듭 누르기의 시험이 같은 자리를 누른다. */}
+      <CommandNotice state={save.state} words={SAVE} howToCheck="공지를 다시 읽어 바뀌었는지 확인해 주세요." />
     </Panel>
   )
 }

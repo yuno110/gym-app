@@ -44,13 +44,15 @@ type Props = {
  * 변경의 확인창. 처리 중, 일시 장애, 거절, 결과 모름을 창 안에서 보인다. 처리 중에는 닫히지 않는다.
  * 끝나도 화면이 open을 내리거나 다른 화면으로 옮길 때까지 처리 중의 모습이다.
  * 일시 장애면 실행 버튼이 "다시 시도"가 되고, 거절되거나 결과를 모르면 "돌아가기"만 남는다.
+ * rejected에 button을 주면 거절 안내 안에 버튼이 하나 더 있다.
  */
 export function ConfirmDialog(props: Props) {
   const { title, open, onClose, command, onRun, words, needsReason, danger, small, closeLabel = '닫기', finalFocus } = props
   // 닫히는 동안에도 앞의 모습을 둔다. 바로 비우면 결과를 모르는 창에 실행 버튼이 스친다.
-  const [lastState, setLastState] = useState(command.state)
-  if (open && lastState !== command.state) setLastState(command.state)
-  const state = open ? command.state : lastState
+  const now = { state: command.state, rejected: props.rejected }
+  const [last, setLast] = useState(now)
+  if (open && (last.state !== now.state || last.rejected !== now.rejected)) setLast(now)
+  const { state, rejected } = open ? now : last
   const { kind } = state
   const running = kind === 'running'
   const canRun = kind === 'idle' || running || kind === 'busy'
@@ -124,7 +126,7 @@ export function ConfirmDialog(props: Props) {
         </>
       }
     >
-      <Body {...props} state={state} canRun={canRun} headsId={headsId} />
+      <Body {...props} state={state} rejected={rejected} canRun={canRun} headsId={headsId} />
       {needsReason && canRun && (
         <ReasonField
           ref={reasonRef}

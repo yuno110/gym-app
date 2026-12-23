@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import type {
+  BookingResultSuccess,
   ClassResultSuccess,
   ClassTypeResultSuccess,
   CommandResultSuccess,
@@ -12,6 +13,7 @@ import { succeed } from './auth'
 export const PASS_MADE = succeed<PassResultSuccess>({ passId: 'pass-new' })
 export const TYPE_MADE = succeed<ClassTypeResultSuccess>({ classTypeId: 'type-new' })
 export const CLASS_SAVED = succeed<ClassResultSuccess>({ classId: 'k9' })
+export const ATTENDED = succeed<BookingResultSuccess>({ bookingId: 'b1' })
 
 /** 물어본 결과(X8). 그 요청을 찾았으면 원래의 결과가 온다. */
 export const DONE = succeed<CommandResultSuccess>({ state: 'DONE', result: { passId: 'pass-new' } })

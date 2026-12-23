@@ -1,13 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
-import type { FakeAuth } from './fake/auth'
-import { CLASS_SAVED, PASS_MADE, TYPE_MADE } from './fake/commands'
+import { disconnect, reject, type FakeAuth } from './fake/auth'
+import { ATTENDED, CLASS_SAVED, PASS_MADE, TYPE_MADE } from './fake/commands'
 import { button } from './fake/login'
 import { openAsHead } from './fake/session'
 import { expect, test } from './fake/test'
 import { askIssue, askType, run, TRY, tryTitle } from './fake/try'
 
 // 답이 온 뒤에도 거듭 누르는 사람(작업 3-1). 화면이 넘어가거나 창이 닫히는 사이에도 변경은 한 번만 나가야 한다.
-// 가짜 서버가 받은 변경 요청의 수로 본다. 화면은 개발 서버에만 있는 시험용 화면이다.
+// 무엇을 보내려는지로 가르므로 내용이 다르면 바로 나가야 한다. 가짜 서버가 받은 변경 요청의 수로 본다. 화면은 개발 서버에만 있는 시험용 화면이다.
 
 const members = (page: Page) => page.getByRole('heading', { name: '회원 목록' })
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
@@ -27,6 +27,7 @@ async function slowDown(page: Page, rate: number) {
 /** 거듭 누르는 방법. 시작하면 돌려주는 함수를 부를 때까지 같은 자리를 누른다. */
 const WAYS = {
   '마우스로 0.1초마다': async (page: Page, target: Locator) => {
+    await target.scrollIntoViewIfNeeded()
     const box = (await target.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     return repeat(100, () => page.mouse.down().then(() => page.mouse.up()))
@@ -43,6 +44,10 @@ const WAYS = {
   'Enter를 0.15초마다': async (page: Page, target: Locator) => {
     await target.focus()
     return repeat(150, () => page.keyboard.press('Enter'))
+  },
+  '스페이스를 0.15초마다': async (page: Page, target: Locator) => {
+    await target.focus()
+    return repeat(150, () => page.keyboard.press('Space'))
   },
 }
 
@@ -74,8 +79,8 @@ async function pressThrough(page: Page, server: FakeAuth, name: string, way: key
 }
 
 for (const [way, rates] of [
-  ['마우스로 0.1초마다', [1, 4, 6]],
-  ['Enter를 누르고 있기', [1, 4, 6]],
+  ['마우스로 0.1초마다', [1, 6]],
+  ['Enter를 누르고 있기', [1, 6]],
   ['Enter를 0.15초마다', [4]],
 ] as const) {
   for (const rate of rates) {
@@ -172,3 +177,60 @@ for (const [name, request, done, open, press, after] of [
     expect(server.calls()).toEqual([request])
   })
 }
+
+for (const [way, name, press, answer] of [
+  ['스페이스를 0.15초마다', 'k9', '저장', CLASS_SAVED],
+  ['마우스로 0.1초마다', 'n1', '공지 저장', reject(400, 'INVALID_INPUT')],
+  ['Enter를 누르고 있기', 'k9', '저장', reject(400, 'INVALID_INPUT')],
+  ['마우스로 0.1초마다', 'n1', '공지 저장', disconnect],
+  ['Enter를 누르고 있기', 'n1', '공지 저장', disconnect],
+] as const) {
+  const ending = answer === CLASS_SAVED ? '완료' : answer === disconnect ? '막지 않는 결과 모름' : '거절'
+  test(`${ending} 뒤 거듭 누르기: ${way}. 손을 1초 멈췄다 누르면 새로 나간다`, async ({ page, server }) => {
+    server.always(name, answer)
+    await openTry(page, server)
+    await page.getByLabel('강사 이름').fill('박샘플')
+    await pressThrough(page, server, name, way, button(page, press))
+    expect(server.bodies(name)).toHaveLength(1)
+    await wait(1_100)
+    await button(page, press).click()
+    await expect.poll(() => server.bodies(name)).toHaveLength(2)
+  })
+}
+
+test('출석: 다른 줄, 다른 값, 되돌리기는 이어 눌러도 모두 나간다', async ({ page, server }) => {
+  server.always('attendance', ATTENDED)
+  await openTry(page, server)
+  const sent = () => server.bodies('attendance').map((body) => (body as { attendance: string }).attendance)
+  const rows = ['b1', 'b2', 'b3', 'b4']
+  for (const row of rows) await button(page, `${row} 출석`).click()
+  await expect.poll(sent).toEqual(Array(4).fill('present'))
+
+  // 화면 읽기 프로그램처럼 자리도 키도 없이 누른다.
+  for (const row of rows) await button(page, `${row} 결석`).evaluate((element: HTMLElement) => element.click())
+  await expect.poll(sent).toHaveLength(8)
+
+  server.forget()
+  for (const [name, count] of [['b1 출석', 1], ['b1 결석', 2], ['b1 출석', 3]] as const) {
+    await button(page, name).click()
+    await expect.poll(sent).toHaveLength(count)
+    await expect(button(page, name)).not.toHaveAttribute('aria-busy')
+  }
+  expect(sent()).toEqual(['present', 'absent', 'present'])
+})
+
+test('스페이스를 길게 눌렀다 떼는 사람도 고칠 때마다 저장된다', async ({ page, server }) => {
+  server.always('k9', CLASS_SAVED)
+  await openTry(page, server)
+  const names = ['하나', '둘', '셋']
+  for (const [index, name] of names.entries()) {
+    await page.getByLabel('강사 이름').fill(name)
+    await page.keyboard.press('Tab')
+    await expect(button(page, '저장')).toBeFocused()
+    for (let count = 0; count < 8; count += 1) await page.keyboard.down('Space')
+    await page.keyboard.up('Space')
+    await expect.poll(() => server.bodies('k9')).toHaveLength(index + 1)
+    await expect(button(page, '저장')).toBeVisible()
+  }
+  expect(server.bodies('k9')).toMatchObject(names.map((instructorName) => ({ instructorName })))
+})

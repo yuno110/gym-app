@@ -105,10 +105,11 @@ test('일시 장애: 같은 R로 두 번까지만 다시 보내고, 다시 시�
   expect(new Set(server.bodies('passes').map((body) => JSON.stringify(body))).size).toBe(1)
   await expect(run(page, '등록')).toHaveCount(0)
 
-  // 거절된 뒤 새로 누르는 것은 새 동작이다.
+  // 거절된 뒤 새로 누르는 것은 새 동작이다. 똑같은 내용이면 손을 1초 멈췄다 누른 것부터다.
   await run(page, '돌아가기').click()
   server.always('passes', PASS_MADE)
   await submit(page).click()
+  await page.waitForTimeout(1_100)
   await run(page).click()
   await expect(members(page)).toBeVisible()
   expect(ids(server, 'passes').size).toBe(2)
@@ -280,6 +281,55 @@ test('다른 이름을 이미 보낸 뒤에도 앞 건이 끝난 것을 알린�
   await expect(page.getByRole('status')).toHaveText(`${LATE}요가 · 수업 종류를 만들었어요`)
 })
 
+test('늦게 안 완료가 여럿이면 창이 열려 있어도 하나씩 차례로 4초씩 알린다', async ({ page, server }) => {
+  server.always('class-types', disconnect)
+  server.always('commandResult', disconnect)
+  await openTry(page, server)
+  await holdClock(page)
+  for (const [index, name] of ['요가', '필라테스', '발레'].entries()) {
+    await askType(page, name)
+    await run(page, '만들기').click()
+    await passUntil(page, () => server.bodies('commandResult'), 6 * (index + 1))
+    await expect(run(page, '돌아가기')).toBeVisible()
+    await run(page, '돌아가기').click()
+    await page.clock.runFor(500)
+  }
+  await askType(page, '새벽 요가')
+  server.always('commandResult', DONE)
+  await page.evaluate(() => dispatchEvent(new Event('online')))
+  const told = page.getByRole('status')
+  await expect(told).toContainText(LATE)
+  await expect.poll(() => server.bodies('commandResult')).toHaveLength(21)
+  // 물은 답이 온 차례는 정해져 있지 않다.
+  const seen: string[] = []
+  for (let count = 0; count < 3; count += 1) {
+    seen.push((await told.textContent())!)
+    await page.clock.runFor(3_800)
+    await expect(told).toHaveText(seen[count]!)
+    await page.clock.runFor(200)
+  }
+  await expect(told).toHaveText('')
+  expect(seen.sort()).toEqual(['발레', '요가', '필라테스'].map((name) => `${LATE}${name} · 수업 종류를 만들었어요`))
+  await expect(dialog(page, '이 이름으로 수업 종류를 만들까요?')).toContainText('새벽 요가')
+  await page.clock.resume()
+})
+
+// 확인창이 있으면 창이 풀어 주므로, 확인창 없이 저장하고 옮기는 화면으로 본다.
+test('저장하고 떠난 화면에 돌아오면 같은 대상의 저장이 처리 중으로 막혀 있지 않다', async ({ page, server }) => {
+  server.always('k8', CLASS_SAVED)
+  await openTry(page, server)
+  const save = button(page, '저장하고 옮기기')
+  for (const [index, name] of ['박샘플', '최샘플'].entries()) {
+    await page.getByLabel('옮길 강사').fill(name)
+    await save.click()
+    await expect(members(page)).toBeVisible()
+    expect(server.bodies('k8')).toHaveLength(index + 1)
+    await move(page, TRY)
+    await expect(save).toBeVisible()
+    await expect(save).not.toHaveAttribute('aria-busy')
+  }
+})
+
 test('확인창 없는 저장: 결과를 모르는 사이 고쳤으면 고친 값을 저장된 것으로 보지 않는다', async ({ page, server }) => {
   server.always('k9', disconnect)
   await openTry(page, server)
@@ -347,6 +397,20 @@ test('AW-04 logout: 떠난 화면의 처리가 남은 채 다른 내용을 적�
   )
   await look(page, ALL_WIDTHS)
   held.release()
+})
+
+test('AW-04 logout: 보내고 있는 내용은 사라진다고 말하지 않는다', async ({ page, server }) => {
+  server.always('k8', CLASS_SAVED)
+  await openTry(page, server)
+  await page.getByLabel('옮길 강사').fill('박샘플')
+  const held = server.hold('k8')
+  await button(page, '저장하고 옮기기').click()
+  await held.arrived
+  await logOut(page)
+  await expect(dialog(page, '로그아웃할까요?')).toContainText('처리 중인 일이 있어요.')
+  await expect(page.getByText('따로 입력하던 내용은 사라져요.')).toHaveCount(0)
+  held.release()
+  await expect(members(page)).toBeVisible()
 })
 
 test('401이면 갱신한 뒤 같은 R로 한 번 다시 보낸다', async ({ page, server }) => {
@@ -651,11 +715,11 @@ test('AW-23 edit-now-suspended: 409 뒤 정지부터 확인해, 정지됐으면 
   server.always('centers', suspendedCenters)
   await button(page, '저장').click()
   await held.arrived
-  await expect(page.getByRole('alert')).toHaveText('저장하지 않았어요.센터 상태를 확인하는 중이에요.')
+  await expect(page.getByRole('alert')).toHaveText('센터 상태를 확인하고 있어요저장하지 않았어요.')
   await expect(button(page, '저장')).toHaveAttribute('aria-disabled', 'true')
   held.release()
   await expect(page.getByRole('alert')).toHaveText(
-    '그사이 센터가 정지됐어요저장하지 않았어요. 입력한 내용은 이 화면에 그대로 있어요. 정지가 풀리면 다시 시도해 주세요.',
+    '그사이 센터가 정지됐어요저장하지 않았어요. 입력한 내용은 이 화면에 그대로 있어요. 정지가 풀리면 다시 저장해 주세요.',
   )
   // 상단 안내와 다른 변경 버튼도 함께 바뀐다. 적던 것은 다른 폼의 것까지 그대로다.
   await expect(page.getByText(BAR)).toBeVisible()
@@ -676,14 +740,27 @@ test('409 뒤 확인하지 못하면 정지라고도 아니라고도 하지 않�
   server.next('centers', unavailable)
   await button(page, '저장').click()
   await expect(page.getByRole('alert')).toHaveText(
-    '센터 상태를 확인하지 못했어요저장하지 않았어요. 센터 상태를 다시 확인해 주세요.',
+    '센터 상태를 확인하지 못했어요저장하지 않았어요. 센터 상태를 다시 확인해 주세요.다시 확인',
   )
   await expect(button(page, '저장')).toHaveAttribute('aria-disabled', 'true')
-  await button(page, '센터 상태 다시 확인').click()
+  await expect(button(page, '폐강')).toHaveAttribute('aria-disabled', 'true')
+  await button(page, '다시 확인').click()
   await expect(page.getByRole('alert')).toHaveText('그사이 수업이 바뀌었어요저장하지 않았어요. 바뀐 내용을 확인해 주세요.')
   await expect(button(page, '저장')).not.toHaveAttribute('aria-disabled')
   await expect(page.getByLabel('강사 이름')).toHaveValue('박샘플')
   expect(server.calls()).toEqual(['k9', 'centers', 'centers'])
+
+  // 다시 거절되면 새로 묻는다. 그동안 앞의 답을 보이지 않는다.
+  await page.getByLabel('강사 이름').fill('최샘플')
+  const held = server.hold('centers')
+  const stale = await watchFor(page, '그사이 수업이 바뀌었어요')
+  await button(page, '저장').click()
+  await held.arrived
+  await expect(page.getByRole('alert')).toHaveText('센터 상태를 확인하고 있어요저장하지 않았어요.')
+  await expect(button(page, '저장')).toHaveAttribute('aria-disabled', 'true')
+  expect(await stale()).toBe(0)
+  held.release()
+  await expect(page.getByRole('alert')).toContainText('그사이 수업이 바뀌었어요')
 })
 
 test('확인창에서도 409 뒤 정지를 확인한다. 창과 적던 폼이 그대로이고 돌아가면 이어서 고칠 수 있다', async ({ page, server }) => {
@@ -696,7 +773,71 @@ test('확인창에서도 409 뒤 정지를 확인한다. 창과 적던 폼이 �
   await run(page, '돌아가기').click()
   await expect(page.getByText(BAR)).toBeVisible()
   await expect(page.getByLabel('수강권 이름')).toHaveValue('그룹 20회권')
+  await expect(submit(page)).toHaveAttribute('aria-disabled', 'true')
   expect(server.calls()).toEqual(['passes', 'centers'])
+})
+
+const UNSURE = '센터 상태를 확인하지 못했어요등록하지 않았어요. 센터 상태를 다시 확인해 주세요.다시 확인'
+
+test('확인창에서 정지를 확인하지 못하면 창 안에서 다시 확인한다', async ({ page, server }) => {
+  server.always('passes', changed)
+  await openTry(page, server)
+  await askIssue(page)
+  server.next('centers', unavailable)
+  await run(page).click()
+  const alert = dialog(page, ASK).getByRole('alert')
+  await expect(alert).toHaveText(UNSURE)
+  await expect(run(page, '등록')).toHaveCount(0)
+  await look(page, ALL_WIDTHS)
+
+  const held = server.hold('centers')
+  await run(page, '다시 확인').press('Enter')
+  await held.arrived
+  await expect(alert).toHaveText('센터 상태를 확인하고 있어요등록하지 않았어요.다시 확인')
+  await expect(run(page, '다시 확인')).toHaveAttribute('aria-busy', 'true')
+  await expect(run(page, '다시 확인')).toBeFocused()
+  held.release()
+  await expect(alert).toHaveText('그사이 회원 상태가 바뀌었어요등록하지 않았어요. 회원 상세를 확인해 주세요.')
+  await expect(alert).toBeFocused()
+
+  // 닫히는 동안 다른 안내가 스치지 않고, 까닭을 보았으므로 돌아간 화면에는 남지 않는다.
+  const flashed = await watchFor(page, '잠시 문제가 생겼어요')
+  await run(page, '돌아가기').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await flashed()).toBe(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(submit(page)).not.toHaveAttribute('aria-disabled')
+  expect(server.calls()).toEqual(['passes', 'centers', 'centers'])
+})
+
+test('정지를 확인하지 못한 채 창을 닫으면 등록이 다시 열리지 않고, 화면에서 다시 확인한다', async ({ page, server }) => {
+  server.always('passes', changed)
+  await openTry(page, server)
+  await askIssue(page)
+  const held = server.hold('centers')
+  server.next('centers', unavailable)
+  await run(page).click()
+  await held.arrived
+  // 확인하는 중에 닫아도 막혀 있다.
+  await run(page, '돌아가기').click()
+  await expect(page.getByRole('alert')).toHaveText('센터 상태를 확인하고 있어요등록하지 않았어요.')
+  await expect(submit(page)).toHaveAttribute('aria-disabled', 'true')
+  held.release()
+  await expect(page.getByRole('alert')).toHaveText(UNSURE)
+  await submit(page).click({ force: true })
+  await page.getByLabel('수강권 이름').press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(submit(page)).toHaveAccessibleDescription(/센터 상태를 확인하지 못했어요/)
+  await look(page, ALL_WIDTHS)
+
+  await button(page, '다시 확인').click()
+  await expect(page.getByRole('alert')).toHaveText('그사이 회원 상태가 바뀌었어요등록하지 않았어요. 회원 상세를 확인해 주세요.')
+  await expect(submit(page)).not.toHaveAttribute('aria-disabled')
+  // 다시 등록하려고 열면 앞의 안내는 없다.
+  await submit(page).click()
+  await expect(run(page)).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(server.bodies('passes')).toHaveLength(1)
 })
 
 test('앱 관리자: 409 뒤 그 센터를 읽어 정지 표시만 맞추고, 정지를 까닭으로 말하지 않는다', async ({ page, server }) => {

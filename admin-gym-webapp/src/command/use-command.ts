@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { isSpentPress, spendPresses } from '@/lib/press-chain'
-import { showToast } from '@/ui/show-toast'
-import { blockOf, finishCommand, leaveCommand, releaseCommand, startCommand, useCommands } from './command-store'
+import { queueToast } from '@/ui/show-toast'
+import { blockOf, finishCommand, leaveCommand, releaseCommand, sameScope, startCommand, useCommands } from './command-store'
 import { commandKey, type CommandSubject } from './command-target'
 import { lateDone } from './command-words'
+import { forgetSettled, isRepeat, settleContent } from './repeat-press'
 import type { Command, Outcome } from './run-command'
 
 /** 화면이 그릴 변경의 상태 */
@@ -72,11 +72,11 @@ export function useCommand<R>(onDone: (result: R, how: DoneHow) => void, draft: 
 
   /**
    * 실행을 누른 순간 부른다. 연달아 불러도 하나만 간다. 일시 장애 뒤에 고치지 않고 다시 누른 것만 같은 R을 쓴다.
-   * 결과가 나온 뒤에도 이어 누르고 있는 것은 새 동작이 아니므로 받지 않는다.
+   * 결과가 나온 것과 똑같은 것을 아직 이어 누르고 있으면 새 동작이 아니므로 받지 않는다.
    */
   const run = useCallback((command: Command<R>) => {
     const before = pressed.current
-    if (before?.phase === 'running' || before?.phase === 'finished' || isSpentPress()) return
+    if (before?.phase === 'running' || before?.phase === 'finished' || isRepeat(command)) return
     const again = before?.phase === 'busy' && isSame(before.command, command)
     const requestId = again ? before.requestId : crypto.randomUUID()
     /** 누른 때의 입력 */
@@ -84,13 +84,15 @@ export function useCommand<R>(onDone: (result: R, how: DoneHow) => void, draft: 
 
     function receive(outcome: Outcome<R>) {
       const own = pressed.current?.requestId === requestId ? pressed.current : null
+      // 일시 장애 뒤의 "다시 시도"는 같은 R이라 이어 눌러도 된다.
+      if (outcome.kind !== 'busy') settleContent(command)
       if (outcome.kind === 'done' && !(own && draftThen === JSON.stringify(latest.current.draft))) {
         if (own) {
           pressed.current = null
           setState({ kind: 'idle' })
         }
-        const { title, text } = lateDone(command.label)
-        showToast(text, title)
+        // 여럿이 함께 끝나도 하나씩 차례로 보인다.
+        queueToast({ ...lateDone(command.label), stillWanted: sameScope(command) })
         return
       }
       if (!own) return
@@ -98,16 +100,15 @@ export function useCommand<R>(onDone: (result: R, how: DoneHow) => void, draft: 
         own.phase = 'finished'
         setState({ kind: 'running' })
         finishCommand(own.command, requestId)
-        spendPresses()
         latest.current.onDone(outcome.result, { confirmed: outcome.confirmed, stay: reset })
         return
       }
-      if (outcome.kind === 'rejected') spendPresses()
       own.phase = outcome.kind === 'busy' ? 'busy' : 'settled'
       setState(outcome)
     }
 
     if (!startCommand(command, requestId, receive)) return
+    forgetSettled()
     if (!again) sent.current.push(requestId)
     pressed.current = { requestId, command: command as Command<unknown>, phase: 'running' }
     setState({ kind: 'running' })

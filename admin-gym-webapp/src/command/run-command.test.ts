@@ -460,3 +460,15 @@ test('새로고침하면 사라진다', async () => {
   const reloaded = await openSignedInTab(server.current, HEAD)
   expect(phases(reloaded)).toEqual([])
 })
+
+test('차례를 기다리던 알림: 센터를 바꾸거나 로그아웃하면 보이지 않고, 센터가 없는 변경은 로그아웃만 본다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const { sameScope } = await import('./command-store')
+  const inCenter = sameScope(createType(tab))
+  const outside = sameScope({ operation: 'create_center', centerId: null, input: { name: '새 센터' } })
+  expect([inCenter(), outside()]).toEqual([true, true])
+  tab.chooseCenter({ centerId: 'c2', name: '다른 센터', centerStatus: 'active' })
+  expect([inCenter(), outside()]).toEqual([false, true])
+  await tab.logout()
+  expect(outside()).toBe(false)
+})

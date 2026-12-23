@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { adminCenters, getPlatformCenter } from '../../../contracts/generated/admin/sdk.gen.js'
 import { callApi } from '@/api/client'
 import { errorHandling } from '@/api/errors'
@@ -53,31 +53,58 @@ function leave() {
   return 'left' as const
 }
 
+type Check = {
+  /** 이 state에 대한 답이다. state가 바뀌면 끝난 답은 거둔다. */
+  about: CommandState
+  result: SuspendedCheck | 'checking'
+  /** "다시 확인"을 눌러 다시 묻는 중 */
+  rechecking: boolean
+}
+
 /**
  * useCommand의 state가 409 STATE_CHANGED로 거절되면 바로 정지부터 확인한다. 거절마다 한 번이다.
- * result는 그런 거절이 아니면 null, 확인하는 동안 checking이다. again은 unknown일 때의 "다시 확인"이 부른다.
+ * result는 그런 거절이 아니면 null, 확인하는 동안 checking이다. 문구는 suspendedNotice가 준다.
+ *
+ * 답을 받기 전에는 안내를 거두거나 창을 닫아도 checking과 unknown이 남는다. blocks가 true인 동안 여는 버튼을 막고,
+ * 창 밖에도 안내를 보여 "다시 확인"을 누를 수 있게 한다.
  *
  *   const check = useSuspendedCheck(command.state)
- *   <ConfirmDialog rejected={check.result === 'suspended' ? SUSPENDED : CHANGED} … />
  */
-export function useSuspendedCheck(state: CommandState): {
-  result: SuspendedCheck | 'checking' | null
-  again: () => void
-} {
+export function useSuspendedCheck(state: CommandState) {
   const { centerId, byAppAdmin } = useCenterScope() ?? {}
-  const [asked, setAsked] = useState({})
-  const [answer, setAnswer] = useState<{ to: object; about: CommandState; result: SuspendedCheck } | null>(null)
-  const changed = state.kind === 'rejected' && errorHandling(state.code) === 'reread'
+  const [check, setCheck] = useState<Check | null>(null)
+  if (state.kind === 'rejected' && errorHandling(state.code) === 'reread' && check?.about !== state) {
+    setCheck({ about: state, result: 'checking', rechecking: false })
+  }
+  const latest = useRef(state)
+  useLayoutEffect(() => {
+    latest.current = state
+  })
+
+  const asking = check?.result === 'checking' ? check : null
   useEffect(() => {
-    if (!changed || centerId === undefined || byAppAdmin === undefined) return
+    if (!asking || centerId === undefined || byAppAdmin === undefined) return
     let old = false
     void checkSuspended({ centerId, byAppAdmin }).then((result) => {
-      if (!old) setAnswer({ to: asked, about: state, result })
+      // 기다리는 사이 창을 닫았어도 답을 볼 수 있게 지금의 state에 잇는다.
+      if (!old) setCheck({ about: latest.current, result, rechecking: false })
     })
     return () => {
       old = true
     }
-  }, [changed, state, asked, centerId, byAppAdmin])
-  const answered = answer?.to === asked && answer.about === state
-  return { result: !changed ? null : answered ? answer.result : 'checking', again: () => setAsked({}) }
+  }, [asking, centerId, byAppAdmin])
+
+  const again = useCallback(
+    () => setCheck((now) => (now?.result === 'unknown' ? { ...now, result: 'checking', rechecking: true } : now)),
+    [],
+  )
+  const blocks = check?.result === 'checking' || check?.result === 'unknown'
+  return {
+    result: check && (blocks || check.about === state) ? check.result : null,
+    /** unknown일 때의 "다시 확인" */
+    again,
+    rechecking: check?.rechecking ?? false,
+    /** 정지됐는지 아직 모른다. 같은 화면의 변경을 다시 열지 않는다. */
+    blocks,
+  }
 }
