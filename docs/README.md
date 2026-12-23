@@ -37,6 +37,7 @@
 - [auth 권한 제약 설계 결정](backend/auth-constraint-design.md)에서 Supabase auth 스키마 권한 제약에 따른 세션 검사·가입·관리자 부여 결정과 조사 근거, 8-8·8-9 확인 항목을 확인합니다.
 - [백엔드 Spring Boot 전환 결정 기록](backend/spring-migration-decision.md)에서 2026-12-20에 확정한 Spring Boot + 관리형 PostgreSQL 완전 전환(자체 인증)과 세부 결정 D1~D17, 우선순위와 작업 순서를 확인합니다.
 - [백엔드 Spring Boot 전환 영향 범위](backend/spring-migration-impact.md)에서 전환 판단에 쓴 산출물별 영향, 새로 만들 것, 기존 결정의 폐기·유지 분류를 확인합니다.
+- [예약 동시성 단순화 설계 기록](backend/concurrency-simplification.md)에서 Supabase 시절에 확정한 단순화 결정 1~9의 원문과 근거를 확인합니다. 현재 동작은 05·07이 기준입니다.
 
 ## 설계 원문
 
