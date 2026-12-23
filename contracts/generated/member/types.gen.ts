@@ -429,6 +429,15 @@ export type AnnouncementDetail = {
     title: string;
 };
 
+export type FailureAnnouncementDeleted = {
+    data: null;
+    error: {
+        code: 'ANNOUNCEMENT_DELETED';
+        retryable: false;
+    };
+    ok: false;
+};
+
 export type CalendarDaysSuccess = {
     data: CalendarDays;
     error: null;
@@ -1689,9 +1698,9 @@ export type GetAnnouncementErrors = {
      */
     403: FailureAccessDenied | FailureSignupIncomplete;
     /**
-     * STATE_CHANGED
+     * ANNOUNCEMENT_DELETED, STATE_CHANGED
      */
-    409: FailureStateChanged;
+    409: FailureAnnouncementDeleted | FailureStateChanged;
     /**
      * INTERNAL_ERROR
      */

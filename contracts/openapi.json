@@ -1529,6 +1529,8 @@
           "admin_cancel_wait",
           "set_attendance",
           "publish_announcement",
+          "update_announcement",
+          "delete_announcement",
           "update_center_settings",
           "create_class_template",
           "update_class_template",
@@ -1915,7 +1917,7 @@
             "type": "string"
           },
           "isPinned": {
-            "description": "맨 위에 고정할지. 게시할 때만 정한다.",
+            "description": "맨 위에 고정할지. 수정할 때도 지금 값을 함께 보낸다.",
             "type": "boolean"
           },
           "requestId": {
@@ -1933,6 +1935,19 @@
           "isPinned",
           "requestId",
           "title"
+        ],
+        "type": "object"
+      },
+      "AnnouncementDeleteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
         ],
         "type": "object"
       },
@@ -2104,6 +2119,8 @@
           "admin_cancel_wait",
           "set_attendance",
           "publish_announcement",
+          "update_announcement",
+          "delete_announcement",
           "update_center_settings",
           "create_class_template",
           "update_class_template",
@@ -4792,6 +4809,42 @@
             "properties": {
               "code": {
                 "const": "ACCESS_DENIED",
+                "type": "string"
+              },
+              "retryable": {
+                "const": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "retryable"
+            ],
+            "type": "object"
+          },
+          "ok": {
+            "const": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "error",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "FailureAnnouncementDeleted": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "ANNOUNCEMENT_DELETED",
                 "type": "string"
               },
               "retryable": {
@@ -9548,7 +9601,7 @@
                     "type": "string"
                   },
                   "isPinned": {
-                    "description": "맨 위에 고정할지. 게시할 때만 정한다.",
+                    "description": "맨 위에 고정할지. 수정할 때도 지금 값을 함께 보낸다.",
                     "type": "boolean"
                   },
                   "title": {
@@ -9566,6 +9619,97 @@
               },
               "operation": {
                 "const": "publish_announcement",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "announcementId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "body": {
+                    "maxLength": 5000,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "isPinned": {
+                    "description": "맨 위에 고정할지. 수정할 때도 지금 값을 함께 보낸다.",
+                    "type": "boolean"
+                  },
+                  "title": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "announcementId",
+                  "body",
+                  "isPinned",
+                  "title"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "update_announcement",
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "centerId",
+              "input",
+              "operation",
+              "requestId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "centerId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "input": {
+                "additionalProperties": false,
+                "properties": {
+                  "announcementId": {
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "announcementId"
+                ],
+                "type": "object"
+              },
+              "operation": {
+                "const": "delete_announcement",
                 "type": "string"
               },
               "requestId": {
@@ -14278,6 +14422,8 @@
                 "admin_cancel_wait",
                 "set_attendance",
                 "publish_announcement",
+                "update_announcement",
+                "delete_announcement",
                 "update_center_settings",
                 "create_class_template",
                 "update_class_template",
@@ -14545,7 +14691,7 @@
         "x-call-id": "26-admin"
       },
       "post": {
-        "description": "최고 관리자와 notice_manage 코치, 센터를 고른 앱 관리자가 공지를 바로 게시한다. 그 센터의 등록 중 회원에게 새 공지 알림이 한 건씩 간다. 제목 100자, 본문 5,000자까지이고 공백만 있으면 INVALID_INPUT이다. 글은 저장한 그대로 돌려준다. 게시한 뒤 수정·삭제하거나 고정을 바꿀 수 없다. reason은 받지 않는다. 정지한 센터에서 직원은 STATE_CHANGED이고 앱 관리자는 된다.",
+        "description": "최고 관리자와 notice_manage 코치, 센터를 고른 앱 관리자가 공지를 바로 게시한다. 그 센터의 등록 중 회원에게 새 공지 알림이 한 건씩 간다. 제목 100자, 본문 5,000자까지이고 공백만 있으면 INVALID_INPUT이다. 글은 저장한 그대로 돌려준다. reason은 받지 않는다. 정지한 센터에서 직원은 STATE_CHANGED이고 앱 관리자는 된다.",
         "operationId": "publishAnnouncement",
         "parameters": [
           {
@@ -14660,7 +14806,7 @@
     },
     "/api/v1/admin/centers/{centerId}/announcements/{announcementId}": {
       "get": {
-        "description": "목록과 같은 자격으로 공지 한 건의 전문을 조회한다. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다. 정지한 센터에서도 된다.",
+        "description": "목록과 같은 자격으로 공지 한 건의 전문을 조회한다. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED이고, 이 센터에서 지워진 공지는 ANNOUNCEMENT_DELETED다. 정지한 센터에서도 된다.",
         "operationId": "getCenterAnnouncement",
         "parameters": [
           {
@@ -14723,6 +14869,16 @@
             },
             "description": "ACCESS_DENIED"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAnnouncementDeleted"
+                }
+              }
+            },
+            "description": "ANNOUNCEMENT_DELETED"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -14753,6 +14909,252 @@
           "admin"
         ],
         "x-call-id": "27-admin"
+      },
+      "put": {
+        "description": "게시와 같은 자격으로 게시한 공지의 제목, 본문, 고정 여부를 모두 바꾼다. 글자 수와 공백 규칙도 같다. 게시 시각은 그대로이고 회원 알림을 다시 보내거나 고치지 않는다. 값이 같아도 성공하고 두 사람이 함께 고치면 나중 저장이 통째로 남는다. 이 센터에서 지운 공지와 정지한 센터의 직원은 STATE_CHANGED, 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다.",
+        "operationId": "updateAnnouncement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "announcementId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "54-update"
+      }
+    },
+    "/api/v1/admin/centers/{centerId}/announcements/{announcementId}/delete": {
+      "post": {
+        "description": "게시와 같은 자격으로 공지를 지운다. 되돌릴 수 없다. 목록과 상세에서 사라지고 회원이 이미 받은 알림은 그대로 남는다. 아직 보내지 않은 푸시는 보내지 않는다. 같은 requestId의 재전송은 첫 결과를 주고, 새 요청으로 다시 지우면 STATE_CHANGED다.",
+        "operationId": "deleteAnnouncement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "centerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "announcementId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementDeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementResultSuccess"
+                }
+              }
+            },
+            "description": "성공"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInvalidInput"
+                }
+              }
+            },
+            "description": "INVALID_INPUT"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureSessionInvalid"
+                }
+              }
+            },
+            "description": "SESSION_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureAccessDenied"
+                }
+              }
+            },
+            "description": "ACCESS_DENIED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureRequestConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "REQUEST_CONFLICT, STATE_CHANGED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureInternalError"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTemporarilyUnavailable"
+                }
+              }
+            },
+            "description": "TEMPORARILY_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "x-call-id": "54-delete"
       }
     },
     "/api/v1/admin/centers/{centerId}/bookings": {
@@ -19893,6 +20295,8 @@
                 "admin_cancel_wait",
                 "set_attendance",
                 "publish_announcement",
+                "update_announcement",
+                "delete_announcement",
                 "update_center_settings",
                 "create_class_template",
                 "update_class_template",
@@ -22244,7 +22648,7 @@
     },
     "/api/v1/centers/{centerId}/announcements/{announcementId}": {
       "get": {
-        "description": "공지 한 건의 전문. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다. canReadAnnouncements가 false인 센터는 공지가 있든 없든 STATE_CHANGED다. 28의 announcementId로 연다.",
+        "description": "공지 한 건의 전문. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다. canReadAnnouncements가 false인 센터는 공지가 있든 없든 STATE_CHANGED다. 등록 중이고 canReadAnnouncements가 true인 센터에서 지워진 공지는 ANNOUNCEMENT_DELETED다. 28의 announcementId로 열며, 지워진 공지의 알림도 28에 그대로 남는다.",
         "operationId": "getAnnouncement",
         "parameters": [
           {
@@ -22318,11 +22722,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FailureStateChanged"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FailureAnnouncementDeleted"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FailureStateChanged"
+                    }
+                  ]
                 }
               }
             },
-            "description": "STATE_CHANGED"
+            "description": "ANNOUNCEMENT_DELETED, STATE_CHANGED"
           },
           "500": {
             "content": {

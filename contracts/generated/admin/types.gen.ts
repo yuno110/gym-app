@@ -269,7 +269,7 @@ export type Activity = {
     targetType: 'center' | 'account' | 'application' | 'member' | 'classType' | 'class' | 'pass' | 'hold' | 'booking' | 'announcement' | 'classTemplate';
 };
 
-export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template';
+export type ActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_announcement' | 'delete_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template';
 
 export type ActivityDetailSuccess = {
     data: ActivityDetail;
@@ -560,7 +560,7 @@ export type Announcements = Array<{
 export type AnnouncementBody = {
     body: string;
     /**
-     * 맨 위에 고정할지. 게시할 때만 정한다.
+     * 맨 위에 고정할지. 수정할 때도 지금 값을 함께 보낸다.
      */
     isPinned: boolean;
     requestId: string;
@@ -601,6 +601,19 @@ export type AnnouncementDetail = {
     isPinned: boolean;
     publishedAt: string;
     title: string;
+};
+
+export type FailureAnnouncementDeleted = {
+    data: null;
+    error: {
+        code: 'ANNOUNCEMENT_DELETED';
+        retryable: false;
+    };
+    ok: false;
+};
+
+export type AnnouncementDeleteBody = {
+    requestId: string;
 };
 
 export type AdminBookBody = {
@@ -1461,7 +1474,7 @@ export type ActivityHistory = Array<{
     outcome: RecordOutcome;
 }>;
 
-export type AppActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template' | 'list_staff_centers' | 'get_platform_center' | 'list_staff_accounts' | 'get_staff_account' | 'list_coaches' | 'get_coach' | 'list_staff_history' | 'list_activities' | 'get_activity' | 'list_join_requests' | 'count_join_requests' | 'list_link_candidates' | 'get_approved_link' | 'query_members' | 'get_center_member' | 'list_class_types' | 'list_admin_classes' | 'get_class_roster' | 'get_today_summary' | 'list_center_announcements' | 'get_center_announcement' | 'get_center_settings' | 'list_class_templates';
+export type AppActivityOperation = 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_announcement' | 'delete_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template' | 'list_staff_centers' | 'get_platform_center' | 'list_staff_accounts' | 'get_staff_account' | 'list_coaches' | 'get_coach' | 'list_staff_history' | 'list_activities' | 'get_activity' | 'list_join_requests' | 'count_join_requests' | 'list_link_candidates' | 'get_approved_link' | 'query_members' | 'get_center_member' | 'list_class_types' | 'list_admin_classes' | 'get_class_roster' | 'get_today_summary' | 'list_center_announcements' | 'get_center_announcement' | 'get_center_settings' | 'list_class_templates';
 
 export type RecordOutcome = 'success' | 'failure';
 
@@ -1563,12 +1576,32 @@ export type AdminCommand = {
     input: {
         body: string;
         /**
-         * 맨 위에 고정할지. 게시할 때만 정한다.
+         * 맨 위에 고정할지. 수정할 때도 지금 값을 함께 보낸다.
          */
         isPinned: boolean;
         title: string;
     };
     operation: 'publish_announcement';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        announcementId: string;
+        body: string;
+        /**
+         * 맨 위에 고정할지. 수정할 때도 지금 값을 함께 보낸다.
+         */
+        isPinned: boolean;
+        title: string;
+    };
+    operation: 'update_announcement';
+    requestId: string;
+} | {
+    centerId: string;
+    input: {
+        announcementId: string;
+    };
+    operation: 'delete_announcement';
     requestId: string;
 } | {
     centerId: string;
@@ -2691,7 +2724,7 @@ export type ListActivitiesData = {
     query: {
         fromDate: string;
         untilDate: string;
-        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template';
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_announcement' | 'delete_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template';
     };
     url: '/api/v1/admin/centers/{centerId}/activities';
 };
@@ -2888,6 +2921,10 @@ export type GetCenterAnnouncementErrors = {
      */
     403: FailureAccessDenied;
     /**
+     * ANNOUNCEMENT_DELETED
+     */
+    409: FailureAnnouncementDeleted;
+    /**
      * INTERNAL_ERROR
      */
     500: FailureInternalError;
@@ -2907,6 +2944,102 @@ export type GetCenterAnnouncementResponses = {
 };
 
 export type GetCenterAnnouncementResponse = GetCenterAnnouncementResponses[keyof GetCenterAnnouncementResponses];
+
+export type UpdateAnnouncementData = {
+    body: AnnouncementBody;
+    path: {
+        centerId: string;
+        announcementId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/announcements/{announcementId}';
+};
+
+export type UpdateAnnouncementErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type UpdateAnnouncementError = UpdateAnnouncementErrors[keyof UpdateAnnouncementErrors];
+
+export type UpdateAnnouncementResponses = {
+    /**
+     * 성공
+     */
+    200: AnnouncementResultSuccess;
+};
+
+export type UpdateAnnouncementResponse = UpdateAnnouncementResponses[keyof UpdateAnnouncementResponses];
+
+export type DeleteAnnouncementData = {
+    body: AnnouncementDeleteBody;
+    path: {
+        centerId: string;
+        announcementId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/centers/{centerId}/announcements/{announcementId}/delete';
+};
+
+export type DeleteAnnouncementErrors = {
+    /**
+     * INVALID_INPUT
+     */
+    400: FailureInvalidInput;
+    /**
+     * SESSION_INVALID
+     */
+    401: FailureSessionInvalid;
+    /**
+     * ACCESS_DENIED
+     */
+    403: FailureAccessDenied;
+    /**
+     * REQUEST_CONFLICT, STATE_CHANGED
+     */
+    409: FailureRequestConflict | FailureStateChanged;
+    /**
+     * INTERNAL_ERROR
+     */
+    500: FailureInternalError;
+    /**
+     * TEMPORARILY_UNAVAILABLE
+     */
+    503: FailureTemporarilyUnavailable;
+};
+
+export type DeleteAnnouncementError = DeleteAnnouncementErrors[keyof DeleteAnnouncementErrors];
+
+export type DeleteAnnouncementResponses = {
+    /**
+     * 성공
+     */
+    200: AnnouncementResultSuccess;
+};
+
+export type DeleteAnnouncementResponse = DeleteAnnouncementResponses[keyof DeleteAnnouncementResponses];
 
 export type AdminBookData = {
     body: AdminBookBody;
@@ -5030,7 +5163,7 @@ export type ListActivityHistoryData = {
         fromDate: string;
         untilDate: string;
         centerId?: string;
-        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template' | 'list_staff_centers' | 'get_platform_center' | 'list_staff_accounts' | 'get_staff_account' | 'list_coaches' | 'get_coach' | 'list_staff_history' | 'list_activities' | 'get_activity' | 'list_join_requests' | 'count_join_requests' | 'list_link_candidates' | 'get_approved_link' | 'query_members' | 'get_center_member' | 'list_class_types' | 'list_admin_classes' | 'get_class_roster' | 'get_today_summary' | 'list_center_announcements' | 'get_center_announcement' | 'get_center_settings' | 'list_class_templates';
+        operation?: 'create_center' | 'edit_center' | 'suspend_center' | 'resume_center' | 'issue_head' | 'reset_head' | 'issue_coach' | 'replace_coach_permissions' | 'reset_coach' | 'deactivate_coach' | 'reactivate_coach' | 'approve_join' | 'reject_join' | 'admin_disconnect' | 'create_class_type' | 'create_class' | 'update_class' | 'change_capacity' | 'cancel_class' | 'issue_pass' | 'revoke_pass' | 'change_pass_end' | 'adjust_uses' | 'admin_create_hold' | 'admin_cancel_hold' | 'admin_book' | 'admin_cancel_booking' | 'admin_cancel_wait' | 'set_attendance' | 'publish_announcement' | 'update_announcement' | 'delete_announcement' | 'update_center_settings' | 'create_class_template' | 'update_class_template' | 'delete_class_template' | 'list_staff_centers' | 'get_platform_center' | 'list_staff_accounts' | 'get_staff_account' | 'list_coaches' | 'get_coach' | 'list_staff_history' | 'list_activities' | 'get_activity' | 'list_join_requests' | 'count_join_requests' | 'list_link_candidates' | 'get_approved_link' | 'query_members' | 'get_center_member' | 'list_class_types' | 'list_admin_classes' | 'get_class_roster' | 'get_today_summary' | 'list_center_announcements' | 'get_center_announcement' | 'get_center_settings' | 'list_class_templates';
         beforeEventId?: string;
     };
     url: '/api/v1/admin/platform/activity-history';

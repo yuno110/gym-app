@@ -59,13 +59,14 @@ const staffEvent = { occurredAt: instant, accountId: uuid,
   operation: strings('issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach',
     'deactivate_coach', 'reactivate_coach') };
 
-// Y9. private.activity_operations(V34)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
+// Y9. private.activity_operations(V38)와 같은 목록이며 백엔드 시험이 두 목록을 비교한다.
 export const activityOperation = strings('create_center', 'edit_center', 'suspend_center', 'resume_center',
   'issue_head', 'reset_head', 'issue_coach', 'replace_coach_permissions', 'reset_coach', 'deactivate_coach', 'reactivate_coach',
   'approve_join', 'reject_join', 'admin_disconnect', 'create_class_type', 'create_class',
   'update_class', 'change_capacity', 'cancel_class',
   'issue_pass', 'revoke_pass', 'change_pass_end', 'adjust_uses', 'admin_create_hold', 'admin_cancel_hold',
   'admin_book', 'admin_cancel_booking', 'admin_cancel_wait', 'set_attendance', 'publish_announcement',
+  'update_announcement', 'delete_announcement',
   'update_center_settings', 'create_class_template', 'update_class_template', 'delete_class_template');
 // 앱 관리자 본인의 두 기록(V36). 활동은 private.app_activity_operations와 같은 목록이며 백엔드 시험이 비교한다.
 export const appActivityOperation = strings(...activityOperation.enum,

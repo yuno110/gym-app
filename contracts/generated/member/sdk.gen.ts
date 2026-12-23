@@ -166,7 +166,7 @@ export const listAnnouncements = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * 공지 한 건의 전문. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다. canReadAnnouncements가 false인 센터는 공지가 있든 없든 STATE_CHANGED다. 28의 announcementId로 연다.
+ * 공지 한 건의 전문. 다른 센터의 공지와 없는 공지는 똑같이 ACCESS_DENIED다. canReadAnnouncements가 false인 센터는 공지가 있든 없든 STATE_CHANGED다. 등록 중이고 canReadAnnouncements가 true인 센터에서 지워진 공지는 ANNOUNCEMENT_DELETED다. 28의 announcementId로 열며, 지워진 공지의 알림도 28에 그대로 남는다.
  */
 export const getAnnouncement = <ThrowOnError extends boolean = false>(options: Options<GetAnnouncementData, ThrowOnError>): RequestResult<GetAnnouncementResponses, GetAnnouncementErrors, ThrowOnError> => (options.client ?? client).get<GetAnnouncementResponses, GetAnnouncementErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
