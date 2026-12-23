@@ -15,12 +15,14 @@ type Props = {
   date: string
   isToday: boolean
   count: number
+  /** 보일 수업이 없을 때 수 대신 적는 글 */
+  emptyLabel: string
   /** 그날 수업의 줄. 수업이 없으면 비운다. */
   children: ReactNode
 }
 
 /** 주 보기의 하루. 휴대폰에서는 오늘만 펼쳐 두고, 600px부터는 모두 펼쳐 둔다. */
-export function DayGroup({ date, isToday, count, children }: Props) {
+export function DayGroup({ date, isToday, count, emptyLabel, children }: Props) {
   const isWide = useSyncExternalStore(onWidthChange, () => notPhone.matches)
   const [chosen, setChosen] = useState<boolean | null>(null)
   const open = chosen ?? (isWide || isToday)
@@ -36,7 +38,7 @@ export function DayGroup({ date, isToday, count, children }: Props) {
       >
         <span className="font-bold">{dayLabel(date)}</span>
         {isToday && <Chip tone="plain">오늘</Chip>}
-        <span className="text-gym-muted">{count > 0 ? `${count}개` : '수업 없음'}</span>
+        <span className="text-gym-muted">{count > 0 ? `${count}개` : emptyLabel}</span>
         <ChevronDown
           aria-hidden="true"
           strokeWidth={1.8}

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
 import { actionLook } from '@/ui/action-look'
 import { IconButton } from '@/ui/IconButton'
-import { isPickable, type ScheduleView } from './schedule-address'
+import { isPickable, LAST_DATE, type ScheduleView } from './schedule-address'
 
 type Props = {
   /** 보이는 날짜. 주 보기에서는 그 주의 하루다. */
@@ -47,12 +47,13 @@ export function DateNav({ date, days, view, onPick, onToday }: Props) {
 
 /**
  * 버튼 위에 투명하게 덮은 날짜 칸. 어디를 눌러도 브라우저의 달력이 열린다.
- * 값을 React가 쥐면 연도를 치는 중간에 되돌아가 칠 수 없다. 보이는 날짜가 바뀔 때와 칸을 떠날 때만 맞춘다.
+ * 치는 중간의 날짜로도 화면이 옮겨 가므로, 초점이 있는 동안 보이는 날짜로 맞추면 그사이 더 친 숫자가 지워진다. 칸을 떠날 때 맞춘다.
  */
 function DateInput({ date, onPick }: Pick<Props, 'date' | 'onPick'>) {
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    if (ref.current && ref.current.value !== date) ref.current.value = date
+    const input = ref.current
+    if (input && input !== document.activeElement && input.value !== date) input.value = date
   }, [date])
   return (
     <input
@@ -60,6 +61,8 @@ function DateInput({ date, onPick }: Pick<Props, 'date' | 'onPick'>) {
       type="date"
       aria-label="날짜 고르기"
       defaultValue={date}
+      // 없으면 연도 칸이 여섯 자리까지 받아, 여덟 자리를 이어 칠 때 월로 넘어가지 않는다.
+      max={LAST_DATE}
       onChange={({ target }) => isPickable(target.value) && target.value !== date && onPick(target.value)}
       onBlur={({ target }) => (target.value = date)}
       className="absolute -inset-(--gym-border-control) h-[calc(100%+2*var(--gym-border-control))] w-[calc(100%+2*var(--gym-border-control))] cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer"

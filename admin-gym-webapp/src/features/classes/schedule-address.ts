@@ -4,9 +4,12 @@ export type ScheduleView = 'day' | 'week'
 /** 일정과 상세가 주소에 함께 두는 것. date가 null이면 고르지 않은 것이고 서버의 오늘을 보인다. */
 export type ScheduleAddress = { date: string | null; view: ScheduleView }
 
+/** 고를 수 있는 마지막 날짜. 조회의 끝 날짜로 하루를 더해도 네 자리 연도다. */
+export const LAST_DATE = '9998-12-31'
+
 /** 고를 수 있는 날짜인지. 날짜 칸에 연도를 치는 중간의 0002년 같은 값도 여기서 걸러진다. */
 export function isPickable(date: string): boolean {
-  if (!/^[2-9]\d{3}-\d{2}-\d{2}$/.test(date) || date > '9998-12-31') return false
+  if (!/^[2-9]\d{3}-\d{2}-\d{2}$/.test(date) || date > LAST_DATE) return false
   try {
     return addDays(date, 0) === date
   } catch {

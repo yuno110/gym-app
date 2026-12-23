@@ -16,6 +16,16 @@ import { DayGroup } from './DayGroup'
 import { readScheduleAddress, scheduleSearch, type ScheduleAddress, type ScheduleView } from './schedule-address'
 import { ScheduleRow } from './ScheduleRow'
 
+/** 보일 수업이 없는 까닭. 받은 수업이 없는 날과 거르기로 모두 숨긴 날을 나눠 말한다. */
+const EMPTY = {
+  none: { title: '이날은 수업이 없어요', lines: [], inWeek: '수업 없음' },
+  filtered: {
+    title: '조건에 맞는 수업이 없어요',
+    lines: ['미노출·폐강 숨기기를 끄면 모두 보여요.'],
+    inWeek: '조건에 맞는 수업 없음',
+  },
+}
+
 /** AW-20 수업 일정과 AW-22 수업 상세. 두 주소가 함께 그려 상세를 오가도 일정의 거르기와 스크롤 자리가 남는다. */
 export function SchedulePage() {
   const titleRef = useScreenTitle()
@@ -40,7 +50,8 @@ export function SchedulePage() {
   const failed = isError && !isFetching
   const base = `/centers/${centerId}/classes`
   const search = scheduleSearch({ date, view })
-  const shown = data?.classes.filter((it) => !hidesOff || (it.isVisible && it.cancelledAt === null))
+  const shownOf = (classes: AdminClass[]) => classes.filter((it) => !hidesOff || (it.isVisible && it.cancelledAt === null))
+  const emptyOf = (classes: AdminClass[]) => (classes.length > 0 ? EMPTY.filtered : EMPTY.none)
   const rows = (classes: AdminClass[]) => (
     <ul className="max-sm:grid max-sm:gap-gym-8">
       {classes.map((it) => (
@@ -96,22 +107,34 @@ export function SchedulePage() {
               수업 일정을 불러오고 있어요
             </p>
           )}
-          {shown && (
+          {data && (
             // 다시 읽는 동안에는 앞서 읽은 내용을 흐리게 두고 누르지 못하게 한다.
             <div inert={isFetching} className={cn(isFetching && 'opacity-50')}>
               {view === 'week' ? (
                 days.map((day) => {
-                  const classes = shown.filter(({ startsAt }) => dateOf(startsAt) === day)
+                  const classes = data.classes.filter(({ startsAt }) => dateOf(startsAt) === day)
+                  const shown = shownOf(classes)
                   return (
-                    <DayGroup key={day} date={day} isToday={day === data!.today} count={classes.length}>
-                      {classes.length > 0 && rows(classes)}
+                    <DayGroup
+                      key={day}
+                      date={day}
+                      isToday={day === data.today}
+                      count={shown.length}
+                      emptyLabel={emptyOf(classes).inWeek}
+                    >
+                      {shown.length > 0 && rows(shown)}
                     </DayGroup>
                   )
                 })
-              ) : shown.length > 0 ? (
-                rows(shown)
+              ) : shownOf(data.classes).length > 0 ? (
+                rows(shownOf(data.classes))
               ) : (
-                <StateBlock kind="empty" icon={Calendar} title="이날은 수업이 없어요" />
+                <StateBlock
+                  kind="empty"
+                  icon={Calendar}
+                  title={emptyOf(data.classes).title}
+                  lines={emptyOf(data.classes).lines}
+                />
               )}
             </div>
           )}

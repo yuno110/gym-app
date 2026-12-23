@@ -137,6 +137,29 @@ test.describe('AW-20 수업 일정', () => {
     await expect(rows(page)).toHaveCount(5)
   })
 
+  test('미노출·폐강 숨기기로 모두 숨긴 날은 수업이 없는 날과 나눠 말한다', async ({ page, server }) => {
+    serveClasses(server, [CLOSED, HIDDEN])
+    await openAsHead(page, server, { path: DAY })
+    await expect(rows(page)).toHaveCount(2)
+    await page.getByLabel('미노출·폐강 숨기기').check()
+    await expect(rows(page)).toHaveCount(0)
+    await expect(list(page).getByText('조건에 맞는 수업이 없어요')).toBeVisible()
+    await expect(list(page).getByText('미노출·폐강 숨기기를 끄면 모두 보여요.')).toBeVisible()
+    await expect(list(page).getByText('이날은 수업이 없어요')).toHaveCount(0)
+    await look(page, ALL_WIDTHS)
+
+    await button(page, '주').click()
+    const days = list(page).locator('summary')
+    await expect(days.nth(0)).toHaveText('2027-01-11(월)수업 없음')
+    await expect(days.nth(1)).toHaveText('2027-01-12(화)오늘조건에 맞는 수업 없음')
+    await look(page, ALL_WIDTHS)
+
+    await button(page, '하루').click()
+    await button(page, '다음 날').click()
+    await expect(list(page).getByText('이날은 수업이 없어요')).toBeVisible()
+    await expect(list(page).getByText(/조건에 맞는|숨기기를 끄면/)).toHaveCount(0)
+  })
+
   test('확정이 정원을 넘으면 그대로 보이고, 대기를 받지 않아도 기다리는 사람이 있으면 보인다', async ({ page, server }) => {
     serveClasses(server, [
       adminClass('k1', '2027-01-12T23:30:00+09:00', '밤 수업', { confirmedCount: 13, capacity: 12, waitingCount: 1, instructorName: '' }),
@@ -224,7 +247,50 @@ test.describe('오늘과 고른 날짜', () => {
     await picked(page).focus()
     await page.keyboard.type('2028')
     await expect(page).toHaveURL(`${LIST}?date=2028-01-12&view=day`)
-    expect(fake.calls).toEqual(['2027-01-12~2027-01-13', '2028-01-12~2028-01-13'])
+    await expect.poll(() => fake.calls).toEqual(['2027-01-12~2027-01-13', '2028-01-12~2028-01-13'])
+  })
+
+  test('날짜 칸에 여덟 자리를 이어 치면 그 날짜로 간다', async ({ page, server }) => {
+    serveClasses(server)
+    await openAsHead(page, server, { path: DAY })
+    await expect(rows(page)).toHaveCount(7)
+    await picked(page).focus()
+    await page.keyboard.type('20280214')
+    await expect(page).toHaveURL(`${LIST}?date=2028-02-14&view=day`)
+    await expect(picked(page)).toHaveValue('2028-02-14')
+  })
+
+  test('느린 PC에서 월과 일을 쳐도 친 숫자가 지워지지 않는다', async ({ page, server }) => {
+    serveClasses(server)
+    await openAsHead(page, server, { path: `${LIST}?date=2027-01-12&view=week` })
+    await expect(rows(page)).toHaveCount(13)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await picked(page).focus()
+    await page.keyboard.press('ArrowRight')
+    for (const [typed, date] of [['1123', '2027-11-23'], ['1028', '2027-10-28'], ['1217', '2027-12-17']] as const) {
+      await page.keyboard.type(typed, { delay: 60 })
+      await expect(page).toHaveURL(`${LIST}?date=${date}&view=week`)
+      await expect(picked(page)).toHaveValue(date)
+      await page.keyboard.press('ArrowLeft')
+    }
+  })
+
+  test('날짜 칸을 비우고 떠나면 보던 날짜로 돌아온다', async ({ page, server }) => {
+    const fake = serveClasses(server)
+    await openAsHead(page, server, { path: DAY })
+    await expect(rows(page)).toHaveCount(7)
+    await picked(page).focus()
+    await page.keyboard.press('Delete')
+    await expect(picked(page)).toHaveValue('')
+    await button(page, '다음 날').focus()
+    await expect(picked(page)).toHaveValue('2027-01-12')
+    await expect(page).toHaveURL(DAY)
+    await expect(rows(page)).toHaveCount(7)
+    // 비운 날짜로 물었다면 다음 날보다 먼저 적힌다.
+    await button(page, '다음 날').click()
+    await expect(rows(page)).toHaveCount(1)
+    expect(fake.calls.slice(-2)).toEqual(['2027-01-12~2027-01-13', '2027-01-13~2027-01-14'])
   })
 
   test('주소의 틀린 값은 오늘과 하루다', async ({ page, server }) => {
@@ -439,15 +505,72 @@ test.describe('AW-22 수업 상세', () => {
     await look(page, DETAIL_WIDTHS)
   })
 
-  test('다시 읽지 못하면 내용을 두고 알린다', async ({ page, server }) => {
-    const fake = serveClasses(server)
-    await openAsHead(page, server, { path: `${LIST}/k7` })
-    await expect(roster(page)).toBeVisible()
-    fake.answers.roster = unavailable
-    await button(page, '수업 상세 다시 읽기').click()
-    await expect(detail(page).getByRole('alert')).toHaveText('새로 읽지 못했어요아래 내용은 최신이 아닐 수 있어요.다시 시도')
-    await expect(roster(page)).toContainText('이샘플')
-    await look(page, ALL_WIDTHS)
+  for (const [name, late] of [['명단', 'roster'], ['수업 정보', 'info']] as const) {
+    test(`${name}만 늦으면 둘 다 올 때까지 읽는 중이다`, async ({ page, server }) => {
+      const fake = serveClasses(server)
+      const last = held(fake.usual[late])
+      fake.answers[late] = last.answer
+      const early = page.waitForResponse((response) => response.url().includes(late === 'roster' ? '?classIds=k7' : '/k7/roster'))
+      await openAsHead(page, server, { path: `${LIST}/k7?date=2027-01-12&view=day` })
+      await (await early).finished()
+      // 먼저 온 응답이 화면에 닿고도 남게, 그 뒤에 물은 일정이 보일 때까지 기다린다.
+      await button(page, '다음 날').click()
+      await expect(rows(page)).toHaveCount(1)
+      await expect(detail(page).getByRole('status')).toHaveText('수업 정보를 불러오고 있어요')
+      await expect(detailTitle(page)).toHaveText('수업')
+      await expect(detail(page).getByRole('alert')).toHaveCount(0)
+      await expect(roster(page)).toHaveCount(0)
+      await expect(info(page)).toHaveCount(0)
+      last.release()
+      await expect(roster(page)).toContainText('이샘플')
+      await expect(info(page)).toBeVisible()
+      await expect(detailTitle(page)).toHaveText('저녁 리포머 밸런스')
+    })
+
+    test(`${name}만 다시 읽지 못해도 내용을 두고 알린다. 다시 읽는 동안에는 누를 수 없다`, async ({ page, server }) => {
+      const fake = serveClasses(server)
+      await openAsHead(page, server, { path: `${LIST}/k7` })
+      await expect(roster(page)).toContainText('이샘플')
+      const blocked = detail(page).locator('[inert]')
+      await expect(blocked).toHaveCount(0)
+      const again = held(unavailable)
+      fake.answers[late] = again.answer
+      await button(page, '수업 상세 다시 읽기').click()
+      await expect(blocked).toHaveCount(1)
+      await expect(blocked).toContainText('이샘플')
+      await expect(blocked).toContainText('예약 오픈')
+      again.release()
+      await expect(detail(page).getByRole('alert')).toHaveText('새로 읽지 못했어요아래 내용은 최신이 아닐 수 있어요.다시 시도')
+      await expect(blocked).toHaveCount(0)
+      await expect(roster(page)).toContainText('이샘플')
+      await expect(info(page)).toBeVisible()
+      await look(page, ALL_WIDTHS)
+    })
+  }
+
+  test('날짜 없는 주소에서 열어도 보던 날짜가 상세의 주소에 남는다', async ({ page, server }) => {
+    serveClasses(server)
+    await resize(page, 360)
+    await openAsHead(page, server, { path: LIST })
+    await expect(rows(page)).toHaveCount(7)
+    await row(page, '저녁 리포머 밸런스').click()
+    await expect(page).toHaveURL(`${LIST}/k7?date=2027-01-12&view=day`)
+    await back(page).click()
+    await expect(page).toHaveURL(DAY)
+  })
+
+  test('상세에서 다른 수업을 열면 제목에 초점이 가고 수업 정보는 다시 접혀 있다', async ({ page, server }) => {
+    serveClasses(server)
+    await resize(page, 1100)
+    await openAsHead(page, server, { path: DAY })
+    await row(page, '저녁 리포머 밸런스').click()
+    await button(page, '수업 정보 펼치기').click()
+    await expect(info(page)).toBeVisible()
+    await row(page, '리커버리 요가').click()
+    await expect(detailTitle(page)).toHaveText('리커버리 요가')
+    await expect(detailTitle(page)).toBeFocused()
+    await expect(button(page, '수업 정보 펼치기')).toBeVisible()
+    await expect(info(page)).toHaveCount(0)
   })
 
   test('휴대폰: 하단 탭이 없고, 카드를 펼치면 회원 보기만 있다', async ({ page, server }) => {
@@ -506,6 +629,9 @@ test.describe('두 응답 맞추기', () => {
 
       fake.answers.roster = fake.usual.roster
       await button(page, '다시 시도').click()
+      // 알림은 다시 읽기 시작할 때 먼저 사라지므로, 둘 다 물은 뒤 읽기가 끝날 때까지 기다린다.
+      await expect.poll(counts).toEqual([4, 4])
+      await expect(detail(page).locator('[inert]')).toHaveCount(0)
       await expect(alert).toHaveCount(0)
       expect(counts()).toEqual([4, 4])
     })
