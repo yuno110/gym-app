@@ -321,7 +321,7 @@ function formView(ctx, u, perms, readOnly) {
   Object.assign(page, { key: "ask-" + id, open: !!u.preview, openText: u.preview ? "접기" : "펼치기", openLabel: `미리 보기 ${u.preview ? "접기" : "펼치기"}`,
     tip: { tone: "notice--surface", ...(edit ? { title: "수정해도 회원에게 알림이 다시 가지 않아요." } : { title: "게시하면 등록된 회원 모두에게 알림이 한 번 가요", text: "게시한 뒤에도 고치거나 지울 수 있어요. 고쳐도 알림은 다시 가지 않아요." }) },
     saveLabel: save.label, busy: save.busy || null, whyText, blocked: readOnly || save.busy || !!whyText || null, why: readOnly ? "suspend-note" : whyText ? "bar-why" : null,
-    notes: save.notes.concat(!u.restored || !ctx.dirty() ? [] : edit ? [{ id: "draft-note", title: "고치던 내용을 다시 채웠어요", text: "지금 저장된 내용과 다른 곳이 있어요. 확인하고 저장해 주세요." }]
+    notes: save.notes.concat(!u.restored || !ctx.dirty() ? [] : edit ? [{ id: "draft-note", title: "고치던 내용을 다시 채웠어요", text: "지금 저장된 내용과 다른 곳이 있어요." + (readOnly ? "" : " 확인하고 저장해 주세요.") }]
       : [{ id: "draft-note", title: "쓰던 내용을 다시 채웠어요", text: "앞서 올라갔는지 확인하지 못한 공지예요." + (readOnly ? "" : " 목록에 없을 때만 다시 게시해 주세요."), act: "draft-clear", actLabel: "비우고 새로 쓰기" }]) });
   if (u.ask && !readOnly) {
     const letters = [...(v.body || "")];
