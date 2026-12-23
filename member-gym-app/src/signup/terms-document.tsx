@@ -13,7 +13,8 @@ type Props = { title: string; terms: Terms; onClose: () => void };
 
 /**
  * 약관 원문. 주소를 다시 여는 대신 대조를 마친 HTML을 그대로 보여서, 보이는 글과 동의하는 ID가
- * 어긋나지 않는다. 원문 안의 링크로 다른 곳에 가지 않는다.
+ * 어긋나지 않는다. 원문 안의 링크로 다른 곳에 가지 않는다. 새 창 링크(target="_blank")도 창을 따로 열지
+ * 않고 이 화면에서 열려고 하게 해서 같은 검사로 막는다.
  */
 export function TermsDocument({ title, terms, onClose }: Props) {
   const { colors } = useTheme();
@@ -31,6 +32,7 @@ export function TermsDocument({ title, terms, onClose }: Props) {
         source={{ html: terms.html, baseUrl: terms.documentUrl }}
         originWhitelist={['*']}
         javaScriptEnabled={false}
+        setSupportMultipleWindows={false}
         onShouldStartLoadWithRequest={({ url }) =>
           url === 'about:blank' || url.startsWith('data:') || url === terms.documentUrl
         }

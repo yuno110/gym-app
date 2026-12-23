@@ -1,21 +1,20 @@
 import { useState } from 'react';
 
-import * as api from '../api/auth';
-import { Button } from '../components/button';
 import { Loading } from '../components/loading';
-import { Notice } from '../components/notice';
 import { Screen } from '../components/screen';
 import { OtpScreen } from '../otp/otp-screen';
+import type { RequestResult } from '../otp/otp-view';
 import { useOtp } from '../otp/use-otp';
 import { queryClient, signupTermsQuery } from '../queries/app-queries';
 import { session } from '../session/current-session';
+import { HoldScreen } from '../session/hold-screen';
 import { toPhoneNumber } from '../session/login-form';
 import type { SignupRetry } from '../session/session';
+import { useBack } from '../session/use-back';
 import { InfoStep } from './info-step';
 import { emptyInfo, type SignupInfo } from './signup-form';
 import type { Consent, TermIds } from './terms-consent';
 import { TermsStep } from './terms-step';
-import { useBack } from './use-back';
 
 type Step =
   | 'terms'
@@ -40,38 +39,26 @@ export function SignupFlow({ onExit }: Props) {
   const [termIds, setTermIds] = useState<TermIds>(['', '']);
   const [info, setInfo] = useState<SignupInfo>(emptyInfo);
   const [busy, setBusy] = useState<'sending' | 'verifying' | null>(null);
-  const [result, setResult] = useState<'registered' | 'failed' | null>(null);
-  const otp = useOtp(api.sendOtp);
+  const [result, setResult] = useState<RequestResult | null>(null);
+  const otp = useOtp('sign_in');
 
   const goBack = { info: () => setStep('terms'), otp: () => setStep('info') };
   useBack(!busy && (step === 'info' || step === 'otp') ? goBack[step] : undefined);
 
-  /** 01 → A1 */
   async function requestCode() {
     if (busy) return;
-    // 번호를 바꾸지 않고 되돌아왔고 다시 받기까지 시간이 남았으면 받은 인증번호를 그대로 쓴다.
-    if (otp.phone === info.phone && otp.waitSeconds > 0) return setStep('otp');
     setBusy('sending');
     setResult(null);
-    const status = await api.isRegistered(toPhoneNumber(info.phone));
-    if (status.kind === 'success' && status.data.registered === false) {
-      const outcome = await otp.request(info.phone);
-      if (outcome === 'sent') setStep('otp');
-      if (outcome === 'failed') setResult('failed');
-    } else if (status.kind === 'success' && status.data.registered === true) {
-      setResult('registered');
-    } else if (status.kind === 'rejected' && status.status === 429) {
-      otp.limit(status.retryAfterSeconds ?? 60);
-    } else {
-      setResult('failed');
-    }
+    const outcome = await otp.start(info.phone);
+    if (outcome === 'sent') setStep('otp');
+    else if (outcome !== 'limited') setResult(outcome);
     setBusy(null);
   }
 
   async function resend() {
     if (busy) return;
     setBusy('sending');
-    await otp.request(otp.phone);
+    await otp.resend();
     setBusy(null);
   }
 
@@ -133,8 +120,7 @@ export function SignupFlow({ onExit }: Props) {
           info={info}
           onChange={(change) => setInfo((current) => ({ ...current, ...change }))}
           busy={busy !== null}
-          registered={result === 'registered'}
-          failed={result === 'failed'}
+          result={result}
           limitedSeconds={otp.limited ? otp.waitSeconds : 0}
           onRequest={requestCode}
           onBack={goBack.info}
@@ -160,7 +146,7 @@ export function SignupFlow({ onExit }: Props) {
           <Loading text="가입 상태를 확인하는 중" />
         </Screen>
       ) : (
-        <SignupHoldScreen onResume={() => verify(true)} />
+        <HoldScreen signup onResume={() => verify(true)} />
       );
     case 'finishing':
       return (
@@ -169,17 +155,4 @@ export function SignupFlow({ onExit }: Props) {
         </Screen>
       );
   }
-}
-
-/** 가입이 됐는지 알 수 없어 멈춘 화면. 사용자가 누를 때만 다시 확인한다. */
-export function SignupHoldScreen({ onResume }: { onResume: () => void }) {
-  return (
-    <Screen title="접근 보류" footer={<Button large label="확인 재개" onPress={onResume} />}>
-      <Notice
-        kind="warn"
-        title="가입 상태를 확인하지 못했어요"
-        description="연결을 확인한 뒤 확인 재개를 눌러 주세요."
-      />
-    </Screen>
-  );
 }

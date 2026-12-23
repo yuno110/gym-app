@@ -18,7 +18,7 @@ const form: SignupForm = {
   termIds: ['service-1', 'privacy-1'],
 };
 
-/** 한 번호의 가입을 처리하는 가짜 서버와 휴대폰 저장소. next에 넣은 결과는 그 호출에 한 번 쓴다. */
+/** 한 번호의 가입과 비밀번호 찾기를 처리하는 가짜 서버와 휴대폰 저장소. next에 넣은 결과는 그 호출에 한 번 쓴다. */
 function setUp() {
   const calls: string[] = [];
   const disk = { login: null as SavedLogin | null, ending: null as Ending | null };
@@ -57,9 +57,13 @@ function setUp() {
         expiresAt: 0,
       }),
     signupStatus: async () => answer('02', { registered }),
-    setPassword: async () => answer('A4', {}),
+    async setPassword() {
+      const pending = disk.login?.pending;
+      assert.ok(pending !== 'reset-verified', '찾기는 보내기 전에 적어 둔다');
+      return answer('A4', {});
+    },
     async completeSignup(_, body) {
-      assert.equal(disk.login?.signup, 'submitting', '보내기 전에 적어 둔다');
+      assert.equal(disk.login?.pending, 'signup-submitting', '보내기 전에 적어 둔다');
       bodies.push(body);
       return answer('03', {});
     },
@@ -108,14 +112,14 @@ async function verified() {
 test('A2 → 02 → A4 → 03 순서로 가입하고 로그인을 유지한다', async () => {
   const { calls, disk, written, bodies, session } = await verified();
   assert.deepEqual(session.getState(), { kind: 'signing-up' });
-  assert.equal(disk.login?.signup, 'verified');
+  assert.equal(disk.login?.pending, 'signup-verified');
   assert.equal(await session.finishSignup(form), null);
   assert.deepEqual(calls, ['A2', '02', 'A4', '03']);
   assert.deepEqual(session.getState(), {
     kind: 'signed-in',
     userId: 'U',
     sessionId: 'S1',
-    joined: true,
+    finished: 'signup',
   });
   assert.deepEqual(disk.login, { userId: 'U', sessionId: 'S1', refreshToken: 'refresh' });
   const { password, ...body } = form;
@@ -162,7 +166,7 @@ test('03을 보내기 전에 꺼지면 다시 켤 때 02만 보고 정한다', a
     session.leaveStopped();
     assert.deepEqual(
       session.getState(),
-      registered ? { kind: 'signed-out' } : { kind: 'signed-out', signup: true },
+      registered ? { kind: 'signed-out' } : { kind: 'signed-out', open: 'signup' },
     );
   }
 });
@@ -191,7 +195,7 @@ test('03을 보낸 뒤 꺼져도 다시 보내지 않는다. 가입됐으면 그
     api.completeSignup = () => new Promise(() => {});
     void session.finishSignup(form);
     await new Promise((resolve) => setTimeout(resolve));
-    assert.equal(disk.login?.signup, 'submitting');
+    assert.equal(disk.login?.pending, 'signup-submitting');
 
     setRegistered(registered);
     calls.length = 0;
@@ -201,7 +205,7 @@ test('03을 보낸 뒤 꺼져도 다시 보내지 않는다. 가입됐으면 그
     const state = reopened.getState();
     if (registered) {
       assert.equal(state.kind, 'signed-in');
-      assert.equal(disk.login?.signup, undefined);
+      assert.equal(disk.login?.pending, undefined);
     } else {
       assert.deepEqual(state, { kind: 'stopped', reason: 'restart', ended: true });
     }
@@ -221,7 +225,7 @@ test('약관이 바뀌었으면 다시 동의받아 03만 새 키로 보낸다',
   next['03'] = rejected('TERMS_CHANGED');
   assert.equal(await session.finishSignup(form), 'terms');
   assert.equal(session.getState().kind, 'signing-up');
-  assert.equal(disk.login?.signup, 'verified');
+  assert.equal(disk.login?.pending, 'signup-verified');
 
   const termIds: [string, string] = ['service-2', 'privacy-1'];
   assert.equal(await session.resubmitSignup({ ...form, termIds }), null);
@@ -286,5 +290,138 @@ test('"전송 중"을 적지 못하면 03을 보내지 않고 보류한다', asy
   assert.equal(await session.finishSignup(form), null);
   assert.deepEqual(calls, ['A2', '02', 'A4']);
   assert.deepEqual(session.getState(), { kind: 'hold', signup: true });
-  assert.equal(disk.login?.signup, 'verified');
+  assert.equal(disk.login?.pending, 'signup-verified');
+});
+
+/** 찾기의 인증번호까지 확인한 상태 */
+async function resetting() {
+  const setup = setUp();
+  setup.setRegistered(true);
+  const session = setup.openApp();
+  await session.start();
+  assert.equal(await session.verifyReset('01000000021', '123456'), null);
+  return { ...setup, session };
+}
+const resetLost = { kind: 'stopped', reason: 'reset-lost', ended: true };
+
+test('찾기는 A2 → 02 → A4 순서로 바꾸고 로그인을 유지한다', async () => {
+  const { calls, disk, written, session } = await resetting();
+  assert.deepEqual(session.getState(), { kind: 'resetting' });
+  assert.equal(disk.login?.pending, 'reset-verified');
+  assert.equal(await session.resetPassword('Newpass1!'), null);
+  assert.deepEqual(calls, ['A2', '02', 'A4']);
+  const owner = { userId: 'U', sessionId: 'S1' };
+  assert.deepEqual(session.getState(), { kind: 'signed-in', ...owner, finished: 'reset' });
+  assert.deepEqual(disk.login, { ...owner, refreshToken: 'refresh' });
+  assert.equal(written.some((value) => value.includes('Newpass1!') || value.includes('123456')), false);
+});
+
+test('찾기로 인증하고 보니 회원이 아니면 비밀번호를 바꾸지 않고 가입으로 보낸다', async () => {
+  const { calls, openApp } = setUp();
+  const session = openApp();
+  await session.start();
+  await session.verifyReset('01000000021', '123456');
+  assert.deepEqual(calls, ['A2', '02', 'E1']);
+  assert.deepEqual(session.getState(), { kind: 'stopped', reason: 'not-member', ended: true });
+  session.leaveStopped();
+  assert.deepEqual(session.getState(), { kind: 'signed-out', open: 'signup' });
+});
+
+test('예전과 같은 비밀번호면 그 자리에서 다시 정한다', async () => {
+  const { calls, disk, next, session } = await resetting();
+  next.A4 = rejected('PASSWORD_REUSED', 400);
+  assert.equal(await session.resetPassword('Abcd1234!'), 'reused');
+  assert.deepEqual(session.getState(), { kind: 'resetting' });
+  assert.equal(disk.login?.pending, 'reset-verified');
+  assert.equal(await session.resetPassword('Newpass1!'), null);
+  assert.deepEqual(calls, ['A2', '02', 'A4', 'A4']);
+  assert.equal(session.getState().kind, 'signed-in');
+});
+
+test('A4를 보내기 전에 꺼지면 다시 켤 때 새 비밀번호부터 이어 간다', async () => {
+  const { calls, openApp } = await resetting();
+  calls.length = 0;
+  const session = openApp();
+  await session.start();
+  assert.deepEqual(calls, ['A5', '02']);
+  assert.deepEqual(session.getState(), { kind: 'resetting' });
+  await session.resetPassword('Newpass1!');
+  assert.equal(session.getState().kind, 'signed-in');
+});
+
+test('A4의 답을 잃으면 다시 보내지 않고 로그인을 끝낸 뒤 처음부터 찾는다', async () => {
+  for (const failure of [lost, rejected('TEMPORARILY_UNAVAILABLE', 503)]) {
+    const { calls, disk, next, session } = await resetting();
+    next.A4 = failure;
+    assert.equal(await session.resetPassword('Newpass1!'), null);
+    assert.deepEqual(calls, ['A2', '02', 'A4', '02', 'E1']);
+    assert.deepEqual(session.getState(), resetLost);
+    assert.deepEqual(disk, { login: null, ending: null });
+    session.leaveStopped();
+    assert.deepEqual(session.getState(), { kind: 'signed-out', open: 'reset' });
+  }
+});
+
+test('A4를 보낸 뒤 꺼져도 다시 보내지 않고 처음부터 찾는다', async () => {
+  const { api, calls, disk, next, openApp, session } = await resetting();
+  api.setPassword = () => new Promise(() => {});
+  void session.resetPassword('Newpass1!');
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.equal(disk.login?.pending, 'reset-submitting');
+
+  calls.length = 0;
+  const reopened = openApp();
+  next['02'] = lost;
+  await reopened.start();
+  assert.deepEqual(reopened.getState(), { kind: 'hold', signup: false });
+  // 종료(E1)까지 실패해도 확인 재개가 이어서 끝내고 같은 안내로 간다.
+  next.E1 = lost;
+  await reopened.start();
+  assert.deepEqual(reopened.getState(), { kind: 'hold', signup: false });
+  await reopened.start();
+  assert.deepEqual(calls, ['A5', '02', '02', 'E1', 'E1']);
+  assert.deepEqual(reopened.getState(), resetLost);
+});
+
+test('찾기의 인증이 10분을 넘겼으면 로그인을 끝내고 번호부터 다시 한다', async () => {
+  const { disk, next, session } = await resetting();
+  next.A4 = rejected('REAUTH_REQUIRED', 403);
+  assert.equal(await session.resetPassword('Newpass1!'), 'otp');
+  assert.deepEqual(session.getState(), { kind: 'signed-out' });
+  assert.equal(disk.login, null);
+});
+
+test('새 비밀번호를 정하는 사이 로그인이 끝났으면 처음부터 다시 찾게 한다', async () => {
+  const { disk, next, session } = await resetting();
+  next.A4 = rejected('SESSION_INVALID', 401);
+  next.A5 = rejected('SESSION_INVALID', 401);
+  assert.equal(await session.resetPassword('Newpass1!'), null);
+  assert.deepEqual(session.getState(), resetLost);
+  assert.equal(disk.login, null);
+});
+
+test('새 비밀번호를 정하지 않고 그만두면 인증으로 생긴 로그인을 끝낸다', async () => {
+  const { calls, disk, session } = await resetting();
+  await session.cancelReset();
+  assert.deepEqual(calls, ['A2', '02', 'E1']);
+  assert.deepEqual(session.getState(), { kind: 'signed-out' });
+  assert.equal(disk.login, null);
+});
+
+test('관리자 전용 계정이면 찾기를 막고 로그인 화면으로 보낸다', async () => {
+  const { next, openApp } = setUp();
+  const session = openApp();
+  await session.start();
+  next['02'] = rejected('ACCESS_DENIED', 403);
+  await session.verifyReset('01000000021', '123456');
+  assert.deepEqual(session.getState(), { kind: 'signed-out', notice: 'not-allowed' });
+});
+
+test('찾기에서 "전송 중"을 적지 못하면 A4를 보내지 않고 보류한다', async (t: TestContext) => {
+  t.mock.method(console, 'warn', () => {});
+  const { calls, session, breakStore } = await resetting();
+  breakStore();
+  assert.equal(await session.resetPassword('Newpass1!'), null);
+  assert.deepEqual(calls, ['A2', '02']);
+  assert.deepEqual(session.getState(), { kind: 'hold', signup: false });
 });

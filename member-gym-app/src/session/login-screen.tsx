@@ -15,10 +15,10 @@ import type { LoginFailure } from './session';
 import { useOffline } from './use-offline';
 import { useSecondsUntil } from './use-seconds-until';
 
-type Props = { notice?: 'gone' | 'not-allowed'; onSignup: () => void };
+type Props = { notice?: 'gone' | 'not-allowed'; onReset: () => void; onSignup: () => void };
 
-/** 로그인 화면. 비밀번호 찾기 버튼은 그 기능을 만들 때 넣는다. */
-export function LoginScreen({ notice, onSignup }: Props) {
+/** 로그인 화면 */
+export function LoginScreen({ notice, onReset, onSignup }: Props) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -59,9 +59,13 @@ export function LoginScreen({ notice, onSignup }: Props) {
             onPress={submit}
           />
           {!busy && (
-            <View style={styles.signup}>
-              <Text color="muted">계정이 없으신가요?</Text>
-              <TextButton label="회원가입" onPress={onSignup} />
+            // 줄마다 누르는 영역이 44라서 두 줄 사이는 더 띄우지 않는다.
+            <View>
+              <TextButton label="비밀번호 찾기" onPress={onReset} />
+              <View style={styles.signup}>
+                <Text color="muted">계정이 없으신가요?</Text>
+                <TextButton label="회원가입" onPress={onSignup} />
+              </View>
             </View>
           )}
         </>

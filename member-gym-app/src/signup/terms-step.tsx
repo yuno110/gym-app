@@ -9,7 +9,7 @@ import { Notice } from '../components/notice';
 import { CloseBar, Screen } from '../components/screen';
 import { memberQueries, queryClient, signupTermsQuery } from '../queries/app-queries';
 import { hasFailed } from '../queries/member-queries';
-import { useBack } from './use-back';
+import { useBack } from '../session/use-back';
 import { isAgreed, isChanged, setAgreed, type Consent, type TermIds } from './terms-consent';
 import { TermsDocument } from './terms-document';
 

@@ -52,7 +52,10 @@ test('틀리면 번호와 비밀번호를 구별하지 않고 바로 다시 누�
 test('잠기면 남은 시간을 올림한 분으로 보이고, 지나면 풀린다', () => {
   const failure = rejected('LOGIN_LOCKED', 429, 661);
   const view = getLoginView({ ...filled, failure, waitSeconds: 661 });
-  assert.equal(view.notice?.description, '12분 뒤에 다시 시도할 수 있어요.');
+  assert.equal(
+    view.notice?.description,
+    '12분 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요.',
+  );
   assert.equal(view.disabledReason, '12분 뒤에 로그인할 수 있어요');
   assert.equal(
     getLoginView({ ...filled, failure, waitSeconds: 5 }).disabledReason,
