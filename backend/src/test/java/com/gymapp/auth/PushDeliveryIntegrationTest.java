@@ -62,11 +62,19 @@ class PushDeliveryIntegrationTest extends PushSupport {
 					text("select phone from app.members where id=?", idOf(this.phone.member())));
 		});
 		JsonNode message = EXPO.messages().getFirst();
+		// 우선순위는 플랫폼마다 다르다. 이 휴대폰은 iOS다.
 		assertThat(message.propertyNames()).containsExactlyInAnyOrder("to", "data", "contentAvailable", "priority", "ttl");
 		assertThat(message.path("data").propertyNames()).containsExactly("reference");
 		assertThat(message.path("contentAvailable").asBoolean()).isTrue();
 		assertThat(message.path("priority").asString()).isEqualTo("normal");
 		assertThat(message.path("ttl").asLong()).isBetween(86_000L, 86_400L);
+		sql("update app.push_devices set platform='android' where id=?", this.phone.device());
+		announce(this.gym, this.phone, "안드로이드");
+		tick();
+		JsonNode android = EXPO.messages().getLast();
+		assertThat(android.path("to").asString()).isEqualTo(this.phone.token());
+		assertThat(android.propertyNames()).containsExactlyInAnyOrder("to", "data", "contentAvailable", "priority", "ttl");
+		assertThat(android.path("priority").asString()).isEqualTo("high");
 		assertThat(output.getAll()).contains("GYM_EXPO_ACCESS_TOKEN").doesNotContain(ACCESS_TOKEN, this.phone.token(), reference(this.phone));
 		assertThatThrownBy(() -> PushTestAccess.approve(this.context, q)).isInstanceOf(java.util.NoSuchElementException.class);
 	}
