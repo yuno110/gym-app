@@ -43,7 +43,7 @@
 | [0 준비](implementation/stage-0-prepare.md) | PC, 서버, 계정, 쿠키 확인 | 없음 | 없음 | 로컬 서버가 켜진다 | 완료(c20c8c0) |
 | [1 기본 틀·로그인·센터 확인](implementation/stage-1-frame-login.md) | 프로젝트, 세션, 화면 틀 | 0-1. 끝내려면 0-4 | AW-01·02·03·70, AW-04 일부 | 로그인해 자기 센터를 확인한다 | 완료(dfe0d59) |
 | [2 회원과 수업 조회](implementation/stage-2-lookup.md) | 회원 목록·상세, 수업 일정·명단을 보기만 | 1-5 | AW-12·20, AW-13·22의 조회 | 회원을 찾고 일정과 명단을 본다 | 진행 중(2-4) |
-| [3 등록 승인·수업 개설·수강권 등록](implementation/stage-3-join-class-pass.md) | 회원이 예약할 수 있게 되기까지 | 2 | AW-10·11·21·24·30 | 신청 승인, 수업 열기, 수강권 등록 | 시작 전 |
+| [3 등록 승인·수업 개설·수강권 등록](implementation/stage-3-join-class-pass.md) | 회원이 예약할 수 있게 되기까지 | 2 | AW-10·11·21·24·30 | 신청 승인, 수업 열기, 수강권 등록 | 진행 중(3-1) |
 | [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 시작 전 |
 | [5 수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md) | 자주 이어 쓰는 업무 | 4 | AW-23·28·29·31 | 회수, 홀딩, 수업 고치기, 템플릿 | 시작 전 |
 | [6 직원·예약 규칙·대시보드·이력](implementation/stage-6-staff-status.md) | 최고 관리자의 센터 운영 | 5 | AW-05·50·51·52·53·60 | 코치 관리, 규칙 바꾸기, 현황과 이력 보기 | 시작 전 |
@@ -513,9 +513,11 @@ type Outcome<R> =
 | `ExpandButton` | 휴대폰 카드에서 할 일을 펼치는 이름 | 2-1 | AW-13의 예약, AW-22의 명단 |
 | `lib`의 날짜·번호 표시 함수 | 한국 날짜와 시각, 번호 꼴 | 2-1 | 2-1 뒤의 모든 화면 |
 | `SmallDialog` | 휴대폰에서도 가운데 작은 창 | 3-1 | [작은 창을 쓰는 곳](#layout) |
-| `ConfirmDialog` | 확인, 처리 중, 바뀜, 결과 모름 | 3-1 | 변경 화면 |
-| `ReasonField` | 앱 관리자 사유 | 3-1 | 위 사유 표의 화면 |
-| `forms`의 칸, `ErrorSummary`, `FormBar`, `useLeaveGuard` | 입력 화면 | 3-1 | 3-1 뒤의 모든 입력 화면. 로그인(1-3)과 회원 검색(2-2)은 쓰지 않는다 |
+| `useCommand`, `useCommandBlock`, `commandWords` | 변경 보내기, 결과를 모르는 대상 막기, 버튼과 안내의 말 | 3-1 | R이 있는 모든 변경 화면 |
+| `ConfirmDialog` | 확인, 처리 중, 일시 장애, 바뀜, 결과 모름. 사유도 받는다 | 3-1 | 확인창을 거치는 변경 화면 |
+| `CommandNotice` | 확인창 없이 바로 저장할 때 화면 위쪽에 두는 같은 안내 | 3-1 | AW-23·29·41처럼 바로 저장하는 화면 |
+| `ReasonField` | 앱 관리자 사유. 확인창 밖에서 받을 때만 직접 쓴다 | 3-1 | 위 사유 표의 화면 |
+| `forms`의 칸(`TextField`, `NumberField`, `DateField`, `TimeField`, `SelectField`, `ChoiceField`, `ChecksField`), `FormPane`, `FormBody`, `ErrorSummary`, `FormBar`, `useLeaveGuard` | 입력 화면 | 3-1 | 3-1 뒤의 모든 입력 화면. 로그인(1-3)과 회원 검색(2-2)은 쓰지 않는다 |
 | `ClassFields` | 수업의 공통 칸 | 3-4 | AW-21·23·29 |
 | `CancelBookingDialog` | 대리 취소 | 4-2 | AW-13·22 |
 | `PermissionPicker` | 권한 12개 고르기 | 6-1 | AW-52·53 |
@@ -722,7 +724,7 @@ type Outcome<R> =
 
 ### 6.5 회원 앱에서 볼 결과
 
-회원 앱에는 로그인, 센터 목록과 전환, 센터별 수강권 카드가 이미 있다([회원 앱 README](../../member-gym-app/README.md)). 이 셋의 결과는 회원 앱에서 볼 수 있다. 수업·예약·공지·알림 화면은 [11단계](../plan/stages/11-member-features.md)에서 만든다. 그 전에는 회원 토큰으로 서버 응답을 읽어 확인한다: 수업 `listClasses`, 예약 `listMyBookings`, 공지 `listAnnouncements`, 알림 `listNotifications`. 회원 앱을 켜지 않을 때는 수강권도 `listPasses`로 본다. 회원 앱 화면이 필요한 확인은 [작업 8-5](implementation/stage-8-final-check.md#t8-5)에 모았고 관리자 웹의 단계 1~7을 막지 않는다.
+회원 앱에는 로그인, 센터 목록과 전환, 센터별 수강권 카드, 수업예약(달력, 수업 상세, 예약과 대기의 신청과 취소)이 이미 있다([회원 앱 README](../../member-gym-app/README.md)). 이 결과는 회원 앱에서 볼 수 있다. 공지와 알림 화면은 [11단계](../plan/stages/11-member-features.md)에서 만든다. 그 전에는 회원 토큰으로 서버 응답을 읽어 확인한다: 공지 `listAnnouncements`, 알림 `listNotifications`. 회원 앱을 켜지 않을 때는 수업 `listClasses`, 예약 `listMyBookings`, 수강권 `listPasses`로 본다. 회원 앱 화면이 필요한 확인은 [작업 8-5](implementation/stage-8-final-check.md#t8-5)에 모았고 관리자 웹의 단계 1~7을 막지 않는다.
 
 <a id="report"></a>
 
