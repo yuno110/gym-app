@@ -7,6 +7,12 @@
     "orientation": "portrait",
     "scheme": "membergymapp",
     "userInterfaceStyle": "automatic",
+    "ios": {
+      "buildNumber": "1"
+    },
+    "android": {
+      "versionCode": 1
+    },
     "plugins": ["expo-router"],
     "experiments": {
       "typedRoutes": true,

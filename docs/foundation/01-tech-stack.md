@@ -112,6 +112,7 @@ Expo SDK 58이 고정하는 조합이에요.
 | 개발용 빌드 | `expo-dev-client` | ~58.0.23 |
 | 심사 없는 업데이트 | `expo-updates` | ~58.0.23 |
 | 이미지 | `expo-image` | ~58.0.19 |
+| 설치된 앱의 빌드 번호 | `expo-application` | ~58.1.2 |
 
 인증번호 가입과 비밀번호 로그인은 우리 서버의 인증 API를 부르는 방식으로 구현해요(9장). 접근 토큰이 만료돼 401을 받으면 갱신 토큰으로 한 번만 갱신하고 다시 보내는 처리를 API 클라이언트 한 곳에 둬요. 소셜 로그인용 라이브러리(`expo-apple-authentication`, `expo-web-browser`, `expo-auth-session`)는 소셜 로그인을 붙일 때 추가해요([9장](#9-로그인-방식)).
 
