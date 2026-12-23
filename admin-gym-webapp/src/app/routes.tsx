@@ -3,6 +3,7 @@ import type { Need } from '@/access/permissions'
 import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { NoCenterPage } from '@/features/auth/NoCenterPage'
+import { SchedulePage } from '@/features/classes/SchedulePage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
@@ -75,8 +76,8 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/members/:centerMemberId/passes/:passId', element: notOpen('수강권 상세') },
               ]),
               need(['schedule_read'], [
-                { path: '/centers/:centerId/classes', element: notOpen('수업 일정') },
-                { path: '/centers/:centerId/classes/:classId', element: notOpen('수업 상세·명단') },
+                { path: '/centers/:centerId/classes', element: <SchedulePage /> },
+                { path: '/centers/:centerId/classes/:classId', element: <SchedulePage /> },
               ]),
               need(['class_manage'], [
                 { path: '/centers/:centerId/classes/new', element: notOpen('수업 개설') },

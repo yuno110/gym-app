@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react'
+import { getClassRoster, listAdminClasses } from '../../../../contracts/generated/admin/sdk.gen.js'
+import type { AdminClassList, Roster } from '../../../../contracts/generated/admin/types.gen.js'
+import { useCenterQuery } from '@/api/queries'
+import { dateOf } from '@/lib/datetime'
+import { scheduleDays, type ScheduleAddress } from './schedule-address'
+
+type ServerToday = Pick<AdminClassList, 'today' | 'asOf'>
+
+/** 서버의 오늘은 가장 늦게 조회한 응답을 따른다. 남아 있던 옛 응답이 오늘을 되돌리지 않는다. */
+export function latestToday(known: ServerToday | null, response: ServerToday | undefined): ServerToday | null {
+  if (!response || (known && Date.parse(response.asOf) <= Date.parse(known.asOf))) return known
+  return { today: response.today, asOf: response.asOf }
+}
+
+/**
+ * 일정에 보일 날짜와 그 수업. 고른 날짜가 없으면 오늘이다.
+ * 오늘은 화면을 열 때의 PC 날짜로 먼저 읽고, 서버의 오늘과 다르면 서버의 오늘로 다시 읽는다. 고른 날짜는 바꾸지 않는다.
+ */
+export function useSchedule(address: ScheduleAddress) {
+  const [openedOn] = useState(() => dateOf(new Date().toISOString()))
+  const [server, setServer] = useState<ServerToday | null>(null)
+  const { date, days, fromDate, untilDate } = scheduleDays(address, server?.today ?? openedOn)
+  const query = useCenterQuery('classes', [fromDate, untilDate], (options, centerId) =>
+    listAdminClasses({ ...options, path: { centerId }, query: { fromDate, untilDate } }),
+  )
+  // 그리는 중에 바꾸면 이 결과는 화면에 나오지 않는다. 다른 날의 "수업 없음"이 스치지 않는다.
+  const latest = latestToday(server, query.data)
+  if (latest !== server) setServer(latest)
+  return { date, days, query }
+}
+
+type Compared = Pick<Roster, 'startsAt' | 'endsAt' | 'classTypeId'>
+
+/** 두 응답이 같은 때의 수업인지. 두 조회 사이에 수업이 수정되면 다르다. */
+export function isSameClass(one: Compared, other: Compared): boolean {
+  return (
+    Date.parse(one.startsAt) === Date.parse(other.startsAt) &&
+    Date.parse(one.endsAt) === Date.parse(other.endsAt) &&
+    one.classTypeId === other.classTypeId
+  )
+}
+
+/**
+ * 수업 한 건과 그 명단. 명단 권한이 없으면 명단은 보내지 않는다.
+ * 두 응답이 서로 다른 때의 것이면 둘 다 한 번만 다시 읽는다. 그래도 다르면 멈추고 outOfStep으로 알린다.
+ */
+export function useClassDetail(classId: string, withRoster: boolean) {
+  const info = useCenterQuery('class', [classId], (options, centerId) =>
+    listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId] } }),
+  )
+  const roster = useCenterQuery(
+    'classRoster',
+    [classId],
+    (options, centerId) => getClassRoster({ ...options, path: { centerId, classId } }),
+    { enabled: withRoster },
+  )
+  /** due는 어긋나서 곧 다시 읽을 때, done은 이미 다시 읽은 뒤다. 다시 맞을 때까지 done에 머물러 되풀이하지 않는다. */
+  const [reread, setReread] = useState<'none' | 'due' | 'done'>('none')
+
+  const cls = info.data?.classes[0]
+  const isFetching = info.isFetching || roster.isFetching
+  const settled = !isFetching && !info.isError && !roster.isError
+  const same = settled && cls && roster.data ? isSameClass(cls, roster.data) : null
+  const differs = same === false
+  if (differs && reread === 'none') setReread('due')
+  if (isFetching && reread === 'due') setReread('done')
+  if (same && reread !== 'none') setReread('none')
+
+  const { refetch: refetchInfo } = info
+  const { refetch: refetchRoster } = roster
+  useEffect(() => {
+    if (reread !== 'due') return
+    void refetchInfo({ cancelRefetch: false })
+    void refetchRoster({ cancelRefetch: false })
+  }, [reread, refetchInfo, refetchRoster])
+
+  function reload() {
+    void refetchInfo({ cancelRefetch: false })
+    // 권한이 없어 보내지 않는 조회도 refetch를 부르면 나간다.
+    if (withRoster) void refetchRoster({ cancelRefetch: false })
+  }
+
+  return {
+    info,
+    roster,
+    cls,
+    /** 진행 중과 끝남을 정하는 서버의 시각 */
+    asOf: info.data?.asOf,
+    /** 읽는 중이거나, 서로 달라 곧 다시 읽는다. */
+    isFetching: isFetching || reread === 'due',
+    /** 다시 읽어도 두 응답이 다르다. */
+    outOfStep: differs && reread === 'done',
+    reload,
+  }
+}
