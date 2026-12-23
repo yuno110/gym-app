@@ -1,5 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'expo-router';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { MyCenters } from '../../../contracts/generated/member';
 import type { LoginOwner } from '../api/auth-tokens';
@@ -31,6 +32,15 @@ export function CentersProvider({ children }: { children: ReactNode }) {
   const centerId = center?.centerId ?? null;
   // 처음 정한 센터도 고른 것으로 적어 둔다. 그래야 새로 승인된 센터가 목록 앞에 와도 바뀌지 않는다.
   if (query.data && centerId !== selectedId) setSelectedId(centerId);
+
+  // 센터가 없던 회원의 첫 승인을 알게 되면 어느 화면에 있든 수강권 탭으로 간다.
+  const router = useRouter();
+  const hadNone = useRef(false);
+  const loaded = query.data !== undefined;
+  useEffect(() => {
+    if (loaded && centerId !== null && hadNone.current) router.dismissTo('/');
+    if (loaded) hadNone.current = centerId === null;
+  }, [router, loaded, centerId]);
 
   // 다른 센터로 옮기거나 접근을 잃으면 떠난 센터의 내용을 지운다.
   useEffect(() => {

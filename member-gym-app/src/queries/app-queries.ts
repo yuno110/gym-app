@@ -7,7 +7,7 @@ import * as api from '../api/centers';
 import { session } from '../session/current-session';
 import { isOffline } from '../session/use-offline';
 import { createMemberQueries, createQueryClient } from './member-queries';
-import { createSignupTermsQuery } from './terms-query';
+import { createCenterShareTermsQuery, createSignupTermsQuery } from './terms-query';
 
 /** 앱에서 하나만 쓰는 조회 보관소 */
 export const queryClient = createQueryClient();
@@ -19,10 +19,17 @@ export const memberQueries = createMemberQueries({
   api,
 });
 
-/** 가입 약관(W). 로그인하지 않고 읽는다. */
-export const signupTermsQuery = createSignupTermsQuery(
-  parseBaseUrl(process.env.EXPO_PUBLIC_TERMS_BASE_URL, 'EXPO_PUBLIC_TERMS_BASE_URL', 8790),
+const termsBaseUrl = parseBaseUrl(
+  process.env.EXPO_PUBLIC_TERMS_BASE_URL,
+  'EXPO_PUBLIC_TERMS_BASE_URL',
+  8790,
 );
+
+/** 가입 약관(W). 로그인하지 않고 읽는다. */
+export const signupTermsQuery = createSignupTermsQuery(termsBaseUrl);
+
+/** 센터에 정보를 제공하는 동의의 약관(W) */
+export const centerShareTermsQuery = createCenterShareTermsQuery(termsBaseUrl);
 
 // 로그아웃하거나 로그인이 끝나면 받아 둔 것을 모두 지운다. 약관은 회원의 것이 아니라 남긴다.
 session.subscribe(() => {

@@ -6,20 +6,20 @@ import type { SessionStore } from './session';
 // app.json의 expo-secure-store 플러그인이, 아이폰에서 다른 폰으로 옮기지 않는 일은 아래 옵션이 한다.
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
-async function read<T>(key: string): Promise<T | null> {
+export async function readSecure<T>(key: string): Promise<T | null> {
   const text = await SecureStore.getItemAsync(key, options);
   return text === null ? null : (JSON.parse(text) as T);
 }
 
-function write(key: string, value: object | null): Promise<void> {
+export function writeSecure(key: string, value: object | null): Promise<void> {
   return value === null
     ? SecureStore.deleteItemAsync(key, options)
     : SecureStore.setItemAsync(key, JSON.stringify(value), options);
 }
 
 export const secureSessionStore: SessionStore = {
-  readLogin: () => read('session.login'),
-  writeLogin: (login) => write('session.login', login),
-  readEnding: () => read('session.ending'),
-  writeEnding: (ending) => write('session.ending', ending),
+  readLogin: () => readSecure('session.login'),
+  writeLogin: (login) => writeSecure('session.login', login),
+  readEnding: () => readSecure('session.ending'),
+  writeEnding: (ending) => writeSecure('session.ending', ending),
 };

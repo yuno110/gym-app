@@ -8,7 +8,7 @@ import {
   latestBirthDate,
   type SignupInfo,
 } from './signup-form.ts';
-import { isAgreed, isChanged, setAgreed } from './terms-consent.ts';
+import { isAgreed, isChanged, setAgreed } from '../terms/terms-consent.ts';
 
 const TODAY = '2027-01-10';
 const filled: SignupInfo = {

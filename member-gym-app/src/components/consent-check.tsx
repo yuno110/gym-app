@@ -23,6 +23,8 @@ type Props = {
   all?: boolean;
   /** 있으면 오른쪽에 “원문 보기” 버튼이 붙는다. */
   onOpenDocument?: () => void;
+  /** 원문 보기 버튼을 읽을 때 쓰는 약관 이름. 없으면 label이다. */
+  documentName?: string;
   disabled?: boolean;
 };
 
@@ -33,6 +35,7 @@ export function ConsentCheck({
   onChange,
   all = false,
   onOpenDocument,
+  documentName = label,
   disabled = false,
 }: Props) {
   const background = !all ? undefined : disabled ? 'disabledBg' : checked ? 'accentSoft' : 'fill';
@@ -69,7 +72,7 @@ export function ConsentCheck({
       {onOpenDocument && (
         <InlineAction
           label="원문 보기"
-          accessibilityLabel={`${label}, 원문 보기`}
+          accessibilityLabel={`${documentName}, 원문 보기`}
           disabled={disabled}
           onPress={onOpenDocument}
         />

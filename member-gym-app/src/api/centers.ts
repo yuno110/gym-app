@@ -1,11 +1,25 @@
 import {
   listMyCenters as readMyCenters,
   listPasses as readPasses,
+  searchCenters as readCenters,
+  type CenterSearch,
   type MyCenters,
   type PassList,
 } from '../../../contracts/generated/member';
 import { callApi } from './client';
 import type { ApiResult } from './result';
+
+/** 05. 이름에 검색어가 들어간 센터를 이름순으로 읽는다. 빈 검색어는 전체다. */
+export function searchCenters(
+  accessToken: string,
+  query: string,
+  cancelled?: AbortSignal,
+): Promise<ApiResult<CenterSearch>> {
+  return callApi(
+    (signal) => readCenters({ auth: accessToken, query: query ? { query } : {}, signal }),
+    cancelled,
+  );
+}
 
 /** 09. 등록된 센터(표시 순서대로)와 신청 카드, 한국의 오늘 날짜를 읽는다. */
 export function listMyCenters(

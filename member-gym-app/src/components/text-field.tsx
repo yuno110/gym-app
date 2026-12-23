@@ -10,7 +10,7 @@ import {
 import { radius, size, space } from '../theme/sizes';
 import { useTheme } from '../theme/theme-provider';
 import { fontStyle, MAX_FONT_SCALE, typography } from '../theme/typography';
-import { Icon } from './icon';
+import { Icon, type IconName } from './icon';
 import { InlineAction } from './inline-action';
 import { Text } from './text';
 
@@ -37,6 +37,8 @@ type Props = Pick<
   disabled?: boolean;
   /** 인증번호 칸. 숫자를 크게 띄워 가운데에 보인다. */
   code?: boolean;
+  /** 칸 안 왼쪽의 장식 그림 */
+  icon?: IconName;
   /** 칸 안 오른쪽에 붙이는 버튼 */
   action?: ReactNode;
   /** 비밀번호 칸. 글자를 가리고 “비밀번호 보기” 버튼을 붙인다. */
@@ -56,6 +58,7 @@ export function TextField({
   password = false,
   secret = false,
   code = false,
+  icon,
   action,
   value,
   onBlur,
@@ -80,6 +83,11 @@ export function TextField({
           focused && [styles.focused, { outlineColor: colors.focus }],
         ]}
       >
+        {icon && (
+          <View style={styles.icon}>
+            <Icon name={icon} size={20} color="muted" />
+          </View>
+        )}
         <TextInput
           ref={ref}
           accessibilityLabel={[label, error, help].filter(Boolean).join(', ')}
@@ -103,6 +111,7 @@ export function TextField({
             { color: disabled ? colors.disabledText : colors.text },
             // 안내문은 보통 굵기, 입력한 글자는 굵게 보인다.
             fontStyle(value ? 600 : 400, fontsLoaded),
+            icon && styles.besideIcon,
             code && [styles.code, fontStyle(700, fontsLoaded)],
           ]}
           {...inputProps}
@@ -159,6 +168,8 @@ const styles = StyleSheet.create({
     fontSize: typography.body16.fontSize,
     fontVariant: ['tabular-nums'],
   },
+  icon: { paddingLeft: space.s16 },
+  besideIcon: { paddingLeft: space.s8 },
   code: {
     paddingLeft: space.s8,
     fontSize: typography.title24.fontSize,

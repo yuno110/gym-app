@@ -27,14 +27,29 @@ export function Card({ title, content, children }: Props) {
   );
 }
 
+type LabelValueProps = {
+  label: string;
+  value: string;
+  /** 값 오른쪽의 글자 버튼 */
+  action?: ReactNode;
+};
+
 /** 카드 안의 라벨·값 줄. 라벨은 왼쪽, 값은 오른쪽 끝에 맞춘다. */
-export function LabelValue({ label, value }: { label: string; value: string }) {
-  return (
+export function LabelValue({ label, value, action }: LabelValueProps) {
+  const row = (
     <View accessible accessibilityLabel={`${label} ${value}`} style={styles.labelValue}>
       <Text color="muted">{label}</Text>
       <Text weight={700} style={styles.value}>
         {value}
       </Text>
+    </View>
+  );
+  if (!action) return row;
+  // 버튼은 값과 따로 읽고 누를 수 있게 글 상자 밖에 둔다.
+  return (
+    <View style={styles.withAction}>
+      <View style={styles.grow}>{row}</View>
+      <View style={styles.action}>{action}</View>
     </View>
   );
 }
@@ -44,5 +59,9 @@ const styles = StyleSheet.create({
   fields: { gap: space.s20 },
   values: { gap: space.s10 },
   labelValue: { flexDirection: 'row', justifyContent: 'space-between', gap: space.s16 },
+  withAction: { flexDirection: 'row' },
+  grow: { flex: 1 },
+  // 누르는 높이 44pt가 줄 사이를 벌리지 않게 위아래를 줄인다.
+  action: { marginVertical: -space.s10, marginRight: -space.s8 },
   value: { flex: 1, textAlign: 'right' },
 });

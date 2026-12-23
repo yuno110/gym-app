@@ -1,0 +1,267 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type { MemberResult } from '../api/auth-tokens.ts';
+import type { ApiResult } from '../api/result.ts';
+import { createCommands, type Action, type Command, type SavedCommand } from './commands.ts';
+
+const owner = { userId: 'u1', sessionId: 's1' };
+const join: Action = { operation: 'request_join', centerId: 'c1', input: { termId: 't1' } };
+const cancel: Action = { operation: 'cancel_join', centerId: 'c1', input: { joinRequestId: 'j1' } };
+
+const ok = { kind: 'success', data: {} } as const;
+const done = { kind: 'success', data: { state: 'DONE', result: {} } } as const;
+const unknown = { kind: 'success', data: { state: 'UNKNOWN' } } as const;
+const lost = { kind: 'no-response', reason: 'timeout' } as const;
+const rejected = (status: number, code: string) =>
+  ({ kind: 'rejected', status, code, retryable: false }) as const;
+const busy = rejected(503, 'TEMPORARILY_UNAVAILABLE');
+
+type Reply = ApiResult<never> | ApiResult<unknown> | 'hang';
+
+/** 답을 차례로 내주는 가짜 서버. 기다리는 시간은 곧바로 지나간다. */
+function setUp(
+  t: test.TestContext,
+  replies: { send?: Reply[]; find?: Reply[]; recheck?: Reply[] },
+  disk: { saved: SavedCommand[] | null } = { saved: null },
+) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const calls: { name: string; command: Command; saved: number }[] = [];
+  const state = { active: true, refreshed: true, loggedOut: false, keys: 0 };
+  const answer = (name: 'send' | 'find' | 'recheck') => async (_: string, command: Command) => {
+    calls.push({ name, command, saved: disk.saved?.length ?? 0 });
+    const reply = replies[name]?.shift();
+    if (reply === undefined) throw new Error(`${name}을 예상보다 많이 불렀다`);
+    if (reply === 'hang') return await new Promise<never>(() => {});
+    return reply as ApiResult<never>;
+  };
+  const commands = createCommands({
+    store: {
+      read: async () => disk.saved,
+      write: async (value) => void (disk.saved = value),
+    },
+    async call<T>(request: (token: string) => Promise<ApiResult<T>>): Promise<MemberResult<T>> {
+      if (state.loggedOut) return { kind: 'dropped' };
+      return await request('token');
+    },
+    api: { send: answer('send'), findResult: answer('find'), checkResend: answer('recheck') },
+    refresh: async () => state.refreshed,
+    isActive: () => state.active,
+    newRequestId: () => `r${(state.keys += 1)}`,
+  });
+  const settle = async () => {
+    for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  };
+  return {
+    commands,
+    state,
+    disk,
+    calls,
+    names: () => calls.map(({ name }) => name).join(' '),
+    phase: () => commands.getPending()[0]?.phase,
+    settle,
+    async pass(ms: number) {
+      t.mock.timers.tick(ms);
+      await settle();
+    },
+  };
+}
+
+test('보내기 전에 저장하고, 성공하면 지운다', async (t) => {
+  const { commands, calls, disk } = setUp(t, { send: [ok] });
+  const outcome = await commands.run(owner, join);
+  assert.deepEqual(outcome, { kind: 'done', refreshed: true });
+  assert.equal(calls[0].saved, 1);
+  assert.deepEqual(calls[0].command, { ...join, requestId: 'r1' });
+  assert.equal(disk.saved, null);
+  assert.deepEqual(commands.getPending(), []);
+});
+
+test('결과를 모르는 동안 같은 센터에는 다시 보내지 않고 다른 센터에는 보낸다', async (t) => {
+  const { commands, calls, settle } = setUp(t, { send: ['hang', ok] });
+  void commands.run(owner, join);
+  assert.deepEqual(await commands.run(owner, join), { kind: 'dropped' });
+  assert.deepEqual(await commands.run(owner, cancel), { kind: 'dropped' });
+  assert.equal((await commands.run(owner, { ...join, centerId: 'c2' })).kind, 'done');
+  await settle();
+  assert.equal(calls.length, 2);
+});
+
+test('일시 오류만 같은 키로 두 번 더 보내고, 그래도 안 되면 거절로 끝낸다', async (t) => {
+  const { commands, calls, names, settle, pass, disk } = setUp(t, { send: [busy, busy, busy] });
+  const running = commands.run(owner, join);
+  await settle();
+  assert.equal(names(), 'send');
+  await pass(1_000);
+  await pass(1_000);
+  const outcome = await running;
+  assert.deepEqual(outcome, {
+    kind: 'rejected',
+    code: 'TEMPORARILY_UNAVAILABLE',
+    refreshed: true,
+  });
+  assert.deepEqual([...new Set(calls.map(({ command }) => command.requestId))], ['r1']);
+  assert.equal(calls.length, 3);
+  assert.equal(disk.saved, null);
+});
+
+test('분명한 거절은 다시 보내지도 확인하지도 않는다', async (t) => {
+  const { commands, names } = setUp(t, { send: [rejected(409, 'STATE_CHANGED')] });
+  const outcome = await commands.run(owner, cancel);
+  assert.equal(outcome.kind === 'rejected' && outcome.code, 'STATE_CHANGED');
+  assert.equal(names(), 'send');
+});
+
+test('답을 잃으면 X8로 먼저 묻고, 처리됐으면 다시 보내지 않는다', async (t) => {
+  const { commands, names, calls } = setUp(t, { send: [lost], find: [done] });
+  assert.equal((await commands.run(owner, join)).kind, 'done');
+  assert.equal(names(), 'send find');
+  assert.deepEqual(calls[1].command, calls[0].command);
+});
+
+for (const [name, reply] of [
+  ['서버 내부 오류', rejected(500, 'INTERNAL_ERROR')],
+  ['봉투가 아닌 응답', { kind: 'unexpected-response', status: 502 }],
+  ['키 충돌', rejected(409, 'REQUEST_CONFLICT')],
+] as const) {
+  test(`${name}는 실패로 단정하지 않고 X8로 묻는다`, async (t) => {
+    const { commands, names } = setUp(t, { send: [reply], find: [done] });
+    assert.equal((await commands.run(owner, join)).kind, 'done');
+    assert.equal(names(), 'send find');
+  });
+}
+
+test('X8의 답도 잃으면 X8만 되풀이한다', async (t) => {
+  const { commands, names, settle, pass, phase, disk } = setUp(t, {
+    send: [lost],
+    find: [lost, lost, done],
+  });
+  const running = commands.run(owner, join);
+  await settle();
+  assert.equal(phase(), 'waiting');
+  assert.equal(disk.saved?.length, 1);
+  await pass(3_000);
+  await pass(3_000);
+  assert.equal((await running).kind, 'done');
+  assert.equal(names(), 'send find find find');
+});
+
+test('기록이 없다고 하면 지금도 할 수 있는지 확인한 뒤 같은 키로 다시 보낸다', async (t) => {
+  const { commands, names, calls } = setUp(t, {
+    send: [lost, ok],
+    find: [unknown],
+    recheck: [ok],
+  });
+  assert.equal((await commands.run(owner, join)).kind, 'done');
+  assert.equal(names(), 'send find recheck send');
+  assert.deepEqual(calls[3].command, calls[0].command);
+});
+
+test('기록이 없고 새 등록도 받지 않으면 다시 보내지 않는다', async (t) => {
+  const { commands, names } = setUp(t, {
+    send: [lost],
+    find: [unknown],
+    recheck: [rejected(409, 'STATE_CHANGED')],
+  });
+  const outcome = await commands.run(owner, join);
+  assert.equal(outcome.kind === 'rejected' && outcome.code, 'STATE_CHANGED');
+  assert.equal(names(), 'send find recheck');
+});
+
+test('다시 보낸 것도 답이 없으면 모르는 상태로 두고 X8부터 다시 한다', async (t) => {
+  const { commands, names, settle, pass, phase } = setUp(t, {
+    send: [lost, lost],
+    find: [unknown, done],
+    recheck: [ok],
+  });
+  const running = commands.run(owner, join);
+  await settle();
+  assert.equal(phase(), 'unknown');
+  await pass(10_000);
+  assert.equal((await running).kind, 'done');
+  assert.equal(names(), 'send find recheck send find');
+});
+
+test('처음 답을 잃은 뒤의 일시 오류는 처리되지 않았다는 뜻이 아니다', async (t) => {
+  const { commands, settle, pass, phase } = setUp(t, {
+    send: [lost, busy, busy, busy],
+    find: [unknown],
+    recheck: [ok],
+  });
+  void commands.run(owner, join);
+  await settle();
+  await pass(1_000);
+  await pass(1_000);
+  assert.equal(phase(), 'unknown');
+});
+
+test('X8이 접근을 거절하면 확인과 재전송을 멈춘다', async (t) => {
+  const { commands, names, disk } = setUp(t, {
+    send: [lost],
+    find: [rejected(403, 'ACCESS_DENIED')],
+  });
+  assert.equal((await commands.run(owner, join)).kind, 'denied');
+  assert.equal(names(), 'send find');
+  assert.equal(disk.saved, null);
+});
+
+test('끊겨 있거나 앱이 뒤에 있으면 저절로 확인하지 않고, 돌아오면 바로 한다', async (t) => {
+  const { commands, names, state, settle, pass } = setUp(t, { send: [lost], find: [lost, done] });
+  const running = commands.run(owner, join);
+  await settle();
+  state.active = false;
+  await pass(60_000);
+  assert.equal(names(), 'send find');
+  state.active = true;
+  commands.wakeUp();
+  assert.equal((await running).kind, 'done');
+});
+
+test('확인하는 중에 “결과 확인”을 눌러도 겹쳐 보내지 않는다', async (t) => {
+  const { commands, names, settle, phase } = setUp(t, { send: [lost], find: ['hang'] });
+  void commands.run(owner, join);
+  await settle();
+  assert.equal(phase(), 'checking');
+  commands.wakeUp();
+  await settle();
+  assert.equal(names(), 'send find');
+});
+
+test('앱이 꺼졌다 켜지면 보내지 않고 X8부터 이어서 확인한다', async (t) => {
+  const command = { ...join, requestId: 'r0' } as Command;
+  const disk = { saved: [{ ...owner, command }] };
+  const { commands, names, calls, settle } = setUp(t, { find: [done] }, disk);
+  await commands.resume(owner);
+  await settle();
+  assert.equal(names(), 'find');
+  assert.deepEqual(calls[0].command, command);
+  assert.equal(disk.saved, null);
+});
+
+test('다른 로그인에서 보낸 것은 확인하지 않고 지운다', async (t) => {
+  const command = { ...join, requestId: 'r0' } as Command;
+  const disk = { saved: [{ userId: 'u1', sessionId: 'old', command }] };
+  const { commands, calls, settle } = setUp(t, {}, disk);
+  await commands.resume(owner);
+  await settle();
+  assert.equal(calls.length, 0);
+  assert.equal(disk.saved, null);
+});
+
+test('로그인이 끝나면 더 보내지 않고 저장한 것도 지운다', async (t) => {
+  const { commands, names, state, settle, pass, disk } = setUp(t, { send: [lost], find: [lost] });
+  const running = commands.run(owner, join);
+  await settle();
+  state.loggedOut = true;
+  await commands.forget();
+  await pass(60_000);
+  assert.deepEqual(await running, { kind: 'dropped' });
+  assert.equal(names(), 'send find');
+  assert.equal(disk.saved, null);
+});
+
+test('완료한 뒤 최신 내용을 읽지 못해도 완료로 알린다', async (t) => {
+  const { commands, state } = setUp(t, { send: [ok] });
+  state.refreshed = false;
+  assert.deepEqual(await commands.run(owner, join), { kind: 'done', refreshed: false });
+});

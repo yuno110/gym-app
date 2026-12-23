@@ -5,6 +5,7 @@ import { radius, space } from '../theme/sizes';
 import { useTheme } from '../theme/theme-provider';
 import { Icon } from './icon';
 import { Spinner } from './spinner';
+import { StatusChip } from './status-chip';
 import { Text } from './text';
 import { Touchable } from './touchable';
 
@@ -17,6 +18,8 @@ type Props = {
   /** 이 글이 있으면 막힌 줄이고, 이름 아래에 사유로 보인다. */
   disabledReason?: string;
   busy?: boolean;
+  /** 화살표 앞의 상태 표시 */
+  chip?: string;
   ref?: Ref<HostInstance>;
 };
 
@@ -28,6 +31,7 @@ export function ListRow({
   grouped = false,
   disabledReason,
   busy = false,
+  chip,
   ref,
 }: Props) {
   const off = disabledReason !== undefined;
@@ -36,7 +40,7 @@ export function ListRow({
   return (
     <Touchable
       ref={ref}
-      accessibilityLabel={[title, below, busy && '처리 중'].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, below, chip, busy && '처리 중'].filter(Boolean).join(', ')}
       accessibilityState={{ busy, disabled: off || busy }}
       disabled={off || busy}
       onPress={onPress}
@@ -54,6 +58,7 @@ export function ListRow({
           </Text>
         )}
       </View>
+      {chip && <StatusChip label={chip} />}
       {busy && <Spinner />}
       {!busy && !off && <Icon name="right" size={20} color="muted" />}
     </Touchable>
