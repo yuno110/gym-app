@@ -342,3 +342,9 @@ test('시트의 버튼은 지금 할 수 있는 일 하나이고, 막혔으면 �
     assert.equal(getSheetButton(detail({ action }), { selected: undefined, offline: false }), null);
   }
 });
+
+test('취소가 거절됐는데 상세를 모르면 이미 취소됐다고 하지 않는다', () => {
+  const rejected = { kind: 'rejected', code: 'STATE_CHANGED', refreshed: false } as const;
+  const notice = getOutcomeNotice('cancel_booking', rejected, undefined, mine('confirmed'));
+  assert.equal(notice?.title, '예약을 취소하지 못했어요');
+});

@@ -145,7 +145,7 @@ test('예약의 수업은 앱을 다시 켜도 알지만 서버에는 보내지 
   await settle();
   assert.deepEqual(calls[0].command, { ...book, requestId: 'r1' });
   assert.deepEqual(commands.getPending(), [
-    { command: calls[0].command, phase: 'waiting', unsure: true, lesson },
+    { command: calls[0].command, phase: 'waiting', unsure: true, lesson, hold: undefined },
   ]);
 });
 
@@ -467,4 +467,22 @@ test('일시 오류로 쉬는 사이에 10분이 지나도 보내지 않는다',
   await pass(10 * MINUTE);
   assert.equal((await running).kind, 'expired');
   assert.equal(names(), 'send find');
+});
+
+test('홀딩은 수강권마다 하나씩 보내고, 어느 수강권인지는 앱을 다시 켜도 안다', async (t) => {
+  const { commands, disk, settle, names } = setUp(t, { send: ['hang', 'hang'] });
+  const hold = (passId: string) => ({ centerId: 'c1', passId, warned: true });
+  const create = (passId: string): Action => ({
+    operation: 'create_hold',
+    input: { passId, startsOn: '2027-01-10', requestedEnd: '2027-01-11' },
+  });
+  const end: Action = { operation: 'end_hold', input: { holdId: 'h1' } };
+  void commands.run(owner, create('p1'), { hold: hold('p1') });
+  await settle();
+  // 같은 수강권의 다른 변경은 앞의 결과를 알 때까지 보내지 않는다.
+  void commands.run(owner, end, { hold: hold('p1') });
+  void commands.run(owner, create('p2'), { hold: hold('p2') });
+  await settle();
+  assert.equal(names(), 'send send');
+  assert.deepEqual(disk.saved?.map((saved) => saved.hold), [hold('p1'), hold('p2')]);
 });

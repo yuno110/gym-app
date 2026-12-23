@@ -19,7 +19,10 @@ export type Command = Extract<
       | 'book_class'
       | 'cancel_booking'
       | 'join_waitlist'
-      | 'cancel_wait';
+      | 'cancel_wait'
+      | 'create_hold'
+      | 'cancel_hold'
+      | 'end_hold';
   }
 >;
 
@@ -37,6 +40,14 @@ export type Lesson = {
   warned: boolean;
 };
 
+/** 홀딩(19~21)의 수강권. Lesson처럼 앱이 따로 적어 두고 서버에는 보내지 않는다. */
+export type HoldPass = {
+  centerId: string;
+  passId: string;
+  /** 회원이 확인창에서 오늘 시작하는 홀딩은 취소할 수 없다는 안내를 보았는지 */
+  warned: boolean;
+};
+
 /**
  * 결과를 아직 모르는 요청. 휴대폰의 보호 저장소에도 이 모양으로 둔다.
  * pressedAt은 회원이 누른 시각(폰 시계)이다. 이 값이 없던 때의 기록은 오래된 것으로 본다.
@@ -45,6 +56,7 @@ export type SavedCommand = LoginOwner & {
   command: Command;
   pressedAt?: number;
   lesson?: Lesson;
+  hold?: HoldPass;
 };
 
 /**
@@ -59,6 +71,7 @@ export type PendingCommand = {
   phase: Phase;
   unsure: boolean;
   lesson?: Lesson;
+  hold?: HoldPass;
 };
 
 /** refreshed는 결과를 안 뒤 관련 화면의 내용을 새로 읽는 데 성공했는지다. */
@@ -106,6 +119,7 @@ type Options = {
       accessToken: string,
       command: Command,
       lesson?: Lesson,
+      hold?: HoldPass,
     ): Promise<ApiResult<unknown>>;
   };
   /** 결과를 안 뒤 관련 조회를 다시 읽는다. done은 처리됐는지다. 읽지 못했으면 false로 답한다. */
@@ -114,6 +128,7 @@ type Options = {
     command: Command,
     done: boolean,
     lesson?: Lesson,
+    hold?: HoldPass,
   ): Promise<boolean>;
   /** 저절로 다시 확인해도 되는 때인지. 끊겼거나 앱이 뒤에 있으면 false다. */
   isActive(): boolean;
@@ -137,13 +152,13 @@ function canStillSend({ pressedAt }: SavedCommand) {
 }
 
 /**
- * 같은 대상에는 한 번에 하나만 보낸다. 예약과 대기는 수업 하나, 나머지는 센터 하나가 대상이고,
+ * 같은 대상에는 한 번에 하나만 보낸다. 예약과 대기는 수업 하나, 홀딩은 수강권 하나, 나머지는 센터 하나가 대상이고,
  * 둘 다 없는 순서 저장과 프로필 저장은 동작끼리만 겹치지 않으면 된다.
  */
 const targetOf = (
   { centerId, operation }: Pick<Command, 'centerId' | 'operation'>,
-  lesson?: Lesson,
-) => lesson?.classId ?? centerId ?? operation;
+  { lesson, hold }: Pick<SavedCommand, 'lesson' | 'hold'>,
+) => lesson?.classId ?? hold?.passId ?? centerId ?? operation;
 
 /**
  * 서버의 자료를 바꾸는 요청을 보내고 결과를 끝까지 확인하는 곳. 규칙은 docs/member-app/screen-flows.md의
@@ -166,11 +181,12 @@ export function createCommands({
   const sleepers = new Set<() => void>();
 
   function update() {
-    pending = entries.map(({ command, phase, unsure = false, lesson }) => ({
+    pending = entries.map(({ command, phase, unsure = false, lesson, hold }) => ({
       command,
       phase,
       unsure,
       lesson,
+      hold,
     }));
     listeners.forEach((listener) => listener());
   }
@@ -179,12 +195,13 @@ export function createCommands({
   function save() {
     const unsettled = entries
       .filter(({ settled }) => !settled)
-      .map(({ userId, sessionId, command, pressedAt, lesson }) => ({
+      .map(({ userId, sessionId, command, pressedAt, lesson, hold }) => ({
         userId,
         sessionId,
         command,
         pressedAt,
         lesson,
+        hold,
       }));
     saving = saving
       .then(() => store.write(unsettled.length > 0 ? unsettled : null))
@@ -252,7 +269,9 @@ export function createCommands({
     // 내가 끊은 기록이 없으니 다른 곳에서 먼저 끊긴 것이다.
     if (entry.denied) return { kind: 'denied' };
     if (!canStillSend(entry)) return { kind: 'expired' };
-    const allowed = await call((token) => api.checkResend(token, entry.command, entry.lesson));
+    const allowed = await call((token) =>
+      api.checkResend(token, entry.command, entry.lesson, entry.hold),
+    );
     if (allowed.kind === 'rejected') return finalRejection(allowed) ?? 'unknown';
     if (allowed.kind !== 'success' || !isAlive(entry)) return 'unknown';
     const sent = await send(entry);
@@ -287,6 +306,7 @@ export function createCommands({
       entry.command,
       result.kind === 'done',
       entry.lesson,
+      entry.hold,
     );
     entries = entries.filter((other) => other !== entry);
     update();
@@ -304,20 +324,24 @@ export function createCommands({
 
     /**
      * 회원이 확정한 변경 하나를 보낸다. 결과가 분명해질 때까지 끝나지 않으며, 그동안의 모습은 getPending으로 본다.
-     * 화면을 떠나도 계속 확인한다. 예약과 대기는 lesson을 함께 준다. pressedAt은 누른 뒤 보내기 전에
+     * 화면을 떠나도 계속 확인한다. 예약과 대기는 lesson을, 홀딩은 hold를 함께 준다. pressedAt은 누른 뒤 보내기 전에
      * 다른 확인을 거쳤을 때의 누른 시각이다.
      */
     async run(
       owner: LoginOwner,
       action: Action,
-      { lesson, pressedAt = Date.now() }: { lesson?: Lesson; pressedAt?: number } = {},
+      {
+        lesson,
+        hold,
+        pressedAt = Date.now(),
+      }: { lesson?: Lesson; hold?: HoldPass; pressedAt?: number } = {},
     ): Promise<Outcome> {
-      const target = targetOf(action, lesson);
-      if (entries.some((entry) => targetOf(entry.command, entry.lesson) === target)) {
+      const target = targetOf(action, { lesson, hold });
+      if (entries.some((entry) => targetOf(entry.command, entry) === target)) {
         return { kind: 'dropped' };
       }
       const command = { ...action, requestId: newRequestId() } as Command;
-      const entry: Entry = { ...owner, command, pressedAt, lesson, phase: 'sending' };
+      const entry: Entry = { ...owner, command, pressedAt, lesson, hold, phase: 'sending' };
       entries = [...entries, entry];
       update();
       // 답을 받기 전에 앱이 꺼져도 다음에 켤 때 확인하도록 보내기 전에 적는다.

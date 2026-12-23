@@ -1,6 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
-import { useState, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
 import type { HostInstance } from 'react-native';
 
 import type { Center } from '../centers/center-view';
@@ -11,13 +11,19 @@ import { Card } from '../components/card';
 import { Notice } from '../components/notice';
 import { useToast } from '../components/toast';
 import { memberQueries } from '../queries/app-queries';
-import { hasFailed } from '../queries/member-queries';
+import { hasFailed, NOTHING_LEFT } from '../queries/member-queries';
 import { useOffline } from '../session/use-offline';
-import { doneTexts, getCheckingNotice, getStaleNotice, type NoticeText } from './class-offer';
+import {
+  doneTexts,
+  getCheckingNotice,
+  getStaleNotice,
+  type LessonOperation,
+  type NoticeText,
+} from './class-offer';
 import { ClassSheet, type SheetClass } from './class-sheet';
 
-/** 보낸 일의 결과. stale은 처리됐지만 최신 상태를 읽지 못했는지다. */
-type Result = { classId: string; notice: NoticeText; stale?: boolean };
+/** 보낸 일의 결과. stale은 처리됐지만 최신 상태를 읽지 못한 동작이다. */
+type Result = { classId: string; notice: NoticeText; stale?: LessonOperation };
 
 type Opened = { card: SheetClass; button: RefObject<HostInstance | null>; visible: boolean };
 
@@ -58,13 +64,29 @@ export function useClassSheet({ center, today, list, others = [], onClose, onEnd
     .find((notice) => notice !== null);
 
   // 처리됐지만 다시 읽지 못했으면, 연결이 돌아와 모두 읽힐 때까지 알린다.
+  const stale = result?.stale;
   const passes = useQuery({
     ...memberQueries.passes(owner, centerId),
-    enabled: result?.stale === true,
+    enabled: stale !== undefined,
     subscribed: focused,
   });
-  const reads = [centers, list, passes, ...others];
-  if (result?.stale && reads.every((read) => read.isSuccess && !read.isFetching)) setResult(null);
+  const detail = useQuery({
+    ...memberQueries.classDetail(owner, centerId, result?.classId ?? ''),
+    // 새 예약을 받지 않는 센터에서 취소했으면 14는 더 읽을 것이 없다.
+    enabled: ({ state }) => stale !== undefined && state.data !== NOTHING_LEFT,
+    subscribed: focused,
+  });
+  const reads = [centers, list, passes, detail, ...others];
+  const caughtUp =
+    stale !== undefined && reads.every((read) => read.isSuccess && !read.isFetching);
+  // 금방 다시 읽히면 위의 안내가 보일 틈이 없으므로, 안내를 지울 때 완료를 알린다.
+  const settle = useEffectEvent(() => {
+    if (stale) showToast(doneTexts[stale]);
+    setResult(null);
+  });
+  useEffect(() => {
+    if (caughtUp) settle();
+  }, [caughtUp]);
   const outcome = result?.stale || result?.classId !== openId ? result?.notice : undefined;
 
   /** 그사이 다른 수업의 시트를 열었으면 그대로 둔다. */
@@ -135,7 +157,7 @@ export function useClassSheet({ center, today, list, others = [], onClose, onEnd
         if (refreshed) showToast(doneTexts[operation]);
         else {
           const notice = getStaleNotice(operation);
-          setResult({ classId: opened.card.classId, notice, stale: true });
+          setResult({ classId: opened.card.classId, notice, stale: operation });
         }
       }}
       returnFocusRef={opened.button}

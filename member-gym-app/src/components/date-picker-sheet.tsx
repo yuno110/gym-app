@@ -13,6 +13,9 @@ type Props = {
   /** 고르는 칸의 이름. 예: 시작일 */
   title: string;
   selected?: string;
+  /** 기간의 시작일과 한국의 오늘. Calendar에 그대로 넘긴다. */
+  start?: string;
+  today?: string;
   range?: DateRange;
   /** 고를 수 있는 범위를 알리는 글 */
   rangeText?: string;
@@ -22,7 +25,15 @@ type Props = {
 };
 
 /** 달력에서 하루를 고르는 시트. 날을 누르면 값을 넘기고 닫는다. 그냥 닫으면 값은 그대로다. */
-export function DatePickerSheet({ selected, range, rangeText, onSelect, ...sheet }: Props) {
+export function DatePickerSheet({
+  selected,
+  start,
+  today,
+  range,
+  rangeText,
+  onSelect,
+  ...sheet
+}: Props) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   // 폭이 좁은 폰에서도 날짜 칸이 44pt가 되도록 카드의 좌우 여백을 줄인다.
@@ -35,6 +46,8 @@ export function DatePickerSheet({ selected, range, rangeText, onSelect, ...sheet
       <View style={[styles.card, { backgroundColor: colors.surface, paddingHorizontal }]}>
         <Calendar
           selected={selected}
+          start={start}
+          today={today}
           range={range}
           onSelect={(date) => {
             onSelect(date);

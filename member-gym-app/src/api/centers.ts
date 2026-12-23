@@ -1,4 +1,5 @@
 import {
+  getPassHistory as readPassHistory,
   listMyCenters as readMyCenters,
   listPasses as readPasses,
   previewDisconnect as readDisconnectPreview,
@@ -6,6 +7,7 @@ import {
   type CenterSearch,
   type DisconnectPreview,
   type MyCenters,
+  type PassHistory,
   type PassList,
 } from '../../../contracts/generated/member';
 import { callApi } from './client';
@@ -51,6 +53,18 @@ export function listPasses(
 ): Promise<ApiResult<PassList>> {
   return callApi(
     (signal) => readPasses({ auth: accessToken, path: { centerId }, signal }),
+    cancelled,
+  );
+}
+
+/** 18. 수강권 하나의 사용 내역을 최신순으로 읽는다. */
+export function getPassHistory(
+  accessToken: string,
+  passId: string,
+  cancelled?: AbortSignal,
+): Promise<ApiResult<PassHistory>> {
+  return callApi(
+    (signal) => readPassHistory({ auth: accessToken, path: { passId }, signal }),
     cancelled,
   );
 }

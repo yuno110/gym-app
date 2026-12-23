@@ -37,3 +37,23 @@ test('14를 읽지 못했으면 취소도 다시 보내지 않는다', async (t)
   reject(t, 403, 'ACCESS_DENIED');
   assert.equal((await checkResend('token', cancel, lesson)).kind, 'rejected');
 });
+
+test('자정이 지나 오늘 시작하는 홀딩이 됐으면 안내를 본 회원의 것만 다시 보낸다', async (t) => {
+  let today = '2027-01-10';
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ ok: true, data: { active: [], requests: [], today }, error: null }),
+  );
+  const create = {
+    operation: 'create_hold',
+    requestId: 'r1',
+    input: { passId: 'p1', startsOn: '2027-01-11', requestedEnd: '2027-01-12' },
+  } as Command;
+  const check = async (warned: boolean) => {
+    const hold = { centerId: 'c1', passId: 'p1', warned };
+    return (await checkResend('token', create, undefined, hold)).kind;
+  };
+  assert.equal(await check(false), 'success');
+  today = '2027-01-11';
+  assert.equal(await check(false), 'rejected');
+  assert.equal(await check(true), 'success');
+});
