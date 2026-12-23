@@ -180,6 +180,8 @@ const styles = StyleSheet.create({
   sheet: {
     position: 'relative',
     marginTop: 'auto',
+    // 키보드가 떠서 자리가 모자라면 시트가 줄고 본문이 스크롤된다.
+    flexShrink: 1,
     borderTopLeftRadius: radius.r28,
     borderTopRightRadius: radius.r28,
   },
