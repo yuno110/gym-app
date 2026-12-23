@@ -3,12 +3,13 @@ import { disconnect, HEAD, reject, type FakeAuth } from './fake/auth'
 import { enterFromList, MOCKUP_CENTERS, openSwitch, staffCenter } from './fake/centers'
 import { logOut, move } from './fake/frame'
 import { button } from './fake/login'
-import { openAsAppAdmin, openAsAppAdminInCenter } from './fake/session'
+import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
 const [A, B] = [staffCenter('c1'), staffCenter('c2')]
 const [GANGBYEON, , , , SUSPENDED, UNISSUED] = MOCKUP_CENTERS as [typeof A, ...(typeof A)[]] & typeof MOCKUP_CENTERS
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
+const accessDenied = reject(403, 'ACCESS_DENIED')
 
 // 검색 칸의 읽어 주는 이름까지 본문의 글자에 들어간다.
 const HEAD_TEXT = (count = '') => `센터 목록${count}센터 이름이나 주소로 찾기`
@@ -37,14 +38,14 @@ async function openList(page: Page, server: FakeAuth, centers = MOCKUP_CENTERS) 
 
 /** 이 글자가 한 번이라도 화면에 나왔는지 지켜본다. 돌려주는 함수로 묻는다. */
 async function watchFor(page: Page, text: string) {
-  await page.evaluate((text) => {
+  const seen = await page.evaluateHandle((text) => {
     const seen = { count: 0 }
-    Object.assign(window, { seen })
     new MutationObserver(() => {
       if (document.body.textContent.includes(text)) seen.count += 1
     }).observe(document.body, { childList: true, subtree: true, characterData: true })
+    return seen
   }, text)
-  return () => page.evaluate(() => (window as unknown as { seen: { count: number } }).seen.count)
+  return () => seen.evaluate(({ count }) => count)
 }
 
 test('AW-70 none: 받은 센터를 순서대로 보이고 상세 자리에는 안내만 둔다', async ({ page, server }) => {
@@ -148,6 +149,49 @@ test('AW-70 noresult: 이름과 주소로 거르고, 검색어를 서버나 주�
   expect(server.calls()).toEqual(['refresh', 'me', 'platformCenters'])
 })
 
+test('AW-70 noresult: 영문은 대소문자를 가리지 않고 찾는다', async ({ page, server }) => {
+  await openList(page, server, [staffCenter('c1', { name: '가상 Pilates 센터' }), B])
+  await expect(rows(page)).toHaveCount(2)
+  await search(page).fill('pILATES')
+  await expect(rows(page)).toHaveCount(1)
+})
+
+test('AW-70 noresult: 한글을 조합하는 동안에는 없다고 하지 않고, 조합이 끝나면 맞는 결과를 보인다', async ({
+  page,
+  server,
+}) => {
+  await openList(page, server)
+  await expect(rows(page)).toHaveCount(8)
+  await search(page).focus()
+  const none = await watchFor(page, '찾는 센터가 없어요')
+  const zero = await watchFor(page, '센터 목록0곳')
+  const count = list(page).getByText(/^\d+곳$/)
+  const keyboard = await page.context().newCDPSession(page)
+  const compose = async (text: string, typed: string, places: string) => {
+    await keyboard.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+    await expect(search(page)).toHaveValue(typed)
+    await expect(count).toHaveText(places)
+  }
+  const finish = (text: string) => keyboard.send('Input.insertText', { text })
+
+  await compose('ㅅ', 'ㅅ', '8곳')
+  await compose('새', '새', '2곳')
+  await compose('샙', '샙', '2곳')
+  await finish('새')
+  await compose('벼', '새벼', '2곳')
+  await compose('벽', '새벽', '2곳')
+  await finish('벽')
+  await expect(rows(page)).toHaveCount(2)
+  await compose('ㅋ', '새벽ㅋ', '2곳')
+  expect(await none()).toBe(0)
+  expect(await zero()).toBe(0)
+
+  await finish('ㅋ')
+  await expect(search(page)).toHaveValue('새벽ㅋ')
+  await expect(count).toHaveText('0곳')
+  await expect(list(page)).toContainText('찾는 센터가 없어요')
+})
+
 test('AW-70 stale: 다시 읽지 못하면 목록을 두고 알리고, 다시 읽을 때까지 들어가지 못한다', async ({ page, server }) => {
   await openList(page, server)
   await expect(rows(page)).toHaveCount(8)
@@ -246,6 +290,14 @@ test('AW-02 센터 전환: 이름과 주소로 고르고, 볼 수 없는 화면�
   expect(await denied()).toBe(0)
 })
 
+test('AW-02 센터 전환: 목록을 새로 읽으면 상단 바의 정지 표시도 맞춘다', async ({ page, server }) => {
+  await openAsAppAdminInCenter(page, server)
+  await expect(banner(page)).toHaveText('앱 관리자 모드가상 센터 c1계정')
+  server.useCenters([{ ...A, centerStatus: 'suspended' }, B])
+  await openSwitch(page, A)
+  await expect(banner(page)).toContainText('가상 센터 c1정지')
+})
+
 test('AW-02 센터 전환: 목록을 처음 읽는 중, 실패, 다시 읽기 실패를 펼친 목록 안에서 알린다', async ({ page, server }) => {
   await openAsAppAdminInCenter(page, server)
   // 새로고침해 앞서 읽은 목록 없이 연다.
@@ -298,6 +350,13 @@ test('AW-70 뒤로 가기로 목록에 와도 센터에서 나온 것이다', as
   expect(await saved(page)).toEqual([])
 })
 
+/** 캐시에 남은 센터 조회의 키 */
+const centerQueries = (page: Page) =>
+  page.evaluate(async (query) => {
+    const { queryClient } = (await import(query)) as typeof import('../src/lib/query')
+    return queryClient.getQueryCache().findAll({ queryKey: ['center'] }).map(({ queryKey }) => queryKey)
+  }, '/src/lib/query.ts')
+
 /** "아직 열지 않은 메뉴" 자리에 센터를 조회하는 화면을 끼운다. 화면을 열기 전에 부른다. */
 async function readCenterInScreens(page: Page) {
   await page.route('**/src/app/NotOpenPage.tsx*', (route) =>
@@ -345,11 +404,56 @@ test('센터 전환: A → B → A로 돌아와도 앞 센터의 늦은 응답�
   await expect(answer).toHaveText(/^c1의 응답/)
 
   // 캐시에도 지금 전환 번호의 조회만 남는다.
-  const kept = await page.evaluate(async (query) => {
-    const { queryClient } = (await import(query)) as typeof import('../src/lib/query')
-    return queryClient.getQueryCache().findAll({ queryKey: ['center'] }).map(({ queryKey }) => queryKey)
-  }, '/src/lib/query.ts')
-  expect(kept).toEqual([['center', 1, 5, 'c1', 'staffCenters']])
+  expect(await centerQueries(page)).toEqual([['center', 1, 5, 'c1', 'classTypes', '수업 일정', 1]])
+})
+
+test('센터 전환: B로 옮긴 뒤 A의 403이 와도 B에 머문다', async ({ page, server }) => {
+  await readCenterInScreens(page)
+  server.useCenters([A, B])
+  await openAsAppAdmin(page, server)
+  const held = server.hold('class-types')
+  await enterFromList(page, A)
+  await held.arrived
+  await (await openSwitch(page, A)).getByRole('button', { name: B.name }).click()
+  await expect(page.locator('output')).toHaveText(/^c2의 응답/)
+  await page.getByLabel('메모').fill('B에서 적은 글')
+
+  server.forget()
+  server.next('class-types', accessDenied)
+  const late = page.waitForResponse('**/centers/c1/class-types')
+  held.release()
+  await (await late).finished()
+  // 화면을 한 번 더 옮겨 읽을 때까지 다시 확인하는 호출이 없어야 한다.
+  await expect(page.getByLabel('메모')).toHaveValue('B에서 적은 글')
+  await move(page, '/centers/c2/members')
+  await expect(page.getByRole('heading', { name: '회원 목록' })).toBeVisible()
+  await expect(page.locator('output')).toHaveText(/^c2의 응답/)
+  await expect(page).toHaveURL('/centers/c2/members')
+  expect(server.calls()).toEqual(['class-types'])
+})
+
+test('센터 전환: A의 조회가 갱신을 기다리는 사이 B로 옮기면 A를 다시 보내지 않는다', async ({ page, server }) => {
+  await readCenterInScreens(page)
+  server.useCenters([A, B])
+  await openAsAppAdmin(page, server)
+  const heldA = server.hold('class-types')
+  await enterFromList(page, A)
+  await heldA.arrived
+  const menu = await openSwitch(page, A)
+  await expect(menu.getByRole('list')).not.toHaveAttribute('inert')
+
+  server.expireTokens()
+  const refresh = server.hold('refresh')
+  heldA.release()
+  await refresh.arrived
+  const heldB = server.hold('class-types')
+  await menu.getByRole('button', { name: B.name }).click()
+  await heldB.arrived
+  heldB.release()
+  refresh.release()
+  await expect(page.locator('output')).toHaveText(/^c2의 응답/)
+  // A의 401, B의 401, 갱신한 뒤의 B
+  expect(server.bodies('class-types')).toHaveLength(3)
 })
 
 test('새로고침: 보던 센터를 이어 가고, 목록을 읽는 동안 막힌 화면이나 센터 화면을 미리 보이지 않는다', async ({
@@ -438,8 +542,6 @@ test('로그아웃하거나 세션이 끝나면 저장한 센터 ID를 지운다
   expect(await saved(page)).toEqual([])
 })
 
-const accessDenied = reject(403, 'ACCESS_DENIED')
-
 test('AW-70 403: 본인을 다시 확인하고 목록부터 다시 연다. 그래도 거절되면 되풀이하지 않는다', async ({ page, server }) => {
   server.next('platformCenters', accessDenied)
   await openList(page, server)
@@ -462,6 +564,95 @@ test('AW-70 403: 앱 관리자가 아니게 됐으면 그 계정의 첫 화면�
   await reload(page).click()
   await expect(page).toHaveURL('/centers/c1/classes')
   await expect(banner(page)).toHaveText('가상 센터 c1계정')
+})
+
+test('403: 떠난 화면의 늦은 거절은 그 자료만 지우고, 지금 화면과 적던 입력은 그대로 둔다', async ({ page, server }) => {
+  await readCenterInScreens(page)
+  await openAsHead(page, server)
+  const answer = page.locator('output')
+  const memo = page.getByLabel('메모')
+  await expect(answer).toHaveText(/^c1의 응답/)
+  const held = server.hold('class-types')
+  await move(page, '/centers/c1/members')
+  await held.arrived
+  await move(page, '/centers/c1/notices/new')
+  await expect(answer).toHaveText(/^c1의 응답/)
+  await memo.fill('쓰던 공지')
+
+  server.forget()
+  server.next('class-types', accessDenied)
+  held.release()
+  await expect.poll(() => centerQueries(page)).toEqual([['center', 1, 0, 'c1', 'classTypes', '공지 작성', 1]])
+  await expect(memo).toHaveValue('쓰던 공지')
+  await expect(page).toHaveURL('/centers/c1/notices/new')
+  expect(server.calls()).toEqual([])
+
+  // 그 화면을 다시 열어 또 거절되면 그때 확인하고 첫 화면으로 간다.
+  server.next('class-types', accessDenied)
+  await move(page, '/centers/c1/members')
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await expect(answer).toHaveText(/^c1의 응답/)
+  expect(server.calls()).toEqual(['class-types', 'me', 'centers', 'class-types'])
+})
+
+test('403: 한 화면의 조회 셋이 거절돼도 확인은 한 번이고, 다시 들어가 또 거절되면 되풀이하지 않는다', async ({
+  page,
+  server,
+}) => {
+  await readCenterInScreens(page)
+  await openAsHead(page, server)
+  const answer = page.locator('output')
+  await expect(answer).toHaveText(/^c1의 응답/)
+  server.forget()
+  // 하나는 첫 화면으로 돌아온 뒤에야 거절된다.
+  const held = server.hold('class-types')
+  server.next('class-types', accessDenied, accessDenied)
+  await move(page, '/centers/c1/dashboard')
+  await held.arrived
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await expect(answer).toHaveText(/^c1의 응답/)
+  server.next('class-types', accessDenied)
+  const late = page.waitForResponse('**/centers/c1/class-types')
+  held.release()
+  await (await late).finished()
+
+  server.next('class-types', accessDenied, accessDenied, accessDenied)
+  await move(page, '/centers/c1/dashboard')
+  await expect(answer).toHaveText('실패실패실패')
+  await expect(page).toHaveURL('/centers/c1/dashboard')
+  const reads = (count: number) => Array<string>(count).fill('class-types')
+  expect(server.calls()).toEqual([...reads(3), 'me', 'centers', ...reads(1), ...reads(3)])
+})
+
+test('403: 다시 확인하기 전에 보낸 조회의 늦은 거절은 새로 읽은 화면에 영향을 주지 않는다', async ({ page, server }) => {
+  await readCenterInScreens(page)
+  await openAsHead(page, server)
+  const answer = page.locator('output')
+  const heading = page.getByRole('heading', { name: '대시보드' })
+  await expect(answer).toHaveText(/^c1의 응답/)
+  const held = server.hold('class-types')
+  server.next('class-types', accessDenied, accessDenied)
+  await move(page, '/centers/c1/dashboard')
+  await held.arrived
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await move(page, '/centers/c1/dashboard')
+  await expect(heading).toBeVisible()
+  await expect(answer).toHaveText(/^(c1의 응답 \d+){3}$/)
+  server.next('class-types', accessDenied)
+  const late = page.waitForResponse('**/centers/c1/class-types')
+  held.release()
+  await (await late).finished()
+  await expect(answer).toHaveText(/^(c1의 응답 \d+){3}$/)
+
+  // 늦게 거절된 것과 같은 조회(첫째)만 다음에 거절돼도 처음처럼 다시 확인한다.
+  await move(page, '/centers/c1/members')
+  await expect(heading).toHaveCount(0)
+  await expect(answer).toHaveText(/^c1의 응답/)
+  server.forget()
+  server.next('class-types', accessDenied)
+  await move(page, '/centers/c1/dashboard')
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await expect.poll(() => server.calls().filter((name) => name === 'me')).toHaveLength(1)
 })
 
 test('SplitView: 상세 주소에서는 1024px보다 좁으면 상세만 보인다', async ({ page, server }) => {

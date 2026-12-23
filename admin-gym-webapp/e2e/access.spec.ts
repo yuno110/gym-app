@@ -130,6 +130,6 @@ test('later: 약관 게시와 앱 버전은 메뉴에 보이고 안내만 있다
     await expect(page.getByRole('heading', { name })).toBeFocused()
   }
   await look(page, ALL_WIDTHS)
-  expect(server.calls()).toEqual(['refresh', 'me', 'platformCenters'])
+  await expect.poll(server.calls).toEqual(['refresh', 'me', 'platformCenters'])
   await expect(button(page, '계정')).toBeVisible()
 })

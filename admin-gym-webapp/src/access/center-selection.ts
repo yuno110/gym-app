@@ -59,7 +59,11 @@ export function useEnterCenter() {
 
 // 세션이 바뀌면 고른 센터도 버린다. 새로고침해 남은 로그인을 이어 갈 때만 저장한 ID를 둔다.
 useSession.subscribe((now, before) => {
-  if (now.sessionNo === before.sessionNo) return
+  if (now.sessionNo === before.sessionNo) {
+    // 새로고침하는 사이 직원으로 로그인했을 수 있다. 직원은 센터를 고르지 않으므로 남기지 않는다.
+    if (now.view.phase === 'ready' && !now.view.isAppAdmin) leaveCenter()
+    return
+  }
   const reloaded = before.sessionNo === 0 && 'origin' in now.view && now.view.origin === 'reload'
   if (!reloaded) leaveCenter()
 })

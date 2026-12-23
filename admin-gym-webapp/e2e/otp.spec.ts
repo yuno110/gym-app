@@ -69,7 +69,7 @@ test('AW-01 qr: 키보드만으로 등록과 번호 확인까지 끝낸다', asy
   await page.keyboard.type(CODE)
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/platform/centers')
-  expect(server.calls()).toEqual(['refresh', 'login', 'enrollment', 'verify', 'me'])
+  await expect.poll(server.calls).toEqual(['refresh', 'login', 'enrollment', 'verify', 'me', 'platformCenters'])
   expect(server.bodies('verify')).toEqual([{ challengeId: 'fake-challenge', code: CODE }])
 })
 
@@ -147,7 +147,7 @@ test('AW-01 otp: 등록했으면 번호만 받고, 로그인되면 센터 목록
   await submitCode(page)
   await expect(page).toHaveURL('/platform/centers')
   // 앱 관리자에게는 소속을 묻지 않는다.
-  expect(server.calls()).toEqual(['refresh', 'login', 'verify', 'me'])
+  await expect.poll(server.calls).toEqual(['refresh', 'login', 'verify', 'me', 'platformCenters'])
   expect(server.requests[2]).toEqual({
     name: 'verify',
     body: { challengeId: 'fake-challenge', code: CODE },

@@ -1,0 +1,42 @@
+import { useRef, useState, type RefObject } from 'react'
+
+/** 검색 칸의 상태. SearchField에 그대로 넘긴다. */
+export type Search = {
+  inputRef: RefObject<HTMLInputElement | null>
+  value: string
+  /** composing이면 글자를 아직 조합하는 중이다. 조합이 끝나면 false로 한 번 더 부른다. */
+  onChange: (value: string, composing: boolean) => void
+}
+
+/**
+ * 받은 배열 안에서만 찾는다. 앞뒤 공백과 영문 대소문자는 가리지 않는다.
+ * "새벽"을 적는 사이의 "샙"처럼 조합하는 중에 결과가 없으면 앞의 결과를 그대로 두고, 조합이 끝나면 맞춘다.
+ *
+ *   const { found, search, clearSearch } = useListSearch(centers, ({ name, address }) => `${name} ${address}`)
+ */
+export function useListSearch<T>(items: T[] | undefined, textOf: (item: T) => string) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [value, setValue] = useState('')
+  /** 지금 결과를 거른 글자. 조합하는 중에는 칸의 글자보다 늦을 수 있다. */
+  const [applied, setApplied] = useState('')
+
+  function find(text: string) {
+    const wanted = text.trim().toLowerCase()
+    return items?.filter((item) => textOf(item).toLowerCase().includes(wanted))
+  }
+
+  function onChange(next: string, composing: boolean) {
+    setValue(next)
+    if (!composing || find(next)?.length) setApplied(next)
+  }
+
+  /** 검색어를 지우고 칸에 초점을 둔다. */
+  function clearSearch() {
+    onChange('', false)
+    inputRef.current?.focus()
+  }
+
+  const search: Search = { inputRef, value, onChange }
+  // 아직 읽지 못했으면 found가 undefined다.
+  return { found: find(applied), search, clearSearch }
+}

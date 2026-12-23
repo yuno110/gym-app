@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCenterSelection } from '@/access/center-selection'
 import { useCenterScope } from '@/access/scope'
-import { queryClient, queryKeys, type Condition, type QueryName } from '@/lib/query'
+import { dropUnwatchedQueries, isWatched, queryClient, queryKeys, type Condition, type QueryName } from '@/lib/query'
 import { restartEntry } from '@/session/refresh'
 import { useSession } from '@/session/session'
 import { callApi } from './client'
@@ -28,7 +28,7 @@ export function usePlatformQuery<T>(name: QueryName, conditions: Condition[], se
   const sessionNo = useSession((state) => state.sessionNo)
   return useQuery<T, QueryFailure>({
     queryKey: queryKeys.platform(sessionNo, name, ...conditions),
-    queryFn: () => read(JSON.stringify([sessionNo, name, conditions]), callApi(send)),
+    queryFn: ({ queryKey }) => read(queryKey, JSON.stringify([sessionNo, name, conditions]), callApi(send)),
   })
 }
 
@@ -47,8 +47,9 @@ export function useCenterQuery<T>(
   const centerId = useCenterScope()?.centerId ?? ''
   return useQuery<T, QueryFailure>({
     queryKey: queryKeys.center(sessionNo, scopeNo, centerId, name, ...conditions),
-    queryFn: () =>
+    queryFn: ({ queryKey }) =>
       read(
+        queryKey,
         JSON.stringify([sessionNo, centerId, name, conditions]),
         callApi((options) => send(options, centerId), { dropOnCenterChange: true }),
       ),
@@ -58,19 +59,36 @@ export function useCenterQuery<T>(
 
 /** 403을 받아 본인과 소속을 다시 확인하게 한 조회. 확인한 뒤에도 거절되면 확인을 되풀이하지 않는다. */
 const denied = new Set<string>()
+/** 403 때문에 본인과 소속을 다시 확인하게 한 횟수 */
+let rechecks = 0
 
-async function read<T>(id: string, call: Promise<ApiResult<T>>): Promise<T> {
+/** id는 전환 번호를 뺀 조회의 이름이다. 센터에 다시 들어가도 같은 조회인지 안다. */
+async function read<T>(queryKey: readonly unknown[], id: string, call: Promise<ApiResult<T>>): Promise<T> {
+  const rechecksBefore = rechecks
   const result = await call
   if (result.kind === 'success') {
     denied.delete(id)
     return result.data
   }
-  if (result.kind === 'rejected' && errorHandling(result.code) === 'recheck-access' && !denied.has(id)) {
+  if (result.kind === 'rejected' && errorHandling(result.code) === 'recheck-access') {
+    onDenied(queryKey, id, rechecks !== rechecksBefore)
+  }
+  throw new QueryFailure(result)
+}
+
+function onDenied(queryKey: readonly unknown[], id: string, alreadyRechecked: boolean) {
+  if (alreadyRechecked) {
+    // 함께 보낸 다른 조회의 403으로 이미 다시 확인했다. 한 번으로 합친다. 그사이 새로 보낸 것이 있으면 그 결과를 따른다.
+    if (!queryClient.getQueryState(queryKey)) denied.add(id)
+  } else if (!isWatched(queryKey)) {
+    // 이 조회를 보던 화면을 떠났다. 그 화면의 자료만 지우고 지금 화면은 그대로 둔다.
+    dropUnwatchedQueries()
+  } else if (!denied.has(id)) {
     denied.add(id)
+    rechecks += 1
     // 볼 수 없게 된 자료를 남기지 않고, 권한이 남은 첫 화면부터 다시 연다.
     void queryClient.cancelQueries()
     queryClient.clear()
     restartEntry()
   }
-  throw new QueryFailure(result)
 }

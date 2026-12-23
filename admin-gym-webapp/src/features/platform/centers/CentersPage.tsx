@@ -1,5 +1,5 @@
 import { Building, RotateCw, Search } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId } from 'react'
 import type { StaffCenters } from '../../../../../contracts/generated/admin/types.gen.js'
 import { leaveCenter, useEnterCenter } from '@/access/center-selection'
 import { cn } from '@/lib/utils'
@@ -10,16 +10,16 @@ import { ListHead } from '@/ui/ListHead'
 import { SearchField } from '@/ui/SearchField'
 import { SplitView } from '@/ui/SplitView'
 import { StateBlock } from '@/ui/StateBlock'
+import { useListSearch } from '@/ui/use-list-search'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { useStaffCenters } from './centers-queries'
 
 /** AW-70 센터 목록. 앱 관리자의 첫 화면이다. 상세 자리와 센터 생성은 단계 7에서 붙인다. */
 export function CentersPage() {
   const titleRef = useScreenTitle()
-  const searchRef = useRef<HTMLInputElement>(null)
   const [titleId, staleId] = [useId(), useId()]
-  const [search, setSearch] = useState('')
   const { data: centers, isError, isFetching, refetch } = useStaffCenters()
+  const { found, search, clearSearch } = useListSearch(centers, ({ name, address }) => `${name} ${address}`)
 
   // 메뉴로 왔든 뒤로 왔든 목록에 있으면 센터에서 나온 것이다.
   useEffect(leaveCenter, [])
@@ -30,13 +30,8 @@ export function CentersPage() {
     titleRef.current?.focus()
     reload()
   }
-  function clearSearch() {
-    setSearch('')
-    searchRef.current?.focus()
-  }
 
   const failed = isError && !isFetching
-  const found = centers && filterCenters(centers, search)
   return (
     <SplitView
       titleId={titleId}
@@ -51,13 +46,7 @@ export function CentersPage() {
             count={found && `${found.length}곳`}
             actions={<IconButton tone="neutral" icon={RotateCw} label="센터 목록 다시 읽기" onClick={reload} />}
           >
-            <SearchField
-              ref={searchRef}
-              label="센터 이름이나 주소로 찾기"
-              placeholder="센터 이름이나 주소"
-              value={search}
-              onChange={setSearch}
-            />
+            <SearchField label="센터 이름이나 주소로 찾기" placeholder="센터 이름이나 주소" search={search} />
             {centers && failed && <StateBlock kind="stale" id={staleId} onRetry={retry} />}
           </ListHead>
           {!centers && !failed && <StateBlock kind="loading" title="센터 목록을 불러오고 있어요" />}
@@ -104,12 +93,6 @@ export function CentersPage() {
       }
     />
   )
-}
-
-/** 받은 배열 안에서만 거른다. 검색어를 서버나 주소로 보내지 않는다. */
-function filterCenters(centers: StaffCenters, search: string): StaffCenters {
-  const wanted = search.trim().toLowerCase()
-  return centers.filter(({ name, address }) => `${name} ${address}`.toLowerCase().includes(wanted))
 }
 
 type RowProps = {

@@ -50,7 +50,7 @@ test('센터를 바꾸면 앞 센터의 조회만 취소하고 지운다. 센터
   const tab = await openSignedInTab(server.current, APP_ADMIN)
   tab.chooseCenter(A)
   const list = tab.queryKeys.platform(tab.sessionNo(), 'staffCenters')
-  const key = tab.queryKeys.center(tab.sessionNo(), selection(tab).scopeNo, 'c1', 'staffCenters')
+  const key = tab.queryKeys.center(tab.sessionNo(), selection(tab).scopeNo, 'c1', 'classTypes')
   tab.queryClient.setQueryData(list, ['센터 목록'])
   const held = server.current.hold(READ_A)
   const observer = new QueryObserver(tab.queryClient, { queryKey: key, queryFn: () => tab.readCenter('c1') })
@@ -88,6 +88,31 @@ test('만료된 센터 조회를 갱신하는 사이 센터를 바꾸면 그 조
   expect(await reading).toEqual({ kind: 'stale' })
   expect(server.current.routes()).toEqual([READ_A, REFRESH])
   expect(tab.view().phase).toBe('ready')
+})
+
+test('떠난 센터의 조회는 갱신에 실패해도 stale이다', async () => {
+  const tab = await openSignedInTab(server.current, APP_ADMIN)
+  tab.chooseCenter(A)
+  server.current.expireTokens()
+  server.current.next(REFRESH, async () => {
+    tab.chooseCenter(B)
+    return unavailable()
+  })
+  expect(await tab.readCenter('c1')).toEqual({ kind: 'stale' })
+  expect(tab.view().phase).toBe('ready')
+})
+
+test('갱신한 뒤 다시 보낸 조회도 그사이 센터를 바꾸면 stale이다', async () => {
+  const tab = await openSignedInTab(server.current, APP_ADMIN)
+  tab.chooseCenter(A)
+  server.current.next(READ_A, () => failure(401, 'SESSION_INVALID'))
+  const resent = server.current.hold(READ_A)
+  const reading = tab.readCenter('c1')
+  await resent.arrived
+  tab.chooseCenter(B)
+  resent.release()
+  expect(await reading).toEqual({ kind: 'stale' })
+  expect(server.current.routes()).toEqual([READ_A, REFRESH, READ_A])
 })
 
 test('떠난 센터의 조회라도 갱신이 401이면 세션을 끝낸다', async () => {
@@ -156,6 +181,17 @@ test('새로고침했는데 로그인이 끝나 있으면 저장한 ID를 지운
   const tab = await openTab()
   await tab.startSession()
   expect(tab.view()).toEqual({ phase: 'signed-out', reason: 'none' })
+  expect(savedInBrowser()).toBeNull()
+})
+
+test('새로고침하는 사이 직원으로 로그인했으면 확인이 끝났을 때 저장한 ID를 지운다', async () => {
+  const before = await openSignedInTab(server.current, APP_ADMIN)
+  before.chooseCenter(A)
+  server.current.signIn(HEAD)
+  const tab = await openTab()
+  await tab.startSession()
+  expect(tab.view()).toMatchObject({ phase: 'ready', isAppAdmin: false })
+  expect(selection(tab)).toMatchObject(NONE)
   expect(savedInBrowser()).toBeNull()
 })
 

@@ -21,7 +21,9 @@ export const queryClient = new QueryClient({
 /** 조회 이름. 겹치지 않게 여기에 모은다. 작업마다 자기 업무의 줄만 더한다. */
 export type QueryName =
   // 1-5 앱 관리자의 센터 목록
-  'staffCenters'
+  | 'staffCenters'
+  // 센터의 수업 종류. 화면은 3-3에서 만들고 지금은 센터 조회의 시험만 쓴다.
+  | 'classTypes'
 
 export type Condition = string | number | boolean | null
 
@@ -41,6 +43,17 @@ export const queryKeys = {
     name: QueryName,
     ...conditions: Condition[]
   ) => ['center', sessionNo, scopeNo, centerId, name, ...conditions] as const,
+}
+
+/** 이 조회를 보는 화면이 남아 있는지 */
+export function isWatched(queryKey: readonly unknown[]): boolean {
+  const query = queryClient.getQueryCache().find({ queryKey, exact: true })
+  return query !== undefined && query.getObserversCount() > 0
+}
+
+/** 떠난 화면의 조회를 모두 지운다. 지금 화면이 보는 조회는 남는다. */
+export function dropUnwatchedQueries() {
+  queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 })
 }
 
 /** 센터를 바꾸거나 나올 때 앞 센터의 조회를 취소하고 지운다. */
