@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  View,
+  type HostInstance,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { size, space } from '../theme/sizes';
+import { useTheme } from '../theme/theme-provider';
+import { focusForReader } from './accessibility';
+import { Fade } from './fade';
+import { IconButton } from './icon-button';
+import { useBottomSpace, useTabBarSpace } from './layout';
+import { Text } from './text';
+import { Toast, useToastMessage } from './toast';
+
+type Props = {
+  title: string;
+  /** 제목 바로 아래의 설명 */
+  lead?: string;
+  /** 상단 바의 내용. 하위 화면은 BackBar나 CloseBar, 탭 화면은 TabHeader를 쓴다. */
+  bar?: ReactNode;
+  children?: ReactNode;
+  /** 화면 아래에 고정하는 버튼 */
+  footer?: ReactNode;
+  /** 떠 있는 하단 탭이 있는 화면 */
+  hasTabBar?: boolean;
+  /** 탭 화면은 가려져도 남아 있으므로 지금 보이는지 알려 준다. */
+  active?: boolean;
+};
+
+/** 화면 틀: 상단 바 → 제목 → 본문(스크롤) → 하단 버튼. 모든 화면은 이 안에 내용을 넣는다. */
+export function Screen({
+  title,
+  lead,
+  bar,
+  children,
+  footer,
+  hasTabBar = false,
+  active = true,
+}: Props) {
+  const { colors } = useTheme();
+  const { top } = useSafeAreaInsets();
+  const footerBottom = useBottomSpace(space.s32);
+  const plainBottom = useBottomSpace(space.s20);
+  const tabBarSpace = useTabBarSpace();
+  const [footerHeight, setFooterHeight] = useState(0);
+  const toast = useToastMessage();
+
+  // 화면이 열리면 낭독은 상단 바가 아니라 제목에서 시작한다. 화면 전환이 끝나기를 잠깐 기다린다.
+  const titleRef = useRef<HostInstance>(null);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => focusForReader(titleRef), 400);
+    return () => clearTimeout(timer);
+  }, [active]);
+
+  const toastGap = hasTabBar ? tabBarSpace + space.s12 : footer ? space.s4 : plainBottom;
+  const contentBottom = hasTabBar ? tabBarSpace + space.s32 : footer ? space.s32 : footerBottom;
+  // 알림이 떠 있는 동안에도 마지막 항목까지 볼 수 있게 알림 높이만큼 더 비운다.
+  const toastRoom = toast ? size.touchMin + space.s24 : 0;
+
+  return (
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.fill, { backgroundColor: colors.bg, paddingTop: top }]}
+    >
+      <View style={styles.bar}>{bar}</View>
+      <View style={styles.fill}>
+        <ScrollView
+          style={styles.fill}
+          contentContainerStyle={[styles.content, { paddingBottom: contentBottom + toastRoom }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.head}>
+            <Text ref={titleRef} variant="title24" accessibilityRole="header">
+              {title}
+            </Text>
+          </View>
+          {lead && (
+            <Text color="muted" style={styles.lead}>
+              {lead}
+            </Text>
+          )}
+          {children}
+        </ScrollView>
+        <View pointerEvents="none" style={styles.topFade}>
+          <Fade height={space.s12} solid="top" />
+        </View>
+        {hasTabBar && (
+          <View pointerEvents="none" style={styles.bottomCover}>
+            <Fade height={space.s24} solid="bottom" />
+            <View style={{ height: tabBarSpace, backgroundColor: colors.bg }} />
+          </View>
+        )}
+      </View>
+      {footer && (
+        <View
+          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+          style={[styles.footer, { backgroundColor: colors.bg, paddingBottom: footerBottom }]}
+        >
+          <View pointerEvents="none" style={styles.footerFade}>
+            <Fade height={space.s24} solid="bottom" />
+          </View>
+          {footer}
+        </View>
+      )}
+      {toast && active && (
+        <Toast key={toast.id} message={toast} base={footer ? footerHeight : 0} gap={toastGap} />
+      )}
+    </KeyboardAvoidingView>
+  );
+}
+
+/** 바탕 위 묶음 제목. 웹의 h2에 해당한다. */
+export function SectionTitle({ children }: { children: string }) {
+  return (
+    <Text variant="heading18" accessibilityRole="header" style={styles.section}>
+      {children}
+    </Text>
+  );
+}
+
+/** 하위 화면의 상단 바. 막힌 화면은 onPress를 주지 않으면 자리만 비운다. */
+export function BackBar({ onPress }: { onPress?: () => void }) {
+  return onPress && <IconButton icon="back" label="뒤로" background="surface" onPress={onPress} />;
+}
+
+export function CloseBar({ onPress }: { onPress?: () => void }) {
+  return (
+    onPress && (
+      <View style={styles.right}>
+        <IconButton icon="close" label="닫기" onPress={onPress} />
+      </View>
+    )
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: size.barHeight,
+    paddingLeft: space.s16,
+    paddingRight: space.s6,
+  },
+  right: { marginLeft: 'auto' },
+  content: { paddingTop: space.s12, paddingHorizontal: space.s16, gap: space.s12 },
+  head: { paddingTop: space.s8, paddingHorizontal: space.s4, paddingBottom: space.s4 },
+  lead: { marginTop: -space.s12, marginBottom: space.s6, paddingHorizontal: space.s4 },
+  section: { marginTop: space.s12, paddingHorizontal: space.s6 },
+  topFade: { position: 'absolute', left: 0, right: 0, top: 0 },
+  bottomCover: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  footer: { paddingTop: space.s8, paddingHorizontal: space.s16, gap: space.s10 },
+  footerFade: { position: 'absolute', left: 0, right: 0, top: -space.s24 },
+});
