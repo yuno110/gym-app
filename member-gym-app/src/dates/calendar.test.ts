@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  addDays,
   addMonths,
   dateLabel,
   daysUntil,
@@ -11,6 +12,8 @@ import {
   koreanToday,
   monthLabel,
   shortDateLabel,
+  timeRangeLabel,
+  weekOf,
   weeksOf,
 } from './calendar.ts';
 
@@ -79,4 +82,18 @@ test('요일 없는 날짜와 남은 날수', () => {
   assert.equal(shortDateLabel('2028-01-18', '2027-01-10'), '2028년 1월 18일');
   assert.equal(daysUntil('2027-03-31', '2027-01-10'), 80);
   assert.equal(daysUntil('2027-01-10', '2027-01-10'), 0);
+});
+
+test('한 주는 일요일부터 토요일까지이고 해가 바뀌어도 이어진다', () => {
+  const week = ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'];
+  assert.deepEqual(weekOf('2026-12-27'), week);
+  assert.deepEqual(weekOf('2026-12-31'), week);
+  assert.deepEqual(weekOf('2027-01-02'), week);
+  assert.equal(addDays('2027-01-01', -1), '2026-12-31');
+  assert.equal(addDays('2028-02-28', 1), '2028-02-29');
+});
+
+test('수업 시간은 한국 시각의 시작과 끝이다', () => {
+  assert.equal(timeRangeLabel('2027-01-13T01:00:00Z', '2027-01-13T02:00:00Z'), '10:00~11:00');
+  assert.equal(timeRangeLabel('2027-01-13T14:30:00Z', '2027-01-13T15:30:00Z'), '23:30~00:30');
 });

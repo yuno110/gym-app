@@ -1,5 +1,5 @@
 import type { MyCenters } from '../../../contracts/generated/member';
-import { hasFailed } from '../queries/member-queries';
+import { ACCESS_LOST, hasFailed } from '../queries/member-queries';
 
 export type Center = MyCenters['active'][number];
 
@@ -18,6 +18,26 @@ export type ReadState = {
 
 /** 읽는 중임을 보일 때인지. 실패를 보이면서 조용히 다시 읽는 동안은 아니다. */
 export const isRefreshing = (read: ReadState) => read.isFetching && !hasFailed(read);
+
+/** 센터 안의 조회를 아직 내용으로 보일 수 없는 까닭 */
+export type NoBody = 'loading' | 'access-lost' | 'centers-failed' | 'failed';
+
+/** 센터 안의 조회 하나와 내 센터 목록(09)의 상태로 본문을 정한다. */
+export function getBody<T>(
+  read: ReadState & { data?: T | typeof ACCESS_LOST },
+  centers: ReadState,
+): { kind: NoBody } | { kind: 'ready'; data: T } {
+  if (read.data === ACCESS_LOST) {
+    if (isRefreshing(read)) return { kind: 'loading' };
+    // 09를 다시 읽는 중이다. 센터가 목록에서 빠졌으면 곧 다른 센터나 센터 없음으로 바뀐다.
+    if (isRefreshing(centers)) return { kind: 'access-lost' };
+    // 목록에 그대로 있으면 이 내용만 다시 읽게 한다.
+    return { kind: hasFailed(centers) ? 'centers-failed' : 'failed' };
+  }
+  // 다시 읽기에 실패해도 전에 받은 내용은 그대로 보인다.
+  if (read.data === undefined) return { kind: hasFailed(read) ? 'failed' : 'loading' };
+  return { kind: 'ready', data: read.data as T };
+}
 
 /** 이미 보이는 내용 위에 놓는 안내. 처음 읽는 중이거나 보일 내용이 없는 실패는 본문이 보여 준다. */
 export type ReadStatus = {

@@ -10,7 +10,10 @@ import {
 } from '@tanstack/react-query';
 
 import type {
+  CalendarDays,
   CenterSearch,
+  ClassDetail,
+  ClassList,
   DisconnectPreview,
   Login,
   MyCenters,
@@ -83,6 +86,12 @@ function setUp(t: TestContext) {
         wait(`17 ${centerId}`, signal) as Promise<ApiResult<PassList>>,
       searchCenters: (_token, query, signal) =>
         wait(`05 ${query}`, signal) as Promise<ApiResult<CenterSearch>>,
+      listClasses: (_token, centerId, day, signal) =>
+        wait(`13 ${centerId} ${day}`, signal) as Promise<ApiResult<ClassList>>,
+      getClass: (_token, classId, signal) =>
+        wait(`14 ${classId}`, signal) as Promise<ApiResult<ClassDetail>>,
+      getCalendar: (_token, centerId, { fromDate, untilDate }, signal) =>
+        wait(`15 ${centerId} ${fromDate} ${untilDate}`, signal) as Promise<ApiResult<CalendarDays>>,
       previewDisconnect: (_token, centerId, signal) =>
         wait(`11 ${centerId}`, signal) as Promise<ApiResult<DisconnectPreview>>,
     },
@@ -609,4 +618,64 @@ test('연결 끊기 미리보기(11)는 닫으면 버리고, 다시 열면 새�
   t.after(again.subscribe(() => {}));
   assert.equal(again.getCurrentResult().data, undefined);
   assert.deepEqual(calls, ['11 a', '11 a']);
+});
+
+const classesOf = (title: string) => ({ kind: 'success', data: [{ title }] }) as const;
+
+test('날짜를 빠르게 넘겨도 늦게 온 이전 날의 수업은 버리고 요청도 끊는다', async (t) => {
+  const { client, queries, calls, signals, reply } = setUp(t);
+  const screen = new QueryObserver(client, queries.classes(owner, 'a', '2027-01-13'));
+  t.after(screen.subscribe(() => {}));
+  screen.setOptions(queries.classes(owner, 'a', '2027-01-14'));
+  await settle();
+  assert.deepEqual(calls, ['13 a 2027-01-13', '13 a 2027-01-14']);
+  assert.deepEqual(signals.map((signal) => signal.aborted), [true, false]);
+
+  await reply('13 a 2027-01-14', classesOf('14일 수업'));
+  await reply('13 a 2027-01-13', classesOf('13일 수업'));
+  assert.deepEqual(screen.getCurrentResult().data, [{ title: '14일 수업' }]);
+});
+
+test('다시 읽을 때는 보고 있는 날짜와 달만 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const list = new QueryObserver(client, queries.classes(owner, 'a', '2027-01-13'));
+  const calendar = new QueryObserver(client, queries.calendar(owner, 'a', '2027-01-01', '2027-02-01'));
+  t.after(list.subscribe(() => {}));
+  t.after(calendar.subscribe(() => {}));
+  await reply('13 a 2027-01-13', classesOf('13일 수업'));
+  await reply('15 a 2027-01-01 2027-02-01', { kind: 'success', data: [] });
+  list.setOptions(queries.classes(owner, 'a', '2027-01-14'));
+  calendar.setOptions(queries.calendar(owner, 'a', '2027-02-01', '2027-03-01'));
+  await settle();
+  await reply('13 a 2027-01-14', classesOf('14일 수업'));
+  await reply('15 a 2027-02-01 2027-03-01', { kind: 'success', data: [] });
+
+  calls.length = 0;
+  queries.readAgain();
+  await settle();
+  assert.deepEqual(calls.sort(), ['13 a 2027-01-14', '15 a 2027-02-01 2027-03-01']);
+});
+
+test('센터를 떠나면 달력, 수업 목록, 상세가 함께 지워진다', async (t) => {
+  const { client, queries } = setUp(t);
+  const keys = [
+    queries.classes(owner, 'a', '2027-01-13').queryKey,
+    queries.calendar(owner, 'a', '2027-01-01', '2027-02-01').queryKey,
+    queries.classDetail(owner, 'a', 'l1').queryKey,
+  ];
+  for (const key of keys) client.setQueryData(key as readonly unknown[], []);
+  queries.forgetCenter(owner, 'a');
+  assert.deepEqual(keys.map((key) => client.getQueryData(key)), [undefined, undefined, undefined]);
+});
+
+test('볼 수 없게 된 수업을 열면 상세를 지우고 09를 다시 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const mine = new QueryObserver(client, queries.centers(owner));
+  t.after(mine.subscribe(() => {}));
+  await reply('09', { kind: 'success', data: {} });
+  const sheet = new QueryObserver(client, queries.classDetail(owner, 'a', 'l1'));
+  t.after(sheet.subscribe(() => {}));
+  await reply('14 l1', denied);
+  assert.equal(sheet.getCurrentResult().data, ACCESS_LOST);
+  assert.deepEqual(calls, ['09', '14 l1', '09']);
 });

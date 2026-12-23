@@ -106,7 +106,10 @@ test('순서 저장은 센터의 변경과 함께 보낼 수 있고, 저장끼�
 });
 
 test('처리됐을 때만 다시 읽기에 done을 알린다', async (t) => {
-  const { commands, state } = setUp(t, { send: [ok, rejected(403, 'ACCESS_DENIED')] });
+  const { commands, state } = setUp(t, {
+    send: [ok, rejected(403, 'ACCESS_DENIED')],
+    find: [unknown],
+  });
   await commands.run(owner, disconnect);
   assert.equal(state.done, true);
   await commands.run(owner, disconnect);
@@ -229,6 +232,43 @@ test('X8이 접근을 거절하면 확인과 재전송을 멈춘다', async (t) 
   assert.equal((await commands.run(owner, join)).kind, 'denied');
   assert.equal(names(), 'send find');
   assert.equal(disk.saved, null);
+});
+
+test('12가 이미 끊긴 센터라고 하면 X8로 내가 끊은 것인지 확인한다', async (t) => {
+  const { commands, names, state } = setUp(t, {
+    send: [rejected(403, 'ACCESS_DENIED')],
+    find: [lost, done],
+  });
+  const running = commands.run(owner, disconnect);
+  await Promise.resolve();
+  t.mock.timers.tick(0);
+  for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  t.mock.timers.tick(3_000);
+  assert.equal((await running).kind, 'done');
+  assert.equal(state.done, true);
+  assert.equal(names(), 'send find find');
+});
+
+for (const [name, reply] of [
+  ['기록이 없으면', unknown],
+  ['X8도 접근을 거절하면', rejected(403, 'ACCESS_DENIED')],
+] as const) {
+  test(`12가 이미 끊긴 센터라고 하고 ${name} 다시 보내지 않고 거절로 끝낸다`, async (t) => {
+    const { commands, names, state } = setUp(t, {
+      send: [rejected(403, 'ACCESS_DENIED')],
+      find: [reply],
+    });
+    assert.equal((await commands.run(owner, disconnect)).kind, 'denied');
+    assert.equal(state.done, false);
+    assert.equal(names(), 'send find');
+  });
+}
+
+test('12가 아닌 변경의 접근 거절은 X8로 묻지 않고 거절로 끝낸다', async (t) => {
+  const { commands, names } = setUp(t, { send: [rejected(403, 'ACCESS_DENIED')] });
+  const outcome = await commands.run(owner, cancel);
+  assert.deepEqual(outcome, { kind: 'rejected', code: 'ACCESS_DENIED', refreshed: true });
+  assert.equal(names(), 'send');
 });
 
 test('끊겨 있거나 앱이 뒤에 있으면 저절로 확인하지 않고, 돌아오면 바로 한다', async (t) => {

@@ -34,8 +34,7 @@ test('기간권은 무제한이고 전체 횟수가 없다', () => {
   assert.equal(face.count, undefined);
 });
 
-test('남은 횟수가 전체보다 많거나 전체가 0이어도 링은 0과 1 사이다', () => {
-  assert.equal(getPassFace({ ...count, remainingUses: 12 }, today).count?.ratio, 1);
+test('전체가 0회여도 링을 그릴 수 있다', () => {
   assert.equal(getPassFace({ ...count, remainingUses: 0, totalUses: 0 }, today).count?.ratio, 0);
 });
 

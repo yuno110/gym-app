@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { ColorRole } from '../theme/colors';
 import { radius, space } from '../theme/sizes';
 import { useTheme } from '../theme/theme-provider';
 import { Text } from './text';
@@ -30,16 +31,18 @@ export function Card({ title, content, children }: Props) {
 type LabelValueProps = {
   label: string;
   value: string;
+  /** 값의 색 */
+  color?: ColorRole;
   /** 값 오른쪽의 글자 버튼 */
   action?: ReactNode;
 };
 
 /** 카드 안의 라벨·값 줄. 라벨은 왼쪽, 값은 오른쪽 끝에 맞춘다. */
-export function LabelValue({ label, value, action }: LabelValueProps) {
+export function LabelValue({ label, value, color, action }: LabelValueProps) {
   const row = (
     <View accessible accessibilityLabel={`${label} ${value}`} style={styles.labelValue}>
       <Text color="muted">{label}</Text>
-      <Text weight={700} style={styles.value}>
+      <Text weight={700} color={color} style={styles.value}>
         {value}
       </Text>
     </View>
