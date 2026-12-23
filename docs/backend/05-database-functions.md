@@ -150,7 +150,7 @@ core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종�
 | `create_push_outbox()` | 21 INSERT 문장이 끝날 때 도는 트리거. 알림이 생기는 길이 늘어도 빠지지 않는다. 한 문장의 알림 전체를 한 번에 처리하고 기기를 id 순서로 FOR KEY SHARE 잠근다 |
 | `due_push(t,limit)` | 도래한 pending과 점유가 끝난 sending의 id. 잠그지 않는다 |
 | `claim_push(t,id,lease_seconds)` | 8절 1번. 이미 6번 시도한 채 점유가 끝난 행은 failed(`lease_expired`)로 끝낸다 |
-| `prepare_push(t,id,attempt)` | 8절 2번. `ready`와 발송 값 또는 `skipped`를 준다. 참조는 Spring이 만든다. 알림이 생긴 지 24시간이 지났으면 skipped(`expired`), 그 밖의 불허는 skipped(`not_receivable`)다 |
+| `prepare_push(t,id,attempt)` | 8절 2번. `ready`와 발송 값 또는 `skipped`를 준다. 참조는 Spring이 만든다. 알림이 생긴 지 24시간이 지났으면 skipped(`expired`), 그 밖의 불허는 skipped(`not_receivable`)다. V38부터 지운 공지의 알림도 불허다 |
 | `finish_push(t,id,attempt,result,error_code,V,S,registered_at,ticket)` | 8절 3번. result는 sent·retry·failed·unregistered다. retry는 다음 간격이 없으면 failed가 된다 |
 | `close_push(t,all,limit)` | 켜져 있으면 24시간 넘게 밀린 pending을 skipped(`expired`)로, 꺼져 있으면 남은 pending과 점유가 끝난 sending을 모두 skipped(`disabled`)로 끝낸다 |
 | `claim_receipts(t,limit)`·`finish_receipt(t,id,ticket,result,error_code)` | 티켓을 받은 지 15분 뒤부터 15분마다 영수증을 확인한다. 24시간이 지나면 그만둔다. 일시 오류면 다시 pending, 무효 토큰이면 보낼 때와 같은 등록만 지운다 |
@@ -159,6 +159,7 @@ core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종�
 | `skip_disconnected_push(C,N)` | `core.disconnect`가 12·38 거래에서 부른다. 그 회원의 23을 id순 FOR KEY SHARE로 잠근 뒤 24를 바꾼다. 34는 계정 삭제 연쇄로 24가 사라진다 |
 
 - **순서** · 23 → 24 순으로 잠근다. 업체를 부르는 동안에는 DB 거래를 열어 두지 않는다. 겹치는 일끼리의 순서는 [아래 표](#push-locks)에 있다.
+- **지운 공지(V38)** · 준비, E6, E7이 함께 쓰는 `push_receivable`이 20에 지우지 않은 공지가 있는지 본다. 삭제가 24를 잠그거나 바꾸지 않으므로 잠금 순서는 그대로다. 준비가 삭제보다 먼저 끝난 신호는 나갈 수 있지만 E6·E7이 빈 배열이라 내용이 보이지 않는다.
 - **재시도** · 30초 → 2분 → 10분 → 1시간 → 6시간이라 최대 6번 시도한다. 알림이 생긴 지 24시간이 지나면 남은 횟수와 관계없이 끝난다.
 - **발송 스위치** · `gym.push.enabled`(기본 꺼짐)를 DB 연결마다 설정값 `gym.push_enabled`로 넘긴다. 꺼져 있으면 24를 만들지 않아 나중에 켜도 밀린 것이 나가지 않는다.
 - **작업자** · 발송은 `@Scheduled`가 아니라 자기 스레드 하나로 5초마다 돈다. ShedLock을 쓰지 않고 행 점유로 여러 서버의 중복을 막는다. 한 요청에 최대 100건을 보낸다.
@@ -453,8 +454,9 @@ core.refresh_exhaustion(P) → exhausted_on:d?는 발급·확정·취소·조정
 
 | 주체·입력 → 결과 | 처리·예 |
 |---|---|
-| 관리자 publish_announcement(title,body,is_pinned) → G | 센터 실행 통로로 20(C,A,제목,본문,고정,published_at) 생성 → 08.active별 announcement 생성이다. 공백 제목·본문은 INVALID_INPUT, 알림 생성 실패는 게시도 롤백한다. 수정·삭제는 P0에 없다. V33 구현. 상한은 `core.publish_announcement`가 새로 저장할 때만 검사하고, 알림은 `core.notify_announcement`가 한 문장으로 모두 만든다. |
-| 회원 list_announcements(C), get_announcement(C,G), 관리자 list_center_announcements(C), get_center_announcement(C,G) (V33) | 20을 is_pinned 내림차순, published_at 내림차순, id 순으로 읽어 G·제목·고정·게시일을 반환한다. 상세는 본문을 더한다. 타 센터 G는 ACCESS_DENIED다. 회원은 등록을 먼저, 센터 정지를 그다음에 보고 정지면 G와 무관하게 STATE_CHANGED다. |
+| 관리자 publish_announcement(title,body,is_pinned) → G | 센터 실행 통로로 20(C,A,제목,본문,고정,published_at) 생성 → 08.active별 announcement 생성이다. 공백 제목·본문은 INVALID_INPUT, 알림 생성 실패는 게시도 롤백한다. V33 구현. 상한은 `core.publish_announcement`가 새로 저장할 때만 검사하고, 알림은 `core.notify_announcement`가 한 문장으로 모두 만든다. |
+| 관리자 update_announcement(G,title,body,is_pinned) → G, delete_announcement(G) → G (V38) | 글자 상한 → 센터 잠금·자격·정지 → 공지 순서로 본다. 이 센터에서 지운 G는 STATE_CHANGED, 다른 센터의 G와 없는 G는 똑같이 ACCESS_DENIED다. 수정은 세 값을 통째로 바꾸고 나중 저장이 남으며 같은 값도 성공한다. published_at은 그대로다. 삭제는 제목과 본문을 NULL로 비우고 deleted_at을 적는다. 21과 24는 만들지도 고치지도 잠그지도 않는다. |
+| 회원 list_announcements(C), get_announcement(C,G), 관리자 list_center_announcements(C), get_center_announcement(C,G) (V33) | 20을 is_pinned 내림차순, published_at 내림차순, id 순으로 읽어 G·제목·고정·게시일을 반환한다. 상세는 본문을 더한다. 타 센터 G는 ACCESS_DENIED다. 회원은 등록을 먼저, 센터 정지를 그다음에 보고 정지면 G와 무관하게 STATE_CHANGED다. V38부터 지운 G는 목록에서 빠지고, 상세는 위 확인을 모두 지난 뒤 ANNOUNCEMENT_DELETED(GA025)다. |
 | 회원 list_notifications(C?) | 21 본인의 표시 범위에서 created_at 최신순으로 F·C·종류·제목·본문·시각·read_at·이동 정보를 반환한다. C가 없으면 전역 예외만, 지정 시 현재 active일 때만 그 일반 내역을 더한다. 미등록은 ACCESS_DENIED다. V15의 함수와 RLS가 같은 t에서 세션·본인·30일 미만·등록 조건을 확인한다. 읽음 처리는 하지 않는다. 관리자는 접근할 수 없다. |
 | 회원 mark_read(C?,F) → F, mark_all_read(C?) → OK (V33) | 동일 범위의 read_at IS NULL만 현재 시각으로 바꾼다. 이미 읽은 시각은 유지한다. 단건 범위 밖은 ACCESS_DENIED다. 모두 읽음은 다른 센터 일반 건을 보존하고, 잠금을 기다리기 전에 보이던 미읽음만 골라 처리하는 동안 확정된 알림은 그대로 둔다. 본인 01을 잠그고 25에 결과를 남긴다. 센터는 잠그지 않는다. |
 | 회원 set_push_preferences(push_enabled?,items:jsonb?) → OK | 적어도 한 변경이 필요하다. 01 전체 값과 22의 (N,kind)별 enabled를 삽입·갱신한다. items는 12종 중 서로 다른 kind:s와 enabled:b의 배열이다. 모르는 종류는 전체 거절한다. 전체 OFF여도 21은 생성한다. |
@@ -616,7 +618,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 17 bookings | book_class, join_waitlist, admin_book, close_bookings, promote_waitlist, set_attendance, due_centers, expire_waits, remind_classes, notify |
 | 18 booking_events | record_booking_event |
 | 19 pass_ledger | apply_ledger, get_pass_history |
-| 20 announcements | publish_announcement, list_announcements |
+| 20 announcements | publish_announcement, update_announcement, delete_announcement, list_announcements, get_announcement, push_receivable |
 | 21 notifications | notify, remind_classes, remind_passes, mark_read, mark_all_read, prune_notifications |
 | 22 notification_preferences | set_push_preferences, prepare_push |
 | 23 push_devices | register_device, remove_device, 32 삭제 연쇄, prune_command_results의 원 세션 판정 |

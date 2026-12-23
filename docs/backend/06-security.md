@@ -286,7 +286,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 17 bookings | RIU 등록 | RIU 해당 C | 정리·승격 RU, 알림 생성 R 원인·U 수업 알림 표식만, 명단 응답은 확정·유효 대기의 B·M·이름·상태·순번·출석과 예약 관리가 허용된 확정 건의 대조값만 제공한다. P는 내부 대조용이다. C·M·L·P 일치, 집계 외 회원은 자기 B만, 이력 전용은 원장과 연결된 본인 B의 C·M·P·B·L·status만 R. 알림 표식 변경 시 updated_at 자동 기록 |
 | 18 booking_events | – | R 이용 이력 | 사건 RI 순번 확인·추가. 해당 B 전후와 원인만, 알림 표식 단독 변경 제외 |
 | 19 pass_ledger | R 등록 | R 해당 C | 원장 RI 해당 P 순번·증감, 소진·알림 원인 R. 회원은 debit·refund·adjust의 표시값만 반환, 이력 전용 R에 C·P·booking_id·kind·entry_no 포함, note 비공개 |
-| 20 announcements | R 등록 | RI 해당 C | 생성 전용 R 해당 G의 id·C·제목·본문 요약용 원문, 회원·관리자 조회는 위 열 정책, 게시 시 C와 실제 처리자(센터 A 또는 앱 관리자 처리 기록) 고정. 수정·삭제 없음 |
+| 20 announcements | R 등록 | RI 해당 C | 생성 전용 R 해당 G의 id·C·제목·본문 요약용 원문, 회원·관리자 조회는 위 열 정책, 게시 시 C와 실제 처리자(센터 A 또는 앱 관리자 처리 기록) 고정. [V38](#v38-app)부터 접수한 공지 하나의 제목·본문·고정과 삭제 표시만 U. 행 삭제 없음 |
 | 21 notifications | RU 본인 | – | 생성 RI 수신자·사건 키와 생성 시각 확인, 해제 R N·F·C·종류, 준비 R 관계·종류·수명·push_before, 수신·복구 R 여기에 제목·본문·이동 정보 추가, 정리 RD, 탈퇴 연쇄. 읽음 변경은 미읽음의 read_at만 |
 | 22 notification_preferences | RIU 본인 | – | 생성·준비·수신·복구 R 대상 N·kind·enabled, 탈퇴 연쇄. N·종류 고정, enabled만 변경 |
 | 23 push_devices | RIUD 기기 등록·종료 | – | 생성 R member_id·session_id·id만, 준비·결과·수신·복구 R 대상 N·S·V·등록 시각, 준비만 추가 R token, 결과 D 확정 무효만, 결과 보존 판정 R, 세션 삭제·탈퇴 연쇄. 등록 시 R은 같은 N·S 또는 제출 토큰 일치 행, D는 그중 교체·인계 대상만 허용, 토큰 반환은 발송 준비 전용 |
@@ -317,7 +317,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 06~10 | 06 탈퇴 선별 SELECT USING은 member_id=N만, 탈퇴 DELETE USING은 member_id=N AND status='pending'. 결정·취소는 pending, 거절 카드 종료·회원 삭제는 표시 중 rejected. 07 검산 SELECT USING은 보존한 (C,J,N)과 세 키가 모두 일치할 때만. 연결 종료는 active, 탈퇴는 disconnected도 포함 | 새 신청은 pending, 결정 시 A와 시각 필수. 08은 승인 시 active, 해제 시 disconnected, 탈퇴 시 withdrawn의 N·순서·시각 조합 강제. 동의·사본·이력은 추가만 |
 | 11~13 | 현재 C의 설정과 종류, 폐강은 미폐강만 | 설정·회차 허용 열 분리, 정원과 시각 순서 검사, 종류 추가만. C 이동 불가 |
 | 14~16 | 등록 회원 조회·홀딩은 미회수 권, 취소·종료는 미취소 홀딩. 지난 상세 전용 R은 등록 C·본인 M·지난 노출 L의 confirmed B가 사용한 같은 C·M의 회수 P만 허용하며 이름만 반환. 복구·관리 조회는 회수 상태도 필요 | 발급 때 M과 허용 K 고정, 잔여·기간·홀딩 전후는 원장과 일치. 회원 홀딩 변경으로 P·소유자 교체 불가 |
-| 17~20 | 승격은 waiting, 출석·수업 알림 표식은 confirmed, 취소는 대상 상태 일치 | 생성은 waiting 또는 confirmed, 승격은 confirmed, 취소·종료는 cancelled 또는 expired. C·M·L 고정. 사건·원장·공지는 추가만 |
+| 17~20 | 승격은 waiting, 출석·수업 알림 표식은 confirmed, 취소는 대상 상태 일치 | 생성은 waiting 또는 confirmed, 승격은 confirmed, 취소·종료는 cancelled 또는 expired. C·M·L 고정. 사건·원장은 추가만. 20은 V38부터 접수한 공지 하나만 고치고, 지운 행은 다시 고치지 못한다 |
 | 21~24 | 읽음은 30일 미만 미읽음, 정리는 만료 건. 기기 삭제는 본인 S 종료·제출 토큰 인계·본인 N·S의 토큰 변경 또는 reset=true 교체·소멸·확정 무효만. 해제 UPDATE USING은 21로 같은 N·F·C 일반 건을 확인한 pending·sending만. 해제 SELECT USING에는 같은 관계의 skipped·기한 NULL도 포함. 점유와 발송은 5절 상태별 제한 | 새 알림 미읽음, 읽음 후 시각 필수. 기기 삽입은 검증한 N·S와 제출 토큰만, 갱신은 동일 N·S·토큰의 reset=false에서 플랫폼·등록 시각만. 발송 생성 pending, 점유 sending에만 기한 필수, 해제 WITH CHECK는 같은 일반 건의 skipped와 lease_until NULL만, 종료 시 기한 제거. 준비 승인은 sending에서 NULL → 현 시도 번호만 허용 |
 | 25~28, 31~35 | 참조 제거는 해당 신청 결과, 삭제는 탈퇴 관련 결과와 같은 거래의 Q만. 빌드 수정은 같은 플랫폼. 32·33 삭제는 해당 세션·계정만 | 결과 변경은 해당 참조 NULL만, updated_at은 자동 기록, 26 수정 금지. 빌드는 0 이상 최소 ≤ 최신. 33 회전은 used_at NULL → 시각만, 35 해제는 cleared_at NULL → 시각만 |
 | 36 | 24시간 경과한 조회 행만 정리 | UPDATE 금지. 가입 여부와 전화번호·IP 원문을 넣을 열이 없다 |
@@ -371,7 +371,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | 45~49 | issue_pass, revoke_pass, change_pass_end, adjust_uses, admin_cancel_hold | 관리자 접수 | 45·46 수강권 관리, 47~49 최고 관리자. C·M·P·H 확인, 발급 A가 달라도 같은 C의 권만 |
 | Y10 | admin_create_hold | 관리자 접수 | 수강권 관리([V32](#v32-app)). 같은 C의 권·active 회원·미회수 확인 뒤 19와 같은 판정 |
 | 50~53 | admin_book, admin_cancel_booking, admin_cancel_wait, set_attendance | 관리자 접수 | 50·52 최고 관리자, 51 예약 관리와 확정 대상·경고·사유 재검사. 53은 출석 체크 권한([V29](#v29-app)) |
-| 54 | publish_announcement | 관리자 접수 | 해당 C의 게시와 active 수신자만 |
+| 54, 공지 수정·삭제 | publish_announcement, update_announcement, delete_announcement([V38](#v38-app)) | 관리자 접수 | 해당 C의 게시와 active 수신자만. 수정·삭제는 해당 C의 G 하나만이고 21은 건드리지 않는다 |
 
 [PASS-09](../foundation/02-requirements.md)의 사용·복구 이력은 get_pass_history와 list_passes의 이력 반환 부분에만 2절의 전용 정책을 적용한다. 요청 P(목록은 해당 C의 허용 P별)에서 19를 entry_no 역순으로 읽고 debit·refund만 17의 연결·상태 열을 거쳐 13의 제목·시작·종료 시각을 붙인다. 17의 취소 사유·출석·순번은 읽지 않는다. 미노출 L이면 원장 일시·증감만 유지한다. adjust는 예약 연결 없이 ‘센터 조정’으로 표시한다. 일정·내 예약에는 취소 B를 넣지 않는다.
 
@@ -769,7 +769,7 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 | `gym_auth` | `business_access`와 `app_business_actor`에 `list_announcements`(`notice_read`)와 `publish_announcement`(`notice_manage`)를 더했다 |
 | `gym_result_read` | X8에 세 동작을 더했다. 04의 제한 정책 `admin_reads_results`에 공지 관리를 더해, 회원 조회나 수업 관리 권한이 없는 코치도 자기 게시 결과를 찾는다 |
 
-- **변경 불가** · 20을 UPDATE·DELETE할 수 있는 실행 역할이 없다. 처리자 열 `admin_id`·`app_action_id`를 읽는 실행 역할도 없다.
+- **변경 불가** · V37까지 20을 UPDATE·DELETE할 수 있는 실행 역할이 없었다. V38부터 `gym_command_exec`가 네 열만 고친다. 처리자 열 `admin_id`·`app_action_id`를 읽는 실행 역할도 없다.
 - **잠금** · 54는 다른 관리자 변경처럼 센터를 잠그고 한 거래로 끝난다. 29·30은 센터를 잠그지 않고 본인 01만 잠근다. 두 경로 모두 `lock_timeout`은 2초다.
 - **자료** · 기존 행은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
 
@@ -854,3 +854,22 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 - **참조** · 발송 id·V·S·등록 시각·만료를 AES-256-GCM으로 묶는다. 키는 `GYM_PUSH_REFERENCE_KEYS`로만 받고 겹쳐 두고 교체할 수 있다. 업체와 앱은 내용을 알 수 없다.
 - **남기지 않는 것** · 기기 토큰, 참조, Expo 접근 토큰, 업체의 오류 문장을 로그와 24에 남기지 않는다. 오류는 정해 둔 코드로만 적는다.
 - **자료** · 기존 행은 그대로이고 V37 전의 알림에는 24를 만들지 않는다.
+
+<a id="v38-app"></a>
+
+### V38 공지 수정과 삭제
+
+[V38](../../backend/src/main/resources/db/migration/V38__announcement_edit_delete.sql)은 게시한 공지의 수정과 삭제를 연다. HTTP 호출은 119개에서 121개가 된다. 새 표와 새 역할은 없다. `gym_app`이 새로 받는 함수는 없고 변경은 기존 `call_command`를 쓴다.
+
+| 역할 | V38 권한·함수 |
+|---|---|
+| `gym_command_exec` | 20의 `title,body,is_pinned,deleted_at` UPDATE와 `deleted_at` SELECT. 제목과 본문은 여전히 읽지 못한다. 정책은 이번 거래가 접수한 센터의 공지 하나이고, 지운 행은 다시 고치지 못하며, 삭제 표시는 `delete_announcement`에서만 남길 수 있다. `core.update_announcement`·`core.delete_announcement`·`core.require_announcement`를 갖는다 |
+| `gym_notice_read`, `gym_booking_read` | 27이 지워진 공지를 구별하도록 20의 `deleted_at` SELECT |
+| `gym_activity_read` | 정책이 지운 공지를 뺀다. 그래서 게시·수정·삭제 기록에 공지 ID와 제목이 나오지 않는다 |
+| `gym_push_prepare`, `gym_push_read`, `gym_push_resume` | 지우지 않은 20의 `id` SELECT. 준비 역할은 21의 `announcement_id`도 읽는다. 제목과 본문은 못 읽는다 |
+| `gym_auth` | `business_access`와 `app_business_actor`에 두 동작을 `notice_manage`로 더했다 |
+| `gym_result_read` | X8에 두 동작을 더했다 |
+
+- **지워진 공지의 구별** · 27은 등록, 센터 정지, 권한을 먼저 확인한다. 등록이 없는 회원, 다른 센터, 없는 공지에는 지웠다는 사실을 알리지 않는다.
+- **남기는 것** · 행에는 센터, 처리자, 고정 여부, 게시·삭제 시각만 남는다. 제목과 본문은 삭제 거래에서 지운다. 회원이 이미 받은 21에는 게시할 때의 제목이 60자까지 남아 있고 30일 뒤 사라진다.
+- **자료** · 기존 공지의 `updated_at`은 `created_at`으로 채우고 다른 값은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.

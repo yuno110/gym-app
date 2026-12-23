@@ -464,7 +464,7 @@ CREATE UNIQUE INDEX one_debit_or_refund
 
 | 테이블 | 주요 열 | 제약과 쓰임 |
 |---|---|---|
-| `announcements` | `center_id`, `admin_id?`, `app_action_id?`, `title`, `body`, `is_pinned`, `published_at` | 고정 우선, 등록일 내림차순이에요. 작성자는 센터 관리자와 앱 관리자 처리 기록 중 하나예요(V33). P1 이미지는 별도 첨부 테이블로 연결해요. |
+| `announcements` | `center_id`, `admin_id?`, `app_action_id?`, `title`, `body`, `is_pinned`, `published_at` | 고정 우선, 등록일 내림차순이에요. 작성자는 센터 관리자와 앱 관리자 처리 기록 중 하나예요(V33). 게시한 뒤 제목·본문·고정을 고칠 수 있고, 지우면 제목과 본문을 비우고 `deleted_at?`을 적은 행만 남아요(V38). P1 이미지는 별도 첨부 테이블로 연결해요. |
 | `notifications` | `member_id`, `center_id`, `kind`, `event_key`, `title`, `body`, `class_id?`, `push_before?`, `pass_id?`, `announcement_id?`, `read_at?` | `(member_id, event_key)` 고유. 원인이 된 변경 건과 종류를 조합해요. |
 | `notification_preferences` | `member_id`, `kind`, `enabled` | 앞 두 열이 PK예요. 값이 없으면 켜짐이에요. 전체 스위치는 `members.push_enabled`에 있어요. |
 | `push_devices` | `member_id`, `session_id`, `token`, `platform`, `registered_at` | 토큰과 회원·세션 쌍이 각각 고유해요. 세션 ID는 검증한 JWT에서 읽어요. 토큰이 바뀌면 같은 회원·세션의 이전 등록과 제출 토큰의 기존 등록, 양쪽의 발송 행을 한 거래에서 새 등록으로 교체해요. 이전 발송은 복사하지 않아요. |
@@ -566,7 +566,7 @@ V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#ad
 | 설정·수업 | `update_center_settings`, `create_class_template`, `update_class_template`, `delete_class_template`, `create_class_type`, `create_class`, `update_class`, `change_capacity`, `cancel_class` | 노출·변경 제한, 대기 승격, 전체 취소 |
 | 수강권 | `issue_pass`, `revoke_pass`, `change_pass_end`, `adjust_uses`, `admin_create_hold`, `admin_cancel_hold` | 이력, 홀딩 정리, 자동 취소와 승격 |
 | 예약·출석 | `admin_book`, `admin_cancel_booking`, `admin_cancel_wait`, `set_attendance` | 대리 처리 예외, 과거 예약, 출석 정정 |
-| 공지 | `publish_announcement` | 등록 중인 회원에게 알림 생성 |
+| 공지 | `publish_announcement`, `update_announcement`, `delete_announcement` | 게시할 때만 등록 중인 회원에게 알림 생성. 수정과 삭제는 알림을 만들거나 고치지 않음 |
 
 ### 9.2 예약의 입력과 반환 예시
 

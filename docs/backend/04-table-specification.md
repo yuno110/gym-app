@@ -506,18 +506,19 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 ### 20. announcements · 공지
 
-한 센터에 게시한 글 하나다. **추가형**
+한 센터에 게시한 글 하나다. **변경형**(V38부터). 지운 글은 제목과 본문 없이 행만 남는다.
 
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `center_id`, `admin_id` | `uuid` | 작성 센터와 관리자 |
-| `title`, `body` | `text` | 작성자가 입력한 제목과 본문 |
-| `is_pinned` | `boolean` | 작성자가 정한 고정 여부 |
-| `published_at` | `timestamptz` | 서버 게시 시각 |
+| `title`, `body` | `text?` | 입력한 제목과 본문의 지금 값. 지운 글만 둘 다 NULL이다 |
+| `is_pinned` | `boolean` | 고정 여부의 지금 값 |
+| `published_at` | `timestamptz` | 서버 게시 시각. 고쳐도 그대로다 |
+| `deleted_at` | `timestamptz?` | 지운 시각(V38). NULL이면 게시 중이다 |
 
-- **DB** · U(C,id), 제목·본문 공백 불가와 상한 100자·5,000자. V33부터 `admin_id`와 `app_action_id` 중 정확히 하나가 있다. 직원은 (C,admin_id) → 04, 앱 관리자는 `private.center_actions`의 같은 `publish_announcement` 사건을 가리킨다.
-- **조회** · (C,is_pinned DESC,published_at DESC,id)로 고정 우선 최신순과 같은 시각의 순서를 정한다. 목록은 페이지 없이 전체를 준다.
-- **처리** · 관리자 publish_announcement가 등록 회원 대상 알림과 함께 생성한다. list_announcements·get_announcement는 등록 센터와 해당 관리자에게만 제공한다. P0는 게시 후 수정·삭제 경로 없이 센터 보존한다.
+- **DB** · U(C,id), 제목·본문 공백 불가와 상한 100자·5,000자. V33부터 `admin_id`와 `app_action_id` 중 정확히 하나가 있다. 직원은 (C,admin_id) → 04, 앱 관리자는 `private.center_actions`의 같은 `publish_announcement` 사건을 가리킨다. 고치거나 지워도 이 두 열은 처음 올린 사람 그대로다. `announcements_deleted_check`가 제목·본문의 유무를 `deleted_at`과 맞춘다.
+- **조회** · (C,is_pinned DESC,published_at DESC,id)로 고정 우선 최신순과 같은 시각의 순서를 정한다. 목록은 페이지 없이 지우지 않은 글 전체를 준다.
+- **처리** · 관리자 publish_announcement가 등록 회원 대상 알림과 함께 생성한다. list_announcements·get_announcement는 등록 센터와 해당 관리자에게만 제공한다. V38부터 update_announcement가 제목·본문·고정을 바꾸고 delete_announcement가 지운다. 21의 외래 키와 이력이 이 행을 가리키고 27이 지워진 공지를 알려야 해서 행은 남긴다. 되돌리는 기능이 없으므로 글은 남기지 않는다.
 - **예** · G1, C1, A1, 휴관 안내, 25일은 쉽니다, true, 15일 12시.
 
 <a id="s21"></a>
@@ -555,7 +556,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | class_reminder | class_id·class_date·push_before, 예약 id | 17.reminder_created_at IS NULL인 유효 확정이며 confirmed_at ≤ remind_at ≤ t < starts_at. 삽입 직전 실제 시각과 공통 기본값 clock_timestamp()으로 기록한 21.created_at 모두 push_before(시작 시각) 미만이어야 한다. 저장 시각이 경계 이상이면 해당 예약의 신규 21·표식·24만 원자적으로 취소하고 0건 처리 |
 | pass_expiring | pass_id, 권 id와 현재 ends_on | 한국 날짜가 종료 5일 전인 미회수권, 소진 포함 |
 | pass_issued / pass_changed | pass_id, 발급 또는 변경 대표 원장 id | 발급 / 관리자 회수·기간·횟수 변경·홀딩 취소, 센터의 대신 홀딩 신청(V32). 전후와 홀딩 정리 요약 포함 |
-| announcement | announcement_id, 공지 id | 게시 즉시(V33). 제목 “새 공지”, 본문은 공지 제목 |
+| announcement | announcement_id, 공지 id | 게시 즉시(V33). 제목 “새 공지”, 본문은 게시할 때의 공지 제목. 공지를 고치거나 지워도 그대로 남는다(V38) |
 
 발생 센터 잠금 아래 일반 알림 생성 직전에 active와 현재 소유자를 다시 확인한다. 수강권은 M의 현재 회원, 예약은 해당 신청의 M과 대조한다. 예약 작업도 같은 검사와 종료일 재검사를 거친다. 위 첫 두 종류만 연결 예외다. 회원의 대기 신청·직접 대기 취소, 연결 종료·탈퇴의 본인 건별 알림은 없다. 해제 중 사건은 소급하지 않는다. 폐강은 개별 취소·종료 알림을 대체한다. 지난 회차 대리는 과거 기록임을 문구에 밝힌다. 열 때 접근을 다시 확인하고 거절·해제는 이동하지 않는다. push_before부터 발송 준비·수신·복귀 표시를 생략하며 기존 내역은 유지한다.
 
@@ -974,7 +975,7 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 | `id` | `uuid` | 서버가 요청마다 하나 만든 사건 ID. 두 번 적어도 한 행이다 |
 | `occurred_at` | `timestamptz` | 요청 시각. 이어진 원 이력이 있으면 그 처리 시각 |
 | `account_id`, `qualification_id` | `uuid` | 31의 계정과 당시 37 자격. 조회는 계정으로 묶는다 |
-| `operation` | `text` | `private.app_activity_operations()`의 57개. 변경 34개는 Y9와 같다 |
+| `operation` | `text` | `private.app_activity_operations()`의 59개. 변경 36개는 Y9와 같다 |
 | `outcome` | `text` | success / failure |
 | `center_id` | `uuid?` | 05. 센터를 고르지 않았거나 없는 센터면 NULL |
 | `center_action_id`, `staff_event_id` | `uuid?` | 성공한 변경의 원 이력. 둘 중 하나만, 각각 고유하다. 변경의 성공인데 둘 다 없으면 재전송이다 |
@@ -1006,6 +1007,7 @@ V19 이후 [직원 계정 변경 7종](07-api-specification.md#staff-accounts)�
 - **V31 수업 변경 이력** · [V31](../../backend/src/main/resources/db/migration/V31__class_changes.sql)은 동작에 `update_class`·`change_capacity`·`cancel_class`를 더한다. 대상은 수업이다. 앱 관리자가 확정 예약이 있는 수업을 폐강할 때만 사유와 전후 값이 모두 있고 키는 `cancelled_at,confirmed_count,waiting_count`다. 그 밖에는 셋 다 NULL이다.
 - **V32 대신 홀딩 신청** · [V32](../../backend/src/main/resources/db/migration/V32__admin_create_hold.sql)은 동작에 `admin_create_hold`를 더한다. 대상은 홀딩이고 사유와 전후 값은 늘 NULL이다. 19의 앱 관리자 사건은 hold에서 `admin_create_hold`, hold_cancel에서 `admin_cancel_hold`를 가리킨다. 16의 `app_action_id`는 종료한 사건이라 신청 원장과 맞지 않으므로, 두 표의 사건이 같은지는 hold_cancel에만 값이 있는 생성 열 `cancelled_hold_id`로 대조한다.
 - **V33 공지 이력** · [V33](../../backend/src/main/resources/db/migration/V33__announcements_and_read_state.sql)은 동작에 `publish_announcement`를 더한다. 대상은 공지이고 사유와 전후 값은 늘 NULL이다.
+- **V38 공지 수정·삭제 이력** · [V38](../../backend/src/main/resources/db/migration/V38__announcement_edit_delete.sql)은 동작에 `update_announcement`·`delete_announcement`를 더한다. 대상은 공지이고 사유와 전후 값은 늘 NULL이다.
 - **V34 설정과 템플릿 이력** · [V34](../../backend/src/main/resources/db/migration/V34__center_settings_and_class_templates.sql)는 동작에 `update_center_settings`·`create_class_template`·`update_class_template`·`delete_class_template`를 더한다. 39의 대상은 센터, 나머지는 템플릿이다. 사유와 전후 값은 늘 NULL이다.
 - **V25 정지·복구 이력** · [V25](../../backend/src/main/resources/db/migration/V25__center_suspension.sql)는 같은 표에 `suspend_center`·`resume_center`를 더한다. 앱 관리자만 남길 수 있고 `target_id`는 `center_id`와 같다. 사유와 전후 값 `{center_status,status_version}`이 필수이며, 동작에 맞는 방향과 버전 1 증가를 CHECK로 확인한다.
 - **V27 조회** · Y9는 이 표와 39를 시각·사건 ID 순으로 합쳐 읽는다. 이 표의 사건 ID는 기본 키 Q다. 표의 구조와 값은 바꾸지 않았고 지우는 작업도 없다.
