@@ -12,6 +12,13 @@ export function koreanToday(now: Date = new Date()): string {
   return toDate(new Date(now.getTime() + 9 * 60 * 60 * 1000));
 }
 
+/** 달력에 있는 'YYYY-MM-DD'인지. 2000-02-30은 아니다. */
+export function isRealDate(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '1000') return false;
+  const time = utc(date);
+  return !Number.isNaN(time.getTime()) && toDate(time) === date;
+}
+
 export function monthOf(date: string): string {
   return date.slice(0, 7);
 }

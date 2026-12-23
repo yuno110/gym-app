@@ -6,6 +6,7 @@ import {
   StyleSheet,
   View,
   type HostInstance,
+  type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +22,8 @@ import { Toast, useToastMessage } from './toast';
 type Props = {
   /** 상단 바에 앱 이름만 두고 확인하는 짧은 화면은 비운다. */
   title?: string;
+  /** 여러 화면으로 나뉜 절차의 지금 단계. 제목 바로 아래에 보인다. 예: 2 회원 정보 */
+  step?: string;
   /** 제목 바로 아래의 설명 */
   lead?: string;
   /** 제목과 설명 사이에 두는 안내. 없으면 설명이 제목에 붙는다. */
@@ -36,11 +39,14 @@ type Props = {
   hasTabBar?: boolean;
   /** 탭 화면은 가려져도 남아 있으므로 지금 보이는지 알려 준다. */
   active?: boolean;
+  /** 이 값이 바뀌면 맨 위로 올린다. 보이지 않는 곳에 새 안내가 생겼을 때 쓴다. */
+  topKey?: string;
 };
 
 /** 화면 틀: 상단 바 → 제목 → 본문(스크롤) → 하단 버튼. 모든 화면은 이 안에 내용을 넣는다. */
 export function Screen({
   title,
+  step,
   lead,
   notice,
   bar,
@@ -49,6 +55,7 @@ export function Screen({
   onRefresh,
   hasTabBar = false,
   active = true,
+  topKey,
 }: Props) {
   const { colors } = useTheme();
   const { top } = useSafeAreaInsets();
@@ -69,6 +76,11 @@ export function Screen({
     return () => clearTimeout(timer);
   }, [active]);
 
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (topKey) scrollRef.current?.scrollTo({ y: 0 });
+  }, [topKey]);
+
   const toastGap = hasTabBar ? tabBarSpace + space.s12 : fixedFooter ? space.s4 : plainBottom;
   const contentBottom = hasTabBar ? tabBarSpace + space.s32 : fixedFooter ? space.s32 : footerBottom;
   // 알림이 떠 있는 동안에도 마지막 항목까지 볼 수 있게 알림 높이만큼 더 비운다.
@@ -84,6 +96,7 @@ export function Screen({
         <View style={styles.bar}>{bar}</View>
         <View style={styles.fill}>
           <ScrollView
+            ref={scrollRef}
             style={styles.fill}
             contentContainerStyle={[styles.content, { paddingBottom: contentBottom + toastRoom }]}
             keyboardShouldPersistTaps="handled"
@@ -105,6 +118,11 @@ export function Screen({
                   {title}
                 </Text>
               </View>
+            )}
+            {step && (
+              <Text weight={700} color="accentText" style={[styles.step, lead && !notice && styles.stepWithLead]}>
+                {step}
+              </Text>
             )}
             {notice}
             {lead && (
@@ -167,11 +185,11 @@ export function BackBar({ onPress }: { onPress?: () => void }) {
   return onPress && <IconButton icon="back" label="뒤로" background="surface" onPress={onPress} />;
 }
 
-export function CloseBar({ onPress }: { onPress?: () => void }) {
+export function CloseBar({ label = '닫기', onPress }: { label?: string; onPress?: () => void }) {
   return (
     onPress && (
       <View style={styles.right}>
-        <IconButton icon="close" label="닫기" onPress={onPress} />
+        <IconButton icon="close" label={label} onPress={onPress} />
       </View>
     )
   );
@@ -191,6 +209,8 @@ const styles = StyleSheet.create({
   content: { paddingTop: space.s12, paddingHorizontal: space.s16, gap: space.s12 },
   head: { paddingTop: space.s8, paddingHorizontal: space.s4, paddingBottom: space.s4 },
   lead: { marginBottom: space.s6, paddingHorizontal: space.s4 },
+  step: { marginTop: -space.s12, marginBottom: space.s6, paddingHorizontal: space.s4 },
+  stepWithLead: { marginBottom: space.s2 },
   leadUnderTitle: { marginTop: -space.s12 },
   section: { marginTop: space.s12, paddingHorizontal: space.s6 },
   topFade: { position: 'absolute', left: 0, right: 0, top: 0 },

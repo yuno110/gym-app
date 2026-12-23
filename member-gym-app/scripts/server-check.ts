@@ -39,6 +39,9 @@ const api: AuthApi = {
   login: (...args) => (calls.push('A3'), auth.login(...args)),
   refresh: (...args) => (calls.push('A5'), auth.refresh(...args)),
   signupStatus: (...args) => (calls.push('02'), auth.signupStatus(...args)),
+  verifyOtp: (...args) => (calls.push('A2'), auth.verifyOtp(...args)),
+  setPassword: (...args) => (calls.push('A4'), auth.setPassword(...args)),
+  completeSignup: (...args) => (calls.push('03'), auth.completeSignup(...args)),
   async logout(...args) {
     calls.push('E1');
     const result = await auth.logout(...args);
@@ -90,7 +93,7 @@ if (registered) {
     const app = openApp();
     await app.start();
     assert.equal(await app.login(phone, password), null);
-    assert.deepEqual(app.getState(), { kind: 'incomplete', ended: true });
+    assert.deepEqual(app.getState(), { kind: 'stopped', reason: 'incomplete', ended: true });
     assert.deepEqual(calls, ['A3', '02', 'E1']);
     assert.deepEqual(disk, { login: null, ending: null });
   });

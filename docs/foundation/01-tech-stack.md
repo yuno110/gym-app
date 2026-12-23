@@ -116,6 +116,7 @@ Expo SDK 58이 고정하는 조합이에요.
 | 이미지 | `expo-image` | ~58.0.19 |
 | 설치된 앱의 빌드 번호 | `expo-application` | ~58.1.2 |
 | 아이콘·그라데이션 그리기 | `react-native-svg` | 15.16.0 |
+| 약관 원문 보기(앱 안 웹페이지) | `react-native-webview` | 14.0.1 |
 | 글꼴 불러오기 | `expo-font` | ~58.0.12 |
 | 글꼴 Gothic A1 파일(SIL OFL 1.1) | `@expo-google-fonts/gothic-a1` | ^0.4.1 |
 

@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
 import { radius, size, space } from '../theme/sizes';
@@ -29,8 +29,14 @@ type Props = Pick<
   /** 칸 아래에 보이는 오류 글. 앞의 경고 기호는 부품이 붙인다. */
   error?: string;
   disabled?: boolean;
+  /** 인증번호 칸. 숫자를 크게 띄워 가운데에 보인다. */
+  code?: boolean;
+  /** 칸 안 오른쪽에 붙이는 버튼 */
+  action?: ReactNode;
   /** 비밀번호 칸. 글자를 가리고 “비밀번호 보기” 버튼을 붙인다. */
   password?: boolean;
+  /** 글자를 가리기만 하는 칸(비밀번호 확인) */
+  secret?: boolean;
   /** 제출할 때 첫 오류 칸으로 초점을 옮기는 데 쓴다. */
   ref?: Ref<TextInputInstance>;
 };
@@ -42,6 +48,9 @@ export function TextField({
   error,
   disabled = false,
   password = false,
+  secret = false,
+  code = false,
+  action,
   value,
   onBlur,
   ref,
@@ -71,7 +80,7 @@ export function TextField({
           accessibilityState={{ disabled }}
           editable={!disabled}
           value={value}
-          secureTextEntry={password && !revealed}
+          secureTextEntry={secret || (password && !revealed)}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardAppearance={isDark ? 'dark' : 'light'}
@@ -88,6 +97,7 @@ export function TextField({
             { color: disabled ? colors.disabledText : colors.text },
             // 안내문은 보통 굵기, 입력한 글자는 굵게 보인다.
             fontStyle(value ? 600 : 400, fontsLoaded),
+            code && [styles.code, fontStyle(700, fontsLoaded)],
           ]}
           {...inputProps}
         />
@@ -100,6 +110,7 @@ export function TextField({
             onPress={() => setRevealed(!revealed)}
           />
         )}
+        {action}
       </View>
       {error && (
         <View accessibilityLiveRegion="polite" style={styles.error}>
@@ -141,6 +152,12 @@ const styles = StyleSheet.create({
     paddingRight: space.s8,
     fontSize: typography.body16.fontSize,
     fontVariant: ['tabular-nums'],
+  },
+  code: {
+    paddingLeft: space.s8,
+    fontSize: typography.title24.fontSize,
+    letterSpacing: 7,
+    textAlign: 'center',
   },
   error: { flexDirection: 'row', gap: space.s4 },
   errorText: { flex: 1 },
