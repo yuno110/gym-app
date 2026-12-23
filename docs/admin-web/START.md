@@ -8,8 +8,8 @@
 
 ## 1. 지금 상태
 
-- 기획, 화면 명세, 눌러 보는 HTML 시안은 끝났다. **웹앱 코드는 아직 없다.** 만들 폴더는 저장소 루트의 `admin-gym-webapp/`이다.
-- 화면 결정은 U1~U96, 서버 계약은 V39 기준이다. 베타 화면에 필요한 서버 기능은 모두 구현돼 있고, 예약 규칙의 1년 상한(U89)도 V39에서 적용됐다.
+- 기획, 화면 명세, 눌러 보는 HTML 시안은 끝났다. 웹앱은 저장소 루트의 `admin-gym-webapp/`에 있고 **단계 1(로그인, 화면 틀, 센터 목록)까지 만들었다.** 켜는 법은 [그 폴더의 README](../../admin-gym-webapp/README.md), 진행 상태는 [구현계획 2절](implementation-plan.md#stages)에 있다.
+- 화면 결정은 U1~U99, 서버 계약은 V39 기준이다. 베타 화면에 필요한 서버 기능은 모두 구현돼 있고, 예약 규칙의 1년 상한(U89)도 V39에서 적용됐다.
 - [로드맵](../plan/roadmap.md)이나 [12단계 계획](../plan/stages/12-admin-web.md)에는 서버 기능이 덜 된 때의 설명이 남아 있다. 구현 여부는 [07 API 명세](../backend/07-api-specification.md)와 [openapi.json](../../contracts/openapi.json)으로 본다.
 
 <a id="first"></a>
@@ -46,7 +46,7 @@
 
 | 순서 | 문서 | 볼 것 |
 |---|---|---|
-| 1 | [화면 흐름](screen-flows.md) | 표시 읽는 법([1절](screen-flows.md#scope)), 결정표 U1~U96([2.1절](screen-flows.md#premise)), [화면 목록](screen-flows.md#screens) |
+| 1 | [화면 흐름](screen-flows.md) | 표시 읽는 법([1절](screen-flows.md#scope)), 결정표 U1~U99([2.1절](screen-flows.md#premise)), [화면 목록](screen-flows.md#screens) |
 | 2 | [기술 스택](../foundation/01-tech-stack.md#4-관리자-웹-admin-gym-webapp) 4절 | Vite·React·TypeScript와 라이브러리 버전. [5절 버전 고정 규칙](../foundation/01-tech-stack.md#5-버전-고정-규칙)도 본다. **이미 확정됐으니 다시 묻지 않는다** |
 | 3 | [공통 명세](screen-specs-common.md) | 화면 틀, [폭별 배치](screen-specs-common.md#responsive), 확인창, [오류 처리](screen-specs-common.md#errors) |
 | 4 | [시안 안내](flows/README.md) | 여는 법, 화면과 파일, 파일 구조, 상태 목록 |
@@ -107,7 +107,7 @@
 
    `--no-daemon`을 빼면 `bootRun`이 다른 창의 `gradlew`가 띄워 둔 Gradle 데몬을 다시 쓸 수 있고, 그러면 그 창이 닫힐 때 서버도 꺼진다. 서버를 켠 워커의 창이 닫힌 뒤 3의 확인을 한 번 더 한다. 서버가 켜져 있는 동안에는 `gradlew --stop`을 쓰지 않는다.
 3. 다른 창에서 `curl http://localhost:8080/actuator/health`의 `status`가 `UP`인지 본다. PowerShell에서는 `curl.exe`로 적는다.
-4. 로그인할 계정이 없으면 앱 관리자 로그인 화면을 만들면서 아래 [로컬 계정 만들기](#accounts)를 한 번 한다. 센터, 직원, 회원, 수업 같은 시험 자료는 앱 관리자를 만든 뒤 `backend/`에서 아래 명령으로 넣는다. 서버는 켜 두어도 된다. 다시 돌리면 있는 자료는 두고 수업이 없는 날만 채운다. 들어가는 자료와 로그인 정보는 [시험 자료 넣기](../../backend/README.md#seed-local), 도구에 없어 손으로 더할 것은 [구현계획 6.4절](implementation-plan.md#testdata)에 있다.
+4. 로그인할 계정이 없으면 아래 [로컬 계정 만들기](#accounts)를 한 번 한다. 센터, 직원, 회원, 수업 같은 시험 자료는 앱 관리자를 만든 뒤 `backend/`에서 아래 명령으로 넣는다. 서버는 켜 두어도 된다. 다시 돌리면 있는 자료는 두고 수업이 없는 날만 채운다. 들어가는 자료와 로그인 정보는 [시험 자료 넣기](../../backend/README.md#seed-local), 도구에 없어 손으로 더할 것은 [구현계획 6.4절](implementation-plan.md#testdata)에 있다.
 
    ```powershell
    .\gradlew.bat seedLocal
@@ -117,7 +117,7 @@
 
 <a id="accounts"></a>
 
-**로컬 계정 만들기** · DB에 한 번만 하면 된다. 명령의 원본은 [관리자 인증 실행](../../backend/README.md#admin-auth)이고, 아래 명령과 서버 호출의 순서는 2026-12-23에 Windows의 빈 임시 DB에서 웹 화면 없이 확인했다. `seedLocal`은 그 뒤에 더해져 이 확인에 들어 있지 않다. 첫 QR은 웹 로그인 화면이 있어야 볼 수 있으므로 **앱 관리자 로그인 화면을 먼저 만들고** 2부터 이어 간다. `seedLocal`을 먼저 돌려 앱 관리자 `local-app-admin`이 이미 생겼으면 1을 건너뛰고 그 계정으로 2부터 한다.
+**로컬 계정 만들기** · DB에 한 번만 하면 된다. 명령의 원본은 [관리자 인증 실행](../../backend/README.md#admin-auth)이고, 아래 명령과 서버 호출의 순서는 2026-12-23에 Windows의 빈 임시 DB에서 웹 화면 없이 확인했다. `seedLocal`은 그 뒤에 더해져 이 확인에 들어 있지 않다. 첫 QR은 웹 로그인 화면에서 보므로 2부터는 [웹앱을 켜고](../../admin-gym-webapp/README.md) 한다. `seedLocal`을 먼저 돌려 앱 관리자 `local-app-admin`이 이미 생겼으면 1을 건너뛰고 그 계정으로 2부터 한다.
 
 1. **앱 관리자** · 서버를 한 번 띄워 DB 표가 만들어진 뒤, 다른 PowerShell 창의 `backend/`에서 실행한다. 로컬에서는 DB 배포 계정 `postgres`를 운영 접속 계정으로 쓴다.
 
@@ -129,7 +129,7 @@
    ```
 
    아이디, DB 비밀번호, 새 비밀번호, 확인을 차례로 묻는다. DB 비밀번호는 [application-local.yml](../../backend/src/main/resources/application-local.yml)의 `flyway.password` 기본값이다. 아이디는 영문·숫자·점·밑줄·하이픈 4~30자, 비밀번호는 8자 이상에 영문 대문자·소문자·숫자·특수문자를 모두 넣는다. **직접 입력하는 창에서만 돌아간다.** 에이전트는 일반 명령 실행 대신 `orca terminal create`로 연 창에 `orca terminal send`로 입력하고, 이 PC에서만 쓸 아이디와 비밀번호를 정해 사용자에게 알려 준다.
-2. **첫 로그인** · 만든 로그인 화면에서 앱 관리자로 로그인하면 비밀번호 다음에 QR이 나온다. 사용자가 휴대폰의 인증 앱으로 스캔하고 6자리를 넣는다. 등록은 처음 한 번이다. QR은 화면에만 보여 주고 [파일로 저장하거나 기록하지 않는다](../../contracts/README.md#v35-app). 다시 등록하려면 위 명령의 끝을 `admin-bootstrap recover --reset-otp`로 바꾼다.
+2. **첫 로그인** · 로그인 화면에서 앱 관리자로 로그인하면 비밀번호 다음에 QR이 나온다. 사용자가 휴대폰의 인증 앱으로 스캔하고 6자리를 넣는다. 등록은 처음 한 번이다. QR은 화면에만 보여 주고 [파일로 저장하거나 기록하지 않는다](../../contracts/README.md#v35-app). 다시 등록하려면 위 명령의 끝을 `admin-bootstrap recover --reset-otp`로 바꾼다.
 3. **센터와 직원** · `seedLocal`을 돌리면 센터 둘과 최고 관리자 둘, 코치 하나가 생긴다. 1의 앱 관리자와 2의 인증 앱 등록은 그대로다. 도구의 최고 관리자는 임시 비밀번호가 아니므로, 임시 비밀번호로 처음 로그인하는 화면을 보려면 센터와 최고 관리자를 하나 더 만든다. 인증 앱 등록을 마친 뒤 아래 스크립트에서 앱 관리자로 로그인해 [센터 생성 AM4](../backend/07-api-specification.md#platform-centers), [최고 관리자 발급 AM-head](../backend/07-api-specification.md#staff-accounts)를 차례로 부른다. 발급 응답에 한 번만 나오는 임시 비밀번호로 로그인해 새 비밀번호로 바꾸고 다시 로그인하면 된다. 코치를 더할 때는 최고 관리자가 ST2로 발급한다.
 
 센터와 직원 계정을 만드는 화면은 나중에 만든다. 그 전에 도구에 없는 계정을 더할 때는 [생성 클라이언트](../../contracts/README.md#admin-auth)를 부르는 작은 스크립트를 커밋하지 않고 쓴다. 브라우저 밖에서는 `Origin: http://localhost:5173`과 `X-Admin-Request: 1` 헤더를 직접 넣고, 로그인 응답의 쿠키를 번호 확인 호출에 이어 보낸다. QR 등록은 2에서 끝났으므로 스크립트에서 하지 않는다. 앱 관리자 로그인의 6자리는 사용자에게 받는다.
@@ -139,7 +139,7 @@
 **웹앱을 서버에 붙일 때**
 
 - 로컬 서버는 `http://localhost:5173`에서 온 관리자 요청만 받는다. 웹앱은 Vite 기본 포트 5173으로 띄우고 주소창에도 `127.0.0.1`이 아니라 `localhost`를 쓴다. 서버 주소는 `http://localhost:8080`이다.
-- 로그인 유지 쿠키는 HTTPS용(`Secure`)으로 온다. `localhost`에서 브라우저가 이 쿠키를 받는지는 확인하지 않았으니 로그인을 붙일 때 가장 먼저 본다.
+- 로그인 유지 쿠키는 HTTPS용(`Secure`)으로 온다. Chrome과 Edge가 `localhost`에서 이 쿠키를 받고 다시 보내는 것은 확인했다.
 - 호출 코드는 [contracts/generated/admin](../../contracts/generated/admin/index.ts)을 가져다 쓰고 손으로 고치지 않는다. 접근 토큰은 메모리에만 둔다. 순서와 예시는 [관리자 인증과 생성 클라이언트](../../contracts/README.md#admin-auth)에 있다.
 - 앱 관리자는 로그인할 때 인증 앱의 6자리 번호가 필요하고 끄는 설정은 없다. [로컬에서 로그인하기](../../backend/README.md#admin-otp-keys)를 따른다.
 
@@ -159,7 +159,7 @@
 7. **[앱 관리자 업무와 계정](implementation/stage-7-platform-account.md)**
 8. **[전체 점검](implementation/stage-8-final-check.md)**
 
-[제안] 한 번에 한 단계씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. [구현계획](implementation-plan.md)은 사용자가 확정했으므로(2026-12-23) 단계 0부터 시작한다. 단계 1은 빌드가 되고, 앱 관리자와 최고 관리자가 로컬 서버에 로그인해 각자의 센터 확인까지 가면 끝난 것으로 본다.
+[제안] 한 번에 한 단계씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. [구현계획](implementation-plan.md)은 사용자가 확정했고(2026-12-23), 지금 어느 단계인지는 [2절의 표](implementation-plan.md#stages)에 있다. 단계 1은 빌드가 되고, 앱 관리자와 최고 관리자가 로컬 서버에 로그인해 각자의 센터 확인까지 가면 끝난 것으로 본다.
 
 회원 앱에서 예약까지 확인하는 단계는 회원 앱이 준비된 뒤에 한다. 그 전에는 관리자 화면과 서버 응답으로 확인한다.
 
@@ -171,7 +171,7 @@
 - 백엔드 코드와 `contracts/`는 다른 PC의 백엔드 세션만 고친다. 여기서는 `main`을 받아 실행만 한다. 서버와 DB는 PC마다 따로 켜므로 자료도 서로 다르다.
 - PC가 달라 세션끼리 메시지가 닿지 않는다. 확정된 계약은 `main`의 `docs/backend/`와 `contracts/`로 받는다.
 - 서버에 필요한 것이 생기면 [요청 문서 안내](../requests/README.md)를 읽고 `docs/requests/`에 요청 파일을 하나 만들어 `main`에 올린다. 사용자에게 백엔드 세션에 "요청 확인해줘"라고 말해 달라고 알린다. 답변은 같은 파일에 온다. 확인해 문제가 없으면 그 파일을 지워 올린다. [이전 요청 Q-1~Q-80](backend-requests.md)은 기록이므로 새 요청을 적지 않는다.
-- 사용자가 새로 정한 것은 [결정표](screen-flows.md#premise)에 **U97부터** 적고 해당 화면 명세도 고친다. 번호를 쓰기 전에 최신 `main`의 마지막 번호를 확인한다.
+- 사용자가 새로 정한 것은 [결정표](screen-flows.md#premise)에 **U100부터** 적고 해당 화면 명세도 고친다. 번호를 쓰기 전에 최신 `main`의 마지막 번호를 확인한다.
 
 <a id="work"></a>
 

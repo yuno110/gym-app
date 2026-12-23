@@ -1,0 +1,71 @@
+/* 관리자 웹 디자인 토큰. docs/admin-web/flows/css/tokens.css의 값을 이름 앞에 gym-만 붙여 옮겼다.
+   shadcn이 --accent, --muted를 다른 뜻으로 쓰기 때문이다. 시안의 값이 바뀌면 여기도 맞춘다.
+   1구역은 회원 앱의 라이트·청록과 같은 값, 2구역은 관리자 웹에만 있는 값이다.
+   화면 코드는 이 변수를 직접 쓰지 않고 theme.css가 연 이름(bg-gym-accent, text-gym-body-15)을 쓴다. */
+:root {
+  /* ---- 1. 회원 앱과 같은 값 ---- */
+  --gym-bg: #F4F5F7;             /* 화면 바탕 */
+  --gym-surface: #FFFFFF;        /* 목록·카드·상단 바·확인창 */
+  --gym-text: #16191D;           /* 본문 */
+  --gym-muted: #5A616B;          /* 보조 글 */
+  --gym-line: #E2E5E9;           /* 장식 선 */
+  --gym-fill: #EDEFF2;           /* 옅은 채움 */
+  --gym-fill-pressed: #DFE3E8;   /* 옅은 채움 누름, 떨어뜨린 구역의 선 */
+  --gym-warn: #C0261C;           /* 경고 글·위험한 버튼 */
+  --gym-warn-soft: #FDEEEC;      /* 경고 바탕 */
+  --gym-on-warn: #FFFFFF;
+  --gym-warn-pressed: #981C14;
+  --gym-disabled: #7F8690;       /* 입력칸·버튼 경계 */
+  --gym-disabled-bg: #EDEFF2;
+  --gym-disabled-text: #646B75;
+  --gym-focus: #0B57D0;          /* 초점 윤곽선 */
+  --gym-success: #1E7B34;        /* 출석 기호 */
+  --gym-mark-reserved: #1F5FBF;  /* 확인 전 기호 */
+  --gym-raised: #FFFFFF;         /* 결과 알림·펼침 메뉴 바탕 */
+  --gym-raised-line: #D9DDE3;
+  --gym-scrim: rgba(15, 18, 20, 0.5);
+  --gym-accent: #2C7D73;         /* 주 버튼 */
+  --gym-accent-pressed: #226358;
+  --gym-accent-soft: #DDF2EC;    /* 고른 줄·상태 표시·현재 메뉴 */
+  --gym-on-accent: #FFFFFF;
+  --gym-accent-text: #257067;    /* 강조 글자·보조 버튼 선 */
+
+  --gym-font: "Gothic A1", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --gym-title-26: 26px;   --gym-title-26-lh: 35px;    /* 상세 제목 800 */
+  --gym-heading-19: 19px; --gym-heading-19-lh: 27px;  /* 확인창 제목 700 */
+  --gym-heading-17: 17px; --gym-heading-17-lh: 25px;  /* 구역 제목 800 */
+  --gym-button-17: 17px;  --gym-button-17-lh: 24px;   /* 로그인 버튼 */
+  --gym-body-16: 16px;    --gym-body-16-lh: 23px;     /* 목록 이름 700, 입력값 */
+  --gym-body-15: 15px;    --gym-body-15-lh: 22px;     /* 본문, 버튼 700 */
+  --gym-label-14: 14px;   --gym-label-14-lh: 20px;    /* 라벨, 도움말 */
+  --gym-small-13: 13px;   --gym-small-13-lh: 19px;    /* 상태 표시 700, 목록 보조 글 */
+  --gym-caption-12: 12px; --gym-caption-12-lh: 16px;  /* 하단 탭 이름 */
+
+  --gym-space-2: 2px; --gym-space-4: 4px; --gym-space-6: 6px; --gym-space-8: 8px; --gym-space-10: 10px; --gym-space-12: 12px;
+  --gym-space-16: 16px; --gym-space-20: 20px; --gym-space-24: 24px; --gym-space-32: 32px;
+
+  --gym-radius-16: 16px;     /* 한 건(카드·줄), 입력칸 */
+  --gym-radius-20: 20px;     /* 영역(흰 판) */
+  --gym-radius-24: 24px;     /* 확인창, 아래에서 올라오는 목록 */
+  --gym-radius-full: 999px;  /* 버튼, 상태 표시 */
+
+  --gym-touch-min: 44px;
+  --gym-icon: 24px;
+  --gym-focus-width: 3px; --gym-focus-offset: 2px;
+  --gym-border-control: 1.5px; --gym-border-hairline: 1px;
+
+  /* ---- 2. 관리자 웹에만 있는 값 ---- */
+  --gym-heading-20: 20px; --gym-heading-20-lh: 28px;  /* 목록 제목 800 */
+  --gym-icon-20: 20px; --gym-icon-16: 16px;
+  --gym-field-height: 52px;      /* 로그인·확인창 입력칸, 로그인 버튼 */
+  --gym-topbar-height: 60px;     /* 상단 바, 하위 메뉴 줄 */
+  --gym-tabbar-height: 77px;     /* 휴대폰 하단 탭. 아래에 고정한 실행 줄이 이 위에 놓인다 */
+  --gym-rail-width: 88px;        /* PC 아이콘 메뉴 */
+  --gym-list-width: 416px;       /* PC 목록. 1280px 미만에서는 시안의 layout-pc-narrow.css처럼 줄인다 */
+  --gym-side-width: 272px;       /* 수업 상세의 오른쪽 정보 */
+  --gym-row-min: 64px;           /* 목록 한 줄 */
+  --gym-dialog-width: 520px;
+  --gym-form-width: 960px;       /* PC에서 입력 화면이 넓어지는 한도 */
+  --gym-short-field: 168px;      /* 숫자·시각 칸 */
+  --gym-shadow-raised: 0 8px 24px rgba(15, 18, 20, 0.12);
+}

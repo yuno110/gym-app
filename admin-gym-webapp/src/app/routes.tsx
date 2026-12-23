@@ -1,0 +1,111 @@
+import { createBrowserRouter, type RouteObject } from 'react-router'
+import type { Need } from '@/access/permissions'
+import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { NoCenterPage } from '@/features/auth/NoCenterPage'
+import { CentersPage } from '@/features/platform/centers/CentersPage'
+import { AllMenuPage } from '@/frame/AllMenuPage'
+import { AppFrame } from '@/frame/AppFrame'
+import { DeniedPage } from './DeniedPage'
+import { CenterGuard, NeedGuard, PlatformGuard } from './guards'
+import { NotOpenPage } from './NotOpenPage'
+import { RestoreCenter } from './RestoreCenter'
+import { SessionGate } from './SessionGate'
+
+/** 아직 만들지 않은 화면. 만든 작업이 진짜 화면으로 바꾸고 menu.ts의 ready를 켠다. */
+const notOpen = (name: string) => <NotOpenPage key={name} name={name} />
+
+/** 코치에게 이 권한이 모두 있어야 열리는 화면. head면 최고 관리자 전용이다. */
+const need = (needs: Need[], children: RouteObject[]): RouteObject => ({
+  element: <NeedGuard needs={needs} />,
+  children,
+})
+
+/**
+ * 라우트 표. 로그인 상태에 맞지 않는 주소는 SessionGate가 먼저 돌려보낸다.
+ * 주소는 끝까지 적는다. 앞부분만 가진 줄을 두면 그 주소를 열었을 때 빈 화면이 된다.
+ */
+export const router = createBrowserRouter([
+  {
+    element: <SessionGate />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/initial-password', element: <InitialPasswordPage /> },
+      { path: '/no-center', element: <NoCenterPage /> },
+      {
+        element: (
+          <RestoreCenter>
+            <AppFrame />
+          </RestoreCenter>
+        ),
+        children: [
+          {
+            element: <PlatformGuard />,
+            children: [
+              { path: '/platform/centers', element: <CentersPage /> },
+              { path: '/platform/centers/new', element: notOpen('센터 생성') },
+              { path: '/platform/centers/:centerId', element: notOpen('센터 상세') },
+              { path: '/platform/centers/:centerId/edit', element: notOpen('센터 기본 정보 수정') },
+              { path: '/platform/accounts', element: notOpen('관리자 계정 목록') },
+              { path: '/platform/accounts/new', element: notOpen('최고 관리자 계정 생성') },
+              { path: '/platform/accounts/:accountId', element: notOpen('계정 상세') },
+              { path: '/platform/terms', element: notOpen('약관 게시') },
+              { path: '/platform/app-version', element: notOpen('앱 버전') },
+              { path: '/platform/more', element: <AllMenuPage /> },
+              { path: '/account/records', element: notOpen('로그인 및 활동 기록') },
+            ],
+          },
+          {
+            element: <CenterGuard />,
+            children: [
+              { path: '/centers/:centerId/more', element: <AllMenuPage /> },
+              { path: '/centers/:centerId/dashboard', element: notOpen('대시보드') },
+              need(['application_manage'], [
+                { path: '/centers/:centerId/requests', element: notOpen('등록 신청') },
+                { path: '/centers/:centerId/requests/:joinRequestId', element: notOpen('신청 검토') },
+              ]),
+              need(['member_read'], [
+                { path: '/centers/:centerId/members', element: notOpen('회원 목록') },
+                { path: '/centers/:centerId/members/:centerMemberId', element: notOpen('회원 상세') },
+              ]),
+              need(['pass_manage'], [
+                { path: '/centers/:centerId/members/:centerMemberId/passes/new', element: notOpen('수강권 등록') },
+              ]),
+              need(['member_read', 'pass_read'], [
+                { path: '/centers/:centerId/members/:centerMemberId/passes/:passId', element: notOpen('수강권 상세') },
+              ]),
+              need(['schedule_read'], [
+                { path: '/centers/:centerId/classes', element: notOpen('수업 일정') },
+                { path: '/centers/:centerId/classes/:classId', element: notOpen('수업 상세·명단') },
+              ]),
+              need(['class_manage'], [
+                { path: '/centers/:centerId/classes/new', element: notOpen('수업 개설') },
+                { path: '/centers/:centerId/classes/:classId/edit', element: notOpen('수업 수정') },
+                { path: '/centers/:centerId/class-types', element: notOpen('수업 종류') },
+                { path: '/centers/:centerId/class-templates', element: notOpen('수업 템플릿') },
+                { path: '/centers/:centerId/class-templates/new', element: notOpen('템플릿 등록') },
+                { path: '/centers/:centerId/class-templates/:classTemplateId/edit', element: notOpen('템플릿 수정') },
+              ]),
+              need(['notice_read'], [
+                { path: '/centers/:centerId/notices', element: notOpen('공지 목록') },
+                { path: '/centers/:centerId/notices/:announcementId', element: notOpen('공지 상세') },
+              ]),
+              need(['notice_manage'], [
+                { path: '/centers/:centerId/notices/new', element: notOpen('공지 작성') },
+                { path: '/centers/:centerId/notices/:announcementId/edit', element: notOpen('공지 수정') },
+              ]),
+              need(['head'], [
+                { path: '/centers/:centerId/settings', element: notOpen('예약 규칙 설정') },
+                { path: '/centers/:centerId/coaches', element: notOpen('직원 관리') },
+                { path: '/centers/:centerId/coaches/new', element: notOpen('코치 생성') },
+                { path: '/centers/:centerId/coaches/:accountId', element: notOpen('코치 상세·권한') },
+              ]),
+              need(['history_read'], [{ path: '/centers/:centerId/history', element: notOpen('처리 이력') }]),
+            ],
+          },
+          { path: '*', element: <DeniedPage /> },
+        ],
+      },
+    ],
+  },
+])

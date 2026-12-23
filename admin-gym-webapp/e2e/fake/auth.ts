@@ -1,0 +1,232 @@
+import type { BrowserContext, Route } from '@playwright/test'
+import type {
+  Access,
+  AccessSuccess,
+  AdminCentersSuccess,
+  AdminInitialPasswordError,
+  AdminLoginError,
+  AdminOtpEnrollError,
+  AdminOtpVerifyError,
+  Center,
+  ClassTypesSuccess,
+  EmptySuccess,
+  Identity,
+  IdentitySuccess,
+  ListStaffCentersError,
+  LoginStepSuccess,
+  OtpChallenge,
+  OtpEnrollmentSuccess,
+  StaffCenters,
+  StaffCentersSuccess,
+} from '../../../contracts/generated/admin/types.gen.js'
+import { staffCenter } from './centers'
+import { FAKE_QR_PNG } from './qr'
+
+type FailureBody = AdminLoginError | ListStaffCentersError | AdminOtpEnrollError | AdminOtpVerifyError | AdminInitialPasswordError
+export type Code = FailureBody['error']['code']
+
+type Answer = (route: Route) => Promise<void>
+/** login은 비밀번호가 맞은 뒤의 갈래다. 직원의 일반과 임시 비밀번호, 앱 관리자의 첫 등록과 번호 확인. */
+export type Account = Identity & { centers: Center[]; login: 'access' | 'temporary' | OtpChallenge['step'] }
+
+export function center(role: Center['role'], permissions: Center['permissions'] = [], centerId = 'c1'): Center {
+  return {
+    adminId: `admin-${centerId}`,
+    centerId,
+    centerName: `가상 센터 ${centerId}`,
+    centerStatus: 'active',
+    permissions,
+    role,
+    statusVersion: 1,
+    version: 1,
+  }
+}
+
+const staff = (name: string, centers: Center[]): Account => ({
+  accountId: `account-${name}`,
+  loginId: `example-${name}`,
+  isAppAdmin: false,
+  centers,
+  login: 'access',
+})
+
+export const HEAD = staff('head', [center('head')])
+export const COACH = staff('coach', [center('coach', ['schedule_read'])])
+export const COACH_WITHOUT_SCHEDULE = staff('coach', [center('coach', ['member_read'])])
+export const NO_CENTER = staff('none', [])
+export const TWO_CENTERS = staff('two', [center('head'), center('head', [], 'c2')])
+export const TEMPORARY: Account = { ...HEAD, login: 'temporary' }
+export const APP_ADMIN: Account = {
+  accountId: 'account-admin',
+  loginId: 'example-admin',
+  isAppAdmin: true,
+  centers: [],
+  login: 'verify',
+}
+export const NEW_APP_ADMIN: Account = { ...APP_ADMIN, login: 'enroll' }
+
+/** 서버가 약속된 봉투로 거절한다. */
+export function reject(status: number, code: Code, headers?: Record<string, string>): Answer {
+  const json = { ok: false, data: null, error: { code, retryable: status === 429 || status === 503 } }
+  return (route) => route.fulfill({ status, headers, json: json as FailureBody })
+}
+
+/** 응답 없이 끊긴다. */
+export const disconnect: Answer = (route) => route.abort('connectionreset')
+
+/** 우리 서버의 봉투가 아닌 응답 */
+export const notOurs: Answer = (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<p>502</p>' })
+
+/**
+ * 한 브라우저의 모든 탭이 함께 쓰는 가짜 로그인 서버. 세션 하나만 다룬다.
+ * 요청의 이름은 경로의 마지막 조각이다. 앱 관리자의 센터 목록만 직원의 소속(centers)과 겹쳐 platformCenters다.
+ * 갱신이 겹치면 진짜 서버처럼 이미 쓴 쿠키로 보고 세션을 없앤다.
+ * 갱신해도 앞서 준 토큰은 진짜 서버처럼 만료될 때까지 받는다.
+ */
+export async function fakeAuth(context: BrowserContext) {
+  const requests: { name: string; body: unknown; adminHeader?: string; withToken: boolean }[] = []
+  const holds = new Map<string, { arrive: () => void; released: Promise<void> }>()
+  const planned = new Map<string, Answer[]>()
+  const tokens = new Set<string>()
+  let account: Account = HEAD
+  let staffCenters: StaffCenters = [staffCenter('c1'), staffCenter('c2')]
+  let alive = false
+  let refreshing = false
+  let serial = 0
+
+  function issue(): Access {
+    serial += 1
+    const accessToken = `fake-token-${serial}`
+    tokens.add(accessToken)
+    return {
+      accessToken,
+      accountId: account.accountId,
+      expiresAt: 1_800_000_000,
+      passwordChangeRequired: account.login === 'temporary',
+      sessionId: 'fake-session',
+    }
+  }
+
+  function answer(route: Route, name: string, centerId?: string) {
+    const ok = <T extends { data: unknown }>(data: T['data']) =>
+      route.fulfill({ json: { ok: true, data, error: null } })
+    const expired = reject(401, 'SESSION_INVALID')
+
+    switch (name) {
+      case 'refresh':
+        if (!alive || account.login === 'temporary') return expired(route)
+        return ok<AccessSuccess>(issue())
+      case 'login': {
+        const { login } = account
+        if (login === 'enroll' || login === 'verify') {
+          return ok<LoginStepSuccess>({
+            step: login,
+            challengeId: 'fake-challenge',
+            expiresAt: '2027-01-12T10:05:00Z',
+          })
+        }
+        alive = true
+        return ok<LoginStepSuccess>(issue())
+      }
+      case 'enrollment':
+        return ok<OtpEnrollmentSuccess>({ qrPng: FAKE_QR_PNG, expiresAt: '2027-01-12T10:05:00Z' })
+      case 'verify':
+        alive = true
+        return ok<AccessSuccess>(issue())
+    }
+
+    const token = route.request().headers().authorization?.replace('Bearer ', '') ?? ''
+    if (!alive || !tokens.has(token)) return expired(route)
+    switch (name) {
+      case 'logout':
+      case 'initial-password':
+        alive = false
+        return ok<EmptySuccess>({})
+      case 'me': {
+        const { accountId, loginId, isAppAdmin } = account
+        return ok<IdentitySuccess>({ accountId, loginId, isAppAdmin })
+      }
+      case 'platformCenters':
+        return account.isAppAdmin
+          ? ok<StaffCentersSuccess>(staffCenters)
+          : reject(403, 'ACCESS_DENIED')(route)
+      case 'class-types':
+        // 어느 요청의 응답인지 알 수 있게 센터와 차례를 이름에 넣는다.
+        serial += 1
+        return ok<ClassTypesSuccess>([
+          { classTypeId: `type-${serial}`, name: `${centerId}의 응답 ${serial}`, createdAt: '2027-01-10T10:00:00Z' },
+        ])
+      default:
+        return ok<AdminCentersSuccess>(account.centers)
+    }
+  }
+
+  await context.route('**/api/v1/admin/**', async (route) => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    const name = pathname.endsWith('/platform/centers') ? 'platformCenters' : pathname.split('/').at(-1)!
+    const centerId = /\/centers\/([^/]+)\//.exec(pathname)?.[1]
+    const headers = request.headers()
+    requests.push({
+      name,
+      body: request.postDataJSON(),
+      adminHeader: headers['x-admin-request'],
+      withToken: 'authorization' in headers,
+    })
+    if (name === 'refresh') {
+      if (refreshing) alive = false
+      refreshing = true
+    }
+    const hold = holds.get(name)
+    if (hold) {
+      holds.delete(name)
+      hold.arrive()
+      await hold.released
+    }
+    if (name === 'refresh') refreshing = false
+    return (planned.get(name)?.shift() ?? ((it: Route) => answer(it, name, centerId)))(route)
+  })
+
+  return {
+    requests,
+    calls: () => requests.map(({ name }) => name),
+    /** 이 이름으로 온 요청의 본문 */
+    bodies: (name: string) => requests.filter((request) => request.name === name).map(({ body }) => body),
+    forget() {
+      requests.length = 0
+    },
+    /** 다음에 로그인할 계정 */
+    use(next: Account) {
+      account = next
+    },
+    /** 이 브라우저에 로그인이 남아 있다. */
+    signIn(next: Account = HEAD) {
+      account = next
+      alive = true
+    },
+    /** 앱 관리자가 보는 전체 센터 */
+    useCenters(next: StaffCenters) {
+      staffCenters = next
+    },
+    endSession() {
+      alive = false
+    },
+    /** 지금까지 준 토큰을 모두 만료시킨다. */
+    expireTokens() {
+      tokens.clear()
+    },
+    /** 이 이름의 다음 응답을 차례로 바꾼다. */
+    next(name: string, ...answers: Answer[]) {
+      planned.set(name, [...(planned.get(name) ?? []), ...answers])
+    },
+    /** 다음 요청 하나를 붙들어 둔다. */
+    hold(name: string) {
+      let release = () => {}
+      const released = new Promise<void>((resolve) => (release = resolve))
+      const arrived = new Promise<void>((arrive) => holds.set(name, { arrive, released }))
+      return { arrived, release }
+    },
+  }
+}
+
+export type FakeAuth = Awaited<ReturnType<typeof fakeAuth>>

@@ -1,0 +1,77 @@
+import AxeBuilder from '@axe-core/playwright'
+import { test as base, expect, type Page } from '@playwright/test'
+import { fakeAuth, type FakeAuth } from './auth'
+
+/**
+ * 앱이 콘솔에 찍은 것만 모은다. 거절된 요청과 [DOM] 안내는 Chrome이, 나머지 둘은 개발 서버와 React가 적는다.
+ * [DOM] 안내는 필수 변경 화면에 아이디 칸이 없다는 것이다. 임시 세션은 아이디를 조회할 수 없다.
+ */
+export function watchConsole(page: Page): string[] {
+  const problems: string[] = []
+  const notices = ['Failed to load resource', '[DOM] Password forms should have', '[vite]', '%cDownload the React DevTools']
+  page.on('console', (message) => {
+    const text = message.text()
+    if (!notices.some((notice) => text.startsWith(notice))) problems.push(text)
+  })
+  page.on('pageerror', (error) => problems.push(error.message))
+  return problems
+}
+
+/**
+ * 저장소, 화면이 읽을 수 있는 쿠키, 주소의 조회 문자열에 아무것도 남지 않았는지 본다.
+ * 센터 주소에 있을 때만 앱 관리자가 고른 센터의 ID 하나가 sessionStorage에 있을 수 있다.
+ */
+export async function expectNothingStored(page: Page) {
+  const stored = await page.evaluate(() => [
+    Object.entries(localStorage),
+    Object.entries(sessionStorage).filter(
+      ([key, value]) =>
+        !(key === 'gym-admin-center' && /^c\d+$/.test(value) && location.pathname.startsWith('/centers/')),
+    ),
+    document.cookie,
+    location.search + location.hash,
+    JSON.stringify(history.state?.usr ?? null),
+  ])
+  expect(stored).toEqual([[], [], '', '', 'null'])
+}
+
+/** 가짜 로그인 서버와 함께 여는 화면. 시험이 끝나면 콘솔과 저장소에 남은 것이 없는지 본다. */
+export const test = base.extend<{ server: FakeAuth }>({
+  server: async ({ context }, provide) => provide(await fakeAuth(context)),
+  page: async ({ page, server: _server }, provide) => {
+    const problems = watchConsole(page)
+    await provide(page)
+    expect(problems).toEqual([])
+    await expectNothingStored(page)
+  },
+})
+
+export { expect }
+
+const HEIGHTS: Record<number, number> = { 360: 760, 768: 1024, 1024: 768, 1440: 900 }
+
+/** 지금 상태를 폭마다 본다. 가로로 넘치지 않고, 누르는 영역이 44px 이상이고, axe 위반이 없어야 한다. */
+export async function look(page: Page, widths = [360, 1440]) {
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: HEIGHTS[width]! })
+    const found = await page.evaluate(() => {
+      const limit = document.documentElement.clientWidth
+      const boxes = [...document.querySelectorAll('body *')]
+        .filter((element) => element.checkVisibility() && !element.closest('.sr-only, svg'))
+        .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      const describe = ({ element }: { element: Element }) => `${element.tagName} ${element.textContent}`
+      return {
+        overflow: document.documentElement.scrollWidth - limit,
+        outside: boxes.filter(({ box }) => box.left < -0.5 || box.right > limit + 0.5).map(describe),
+        small: boxes
+          .filter(({ element, box }) => element.matches('button, input, a') && box.height < 44)
+          .map(describe),
+      }
+    })
+    expect(found, `${width}px`).toEqual({ overflow: 0, outside: [], small: [] })
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)]), `${width}px axe`).toEqual([])
+  }
+}
+
+export const ALL_WIDTHS = [360, 768, 1024, 1440]
