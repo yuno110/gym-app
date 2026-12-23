@@ -9,7 +9,7 @@
 ## 1. 지금 상태
 
 - 기획, 화면 명세, 눌러 보는 HTML 시안은 끝났다. **웹앱 코드는 아직 없다.** 만들 폴더는 저장소 루트의 `admin-gym-webapp/`이다.
-- 화면 결정은 U1~U96, 서버 계약은 V38 기준이다. 베타 화면에 필요한 서버 기능은 모두 구현돼 있고, 적용되지 않은 것은 예약 규칙의 1년 상한 하나다([9절](#left)).
+- 화면 결정은 U1~U96, 서버 계약은 V39 기준이다. 베타 화면에 필요한 서버 기능은 모두 구현돼 있고, 예약 규칙의 1년 상한(U89)도 V39에서 적용됐다.
 - [로드맵](../plan/roadmap.md)이나 [12단계 계획](../plan/stages/12-admin-web.md)에는 서버 기능이 덜 된 때의 설명이 남아 있다. 구현 여부는 [07 API 명세](../backend/07-api-specification.md)와 [openapi.json](../../contracts/openapi.json)으로 본다.
 
 <a id="first"></a>
@@ -66,7 +66,7 @@
 | 프로그램 | 버전 | 확인 |
 |---|---|---|
 | Git | 정해진 버전 없음 | `git --version` |
-| Node.js와 npm | Node 24.3 이상의 24 계열 | `node -v` |
+| Node.js와 npm | Node 24.5 이상의 24 계열([이유](implementation-plan.md#node)) | `node -v` |
 | JDK | 21 | `java -version` |
 | Docker | Docker Desktop. Windows는 WSL2 엔진. `docker compose` 포함 | `docker compose version`, `docker info` |
 
@@ -93,17 +93,19 @@
    ```powershell
    # Windows PowerShell
    $env:GYM_SERVER_ADDRESS="127.0.0.1"
-   .\gradlew.bat bootRun --args='--spring.profiles.active=local'
+   .\gradlew.bat --no-daemon bootRun --args='--spring.profiles.active=local'
    ```
 
    ```sh
    # macOS, Linux, Git Bash
-   GYM_SERVER_ADDRESS=127.0.0.1 ./gradlew bootRun --args='--spring.profiles.active=local'
+   GYM_SERVER_ADDRESS=127.0.0.1 ./gradlew --no-daemon bootRun --args='--spring.profiles.active=local'
    ```
 
    `GYM_SERVER_ADDRESS`는 이 PC에서만 접속되게 한다. 빼면 같은 와이파이의 다른 기기에도 열린다.
 
-   워커가 `orca terminal create`로 연 창은 그 워커의 창이 닫힐 때 함께 닫힌다. 다음 워커도 서버를 쓰도록 `orca terminal create --title "gym-server" --keep-open`으로 열고 그 창에서 위 명령을 실행한다. 새로 띄우기 전에 3의 확인으로 이미 켜져 있는지 본다.
+   워커가 `orca terminal create`로 연 창은 그 워커의 창이 닫힐 때 함께 닫힌다. 다음 워커도 서버를 쓰도록 `orca terminal create --title "gym-server" --keep-open`으로 서버 전용 창을 열고 그 창에서 위 명령을 실행한다. 새로 띄우기 전에 3의 확인으로 이미 켜져 있는지 본다.
+
+   `--no-daemon`을 빼면 `bootRun`이 다른 창의 `gradlew`가 띄워 둔 Gradle 데몬을 다시 쓸 수 있고, 그러면 그 창이 닫힐 때 서버도 꺼진다. 서버를 켠 워커의 창이 닫힌 뒤 3의 확인을 한 번 더 한다. 서버가 켜져 있는 동안에는 `gradlew --stop`을 쓰지 않는다.
 3. 다른 창에서 `curl http://localhost:8080/actuator/health`의 `status`가 `UP`인지 본다. PowerShell에서는 `curl.exe`로 적는다.
 4. 로그인할 계정이 없으면 앱 관리자 로그인 화면을 만들면서 아래 [로컬 계정 만들기](#accounts)를 한 번 한다. 센터, 직원, 회원, 수업 같은 시험 자료는 앱 관리자를 만든 뒤 `backend/`에서 아래 명령으로 넣는다. 서버는 켜 두어도 된다. 다시 돌리면 있는 자료는 두고 수업이 없는 날만 채운다. 들어가는 자료와 로그인 정보는 [시험 자료 넣기](../../backend/README.md#seed-local), 도구에 없어 손으로 더할 것은 [구현계획 6.4절](implementation-plan.md#testdata)에 있다.
 
@@ -191,7 +193,6 @@
 
 | 언제까지 | 할 일 |
 |---|---|
-| 백엔드가 올리면 | 예약 규칙 네 시간 값의 1년 상한(U89)을 서버에 적용. 지금은 화면만 막는다. 올라오면 [AW-50](screen-specs-account-settings.md#aw-50)의 "아직" 표시를 고친다 |
 | 실제 센터 시험 전 | 배포 공급자와 실제 주소 결정 |
 | 출시 전 | 화면에 넣을 운영 연락처 결정, 기록 보관 기간의 법적 확인 |
 | 웹앱을 만든 뒤 | 실제 휴대폰, Safari, 화면 읽기 프로그램, 실제 인증 앱의 QR 스캔 확인. 지금 로컬 설정은 `localhost`만 받으므로 휴대폰에서 로그인하려면 백엔드에 방법을 요청해야 한다 |
