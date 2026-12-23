@@ -87,7 +87,8 @@ export const notOurs: Answer = (route) => route.fulfill({ status: 502, contentTy
 
 /**
  * 한 브라우저의 모든 탭이 함께 쓰는 가짜 로그인 서버. 세션 하나만 다룬다.
- * 요청의 이름은 경로의 마지막 조각이다. 앱 관리자의 센터 목록만 직원의 소속(centers)과 겹쳐 platformCenters다.
+ * 요청의 이름은 경로의 마지막 조각이다. 다른 것과 겹치는 둘만 따로 부른다. 앱 관리자의 센터 목록은 platformCenters,
+ * 변경의 결과를 묻는 호출(X8)은 commandResult다. 바꾸는 요청에는 always나 next로 답을 정한다.
  * 갱신이 겹치면 진짜 서버처럼 이미 쓴 쿠키로 보고 세션을 없앤다.
  * 갱신해도 앞서 준 토큰은 진짜 서버처럼 만료될 때까지 받는다.
  * 회원 목록과 기간의 수업은 따로 정하지 않으면 비어 있다. 다른 업무의 화면을 지나가는 시험이 그 자료까지 알 필요가 없다.
@@ -184,10 +185,14 @@ export async function fakeAuth(context: BrowserContext) {
     return reject(500, 'INTERNAL_ERROR')(route)
   }
 
-  await context.route('**/api/v1/admin/**', async (route) => {
+  await context.route(/\/api\/v1\/(admin|command-results)\//, async (route) => {
     const request = route.request()
     const { pathname } = new URL(request.url())
-    const name = pathname.endsWith('/platform/centers') ? 'platformCenters' : pathname.split('/').at(-1)!
+    const name = pathname.endsWith('/platform/centers')
+      ? 'platformCenters'
+      : pathname.endsWith('/command-results/query')
+        ? 'commandResult'
+        : pathname.split('/').at(-1)!
     const centerId = /\/centers\/([^/]+)\//.exec(pathname)?.[1]
     const headers = request.headers()
     requests.push({

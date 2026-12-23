@@ -1,0 +1,129 @@
+import { create } from 'zustand'
+import { useCenterSelection } from '@/access/center-selection'
+import { rereadQueries } from '@/lib/query'
+import { currentCredential, useSession } from '@/session/session'
+import { commandKey } from './command-target'
+import { askResult, runCommand, type Command, type Outcome, type RunResult } from './run-command'
+
+/** 처리 중이거나 결과를 모르는 변경 한 건 */
+type Entry = {
+  requestId: string
+  key: string
+  command: Command<unknown>
+  /** 누른 계정. 다른 계정이 로그인하면 버린다. */
+  accountId: string
+  sessionNo: number
+  scopeNo: number
+  phase: 'running' | 'unknown'
+  /** 보내거나 묻는 중 */
+  active: boolean
+  /** 결과를 물었지만 답을 받지 못했다. */
+  unanswered: boolean
+  /** 누른 화면에 결과를 알린다. 화면을 떠나거나 세션이 바뀌면 없앤다. */
+  notify?: (outcome: Outcome<unknown>) => void
+}
+
+/**
+ * 처리 중이거나 결과를 모르는 변경. 화면을 떠나거나 로그아웃해도 남고 새로고침하면 사라진다.
+ * 입력과 R이 들어 있으므로 메모리에만 둔다. 바꾸는 것은 이 파일의 함수만 한다.
+ */
+export const useCommands = create<{ entries: readonly Entry[] }>()(() => ({ entries: [] }))
+
+const { getState, setState } = useCommands
+const patch = (requestId: string, change: Partial<Entry>) =>
+  setState(({ entries }) => ({
+    entries: entries.map((entry) => (entry.requestId === requestId ? { ...entry, ...change } : entry)),
+  }))
+const isSession = (sessionNo: number) => () => useSession.getState().sessionNo === sessionNo
+
+/**
+ * 변경을 시작한다. 화면은 useCommand로 부른다.
+ * 같은 대상의 같은 동작이 처리 중이거나 결과를 모르면 보내지 않고 false를 준다.
+ */
+export function startCommand<R>(
+  command: Command<R>,
+  requestId: string,
+  notify: (outcome: Outcome<R>) => void,
+): boolean {
+  const { sessionNo, view } = useSession.getState()
+  const accountId = currentCredential()?.accountId
+  const key = commandKey(command)
+  if (view.phase !== 'ready' || !accountId || getState().entries.some((entry) => entry.key === key)) return false
+
+  const entry: Entry = {
+    requestId,
+    key,
+    command: command as Command<unknown>,
+    accountId,
+    sessionNo,
+    scopeNo: useCenterSelection.getState().scopeNo,
+    phase: 'running',
+    active: true,
+    unanswered: false,
+    notify: notify as Entry['notify'],
+  }
+  setState(({ entries }) => ({ entries: [...entries, entry] }))
+  void runCommand(command, requestId, isSession(sessionNo)).then((result) => settle(requestId, result))
+  return true
+}
+
+/** 누른 화면을 떠났다. 처리와 결과 확인은 이어지고 화면에 알리지만 않는다. */
+export const leaveCommand = (requestId: string) => patch(requestId, { notify: undefined })
+
+function settle(requestId: string, result: RunResult<unknown>) {
+  const entry = getState().entries.find((it) => it.requestId === requestId)
+  // 기다리는 사이 다른 계정이 로그인해 버린 건이다.
+  if (!entry) return
+  if (result.kind === 'held') {
+    patch(requestId, { active: false })
+    // 이미 다시 로그인했을 수 있다.
+    checkHeld()
+    return
+  }
+
+  const { command, scopeNo, notify } = entry
+  if (result.kind === 'unknown' && command.confirm === 'x8') {
+    patch(requestId, { phase: 'unknown', active: false, unanswered: result.unanswered ?? false })
+  } else {
+    // 화면에 알리기 전에 지운다. 화면이 바로 다른 곳으로 옮길 때 처리 중이라고 묻지 않는다.
+    setState(({ entries }) => ({ entries: entries.filter((it) => it !== entry) }))
+  }
+  if (result.kind === 'dropped') return
+  if (result.kind === 'done' || result.kind === 'unknown') rereadQueries(command.centerId, command.rereads)
+  // 센터를 바꿨다면 새 센터의 화면에 알리지 않는다.
+  if (command.centerId === null || useCenterSelection.getState().scopeNo === scopeNo) notify?.(result)
+}
+
+function check({ requestId, command }: Entry, sessionNo: number, again?: number) {
+  patch(requestId, { active: true, sessionNo })
+  void askResult(command, requestId, isSession(sessionNo), again).then((result) => settle(requestId, result))
+}
+
+/** 앞 세션에서 남은 건을 다시 로그인한 뒤 한 번 확인한다. */
+function checkHeld() {
+  const { sessionNo, view } = useSession.getState()
+  if (view.phase !== 'ready') return
+  for (const entry of getState().entries) {
+    if (!entry.active && entry.sessionNo !== sessionNo) check(entry, sessionNo)
+  }
+}
+
+useSession.subscribe(({ sessionNo }, before) => {
+  if (sessionNo !== before.sessionNo) {
+    const accountId = currentCredential()?.accountId
+    setState(({ entries }) => ({
+      entries: entries
+        .filter((entry) => !accountId || entry.accountId === accountId)
+        .map((entry) => ({ ...entry, notify: undefined })),
+    }))
+  }
+  checkHeld()
+})
+
+// 네트워크가 끊겨 묻지 못한 건은 돌아왔을 때 한 번 더 묻는다.
+addEventListener('online', () => {
+  const { sessionNo } = useSession.getState()
+  for (const entry of getState().entries) {
+    if (entry.unanswered && !entry.active && entry.sessionNo === sessionNo) check(entry, sessionNo, 0)
+  }
+})

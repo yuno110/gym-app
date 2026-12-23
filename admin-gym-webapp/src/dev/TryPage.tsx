@@ -1,0 +1,299 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { useNavigate } from 'react-router'
+import type { ClassResult, ClassTypeResult, PassResult } from '../../../contracts/generated/admin/types.gen.js'
+import { useCenterScope } from '@/access/scope'
+import { commandWords } from '@/command/command-words'
+import { useCommand, useCommandBlock } from '@/command/use-command'
+import { DateField, TimeField } from '@/forms/DateTimeField'
+import { ErrorSummary } from '@/forms/ErrorSummary'
+import { FormBar } from '@/forms/FormBar'
+import { FormBody, FormColumns, FormPane, Fields } from '@/forms/FormLayout'
+import { leaveNow } from '@/forms/leave-state'
+import { NumberField } from '@/forms/NumberField'
+import { ChecksField, ChoiceField, SelectField } from '@/forms/PickField'
+import { TextField } from '@/forms/TextField'
+import { useLeaveGuard } from '@/forms/use-leave-guard'
+import { trimEnds } from '@/lib/text'
+import { ActionButton } from '@/ui/ActionButton'
+import { ActionLink } from '@/ui/ActionLink'
+import { BOX } from '@/ui/box-look'
+import { CommandNotice } from '@/ui/CommandNotice'
+import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { Notice } from '@/ui/Notice'
+import { Panel } from '@/ui/Panel'
+import { showToast } from '@/ui/show-toast'
+import { useScreenTitle } from '@/ui/use-screen-title'
+import { closeClass, createType, EMPTY, issue, revoke, saveClass, trySchema, type TryForm } from './try-form'
+
+const MEMBER = 'm1'
+const TYPES = [
+  { id: 't1', name: '기구 필라테스' },
+  { id: 't2', name: '그룹 필라테스' },
+  { id: 't3', name: '요가' },
+]
+const ISSUE = commandWords('등록')
+const REVOKE = commandWords('회수')
+const SAVE = commandWords('저장')
+const CREATE = commandWords('만들기', {
+  running: '만드는 중',
+  notDone: '만들지 않았어요.',
+  unknown: '만들어졌는지 확인하지 못했어요.',
+  doNotRepeat: '같은 이름으로 다시 만들지 마세요.',
+})
+const ONCE =
+  '등록한 뒤에는 수업 종류, 홀딩 한도, 취소 가능 횟수를 고칠 수 없어요. 틀리면 회수하고 다시 등록해야 해요.'
+const CHANGED = { title: '그사이 회원 상태가 바뀌었어요', text: '등록하지 않았어요. 회원 상세를 확인해 주세요.' }
+
+/**
+ * 변경 처리와 입력 부품의 시험용 화면. 개발 서버의 /centers/{centerId}/try에만 있고 빌드 결과에는 들어가지 않는다.
+ * 수강권 등록의 시안에 다른 칸을 더하고, 확인창 없는 저장과 작은 확인창을 아래에 둔다. 회원과 수업의 ID는 없는 것이다.
+ */
+export function TryPage() {
+  const titleRef = useScreenTitle()
+  const center = useCenterScope()!
+  return (
+    <FormPane>
+      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
+        부품 시험
+      </h1>
+      <IssueForm centerId={center.centerId} />
+      <Panel title="수강권" aria-label="수강권">
+        <div className="flex gap-gym-8">
+          <RevokeButton centerId={center.centerId} passId="p1" needsReason={center.byAppAdmin} />
+          <RevokeButton centerId={center.centerId} passId="p2" needsReason={center.byAppAdmin} />
+        </div>
+      </Panel>
+      <TypePanel centerId={center.centerId} />
+      <SavePanel centerId={center.centerId} />
+    </FormPane>
+  )
+}
+
+/** 확인창을 거치는 입력 화면 */
+function IssueForm({ centerId }: { centerId: string }) {
+  const navigate = useNavigate()
+  const { control, handleSubmit, setFocus, formState } = useForm<TryForm>({
+    resolver: zodResolver(trySchema),
+    defaultValues: EMPTY,
+    shouldFocusError: false,
+  })
+  const [asking, setAsking] = useState(false)
+  const command = useCommand<PassResult>(() => {
+    showToast('수강권을 등록했어요. 회원에게 알림이 가요.')
+    leaveNow(() => void navigate(`/centers/${centerId}/members`))
+  })
+  useLeaveGuard(formState.isDirty, command.state.kind === 'running')
+  const block = useCommandBlock({ operation: 'issue_pass', centerId, input: { centerMemberId: MEMBER } })
+  const lost = block === 'unknown'
+  const form = useWatch({ control }) as TryForm
+
+  return (
+    <>
+      {lost && !asking && (
+        <Notice id="issue-lost" tone="warn" title={`${ISSUE.unknown}. ${ISSUE.doNotRepeat}`}>
+          <p>회원 상세에서 새 수강권이 보이는지 확인해 주세요.</p>
+        </Notice>
+      )}
+      <FormBody aria-label="수강권 등록" busy={command.state.kind === 'running'} onSubmit={handleSubmit(() => setAsking(true))}>
+        <ErrorSummary control={control} setFocus={setFocus} />
+        <FormColumns>
+          <Panel title="기본 정보">
+            <Fields>
+              <TextField control={control} name="name" label="수강권 이름" required max={100} />
+              <ChoiceField
+                control={control}
+                name="kind"
+                label="종류"
+                required
+                deps={['totalUses']}
+                options={[
+                  { id: 'count', name: '횟수제', text: '정한 횟수만큼 예약해요' },
+                  { id: 'unlimited', name: '기간제', text: '기간 안에 횟수 제한 없이 예약해요' },
+                ]}
+              />
+              <Fields pair>
+                <DateField control={control} name="startsOn" label="시작일" required deps={['endsOn']} />
+                <DateField control={control} name="endsOn" label="종료일" required />
+              </Fields>
+              <NumberField
+                control={control}
+                name="totalUses"
+                label="전체 횟수"
+                required
+                unit="회"
+                help="기간제는 입력하지 않아요."
+                off={form.kind === 'unlimited'}
+              />
+            </Fields>
+          </Panel>
+          <Panel title="한도와 수업 종류">
+            <Fields>
+              <NumberField
+                control={control}
+                name="cancelLimit"
+                label="취소 가능 횟수"
+                required
+                unit="회"
+                none={{ name: 'noCancelLimit', label: '제한 없음' }}
+              />
+              <ChecksField control={control} name="classTypeIds" label="예약할 수 있는 수업 종류" required options={TYPES} />
+              <SelectField control={control} name="room" label="수업 종류" required options={TYPES} />
+              <TimeField control={control} name="startTime" label="시작 시각" required />
+              <TextField control={control} name="memo" label="설명" required={false} max={2000} area />
+            </Fields>
+          </Panel>
+        </FormColumns>
+        <FormBar>
+          <ActionLink to={`/centers/${centerId}/members`} tone="neutral">
+            취소
+          </ActionLink>
+          <ActionButton
+            type="submit"
+            tone="primary"
+            busy={block === 'running'}
+            blocked={lost}
+            aria-describedby={lost ? 'issue-lost' : undefined}
+          >
+            {block === 'running' ? ISSUE.running : ISSUE.run}
+          </ActionButton>
+        </FormBar>
+      </FormBody>
+      <ConfirmDialog
+        title="수강권을 등록할까요?"
+        open={asking}
+        onClose={() => setAsking(false)}
+        command={command}
+        onRun={() => command.run(issue(centerId, MEMBER, form))}
+        words={ISSUE}
+        facts={[
+          { name: '회원', lines: ['황보샘플', '010-0000-0112'] },
+          { name: '수강권', lines: [form.name, form.kind === 'count' ? `횟수제 · 전체 ${form.totalUses}회` : '기간제'] },
+          { name: '기간', lines: [`${form.startsOn} ~ ${form.endsOn}`] },
+        ]}
+        effects={{ title: '등록하기 전에', lines: [ONCE, '회원에게 새 수강권 등록 알림이 가요.'] }}
+        rejected={command.state.kind === 'rejected' && command.state.code === 'STATE_CHANGED' ? CHANGED : undefined}
+        howToCheck="회원 상세에서 새 수강권이 보이는지 확인해 주세요."
+      />
+    </>
+  )
+}
+
+/** 되돌릴 수 없는 실행. 앱 관리자는 사유를 적는다. */
+function RevokeButton({ centerId, passId, needsReason }: { centerId: string; passId: string; needsReason: boolean }) {
+  const [asking, setAsking] = useState(false)
+  const command = useCommand<PassResult>(() => {
+    setAsking(false)
+    showToast('수강권을 회수했어요')
+  })
+  const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { passId } })
+  return (
+    <>
+      <ActionButton blocked={block !== null} onClick={() => setAsking(true)}>{`${passId} 회수`}</ActionButton>
+      <ConfirmDialog
+        title="수강권을 회수할까요?"
+        open={asking}
+        onClose={() => setAsking(false)}
+        command={command}
+        onRun={(reason) => command.run(revoke(centerId, passId, reason))}
+        words={REVOKE}
+        needsReason={needsReason}
+        danger
+        facts={[{ name: '수강권', lines: [passId] }]}
+        howToCheck="다시 읽어 회수됨으로 바뀌었는지 확인해 주세요."
+      />
+    </>
+  )
+}
+
+/** 휴대폰에서도 작은 확인창. 막을 대상은 다듬은 이름이다. */
+function TypePanel({ centerId }: { centerId: string }) {
+  const [name, setName] = useState('')
+  const [asking, setAsking] = useState(false)
+  const command = useCommand<ClassTypeResult>(() => {
+    setAsking(false)
+    setName('')
+    showToast('수업 종류를 만들었어요')
+  })
+  const block = useCommandBlock({ operation: 'create_class_type', centerId, input: { name } })
+  return (
+    <Panel title="수업 종류">
+      <div className="flex gap-gym-8">
+        <input aria-label="종류 이름" value={name} onChange={(event) => setName(event.target.value)} className={BOX} />
+        <ActionButton blocked={block !== null || !trimEnds(name)} onClick={() => setAsking(true)} className="self-center">
+          만들기
+        </ActionButton>
+      </div>
+      <ConfirmDialog
+        small
+        closeLabel="취소"
+        title="이 이름으로 수업 종류를 만들까요?"
+        open={asking}
+        onClose={() => setAsking(false)}
+        command={command}
+        onRun={() => command.run(createType(centerId, name))}
+        words={CREATE}
+        heads={trimEnds(name) === '요가' ? ['같은 이름의 종류가 있어요.'] : undefined}
+        facts={[{ name: '종류 이름', lines: [trimEnds(name)] }]}
+        note="만든 뒤에는 이름을 바꾸거나 지울 수 없어요."
+        howToCheck="목록을 다시 읽어 같은 이름의 종류가 늘었는지 확인해 주세요."
+      />
+    </Panel>
+  )
+}
+
+/** 확인창 없이 바로 저장하는 화면. 결과는 위쪽 안내로 보인다. 폐강은 같은 수업의 다른 동작이다. */
+function SavePanel({ centerId }: { centerId: string }) {
+  const [saved, setSaved] = useState('')
+  const [coach, setCoach] = useState('')
+  const save = useCommand<ClassResult>(() => {
+    setSaved(coach)
+    showToast('수업을 수정했어요')
+  })
+  const close = useCommand<ClassResult>(() => showToast('수업을 폐강했어요'))
+  const running = save.state.kind === 'running'
+  useLeaveGuard(coach !== saved, running)
+  const subject = { centerId, input: { classId: 'k9' } }
+  const saveBlock = useCommandBlock({ operation: 'update_class', ...subject })
+  const closeBlock = useCommandBlock({ operation: 'cancel_class', ...subject })
+  return (
+    <Panel title="수업">
+      <div className="flex flex-col gap-gym-12">
+        <CommandNotice
+          id="save-note"
+          state={saveBlock === 'unknown' ? { kind: 'unknown' } : save.state}
+          words={SAVE}
+          howToCheck="수업 상세를 다시 읽어 바뀌었는지 확인해 주세요."
+        />
+        <div className="flex gap-gym-8">
+          <input
+            aria-label="강사 이름"
+            value={coach}
+            readOnly={running}
+            onChange={(event) => setCoach(event.target.value)}
+            className={BOX}
+          />
+          <ActionButton
+            tone="primary"
+            busy={saveBlock === 'running'}
+            blocked={saveBlock === 'unknown'}
+            aria-describedby={saveBlock === 'unknown' ? 'save-note' : undefined}
+            onClick={() => save.run(saveClass(centerId, 'k9', coach))}
+            className="self-center"
+          >
+            {running ? SAVE.running : SAVE.run}
+          </ActionButton>
+          <ActionButton
+            busy={closeBlock === 'running'}
+            blocked={running || closeBlock === 'unknown'}
+            onClick={() => close.run(closeClass(centerId, 'k9'))}
+            className="self-center"
+          >
+            폐강
+          </ActionButton>
+        </div>
+      </div>
+    </Panel>
+  )
+}

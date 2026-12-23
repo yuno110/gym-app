@@ -2,6 +2,7 @@ import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet } from 'react-router'
 import type { CenterScope } from '@/access/scope'
+import { LeaveDialog } from '@/forms/LeaveDialog'
 import { useSession } from '@/session/session'
 import { Chip } from '@/ui/Chip'
 import { Toast } from '@/ui/Toast'
@@ -54,6 +55,7 @@ export function AppFrame() {
       </div>
       <TabBar tabs={menu.tabs} />
       <Toast />
+      <LeaveDialog />
     </div>
   )
 }

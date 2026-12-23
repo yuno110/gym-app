@@ -1,0 +1,48 @@
+import { create } from 'zustand'
+import { useCommands } from '@/command/command-store'
+import { useSession } from '@/session/session'
+
+type LeaveState = {
+  /** 저장하지 않은 입력이 있는 화면. sending이면 그 입력을 지금 보내고 있다. */
+  inputs: readonly { id: string; sending: boolean }[]
+  /** 센터 전환이나 로그아웃을 하려다 물은 것. 나가기를 누르면 go를 한다. 주소를 옮기다 물은 것은 LeaveDialog가 갖는다. */
+  asked: { go: () => void } | null
+}
+
+export const useLeaving = create<LeaveState>()(() => ({ inputs: [], asked: null }))
+
+/** leaveNow로 나가는 중이라 묻지 않는다. */
+let passing = false
+
+/** 처리 중인 변경이 하나라도 있는지. 이미 떠난 화면의 것도 센다. */
+export const hasRunning = ({ entries }: ReturnType<typeof useCommands.getState>) =>
+  entries.some(({ phase }) => phase === 'running')
+
+/** 지금 화면에서 누른 변경이 처리 중인지. 떠난 화면의 것은 떠날 때 이미 물었다. */
+export const hasRunningHere = ({ entries }: ReturnType<typeof useCommands.getState>) =>
+  entries.some(({ phase, notify }) => phase === 'running' && notify !== undefined)
+
+/** 지금 화면을 떠나기 전에 물어야 하는지. 세션이 끝났거나 권한을 다시 확인하러 갈 때는 묻지 않는다. */
+export const mustAsk = () =>
+  !passing &&
+  useSession.getState().view.phase === 'ready' &&
+  (useLeaving.getState().inputs.length > 0 || hasRunningHere(useCommands.getState()))
+
+/** 물을 것이 있으면 먼저 묻고, 나가기를 고르면 go를 한다. 없으면 바로 한다. */
+export function askToLeave(go: () => void) {
+  if (mustAsk()) useLeaving.setState({ asked: { go } })
+  else go()
+}
+
+/**
+ * 묻지 않고 나간다. 사용자가 나가기를 골랐거나, 저장이 끝나 지킬 입력이 없을 때 쓴다.
+ * go 안에서 바로 부른 navigate(주소)만 묻지 않는다. 기다렸다가 부르거나 navigate(-1)로 돌아가면 묻는다.
+ */
+export function leaveNow(go: () => void) {
+  passing = true
+  try {
+    go()
+  } finally {
+    passing = false
+  }
+}

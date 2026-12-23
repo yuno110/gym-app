@@ -1,8 +1,13 @@
 import { ChevronDown, UserRound } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { useCommands } from '@/command/command-store'
+import { askToLeave, hasRunning, mustAsk } from '@/forms/leave-state'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
+import { cn } from '@/lib/utils'
 import { logout } from '@/session/logout'
 import { ActionButton } from '@/ui/ActionButton'
+import { Bullet, BulletList } from '@/ui/BulletList'
+import { PAGE_DIALOG_BUTTON } from '@/ui/dialog-look'
 import { MENU_ITEM } from '@/ui/menu-item-look'
 import { MenuPanel } from '@/ui/MenuPanel'
 import { PageDialog } from '@/ui/PageDialog'
@@ -20,11 +25,23 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [forgot, setForgot] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const running = useCommands(hasRunning)
   const { busy, run } = useOneAtATime()
+  // 기다리는 사이 처리가 끝나면 물음을 거두고 결과를 보인다.
+  if (asking && !running && !busy) setAsking(false)
 
-  async function leave() {
-    await run(logout)
-    setOpen(false)
+  function leave() {
+    if (running) {
+      setOpen(false)
+      setAsking(true)
+      return
+    }
+    if (mustAsk()) setOpen(false)
+    askToLeave(async () => {
+      await run(logout)
+      setOpen(false)
+    })
   }
 
   return (
@@ -35,7 +52,7 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
         open={open}
         onOpenChange={setOpen}
         // 창을 열려고 닫은 것이면 초점은 창이 받는다.
-        finalFocus={() => !forgot}
+        finalFocus={() => !forgot && !asking}
         className="sm:w-70"
         trigger={
           <ActionButton
@@ -75,26 +92,46 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
           <ActionButton
             tone="neutral"
             onClick={() => setForgot(false)}
-            className="min-h-gym-field-height flex-1 sm:min-h-gym-touch-min sm:min-w-28 sm:flex-none"
+            className={PAGE_DIALOG_BUTTON}
           >
             닫기
           </ActionButton>
         }
       >
-        <ul className="flex flex-col gap-gym-6">
-          <HelpLine>코치는 센터 최고 관리자에게 초기화를 요청해 주세요.</HelpLine>
-          <HelpLine>최고 관리자는 앱 관리자에게 초기화를 요청해 주세요.</HelpLine>
-          {isAppAdmin && <HelpLine>앱 관리자는 서버에서 비밀번호를 초기화해야 해요.</HelpLine>}
-        </ul>
+        <BulletList>
+          <Bullet>코치는 센터 최고 관리자에게 초기화를 요청해 주세요.</Bullet>
+          <Bullet>최고 관리자는 앱 관리자에게 초기화를 요청해 주세요.</Bullet>
+          {isAppAdmin && <Bullet>앱 관리자는 서버에서 비밀번호를 초기화해야 해요.</Bullet>}
+        </BulletList>
+      </PageDialog>
+      <PageDialog
+        title="로그아웃할까요?"
+        open={asking}
+        onClose={() => setAsking(false)}
+        busy={busy}
+        finalFocus={button}
+        footer={
+          <>
+            <ActionButton
+              tone="neutral"
+              blocked={busy}
+              onClick={() => setAsking(false)}
+              className={cn(PAGE_DIALOG_BUTTON, 'max-sm:hidden')}
+            >
+              닫기
+            </ActionButton>
+            <ActionButton tone="primary" busy={busy} onClick={() => run(logout)} className={PAGE_DIALOG_BUTTON}>
+              로그아웃
+            </ActionButton>
+          </>
+        }
+      >
+        <p>처리 중인 일이 있어요.</p>
+        <BulletList>
+          <Bullet>로그아웃하면 결과를 이 화면에서 바로 확인할 수 없어요.</Bullet>
+          <Bullet>다시 로그인하면 확인할 수 있는 결과를 자동으로 확인해요.</Bullet>
+        </BulletList>
       </PageDialog>
     </>
-  )
-}
-
-function HelpLine({ children }: { children: string }) {
-  return (
-    <li className="relative pl-3.5 before:absolute before:top-2.25 before:left-gym-2 before:size-gym-4 before:rounded-gym-full before:bg-gym-muted">
-      {children}
-    </li>
   )
 }

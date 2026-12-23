@@ -63,6 +63,20 @@ export function dropUnwatchedQueries() {
   queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 })
 }
 
+/**
+ * 변경이 끝난 뒤 이 이름의 조회를 다시 읽는다. 보고 있는 것은 바로, 나머지는 다음에 열 때 읽는다.
+ * 센터의 변경이면 그 센터의 조회만이다. 다른 센터로 옮겨 갔으면 아무것도 읽지 않는다.
+ */
+export function rereadQueries(centerId: string | null, names: readonly QueryName[]) {
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey: [area, , ...rest] }) => {
+      if (area !== 'center') return names.includes(rest[0] as QueryName)
+      const [, itsCenterId, name] = rest
+      return itsCenterId === centerId && names.includes(name as QueryName)
+    },
+  })
+}
+
 /** 센터를 바꾸거나 나올 때 앞 센터의 조회를 취소하고 지운다. */
 export function dropCenterQueries() {
   const filter = { queryKey: ['center'] }

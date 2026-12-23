@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import type { Need } from '@/access/permissions'
 import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
@@ -22,6 +23,11 @@ const need = (needs: Need[], children: RouteObject[]): RouteObject => ({
   element: <NeedGuard needs={needs} />,
   children,
 })
+
+/** 변경 처리와 입력 부품의 시험용 화면. 빌드에서는 DEV가 false로 바뀌어 이 줄과 그 파일이 함께 빠진다. */
+const TryPage = import.meta.env.DEV
+  ? lazy(async () => ({ default: (await import('@/dev/TryPage')).TryPage }))
+  : null
 
 /**
  * 라우트 표. 로그인 상태에 맞지 않는 주소는 SessionGate가 먼저 돌려보낸다.
@@ -103,6 +109,9 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/coaches/:accountId', element: notOpen('코치 상세·권한') },
               ]),
               need(['history_read'], [{ path: '/centers/:centerId/history', element: notOpen('처리 이력') }]),
+              ...(TryPage
+                ? [{ path: '/centers/:centerId/try', element: <Suspense><TryPage /></Suspense> }]
+                : []),
             ],
           },
           { path: '*', element: <DeniedPage /> },
