@@ -159,12 +159,19 @@ V21 시점의 기록이다. [V22](../docs/backend/06-security.md#v22-app)에서 
 1. **접속과 비밀값** · `GYM_DB_URL`, `GYM_APP_DB_USER`, `GYM_APP_DB_PASSWORD`, `GYM_DB_DEPLOY_USER`, `GYM_DB_DEPLOY_PASSWORD`, `GYM_JWT_SECRET`, `GYM_OTP_HASH_SECRET`, `GYM_ADMIN_OTP_KEYS`, `GYM_ADMIN_ORIGINS`를 준비한다. `local`·`test` 프로필을 켜지 않는다([설정과 비밀값](#설정과-비밀값), [인증 앱의 열쇠](#admin-otp-keys)).
 2. **최고 관리자가 없는 센터** · V24 전의 자료가 있으면 AM3에서 `headIssued=false`인 센터를 찾는다([V24 배포 전 확인](#v24-deploy)).
 3. **옛 서버를 먼저 내린다** · V35 전의 서버는 이관 뒤 관리자 로그인이 실패한다. 옛 서버와 새 서버를 함께 띄우지 않는다([관리자 로그인 배포 주의](#admin-deploy)).
-4. **이관 중의 잠금** · 자료가 있는 DB에 V27, V32~V34, V38, V39를 적용하는 동안 아래 표가 잠긴다. 자료가 많으면 이용이 적은 시간에 한다. 자세한 내용은 [버전별 설명](#v24-deploy)에 있다.
-   - V27: `private.staff_events`(열을 채우는 동안)
-   - V32: `app.pass_ledger`(다시 쓰는 동안), `private.center_actions`
-   - V33: `app.notifications`, `private.center_actions`, `app.command_results`, `app.center_admins`
+4. **이관 중의 잠금** · 자료가 있는 DB에 V27~V39를 적용하는 동안 아래 표가 잠긴다. "쓰기만"이라고 적은 표는 읽을 수 있다. 자료가 많으면 이용이 적은 시간에 한다. 자세한 내용은 [버전별 설명](#v24-deploy)에 있다.
+   - V27: `private.staff_events`(열을 채우는 동안), `private`의 `center_actions`·`admin_memberships`·`accounts`, `app`의 `centers`·`membership_links`·`center_members`·`members`·`member_snapshots`·`passes`·`class_types`·`pass_holds`·`classes`·`bookings`
+   - V28: `app`의 `center_members`·`members`·`member_snapshots`·`class_types`·`classes`·`bookings`
+   - V29: `private.center_actions`, `app`의 `command_results`·`booking_events`·`classes`·`bookings`·`join_requests`
+   - V30: `app`의 `classes`·`bookings`·`center_members`·`members`·`member_snapshots`·`passes`·`pass_class_types`·`pass_holds`·`pass_ledger`
+   - V31: `private.center_actions`, `app`의 `command_results`·`classes`·`notifications`
+   - V32: `app.pass_ledger`(다시 쓰는 동안), `private.center_actions`, `app.command_results`, `app.pass_holds`
+   - V33: `private.center_actions`, `app`의 `notifications`·`command_results`·`center_admins`·`members`·`center_members`. `app.centers`는 쓰기만 기다린다
    - V34: `private.center_actions`, `app.command_results`, `app.center_admins`, `app.center_settings`. `app.centers`와 `app.class_types`는 쓰기만 기다린다
-   - V38: `app.announcements`(다시 쓰는 동안), `private.center_actions`
+   - V35: `private.auth_sessions`, `private.password_failures`. `private.accounts`는 쓰기만 기다린다
+   - V36: `private.app_admins`, `private.admin_security_events`, `app.centers`. `private`의 `accounts`·`center_actions`·`staff_events`는 쓰기만 기다린다
+   - V37: `private.auth_sessions`, `app`의 `members`·`push_devices`·`center_members`·`notifications`·`command_results`
+   - V38: `app.announcements`(다시 쓰는 동안), `private.center_actions`, `app.command_results`
    - V39: `app.bookings`의 쓰기(색인을 만드는 동안. 예약 18만 건에서 0.1초 안이었다)
 5. **앞단 프록시** · 서버는 접속한 상대의 IP로 로그인과 인증번호를 제한한다. 신뢰할 프록시가 넘긴 실제 IP만 쓰게 설정한다([관리자 로그인 배포 주의](#admin-deploy)).
 6. **접근 기록** · E6·E7은 푸시 참조를 주소의 조회 문자열로 받는다. 프록시와 서버의 접근 기록에 조회 문자열을 남기지 않는다.
@@ -200,7 +207,7 @@ select id, name from app.centers
  order by name, id;
 ~~~
 
-V25는 모든 기존 센터를 운영 중·상태 버전 1로 시작하고 다른 값은 바꾸지 않는다. 배포 전 확인이나 자료 수정은 필요 없다. V26은 함수와 열 권한만 바꾸고 표와 자료는 그대로 둔다. V27은 `private.staff_events`에 사건 ID 열을 더하며 기존 행을 모두 채운다. 이 열을 더하는 동안 그 표가 잠긴다. 자료 수정은 필요 없다. V28은 조회 함수·역할·열 권한만 더하고 표와 자료는 그대로 둔다. V29는 함수·역할·권한·정책을 더하고 `private.center_actions`의 검사 제약 하나를 바꾼다. 기존 행은 모두 새 제약을 통과하며 자료 수정은 필요 없다. V30은 조회 정책과 함수만 바꾸고 표와 자료는 그대로 둔다. V31은 함수·열 권한·정책과 `private.center_actions`의 검사 제약 둘을 바꾼다. 기존 행은 모두 새 제약을 통과한다. 상한보다 긴 기존 글자는 그대로 두므로 자료 수정은 필요 없다. V32는 `app.pass_ledger`의 생성 열 하나의 식을 고치고 생성 열과 외래 키를 더한다. 이관하는 동안 그 표가 잠기고 다시 쓰인다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. 빈 제목으로 만든 수업도 그대로 둔다. V33은 빈 공지 표와 역할 둘을 만들고 `app.notifications`에 외래 키를, `private.center_actions`의 동작 검사 제약에 새 동작을 더한다. `app.command_results`와 `app.center_admins`의 정책도 바꾼다. 이관하는 동안 네 표가 모두 잠긴다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. V34는 빈 템플릿 표를 만들고 `private.center_actions`의 동작 검사 제약과 `app.command_results`·`app.center_admins`·`app.center_settings`의 정책을 바꾼다. 이 네 표가 잠기고, 새 외래 키가 가리키는 `app.centers`·`app.class_types`는 쓰기만 기다린다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. V38은 `app.announcements`에 열 둘을 더하고 그 표를 한 번 다시 쓴다. 이관하는 동안 이 표와 `private.center_actions`가 잠긴다. 기존 공지와 알림의 값은 그대로이고 자료 수정은 필요 없다. V37 서버로도 업무는 그대로 되지만, 지운 공지를 여는 조회에 전용 오류 대신 500을 준다. V39는 함수를 다시 만들고 `app.bookings`에 색인 하나를 더한다. 색인을 만드는 동안 이 표의 쓰기가 기다린다. 기존 알림의 글과 센터 설정은 그대로이고 자료 수정은 필요 없다.
+V25는 모든 기존 센터를 운영 중·상태 버전 1로 시작하고 다른 값은 바꾸지 않는다. 배포 전 확인이나 자료 수정은 필요 없다. V26은 함수와 열 권한만 바꾸고 표와 자료는 그대로 둔다. V27은 `private.staff_events`에 사건 ID 열을 더하며 기존 행을 모두 채운다. 이 열을 더하는 동안 그 표가 잠긴다. 자료 수정은 필요 없다. V28은 조회 함수·역할·열 권한만 더하고 표와 자료는 그대로 둔다. V29는 함수·역할·권한·정책을 더하고 `private.center_actions`의 검사 제약 하나를 바꾼다. 기존 행은 모두 새 제약을 통과하며 자료 수정은 필요 없다. V30은 조회 정책과 함수만 바꾸고 표와 자료는 그대로 둔다. V31은 함수·열 권한·정책과 `private.center_actions`의 검사 제약 둘을 바꾼다. 기존 행은 모두 새 제약을 통과한다. 상한보다 긴 기존 글자는 그대로 두므로 자료 수정은 필요 없다. V32는 `app.pass_ledger`의 생성 열 하나의 식을 고치고 생성 열과 외래 키를 더한다. `private.center_actions`의 동작 검사 제약과 `app.command_results`·`app.pass_holds`의 정책도 바꾼다. 이관하는 동안 네 표가 모두 잠기고 `app.pass_ledger`는 다시 쓰인다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. 빈 제목으로 만든 수업도 그대로 둔다. V33은 빈 공지 표와 역할 둘을 만들고 `app.notifications`에 외래 키를, `private.center_actions`의 동작 검사 제약에 새 동작을 더한다. `app.command_results`와 `app.center_admins`의 정책도 바꾼다. 이관하는 동안 네 표가 모두 잠긴다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. V34는 빈 템플릿 표를 만들고 `private.center_actions`의 동작 검사 제약과 `app.command_results`·`app.center_admins`·`app.center_settings`의 정책을 바꾼다. 이 네 표가 잠기고, 새 외래 키가 가리키는 `app.centers`·`app.class_types`는 쓰기만 기다린다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. V38은 `app.announcements`에 열 둘을 더하고 그 표를 한 번 다시 쓴다. 이관하는 동안 이 표와 `private.center_actions`가 잠긴다. 기존 공지와 알림의 값은 그대로이고 자료 수정은 필요 없다. V37 서버로도 업무는 그대로 되지만, 지운 공지를 여는 조회에 전용 오류 대신 500을 준다. V39는 함수를 다시 만들고 `app.bookings`에 색인 하나를 더한다. 색인을 만드는 동안 이 표의 쓰기가 기다린다. 기존 알림의 글과 센터 설정은 그대로이고 자료 수정은 필요 없다.
 
 <a id="admin-auth"></a>
 
