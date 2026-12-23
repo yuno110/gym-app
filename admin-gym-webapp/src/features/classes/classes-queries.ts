@@ -3,6 +3,7 @@ import { getClassRoster, listAdminClasses } from '../../../../contracts/generate
 import type { AdminClassList, Roster } from '../../../../contracts/generated/admin/types.gen.js'
 import { useCenterQuery } from '@/api/queries'
 import { dateOf } from '@/lib/datetime'
+import type { ReturnTo } from '@/session/refresh'
 import { scheduleDays, type ScheduleAddress } from './schedule-address'
 
 type ServerToday = Pick<AdminClassList, 'today' | 'asOf'>
@@ -44,16 +45,28 @@ export function isSameClass(one: Compared, other: Compared): boolean {
 /**
  * 수업 한 건과 그 명단. 명단 권한이 없으면 명단은 보내지 않는다.
  * 두 응답이 서로 다른 때의 것이면 둘 다 한 번만 다시 읽는다. 그래도 다르면 멈추고 outOfStep으로 알린다.
+ * 볼 수 없는 수업이면 search(보던 날짜와 보기)의 일정으로 가서 알린다. 명단 권한만 잃었으면 명단 없이 이 수업에 머문다.
  */
-export function useClassDetail(classId: string, withRoster: boolean) {
-  const info = useCenterQuery('class', [classId], (options, centerId) =>
-    listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId] } }),
+export function useClassDetail(classId: string, withRoster: boolean, search: string) {
+  const returnTo: ReturnTo = {
+    path: `classes${search}`,
+    need: 'schedule_read',
+    notice: '수업 정보를 볼 수 없어 일정으로 돌아왔어요',
+  }
+  const info = useCenterQuery(
+    'class',
+    [classId],
+    (options, centerId) => listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId] } }),
+    { returnTo },
   )
   const roster = useCenterQuery(
     'classRoster',
     [classId],
     (options, centerId) => getClassRoster({ ...options, path: { centerId, classId } }),
-    { enabled: withRoster },
+    {
+      enabled: withRoster,
+      returnTo: { ...returnTo, lost: { need: 'roster_read', path: `classes/${classId}${search}` } },
+    },
   )
   /** due는 어긋나서 곧 다시 읽을 때, done은 이미 다시 읽은 뒤다. 다시 맞을 때까지 done에 머물러 되풀이하지 않는다. */
   const [reread, setReread] = useState<'none' | 'due' | 'done'>('none')

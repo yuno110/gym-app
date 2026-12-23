@@ -23,16 +23,18 @@ type Props = {
   classId: string
   /** 일정의 주소. 보던 날짜와 보기가 들어 있다. */
   back: To
+  /** 주소에 있는 날짜와 보기. 거절돼 화면을 다시 열 때 이어 간다. */
+  search: string
 }
 
 /** AW-22 수업 상세·명단. 지금은 보기만 한다. 출석, 대리 취소, 폐강, 수정은 단계 3~5에서 붙인다. */
-export function ClassDetail({ classId, back }: Props) {
+export function ClassDetail({ classId, back, search }: Props) {
   const titleRef = useScreenTitle()
   const infoId = useId()
   const [infoOpen, setInfoOpen] = useState(false)
   const center = useCenterScope()!
   const withRoster = allows(center, 'roster_read')
-  const { info, roster, cls, asOf, isFetching, outOfStep, reload } = useClassDetail(classId, withRoster)
+  const { info, roster, cls, asOf, isFetching, outOfStep, reload } = useClassDetail(classId, withRoster, search)
 
   function retry() {
     // 누른 버튼이 사라지므로 초점을 제목에 둔다.

@@ -75,12 +75,22 @@ export const classList = (classes: AdminClass[], more: Partial<AdminClassList> =
   ...more,
 })
 
-const NAMES = ['이샘플', '김가상', '강예시', '최가상', '알렉산드라 마리아 가상로바', '김가상', '한예제', '허보기']
+// members.ts의 회원과 같은 사람이다. 명단과 회원 상세를 오가도 이름이 같다.
+const ATTENDEES = [
+  ['m7', '이샘플'],
+  ['m2', '김가상'],
+  ['m1', '강예시'],
+  ['m9', '최가상'],
+  ['m6', '알렉산드라 마리아 가상로바'],
+  ['m3', '김가상'],
+  ['m10', '한예제'],
+  ['m11', '허보기'],
+] as const
 
-const entry = (classId: string, index: number, name: string, more: Partial<RosterEntry> = {}): RosterEntry => ({
+const entry = (classId: string, index: number, centerMemberId: string, name: string, more: Partial<RosterEntry> = {}): RosterEntry => ({
   attendance: null,
   bookingId: `${classId}-b${index + 1}`,
-  centerMemberId: `m${index + 1}`,
+  centerMemberId,
   name,
   status: 'confirmed',
   waitNo: null,
@@ -98,13 +108,13 @@ export function rosterOf(it: AdminClass, more: Partial<Roster> = {}): Roster {
     classTypeId,
     startsAt,
     endsAt,
-    confirmed: NAMES.slice(0, confirmedCount).map((name, index) =>
-      entry(classId, index, name, checked ? { attendance: MARKS[index] ?? null, waitNo: index === 3 ? '7' : null } : {}),
+    confirmed: ATTENDEES.slice(0, confirmedCount).map(([id, name], index) =>
+      entry(classId, index, id, name, checked ? { attendance: MARKS[index] ?? null, waitNo: index === 3 ? '7' : null } : {}),
     ),
     // 순번과 다른 비교값이다. 화면에 나오면 안 된다.
     waiting: ['윤가상', '조예시']
       .slice(0, waitingCount)
-      .map((name, index) => entry(classId, index + 20, name, { status: 'waiting', waitNo: String(41 + index * 7) })),
+      .map((name, index) => entry(classId, index + 20, `m${index + 21}`, name, { status: 'waiting', waitNo: String(41 + index * 7) })),
     ...more,
   }
 }

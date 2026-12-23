@@ -144,12 +144,14 @@ test('AW-70 noresult: 영문은 대소문자를 가리지 않고 찾는다', asy
   await expect(rows(page)).toHaveCount(1)
 })
 
-test('AW-70 noresult: 한글을 조합하는 동안에는 없다고 하지 않고, 조합이 끝나면 맞는 결과를 보인다', async ({
+test('AW-70 noresult: 한글을 이어 적는 동안에는 없다고 하지 않고, 완성된 글자에서 0.3초 멈추면 없다고 한다', async ({
   page,
   server,
 }) => {
+  await page.clock.install()
   await openList(page, server)
   await expect(rows(page)).toHaveCount(8)
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
   await search(page).focus()
   const none = await watchFor(page, '찾는 센터가 없어요')
   const zero = await watchFor(page, '센터 목록0곳')
@@ -165,25 +167,37 @@ test('AW-70 noresult: 한글을 조합하는 동안에는 없다고 하지 않�
   await compose('ㅅ', 'ㅅ', '8곳')
   await compose('새', '새', '2곳')
   await compose('샙', '샙', '2곳')
+  await page.clock.runFor(250)
+  await expect(count).toHaveText('2곳')
   await finish('새')
   await compose('벼', '새벼', '2곳')
   await compose('벽', '새벽', '2곳')
   await finish('벽')
   await expect(rows(page)).toHaveCount(2)
   await compose('ㅋ', '새벽ㅋ', '2곳')
+  // 끝 글자가 낱자음이면 오래 멈춰도 앞의 결과를 둔다.
+  await page.clock.runFor(2_000)
+  await expect(count).toHaveText('2곳')
   expect(await none()).toBe(0)
   expect(await zero()).toBe(0)
 
-  await finish('ㅋ')
-  await expect(search(page)).toHaveValue('새벽ㅋ')
+  // 완성된 글자면 조합이 끝나지 않았어도 멈춘 뒤에 없다고 한다. 읽어 주는 건수도 함께 바뀐다.
+  await compose('코', '새벽코', '2곳')
+  await page.clock.runFor(290)
+  await expect(count).toHaveText('2곳')
+  await page.clock.runFor(20)
   await expect(count).toHaveText('0곳')
   await expect(list(page)).toContainText('찾는 센터가 없어요')
+  await compose('콬', '새벽콬', '0곳')
+  await finish('콬')
+  await expect(count).toHaveText('0곳')
 })
 
 test('AW-70 noresult: 한글을 조합하는 동안 목록이 오면 지금 글자로 거르고, 결과가 없는 글자면 앞의 결과를 둔다', async ({
   page,
   server,
 }) => {
+  await page.clock.install()
   const held = server.hold('platformCenters')
   await openList(page, server)
   await held.arrived
@@ -196,6 +210,7 @@ test('AW-70 noresult: 한글을 조합하는 동안 목록이 오면 지금 글�
   held.release()
   await expect(list(page)).toContainText('센터 목록1곳')
   await expect(rows(page)).toHaveCount(1)
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
   await compose('옩')
   await expect(search(page)).toHaveValue('옩')
   await expect(list(page)).toContainText('센터 목록1곳')

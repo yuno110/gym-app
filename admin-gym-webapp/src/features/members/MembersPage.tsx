@@ -30,9 +30,10 @@ export function MembersPage() {
   // 상세의 주소로 열렸으면 초점은 상세의 제목이 받는다.
   const titleRef = useScreenTitle(centerMemberId === undefined)
   const [titleId, staleId, problemId] = [useId(), useId(), useId()]
-  const { fields, statuses, query, midway, toggleStatus, clearText } = useMemberSearch()
+  const search = useMemberSearch()
+  const { fields, statuses, query, toggleStatus, clearText } = search
   const { body, noStatus, badDigits } = query
-  const { found, refused, failed, refreshing, refetch } = useMemberSearchResult(body, midway)
+  const { found, refused, failed, refreshing, refetch } = useMemberSearchResult(body, search)
   const members = found?.members
   const unread = body !== null && !members && failed && !refused
   // 조건을 바꿔 다시 찾는 동안에는 상세 자리의 안내를 그대로 둔다.

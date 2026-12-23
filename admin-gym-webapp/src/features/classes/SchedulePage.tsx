@@ -28,9 +28,10 @@ const EMPTY = {
 
 /** AW-20 수업 일정과 AW-22 수업 상세. 두 주소가 함께 그려 상세를 오가도 일정의 거르기와 스크롤 자리가 남는다. */
 export function SchedulePage() {
-  const titleRef = useScreenTitle()
-  const titleId = useId()
   const { centerId, classId } = useParams()
+  // 상세의 주소로 열렸으면 초점은 상세의 제목이 받는다.
+  const titleRef = useScreenTitle(classId === undefined)
+  const titleId = useId()
   const [searchParams, setSearchParams] = useSearchParams()
   const address = readScheduleAddress(searchParams)
   const { view } = address
@@ -144,7 +145,7 @@ export function SchedulePage() {
       }
       detail={
         classId !== undefined ? (
-          <ClassDetail key={classId} classId={classId} back={{ pathname: base, search }} />
+          <ClassDetail key={classId} classId={classId} back={{ pathname: base, search }} search={scheduleSearch(address)} />
         ) : (
           data && (
             <div className="grid flex-1">

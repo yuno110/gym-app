@@ -27,6 +27,8 @@ export type ReturnTo = {
   need: Need
   /** 그 화면으로 갔을 때 보일 결과 알림. 첫 화면으로 가면 보이지 않는다. */
   notice?: string
+  /** 거절된 까닭이 이 권한을 잃은 것이면 대신 열 화면. 알림은 보이지 않는다. */
+  lost?: { need: Need; path: string }
 }
 
 const restartHandlers = new Set<(returnTo?: ReturnTo) => void>()

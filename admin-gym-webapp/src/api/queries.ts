@@ -36,7 +36,7 @@ export function usePlatformQuery<T>(name: QueryName, conditions: Condition[], se
  * 지금 센터의 조회. 센터를 바꾸면 앞 센터의 응답은 늦게 와도 버린다. 나머지는 usePlatformQuery와 같다.
  * 권한이 없거나 조건이 틀려 보내지 않을 때는 enabled에 false를 준다. 그때도 refetch를 부르면 나가므로 부르지 않는다.
  * 403이면 본인과 소속을 다시 확인하고 첫 화면으로 간다. 상세처럼 자기 목록으로 가야 하면 returnTo를 주고,
- * 돌아온 까닭을 알리려면 그 안에 notice를 함께 준다.
+ * 돌아온 까닭을 알리려면 그 안에 notice를, 어느 권한만 잃었을 때 다른 화면을 열려면 lost를 함께 준다.
  *
  *   useCenterQuery('member', [memberId], (options, centerId) => getCenterMember({ ...options, path: { centerId, memberId } }))
  */

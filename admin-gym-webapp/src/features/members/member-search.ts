@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MemberList, MemberQueryBody } from '../../../../contracts/generated/admin/types.gen.js'
+import { endsMidSyllable, TYPING_PAUSE_MS } from '@/lib/typing'
 import type { Search } from '@/ui/use-list-search'
 
 export type MemberStatus = MemberList[number]['status']
@@ -62,9 +63,6 @@ export function queryOf({ name, phone, statuses }: MemberSearch) {
 export const looksForAllActive = ({ name, phoneDigits, statuses }: MemberQueryBody) =>
   !name && !phoneDigits && (!statuses || statuses.includes('active'))
 
-/** 입력을 멈춘 뒤 보낼 때까지의 시간 */
-const SEND_DELAY_MS = 300
-
 /**
  * 서버에 묻는 회원 검색의 칸과 조건. typed는 칸에 보이는 값, sent는 조회에 쓰는 값이다.
  * 한글을 조합하는 중에도 멈추면 보낸다. 검색어는 이 상태와 조회 키에만 있고 화면을 떠나면 사라진다.
@@ -83,7 +81,7 @@ export function useMemberSearch() {
     const timer = setTimeout(() => {
       setSent(typed)
       setMidway(composing)
-    }, SEND_DELAY_MS)
+    }, TYPING_PAUSE_MS)
     return () => clearTimeout(timer)
   }, [typed, sent, composing])
 
@@ -120,5 +118,14 @@ export function useMemberSearch() {
   const name: Search = { inputRef: nameRef, value: typed.name, onChange: (value, now) => change({ name: value }, now) }
   const phone: Search = { inputRef: phoneRef, value: typed.phone, onChange: (value, now) => change({ phone: value }, now) }
   const one: Search = { inputRef: oneRef, value: toOneField(typed), onChange: (value, now) => change(fromOneField(value, typed), now) }
-  return { fields: { name, phone, one }, statuses: typed.statuses, query: queryOf(sent), midway, toggleStatus, clearText }
+  return {
+    fields: { name, phone, one },
+    statuses: typed.statuses,
+    query: queryOf(sent),
+    midway,
+    /** 0명이어도 아직 없다고 하지 않는다. 멈춘 뒤 더 적었거나, 끝 글자가 낱자음이나 낱모음이다. */
+    holdsEmpty: midway && (typed !== sent || endsMidSyllable(sent.name)),
+    toggleStatus,
+    clearText,
+  }
 }

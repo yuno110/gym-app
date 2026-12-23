@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
-import { disconnect, notOurs, reject, type FakeAuth } from './fake/auth'
+import { disconnect, HEAD, notOurs, reject, type FakeAuth } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
 import { menus, move, watchFor } from './fake/frame'
 import { button } from './fake/login'
@@ -504,13 +504,13 @@ test.describe('AW-12 검색 보내기', () => {
     expect(server.bodies('query')).toEqual([{ name: 'ㅋ', statuses: ['active'] }])
   })
 
-  test('조합 중 0명: 받침이 다음 글자로 넘어가는 동안에도 없다고 하지 않고, 결과가 있으면 바로 보인다', async ({
+  test('조합 중 0명: 끝 글자가 낱자음이면 앞의 결과를 두고, 완성된 글자면 없다고 하고, 결과가 있으면 바로 보인다', async ({
     page,
     server,
   }) => {
     useMembers(server)
     await openAsHead(page, server, { path: LIST })
-    const { nameField, rows } = parts(page)
+    const { list, nameField, rows } = parts(page)
     await expect(rows).toHaveCount(10)
     const none = await watchFor(page, NONE.slice(0, 15))
     const { compose, finish } = await openIme(page)
@@ -526,13 +526,62 @@ test.describe('AW-12 검색 보내기', () => {
     await compose('김')
     await pause('김', 2)
     await finish('김')
+    await compose('ㄱ')
+    await pause('김ㄱ', 2)
+    expect(await none()).toBe(0)
+    // 완성된 글자에서 멈추면 아직 조합 중이어도 없다고 한다. 이어 적는 동안에는 그대로 두었다가 결과가 있으면 보인다.
     await compose('각')
-    await pause('김각', 2)
+    await pause('김각', 0)
+    await expect(list).toContainText(NONE)
     await finish('가')
-    await compose('사')
-    await pause('김가사', 2)
+    await compose('ㅅ')
+    await pause('김가ㅅ', 0)
+    await expect(list).toContainText(NONE)
     await compose('상')
     await pause('김가상', 2)
+  })
+
+  test('조합 중 0명: 없는 이름의 마지막 글자를 조합하는 채로 멈춰도 앞의 회원을 남기지 않는다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsHead(page, server, { path: LIST })
+    const { list, nameField, rows, count } = parts(page)
+    await expect(rows).toHaveCount(10)
+    await nameField.focus()
+    const { compose, finish } = await openIme(page)
+    await finish('없')
+    await compose('다')
+    await expect(list).toContainText(`${NONE}검색 지우기`)
+    await expect(rows).toHaveCount(0)
+    await expect(count).toHaveCount(0)
+    expect(server.bodies('query').at(-1)).toEqual({ name: '없다', statuses: ['active'] })
+  })
+
+  test('조합 중 0명: 멈춘 글자의 답이 늦게 와도 그사이 더 적고 있으면 없다고 하지 않는다', async ({ page, server }) => {
+    useMembers(server)
+    await page.clock.install()
+    await openAsHead(page, server, { path: LIST })
+    const { nameField, rows } = parts(page)
+    await expect(rows).toHaveCount(10)
+    await page.clock.pauseAt(new Date(Date.now() + 60_000))
+    const none = await watchFor(page, NONE.slice(0, 15))
+    const { compose, finish } = await openIme(page)
+    await nameField.focus()
+    const held = server.hold('query')
+    await finish('김')
+    await compose('각')
+    await page.clock.runFor(310)
+    await held.arrived
+    await finish('가')
+    await compose('상')
+    await expect(nameField).toHaveValue('김가상')
+    const late = page.waitForResponse('**/members/query')
+    held.release()
+    await (await late).finished()
+    await page.clock.runFor(100)
+    await expect(rows).toHaveCount(10)
+    await page.clock.runFor(210)
+    await page.clock.resume()
+    await expect(rows).toHaveCount(2)
     expect(await none()).toBe(0)
   })
 
@@ -1165,6 +1214,40 @@ test.describe('AW-13 403', () => {
     await button(page, '다시 시도').click()
     await expect(page).toHaveURL(LIST)
     await expect(toast(page)).toHaveText(RETURNED)
+  })
+
+  test('확인에 실패한 화면을 새로고침하는 사이 계정이 바뀌었으면 첫 화면으로 가고 알리지 않는다', async ({ page, server }) => {
+    useMembers(server)
+    for (const next of [HEAD, { ...HEAD, accountId: 'account-other' }]) {
+      await openAsHead(page, server, { path: DETAIL })
+      await expect(parts(page).name).toHaveText('알렉산드라 마리아 가상로바')
+      server.next('m6', accessDenied)
+      server.next('me', unavailable)
+      await button(page, '회원 상세 다시 읽기').click()
+      await expect(page.getByText('로그인한 계정을 확인하지 못했어요.')).toBeVisible()
+      server.signIn(next)
+      await page.reload()
+      if (next === HEAD) {
+        await expect(page).toHaveURL(LIST)
+        await expect(toast(page)).toHaveText(RETURNED)
+      } else {
+        await expect(page).toHaveURL('/centers/c1/classes')
+        await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+        await expect(toast(page)).toHaveCount(0)
+      }
+    }
+  })
+
+  test('알림이 떠 있는 동안 센터를 바꾸면 거둔다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsAppAdminInCenter(page, server, { path: DETAIL })
+    await expect(parts(page).name).toHaveText('알렉산드라 마리아 가상로바')
+    server.next('m6', accessDenied)
+    await button(page, '회원 상세 다시 읽기').click()
+    await expect(toast(page)).toHaveText(RETURNED)
+    await (await openSwitch(page, staffCenter('c1'))).getByRole('button', { name: '가상 센터 c2' }).click()
+    await expect(page).toHaveURL('/centers/c2/classes')
+    await expect(toast(page)).toHaveCount(0, { timeout: 500 })
   })
 
   test('돌아온 목록도 거절돼 첫 화면으로 가면 목록으로 돌아왔다는 알림을 거둔다', async ({ page, server }) => {

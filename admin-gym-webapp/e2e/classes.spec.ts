@@ -1,11 +1,13 @@
 import type { Page } from '@playwright/test'
-import { disconnect, reject, succeed } from './fake/auth'
+import { center, COACH, disconnect, reject, succeed } from './fake/auth'
 import { adminClass, BEFORE, CLOSED, FULL, held, HIDDEN, LIVE, rosterOf, serveClasses, WEEK } from './fake/classes'
-import { menus, move } from './fake/frame'
+import { menus, move, watchFor } from './fake/frame'
 import { button } from './fake/login'
+import { openSwitch, staffCenter } from './fake/centers'
+import { parts, useMembers } from './fake/members'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
-import type { RosterSuccess } from '../../contracts/generated/admin/types.gen.js'
+import type { Center, RosterSuccess } from '../../contracts/generated/admin/types.gen.js'
 
 // AW-20 수업 일정, AW-22 수업 상세의 조회. 서버의 지금은 2027-01-12(화) 19:20이다.
 test.use({ workScreens: true })
@@ -27,6 +29,12 @@ const roster = (page: Page) => page.getByRole('region', { name: '명단' })
 const info = (page: Page) => page.getByRole('complementary', { name: '수업 정보' })
 const back = (page: Page) => page.getByRole('link', { name: '수업 일정으로' })
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
+const accessDenied = reject(403, 'ACCESS_DENIED')
+/** 상세가 거절돼 일정으로 돌아온 까닭. 결과 알림으로 나온다. */
+const RETURNED = '수업 정보를 볼 수 없어 일정으로 돌아왔어요'
+const toast = (page: Page) => page.getByRole('status').filter({ hasText: RETURNED })
+/** 권한이 달라진 뒤의 같은 코치 */
+const coachWith = (...permissions: Center['permissions']) => ({ ...COACH, centers: [{ ...center('coach', permissions), version: 2 }] })
 
 test.describe('AW-20 수업 일정', () => {
   test('AW-20 home: 최고 관리자의 첫 화면이 서버의 오늘 하루다', async ({ page, server }) => {
@@ -629,6 +637,7 @@ test.describe('AW-22 수업 상세', () => {
 
   test('휴대폰: 하단 탭이 없고, 카드를 펼치면 회원 보기만 있다', async ({ page, server }) => {
     serveClasses(server)
+    useMembers(server)
     await resize(page, 360)
     await openAsHead(page, server, { path: DAY })
     await expect(menus(page).tabBar).toBeVisible()
@@ -642,7 +651,8 @@ test.describe('AW-22 수업 상세', () => {
     await button(page, '강예시, 할 일 펼치기').click()
     await expect(roster(page).getByRole('link')).toHaveCount(1)
     await page.getByRole('link', { name: '강예시 회원 보기' }).click()
-    await expect(page).toHaveURL('/centers/c1/members/m3')
+    await expect(page).toHaveURL('/centers/c1/members/m1')
+    await expect(parts(page).name).toHaveText('강예시')
   })
 })
 
@@ -717,10 +727,47 @@ test.describe('역할과 권한', () => {
 
   test('회원 조회까지 있으면 이름에서 회원 상세로 간다', async ({ page, server }) => {
     serveClasses(server)
+    useMembers(server, undefined, ['schedule_read', 'member_read'])
     await openAsCoach(page, server, ['schedule_read', 'roster_read', 'member_read'], { path: `${LIST}/k7` })
     await roster(page).getByRole('link', { name: '강예시' }).click()
-    await expect(page).toHaveURL('/centers/c1/members/m3')
+    await expect(page).toHaveURL('/centers/c1/members/m1')
+    await expect(parts(page).name).toHaveText('강예시')
   })
+
+  for (const width of [360, 1440]) {
+    test(`${width}px: 명단에서 회원 상세로, 예약에서 수업 상세로 오가고 뒤로 가면 보던 날짜와 보기가 남는다`, async ({ page, server }) => {
+      serveClasses(server)
+      useMembers(server)
+      await resize(page, width)
+      const phone = width < 600
+      const { name } = parts(page)
+      const openMember = async () => {
+        if (phone) await button(page, '강예시, 할 일 펼치기').click()
+        await roster(page).getByRole('link', { name: phone ? '강예시 회원 보기' : '강예시' }).click()
+        await expect(page).toHaveURL('/centers/c1/members/m1')
+        await expect(name).toHaveText('강예시')
+        await expect(name).toBeFocused()
+      }
+      await openAsHead(page, server, { path: `${LIST}/k11?date=2027-01-14&view=week` })
+      await expect(detailTitle(page)).toHaveText('저녁 리포머 밸런스')
+      await openMember()
+
+      if (phone) await button(page, '리커버리 요가, 할 일 펼치기').click()
+      await page.getByRole('link', { name: '2027-01-12(화) 21:00~21:50 리커버리 요가 수업 보기' }).click()
+      await expect(page).toHaveURL(`${LIST}/k9?date=2027-01-12`)
+      await expect(detailTitle(page)).toHaveText('리커버리 요가')
+      await expect(detailTitle(page)).toBeFocused()
+      await openMember()
+
+      await page.goBack()
+      await expect(detailTitle(page)).toHaveText('리커버리 요가')
+      await page.goBack()
+      await expect(name).toHaveText('강예시')
+      await page.goBack()
+      await expect(page).toHaveURL(`${LIST}/k11?date=2027-01-14&view=week`)
+      await expect(roster(page)).toContainText('강예시')
+    })
+  }
 
   test('AW-20 onlyall: 일정 권한이 없으면 메뉴에 없고 조회도 보내지 않는다', async ({ page, server }) => {
     const fake = serveClasses(server)
@@ -765,26 +812,90 @@ test.describe('역할과 권한', () => {
     await expect(rows(page)).toHaveCount(7)
   })
 
-  test('볼 수 없는 수업: 소속을 다시 확인하고 일정으로 간다. ID를 나눠 다시 묻지 않는다', async ({ page, server }) => {
+  test('볼 수 없는 수업: 소속을 다시 확인하고 보던 날짜와 보기의 일정으로 가서 알린다. ID를 나눠 다시 묻지 않는다', async ({ page, server }) => {
     const fake = serveClasses(server)
     await openAsHead(page, server, { path: `${LIST}/k99?date=2027-01-14&view=week` })
-    await expect(page).toHaveURL(LIST)
-    await expect(rows(page)).toHaveCount(7)
+    await expect(page).toHaveURL(`${LIST}?date=2027-01-14&view=week`)
+    await expect(toast(page)).toHaveText(RETURNED)
+    await expect(list(page).locator('summary')).toHaveCount(7)
+    await expect(title(page)).toBeFocused()
     expect(server.calls().filter((name) => name === 'me')).toHaveLength(2)
     expect(fake.count('info')).toBe(1)
+    await look(page, [360, 1440])
+    // 확인한 뒤에도 같은 수업이 거절되면 되풀이하지 않고 오류로 보인다.
+    await expect(toast(page)).toHaveCount(0)
+    await move(page, `${LIST}/k99`)
+    await expect(detail(page).getByRole('alert')).toContainText('수업 정보를 불러오지 못했어요')
+    await expect(toast(page)).toHaveCount(0)
+    expect(server.calls().filter((name) => name === 'me')).toHaveLength(2)
+  })
+
+  test('볼 수 없는 수업: 날짜를 고르지 않은 주소였으면 서버의 오늘로 간다', async ({ page, server }) => {
+    serveClasses(server)
+    await openAsHead(page, server, { path: `${LIST}/k99` })
+    await expect(toast(page)).toHaveText(RETURNED)
+    await expect(page).toHaveURL(`${LIST}?view=day`)
+    await expect(picked(page)).toHaveValue('2027-01-12')
+    await expect(rows(page)).toHaveCount(7)
+  })
+
+  test('앱 관리자: 보던 수업이 거절되면 센터 목록이 아니라 그 센터의 일정으로 간다', async ({ page, server }) => {
+    const fake = serveClasses(server)
+    await openAsAppAdminInCenter(page, server, { path: `${LIST}/k11?date=2027-01-14&view=week` })
+    await expect(roster(page)).toBeVisible()
+    fake.answers.info = accessDenied
+    fake.answers.roster = accessDenied
+    await button(page, '수업 상세 다시 읽기').click()
+    await expect(page).toHaveURL(`${LIST}?date=2027-01-14&view=week`)
+    await expect(toast(page)).toHaveText(RETURNED)
+    await expect(list(page).locator('summary')).toHaveCount(7)
+    await expect(page.getByRole('banner')).toContainText('가상 센터 c1')
+    expect(server.calls().filter((name) => name === 'me')).toHaveLength(2)
+
+    // 알림이 떠 있는 동안 센터를 바꾸면 거둔다.
+    await (await openSwitch(page, staffCenter('c1'))).getByRole('button', { name: '가상 센터 c2' }).click()
+    await expect(page).toHaveURL('/centers/c2/classes')
+    await expect(toast(page)).toHaveCount(0, { timeout: 500 })
+  })
+
+  test('명단 권한만 잃으면 일정으로 내보내지 않고 명단 없이 그 수업을 보인다', async ({ page, server }) => {
+    const fake = serveClasses(server)
+    await openAsCoach(page, server, ['schedule_read', 'roster_read'], { path: `${LIST}/k9?date=2027-01-12&view=week` })
+    await expect(roster(page)).toContainText('이샘플')
+    const told = await watchFor(page, RETURNED)
+    fake.answers.roster = accessDenied
+    server.use(coachWith('schedule_read'))
+    await button(page, '수업 상세 다시 읽기').click()
+    await expect(roster(page)).toHaveCount(0)
+    await expect(detail(page).locator('header p')).toContainText('8/8명 · 대기 2/3명')
+    await expect(detailTitle(page)).toHaveText('리커버리 요가')
+    await expect(page).toHaveURL(`${LIST}/k9?date=2027-01-12&view=week`)
+    await expect(page.getByText('이샘플')).toHaveCount(0)
+    expect(fake.count('roster')).toBe(2)
+    expect(await told()).toBe(0)
+  })
+
+  test('명단 권한이 있는데 명단이 거절되면 볼 수 없는 수업이다', async ({ page, server }) => {
+    const fake = serveClasses(server)
+    await openAsCoach(page, server, ['schedule_read', 'roster_read'], { path: `${LIST}/k9?date=2027-01-12&view=day` })
+    await expect(roster(page)).toContainText('이샘플')
+    fake.answers.roster = accessDenied
+    await button(page, '수업 상세 다시 읽기').click()
+    await expect(page).toHaveURL(DAY)
+    await expect(toast(page)).toHaveText(RETURNED)
   })
 
   test('보는 사이 일정 권한이 없어지면 대시보드로 간다', async ({ page, server }) => {
     const fake = serveClasses(server)
     await openAsCoach(page, server, ['schedule_read', 'notice_read'], { path: `${LIST}/k7` })
     await expect(info(page)).toBeVisible()
-    fake.answers.info = reject(403, 'ACCESS_DENIED')
-    server.signIn({ accountId: 'account-coach', loginId: 'example-coach', isAppAdmin: false, login: 'access', centers: [
-      { adminId: 'admin-c1', centerId: 'c1', centerName: '가상 센터 c1', centerStatus: 'active', permissions: ['notice_read'], role: 'coach', statusVersion: 1, version: 2 },
-    ] })
+    const told = await watchFor(page, RETURNED)
+    fake.answers.info = accessDenied
+    server.use(coachWith('notice_read'))
     await button(page, '수업 상세 다시 읽기').click()
     await expect(page).toHaveURL('/centers/c1/dashboard')
     await expect(page.getByText('저녁 리포머 밸런스')).toHaveCount(0)
+    expect(await told()).toBe(0)
   })
 
   test('서버 자료를 바꾸는 호출을 하나도 보내지 않는다', async ({ page, server }) => {
