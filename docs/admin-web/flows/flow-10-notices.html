@@ -94,6 +94,7 @@
 "use strict";
 const { block } = Frame;
 const isEdit = ctx => ctx.s.startsWith("edit");
+const inDetail = ctx => /^(detail|delete)/.test(ctx.s);
 const isForm = ctx => isEdit(ctx) || ctx.s.startsWith("write");
 const POST = "notice/new";
 const BASE = { pin: "no" };
@@ -121,11 +122,12 @@ const DRAFT = { t: "draft", id: "", v: FILLED };
 const EDIT_DRAFT = { t: "draft", id: "n2", v: EDITED };
 /* 목록 위에 한 번 보이는 안내. 삭제 결과를 모를 때와 그사이 지워졌을 때 */
 const SAY = {
-  gone: () => ({ title: "이미 삭제된 공지예요.", text: "다른 관리자가 먼저 지웠어요. 목록을 새로 불러왔어요." }),
+  gone: () => ({ title: "이미 삭제된 공지예요.", text: "공지 목록을 새로 불러왔어요." }),
   lostDelete: title => ({ title: "삭제됐는지 확인하지 못했어요. 목록에서 확인해 주세요.", text: `“${title}” 공지가 남아 있으면 다시 삭제할 수 있어요.` })
 };
 
-/* 상태 값 next: 버튼을 눌렀을 때 서버가 어떻게 되는지. lost는 응답을 받지 못함, gone은 그사이 지워짐 */
+/* 상태 값 next: 버튼을 눌렀을 때 서버가 어떻게 되는지. lost는 응답을 받지 못함, gone은 그사이 지워짐.
+   주소의 gone=1: 상세나 수정 화면을 열어 공지를 읽는데 이미 지워져 있음 */
 Proto.start({
   title: "10 공지", first: "list", frame: () => ({ kind: "center" }),
   states: [
@@ -134,6 +136,7 @@ Proto.start({
     st("목록", "list-empty", "게시한 공지가 없음", "AN 2절 빈 목록", {}, { list: "empty" }),
     st("목록", "list-loading", "불러오는 중", "CM 4.1절", {}, { list: "loading" }),
     st("목록", "list-error", "일시 장애", "AN 2절 ⑤, CM 4.1절", {}, { list: "error" }),
+    st("목록", "list-open-gone", "공지를 누르면 이미 지워져 있음", "AN 4절 ⑤, U93", { gone: "1" }, {}, "어느 공지든 누르면 목록으로 돌아와 알린다"),
     st("상세", "detail", "고정한 공지", "AN 4절, U93", { n: "n1" }),
     st("상세", "detail-long", "제목이 긴 공지", "AN 4절, 5.3절", { n: "n4" }),
     st("상세", "detail-loading", "불러오는 중", "CM 4.1절", { n: "n1" }, { detail: "loading" }),
@@ -157,6 +160,7 @@ Proto.start({
     st("수정", "edit-loading", "불러오는 중", "CM 4.1절", { n: "n2" }, { detail: "loading" }),
     st("수정", "edit-load-error", "지금 값을 읽지 못함", "AN 3절 수정에서 다른 점", { n: "n2" }, { detail: "error" }, "입력을 열지 않는다"),
     st("수정", "edit-missing", "볼 수 없는 공지", "AN 4절 ⑤", { n: "none" }),
+    st("수정", "edit-open-gone", "수정 화면을 여니 이미 지워져 있음", "AN 3절 수정에서 다른 점, U93", { n: "n2", gone: "1" }, {}, "읽고 나서 저절로 목록으로 가서 알린다"),
     st("수정", "edit-leave", "고치다가 나가기", "CM 3.3절", { n: "n2" }, { forms: { post: EDITED }, leaving: { href: "flow-10-notices.html?s=detail&n=n2&panel=0" } }),
     st("수정", "edit-gone", "저장을 누르면 이미 지워져 있음", "AN 3절 수정에서 다른 점", { n: "n2" }, { forms: { post: EDITED }, next: "gone" }, "저장을 누르면 목록으로 가서 알린다"),
     st("수정", "edit-lost", "저장을 누르면 응답을 받지 못함", "AN 3절 수정에서 다른 점", { n: "n2" }, { forms: { post: EDITED }, next: "lost" }, "저장을 누르면 상세를 다시 읽는다. 이 상태에서는 저장되지 않았다"),
@@ -165,7 +169,7 @@ Proto.start({
     st("삭제", "delete", "확인창", "AN 4절 삭제 확인창, U93", { n: "n3" }, { ask: { id: "noticeDel/n3", phase: "form" } }),
     st("삭제", "delete-error", "일시 장애", "CM 4.2절", { n: "n3" }, { ask: { id: "noticeDel/n3", phase: "error" } }),
     st("삭제", "delete-gone", "삭제를 누르면 이미 지워져 있음", "AN 4절 삭제 확인창", { n: "n3" }, { ask: { id: "noticeDel/n3", phase: "form" }, next: "gone" }, "삭제를 누르면 목록으로 가서 알린다"),
-    st("삭제", "list-gone", "이미 삭제된 공지 안내", "AN 3·4절", { log: log({ t: "noticeDel", id: "n3" }) }, { say: { kind: "gone" } }),
+    st("삭제", "list-gone", "이미 삭제된 공지 안내", "AN 3·4절", { log: log({ t: "noticeDel", id: "n3", other: "app" }) }, { say: { kind: "gone" } }),
     st("삭제", "delete-lost", "삭제를 누르면 응답을 받지 못함", "AN 4절 삭제 확인창", { n: "n3" }, { ask: { id: "noticeDel/n3", phase: "form" }, next: "lost" }, "삭제를 누르면 목록을 다시 읽는다. 이 상태에서는 지워지지 않았다"),
     st("삭제", "list-delete-in", "결과를 모름 · 공지가 남아 있음", "AN 4절 삭제 확인창", {}, { say: { kind: "lostDelete", title: "토요일 오전 매트 수업이 새로 열려요" } }),
     st("삭제", "list-delete-out", "결과를 모름 · 공지가 사라짐", "AN 4절 삭제 확인창", { log: log({ t: "noticeDel", id: "n3" }) }, { say: { kind: "lostDelete", title: "토요일 오전 매트 수업이 새로 열려요" } }),
@@ -175,10 +179,18 @@ Proto.start({
     st("정지 센터·권한", "detail-coach", "공지 관리 권한 없는 코치의 상세", "AN 4절", { role: "coach", n: "n1" }, {}, "수정과 삭제가 없다"),
     st("정지 센터·권한", "write-suspended", "정지 센터 작성", "CM 7절, U51", { stop: "1" }, { forms: { post: FILLED } }),
     st("정지 센터·권한", "edit-suspended", "정지 센터 수정", "AN 3절 수정에서 다른 점, U51", { stop: "1", n: "n2" }, { forms: { post: EDITED } }),
+    st("정지 센터·권한", "edit-now-suspended", "저장하는 사이 센터가 정지됨", "AN 3절 수정에서 다른 점, CM 7절", { stop: "1", n: "n2" }, { forms: { post: EDITED }, save: { id: "noticeEdit/n2", phase: "suspended" } }, "직원에게만 생긴다. 고치던 내용은 남는다"),
+    st("정지 센터·권한", "delete-now-suspended", "삭제하는 사이 센터가 정지됨", "AN 4절 삭제 확인창, CM 7절", { stop: "1", n: "n3" }, { stopped: true }, "직원에게만 생긴다"),
     st("정지 센터·권한", "write-denied", "작성 화면을 직접 엶(코치)", "ST 1절, CM 5절", { role: "coach" }),
     st("정지 센터·권한", "edit-denied", "수정 화면을 직접 엶(코치)", "ST 1절, CM 5절", { role: "coach", n: "n2" })
   ],
   enter(ctx) {
+    /* 공지를 읽어 보니 이미 지워졌으면 목록으로 간다. 볼 수 없는 공지와는 다르다 */
+    const { n: opened } = ctx.args;
+    if (opened && (isEdit(ctx) || inDetail(ctx)) && Frame.permsOf(ctx.role).includes(isEdit(ctx) ? "noticeManage" : "notice") && (ctx.args.gone || Sample.noticeGone(opened))) {
+      ctx.ui.detail = "loading";
+      return ctx.later(700, () => goneNow(ctx, opened, true));
+    }
     if (!isForm(ctx) || !Frame.permsOf(ctx.role).includes("noticeManage")) return;
     const u = ctx.ui;
     const n = isEdit(ctx) ? Sample.noticeOf(ctx.args.n) : null;
@@ -246,8 +258,11 @@ function deleted(ctx) {
   ctx.record({ t: "noticeDel", id: n.id });
   ctx.go("list", keep(ctx), { toast: { text: "공지를 삭제했어요", temp: true } });
 }
-/* 그사이 다른 관리자가 지웠다 */
-function goneNow(ctx, id) { ctx.record({ t: "noticeDel", id }); toList(ctx, { say: { kind: "gone" } }, "reload-list"); }
+/* 이미 지워진 공지다. 다른 관리자가 지운 것이면 처리 이력에도 그렇게 적는다. instead는 열자마자 목록으로 바꿀 때 */
+function goneNow(ctx, id, instead) {
+  if (!Sample.noticeGone(id)) ctx.record({ t: "noticeDel", id, other: ctx.role === "app" ? "head" : "app" });
+  toList(ctx, { say: { kind: "gone" }, instead }, "reload-list");
+}
 
 function listView(ctx, u, perms, has, readOnly) {
   const q = (u.q || "").trim().toLowerCase();
@@ -259,19 +274,19 @@ function listView(ctx, u, perms, has, readOnly) {
   const listBlock = u.list === "loading" ? block.loading("공지를 불러오고 있어요") : u.list === "error" ? block.error("공지를 불러오지 못했어요", "reload-list")
     : !all.length ? block.empty("게시한 공지가 없어요", null, { icon: "notice", ...(canWrite && !readOnly ? { href: write, actLabel: "공지 작성" } : {}) })
     : !found.length ? block.empty("제목이 맞는 공지가 없어요", null, { act: "q-clear", actLabel: "검색어 지우기" }) : null;
-  const inDetail = /^(detail|delete)/.test(ctx.s);
   const back = ctx.link(null, { s: "list" });
   const detailBlock = u.detail === "loading" ? block.loading("공지를 불러오고 있어요") : u.detail === "error" ? block.error("공지를 불러오지 못했어요", "reload-detail")
-    : n ? null : inDetail ? block.empty("이 공지를 볼 수 없어요", "공지 목록에서 다시 확인해 주세요.", { icon: "alert", href: back, actLabel: "공지 목록으로" }) : block.empty("공지를 골라 주세요", "목록에서 고르면 여기에 내용이 보여요.", { icon: "notice" });
+    : n ? null : inDetail(ctx) ? block.empty("이 공지를 볼 수 없어요", "공지 목록에서 다시 확인해 주세요.", { icon: "alert", href: back, actLabel: "공지 목록으로" }) : block.empty("공지를 골라 주세요", "목록에서 고르면 여기에 내용이 보여요.", { icon: "notice" });
   const draft = canWrite ? draftOf(ctx) : null;
   const note = u.say ? SAY[u.say.kind](u.say.title)
     : draft ? { title: "올라갔는지 확인하지 못했어요. 목록에서 확인해 주세요.", text: `“${draft.title}” 공지가 목록에 없으면 쓰던 내용으로 다시 게시할 수 있어요.`, draft: true, again: readOnly ? null : write } : null;
   const deleteId = "noticeDel/" + (n ? n.id : "");
-  const view = { template: "screen-notices", sub: "공지 목록", dialogs: [], frame: { perms, pane: inDetail ? "work" : "list", back: inDetail ? back : null, backLabel: "공지 목록으로" }, model: {
+  const view = { template: "screen-notices", sub: "공지 목록", dialogs: [], frame: { perms, pane: inDetail(ctx) ? "work" : "list", back: inDetail(ctx) ? back : null, backLabel: "공지 목록으로" }, model: {
     list: { count: listBlock ? null : found.length + "개", q: u.q || "", canWrite, write, locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null, note, block: listBlock,
-      rows: listBlock ? null : found.map(x => ({ title: x.title, pinned: x.pinned, at: x.at, day: x.at.slice(0, 10), current: x === n ? "true" : null, href: ctx.link(null, { s: "detail", n: x.id }) })) },
+      rows: listBlock ? null : found.map(x => ({ title: x.title, pinned: x.pinned, at: x.at, day: x.at.slice(0, 10), current: x === n ? "true" : null, href: ctx.link(null, { s: "detail", n: x.id, gone: ctx.args.gone }) })) },
     detail: { block: detailBlock, canWrite, edit: n && ctx.link(null, { s: "edit", n: n.id }), deleteId, deleteKey: "ask-" + deleteId, deleteWhy: readOnly ? "suspend-note" : "delete-note",
-      notes: u.lostEdit ? [{ tone: "notice--warn", role: "alert", temp: true, title: "저장됐는지 확인하지 못했어요. 지금 내용을 확인해 주세요.", text: "바뀌지 않았으면 수정을 눌러 다시 저장해 주세요. 고치던 내용은 남아 있어요." }] : [] },
+      notes: u.lostEdit ? [{ tone: "notice--warn", role: "alert", temp: true, title: "저장됐는지 확인하지 못했어요. 지금 내용을 확인해 주세요.", text: "바뀌지 않았으면 수정을 눌러 다시 저장해 주세요. 고치던 내용은 남아 있어요." }]
+        : u.stopped && readOnly ? [{ tone: "notice--warn", role: "alert", temp: true, title: "그사이 센터가 정지됐어요", text: "삭제하지 않았어요. 정지가 풀리면 다시 삭제해 주세요." }] : [] },
     notice: detailBlock ? null : n
   } };
   if (u.ask && n && canWrite && !readOnly) {
@@ -297,7 +312,8 @@ function formView(ctx, u, perms, readOnly) {
   const text = s => ((s || "").trim() ? s : null);
   const pinned = v.pin === "yes";
   const id = edit ? "noticeEdit/" + n.id : POST;
-  const save = Confirm.saving(ctx, id, { verb: edit ? "저장" : "게시" });
+  const save = Confirm.saving(ctx, id, { verb: edit ? "저장" : "게시",
+    rejects: edit && readOnly ? { suspended: { title: "그사이 센터가 정지됐어요", text: "저장하지 않았어요. 입력한 내용은 이 화면에 그대로 있어요. 정지가 풀리면 다시 저장해 주세요." } } : {} });
   const whyText = edit && !readOnly && !save.busy && !ctx.dirty() ? "바꾼 내용이 없어요." : null;
   model.form = Form.model(ctx, "post", defsOf(edit), { busy: save.busy });
   model.preview = { title: text(v.title) || "제목이 여기에 보여요", noTitle: !text(v.title), body: text(v.body) || "본문이 여기에 보여요", noBody: !text(v.body), pinned, day: n ? n.at.slice(0, 10) : Sample.TODAY };

@@ -32,7 +32,7 @@
       <tbody data-each="r : log.rows" data-class="is-open: r.open">
         <tr class="history-row">
           <td class="history-at nowrap" data-text="r.at"></td>
-          <td class="history-op"><button type="button" class="history-open" data-act="open" data-attr="data-arg: r.id; data-key: r.key; aria-expanded: r.open; aria-controls: r.controls" data-text="r.op"></button></td>
+          <td class="history-op"><button type="button" class="history-open" data-act="open" data-attr="data-arg: r.id; data-key: r.key; aria-expanded: r.open; aria-controls: r.controls; data-temp: r.temp" data-text="r.op"></button></td>
           <td class="history-target"><span data-text="r.target"></span><span class="cell-sub" data-if="r.sub" data-text="r.sub"></span></td>
           <td class="history-by" data-text="r.by"></td>
           <td class="history-icon"><svg class="icon icon--16" aria-hidden="true"><use data-attr="href: r.icon"></use></svg></td>
@@ -70,7 +70,7 @@ const DEFS = [
   { name: "to", label: "종료일", kind: "date", need: true, empty: "종료일을 골라 주세요.", check: (v, all) => (!all.from ? null : v < all.from ? "종료일은 시작일과 같거나 뒤여야 해요." : Sample.daysOf(all.from, v) > DAYS ? `한 번에 ${DAYS}일까지 볼 수 있어요. 기간을 줄여 주세요.` : null) },
   { name: "op", label: "한 일", kind: "select", any: "전체", groups: Sample.OPS.map(([name, list]) => ({ name, options: list.map(n => ({ id: n, name: n })) })) }
 ];
-const OPENED = { reset: "코치 비밀번호 초기화", class: "수업 수정", notice: "공지 등록", template: "수업 템플릿 수정" };
+const OPENED = { reset: "코치 비밀번호 초기화", class: "수업 수정", notice: "공지 등록", noticeDel: "공지 삭제", template: "수업 템플릿 수정" };
 const ROLE = { head: "최고 관리자", coach: "코치", app: "앱 관리자" };
 const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
 const COACH = { role: "coach" };
@@ -92,6 +92,8 @@ Proto.start({
     st("한 건 펼침", "open", "앱 관리자가 한 일(사유와 전후 값)", "CM 2.6절, U50·52·74", {}, { open: "reset" }),
     st("한 건 펼침", "open-plain", "직원이 한 일", "CM 2.6절, U74", {}, { open: "class" }, "직원이 쓴 사유는 서버가 주지 않아 그리지 않는다"),
     st("한 건 펼침", "open-notice", "공지를 게시한 일", "CM 2.6절 대상 표시, AN 3절", {}, { ...only("공지 등록"), open: "notice" }),
+    st("한 건 펼침", "open-notice-deleted", "공지를 지운 일", "CM 2.6절 대상 표시, U93", {}, { ...only("공지 삭제"), open: "noticeDel" }, "지운 공지는 게시·수정·삭제한 기록 모두 종류만 보인다. 고친 공지의 옛 기록에는 지금 제목이 보인다"),
+    st("한 건 펼침", "open-notice-gone", "공지 보기를 누르면 이미 지워져 있음", "AN 4절, U93", { gone: "1" }, { ...only("공지 등록"), open: "notice" }, "공지 보기를 누르면 공지 목록으로 가서 알린다"),
     st("한 건 펼침", "open-loading", "한 건을 읽는 중", "CM 4.1절", {}, { open: "reset", one: "loading" }),
     st("한 건 펼침", "open-error", "한 건을 읽지 못함", "CM 4.1절", {}, { open: "reset", one: "error" }),
     st("코치·정지 센터", "coach", "이력 조회 권한이 있는 코치", "CM 2.6절 ⑥·대상 표시, ST 1절", COACH, READER, "센터 전체를 본다. 계정 이름은 보이지 않는다"),
@@ -116,7 +118,7 @@ Proto.start({
       form,
       log: { fields: Object.values(form.f), block: b, count: b ? null : `${q.from} ~ ${q.to}, ${found.length}건`, more: !b && rest > 0 ? `${Math.min(rest, STEP)}건 더 보기` : null,
         rows: b ? null : found.slice(0, shown).map(x => { const open = x.id === openId; const kind = Sample.TARGET[x.target.type]; const label = labelOf(ctx, x, perms);
-          return { id: x.id, key: "open-" + x.id, at: x.at, op: x.op, open, controls: open ? "more-" + x.id : null, moreId: "more-" + x.id, icon: open ? "#icon-up" : "#icon-down", target: label || kind, sub: [label && x.target.type !== "center" ? kind : null, x.memberName && `${x.memberName} 회원`].filter(Boolean).join(", ") || null, by: x.role === "app" ? ROLE.app : x.by || ROLE[x.role] }; }) },
+          return { id: x.id, key: "open-" + x.id, at: x.at, op: x.op, temp: Sample.TEMP_OPS.includes(x.op), open, controls: open ? "more-" + x.id : null, moreId: "more-" + x.id, icon: open ? "#icon-up" : "#icon-down", target: label || kind, sub: [label && x.target.type !== "center" ? kind : null, x.memberName && `${x.memberName} 회원`].filter(Boolean).join(", ") || null, by: x.role === "app" ? ROLE.app : x.by || ROLE[x.role] }; }) },
       one: one ? oneOf(ctx, one, perms) : {}
     } };
   },
@@ -165,7 +167,7 @@ function oneOf(ctx, x, perms) {
   const { type, id } = x.target;
   if (type === "class" && perms.includes("schedule")) links.push({ name: "수업 보기", href: ctx.link(FILE.classes, { s: Sample.viewOf(Sample.classOf(id)), k: id }) });
   if (type === "account" && perms.includes("staff") && Sample.coachOf(id)) links.push({ name: "코치 보기", href: ctx.link(FILE.staff, { s: "detail", a: id }) });
-  if (type === "announcement" && id && perms.includes("notice")) links.push({ name: "공지 보기", href: ctx.link(FILE.notices, { s: "detail", n: id }) });
+  if (type === "announcement" && id && perms.includes("notice")) links.push({ name: "공지 보기", href: ctx.link(FILE.notices, { s: "detail", n: id, gone: ctx.args.gone }) });
   if (type === "classTemplate" && id && perms.includes("classManage")) links.push({ name: "템플릿 보기", href: ctx.link(FILE.templates, { s: "edit", g: id }) });
   return { facts: Confirm.linesOf(facts), links: links.length ? links : null };
 }

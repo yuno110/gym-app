@@ -42,7 +42,8 @@ const Proto = (() => {
         if (quiet) return;
         const role = args.role || ctx.role;
         enter({ ...args, s, role }, ui);
-        push(ctx.link(null, { ...args, s: ctx.s, say: "" }));
+        /* instead: 볼 수 없게 된 화면을 다른 화면으로 바꿔 연다. 뒤로 가기로 그 화면에 다시 들어가지 않는다 */
+        (ui && ui.instead ? swap : push)(ctx.link(null, { ...args, s: ctx.s, say: "" }));
         if (!ui || !ui.keepScroll) window.scrollTo(0, 0);
       },
       set(patch, focus) {
@@ -219,6 +220,7 @@ const Proto = (() => {
     const place = () => (history.state || {}).at || 0;
     let at = 0;
     function push(href) { try { history.pushState({ at: place() + 1 }, "", href); } catch (e) { /* 파일로 열어 주소를 바꿀 수 없으면 화면만 바꾼다 */ } at = place(); }
+    function swap(href) { try { history.replaceState({ at: place() }, "", href); } catch (e) { /* 위와 같다 */ } }
     /* 앞의 흐름으로 돌아간다. 돌아갈 곳이 없으면 지금 화면을 새로 그린다 */
     function back(steps) {
       history.go(-steps);

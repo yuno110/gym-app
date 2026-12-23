@@ -208,10 +208,10 @@ const Sample = (() => {
     { id: "n3", pinned: false, at: "2027-01-08 15:10", title: "토요일 오전 매트 수업이 새로 열려요", body: "토요일 오전 10시에 주말 매트 베이직 수업을 시작해요.\n처음 오신 분도 따라 하기 쉬운 수업이에요." },
     { id: "n4", pinned: false, at: "2027-01-04 09:00", title: "새해를 맞아 물품 보관함을 정리해요. 두고 가신 물건이 있으면 1월 31일까지 찾아가 주세요", body: "이름이 적혀 있지 않은 물건은 안내 데스크에 모아 두었어요.\n2027-01-31 (일)까지 찾아가 주세요." }
   ];
+  const noticeGone = id => mine().some(x => x.t === "noticeDel" && x.id === id);
   function notices() {
-    const gone = id => mine().some(x => x.t === "noticeDel" && x.id === id);
     const latest = n => ({ ...n, ...(mine().filter(x => x.t === "noticeEdit" && x.id === n.id).pop() || {}).v });
-    return kept(baseNotices).concat(mine().filter(x => x.t === "notice").map(x => x.n)).filter(n => !gone(n.id)).map(latest).sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    return kept(baseNotices).concat(mine().filter(x => x.t === "notice").map(x => x.n)).filter(n => !noticeGone(n.id)).map(latest).sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   }
   const noticeOf = id => notices().find(n => n.id === id);
 
@@ -291,7 +291,7 @@ const Sample = (() => {
   /* 아이디는 모든 센터를 통틀어 하나뿐이다 */
   const loginTaken = id => accounts().some(a => a.id === id) || baseCoaches.some(c => c.id === id) || state.log.some(x => x.t === "coachNew" && x.a === id);
 
-  /* 처리 이력에서 고를 수 있는 행위 34개. 이름은 서버 계약의 행위표와 같다 */
+  /* 처리 이력에서 고를 수 있는 행위 36개. 이름은 서버 계약의 행위표와 같다 */
   const OPS = [
     ["센터", ["센터 생성", "센터 기본 정보 수정", "센터 정지", "센터 복구", "예약 규칙 변경"]],
     ["직원 계정", ["최고 관리자 최초 발급", "최고 관리자 비밀번호 초기화", "코치 계정 발급", "코치 권한 변경", "코치 비밀번호 초기화", "코치 비활성화", "코치 재활성화"]],
@@ -299,15 +299,16 @@ const Sample = (() => {
     ["수업", ["수업 종류 등록", "수업 개설", "수업 수정", "수업 정원 변경", "수업 폐강"]],
     ["수강권·홀딩", ["수강권 등록", "수강권 회수", "수강권 종료일 변경", "수강권 횟수 조정", "대신 홀딩 신청", "홀딩 대리 취소"]],
     ["예약·출석", ["대리 예약", "예약 대리 취소", "대기 대리 취소", "출석 입력·정정"]],
-    ["공지", ["공지 등록"]],
+    ["공지", ["공지 등록", "공지 수정", "공지 삭제"]],
     ["수업 템플릿", ["수업 템플릿 등록", "수업 템플릿 수정", "수업 템플릿 삭제"]]
   ];
+  const TEMP_OPS = ["공지 수정", "공지 삭제"];   /* 화면에서 확인받기 전인 이름 */
   const TARGET = { center: "센터", account: "직원 계정", application: "등록 신청", member: "회원", pass: "수강권", hold: "홀딩", classType: "수업 종류", class: "수업", booking: "예약", announcement: "공지", classTemplate: "수업 템플릿" };
   const MARK_NAME = { present: "출석", absent: "결석" };
   const toCenter = c => ({ type: "center", label: c.name });
   const toAccount = id => ({ type: "account", label: id, id });
   const toClass = id => { const c = classOf(id); return { type: "class", id, label: `${c.title}, ${dayLabel(c.date)} ${c.start}` }; };
-  /* 지운 템플릿은 등록·수정한 기록에서도 이름과 식별자가 없다. 지운 공지는 계약 전이라 템플릿과 같게 두었다 */
+  /* 이름은 처리할 때가 아니라 지금의 것이다. 지운 공지와 템플릿은 등록·수정·삭제한 기록 모두에 이름과 식별자가 없다 */
   const toNotice = id => { const n = noticeOf(id); return { type: "announcement", ...(n ? { id, label: n.title } : {}) }; };
   const toTemplate = id => { const t = templateOf(id); return { type: "classTemplate", ...(t ? { id, label: t.name } : {}) }; };
   const toBooking = b => { const at = b.lastIndexOf("-"); return { type: "booking", member: b.slice(at + 1), target: { ...toClass(b.slice(0, at)), type: "booking" } }; };
@@ -334,6 +335,9 @@ const Sample = (() => {
     baseClasses.forEach((k, i) => head(k.id === "k12" ? "2027-01-08 15:02" : k.id === "k13" ? "2027-01-06 17:20" : `2027-01-02 11:${String(10 + i)}`, "수업 개설", toClass(k.id)));
     head("2026-12-28 09:40", "예약 규칙 변경", toCenter(c));
     baseNotices.forEach(n => head(n.at, "공지 등록", toNotice(n.id)));
+    app("2027-01-12 09:51", "공지 수정", toNotice("n2"));
+    [["2027-01-07 10:20", "공지 등록"], ["2027-01-07 10:42", "공지 수정"]].forEach(([when, op]) => head(when, op, { type: "announcement" }));   /* 아래에서 지운 공지 */
+    app("2027-01-12 09:53", "공지 삭제", { type: "announcement" });
     baseTemplates.forEach((t, i) => head(`2025-09-02 14:0${i}`, "수업 템플릿 등록", toTemplate(t.id)));
     head("2027-01-09 17:05", "수업 템플릿 삭제", { type: "classTemplate" });
     add("2027-01-10 21:30", "coach", "example-coach-2", "수업 템플릿 수정", toTemplate("g5"));
@@ -368,7 +372,7 @@ const Sample = (() => {
       type: () => ["수업 종류 등록", { type: "classType", label: x.name }], open: () => ["수업 개설", toClass(x.c.id)], edit: () => ["수업 수정", toClass(x.c)],
       close: () => why("수업 폐강", toClass(x.c), [["상태", "개설됨", "폐강"], around("확정 예약", () => rosterOf(classOf(x.c)).confirmed.length + "명"), around("대기", () => rosterOf(classOf(x.c)).waiting.length + "명")]),
       issue: () => ["수강권 등록", toPass(x.m, x.pass.id), { member: x.m }], revoke: () => why("수강권 회수", toPass(x.m, x.p), [around("회수 시각", () => passOf(x.m, x.p).revoked || "없음"), uses(x.m, x.p)], { member: x.m }),
-      rules: () => ["예약 규칙 변경", toCenter(c)], notice: () => ["공지 등록", toNotice(x.n.id)],
+      rules: () => ["예약 규칙 변경", toCenter(c)], notice: () => ["공지 등록", toNotice(x.n.id)], noticeEdit: () => ["공지 수정", toNotice(x.id)], noticeDel: () => ["공지 삭제", toNotice(x.id)],
       tplNew: () => ["수업 템플릿 등록", toTemplate(x.id)], tplEdit: () => ["수업 템플릿 수정", toTemplate(x.id)], tplDel: () => ["수업 템플릿 삭제", toTemplate(x.id)],
       hold: () => ["대신 홀딩 신청", { ...toPass(x.m, x.p), type: "hold" }, { member: x.m }],
       cancel: () => { const b = toBooking(x.b); const first = passesOf(b.member)[0]; return why("예약 대리 취소", b.target, [["상태", "예약", "취소됨"]].concat(first && first.total ? [uses(b.member, first.id)] : []), { member: b.member }); },
@@ -376,8 +380,8 @@ const Sample = (() => {
     }[x.t];
     if (!made || x.own) return null;   /* own: 회원이 앱에서 직접 한 일은 처리 이력에 없다 */
     const [op, target, more] = made();
-    /* other: 그사이 다른 사람이 한 일. 최고 관리자가 보고 있었으면 그 코치가, 아니면 최고 관리자가 한 것으로 적는다 */
-    const role = x.other ? (x.by === "head" ? "coach" : "head") : x.by || "head";
+    /* other: 그사이 다른 사람이 한 일. app이면 앱 관리자가 한 것이다. 최고 관리자가 보고 있었으면 그 코치가, 아니면 최고 관리자가 한 것으로 적는다 */
+    const role = x.other === "app" ? "app" : x.other ? (x.by === "head" ? "coach" : "head") : x.by || "head";
     return { at: NOW_TEXT, role, by: role === "app" ? null : role === "head" ? c.headId : x.other || "example-coach", op, target, ...more };
   }
   const CENTER_WIDE = ["centerNew", "centerEdit", "suspend", "resume", "headIssue", "headReset"];
@@ -397,8 +401,8 @@ const Sample = (() => {
   return {
     get log() { return state.log; }, set log(v) { state.log = v; }, get mine() { return mine(); }, get here() { return state.here; }, set here(id) { state.here = id || HOME; },
     get center() { return hereCenter(); }, get centers() { return centersNow(); }, get rules() { return rules(); }, get coaches() { return coaches(); }, get accounts() { return accounts(); }, get activities() { return activities(); }, adminActivities,
-    PERMS, START, OPS, TARGET, inOrder, permNames, coachOf, loginTaken,
+    PERMS, START, OPS, TEMP_OPS, TARGET, inOrder, permNames, coachOf, loginTaken,
     get members() { return membersNow(); }, get classTypes() { return classTypes(); }, get classes() { return classes(); }, get templates() { return templates(); }, get notices() { return notices(); },
-    TODAY, NOW_TEXT, memberOf, statusName, requests, requestOf, passesOf, passOf, daysOf, typeName, classOf, templateOf, noticeOf, shift, gap, atLabel, lengthText, viewOf, rosterOf, bookingsOf, today, dayLabel, addDays, dayName
+    TODAY, NOW_TEXT, memberOf, statusName, requests, requestOf, passesOf, passOf, daysOf, typeName, classOf, templateOf, noticeOf, noticeGone, shift, gap, atLabel, lengthText, viewOf, rosterOf, bookingsOf, today, dayLabel, addDays, dayName
   };
 })();

@@ -9,7 +9,7 @@ const AdminRecords = (() => {
     password_check: "현재 비밀번호 확인", password_check_lock: "비밀번호 확인 잠김", password_change: "비밀번호 변경", logout: "로그아웃",
     server_recover: "서버에서 비밀번호 복구", server_reset_otp: "서버에서 인증 앱 초기화"
   };
-  /* 활동 기록 가운데 조회 23가지. 변경 34가지는 처리 이력과 같은 이름(Sample.OPS)을 쓴다. 서버 이름은 AppActivityOperation */
+  /* 활동 기록 가운데 조회 23가지. 변경 36가지는 처리 이력과 같은 이름(Sample.OPS)을 쓴다. 서버 이름은 AppActivityOperation */
   const VIEW = {
     list_staff_centers: "전체 센터 목록 보기", get_platform_center: "센터 상세 보기", list_staff_accounts: "관리자 계정 목록 보기", get_staff_account: "관리자 계정 상세 보기",
     list_coaches: "코치 목록 보기", get_coach: "코치 상세 보기", list_staff_history: "직원 계정 이력 보기", list_activities: "센터 활동 이력 보기", get_activity: "센터 활동 상세 보기",
