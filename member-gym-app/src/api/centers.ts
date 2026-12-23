@@ -1,8 +1,10 @@
 import {
   listMyCenters as readMyCenters,
   listPasses as readPasses,
+  previewDisconnect as readDisconnectPreview,
   searchCenters as readCenters,
   type CenterSearch,
+  type DisconnectPreview,
   type MyCenters,
   type PassList,
 } from '../../../contracts/generated/member';
@@ -27,6 +29,18 @@ export function listMyCenters(
   cancelled?: AbortSignal,
 ): Promise<ApiResult<MyCenters>> {
   return callApi((signal) => readMyCenters({ auth: accessToken, signal }), cancelled);
+}
+
+/** 11. 지금 연결을 끊으면 취소되거나 남는 예약과 대기, 돌아오는 횟수를 읽는다. */
+export function previewDisconnect(
+  accessToken: string,
+  centerId: string,
+  cancelled?: AbortSignal,
+): Promise<ApiResult<DisconnectPreview>> {
+  return callApi(
+    (signal) => readDisconnectPreview({ auth: accessToken, path: { centerId }, signal }),
+    cancelled,
+  );
 }
 
 /** 17. 한 센터의 수강권을 읽는다. 순서는 서버가 정한다(사용 중 먼저, 종료일이 가까운 순). */

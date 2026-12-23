@@ -9,7 +9,13 @@ import {
   QueryObserver,
 } from '@tanstack/react-query';
 
-import type { CenterSearch, Login, MyCenters, PassList } from '../../../contracts/generated/member/index.ts';
+import type {
+  CenterSearch,
+  DisconnectPreview,
+  Login,
+  MyCenters,
+  PassList,
+} from '../../../contracts/generated/member/index.ts';
 import { createAuthTokens, type MemberResult } from '../api/auth-tokens.ts';
 import type { ApiResult } from '../api/result.ts';
 import {
@@ -77,6 +83,8 @@ function setUp(t: TestContext) {
         wait(`17 ${centerId}`, signal) as Promise<ApiResult<PassList>>,
       searchCenters: (_token, query, signal) =>
         wait(`05 ${query}`, signal) as Promise<ApiResult<CenterSearch>>,
+      previewDisconnect: (_token, centerId, signal) =>
+        wait(`11 ${centerId}`, signal) as Promise<ApiResult<DisconnectPreview>>,
     },
   });
   t.after(() => {
@@ -563,4 +571,42 @@ test('신청 상태가 바뀌면 09와 보고 있는 05를 다시 읽고, 하나
   await reply('09', mine);
   await reply('05 ', timedOut);
   assert.equal(await second, false);
+});
+
+test('연결을 끊은 센터는 09를 다시 읽지 못해도 목록과 보관한 내용에서 사라진다', async (t) => {
+  const { client, queries, reply } = setUp(t);
+  const centers = new QueryObserver(client, queries.centers(owner));
+  t.after(centers.subscribe(() => {}));
+  await reply('09', {
+    kind: 'success',
+    data: { active: [{ centerId: 'a' }, { centerId: 'b' }], requests: [] },
+  });
+  for (const centerId of ['a', 'b']) {
+    void client.prefetchQuery(queries.passes(owner, centerId));
+    await settle();
+    await reply(`17 ${centerId}`, passesOf(centerId));
+  }
+
+  queries.dropCenter(owner, 'a');
+  const refreshed = queries.refreshCenters(owner);
+  await settle();
+  await reply('09', timedOut);
+  assert.equal(await refreshed, false);
+  assert.deepEqual(centers.getCurrentResult().data?.active, [{ centerId: 'b' }]);
+  assert.equal(client.getQueryData(queries.passes(owner, 'a').queryKey), undefined);
+  assert.equal(nameOf(client.getQueryData(queries.passes(owner, 'b').queryKey)), 'b');
+});
+
+test('연결 끊기 미리보기(11)는 닫으면 버리고, 다시 열면 새로 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const open = () => new QueryObserver(client, queries.disconnectPreview(owner, 'a'));
+  const close = open().subscribe(() => {});
+  await reply('11 a', { kind: 'success', data: { cancelCount: 1 } });
+  close();
+  await settle();
+
+  const again = open();
+  t.after(again.subscribe(() => {}));
+  assert.equal(again.getCurrentResult().data, undefined);
+  assert.deepEqual(calls, ['11 a', '11 a']);
 });

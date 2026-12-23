@@ -79,6 +79,12 @@ export function dateLabel(date: string, today: string): string {
   return `${shortDateLabel(date, today)} (${WEEKDAYS[utc(date).getUTCDay()]})`;
 }
 
+/** 서버가 준 시각을 한국 시각으로. 1월 12일 (화) 19:00 */
+export function dateTimeLabel(time: string, today: string): string {
+  const korean = new Date(Date.parse(time) + 9 * 60 * 60 * 1000).toISOString();
+  return `${dateLabel(korean.slice(0, 10), today)} ${korean.slice(11, 16)}`;
+}
+
 /** 오늘 다음 날부터 그날까지의 날수. 그날이 오늘이면 0이다. */
 export function daysUntil(date: string, today: string): number {
   return Math.round((utc(date).getTime() - utc(today).getTime()) / 86_400_000);

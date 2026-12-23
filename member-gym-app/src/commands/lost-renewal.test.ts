@@ -13,6 +13,8 @@ const owner = { userId: 'u1', sessionId: 's1' };
 const actions: Record<string, Action> = {
   '06 신청': { operation: 'request_join', centerId: 'c1', input: { termId: 't1' } },
   '07 취소': { operation: 'cancel_join', centerId: 'c1', input: { joinRequestId: 'j1' } },
+  '10 순서': { operation: 'reorder_centers', input: { centerIds: ['c2', 'c1'] } },
+  '12 끊기': { operation: 'disconnect_center', centerId: 'c1', input: {} },
   '08 지우기': { operation: 'delete_rejected_join', centerId: 'c1', input: { joinRequestId: 'j1' } },
 };
 const losses: Record<string, ApiResult<never>> = {

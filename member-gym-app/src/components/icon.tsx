@@ -27,6 +27,8 @@ const icons = {
   close: { strokeWidth: 1.8, path: 'M6 6l12 12M18 6L6 18' },
   back: { strokeWidth: 2, path: 'M14 6l-6 6 6 6' },
   down: { strokeWidth: 2, path: 'M7 10l5 5 5-5' },
+  moveUp: { strokeWidth: 2, path: 'M6 15l6-6 6 6' },
+  moveDown: { strokeWidth: 2, path: 'M6 9l6 6 6-6' },
   right: { strokeWidth: 2, path: 'M10 6l6 6-6 6' },
   building: {
     strokeWidth: 1.6,

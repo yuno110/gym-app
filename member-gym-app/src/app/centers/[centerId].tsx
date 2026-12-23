@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, type HostInstance } from 'react-native';
+import type { HostInstance } from 'react-native';
 
 import { getReadStatus } from '../../centers/center-view';
 import { useCenters } from '../../centers/centers-provider';
@@ -13,6 +13,7 @@ import {
   resultDenied,
   type FoundCenter,
 } from '../../centers/join-view';
+import { PhoneButton } from '../../centers/phone-button';
 import { SearchFailed } from '../../centers/search-failed';
 import { commands, usePendingCommand } from '../../commands/current-commands';
 import { Button } from '../../components/button';
@@ -22,7 +23,6 @@ import { Notice } from '../../components/notice';
 import { RefreshingCard } from '../../components/refreshing';
 import { BackBar, Screen } from '../../components/screen';
 import { Text } from '../../components/text';
-import { TextButton } from '../../components/text-button';
 import { useToast } from '../../components/toast';
 import { centerShareTermsQuery, memberQueries, queryClient } from '../../queries/app-queries';
 import { hasFailed } from '../../queries/member-queries';
@@ -177,20 +177,11 @@ export default function CenterDetailScreen() {
 }
 
 function CenterInfo({ address, phone, openingHours, description }: FoundCenter) {
-  const call = () => {
-    Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`).catch(() =>
-      console.warn('전화 앱을 열지 못했어요.'),
-    );
-  };
   return (
     <>
       <Card content="values">
         <LabelValue label="주소" value={address} />
-        <LabelValue
-          label="전화"
-          value={phone}
-          action={<TextButton label="전화 걸기" onPress={call} />}
-        />
+        <LabelValue label="전화" value={phone} action={<PhoneButton phone={phone} />} />
         <LabelValue label="운영 시간" value={openingHours} />
       </Card>
       <Card title="소개">

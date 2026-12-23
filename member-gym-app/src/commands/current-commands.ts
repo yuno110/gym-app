@@ -18,15 +18,24 @@ export const commands = createCommands({
   },
   call: session.call,
   api,
-  refresh: memberQueries.refreshCenters,
+  refresh(owner, command, done) {
+    if (done && command.operation === 'disconnect_center') {
+      memberQueries.dropCenter(owner, command.centerId);
+    }
+    return memberQueries.refreshCenters(owner);
+  },
   isActive,
   newRequestId: randomUUID,
 });
 
+/** 보내고 결과를 아직 모르는 변경 모두 */
+export function usePendingCommands(): PendingCommand[] {
+  return useSyncExternalStore(commands.subscribe, commands.getPending);
+}
+
 /** 이 센터에 보내고 결과를 아직 모르는 변경 */
 export function usePendingCommand(centerId: string): PendingCommand | undefined {
-  const pending = useSyncExternalStore(commands.subscribe, commands.getPending);
-  return pending.find(({ command }) => command.centerId === centerId);
+  return usePendingCommands().find(({ command }) => command.centerId === centerId);
 }
 
 let signedIn: string | null = null;

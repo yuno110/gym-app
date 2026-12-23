@@ -29,6 +29,7 @@ export default function SettingsScreen() {
       )}
       <ListGroup label="설정 메뉴">
         <ListRow grouped title="화면" onPress={() => router.push('/settings/display')} />
+        <ListRow grouped title="센터 관리" onPress={() => router.push('/settings/centers')} />
         <ListRow
           ref={logoutRow}
           grouped

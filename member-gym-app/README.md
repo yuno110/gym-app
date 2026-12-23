@@ -29,7 +29,7 @@
 | `src/signup/`, `src/reset/` | 회원가입과 비밀번호 찾기 화면. 아래 "회원가입"과 "비밀번호 찾기"에 설명이 있어요 |
 | `src/otp/`, `src/password/` | 두 흐름이 함께 쓰는 문자 인증, 새 비밀번호 칸과 조건 검사 |
 | `src/queries/` | 서버 조회 결과의 보관과 다시 읽기. 아래 "조회와 센터"에 설명이 있어요 |
-| `src/centers/` | 지금 센터 고르기, 센터 선택 메뉴, 센터가 없을 때의 화면, 등록 신청, 네 탭의 공통 틀(`TabScreen`) |
+| `src/centers/` | 지금 센터 고르기, 센터 선택 메뉴, 센터가 없을 때의 화면, 등록 신청, 센터 관리, 네 탭의 공통 틀(`TabScreen`) |
 | `src/commands/` | 신청·취소처럼 서버의 자료를 바꾸는 요청. 아래 "변경 요청"에 설명이 있어요 |
 | `src/terms/` | 가입과 센터 신청이 함께 쓰는 약관 원문 화면과 동의 기록 |
 | `src/passes/` | 수강권 카드 |
@@ -203,6 +203,7 @@ node terms-site/server.mjs --root terms-site/dist/current --host <PC의 IP>
 | 내 센터(09) | `[계정 ID, 세션 ID, 'my-centers']` |
 | 센터 검색(05) | `[계정 ID, 세션 ID, 'search', 검색어]` |
 | 수강권(17) | `[계정 ID, 세션 ID, 'center', 센터 ID, 'passes']` |
+| 연결 끊기 미리보기(11) | `[계정 ID, 세션 ID, 'disconnect-preview', 센터 ID]`. 확인창을 닫으면 버리고 열 때마다 새로 읽어요 |
 
 - **키가 섞임을 막아요.** 센터나 계정이 다르면 다른 칸이라, 늦게 온 이전 센터의 응답이 지금 화면에 들어오지 않아요. 로그아웃하거나 세션이 끝나면 모두 비워요.
 - **센터 고르기**는 `src/centers/center-view.ts`의 `chooseCenter`가 해요. 고른 센터가 내 센터 목록에 있으면 그대로, 없으면 첫 센터예요. 고른 값은 메모리에만 있어서 앱을 다시 켜면 첫 센터부터 보여요. 화면에서는 `useCenters()`로 읽어요.
@@ -233,7 +234,7 @@ if (outcome.kind === 'done') showToast('신청을 취소했어요');
 
 - `run`은 결과가 분명해질 때까지 끝나지 않아요. 그동안의 모습은 `usePendingCommand(centerId)`로 읽어요. 같은 센터에는 결과를 알 때까지 다른 변경을 보내지 않아요.
 - 결과를 알면 관련 조회(09, 05)를 다시 읽은 뒤에 끝나요. 다시 읽지 못했으면 `refreshed`가 `false`예요.
-- **새 변경을 더할 때**는 `src/commands/commands.ts`의 `Command`에 동작 이름을, `src/api/commands.ts`에 보내는 법을 더해요. 센터가 아닌 것이 대상이면 `targetOf`를, 다시 읽을 조회가 다르면 `current-commands.ts`의 `refresh`를 함께 고쳐요.
+- **새 변경을 더할 때**는 `src/commands/commands.ts`의 `Command`에 동작 이름을, `src/api/commands.ts`에 보내는 법을 더해요. 센터가 아닌 것이 대상이면 `targetOf`를(순서 저장은 대상 센터가 없어 `null`이에요), 끝난 뒤 지우거나 다시 읽을 조회가 다르면 `current-commands.ts`의 `refresh`를 함께 고쳐요(연결 끊기는 그 센터의 내용을 먼저 지워요). 다시 보내기 전에 살펴볼 것이 있으면 `checkResend`에 더해요.
 
 ### 센터 등록 신청
 
@@ -246,6 +247,18 @@ if (outcome.kind === 'done') showToast('신청을 취소했어요');
 | `src/centers/join-view.ts` | 버튼과 안내의 판정. 화면과 떨어진 함수라 Node로 시험해요 |
 
 첫 센터가 승인된 것을 알게 되면 어느 화면에 있든 수강권 탭으로 가요(`centers-provider.tsx`). 이미 센터가 있으면 고른 센터를 그대로 둬요.
+
+### 센터 관리
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/app/settings/centers/index.tsx` | 등록한 센터와 신청 카드. 연결 끊기(12)를 보내고 결과를 알려요 |
+| `src/app/settings/centers/reorder.tsx` | 위·아래 버튼으로 순서 바꾸기(10). 그사이 센터가 바뀌었으면 최신 목록에서 다시 정해요 |
+| `src/centers/center-card.tsx` | 등록한 센터 카드 |
+| `src/centers/disconnect-dialog.tsx` | 연결 끊기 확인창. 취소되거나 남는 예약(11)을 읽은 뒤에만 끊을 수 있어요 |
+| `src/centers/manage-view.ts` | 순서 옮기기, 확인창과 안내의 글. 화면과 떨어진 함수라 Node로 시험해요 |
+
+연결을 끊은 센터가 고른 센터였으면 남은 첫 센터로, 마지막 센터였으면 센터가 없을 때의 화면으로 바뀌어요.
 
 ## 시험 자료로 보기
 

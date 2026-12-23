@@ -1,6 +1,11 @@
 import { notifyManager, onlineManager, QueryClient, queryOptions } from '@tanstack/react-query';
 
-import type { CenterSearch, MyCenters, PassList } from '../../../contracts/generated/member';
+import type {
+  CenterSearch,
+  DisconnectPreview,
+  MyCenters,
+  PassList,
+} from '../../../contracts/generated/member';
 import type { CallOptions, LoginOwner, MemberResult } from '../api/auth-tokens';
 import type { ApiResult } from '../api/result';
 
@@ -92,6 +97,11 @@ type Options = {
       centerId: string,
       signal: AbortSignal,
     ): Promise<ApiResult<PassList>>;
+    previewDisconnect(
+      accessToken: string,
+      centerId: string,
+      signal: AbortSignal,
+    ): Promise<ApiResult<DisconnectPreview>>;
   };
 };
 
@@ -204,6 +214,27 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
         queryFn: ({ signal }) =>
           readInCenter(owner, (token) => api.listPasses(token, centerId, signal)),
       }),
+
+    /**
+     * 11. 확인창을 열 때마다 새로 읽도록 닫으면 바로 버린다. 연결을 끊는 동안에도 확인창에 남아
+     * 있어야 해서 센터의 칸(centerKey) 밖에 둔다.
+     */
+    disconnectPreview: (owner: LoginOwner, centerId: string) =>
+      queryOptions({
+        queryKey: [owner.userId, owner.sessionId, 'disconnect-preview', centerId],
+        queryFn: ({ signal }) => read((token) => api.previewDisconnect(token, centerId, signal)),
+        gcTime: 0,
+      }),
+
+    /** 연결을 끊은 센터를 내 센터 목록에서 바로 빼고 내용을 지운다. 09를 다시 읽지 못해도 남지 않는다. */
+    dropCenter(owner: LoginOwner, centerId: string) {
+      client.setQueryData<MyCenters>(
+        centersKey(owner),
+        (mine) =>
+          mine && { ...mine, active: mine.active.filter((center) => center.centerId !== centerId) },
+      );
+      client.removeQueries({ queryKey: centerKey(owner, centerId) });
+    },
 
     /** 떠난 센터의 내용을 지운다. 아직 오지 않은 응답도 함께 버려진다. */
     forgetCenter(owner: LoginOwner, centerId: string) {

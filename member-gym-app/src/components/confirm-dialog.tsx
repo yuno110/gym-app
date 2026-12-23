@@ -20,6 +20,8 @@ type Props = {
   /** 취소·끝내기처럼 되돌리기 어려운 확정이면 위험 버튼을 쓴다. */
   danger?: boolean;
   busy?: boolean;
+  /** 영향을 아직 확인하지 못해 확정할 수 없을 때 */
+  confirmDisabled?: boolean;
   /** 닫은 뒤 낭독 초점이 돌아갈 곳. 보통 확인창을 연 버튼이다. */
   returnFocusRef?: RefObject<HostInstance | null>;
 };
@@ -27,15 +29,12 @@ type Props = {
 /** 되돌리기 어려운 제출 직전에 영향을 보이고 확정을 받는 창. 시트 위에 띄우면 시트의 children 안에 둔다. */
 export function ConfirmDialog({ visible, returnFocusRef, ...content }: Props) {
   const reduceMotion = useReduceMotion();
-  const wasVisible = useRef(false);
 
   useEffect(() => {
-    if (wasVisible.current && !visible && returnFocusRef) {
-      const timer = setTimeout(() => focusForReader(returnFocusRef), 400);
-      wasVisible.current = visible;
-      return () => clearTimeout(timer);
-    }
-    wasVisible.current = visible;
+    if (!visible || !returnFocusRef) return;
+    return () => {
+      setTimeout(() => focusForReader(returnFocusRef), 400);
+    };
   }, [visible, returnFocusRef]);
 
   return (
@@ -62,6 +61,7 @@ function Dialog({
   onCancel,
   danger = false,
   busy = false,
+  confirmDisabled = false,
 }: Omit<Props, 'visible' | 'returnFocusRef'>) {
   const { colors } = useTheme();
   // 잘못 눌러도 안전하도록 낭독 초점은 돌아가기에서 시작한다.
@@ -99,6 +99,7 @@ function Dialog({
                 kind={danger ? 'danger' : 'primary'}
                 label={confirmLabel}
                 busy={busy}
+                disabled={confirmDisabled}
                 onPress={onConfirm}
               />
             </View>
