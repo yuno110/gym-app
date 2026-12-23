@@ -5,12 +5,13 @@ import { APP_ADMIN, fakeAuth, HEAD, type FakeAuth } from './fake/auth'
 import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { logOut } from './fake/frame'
 import { button, CODE, code, loginId, submitLogin } from './fake/login'
-import { watchConsole } from './fake/test'
+import { hideWorkScreens, watchConsole } from './fake/test'
 
 // 저장소를 쓸 수 없는 실제 Chrome에서 본다. 저장소에 남은 것을 보는 fake/test.ts의 test는 쓰지 않는다.
 const test = base.extend<{ server: FakeAuth }>({
   server: async ({ context }, provide) => provide(await fakeAuth(context)),
   page: async ({ page, server: _server }, provide) => {
+    await hideWorkScreens(page.context())
     const problems = watchConsole(page)
     await provide(page)
     expect(problems).toEqual([])

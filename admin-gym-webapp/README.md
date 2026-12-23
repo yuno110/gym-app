@@ -75,6 +75,7 @@ export const useMember = (memberId: string) =>
 | 다시 읽지 못함 | `data && failed` | `StateBlock stale`. 내용은 두고 그 내용을 근거로 하는 버튼을 막는다 |
 | 다시 읽는 중 | `data && isFetching` | 내용을 흐리게 하고 `inert`로 막는다 |
 
+- 권한이 없거나 조건이 틀려 보내지 않을 조회는 `useCenterQuery`의 마지막에 `{ enabled: false }`를 준다. 그때 `refetch`를 부르면 나가므로 부르지 않는다.
 - `failed`는 `isError && !isFetching`이다. 다시 읽는 동안에는 앞의 실패를 보이지 않는다.
 - 다시 읽기는 `refetch({ cancelRefetch: false })`로 부른다. 연타해도 요청이 하나다.
 - 앱 관리자가 고른 센터는 `src/access/center-selection.ts`에 있다. 센터에 들어가거나 바꿀 때는 `useEnterCenter()`를 쓴다. 나오는 일은 센터 목록 화면이 열릴 때 스스로 한다.
@@ -98,7 +99,14 @@ export const useMember = (memberId: string) =>
 | 변경 버튼을 막을지 | `canWrite(center)`. 정지 센터의 직원이면 false |
 | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | `StateBlock`의 `kind`. 이미 흰 판 안에 두면 `inPanel`을 준다 |
 | 결과 알림 | `showToast(글)`. 4초 뒤 사라진다 |
-| 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다 |
+| 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다. `routes.tsx`의 두 줄에 같은 컴포넌트를 `key` 없이 두어야 돌아왔을 때 목록의 검색어와 스크롤 자리가 남는다 |
+| 상세의 뒤로 가기 | `<DetailBack to={목록 주소} label="회원 목록으로" />`를 상세일 때만 그린다. 상단 바 왼쪽에 들어가고 1024px부터는 보이지 않는다. 휴대폰에서 하단 탭을 숨기는 수업 상세만 `hideTabs`를 준다 |
+| 목록의 한 줄 | `ListRow` 안에 `RowLink` 하나. 휴대폰은 카드, 600px부터는 구분선 있는 줄이고 줄 어디를 눌러도 열린다 |
+| 긴 목록 | `Paged`. `resetKey`에 조회 조건을 이어 준다. 조건이 바뀌면 처음 수로 돌아가고, 다시 읽기만 하면 펼친 만큼 남는다 |
+| 상세의 구역 | `Panel`. 예약이나 명단처럼 줄이 이어지면 `rows`를 준다. 휴대폰에서 그 줄들은 카드다 |
+| 휴대폰 카드를 펼치는 이름 | `ExpandButton`. 600px부터는 보이지 않으므로 이름을 글자로 따로 둔다 |
+| 날짜와 시각 | `src/lib/datetime.ts`. 한국 시간으로 보이고 계산한다. PC 시계는 읽지 않으므로 오늘은 서버의 `today`를 준다. 없는 날짜를 주면 예외가 나므로 주소에서 읽은 날짜는 먼저 확인한다 |
+| 번호 | `phoneLabel` |
 | 목록의 머리 | `ListHead`. 제목, 건수, 버튼, 그 아래에 검색 칸과 `StateBlock stale` |
 | 받은 목록에서 찾기 | `useListSearch(목록, 찾을 글자)`가 준 `search`를 `SearchField`에 넘기고 `found`를 그린다. 건수도 `found`로 센다. 한글을 조합하는 중에 결과가 없으면 앞의 결과가 남는다. 검색어를 주소나 저장소에 넣지 않는다 |
 | 서버에 묻는 검색 | `SearchField`에 `Search` 꼴의 값을 직접 만들어 넘긴다. `onChange`의 `composing`이 true면 아직 조합하는 중이다 |
@@ -107,7 +115,9 @@ export const useMember = (memberId: string) =>
 - 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
 - 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID는 뺀다). `look(page)`은 폭마다 넘침, 누르는 영역 44px, axe를 본다.
 - 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. 소속 확인이 끝나 화면이 열릴 때까지 기다려 준다. `openAsAppAdminInCenter`는 센터 목록에서 c1을 눌러 들어간다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
-- 응답은 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이고, 앱 관리자의 센터 목록만 `platformCenters`다. 그 목록은 `server.useCenters([...])`로 바꾼다.
+- 업무 화면(`features/업무/이름Page.tsx`)의 시험은 파일 위쪽에 `test.use({ workScreens: true })`를 둔다. 두지 않으면 그 자리에 "아직 열지 않은 메뉴예요"가 나온다. 로그인, 틀, 접근, 센터 전환의 시험이 업무 화면에 매이지 않게 한 것이다.
+- 화면의 조회에는 `server.always(이름, succeed<생성 타입>(자료))`로 답을 정해 둔다. 자료는 업무마다 `e2e/fake/`에 파일을 따로 둔다.
+- 다음 응답만 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이고(회원 상세면 그 회원의 ID, 회원 검색이면 `query`), 앱 관리자의 센터 목록만 `platformCenters`다. 그 목록은 `server.useCenters([...])`로 바꾼다.
 
 ## 모양
 

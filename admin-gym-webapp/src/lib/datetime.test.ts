@@ -1,0 +1,80 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { addDays, dateOf, dayLabel, periodLabel, timeOf, timeRange, untilDateOf, weekOf } from './datetime'
+
+afterEach(() => void vi.unstubAllEnvs())
+
+// 한 번 돌릴 때 PC의 시간대를 모두 바꿔 본다. 분은 2027-01-10 정오(UTC)의 UTC와의 차이다.
+describe.each([
+  ['UTC', 0],
+  ['America/Los_Angeles', 480],
+  ['America/New_York', 300],
+  ['Asia/Seoul', -540],
+])('PC 시간대 %s', (timeZone, offset) => {
+  const inZone = (name: string, check: () => void) =>
+    test(name, () => {
+      vi.stubEnv('TZ', timeZone)
+      // 시간대가 정말 바뀌었는지부터 본다.
+      expect(new Date('2027-01-10T12:00:00Z').getTimezoneOffset()).toBe(offset)
+      check()
+    })
+
+  inZone('자정 앞뒤 1분을 한국 날짜와 24시간제 시각으로 보인다', () => {
+    const shown = ['2027-01-09T14:59:00Z', '2027-01-09T15:00:00Z', '2027-01-09T15:01:00Z'].map((instant) => [
+      dateOf(instant),
+      timeOf(instant),
+    ])
+    expect(shown).toEqual([
+      ['2027-01-09', '23:59'],
+      ['2027-01-10', '00:00'],
+      ['2027-01-10', '00:01'],
+    ])
+  })
+
+  inZone('해가 바뀌는 자정과, 소수 초와 +09:00이 붙은 글자도 같다', () => {
+    expect([dateOf('2026-12-31T14:59:59.999Z'), dateOf('2026-12-31T15:00:00Z')]).toEqual(['2026-12-31', '2027-01-01'])
+    expect([dateOf('2027-01-10T00:00:00+09:00'), timeOf('2027-01-10T18:00:00+09:00')]).toEqual(['2027-01-10', '18:00'])
+  })
+
+  inZone('수업 시간은 시작과 종료를 붙인다', () => {
+    expect(timeRange('2027-01-10T09:00:00Z', '2027-01-10T09:50:00Z')).toBe('18:00~18:50')
+  })
+
+  inZone('날짜에 요일을, 기간에 물결을 붙인다', () => {
+    expect(['2027-01-09', '2027-01-10', '2027-01-11'].map(dayLabel)).toEqual([
+      '2027-01-09(토)',
+      '2027-01-10(일)',
+      '2027-01-11(월)',
+    ])
+    expect(periodLabel('2027-01-01', '2027-01-31')).toBe('2027-01-01 ~ 2027-01-31')
+  })
+
+  inZone('월말, 연말, 윤년, 미국의 여름 시간이 바뀌는 날에도 하루를 더하고 뺀다', () => {
+    expect(
+      ['2027-01-31', '2026-12-31', '2027-02-28', '2028-02-28', '2027-03-14', '2027-11-07'].map(untilDateOf),
+    ).toEqual(['2027-02-01', '2027-01-01', '2027-03-01', '2028-02-29', '2027-03-15', '2027-11-08'])
+    expect([addDays('2027-01-01', -1), addDays('2027-01-10', 7), addDays('2027-01-10', 0)]).toEqual([
+      '2026-12-31',
+      '2027-01-17',
+      '2027-01-10',
+    ])
+  })
+
+  inZone('일요일은 그 주의 마지막 날이고, 월요일은 첫날이다', () => {
+    const week = ['04', '05', '06', '07', '08', '09', '10'].map((day) => `2027-01-${day}`)
+    expect(weekOf('2027-01-10')).toEqual(week)
+    expect(weekOf('2027-01-04')).toEqual(week)
+    expect(weekOf('2027-01-11')[0]).toBe('2027-01-11')
+    expect(weekOf('2027-01-01')).toEqual([
+      '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03',
+    ])
+  })
+})
+
+test.each([
+  ['dayLabel', () => dayLabel('2027-13-01')],
+  ['addDays', () => addDays('', 1)],
+  ['weekOf', () => weekOf('2027-02-30')],
+  ['dateOf', () => dateOf('어제')],
+])('%s: 틀린 글자를 다른 날짜로 바꿔 보이지 않는다', (_, call) => {
+  expect(call).toThrow(RangeError)
+})

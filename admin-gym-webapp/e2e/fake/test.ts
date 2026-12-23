@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
 import { fakeAuth, type FakeAuth } from './auth'
 
 /**
@@ -35,10 +35,36 @@ export async function expectNothingStored(page: Page) {
   expect(stored).toEqual([[], [], '', '', 'null'])
 }
 
+/** 다른 시험이 제목으로 찾는 업무 화면 */
+const SCREEN_NAMES: Record<string, string> = { MembersPage: '회원 목록', SchedulePage: '수업 일정' }
+
+/**
+ * 센터의 업무 화면(features/업무/이름Page.tsx)을 "아직 열지 않은 메뉴" 자리로 바꾼다.
+ * 로그인, 틀, 접근, 센터 전환의 시험이 업무 화면의 모양과 조회에 매이지 않게 한다.
+ */
+export async function hideWorkScreens(context: BrowserContext) {
+  await context.route(/\/src\/features\/(?!auth\/|platform\/)[^?]*Page\.tsx/, (route) => {
+    const component = /(\w+)\.tsx/.exec(new URL(route.request().url()).pathname)![1]!
+    const name = JSON.stringify(SCREEN_NAMES[component] ?? component)
+    return route.fulfill({
+      contentType: 'text/javascript',
+      body: `import { NotOpenPage } from '/src/app/NotOpenPage.tsx'\nexport const ${component} = () => NotOpenPage({ name: ${name} })`,
+    })
+  })
+}
+
+type Fixtures = {
+  server: FakeAuth
+  /** 업무 화면의 시험은 파일 위쪽에 test.use({ workScreens: true })를 두어 진짜 화면을 본다. */
+  workScreens: boolean
+}
+
 /** 가짜 로그인 서버와 함께 여는 화면. 시험이 끝나면 콘솔과 저장소에 남은 것이 없는지 본다. */
-export const test = base.extend<{ server: FakeAuth }>({
+export const test = base.extend<Fixtures>({
+  workScreens: [false, { option: true }],
   server: async ({ context }, provide) => provide(await fakeAuth(context)),
-  page: async ({ page, server: _server }, provide) => {
+  page: async ({ page, server: _server, workScreens }, provide) => {
+    if (!workScreens) await hideWorkScreens(page.context())
     const problems = watchConsole(page)
     await provide(page)
     expect(problems).toEqual([])
@@ -53,18 +79,23 @@ const HEIGHTS: Record<number, number> = { 360: 760, 768: 1024, 1024: 768, 1440: 
 /** 지금 상태를 폭마다 본다. 가로로 넘치지 않고, 누르는 영역이 44px 이상이고, axe 위반이 없어야 한다. */
 export async function look(page: Page, widths = [360, 1440]) {
   for (const width of widths) {
-    await page.setViewportSize({ width, height: HEIGHTS[width]! })
+    await page.setViewportSize({ width, height: HEIGHTS[width] ?? 800 })
     const found = await page.evaluate(() => {
       const limit = document.documentElement.clientWidth
       const boxes = [...document.querySelectorAll('body *')]
         .filter((element) => element.checkVisibility() && !element.closest('.sr-only, svg'))
         .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      // 줄 전체를 덮는 링크처럼 ::after로 누르는 영역을 넓힌 것은 그 높이로 본다.
+      const touchHeight = (element: Element, box: DOMRect) => {
+        const after = getComputedStyle(element, '::after')
+        return after.position === 'absolute' ? Math.max(box.height, parseFloat(after.height) || 0) : box.height
+      }
       const describe = ({ element }: { element: Element }) => `${element.tagName} ${element.textContent}`
       return {
         overflow: document.documentElement.scrollWidth - limit,
         outside: boxes.filter(({ box }) => box.left < -0.5 || box.right > limit + 0.5).map(describe),
         small: boxes
-          .filter(({ element, box }) => element.matches('button, input, a') && box.height < 44)
+          .filter(({ element, box }) => element.matches('button, input, a') && touchHeight(element, box) < 44)
           .map(describe),
       }
     })

@@ -34,6 +34,7 @@ export function usePlatformQuery<T>(name: QueryName, conditions: Condition[], se
 
 /**
  * 지금 센터의 조회. 센터를 바꾸면 앞 센터의 응답은 늦게 와도 버린다. 나머지는 usePlatformQuery와 같다.
+ * 권한이 없거나 조건이 틀려 보내지 않을 때는 enabled에 false를 준다. 그때도 refetch를 부르면 나가므로 부르지 않는다.
  *
  *   useCenterQuery('member', [memberId], (options, centerId) => getCenterMember({ ...options, path: { centerId, memberId } }))
  */
@@ -41,6 +42,7 @@ export function useCenterQuery<T>(
   name: QueryName,
   conditions: Condition[],
   send: (options: Parameters<Send<T>>[0], centerId: string) => ReturnType<Send<T>>,
+  { enabled = true }: { enabled?: boolean } = {},
 ) {
   const sessionNo = useSession((state) => state.sessionNo)
   const scopeNo = useCenterSelection((state) => state.scopeNo)
@@ -53,7 +55,7 @@ export function useCenterQuery<T>(
         JSON.stringify([sessionNo, centerId, name, conditions]),
         callApi((options) => send(options, centerId), { dropOnCenterChange: true }),
       ),
-    enabled: centerId !== '',
+    enabled: enabled && centerId !== '',
   })
 }
 

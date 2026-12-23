@@ -24,6 +24,13 @@ export type QueryName =
   | 'staffCenters'
   // 센터의 수업 종류. 화면은 3-3에서 만들고 지금은 센터 조회의 시험만 쓴다.
   | 'classTypes'
+  // 2-2 회원 목록과 회원 상세
+  | 'members'
+  | 'member'
+  // 2-3 기간의 수업, 수업 한 건, 그 수업의 명단
+  | 'classes'
+  | 'class'
+  | 'classRoster'
 
 export type Condition = string | number | boolean | null
 

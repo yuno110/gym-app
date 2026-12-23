@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -15,8 +15,10 @@ type Props = {
 /**
  * 목록과 상세의 폭별 배치. 1024px부터 나란히 두고 따로 스크롤한다. 그보다 좁으면 하나씩 보인다.
  * 목록 화면과 상세 화면의 주소가 모두 이것을 그리고, 상세의 주소에서만 detailOpen을 준다.
+ * 상세에서 돌아오면 목록의 상태와 스크롤 자리가 남아 있고, 사라진 초점은 목록 제목이 받는다.
  */
 export function SplitView({ titleId, detailLabel, detailOpen, list, detail }: Props) {
+  useListPlace(titleId, detailOpen)
   return (
     <div className="flex min-w-0 flex-1 lg:min-h-0">
       <section
@@ -40,4 +42,29 @@ export function SplitView({ titleId, detailLabel, detailOpen, list, detail }: Pr
       </section>
     </div>
   )
+}
+
+/** 1024px보다 좁으면 목록과 상세가 문서의 스크롤 하나를 함께 쓴다. 상세는 맨 위에서 열고, 목록은 보던 자리로 되돌린다. */
+function useListPlace(titleId: string, detailOpen: boolean) {
+  const listTop = useRef(0)
+  const wasOpen = useRef(detailOpen)
+  useLayoutEffect(() => {
+    const changed = wasOpen.current !== detailOpen
+    wasOpen.current = detailOpen
+    if (detailOpen) {
+      if (changed) window.scrollTo(0, 0)
+      return
+    }
+    if (changed) {
+      window.scrollTo(0, listTop.current)
+      const focused = document.activeElement
+      if (!focused || focused === document.body || !focused.checkVisibility()) {
+        document.getElementById(titleId)?.focus({ preventScroll: true })
+      }
+    }
+    // 상세가 열린 뒤에는 이미 자리가 바뀌어 있다. 목록이 보이는 동안 적어 둔다.
+    const keep = () => void (listTop.current = window.scrollY)
+    window.addEventListener('scroll', keep, { passive: true })
+    return () => window.removeEventListener('scroll', keep)
+  }, [titleId, detailOpen])
 }

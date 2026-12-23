@@ -71,6 +71,12 @@ export function reject(status: number, code: Code, headers?: Record<string, stri
   return (route) => route.fulfill({ status, headers, json: json as FailureBody })
 }
 
+/** 서버가 약속된 봉투로 답한다. T는 생성 타입의 성공 봉투다: succeed<MembersSuccess>([...]) */
+export const succeed =
+  <T extends { data: unknown }>(data: T['data']): Answer =>
+  (route) =>
+    route.fulfill({ json: { ok: true, data, error: null } })
+
 /** 응답 없이 끊긴다. */
 export const disconnect: Answer = (route) => route.abort('connectionreset')
 
@@ -87,6 +93,7 @@ export async function fakeAuth(context: BrowserContext) {
   const requests: { name: string; body: unknown; adminHeader?: string; withToken: boolean }[] = []
   const holds = new Map<string, { arrive: () => void; released: Promise<void> }>()
   const planned = new Map<string, Answer[]>()
+  const usual = new Map<string, Answer>()
   const tokens = new Set<string>()
   let account: Account = HEAD
   let staffCenters: StaffCenters = [staffCenter('c1'), staffCenter('c2')]
@@ -108,8 +115,7 @@ export async function fakeAuth(context: BrowserContext) {
   }
 
   function answer(route: Route, name: string, centerId?: string) {
-    const ok = <T extends { data: unknown }>(data: T['data']) =>
-      route.fulfill({ json: { ok: true, data, error: null } })
+    const ok = <T extends { data: unknown }>(data: T['data']) => succeed<T>(data)(route)
     const expired = reject(401, 'SESSION_INVALID')
 
     switch (name) {
@@ -137,6 +143,8 @@ export async function fakeAuth(context: BrowserContext) {
 
     const token = route.request().headers().authorization?.replace('Bearer ', '') ?? ''
     if (!alive || !tokens.has(token)) return expired(route)
+    const given = usual.get(name)
+    if (given) return given(route)
     switch (name) {
       case 'logout':
       case 'initial-password':
@@ -214,6 +222,10 @@ export async function fakeAuth(context: BrowserContext) {
     /** 지금까지 준 토큰을 모두 만료시킨다. */
     expireTokens() {
       tokens.clear()
+    },
+    /** 로그인된 요청에 이 이름은 늘 이렇게 답한다. 화면마다의 조회는 이것으로 자기 가짜 자료를 준다. */
+    always(name: string, answer: Answer) {
+      usual.set(name, answer)
     },
     /** 이 이름의 다음 응답을 차례로 바꾼다. */
     next(name: string, ...answers: Answer[]) {
