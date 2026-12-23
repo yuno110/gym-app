@@ -133,6 +133,17 @@ test('담당 센터가 없는 화면은 다시 확인하는 동안 그대로이�
   expect(tab.view()).toEqual({ phase: 'check-failed', origin: 'reload', ...STAFF_CENTERS })
 })
 
+test('앱 관리자에게는 소속을 다시 확인하지 않는다', async () => {
+  server.current.signIn({ ...HEAD, isAppAdmin: true, centers: [] })
+  const tab = await openTab()
+  await tab.startSession()
+  const before = tab.view()
+  server.current.calls.length = 0
+  await tab.recheckCenters()
+  expect(server.current.routes()).toEqual([])
+  expect(tab.view()).toEqual(before)
+})
+
 test('소속이 둘이면 다시 확인하는 동안 확인하는 중이 된다', async () => {
   server.current.signIn(staff(center('c1', 'head'), center('c2', 'head')))
   const tab = await openTab()

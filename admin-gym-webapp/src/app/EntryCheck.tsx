@@ -5,11 +5,13 @@ import { BareFrame } from '@/frame/BareFrame'
 import { useSession } from '@/session/session'
 import { Spinner } from '@/ui/Spinner'
 import { StateBlock } from '@/ui/StateBlock'
+import { useScreenShown } from '@/ui/use-screen-title'
 
 /** 앱을 열거나 새로고침할 때의 확인. 실패해도 로그아웃시키지 않는다. */
 export function EntryCheck() {
   const view = useSession((state) => state.view)
   const check = useAccountCheck()
+  useScreenShown(check.failed)
 
   if ('target' in view && view.target === 'centers') {
     return <CenterCheckPage loginId={view.loginId} failed={view.phase === 'check-failed'} />

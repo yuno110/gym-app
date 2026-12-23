@@ -8,6 +8,7 @@ import { useSession } from '@/session/session'
 import { ActionButton } from '@/ui/ActionButton'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
+import { useScreenShown } from '@/ui/use-screen-title'
 
 /** AW-03 담당 센터가 없는 직원. 소속이 둘 이상이면 임의로 고르지 않고 확인하지 못한 것으로 막는다. */
 export function NoCenterPage() {
@@ -46,6 +47,8 @@ export function NoCenterPage() {
 
 /** AW-03 소속을 확인하는 중이거나 확인하지 못했다. 담당 센터가 없다고 말하지 않는다. */
 export function CenterCheckPage({ loginId, failed }: { loginId: string; failed: boolean }) {
+  useScreenShown(failed)
+
   function retry() {
     // 누른 버튼이 사라지므로 초점을 본문에 둔다.
     focusContent()

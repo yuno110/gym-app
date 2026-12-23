@@ -199,7 +199,7 @@ for (const [name, headers] of [
     await submitLogin(page)
     await expect(page.getByRole('alert')).toHaveText('지금은 로그인할 수 없어요잠시 뒤 다시 시도해 주세요.')
     await expect(button(page, '로그인')).not.toHaveAttribute('aria-disabled')
-    await look(page)
+    if (name === '없으면') await look(page)
     await expectNewPasswordNeeded(page, server)
   })
 }

@@ -226,7 +226,8 @@ for (const [name, answer, message] of [
     await openCode(page, server)
     await submitCode(page)
     await expectRestarted(page, message)
-    await look(page)
+    // otp-void 둘은 같은 화면이다.
+    if (name !== 'otp-void 403') await look(page)
     expect(server.calls()).toEqual(['refresh', 'login', 'verify'])
   })
 }

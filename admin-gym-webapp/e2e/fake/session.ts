@@ -5,6 +5,7 @@ import { APP_ADMIN, center, COACH, HEAD, type FakeAuth } from './auth'
 
 // 역할마다 로그인된 브라우저로 화면을 연다. 모든 작업의 화면 시험이 함께 쓴다.
 // 주소를 주지 않으면 그 역할의 첫 화면이다. 센터는 늘 c1이다.
+// 상단 바와 계정 버튼은 소속을 확인하는 중에도 보인다. 그래서 확인이 끝나야 나오는 글자를 기다린다.
 
 type Options = {
   path?: string
@@ -17,9 +18,12 @@ const c1 = (role: Center['role'], permissions: Center['permissions'], suspended 
   centerStatus: suspended ? 'suspended' : 'active',
 })
 
+const shownInTopBar = (page: Page, text: string) => page.getByRole('banner').getByText(text, { exact: true }).waitFor()
+
 export async function openAsHead(page: Page, server: FakeAuth, { path = '/', suspended }: Options = {}) {
   server.signIn({ ...HEAD, centers: [c1('head', [], suspended)] })
   await page.goto(path)
+  await shownInTopBar(page, '가상 센터 c1')
 }
 
 export async function openAsCoach(
@@ -30,12 +34,14 @@ export async function openAsCoach(
 ) {
   server.signIn({ ...COACH, centers: [c1('coach', permissions, suspended)] })
   await page.goto(path)
+  await shownInTopBar(page, '가상 센터 c1')
 }
 
 /** 센터를 고르기 전의 앱 관리자 */
 export async function openAsAppAdmin(page: Page, server: FakeAuth, { path = '/' }: Pick<Options, 'path'> = {}) {
   server.signIn(APP_ADMIN)
   await page.goto(path)
+  await shownInTopBar(page, '앱 관리자 모드')
 }
 
 /**
@@ -48,7 +54,6 @@ export async function openAsAppAdminInCenter(
   { path = '/centers/c1/classes', suspended }: Options = {},
 ) {
   await openAsAppAdmin(page, server)
-  await page.getByRole('main').waitFor()
   const { centerId, centerName: name, centerStatus } = c1('head', [], suspended)
   const chosen: ChosenCenter = { centerId, name, centerStatus }
   await page.evaluate(

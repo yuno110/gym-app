@@ -50,6 +50,8 @@ export async function checkEntry(): Promise<void> {
 export async function recheckCenters(): Promise<void> {
   const { view } = useSession.getState()
   if (!('loginId' in view)) return
+  // 앱 관리자의 소속은 늘 비어 있어, 확인하면 센터 없는 직원이 된다.
+  if (view.phase === 'ready' && view.isAppAdmin) return
   // 담당 센터가 없다는 화면은 확인하는 동안에도 그대로 둔다. 나머지는 확인하는 중으로 바꾼다.
   const staysOpen = view.phase === 'ready' && view.centers.length === 0
   if (!staysOpen) setView({ phase: 'checking', origin: 'reload', target: 'centers', loginId: view.loginId })

@@ -12,19 +12,24 @@ type Retry = {
   busy?: boolean
 }
 
+type Place = {
+  /** 이미 흰 판 안에 둘 때. 휴대폰에서도 바탕을 그리지 않는다. */
+  inPanel?: boolean
+}
 
 type Props =
   /** 처음 읽는 중 */
-  | { kind: 'loading'; title: string }
+  | ({ kind: 'loading'; title: string } & Place)
   /** 빈 결과나 안내. 아직 없는 것과 조건에 없는 것은 title로 구별한다. */
   | ({ kind: 'empty' } & BlankProps)
   /** 읽지 못했다. 빈 결과로 바꾸지 않는다. */
-  | ({ kind: 'error'; title: string; lines?: string[] } & Retry)
+  | ({ kind: 'error'; title: string; lines?: string[] } & Retry & Place)
   /** 다시 읽지 못했다. 앞서 읽은 내용 위에 두고 내용은 지우지 않는다. */
   | ({ kind: 'stale' } & Retry)
 
 /**
  * 조회 결과의 자리. 읽는 중, 빈 결과, 오류, 다시 읽기 실패를 그린다.
+ * 휴대폰에서는 스스로 흰 판이 되고, 600px부터는 바탕이 없다.
  *
  *   <StateBlock kind="error" title="회원을 불러오지 못했어요" onRetry={refetch} />
  */
@@ -32,7 +37,7 @@ export function StateBlock(props: Props) {
   switch (props.kind) {
     case 'loading':
       return (
-        <div role="status" className={BLANK}>
+        <div role="status" className={cn(BLANK, !props.inPanel && PHONE_PANEL)}>
           <Spinner className="size-7 text-gym-accent" />
           <p className={LINE}>{props.title}</p>
         </div>
@@ -46,6 +51,7 @@ export function StateBlock(props: Props) {
           title={props.title}
           lines={props.lines ?? ['잠시 뒤 다시 시도해 주세요.']}
           action={<RetryButton {...props} />}
+          inPanel={props.inPanel}
           alert
         />
       )
@@ -59,6 +65,8 @@ export function StateBlock(props: Props) {
 }
 
 const BLANK = 'flex flex-col items-center justify-center gap-gym-8 px-gym-20 py-10 text-center sm:py-12'
+const PANEL = 'rounded-gym-16 bg-gym-surface p-gym-16 sm:rounded-gym-20 sm:px-gym-20 sm:py-12'
+const PHONE_PANEL = 'max-sm:rounded-gym-16 max-sm:bg-gym-surface'
 const LINE = 'text-gym-label-14 text-balance text-gym-muted'
 
 function RetryButton({ onRetry, busy }: Retry) {
@@ -69,22 +77,22 @@ function RetryButton({ onRetry, busy }: Retry) {
   )
 }
 
-type BlankProps = {
+type BlankProps = Place & {
   icon: LucideIcon
   title: string
   lines?: string[]
   action?: ReactNode
-  /** 흰 판 위에 그린다. */
+  /** 어느 폭에서나 스스로 흰 판이 된다. */
   panel?: boolean
   /** 화면에 이것 하나만 있어 title이 화면 제목(h1)일 때. 화면이 바뀌면 초점을 받는다. */
   heading?: boolean
 }
 
-function Blank({ icon: Icon, title, lines = [], action, panel, heading, alert }: BlankProps & { alert?: boolean }) {
+function Blank({ icon: Icon, title, lines = [], action, panel, inPanel, heading, alert }: BlankProps & { alert?: boolean }) {
   return (
     <div
       role={alert ? 'alert' : undefined}
-      className={cn(BLANK, panel && 'rounded-gym-16 bg-gym-surface p-gym-16 sm:rounded-gym-20 sm:px-gym-20 sm:py-12')}
+      className={cn(BLANK, panel ? PANEL : !inPanel && PHONE_PANEL)}
     >
       <Icon aria-hidden="true" strokeWidth={1.5} className="size-gym-32 text-gym-muted" />
       {heading ? <ScreenTitle>{title}</ScreenTitle> : <p className={TITLE}>{title}</p>}

@@ -115,7 +115,7 @@ test('AW-03 scope-check, scope-error: 새로고침 때 소속만 확인하지 �
   await expect(main(page)).toHaveText(CHECKING)
   await expect(main(page)).toBeFocused()
   second.release()
-  await expect(page.getByRole('heading', { name: '회원 목록' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '회원 목록' })).toBeFocused()
   await expect(page).toHaveURL('/centers/c1/members')
   expect(server.calls()).toEqual(['centers'])
 })
@@ -130,6 +130,19 @@ test('AW-03 scope-error: 소속이 둘이면 어느 센터도 열지 않는다',
   expect(new Set(server.calls())).toEqual(new Set(['refresh', 'me', 'centers']))
   await logOut(page)
   await expect(page).toHaveURL('/login')
+})
+
+test('AW-03 scope-error: 소속이 둘이다가 하나가 되면 다시 시도로 첫 화면이 열리고 제목으로 초점이 간다', async ({
+  page,
+  server,
+}) => {
+  server.signIn(TWO_CENTERS)
+  await page.goto('/')
+  await expect(main(page)).toHaveText(FAILED)
+  server.use({ ...TWO_CENTERS, centers: HEAD.centers })
+  await button(page, '다시 시도').click()
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await expect(page.getByRole('heading', { name: '수업 일정' })).toBeFocused()
 })
 
 test('AW-03 담당 센터가 있으면 이 주소에서 첫 화면으로 간다', async ({ page, server }) => {

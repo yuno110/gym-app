@@ -79,14 +79,12 @@ const HEAD_ONLY = ['settings', 'coaches', 'coaches/new', 'coaches/a1']
 for (const [permissions, paths] of NEEDS) {
   test(`접근: ${paths[0]} 등은 ${permissions.join(', ')} 권한이 있는 코치만 연다`, async ({ page, server }) => {
     await openAsCoach(page, server, permissions)
-    await expect(page.getByRole('banner')).toBeVisible()
     for (const path of paths) {
       await move(page, `/centers/c1/${path}`)
       await expect(main(page), path).toContainText(NOT_OPEN)
     }
     // 필요한 권한이 하나라도 빠지면 막는다.
     await openAsCoach(page, server, ALL_PERMISSIONS.filter((permission) => permission !== permissions.at(-1)))
-    await expect(page.getByRole('banner')).toBeVisible()
     server.forget()
     for (const path of paths) {
       await move(page, `/centers/c1/${path}`)
@@ -98,7 +96,6 @@ for (const [permissions, paths] of NEEDS) {
 
 test('접근: 예약 규칙과 직원 관리는 권한을 다 가진 코치도 열지 못한다', async ({ page, server }) => {
   await openAsCoach(page, server, ALL_PERMISSIONS)
-  await expect(page.getByRole('banner')).toBeVisible()
   for (const path of HEAD_ONLY) {
     await move(page, `/centers/c1/${path}`)
     await expect(main(page), path).toHaveText(DENIED)

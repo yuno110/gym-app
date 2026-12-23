@@ -15,3 +15,10 @@ export function useScreenTitle(focusTitle = true) {
   }, [focusTitle, isFirst])
   return ref
 }
+
+/** 제목(h1)이 없는 화면이 보였다고 적는다. 그다음 화면은 처음 보이는 화면이 아니므로 제목이 초점을 받는다. */
+export function useScreenShown(shown: boolean) {
+  useEffect(() => {
+    if (shown) shownBefore = true
+  }, [shown])
+}

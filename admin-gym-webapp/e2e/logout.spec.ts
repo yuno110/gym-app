@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { disconnect, HEAD, NO_CENTER, reject, type FakeAuth } from './fake/auth'
+import { center, disconnect, HEAD, NO_CENTER, reject, type FakeAuth } from './fake/auth'
 import { logOut } from './fake/frame'
 import { button } from './fake/login'
 import { expect, look, test } from './fake/test'
@@ -81,5 +81,19 @@ test('다른 탭에서 다른 계정이 로그인했으면 그 계정의 첫 화
   await expect(page).toHaveURL('/no-center')
   await expect(page.getByRole('heading', { name: '담당하는 센터가 없어요' })).toBeVisible()
   // 새 계정은 로그아웃하지 않는다.
+  expect(server.calls()).toEqual(['logout', 'refresh', 'me', 'centers'])
+})
+
+test('다른 탭에서 다른 센터의 최고 관리자가 로그인했으면 앞 계정의 주소가 아니라 그 센터의 첫 화면으로 간다', async ({
+  page,
+  server,
+}) => {
+  await openFirstPage(page, server)
+  server.expireTokens()
+  server.signIn({ ...HEAD, accountId: 'account-other', loginId: 'example-other', centers: [center('head', [], 'c2')] })
+  await logOut(page)
+  await expect(page).toHaveURL('/centers/c2/classes')
+  await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText('가상 센터 c2')
   expect(server.calls()).toEqual(['logout', 'refresh', 'me', 'centers'])
 })

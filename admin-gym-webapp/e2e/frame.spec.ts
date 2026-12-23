@@ -202,11 +202,12 @@ for (const [name, open, lines] of [
   test(`AW-04 forgot: ${name}에게 비밀번호를 잊었을 때의 안내를 보인다`, async ({ page, server }) => {
     await open(page, server)
     const dialog = page.getByRole('dialog', { name: '비밀번호를 잊었을 때' })
-    for (const close of [() => page.keyboard.press('Escape'), () => button(page, '닫기').last().click()]) {
+    const closings = [() => page.keyboard.press('Escape'), () => button(page, '닫기').last().click()]
+    for (const [index, close] of closings.entries()) {
       await accountButton(page).click()
       await button(page, '비밀번호를 잊었을 때').click()
       await expect(dialog.getByRole('listitem')).toHaveText([...lines])
-      await look(page, ALL_WIDTHS)
+      if (index === 0) await look(page, ALL_WIDTHS)
       await close()
       await expect(dialog).toHaveCount(0)
       await expect(accountButton(page)).toBeFocused()
@@ -255,6 +256,35 @@ test('본문으로 건너뛰기: 첫 Tab에 보이고, 누르면 메뉴를 지�
   await expect(page.getByRole('main')).toBeFocused()
   await expect(page).toHaveURL('/centers/c1/classes')
 })
+
+for (const kind of ['loading', 'empty', 'error']) {
+  test(`StateBlock ${kind}: 휴대폰에서만 흰 판이고, 이미 흰 판 안이면 바탕이 없다`, async ({ page, server }) => {
+    // 흰 판 안에 두는 화면이 아직 없어 빈 화면의 자리를 잠시 바꿔 본다.
+    let inPanel = false
+    await page.route('**/src/app/NotOpenPage.tsx*', async (route) => {
+      const response = await route.fetch()
+      const code = await response.text()
+      const props = `kind: "${kind}", inPanel: ${inPanel}, onRetry: () => {}`
+      await route.fulfill({ response, body: code.replace(/panel: true,\s*kind: "empty"/, props) })
+    })
+    const block = page.getByText('아직 열지 않은 메뉴예요').locator('..')
+    const [white, none] = [
+      { background: 'rgb(255, 255, 255)', radius: '16px' },
+      { background: 'rgba(0, 0, 0, 0)', radius: '0px' },
+    ]
+    for (inPanel of [false, true]) {
+      await openAsHead(page, server)
+      for (const width of [360, 599, 600, 1440]) {
+        await resize(page, width)
+        const shown = await block.evaluate((element) => {
+          const { backgroundColor, borderRadius } = getComputedStyle(element)
+          return { background: backgroundColor, radius: borderRadius }
+        })
+        expect(shown, `${width}px, inPanel ${inPanel}`).toEqual(width < 600 && !inPanel ? white : none)
+      }
+    }
+  })
+}
 
 test('StateBlock stale: 다시 읽지 못했으면 최신이 아닐 수 있다고 알리고 다시 시도를 둔다', async ({ page, server }) => {
   // 아직 쓰는 화면이 없어 빈 화면의 자리를 잠시 바꿔 본다.

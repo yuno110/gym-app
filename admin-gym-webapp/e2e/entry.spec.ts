@@ -33,7 +33,10 @@ for (const [name, account, home] of [
   })
 }
 
-for (const path of ['/', '/login', '/initial-password']) {
+// 라우터는 끝의 /와 대소문자가 달라도 같은 화면을 연다.
+for (const path of [
+  '/', '/login', '/login/', '/LOGIN', '/initial-password', '/initial-password/', '/no-center/', '/No-Center',
+]) {
   test(`로그인된 채 ${path}를 열면 첫 화면으로 간다`, async ({ page, server }) => {
     server.signIn(HEAD)
     await page.goto(path)
@@ -41,6 +44,13 @@ for (const path of ['/', '/login', '/initial-password']) {
     expect(server.calls()).toEqual(['refresh', 'me', 'centers'])
   })
 }
+
+test('로그인된 앱 관리자가 /no-center/를 열어도 센터 목록으로 간다', async ({ page, server }) => {
+  server.signIn(APP_ADMIN)
+  await page.goto('/no-center/')
+  await expect(page).toHaveURL('/platform/centers')
+  expect(server.calls()).toEqual(['refresh', 'me'])
+})
 
 test('새로고침은 보던 주소를 유지한다', async ({ page, server }) => {
   server.signIn(HEAD)
@@ -83,14 +93,15 @@ for (const [name, request, answer] of [
     await expect(page.getByRole('main')).toHaveText(NOT_CHECKED)
     await expect(page).toHaveURL('/centers/c1/members')
     for (const menu of Object.values(menus(page))) await expect(menu).toHaveCount(0)
-    await look(page, ALL_WIDTHS)
+    // 셋 다 같은 화면이다.
+    if (name === '갱신이 503') await look(page, ALL_WIDTHS)
 
     const held = server.hold(request)
     await button(page, '다시 시도').click()
     await held.arrived
     await expect(button(page, '확인하는 중')).toHaveAttribute('aria-disabled', 'true')
     held.release()
-    await expect(page.getByRole('heading', { name: '회원 목록' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '회원 목록' })).toBeFocused()
     await expect(page).toHaveURL('/centers/c1/members')
   })
 }
