@@ -1,6 +1,6 @@
 # 관리자 웹앱 개발 시작 안내
 
-사용자가 "관리자 웹앱 개발 시작하자"라고 하면 이 문서부터 읽는다. 이전 대화를 볼 수 없는 새 세션이 저장소만으로 시작할 수 있게 적었다. 자세한 내용은 연결된 원본에 있고, 이 문서와 원본이 다르면 원본이 맞다. 2026-12-23 기준이다.
+사용자가 "관리자 웹앱 개발 시작하자"라고 하면 이 문서부터 읽는다. 이전 대화를 볼 수 없는 새 세션이 저장소만으로 시작할 수 있게 적었다. 자세한 내용은 연결된 원본에 있고, 이 문서와 원본이 다르면 원본이 맞다. 2026-12-23 기준이다. 무엇을 어떤 순서로 만들지는 [구현계획](implementation-plan.md)에 있다.
 
 [1 지금 상태](#state) · [2 가장 먼저 할 일](#first) · [3 읽을 순서](#read) · [4 PC 준비](#pc) · [5 서버와 DB 켜기](#run) · [6 개발 순서](#order) · [7 역할과 요청](#roles) · [8 일하는 방식](#work) · [9 남은 일](#left)
 
@@ -35,7 +35,7 @@
    git switch --no-track -c <브랜치> origin/main
    ```
 
-3. **바로 시작한다.** 로컬 시험용 자료 도구는 백엔드가 곧 `main`에 추가한다. 그 전에는 기본 틀·로그인·센터 확인부터 만든다([6절](#order)). 로그인에 쓸 계정은 [5절의 로컬 계정 만들기](#accounts)로 만든다. 도구가 올라왔는지는 [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)과 `git log --oneline 5015544..origin/main -- backend docs/backend`로 본다. `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
+3. **[구현계획](implementation-plan.md)의 상태를 본다.** "사용자 확정 대기"면 구현을 시작하지 않고 사용자에게 계획의 확정을 요청한다. 확정됐으면 [단계 0](implementation/stage-0-prepare.md)부터 한다([6절](#order)). 로컬 시험용 자료 도구는 백엔드가 곧 `main`에 추가한다. 도구가 없어도 시작할 수 있다. 로그인에 쓸 계정은 [5절의 로컬 계정 만들기](#accounts)로 만든다. 도구가 올라왔는지는 [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)과 `git log --oneline 5015544..origin/main -- backend docs/backend`로 본다. `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
 4. Orca를 쓴다. [AGENTS.md](../../AGENTS.md)의 워커 규칙을 그대로 따른다.
 
 <a id="read"></a>
@@ -140,14 +140,19 @@
 
 ## 6. 개발 순서
 
-[12단계 계획의 개발과 인수 순서](../plan/stages/12-admin-web.md#개발과-인수-순서)를 따른다.
+[12단계 계획의 개발과 인수 순서](../plan/stages/12-admin-web.md#개발과-인수-순서)를 바탕으로 [구현계획](implementation-plan.md#stages)이 단계를 나눴다. 단계와 순서는 사용자가 정했다(2026-12-23). 단계마다 할 일, 시험 자료, 완료 기준은 연결된 문서에 있다.
 
-1. **기본 틀** · 프로젝트를 만들고 TypeScript를 `~6.0.3`으로 맞춘 뒤 빌드를 확인한다. 이어 **로그인**과 **센터 확인**을 붙인다.
-2. **등록 승인** → **수업 종류와 수업 개설** → **수강권 등록**
-3. 출석 체크, 대리 취소, 폐강, 공지
-4. 나머지 베타 화면. 범위는 [화면 목록](screen-flows.md#screens)의 "베타" 표시를 따른다. 순서는 정해지지 않아 3을 마칠 때 사용자에게 제안하고 정한다.
+0. **[준비](implementation/stage-0-prepare.md)** · PC, 서버, 앱 관리자 계정, 쿠키 확인
+1. **[기본 틀·로그인·센터 확인](implementation/stage-1-frame-login.md)** · 프로젝트를 만들고 TypeScript를 `~6.0.3`으로 맞춘 뒤 빌드를 확인하고, 로그인과 센터 확인을 붙인다
+2. **[조회 화면](implementation/stage-2-lookup.md)** · 회원 목록·상세, 수업 일정, 수업 상세·명단을 보기만
+3. **[등록 승인 → 수업 종류와 수업 개설 → 수강권 등록](implementation/stage-3-join-class-pass.md)**
+4. **[출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md)**
+5. **[수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md)**
+6. **[직원·예약 규칙·대시보드·이력](implementation/stage-6-staff-status.md)**
+7. **[앱 관리자 업무와 계정](implementation/stage-7-platform-account.md)**
+8. **[전체 점검](implementation/stage-8-final-check.md)**
 
-[제안] 한 번에 한 묶음씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. 첫 묶음은 1이고 따로 묻지 않고 시작한다. 빌드가 되고, 앱 관리자와 최고 관리자가 로컬 서버에 로그인해 각자의 센터 확인까지 가면 끝난 것으로 본다. 다음 묶음부터는 화면을 보여 줄 때 범위를 함께 정한다.
+[제안] 한 번에 한 단계씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. 첫 단계는 사용자가 [구현계획](implementation-plan.md)을 확정한 뒤 시작한다. 단계 1은 빌드가 되고, 앱 관리자와 최고 관리자가 로컬 서버에 로그인해 각자의 센터 확인까지 가면 끝난 것으로 본다.
 
 회원 앱에서 예약까지 확인하는 단계는 회원 앱이 준비된 뒤에 한다. 그 전에는 관리자 화면과 서버 응답으로 확인한다.
 
