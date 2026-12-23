@@ -4,7 +4,7 @@
 
 [전송·공통 타입](#wire) · [실행과 오류](#command) · [로그인·종료](#auth) · [센터](#center) · [수업·수강권](#class) · [알림](#push) · [관리자](#admin) · [서버 경계](#server) · [예제](#example) · [검증표](#test) · [앱 관리자 전환](#app-admin)
 
-기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 116개 호출(회원 43개·관리자 74개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-23). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
+기준은 [01의 기술 선택과 인증](../foundation/01-tech-stack.md), [02의 화면과 업무 규칙](../foundation/02-requirements.md), [04의 열과 제약](04-table-specification.md), 03·05·06이다. **배포 전 설계**다. 현재 구현한 119개 호출(회원 46개·관리자 74개, 공용 X8은 한 번만 집계)의 HTTP 계약은 [OpenAPI 3.1](../../contracts/openapi.json)과 [앱별 생성·시험 기록](../../contracts/README.md)에 있다(2026-12-23). 아래 표의 나머지 호출은 설계 범위다. 운영 중인 주소나 실측 결과를 뜻하지 않는다.
 
 <a id="wire"></a>
 
@@ -375,7 +375,7 @@ A6의 응답이 유실되면 다음 순서로 확인한다.
 
 <a id="push-signal"></a>
 
-**V37의 신호** · 업체로 가는 값은 `to`, `data:{reference}`, `contentAvailable:true`, `priority:"normal"`, `ttl`뿐이다. 앱은 `data.reference`를 E6의 `reference`에 그대로 넣는다. 참조는 보낼 때부터 24시간(수업 시작 전 알림은 시작까지) 유효하고 보낼 때마다 다르다. 같은 알림인지는 E6·E7의 `notificationId`로 판정한다. 알림이 생긴 지 24시간이 지나면 새로 보내지 않는다. 32의 정상 갱신(reset=false)도 등록 시각을 바꿔 그전에 보낸 참조의 E6은 `[]`가 된다. 그래서 복귀 때 E7을 32보다 먼저 부른다.
+**V37의 신호** · 업체로 가는 값은 `to`, `data:{reference}`, `contentAvailable:true`, `priority`, `ttl`뿐이다. `priority`는 안드로이드가 `"high"`, iOS가 `"normal"`이다. 앱은 `data.reference`를 E6의 `reference`에 그대로 넣는다. 참조는 보낼 때부터 24시간(수업 시작 전 알림은 시작까지) 유효하고 보낼 때마다 다르다. 같은 알림인지는 E6·E7의 `notificationId`로 판정한다. 알림이 생긴 지 24시간이 지나면 새로 보내지 않는다. 32의 정상 갱신(reset=false)도 등록 시각을 바꿔 그전에 보낸 참조의 E6은 `[]`가 된다. 그래서 복귀 때 E7을 32보다 먼저 부른다.
 
 S7·E6·E7의 pushBefore는 class_reminder만 DB 21에 복사한 시작 시각이고 나머지는 null이다. class_reminder는 실제 시각이 이 값 미만일 때만 준비 승인·업체 호출·수신 및 복귀 조회·표시를 허용한다. 정각부터 유효 점유의 미승인 준비는 skipped, 이미 승인했으면 호출을 생략하고 점유 만료 후 재검사한다. 정각부터 해당 건을 E6·E7에서 제외하고 앱도 표시 직전 다시 검사한다. 기존 내역은 유지하고 전송한 신호의 회수는 보장하지 않는다.
 

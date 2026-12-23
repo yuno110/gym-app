@@ -414,7 +414,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 | core.close_bookings, core.promote_waitlist | 취소·일괄 정리·정원 변경 등 05 허용 분기, 상속 | 원인 거래 안에서만 자동 처리. [정지 중](#app-admin) 마감 정리는 유지하고 자동 승격은 중단 |
 | core.record_booking_event, core.apply_ledger, core.refresh_exhaustion | 해당 예약·권 변경, 상속 | 전후 값·델타·순번 검사, 임의 보정 금지 |
 | core.notify, core.remind_classes, core.remind_passes | 업무·예약 작업의 알림 생성 전용 | 5절의 원인·수신자·중복 검사, 21과 수업 알림 표식만. 토큰 접근 금지. 24는 V37의 21 트리거가 `gym_push_create`로 만든다 |
-| private.skip_disconnected_push | 회원·관리자 core.disconnect의 해제 분기, 중단 전용 | 5절의 21 대조와 24 전후 행 SELECT와 조건부 중단만. 점유·준비·결과·삭제 불가. V37에서 만들어 해제 분기에 이었다 |
+| private.skip_disconnected_push | 회원·관리자 core.disconnect의 해제 분기, 중단 전용 | 5절의 21 대조, 23 잠금, 24 전후 행 SELECT와 조건부 중단만. 점유·준비·결과·삭제 불가. V37에서 만들어 해제 분기에 이었다 |
 
 선별·검산 정책은 함수 인자를 직접 볼 수 없으므로 [함수 SET과 SET LOCAL](https://www.postgresql.org/docs/current/sql-createfunction.html)을 쓰는 방안을 둔다. private.withdrawal_centers와 core.erase_join은 각자 전용 설정을 진입 시 빈 값으로 덮고, 검증 뒤 각각 N 또는 (원동작,C,J,N)을 함수 안에서만 SET LOCAL로 고정한다. 외부 설정을 신뢰하지 않으며 빈 값·누락·형식 오류는 차단한다. 각 조회 직전에 설정과 함수 지역 변수의 일치를 확인하고 다르면 거래를 중단한다. SELECT USING과 고정 조회 조건에 같은 키를 적용한다. 06 DELETE USING도 고정한 C·J·N과 원동작을 검사해 탈퇴·취소는 pending, delete_rejected_join만 표시 중 rejected를 허용한다. 07 검산 중에는 다른 SELECT 정책이 OR로 범위를 열지 않도록 관리자 동의 확인 역할을 분리한다. 호출 중 외부 SQL 실행을 막고 종료 시 설정을 복원한다.
 
@@ -845,9 +845,11 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 | `gym_push_finish` | `finish_push`·`claim_receipts`·`finish_receipt` | 24의 결과·티켓 열, 23의 등록 대조와 DELETE. 토큰은 못 읽는다 |
 | `gym_push_read` | `read_push`(E6) | 24의 관계와 21의 내용 읽기만. 토큰은 못 읽는다 |
 | `gym_push_resume` | `resume_push`(E7) | 위와 같다 |
-| `gym_push_stop` | `skip_disconnected_push` | 21의 센터·종류, 24의 중단만. `gym_app`은 부를 수 없다 |
+| `gym_push_stop` | `skip_disconnected_push`, 잠금 전용 `lock_push_devices`·`free_push_sessions` | 21의 센터·종류, 24의 중단, 23의 id·회원·세션 읽기와 잠금만(`id` UPDATE, WITH CHECK false). 토큰은 못 읽고 23을 고치거나 지우지 못한다. `gym_app`은 부를 수 없다 |
 
 - **`gym_app`** · 두 표의 직접 권한이 없고 진입 함수 EXECUTE만 있다. 작업자 함수는 `require_job_context`가 회원·관리자 요청에서의 호출을 막는다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+- **기존 역할에 더한 잠금 권한** · [23과 24의 잠금 순서](05-database-functions.md#push-locks)를 지키는 데만 쓴다. 모두 `id` UPDATE와 WITH CHECK false라 값을 바꾸지 못한다. `gym_notification_prune`은 30일 지난 21과 24(`notification_id` 읽기 포함), `gym_auth_prune`은 만료된 32다. 소유자와 `gym_app`의 EXECUTE는 그대로다.
+- **잠금 함수의 EXECUTE** · `lock_push_devices`는 `gym_auth`·`gym_device_write`, `free_push_sessions`는 `gym_auth_prune`, `gym_auth` 소유 `lock_account_sessions`는 `gym_withdrawal`만 받는다. 값을 돌려주지 않거나 받은 세션 id 가운데 일부만 돌려준다.
 - **알림 생성 역할은 그대로다** · `gym_notify`에 24 권한을 더하지 않고 트리거의 소유 역할을 나눴다.
 - **참조** · 발송 id·V·S·등록 시각·만료를 AES-256-GCM으로 묶는다. 키는 `GYM_PUSH_REFERENCE_KEYS`로만 받고 겹쳐 두고 교체할 수 있다. 업체와 앱은 내용을 알 수 없다.
 - **남기지 않는 것** · 기기 토큰, 참조, Expo 접근 토큰, 업체의 오류 문장을 로그와 24에 남기지 않는다. 오류는 정해 둔 코드로만 적는다.
