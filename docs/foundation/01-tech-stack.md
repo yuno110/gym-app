@@ -2,7 +2,7 @@
 
 체육관 예약 서비스(회원 앱 + 관리자 웹)에서 쓰는 기술과 버전을 정리한 문서예요.
 
-- **버전 확인일**: 2026-12-12, 2026-12-15 재확인 (npm 레지스트리와 각 공식 문서 기준). 9장 로그인 방식은 2026-12-16에 고침. 2026-12-20 백엔드를 Spring Boot + 관리형 PostgreSQL(자체 인증)로 바꾸는 [전환 결정](../backend/spring-migration-decision.md)에 맞춰 1·3·4·6~10장을 고침
+- **버전 확인일**: 2026-12-12, 2026-12-15 재확인, 회원 앱 버전은 2026-12-23 설치 결과로 재확인 (npm 레지스트리와 각 공식 문서 기준). 9장 로그인 방식은 2026-12-16에 고침. 2026-12-20 백엔드를 Spring Boot + 관리형 PostgreSQL(자체 인증)로 바꾸는 [전환 결정](../backend/spring-migration-decision.md)에 맞춰 1·3·4·6~10장을 고침
 - **원칙**: 여기 적힌 버전은 서로 호환되는 조합으로 확인한 것이에요. 버전을 올릴 때는 [5장 버전 고정 규칙](#5-버전-고정-규칙)을 먼저 보세요.
 
 ---
@@ -90,13 +90,13 @@ Expo SDK 58이 고정하는 조합이에요.
 
 | 패키지 | 버전 |
 |---|---|
-| `expo` | ~58.1.3 |
+| `expo` | ~58.1.5 |
 | `react-native` | 0.88.2 |
 | `react` / `react-dom` | 19.3.0 |
-| `expo-router` | ~58.1.0 |
+| `expo-router` | ~58.1.2 |
 | `typescript` | ~6.0.3 |
 | `@types/react` | ~19.3.0 |
-| `react-native-reanimated` / `react-native-worklets` | 4.7.1 / 0.13.0 |
+| `react-native-reanimated` / `react-native-worklets` | 4.7.1 / 0.13.3 |
 | `react-native-gesture-handler` | ~3.3.0 |
 | `react-native-screens` | ~4.31.0 |
 | `react-native-safe-area-context` | ~5.11.1 |
@@ -177,7 +177,7 @@ npm create vite@latest admin-gym-webapp -- --template react-ts
 | `react-native` | 0.89.0 | 0.88.2 | Expo 58이 0.88에 고정 |
 | `react` / `react-dom` (회원 앱) | 19.3.1 | 19.3.0 | Expo 58 고정값 |
 | `react-native-reanimated` | 4.8.1 | 4.7.1 | 4.8은 worklets 0.14가 필요한데 Expo 58은 0.13 |
-| `react-native-worklets` | 0.14.1 | 0.13.0 | Expo 58 고정값 |
+| `react-native-worklets` | 0.14.1 | 0.13.3 | Expo 58 고정값 |
 | `react-native-gesture-handler` | 3.5.1 | ~3.3.0 | Expo 58 고정값 |
 | `@react-native-async-storage/async-storage` | 3.1.1 | 2.2.0 | Expo 58 고정값 |
 | `typescript` | 7.0.2 | ~6.0.3 | Expo 58 템플릿 기준. typescript-eslint가 6.1 미만만 지원 |

@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "gym-app",
+    "slug": "member-gym-app",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "orientation": "portrait",
+    "scheme": "membergymapp",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
