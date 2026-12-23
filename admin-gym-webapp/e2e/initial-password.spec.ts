@@ -48,6 +48,19 @@ test('AW-04 initial: 휴대폰에서는 바꾸기 버튼이 화면 아래에 붙
   expect(box!.y + box!.height).toBeGreaterThan(740)
 })
 
+test('AW-04 initial: 1024px부터 1279px까지는 화면과 판의 여백을 줄인다', async ({ page, server }) => {
+  await open(page, server)
+  for (const [width, title, field] of [
+    [1024, 20, 40],
+    [1279, 20, 40],
+    [1280, 32, 56],
+  ] as const) {
+    await page.setViewportSize({ width, height: 768 })
+    expect((await page.getByRole('heading').boundingBox())!.x, `${width}px`).toBe(title)
+    expect((await next(page).boundingBox())!.x, `${width}px`).toBe(field)
+  }
+})
+
 test('AW-04 initial, AW-01 changed: 키보드로 바꾸면 새 비밀번호로 다시 로그인하게 한다', async ({ page, server }) => {
   await open(page, server)
   await expect(page.getByRole('heading', { name: '새 비밀번호를 정해 주세요' })).toBeFocused()
@@ -157,7 +170,9 @@ for (const [status, code] of [
     await open(page, server)
     await change(page)
     await expect(page).toHaveURL('/login')
-    await expect(page.getByRole('alert')).toHaveText('바꾸지 않았어요다시 로그인해 주세요.')
+    await expect(page.getByRole('alert')).toHaveText(
+      '바꾸지 않았어요임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고 관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.',
+    )
     if (status === 409) await look(page)
     expect(server.calls()).toEqual(['initial-password'])
   })
@@ -177,6 +192,8 @@ for (const [name, answer] of [
       '비밀번호가 바뀌었는지 확인하지 못했어요새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고 관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.',
     )
     await expect(next(page)).toHaveCount(0)
+    // 안내 상자는 화면 여백 32px을 뺀 폭을 다 쓴다.
+    expect((await page.getByRole('alert').boundingBox())!.width).toBe(1440 - 32 * 2)
     await page.clock.runFor(60_000)
     expect(server.calls()).toEqual(['initial-password'])
     if (name === '응답 없음') await look(page)

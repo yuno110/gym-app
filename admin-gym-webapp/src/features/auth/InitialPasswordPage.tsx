@@ -35,20 +35,18 @@ export function InitialPasswordPage() {
           로그아웃
         </ActionButton>
       </header>
-      <main className="flex w-full flex-1 flex-col gap-gym-16 px-gym-16 py-gym-20 pt-gym-12 sm:px-gym-20 sm:py-gym-24 lg:p-gym-32">
+      <main className="flex w-full flex-1 flex-col gap-gym-16 px-gym-16 py-gym-20 pt-gym-12 sm:px-gym-20 sm:py-gym-24 lg:p-gym-20 xl:p-gym-32">
         <h1 ref={titleRef} tabIndex={-1} className="max-w-gym-dialog-width text-gym-heading-20 font-extrabold">
           새 비밀번호를 정해 주세요
         </h1>
         {lost ? (
           <>
-            <div className="max-w-gym-dialog-width">
-              <Notice tone="warn" title="비밀번호가 바뀌었는지 확인하지 못했어요">
-                <p>
-                  새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고
-                  관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.
-                </p>
-              </Notice>
-            </div>
+            <Notice tone="warn" title="비밀번호가 바뀌었는지 확인하지 못했어요">
+              <p>
+                새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고
+                관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.
+              </p>
+            </Notice>
             <ActionButton tone="primary" blocked={leaving.busy} onClick={leave} className="self-start">
               로그인 화면으로 가기
             </ActionButton>
@@ -130,7 +128,7 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
           <p>잠시 뒤 다시 시도해 주세요.</p>
         </Notice>
       )}
-      <div className="grid gap-gym-20 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:pt-gym-20 sm:pb-gym-24">
+      <div className="grid gap-gym-20 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:pt-gym-20 sm:pb-gym-24 lg:px-gym-20 xl:px-gym-24">
         {listed.length > 0 && (
           <Notice ref={summary} tone="warn" title="고칠 곳이 있어요">
             <ul>

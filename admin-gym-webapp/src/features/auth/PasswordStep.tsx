@@ -48,9 +48,9 @@ export function PasswordStep({ login, returned }: Props) {
 
   const submit = handleSubmit(async (values) => {
     const result = await login.submitPassword(values)
-    if (result !== 'wrong') return
-    resetField('password')
-    setFocus('password')
+    // 틀렸거나 잠겼으면 비밀번호를 버린다. 잠김이 풀려도 앞의 값이 다시 가지 않게 새로 받는다.
+    if (result === 'wrong' || result === 'locked' || result === 'limited') resetField('password')
+    if (result === 'wrong') setFocus('password')
   }, login.clearNotices)
 
   return (
@@ -158,7 +158,10 @@ function SignedOutNotice() {
     case 'password-not-changed':
       return (
         <Notice tone="warn" title="바꾸지 않았어요">
-          <p>다시 로그인해 주세요.</p>
+          <p>
+            임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고 관리자에게, 최고 관리자는 앱 관리자에게 요청해
+            주세요.
+          </p>
         </Notice>
       )
   }

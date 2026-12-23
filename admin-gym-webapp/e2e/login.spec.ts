@@ -1,4 +1,5 @@
-import { disconnect, notOurs, reject, TEMPORARY } from './fake/auth'
+import type { Page } from '@playwright/test'
+import { disconnect, notOurs, reject, TEMPORARY, type FakeAuth } from './fake/auth'
 import { button, loginId, password, PASSWORD, submitLogin } from './fake/login'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
@@ -121,6 +122,23 @@ test('AW-01 wrong: 어느 쪽이 틀렸는지 말하지 않고 비밀번호만 �
   await expect(page).toHaveURL('/centers/c1/classes')
 })
 
+/** 잠기면 아이디만 남는다. 그대로 누르면 앞의 비밀번호가 가지 않고, 새로 적은 값만 간다. */
+async function expectNewPasswordNeeded(page: Page, server: FakeAuth) {
+  await expect(loginId(page)).toHaveValue('example-head')
+  await expect(password(page)).toHaveValue('')
+  await button(page, '로그인').click()
+  await expect(password(page)).toHaveAccessibleDescription('비밀번호를 입력해 주세요.')
+  expect(server.bodies('login')).toHaveLength(1)
+
+  await password(page).fill('Another!33')
+  await button(page, '로그인').click()
+  await expect(page).toHaveURL('/centers/c1/classes')
+  expect(server.bodies('login')).toEqual([
+    { loginId: 'example-head', password: PASSWORD },
+    { loginId: 'example-head', password: 'Another!33' },
+  ])
+}
+
 test('AW-01 locked: 남은 시간을 보이며 제출을 막고, 시간이 지나도 저절로 보내지 않는다', async ({ page, server }) => {
   server.next('login', reject(429, 'LOGIN_LOCKED', { 'Retry-After': '870' }))
   await page.clock.install({ time: new Date('2027-01-12T10:00:00+09:00') })
@@ -134,6 +152,10 @@ test('AW-01 locked: 남은 시간을 보이며 제출을 막고, 시간이 지�
   await expect(alert).toHaveText('지금은 로그인할 수 없어요14분 30초 뒤에 다시 시도해 주세요.')
   await expect(button(page, '로그인')).toHaveAttribute('aria-disabled', 'true')
   await expect(button(page, '로그인')).toHaveAccessibleDescription(/14분 30초 뒤에/)
+  await expect(loginId(page)).toHaveValue('example-head')
+  await expect(password(page)).toHaveValue('')
+  // 기다리는 동안에는 새로 적어도 보내지 않는다.
+  await password(page).fill(PASSWORD)
   await button(page, '로그인').click({ force: true })
   await password(page).press('Enter')
 
@@ -147,8 +169,18 @@ test('AW-01 locked: 남은 시간을 보이며 제출을 막고, 시간이 지�
   await page.clock.runFor(60_000)
   expect(server.bodies('login')).toHaveLength(1)
 
-  await button(page, '로그인').click()
-  await expect(page).toHaveURL('/centers/c1/classes')
+  await password(page).fill('')
+  await expectNewPasswordNeeded(page, server)
+})
+
+test('AW-01 locked: 잠기면 비밀번호를 버려, 풀린 뒤 그대로 눌러도 앞의 값이 가지 않는다', async ({ page, server }) => {
+  server.next('login', reject(429, 'LOGIN_LOCKED', { 'Retry-After': '900' }))
+  await page.clock.install()
+  await submitLogin(page)
+  await expect(page.getByRole('alert')).toContainText('지금은 로그인할 수 없어요')
+  await page.clock.runFor(900_000)
+  await expect(button(page, '로그인')).not.toHaveAttribute('aria-disabled')
+  await expectNewPasswordNeeded(page, server)
 })
 
 test('AW-01 locked: 폭마다 본다', async ({ page, server }) => {
@@ -168,7 +200,7 @@ for (const [name, headers] of [
     await expect(page.getByRole('alert')).toHaveText('지금은 로그인할 수 없어요잠시 뒤 다시 시도해 주세요.')
     await expect(button(page, '로그인')).not.toHaveAttribute('aria-disabled')
     await look(page)
-    expect(server.bodies('login')).toHaveLength(1)
+    await expectNewPasswordNeeded(page, server)
   })
 }
 

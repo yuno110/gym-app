@@ -19,11 +19,14 @@ export type RefreshResult =
 
 let inFlight: { sessionNo: number; promise: Promise<RefreshResult> } | null = null
 
-let recheckEntry = () => {}
+const accountChangedHandlers: (() => void)[] = []
 
-/** 계정이 바뀌었을 때 갈래를 다시 할 함수. entry.ts가 넣는다(두 파일이 서로를 가져오지 않게 한다). */
+/**
+ * 갱신이 다른 계정을 가져와 새 세션으로 바꾼 직후에 할 일을 더한다.
+ * entry.ts는 본인과 소속을 다시 확인하고, routes.tsx는 앞 계정이 보던 주소를 떠난다.
+ */
 export function onAccountChanged(handler: () => void) {
-  recheckEntry = handler
+  accountChangedHandlers.push(handler)
 }
 
 /** 이 탭에서 진행 중인 갱신 */
@@ -61,6 +64,6 @@ function applyRefresh(reply: Reply<Access>, sessionNo: number): RefreshResult {
   }
   beginSession(reply.data, 'reload')
   if (!before) return { kind: 'refreshed' }
-  recheckEntry()
+  for (const handle of accountChangedHandlers) handle()
   return { kind: 'account-changed' }
 }

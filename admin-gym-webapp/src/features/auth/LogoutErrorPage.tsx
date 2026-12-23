@@ -32,7 +32,7 @@ export function LogoutErrorPage() {
             </p>
           </Notice>
         </div>
-        <div className="flex justify-end border-t border-gym-line px-gym-16 py-gym-12 sm:px-gym-24 sm:py-gym-16">
+        <div className="flex justify-end border-t border-gym-line px-gym-16 pt-gym-12 pb-[max(var(--gym-space-16),env(safe-area-inset-bottom))] sm:px-gym-24 sm:py-gym-16">
           <ActionButton
             tone="primary"
             busy={busy}

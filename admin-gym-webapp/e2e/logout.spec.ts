@@ -63,6 +63,15 @@ for (const [name, answer] of [
   })
 }
 
+test('AW-04 logout-error: 휴대폰에서 버튼 아래를 16px 띄운다', async ({ page, server }) => {
+  await page.setViewportSize({ width: 360, height: 760 })
+  server.next('logout', reject(503, 'TEMPORARILY_UNAVAILABLE'))
+  await openFirstPage(page, server)
+  await button(page, '로그아웃').click()
+  const box = (await button(page, '다시 시도').boundingBox())!
+  expect(box.y + box.height).toBe(760 - 16)
+})
+
 test('다른 탭에서 다른 계정이 로그인했으면 그 계정의 첫 화면으로 간다', async ({ page, server }) => {
   await openFirstPage(page, server)
   server.expireTokens()
