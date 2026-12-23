@@ -240,11 +240,17 @@ client.setConfig({ baseUrl, credentials: 'include', parseAs: 'json' });
 | React StrictMode가 시작 코드를 두 번 실행 | 시작 함수가 모듈 변수의 Promise를 돌려준다. 컴포넌트 안에 두지 않는다 |
 | 여러 탭 | Web Locks(`navigator.locks.request('gym-admin-cookie', …)`) 안에서 갱신한다. 뒤의 탭은 앞 탭이 받은 새 쿠키로 갱신한다 |
 | 로그인·번호 확인·로그아웃과 갱신 | 쿠키를 바꾸는 이 호출들도 같은 잠금 안에서 보낸다([아래 규칙](#logout)) |
+| 보내는 사이 새로고침하거나 탭을 닫음. 잠금이 풀리고, 새 화면이 옛 쿠키를 보낸다 | `keepalive`로 끝까지 보내고, 다음 호출은 보낸 때부터 3초가 될 때까지 기다린다([끊긴 요청](#cut-off)) |
 
 ```ts
 // 쿠키를 바꾸는 호출은 모두 이것으로 보낸다. sendOnce는 갱신하지 않고 한 번만 보낸다.
 export const sendWithCookieLock = <T>(send: Send<T>) =>
-  navigator.locks.request('gym-admin-cookie', () => sendOnce(send));
+  navigator.locks.request('gym-admin-cookie', async () => {
+    await waitForCutOff(); // 닫힌 화면이 보낸 요청이 있으면 그 쿠키를 기다린다
+    localStorage.setItem(STARTED, String(Date.now()));
+    try { return await sendOnce(send, { keepalive: true }); }
+    finally { if (!closing) localStorage.removeItem(STARTED); }
+  });
 
 let inFlight: Promise<RefreshResult> | null = null;
 
@@ -256,9 +262,19 @@ export function refreshAccess(): Promise<RefreshResult> {
 }
 ```
 
+<a id="cut-off"></a>
+
+**끊긴 요청** [제안] · 화면이 닫히면 브라우저가 가던 요청을 끊고 잠금을 푼다. 서버가 이미 쿠키를 바꿨다면 그 쿠키를 잃는다.
+
+- `keepalive`를 주면 화면이 닫혀도 요청이 끝까지 가고 새 쿠키가 저장된다. Chrome 66, Edge 15, Safari 13, Firefox 133부터 된다(MDN, 2026-12-23 확인).
+- 응답이 새 화면보다 늦으면 `keepalive`만으로는 막지 못한다. 그래서 보내는 동안 시작 시각을 `localStorage`에 둔다. 잠금을 쥐었는데 시각이 남아 있으면 앞 화면이 닫힌 것이므로, 그 시각부터 3초가 될 때까지 기다렸다가 보낸다.
+- 닫히는 화면에서는 fetch가 실패로 끝난다. `pagehide` 뒤에는 시각을 지우지 않는다.
+- [4.6절](#scope)의 센터 ID와 달리 `sessionStorage`에 두지 않는다. 쿠키는 모든 탭이 함께 쓰므로 다른 탭도 이 시각을 봐야 한다. 값은 시각뿐이고 응답을 받으면 지운다.
+- 브라우저의 사전 확인(OPTIONS)까지 합쳐 응답이 3초 안에 오지 않거나 통신이 끊기면 여전히 풀릴 수 있다([B-4](#backend)).
+
 <a id="logout"></a>
 
-**잠금 규칙** [제안] · Web Locks는 같은 이름의 잠금을 쥔 채 다시 요청하면 스스로를 기다리며 멈춘다. 그래서 규칙은 하나다. **잠금 안에서는 요청 하나만 보내고, 갱신은 언제나 잠금 밖에서 한다.** 잠금 안에서 `callApi`와 `refreshAccess`를 부르지 않는다. `refreshAccess`는 새 토큰을 넣고 결과를 돌려줄 뿐 화면을 옮기지 않는다. 요청의 시간 제한이 15초이므로 잠금도 그보다 오래 잡히지 않는다.
+**잠금 규칙** [제안] · Web Locks는 같은 이름의 잠금을 쥔 채 다시 요청하면 스스로를 기다리며 멈춘다. 그래서 규칙은 하나다. **잠금 안에서는 요청 하나만 보내고, 갱신은 언제나 잠금 밖에서 한다.** 잠금 안에서 `callApi`와 `refreshAccess`를 부르지 않는다. `refreshAccess`는 새 토큰을 넣고 결과를 돌려줄 뿐 화면을 옮기지 않는다. 요청의 시간 제한이 15초이고 끊긴 요청을 3초까지 기다리므로 잠금은 18초보다 오래 잡히지 않는다.
 
 | 호출 | 잠금 안에서 보내는 것 | 401을 받으면 |
 |---|---|---|
@@ -740,5 +756,6 @@ type Outcome<R> =
 | B-1 | 실제 휴대폰에서 로컬이나 시험 환경의 관리자 웹에 로그인할 방법 | 서버가 받는 로컬 출처가 `http://localhost:5173` 하나다. 휴대폰의 출석 체크는 폭만 줄여서는 충분히 보지 못한다 | 단계 8 전 |
 | B-2 | 앱 관리자 사유(`reason`)와 대리 취소 `note`의 글자 수 상한 | 명세와 [openapi.json](../../contracts/openapi.json)에 상한이 없다. 화면은 상한을 지어내지 않고 검사하지 않는다. 서버는 [요청 본문 전체가 1MB](../backend/07-api-specification.md#command)를 넘으면 `INVALID_INPUT`으로 거절한다. 그보다 짧지만 아주 긴 글을 어떻게 다루는지는 확인되지 않았다 | 작업 4-1에서 확인한 뒤 |
 | B-3 | `seedLocal`에 "지금 진행 중인 수업", 권한이 다른 코치, 정지 센터를 넣기 | 도구에 없어 출석과 권한 시험에 손으로 만들어야 한다 | 우선 [손으로 더한다](#testdata). 불편하면 그때 요청한다 |
+| B-4 | 바로 앞의 갱신 토큰을 몇 초 동안만 더 받아 주는 유예 | 갱신의 응답이 3초보다 늦거나 통신이 끊겨 사라지면 웹만으로는 로그인이 풀리는 것을 막지 못한다([끊긴 요청](#cut-off)). 훔친 토큰의 재사용을 그만큼 늦게 알아채므로 사용자가 정한다 | 실제 센터 시험에서 저절로 로그아웃된다는 말이 나오면 |
 
 작업 중에 [작업 0-4](implementation/stage-0-prepare.md#t0-4)에서 쿠키가 저장되지 않으면 로컬 HTTPS가 후보에 더해진다.
