@@ -12,13 +12,22 @@ type Props = {
   choices: ClassDetail['choices'];
   selectedId: string | undefined;
   onSelect: (passId: string) => void;
+  /** 보낸 요청의 결과를 기다리는 동안은 바꿀 수 없다. */
+  disabled: boolean;
   /** 대기 신청에 쓸 수강권을 고르는 중 */
   waiting: boolean;
   today: string;
 };
 
 /** 사용할 수강권 고르기. 쓸 수 없는 권도 이유와 함께 보인다. 글은 copy.md의 F13-11·F13-12를 따른다. */
-export function PassChoices({ choices, selectedId, onSelect, waiting, today }: Props) {
+export function PassChoices({
+  choices,
+  selectedId,
+  onSelect,
+  disabled,
+  waiting,
+  today,
+}: Props) {
   if (choices.length === 0) {
     return (
       <Card title="사용할 수강권">
@@ -81,7 +90,8 @@ export function PassChoices({ choices, selectedId, onSelect, waiting, today }: P
             <Touchable
               key={choice.passId}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
+              accessibilityState={{ checked: selected, disabled }}
+              disabled={disabled}
               accessibilityLabel={[
                 row.name,
                 row.period,
@@ -93,7 +103,7 @@ export function PassChoices({ choices, selectedId, onSelect, waiting, today }: P
               pressedBackground="fill"
               style={styles.row}
             >
-              <CheckMark round checked={selected} disabled={false} />
+              <CheckMark round checked={selected} disabled={disabled} />
               <View style={styles.main}>
                 <Text variant="body16">{row.name}</Text>
                 <Text variant="small13" color="muted">

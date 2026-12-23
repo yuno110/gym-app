@@ -1,14 +1,20 @@
 import {
+  bookClass,
+  cancelBooking,
   cancelJoin,
+  cancelWait,
   deleteRejectedJoin,
   disconnectCenter,
   getCommandResult,
+  joinWaitlist,
   reorderCenters,
   requestJoin,
   type MemberQueryResult,
 } from '../../../contracts/generated/member';
-import type { Command } from '../commands/commands';
+import { hasNewWarning } from '../classes/class-offer';
+import type { Command, Lesson } from '../commands/commands';
 import { searchCenters } from './centers';
+import { getClass } from './classes';
 import { callApi } from './client';
 import type { ApiResult } from './result';
 
@@ -42,6 +48,26 @@ export function send(auth: string, command: Command): Promise<ApiResult<unknown>
       const path = { centerId: command.centerId };
       return callApi((signal) => disconnectCenter({ auth, path, body: { requestId }, signal }));
     }
+    // 22
+    case 'book_class': {
+      const body = { ...command.input, requestId };
+      return callApi((signal) => bookClass({ auth, body, signal }));
+    }
+    // 23
+    case 'cancel_booking':
+      return callApi((signal) =>
+        cancelBooking({ auth, path: command.input, body: { requestId }, signal }),
+      );
+    // 24
+    case 'join_waitlist': {
+      const body = { ...command.input, requestId };
+      return callApi((signal) => joinWaitlist({ auth, body, signal }));
+    }
+    // 25
+    case 'cancel_wait':
+      return callApi((signal) =>
+        cancelWait({ auth, path: command.input, body: { requestId }, signal }),
+      );
   }
 }
 
@@ -50,14 +76,33 @@ export function findResult(auth: string, body: Command): Promise<ApiResult<Membe
   return callApi((signal) => getCommandResult({ auth, body, signal }));
 }
 
-/** 신청은 센터가 지금도 새 등록을 받을 때만 다시 보낸다. 나머지는 서버의 판정에 맡긴다. */
-export async function checkResend(auth: string, command: Command): Promise<ApiResult<unknown>> {
+const stateChanged = {
+  kind: 'rejected',
+  status: 409,
+  code: 'STATE_CHANGED',
+  retryable: false,
+} as const;
+
+/**
+ * 신청은 센터가 지금도 새 등록을 받을 때만 다시 보낸다. 예약, 대기 신청과 예약 취소는 회원이 보지 못한
+ * 취소 불가·재예약 불가 안내가 새로 생겼으면 보내지 않는다. 나머지는 서버의 판정에 맡긴다.
+ */
+export async function checkResend(
+  auth: string,
+  command: Command,
+  lesson?: Lesson,
+): Promise<ApiResult<unknown>> {
+  if (lesson && command.operation !== 'cancel_wait') {
+    const result = await getClass(auth, lesson.classId);
+    if (result.kind !== 'success') return result;
+    return hasNewWarning(command, lesson, result.data) ? stateChanged : result;
+  }
   if (command.operation !== 'request_join') return { kind: 'success', data: null };
   const result = await searchCenters(auth, '');
   if (result.kind !== 'success') return result;
   const center = result.data.find(({ centerId }) => centerId === command.centerId);
   if (center?.canRequestJoin) return result;
   return center
-    ? { kind: 'rejected', status: 409, code: 'STATE_CHANGED', retryable: false }
+    ? stateChanged
     : { kind: 'rejected', status: 403, code: 'ACCESS_DENIED', retryable: false };
 }

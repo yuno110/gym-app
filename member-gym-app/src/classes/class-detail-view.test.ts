@@ -45,10 +45,11 @@ const detail = (change: Partial<ClassDetail>) =>
     cancelClosed: false,
     usedPassName: null,
     waitingPass: null,
+    canAutoConfirm: true,
     ...change,
   }) as ClassDetail;
 
-test('고른 수강권이 없거나 못 쓰게 되면 서버의 기본값을 쓴다', () => {
+test('고르지 않았으면 서버의 기본값을 쓰고, 고른 권을 못 쓰게 되면 다른 권으로 바꾸지 않는다', () => {
   assert.equal(getSelectedPass(detail({}), null)?.passId, 'p2');
   assert.equal(getSelectedPass(detail({}), 'p1')?.passId, 'p1');
   const exhausted: Choice = {
@@ -58,7 +59,8 @@ test('고른 수강권이 없거나 못 쓰게 되면 서버의 기본값을 쓴
     reasons: ['PASS_EXHAUSTED'],
   };
   const changed = detail({ choices: [free, exhausted] });
-  assert.equal(getSelectedPass(changed, 'p1')?.passId, 'p2');
+  assert.equal(getSelectedPass(changed, 'p1'), undefined);
+  assert.equal(getSelectedPass(changed, null)?.passId, 'p2');
   assert.equal(getSelectedPass(detail({ choices: [], selectedPassId: null }), null), undefined);
 });
 
@@ -178,4 +180,25 @@ test('대기에 쓴 권은 14의 값만으로 예상을 보인다', () => {
   assert.deepEqual(values(1, 0), ['1회', '0회', '제한 없음']);
   assert.deepEqual(values(0, null), ['0회', '해당 없음', '제한 없음']);
   assert.deepEqual(values(null, null), ['무제한', '무제한', '제한 없음']);
+
+  // 센터가 멈춰 자동으로 예약되지 않으면 예상을 보이지 않는다.
+  const paused = getUsedPass(
+    detail({
+      action: 'waiting',
+      choices: [],
+      selectedPassId: 'p1',
+      usedPassName: '그룹 10회권',
+      canAutoConfirm: false,
+      waitingPass: {
+        kind: 'count',
+        remainingUses: 4,
+        afterBooking: 3,
+        cancelLimit: null,
+        cancelsLeft: null,
+      },
+    }),
+    [],
+  );
+  assert.deepEqual(paused?.values.map(({ value }) => value), ['4회', '제한 없음']);
+  assert.equal(paused?.tail, undefined);
 });

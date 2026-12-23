@@ -29,15 +29,19 @@ type Props = {
   card: ClassCard;
   /** 09로 받은 한국의 오늘 */
   today: string;
+  /** 예약이나 대기의 결과를 아직 모른다. */
+  checking: boolean;
   /** 상세를 연다. button은 닫은 뒤 낭독 초점이 돌아올 곳이다. */
   onPress: (card: ClassCard, button: RefObject<HostInstance | null>) => void;
 };
 
 /** 수업 카드 한 장. 카드 전체가 버튼 하나이고, 오른쪽 위의 “예약하기”도 상세를 여는 자리다. */
-export function ClassItem({ card, today, onPress }: Props) {
+export function ClassItem({ card, today, checking, onPress }: Props) {
   const { colors } = useTheme();
   const button = useRef<HostInstance>(null);
-  const { label, look } = CLASS_STATES[card.action];
+  const { label, look } = checking
+    ? ({ label: '확인 중', look: 'closed' } as const)
+    : CLASS_STATES[card.action];
   const { text, background, border } = stateColors[look];
   const time = timeRangeLabel(card.startsAt, card.endsAt);
   const note = getClassNote(card, today);

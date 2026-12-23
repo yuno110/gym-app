@@ -5,8 +5,8 @@ import { useTheme } from '../theme/theme-provider';
 import { Icon } from './icon';
 import { Text } from './text';
 
-/** details는 항목 아래에 딸린 줄이다. 예: 취소되는 수업 */
-export type BulletItem = { text: string; details?: string[] };
+/** value는 굵게 보이는 값이고 warn이면 경고색이다. details는 항목 아래에 딸린 줄이다. 예: 취소되는 수업 */
+export type BulletItem = { text: string; value?: string; warn?: boolean; details?: string[] };
 
 type Props = {
   items: (string | BulletItem)[];
@@ -22,12 +22,20 @@ export function BulletList({ items, twoColumns = false, muted = false }: Props) 
   return (
     <View accessibilityRole="list" style={[styles.list, twoColumns && styles.columns]}>
       {items.map((item) => {
-        const { text, details = [] } = typeof item === 'string' ? { text: item } : item;
+        const { text, value, warn, details = [] }: BulletItem =
+          typeof item === 'string' ? { text: item } : item;
         return (
           <View key={text} accessible style={[styles.item, twoColumns && styles.half]}>
             <View style={[styles.dot, { backgroundColor: colors.muted }]} />
             <View style={styles.text}>
-              <Text color={muted ? 'muted' : 'text'}>{text}</Text>
+              <Text color={muted ? 'muted' : 'text'}>
+                {text}
+                {value && (
+                  <Text weight={700} color={warn ? 'warn' : 'text'}>
+                    {` ${value}`}
+                  </Text>
+                )}
+              </Text>
               {details.length > 0 && (
                 <View style={[styles.details, { backgroundColor: colors.fill }]}>
                   {details.map((detail, index) => (

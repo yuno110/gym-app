@@ -227,6 +227,43 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
       );
     },
 
+    /**
+     * 예약이나 대기가 바뀌었다. 09, 17과 보고 있는 13·14·15를 다시 읽고, 모두 읽었으면 true다.
+     * 수강권 탭은 가려져 있어도 바로 맞도록 17은 늘 다시 읽고, 보고 있지 않은 날의 수업은 버린다.
+     * action은 처리된 뒤의 내 상태다. 목록을 다시 읽지 못해도 예약하기가 남지 않도록 먼저 바꿔 둔다.
+     */
+    async refreshClass(
+      owner: LoginOwner,
+      { centerId, classId }: { centerId: string; classId: string },
+      action?: 'confirmed' | 'waiting',
+    ): Promise<boolean> {
+      const center = centerKey(owner, centerId);
+      for (const part of ['classes', 'calendar', 'class']) {
+        client.removeQueries({ queryKey: [...center, part], type: 'inactive' });
+      }
+      if (action) {
+        client.setQueriesData<ClassList | typeof ACCESS_LOST>(
+          { queryKey: [...center, 'classes'] },
+          (cards) =>
+            Array.isArray(cards)
+              ? cards.map((card) => (card.classId === classId ? { ...card, action } : card))
+              : cards,
+        );
+      }
+      const passes = this.passes(owner, centerId);
+      await client.cancelQueries(passes);
+      const keys = [centersKey(owner), center];
+      const reads = keys.map((queryKey) => client.refetchQueries({ queryKey }));
+      // 보고 있는 화면이 없으면 위에서 빠지므로 따로 읽는다. 이미 읽는 중이면 그 답을 함께 기다린다.
+      await Promise.all([...reads, client.fetchQuery({ ...passes, staleTime: 0 }).catch(() => {})]);
+      return keys.every((queryKey) =>
+        client
+          .getQueryCache()
+          .findAll({ queryKey, predicate: (query) => !query.isDisabled() || query.isFetched() })
+          .every(({ state }) => state.status === 'success'),
+      );
+    },
+
     /** 17 */
     passes: (owner: LoginOwner, centerId: string) =>
       queryOptions({

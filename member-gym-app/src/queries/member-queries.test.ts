@@ -679,3 +679,41 @@ test('볼 수 없게 된 수업을 열면 상세를 지우고 09를 다시 읽�
   assert.equal(sheet.getCurrentResult().data, ACCESS_LOST);
   assert.deepEqual(calls, ['09', '14 l1', '09']);
 });
+
+test('예약이 바뀌면 09, 13, 17을 다시 읽고 하나라도 못 읽으면 알린다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const lesson = { centerId: 'a', classId: 'l1' };
+  const cards = [{ classId: 'l1', action: 'book' }, { classId: 'l2', action: 'book' }];
+  const listOf = (data: unknown) => ({ kind: 'success', data: data as ClassList }) as const;
+  const mine = { kind: 'success', data: { active: [], requests: [] } } as const;
+  const key = queries.classes(owner, 'a', '2027-01-13');
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  t.after(new QueryObserver(client, key).subscribe(() => {}));
+  // 상세 시트가 붙여 두었지만 읽지는 않는 17도 있다.
+  const off = { ...queries.passes(owner, 'a'), enabled: false };
+  t.after(new QueryObserver(client, off).subscribe(() => {}));
+  await reply('09', mine);
+  await reply('13 a 2027-01-13', listOf(cards));
+
+  calls.length = 0;
+  const first = queries.refreshClass(owner, lesson);
+  await settle();
+  assert.deepEqual([...calls].sort(), ['09', '13 a 2027-01-13', '17 a']);
+  await reply('09', mine);
+  await reply('13 a 2027-01-13', listOf(cards));
+  await reply('17 a', passesOf('3회'));
+  assert.equal(await first, true);
+  assert.equal(nameOf(client.getQueryData(off.queryKey)), '3회');
+
+  // 목록을 못 읽어도 예약한 수업에 예약하기가 남지 않는다.
+  const second = queries.refreshClass(owner, lesson, 'confirmed');
+  await settle();
+  await reply('09', mine);
+  await reply('13 a 2027-01-13', timedOut);
+  await reply('17 a', passesOf('2회'));
+  assert.equal(await second, false);
+  assert.deepEqual(client.getQueryData(key.queryKey), [
+    { classId: 'l1', action: 'confirmed' },
+    { classId: 'l2', action: 'book' },
+  ]);
+});
