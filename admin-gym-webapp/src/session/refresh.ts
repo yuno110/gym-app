@@ -1,5 +1,6 @@
 import { adminRefresh } from '../../../contracts/generated/admin/sdk.gen.js'
 import type { Access } from '../../../contracts/generated/admin/types.gen.js'
+import type { Need } from '@/access/permissions'
 import { errorHandling, isSessionInvalid } from '@/api/errors'
 import type { Reply } from '@/api/result'
 import { ADMIN_REQUEST } from '@/api/send'
@@ -19,14 +20,21 @@ export type RefreshResult =
 
 let inFlight: { sessionNo: number; promise: Promise<RefreshResult> } | null = null
 
-const restartHandlers = new Set<() => void>()
+/** 다시 확인한 뒤 첫 화면 대신 열 센터 화면. 그 업무를 볼 수 없게 됐으면 첫 화면이 열린다. */
+export type ReturnTo = {
+  /** /centers/{centerId} 아래의 주소 */
+  path: string
+  need: Need
+}
+
+const restartHandlers = new Set<(returnTo?: ReturnTo) => void>()
 
 /**
  * 갈래부터 다시 할 때의 일을 더한다.
  * entry.ts는 본인과 소속을 다시 확인하고, SessionGate는 보던 주소를 떠난다.
  * 돌려주는 함수를 부르면 뺀다.
  */
-export function onEntryRestart(handler: () => void): () => void {
+export function onEntryRestart(handler: (returnTo?: ReturnTo) => void): () => void {
   restartHandlers.add(handler)
   return () => {
     restartHandlers.delete(handler)
@@ -34,8 +42,8 @@ export function onEntryRestart(handler: () => void): () => void {
 }
 
 /** 갈래부터 다시 한다. 갱신이 다른 계정을 가져왔을 때와 조회가 403으로 거절됐을 때 부른다. */
-export function restartEntry() {
-  for (const handle of restartHandlers) handle()
+export function restartEntry(returnTo?: ReturnTo) {
+  for (const handle of restartHandlers) handle(returnTo)
 }
 
 /** 이 탭에서 진행 중인 갱신 */

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCenterSelection } from '@/access/center-selection'
 import { useCenterScope } from '@/access/scope'
 import { dropUnwatchedQueries, isWatched, queryClient, queryKeys, type Condition, type QueryName } from '@/lib/query'
-import { restartEntry } from '@/session/refresh'
+import { restartEntry, type ReturnTo } from '@/session/refresh'
 import { useSession } from '@/session/session'
 import { callApi } from './client'
 import { errorHandling } from './errors'
@@ -35,6 +35,7 @@ export function usePlatformQuery<T>(name: QueryName, conditions: Condition[], se
 /**
  * 지금 센터의 조회. 센터를 바꾸면 앞 센터의 응답은 늦게 와도 버린다. 나머지는 usePlatformQuery와 같다.
  * 권한이 없거나 조건이 틀려 보내지 않을 때는 enabled에 false를 준다. 그때도 refetch를 부르면 나가므로 부르지 않는다.
+ * 403이면 본인과 소속을 다시 확인하고 첫 화면으로 간다. 상세처럼 자기 목록으로 가야 하면 returnTo를 준다.
  *
  *   useCenterQuery('member', [memberId], (options, centerId) => getCenterMember({ ...options, path: { centerId, memberId } }))
  */
@@ -42,7 +43,7 @@ export function useCenterQuery<T>(
   name: QueryName,
   conditions: Condition[],
   send: (options: Parameters<Send<T>>[0], centerId: string) => ReturnType<Send<T>>,
-  { enabled = true }: { enabled?: boolean } = {},
+  { enabled = true, returnTo }: { enabled?: boolean; returnTo?: ReturnTo } = {},
 ) {
   const sessionNo = useSession((state) => state.sessionNo)
   const scopeNo = useCenterSelection((state) => state.scopeNo)
@@ -54,6 +55,7 @@ export function useCenterQuery<T>(
         queryKey,
         JSON.stringify([sessionNo, centerId, name, conditions]),
         callApi((options) => send(options, centerId), { dropOnCenterChange: true }),
+        returnTo,
       ),
     enabled: enabled && centerId !== '',
   })
@@ -65,7 +67,12 @@ const denied = new Set<string>()
 let rechecks = 0
 
 /** id는 전환 번호를 뺀 조회의 이름이다. 센터에 다시 들어가도 같은 조회인지 안다. */
-async function read<T>(queryKey: readonly unknown[], id: string, call: Promise<ApiResult<T>>): Promise<T> {
+async function read<T>(
+  queryKey: readonly unknown[],
+  id: string,
+  call: Promise<ApiResult<T>>,
+  returnTo?: ReturnTo,
+): Promise<T> {
   const rechecksBefore = rechecks
   const result = await call
   if (result.kind === 'success') {
@@ -73,12 +80,12 @@ async function read<T>(queryKey: readonly unknown[], id: string, call: Promise<A
     return result.data
   }
   if (result.kind === 'rejected' && errorHandling(result.code) === 'recheck-access') {
-    onDenied(queryKey, id, rechecks !== rechecksBefore)
+    onDenied(queryKey, id, rechecks !== rechecksBefore, returnTo)
   }
   throw new QueryFailure(result)
 }
 
-function onDenied(queryKey: readonly unknown[], id: string, alreadyRechecked: boolean) {
+function onDenied(queryKey: readonly unknown[], id: string, alreadyRechecked: boolean, returnTo?: ReturnTo) {
   if (alreadyRechecked) {
     // 함께 보낸 다른 조회의 403으로 이미 다시 확인했다. 한 번으로 합친다. 그사이 새로 보낸 것이 있으면 그 결과를 따른다.
     if (!queryClient.getQueryState(queryKey)) denied.add(id)
@@ -88,9 +95,9 @@ function onDenied(queryKey: readonly unknown[], id: string, alreadyRechecked: bo
   } else if (!denied.has(id)) {
     denied.add(id)
     rechecks += 1
-    // 볼 수 없게 된 자료를 남기지 않고, 권한이 남은 첫 화면부터 다시 연다.
+    // 볼 수 없게 된 자료를 남기지 않고, 권한이 남은 화면부터 다시 연다.
     void queryClient.cancelQueries()
     queryClient.clear()
-    restartEntry()
+    restartEntry(returnTo)
   }
 }

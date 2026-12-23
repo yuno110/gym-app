@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react'
+import type { MemberList, MemberQueryBody } from '../../../../contracts/generated/admin/types.gen.js'
+import type { Search } from '@/ui/use-list-search'
+
+export type MemberStatus = MemberList[number]['status']
+
+/** 고르는 칸의 이름과 차례 */
+export const STATUS_OPTIONS: readonly (readonly [MemberStatus, string])[] = [
+  ['active', '등록됨'],
+  ['disconnected', '연결 끊김'],
+  ['withdrawn', '탈퇴'],
+]
+
+/** 칸에 적힌 그대로의 값 */
+export type MemberSearch = { name: string; phone: string; statuses: MemberStatus[] }
+
+export const FIRST_SEARCH: MemberSearch = { name: '', phone: '', statuses: ['active'] }
+
+/** 휴대폰의 한 칸에 적은 값. 숫자, 하이픈, 공백뿐이면 번호이고 아니면 이름이다. */
+export const fromOneField = (value: string): Pick<MemberSearch, 'name' | 'phone'> =>
+  /^[-\s\d]*$/.test(value) ? { name: '', phone: value } : { name: value, phone: '' }
+
+/** 한 칸에 보일 값. 넓은 화면에서 둘 다 적고 폭을 줄였으면 숨은 조건이 없게 둘을 잇는다. */
+export const toOneField = ({ name, phone }: MemberSearch) => [name, phone].filter(Boolean).join(' ')
+
+/** 보낼 본문. 보낼 수 없는 조건이면 body가 null이다. */
+export function queryOf({ name, phone, statuses }: MemberSearch) {
+  const trimmed = name.trim()
+  const phoneDigits = phone.replace(/[-\s]/g, '')
+  const noStatus = statuses.length === 0
+  const badDigits = !/^\d{0,12}$/.test(phoneDigits)
+  const body: MemberQueryBody | null =
+    noStatus || badDigits
+      ? null
+      : {
+          ...(trimmed && { name: trimmed }),
+          ...(phoneDigits && { phoneDigits }),
+          // 셋을 모두 고르면 전체이므로 키를 뺀다. 차례를 맞춰 같은 조건이 같은 조회가 되게 한다.
+          ...(statuses.length < STATUS_OPTIONS.length && {
+            statuses: STATUS_OPTIONS.map(([status]) => status).filter((status) => statuses.includes(status)),
+          }),
+        }
+  return { body, noStatus, badDigits }
+}
+
+/** 빈 결과가 "등록된 회원이 아직 없음"인지. 찾는 말이 있거나 등록됨을 뺐으면 조건에 맞는 회원이 없는 것이다. */
+export const looksForAllActive = ({ name, phoneDigits, statuses }: MemberQueryBody) =>
+  !name && !phoneDigits && (!statuses || statuses.includes('active'))
+
+/** 입력을 멈춘 뒤 보낼 때까지의 시간 */
+const SEND_DELAY_MS = 300
+
+/**
+ * 서버에 묻는 회원 검색의 칸과 조건. typed는 칸에 보이는 값, sent는 조회에 쓰는 값이다.
+ * 한글을 조합하는 동안에는 sent를 바꾸지 않는다. 검색어는 이 상태와 조회 키에만 있고 화면을 떠나면 사라진다.
+ */
+export function useMemberSearch() {
+  const [typed, setTyped] = useState(FIRST_SEARCH)
+  const [sent, setSent] = useState(FIRST_SEARCH)
+  const [composing, setComposing] = useState(false)
+  const [nameRef, phoneRef, oneRef] = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)]
+
+  useEffect(() => {
+    if (composing || typed === sent) return
+    const timer = setTimeout(() => setSent(typed), SEND_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [typed, sent, composing])
+
+  function change(patch: Partial<MemberSearch>, isComposing = false) {
+    const next = { ...typed, ...patch }
+    setTyped(next)
+    setComposing(isComposing)
+    // 보낼 수 없는 조건은 기다리지 않고 바로 알린다.
+    if (!isComposing && !queryOf(next).body) setSent(next)
+  }
+
+  function toggleStatus(status: MemberStatus) {
+    const { statuses } = typed
+    change({ statuses: statuses.includes(status) ? statuses.filter((it) => it !== status) : [...statuses, status] })
+  }
+
+  /** 이름과 번호를 지우고 바로 다시 읽는다. 고른 상태는 둔다. */
+  function clearText() {
+    const next = { ...typed, name: '', phone: '' }
+    setTyped(next)
+    setSent(next)
+    // 보이지 않는 칸은 초점을 받지 않는다. 폭에 맞는 칸이 받는다.
+    nameRef.current?.focus()
+    oneRef.current?.focus()
+  }
+
+  const name: Search = { inputRef: nameRef, value: typed.name, onChange: (value, now) => change({ name: value }, now) }
+  const phone: Search = { inputRef: phoneRef, value: typed.phone, onChange: (value, now) => change({ phone: value }, now) }
+  const one: Search = { inputRef: oneRef, value: toOneField(typed), onChange: (value, now) => change(fromOneField(value), now) }
+  return { fields: { name, phone, one }, statuses: typed.statuses, query: queryOf(sent), toggleStatus, clearText }
+}

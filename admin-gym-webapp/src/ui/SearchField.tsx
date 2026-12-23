@@ -1,7 +1,8 @@
 import { Search } from 'lucide-react'
+import type { ComponentProps } from 'react'
 import type { Search as SearchState } from './use-list-search'
 
-type Props = {
+type Props = Pick<ComponentProps<'input'>, 'inputMode'> & {
   /** 읽어 주는 이름 */
   label: string
   placeholder: string
@@ -10,7 +11,7 @@ type Props = {
 }
 
 /** 목록 위의 검색 칸. 거르는 일은 useListSearch가 한다. 검색어를 주소나 저장소에 넣지 않는다. */
-export function SearchField({ label, placeholder, search: { inputRef, value, onChange } }: Props) {
+export function SearchField({ label, placeholder, inputMode, search: { inputRef, value, onChange } }: Props) {
   return (
     // 초점 윤곽선은 안쪽 입력칸 대신 바깥 테두리에 그린다.
     <label className="flex min-h-gym-touch-min min-w-0 items-center gap-gym-8 rounded-gym-16 border-gym-control border-gym-disabled bg-gym-surface px-3.5 text-gym-muted focus-within:outline-(length:--gym-focus-width) focus-within:outline-offset-(--gym-focus-offset) focus-within:outline-gym-focus">
@@ -19,6 +20,7 @@ export function SearchField({ label, placeholder, search: { inputRef, value, onC
       <input
         ref={inputRef}
         type="search"
+        inputMode={inputMode}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value, (event.nativeEvent as InputEvent).isComposing === true)}

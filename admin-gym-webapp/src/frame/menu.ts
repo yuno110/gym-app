@@ -53,7 +53,7 @@ export const CENTER_GROUPS: Group[] = [
     opens: 'members',
     items: [
       { name: '등록 신청', path: 'requests', need: 'application_manage', ready: false },
-      { name: '회원 목록', path: 'members', need: 'member_read', ready: false },
+      { name: '회원 목록', path: 'members', need: 'member_read', ready: true },
     ],
   },
   {
