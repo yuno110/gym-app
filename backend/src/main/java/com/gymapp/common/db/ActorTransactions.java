@@ -1,7 +1,9 @@
 package com.gymapp.common.db;
 
+import java.time.Duration;
 import java.util.function.Function;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,6 +19,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>모든 호출은 새 거래(REQUIRES_NEW 가 아닌 REQUIRED, 바깥 거래가 없으면 새 거래)에서 한 번에 끝난다.
  * 바깥 거래 안에서 부르면 같은 거래에 합류하며 주체 설정도 그 거래가 끝날 때까지 유지된다.
+ *
+ * <p>HTTP 요청의 DB 문장은 모두 여기를 지나므로 문장 시간 제한({@code gym.db.request-statement-timeout})도 같은 방법으로
+ * 거래에만 건다. 넘으면 57014로 거래가 되돌려지고 503이다. 정기 작업과 푸시 발송은 여기를 지나지 않는다.
  */
 @Component
 public class ActorTransactions {
@@ -33,8 +38,15 @@ public class ActorTransactions {
 
 	private final TransactionTemplate transactions;
 
-	public ActorTransactions(JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+	private final String statementTimeout;
+
+	public ActorTransactions(JdbcClient jdbc, PlatformTransactionManager transactionManager,
+			@Value("${gym.db.request-statement-timeout}") Duration statementTimeout) {
+		if (statementTimeout.toMillis() < 1) {
+			throw new IllegalArgumentException("gym.db.request-statement-timeout은 1ms 이상이어야 합니다.");
+		}
 		this.jdbc = jdbc;
+		this.statementTimeout = statementTimeout.toMillis() + "ms";
 		this.transactions = new TransactionTemplate(transactionManager);
 		this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
 		this.transactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -42,14 +54,22 @@ public class ActorTransactions {
 
 	/** 주체 없이(공개 인증 엔드포인트) 한 거래로 실행한다. */
 	public <T> T anonymous(Function<JdbcClient, T> work) {
-		return this.transactions.execute(status -> work.apply(this.jdbc));
+		return this.transactions.execute(status -> {
+			this.jdbc.sql("select pg_catalog.set_config('statement_timeout', ?, true)")
+				.param(this.statementTimeout)
+				.query((rs, rowNum) -> rowNum)
+				.single();
+			return work.apply(this.jdbc);
+		});
 	}
 
 	/** 주체를 거래 한정 설정값으로 넘긴 뒤 한 거래로 실행한다. */
 	public <T> T asActor(DbActor actor, Function<JdbcClient, T> work) {
 		return this.transactions.execute(status -> {
 			this.jdbc.sql("select pg_catalog.set_config(:accountName, :accountId, true), "
-					+ "pg_catalog.set_config(:sessionName, :sessionId, true)")
+					+ "pg_catalog.set_config(:sessionName, :sessionId, true), "
+					+ "pg_catalog.set_config('statement_timeout', :statementTimeout, true)")
+				.param("statementTimeout", this.statementTimeout)
 				.param("accountName", ACCOUNT_SETTING)
 				.param("accountId", actor.accountId().toString())
 				.param("sessionName", SESSION_SETTING)
