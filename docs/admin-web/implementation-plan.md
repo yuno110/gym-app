@@ -398,7 +398,7 @@ export function refreshAccess(): Promise<RefreshResult> {
 | 401 `SESSION_INVALID` | `callApi`가 갱신 한 번과 재전송 한 번을 한다. 그래도 401이면 세션을 끝낸다. 로그아웃은 [따로 정한 순서](#logout)를 따른다 |
 | 403 `ACCESS_DENIED` | 작업을 멈추고 그 화면의 자료를 지운다. `adminMe`를 읽는다. 앱 관리자면 센터 목록, 직원이면 `adminCenters`를 읽어 권한이 남은 화면이나 첫 화면으로 간다. 회원 상세와 수업 상세는 앱 관리자도 그 센터의 회원 목록이나 일정으로 돌아가 까닭을 잠깐 알린다 [확정 U101]. 확인도 실패하면 진입을 보류한다. 없는 대상과 다른 센터도 이 코드이므로 "없다"고 말하지 않는다 |
 | 400 `INVALID_INPUT` | 입력을 남기고 화면 위쪽에 묶어 안내한다. 서버는 어느 칸인지 알려 주지 않는다 |
-| 409 `STATE_CHANGED` | 저장되지 않았다. **정지됐는지부터 확인**한다(직원은 `adminCenters`, 앱 관리자는 `getPlatformCenter`). 아니면 단계 문서가 적은 조회를 다시 읽고 새로 확인받는다. 자동으로 다시 보내지 않는다 |
+| 409 `STATE_CHANGED` | 저장되지 않았다. **정지됐는지부터 확인**한다(직원은 `adminCenters`, 앱 관리자는 `getPlatformCenter`). 아니면 단계 문서가 적은 조회를 다시 읽고 새로 확인받는다. 자동으로 다시 보내지 않는다. 확인은 `access/check-suspended.ts`의 `useSuspendedCheck`로 한다. 화면을 내리지 않고 적던 입력을 남긴 채 정지 여부만 맞춘다. 확인하지 못했으면 변경을 미루고 다시 확인하게 한다. 앱 관리자는 정지 중에도 바꿀 수 있으므로 정지를 까닭으로 말하지 않는다 |
 | 409 `REQUEST_CONFLICT` | 같은 R에 다른 내용이다. 정상 흐름에서는 나오지 않는다. 다시 보내지 않고 업무 조회로 확인하게 한다 |
 | 503 `TEMPORARILY_UNAVAILABLE` | 효과가 없다. 조회는 "다시 시도", 변경은 [4.10절](#command). 로그인·QR·번호·비밀번호 호출은 자동으로 다시 보내지 않는다 |
 | 500 `INTERNAL_ERROR` | 조회는 오류로 보이고, 변경은 결과를 모르는 것으로 보고 X8부터 확인한다 |
@@ -417,10 +417,11 @@ R이 있는 모든 변경은 `command`의 훅 하나로 보낸다. 화면이 직
 type Command<R> = {
   operation: string;            // X8에 보낼 동작 이름. 예: 'issue_pass'
   centerId: string | null;      // 보낼 때의 센터. 센터 생성과 최고 관리자 초기화는 null
-  target: string;               // 막을 대상. 아래 표의 값. 예: `pass:${passId}`
-  input: object;                // R과 최상위 centerId를 뺀 원 입력. 생략한 값은 null
-  send: (requestId: string) => Promise<ApiResult<R>>;
+  input: object;                // R과 최상위 centerId를 뺀 원 입력. 모양은 계약의 타입이 정한다
+  send: (options, requestId: string) => SDK 호출; // options는 callApi가 준 토큰과 시간 제한
   confirm: 'x8' | 'reread';     // 공지 셋만 'reread'
+  rereads: QueryName[];         // 끝났거나 결과를 모를 때 다시 읽을 조회
+  label: { name: string; done: string }; // 끝난 것을 나중에 알았을 때 알릴 이름과 완료 문구
 };
 type Outcome<R> =
   | { kind: 'done'; result: R; confirmed: 'response' | 'x8' }
@@ -429,12 +430,17 @@ type Outcome<R> =
   | { kind: 'unknown' };
 ```
 
+- 막을 대상(`target`)은 화면이 주지 않는다. 동작과 입력에서 `command-target.ts`가 [아래 표](#command-target)대로 계산한다.
+- `input`에는 계약의 입력 타입이 null을 받는 칸만 null로 적는다. 타입에 없거나 `?`인 키는 값이 없으면 넣지 않는다. 넣으면 서버가 `INVALID_INPUT`으로 거절한다.
+
 1. 확인창의 실행을 누르는 순간 R(`crypto.randomUUID()`)을 하나 만들고 버튼을 막는다. 고쳐서 다시 하는 것은 새 동작이라 새 R이다.
 2. **503** · 같은 R과 입력으로 1초, 2초 뒤 두 번까지 다시 보낸다 [제안 간격]. 그래도 503이면 "다시 시도"를 보이고 같은 R을 쓴다.
 3. **응답 없음, 500, 해석할 수 없는 응답** · 변경을 다시 보내지 않고 X8을 부른다. X8이 503이거나 끊기면 2초 간격으로 다섯 번까지 X8만 다시 부르고, 네트워크가 돌아오면 한 번 더 부른다 [제안].
 4. X8이 `DONE`이면 완료다. `UNKNOWN`이거나 X8이 400·401·403·409로 거절되면 `unknown`이다. **X8의 거절을 원래 변경의 실패로 보지 않는다.**
 5. **`unknown`이면 같은 R로도 새 R로도 다시 보내지 않는다.** `operation`, `centerId`, `target`이 모두 같은 버튼만 막고 이유를 보인다. 창을 닫아도 막혀 있다. 업무 조회로 지금 상태를 보게 하되, 화면이 성공이나 실패를 대신 말하지 않는다. 문의 안내는 "운영자에게 문의해 주세요"까지다. 연락처를 지어내지 않는다.
 6. 처리 중에는 같은 화면의 변경 버튼과 입력을 막는다. 출석만 그 줄만 막는다.
+7. **끝난 뒤에도 화면이 넘어가거나 창이 닫힐 때까지 실행을 막아 둔다.** 새 R로 한 번 더 나가면 서버가 막지 못하기 때문이다. 그 화면에 머물며 이어서 저장하는 화면만 스스로 푼다(`stay`). 푼 뒤에도 앞서부터 이어 누르던 것은 받지 않는다.
+8. 결과를 모르던 건이 끝난 것을 나중에 알았을 때, 안내를 거뒀거나 입력이 바뀌었으면 완료 화면으로 옮기지 않는다. 적던 내용은 그대로 두고 막힘을 풀고 정한 조회를 다시 읽고, 결과 알림에 이름과 함께 짧게 알린다 [제안]. 창이 결과 모름인 채 열려 있으면 완료로 바뀐다. 다시 로그인한 뒤에 알게 된 것은 알리지 않는다.
 
 <a id="command-target"></a>
 
@@ -514,6 +520,7 @@ type Outcome<R> =
 | `lib`의 날짜·번호 표시 함수 | 한국 날짜와 시각, 번호 꼴 | 2-1 | 2-1 뒤의 모든 화면 |
 | `SmallDialog` | 휴대폰에서도 가운데 작은 창 | 3-1 | [작은 창을 쓰는 곳](#layout) |
 | `useCommand`, `useCommandBlock`, `commandWords` | 변경 보내기, 결과를 모르는 대상 막기, 버튼과 안내의 말 | 3-1 | R이 있는 모든 변경 화면 |
+| `useSuspendedCheck`, `checkSuspended` | 변경이 409로 거절된 뒤 센터가 정지됐는지 확인하기 | 3-1 | `STATE_CHANGED`를 받는 모든 변경 화면 |
 | `ConfirmDialog` | 확인, 처리 중, 일시 장애, 바뀜, 결과 모름. 사유도 받는다 | 3-1 | 확인창을 거치는 변경 화면 |
 | `CommandNotice` | 확인창 없이 바로 저장할 때 화면 위쪽에 두는 같은 안내 | 3-1 | AW-23·29·41처럼 바로 저장하는 화면 |
 | `ReasonField` | 앱 관리자 사유. 확인창 밖에서 받을 때만 직접 쓴다 | 3-1 | 위 사유 표의 화면 |

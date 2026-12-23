@@ -36,7 +36,9 @@
 |---|---|
 | `src/command/run-command.ts` | R 만들기, 503 자동 재시도, 결과 확인(X8), 결과 네 갈래 |
 | `src/command/command-store.ts` | 처리 중과 결과 모름을 화면 밖에서 들고 있기, 같은 대상의 같은 동작 막기 |
-| `src/command/use-command.ts` | 화면이 쓰는 훅 |
+| `src/command/use-command.ts` | 화면이 쓰는 훅. 끝난 뒤 화면이 넘어갈 때까지 막기, 늦게 안 완료 알리기 |
+| `src/lib/press-chain.ts` | 끝난 뒤에도 거듭 누르는 것과 새로 누른 것 가르기 |
+| `src/access/check-suspended.ts` | 변경이 409로 거절된 뒤 센터가 정지됐는지 확인하기. 3-2와 3-3부터 쓴다 |
 | `src/ui/SmallDialog.tsx` | 휴대폰에서도 가운데에 뜨는 작은 창의 틀 |
 | `src/ui/ConfirmDialog.tsx` | 요약, 생기는 일, 미리 알릴 말, 처리 중, 일시 장애, 그사이 바뀜, 결과 모름. 휴대폰에서 화면 전체이고, `small`을 주면 `SmallDialog`의 틀을 쓴다([쓰는 창](../implementation-plan.md#layout)) |
 | `src/ui/ReasonField.tsx` | 앱 관리자 사유 칸 |
@@ -45,7 +47,7 @@
 | `src/lib/text.ts` | 코드 포인트 글자 수, 앞뒤 공백 빼기 |
 | `src/lib/datetime.ts`(2-1의 파일에 더하기) | 날짜 칸과 시각 칸의 값으로 보낼 시각 만들기(`+09:00`) |
 
-**부를 API** · `getCommandResult` POST `/api/v1/command-results/query`(앞에 `/admin`이 없다). 본문은 `{operation, requestId, centerId, input}`이고 `{state: 'DONE', result}` 또는 `{state: 'UNKNOWN'}`을 받는다. `input`은 원 요청의 경로 대상과 본문에서 `requestId`와 최상위 `centerId`만 뺀 것이다. 생략한 선택 값은 `null`로 적는다.
+**부를 API** · `getCommandResult` POST `/api/v1/command-results/query`(앞에 `/admin`이 없다). 본문은 `{operation, requestId, centerId, input}`이고 `{state: 'DONE', result}` 또는 `{state: 'UNKNOWN'}`을 받는다. `input`은 원 요청의 경로 대상과 본문에서 `requestId`와 최상위 `centerId`만 뺀 것이다. 계약의 입력 타입이 null을 받는 칸만 `null`로 적고, 타입에 없거나 `?`인 키는 넣지 않는다.
 
 **막을 대상** · 결과를 모를 때 무엇을 막을지는 [동작별 `target` 표](../implementation-plan.md#command-target)로 정해져 있다. 표를 `command`의 함수 하나로 옮기고 화면은 그 함수를 부른다.
 
@@ -57,7 +59,7 @@
 
 **완료 기준(시험으로 확인)**
 
-- 확인창의 실행을 연달아 눌러도 요청은 한 번이고 R은 하나다.
+- 확인창의 실행을 연달아 눌러도 요청은 한 번이고 R은 하나다. 답이 온 뒤 화면이 넘어가거나 창이 닫힐 때까지 계속 눌러도 같다.
 - 503이면 같은 R과 입력으로 두 번까지만 다시 간다. 세 번째도 503이면 "다시 시도"를 보이고, 사용자가 누르면 같은 R을 쓴다.
 - 응답 없음과 500이면 변경을 다시 보내지 않고 X8을 부른다. DONE이면 완료, UNKNOWN이면 결과 모름이다. X8이 403이나 400이면 거기서 멈추고 결과 모름으로 둔다.
 - 401이면 갱신한 뒤 같은 R로 한 번 다시 보낸다.
