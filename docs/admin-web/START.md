@@ -17,12 +17,22 @@
 ## 2. 가장 먼저 할 일
 
 1. [AGENTS.md](../../AGENTS.md)를 읽는다. 이 저장소의 작업 규칙이다.
-2. `main`을 최신으로 받는다. 작업 트리에 변경이 있으면 지우지 말고 사용자에게 알린다.
+2. 최신 `main`을 받아 작업 폴더를 그 상태로 옮긴다. 먼저 받아서 상태를 본다. 작업 트리에 변경이 있으면 지우지 말고 사용자에게 알린다.
 
    ```sh
    git fetch origin main
    git status -sb
    git log -1 --oneline origin/main
+   ```
+
+   `git fetch`만으로는 폴더의 파일이 바뀌지 않는다. 변경이 없으면 둘 중 하나를 한다.
+
+   ```sh
+   # main을 체크아웃한 폴더
+   git merge --ff-only origin/main
+
+   # 작업용 워크트리: 최신 main에서 피처 브랜치를 만든다
+   git switch --no-track -c <브랜치> origin/main
    ```
 
 3. **바로 시작한다.** 로컬 시험용 자료 도구는 백엔드가 곧 `main`에 추가한다. 그 전에는 기본 틀·로그인·센터 확인부터 만든다([6절](#order)). 로그인에 쓸 계정은 [5절의 로컬 계정 만들기](#accounts)로 만든다. 도구가 올라왔는지는 [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)과 `git log --oneline 5015544..origin/main -- backend docs/backend`로 본다. `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
@@ -92,13 +102,15 @@
    ```
 
    `GYM_SERVER_ADDRESS`는 이 PC에서만 접속되게 한다. 빼면 같은 와이파이의 다른 기기에도 열린다.
+
+   워커가 `orca terminal create`로 연 창은 그 워커의 창이 닫힐 때 함께 닫힌다. 다음 워커도 서버를 쓰도록 `orca terminal create --title "gym-server" --keep-open`으로 열고 그 창에서 위 명령을 실행한다. 새로 띄우기 전에 3의 확인으로 이미 켜져 있는지 본다.
 3. 다른 창에서 `curl http://localhost:8080/actuator/health`의 `status`가 `UP`인지 본다. PowerShell에서는 `curl.exe`로 적는다.
-4. 로그인할 계정이 없으면 아래 [로컬 계정 만들기](#accounts)를 한 번 한다. 회원·수업 같은 시험용 자료를 넣는 명령은 백엔드가 도구를 올린 뒤 이 자리에 채운다.
+4. 로그인할 계정이 없으면 앱 관리자 로그인 화면을 만들면서 아래 [로컬 계정 만들기](#accounts)를 한 번 한다. 회원·수업 같은 시험용 자료를 넣는 명령은 백엔드가 도구를 올린 뒤 이 자리에 채운다.
 5. 끝낼 때는 서버 창에서 `Ctrl+C`를 누른다. DB만 멈추려면 `docker compose stop`이다. `docker compose down -v`는 넣은 자료를 모두 지운다.
 
 <a id="accounts"></a>
 
-**로컬 계정 만들기** · DB에 한 번만 하면 된다. 명령의 원본은 [관리자 인증 실행](../../backend/README.md#admin-auth)이고, 아래 순서는 2026-12-23에 Windows의 빈 임시 DB에서 확인했다.
+**로컬 계정 만들기** · DB에 한 번만 하면 된다. 명령의 원본은 [관리자 인증 실행](../../backend/README.md#admin-auth)이고, 아래 명령과 서버 호출의 순서는 2026-12-23에 Windows의 빈 임시 DB에서 웹 화면 없이 확인했다. 첫 QR은 웹 로그인 화면이 있어야 볼 수 있으므로 **앱 관리자 로그인 화면을 먼저 만들고** 2부터 이어 간다.
 
 1. **앱 관리자** · 서버를 한 번 띄워 DB 표가 만들어진 뒤, 다른 PowerShell 창의 `backend/`에서 실행한다. 로컬에서는 DB 배포 계정 `postgres`를 운영 접속 계정으로 쓴다.
 
@@ -110,10 +122,10 @@
    ```
 
    아이디, DB 비밀번호, 새 비밀번호, 확인을 차례로 묻는다. DB 비밀번호는 [application-local.yml](../../backend/src/main/resources/application-local.yml)의 `flyway.password` 기본값이다. 아이디는 영문·숫자·점·밑줄·하이픈 4~30자, 비밀번호는 8자 이상에 영문 대문자·소문자·숫자·특수문자를 모두 넣는다. **직접 입력하는 창에서만 돌아간다.** 에이전트는 일반 명령 실행 대신 `orca terminal create`로 연 창에 `orca terminal send`로 입력하고, 이 PC에서만 쓸 아이디와 비밀번호를 정해 사용자에게 알려 준다.
-2. **첫 로그인** · 비밀번호 다음에 QR이 나온다. 사용자가 휴대폰의 인증 앱으로 스캔하고 6자리를 넣는다. 등록은 처음 한 번이다. 다시 등록하려면 위 명령의 끝을 `admin-bootstrap recover --reset-otp`로 바꾼다.
-3. **센터와 최고 관리자** · 앱 관리자로 [센터 생성 AM4](../backend/07-api-specification.md#platform-centers), [최고 관리자 발급 AM-head](../backend/07-api-specification.md#staff-accounts)를 차례로 부른다. 발급 응답에 한 번만 나오는 임시 비밀번호로 로그인해 새 비밀번호로 바꾸고 다시 로그인하면 된다. 코치는 최고 관리자가 ST2로 발급한다.
+2. **첫 로그인** · 만든 로그인 화면에서 앱 관리자로 로그인하면 비밀번호 다음에 QR이 나온다. 사용자가 휴대폰의 인증 앱으로 스캔하고 6자리를 넣는다. 등록은 처음 한 번이다. QR은 화면에만 보여 주고 [파일로 저장하거나 기록하지 않는다](../../contracts/README.md#v35-app). 다시 등록하려면 위 명령의 끝을 `admin-bootstrap recover --reset-otp`로 바꾼다.
+3. **센터와 최고 관리자** · 인증 앱 등록을 마친 뒤 아래 스크립트에서 앱 관리자로 로그인해 [센터 생성 AM4](../backend/07-api-specification.md#platform-centers), [최고 관리자 발급 AM-head](../backend/07-api-specification.md#staff-accounts)를 차례로 부른다. 발급 응답에 한 번만 나오는 임시 비밀번호로 로그인해 새 비밀번호로 바꾸고 다시 로그인하면 된다. 코치는 최고 관리자가 ST2로 발급한다.
 
-센터와 직원 계정을 만드는 화면은 나중에 만든다. 그 전에는 [생성 클라이언트](../../contracts/README.md#admin-auth)를 부르는 작은 스크립트를 커밋하지 않고 쓴다. 브라우저 밖에서는 `Origin: http://localhost:5173`과 `X-Admin-Request: 1` 헤더를 직접 넣고, 로그인 응답의 쿠키를 QR·번호 확인 호출에 이어 보낸다. 앱 관리자 로그인의 6자리는 사용자에게 받는다.
+센터와 직원 계정을 만드는 화면은 나중에 만든다. 그 전에는 [생성 클라이언트](../../contracts/README.md#admin-auth)를 부르는 작은 스크립트를 커밋하지 않고 쓴다. 브라우저 밖에서는 `Origin: http://localhost:5173`과 `X-Admin-Request: 1` 헤더를 직접 넣고, 로그인 응답의 쿠키를 번호 확인 호출에 이어 보낸다. QR 등록은 2에서 끝났으므로 스크립트에서 하지 않는다. 앱 관리자 로그인의 6자리는 사용자에게 받는다.
 
 **비밀값** · 로컬은 저장소에 있는 개발용 기본값으로 켜지므로 만들 것이 없다. 이 값은 운영에 쓰지 않는다. 바꿔야 하면 `backend/.env`나 환경 변수에만 두고 문서·커밋·대화에 값을 적지 않는다. 이름은 [설정과 비밀값](../../backend/README.md#설정과-비밀값), 인증 앱 열쇠를 만드는 법은 [인증 앱의 열쇠](../../backend/README.md#admin-otp-keys)에 있다.
 
@@ -156,7 +168,7 @@
 - 답변, 보고, 질문은 한국어로 한다. 내부 용어나 번호 대신 사용자에게 실제로 무슨 일이 생기는지 설명한다.
 - 결정을 묻기 전에 이미 정한 기록이 있는지 결정표와 명세에서 찾는다.
 - 드문 장애까지 막는 방어적 설계보다 단순한 방식을 고른다. 목록을 보고 다시 하면 되는 일은 막지 않는다.
-- 검증은 끝에 모아 한 번 한다. 중간 결과마다 되풀이하지 않는다.
+- 조사 메모나 초안 같은 중간 자료는 검증을 되풀이하지 않는다. 결과물의 검증과 수정 뒤 재검증은 [AGENTS.md](../../AGENTS.md)의 작업 순서를 따른다.
 - 프로그램 설치와 서버·Docker 실행은 에이전트가 직접 한다.
 - `main`만 푸시한다. **병합하지 않은 작업은 다른 PC에서 보이지 않는다.** 하루를 마치거나 PC를 옮기기 전에 병합하지 않은 것이 있으면 사용자에게 알린다.
 - 병합이 끝난 브랜치와 워크트리는 AGENTS.md의 절차로 정리한다.
