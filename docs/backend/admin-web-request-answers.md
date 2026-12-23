@@ -183,8 +183,8 @@ U33이 철회한 Y11과 별도 미확인 목록은 만들지 않는다. 단건 X
 | Y1 | BR:91 | V28 구현 | 센터 회원 목록·검색. [07 12.1절](07-api-specification.md#draft-q61). 명단 M 집합 입력은 두지 않았다(Q-28은 X6 이름으로 해결) |
 | Y2 | BR:92 | V28 구현 | 기간 또는 수업 ID별 수업 목록(미노출·폐강·인원 포함). [07 12.1절](07-api-specification.md#draft-q61) |
 | Y3 | BR:93 | 계획됨 | 관리자 본인의 유효 센터·권한 목록. 첫 입력 C가 없는 계정 단위 조회가 된다(Q-26, 6절 F-5). 앱 관리자의 지원 접속 연결도 유효 A라 함께 나온다(Q-9) |
-| Y4 | BR:94 | 계획됨 | 센터 수강권 목록. 순서 6(BR 필요 시점 "그 뒤") |
-| Y5 | BR:95 | 계획됨 | 처리된 신청 이력. 거절된 신청자의 프로필은 보일 수 없다(Q-30). 순서 6 |
+| Y4 | BR:94 | 계획됨 | 센터 수강권 목록. 베타 뒤(BR 필요 시점 "그 뒤") |
+| Y5 | BR:95 | 계획됨 | 처리된 신청 이력. 거절된 신청자의 프로필은 보일 수 없다(Q-30). 베타 뒤 |
 | Y6 | BR:96 | V28 구현 | 수업 종류 목록. 만든 시각 포함(Q-29). [07 순서 6](07-api-specification.md#draft-beta-order) |
 | Y7 | BR:97 | V34 구현 | GET `…/settings`. N-3대로 Y3에 넣지 않은 별도 조회다. 최고 관리자와 앱 관리자만 본다. [07 7절](07-api-specification.md#center-settings) |
 | TM1 | BR:98 | V34 구현 | GET `…/class-templates`. 이름·ID순 전체 배열. 표는 [04의 40](04-table-specification.md#s40), 규칙은 [07 7절](07-api-specification.md#center-settings) |
