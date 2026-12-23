@@ -1,6 +1,6 @@
 # 관리자 웹 · 백엔드에 요청할 기능과 확인할 사항
 
-> **2026-12-23 현행** · [U46~89](screen-flows.md#premise)와 [10절 Q-61~65](#platform)를 적용한다. [관리자 인증과 소속](../backend/07-api-specification.md#admin-auth)·[직원 관리](../backend/07-api-specification.md#staff-accounts)·[센터 업무](../backend/07-api-specification.md#staff-business)는 현재 계약이다. 앱 관리자의 센터 업무(V22)·직원 관리(V23), 센터 생성·수정(V24), 정지·복구(V25), 처리 이력(V27), 수업 종류·회원 목록·수업 일정 조회(V28), 출석 입력·정정과 오늘 현황·승인 대기 건수(V29), 수업 수정·정원 변경·폐강과 글자 수 상한(V31), 회원 대신 홀딩 신청(V32), 공지 조회·게시(V33), 예약 규칙 설정과 수업 템플릿(V34)은 서버에 구현됐다. V30은 X5·X6의 속도만 고쳤고 계약은 그대로다. 출시 전 보호(Q-65)도 앱 관리자 OTP가 [V35](../backend/07-api-specification.md#app-admin-otp), 본인의 로그인 이력과 활동 기록이 [V36](../backend/07-api-specification.md#app-admin-history)에서 구현됐다. 전체 호출은 116개이고 관리자 호출은 74개다. 이 문서의 요청 가운데 서버에 없는 호출은 베타 뒤로 남은 Y4·Y5다. 구현된 39·AM4에는 예약 규칙 시간 값의 1년 상한(U89)이 아직 적용되지 않았고 백엔드 마무리 묶음에서 적용한다. 보완 요청 Q-66~79의 답은 [10.3절](#draft-followup)에 있다.
+> **2026-12-23 현행** · [U46~91](screen-flows.md#premise)와 [10절 Q-61~65](#platform)를 적용한다. [관리자 인증과 소속](../backend/07-api-specification.md#admin-auth)·[직원 관리](../backend/07-api-specification.md#staff-accounts)·[센터 업무](../backend/07-api-specification.md#staff-business)는 현재 계약이다. 앱 관리자의 센터 업무(V22)·직원 관리(V23), 센터 생성·수정(V24), 정지·복구(V25), 처리 이력(V27), 수업 종류·회원 목록·수업 일정 조회(V28), 출석 입력·정정과 오늘 현황·승인 대기 건수(V29), 수업 수정·정원 변경·폐강과 글자 수 상한(V31), 회원 대신 홀딩 신청(V32), 공지 조회·게시(V33), 예약 규칙 설정과 수업 템플릿(V34)은 서버에 구현됐다. V30은 X5·X6의 속도만 고쳤고 계약은 그대로다. 출시 전 보호(Q-65)도 앱 관리자 OTP가 [V35](../backend/07-api-specification.md#app-admin-otp), 본인의 로그인 이력과 활동 기록이 [V36](../backend/07-api-specification.md#app-admin-history)에서 구현됐다. 전체 호출은 116개이고 관리자 호출은 74개다. 이 문서의 요청 가운데 서버에 없는 호출은 베타 뒤로 남은 Y4·Y5다. 구현된 39·AM4에는 예약 규칙 시간 값의 1년 상한(U89)이 아직 적용되지 않았고 백엔드 마무리 묶음에서 적용한다. 보완 요청 Q-66~79의 답은 [10.3절](#draft-followup)에 있다.
 
 > **2026-12-21 반영** · [백엔드 답변서](../backend/admin-web-request-answers.md)의 [기존 90건](backend-requests.md#answers)은 `38d28ef` 당시 기록이다. [후속 7건과 V10 현황](backend-requests.md#followup)은 답변서 8절과 `6b0d612` 기준이다. Y8~Y10과 관리자 로그인은 당시 미구현이었다. 기존 원문 줄 번호·전환 당시 조사(`c8c75f5`)와 구별한다. D-번호는 사용자 확정 정책(백엔드 반영 예정), F-번호는 미반영 문서 수정 제안이다. 화면·계약 초안 중 결정과 겹치는 부분은 결정이 우선한다.
 
@@ -100,14 +100,14 @@ SF 7.2절의 Y1~Y10과 TM1~TM4는 총 14건이다. Y3는 계약이 있고(07:348
 
 | 번호 | 요지 | 상태 | 요청의 성격 | 필요한 때 | 쓰는 화면 | 위치 |
 |---|---|---|---|---|---|---|
-| Y1(임시 이름) | 센터 회원 목록·검색 | [구현됨(V28)](../backend/07-api-specification.md#draft-q61) | [확정 U1] | 베타 전 | AW-12 | [MB 8.1절](screen-specs-members.md#requests), CL 8.2절 |
-| Y2(임시 이름) | 기간별 수업 목록(미노출·폐강·인원 포함) | [구현됨(V28)](../backend/07-api-specification.md#draft-q61) | [확정 U1] | 베타 전 | AW-20, AW-22, AW-23, AW-21(복사 개설), AW-27, AW-13 | [CL 8.1절](screen-specs-classes.md#requests) |
+| Y1 | 센터 회원 목록·검색 | [구현됨(V28)](../backend/07-api-specification.md#draft-q61) | [확정 U1] | 베타 전 | AW-12 | [MB 8.1절](screen-specs-members.md#requests), CL 8.2절 |
+| Y2 | 기간별 수업 목록(미노출·폐강·인원 포함) | [구현됨(V28)](../backend/07-api-specification.md#draft-q61) | [확정 U1] | 베타 전 | AW-20, AW-22, AW-23, AW-21(복사 개설), AW-27, AW-13 | [CL 8.1절](screen-specs-classes.md#requests) |
 | Y3 | 본인 소속 | 계약 있음 | U34·38 | 베타 | AW-01~03, 센터 계정 권한 확인 | 앱 관리자는 빈 배열 |
 | Y4(임시 이름) | 센터 수강권 목록 | 계약 없음·추가 요청 중 | [확정 U1] | 그 뒤 | AW-32 | SF 7.2절 Y4 행(화면 상세 없음) |
 | Y5(임시 이름) | 처리된 신청 이력 | 계약 없음·추가 요청 중 | [확정 U1] | 그 뒤 | AW-14 | SF 7.2절 Y5 행(화면 상세 없음) |
-| Y6(임시 이름) | 수업 종류 목록 | [구현됨(V28)](../backend/07-api-specification.md#draft-beta-order) | [확정 U6] | 베타 전 | AW-21, AW-23, AW-24, AW-29, AW-30, AW-31 | MB 8.2절, CL 8.3절 |
+| Y6 | 수업 종류 목록 | [구현됨(V28)](../backend/07-api-specification.md#draft-beta-order) | [확정 U6] | 베타 전 | AW-21, AW-23, AW-24, AW-29, AW-30, AW-31 | MB 8.2절, CL 8.3절 |
 | Y7 | 센터 설정 현재값 | [구현됨(V34)](../backend/07-api-specification.md#center-settings) | [확정 U9]. 형태는 초안이 별도 조회를 택했다(N-3) | 베타 전 | AW-50 | [AS 3.1절](screen-specs-account-settings.md#requests) |
-| Y8(임시 이름) | 오늘 현황 집계 | [구현됨(V29)](../backend/07-api-specification.md#draft-beta-order). 승인 대기 건수는 별도 조회(V29) | D-14 U22 대응 | 베타 전 | AW-05 | [CM 2.5절](screen-specs-common.md#aw-05), Q-44 |
+| Y8 | 오늘 현황 집계 | [구현됨(V29)](../backend/07-api-specification.md#draft-beta-order). 승인 대기 건수는 별도 조회(V29) | D-14 U22 대응 | 베타 전 | AW-05 | [CM 2.5절](screen-specs-common.md#aw-05), Q-44 |
 | Y9 | 주요 관리자 활동 이력 | [구현됨(V27)](../backend/07-api-specification.md#draft-q63) | U23·44·48 | 베타 전 | AW-60 | 보완 답변 Q-66·73·74·79. 계정 변경 성공은 ST-history |
 | Y10 | admin_create_hold · 회원 대신 홀딩 신청 | [구현됨(V32)](../backend/07-api-specification.md#proxy-hold) | D-17·18 U25 대응 | 베타 전 | AW-31 | [MB 7.1절](screen-specs-members.md#hold-request), Q-46·Q-47 |
 | TM1 | 센터의 수업 템플릿 목록(조회) | [구현됨(V34)](../backend/07-api-specification.md#center-settings)(Q-68) | [확정 U5] | 베타 전 목표(아래 제공 순서) | AW-28, AW-29, AW-21(불러오기) | [TT 6.1절](screen-specs-class-templates.md#requests) |
@@ -130,8 +130,8 @@ SF 7.2절의 Y1~Y10과 TM1~TM4는 총 14건이다. Y3는 계약이 있고(07:348
 | 본인 기록 | 앱 관리자 본인의 로그인 이력·활동 기록 | [구현됨(V36)](../backend/07-api-specification.md#app-admin-history) | U53·69 | 출시 전 필수 | AW-04 | [AS 3.4절](screen-specs-account-settings.md#requests) |
 | AM2 | 본인·역할 | 계약 있음 | D-1 | 베타 | F13·AW-04·AW-70~76 | AS 3.3절 |
 | AM3 | 전체 센터 목록·상세 | [구현됨](../backend/07-api-specification.md#platform-centers). 상세 V24, 상태 V25 | U15·46 | 베타 | AW-70~72·75, AW-73 부재 복귀 시 AW-70 | AP 4.2절 |
-| AM4(임시 이름) | 센터 생성 | [구현됨(V24)](../backend/07-api-specification.md#platform-centers). 네 시간 값의 상한 각 525,600분 [확정 U89]은 **서버 미적용**(백엔드 마무리 묶음) | [확정 U7] | 베타 [확정 U7] | AW-71 | AP 4.3절 |
-| AM5(임시 이름) | 센터 기본 정보 수정 | [구현됨(V24)](../backend/07-api-specification.md#platform-centers) | 관리자 웹 경로 요청 [확정 U15] | 베타 [확정 U15] | AW-73 | AP 4.4절 |
+| AM4 | 센터 생성 | [구현됨(V24)](../backend/07-api-specification.md#platform-centers). 네 시간 값의 상한 각 525,600분 [확정 U89]은 **서버 미적용**(백엔드 마무리 묶음) | [확정 U7] | 베타 [확정 U7] | AW-71 | AP 4.3절 |
+| AM5 | 센터 기본 정보 수정 | [구현됨(V24)](../backend/07-api-specification.md#platform-centers) | 관리자 웹 경로 요청 [확정 U15] | 베타 [확정 U15] | AW-73 | AP 4.4절 |
 | 정지·복구 | 센터 정지와 복구 | [구현됨(V25)](../backend/07-api-specification.md#center-status) | U47·51 | 베타 | AW-72 | [AP 3.2절](screen-specs-app-admin.md#aw-72) |
 | AM6-list·detail | 최고 관리자·앱 관리자 조회 | 계약 있음 | U19 | 베타 | 목록 AW-72·74·75, 상세 AW-76 | AP 4.5절 |
 | AM-head | 기존 C 최고 관리자 통합 발급 | 계약 있음 | U34·41 | 베타 | AW-75 | AM7·AM8 분리안 대체 |
@@ -663,7 +663,7 @@ Q-60의 오류 제안은 권한 부족·임시 상태 금지 호출 `ACCESS_DENI
 
 **2026-12-22 전달** · 초안을 화면과 대조해 보낸 열 건(Q-66~75)과 사용자 결정에 따른 계약 변경 네 건(Q-76~79)이다. 요청 칸은 보낼 때의 내용이다.
 
-**2026-12-22 답변 받음** · [백엔드 답변 11.6절](../backend/admin-web-request-answers.md#answer-followup)과 [07 12절 초안](../backend/07-api-specification.md#admin-contract-draft)이 원문이다. 답을 받을 때는 전부 미구현이었다. 이후 구현된 항목은 아래 상태 칸에 적었다. V35까지 모두 구현됐다. 답변의 경로·필드·횟수·시간·표시 이름은 제안이다.
+**2026-12-22 답변 받음** · [백엔드 답변 11.6절](../backend/admin-web-request-answers.md#answer-followup)과 [07 12절 초안](../backend/07-api-specification.md#admin-contract-draft)이 원문이다. 답을 받을 때는 전부 미구현이었다. 이후 구현된 항목은 아래 상태 칸에 적었다. Q-66~79는 V35까지 모두 구현됐다. 답변의 경로·필드·횟수·시간·표시 이름은 제안이다.
 
 | 상태 | 뜻 | 번호 |
 |---|---|---|

@@ -35,13 +35,13 @@
 | X8 | get_command_result | 07 변경(응답이 끊겼을 때) | 구현됨(답변서 1절) |
 | Y1 | 센터 회원 목록·검색 | AW-12 | [구현됨(V28)](../backend/07-api-specification.md#draft-q61) |
 | 회원 예약 요약 | 회원 조회 범위에서 수업명 포함 | AW-13 | 구현됨. X5가 회원 조회만으로 예약의 `title`·시작·종료·상태·출석을 준다([07 센터 업무](../backend/07-api-specification.md#staff-business), U42) |
-| Y6(임시 이름) | 수업 종류 목록 | AW-30, AW-31 | [구현됨(V28)](../backend/07-api-specification.md#draft-beta-order) |
+| Y6 | 수업 종류 목록 | AW-30, AW-31 | [구현됨(V28)](../backend/07-api-specification.md#draft-beta-order) |
 | Y10 | admin_create_hold · 회원 대신 홀딩 신청 | AW-31 | [구현됨(V32)](../backend/07-api-specification.md#proxy-hold). POST `…/passes/{passId}/holds`(D-17·D-18) |
 
 - 경로의 `…`는 `/api/v1/admin/centers/{centerId}`다. 46~49는 [V10 관리자 경로](backend-requests.md#followup)와 X8이 구현됐다. 46~48 결과는 passId, 49와 Y10은 holdId다.
 - 구현된 호출(X3·35·36·37·X4·45)의 거절 조건과 코드는 컨트롤러가 부르는 DB 함수에서 읽어 각 화면 ⑤에 적었다. DB 함수가 내는 SQLSTATE는 Spring이 07의 코드로 바꾼다(GA002 = INVALID_INPUT, GA004 = ACCESS_DENIED, GA005 = STATE_CHANGED, GA006 = REQUEST_CONFLICT, `be/common/db/SqlStateErrorTranslator.java:22-26`).
 - X5는 GET `…/members/{centerMemberId}`로 M·today·status·Profile·phone·회수권을 포함한 passes(revokedAt)·bookings를 준다. 이 문서의 구현된 변경 36·37·38·45~49와 Y10은 모두 X8로 확인한다. 전체 지원 범위는 [SF 7.1절](screen-flows.md#api)을 따른다. 알림 생성과 별도로 24 발송 대기는 미구현이다.
-- **Y6**: 수업 종류 목록에 이 문서가 붙인 임시 이름이고 SF 7.2절 Y6 행도 이 이름을 쓴다 **[제안]**. 이 조회를 베타 전에 추가 요청하는 것은 **[확정 U6]** 이다(SF 2.1절 U6). 서버에 구현된 뒤에도(GET `…/class-types`, V28) 이 문서들은 같은 이름으로 부른다.
+- **Y6**: 수업 종류 목록에 이 문서가 붙인 이름이고 SF 7.2절 Y6 행도 이 이름을 쓴다 **[제안]**. 이 조회를 베타 전에 추가 요청하는 것은 **[확정 U6]** 이다(SF 2.1절 U6). 서버에 구현된 뒤에도(GET `…/class-types`, V28) 이 문서들은 같은 이름으로 부른다.
 
 <a id="aw-10"></a>
 
@@ -359,7 +359,7 @@ R은 필수다. TEMPORARILY_UNAVAILABLE·REQUEST_CONFLICT는 CM 4~5절을 따른
 | 명단용 쓰임 | 명단은 X6의 name을 사용한다 | 07 센터 업무 |
 | 개인정보 | 응답의 번호·이름은 로그에서 뺀다 | 07:28, 06:359 |
 
-### 8.2 Y6(임시 이름) 수업 종류 목록 (베타 전, U6 확정) · 구현됨(V28)
+### 8.2 Y6 수업 종류 목록 (베타 전, U6 확정) · 구현됨(V28)
 
 | 항목 | 요구 초안 | 쓰는 곳·이유 |
 |---|---|---|
