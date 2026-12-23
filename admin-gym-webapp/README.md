@@ -115,11 +115,11 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 확인창 없이 저장 | `command.run(…)`을 바로 부르고 `CommandNotice`를 화면 위쪽에 둔다. 끝난 뒤 다른 화면으로 옮기면 더 할 일이 없다. 그 화면에 머물면 `useCommand((_, { stay }) => { stay(); … }, form)`처럼 `stay()`를 부른다. 부르지 않으면 버튼이 처리 중으로 남는다 |
 | 여는 버튼을 막을지 | `useCommandBlock`이 `unknown`이면 막고 이유를 `aria-describedby`로 잇는다. `running`이면 처리 중이다. 만들기는 입력 칸의 지금 값을 넣는다 |
 | 서버의 거절 | `command.state`가 `rejected`이면 `code`로 갈라 `rejected`에 안내를 준다. 403이면 화면이 `restartEntry`를 부른다 |
-| 409 `STATE_CHANGED` | `const check = useSuspendedCheck(command.state)`가 정지부터 확인한다. `rejected`에는 `suspendedNotice(check, 말, 그 화면의 까닭)`을 준다. 확인하는 중, 확인 실패와 "다시 확인", 정지의 문구가 들어 있다. 적은 것이 없는 화면(삭제, 회수)은 `{ noInput: true }`를 더한다. `check.result`가 `active`면 정해진 조회를 다시 읽는다. 여는 버튼과 같은 화면의 변경 버튼은 `check.blocks`와 `!canWrite(center)`로 막는다. 확인하지 못한 채 창을 닫을 수 있으므로 창 밖에도 같은 안내를 `CommandNotice`로 보인다. 본보기는 시험용 화면의 `IssueForm`이다. 적던 입력은 그대로 있고 `canWrite`와 상단 안내가 함께 바뀐다 |
+| 409 `STATE_CHANGED` | 센터 화면에서는 `const check = useSuspendedCheck(command.state)`가 정지부터 확인한다. 센터 밖 화면(센터 정지·복구, 최고 관리자 발급)은 자기 조회로 확인한다. 거기서 쓰면 묻지 않고 `active`다. `rejected`에는 `suspendedNotice(check, 말, 그 화면의 까닭)`을 준다. 확인하는 중, 확인 실패와 "다시 확인", 정지의 문구가 들어 있다. 적은 것이 없는 화면(삭제, 회수)은 `{ noInput: true }`를 더한다. `check.result`가 `active`면 정해진 조회를 다시 읽는다. 여는 버튼과 같은 화면의 변경 버튼은 `check.blocks`와 `!canWrite(center)`로 막는다. 확인하지 못한 채 창을 닫을 수 있으므로 창 밖에도 같은 안내를 `CommandNotice`로 보인다. 본보기는 시험용 화면의 `IssueForm`이다. 적던 입력은 그대로 있고 `canWrite`와 상단 안내가 함께 바뀐다 |
 | 앱 관리자 사유 | `ConfirmDialog`의 `needsReason`. `onRun`이 다듬은 사유를 받는다 |
 
 - 화면이 R을 만들거나 다시 보내지 않는다. `useCommand`는 화면을 떠난 뒤 `onDone`을 부르지 않지만 처리와 `rereads`는 이어진다.
-- 답이 온 뒤에도 거듭 누르는 것은 훅이 막는다(`src/command/repeat-press.ts`). 방금 결과가 나온 것과 동작, 센터, `input`이 똑같으면 손을 1초 멈출 때까지 `run`이 받지 않는다. 완료, 거절, 결과 모름이 모두 같다. 하나라도 다르거나 그사이 다른 것을 보냈으면 바로 받으므로 출석을 여러 줄 이어 누르거나 출석, 결석, 출석으로 되돌려도 된다. `expected…`로 시작하는 대조 값은 다시 읽으면 저절로 바뀌므로 견주지 않는다.
+- 답이 온 뒤에도 거듭 누르는 것은 훅이 막는다(`src/command/repeat-press.ts`). 방금 결과가 나온 것과 동작, 센터, `input`이 똑같으면 결과가 나온 지 1초가 지나고 손도 1초 멈출 때까지 `run`이 받지 않는다. 완료, 거절, 결과 모름이 모두 같다. 하나라도 다르거나 그사이 다른 것을 보냈으면 바로 받으므로 출석을 여러 줄 이어 누르거나 출석, 결석, 출석으로 되돌려도 된다. `expected…`로 시작하는 대조 값은 다시 읽으면 저절로 바뀌므로 견주지 않는다.
 - 저장한 뒤 칸을 비우고 머무는 화면은 빈 값을 보내지 않게 검사한다. 비운 값은 앞의 것과 달라 이어 누른 것이 그대로 나간다. 한 버튼이 누를 때마다 반대 값을 보내는 화면도 만들지 않는다. 값마다 버튼을 따로 둔다.
 - 결과를 모르던 건이 끝난 것을 나중에 알았을 때, 창이 결과 모름인 채 열려 있고 입력이 그대로면 `onDone`이 불린다. 안내를 거뒀거나 둘째로 준 값이 달라졌으면 부르지 않고 "앞서 보낸 것이 처리됐어요"와 `label`로 알린다. 둘째 값을 빠뜨리면 지금 적던 것을 저장된 것으로 잘못 안다. 문구는 `command-words.ts`의 `lateDone` 한 곳에 있다. 여럿이면 하나씩 차례로 4초 동안 보인다. 떠 있는 다른 알림을 밀어내지 않고, 다른 알림에 밀리면 그 뒤에 다시 보인다.
 - 막을 대상은 `src/command/command-target.ts`의 표가 정한다. 표에 없는 동작은 타입 검사에서 막힌다. 최고 관리자 초기화 버튼은 `reset_head`와 그 센터의 `issue_head`를 함께 봐야 한다.
@@ -147,7 +147,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 버튼을 보일지 | `allows(center, 'pass_manage')`. 최고 관리자 전용은 `'head'` |
 | 변경 버튼을 막을지 | `canWrite(center)`. 정지 센터의 직원이면 false. 변경이 409로 거절된 뒤에는 `useSuspendedCheck`가 이 값을 새로 맞춘다 |
 | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | `StateBlock`의 `kind`. 이미 흰 판 안에 두면 `inPanel`을 준다 |
-| 결과 알림 | `showToast(글)`. 앞의 알림을 바로 바꾸고 4초 뒤 사라진다. 창이 열려 있으면 그 위에 뜬다. 차례로 보이는 `queueToast`는 훅만 쓴다 |
+| 결과 알림 | `showToast(글)`. 앞의 알림을 바로 바꾸고 4초 뒤나 센터를 바꿀 때 사라진다. 창이 열려 있으면 그 위에 뜬다. 차례로 보이는 `queueToast`는 훅만 쓴다 |
 | 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다. `routes.tsx`의 두 줄에 같은 컴포넌트를 `key` 없이 두어야 돌아왔을 때 목록의 검색어와 스크롤 자리가 남는다 |
 | 상세의 뒤로 가기 | `<DetailBack to={목록 주소} label="회원 목록으로" />`를 상세일 때만 그린다. 상단 바 왼쪽에 들어가고 1024px부터는 보이지 않는다. 휴대폰에서 하단 탭을 숨기는 수업 상세만 `hideTabs`를 준다 |
 | 목록의 한 줄 | `ListRow` 안에 `RowLink` 하나. 휴대폰은 카드, 600px부터는 구분선 있는 줄이고 줄 어디를 눌러도 열린다 |
