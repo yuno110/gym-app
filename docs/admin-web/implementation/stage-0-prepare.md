@@ -78,12 +78,13 @@
 
    ```powershell
    $env:GYM_SERVER_ADDRESS="127.0.0.1"
-   .\gradlew.bat bootRun --args='--spring.profiles.active=local'
+   .\gradlew.bat --no-daemon bootRun --args='--spring.profiles.active=local'
    ```
 
 3. 기동 로그에서 마지막 마이그레이션이 V39인지 본다. 더 높으면 최신 `main`의 정상 상태다. 낮으면 옛 코드를 켠 것이므로 멈추고 보고한다.
 
 - `GYM_SERVER_ADDRESS`를 빼면 같은 망의 다른 기기에도 열린다. 반드시 넣는다.
+- `--no-daemon`도 반드시 넣는다. 빼면 `bootRun`이 다른 창의 `gradlew`가 띄워 둔 Gradle 데몬을 다시 쓸 수 있고, 그러면 그 창이 닫힐 때 서버도 꺼진다. 서버는 전용 창에서 켜고, 켠 워커의 창이 닫힌 뒤 헬스 체크를 다시 본다. 서버가 켜져 있는 동안에는 `gradlew --stop`을 쓰지 않는다.
 - `docker compose down -v`는 넣은 자료를 모두 지운다. 사용자가 시키기 전에는 쓰지 않는다.
 
 **완료 기준** · 헬스 체크의 `status`와 `components.db.status`가 모두 `UP`이다. 서버가 `127.0.0.1`에서만 듣는다(`Get-NetTCPConnection -LocalPort 8080 -State Listen`의 `LocalAddress`).
