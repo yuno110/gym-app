@@ -515,7 +515,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 매분 expire_waits(C) | 13.cancel_closes_at ≤ t인 17.waiting만 deadline 종료하고 18과 허용된 21을 쓴다. [정지 중](#app-admin)에도 이 마감과 종료 처리를 유지한다. V5 core.expire_waits를 호출한다. 해제·탈퇴의 본인 알림 억제는 2절 방식이다. 두 번째 호출은 0건이다. |
 | 30초마다 remind_classes(C) | 13 미폐강, 17.confirmed, reminder_created_at IS NULL, confirmed_at ≤ remind_at ≤ t < starts_at, 08.active와 해당 M의 최근 approved_at ≤ remind_at를 대조해 8절에서 class_reminder와 예약 표식을 함께 기록한다. 알림 기준 뒤 예약은 제외한다. |
 | 10·13·16·19시 remind_passes(C) | 14.revoked_at IS NULL, D=ends_on−5, 08.active를 다시 확인한다. t·D는 유지하고 8절의 생성 직전 실제 한국 날짜 조건도 적용한다. 지난 작업은 중복 키가 삭제됐어도 0건으로 마친다. 소진 포함, 회수·해제 제외다. 같은 종료일은 한 번만 생성한다. |
-| 매시 05분 prune_notifications(t) | 21.created_at부터 30일 경과한 행만 삭제한다. V37부터 다른 거래가 잡은 21·24는 다음 실행으로 미룬다. 17 표식은 유지한다. 기기는 32 세션이 사라질 때 23 FK로 연쇄 삭제한다. |
+| 매시 05분 prune_notifications(t) | 21.created_at부터 30일 경과한 행만 삭제한다. V37부터 다른 거래가 잡은 21·24는 다음 실행으로 미루고 한 번에 5,000건까지 지운다. 작업은 0건이 될 때까지 이어 부른다. 17 표식은 유지한다. 기기는 32 세션이 사라질 때 23 FK로 연쇄 삭제한다. |
 | 매시 10분 prune_auth(t,보관 초) | (V37부터 다른 거래가 잡은 32·23은 다음 실행으로 미루고 32는 한 번에 5,000개까지 지운다. 작업은 0건이 될 때까지 이어 부른다) 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 36.checked_at부터 24시간 경과분은 독립적으로 정리한다. V35부터 41~44도 정리한다. 만료된 후보의 비밀값은 다음 실행에서, 42 행은 만료 24시간 뒤, 43·44는 한국 달력 1년 뒤 지운다. V36부터 45도 같은 1년에 지운다. |
 | 매시 15분 prune_command_results(t) | 25 생성 30일 경과 시 요청 키 잠금을 얻고 재검사한다. 잠긴 키는 건너뛴다. 기기 등록은 원 S가 사라져야 한다. 기존 결과는 23으로 원 S를 찾고 불명이면 회원 세션 전체가 사라질 때까지 보존한다. |
 
