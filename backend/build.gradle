@@ -25,8 +25,19 @@ sourceSets {
 		compileClasspath += sourceSets.main.output + sourceSets.test.output
 		runtimeClasspath += sourceSets.main.output + sourceSets.test.output
 	}
+	// 로컬 시험 자료 도구. 배포용 jar에는 main만 들어간다.
+	localSeed {
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
+	}
+	test {
+		compileClasspath += sourceSets.localSeed.output
+		runtimeClasspath += sourceSets.localSeed.output
+	}
 }
 configurations {
+	localSeedImplementation.extendsFrom implementation
+	localSeedRuntimeOnly.extendsFrom runtimeOnly
 	contractTestImplementation.extendsFrom testImplementation
 	contractTestRuntimeOnly.extendsFrom testRuntimeOnly
 }
@@ -79,6 +90,15 @@ tasks.register('contractTest', Test) {
 // 시간대는 Asia/Seoul(결정 D11). 앱 main()도 같은 값을 기본값으로 둔다.
 tasks.named('bootRun') {
 	jvmArgs '-Duser.timezone=Asia/Seoul'
+}
+
+tasks.register('seedLocal', JavaExec) {
+	group = 'application'
+	description = '로컬 DB에 시험 자료를 넣는다 (backend/README.md "시험 자료 넣기")'
+	mainClass = 'com.gymapp.seed.LocalSeed'
+	classpath = sourceSets.localSeed.runtimeClasspath
+	javaLauncher = javaToolchains.launcherFor(java.toolchain)
+	jvmArgs '-Duser.timezone=Asia/Seoul', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8'
 }
 
 tasks.named('test') {
