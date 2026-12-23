@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
-const FAKE_URL = 'http://localhost:5174'
+// 두 워크트리에서 함께 돌릴 때 한쪽의 포트를 바꾼다.
+const FAKE_PORT = process.env.E2E_PORT || '5174'
+const FAKE_URL = `http://localhost:${FAKE_PORT}`
 const LIVE_URL = 'http://localhost:5173'
 
 export default defineConfig({
@@ -25,7 +27,7 @@ export default defineConfig({
       fullyParallel: true,
       use: { baseURL: FAKE_URL },
       webServer: {
-        command: 'npx vite --mode e2e --port 5174',
+        command: `npx vite --mode e2e --port ${FAKE_PORT}`,
         url: FAKE_URL,
         env: { VITE_API_BASE_URL: FAKE_URL },
         reuseExistingServer: false,

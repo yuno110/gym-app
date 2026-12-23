@@ -86,14 +86,14 @@ test('AW-02 틀: 권한이 하나도 없는 코치', async ({ page, server }) =>
   await expectMenus(page, { rail: ['대시보드'], drawer: ['대시보드'], tabs: ['전체'], rest: ['대시보드'] })
 })
 
-test('AW-02 틀: 만들지 않은 화면은 첫 화면 둘만 메뉴에 보인다', async ({ page, server }) => {
+test('AW-02 틀: 만들지 않은 화면은 대시보드만 메뉴에 보인다', async ({ page, server }) => {
   await closeAllMenus(page)
   await openAsHead(page, server, { path: '/centers/c1/dashboard' })
   await expect(page.getByRole('main')).toHaveText('대시보드아직 열지 않은 메뉴예요')
   await expectMenus(page, {
-    rail: ['대시보드', '수업'],
-    drawer: ['대시보드', '수업 일정'],
-    tabs: ['수업', '전체'],
+    rail: ['대시보드'],
+    drawer: ['대시보드'],
+    tabs: ['전체'],
     rest: ['대시보드'],
   })
   expect(server.calls()).toEqual(['refresh', 'me', 'centers'])
