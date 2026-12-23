@@ -24,6 +24,7 @@ export const emptyInfo: SignupInfo = {
 };
 
 const MIN_AGE = 14;
+export const SIGNUP_TOO_YOUNG = '만 14세 미만은 가입할 수 없어요';
 
 /** 숫자만 받아 2000-01-31 꼴로 보인다. */
 export function formatBirthDate(text: string): string {
@@ -43,33 +44,46 @@ function isOldEnough(birthDate: string, today: string): boolean {
   return (isRealDate(birthday) ? birthday : birthday.replace('02-29', '02-28')) <= today;
 }
 
+/** 실명, 생년월일, 성별. 가입과 프로필 수정이 함께 쓴다. */
+export type PersonalInfo = Pick<SignupInfo, 'name' | 'birthDate' | 'gender'>;
+
 export type InfoErrors = { name?: string; birthDate?: string };
 
-/** 항목별 검사. 글은 docs/member-app/copy.md의 F2-07~10을 따른다. today는 한국 날짜다. */
-export function checkInfo(info: SignupInfo, today: string) {
-  const { phone, password, confirm, name, birthDate, gender } = info;
-  const passwordCheck = checkPassword(password, confirm);
+/**
+ * 실명, 생년월일, 성별의 검사. tooYoung은 만 14세 미만일 때의 글이다.
+ * hasProblem은 잘못 채운 칸이 있는지고, isFilled는 빈칸 없이 채웠는지다.
+ */
+export function checkPersonal(
+  { name, birthDate, gender }: PersonalInfo,
+  today: string,
+  tooYoung: string,
+) {
   const errors: InfoErrors = {};
   if (name.trim() === '') errors.name = '실명을 입력해 주세요';
   if (birthDate.length === 10) {
     if (!isRealDate(birthDate)) errors.birthDate = '생년월일을 다시 확인해 주세요';
-    else if (!isOldEnough(birthDate, today)) errors.birthDate = '만 14세 미만은 가입할 수 없어요';
+    else if (!isOldEnough(birthDate, today)) errors.birthDate = tooYoung;
   }
+  return {
+    errors,
+    hasProblem: errors.birthDate !== undefined || (name !== '' && errors.name !== undefined),
+    isFilled: name !== '' && birthDate.length === 10 && gender !== undefined,
+  };
+}
 
-  const isFilled =
-    isPhone(phone) &&
-    password !== '' &&
-    confirm !== '' &&
-    name !== '' &&
-    birthDate.length === 10 &&
-    gender !== undefined;
-  // 잘못 채운 칸이 먼저고, 아직 채우지 않은 칸은 그다음이다.
-  const hasProblem =
-    passwordCheck.hasProblem || errors.birthDate || (name !== '' && errors.name);
-  const disabledReason = hasProblem
-    ? '표시된 항목을 고쳐 주세요'
-    : isFilled
-      ? undefined
-      : '모든 항목을 입력해 주세요';
-  return { errors, disabledReason };
+/** 버튼이 막힌 까닭. 잘못 채운 칸이 먼저고, 아직 채우지 않은 칸은 그다음이다. */
+export function getFormReason({ hasProblem, isFilled }: { hasProblem: boolean; isFilled: boolean }) {
+  if (hasProblem) return '표시된 항목을 고쳐 주세요';
+  return isFilled ? undefined : '모든 항목을 입력해 주세요';
+}
+
+/** 항목별 검사. 글은 docs/member-app/copy.md의 F2-07~10을 따른다. today는 한국 날짜다. */
+export function checkInfo(info: SignupInfo, today: string) {
+  const { phone, password, confirm } = info;
+  const personal = checkPersonal(info, today, SIGNUP_TOO_YOUNG);
+  const disabledReason = getFormReason({
+    hasProblem: checkPassword(password, confirm).hasProblem || personal.hasProblem,
+    isFilled: isPhone(phone) && password !== '' && confirm !== '' && personal.isFilled,
+  });
+  return { errors: personal.errors, disabledReason };
 }

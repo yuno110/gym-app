@@ -1,4 +1,11 @@
-import { notifyManager, onlineManager, QueryClient, queryOptions } from '@tanstack/react-query';
+import {
+  notifyManager,
+  onlineManager,
+  QueryClient,
+  queryOptions,
+  type QueryFilters,
+  type QueryKey,
+} from '@tanstack/react-query';
 
 import type {
   CalendarDays,
@@ -7,10 +14,13 @@ import type {
   ClassList,
   DisconnectPreview,
   MyCenters,
+  MyProfile,
   PassList,
+  Schedule,
 } from '../../../contracts/generated/member';
 import type { CallOptions, LoginOwner, MemberResult } from '../api/auth-tokens';
 import type { ApiResult } from '../api/result';
+import { addDays, addMonths, monthOf } from '../dates/calendar';
 
 /**
  * 답 없이 끊긴 조회를 실패로 보이기 전에 다시 보내는 간격과 횟수. 연결이 돌아왔다고 알린 뒤에도
@@ -79,6 +89,15 @@ export function createQueryClient() {
 /** 센터를 이용할 수 없게 됐다. 결과 자리에 이 값을 넣어 전에 받은 내용을 덮어쓴다. */
 export const ACCESS_LOST = 'access-lost';
 
+/**
+ * 새 예약을 받지 않는 센터에서 내 예약도 대기도 없는 수업이다(14의 STATE_CHANGED). 취소했거나, 이미 끝났거나,
+ * 예약하기 전에 센터가 닫혔다. 어느 쪽이든 이 수업에서 더 보거나 할 것이 없다.
+ */
+export const NOTHING_LEFT = 'nothing-left';
+
+/** 서버가 받는 가장 늦은 날짜. 예정된 일정은 여기까지 한 번에 읽는다. */
+const LAST_DAY = '9999-12-31';
+
 type Options = {
   client: QueryClient;
   /** session.call */
@@ -117,11 +136,18 @@ type Options = {
       range: { fromDate: string; untilDate: string },
       signal: AbortSignal,
     ): Promise<ApiResult<CalendarDays>>;
+    listMyBookings(
+      accessToken: string,
+      centerId: string,
+      range: { fromDate: string; untilDate: string },
+      signal: AbortSignal,
+    ): Promise<ApiResult<Schedule>>;
     previewDisconnect(
       accessToken: string,
       centerId: string,
       signal: AbortSignal,
     ): Promise<ApiResult<DisconnectPreview>>;
+    getProfile(accessToken: string, signal: AbortSignal): Promise<ApiResult<MyProfile>>;
   };
 };
 
@@ -132,6 +158,7 @@ type Options = {
 export function createMemberQueries({ client, call, allowRenewal, api }: Options) {
   const centersKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'my-centers'];
   const searchKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'search'];
+  const profileKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'profile'];
   const centerKey = ({ userId, sessionId }: LoginOwner, centerId: string) => [
     userId,
     sessionId,
@@ -168,25 +195,68 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
     }
   }
 
+  /** 받아 둔 09에서 새 예약을 받지 않는 센터인지 */
+  const isClosed = (owner: LoginOwner, centerId: string) =>
+    client
+      .getQueryData<MyCenters>(centersKey(owner))
+      ?.active?.some((center) => center.centerId === centerId && !center.canBrowseClasses) === true;
+
+  /** 센터의 본인 일정(16) 가운데 period의 것만 읽는다. 예정인지 지났는지는 서버가 정한다. */
+  async function readSchedule(
+    owner: LoginOwner,
+    centerId: string,
+    range: { fromDate: string; untilDate: string },
+    period: Schedule[number]['period'],
+    signal: AbortSignal,
+  ): Promise<Schedule | typeof ACCESS_LOST> {
+    const schedule = await readInCenter(owner, (token) =>
+      api.listMyBookings(token, centerId, range, signal),
+    );
+    return schedule === ACCESS_LOST ? schedule : schedule.filter((item) => item.period === period);
+  }
+
   /**
    * 화면에 붙어 있는 조회를 처음부터 다시 읽는다. 기다리던 요청은 버리고 실패 안내도 지운다.
    * 조회 요청만 끊는다. 진행 중인 토큰 갱신(A5)은 끝까지 두고, 새 조회도 그 결과를 함께 기다린다.
    */
-  function readAgain() {
+  function restart(filters: QueryFilters = {}) {
     allowRenewal();
     notifyManager.batch(() => {
-      for (const query of client.getQueryCache().findAll({ type: 'active' })) {
+      for (const query of client.getQueryCache().findAll({ ...filters, type: 'active' })) {
         if (query.state.data === undefined) query.reset();
         else if (hasFailed(query.state)) query.setState({ status: 'success', error: null });
       }
-      void client.refetchQueries({ type: 'active' });
+      void client.refetchQueries({ ...filters, type: 'active' });
     });
+  }
+
+  /** 화면에 보이는 것을 모두 다시 읽는다. */
+  const readAgain = () => restart();
+
+  const centers = (owner: LoginOwner) =>
+    queryOptions({
+      queryKey: centersKey(owner),
+      queryFn: ({ signal }) => read((token) => api.listMyCenters(token, signal)),
+    });
+
+  /** 09를 새로 읽어 한국의 오늘을 얻는다. 이미 읽는 중이면 그 답을 함께 기다린다. */
+  async function readToday(owner: LoginOwner): Promise<string> {
+    try {
+      return (await client.fetchQuery({ ...centers(owner), staleTime: 0 })).today;
+    } catch (error) {
+      if (!(error instanceof ReadError) || error.lost !== 'network') throw error;
+      // 09가 이미 여러 번 다시 보낸 뒤다. 부른 조회가 그만큼을 또 되풀이하지 않게 한다.
+      throw new ReadError({ kind: 'no-response', reason: 'network' }, 'timeout');
+    }
   }
 
   let network: string | null | undefined;
 
   return {
     readAgain,
+
+    /** 한 화면의 여러 조회 가운데 실패한 것 하나만 다시 읽는다. */
+    readPart: (queryKey: QueryKey) => restart({ queryKey }),
 
     /**
      * 휴대폰이 지금 쓰는 망의 종류를 알린다. 끊겼으면 null이다. 휴대폰 데이터에서 와이파이로 넘어갈
@@ -201,11 +271,7 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
     },
 
     /** 09 */
-    centers: (owner: LoginOwner) =>
-      queryOptions({
-        queryKey: centersKey(owner),
-        queryFn: ({ signal }) => read((token) => api.listMyCenters(token, signal)),
-      }),
+    centers,
 
     /** 05. 검색어마다 다른 칸이라 늦게 온 이전 검색어의 결과가 지금 목록을 덮지 않는다. */
     search: (owner: LoginOwner, query: string) =>
@@ -228,39 +294,60 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
     },
 
     /**
-     * 예약이나 대기가 바뀌었다. 09, 17과 보고 있는 13·14·15를 다시 읽고, 모두 읽었으면 true다.
-     * 수강권 탭은 가려져 있어도 바로 맞도록 17은 늘 다시 읽고, 보고 있지 않은 날의 수업은 버린다.
-     * action은 처리된 뒤의 내 상태다. 목록을 다시 읽지 못해도 예약하기가 남지 않도록 먼저 바꿔 둔다.
+     * 예약이나 대기가 바뀌었다. 09, 17과 보고 있는 13~16을 다시 읽고, 모두 읽었으면 true다.
+     * 수강권 탭은 가려져 있어도 바로 맞도록 17은 늘 다시 읽는다. 보고 있지 않은 날의 수업과 내 일정은
+     * 버려서 그 화면을 열 때 새로 읽는다.
+     * change는 처리된 일의 결과이고, 처리되지 않았으면 없다. 예약했거나 대기하면 목록을 다시 읽지 못해도
+     * 예약하기가 남지 않도록 먼저 바꿔 둔다. 새 예약을 받지 않는 센터에서 취소하면 14를 다시 읽지 않는다.
      */
     async refreshClass(
       owner: LoginOwner,
       { centerId, classId }: { centerId: string; classId: string },
-      action?: 'confirmed' | 'waiting',
+      change?: 'confirmed' | 'waiting' | 'cancelled',
     ): Promise<boolean> {
       const center = centerKey(owner, centerId);
-      for (const part of ['classes', 'calendar', 'class']) {
+      const detail = this.classDetail(owner, centerId, classId);
+      const ended = change === 'cancelled' && isClosed(owner, centerId);
+      for (const part of ['classes', 'calendar', 'class', 'upcoming', 'past']) {
         client.removeQueries({ queryKey: [...center, part], type: 'inactive' });
       }
-      if (action) {
+      const sheet = client.getQueryCache().find({ queryKey: detail.queryKey });
+      if (change && change !== 'cancelled') {
         client.setQueriesData<ClassList | typeof ACCESS_LOST>(
           { queryKey: [...center, 'classes'] },
           (cards) =>
             Array.isArray(cards)
-              ? cards.map((card) => (card.classId === classId ? { ...card, action } : card))
+              ? cards.map((card) => (card.classId === classId ? { ...card, action: change } : card))
               : cards,
         );
       }
       const passes = this.passes(owner, centerId);
       await client.cancelQueries(passes);
       const keys = [centersKey(owner), center];
-      const reads = keys.map((queryKey) => client.refetchQueries({ queryKey }));
+      const reads = keys.map((queryKey) =>
+        client.refetchQueries({ queryKey, predicate: (query) => !ended || query !== sheet }),
+      );
       // 보고 있는 화면이 없으면 위에서 빠지므로 따로 읽는다. 이미 읽는 중이면 그 답을 함께 기다린다.
       await Promise.all([...reads, client.fetchQuery({ ...passes, staleTime: 0 }).catch(() => {})]);
+      if (ended && sheet) client.setQueryData(detail.queryKey, NOTHING_LEFT);
+      const closed = isClosed(owner, centerId);
+      // 시트를 닫았거나 그사이 센터가 닫혀 화면이 사라졌으면 위에서 14를 읽지 못했다. 처리되지 않은 까닭을
+      // 알릴 수 있게 따로 읽는다.
+      if (closed && !change && !sheet?.isActive()) {
+        await client.fetchQuery({ ...detail, staleTime: 0 }).catch(() => {});
+      }
+      // 닫힌 센터의 13과 15는 읽을 수 없는 것이 맞고, 닫힌 화면이 방금 읽기 시작한 것은 그 화면이 알린다.
+      const unread = closed ? ['classes', 'calendar'] : [];
       return keys.every((queryKey) =>
         client
           .getQueryCache()
-          .findAll({ queryKey, predicate: (query) => !query.isDisabled() || query.isFetched() })
-          .every(({ state }) => state.status === 'success'),
+          .findAll({
+            queryKey,
+            predicate: (query) =>
+              (!query.isDisabled() || query.isFetched()) &&
+              !unread.includes(String(query.queryKey[center.length])),
+          })
+          .every(({ state }) => state.status === 'success' || (closed && state.status === 'pending')),
       );
     },
 
@@ -290,13 +377,66 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
           ),
       }),
 
-    /** 14. 센터는 그대로인데 ACCESS_LOST가 오면 그 수업만 더 볼 수 없게 된 것이다. */
+    /**
+     * 14. 센터는 그대로인데 ACCESS_LOST가 오면 그 수업만 더 볼 수 없게 된 것이다. NOTHING_LEFT인데
+     * 09에서는 아직 예약을 받는 센터였으면 09도 다시 읽는다.
+     */
     classDetail: (owner: LoginOwner, centerId: string, classId: string) =>
       queryOptions({
         queryKey: [...centerKey(owner, centerId), 'class', classId],
-        queryFn: ({ signal }) =>
-          readInCenter(owner, (token) => api.getClass(token, classId, signal)),
+        queryFn: async ({ signal }): Promise<
+          ClassDetail | typeof ACCESS_LOST | typeof NOTHING_LEFT
+        > => {
+          try {
+            return await readInCenter(owner, (token) => api.getClass(token, classId, signal));
+          } catch (error) {
+            if (!(error instanceof ReadError) || error.code !== 'STATE_CHANGED') throw error;
+            if (!isClosed(owner, centerId)) {
+              void client.invalidateQueries({ queryKey: centersKey(owner) });
+            }
+            return NOTHING_LEFT;
+          }
+        },
       }),
+
+    /**
+     * 16. 예정된 본인의 예약과 대기를 끝까지 읽는다. 휴대폰의 날짜는 틀릴 수 있어, 읽을 때마다
+     * 09부터 새로 읽고 거기서 받은 오늘을 쓴다.
+     */
+    upcoming: (owner: LoginOwner, centerId: string) =>
+      queryOptions({
+        queryKey: [...centerKey(owner, centerId), 'upcoming'],
+        queryFn: async ({ signal }) => {
+          const today = await readToday(owner);
+          if (today >= LAST_DAY) return [];
+          const range = { fromDate: today, untilDate: LAST_DAY };
+          return await readSchedule(owner, centerId, range, 'upcoming', signal);
+        },
+      }),
+
+    /** 16. 한 달('YYYY-MM')의 지난 수업. 이번 달은 오늘까지 읽는다. today는 09로 받은 오늘이다. */
+    past: (owner: LoginOwner, centerId: string, month: string, today: string) => {
+      const untilDate = month === monthOf(today) ? addDays(today, 1) : `${addMonths(month, 1)}-01`;
+      const range = { fromDate: `${month}-01`, untilDate };
+      return queryOptions({
+        queryKey: [...centerKey(owner, centerId), 'past', month, untilDate],
+        queryFn: ({ signal }) => readSchedule(owner, centerId, range, 'past', signal),
+      });
+    },
+
+    /** X2 */
+    profile: (owner: LoginOwner) =>
+      queryOptions({
+        queryKey: profileKey(owner),
+        queryFn: ({ signal }) => read((token) => api.getProfile(token, signal)),
+      }),
+
+    /** 프로필을 저장했다. X2를 다시 읽고, 읽었으면 true다. */
+    async refreshProfile(owner: LoginOwner): Promise<boolean> {
+      const queryKey = profileKey(owner);
+      await client.refetchQueries({ queryKey });
+      return client.getQueryState(queryKey)?.status !== 'error';
+    },
 
     /**
      * 11. 확인창을 열 때마다 새로 읽도록 닫으면 바로 버린다. 연결을 끊는 동안에도 확인창에 남아

@@ -3,6 +3,8 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import type { HostInstance } from 'react-native';
 
+import { Button } from '../components/button';
+import { Card } from '../components/card';
 import { Notice } from '../components/notice';
 import { RefreshingCard } from '../components/refreshing';
 import { Screen } from '../components/screen';
@@ -18,8 +20,11 @@ type Props = {
   title: string;
   /** 시안에 제목이 보이지 않는 탭. 낭독에만 남긴다. */
   titleHidden?: boolean;
-  /** 이 탭의 내용을 읽는 조회와, 다시 읽지 못했을 때의 제목 */
-  read?: { query: UseQueryResult<unknown>; failedTitle: string };
+  /**
+   * 이 탭의 내용을 읽는 조회와, 다시 읽지 못했을 때의 제목. failedDescription은 읽을 때까지 할 수 없는
+   * 일이 있을 때만 주고, 이때는 다시 시도 버튼도 보인다.
+   */
+  read?: { query: UseQueryResult<unknown>; failedTitle: string; failedDescription?: string };
   /** 이 값이 바뀌면 맨 위로 올린다. */
   topKey?: string;
   children?: ReactNode;
@@ -63,7 +68,13 @@ export function TabScreen({ title, titleHidden, read, topKey, children }: Props)
         active={active}
         topKey={topKey}
       >
-        {notice && <Notice kind="warn" {...notice} />}
+        {notice && (offline || !read?.failedDescription) && <Notice kind="warn" {...notice} />}
+        {notice && !offline && read?.failedDescription && (
+          <Card>
+            <Notice kind="warn" title={notice.title} description={read.failedDescription} />
+            <Button kind="secondary" label="다시 시도" onPress={memberQueries.readAgain} />
+          </Card>
+        )}
         {refreshing && <RefreshingCard text="새로 확인하는 중" />}
         {children}
       </Screen>

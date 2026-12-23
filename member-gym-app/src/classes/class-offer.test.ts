@@ -4,12 +4,14 @@ import test from 'node:test';
 import type { ClassDetail } from '../../../contracts/generated/member/index.ts';
 import type { Command } from '../commands/commands.ts';
 import type { Pass } from '../passes/pass-view.ts';
+import { NOTHING_LEFT } from '../queries/member-queries.ts';
 import {
   findUsedPass,
   getBlockCode,
   getBlockedNotice,
   getCancelOffer,
   getCheckingNotice,
+  getEndedNotice,
   getNewOffer,
   getOutcomeNotice,
   getSheetButton,
@@ -236,15 +238,62 @@ test('거절되면 차감되지 않았다고 알리고 회원이 다음 일을 �
 });
 
 test('처리하지 못했거나 결과를 볼 수 없으면 그렇게 알린다', () => {
-  const failed = getOutcomeNotice('cancel_booking', { kind: 'expired', refreshed: true }, detail());
+  const seen = detail();
+  const failed = getOutcomeNotice('cancel_booking', { kind: 'expired', refreshed: true }, detail(), seen);
   assert.equal(failed?.title, '예약을 취소하지 못했어요');
   const busy = { kind: 'rejected', code: 'TEMPORARILY_UNAVAILABLE', refreshed: true } as const;
-  assert.equal(getOutcomeNotice('book_class', busy, detail())?.title, '예약하지 못했어요');
+  assert.equal(getOutcomeNotice('book_class', busy, detail(), seen)?.title, '예약하지 못했어요');
   assert.equal(
-    getOutcomeNotice('book_class', { kind: 'denied', refreshed: true }, detail())?.title,
+    getOutcomeNotice('book_class', { kind: 'denied', refreshed: true }, detail(), seen)?.title,
     '이 예약의 결과를 확인할 수 없어요',
   );
-  assert.equal(getOutcomeNotice('book_class', { kind: 'done', refreshed: false }, detail()), null);
+  const done = { kind: 'done', refreshed: false } as const;
+  assert.equal(getOutcomeNotice('book_class', done, detail(), seen), null);
+});
+
+test('더 할 것이 없는 수업이면 하려던 일이 이미 끝났다고 알리고 다시 하라고 하지 않는다', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-13T06:59:59Z') });
+  const waiting = mine('waiting', { canCancelWait: true });
+  assert.deepEqual(getEndedNotice('cancel_booking', mine('confirmed')), {
+    kind: 'info',
+    title: '이미 취소된 예약이에요',
+    description: '최신 상태로 다시 보여 드려요.',
+  });
+  // 취소 마감 전에 끝났으면 다른 곳에서 취소한 것이라 마감이 지났다고 하지 않는다.
+  assert.deepEqual(getEndedNotice('cancel_wait', waiting), {
+    kind: 'info',
+    title: '대기가 이미 끝났어요',
+    description: '최신 상태로 다시 보여 드려요.',
+  });
+  t.mock.timers.setTime(Date.parse('2027-01-13T07:00:00Z'));
+  assert.deepEqual(getEndedNotice('cancel_wait', waiting), {
+    kind: 'info',
+    title: '대기가 이미 끝났어요',
+    description: '취소 마감이 지나 대기가 끝났어요. 횟수는 차감되지 않았어요.',
+  });
+  assert.deepEqual(getEndedNotice('book_class', detail()), {
+    kind: 'warn',
+    title: '예약되지 않았어요',
+    description: '횟수는 차감되지 않았어요.',
+  });
+  assert.deepEqual(getEndedNotice('join_waitlist', detail({ action: 'join_waitlist' })), {
+    kind: 'warn',
+    title: '대기를 신청하지 못했어요',
+    description: '횟수는 차감되지 않았어요.',
+  });
+});
+
+test('보낸 뒤 더 할 것이 없는 수업이 됐으면 거절된 까닭 대신 이미 끝났다고 알린다', () => {
+  const seen = mine('confirmed');
+  const title = (outcome: Parameters<typeof getOutcomeNotice>[1]) =>
+    getOutcomeNotice('cancel_booking', outcome, NOTHING_LEFT, seen)?.title;
+  assert.equal(title({ kind: 'expired', refreshed: true }), '이미 취소된 예약이에요');
+  assert.equal(
+    title({ kind: 'rejected', code: 'STATE_CHANGED', refreshed: true }),
+    '이미 취소된 예약이에요',
+  );
+  assert.equal(title({ kind: 'done', refreshed: true }), undefined);
+  assert.equal(title({ kind: 'denied', refreshed: true }), '이 예약의 결과를 확인할 수 없어요');
 });
 
 test('결과를 한 번 물어도 모르면 다시 하지 말라고 알린다', () => {

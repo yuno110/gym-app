@@ -380,6 +380,7 @@
 | F7-62 | 안내 설명 · `7#phone-unknown` | 번호가 바뀌었는지 아직 알 수 없어요. 다시 바꾸지 말고 결과 확인을 눌러 주세요. | 번호가 바뀌었는지 아직 알 수 없어요. 다시 바꾸지 말고 결과 확인을 눌러 주세요. | 07-api-specification.md:213 X2만 다시 시도한다, F8-27과 같은 꼴. 2026-12-22 확정 79번 |  |
 | F7-63 | 안내 제목 · `7#phone-other` | 다른 기기에서 번호가 바뀌었어요 | 다른 기기에서 번호가 바뀌었어요 | 07-api-specification.md:210~212 X2의 번호가 새 번호도 이전 번호도 아닌 경우, 규칙 1.5 제목은 무슨 일. 2026-12-22 확정 80번 |  |
 | F7-64 | 안내 설명 · `7#phone-other` | 이제 아래 번호로 로그인해요. | 이제 아래 번호로 로그인해요. | 02-requirements.md:286 휴대폰 번호는 로그인 아이디, F7-28과 같은 꼴. 2026-12-22 확정 81번 |  |
+| F7-65 | 안내 제목 · 시안에 없는 상태(프로필 저장이 일시 오류로 안 되거나 10분이 지남) | (새 문구) | 프로필을 저장하지 못했어요 | F7-36과 같은 꼴. 설명은 “잠시 뒤에 다시 시도해 주세요.”. 2026-12-24 사용자 확정 |  |
 
 ### 2.10 흐름 8 · 센터 관리·연결 끊기
 
@@ -564,6 +565,8 @@
 | F12-22 | 빈 화면 제목 · `12#past-error` | (새 문구) | 지난 수업을 불러오지 못했어요 | screen-flows.md:323 |  |
 | F12-23 | 안내 설명 · `12#cancel-limit` | (새 문구) | 취소 가능 횟수가 남지 않았어요. | 02 BKG-13, 안내 제목은 원문 “이 예약은 앱에서 취소할 수 없어요”(screen-flows.md:303) |  |
 | F12-24 | 소제목(가장 가까운 일정 카드) · `12#my` `12#my-profile-error` `12#my-profile-saved` `12#sheet-b1` `12#cancel-dialog` `12#cancel-busy` `12#cancel-done` `12#cancel-limit` `12#sheet-b0` `12#sheet-b2` `12#wait-cancel-dialog` `12#wait-cancel-busy` `12#wait-cancel-done` `12#wait-promoted` `14#my` `14#sheet-b1` `14#cancel-dialog` `14#cancel-busy` `14#cancel-done` `14#sheet-b0` `14#cancel-closed` `14#cancel-limit` `14#cancel-checking` `14#cancel-unknown` `14#my-unknown` `14#sheet-b2` `14#wait-cancel-dialog` `14#wait-cancel-busy` `14#wait-cancel-done` `14#wait-cancel-ended` `14#wait-ended` `14#unknown` `14#unknown-sheet` `14#offline` `14#offline-sheet` `14#resumed-wait-promoted` `14#resumed-promoted-sheet` `14#resumed-wait-ended` `14#resumed-wait-kept` | 다음 수업 | 다음 수업 | 02 MY-02 내 일정의 첫 카드. 2026-12-22 확정 48번 |  |
+| F12-25 | 목록의 요일과 시각 · 시안에 없는 상태(오늘과 해가 다른 일정) | (새 문구) | {년}년 ({요일}) {시각}<br>예: 2027년 (화) 19:00 | 날짜 칸에는 달과 일만 있어 해를 앞에 적는다. 2026-12-24 사용자 확정 |  |
+| F12-26 | 로딩 표시 · 시안에 없는 상태(지난 수업을 처음 읽는 중) | (새 문구) | 지난 수업을 불러오는 중 | F7-01과 같은 꼴. 2026-12-24 사용자 확정 |  |
 
 ### 2.15 흐름 7~12 밑줄로 표시하지 못하는 글(속성 값·낭독 전용)
 

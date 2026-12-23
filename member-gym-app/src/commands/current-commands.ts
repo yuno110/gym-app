@@ -20,10 +20,15 @@ export const commands = createCommands({
   api,
   refresh(owner, command, done, lesson) {
     if (lesson) {
-      const booked = done && command.operation === 'book_class' && 'confirmed';
-      const waited = done && command.operation === 'join_waitlist' && 'waiting';
-      return memberQueries.refreshClass(owner, lesson, booked || waited || undefined);
+      const change =
+        command.operation === 'book_class'
+          ? 'confirmed'
+          : command.operation === 'join_waitlist'
+            ? 'waiting'
+            : 'cancelled';
+      return memberQueries.refreshClass(owner, lesson, done ? change : undefined);
     }
+    if (command.operation === 'update_profile') return memberQueries.refreshProfile(owner);
     if (done && command.operation === 'disconnect_center') {
       memberQueries.dropCenter(owner, command.centerId);
     }

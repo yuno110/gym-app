@@ -9,6 +9,10 @@ const owner = { userId: 'u1', sessionId: 's1' };
 const join: Action = { operation: 'request_join', centerId: 'c1', input: { termId: 't1' } };
 const cancel: Action = { operation: 'cancel_join', centerId: 'c1', input: { joinRequestId: 'j1' } };
 const reorder: Action = { operation: 'reorder_centers', input: { centerIds: ['c2', 'c1'] } };
+const profile: Action = {
+  operation: 'update_profile',
+  input: { name: '하늘', birthDate: '2000-05-06', gender: 'female' },
+};
 const disconnect: Action = { operation: 'disconnect_center', centerId: 'c1', input: {} };
 
 const ok = { kind: 'success', data: {} } as const;
@@ -93,15 +97,17 @@ test('결과를 모르는 동안 같은 센터에는 다시 보내지 않고 다
   assert.equal(calls.length, 2);
 });
 
-test('순서 저장은 센터의 변경과 함께 보낼 수 있고, 저장끼리는 하나만 보낸다', async (t) => {
-  const { commands, calls, settle } = setUp(t, { send: ['hang', 'hang'] });
+test('순서와 프로필 저장은 다른 변경과 함께 보낼 수 있고, 같은 저장은 하나만 보낸다', async (t) => {
+  const { commands, calls, settle } = setUp(t, { send: ['hang', 'hang', 'hang'] });
   void commands.run(owner, disconnect);
   void commands.run(owner, reorder);
   assert.deepEqual(await commands.run(owner, reorder), { kind: 'dropped' });
+  void commands.run(owner, profile);
+  assert.deepEqual(await commands.run(owner, profile), { kind: 'dropped' });
   await settle();
   assert.deepEqual(
     calls.map(({ command }) => command.operation),
-    ['disconnect_center', 'reorder_centers'],
+    ['disconnect_center', 'reorder_centers', 'update_profile'],
   );
 });
 
@@ -382,6 +388,7 @@ const savedAt = (pressedAt?: number) => ({
 });
 
 for (const [name, action] of [
+  ['04', profile],
   ['06', join],
   ['07', cancel],
   ['08', { ...cancel, operation: 'delete_rejected_join' } as Action],

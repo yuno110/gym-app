@@ -9,6 +9,7 @@ import {
   joinWaitlist,
   reorderCenters,
   requestJoin,
+  updateProfile,
   type MemberQueryResult,
 } from '../../../contracts/generated/member';
 import { hasNewWarning } from '../classes/class-offer';
@@ -22,6 +23,11 @@ import type { ApiResult } from './result';
 export function send(auth: string, command: Command): Promise<ApiResult<unknown>> {
   const { requestId } = command;
   switch (command.operation) {
+    // 04
+    case 'update_profile': {
+      const body = { ...command.input, requestId };
+      return callApi((signal) => updateProfile({ auth, body, signal }));
+    }
     // 06
     case 'request_join': {
       const path = { centerId: command.centerId };
@@ -85,7 +91,9 @@ const stateChanged = {
 
 /**
  * 신청은 센터가 지금도 새 등록을 받을 때만 다시 보낸다. 예약, 대기 신청과 예약 취소는 회원이 보지 못한
- * 취소 불가·재예약 불가 안내가 새로 생겼으면 보내지 않는다. 나머지는 서버의 판정에 맡긴다.
+ * 취소 불가·재예약 불가 안내가 새로 생겼으면 보내지 않는다. 나머지는 서버의 판정에 맡긴다. 취소할 예약이
+ * 이미 없으면(정지한 센터의 14는 STATE_CHANGED) 새로 알릴 것이 없다. 그대로 보내면, 처음 요청이 늦게라도
+ * 처리됐을 때는 서버가 그 결과를 주고 아니면 거절한다.
  */
 export async function checkResend(
   auth: string,
@@ -94,6 +102,13 @@ export async function checkResend(
 ): Promise<ApiResult<unknown>> {
   if (lesson && command.operation !== 'cancel_wait') {
     const result = await getClass(auth, lesson.classId);
+    if (
+      command.operation === 'cancel_booking' &&
+      result.kind === 'rejected' &&
+      result.code === 'STATE_CHANGED'
+    ) {
+      return { kind: 'success', data: null };
+    }
     if (result.kind !== 'success') return result;
     return hasNewWarning(command, lesson, result.data) ? stateChanged : result;
   }
