@@ -9,6 +9,15 @@ gym:
   jobs:
     # 통합 시험은 같은 DB를 공유한다. 예약 등록 시험에서만 스케줄러를 켠다.
     enabled: false
+  push:
+    # 모든 시험에서 알림이 생길 때 발송 대기도 만든다. 작업자는 푸시 시험이 직접 부른다.
+    # 주소는 아무도 듣지 않는 로컬 포트다. 외부 주소로 나가는 요청은 LocalOnlyNetwork가 막는다.
+    enabled: true
+    worker: false
+    base-url: http://127.0.0.1:1
+    request-timeout: 1s
+    access-token: expo-access-token-for-test
+    reference-keys: "1:dGVzdC1vbmx5LXB1c2gtcmVmZXJlbmNlLWtleS0wMSE="
   auth:
     jwt:
       secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQta2V5LWZvci1ndW0tYXV0aC10ZXN0cw==

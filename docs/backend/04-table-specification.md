@@ -72,7 +72,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `name` | `text` | 회원 입력 실명 |
 | `birth_date` | `date` | 회원 입력 생년월일 |
 | `gender` | `text` | 회원 선택 male / female |
-| `push_enabled` | `boolean` | 전체 푸시, 기본 true. 저장(31)과 조회(X2)는 후속 |
+| `push_enabled` | `boolean` | 전체 푸시, 기본 true. V37의 31이 저장하고 X2가 돌려준다 |
 
 - **DB** · F(auth_user_id) → 31 계정(id). U(auth_user_id), U(phone). 번호는 `^8210[0-9]{8}$`, 이름은 공백 제거 후 비어 있지 않아야 한다.
 - **조회** · 두 U로 signup_status의 계정 확인과 is_registered의 번호 존재 확인을 처리한다.
@@ -575,6 +575,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 - **조회** · PK로 전체 목록과 한 종류를 모두 조회한다.
 - **처리** · 회원 set_push_preferences가 삽입·수정한다. 관리자는 접근 불가다. 시스템은 누락을 켜짐으로 보고 01 전체 스위치와 AND로 발송만 제어한다. 탈퇴 시 삭제한다.
 - **예** · N1, promoted, false.
+- **구현** · [V37](../../backend/src/main/resources/db/migration/V37__push_preferences_and_delivery.sql). 행이 없으면 켜짐이라 기존 회원의 행을 미리 만들지 않는다.
 
 <a id="s23"></a>
 
@@ -610,12 +611,17 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `approved_attempt` | `integer?` | 기본 NULL. 현 점유에서 발송을 승인한 시도 번호 |
 | `available_at` | `timestamptz` | 서버가 정한 최초·재시도 가능 시각 |
 | `lease_until` | `timestamptz?` | 작업 점유 만료 |
-| `last_error_code` | `text?` | 발송기가 정규화한 오류 코드 |
+| `last_error_code` | `text?` | 발송기가 정규화한 오류 코드(영문 소문자와 밑줄) |
+| `ticket_id` | `text?` | 업체가 신호를 받고 준 번호. 영수증을 확인하면 지운다 |
+| `ticket_at` | `timestamptz?` | 번호를 받은 시각. 하루가 지나면 확인을 그만둔다 |
+| `ticket_registered_at` | `timestamptz?` | 보낼 때의 23 등록 시각. 늦은 영수증이 새 등록을 지우지 않게 대조한다 |
+| `receipt_due_at` | `timestamptz?` | 다음에 영수증을 물을 시각 |
 
 - **DB** · U(notification_id,device_id), F(member_id,notification_id) → notifications(member_id,id), F(member_id,device_id) → push_devices(member_id,id), 둘 다 ON DELETE CASCADE. attempts ≥ 0, sending일 때만 lease_until 필수다. approved_attempt는 NULL 또는 attempts와 같은 양수다.
 - **조회** · (status,available_at)로 준비 건, (lease_until) WHERE status=sending으로 점유 만료, (device_id)로 기기 삭제 시 자식을 찾는다.
 - **처리** · 회원·관리자 접근 불가다. 생성 당시 발송 가능한 기기만 추가한다. 커밋 후 전용 작업자가 조건부 점유하고 직전 소유·세션·두 설정·현재 센터 연결(등록 결과와 관리자 해제 요약은 제외)를 재검사한다. 불허는 skipped, 성공 sent, 재시도는 pending, 최종 실패 failed다. 만료 점유를 회수하고 시도 번호까지 맞을 때만 결과를 반영한다. 등록 교체·표시 이력 유실 복구 등으로 부모 기기를 삭제하면 모든 상태의 발송 행도 제거한다. 새 기기에 이전 발송을 복사하지 않는다. 외부 응답 유실에 따른 중복은 알림 id로 구별한다. S6는 재점유를 포함해 승인 번호를 NULL로 초기화한다. S7은 유효 점유와 NULL을 조건으로 허용 시 attempts를 approved_attempt에 원자적으로 기록한 한 건만 반환한다. 중복은 무변경 0건이며 S8은 같은 승인 번호도 확인한다. 준비 거래의 롤백이 확정된 경우에만 유효한 같은 점유로 준비를 재시도한다. 승인 응답 유실은 발송 없이 만료 후 재점유하고 업체 응답 유실은 S8에서 재시도 대기로 돌려 외부 중복이 가능하다.
 - **예** · N1, 알림 F1, V1, pending, 0, 16일 10시.
+- **구현** · [V37](../../backend/src/main/resources/db/migration/V37__push_preferences_and_delivery.sql). 티켓 열 네 개는 업체의 영수증 확인에 필요해 더했다. 네 열은 함께 있거나 함께 NULL이고 sent에만 있다. V37 전에 쌓인 21에는 24를 만들지 않는다. 30일이 지난 21과 함께 연쇄로 지워진다.
 
 ## 실행과 운영
 

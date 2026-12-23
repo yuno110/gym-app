@@ -138,6 +138,54 @@ core.check_terms(kinds:s[],term_ids:uuid[]) → 확인된 id[]는 02에서 종�
 - **거래 경계** · 성공한 변경의 기록은 업무와 한 거래다. 응답을 잃거나 서버가 멈춰도 업무와 함께 남고, 기록할 수 없으면 업무도 확정되지 않는다. 조회·거절·오류·재전송은 업무 거래 밖의 짧은 거래로 저장한다. 업무가 되돌려져도 실패 기록은 남는다.
 - **로그인 이력** · `admin_fail`·`admin_finish`·`admin_password`·`admin_logout`에 44 기록을 더했다. 직원에게는 아무것도 남지 않는다.
 
+<a id="push-v37"></a>
+
+### 푸시 설정과 발송 (V37)
+
+위 [8절](#notify)의 규칙을 아래 함수로 만들었다. 작업자 함수는 모두 첫 인자로 시각 t를 받고 `greatest(t, clock_timestamp())`로 판정한다. 회원이나 관리자 문맥에서 부르면 거절한다.
+
+| 함수 | 처리 |
+|---|---|
+| `set_push_preferences(t,input,R)` | 01 행을 잠그고 보낸 항목만 저장한다. 공통 25 결과를 남기며 X8이 같은 규칙으로 입력을 정규화한다 |
+| `create_push_outbox()` | 21 INSERT 문장이 끝날 때 도는 트리거. 알림이 생기는 길이 늘어도 빠지지 않는다. 한 문장의 알림 전체를 한 번에 처리하고 기기를 id 순서로 FOR KEY SHARE 잠근다 |
+| `due_push(t,limit)` | 도래한 pending과 점유가 끝난 sending의 id. 잠그지 않는다 |
+| `claim_push(t,id,lease_seconds)` | 8절 1번. 이미 6번 시도한 채 점유가 끝난 행은 failed(`lease_expired`)로 끝낸다 |
+| `prepare_push(t,id,attempt)` | 8절 2번. `ready`와 발송 값 또는 `skipped`를 준다. 참조는 Spring이 만든다. 알림이 생긴 지 24시간이 지났으면 skipped(`expired`), 그 밖의 불허는 skipped(`not_receivable`)다 |
+| `finish_push(t,id,attempt,result,error_code,V,S,registered_at,ticket)` | 8절 3번. result는 sent·retry·failed·unregistered다. retry는 다음 간격이 없으면 failed가 된다 |
+| `close_push(t,all,limit)` | 켜져 있으면 24시간 넘게 밀린 pending을 skipped(`expired`)로, 꺼져 있으면 남은 pending과 점유가 끝난 sending을 모두 skipped(`disabled`)로 끝낸다 |
+| `claim_receipts(t,limit)`·`finish_receipt(t,id,ticket,result,error_code)` | 티켓을 받은 지 15분 뒤부터 15분마다 영수증을 확인한다. 24시간이 지나면 그만둔다. 일시 오류면 다시 pending, 무효 토큰이면 보낼 때와 같은 등록만 지운다 |
+| `read_push(t,id,V,S,registered_at,expires_at,current_V)` | 8절 5번. 참조는 Spring이 풀어 값으로 넘긴다 |
+| `resume_push(t,V)` | 8절 6번. 시도한 적이 있고 skipped가 아닌 행을 최신순으로 준다. failed도 포함한다 |
+| `skip_disconnected_push(C,N)` | `core.disconnect`가 12·38 거래에서 부른다. 그 회원의 23을 id순 FOR KEY SHARE로 잠근 뒤 24를 바꾼다. 34는 계정 삭제 연쇄로 24가 사라진다 |
+
+- **순서** · 23 → 24 순으로 잠근다. 업체를 부르는 동안에는 DB 거래를 열어 두지 않는다. 겹치는 일끼리의 순서는 [아래 표](#push-locks)에 있다.
+- **재시도** · 30초 → 2분 → 10분 → 1시간 → 6시간이라 최대 6번 시도한다. 알림이 생긴 지 24시간이 지나면 남은 횟수와 관계없이 끝난다.
+- **발송 스위치** · `gym.push.enabled`(기본 꺼짐)를 DB 연결마다 설정값 `gym.push_enabled`로 넘긴다. 꺼져 있으면 24를 만들지 않아 나중에 켜도 밀린 것이 나가지 않는다.
+- **작업자** · 발송은 `@Scheduled`가 아니라 자기 스레드 하나로 5초마다 돈다. ShedLock을 쓰지 않고 행 점유로 여러 서버의 중복을 막는다. 한 요청에 최대 100건을 보낸다.
+
+<a id="push-locks"></a>
+
+**23과 24의 잠금 순서** · 알림을 만드는 업무는 그 회원의 23을 KEY SHARE로 잠그고 커밋까지 쥔다. 폐강처럼 여러 회원에게 차례로 알리면 23을 잡는 순서가 회원 순서라 id순이 아니다. 그래서 23을 지우는 쪽이 아래 규칙을 지킨다. 세션까지 지우는 일의 전체 순서는 01 → 32 → 23 → 24다.
+
+| 일 | 잠금 순서 | 교착을 막는 방법 |
+|---|---|---|
+| 알림 생성 트리거 | 01·21(FK) → 23 KEY SHARE → 24 추가 | 한 문장 안에서는 id순. 문장 사이의 순서는 정해지지 않는다 |
+| 연결 해제 12·38 | 01 → 05 → 23 KEY SHARE(id순) → 24 → 이후 알림의 23 | 24보다 23이 먼저다 |
+| 기기 등록 32 | 01 → 32 → 23(자기 기기와 같은 토큰의 기기) → 24 연쇄 | `lock_push_devices`. 둘을 한꺼번에 잡지 못하면 모두 놓고 다시 시도한다 |
+| 로그아웃 E1 | 01 → 32 → 23 하나 → 24 연쇄 | 갱신 토큰 재사용과 같은 32 → 23 순서다 |
+| 다른 세션 종료 A4 | 계정 잠금 → 32(id순) → 23 → 24 연쇄 | `lock_account_sessions`가 32를 잠근 뒤 `lock_push_devices`를 부른다 |
+| 갱신 토큰 재사용 | 32 하나 → 23 하나 → 24 연쇄 | 하나씩이라 순서가 뒤집히지 않는다 |
+| 탈퇴 34 | 계정 잠금 → 01 → 05 → 32 → 23 → 24·21 | 회원을 지우기 직전에 `lock_account_sessions`를 부른다 |
+| 만료 세션 정리 `prune_auth` | 32 → 23 → 24 연쇄 | 32와 23을 기다리지 않는다. 남이 잡은 세션은 다음 정리로 미룬다(`free_push_sessions`). 한 거래에서 5,000개까지만 지운다 |
+| 알림 보관 정리 `prune_notifications` | 21 → 24 | 둘 다 기다리지 않는다. 남이 잡은 알림은 다음 정리로 미룬다. 한 거래에서 5,000건까지만 지운다 |
+| 점유·끝내기·영수증 고르기 | 24만 | 잡힌 행을 건너뛴다 |
+| 준비 S7, 결과 S8, 영수증 결과 | 23 하나 → 24 하나 | 무효 토큰이면 23을 처음부터 FOR UPDATE로 잠근다. 24를 쥔 채 23의 잠금을 올리지 않는다 |
+
+- `lock_push_devices`의 재시도는 10ms마다 하고 2초가 지나면 잠금 대기 초과(55P03)로 끝낸다. 기기가 하나뿐이면 그냥 기다린다.
+- 정리에서 미룬 만료 세션은 이미 쓸 수 없고, 미룬 알림은 30일이 지나 목록에 나오지 않는다. 한 시간 뒤 다시 지운다.
+- 두 정리의 상한은 정리가 23과 24를 오래 쥐어 32와 연결 해제가 2초 대기 초과로 실패하지 않게 한다. 만료 세션이 상한만큼 있으면 `prune_auth`는 나머지 정리를 하지 않고 바로 끝낸다. 작업은 0건이 될 때까지 새 거래로 이어 부른다.
+- 겹치는 자리를 정해 확인하는 시험은 `PushLockIntegrationTest`다.
+
 ### 제한된 운영 작업
 
 [관리자 본인 인증](07-api-specification.md#admin-auth)은 [V17·V18 전용 함수](06-security.md#roles)를 쓴다. admin_begin의 예약 뒤 거래 밖에서 BCrypt를 대조하고 admin_fail 또는 admin_finish로 확정한다. 계정 잠금 뒤 상태와 해시를 다시 대조하고 임시값이면 소진과 제한 S 생성을 함께 커밋한다. admin_touch는 만료 시 삭제를 커밋하고 빈 인증을 반환한다. admin_rotate는 재사용 폐기를 커밋하며 무활동 시간을 연장하지 않는다. admin_password는 최근 확인과 해시를 재검사하고 일반 변경은 현재 S만 유지하며 최초 변경은 모든 S를 종료한다.
@@ -245,7 +293,7 @@ O2·O3는 업무 기준선 1부 V4에서 `private.provision_center`·`edit_cente
 | 주체·호출 | 읽는 열과 반환 예 |
 |---|---|
 | 공개 app_versions(platform) 단건 조회 | 28의 platform, minimum_build, latest_build, store_url. 최소 미만은 차단, 최신 미만은 업데이트 안내다. 누락은 정상 최신으로 간주하지 않고 재조회한다. |
-| 회원 get_profile() | V26은 본인 01의 프로필·phone만 읽고 로그인 수단 휴대폰은 Spring이 붙인다. push_enabled와 22.kind·enabled(누락 설정은 true)는 31과 함께 더한다(후속). 테마·시스템 설정 따름은 앱이 처리한다. |
+| 회원 get_profile() | V26은 본인 01의 프로필·phone만 읽고 로그인 수단 휴대폰은 Spring이 붙인다. V37부터 push_enabled와 22의 종류 12개(누락 설정은 true)를 Kind 표 순서로 함께 준다. 테마·시스템 설정 따름은 앱이 처리한다. |
 | 관리자 list_activities(C, from, until, 동작?)·get_activity(C, 사건) | [V27](../../backend/src/main/resources/db/migration/V27__center_activity_history.sql). `history_viewer`로 열람 자격을 확인한 뒤 `center_actions`와 39를 센터·기간으로 먼저 좁혀 합치고 대상 종류마다 한 번씩 이름을 붙인다. 기간은 한국 날짜 최대 93일이다. 목록 함수의 소유자는 사유·전후 값을 읽지 못하고 한 건 함수만 읽는다. [노출 규칙](07-api-specification.md#draft-q63)은 07에 있다. |
 | 관리자 list_class_types(C)·query_center_members(C, 이름?, 번호?, 상태[]?)·list_center_classes(C, from?, until?, L[]?) | [V28](../../backend/src/main/resources/db/migration/V28__center_basic_reads.sql). 공통 입구 `center_reader`가 `center_actor`로 자격을 확인하고, 행 정책이 같은 센터를 여는지까지 본다. 회원은 등록 중이면 현재 값, 끝났으면 최신 사본을 붙인 뒤 거른다. 수업은 센터와 기간 또는 ID로 먼저 좁히고 예약을 한 번에 센다. 수업 ID가 하나라도 맞지 않으면 전부 GA004다. [조건과 응답](07-api-specification.md#draft-q61)은 07에 있다. |
 | 관리자 get_today_summary(C)·count_join_requests(C) | [V29](../../backend/src/main/resources/db/migration/V29__attendance_dashboard.sql). 입구는 V28의 `center_reader`다. 오늘 현황은 그날 수업을 한 번 읽고 예약을 한 번에 센다. 활성 직원이면 권한 없이 부르고, 승인 대기 건수는 `application_manage`가 필요하다. 둘 다 숫자만 준다. [세는 기준](07-api-specification.md#draft-beta-order)은 07에 있다. |
@@ -447,11 +495,11 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 
 ### 커밋 후 발송 작업자
 
-서버 전용이며 각 DB 단계는 짧은 별도 거래다. 발송은 Spring의 발송 작업자가 24를 짧은 주기로 훑어 수행한다(전환 전 U2의 pg_cron 5초 + pg_net을 재해석, 주기는 골격 단계에서 확정). 업체(Expo) 대기 동안 업무 잠금을 잡지 않는다. read_push와 resume_push는 X 없이 Spring이 검증한 U·S로 check_actor를 다시 거친다. 외부에는 자동 표시·소리·배지 없는 데이터 신호만 보낸다. 난수 기반 불투명 참조(서버만 해석 가능한 인증 암호문에 24.id·V·S·등록 시각·만료를 결합) 외에 제목·본문·계정·센터·이동 정보는 싣지 않는다. 참조 자체로 조회 권한은 생기지 않는다. class_reminder는 준비 승인 직전·업체 호출 직전·수신 및 복귀 조회·앱 표시 직전마다 실제 시각이 21.push_before 미만이어야 한다. 정각부터 미승인 준비는 수신 불허, 호출은 생략하고 조회 결과와 표시에서 제외한다. 이미 승인한 뒤 기한을 넘기면 보내지 않고 점유 만료 후 재검사한다. 기존 내역은 유지한다.
+서버 전용이며 각 DB 단계는 짧은 별도 거래다. 발송은 Spring의 발송 작업자가 24를 짧은 주기로 훑어 수행한다(전환 전 U2의 pg_cron 5초 + pg_net을 재해석, 주기는 V37에서 다시 5초로 정했다). 업체(Expo) 대기 동안 업무 잠금을 잡지 않는다. read_push와 resume_push는 X 없이 Spring이 검증한 U·S로 check_actor를 다시 거친다. 외부에는 자동 표시·소리·배지 없는 데이터 신호만 보낸다. 난수 기반 불투명 참조(서버만 해석 가능한 인증 암호문에 24.id·V·S·등록 시각·만료를 결합) 외에 제목·본문·계정·센터·이동 정보는 싣지 않는다. 참조 자체로 조회 권한은 생기지 않는다. class_reminder는 준비 승인 직전·업체 호출 직전·수신 및 복귀 조회·앱 표시 직전마다 실제 시각이 21.push_before 미만이어야 한다. 정각부터 미승인 준비는 수신 불허, 호출은 생략하고 조회 결과와 표시에서 제외한다. 이미 승인한 뒤 기한을 넘기면 보내지 않고 점유 만료 후 재검사한다. 기존 내역은 유지한다.
 
 1. claim_push(outbox_id:uuid,lease_seconds:i) → 시도 번호 i와 기한 z. 24의 도래한 pending 또는 lease_until이 지난 sending만 조건부로 sending으로 바꾸고 attempts를 1 늘려 새 기한과 approved_attempt=NULL을 쓴다. 기한은 서버가 정한 양수다. 이미 점유 중이면 0건이다.
 2. prepare_push(outbox_id:uuid,attempt:i) → 0건, skipped 또는 (token,F,V,S,registered_at:z,lease_until:z,push_before:z?,신호 참조:s). 23 → 24 순으로 잠그고 새 문장에서 24 존재·sending·같은 attempts·approved_attempt IS NULL·현재 시각 < lease_until을 검사한다. 하나라도 틀리면 무변경 0건이다. 유효 점유에 한해 21 수명·push_before·N, 23의 N·S·V·등록 시각과 유효 세션, 01·22 스위치, 08 연결(두 예외 제외)을 직전 재검사한다. 수신 불허일 때만 같은 점유 조건으로 skipped와 기한 NULL을 쓰고, 조건을 잃으면 0건이다. 허용 시 위 조건으로 approved_attempt=attempts를 원자적으로 갱신한 1건만 커밋 후 신호 한 번을 승인한다. 중복 준비는 0건이다. 확정 롤백이면 유효한 같은 점유로 재시도하고 승인 응답 유실이면 업체 호출·같은 점유 재준비 없이 기한 후 재점유한다. 발송 작업자는 기한이 지났으면 보내지 않고 새 점유부터 시작한다. 인계가 먼저면 이전 V로 승인할 수 없고 승인 직후 인계돼도 이미 나간 신호로 이전 내용을 표시할 수 없다.
-3. finish_push(outbox_id:uuid,attempt:i,result:s,error_code:s?,V,S,registered_at:z) → 반영 수 i. prepare가 돌려준 V·S·등록 시각을 그대로 전달한다. 같은 잠금 순서에서 24의 대상 V와 sending·시도 번호=approved_attempt=입력 attempt·미만료 기한이 모두 맞아야 하며 어긋나면 기기 삭제까지 무변경 0건이다. 일치하면 성공 sent, 업체 일시 오류·업체 응답 유실 pending과 지연한 available_at, 최종 실패 failed로 바꾼다. lease_until을 비우고 last_error_code만 정규화한다. 무효 토큰은 V·S·registered_at까지 같은 23만 제거한다. 이전 응답이 새 등록이나 다음 시도를 지우면 안 된다.
+3. finish_push(outbox_id:uuid,attempt:i,result:s,error_code:s?,V,S,registered_at:z) → 반영 수 i. prepare가 돌려준 V·S·등록 시각을 그대로 전달한다. 같은 잠금 순서(무효 토큰이면 23을 FOR UPDATE로)에서 24의 대상 V와 sending·시도 번호=approved_attempt=입력 attempt·미만료 기한이 모두 맞아야 하며 어긋나면 기기 삭제까지 무변경 0건이다. 일치하면 성공 sent, 업체 일시 오류·업체 응답 유실 pending과 지연한 available_at, 최종 실패 failed로 바꾼다. lease_until을 비우고 last_error_code만 정규화한다. 무효 토큰은 V·S·registered_at까지 같은 23만 제거한다. 이전 응답이 새 등록이나 다음 시도를 지우면 안 된다.
 4. 부모 삭제로 24가 사라지면 늦은 결과는 0건이다. 업체 수락(sent)은 신호 발송 결과다. 외부 응답 유실로 중복될 수 있고 이미 보낸 신호의 회수·정확히 한 번 전달은 보장하지 않는다. 푸시 실패로 예약을 되돌리지 않는다.
 5. 신호 수신 시 앱은 현재 세션으로 서버(E6)에 참조와 현재 V를 함께 제시한다. 서버 전용 private.read_push(검증된 U,S,참조:s,V) → 0건 또는 F·title·body·이동 정보·push_before는 필수 입력 V와 참조 V, 현재 23.id와 24.device_id의 일치, 참조의 S·등록 시각과 검증한 S·현 등록의 일치, U의 N과 23·24·21의 N 및 참조 대상 24와 21의 F를 대조하고 2번의 수신 조건을 새로 확인한다. 삭제·skipped·불일치·만료는 모두 0건이다. 업체 응답보다 먼저 수신할 수 있어 sending도 허용한다. 앱은 기기 내 계정·세션 전환, 토큰 교체, V·표시 기록 유실 복구와 표시를 직렬화하고 E6·E7 요청 때의 U·S·V와 토큰이 표시 직전까지 그대로이고 미표시일 때만 F별 한 번 **21과 동일한 제목·본문**으로 OS 알림을 표시한다. 표시 기록이 없거나 등록이 미확정이면 E6·E7과 표시를 막는다. 전환·교체·복구 시작 시 진행 중 응답을 무효화하고 이전 등록의 예약·표시 알림과 캐시를 제거한다. 새 등록 확정 전까지 표시를 재개하지 않는다. 탭하면 접근과 이동 대상을 재검사한다.
 6. [Apple의 백그라운드 알림 제약](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app?language=objc)상 실행이 누락되거나 지연될 수 있다. 신호만으로 NTF-06 전달 성공을 판정하지 않는다. 실행 누락·조회 실패 시 앱 시작·복귀 때 APP-05로 내역을 갱신하고, 기기에 보관한 마지막 토큰·U·S·V와 표시 기록이 그대로면 등록 갱신 전 서버 전용 private.resume_push(E7)(검증된 U,S,V)가 현재 23의 N·S·V와 24의 발송 시도 이력(시도 있음, skipped 제외)을 대조해 5번과 같은 수신 검사를 통과한 F·제목·본문·이동 정보·push_before 목록만 반환한다. 서버만 N 귀속을 검사한다. 앱은 해당 U·S·V별 F 표시 기록과 대조해 미표시 건만 5번처럼 표시한다. 같은 등록과 표시 기록이 유지된 복귀는 E7 확인·표시 후 32로 갱신한다. 이때 reset=false다. 최초 등록·V 또는 기록 부재·토큰이나 계정 또는 세션 변경은 이전 발송 복원과 E7 없이 인증 확정 후 reset=true로 32를 호출한다. 같은 토큰·U·S·V에서 표시 이력만 사라진 경우도 포함한다. 새 V와 빈 표시 기록을 함께 저장한 뒤에만 수신을 재개한다. 정상 갱신 결과로 V가 바뀌어도 새 V에 빈 기록을 만든다. 교체 시 이전 V와 24가 사라지므로 두 번째 이후 복귀에도 새 V에서 이전 F를 얻을 수 없다. 21 내역은 그대로다. 모든 적격 기기에 발송하고 실제 백그라운드·종료 상태에서 동일 본문 전달과 T18을 함께 검증한다. 복귀 시 내역 조회만으로 대체하거나 일반 문구를 대신 표시하지 않는다. 두 요건을 충족하지 못하면 해당 전송 방식의 채택을 보류한다.
@@ -467,8 +515,8 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | 매분 expire_waits(C) | 13.cancel_closes_at ≤ t인 17.waiting만 deadline 종료하고 18과 허용된 21을 쓴다. [정지 중](#app-admin)에도 이 마감과 종료 처리를 유지한다. V5 core.expire_waits를 호출한다. 해제·탈퇴의 본인 알림 억제는 2절 방식이다. 두 번째 호출은 0건이다. |
 | 30초마다 remind_classes(C) | 13 미폐강, 17.confirmed, reminder_created_at IS NULL, confirmed_at ≤ remind_at ≤ t < starts_at, 08.active와 해당 M의 최근 approved_at ≤ remind_at를 대조해 8절에서 class_reminder와 예약 표식을 함께 기록한다. 알림 기준 뒤 예약은 제외한다. |
 | 10·13·16·19시 remind_passes(C) | 14.revoked_at IS NULL, D=ends_on−5, 08.active를 다시 확인한다. t·D는 유지하고 8절의 생성 직전 실제 한국 날짜 조건도 적용한다. 지난 작업은 중복 키가 삭제됐어도 0건으로 마친다. 소진 포함, 회수·해제 제외다. 같은 종료일은 한 번만 생성한다. |
-| 매시 05분 prune_notifications(t) | 21.created_at부터 30일 경과한 행만 삭제한다. 17 표식은 유지한다. 기기는 32 세션이 사라질 때 23 FK로 연쇄 삭제한다. |
-| 매시 10분 prune_auth(t,보관 초) | 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 36.checked_at부터 24시간 경과분은 독립적으로 정리한다. V35부터 41~44도 정리한다. 만료된 후보의 비밀값은 다음 실행에서, 42 행은 만료 24시간 뒤, 43·44는 한국 달력 1년 뒤 지운다. V36부터 45도 같은 1년에 지운다. |
+| 매시 05분 prune_notifications(t) | 21.created_at부터 30일 경과한 행만 삭제한다. V37부터 다른 거래가 잡은 21·24는 다음 실행으로 미루고 한 번에 5,000건까지 지운다. 작업은 0건이 될 때까지 이어 부른다. 17 표식은 유지한다. 기기는 32 세션이 사라질 때 23 FK로 연쇄 삭제한다. |
+| 매시 10분 prune_auth(t,보관 초) | (V37부터 다른 거래가 잡은 32·23은 다음 실행으로 미루고 32는 한 번에 5,000개까지 지운다. 작업은 0건이 될 때까지 이어 부른다) 32·33 만료 행과 34.sent_at·35.failed_at부터 7일 경과한 행을 탈퇴 회원까지 정리한다. 36.checked_at부터 24시간 경과분은 독립적으로 정리한다. V35부터 41~44도 정리한다. 만료된 후보의 비밀값은 다음 실행에서, 42 행은 만료 24시간 뒤, 43·44는 한국 달력 1년 뒤 지운다. V36부터 45도 같은 1년에 지운다. |
 | 매시 15분 prune_command_results(t) | 25 생성 30일 경과 시 요청 키 잠금을 얻고 재검사한다. 잠긴 키는 건너뛴다. 기기 등록은 원 S가 사라져야 한다. 기존 결과는 23으로 원 S를 찾고 불명이면 회원 세션 전체가 사라질 때까지 보존한다. |
 
 전환 전의 drain_commands(26 선두 실행)는 한 거래 실행으로 없어졌다.

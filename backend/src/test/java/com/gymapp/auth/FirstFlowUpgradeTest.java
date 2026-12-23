@@ -169,10 +169,16 @@ class FirstFlowUpgradeTest {
 			checkAppAdminOtp(s, old);
 			seedSecurityEvents(s);
 			everyColumn = allColumns(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("36")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkOwnHistory(s);
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			seedPhone(s);
+			everyColumn = allColumns(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkPush(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
 					  (select count(*) from private.auth_sessions),
@@ -759,6 +765,30 @@ class FirstFlowUpgradeTest {
 			assertThat(rs.getInt(2)).isZero();
 			assertThat(rs.getInt(3)).isEqualTo(2);
 		}
+	}
+
+	/** V37 전에 등록한 휴대폰. 이 회원에게는 이미 쌓인 알림이 있다. */
+	private static void seedPhone(Statement s) throws Exception {
+		s.execute("""
+				insert into app.push_devices(member_id,session_id,token,platform,registered_at)
+				select m.id,x.id,'ExponentPushToken[upgrade]','ios',now() from app.members m join private.auth_sessions x on x.account_id=m.auth_user_id
+				 where exists(select 1 from app.notifications n where n.member_id=m.id) order by m.id limit 1""");
+		assertThat(one(s, "select count(*)>0 from app.notifications n join app.push_devices d on d.member_id=n.member_id")).isEqualTo("t");
+	}
+
+	/** 이미 쌓인 알림은 발송 대상이 되지 않고 새 알림만 된다. 기존 회원의 설정은 모두 켜짐이다. */
+	private static void checkPush(Statement s) throws Exception {
+		assertThat(one(s, "select count(*) from app.push_outbox")).isEqualTo("0");
+		assertThat(one(s, "select count(*) from app.notification_preferences")).isEqualTo("0");
+		assertThat(one(s, "select bool_and(push_enabled) from app.members")).isEqualTo("t");
+		s.execute("begin");
+		s.execute("select set_config('gym.push_enabled','true',true)");
+		s.execute("insert into app.notifications(member_id,center_id,kind,event_key,title,body) select d.member_id,c.id,'disconnected','upgrade','제목','본문' "
+				+ "from app.push_devices d,lateral(select id from app.centers limit 1) c");
+		assertThat(one(s, "select count(*)||status from app.push_outbox group by status")).isEqualTo("1pending");
+		assertThat(one(s, "select count(*) from private.due_push(now(),10)")).isEqualTo("1");
+		s.execute("rollback");
+		assertThat(one(s, "select count(*) from app.push_outbox")).isEqualTo("0");
 	}
 
 }

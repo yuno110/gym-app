@@ -468,7 +468,7 @@ CREATE UNIQUE INDEX one_debit_or_refund
 | `notifications` | `member_id`, `center_id`, `kind`, `event_key`, `title`, `body`, `class_id?`, `push_before?`, `pass_id?`, `announcement_id?`, `read_at?` | `(member_id, event_key)` 고유. 원인이 된 변경 건과 종류를 조합해요. |
 | `notification_preferences` | `member_id`, `kind`, `enabled` | 앞 두 열이 PK예요. 값이 없으면 켜짐이에요. 전체 스위치는 `members.push_enabled`에 있어요. |
 | `push_devices` | `member_id`, `session_id`, `token`, `platform`, `registered_at` | 토큰과 회원·세션 쌍이 각각 고유해요. 세션 ID는 검증한 JWT에서 읽어요. 토큰이 바뀌면 같은 회원·세션의 이전 등록과 제출 토큰의 기존 등록, 양쪽의 발송 행을 한 거래에서 새 등록으로 교체해요. 이전 발송은 복사하지 않아요. |
-| `push_outbox` | `notification_id`, `device_id`, `status`, `attempts`, `approved_attempt?`, `available_at`, `lease_until?`, `last_error_code?` | `(notification_id, device_id)` 고유. `pending / sending / sent / skipped / failed`로 구분해요. |
+| `push_outbox` | `notification_id`, `device_id`, `status`, `attempts`, `approved_attempt?`, `available_at`, `lease_until?`, `last_error_code?`, 업체 티켓 열 네 개 | `(notification_id, device_id)` 고유. `pending / sending / sent / skipped / failed`로 구분해요. |
 
 종류는 [요구사항 4.9의 P0 12종](../foundation/02-requirements.md#49-알림-종류와-시점)과 1대1로 맞춰요. 승인과 거절은 한 종류 `registration`에 처리 결과를 따로 담아요. 나머지는 `disconnected`, `booked`, `promoted`, `booking_cancelled`, `class_cancelled`, `wait_ended`, `class_reminder`, `pass_expiring`, `pass_issued`, `pass_changed`, `announcement`예요.
 
@@ -504,7 +504,7 @@ B는 예정된 예약이 있어 ‘사용 중’이에요. B가 푸시를 꺼 �
 | 알림·기기 정리 | 매시간 생성 후 30일이 지난 알림을 삭제해요. 기기는 세션 삭제와 함께 지워요. 종속 발송은 발송 단계에서 다뤄요. |
 | 계정 정리 | 10분마다 1시간을 초과한 미완료 가입을 정리해요. 마지막 인증번호 발송·로그인 중 늦은 시각을 기준으로 잡고 관리자 계정과 관리자 권한 표를 모두 확인해요. 계정 단위 잠금 아래 삭제 직전 가입 완료 여부를 다시 확인하고 같은 거래에서 계정을 지워요. 전환 전의 탈퇴 삭제 재시도는 탈퇴가 한 거래가 되어 없어졌어요. |
 
-예약 작업은 Spring의 `@Scheduled` + ShedLock으로 실행하고(결정 D11, 시간대 Asia/Seoul), 외부 발송은 Spring의 발송 작업자가 맡아요. 발송 작업자는 발송 대기 행을 짧은 주기로 훑어요(주기 값은 골격 단계에서 확정). 서버가 여러 대여도 ShedLock으로 한 작업은 한 곳에서만 돌고, 작업이 중단됐다가 다시 실행돼도 같은 변경 건을 중복 처리하지 않아야 해요.
+예약 작업은 Spring의 `@Scheduled` + ShedLock으로 실행하고(결정 D11, 시간대 Asia/Seoul), 외부 발송은 Spring의 발송 작업자가 맡아요. 발송 작업자는 발송 대기 행을 5초마다 훑어요(V37). 서버가 여러 대여도 ShedLock으로 한 작업은 한 곳에서만 돌고, 작업이 중단됐다가 다시 실행돼도 같은 변경 건을 중복 처리하지 않아야 해요.
 
 가입 완료와 미완료 정리는 해당 계정 단위로 직렬화해요. 회원이 먼저 생성됐다면 미완료 정리를 건너뛰어요.
 
@@ -719,7 +719,7 @@ V17·V18에서 [관리자 로그인과 소속 확인](07-api-specification.md#ad
 | 인증 구현 전 | 세션 표의 최근 인증 시각 판정(재확인은 같은 세션의 시각 기록, 번호 변경 10분은 사용자 결정 2026-12-20. 허용 시간은 결정, [01 9장](../foundation/01-tech-stack.md#비밀번호-다시-확인하기)), 인증 표 열 이름, 비밀번호 해시 방식, 관리자 계정 표 배치 | 가입 완료·탈퇴·미완료 계정 정리와 관리자 권한 매핑·미완료 정리 제외 |
 | 관리자 계정 관리 구현 전 | [쿠키·무활동·제한 세션](07-api-specification.md#admin-auth)은 확정. V19에서 발급·초기화·직원 관리 결과와 이력을 구현했다. [앱 관리자 센터 업무와 활동 이력](../plan/stages/08-backend.md#app-admin)은 V21 처리자 기록부터 적용한다. 센터 활동 이력 조회(Y9)는 V27에서 구현했다. 앱 관리자의 로그인·활동 기록은 V35·36에서 구현했다 | 순서 6 |
 | 첫 예약 구현 전 | 새 환경에서 잠금 대기·문장 시간 초과 값(재검증), 요청 결과 보관 기간(30일 결정 유지) | 경합 처리와 안전하게 재시도할 수 있는 기간 |
-| 알림 구현 전 | 발송 작업자 주기(푸시 제공자 Expo, 만료 알림 시각은 결정) | 예약 작업과 발송 대상 |
+| 결정 완료 | 발송 작업자 주기 5초(V37), 푸시 제공자 Expo, 만료 알림 시각 | 예약 작업과 발송 대상 |
 | 클라우드 배포 전 | DB 공급자(D6)·앱 서버 호스팅(D7)·SMS 업체(D8), 공급자의 SET ROLE·백업 복원 방식 | 배포와 운영 |
 | 실제 회원 정보 수집 전 | 즉시 삭제 대상 외 센터 회원·이전 사본·동의·처리 기록별 보관 근거, 기산일·기한과 파기 순서 | [요구사항 7장](../foundation/02-requirements.md#7-아직-정하지-않은-것)의 검토 결과를 파기 작업과 FK에 반영 |
 

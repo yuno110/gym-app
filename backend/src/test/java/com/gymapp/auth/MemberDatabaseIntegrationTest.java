@@ -76,17 +76,17 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 					select string_agg(relname || ':' || pg_get_userbyid(relowner) || ':' || relrowsecurity || relforcerowsecurity,
 					                  ',' order by relname)
 					from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r'"""))
-				// V4 의 센터·신청 표(05·04·11·06·07·08·09·10·21)와 V5 의 수업·수강권·예약 표(12~19), V33의 공지 20, V34의 템플릿 40도 같은 기준이다
+				// V4 의 센터·신청 표(05·04·11·06·07·08·09·10·21)와 V5 의 수업·수강권·예약 표(12~19), V33의 공지 20, V34의 템플릿 40, V37의 설정 22와 발송 대기 24도 같은 기준이다
 				.isEqualTo("announcements:gym_deploy:truetrue,booking_events:gym_deploy:truetrue,bookings:gym_deploy:truetrue,"
 						+ "center_admins:gym_deploy:truetrue,center_consents:gym_deploy:truetrue,"
 						+ "center_members:gym_deploy:truetrue,center_settings:gym_deploy:truetrue,centers:gym_deploy:truetrue,"
 						+ "class_templates:gym_deploy:truetrue,class_types:gym_deploy:truetrue,classes:gym_deploy:truetrue,"
 						+ "command_results:gym_deploy:truetrue,join_requests:gym_deploy:truetrue,"
 						+ "member_snapshots:gym_deploy:truetrue,members:gym_deploy:truetrue,"
-						+ "membership_links:gym_deploy:truetrue,notifications:gym_deploy:truetrue,"
+						+ "membership_links:gym_deploy:truetrue,notification_preferences:gym_deploy:truetrue,notifications:gym_deploy:truetrue,"
 						+ "pass_class_types:gym_deploy:truetrue,pass_holds:gym_deploy:truetrue,"
 						+ "pass_ledger:gym_deploy:truetrue,passes:gym_deploy:truetrue,"
-						+ "push_devices:gym_deploy:truetrue,term_acceptances:gym_deploy:truetrue,terms:gym_deploy:truetrue");
+						+ "push_devices:gym_deploy:truetrue,push_outbox:gym_deploy:truetrue,term_acceptances:gym_deploy:truetrue,terms:gym_deploy:truetrue");
 			// 새 소유자 세 개: NOLOGIN·NOINHERIT·NOBYPASSRLS, private CREATE 임시 부여는 회수됨
 			assertThat(queryString(c, """
 					select string_agg(rolname || ':' || rolcanlogin || rolinherit || rolbypassrls || rolsuper

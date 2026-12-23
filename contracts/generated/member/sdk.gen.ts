@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AppVersionsData, AppVersionsErrors, AppVersionsResponses, BookClassData, BookClassErrors, BookClassResponses, CancelBookingData, CancelBookingErrors, CancelBookingResponses, CancelHoldData, CancelHoldErrors, CancelHoldResponses, CancelJoinData, CancelJoinErrors, CancelJoinResponses, CancelWaitData, CancelWaitErrors, CancelWaitResponses, ChangePhoneData, ChangePhoneErrors, ChangePhoneResponses, CompleteSignupData, CompleteSignupErrors, CompleteSignupResponses, CreateHoldData, CreateHoldErrors, CreateHoldResponses, DeleteRejectedJoinData, DeleteRejectedJoinErrors, DeleteRejectedJoinResponses, DisconnectCenterData, DisconnectCenterErrors, DisconnectCenterResponses, EndHoldData, EndHoldErrors, EndHoldResponses, GetAnnouncementData, GetAnnouncementErrors, GetAnnouncementResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetClassOptionsData, GetClassOptionsErrors, GetClassOptionsResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPassHistoryData, GetPassHistoryErrors, GetPassHistoryResponses, GetProfileData, GetProfileErrors, GetProfileResponses, IsRegisteredData, IsRegisteredErrors, IsRegisteredResponses, JoinWaitlistData, JoinWaitlistErrors, JoinWaitlistResponses, ListAnnouncementsData, ListAnnouncementsErrors, ListAnnouncementsResponses, ListClassesData, ListClassesErrors, ListClassesResponses, ListMyBookingsData, ListMyBookingsErrors, ListMyBookingsResponses, ListMyCentersData, ListMyCentersErrors, ListMyCentersResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPassesData, ListPassesErrors, ListPassesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MarkAllReadData, MarkAllReadErrors, MarkAllReadResponses, MarkReadData, MarkReadErrors, MarkReadResponses, PasswordCheckData, PasswordCheckErrors, PasswordCheckResponses, PreviewDisconnectData, PreviewDisconnectErrors, PreviewDisconnectResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, ReorderCentersData, ReorderCentersErrors, ReorderCentersResponses, RequestJoinData, RequestJoinErrors, RequestJoinResponses, RequestWithdrawalData, RequestWithdrawalErrors, RequestWithdrawalResponses, SearchCentersData, SearchCentersErrors, SearchCentersResponses, SendOtpData, SendOtpErrors, SendOtpResponses, SetPasswordData, SetPasswordErrors, SetPasswordResponses, SignupStatusData, SignupStatusErrors, SignupStatusResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen.js';
+import type { AppVersionsData, AppVersionsErrors, AppVersionsResponses, BookClassData, BookClassErrors, BookClassResponses, CancelBookingData, CancelBookingErrors, CancelBookingResponses, CancelHoldData, CancelHoldErrors, CancelHoldResponses, CancelJoinData, CancelJoinErrors, CancelJoinResponses, CancelWaitData, CancelWaitErrors, CancelWaitResponses, ChangePhoneData, ChangePhoneErrors, ChangePhoneResponses, CompleteSignupData, CompleteSignupErrors, CompleteSignupResponses, CreateHoldData, CreateHoldErrors, CreateHoldResponses, DeleteRejectedJoinData, DeleteRejectedJoinErrors, DeleteRejectedJoinResponses, DisconnectCenterData, DisconnectCenterErrors, DisconnectCenterResponses, EndHoldData, EndHoldErrors, EndHoldResponses, GetAnnouncementData, GetAnnouncementErrors, GetAnnouncementResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetClassOptionsData, GetClassOptionsErrors, GetClassOptionsResponses, GetCommandResultData, GetCommandResultErrors, GetCommandResultResponses, GetPassHistoryData, GetPassHistoryErrors, GetPassHistoryResponses, GetProfileData, GetProfileErrors, GetProfileResponses, IsRegisteredData, IsRegisteredErrors, IsRegisteredResponses, JoinWaitlistData, JoinWaitlistErrors, JoinWaitlistResponses, ListAnnouncementsData, ListAnnouncementsErrors, ListAnnouncementsResponses, ListClassesData, ListClassesErrors, ListClassesResponses, ListMyBookingsData, ListMyBookingsErrors, ListMyBookingsResponses, ListMyCentersData, ListMyCentersErrors, ListMyCentersResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPassesData, ListPassesErrors, ListPassesResponses, ListPendingPushDeliveriesData, ListPendingPushDeliveriesErrors, ListPendingPushDeliveriesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MarkAllReadData, MarkAllReadErrors, MarkAllReadResponses, MarkReadData, MarkReadErrors, MarkReadResponses, PasswordCheckData, PasswordCheckErrors, PasswordCheckResponses, PreviewDisconnectData, PreviewDisconnectErrors, PreviewDisconnectResponses, ReadPushDeliveryData, ReadPushDeliveryErrors, ReadPushDeliveryResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, ReorderCentersData, ReorderCentersErrors, ReorderCentersResponses, RequestJoinData, RequestJoinErrors, RequestJoinResponses, RequestWithdrawalData, RequestWithdrawalErrors, RequestWithdrawalResponses, SearchCentersData, SearchCentersErrors, SearchCentersResponses, SendOtpData, SendOtpErrors, SendOtpResponses, SetPasswordData, SetPasswordErrors, SetPasswordResponses, SetPushPreferencesData, SetPushPreferencesErrors, SetPushPreferencesResponses, SignupStatusData, SignupStatusErrors, SignupStatusResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -398,6 +398,37 @@ export const updateProfile = <ThrowOnError extends boolean = false>(options: Opt
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * 보낸 항목만 바꾼다. pushEnabled와 items 가운데 하나는 있어야 하며 빈 items는 없는 것과 같다. 같은 종류를 두 번 보내면 INVALID_INPUT이다. 회원의 모든 기기에 같은 값이 쓰인다. 끄면 푸시만 멈추고 28의 내역은 계속 쌓인다. 다시 켜도 꺼져 있는 동안의 알림은 보내지 않는다.
+ */
+export const setPushPreferences = <ThrowOnError extends boolean = false>(options: Options<SetPushPreferencesData, ThrowOnError>): RequestResult<SetPushPreferencesResponses, SetPushPreferencesErrors, ThrowOnError> => (options.client ?? client).put<SetPushPreferencesResponses, SetPushPreferencesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/push-preferences',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 받은 신호의 data.reference와 32에서 받은 deviceId로 표시할 내용을 0건 또는 1건 받는다. 지금 로그인한 본인의 현재 등록이 아니거나 스위치를 껐거나 표시할 시기가 지났으면 이유를 구별하지 않고 빈 배열이다. 읽음으로 바꾸지 않는다.
+ */
+export const readPushDelivery = <ThrowOnError extends boolean = false>(options: Options<ReadPushDeliveryData, ThrowOnError>): RequestResult<ReadPushDeliveryResponses, ReadPushDeliveryErrors, ThrowOnError> => (options.client ?? client).get<ReadPushDeliveryResponses, ReadPushDeliveryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/push/deliveries',
+    ...options
+});
+
+/**
+ * 앱으로 돌아왔을 때 이 기기로 보내려 한 알림 가운데 지금도 보여 줄 수 있는 것을 최신순으로 받는다. 이미 표시한 notificationId는 앱이 거른다. 읽음으로 바꾸지 않는다.
+ */
+export const listPendingPushDeliveries = <ThrowOnError extends boolean = false>(options: Options<ListPendingPushDeliveriesData, ThrowOnError>): RequestResult<ListPendingPushDeliveriesResponses, ListPendingPushDeliveriesErrors, ThrowOnError> => (options.client ?? client).get<ListPendingPushDeliveriesResponses, ListPendingPushDeliveriesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/push/pending',
+    ...options
 });
 
 /**

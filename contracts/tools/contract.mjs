@@ -65,6 +65,9 @@ function request(name, raw) {
     phoneDigits: { type: 'string', pattern: '^[0-9]{1,12}$', description: '번호에 이어져 있는 숫자. 010과 8210 어느 표기로도 찾는다.' },
     statuses: { ...array(memberStatus), minItems: 1, uniqueItems: true },
   });
+  // 31은 원본 JSON 타입을 DB에서 검사한다. null은 생략과 같다.
+  if (name === 'PushPreferencesBody') Object.assign(fields, { pushEnabled: { type: 'boolean' },
+    items: { ...array(ref('PushPreference')), maxItems: 12, description: '바꿀 종류만 보낸다. 종류는 겹칠 수 없다.' } });
   if (name === 'AdjustBody') fields.delta.not = { const: 0 };
   // 51은 원본 JSON 타입을 DB에서 검사한다. note에는 문자열과 null만 허용한다.
   if (name === 'AdminCancelBody') fields.note = { type: 'string' };
@@ -173,7 +176,8 @@ function parameters(id, raw = []) {
   for (const p of params) {
     if (p.name === 'platform') p.schema = platform;
     // 형식 오류와 누락을 같은 봉투로 처리하려고 MVC는 nullable, 서비스에서는 필수다.
-    if (['13', '15', '16'].includes(id) || (['Y9-list', 'Q65-login', 'Q65-activity'].includes(id) && p.name.endsWith('Date'))) p.required = true;
+    if (['13', '15', '16', 'E6', 'E7'].includes(id) || (['Y9-list', 'Q65-login', 'Q65-activity'].includes(id) && p.name.endsWith('Date'))) p.required = true;
+    if (['E6', 'E7'].includes(id)) p.schema = p.name === 'deviceId' ? uuid : { type: 'string', minLength: 1, maxLength: 500 };
     if (id === 'Y9-list' && p.name === 'operation') p.schema = activityOperation;
     if (id === 'Q65-activity' && p.name === 'operation') p.schema = appActivityOperation;
     if (id === 'Q65-login' && p.name === 'outcome') p.schema = recordOutcome;
@@ -239,7 +243,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 16 : 34);
+    assert.equal(entries.length, role === 'member' ? 17 : 34);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [

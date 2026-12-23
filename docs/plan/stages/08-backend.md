@@ -24,9 +24,9 @@ X7은 동시성 단순화로 없어져 순서 4의 29개 중 실제로 옮기는
 
 **진행 상태(2026-12-21).** 순서 2·3은 V1·V2로, 순서 4는 회원 기준선(V3: 02·03·32·34), 업무 기준선 1부(V4: 05·06·09·35·36·X3·X4와 07·08·10·37), 업무 기준선 2부(V5: 13·14·16·17·18·22~25·45와 40·41)까지 만들었다. V6(2026-12-21)에서 탈퇴(34)의 예약·대기 정리와 해제용 공용 정리 함수를 더했고, V8(2026-12-21)에서 해제 명령 11·12·38과 관리자 해제 요약 알림을 더했다(24 발송 중단은 24 단계). V9(2026-12-21)에서 15·X5·X6·X8을 더했다. V10(2026-12-21)에서 회원 홀딩 19·20·21, 관리자 수강권 변경 46·47·48·49, 관리자 대리 50·51·52와 pass_changed 알림, 지난 상세의 회수권 이름을 더했다(53 출석은 다음 단계, 회수권의 47·48은 PASS_REVOKED, 사용자 결정 2026-12-21). 시험은 `HoldIntegrationTest`·`AdminPassIntegrationTest`·`AdminProxyIntegrationTest`(HTTP)와 `HoldPassConcurrencyIntegrationTest`(실제 스레드)다. V15에서 04·28·X1과 04의 X8 및 O4를, V16에서 01과 조회 제한·정리를 구현해 순서 4의 28개 호출을 모두 Spring REST에 연결했다. [순서 5의 OpenAPI와 클라이언트](../../../contracts/README.md)는 V16까지의 전체 HTTP 호출을 대상으로 한다. 순차 취소·승격과 동시 예약(N1·T06)은 V5 시험(`BookingFlowIntegrationTest`·`BookingConcurrencyIntegrationTest`)이 HTTP로 재현하고, 아래 [같은 예시](#same-example)의 X8 복구 확인(22·23 응답 유실 뒤 DONE과 효과 추가 0, 처리 중 UNKNOWN)은 V9 시험(`CalendarRosterResultIntegrationTest`)이 HTTP로 본다.
 
-V11에서 X8 22·24의 미노출과 없는 회차를 같은 ACCESS_DENIED로 처리했다. 순서 7 중 [정기 작업](../../../backend/docs/scheduled-jobs.md)은 V12·13과 Spring에서 구현했다. 마감 대기와 예고(21·예약 표식), 알림·결과·인증 보관과 미완료 가입 정리까지다. 22·24 표와 Expo 발송·재시도는 후속이다. V14에서 시작 전부터 종료일까지의 카드 표시와 예약 시 사용 시작일 검사를 반영했다.
+V11에서 X8 22·24의 미노출과 없는 회차를 같은 ACCESS_DENIED로 처리했다. 순서 7 중 [정기 작업](../../../backend/docs/scheduled-jobs.md)은 V12·13과 Spring에서 구현했다. 마감 대기와 예고(21·예약 표식), 알림·결과·인증 보관과 미완료 가입 정리까지다. 22·24 표와 Expo 발송·재시도는 [V37](#v37-app)에서 구현했다. V14에서 시작 전부터 종료일까지의 카드 표시와 예약 시 사용 시작일 검사를 반영했다.
 
-V15·16의 HTTP와 PostgreSQL 시험은 `ProfileIntegrationTest`(04·X8, 경합·승인·사본), `NotificationListIntegrationTest`(28, 09·승격·해제·재승인·30일), `AppVersionIntegrationTest`(X1·O4, 누락·역행·권한), `PhoneStatusIntegrationTest`·`PhoneStatusGlobalLimitIntegrationTest`(01·02·03·34, 독립 조회 제한과 정리)로 확인한다. `FirstFlowUpgradeTest`는 별도 DB의 V14 회원 보존과 최신 이관 재실행을 확인한다. 29·30, 실제 푸시와 앱 빌드별 시작 화면은 후속이다.
+V15·16의 HTTP와 PostgreSQL 시험은 `ProfileIntegrationTest`(04·X8, 경합·승인·사본), `NotificationListIntegrationTest`(28, 09·승격·해제·재승인·30일), `AppVersionIntegrationTest`(X1·O4, 누락·역행·권한), `PhoneStatusIntegrationTest`·`PhoneStatusGlobalLimitIntegrationTest`(01·02·03·34, 독립 조회 제한과 정리)로 확인한다. `FirstFlowUpgradeTest`는 별도 DB의 V14 회원 보존과 최신 이관 재실행을 확인한다. 29·30은 [V33](#v33-app), 푸시 발송은 [V37](#v37-app)에서 구현했다. 앱 빌드별 시작 화면은 후속이다.
 
 2026-12-21 작성 단계에서 JDK 21과 Testcontainers PostgreSQL 17로 위 시험 20건 및 기존 골격·인증 DB·회원 DB·정리 회귀를 함께 실행했다. 집중 52건, `backend`의 `gradlew.bat test --rerun --console=plain` 전체 258건에서 실패·오류·건너뜀은 각각 0건이었다. V14에서 V15·16 이관 후 Flyway validate가 성공했고 재실행 때 적용한 이관은 0건이었다.
 
@@ -149,7 +149,7 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 - A6의 응답이 유실되면 앱은 X2의 번호로 확인한다. [결과별 처리와 순서](../../backend/07-api-specification.md#phone-change-result)를 07에 정했다.
 - 점유는 인증번호가 맞은 요청에만 알린다. 인증번호 소진과 시도 횟수를 되돌리는 기존 동작은 유지한다. [권한과 노출 범위](../../backend/06-security.md#v26-app)는 06에 있다.
 - `backend/gradlew.bat test --rerun --console=plain` 전체 448건(기존 434건)에서 실패·오류·건너뜀은 각각 0건이었다. 앞선 전체 실행 두 번은 시험끼리 시계와 발송 기록이 섞여 2건, 1건이 실패했다. 제품 코드는 그대로 두고 새 세션 만료 시험과 관리자 인증 시험의 뒷정리를 고쳤다. [계약 시험](../../../contracts/README.md#v26-app)은 HTTP 347회로 83개 호출을 확인했다.
-- X2의 알림 설정(`pushEnabled`·`items`)은 저장 호출 31과 함께 후속이다. 독립 검증을 거쳐 main에 병합했다(`073a79a`).
+- X2의 알림 설정(`pushEnabled`·`items`)은 저장 호출 31과 함께 [V37](#v37-app)에서 구현했다. 독립 검증을 거쳐 main에 병합했다(`073a79a`).
 
 <a id="v27-app"></a>
 
@@ -248,7 +248,7 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 
 - 게시와 회원별 알림을 한 거래로 저장한다. 고정 여부는 게시할 때만 정한다. 정지한 센터에서 회원의 26·27은 닫히고 29·30은 된다. [규칙과 문구](../../backend/07-api-specification.md#notices), [DB 권한](../../backend/06-security.md#v33-app)은 각 문서에 있다.
 - `backend/gradlew.bat test --rerun --console=plain` 전체 624건(기존 593건)이 모두 통과했다. 계약 시험은 연속 3회 통과했고 HTTP 519회로 102개 호출을 확인했다. 등록 회원 2,000명 센터의 게시는 로컬에서 약 0.06초, 알림 5,000건의 30은 약 0.15초였다.
-- 공지의 수정·삭제·예약 게시·첨부, 푸시 발송은 없다. 템플릿은 [V34](#v34-app)에서 구현했다. 독립 검증과 main 병합 전의 작성 결과다.
+- 공지의 수정·삭제·예약 게시·첨부는 없다. 템플릿은 [V34](#v34-app), 푸시 발송은 [V37](#v37-app)에서 구현했다. 독립 검증과 main 병합 전의 작성 결과다.
 
 <a id="v34-app"></a>
 
@@ -286,18 +286,29 @@ V17·V18은 [AM1 여섯 경로와 AM2·Y3](../../backend/07-api-specification.md
 
 ### 순서 6을 마친 뒤 남은 것 (2026-12-23)
 
-V36으로 순서 6의 호출을 모두 구현했다. 아래가 8단계에 남는다.
+V36으로 순서 6의 호출을, [V37](#v37-app)로 순서 7을 구현했다. 아래가 8단계에 남는다.
 
 | 구분 | 남은 일 |
 |---|---|
 | 순서 6 가운데 베타 뒤 | Y4·Y5 |
-| 순서 7 알림 설정 | 31과 X2의 `pushEnabled`·`items`, 표 22 |
-| 순서 7 발송 | 표 24와 알림 생성 때의 발송 대기 저장, S6~S8 Expo 발송과 재시도(30초 → 2분 → 10분 → 1시간 → 6시간, 점유 60초), 무효 토큰 정리 |
-| 순서 7 확인과 중단 | E6·E7과 S9 수신·복귀 확인, 로그아웃·연결 해제·알림 끔·수업 시작 뒤의 발송 중단 |
+| 푸시 실제 확인 | Expo 프로젝트와 접근 토큰 준비, 실제 휴대폰의 수신과 백그라운드 전달(10단계) |
 | 알림 문구 | 예약 확정·취소, 시작 전, 만료, 46~49의 `pass_changed` 등 임시 문구 확정. 폐강·대기 종료·지난 수업 기록은 [V31](#v31-app), 새 공지는 [V33](#v33-app)에서 반영했다 |
 | 그 밖 | O1 약관 게시, 클라우드 배포, 문자 업체 연동, 법정 보관 기간 확인, 50의 비활성 회원 오류 코드(D-18) |
 
 순서 7의 정기 작업(마감 대기, 예고, 결과·알림·인증 보관, 미완료 가입 정리)은 V12·13에서 이미 구현했다.
+
+<a id="v37-app"></a>
+
+### 순서 7 알림 설정과 푸시 발송 (2026-12-23 구현)
+
+기준 `b8fab605dc7f292b61628a9510098577189baf3d`에서 [V37](../../../backend/src/main/resources/db/migration/V37__push_preferences_and_delivery.sql)을 추가했다. 회원이 푸시를 전체·종류별로 켜고 끄며(31, X2), 서버가 저장된 알림을 Expo로 보내고(S6~S8), 앱이 받은 신호의 내용을 확인한다(E6·E7·S9). 전체 호출은 116개에서 119개, 회원 호출은 43개에서 46개가 됐고 관리자 호출은 74개 그대로다.
+
+- 업체에는 불투명 참조만 보낸다. [신호와 호출](../../backend/07-api-specification.md#push), [표](../../backend/04-table-specification.md#s24), [함수](../../backend/05-database-functions.md#push-v37), [DB 권한](../../backend/06-security.md#v37-app), [운영 준비](../../../backend/README.md#push-delivery)는 각 문서에 있다.
+- 발송은 기본으로 꺼져 있다. 꺼진 동안의 알림과 V37 전의 알림은 켠 뒤에도 보내지 않는다.
+- 시험은 로컬 가짜 서버로만 했다. 실제 Expo와 휴대폰의 수신, 백그라운드 전달은 10단계에서 확인한다. 알림 문구는 바꾸지 않았다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 745건(기존 701건)이 모두 통과했다. 그 전의 세 회차는 새 표·역할을 적지 않은 기존 단언, 시험 연결 부족, 시험 시계 때문에 실패해 고쳤다. 계약 시험은 연속 3회 통과했고 HTTP 590회로 119개 호출을 확인했다. 회원 2,000명 게시는 로컬에서 약 0.05초, 휴대폰 2,000대의 발송 대기까지 만들면 약 0.12초였다. 독립 검증과 main 병합 전의 작성 결과다.
+- 독립 검증에서 관리자 연결 해제와 기기 삭제의 교착이 나와 [23과 24의 잠금 순서](../../backend/05-database-functions.md#push-locks)를 고쳤다. 같은 종류의 다른 교착도 재현해 함께 막았다. 겹침 시험 12건과 권한 시험 1건을 더해 전체 758건이 모두 통과했고 계약 시험도 연속 3회 통과했다. 재검증 전의 수정 결과다.
+- 재검증에서 밀린 만료 세션의 정리 시간이 건수의 제곱으로 느는 문제가 나와 고쳤다. 만료 세션과 지난 알림을 한 거래에 5,000건씩 나눠 지운다. 로컬에서 만료 10만 건을 약 1.3초에 정리했고 겹친 32와 연결 해제의 503이 없었다. 전체 760건이 통과했다. 두 번째 재검증 전의 수정 결과다.
 
 ## 로컬 골격 전에
 

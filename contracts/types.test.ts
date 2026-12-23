@@ -39,8 +39,16 @@ declare const mine: member.GetProfileResponse;
 const birthDate: string = mine.data.birthDate;
 // @ts-expect-error X2는 내부 회원 ID를 주지 않는다.
 mine.data.memberId;
-// @ts-expect-error 알림 설정은 아직 X2에 없다.
-mine.data.pushEnabled;
+const pushOn: boolean = mine.data.pushEnabled && mine.data.items.every(item => item.enabled);
+member.setPushPreferences({ body: { requestId: id, items: [{ kind: 'announcement', enabled: false }] } });
+// @ts-expect-error 없는 종류는 보낼 수 없다.
+member.setPushPreferences({ body: { requestId: id, items: [{ kind: 'marketing', enabled: false }] } });
+// @ts-expect-error E6에는 참조와 기기가 모두 필요하다.
+member.readPushDelivery({ query: { deviceId: id } });
+declare const delivery: member.ReadPushDeliveryResponse;
+const until: string | null = delivery.data[0].pushBefore;
+// @ts-expect-error E6·E7은 토큰을 주지 않는다.
+delivery.data[0].token;
 // @ts-expect-error X1에는 지원 플랫폼만 보낸다.
 member.appVersions({ path: { platform: 'web' } });
 // @ts-expect-error 13 day는 필수다.

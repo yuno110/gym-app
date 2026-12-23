@@ -146,7 +146,10 @@ async function startup() {
   });
   const updated = await success(member.updateProfile({ auth, body: { ...profile, name: '변경 시험', ...key() } }));
   assert.ok(registered.memberId === updated.memberId);
-  const mine = { ...profile, name: '변경 시험', loginMethod: 'phone' };
+  const kinds = ['registration', 'disconnected', 'booked', 'promoted', 'booking_cancelled', 'wait_ended', 'class_cancelled',
+    'class_reminder', 'pass_issued', 'pass_changed', 'pass_expiring', 'announcement'] as const;
+  const items = kinds.map(kind => ({ kind, enabled: true }));
+  const mine = { ...profile, name: '변경 시험', loginMethod: 'phone', pushEnabled: true, items };
   assert.deepEqual(await success(member.getProfile({ auth })), { ...mine, phone: '82' + phone.slice(1) });
   await success(member.passwordCheck({ auth, body: { password } }));
   const change = { auth, body: { phone: nextPhone, purpose: 'change_phone' as const } };
@@ -160,6 +163,19 @@ async function startup() {
   const device = await success(member.registerDevice({
     auth, body: { token: randomUUID(), platform: 'ios', reset: false, ...key() },
   }));
+  // 31은 보낸 항목만 바꾸고 X8은 정규화한 입력으로 결과를 찾는다.
+  const quiet = { items: [{ kind: 'announcement' as const, enabled: false }], ...key() };
+  await success(member.setPushPreferences({ auth, body: quiet }));
+  assert.deepEqual((await success(member.getProfile({ auth }))).items.filter(item => !item.enabled), quiet.items);
+  assert.deepEqual(await success(member.getCommandResult({ auth, body: { operation: 'set_push_preferences', requestId: quiet.requestId,
+    input: { pushEnabled: null, items: quiet.items } } })), { state: 'DONE', result: {} });
+  await failure(member.setPushPreferences({ auth, body: { ...quiet, pushEnabled: false } }), 409, 'REQUEST_CONFLICT');
+  await failure(member.setPushPreferences({ auth, body: key() }), 400, 'INVALID_INPUT');
+  await success(member.setPushPreferences({ auth, body: { pushEnabled: true, items, ...key() } }));
+  // 보낸 적 없는 기기와 만든 적 없는 참조는 빈 배열이다. 내용이 있는 응답은 백엔드 시험이 확인한다.
+  const phoneQuery = { deviceId: device.deviceId };
+  assert.deepEqual(await success(member.readPushDelivery({ auth, query: { reference: 'unknown', ...phoneQuery } })), []);
+  assert.deepEqual(await success(member.listPendingPushDeliveries({ auth, query: phoneQuery })), []);
   await failure(member.logout({ auth, body: key() }), 409, 'STATE_CHANGED');
   await success(member.logout({ auth, body: { deviceId: device.deviceId, ...key() } }));
   await failure(member.signupStatus({ auth }), 401, 'SESSION_INVALID');

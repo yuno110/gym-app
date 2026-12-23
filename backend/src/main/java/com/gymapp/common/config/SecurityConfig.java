@@ -59,6 +59,9 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/me/signup-status",
 						"/api/v1/me/notifications").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.PUT, "/api/v1/me/devices", "/api/v1/me/profile").hasRole("MEMBER_APP")
+				// V37 푸시 설정(07 6절 31)과 받은 신호의 내용 확인(E6·E7)
+				.requestMatchers(HttpMethod.PUT, "/api/v1/me/push-preferences").hasRole("MEMBER_APP")
+				.requestMatchers(HttpMethod.GET, "/api/v1/me/push/deliveries", "/api/v1/me/push/pending").hasRole("MEMBER_APP")
 				.requestMatchers(HttpMethod.DELETE, "/api/v1/me").hasRole("MEMBER_APP")
 				// V4 센터·신청(07 4장 05~10)
 				.requestMatchers(HttpMethod.GET, "/api/v1/centers", "/api/v1/me/centers").hasRole("MEMBER_APP")
