@@ -58,6 +58,6 @@ Orca는 끝난 워커의 창만 닫고 워크트리와 브랜치는 남기므로
 3. 지우기 전에 아래를 모두 확인한다. 하나라도 걸리면 지우지 않고 보고하며, 오케스트레이터가 사용자에게 묻는다.
    - 브랜치 커밋이 모두 `main`에 있다.
    - 작업 트리에 변경·미추적 파일이 없다.
-   - Git에서 제외된 파일 가운데 빌드 산출물이 아닌 것이 없다.
+   - Git에서 제외된 파일 가운데 빌드 산출물이 아닌 것이 없다. `node_modules`·`.gradle`처럼 다시 만들 수 있는 것은 산출물로 본다.
    - 그 폴더를 쓰는 터미널·프로세스·컨테이너가 없다.
-4. 워크트리는 `orca worktree rm --worktree path:<경로> --delete-branch`로, 브랜치만 있으면 `git branch -d <브랜치>`로 지운다. `--force`와 `git branch -D`는 사용자가 그 대상을 승인한 경우에만 쓴다.
+4. 워크트리는 `orca worktree rm --worktree path:<경로> --delete-branch`로, 브랜치만 있으면 `git branch -d <브랜치>`로 지운다. `git branch -d`는 `main` 체크아웃에서 실행하고, 브랜치가 남겨 둘 워크트리에 체크아웃돼 있으면 먼저 그 워크트리에서 `git switch --detach main`을 한다. `--force`와 `git branch -D`는 사용자가 그 대상을 승인한 경우에만 쓴다.
