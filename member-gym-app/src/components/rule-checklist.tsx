@@ -25,7 +25,11 @@ export function RuleChecklist({ label, rules, idle }: Props) {
             accessibilityLabel={`${rule.label}, ${rule.ok ? '충족' : '미충족'}`}
             style={styles.rule}
           >
-            <Text variant="label14" weight={rule.ok || warn ? 700 : 400} color={rule.ok ? 'success' : color}>
+            <Text
+              variant="label14"
+              weight={rule.ok || warn ? 700 : 400}
+              color={rule.ok ? 'success' : color}
+            >
               {rule.ok ? '✓' : '✕'}
             </Text>
             <Text variant="label14" weight={warn ? 700 : 400} color={color} style={styles.text}>

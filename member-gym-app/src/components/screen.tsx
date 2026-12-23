@@ -120,7 +120,11 @@ export function Screen({
               </View>
             )}
             {step && (
-              <Text weight={700} color="accentText" style={[styles.step, lead && !notice && styles.stepWithLead]}>
+              <Text
+                weight={700}
+                color="accentText"
+                style={[styles.step, lead && !notice && styles.stepWithLead]}
+              >
                 {step}
               </Text>
             )}

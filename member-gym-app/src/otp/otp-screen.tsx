@@ -46,6 +46,7 @@ export function OtpScreen({
       step={step}
       lead={`${otp.phone}로 보낸 인증번호 6자리를 입력해 주세요.`}
       bar={<CloseBar label="전체 취소" onPress={busy ? undefined : onCancel} />}
+      notice={view.notice && !busy && <Notice key={view.notice.title} {...view.notice} />}
       topKey={view.notice?.title}
       footer={
         <>
@@ -63,7 +64,6 @@ export function OtpScreen({
         </>
       }
     >
-      {view.notice && !busy && <Notice key={view.notice.title} {...view.notice} />}
       <Card content="fields">
         <TextField
           label="인증번호"

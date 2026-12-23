@@ -65,7 +65,9 @@ function parseCurrent(text: string, baseUrl: string, kind: TermsKind): Info | nu
   }
   const { version, effective_at: effectiveAt, term_id: termId, document_url: documentUrl } =
     body ?? {};
-  const isFilled = [version, effectiveAt, termId].every((value) => value && typeof value === 'string');
+  const isFilled = [version, effectiveAt, termId].every(
+    (value) => value && typeof value === 'string',
+  );
   const isExpected =
     body?.kind === kind && documentUrl === `${baseUrl}/terms/${kind}/${termId}.html`;
   return isFilled && isExpected ? { kind, version, effectiveAt, termId, documentUrl } : null;
