@@ -9,8 +9,8 @@ const Confirm = (() => {
   <div class="dialog-body" data-scroll="ask">
     <div data-each="note : ask.notes" data-use="notice"></div>
     <dl class="facts" data-if="ask.facts"><div class="fact" data-each="x : ask.facts"><dt data-text="x.name" data-attr="data-temp: x.temp"></dt><dd><span class="fact-line" data-each="l : x.lines" data-text="l.text" data-attr="data-temp: l.temp"></span></dd></div></dl>
-    <p data-if="ask.text" data-text="ask.text"></p>
-    <section class="dialog-section" data-if="ask.effects"><h3 class="field-label" data-text="ask.effectsTitle"></h3><ul class="effects"><li data-each="e : ask.effects" data-text="e"></li></ul></section>
+    <p data-if="ask.text" data-text="ask.text" data-attr="data-temp: ask.textTemp"></p>
+    <section class="dialog-section" data-if="ask.effects"><h3 class="field-label" data-text="ask.effectsTitle"></h3><ul class="effects"><li data-each="e : ask.effects" data-text="e.text" data-attr="data-temp: e.temp"></li></ul></section>
     <div data-use="reason-field" data-if="ask.needReason"></div>
   </div>
   <div class="dialog-foot">
@@ -41,9 +41,10 @@ const Confirm = (() => {
   }
   /* spec = {title, verb: "승인", run: 실행 버튼 이름, danger, facts: [{name, lines, temp}], effectsTitle, effects, needReason,
              changed: {title, text}, unknown: 다시 하지 말라는 말 뒤에 붙일 확인 방법, rejects: {단계 이름: {title, text}} error와 unknown도 여기에 적으면 그 말을 쓴다,
-             heads: 실행은 막지 않고 미리 알릴 안내, text: 내용 아래 한 줄, small: 휴대폰에서도 가운데 작은 창, close·busyLabel: 버튼 이름, temp: 제목이 임시 문구} */
+             heads: 실행은 막지 않고 미리 알릴 안내, text: 내용 아래 한 줄, small: 휴대폰에서도 가운데 작은 창, close·busyLabel: 버튼 이름, temp·textTemp: 제목·text가 임시 문구} */
   /* 줄은 글 또는 {text, temp}. temp는 새로 지은 임시 문구라는 표시다 */
-  const linesOf = list => (list || []).map(x => ({ ...x, lines: x.lines.map(l => (typeof l === "string" ? { text: l } : l)) }));
+  const wordOf = l => (typeof l === "string" ? { text: l } : l);
+  const linesOf = list => (list || []).map(x => ({ ...x, lines: x.lines.map(wordOf) }));
   function model(ctx, spec) {
     const { phase } = ctx.ui.ask;
     const busy = phase === "busy";
@@ -51,7 +52,7 @@ const Confirm = (() => {
     const heads = form && spec.heads ? spec.heads.map((n, i) => ({ id: "ask-heads-" + i, ...n })) : [];
     const notes = notesOf(phase, spec).concat(heads);
     return {
-      ask: { title: spec.title, notes, facts: linesOf(spec.facts), form, busy, busyAria: busy || null, closeAct: busy ? "none" : "ask-close", effectsTitle: spec.effectsTitle || `${spec.verb}하면`, effects: form ? spec.effects : null, text: form ? spec.text : null, temp: spec.temp, page: !spec.small, closeShown: form || !spec.small, closeLabel: spec.close || "닫기", runWhy: heads.map(n => n.id).join(" ") || null, needReason: form && spec.needReason,
+      ask: { title: spec.title, notes, facts: linesOf(spec.facts), form, busy, busyAria: busy || null, closeAct: busy ? "none" : "ask-close", effectsTitle: spec.effectsTitle || `${spec.verb}하면`, effects: form && spec.effects ? spec.effects.map(wordOf) : null, text: form ? spec.text : null, textTemp: spec.textTemp, temp: spec.temp, page: !spec.small, closeShown: form || !spec.small, closeLabel: spec.close || "닫기", runWhy: heads.map(n => n.id).join(" ") || null, needReason: form && spec.needReason,
         runLabel: busy ? spec.busyLabel || `${spec.verb}하는 중` : spec.run || spec.verb, runClass: spec.danger ? "btn--danger-fill" : "btn--primary" },
       reason: Frame.reason(ctx, { need: "(필수)", busy })
     };

@@ -94,7 +94,7 @@ const Frame = (() => {
     <div class="drawer-head"><p class="subheading">메뉴</p><button type="button" class="btn btn--icon" data-act="menu-close" aria-label="메뉴 닫기"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button></div>
     <div data-use="all-menu"></div>
   </dialog>
-  <p class="toast" role="status" data-if="frame.toast" data-text="frame.toast"></p>
+  <p class="toast" role="status" data-if="frame.toast" data-text="frame.toast.text" data-attr="data-temp: frame.toast.temp"></p>
 </div>`);
 
   Template.define("all-menu", `
@@ -125,7 +125,7 @@ const Frame = (() => {
 
   /* 안내 상자: note = {tone, title, text, act, actLabel, id, temp}. id는 막힌 버튼이 이유로 가리킬 때만 준다 */
   Template.define("notice", `
-<div class="notice" data-class="note.tone" data-attr="role: note.role; id: note.id"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="note.title" data-attr="data-temp: note.temp"></p><p data-if="note.text" data-text="note.text" data-attr="data-temp: note.temp"></p></div><button type="button" class="btn" data-if="note.act" data-attr="data-act: note.act; data-key: note.act" data-text="note.actLabel"></button></div>`);
+<div class="notice" data-class="note.tone" data-attr="role: note.role; id: note.id"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title" data-text="note.title" data-attr="data-temp: note.temp"></p><p data-if="note.text" data-text="note.text" data-attr="data-temp: note.temp"></p></div><button type="button" class="btn" data-if="note.act" data-attr="data-act: note.act; data-key: note.act; data-temp: note.temp" data-text="note.actLabel"></button></div>`);
 
   /* 앱 관리자가 중요한 변경에 쓰는 사유 칸 */
   Template.define("reason-field", `
@@ -177,7 +177,7 @@ const Frame = (() => {
       menu: { switch: open === "switch", account: open === "account", drawer: open === "drawer" },
       menus, subs: !opt.bare && group && group.subs.length ? group.subs : null, subsLabel: group ? group.name + " 하위 메뉴" : null,
       allGroups: allGroups(isAll ? false : true), tabs: opt.hideTabs || opt.bare ? null : tabs,
-      first: ctx.link(isApp ? FILE.centers : perms.includes("schedule") ? FILE.classes : FILE.dashboard, { s: "", stop: "", center: "" }), toast: ctx.ui.toast
+      first: ctx.link(isApp ? FILE.centers : perms.includes("schedule") ? FILE.classes : FILE.dashboard, { s: "", stop: "", center: "" }), toast: typeof ctx.ui.toast === "string" ? { text: ctx.ui.toast } : ctx.ui.toast   /* 글 또는 {text, temp} */
     };
   }
   /* 조작판의 코치 역할은 example-coach 계정이다. 직원 관리에서 권한을 바꾸면 메뉴도 따라 바뀐다 */

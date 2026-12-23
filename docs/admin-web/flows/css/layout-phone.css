@@ -131,6 +131,7 @@
 .notice:has(> .btn) { flex-wrap: wrap; }
 .notice:has(> .btn) > .notice-body { flex-basis: 80%; }
 .notice > .btn { margin-left: auto; }
+.notice-acts { margin-left: calc((var(--space-20) + var(--space-10)) * -1); }   /* 아이콘 자리까지 써서 두 버튼을 한 줄에 */
 .cell-name { grid-area: 1 / 1; }
 .cell-length { grid-area: 1 / 2; text-align: right; white-space: nowrap; }
 .cell-type { grid-area: 2 / 1; }

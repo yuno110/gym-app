@@ -208,7 +208,11 @@ const Sample = (() => {
     { id: "n3", pinned: false, at: "2027-01-08 15:10", title: "토요일 오전 매트 수업이 새로 열려요", body: "토요일 오전 10시에 주말 매트 베이직 수업을 시작해요.\n처음 오신 분도 따라 하기 쉬운 수업이에요." },
     { id: "n4", pinned: false, at: "2027-01-04 09:00", title: "새해를 맞아 물품 보관함을 정리해요. 두고 가신 물건이 있으면 1월 31일까지 찾아가 주세요", body: "이름이 적혀 있지 않은 물건은 안내 데스크에 모아 두었어요.\n2027-01-31 (일)까지 찾아가 주세요." }
   ];
-  const notices = () => kept(baseNotices).concat(mine().filter(x => x.t === "notice").map(x => x.n)).sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  function notices() {
+    const gone = id => mine().some(x => x.t === "noticeDel" && x.id === id);
+    const latest = n => ({ ...n, ...(mine().filter(x => x.t === "noticeEdit" && x.id === n.id).pop() || {}).v });
+    return kept(baseNotices).concat(mine().filter(x => x.t === "notice").map(x => x.n)).filter(n => !gone(n.id)).map(latest).sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  }
   const noticeOf = id => notices().find(n => n.id === id);
 
   /* 명단: 서버가 준 순서(예약 순) 그대로. 출석 값은 present·absent·null(확인 전) */
@@ -303,8 +307,8 @@ const Sample = (() => {
   const toCenter = c => ({ type: "center", label: c.name });
   const toAccount = id => ({ type: "account", label: id, id });
   const toClass = id => { const c = classOf(id); return { type: "class", id, label: `${c.title}, ${dayLabel(c.date)} ${c.start}` }; };
-  const toNotice = id => ({ type: "announcement", id, label: (noticeOf(id) || {}).title });
-  /* 지운 템플릿은 등록·수정한 기록에서도 이름과 식별자가 없다 */
+  /* 지운 템플릿은 등록·수정한 기록에서도 이름과 식별자가 없다. 지운 공지는 계약 전이라 템플릿과 같게 두었다 */
+  const toNotice = id => { const n = noticeOf(id); return { type: "announcement", ...(n ? { id, label: n.title } : {}) }; };
   const toTemplate = id => { const t = templateOf(id); return { type: "classTemplate", ...(t ? { id, label: t.name } : {}) }; };
   const toBooking = b => { const at = b.lastIndexOf("-"); return { type: "booking", member: b.slice(at + 1), target: { ...toClass(b.slice(0, at)), type: "booking" } }; };
   const toPass = (m, p) => ({ type: "pass", id: p, label: (passOf(m, p) || {}).name });

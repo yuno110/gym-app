@@ -31,7 +31,7 @@ const Form = (() => {
   Template.define("form-field-foot", `
 <div class="field-foot" data-attr="data-live: f.footId">
   <p class="field-error" data-if="f.error" data-attr="id: f.errorId" data-text="f.error"></p>
-  <p class="field-help" data-if="f.help" data-attr="id: f.helpId" data-text="f.help"></p>
+  <p class="field-help" data-if="f.help" data-attr="id: f.helpId; data-temp: f.helpTemp" data-text="f.help"></p>
   <p class="field-count" data-if="f.count" data-class="warn-text: f.over"><span class="visually-hidden">글자 수</span> <span data-text="f.count"></span></p>
 </div>`);
 
@@ -98,7 +98,7 @@ const Form = (() => {
         last: d.kind === "date" ? "9999-12-31" : d.kind === "datetime-local" ? "9999-12-31T23:59" : null,
         value: noneOn || off ? "" : v || "", busy: opt.busy || null, fixed, disabled: fixed || noneOn || off || null, options, groups, none: d.none, noneOn, noneKey: key + "-none",
         open: ctx.ui.openField === `${id}/${d.name}`, openKey: key + "-open", summary: options.filter(o => o.on).map(o => o.name).join(", ") || "골라 주세요",
-        error, errorId: "error-" + key, invalid: error ? "true" : null, any: d.any || "골라 주세요", help: d.help, helpId: "help-" + key, described: [error && "error-" + key, d.help && "help-" + key, d.lock && d.why].filter(Boolean).join(" ") || null,
+        error, errorId: "error-" + key, invalid: error ? "true" : null, any: d.any || "골라 주세요", help: d.help, helpTemp: d.helpTemp, helpId: "help-" + key, described: [error && "error-" + key, d.help && "help-" + key, d.lock && d.why].filter(Boolean).join(" ") || null,
         count: d.max ? `${sizeOf(d, v).toLocaleString("ko-KR")} / ${d.max.toLocaleString("ko-KR")}자` : null, over
       };
     });
