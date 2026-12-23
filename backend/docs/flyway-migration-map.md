@@ -309,7 +309,7 @@
 | CREATE 임시 부여·회수 | F0 372 | 188-191, 1779-1785 | 고침 | private: `gym_actor_check`·`gym_command_accept`·`gym_command_exec`·`gym_booking_read`·`gym_result_read`·`gym_past_pass`, core: `gym_notify`·`gym_command_exec` |
 | `private.command_arguments` | V8 119-291 | 193-449 | 고침 | 19~21·46~52 인자 정규화. 날짜 `^\d{4}-\d{2}-\d{2}$`와 date 변환, 19 시작 ≤ 신청 종료, 48 delta 0 아님·note 공백 아님, 51 note 공백은 null |
 | `private.command_center` | V5 5절 | 451-472 | 고침 | create_hold는 14, cancel_hold·end_hold는 16의 C(정책상 본인 active M의 행만이라 타인·없는 대상은 NULL → 접수 GA004) |
-| `core.notify_pass_changed(C,N,19 항목,P,본문)` | 없음 | 474-522 | 새로 만듦 | 소유 `gym_notify` 정의자, EXECUTE `gym_command_exec`만. 사건 키 `pass_changed:`19 항목 id, 항목 종류(adjust·change_end·revoke·hold_cancel)·권·수신 M 대조, 비활성 M이면 만들지 않음. 제목 "수강권 변경", 본문은 임시 문구 |
+| `core.notify_pass_changed(C,N,19 항목,P,본문)` | 없음 | 474-522 | 새로 만듦 | 소유 `gym_notify` 정의자, EXECUTE `gym_command_exec`만. 사건 키 `pass_changed:`19 항목 id, 항목 종류(adjust·change_end·revoke·hold_cancel)·권·수신 M 대조, 비활성 M이면 만들지 않음. 제목 "수강권 변경", 본문은 V39부터 확정 문장 |
 | `core.reject` | V5 8-1 | 529-547 | 고침 | GA022 HOLD_CONFLICT·GA023 HOLD_LIMIT_EXCEEDED 추가 |
 | `core.apply_ledger` 9인자 일반형 | J10 174-309 | 548-678 | 고침 | 홀딩·회수·종료일·조정 종류의 증감·전후 종료일 규칙 검사, hold_id·old_end·new_end·note 기록, 원장 합 검산 |
 | `core.apply_ledger` 7인자 | V5 8-2 | 679-691 | 고침 | 일반형으로 넘김(issue·debit·refund·cancel_use만) |
@@ -732,6 +732,20 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V37 `push_receivable` | 공지 알림이면 지우지 않은 공지가 있어야 한다 |
 | V34 `center_actions`의 동작 CHECK, `command_results`의 X8 정책 | 두 동작을 더했다 |
 | 없음 | `core.update_announcement`·`core.delete_announcement`·`core.require_announcement` |
+
+## V39 8단계 마무리 (2026-12-23)
+
+[V39](../src/main/resources/db/migration/V39__stage8_finish.sql)는 함수와 색인만 바꾼다. 표·역할·응답과 기존 행의 값은 그대로다. 다시 만든 함수의 소유자와 실행 권한도 같다.
+
+| 기존 구현 | V39 변경 |
+|---|---|
+| V31 `core.notify`, V12 `core.remind_classes`·`core.remind_passes` | 확정 문장으로 본문을 만든다. 폐강·대기 종료·지난 수업 기록은 그대로다 |
+| V10 `core.pass_change_body` | 없애고 `core.pass_notice`로 바꿨다 |
+| V22 `core.revoke_pass`·`change_pass_end`·`adjust_uses`, V21 `core.admin_cancel_hold` | 알림 본문만 바꿨다 |
+| V34 `core.update_center_settings`, V25 `private.center_command` | 네 시간 값의 상한 525,600분 |
+| V14 `core.check_booking` | 겹침 검사에 센터 조건을 더했다. 결과는 같다 |
+| V5 `core.expire_waits` | 함수는 그대로 두고 대기만 담는 부분 색인 `bookings_center_waiting_idx`를 더했다 |
+| 없음 | `core.particle`·`core.notice_day`·`core.fit_name`·`core.class_notice`(소유 `gym_notify`), `core.pass_notice`(소유 `gym_command_exec`) |
 
 ## 미이식 옛 이관(다음 V 파일 대상)
 

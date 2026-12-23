@@ -153,7 +153,7 @@ U33이 철회한 Y11과 별도 미확인 목록은 만들지 않는다. 단건 X
 |---|---|---|---|
 | 37 | BR:54 | 구현됨 | POST `…/join-requests/{joinRequestId}/reject`(`AdminCenterController.java:69`). 대기 중 신청이 아니거나 신청·동의가 바뀌었으면 STATE_CHANGED(`dbm/V4:1470-1487`, `dbm/V4:1551`). X8 대상이다(`dbm/V9:330`) |
 | 38 | BR:55 | 구현됨 | POST `…/members/{centerMemberId}/disconnect`, 본문 `{requestId}`(`AdminMemberController.java:47-58`). active만, 이미 끊겼거나 탈퇴면 STATE_CHANGED, 다른 센터의 M은 ACCESS_DENIED(같은 파일 :51 주석, V8). 성공하면 회원에게 요약 알림(disconnected) 한 건. **알림 문구는 임시이며 나중에 일괄 확정한다(사용자 결정).** 발송 대기(24) 중단은 24 단계에서 잇는다(이관 대응표 V8 절 273행). X8 대상이다 |
-| 39 | BR:56 | V34 구현 | PUT `…/settings`. 다섯 값을 한꺼번에 바꾸고 이후 개설하는 수업부터 적용한다. [07 7절](07-api-specification.md#center-settings). 아래는 구현 전의 답이다. 07:341에 계약이 있고 경로는 PUT `…/settings`(07:74)로 제안돼 있다. 함수·경로 모두 없다. 설정 변경은 "미이식"으로 남아 있고(이관 대응표 299행 "J4·J8의 설정 변경(39)") V10 범위도 아니다. 8단계 순서 6(남은 관리자 API)에서 만든다. BR이 베타 필요(U9)로 적었으므로 순서를 잡을 때 앞에 둘 후보다. 같은 값 거절은 Q-23, 동시 저장은 D-10 |
+| 39 | BR:56 | V34 구현 | PUT `…/settings`. 다섯 값을 한꺼번에 바꾸고 이후 개설하는 수업부터 적용한다. V39부터 네 시간 값은 최대 1년(525,600분)이고, 전에 저장된 더 큰 값은 바꾸지 않는 한 다른 칸을 막지 않는다. [07 7절](07-api-specification.md#center-settings). 아래는 구현 전의 답이다. 07:341에 계약이 있고 경로는 PUT `…/settings`(07:74)로 제안돼 있다. 함수·경로 모두 없다. 설정 변경은 "미이식"으로 남아 있고(이관 대응표 299행 "J4·J8의 설정 변경(39)") V10 범위도 아니다. 8단계 순서 6(남은 관리자 API)에서 만든다. BR이 베타 필요(U9)로 적었으므로 순서를 잡을 때 앞에 둘 후보다. 같은 값 거절은 Q-23, 동시 저장은 D-10 |
 | 40 | BR:57 | 구현됨 | POST `…/class-types`, 본문 `{name,requestId}`(`AdminClassController.java:41`, `:71`). 공백 이름 INVALID_INPUT, 동명 허용(07:342, `dbm/V5:551-553`) |
 | 41 | BR:58 | 구현됨 | POST `…/classes`, 본문 NewLesson + `requestId`(`AdminClassController.java:45-47`, `:79`). 다른 센터 K는 ACCESS_DENIED(`dbm/V5:1483-1485`), 형식·시각 위반은 INVALID_INPUT(`dbm/V5:559-573`). 문서와의 차이는 6절 F-3 |
 | 42 | BR:59 | V31 구현 | PATCH `…/classes/{classId}`. 바꿀 항목만 보낸다. 폐강·끝난 수업은 D-12대로 STATE_CHANGED. [07 7절](07-api-specification.md#class-change) |
@@ -167,7 +167,7 @@ U33이 철회한 Y11과 별도 미확인 목록은 만들지 않는다. 단건 X
 | 51 | BR:67 | V10 진행 중 | 07:354, POST `…/bookings/{bookingId}/cancel` 제안. V10 병합 뒤 확정 |
 | 52 | BR:68 | V10 진행 중 | 07:355, POST `…/waitlist/{bookingId}/cancel` 제안. V10 병합 뒤 확정 |
 | 53 | BR:69 | 계획됨 | 07:356, PUT `…/bookings/{bookingId}/attendance` 제안. 출석 기록이 아직 없다(이관 대응표 V9 절 295행: 시험에서 표에 직접 넣어 확인). V10 범위 아님, 순서 6 |
-| 54 | BR:70 | V33 구현 | POST `…/announcements`. 제목 100자, 본문 5,000자. 고정은 게시할 때만 정한다. 회원 알림은 앱 안 내역까지이고 푸시 발송(24)은 후속이다. [07 6절](07-api-specification.md#notices) |
+| 54 | BR:70 | V33 구현 | POST `…/announcements`. 제목 100자, 본문 5,000자. V38부터 게시한 뒤에도 제목·본문·고정을 고치고 공지를 지울 수 있다. 회원 알림은 앱 안 내역에 남고 V37의 푸시로도 보낸다. [07 6절](07-api-specification.md#notices) |
 | 26 | BR:71 | V33 구현 | D-13대로 관리자 경로 GET `…/announcements`. 정지한 센터에서도 된다. [07 6절](07-api-specification.md#notices) |
 | 27 | BR:72 | V33 구현 | GET `…/announcements/{announcementId}`. 26과 같음 |
 | X5 | BR:81 | 구현됨 | GET `…/members/{centerMemberId}`(`AdminMemberController.java:40`, `dbm/V9:234`). 다른 센터·없는 M은 ACCESS_DENIED. 반환은 07:339 그대로(M·today·status·Profile·phone·passes(회수 포함, `revokedAt`)·bookings) |
@@ -580,7 +580,7 @@ BR 4.4절의 "지금 구현이 돌려주는 것" 표는 기준 커밋에서도 �
   - (다) **새 알림 종류**를 만든다.
 - **영향**: (가)는 전화로 요청한 회원이 처리 결과와 잘못 들어간 기간을 앱에서 바로 알 수 있다. pass_changed 원인 대조(`dbm/V10:503`, adjust·change_end·revoke·hold_cancel만 허용)와 02:659·04 21·07:367을 넓혀야 한다. (나)는 문서·코드 변경이 적지만 회원이 결과를 앱의 수강권 상세에서 직접 찾아야 하고, 관리자 실수를 늦게 안다. (다)는 알림 종류 CHECK(`dbm/V4:322-324`)와 앱의 알림 분기를 함께 바꾼다.
 - **권고안**: (가).
-- **결정(2026-12-21)**: 권고안 (가) 채택. 관리자가 대신 홀딩을 신청하면 회원에게 pass_changed 한 건(권 이름, 홀딩 구간, 전후 종료일, 쓴 일수·횟수, 문구는 임시 문구)을 보낸다. pass_changed 원인 대조(`dbm/V10:503`)와 02:659·04 21·07:367을 구현 단계에서 넓힌다.
+- **결정(2026-12-21)**: 권고안 (가) 채택. 관리자가 대신 홀딩을 신청하면 회원에게 pass_changed 한 건(권 이름, 홀딩 구간, 전후 종료일, 쓴 일수·횟수, 문구는 임시 문구)을 보낸다. **이후 변경** 문구는 V32에서, 46~49의 문구는 [V39](07-api-specification.md#notice-text)에서 확정 문장이 됐다. pass_changed 원인 대조(`dbm/V10:503`)와 02:659·04 21·07:367을 구현 단계에서 넓힌다.
 
 #### D-18. 연결이 끊긴·탈퇴한 회원의 권에 대신 신청이 오면 무슨 코드로 거절할까 (Q-46)
 

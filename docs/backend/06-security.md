@@ -239,7 +239,7 @@ V17~19의 역할 표 중 아래 항목을 교체한다. 로그인은 단일 `gym
 - **V33 구현은 이 설계와 다르다.** Spring 접속 역할에 20의 권한을 주지 않고 회원용·관리자용 진입 함수로 읽는다([V33](#v33-app)). 아래는 이전 설계다.
 - 20은 Spring 접속 역할의 SELECT USING을 비노출 판정 함수 private.can_read_announcement(center_id)가 참일 때로 둔다. 함수는 거래 한정 설정값의 현재 세션으로 등록 M(C) 또는 A(C)인지 확인해 참·거짓만 준다. 별도 주체 인자를 받지 않는다. id, center_id, title, body, is_pinned, published_at만 허용한다. 목록은 body도 뺀다. 본문은 같은 범위의 상세에서만 반환한다. 열 권한만으로 본문과 목록을 구분할 수 없으므로 api 반환형도 고정한다.
 - **함수 내부 표기**에서 R/I/U/D는 각각 SELECT/INSERT/UPDATE/DELETE다. ‘등록’은 회원 권한도 포함한다. 각 칸은 해당 주체의 허용 호출이 일으킬 수 있는 효과의 상한이다. 빈 권한은 –로 쓴다. 관리자 R도 호출별 반환 열을 합쳐 공개하지 않는다. R에는 내부 판정·집계가 포함되며 클라이언트 반환은 3절로 좁힌다. 공통 검사·잠금·접수·후속 처리와 자동 부수 효과는 마지막 칸을 합쳐 읽는다. 운영·서버도 마지막 칸의 지정 경로에만 해당한다. 연쇄 삭제·SET NULL은 FK 효과로만 허용하며 자식에 독립 변경 권한을 추가하지 않는다. 탈퇴 센터 선별과 신청 삭제 검산의 R은 각각 06·07의 지정 키만 내부에서 읽는 권한이다.
-- **공통 시각**은 [04의 구분](04-table-specification.md#rules)과 [05의 기록 시각](05-database-functions.md#contract)을 따른다. 37·38에는 공통 시각 열이 없다. 나머지 표는 INSERT 시 created_at을 DB 기본값 clock_timestamp()로 채운다. 변경형(01·04~06·08·11·13·14·16·17·21~25·28·31~35)에만 비노출 SECURITY INVOKER 행 트리거 함수를 둔다. BEFORE INSERT는 NEW.updated_at을 NEW.created_at과 같게, BEFORE UPDATE는 created_at을 보존하고 NEW.updated_at을 clock_timestamp()로 설정해 NEW를 반환한다. 별도 테이블 쓰기 없이 WITH CHECK 전에 적용한다. [PostgreSQL 행 트리거](https://www.postgresql.org/docs/current/trigger-definition.html)를 따른다.
+- **공통 시각**은 [04의 구분](04-table-specification.md#rules)과 [05의 기록 시각](05-database-functions.md#contract)을 따른다. 37·38에는 공통 시각 열이 없다. 나머지 표는 INSERT 시 created_at을 DB 기본값 clock_timestamp()로 채운다. 변경형(01·04~06·08·11·13·14·16·17·20(V38부터)·21~25·28·31~35)에만 비노출 SECURITY INVOKER 행 트리거 함수를 둔다. BEFORE INSERT는 NEW.updated_at을 NEW.created_at과 같게, BEFORE UPDATE는 created_at을 보존하고 NEW.updated_at을 clock_timestamp()로 설정해 NEW를 반환한다. 별도 테이블 쓰기 없이 WITH CHECK 전에 적용한다. [PostgreSQL 행 트리거](https://www.postgresql.org/docs/current/trigger-definition.html)를 따른다.
 - 아래 ‘열만’은 업무 열 기준이다. 직접 쓰는 함수 소유자도 두 공통 시각의 INSERT·UPDATE 열 권한 없이 기록하며 클라이언트 지정은 거절한다. 추가형에는 updated_at이 없고 잠금 전용·변경 0건에는 시각 갱신도 없다. 시각을 읽는 권한은 필요한 경로에만 별도로 준다.
 - **내부 RLS**는 용도별 NOLOGIN·NOBYPASSRLS 함수 소유자를 대상으로 아래 동작만 연다. Spring 접속 역할 대상의 20·28 정책과 별개다. SELECT·DELETE는 USING으로 기존 행, INSERT는 WITH CHECK로 새 행, UPDATE는 USING과 WITH CHECK 양쪽을 검사한다. [UPDATE 조건·식에서 읽는 열](https://www.postgresql.org/docs/current/sql-update.html)과 DELETE의 참조 열에는 SELECT가 필요하다. [CREATE POLICY의 UPDATE 행과 각주 (a)](https://www.postgresql.org/docs/current/sql-createpolicy.html)에 따라 기존 값이나 새 값을 읽는 UPDATE는 SELECT USING으로 기존 행을 거르고 새 행도 검사한다. WHERE가 기존 열을 읽으면 RETURNING을 생략해도 같다. 명시하지 않은 동작은 정책과 GRANT 모두 없다. [PostgreSQL CREATE POLICY](https://www.postgresql.org/docs/current/sql-createpolicy.html)의 허용 정책 OR 결합을 고려해 역할별·동작별로 분리하고 공통 조건을 각 분기 안에 넣는다. 전환 전 마이그레이션의 정책 183개 중 182개는 이 원칙의 `gym_*` 대상 정책이라 그대로 유지한다(결정 D3).
 - 내부 정책에서 정적으로 검사 가능한 상태·종류·필수값은 아래 조건을 적용한다. 예를 들어 승인용 06 변경은 기존 pending에서 새 approved와 결정 A 필수, 정리용 21 삭제는 30일 경과, 18·19는 추가만 가능하다. 일반 회원 조회와 회원용 집계에는 무조건 참인 정책을 두지 않는다. 검사·시스템 처리 등에서 정책만으로 대상을 정할 수 없는 내부 동작은 해당 전용 역할에 한해 USING 또는 WITH CHECK가 true일 수 있다. **이 경우 RLS 자체는 그 역할의 센터 간 접근을 막지 못한다.** 행별 U·S·C·N·M·A·원인·기존값 비교는 검증된 함수 인자와 명시적 조회·변경 조건으로 강제한다. 원행 잠금 뒤 새 값의 부모·소유·상태까지 확인하고 기대 건수와 다르면 중단한다. 클라이언트가 바꿀 수 있는 세션 변수로 정책을 열지 않는다.
@@ -873,3 +873,12 @@ V21 시점의 기록이다. 이후 변경은 [V22](#v22-app)를 따른다. 당�
 - **지워진 공지의 구별** · 27은 등록, 센터 정지, 권한을 먼저 확인한다. 등록이 없는 회원, 다른 센터, 없는 공지에는 지웠다는 사실을 알리지 않는다.
 - **남기는 것** · 행에는 센터, 처리자, 고정 여부, 게시·삭제 시각만 남는다. 제목과 본문은 삭제 거래에서 지운다. 회원이 이미 받은 21에는 게시할 때의 제목이 60자까지 남아 있고 30일 뒤 사라진다.
 - **자료** · 기존 공지의 `updated_at`은 `created_at`으로 채우고 다른 값은 그대로다. 새 PUBLIC EXECUTE는 없다. 이관 거래에서만 SET과 CREATE를 허용하고 회수한다.
+
+<a id="v39-app"></a>
+
+### V39 8단계 마무리
+
+[V39](../../backend/src/main/resources/db/migration/V39__stage8_finish.sql)는 역할, 표 권한, 정책을 바꾸지 않는다. 다시 만든 함수의 소유자와 실행 권한도 같다.
+
+- **새 함수** · 문구를 만드는 `core.particle`·`core.notice_day`·`core.fit_name`·`core.class_notice`는 `gym_notify`가, `core.pass_notice`는 `gym_command_exec`가 소유한다. 앞의 셋만 `gym_command_exec`에 EXECUTE를 준다. `gym_app`과 PUBLIC은 실행하지 못한다.
+- **NUL 입력** · JSON 본문의 NUL은 서버가 DB에 보내기 전에 거절한다. 그래서 PostgreSQL 오류 기록의 문맥에 입력이 남지 않는다. UTF-16으로 보낸 본문은 이 검사가 찾지 못하고 DB가 거절한다.

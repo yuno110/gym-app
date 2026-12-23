@@ -489,7 +489,7 @@ class_reminder는 9절의 remind_classes만 생성한다. C 잠금 후 새 문�
 | booked, promoted | 각각 직접·대리 확정과 자동 승격의 B. 아래 수업 종류들과 함께 L·당시 class_date를 쓴다. |
 | booking_cancelled, wait_ended | B. 직접·대리·자동 예약 취소, 마감·탈락·관리자 취소·권 변경 대기 종료다. 연결 종료·탈퇴 본인 건(마감 사전 정리 포함), 회원 대기 신청과 직접 대기 취소는 제외한다. |
 | class_cancelled, class_reminder | 폐강은 L이다. 시작 전 알림은 B를 쓰고 13.starts_at을 21.push_before에 복사한다. 17.reminder_created_at으로 21 삭제 후에도 재생성을 막는다. 폐강은 개별 취소 알림을 대체한다. 지난 수업 대리 추가·취소에는 제목으로 과거 기록이라고 표시한다. V31부터 폐강과 대기 종료 본문은 날짜와 수업 이름을 넣은 문장이다. 60자를 넘으면 수업 이름만 줄여 문장 끝을 남긴다. |
-| pass_issued, pass_changed | P와 대표 19.id. 발급 또는 회수·기간·횟수 변경·관리자 홀딩 취소의 전후와 홀딩 정리를 요약한다. V32부터 센터의 대신 홀딩 신청도 보낸다. 회원이 직접 신청하면 보내지 않는다. |
+| pass_issued, pass_changed | P와 대표 19.id. 발급 또는 회수·기간·횟수 변경·관리자 홀딩 취소의 전후와 정리된 예약·대기 건수를 적는다. V39부터 [확정 문장](07-api-specification.md#notice-text)이다. V32부터 센터의 대신 홀딩 신청도 보낸다. 회원이 직접 신청하면 보내지 않는다. |
 | pass_expiring | P와 현재 ends_on 조합. 종료일 변경 뒤에는 새 날짜를 검사한다. C 잠금 후 21 삽입 직전에 권마다 D와 `(clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date`가 모두 현재 ends_on−5인지 확인한다. [PostgreSQL 시각 함수](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)의 now()·CURRENT_TIMESTAMP는 거래 시작 시각이므로 실제 검사 시각으로 쓰지 않는다. 하나라도 다르면 해당 권은 21·24 생성 0건이다. |
 | announcement | G. 제목은 “새 공지”, 본문은 공지 제목이다. 60자를 넘으면 앞 59자와 “…”를 쓴다. |
 
@@ -587,7 +587,7 @@ Spring `@Scheduled`와 ShedLock이 한국 시간으로 [일곱 작업](../../bac
 | N11 | DB 재시작 직전·직후의 요청(로컬 전용). 재시작 중 요청은 오류·유실로 끝나고 효과 0 또는 1(X8로 확인한 결과와 일치). 재시작 뒤 별도 재개 절차 없이 바로 처리 |
 | N12 | (a) 주체 없는 `gym_app`으로 call_system_command(t,expire_waits,C) 호출. 마감 시각 이상인 대기만 expired/deadline·wait_ended, 없으면 0건. 25 없음, 26 커밋 0. (b) 같은 C의 22와 동시 실행해 잠금과 N0 확인. (c) 센터 잠금 2초 초과 시 55P03, 효과·26 잔존 0, 다음 실행 성공. (d) U·S 또는 인계 Q가 있는 거래에서 작업 함수 거절(42501). (e) call_command 경로의 시스템 동작명은 INVALID_INPUT. (f) 같은 작업을 두 인스턴스에서 실행해 ShedLock과 DB 재검사로 중복 처리 0 |
 | N13 | `gym_app` 작업 추가 허용은 due_centers, call_system_command, prune_notifications, prune_auth, prune_command_results, incomplete_accounts, cleanup_incomplete EXECUTE와 private.shedlock SELECT·INSERT·UPDATE(lock_until, locked_at, locked_by)뿐이다. 원본·31~38 직접 접근, core·run_command·accept_system 실행, 소유자 전환은 거절한다. `gym_command_accept`는 run_command·call_system_command 호출 불가. 조합 역할은 NOLOGIN·NOINHERIT·NOBYPASSRLS, 구성원 SET·INHERIT FALSE. 조합 역할로 인계 누락·다른 Q·앞 거래 Q를 넣은 run_command는 거절, 효과·25 없음. 동일 DB 로그인은 주체 없는 거래에서 작업 진입점도 호출할 수 있다 |
-| N14 | 문장 시간 초과 주입(전환 뒤 추가, 단순화 결정 4). 효과 0이고 Spring이 봉투로 TEMPORARILY_UNAVAILABLE을 반환한다. X8이 UNKNOWN이면 재전송이 허용된 회원 변경은 같은 R로 새 t에서 재판정해 효과 1, 관리자 변경은 재전송 0회 |
+| N14 | 문장 시간 초과 주입(전환 뒤 추가, 단순화 결정 4). HTTP 요청의 문장은 10초, 정기 작업의 문장은 60초다(2026-12-23). 효과 0이고 Spring이 봉투로 TEMPORARILY_UNAVAILABLE을 반환한다. X8이 UNKNOWN이면 재전송이 허용된 회원 변경은 같은 R로 새 t에서 재판정해 효과 1, 관리자 변경은 재전송 0회 |
 | N15 | 탈퇴와 예약의 경합(전환 뒤 추가, 단순화 결정 5). 탈퇴가 먼저면 예약은 SESSION_INVALID다. 예약이 세션 확인을 통과한 뒤 탈퇴가 먼저 커밋되는 순서에서는 예약이 회원·등록 재확인에서 ACCESS_DENIED(403)로 거절될 수 있고 효과는 같다(0). 예약이 먼저면 탈퇴가 그 예약까지 정리. 어느 쪽이든 N0 통과 |
 | N16 | 승인·해제와 예약의 경합(전환 뒤 추가, 단순화 결정 1의 잠금 순서). 계정 → 회원 → 센터 잠금 순서로 교착 0, N0 통과 |
 
