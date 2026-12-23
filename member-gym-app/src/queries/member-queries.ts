@@ -1,7 +1,10 @@
 import { notifyManager, onlineManager, QueryClient, queryOptions } from '@tanstack/react-query';
 
 import type {
+  CalendarDays,
   CenterSearch,
+  ClassDetail,
+  ClassList,
   DisconnectPreview,
   MyCenters,
   PassList,
@@ -97,6 +100,23 @@ type Options = {
       centerId: string,
       signal: AbortSignal,
     ): Promise<ApiResult<PassList>>;
+    listClasses(
+      accessToken: string,
+      centerId: string,
+      day: string,
+      signal: AbortSignal,
+    ): Promise<ApiResult<ClassList>>;
+    getClass(
+      accessToken: string,
+      classId: string,
+      signal: AbortSignal,
+    ): Promise<ApiResult<ClassDetail>>;
+    getCalendar(
+      accessToken: string,
+      centerId: string,
+      range: { fromDate: string; untilDate: string },
+      signal: AbortSignal,
+    ): Promise<ApiResult<CalendarDays>>;
     previewDisconnect(
       accessToken: string,
       centerId: string,
@@ -213,6 +233,32 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
         queryKey: [...centerKey(owner, centerId), 'passes'],
         queryFn: ({ signal }) =>
           readInCenter(owner, (token) => api.listPasses(token, centerId, signal)),
+      }),
+
+    /** 13. 날짜마다 다른 칸이라 늦게 온 다른 날의 수업이 지금 목록을 덮지 않는다. */
+    classes: (owner: LoginOwner, centerId: string, day: string) =>
+      queryOptions({
+        queryKey: [...centerKey(owner, centerId), 'classes', day],
+        queryFn: ({ signal }) =>
+          readInCenter(owner, (token) => api.listClasses(token, centerId, day, signal)),
+      }),
+
+    /** 15. 보고 있는 주나 달마다 다른 칸이다. untilDate는 들어가지 않는다. */
+    calendar: (owner: LoginOwner, centerId: string, fromDate: string, untilDate: string) =>
+      queryOptions({
+        queryKey: [...centerKey(owner, centerId), 'calendar', fromDate, untilDate],
+        queryFn: ({ signal }) =>
+          readInCenter(owner, (token) =>
+            api.getCalendar(token, centerId, { fromDate, untilDate }, signal),
+          ),
+      }),
+
+    /** 14. 센터는 그대로인데 ACCESS_LOST가 오면 그 수업만 더 볼 수 없게 된 것이다. */
+    classDetail: (owner: LoginOwner, centerId: string, classId: string) =>
+      queryOptions({
+        queryKey: [...centerKey(owner, centerId), 'class', classId],
+        queryFn: ({ signal }) =>
+          readInCenter(owner, (token) => api.getClass(token, classId, signal)),
       }),
 
     /**

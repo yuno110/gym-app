@@ -53,7 +53,12 @@ type Result =
   | { kind: 'expired' }
   | { kind: 'denied' };
 
-type Entry = SavedCommand & { phase: Phase; settled?: boolean };
+type Entry = SavedCommand & {
+  phase: Phase;
+  settled?: boolean;
+  /** 연결 끊기를 보냈더니 이미 끊긴 센터라고 했다. 내가 끊은 것인지는 X8로 안다. */
+  denied?: boolean;
+};
 
 type Options = {
   store: {
@@ -171,6 +176,11 @@ export function createCommands({
       );
       if (result.kind === 'success') return { kind: 'done' };
       if (result.kind !== 'rejected') return null;
+      // 통신 라이브러리가 답을 잃은 요청을 스스로 다시 보내면, 이미 끊긴 센터라 처음 성공 대신 이 거절이 온다.
+      if (entry.command.operation === 'disconnect_center' && result.code === 'ACCESS_DENIED') {
+        entry.denied = true;
+        return null;
+      }
       if (result.code !== 'TEMPORARILY_UNAVAILABLE') return finalRejection(result);
       if (retried === RETRY_COUNT) return 'busy';
       await new Promise((resolve) => setTimeout(resolve, RETRY_EVERY_MS));
@@ -190,6 +200,8 @@ export function createCommands({
     if (found.data.state === 'DONE') return { kind: 'done' };
 
     if (!isAlive(entry)) return null;
+    // 내가 끊은 기록이 없으니 다른 곳에서 먼저 끊긴 것이다.
+    if (entry.denied) return { kind: 'denied' };
     if (!canStillSend(entry)) return { kind: 'expired' };
     const allowed = await call((token) => api.checkResend(token, entry.command));
     if (allowed.kind === 'rejected') return finalRejection(allowed) ?? 'unknown';

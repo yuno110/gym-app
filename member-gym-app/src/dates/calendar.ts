@@ -29,6 +29,16 @@ export function addMonths(month: string, count: number): string {
   return monthOf(toDate(first));
 }
 
+export function addDays(date: string, count: number): string {
+  return toDate(new Date(utc(date).getTime() + count * 86_400_000));
+}
+
+/** 그날이 든 일요일부터 토요일까지의 7일 */
+export function weekOf(date: string): string[] {
+  const sunday = addDays(date, -utc(date).getUTCDay());
+  return Array.from({ length: 7 }, (_, index) => addDays(sunday, index));
+}
+
 /** 일요일부터 시작하는 주의 목록. 그 달이 아닌 칸은 null이다. */
 export function weeksOf(month: string): (string | null)[][] {
   const first = utc(`${month}-01`);
@@ -81,8 +91,16 @@ export function dateLabel(date: string, today: string): string {
 
 /** 서버가 준 시각을 한국 시각으로. 1월 12일 (화) 19:00 */
 export function dateTimeLabel(time: string, today: string): string {
-  const korean = new Date(Date.parse(time) + 9 * 60 * 60 * 1000).toISOString();
+  const korean = koreanTime(time);
   return `${dateLabel(korean.slice(0, 10), today)} ${korean.slice(11, 16)}`;
+}
+
+const koreanTime = (time: string) =>
+  new Date(Date.parse(time) + 9 * 60 * 60 * 1000).toISOString();
+
+/** 한국 시각의 시작과 끝. 19:00~20:00 */
+export function timeRangeLabel(from: string, to: string): string {
+  return `${koreanTime(from).slice(11, 16)}~${koreanTime(to).slice(11, 16)}`;
 }
 
 /** 오늘 다음 날부터 그날까지의 날수. 그날이 오늘이면 0이다. */

@@ -1,31 +1,22 @@
 import type { PassList } from '../../../contracts/generated/member';
-import { isRefreshing, type ReadState } from '../centers/center-view';
+import { getBody, type NoBody, type ReadState } from '../centers/center-view';
 import { daysUntil, shortDateLabel } from '../dates/calendar';
-import { ACCESS_LOST, hasFailed } from '../queries/member-queries';
+import type { ACCESS_LOST } from '../queries/member-queries';
 
 export type Pass = PassList['passes'][number];
 
-/** 수강권 탭의 본문. 이유는 getPassesView의 각 줄에 있다. */
-export type PassesView =
-  | { kind: 'loading' | 'access-lost' | 'centers-failed' | 'failed' | 'empty' }
-  | { kind: 'cards'; passes: Pass[] };
+/** 수강권 탭의 본문 */
+export type PassesView = { kind: NoBody | 'empty' } | { kind: 'cards'; passes: Pass[] };
 
 /** 17의 결과와 내 센터 목록(09)의 상태로 본문을 정한다. */
 export function getPassesView(
   read: ReadState & { data?: PassList | typeof ACCESS_LOST },
   centers: ReadState,
 ): PassesView {
-  if (read.data === ACCESS_LOST) {
-    if (isRefreshing(read)) return { kind: 'loading' };
-    // 09를 다시 읽는 중이다. 센터가 목록에서 빠졌으면 곧 다른 센터나 센터 없음으로 바뀐다.
-    if (isRefreshing(centers)) return { kind: 'access-lost' };
-    // 목록에 그대로 있으면 수강권만 다시 읽게 한다.
-    return { kind: hasFailed(centers) ? 'centers-failed' : 'failed' };
-  }
-  // 다시 읽기에 실패해도 전에 받은 내용은 그대로 보인다.
-  if (read.data === undefined) return { kind: hasFailed(read) ? 'failed' : 'loading' };
-  if (read.data.passes.length === 0) return { kind: 'empty' };
-  return { kind: 'cards', passes: read.data.passes };
+  const body = getBody<PassList>(read, centers);
+  if (body.kind !== 'ready') return body;
+  const { passes } = body.data;
+  return passes.length === 0 ? { kind: 'empty' } : { kind: 'cards', passes };
 }
 
 const statusNames: Record<Pass['status'], string> = {

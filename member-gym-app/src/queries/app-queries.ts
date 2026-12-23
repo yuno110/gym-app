@@ -3,7 +3,8 @@ import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from
 import { AppState } from 'react-native';
 
 import { parseBaseUrl } from '../api/base-url';
-import * as api from '../api/centers';
+import * as centersApi from '../api/centers';
+import * as classesApi from '../api/classes';
 import { session } from '../session/current-session';
 import { isOffline } from '../session/use-offline';
 import { createMemberQueries, createQueryClient } from './member-queries';
@@ -16,7 +17,7 @@ export const memberQueries = createMemberQueries({
   client: queryClient,
   call: session.call,
   allowRenewal: session.allowRenewal,
-  api,
+  api: { ...centersApi, ...classesApi },
 });
 
 const termsBaseUrl = parseBaseUrl(
