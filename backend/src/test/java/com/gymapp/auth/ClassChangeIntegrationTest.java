@@ -870,7 +870,16 @@ class ClassChangeIntegrationTest extends CenterSuspensionSupport {
 			boolean ended = lesson == past;
 			assertThat(sent[0]).startsWith(ended ? "booked|지난 수업 기록이 추가됐어요|" : "booked|예약 확정|");
 			assertThat(sent[1]).startsWith(ended ? "booking_cancelled|지난 수업 기록이 취소됐어요|" : "booking_cancelled|예약 취소|");
-			assertThat(sent[0].split("\\|")[2]).isEqualTo(sent[1].split("\\|")[2]).contains(column(lesson, "title").substring(0, 10));
+			String booked = sent[0].split("\\|")[2];
+			String cancelled = sent[1].split("\\|")[2];
+			assertThat(booked).contains(column(lesson, "title").substring(0, 10));
+			if (ended) {
+				assertThat(cancelled).isEqualTo(booked).doesNotContain("됐어요");
+			}
+			else {
+				assertThat(booked).endsWith(" 예약이 확정됐어요.");
+				assertThat(cancelled).isEqualTo(booked.replace("예약이 확정됐어요.", "예약이 취소됐어요."));
+			}
 		}
 	}
 

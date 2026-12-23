@@ -40,7 +40,8 @@ class BookingFlowIntegrationTest extends BookingIntegrationTestSupport {
 		assertThat(count("select count(*) from app.pass_ledger where pass_id = ? and kind = 'issue' and uses_delta = 3",
 				pass)).isEqualTo(1);
 		assertThat(text("select body from app.notifications where pass_id = ? and kind = 'pass_issued'", pass))
-			.isEqualTo("시험 수강권이 등록됐어요. " + day(today()) + "~" + (today().plusDays(60).getYear() == today().getYear() ? ""
+			.isEqualTo("시험 수강권이 등록됐어요. " + (today().getYear() == LocalDate.now(SEOUL).getYear() ? ""
+					: today().getYear() + "년 ") + day(today()) + "~" + (today().plusDays(60).getYear() == today().getYear() ? ""
 					: today().plusDays(60).getYear() + "년 ") + day(today().plusDays(60)) + "(3회)");
 
 		// 같은 R 재전송은 같은 결과, 다른 입력은 REQUEST_CONFLICT(관리자 동작도 같은 키 규칙)

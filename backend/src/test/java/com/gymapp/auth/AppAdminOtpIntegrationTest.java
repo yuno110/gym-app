@@ -316,6 +316,8 @@ class AppAdminOtpIntegrationTest extends CenterIntegrationTestSupport {
 		Try elsewhere = start();
 		Try next = start(this.login, mine.cookie());
 		assertFailure(verify(mine, code), 409, "STATE_CHANGED");
+		// 브라우저의 쿠키는 새것으로 바뀌어 있으므로 이전 탭의 시도 번호는 찾지 못한다.
+		assertFailure(verify(new Try(null, mine.id(), next.cookie()), code), 403, "ACCESS_DENIED");
 		ok(verify(next, code));
 		nextStep();
 		ok(verify(elsewhere, phone.code(this.clock.base())));

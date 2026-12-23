@@ -90,12 +90,14 @@ class Stage8FinishIntegrationTest extends CenterSuspensionSupport {
 		Member w = registered(gym);
 		LocalDate d = today();
 		LocalDate end = d.plusDays(30);
+		// 발급 알림의 올해는 시험 시계가 아니라 DB의 오늘이다.
+		LocalDate real = LocalDate.now(SEOUL);
 		UUID p = named(gym, m, "10회권", "count", d, end);
-		assertThat(last(p)).isEqualTo("pass_issued|새 수강권|10회권이 등록됐어요. " + day(d, d) + "~" + day(end, d) + "(10회)");
+		assertThat(last(p)).isEqualTo("pass_issued|새 수강권|10회권이 등록됐어요. " + day(d, real) + "~" + day(end, d) + "(10회)");
 		UUID free = named(gym, w, "1개월 자유권", "unlimited", d, end);
-		assertThat(last(free)).isEqualTo("pass_issued|새 수강권|1개월 자유권이 등록됐어요. " + day(d, d) + "~" + day(end, d) + "(횟수 제한 없음)");
+		assertThat(last(free)).isEqualTo("pass_issued|새 수강권|1개월 자유권이 등록됐어요. " + day(d, real) + "~" + day(end, d) + "(횟수 제한 없음)");
 		assertThat(last(named(gym, w, "체험 PT", "count", d, d)))
-			.isEqualTo("pass_issued|새 수강권|체험 PT이(가) 등록됐어요. " + day(d, d) + " 하루(10회)");
+			.isEqualTo("pass_issued|새 수강권|체험 PT이(가) 등록됐어요. " + day(d, real) + " 하루(10회)");
 		assertThat(last(named(gym, w, "가".repeat(100), "count", d, end))).endsWith("(10회)").contains("가…가 등록됐어요. ");
 
 		// 확정 → 대기 → 회원 취소로 승격
