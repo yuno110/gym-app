@@ -1,7 +1,7 @@
 import type { PassList } from '../../../contracts/generated/member';
-import type { ReadState } from '../centers/center-view';
+import { isRefreshing, type ReadState } from '../centers/center-view';
 import { daysUntil, shortDateLabel } from '../dates/calendar';
-import { ACCESS_LOST } from '../queries/member-queries';
+import { ACCESS_LOST, hasFailed } from '../queries/member-queries';
 
 export type Pass = PassList['passes'][number];
 
@@ -16,14 +16,14 @@ export function getPassesView(
   centers: ReadState,
 ): PassesView {
   if (read.data === ACCESS_LOST) {
-    if (read.isFetching) return { kind: 'loading' };
+    if (isRefreshing(read)) return { kind: 'loading' };
     // 09를 다시 읽는 중이다. 센터가 목록에서 빠졌으면 곧 다른 센터나 센터 없음으로 바뀐다.
-    if (centers.isFetching) return { kind: 'access-lost' };
+    if (isRefreshing(centers)) return { kind: 'access-lost' };
     // 목록에 그대로 있으면 수강권만 다시 읽게 한다.
-    return { kind: centers.isError ? 'centers-failed' : 'failed' };
+    return { kind: hasFailed(centers) ? 'centers-failed' : 'failed' };
   }
   // 다시 읽기에 실패해도 전에 받은 내용은 그대로 보인다.
-  if (read.data === undefined) return { kind: read.isError ? 'failed' : 'loading' };
+  if (read.data === undefined) return { kind: hasFailed(read) ? 'failed' : 'loading' };
   if (read.data.passes.length === 0) return { kind: 'empty' };
   return { kind: 'cards', passes: read.data.passes };
 }
@@ -65,5 +65,7 @@ function getPeriod({ status, startsOn, endsOn }: Pass, today: string): string {
   const end = shortDateLabel(endsOn, today);
   if (status === 'upcoming') return `${shortDateLabel(startsOn, today)} ~ ${end}`;
   const days = daysUntil(endsOn, today);
-  return days > 0 ? `${end}까지 · ${days}일 남음` : `${end} · 오늘까지`;
+  if (days > 0) return `${end}까지 · ${days}일 남음`;
+  // 자정을 넘긴 직후에는 어제 끝난 수강권이 서버에서 다시 읽을 때까지 남아 있을 수 있다.
+  return days === 0 ? `${end} · 오늘까지` : `${end}까지`;
 }

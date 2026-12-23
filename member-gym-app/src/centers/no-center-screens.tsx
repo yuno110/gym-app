@@ -12,6 +12,7 @@ import { Screen, SectionTitle } from '../components/screen';
 import { StatusChip } from '../components/status-chip';
 import { TabHeader } from '../components/tab-header';
 import { Text } from '../components/text';
+import { memberQueries } from '../queries/app-queries';
 import { useOffline } from '../session/use-offline';
 import { space } from '../theme/sizes';
 import { getReadStatus } from './center-view';
@@ -36,12 +37,11 @@ export function CentersLoadingScreen() {
 
 /** 09를 한 번도 읽지 못했다. 센터가 없는 것으로 보이면 안 된다. */
 export function CentersFailedScreen() {
-  const { query } = useCenters();
   return (
     <Screen
       title="센터 정보를 확인하지 못했어요"
       bar={<NoCenterBar />}
-      footer={<Button large label="다시 시도" onPress={() => query.refetch()} />}
+      footer={<Button large label="다시 시도" onPress={memberQueries.readAgain} />}
     >
       <EmptyState
         icon="cloudOff"
@@ -63,13 +63,19 @@ export function NoCenterScreen({ requests }: Pick<MyCenters, 'requests'>) {
   return (
     <Screen
       title="등록된 센터가 없어요"
+      notice={
+        (notice || refreshing) && (
+          <>
+            {notice && <Notice kind="warn" {...notice} />}
+            {refreshing && <RefreshingCard text="새로 확인하는 중" />}
+          </>
+        )
+      }
       lead={hasRequests ? guide : undefined}
       bar={<NoCenterBar />}
-      onRefresh={() => query.refetch()}
-      footer={notice && <Button large label="다시 시도" onPress={() => query.refetch()} />}
+      onRefresh={memberQueries.readAgain}
+      footer={notice && <Button large label="다시 시도" onPress={memberQueries.readAgain} />}
     >
-      {notice && <Notice kind="warn" {...notice} />}
-      {refreshing && <RefreshingCard text="새로 확인하는 중" />}
       {!hasRequests && <EmptyState invite icon="building" title={guide} />}
       {hasRequests && <SectionTitle>내 신청</SectionTitle>}
       {requests.map((request) => (

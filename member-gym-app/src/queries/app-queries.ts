@@ -1,5 +1,5 @@
-import { focusManager, onlineManager } from '@tanstack/react-query';
-import { addNetworkStateListener } from 'expo-network';
+import { focusManager } from '@tanstack/react-query';
+import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from 'expo-network';
 import { AppState } from 'react-native';
 
 import * as api from '../api/centers';
@@ -17,7 +17,7 @@ session.subscribe(() => {
   if (session.getState().kind !== 'signed-in') queryClient.clear();
 });
 
-// 앱으로 돌아오거나 연결이 돌아오면 지금 화면에 붙어 있는 조회만 라이브러리가 다시 읽는다.
+// 앱으로 돌아오거나 망이 바뀌면 지금 화면에 붙어 있는 조회만 다시 읽는다.
 focusManager.setEventListener((setFocused) => {
   const subscription = AppState.addEventListener('change', (state) => {
     // inactive는 아이폰에서 알림 센터를 잠깐 내렸을 때라 떠난 것으로 보지 않는다.
@@ -25,7 +25,12 @@ focusManager.setEventListener((setFocused) => {
   });
   return () => subscription.remove();
 });
-onlineManager.setEventListener((setOnline) => {
-  const subscription = addNetworkStateListener((state) => setOnline(!isOffline(state)));
-  return () => subscription.remove();
+focusManager.subscribe((focused) => {
+  if (focused) memberQueries.readAgain();
 });
+
+const showNetwork = (state: NetworkState) =>
+  memberQueries.setNetwork(isOffline(state) ? null : (state.type ?? 'UNKNOWN'));
+// 알림은 바뀔 때만 온다. 끊긴 채로 앱을 켰을 때도 알 수 있게 처음 한 번은 직접 묻는다.
+getNetworkStateAsync().then(showNetwork).catch(() => {});
+addNetworkStateListener(showNetwork);

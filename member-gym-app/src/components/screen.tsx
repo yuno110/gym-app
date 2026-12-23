@@ -23,6 +23,8 @@ type Props = {
   title?: string;
   /** 제목 바로 아래의 설명 */
   lead?: string;
+  /** 제목과 설명 사이에 두는 안내. 없으면 설명이 제목에 붙는다. */
+  notice?: ReactNode;
   /** 상단 바의 내용. 하위 화면은 BackBar나 CloseBar, 탭 화면은 TabHeader를 쓴다. */
   bar?: ReactNode;
   children?: ReactNode;
@@ -40,6 +42,7 @@ type Props = {
 export function Screen({
   title,
   lead,
+  notice,
   bar,
   children,
   footer,
@@ -103,8 +106,9 @@ export function Screen({
                 </Text>
               </View>
             )}
+            {notice}
             {lead && (
-              <Text color="muted" style={styles.lead}>
+              <Text color="muted" style={[styles.lead, !notice && styles.leadUnderTitle]}>
                 {lead}
               </Text>
             )}
@@ -186,7 +190,8 @@ const styles = StyleSheet.create({
   brand: { paddingHorizontal: space.s4 },
   content: { paddingTop: space.s12, paddingHorizontal: space.s16, gap: space.s12 },
   head: { paddingTop: space.s8, paddingHorizontal: space.s4, paddingBottom: space.s4 },
-  lead: { marginTop: -space.s12, marginBottom: space.s6, paddingHorizontal: space.s4 },
+  lead: { marginBottom: space.s6, paddingHorizontal: space.s4 },
+  leadUnderTitle: { marginTop: -space.s12 },
   section: { marginTop: space.s12, paddingHorizontal: space.s6 },
   topFade: { position: 'absolute', left: 0, right: 0, top: 0 },
   bottomCover: { position: 'absolute', left: 0, right: 0, bottom: 0 },
