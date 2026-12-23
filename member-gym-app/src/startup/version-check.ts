@@ -17,6 +17,19 @@ export function checkVersion(build: number, result: ApiResult<AppVersion>): Vers
   return { kind: 'blocked', storeUrl, build, minimumBuild };
 }
 
+/** 빌드 번호와 X1을 읽어 판정한다. 도중에 예외가 나도 확인 중에 멈추지 않고 failed로 끝낸다. */
+export async function runVersionCheck(
+  getBuild: () => number,
+  getVersion: () => Promise<ApiResult<AppVersion>>,
+): Promise<VersionCheck> {
+  try {
+    return checkVersion(getBuild(), await getVersion());
+  } catch (error) {
+    console.warn('버전 확인 중에 예외가 났어요.', error);
+    return { kind: 'failed' };
+  }
+}
+
 /** 안드로이드 versionCode(숫자)와 iOS buildNumber(글자)를 같은 숫자로 맞춘다. */
 export function parseBuildNumber(value: string | number | null | undefined): number {
   if (!/^\d+$/.test(String(value))) {

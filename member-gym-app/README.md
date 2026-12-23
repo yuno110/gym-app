@@ -1,6 +1,6 @@
 # 회원 앱 (member-gym-app)
 
-체육관 예약 서비스의 회원용 앱이에요. Expo SDK 58, React Native, TypeScript로 만들고 안드로이드와 아이폰에서 돌아가요. 지금은 켤 때 서버에서 앱 버전을 확인하고, 통과하면 첫 화면 하나를 보여 줘요.
+체육관 예약 서비스의 회원용 앱이에요. Expo SDK 58, React Native, TypeScript로 만들고 안드로이드와 아이폰에서 돌아가요. 지금은 켤 때 서버에서 앱 버전을 확인하고, 통과하면 하단 네 탭을 보여 줘요. 탭의 내용은 아직 비어 있고, 설정에서 밝기와 색상을 고를 수 있어요.
 
 버전을 정한 이유와 배포 흐름은 [기술 스택 문서](../docs/foundation/01-tech-stack.md)에 있어요.
 
@@ -18,9 +18,14 @@
 |---|---|
 | `src/app/` | 화면. 여기에 둔 파일이 화면 하나가 돼요. 화면이 아닌 코드는 `src/` 아래 다른 폴더에 둬요 |
 | `src/app/_layout.tsx` | 모든 화면을 감싸는 공통 틀 |
-| `src/app/index.tsx` | 첫 화면 |
+| `src/app/(tabs)/` | 하단 네 탭. 괄호 폴더는 묶기만 하고 주소에는 나오지 않아요. `index.tsx`가 첫 탭인 수강권이에요 |
+| `src/app/settings/` | 설정 화면들. `parts.tsx`는 개발 중에만 열리는 부품 보기 화면이에요 |
+| `src/components/` | 버튼·카드·시트처럼 여러 화면이 함께 쓰는 부품. 타임리프의 공통 조각(fragment)과 비슷해요 |
+| `src/theme/` | 색·글자·간격 값과 밝기·색상 설정. 웹의 `:root` CSS 변수 파일과 같은 역할이에요 |
+| `src/dates/` | 달력의 날짜 계산. 한국 날짜를 `LocalDate`처럼 시각 없이 다뤄요 |
 | `src/api/` | 서버 호출. 화면은 SDK를 직접 부르지 않고 여기 함수를 불러요. 스프링으로 치면 외부 API를 감싼 `@Service`예요 |
 | `src/startup/` | 앱을 켤 때 하는 버전 확인. 통과해야 화면으로 보내는 점에서 스프링의 `Filter`와 비슷해요 |
+| `licenses/` | 앱에 싣는 글꼴 Gothic A1의 라이선스(SIL OFL 1.1). 지우지 않아요 |
 | `app.json` | 앱 이름, 화면 방향, 빌드 번호 같은 앱 설정 |
 | `metro.config.js` | 앱 폴더 밖의 [회원 SDK](../contracts/generated/member/)를 Metro가 읽게 하는 설정 |
 | `.env.example` | 서버 주소 설정의 예시 |
@@ -38,6 +43,40 @@ npm ci
 
 패키지를 추가할 때는 `npm install` 대신 `npx expo install <패키지>`를 써요. Expo SDK에 맞는 버전을 골라 줘요.
 
+## 화면 만들기
+
+**색과 글자**는 값이 아니라 이름으로 써요. CSS의 `var(--accent)`와 같은 방식이라 밝기나 색상을 바꾸면 모든 화면이 함께 바뀌어요.
+
+```tsx
+const { colors } = useTheme();
+<View style={{ backgroundColor: colors.surface, padding: space.s18 }}>
+  <Text variant="heading17" color="accentText">카드 제목</Text>
+</View>
+```
+
+- 색 이름은 `src/theme/colors.ts`, 글자 크기는 `typography.ts`, 간격과 모서리는 `sizes.ts`에 있어요. 값의 기준은 [디자인 시스템](../docs/member-app/design-system.md)이고, `npm test`가 시안의 값과 같은지 대조해요.
+- 글자는 React Native의 `Text` 대신 `src/components/text.tsx`의 `Text`를 써요. 글꼴과 "글자 크기 120%까지" 규칙이 그 안에 있어요.
+- 크기는 `height` 대신 `minHeight`로 줘요. 글자가 커져도 잘리지 않아요.
+
+**새 화면**은 이렇게 더해요. `Screen`은 웹의 공통 레이아웃처럼 상단 바, 제목, 스크롤, 하단 버튼 자리를 맡아요.
+
+1. `src/app/` 아래에 파일을 만들어요. `src/app/settings/account.tsx`의 주소는 `/settings/account`예요.
+2. 화면 함수를 `export default`로 내보내고 `Screen` 안에 내용을 넣어요. 하단 탭 화면은 `TabScreen`을 써요.
+3. 다른 화면에서 `router.push('/settings/account')`로 열어요. 스프링의 `@GetMapping` 주소로 이동하는 것과 비슷해요.
+
+```tsx
+export default function AccountScreen() {
+  const router = useRouter();
+  return (
+    <Screen title="로그인 정보" bar={<BackBar onPress={() => router.back()} />}>
+      <Card>…</Card>
+    </Screen>
+  );
+}
+```
+
+부품의 모양과 상태는 휴대폰에서 설정(오른쪽 위 조절 아이콘) → "부품 보기 (개발용)"에서 볼 수 있어요. 시트 위에 띄우는 확인창은 `BottomSheet` 안에 넣어야 아이폰에서도 떠요.
+
 ## 서버 연결
 
 서버 주소는 `application-local.yml`처럼 PC마다 다른 값이라 Git에 올리지 않는 파일에 둬요.
@@ -51,7 +90,7 @@ npm ci
 
 | 상황 | 보이는 화면 |
 |---|---|
-| 내 빌드가 최신 이상 | 첫 화면 |
+| 내 빌드가 최신 이상 | 수강권 탭 |
 | 최소 이상, 최신 미만 | "새 버전이 있어요". "나중에 하기"로 계속할 수 있어요 |
 | 최소 미만 | "업데이트가 필요해요". 업데이트해야 들어갈 수 있어요 |
 | 서버를 켜지 않았거나 버전 행이 없음 | "앱 버전을 확인하지 못했어요"와 "다시 시도" 버튼. 응답이 아예 없으면 10초 뒤에 보여요 |
@@ -63,7 +102,7 @@ npm ci
 2. 휴대폰과 PC를 같은 와이파이에 연결해요.
 3. 아이폰이라면 아래 표의 로그인을 먼저 해요.
 4. 이 폴더에서 `npm start`를 실행하면 터미널에 QR 코드가 나와요.
-5. 휴대폰으로 QR 코드를 찍어요. 서버까지 연결했다면 "앱이 열렸어요."가 보여요. 서버를 켜지 않았다면 "앱 버전을 확인하지 못했어요"가 보여요.
+5. 휴대폰으로 QR 코드를 찍어요. 서버까지 연결했다면 수강권 탭이 보여요. 서버를 켜지 않았다면 "앱 버전을 확인하지 못했어요"가 보여요.
 
 | | 안드로이드 | 아이폰 |
 |---|---|---|
