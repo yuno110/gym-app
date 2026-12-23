@@ -1,6 +1,6 @@
 # 회원 앱 시작부터 첫 센터까지 · 화면별 요청·응답 대조표
 
-> **2026-12-22 계약 인계** · 아래 표는 현행 계약으로 고쳤다. “전환 전” 기록 문단과 일부 JSON 예시의 RPC 이름만 전환 전 것이다. 실제 호출에는 [생성한 회원 클라이언트와 HTTP 예시](../../contracts/README.md)와 [07의 전송 규칙](../backend/07-api-specification.md#wire)을 적용한다. X1 뒤 저장된 갱신 토큰이 있을 때만 A5를 호출하며, 로그인·갱신 성공 뒤 02의 `registered`와 09의 `active`·`requests`·`globalUnread`·`today`를 읽는다. 로그아웃은 E1 한 번이며 신청·취소·삭제(06~08)는 결과를 바로 돌려준다. 이 세 변경의 응답 유실은 X8로 확인한다. [계정 전체 탈퇴 34](screen-flows.md#exit)는 X8을 쓰지 않는다. Q·X7·PENDING, E2~5, 별도 33과 옛 인증 서버 GET은 사용하지 않는다. 29·30은 미구현이다. X2는 구현됐고 알림 설정 값만 31과 함께 뒤에 더해진다. 생성 클라이언트의 서버 시험과 아래 화면 실측은 구분한다.
+> **2026-12-22 계약 인계** · 아래 표는 현행 계약으로 고쳤다. “전환 전” 기록 문단과 일부 JSON 예시의 RPC 이름만 전환 전 것이다. 실제 호출에는 [생성한 회원 클라이언트와 HTTP 예시](../../contracts/README.md)와 [07의 전송 규칙](../backend/07-api-specification.md#wire)을 적용한다. X1 뒤 저장된 갱신 토큰이 있을 때만 A5를 호출하며, 로그인·갱신 성공 뒤 02의 `registered`와 09의 `active`·`requests`·`globalUnread`·`today`를 읽는다. 로그아웃은 E1 한 번이며 신청·취소·삭제(06~08)는 결과를 바로 돌려준다. 이 세 변경의 응답 유실은 X8로 확인한다. [계정 전체 탈퇴 34](screen-flows.md#exit)는 X8을 쓰지 않는다. Q·X7·PENDING, E2~5, 별도 33과 옛 인증 서버 GET은 사용하지 않는다. 읽음 29·30과 X2(알림 설정 값 포함)·31은 구현됐다. 생성 클라이언트의 서버 시험과 아래 화면 실측은 구분한다.
 
 [02 요구사항](../foundation/02-requirements.md) · [01 인증](../foundation/01-tech-stack.md) · [07 전송 규칙](../backend/07-api-specification.md#wire) · [8단계](../plan/stages/08-backend.md) · [9단계](../plan/stages/09-member-design.md)
 
@@ -76,7 +76,7 @@
 | 전역 내역 CTR-07·HOME-10·NTF-01~05 | 회원 S·없음 또는 활성 C / 내역 탭 | 28(null 또는 C) → registration·disconnected | 승인 알림을 직접 열고 09로 해당 C가 active임을 확인한 경우만 해당 홈·17·28, 거절·해제·이미 해제된 승인은 전환 없이 내역, 전역 읽음은 구현 후 29(null,F,R5)→28·09 | 알림으로 권한 부여·내역을 푸시로 재표시 | 이전 허용 화면, 복귀 09·28 | 전 |
 | 첫 권한 NTF-06~07 | 회원 S·전체 / 센터 가입 신청 직후 첫 안내(첫 실행·로그인 직후에는 묻지 않음)·등록 | OS 권한 거절 또는 허용 | 거절해도 이용·이력 유지, 미결 해소 후 권한 허용·회원 U·최종 유효 S 확정·토큰 확보 시에만 최초 32(reset=true,R6) | 인증 미결 등록·수신 보장 | 설정 안내, 로그인 전 복귀는 회원 호출 금지, 회원 복귀는 09·28 후 등록 조건 확인 | 전 |
 
-- 07(`cancel_join`)·08(`delete_rejected_join`)은 각각 별도 R로 보내고 성공 시 `{}`를 바로 받는다. 유실 시 [일반 변경 복구](screen-flows.md#state)에 따라 X8에 원 동작·R·C와 `input:{joinRequestId:J}`를 보낸다. 직접 성공 또는 X8의 `DONE` 확인 후 09를 다시 읽는다. 삭제로 J 참조가 사라진 06의 성공도 `result={}`일 수 있다. 29는 미구현이며 구현 후 읽음 처리에 성공하면 28·09를 갱신한다.
+- 07(`cancel_join`)·08(`delete_rejected_join`)은 각각 별도 R로 보내고 성공 시 `{}`를 바로 받는다. 유실 시 [일반 변경 복구](screen-flows.md#state)에 따라 X8에 원 동작·R·C와 `input:{joinRequestId:J}`를 보낸다. 직접 성공 또는 X8의 `DONE` 확인 후 09를 다시 읽는다. 삭제로 J 참조가 사라진 06의 성공도 `result={}`일 수 있다. 29로 읽음 처리에 성공하면 28·09를 갱신한다.
 - [관리자](../backend/07-api-specification.md#admin)는 별도 계정·유효 권한으로 X3·35를 확인하고 36(C,J,new,review,null,null,true,별도 R) 또는 37(C,J,별도 R)을 실행한다. 승인 후 X4(C,J)와 회원 09를 대조한다. 회원 앱은 관리자 호출을 하지 않는다.
 - 28은 생성 후 30일 미만 본인 건이다. C 생략(RPC null)은 모든 센터의 전역 내역만, 활성 C 지정은 해당 일반 내역도 포함한다. 09.globalUnread와 active별 hasUnread를 분리해 받고, 상단 종의 점은 선택 센터 hasUnread와 globalUnread 중 하나라도 참이면 표시한다(2026-12-17 결정).
 - 위 등록 조건 아래 32끼리 및 인증 전환·종료와 직렬화한다. 32 유실은 원 S의 X8(register_device,R6,null,{token,platform,reset})부터 확인한다. 종료 중 재등록을 막는다. 동일 토큰·U·S·기기 ID와 표시 기록이 남은 복귀만 E7 후 32(reset=false), 변경·유실 시 이전 E7 없이 32(reset=true)로 새 등록한다.
