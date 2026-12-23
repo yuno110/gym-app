@@ -173,6 +173,12 @@
   body {
     @apply bg-background font-sans text-gym-body-15 text-foreground tabular-nums break-keep wrap-anywhere;
   }
+  /* 휴대폰의 입력 화면(FormBar). Tab으로 옮긴 칸이 상단 바와 고정 실행 줄 밑에 가리지 않게 그만큼 더 스크롤한다. */
+  html:has([data-form-bar]) {
+    @variant max-sm {
+      scroll-padding-block: calc(var(--gym-topbar-height) + var(--gym-space-32)) calc(var(--gym-tabbar-height) * 2 + var(--gym-space-32));
+    }
+  }
   button {
     cursor: pointer;
   }

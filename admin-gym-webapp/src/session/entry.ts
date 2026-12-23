@@ -65,6 +65,14 @@ async function checkCenters(loginId: string, origin: EntryOrigin) {
   setView({ phase: 'ready', loginId, isAppAdmin: false, centers: centers.data, home: staffHome(centers.data) })
 }
 
+/** 읽은 소속에서 센터의 정지 여부만 맞춘다. 확인하는 중으로 바꾸지 않아 화면과 적던 입력이 그대로다. */
+export function updateCenterStatus({ centerId, centerStatus, statusVersion }: Center) {
+  const { view } = useSession.getState()
+  if (view.phase !== 'ready') return
+  const centers = view.centers.map((it) => (it.centerId === centerId ? { ...it, centerStatus, statusVersion } : it))
+  setView({ ...view, centers })
+}
+
 /** 소속이 없거나 둘 이상이면 임의로 고르지 않는다. 어느 쪽인지는 /no-center가 centers의 수로 가른다. */
 function staffHome(centers: Center[]): string {
   const [center] = centers

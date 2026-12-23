@@ -13,6 +13,15 @@ import { trimEnds } from '@/lib/text'
 
 // 시험용 화면의 검사와 변경. 진짜 화면도 이 모양으로 *-form.ts에 둔다.
 
+/** 끝났을 때의 결과 알림. 바로 끝났을 때와 나중에 알았을 때 같은 문구를 쓴다. */
+export const DONE = {
+  issue: '수강권을 등록했어요. 회원에게 알림이 가요.',
+  revoke: '수강권을 회수했어요',
+  createType: '수업 종류를 만들었어요',
+  saveClass: '수업을 수정했어요',
+  closeClass: '수업을 폐강했어요',
+}
+
 export const EMPTY = {
   name: '',
   memo: '',
@@ -87,6 +96,7 @@ export function issue(centerId: string, centerMemberId: string, form: TryForm): 
     input,
     confirm: 'x8',
     rereads: ['member'],
+    label: { name: form.name, done: DONE.issue },
     send: (options, requestId) => issuePass({ ...options, path: { centerId }, body: { ...input, requestId } }),
   }
 }
@@ -99,6 +109,7 @@ export function revoke(centerId: string, passId: string, reason: string): Comman
     input: { passId, ...why },
     confirm: 'x8',
     rereads: ['member'],
+    label: { name: passId, done: DONE.revoke },
     send: (options, requestId) => revokePass({ ...options, path: { centerId, passId }, body: { ...why, requestId } }),
   }
 }
@@ -111,6 +122,7 @@ export function createType(centerId: string, name: string): Command<ClassTypeRes
     input,
     confirm: 'x8',
     rereads: ['classTypes'],
+    label: { name: input.name, done: DONE.createType },
     send: (options, requestId) => createClassType({ ...options, path: { centerId }, body: { ...input, requestId } }),
   }
 }
@@ -122,6 +134,7 @@ export function saveClass(centerId: string, classId: string, instructorName: str
     input: { classId, instructorName },
     confirm: 'x8',
     rereads: ['classes', 'class'],
+    label: { name: classId, done: DONE.saveClass },
     send: (options, requestId) =>
       updateClass({ ...options, path: { centerId, classId }, body: { instructorName, requestId } }),
   }
@@ -134,6 +147,7 @@ export function closeClass(centerId: string, classId: string): Command<ClassResu
     input: { classId },
     confirm: 'x8',
     rereads: ['classes', 'class'],
+    label: { name: classId, done: DONE.closeClass },
     send: (options, requestId) => cancelClass({ ...options, path: { centerId, classId }, body: { requestId } }),
   }
 }

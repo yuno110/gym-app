@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ComponentProps } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import type { CommandWords } from '@/command/command-words'
 import type { CommandRun, CommandState } from '@/command/use-command'
 import { trimEnds } from '@/lib/text'
@@ -42,6 +42,7 @@ type Props = {
 
 /**
  * 변경의 확인창. 처리 중, 일시 장애, 거절, 결과 모름을 창 안에서 보인다. 처리 중에는 닫히지 않는다.
+ * 끝나도 화면이 open을 내리거나 다른 화면으로 옮길 때까지 처리 중의 모습이다.
  * 일시 장애면 실행 버튼이 "다시 시도"가 되고, 거절되거나 결과를 모르면 "돌아가기"만 남는다.
  */
 export function ConfirmDialog(props: Props) {
@@ -53,6 +54,12 @@ export function ConfirmDialog(props: Props) {
   const { kind } = state
   const running = kind === 'running'
   const canRun = kind === 'idle' || running || kind === 'busy'
+
+  // 화면이 창을 닫으면 끝난 것을 비워, 다시 열 때 처음부터 시작한다.
+  const { reset } = command
+  useEffect(() => {
+    if (open) return reset
+  }, [open, reset])
 
   const [reason, setReason] = useState('')
   const [missing, setMissing] = useState(false)

@@ -1,7 +1,7 @@
 import { ChevronDown, UserRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useCommands } from '@/command/command-store'
-import { askToLeave, hasRunning, mustAsk } from '@/forms/leave-state'
+import { askToLeave, hasOtherInput, hasRunning, mustAsk, useLeaving } from '@/forms/leave-state'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
 import { cn } from '@/lib/utils'
 import { logout } from '@/session/logout'
@@ -27,6 +27,7 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
   const [forgot, setForgot] = useState(false)
   const [asking, setAsking] = useState(false)
   const running = useCommands(hasRunning)
+  const losesInput = useLeaving(hasOtherInput)
   const { busy, run } = useOneAtATime()
   // 기다리는 사이 처리가 끝나면 물음을 거두고 결과를 보인다.
   if (asking && !running && !busy) setAsking(false)
@@ -130,6 +131,7 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
         <BulletList>
           <Bullet>로그아웃하면 결과를 이 화면에서 바로 확인할 수 없어요.</Bullet>
           <Bullet>다시 로그인하면 확인할 수 있는 결과를 자동으로 확인해요.</Bullet>
+          {losesInput && <Bullet>따로 입력하던 내용은 사라져요.</Bullet>}
         </BulletList>
       </PageDialog>
     </>

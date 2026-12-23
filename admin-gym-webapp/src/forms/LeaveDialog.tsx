@@ -4,13 +4,13 @@ import { useCommands } from '@/command/command-store'
 import { ActionButton } from '@/ui/ActionButton'
 import { DIALOG_BUTTON } from '@/ui/dialog-look'
 import { SmallDialog } from '@/ui/SmallDialog'
-import { hasRunning, hasRunningHere, leaveNow, mustAsk, useLeaving } from './leave-state'
+import { hasOtherInput, hasRunning, hasRunningHere, leaveNow, mustAsk, useLeaving } from './leave-state'
 
 /** 나가기 확인. 화면 틀(AppFrame)에 하나만 둔다. 화면은 useLeaveGuard와 useCommand만 쓴다. */
 export function LeaveDialog() {
   const blocker = useBlocker(blocksNavigation)
   const asked = useLeaving((state) => state.asked)
-  const hasOtherInput = useLeaving(({ inputs }) => inputs.some(({ sending }) => !sending))
+  const losesInput = useLeaving(hasOtherInput)
   const running = useCommands(hasRunningHere)
   const open = blocker.state === 'blocked' || asked !== null
   /** 물은 때 처리 중이었는지. 묻는 사이 처리가 끝나도 글을 바꾸지 않는다. */
@@ -76,7 +76,7 @@ export function LeaveDialog() {
       {askedWhile?.running ? (
         <>
           <p>지금 나가도 처리는 계속돼요. 결과는 이 화면에서 바로 확인할 수 없어요.</p>
-          {hasOtherInput && <p>따로 입력하던 내용은 사라져요.</p>}
+          {losesInput && <p>따로 입력하던 내용은 사라져요.</p>}
         </>
       ) : (
         <p>저장하지 않고 나가면 입력한 내용을 다시 불러올 수 없어요.</p>

@@ -11,6 +11,9 @@ type LeaveState = {
 
 export const useLeaving = create<LeaveState>()(() => ({ inputs: [], asked: null }))
 
+/** 지금 보내고 있는 입력 말고 저장하지 않은 입력이 또 있는지. 처리 중에 나가면 그것은 사라진다. */
+export const hasOtherInput = ({ inputs }: LeaveState) => inputs.some(({ sending }) => !sending)
+
 /** leaveNow로 나가는 중이라 묻지 않는다. */
 let passing = false
 

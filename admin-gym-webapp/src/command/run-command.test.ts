@@ -17,6 +17,7 @@ const createType = (tab: Tab, name = '요가', confirm: 'x8' | 'reread' = 'x8', 
   input: { name },
   confirm,
   rereads: ['classTypes'],
+  label: { name, done: '수업 종류를 만들었어요' },
   send: (options, requestId) =>
     tab.sdk.createClassType({ ...options, path: { centerId }, body: { name, requestId } }),
 })
@@ -218,6 +219,27 @@ test('끝내 묻지 못하면 결과 모름이고, 네트워크가 돌아오면 
   expect(bodies(SAVE)).toHaveLength(1)
 })
 
+test('마지막 X8이 가는 중에 네트워크가 돌아오면, 그 X8이 끊긴 뒤 한 번만 더 묻는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  useClock()
+  server.current.next(SAVE, lostReply)
+  for (let count = 0; count < 5; count += 1) server.current.next(ASK, disconnected)
+  let cut = () => {}
+  server.current.next(ASK, () => new Promise((_, reject) => (cut = () => reject(new TypeError('Failed to fetch')))))
+  const { outcomes } = press(tab)
+  for (let count = 0; count < 5; count += 1) await pass(2_000)
+  expect(bodies(ASK)).toHaveLength(6)
+  dispatchEvent(new Event('online'))
+  await settled()
+  expect(bodies(ASK)).toHaveLength(6)
+  server.current.next(ASK, disconnected)
+  cut()
+  await pass(60_000)
+  expect(bodies(ASK)).toHaveLength(7)
+  expect(outcomes).toMatchObject([{ kind: 'unknown' }])
+  expect(phases(tab)).toEqual(['unknown'])
+})
+
 test('X8이 UNKNOWN이라고 답한 건은 네트워크가 돌아와도 다시 묻지 않는다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
   server.current.next(SAVE, lostReply)
@@ -266,6 +288,20 @@ test('reread는 응답을 받지 못해도 X8을 부르지 않고 막아 두지�
   await vi.waitFor(() => expect(outcomes).toEqual([{ kind: 'unknown' }]))
   expect(server.current.routes()).toEqual([SAVE])
   expect(phases(tab)).toEqual([])
+})
+
+test('reread는 처리하는 사이 로그아웃했다가 같은 계정으로 다시 로그인해도 X8을 부르지 않고 버린다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  server.current.next(SAVE, () => released.then(made))
+  press(tab, createType(tab, '요가', 'reread'))
+  await tab.logout()
+  release()
+  await vi.waitFor(() => expect(phases(tab)).toEqual([]))
+  await tab.enterSession(server.current.signIn(HEAD))
+  await settled()
+  expect(bodies(ASK)).toEqual([])
 })
 
 test('화면을 떠나면 처리와 결과 확인은 이어지고 화면에는 알리지 않는다', async () => {

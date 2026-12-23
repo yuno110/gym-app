@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import type { ClassResult, ClassTypeResult, PassResult } from '../../../contracts/generated/admin/types.gen.js'
-import { useCenterScope } from '@/access/scope'
+import { useSuspendedCheck } from '@/access/check-suspended'
+import { canWrite, useCenterScope, type CenterScope } from '@/access/scope'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
 import { DateField, TimeField } from '@/forms/DateTimeField'
@@ -19,13 +20,13 @@ import { trimEnds } from '@/lib/text'
 import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { BOX } from '@/ui/box-look'
-import { CommandNotice } from '@/ui/CommandNotice'
+import { CommandNotice, type NoticeText } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { closeClass, createType, EMPTY, issue, revoke, saveClass, trySchema, type TryForm } from './try-form'
+import { closeClass, createType, DONE, EMPTY, issue, revoke, saveClass, trySchema, type TryForm } from './try-form'
 
 const MEMBER = 'm1'
 const TYPES = [
@@ -45,10 +46,34 @@ const CREATE = commandWords('만들기', {
 const ONCE =
   '등록한 뒤에는 수업 종류, 홀딩 한도, 취소 가능 횟수를 고칠 수 없어요. 틀리면 회수하고 다시 등록해야 해요.'
 const CHANGED = { title: '그사이 회원 상태가 바뀌었어요', text: '등록하지 않았어요. 회원 상세를 확인해 주세요.' }
+const CLASS_CHANGED = { title: '그사이 수업이 바뀌었어요', text: '저장하지 않았어요. 바뀐 내용을 확인해 주세요.' }
+
+/** 409 STATE_CHANGED의 안내. 정지부터 확인하고, 정지가 아닐 때만 그 화면의 까닭을 보인다. */
+function changedNotice(
+  { result }: ReturnType<typeof useSuspendedCheck>,
+  notDone: string,
+  changed: NoticeText,
+): NoticeText | undefined {
+  switch (result) {
+    case 'checking':
+      return { title: notDone, text: '센터 상태를 확인하는 중이에요.' }
+    case 'suspended':
+      return {
+        title: '그사이 센터가 정지됐어요',
+        text: `${notDone} 입력한 내용은 이 화면에 그대로 있어요. 정지가 풀리면 다시 시도해 주세요.`,
+      }
+    case 'unknown':
+      return { title: '센터 상태를 확인하지 못했어요', text: `${notDone} 센터 상태를 다시 확인해 주세요.` }
+    case 'active':
+      return changed
+    default:
+      return undefined
+  }
+}
 
 /**
  * 변경 처리와 입력 부품의 시험용 화면. 개발 서버의 /centers/{centerId}/try에만 있고 빌드 결과에는 들어가지 않는다.
- * 수강권 등록의 시안에 다른 칸을 더하고, 확인창 없는 저장과 작은 확인창을 아래에 둔다. 회원과 수업의 ID는 없는 것이다.
+ * 수강권 등록의 시안에 다른 칸을 더하고, 작은 확인창과 확인창 없는 저장(머무는 것과 옮기는 것)을 아래에 둔다. 회원과 수업의 ID는 없는 것이다.
  */
 export function TryPage() {
   const titleRef = useScreenTitle()
@@ -66,7 +91,8 @@ export function TryPage() {
         </div>
       </Panel>
       <TypePanel centerId={center.centerId} />
-      <SavePanel centerId={center.centerId} />
+      <SavePanel center={center} />
+      <MovePanel centerId={center.centerId} />
     </FormPane>
   )
 }
@@ -80,14 +106,15 @@ function IssueForm({ centerId }: { centerId: string }) {
     shouldFocusError: false,
   })
   const [asking, setAsking] = useState(false)
+  const form = useWatch({ control }) as TryForm
   const command = useCommand<PassResult>(() => {
-    showToast('수강권을 등록했어요. 회원에게 알림이 가요.')
+    showToast(DONE.issue)
     leaveNow(() => void navigate(`/centers/${centerId}/members`))
-  })
+  }, form)
+  const check = useSuspendedCheck(command.state)
   useLeaveGuard(formState.isDirty, command.state.kind === 'running')
   const block = useCommandBlock({ operation: 'issue_pass', centerId, input: { centerMemberId: MEMBER } })
   const lost = block === 'unknown'
-  const form = useWatch({ control }) as TryForm
 
   return (
     <>
@@ -173,7 +200,7 @@ function IssueForm({ centerId }: { centerId: string }) {
           { name: '기간', lines: [`${form.startsOn} ~ ${form.endsOn}`] },
         ]}
         effects={{ title: '등록하기 전에', lines: [ONCE, '회원에게 새 수강권 등록 알림이 가요.'] }}
-        rejected={command.state.kind === 'rejected' && command.state.code === 'STATE_CHANGED' ? CHANGED : undefined}
+        rejected={changedNotice(check, ISSUE.notDone, CHANGED)}
         howToCheck="회원 상세에서 새 수강권이 보이는지 확인해 주세요."
       />
     </>
@@ -185,8 +212,8 @@ function RevokeButton({ centerId, passId, needsReason }: { centerId: string; pas
   const [asking, setAsking] = useState(false)
   const command = useCommand<PassResult>(() => {
     setAsking(false)
-    showToast('수강권을 회수했어요')
-  })
+    showToast(DONE.revoke)
+  }, null)
   const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { passId } })
   return (
     <>
@@ -214,8 +241,8 @@ function TypePanel({ centerId }: { centerId: string }) {
   const command = useCommand<ClassTypeResult>(() => {
     setAsking(false)
     setName('')
-    showToast('수업 종류를 만들었어요')
-  })
+    showToast(DONE.createType)
+  }, name)
   const block = useCommandBlock({ operation: 'create_class_type', centerId, input: { name } })
   return (
     <Panel title="수업 종류">
@@ -243,15 +270,21 @@ function TypePanel({ centerId }: { centerId: string }) {
   )
 }
 
-/** 확인창 없이 바로 저장하는 화면. 결과는 위쪽 안내로 보인다. 폐강은 같은 수업의 다른 동작이다. */
-function SavePanel({ centerId }: { centerId: string }) {
+/** 확인창 없이 바로 저장하고 그 화면에 머무는 화면. 결과는 위쪽 안내로 보인다. 폐강은 같은 수업의 다른 동작이다. */
+function SavePanel({ center }: { center: CenterScope }) {
+  const { centerId } = center
   const [saved, setSaved] = useState('')
   const [coach, setCoach] = useState('')
-  const save = useCommand<ClassResult>(() => {
+  const save = useCommand<ClassResult>((_, { stay }) => {
+    stay()
     setSaved(coach)
-    showToast('수업을 수정했어요')
-  })
-  const close = useCommand<ClassResult>(() => showToast('수업을 폐강했어요'))
+    showToast(DONE.saveClass)
+  }, coach)
+  const close = useCommand<ClassResult>((_, { stay }) => {
+    stay()
+    showToast(DONE.closeClass)
+  }, null)
+  const check = useSuspendedCheck(save.state)
   const running = save.state.kind === 'running'
   useLeaveGuard(coach !== saved, running)
   const subject = { centerId, input: { classId: 'k9' } }
@@ -264,8 +297,10 @@ function SavePanel({ centerId }: { centerId: string }) {
           id="save-note"
           state={saveBlock === 'unknown' ? { kind: 'unknown' } : save.state}
           words={SAVE}
+          rejected={changedNotice(check, SAVE.notDone, CLASS_CHANGED)}
           howToCheck="수업 상세를 다시 읽어 바뀌었는지 확인해 주세요."
         />
+        {check.result === 'unknown' && <ActionButton onClick={check.again}>센터 상태 다시 확인</ActionButton>}
         <div className="flex gap-gym-8">
           <input
             aria-label="강사 이름"
@@ -277,7 +312,7 @@ function SavePanel({ centerId }: { centerId: string }) {
           <ActionButton
             tone="primary"
             busy={saveBlock === 'running'}
-            blocked={saveBlock === 'unknown'}
+            blocked={saveBlock === 'unknown' || check.result === 'unknown' || check.result === 'checking' || !canWrite(center)}
             aria-describedby={saveBlock === 'unknown' ? 'save-note' : undefined}
             onClick={() => save.run(saveClass(centerId, 'k9', coach))}
             className="self-center"
@@ -286,11 +321,46 @@ function SavePanel({ centerId }: { centerId: string }) {
           </ActionButton>
           <ActionButton
             busy={closeBlock === 'running'}
-            blocked={running || closeBlock === 'unknown'}
+            blocked={running || closeBlock === 'unknown' || !canWrite(center)}
             onClick={() => close.run(closeClass(centerId, 'k9'))}
             className="self-center"
           >
             폐강
+          </ActionButton>
+        </div>
+      </div>
+    </Panel>
+  )
+}
+
+/** 확인창 없이 저장하고 다른 화면으로 옮기는 화면 */
+function MovePanel({ centerId }: { centerId: string }) {
+  const navigate = useNavigate()
+  const [coach, setCoach] = useState('')
+  const save = useCommand<ClassResult>(() => {
+    showToast(DONE.saveClass)
+    leaveNow(() => void navigate(`/centers/${centerId}/members`))
+  }, coach)
+  const block = useCommandBlock({ operation: 'update_class', centerId, input: { classId: 'k8' } })
+  useLeaveGuard(coach !== '', save.state.kind === 'running')
+  return (
+    <Panel title="저장하고 옮기기">
+      <div className="flex flex-col gap-gym-12">
+        <CommandNotice
+          state={save.state}
+          words={SAVE}
+          howToCheck="수업 상세를 다시 읽어 바뀌었는지 확인해 주세요."
+        />
+        <div className="flex gap-gym-8">
+          <input aria-label="옮길 강사" value={coach} onChange={(event) => setCoach(event.target.value)} className={BOX} />
+          <ActionButton
+            tone="primary"
+            busy={block === 'running'}
+            blocked={block === 'unknown'}
+            onClick={() => save.run(saveClass(centerId, 'k8', coach))}
+            className="self-center"
+          >
+            저장하고 옮기기
           </ActionButton>
         </div>
       </div>

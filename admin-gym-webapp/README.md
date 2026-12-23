@@ -90,29 +90,36 @@ R(`requestId`)이 있는 변경은 모두 `useCommand`로 보낸다. 재시도, 
 
 ```ts
 // 화면 폴더의 *-form.ts. input은 X8에 보낼 원 입력이고 계약의 타입이 모양을 본다.
-export const revoke = (centerId: string, passId: string): Command<PassResult> => ({
+export const revoke = (centerId: string, passId: string, passName: string): Command<PassResult> => ({
   operation: 'revoke_pass',
   centerId,
   input: { passId },
   confirm: 'x8',
   rereads: ['member'], // 끝난 뒤 다시 읽을 조회의 이름
+  label: { name: passName, done: '수강권을 회수했어요' }, // 끝난 것을 나중에 알았을 때 "이름 · 완료 문구"로 알린다
   send: (options, requestId) => revokePass({ ...options, path: { centerId, passId }, body: { requestId } }),
 })
 
-// 화면
-const command = useCommand<PassResult>(() => showToast('수강권을 회수했어요')) // 끝났을 때
+// 화면. 첫째는 끝났을 때 할 일, 둘째는 사용자가 적고 고른 값이다. 적는 것이 없으면 null을 준다.
+const command = useCommand<PassResult>(() => {
+  setAsking(false)
+  showToast('수강권을 회수했어요')
+}, null)
 const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { passId } })
 ```
 
 | 할 일 | 쓰는 것 |
 |---|---|
-| 확인창 | `ConfirmDialog`에 `command`, `words={commandWords('회수')}`, `onRun={() => command.run(revoke(…))}`. 끝났을 때 창을 닫는 것은 화면이 한다 |
-| 확인창 없이 저장 | `command.run(…)`을 바로 부르고 `CommandNotice`를 화면 위쪽에 둔다 |
+| 확인창 | `ConfirmDialog`에 `command`, `words={commandWords('회수')}`, `onRun={() => command.run(revoke(…))}`. 끝났을 때 창을 닫거나 다른 화면으로 옮기는 것은 화면이 한다. 창은 그때까지 처리 중으로 남고, 닫으면 다시 쓸 수 있다 |
+| 확인창 없이 저장 | `command.run(…)`을 바로 부르고 `CommandNotice`를 화면 위쪽에 둔다. 끝난 뒤 다른 화면으로 옮기면 더 할 일이 없다. 그 화면에 머물면 `useCommand((_, { stay }) => { stay(); … }, form)`처럼 `stay()`를 부른다. 부르지 않으면 버튼이 처리 중으로 남는다 |
 | 여는 버튼을 막을지 | `useCommandBlock`이 `unknown`이면 막고 이유를 `aria-describedby`로 잇는다. `running`이면 처리 중이다. 만들기는 입력 칸의 지금 값을 넣는다 |
-| 서버의 거절 | `command.state`가 `rejected`이면 `code`로 갈라 `rejected`에 안내를 준다. 403이면 `restartEntry`를, 409면 정지부터 확인하는 일은 화면이 한다 |
+| 서버의 거절 | `command.state`가 `rejected`이면 `code`로 갈라 `rejected`에 안내를 준다. 403이면 화면이 `restartEntry`를 부른다 |
+| 409 `STATE_CHANGED` | `useSuspendedCheck(command.state)`가 정지부터 확인해 `result`를 준다. `checking`과 `unknown`이면 정지라고도 아니라고도 하지 않고 실행을 막는다. `unknown`이면 "다시 확인"에 `again`을 잇는다. `suspended`면 정지됐다고 알리고, `active`면 정해진 조회를 다시 읽고 화면의 까닭을 보인다. `left`면 아무것도 하지 않는다. 적던 입력은 그대로 있고 `canWrite`와 상단 안내가 함께 바뀐다 |
 | 앱 관리자 사유 | `ConfirmDialog`의 `needsReason`. `onRun`이 다듬은 사유를 받는다 |
 
 - 화면이 R을 만들거나 다시 보내지 않는다. `useCommand`는 화면을 떠난 뒤 `onDone`을 부르지 않지만 처리와 `rereads`는 이어진다.
+- 답이 온 뒤에도 거듭 누르는 것은 훅이 막는다. 1초 안에 같은 자리를 다시 누르거나 Enter를 떼지 않은 것은 앞의 동작을 이어 누른 것으로 보아 `run`이 받지 않는다. 다른 자리를 누르거나, 무엇을 적거나, 1초 넘게 쉬었다 누르면 새 동작이다(`src/lib/press-chain.ts`).
+- 결과를 모르던 건이 끝난 것을 나중에 알았을 때, 창이 결과 모름인 채 열려 있고 입력이 그대로면 `onDone`이 불린다. 안내를 거뒀거나 둘째로 준 값이 달라졌으면 부르지 않고 "앞서 보낸 것이 처리됐어요"와 `label`로 알린다. 둘째 값을 빠뜨리면 지금 적던 것을 저장된 것으로 잘못 안다. 문구는 `command-words.ts`의 `lateDone` 한 곳에 있다.
 - 막을 대상은 `src/command/command-target.ts`의 표가 정한다. 표에 없는 동작은 타입 검사에서 막힌다. 최고 관리자 초기화 버튼은 `reset_head`와 그 센터의 `issue_head`를 함께 봐야 한다.
 - 공지 셋은 `confirm: 'reread'`를 준다. X8을 묻지 않고 막아 두지도 않는다.
 - 결과를 모르는 건은 메모리에만 있다. 같은 계정으로 다시 로그인하면 한 번 더 묻고, 새로고침하면 사라진다.
@@ -136,9 +143,9 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 |---|---|
 | 지금 센터 | `useCenterScope()`. 센터 화면 안에서는 늘 있다 |
 | 버튼을 보일지 | `allows(center, 'pass_manage')`. 최고 관리자 전용은 `'head'` |
-| 변경 버튼을 막을지 | `canWrite(center)`. 정지 센터의 직원이면 false |
+| 변경 버튼을 막을지 | `canWrite(center)`. 정지 센터의 직원이면 false. 변경이 409로 거절된 뒤에는 `useSuspendedCheck`가 이 값을 새로 맞춘다 |
 | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | `StateBlock`의 `kind`. 이미 흰 판 안에 두면 `inPanel`을 준다 |
-| 결과 알림 | `showToast(글)`. 4초 뒤 사라진다 |
+| 결과 알림 | `showToast(글)`. 4초 뒤 사라진다. 창이 열려 있으면 그 위에 뜬다 |
 | 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다. `routes.tsx`의 두 줄에 같은 컴포넌트를 `key` 없이 두어야 돌아왔을 때 목록의 검색어와 스크롤 자리가 남는다 |
 | 상세의 뒤로 가기 | `<DetailBack to={목록 주소} label="회원 목록으로" />`를 상세일 때만 그린다. 상단 바 왼쪽에 들어가고 1024px부터는 보이지 않는다. 휴대폰에서 하단 탭을 숨기는 수업 상세만 `hideTabs`를 준다 |
 | 목록의 한 줄 | `ListRow` 안에 `RowLink` 하나. 휴대폰은 카드, 600px부터는 구분선 있는 줄이고 줄 어디를 눌러도 열린다 |

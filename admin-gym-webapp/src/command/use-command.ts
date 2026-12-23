@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { leaveCommand, startCommand, useCommands } from './command-store'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { isSpentPress, spendPresses } from '@/lib/press-chain'
+import { showToast } from '@/ui/show-toast'
+import { blockOf, finishCommand, leaveCommand, releaseCommand, startCommand, useCommands } from './command-store'
 import { commandKey, type CommandSubject } from './command-target'
+import { lateDone } from './command-words'
 import type { Command, Outcome } from './run-command'
 
-/** 화면이 그릴 변경의 상태. 끝나면 idle로 돌아가고 onDone이 불린다. */
+/** 화면이 그릴 변경의 상태 */
 export type CommandState =
+  /** running은 끝난 뒤에도 화면이 넘어가거나 창이 닫힐 때까지 이어진다. */
   | { kind: 'idle' | 'running' }
   /** 일시 장애. 효과가 없고 run을 다시 부르면 같은 R로 보낸다. */
   | { kind: 'busy' }
@@ -13,61 +17,101 @@ export type CommandState =
   /** 결과를 모른다. 같은 대상의 같은 동작은 useCommandBlock이 막는다. */
   | { kind: 'unknown' }
 
-type Pressed = { requestId: string; command: Command<unknown>; phase: 'running' | 'busy' | 'settled' }
+type Pressed = {
+  requestId: string
+  command: Command<unknown>
+  phase: 'running' | 'busy' | 'settled' | 'finished'
+}
+
+type DoneHow = {
+  /** x8이면 서버에 물어 안 결과다. 임시 비밀번호는 응답에만 있다. */
+  confirmed: 'response' | 'x8'
+  /** 이 화면에 머물며 이어서 저장할 수 있게 푼다. 부르지 않으면 화면이 넘어갈 때까지 막혀 있다. */
+  stay: () => void
+}
 
 /**
  * 변경을 보낸다. R이 있는 모든 변경은 이것으로 보낸다. ConfirmDialog에 그대로 넘긴다.
- * onDone은 이 화면이 남아 있을 때만 불린다. 화면을 떠나거나 센터를 바꿔도 처리는 이어진다.
  *
- *   const revoke = useCommand<PassResult>(() => showToast('수강권을 회수했어요'))
- *   revoke.run(revokePass(centerId, passId))
+ * onDone은 누른 그 입력이 화면에 그대로 있을 때만 불린다. 안내를 거뒀거나 draft가 바뀐 뒤에 끝난 것을 알면
+ * 적던 내용을 건드리지 않고 결과 알림으로만 알린다. 화면을 떠나거나 센터를 바꾸면 알리지 않고 처리만 이어진다.
+ *
+ * 끝난 뒤에도 state는 running으로 남아 다시 누를 수 없다. 화면이 넘어가거나 ConfirmDialog가 닫히면 풀린다.
+ * 확인창 없이 저장하고 그 화면에 머물면 onDone이 받은 stay를 부른다.
+ *
+ *   const revoke = useCommand<PassResult>(() => { setAsking(false); showToast('수강권을 회수했어요') }, null)
+ *   const save = useCommand<ClassResult>((_, { stay }) => { stay(); showToast('수업을 수정했어요') }, form)
+ *
+ * draft는 사용자가 적고 고른 값이다. 적는 것이 없는 화면은 null을 준다. 확인창의 사유는 넣지 않아도 된다.
  */
-export function useCommand<R>(onDone: (result: R, confirmed: 'response' | 'x8') => void) {
+export function useCommand<R>(onDone: (result: R, how: DoneHow) => void, draft: unknown) {
   const [state, setState] = useState<CommandState>({ kind: 'idle' })
   const pressed = useRef<Pressed>(null)
-  const latest = useRef(onDone)
-  useEffect(() => {
-    latest.current = onDone
+  /** 이 화면에서 보낸 것. 안내를 거둔 뒤에도 끝난 것을 알려야 한다. */
+  const sent = useRef<string[]>([])
+  const latest = useRef({ onDone, draft })
+  useLayoutEffect(() => {
+    latest.current = { onDone, draft }
   })
 
   useEffect(
     () => () => {
-      if (pressed.current) leaveCommand(pressed.current.requestId)
+      for (const requestId of sent.current) leaveCommand(requestId)
+      if (pressed.current) releaseCommand(pressed.current.requestId)
     },
     [],
   )
 
-  /** 실행을 누른 순간 부른다. 연달아 불러도 하나만 간다. 일시 장애 뒤에 고치지 않고 다시 누른 것만 같은 R을 쓴다. */
+  /** 안내를 거두고 처음으로 돌아간다. 처리 중에는 하지 않는다. 결과를 모르는 건은 계속 막혀 있다. */
+  const reset = useCallback(() => {
+    if (pressed.current?.phase === 'running') return
+    if (pressed.current) releaseCommand(pressed.current.requestId)
+    pressed.current = null
+    setState({ kind: 'idle' })
+  }, [])
+
+  /**
+   * 실행을 누른 순간 부른다. 연달아 불러도 하나만 간다. 일시 장애 뒤에 고치지 않고 다시 누른 것만 같은 R을 쓴다.
+   * 결과가 나온 뒤에도 이어 누르고 있는 것은 새 동작이 아니므로 받지 않는다.
+   */
   const run = useCallback((command: Command<R>) => {
     const before = pressed.current
-    if (before?.phase === 'running') return
+    if (before?.phase === 'running' || before?.phase === 'finished' || isSpentPress()) return
     const again = before?.phase === 'busy' && isSame(before.command, command)
     const requestId = again ? before.requestId : crypto.randomUUID()
+    /** 누른 때의 입력 */
+    const draftThen = JSON.stringify(latest.current.draft)
 
     function receive(outcome: Outcome<R>) {
-      if (pressed.current?.requestId !== requestId) return
-      if (outcome.kind === 'done') {
-        pressed.current = null
-        setState({ kind: 'idle' })
-        latest.current(outcome.result, outcome.confirmed)
+      const own = pressed.current?.requestId === requestId ? pressed.current : null
+      if (outcome.kind === 'done' && !(own && draftThen === JSON.stringify(latest.current.draft))) {
+        if (own) {
+          pressed.current = null
+          setState({ kind: 'idle' })
+        }
+        const { title, text } = lateDone(command.label)
+        showToast(text, title)
         return
       }
-      pressed.current.phase = outcome.kind === 'busy' ? 'busy' : 'settled'
+      if (!own) return
+      if (outcome.kind === 'done') {
+        own.phase = 'finished'
+        setState({ kind: 'running' })
+        finishCommand(own.command, requestId)
+        spendPresses()
+        latest.current.onDone(outcome.result, { confirmed: outcome.confirmed, stay: reset })
+        return
+      }
+      if (outcome.kind === 'rejected') spendPresses()
+      own.phase = outcome.kind === 'busy' ? 'busy' : 'settled'
       setState(outcome)
     }
 
     if (!startCommand(command, requestId, receive)) return
-    if (before && !again) leaveCommand(before.requestId)
+    if (!again) sent.current.push(requestId)
     pressed.current = { requestId, command: command as Command<unknown>, phase: 'running' }
     setState({ kind: 'running' })
-  }, [])
-
-  /** 안내를 거둔다. 처리 중에는 거두지 않는다. 결과를 모르는 건은 계속 막혀 있고, 나중에 끝난 것을 알면 onDone이 불린다. */
-  const reset = useCallback(() => {
-    if (pressed.current?.phase === 'running') return
-    if (pressed.current?.phase === 'busy') pressed.current = null
-    setState({ kind: 'idle' })
-  }, [])
+  }, [reset])
 
   return { state, run, reset }
 }
@@ -85,5 +129,5 @@ const isSame = (a: Command<unknown>, b: Command<unknown>) =>
  */
 export function useCommandBlock(subject: CommandSubject): 'running' | 'unknown' | null {
   const key = commandKey(subject)
-  return useCommands(({ entries }) => entries.find((entry) => entry.key === key)?.phase ?? null)
+  return useCommands((commands) => blockOf(commands, key))
 }

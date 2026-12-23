@@ -161,6 +161,43 @@ test('고정 실행 줄: 휴대폰에서 하단 탭 바로 위에 붙고, 600px�
   }
 })
 
+for (const height of [760, 400]) {
+  test(`고정 실행 줄: 휴대폰(높이 ${height})에서 Tab으로 앞뒤로 옮긴 칸이 상단 바와 실행 줄에 가리지 않는다`, async ({
+    page,
+    server,
+  }) => {
+    await openTry(page, server, 360)
+    await page.setViewportSize({ width: 360, height })
+    const inputs = issueForm(page).locator('input, select, textarea, button:not([data-form-bar] *)')
+    /** 초점을 받은 칸이 가려졌으면 그 이름. 폼을 벗어났으면 null */
+    const covered = () =>
+      page.evaluate(() => {
+        const field = document.activeElement!
+        if (!field.matches('form[aria-label="수강권 등록"] :is(input, select, textarea, button):not([data-form-bar] *)')) return null
+        const { x, y, width, height } = field.getBoundingClientRect()
+        const shown = [y + 2, y + height / 2, y + height - 2].every((at) => {
+          const top = document.elementFromPoint(x + width / 2, at)
+          return top !== null && (field.contains(top) || top.closest('label')?.contains(field) === true)
+        })
+        return shown ? '' : `${field.tagName} ${field.id} ${(field as HTMLInputElement).labels?.[0]?.textContent ?? ''}`
+      })
+    await nameField(page).focus()
+    const hidden: string[] = []
+    let seen = 0
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let found = await covered(); found !== null; found = await covered()) {
+        seen += 1
+        if (found) hidden.push(`${key}: ${found}`)
+        await page.keyboard.press(key)
+      }
+      // 폼 끝의 실행 줄을 지나쳤으므로 되돌아온다.
+      if (key === 'Tab') await page.keyboard.press('Shift+Tab')
+    }
+    expect(hidden).toEqual([])
+    expect(seen).toBeGreaterThan(await inputs.count())
+  })
+}
+
 test('AW-30 new-leave: 메뉴와 취소로 나갈 때 묻고, 계속 입력하기면 누른 곳에 초점과 입력이 남고, 나가기면 옮긴다', async ({
   page,
   server,
@@ -283,6 +320,24 @@ test('새로고침: 적던 내용이나 처리 중인 일이 있을 때만 브�
   await page.reload()
   await expect(tryTitle(page)).toBeVisible()
   expect(asked).toEqual(['beforeunload', 'beforeunload'])
+})
+
+test('새로고침: 처리 중에 떠난 화면의 것이 남아 있으면 다른 화면에서도 브라우저가 묻는다', async ({ page, server }) => {
+  await openTry(page, server)
+  const asked: string[] = []
+  page.on('dialog', (it) => {
+    asked.push(it.type())
+    void it.accept()
+  })
+  const held = server.hold('k9')
+  await button(page, '저장').click()
+  await held.arrived
+  await menus(page).rail.getByRole('link', { name: '회원' }).click()
+  await button(page, '나가기').click()
+  await expect(members(page)).toBeFocused()
+  await page.reload()
+  await expect(members(page)).toBeVisible()
+  expect(asked).toEqual(['beforeunload'])
 })
 
 test('권한을 다시 확인하러 떠날 때는 적던 내용이 있어도 묻지 않는다', async ({ page, server }) => {

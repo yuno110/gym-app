@@ -1,3 +1,12 @@
+/**
+ * 앞서 보낸 변경이 끝난 것을 나중에 알았을 때의 결과 알림. 지금 적는 내용의 결과로 읽히지 않게 이름을 함께 보인다.
+ * 이 문구는 여기에만 둔다.
+ */
+export const lateDone = ({ name, done }: { name: string; done: string }) => ({
+  title: '앞서 보낸 것이 처리됐어요',
+  text: `${name} · ${done}`,
+})
+
 /** 확인창, 안내, 버튼에 들어가는 말. 동작의 이름만 다르고 나머지는 모든 화면이 같다. */
 export type CommandWords = {
   /** 실행 버튼 */

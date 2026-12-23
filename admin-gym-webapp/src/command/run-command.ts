@@ -10,8 +10,9 @@ import type { CommandQuestion } from './command-target'
 /**
  * 변경 한 건. 화면은 만들기만 하고 보내는 일은 useCommand가 한다.
  *
- *   const revokePass = (centerId: string, passId: string): Command<PassResult> => ({
+ *   const revokePass = (centerId: string, passId: string, passName: string): Command<PassResult> => ({
  *     operation: 'revoke_pass', centerId, input: { passId }, confirm: 'x8', rereads: ['member'],
+ *     label: { name: passName, done: '수강권을 회수했어요' },
  *     send: (options, requestId) => revoke({ ...options, path: { centerId, passId }, body: { requestId } }),
  *   })
  */
@@ -22,6 +23,8 @@ export type Command<R> = CommandQuestion & {
   confirm: 'x8' | 'reread'
   /** 끝났거나 결과를 모를 때 다시 읽을 조회. 누른 화면을 떠났어도 다시 읽는다. */
   rereads: QueryName[]
+  /** 끝난 것을 나중에 알았을 때 알릴 말. 무엇을 했는지 알아볼 이름과, 바로 끝났을 때 보이는 완료 문구다. */
+  label: { name: string; done: string }
 }
 
 export type Outcome<R> =
