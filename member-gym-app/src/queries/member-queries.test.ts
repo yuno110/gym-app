@@ -28,6 +28,7 @@ import {
   createMemberQueries,
   createQueryClient,
   hasFailed,
+  NOTHING_LEFT,
   ReadError,
 } from './member-queries.ts';
 
@@ -828,6 +829,145 @@ test('예약이 바뀌면 보고 있는 내 일정을 다시 읽고, 보고 있�
   leave();
   void queries.refreshClass(owner, { centerId: 'a', classId: 'l1' });
   assert.equal(client.getQueryData(queries.upcoming(owner, 'a').queryKey), undefined);
+});
+
+const stateChanged = {
+  kind: 'rejected',
+  status: 409,
+  code: 'STATE_CHANGED',
+  retryable: false,
+} as const;
+const lesson = { centerId: 'a', classId: 'l1' };
+const centerThat = (canBrowseClasses: boolean) =>
+  ({
+    kind: 'success',
+    data: { active: [{ centerId: 'a', canBrowseClasses }], requests: [], today: '2027-01-10' },
+  }) as const;
+const upcomingCall = '16 a 2027-01-10 9999-12-31';
+
+test('내 예약이 없어져 14가 거절되면 실패가 아니라 더 할 것이 없는 수업으로 본다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', centerThat(true));
+  const sheet = new QueryObserver(client, queries.classDetail(owner, 'a', 'l1'));
+  t.after(sheet.subscribe(() => {}));
+  await reply('14 l1', { kind: 'success', data: { mine: {} } });
+
+  // 예약을 받던 센터였으면 09도 다시 읽는다.
+  void sheet.refetch();
+  await reply('14 l1', stateChanged);
+  assert.equal(sheet.getCurrentResult().data, NOTHING_LEFT);
+  assert.equal(sheet.getCurrentResult().isSuccess, true);
+  assert.deepEqual(calls, ['09', '14 l1', '14 l1', '09']);
+  await reply('09', centerThat(false));
+
+  void sheet.refetch();
+  await reply('14 l1', stateChanged);
+  assert.deepEqual(calls.slice(4), ['14 l1']);
+
+  // 다른 거절은 그대로 실패다.
+  void sheet.refetch();
+  await reply('14 l1', busy);
+  assert.equal(sheet.getCurrentResult().isError, true);
+});
+
+test('닫힌 센터에서 취소하면 14를 다시 읽지 않고, 나머지를 읽었으면 읽었다고 알린다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.upcoming(owner, 'a')).subscribe(() => {}));
+  await reply('09', centerThat(false));
+  await reply(upcomingCall, itemsOf(upcomingItem));
+  const sheet = new QueryObserver(client, queries.classDetail(owner, 'a', 'l1'));
+  t.after(sheet.subscribe(() => {}));
+  await reply('14 l1', { kind: 'success', data: { mine: {} } });
+
+  calls.length = 0;
+  const refreshed = queries.refreshClass(owner, lesson, 'cancelled');
+  await settle();
+  await reply('09', centerThat(false));
+  await reply('17 a', passesOf('3회'));
+  await reply(upcomingCall, itemsOf());
+  assert.equal(await refreshed, true);
+  assert.deepEqual([...calls].sort(), ['09', upcomingCall, '17 a']);
+  assert.equal(sheet.getCurrentResult().data, NOTHING_LEFT);
+
+});
+
+test('취소하는 사이 센터가 닫혀 새로 읽기 시작한 내 일정은 읽지 못한 것으로 보지 않는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const day = '13 a 2027-01-13';
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  const leave = new QueryObserver(client, queries.classes(owner, 'a', '2027-01-13')).subscribe(() => {});
+  await reply('09', centerThat(true));
+  await reply(day, itemsOf());
+
+  const refreshed = queries.refreshClass(owner, lesson, 'cancelled');
+  await settle();
+  await reply('09', centerThat(false));
+  leave();
+  // 닫힌 화면이 내 일정을 읽기 시작한다.
+  t.after(new QueryObserver(client, queries.upcoming(owner, 'a')).subscribe(() => {}));
+  await settle();
+  assert.equal(calls.at(-1), '09');
+  await reply('17 a', passesOf('3회'));
+  assert.equal(await refreshed, true);
+});
+
+test('닫힌 센터에서 처리되지 않았으면 시트를 닫았어도 14를 읽어 까닭을 안다', async (t) => {
+  const { client, queries, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', centerThat(false));
+
+  const refreshed = queries.refreshClass(owner, lesson);
+  await settle();
+  await reply('09', centerThat(false));
+  await reply('17 a', passesOf('3회'));
+  await reply('14 l1', stateChanged);
+  assert.equal(await refreshed, true);
+  const { queryKey } = queries.classDetail(owner, 'a', 'l1');
+  assert.equal(client.getQueryData(queryKey), NOTHING_LEFT);
+});
+
+test('예약을 받는 센터에서는 취소한 뒤에도 14를 다시 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', centerThat(true));
+  const sheet = new QueryObserver(client, queries.classDetail(owner, 'a', 'l1'));
+  t.after(sheet.subscribe(() => {}));
+  await reply('14 l1', { kind: 'success', data: { action: 'confirmed' } });
+
+  calls.length = 0;
+  const refreshed = queries.refreshClass(owner, lesson, 'cancelled');
+  await settle();
+  await reply('09', centerThat(true));
+  await reply('17 a', passesOf('3회'));
+  await reply('14 l1', { kind: 'success', data: { action: 'book' } });
+  assert.equal(await refreshed, true);
+  assert.deepEqual([...calls].sort(), ['09', '14 l1', '17 a']);
+  assert.deepEqual(sheet.getCurrentResult().data, { action: 'book' });
+});
+
+test('보내는 사이 센터가 닫혔으면 13의 거절은 빼고, 화면이 사라져도 14를 마저 읽는다', async (t) => {
+  const { client, queries, reply } = setUp(t);
+  const day = '13 a 2027-01-13';
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  const list = new QueryObserver(client, queries.classes(owner, 'a', '2027-01-13'));
+  t.after(list.subscribe(() => {}));
+  await reply('09', centerThat(true));
+  await reply(day, itemsOf());
+  const detail = queries.classDetail(owner, 'a', 'l1');
+  const close = new QueryObserver(client, detail).subscribe(() => {});
+  await reply('14 l1', { kind: 'success', data: { action: 'book' } });
+
+  const refreshed = queries.refreshClass(owner, lesson);
+  await settle();
+  await reply(day, stateChanged);
+  await reply('17 a', passesOf('3회'));
+  await reply('09', centerThat(false));
+  close();
+  await settle();
+  await reply('14 l1', stateChanged);
+  assert.equal(await refreshed, true);
+  assert.equal(client.getQueryData(detail.queryKey), NOTHING_LEFT);
 });
 
 test('실패한 자리만 다시 읽는다', async (t) => {

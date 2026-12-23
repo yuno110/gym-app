@@ -22,7 +22,7 @@ import { Text } from '../components/text';
 import { dateTimeLabel, timeRangeLabel } from '../dates/calendar';
 import type { Pass } from '../passes/pass-view';
 import { memberQueries, queryClient } from '../queries/app-queries';
-import { ACCESS_LOST, hasFailed } from '../queries/member-queries';
+import { ACCESS_LOST, hasFailed, NOTHING_LEFT } from '../queries/member-queries';
 import { radius, space } from '../theme/sizes';
 import { useTheme } from '../theme/theme-provider';
 import {
@@ -41,6 +41,7 @@ import {
   getBlockedNotice,
   getCancelOffer,
   getCheckingNotice,
+  getEndedNotice,
   getFailedNotice,
   getNewOffer,
   getOutcomeNotice,
@@ -69,6 +70,8 @@ type Props = {
   onClose: () => void;
   /** 열어 보니 더 볼 수 없는 수업이다. */
   onGone: () => void;
+  /** 이 수업에서 더 할 것이 없다. 하려던 일이 있었으면 그 안내를 함께 준다. */
+  onEnded: (notice: NoticeText | null) => void;
   /** 이 수업에 보내고 결과를 아직 모르는 요청 */
   pending: PendingCommand | undefined;
   /** 앞서 보냈지만 되지 않은 일의 안내 */
@@ -93,6 +96,7 @@ export function ClassSheet({
   visible,
   onClose,
   onGone,
+  onEnded,
   pending,
   result,
   onResult,
@@ -106,8 +110,9 @@ export function ClassSheet({
     subscribed: focused,
   });
   // 다시 열어 새로 읽는 동안은 거짓이라, 또 거절되면 다시 알린다.
-  const gone = query.data === ACCESS_LOST && query.isSuccess && !query.isFetching;
-  const detail = query.data === ACCESS_LOST ? undefined : query.data;
+  const settled = query.isSuccess && !query.isFetching;
+  const gone = settled && query.data === ACCESS_LOST;
+  const detail = typeof query.data === 'object' ? query.data : undefined;
   // 예약에 쓴 수강권의 남은 횟수는 17에만 있다.
   const passes = useQuery({
     ...memberQueries.passes(owner, centerId),
@@ -125,6 +130,8 @@ export function ClassSheet({
   // 한 번 물어도 결과를 모르면 언제 알지 몰라 닫을 수 있게 한다. 닫아도 확인은 계속한다.
   const checking = pending && getCheckingNotice(pending);
   const busy = pending ? !pending.unsure : sending;
+  // 보내는 중이면 submit이 결과와 함께 닫는다. 결과를 확인하는 중이면 닫고 목록 위에서 알린다.
+  const ended = visible && settled && query.data === NOTHING_LEFT && (!sending || !!checking);
 
   // 취소하면 돌아오는 횟수는 예약에 쓴 수강권(17)을 알아야 보일 수 있다.
   const passList = passes.data === ACCESS_LOST ? [] : (passes.data?.passes ?? []);
@@ -144,7 +151,7 @@ export function ClassSheet({
   }
 
   /** 보내기 직전에 14를 새로 읽어, 회원이 확인한 내용 그대로일 때만 보낸다. */
-  async function submit(confirmed: Offer) {
+  async function submit(confirmed: Offer, seen: ClassDetail) {
     const pressedAt = Date.now();
     const { operation, input } = confirmed.action;
     const [fresh, freshPasses] = await Promise.all([
@@ -153,7 +160,12 @@ export function ClassSheet({
     ]);
     // 더 볼 수 없는 수업이면 아래의 onGone이 시트를 닫는다.
     if (fresh.data === ACCESS_LOST) return;
-    if (!fresh.isSuccess || (freshPasses && !freshPasses.isSuccess)) {
+    if (fresh.isSuccess && fresh.data === NOTHING_LEFT) {
+      onEnded(getEndedNotice(operation, seen));
+      return;
+    }
+    const failed = !fresh.isSuccess || (freshPasses && !freshPasses.isSuccess);
+    if (failed || fresh.data === NOTHING_LEFT) {
       onResult(getFailedNotice(operation));
       return;
     }
@@ -184,12 +196,20 @@ export function ClassSheet({
     const latest = queryClient.getQueryData(
       memberQueries.classDetail(owner, centerId, card.classId).queryKey,
     );
-    onResult(getOutcomeNotice(operation, outcome, latest === ACCESS_LOST ? undefined : latest));
+    const notice = getOutcomeNotice(
+      operation,
+      outcome,
+      latest === ACCESS_LOST ? undefined : latest,
+      seen,
+    );
+    if (latest === NOTHING_LEFT) onEnded(notice);
+    else onResult(notice);
   }
 
   async function confirm(confirmed: Offer) {
+    if (!detail) return;
     setSending(true);
-    await submit(confirmed);
+    await submit(confirmed, detail);
     setSending(false);
     setOffer(null);
   }
@@ -198,6 +218,10 @@ export function ClassSheet({
   useEffect(() => {
     if (gone) leave();
   }, [gone]);
+  const end = useEffectEvent(() => onEnded(null));
+  useEffect(() => {
+    if (ended) end();
+  }, [ended]);
 
   return (
     <BottomSheet

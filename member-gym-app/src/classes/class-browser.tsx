@@ -19,6 +19,7 @@ import { useOffline } from '../session/use-offline';
 import { space } from '../theme/sizes';
 import { ClassCalendar } from './class-calendar';
 import { ClassItem } from './class-item';
+import type { NoticeText } from './class-offer';
 import { getPeriod, type CalendarUnit } from './class-view';
 import { useClassSheet } from './use-class-sheet';
 
@@ -27,13 +28,15 @@ type Props = {
   today: string;
   /** 맨 위에 보이는 안내가 바뀌었다. 목록을 내려 두었어도 보이게 화면을 올린다. */
   onTopNotice: (title: string) => void;
+  /** 하려던 일이 끝난 까닭. 센터가 닫혀 이 화면이 사라져도 보이도록 탭이 맡아 둔다. */
+  onEnded: (notice: NoticeText | null) => void;
 };
 
 /**
  * 달력(15)과 고른 날의 수업(13). 카드를 누르면 상세 시트(14)를 연다. 센터를 바꾸면 처음부터 다시 그린다.
  * 글은 docs/member-app/copy.md의 F13-01~F13-08을 따른다.
  */
-export function ClassBrowser({ center, today, onTopNotice }: Props) {
+export function ClassBrowser({ center, today, onTopNotice, onEnded }: Props) {
   const { owner, query: centers } = useCenters();
   const { centerId } = center;
   const focused = useIsFocused();
@@ -59,6 +62,7 @@ export function ClassBrowser({ center, today, onTopNotice }: Props) {
     today,
     list,
     others: [calendar],
+    onEnded,
   });
   useEffect(() => onTopNotice(topNotice), [topNotice, onTopNotice]);
 

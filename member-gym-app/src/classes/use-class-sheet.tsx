@@ -30,13 +30,15 @@ type Options = {
   others?: UseQueryResult<unknown>[];
   /** 회원이 시트를 닫았다. */
   onClose?: () => void;
+  /** 이 수업에서 더 할 것이 없어 시트를 닫았다. 이 화면이 곧 사라질 때 안내를 이어서 보이는 데 쓴다. */
+  onEnded?: (notice: NoticeText | null) => void;
 };
 
 /**
  * 목록 위에 여는 수업 상세 시트와, 거기서 보낸 일의 안내. 수업예약, 내 일정, 지난 수업이 함께 쓴다.
  * 돌려주는 notices는 화면의 맨 위에, sheet는 맨 끝에 둔다.
  */
-export function useClassSheet({ center, today, list, others = [], onClose }: Options) {
+export function useClassSheet({ center, today, list, others = [], onClose, onEnded }: Options) {
   const { owner, query: centers } = useCenters();
   const { centerId } = center;
   const focused = useIsFocused();
@@ -113,6 +115,16 @@ export function useClassSheet({ center, today, list, others = [], onClose }: Opt
       onGone={() => {
         close(opened.card.classId);
         setGone(true);
+        void list.refetch();
+      }}
+      onEnded={(notice) => {
+        const { classId } = opened.card;
+        close(classId);
+        // 보낸 일의 결과를 아직 모르면 목록 위의 안내가 알리고, 알게 되면 목록도 다시 읽는다.
+        if (pending.some(({ lesson }) => lesson?.classId === classId)) return;
+        setResult(notice && { classId, notice });
+        setGone(!notice);
+        onEnded?.(notice);
         void list.refetch();
       }}
       pending={pending.find(({ lesson }) => lesson?.classId === opened.card.classId)}
