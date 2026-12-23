@@ -1,5 +1,5 @@
 import type { MemberCommand, MemberQueryResult } from '../../../contracts/generated/member';
-import type { CallOptions, LoginOwner, MemberResult } from '../api/auth-tokens';
+import type { LoginOwner, MemberResult } from '../api/auth-tokens';
 import type { ApiResult } from '../api/result';
 
 /**
@@ -14,8 +14,11 @@ export type Command = Extract<
 /** 요청 키를 붙이기 전의 변경 요청 */
 export type Action = Command extends infer C ? (C extends Command ? Omit<C, 'requestId'> : never) : never;
 
-/** 결과를 아직 모르는 요청. 휴대폰의 보호 저장소에도 이 모양으로 둔다. */
-export type SavedCommand = LoginOwner & { command: Command };
+/**
+ * 결과를 아직 모르는 요청. 휴대폰의 보호 저장소에도 이 모양으로 둔다.
+ * pressedAt은 회원이 누른 시각(폰 시계)이다. 이 값이 없던 때의 기록은 오래된 것으로 본다.
+ */
+export type SavedCommand = LoginOwner & { command: Command; pressedAt?: number };
 
 /**
  * sending: 처음 보내고 답을 기다리는 중, checking: 답을 잃어 결과를 확인하는 중,
@@ -30,12 +33,18 @@ export type Outcome =
   | { kind: 'done'; refreshed: boolean }
   /** 서버가 분명히 거절했다. 바뀐 것이 없다. */
   | { kind: 'rejected'; code: string; refreshed: boolean }
+  /** 서버에 기록이 없고, 누른 지 오래되어 다시 보내지 않았다. */
+  | { kind: 'expired'; refreshed: boolean }
   /** 결과를 확인할 권한이 없다. 다시 확인하지도 보내지도 않는다. */
   | { kind: 'denied'; refreshed: boolean }
   /** 이미 같은 대상의 요청이 진행 중이거나, 로그인이 끝나 더 따라가지 않는다. */
   | { kind: 'dropped' };
 
-type Result = { kind: 'done' } | { kind: 'rejected'; code: string } | { kind: 'denied' };
+type Result =
+  | { kind: 'done' }
+  | { kind: 'rejected'; code: string }
+  | { kind: 'expired' }
+  | { kind: 'denied' };
 
 type Entry = SavedCommand & { phase: Phase; settled?: boolean };
 
@@ -44,11 +53,11 @@ type Options = {
     read(): Promise<SavedCommand[] | null>;
     write(commands: SavedCommand[] | null): Promise<void>;
   };
-  /** session.call */
-  call<T>(
-    request: (accessToken: string) => Promise<ApiResult<T>>,
-    options?: CallOptions,
-  ): Promise<MemberResult<T>>;
+  /**
+   * session.call. 결과 확인은 회원이 누른 변경의 이어짐이라 저절로 되풀이해도 automatic을 주지 않는다.
+   * 주면 토큰 갱신(A5)의 답을 한 번 잃은 뒤 만료된 토큰으로 401만 받으며 끝나지 않는다.
+   */
+  call<T>(request: (accessToken: string) => Promise<ApiResult<T>>): Promise<MemberResult<T>>;
   api: {
     send(accessToken: string, command: Command): Promise<ApiResult<unknown>>;
     /** X8 */
@@ -69,6 +78,15 @@ const RETRY_EVERY_MS = 1_000;
 /** 결과를 저절로 다시 확인하는 간격 */
 const CHECK_EVERY_MS = 3_000;
 const UNKNOWN_CHECK_EVERY_MS = 10_000;
+/** 누른 지 이만큼 지난 요청은 보내지 않는다. 그사이 회원의 마음이 바뀌었을 수 있다. */
+const SEND_WITHIN_MS = 10 * 60_000;
+
+/** 폰 시계가 뒤로 가서 지난 시간이 음수여도 보내지 않는다. */
+function canStillSend({ pressedAt }: SavedCommand) {
+  if (pressedAt === undefined) return false;
+  const elapsed = Date.now() - pressedAt;
+  return elapsed >= 0 && elapsed < SEND_WITHIN_MS;
+}
 
 /** 같은 대상에는 한 번에 하나만 보낸다. 지금 있는 변경은 모두 센터 하나가 대상이다. */
 const targetOf = ({ centerId }: Pick<Command, 'centerId'>) => centerId;
@@ -102,7 +120,12 @@ export function createCommands({
   function save() {
     const unsettled = entries
       .filter(({ settled }) => !settled)
-      .map(({ userId, sessionId, command }) => ({ userId, sessionId, command }));
+      .map(({ userId, sessionId, command, pressedAt }) => ({
+        userId,
+        sessionId,
+        command,
+        pressedAt,
+      }));
     saving = saving
       .then(() => store.write(unsettled.length > 0 ? unsettled : null))
       .catch(() => console.warn('보낸 요청을 저장하지 못했어요.'));
@@ -131,11 +154,14 @@ export function createCommands({
     });
 
   /** 한 번 보낸다. null이면 결과를 모르고, busy면 서버가 일시 오류로 아무 일도 하지 않았다. */
-  async function send(entry: Entry, automatic: boolean): Promise<Result | 'busy' | null> {
+  async function send(entry: Entry): Promise<Result | 'busy' | null> {
     for (let retried = 0; ; retried += 1) {
-      const result = await call((token) => api.send(token, entry.command), {
-        automatic: automatic || retried > 0,
-      });
+      // 토큰을 갱신하거나 앱이 뒤에 있는 사이에도 시간이 지나므로 보내기 직전에 본다.
+      const result = await call(async (token) =>
+        canStillSend(entry)
+          ? await api.send(token, entry.command)
+          : ({ kind: 'no-response', reason: 'timeout' } as const),
+      );
       if (result.kind === 'success') return { kind: 'done' };
       if (result.kind !== 'rejected') return null;
       if (result.code !== 'TEMPORARILY_UNAVAILABLE') return finalRejection(result);
@@ -148,26 +174,27 @@ export function createCommands({
   /**
    * 원래 요청의 결과를 묻는다. 서버에 기록이 없다고 하면(UNKNOWN) 처리하지 않았다고 단정하지 않고,
    * 지금도 할 수 있는 일인지 확인한 뒤 같은 키와 입력으로 다시 보낸다. 이미 처리됐다면 서버가 그 결과를 준다.
+   * 누른 지 10분이 지났으면 다시 보내지 않고 끝낸다.
    */
   async function check(entry: Entry): Promise<Result | 'unknown' | null> {
-    const automatic = { automatic: true };
-    const found = await call((token) => api.findResult(token, entry.command), automatic);
+    const found = await call((token) => api.findResult(token, entry.command));
     if (found.kind === 'rejected' && found.status === 403) return { kind: 'denied' };
     if (found.kind !== 'success') return null;
     if (found.data.state === 'DONE') return { kind: 'done' };
 
     if (!isAlive(entry)) return null;
-    const allowed = await call((token) => api.checkResend(token, entry.command), automatic);
+    if (!canStillSend(entry)) return { kind: 'expired' };
+    const allowed = await call((token) => api.checkResend(token, entry.command));
     if (allowed.kind === 'rejected') return finalRejection(allowed) ?? 'unknown';
     if (allowed.kind !== 'success' || !isAlive(entry)) return 'unknown';
-    const sent = await send(entry, true);
+    const sent = await send(entry);
     return sent === 'busy' || sent === null ? 'unknown' : sent;
   }
 
   async function follow(entry: Entry, resumed: boolean): Promise<Outcome> {
     let result: Result | null = null;
     if (!resumed) {
-      const sent = await send(entry, false);
+      const sent = await send(entry);
       result = sent === 'busy' ? { kind: 'rejected', code: 'TEMPORARILY_UNAVAILABLE' } : sent;
     }
     while (!result) {
@@ -211,7 +238,7 @@ export function createCommands({
         return { kind: 'dropped' };
       }
       const command = { ...action, requestId: newRequestId() } as Command;
-      const entry: Entry = { ...owner, command, phase: 'sending' };
+      const entry: Entry = { ...owner, command, pressedAt: Date.now(), phase: 'sending' };
       entries = [...entries, entry];
       update();
       // 답을 받기 전에 앱이 꺼져도 다음에 켤 때 확인하도록 보내기 전에 적는다.

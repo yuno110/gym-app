@@ -79,7 +79,7 @@ export default function CenterDetailScreen() {
       return;
     }
     setSheet(null);
-    if (outcome.kind === 'rejected') setResult('not-applied');
+    if (outcome.kind === 'rejected' || outcome.kind === 'expired') setResult('not-applied');
     else if (outcome.kind === 'denied') setResult('denied');
     else if (outcome.refreshed) router.dismissTo('/centers');
     else setResult('done');

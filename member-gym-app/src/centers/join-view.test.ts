@@ -61,4 +61,14 @@ test('신청 카드의 안내는 되지 않았을 때만 있다', () => {
     getCardNotice('delete_rejected_join', rejected('TEMPORARILY_UNAVAILABLE'))?.title,
     '거절된 신청을 지우지 못했어요',
   );
+  const expired = { kind: 'expired', refreshed: true } as const;
+  assert.deepEqual(getCardNotice('cancel_join', expired), {
+    kind: 'warn',
+    title: '신청을 취소하지 못했어요',
+    description: '잠시 뒤에 다시 시도해 주세요.',
+  });
+  assert.equal(
+    getCardNotice('delete_rejected_join', expired)?.title,
+    '거절된 신청을 지우지 못했어요',
+  );
 });

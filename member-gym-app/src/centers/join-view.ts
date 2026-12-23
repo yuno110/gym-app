@@ -81,8 +81,10 @@ export function getCardNotice(
   outcome: Outcome,
 ): NoticeText | null {
   if (outcome.kind === 'denied') return resultDenied;
-  if (outcome.kind !== 'rejected') return null;
-  if (outcome.code !== 'TEMPORARILY_UNAVAILABLE') return stateChanged;
+  if (outcome.kind !== 'rejected' && outcome.kind !== 'expired') return null;
+  if (outcome.kind === 'rejected' && outcome.code !== 'TEMPORARILY_UNAVAILABLE') {
+    return stateChanged;
+  }
   return {
     kind: 'warn',
     title:

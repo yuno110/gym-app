@@ -24,8 +24,9 @@ function setUp(
   t: test.TestContext,
   replies: { send?: Reply[]; find?: Reply[]; recheck?: Reply[] },
   disk: { saved: SavedCommand[] | null } = { saved: null },
+  now = 0,
 ) {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now });
   const calls: { name: string; command: Command; saved: number }[] = [];
   const state = { active: true, refreshed: true, loggedOut: false, keys: 0 };
   const answer = (name: 'send' | 'find' | 'recheck') => async (_: string, command: Command) => {
@@ -264,4 +265,88 @@ test('완료한 뒤 최신 내용을 읽지 못해도 완료로 알린다', asyn
   const { commands, state } = setUp(t, { send: [ok] });
   state.refreshed = false;
   assert.deepEqual(await commands.run(owner, join), { kind: 'done', refreshed: false });
+});
+
+const MINUTE = 60_000;
+const savedAt = (pressedAt?: number) => ({
+  saved: [{ ...owner, command: { ...join, requestId: 'r0' } as Command, pressedAt }],
+});
+
+for (const [name, action] of [
+  ['06', join],
+  ['07', cancel],
+  ['08', { ...cancel, operation: 'delete_rejected_join' } as Action],
+] as const) {
+  test(`${name}: 켜 둔 채 10분이 지나면 다시 보내지 않고 기록을 지우며, 다시 누를 수 있다`, async (t) => {
+    const { commands, names, calls, settle, pass, disk } = setUp(t, {
+      send: [lost, ok],
+      find: [lost, unknown],
+    });
+    const running = commands.run(owner, action);
+    await settle();
+    await pass(10 * MINUTE);
+    assert.deepEqual(await running, { kind: 'expired', refreshed: true });
+    assert.equal(names(), 'send find find');
+    assert.equal(disk.saved, null);
+    assert.deepEqual(commands.getPending(), []);
+
+    assert.equal((await commands.run(owner, action)).kind, 'done');
+    assert.equal(calls.at(-1)?.command.requestId, 'r2');
+  });
+
+  test(`${name}: 10분 직전이면 다시 보낸다`, async (t) => {
+    const { commands, names, settle, pass } = setUp(t, {
+      send: [lost, ok],
+      find: [lost, unknown],
+      recheck: [ok],
+    });
+    const running = commands.run(owner, action);
+    await settle();
+    await pass(10 * MINUTE - 1);
+    assert.equal((await running).kind, 'done');
+    assert.equal(names(), 'send find find recheck send');
+  });
+}
+
+test('재시작한 뒤에도 누른 시각부터 10분을 잰다', async (t) => {
+  const run = async (pressedAt: number | undefined, find: Reply) => {
+    t.mock.timers.reset();
+    const disk = savedAt(pressedAt);
+    const { commands, names, settle } = setUp(
+      t,
+      { find: [find], recheck: [ok], send: [ok] },
+      disk,
+      100 * MINUTE,
+    );
+    await commands.resume(owner);
+    await settle();
+    assert.equal(disk.saved, null);
+    assert.deepEqual(commands.getPending(), []);
+    return names();
+  };
+  assert.equal(await run(90 * MINUTE + 1, unknown), 'find recheck send');
+  assert.equal(await run(90 * MINUTE, unknown), 'find');
+  assert.equal(await run(100 * MINUTE + 1, unknown), 'find', '폰 시계가 뒤로 감');
+  assert.equal(await run(undefined, unknown), 'find', '누른 시각이 없는 옛 기록');
+  assert.equal(await run(0, done), 'find', '오래돼도 처리됐으면 완료');
+});
+
+test('오래 뒤에 알게 돼도 처리됐으면 완료다', async (t) => {
+  const { commands, settle, pass } = setUp(t, { send: [lost], find: [lost, done] });
+  const running = commands.run(owner, join);
+  await settle();
+  await pass(60 * MINUTE);
+  assert.deepEqual(await running, { kind: 'done', refreshed: true });
+});
+
+test('일시 오류로 쉬는 사이에 10분이 지나도 보내지 않는다', async (t) => {
+  const { commands, names, settle, pass } = setUp(t, {
+    send: [busy],
+    find: [unknown],
+  });
+  const running = commands.run(owner, join);
+  await settle();
+  await pass(10 * MINUTE);
+  assert.equal((await running).kind, 'expired');
+  assert.equal(names(), 'send find');
 });
