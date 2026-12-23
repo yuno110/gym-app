@@ -1,0 +1,162 @@
+# 관리자 웹앱 개발 시작 안내
+
+사용자가 "관리자 웹앱 개발 시작하자"라고 하면 이 문서부터 읽는다. 이전 대화를 볼 수 없는 새 세션이 저장소만으로 시작할 수 있게 적었다. 자세한 내용은 연결된 원본에 있고, 이 문서와 원본이 다르면 원본이 맞다. 2026-12-23 기준이다.
+
+[1 지금 상태](#state) · [2 가장 먼저 할 일](#first) · [3 읽을 순서](#read) · [4 PC 준비](#pc) · [5 서버와 DB 켜기](#run) · [6 개발 순서](#order) · [7 역할과 요청](#roles) · [8 일하는 방식](#work) · [9 남은 일](#left)
+
+<a id="state"></a>
+
+## 1. 지금 상태
+
+- 기획, 화면 명세, 눌러 보는 HTML 시안은 끝났다. **웹앱 코드는 아직 없다.** 만들 폴더는 저장소 루트의 `admin-gym-webapp/`이다.
+- 화면 결정은 U1~U96, 서버 계약은 V38 기준이다. 베타 화면에 필요한 서버 기능은 모두 구현돼 있고, 적용되지 않은 것은 예약 규칙의 1년 상한 하나다([9절](#left)).
+- [로드맵](../plan/roadmap.md)이나 [12단계 계획](../plan/stages/12-admin-web.md)에는 서버 기능이 덜 된 때의 설명이 남아 있다. 구현 여부는 [07 API 명세](../backend/07-api-specification.md)와 [openapi.json](../../contracts/openapi.json)으로 본다.
+
+<a id="first"></a>
+
+## 2. 가장 먼저 할 일
+
+1. [AGENTS.md](../../AGENTS.md)를 읽는다. 이 저장소의 작업 규칙이다.
+2. `main`을 최신으로 받는다. 작업 트리에 변경이 있으면 지우지 말고 사용자에게 알린다.
+
+   ```sh
+   git fetch origin main
+   git status -sb
+   git log -1 --oneline origin/main
+   ```
+
+3. **시작 조건을 확인한다.** 백엔드가 로컬 시험용 자료를 넣는 도구를 `main`에 올린 뒤에 웹앱 개발을 시작하기로 했다(사용자 확정). 2026-12-23에는 아직 없고 이름도 정해지지 않았다. 최신 `main`에서 다음을 본다.
+   - [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)과 [로컬 준비](../backend/local-setup.md)에 센터·관리자 계정·회원·수업 같은 시험용 자료를 한 번에 넣는 방법이 새로 적혔는가
+   - `git log --oneline 5015544..origin/main -- backend docs/backend`에 그 도구를 더한 커밋이 있는가
+
+   SQL을 한 줄씩 직접 넣는 기존 예시와 `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
+4. 도구가 있으면 3절부터 이어 간다. 없으면 코드를 시작하지 말고 "백엔드의 시험용 자료 도구가 아직 올라오지 않았다"고 사용자에게 알리고 어떻게 할지 묻는다.
+5. 터미널에서 `orca --help`가 되는지 본다. AGENTS.md의 워커 규칙은 Orca를 쓰는 PC를 전제로 한다. Orca가 없을 때 어떻게 할지는 정해지지 않았으니 **없으면 사용자에게 묻는다.**
+
+<a id="read"></a>
+
+## 3. 읽을 순서
+
+한꺼번에 다 읽지 않는다. 1~4를 먼저 읽고, 나머지는 만들 화면에 해당하는 곳만 읽는다.
+
+| 순서 | 문서 | 볼 것 |
+|---|---|---|
+| 1 | [화면 흐름](screen-flows.md) | 표시 읽는 법([1절](screen-flows.md#scope)), 결정표 U1~U96([2.1절](screen-flows.md#premise)), [화면 목록](screen-flows.md#screens) |
+| 2 | [기술 스택](../foundation/01-tech-stack.md#4-관리자-웹-admin-gym-webapp) 4절 | Vite·React·TypeScript와 라이브러리 버전. [5절 버전 고정 규칙](../foundation/01-tech-stack.md#5-버전-고정-규칙)도 본다. **이미 확정됐으니 다시 묻지 않는다** |
+| 3 | [공통 명세](screen-specs-common.md) | 화면 틀, [폭별 배치](screen-specs-common.md#responsive), 확인창, [오류 처리](screen-specs-common.md#errors) |
+| 4 | [시안 안내](flows/README.md) | 여는 법, 화면과 파일, 파일 구조, 상태 목록 |
+| 5 | 화면별 명세 | [로그인·계정·예약 규칙](screen-specs-account-settings.md), [회원·수강권](screen-specs-members.md), [수업](screen-specs-classes.md), [수업 템플릿](screen-specs-class-templates.md), [공지](screen-specs-announcements.md), [직원](screen-specs-staff.md), [앱 관리자](screen-specs-app-admin.md) |
+| 6 | [시안 문구 목록](flows/temp-phrases.md) | 파일 이름은 임시지만 문구는 모두 확정됐다 |
+| 7 | 서버 계약 | [07 7절 관리자 웹](../backend/07-api-specification.md#admin), [openapi.json](../../contracts/openapi.json), [생성 코드 쓰는 법](../../contracts/README.md#admin-auth) |
+
+- **시안 여는 법** · [flow-1-login.html](flows/flow-1-login.html)이나 [flow-5-dashboard.html](flows/flow-5-dashboard.html)을 브라우저로 연다. 설치할 것은 없다. 왼쪽 어두운 부분은 폭·역할·상태를 바꾸는 조작판이고 제품 화면이 아니다. `proto/` 폴더도 제품으로 옮기지 않는다.
+- 시안과 명세가 다르면 명세가 맞다. 명세의 [확정]은 그대로 따르고, [제안]은 특별한 이유가 없으면 따른다.
+
+<a id="pc"></a>
+
+## 4. PC 준비
+
+운영체제를 먼저 확인하고, 없는 것만 에이전트가 직접 설치한다. 관리자 암호나 로그인처럼 사용자만 할 수 있는 것만 부탁한다.
+
+| 프로그램 | 버전 | 확인 |
+|---|---|---|
+| Git | 정해진 버전 없음 | `git --version` |
+| Node.js와 npm | Node 24.3 이상의 24 계열 | `node -v` |
+| JDK | 21 | `java -version` |
+| Docker | Docker Desktop. Windows는 WSL2 엔진. `docker compose` 포함 | `docker compose version`, `docker info` |
+
+- Gradle은 따로 설치하지 않는다. `backend/`의 래퍼가 알맞은 버전을 받는다. 메모리는 16GB를 권장한다.
+- Windows의 자세한 점검은 [로컬 준비의 사전점검](../backend/local-setup.md#읽기-전용-사전점검)을 따른다. 다른 운영체제에서 켜 본 기록은 없다.
+- 커밋에 쓸 이름과 이메일(`git config user.name`, `git config user.email`)이 없으면 지어내지 말고 사용자에게 묻는다. 공개 저장소라 커밋에 적힌 값이 그대로 공개된다.
+
+<a id="run"></a>
+
+## 5. 서버와 DB 켜기
+
+아래는 저장소의 설정과 문서를 대조해 옮긴 명령이다. 이 안내를 쓰며 다시 실행해 보지는 않았다. 막히면 [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)을 본다.
+
+1. Docker를 켜고 DB를 띄운다. 포트 55432와 8080이 비어 있어야 한다.
+
+   ```sh
+   cd backend
+   docker compose up -d
+   docker compose ps
+   ```
+
+2. `db`가 `healthy`면 같은 폴더에서 서버를 띄운다. 이 창은 켜 둔다. DB 표는 서버가 시작할 때 자동으로 만들어진다.
+
+   ```powershell
+   # Windows PowerShell
+   $env:GYM_SERVER_ADDRESS="127.0.0.1"
+   .\gradlew.bat bootRun --args='--spring.profiles.active=local'
+   ```
+
+   ```sh
+   # macOS, Linux, Git Bash
+   GYM_SERVER_ADDRESS=127.0.0.1 ./gradlew bootRun --args='--spring.profiles.active=local'
+   ```
+
+   `GYM_SERVER_ADDRESS`는 이 PC에서만 접속되게 한다. 빼면 같은 와이파이의 다른 기기에도 열린다.
+3. 다른 창에서 `curl http://localhost:8080/actuator/health`의 `status`가 `UP`인지 본다. PowerShell에서는 `curl.exe`로 적는다.
+4. 시험용 자료를 넣는다. **명령은 백엔드가 도구를 올린 뒤 이 자리에 채운다.** 그 전에는 2절에서 확인한 백엔드 문서를 따른다.
+5. 끝낼 때는 서버 창에서 `Ctrl+C`를 누른다. DB만 멈추려면 `docker compose stop`이다. `docker compose down -v`는 넣은 자료를 모두 지운다.
+
+**비밀값** · 로컬은 저장소에 있는 개발용 기본값으로 켜지므로 만들 것이 없다. 이 값은 운영에 쓰지 않는다. 바꿔야 하면 `backend/.env`나 환경 변수에만 두고 문서·커밋·대화에 값을 적지 않는다. 이름은 [설정과 비밀값](../../backend/README.md#설정과-비밀값), 인증 앱 열쇠를 만드는 법은 [인증 앱의 열쇠](../../backend/README.md#admin-otp-keys)에 있다.
+
+**웹앱을 서버에 붙일 때**
+
+- 로컬 서버는 `http://localhost:5173`에서 온 관리자 요청만 받는다. 웹앱은 Vite 기본 포트 5173으로 띄우고 주소창에도 `127.0.0.1`이 아니라 `localhost`를 쓴다. 서버 주소는 `http://localhost:8080`이다.
+- 로그인 유지 쿠키는 HTTPS용(`Secure`)으로 온다. `localhost`에서 브라우저가 이 쿠키를 받는지는 확인하지 않았으니 로그인을 붙일 때 가장 먼저 본다.
+- 호출 코드는 [contracts/generated/admin](../../contracts/generated/admin/index.ts)을 가져다 쓰고 손으로 고치지 않는다. 접근 토큰은 메모리에만 둔다. 순서와 예시는 [관리자 인증과 생성 클라이언트](../../contracts/README.md#admin-auth)에 있다.
+- 앱 관리자는 로그인할 때 인증 앱의 6자리 번호가 필요하고 끄는 설정은 없다. [로컬에서 로그인하기](../../backend/README.md#admin-otp-keys)를 따른다.
+
+<a id="order"></a>
+
+## 6. 개발 순서
+
+[12단계 계획의 개발과 인수 순서](../plan/stages/12-admin-web.md#개발과-인수-순서)를 따른다.
+
+1. **기본 틀** · 프로젝트를 만들고 TypeScript를 `~6.0.3`으로 맞춘 뒤 빌드를 확인한다. 이어 **로그인**과 **센터 확인**을 붙인다.
+2. **등록 승인** → **수업 종류와 수업 개설** → **수강권 등록**
+3. 출석 체크, 대리 취소, 폐강, 공지
+4. 나머지 베타 화면. 범위는 [화면 목록](screen-flows.md#screens)의 "베타" 표시를 따른다. 순서는 정해지지 않아 3을 마칠 때 사용자에게 제안하고 정한다.
+
+[제안] 한 번에 한 묶음씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. 첫 묶음은 1이다. 시작할 때 묶음의 범위와 끝났다고 볼 기준을 사용자에게 확인받는다.
+
+회원 앱에서 예약까지 확인하는 단계는 회원 앱이 준비된 뒤에 한다. 그 전에는 관리자 화면과 서버 응답으로 확인한다.
+
+<a id="roles"></a>
+
+## 7. 역할과 백엔드에 요청하는 법
+
+- 이 PC의 세션은 **관리자 웹만** 고친다. 폴더는 `admin-gym-webapp/`과 `docs/admin-web/`이다.
+- 백엔드 코드와 `contracts/`는 다른 PC의 백엔드 세션만 고친다. 여기서는 `main`을 받아 실행만 한다. 서버와 DB는 PC마다 따로 켜므로 자료도 서로 다르다.
+- PC가 달라 세션끼리 메시지가 닿지 않는다. 확정된 계약은 `main`의 `docs/backend/`와 `contracts/`로 받는다.
+- 서버에 필요한 것이 생기면 [백엔드 요청 문서](backend-requests.md)에 **Q-81부터** 적는다. 어느 화면에서 무엇이 왜 필요한지와 바라는 동작을 쓴다. 그 문서를 `main`에 올리고, 사용자에게 백엔드 세션에 전해 달라고 부탁한다.
+- 사용자가 새로 정한 것은 [결정표](screen-flows.md#premise)에 **U97부터** 적고 해당 화면 명세도 고친다. 번호를 쓰기 전에 최신 `main`의 마지막 번호를 확인한다.
+
+<a id="work"></a>
+
+## 8. 일하는 방식
+
+- 답변, 보고, 질문은 한국어로 한다. 내부 용어나 번호 대신 사용자에게 실제로 무슨 일이 생기는지 설명한다.
+- 결정을 묻기 전에 이미 정한 기록이 있는지 결정표와 명세에서 찾는다.
+- 드문 장애까지 막는 방어적 설계보다 단순한 방식을 고른다. 목록을 보고 다시 하면 되는 일은 막지 않는다.
+- 검증은 끝에 모아 한 번 한다. 중간 결과마다 되풀이하지 않는다.
+- 프로그램 설치와 서버·Docker 실행은 에이전트가 직접 한다.
+- `main`만 푸시한다. **병합하지 않은 작업은 다른 PC에서 보이지 않는다.** 하루를 마치거나 PC를 옮기기 전에 병합하지 않은 것이 있으면 사용자에게 알린다.
+- 병합이 끝난 브랜치와 워크트리는 AGENTS.md의 절차로 정리한다.
+- 저장소가 공개다. 개인 정보, PC 경로, 비밀값, 실제 회원 자료를 커밋하지 않는다.
+- 나머지는 [AGENTS.md](../../AGENTS.md)를 따른다.
+
+<a id="left"></a>
+
+## 9. 남은 일
+
+| 언제까지 | 할 일 |
+|---|---|
+| 백엔드가 올리면 | 예약 규칙 네 시간 값의 1년 상한(U89)을 서버에 적용. 지금은 화면만 막는다. 올라오면 [AW-50](screen-specs-account-settings.md#aw-50)의 "아직" 표시를 고친다 |
+| 실제 센터 시험 전 | 배포 공급자와 실제 주소 결정 |
+| 출시 전 | 화면에 넣을 운영 연락처 결정, 기록 보관 기간의 법적 확인 |
+| 웹앱을 만든 뒤 | 실제 휴대폰, Safari, 화면 읽기 프로그램, 실제 인증 앱의 QR 스캔 확인. 지금 로컬 설정은 `localhost`만 받으므로 휴대폰에서 로그인하려면 백엔드에 방법을 요청해야 한다 |
+| 베타 이후 | 처리된 신청 이력(AW-14), 정원 변경(AW-25), 대리 예약(AW-26), 센터 수강권 목록(AW-32). 시안도 아직 없다 |
