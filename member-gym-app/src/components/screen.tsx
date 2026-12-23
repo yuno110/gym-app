@@ -13,7 +13,7 @@ import { useTheme } from '../theme/theme-provider';
 import { focusForReader } from './accessibility';
 import { Fade } from './fade';
 import { IconButton } from './icon-button';
-import { useBottomSpace, useTabBarSpace } from './layout';
+import { useBottomSpace, useKeyboardVisible, useTabBarSpace } from './layout';
 import { Text } from './text';
 import { Toast, useToastMessage } from './toast';
 
@@ -24,7 +24,7 @@ type Props = {
   /** 상단 바의 내용. 하위 화면은 BackBar나 CloseBar, 탭 화면은 TabHeader를 쓴다. */
   bar?: ReactNode;
   children?: ReactNode;
-  /** 화면 아래에 고정하는 버튼 */
+  /** 화면 아래에 고정하는 버튼. 키보드가 떠 있는 동안에는 본문 끝에서 함께 스크롤된다. */
   footer?: ReactNode;
   /** 떠 있는 하단 탭이 있는 화면 */
   hasTabBar?: boolean;
@@ -47,6 +47,9 @@ export function Screen({
   const footerBottom = useBottomSpace(space.s32);
   const plainBottom = useBottomSpace(space.s20);
   const tabBarSpace = useTabBarSpace();
+  const keyboardVisible = useKeyboardVisible();
+  // 작은 휴대폰에서도 누른 입력칸이 보이도록 키보드가 떠 있으면 버튼을 고정하지 않는다.
+  const fixedFooter = keyboardVisible ? undefined : footer;
   const [footerHeight, setFooterHeight] = useState(0);
   const toast = useToastMessage();
 
@@ -58,8 +61,8 @@ export function Screen({
     return () => clearTimeout(timer);
   }, [active]);
 
-  const toastGap = hasTabBar ? tabBarSpace + space.s12 : footer ? space.s4 : plainBottom;
-  const contentBottom = hasTabBar ? tabBarSpace + space.s32 : footer ? space.s32 : footerBottom;
+  const toastGap = hasTabBar ? tabBarSpace + space.s12 : fixedFooter ? space.s4 : plainBottom;
+  const contentBottom = hasTabBar ? tabBarSpace + space.s32 : fixedFooter ? space.s32 : footerBottom;
   // 알림이 떠 있는 동안에도 마지막 항목까지 볼 수 있게 알림 높이만큼 더 비운다.
   const toastRoom = toast ? size.touchMin + space.s24 : 0;
 
@@ -88,6 +91,7 @@ export function Screen({
               </Text>
             )}
             {children}
+            {keyboardVisible && footer && <View style={styles.scrolledFooter}>{footer}</View>}
           </ScrollView>
           <View pointerEvents="none" style={styles.topFade}>
             <Fade height={space.s12} solid="top" />
@@ -99,7 +103,7 @@ export function Screen({
             </View>
           )}
         </View>
-        {footer && (
+        {fixedFooter && (
           <View
             onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
             style={[styles.footer, { backgroundColor: colors.bg, paddingBottom: footerBottom }]}
@@ -107,11 +111,11 @@ export function Screen({
             <View pointerEvents="none" style={styles.footerFade}>
               <Fade height={space.s24} solid="bottom" />
             </View>
-            {footer}
+            {fixedFooter}
           </View>
         )}
         {toast && active && (
-          <Toast key={toast.id} message={toast} base={footer ? footerHeight : 0} gap={toastGap} />
+          <Toast key={toast.id} message={toast} base={fixedFooter ? footerHeight : 0} gap={toastGap} />
         )}
       </View>
     </KeyboardAvoidingView>
@@ -169,5 +173,6 @@ const styles = StyleSheet.create({
   topFade: { position: 'absolute', left: 0, right: 0, top: 0 },
   bottomCover: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   footer: { paddingTop: space.s8, paddingHorizontal: space.s16, gap: space.s10 },
+  scrolledFooter: { paddingTop: space.s8, gap: space.s10 },
   footerFade: { position: 'absolute', left: 0, right: 0, top: -space.s24 },
 });
