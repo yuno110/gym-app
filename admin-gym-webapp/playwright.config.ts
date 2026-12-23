@@ -5,12 +5,16 @@ const LIVE_URL = 'http://localhost:5173'
 
 export default defineConfig({
   forbidOnly: !!process.env.CI,
+  // 응답은 가짜이거나 이 PC의 서버가 준다. 멈춘 시험이 전체를 붙잡지 않게 짧게 끊는다.
+  timeout: 20_000,
+  workers: '75%',
   reporter: 'list',
   use: {
     // 브라우저를 따로 받지 않고 PC에 설치된 Chrome을 쓴다.
     channel: 'chrome',
     viewport: { width: 1440, height: 900 },
     locale: 'ko-KR',
+    actionTimeout: 5_000,
   },
   projects: [
     {

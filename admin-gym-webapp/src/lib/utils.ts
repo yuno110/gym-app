@@ -16,5 +16,8 @@ export const cn = createCn({
       radius: [isToken],
       shadow: [isToken],
     },
+    classGroups: {
+      'border-w': ['border-gym-control'],
+    },
   },
 })

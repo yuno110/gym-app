@@ -1,0 +1,105 @@
+import {
+  APP_ADMIN,
+  COACH,
+  COACH_WITHOUT_SCHEDULE,
+  disconnect,
+  HEAD,
+  NO_CENTER,
+  reject,
+  TEMPORARY,
+  TWO_CENTERS,
+} from './fake/auth'
+import { button, CODE, code, submitLogin } from './fake/login'
+import { expect, look, test } from './fake/test'
+
+for (const [name, account, home] of [
+  ['최고 관리자', HEAD, '/centers/c1/classes'],
+  ['일정을 보는 코치', COACH, '/centers/c1/classes'],
+  ['그 밖의 코치', COACH_WITHOUT_SCHEDULE, '/centers/c1/dashboard'],
+  ['소속 없음', NO_CENTER, '/no-center'],
+  ['소속 둘', TWO_CENTERS, '/no-center'],
+  ['앱 관리자', APP_ADMIN, '/platform/centers'],
+  ['임시 비밀번호', TEMPORARY, '/initial-password'],
+] as const) {
+  test(`갈래: ${name}의 첫 화면은 ${home}`, async ({ page, server }) => {
+    server.use(account)
+    await submitLogin(page, account.loginId)
+    if (account === APP_ADMIN) {
+      await code(page).fill(CODE)
+      await button(page, '확인').click()
+    }
+    await expect(page).toHaveURL(home)
+  })
+}
+
+for (const path of ['/', '/login', '/initial-password']) {
+  test(`로그인된 채 ${path}를 열면 첫 화면으로 간다`, async ({ page, server }) => {
+    server.signIn(HEAD)
+    await page.goto(path)
+    await expect(page).toHaveURL('/centers/c1/classes')
+    expect(server.calls()).toEqual(['refresh', 'me', 'centers'])
+  })
+}
+
+test('새로고침은 보던 주소를 유지한다', async ({ page, server }) => {
+  server.signIn(HEAD)
+  await page.goto('/centers/c1/members')
+  await expect(page.getByRole('heading', { name: 'example-head' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'example-head' })).toBeVisible()
+  await expect(page).toHaveURL('/centers/c1/members')
+})
+
+test('로그인 전에는 어느 주소든 로그인 화면이고, 로그인하면 보던 주소가 아니라 첫 화면으로 간다', async ({ page }) => {
+  await page.goto('/centers/c9/members')
+  await expect(page).toHaveURL('/login')
+  await submitLogin(page)
+  await expect(page).toHaveURL('/centers/c1/classes')
+})
+
+test('임시 비밀번호 세션은 다른 주소로 가지 못한다', async ({ page, server }) => {
+  server.use(TEMPORARY)
+  await submitLogin(page)
+  await expect(page).toHaveURL('/initial-password')
+  await page.evaluate(() => {
+    history.pushState(null, '', '/centers/c1/classes')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(page).toHaveURL('/initial-password')
+})
+
+for (const [name, answer] of [
+  ['503', reject(503, 'TEMPORARILY_UNAVAILABLE')],
+  ['응답 없음', disconnect],
+] as const) {
+  test(`시작할 때 갱신이 ${name}이면 로그아웃시키지 않고 확인을 다시 하게 한다`, async ({ page, server }) => {
+    server.signIn(HEAD)
+    server.next('refresh', answer)
+    await page.goto('/centers/c1/members')
+    await expect(page.getByRole('main')).toHaveText(
+      '계정 확인로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.다시 시도',
+    )
+    await expect(page).toHaveURL('/centers/c1/members')
+    await look(page)
+
+    const held = server.hold('refresh')
+    await button(page, '다시 시도').click()
+    await held.arrived
+    await expect(button(page, '확인하는 중')).toHaveAttribute('aria-disabled', 'true')
+    held.release()
+    await expect(page.getByRole('heading', { name: 'example-head' })).toBeVisible()
+    await expect(page).toHaveURL('/centers/c1/members')
+  })
+}
+
+test('시작하는 동안 로그인 화면을 보이지 않는다', async ({ page, server }) => {
+  server.signIn(HEAD)
+  const held = server.hold('refresh')
+  await page.goto('/')
+  await held.arrived
+  await expect(page.getByRole('status')).toHaveText('확인하는 중')
+  await expect(button(page, '로그인')).toHaveCount(0)
+  await look(page)
+  held.release()
+  await expect(page).toHaveURL('/centers/c1/classes')
+})

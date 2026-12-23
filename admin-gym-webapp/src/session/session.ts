@@ -5,10 +5,21 @@ import { queryClient } from '@/lib/query'
 /** 로그인 직후인지, 새로고침 등으로 이어 온 것인지. 확인에 실패했을 때 보일 화면이 다르다. */
 export type EntryOrigin = 'login' | 'reload'
 
+/** 로그인 화면이 보일 안내를 가른다. none이면 안내가 없다. */
+export type SignedOutReason =
+  | 'none'
+  /** 쓰던 중에 세션이 끝났다. */
+  | 'expired'
+  /** 새 비밀번호를 정하기 전에 임시 비밀번호 세션이 끝났다. 임시 비밀번호를 다시 받아야 한다. */
+  | 'temporary-expired'
+  /** 임시 비밀번호를 바꿔 서버가 세션을 끝냈다. */
+  | 'password-changed'
+  /** 그사이 계정 상태가 바뀌어 임시 비밀번호를 바꾸지 못했다. */
+  | 'password-not-changed'
+
 export type SessionView =
   | { phase: 'starting' }
-  /** expired면 "로그인이 끝났어요", temporary-expired면 재발급 안내를 보인다. */
-  | { phase: 'signed-out'; reason: 'none' | 'expired' | 'temporary-expired' }
+  | { phase: 'signed-out'; reason: SignedOutReason }
   /** 임시 비밀번호로 로그인했다. 새 비밀번호 정하기와 로그아웃만 된다. */
   | { phase: 'restricted' }
   /** 본인과 소속을 확인하는 중이거나 확인하지 못했다. */
@@ -54,7 +65,7 @@ export function updateCredential(access: Access) {
 }
 
 /** 세션을 끝낸다. 사용자가 누른 로그아웃이면 이유는 none이다. */
-export function endSession(reason: 'none' | 'expired' | 'temporary-expired') {
+export function endSession(reason: SignedOutReason) {
   credential = null
   changeSession({ phase: 'signed-out', reason })
 }
