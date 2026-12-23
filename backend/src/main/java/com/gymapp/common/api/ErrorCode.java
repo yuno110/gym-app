@@ -62,6 +62,8 @@ public enum ErrorCode {
 	HOLD_CONFLICT(HttpStatus.CONFLICT, false),
 	/** 19 홀딩 일수·횟수 부족(V10 GA023). */
 	HOLD_LIMIT_EXCEEDED(HttpStatus.CONFLICT, false),
+	/** 27에서 이 센터가 지운 공지(V38 GA025). 등록·정지·권한을 통과한 사람에게만 알린다. */
+	ANNOUNCEMENT_DELETED(HttpStatus.CONFLICT, false),
 	TEMPORARILY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, true),
 	/** 예상하지 못한 서버 오류(배포·불변식 오류). 자동 재시도하지 않는다(07 2장 "운영 확인"). */
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, false);

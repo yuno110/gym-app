@@ -150,6 +150,9 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/announcements",
 						"/api/v1/admin/centers/*/announcements/*").hasRole("ADMIN_WEB")
 				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/announcements").hasRole("ADMIN_WEB")
+				// V38 공지 수정과 삭제
+				.requestMatchers(HttpMethod.PUT, "/api/v1/admin/centers/*/announcements/*").hasRole("ADMIN_WEB")
+				.requestMatchers(HttpMethod.POST, "/api/v1/admin/centers/*/announcements/*/delete").hasRole("ADMIN_WEB")
 				// V34 센터 설정(Y7·39)과 수업 템플릿(TM1~4)
 				.requestMatchers(HttpMethod.GET, "/api/v1/admin/centers/*/settings", "/api/v1/admin/centers/*/class-templates")
 				.hasRole("ADMIN_WEB")

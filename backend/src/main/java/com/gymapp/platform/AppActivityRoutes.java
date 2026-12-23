@@ -68,6 +68,8 @@ public final class AppActivityRoutes {
 			Map.entry("GET " + CENTER + "/announcements", "list_center_announcements"),
 			Map.entry("GET " + CENTER + "/announcements/{announcementId}", "get_center_announcement"),
 			Map.entry("POST " + CENTER + "/announcements", "publish_announcement"),
+			Map.entry("PUT " + CENTER + "/announcements/{announcementId}", "update_announcement"),
+			Map.entry("POST " + CENTER + "/announcements/{announcementId}/delete", "delete_announcement"),
 			Map.entry("GET " + CENTER + "/settings", "get_center_settings"),
 			Map.entry("PUT " + CENTER + "/settings", "update_center_settings"),
 			Map.entry("GET " + CENTER + "/class-templates", "list_class_templates"),
