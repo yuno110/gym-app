@@ -182,10 +182,19 @@ class FirstFlowUpgradeTest {
 			checkPush(s);
 			seedAnnouncement(s);
 			everyColumn = allColumns(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("38")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkAnnouncementEdit(s);
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkPush(s);
+			// 1년을 넘게 저장된 설정과 옛 문구의 알림이 있어도 V39가 적용되고 행은 그대로다.
+			s.execute("update app.center_settings set open_before_min=1051200");
+			everyColumn = allColumns(s);
+			String owners = functionOwners(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(functionOwners(s)).isEqualTo(owners);
 			checkPush(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
@@ -783,6 +792,15 @@ class FirstFlowUpgradeTest {
 				select m.id,x.id,'ExponentPushToken[upgrade]','ios',now() from app.members m join private.auth_sessions x on x.account_id=m.auth_user_id
 				 where exists(select 1 from app.notifications n where n.member_id=m.id) order by m.id limit 1""");
 		assertThat(one(s, "select count(*)>0 from app.notifications n join app.push_devices d on d.member_id=n.member_id")).isEqualTo("t");
+	}
+
+	/** V39 전후에 모두 있는 함수의 소유자·실행 권한·보안 방식·설정. V39가 새로 만들거나 없앤 함수만 뺀다. */
+	private static String functionOwners(Statement s) throws Exception {
+		return one(s, """
+				select string_agg(concat_ws(':',p.oid::regprocedure,p.proowner::regrole,p.proacl::text,p.prosecdef,p.proconfig::text,p.provolatile),
+				    E'\n' order by p.oid::regprocedure::text)
+				  from pg_proc p where p.pronamespace in ('core'::regnamespace,'private'::regnamespace) and p.proname not in
+				    ('pass_change_body','particle','notice_day','fit_name','class_notice','pass_notice')""");
 	}
 
 	private static final String OLD_NOTICE = "00000000-0000-4000-8000-00000000b038";

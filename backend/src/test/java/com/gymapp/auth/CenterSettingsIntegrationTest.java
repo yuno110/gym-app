@@ -59,8 +59,9 @@ class CenterSettingsIntegrationTest extends CenterSuspensionSupport {
 		UUID c = gym.center();
 		assertThat(data(read(gym.admin(), c))).isEqualTo(objectMapper.valueToTree(five(10080, 60, 120, 60, 5)));
 		int max = Integer.MAX_VALUE;
+		int year = 525_600;
 		int i = 0;
-		for (Map<String, Object> input : List.of(five(1, 0, 0, 1, 0), five(max, max - 1, max, max, max), five(10, 0, 500, 1, 7),
+		for (Map<String, Object> input : List.of(five(1, 0, 0, 1, 0), five(year, year - 1, year, year, max), five(10, 0, 500, 1, 7),
 				five(10, 9, 500, 700, 7), five(10080, 60, 120, 60, 5))) {
 			Admin actor = i++ % 2 == 0 ? gym.admin() : app;
 			JsonNode done = data(save(actor, c, input));
@@ -74,6 +75,7 @@ class CenterSettingsIntegrationTest extends CenterSuspensionSupport {
 		assertThat(data(read(app, c)).path("waitCapacity").toString()).isEqualTo("7");
 		ok(save(app, c, five(10080, 60, 120, 60, 5)));
 		String before = everything();
+		List<Map<String, Object>> tooLong = new ArrayList<>();
 		List<Map<String, Object>> bad = new ArrayList<>();
 		for (String key : KEYS) {
 			for (Object value : new Object[] { null, "60", "", 1.5, new BigDecimal("1e-1"), true, List.of(1), Map.of(), -1, max + 1L, Long.MIN_VALUE }) {
@@ -83,6 +85,12 @@ class CenterSettingsIntegrationTest extends CenterSuspensionSupport {
 			missing.remove(key);
 			bad.add(missing);
 		}
+		for (String key : KEYS.subList(0, 4)) {
+			tooLong.add(with(key, year + 1));
+			tooLong.add(with(key, max));
+		}
+		// 마감이 오픈보다 앞서야 하는 기존 검사에 걸리지 않고 상한에만 걸리는 값
+		tooLong.add(five(year + 2, year + 1, 120, 60, 5));
 		bad.add(five(60, 60, 120, 60, 5));
 		bad.add(five(60, 61, 120, 60, 5));
 		bad.add(five(0, 0, 120, 60, 5));
@@ -97,6 +105,13 @@ class CenterSettingsIntegrationTest extends CenterSuspensionSupport {
 				invalid(reply);
 				invalid(x8(actor.token(), OP, UUID.randomUUID(), c, input));
 			}
+			// 1년을 넘는 값은 저장된 값과 견주어 정하므로 X8은 모르는 결과로 답한다.
+			for (Map<String, Object> input : tooLong) {
+				UUID r = UUID.randomUUID();
+				Reply reply = business(actor, c, OP, input, r);
+				assertThat(reply.status()).as(input.toString()).isEqualTo(400);
+				invalid(reply);
+			}
 			// 지금과 똑같은 다섯 값은 바꿀 것이 없어 입력 오류이고 결과도 남지 않는다.
 			UUID r = UUID.randomUUID();
 			invalid(business(actor, c, OP, five(10080, 60, 120, 60, 5), r));
@@ -104,6 +119,37 @@ class CenterSettingsIntegrationTest extends CenterSuspensionSupport {
 			invalid(call("PUT", adminBase(c) + "/settings", actor.token(), with("waitCapacity", 9)));
 		}
 		assertThat(everything()).isEqualTo(before);
+	}
+
+	/** 상한이 생기기 전에 저장된 1년 넘는 값은 그대로 두는 한 다른 칸을 막지 않는다. 바꾸는 칸은 1년 이하여야 한다. */
+	@Test
+	void valuesStoredBeforeTheYearLimitOnlyBlockTheirOwnChange() throws Exception {
+		Gym gym = newGym("설정 옛 큰 값");
+		UUID c = gym.center();
+		int year = 525_600;
+		int big = year * 2;
+		sql("update app.center_settings set open_before_min=?,cancel_before_min=? where center_id=?", big, big, c);
+		for (Admin actor : List.of(gym.admin(), app)) {
+			int book = actor == app ? 90 : 91;
+			ok(save(actor, c, five(big, book, big, 60, 5)));
+			ok(save(actor, c, five(big, book, big, 60, 6)));
+			ok(save(actor, c, five(big, book, big, year, 5)));
+			for (Map<String, Object> input : List.of(five(big + 1, book, big, year, 5), five(big - 1, book, big, year, 5),
+					five(big, book, year + 1, year, 5), five(big, year + 1, big, year, 5), five(big, book, big, big, 5))) {
+				invalid(save(actor, c, input));
+			}
+			assertThat(data(read(actor, c))).isEqualTo(objectMapper.valueToTree(five(big, book, big, year, 5)));
+		}
+		// 앞서 성공한 큰 값의 재전송과 X8은 원래 결과다.
+		UUID r = UUID.randomUUID();
+		Map<String, Object> kept = five(big, 10, big, 60, 5);
+		JsonNode done = data(business(gym.admin(), c, OP, kept, r));
+		ok(save(gym.admin(), c, five(year, 10, big, 60, 5)));
+		invalid(save(gym.admin(), c, kept));
+		assertThat(data(business(gym.admin(), c, OP, kept, r))).isEqualTo(done);
+		assertThat(data(x8(gym.admin().token(), OP, r, c, kept)).path("state").asString()).isEqualTo("DONE");
+		ok(save(gym.admin(), c, five(year, 10, 120, 60, 5)));
+		assertThat(data(read(app, c))).isEqualTo(objectMapper.valueToTree(five(year, 10, 120, 60, 5)));
 	}
 
 	// ---------------------------------------------------------------- 이후 개설하는 수업부터

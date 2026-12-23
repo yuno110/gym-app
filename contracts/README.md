@@ -1,6 +1,6 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5~7](../docs/plan/stages/08-backend.md)에서 V38까지 구현한 **121개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5~7](../docs/plan/stages/08-backend.md)에서 V39까지 구현한 **121개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
@@ -17,7 +17,7 @@ npm ci --ignore-scripts
 npm test
 ~~~
 
-- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~37을 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
+- `npm test`는 백엔드 Gradle의 `contractTest`를 실행한다. 일회용 PostgreSQL 17에서 Flyway V1~39를 적용하고 Spring을 루프백 임의 포트로 기동한다. 현재 명세와 두 SDK를 임시 폴더에서 재생성해 파일 단위로 대조하고 양쪽 코드와 [타입 사례](types.test.ts)를 strict로 컴파일한다. 이어서 [생성 클라이언트 시험](smoke.ts)이 실제 서버를 호출한다. 소스와 Git 관리 산출물은 변경하지 않는다.
 - `npm run typecheck`는 저장된 양쪽 SDK와 시험 코드의 타입만 검사한다. Docker 없이 실행할 수 있다.
 - 의도한 계약 변경은 `npm run generate`로 반영한 뒤 `npm test`를 실행한다. 생성 폴더의 예상 밖 파일은 자동으로 지우지 않는다. 이전 생성 파일인지 확인하고 정리한다. `git diff -- openapi.json generated`와 `git status --short`로 삭제·추가와 호환 영향을 함께 검토한다. 재생성 검사는 차이를 검출하며 변경의 하위 호환성이나 배포 여부를 판정하지 않는다.
 - 변경마다 [기존 백엔드 시험](../backend/README.md#시험)도 별도로 실행한다. Windows는 `backend`에서 `.\gradlew.bat test --rerun --console=plain`, 다른 환경은 `./gradlew test --rerun --console=plain`이다.
@@ -419,3 +419,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V38 공지 수정과 삭제 시험 (2026-12-23)
 
 `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회가 통과했다. 매번 HTTP 608회로 121개 호출의 성공과 400·401·403·409·429·503을 확인했다. `backend`의 전체 시험은 783건 가운데 782건이 통과했다. 실패 한 건은 [8단계 기록](../docs/plan/stages/08-backend.md#v38-app)에 있다. 독립 검증 전의 작성 결과다.
+
+### V39 8단계 마무리 시험 (2026-12-23)
+
+응답과 입력 키는 바뀌지 않았고 AM4·39·44의 설명만 바뀌었다. `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회가 통과했다. 매번 HTTP 608회로 121개 호출의 성공과 400·401·403·409·429·503을 확인했다. `backend`의 전체 시험 790건도 모두 통과했다. 독립 검증 전의 작성 결과다.

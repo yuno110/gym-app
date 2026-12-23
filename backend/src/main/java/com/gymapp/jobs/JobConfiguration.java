@@ -48,7 +48,8 @@ class JobConfiguration {
 	}
 
 	@Bean
-	ScheduledJobs scheduledJobs(Clock clock, AuthProperties auth, JdbcClient jdbc,
+	ScheduledJobs scheduledJobs(Clock clock, AuthProperties auth, JdbcTemplate template,
+			@Value("${gym.jobs.statement-timeout}") Duration statementTimeout,
 			@Value("${gym.jobs.auth-retention}") Duration retention,
 			@Value("${gym.jobs.incomplete-grace}") Duration grace) {
 		if (retention.compareTo(Duration.ofDays(7)) < 0
@@ -62,7 +63,13 @@ class JobConfiguration {
 				|| grace.compareTo(Duration.ofHours(1)) < 0) {
 			throw new IllegalArgumentException("인증 기록 보관 기간 또는 미완료 계정 유예가 너무 짧습니다.");
 		}
-		return new ScheduledJobs(clock, retention, grace, jdbc);
+		// 작업의 문장에만 시간 제한을 건다. 넘은 문장은 되돌려지고 다음 주기에 다시 한다. 0은 제한 없음이라 받지 않는다.
+		if (statementTimeout.toSeconds() < 1) {
+			throw new IllegalArgumentException("gym.jobs.statement-timeout은 1초 이상이어야 합니다.");
+		}
+		JdbcTemplate limited = new JdbcTemplate(template.getDataSource());
+		limited.setQueryTimeout((int) statementTimeout.toSeconds());
+		return new ScheduledJobs(clock, retention, grace, JdbcClient.create(limited));
 	}
 
 }

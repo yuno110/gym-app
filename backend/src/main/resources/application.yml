@@ -57,8 +57,13 @@ management:
 gym:
   # 운영 관리자 웹의 정확한 출처를 쉼표로 구분한다. 비어 있으면 브라우저 인증을 닫는다.
   admin-origins: ${GYM_ADMIN_ORIGINS:}
+  db:
+    # HTTP 요청이 DB에 보내는 문장 하나의 시간 제한. 넘으면 업무를 되돌리고 503(TEMPORARILY_UNAVAILABLE)이다.
+    request-statement-timeout: 10s
   jobs:
     enabled: true
+    # 정기 작업의 문장 하나의 시간 제한. 푸시 발송과 Flyway에는 걸지 않는다.
+    statement-timeout: 60s
     auth-retention: 7d
     incomplete-grace: 1h
   # 푸시 발송(07 S6~S9, backend/README.md "푸시 발송"). 기본은 꺼짐이다. 꺼진 동안의 알림은 나중에 켜도 보내지 않는다.

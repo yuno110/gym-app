@@ -285,8 +285,8 @@ class PlatformCenterIntegrationTest extends HoldPassSupport {
 		Map<String, Object> smallest = full(login("작은 값 "));
 		smallest.putAll(Map.of("openBeforeMin", 1, "bookBeforeMin", 0, "cancelBeforeMin", 0, "remindBeforeMin", 1, "waitCapacity", 0));
 		Map<String, Object> largest = full(login("큰 값 "));
-		largest.putAll(Map.of("openBeforeMin", Integer.MAX_VALUE, "bookBeforeMin", Integer.MAX_VALUE - 1, "cancelBeforeMin",
-				Integer.MAX_VALUE, "remindBeforeMin", Integer.MAX_VALUE, "waitCapacity", Integer.MAX_VALUE));
+		largest.putAll(Map.of("openBeforeMin", 525_600, "bookBeforeMin", 525_599, "cancelBeforeMin", 525_600, "remindBeforeMin",
+				525_600, "waitCapacity", Integer.MAX_VALUE));
 		for (Map<String, Object> input : List.of(longest, smallest, largest)) {
 			UUID r = UUID.randomUUID();
 			UUID c = id(create(app.token(), input, r));
@@ -315,6 +315,11 @@ class PlatformCenterIntegrationTest extends HoldPassSupport {
 				bad.add(with(good, key, value));
 			}
 		}
+		for (String key : List.of("openBeforeMin", "cancelBeforeMin", "remindBeforeMin")) {
+			assertFailure(create(app.token(), with(good, key, 525_601), UUID.randomUUID()), 400, "INVALID_INPUT");
+		}
+		assertFailure(create(app.token(), with(with(good, "openBeforeMin", 525_602), "bookBeforeMin", 525_601), UUID.randomUUID()), 400,
+				"INVALID_INPUT");
 		bad.add(with(good, "remindBeforeMin", 0));
 		bad.add(with(good, "bookBeforeMin", 10080));
 		for (String extra : List.of("reason", "centerId", "actorId", "expectedVersion", "centerStatus")) {

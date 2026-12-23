@@ -271,7 +271,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | `cancel_before_min`, `remind_before_min` | `integer` | 시작 전 취소 마감·알림 분 |
 | `wait_capacity` | `integer` | 기본 대기 정원 |
 
-- **DB** · PK(center_id), remind_before_min ≥ 1, 나머지 수치 ≥ 0, open_before_min > book_before_min.
+- **DB** · PK(center_id), remind_before_min ≥ 1, 나머지 수치 ≥ 0, open_before_min > book_before_min. 네 시간 값의 상한 525,600분(V39)은 전에 저장된 큰 값을 남기려고 CHECK가 아니라 39와 AM4의 함수에서 검사한다.
 - **조회** · 센터 PK로 한 행을 읽는다.
 - **처리** · 운영자가 센터와 동시 생성하고 최고 관리자나 앱 관리자가 update_center_settings로 다섯 값을 한꺼번에 바꾼다(V34). 시스템은 신규 회차에만 복사한다. 회원은 회차의 적용값만 본다. 센터와 함께 유지한다.
 - **예** · C1, 10080, 60, 180, 120, 5. 120분은 임시 예시다.
@@ -555,7 +555,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | class_cancelled | class_id·class_date, 회차 id | 폐강 당시 예약·대기 회원마다 한 건만 |
 | class_reminder | class_id·class_date·push_before, 예약 id | 17.reminder_created_at IS NULL인 유효 확정이며 confirmed_at ≤ remind_at ≤ t < starts_at. 삽입 직전 실제 시각과 공통 기본값 clock_timestamp()으로 기록한 21.created_at 모두 push_before(시작 시각) 미만이어야 한다. 저장 시각이 경계 이상이면 해당 예약의 신규 21·표식·24만 원자적으로 취소하고 0건 처리 |
 | pass_expiring | pass_id, 권 id와 현재 ends_on | 한국 날짜가 종료 5일 전인 미회수권, 소진 포함 |
-| pass_issued / pass_changed | pass_id, 발급 또는 변경 대표 원장 id | 발급 / 관리자 회수·기간·횟수 변경·홀딩 취소, 센터의 대신 홀딩 신청(V32). 전후와 홀딩 정리 요약 포함 |
+| pass_issued / pass_changed | pass_id, 발급 또는 변경 대표 원장 id | 발급 / 관리자 회수·기간·횟수 변경·홀딩 취소, 센터의 대신 홀딩 신청(V32). 본문은 전후 값과 정리된 예약·대기 건수([문구](07-api-specification.md#notice-text)) |
 | announcement | announcement_id, 공지 id | 게시 즉시(V33). 제목 “새 공지”, 본문은 게시할 때의 공지 제목. 공지를 고치거나 지워도 그대로 남는다(V38) |
 
 발생 센터 잠금 아래 일반 알림 생성 직전에 active와 현재 소유자를 다시 확인한다. 수강권은 M의 현재 회원, 예약은 해당 신청의 M과 대조한다. 예약 작업도 같은 검사와 종료일 재검사를 거친다. 위 첫 두 종류만 연결 예외다. 회원의 대기 신청·직접 대기 취소, 연결 종료·탈퇴의 본인 건별 알림은 없다. 해제 중 사건은 소급하지 않는다. 폐강은 개별 취소·종료 알림을 대체한다. 지난 회차 대리는 과거 기록임을 문구에 밝힌다. 열 때 접근을 다시 확인하고 거절·해제는 이동하지 않는다. push_before부터 발송 준비·수신·복귀 표시를 생략하며 기존 내역은 유지한다.
