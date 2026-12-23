@@ -1,0 +1,31 @@
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { addNetworkStateListener } from 'expo-network';
+import { AppState } from 'react-native';
+
+import * as api from '../api/centers';
+import { session } from '../session/current-session';
+import { isOffline } from '../session/use-offline';
+import { createMemberQueries, createQueryClient } from './member-queries';
+
+/** 앱에서 하나만 쓰는 조회 보관소 */
+export const queryClient = createQueryClient();
+
+export const memberQueries = createMemberQueries({ client: queryClient, call: session.call, api });
+
+// 로그아웃하거나 로그인이 끝나면 받아 둔 것을 모두 지운다.
+session.subscribe(() => {
+  if (session.getState().kind !== 'signed-in') queryClient.clear();
+});
+
+// 앱으로 돌아오거나 연결이 돌아오면 지금 화면에 붙어 있는 조회만 라이브러리가 다시 읽는다.
+focusManager.setEventListener((setFocused) => {
+  const subscription = AppState.addEventListener('change', (state) => {
+    // inactive는 아이폰에서 알림 센터를 잠깐 내렸을 때라 떠난 것으로 보지 않는다.
+    if (state !== 'inactive') setFocused(state === 'active');
+  });
+  return () => subscription.remove();
+});
+onlineManager.setEventListener((setOnline) => {
+  const subscription = addNetworkStateListener((state) => setOnline(!isOffline(state)));
+  return () => subscription.remove();
+});

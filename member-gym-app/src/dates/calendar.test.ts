@@ -4,11 +4,13 @@ import test from 'node:test';
 import {
   addMonths,
   dateLabel,
+  daysUntil,
   firstMonth,
   isInRange,
   isMonthInRange,
   koreanToday,
   monthLabel,
+  shortDateLabel,
   weeksOf,
 } from './calendar.ts';
 
@@ -70,4 +72,11 @@ test('날짜 글은 올해가 아닐 때만 연도를 붙인다', () => {
   assert.equal(monthLabel('2027-01'), '2027년 1월');
   assert.equal(dateLabel('2027-01-18', '2027-01-10'), '1월 18일 (월)');
   assert.equal(dateLabel('2026-12-31', '2027-01-10'), '2026년 12월 31일 (목)');
+});
+
+test('요일 없는 날짜와 남은 날수', () => {
+  assert.equal(shortDateLabel('2027-01-18', '2027-01-10'), '1월 18일');
+  assert.equal(shortDateLabel('2028-01-18', '2027-01-10'), '2028년 1월 18일');
+  assert.equal(daysUntil('2027-03-31', '2027-01-10'), 80);
+  assert.equal(daysUntil('2027-01-10', '2027-01-10'), 0);
 });

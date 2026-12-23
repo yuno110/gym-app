@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -18,7 +19,8 @@ import { Text } from './text';
 import { Toast, useToastMessage } from './toast';
 
 type Props = {
-  title: string;
+  /** 상단 바에 앱 이름만 두고 확인하는 짧은 화면은 비운다. */
+  title?: string;
   /** 제목 바로 아래의 설명 */
   lead?: string;
   /** 상단 바의 내용. 하위 화면은 BackBar나 CloseBar, 탭 화면은 TabHeader를 쓴다. */
@@ -26,6 +28,8 @@ type Props = {
   children?: ReactNode;
   /** 화면 아래에 고정하는 버튼. 키보드가 떠 있는 동안에는 본문 끝에서 함께 스크롤된다. */
   footer?: ReactNode;
+  /** 당겨서 새로고침. 진행 표시는 본문의 RefreshingCard가 맡는다. */
+  onRefresh?: () => void;
   /** 떠 있는 하단 탭이 있는 화면 */
   hasTabBar?: boolean;
   /** 탭 화면은 가려져도 남아 있으므로 지금 보이는지 알려 준다. */
@@ -39,6 +43,7 @@ export function Screen({
   bar,
   children,
   footer,
+  onRefresh,
   hasTabBar = false,
   active = true,
 }: Props) {
@@ -79,12 +84,25 @@ export function Screen({
             style={styles.fill}
             contentContainerStyle={[styles.content, { paddingBottom: contentBottom + toastRoom }]}
             keyboardShouldPersistTaps="handled"
+            refreshControl={
+              onRefresh && (
+                <RefreshControl
+                  refreshing={false}
+                  onRefresh={onRefresh}
+                  tintColor={colors.accentText}
+                  colors={[colors.accentText]}
+                  progressBackgroundColor={colors.surface}
+                />
+              )
+            }
           >
-            <View style={styles.head}>
-              <Text ref={titleRef} variant="title24" accessibilityRole="header">
-                {title}
-              </Text>
-            </View>
+            {title && (
+              <View style={styles.head}>
+                <Text ref={titleRef} variant="title24" accessibilityRole="header">
+                  {title}
+                </Text>
+              </View>
+            )}
             {lead && (
               <Text color="muted" style={styles.lead}>
                 {lead}
