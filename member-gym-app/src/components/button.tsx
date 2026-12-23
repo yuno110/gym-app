@@ -22,6 +22,8 @@ type Props = {
   kind?: Kind;
   /** 화면·시트 하단에 놓는 큰 버튼. 아니면 카드·확인창 안의 버튼이다. */
   large?: boolean;
+  /** 카드의 글 옆에 놓는 작은 버튼 */
+  small?: boolean;
   /** 두 버튼을 반씩 나란히 놓을 때. 좌우 여백을 줄인다. */
   half?: boolean;
   /** 이 글이 있으면 비활성이고, 버튼 위에 사유로 보인다. */
@@ -39,6 +41,7 @@ export function Button({
   onPress,
   kind = 'primary',
   large = false,
+  small = false,
   half = false,
   disabledReason,
   disabled = false,
@@ -70,12 +73,18 @@ export function Button({
       style={[
         styles.button,
         half && styles.half,
-        { minHeight: large ? size.buttonHeight : size.cardButtonHeight },
+        small && styles.small,
+        !small && { minHeight: large ? size.buttonHeight : size.cardButtonHeight },
         { borderColor: kind === 'secondary' && !off ? colors.accentText : 'transparent' },
       ]}
     >
       {busy && <Spinner color={look.text} />}
-      <Text variant={large ? 'button17' : 'body16'} color={look.text} style={styles.label}>
+      <Text
+        variant={large ? 'button17' : small ? 'label14' : 'body16'}
+        weight={small ? 700 : undefined}
+        color={look.text}
+        style={styles.label}
+      >
         {busy ? '처리 중…' : label}
       </Text>
     </Touchable>
@@ -104,6 +113,7 @@ const styles = StyleSheet.create({
     borderWidth: size.borderControl,
   },
   half: { paddingHorizontal: space.s10 },
+  small: { minHeight: size.touchMin, paddingHorizontal: space.s14 },
   label: { flexShrink: 1, textAlign: 'center' },
   withReason: { gap: space.s10 },
   centered: { textAlign: 'center' },

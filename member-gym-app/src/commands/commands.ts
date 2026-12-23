@@ -8,7 +8,14 @@ import type { ApiResult } from '../api/result';
  */
 export type Command = Extract<
   MemberCommand,
-  { operation: 'request_join' | 'cancel_join' | 'delete_rejected_join' }
+  {
+    operation:
+      | 'request_join'
+      | 'cancel_join'
+      | 'delete_rejected_join'
+      | 'reorder_centers'
+      | 'disconnect_center';
+  }
 >;
 
 /** 요청 키를 붙이기 전의 변경 요청 */
@@ -65,8 +72,8 @@ type Options = {
     /** 서버에 기록이 없는 요청을 다시 보내도 되는지. 안 되면 서버의 거절과 같은 모양으로 답한다. */
     checkResend(accessToken: string, command: Command): Promise<ApiResult<unknown>>;
   };
-  /** 결과를 안 뒤 관련 조회를 다시 읽는다. 읽지 못했으면 false다. */
-  refresh(owner: LoginOwner, command: Command): Promise<boolean>;
+  /** 결과를 안 뒤 관련 조회를 다시 읽는다. done은 처리됐는지다. 읽지 못했으면 false로 답한다. */
+  refresh(owner: LoginOwner, command: Command, done: boolean): Promise<boolean>;
   /** 저절로 다시 확인해도 되는 때인지. 끊겼거나 앱이 뒤에 있으면 false다. */
   isActive(): boolean;
   newRequestId(): string;
@@ -88,8 +95,8 @@ function canStillSend({ pressedAt }: SavedCommand) {
   return elapsed >= 0 && elapsed < SEND_WITHIN_MS;
 }
 
-/** 같은 대상에는 한 번에 하나만 보낸다. 지금 있는 변경은 모두 센터 하나가 대상이다. */
-const targetOf = ({ centerId }: Pick<Command, 'centerId'>) => centerId;
+/** 같은 대상에는 한 번에 하나만 보낸다. 대상은 센터 하나이고, 순서 저장은 센터가 없어 null이다. */
+const targetOf = ({ centerId }: Pick<Command, 'centerId'>) => centerId ?? null;
 
 /**
  * 서버의 자료를 바꾸는 요청을 보내고 결과를 끝까지 확인하는 곳. 규칙은 docs/member-app/screen-flows.md의
@@ -214,7 +221,7 @@ export function createCommands({
     entry.settled = true;
     await save();
     // 새 내용이 보일 때까지는 진행 중으로 둔다. 먼저 풀면 이미 끝난 일의 버튼이 잠깐 다시 눌린다.
-    const refreshed = await refresh(entry, entry.command);
+    const refreshed = await refresh(entry, entry.command, result.kind === 'done');
     entries = entries.filter((other) => other !== entry);
     update();
     return { ...result, refreshed };

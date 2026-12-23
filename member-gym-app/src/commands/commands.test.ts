@@ -8,6 +8,8 @@ import { createCommands, type Action, type Command, type SavedCommand } from './
 const owner = { userId: 'u1', sessionId: 's1' };
 const join: Action = { operation: 'request_join', centerId: 'c1', input: { termId: 't1' } };
 const cancel: Action = { operation: 'cancel_join', centerId: 'c1', input: { joinRequestId: 'j1' } };
+const reorder: Action = { operation: 'reorder_centers', input: { centerIds: ['c2', 'c1'] } };
+const disconnect: Action = { operation: 'disconnect_center', centerId: 'c1', input: {} };
 
 const ok = { kind: 'success', data: {} } as const;
 const done = { kind: 'success', data: { state: 'DONE', result: {} } } as const;
@@ -28,7 +30,7 @@ function setUp(
 ) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now });
   const calls: { name: string; command: Command; saved: number }[] = [];
-  const state = { active: true, refreshed: true, loggedOut: false, keys: 0 };
+  const state = { active: true, refreshed: true, loggedOut: false, keys: 0, done: false };
   const answer = (name: 'send' | 'find' | 'recheck') => async (_: string, command: Command) => {
     calls.push({ name, command, saved: disk.saved?.length ?? 0 });
     const reply = replies[name]?.shift();
@@ -46,7 +48,10 @@ function setUp(
       return await request('token');
     },
     api: { send: answer('send'), findResult: answer('find'), checkResend: answer('recheck') },
-    refresh: async () => state.refreshed,
+    refresh: async (_owner, _command, done) => {
+      state.done = done;
+      return state.refreshed;
+    },
     isActive: () => state.active,
     newRequestId: () => `r${(state.keys += 1)}`,
   });
@@ -86,6 +91,26 @@ test('결과를 모르는 동안 같은 센터에는 다시 보내지 않고 다
   assert.equal((await commands.run(owner, { ...join, centerId: 'c2' })).kind, 'done');
   await settle();
   assert.equal(calls.length, 2);
+});
+
+test('순서 저장은 센터의 변경과 함께 보낼 수 있고, 저장끼리는 하나만 보낸다', async (t) => {
+  const { commands, calls, settle } = setUp(t, { send: ['hang', 'hang'] });
+  void commands.run(owner, disconnect);
+  void commands.run(owner, reorder);
+  assert.deepEqual(await commands.run(owner, reorder), { kind: 'dropped' });
+  await settle();
+  assert.deepEqual(
+    calls.map(({ command }) => command.operation),
+    ['disconnect_center', 'reorder_centers'],
+  );
+});
+
+test('처리됐을 때만 다시 읽기에 done을 알린다', async (t) => {
+  const { commands, state } = setUp(t, { send: [ok, rejected(403, 'ACCESS_DENIED')] });
+  await commands.run(owner, disconnect);
+  assert.equal(state.done, true);
+  await commands.run(owner, disconnect);
+  assert.equal(state.done, false);
 });
 
 test('일시 오류만 같은 키로 두 번 더 보내고, 그래도 안 되면 거절로 끝낸다', async (t) => {
@@ -276,6 +301,8 @@ for (const [name, action] of [
   ['06', join],
   ['07', cancel],
   ['08', { ...cancel, operation: 'delete_rejected_join' } as Action],
+  ['10', reorder],
+  ['12', disconnect],
 ] as const) {
   test(`${name}: 켜 둔 채 10분이 지나면 다시 보내지 않고 기록을 지우며, 다시 누를 수 있다`, async (t) => {
     const { commands, names, calls, settle, pass, disk } = setUp(t, {

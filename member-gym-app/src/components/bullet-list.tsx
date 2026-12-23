@@ -5,23 +5,42 @@ import { useTheme } from '../theme/theme-provider';
 import { Icon } from './icon';
 import { Text } from './text';
 
+/** details는 항목 아래에 딸린 줄이다. 예: 취소되는 수업 */
+export type BulletItem = { text: string; details?: string[] };
+
 type Props = {
-  items: string[];
+  items: (string | BulletItem)[];
   /** 짧은 항목을 두 열로 */
   twoColumns?: boolean;
+  /** 확인창의 영향 목록 */
+  muted?: boolean;
 };
 
 /** 점 목록 */
-export function BulletList({ items, twoColumns = false }: Props) {
+export function BulletList({ items, twoColumns = false, muted = false }: Props) {
   const { colors } = useTheme();
   return (
     <View accessibilityRole="list" style={[styles.list, twoColumns && styles.columns]}>
-      {items.map((item) => (
-        <View key={item} accessible style={[styles.item, twoColumns && styles.half]}>
-          <View style={[styles.dot, { backgroundColor: colors.muted }]} />
-          <Text style={styles.text}>{item}</Text>
-        </View>
-      ))}
+      {items.map((item) => {
+        const { text, details = [] } = typeof item === 'string' ? { text: item } : item;
+        return (
+          <View key={text} accessible style={[styles.item, twoColumns && styles.half]}>
+            <View style={[styles.dot, { backgroundColor: colors.muted }]} />
+            <View style={styles.text}>
+              <Text color={muted ? 'muted' : 'text'}>{text}</Text>
+              {details.length > 0 && (
+                <View style={[styles.details, { backgroundColor: colors.fill }]}>
+                  {details.map((detail, index) => (
+                    <Text key={index} variant="label14">
+                      {detail}
+                    </Text>
+                  ))}
+                </View>
+              )}
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -50,6 +69,13 @@ const styles = StyleSheet.create({
   half: { width: '46%' },
   dot: { width: 4, height: 4, borderRadius: 2, marginLeft: 2, marginRight: space.s8, marginTop: 9 },
   text: { flex: 1 },
+  details: {
+    gap: space.s4,
+    marginTop: space.s6,
+    paddingVertical: space.s10,
+    paddingHorizontal: space.s14,
+    borderRadius: radius.r16,
+  },
   warning: {
     flexDirection: 'row',
     gap: space.s8,
