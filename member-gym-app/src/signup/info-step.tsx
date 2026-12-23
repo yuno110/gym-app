@@ -1,30 +1,19 @@
-import { useRef, useState } from 'react';
-import { StyleSheet, View, type TextInputInstance } from 'react-native';
+import { useRef } from 'react';
+import type { TextInputInstance } from 'react-native';
 
 import { Button } from '../components/button';
 import { Card } from '../components/card';
-import { ChoiceList } from '../components/choice-list';
-import { DatePickerSheet } from '../components/date-picker-sheet';
-import { InlineAction } from '../components/inline-action';
 import { Notice } from '../components/notice';
 import { CloseBar, Screen } from '../components/screen';
-import { Text } from '../components/text';
 import { TextButton } from '../components/text-button';
 import { TextField } from '../components/text-field';
-import { isRealDate, koreanToday } from '../dates/calendar';
+import { koreanToday } from '../dates/calendar';
 import { getRequestView, type RequestResult } from '../otp/otp-view';
 import { PasswordFields } from '../password/password-fields';
 import { formatPhone } from '../session/login-form';
 import { useOffline } from '../session/use-offline';
-import { space } from '../theme/sizes';
-import {
-  checkInfo,
-  formatBirthDate,
-  latestBirthDate,
-  type SignupInfo,
-} from './signup-form';
-
-const TOO_YOUNG = '만 14세 미만은 가입할 수 없어요';
+import { PersonalFields } from './personal-fields';
+import { checkInfo, SIGNUP_TOO_YOUNG, type SignupInfo } from './signup-form';
 
 type Props = {
   info: SignupInfo;
@@ -53,12 +42,8 @@ export function InfoStep({
   const { offline, recheck } = useOffline();
   const { errors, disabledReason } = checkInfo(info, today);
   const view = getRequestView({ formReason: disabledReason, offline, limitedSeconds, result });
-  /** 아직 치는 중인 칸은 틀렸다고 하지 않는다. */
-  const [leftName, setLeftName] = useState(false);
-  const [calendarOpen, setCalendarOpen] = useState(false);
   const passwordField = useRef<TextInputInstance>(null);
   const nameField = useRef<TextInputInstance>(null);
-  const birthDateField = useRef<TextInputInstance>(null);
 
   const registered = result === 'registered';
   const locked = busy || registered;
@@ -114,72 +99,15 @@ export function InfoStep({
           onSubmit={() => nameField.current?.focus()}
         />
       </Card>
-      <Card content="fields">
-        <TextField
-          ref={nameField}
-          label="실명"
-          autoComplete="name"
-          textContentType="name"
-          returnKeyType="next"
-          disabled={locked}
-          error={leftName ? errors.name : undefined}
-          value={info.name}
-          onChangeText={(name) => onChange({ name })}
-          onBlur={() => setLeftName(true)}
-          onSubmitEditing={() => birthDateField.current?.focus()}
-        />
-        <TextField
-          ref={birthDateField}
-          label="생년월일"
-          placeholder="예: 2000-01-31"
-          inputMode="numeric"
-          autoComplete="birthdate-full"
-          returnKeyType="done"
-          disabled={locked}
-          error={errors.birthDate}
-          help={errors.birthDate ? undefined : TOO_YOUNG}
-          value={info.birthDate}
-          onChangeText={(text) => onChange({ birthDate: formatBirthDate(text) })}
-          action={
-            <InlineAction
-              label="달력"
-              accessibilityLabel="생년월일, 달력"
-              disabled={locked}
-              onPress={() => setCalendarOpen(true)}
-            />
-          }
-        />
-        <View style={styles.gender}>
-          <Text variant="label14" weight={700} accessible={false}>
-            성별
-          </Text>
-          <ChoiceList
-            inCard
-            label="성별"
-            options={[
-              { value: 'female', label: '여성' },
-              { value: 'male', label: '남성' },
-            ]}
-            value={info.gender}
-            onChange={(gender) => onChange({ gender })}
-            disabled={locked}
-          />
-        </View>
-      </Card>
-      <DatePickerSheet
-        visible={calendarOpen}
-        title="생년월일"
-        selected={isRealDate(info.birthDate) ? info.birthDate : undefined}
-        range={{ max: latestBirthDate(today) }}
-        rangeText={TOO_YOUNG}
-        onSelect={(birthDate) => onChange({ birthDate })}
-        onClose={() => setCalendarOpen(false)}
-        returnFocusRef={birthDateField}
+      <PersonalFields
+        ref={nameField}
+        info={info}
+        onChange={onChange}
+        errors={errors}
+        tooYoung={SIGNUP_TOO_YOUNG}
+        birthDateHelp={SIGNUP_TOO_YOUNG}
+        disabled={locked}
       />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  gender: { gap: space.s8 },
-});

@@ -95,6 +95,13 @@ export function dateTimeLabel(time: string, today: string): string {
   return `${dateLabel(korean.slice(0, 10), today)} ${korean.slice(11, 16)}`;
 }
 
+/** 목록의 날짜 칸에 쓰게 나눈 시각. year는 올해가 아닐 때만 있고, clock은 (화) 19:00이다. */
+export function dateTileLabel(time: string, today: string) {
+  const words = dateTimeLabel(time, today).split(' ');
+  const [month, day, ...clock] = words.slice(-4);
+  return { year: words.at(-5), month, day: day.replace('일', ''), clock: clock.join(' ') };
+}
+
 const koreanTime = (time: string) =>
   new Date(Date.parse(time) + 9 * 60 * 60 * 1000).toISOString();
 

@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
+import { HeroCircles } from '../components/hero-circles';
 import { Icon } from '../components/icon';
 import { Text } from '../components/text';
 import { radius, space } from '../theme/sizes';
@@ -20,8 +21,7 @@ export function PassCard({ label, left, count, period }: PassFace) {
       accessibilityLabel={spoken.join(', ')}
       style={[styles.card, { backgroundColor: colors.hero }]}
     >
-      <View style={[styles.circle, styles.topCircle, { backgroundColor: colors.heroDeco }]} />
-      <View style={[styles.circle, styles.bottomCircle, { backgroundColor: colors.heroDeco }]} />
+      <HeroCircles />
       <View style={styles.top}>
         <View style={styles.main}>
           <Text variant="label14" weight={600} color="onHero">
@@ -76,9 +76,6 @@ function Ring({ total, ratio }: { total: string; ratio: number }) {
 
 const styles = StyleSheet.create({
   card: { flex: 1, padding: space.s24, borderRadius: radius.r28, overflow: 'hidden' },
-  circle: { position: 'absolute', borderRadius: radius.full },
-  topCircle: { top: -100, right: -88, width: 236, height: 236 },
-  bottomCircle: { top: 122, right: 22, width: 148, height: 148 },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.s12, minHeight: RING },
   main: { flex: 1 },
   left: { marginTop: space.s10, letterSpacing: -0.88 },

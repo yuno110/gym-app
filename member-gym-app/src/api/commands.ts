@@ -9,6 +9,7 @@ import {
   joinWaitlist,
   reorderCenters,
   requestJoin,
+  updateProfile,
   type MemberQueryResult,
 } from '../../../contracts/generated/member';
 import { hasNewWarning } from '../classes/class-offer';
@@ -22,6 +23,11 @@ import type { ApiResult } from './result';
 export function send(auth: string, command: Command): Promise<ApiResult<unknown>> {
   const { requestId } = command;
   switch (command.operation) {
+    // 04
+    case 'update_profile': {
+      const body = { ...command.input, requestId };
+      return callApi((signal) => updateProfile({ auth, body, signal }));
+    }
     // 06
     case 'request_join': {
       const path = { centerId: command.centerId };

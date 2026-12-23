@@ -17,7 +17,9 @@ import type {
   DisconnectPreview,
   Login,
   MyCenters,
+  MyProfile,
   PassList,
+  Schedule,
 } from '../../../contracts/generated/member/index.ts';
 import { createAuthTokens, type MemberResult } from '../api/auth-tokens.ts';
 import type { ApiResult } from '../api/result.ts';
@@ -92,6 +94,9 @@ function setUp(t: TestContext) {
         wait(`14 ${classId}`, signal) as Promise<ApiResult<ClassDetail>>,
       getCalendar: (_token, centerId, { fromDate, untilDate }, signal) =>
         wait(`15 ${centerId} ${fromDate} ${untilDate}`, signal) as Promise<ApiResult<CalendarDays>>,
+      listMyBookings: (_token, centerId, { fromDate, untilDate }, signal) =>
+        wait(`16 ${centerId} ${fromDate} ${untilDate}`, signal) as Promise<ApiResult<Schedule>>,
+      getProfile: (_token, signal) => wait('X2', signal) as Promise<ApiResult<MyProfile>>,
       previewDisconnect: (_token, centerId, signal) =>
         wait(`11 ${centerId}`, signal) as Promise<ApiResult<DisconnectPreview>>,
     },
@@ -656,16 +661,18 @@ test('다시 읽을 때는 보고 있는 날짜와 달만 읽는다', async (t) 
   assert.deepEqual(calls.sort(), ['13 a 2027-01-14', '15 a 2027-02-01 2027-03-01']);
 });
 
-test('센터를 떠나면 달력, 수업 목록, 상세가 함께 지워진다', async (t) => {
+test('센터를 떠나면 달력, 수업 목록, 상세, 본인 일정이 함께 지워진다', async (t) => {
   const { client, queries } = setUp(t);
   const keys = [
     queries.classes(owner, 'a', '2027-01-13').queryKey,
     queries.calendar(owner, 'a', '2027-01-01', '2027-02-01').queryKey,
     queries.classDetail(owner, 'a', 'l1').queryKey,
+    queries.upcoming(owner, 'a').queryKey,
+    queries.past(owner, 'a', '2027-01', '2027-01-10').queryKey,
   ];
   for (const key of keys) client.setQueryData(key as readonly unknown[], []);
   queries.forgetCenter(owner, 'a');
-  assert.deepEqual(keys.map((key) => client.getQueryData(key)), [undefined, undefined, undefined]);
+  assert.ok(keys.every((key) => client.getQueryData(key) === undefined));
 });
 
 test('볼 수 없게 된 수업을 열면 상세를 지우고 09를 다시 읽는다', async (t) => {
@@ -716,4 +723,139 @@ test('예약이 바뀌면 09, 13, 17을 다시 읽고 하나라도 못 읽으면
     { classId: 'l1', action: 'confirmed' },
     { classId: 'l2', action: 'book' },
   ]);
+});
+
+const mineOn = (today: string) =>
+  ({ kind: 'success', data: { active: [], requests: [], today } }) as const;
+const upcomingItem = { bookingId: 'b1', period: 'upcoming' };
+const pastItem = { bookingId: 'b0', period: 'past' };
+const itemsOf = (...items: object[]) => ({ kind: 'success', data: items }) as const;
+
+test('내 일정은 읽을 때마다 09를 먼저 읽고, 거기서 받은 오늘부터 예정된 것만 가져온다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  const mine = new QueryObserver(client, queries.upcoming(owner, 'a'));
+  t.after(mine.subscribe(() => {}));
+  await settle();
+  assert.deepEqual(calls, ['09']);
+  await reply('09', mineOn('2027-01-10'));
+  assert.deepEqual(calls, ['09', '16 a 2027-01-10 9999-12-31']);
+  await reply('16 a 2027-01-10 9999-12-31', itemsOf(pastItem, upcomingItem));
+  assert.deepEqual(mine.getCurrentResult().data, [upcomingItem]);
+
+  // 자정이 지나 앱에 돌아왔다. 기다리는 동안 전에 받은 일정은 그대로 보인다.
+  calls.length = 0;
+  queries.readAgain();
+  await settle();
+  assert.deepEqual(calls, ['09']);
+  assert.deepEqual(mine.getCurrentResult().data, [upcomingItem]);
+  await reply('09', mineOn('2027-01-11'));
+  assert.deepEqual(calls, ['09', '16 a 2027-01-11 9999-12-31']);
+});
+
+test('09를 다시 읽어 기다리던 것이 끊겨도 내 일정은 새 답으로 이어 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', mineOn('2027-01-10'));
+  const mine = new QueryObserver(client, queries.upcoming(owner, 'a'));
+  t.after(mine.subscribe(() => {}));
+  await settle();
+  void client.invalidateQueries({ queryKey: queries.centers(owner).queryKey });
+  await settle();
+  await reply('09', mineOn('2027-01-11'));
+  await reply('16 a 2027-01-11 9999-12-31', itemsOf(upcomingItem));
+  assert.deepEqual(mine.getCurrentResult().data, [upcomingItem]);
+  assert.equal(calls.filter((name) => name.startsWith('16')).length, 1);
+});
+
+test('오늘이 서버의 마지막 날이면 묻지 않고 예정이 없다고 본다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const mine = new QueryObserver(client, queries.upcoming(owner, 'a'));
+  t.after(mine.subscribe(() => {}));
+  await reply('09', mineOn('9999-12-31'));
+  assert.deepEqual(mine.getCurrentResult().data, []);
+  assert.deepEqual(calls, ['09']);
+});
+
+test('09를 읽지 못하면 내 일정도 실패하고, 09의 재시도를 되풀이하지 않는다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const { client, queries, calls, reply } = setUp(t);
+  const mine = new QueryObserver(client, queries.upcoming(owner, 'a'));
+  t.after(mine.subscribe(() => {}));
+  await settle();
+  for (let i = 0; i < 6; i += 1) {
+    await reply('09', lost);
+    await pass(t, 1_000);
+  }
+  assert.ok(hasFailed(mine.getCurrentResult()));
+  assert.equal(calls.length, 6);
+  // 조용히 다시 읽어 저절로 돌아온다.
+  await pass(t, 3_000);
+  await reply('09', mineOn('2027-01-10'));
+  await reply('16 a 2027-01-10 9999-12-31', itemsOf(upcomingItem));
+  assert.deepEqual(mine.getCurrentResult().data, [upcomingItem]);
+});
+
+test('지난 수업은 한 달씩 읽고 이번 달은 오늘까지 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const past = new QueryObserver(client, queries.past(owner, 'a', '2027-01', '2027-01-10'));
+  t.after(past.subscribe(() => {}));
+  await reply('16 a 2027-01-01 2027-01-11', itemsOf(pastItem, upcomingItem));
+  assert.deepEqual(past.getCurrentResult().data, [pastItem]);
+  past.setOptions(queries.past(owner, 'a', '2026-12', '2027-01-10'));
+  await settle();
+  assert.equal(calls.at(-1), '16 a 2026-12-01 2027-01-01');
+  assert.equal(past.getCurrentResult().data, undefined);
+});
+
+test('예약이 바뀌면 보고 있는 내 일정을 다시 읽고, 보고 있지 않으면 버린다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const mine = new QueryObserver(client, queries.upcoming(owner, 'a'));
+  const leave = mine.subscribe(() => {});
+  await reply('09', mineOn('2027-01-10'));
+  await reply('16 a 2027-01-10 9999-12-31', itemsOf(upcomingItem));
+
+  calls.length = 0;
+  const refreshed = queries.refreshClass(owner, { centerId: 'a', classId: 'l1' });
+  await settle();
+  await reply('09', mineOn('2027-01-10'));
+  await reply('17 a', passesOf('3회'));
+  await reply('16 a 2027-01-10 9999-12-31', itemsOf());
+  assert.equal(await refreshed, true);
+  assert.deepEqual(mine.getCurrentResult().data, []);
+  assert.equal(calls.filter((name) => name === '09').length, 1);
+
+  leave();
+  void queries.refreshClass(owner, { centerId: 'a', classId: 'l1' });
+  assert.equal(client.getQueryData(queries.upcoming(owner, 'a').queryKey), undefined);
+});
+
+test('실패한 자리만 다시 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const profile = new QueryObserver(client, queries.profile(owner));
+  t.after(profile.subscribe(() => {}));
+  t.after(new QueryObserver(client, queries.passes(owner, 'a')).subscribe(() => {}));
+  await reply('X2', busy);
+  await reply('17 a', busy);
+  calls.length = 0;
+  queries.readPart(queries.profile(owner).queryKey);
+  await settle();
+  assert.deepEqual(calls, ['X2']);
+  assert.ok(!hasFailed(profile.getCurrentResult()));
+});
+
+test('프로필을 저장하면 X2를 다시 읽고, 읽었는지 알려 준다', async (t) => {
+  const { client, queries, reply } = setUp(t);
+  assert.equal(await queries.refreshProfile(owner), true);
+  t.after(new QueryObserver(client, queries.profile(owner)).subscribe(() => {}));
+  await reply('X2', { kind: 'success', data: { name: '하늘' } });
+  for (const [answer, expected] of [
+    [{ kind: 'success', data: { name: '바다' } }, true],
+    [busy, false],
+  ] as const) {
+    const refreshed = queries.refreshProfile(owner);
+    await settle();
+    await reply('X2', answer);
+    assert.equal(await refreshed, expected);
+  }
 });

@@ -10,6 +10,7 @@ export type Command = Extract<
   MemberCommand,
   {
     operation:
+      | 'update_profile'
       | 'request_join'
       | 'cancel_join'
       | 'delete_rejected_join'
@@ -137,10 +138,12 @@ function canStillSend({ pressedAt }: SavedCommand) {
 
 /**
  * 같은 대상에는 한 번에 하나만 보낸다. 예약과 대기는 수업 하나, 나머지는 센터 하나가 대상이고,
- * 순서 저장은 둘 다 없어 null이다.
+ * 둘 다 없는 순서 저장과 프로필 저장은 동작끼리만 겹치지 않으면 된다.
  */
-const targetOf = ({ centerId }: Pick<Command, 'centerId'>, lesson?: Lesson) =>
-  lesson?.classId ?? centerId ?? null;
+const targetOf = (
+  { centerId, operation }: Pick<Command, 'centerId' | 'operation'>,
+  lesson?: Lesson,
+) => lesson?.classId ?? centerId ?? operation;
 
 /**
  * 서버의 자료를 바꾸는 요청을 보내고 결과를 끝까지 확인하는 곳. 규칙은 docs/member-app/screen-flows.md의

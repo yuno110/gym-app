@@ -53,14 +53,18 @@ import {
 import { PassChoices } from './pass-choices';
 import { Seats } from './seats';
 
+export type SheetClass = Pick<ClassCard, 'classId' | 'title'>;
+
 type Props = {
   owner: LoginOwner;
   centerId: string;
-  /** 누른 카드. 상세(14)를 읽는 동안에도 제목을 보인다. */
-  card: ClassCard;
+  /** 누른 수업. 상세(14)를 읽는 동안에도 제목을 보인다. */
+  card: SheetClass;
   /** 09로 받은 한국의 오늘 */
   today: string;
   offline: boolean;
+  /** 이 센터에서 무엇을 할 수 있는지 아직 확인하지 못했다. */
+  centerUnknown: boolean;
   visible: boolean;
   onClose: () => void;
   /** 열어 보니 더 볼 수 없는 수업이다. */
@@ -85,6 +89,7 @@ export function ClassSheet({
   card,
   today,
   offline,
+  centerUnknown,
   visible,
   onClose,
   onGone,
@@ -214,6 +219,10 @@ export function ClassSheet({
             <Button
               ref={button}
               {...action}
+              disabledReason={
+                action.disabledReason ??
+                (centerUnknown ? '센터 정보를 확인한 뒤 취소할 수 있어요' : undefined)
+              }
               disabled={cancelling && !usedPass}
               onPress={ask}
             />

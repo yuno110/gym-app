@@ -5,6 +5,7 @@ import {
   addDays,
   addMonths,
   dateLabel,
+  dateTileLabel,
   daysUntil,
   firstMonth,
   isInRange,
@@ -96,4 +97,19 @@ test('한 주는 일요일부터 토요일까지이고 해가 바뀌어도 이�
 test('수업 시간은 한국 시각의 시작과 끝이다', () => {
   assert.equal(timeRangeLabel('2027-01-13T01:00:00Z', '2027-01-13T02:00:00Z'), '10:00~11:00');
   assert.equal(timeRangeLabel('2027-01-13T14:30:00Z', '2027-01-13T15:30:00Z'), '23:30~00:30');
+});
+
+test('날짜 칸은 한국 날짜이고 다음 해에만 연도가 있다', () => {
+  assert.deepEqual(dateTileLabel('2027-01-12T10:00:00Z', '2027-01-10'), {
+    year: undefined,
+    month: '1월',
+    day: '12',
+    clock: '(화) 19:00',
+  });
+  assert.deepEqual(dateTileLabel('2026-12-31T15:30:00Z', '2026-12-24'), {
+    year: '2027년',
+    month: '1월',
+    day: '1',
+    clock: '(금) 00:30',
+  });
 });

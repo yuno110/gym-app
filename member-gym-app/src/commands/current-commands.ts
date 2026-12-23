@@ -24,6 +24,7 @@ export const commands = createCommands({
       const waited = done && command.operation === 'join_waitlist' && 'waiting';
       return memberQueries.refreshClass(owner, lesson, booked || waited || undefined);
     }
+    if (command.operation === 'update_profile') return memberQueries.refreshProfile(owner);
     if (done && command.operation === 'disconnect_center') {
       memberQueries.dropCenter(owner, command.centerId);
     }

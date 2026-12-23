@@ -1,19 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState, type RefObject } from 'react';
-import { StyleSheet, View, type HostInstance } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { getBody, isRefreshing, type Center } from '../centers/center-view';
 import { useCenters } from '../centers/centers-provider';
 import { ReadBody } from '../centers/read-body';
-import { commands, usePendingLessons } from '../commands/current-commands';
 import { Button } from '../components/button';
 import { Card } from '../components/card';
 import { EmptyState } from '../components/empty-state';
 import { Notice } from '../components/notice';
 import { RefreshingCard } from '../components/refreshing';
 import { Text } from '../components/text';
-import { useToast } from '../components/toast';
 import { dateLabel } from '../dates/calendar';
 import { memberQueries } from '../queries/app-queries';
 import { ACCESS_LOST, hasFailed } from '../queries/member-queries';
@@ -21,17 +19,8 @@ import { useOffline } from '../session/use-offline';
 import { space } from '../theme/sizes';
 import { ClassCalendar } from './class-calendar';
 import { ClassItem } from './class-item';
-import {
-  doneTexts,
-  getCheckingNotice,
-  getStaleNotice,
-  type NoticeText,
-} from './class-offer';
-import { ClassSheet } from './class-sheet';
-import { getPeriod, type CalendarUnit, type ClassCard } from './class-view';
-
-/** 보낸 일의 결과. stale은 처리됐지만 최신 상태를 읽지 못했는지다. */
-type Result = { classId: string; notice: NoticeText; stale?: boolean };
+import { getPeriod, type CalendarUnit } from './class-view';
+import { useClassSheet } from './use-class-sheet';
 
 type Props = {
   center: Center;
@@ -39,8 +28,6 @@ type Props = {
   /** 맨 위에 보이는 안내가 바뀌었다. 목록을 내려 두었어도 보이게 화면을 올린다. */
   onTopNotice: (title: string) => void;
 };
-
-type Opened = { card: ClassCard; button: RefObject<HostInstance | null>; visible: boolean };
 
 /**
  * 달력(15)과 고른 날의 수업(13). 카드를 누르면 상세 시트(14)를 연다. 센터를 바꾸면 처음부터 다시 그린다.
@@ -67,41 +54,13 @@ export function ClassBrowser({ center, today, onTopNotice }: Props) {
     subscribed: focused,
   });
 
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const [gone, setGone] = useState(false);
-
-  const pending = usePendingLessons(centerId);
-  const [result, setResult] = useState<Result | null>(null);
-  const showToast = useToast();
-  const openId = opened?.visible ? opened.card.classId : undefined;
-  // 시트를 닫았거나 앱을 다시 켰으면 목록 위에서 알린다.
-  const checking = pending
-    .filter(({ lesson }) => lesson?.classId !== openId)
-    .map(getCheckingNotice)
-    .find((notice) => notice !== null);
-
-  // 처리됐지만 다시 읽지 못했으면, 연결이 돌아와 모두 읽힐 때까지 알린다.
-  const passes = useQuery({
-    ...memberQueries.passes(owner, centerId),
-    enabled: result?.stale === true,
-    subscribed: focused,
+  const { notices, topNotice, sheet, gone, isChecking, open, clear } = useClassSheet({
+    center,
+    today,
+    list,
+    others: [calendar],
   });
-  const reads = [centers, list, calendar, passes];
-  if (result?.stale && reads.every((read) => read.isSuccess && !read.isFetching)) setResult(null);
-
-  const outcome = result?.stale || result?.classId !== openId ? result?.notice : undefined;
-  const topNotice = [checking?.title, outcome?.title].filter(Boolean).join();
   useEffect(() => onTopNotice(topNotice), [topNotice, onTopNotice]);
-
-  const open = (card: ClassCard, button: RefObject<HostInstance | null>) => {
-    setOpened({ card, button, visible: true });
-    setGone(false);
-    setResult(null);
-  };
-
-  /** 그사이 다른 수업의 시트를 열었으면 그대로 둔다. */
-  const close = (classId: string) =>
-    setOpened((now) => (now?.card.classId === classId ? { ...now, visible: false } : now));
 
   const body = getBody(list, centers);
   const noList = body.kind !== 'ready' && (
@@ -117,25 +76,7 @@ export function ClassBrowser({ center, today, onTopNotice }: Props) {
 
   return (
     <>
-      {checking?.kind === 'info' && <Notice {...checking} />}
-      {checking?.kind === 'warn' && (
-        <Card>
-          <Notice {...checking} />
-          <Button label="결과 확인" onPress={commands.wakeUp} />
-        </Card>
-      )}
-      {outcome && !result?.stale && <Notice {...outcome} />}
-      {outcome && result?.stale && (
-        <Card>
-          <Notice {...outcome} />
-          <Button
-            kind="secondary"
-            label="상태 다시 확인"
-            busy={reads.some((read) => read.isFetching)}
-            onPress={memberQueries.readAgain}
-          />
-        </Card>
-      )}
+      {notices}
       <ClassCalendar
         unit={unit}
         shown={shown}
@@ -145,8 +86,7 @@ export function ClassBrowser({ center, today, onTopNotice }: Props) {
         onSelect={(date) => {
           setPicked(date);
           setMoved(null);
-          setGone(false);
-          if (!result?.stale) setResult(null);
+          clear();
         }}
         onMove={(date) => {
           const next = getPeriod(unit, date);
@@ -169,7 +109,7 @@ export function ClassBrowser({ center, today, onTopNotice }: Props) {
           <Button kind="secondary" label="다시 시도" onPress={memberQueries.readAgain} />
         </Card>
       )}
-      {gone && cards && !list.isFetching && !hasFailed(list) && (
+      {gone && cards && (
         <Notice
           kind="info"
           title="이 수업을 더 볼 수 없어요"
@@ -207,48 +147,13 @@ export function ClassBrowser({ center, today, onTopNotice }: Props) {
               key={card.classId}
               card={card}
               today={today}
-              checking={pending.some(({ lesson }) => lesson?.classId === card.classId)}
+              checking={isChecking(card.classId)}
               onPress={open}
             />
           ))}
         </View>
       )}
-
-      {opened && (
-        <ClassSheet
-          key={opened.card.classId}
-          owner={owner}
-          centerId={centerId}
-          card={opened.card}
-          today={today}
-          offline={offline}
-          visible={opened.visible}
-          onClose={() => {
-            close(opened.card.classId);
-            // 시트에서 이미 본 안내다.
-            setResult(null);
-          }}
-          onGone={() => {
-            close(opened.card.classId);
-            setGone(true);
-            void list.refetch();
-          }}
-          pending={pending.find(({ lesson }) => lesson?.classId === opened.card.classId)}
-          result={result?.classId === opened.card.classId ? result.notice : null}
-          onResult={(notice) =>
-            setResult(notice && { classId: opened.card.classId, notice })
-          }
-          onDone={(operation, refreshed) => {
-            close(opened.card.classId);
-            if (refreshed) showToast(doneTexts[operation]);
-            else {
-              const notice = getStaleNotice(operation);
-              setResult({ classId: opened.card.classId, notice, stale: true });
-            }
-          }}
-          returnFocusRef={opened.button}
-        />
-      )}
+      {sheet}
     </>
   );
 }
