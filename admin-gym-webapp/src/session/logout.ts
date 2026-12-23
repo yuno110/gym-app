@@ -19,17 +19,22 @@ export function logout(): Promise<LogoutResult> {
 }
 
 async function run(): Promise<LogoutResult> {
+  // 누를 때 있던 토큰이 사라지면 다른 호출이 이 세션을 끝낸 것이다. 이어서 보내면 토큰 없이
+  // 갱신해, 그사이 다른 탭에서 로그인한 계정의 토큰을 받아 그 계정을 로그아웃한다.
+  const signedIn = currentCredential() !== null
+  const endedElsewhere = () => signedIn && currentCredential() === null
+
   // 진행 중인 갱신이 다른 계정을 가져오면 그 계정을 로그아웃하지 않는다.
   const pending = await pendingRefresh()
   if (pending?.kind === 'account-changed') return 'account-changed'
   // 서버에 세션이 없다. 로그아웃을 보내면 그사이 다른 탭에서 로그인한 계정을 끝낼 수 있다.
-  if (pending?.kind === 'ended') return finish()
+  if (pending?.kind === 'ended' || endedElsewhere()) return finish()
 
   const restricted = currentCredential()?.restricted
   const first = await sendLogout()
   if (first.kind === 'success') return finish()
   if (!isSessionInvalid(first)) return fail()
-  if (restricted) return finish()
+  if (restricted || endedElsewhere()) return finish()
 
   // 여기서는 잠금이 풀려 있다. 갱신은 언제나 잠금 밖에서 한다.
   const refreshed = await refreshAccess()

@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
-import { disconnected, HEAD, lostReply, OTHER, unavailable } from './fake-server'
+import { disconnected, failure, HEAD, lostReply, OTHER, unavailable } from './fake-server'
 import { openSignedInTab, setupFakeServer } from './test-tab'
 
 const LOGOUT = 'POST /auth/logout'
+const READ = 'GET /platform/centers'
 const REFRESH = 'POST /auth/refresh'
 const SIGNED_OUT = { phase: 'signed-out', reason: 'none' }
 const server = setupFakeServer()
@@ -154,4 +155,81 @@ test('진행 중인 갱신이 401이면 로그아웃을 보내지 않아 그사�
   expect(await reading).toEqual({ kind: 'stale' })
   expect(tab.view()).toEqual(SIGNED_OUT)
   expect(server.current.routes()).toEqual(['GET /platform/centers', REFRESH])
+})
+
+/** 갱신한 뒤 다시 보낸 조회가 가는 중에, 다른 탭에서 이 로그인이 끝나고 다른 계정이 로그인한다. */
+async function openTabWithResentRead() {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.next(READ, () => failure(401, 'SESSION_INVALID'))
+  const resent = server.current.hold(READ)
+  const reading = tab.read()
+  await resent.arrived
+  server.current.endSessions()
+  const { accessToken } = server.current.signIn(OTHER)
+  return {
+    tab,
+    /** 다시 보낸 조회가 두 번째 401을 받아 이 탭의 세션을 끝낸다. */
+    async endSessionByRead() {
+      resent.release()
+      expect(await reading).toEqual({ kind: 'stale' })
+      expect(tab.currentCredential()).toBeNull()
+    },
+    async expectOtherSignedIn() {
+      const headers = { Authorization: `Bearer ${accessToken}` }
+      const me = await server.current.fetch(new Request('http://api.test/api/v1/admin/auth/me', { headers }))
+      expect(me.status).toBe(200)
+    },
+  }
+}
+
+test('로그아웃이 갱신을 기다리는 사이 다른 호출이 세션을 끝내면 새로 로그인한 다른 계정이 남는다', async () => {
+  const { tab, endSessionByRead, expectOtherSignedIn } = await openTabWithResentRead()
+  const refresh = server.current.hold(REFRESH)
+  const anotherRead = tab.read()
+  await refresh.arrived
+  const loggingOut = tab.logout()
+
+  await endSessionByRead()
+  refresh.release()
+
+  expect(await loggingOut).toBe('signed-out')
+  expect(await anotherRead).toEqual({ kind: 'stale' })
+  expect(server.current.routes()).not.toContain(LOGOUT)
+  await expectOtherSignedIn()
+})
+
+test('로그아웃이 가는 사이 다른 호출이 세션을 끝내면 새로 로그인한 다른 계정이 남는다', async () => {
+  const { tab, endSessionByRead, expectOtherSignedIn } = await openTabWithResentRead()
+  const held = server.current.hold(LOGOUT)
+  const loggingOut = tab.logout()
+  await held.arrived
+
+  await endSessionByRead()
+  held.release()
+
+  expect(await loggingOut).toBe('signed-out')
+  expect(server.current.routes().filter((route) => route === LOGOUT)).toHaveLength(1)
+  await expectOtherSignedIn()
+})
+
+test('실패한 로그아웃을 다시 시도하면 앞서 시작된 갱신을 기다린 뒤 로그아웃을 보낸다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.next(READ, () => failure(401, 'SESSION_INVALID'))
+  let failLogout = () => {}
+  const failing = new Promise<void>((resolve) => (failLogout = resolve))
+  server.current.next(LOGOUT, () => failing.then(unavailable))
+  const first = tab.logout()
+  const reading = tab.read()
+  await expect.poll(async () => (await navigator.locks.query()).pending?.length).toBe(1)
+  const refresh = server.current.hold(REFRESH)
+  failLogout()
+  expect(await first).toBe('failed')
+  await refresh.arrived
+
+  const again = tab.logout()
+  refresh.release()
+
+  expect(await again).toBe('signed-out')
+  expect(await reading).toEqual({ kind: 'stale' })
+  expect(server.current.routes().filter((route) => route === LOGOUT)).toHaveLength(2)
 })
