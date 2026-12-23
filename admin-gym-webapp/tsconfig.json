@@ -1,0 +1,10 @@
+{
+  "files": [],
+  // shadcn CLI가 별칭을 여기서 읽는다.
+  "compilerOptions": { "paths": { "@/*": ["./src/*"] } },
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.e2e.json" }
+  ]
+}

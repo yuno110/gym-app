@@ -1,0 +1,195 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource/gothic-a1/400.css";
+@import "@fontsource/gothic-a1/500.css";
+@import "@fontsource/gothic-a1/600.css";
+@import "@fontsource/gothic-a1/700.css";
+@import "@fontsource/gothic-a1/800.css";
+@import "./tokens.css";
+
+/* 다크 모드는 만들지 않는다. 이 줄이 없으면 shadcn 부품의 dark: 모양이 PC 설정을 따라 켜진다. */
+@custom-variant dark (&:is(.dark *));
+
+/* 폭 기준은 여기 한 곳에만 둔다. sm 미만은 휴대폰, sm은 세로 태블릿, lg는 아이콘 메뉴와 목록, xl은 PC다. */
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-sm: 600px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+}
+
+/* 토큰을 Tailwind 이름으로 연다. 화면 코드에 색 값과 px를 직접 쓰지 않는다. */
+@theme inline {
+  /* 색: bg-gym-accent, text-gym-muted, border-gym-line */
+  --color-gym-bg: var(--gym-bg);
+  --color-gym-surface: var(--gym-surface);
+  --color-gym-text: var(--gym-text);
+  --color-gym-muted: var(--gym-muted);
+  --color-gym-line: var(--gym-line);
+  --color-gym-fill: var(--gym-fill);
+  --color-gym-fill-pressed: var(--gym-fill-pressed);
+  --color-gym-warn: var(--gym-warn);
+  --color-gym-warn-soft: var(--gym-warn-soft);
+  --color-gym-on-warn: var(--gym-on-warn);
+  --color-gym-warn-pressed: var(--gym-warn-pressed);
+  --color-gym-disabled: var(--gym-disabled);
+  --color-gym-disabled-bg: var(--gym-disabled-bg);
+  --color-gym-disabled-text: var(--gym-disabled-text);
+  --color-gym-focus: var(--gym-focus);
+  --color-gym-success: var(--gym-success);
+  --color-gym-mark-reserved: var(--gym-mark-reserved);
+  --color-gym-raised: var(--gym-raised);
+  --color-gym-raised-line: var(--gym-raised-line);
+  --color-gym-scrim: var(--gym-scrim);
+  --color-gym-accent: var(--gym-accent);
+  --color-gym-accent-pressed: var(--gym-accent-pressed);
+  --color-gym-accent-soft: var(--gym-accent-soft);
+  --color-gym-on-accent: var(--gym-on-accent);
+  --color-gym-accent-text: var(--gym-accent-text);
+
+  /* 글자 크기와 줄 높이: text-gym-body-15 */
+  --text-gym-title-26: var(--gym-title-26);
+  --text-gym-title-26--line-height: var(--gym-title-26-lh);
+  --text-gym-heading-19: var(--gym-heading-19);
+  --text-gym-heading-19--line-height: var(--gym-heading-19-lh);
+  --text-gym-heading-17: var(--gym-heading-17);
+  --text-gym-heading-17--line-height: var(--gym-heading-17-lh);
+  --text-gym-button-17: var(--gym-button-17);
+  --text-gym-button-17--line-height: var(--gym-button-17-lh);
+  --text-gym-body-16: var(--gym-body-16);
+  --text-gym-body-16--line-height: var(--gym-body-16-lh);
+  --text-gym-body-15: var(--gym-body-15);
+  --text-gym-body-15--line-height: var(--gym-body-15-lh);
+  --text-gym-label-14: var(--gym-label-14);
+  --text-gym-label-14--line-height: var(--gym-label-14-lh);
+  --text-gym-small-13: var(--gym-small-13);
+  --text-gym-small-13--line-height: var(--gym-small-13-lh);
+  --text-gym-caption-12: var(--gym-caption-12);
+  --text-gym-caption-12--line-height: var(--gym-caption-12-lh);
+  --text-gym-heading-20: var(--gym-heading-20);
+  --text-gym-heading-20--line-height: var(--gym-heading-20-lh);
+
+  /* 간격: p-gym-16, gap-gym-8 */
+  --spacing-gym-2: var(--gym-space-2);
+  --spacing-gym-4: var(--gym-space-4);
+  --spacing-gym-6: var(--gym-space-6);
+  --spacing-gym-8: var(--gym-space-8);
+  --spacing-gym-10: var(--gym-space-10);
+  --spacing-gym-12: var(--gym-space-12);
+  --spacing-gym-16: var(--gym-space-16);
+  --spacing-gym-20: var(--gym-space-20);
+  --spacing-gym-24: var(--gym-space-24);
+  --spacing-gym-32: var(--gym-space-32);
+
+  /* 크기: min-h-gym-touch-min, w-gym-rail-width */
+  --spacing-gym-touch-min: var(--gym-touch-min);
+  --spacing-gym-icon: var(--gym-icon);
+  --spacing-gym-icon-20: var(--gym-icon-20);
+  --spacing-gym-icon-16: var(--gym-icon-16);
+  --spacing-gym-field-height: var(--gym-field-height);
+  --spacing-gym-topbar-height: var(--gym-topbar-height);
+  --spacing-gym-tabbar-height: var(--gym-tabbar-height);
+  --spacing-gym-rail-width: var(--gym-rail-width);
+  --spacing-gym-list-width: var(--gym-list-width);
+  --spacing-gym-side-width: var(--gym-side-width);
+  --spacing-gym-row-min: var(--gym-row-min);
+  --spacing-gym-dialog-width: var(--gym-dialog-width);
+  --spacing-gym-form-width: var(--gym-form-width);
+  --spacing-gym-short-field: var(--gym-short-field);
+
+  /* 모서리와 그림자: rounded-gym-16, shadow-gym-raised */
+  --radius-gym-16: var(--gym-radius-16);
+  --radius-gym-20: var(--gym-radius-20);
+  --radius-gym-24: var(--gym-radius-24);
+  --radius-gym-full: var(--gym-radius-full);
+  --shadow-gym-raised: var(--gym-shadow-raised);
+}
+
+/* shadcn 부품이 쓰는 이름 */
+@theme inline {
+  --font-sans: var(--gym-font);
+  --font-heading: var(--gym-font);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* shadcn 변수에 시안 값을 잇는다 */
+:root {
+  color-scheme: light;
+  --background: var(--gym-bg);
+  --foreground: var(--gym-text);
+  --card: var(--gym-surface);
+  --card-foreground: var(--gym-text);
+  --popover: var(--gym-raised);
+  --popover-foreground: var(--gym-text);
+  --primary: var(--gym-accent);
+  --primary-foreground: var(--gym-on-accent);
+  --secondary: var(--gym-fill);
+  --secondary-foreground: var(--gym-text);
+  --muted: var(--gym-fill);
+  --muted-foreground: var(--gym-muted);
+  --accent: var(--gym-accent-soft);
+  --accent-foreground: var(--gym-accent-text);
+  --destructive: var(--gym-warn);
+  --border: var(--gym-line);
+  --input: var(--gym-disabled);
+  --ring: var(--gym-focus);
+  --radius: var(--gym-radius-16);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-gym-body-15 text-foreground tabular-nums break-keep wrap-anywhere;
+  }
+  button {
+    cursor: pointer;
+  }
+  [aria-disabled="true"],
+  :disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* 아래 둘은 레이어 밖에 둔다. 부품의 outline-none과 움직임 유틸리티보다 늘 앞선다. */
+:focus-visible {
+  outline: var(--gym-focus-width) solid var(--gym-focus);
+  outline-offset: var(--gym-focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
+}
