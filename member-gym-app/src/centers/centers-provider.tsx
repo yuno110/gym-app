@@ -1,0 +1,58 @@
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+
+import type { MyCenters } from '../../../contracts/generated/member';
+import type { LoginOwner } from '../api/auth-tokens';
+import { memberQueries } from '../queries/app-queries';
+import { session } from '../session/current-session';
+import { chooseCenter, type Center } from './center-view';
+
+type Centers = {
+  owner: LoginOwner;
+  /** 내 센터 목록(09) */
+  query: UseQueryResult<MyCenters>;
+  /** 지금 센터. 아직 읽지 못했거나 등록된 센터가 없으면 null이다. */
+  center: Center | null;
+  selectCenter: (centerId: string) => void;
+};
+
+const CentersContext = createContext<Centers | null>(null);
+
+/**
+ * 내 센터 목록을 읽고 지금 센터를 정한다. 고른 센터는 메모리에만 있어서 앱을 다시 켜거나
+ * 다시 로그인하면 첫 센터부터 연다. SessionGate 안에 있어 로그아웃하면 함께 사라진다.
+ */
+export function CentersProvider({ children }: { children: ReactNode }) {
+  const [owner] = useState(readOwner);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const query = useQuery(memberQueries.centers(owner));
+
+  const center = query.data ? chooseCenter(query.data.active, selectedId) : null;
+  const centerId = center?.centerId ?? null;
+  // 처음 정한 센터도 고른 것으로 적어 둔다. 그래야 새로 승인된 센터가 목록 앞에 와도 바뀌지 않는다.
+  if (query.data && centerId !== selectedId) setSelectedId(centerId);
+
+  // 다른 센터로 옮기거나 접근을 잃으면 떠난 센터의 내용을 지운다.
+  useEffect(() => {
+    if (centerId === null) return;
+    return () => memberQueries.forgetCenter(owner, centerId);
+  }, [owner, centerId]);
+
+  return (
+    <CentersContext.Provider value={{ owner, query, center, selectCenter: setSelectedId }}>
+      {children}
+    </CentersContext.Provider>
+  );
+}
+
+function readOwner(): LoginOwner {
+  const state = session.getState();
+  if (state.kind !== 'signed-in') throw new Error('로그인한 화면에서만 쓸 수 있어요.');
+  return { userId: state.userId, sessionId: state.sessionId };
+}
+
+export function useCenters(): Centers {
+  const centers = useContext(CentersContext);
+  if (!centers) throw new Error('CentersProvider 안에서만 쓸 수 있어요.');
+  return centers;
+}

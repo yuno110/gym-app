@@ -1,6 +1,9 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 
+import { CentersProvider } from '../centers/centers-provider';
 import { ToastProvider } from '../components/toast';
+import { queryClient } from '../queries/app-queries';
 import { SessionGate } from '../session/session-gate';
 import { VersionGate } from '../startup/version-gate';
 import { ThemeProvider, useTheme } from '../theme/theme-provider';
@@ -14,7 +17,11 @@ export default function RootLayout() {
       <VersionGate>
         <ToastProvider>
           <SessionGate>
-            <Screens />
+            <QueryClientProvider client={queryClient}>
+              <CentersProvider>
+                <Screens />
+              </CentersProvider>
+            </QueryClientProvider>
           </SessionGate>
         </ToastProvider>
       </VersionGate>

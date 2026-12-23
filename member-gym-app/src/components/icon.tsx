@@ -42,6 +42,11 @@ const icons = {
     strokeWidth: 1.6,
     path: 'M2 2l20 20M5.8 8.2A6 6 0 0 0 7 20h10M20.6 17.6A4.5 4.5 0 0 0 17.5 10h-1.3A6 6 0 0 0 9.6 5.3',
   },
+  calendar: {
+    strokeWidth: 1.6,
+    rect: { x: 3, y: 4, width: 18, height: 17, rx: 2 },
+    path: 'M3 9h18M8 2v4M16 2v4',
+  },
   warning: { strokeWidth: 1.9, path: 'M12 4L2.8 20h18.4z M12 10v4.5 M12 17.2v.1' },
   tabPass: {
     strokeWidth: 1.8,

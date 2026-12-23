@@ -60,9 +60,19 @@ export function monthLabel(month: string): string {
   return `${year}년 ${number}월`;
 }
 
-/** 1월 18일 (월). 올해가 아니면 앞에 연도를 붙인다. */
-export function dateLabel(date: string, today: string): string {
+/** 1월 18일. 올해가 아니면 앞에 연도를 붙인다. */
+export function shortDateLabel(date: string, today: string): string {
   const [year, month, day] = date.split('-').map(Number);
   const prefix = date.slice(0, 4) === today.slice(0, 4) ? '' : `${year}년 `;
-  return `${prefix}${month}월 ${day}일 (${WEEKDAYS[utc(date).getUTCDay()]})`;
+  return `${prefix}${month}월 ${day}일`;
+}
+
+/** 1월 18일 (월) */
+export function dateLabel(date: string, today: string): string {
+  return `${shortDateLabel(date, today)} (${WEEKDAYS[utc(date).getUTCDay()]})`;
+}
+
+/** 오늘 다음 날부터 그날까지의 날수. 그날이 오늘이면 0이다. */
+export function daysUntil(date: string, today: string): number {
+  return Math.round((utc(date).getTime() - utc(today).getTime()) / 86_400_000);
 }

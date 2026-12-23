@@ -7,7 +7,7 @@ import {
 import { useEffect, useState } from 'react';
 
 /** 안드로이드는 연결 종류를 모를 때(UNKNOWN)도 isConnected를 false로 준다. */
-function isOffline({ isConnected, type }: NetworkState) {
+export function isOffline({ isConnected, type }: NetworkState) {
   return isConnected === false && type !== NetworkStateType.UNKNOWN;
 }
 
