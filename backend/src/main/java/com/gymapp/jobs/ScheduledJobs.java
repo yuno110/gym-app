@@ -66,15 +66,27 @@ public class ScheduledJobs {
 	@Scheduled(cron = "0 5 * * * *", zone = SERVICE_TIME_ZONE)
 	@SchedulerLock(name = "prune_notifications")
 	public void pruneNotifications() {
-		this.jdbc.sql("select private.prune_notifications(?)")
-			.param(OffsetDateTime.now(this.clock)).query(Integer.class).single();
+		// 한 번에 5,000건까지만 지운다. 거래를 나눠 함께 지우는 발송 대기를 오래 쥐지 않는다.
+		var now = OffsetDateTime.now(this.clock);
+		int deleted;
+		do {
+			deleted = this.jdbc.sql("select private.prune_notifications(?)")
+				.param(now).query(Integer.class).single();
+		}
+		while (deleted > 0);
 	}
 
 	@Scheduled(cron = "0 10 * * * *", zone = SERVICE_TIME_ZONE)
 	@SchedulerLock(name = "prune_auth")
 	public void pruneAuth() {
-		this.jdbc.sql("select private.prune_auth(?, ?)")
-			.params(OffsetDateTime.now(this.clock), this.retention.toSeconds()).query(Integer.class).single();
+		// 한 번에 만료 세션을 5,000개까지만 지운다. 거래를 나눠 회원의 기기를 오래 쥐지 않는다.
+		var now = OffsetDateTime.now(this.clock);
+		int deleted;
+		do {
+			deleted = this.jdbc.sql("select private.prune_auth(?, ?)")
+				.params(now, this.retention.toSeconds()).query(Integer.class).single();
+		}
+		while (deleted > 0);
 	}
 
 	@Scheduled(cron = "0 15 * * * *", zone = SERVICE_TIME_ZONE)

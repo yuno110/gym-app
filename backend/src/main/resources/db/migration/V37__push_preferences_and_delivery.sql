@@ -7,7 +7,7 @@
 -- · 시각은 Spring이 넘긴 t와 실제 시각 중 늦은 쪽이다. 서버 시계가 늦어도 수업 시작이 지난 알림을 보내지 않는다.
 -- 이미 있던 함수는 V8 core.disconnect, V26 get_profile, V34 get_command_result의 본문에 필요한 줄만 더했다.
 -- · 알림을 만드는 업무가 이제 23을 잠그므로 23을 지우는 일과 교착하지 않게 V2 auth_set_password, V3 remove_device, V6 request_withdrawal,
---   V13 register_device·prune_notifications, V36 prune_auth의 잠그는 줄만 고쳤다(10절).
+--   V13 register_device·prune_notifications, V36 prune_auth의 잠그는 줄만 고치고, 두 정리에는 한 번에 지우는 상한을 더했다(10절).
 do $$
 declare
   r text;
@@ -892,8 +892,9 @@ begin
   end loop;
 end $$;
 -- 이 세션들 가운데 23이 없거나 기다리지 않고 잠근 것만 돌려준다. 정기 정리가 쓴다.
+-- 재사용된 연결의 일반 계획은 큰 배열을 행마다 차례로 비교할 수 있어 매번 계획을 세운다.
 create function private.free_push_sessions(p_sessions uuid[]) returns uuid[]
-  language plpgsql volatile security definer set search_path='' as $$
+  language plpgsql volatile security definer set search_path='' set plan_cache_mode='force_custom_plan' as $$
 declare
   v_locked uuid[] := array(select d.session_id from app.push_devices d where d.session_id=any(p_sessions) for update skip locked);
 begin
@@ -1122,7 +1123,8 @@ declare
   n integer := 0;
 begin
   perform private.require_job_context();
-  for v_id in select id from app.notifications where created_at <= p_now - interval '720 hours' order by id loop
+  -- 함께 지우는 24를 오래 쥐면 그 기기를 바꾸는 32가 기다리다 실패한다. 한 번에 5,000건까지만 지우고 작업이 다시 부른다.
+  for v_id in select id from app.notifications where created_at <= p_now - interval '720 hours' order by created_at, id limit 5000 loop
     perform 1 from app.notifications where id = v_id for update skip locked;
     continue when not found;
     continue when (select count(*) from app.push_outbox q where q.notification_id = v_id)
@@ -1141,6 +1143,7 @@ declare
   year_ago timestamptz;
   n integer;
   changed integer;
+  v_sessions uuid[];
 begin
   perform private.require_job_context();
   if p_now is null or not pg_catalog.isfinite(p_now) or p_retention_seconds is null or p_retention_seconds < 604800 then
@@ -1148,9 +1151,15 @@ begin
   end if;
   cutoff := least(p_now, statement_timestamp()) - pg_catalog.make_interval(secs => p_retention_seconds);
   year_ago := (least(p_now, statement_timestamp()) at time zone 'Asia/Seoul' - interval '1 year') at time zone 'Asia/Seoul';
-  delete from private.auth_sessions where id = any(private.free_push_sessions(
-    array(select x.id from private.auth_sessions x where x.expires_at <= p_now for update skip locked)));
+  -- 만료가 밀려도 기기를 오래 쥐지 않게 오래된 것부터 5,000개까지만 지운다. 더 있을 수 있으면 여기서 끝내고 작업이 다시 부른다.
+  -- 잠금 함수는 FROM에서 한 번만 부른다. WHERE에 두면 행마다 다시 불러 시간이 건수의 제곱으로 는다.
+  v_sessions := array(select x.id from private.auth_sessions x where x.expires_at <= p_now order by x.expires_at limit 5000
+    for update skip locked);
+  delete from private.auth_sessions s using unnest(private.free_push_sessions(v_sessions)) f(id) where s.id = f.id;
   get diagnostics n = row_count;
+  if n > 0 and cardinality(v_sessions) = 5000 then
+    return n;
+  end if;
   delete from private.auth_refresh_tokens where expires_at <= p_now;
   get diagnostics changed = row_count;
   n := n + changed;

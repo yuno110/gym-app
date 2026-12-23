@@ -115,7 +115,21 @@ class PushScaleIntegrationTest extends PushSupport {
 				}, s);
 				assertThat(count("select count(*) from app.push_outbox where status='sending' and approved_attempt=1")).isEqualTo(100);
 				double closing = millis(x -> x.execute("select private.close_push(now(),true,10000)"), s);
-				double prune = millis(x -> x.execute("select private.prune_notifications(now())"), s);
+				int[] calls = new int[1];
+				double prune = millis(x -> {
+					int deleted;
+					do {
+						try (ResultSet rs = x.executeQuery("select private.prune_notifications(now())")) {
+							rs.next();
+							deleted = rs.getInt(1);
+						}
+						// 한 번에 5,000건까지만 지운다.
+						assertThat(deleted).isLessThanOrEqualTo(5000);
+						calls[0]++;
+					}
+					while (deleted > 0);
+				}, s);
+				assertThat(calls[0]).isGreaterThanOrEqualTo(3);
 				System.out.printf("V37 발송 대기 10만 건: 100건 고르기 %.1fms, 점유 100건 %.1fms, 준비 100건 %.1fms, 9,900건 끝내기 %.1fms, 30일 지난 알림 1만 건과 "
 						+ "발송 대기 정리 %.1fms%n", due, claim, prepare, closing, prune);
 				assertThat(due).isLessThan(500);
@@ -165,6 +179,41 @@ class PushScaleIntegrationTest extends PushSupport {
 		}
 		finally {
 			clear(c, name);
+		}
+	}
+
+	/**
+	 * 밀린 만료 세션의 정리. 시간 대신 23을 잠그는 함수를 부른 횟수로 판정한다. 후보 행마다 다시 부르면 시간이 건수의 제곱으로 는다.
+	 * 한 번에 5,000개까지만 지워 기기를 오래 쥐지 않고, 이어 부르면 남지 않는다. 모두 한 거래에서 하고 되돌린다.
+	 */
+	@Test
+	void expiredSessionBacklogIsLockedOncePerCallAndDrains() throws Exception {
+		UUID member = idOf(registered(newGym("만료 규모")));
+		try (Connection db = deployConnection(); Statement s = db.createStatement()) {
+			db.setAutoCommit(false);
+			exec(db, """
+					with s as (insert into private.auth_sessions(account_id,audience,last_active_at,expires_at)
+					  select m.auth_user_id,'member_app',now()-interval '31 days',now()-make_interval(secs=>i) from app.members m,
+					    generate_series(1,5500) i where m.id=? returning id)
+					insert into app.push_devices(member_id,session_id,token,platform,registered_at)
+					  select ?,id,'ExponentPushToken['||id||']','ios',now() from s""", member, member);
+			s.execute("set local track_functions='all'");
+			String expired = "select count(*) from private.auth_sessions where expires_at<=now()";
+			int before = Integer.parseInt(CenterBasicReadsIntegrationTest.read(db, expired));
+			String prune = "select private.prune_auth(now(),604800)";
+			s.execute("set local role gym_app");
+			String first = CenterBasicReadsIntegrationTest.read(db, prune);
+			s.execute("reset role");
+			assertThat(CenterBasicReadsIntegrationTest.read(db, "select calls from pg_stat_xact_user_functions where funcname='free_push_sessions'"))
+				.as("정리 한 번에 잠금 함수를 부른 횟수").isEqualTo("1");
+			assertThat(first).isEqualTo("5000");
+			assertThat(CenterBasicReadsIntegrationTest.read(db, expired)).isEqualTo(String.valueOf(before - 5000));
+			s.execute("set local role gym_app");
+			for (int i = 0; i < 1 + before / 5000; i++) CenterBasicReadsIntegrationTest.read(db, prune);
+			s.execute("reset role");
+			assertThat(CenterBasicReadsIntegrationTest.read(db, expired)).isEqualTo("0");
+			assertThat(CenterBasicReadsIntegrationTest.read(db, "select count(*) from app.push_devices where member_id='" + member + "'")).isEqualTo("0");
+			db.rollback();
 		}
 	}
 

@@ -78,4 +78,29 @@ class SpringScheduledIntegrationTest extends ScheduledJobIntegrationSupport {
 		assertInvariants(gym.center());
 	}
 
+	/** 정리 한 번은 만료 세션과 지난 알림을 5,000건까지만 지운다. 작업은 남은 것이 없을 때까지 이어 부른다. */
+	@Test
+	void pruneJobsDrainABacklogLargerThanOneCall() throws Exception {
+		Gym gym = newGym("스케줄 만료");
+		Member m = registered(gym);
+		this.seed.update("""
+				insert into private.auth_sessions(account_id,audience,last_active_at,expires_at)
+				select m.auth_user_id,'member_app',?::timestamptz-interval '31 days',?::timestamptz-interval '1 minute'
+				  from app.center_members c join app.members m on m.id=c.member_id, generate_series(1,5500) where c.id=?""",
+				this.now, this.now, m.centerMemberId());
+		String left = "select count(*) from private.auth_sessions s join app.members m on m.auth_user_id=s.account_id "
+				+ "join app.center_members c on c.member_id=m.id where c.id=? and s.expires_at<=now()";
+		assertThat(count(left, m.centerMemberId())).isEqualTo(5500);
+		this.jobs.pruneAuth();
+		assertThat(count(left, m.centerMemberId())).isZero();
+
+		this.seed.update("""
+				insert into app.notifications(member_id,center_id,kind,event_key,title,body,created_at)
+				select member_id,center_id,'disconnected',gen_random_uuid()::text,'시험','시험',?
+				  from app.center_members, generate_series(1,5500) where id=?""", this.now.minusDays(31), m.centerMemberId());
+		assertThat(notifications(gym.center(), "disconnected")).isEqualTo(5500);
+		this.jobs.pruneNotifications();
+		assertThat(notifications(gym.center(), "disconnected")).isZero();
+	}
+
 }
