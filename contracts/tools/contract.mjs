@@ -27,9 +27,9 @@ function request(name, raw) {
   if (name === 'ProfileRequest') Object.assign(fields, { name: { type: 'string' }, birthDate: date });
   if (name === 'OtpSendRequest') fields.purpose = strings('sign_in', 'reset', 'change_phone');
   if (name === 'OtpVerifyRequest') fields.purpose = strings('sign_in', 'reset');
-  // 54는 원본 JSON 타입을 DB에서 검사한다.
+  // 54와 공지 수정은 원본 JSON 타입을 DB에서 검사한다.
   if (name === 'AnnouncementBody') Object.assign(fields, { title: { type: 'string', pattern: '\\S' }, body: { type: 'string', pattern: '\\S' },
-    isPinned: { type: 'boolean', description: '맨 위에 고정할지. 게시할 때만 정한다.' } });
+    isPinned: { type: 'boolean', description: '맨 위에 고정할지. 수정할 때도 지금 값을 함께 보낸다.' } });
   // 39와 TM2·TM3은 원본 JSON 타입과 범위를 DB에서 검사한다.
   const whole = (minimum, maximum = 2147483647) => ({ type: 'integer', format: 'int32', minimum, maximum });
   if (name === 'ClassTemplateBody') Object.assign(fields, {
@@ -243,7 +243,7 @@ function queryVariant({ operationId, tags, result }, body, params) {
 function commandSchemas(schemas, variants) {
   for (const role of ['member', 'admin']) {
     const entries = variants.filter(v => v.role === role);
-    assert.equal(entries.length, role === 'member' ? 17 : 34);
+    assert.equal(entries.length, role === 'member' ? 17 : 36);
     schemas[role + 'Command'] = { oneOf: entries.map(v => v.shape) };
     const keys = new Set(['Empty', ...entries.map(v => v.result)]);
     schemas[role + 'QueryResult'] = { oneOf: [

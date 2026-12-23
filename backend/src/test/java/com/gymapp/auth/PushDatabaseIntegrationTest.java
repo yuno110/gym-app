@@ -70,9 +70,11 @@ class PushDatabaseIntegrationTest extends PushSupport {
 		assertThat(columns("app.push_devices", "UPDATE")).isEqualTo("gym_push_create=id gym_push_finish=id gym_push_prepare=id gym_push_stop=id");
 		String content = "body,center_id,class_date,class_id,created_at,id,kind,member_id,announcement_id,pass_id,push_before,registration_result,title";
 		String sorted = String.join(",", List.of(content.split(",")).stream().sorted().toList());
-		assertThat(columns("app.notifications", "SELECT")).isEqualTo("gym_push_prepare=center_id,created_at,id,kind,member_id,push_before "
+		assertThat(columns("app.notifications", "SELECT")).isEqualTo("gym_push_prepare=announcement_id,center_id,created_at,id,kind,member_id,push_before "
 				+ "gym_push_read=" + sorted + " gym_push_resume=" + sorted + " gym_push_stop=center_id,id,kind,member_id");
 		assertThat(columns("app.notifications", "UPDATE")).isEmpty();
+		// V38: 지우지 않은 공지가 있는지만 본다.
+		assertThat(columns("app.announcements", "SELECT")).isEqualTo("gym_push_prepare=id gym_push_read=id gym_push_resume=id");
 		assertThat(columns("app.members", "SELECT")).isEqualTo("gym_push_create=id,push_enabled gym_push_prepare=auth_user_id,id,push_enabled "
 				+ "gym_push_read=auth_user_id,id,push_enabled gym_push_resume=auth_user_id,id,push_enabled");
 		assertThat(columns("app.push_outbox", "UPDATE")).isEqualTo("gym_push_claim=approved_attempt,attempts,last_error_code,lease_until,status "

@@ -159,6 +159,51 @@ class NoticeScaleIntegrationTest extends NoticeSupport {
 		}
 	}
 
+	/** V38. 공지 1만 건 센터의 26을 지운 공지 조건이 없던 V33 본문과 같은 접속에서 견준다. 바꾼 함수는 되돌린다. */
+	@Test
+	void hidingDeletedNoticesDoesNotSlowTheList() throws Exception {
+		Gym gym = newGym("공지 1만");
+		UUID c = gym.center();
+		Member m = registered(gym);
+		try {
+			sql("insert into app.announcements(center_id,admin_id,title,body,is_pinned,published_at) select ?,?,'규모 '||i,repeat('본문',2500),i%50=0,"
+					+ "now()-make_interval(mins=>i) from generate_series(1,10000) i", c, gym.admin().adminId());
+			sql("analyze app.announcements");
+			String t = "'" + clock.base() + "','" + c + "'";
+			assertThat(cost(gym.admin(), "announcements", "select private.list_center_announcements(" + t + ")")).isBetween(10000L, 11000L);
+			long[] taken = new long[2];
+			try (Connection db = deployConnection(); Statement s = db.createStatement()) {
+				db.setAutoCommit(false);
+				CenterBasicReadsIntegrationTest.as(db, gym.admin(), "gym_app", null);
+				String list = "select private.list_center_announcements(" + t + ")::text";
+				Work read = () -> {
+					try (ResultSet rs = s.executeQuery(list)) {
+						assertThat(rs.next()).isTrue();
+					}
+				};
+				taken[0] = millis(read);
+				s.execute("reset role");
+				String source;
+				try (ResultSet rs = s.executeQuery("select pg_get_functiondef('private.list_center_announcements(timestamptz,uuid)'::regprocedure)")) {
+					rs.next();
+					source = rs.getString(1);
+				}
+				assertThat(source).contains(" and a.deleted_at is null");
+				s.execute(source.replace(" and a.deleted_at is null", ""));
+				s.execute("set local role gym_app");
+				taken[1] = millis(read);
+				db.rollback();
+			}
+			long http = millis(() -> ok(notices(m.token(), c)));
+			System.out.printf("V38 공지 1만 건 목록: 지금 %dms, V33 본문 %dms, 회원 HTTP %dms%n", taken[0], taken[1], http);
+			assertThat(taken[0]).isLessThanOrEqualTo(taken[1] * 3 / 2 + 20);
+			assertThat(data(notices(m.token(), c)).size()).isEqualTo(10000);
+		}
+		finally {
+			clear(gym);
+		}
+	}
+
 	private static void clear(Gym... gyms) throws Exception {
 		try (Connection db = deployConnection()) {
 			db.setAutoCommit(false);

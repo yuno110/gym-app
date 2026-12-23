@@ -15,7 +15,7 @@ import com.gymapp.common.db.DbActor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** 공지 조회와 게시(V33). 자격, 센터 상태, 글자 수, 알림 받을 회원은 모두 DB가 한 거래로 정한다. */
+/** 공지 조회와 게시(V33), 수정과 삭제(V38). 자격, 센터 상태, 글자 수, 알림 받을 회원은 모두 DB가 한 거래로 정한다. */
 @Service
 public class NoticeService {
 
@@ -48,11 +48,23 @@ public class NoticeService {
 	}
 
 	UUID publish(DbActor actor, UUID center, NoticeController.AnnouncementBody body) {
-		String arguments = this.mapper
-			.writeValueAsString(Map.of("title", body.title(), "body", body.body(), "is_pinned", body.isPinned()));
-		return this.transactions.asActor(actor,
-				jdbc -> jdbc.sql("select private.call_command(?,'publish_announcement',?,?,cast(? as jsonb))")
-					.params(now(), body.requestId(), center, arguments).query(UUID.class).single());
+		return command(actor, "publish_announcement", body.requestId(), center,
+				Map.of("title", body.title(), "body", body.body(), "is_pinned", body.isPinned()));
+	}
+
+	UUID update(DbActor actor, UUID center, UUID announcement, NoticeController.AnnouncementBody body) {
+		return command(actor, "update_announcement", body.requestId(), center, Map.of("announcement_id", announcement, "title",
+				body.title(), "body", body.body(), "is_pinned", body.isPinned()));
+	}
+
+	UUID delete(DbActor actor, UUID center, UUID announcement, UUID request) {
+		return command(actor, "delete_announcement", request, center, Map.of("announcement_id", announcement));
+	}
+
+	private UUID command(DbActor actor, String operation, UUID request, UUID center, Map<String, Object> arguments) {
+		String json = this.mapper.writeValueAsString(arguments);
+		return this.transactions.asActor(actor, jdbc -> jdbc.sql("select private.call_command(?,?,?,?,cast(? as jsonb))")
+			.params(now(), operation, request, center, json).query(UUID.class).single());
 	}
 
 	private JsonNode read(DbActor actor, String sql, Object... params) {

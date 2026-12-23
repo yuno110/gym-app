@@ -1,11 +1,11 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5~7](../docs/plan/stages/08-backend.md)에서 V37까지 구현한 **119개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5~7](../docs/plan/stages/08-backend.md)에서 V38까지 구현한 **121개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
 | [회원 앱](generated/member/) | X1, X2, 01~32, 34, A1~6, password-check, E1, [E6·E7](#v37-app), X8 | 46 |
-| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [앱 관리자 인증 앱 6개](#v35-app), [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), [출석과 현황 3개](#v29-app), [수업 변경 3개](#v31-app), [대신 홀딩 신청 Y10](#v32-app), [공지 3개](#v33-app), [설정과 템플릿 6개](#v34-app), [앱 관리자 본인 기록 2개](#v36-app), X3~6, 35~38, 40·41, 45~52, X8 | 74 |
+| [관리자 웹](generated/admin/) | AM1 6개·AM2·Y3, [앱 관리자 인증 앱 6개](#v35-app), [센터 직원 13개](#staff-accounts), [센터 상세·생성·수정 3개](#v24-app), [정지·복구 2개](#v25-app), [활동 이력 2개](#v27-app), [기본 조회 3개](#v28-app), [출석과 현황 3개](#v29-app), [수업 변경 3개](#v31-app), [대신 홀딩 신청 Y10](#v32-app), [공지 3개](#v33-app), [공지 수정·삭제 2개](#v38-app), [설정과 템플릿 6개](#v34-app), [앱 관리자 본인 기록 2개](#v36-app), X3~6, 35~38, 40·41, 45~52, X8 | 76 |
 
 ## 재현
 
@@ -28,7 +28,7 @@ npm test
 
 1. [전용 Gradle 소스 세트](../backend/build.gradle)에서만 springdoc webmvc-api를 불러온다. [계약 시험](../backend/src/contractTest/java/com/gymapp/auth/OpenApiContractTest.java)은 MockMvc로 내부 명세를 추출하고 전체 MVC 등록 경로·메서드와 대조한다. 일반 HTTP의 보안 필터는 유지한다. `/v3/api-docs`로 익명 접근하면 401이다. 운영 JAR에 springdoc, UI, 시험 세션 발급 기능을 넣지 않는다.
 2. [계약 조립](tools/contract.mjs)은 springdoc의 경로·메서드·인자·요청 레코드·필수 키와 응답 레코드를 사용한다. [호출별 정의](tools/operations.mjs)에서 이름·권한·업무 오류를 연결하고 [ErrorCode](../backend/src/main/java/com/gymapp/common/api/ErrorCode.java)에서 상태·재시도 가능 여부를 읽는다. [공개 응답 모델](tools/models.mjs)은 자동 추론할 수 없는 Map과 DB JSON의 필드·배열·null을 정의한다. DB 함수가 JSON을 바꾸면 이 모델과 대응 시험도 바꾼다. 날짜 조회(13·15·16)는 서비스가 필수로 검사하며, 28은 centerId 생략만 전역 조회로 허용한다.
-3. [생성기](tools/generate.mjs)는 외부 참조를 허용하지 않는다. 서버 주소·실행 시각을 명세에 넣지 않고 키와 줄바꿈을 고정한다. 각 앱의 경로와 연결된 모델만 독립 복사해 타입과 Fetch 코드를 생성한다. X8은 회원 17개와 관리자 34개 동작을 분리한다. 새 호출을 추가할 때는 대응표, 대상별 호출 수 검사와 [HTTP 검사](tools/verify.ts)를 함께 갱신한다.
+3. [생성기](tools/generate.mjs)는 외부 참조를 허용하지 않는다. 서버 주소·실행 시각을 명세에 넣지 않고 키와 줄바꿈을 고정한다. 각 앱의 경로와 연결된 모델만 독립 복사해 타입과 Fetch 코드를 생성한다. X8은 회원 17개와 관리자 36개 동작을 분리한다. 새 호출을 추가할 때는 대응표, 대상별 호출 수 검사와 [HTTP 검사](tools/verify.ts)를 함께 갱신한다.
 4. 응답은 `{ok:true,data:T,error:null}` 또는 `{ok:false,data:null,error:{code,retryable}}`다. OK의 data는 빈 객체다. 예를 들어 06·37의 삭제된 신청 참조는 없어질 수 있고 28의 readAt은 값이 없어도 키와 null을 준다. 일반 입력에서 생략 가능한 값도 X8 원 입력을 대조할 때는 null을 명시한다. 단, 기존 최고 관리자의 51은 대조·경고 키가 없는 원래 입력을 유지한다. 19~25의 X8은 centerId를 생략하거나 null로 보내고 센터 업무는 원래의 centerId를 보낸다. 03과 34는 X8 대상에서 제외된다.
 
 ## 앱에 연결할 때
@@ -144,6 +144,15 @@ const missed = await member.listPendingPushDeliveries({ auth, query: { deviceId 
 - 표시한 `notificationId`를 기기에 남겨 같은 알림을 두 번 보여 주지 않는다. `pushBefore`가 있으면 그 시각부터 표시하지 않는다.
 - X8로 31의 결과를 찾을 때는 보내지 않은 `pushEnabled`나 `items`를 null로 적는다.
 - 관리자 SDK는 바뀌지 않았다.
+
+<a id="v38-app"></a>
+
+**공지 수정과 삭제(V38)** · 관리자 SDK에 `updateAnnouncement`(호출 ID `54-update`)와 `deleteAnnouncement`(`54-delete`)가 더해졌다. [규칙](../docs/backend/07-api-specification.md#notices)은 07에 있다.
+
+- `updateAnnouncement`는 게시와 같은 본문 `{title, body, isPinned, requestId}`로 세 값을 모두 바꾼다. `deleteAnnouncement`는 DELETE가 아니라 POST `…/delete`이고 본문은 `{requestId}`다. 둘 다 `{announcementId}`를 준다.
+- X8은 `update_announcement`의 `input: {announcementId, title, body, isPinned}`, `delete_announcement`의 `input: {announcementId}`다. `ActivityOperation`은 36개다.
+- 두 SDK의 27(`getAnnouncement`, `getCenterAnnouncement`)에 409 `ANNOUNCEMENT_DELETED`가 생겼다. 회원 앱은 “삭제된 공지예요”를 보여 준다. 회원 SDK에서 바뀐 것은 이 오류와 27의 설명뿐이다.
+- 지운 공지의 활동 이력에는 `targetId`와 `targetLabel`이 없다. 지운 템플릿과 같다.
 
 <a id="staff-accounts"></a>
 
@@ -406,3 +415,7 @@ U45의 읽기 전용 지원, 지원 연결·유지·해제와 전용 이력, 연
 ### V37 푸시 설정과 수신 시험 (2026-12-23)
 
 `npm run generate`, `npm run typecheck`와 `npm test` 연속 3회가 통과했다. 매번 HTTP 590회로 119개 호출의 성공과 400·401·403·409·429·503을 확인했다. 계약 시험의 E6·E7은 빈 배열만 확인하고, 내용이 있는 응답은 `backend`의 `PushReadIntegrationTest`가 확인한다. `backend`의 전체 시험 745건도 모두 통과했다. 독립 검증 전의 작성 결과다.
+
+### V38 공지 수정과 삭제 시험 (2026-12-23)
+
+`npm run generate`, `npm run typecheck`와 `npm test` 연속 3회가 통과했다. 매번 HTTP 608회로 121개 호출의 성공과 400·401·403·409·429·503을 확인했다. `backend`의 전체 시험은 783건 가운데 782건이 통과했다. 실패 한 건은 [8단계 기록](../docs/plan/stages/08-backend.md#v38-app)에 있다. 독립 검증 전의 작성 결과다.

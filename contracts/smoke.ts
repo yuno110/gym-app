@@ -677,6 +677,22 @@ async function appBusiness(auth: string, a: string, b: string) {
   await failure(member.getAnnouncement({ auth: a, path: { ...place, announcementId: randomUUID() } }), 403, 'ACCESS_DENIED');
   const news = (await success(member.listNotifications({ auth: a, query: place }))).find(n => n.announcementId === posted.announcementId);
   assert.ok(news && news.title === '새 공지' && news.body === notice.title && news.readAt === null);
+  // 수정과 삭제. 받은 알림은 그대로이고 회원은 지워진 공지임을 안다.
+  const edited = { title: '고친 공지', body: '고친 본문', isPinned: false };
+  r = key();
+  assert.deepEqual(await success(admin.updateAnnouncement({ ...at(posted), body: { ...edited, ...r } })), posted);
+  await done({ operation: 'update_announcement', input: { ...edited, ...posted } }, r.requestId, posted);
+  assert.deepEqual(await success(member.getAnnouncement({ auth: a, path: { ...place, ...posted } })), { ...full, ...edited });
+  await failure(admin.updateAnnouncement({ ...at({ announcementId: randomUUID() }), body: { ...edited, ...key() } }), 403, 'ACCESS_DENIED');
+  r = key();
+  assert.deepEqual(await success(admin.deleteAnnouncement({ ...at(posted), body: r })), posted);
+  await done({ operation: 'delete_announcement', input: posted }, r.requestId, posted);
+  await failure(admin.deleteAnnouncement({ ...at(posted), body: key() }), 409, 'STATE_CHANGED');
+  await failure(admin.updateAnnouncement({ ...at(posted), body: { ...edited, ...key() } }), 409, 'STATE_CHANGED');
+  await failure(member.getAnnouncement({ auth: a, path: { ...place, ...posted } }), 409, 'ANNOUNCEMENT_DELETED');
+  await failure(admin.getCenterAnnouncement(at(posted)), 409, 'ANNOUNCEMENT_DELETED');
+  assert.equal((await success(member.listAnnouncements({ auth: a, path: place }))).length, 1);
+  assert.deepEqual((await success(member.listNotifications({ auth: a, query: place }))).find(n => n.announcementId === posted.announcementId), news);
   const { notificationId } = news;
   r = key();
   assert.deepEqual(await success(member.markRead({ auth: a, path: { notificationId }, body: { ...place, ...r } })), { notificationId });

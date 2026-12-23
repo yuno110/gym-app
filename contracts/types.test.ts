@@ -155,6 +155,14 @@ const announcementInput: admin.AnnouncementBody = { title: id, body: id, isPinne
 admin.publishAnnouncement({ path: { centerId: id }, body: { ...announcementInput, reason: id } });
 // @ts-expect-error 고정 여부는 늘 보낸다.
 const unpinned: admin.AnnouncementBody = { title: id, body: id, requestId: id };
+admin.updateAnnouncement({ path: { centerId: id, announcementId: id }, body: announcementInput });
+// @ts-expect-error 수정은 세 값을 늘 함께 보낸다.
+admin.updateAnnouncement({ path: { centerId: id, announcementId: id }, body: { title: id, requestId: id } });
+// @ts-expect-error 공지 삭제에는 사유가 없다.
+admin.deleteAnnouncement({ path: { centerId: id, announcementId: id }, body: { requestId: id, reason: id } });
+// @ts-expect-error 공지 삭제는 회원 앱에 노출하지 않는다.
+member.deleteAnnouncement;
+const deletedNotice: member.GetAnnouncementErrors[409]['error']['code'] = 'ANNOUNCEMENT_DELETED';
 // @ts-expect-error 공지 게시는 회원 앱에 노출하지 않는다.
 member.publishAnnouncement;
 // @ts-expect-error 알림 읽음은 관리자 웹에 없다.

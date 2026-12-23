@@ -154,7 +154,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 				"previousSnapshotId", null, "confirmed", true);
 	}
 
-	/** 34개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
+	/** 36개 동작을 실제 호출로 모두 만든다. U50 동작은 앱 관리자와 최고 관리자가 한 번씩 한다. 돌려주는 값은 최고 관리자다. */
 	private Admin everyOperation() throws Exception {
 		String name = "활동 이력 지점";
 		Map<String, Object> basic = map("name", "처음 이름", "address", "서울", "phone", "0212345678", "openingHours", "", "description", "");
@@ -275,6 +275,18 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		for (Admin actor : List.of(app, head)) {
 			String title = actor == app ? "앱 공지" : "센터 공지";
 			act(actor, "publish_announcement", map("title", title, "body", "이력에 없는 본문", "isPinned", false), "announcement", title);
+			UUID kept = act(actor, "publish_announcement", map("title", "고치기 전", "body", "이력에 없는 본문", "isPinned", false), "announcement",
+					title + " 고침");
+			act(actor, "update_announcement", map("announcementId", kept, "title", title + " 고침", "body", "이력에 없는 새 본문", "isPinned", true),
+					"announcement", title + " 고침");
+			// 지운 공지는 게시·수정·삭제 기록 모두 제목과 ID가 나오지 않는다. 지운 템플릿과 같다.
+			UUID gone = act(actor, "publish_announcement", map("title", "지울 공지", "body", "이력에 없는 본문", "isPinned", false), "announcement", null);
+			log.getLast().row().remove("targetId");
+			act(actor, "update_announcement", map("announcementId", gone, "title", "지울 공지 고침", "body", "이력에 없는 본문", "isPinned", false),
+					"announcement", null);
+			log.getLast().row().remove("targetId");
+			act(actor, "delete_announcement", map("announcementId", gone), "announcement", null);
+			log.getLast().row().remove("targetId");
 		}
 
 		// 지운 템플릿은 등록 기록에도 이름과 ID가 나오지 않는다. 남은 템플릿은 지금 이름으로 나온다.
@@ -340,12 +352,12 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		return Stream.concat(HISTORY.stream(), Arrays.stream(more)).toList();
 	}
 
-	// ---------------------------------------------------------------- 34개 동작과 노출
+	// ---------------------------------------------------------------- 36개 동작과 노출
 
 	@Test
 	void everyOperationAppearsOnceAndEachViewerGetsExactlyTheAllowedKeys() throws Exception {
 		Admin head = everyOperation();
-		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(34);
+		assertThat(log.stream().map(e -> e.row().path("operation").asString()).distinct()).hasSize(36);
 		String before = everything();
 		// 실패한 변경은 행을 남기지 않는다.
 		invalid(business(head, c, "create_class_type", map("name", " "), UUID.randomUUID()));
@@ -411,14 +423,14 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		return "app." + app.accountId().toString().substring(0, 20);
 	}
 
-	/** 앱 관리자의 활동 기록(V36). 앱 관리자가 한 32개 동작의 성공은 원 사건마다 한 행씩 이어지고, 재전송은 이어지지 않은 한 행씩이다. */
+	/** 앱 관리자의 활동 기록(V36). 앱 관리자가 한 34개 동작의 성공은 원 사건마다 한 행씩 이어지고, 재전송은 이어지지 않은 한 행씩이다. */
 	private void appActivitiesFollowTheSourceEvents(Admin head) throws Exception {
 		String source = """
 				(select id key,center_id,actor_id,operation,occurred_at from private.center_actions where actor_kind='app_admin' and actor_account_id=?
 				 union all select event_id,center_id,actor_id,operation,occurred_at from private.staff_events
 				   where actor_kind='app_admin' and actor_account_id=?) s""";
 		long events = count("select count(*) from " + source, app.accountId(), app.accountId());
-		assertThat(count("select count(distinct operation) from " + source, app.accountId(), app.accountId())).isEqualTo(32);
+		assertThat(count("select count(distinct operation) from " + source, app.accountId(), app.accountId())).isEqualTo(34);
 		assertThat(count("select count(*) from " + source + " " + """
 				 join private.app_admin_activities a on coalesce(a.center_action_id,a.staff_event_id)=s.key and a.outcome='success'
 				  and (a.center_id,a.qualification_id,a.operation,a.occurred_at)=(s.center_id,s.actor_id,s.operation,s.occurred_at)
@@ -433,7 +445,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 	void filtersAcceptExactlyTheOpenedOperations() throws Exception {
 		appActivitiesFollowTheSourceEvents(everyOperation());
 		String allowed = text("select string_agg(operation,',' order by operation) from private.activity_operations()");
-		assertThat(allowed.split(",")).hasSize(34);
+		assertThat(allowed.split(",")).hasSize(36);
 		// 이력을 쓸 수 있는 동작은 모두 목록에 있다.
 		assertThat(text("""
 				select string_agg(m[1],',' order by m[1]) from pg_constraint k,

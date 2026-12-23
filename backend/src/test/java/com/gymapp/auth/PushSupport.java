@@ -49,6 +49,9 @@ abstract class PushSupport extends NoticeSupport {
 	void begin() throws Exception {
 		this.ahead = Duration.between(Instant.now().truncatedTo(ChronoUnit.SECONDS), this.clock.base());
 		this.clock.advance(this.ahead.negated());
+		// 앱 관리자 자격은 되돌리기 전의 시각으로 만들어졌다. 지금 시계에 맞춘다.
+		sql("update private.app_admins set granted_at=? where account_id=?", odt(this.clock.base().minusSeconds(1)), app.accountId());
+		moveTo(this.clock.base());
 		quiet();
 	}
 

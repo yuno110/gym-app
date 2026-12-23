@@ -719,6 +719,20 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 
 마지막 네 줄은 알림 생성이 23을 잠그면서 생긴 교착을 막는다. 순서는 [05의 표](../../docs/backend/05-database-functions.md#push-locks)에 있고 입력·결과·오류는 그대로다.
 
+## V38 공지 수정과 삭제 (2026-12-23)
+
+[V38](../src/main/resources/db/migration/V38__announcement_edit_delete.sql)은 게시한 공지의 수정과 삭제를 연다. 옛 이관에 없던 기능이다. V1~37의 파일과 기존 행의 값은 그대로다. 권한은 [06 V38](../../docs/backend/06-security.md#v38-app)에 있다.
+
+| 기존 구현 | V38 변경 |
+|---|---|
+| V33 20 `announcements` | `updated_at`·`deleted_at`과 시각 트리거를 더하고, 지운 행만 제목·본문을 비울 수 있게 했다. 기존 행의 `updated_at`은 `created_at`이다 |
+| V33 목록·상세 함수 네 개 | 지운 공지를 목록에서 빼고 상세는 GA025로 구별한다 |
+| V34 `business_arguments`·`activity_operations`·`business_access`·`app_business_actor`·`accept_command`·`run_command` | 두 동작을 더했다 |
+| V37 `get_command_result` | 두 동작의 결과 대조를 더했다 |
+| V37 `push_receivable` | 공지 알림이면 지우지 않은 공지가 있어야 한다 |
+| V34 `center_actions`의 동작 CHECK, `command_results`의 X8 정책 | 두 동작을 더했다 |
+| 없음 | `core.update_announcement`·`core.delete_announcement`·`core.require_announcement` |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.
