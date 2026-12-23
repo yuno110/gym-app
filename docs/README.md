@@ -21,7 +21,8 @@
   - [관리자 웹 화면 상세 · 수업 템플릿](admin-web/screen-specs-class-templates.md)에서 수업 템플릿 목록·등록·수정 화면, 수업 개설의 템플릿 불러오기와 템플릿 저장·조회 요구 초안을 확인합니다.
   - [관리자 웹 화면 상세 · 로그인·계정·예약 규칙 설정](admin-web/screen-specs-account-settings.md)에서 로그인·계정 메뉴·예약 규칙 설정 화면, 자동 로그아웃과 비밀번호 규칙, 센터 설정 조회·로그인 기능의 요구 초안을 확인합니다.
   - [관리자 웹 화면 상세 · 앱 관리자 영역](admin-web/screen-specs-app-admin.md)에서 센터 목록·생성·상세·기본 정보 수정, 최고 관리자 발급·초기화, 전체 목록에서 센터 선택·전환과 최고 관리자 화면 재사용, 앱 관리자 기능의 요구 초안을 확인합니다.
-  - [관리자 웹 · 백엔드에 요청할 기능과 확인할 사항](admin-web/backend-requests.md)에서 관리자 웹이 백엔드에 요청하는 호출의 목록과 상태, 화면 영역별로 필요한 호출, 백엔드와 확인할 질문, 원문에서 달라지는 자리를 확인합니다.
+  - [관리자 웹 · 백엔드에 요청할 기능과 확인할 사항](admin-web/backend-requests.md)에서 이전 요청 Q-1~Q-80의 기록과 화면 영역별로 필요한 호출, 원문에서 달라지는 자리를 확인합니다. 새 요청은 여기에 적지 않습니다.
+  - [관리자 웹과 백엔드의 요청 문서](requests/README.md)에서 새 요청을 올리고 답변하는 방법을 확인합니다. 같은 폴더에 끝나지 않은 요청이 있습니다.
 - [13단계 · 출시 후보 통합 테스트](plan/stages/13-integration.md)
 - [14단계 제안 · 배포와 운영 준비](plan/stages/14-release.md)
 
@@ -37,6 +38,7 @@
 - [auth 권한 제약 설계 결정](backend/auth-constraint-design.md)에서 Supabase auth 스키마 권한 제약에 따른 세션 검사·가입·관리자 부여 결정과 조사 근거, 8-8·8-9 확인 항목을 확인합니다.
 - [백엔드 Spring Boot 전환 결정 기록](backend/spring-migration-decision.md)에서 2026-12-20에 확정한 Spring Boot + 관리형 PostgreSQL 완전 전환(자체 인증)과 세부 결정 D1~D17, 우선순위와 작업 순서를 확인합니다.
 - [백엔드 Spring Boot 전환 영향 범위](backend/spring-migration-impact.md)에서 전환 판단에 쓴 산출물별 영향, 새로 만들 것, 기존 결정의 폐기·유지 분류를 확인합니다.
+- [예약 동시성 단순화 설계 기록](backend/concurrency-simplification.md)에서 Supabase 시절에 확정한 단순화 결정 1~9의 원문과 근거를 확인합니다. 현재 동작은 05·07이 기준입니다.
 
 ## 설계 원문
 

@@ -13,7 +13,7 @@ Windows의 저장소 루트에서 시작한다. 2026-12-20 전환 결정에 따�
 | DB 포트·이름·계정 이름 | 다른 프로젝트와 겹치지 않는 호스트 포트(예: 55432), DB `gym`, 배포·접속 계정은 [06 역할 표](06-security.md#roles) 기준 | `127.0.0.1:55432`, DB `gym`. 배포 계정은 로컬 `postgres`, 접속 역할 `gym_app`(`backend/docker/initdb`가 첫 기동 때 생성) | 01 6장 |
 | Spring 포트 | 8080 또는 겹치지 않는 값 | 8080(`GYM_SERVER_PORT`로 변경) | – |
 | 로컬 비밀값 위치 | Git에 올리지 않는 로컬 파일 또는 환경 변수 | 환경 변수 또는 `backend/.env`(Git 제외). `application-local.yml`에는 로컬 전용 기본값만 두고 운영 금지 주석을 단다 | 01 6장 비밀값 |
-| 시드 위치 | 전환 전 `supabase/seed.sql`·`seed-centers.sql`을 Flyway 개발 전용 위치로 옮김 | 미정(업무 기준선 단계) | 01 6장 |
+| 시드 위치 | 전환 전 `supabase/seed.sql`·`seed-centers.sql`을 Flyway 개발 전용 위치로 옮김 | Flyway에 두지 않고 별도 명령 `gradlew seedLocal`로 넣는다(`backend/src/localSeed`, [시험 자료 넣기](../../backend/README.md#seed-local)) | 01 6장 |
 | Flyway 기준선 파일 이름과 옛 이관 대응표 위치 | V1~Vn, 대응표는 `backend/` 안 문서 | `backend/src/main/resources/db/migration/V{n}__*.sql`, 대응표 `backend/docs/flyway-migration-map.md` | D15 |
 | 가짜 SMS 발송기의 시험 번호·고정 코드 | `application.yml`(예: `821000000001` → `123456`) | `application-local.yml`·`application-test.yml`의 `gym.auth.sms.fake.test-numbers`에 `821000000001` → `123456`. 가짜 발송기는 local·test 프로필에서만 만들어진다 | D8·D10 |
 
@@ -76,7 +76,8 @@ netsh interface ipv6 show excludedportrange protocol=tcp
 - 비밀값(DB 암호, 접근 토큰 서명 키, 해시 비밀)은 `application.yml`이 환경 변수로 받는다. 로컬 값은 Git에 올리지 않는다.
 - 로컬 SMS는 가짜 발송기다(결정 D8). 실제 문자를 보내지 않고 설정한 시험 번호에 고정 코드를 쓴다. 고정 코드에도 180초 만료·60초 재요청·시도 상한을 서버가 그대로 판정한다(결정 D10). 그래서 전환 전과 달리 서버 만료를 로컬에서 재현할 수 있다(재검증 필요).
 - 같은 포트로는 PC당 DB 컨테이너와 Spring 앱을 하나씩만 띄운다. 워크트리 여러 개에서 동시에 띄우려면 Compose 프로젝트 이름과 포트를 바꾼다.
-- **로컬 앱 버전**(V15, X1). 이관 직후에는 게시한 행이 없어 X1이 503을 준다. 로컬 시험은 `backend`에서 `docker compose exec db psql -U postgres -d gym -v ON_ERROR_STOP=1 -c "begin; set local role gym_op_release; select private.release_version('ios',10,12,'https://example.invalid/store/ios'); select private.release_version('android',10,12,'https://example.invalid/store/android'); commit;"`으로 두 플랫폼을 설정한다. `GET /api/v1/app-versions/ios`와 `/api/v1/app-versions/android`를 각각 확인한다. 예시 주소는 시험 전용이다. 운영에서는 배포 담당이 실제 스토어 URL을 지정한다. 기존 최신 빌드보다 낮은 최신 빌드는 거절한다.
+- **시험 자료는 명령 하나로 넣는다** · `backend`에서 `.\gradlew.bat seedLocal`을 실행하면 아래 네 항목의 약관, 앱 버전, 센터, 관리자, 회원, 수업, 수강권이 모두 들어간다([시험 자료 넣기](../../backend/README.md#seed-local)). 아래는 하나씩 손으로 넣을 때의 안내다.
+- **로컬 앱 버전**(V15, X1). 이관 직후에는 게시한 행이 없어 X1이 503을 준다. 로컬 시험은 `backend`에서 `docker compose exec db psql -U postgres -d gym -v ON_ERROR_STOP=1 -c "begin; set local role gym_op_release; select private.release_version('ios',1,1,'https://example.invalid/store/ios'); select private.release_version('android',1,1,'https://example.invalid/store/android'); commit;"`으로 두 플랫폼을 설정한다. `GET /api/v1/app-versions/ios`와 `/api/v1/app-versions/android`를 각각 확인한다. 새 앱의 빌드 번호가 1이라 최소 빌드가 더 크면 앱이 업데이트 화면에서 막힌다. 최신 빌드는 다시 낮출 수 없다. 예시 주소는 시험 전용이다. 운영에서는 배포 담당이 실제 스토어 URL을 지정한다. 기존 최신 빌드보다 낮은 최신 빌드는 거절한다.
 - **로컬 약관 행**(회원 기준선 단계 V3). 가입 완료(03)는 02 terms의 service·privacy 현행본 id를 요구하지만 게시 함수(publish_terms)는 다음 단계다. 그동안 로컬은 배포 계정으로 직접 넣는다. `gym_app`은 02에 권한이 없다. 예: `docker compose exec db psql -U postgres -d gym -c "insert into app.terms (id, kind, version, document_url, effective_at, is_required) values ('00000000-0000-4000-8000-00000000a001', 'service', 'local-1', 'http://127.0.0.1/terms/service/00000000-0000-4000-8000-00000000a001.html', '2020-01-01 00:00+09', true), ('00000000-0000-4000-8000-00000000a002', 'privacy', 'local-1', 'http://127.0.0.1/terms/privacy/00000000-0000-4000-8000-00000000a002.html', '2020-01-01 00:00+09', true)"`. 02는 추가형이라 고치지 않고 새 행을 넣는다. 로컬 W를 띄우면 그 manifest와 같은 id·값을 쓴다.
 - **로컬 센터와 관리자**(업무 기준선 1부 V4). 센터 가입 신청(06)에는 02의 center_share 현행본도 같은 방식으로 넣는다. 센터는 운영 O2를 운영 실행 역할로 부른다: `docker compose exec db psql -U postgres -d gym -c "begin; set local role gym_op_center; select private.provision_center('<C>', '센터 이름', '주소', '전화', '운영 시간', '소개', 10080, 60, 120, 60, 5); commit;"`(설정은 open·book·cancel·remind 분과 대기 정원, remind ≥ 1·open > book). V17부터 O3로 권한 A를 부여하려면 계정에 해당 센터의 활성 소속이 있어야 한다. 회수에는 활성 소속이 필요 없다. 비활성 코치에게 남은 같은 센터의 A도 회수할 수 있지만, ST5로 재활성화하려면 A를 유지해야 한다. 최초 앱 관리자와 단독 복구는 [별도 운영 명령](../../backend/README.md#admin-auth)을 사용한다. V19부터 [직원 계정 API](07-api-specification.md#staff-accounts)로 기존 센터의 최고 관리자를 발급한다. V20의 앱 관리자 토큰으로는 아래 수업·수강권 업무를 할 수 없다. local 브라우저는 `http://localhost:5173`을 허용하며 API도 같은 사이트로 연결한다. 자동 발급이나 운영 데이터가 필요하지 않다.
 - **로컬 수업과 수강권**(업무 기준선 2부 V5). 센터 최고 관리자 토큰으로 `POST /api/v1/admin/centers/<C>/class-types` → `…/classes`(시각은 `2027-01-10T18:00:00+09:00`처럼 오프셋 포함) → 승인으로 얻은 M에 `…/passes`를 부르면 회원 앱 13·14·22~25를 바로 시험할 수 있다. 한글 본문은 UTF-8 파일로 저장해 `curl --data-binary @파일`로 보낸다. 오픈·마감 시각은 센터 설정 분을 시작에서 뺀 값이고 판정은 Spring 시계(로컬은 PC 시각)로 한다. 시험은 같은 방식을 `BookingIntegrationTestSupport`가 한다.
@@ -153,7 +154,7 @@ Flyway 새 기준선 V1~Vn은 전환 전 Supabase 마이그레이션(`supabase/m
 - 역할별 전역 기본 권한 회수는 그 역할로 `SET ROLE` 뒤 실행한다. [06 배포 기준 2](06-security.md#rows).
 - 배포 역할 외 함수 소유자가 private에 함수를 만들 때는 같은 거래 안에서 private CREATE를 임시로 주고 회수한다.
 - 이미 적용한 V 파일은 고치지 않고 새 V를 더한다. 폐기 가능한 로컬 DB임을 확인한 경우에만 볼륨을 지우고 처음부터 다시 적용한다. 초기화는 데이터를 지운다.
-- 개발용 시드는 운영에 적용되지 않는 Flyway 위치(골격 단계에서 확정)에 둔다.
+- 개발용 시드는 Flyway에 두지 않는다. 배포용 jar에 들어가지 않는 [시험 자료 도구](../../backend/README.md#seed-local)로 넣는다.
 - 클라이언트 타입은 DB에서 만들지 않고 springdoc OpenAPI 문서에서 생성한다(결정 기록 5절 순서 5). 전환 전 `supabase/types/database.types.ts` 생성 절차는 폐기했다.
 
 <a id="cloud-reapply"></a>

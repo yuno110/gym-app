@@ -47,7 +47,7 @@ public class SqlStateErrorTranslator {
 			// V38 지워진 공지의 상세(27)
 			Map.entry("GA025", ErrorCode.ANNOUNCEMENT_DELETED),
 			// 입력 문자열의 NUL(U+0000)은 jsonb에 담을 수 없다. 저장된 jsonb에는 있을 수 없으므로 언제나 입력 오류다.
-			// 본문의 NUL은 NulBodyAdvice가 먼저 거절한다. 조회 문자열의 NUL은 문자열 인자라 22021이다.
+			// 본문의 NUL은 RequestBodyCheck가 먼저 거절한다. 조회 문자열의 NUL은 문자열 인자라 22021이다.
 			Map.entry("22P05", ErrorCode.INVALID_INPUT),
 			Map.entry("22021", ErrorCode.INVALID_INPUT),
 			Map.entry("55P03", ErrorCode.TEMPORARILY_UNAVAILABLE),

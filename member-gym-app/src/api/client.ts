@@ -2,7 +2,8 @@ import { client } from '../../../contracts/generated/member/client.gen';
 import { parseBaseUrl } from './base-url';
 import { toApiResult, type ApiResult } from './result';
 
-const TIMEOUT_MS = 10_000;
+// 서버는 DB 처리를 최대 10초 기다린 뒤 503을 준다. 그 답을 받을 수 있게 조금 더 기다린다.
+const TIMEOUT_MS = 15_000;
 
 // EXPO_PUBLIC_ 값은 번들을 만들 때 글자로 바뀌므로 process.env.이름을 그대로 적어야 한다.
 client.setConfig({

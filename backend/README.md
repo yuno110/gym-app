@@ -159,13 +159,28 @@ V21 시점의 기록이다. [V22](../docs/backend/06-security.md#v22-app)에서 
 1. **접속과 비밀값** · `GYM_DB_URL`, `GYM_APP_DB_USER`, `GYM_APP_DB_PASSWORD`, `GYM_DB_DEPLOY_USER`, `GYM_DB_DEPLOY_PASSWORD`, `GYM_JWT_SECRET`, `GYM_OTP_HASH_SECRET`, `GYM_ADMIN_OTP_KEYS`, `GYM_ADMIN_ORIGINS`를 준비한다. `local`·`test` 프로필을 켜지 않는다([설정과 비밀값](#설정과-비밀값), [인증 앱의 열쇠](#admin-otp-keys)).
 2. **최고 관리자가 없는 센터** · V24 전의 자료가 있으면 AM3에서 `headIssued=false`인 센터를 찾는다([V24 배포 전 확인](#v24-deploy)).
 3. **옛 서버를 먼저 내린다** · V35 전의 서버는 이관 뒤 관리자 로그인이 실패한다. 옛 서버와 새 서버를 함께 띄우지 않는다([관리자 로그인 배포 주의](#admin-deploy)).
-4. **이관 중의 잠금** · V27은 `private.staff_events`에 열을 채우는 동안, V39는 예약 표에 색인을 만드는 동안 그 표의 쓰기를 막는다. 색인은 예약 18만 건에서 0.1초 안이었다. 예약이 많으면 이용이 적은 시간에 한다.
+4. **이관 중의 잠금** · 자료가 있는 DB에 V27~V39를 적용하는 동안 아래 표가 잠긴다. "쓰기만"이라고 적은 표는 읽을 수 있다. 자료가 많으면 이용이 적은 시간에 한다. 자세한 내용은 [버전별 설명](#v24-deploy)에 있다.
+   - V27: `private.staff_events`(열을 채우는 동안), `private`의 `center_actions`·`admin_memberships`·`accounts`, `app`의 `centers`·`membership_links`·`center_members`·`members`·`member_snapshots`·`passes`·`class_types`·`pass_holds`·`classes`·`bookings`
+   - V28: `app`의 `center_members`·`members`·`member_snapshots`·`class_types`·`classes`·`bookings`
+   - V29: `private.center_actions`, `app`의 `command_results`·`booking_events`·`classes`·`bookings`·`join_requests`
+   - V30: `app`의 `classes`·`bookings`·`center_members`·`members`·`member_snapshots`·`passes`·`pass_class_types`·`pass_holds`·`pass_ledger`
+   - V31: `private.center_actions`, `app`의 `command_results`·`classes`·`notifications`
+   - V32: `app.pass_ledger`(다시 쓰는 동안), `private.center_actions`, `app.command_results`, `app.pass_holds`
+   - V33: `private.center_actions`, `app`의 `notifications`·`command_results`·`center_admins`·`members`·`center_members`. `app.centers`는 쓰기만 기다린다
+   - V34: `private.center_actions`, `app.command_results`, `app.center_admins`, `app.center_settings`. `app.centers`와 `app.class_types`는 쓰기만 기다린다
+   - V35: `private.auth_sessions`, `private.password_failures`. `private.accounts`는 쓰기만 기다린다
+   - V36: `private.app_admins`, `private.admin_security_events`, `app.centers`. `private`의 `accounts`·`center_actions`·`staff_events`는 쓰기만 기다린다
+   - V37: `private.auth_sessions`, `app`의 `members`·`push_devices`·`center_members`·`notifications`·`command_results`
+   - V38: `app.announcements`(다시 쓰는 동안), `private.center_actions`, `app.command_results`
+   - V39: `app.bookings`의 쓰기(색인을 만드는 동안. 예약 18만 건에서 0.1초 안이었다)
 5. **앞단 프록시** · 서버는 접속한 상대의 IP로 로그인과 인증번호를 제한한다. 신뢰할 프록시가 넘긴 실제 IP만 쓰게 설정한다([관리자 로그인 배포 주의](#admin-deploy)).
 6. **접근 기록** · E6·E7은 푸시 참조를 주소의 조회 문자열로 받는다. 프록시와 서버의 접근 기록에 조회 문자열을 남기지 않는다.
 7. **연결 중계기** · 거래 단위로 연결을 나눠 쓰는 중계기(PgBouncer transaction 모드 등)를 두면 푸시 켜짐 여부가 사라질 수 있다([푸시 발송 운영](#push-delivery)). 직접 연결을 기본으로 한다.
 8. **시각 동기화** · 예약 마감과 인증 앱 번호는 서버 시계로 판정한다. NTP를 켠다.
 9. **약관과 문자** · 현행 약관 세 종류의 행이 있어야 가입과 신청이 된다. 문자 업체를 연동하기 전에는 인증번호를 보낼 수 없다.
-10. **푸시는 마지막에 켠다** · 먼저 꺼진 채로 배포한다. `GYM_PUSH_REFERENCE_KEYS`와 필요하면 `GYM_EXPO_ACCESS_TOKEN`을 모든 서버에 넣고, 실제 휴대폰으로 확인할 준비가 되면 모든 서버를 `GYM_PUSH_ENABLED=true`로 다시 시작한다. 꺼진 동안의 알림은 켠 뒤에도 보내지 않는다.
+10. **앱 버전** · 운영 O4 `private.release_version`으로 ios와 android 행을 실제 스토어 주소와 함께 넣는다. 행이 없으면 [X1](#공개-앱-버전-x1)이 503이라 회원 앱이 시작하지 못한다. 최신 빌드는 다시 낮출 수 없다.
+11. **첫 앱 관리자** · 처음 배포할 때 `admin-bootstrap create`로 한 명을 만든다([관리자 인증 실행](#admin-auth)). 센터와 최고 관리자는 이 계정으로 만든다.
+12. **푸시는 마지막에 켠다** · 먼저 꺼진 채로 배포한다. `GYM_PUSH_REFERENCE_KEYS`와 필요하면 `GYM_EXPO_ACCESS_TOKEN`을 모든 서버에 넣고, 실제 휴대폰으로 확인할 준비가 되면 모든 서버를 `GYM_PUSH_ENABLED=true`로 다시 시작한다. 꺼진 동안의 알림은 켠 뒤에도 보내지 않는다.
 
 **DB 문장 시간 제한** · `application.yml`의 `gym.db.request-statement-timeout`(10초)은 HTTP 요청에, `gym.jobs.statement-timeout`(60초)은 정기 작업에 건다. 넘은 요청은 되돌리고 503이며 로그에 `sqlState=57014`가 남는다. 넘은 작업은 다음 주기에 다시 한다. Flyway, 운영 명령, 푸시 발송에는 걸지 않는다. 대기가 1만 건을 넘는 센터의 복구(AM8)가 503이면 요청 제한을 잠시 늘린다.
 
@@ -192,7 +207,7 @@ select id, name from app.centers
  order by name, id;
 ~~~
 
-V25는 모든 기존 센터를 운영 중·상태 버전 1로 시작하고 다른 값은 바꾸지 않는다. 배포 전 확인이나 자료 수정은 필요 없다. V26은 함수와 열 권한만 바꾸고 표와 자료는 그대로 둔다. V27은 `private.staff_events`에 사건 ID 열을 더하며 기존 행을 모두 채운다. 이 열을 더하는 동안 그 표가 잠긴다. 자료 수정은 필요 없다. V28은 조회 함수·역할·열 권한만 더하고 표와 자료는 그대로 둔다. V29는 함수·역할·권한·정책을 더하고 `private.center_actions`의 검사 제약 하나를 바꾼다. 기존 행은 모두 새 제약을 통과하며 자료 수정은 필요 없다. V30은 조회 정책과 함수만 바꾸고 표와 자료는 그대로 둔다. V31은 함수·열 권한·정책과 `private.center_actions`의 검사 제약 둘을 바꾼다. 기존 행은 모두 새 제약을 통과한다. 상한보다 긴 기존 글자는 그대로 두므로 자료 수정은 필요 없다. V32는 `app.pass_ledger`의 생성 열 하나의 식을 고치고 생성 열과 외래 키를 더한다. 이관하는 동안 그 표가 잠기고 다시 쓰인다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. 빈 제목으로 만든 수업도 그대로 둔다. V33은 빈 공지 표와 역할 둘을 만들고 `app.notifications`에 외래 키를, `private.center_actions`의 동작 검사 제약에 새 동작을 더한다. `app.command_results`와 `app.center_admins`의 정책도 바꾼다. 이관하는 동안 네 표가 모두 잠긴다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. V34는 빈 템플릿 표를 만들고 `private.center_actions`의 동작 검사 제약과 `app.command_results`·`app.center_admins`·`app.center_settings`의 정책을 바꾼다. 이 네 표가 잠기고, 새 외래 키가 가리키는 `app.centers`·`app.class_types`는 쓰기만 기다린다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. V38은 `app.announcements`에 열 둘을 더하고 그 표를 한 번 다시 쓴다. 이관하는 동안 이 표와 `private.center_actions`가 잠긴다. 기존 공지와 알림의 값은 그대로이고 자료 수정은 필요 없다. V37 서버로도 업무는 그대로 되지만, 지운 공지를 여는 조회에 전용 오류 대신 500을 준다. V39는 함수를 다시 만들고 `app.bookings`에 색인 하나를 더한다. 색인을 만드는 동안 이 표의 쓰기가 기다린다. 기존 알림의 글과 센터 설정은 그대로이고 자료 수정은 필요 없다.
+V25는 모든 기존 센터를 운영 중·상태 버전 1로 시작하고 다른 값은 바꾸지 않는다. 배포 전 확인이나 자료 수정은 필요 없다. V26은 함수와 열 권한만 바꾸고 표와 자료는 그대로 둔다. V27은 `private.staff_events`에 사건 ID 열을 더하며 기존 행을 모두 채운다. 이 열을 더하는 동안 그 표가 잠긴다. 자료 수정은 필요 없다. V28은 조회 함수·역할·열 권한만 더하고 표와 자료는 그대로 둔다. V29는 함수·역할·권한·정책을 더하고 `private.center_actions`의 검사 제약 하나를 바꾼다. 기존 행은 모두 새 제약을 통과하며 자료 수정은 필요 없다. V30은 조회 정책과 함수만 바꾸고 표와 자료는 그대로 둔다. V31은 함수·열 권한·정책과 `private.center_actions`의 검사 제약 둘을 바꾼다. 기존 행은 모두 새 제약을 통과한다. 상한보다 긴 기존 글자는 그대로 두므로 자료 수정은 필요 없다. V32는 `app.pass_ledger`의 생성 열 하나의 식을 고치고 생성 열과 외래 키를 더한다. `private.center_actions`의 동작 검사 제약과 `app.command_results`·`app.pass_holds`의 정책도 바꾼다. 이관하는 동안 네 표가 모두 잠기고 `app.pass_ledger`는 다시 쓰인다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. 빈 제목으로 만든 수업도 그대로 둔다. V33은 빈 공지 표와 역할 둘을 만들고 `app.notifications`에 외래 키를, `private.center_actions`의 동작 검사 제약에 새 동작을 더한다. `app.command_results`와 `app.center_admins`의 정책도 바꾼다. 이관하는 동안 네 표가 모두 잠긴다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. V34는 빈 템플릿 표를 만들고 `private.center_actions`의 동작 검사 제약과 `app.command_results`·`app.center_admins`·`app.center_settings`의 정책을 바꾼다. 이 네 표가 잠기고, 새 외래 키가 가리키는 `app.centers`·`app.class_types`는 쓰기만 기다린다. 기존 행의 값은 그대로이고 자료 수정은 필요 없다. V38은 `app.announcements`에 열 둘을 더하고 그 표를 한 번 다시 쓴다. 이관하는 동안 이 표와 `private.center_actions`가 잠긴다. 기존 공지와 알림의 값은 그대로이고 자료 수정은 필요 없다. V37 서버로도 업무는 그대로 되지만, 지운 공지를 여는 조회에 전용 오류 대신 500을 준다. V39는 함수를 다시 만들고 `app.bookings`에 색인 하나를 더한다. 색인을 만드는 동안 이 표의 쓰기가 기다린다. 기존 알림의 글과 센터 설정은 그대로이고 자료 수정은 필요 없다.
 
 <a id="admin-auth"></a>
 
@@ -315,7 +330,7 @@ docker compose ps                          # STATUS 가 (healthy) 인지 확인
 docker compose exec db psql -U postgres -d gym -tAc "show server_version"   # 17.x
 
 .\gradlew.bat bootRun --args='--spring.profiles.active=local'
-# 기동 로그에 "Successfully applied 1 migration" 또는 "Schema ... is up to date", "Started GymBackendApplication"
+# 기동 로그에 "Successfully applied N migrations"(N은 이번에 적용한 이관 수) 또는 "Schema ... is up to date", "Started GymBackendApplication"
 
 # 다른 PowerShell 창에서
 curl.exe -s http://localhost:8080/actuator/health
@@ -325,6 +340,45 @@ curl.exe -s http://localhost:8080/actuator/health
 앱 종료는 bootRun 창에서 `Ctrl+C`.
 
 > **같은 망에 열린다**: local 프로필은 실기기(같은 와이파이의 휴대폰) 접속을 위해 앱 포트를 모든 주소(`0.0.0.0`)에 연다. 가짜 SMS와 공개된 local 키를 쓰므로 **공용 와이파이에서는 띄우지 말 것**. 이 PC에서만 열려면 `GYM_SERVER_ADDRESS=127.0.0.1`을 준다(PowerShell `$env:GYM_SERVER_ADDRESS="127.0.0.1"`, Git Bash `GYM_SERVER_ADDRESS=127.0.0.1 ./gradlew bootRun ...`). DB 포트는 항상 `127.0.0.1`에만 열린다.
+
+<a id="seed-local"></a>
+
+### 시험 자료 넣기
+
+DB를 켠 뒤 `backend/`에서 한 번 실행한다. 서버를 한 번도 띄우지 않았다면 표도 이때 만들어진다. 8080 서버는 켜 두어도 된다.
+
+~~~powershell
+.\gradlew.bat seedLocal
+~~~
+
+끝나면 로그인 정보가 화면에 나온다. **비밀번호는 모두 `Local123!`**이다. 공개 저장소에 있는 로컬 전용 값이므로 운영에서 쓰지 않는다.
+
+| 쓰는 곳 | 번호 또는 아이디 | 누구 |
+|---|---|---|
+| 회원 앱 | 010-0000-0011 | 두 센터에 등록된 회원. 센터마다 수강권이 다르다(기간권, 횟수권) |
+| 회원 앱 | 010-0000-0012 | 한강 필라테스에만 등록된 회원. 횟수권 |
+| 회원 앱 | 010-0000-0013 | 한강 필라테스의 등록 승인을 기다리는 회원 |
+| 회원 앱 | 010-0000-0014 | 가입만 하고 등록한 센터가 없는 회원 |
+| 회원 앱 | 010-0000-0001 | 비워 둔 번호. 가입 화면을 시험할 때 쓴다. 인증번호는 늘 `123456` |
+| 관리자 웹 | `local-head-1` | 한강 필라테스 최고 관리자 |
+| 관리자 웹 | `local-head-2` | 남산 피트니스 최고 관리자 |
+| 관리자 웹 | `local-coach` | 한강 필라테스 코치(일정, 명단, 출석, 공지 보기) |
+| 관리자 웹 | `local-app-admin` | 앱 관리자. 첫 로그인 때 [인증 앱](#admin-otp-keys)으로 QR을 등록한다 |
+
+- **함께 들어가는 자료** · 앞으로 14일의 수업(8일째부터는 아직 예약이 열리지 않았다), 정원이 찬 수업 둘(하나는 대기자가 있다), 지난 수업과 출석, 오늘 수업, 예약·대기·취소, 공지 셋과 알림, 약관 세 종류, 앱 버전(두 플랫폼 모두 최소 1, 최신 1)이다.
+- **다시 실행해도 된다** · 이미 있는 자료는 그대로 두고, 수업이 하나도 없는 날만 앞으로 14일까지 채운다. 며칠 지나 수업이 모두 지났으면 다시 실행한다. 직접 만든 센터, 회원, 약관, 앱 버전은 바꾸거나 지우지 않는다.
+- **앱 관리자가 이미 있으면** 새로 만들지 않고 그 계정을 그대로 쓴다. 이 도구로 만들었다면 `admin-bootstrap create`는 하지 않는다.
+- **로컬에서만 돈다** · `local` 프로필이 아니거나 DB 주소가 `127.0.0.1`·`localhost`가 아니면 아무것도 쓰지 않고 멈춘다. 배포용 jar에는 들어가지 않는다.
+- **약관 글을 화면에서 보려면** 저장소 루트에서 [약관 사이트](../terms-site/README.md#로컬-실행저장소-루트)를 띄운다. 넣은 약관의 ID와 주소(`http://127.0.0.1:8790/terms/…`)가 그 기본 주소와 같다. USB로 연결한 안드로이드 휴대폰은 `adb reverse tcp:8790 tcp:8790`을 하면 같은 주소로 열 수 있다.
+
+**처음 상태로 되돌리기** · DB를 비우고 다시 넣는다. **직접 만든 자료까지 로컬 DB의 모든 것이 지워진다.** 먼저 서버 창에서 `Ctrl+C`로 서버를 끈다. 도구가 중간에 멈췄다고 할 때도 이렇게 한다.
+
+~~~powershell
+docker compose down -v
+docker compose up -d
+docker compose ps          # (healthy)가 될 때까지 기다린다
+.\gradlew.bat seedLocal
+~~~
 
 ### Git Bash
 
@@ -497,6 +551,8 @@ curl -s -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $AT
 - `auth.SettingsTemplateConcurrencyIntegrationTest`(V34): 39와 41, 같은 템플릿의 수정·삭제, 정지와 네 변경을 두 순서로 겹친 조합, 같은 키의 동시 요청, 순서를 정하지 않은 혼합 8회.
 - `auth.CommandResultPermissionIntegrationTest`(V34): 허용되는 코치 권한 조합 441개마다 코치에게 열린 17개 동작의 X8이 권한대로 DONE 또는 거절인지 HTTP로 확인한다(약 20초).
 - `auth.MemberCarryoverIntegrationTest`(V3 이월): 04 매핑(회수 포함) 계정의 02·03 ACCESS_DENIED, A6 OTP_EXPIRED·OTP_ATTEMPTS_EXCEEDED, 가입×번호 변경 경합(T03) 뒤 31·01 번호 일치, 탈퇴×기기 등록 경합의 SESSION_INVALID, 기기 등록×갱신 토큰 재사용·로그아웃 경합의 교착 없음.
+- `seed.LocalSeedTest`: [시험 자료 도구](#seed-local)의 로그인·조회·예약, 두 번 실행, 사용자 자료 보존, 다른 프로필과 원격 DB의 거절.
+- `auth.RequestBodyLimitIntegrationTest`: 요청 본문 1MB 상한. 길이를 알린 요청과 알리지 않은 요청을 다 받기 전에 거절한다.
 - `auth.SmsProfileTest`, `auth.AuthRulesTest`: 운영 프로필의 가짜 발송기 비활성, 비밀번호·번호·최근 인증 규칙.
 - **경합 시험 반복 횟수**: `BookingConcurrencyIntegrationTest`의 N2(기본 3회)·N3(5회)·N4(6회)·N9(4회)와 `WithdrawalBookingIntegrationTest`의 N15·탈퇴×다른 회원 취소(각 4회), `DisconnectIntegrationTest`의 경합 네 시험(각 4회), `CalendarRosterResultIntegrationTest`의 N7(3회), `HoldPassConcurrencyIntegrationTest`의 다섯 시험(각 5회)은 Gradle 속성 `concurrencyRounds`(시스템 속성 `gym.test.concurrencyRounds`, 1~5000)를 주면 모두 그 횟수로 반복한다. 없으면 위 기본값이다. 05 10장의 "30회 이상 반복"은 예를 들어 `./gradlew test --rerun -PconcurrencyRounds=30 --tests "com.gymapp.auth.BookingConcurrencyIntegrationTest" --tests "com.gymapp.auth.WithdrawalBookingIntegrationTest" --tests "com.gymapp.auth.DisconnectIntegrationTest" --tests "com.gymapp.auth.CalendarRosterResultIntegrationTest" --tests "com.gymapp.auth.HoldPassConcurrencyIntegrationTest"`(PowerShell은 `.\gradlew.bat`, 같은 인자)로 돌린다. N1의 동시 인원(20명)은 반복 횟수가 아니라 바꾸지 않는다.
 - 결과 보고서: `build/reports/tests/test/index.html`.

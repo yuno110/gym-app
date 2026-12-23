@@ -1,6 +1,6 @@
 # 회원 앱 (member-gym-app)
 
-체육관 예약 서비스의 회원용 앱이에요. Expo SDK 58, React Native, TypeScript로 만들고 안드로이드와 아이폰에서 돌아가요. 지금은 켤 때 서버에서 앱 버전을 확인하고, 통과하면 하단 네 탭을 보여 줘요. 탭의 내용은 아직 비어 있고, 설정에서 밝기와 색상을 고를 수 있어요.
+체육관 예약 서비스의 회원용 앱이에요. Expo SDK 58, React Native, TypeScript로 만들고 안드로이드와 아이폰에서 돌아가요. 지금은 켤 때 서버에서 앱 버전과 로그인을 확인하고, 로그인한 회원에게 하단 네 탭을 보여 줘요. 회원은 센터를 바꿔 가며 센터별 수강권을 볼 수 있고, 등록된 센터가 없으면 탭 대신 신청 상태를 봐요. 나머지 세 탭의 내용은 아직 비어 있어요. 설정에서 밝기와 색상을 고르거나 로그아웃할 수 있어요. 회원가입, 센터 검색과 비밀번호 찾기는 아직 없어요.
 
 버전을 정한 이유와 배포 흐름은 [기술 스택 문서](../docs/foundation/01-tech-stack.md)에 있어요.
 
@@ -25,6 +25,11 @@
 | `src/dates/` | 달력의 날짜 계산. 한국 날짜를 `LocalDate`처럼 시각 없이 다뤄요 |
 | `src/api/` | 서버 호출. 화면은 SDK를 직접 부르지 않고 여기 함수를 불러요. 스프링으로 치면 외부 API를 감싼 `@Service`예요 |
 | `src/startup/` | 앱을 켤 때 하는 버전 확인. 통과해야 화면으로 보내는 점에서 스프링의 `Filter`와 비슷해요 |
+| `src/session/` | 로그인, 로그인 유지, 로그아웃. 아래 "로그인과 세션"에 설명이 있어요 |
+| `src/queries/` | 서버 조회 결과의 보관과 다시 읽기. 아래 "조회와 센터"에 설명이 있어요 |
+| `src/centers/` | 지금 센터 고르기, 센터 선택 메뉴, 센터가 없을 때의 화면, 네 탭의 공통 틀(`TabScreen`) |
+| `src/passes/` | 수강권 카드 |
+| `scripts/` | Node로 시험할 때만 쓰는 코드. 앱에는 들어가지 않아요 |
 | `licenses/` | 앱에 싣는 글꼴 Gothic A1의 라이선스(SIL OFL 1.1). 지우지 않아요 |
 | `app.json` | 앱 이름, 화면 방향, 빌드 번호 같은 앱 설정 |
 | `metro.config.js` | 앱 폴더 밖의 [회원 SDK](../contracts/generated/member/)를 Metro가 읽게 하는 설정 |
@@ -90,11 +95,79 @@ export default function AccountScreen() {
 
 | 상황 | 보이는 화면 |
 |---|---|
-| 내 빌드가 최신 이상 | 수강권 탭 |
+| 내 빌드가 최신 이상 | 로그인 화면. 로그인돼 있으면 수강권 탭 |
 | 최소 이상, 최신 미만 | "새 버전이 있어요". "나중에 하기"로 계속할 수 있어요 |
 | 최소 미만 | "업데이트가 필요해요". 업데이트해야 들어갈 수 있어요 |
-| 서버를 켜지 않았거나 버전 행이 없음 | "앱 버전을 확인하지 못했어요"와 "다시 시도" 버튼. 응답이 아예 없으면 10초 뒤에 보여요 |
+| 서버를 켜지 않았거나 버전 행이 없음 | "앱 버전을 확인하지 못했어요"와 "다시 시도" 버튼. 응답이 아예 없으면 15초 뒤에 보여요 |
 | `EXPO_PUBLIC_API_BASE_URL`이 없거나 모양이 잘못됨 | 고칠 곳을 알려 주는 개발 오류 화면 |
+
+## 로그인과 세션
+
+접근 토큰(15분)은 메모리에, 갱신 토큰(30일)은 휴대폰이 암호화하는 저장소(`expo-secure-store`)에 둬요. 비밀번호는 저장하지 않아요.
+
+| 파일 | 역할 |
+|---|---|
+| `src/api/auth.ts` | 로그인(A3), 갱신(A5), 가입 상태(02), 로그아웃(E1) 호출 |
+| `src/api/auth-tokens.ts` | 토큰 보관과 401 처리. 여러 요청이 함께 만료돼도 A5는 한 번만 보내고 각자 한 번만 다시 보내요 |
+| `src/session/session.ts` | 켤 때, 로그인, 로그아웃의 순서와 지금 상태. 화면을 모르는 일반 함수라 Node로 시험해요 |
+| `src/session/session-gate.tsx` | 상태에 맞는 화면. 로그인한 회원에게만 탭을 그려서 스프링 시큐리티의 필터와 같은 자리예요 |
+| `src/session/login-form.ts`, `login-screen.tsx` | 로그인 화면의 안내·버튼 판정과 화면 |
+| `src/session/secure-session-store.ts` | 보호 저장소 읽기와 쓰기 |
+| `src/session/current-session.ts` | 앱이 쓰는 세션 하나. `useSessionState()`로 지금 계정과 세션을 읽어요 |
+
+- 로그인이 필요한 API는 `session.call`로 불러요. 결과가 `dropped`면 로그인이 바뀌었거나 끝난 것이니 아무것도 하지 않아요.
+
+  ```ts
+  const result = await session.call((auth) => callApi((signal) => listMyCenters({ auth, signal })));
+  ```
+
+- 통신 실패로는 로그아웃하지 않아요. 서버가 A5에서 `SESSION_INVALID`라고 답할 때만 로그인 자료를 지워요.
+- 로그아웃은 요청 키를 저장하고 시작해요. 도중에 앱이 꺼져도 다음에 켤 때 이어서 끝내요.
+- 안드로이드 백업에서 로그인 자료를 빼는 설정은 `app.json`의 `expo-secure-store` 플러그인이 넣어요. 설치 파일을 만들 때 적용되므로 Expo Go에서는 확인할 수 없어요.
+
+### 실제 서버로 시험하기
+
+앱의 호출과 세션 코드를 휴대폰 없이 로컬 서버에 연결해 로그인부터 로그아웃까지 확인해요. 쓰던 DB를 건드리지 않게 다른 이름과 포트로 띄워요. Git Bash에서 실행해요.
+
+```bash
+# 1. backend/에서: 시험용 DB와 서버. 만료를 보려고 접근 토큰 수명을 5초로 줄여요
+export GYM_DB_PORT=55442 GYM_SERVER_PORT=18080 GYM_SERVER_ADDRESS=127.0.0.1
+docker compose -p gym-member-test up -d --wait
+./gradlew bootRun --args='--spring.profiles.active=local --gym.auth.jwt.access-token-ttl=5s'
+
+# 2. 새 창의 member-gym-app/에서: 앱 버전 행과 약관 행을 넣은 뒤 실행해요
+EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:18080 npm run check:server
+
+# 3. 서버를 Ctrl+C로 끄고 backend/에서: 시험용 DB를 지워요
+docker compose -p gym-member-test down -v
+```
+
+앱 버전 행(`1,1`)과 약관 행의 SQL은 [로컬 준비 문서](../docs/backend/local-setup.md#로컬-골격-실행)에 있어요. 거기 나온 `docker compose exec`에도 `-p gym-member-test`를 붙여요. 비밀번호를 일부러 틀리는 시험이 있어서 한 시간에 세 번 넘게 돌리면 서버가 로그인을 잠가요.
+
+## 조회와 센터
+
+서버에서 읽은 내용은 `@tanstack/react-query`가 메모리에 보관해요. 스프링의 `@Cacheable`처럼 키로 찾아요.
+
+| 조회 | 키 |
+|---|---|
+| 내 센터(09) | `[계정 ID, 세션 ID, 'my-centers']` |
+| 수강권(17) | `[계정 ID, 세션 ID, 'center', 센터 ID, 'passes']` |
+
+- **키가 섞임을 막아요.** 센터나 계정이 다르면 다른 칸이라, 늦게 온 이전 센터의 응답이 지금 화면에 들어오지 않아요. 로그아웃하거나 세션이 끝나면 모두 비워요.
+- **센터 고르기**는 `src/centers/center-view.ts`의 `chooseCenter`가 해요. 고른 센터가 내 센터 목록에 있으면 그대로, 없으면 첫 센터예요. 고른 값은 메모리에만 있어서 앱을 다시 켜면 첫 센터부터 보여요. 화면에서는 `useCenters()`로 읽어요.
+- **다시 읽는 때**는 앱으로 돌아왔을 때, 인터넷이 다시 연결됐을 때, 화면을 당겼을 때예요. 내 센터와 지금 보이는 탭만 읽고, 실패해도 보이던 내용은 남겨요. 자동 재시도는 하지 않아요.
+- **센터 안의 새 조회**는 `src/queries/member-queries.ts`에 `passes`처럼 더해요. `readInCenter`로 부르면 센터를 이용할 수 없게 됐을 때(`ACCESS_DENIED`) 내용을 지우고 내 센터부터 다시 읽어요.
+
+### 시험 자료로 보기
+
+서버의 DB에 [시험 자료](../backend/README.md#seed-local)를 넣으면 앱 버전 행까지 함께 들어가요. `backend/`에서 `.\gradlew.bat seedLocal`을 실행하고 앱에서 아래 번호로 로그인해요. 비밀번호는 위 문서에 있어요. DB 포트를 바꿔 띄웠다면 `seedLocal`에도 같은 `GYM_DB_PORT`를 줘요.
+
+| 번호 | 보이는 것 |
+|---|---|
+| 010-0000-0011 | 두 센터. 위의 센터 이름을 눌러 바꾸면 수강권도 바뀌어요 |
+| 010-0000-0012 | 한 센터 |
+| 010-0000-0013 | 센터 없음, 승인을 기다리는 신청 |
+| 010-0000-0014 | 센터 없음, 신청 없음 |
 
 ## 휴대폰에서 열기
 
@@ -102,7 +175,7 @@ export default function AccountScreen() {
 2. 휴대폰과 PC를 같은 와이파이에 연결해요.
 3. 아이폰이라면 아래 표의 로그인을 먼저 해요.
 4. 이 폴더에서 `npm start`를 실행하면 터미널에 QR 코드가 나와요.
-5. 휴대폰으로 QR 코드를 찍어요. 서버까지 연결했다면 수강권 탭이 보여요. 서버를 켜지 않았다면 "앱 버전을 확인하지 못했어요"가 보여요.
+5. 휴대폰으로 QR 코드를 찍어요. 서버까지 연결했다면 로그인 화면이 보여요. 서버를 켜지 않았다면 "앱 버전을 확인하지 못했어요"가 보여요.
 
 | | 안드로이드 | 아이폰 |
 |---|---|---|
@@ -115,6 +188,15 @@ export default function AccountScreen() {
 
 - Windows 방화벽이 Node.js 연결을 물으면 개인 네트워크를 허용해요.
 - 그래도 안 되면 PC에서 `npx expo login`으로 Expo 계정에 먼저 로그인하고 `npx expo start --tunnel`로 켜요. 외부 서버를 거쳐 연결하는 방식이라 조금 느려요.
+
+### 에뮬레이터로 열기
+
+휴대폰이 없으면 PC 안의 가상 안드로이드 폰으로 봐요.
+
+1. Android Studio의 Device Manager에서 가상 기기를 만들어 켜요. 메모리를 많이 쓰니 한 대만 켜고, 다 보면 꺼요.
+2. `npm start`를 켠 터미널에서 `a`를 눌러요. Expo Go가 없으면 설치한 뒤 앱을 열어요.
+
+`.env.local`의 주소는 휴대폰에서 쓰던 PC의 와이파이 IP 그대로 두면 돼요.
 
 ## 검사
 

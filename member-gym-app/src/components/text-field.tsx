@@ -8,6 +8,9 @@ import { Icon } from './icon';
 import { InlineAction } from './inline-action';
 import { Text } from './text';
 
+/** 누른 칸의 테두리와 키보드 사이에 남기는 여유 */
+const REVEAL = space.s12;
+
 type Props = Pick<
   TextInputProps,
   | 'autoComplete'
@@ -126,10 +129,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.r18,
   },
   focused: { outlineStyle: 'solid', outlineWidth: size.focusWidth },
+  // 휴대폰은 누른 입력칸이 보일 만큼만 화면을 올린다. 칸을 테두리보다 위아래로 REVEAL만큼 크게
+  // 잡아 두면(보이는 모양은 같다) 테두리와 키보드 사이에 그만큼 여유가 남는다.
   input: {
     flex: 1,
     minWidth: 0,
-    minHeight: 52,
+    minHeight: 52 + 2 * REVEAL,
+    marginVertical: -REVEAL,
     paddingVertical: 0,
     paddingLeft: space.s16,
     paddingRight: space.s8,

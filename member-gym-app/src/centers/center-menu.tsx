@@ -1,0 +1,128 @@
+import { useEffect, useRef, type RefObject } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type HostInstance,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { focusForReader, useReduceMotion } from '../components/accessibility';
+import { Text } from '../components/text';
+import { Touchable } from '../components/touchable';
+import { radius, size, space } from '../theme/sizes';
+import { useTheme } from '../theme/theme-provider';
+import type { Center } from './center-view';
+
+type Props = {
+  visible: boolean;
+  centers: Center[];
+  selectedId: string;
+  onSelect: (centerId: string) => void;
+  /** 바깥 누름과 안드로이드 뒤로 가기. 선택은 그대로다. */
+  onClose: () => void;
+  /** 닫은 뒤 낭독 초점이 돌아갈 상단 바의 센터 이름 */
+  returnFocusRef: RefObject<HostInstance | null>;
+};
+
+/** 상단 바의 센터 이름을 누르면 바로 아래에 펼쳐지는 센터 고르기 목록 */
+export function CenterMenu({ visible, returnFocusRef, onClose, ...list }: Props) {
+  const { colors } = useTheme();
+  const { top } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const reduceMotion = useReduceMotion();
+
+  useEffect(() => {
+    if (!visible) return;
+    return () => {
+      setTimeout(() => focusForReader(returnFocusRef), 100);
+    };
+  }, [visible, returnFocusRef]);
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType={reduceMotion ? 'none' : 'fade'}
+      onRequestClose={onClose}
+    >
+      <View style={styles.fill} accessibilityViewIsModal>
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no"
+          onPress={onClose}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
+        />
+        <View
+          style={[
+            styles.menu,
+            { top: top + size.barHeight + space.s4, maxHeight: height * 0.7 },
+            { backgroundColor: colors.surface },
+          ]}
+        >
+          <CenterList {...list} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function CenterList({
+  centers,
+  selectedId,
+  onSelect,
+}: Pick<Props, 'centers' | 'selectedId' | 'onSelect'>) {
+  const titleRef = useRef<HostInstance>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => focusForReader(titleRef), 300);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <ScrollView contentContainerStyle={styles.list}>
+      <Text ref={titleRef} variant="heading18" accessibilityRole="header" style={styles.title}>
+        센터 선택
+      </Text>
+      {centers.map(({ centerId, name }) => {
+        const selected = centerId === selectedId;
+        return (
+          <Touchable
+            key={centerId}
+            accessibilityLabel={selected ? `${name}, 선택됨` : name}
+            onPress={() => onSelect(centerId)}
+            background={selected ? 'accentSoft' : undefined}
+            pressedBackground="fill"
+            style={styles.row}
+          >
+            <Text variant="body16">{selected ? `✓ ${name}` : name}</Text>
+          </Touchable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  menu: {
+    position: 'absolute',
+    left: space.s16,
+    right: space.s16,
+    borderRadius: radius.r24,
+    overflow: 'hidden',
+  },
+  list: { padding: space.s10, gap: space.s4 },
+  title: { paddingTop: space.s10, paddingHorizontal: space.s12, paddingBottom: space.s8 },
+  row: {
+    minHeight: 56,
+    justifyContent: 'center',
+    paddingVertical: space.s10,
+    paddingHorizontal: space.s12,
+    borderRadius: radius.r18,
+  },
+});

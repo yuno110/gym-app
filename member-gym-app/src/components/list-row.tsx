@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { StyleSheet, View, type HostInstance } from 'react-native';
 
 import { radius, space } from '../theme/sizes';
 import { useTheme } from '../theme/theme-provider';
@@ -17,6 +17,7 @@ type Props = {
   /** 이 글이 있으면 막힌 줄이고, 이름 아래에 사유로 보인다. */
   disabledReason?: string;
   busy?: boolean;
+  ref?: Ref<HostInstance>;
 };
 
 /** 누르면 다음 화면으로 가는 한 줄. 행 전체가 버튼 하나다. */
@@ -27,12 +28,14 @@ export function ListRow({
   grouped = false,
   disabledReason,
   busy = false,
+  ref,
 }: Props) {
   const off = disabledReason !== undefined;
   const below = disabledReason ?? description;
   const background = off && !busy ? 'disabledBg' : 'surface';
   return (
     <Touchable
+      ref={ref}
       accessibilityLabel={[title, below, busy && '처리 중'].filter(Boolean).join(', ')}
       accessibilityState={{ busy, disabled: off || busy }}
       disabled={off || busy}
