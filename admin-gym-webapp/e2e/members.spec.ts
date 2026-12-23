@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
 import type { StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
-import { disconnect, notOurs, reject } from './fake/auth'
+import { disconnect, notOurs, reject, type FakeAuth } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
-import { menus, move } from './fake/frame'
+import { menus, move, watchFor } from './fake/frame'
 import { button } from './fake/login'
-import { booking, crowd, monthPass, parts, pass, PEOPLE, personOf, TODAY, useMembers } from './fake/members'
+import { booking, crowd, LONG_NAMES, monthPass, parts, pass, PEOPLE, personOf, TODAY, useMembers } from './fake/members'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
@@ -27,6 +27,36 @@ const accessDenied = reject(403, 'ACCESS_DENIED')
 
 const resize = (page: Page, width: number) => page.setViewportSize({ width, height: 800 })
 const row = (page: Page, name: string) => parts(page).list.getByRole('link', { name })
+/** 상세가 거절돼 목록으로 돌아온 까닭. 결과 알림으로 나온다. */
+const RETURNED = '회원 정보를 볼 수 없어 목록으로 돌아왔어요'
+const toast = (page: Page) => page.getByRole('status').filter({ hasText: RETURNED })
+/** 보낸 조회의 답이 모두 화면에 닿을 때까지 기다린다. */
+const settled = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        async (query) => ((await import(query)) as typeof import('../src/lib/query')).queryClient.isFetching(),
+        '/src/lib/query.ts',
+      ),
+    )
+    .toBe(0)
+
+/** 한글 입력기. compose는 조합하는 글자를 바꾸고, finish는 그 글자로 조합을 끝낸다. */
+async function openIme(page: Page) {
+  const keyboard = await page.context().newCDPSession(page)
+  return {
+    compose: (text: string) =>
+      keyboard.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }),
+    finish: (text: string) => keyboard.send('Input.insertText', { text }),
+  }
+}
+
+/** 수업 상세로 가는 것까지만 보는 시험이 쓴다. 수업의 내용은 classes.spec.ts가 본다. */
+function leaveClassUnread(server: FakeAuth) {
+  server.always('classes', unavailable)
+  server.always('roster', unavailable)
+}
+
 const back = (page: Page) => page.getByRole('link', { name: '회원 목록으로' })
 
 test.describe('AW-12 회원 목록', () => {
@@ -368,6 +398,28 @@ test.describe('AW-12 검색 보내기', () => {
     await expect(phoneField).toHaveValue('0106')
   })
 
+  test('두 칸을 모두 적고 폭을 줄인 뒤 이어 적어도 이름과 번호를 따로 보낸다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsHead(page, server, { path: LIST })
+    const { oneField, nameField, phoneField, rows } = parts(page)
+    await nameField.fill('김가상')
+    await phoneField.fill('010')
+    await expect(rows).toHaveCount(2)
+    await resize(page, 360)
+    await oneField.press('End')
+    await oneField.pressSequentially('00000103')
+    await expect(oneField).toHaveValue('김가상 01000000103')
+    await expect(rows).toHaveText(['김가상010-0000-0103 · 1995-07-02등록됨'])
+    expect(server.bodies('query').at(-1)).toStrictEqual({
+      name: '김가상',
+      phoneDigits: '01000000103',
+      statuses: ['active'],
+    })
+    await resize(page, 1440)
+    await expect(nameField).toHaveValue('김가상')
+    await expect(phoneField).toHaveValue('01000000103')
+  })
+
   test('입력을 멈춘 뒤 0.3초에 마지막 값만 한 번 보낸다', async ({ page, server }) => {
     useMembers(server)
     await page.clock.install()
@@ -387,40 +439,235 @@ test.describe('AW-12 검색 보내기', () => {
     await expect(rows).toHaveCount(1)
   })
 
-  test('한글을 조합하는 동안에는 아무리 기다려도 보내지 않고, 조합이 끝나면 보낸다', async ({ page, server }) => {
+  test('한글을 조합하는 중이어도 0.3초 멈추면 마지막 글자만 보내고, 그 글자로 조합이 끝나면 다시 보내지 않는다', async ({
+    page,
+    server,
+  }) => {
     useMembers(server)
     await page.clock.install()
     await openAsHead(page, server, { path: LIST })
     const { nameField, rows } = parts(page)
     await expect(rows).toHaveCount(10)
+    await page.clock.pauseAt(new Date(Date.now() + 60_000))
     server.forget()
     await nameField.focus()
-    const keyboard = await page.context().newCDPSession(page)
+    const { compose, finish } = await openIme(page)
     for (const text of ['ㄱ', '기', '김']) {
-      await keyboard.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 })
+      await compose(text)
       await expect(nameField).toHaveValue(text)
-      await page.clock.runFor(2_000)
+      await page.clock.runFor(250)
     }
     expect(server.calls()).toEqual([])
-    await expect(rows).toHaveCount(10)
-    await keyboard.send('Input.insertText', { text: '김' })
+    await page.clock.runFor(60)
+    await expect.poll(() => server.bodies('query')).toEqual([{ name: '김', statuses: ['active'] }])
+    await page.clock.resume()
+    await expect(rows).toHaveCount(2)
+    await finish('김')
+    await page.clock.runFor(2_000)
     await expect(rows).toHaveCount(2)
     expect(server.bodies('query')).toEqual([{ name: '김', statuses: ['active'] }])
   })
 
-  test('조합하는 동안에는 번호 오류를 알리지 않는다', async ({ page, server }) => {
+  test('조합 중 0명: 읽는 동안에도 앞의 목록, 인원, 펼친 만큼을 두고, 같은 글자로 조합이 끝나면 없다고 한다', async ({
+    page,
+    server,
+  }) => {
+    useMembers(server, crowd(120))
+    await openAsHead(page, server, { path: LIST })
+    const { list, nameField, rows, count } = parts(page)
+    await button(page, '50명 더 보기').click()
+    await expect(rows).toHaveCount(100)
+    server.forget()
+    const [loading, none] = [await watchFor(page, LOADING), await watchFor(page, NONE.slice(0, 15))]
+    const { compose, finish } = await openIme(page)
+    const expectSame = async () => {
+      await expect(rows).toHaveCount(100)
+      await expect(count).toHaveText('120명')
+      await expect(button(page, /더 보기$/)).toHaveText('20명 더 보기')
+      await expect(list.locator('[inert]')).toHaveCount(0)
+    }
+
+    await nameField.focus()
+    const held = server.hold('query')
+    await compose('ㅋ')
+    await held.arrived
+    await expectSame()
+    held.release()
+    await settled(page)
+    await expectSame()
+    expect([await loading(), await none()]).toEqual([0, 0])
+
+    await finish('ㅋ')
+    await expect(list).toContainText(`${NONE}검색 지우기`)
+    await expect(rows).toHaveCount(0)
+    await expect(count).toHaveCount(0)
+    expect(server.bodies('query')).toEqual([{ name: 'ㅋ', statuses: ['active'] }])
+  })
+
+  test('조합 중 0명: 받침이 다음 글자로 넘어가는 동안에도 없다고 하지 않고, 결과가 있으면 바로 보인다', async ({
+    page,
+    server,
+  }) => {
     useMembers(server)
+    await openAsHead(page, server, { path: LIST })
+    const { nameField, rows } = parts(page)
+    await expect(rows).toHaveCount(10)
+    const none = await watchFor(page, NONE.slice(0, 15))
+    const { compose, finish } = await openIme(page)
+    const pause = async (typed: string, shown: number) => {
+      await expect(nameField).toHaveValue(typed)
+      await expect.poll(() => server.bodies('query').at(-1)).toStrictEqual({ name: typed, statuses: ['active'] })
+      await settled(page)
+      await expect(rows).toHaveCount(shown)
+    }
+    await nameField.focus()
+    await compose('ㄱ')
+    await pause('ㄱ', 10)
+    await compose('김')
+    await pause('김', 2)
+    await finish('김')
+    await compose('각')
+    await pause('김각', 2)
+    await finish('가')
+    await compose('사')
+    await pause('김가사', 2)
+    await compose('상')
+    await pause('김가상', 2)
+    expect(await none()).toBe(0)
+  })
+
+  test('조합 중 읽기: 응답이 오기 전에 다음 글자로 넘어가도 앞의 목록이 깜빡이지 않는다', async ({ page, server }) => {
+    useMembers(server)
+    await page.clock.install()
+    await openAsHead(page, server, { path: LIST })
+    const { nameField, rows } = parts(page)
+    await expect(rows).toHaveCount(10)
+    await page.clock.pauseAt(new Date(Date.now() + 60_000))
+    const loading = await watchFor(page, LOADING)
+    const { compose, finish } = await openIme(page)
+    const held = server.hold('query')
+    await nameField.focus()
+    await compose('김')
+    await page.clock.runFor(310)
+    await held.arrived
+    await finish('김')
+    await compose('가')
+    await expect(nameField).toHaveValue('김가')
+    await expect(rows).toHaveCount(10)
+    await page.clock.resume()
+    await expect(rows).toHaveCount(2)
+    held.release()
+    await settled(page)
+    await expect(rows).toHaveCount(2)
+    expect(await loading()).toBe(0)
+  })
+
+  test('조합 중 0명: 새로 고른 상태로 아직 찾지 않았으면 고르지 않은 상태의 회원을 남기지 않는다', async ({ page, server }) => {
+    useMembers(server)
+    await page.clock.install()
+    await openAsHead(page, server, { path: LIST })
+    const { list, nameField, rows, status } = parts(page)
+    await expect(rows).toHaveCount(10)
+    await page.clock.pauseAt(new Date(Date.now() + 60_000))
+    await status('탈퇴').check()
+    await status('등록됨').uncheck()
+    await nameField.focus()
+    const { compose } = await openIme(page)
+    await compose('강')
+    await page.clock.runFor(310)
+    await expect.poll(() => server.bodies('query').at(-1)).toStrictEqual({ name: '강', statuses: ['withdrawn'] })
+    await page.clock.resume()
+    await expect(list).toContainText(NONE)
+    await expect(rows).toHaveCount(0)
+  })
+
+  test('조합 중 오류: 읽지 못했거나 서버가 조건을 거절하면 앞의 목록으로 가리지 않고 알린다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsHead(page, server, { path: LIST })
+    const { list, nameField, rows } = parts(page)
+    await expect(rows).toHaveCount(10)
+    const { compose } = await openIme(page)
+    await nameField.focus()
+    server.next('query', unavailable, reject(400, 'INVALID_INPUT'))
+    await compose('ㄱ')
+    await expect(list.getByRole('alert')).toHaveText(FAILED)
+    await expect(rows).toHaveCount(0)
+    await compose('기')
+    await expect(list.getByRole('alert')).toHaveText('검색 조건을 고쳐 주세요')
+    await expect(rows).toHaveCount(0)
+    await compose('김')
+    await expect(rows).toHaveCount(2)
+    await expect(list.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('번호 칸에서 조합하는 동안에는 기다려도 보내지 않고 오류도 알리지 않으며, 조합이 끝나면 알린다', async ({
+    page,
+    server,
+  }) => {
+    useMembers(server)
+    await page.clock.install()
     await openAsHead(page, server, { path: LIST })
     const { phoneField, list, rows } = parts(page)
     await expect(rows).toHaveCount(10)
+    server.forget()
     await phoneField.focus()
-    const keyboard = await page.context().newCDPSession(page)
-    await keyboard.send('Input.imeSetComposition', { text: '가', selectionStart: 1, selectionEnd: 1 })
+    const { compose, finish } = await openIme(page)
+    await compose('가')
     await expect(phoneField).toHaveValue('가')
+    await page.clock.runFor(2_000)
     await expect(list.getByRole('alert')).toHaveCount(0)
     await expect(rows).toHaveCount(10)
-    await keyboard.send('Input.insertText', { text: '가' })
-    await expect(list.getByRole('alert')).toBeVisible()
+    await finish('가')
+    await expect(list.getByRole('alert')).toHaveText('숫자만 12자리까지 입력해 주세요.')
+    expect(server.calls()).toEqual([])
+  })
+
+  test('조합 중 0명: 센터를 바꾸면 앞 센터의 목록을 남기지 않는다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsAppAdminInCenter(page, server, { path: LIST })
+    const { nameField, rows, list } = parts(page)
+    await expect(rows).toHaveCount(10)
+    const { compose } = await openIme(page)
+    await nameField.focus()
+    await compose('ㅋ')
+    await expect.poll(() => server.bodies('query').length).toBe(2)
+    await settled(page)
+    await expect(rows).toHaveCount(10)
+
+    await (await openSwitch(page, staffCenter('c1'))).getByRole('button', { name: '가상 센터 c2' }).click()
+    await expect(page).toHaveURL('/centers/c2/classes')
+    useMembers(server, [personOf('m9')])
+    const old = await watchFor(page, '강예시')
+    const held = server.hold('query')
+    await move(page, '/centers/c2/members')
+    await held.arrived
+    await nameField.focus()
+    await compose('ㅋ')
+    await expect(list.getByRole('status')).toHaveText(LOADING)
+    await expect.poll(() => server.bodies('query').length).toBe(4)
+    held.release()
+    await expect(list).toContainText(NONE)
+    expect(await old()).toBe(0)
+  })
+
+  test('조합 중 403: 앞의 목록을 버리고 첫 화면으로 가며, 다시 열어도 남아 있지 않다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsHead(page, server, { path: LIST })
+    const { nameField, rows, list } = parts(page)
+    await expect(rows).toHaveCount(10)
+    const { compose } = await openIme(page)
+    await nameField.focus()
+    server.next('query', accessDenied)
+    await compose('ㅋ')
+    await expect(page).toHaveURL('/centers/c1/classes')
+    const held = server.hold('query')
+    await move(page, LIST)
+    await held.arrived
+    await expect(list.getByRole('status')).toHaveText(LOADING)
+    await expect(rows).toHaveCount(0)
+    await expect(nameField).toHaveValue('')
+    held.release()
+    await expect(rows).toHaveCount(10)
   })
 
   test('늦은 응답: 앞 조건의 응답이 나중에 와도 지금 조건의 결과가 남는다', async ({ page, server }) => {
@@ -539,6 +786,7 @@ test.describe('AW-13 회원 상세', () => {
 
   test('AW-13 수업 보기: 그 수업의 상세로 간다', async ({ page, server }) => {
     useMembers(server)
+    leaveClassUnread(server)
     await openAsHead(page, server, { path: DETAIL })
     await page.getByRole('link', { name: '2027-01-12(화) 07:00~07:50 모닝 리포머 수업 보기' }).click()
     await expect(page).toHaveURL('/centers/c1/classes/k3?date=2027-01-12')
@@ -546,6 +794,7 @@ test.describe('AW-13 회원 상세', () => {
 
   test('AW-13 open: 휴대폰에서 예약 카드를 누르면 수업 보기가 펼쳐지고 한 장만 열린다', async ({ page, server }) => {
     useMembers(server)
+    leaveClassUnread(server)
     await resize(page, 360)
     await openAsHead(page, server, { path: DETAIL })
     const link = page.getByRole('link', { name: /수업 보기$/ })
@@ -565,6 +814,57 @@ test.describe('AW-13 회원 상세', () => {
     await link.click()
     await expect(page).toHaveURL('/centers/c1/classes/k3?date=2027-01-12')
   })
+
+  test('AW-13 open: 다시 읽은 뒤 다른 예약이 펼쳐지지 않고, 달라진 것이 없으면 그대로 펼쳐져 있다', async ({ page, server }) => {
+    const later = ['저녁 리포머', '주말 요가'].map((title, index) => booking(`k${index + 5}`, '2027-01-14', `1${index}:00`, title))
+    const member = { ...personOf('m6'), bookings: later }
+    useMembers(server, [member])
+    await resize(page, 360)
+    await openAsHead(page, server, { path: DETAIL })
+    const reload = async () => {
+      const response = page.waitForResponse('**/members/m6')
+      await button(page, '회원 상세 다시 읽기').click()
+      await (await response).finished()
+      await settled(page)
+    }
+    const opened = button(page, /할 일 접기$/)
+    await button(page, '저녁 리포머, 할 일 펼치기').click()
+    await reload()
+    await expect(opened).toHaveAccessibleName('저녁 리포머, 할 일 접기')
+
+    useMembers(server, [{ ...member, bookings: [booking('k4', '2027-01-13', '10:00', '매트 베이직'), ...later] }])
+    await reload()
+    await expect(button(page, '매트 베이직, 할 일 펼치기')).toBeVisible()
+    await expect(opened).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /수업 보기$/ })).toHaveCount(0)
+  })
+
+  for (const [kind, long] of [
+    ['띄어 쓴', LONG_NAMES.spaced],
+    ['붙여 쓴', LONG_NAMES.joined],
+  ] as const) {
+    test(`긴 글: ${kind} 100자의 회원, 수강권, 수업 이름이 목록과 상세에서 넘치지 않는다`, async ({ page, server }) => {
+      expect(long).toHaveLength(100)
+      const member = {
+        ...personOf('m6'),
+        name: long,
+        passes: [pass({ name: long }), monthPass({ name: long })],
+        bookings: [booking('k3', TODAY, '07:00', long), booking('k4', TODAY, '10:00', '매트 베이직', { status: 'waiting' })],
+      }
+      useMembers(server, [member, personOf('m9')])
+      await openAsHead(page, server, { path: LIST })
+      await expect(parts(page).rows).toHaveCount(2)
+      await look(page, ALL_WIDTHS)
+      await move(page, DETAIL)
+      const { name, bookings } = parts(page)
+      await expect(name).toHaveText(long)
+      await expect(bookings.filter({ hasText: '매트 베이직' })).toContainText(`10:00~10:50 · ${long}`)
+      await look(page, ALL_WIDTHS)
+      await resize(page, 360)
+      await button(page, '매트 베이직, 할 일 펼치기').click()
+      await look(page, [360])
+    })
+  }
 
   test('AW-13 past: 지난 예약 보기로 전체를 열고 다시 오늘 이후만 본다', async ({ page, server }) => {
     useMembers(server)
@@ -827,7 +1127,7 @@ test.describe('AW-13 드나들기', () => {
 })
 
 test.describe('AW-13 403', () => {
-  test('권한을 다시 확인하고 회원 목록으로 간다. 없는 회원이라고 말하지 않는다', async ({ page, server }) => {
+  test('권한을 다시 확인하고 회원 목록으로 가서 까닭을 알린다. 없는 회원이라고 말하지 않는다', async ({ page, server }) => {
     useMembers(server)
     await openAsHead(page, server)
     server.forget()
@@ -838,12 +1138,70 @@ test.describe('AW-13 403', () => {
     await expect(rows).toHaveCount(10)
     await expect(title).toBeFocused()
     await expect(detail).toHaveText(PICK)
-    expect(server.calls().toSorted()).toEqual(['centers', 'm99', 'me', 'query', 'query'])
+    await expect(toast(page)).toHaveText(RETURNED)
+    // 첫 화면인 수업 일정의 조회는 언제 나갔는지에 따라 섞일 수 있어 뺀다.
+    const calls = () => server.calls().filter((name) => name !== 'classes')
+    expect(calls().toSorted()).toEqual(['centers', 'm99', 'me', 'query', 'query'])
+    await look(page, [360, 1440])
+    await expect(toast(page)).toBeVisible()
+    await expect(toast(page)).toHaveCount(0)
     // 확인한 뒤에도 같은 회원이 거절되면 되풀이하지 않고 오류로 보인다.
     server.forget()
     await move(page, `${LIST}/m99`)
     await expect(detail.getByRole('alert')).toHaveText(DETAIL_FAILED)
+    await expect(toast(page)).toHaveCount(0)
     expect(server.calls()).toEqual(['m99'])
+  })
+
+  test('확인에 실패했다가 다시 시도해 목록으로 가도 까닭을 알린다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsHead(page, server, { path: DETAIL })
+    await expect(parts(page).name).toHaveText('알렉산드라 마리아 가상로바')
+    server.next('m6', accessDenied)
+    server.next('me', unavailable)
+    await button(page, '회원 상세 다시 읽기').click()
+    await expect(page.getByText('로그인한 계정을 확인하지 못했어요.')).toBeVisible()
+    await expect(toast(page)).toHaveCount(0)
+    await button(page, '다시 시도').click()
+    await expect(page).toHaveURL(LIST)
+    await expect(toast(page)).toHaveText(RETURNED)
+  })
+
+  test('돌아온 목록도 거절돼 첫 화면으로 가면 목록으로 돌아왔다는 알림을 거둔다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsHead(page, server, { path: DETAIL })
+    await expect(parts(page).name).toHaveText('알렉산드라 마리아 가상로바')
+    server.next('m6', accessDenied)
+    const held = server.hold('query')
+    await button(page, '회원 상세 다시 읽기').click()
+    await held.arrived
+    await expect(toast(page)).toHaveText(RETURNED)
+    server.next('query', accessDenied)
+    held.release()
+    await expect(page).toHaveURL('/centers/c1/classes')
+    await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+    await expect(toast(page)).toHaveCount(0, { timeout: 500 })
+  })
+
+  test('떠난 회원의 늦은 403은 지금 화면을 그대로 두고 알리지도 않는다', async ({ page, server }) => {
+    useMembers(server)
+    await openAsHead(page, server, { path: LIST })
+    const told = await watchFor(page, RETURNED)
+    const held = server.hold('m1')
+    server.next('m1', accessDenied)
+    await row(page, '강예시').click()
+    await held.arrived
+    await row(page, '서보기').click()
+    const { name } = parts(page)
+    await expect(name).toHaveText('서보기')
+    server.forget()
+    const late = page.waitForResponse('**/members/m1')
+    held.release()
+    await (await late).finished()
+    await row(page, '최가상').click()
+    await expect(name).toHaveText('최가상')
+    expect(server.calls()).toEqual(['m9'])
+    expect(await told()).toBe(0)
   })
 
   test('그사이 회원 조회를 잃었으면 첫 화면으로 간다', async ({ page, server }) => {
@@ -851,6 +1209,7 @@ test.describe('AW-13 403', () => {
     await openAsCoach(page, server, ['schedule_read', 'member_read'], { path: DETAIL })
     const { name, main } = parts(page)
     await expect(name).toHaveText('알렉산드라 마리아 가상로바')
+    const told = await watchFor(page, RETURNED)
     server.next('m6', accessDenied)
     server.use({
       accountId: 'account-coach',
@@ -865,6 +1224,8 @@ test.describe('AW-13 403', () => {
     await button(page, '회원 상세 다시 읽기').click()
     await expect(page).toHaveURL('/centers/c1/classes')
     await expect(main).not.toContainText('알렉산드라')
+    await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+    expect(await told()).toBe(0)
     await expect(menus(page).rail.getByRole('link', { name: '회원' })).toHaveCount(0)
   })
 
@@ -877,6 +1238,7 @@ test.describe('AW-13 403', () => {
     await button(page, '회원 상세 다시 읽기').click()
     await expect(page).toHaveURL(LIST)
     await expect(rows).toHaveCount(10)
+    await expect(toast(page)).toHaveText(RETURNED)
     await expect(page.getByRole('banner')).toContainText('가상 센터 c1')
   })
 
@@ -885,8 +1247,11 @@ test.describe('AW-13 403', () => {
     await openAsHead(page, server, { path: LIST })
     await expect(parts(page).rows).toHaveCount(10)
     server.next('query', accessDenied)
+    const told = await watchFor(page, RETURNED)
     await button(page, '회원 목록 다시 읽기').click()
     await expect(page).toHaveURL('/centers/c1/classes')
+    await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+    expect(await told()).toBe(0)
   })
 })
 

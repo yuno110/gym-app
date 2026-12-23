@@ -76,14 +76,15 @@ type Fixtures = {
   workScreens: boolean
 }
 
-/** 가짜 로그인 서버와 함께 여는 화면. 시험이 끝나면 콘솔과 저장소에 남은 것이 없는지 본다. */
+/** 가짜 로그인 서버와 함께 여는 화면. 시험이 끝나면 답을 정하지 않은 조회와 콘솔, 저장소에 남은 것이 없는지 본다. */
 export const test = base.extend<Fixtures>({
   workScreens: [false, { option: true }],
   server: async ({ context }, provide) => provide(await fakeAuth(context)),
-  page: async ({ page, server: _server, workScreens }, provide) => {
+  page: async ({ page, server, workScreens }, provide) => {
     if (!workScreens) await hideWorkScreens(page.context())
     const problems = watchConsole(page)
     await provide(page)
+    expect(server.unknown, '가짜 서버에 답을 정하지 않은 요청').toEqual([])
     expect(problems).toEqual([])
     await expectNothingStored(page)
   },
@@ -93,7 +94,7 @@ export { expect }
 
 const HEIGHTS: Record<number, number> = { 360: 760, 768: 1024, 1024: 768, 1440: 900 }
 
-/** 지금 상태를 폭마다 본다. 가로로 넘치지 않고, 누르는 영역이 44px 이상이고, axe 위반이 없어야 한다. */
+/** 지금 상태를 폭마다 본다. 화면도 그 안에서 스크롤하는 자리도 가로로 넘치지 않고, 누르는 영역이 44px 이상이고, axe 위반이 없어야 한다. */
 export async function look(page: Page, widths = [360, 1440]) {
   for (const width of widths) {
     await page.setViewportSize({ width, height: HEIGHTS[width] ?? 800 })
@@ -111,12 +112,16 @@ export async function look(page: Page, widths = [360, 1440]) {
       return {
         overflow: document.documentElement.scrollWidth - limit,
         outside: boxes.filter(({ box }) => box.left < -0.5 || box.right > limit + 0.5).map(describe),
+        // PC의 목록과 상세처럼 따로 스크롤하는 자리는 안에서 넘쳐도 화면 밖으로 나가지 않는다.
+        sideways: boxes
+          .filter(({ element }) => /auto|scroll/.test(getComputedStyle(element).overflowX) && element.scrollWidth > element.clientWidth)
+          .map(describe),
         small: boxes
           .filter(({ element, box }) => element.matches('button, input, a') && touchHeight(element, box) < 44)
           .map(describe),
       }
     })
-    expect(found, `${width}px`).toEqual({ overflow: 0, outside: [], small: [] })
+    expect(found, `${width}px`).toEqual({ overflow: 0, outside: [], sideways: [], small: [] })
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
     expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)]), `${width}px axe`).toEqual([])
   }

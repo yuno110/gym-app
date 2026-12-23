@@ -159,6 +159,9 @@ export const crowd = (count: number) =>
     person(`n${index + 1}`, `이가상 ${index + 1}`, String(index + 1).padStart(4, '0'), '1990-01-15', 'female'),
   )
 
+/** 서버가 받는 가장 긴 이름(100자). 띄어 쓴 것과 붙여 쓴 것 */
+export const LONG_NAMES = { spaced: '가나다라 '.repeat(20).trim() + '마', joined: '가나다라마'.repeat(20) }
+
 /** 서버의 조건: 이름은 대소문자를 가리지 않는 일부, 번호는 저장한 꼴과 010 꼴의 일부 */
 function search(people: Person[], { name, phoneDigits, statuses }: MemberQueryBody): MemberList {
   return people

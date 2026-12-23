@@ -16,12 +16,27 @@ export type MemberSearch = { name: string; phone: string; statuses: MemberStatus
 
 export const FIRST_SEARCH: MemberSearch = { name: '', phone: '', statuses: ['active'] }
 
-/** 휴대폰의 한 칸에 적은 값. 숫자, 하이픈, 공백뿐이면 번호이고 아니면 이름이다. */
-export const fromOneField = (value: string): Pick<MemberSearch, 'name' | 'phone'> =>
-  /^[-\s\d]*$/.test(value) ? { name: '', phone: value } : { name: value, phone: '' }
+type Texts = Pick<MemberSearch, 'name' | 'phone'>
+
+const isPhone = (value: string) => /^[-\s\d]*$/.test(value)
+
+/**
+ * 휴대폰의 한 칸에 적은 값. 숫자, 하이픈, 공백뿐이면 번호이고 아니면 이름이다.
+ * before는 고치기 전의 두 값이다. 넓은 화면에서 둘 다 적고 폭을 줄였으면(toOneField) 고친 쪽만 바꾼다.
+ */
+export function fromOneField(value: string, before: Texts): Texts {
+  if (isPhone(value)) return { name: '', phone: value }
+  const { name, phone } = before
+  if (name && phone) {
+    const last = value.slice(name.length + 1)
+    if (value.startsWith(`${name} `) && isPhone(last) && /\d/.test(last)) return { name, phone: last }
+    if (value.endsWith(` ${phone}`)) return { name: value.slice(0, -phone.length - 1), phone }
+  }
+  return { name: value, phone: '' }
+}
 
 /** 한 칸에 보일 값. 넓은 화면에서 둘 다 적고 폭을 줄였으면 숨은 조건이 없게 둘을 잇는다. */
-export const toOneField = ({ name, phone }: MemberSearch) => [name, phone].filter(Boolean).join(' ')
+export const toOneField = ({ name, phone }: Texts) => [name, phone].filter(Boolean).join(' ')
 
 /** 보낼 본문. 보낼 수 없는 조건이면 body가 null이다. */
 export function queryOf({ name, phone, statuses }: MemberSearch) {
@@ -52,17 +67,23 @@ const SEND_DELAY_MS = 300
 
 /**
  * 서버에 묻는 회원 검색의 칸과 조건. typed는 칸에 보이는 값, sent는 조회에 쓰는 값이다.
- * 한글을 조합하는 동안에는 sent를 바꾸지 않는다. 검색어는 이 상태와 조회 키에만 있고 화면을 떠나면 사라진다.
+ * 한글을 조합하는 중에도 멈추면 보낸다. 검색어는 이 상태와 조회 키에만 있고 화면을 떠나면 사라진다.
  */
 export function useMemberSearch() {
   const [typed, setTyped] = useState(FIRST_SEARCH)
   const [sent, setSent] = useState(FIRST_SEARCH)
   const [composing, setComposing] = useState(false)
+  /** 아직 적으려던 말이 아니다. 조합을 끝내고 0.3초 멈출 때까지 이어져, 다음 글자로 넘어가는 사이에 화면이 깜빡이지 않는다. */
+  const [midway, setMidway] = useState(false)
   const [nameRef, phoneRef, oneRef] = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)]
 
   useEffect(() => {
-    if (composing || typed === sent) return
-    const timer = setTimeout(() => setSent(typed), SEND_DELAY_MS)
+    // 조합하는 글자로는 번호가 틀렸다고 하지 않는다. 조합이 끝나면 change가 알린다.
+    if (typed === sent || (composing && !queryOf(typed).body)) return
+    const timer = setTimeout(() => {
+      setSent(typed)
+      setMidway(composing)
+    }, SEND_DELAY_MS)
     return () => clearTimeout(timer)
   }, [typed, sent, composing])
 
@@ -70,8 +91,13 @@ export function useMemberSearch() {
     const next = { ...typed, ...patch }
     setTyped(next)
     setComposing(isComposing)
-    // 보낼 수 없는 조건은 기다리지 않고 바로 알린다.
-    if (!isComposing && !queryOf(next).body) setSent(next)
+    if (isComposing) {
+      setMidway(true)
+    } else if (!queryOf(next).body) {
+      // 보낼 수 없는 조건은 기다리지 않고 바로 알린다.
+      setSent(next)
+      setMidway(false)
+    }
   }
 
   function toggleStatus(status: MemberStatus) {
@@ -84,6 +110,8 @@ export function useMemberSearch() {
     const next = { ...typed, name: '', phone: '' }
     setTyped(next)
     setSent(next)
+    setComposing(false)
+    setMidway(false)
     // 보이지 않는 칸은 초점을 받지 않는다. 폭에 맞는 칸이 받는다.
     nameRef.current?.focus()
     oneRef.current?.focus()
@@ -91,6 +119,6 @@ export function useMemberSearch() {
 
   const name: Search = { inputRef: nameRef, value: typed.name, onChange: (value, now) => change({ name: value }, now) }
   const phone: Search = { inputRef: phoneRef, value: typed.phone, onChange: (value, now) => change({ phone: value }, now) }
-  const one: Search = { inputRef: oneRef, value: toOneField(typed), onChange: (value, now) => change(fromOneField(value), now) }
-  return { fields: { name, phone, one }, statuses: typed.statuses, query: queryOf(sent), toggleStatus, clearText }
+  const one: Search = { inputRef: oneRef, value: toOneField(typed), onChange: (value, now) => change(fromOneField(value, typed), now) }
+  return { fields: { name, phone, one }, statuses: typed.statuses, query: queryOf(sent), midway, toggleStatus, clearText }
 }

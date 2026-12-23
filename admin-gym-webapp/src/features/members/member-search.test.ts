@@ -59,17 +59,44 @@ describe('상태', () => {
 })
 
 describe('휴대폰의 한 칸', () => {
+  const EMPTY = { name: '', phone: '' }
+
   test.each(['010', '010-0000', '0106 ', ' 01 0', '-', ''])('%j는 번호다', (value) => {
-    expect(fromOneField(value)).toEqual({ name: '', phone: value })
+    expect(fromOneField(value, EMPTY)).toEqual({ name: '', phone: value })
   })
 
   test.each(['김가상', '김1', '010가', '０１０', 'a', '010.'])('%j는 이름이다', (value) => {
-    expect(fromOneField(value)).toEqual({ name: value, phone: '' })
+    expect(fromOneField(value, EMPTY)).toEqual({ name: value, phone: '' })
   })
 
   test('적은 글자가 그대로 보이고, 두 칸을 모두 적었으면 둘 다 보인다', () => {
-    for (const value of ['김가상 ', '010-', ' ']) expect(toOneField({ ...FIRST_SEARCH, ...fromOneField(value) })).toBe(value)
+    for (const value of ['김가상 ', '010-', ' ']) expect(toOneField({ ...FIRST_SEARCH, ...fromOneField(value, EMPTY) })).toBe(value)
     expect(toOneField({ ...FIRST_SEARCH, name: '김가상', phone: '010' })).toBe('김가상 010')
+  })
+
+  test.each([
+    ['번호를 이어 적음', '김가상 0103', { name: '김가상', phone: '0103' }],
+    ['번호를 줄임', '김가상 01', { name: '김가상', phone: '01' }],
+    ['번호에 공백을 적음', '김가상 010 ', { name: '김가상', phone: '010 ' }],
+    ['이름을 고침', '김가 010', { name: '김가', phone: '010' }],
+    ['이름 앞에 적음', '새 김가상 010', { name: '새 김가상', phone: '010' }],
+    ['이름을 다 지움', ' 010', { name: '', phone: ' 010' }],
+    ['번호를 다 지움', '김가상 ', { name: '김가상 ', phone: '' }],
+    ['번호 뒤에 글자를 적음', '김가상 010가', { name: '김가상 010가', phone: '' }],
+    ['통째로 바꿈', '이샘플', { name: '이샘플', phone: '' }],
+  ])('두 칸을 모두 적고 폭을 줄인 뒤 %s: 고친 쪽만 바뀌고 적은 글자가 그대로 보인다', (_, value, texts) => {
+    expect(fromOneField(value, { name: '김가상', phone: '010' })).toEqual(texts)
+    expect(toOneField(texts)).toBe(value)
+  })
+
+  test('이름에 숫자와 공백이 있어도 이름의 자리는 그대로다', () => {
+    const before = { name: '김 1', phone: '010' }
+    expect(fromOneField('김 1 0103', before)).toEqual({ name: '김 1', phone: '0103' })
+  })
+
+  test('번호 없이 적은 이름은 뒤에 숫자가 있어도 이름이다', () => {
+    const before = { name: '김가상', phone: '' }
+    expect(fromOneField('김가상 0103', before)).toEqual({ name: '김가상 0103', phone: '' })
   })
 })
 

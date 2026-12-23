@@ -49,7 +49,7 @@ npm run dev
 - `stale`인 조회는 버린다. `stale`인 변경은 처리됐는지 모르므로 버리지 않고 [구현계획 4.10절](../docs/admin-web/implementation-plan.md#command)대로 `command`가 들고 있어야 한다.
 - `sendWithCookieLock` 안에서는 요청 하나만 보낸다. 그 안에서 `callApi`나 `refreshAccess`를 부르면 멈춘다.
 - `sendWithCookieLock`이 준 `keepalive`는 꼭 SDK에 넘긴다. 빼면 보내는 사이 새로고침했을 때 로그인이 풀린다. 보내는 동안에는 시작 시각을 `localStorage`에 두고, 앞 화면이 응답을 받기 전에 닫혔으면 보낸 때부터 3초가 될 때까지 기다렸다가 보낸다. 저장소나 잠금을 쓸 수 없으면 기다리지 않고 보낸다. 까닭은 [구현계획 4.4절](../docs/admin-web/implementation-plan.md#cut-off)에 있다.
-- 조회가 403으로 거절되면 화면 자료를 지우고 `restartEntry()`로 본인 확인부터 다시 해 첫 화면으로 간다. 같은 조회가 또 거절되면 되풀이하지 않고 오류로 보인다. 조회 훅이 맡으므로 화면은 따로 하지 않는다.
+- 조회가 403으로 거절되면 화면 자료를 지우고 `restartEntry()`로 본인 확인부터 다시 해 첫 화면으로 간다. 조회에 `returnTo`를 주었고 그 업무의 권한이 남아 있으면 첫 화면 대신 그 화면으로 간다. 같은 조회가 또 거절되면 되풀이하지 않고 오류로 보인다. 조회 훅이 맡으므로 화면은 따로 하지 않는다.
 - `localStorage`와 `sessionStorage`는 직접 부르지 않고 `src/lib/browser-storage.ts`의 함수로만 쓴다. 가득 찼거나 막혀 있어도 예외가 나지 않는다. 없어도 앱이 도는 값만 둔다.
 - 로직 시험은 `src/session/test-tab.ts`와 `fake-server.ts`의 가짜 서버를 함께 쓴다. 시험이 끝날 때마다 콘솔에 찍힌 것과 남은 잠금이 없는지 본다.
 
@@ -80,7 +80,7 @@ export const useMember = (memberId: string) =>
 - 다시 읽기는 `refetch({ cancelRefetch: false })`로 부른다. 연타해도 요청이 하나다.
 - 앱 관리자가 고른 센터는 `src/access/center-selection.ts`에 있다. 센터에 들어가거나 바꿀 때는 `useEnterCenter()`를 쓴다. 나오는 일은 센터 목록 화면이 열릴 때 스스로 한다.
 - 센터를 바꾸면 전환 번호(`scopeNo`)가 오르고, 앞 센터의 조회가 지워지고, 늦게 온 응답이 버려지고, 센터 화면이 새로 그려져 화면의 상태가 비워진다. 화면 밖(`zustand` 등)에 센터의 자료를 두면 이 번호를 보고 직접 비워야 한다.
-- 조회가 403이면 훅이 본인과 소속을 다시 확인하고 첫 화면으로 보낸다. 그 조회를 보는 화면이 남아 있을 때만 하고, 함께 거절된 조회들은 한 번으로 합친다. 떠난 화면의 늦은 403은 그 자료만 지우므로 지금 화면과 적던 입력은 그대로다.
+- 조회가 403이면 훅이 본인과 소속을 다시 확인하고 첫 화면으로 보낸다. 상세처럼 자기 목록으로 가야 하는 조회는 `useCenterQuery`의 마지막에 `{ returnTo: { path: 'members', need: 'member_read', notice: '…' } }`를 준다. `path`는 `/centers/{centerId}` 아래의 주소이고, 다시 확인한 뒤 `need` 권한이 없으면 첫 화면으로 간다. `notice`는 `path`로 갔을 때만 결과 알림으로 보인다. `useMember`가 본보기다. 그 조회를 보는 화면이 남아 있을 때만 하고, 함께 거절된 조회들은 한 번으로 합친다. 떠난 화면의 늦은 403은 그 자료만 지우므로 지금 화면과 적던 입력은 그대로다.
 - `callApi`로 센터를 직접 조회할 때는 `{ dropOnCenterChange: true }`를 준다. 변경에는 주지 않는다. 주면 처리된 결과를 잃는다.
 - `sessionStorage`에는 고른 센터의 ID 하나만 둔다. 새로고침하면 `RestoreCenter`가 목록을 읽어 그 센터를 다시 찾는다.
 
@@ -109,14 +109,14 @@ export const useMember = (memberId: string) =>
 | 번호 | `phoneLabel` |
 | 목록의 머리 | `ListHead`. 제목, 건수, 버튼, 그 아래에 검색 칸과 `StateBlock stale` |
 | 받은 목록에서 찾기 | `useListSearch(목록, 찾을 글자)`가 준 `search`를 `SearchField`에 넘기고 `found`를 그린다. 건수도 `found`로 센다. 한글을 조합하는 중에 결과가 없으면 앞의 결과가 남는다. 검색어를 주소나 저장소에 넣지 않는다 |
-| 서버에 묻는 검색 | `SearchField`에 `Search` 꼴의 값을 직접 만들어 넘긴다. `onChange`의 `composing`이 true면 아직 조합하는 중이다 |
+| 서버에 묻는 검색 | `SearchField`에 `Search` 꼴의 값을 직접 만들어 넘긴다. `onChange`의 `composing`이 true면 아직 조합하는 중이다. 조합하는 중에도 0.3초 멈추면 보내고, 읽는 동안과 결과가 없을 때는 앞의 결과를 둔다. 회원 목록의 `useMemberSearch`와 `useMemberSearchResult`가 본보기다 |
 | 짧은 상태 표시 | `Chip` |
 
 - 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
-- 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID와, 수업 일정·상세 주소의 `date`(YYYY-MM-DD)·`view`(`day`, `week`)는 뺀다). `look(page)`은 폭마다 넘침, 누르는 영역 44px, axe를 본다.
+- 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID와, 수업 일정·상세 주소의 `date`(YYYY-MM-DD)·`view`(`day`, `week`)는 뺀다). `look(page)`은 폭마다 넘침(따로 스크롤하는 자리의 안쪽까지), 누르는 영역 44px, axe를 본다.
 - 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. 소속 확인이 끝나 화면이 열릴 때까지 기다려 준다. `openAsAppAdminInCenter`는 센터 목록에서 c1을 눌러 들어간다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
 - 업무 화면(`features/업무/이름Page.tsx`)의 시험은 파일 위쪽에 `test.use({ workScreens: true })`를 둔다. 두지 않으면 그 자리에 "아직 열지 않은 메뉴예요"가 나온다. 로그인, 틀, 접근, 센터 전환의 시험이 업무 화면에 매이지 않게 한 것이다.
-- 화면의 조회에는 `server.always(이름, succeed<생성 타입>(자료))`로 답을 정해 둔다. 자료는 업무마다 `e2e/fake/`에 파일을 따로 둔다.
+- 화면의 조회에는 `server.always(이름, succeed<생성 타입>(자료))`로 답을 정해 둔다. 자료는 업무마다 `e2e/fake/`에 파일을 따로 둔다. 정하지 않으면 회원 목록과 기간의 수업은 비어 있고, 그 밖의 조회는 500으로 거절되며 시험 끝에 그 주소를 적고 실패한다.
 - 다음 응답만 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이고(회원 상세면 그 회원의 ID, 회원 검색이면 `query`), 앱 관리자의 센터 목록만 `platformCenters`다. 그 목록은 `server.useCenters([...])`로 바꾼다.
 
 ## 모양

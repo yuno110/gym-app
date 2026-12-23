@@ -6,12 +6,14 @@ export const useToast = create<{ toast: { id: number; text: string } | null }>()
 
 let serial = 0
 
-/** 결과 알림을 4초 동안 보인다. 앞의 알림은 바로 바뀐다. 화면을 옮겨도 이어서 보인다. */
+/** 결과 알림을 4초 동안 보인다. 앞의 알림은 바로 바뀐다. 화면을 옮겨도 이어서 보인다. 돌려주는 함수를 부르면 먼저 거둔다. */
 export function showToast(text: string) {
   serial += 1
   const id = serial
   useToast.setState({ toast: { id, text } })
-  setTimeout(() => {
+  const hide = () => {
     if (useToast.getState().toast?.id === id) useToast.setState({ toast: null })
-  }, SHOWN_MS)
+  }
+  setTimeout(hide, SHOWN_MS)
+  return hide
 }

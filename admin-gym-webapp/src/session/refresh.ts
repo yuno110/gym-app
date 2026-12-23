@@ -25,6 +25,8 @@ export type ReturnTo = {
   /** /centers/{centerId} 아래의 주소 */
   path: string
   need: Need
+  /** 그 화면으로 갔을 때 보일 결과 알림. 첫 화면으로 가면 보이지 않는다. */
+  notice?: string
 }
 
 const restartHandlers = new Set<(returnTo?: ReturnTo) => void>()

@@ -11,16 +11,25 @@ const NOT_OPEN = '아직 열지 않은 메뉴예요'
 const main = (page: Page) => page.getByRole('main')
 const goHome = (page: Page) => page.getByRole('link', { name: '첫 화면으로 가기' }).click()
 
-test('denied: 직원이 앱 관리자 화면이나 다른 센터의 주소를 열면 안내만 보이고 조회하지 않는다', async ({ page, server }) => {
-  for (const path of ['/platform/centers', '/platform/more', '/account/records', '/centers/c9/classes', '/centers/c9/more']) {
-    server.forget()
+for (const path of ['/platform/centers', '/platform/more', '/account/records', '/centers/c9/classes', '/centers/c9/more']) {
+  test(`denied: 직원이 ${path}를 열면 안내만 보이고 조회하지 않는다`, async ({ page, server }) => {
     await openAsHead(page, server, { path })
     await expect(main(page)).toHaveText(DENIED)
     await expect(page).toHaveURL(path)
     await expect(page.getByRole('banner')).toContainText('가상 센터 c1')
-    expect(server.calls(), path).toEqual(['refresh', 'me', 'centers'])
-  }
+    expect(server.calls()).toEqual(['refresh', 'me', 'centers'])
+  })
+}
+
+test('denied: 안내가 네 폭에서 넘치지 않는다', async ({ page, server }) => {
+  await openAsHead(page, server, { path: '/centers/c9/more' })
+  await expect(main(page)).toHaveText(DENIED)
   await look(page, ALL_WIDTHS)
+})
+
+test('denied: 첫 화면으로 가기를 누르면 그 직원의 첫 화면이 열리고 제목에 초점이 간다', async ({ page, server }) => {
+  await openAsHead(page, server, { path: '/centers/c9/more' })
+  await expect(main(page)).toHaveText(DENIED)
   await goHome(page)
   await expect(page).toHaveURL('/centers/c1/classes')
   await expect(page.getByRole('heading', { name: '수업 일정' })).toBeFocused()

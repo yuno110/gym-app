@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { disconnect, HEAD, reject, type FakeAuth } from './fake/auth'
 import { enterFromList, MOCKUP_CENTERS, openSwitch, staffCenter } from './fake/centers'
-import { logOut, move } from './fake/frame'
+import { logOut, move, watchFor } from './fake/frame'
 import { button } from './fake/login'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
@@ -34,18 +34,6 @@ async function openList(page: Page, server: FakeAuth, centers = MOCKUP_CENTERS) 
   server.useCenters(centers)
   await openAsAppAdmin(page, server)
   await expect(title(page)).toBeVisible()
-}
-
-/** 이 글자가 한 번이라도 화면에 나왔는지 지켜본다. 돌려주는 함수로 묻는다. */
-async function watchFor(page: Page, text: string) {
-  const seen = await page.evaluateHandle((text) => {
-    const seen = { count: 0 }
-    new MutationObserver(() => {
-      if (document.body.textContent.includes(text)) seen.count += 1
-    }).observe(document.body, { childList: true, subtree: true, characterData: true })
-    return seen
-  }, text)
-  return () => seen.evaluate(({ count }) => count)
 }
 
 test('AW-70 none: 받은 센터를 순서대로 보이고 상세 자리에는 안내만 둔다', async ({ page, server }) => {

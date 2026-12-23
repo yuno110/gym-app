@@ -3,7 +3,6 @@ import { useId, useState } from 'react'
 import { useParams } from 'react-router'
 import type { MemberList } from '../../../../contracts/generated/admin/types.gen.js'
 import { useCenterScope } from '@/access/scope'
-import { errorHandling } from '@/api/errors'
 import { DetailBack } from '@/frame/DetailBack'
 import { phoneLabel } from '@/lib/phone'
 import { cn } from '@/lib/utils'
@@ -20,7 +19,7 @@ import { useScreenTitle } from '@/ui/use-screen-title'
 import { looksForAllActive, STATUS_OPTIONS, useMemberSearch, type MemberStatus } from './member-search'
 import { STATUS_CHIP } from './member-status'
 import { MemberDetail } from './MemberDetail'
-import { useMembers } from './members-queries'
+import { useMemberSearchResult } from './members-queries'
 
 const PAGE_SIZE = 50
 
@@ -31,17 +30,14 @@ export function MembersPage() {
   // 상세의 주소로 열렸으면 초점은 상세의 제목이 받는다.
   const titleRef = useScreenTitle(centerMemberId === undefined)
   const [titleId, staleId, problemId] = [useId(), useId(), useId()]
-  const { fields, statuses, query, toggleStatus, clearText } = useMemberSearch()
+  const { fields, statuses, query, midway, toggleStatus, clearText } = useMemberSearch()
   const { body, noStatus, badDigits } = query
-  const { data, error, isError, isFetching, refetch } = useMembers(body)
-
-  const failed = isError && !isFetching
-  const refused = failed && error.result.kind === 'rejected' && errorHandling(error.result.code) === 'fix-input'
-  const members = body && !refused ? data : undefined
+  const { found, refused, failed, refreshing, refetch } = useMemberSearchResult(body, midway)
+  const members = found?.members
   const unread = body !== null && !members && failed && !refused
   // 조건을 바꿔 다시 찾는 동안에는 상세 자리의 안내를 그대로 둔다.
   const [everRead, setEverRead] = useState(false)
-  if (data && !everRead) setEverRead(true)
+  if (found && !everRead) setEverRead(true)
 
   const reload = () => void refetch({ cancelRefetch: false })
   function retry() {
@@ -50,7 +46,7 @@ export function MembersPage() {
     reload()
   }
 
-  const nobodyYet = body !== null && members?.length === 0 && looksForAllActive(body)
+  const nobodyYet = found?.members.length === 0 && looksForAllActive(found.body)
   const canClear = fields.one.value !== ''
 
   return (
@@ -120,18 +116,18 @@ export function MembersPage() {
                 action={canClear && <ActionButton onClick={clearText}>검색 지우기</ActionButton>}
               />
             )}
-            {members && isFetching && (
+            {members && refreshing && (
               <p role="status" className="sr-only">
                 회원 목록을 불러오고 있어요
               </p>
             )}
-            {members && members.length > 0 && (
+            {found && found.members.length > 0 && (
               // 다시 읽는 동안에는 앞서 읽은 내용을 흐리게 두고 누르지 못하게 한다.
-              <div inert={isFetching} className={cn(isFetching && 'opacity-50')}>
+              <div inert={refreshing} className={cn(refreshing && 'opacity-50')}>
                 <Paged
-                  items={members}
+                  items={found.members}
                   size={PAGE_SIZE}
-                  resetKey={JSON.stringify(body)}
+                  resetKey={found.key}
                   moreLabel={(count) => `${count}명 더 보기`}
                 >
                   {(shown) => (

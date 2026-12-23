@@ -16,8 +16,10 @@ const ATTENDANCE = { present: '출석', absent: '결석' }
 /** 회원 상세의 예약 구역. 처음에는 서버의 오늘 이후만 보인다. */
 export function BookingList({ bookings, passes = [], today }: Pick<CenterMember, 'bookings' | 'passes' | 'today'>) {
   const [past, setPast] = useState(false)
-  const [open, setOpen] = useState<number>()
-  // 예약의 ID는 예약 관리 권한이 있을 때만 온다. 받은 배열의 자리로 가린다.
+  // 자리가 아니라 받은 예약 그대로를 기억한다. 다시 읽어 그 자리에 다른 예약이 오면 접힌다.
+  // 달라진 것이 없는 예약은 다시 읽어도 같은 객체라(TanStack Query) 펼친 채로 남는다.
+  // 예약의 ID는 예약 관리 권한이 있을 때만 와서 쓰지 못한다.
+  const [open, setOpen] = useState<Booking>()
   const shown = bookings.map((booking, at) => ({ booking, at })).filter(({ booking }) => past || dateOf(booking.startsAt) >= today)
   return (
     <Panel
@@ -40,8 +42,8 @@ export function BookingList({ bookings, passes = [], today }: Pick<CenterMember,
               key={at}
               booking={booking}
               passName={passes.find(({ passId }) => passId === booking.passId)?.name}
-              open={open === at}
-              onToggle={() => setOpen(open === at ? undefined : at)}
+              open={open === booking}
+              onToggle={() => setOpen(open === booking ? undefined : booking)}
             />
           ))}
         </ul>
@@ -75,12 +77,7 @@ function BookingRow({ booking, passName, open, onToggle }: RowProps) {
         </p>
         <p className="text-gym-small-13 text-gym-muted">
           <span className="whitespace-nowrap">{when}</span>
-          {passName && (
-            <>
-              {' · '}
-              <span className="whitespace-nowrap">{passName}</span>
-            </>
-          )}
+          {passName && ` · ${passName}`}
         </p>
       </div>
       <p className="flex flex-col max-sm:text-right sm:w-20 sm:flex-none lg:max-xl:w-16">
