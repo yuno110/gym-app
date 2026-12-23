@@ -35,7 +35,7 @@
    git switch --no-track -c <브랜치> origin/main
    ```
 
-3. **[구현계획](implementation-plan.md)의 상태를 본다.** "사용자 확정 대기"면 구현을 시작하지 않고 사용자에게 계획의 확정을 요청한다. 확정됐으면 [단계 0](implementation/stage-0-prepare.md)부터 한다([6절](#order)). 로컬 시험 자료는 `seedLocal` 명령으로 넣는다([시험 자료 넣기](../../backend/README.md#seed-local)). 앱 관리자를 먼저 만들고 그 뒤에 돌린다. 순서는 [5절의 로컬 계정 만들기](#accounts)에 있다. `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
+3. **[구현계획](implementation-plan.md#stages)의 단계 상태를 본다.** 계획은 사용자가 확정했다(2026-12-23). [단계 0](implementation/stage-0-prepare.md)부터 차례로 하고, 이미 시작했으면 끝나지 않은 단계부터 잇는다([6절](#order)). 로컬 시험 자료는 `seedLocal` 명령으로 넣는다([시험 자료 넣기](../../backend/README.md#seed-local)). 앱 관리자를 먼저 만들고 그 뒤에 돌린다. 순서는 [5절의 로컬 계정 만들기](#accounts)에 있다. `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
 4. Orca를 쓴다. [AGENTS.md](../../AGENTS.md)의 워커 규칙을 그대로 따른다.
 
 <a id="read"></a>
@@ -157,7 +157,7 @@
 7. **[앱 관리자 업무와 계정](implementation/stage-7-platform-account.md)**
 8. **[전체 점검](implementation/stage-8-final-check.md)**
 
-[제안] 한 번에 한 단계씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. 첫 단계는 사용자가 [구현계획](implementation-plan.md)을 확정한 뒤 시작한다. 단계 1은 빌드가 되고, 앱 관리자와 최고 관리자가 로컬 서버에 로그인해 각자의 센터 확인까지 가면 끝난 것으로 본다.
+[제안] 한 번에 한 단계씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. [구현계획](implementation-plan.md)은 사용자가 확정했으므로(2026-12-23) 단계 0부터 시작한다. 단계 1은 빌드가 되고, 앱 관리자와 최고 관리자가 로컬 서버에 로그인해 각자의 센터 확인까지 가면 끝난 것으로 본다.
 
 회원 앱에서 예약까지 확인하는 단계는 회원 앱이 준비된 뒤에 한다. 그 전에는 관리자 화면과 서버 응답으로 확인한다.
 
