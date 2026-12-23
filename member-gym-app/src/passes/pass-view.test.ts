@@ -46,9 +46,10 @@ test('상태 이름', () => {
   assert.equal(name('exhausted'), '그룹 10회권 · 소진');
 });
 
-test('기간은 종료일 당일, 시작 전, 다음 해를 구별한다', () => {
+test('기간은 종료일 당일, 이미 끝난 날, 시작 전, 다음 해를 구별한다', () => {
   assert.equal(period({ endsOn: '2027-01-11' }), '1월 11일까지 · 1일 남음');
   assert.equal(period({ endsOn: today }), '1월 10일 · 오늘까지');
+  assert.equal(period({ endsOn: '2027-01-09' }), '1월 9일까지');
   assert.equal(period({ status: 'upcoming', startsOn: '2027-02-01' }), '2월 1일 ~ 3월 31일');
   assert.equal(period({ endsOn: '2028-01-10' }), '2028년 1월 10일까지 · 365일 남음');
 });

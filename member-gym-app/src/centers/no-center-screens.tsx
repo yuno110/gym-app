@@ -63,13 +63,19 @@ export function NoCenterScreen({ requests }: Pick<MyCenters, 'requests'>) {
   return (
     <Screen
       title="등록된 센터가 없어요"
+      notice={
+        (notice || refreshing) && (
+          <>
+            {notice && <Notice kind="warn" {...notice} />}
+            {refreshing && <RefreshingCard text="새로 확인하는 중" />}
+          </>
+        )
+      }
       lead={hasRequests ? guide : undefined}
       bar={<NoCenterBar />}
       onRefresh={() => query.refetch()}
       footer={notice && <Button large label="다시 시도" onPress={() => query.refetch()} />}
     >
-      {notice && <Notice kind="warn" {...notice} />}
-      {refreshing && <RefreshingCard text="새로 확인하는 중" />}
       {!hasRequests && <EmptyState invite icon="building" title={guide} />}
       {hasRequests && <SectionTitle>내 신청</SectionTitle>}
       {requests.map((request) => (

@@ -65,5 +65,7 @@ function getPeriod({ status, startsOn, endsOn }: Pass, today: string): string {
   const end = shortDateLabel(endsOn, today);
   if (status === 'upcoming') return `${shortDateLabel(startsOn, today)} ~ ${end}`;
   const days = daysUntil(endsOn, today);
-  return days > 0 ? `${end}까지 · ${days}일 남음` : `${end} · 오늘까지`;
+  if (days > 0) return `${end}까지 · ${days}일 남음`;
+  // 자정을 넘긴 직후에는 어제 끝난 수강권이 서버에서 다시 읽을 때까지 남아 있을 수 있다.
+  return days === 0 ? `${end} · 오늘까지` : `${end}까지`;
 }

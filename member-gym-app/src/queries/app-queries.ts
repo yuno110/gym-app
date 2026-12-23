@@ -1,5 +1,5 @@
 import { focusManager, onlineManager } from '@tanstack/react-query';
-import { addNetworkStateListener } from 'expo-network';
+import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network';
 import { AppState } from 'react-native';
 
 import * as api from '../api/centers';
@@ -26,6 +26,10 @@ focusManager.setEventListener((setFocused) => {
   return () => subscription.remove();
 });
 onlineManager.setEventListener((setOnline) => {
+  // 알림은 바뀔 때만 온다. 끊긴 채로 앱을 켰을 때도 알 수 있게 처음 한 번은 직접 묻는다.
+  getNetworkStateAsync()
+    .then((state) => setOnline(!isOffline(state)))
+    .catch(() => {});
   const subscription = addNetworkStateListener((state) => setOnline(!isOffline(state)));
   return () => subscription.remove();
 });

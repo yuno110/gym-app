@@ -4,14 +4,30 @@ import test, { type TestContext } from 'node:test';
 import { focusManager, MutationObserver, onlineManager, QueryObserver } from '@tanstack/react-query';
 
 import type { MyCenters, PassList } from '../../../contracts/generated/member/index.ts';
-import type { MemberResult } from '../api/auth-tokens.ts';
+import { createAuthTokens, type MemberResult } from '../api/auth-tokens.ts';
 import type { ApiResult } from '../api/result.ts';
 import { ACCESS_LOST, createMemberQueries, createQueryClient, ReadError } from './member-queries.ts';
 
 const owner = { userId: 'u1', sessionId: 's1' };
 const denied = { kind: 'rejected', status: 403, code: 'ACCESS_DENIED', retryable: false } as const;
 const lost = { kind: 'no-response', reason: 'network' } as const;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const timedOut = { kind: 'no-response', reason: 'timeout' } as const;
+const busy = {
+  kind: 'rejected',
+  status: 503,
+  code: 'TEMPORARILY_UNAVAILABLE',
+  retryable: true,
+} as const;
+const garbled = { kind: 'unexpected-response', status: 200 } as const;
+
+// 시계를 멈춘 시험에서도 실제로 기다리도록 원래 setTimeout을 잡아 둔다.
+const realTimeout = setTimeout;
+const settle = () => new Promise((resolve) => realTimeout(resolve, 5));
+/** 멈춘 시계를 그만큼 돌린다. */
+async function pass(t: TestContext, ms: number) {
+  t.mock.timers.tick(ms);
+  await settle();
+}
 
 /** 이름만 다른 수강권 하나를 담은 17의 응답 */
 const passesOf = (name: string): ApiResult<PassList> => ({
@@ -124,20 +140,114 @@ test('접근이 거절되면 전에 받은 내용을 지우고 09를 다시 읽�
   assert.deepEqual(calls, ['09', '17 a', '17 a', '09']);
 });
 
-test('다시 읽지 못해도 전에 받은 내용은 남고, 저절로 다시 보내지 않는다', async (t) => {
+test('서버가 거절하거나 제한 시간을 다 쓰면 전에 받은 내용은 남고, 저절로 다시 보내지 않는다', async (t) => {
   const { client, queries, calls, reply } = setUp(t);
   const screen = new QueryObserver(client, queries.passes(owner, 'a'));
   t.after(screen.subscribe(() => {}));
   await reply('17 a', passesOf('A의 수강권'));
 
-  void screen.refetch();
+  for (const failure of [busy, timedOut, garbled]) {
+    calls.length = 0;
+    void screen.refetch();
+    await reply('17 a', failure);
+
+    const result = screen.getCurrentResult();
+    assert.equal(nameOf(result.data), 'A의 수강권');
+    assert.equal(result.isError, true);
+    assert.equal(result.isFetching, false);
+    assert.ok(result.error instanceof ReadError);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test('답 없이 끊긴 조회는 1초와 4초 뒤에 다시 보내고, 그동안은 실패로 보이지 않는다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { client, queries, calls, reply } = setUp(t);
+  const screen = new QueryObserver(client, queries.passes(owner, 'a'));
+  t.after(screen.subscribe(() => {}));
+  const shown = () => {
+    const { isFetching, isError } = screen.getCurrentResult();
+    return { isFetching, isError };
+  };
+
+  // 처음 읽을 때: 두 번 더 끊기면 그때 실패다.
+  await reply('17 a', lost);
+  assert.deepEqual(shown(), { isFetching: true, isError: false });
+  await pass(t, 999);
+  assert.equal(calls.length, 1);
+  await pass(t, 1);
+  assert.equal(calls.length, 2);
+  await reply('17 a', lost);
+  await pass(t, 3_999);
+  assert.equal(calls.length, 2);
+  await pass(t, 1);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(shown(), { isFetching: true, isError: false });
+  await reply('17 a', lost);
+  assert.deepEqual(shown(), { isFetching: false, isError: true });
+  await pass(t, 60_000);
+  assert.equal(calls.length, 3);
+
+  // 연결이 돌아온 직후 끊겼다가 다시 시도에 성공하면 실패가 남지 않는다.
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  await settle();
+  await reply('17 a', lost);
+  await pass(t, 1_000);
+  await reply('17 a', passesOf('A의 수강권'));
+  assert.deepEqual(shown(), { isFetching: false, isError: false });
+  assert.equal(nameOf(screen.getCurrentResult().data), 'A의 수강권');
+});
+
+test('다시 시도하는 중에 센터를 바꾸거나 로그아웃하면 남은 시도를 버린다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { client, queries, calls, reply } = setUp(t);
+  const screen = new QueryObserver(client, queries.passes(owner, 'a'));
+  const leave = screen.subscribe(() => {});
   await reply('17 a', lost);
 
-  const result = screen.getCurrentResult();
-  assert.equal(nameOf(result.data), 'A의 수강권');
-  assert.equal(result.isError, true);
-  assert.ok(result.error instanceof ReadError);
-  assert.equal(calls.length, 2);
+  screen.setOptions(queries.passes(owner, 'b'));
+  queries.forgetCenter(owner, 'a');
+  await reply('17 b', lost);
+  await pass(t, 1_000);
+  assert.deepEqual(calls, ['17 a', '17 b', '17 b']);
+
+  await reply('17 b', lost);
+  client.clear();
+  leave();
+  await pass(t, 60_000);
+  assert.equal(calls.length, 3);
+});
+
+test('토큰 갱신이 끊기면 같은 갱신 토큰을 저절로 다시 보내지 않는다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const client = createQueryClient();
+  t.after(() => client.clear());
+  let renewals = 0;
+  const tokens = createAuthTokens({
+    store: {
+      readLogin: async () => ({ ...owner, refreshToken: 'r1' }),
+      writeLogin: async () => {},
+    },
+    refresh: async () => {
+      renewals += 1;
+      return lost;
+    },
+    onGone: () => {},
+  });
+  await tokens.load();
+  const unused = async () => assert.fail('접근 토큰 없이 조회를 보냈다');
+  const queries = createMemberQueries({
+    client,
+    call: tokens.call,
+    api: { listMyCenters: unused, listPasses: unused },
+  });
+  const screen = new QueryObserver(client, queries.centers(owner));
+  t.after(screen.subscribe(() => {}));
+  await settle();
+  await pass(t, 60_000);
+  assert.equal(renewals, 1);
+  assert.equal(screen.getCurrentResult().isError, true);
 });
 
 test('앱으로 돌아오거나 다시 연결되면 화면에 붙어 있는 조회만 다시 읽는다', async (t) => {
