@@ -319,7 +319,7 @@ V36으로 순서 6의 호출을, [V37](#v37-app)로 순서 7을 구현했다. �
 - 자격은 게시(54)와 같다. 수정은 나중 저장이 남고 확인 단계·버전 비교·수정 이력 본문은 두지 않았다. 고치거나 지워도 새 알림을 보내지 않고 받은 알림을 바꾸지 않는다.
 - 지운 공지는 목록과 상세에서 사라지고 되돌릴 수 없다. 회원이 받은 알림을 누르면 27이 ANNOUNCEMENT_DELETED(409)를 준다. 아직 보내지 않은 푸시는 보내지 않는다. [규칙](../../backend/07-api-specification.md#notices)과 [DB 권한](../../backend/06-security.md#v38-app)은 각 문서에 있다.
 - 지운 공지의 제목과 본문은 남기지 않는다. 이력에는 센터·처리자·시각·동작만 보인다.
-- 시험 결과는 전체 시험 뒤에 적는다.
+- `backend/gradlew.bat test --rerun --console=plain` 전체 783건 가운데 782건이 통과했다. `SpringScheduledIntegrationTest.pruneJobsDrainABacklogLargerThanOneCall` 한 건이 실패했다. 앞 시험이 정리 작업의 잠금을 놓은 지 10초(ShedLock 최소 점유) 안에 돌면 정리가 건너뛰어지는 V37 정리 시험의 문제이며 이 작업에서 고치지 않았다. 계약 시험은 연속 3회 통과했고 HTTP 608회로 121개 호출을 확인했다. 공지 1만 건 목록은 로컬에서 약 0.07초로 전과 같았다. 독립 검증과 main 병합 전의 작성 결과다.
 
 ## 로컬 골격 전에
 
