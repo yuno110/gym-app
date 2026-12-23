@@ -17,22 +17,39 @@ export function watchConsole(page: Page): string[] {
   return problems
 }
 
+/** 수업 일정과 수업 상세의 주소에만 둘 수 있는 것: 고른 날짜와 보기 */
+const CLASS_ADDRESS = /^\/centers\/[^/]+\/classes(\/(?!new$)[^/]+)?$/
+const CLASS_QUERY = { date: /^\d{4}-\d{2}-\d{2}$/, view: /^(day|week)$/ }
+
+/** 주소에서 허용한 것을 뺀 나머지 조회 문자열과 # 뒤의 글자 */
+function leftInAddress(address: string) {
+  const { pathname, searchParams, hash } = new URL(address)
+  if (CLASS_ADDRESS.test(pathname)) {
+    for (const [key, allowed] of Object.entries(CLASS_QUERY)) {
+      const values = searchParams.getAll(key)
+      if (values.length === 1 && allowed.test(values[0]!)) searchParams.delete(key)
+    }
+  }
+  return searchParams.toString() + hash
+}
+
 /**
  * 저장소, 화면이 읽을 수 있는 쿠키, 주소의 조회 문자열에 아무것도 남지 않았는지 본다.
  * 센터 주소에 있을 때만 앱 관리자가 고른 센터의 ID 하나가 sessionStorage에 있을 수 있다.
+ * 수업 일정과 상세의 주소에만 고른 날짜(date)와 보기(view)가 있을 수 있다.
  */
 export async function expectNothingStored(page: Page) {
-  const stored = await page.evaluate(() => [
+  const [address, ...stored] = await page.evaluate(() => [
+    location.href,
     Object.entries(localStorage),
     Object.entries(sessionStorage).filter(
       ([key, value]) =>
         !(key === 'gym-admin-center' && /^c\d+$/.test(value) && location.pathname.startsWith('/centers/')),
     ),
     document.cookie,
-    location.search + location.hash,
     JSON.stringify(history.state?.usr ?? null),
   ])
-  expect(stored).toEqual([[], [], '', '', 'null'])
+  expect([...stored, leftInAddress(address as string)]).toEqual([[], [], '', 'null', ''])
 }
 
 /** 다른 시험이 제목으로 찾는 업무 화면 */
