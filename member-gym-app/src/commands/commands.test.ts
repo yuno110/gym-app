@@ -105,8 +105,55 @@ test('순서 저장은 센터의 변경과 함께 보낼 수 있고, 저장끼�
   );
 });
 
+test('예약과 대기는 수업마다 하나씩 보내고, 다른 수업과 센터의 변경은 막지 않는다', async (t) => {
+  const { commands, names, settle } = setUp(t, { send: ['hang', 'hang', 'hang', 'hang'] });
+  const book = (classId: string): Action => ({
+    operation: 'book_class',
+    input: { classId, passId: 'p1' },
+  });
+  const cancelWait: Action = { operation: 'cancel_wait', input: { bookingId: 'b1' } };
+  const lesson = (classId: string) => ({
+    lesson: { centerId: 'c1', classId, warned: false },
+  });
+  void commands.run(owner, book('l1'), lesson('l1'));
+  assert.deepEqual(await commands.run(owner, book('l1'), lesson('l1')), { kind: 'dropped' });
+  assert.deepEqual(await commands.run(owner, cancelWait, lesson('l1')), { kind: 'dropped' });
+  void commands.run(owner, book('l2'), lesson('l2'));
+  void commands.run(owner, join);
+  void commands.run(owner, reorder);
+  await settle();
+  assert.equal(names(), 'send send send send');
+});
+
+test('예약의 수업은 앱을 다시 켜도 알지만 서버에는 보내지 않는다', async (t) => {
+  const lesson = { centerId: 'c1', classId: 'l1', warned: true };
+  const book: Action = { operation: 'book_class', input: { classId: 'l1', passId: 'p1' } };
+  const before = setUp(t, { send: ['hang'] });
+  void before.commands.run(owner, book, { lesson });
+  await before.settle();
+  assert.deepEqual(before.calls[0].command, { ...book, requestId: 'r1' });
+
+  t.mock.timers.reset();
+  const { commands, calls, settle } = setUp(t, { find: [lost] }, before.disk);
+  void commands.resume(owner);
+  await settle();
+  assert.deepEqual(calls[0].command, { ...book, requestId: 'r1' });
+  assert.deepEqual(commands.getPending(), [
+    { command: calls[0].command, phase: 'waiting', unsure: true, lesson },
+  ]);
+});
+
+test('보내기 전 확인이 오래 걸렸으면 누른 시각부터 10분을 센다', async (t) => {
+  const { commands } = setUp(t, { send: [lost], find: [unknown] }, undefined, 20 * 60_000);
+  const outcome = await commands.run(owner, join, { pressedAt: 9 * 60_000 });
+  assert.equal(outcome.kind, 'expired');
+});
+
 test('처리됐을 때만 다시 읽기에 done을 알린다', async (t) => {
-  const { commands, state } = setUp(t, { send: [ok, rejected(403, 'ACCESS_DENIED')] });
+  const { commands, state } = setUp(t, {
+    send: [ok, rejected(403, 'ACCESS_DENIED')],
+    find: [unknown],
+  });
   await commands.run(owner, disconnect);
   assert.equal(state.done, true);
   await commands.run(owner, disconnect);
@@ -229,6 +276,43 @@ test('X8이 접근을 거절하면 확인과 재전송을 멈춘다', async (t) 
   assert.equal((await commands.run(owner, join)).kind, 'denied');
   assert.equal(names(), 'send find');
   assert.equal(disk.saved, null);
+});
+
+test('12가 이미 끊긴 센터라고 하면 X8로 내가 끊은 것인지 확인한다', async (t) => {
+  const { commands, names, state } = setUp(t, {
+    send: [rejected(403, 'ACCESS_DENIED')],
+    find: [lost, done],
+  });
+  const running = commands.run(owner, disconnect);
+  await Promise.resolve();
+  t.mock.timers.tick(0);
+  for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  t.mock.timers.tick(3_000);
+  assert.equal((await running).kind, 'done');
+  assert.equal(state.done, true);
+  assert.equal(names(), 'send find find');
+});
+
+for (const [name, reply] of [
+  ['기록이 없으면', unknown],
+  ['X8도 접근을 거절하면', rejected(403, 'ACCESS_DENIED')],
+] as const) {
+  test(`12가 이미 끊긴 센터라고 하고 ${name} 다시 보내지 않고 거절로 끝낸다`, async (t) => {
+    const { commands, names, state } = setUp(t, {
+      send: [rejected(403, 'ACCESS_DENIED')],
+      find: [reply],
+    });
+    assert.equal((await commands.run(owner, disconnect)).kind, 'denied');
+    assert.equal(state.done, false);
+    assert.equal(names(), 'send find');
+  });
+}
+
+test('12가 아닌 변경의 접근 거절은 X8로 묻지 않고 거절로 끝낸다', async (t) => {
+  const { commands, names } = setUp(t, { send: [rejected(403, 'ACCESS_DENIED')] });
+  const outcome = await commands.run(owner, cancel);
+  assert.deepEqual(outcome, { kind: 'rejected', code: 'ACCESS_DENIED', refreshed: true });
+  assert.equal(names(), 'send');
 });
 
 test('끊겨 있거나 앱이 뒤에 있으면 저절로 확인하지 않고, 돌아오면 바로 한다', async (t) => {

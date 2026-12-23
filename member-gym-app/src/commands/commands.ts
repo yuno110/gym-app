@@ -14,7 +14,11 @@ export type Command = Extract<
       | 'cancel_join'
       | 'delete_rejected_join'
       | 'reorder_centers'
-      | 'disconnect_center';
+      | 'disconnect_center'
+      | 'book_class'
+      | 'cancel_booking'
+      | 'join_waitlist'
+      | 'cancel_wait';
   }
 >;
 
@@ -22,10 +26,25 @@ export type Command = Extract<
 export type Action = Command extends infer C ? (C extends Command ? Omit<C, 'requestId'> : never) : never;
 
 /**
+ * 예약과 대기(22~25)의 수업. 이 요청의 입력에는 센터가 없고 취소에는 수업도 없어서, 어느 화면의 일인지
+ * 알도록 앱이 따로 적어 둔다. 서버에는 보내지 않는다.
+ */
+export type Lesson = {
+  centerId: string;
+  classId: string;
+  /** 회원이 확인창에서 되돌릴 수 없다는 안내(취소 불가, 재예약 불가)를 보았는지 */
+  warned: boolean;
+};
+
+/**
  * 결과를 아직 모르는 요청. 휴대폰의 보호 저장소에도 이 모양으로 둔다.
  * pressedAt은 회원이 누른 시각(폰 시계)이다. 이 값이 없던 때의 기록은 오래된 것으로 본다.
  */
-export type SavedCommand = LoginOwner & { command: Command; pressedAt?: number };
+export type SavedCommand = LoginOwner & {
+  command: Command;
+  pressedAt?: number;
+  lesson?: Lesson;
+};
 
 /**
  * sending: 처음 보내고 답을 기다리는 중, checking: 답을 잃어 결과를 확인하는 중,
@@ -33,7 +52,13 @@ export type SavedCommand = LoginOwner & { command: Command; pressedAt?: number }
  */
 export type Phase = 'sending' | 'checking' | 'waiting' | 'unknown';
 
-export type PendingCommand = { command: Command; phase: Phase };
+/** unsure는 결과를 한 번 물어도 알지 못했는지다. 그 뒤로는 다시 묻는 동안에도 참이다. */
+export type PendingCommand = {
+  command: Command;
+  phase: Phase;
+  unsure: boolean;
+  lesson?: Lesson;
+};
 
 /** refreshed는 결과를 안 뒤 관련 화면의 내용을 새로 읽는 데 성공했는지다. */
 export type Outcome =
@@ -53,7 +78,13 @@ type Result =
   | { kind: 'expired' }
   | { kind: 'denied' };
 
-type Entry = SavedCommand & { phase: Phase; settled?: boolean };
+type Entry = SavedCommand & {
+  phase: Phase;
+  unsure?: boolean;
+  settled?: boolean;
+  /** 연결 끊기를 보냈더니 이미 끊긴 센터라고 했다. 내가 끊은 것인지는 X8로 안다. */
+  denied?: boolean;
+};
 
 type Options = {
   store: {
@@ -70,10 +101,19 @@ type Options = {
     /** X8 */
     findResult(accessToken: string, command: Command): Promise<ApiResult<MemberQueryResult>>;
     /** 서버에 기록이 없는 요청을 다시 보내도 되는지. 안 되면 서버의 거절과 같은 모양으로 답한다. */
-    checkResend(accessToken: string, command: Command): Promise<ApiResult<unknown>>;
+    checkResend(
+      accessToken: string,
+      command: Command,
+      lesson?: Lesson,
+    ): Promise<ApiResult<unknown>>;
   };
   /** 결과를 안 뒤 관련 조회를 다시 읽는다. done은 처리됐는지다. 읽지 못했으면 false로 답한다. */
-  refresh(owner: LoginOwner, command: Command, done: boolean): Promise<boolean>;
+  refresh(
+    owner: LoginOwner,
+    command: Command,
+    done: boolean,
+    lesson?: Lesson,
+  ): Promise<boolean>;
   /** 저절로 다시 확인해도 되는 때인지. 끊겼거나 앱이 뒤에 있으면 false다. */
   isActive(): boolean;
   newRequestId(): string;
@@ -95,8 +135,12 @@ function canStillSend({ pressedAt }: SavedCommand) {
   return elapsed >= 0 && elapsed < SEND_WITHIN_MS;
 }
 
-/** 같은 대상에는 한 번에 하나만 보낸다. 대상은 센터 하나이고, 순서 저장은 센터가 없어 null이다. */
-const targetOf = ({ centerId }: Pick<Command, 'centerId'>) => centerId ?? null;
+/**
+ * 같은 대상에는 한 번에 하나만 보낸다. 예약과 대기는 수업 하나, 나머지는 센터 하나가 대상이고,
+ * 순서 저장은 둘 다 없어 null이다.
+ */
+const targetOf = ({ centerId }: Pick<Command, 'centerId'>, lesson?: Lesson) =>
+  lesson?.classId ?? centerId ?? null;
 
 /**
  * 서버의 자료를 바꾸는 요청을 보내고 결과를 끝까지 확인하는 곳. 규칙은 docs/member-app/screen-flows.md의
@@ -119,7 +163,12 @@ export function createCommands({
   const sleepers = new Set<() => void>();
 
   function update() {
-    pending = entries.map(({ command, phase }) => ({ command, phase }));
+    pending = entries.map(({ command, phase, unsure = false, lesson }) => ({
+      command,
+      phase,
+      unsure,
+      lesson,
+    }));
     listeners.forEach((listener) => listener());
   }
 
@@ -127,11 +176,12 @@ export function createCommands({
   function save() {
     const unsettled = entries
       .filter(({ settled }) => !settled)
-      .map(({ userId, sessionId, command, pressedAt }) => ({
+      .map(({ userId, sessionId, command, pressedAt, lesson }) => ({
         userId,
         sessionId,
         command,
         pressedAt,
+        lesson,
       }));
     saving = saving
       .then(() => store.write(unsettled.length > 0 ? unsettled : null))
@@ -143,6 +193,7 @@ export function createCommands({
 
   function setPhase(entry: Entry, phase: Phase) {
     entry.phase = phase;
+    if (phase === 'waiting' || phase === 'unknown') entry.unsure = true;
     update();
   }
 
@@ -171,6 +222,11 @@ export function createCommands({
       );
       if (result.kind === 'success') return { kind: 'done' };
       if (result.kind !== 'rejected') return null;
+      // 통신 라이브러리가 답을 잃은 요청을 스스로 다시 보내면, 이미 끊긴 센터라 처음 성공 대신 이 거절이 온다.
+      if (entry.command.operation === 'disconnect_center' && result.code === 'ACCESS_DENIED') {
+        entry.denied = true;
+        return null;
+      }
       if (result.code !== 'TEMPORARILY_UNAVAILABLE') return finalRejection(result);
       if (retried === RETRY_COUNT) return 'busy';
       await new Promise((resolve) => setTimeout(resolve, RETRY_EVERY_MS));
@@ -190,8 +246,10 @@ export function createCommands({
     if (found.data.state === 'DONE') return { kind: 'done' };
 
     if (!isAlive(entry)) return null;
+    // 내가 끊은 기록이 없으니 다른 곳에서 먼저 끊긴 것이다.
+    if (entry.denied) return { kind: 'denied' };
     if (!canStillSend(entry)) return { kind: 'expired' };
-    const allowed = await call((token) => api.checkResend(token, entry.command));
+    const allowed = await call((token) => api.checkResend(token, entry.command, entry.lesson));
     if (allowed.kind === 'rejected') return finalRejection(allowed) ?? 'unknown';
     if (allowed.kind !== 'success' || !isAlive(entry)) return 'unknown';
     const sent = await send(entry);
@@ -221,7 +279,12 @@ export function createCommands({
     entry.settled = true;
     await save();
     // 새 내용이 보일 때까지는 진행 중으로 둔다. 먼저 풀면 이미 끝난 일의 버튼이 잠깐 다시 눌린다.
-    const refreshed = await refresh(entry, entry.command, result.kind === 'done');
+    const refreshed = await refresh(
+      entry,
+      entry.command,
+      result.kind === 'done',
+      entry.lesson,
+    );
     entries = entries.filter((other) => other !== entry);
     update();
     return { ...result, refreshed };
@@ -238,14 +301,20 @@ export function createCommands({
 
     /**
      * 회원이 확정한 변경 하나를 보낸다. 결과가 분명해질 때까지 끝나지 않으며, 그동안의 모습은 getPending으로 본다.
-     * 화면을 떠나도 계속 확인한다.
+     * 화면을 떠나도 계속 확인한다. 예약과 대기는 lesson을 함께 준다. pressedAt은 누른 뒤 보내기 전에
+     * 다른 확인을 거쳤을 때의 누른 시각이다.
      */
-    async run(owner: LoginOwner, action: Action): Promise<Outcome> {
-      if (entries.some(({ command }) => targetOf(command) === targetOf(action))) {
+    async run(
+      owner: LoginOwner,
+      action: Action,
+      { lesson, pressedAt = Date.now() }: { lesson?: Lesson; pressedAt?: number } = {},
+    ): Promise<Outcome> {
+      const target = targetOf(action, lesson);
+      if (entries.some((entry) => targetOf(entry.command, entry.lesson) === target)) {
         return { kind: 'dropped' };
       }
       const command = { ...action, requestId: newRequestId() } as Command;
-      const entry: Entry = { ...owner, command, pressedAt: Date.now(), phase: 'sending' };
+      const entry: Entry = { ...owner, command, pressedAt, lesson, phase: 'sending' };
       entries = [...entries, entry];
       update();
       // 답을 받기 전에 앱이 꺼져도 다음에 켤 때 확인하도록 보내기 전에 적는다.

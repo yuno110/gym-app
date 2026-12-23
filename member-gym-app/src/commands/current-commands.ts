@@ -18,7 +18,12 @@ export const commands = createCommands({
   },
   call: session.call,
   api,
-  refresh(owner, command, done) {
+  refresh(owner, command, done, lesson) {
+    if (lesson) {
+      const booked = done && command.operation === 'book_class' && 'confirmed';
+      const waited = done && command.operation === 'join_waitlist' && 'waiting';
+      return memberQueries.refreshClass(owner, lesson, booked || waited || undefined);
+    }
     if (done && command.operation === 'disconnect_center') {
       memberQueries.dropCenter(owner, command.centerId);
     }
@@ -36,6 +41,11 @@ export function usePendingCommands(): PendingCommand[] {
 /** 이 센터에 보내고 결과를 아직 모르는 변경 */
 export function usePendingCommand(centerId: string): PendingCommand | undefined {
   return usePendingCommands().find(({ command }) => command.centerId === centerId);
+}
+
+/** 이 센터의 수업에 보내고 결과를 아직 모르는 예약과 대기 */
+export function usePendingLessons(centerId: string): PendingCommand[] {
+  return usePendingCommands().filter(({ lesson }) => lesson?.centerId === centerId);
 }
 
 let signedIn: string | null = null;

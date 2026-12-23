@@ -22,6 +22,8 @@ import { Toast, useToastMessage } from './toast';
 type Props = {
   /** 상단 바에 앱 이름만 두고 확인하는 짧은 화면은 비운다. */
   title?: string;
+  /** 제목을 보이지 않고 낭독에만 남긴다. */
+  titleHidden?: boolean;
   /** 여러 화면으로 나뉜 절차의 지금 단계. 제목 바로 아래에 보인다. 예: 2 회원 정보 */
   step?: string;
   /** 제목 바로 아래의 설명 */
@@ -46,6 +48,7 @@ type Props = {
 /** 화면 틀: 상단 바 → 제목 → 본문(스크롤) → 하단 버튼. 모든 화면은 이 안에 내용을 넣는다. */
 export function Screen({
   title,
+  titleHidden = false,
   step,
   lead,
   notice,
@@ -113,7 +116,7 @@ export function Screen({
             }
           >
             {title && (
-              <View style={styles.head}>
+              <View style={titleHidden ? styles.hidden : styles.head}>
                 <Text ref={titleRef} variant="title24" accessibilityRole="header">
                   {title}
                 </Text>
@@ -212,6 +215,7 @@ const styles = StyleSheet.create({
   brand: { paddingHorizontal: space.s4 },
   content: { paddingTop: space.s12, paddingHorizontal: space.s16, gap: space.s12 },
   head: { paddingTop: space.s8, paddingHorizontal: space.s4, paddingBottom: space.s4 },
+  hidden: { position: 'absolute', width: 1, height: 1, overflow: 'hidden' },
   lead: { marginBottom: space.s6, paddingHorizontal: space.s4 },
   step: { marginTop: -space.s12, marginBottom: space.s6, paddingHorizontal: space.s4 },
   stepWithLead: { marginBottom: space.s2 },

@@ -16,13 +16,17 @@ import { useCenters } from './centers-provider';
 
 type Props = {
   title: string;
+  /** 시안에 제목이 보이지 않는 탭. 낭독에만 남긴다. */
+  titleHidden?: boolean;
   /** 이 탭의 내용을 읽는 조회와, 다시 읽지 못했을 때의 제목 */
   read?: { query: UseQueryResult<unknown>; failedTitle: string };
+  /** 이 값이 바뀌면 맨 위로 올린다. */
+  topKey?: string;
   children?: ReactNode;
 };
 
 /** 하단 탭이 있는 화면의 틀. 센터 이름과 전환, 새로고침, 끊김 안내를 네 탭이 함께 쓴다. */
-export function TabScreen({ title, read, children }: Props) {
+export function TabScreen({ title, titleHidden, read, topKey, children }: Props) {
   const router = useRouter();
   const active = useIsFocused();
   const { query: centers, center, selectCenter } = useCenters();
@@ -44,6 +48,7 @@ export function TabScreen({ title, read, children }: Props) {
     <>
       <Screen
         title={title}
+        titleHidden={titleHidden}
         bar={
           <TabHeader
             centerName={center?.name}
@@ -56,6 +61,7 @@ export function TabScreen({ title, read, children }: Props) {
         onRefresh={memberQueries.readAgain}
         hasTabBar
         active={active}
+        topKey={topKey}
       >
         {notice && <Notice kind="warn" {...notice} />}
         {refreshing && <RefreshingCard text="새로 확인하는 중" />}
