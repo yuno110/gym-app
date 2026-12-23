@@ -106,7 +106,9 @@ Expo SDK 58이 고정하는 조합이에요.
 | 용도 | 패키지 | 버전 |
 |---|---|---|
 | 서버 연동 | [회원 앱 Fetch 클라이언트](../../contracts/generated/member/) | 8단계에서 Node·TypeScript로 시험, Expo 기기는 10단계에서 확인 |
-| 로그인 토큰 저장 | `expo-secure-store` (갱신 토큰), 접근 토큰은 메모리(저장 방식은 제안안, 골격 단계에서 확정) | Expo 58 기준 버전은 설치할 때 `npx expo install`로 고정 |
+| 로그인 토큰 저장 | `expo-secure-store` (갱신 토큰), 접근 토큰은 메모리 | ~58.0.4 |
+| 요청 키(UUID) 만들기 | `expo-crypto` | ~58.0.9 |
+| 연결 끊김 확인 | `expo-network` | ~58.0.6 |
 | 일반 저장소 | `@react-native-async-storage/async-storage` | 2.2.0 |
 | 푸시 알림 | `expo-notifications` | ~58.1.11 |
 | 개발용 빌드 | `expo-dev-client` | ~58.0.23 |

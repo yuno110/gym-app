@@ -1,5 +1,5 @@
 /**
- * 역할 색. 값은 docs/member-app/flows/tokens-b.css와 같고 colors.test.ts가 대조한다.
+ * 역할 색. 값은 docs/member-app/flows/tokens-b.css와 같고 theme.test.ts가 대조한다.
  * 화면과 부품은 색 번호를 적지 않고 useTheme().colors.accent처럼 역할 이름만 쓴다(CSS 변수와 같은 방식).
  */
 export type Scheme = 'light' | 'dark';

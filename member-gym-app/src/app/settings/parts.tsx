@@ -93,7 +93,7 @@ export default function PartsScreen() {
       </Card>
 
       <SectionTitle>입력칸</SectionTitle>
-      <Card>
+      <Card content="fields">
         <TextField
           label="이름"
           placeholder="안내문"

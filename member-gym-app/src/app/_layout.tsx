@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 
 import { ToastProvider } from '../components/toast';
+import { SessionGate } from '../session/session-gate';
 import { VersionGate } from '../startup/version-gate';
 import { ThemeProvider, useTheme } from '../theme/theme-provider';
 
@@ -12,7 +13,9 @@ export default function RootLayout() {
     <ThemeProvider>
       <VersionGate>
         <ToastProvider>
-          <Screens />
+          <SessionGate>
+            <Screens />
+          </SessionGate>
         </ToastProvider>
       </VersionGate>
     </ThemeProvider>

@@ -64,7 +64,7 @@ export function VersionGate({ children }: { children: ReactNode }) {
             title="지금 버전으로는 이용할 수 없어요"
             description="스토어에서 최신 버전으로 업데이트해 주세요."
           />
-          <Card>
+          <Card content="values">
             <LabelValue label="지금 버전" value={String(check.build)} />
             <LabelValue label="최소 지원 버전" value={String(check.minimumBuild)} />
           </Card>
