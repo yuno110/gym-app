@@ -68,49 +68,52 @@ export function Screen({
       behavior="padding"
       style={[styles.fill, { backgroundColor: colors.bg, paddingTop: top }]}
     >
-      <View style={styles.bar}>{bar}</View>
+      {/* 키보드가 뜨면 이 상자가 줄어든다. 결과 알림도 이 안에 둬야 키보드에 가리지 않는다. */}
       <View style={styles.fill}>
-        <ScrollView
-          style={styles.fill}
-          contentContainerStyle={[styles.content, { paddingBottom: contentBottom + toastRoom }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.head}>
-            <Text ref={titleRef} variant="title24" accessibilityRole="header">
-              {title}
-            </Text>
+        <View style={styles.bar}>{bar}</View>
+        <View style={styles.fill}>
+          <ScrollView
+            style={styles.fill}
+            contentContainerStyle={[styles.content, { paddingBottom: contentBottom + toastRoom }]}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.head}>
+              <Text ref={titleRef} variant="title24" accessibilityRole="header">
+                {title}
+              </Text>
+            </View>
+            {lead && (
+              <Text color="muted" style={styles.lead}>
+                {lead}
+              </Text>
+            )}
+            {children}
+          </ScrollView>
+          <View pointerEvents="none" style={styles.topFade}>
+            <Fade height={space.s12} solid="top" />
           </View>
-          {lead && (
-            <Text color="muted" style={styles.lead}>
-              {lead}
-            </Text>
+          {hasTabBar && (
+            <View pointerEvents="none" style={styles.bottomCover}>
+              <Fade height={space.s24} solid="bottom" />
+              <View style={{ height: tabBarSpace, backgroundColor: colors.bg }} />
+            </View>
           )}
-          {children}
-        </ScrollView>
-        <View pointerEvents="none" style={styles.topFade}>
-          <Fade height={space.s12} solid="top" />
         </View>
-        {hasTabBar && (
-          <View pointerEvents="none" style={styles.bottomCover}>
-            <Fade height={space.s24} solid="bottom" />
-            <View style={{ height: tabBarSpace, backgroundColor: colors.bg }} />
+        {footer && (
+          <View
+            onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+            style={[styles.footer, { backgroundColor: colors.bg, paddingBottom: footerBottom }]}
+          >
+            <View pointerEvents="none" style={styles.footerFade}>
+              <Fade height={space.s24} solid="bottom" />
+            </View>
+            {footer}
           </View>
         )}
+        {toast && active && (
+          <Toast key={toast.id} message={toast} base={footer ? footerHeight : 0} gap={toastGap} />
+        )}
       </View>
-      {footer && (
-        <View
-          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
-          style={[styles.footer, { backgroundColor: colors.bg, paddingBottom: footerBottom }]}
-        >
-          <View pointerEvents="none" style={styles.footerFade}>
-            <Fade height={space.s24} solid="bottom" />
-          </View>
-          {footer}
-        </View>
-      )}
-      {toast && active && (
-        <Toast key={toast.id} message={toast} base={footer ? footerHeight : 0} gap={toastGap} />
-      )}
     </KeyboardAvoidingView>
   );
 }
@@ -120,6 +123,15 @@ export function SectionTitle({ children }: { children: string }) {
   return (
     <Text variant="heading18" accessibilityRole="header" style={styles.section}>
       {children}
+    </Text>
+  );
+}
+
+/** 로그인 화면의 상단 바. 뒤로 갈 곳이 없어 앱 이름만 둔다. */
+export function BrandBar() {
+  return (
+    <Text variant="heading18" color="accentText" accessible={false} style={styles.brand}>
+      gym-app
     </Text>
   );
 }
@@ -149,6 +161,7 @@ const styles = StyleSheet.create({
     paddingRight: space.s6,
   },
   right: { marginLeft: 'auto' },
+  brand: { paddingHorizontal: space.s4 },
   content: { paddingTop: space.s12, paddingHorizontal: space.s16, gap: space.s12 },
   head: { paddingTop: space.s8, paddingHorizontal: space.s4, paddingBottom: space.s4 },
   lead: { marginTop: -space.s12, marginBottom: space.s6, paddingHorizontal: space.s4 },

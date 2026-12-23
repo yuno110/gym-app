@@ -13,7 +13,7 @@
     "android": {
       "versionCode": 1
     },
-    "plugins": ["expo-router", "expo-font"],
+    "plugins": ["expo-router", "expo-font", "expo-secure-store"],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
