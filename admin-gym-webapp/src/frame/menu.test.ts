@@ -131,3 +131,14 @@ test('만들지 않은 화면은 메뉴에 없고, 첫 화면 둘만 먼저 보�
   expect(names(home(HEAD).tabs)).toEqual(['수업', '전체'])
   expect(platformMenu('/platform/centers').groups).toEqual([])
 })
+
+test('센터 목록은 켜져 있고, 아직 만들지 않은 센터 생성은 보이지 않는다', () => {
+  items.forEach((item, index) => (item.ready = made[index]!))
+  const menu = platformMenu('/platform/centers')
+  expect(tree(menu.groups)).toEqual({
+    '센터 관리': ['센터 목록'],
+    '약관 게시': ['약관 게시'],
+    '앱 버전': ['앱 버전'],
+  })
+  expect(names(menu.tabs)).toEqual(['센터 관리', '전체'])
+})

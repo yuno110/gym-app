@@ -1,4 +1,6 @@
+import { Fragment } from 'react'
 import { Outlet, useParams } from 'react-router'
+import { useCenterSelection } from '@/access/center-selection'
 import { allows, type Need } from '@/access/permissions'
 import { useCenterScope } from '@/access/scope'
 import { useSession } from '@/session/session'
@@ -16,7 +18,15 @@ export function PlatformGuard() {
 /** 주소의 센터가 직원의 소속이거나 앱 관리자가 고른 센터일 때만. 아래 화면에는 늘 useCenterScope()가 있다. */
 export function CenterGuard() {
   const { centerId } = useParams()
-  return useCenterScope()?.centerId === centerId ? <Outlet /> : <DeniedPage />
+  const center = useCenterScope()
+  const scopeNo = useCenterSelection((state) => state.scopeNo)
+  if (center?.centerId !== centerId) return <DeniedPage />
+  // 센터를 바꾸면 화면을 새로 그려 앞 센터에서 적던 입력과 펼친 내용을 버린다.
+  return (
+    <Fragment key={scopeNo}>
+      <Outlet />
+    </Fragment>
+  )
 }
 
 /** 이 업무를 맡은 사람만. CenterGuard 안에 둔다. */

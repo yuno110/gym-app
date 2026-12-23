@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Navigate, Outlet, useMatch, useNavigate } from 'react-router'
 import { LogoutErrorPage } from '@/features/auth/LogoutErrorPage'
 import { entryPath } from '@/session/entry'
-import { onAccountChanged } from '@/session/refresh'
+import { onEntryRestart } from '@/session/refresh'
 import { useSession } from '@/session/session'
 import { EntryCheck } from './EntryCheck'
 
@@ -20,8 +20,8 @@ export function SessionGate() {
   const atInitialPassword = useMatch(INITIAL_PASSWORD) !== null
   const atNoCenter = useMatch(NO_CENTER) !== null
 
-  // 다른 탭의 로그인으로 계정이 바뀌면 어느 화면에 있었든 앞 계정의 주소에 머물지 않고 갈래부터 다시 한다.
-  useEffect(() => onAccountChanged(() => void navigate('/', { replace: true })), [navigate])
+  // 다른 탭의 로그인으로 계정이 바뀌거나 조회가 거절되면 어느 화면에 있었든 그 주소에 머물지 않고 갈래부터 다시 한다.
+  useEffect(() => onEntryRestart(() => void navigate('/', { replace: true })), [navigate])
 
   switch (view.phase) {
     case 'signed-out':

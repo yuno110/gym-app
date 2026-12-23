@@ -45,6 +45,13 @@ export const OTHER: Account = {
   centers: [center('c2', 'head')],
 }
 
+export const APP_ADMIN: Account = {
+  accountId: 'account-admin',
+  loginId: 'fake-admin',
+  isAppAdmin: true,
+  centers: [],
+}
+
 export const PASSWORD = 'secret-password'
 const API = '/api/v1/admin'
 

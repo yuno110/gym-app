@@ -161,8 +161,8 @@ test('계정이 바뀐 신호는 푼 처리기에 가지 않는다', async () =>
   const tab = await openTab()
   await tab.enterSession(server.current.signIn(HEAD))
   const [kept, removed] = [vi.fn(), vi.fn()]
-  tab.onAccountChanged(kept)
-  tab.onAccountChanged(removed)()
+  tab.onEntryRestart(kept)
+  tab.onEntryRestart(removed)()
   server.current.signIn(OTHER)
   await tab.refreshAccess()
   expect(kept).toHaveBeenCalledOnce()

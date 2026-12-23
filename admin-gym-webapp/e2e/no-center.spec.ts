@@ -91,6 +91,8 @@ for (const [name, answer] of [
     server.next('centers', answer)
     await button(page, '다시 확인').click()
     await expect(main(page)).toHaveText(FAILED)
+    // 누른 버튼이 든 화면이 통째로 바뀌어도 초점을 잃지 않는다.
+    await expect(main(page)).toBeFocused()
   })
 }
 
@@ -139,6 +141,16 @@ test('AW-03 scope-error: 소속이 둘이다가 하나가 되면 다시 시도�
   server.signIn(TWO_CENTERS)
   await page.goto('/')
   await expect(main(page)).toHaveText(FAILED)
+  // 처음 여는 화면은 초점을 옮기지 않는다.
+  await expect(main(page)).not.toBeFocused()
+  const held = server.hold('centers')
+  await button(page, '다시 시도').click()
+  await held.arrived
+  await expect(main(page)).toHaveText(CHECKING)
+  await expect(main(page)).toBeFocused()
+  held.release()
+  await expect(main(page)).toHaveText(FAILED)
+  await expect(main(page)).toBeFocused()
   server.use({ ...TWO_CENTERS, centers: HEAD.centers })
   await button(page, '다시 시도').click()
   await expect(page).toHaveURL('/centers/c1/classes')

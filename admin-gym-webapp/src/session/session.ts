@@ -82,7 +82,7 @@ export function failLogout() {
 }
 
 function changeSession(view: SessionView) {
-  // 화면 자료를 지운다. 고른 센터와 적던 입력처럼 세션과 함께 버릴 것이 생기면 여기에 더한다.
+  // 화면 자료를 지운다. 고른 센터는 center-selection.ts가 세션 번호를 보고 스스로 버린다.
   void queryClient.cancelQueries()
   queryClient.clear()
   useSession.setState(({ sessionNo }) => ({ sessionNo: sessionNo + 1, view }))

@@ -25,7 +25,7 @@ type Props =
   /** 읽지 못했다. 빈 결과로 바꾸지 않는다. */
   | ({ kind: 'error'; title: string; lines?: string[] } & Retry & Place)
   /** 다시 읽지 못했다. 앞서 읽은 내용 위에 두고 내용은 지우지 않는다. */
-  | ({ kind: 'stale' } & Retry)
+  | ({ kind: 'stale'; /** 막힌 버튼이 이유로 가리킬 때 준다. */ id?: string } & Retry)
 
 /**
  * 조회 결과의 자리. 읽는 중, 빈 결과, 오류, 다시 읽기 실패를 그린다.
@@ -57,7 +57,7 @@ export function StateBlock(props: Props) {
       )
     case 'stale':
       return (
-        <Notice tone="warn" title="새로 읽지 못했어요" action={<RetryButton {...props} />}>
+        <Notice id={props.id} tone="warn" title="새로 읽지 못했어요" action={<RetryButton {...props} />}>
           <p>아래 내용은 최신이 아닐 수 있어요.</p>
         </Notice>
       )

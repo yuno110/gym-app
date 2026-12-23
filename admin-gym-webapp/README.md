@@ -37,7 +37,8 @@ npm run dev
 
 | 할 일 | 쓰는 함수 |
 |---|---|
-| 서버 부르기 | `callApi((options) => 생성함수({ ...options, path, body }))`. 토큰, 시간 제한, 갱신을 맡고 결과를 `kind`로 준다. `stale`이면 화면에 그리지 않는다 |
+| 화면의 조회 | 아래 [조회와 센터 전환](#조회와-센터-전환)의 훅 |
+| 그 밖의 서버 호출 | `callApi((options) => 생성함수({ ...options, path, body }))`. 토큰, 시간 제한, 갱신을 맡고 결과를 `kind`로 준다. `stale`이면 화면에 그리지 않는다 |
 | 로그인, 번호 확인 | `sendWithCookieLock(({ signal }) => adminLogin({ signal, headers: ADMIN_REQUEST, body }))`. 성공해 `Access`를 받으면 `enterSession(access)` |
 | 앱이 열릴 때 | `startSession()`. 확인에 실패한 뒤의 "다시 시도"는 `checkEntry()`, 직원의 소속만 다시 확인할 때는 `recheckCenters()` |
 | 로그아웃, 그 "다시 시도" | `logout()` |
@@ -47,7 +48,37 @@ npm run dev
 - 접근 토큰은 `src/session/session.ts`의 변수에만 있다. 저장소, 주소, 로그, React 상태에 옮기지 않는다.
 - `stale`인 조회는 버린다. `stale`인 변경은 처리됐는지 모르므로 버리지 않고 [구현계획 4.10절](../docs/admin-web/implementation-plan.md#command)대로 `command`가 들고 있어야 한다.
 - `sendWithCookieLock` 안에서는 요청 하나만 보낸다. 그 안에서 `callApi`나 `refreshAccess`를 부르면 멈춘다.
+- 조회가 403으로 거절되면 화면 자료를 지우고 `restartEntry()`로 본인 확인부터 다시 해 첫 화면으로 간다. 같은 조회가 또 거절되면 되풀이하지 않고 오류로 보인다. 조회 훅이 맡으므로 화면은 따로 하지 않는다.
 - 로직 시험은 `src/session/test-tab.ts`와 `fake-server.ts`의 가짜 서버를 함께 쓴다. 시험이 끝날 때마다 콘솔에 찍힌 것과 남은 잠금이 없는지 본다.
+
+## 조회와 센터 전환
+
+조회는 화면과 같은 폴더의 `*-queries.ts`에 훅으로 두고 화면은 그 훅만 부른다. 이름은 `src/lib/query.ts`의 `QueryName`에 한 줄 더한다.
+
+```ts
+// 센터 밖에서 앱 관리자가 하는 조회
+export const useStaffCenters = () => usePlatformQuery('staffCenters', [], (options) => listStaffCenters(options))
+
+// 센터 화면의 조회. 두 번째는 조건이고, 서버에 보내는 값은 모두 여기에 넣는다.
+export const useMember = (memberId: string) =>
+  useCenterQuery('member', [memberId], (options, centerId) => getMember({ ...options, path: { centerId, memberId } }))
+```
+
+돌려주는 것은 TanStack Query의 결과 그대로다. `CentersPage.tsx`가 본보기다.
+
+| 때 | 조건 | 화면 |
+|---|---|---|
+| 처음 읽는 중 | `!data && !failed` | `StateBlock loading` |
+| 읽지 못함 | `!data && failed` | `StateBlock error` |
+| 다시 읽지 못함 | `data && failed` | `StateBlock stale`. 내용은 두고 그 내용을 근거로 하는 버튼을 막는다 |
+| 다시 읽는 중 | `data && isFetching` | 내용을 흐리게 하고 `inert`로 막는다 |
+
+- `failed`는 `isError && !isFetching`이다. 다시 읽는 동안에는 앞의 실패를 보이지 않는다.
+- 다시 읽기는 `refetch({ cancelRefetch: false })`로 부른다. 연타해도 요청이 하나다.
+- 앱 관리자가 고른 센터는 `src/access/center-selection.ts`에 있다. 센터에 들어가거나 바꿀 때는 `useEnterCenter()`를 쓴다. 나오는 일은 센터 목록 화면이 열릴 때 스스로 한다.
+- 센터를 바꾸면 전환 번호(`scopeNo`)가 오르고, 앞 센터의 조회가 지워지고, 늦게 온 응답이 버려지고, 센터 화면이 새로 그려져 화면의 상태가 비워진다. 화면 밖(`zustand` 등)에 센터의 자료를 두면 이 번호를 보고 직접 비워야 한다.
+- `callApi`로 센터를 직접 조회할 때는 `{ dropOnCenterChange: true }`를 준다. 변경에는 주지 않는다. 주면 처리된 결과를 잃는다.
+- `sessionStorage`에는 고른 센터의 ID 하나만 둔다. 새로고침하면 `RestoreCenter`가 목록을 읽어 그 센터를 다시 찾는다.
 
 ## 화면과 시험
 
@@ -64,11 +95,15 @@ npm run dev
 | 변경 버튼을 막을지 | `canWrite(center)`. 정지 센터의 직원이면 false |
 | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | `StateBlock`의 `kind`. 이미 흰 판 안에 두면 `inPanel`을 준다 |
 | 결과 알림 | `showToast(글)`. 4초 뒤 사라진다 |
+| 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다 |
+| 목록의 머리 | `ListHead`. 제목, 건수, 버튼, 그 아래에 검색 칸과 `StateBlock stale` |
+| 검색 칸 | `SearchField`. 글자만 다루고 거르는 일은 화면이 한다. 검색어를 주소나 저장소에 넣지 않는다 |
+| 짧은 상태 표시 | `Chip` |
 
 - 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
-- 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다. `look(page)`은 폭마다 넘침, 누르는 영역 44px, axe를 본다.
-- 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. 소속 확인이 끝나 화면이 열릴 때까지 기다려 준다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
-- 응답은 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이다.
+- 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID는 뺀다). `look(page)`은 폭마다 넘침, 누르는 영역 44px, axe를 본다.
+- 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. 소속 확인이 끝나 화면이 열릴 때까지 기다려 준다. `openAsAppAdminInCenter`는 센터 목록에서 c1을 눌러 들어간다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
+- 응답은 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이고, 앱 관리자의 센터 목록만 `platformCenters`다. 그 목록은 `server.useCenters([...])`로 바꾼다.
 
 ## 모양
 

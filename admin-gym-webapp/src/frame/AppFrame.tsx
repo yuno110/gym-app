@@ -1,9 +1,8 @@
 import { CircleAlert } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { Outlet } from 'react-router'
 import type { CenterScope } from '@/access/scope'
-import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
+import { Chip } from '@/ui/Chip'
 import { Toast } from '@/ui/Toast'
 import { AccountMenu } from './AccountMenu'
 import { CenterSwitch } from './CenterSwitch'
@@ -57,26 +56,13 @@ export function AppFrame() {
 function AppAdminMode({ center }: { center: CenterScope | null }) {
   return (
     <>
-      <Chip className="bg-gym-accent text-gym-on-accent">앱 관리자 모드</Chip>
+      <Chip tone="solid">앱 관리자 모드</Chip>
       {center ? (
-        <CenterSwitch centerName={center.centerName} />
+        <CenterSwitch center={center} />
       ) : (
         <p className="text-gym-body-15 text-gym-muted max-sm:text-gym-label-14">들어간 센터가 없어요</p>
       )}
-      {center?.centerStatus === 'suspended' && <Chip className="bg-gym-warn-soft text-gym-warn">정지</Chip>}
+      {center?.centerStatus === 'suspended' && <Chip tone="warn">정지</Chip>}
     </>
-  )
-}
-
-function Chip({ className, children }: { className: string; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex min-h-6 shrink-0 items-center rounded-gym-full px-gym-10 pt-gym-2 text-gym-small-13 leading-4.5 font-bold whitespace-nowrap',
-        className,
-      )}
-    >
-      {children}
-    </span>
   )
 }

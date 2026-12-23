@@ -25,6 +25,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    setupFiles: ['src/test-setup.ts'],
     // .env가 없어도 돌고, 실제 서버로는 나가지 않게 없는 주소를 준다.
     env: { VITE_API_BASE_URL: 'http://api.test' },
   },

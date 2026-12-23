@@ -23,11 +23,11 @@ export type QueryName =
   // 1-5 앱 관리자의 센터 목록
   'staffCenters'
 
-type Condition = string | number | boolean | null
+export type Condition = string | number | boolean | null
 
 /**
  * 조회 키. 앞자리로 한꺼번에 지울 수 있게 이 셋으로만 만든다.
- * sessionNo는 useSession, scopeNo(센터 전환 번호)는 작업 1-5의 센터 고르기에서 읽는다.
+ * 화면은 직접 만들지 않고 usePlatformQuery와 useCenterQuery(api/queries.ts)를 쓴다.
  */
 export const queryKeys = {
   me: (sessionNo: number, name: QueryName, ...conditions: Condition[]) =>
@@ -41,4 +41,11 @@ export const queryKeys = {
     name: QueryName,
     ...conditions: Condition[]
   ) => ['center', sessionNo, scopeNo, centerId, name, ...conditions] as const,
+}
+
+/** 센터를 바꾸거나 나올 때 앞 센터의 조회를 취소하고 지운다. */
+export function dropCenterQueries() {
+  const filter = { queryKey: ['center'] }
+  void queryClient.cancelQueries(filter)
+  queryClient.removeQueries(filter)
 }

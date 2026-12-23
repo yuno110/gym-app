@@ -4,8 +4,10 @@ import { createFakeServer, type Account, type FakeServer } from './fake-server'
 /** 앱 모듈을 새로 불러온다. 두 번 부르면 서로 다른 변수를 가진 두 탭이 된다. 잠금과 쿠키는 함께 쓴다. */
 export async function openTab() {
   vi.resetModules()
-  const [client, send, session, refresh, lock, logout, entry, query, sdk] = await Promise.all([
+  const [client, queries, selection, send, session, refresh, lock, logout, entry, query, sdk] = await Promise.all([
     import('@/api/client'),
+    import('@/api/queries'),
+    import('@/access/center-selection'),
     import('@/api/send'),
     import('./session'),
     import('./refresh'),
@@ -17,6 +19,8 @@ export async function openTab() {
   ])
   return {
     ...client,
+    ...queries,
+    ...selection,
     ...send,
     ...session,
     ...refresh,
@@ -29,6 +33,9 @@ export async function openTab() {
     sessionNo: () => session.useSession.getState().sessionNo,
     /** 화면의 조회를 대신하는 호출 */
     read: () => client.callApi((options) => sdk.listStaffCenters(options)),
+    /** 센터 화면의 조회를 대신하는 호출 */
+    readCenter: (centerId: string) =>
+      client.callApi((options) => sdk.listClassTypes({ ...options, path: { centerId } }), { dropOnCenterChange: true }),
   }
 }
 

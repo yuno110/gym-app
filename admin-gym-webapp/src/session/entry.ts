@@ -2,7 +2,7 @@ import { adminCenters, adminMe } from '../../../contracts/generated/admin/sdk.ge
 import type { Access, Center } from '../../../contracts/generated/admin/types.gen.js'
 import { allows } from '@/access/permissions'
 import { callApi } from '@/api/client'
-import { onAccountChanged, refreshAccess } from './refresh'
+import { onEntryRestart, refreshAccess } from './refresh'
 import { beginSession, currentCredential, endSession, setView, useSession, type EntryOrigin, type SessionView } from './session'
 
 let starting: Promise<void> | null = null
@@ -86,4 +86,4 @@ export function entryPath(view: SessionView): string | null {
   }
 }
 
-onAccountChanged(() => void checkEntry())
+onEntryRestart(() => void checkEntry())

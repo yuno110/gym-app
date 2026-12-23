@@ -19,18 +19,23 @@ export type RefreshResult =
 
 let inFlight: { sessionNo: number; promise: Promise<RefreshResult> } | null = null
 
-const accountChangedHandlers = new Set<() => void>()
+const restartHandlers = new Set<() => void>()
 
 /**
- * 갱신이 다른 계정을 가져와 새 세션으로 바꾼 직후에 할 일을 더한다.
- * entry.ts는 본인과 소속을 다시 확인하고, SessionGate는 앞 계정이 보던 주소를 떠난다.
+ * 갈래부터 다시 할 때의 일을 더한다.
+ * entry.ts는 본인과 소속을 다시 확인하고, SessionGate는 보던 주소를 떠난다.
  * 돌려주는 함수를 부르면 뺀다.
  */
-export function onAccountChanged(handler: () => void): () => void {
-  accountChangedHandlers.add(handler)
+export function onEntryRestart(handler: () => void): () => void {
+  restartHandlers.add(handler)
   return () => {
-    accountChangedHandlers.delete(handler)
+    restartHandlers.delete(handler)
   }
+}
+
+/** 갈래부터 다시 한다. 갱신이 다른 계정을 가져왔을 때와 조회가 403으로 거절됐을 때 부른다. */
+export function restartEntry() {
+  for (const handle of restartHandlers) handle()
 }
 
 /** 이 탭에서 진행 중인 갱신 */
@@ -68,6 +73,6 @@ function applyRefresh(reply: Reply<Access>, sessionNo: number): RefreshResult {
   }
   beginSession(reply.data, 'reload')
   if (!before) return { kind: 'refreshed' }
-  for (const handle of accountChangedHandlers) handle()
+  restartEntry()
   return { kind: 'account-changed' }
 }

@@ -97,7 +97,7 @@ export const PLATFORM_GROUPS: Group[] = [
     name: '센터 관리',
     icon: Building,
     items: [
-      { name: '센터 목록', path: 'centers', ready: false },
+      { name: '센터 목록', path: 'centers', ready: true },
       { name: '센터 생성', path: 'centers/new', ready: false },
     ],
   },

@@ -17,3 +17,10 @@ export const menus = (page: Page) => ({
   drawerButton: button(page, '메뉴'),
   drawer: page.getByRole('dialog', { name: '메뉴' }),
 })
+
+/** 새로고침 없이 옮긴다. */
+export const move = (page: Page, path: string) =>
+  page.evaluate(
+    async ([routes, path]) => ((await import(routes)) as typeof import('../../src/app/routes')).router.navigate(path),
+    ['/src/app/routes.tsx', path] as const,
+  )

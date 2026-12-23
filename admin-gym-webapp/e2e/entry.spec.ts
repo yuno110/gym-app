@@ -49,7 +49,7 @@ test('로그인된 앱 관리자가 /no-center/를 열어도 센터 목록으로
   server.signIn(APP_ADMIN)
   await page.goto('/no-center/')
   await expect(page).toHaveURL('/platform/centers')
-  expect(server.calls()).toEqual(['refresh', 'me'])
+  await expect.poll(server.calls).toEqual(['refresh', 'me', 'platformCenters'])
 })
 
 test('새로고침은 보던 주소를 유지한다', async ({ page, server }) => {
@@ -105,6 +105,21 @@ for (const [name, request, answer] of [
     await expect(page).toHaveURL('/centers/c1/members')
   })
 }
+
+test('U97 다시 시도가 담당 센터 확인 실패로 바뀌어도 초점을 잃지 않는다', async ({ page, server }) => {
+  server.signIn(HEAD)
+  server.next('me', reject(503, 'TEMPORARILY_UNAVAILABLE'))
+  server.next('centers', reject(503, 'TEMPORARILY_UNAVAILABLE'))
+  await page.goto('/centers/c1/members')
+  const main = page.getByRole('main')
+  await expect(main).toHaveText(NOT_CHECKED)
+  await expect(main).not.toBeFocused()
+  await button(page, '다시 시도').press('Enter')
+  await expect(main).toHaveText('담당 센터를 확인하지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도')
+  await expect(main).toBeFocused()
+  await button(page, '다시 시도').press('Enter')
+  await expect(page.getByRole('heading', { name: '회원 목록' })).toBeFocused()
+})
 
 test('U97 계정을 확인하지 못했으면 앱 관리자에게도 담당 센터를 말하지 않고, 계정 메뉴에 아이디를 지어내지 않는다', async ({
   page,

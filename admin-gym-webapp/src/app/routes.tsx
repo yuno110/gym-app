@@ -3,11 +3,13 @@ import type { Need } from '@/access/permissions'
 import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { NoCenterPage } from '@/features/auth/NoCenterPage'
+import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
 import { DeniedPage } from './DeniedPage'
 import { CenterGuard, NeedGuard, PlatformGuard } from './guards'
 import { NotOpenPage } from './NotOpenPage'
+import { RestoreCenter } from './RestoreCenter'
 import { SessionGate } from './SessionGate'
 
 /** 아직 만들지 않은 화면. 만든 작업이 진짜 화면으로 바꾸고 menu.ts의 ready를 켠다. */
@@ -31,12 +33,16 @@ export const router = createBrowserRouter([
       { path: '/initial-password', element: <InitialPasswordPage /> },
       { path: '/no-center', element: <NoCenterPage /> },
       {
-        element: <AppFrame />,
+        element: (
+          <RestoreCenter>
+            <AppFrame />
+          </RestoreCenter>
+        ),
         children: [
           {
             element: <PlatformGuard />,
             children: [
-              { path: '/platform/centers', element: notOpen('센터 목록') },
+              { path: '/platform/centers', element: <CentersPage /> },
               { path: '/platform/centers/new', element: notOpen('센터 생성') },
               { path: '/platform/centers/:centerId', element: notOpen('센터 상세') },
               { path: '/platform/centers/:centerId/edit', element: notOpen('센터 기본 정보 수정') },

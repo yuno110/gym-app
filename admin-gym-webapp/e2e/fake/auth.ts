@@ -8,16 +8,21 @@ import type {
   AdminOtpEnrollError,
   AdminOtpVerifyError,
   Center,
+  ClassTypesSuccess,
   EmptySuccess,
   Identity,
   IdentitySuccess,
+  ListStaffCentersError,
   LoginStepSuccess,
   OtpChallenge,
   OtpEnrollmentSuccess,
+  StaffCenters,
+  StaffCentersSuccess,
 } from '../../../contracts/generated/admin/types.gen.js'
+import { staffCenter } from './centers'
 import { FAKE_QR_PNG } from './qr'
 
-type FailureBody = AdminLoginError | AdminOtpEnrollError | AdminOtpVerifyError | AdminInitialPasswordError
+type FailureBody = AdminLoginError | ListStaffCentersError | AdminOtpEnrollError | AdminOtpVerifyError | AdminInitialPasswordError
 export type Code = FailureBody['error']['code']
 
 type Answer = (route: Route) => Promise<void>
@@ -74,6 +79,7 @@ export const notOurs: Answer = (route) => route.fulfill({ status: 502, contentTy
 
 /**
  * 한 브라우저의 모든 탭이 함께 쓰는 가짜 로그인 서버. 세션 하나만 다룬다.
+ * 요청의 이름은 경로의 마지막 조각이다. 앱 관리자의 센터 목록만 직원의 소속(centers)과 겹쳐 platformCenters다.
  * 갱신이 겹치면 진짜 서버처럼 이미 쓴 쿠키로 보고 세션을 없앤다.
  * 갱신해도 앞서 준 토큰은 진짜 서버처럼 만료될 때까지 받는다.
  */
@@ -83,6 +89,7 @@ export async function fakeAuth(context: BrowserContext) {
   const planned = new Map<string, Answer[]>()
   const tokens = new Set<string>()
   let account: Account = HEAD
+  let staffCenters: StaffCenters = [staffCenter('c1'), staffCenter('c2')]
   let alive = false
   let refreshing = false
   let serial = 0
@@ -100,7 +107,7 @@ export async function fakeAuth(context: BrowserContext) {
     }
   }
 
-  function answer(route: Route, name: string) {
+  function answer(route: Route, name: string, centerId?: string) {
     const ok = <T extends { data: unknown }>(data: T['data']) =>
       route.fulfill({ json: { ok: true, data, error: null } })
     const expired = reject(401, 'SESSION_INVALID')
@@ -139,6 +146,16 @@ export async function fakeAuth(context: BrowserContext) {
         const { accountId, loginId, isAppAdmin } = account
         return ok<IdentitySuccess>({ accountId, loginId, isAppAdmin })
       }
+      case 'platformCenters':
+        return account.isAppAdmin
+          ? ok<StaffCentersSuccess>(staffCenters)
+          : reject(403, 'ACCESS_DENIED')(route)
+      case 'class-types':
+        // 어느 요청의 응답인지 알 수 있게 센터와 차례를 이름에 넣는다.
+        serial += 1
+        return ok<ClassTypesSuccess>([
+          { classTypeId: `type-${serial}`, name: `${centerId}의 응답 ${serial}`, createdAt: '2027-01-10T10:00:00Z' },
+        ])
       default:
         return ok<AdminCentersSuccess>(account.centers)
     }
@@ -146,7 +163,9 @@ export async function fakeAuth(context: BrowserContext) {
 
   await context.route('**/api/v1/admin/**', async (route) => {
     const request = route.request()
-    const name = new URL(request.url()).pathname.split('/').at(-1)!
+    const { pathname } = new URL(request.url())
+    const name = pathname.endsWith('/platform/centers') ? 'platformCenters' : pathname.split('/').at(-1)!
+    const centerId = /\/centers\/([^/]+)\//.exec(pathname)?.[1]
     const headers = request.headers()
     requests.push({
       name,
@@ -165,7 +184,7 @@ export async function fakeAuth(context: BrowserContext) {
       await hold.released
     }
     if (name === 'refresh') refreshing = false
-    return (planned.get(name)?.shift() ?? ((it: Route) => answer(it, name)))(route)
+    return (planned.get(name)?.shift() ?? ((it: Route) => answer(it, name, centerId)))(route)
   })
 
   return {
@@ -184,6 +203,10 @@ export async function fakeAuth(context: BrowserContext) {
     signIn(next: Account = HEAD) {
       account = next
       alive = true
+    },
+    /** 앱 관리자가 보는 전체 센터 */
+    useCenters(next: StaffCenters) {
+      staffCenters = next
     },
     endSession() {
       alive = false

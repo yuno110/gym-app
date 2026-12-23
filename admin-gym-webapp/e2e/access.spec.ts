@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
+import { move } from './fake/frame'
 import { button } from './fake/login'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
@@ -9,13 +10,6 @@ const NOT_OPEN = '아직 열지 않은 메뉴예요'
 
 const main = (page: Page) => page.getByRole('main')
 const goHome = (page: Page) => page.getByRole('link', { name: '첫 화면으로 가기' }).click()
-
-/** 새로고침 없이 옮긴다. */
-const move = (page: Page, path: string) =>
-  page.evaluate(
-    async ([routes, path]) => ((await import(routes)) as typeof import('../src/app/routes')).router.navigate(path),
-    ['/src/app/routes.tsx', path] as const,
-  )
 
 test('denied: 직원이 앱 관리자 화면이나 다른 센터의 주소를 열면 안내만 보이고 조회하지 않는다', async ({ page, server }) => {
   for (const path of ['/platform/centers', '/platform/more', '/account/records', '/centers/c9/classes', '/centers/c9/more']) {
@@ -136,6 +130,6 @@ test('later: 약관 게시와 앱 버전은 메뉴에 보이고 안내만 있다
     await expect(page.getByRole('heading', { name })).toBeFocused()
   }
   await look(page, ALL_WIDTHS)
-  expect(server.calls()).toEqual(['refresh', 'me'])
+  expect(server.calls()).toEqual(['refresh', 'me', 'platformCenters'])
   await expect(button(page, '계정')).toBeVisible()
 })

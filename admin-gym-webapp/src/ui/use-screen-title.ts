@@ -22,3 +22,11 @@ export function useScreenShown(shown: boolean) {
     if (shown) shownBefore = true
   }, [shown])
 }
+
+/** 앞 화면을 대신해 나타났는데 초점이 어디에도 없으면 부른다. 제목에 초점을 둔 화면에서는 부르지 않는다. */
+export function useReplacedScreen(onLostFocus: () => void) {
+  const [replaced] = useState(() => shownBefore)
+  useEffect(() => {
+    if (replaced && document.activeElement === document.body) onLostFocus()
+  }, [replaced, onLostFocus])
+}
