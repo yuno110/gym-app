@@ -161,7 +161,7 @@ V21 시점의 기록이다. [V22](../docs/backend/06-security.md#v22-app)에서 
 3. **옛 서버를 먼저 내린다** · V35 전의 서버는 이관 뒤 관리자 로그인이 실패한다. 옛 서버와 새 서버를 함께 띄우지 않는다([관리자 로그인 배포 주의](#admin-deploy)).
 4. **이관 중의 잠금** · 자료가 있는 DB에 V27, V32~V34, V38, V39를 적용하는 동안 아래 표가 잠긴다. 자료가 많으면 이용이 적은 시간에 한다. 자세한 내용은 [버전별 설명](#v24-deploy)에 있다.
    - V27: `private.staff_events`(열을 채우는 동안)
-   - V32: `app.pass_ledger`(다시 쓰는 동안)
+   - V32: `app.pass_ledger`(다시 쓰는 동안), `private.center_actions`
    - V33: `app.notifications`, `private.center_actions`, `app.command_results`, `app.center_admins`
    - V34: `private.center_actions`, `app.command_results`, `app.center_admins`, `app.center_settings`. `app.centers`와 `app.class_types`는 쓰기만 기다린다
    - V38: `app.announcements`(다시 쓰는 동안), `private.center_actions`
@@ -323,7 +323,7 @@ docker compose ps                          # STATUS 가 (healthy) 인지 확인
 docker compose exec db psql -U postgres -d gym -tAc "show server_version"   # 17.x
 
 .\gradlew.bat bootRun --args='--spring.profiles.active=local'
-# 기동 로그에 "Successfully applied 1 migration" 또는 "Schema ... is up to date", "Started GymBackendApplication"
+# 기동 로그에 "Successfully applied N migrations"(N은 이번에 적용한 이관 수) 또는 "Schema ... is up to date", "Started GymBackendApplication"
 
 # 다른 PowerShell 창에서
 curl.exe -s http://localhost:8080/actuator/health
