@@ -40,7 +40,7 @@
 
 - 경로의 `…`는 `/api/v1/admin/centers/{centerId}`다. 46~49는 [V10 관리자 경로](backend-requests.md#followup)와 X8이 구현됐다. 46~48 결과는 passId, 49와 Y10은 holdId다.
 - 구현된 호출(X3·35·36·37·X4·45)의 거절 조건과 코드는 컨트롤러가 부르는 DB 함수에서 읽어 각 화면 ⑤에 적었다. DB 함수가 내는 SQLSTATE는 Spring이 07의 코드로 바꾼다(GA002 = INVALID_INPUT, GA004 = ACCESS_DENIED, GA005 = STATE_CHANGED, GA006 = REQUEST_CONFLICT, `be/common/db/SqlStateErrorTranslator.java:22-26`).
-- X5는 GET `…/members/{centerMemberId}`로 M·today·status·Profile·phone·회수권을 포함한 passes(revokedAt)·bookings를 준다. 이 문서의 구현된 변경 36·37·38·45~49와 Y10은 모두 X8로 확인한다. 전체 지원 범위는 [SF 7.1절](screen-flows.md#api)을 따른다. 알림 생성과 별도로 24 발송 대기는 미구현이다.
+- X5는 GET `…/members/{centerMemberId}`로 M·today·status·Profile·phone·회수권을 포함한 passes(revokedAt)·bookings를 준다. 이 문서의 구현된 변경 36·37·38·45~49와 Y10은 모두 X8로 확인한다. 전체 지원 범위는 [SF 7.1절](screen-flows.md#api)을 따른다. 알림 생성과 별개인 24 발송 대기와 푸시 발송은 V37에서 구현됐고 관리자 웹의 호출은 그대로다.
 - **Y6**: 수업 종류 목록에 이 문서가 붙인 이름이고 SF 7.2절 Y6 행도 이 이름을 쓴다 **[제안]**. 이 조회를 베타 전에 추가 요청하는 것은 **[확정 U6]** 이다(SF 2.1절 U6). 서버에 구현된 뒤에도(GET `…/class-types`, V28) 이 문서들은 같은 이름으로 부른다.
 
 <a id="aw-10"></a>
@@ -185,7 +185,7 @@
 | ① 목적과 들어오는 길 | 회원 정보·수강권·예약을 보고 수강권 등록, 수강권 상세·회수·대신 홀딩 신청, 대리 취소를 시작한다. 회원 목록(AW-12), 승인 직후(AW-11의 X4), 수업 명단(AW-22, [CL 4절](screen-specs-classes.md#aw-22))에서 들어온다 | [확정] SF 4절 AW-13 행, SF 5.1절 흐름도 |
 | ② 쓰는 호출 | X5(M) 구현됨(1절). M은 Y1(AW-12), X4(AW-11), X6 명단(AW-22)에서 온다. 베타 이후: 38 연결 해제(구현됨) | [확정] 07:337, 07:323, SF 4절 AW-13 행 |
 
-베타 이후 동작 38은 이미 구현됐다. POST `…/members/{centerMemberId}/disconnect`에 requestId를 보낸다. 앱 관리자는 `reason`도 보낸다([입력 차이표](screen-specs-staff.md#app-admin-inputs), 구현됨 V22). active만 허용한다. 이미 끊겼거나 탈퇴했으면 STATE_CHANGED로 X5를 다시 읽고, 다른 센터 M은 ACCESS_DENIED로 CM 5절을 따른다. 응답 유실은 X8로 확인한다. 성공하면 disconnected 요약 알림 한 건이 생긴다. 문구는 임시이고 24 발송 대기 중단 연계는 남았다.
+베타 이후 동작 38은 이미 구현됐다. POST `…/members/{centerMemberId}/disconnect`에 requestId를 보낸다. 앱 관리자는 `reason`도 보낸다([입력 차이표](screen-specs-staff.md#app-admin-inputs), 구현됨 V22). active만 허용한다. 이미 끊겼거나 탈퇴했으면 STATE_CHANGED로 X5를 다시 읽고, 다른 센터 M은 ACCESS_DENIED로 CM 5절을 따른다. 응답 유실은 X8로 확인한다. 성공하면 disconnected 요약 알림 한 건이 생긴다. 문구는 임시다. 연결을 해제하면 아직 보내지 않은 일반 푸시도 중단된다(V37).
 
 **③ 화면 구성**
 
