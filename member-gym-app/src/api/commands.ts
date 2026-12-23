@@ -1,10 +1,13 @@
 import {
   bookClass,
   cancelBooking,
+  cancelHold,
   cancelJoin,
   cancelWait,
+  createHold,
   deleteRejectedJoin,
   disconnectCenter,
+  endHold,
   getCommandResult,
   joinWaitlist,
   reorderCenters,
@@ -13,8 +16,8 @@ import {
   type MemberQueryResult,
 } from '../../../contracts/generated/member';
 import { hasNewWarning } from '../classes/class-offer';
-import type { Command, Lesson } from '../commands/commands';
-import { searchCenters } from './centers';
+import type { Command, HoldPass, Lesson } from '../commands/commands';
+import { listMyCenters, searchCenters } from './centers';
 import { getClass } from './classes';
 import { callApi } from './client';
 import type { ApiResult } from './result';
@@ -74,6 +77,22 @@ export function send(auth: string, command: Command): Promise<ApiResult<unknown>
       return callApi((signal) =>
         cancelWait({ auth, path: command.input, body: { requestId }, signal }),
       );
+    // 19
+    case 'create_hold': {
+      const { passId, ...dates } = command.input;
+      const body = { ...dates, requestId };
+      return callApi((signal) => createHold({ auth, path: { passId }, body, signal }));
+    }
+    // 20
+    case 'cancel_hold':
+      return callApi((signal) =>
+        cancelHold({ auth, path: command.input, body: { requestId }, signal }),
+      );
+    // 21
+    case 'end_hold':
+      return callApi((signal) =>
+        endHold({ auth, path: command.input, body: { requestId }, signal }),
+      );
   }
 }
 
@@ -93,12 +112,14 @@ const stateChanged = {
  * 신청은 센터가 지금도 새 등록을 받을 때만 다시 보낸다. 예약, 대기 신청과 예약 취소는 회원이 보지 못한
  * 취소 불가·재예약 불가 안내가 새로 생겼으면 보내지 않는다. 나머지는 서버의 판정에 맡긴다. 취소할 예약이
  * 이미 없으면(정지한 센터의 14는 STATE_CHANGED) 새로 알릴 것이 없다. 그대로 보내면, 처음 요청이 늦게라도
- * 처리됐을 때는 서버가 그 결과를 주고 아니면 거절한다.
+ * 처리됐을 때는 서버가 그 결과를 주고 아니면 거절한다. 홀딩 신청은 자정이 지나 오늘 시작하는 홀딩이 됐는데
+ * 회원이 취소할 수 없다는 안내를 보지 못했으면 보내지 않는다.
  */
 export async function checkResend(
   auth: string,
   command: Command,
   lesson?: Lesson,
+  hold?: HoldPass,
 ): Promise<ApiResult<unknown>> {
   if (lesson && command.operation !== 'cancel_wait') {
     const result = await getClass(auth, lesson.classId);
@@ -111,6 +132,11 @@ export async function checkResend(
     }
     if (result.kind !== 'success') return result;
     return hasNewWarning(command, lesson, result.data) ? stateChanged : result;
+  }
+  if (command.operation === 'create_hold' && !hold?.warned) {
+    const result = await listMyCenters(auth);
+    if (result.kind !== 'success') return result;
+    return command.input.startsOn === result.data.today ? stateChanged : result;
   }
   if (command.operation !== 'request_join') return { kind: 'success', data: null };
   const result = await searchCenters(auth, '');

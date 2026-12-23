@@ -15,6 +15,7 @@ import type {
   DisconnectPreview,
   MyCenters,
   MyProfile,
+  PassHistory,
   PassList,
   Schedule,
 } from '../../../contracts/generated/member';
@@ -98,6 +99,15 @@ export const NOTHING_LEFT = 'nothing-left';
 /** 서버가 받는 가장 늦은 날짜. 예정된 일정은 여기까지 한 번에 읽는다. */
 const LAST_DAY = '9999-12-31';
 
+/** 홀딩하거나 홀딩을 줄일 기간에 그 수강권으로 한 예약이나 대기 */
+export type HoldConflict = Pick<
+  Schedule[number],
+  'classId' | 'title' | 'startsAt' | 'status' | 'period'
+> & {
+  /** 회원이 지금 앱에서 취소할 수 있는지 */
+  canCancel: boolean;
+};
+
 type Options = {
   client: QueryClient;
   /** session.call */
@@ -119,6 +129,11 @@ type Options = {
       centerId: string,
       signal: AbortSignal,
     ): Promise<ApiResult<PassList>>;
+    getPassHistory(
+      accessToken: string,
+      passId: string,
+      signal: AbortSignal,
+    ): Promise<ApiResult<PassHistory>>;
     listClasses(
       accessToken: string,
       centerId: string,
@@ -215,6 +230,24 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
     return schedule === ACCESS_LOST ? schedule : schedule.filter((item) => item.period === period);
   }
 
+  /** 겹친 일정(16) 하나의 14를 읽어 이 수강권으로 한 것이면 돌려준다. 그사이 없어졌거나 볼 수 없으면 뺀다. */
+  async function readConflict(
+    { classId, title, startsAt, status, period }: Schedule[number],
+    passId: string,
+    signal: AbortSignal,
+  ): Promise<HoldConflict | null> {
+    try {
+      const detail = await read((token) => api.getClass(token, classId, signal));
+      if (!detail.mine || detail.selectedPassId !== passId) return null;
+      const canCancel = detail.canCancelBooking || detail.canCancelWait;
+      return { classId, title, startsAt, status, period, canCancel };
+    } catch (error) {
+      const code = error instanceof ReadError ? error.code : undefined;
+      if (code === 'ACCESS_DENIED' || code === 'STATE_CHANGED') return null;
+      throw error;
+    }
+  }
+
   /**
    * 화면에 붙어 있는 조회를 처음부터 다시 읽는다. 기다리던 요청은 버리고 실패 안내도 지운다.
    * 조회 요청만 끊는다. 진행 중인 토큰 갱신(A5)은 끝까지 두고, 새 조회도 그 결과를 함께 기다린다.
@@ -308,7 +341,7 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
       const center = centerKey(owner, centerId);
       const detail = this.classDetail(owner, centerId, classId);
       const ended = change === 'cancelled' && isClosed(owner, centerId);
-      for (const part of ['classes', 'calendar', 'class', 'upcoming', 'past']) {
+      for (const part of ['classes', 'calendar', 'class', 'upcoming', 'past', 'history', 'conflicts']) {
         client.removeQueries({ queryKey: [...center, part], type: 'inactive' });
       }
       const sheet = client.getQueryCache().find({ queryKey: detail.queryKey });
@@ -351,12 +384,69 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
       );
     },
 
+    /**
+     * 홀딩이 바뀌었다. 09, 17과 보고 있는 13~16, 18을 다시 읽고, 모두 읽었으면 true다. 보고 있지 않은
+     * 것은 버려서 그 화면을 열 때 새로 읽는다.
+     */
+    async refreshHold(owner: LoginOwner, centerId: string): Promise<boolean> {
+      const center = centerKey(owner, centerId);
+      const passes = this.passes(owner, centerId);
+      const keep = String(passes.queryKey[center.length]);
+      client.removeQueries({
+        queryKey: center,
+        type: 'inactive',
+        predicate: ({ queryKey }) => queryKey[center.length] !== keep,
+      });
+      await client.cancelQueries(passes);
+      const keys = [centersKey(owner), center];
+      await Promise.all([
+        ...keys.map((queryKey) => client.refetchQueries({ queryKey })),
+        client.fetchQuery({ ...passes, staleTime: 0 }).catch(() => {}),
+      ]);
+      return keys.every((queryKey) =>
+        client
+          .getQueryCache()
+          .findAll({ queryKey, predicate: (query) => !query.isDisabled() || query.isFetched() })
+          .every(({ state }) => state.status === 'success'),
+      );
+    },
+
     /** 17 */
     passes: (owner: LoginOwner, centerId: string) =>
       queryOptions({
         queryKey: [...centerKey(owner, centerId), 'passes'],
         queryFn: ({ signal }) =>
           readInCenter(owner, (token) => api.listPasses(token, centerId, signal)),
+      }),
+
+    /** 18. 센터는 그대로인데 ACCESS_LOST가 오면 센터가 회수해 더 볼 수 없는 수강권이다. */
+    passHistory: (owner: LoginOwner, centerId: string, passId: string) =>
+      queryOptions({
+        queryKey: [...centerKey(owner, centerId), 'history', passId],
+        queryFn: ({ signal }) =>
+          readInCenter(owner, (token) => api.getPassHistory(token, passId, signal)),
+      }),
+
+    /**
+     * 그 기간에 이 수강권으로 한 예약과 대기. 16에는 어느 수강권인지 없어서 수업마다 14로 확인한다.
+     * untilDate는 들어가지 않는다.
+     */
+    holdConflicts: (
+      owner: LoginOwner,
+      centerId: string,
+      { passId, fromDate, untilDate }: { passId: string; fromDate: string; untilDate: string },
+    ) =>
+      queryOptions({
+        queryKey: [...centerKey(owner, centerId), 'conflicts', passId, fromDate, untilDate],
+        queryFn: async ({ signal }): Promise<HoldConflict[] | typeof ACCESS_LOST> => {
+          const range = { fromDate, untilDate };
+          const items = await readInCenter(owner, (token) =>
+            api.listMyBookings(token, centerId, range, signal),
+          );
+          if (items === ACCESS_LOST) return items;
+          const found = await Promise.all(items.map((item) => readConflict(item, passId, signal)));
+          return found.filter((item) => item !== null);
+        },
       }),
 
     /** 13. 날짜마다 다른 칸이라 늦게 온 다른 날의 수업이 지금 목록을 덮지 않는다. */

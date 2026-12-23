@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { PassList } from '../../../contracts/generated/member/index.ts';
 import { ACCESS_LOST } from '../queries/member-queries.ts';
-import { getPassesView, getPassFace, type Pass } from './pass-view.ts';
+import { getPassesView, getPassFace, getPassHead, getUseRow, type Pass } from './pass-view.ts';
 
 const today = '2027-01-10';
 const count = {
@@ -79,4 +79,30 @@ test('접근을 잃으면 09의 결과가 나올 때까지 내용을 가린다',
   assert.equal(kind(failed), 'centers-failed');
   assert.equal(kind(failed, true), 'centers-failed');
   assert.equal(kind(idle), 'failed');
+});
+
+test('상세의 머리는 기간 전체와 취소 가능 횟수를 보인다', () => {
+  const head = (change: Partial<Pass>) => getPassHead({ ...count, cancelsLeft: 2, ...change }, today);
+  assert.equal(head({}).period, '1월 1일 ~ 3월 31일 · 80일 남음');
+  assert.equal(head({ endsOn: today }).period, '1월 1일 ~ 1월 10일 · 오늘까지');
+  assert.equal(
+    head({ status: 'upcoming', startsOn: '2027-02-01' }).period,
+    '2월 1일 ~ 3월 31일',
+  );
+  assert.deepEqual(head({}).more, ['취소 가능 횟수', '2회']);
+  assert.deepEqual(head({ cancelsLeft: null }).more, ['취소 가능 횟수', '제한 없음']);
+});
+
+test('사용 내역은 수업과 종류, 증감, 처리 시각을 보인다', () => {
+  const lesson = { title: '기초 요가', startsAt: '2027-01-19T10:00:00Z', endsAt: '' };
+  const entry = { createdAt: '2027-01-10T01:00:00Z', delta: -1, kind: 'debit', lesson } as const;
+  assert.deepEqual(getUseRow(entry, today), {
+    name: '기초 요가',
+    kind: '차감 · 1월 19일 (화) 19:00',
+    delta: '−1회',
+    gained: false,
+    at: '1월 10일 10:00',
+  });
+  const adjust = getUseRow({ ...entry, delta: 2, kind: 'adjust', lesson: null }, today);
+  assert.deepEqual([adjust.name, adjust.kind, adjust.delta], ['센터 조정', undefined, '+2회']);
 });

@@ -18,7 +18,7 @@ export const commands = createCommands({
   },
   call: session.call,
   api,
-  refresh(owner, command, done, lesson) {
+  refresh(owner, command, done, lesson, hold) {
     if (lesson) {
       const change =
         command.operation === 'book_class'
@@ -28,6 +28,7 @@ export const commands = createCommands({
             : 'cancelled';
       return memberQueries.refreshClass(owner, lesson, done ? change : undefined);
     }
+    if (hold) return memberQueries.refreshHold(owner, hold.centerId);
     if (command.operation === 'update_profile') return memberQueries.refreshProfile(owner);
     if (done && command.operation === 'disconnect_center') {
       memberQueries.dropCenter(owner, command.centerId);
@@ -51,6 +52,11 @@ export function usePendingCommand(centerId: string): PendingCommand | undefined 
 /** 이 센터의 수업에 보내고 결과를 아직 모르는 예약과 대기 */
 export function usePendingLessons(centerId: string): PendingCommand[] {
   return usePendingCommands().filter(({ lesson }) => lesson?.centerId === centerId);
+}
+
+/** 이 센터의 수강권에 보내고 결과를 아직 모르는 홀딩 변경 */
+export function usePendingHolds(centerId: string): PendingCommand[] {
+  return usePendingCommands().filter(({ hold }) => hold?.centerId === centerId);
 }
 
 let signedIn: string | null = null;

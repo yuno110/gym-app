@@ -18,6 +18,7 @@ import type {
   Login,
   MyCenters,
   MyProfile,
+  PassHistory,
   PassList,
   Schedule,
 } from '../../../contracts/generated/member/index.ts';
@@ -87,6 +88,8 @@ function setUp(t: TestContext) {
       listMyCenters: (_token, signal) => wait('09', signal) as Promise<ApiResult<MyCenters>>,
       listPasses: (_token, centerId, signal) =>
         wait(`17 ${centerId}`, signal) as Promise<ApiResult<PassList>>,
+      getPassHistory: (_token, passId, signal) =>
+        wait(`18 ${passId}`, signal) as Promise<ApiResult<PassHistory>>,
       searchCenters: (_token, query, signal) =>
         wait(`05 ${query}`, signal) as Promise<ApiResult<CenterSearch>>,
       listClasses: (_token, centerId, day, signal) =>
@@ -998,4 +1001,86 @@ test('프로필을 저장하면 X2를 다시 읽고, 읽었는지 알려 준다'
     await reply('X2', answer);
     assert.equal(await refreshed, expected);
   }
+});
+
+const adjusted = (delta: number) => ({ kind: 'success', data: [{ delta }] }) as const;
+
+test('예약이나 홀딩이 바뀌면 열어 둔 수강권 상세의 사용 내역도 다시 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const history = queries.passHistory(owner, 'a', 'p1');
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  t.after(new QueryObserver(client, queries.passes(owner, 'a')).subscribe(() => {}));
+  t.after(new QueryObserver(client, history).subscribe(() => {}));
+  await reply('09', mineOn('2027-01-13'));
+  await reply('17 a', passesOf('4회'));
+  await reply('18 p1', adjusted(-1));
+
+  calls.length = 0;
+  const hold = queries.refreshHold(owner, 'a');
+  await settle();
+  assert.deepEqual([...calls].sort(), ['09', '17 a', '18 p1']);
+  await reply('09', mineOn('2027-01-13'));
+  await reply('17 a', passesOf('4회'));
+  await reply('18 p1', timedOut);
+  assert.equal(await hold, false);
+
+  const booking = queries.refreshClass(owner, { centerId: 'a', classId: 'l1' });
+  await settle();
+  await reply('09', mineOn('2027-01-13'));
+  await reply('17 a', passesOf('5회'));
+  await reply('18 p1', adjusted(1));
+  assert.equal(await booking, true);
+  assert.deepEqual(client.getQueryData(history.queryKey), [{ delta: 1 }]);
+});
+
+test('홀딩이 바뀌면 보고 있지 않은 내용은 버리고 17은 늘 새로 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const day = queries.classes(owner, 'a', '2027-01-13');
+  client.setQueryData(day.queryKey, []);
+  const first = client.fetchQuery(queries.passes(owner, 'a'));
+  await reply('17 a', passesOf('5회'));
+  await first;
+  calls.length = 0;
+  const done = queries.refreshHold(owner, 'a');
+  await settle();
+  assert.deepEqual(calls, ['17 a']);
+  await reply('17 a', passesOf('4회'));
+  assert.equal(await done, true);
+  assert.equal(client.getQueryData(day.queryKey), undefined);
+});
+
+test('회수된 수강권의 사용 내역은 지우고 09를 다시 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const history = queries.passHistory(owner, 'a', 'p1');
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  t.after(new QueryObserver(client, history).subscribe(() => {}));
+  await reply('09', mineOn('2027-01-13'));
+  calls.length = 0;
+  await reply('18 p1', denied);
+  assert.equal(client.getQueryData(history.queryKey), ACCESS_LOST);
+  assert.deepEqual(calls, ['09']);
+});
+
+test('홀딩과 겹치는 수업은 14로 확인해 같은 수강권의 것만 준다', async (t) => {
+  const { client, queries, reply } = setUp(t);
+  const range = { passId: 'p1', fromDate: '2027-01-18', untilDate: '2027-01-23' };
+  const query = queries.holdConflicts(owner, 'a', range);
+  const observer = new QueryObserver(client, query);
+  t.after(observer.subscribe(() => {}));
+  const lesson = (classId: string) => ({ classId, title: '요가', startsAt: 's', status: 'confirmed' });
+  await reply('16 a 2027-01-18 2027-01-23', itemsOf(...['l1', 'l2', 'l3', 'l4'].map(lesson)));
+  const mine = (selectedPassId: string, canCancelBooking = true) =>
+    ({ kind: 'success', data: { mine: {}, selectedPassId, canCancelBooking, canCancelWait: false } }) as const;
+  await reply('14 l1', mine('p1'));
+  await reply('14 l2', mine('p2'));
+  await reply('14 l3', { ...denied, status: 409, code: 'STATE_CHANGED' });
+  await reply('14 l4', mine('p1', false));
+  const found = observer.getCurrentResult().data as { classId: string; canCancel: boolean }[];
+  assert.deepEqual(
+    found.map(({ classId, canCancel }) => [classId, canCancel]),
+    [
+      ['l1', true],
+      ['l4', false],
+    ],
+  );
 });
