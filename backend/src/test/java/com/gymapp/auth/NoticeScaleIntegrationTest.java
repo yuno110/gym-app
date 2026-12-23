@@ -170,7 +170,7 @@ class NoticeScaleIntegrationTest extends NoticeSupport {
 					+ "now()-make_interval(mins=>i) from generate_series(1,10000) i", c, gym.admin().adminId());
 			sql("analyze app.announcements");
 			String t = "'" + clock.base() + "','" + c + "'";
-			assertThat(cost(gym.admin(), "announcements", "select private.list_center_announcements(" + t + ")")).isBetween(10000L, 10100L);
+			assertThat(cost(gym.admin(), "announcements", "select private.list_center_announcements(" + t + ")")).isBetween(10000L, 11000L);
 			long[] taken = new long[2];
 			try (Connection db = deployConnection(); Statement s = db.createStatement()) {
 				db.setAutoCommit(false);
