@@ -123,7 +123,7 @@ const EDIT_DRAFT = { t: "draft", id: "n2", v: EDITED };
 /* 목록 위에 한 번 보이는 안내. 삭제 결과를 모를 때와 그사이 지워졌을 때 */
 const SAY = {
   gone: () => ({ title: "이미 삭제된 공지예요.", text: "공지 목록을 새로 불러왔어요." }),
-  lostDelete: title => ({ title: "삭제됐는지 확인하지 못했어요. 목록에서 확인해 주세요.", text: `“${title}” 공지가 남아 있으면 다시 삭제할 수 있어요.` })
+  lostDelete: (title, readOnly) => ({ title: "삭제됐는지 확인하지 못했어요. 목록에서 확인해 주세요.", text: readOnly ? null : `“${title}” 공지가 남아 있으면 다시 삭제할 수 있어요.` })
 };
 
 /* 상태 값 next: 버튼을 눌렀을 때 서버가 어떻게 되는지. lost는 응답을 받지 못함, gone은 그사이 지워짐.
@@ -278,15 +278,15 @@ function listView(ctx, u, perms, has, readOnly) {
   const detailBlock = u.detail === "loading" ? block.loading("공지를 불러오고 있어요") : u.detail === "error" ? block.error("공지를 불러오지 못했어요", "reload-detail")
     : n ? null : inDetail(ctx) ? block.empty("이 공지를 볼 수 없어요", "공지 목록에서 다시 확인해 주세요.", { icon: "alert", href: back, actLabel: "공지 목록으로" }) : block.empty("공지를 골라 주세요", "목록에서 고르면 여기에 내용이 보여요.", { icon: "notice" });
   const draft = canWrite ? draftOf(ctx) : null;
-  /* 정지 센터의 직원은 다시 게시할 수 없으므로 그 문장과 "쓰던 내용 열기"를 뺀다 */
-  const note = u.say ? SAY[u.say.kind](u.say.title)
+  /* 정지 센터의 직원은 다시 게시하거나 삭제할 수 없으므로 그 문장과 "쓰던 내용 열기"를 뺀다 */
+  const note = u.say ? SAY[u.say.kind](u.say.title, readOnly)
     : draft ? { title: "올라갔는지 확인하지 못했어요. 목록에서 확인해 주세요.", text: readOnly ? null : `“${draft.title}” 공지가 목록에 없으면 쓰던 내용으로 다시 게시할 수 있어요.`, draft: true, again: readOnly ? null : write } : null;
   const deleteId = "noticeDel/" + (n ? n.id : "");
   const view = { template: "screen-notices", sub: "공지 목록", dialogs: [], frame: { perms, pane: inDetail(ctx) ? "work" : "list", back: inDetail(ctx) ? back : null, backLabel: "공지 목록으로" }, model: {
     list: { count: listBlock ? null : found.length + "개", q: u.q || "", canWrite, write, locked: readOnly || null, lockedBy: readOnly ? "suspend-note" : null, note, block: listBlock,
       rows: listBlock ? null : found.map(x => ({ title: x.title, pinned: x.pinned, at: x.at, day: x.at.slice(0, 10), current: x === n ? "true" : null, href: ctx.link(null, { s: "detail", n: x.id, gone: ctx.args.gone }) })) },
     detail: { block: detailBlock, canWrite, edit: n && ctx.link(null, { s: "edit", n: n.id }), deleteId, deleteKey: "ask-" + deleteId, deleteWhy: readOnly ? "suspend-note" : "delete-note",
-      notes: u.lostEdit ? [{ tone: "notice--warn", role: "alert", title: "저장됐는지 확인하지 못했어요. 지금 내용을 확인해 주세요.", text: "바뀌지 않았으면 수정을 눌러 다시 저장해 주세요. 고치던 내용은 남아 있어요." }]
+      notes: u.lostEdit ? [{ tone: "notice--warn", role: "alert", title: "저장됐는지 확인하지 못했어요. 지금 내용을 확인해 주세요.", text: (readOnly ? "" : "바뀌지 않았으면 수정을 눌러 다시 저장해 주세요. ") + "고치던 내용은 남아 있어요." }]
         : u.stopped && readOnly ? [{ tone: "notice--warn", role: "alert", title: "그사이 센터가 정지됐어요", text: "삭제하지 않았어요. 정지가 풀리면 다시 삭제해 주세요." }] : [] },
     notice: detailBlock ? null : n
   } };
@@ -322,7 +322,7 @@ function formView(ctx, u, perms, readOnly) {
     tip: { tone: "notice--surface", ...(edit ? { title: "수정해도 회원에게 알림이 다시 가지 않아요." } : { title: "게시하면 등록된 회원 모두에게 알림이 한 번 가요", text: "게시한 뒤에도 고치거나 지울 수 있어요. 고쳐도 알림은 다시 가지 않아요." }) },
     saveLabel: save.label, busy: save.busy || null, whyText, blocked: readOnly || save.busy || !!whyText || null, why: readOnly ? "suspend-note" : whyText ? "bar-why" : null,
     notes: save.notes.concat(!u.restored || !ctx.dirty() ? [] : edit ? [{ id: "draft-note", title: "고치던 내용을 다시 채웠어요", text: "지금 저장된 내용과 다른 곳이 있어요. 확인하고 저장해 주세요." }]
-      : [{ id: "draft-note", title: "쓰던 내용을 다시 채웠어요", text: "앞서 올라갔는지 확인하지 못한 공지예요. 목록에 없을 때만 다시 게시해 주세요.", act: "draft-clear", actLabel: "비우고 새로 쓰기" }]) });
+      : [{ id: "draft-note", title: "쓰던 내용을 다시 채웠어요", text: "앞서 올라갔는지 확인하지 못한 공지예요." + (readOnly ? "" : " 목록에 없을 때만 다시 게시해 주세요."), act: "draft-clear", actLabel: "비우고 새로 쓰기" }]) });
   if (u.ask && !readOnly) {
     const letters = [...(v.body || "")];
     Object.assign(model, Confirm.model(ctx, { title: "공지를 게시할까요?", verb: "게시",
