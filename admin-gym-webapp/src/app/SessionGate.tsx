@@ -7,7 +7,7 @@ import { LogoutErrorPage } from '@/features/auth/LogoutErrorPage'
 import { entryPath } from '@/session/entry'
 import { onEntryRestart, type ReturnTo } from '@/session/refresh'
 import { currentCredential, useSession } from '@/session/session'
-import { showToast } from '@/ui/show-toast'
+import { dropToast, showToast } from '@/ui/show-toast'
 import { EntryCheck } from './EntryCheck'
 
 const LOGIN = '/login'
@@ -54,11 +54,11 @@ export function SessionGate() {
     [navigate],
   )
 
-  // 앞 센터에서 돌아온 까닭을 새 센터의 화면에 남기지 않는다.
+  // 앞 센터의 결과와 돌아온 까닭을 새 센터의 화면에 남기지 않는다. 센터를 고르기 전의 알림은 둔다.
   useEffect(
     () =>
       useCenterSelection.subscribe((now, before) => {
-        if (now.scopeNo !== before.scopeNo) hideNotice.current?.()
+        if (now.scopeNo !== before.scopeNo && before.center) dropToast()
       }),
     [],
   )

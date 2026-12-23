@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import { APP_ADMIN, center, disconnected, failure, HEAD, lostReply, OTHER, success, unavailable } from '@/session/fake-server'
 import { openSignedInTab, setupFakeServer } from '@/session/test-tab'
@@ -114,4 +116,17 @@ test('앱 관리자: 답을 받지 못하면 unknown, 기다리는 사이 센터
   held.release()
   expect(await result).toBe('left')
   expect(tab.useCenterSelection.getState().center).toMatchObject({ centerId: 'c2' })
+})
+
+test('센터 밖 화면에서 쓰면 묻지 않고 active다. 막아 두지 않는다', async () => {
+  const { useSuspendedCheck } = await import('./check-suspended')
+  const state = { kind: 'rejected', code: 'STATE_CHANGED' } as const
+  let check: ReturnType<typeof useSuspendedCheck> | undefined
+  function Screen() {
+    check = useSuspendedCheck(state)
+    return null
+  }
+  renderToString(createElement(Screen))
+  expect(check).toMatchObject({ result: 'active', blocks: false })
+  expect(server.current.routes()).toEqual([])
 })

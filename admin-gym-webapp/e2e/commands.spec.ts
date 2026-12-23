@@ -491,6 +491,49 @@ test('센터 전환: 옮긴 뒤에도 X8은 원래 센터로 묻고, 결과를 �
   expect(server.bodies('k9')).toHaveLength(1)
 })
 
+test('센터 전환: 떠 있던 늦은 알림과 기다리던 알림이 새 센터에 나오지 않는다', async ({ page, server }) => {
+  const [A, B] = [staffCenter('c1'), staffCenter('c2')]
+  server.always('class-types', disconnect)
+  server.always('commandResult', disconnect)
+  await openAsAppAdminInCenter(page, server, { path: TRY })
+  await holdClock(page)
+  for (const [index, name] of ['요가', '필라테스'].entries()) {
+    await askType(page, name)
+    await run(page, '만들기').click()
+    await passUntil(page, () => server.bodies('commandResult'), 6 * (index + 1))
+    await run(page, '돌아가기').click()
+    await page.clock.runFor(500)
+  }
+  await page.getByLabel('종류 이름').fill('')
+  server.always('commandResult', DONE)
+  await page.evaluate(() => dispatchEvent(new Event('online')))
+  const told = page.getByRole('status')
+  await expect(told.filter({ hasText: LATE })).toBeVisible()
+  await expect.poll(() => server.bodies('commandResult')).toHaveLength(14)
+  // 전환하는 창이 열리려면 시계가 가야 한다.
+  await page.clock.resume()
+
+  await (await openSwitch(page, A)).getByRole('button', { name: B.name }).click()
+  await expect(page).toHaveURL('/centers/c2/classes')
+  // 저절로 사라지는 4초를 기다리지 않는다.
+  await expect(told.filter({ hasText: LATE })).toHaveCount(0, { timeout: 500 })
+  // 앞의 것이 물러날 때가 지나도 다음 것이 나오지 않는다.
+  const flashed = await watchFor(page, LATE)
+  await page.waitForTimeout(4_200)
+  expect(await flashed()).toBe(0)
+})
+
+test('센터 전환: 방금 저장한 결과 알림도 새 센터에 남지 않는다', async ({ page, server }) => {
+  server.always('k9', CLASS_SAVED)
+  await openAsAppAdminInCenter(page, server, { path: TRY })
+  await page.getByLabel('강사 이름').fill('박샘플')
+  await button(page, '저장').click()
+  await expect(toast(page, '수업을 수정했어요')).toBeVisible()
+  await (await openSwitch(page, staffCenter('c1'))).getByRole('button', { name: staffCenter('c2').name }).click()
+  await expect(page).toHaveURL('/centers/c2/classes')
+  await expect(toast(page, '수업을 수정했어요')).toHaveCount(0, { timeout: 500 })
+})
+
 test('AW-04 logout: 처리 중에 로그아웃하면 먼저 묻고, 같은 계정으로 다시 로그인하면 남은 건을 X8로 한 번 확인한다', async ({
   page,
   server,

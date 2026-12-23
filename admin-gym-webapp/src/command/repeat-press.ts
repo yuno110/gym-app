@@ -1,14 +1,16 @@
 import type { CommandQuestion } from './command-target'
 
-/** 마지막으로 누른 뒤 이만큼 쉬지 않았으면 이어 누르는 것이다. */
+/** 마지막으로 누른 뒤, 또는 결과가 나온 뒤 이만큼 지나지 않았으면 이어 누르는 것이다. */
 const PAUSE_MS = 1_000
 
 let lastPressAt = -Infinity
+/** 느려서 다시 누른 사람은 결과를 보기 전이므로 결과가 나온 때부터도 센다. */
+let lastSettledAt = -Infinity
 /** 지금 이어 누르는 동안 결과가 나온 변경의 내용. 손을 멈추거나 다른 것을 보내면 비운다. */
 const settled = new Set<string>()
 
 function press(at: number, held = false) {
-  if (!held && at - lastPressAt > PAUSE_MS) settled.clear()
+  if (!held && at - Math.max(lastPressAt, lastSettledAt) > PAUSE_MS) settled.clear()
   lastPressAt = at
 }
 
@@ -28,8 +30,12 @@ addEventListener(
 const contentOf = ({ operation, centerId, input }: CommandQuestion) =>
   JSON.stringify([operation, centerId, input], (key, value: unknown) => (key.startsWith('expected') ? undefined : value))
 
-/** 이 변경의 결과가 나왔다. 똑같은 것은 손을 1초 멈췄다 눌러야 다시 나간다. */
-export const settleContent = (command: CommandQuestion) => void settled.add(contentOf(command))
+/** 이 변경의 결과가 나왔다. 똑같은 것은 1초가 지나고 손도 1초 멈췄다 눌러야 다시 나간다. */
+export function settleContent(command: CommandQuestion) {
+  settled.add(contentOf(command))
+  // 누른 때(timeStamp)와 같은 시계다.
+  lastSettledAt = performance.now()
+}
 
 /** 새 변경을 보냈다. 앞의 것과 똑같은 것도 이제 되돌리는 새 동작이다. 예: 출석, 결석, 출석 */
 export const forgetSettled = () => settled.clear()

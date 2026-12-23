@@ -38,6 +38,23 @@ test('떠 있는 완료 알림을 밀어내지 않고, 완료 알림에 밀리�
   expect(shown()).toBe('나')
 })
 
+test('센터를 바꾸면 결과 알림과 앞 센터의 차례 알림은 거두고, 센터와 상관없는 것은 남긴다', () => {
+  let here = true
+  toast.showToast('저장했어요')
+  queue('가', () => here)
+  queue('나', () => here)
+  queue('센터 밖의 일')
+  toast.dropToast()
+  expect(shown()).toBe('가')
+  here = false
+  toast.dropToast()
+  expect(shown()).toBe('센터 밖의 일')
+  toast.dropToast()
+  expect(shown()).toBe('센터 밖의 일')
+  vi.advanceTimersByTime(4_000)
+  expect(shown()).toBeUndefined()
+})
+
 test('차례가 왔을 때 필요 없어진 것은 건너뛴다', () => {
   let here = true
   queue('가')

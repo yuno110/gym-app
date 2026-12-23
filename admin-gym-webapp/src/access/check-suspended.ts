@@ -68,13 +68,15 @@ type Check = {
  * 답을 받기 전에는 안내를 거두거나 창을 닫아도 checking과 unknown이 남는다. blocks가 true인 동안 여는 버튼을 막고,
  * 창 밖에도 안내를 보여 "다시 확인"을 누를 수 있게 한다.
  *
+ * 센터 화면에서 쓴다. 센터 밖 화면은 물을 센터가 없어 묻지 않고 active다. 그 화면은 자기 조회로 정지를 확인한다.
+ *
  *   const check = useSuspendedCheck(command.state)
  */
 export function useSuspendedCheck(state: CommandState) {
   const { centerId, byAppAdmin } = useCenterScope() ?? {}
   const [check, setCheck] = useState<Check | null>(null)
   if (state.kind === 'rejected' && errorHandling(state.code) === 'reread' && check?.about !== state) {
-    setCheck({ about: state, result: 'checking', rechecking: false })
+    setCheck({ about: state, result: centerId === undefined ? 'active' : 'checking', rechecking: false })
   }
   const latest = useRef(state)
   useLayoutEffect(() => {

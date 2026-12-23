@@ -67,12 +67,19 @@ function repeat(every: number, press: () => Promise<void>) {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** target을 거듭 누르며 답을 0.4초 뒤에 주고, 답이 온 뒤에도 0.8초 더 누른다. 고치기 전에는 그 안에 두세 번이 나갔다. */
-async function pressThrough(page: Page, server: FakeAuth, name: string, way: keyof typeof WAYS, target: Locator) {
+/** target을 거듭 누르며 답을 answerAfter(보통 0.4초) 뒤에 주고, 답이 온 뒤에도 0.8초 더 누른다. 고치기 전에는 그 안에 두세 번이 나갔다. */
+async function pressThrough(
+  page: Page,
+  server: FakeAuth,
+  name: string,
+  way: keyof typeof WAYS,
+  target: Locator,
+  answerAfter = 400,
+) {
   const held = server.hold(name)
   const stop = await WAYS[way](page, target)
   await held.arrived
-  await wait(400)
+  await wait(answerAfter)
   held.release()
   await wait(800)
   await stop()
@@ -197,6 +204,58 @@ for (const [way, name, press, answer] of [
     await expect.poll(() => server.bodies(name)).toHaveLength(2)
   })
 }
+
+test('답이 1.5초 넘게 걸리는 동안 계속 누르고 답이 온 뒤에도 이어 눌러도 한 번만 나간다', async ({ page, server }) => {
+  server.always('k9', CLASS_SAVED)
+  await openTry(page, server)
+  await page.getByLabel('강사 이름').fill('박샘플')
+  await pressThrough(page, server, 'k9', '마우스로 0.1초마다', button(page, '저장'), 1_800)
+  await expect(toast(page, '수업을 수정했어요')).toBeVisible()
+  expect(server.bodies('k9')).toHaveLength(1)
+})
+
+test('한 번 누르고 오래 기다리다 답이 온 직후 다시 눌러도 한 번이고, 고친 것은 바로 나간다', async ({ page, server }) => {
+  server.always('k9', CLASS_SAVED)
+  await openTry(page, server)
+  const coach = page.getByLabel('강사 이름')
+  await coach.fill('박샘플')
+  const held = server.hold('k9')
+  await button(page, '저장').click()
+  await held.arrived
+  await wait(1_500)
+  // 버튼이 풀리자마자 화면 안에서 누른다.
+  const pressed = await button(page, '저장하는 중').evaluateHandle((save: HTMLElement) => {
+    const pressed = { count: 0 }
+    new MutationObserver(() => {
+      if (pressed.count > 0 || save.hasAttribute('aria-busy')) return
+      pressed.count += 1
+      save.click()
+    }).observe(save, { attributes: true })
+    return pressed
+  })
+  held.release()
+  await expect(toast(page, '수업을 수정했어요')).toBeVisible()
+  await expect.poll(() => pressed.evaluate(({ count }) => count)).toBe(1)
+  await coach.fill('최샘플')
+  await button(page, '저장').click()
+  await expect
+    .poll(() => server.bodies('k9'))
+    .toMatchObject([{ instructorName: '박샘플' }, { instructorName: '최샘플' }])
+})
+
+test('일시 장애 뒤 "다시 시도"는 이어 눌러도 같은 R로 나간다', async ({ page, server }) => {
+  const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
+  server.always('passes', PASS_MADE)
+  server.next('passes', unavailable, unavailable, unavailable)
+  await openTry(page, server)
+  await askIssue(page)
+  const stop = await WAYS['Enter를 0.15초마다'](page, run(page))
+  await expect(members(page)).toBeVisible({ timeout: 8_000 })
+  await stop()
+  const sent = server.bodies('passes').map((body) => (body as { requestId: string }).requestId)
+  expect(sent).toHaveLength(4)
+  expect(new Set(sent).size).toBe(1)
+})
 
 test('출석: 다른 줄, 다른 값, 되돌리기는 이어 눌러도 모두 나간다', async ({ page, server }) => {
   server.always('attendance', ATTENDED)

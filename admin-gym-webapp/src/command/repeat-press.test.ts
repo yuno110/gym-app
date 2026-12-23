@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CommandQuestion } from './command-target'
 
 let repeat: typeof import('./repeat-press')
@@ -6,7 +6,9 @@ let now = 10_000
 beforeEach(async () => {
   vi.resetModules()
   repeat = await import('./repeat-press')
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
 })
+afterEach(() => vi.restoreAllMocks())
 
 const send = (type: string, values: object = {}) => {
   const event = new Event(type)
@@ -37,6 +39,17 @@ test('결과가 나온 것과 똑같은 것은 이어 누르는 동안 계속 �
     click(900)
     expect(repeat.isRepeat(PRESENT)).toBe(true)
   }
+  click(1_001)
+  expect(repeat.isRepeat(PRESENT)).toBe(false)
+})
+
+test('오래 기다렸어도 결과가 나온 지 1초 안에 누른 똑같은 것은 막히고, 내용이 다르면 바로 받는다', () => {
+  click(0)
+  now += 5_000
+  repeat.settleContent(PRESENT)
+  click(900)
+  expect(repeat.isRepeat(PRESENT)).toBe(true)
+  expect(repeat.isRepeat(attend('b1', 'absent'))).toBe(false)
   click(1_001)
   expect(repeat.isRepeat(PRESENT)).toBe(false)
 })
