@@ -158,11 +158,11 @@
 
 구현을 고치지 않고 확인만 한다. 먼저 [시험 자료](#testdata)를 넣는다. 문제가 나오면 고칠 내용을 보고하고 수정은 새 작업으로 받는다.
 
-1. 최고 관리자로 회원을 이름, `010` 꼴 번호, 뒷자리로 찾는다. 상세의 수강권 기간과 남은 횟수, 예약이 넣은 자료와 같은지 본다. "지난 예약 보기"에서 어제 예약이 나오는지 본다.
+1. 최고 관리자로 회원을 이름, `010` 꼴 번호, 뒷자리로 찾는다. 상세의 수강권 기간과 남은 횟수, 예약이 넣은 자료와 같은지 본다. "지난 예약 보기"에서 지난 예약이 나오는지 본다.
 2. 일정에서 오늘, 다른 날, 주 보기를 연다. 미노출과 폐강 표시, 진행 중과 끝남, 인원 수가 넣은 자료와 같은지 본다.
 3. 정원이 찬 수업의 명단에서 확정과 대기 순서를 본다. 명단의 이름에서 회원 상세로, 예약의 "수업 보기"에서 수업 상세로 오간다.
 4. 코치 둘로 로그인해 메뉴와 화면을 본다. 초기 권한만 있는 코치에게는 회원 메뉴가 없고 명단의 이름이 누를 수 없는 글자다. 회원 조회만 있는 코치에게는 수강권 구역과 "수업 보기"가 없다. 허용되지 않은 주소도 넣어 본다.
-5. 앱 관리자로 같은 센터를 골라 1과 2를 한 번씩 본다. 센터 B로 바꿨을 때 A의 회원과 수업이 남지 않는지 본다.
+5. 앱 관리자로 같은 센터를 골라 1과 2를 한 번씩 본다. 센터 B로 바꿨을 때 A의 회원과 수업이 남지 않는지 본다. 두 센터에 모두 등록된 회원(010-0000-0011)은 B에도 보이는 것이 맞다.
 6. 새로고침과 뒤로 가기를 해 본다. 고른 날짜와 보기가 남고, 검색어와 이름이 주소에 없다.
 7. 네트워크 기록에서 `queryMembers`와 `/auth/` 아래를 빼면 GET만 갔는지 본다.
 
@@ -172,40 +172,50 @@
 
 ## 시험 자료
 
-등록과 개설 화면이 없는 때이므로 서버 API를 부르는 스크립트로 넣는다. 스크립트를 두는 곳, 헤더, 비밀번호를 다루는 법은 [시험 자료 준비](../implementation-plan.md#testdata)를 따른다.
+2-4를 시작할 때 `backend/`에서 `seedLocal`을 한 번 더 돌려 앞으로의 수업을 채운다. 도구의 조건과 주의할 점은 [시험 자료 준비](../implementation-plan.md#testdata)에 있다. 도구에 없는 것은 아직 등록과 개설 화면이 없으므로 서버 API를 부르는 스크립트로 더한다. 모두 센터 A에 넣는다.
 
-**도구가 있으면** 같은 절의 방법으로 확인해 그 센터, 회원, 수강권, 수업을 쓰고 아래에서 모자란 것만 더한다. **없으면** 아래를 차례로 한다. 경로의 `…`는 `/api/v1/admin/centers/{센터 A의 ID}`이다. 아래 3~9의 변경과 `completeSignup`에는 `requestId`(변경마다 새 UUID)를 넣는다. `sendOtp`, `verifyOtp`, `setPassword`, `adminLogin`, `adminInitialPassword`에는 넣지 않는다. 서버는 본문에 모르는 키가 있으면 400으로 거절한다.
+| 볼 것 | `seedLocal`이 주는 것 | 더할 것 |
+|---|---|---|
+| 등록된 회원 | 둘. 010-0000-0011(기간제)과 0012(횟수제) | 수강권이 없는 회원 하나 |
+| 끝난 수업과 지난 예약 | 도구를 처음 돌린 날의 사흘 전 수업(출석과 결석), 하루 전 수업(확인 전) | 없음 |
+| 앞으로의 수업 | 14일. 매일 10시와 19시 | 없음 |
+| 정원이 찬 수업 | 도구를 처음 돌린 날의 이틀 뒤 15시(확정 0012, 대기 0011)와 사흘 뒤 15시(대기 없음) | 이틀 뒤의 것이 지났으면 하나 |
+| 진행 중, 미노출, 폐강 수업 | 없다 | 하나씩. 진행 중인 수업에는 확정 예약도 넣는다 |
+| 코치 | `local-coach`(초기 권한만) | 회원 조회만 있는 코치 하나 |
+
+**손으로 더하는 순서** · 뒤 단계도 이 표에서 필요한 줄만 쓴다. 경로의 `…`는 `/api/v1/admin/centers/{센터 A의 ID}`이다. 센터 A의 ID는 `local-head-1`의 토큰으로 `adminCenters`(GET `/api/v1/admin/me/centers`)를 불러 읽는다. 아래 3~9의 변경과 `completeSignup`에는 `requestId`(변경마다 새 UUID)를 넣는다. `sendOtp`, `verifyOtp`, `setPassword`, `login`, `adminLogin`, `adminInitialPassword`와 조회에는 넣지 않는다. 서버는 본문에 모르는 키가 있으면 400으로 거절한다.
 
 | 순서 | 누구의 토큰 | 부르는 것 | 넣을 값과 주의 |
 |---|---|---|---|
-| 1 약관 행 | 없음(DB) | 아래 명령 | DB에 한 번만. 이미 있으면 그 ID를 쓴다 |
-| 2 회원 셋 가입 | 회원마다 | POST `/api/v1/auth/otp` → POST `/api/v1/auth/otp/verify` → PUT `/api/v1/auth/password` → POST `/api/v1/me/signup` | 아래 설명 |
-| 3 등록 신청 | 회원마다 | `requestJoin` POST `/api/v1/centers/{센터 A의 ID}/join-requests` | `termId`(`center_share` 행의 ID) |
-| 4 승인 | 최고 관리자 | `listJoinRequests` → 신청마다 `listLinkCandidates` → `approveJoin` → `getApprovedLink` | 새 회원이면 `mode`가 `new`다. 받은 `review` 그대로, `centerMemberId`와 `previousSnapshotId`는 null, `confirmed`는 true. 마지막 호출이 `centerMemberId`를 준다 |
-| 5 수업 종류 | 최고 관리자 | `createClassType` POST `…/class-types` | `name`. 둘을 만든다. 받은 `classTypeId`를 6과 7에 쓴다 |
-| 6 수강권 | 최고 관리자 | `issuePass` POST `…/passes` | `centerMemberId`(4에서 받은 것), `name`, `kind`, `totalUses`, `startsOn`, `endsOn`, `holdDaysLimit`, `holdCountLimit`, `cancelLimit`(null이면 제한 없음), `classTypeIds`(5의 두 종류 모두). 회원 1은 횟수제(`kind: 'count'`, `totalUses: 10`), 회원 2는 기간제(`'unlimited'`, `totalUses: null`), 회원 3은 넣지 않는다. 기간은 한 달 전부터 두 달 뒤까지다. 받은 `passId`를 8에 쓴다 |
-| 7 수업 다섯 | 최고 관리자 | `createClass` POST `…/classes` | `classTypeId`(5의 것 하나), `title`, `description`과 `instructorName`(비워도 키를 빼지 않고 `""`), `startsAt`, `endsAt`, `capacity`(숫자), `isVisible`, `waitCapacity`(null이면 센터 설정). 시각, 정원, 노출은 아래 표 |
-| 8 예약과 대기 | 표에 적힌 사람 | `adminBook` POST `…/bookings`, 회원의 `bookClass` POST `/api/v1/bookings`, `joinWaitlist` POST `/api/v1/waitlist` | `adminBook`은 `centerMemberId`, `classId`, `passId`. `bookClass`와 `joinWaitlist`는 `classId`, `passId`. `passId`는 예약하는 회원의 수강권이다. 누가 어느 수업에 넣는지는 아래 표 |
-| 9 코치 둘 | 최고 관리자 | `issueCoach` POST `…/coaches` | `loginId`, `permissions`. 하나는 `schedule_read`·`roster_read`·`attendance_write`·`notice_read`, 하나는 `member_read`만 |
+| 1 약관 ID 읽기 | 없음(DB) | 아래 명령 | 도구가 넣은 세 행의 ID를 2와 3에 쓴다 |
+| 2 회원 가입 | 새 회원 | POST `/api/v1/auth/otp` → POST `/api/v1/auth/otp/verify` → PUT `/api/v1/auth/password` → POST `/api/v1/me/signup` | 아래 설명 |
+| 3 등록 신청 | 새 회원 | `requestJoin` POST `/api/v1/centers/{센터 A의 ID}/join-requests` | `termId`(`center_share` 행의 ID) |
+| 4 승인 | 최고 관리자 | `listJoinRequests` → `listLinkCandidates` → `approveJoin` → `getApprovedLink` | 방금 넣은 신청만 승인한다. 도구가 만든 승인 대기(010-0000-0013)는 단계 3이 쓰므로 그대로 둔다. 새 회원이면 `mode`가 `new`다. 받은 `review` 그대로, `centerMemberId`와 `previousSnapshotId`는 null, `confirmed`는 true. 마지막 호출이 `centerMemberId`를 준다. 이 회원에게는 수강권을 넣지 않는다 |
+| 5 있는 ID 읽기 | 최고 관리자 | `listClassTypes` GET `…/class-types`, `queryMembers` POST `…/members/query`, `getCenterMember` GET `…/members/{centerMemberId}` | 도구의 `classTypeId`(필라테스, 요가), 회원 0011·0012의 `centerMemberId`, 상세의 `passes`에서 `passId`. 두 회원의 수강권은 두 종류에 모두 쓸 수 있다 |
+| 6 수강권 | 최고 관리자 | `issuePass` POST `…/passes` | 이 단계에는 필요 없다. 도구의 수강권은 처음 돌린 날부터 85일 뒤에 끝나므로 그 뒤에 쓸 때 넣는다. `centerMemberId`, `name`, `kind`, `totalUses`, `startsOn`, `endsOn`, `holdDaysLimit`, `holdCountLimit`, `cancelLimit`(null이면 제한 없음), `classTypeIds`. 횟수제는 `kind: 'count'`와 `totalUses: 10`, 기간제는 `'unlimited'`와 `totalUses: null`이다 |
+| 7 수업 | 최고 관리자 | `createClass` POST `…/classes` | `classTypeId`(5의 것 하나), `title`, `description`과 `instructorName`(비워도 키를 빼지 않고 `""`), `startsAt`, `endsAt`, `capacity`(숫자), `isVisible`, `waitCapacity`(null이면 센터 설정). 시각, 정원, 노출은 아래 표 |
+| 8 예약과 대기 | 표에 적힌 사람 | `adminBook` POST `…/bookings`, 회원의 `bookClass` POST `/api/v1/bookings`, `joinWaitlist` POST `/api/v1/waitlist` | `adminBook`은 `centerMemberId`, `classId`, `passId`. `bookClass`와 `joinWaitlist`는 `classId`, `passId`. `passId`는 예약하는 회원의 센터 A 수강권이다. 누가 어느 수업에 넣는지는 아래 표 |
+| 9 코치 | 최고 관리자 | `issueCoach` POST `…/coaches` | `loginId`(`local-coach`가 아닌 것), `permissions`. 이 단계는 `member_read`만 |
 
 | 수업 | 시작과 종료 | 정원, 노출 | 예약 |
 |---|---|---|---|
-| 진행 중 | 10분 전 ~ 2시간 뒤 | 12, 노출 | 최고 관리자가 `adminBook`으로 회원 1·2. 예약 마감이 지나 회원은 예약할 수 없다 |
-| 끝남 | 어제의 1시간 | 12, 노출 | `adminBook`으로 회원 1·2 |
-| 정원 참 | 내일의 1시간 | 1, 노출 | 회원 1이 `bookClass`, 그다음 회원 2가 `joinWaitlist` |
+| 진행 중 | 10분 전 ~ 2시간 뒤 | 12, 노출 | 최고 관리자가 `adminBook`으로 0011과 0012. 예약 마감이 지나 회원은 예약할 수 없다 |
 | 미노출 | 모레의 1시간 | 12, 미노출 | 없음 |
-| 폐강 | 모레, 위와 다른 시각의 1시간 | 12, 노출 | 회원 1이 `bookClass`한 뒤 최고 관리자가 `cancelClass`(POST `…/classes/{classId}/cancel`, `requestId`만) |
+| 폐강 | 모레, 위와 다른 시각의 1시간 | 12, 노출 | 0012가 `bookClass`한 뒤 최고 관리자가 `cancelClass`(POST `…/classes/{classId}/cancel`, `requestId`만) |
+| 정원 참(도구의 것이 지났을 때만) | 내일의 1시간 | 1, 노출 | 0012가 `bookClass`, 그다음 0011이 `joinWaitlist` |
 
-- **약관 행** · `backend/`에서 실행한다. [로컬 준비의 "로컬 약관 행"](../../backend/local-setup.md#로컬-골격-실행)에 `center_share`를 더한 것이다.
+- **약관 ID** · `backend/`에서 실행한다.
 
   ```sh
-  docker compose exec db psql -U postgres -d gym -c "insert into app.terms (id, kind, version, document_url, effective_at, is_required) values ('00000000-0000-4000-8000-00000000a001', 'service', 'local-1', 'http://127.0.0.1/terms/service/00000000-0000-4000-8000-00000000a001.html', '2020-01-01 00:00+09', true), ('00000000-0000-4000-8000-00000000a002', 'privacy', 'local-1', 'http://127.0.0.1/terms/privacy/00000000-0000-4000-8000-00000000a002.html', '2020-01-01 00:00+09', true), ('00000000-0000-4000-8000-00000000a003', 'center_share', 'local-1', 'http://127.0.0.1/terms/center_share/00000000-0000-4000-8000-00000000a003.html', '2020-01-01 00:00+09', true)"
+  docker compose exec db psql -U postgres -d gym -c "select distinct on (kind) kind, id from app.terms where effective_at <= now() order by kind, effective_at desc"
   ```
 
-- **회원 가입** · `sendOtp`에 `phone`(`010` + 8자리)과 `purpose: 'sign_in'`, `verifyOtp`에 `code`를 더해 보내면 `accessToken`이 온다. 그 토큰으로 `setPassword`(`password`), `completeSignup`(`name`, `birthDate`, `gender`는 `male`이나 `female`, `termIds`는 `service`와 `privacy` 행의 ID, `requestId`)을 부른다. 앞의 세 호출에는 `requestId`를 넣지 않는다. 만 14세 이상이어야 하고 번호 확인 뒤 10분 안에 끝낸다.
-- **인증번호** · 로컬 서버는 가짜 문자 발송기를 쓰므로 실제 문자가 가지 않는다. `01000000001`은 `123456`으로 정해져 있고, 다른 가상 번호는 서버 창의 `[가짜 SMS…]` 줄에 나온다. 같은 번호는 60초에 한 번, 같은 PC는 1시간에 20번까지다.
-- **예약할 수 있는 때** · 회원 예약은 센터의 예약 규칙 안에서만 된다. 단계 1에서 로컬 준비의 예(7일 전 오픈, 예약 마감 1시간 전, 취소 마감 2시간 전)로 만들었으면 3시간 뒤부터 7일 안에 시작하는 수업이다. 규칙을 다르게 넣었으면 `getCenterSettings`(GET `…/settings`)로 보고 날짜를 맞춘다. 한 회원의 수업 시각이 겹치면 거절된다.
-- **최고 관리자와 코치 토큰** · `adminLogin`의 `accessToken`이다. 15분이 지나면 다시 로그인한다. 코치는 응답의 임시 비밀번호로 로그인해 `adminInitialPassword`로 바꾼 뒤 새 비밀번호로 다시 로그인한다.
+- **회원 가입** · 번호는 `01000000021`부터 쓴다. 도구의 번호 `01000000011`~`01000000014`와 가입 화면 시험용 `01000000001`은 쓰지 않는다. `sendOtp`에 `phone`(`010` + 8자리)과 `purpose: 'sign_in'`, `verifyOtp`에 `code`를 더해 보내면 `accessToken`이 온다. 그 토큰으로 `setPassword`(`password`), `completeSignup`(`name`, `birthDate`, `gender`는 `male`이나 `female`, `termIds`는 `service`와 `privacy` 행의 ID, `requestId`)을 부른다. 앞의 세 호출에는 `requestId`를 넣지 않는다. 만 14세 이상이어야 하고 번호 확인 뒤 10분 안에 끝낸다.
+- **인증번호** · 로컬 서버는 가짜 문자 발송기를 쓰므로 실제 문자가 가지 않는다. 번호는 서버 창의 `[가짜 SMS…]` 줄에 나온다. 같은 번호는 60초에 한 번, 같은 PC는 1시간에 20번까지다.
+- **도구가 만든 회원의 토큰** · `login`(POST `/api/v1/auth/login`)에 `phone`과 `password`를 보낸다. 비밀번호는 [backend/README](../../../backend/README.md#seed-local)의 공통 비밀번호다.
+- **예약할 수 있는 때** · 회원 예약은 센터의 예약 규칙 안에서만 된다. 도구의 센터는 7일 전 오픈, 예약 마감 1시간 전, 취소 마감 2시간 전이므로 3시간 뒤부터 7일 안에 시작하는 수업으로 한다. 규칙을 바꿨으면 `getCenterSettings`(GET `…/settings`)로 보고 날짜를 맞춘다.
+- **겹치는 시각** · 같은 센터에서 그 회원의 다른 예약이나 대기와 시각이 겹치면 `TIME_CONFLICT`로 거절된다. 도구가 넣은 예약과 대기는 처음 돌린 날의 다음 날 19시(0011), 이틀 뒤 15시(둘 다), 사흘 뒤 15시(0012)에 있다. 겹치지 않는 시각을 고른다.
+- **최고 관리자와 코치 토큰** · `adminLogin`의 `accessToken`이다. 15분이 지나면 다시 로그인한다. 최고 관리자는 `local-head-1`이다. 새 코치는 응답의 임시 비밀번호로 로그인해 `adminInitialPassword`로 바꾼 뒤 새 비밀번호로 다시 로그인한다.
 - 보낸 시각은 `2027-01-10T18:00:00+09:00`처럼 초와 `+09:00`을 넣는다. 이름, 번호, 생년월일은 지어낸 것만 쓴다.
 - 만든 ID는 저장소 밖 임시 파일에 적어 두어 중간에 끊겨도 이어 하고, 단계 3~5가 다시 쓰게 한다. 비밀번호와 토큰은 적지 않는다.
 

@@ -35,7 +35,7 @@
    git switch --no-track -c <브랜치> origin/main
    ```
 
-3. **[구현계획](implementation-plan.md)의 상태를 본다.** "사용자 확정 대기"면 구현을 시작하지 않고 사용자에게 계획의 확정을 요청한다. 확정됐으면 [단계 0](implementation/stage-0-prepare.md)부터 한다([6절](#order)). 로컬 시험용 자료 도구는 백엔드가 곧 `main`에 추가한다. 도구가 없어도 시작할 수 있다. 로그인에 쓸 계정은 [5절의 로컬 계정 만들기](#accounts)로 만든다. 도구가 올라왔는지는 [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)과 `git log --oneline 5015544..origin/main -- backend docs/backend`로 본다. `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
+3. **[구현계획](implementation-plan.md)의 상태를 본다.** "사용자 확정 대기"면 구현을 시작하지 않고 사용자에게 계획의 확정을 요청한다. 확정됐으면 [단계 0](implementation/stage-0-prepare.md)부터 한다([6절](#order)). 로컬 시험 자료는 `seedLocal` 명령으로 넣는다([시험 자료 넣기](../../backend/README.md#seed-local)). 앱 관리자를 먼저 만들고 그 뒤에 돌린다. 순서는 [5절의 로컬 계정 만들기](#accounts)에 있다. `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
 4. Orca를 쓴다. [AGENTS.md](../../AGENTS.md)의 워커 규칙을 그대로 따른다.
 
 <a id="read"></a>
@@ -105,12 +105,17 @@
 
    워커가 `orca terminal create`로 연 창은 그 워커의 창이 닫힐 때 함께 닫힌다. 다음 워커도 서버를 쓰도록 `orca terminal create --title "gym-server" --keep-open`으로 열고 그 창에서 위 명령을 실행한다. 새로 띄우기 전에 3의 확인으로 이미 켜져 있는지 본다.
 3. 다른 창에서 `curl http://localhost:8080/actuator/health`의 `status`가 `UP`인지 본다. PowerShell에서는 `curl.exe`로 적는다.
-4. 로그인할 계정이 없으면 앱 관리자 로그인 화면을 만들면서 아래 [로컬 계정 만들기](#accounts)를 한 번 한다. 회원·수업 같은 시험용 자료를 넣는 명령은 백엔드가 도구를 올린 뒤 이 자리에 채운다.
+4. 로그인할 계정이 없으면 앱 관리자 로그인 화면을 만들면서 아래 [로컬 계정 만들기](#accounts)를 한 번 한다. 센터, 직원, 회원, 수업 같은 시험 자료는 앱 관리자를 만든 뒤 `backend/`에서 아래 명령으로 넣는다. 서버는 켜 두어도 된다. 다시 돌리면 있는 자료는 두고 수업이 없는 날만 채운다. 들어가는 자료와 로그인 정보는 [시험 자료 넣기](../../backend/README.md#seed-local), 도구에 없어 손으로 더할 것은 [구현계획 6.4절](implementation-plan.md#testdata)에 있다.
+
+   ```powershell
+   .\gradlew.bat seedLocal
+   ```
+
 5. 끝낼 때는 서버 창에서 `Ctrl+C`를 누른다. DB만 멈추려면 `docker compose stop`이다. `docker compose down -v`는 넣은 자료를 모두 지운다.
 
 <a id="accounts"></a>
 
-**로컬 계정 만들기** · DB에 한 번만 하면 된다. 명령의 원본은 [관리자 인증 실행](../../backend/README.md#admin-auth)이고, 아래 명령과 서버 호출의 순서는 2026-12-23에 Windows의 빈 임시 DB에서 웹 화면 없이 확인했다. 첫 QR은 웹 로그인 화면이 있어야 볼 수 있으므로 **앱 관리자 로그인 화면을 먼저 만들고** 2부터 이어 간다.
+**로컬 계정 만들기** · DB에 한 번만 하면 된다. 명령의 원본은 [관리자 인증 실행](../../backend/README.md#admin-auth)이고, 아래 명령과 서버 호출의 순서는 2026-12-23에 Windows의 빈 임시 DB에서 웹 화면 없이 확인했다. `seedLocal`은 그 뒤에 더해져 이 확인에 들어 있지 않다. 첫 QR은 웹 로그인 화면이 있어야 볼 수 있으므로 **앱 관리자 로그인 화면을 먼저 만들고** 2부터 이어 간다. `seedLocal`을 먼저 돌려 앱 관리자 `local-app-admin`이 이미 생겼으면 1을 건너뛰고 그 계정으로 2부터 한다.
 
 1. **앱 관리자** · 서버를 한 번 띄워 DB 표가 만들어진 뒤, 다른 PowerShell 창의 `backend/`에서 실행한다. 로컬에서는 DB 배포 계정 `postgres`를 운영 접속 계정으로 쓴다.
 
@@ -123,9 +128,9 @@
 
    아이디, DB 비밀번호, 새 비밀번호, 확인을 차례로 묻는다. DB 비밀번호는 [application-local.yml](../../backend/src/main/resources/application-local.yml)의 `flyway.password` 기본값이다. 아이디는 영문·숫자·점·밑줄·하이픈 4~30자, 비밀번호는 8자 이상에 영문 대문자·소문자·숫자·특수문자를 모두 넣는다. **직접 입력하는 창에서만 돌아간다.** 에이전트는 일반 명령 실행 대신 `orca terminal create`로 연 창에 `orca terminal send`로 입력하고, 이 PC에서만 쓸 아이디와 비밀번호를 정해 사용자에게 알려 준다.
 2. **첫 로그인** · 만든 로그인 화면에서 앱 관리자로 로그인하면 비밀번호 다음에 QR이 나온다. 사용자가 휴대폰의 인증 앱으로 스캔하고 6자리를 넣는다. 등록은 처음 한 번이다. QR은 화면에만 보여 주고 [파일로 저장하거나 기록하지 않는다](../../contracts/README.md#v35-app). 다시 등록하려면 위 명령의 끝을 `admin-bootstrap recover --reset-otp`로 바꾼다.
-3. **센터와 최고 관리자** · 인증 앱 등록을 마친 뒤 아래 스크립트에서 앱 관리자로 로그인해 [센터 생성 AM4](../backend/07-api-specification.md#platform-centers), [최고 관리자 발급 AM-head](../backend/07-api-specification.md#staff-accounts)를 차례로 부른다. 발급 응답에 한 번만 나오는 임시 비밀번호로 로그인해 새 비밀번호로 바꾸고 다시 로그인하면 된다. 코치는 최고 관리자가 ST2로 발급한다.
+3. **센터와 직원** · `seedLocal`을 돌리면 센터 둘과 최고 관리자 둘, 코치 하나가 생긴다. 1의 앱 관리자와 2의 인증 앱 등록은 그대로다. 도구의 최고 관리자는 임시 비밀번호가 아니므로, 임시 비밀번호로 처음 로그인하는 화면을 보려면 센터와 최고 관리자를 하나 더 만든다. 인증 앱 등록을 마친 뒤 아래 스크립트에서 앱 관리자로 로그인해 [센터 생성 AM4](../backend/07-api-specification.md#platform-centers), [최고 관리자 발급 AM-head](../backend/07-api-specification.md#staff-accounts)를 차례로 부른다. 발급 응답에 한 번만 나오는 임시 비밀번호로 로그인해 새 비밀번호로 바꾸고 다시 로그인하면 된다. 코치를 더할 때는 최고 관리자가 ST2로 발급한다.
 
-센터와 직원 계정을 만드는 화면은 나중에 만든다. 그 전에는 [생성 클라이언트](../../contracts/README.md#admin-auth)를 부르는 작은 스크립트를 커밋하지 않고 쓴다. 브라우저 밖에서는 `Origin: http://localhost:5173`과 `X-Admin-Request: 1` 헤더를 직접 넣고, 로그인 응답의 쿠키를 번호 확인 호출에 이어 보낸다. QR 등록은 2에서 끝났으므로 스크립트에서 하지 않는다. 앱 관리자 로그인의 6자리는 사용자에게 받는다.
+센터와 직원 계정을 만드는 화면은 나중에 만든다. 그 전에 도구에 없는 계정을 더할 때는 [생성 클라이언트](../../contracts/README.md#admin-auth)를 부르는 작은 스크립트를 커밋하지 않고 쓴다. 브라우저 밖에서는 `Origin: http://localhost:5173`과 `X-Admin-Request: 1` 헤더를 직접 넣고, 로그인 응답의 쿠키를 번호 확인 호출에 이어 보낸다. QR 등록은 2에서 끝났으므로 스크립트에서 하지 않는다. 앱 관리자 로그인의 6자리는 사용자에게 받는다.
 
 **비밀값** · 로컬은 저장소에 있는 개발용 기본값으로 켜지므로 만들 것이 없다. 이 값은 운영에 쓰지 않는다. 바꿔야 하면 `backend/.env`나 환경 변수에만 두고 문서·커밋·대화에 값을 적지 않는다. 이름은 [설정과 비밀값](../../backend/README.md#설정과-비밀값), 인증 앱 열쇠를 만드는 법은 [인증 앱의 열쇠](../../backend/README.md#admin-otp-keys)에 있다.
 

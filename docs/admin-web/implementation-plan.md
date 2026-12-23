@@ -644,18 +644,45 @@ type Outcome<R> =
 
 ### 6.4 시험 자료 준비
 
-**도구가 있는지 보기** · 백엔드가 로컬 시험용 자료 도구를 만들고 있다. [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)에 자료를 넣는 명령이 생겼는지와 `git log --oneline 5015544..origin/main -- backend docs/backend`로 본다. 2026-12-23에는 아직 없다. `supabase/`의 옛 시드는 이 도구가 아니다. 예정된 내용은 [두 센터와 최고 관리자, 승인된 회원 둘, 수강권, 수업, 약관·버전 행](../plan/stages/10-member-setup.md#prepare)이다.
+**기본은 `seedLocal`이다** · 백엔드가 만든 도구가 로컬 DB에 시험 자료를 넣는다. 자세한 것과 로그인 정보는 [backend/README의 시험 자료 넣기](../../backend/README.md#seed-local)에 있다. 공통 비밀번호는 거기서 보고 다른 문서나 보고에 옮겨 적지 않는다. 도구가 끝날 때 나오는 안내에도 비밀번호가 있으니 보고에 붙이지 않는다. `supabase/`의 옛 시드는 이 도구가 아니다.
 
-**도구가 있으면** 그 안내대로 넣고 모자란 것만 아래로 더한다. 앱 관리자와 인증 앱 등록이 지워지지 않는지 먼저 확인한다. **없으면** 아래로 만든다.
+```powershell
+# backend/에서
+.\gradlew.bat seedLocal
+```
 
-스크립트는 저장소 밖 임시 폴더에 두고 커밋하지 않는다. `fetch`로 직접 부르는 `.mjs` 한 장이 간단하다 [제안]. 생성 코드는 `.js` 이름으로 서로를 불러 Node에서 바로 돌지 않을 수 있다. 브라우저 밖이므로 `Origin: http://localhost:5173`과 `X-Admin-Request: 1`을 넣고, 로그인 응답의 쿠키를 번호 확인에 이어 보낸다. 비밀번호와 번호는 실행할 때 입력받고 파일에 적지 않는다.
+| 항목 | 내용 |
+|---|---|
+| 조건 | DB가 켜져 있다. `local` 프로필과 이 PC의 DB에서만 돈다. 8080 서버는 켜 두어도 된다 |
+| 처음 돌리는 때 | [작업 1-6](implementation/stage-1-frame-login.md#t1-6)의 2. [작업 0-3](implementation/stage-0-prepare.md#t0-3)에서 앱 관리자를 만든 뒤이고, 회원이나 직원을 손으로 만들기 전이다. 앱 관리자가 있으면 도구는 새로 만들지 않고 인증 앱 등록도 건드리지 않는다 |
+| 센터와 직원 | 센터 A 한강 필라테스(`local-head-1`, 초기 권한만 있는 코치 `local-coach`), 센터 B 남산 피트니스(`local-head-2`). 단계 문서의 센터 A와 B는 이 둘이다. 최고 관리자의 비밀번호는 임시가 아니다 |
+| 회원 | 010-0000-0011은 두 센터에 등록(A는 기간제, B는 횟수제 수강권), 0012는 센터 A에만 등록(횟수제), 0013은 센터 A의 승인 대기, 0014는 센터 없음 |
+| 수업과 공지 | 앞으로 14일의 수업, 지난 수업과 출석, 정원이 찬 수업 둘(하나는 대기 있음), 공지 셋. 약관과 앱 버전도 들어간다 |
+| 다시 돌릴 때 | 있는 자료는 두고 수업이 하나도 없는 날만 14일까지 채운다. 지난 수업, 정원이 찬 수업, 예약, 승인 대기는 다시 만들지 않는다. 실제 서버 확인 작업을 시작할 때 한 번씩 돌린다 |
 
-**단계 1에 필요한 것** · 앱 관리자 토큰이 필요하다. 6자리를 사용자에게 받는다. 한 번 로그인해 모두 만든다.
+- **도구를 0-3보다 먼저 돌렸으면** 앱 관리자 `local-app-admin`이 이미 생겼다. `admin-bootstrap create`는 거절되므로 건너뛰고 그 계정을 0-3의 계정으로 쓴다.
+- **도구의 번호와 아이디를 손으로 먼저 쓰지 않는다** · 처음 돌리기 전에 010-0000-0011~0014로 가입하거나 `local-head-1`, `local-head-2`, `local-coach`를 만들면 도구가 아무것도 넣지 않고 멈춘다. 010-0000-0001은 가입 화면 시험용으로 비워 둔 번호다. 손으로 가입할 때는 010-0000-0021부터 쓴다.
+- **도구의 계정과 센터를 바꾸지 않는다** · 최고 관리자 둘의 비밀번호를 바꾸거나 센터 A, B를 정지하면 다시 돌려도 수업이 채워지지 않는다. 회수한 수강권이나 탈퇴한 회원도 다시 생기지 않는다. 비밀번호 변경과 초기화, 정지, 코치 비활성화, 수강권 회수, 회원 탈퇴는 손으로 더한 것에 한다.
+- **센터가 섞였는지 볼 때** · 010-0000-0011은 두 센터의 회원이라 센터 B에도 보이는 것이 맞다. 센터 A에만 있는 010-0000-0012로 본다.
+- **처음 상태로 되돌리기**는 앱 관리자와 인증 앱 등록까지 모두 지운다. 사용자가 시킬 때만 하고, 그 뒤에는 0-3과 1-6의 1, 2를 다시 한다. 도구가 중간에 멈췄다고 하면 되돌리지 말고 먼저 보고한다.
 
-1. `createCenter`(POST `/api/v1/admin/platform/centers`)로 센터 A, B를 만든다. 본문은 `name`, `address`, `phone`, `openingHours`, `description`, `openBeforeMin`, `bookBeforeMin`, `cancelBeforeMin`, `remindBeforeMin`, `waitCapacity`, `requestId`이고 모두 필수다. 예약 규칙은 [로컬 준비의 예](../backend/local-setup.md#로컬-골격-실행)처럼 넣되 시험용 값임을 적는다.
-2. `issueHead`(POST `/api/v1/admin/platform/centers/{centerId}/head`)로 센터마다 최고 관리자를 발급한다. 본문은 `loginId`와 `requestId`다. 임시 비밀번호는 응답에 한 번만 온다. 센터 A의 것은 1-6에서 화면으로 바꾼다.
+**도구에 없는 것** · 손으로 더한다. 만드는 화면이 이미 있으면 화면으로 만든다.
 
-**회원, 신청, 수강권, 수업, 예약** · 단계 2부터 필요하다. 약관 행부터 예약과 코치까지 넣는 순서와 값은 [단계 2의 시험 자료](implementation/stage-2-lookup.md#testdata)에 한 번에 적었다. 그 뒤의 단계는 이 자료를 이어 쓰고, 자기 문서의 "시험 자료"에 적힌 것만 같은 방법으로 더한다. 만드는 화면이 이미 있으면 화면으로 만든다.
+| 없는 것 | 더하는 곳 |
+|---|---|
+| 임시 비밀번호인 최고 관리자, 정지해 볼 센터 | 아래 "단계 1에 더할 것"의 센터 C |
+| 진행 중인 수업과 예약, 미노출 수업, 폐강 수업, 수강권 없는 등록 회원, 회원 조회(`member_read`)만 있는 코치 | [단계 2의 시험 자료](implementation/stage-2-lookup.md#testdata) |
+| 여러 건의 승인 대기(도구는 한 건) | [단계 3의 시험 자료](implementation/stage-3-join-class-pass.md#testdata) |
+| 그 밖의 권한을 가진 코치 | 필요한 단계의 "시험 자료" |
+
+**손으로 더하는 스크립트** · 저장소 밖 임시 폴더에 두고 커밋하지 않는다. `fetch`로 직접 부르는 `.mjs` 한 장이 간단하다 [제안]. 생성 코드는 `.js` 이름으로 서로를 불러 Node에서 바로 돌지 않을 수 있다. 브라우저 밖이므로 `Origin: http://localhost:5173`과 `X-Admin-Request: 1`을 넣고, 로그인 응답의 쿠키를 번호 확인에 이어 보낸다. 비밀번호와 번호는 실행할 때 입력받고 파일에 적지 않는다.
+
+**단계 1에 더할 것** · 센터 C와 그 최고 관리자다. 앱 관리자 토큰이 필요하다. 6자리를 사용자에게 받는다. 한 번 로그인해 모두 만든다.
+
+1. `createCenter`(POST `/api/v1/admin/platform/centers`)로 센터 C를 만든다. 본문은 `name`, `address`, `phone`, `openingHours`, `description`, `openBeforeMin`, `bookBeforeMin`, `cancelBeforeMin`, `remindBeforeMin`, `waitCapacity`, `requestId`이고 모두 필수다. 예약 규칙은 도구의 센터와 같은 10080, 60, 120, 60, 5로 넣는다.
+2. `issueHead`(POST `/api/v1/admin/platform/centers/{centerId}/head`)로 센터 C의 최고 관리자를 발급한다. 본문은 `loginId`와 `requestId`다. 이미 최고 관리자가 있는 센터 A, B에는 발급할 수 없다. 임시 비밀번호는 응답에 한 번만 온다. 1-6에서 화면으로 바꾼다.
+
+**회원, 신청, 수강권, 수업, 예약** · 단계 2부터 필요하다. 손으로 더하는 순서와 값은 [단계 2의 시험 자료](implementation/stage-2-lookup.md#testdata)에 한 번에 적었다. 그 뒤의 단계는 앞의 자료를 이어 쓰고, 자기 문서의 "시험 자료"에 적힌 것만 같은 방법으로 더한다.
 
 이름, 번호, 생년월일은 모두 지어낸 것만 쓴다.
 
@@ -663,7 +690,7 @@ type Outcome<R> =
 
 ### 6.5 회원 앱에서 볼 결과
 
-회원 앱은 [10단계](../plan/stages/10-member-setup.md#overview)에서 로그인을 만들고 있다. 센터 목록은 묶음 4-2, 수업·예약·수강권·공지·알림은 [11단계](../plan/stages/11-member-features.md)다. 그 전에는 회원 토큰으로 서버 응답을 읽어 확인한다: 수업 `listClasses`, 예약 `listMyBookings`, 수강권 `listPasses`, 공지 `listAnnouncements`, 알림 `listNotifications`. 회원 앱 화면이 필요한 확인은 [작업 8-5](implementation/stage-8-final-check.md#t8-5)에 모았고 관리자 웹의 단계 1~7을 막지 않는다.
+회원 앱에는 로그인, 센터 목록과 전환, 센터별 수강권 카드가 이미 있다([회원 앱 README](../../member-gym-app/README.md)). 이 셋의 결과는 회원 앱에서 볼 수 있다. 수업·예약·공지·알림 화면은 [11단계](../plan/stages/11-member-features.md)에서 만든다. 그 전에는 회원 토큰으로 서버 응답을 읽어 확인한다: 수업 `listClasses`, 예약 `listMyBookings`, 공지 `listAnnouncements`, 알림 `listNotifications`. 회원 앱을 켜지 않을 때는 수강권도 `listPasses`로 본다. 회원 앱 화면이 필요한 확인은 [작업 8-5](implementation/stage-8-final-check.md#t8-5)에 모았고 관리자 웹의 단계 1~7을 막지 않는다.
 
 <a id="report"></a>
 
@@ -706,12 +733,12 @@ type Outcome<R> =
 
 ## 8. 백엔드 요청 후보
 
-아직 요청하지 않았다. 필요해지면 오케스트레이터가 사용자에게 알리고 [백엔드 요청 문서](backend-requests.md)에 Q-81부터 적는다([START 7절](START.md#roles)).
+아직 요청하지 않았다. 필요해지면 오케스트레이터가 사용자에게 알리고, [요청 문서 안내](../requests/README.md)에 따라 `docs/requests/`에 요청 하나당 파일 하나를 만들어 `main`에 올린다([START 7절](START.md#roles)). 아래 번호는 이 계획 안에서만 쓴다.
 
 | 번호 | 내용 | 왜 | 언제 |
 |---|---|---|---|
 | B-1 | 실제 휴대폰에서 로컬이나 시험 환경의 관리자 웹에 로그인할 방법 | 서버가 받는 로컬 출처가 `http://localhost:5173` 하나다. 휴대폰의 출석 체크는 폭만 줄여서는 충분히 보지 못한다 | 단계 8 전 |
-| B-2 | 앱 관리자 사유(`reason`)와 대리 취소 `note`의 글자 수 상한 | 명세와 [openapi.json](../../contracts/openapi.json)에 상한이 없다. 화면은 상한을 지어내지 않고 검사하지 않는다. 아주 긴 글이 어떻게 되는지 확인되지 않았다 | 작업 4-1에서 확인한 뒤 |
-| B-3 | 로컬 시험용 자료 도구에 "지금 진행 중인 수업", 권한이 다른 코치, 정지 센터를 넣기 | 출석과 권한 시험에 매번 손으로 만들어야 한다 | 도구가 올라오기 전에 전하면 좋다 |
+| B-2 | 앱 관리자 사유(`reason`)와 대리 취소 `note`의 글자 수 상한 | 명세와 [openapi.json](../../contracts/openapi.json)에 상한이 없다. 화면은 상한을 지어내지 않고 검사하지 않는다. 서버는 [요청 본문 전체가 1MB](../backend/07-api-specification.md#command)를 넘으면 `INVALID_INPUT`으로 거절한다. 그보다 짧지만 아주 긴 글을 어떻게 다루는지는 확인되지 않았다 | 작업 4-1에서 확인한 뒤 |
+| B-3 | `seedLocal`에 "지금 진행 중인 수업", 권한이 다른 코치, 정지 센터를 넣기 | 도구에 없어 출석과 권한 시험에 손으로 만들어야 한다 | 우선 [손으로 더한다](#testdata). 불편하면 그때 요청한다 |
 
 작업 중에 [작업 0-4](implementation/stage-0-prepare.md#t0-4)에서 쿠키가 저장되지 않으면 로컬 HTTPS가 후보에 더해진다.

@@ -92,16 +92,16 @@
 
 ## 0-3 앱 관리자 만들기
 
-DB에 한 번만 한다. 명령은 [START의 로컬 계정 만들기 1](../START.md#accounts)을 그대로 쓴다.
+DB에 한 번만 한다. 명령은 [START의 로컬 계정 만들기 1](../START.md#accounts)을 그대로 쓴다. 시험 자료 도구 `seedLocal`보다 먼저 한다. 도구는 이미 있는 앱 관리자를 그대로 쓴다([시험 자료 준비](../implementation-plan.md#testdata)).
 
 1. `backend/`에서 `.\gradlew.bat bootJar`를 실행한다.
 2. **직접 입력하는 창에서만 돌아간다.** `orca terminal create`로 연 창에 `orca terminal send`로 입력한다. 일반 명령 실행으로는 되지 않는다.
 3. 아이디, DB 비밀번호, 새 비밀번호, 확인을 차례로 넣는다. DB 비밀번호는 [application-local.yml](../../../backend/src/main/resources/application-local.yml)의 `flyway.password` 기본값이다.
-4. 아이디는 영문 소문자·숫자·`.`·`_`·`-` 4~30자, 비밀번호는 8자 이상에 대문자·소문자·숫자·특수문자를 모두 넣는다. 이 PC에서만 쓸 값을 정해 사용자에게 직접 알려 준다. 저장소, 문서, 완료 보고에는 적지 않는다.
+4. 아이디는 영문 소문자·숫자·`.`·`_`·`-` 4~30자, 비밀번호는 8자 이상에 대문자·소문자·숫자·특수문자를 모두 넣는다. `local-`로 시작하는 아이디는 시험 자료 도구의 것과 헷갈리거나 겹치므로 쓰지 않는다. 이 PC에서만 쓸 값을 정해 사용자에게 직접 알려 준다. 저장소, 문서, 완료 보고에는 적지 않는다.
 
-이미 앱 관리자가 있으면 `create`가 거절된다. 그 계정의 비밀번호를 모르면 [서버 운영 명령](../../../backend/README.md#admin-auth)의 `recover`를 쓴다. 인증 앱까지 초기화하는 `recover --reset-otp`는 사용자가 휴대폰을 바꿨을 때만 쓴다.
+이미 앱 관리자가 있으면 `create`가 거절된다. `seedLocal`을 먼저 돌려 `local-app-admin`이 생긴 경우면 이 작업을 건너뛰고 그 계정을 쓴다. 비밀번호는 [backend/README](../../../backend/README.md#seed-local)에 있다. 그 밖의 계정이고 그 비밀번호를 모르면 [서버 운영 명령](../../../backend/README.md#admin-auth)의 `recover`를 쓴다. 인증 앱까지 초기화하는 `recover --reset-otp`는 사용자가 휴대폰을 바꿨을 때만 쓴다.
 
-**완료 기준** · 명령이 성공으로 끝났다. 로그인은 0-4에서 확인한다.
+**완료 기준** · 명령이 성공으로 끝났거나, 이미 있는 앱 관리자를 쓰기로 했다. 로그인은 0-4에서 확인한다.
 
 <a id="t0-4"></a>
 
@@ -152,7 +152,7 @@ QR 등록을 하지 않고 확인하는 방법이다. 저장소 밖 임시 폴�
 | [screen-specs-account-settings.md](../screen-specs-account-settings.md) | 2.3절의 "서버에는 이 상한이 아직 적용되지 않았다" 문단과 ④ 표 아래의 "서버에 적용되기 전까지 화면만 검사한다" |
 | [screen-specs-app-admin.md](../screen-specs-app-admin.md) | 3.3절 ④ 표 설정 행, 규칙 글머리의 "서버 미적용 상태", 4.3절 원문 규칙 |
 | [flows/README.md](../flows/README.md) | "서버 구현 여부" 절의 V38 표시와 "계약은 있지만 아직 적용되지 않은 것은 하나다" |
-| [backend-requests.md](../backend-requests.md) | 39행(예약 규칙 변경)과 AM4행(센터 생성)의 "서버 미적용"과 "적용되면 …" |
+| [backend-requests.md](../backend-requests.md) | 머리글 "2026-12-23 현행"의 "1년 상한(U89)이 아직 적용되지 않았고", 39행(예약 규칙 변경)과 AM4행(센터 생성)의 "서버 미적용"과 "적용되면 …" |
 
 - **그대로 두는 것** · 결정의 내용과 화면 동작. 화면이 저장 전에 막는 것, 이미 저장된 1년 초과 값은 바꾸지 않으면 받는 것, 센터 생성은 항상 최대 1년인 것은 바뀌지 않는다. 결정표의 원래 문장은 지우지 않고 "**이후 변경**"을 덧붙이는 이 저장소의 방식을 따른다.
 - 고친 뒤 `docs/admin-web/`에서 `미적용`, `아직 적용`, `V38 기준`을 찾아 남은 곳을 보고한다. 공지처럼 "V38에서 구현됐다"는 사실 서술은 고치지 않는다.
@@ -162,7 +162,7 @@ QR 등록을 하지 않고 확인하는 방법이다. 저장소 밖 임시 폴�
 
 ## 시험 자료
 
-이 단계에 회원이나 수업 자료는 필요 없다. 로컬 시험용 자료 도구가 올라왔는지만 [시험 자료 준비](../implementation-plan.md#testdata)의 방법으로 보고 결과를 적어 둔다.
+이 단계에 회원이나 수업 자료는 필요 없다. 시험 자료 도구 `seedLocal`은 여기서 돌리지 않는다. 앱 관리자를 만든 뒤 [작업 1-6](stage-1-frame-login.md#t1-6)에서 처음 돌린다([시험 자료 준비](../implementation-plan.md#testdata)).
 
 ## 위험
 
