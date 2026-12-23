@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
-    // 로직 시험은 작업 1-2부터 생긴다. 첫 시험을 넣을 때 이 줄을 지운다.
-    passWithNoTests: true,
+    // .env가 없어도 돌고, 실제 서버로는 나가지 않게 없는 주소를 준다.
+    env: { VITE_API_BASE_URL: 'http://api.test' },
   },
 }))

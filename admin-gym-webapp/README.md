@@ -12,7 +12,7 @@ cp .env.example .env
 npm run dev
 ```
 
-`http://localhost:5173`을 연다. 서버가 이 주소의 요청만 받으므로 5173이 쓰이고 있으면 다른 포트로 옮기지 않고 실패한다. 먼저 켠 것을 끄고 다시 켠다. 로그인하려면 [백엔드](../backend/README.md)도 켜져 있어야 한다.
+`http://localhost:5173`을 연다. 서버가 이 주소의 요청만 받으므로 5173이 쓰이고 있으면 다른 포트로 옮기지 않고 실패한다. 먼저 켠 것을 끄고 다시 켠다. 다만 다른 프로그램이 5173을 IPv4(`127.0.0.1`)나 IPv6(`::1`) 한쪽으로만 쥐고 있으면 실패하지 않고 켜질 수 있다. 화면이 이상하면 `netstat -ano | findstr :5173`(맥은 `lsof -i :5173`)에서 LISTENING인 프로세스가 하나인지 본다. 로그인하려면 [백엔드](../backend/README.md)도 켜져 있어야 한다.
 
 ## 명령
 
@@ -33,9 +33,24 @@ npm run dev
 
 `.env`는 커밋하지 않는다. `VITE_`로 시작하는 값은 앱 안에 그대로 들어가므로 비밀값을 넣지 않는다.
 
+## 서버 호출과 세션
+
+| 할 일 | 쓰는 함수 |
+|---|---|
+| 서버 부르기 | `callApi((options) => 생성함수({ ...options, path, body }))`. 토큰, 시간 제한, 갱신을 맡고 결과를 `kind`로 준다. `stale`이면 버린다 |
+| 로그인, 번호 확인 | `sendWithCookieLock(({ signal }) => adminLogin({ signal, headers: ADMIN_REQUEST, body }))`. 성공해 `Access`를 받으면 `enterSession(access)` |
+| 앱이 열릴 때 | `startSession()`. 확인에 실패한 뒤의 "다시 시도"는 `checkEntry()` |
+| 로그아웃, 그 "다시 시도" | `logout()` |
+| 화면이 볼 상태 | `useSession((state) => state.view)`. 갈 주소는 `entryPath(view)` |
+
+- 접근 토큰은 `src/session/session.ts`의 변수에만 있다. 저장소, 주소, 로그, React 상태에 옮기지 않는다.
+- `sendWithCookieLock` 안에서는 요청 하나만 보낸다. 그 안에서 `callApi`나 `refreshAccess`를 부르면 멈춘다.
+- 로직 시험은 `src/session/test-tab.ts`와 `fake-server.ts`의 가짜 서버를 함께 쓴다. 시험이 끝날 때마다 콘솔에 찍힌 것과 남은 잠금이 없는지 본다.
+
 ## 모양
 
 - 값은 `src/styles/tokens.css`, Tailwind 이름은 `src/styles/theme.css`에 있다. 화면 코드는 `bg-gym-accent`, `text-gym-body-15`, `p-gym-16`, `rounded-gym-full`처럼 `gym-`이 붙은 이름을 쓴다.
 - 폭 기준은 `sm` 600px, `lg` 1024px, `xl` 1280px 셋뿐이다. `md`와 `2xl`은 없어서 써도 아무 일도 일어나지 않는다.
 - shadcn 부품은 `npx shadcn add <이름>`으로 `src/ui/shadcn/`에 넣는다. 넣은 파일은 고치지 않는다.
+- 글꼴 Gothic A1의 라이선스 `public/licenses/GothicA1-OFL.txt`는 빌드 결과물에 함께 실어야 하므로 지우지 않는다.
 - 부품의 `import { cn } from "cn"`은 별칭으로 `src/lib/utils.ts`에 이어진다. 패키지의 `cn`은 토큰 이름을 몰라 `text-gym-body-15`와 `text-gym-muted`를 함께 쓰면 하나를 지운다.

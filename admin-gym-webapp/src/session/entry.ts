@@ -1,0 +1,72 @@
+import { adminCenters, adminMe } from '../../../contracts/generated/admin/sdk.gen.js'
+import type { Access, Center } from '../../../contracts/generated/admin/types.gen.js'
+import { callApi } from '@/api/client'
+import { onAccountChanged, refreshAccess } from './refresh'
+import { beginSession, currentCredential, endSession, setView, useSession, type SessionView } from './session'
+
+let starting: Promise<void> | null = null
+
+/** 앱이 열릴 때 부른다. 남아 있는 로그인을 갱신으로 이어 간다. StrictMode가 두 번 불러도 한 번만 한다. */
+export function startSession(): Promise<void> {
+  starting ??= checkEntry()
+  return starting
+}
+
+/** 로그인이나 번호 확인에 성공했을 때 부른다. 결과는 useSession의 view로 나온다. */
+export async function enterSession(access: Access): Promise<void> {
+  beginSession(access, 'login')
+  if (!access.passwordChangeRequired) await checkEntry()
+}
+
+/** 본인과 소속을 확인해 갈래를 정한다. 확인에 실패한 뒤의 "다시 시도"와 403을 받은 때에도 부른다. */
+export async function checkEntry(): Promise<void> {
+  const { view } = useSession.getState()
+  const origin = 'origin' in view ? view.origin : 'reload'
+  if (view.phase !== 'starting') setView({ phase: 'checking', origin })
+
+  if (!currentCredential()) {
+    const refreshed = await refreshAccess()
+    if (refreshed.kind === 'ended') return endSession('none')
+    if (refreshed.kind === 'failed') return setView({ phase: 'check-failed', origin })
+    if (refreshed.kind !== 'refreshed' || currentCredential()?.restricted) return
+  }
+
+  const me = await callApi((options) => adminMe(options))
+  if (me.kind === 'stale') return
+  if (me.kind !== 'success') return setView({ phase: 'check-failed', origin })
+
+  // 앱 관리자에게는 소속이 없다. 빈 배열을 미배정으로 읽지 않게 부르지 않는다.
+  const { loginId, isAppAdmin } = me.data
+  if (isAppAdmin) {
+    return setView({ phase: 'ready', loginId, isAppAdmin, centers: [], home: '/platform/centers' })
+  }
+
+  const centers = await callApi((options) => adminCenters(options))
+  if (centers.kind === 'stale') return
+  if (centers.kind !== 'success') return setView({ phase: 'check-failed', origin })
+  setView({ phase: 'ready', loginId, isAppAdmin, centers: centers.data, home: staffHome(centers.data) })
+}
+
+/** 소속이 없거나 둘 이상이면 임의로 고르지 않는다. 어느 쪽인지는 /no-center가 centers의 수로 가른다. */
+function staffHome(centers: Center[]): string {
+  const [center] = centers
+  if (!center || centers.length > 1) return '/no-center'
+  const seesClasses = center.role === 'head' || center.permissions.includes('schedule_read')
+  return `/centers/${center.centerId}/${seesClasses ? 'classes' : 'dashboard'}`
+}
+
+/** 갈래가 정한 주소. 아직 정해지지 않았거나 지금 화면에 머물러야 하면 null이다. */
+export function entryPath(view: SessionView): string | null {
+  switch (view.phase) {
+    case 'signed-out':
+      return '/login'
+    case 'restricted':
+      return '/initial-password'
+    case 'ready':
+      return view.home
+    default:
+      return null
+  }
+}
+
+onAccountChanged(() => void checkEntry())

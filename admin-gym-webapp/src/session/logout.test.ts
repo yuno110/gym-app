@@ -1,0 +1,121 @@
+import { expect, test } from 'vitest'
+import { disconnected, HEAD, lostReply, OTHER, unavailable } from './fake-server'
+import { openSignedInTab, setupFakeServer } from './test-tab'
+
+const LOGOUT = 'POST /auth/logout'
+const REFRESH = 'POST /auth/refresh'
+const SIGNED_OUT = { phase: 'signed-out', reason: 'none' }
+const server = setupFakeServer()
+
+test('로그아웃하면 토큰과 화면 자료를 지우고, 연타해도 한 번만 보낸다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  tab.queryClient.setQueryData(tab.queryKeys.platform(tab.sessionNo(), 'staffCenters'), ['화면 자료'])
+
+  expect(await Promise.all([tab.logout(), tab.logout()])).toEqual(['signed-out', 'signed-out'])
+
+  expect(tab.view()).toEqual(SIGNED_OUT)
+  expect(tab.currentCredential()).toBeNull()
+  expect(tab.queryClient.getQueryCache().getAll()).toEqual([])
+  expect(server.current.calls).toMatchObject([{ route: LOGOUT, admin: '1', search: '', body: '' }])
+})
+
+test('접근 토큰이 만료된 로그아웃은 로그아웃, 갱신, 로그아웃을 한 번씩 보내고 끝난다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.expireTokens()
+
+  expect(await tab.logout()).toBe('signed-out')
+
+  expect(tab.view()).toEqual(SIGNED_OUT)
+  expect(server.current.routes()).toEqual([LOGOUT, REFRESH, LOGOUT])
+})
+
+test('만료된 로그아웃 중에 다른 탭의 갱신이 잠금을 기다려도 둘 다 끝난다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const other = await openSignedInTab(server.current, HEAD)
+  await tab.refreshAccess() // 두 탭이 같은 로그인을 쓴다.
+  server.current.calls.length = 0
+  server.current.expireTokens()
+  const held = server.current.hold(LOGOUT)
+
+  const loggingOut = tab.logout()
+  await held.arrived
+  const refreshing = other.refreshAccess()
+  expect((await navigator.locks.query()).pending).toHaveLength(1)
+  held.release()
+
+  expect(await refreshing).toEqual({ kind: 'refreshed' })
+  expect(await loggingOut).toBe('signed-out')
+  expect(server.current.routes()).toEqual([LOGOUT, REFRESH, REFRESH, LOGOUT])
+  expect(await other.read()).toEqual({ kind: 'stale' })
+  expect(other.view()).toEqual({ phase: 'signed-out', reason: 'expired' })
+})
+
+test('만료된 로그아웃에서 갱신이 401이면 로그아웃을 다시 보내지 않고 끝난다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.endSessions()
+  expect(await tab.logout()).toBe('signed-out')
+  expect(tab.view()).toEqual(SIGNED_OUT)
+  expect(server.current.routes()).toEqual([LOGOUT, REFRESH])
+})
+
+test.each([
+  ['503', unavailable],
+  ['응답 없음', disconnected],
+])('만료된 로그아웃에서 갱신이 %s이면 logout-error이고 다시 시도는 처음부터 한다', async (_, responder) => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  tab.queryClient.setQueryData(tab.queryKeys.platform(tab.sessionNo(), 'staffCenters'), ['화면 자료'])
+  server.current.expireTokens()
+  server.current.next(REFRESH, responder)
+
+  expect(await tab.logout()).toBe('failed')
+  expect(tab.view()).toEqual({ phase: 'logout-failed' })
+  expect(tab.currentCredential()).not.toBeNull()
+  expect(tab.queryClient.getQueryCache().getAll()).toEqual([])
+
+  server.current.calls.length = 0
+  expect(await tab.logout()).toBe('signed-out')
+  expect(server.current.routes()).toEqual([LOGOUT, REFRESH, LOGOUT])
+})
+
+test('로그아웃의 응답을 잃은 뒤 다시 시도하면 401과 갱신 401을 거쳐 끝난다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.next(LOGOUT, lostReply)
+  expect(await tab.logout()).toBe('failed')
+  expect(server.current.routes()).toEqual([LOGOUT])
+
+  expect(await tab.logout()).toBe('signed-out')
+  expect(tab.view()).toEqual(SIGNED_OUT)
+  expect(server.current.routes()).toEqual([LOGOUT, LOGOUT, REFRESH])
+})
+
+test('임시 비밀번호 세션의 로그아웃이 401이면 갱신 없이 끝난다', async () => {
+  const tab = await openSignedInTab(server.current, { ...HEAD, restricted: true })
+  server.current.expireTokens()
+  expect(await tab.logout()).toBe('signed-out')
+  expect(tab.view()).toEqual(SIGNED_OUT)
+  expect(server.current.routes()).toEqual([LOGOUT])
+})
+
+test('갱신이 다른 계정을 가져오면 그 계정을 로그아웃하지 않는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.expireTokens()
+  server.current.signIn(OTHER)
+  expect(await tab.logout()).toBe('account-changed')
+  expect(server.current.routes().filter((route) => route === LOGOUT)).toHaveLength(1)
+  await tab.checkEntry()
+  expect(tab.view()).toMatchObject({ phase: 'ready', loginId: OTHER.loginId })
+})
+
+test('진행 중인 갱신이 다른 계정을 가져오면 로그아웃을 보내지 않는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.signIn(OTHER)
+  const held = server.current.hold(REFRESH)
+  const refreshing = tab.refreshAccess()
+  await held.arrived
+  const loggingOut = tab.logout()
+  held.release()
+  expect(await refreshing).toEqual({ kind: 'account-changed' })
+  expect(await loggingOut).toBe('account-changed')
+  expect(server.current.routes()).not.toContain(LOGOUT)
+  await tab.checkEntry()
+})
