@@ -61,6 +61,46 @@ test('새로고침은 보던 주소를 유지한다', async ({ page, server }) =
   await expect(page).toHaveURL('/centers/c1/members')
 })
 
+test('갱신의 응답을 받기 전에 새로고침해도 앞 갱신이 끝나기를 기다려 로그인이 풀리지 않는다', async ({ page, server }) => {
+  // 새 화면이 기다리는 시간은 시험이 넘긴다.
+  await page.clock.install()
+  server.signIn(HEAD)
+  const held = server.hold('refresh')
+  await page.goto('/centers/c1/members')
+  await held.arrived
+  await page.reload()
+  await expect(page.getByRole('status')).toHaveText('확인하는 중')
+  await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).held?.length)).toBe(1)
+  // 앞 갱신이 끝나기 전에 또 갱신하면 가짜 서버가 이미 쓴 쿠키로 보고 세션을 없앤다.
+  expect(server.calls()).toEqual(['refresh'])
+  held.release()
+  await page.clock.runFor(3_000)
+  await expect(page.getByRole('heading', { name: '회원 목록' })).toBeVisible()
+  await expect(page).toHaveURL('/centers/c1/members')
+  expect(server.calls()).toEqual(['refresh', 'refresh', 'me', 'centers'])
+})
+
+test('로그인 쿠키를 바꾸는 요청은 화면이 닫혀도 끝까지 가도록 모두 keepalive로 보낸다', async ({ page, server }) => {
+  const sent: string[] = []
+  await page.exposeFunction('noteKeepalive', (path: string) => sent.push(path.split('/').at(-1)!))
+  await page.addInitScript(() => {
+    const { fetch } = window
+    window.fetch = (input, init) => {
+      const { keepalive, url } = input as Request
+      if (keepalive) (window as unknown as { noteKeepalive: (path: string) => void }).noteKeepalive(url)
+      return fetch(input, init)
+    }
+  })
+  server.use(APP_ADMIN)
+  await submitLogin(page, APP_ADMIN.loginId)
+  await code(page).fill(CODE)
+  await button(page, '확인').click()
+  await expect(page).toHaveURL('/platform/centers')
+  await logOut(page)
+  await expect(page).toHaveURL('/login')
+  expect(sent).toEqual(['refresh', 'login', 'verify', 'logout'])
+})
+
 test('로그인 전에는 어느 주소든 로그인 화면이고, 로그인하면 보던 주소가 아니라 첫 화면으로 간다', async ({ page }) => {
   await page.goto('/centers/c9/members')
   await expect(page).toHaveURL('/login')

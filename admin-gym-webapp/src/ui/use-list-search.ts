@@ -17,17 +17,22 @@ export type Search = {
 export function useListSearch<T>(items: T[] | undefined, textOf: (item: T) => string) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
-  /** 지금 결과를 거른 글자. 조합하는 중에는 칸의 글자보다 늦을 수 있다. */
-  const [applied, setApplied] = useState('')
+  const [composing, setComposing] = useState(false)
+  /** 앞서 보이던 결과의 글자. 조합하는 글자의 결과가 없을 때 쓴다. */
+  const [before, setBefore] = useState('')
 
   function find(text: string) {
     const wanted = text.trim().toLowerCase()
     return items?.filter((item) => textOf(item).toLowerCase().includes(wanted))
   }
 
-  function onChange(next: string, composing: boolean) {
+  // 그릴 때마다 정한다. 조합하는 중에 목록이 새로 와도 그 목록으로 다시 본다.
+  const shown = !composing || find(value)?.length ? value : before
+
+  function onChange(next: string, isComposing: boolean) {
+    setBefore(shown)
     setValue(next)
-    if (!composing || find(next)?.length) setApplied(next)
+    setComposing(isComposing)
   }
 
   /** 검색어를 지우고 칸에 초점을 둔다. */
@@ -38,5 +43,5 @@ export function useListSearch<T>(items: T[] | undefined, textOf: (item: T) => st
 
   const search: Search = { inputRef, value, onChange }
   // 아직 읽지 못했으면 found가 undefined다.
-  return { found: find(applied), search, clearSearch }
+  return { found: find(shown), search, clearSearch }
 }

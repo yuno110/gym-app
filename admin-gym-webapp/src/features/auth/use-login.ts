@@ -73,7 +73,8 @@ export function useLogin() {
     clearNotices()
     setLoginId(body.loginId)
     return sendOne(
-      () => sendWithCookieLock(({ signal }) => adminLogin({ signal, headers: ADMIN_REQUEST, body })),
+      () =>
+        sendWithCookieLock(({ signal, keepalive }) => adminLogin({ signal, keepalive, headers: ADMIN_REQUEST, body })),
       async (reply) => {
         if (reply.kind !== 'success') {
           const found = lockOf(reply) ?? { kind: codeOf(reply) === 'INVALID_INPUT' ? 'wrong' : 'down' }
@@ -122,8 +123,8 @@ export function useLogin() {
     const { challengeId } = step
     return sendOne(
       () =>
-        sendWithCookieLock(({ signal }) =>
-          adminOtpVerify({ signal, headers: ADMIN_REQUEST, body: { challengeId, code } }),
+        sendWithCookieLock(({ signal, keepalive }) =>
+          adminOtpVerify({ signal, keepalive, headers: ADMIN_REQUEST, body: { challengeId, code } }),
         ),
       async (reply): Promise<'wrong' | 'down' | undefined> => {
         if (codeOf(reply) === 'INVALID_INPUT') return 'wrong'

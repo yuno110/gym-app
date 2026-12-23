@@ -15,6 +15,7 @@ export type Call = {
   auth: string | null
   admin: string | null
   credentials: RequestCredentials
+  keepalive: boolean
   search: string
   body: string
 }
@@ -125,8 +126,8 @@ export function createFakeServer() {
     const route = `${request.method} ${url.pathname.replace(API, '')}`
     const auth = request.headers.get('Authorization')
     const body = await request.clone().text()
-    const { credentials } = request
-    calls.push({ route, auth, admin: request.headers.get('X-Admin-Request'), credentials, search: url.search, body })
+    const { credentials, keepalive } = request
+    calls.push({ route, auth, admin: request.headers.get('X-Admin-Request'), credentials, keepalive, search: url.search, body })
 
     let reply: Reply | undefined
     const processOnce = () => (reply ??= process(route, auth))

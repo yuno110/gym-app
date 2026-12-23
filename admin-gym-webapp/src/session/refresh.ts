@@ -48,7 +48,9 @@ export function refreshAccess(): Promise<RefreshResult> {
   const { sessionNo } = useSession.getState()
   if (inFlight?.sessionNo === sessionNo) return inFlight.promise
 
-  const promise = sendWithCookieLock(({ signal }) => adminRefresh({ signal, headers: ADMIN_REQUEST }))
+  const promise = sendWithCookieLock(({ signal, keepalive }) =>
+    adminRefresh({ signal, keepalive, headers: ADMIN_REQUEST }),
+  )
     .then((reply) => applyRefresh(reply, sessionNo))
     .finally(() => {
       if (inFlight?.promise === promise) inFlight = null

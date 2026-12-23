@@ -192,6 +192,29 @@ test('AW-70 noresult: 한글을 조합하는 동안에는 없다고 하지 않�
   await expect(list(page)).toContainText('찾는 센터가 없어요')
 })
 
+test('AW-70 noresult: 한글을 조합하는 동안 목록이 오면 지금 글자로 거르고, 결과가 없는 글자면 앞의 결과를 둔다', async ({
+  page,
+  server,
+}) => {
+  const held = server.hold('platformCenters')
+  await openList(page, server)
+  await held.arrived
+  await search(page).focus()
+  const keyboard = await page.context().newCDPSession(page)
+  const compose = (text: string) =>
+    keyboard.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+  await compose('온')
+  await expect(search(page)).toHaveValue('온')
+  held.release()
+  await expect(list(page)).toContainText('센터 목록1곳')
+  await expect(rows(page)).toHaveCount(1)
+  await compose('옩')
+  await expect(search(page)).toHaveValue('옩')
+  await expect(list(page)).toContainText('센터 목록1곳')
+  await keyboard.send('Input.insertText', { text: '옩' })
+  await expect(list(page)).toContainText('센터 목록0곳')
+})
+
 test('AW-70 stale: 다시 읽지 못하면 목록을 두고 알리고, 다시 읽을 때까지 들어가지 못한다', async ({ page, server }) => {
   await openList(page, server)
   await expect(rows(page)).toHaveCount(8)

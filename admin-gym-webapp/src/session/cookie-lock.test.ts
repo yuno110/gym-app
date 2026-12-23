@@ -8,12 +8,12 @@ const REFRESH = 'POST /auth/refresh'
 const server = setupFakeServer()
 
 const login = (tab: Tab) =>
-  tab.sendWithCookieLock(({ signal }) =>
-    tab.sdk.adminLogin({ signal, headers: tab.ADMIN_REQUEST, body: { loginId: HEAD.loginId, password: PASSWORD } }),
+  tab.sendWithCookieLock(({ signal, keepalive }) =>
+    tab.sdk.adminLogin({ signal, keepalive, headers: tab.ADMIN_REQUEST, body: { loginId: HEAD.loginId, password: PASSWORD } }),
   )
 const verify = (tab: Tab) =>
-  tab.sendWithCookieLock(({ signal }) =>
-    tab.sdk.adminOtpVerify({ signal, headers: tab.ADMIN_REQUEST, body: { challengeId: 'fake', code: '012345' } }),
+  tab.sendWithCookieLock(({ signal, keepalive }) =>
+    tab.sdk.adminOtpVerify({ signal, keepalive, headers: tab.ADMIN_REQUEST, body: { challengeId: 'fake', code: '012345' } }),
   )
 
 test.each([
@@ -49,6 +49,81 @@ test('다른 출처인 서버에 쿠키가 오가도록 모든 호출에 credent
     ['GET /platform/centers', 'include'],
     ['POST /auth/logout', 'include'],
   ])
+})
+
+// 앱의 로그인과 번호 확인이 싣는지는 화면 시험이 본다.
+test('화면이 닫혀도 끝까지 가도록 갱신과 로그아웃에 keepalive를 붙이고, 조회에는 붙이지 않는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  await tab.refreshAccess()
+  await tab.read()
+  await tab.logout()
+  expect(server.current.calls.map(({ route, keepalive }) => [route, keepalive])).toEqual([
+    [REFRESH, true],
+    ['GET /platform/centers', false],
+    ['POST /auth/logout', true],
+  ])
+})
+
+const STARTED = 'gym-admin-cookie-started'
+
+/** 갱신의 응답을 받기 전에 화면을 닫는다. 응답과 새 쿠키는 돌려주는 함수를 부를 때 온다. */
+async function closeWhileRefreshing(): Promise<() => Promise<unknown>> {
+  const tab = await openTab()
+  const held = server.current.hold(REFRESH)
+  const refreshing = tab.refreshAccess()
+  await held.arrived
+  dispatchEvent(new Event('pagehide'))
+  return () => {
+    held.release()
+    return refreshing
+  }
+}
+
+test('갱신하는 사이 닫힌 화면이 있으면 보낸 때부터 3초를 기다려 새 쿠키로 갱신한다', async () => {
+  server.current.signIn(HEAD)
+  const arrive = await closeWhileRefreshing()
+  await arrive()
+  expect(localStorage.getItem(STARTED)).toMatch(/^\d+$/)
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  vi.setSystemTime(Number(localStorage.getItem(STARTED)) + 1_000)
+  const next = await openTab()
+  const refreshing = next.refreshAccess()
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
+  vi.advanceTimersByTime(1_999)
+  await Promise.resolve()
+  expect(server.current.routes()).toEqual([REFRESH])
+  vi.advanceTimersByTime(1)
+  expect(await refreshing).toEqual({ kind: 'refreshed' })
+  expect(localStorage.getItem(STARTED)).toBeNull()
+})
+
+test.each([
+  ['3초가 지났으면 바로', -3_000, 0],
+  ['시계가 뒤로 갔어도 3초만 기다려', 60_000, 3_000],
+  ['알 수 없는 값이면 바로', Number.NaN, 0],
+])('닫힌 화면의 시각이 남아 있어도 %s 보낸다', async (_, offset, wait) => {
+  server.current.signIn(HEAD)
+  const tab = await openTab()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  localStorage.setItem(STARTED, String(Date.now() + offset))
+  const refreshing = tab.refreshAccess()
+  if (wait) {
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
+    expect(server.current.routes()).toEqual([])
+    vi.advanceTimersByTime(wait)
+  }
+  expect(await refreshing).toEqual({ kind: 'refreshed' })
+  expect(localStorage.getItem(STARTED)).toBeNull()
+})
+
+test('화면이 열려 있으면 거절되거나 끊겨도 시각을 남기지 않는다', async () => {
+  const tab = await openTab()
+  for (const responder of [unavailable, disconnected, lostReply]) {
+    server.current.next(REFRESH, responder)
+    await tab.refreshAccess()
+    expect(localStorage.getItem(STARTED)).toBeNull()
+  }
 })
 
 test('두 탭이 함께 갱신해도 하나씩 가고 세션이 끊기지 않는다', async () => {
