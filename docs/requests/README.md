@@ -48,5 +48,5 @@
 - **오래 볼 내용은 원래 자리에 적는다.** API 사용법과 규칙은 `docs/backend/`와 `contracts/`, 사용자 결정과 화면 규칙은 `docs/admin-web/`의 [결정표](../admin-web/screen-flows.md#premise)와 명세에 적고 여기에는 위치만 남긴다. 지우기 전에 이 파일에만 있는 내용이 없는지 본다.
 - **공개 저장소다.** 비밀값, 전화번호, 개인 정보, 실제 회원 자료, 개인 PC 경로를 적지 않는다. 파일을 지워도 Git 기록에 남는다.
 - 요청 파일만 바꿀 때는 검증 워커 없이 올린다. 범위와 순서는 [AGENTS.md의 요청 파일만 바꿀 때](../../AGENTS.md#요청-파일만-바꿀-때)를 따른다. 이 README나 다른 파일이 섞이면 해당하지 않는다.
-- 지운 요청은 `git log --diff-filter=D --name-only -- docs/requests/`로 찾는다.
+- 지운 요청은 `git -c core.quotepath=false log --full-history --diff-filter=D --name-only -- docs/requests/`로 찾는다.
 - 이전 요청 Q-1~Q-80은 [옛 요청 문서](../admin-web/backend-requests.md)에 기록으로 남아 있다. 새 요청은 거기에 적지 않고 Q 번호도 잇지 않는다.
