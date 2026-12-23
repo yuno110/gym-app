@@ -22,14 +22,17 @@ const cancelsValue = (cancelsLeft: number | null): Value => ({
 export const canChoosePass = ({ action }: Pick<ClassDetail, 'action'>) =>
   action === 'book' || action === 'join_waitlist' || action === 'need_pass';
 
-/** 쓸 수강권. 회원이 고른 것, 없으면 서버가 정한 기본값이다. 다시 읽은 뒤 못 쓰게 된 것은 고르지 않는다. */
+/**
+ * 쓸 수강권. 회원이 고른 것, 고르지 않았으면 서버가 정한 기본값이다.
+ * 고른 권을 못 쓰게 됐으면 다른 권으로 바꾸지 않고 비워서 회원이 다시 고르게 한다.
+ */
 export function getSelectedPass(
   { choices, selectedPassId }: ClassDetail,
   pickedId: string | null,
 ): PassChoice | undefined {
   const find = (id: string | null) =>
     choices.find(({ passId, eligible }) => eligible && passId === id);
-  return find(pickedId) ?? find(selectedPassId);
+  return find(pickedId ?? selectedPassId);
 }
 
 const reasonTexts: Record<PassChoice['reasons'][number], string> = {
@@ -130,13 +133,26 @@ export function getCancelWarning(
 
 /** 내 예약이나 대기에 쓴 수강권. 이름밖에 모르면 values가 비어 있다. passes는 17로 받은 수강권이다. */
 export function getUsedPass(
-  detail: Pick<ClassDetail, 'action' | 'usedPassName' | 'selectedPassId' | 'waitingPass'>,
+  detail: Pick<
+    ClassDetail,
+    'action' | 'usedPassName' | 'selectedPassId' | 'waitingPass' | 'canAutoConfirm'
+  >,
   passes: Pass[],
 ): { name: string; values: Value[]; tail?: string } | null {
   const { action, usedPassName: name, waitingPass: waiting } = detail;
   if (!name) return null;
   if (action === 'waiting' && waiting) {
     const { remainingUses, afterBooking } = waiting;
+    // 자동으로 예약되지 않는 동안에는 예상을 보이지 않는다.
+    if (!detail.canAutoConfirm) {
+      return {
+        name,
+        values: [
+          { label: '남은 횟수', value: uses(remainingUses) },
+          cancelsValue(waiting.cancelsLeft),
+        ],
+      };
+    }
     // 남은 횟수가 0이면 자동 예약되지 않으므로 예상 값이 없다.
     const after = remainingUses !== null && afterBooking === null ? '해당 없음' : uses(afterBooking);
     return {

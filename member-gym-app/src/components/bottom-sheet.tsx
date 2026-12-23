@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   Animated,
   Easing,
@@ -36,6 +43,8 @@ type Props = {
   footer?: ReactNode;
   /** 처리 중이면 닫기·뒤로·끌어내리기를 막는다. */
   busy?: boolean;
+  /** 이 값이 바뀌면 맨 위로 올린다. 보이지 않는 곳에 새 안내가 생겼을 때 쓴다. */
+  topKey?: string;
   /** 닫은 뒤 낭독 초점이 돌아갈 곳. 보통 시트를 연 버튼이다. */
   returnFocusRef?: RefObject<HostInstance | null>;
 };
@@ -87,6 +96,7 @@ function Sheet({
   children,
   footer,
   busy = false,
+  topKey,
 }: Omit<Props, 'visible' | 'returnFocusRef'> & { shown: Animated.Value }) {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
@@ -100,6 +110,11 @@ function Sheet({
     const timer = setTimeout(() => focusForReader(titleRef), MOVE_MS + 100);
     return () => clearTimeout(timer);
   }, []);
+
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (topKey) scrollRef.current?.scrollTo({ y: 0 });
+  }, [topKey]);
 
   const settle = () =>
     Animated.timing(dragged, { toValue: 0, duration: 150, useNativeDriver: true }).start();
@@ -153,6 +168,7 @@ function Sheet({
           </View>
         </View>
         <ScrollView
+          ref={scrollRef}
           style={styles.scroll}
           contentContainerStyle={[
             styles.body,

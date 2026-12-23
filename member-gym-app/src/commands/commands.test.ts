@@ -105,6 +105,50 @@ test('순서 저장은 센터의 변경과 함께 보낼 수 있고, 저장끼�
   );
 });
 
+test('예약과 대기는 수업마다 하나씩 보내고, 다른 수업과 센터의 변경은 막지 않는다', async (t) => {
+  const { commands, names, settle } = setUp(t, { send: ['hang', 'hang', 'hang', 'hang'] });
+  const book = (classId: string): Action => ({
+    operation: 'book_class',
+    input: { classId, passId: 'p1' },
+  });
+  const cancelWait: Action = { operation: 'cancel_wait', input: { bookingId: 'b1' } };
+  const lesson = (classId: string) => ({
+    lesson: { centerId: 'c1', classId, warned: false },
+  });
+  void commands.run(owner, book('l1'), lesson('l1'));
+  assert.deepEqual(await commands.run(owner, book('l1'), lesson('l1')), { kind: 'dropped' });
+  assert.deepEqual(await commands.run(owner, cancelWait, lesson('l1')), { kind: 'dropped' });
+  void commands.run(owner, book('l2'), lesson('l2'));
+  void commands.run(owner, join);
+  void commands.run(owner, reorder);
+  await settle();
+  assert.equal(names(), 'send send send send');
+});
+
+test('예약의 수업은 앱을 다시 켜도 알지만 서버에는 보내지 않는다', async (t) => {
+  const lesson = { centerId: 'c1', classId: 'l1', warned: true };
+  const book: Action = { operation: 'book_class', input: { classId: 'l1', passId: 'p1' } };
+  const before = setUp(t, { send: ['hang'] });
+  void before.commands.run(owner, book, { lesson });
+  await before.settle();
+  assert.deepEqual(before.calls[0].command, { ...book, requestId: 'r1' });
+
+  t.mock.timers.reset();
+  const { commands, calls, settle } = setUp(t, { find: [lost] }, before.disk);
+  void commands.resume(owner);
+  await settle();
+  assert.deepEqual(calls[0].command, { ...book, requestId: 'r1' });
+  assert.deepEqual(commands.getPending(), [
+    { command: calls[0].command, phase: 'waiting', unsure: true, lesson },
+  ]);
+});
+
+test('보내기 전 확인이 오래 걸렸으면 누른 시각부터 10분을 센다', async (t) => {
+  const { commands } = setUp(t, { send: [lost], find: [unknown] }, undefined, 20 * 60_000);
+  const outcome = await commands.run(owner, join, { pressedAt: 9 * 60_000 });
+  assert.equal(outcome.kind, 'expired');
+});
+
 test('처리됐을 때만 다시 읽기에 done을 알린다', async (t) => {
   const { commands, state } = setUp(t, {
     send: [ok, rejected(403, 'ACCESS_DENIED')],
