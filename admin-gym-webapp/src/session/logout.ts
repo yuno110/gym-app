@@ -22,6 +22,8 @@ async function run(): Promise<LogoutResult> {
   // 진행 중인 갱신이 다른 계정을 가져오면 그 계정을 로그아웃하지 않는다.
   const pending = await pendingRefresh()
   if (pending?.kind === 'account-changed') return 'account-changed'
+  // 서버에 세션이 없다. 로그아웃을 보내면 그사이 다른 탭에서 로그인한 계정을 끝낼 수 있다.
+  if (pending?.kind === 'ended') return finish()
 
   const restricted = currentCredential()?.restricted
   const first = await sendLogout()

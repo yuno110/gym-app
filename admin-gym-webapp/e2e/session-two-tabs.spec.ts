@@ -10,13 +10,14 @@ type Session = typeof import('../src/session/session')
 async function openTab(context: BrowserContext) {
   const page = await context.newPage()
   const problems: string[] = []
-  // 401과 503은 Chrome이 스스로 적는다. 앱이 찍은 것만 본다.
+  // 앱이 찍은 것만 본다. 401과 503은 Chrome이 적고, 나머지 둘은 개발 서버와 React의 개발용 안내다.
+  const notices = ['Failed to load resource', '[vite]', '%cDownload the React DevTools']
   page.on('console', (message) => {
-    if (!message.text().startsWith('Failed to load resource')) problems.push(message.text())
+    const text = message.text()
+    if (!notices.some((notice) => text.startsWith(notice))) problems.push(text)
   })
   page.on('pageerror', (error) => problems.push(error.message))
   await page.goto('/')
-  problems.length = 0 // 개발 서버의 연결 안내를 뺀다.
 
   return {
     page,
@@ -42,7 +43,7 @@ test('두 탭에서 만료된 로그아웃과 갱신이 겹쳐도 멈추지 않�
   await Promise.all([one.start(), two.start()])
   expect([await one.phase(), await two.phase()]).toEqual(['ready', 'ready'])
 
-  server.expireToken()
+  server.expireTokens()
   server.calls.length = 0
   const held = server.hold('logout')
   const loggingOut = one.logout()

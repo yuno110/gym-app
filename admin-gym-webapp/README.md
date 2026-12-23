@@ -37,13 +37,14 @@ npm run dev
 
 | 할 일 | 쓰는 함수 |
 |---|---|
-| 서버 부르기 | `callApi((options) => 생성함수({ ...options, path, body }))`. 토큰, 시간 제한, 갱신을 맡고 결과를 `kind`로 준다. `stale`이면 버린다 |
+| 서버 부르기 | `callApi((options) => 생성함수({ ...options, path, body }))`. 토큰, 시간 제한, 갱신을 맡고 결과를 `kind`로 준다. `stale`이면 화면에 그리지 않는다 |
 | 로그인, 번호 확인 | `sendWithCookieLock(({ signal }) => adminLogin({ signal, headers: ADMIN_REQUEST, body }))`. 성공해 `Access`를 받으면 `enterSession(access)` |
 | 앱이 열릴 때 | `startSession()`. 확인에 실패한 뒤의 "다시 시도"는 `checkEntry()` |
 | 로그아웃, 그 "다시 시도" | `logout()` |
 | 화면이 볼 상태 | `useSession((state) => state.view)`. 갈 주소는 `entryPath(view)` |
 
 - 접근 토큰은 `src/session/session.ts`의 변수에만 있다. 저장소, 주소, 로그, React 상태에 옮기지 않는다.
+- `stale`인 조회는 버린다. `stale`인 변경은 처리됐는지 모르므로 버리지 않고 [구현계획 4.10절](../docs/admin-web/implementation-plan.md#command)대로 `command`가 들고 있어야 한다.
 - `sendWithCookieLock` 안에서는 요청 하나만 보낸다. 그 안에서 `callApi`나 `refreshAccess`를 부르면 멈춘다.
 - 로직 시험은 `src/session/test-tab.ts`와 `fake-server.ts`의 가짜 서버를 함께 쓴다. 시험이 끝날 때마다 콘솔에 찍힌 것과 남은 잠금이 없는지 본다.
 

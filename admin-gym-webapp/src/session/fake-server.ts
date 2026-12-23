@@ -10,7 +10,14 @@ export type Account = Identity & { centers: Center[]; restricted?: boolean }
 type Reply = { response: Response; cookie?: string | null }
 type Responder = (process: () => Reply) => Response | Promise<Response>
 type Session = { account: Account; alive: boolean }
-export type Call = { route: string; auth: string | null; admin: string | null; search: string; body: string }
+export type Call = {
+  route: string
+  auth: string | null
+  admin: string | null
+  credentials: RequestCredentials
+  search: string
+  body: string
+}
 
 export function center(centerId: string, role: Center['role'], permissions: Center['permissions'] = []): Center {
   return {
@@ -111,7 +118,8 @@ export function createFakeServer() {
     const route = `${request.method} ${url.pathname.replace(API, '')}`
     const auth = request.headers.get('Authorization')
     const body = await request.clone().text()
-    calls.push({ route, auth, admin: request.headers.get('X-Admin-Request'), search: url.search, body })
+    const { credentials } = request
+    calls.push({ route, auth, admin: request.headers.get('X-Admin-Request'), credentials, search: url.search, body })
 
     let reply: Reply | undefined
     const processOnce = () => (reply ??= process(route, auth))

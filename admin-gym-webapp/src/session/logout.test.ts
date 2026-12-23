@@ -119,3 +119,39 @@ test('진행 중인 갱신이 다른 계정을 가져오면 로그아웃을 보�
   expect(server.current.routes()).not.toContain(LOGOUT)
   await tab.checkEntry()
 })
+
+test('로그아웃이 부른 갱신 중에 새 세션이 시작되면 그 세션을 건드리지 않는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.expireTokens()
+  const held = server.current.hold(REFRESH)
+  const loggingOut = tab.logout()
+  await held.arrived
+  tab.beginSession(server.current.signIn(OTHER), 'login')
+
+  held.release()
+
+  expect(await loggingOut).toBe('account-changed')
+  expect(tab.currentCredential()).toMatchObject({ accountId: OTHER.accountId })
+  expect(server.current.routes()).toEqual([LOGOUT, REFRESH])
+})
+
+test('진행 중인 갱신이 401이면 로그아웃을 보내지 않아 그사이 로그인한 다른 계정이 남는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.endSessions()
+  const held = server.current.hold(REFRESH)
+  const reading = tab.read()
+  await held.arrived
+  const loggingOut = tab.logout()
+  // 로그아웃이 나가면 그 응답 전에 다른 탭에서 다른 계정이 로그인한다.
+  server.current.next(LOGOUT, (process) => {
+    server.current.signIn(OTHER)
+    return process().response
+  })
+
+  held.release()
+
+  expect(await loggingOut).toBe('signed-out')
+  expect(await reading).toEqual({ kind: 'stale' })
+  expect(tab.view()).toEqual(SIGNED_OUT)
+  expect(server.current.routes()).toEqual(['GET /platform/centers', REFRESH])
+})

@@ -132,6 +132,34 @@ test('세션 번호가 바뀐 뒤 도착한 응답은 stale이다', async () => 
   expect(tab.view()).toMatchObject({ phase: 'ready', loginId: OTHER.loginId })
 })
 
+test('갱신 뒤 다시 보낸 호출도 그사이 세션 번호가 바뀌면 stale이다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.next(READ, () => failure(401, 'SESSION_INVALID'))
+  const resent = server.current.hold(READ)
+  const waiting = tab.read()
+  await resent.arrived
+  await tab.enterSession(server.current.signIn(OTHER))
+
+  resent.release()
+
+  expect(await waiting).toEqual({ kind: 'stale' })
+})
+
+test('갱신 중에 세션이 바뀌면 앞 갱신의 결과를 버리고 새 세션이 따로 갱신한다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const held = server.current.hold(REFRESH)
+  const before = tab.refreshAccess()
+  await held.arrived
+  tab.beginSession(server.current.signIn(OTHER), 'login')
+  const after = tab.refreshAccess()
+
+  held.release()
+
+  expect(await before).toEqual({ kind: 'stale' })
+  expect(await after).toEqual({ kind: 'refreshed' })
+  expect(server.current.routes()).toEqual([REFRESH, REFRESH])
+})
+
 test('다른 탭에서 다른 계정으로 로그인했으면 자료를 비우고 갈래부터 다시 한다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
   const before = tab.sessionNo()

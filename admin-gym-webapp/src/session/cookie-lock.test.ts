@@ -37,6 +37,20 @@ test.each([
   ])
 })
 
+test('다른 출처인 서버에 쿠키가 오가도록 모든 호출에 credentials를 붙인다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  await login(tab)
+  await tab.refreshAccess()
+  await tab.read()
+  await tab.logout()
+  expect(server.current.calls.map(({ route, credentials }) => [route, credentials])).toEqual([
+    [LOGIN, 'include'],
+    [REFRESH, 'include'],
+    ['GET /platform/centers', 'include'],
+    ['POST /auth/logout', 'include'],
+  ])
+})
+
 test('두 탭이 함께 갱신해도 하나씩 가고 세션이 끊기지 않는다', async () => {
   const access = server.current.signIn(HEAD)
   const [one, two] = [await openTab(), await openTab()]
