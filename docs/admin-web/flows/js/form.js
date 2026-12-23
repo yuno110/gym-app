@@ -30,7 +30,7 @@ const Form = (() => {
   /* 필드 아래 한 줄: 왼쪽에 오류나 도움말, 오른쪽에 글자 수 */
   Template.define("form-field-foot", `
 <div class="field-foot" data-attr="data-live: f.footId">
-  <p class="field-error" data-if="f.error" data-attr="id: f.errorId; data-temp: f.errorTemp" data-text="f.error"></p>
+  <p class="field-error" data-if="f.error" data-attr="id: f.errorId" data-text="f.error"></p>
   <p class="field-help" data-if="f.help" data-attr="id: f.helpId" data-text="f.help"></p>
   <p class="field-count" data-if="f.count" data-class="warn-text: f.over"><span class="visually-hidden">글자 수</span> <span data-text="f.count"></span></p>
 </div>`);
@@ -49,6 +49,7 @@ const Form = (() => {
   const BOX = ["text", "number", "date", "time", "datetime-local", "password", "area", "select"];
   const INT_MAX = 2147483647;
   const size = v => [...String(v)].length;   /* 서버와 같게 코드 포인트로 센다 */
+  const sizeOf = (d, v) => size(d.trim ? String(v || "").trim() : v || "");   /* 앞뒤 공백을 빼고 보내는 칸(d.trim)은 뺀 값으로 센다 */
   const values = (ctx, id) => (ctx.ui.forms || {})[id] || {};
   const put = (ctx, id, name, value) => { ctx.ui.forms = { ...ctx.ui.forms, [id]: { ...values(ctx, id), [name]: value } }; };
   const blank = v => v == null || (Array.isArray(v) ? !v.length : !String(v).trim());
@@ -61,7 +62,7 @@ const Form = (() => {
     if (d.lock) return null;
     if ((d.off && d.off(all)) || (d.none && all[d.name + ":none"])) return null;
     if (blank(v)) return d.need ? (typeof d.empty === "function" ? d.empty(all) : d.empty) : null;
-    if (d.max && size(v) > d.max) return `${topic(d.label)} ${d.max.toLocaleString("ko-KR")}자까지 적을 수 있어요.`;
+    if (d.max && sizeOf(d, v) > d.max) return `${topic(d.label)} ${d.max.toLocaleString("ko-KR")}자까지 적을 수 있어요.`;
     if (d.kind === "number" && (!/^\d+$/.test(v.trim()) || Number(v) < (d.min || 0))) return `${topic(d.label)} ${d.min || 0} 이상의 숫자로 입력해 주세요.`;
     const wrong = (d.check && d.check(v, all)) || null;   /* 화면의 규칙이 서버의 가장 큰 수보다 먼저다 */
     if (!wrong && d.kind === "number" && Number(v) > INT_MAX) return `${topic(d.label)} ${INT_MAX.toLocaleString("ko-KR")} 이하의 숫자로 입력해 주세요.`;
@@ -79,11 +80,12 @@ const Form = (() => {
       const v = all[d.name];
       const noneOn = !!(d.none && all[d.name + ":none"]);
       const off = !!(d.off && d.off(all));
-      const over = d.max && size(v || "") > d.max;
+      const over = d.max && sizeOf(d, v) > d.max;
       const text = (tried || over) ? problem(d, all) : null;
       const error = text || (opt.server || {})[d.name] || null;
       const key = `${id}-${d.name}`;
-      if (tried && text) list.push({ wrapId: "f-" + key, text });
+      /* 여러 칸에 똑같이 나오는 말(d.named)은 요약에서만 칸 이름을 앞에 붙인다(U90) */
+      if (tried && text) list.push({ wrapId: "f-" + key, text: text === d.named ? `${d.label}: ${text}` : text });
       const fixed = opt.busy || d.lock || null;   /* 처리 중이거나 고칠 수 없는 칸 */
       const optionsOf = list => (list || []).map(o => ({ ...o, off: fixed || o.off || null, on: d.kind === "checks" ? (v || []).includes(o.id) : v === o.id, arg: `${id}/${d.name}/${o.id}`, key: `${key}-${o.id}` }));
       const options = optionsOf(d.options);
@@ -96,8 +98,8 @@ const Form = (() => {
         last: d.kind === "date" ? "9999-12-31" : d.kind === "datetime-local" ? "9999-12-31T23:59" : null,
         value: noneOn || off ? "" : v || "", busy: opt.busy || null, fixed, disabled: fixed || noneOn || off || null, options, groups, none: d.none, noneOn, noneKey: key + "-none",
         open: ctx.ui.openField === `${id}/${d.name}`, openKey: key + "-open", summary: options.filter(o => o.on).map(o => o.name).join(", ") || "골라 주세요",
-        error, errorTemp: !!error && error === d.temp, errorId: "error-" + key, invalid: error ? "true" : null, any: d.any || "골라 주세요", help: d.help, helpId: "help-" + key, described: [error && "error-" + key, d.help && "help-" + key, d.lock && d.why].filter(Boolean).join(" ") || null,
-        count: d.max ? `${size(v || "").toLocaleString("ko-KR")} / ${d.max.toLocaleString("ko-KR")}자` : null, over
+        error, errorId: "error-" + key, invalid: error ? "true" : null, any: d.any || "골라 주세요", help: d.help, helpId: "help-" + key, described: [error && "error-" + key, d.help && "help-" + key, d.lock && d.why].filter(Boolean).join(" ") || null,
+        count: d.max ? `${sizeOf(d, v).toLocaleString("ko-KR")} / ${d.max.toLocaleString("ko-KR")}자` : null, over
       };
     });
     return { f, values: all, busy: opt.busy || null, errors: list.length ? list : null, errorsId: "errors-" + id };

@@ -28,7 +28,7 @@ const RuleFields = (() => {
   };
   /* 필드의 뜻. helpOf(이름)로 칸 아래에 붙일 말을 정한다. now는 이미 저장된 값이다 */
   const checkOf = (x, now) => (v, all) => (x.unit === "분" && Number(v) > YEAR && !(now && Number(v) === Number(now[x.name])) ? OVER : check[x.name] ? check[x.name](v, all) : null);
-  const defs = (helpOf, now) => LIST.map(x => ({ name: x.name, label: x.label, kind: "number", unit: x.unit, min: x.min, need: true, empty: x.unit === "명" ? "대기 정원을 입력해 주세요. 받지 않으면 0을 적어 주세요." : `${x.label} 시간을 분으로 입력해 주세요.`, check: checkOf(x, now), temp: OVER, help: helpOf ? helpOf(x) : null }));
+  const defs = (helpOf, now) => LIST.map(x => ({ name: x.name, label: x.label, kind: "number", unit: x.unit, min: x.min, need: true, empty: x.unit === "명" ? "대기 정원을 입력해 주세요. 받지 않으면 0을 적어 주세요." : `${x.label} 시간을 분으로 입력해 주세요.`, check: checkOf(x, now), named: OVER, help: helpOf ? helpOf(x) : null }));
   const from = rules => Object.fromEntries(LIST.map(x => [x.name, String(rules[x.name])]));
   const to = values => Object.fromEntries(LIST.map(x => [x.name, Number(values[x.name])]));
   return { LIST, defs, say, amount, line, from, to };

@@ -8,9 +8,9 @@ const Issue = (() => {
   <div class="dialog-head"><h2 class="dialog-title" id="secret-title">임시 비밀번호를 전달해 주세요</h2></div>
   <div class="dialog-body" data-scroll="secret">
     <div class="notice notice--warn"><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg><div class="notice-body"><p class="notice-title">이 창을 닫으면 다시 볼 수 없어요</p><p>잃어버리면 비밀번호를 초기화해서 새로 만들어야 해요.</p></div></div>
-    <dl class="secret"><div><dt>아이디</dt><dd data-text="secret.to"></dd></div><div><dt>임시 비밀번호</dt><dd class="secret-line"><span class="secret-value" data-text="secret.value"></span><button type="button" class="btn" data-act="secret-copy" data-key="secret-copy" aria-label="임시 비밀번호 복사" data-temp>복사</button></dd></div></dl>
-    <p class="secret-note" role="status" data-if="secret.copyDone" data-temp>복사했어요</p>
-    <p class="secret-note warn-text" role="alert" data-if="secret.copyFail" data-temp>복사하지 못했어요. 직접 옮겨 적어 주세요.</p>
+    <dl class="secret"><div><dt>아이디</dt><dd data-text="secret.to"></dd></div><div><dt>임시 비밀번호</dt><dd class="secret-line"><span class="secret-value" data-text="secret.value"></span><button type="button" class="btn" data-act="secret-copy" data-key="secret-copy" aria-label="임시 비밀번호 복사">복사</button></dd></div></dl>
+    <p class="secret-note" role="status" data-if="secret.copyDone">복사했어요</p>
+    <p class="secret-note warn-text" role="alert" data-if="secret.copyFail">복사하지 못했어요. 직접 옮겨 적어 주세요.</p>
     <ul class="effects"><li data-each="e : secret.effects" data-text="e"></li></ul>
     <label class="check"><input type="checkbox" data-change="secret-ack" data-key="secret-ack" data-attr="checked: secret.ack"><span>본인에게 전달할 수 있게 옮겨 적었어요</span></label>
   </div>

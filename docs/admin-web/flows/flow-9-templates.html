@@ -130,8 +130,10 @@ const defsOf = (ctx, type) => [
 const valuesOf = t => ({ name: t.name, ...ClassFields.from(t), hours: String(Math.floor(t.minutes / 60)), mins: String(t.minutes % 60) });
 /* 공백뿐인 강사 이름은 비운 것과 같다. 막지 않고 미입력으로 저장한다 */
 const changed = ctx => { const { coach, ...rest } = Form.values(ctx, "tpl"); const { base } = ctx.ui; return trim(coach) ? Form.dirty(ctx, "tpl", base) : filled(base.coach) || Object.keys(rest).some(k => String(rest[k] || "") !== String(base[k] || "")); };
-const sameType = ctx => { const { name } = Form.values(ctx, "kind"); return !["error", "empty", "loading"].includes(ctx.ui.types) && filled(name) && Sample.classTypes.some(t => t.name === name); };
-const typeDefs = ctx => [{ name: "name", label: "종류 이름", kind: "text", need: true, max: 50, empty: "종류 이름을 입력해 주세요.", help: sameType(ctx) ? "같은 이름의 종류가 있어요. 그대로 만들 수도 있어요." : null }];
+/* 종류 이름은 앞뒤 공백을 빼고 비교하고, 확인창에 보이고, 저장한다(U91). 서버는 다듬지 않는다. 가운데 공백은 그대로 둔다 */
+const typeName = ctx => trim(Form.values(ctx, "kind").name);
+const sameType = ctx => { const name = typeName(ctx); return !["error", "empty", "loading"].includes(ctx.ui.types) && !!name && Sample.classTypes.some(t => trim(t.name) === name); };
+const typeDefs = ctx => [{ name: "name", label: "종류 이름", kind: "text", need: true, max: 50, trim: true, empty: "종류 이름을 입력해 주세요.", help: sameType(ctx) ? "같은 이름의 종류가 있어요. 그대로 만들 수도 있어요." : null }];
 
 const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
 const FILLED = { name: "주말 매트 60분", type: "t2", title: "주말 매트 베이직", text: "처음 오신 분도 따라 하기 쉬운 수업이에요.", coach: "박샘플", hours: "1", mins: "0", cap: "6", wait: "", shown: "shown" };
@@ -180,7 +182,7 @@ Proto.start({
     if (isForm(ctx)) u.forms = { tpl: { ...u.base, ...(u.forms || {}).tpl } };
     if (u.save && u.save.phase === "unknown") Frame.unsure.add(ctx, u.save.id);
   },
-  dirty: ctx => (isTypes(ctx) ? Form.dirty(ctx, "kind") : isForm(ctx) && changed(ctx)),
+  dirty: ctx => (isTypes(ctx) ? !!typeName(ctx) : isForm(ctx) && changed(ctx)),
   view(ctx) {
     const perms = Frame.permsOf(ctx.role);
     if (!perms.includes("classManage")) return { template: "screen-denied", model: {}, frame: { perms, pane: "full" } };
@@ -217,13 +219,13 @@ Proto.start({
 /* 종류를 만든 뒤. 수업 개설에서 왔으면 돌아가 그 종류를 골라 둔다 */
 function makeType(ctx) {
   const id = "t" + (Sample.log.length + 100);
-  ctx.record({ t: "type", id, name: Form.values(ctx, "kind").name });
+  ctx.record({ t: "type", id, name: typeName(ctx) });
   if (ctx.args.ret) return ctx.leave(ctx.link(FILE.classNew, { s: "new", type: id, date: ctx.args.date, say: "typed" }));
   Form.clear(ctx, "kind");
   ctx.set({ ask: null, types: null, toast: Frame.SAY.typed }, "kind-name");
 }
 function keep(ctx) { return { stop: ctx.args.stop, center: ctx.args.center, log: ctx.args.log }; }
-function saveId(ctx) { return isTypes(ctx) ? "type/" + trim(Form.values(ctx, "kind").name) : isEdit(ctx) ? "tpl/" + ctx.args.g : "add/" + trim(Form.values(ctx, "tpl").name); }
+function saveId(ctx) { return isTypes(ctx) ? "type/" + typeName(ctx) : isEdit(ctx) ? "tpl/" + ctx.args.g : "add/" + trim(Form.values(ctx, "tpl").name); }
 
 function listView(ctx, u, perms, readOnly) {
   const create = ctx.link(null, { s: "new" });
@@ -279,8 +281,8 @@ function typesView(ctx, u, perms, readOnly) {
   const unknown = { title: "만들어졌는지 확인하지 못했어요. 같은 이름으로 다시 만들지 마세요.", text: "목록을 다시 읽어 같은 이름의 종류가 늘었는지 확인해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요." };
   const notes = lost ? [{ id: "save-note", tone: "notice--warn", role: "alert", ...unknown, act: "reload-types", actLabel: "다시 읽기" }] : [];
   /* 만든 뒤에는 바꾸거나 지울 수 없어 한 번 더 확인한다(U85) */
-  const ask = u.ask && !readOnly ? Confirm.model(ctx, { title: "이 이름으로 수업 종류를 만들까요?", temp: true, small: true, close: "취소", verb: "만들기", busyLabel: "만드는 중", facts: [{ name: "종류 이름", lines: [trim(Form.values(ctx, "kind").name)] }],
-    text: "만든 뒤에는 이름을 바꾸거나 지울 수 없어요.", heads: sameType(ctx) ? [{ title: "같은 이름의 종류가 있어요.", temp: true }] : null,
+  const ask = u.ask && !readOnly ? Confirm.model(ctx, { title: "이 이름으로 수업 종류를 만들까요?", small: true, close: "취소", verb: "만들기", busyLabel: "만드는 중", facts: [{ name: "종류 이름", lines: [typeName(ctx)] }],
+    text: "만든 뒤에는 이름을 바꾸거나 지울 수 없어요.", heads: sameType(ctx) ? [{ title: "같은 이름의 종류가 있어요." }] : null,
     rejects: { unknown, error: { title: "잠시 문제가 생겼어요", text: "만들지 않았어요. 잠시 뒤 다시 시도해 주세요." } } }) : {};
   return { template: "screen-types", dialogs: u.ask && !readOnly ? ["confirm-dialog"] : [], sub: "수업 종류", frame: { perms, pane: "full", back: ctx.args.ret ? back : null, backLabel: "수업 개설로" }, model: {
     ...ask, form: Form.model(ctx, "kind", typeDefs(ctx)),

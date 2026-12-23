@@ -32,7 +32,7 @@ const AdminRecords = (() => {
 
   function work() {
     const rows = [];
-    const add = (at, id, center, failed) => rows.push({ at, what: VIEW[id], view: true, failed, center });
+    const add = (at, id, center, failed) => rows.push({ at, what: VIEW[id], failed, center });
     VISITS.forEach(([start, centers, stay], n) => {
       const from = Sample.shift(start, 1);
       add(from, CENTERS[0]);
@@ -52,7 +52,7 @@ const AdminRecords = (() => {
 
   function login() {
     const rows = [];
-    const add = (at, id, failed) => rows.push({ at, what: LOGIN[id], view: true, failed });
+    const add = (at, id, failed) => rows.push({ at, what: LOGIN[id], failed });
     VISITS.forEach(([start, , stay, out], n) => {
       if (n === 3) add("2027-01-05 10:15", "login_password", true);
       add(start, "login_password");

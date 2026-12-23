@@ -42,7 +42,7 @@
     <div class="login-form" data-if="login.step=qr">
       <div class="qr" role="img" data-attr="aria-label: login.qrText"><span class="spinner" aria-hidden="true" data-if="login.qrBusy"></span><span data-if="!login.qrBusy" data-text="login.qrText"></span></div>
       <p class="muted">컴퓨터나 다른 기기에서 관리자 웹을 열고 이 휴대폰의 인증 앱으로 QR을 스캔해 주세요.</p>
-      <p class="field-help" data-temp>5분 안에 번호까지 확인해 주세요. QR을 다시 받으면 앞의 QR은 쓸 수 없고 시간은 늘지 않아요.</p>
+      <p class="field-help">5분 안에 번호까지 확인해 주세요. QR을 다시 받으면 앞의 QR은 쓸 수 없고 시간은 늘지 않아요.</p>
       <button type="button" class="btn btn--block" data-act="qr-again" data-key="qr-again" data-attr="aria-disabled: login.qrBusy; aria-busy: login.qrBusy" data-text="login.qrLabel"></button>
       <button type="button" class="btn btn--primary btn--large btn--block" data-act="qr-next">번호 입력하기</button>
     </div>
@@ -127,8 +127,8 @@ Proto.start({
       limited: { tone: "notice--warn", role: "alert", title: "지금은 로그인할 수 없어요", text: "잠시 뒤 다시 시도해 주세요." },
       down: { tone: "notice--warn", role: "alert", title: "잠시 문제가 생겼어요", text: "로그인 버튼을 눌러 다시 시도해 주세요." },
       expired: { tone: "notice--warn", role: "alert", title: "시간이 지났어요", text: "아이디와 비밀번호부터 다시 입력해 주세요." },
-      void: { tone: "notice--warn", role: "alert", temp: true, title: "이 로그인은 이어갈 수 없어요", text: "아이디와 비밀번호부터 다시 입력해 주세요." },
-      lost: { tone: "notice--warn", role: "alert", temp: true, title: "로그인됐는지 확인하지 못했어요", text: "아이디와 비밀번호부터 다시 로그인해 주세요. 번호는 인증 앱에 새로 나온 것을 입력해 주세요." }
+      void: { tone: "notice--warn", role: "alert", title: "이 로그인은 이어갈 수 없어요", text: "아이디와 비밀번호부터 다시 입력해 주세요." },
+      lost: { tone: "notice--warn", role: "alert", title: "로그인됐는지 확인하지 못했어요", text: "아이디와 비밀번호부터 다시 로그인해 주세요. 번호는 인증 앱에 새로 나온 것을 입력해 주세요." }
     };
     const LEAD = { password: "발급받은 아이디로 로그인해 주세요.", qr: "인증 앱으로 QR을 스캔해 등록해 주세요.", otp: "로그인하려면 번호를 확인해야 해요.", check: "로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
     return { template: "screen-login", model: { login: {
