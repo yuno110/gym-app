@@ -138,7 +138,7 @@
 
 | 볼 것 | 위치 |
 |---|---|
-| 시안 | [flow-5-dashboard.html](../flows/flow-5-dashboard.html)의 `password`로 시작하는 다섯, `forgot` |
+| 시안 | [flow-5-dashboard.html](../flows/flow-5-dashboard.html)의 `password`로 시작하는 다섯. `forgot`은 [작업 1-4](stage-1-frame-login.md#t1-4)에서 만든 것이다 |
 | 문구 | [AW-04](../flows/temp-phrases.md#계정-메뉴-aw-04) |
 | 명세 | [AS 2.2절](../screen-specs-account-settings.md#aw-04) |
 
@@ -159,7 +159,7 @@
 
 **역할·정지·폭** · 직원과 앱 관리자가 같다.
 
-**완료 기준** · 여섯 상태가 나온다. 비밀번호가 캐시와 로그에 없다.
+**완료 기준** · 다섯 상태가 나온다. 비밀번호가 캐시와 로그에 없다.
 
 **시험** · Vitest: 두 호출의 갈래. Playwright: 틀림, 잠김, 재확인 만료, 응답 끊김, 닫으면 값이 지워짐.
 

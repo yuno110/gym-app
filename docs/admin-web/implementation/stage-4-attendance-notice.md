@@ -84,7 +84,7 @@ X8의 `operation`은 `set_attendance`, `input`은 `bookingId`와 보낸 값 그�
 | 문구 | [함께 쓰는 문구](../flows/temp-phrases.md#여러-흐름에서-함께-쓰는-문구), [4 수업 일정·상세](../flows/temp-phrases.md#4-수업-일정상세) | |
 | 명세 | [CL 7절](../screen-specs-classes.md#aw-27) | "취소하면 생기는 일"의 조건별 안내 |
 
-**만들 파일** · `src/features/bookings/CancelBookingDialog.tsx`, `cancel-review.ts`. 고칠 파일 `MemberDetail.tsx`, `RosterList.tsx`
+**만들 파일** · `src/features/bookings/CancelBookingDialog.tsx`, `cancel-review.ts`. 고칠 파일 `src/features/members/MemberDetail.tsx`, `BookingList.tsx`, `src/features/classes/RosterList.tsx`
 
 **부를 API** · 예약 관리(`booking_manage`)와 함께 선택되는 회원 조회. 마지막 줄은 일정 조회가 있을 때만
 
@@ -124,7 +124,7 @@ X8의 `operation`은 `set_attendance`, `input`은 `bookingId`와 보낸 값 그�
 | 문구 | [4 수업 일정·상세](../flows/temp-phrases.md#4-수업-일정상세) |
 | 명세 | [CL 4절 폐강 확인창](../screen-specs-classes.md#aw-22) |
 
-**만들 파일** · `src/features/classes/CloseClassDialog.tsx`, `close-body.ts`
+**만들 파일** · `src/features/classes/CloseClassDialog.tsx`, `close-body.ts`. 고칠 파일 `ClassDetail.tsx`, `ClassInfo.tsx`
 
 **부를 API** · `cancelClass` POST `…/classes/{classId}/cancel`, 수업 관리(`class_manage`)
 

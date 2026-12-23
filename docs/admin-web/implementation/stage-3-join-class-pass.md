@@ -165,7 +165,7 @@ X8의 `operation`은 `approve_join`, `reject_join`이다. `input`에는 `joinReq
 
 **완료 기준** · `types`, `types-from`, `types-empty`, `types-error`, `types-same`, `types-invalid`, `types-ask`, `types-ask-same`, `types-unknown`, `types-suspended`가 나온다. "  그룹  수업 "을 넣으면 `그룹  수업`이 간다. 결과 모름 뒤 같은 이름은 막히고 다른 이름은 만들어진다.
 
-**시험** · Vitest: 이름 다듬기와 50자 경계. Playwright: 같은 이름, 확인창 취소, 개설에서 들어와 돌아가기, 360과 1440.
+**시험** · Vitest: 이름 다듬기와 50자 경계. Playwright: 같은 이름, 확인창 취소, 개설에서 온 것으로 열어 만들면 돌아가는 주소에 만든 종류의 ID가 있음(개설 화면에서 그 종류가 골라지는지는 3-4에서 본다), 360과 1440.
 
 <a id="t3-4"></a>
 

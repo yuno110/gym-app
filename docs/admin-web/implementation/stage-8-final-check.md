@@ -29,7 +29,7 @@
 
 1. [화면 대응표](../implementation-plan.md#screens)의 모든 화면을 열어 [시안의 상태 목록](../flows/README.md#상태-목록과-근거)과 하나씩 맞춘다. 빠진 상태, 문구가 다른 곳, 배치가 다른 곳을 표로 만든다.
 2. 화면의 문구를 뽑아 [시안 문구 목록](../flows/temp-phrases.md)에 없는 것을 찾는다. 명세에 있는 문구인지, 새로 지은 것인지 가른다. 새로 지은 것은 사용자에게 확인받는다.
-3. 코드가 부르는 생성 함수를 뽑아 [화면 대응표](../implementation-plan.md#screens)의 함수와 견준다. 베타 이후 호출(`adminDisconnect`, `changeCapacity`, `changePassEnd`, `adjustUses`, `adminCancelHold`, `adminBook`, `adminCancelWait`)과 쓰지 않는 `listStaffHistory`가 화면 코드에 없어야 한다.
+3. 코드가 부르는 생성 함수를 뽑아 단계 1~7 문서의 작업마다 있는 "부를 API"의 함수와 견준다. 그 제목 없이 함수 표만 있는 작업은 그 표를 본다. 베타 이후 호출(`adminDisconnect`, `changeCapacity`, `changePassEnd`, `adjustUses`, `adminCancelHold`, `adminBook`, `adminCancelWait`)과 쓰지 않는 `listStaffHistory`가 화면 코드에 없어야 한다.
 4. "아직 열지 않은 메뉴예요"가 AW-78·79에만 남았는지 본다.
 
 **완료 기준** · 표의 모든 줄이 "맞음"이거나 수정 작업 번호가 있다.

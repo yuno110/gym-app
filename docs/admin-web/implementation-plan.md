@@ -652,8 +652,8 @@ type Outcome<R> =
 
 **단계 1에 필요한 것** · 앱 관리자 토큰이 필요하다. 6자리를 사용자에게 받는다. 한 번 로그인해 모두 만든다.
 
-1. `createCenter`로 센터 A, B를 만든다. 예약 규칙은 [로컬 준비의 예](../backend/local-setup.md#로컬-골격-실행)처럼 넣되 시험용 값임을 적는다.
-2. `issueHead`로 센터마다 최고 관리자를 발급한다. 임시 비밀번호는 응답에 한 번만 온다. 센터 A의 것은 1-6에서 화면으로 바꾼다.
+1. `createCenter`(POST `/api/v1/admin/platform/centers`)로 센터 A, B를 만든다. 본문은 `name`, `address`, `phone`, `openingHours`, `description`, `openBeforeMin`, `bookBeforeMin`, `cancelBeforeMin`, `remindBeforeMin`, `waitCapacity`, `requestId`이고 모두 필수다. 예약 규칙은 [로컬 준비의 예](../backend/local-setup.md#로컬-골격-실행)처럼 넣되 시험용 값임을 적는다.
+2. `issueHead`(POST `/api/v1/admin/platform/centers/{centerId}/head`)로 센터마다 최고 관리자를 발급한다. 본문은 `loginId`와 `requestId`다. 임시 비밀번호는 응답에 한 번만 온다. 센터 A의 것은 1-6에서 화면으로 바꾼다.
 
 **회원, 신청, 수강권, 수업, 예약** · 단계 2부터 필요하다. 약관 행부터 예약과 코치까지 넣는 순서와 값은 [단계 2의 시험 자료](implementation/stage-2-lookup.md#testdata)에 한 번에 적었다. 그 뒤의 단계는 이 자료를 이어 쓰고, 자기 문서의 "시험 자료"에 적힌 것만 같은 방법으로 더한다. 만드는 화면이 이미 있으면 화면으로 만든다.
 
