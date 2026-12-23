@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { addDays, dayLabel, periodLabel } from '@/lib/datetime'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
@@ -13,6 +13,7 @@ type Props = {
   /** 보이는 날들. 하루면 하나다. */
   days: string[]
   view: ScheduleView
+  /** 돌아오기 전에 고른 날짜로 다시 그려야 한다. */
   onPick: (date: string) => void
   onToday: () => void
 }
@@ -47,13 +48,12 @@ export function DateNav({ date, days, view, onPick, onToday }: Props) {
 
 /**
  * 버튼 위에 투명하게 덮은 날짜 칸. 어디를 눌러도 브라우저의 달력이 열린다.
- * 치는 중간의 날짜로도 화면이 옮겨 가므로, 초점이 있는 동안 보이는 날짜로 맞추면 그사이 더 친 숫자가 지워진다. 칸을 떠날 때 맞춘다.
+ * 보이는 날짜가 바뀔 때와 칸을 떠날 때 칸을 맞춘다. 고른 날짜는 onPick 안에서 다 그려져 칸과 이미 같으므로, 이어 치는 숫자를 덮지 않는다.
  */
 function DateInput({ date, onPick }: Pick<Props, 'date' | 'onPick'>) {
   const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    const input = ref.current
-    if (input && input !== document.activeElement && input.value !== date) input.value = date
+  useLayoutEffect(() => {
+    if (ref.current && ref.current.value !== date) ref.current.value = date
   }, [date])
   return (
     <input
@@ -63,7 +63,7 @@ function DateInput({ date, onPick }: Pick<Props, 'date' | 'onPick'>) {
       defaultValue={date}
       // 없으면 연도 칸이 여섯 자리까지 받아, 여덟 자리를 이어 칠 때 월로 넘어가지 않는다.
       max={LAST_DATE}
-      onChange={({ target }) => isPickable(target.value) && target.value !== date && onPick(target.value)}
+      onChange={({ target }) => isPickable(target.value) && onPick(target.value)}
       onBlur={({ target }) => (target.value = date)}
       className="absolute -inset-(--gym-border-control) h-[calc(100%+2*var(--gym-border-control))] w-[calc(100%+2*var(--gym-border-control))] cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer"
     />

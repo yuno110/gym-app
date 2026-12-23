@@ -276,6 +276,60 @@ test.describe('오늘과 고른 날짜', () => {
     }
   })
 
+  for (const start of ['2027-10-28', '2027-11-23', '2027-12-17']) {
+    test(`느린 PC에서 ${start}과 같은 월과 일로 끝나게 쳐도 마지막 숫자까지 옮긴다`, async ({ page, server }) => {
+      serveClasses(server)
+      await openAsHead(page, server, { path: `${LIST}?date=${start}&view=week` })
+      await expect(list(page).locator('summary')).toHaveCount(7)
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+      const monthDay = start.slice(5).replace('-', '')
+      for (const year of ['2028', '2027', '2028', '2027']) {
+        await picked(page).focus()
+        await page.keyboard.type(year + monthDay, { delay: 60 })
+        await expect(page).toHaveURL(`${LIST}?date=${year}${start.slice(4)}&view=week`)
+        await expect(picked(page)).toHaveValue(year + start.slice(4))
+        await button(page, '주').focus()
+      }
+    })
+  }
+
+  test('날짜 칸에 초점을 둔 채 뒤로 가면 칸도 그 날짜가 되고, 이어 친 값은 그 연도와 월로 간다', async ({ page, server }) => {
+    serveClasses(server)
+    await openAsHead(page, server, { path: DAY })
+    await row(page, '저녁 리포머 밸런스').getByRole('link').click()
+    await expect(detailTitle(page)).toHaveText('저녁 리포머 밸런스')
+    await picked(page).focus()
+    await page.keyboard.type('20280315')
+    await expect(page).toHaveURL(`${LIST}/k7?date=2028-03-15&view=day`)
+    await page.goBack()
+    await expect(page).toHaveURL(DAY)
+    await expect(picked(page)).toBeFocused()
+    await expect(picked(page)).toHaveValue('2027-01-12')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.type('20')
+    await expect(page).toHaveURL(`${LIST}?date=2027-01-20&view=day`)
+  })
+
+  test('첫 응답 전에 날짜 칸에 초점을 두어도 서버의 오늘로 맞고, 이어 친 값은 그 연도와 월로 간다', async ({ page, server }) => {
+    await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+09:00'))
+    const fake = serveClasses(server)
+    const first = held(fake.usual.list)
+    fake.answers.list = first.answer
+    await openAsHead(page, server, { path: LIST })
+    await picked(page).focus()
+    await expect(picked(page)).toHaveValue('2026-12-24')
+    first.release()
+    await expect(rows(page)).toHaveCount(7)
+    await expect(picked(page)).toBeFocused()
+    await expect(picked(page)).toHaveValue('2027-01-12')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.type('20')
+    await expect(page).toHaveURL(`${LIST}?date=2027-01-20&view=day`)
+  })
+
   test('날짜 칸을 비우고 떠나면 보던 날짜로 돌아온다', async ({ page, server }) => {
     const fake = serveClasses(server)
     await openAsHead(page, server, { path: DAY })

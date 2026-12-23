@@ -39,7 +39,9 @@ export function SchedulePage() {
   const [hidesOff, setHidesOff] = useState(false)
 
   // 날짜를 여러 번 옮겨도 뒤로 가기 한 번에 앞 화면으로 간다.
-  const show = (next: Partial<ScheduleAddress>) => setSearchParams(scheduleSearch({ ...address, ...next }), { replace: true })
+  // 바로 그린다. 미루면 날짜 칸에 이어 친 숫자가 앞 날짜로 그려지며 지워진다.
+  const show = (next: Partial<ScheduleAddress>) =>
+    setSearchParams(scheduleSearch({ ...address, ...next }), { replace: true, flushSync: true })
   const reload = () => void refetch({ cancelRefetch: false })
   function retry() {
     // 누른 버튼이 사라지므로 초점을 제목에 둔다.
