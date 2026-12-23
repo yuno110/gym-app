@@ -3,7 +3,9 @@ import type { Need } from '@/access/permissions'
 import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { NoCenterPage } from '@/features/auth/NoCenterPage'
+import { SchedulePage } from '@/features/classes/SchedulePage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
+import { MembersPage } from '@/features/members/MembersPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
 import { DeniedPage } from './DeniedPage'
@@ -65,8 +67,8 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/requests/:joinRequestId', element: notOpen('신청 검토') },
               ]),
               need(['member_read'], [
-                { path: '/centers/:centerId/members', element: notOpen('회원 목록') },
-                { path: '/centers/:centerId/members/:centerMemberId', element: notOpen('회원 상세') },
+                { path: '/centers/:centerId/members', element: <MembersPage /> },
+                { path: '/centers/:centerId/members/:centerMemberId', element: <MembersPage /> },
               ]),
               need(['pass_manage'], [
                 { path: '/centers/:centerId/members/:centerMemberId/passes/new', element: notOpen('수강권 등록') },
@@ -75,8 +77,8 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/members/:centerMemberId/passes/:passId', element: notOpen('수강권 상세') },
               ]),
               need(['schedule_read'], [
-                { path: '/centers/:centerId/classes', element: notOpen('수업 일정') },
-                { path: '/centers/:centerId/classes/:classId', element: notOpen('수업 상세·명단') },
+                { path: '/centers/:centerId/classes', element: <SchedulePage /> },
+                { path: '/centers/:centerId/classes/:classId', element: <SchedulePage /> },
               ]),
               need(['class_manage'], [
                 { path: '/centers/:centerId/classes/new', element: notOpen('수업 개설') },

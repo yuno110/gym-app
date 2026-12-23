@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
 import { fakeAuth, type FakeAuth } from './auth'
 
 /**
@@ -17,30 +17,74 @@ export function watchConsole(page: Page): string[] {
   return problems
 }
 
+/** 수업 일정과 수업 상세의 주소에만 둘 수 있는 것: 고른 날짜와 보기 */
+const CLASS_ADDRESS = /^\/centers\/[^/]+\/classes(\/(?!new$)[^/]+)?$/
+const CLASS_QUERY = { date: /^\d{4}-\d{2}-\d{2}$/, view: /^(day|week)$/ }
+
+/** 주소에서 허용한 것을 뺀 나머지 조회 문자열과 # 뒤의 글자 */
+function leftInAddress(address: string) {
+  const { pathname, searchParams, hash } = new URL(address)
+  if (CLASS_ADDRESS.test(pathname)) {
+    for (const [key, allowed] of Object.entries(CLASS_QUERY)) {
+      const values = searchParams.getAll(key)
+      if (values.length === 1 && allowed.test(values[0]!)) searchParams.delete(key)
+    }
+  }
+  return searchParams.toString() + hash
+}
+
 /**
  * 저장소, 화면이 읽을 수 있는 쿠키, 주소의 조회 문자열에 아무것도 남지 않았는지 본다.
  * 센터 주소에 있을 때만 앱 관리자가 고른 센터의 ID 하나가 sessionStorage에 있을 수 있다.
+ * 수업 일정과 상세의 주소에만 고른 날짜(date)와 보기(view)가 있을 수 있다.
  */
 export async function expectNothingStored(page: Page) {
-  const stored = await page.evaluate(() => [
+  const [address, ...stored] = await page.evaluate(() => [
+    location.href,
     Object.entries(localStorage),
     Object.entries(sessionStorage).filter(
       ([key, value]) =>
         !(key === 'gym-admin-center' && /^c\d+$/.test(value) && location.pathname.startsWith('/centers/')),
     ),
     document.cookie,
-    location.search + location.hash,
     JSON.stringify(history.state?.usr ?? null),
   ])
-  expect(stored).toEqual([[], [], '', '', 'null'])
+  expect([...stored, leftInAddress(address as string)]).toEqual([[], [], '', 'null', ''])
 }
 
-/** 가짜 로그인 서버와 함께 여는 화면. 시험이 끝나면 콘솔과 저장소에 남은 것이 없는지 본다. */
-export const test = base.extend<{ server: FakeAuth }>({
+/** 다른 시험이 제목으로 찾는 업무 화면 */
+const SCREEN_NAMES: Record<string, string> = { MembersPage: '회원 목록', SchedulePage: '수업 일정' }
+
+/**
+ * 센터의 업무 화면(features/업무/이름Page.tsx)을 "아직 열지 않은 메뉴" 자리로 바꾼다.
+ * 로그인, 틀, 접근, 센터 전환의 시험이 업무 화면의 모양과 조회에 매이지 않게 한다.
+ */
+export async function hideWorkScreens(context: BrowserContext) {
+  await context.route(/\/src\/features\/(?!auth\/|platform\/)[^?]*Page\.tsx/, (route) => {
+    const component = /(\w+)\.tsx/.exec(new URL(route.request().url()).pathname)![1]!
+    const name = JSON.stringify(SCREEN_NAMES[component] ?? component)
+    return route.fulfill({
+      contentType: 'text/javascript',
+      body: `import { NotOpenPage } from '/src/app/NotOpenPage.tsx'\nexport const ${component} = () => NotOpenPage({ name: ${name} })`,
+    })
+  })
+}
+
+type Fixtures = {
+  server: FakeAuth
+  /** 업무 화면의 시험은 파일 위쪽에 test.use({ workScreens: true })를 두어 진짜 화면을 본다. */
+  workScreens: boolean
+}
+
+/** 가짜 로그인 서버와 함께 여는 화면. 시험이 끝나면 답을 정하지 않은 조회와 콘솔, 저장소에 남은 것이 없는지 본다. */
+export const test = base.extend<Fixtures>({
+  workScreens: [false, { option: true }],
   server: async ({ context }, provide) => provide(await fakeAuth(context)),
-  page: async ({ page, server: _server }, provide) => {
+  page: async ({ page, server, workScreens }, provide) => {
+    if (!workScreens) await hideWorkScreens(page.context())
     const problems = watchConsole(page)
     await provide(page)
+    expect(server.unknown, '가짜 서버에 답을 정하지 않은 요청').toEqual([])
     expect(problems).toEqual([])
     await expectNothingStored(page)
   },
@@ -50,25 +94,34 @@ export { expect }
 
 const HEIGHTS: Record<number, number> = { 360: 760, 768: 1024, 1024: 768, 1440: 900 }
 
-/** 지금 상태를 폭마다 본다. 가로로 넘치지 않고, 누르는 영역이 44px 이상이고, axe 위반이 없어야 한다. */
+/** 지금 상태를 폭마다 본다. 화면도 그 안에서 스크롤하는 자리도 가로로 넘치지 않고, 누르는 영역이 44px 이상이고, axe 위반이 없어야 한다. */
 export async function look(page: Page, widths = [360, 1440]) {
   for (const width of widths) {
-    await page.setViewportSize({ width, height: HEIGHTS[width]! })
+    await page.setViewportSize({ width, height: HEIGHTS[width] ?? 800 })
     const found = await page.evaluate(() => {
       const limit = document.documentElement.clientWidth
       const boxes = [...document.querySelectorAll('body *')]
         .filter((element) => element.checkVisibility() && !element.closest('.sr-only, svg'))
         .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      // 줄 전체를 덮는 링크처럼 ::after로 누르는 영역을 넓힌 것은 그 높이로 본다.
+      const touchHeight = (element: Element, box: DOMRect) => {
+        const after = getComputedStyle(element, '::after')
+        return after.position === 'absolute' ? Math.max(box.height, parseFloat(after.height) || 0) : box.height
+      }
       const describe = ({ element }: { element: Element }) => `${element.tagName} ${element.textContent}`
       return {
         overflow: document.documentElement.scrollWidth - limit,
         outside: boxes.filter(({ box }) => box.left < -0.5 || box.right > limit + 0.5).map(describe),
+        // PC의 목록과 상세처럼 따로 스크롤하는 자리는 안에서 넘쳐도 화면 밖으로 나가지 않는다.
+        sideways: boxes
+          .filter(({ element }) => /auto|scroll/.test(getComputedStyle(element).overflowX) && element.scrollWidth > element.clientWidth)
+          .map(describe),
         small: boxes
-          .filter(({ element, box }) => element.matches('button, input, a') && box.height < 44)
+          .filter(({ element, box }) => element.matches('button, input, a') && touchHeight(element, box) < 44)
           .map(describe),
       }
     })
-    expect(found, `${width}px`).toEqual({ overflow: 0, outside: [], small: [] })
+    expect(found, `${width}px`).toEqual({ overflow: 0, outside: [], sideways: [], small: [] })
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
     expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)]), `${width}px axe`).toEqual([])
   }

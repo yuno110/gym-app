@@ -24,3 +24,15 @@ export const move = (page: Page, path: string) =>
     async ([routes, path]) => ((await import(routes)) as typeof import('../../src/app/routes')).router.navigate(path),
     ['/src/app/routes.tsx', path] as const,
   )
+
+/** 이 글자가 한 번이라도 화면에 나왔는지 지켜본다. 돌려주는 함수로 묻는다. */
+export async function watchFor(page: Page, text: string) {
+  const seen = await page.evaluateHandle((text) => {
+    const seen = { count: 0 }
+    new MutationObserver(() => {
+      if (document.body.textContent.includes(text)) seen.count += 1
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+    return seen
+  }, text)
+  return () => seen.evaluate(({ count }) => count)
+}

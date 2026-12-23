@@ -1,12 +1,12 @@
 import { Link } from 'react-router'
 import type { Menu } from './menu'
 
-/** 휴대폰의 하단 탭 */
+/** 휴대폰의 하단 탭. DetailBack이 hideTabs를 주면 숨는다. */
 export function TabBar({ tabs }: Pick<Menu, 'tabs'>) {
   return (
     <nav
       aria-label="하단 메뉴"
-      className="sticky bottom-0 z-20 shrink-0 border-t border-gym-line bg-gym-surface px-gym-12 pt-gym-8 pb-[max(var(--gym-space-12),env(safe-area-inset-bottom))] sm:hidden"
+      className="sticky bottom-0 z-20 shrink-0 border-t border-gym-line bg-gym-surface px-gym-12 pt-gym-8 pb-[max(var(--gym-space-12),env(safe-area-inset-bottom))] group-has-data-hide-tabs/frame:hidden sm:hidden"
     >
       <ul className="flex gap-gym-4">
         {tabs.map(({ name, icon: Icon, to, current }) => (

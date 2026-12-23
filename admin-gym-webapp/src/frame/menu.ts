@@ -53,14 +53,14 @@ export const CENTER_GROUPS: Group[] = [
     opens: 'members',
     items: [
       { name: '등록 신청', path: 'requests', need: 'application_manage', ready: false },
-      { name: '회원 목록', path: 'members', need: 'member_read', ready: false },
+      { name: '회원 목록', path: 'members', need: 'member_read', ready: true },
     ],
   },
   {
     name: '수업',
     icon: Calendar,
     items: [
-      { name: '수업 일정', path: 'classes', need: 'schedule_read', ready: false, early: true },
+      { name: '수업 일정', path: 'classes', need: 'schedule_read', ready: true },
       { name: '수업 개설', path: 'classes/new', need: 'class_manage', ready: false },
       { name: '수업 템플릿', path: 'class-templates', need: 'class_manage', ready: false },
       { name: '수업 종류', path: 'class-types', need: 'class_manage', ready: false },

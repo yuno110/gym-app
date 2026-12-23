@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { accountButton, menus } from './fake/frame'
 import { button } from './fake/login'
-import { openAllMenus, openAsAppAdmin, openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
+import { closeAllMenus, openAllMenus, openAsAppAdmin, openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
 const links = (nav: Locator) => nav.getByRole('link').allTextContents()
@@ -86,13 +86,14 @@ test('AW-02 틀: 권한이 하나도 없는 코치', async ({ page, server }) =>
   await expectMenus(page, { rail: ['대시보드'], drawer: ['대시보드'], tabs: ['전체'], rest: ['대시보드'] })
 })
 
-test('AW-02 틀: 지금은 만든 화면과 첫 화면 둘만 메뉴에 보인다', async ({ page, server }) => {
-  await openAsHead(page, server)
-  await expect(page.getByRole('main')).toHaveText('수업 일정아직 열지 않은 메뉴예요')
+test('AW-02 틀: 만들지 않은 화면은 대시보드만 메뉴에 보인다', async ({ page, server }) => {
+  await closeAllMenus(page)
+  await openAsHead(page, server, { path: '/centers/c1/dashboard' })
+  await expect(page.getByRole('main')).toHaveText('대시보드아직 열지 않은 메뉴예요')
   await expectMenus(page, {
-    rail: ['대시보드', '수업'],
-    drawer: ['대시보드', '수업 일정'],
-    tabs: ['수업', '전체'],
+    rail: ['대시보드'],
+    drawer: ['대시보드'],
+    tabs: ['전체'],
     rest: ['대시보드'],
   })
   expect(server.calls()).toEqual(['refresh', 'me', 'centers'])
@@ -216,10 +217,11 @@ for (const [name, open, lines] of [
 }
 
 test('AW-02 정지 센터: 직원에게는 조회만 된다고 알리고 메뉴는 그대로다', async ({ page, server }) => {
+  await openAllMenus(page)
   await openAsHead(page, server, { suspended: true })
   await expect(page.getByText('센터 정지 중에는 조회만 할 수 있어요')).toBeVisible()
   await expect(page.getByText('정지', { exact: true })).toHaveCount(0)
-  expect(await links(menus(page).rail)).toEqual(['대시보드', '수업'])
+  expect(await links(menus(page).rail)).toEqual(HEAD_MENUS)
   await look(page, ALL_WIDTHS)
 })
 
@@ -273,7 +275,7 @@ for (const kind of ['loading', 'empty', 'error']) {
       { background: 'rgba(0, 0, 0, 0)', radius: '0px' },
     ]
     for (inPanel of [false, true]) {
-      await openAsHead(page, server)
+      await openAsHead(page, server, { path: '/centers/c1/dashboard' })
       for (const width of [360, 599, 600, 1440]) {
         await resize(page, width)
         const shown = await block.evaluate((element) => {
@@ -293,7 +295,7 @@ test('StateBlock stale: 다시 읽지 못했으면 최신이 아닐 수 있다�
     const code = await response.text()
     await route.fulfill({ response, body: code.replace('kind: "empty"', 'kind: "stale", onRetry: () => {}') })
   })
-  await openAsHead(page, server)
+  await openAsHead(page, server, { path: '/centers/c1/dashboard' })
   await expect(page.getByRole('alert')).toHaveText('새로 읽지 못했어요아래 내용은 최신이 아닐 수 있어요.다시 시도')
   await look(page, ALL_WIDTHS)
 })

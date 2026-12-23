@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext } from '@playwright/test'
 import { fakeAuth } from './fake/auth'
-import { expectNothingStored, watchConsole } from './fake/test'
+import { expectNothingStored, hideWorkScreens, watchConsole } from './fake/test'
 
 // 화면의 버튼으로는 갱신을 따로 부를 수 없어 개발 서버가 내주는 앱 모듈을 직접 부른다.
 type Entry = typeof import('../src/session/entry')
@@ -33,6 +33,7 @@ async function openTab(context: BrowserContext) {
 
 test('두 탭에서 만료된 로그아웃과 갱신이 겹쳐도 멈추지 않는다', async ({ context }) => {
   const server = await fakeAuth(context)
+  await hideWorkScreens(context)
   server.signIn()
   const [one, two] = [await openTab(context), await openTab(context)]
   await Promise.all([one.start(), two.start()])

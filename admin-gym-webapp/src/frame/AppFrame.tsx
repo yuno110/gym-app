@@ -1,10 +1,12 @@
 import { CircleAlert } from 'lucide-react'
+import { useState } from 'react'
 import { Outlet } from 'react-router'
 import type { CenterScope } from '@/access/scope'
 import { useSession } from '@/session/session'
 import { Chip } from '@/ui/Chip'
 import { Toast } from '@/ui/Toast'
 import { AccountMenu } from './AccountMenu'
+import { BackSlot } from './back-slot'
 import { CenterSwitch } from './CenterSwitch'
 import { contentProps } from './content'
 import { Drawer } from './Drawer'
@@ -21,13 +23,15 @@ import { useMenu } from './use-menu'
 export function AppFrame() {
   const view = useSession((state) => state.view)
   const { center, menu } = useMenu()
+  const [backSlot, setBackSlot] = useState<HTMLElement | null>(null)
   if (view.phase !== 'ready') return null
 
   const { loginId, isAppAdmin } = view
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh">
+    <div className="group/frame flex min-h-dvh flex-col lg:h-dvh">
       <TopBar
         menuButton={<Drawer groups={menu.groups} />}
+        backSlot={setBackSlot}
         where={isAppAdmin ? <AppAdminMode center={center} /> : center && <TopBarName>{center.centerName}</TopBarName>}
         account={<AccountMenu loginId={loginId} isAppAdmin={isAppAdmin} />}
       />
@@ -42,7 +46,9 @@ export function AppFrame() {
         <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
           {menu.subMenu && <SubNav group={menu.subMenu} />}
           <main {...contentProps} className="flex flex-1 lg:min-h-0">
-            <Outlet />
+            <BackSlot value={backSlot}>
+              <Outlet />
+            </BackSlot>
           </main>
         </div>
       </div>

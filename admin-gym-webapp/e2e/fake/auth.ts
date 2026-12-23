@@ -2,6 +2,7 @@ import type { BrowserContext, Route } from '@playwright/test'
 import type {
   Access,
   AccessSuccess,
+  AdminClassListSuccess,
   AdminCentersSuccess,
   AdminInitialPasswordError,
   AdminLoginError,
@@ -14,6 +15,7 @@ import type {
   IdentitySuccess,
   ListStaffCentersError,
   LoginStepSuccess,
+  MemberListSuccess,
   OtpChallenge,
   OtpEnrollmentSuccess,
   StaffCenters,
@@ -71,6 +73,12 @@ export function reject(status: number, code: Code, headers?: Record<string, stri
   return (route) => route.fulfill({ status, headers, json: json as FailureBody })
 }
 
+/** 서버가 약속된 봉투로 답한다. T는 생성 타입의 성공 봉투다: succeed<MembersSuccess>([...]) */
+export const succeed =
+  <T extends { data: unknown }>(data: T['data']): Answer =>
+  (route) =>
+    route.fulfill({ json: { ok: true, data, error: null } })
+
 /** 응답 없이 끊긴다. */
 export const disconnect: Answer = (route) => route.abort('connectionreset')
 
@@ -82,12 +90,16 @@ export const notOurs: Answer = (route) => route.fulfill({ status: 502, contentTy
  * 요청의 이름은 경로의 마지막 조각이다. 앱 관리자의 센터 목록만 직원의 소속(centers)과 겹쳐 platformCenters다.
  * 갱신이 겹치면 진짜 서버처럼 이미 쓴 쿠키로 보고 세션을 없앤다.
  * 갱신해도 앞서 준 토큰은 진짜 서버처럼 만료될 때까지 받는다.
+ * 회원 목록과 기간의 수업은 따로 정하지 않으면 비어 있다. 다른 업무의 화면을 지나가는 시험이 그 자료까지 알 필요가 없다.
+ * 그 밖에 답을 정하지 않은 이름은 500으로 거절하고 unknown에 적는다. test.ts가 시험 끝에 비었는지 본다.
  */
 export async function fakeAuth(context: BrowserContext) {
   const requests: { name: string; body: unknown; adminHeader?: string; withToken: boolean }[] = []
   const holds = new Map<string, { arrive: () => void; released: Promise<void> }>()
   const planned = new Map<string, Answer[]>()
+  const usual = new Map<string, Answer>()
   const tokens = new Set<string>()
+  const unknown: string[] = []
   let account: Account = HEAD
   let staffCenters: StaffCenters = [staffCenter('c1'), staffCenter('c2')]
   let alive = false
@@ -108,8 +120,7 @@ export async function fakeAuth(context: BrowserContext) {
   }
 
   function answer(route: Route, name: string, centerId?: string) {
-    const ok = <T extends { data: unknown }>(data: T['data']) =>
-      route.fulfill({ json: { ok: true, data, error: null } })
+    const ok = <T extends { data: unknown }>(data: T['data']) => succeed<T>(data)(route)
     const expired = reject(401, 'SESSION_INVALID')
 
     switch (name) {
@@ -137,6 +148,8 @@ export async function fakeAuth(context: BrowserContext) {
 
     const token = route.request().headers().authorization?.replace('Bearer ', '') ?? ''
     if (!alive || !tokens.has(token)) return expired(route)
+    const given = usual.get(name)
+    if (given) return given(route)
     switch (name) {
       case 'logout':
       case 'initial-password':
@@ -156,9 +169,19 @@ export async function fakeAuth(context: BrowserContext) {
         return ok<ClassTypesSuccess>([
           { classTypeId: `type-${serial}`, name: `${centerId}의 응답 ${serial}`, createdAt: '2027-01-10T10:00:00Z' },
         ])
-      default:
+      case 'centers':
         return ok<AdminCentersSuccess>(account.centers)
+      case 'query':
+        return ok<MemberListSuccess>([])
+      case 'classes': {
+        // 물은 첫날을 오늘이라고 한다. 처음 여는 일정이 PC의 오늘을 물으므로 날짜를 바꿔 다시 읽지 않는다.
+        const today = new URL(route.request().url()).searchParams.get('fromDate')
+        if (today) return ok<AdminClassListSuccess>({ today, asOf: new Date().toISOString(), classes: [] })
+      }
     }
+    const { pathname, search } = new URL(route.request().url())
+    unknown.push(`${route.request().method()} ${pathname}${search}`)
+    return reject(500, 'INTERNAL_ERROR')(route)
   }
 
   await context.route('**/api/v1/admin/**', async (route) => {
@@ -189,6 +212,8 @@ export async function fakeAuth(context: BrowserContext) {
 
   return {
     requests,
+    /** 답을 정하지 않은 요청. always나 next로 정해야 한다. */
+    unknown,
     calls: () => requests.map(({ name }) => name),
     /** 이 이름으로 온 요청의 본문 */
     bodies: (name: string) => requests.filter((request) => request.name === name).map(({ body }) => body),
@@ -214,6 +239,10 @@ export async function fakeAuth(context: BrowserContext) {
     /** 지금까지 준 토큰을 모두 만료시킨다. */
     expireTokens() {
       tokens.clear()
+    },
+    /** 로그인된 요청에 이 이름은 늘 이렇게 답한다. 화면마다의 조회는 이것으로 자기 가짜 자료를 준다. */
+    always(name: string, answer: Answer) {
+      usual.set(name, answer)
     },
     /** 이 이름의 다음 응답을 차례로 바꾼다. */
     next(name: string, ...answers: Answer[]) {

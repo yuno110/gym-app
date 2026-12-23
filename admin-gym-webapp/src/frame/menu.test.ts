@@ -125,10 +125,10 @@ test('다른 센터의 주소에서는 지금 메뉴가 없다', () => {
   expect(currents(centerMenu(HEAD, '/centers/c12/classes')).item).toEqual([])
 })
 
-test('만들지 않은 화면은 메뉴에 없고, 첫 화면 둘만 먼저 보인다', () => {
+test('만들지 않은 화면은 메뉴에 없고, 대시보드만 먼저 보인다', () => {
   for (const item of items) item.ready = false
-  expect(tree(home(HEAD).groups)).toEqual({ 대시보드: ['대시보드'], 수업: ['수업 일정'] })
-  expect(names(home(HEAD).tabs)).toEqual(['수업', '전체'])
+  expect(tree(home(HEAD).groups)).toEqual({ 대시보드: ['대시보드'] })
+  expect(names(home(HEAD).tabs)).toEqual(['전체'])
   expect(platformMenu('/platform/centers').groups).toEqual([])
 })
 
