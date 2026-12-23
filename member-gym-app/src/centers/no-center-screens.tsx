@@ -1,23 +1,20 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
 
 import type { MyCenters } from '../../../contracts/generated/member';
 import { Button } from '../components/button';
-import { Card } from '../components/card';
 import { EmptyState } from '../components/empty-state';
 import { Loading } from '../components/loading';
 import { Notice } from '../components/notice';
 import { RefreshingCard } from '../components/refreshing';
 import { Screen, SectionTitle } from '../components/screen';
-import { StatusChip } from '../components/status-chip';
 import { TabHeader } from '../components/tab-header';
-import { Text } from '../components/text';
 import { memberQueries } from '../queries/app-queries';
 import { useSessionState } from '../session/current-session';
 import { useOffline } from '../session/use-offline';
-import { space } from '../theme/sizes';
 import { getReadStatus } from './center-view';
 import { useCenters } from './centers-provider';
+import { RequestCard, type CardNotice } from './request-card';
 
 // 지금 센터가 없어 하단 탭을 그릴 수 없을 때의 세 화면. 설정은 여기서도 열린다.
 // 글은 docs/member-app/copy.md의 C-01~03, C-17, F4-01~03, 모양은 flows/flow-4-center.html을 따른다.
@@ -61,10 +58,12 @@ export function CentersFailedScreen() {
   );
 }
 
-/** 등록된 센터가 0곳. 센터 검색과 신청 카드의 버튼은 그 기능을 만드는 11단계에서 넣는다. */
+/** 등록된 센터가 0곳. 센터를 찾으러 가거나 보낸 신청을 본다. */
 export function NoCenterScreen({ requests }: Pick<MyCenters, 'requests'>) {
+  const router = useRouter();
   const { query } = useCenters();
   const { offline } = useOffline();
+  const [cardNotice, setCardNotice] = useState<CardNotice>(null);
   const { refreshing, notice } = getReadStatus({ offline, centers: query });
   const guide = '다니는 센터를 찾아 등록해 보세요';
   const hasRequests = requests.length > 0;
@@ -72,10 +71,12 @@ export function NoCenterScreen({ requests }: Pick<MyCenters, 'requests'>) {
   return (
     <Screen
       title="등록된 센터가 없어요"
+      topKey={cardNotice?.title}
       notice={
-        (notice || refreshing) && (
+        (notice || refreshing || cardNotice) && (
           <>
             {notice && <Notice kind="warn" {...notice} />}
+            {cardNotice && <Notice {...cardNotice} />}
             {refreshing && <RefreshingCard text="새로 확인하는 중" />}
           </>
         )
@@ -83,40 +84,29 @@ export function NoCenterScreen({ requests }: Pick<MyCenters, 'requests'>) {
       lead={hasRequests ? guide : undefined}
       bar={<NoCenterBar />}
       onRefresh={memberQueries.readAgain}
-      footer={notice && <Button large label="다시 시도" onPress={memberQueries.readAgain} />}
+      footer={
+        notice ? (
+          <Button large label="다시 시도" onPress={memberQueries.readAgain} />
+        ) : (
+          <Button
+            large
+            kind={hasRequests ? 'secondary' : 'primary'}
+            label="센터 검색"
+            onPress={() => router.push('/centers')}
+          />
+        )
+      }
     >
       {!hasRequests && <EmptyState invite icon="building" title={guide} />}
       {hasRequests && <SectionTitle>내 신청</SectionTitle>}
       {requests.map((request) => (
-        <RequestCard key={request.joinRequestId} {...request} />
+        <RequestCard
+          key={request.joinRequestId}
+          request={request}
+          offline={offline}
+          onNotice={setCardNotice}
+        />
       ))}
     </Screen>
   );
 }
-
-function RequestCard({ name, status }: MyCenters['requests'][number]) {
-  const pending = status === 'pending';
-  return (
-    <Card>
-      <View>
-        <View style={styles.head}>
-          <Text variant="heading17" style={styles.name}>
-            {name}
-          </Text>
-          {pending ? <StatusChip label="승인 대기 중" /> : <StatusChip warn label="거절됨" />}
-        </View>
-        {pending && (
-          <Text color="muted" style={styles.description}>
-            센터에서 승인하면 이용할 수 있어요.
-          </Text>
-        )}
-      </View>
-    </Card>
-  );
-}
-
-const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.s12 },
-  name: { flex: 1 },
-  description: { marginTop: space.s4 },
-});

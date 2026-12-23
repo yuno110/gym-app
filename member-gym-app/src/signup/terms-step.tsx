@@ -10,8 +10,8 @@ import { CloseBar, Screen } from '../components/screen';
 import { memberQueries, queryClient, signupTermsQuery } from '../queries/app-queries';
 import { hasFailed } from '../queries/member-queries';
 import { useBack } from '../session/use-back';
-import { isAgreed, isChanged, setAgreed, type Consent, type TermIds } from './terms-consent';
-import { TermsDocument } from './terms-document';
+import { isAgreed, isChanged, setAgreed, type Consent, type TermIds } from '../terms/terms-consent';
+import { TermsDocument } from '../terms/terms-document';
 
 const names: Record<Terms['kind'], string> = {
   service: '이용약관',

@@ -14,6 +14,13 @@ export const createSignupTermsQuery = (baseUrl: string) =>
       Promise.all([read(baseUrl, 'service', signal), read(baseUrl, 'privacy', signal)]),
   });
 
+/** 센터 정보 제공 동의(center_share) 한 건 */
+export const createCenterShareTermsQuery = (baseUrl: string) =>
+  queryOptions({
+    queryKey: ['terms', 'center-share'],
+    queryFn: ({ signal }) => read(baseUrl, 'center_share', signal),
+  });
+
 async function read(baseUrl: string, kind: TermsKind, signal: AbortSignal): Promise<Terms> {
   const result = await readTerms(baseUrl, kind, signal);
   if (result.kind === 'success') return result.data;

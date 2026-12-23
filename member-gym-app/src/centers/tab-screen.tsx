@@ -70,6 +70,10 @@ export function TabScreen({ title, read, children }: Props) {
             setMenuOpen(false);
             selectCenter(centerId);
           }}
+          onAdd={() => {
+            setMenuOpen(false);
+            router.push('/centers');
+          }}
           onClose={() => setMenuOpen(false)}
           returnFocusRef={centerButton}
         />

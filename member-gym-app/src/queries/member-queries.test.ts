@@ -9,7 +9,7 @@ import {
   QueryObserver,
 } from '@tanstack/react-query';
 
-import type { Login, MyCenters, PassList } from '../../../contracts/generated/member/index.ts';
+import type { CenterSearch, Login, MyCenters, PassList } from '../../../contracts/generated/member/index.ts';
 import { createAuthTokens, type MemberResult } from '../api/auth-tokens.ts';
 import type { ApiResult } from '../api/result.ts';
 import {
@@ -75,6 +75,8 @@ function setUp(t: TestContext) {
       listMyCenters: (_token, signal) => wait('09', signal) as Promise<ApiResult<MyCenters>>,
       listPasses: (_token, centerId, signal) =>
         wait(`17 ${centerId}`, signal) as Promise<ApiResult<PassList>>,
+      searchCenters: (_token, query, signal) =>
+        wait(`05 ${query}`, signal) as Promise<ApiResult<CenterSearch>>,
     },
   });
   t.after(() => {
@@ -523,4 +525,42 @@ test('A5의 답을 잃으면 저절로 되풀이되는 다른 조회가 A5를 �
   await pass(t, 1_000);
   assert.deepEqual(renewals, ['r1', 'r2', 'r2']);
   assert.equal(passes.getCurrentResult().isSuccess, true);
+});
+
+test('늦게 온 이전 검색어의 결과는 지금 검색 목록을 덮지 않는다', async (t) => {
+  const { client, queries, reply } = setUp(t);
+  const screen = new QueryObserver(client, queries.search(owner, '한'));
+  t.after(screen.subscribe(() => {}));
+
+  screen.setOptions(queries.search(owner, '한강'));
+  await reply('05 한강', { kind: 'success', data: [{ name: '한강' }] });
+  await reply('05 한', { kind: 'success', data: [{ name: '한빛' }, { name: '한강' }] });
+
+  assert.deepEqual(screen.getCurrentResult().data, [{ name: '한강' }]);
+});
+
+test('신청 상태가 바뀌면 09와 보고 있는 05를 다시 읽고, 하나라도 못 읽으면 알려 준다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const list: ApiResult<unknown> = { kind: 'success', data: [] };
+  const mine: ApiResult<unknown> = { kind: 'success', data: { active: [], requests: [] } };
+  const centers = new QueryObserver(client, queries.centers(owner));
+  const search = new QueryObserver(client, queries.search(owner, ''));
+  t.after(centers.subscribe(() => {}));
+  t.after(search.subscribe(() => {}));
+  await reply('09', mine);
+  await reply('05 ', list);
+
+  calls.length = 0;
+  const first = queries.refreshCenters(owner);
+  await settle();
+  assert.deepEqual([...calls].sort(), ['05 ', '09']);
+  await reply('09', mine);
+  await reply('05 ', list);
+  assert.equal(await first, true);
+
+  const second = queries.refreshCenters(owner);
+  await settle();
+  await reply('09', mine);
+  await reply('05 ', timedOut);
+  assert.equal(await second, false);
 });

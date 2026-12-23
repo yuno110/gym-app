@@ -13,7 +13,7 @@ import type { SignupRetry } from '../session/session';
 import { useBack } from '../session/use-back';
 import { InfoStep } from './info-step';
 import { emptyInfo, type SignupInfo } from './signup-form';
-import type { Consent, TermIds } from './terms-consent';
+import type { Consent, TermIds } from '../terms/terms-consent';
 import { TermsStep } from './terms-step';
 
 type Step =

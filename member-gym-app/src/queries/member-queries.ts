@@ -1,6 +1,6 @@
 import { notifyManager, onlineManager, QueryClient, queryOptions } from '@tanstack/react-query';
 
-import type { MyCenters, PassList } from '../../../contracts/generated/member';
+import type { CenterSearch, MyCenters, PassList } from '../../../contracts/generated/member';
 import type { CallOptions, LoginOwner, MemberResult } from '../api/auth-tokens';
 import type { ApiResult } from '../api/result';
 
@@ -82,6 +82,11 @@ type Options = {
   allowRenewal(): void;
   api: {
     listMyCenters(accessToken: string, signal: AbortSignal): Promise<ApiResult<MyCenters>>;
+    searchCenters(
+      accessToken: string,
+      query: string,
+      signal: AbortSignal,
+    ): Promise<ApiResult<CenterSearch>>;
     listPasses(
       accessToken: string,
       centerId: string,
@@ -96,6 +101,7 @@ type Options = {
  */
 export function createMemberQueries({ client, call, allowRenewal, api }: Options) {
   const centersKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'my-centers'];
+  const searchKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'search'];
   const centerKey = ({ userId, sessionId }: LoginOwner, centerId: string) => [
     userId,
     sessionId,
@@ -170,6 +176,26 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
         queryKey: centersKey(owner),
         queryFn: ({ signal }) => read((token) => api.listMyCenters(token, signal)),
       }),
+
+    /** 05. 검색어마다 다른 칸이라 늦게 온 이전 검색어의 결과가 지금 목록을 덮지 않는다. */
+    search: (owner: LoginOwner, query: string) =>
+      queryOptions({
+        queryKey: [...searchKey(owner), query],
+        queryFn: ({ signal }) => read((token) => api.searchCenters(token, query, signal)),
+      }),
+
+    /** 센터의 신청 상태가 바뀌었다. 09와 보고 있는 05를 다시 읽고, 모두 읽었으면 true다. */
+    async refreshCenters(owner: LoginOwner): Promise<boolean> {
+      const keys = [centersKey(owner), searchKey(owner)];
+      client.removeQueries({ queryKey: searchKey(owner), type: 'inactive' });
+      await Promise.all(keys.map((queryKey) => client.refetchQueries({ queryKey })));
+      return keys.every((queryKey) =>
+        client
+          .getQueryCache()
+          .findAll({ queryKey })
+          .every(({ state }) => state.status === 'success'),
+      );
+    },
 
     /** 17 */
     passes: (owner: LoginOwner, centerId: string) =>

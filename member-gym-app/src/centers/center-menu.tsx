@@ -22,6 +22,8 @@ type Props = {
   centers: Center[];
   selectedId: string;
   onSelect: (centerId: string) => void;
+  /** 목록 끝의 센터 추가 */
+  onAdd: () => void;
   /** 바깥 누름과 안드로이드 뒤로 가기. 선택은 그대로다. */
   onClose: () => void;
   /** 닫은 뒤 낭독 초점이 돌아갈 상단 바의 센터 이름 */
@@ -76,7 +78,8 @@ function CenterList({
   centers,
   selectedId,
   onSelect,
-}: Pick<Props, 'centers' | 'selectedId' | 'onSelect'>) {
+  onAdd,
+}: Pick<Props, 'centers' | 'selectedId' | 'onSelect' | 'onAdd'>) {
   const titleRef = useRef<HostInstance>(null);
   useEffect(() => {
     const timer = setTimeout(() => focusForReader(titleRef), 300);
@@ -103,6 +106,16 @@ function CenterList({
           </Touchable>
         );
       })}
+      <Touchable
+        accessibilityLabel="센터 추가"
+        onPress={onAdd}
+        pressedBackground="fill"
+        style={styles.row}
+      >
+        <Text variant="body16" color="accentText">
+          + 센터 추가
+        </Text>
+      </Touchable>
     </ScrollView>
   );
 }

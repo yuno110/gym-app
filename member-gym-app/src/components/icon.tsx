@@ -33,6 +33,7 @@ const icons = {
     rect: { x: 4, y: 3, width: 16, height: 18, rx: 1 },
     path: 'M9 21v-4h6v4M8 7h2M14 7h2M8 11h2M14 11h2',
   },
+  search: { strokeWidth: 1.6, path: 'M20 20l-3.5-3.5', circles: [[11, 11, 7]] },
   ticket: {
     strokeWidth: 1.6,
     shiftY: 2,
