@@ -715,7 +715,7 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V2 `auth_set_password`, V6 `request_withdrawal` | 세션이나 회원을 지우기 전에 `lock_account_sessions`를 부르는 한 줄을 더했다 |
 | V3 `remove_device` | 23을 지우기 전에 32를 잠그는 한 줄을 더했다 |
 | V13 `register_device` | 23을 잠그는 문장을 `lock_push_devices` 호출로 바꿨다 |
-| V13 `prune_notifications`, V36 `prune_auth` | 다른 거래가 잡은 행을 기다리지 않고 다음 실행으로 미룬다 |
+| V13 `prune_notifications`, V36 `prune_auth` | 다른 거래가 잡은 행을 기다리지 않고 다음 실행으로 미룬다. 알림과 만료 세션을 한 번에 5,000건까지만 지우고 작업이 0건이 될 때까지 이어 부른다 |
 
 마지막 네 줄은 알림 생성이 23을 잠그면서 생긴 교착을 막는다. 순서는 [05의 표](../../docs/backend/05-database-functions.md#push-locks)에 있고 입력·결과·오류는 그대로다.
 
