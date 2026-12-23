@@ -48,8 +48,9 @@ npm run dev
 - 접근 토큰은 `src/session/session.ts`의 변수에만 있다. 저장소, 주소, 로그, React 상태에 옮기지 않는다.
 - `stale`인 조회는 버린다. `stale`인 변경은 처리됐는지 모르므로 버리지 않고 [구현계획 4.10절](../docs/admin-web/implementation-plan.md#command)대로 `command`가 들고 있어야 한다.
 - `sendWithCookieLock` 안에서는 요청 하나만 보낸다. 그 안에서 `callApi`나 `refreshAccess`를 부르면 멈춘다.
-- `sendWithCookieLock`이 준 `keepalive`는 꼭 SDK에 넘긴다. 빼면 보내는 사이 새로고침했을 때 로그인이 풀린다. 보내는 동안에는 시작 시각을 `localStorage`에 두고, 앞 화면이 응답을 받기 전에 닫혔으면 보낸 때부터 3초가 될 때까지 기다렸다가 보낸다. 까닭은 [구현계획 4.4절](../docs/admin-web/implementation-plan.md#cut-off)에 있다.
+- `sendWithCookieLock`이 준 `keepalive`는 꼭 SDK에 넘긴다. 빼면 보내는 사이 새로고침했을 때 로그인이 풀린다. 보내는 동안에는 시작 시각을 `localStorage`에 두고, 앞 화면이 응답을 받기 전에 닫혔으면 보낸 때부터 3초가 될 때까지 기다렸다가 보낸다. 저장소나 잠금을 쓸 수 없으면 기다리지 않고 보낸다. 까닭은 [구현계획 4.4절](../docs/admin-web/implementation-plan.md#cut-off)에 있다.
 - 조회가 403으로 거절되면 화면 자료를 지우고 `restartEntry()`로 본인 확인부터 다시 해 첫 화면으로 간다. 같은 조회가 또 거절되면 되풀이하지 않고 오류로 보인다. 조회 훅이 맡으므로 화면은 따로 하지 않는다.
+- `localStorage`와 `sessionStorage`는 직접 부르지 않고 `src/lib/browser-storage.ts`의 함수로만 쓴다. 가득 찼거나 막혀 있어도 예외가 나지 않는다. 없어도 앱이 도는 값만 둔다.
 - 로직 시험은 `src/session/test-tab.ts`와 `fake-server.ts`의 가짜 서버를 함께 쓴다. 시험이 끝날 때마다 콘솔에 찍힌 것과 남은 잠금이 없는지 본다.
 
 ## 조회와 센터 전환

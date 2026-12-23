@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest'
+import { blockStorage, fillStorage } from '@/test-storage'
 import { disconnected, failure, HEAD, lostReply, PASSWORD, unavailable } from './fake-server'
 import { openSignedInTab, openTab, setupFakeServer, type Tab } from './test-tab'
 
@@ -124,6 +125,33 @@ test('화면이 열려 있으면 거절되거나 끊겨도 시각을 남기지 �
     await tab.refreshAccess()
     expect(localStorage.getItem(STARTED)).toBeNull()
   }
+})
+
+test.each([
+  ['가득 차도', fillStorage],
+  ['막혀 있어도', blockStorage],
+])('저장소가 %s 시작, 로그인, 갱신, 로그아웃을 한 번씩 보낸다', async (_, breakStorage) => {
+  breakStorage()
+  const tab = await openTab()
+  await tab.startSession()
+  expect(tab.view()).toEqual({ phase: 'signed-out', reason: 'none' })
+  const reply = await login(tab)
+  if (reply.kind !== 'success' || 'step' in reply.data) throw new Error('로그인하지 못했다')
+  await tab.enterSession(reply.data)
+  expect(tab.view().phase).toBe('ready')
+  expect(await tab.refreshAccess()).toEqual({ kind: 'refreshed' })
+  expect(await tab.logout()).toBe('signed-out')
+  const sent = server.current.routes().filter((route) => route.startsWith('POST'))
+  expect(sent).toEqual([REFRESH, LOGIN, REFRESH, 'POST /auth/logout'])
+})
+
+test('닫힌 화면의 시각이 남은 저장소가 가득 차도 다음 호출이 그 시각을 기다리지 않게 지운다', async () => {
+  server.current.signIn(HEAD)
+  const tab = await openTab()
+  localStorage.setItem(STARTED, String(Date.now() - 3_000))
+  fillStorage()
+  expect(await tab.refreshAccess()).toEqual({ kind: 'refreshed' })
+  expect(localStorage.getItem(STARTED)).toBeNull()
 })
 
 test('두 탭이 함께 갱신해도 하나씩 가고 세션이 끊기지 않는다', async () => {

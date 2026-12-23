@@ -2,6 +2,7 @@ import { QueryObserver } from '@tanstack/react-query'
 import { expect, test } from 'vitest'
 import { APP_ADMIN, failure, HEAD, OTHER, success, unavailable } from '@/session/fake-server'
 import { openSignedInTab, openTab, setupFakeServer, type Tab } from '@/session/test-tab'
+import { blockStorage, fillStorage } from '@/test-storage'
 import type { ChosenCenter } from './center-selection'
 
 const A: ChosenCenter = { centerId: 'c1', name: '가상 센터 A', centerStatus: 'active' }
@@ -172,6 +173,27 @@ test('새로고침하면 저장한 ID만 남고, 확인에 실패했다가 다�
   expect(tab.view()).toMatchObject({ phase: 'ready', isAppAdmin: true })
   expect(selection(tab)).toMatchObject({ center: null, savedId: 'c1' })
   expect(savedInBrowser()).toBe('c1')
+})
+
+test('저장소가 막혀 있어도 센터를 고르고 나온다', async () => {
+  blockStorage()
+  const tab = await openSignedInTab(server.current, APP_ADMIN)
+  tab.chooseCenter(A)
+  expect(selection(tab)).toMatchObject({ scopeNo: 1, center: A, savedId: 'c1' })
+  tab.leaveCenter()
+  expect(selection(tab)).toMatchObject({ scopeNo: 2, ...NONE })
+})
+
+test('저장소가 가득 차서 새 센터를 저장하지 못하면 새로고침한 뒤 앞 센터로 이어 가지 않는다', async () => {
+  const before = await openSignedInTab(server.current, APP_ADMIN)
+  before.chooseCenter(A)
+  fillStorage()
+  before.chooseCenter(B)
+  expect(selection(before)).toMatchObject({ center: B, savedId: 'c2' })
+  const tab = await openTab()
+  await tab.startSession()
+  expect(tab.view()).toMatchObject({ phase: 'ready', isAppAdmin: true })
+  expect(selection(tab)).toMatchObject(NONE)
 })
 
 test('새로고침했는데 로그인이 끝나 있으면 저장한 ID를 지운다', async () => {
