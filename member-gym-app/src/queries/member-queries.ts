@@ -1,56 +1,71 @@
-import { onlineManager, QueryClient, queryOptions } from '@tanstack/react-query';
+import { notifyManager, onlineManager, QueryClient, queryOptions } from '@tanstack/react-query';
 
 import type { MyCenters, PassList } from '../../../contracts/generated/member';
 import type { LoginOwner, MemberResult } from '../api/auth-tokens';
 import type { ApiResult } from '../api/result';
 
 /**
- * 끊긴 조회를 다시 보내기 전에 기다리는 시간. 연결이 돌아왔다고 알린 뒤에도 와이파이가 실제로
- * 통하기까지 몇 초가 걸린다. 1초 뒤와 다시 4초 뒤에 보내 처음 실패부터 5초까지 기다려 본다.
+ * 답 없이 끊긴 조회를 실패로 보이기 전에 다시 보내는 간격과 횟수. 연결이 돌아왔다고 알린 뒤에도
+ * 몇 초는 통하지 않을 수 있어, 그동안은 실패 안내보다 갱신 표시를 먼저 보인다.
  */
-const RETRY_DELAYS_MS = [1_000, 4_000];
+const RETRY_EVERY_MS = 1_000;
+const RETRY_COUNT = 5;
 
-/** 휴대폰이 끊긴 것이 분명하면 다시 보내지 않고 바로 알린다. */
-function shouldRetry(failureCount: number, error: Error) {
-  return (
-    failureCount < RETRY_DELAYS_MS.length &&
-    onlineManager.isOnline() &&
-    error instanceof ReadError &&
-    error.connectionLost
-  );
+/** 통신 실패 안내가 떠 있는 동안 조용히 다시 읽는 간격. 이때도 끊기면 위의 재시도를 거친다. */
+const RECHECK_EVERY_MS = 3_000;
+
+/** 조회에 실패했다. 서버가 거절했으면 그 코드가 있다. */
+export class ReadError extends Error {
+  readonly code?: string;
+  /** 조회 요청이 답을 받지 못했다. 저절로 다시 보내도 된다. */
+  readonly lost?: 'network' | 'timeout';
+
+  constructor(
+    result: Exclude<MemberResult<unknown>, { kind: 'success' }>,
+    lost?: 'network' | 'timeout',
+  ) {
+    super(`조회하지 못했어요: ${result.kind}`);
+    this.lost = lost;
+    if (result.kind === 'rejected') this.code = result.code;
+  }
+}
+
+/**
+ * 실패를 보이고 있는 조회인지. 조용히 다시 읽는 동안에도 참이라 안내가 깜빡이지 않는다.
+ * 라이브러리는 받아 둔 내용이 없는 조회를 다시 읽을 때 isError를 지우므로 실패한 횟수로 본다.
+ */
+export function hasFailed(read: { data?: unknown; status: string; errorUpdateCount: number }) {
+  return read.data === undefined ? read.errorUpdateCount > 0 : read.status === 'error';
 }
 
 /**
  * 받아 둔 조회 결과를 보관하는 곳. 스프링의 @Cacheable 저장소와 비슷하다.
- * 조회만 통신이 끊겼을 때 잠깐 다시 시도한다. 그 뒤에는 다시 시도, 당겨서 새로고침, 앱 복귀, 재연결이 다시 읽는다.
+ * 앱 복귀와 재연결 때 다시 읽는 일은 라이브러리 대신 아래의 readAgain이 한다.
  */
 export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
-      // always: 끊겨 있으면 연결을 기다리지 않고 바로 실패해 다시 시도를 보인다.
       queries: {
-        retry: shouldRetry,
-        retryDelay: (failureCount) => RETRY_DELAYS_MS[failureCount],
+        // 휴대폰이 끊긴 것이 분명하면 다시 보내지 않고 바로 알린다.
+        retry: (failureCount, error) =>
+          failureCount < RETRY_COUNT &&
+          onlineManager.isOnline() &&
+          error instanceof ReadError &&
+          error.lost === 'network',
+        retryDelay: RETRY_EVERY_MS,
+        refetchInterval: ({ state }) =>
+          onlineManager.isOnline() && state.error instanceof ReadError && state.error.lost
+            ? RECHECK_EVERY_MS
+            : false,
+        // always: 끊겨 있으면 연결을 기다리지 않고 바로 실패해 다시 시도를 보인다.
         networkMode: 'always',
-        refetchOnReconnect: true,
+        refetchOnReconnect: false,
+        refetchOnWindowFocus: false,
       },
       // always가 아니면 끊긴 동안의 변경을 쌓아 뒀다가 연결될 때 저절로 보낸다.
       mutations: { retry: false, networkMode: 'always' },
     },
   });
-}
-
-/** 조회에 실패했다. 서버가 거절했으면 그 코드가 있다. */
-export class ReadError extends Error {
-  readonly code?: string;
-  /** 조회 요청이 답을 받지 못하고 끊겼다. 다시 보내도 된다. */
-  readonly connectionLost: boolean;
-
-  constructor(result: Exclude<MemberResult<unknown>, { kind: 'success' }>, connectionLost: boolean) {
-    super(`조회하지 못했어요: ${result.kind}`);
-    this.connectionLost = connectionLost;
-    if (result.kind === 'rejected') this.code = result.code;
-  }
 }
 
 /** 센터를 이용할 수 없게 됐다. 결과 자리에 이 값을 넣어 전에 받은 내용을 덮어쓴다. */
@@ -61,8 +76,12 @@ type Options = {
   /** session.call */
   call<T>(request: (accessToken: string) => Promise<ApiResult<T>>): Promise<MemberResult<T>>;
   api: {
-    listMyCenters(accessToken: string): Promise<ApiResult<MyCenters>>;
-    listPasses(accessToken: string, centerId: string): Promise<ApiResult<PassList>>;
+    listMyCenters(accessToken: string, signal: AbortSignal): Promise<ApiResult<MyCenters>>;
+    listPasses(
+      accessToken: string,
+      centerId: string,
+      signal: AbortSignal,
+    ): Promise<ApiResult<PassList>>;
   };
 };
 
@@ -81,14 +100,14 @@ export function createMemberQueries({ client, call, api }: Options) {
 
   async function read<T>(request: (accessToken: string) => Promise<ApiResult<T>>): Promise<T> {
     // 토큰 갱신(A5)이 끊긴 것은 다시 보내지 않는다. 서버가 이미 쓴 갱신 토큰을 또 받으면 로그인을 끝낸다.
-    let requestLost = false;
+    let lost: 'network' | 'timeout' | undefined;
     const result = await call(async (accessToken) => {
       const response = await request(accessToken);
-      requestLost = response.kind === 'no-response' && response.reason === 'network';
+      lost = response.kind === 'no-response' ? response.reason : undefined;
       return response;
     });
     if (result.kind !== 'success') {
-      throw new ReadError(result, result.kind === 'no-response' && requestLost);
+      throw new ReadError(result, result.kind === 'no-response' ? lost : undefined);
     }
     return result.data;
   }
@@ -107,16 +126,50 @@ export function createMemberQueries({ client, call, api }: Options) {
     }
   }
 
+  /**
+   * 화면에 붙어 있는 조회를 처음부터 다시 읽는다. 기다리던 요청은 버리고 실패 안내도 지운다.
+   * 조회 요청만 끊는다. 진행 중인 토큰 갱신(A5)은 끝까지 두고, 새 조회도 그 결과를 함께 기다린다.
+   */
+  function readAgain() {
+    notifyManager.batch(() => {
+      for (const query of client.getQueryCache().findAll({ type: 'active' })) {
+        if (query.state.data === undefined) query.reset();
+        else if (hasFailed(query.state)) query.setState({ status: 'success', error: null });
+      }
+      void client.refetchQueries({ type: 'active' });
+    });
+  }
+
+  let network: string | null | undefined;
+
   return {
+    readAgain,
+
+    /**
+     * 휴대폰이 지금 쓰는 망의 종류를 알린다. 끊겼으면 null이다. 휴대폰 데이터에서 와이파이로 넘어갈
+     * 때처럼 계속 연결돼 있어도, 이전 망으로 나간 요청은 답이 오지 않을 수 있어 다시 읽는다.
+     */
+    setNetwork(next: string | null) {
+      if (next === network) return;
+      const first = network === undefined;
+      network = next;
+      onlineManager.setOnline(next !== null);
+      if (next !== null && !first) readAgain();
+    },
+
     /** 09 */
     centers: (owner: LoginOwner) =>
-      queryOptions({ queryKey: centersKey(owner), queryFn: () => read(api.listMyCenters) }),
+      queryOptions({
+        queryKey: centersKey(owner),
+        queryFn: ({ signal }) => read((token) => api.listMyCenters(token, signal)),
+      }),
 
     /** 17 */
     passes: (owner: LoginOwner, centerId: string) =>
       queryOptions({
         queryKey: [...centerKey(owner, centerId), 'passes'],
-        queryFn: () => readInCenter(owner, (token) => api.listPasses(token, centerId)),
+        queryFn: ({ signal }) =>
+          readInCenter(owner, (token) => api.listPasses(token, centerId, signal)),
       }),
 
     /** 떠난 센터의 내용을 지운다. 아직 오지 않은 응답도 함께 버려진다. */

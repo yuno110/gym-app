@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { chooseCenter, getReadStatus, type Center } from './center-view.ts';
+import { chooseCenter, getReadStatus, type Center, type ReadState } from './center-view.ts';
 
 const [a, b, c] = ['a', 'b', 'c'].map((centerId) => ({ centerId }) as Center);
-const done = { data: {}, isFetching: false, isError: false };
-const fetching = { data: {}, isFetching: true, isError: false };
-const failed = { data: {}, isFetching: false, isError: true };
-const tabOf = (read: { data?: unknown; isFetching: boolean; isError: boolean }) => ({
+const done = { data: {}, status: 'success', isFetching: false, errorUpdateCount: 0 } as const;
+const fetching = { ...done, isFetching: true };
+const failed = { ...done, status: 'error', errorUpdateCount: 1 } as const;
+const tabOf = (read: ReadState) => ({
   read,
   failedTitle: '탭 실패',
   accessLost: false,
@@ -33,6 +33,16 @@ test('다시 읽는 동안에는 갱신 표시만 보인다', () => {
   });
 });
 
+test('실패를 보이면서 조용히 다시 읽는 동안에는 안내를 그대로 둔다', () => {
+  const rechecking = { ...failed, isFetching: true };
+  for (const read of [failed, rechecking]) {
+    assert.deepEqual(getReadStatus({ offline: false, centers: rechecking, tab: tabOf(read) }), {
+      refreshing: false,
+      notice: { title: '탭 실패', description: '연결을 확인한 뒤 다시 시도해 주세요.' },
+    });
+  }
+});
+
 test('다시 읽지 못하면 안내는 하나이고 탭의 것이 먼저다', () => {
   const title = (input: Parameters<typeof getReadStatus>[0]) => getReadStatus(input).notice?.title;
   assert.equal(title({ offline: false, centers: failed, tab: tabOf(failed) }), '탭 실패');
@@ -48,8 +58,8 @@ test('다시 읽지 못하면 안내는 하나이고 탭의 것이 먼저다', (
 });
 
 test('본문이 진행 표시나 실패를 보이는 동안에는 겹쳐 알리지 않는다', () => {
-  const first = { isFetching: true, isError: false };
-  const firstFailed = { isFetching: false, isError: true };
+  const first = { status: 'pending', isFetching: true, errorUpdateCount: 0 } as const;
+  const firstFailed = { status: 'error', isFetching: false, errorUpdateCount: 1 } as const;
   for (const read of [first, firstFailed]) {
     assert.deepEqual(getReadStatus({ offline: false, centers: failed, tab: tabOf(read) }), {
       refreshing: false,

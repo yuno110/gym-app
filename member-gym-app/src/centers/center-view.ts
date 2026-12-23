@@ -1,4 +1,5 @@
 import type { MyCenters } from '../../../contracts/generated/member';
+import { hasFailed } from '../queries/member-queries';
 
 export type Center = MyCenters['active'][number];
 
@@ -8,7 +9,15 @@ export function chooseCenter(active: Center[], selectedId: string | null): Cente
 }
 
 /** 조회 하나의 지금 모습. react-query의 결과를 그대로 넣는다. */
-export type ReadState = { data?: unknown; isFetching: boolean; isError: boolean };
+export type ReadState = {
+  data?: unknown;
+  status: 'pending' | 'error' | 'success';
+  isFetching: boolean;
+  errorUpdateCount: number;
+};
+
+/** 읽는 중임을 보일 때인지. 실패를 보이면서 조용히 다시 읽는 동안은 아니다. */
+export const isRefreshing = (read: ReadState) => read.isFetching && !hasFailed(read);
 
 /** 이미 보이는 내용 위에 놓는 안내. 처음 읽는 중이거나 보일 내용이 없는 실패는 본문이 보여 준다. */
 export type ReadStatus = {
@@ -29,7 +38,8 @@ export function getReadStatus(input: {
   const { offline, centers, tab } = input;
   // 본문이 이미 진행 표시나 실패를 보여 주고 있으면 같은 말을 겹쳐 하지 않는다.
   const bodySpeaks = tab !== undefined && (tab.read.data === undefined || tab.accessLost);
-  const refreshing = !bodySpeaks && (centers.isFetching || (tab?.read.isFetching ?? false));
+  const refreshing =
+    !bodySpeaks && (isRefreshing(centers) || (tab !== undefined && isRefreshing(tab.read)));
 
   if (offline) {
     return {
@@ -42,11 +52,12 @@ export function getReadStatus(input: {
   }
   if (refreshing || bodySpeaks) return { refreshing };
 
-  const title = tab?.read.isError
-    ? tab.failedTitle
-    : centers.isError
-      ? '센터 정보를 확인하지 못했어요'
-      : undefined;
+  const title =
+    tab && hasFailed(tab.read)
+      ? tab.failedTitle
+      : hasFailed(centers)
+        ? '센터 정보를 확인하지 못했어요'
+        : undefined;
   if (!title) return { refreshing };
   return { refreshing, notice: { title, description: '연결을 확인한 뒤 다시 시도해 주세요.' } };
 }

@@ -11,16 +11,24 @@ client.setConfig({
   parseAs: 'json',
 });
 
-/** 모든 SDK 호출이 거치는 곳. 시간 제한을 걸고 결과를 ApiResult로 바꾼다. */
+/**
+ * 모든 SDK 호출이 거치는 곳. 시간 제한을 걸고 결과를 ApiResult로 바꾼다.
+ * 조회는 기다릴 필요가 없어졌을 때 끊을 수 있게 cancelled를 준다. 그 결과는 아무도 쓰지 않는다.
+ */
 export async function callApi<T>(
   send: (signal: AbortSignal) => Promise<Parameters<typeof toApiResult<T>>[0]>,
+  cancelled?: AbortSignal,
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, TIMEOUT_MS);
+  if (cancelled?.aborted) abort();
+  cancelled?.addEventListener('abort', abort);
   try {
     const result = await send(controller.signal);
     return toApiResult(result, controller.signal.aborted);
   } finally {
     clearTimeout(timer);
+    cancelled?.removeEventListener('abort', abort);
   }
 }

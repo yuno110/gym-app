@@ -7,6 +7,7 @@ import { Notice } from '../components/notice';
 import { RefreshingCard } from '../components/refreshing';
 import { Screen } from '../components/screen';
 import { TabHeader } from '../components/tab-header';
+import { memberQueries } from '../queries/app-queries';
 import { ACCESS_LOST } from '../queries/member-queries';
 import { useOffline } from '../session/use-offline';
 import { CenterMenu } from './center-menu';
@@ -15,7 +16,7 @@ import { useCenters } from './centers-provider';
 
 type Props = {
   title: string;
-  /** 이 탭의 내용을 읽는 조회와, 다시 읽지 못했을 때의 제목. 당겨서 새로고침하면 함께 읽는다. */
+  /** 이 탭의 내용을 읽는 조회와, 다시 읽지 못했을 때의 제목 */
   read?: { query: UseQueryResult<unknown>; failedTitle: string };
   children?: ReactNode;
 };
@@ -38,10 +39,6 @@ export function TabScreen({ title, read, children }: Props) {
       accessLost: read.query.data === ACCESS_LOST,
     },
   });
-  const refresh = () => {
-    void centers.refetch();
-    void read?.query.refetch();
-  };
 
   return (
     <>
@@ -56,7 +53,7 @@ export function TabScreen({ title, read, children }: Props) {
             onPressSettings={() => router.push('/settings')}
           />
         }
-        onRefresh={refresh}
+        onRefresh={memberQueries.readAgain}
         hasTabBar
         active={active}
       >

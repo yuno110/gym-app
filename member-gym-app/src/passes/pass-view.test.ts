@@ -56,22 +56,28 @@ test('기간은 종료일 당일, 이미 끝난 날, 시작 전, 다음 해를 �
 
 test('본문은 빈 목록과 실패를 구별하고, 있던 내용은 실패해도 남긴다', () => {
   const list = (passes: Pass[]) => ({ passes, manageableHolds: [] }) as PassList;
-  const idle = { isFetching: false, isError: false };
-  const error = { isFetching: false, isError: true };
+  const idle = { status: 'success', isFetching: false, errorUpdateCount: 0 } as const;
+  const error = { status: 'error', isFetching: false, errorUpdateCount: 1 } as const;
+  const first = { status: 'pending', isFetching: true, errorUpdateCount: 0 } as const;
   const kind = (read: Parameters<typeof getPassesView>[0], centers = idle) =>
     getPassesView(read, centers).kind;
 
-  assert.equal(kind({ isFetching: true, isError: false }), 'loading');
+  assert.equal(kind(first), 'loading');
   assert.equal(kind(error), 'failed');
+  // 라이브러리는 내용 없이 다시 읽기 시작하면 상태를 pending으로 되돌린다.
+  assert.equal(kind({ ...first, errorUpdateCount: 1 }), 'failed');
   assert.equal(kind({ ...idle, data: list([]) }), 'empty');
   assert.equal(kind({ ...error, data: list([count]) }), 'cards');
 });
 
 test('접근을 잃으면 09의 결과가 나올 때까지 내용을 가린다', () => {
-  const lost = { data: ACCESS_LOST, isFetching: false, isError: false } as const;
-  const kind = (centers: { isFetching: boolean; isError: boolean }) =>
-    getPassesView(lost, centers).kind;
-  assert.equal(kind({ isFetching: true, isError: false }), 'access-lost');
-  assert.equal(kind({ isFetching: false, isError: true }), 'centers-failed');
-  assert.equal(kind({ isFetching: false, isError: false }), 'failed');
+  const idle = { data: {}, status: 'success', isFetching: false, errorUpdateCount: 0 } as const;
+  const failed = { ...idle, status: 'error', errorUpdateCount: 1 } as const;
+  const lost = { ...idle, data: ACCESS_LOST } as const;
+  const kind = (centers: typeof idle | typeof failed, isFetching = false) =>
+    getPassesView(lost, { ...centers, isFetching }).kind;
+  assert.equal(kind(idle, true), 'access-lost');
+  assert.equal(kind(failed), 'centers-failed');
+  assert.equal(kind(failed, true), 'centers-failed');
+  assert.equal(kind(idle), 'failed');
 });
