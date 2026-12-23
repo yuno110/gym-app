@@ -1641,9 +1641,9 @@ const FLOW = {
       render: function () { return noCenter({ unread: true, bellNav: BELL_REJECTED, title: "등록된 센터가 없어요", body: noneBody({ card: myRequest("rejected") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } },
     { id: "none-rejected-read", group: "신청 카드", name: "센터 없음 + 거절됨 카드 · 거절 알림 읽은 뒤",
       next: [["지우기 08 → 09", "none"], ["다시 신청", "detail-rejected"], ["종 → 흐름 6 거절 알림(읽음)", "flow-6-alerts.html?s=inbox-rejected-read"]],
-      api: "거절 카드 CTR-07·SET-12 (startup-api-matrix.md:73) 09.requests → J,rejected · 29 또는 30 뒤 global_unread=false · 29·30은 서버 미구현, 구현 후 동작", cases: ["T25"],
+      api: "거절 카드 CTR-07·SET-12 (startup-api-matrix.md:73) 09.requests → J,rejected · 29 또는 30 뒤 global_unread=false", cases: ["T25"],
       refs: ["screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)", "screen-flows.md:198 29·30 뒤 28·09 갱신", "02 3.4 등록 거절 알림은 이동하지 않아요"],
-      note: "읽음 29·30은 서버 미구현, 구현 후 동작. 흐름 6에서 거절 알림을 29(항목) 또는 30(모두 읽음)으로 읽고 닫은 상태다. 거절 카드는 그대로이고 global_unread=false라 종 점이 없다. 종은 거절 알림이 읽음인 흐름 6 inbox-rejected-read로 간다.",
+      note: "흐름 6에서 거절 알림을 29(항목) 또는 30(모두 읽음)으로 읽고 닫은 상태다. 거절 카드는 그대로이고 global_unread=false라 종 점이 없다. 종은 거절 알림이 읽음인 흐름 6 inbox-rejected-read로 간다.",
       render: function () { return noCenter({ bellNav: BELL_REJECTED_READ, title: "등록된 센터가 없어요", body: noneBody({ card: myRequest("rejected") }), foot: btn("센터 검색", { kind: "secondary", go: "search" }) }); } }
   ]
 };

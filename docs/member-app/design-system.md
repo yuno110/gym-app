@@ -422,7 +422,7 @@ WCAG 2 상대 휘도로 계산하고 소수 둘째 자리에서 버렸다. 글�
 | 구조 | 행 전체가 버튼 하나. 최소 높이 60pt, 안쪽 `space-14`·`space-18`, 바탕 `surface`, 테두리 없음, 모서리 `radius-22`, 요소 사이 `space-12`. 왼쪽 본문(주 글 `body-16` 700, 보조 글 `label-14` `muted`) → (상태 칩) → 오른쪽 화살표 20pt `muted`. 행 사이 `space-10`. 누름은 바탕 `fill` |
 | 수업 | 일시 `label-14` 600 `muted` 고정폭을 위 줄에, 수업 이름을 아래 줄에([흐름 10](flows/flow-10-passes.html?s=hold-conflict-today) `hold-conflict-today`) |
 | 검색 결과 | 주 글은 센터 이름, 보조 글은 주소. 신청이 있으면 상태 칩(승인 대기 중)을 화살표 앞에 둔다 |
-| 알림 | 제목 700 → 본문 `body-15` → 시각 `label-14` `muted`(고정폭 숫자)와 읽음 여부를 한 줄에. 읽지 않음은 8pt 점 `warn`과 “읽지 않음” `small-13` 700 `warn`, 읽음은 “읽음” `small-13` `muted`. 최신순. 목록 위 한 줄에 목록 설명(왼쪽)과 모두 읽음(오른쪽 글자 버튼) |
+| 알림 | 제목 700 → 본문 `body-15`(둘 다 서버가 준 글이라 줄 수를 고정하지 않고 끝까지 보인다) → 시각 `label-14` `muted`(고정폭 숫자)와 읽음 여부를 한 줄에. 읽지 않음은 8pt 점 `warn`과 “읽지 않음” `small-13` 700 `warn`, 읽음은 “읽음” `small-13` `muted`. 최신순. 목록 위 한 줄에 목록 설명(왼쪽)과 모두 읽음(오른쪽 글자 버튼) |
 | 공지 | 주 글은 제목, 보조 글은 날짜. 고정 공지는 상태 칩 “고정”([미리보기](flows/parts-b.html?s=notices)) |
 | 일정 | 왼쪽에 날짜 칸(최소 50×54pt, 바탕 `accent-soft`, 모서리 `radius-16`, 월 `caption-12`·일 `heading-19` 800 `accent-text`) → 수업 이름과 시각 → 상태 칩([미리보기](flows/parts-b.html?s=schedule)) |
 | 묶은 목록 | 설정 메뉴·종류별 스위치처럼 짧은 줄은 흰 카드 하나(모서리 `radius-24`, 안쪽 `space-6`)에 모은다. 줄 최소 높이 56pt, 줄 사이 간격·구분선 없음([미리보기](flows/parts-b.html?s=settings)) |
