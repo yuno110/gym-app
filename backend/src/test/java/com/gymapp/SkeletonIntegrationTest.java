@@ -107,7 +107,7 @@ class SkeletonIntegrationTest {
 			// V36(앱 관리자 본인 기록)까지 적용된다. V1 객체 회귀는 아래 시험들이 그대로 본다.
 			assertThat(queryString(c, "select string_agg(version || ':' || success, ',' order by installed_rank) "
 					+ "from flyway.flyway_schema_history where version is not null"))
-				.isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true,9:true,10:true,11:true,12:true,13:true,14:true,15:true,16:true,17:true,18:true,19:true,20:true,21:true,22:true,23:true,24:true,25:true,26:true,27:true,28:true,29:true,30:true,31:true,32:true,33:true,34:true,35:true,36:true,37:true,38:true");
+				.isEqualTo("1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true,9:true,10:true,11:true,12:true,13:true,14:true,15:true,16:true,17:true,18:true,19:true,20:true,21:true,22:true,23:true,24:true,25:true,26:true,27:true,28:true,29:true,30:true,31:true,32:true,33:true,34:true,35:true,36:true,37:true,38:true,39:true");
 			assertThat(queryString(c, "show server_version")).startsWith("17.");
 			assertThat(queryString(c, "show timezone")).isEqualTo("Asia/Seoul");
 		}

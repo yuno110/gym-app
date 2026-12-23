@@ -59,7 +59,7 @@ class AdminPassIntegrationTest extends HoldPassSupport {
 		assertThat(remaining(p)).isEqualTo(10);
 		assertThat(passChanged(p)).isEqualTo(1);
 		assertThat(text("select body from app.notifications where pass_id = ? and kind = 'pass_changed'", p))
-			.contains("회수").contains("예약 취소 1건").contains("대기 종료 1건").contains("유지 예약 0건·유지 대기 0건");
+			.isEqualTo("시험 수강권이 회수됐어요. 예약 1건 취소, 대기 1건 종료");
 		assertThat(count("select count(*) from app.notifications where kind = 'booking_cancelled' and class_id = ?", l2))
 			.isEqualTo(1);
 		assertThat(count("select count(*) from app.notifications where kind = 'promoted' and class_id = ?", l2))
@@ -150,7 +150,7 @@ class AdminPassIntegrationTest extends HoldPassSupport {
 		assertThat(passChanged(p)).isEqualTo(2);
 		assertThat(text("""
 				select string_agg(body, ' | ') from app.notifications where pass_id = ? and kind = 'pass_changed'""", p))
-			.contains("예약 취소 1건").contains("유지 예약 1건·유지 대기 0건");
+			.contains("일, 예약 1건 취소");
 
 		// 같은 날짜는 효과가 없어 change_end(전후 같음)만 남고 pass_changed 는 보내지 않는다(M3)
 		ok(changeEnd(gym.admin(), gym.center(), p, d.plusDays(4), UUID.randomUUID()));
