@@ -142,8 +142,8 @@ class NoticeIntegrationTest extends NoticeSupport {
 			}
 			invalid(call("GET", adminBase(c) + "/announcements/x", actor.token(), null));
 		}
-		// 게시한 공지를 고치거나 지우는 경로는 없다.
-		for (String method : List.of("PUT", "PATCH", "DELETE")) {
+		// 수정은 PUT, 삭제는 POST …/delete뿐이다.
+		for (String method : List.of("PATCH", "DELETE")) {
 			assertThat(call(method, adminBase(c) + "/announcements/" + g, app.token(), notice("새 제목", "본문", true)).status()).isEqualTo(403);
 		}
 		assertThat(everything()).isEqualTo(before);
@@ -466,7 +466,7 @@ class NoticeIntegrationTest extends NoticeSupport {
 			.isZero();
 		assertThat(count("select count(*) from pg_class where relrowsecurity and relforcerowsecurity and oid in ('app.announcements'::regclass,"
 				+ "'app.notifications'::regclass,'app.command_results'::regclass)")).isEqualTo(3);
-		// 본문은 두 조회 소유자만 읽고, 처리자는 아무도 읽지 못하며, 고치거나 지울 수 있는 역할이 없다.
+		// 본문은 두 조회 소유자만 읽고, 처리자는 아무도 읽지 못한다. 고치는 역할은 업무 실행 하나이고(V38) 행을 지울 수 있는 역할은 없다.
 		assertThat(text("""
 				select string_agg(r.rolname||'='||a.attname,',' order by r.rolname,a.attname) from pg_roles r, pg_attribute a
 				where r.rolname like 'gym\\_%' and r.rolname<>'gym_deploy' and a.attrelid='app.announcements'::regclass and a.attnum>0
@@ -474,7 +474,12 @@ class NoticeIntegrationTest extends NoticeSupport {
 			.isEqualTo("gym_booking_read=body,gym_notice_read=body");
 		assertThat(count("""
 				select count(*) from pg_roles r where r.rolname like 'gym\\_%' and r.rolname<>'gym_deploy'
-				  and (has_any_column_privilege(r.oid,'app.announcements','UPDATE') or has_table_privilege(r.oid,'app.announcements','DELETE,TRUNCATE'))""")).isZero();
+				  and has_table_privilege(r.oid,'app.announcements','DELETE,TRUNCATE')""")).isZero();
+		assertThat(text("""
+				select string_agg(r.rolname||'='||a.attname,',' order by r.rolname,a.attname) from pg_roles r, pg_attribute a
+				where r.rolname like 'gym\\_%' and r.rolname<>'gym_deploy' and a.attrelid='app.announcements'::regclass and a.attnum>0
+				  and has_column_privilege(r.oid,a.attrelid,a.attnum,'UPDATE')"""))
+			.isEqualTo("gym_command_exec=body,gym_command_exec=deleted_at,gym_command_exec=is_pinned,gym_command_exec=title");
 		assertThat(text("""
 				select string_agg(a.attname,',' order by a.attname) from pg_attribute a where a.attrelid='app.notifications'::regclass and a.attnum>0
 				  and not a.attisdropped and has_column_privilege('gym_inbox_write',a.attrelid,a.attnum,'UPDATE')""")).isEqualTo("read_at");

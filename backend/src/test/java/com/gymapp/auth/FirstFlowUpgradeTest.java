@@ -176,7 +176,15 @@ class FirstFlowUpgradeTest {
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			seedPhone(s);
 			everyColumn = allColumns(s);
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("37")
+					.load().migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkPush(s);
+			seedAnnouncement(s);
+			everyColumn = allColumns(s);
 			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			checkAnnouncementEdit(s);
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			checkPush(s);
 			try (ResultSet rs = s.executeQuery("""
@@ -369,7 +377,7 @@ class FirstFlowUpgradeTest {
 		return rows(s, "-''status''-''status_version''");
 	}
 
-	/** V25의 두 열까지 모두 대조한다. V27이 더한 계정 이력의 event_id와 V32가 더한 원장의 취소 홀딩 열만 뺀다. */
+	/** V25의 두 열까지 모두 대조한다. V27이 더한 계정 이력의 event_id와 V32가 더한 원장의 취소 홀딩 열, V38이 더한 공지의 두 열만 뺀다. */
 	private static String allColumns(Statement s) throws Exception {
 		return rows(s, "");
 	}
@@ -381,7 +389,8 @@ class FirstFlowUpgradeTest {
 				  case when c.oid='app.centers'::regclass then '%s'
 				    when c.oid='private.staff_events'::regclass then '-''event_id'''
 				    when c.oid='private.auth_sessions'::regclass then '-''app_otp_at'''
-				    when c.oid='app.pass_ledger'::regclass then '-''cancelled_hold_id''' else '' end,c.oid::regclass) from pg_class c
+				    when c.oid='app.pass_ledger'::regclass then '-''cancelled_hold_id'''
+				    when c.oid=to_regclass('app.announcements') then '-''updated_at''-''deleted_at''' else '' end,c.oid::regclass) from pg_class c
 				where c.relkind='r' and c.relnamespace in ('app'::regnamespace,'private'::regnamespace) order by c.oid"""
 				.replace("then '%s'", "then '" + centerColumns + "'"))) {
 			while (rs.next()) {
@@ -774,6 +783,45 @@ class FirstFlowUpgradeTest {
 				select m.id,x.id,'ExponentPushToken[upgrade]','ios',now() from app.members m join private.auth_sessions x on x.account_id=m.auth_user_id
 				 where exists(select 1 from app.notifications n where n.member_id=m.id) order by m.id limit 1""");
 		assertThat(one(s, "select count(*)>0 from app.notifications n join app.push_devices d on d.member_id=n.member_id")).isEqualTo("t");
+	}
+
+	private static final String OLD_NOTICE = "00000000-0000-4000-8000-00000000b038";
+
+	/** V37까지 게시한 공지와 그 알림. */
+	private static void seedAnnouncement(Statement s) throws Exception {
+		s.execute("""
+				insert into app.announcements(id,center_id,admin_id,title,body,is_pinned,published_at,created_at)
+				  select '%s',c.id,a.id,'V38 전 공지','V38 전 본문',true,now()-interval '3 days',now()-interval '3 days'
+				    from app.centers c join app.center_admins a on a.center_id=c.id where c.name='기존 센터' order by a.id limit 1;
+				insert into app.notifications(member_id,center_id,kind,event_key,title,body,announcement_id)
+				  select m.id,a.center_id,'announcement','upgrade:notice','새 공지',a.title,a.id from app.members m,app.announcements a where a.id='%s'"""
+			.formatted(OLD_NOTICE, OLD_NOTICE));
+		assertThat(one(s, "select count(*)>0 from app.notifications where announcement_id='" + OLD_NOTICE + "'")).isEqualTo("t");
+	}
+
+	/** 있던 공지와 알림이 그대로이고 새 수정·삭제가 통한다. 모두 되돌린다. */
+	private static void checkAnnouncementEdit(Statement s) throws Exception {
+		assertThat(one(s, "select bool_and(updated_at=created_at and deleted_at is null)::text||count(*) from app.announcements")).isEqualTo("true1");
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at,app_otp_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day',now()) returning id");
+		String center = one(s, "select id from app.centers where name='기존 센터'");
+		String told = "select string_agg(to_jsonb(n)::text,',' order by n.id) from app.notifications n where announcement_id='" + OLD_NOTICE + "'";
+		String before = one(s, told);
+		String run = "select private.call_command(now(),'%s',gen_random_uuid(),'" + center + "','%s')";
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		assertThat(one(s, run.formatted("update_announcement", "{\"announcement_id\":\"" + OLD_NOTICE
+				+ "\",\"title\":\"고침\",\"body\":\"새 본문\",\"is_pinned\":false}"))).isEqualTo(OLD_NOTICE);
+		assertThat(one(s, "select x->>'title'||(x->>'body')||(x->>'isPinned') from private.get_center_announcement(now(),'" + center + "','"
+				+ OLD_NOTICE + "') x")).isEqualTo("고침새 본문false");
+		assertThat(one(s, run.formatted("delete_announcement", "{\"announcement_id\":\"" + OLD_NOTICE + "\"}"))).isEqualTo(OLD_NOTICE);
+		assertThat(one(s, "select private.list_center_announcements(now(),'" + center + "')")).isEqualTo("[]");
+		s.execute("reset role");
+		assertThat(one(s, "select num_nulls(title,body)::text||(deleted_at is not null) from app.announcements where id='" + OLD_NOTICE + "'"))
+			.isEqualTo("2true");
+		assertThat(one(s, told)).isEqualTo(before);
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}
 
 	/** 이미 쌓인 알림은 발송 대상이 되지 않고 새 알림만 된다. 기존 회원의 설정은 모두 켜짐이다. */

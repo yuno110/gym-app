@@ -139,6 +139,8 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			case "admin_cancel_wait" -> "/waitlist/" + body.remove("bookingId") + "/cancel";
 			case "set_attendance" -> "/bookings/" + body.remove("bookingId") + "/attendance";
 			case "publish_announcement" -> "/announcements";
+			case "update_announcement" -> "/announcements/" + body.remove("announcementId");
+			case "delete_announcement" -> "/announcements/" + body.remove("announcementId") + "/delete";
 			case "update_center_settings" -> "/settings";
 			case "create_class_template" -> "/class-templates";
 			case "update_class_template" -> "/class-templates/" + body.remove("classTemplateId");
@@ -151,7 +153,8 @@ abstract class CenterSuspensionSupport extends HoldPassSupport {
 			default -> throw new IllegalArgumentException(op);
 		};
 		boolean put = op.equals("change_pass_end") || op.equals("replace_coach_permissions") || op.equals("set_attendance")
-				|| op.equals("change_capacity") || op.equals("update_center_settings") || op.equals("update_class_template");
+				|| op.equals("change_capacity") || op.equals("update_center_settings") || op.equals("update_class_template")
+				|| op.equals("update_announcement");
 		return call(put ? "PUT" : op.equals("update_class") ? "PATCH" : "POST", path, actor.token(), body);
 	}
 

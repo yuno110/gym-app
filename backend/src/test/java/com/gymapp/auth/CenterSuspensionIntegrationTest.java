@@ -404,7 +404,12 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 
 	private int round;
 
-	/** 직원 변경 27개를 한 번씩 성공시킬 수 있는 독립된 대상. 사유는 앱 관리자에게만 붙인다. */
+	private UUID noticeId(Gym gym, String title) throws Exception {
+		return UUID.fromString(data(business(gym.admin(), gym.center(), "publish_announcement", map("title", title, "body", "본문", "isPinned",
+				false), UUID.randomUUID())).path("announcementId").asString());
+	}
+
+	/** 직원 변경 29개를 한 번씩 성공시킬 수 있는 독립된 대상. 사유는 앱 관리자에게만 붙인다. */
 	private List<Task> tasks(Gym gym) throws Exception {
 		UUID c = gym.center();
 		Member n = registered(gym);
@@ -431,6 +436,8 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		UUID spareForm = templateOk(gym.admin(), c, gym.classType(), "지울 템플릿");
 		Map<String, Object> changed = template(gym.classType(), "고친 템플릿");
 		changed.put("classTemplateId", form);
+		UUID post = noticeId(gym, "정지 전 공지");
+		UUID sparePost = noticeId(gym, "지울 공지");
 		// 같은 값은 입력 오류라 부를 때마다 다른 값을 만든다.
 		int remind = Integer.parseInt(text("select remind_before_min from app.center_settings where center_id=?", c)) + ++round;
 		return List.of(
@@ -459,6 +466,8 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 				new Task("deactivate_coach", map("accountId", coachId(c), "expectedVersion", 1), false),
 				new Task("reactivate_coach", map("accountId", idle, "expectedVersion", 2, "permissions", List.of("notice_read")), false),
 				new Task("publish_announcement", map("title", "정지 전후 공지", "body", "본문", "isPinned", false), true),
+				new Task("update_announcement", map("announcementId", post, "title", "고친 공지", "body", "본문", "isPinned", true), true),
+				new Task("delete_announcement", map("announcementId", sparePost), true),
 				new Task("update_center_settings", map("openBeforeMin", 10080, "bookBeforeMin", 60, "cancelBeforeMin", 120,
 						"remindBeforeMin", remind, "waitCapacity", 5), false),
 				new Task("create_class_template", template(gym.classType(), "새 템플릿"), true),
@@ -477,7 +486,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 		UUID c = gym.center();
 		Admin head = gym.admin();
 		Admin worker = coach(c, ALL_PERMISSIONS.toArray(String[]::new));
-		// 정지 전에 성공한 27개.
+		// 정지 전에 성공한 29개.
 		List<Task> earlier = tasks(gym);
 		List<UUID> keys = new ArrayList<>();
 		List<String> results = new ArrayList<>();
@@ -486,7 +495,7 @@ class CenterSuspensionIntegrationTest extends CenterSuspensionSupport {
 			keys.add(r);
 			results.add(target(data(business(head, c, task.op(), task.input(), r))));
 		}
-		assertThat(earlier).hasSize(27);
+		assertThat(earlier).hasSize(29);
 		List<Task> later = tasks(gym);
 		Gym other = newGym("다른 센터");
 		UUID lesson = newClassAt(gym, threeDays().plusSeconds(20000), threeDays().plusSeconds(23000), 1, 3, true);

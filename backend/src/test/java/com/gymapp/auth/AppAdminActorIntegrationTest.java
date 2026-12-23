@@ -149,11 +149,11 @@ class AppAdminActorIntegrationTest extends HoldPassSupport {
 		Admin mixed = new Admin(account, gym.admin().sessionId(), null, app.token());
 		fails("GA001", () -> command(mixed, c, "create_class_type", request, name));
 		fails("GA002", () -> command(app, c, "create_class_type", request, Map.of("name", "시험", "actor_id", qualification)));
-		// V22에서 연 다섯 업무와 V29의 출석, V31의 수업 변경, V32의 대신 홀딩 신청, V33의 공지, V34의 설정과 템플릿은 필수 입력이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
+		// V22에서 연 다섯 업무와 V29의 출석, V31의 수업 변경, V32의 대신 홀딩 신청, V33의 공지, V34의 설정과 템플릿, V38의 공지 수정·삭제는 필수 입력이 없으면 입력 오류다. 열지 않은 동작은 접수와 자격 판정 모두 거절한다.
 		for (String op : List.of("admin_cancel_booking", "revoke_pass", "admin_disconnect", "change_pass_end",
 				"adjust_uses", "set_attendance", "update_class", "change_capacity", "cancel_class",
 				"admin_create_hold", "publish_announcement", "update_center_settings", "create_class_template",
-				"update_class_template", "delete_class_template")) {
+				"update_class_template", "delete_class_template", "update_announcement", "delete_announcement")) {
 			fails("GA002", () -> command(app, c, op, request, Map.of()));
 		}
 		for (String op : List.of("reset_coach", "unknown")) {

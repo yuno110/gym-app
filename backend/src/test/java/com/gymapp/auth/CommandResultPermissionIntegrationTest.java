@@ -40,7 +40,9 @@ class CommandResultPermissionIntegrationTest extends CenterSuspensionSupport {
 		}
 		RIGHTS.put("admin_cancel_booking", "booking_manage");
 		RIGHTS.put("set_attendance", "attendance_write");
-		RIGHTS.put("publish_announcement", "notice_manage");
+		for (String op : List.of("publish_announcement", "update_announcement", "delete_announcement")) {
+			RIGHTS.put(op, "notice_manage");
+		}
 	}
 
 	private final ExecutorService pool = Executors.newFixedThreadPool(6);
@@ -137,6 +139,9 @@ class CommandResultPermissionIntegrationTest extends CenterSuspensionSupport {
 		UUID came = UUID.fromString(data(business(gym.admin(), c, "admin_book", map("centerMemberId", m.centerMemberId(), "classId", lesson,
 				"passId", newPass(gym, m, 5, null)), UUID.randomUUID())).path("bookingId").asString());
 		perform(log, worker, c, "publish_announcement", map("title", "공지", "body", "본문", "isPinned", false));
+		UUID notice = made(log);
+		perform(log, worker, c, "update_announcement", map("announcementId", notice, "title", "고친 공지", "body", "본문", "isPinned", true));
+		perform(log, worker, c, "delete_announcement", map("announcementId", notice));
 		perform(log, worker, c, "create_class_template", template(gym.classType(), "템플릿"));
 		UUID form = made(log);
 		Map<String, Object> edit = template(gym.classType(), "고친 템플릿");

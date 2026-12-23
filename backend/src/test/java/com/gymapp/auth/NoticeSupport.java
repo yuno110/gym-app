@@ -14,6 +14,10 @@ abstract class NoticeSupport extends CenterSuspensionSupport {
 
 	static final String PUBLISH = "publish_announcement";
 
+	static final String UPDATE = "update_announcement";
+
+	static final String DELETE = "delete_announcement";
+
 	static final String INBOX = "/api/v1/me/notifications";
 
 	static Map<String, Object> notice(Object title, Object body, Object pinned) {
@@ -28,6 +32,23 @@ abstract class NoticeSupport extends CenterSuspensionSupport {
 		JsonNode made = data(publish(actor, c, title, title + " 본문", pinned));
 		assertThat(made.propertyNames()).containsExactly("announcementId");
 		return UUID.fromString(made.path("announcementId").asString());
+	}
+
+	/** 수정 입력. X8에도 그대로 보낸다. */
+	static Map<String, Object> edited(UUID g, Object title, Object body, Object pinned) {
+		return map("announcementId", g, "title", title, "body", body, "isPinned", pinned);
+	}
+
+	Reply edit(Admin actor, UUID c, UUID g, String title, String body, boolean pinned) throws Exception {
+		return business(actor, c, UPDATE, edited(g, title, body, pinned), UUID.randomUUID());
+	}
+
+	Reply erase(Admin actor, UUID c, UUID g) throws Exception {
+		return business(actor, c, DELETE, map("announcementId", g), UUID.randomUUID());
+	}
+
+	static void gone(Reply reply) {
+		assertFailure(reply, 409, "ANNOUNCEMENT_DELETED");
 	}
 
 	Reply notices(String token, UUID c) throws Exception {
