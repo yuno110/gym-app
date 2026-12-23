@@ -6,6 +6,8 @@
 --   기기 토큰은 준비 역할만, 제목과 본문은 수신·복구 역할만 읽는다.
 -- · 시각은 Spring이 넘긴 t와 실제 시각 중 늦은 쪽이다. 서버 시계가 늦어도 수업 시작이 지난 알림을 보내지 않는다.
 -- 이미 있던 함수는 V8 core.disconnect, V26 get_profile, V34 get_command_result의 본문에 필요한 줄만 더했다.
+-- · 알림을 만드는 업무가 이제 23을 잠그므로 23을 지우는 일과 교착하지 않게 V2 auth_set_password, V3 remove_device, V6 request_withdrawal,
+--   V13 register_device·prune_notifications, V36 prune_auth의 잠그는 줄만 고쳤다(10절).
 do $$
 declare
   r text;
@@ -25,7 +27,8 @@ begin
     end if;
   end loop;
   execute format('grant gym_deploy, gym_actor_check, gym_command_exec, gym_result_read, gym_member_read, gym_member_write, gym_push_create, '
-    'gym_push_claim, gym_push_prepare, gym_push_finish, gym_push_read, gym_push_resume, gym_push_stop to %I with inherit false, set true',
+    'gym_push_claim, gym_push_prepare, gym_push_finish, gym_push_read, gym_push_resume, gym_push_stop, gym_auth, gym_auth_prune, '
+    'gym_device_write, gym_notification_prune, gym_withdrawal to %I with inherit false, set true',
     current_user);
 end $$;
 set role gym_push_create; alter default privileges revoke execute on functions from public; reset role;
@@ -41,7 +44,8 @@ set role gym_deploy;
 grant usage on schema app, private to gym_push_create, gym_push_claim, gym_push_prepare, gym_push_finish, gym_push_read, gym_push_resume,
   gym_push_stop;
 grant create on schema private to gym_result_read, gym_member_read, gym_member_write, gym_push_create, gym_push_claim, gym_push_prepare,
-  gym_push_finish, gym_push_read, gym_push_resume, gym_push_stop;
+  gym_push_finish, gym_push_read, gym_push_resume, gym_push_stop, gym_auth, gym_auth_prune, gym_device_write, gym_notification_prune,
+  gym_withdrawal;
 grant create on schema core to gym_command_exec;
 
 create table app.notification_preferences (
@@ -177,6 +181,21 @@ create policy outbox_push_stop_select on app.push_outbox for select to gym_push_
   using (status in ('pending','sending') or (status='skipped' and lease_until is null));
 create policy outbox_push_stop_update on app.push_outbox for update to gym_push_stop
   using (status in ('pending','sending')) with check (status='skipped' and lease_until is null);
+-- 23은 24보다 먼저 잠그기만 한다. 토큰은 읽지 못하고 고치거나 지우지 못한다. 10절의 잠금 함수도 이 권한을 쓴다.
+grant select(id,member_id,session_id),update(id) on app.push_devices to gym_push_stop;
+create policy devices_push_stop on app.push_devices for select to gym_push_stop using (true);
+create policy devices_push_stop_lock on app.push_devices for update to gym_push_stop using (true) with check (false);
+
+-- 정리 작업이 남이 잡은 행을 건너뛰게 하는 잠금. 고치지는 못한다.
+grant update(id) on app.notifications to gym_notification_prune;
+create policy notifications_prune_lock on app.notifications for update to gym_notification_prune
+  using (created_at<=statement_timestamp()-interval '720 hours') with check (false);
+grant select(notification_id),update(id) on app.push_outbox to gym_notification_prune;
+create policy outbox_prune_read on app.push_outbox for select to gym_notification_prune using (true);
+create policy outbox_prune_lock on app.push_outbox for update to gym_notification_prune using (true) with check (false);
+grant update(id) on private.auth_sessions to gym_auth_prune;
+create policy auth_sessions_prune_lock on private.auth_sessions for update to gym_auth_prune
+  using (expires_at<=statement_timestamp()) with check (false);
 
 -- 31과 X2: 본인의 01.push_enabled와 22만.
 grant update(push_enabled) on app.members to gym_member_write;
@@ -438,7 +457,12 @@ begin
      or p_result is null or p_result not in ('sent','retry','failed','unregistered') or (p_result<>'sent' and p_error_code is null) then
     raise exception 'finish_push: 인자 오류' using errcode='GA002';
   end if;
-  perform 1 from app.push_devices d where d.id=p_device_id for no key update;
+  -- 지울 기기는 처음부터 삭제할 세기로 잠근다. 24를 쥔 채 23의 잠금을 올리면 23 → 24로 잠그는 해제와 교착한다.
+  if p_result='unregistered' then
+    perform 1 from app.push_devices d where d.id=p_device_id for update;
+  else
+    perform 1 from app.push_devices d where d.id=p_device_id for no key update;
+  end if;
   perform 1 from app.push_outbox q where q.id=p_outbox_id and q.status='sending' and q.approved_attempt=p_attempt for update;
   t := greatest(p_now,clock_timestamp());
   perform 1 from app.push_outbox q where q.id=p_outbox_id and q.device_id=p_device_id and q.status='sending' and q.attempts=p_attempt
@@ -491,7 +515,11 @@ begin
     raise exception 'finish_receipt: 인자 오류' using errcode='GA002';
   end if;
   select q.device_id into v_device from app.push_outbox q where q.id=p_outbox_id;
-  perform 1 from app.push_devices d where d.id=v_device for no key update;
+  if p_result='unregistered' then
+    perform 1 from app.push_devices d where d.id=v_device for update;
+  else
+    perform 1 from app.push_devices d where d.id=v_device for no key update;
+  end if;
   select q.ticket_registered_at,q.attempts into v_registered,v_attempts from app.push_outbox q
    where q.id=p_outbox_id and q.status='sent' and q.ticket_id=p_ticket_id for update;
   if not found then return 0; end if;
@@ -624,6 +652,8 @@ begin
   if p_center_id is null or p_member_id is null then
     raise exception 'skip_disconnected_push: 인자 오류' using errcode='22023';
   end if;
+  -- 뒤이은 해제 알림이 23을 잠그므로 여기서 먼저 잠가 23 → 24 순서를 지킨다.
+  perform 1 from app.push_devices d where d.member_id=p_member_id order by d.id for key share;
   update app.push_outbox q set status='skipped',lease_until=null from app.notifications n
     where n.member_id=p_member_id and n.center_id=p_center_id and n.kind not in ('registration','disconnected')
       and q.notification_id=n.id and q.member_id=n.member_id and q.status in ('pending','sending');
@@ -836,13 +866,331 @@ begin
 end $$;
 reset role;
 
+-- 10. 23을 지우는 일의 잠금. 업무는 알림을 만들 때마다 그 회원의 23을 KEY SHARE로 잠그고 커밋까지 쥔다. 여러 회원에게 차례로 알리면
+--     23을 잡는 순서가 회원 순서라 id순이 아니다. 그래서 23을 둘 이상 지우는 쪽이 하나를 쥔 채 다른 하나를 기다리지 않는다.
+--     세션까지 지우는 일은 01 → 32 → 23 → 24 순서다.
+set role gym_push_stop;
+-- 이 세션들의 23을 한꺼번에 잠근다. 하나라도 잡혀 있으면 잡은 것을 모두 놓고 다시 시도한다. 2초가 지나면 잠금 대기 초과(55P03)다.
+create function private.lock_push_devices(p_sessions uuid[]) returns void
+  language plpgsql volatile security definer set search_path='' set lock_timeout='2s' as $$
+declare
+  v_until timestamptz := clock_timestamp()+interval '2 seconds';
+begin
+  -- 하나뿐이면 쥔 채 기다릴 것이 없으므로 그냥 기다린다.
+  if (select count(*) from app.push_devices d where d.session_id=any(p_sessions))<2 then
+    perform 1 from app.push_devices d where d.session_id=any(p_sessions) for update;
+    return;
+  end if;
+  loop
+    begin
+      perform 1 from app.push_devices d where d.session_id=any(p_sessions) order by d.id for update nowait;
+      return;
+    exception when lock_not_available then
+      if clock_timestamp()>=v_until then raise; end if;
+    end;
+    perform pg_sleep(0.01);
+  end loop;
+end $$;
+-- 이 세션들 가운데 23이 없거나 기다리지 않고 잠근 것만 돌려준다. 정기 정리가 쓴다.
+create function private.free_push_sessions(p_sessions uuid[]) returns uuid[]
+  language plpgsql volatile security definer set search_path='' as $$
+declare
+  v_locked uuid[] := array(select d.session_id from app.push_devices d where d.session_id=any(p_sessions) for update skip locked);
+begin
+  return array(select unnest(p_sessions) except
+    (select d.session_id from app.push_devices d where d.session_id=any(p_sessions) except select unnest(v_locked)));
+end $$;
+revoke all on function private.lock_push_devices(uuid[]),private.free_push_sessions(uuid[]) from public;
+grant execute on function private.lock_push_devices(uuid[]) to gym_auth, gym_device_write;
+grant execute on function private.free_push_sessions(uuid[]) to gym_auth_prune;
+reset role;
+
+set role gym_auth;
+-- 한 계정의 32를 id순으로, 이어 그 23을 잠근다. p_keep은 남길 세션이다.
+create function private.lock_account_sessions(p_account_id uuid,p_keep uuid) returns void
+  language plpgsql volatile security definer set search_path='' set lock_timeout='2s' as $$
+begin
+  perform private.lock_push_devices(array(select x.id from private.auth_sessions x
+    where x.account_id=p_account_id and x.id is distinct from p_keep order by x.id for update));
+end $$;
+revoke all on function private.lock_account_sessions(uuid,uuid) from public;
+grant execute on function private.lock_account_sessions(uuid,uuid) to gym_withdrawal;
+-- 다른 세션을 지우기 전에 잠근다(한 줄).
+create or replace function private.auth_set_password(
+    p_password_hash text, p_expected_changed_at timestamptz, p_now timestamptz, p_otp_window_seconds integer,
+    p_password_window_seconds integer)
+  returns integer
+  language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  a record;
+  s private.auth_sessions;
+  v_deleted integer;
+begin
+  if p_password_hash is null or pg_catalog.length(p_password_hash) = 0 or p_now is null
+     or p_otp_window_seconds is null or p_otp_window_seconds <= 0
+     or p_password_window_seconds is null or p_password_window_seconds <= 0 then
+    raise exception 'auth_set_password: 인자 오류' using errcode = 'GA002';
+  end if;
+  select * into a from private.request_actor();
+  perform private.lock_account(a.user_id);
+  s := private.auth_actor_session(p_now, 'member_app', true);
+  -- 판정 경계는 Spring RecentAuthentication 과 같다(확인 시각 ≤ 지금, 지난 시간 < 허용 시간).
+  if not ((s.otp_verified_at is not null and s.otp_verified_at <= p_now
+           and s.otp_verified_at > p_now - pg_catalog.make_interval(secs => p_otp_window_seconds))
+          or (s.password_verified_at is not null and s.password_verified_at <= p_now
+              and s.password_verified_at > p_now - pg_catalog.make_interval(secs => p_password_window_seconds))) then
+    raise exception 'auth_set_password: 최근 인증번호·비밀번호 확인 없음' using errcode = 'GA003';
+  end if;
+  if not exists (select 1 from private.accounts x where x.id = s.account_id and x.kind = 'member'
+                   and x.password_changed_at is not distinct from p_expected_changed_at) then
+    raise exception 'auth_set_password: 비밀번호가 바뀜' using errcode = 'GA005';
+  end if;
+  update private.accounts set password_hash = p_password_hash, password_changed_at = p_now where id = s.account_id;
+  perform private.lock_account_sessions(s.account_id, s.id);
+  delete from private.auth_sessions where account_id = s.account_id and id <> s.id;
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end $$;
+reset role;
+
+set role gym_device_write;
+-- 로그아웃은 23보다 32를 먼저 잠근다(한 줄).
+create or replace function private.remove_device(p_device_id uuid, p_now timestamptz)
+  returns integer
+  language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  s record;
+  v_member uuid;
+  v_deleted integer;
+begin
+  select * into s from private.actor_session(p_now);
+  select m.id into v_member from app.members m where m.auth_user_id = s.account_id for no key update;
+  if v_member is null then
+    return 0;
+  end if;
+  perform 1 from private.auth_sessions x where x.id = s.session_id for update;
+  if p_device_id is null
+     and exists (select 1 from app.push_devices d where d.member_id = v_member and d.session_id = s.session_id) then
+    raise exception 'remove_device: 등록된 기기가 있는데 V 생략' using errcode = 'GA005';
+  end if;
+  delete from app.push_devices d where d.member_id = v_member and d.session_id = s.session_id;
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end $$;
+-- 자기 기기와 이 토큰의 기기를 한꺼번에 잠근다(23을 잠그는 문장만 바꿨다).
+create or replace function private.register_device(
+    p_token text, p_platform text, p_reset boolean, p_request_id uuid, p_now timestamptz)
+  returns uuid
+  language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  s record;
+  v_member uuid;
+  v_input jsonb;
+  v_hash bytea;
+  v_prev record;
+  v_keep uuid;
+  v_new uuid;
+begin
+  if p_token is null or pg_catalog.length(pg_catalog.btrim(p_token)) = 0 or pg_catalog.length(p_token) > 4096
+     or p_platform is null or p_platform not in ('ios', 'android') or p_reset is null or p_request_id is null
+     or p_now is null then
+    raise exception 'register_device: 인자 오류' using errcode = 'GA002';
+  end if;
+  select * into s from private.actor_session(p_now);
+  select m.id into v_member from app.members m where m.auth_user_id = s.account_id;
+  if v_member is null then
+    raise exception 'register_device: 가입 미완료' using errcode = 'GA008';
+  end if;
+  v_input := pg_catalog.jsonb_build_object('token', p_token, 'platform', p_platform, 'reset', p_reset);
+  v_hash := private.command_input_hash(v_input || pg_catalog.jsonb_build_object('session_id', s.session_id));
+
+  perform private.lock_request_key('member', v_member, 'register_device', p_request_id);
+  select rr.state, rr.result_code, rr.result_ref into v_prev
+    from private.resolve_result('member', v_member, 'register_device', p_request_id, v_hash) rr;
+  if found then
+    if v_prev.state = 'CONFLICT' then
+      raise exception 'register_device: 같은 요청 키의 다른 입력' using errcode = 'GA006';
+    end if;
+    return v_prev.result_ref;
+  end if;
+
+  perform 1 from app.members m where m.id = v_member and m.auth_user_id = s.account_id for no key update;
+  if not found then
+    -- (c) 탈퇴 경합: 세션이 없으면 actor_session 이 GA001 을 낸다
+    perform private.actor_session(p_now);
+    raise exception 'register_device: 회원 변경' using errcode = 'GA005';
+  end if;
+  -- (b) 23 보다 먼저 32 를 잡는다
+  perform 1 from private.auth_sessions x where x.id = s.session_id and x.account_id = s.account_id for key share;
+  if not found then
+    raise exception 'register_device: 세션 없음' using errcode = 'GA001';
+  end if;
+  select * into s from private.actor_session(p_now);
+
+  perform pg_catalog.pg_advisory_xact_lock(private.lock_namespace('push_token'),
+            private.hash_lock_key(pg_catalog.sha256(pg_catalog.convert_to(p_token, 'UTF8'))));
+  perform private.lock_push_devices(array(select d.session_id from app.push_devices d
+   where (d.member_id = v_member and d.session_id = s.session_id) or d.token = p_token));
+
+  begin
+    select d.id into v_keep from app.push_devices d
+     where d.member_id = v_member and d.session_id = s.session_id and d.token = p_token and not p_reset;
+    if v_keep is not null then
+      update app.push_devices d
+         set platform = p_platform,
+             registered_at = greatest(p_now, d.registered_at + interval '1 microsecond')
+       where d.id = v_keep;
+      v_new := v_keep;
+    else
+      delete from app.push_devices d where (d.member_id = v_member and d.session_id = s.session_id) or d.token = p_token;
+      insert into app.push_devices (member_id, session_id, token, platform, registered_at)
+      values (v_member, s.session_id, p_token, p_platform, p_now)
+      returning id into v_new;
+    end if;
+    insert into app.command_results (actor_kind, actor_id, operation, request_id, input_hash, result_code, result_ref,
+                                     device_session_id)
+    values ('member', v_member, 'register_device', p_request_id, v_hash, 'OK', v_new, s.session_id);
+  exception when foreign_key_violation then
+    raise exception 'register_device: 세션 없음' using errcode = 'GA001';
+  end;
+  return v_new;
+end $$;
+reset role;
+
+set role gym_withdrawal;
+-- 회원을 지우기 전에 32와 23을 잠근다(한 줄).
+create or replace function private.request_withdrawal(p_now timestamptz, p_password_window_seconds integer)
+  returns void
+  language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  s record;
+  v_m record;
+  v_deleted integer;
+  v_centers uuid[];
+  v_members uuid[];
+  i integer;
+begin
+  if p_now is null or p_password_window_seconds is null or p_password_window_seconds <= 0 then
+    raise exception 'request_withdrawal: 인자 오류' using errcode = 'GA002';
+  end if;
+  select * into s from private.actor_session(p_now);
+  perform private.lock_account(s.account_id);
+  select * into s from private.actor_session(p_now);
+  if not private.is_recent(s.password_verified_at, p_password_window_seconds, p_now) then
+    raise exception 'request_withdrawal: 최근 비밀번호 확인 없음' using errcode = 'GA003';
+  end if;
+  select m.id, m.name, m.phone, m.birth_date, m.gender into v_m
+    from app.members m where m.auth_user_id = s.account_id for no key update;
+  if v_m.id is null then
+    raise exception 'request_withdrawal: 가입 미완료' using errcode = 'GA008';
+  end if;
+  perform 1 from app.centers c
+   where c.id in (select cm.center_id from app.center_members cm where cm.member_id = v_m.id
+                  union select j.center_id from app.join_requests j where j.member_id = v_m.id)
+   order by c.id for no key update;
+  select pg_catalog.array_agg(cm.center_id order by cm.center_id), pg_catalog.array_agg(cm.id order by cm.center_id)
+    into v_centers, v_members
+    from app.center_members cm where cm.member_id = v_m.id and cm.status = 'active';
+  insert into app.member_snapshots (center_id, center_member_id, name, phone, birth_date, gender, captured_at, reason,
+                                    snapshot_no)
+  select cm.center_id, cm.id, v_m.name, v_m.phone, v_m.birth_date, v_m.gender, p_now, 'withdrawal',
+         coalesce((select pg_catalog.max(x.snapshot_no) from app.member_snapshots x where x.center_member_id = cm.id), 0) + 1
+    from app.center_members cm where cm.member_id = v_m.id and cm.status = 'active';
+  update app.center_members cm set status = 'withdrawn', member_id = null, sort_order = null, withdrawn_at = p_now
+   where cm.member_id = v_m.id;
+  for i in 1 .. coalesce(pg_catalog.array_length(v_centers, 1), 0) loop
+    perform private.close_withdrawn_bookings(v_centers[i], v_members[i], p_now);
+  end loop;
+  delete from app.join_requests j where j.member_id = v_m.id and j.status = 'pending';
+  delete from app.command_results r where r.actor_kind = 'member' and r.actor_id = v_m.id;
+  perform private.lock_account_sessions(s.account_id, null);
+  delete from app.members m where m.id = v_m.id;
+  delete from private.accounts a where a.id = s.account_id;
+  get diagnostics v_deleted = row_count;
+  if v_deleted <> 1 then
+    raise exception 'request_withdrawal: 계정 삭제 실패' using errcode = 'GA005';
+  end if;
+end $$;
+reset role;
+
+-- 두 정리는 남이 잡은 행을 기다리지 않고 다음 차례로 미룬다. 기다리지 않으므로 어떤 순서로 겹쳐도 교착하지 않는다.
+set role gym_notification_prune;
+create or replace function private.prune_notifications(p_now timestamptz) returns integer
+  language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  v_id uuid;
+  n integer := 0;
+begin
+  perform private.require_job_context();
+  for v_id in select id from app.notifications where created_at <= p_now - interval '720 hours' order by id loop
+    perform 1 from app.notifications where id = v_id for update skip locked;
+    continue when not found;
+    continue when (select count(*) from app.push_outbox q where q.notification_id = v_id)
+      > (select count(*) from (select 1 from app.push_outbox q where q.notification_id = v_id for update skip locked) x);
+    delete from app.notifications where id = v_id and created_at <= p_now - interval '720 hours';
+    if found then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+reset role;
+set role gym_auth_prune;
+create or replace function private.prune_auth(p_now timestamptz, p_retention_seconds bigint) returns integer
+  language plpgsql volatile security definer set search_path = '' set lock_timeout = '2s' as $$
+declare
+  cutoff timestamptz;
+  year_ago timestamptz;
+  n integer;
+  changed integer;
+begin
+  perform private.require_job_context();
+  if p_now is null or not pg_catalog.isfinite(p_now) or p_retention_seconds is null or p_retention_seconds < 604800 then
+    raise exception '인증 보관 기간 오류' using errcode = 'GA002';
+  end if;
+  cutoff := least(p_now, statement_timestamp()) - pg_catalog.make_interval(secs => p_retention_seconds);
+  year_ago := (least(p_now, statement_timestamp()) at time zone 'Asia/Seoul' - interval '1 year') at time zone 'Asia/Seoul';
+  delete from private.auth_sessions where id = any(private.free_push_sessions(
+    array(select x.id from private.auth_sessions x where x.expires_at <= p_now for update skip locked)));
+  get diagnostics n = row_count;
+  delete from private.auth_refresh_tokens where expires_at <= p_now;
+  get diagnostics changed = row_count;
+  n := n + changed;
+  delete from private.otp_challenges where sent_at <= cutoff;
+  get diagnostics changed = row_count;
+  n := n + changed;
+  delete from private.password_failures where failed_at <= cutoff;
+  get diagnostics changed = row_count;
+  n := n + changed;
+  update private.admin_otp_challenges set state = 'closed', secret = null, key_no = null where state = 'open' and expires_at <= p_now;
+  delete from private.admin_otp_challenges where expires_at <= p_now - interval '24 hours';
+  get diagnostics changed = row_count;
+  n := n + changed;
+  update private.admin_otp_replacements set state = 'expired', secret = null, key_no = null where state = 'pending' and expires_at <= p_now;
+  delete from private.admin_otp_replacements where expires_at <= year_ago;
+  get diagnostics changed = row_count;
+  n := n + changed;
+  delete from private.admin_security_events where occurred_at <= year_ago;
+  get diagnostics changed = row_count;
+  n := n + changed;
+  delete from private.app_admin_activities where occurred_at <= year_ago;
+  get diagnostics changed = row_count;
+  n := n + changed;
+  -- 먼저 대기 중인 조회가 자기 판정 시각에 유효한 행을 셀 때까지 36의 경계 행을 지우지 않는다.
+  perform pg_catalog.pg_advisory_xact_lock(private.lock_namespace('phone_status'), 0);
+  delete from private.phone_status_lookups where checked_at <= least(p_now, statement_timestamp()) - interval '24 hours';
+  get diagnostics changed = row_count;
+  return n + changed;
+end $$;
+reset role;
+
 set role gym_deploy;
 revoke create on schema private from gym_result_read, gym_member_read, gym_member_write, gym_push_create, gym_push_claim, gym_push_prepare,
-  gym_push_finish, gym_push_read, gym_push_resume, gym_push_stop;
+  gym_push_finish, gym_push_read, gym_push_resume, gym_push_stop, gym_auth, gym_auth_prune, gym_device_write, gym_notification_prune,
+  gym_withdrawal;
 revoke create on schema core from gym_command_exec;
 reset role;
 do $$ begin
   execute format('grant gym_deploy, gym_actor_check, gym_command_exec, gym_result_read, gym_member_read, gym_member_write, gym_push_create, '
-    'gym_push_claim, gym_push_prepare, gym_push_finish, gym_push_read, gym_push_resume, gym_push_stop to %I with inherit false, set false',
+    'gym_push_claim, gym_push_prepare, gym_push_finish, gym_push_read, gym_push_resume, gym_push_stop, gym_auth, gym_auth_prune, '
+    'gym_device_write, gym_notification_prune, gym_withdrawal to %I with inherit false, set false',
     current_user);
 end $$;

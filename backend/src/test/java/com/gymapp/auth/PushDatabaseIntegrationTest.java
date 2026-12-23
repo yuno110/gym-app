@@ -41,7 +41,7 @@ class PushDatabaseIntegrationTest extends PushSupport {
 				from pg_proc p where p.pronamespace='private'::regnamespace and (p.proname like '%push%' or p.proname like '%\\_receipt%')"""))
 			.isEqualTo("claim_push:gym_push_claim:da claim_receipts:gym_push_finish:da close_push:gym_push_claim:da "
 					+ "create_push_outbox:gym_push_create:d- due_push:gym_push_claim:da finish_push:gym_push_finish:da "
-					+ "finish_receipt:gym_push_finish:da prepare_push:gym_push_prepare:da push_kinds:gym_deploy:i- "
+					+ "finish_receipt:gym_push_finish:da free_push_sessions:gym_push_stop:d- lock_push_devices:gym_push_stop:d- prepare_push:gym_push_prepare:da push_kinds:gym_deploy:i- "
 					+ "push_preference_input:gym_deploy:i- push_receivable:gym_deploy:i- push_retry_delay:gym_deploy:i- "
 					+ "read_push:gym_push_read:da resume_push:gym_push_resume:da set_push_preferences:gym_member_write:da "
 					+ "skip_disconnected_push:gym_push_stop:d-");
@@ -65,8 +65,9 @@ class PushDatabaseIntegrationTest extends PushSupport {
 	void eachStageReadsAndWritesOnlyItsColumns() throws Exception {
 		assertThat(columns("app.push_devices", "SELECT")).isEqualTo("gym_push_create=id,member_id,session_id "
 				+ "gym_push_finish=id,registered_at,session_id gym_push_prepare=id,member_id,platform,registered_at,session_id,token "
-				+ "gym_push_read=id,member_id,registered_at,session_id gym_push_resume=id,member_id,registered_at,session_id");
-		assertThat(columns("app.push_devices", "UPDATE")).isEqualTo("gym_push_create=id gym_push_finish=id gym_push_prepare=id");
+				+ "gym_push_read=id,member_id,registered_at,session_id gym_push_resume=id,member_id,registered_at,session_id "
+				+ "gym_push_stop=id,member_id,session_id");
+		assertThat(columns("app.push_devices", "UPDATE")).isEqualTo("gym_push_create=id gym_push_finish=id gym_push_prepare=id gym_push_stop=id");
 		String content = "body,center_id,class_date,class_id,created_at,id,kind,member_id,announcement_id,pass_id,push_before,registration_result,title";
 		String sorted = String.join(",", List.of(content.split(",")).stream().sorted().toList());
 		assertThat(columns("app.notifications", "SELECT")).isEqualTo("gym_push_prepare=center_id,created_at,id,kind,member_id,push_before "
@@ -82,6 +83,32 @@ class PushDatabaseIntegrationTest extends PushSupport {
 				+ ") and has_table_privilege(r.oid,'app.push_devices','DELETE')")).isEqualTo("gym_push_finish");
 		assertThat(count("select count(*) from pg_roles r where r.rolname in (" + ROLES + ") and has_table_privilege(r.oid,'app.push_outbox','DELETE')"))
 			.isZero();
+	}
+
+	/** 다시 만든 기존 함수의 소유자와 실행권은 그대로이고, 잠금용으로 더한 권한으로는 아무것도 고치지 못한다. */
+	@Test
+	void lockHelpersOnlyLockAndReplacedFunctionsKeepTheirOwners() throws Exception {
+		assertThat(text("""
+				select string_agg(p.proname||':'||p.proowner::regrole||':'||(select string_agg(a.grantee::regrole::text,',' order by a.grantee::regrole::text)
+				  from aclexplode(p.proacl) a where a.grantee<>p.proowner),' ' order by p.proname) from pg_proc p where p.pronamespace='private'::regnamespace
+				  and p.prosecdef and p.proname in ('auth_set_password','free_push_sessions','lock_account_sessions','lock_push_devices','prune_auth',
+				    'prune_notifications','register_device','remove_device','request_withdrawal')"""))
+			.isEqualTo("auth_set_password:gym_auth:gym_app free_push_sessions:gym_push_stop:gym_auth_prune "
+					+ "lock_account_sessions:gym_auth:gym_withdrawal lock_push_devices:gym_push_stop:gym_auth,gym_device_write "
+					+ "prune_auth:gym_auth_prune:gym_app prune_notifications:gym_notification_prune:gym_app register_device:gym_device_write:gym_app "
+					+ "remove_device:gym_device_write:gym_auth request_withdrawal:gym_withdrawal:gym_app");
+		for (String lock : List.of("gym_push_stop app.push_devices", "gym_notification_prune app.push_outbox",
+				"gym_notification_prune app.notifications", "gym_auth_prune private.auth_sessions")) {
+			String[] name = lock.split(" ");
+			assertThat(text("select string_agg(a.attname,',') from pg_attribute a where a.attrelid=?::regclass and a.attnum>0 "
+					+ "and has_column_privilege(?,a.attrelid,a.attnum,'UPDATE')", name[1], name[0])).as(lock).isEqualTo("id");
+			assertThat(text("select string_agg(pg_get_expr(p.polwithcheck,p.polrelid),',') from pg_policy p where p.polrelid=?::regclass "
+					+ "and p.polcmd='w' and ?::regrole=any(p.polroles)", name[1], name[0])).as(lock).isEqualTo("false");
+		}
+		assertThat(count("select count(*) from pg_roles r where r.rolname in ('gym_auth','gym_auth_prune','gym_device_write',"
+				+ "'gym_notification_prune','gym_withdrawal') and has_schema_privilege(r.oid,'private','CREATE')")).isZero();
+		assertThat(count("select count(*) from pg_auth_members m where m.roleid in (select oid from pg_roles where rolname in ('gym_auth',"
+				+ "'gym_auth_prune','gym_device_write','gym_notification_prune','gym_withdrawal')) and (m.set_option or m.inherit_option)")).isZero();
 	}
 
 	@Test
