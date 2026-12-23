@@ -190,7 +190,7 @@ admin-gym-webapp/
 | AW-31 | `…/members/:centerMemberId/passes/:passId` | `member_read`, `pass_read` |
 | AW-20 | `/centers/:centerId/classes?date=&view=` | `schedule_read` |
 | AW-21 | `…/classes/new?date=&copy=&template=&type=` | `class_manage` |
-| AW-22 | `…/classes/:classId` | `schedule_read` |
+| AW-22 | `…/classes/:classId?date=&view=` | `schedule_read` |
 | AW-23 | `…/classes/:classId/edit` | `class_manage` |
 | AW-24 | `…/class-types` | `class_manage` |
 | AW-28, AW-29 | `…/class-templates`, `…/new`, `…/:classTemplateId/edit` | `class_manage` |
@@ -202,6 +202,7 @@ admin-gym-webapp/
 
 - 이 표의 `…`는 같은 줄기의 앞 주소다. `/platform/centers/:centerId/edit`, `/centers/:centerId/members/…`처럼 이어 읽는다.
 - 권한 칸의 조건은 코치에게만 적용한다. 최고 관리자와 센터를 고른 앱 관리자는 센터 화면을 모두 연다. AW-27은 주소가 없는 창이다.
+- AW-20과 AW-22의 `date`는 고른 날짜(`YYYY-MM-DD`), `view`는 보기(`day` 하루, `week` 주)다. 상세에도 두는 것은 새로고침하거나 일정으로 돌아가도 고른 날짜와 보기가 남게 하려는 것이다.
 - **주소에 넣지 않는 것** · 이름, 번호, 생년월일, 검색어, 사유, 아이디, 비밀번호.
 - PC의 목록과 상세는 같은 화면의 두 자리이고 주소는 상세의 것을 쓴다. 휴대폰과 태블릿은 상세만 그린다. 뒤로 가기가 목록으로 온다.
 
@@ -486,18 +487,29 @@ type Outcome<R> =
 
 ### 4.12 공통 부품
 
-모양과 동작은 [시안의 공통 부품](flows/README.md#공통-부품-쓰는-법)과 [입력 화면 부품](flows/README.md#입력-화면-부품)이 기준이다. 표에 있는 것은 새로 만들지 말고 이것을 쓴다.
+모양과 동작은 [시안의 공통 부품](flows/README.md#공통-부품-쓰는-법)과 [입력 화면 부품](flows/README.md#입력-화면-부품)이 기준이다. 표에 있는 것은 새로 만들지 말고 이것을 쓴다. 쓰는 법은 [웹앱 README](../../admin-gym-webapp/README.md#화면과-시험)에 있다.
 
 | 부품 | 하는 일 | 만드는 작업 | 쓰는 화면 |
 |---|---|---|---|
 | `AppFrame`, `TopBar`, `Rail`, `SubNav`, `TabBar`, `Drawer` | 화면 틀 | 1-4 | 로그인 전, 필수 변경, 담당 센터 없음(AW-03)을 뺀 모두. AW-03은 `TopBar`와 `AccountMenu`만 쓴다 |
 | `CenterSwitch` | 앱 관리자 모드, 대상 센터, 전환 | 1-4, 동작 1-5 | 센터 화면 전부 |
 | `AccountMenu` | 계정 메뉴 | 1-4 | 모두 |
+| `ActionButton`, `Notice`, `Spinner` | 버튼, 안내 상자, 돌아가는 표시 | 1-3 | 모든 화면 |
+| `useScreenTitle`, `useOneAtATime` | 화면이 바뀌면 제목에 초점, 연타 막기 | 1-3 | 모든 화면 |
+| `ActionLink`, `IconButton` | 버튼처럼 보이는 링크, 아이콘만 있는 버튼 | 1-4 | 모든 화면 |
+| `MenuPanel`, `PageDialog` | 펼침 메뉴, 휴대폰에서 화면 전체를 쓰는 창 | 1-4 | 상단 바와 계정 메뉴, 창을 쓰는 화면 |
+| `FullPane` | 한 열 화면의 폭별 여백 | 1-4 | 목록과 상세로 나누지 않는 화면 |
 | `StateBlock` | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | 1-4 | 모든 조회 화면 |
 | `Toast` | 4초 뒤 사라지는 결과 알림 | 1-4 | 모든 변경 화면 |
 | `SplitView` | 목록과 상세의 폭별 배치 | 1-5 | AW-10·12·20·40·51·70·74 |
-| `SearchField` | 받은 배열 거르기, 검색 | 1-5 | 목록 화면 |
+| `ListHead` | 목록의 제목, 건수, 버튼, 검색 자리 | 1-5 | `SplitView`의 목록 |
+| `SearchField`, `useListSearch` | 검색 칸, 받은 배열 거르기 | 1-5 | 목록 화면 |
+| `Chip` | 짧은 상태 표시 | 1-5 | 상태를 보이는 모든 화면 |
 | `Paged` | 긴 목록 나눠 그리기 | 2-1 | AW-12·60, 기록 |
+| `ListRow`, `RowLink` | 누르면 상세가 열리는 목록의 줄. 휴대폰에서는 카드 | 2-1 | AW-12·20과 뒤 단계의 목록 |
+| `DetailBack` | 상세에서 목록으로 가는 상단 바의 뒤로 가기. 1024px부터 보이지 않는다 | 2-1 | AW-13·22와 뒤 단계의 상세 |
+| `Panel` | 제목이 있는 상세의 구역 | 2-1 | AW-13·22와 뒤 단계의 상세 |
+| `ExpandButton` | 휴대폰 카드에서 할 일을 펼치는 이름 | 2-1 | AW-13의 예약, AW-22의 명단 |
 | `lib`의 날짜·번호 표시 함수 | 한국 날짜와 시각, 번호 꼴 | 2-1 | 2-1 뒤의 모든 화면 |
 | `SmallDialog` | 휴대폰에서도 가운데 작은 창 | 3-1 | [작은 창을 쓰는 곳](#layout) |
 | `ConfirmDialog` | 확인, 처리 중, 바뀜, 결과 모름 | 3-1 | 변경 화면 |
