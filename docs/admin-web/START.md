@@ -25,13 +25,8 @@
    git log -1 --oneline origin/main
    ```
 
-3. **시작 조건을 확인한다.** 백엔드가 로컬 시험용 자료를 넣는 도구를 `main`에 올린 뒤에 웹앱 개발을 시작하기로 했다(사용자 확정). 2026-12-23에는 아직 없고 이름도 정해지지 않았다. 최신 `main`에서 다음을 본다.
-   - [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)과 [로컬 준비](../backend/local-setup.md)에 센터·관리자 계정·회원·수업 같은 시험용 자료를 한 번에 넣는 방법이 새로 적혔는가
-   - `git log --oneline 5015544..origin/main -- backend docs/backend`에 그 도구를 더한 커밋이 있는가
-
-   SQL을 한 줄씩 직접 넣는 기존 예시와 `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
-4. 도구가 있으면 3절부터 이어 간다. 없으면 코드를 시작하지 말고 "백엔드의 시험용 자료 도구가 아직 올라오지 않았다"고 사용자에게 알리고 어떻게 할지 묻는다.
-5. 터미널에서 `orca --help`가 되는지 본다. AGENTS.md의 워커 규칙은 Orca를 쓰는 PC를 전제로 한다. Orca가 없을 때 어떻게 할지는 정해지지 않았으니 **없으면 사용자에게 묻는다.**
+3. **바로 시작한다.** 로컬 시험용 자료 도구는 백엔드가 곧 `main`에 추가한다. 그 전에는 기본 틀·로그인·센터 확인부터 만든다([6절](#order)). 로그인에 쓸 계정은 [5절의 로컬 계정 만들기](#accounts)로 만든다. 도구가 올라왔는지는 [backend/README의 로컬 실행](../../backend/README.md#로컬-실행)과 `git log --oneline 5015544..origin/main -- backend docs/backend`로 본다. `supabase/` 폴더의 옛 시드는 이 도구가 아니다.
+4. Orca를 쓴다. [AGENTS.md](../../AGENTS.md)의 워커 규칙을 그대로 따른다.
 
 <a id="read"></a>
 
@@ -98,8 +93,27 @@
 
    `GYM_SERVER_ADDRESS`는 이 PC에서만 접속되게 한다. 빼면 같은 와이파이의 다른 기기에도 열린다.
 3. 다른 창에서 `curl http://localhost:8080/actuator/health`의 `status`가 `UP`인지 본다. PowerShell에서는 `curl.exe`로 적는다.
-4. 시험용 자료를 넣는다. **명령은 백엔드가 도구를 올린 뒤 이 자리에 채운다.** 그 전에는 2절에서 확인한 백엔드 문서를 따른다.
+4. 로그인할 계정이 없으면 아래 [로컬 계정 만들기](#accounts)를 한 번 한다. 회원·수업 같은 시험용 자료를 넣는 명령은 백엔드가 도구를 올린 뒤 이 자리에 채운다.
 5. 끝낼 때는 서버 창에서 `Ctrl+C`를 누른다. DB만 멈추려면 `docker compose stop`이다. `docker compose down -v`는 넣은 자료를 모두 지운다.
+
+<a id="accounts"></a>
+
+**로컬 계정 만들기** · DB에 한 번만 하면 된다. 명령의 원본은 [관리자 인증 실행](../../backend/README.md#admin-auth)이고, 아래 순서는 2026-12-23에 Windows의 빈 임시 DB에서 확인했다.
+
+1. **앱 관리자** · 서버를 한 번 띄워 DB 표가 만들어진 뒤, 다른 PowerShell 창의 `backend/`에서 실행한다. 로컬에서는 DB 배포 계정 `postgres`를 운영 접속 계정으로 쓴다.
+
+   ```powershell
+   .\gradlew.bat bootJar
+   $env:GYM_OPERATOR_DB_URL="jdbc:postgresql://127.0.0.1:55432/gym"
+   $env:GYM_OPERATOR_DB_USER="postgres"
+   java -jar build/libs/gym-backend-0.0.1-SNAPSHOT.jar admin-bootstrap create
+   ```
+
+   아이디, DB 비밀번호, 새 비밀번호, 확인을 차례로 묻는다. DB 비밀번호는 [application-local.yml](../../backend/src/main/resources/application-local.yml)의 `flyway.password` 기본값이다. 아이디는 영문·숫자·점·밑줄·하이픈 4~30자, 비밀번호는 8자 이상에 영문 대문자·소문자·숫자·특수문자를 모두 넣는다. **직접 입력하는 창에서만 돌아간다.** 에이전트는 일반 명령 실행 대신 `orca terminal create`로 연 창에 `orca terminal send`로 입력하고, 이 PC에서만 쓸 아이디와 비밀번호를 정해 사용자에게 알려 준다.
+2. **첫 로그인** · 비밀번호 다음에 QR이 나온다. 사용자가 휴대폰의 인증 앱으로 스캔하고 6자리를 넣는다. 등록은 처음 한 번이다. 다시 등록하려면 위 명령의 끝을 `admin-bootstrap recover --reset-otp`로 바꾼다.
+3. **센터와 최고 관리자** · 앱 관리자로 [센터 생성 AM4](../backend/07-api-specification.md#platform-centers), [최고 관리자 발급 AM-head](../backend/07-api-specification.md#staff-accounts)를 차례로 부른다. 발급 응답에 한 번만 나오는 임시 비밀번호로 로그인해 새 비밀번호로 바꾸고 다시 로그인하면 된다. 코치는 최고 관리자가 ST2로 발급한다.
+
+센터와 직원 계정을 만드는 화면은 나중에 만든다. 그 전에는 [생성 클라이언트](../../contracts/README.md#admin-auth)를 부르는 작은 스크립트를 커밋하지 않고 쓴다. 브라우저 밖에서는 `Origin: http://localhost:5173`과 `X-Admin-Request: 1` 헤더를 직접 넣고, 로그인 응답의 쿠키를 QR·번호 확인 호출에 이어 보낸다. 앱 관리자 로그인의 6자리는 사용자에게 받는다.
 
 **비밀값** · 로컬은 저장소에 있는 개발용 기본값으로 켜지므로 만들 것이 없다. 이 값은 운영에 쓰지 않는다. 바꿔야 하면 `backend/.env`나 환경 변수에만 두고 문서·커밋·대화에 값을 적지 않는다. 이름은 [설정과 비밀값](../../backend/README.md#설정과-비밀값), 인증 앱 열쇠를 만드는 법은 [인증 앱의 열쇠](../../backend/README.md#admin-otp-keys)에 있다.
 
@@ -121,7 +135,7 @@
 3. 출석 체크, 대리 취소, 폐강, 공지
 4. 나머지 베타 화면. 범위는 [화면 목록](screen-flows.md#screens)의 "베타" 표시를 따른다. 순서는 정해지지 않아 3을 마칠 때 사용자에게 제안하고 정한다.
 
-[제안] 한 번에 한 묶음씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. 첫 묶음은 1이다. 시작할 때 묶음의 범위와 끝났다고 볼 기준을 사용자에게 확인받는다.
+[제안] 한 번에 한 묶음씩 끝내고 사용자가 화면을 본 뒤 다음으로 간다. 첫 묶음은 1이고 따로 묻지 않고 시작한다. 빌드가 되고, 앱 관리자와 최고 관리자가 로컬 서버에 로그인해 각자의 센터 확인까지 가면 끝난 것으로 본다. 다음 묶음부터는 화면을 보여 줄 때 범위를 함께 정한다.
 
 회원 앱에서 예약까지 확인하는 단계는 회원 앱이 준비된 뒤에 한다. 그 전에는 관리자 화면과 서버 응답으로 확인한다.
 
