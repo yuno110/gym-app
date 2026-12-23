@@ -7,19 +7,19 @@ import { ChoiceList } from '../components/choice-list';
 import { DatePickerSheet } from '../components/date-picker-sheet';
 import { InlineAction } from '../components/inline-action';
 import { Notice } from '../components/notice';
-import { RuleChecklist } from '../components/rule-checklist';
 import { CloseBar, Screen } from '../components/screen';
 import { Text } from '../components/text';
 import { TextButton } from '../components/text-button';
 import { TextField } from '../components/text-field';
 import { isRealDate, koreanToday } from '../dates/calendar';
+import { getRequestView, type RequestResult } from '../otp/otp-view';
+import { PasswordFields } from '../password/password-fields';
 import { formatPhone } from '../session/login-form';
 import { useOffline } from '../session/use-offline';
 import { space } from '../theme/sizes';
 import {
   checkInfo,
   formatBirthDate,
-  getRequestView,
   latestBirthDate,
   type SignupInfo,
 } from './signup-form';
@@ -30,8 +30,7 @@ type Props = {
   info: SignupInfo;
   onChange: (change: Partial<SignupInfo>) => void;
   busy: boolean;
-  registered: boolean;
-  failed: boolean;
+  result: RequestResult | null;
   limitedSeconds: number;
   onRequest: () => void;
   onBack: () => void;
@@ -44,8 +43,7 @@ export function InfoStep({
   info,
   onChange,
   busy,
-  registered,
-  failed,
+  result,
   limitedSeconds,
   onRequest,
   onBack,
@@ -53,22 +51,16 @@ export function InfoStep({
 }: Props) {
   const today = koreanToday();
   const { offline, recheck } = useOffline();
-  const { rules, errors, disabledReason } = checkInfo(info, today);
-  const view = getRequestView({
-    formReason: disabledReason,
-    offline,
-    limitedSeconds,
-    failed,
-    registered,
-  });
+  const { errors, disabledReason } = checkInfo(info, today);
+  const view = getRequestView({ formReason: disabledReason, offline, limitedSeconds, result });
   /** 아직 치는 중인 칸은 틀렸다고 하지 않는다. */
-  const [left, setLeft] = useState({ confirm: false, name: false });
+  const [leftName, setLeftName] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const passwordField = useRef<TextInputInstance>(null);
-  const confirmField = useRef<TextInputInstance>(null);
   const nameField = useRef<TextInputInstance>(null);
   const birthDateField = useRef<TextInputInstance>(null);
 
+  const registered = result === 'registered';
   const locked = busy || registered;
 
   return (
@@ -111,39 +103,16 @@ export function InfoStep({
           onChangeText={(text) => onChange({ phone: formatPhone(text) })}
           onSubmitEditing={() => passwordField.current?.focus()}
         />
-        <TextField
+        <PasswordFields
           ref={passwordField}
           label="비밀번호"
-          password
-          autoComplete="new-password"
-          textContentType="newPassword"
-          returnKeyType="next"
+          password={info.password}
+          confirm={info.confirm}
+          onChange={onChange}
           disabled={locked}
-          value={info.password}
-          onChangeText={(password) => onChange({ password })}
-          onSubmitEditing={() => confirmField.current?.focus()}
+          returnKeyType="next"
+          onSubmit={() => nameField.current?.focus()}
         />
-        <View style={styles.confirm}>
-          <TextField
-            ref={confirmField}
-            label="비밀번호 확인"
-            secret
-            autoComplete="new-password"
-            textContentType="newPassword"
-            returnKeyType="next"
-            disabled={locked}
-            error={left.confirm ? errors.confirm : undefined}
-            value={info.confirm}
-            onChangeText={(confirm) => onChange({ confirm })}
-            onBlur={() => setLeft({ ...left, confirm: true })}
-            onSubmitEditing={() => nameField.current?.focus()}
-          />
-          <RuleChecklist
-            label="비밀번호 조건"
-            rules={rules}
-            idle={info.password === '' && info.confirm === ''}
-          />
-        </View>
       </Card>
       <Card content="fields">
         <TextField
@@ -153,10 +122,10 @@ export function InfoStep({
           textContentType="name"
           returnKeyType="next"
           disabled={locked}
-          error={left.name ? errors.name : undefined}
+          error={leftName ? errors.name : undefined}
           value={info.name}
           onChangeText={(name) => onChange({ name })}
-          onBlur={() => setLeft({ ...left, name: true })}
+          onBlur={() => setLeftName(true)}
           onSubmitEditing={() => birthDateField.current?.focus()}
         />
         <TextField
@@ -212,6 +181,5 @@ export function InfoStep({
 }
 
 const styles = StyleSheet.create({
-  confirm: { gap: space.s14 },
   gender: { gap: space.s8 },
 });

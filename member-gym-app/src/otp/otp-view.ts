@@ -92,10 +92,76 @@ function getNotice({ limited, resendLost, reauth }: Input, wait: string | null):
 }
 
 /** 발송 제한 안내. 번호를 넣는 화면과 문자 확인 화면이 함께 쓴다. */
-export function limitedNotice(wait: string) {
+function limitedNotice(wait: string) {
   return {
     kind: 'info',
     title: '지금은 인증번호를 보낼 수 없어요',
     description: `${wait} 뒤에 다시 받을 수 있어요.`,
   } as const;
+}
+
+/**
+ * 인증번호를 받으려던 결과. registered·not-member: 가입 여부가 맞지 않아 보내지 않음,
+ * failed: 01이나 A1의 실패, reauth: 인증한 지 10분이 지나 번호부터 다시 받음
+ */
+export type RequestResult = 'registered' | 'not-member' | 'failed' | 'reauth';
+
+type RequestInput = {
+  /** 입력이 덜 됐거나 잘못된 까닭 */
+  formReason?: string;
+  offline: boolean;
+  /** 발송 제한(429)이 풀릴 때까지 남은 초. 제한이 없으면 0이다. */
+  limitedSeconds: number;
+  result: RequestResult | null;
+};
+
+export type RequestView = Pick<OtpView, 'notice' | 'disabledReason'>;
+
+const resultNotices: Record<RequestResult, RequestView['notice']> = {
+  registered: {
+    kind: 'info',
+    title: '이미 가입된 번호예요',
+    description: '이 번호로 로그인해 주세요.',
+  },
+  'not-member': {
+    kind: 'info',
+    title: '가입된 계정이 없어요',
+    description: '이 번호로 회원가입할 수 있어요.',
+  },
+  failed: {
+    kind: 'warn',
+    title: '번호를 확인하지 못했어요',
+    description: '연결을 확인한 뒤 다시 시도해 주세요.',
+  },
+  reauth: {
+    kind: 'warn',
+    title: '인증한 지 10분이 지났어요',
+    description: '비밀번호를 바꾸려면 새 인증번호를 받아 주세요.',
+  },
+};
+
+/** 번호를 넣는 화면의 인증번호 받기 버튼과 그 결과 안내. 가입과 비밀번호 찾기가 함께 쓴다. */
+export function getRequestView(input: RequestInput): RequestView {
+  const { formReason, offline, limitedSeconds, result } = input;
+  const notice = result ? resultNotices[result] : undefined;
+  // 이 두 결과에서는 인증번호를 받지 않고 로그인이나 가입으로 간다.
+  if (result === 'registered' || result === 'not-member') return { notice };
+  if (offline) {
+    return {
+      notice: {
+        kind: 'warn',
+        title: '인터넷에 연결되어 있지 않아요',
+        description: '연결되면 다시 시도해 주세요.',
+      },
+      disabledReason: '연결되면 인증번호를 받을 수 있어요',
+    };
+  }
+  if (limitedSeconds > 0) {
+    const wait = waitLabel(limitedSeconds);
+    return {
+      notice: limitedNotice(wait),
+      disabledReason: `${wait} 뒤에 인증번호를 받을 수 있어요`,
+    };
+  }
+  return { notice, disabledReason: formReason };
 }

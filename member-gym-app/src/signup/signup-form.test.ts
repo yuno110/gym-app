@@ -5,7 +5,6 @@ import {
   checkInfo,
   emptyInfo,
   formatBirthDate,
-  getRequestView,
   latestBirthDate,
   type SignupInfo,
 } from './signup-form.ts';
@@ -22,10 +21,6 @@ const filled: SignupInfo = {
 };
 const check = (change: Partial<SignupInfo>, today = TODAY) =>
   checkInfo({ ...filled, ...change }, today);
-const failedRules = (change: Partial<SignupInfo>) =>
-  check(change)
-    .rules.filter((rule) => !rule.ok)
-    .map((rule) => rule.label);
 
 test('모두 맞으면 보낼 수 있고, 빠진 것이 있으면 막는다', () => {
   assert.equal(check({}).disabledReason, undefined);
@@ -43,26 +38,15 @@ test('모두 맞으면 보낼 수 있고, 빠진 것이 있으면 막는다', ()
   }
 });
 
-test('비밀번호 조건을 하나씩 판정한다', () => {
-  const both = (password: string) => ({ password, confirm: password });
-  assert.deepEqual(failedRules({}), []);
-  assert.deepEqual(failedRules(both('Abc123!')), ['8자 이상']);
-  assert.deepEqual(failedRules(both('abcd1234!')), ['영문 대문자']);
-  assert.deepEqual(failedRules(both('ABCD1234!')), ['영문 소문자']);
-  assert.deepEqual(failedRules(both('Abcdefgh!')), ['숫자']);
-  assert.deepEqual(failedRules(both('Abcd12345')), ['특수문자']);
-  // 빈칸과 한글은 특수문자가 아니다. 서버의 목록과 같다.
-  assert.deepEqual(failedRules(both('Abcd1234 가')), ['특수문자']);
-  for (const special of '!@#$%^&*()_+-=[]{};\'\\:"|<>?,./`~') {
-    assert.deepEqual(failedRules(both(`Abcd1234${special}`)), [], special);
+test('비밀번호가 약하거나 너무 길거나 확인과 다르면 막는다', () => {
+  const long = `Aa1!${'a'.repeat(69)}`;
+  for (const change of [
+    { password: 'abcd1234!', confirm: 'abcd1234!' },
+    { password: long, confirm: long },
+    { confirm: 'Abcd1234' },
+  ]) {
+    assert.equal(check(change).disabledReason, '표시된 항목을 고쳐 주세요');
   }
-});
-
-test('비밀번호 확인이 다르면 표시하고 막는다', () => {
-  const result = check({ confirm: 'Abcd1234' });
-  assert.equal(result.errors.confirm, '비밀번호가 일치하지 않아요');
-  assert.equal(result.disabledReason, '표시된 항목을 고쳐 주세요');
-  assert.equal(result.rules.at(-1)?.ok, false);
 });
 
 test('잘못 채운 칸이 있으면 빈 칸보다 먼저 알린다', () => {
@@ -98,28 +82,6 @@ test('생년월일은 숫자만 받아 하이픈을 넣는다', () => {
   assert.equal(formatBirthDate('200005'), '2000-05');
   assert.equal(formatBirthDate('2000.05.06'), '2000-05-06');
   assert.equal(formatBirthDate('2000-'), '2000');
-});
-
-test('인증번호 받기의 안내와 사유', () => {
-  const view = (change: object) =>
-    getRequestView({
-      offline: false,
-      limitedSeconds: 0,
-      failed: false,
-      registered: false,
-      ...change,
-    });
-  assert.deepEqual(view({}), { notice: undefined, disabledReason: undefined });
-  assert.equal(view({ offline: true }).disabledReason, '연결되면 인증번호를 받을 수 있어요');
-  assert.equal(view({ registered: true }).notice?.title, '이미 가입된 번호예요');
-  // 통신에 실패하면 막지 않고 다시 누르게 한다.
-  assert.equal(view({ failed: true }).notice?.title, '번호를 확인하지 못했어요');
-  assert.equal(view({ failed: true }).disabledReason, undefined);
-
-  const limited = view({ limitedSeconds: 1441 });
-  assert.equal(limited.notice?.description, '25분 뒤에 다시 받을 수 있어요.');
-  assert.equal(limited.disabledReason, '25분 뒤에 인증번호를 받을 수 있어요');
-  assert.match(view({ limitedSeconds: 3601 }).disabledReason ?? '', /^2시간 뒤에/);
 });
 
 test('동의는 원문의 ID에 묶여서, 원문이 바뀌면 풀린다', () => {

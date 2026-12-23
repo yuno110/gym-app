@@ -27,13 +27,18 @@ function NoCenterBar() {
   return <TabHeader onPressSettings={() => router.push('/settings')} />;
 }
 
-/** 09를 처음 읽는 중. 방금 가입했으면 그 결과부터 알린다. */
+const finishedTexts = {
+  signup: { title: '회원가입', notice: '가입이 완료됐어요' },
+  reset: { title: '비밀번호 찾기', notice: '비밀번호를 바꿨어요' },
+};
+
+/** 09를 처음 읽는 중. 방금 가입하거나 비밀번호를 바꿨으면 그 결과부터 알린다. */
 export function CentersLoadingScreen() {
   const state = useSessionState();
-  const joined = state.kind === 'signed-in' && state.joined;
+  const finished = state.kind === 'signed-in' && state.finished && finishedTexts[state.finished];
   return (
-    <Screen title={joined ? '회원가입' : undefined} bar={joined ? undefined : <NoCenterBar />}>
-      {joined && <Notice kind="ok" title="가입이 완료됐어요" />}
+    <Screen title={finished ? finished.title : undefined} bar={finished ? undefined : <NoCenterBar />}>
+      {finished && <Notice kind="ok" title={finished.notice} />}
       <Loading text="등록된 센터를 확인하는 중" />
     </Screen>
   );

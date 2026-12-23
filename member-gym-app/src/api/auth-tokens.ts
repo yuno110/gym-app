@@ -4,14 +4,21 @@ import type { ApiResult } from './result';
 /** 어느 로그인인지 가리키는 값. userId는 문서의 U, sessionId는 S다. */
 export type LoginOwner = { userId: string; sessionId: string };
 
-/** 가입 도중의 로그인이 어디까지 왔는지. verified: 인증번호 확인을 마침, submitting: 가입 요청(03)을 보냄 */
-export type SignupStep = 'verified' | 'submitting';
+/**
+ * 가입이나 비밀번호 찾기가 어디까지 왔는지. verified: 인증번호 확인을 마침,
+ * submitting: 마지막 요청(가입 03, 찾기 A4)을 보냈고 결과를 아직 모름
+ */
+export type PendingStep =
+  | 'signup-verified'
+  | 'signup-submitting'
+  | 'reset-verified'
+  | 'reset-submitting';
 
 /**
  * 휴대폰의 보호 저장소에 두는 값. 접근 토큰은 메모리에만 둔다.
- * 가입을 마칠 때까지 signup이 있다. 한 덩어리로 저장하므로 어느 로그인의 가입인지 어긋나지 않는다.
+ * 가입이나 찾기를 마칠 때까지 pending이 있다. 한 덩어리로 저장하므로 어느 로그인의 것인지 어긋나지 않는다.
  */
-export type SavedLogin = LoginOwner & { refreshToken: string; signup?: SignupStep };
+export type SavedLogin = LoginOwner & { refreshToken: string; pending?: PendingStep };
 
 /** dropped: 로그인이 없거나 끝내는 중이라 보내지 않았거나, 그사이 로그인이 바뀌어 응답을 버렸다. */
 export type MemberResult<T> = ApiResult<T> | { kind: 'dropped' };
@@ -111,12 +118,12 @@ export function createAuthTokens({ store, refresh, onGone }: Options) {
     },
 
     /** 로그인(A3)이나 인증번호 확인(A2)에 성공한 값을 저장한 뒤 쓰기 시작한다. */
-    async begin(data: Login, signup?: SignupStep) {
+    async begin(data: Login, pending?: PendingStep) {
       const saved: SavedLogin = {
         userId: data.authUserId,
         sessionId: data.sessionId,
         refreshToken: data.refreshToken,
-        ...(signup && { signup }),
+        ...(pending && { pending }),
       };
       await store.writeLogin(saved);
       login = { ...saved, accessToken: data.accessToken };
@@ -124,14 +131,14 @@ export function createAuthTokens({ store, refresh, onGone }: Options) {
       renewalLost = false;
     },
 
-    /** 가입 도중의 로그인이면 어디까지 왔는지 */
-    signupStep: () => login?.signup,
+    /** 가입이나 찾기 도중의 로그인이면 어디까지 왔는지 */
+    pendingStep: () => login?.pending,
 
-    /** 가입 단계를 저장한다. 저장하지 못하면 단계를 바꾸지 않고 오류를 낸다. undefined는 가입을 마쳤다는 뜻이다. */
-    async setSignupStep(signup: SignupStep | undefined) {
+    /** 도중 기록을 저장한다. 저장하지 못하면 단계를 바꾸지 않고 오류를 낸다. undefined는 마쳤다는 뜻이다. */
+    async setPendingStep(pending: PendingStep | undefined) {
       if (!login) return;
       const { userId, sessionId, refreshToken, accessToken } = login;
-      const saved = { userId, sessionId, refreshToken, ...(signup && { signup }) };
+      const saved = { userId, sessionId, refreshToken, ...(pending && { pending }) };
       await store.writeLogin(saved);
       login = { ...saved, accessToken };
     },

@@ -9,6 +9,7 @@ import {
   signupStatus as readSignupStatus,
   verifyOtp as sendOtpCode,
   type Login,
+  type OtpVerifyRequest,
   type Registration,
   type SignupRequest,
   type SignupStatus,
@@ -26,17 +27,24 @@ export function isRegistered(phone: string): Promise<ApiResult<Registration>> {
   return callApi((signal) => readRegistered({ body: { phone }, signal }));
 }
 
-/** A1. 가입용 인증번호를 문자로 보낸다. 저절로 다시 부르지 않는다. */
-export function sendOtp(phone: string): Promise<ApiResult<unknown>> {
-  return callApi((signal) => requestOtp({ body: { phone, purpose: 'sign_in' }, signal }));
+/** 인증번호를 받는 까닭. sign_in: 가입, reset: 비밀번호 찾기 */
+export type OtpPurpose = OtpVerifyRequest['purpose'];
+
+/** A1. 인증번호를 문자로 보낸다. 저절로 다시 부르지 않는다. */
+export function sendOtp(phone: string, purpose: OtpPurpose): Promise<ApiResult<unknown>> {
+  return callApi((signal) => requestOtp({ body: { phone, purpose }, signal }));
 }
 
-/** A2. 가입용 인증번호를 확인하고 로그인을 받는다. */
-export function verifyOtp(phone: string, code: string): Promise<ApiResult<Login>> {
-  return callApi((signal) => sendOtpCode({ body: { phone, code, purpose: 'sign_in' }, signal }));
+/** A2. 인증번호를 확인하고 로그인을 받는다. */
+export function verifyOtp(
+  phone: string,
+  code: string,
+  purpose: OtpPurpose,
+): Promise<ApiResult<Login>> {
+  return callApi((signal) => sendOtpCode({ body: { phone, code, purpose }, signal }));
 }
 
-/** A4. 인증번호로 받은 로그인에 비밀번호를 정한다. */
+/** A4. 인증번호로 받은 로그인에 비밀번호를 정한다. 저절로 다시 부르지 않는다. */
 export function setPassword(accessToken: string, password: string): Promise<ApiResult<unknown>> {
   return callApi((signal) => sendPassword({ auth: accessToken, body: { password }, signal }));
 }

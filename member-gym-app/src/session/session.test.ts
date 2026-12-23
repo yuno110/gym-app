@@ -54,7 +54,7 @@ function createServer() {
       sessions.delete(access.split('/')[0]);
       return success({});
     },
-    // 가입은 signup-session.test.ts에서 시험한다.
+    // 가입은 pending-session.test.ts에서 시험한다.
     verifyOtp: async () => assert.fail('A2'),
     setPassword: async () => assert.fail('A4'),
     completeSignup: async () => assert.fail('03'),
@@ -296,7 +296,7 @@ test('가입 미완료면 이번 세션을 끝낸 뒤 가입 첫 화면으로 �
   ]);
   assert.deepEqual(phone.disk, { login: null, ending: null });
   session.leaveStopped();
-  assert.deepEqual(session.getState(), { kind: 'signed-out', signup: true });
+  assert.deepEqual(session.getState(), { kind: 'signed-out', open: 'signup' });
 });
 
 test('02가 ACCESS_DENIED면 이번 세션을 끝내고 로그인 화면에 알린다', async () => {

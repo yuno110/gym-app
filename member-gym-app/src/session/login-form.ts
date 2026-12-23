@@ -11,6 +11,11 @@ export function toPhoneNumber(phone: string): string {
   return phone.replaceAll('-', '');
 }
 
+/** 화면에 보이는 꼴의 번호를 다 넣었는지 */
+export function isPhone(phone: string): boolean {
+  return /^010-\d{4}-\d{4}$/.test(phone);
+}
+
 type Input = {
   phone: string;
   password: string;
@@ -43,7 +48,7 @@ export function getLoginView(input: Input): LoginView {
     };
   }
 
-  const isFilled = /^010\d{8}$/.test(toPhoneNumber(phone)) && password !== '';
+  const isFilled = isPhone(phone) && password !== '';
   const disabledReason = isFilled ? undefined : '휴대폰 번호와 비밀번호를 입력해 주세요';
 
   if (failure?.kind === 'rejected' && failure.status === 429) {
@@ -57,8 +62,9 @@ export function getLoginView(input: Input): LoginView {
     const isLocked = failure.code === 'LOGIN_LOCKED';
     const wait =
       isLocked || waitSeconds > 60 ? `${Math.ceil(waitSeconds / 60)}분` : `${waitSeconds}초`;
-    // 11단계에서 비밀번호 찾기 버튼이 생기면 잠금 안내를 F1-32의 두 문장으로 되돌린다.
-    const description = `${isLocked ? '' : '요청이 많아 '}${wait} 뒤에 다시 시도할 수 있어요.`;
+    const description = isLocked
+      ? `${wait} 뒤에 다시 시도할 수 있어요. 비밀번호가 기억나지 않으면 비밀번호 찾기를 이용해 주세요.`
+      : `요청이 많아 ${wait} 뒤에 다시 시도할 수 있어요.`;
     return {
       notice: { kind: 'info', title, description },
       disabledReason: `${wait} 뒤에 로그인할 수 있어요`,

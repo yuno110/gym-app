@@ -14,7 +14,7 @@ import type { useOtp } from './use-otp';
 
 type Props = {
   title: string;
-  step: string;
+  step?: string;
   otp: ReturnType<typeof useOtp>;
   busy: 'sending' | 'verifying' | null;
   onVerify: () => void;

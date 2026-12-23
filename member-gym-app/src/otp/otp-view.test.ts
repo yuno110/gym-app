@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getOtpView } from './otp-view.ts';
+import { getOtpView, getRequestView } from './otp-view.ts';
 
 const view = (change: Partial<Parameters<typeof getOtpView>[0]>) =>
   getOtpView({
@@ -71,4 +71,23 @@ test('인증한 지 10분이 지나면 새로 받게 하고, 옛 번호의 만�
 test('끊겨 있으면 확인을 막는다', () => {
   assert.equal(view({ offline: true }).disabledReason, '연결되면 확인할 수 있어요');
   assert.equal(view({ offline: true }).notice?.title, '인터넷에 연결되어 있지 않아요');
+});
+
+test('인증번호 받기의 안내와 사유', () => {
+  const request = (change: Partial<Parameters<typeof getRequestView>[0]>) =>
+    getRequestView({ offline: false, limitedSeconds: 0, result: null, ...change });
+  assert.deepEqual(request({}), { notice: undefined, disabledReason: undefined });
+  assert.equal(request({ formReason: '입력' }).disabledReason, '입력');
+  assert.equal(request({ offline: true }).disabledReason, '연결되면 인증번호를 받을 수 있어요');
+  assert.equal(request({ result: 'registered' }).notice?.title, '이미 가입된 번호예요');
+  assert.equal(request({ result: 'not-member' }).notice?.title, '가입된 계정이 없어요');
+  // 통신에 실패하거나 인증이 오래됐으면 막지 않고 다시 누르게 한다.
+  assert.equal(request({ result: 'failed' }).notice?.title, '번호를 확인하지 못했어요');
+  assert.equal(request({ result: 'failed' }).disabledReason, undefined);
+  assert.equal(request({ result: 'reauth' }).notice?.title, '인증한 지 10분이 지났어요');
+
+  const limited = request({ limitedSeconds: 1441 });
+  assert.equal(limited.notice?.description, '25분 뒤에 다시 받을 수 있어요.');
+  assert.equal(limited.disabledReason, '25분 뒤에 인증번호를 받을 수 있어요');
+  assert.match(request({ limitedSeconds: 3601 }).disabledReason ?? '', /^2시간 뒤에/);
 });
