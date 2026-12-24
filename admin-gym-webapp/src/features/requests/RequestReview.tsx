@@ -180,6 +180,8 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
     return reasons.join(' ')
   }
   const barNote = whyBlocked()
+  // 승인 방법을 읽는 동안의 까닭 하나뿐이면 곧 사라진다.
+  const reading = barNote === why && !review.data && !review.failed
 
   function body() {
     if (rejected || leaving) return null
@@ -281,7 +283,7 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
             <StateBlock kind="loading" title="예전 기록이 있는지 확인하고 있어요" inPanel />
           )}
         </Panel>
-        <FormBar note={barNote ? { id: whyId, text: barNote } : undefined}>
+        <FormBar note={barNote ? { id: whyId, text: barNote, reading } : undefined}>
           <ActionButton
             tone="danger"
             busy={refusalBlock === 'running'}

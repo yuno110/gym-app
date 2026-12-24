@@ -28,12 +28,14 @@ import {
   expect,
   expectReasonInView,
   expectReasonStays,
+  expectTabUncovered,
   look,
   SCROLLS,
   scrolledTo,
   scrollTo,
   SIZES,
   test,
+  watchBarSticking,
 } from './fake/test'
 
 // AW-21 수업 개설과 일정·수업 상세의 진입 버튼(작업 3-4). 화면의 지금은 2027-01-12(화) 19:20이다.
@@ -47,6 +49,7 @@ const WIDTHS = [360, 768, 1440]
 const EDGE_WIDTHS = [...ALL_WIDTHS, 599, 600]
 const NO_LENGTH = '종료 날짜는 시작 날짜와 같게 채워요. 자정을 넘기면 바꿔 주세요.'
 const HOW = '수업 일정에서 같은 시각과 제목의 수업이 생겼는지 확인해 주세요.'
+const LATE = '앞서 보낸 것이 처리됐어요'
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const title = (page: Page) => page.getByRole('heading', { name: '수업 개설', level: 1 })
 const main = (page: Page) => page.getByRole('main')
@@ -370,6 +373,24 @@ test.describe('수업 종류', () => {
     await fill(page, { type: '요가' })
     await expectValues(page, { title: '아침 요가', type: '요가' })
     await expect(openButton(page)).not.toHaveAttribute('aria-disabled')
+  })
+
+  test('종류를 읽는 동안에는 실행 줄이 화면에 붙었다 사라지지 않고, 읽지 못하면 붙는다', async ({ page, server }) => {
+    const fake = serveClassNew(server)
+    const stuck = await watchBarSticking(page)
+    const held = server.hold('class-types')
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await held.arrived
+    await expect(openButton(page)).toHaveAccessibleDescription('수업 종류를 읽고 있어요.')
+    held.release()
+    await expect(field(page, '수업 종류')).toBeVisible()
+    await expect(openButton(page)).not.toHaveAttribute('aria-disabled')
+    expect(await stuck()).toBe(false)
+
+    fake.types.answers.list = unavailable
+    await page.reload()
+    await expectReasonInView(page, '수업 종류를 골라야 개설할 수 있어요.')
+    expect(await stuck()).toBe(true)
   })
 
   test('AW-21 new-types-empty: 종류가 없으면 만들러 갔다가 적던 값으로 돌아와 그 종류로 개설한다', async ({ page, server }) => {
@@ -753,33 +774,7 @@ test.describe('개설 실행', () => {
       await page.setViewportSize({ width, height })
       await openAsHead(page, server, { path: `${CLASS_NEW}?date=2027-01-14` })
       await expectReasonStays(page, '수업 종류를 골라야 개설할 수 있어요.', openButton(page))
-      await scrollTo(page, 0)
-      /** 초점을 받은 칸이 가려졌으면 그 이름. 실행 줄에 닿았으면 null */
-      const covered = () =>
-        page.evaluate(() => {
-          const focused = document.activeElement as HTMLInputElement
-          if (focused.closest('[data-form-bar]') || !focused.closest('form')) return null
-          const { x, y, width, height } = focused.getBoundingClientRect()
-          const shown = [y + 2, y + height / 2, y + height - 2].every((at) => {
-            const top = document.elementFromPoint(x + width / 2, at)
-            return top !== null && (focused.contains(top) || top.closest('label')?.contains(focused) === true)
-          })
-          return shown ? '' : `${focused.labels?.[0]?.textContent ?? focused.textContent}`
-        })
-      const hidden: string[] = []
-      let seen = 0
-      await field(page, '제목').focus()
-      for (const key of ['Tab', 'Shift+Tab']) {
-        for (let found = await covered(); found !== null; found = await covered()) {
-          seen += 1
-          if (found) hidden.push(`${key}: ${found}`)
-          await page.keyboard.press(key)
-        }
-        // 실행 줄에 닿았으므로 되돌아온다.
-        if (key === 'Tab') await page.keyboard.press('Shift+Tab')
-      }
-      expect(hidden).toEqual([])
-      expect(seen).toBeGreaterThan(20)
+      await expectTabUncovered(page, field(page, '제목'), 20)
     })
   }
 
@@ -795,6 +790,49 @@ test.describe('개설 실행', () => {
     await expect(page.getByText('이날은 수업이 없어요')).toBeVisible()
     held.release()
     await expect(page.getByRole('region', { name: '수업 일정' }).getByRole('listitem')).toContainText(['리커버리 요가'])
+  })
+
+  test('처리 중에 나갔다가 같은 개설을 적고 있을 때 앞의 개설이 끝나면, 적던 것은 두고 알리고 푼다', async ({ page, server }) => {
+    const fake = serveClassNew(server)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await ask(page)
+    const held = server.hold('classes')
+    await run(page).click()
+    await held.arrived
+    await move(page, LIST)
+    await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+    await expect(page).toHaveURL(LIST)
+    await move(page, CLASS_NEW)
+    await fill(page, FILLED)
+    await expect(openButton(page)).toHaveText('개설하는 중')
+    held.release()
+    await expect(toast(page, LATE)).toHaveText(`${LATE}리커버리 요가 · 수업을 개설했어요`)
+    await expect(openButton(page)).toHaveText('개설')
+    await expect(openButton(page)).not.toHaveAttribute('aria-disabled')
+    await expectValues(page, FILLED)
+    await expect(page).toHaveURL(CLASS_NEW)
+    await look(page, WIDTHS)
+    expect(fake.sent()).toHaveLength(1)
+  })
+
+  test('처리 중에 나갔다가 다른 개설을 적고 있으면 앞의 개설이 끝나도 알리지 않는다', async ({ page, server }) => {
+    const fake = serveClassNew(server)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await ask(page)
+    const held = server.hold('classes')
+    await run(page).click()
+    await held.arrived
+    await move(page, LIST)
+    await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+    await expect(page).toHaveURL(LIST)
+    await move(page, CLASS_NEW)
+    await fill(page, { ...FILLED, title: '다른 요가' })
+    await expect(openButton(page)).toHaveText('개설')
+    held.release()
+    await expect.poll(() => fake.sent().length).toBe(1)
+    await page.waitForTimeout(800)
+    // 기다리는 단언은 떴다가 사라진 알림도 없는 것으로 본다. 지금 바로 센다.
+    expect(await page.getByText(LATE).count()).toBe(0)
   })
 
   test('응답을 잃었지만 서버가 개설했다고 하면 그 수업의 상세를 연다', async ({ page, server }) => {

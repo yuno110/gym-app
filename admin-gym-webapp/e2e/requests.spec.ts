@@ -7,7 +7,7 @@ import { logOut, menus, move, watchFor } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
 import { leftInMemory, parts, requestDone, requestOf, REQUESTS, useRequests } from './fake/requests'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, SIZES, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, SIZES, test, watchBarSticking } from './fake/test'
 
 test.use({ workScreens: true })
 
@@ -904,6 +904,18 @@ test.describe('AW-11 승인과 거절', () => {
       )
     })
   }
+
+  test('승인 방법을 읽는 동안에는 실행 줄이 화면에 붙었다 사라지지 않는다', async ({ page, server }) => {
+    useRequests(server)
+    const stuck = await watchBarSticking(page)
+    const held = server.hold('link-candidates')
+    await openAsHead(page, server, { path: `${LIST}/j2` })
+    await held.arrived
+    await expect(parts(page).approve).toHaveAccessibleDescription('승인 방법을 확인한 뒤 승인할 수 있어요.')
+    held.release()
+    await expect(parts(page).approve).not.toHaveAttribute('aria-disabled')
+    expect(await stuck()).toBe(false)
+  })
 
   for (const [width, height] of SIZES) {
     test(`${width}x${height}: 승인 방법을 고르기 전에 막힌 승인을 눌러도 화면이 움직이지 않고 이유가 보인다`, async ({ page, server }) => {

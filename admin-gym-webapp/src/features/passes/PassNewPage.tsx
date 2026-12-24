@@ -39,7 +39,7 @@ import { EMPTY, issue, ISSUED, NAME, passFacts, passSchema, type PassForm } from
 
 const ISSUE = commandWords('등록')
 const HOW_TO_CHECK = '회원 상세에서 새 수강권이 보이는지 확인해 주세요.'
-/** 확정된 두 문장을 이은 것. 위쪽 안내와 버튼 아래가 같은 말을 한다. */
+/** 확정된 두 문장을 이은 것. 위쪽 안내와 실행 줄이 같은 말을 한다. */
 const LOST = `${ISSUE.unknown}. ${ISSUE.doNotRepeat}`
 const ACTIVE_ONLY = '등록된 회원에게만 수강권을 등록할 수 있어요.'
 const ONCE =
@@ -97,7 +97,13 @@ function PassNew({ centerMemberId }: { centerMemberId: string }) {
           member={member}
           back={back}
           restored={restored}
-          whyStale={!isError ? undefined : failed ? '회원 정보를 불러오지 못했어요' : '회원 정보를 불러오고 있어요'}
+          whyStale={
+            !isError
+              ? undefined
+              : failed
+                ? { text: '회원 정보를 불러오지 못했어요' }
+                : { text: '회원 정보를 불러오고 있어요', reading: true }
+          }
           rereadMember={refetch}
           onRetryTypes={toTitle}
         />
@@ -110,6 +116,9 @@ function PassNew({ centerMemberId }: { centerMemberId: string }) {
   )
 }
 
+/** 등록을 막는 까닭. reading이면 읽는 중이라 곧 사라진다. */
+type Why = { text: string; reading?: boolean }
+
 type FormProps = {
   centerId: string
   member: CenterMember
@@ -117,7 +126,7 @@ type FormProps = {
   back: string
   restored: PassForm | undefined
   /** 회원을 새로 읽지 못했거나 그 뒤 다시 읽는 중이다. 아직 등록할 수 있는 회원인지 몰라 막는다. */
-  whyStale: string | undefined
+  whyStale: Why | undefined
   /** 서버가 회원 상태가 바뀌었다고 했다. 회원을 다시 읽는다. */
   rereadMember: ReturnType<typeof useMember>['refetch']
   /** 종류를 다시 읽기 전에 초점을 옮긴다. */
@@ -181,19 +190,21 @@ function IssueForm({ centerId, member, back, restored, whyStale, rereadMember, o
   const lost = block === 'unknown' && !asking
   const changed = suspendedNotice(check, ISSUE, CHANGED)
   const [changedId, whyId] = [useId(), useId()]
-  /** 버튼 곁에 보일 까닭. 위쪽 안내는 버튼까지 내려오면 보이지 않으므로 여기에도 짧게 둔다. 정지는 상단 안내가 말한다. */
-  function whyBlocked() {
+  /** 실행 줄에 보일 까닭. 위쪽 안내는 버튼까지 내려오면 보이지 않으므로 여기에도 짧게 둔다. 정지는 상단 안내가 말한다. */
+  function whyBlocked(): Why | undefined {
     if (!writable) return undefined
-    if (inactive) return ACTIVE_ONLY
-    if (lost) return LOST
-    if (check.blocks) return changed?.title
+    if (inactive) return { text: ACTIVE_ONLY }
+    if (lost) return { text: LOST }
+    if (check.blocks) return changed && { text: changed.title }
     if (whyStale) return whyStale
     // 읽어 둔 것이 있어도 새로 읽지 못했으면 지금 고를 수 있는 종류인지 모른다.
-    if (typesFailed) return '수업 종류를 읽어야 등록할 수 있어요.'
-    if (types.isError || !types.data) return '수업 종류를 읽고 있어요.'
-    return types.data.length > 0 ? undefined : '수업 종류가 하나 이상 있어야 등록할 수 있어요.'
+    if (typesFailed) return { text: '수업 종류를 읽어야 등록할 수 있어요.' }
+    if (types.isError || !types.data) return { text: '수업 종류를 읽고 있어요.', reading: true }
+    return types.data.length > 0 ? undefined : { text: '수업 종류가 하나 이상 있어야 등록할 수 있어요.' }
   }
   const why = whyBlocked()
+  // 창이 열려 있으면 결과는 창 안에 있다.
+  const note = why && !asking ? { id: whyId, ...why } : undefined
 
   return (
     <>
@@ -285,25 +296,16 @@ function IssueForm({ centerId, member, back, restored, whyStale, rereadMember, o
           </Panel>
         </FormColumns>
         <p className="text-gym-label-14 text-gym-muted">{ONCE}</p>
-        <FormBar>
+        <FormBar note={note}>
           <ActionLink to={back} tone="neutral">
             취소
           </ActionLink>
-          {/* FormBar의 note는 버튼 아래라 버튼만 화면에 걸칠 때 보이지 않는다. 600px부터는 버튼 바로 왼쪽에 둔다. */}
-          {why && (
-            <p
-              id={whyId}
-              className="text-gym-label-14 text-gym-muted max-sm:order-1 max-sm:basis-full sm:min-w-0 sm:flex-1 sm:text-right"
-            >
-              {why}
-            </p>
-          )}
           <ActionButton
             type="submit"
             tone="primary"
             busy={block === 'running'}
             blocked={!writable || why !== undefined || block === 'unknown' || check.blocks}
-            aria-describedby={!writable ? SUSPENDED_NOTE_ID : why ? whyId : changed && !asking ? changedId : undefined}
+            aria-describedby={!writable ? SUSPENDED_NOTE_ID : note ? whyId : changed && !asking ? changedId : undefined}
           >
             {block === 'running' ? ISSUE.running : ISSUE.run}
           </ActionButton>

@@ -189,3 +189,45 @@ export async function expectReasonStays(page: Page, reason: string, blocked: Loc
     expect(await scrolledTo(page), `${top}에서 막힌 버튼으로 초점`).toBe(at)
   }
 }
+
+/** first부터 Tab으로 실행 줄까지 갔다가 돌아오며, 초점을 받은 칸이 붙은 실행 줄이나 상단 바에 가리지 않는지 본다. */
+export async function expectTabUncovered(page: Page, first: Locator, atLeast: number) {
+  await scrollTo(page, 0)
+  /** 초점을 받은 칸이 가려졌으면 그 이름. 실행 줄에 닿았으면 null */
+  const covered = () =>
+    page.evaluate(() => {
+      const focused = document.activeElement as HTMLInputElement
+      if (focused.closest('[data-form-bar]') || !focused.closest('form')) return null
+      const { x, y, width, height } = focused.getBoundingClientRect()
+      const shown = [y + 2, y + height / 2, y + height - 2].every((at) => {
+        const top = document.elementFromPoint(x + width / 2, at)
+        return top !== null && (focused.contains(top) || top.closest('label')?.contains(focused) === true)
+      })
+      return shown ? '' : `${focused.labels?.[0]?.textContent ?? focused.textContent}`
+    })
+  const hidden: string[] = []
+  let seen = 0
+  await first.focus()
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let found = await covered(); found !== null; found = await covered()) {
+      seen += 1
+      if (found) hidden.push(`${key}: ${found}`)
+      await page.keyboard.press(key)
+    }
+    // 실행 줄에 닿았으므로 되돌아온다.
+    if (key === 'Tab') await page.keyboard.press('Shift+Tab')
+  }
+  expect(hidden).toEqual([])
+  expect(seen).toBeGreaterThan(atLeast)
+}
+
+/** 실행 줄이 막힌 이유로 화면에 붙은 적이 있는지 지켜본다. 화면을 열기 전에 부르고, 돌려주는 함수로 묻는다. */
+export async function watchBarSticking(page: Page) {
+  await page.addInitScript(() => {
+    const seen = window as { barStuck?: boolean }
+    new MutationObserver(() => {
+      if (document.querySelector('[data-form-bar=blocked]')) seen.barStuck = true
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-form-bar'] })
+  })
+  return () => page.evaluate(() => (window as { barStuck?: boolean }).barStuck === true)
+}

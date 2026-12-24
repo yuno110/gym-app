@@ -241,13 +241,14 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
   const lost = block === 'unknown' && !asking
   const changed = suspendedNotice(check, OPEN, CHANGED)
   const lostTitle = `${OPEN.unknown}. ${OPEN.doNotRepeat}`
+  const reading = !lost && !check.blocks && choice.kind === 'loading'
   /** 실행 줄에 보일 막힌 이유. 개설 버튼은 맨 아래라 위쪽 안내가 화면 밖이다. 정지 센터의 안내는 늘 보인다. */
   function whyBlocked() {
     if (!writable || asking) return undefined
     if (lost) return lostTitle
     if (check.blocks) return noticeLine(changed)
     if (choice.kind === 'pick') return undefined
-    return choice.kind === 'loading' ? '수업 종류를 읽고 있어요.' : '수업 종류를 골라야 개설할 수 있어요.'
+    return reading ? '수업 종류를 읽고 있어요.' : '수업 종류를 골라야 개설할 수 있어요.'
   }
   const why = whyBlocked()
   const noteId = useId()
@@ -341,7 +342,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
             </BulletList>
           </div>
         </section>
-        <FormBar note={why ? { id: noteId, text: why } : undefined}>
+        <FormBar note={why ? { id: noteId, text: why, reading } : undefined}>
           <ActionLink to={back} tone="neutral">
             취소
           </ActionLink>

@@ -7,13 +7,23 @@ import { button } from './fake/login'
 import { parts, PEOPLE, personOf } from './fake/members'
 import { ASK, askPass, confirm, FILLED_BODY, fillPass, form, passNew, run, servePasses } from './fake/passes'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { expect, look, test } from './fake/test'
+import {
+  expect,
+  expectReasonInView,
+  expectReasonStays,
+  expectTabUncovered,
+  look,
+  SCROLLS,
+  scrolledTo,
+  scrollTo,
+  SIZES,
+  test,
+  watchBarSticking,
+} from './fake/test'
 
 test.use({ workScreens: true })
 
 const WIDTHS = [360, 768, 1440]
-/** 막힌 이유가 버튼과 함께 화면 안에 있어야 하는 크기 */
-const SCREENS = [[1440, 900], [1280, 720], [768, 1024], [360, 760]] as const
 const DETAIL = '/centers/c1/members/m12'
 const TOAST = '수강권을 등록했어요. 회원에게 알림이 가요.'
 const LATE = '앞서 보낸 것이 처리됐어요'
@@ -32,10 +42,21 @@ const blockedEntry = (page: Page) => parts(page).passes.getByRole('button', { na
 const cards = (page: Page) => parts(page).passes.getByRole('listitem')
 const leave = (page: Page) => button(page, '나가기').click()
 
-/** 크기마다 막힌 버튼과 그 까닭이 함께 화면 안에 있고 다른 것에 가리지 않는다. */
-async function expectReasonInView(page: Page, target: ReturnType<Page['getByRole']>, reason: string) {
+/** 네 크기와 여러 스크롤 자리에서, 등록이 막힌 까닭이 실행 줄에 보이고 막힌 버튼을 눌러도 화면이 움직이지 않는다. */
+async function expectBlocked(page: Page, reason: string) {
+  const { submit } = form(page)
+  await expect(submit).toHaveAccessibleDescription(reason)
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height })
+    await expectReasonStays(page, reason, submit)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+}
+
+/** 회원 상세의 진입 버튼. 크기마다 막힌 버튼과 그 까닭이 함께 화면 안에 있고 다른 것에 가리지 않는다. */
+async function expectEntryReason(page: Page, target: ReturnType<Page['getByRole']>, reason: string) {
   await expect(target).toHaveAttribute('aria-disabled', 'true')
-  for (const [width, height] of SCREENS) {
+  for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height })
     // 사람이 버튼을 찾아 내려온 자리에서 본다.
     await target.scrollIntoViewIfNeeded()
@@ -228,12 +249,12 @@ test('AW-30 new-types: 종류를 읽는 중이거나 읽지 못했거나 없으�
   const it = form(page)
   await expect(it.form).toContainText('수업 종류를 불러오고 있어요')
   await it.name.fill('그룹 20회권')
-  await expectReasonInView(page, it.submit, '수업 종류를 읽고 있어요.')
+  await expect(it.submit).toHaveAccessibleDescription('수업 종류를 읽고 있어요.')
   await look(page)
   held.release()
 
   await expect(it.form.getByRole('alert')).toHaveText('수업 종류를 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도')
-  await expectReasonInView(page, it.submit, '수업 종류를 읽어야 등록할 수 있어요.')
+  await expectBlocked(page, '수업 종류를 읽어야 등록할 수 있어요.')
   await look(page, WIDTHS)
   await it.submit.click({ force: true })
   await it.name.press('Enter')
@@ -243,7 +264,7 @@ test('AW-30 new-types: 종류를 읽는 중이거나 읽지 못했거나 없으�
   await button(page, '다시 시도').click()
   await expect(it.form).toContainText('아직 만든 종류가 없어요수강권을 등록하려면 종류가 하나 이상 있어야 해요.')
   await expect(title(page)).toBeFocused()
-  await expectReasonInView(page, it.submit, '수업 종류가 하나 이상 있어야 등록할 수 있어요.')
+  await expectBlocked(page, '수업 종류가 하나 이상 있어야 등록할 수 있어요.')
   await look(page, WIDTHS)
 
   fake.types.answers.list = fake.types.usual.list
@@ -265,7 +286,7 @@ test('읽어 둔 종류가 있어도 새로 읽지 못했으면 이유를 보이
   await expect(it.form.getByRole('alert')).toContainText('다시 시도')
   await expect(it.type('요가')).toBeVisible()
   await fillPass(page)
-  await expectReasonInView(page, it.submit, '수업 종류를 읽어야 등록할 수 있어요.')
+  await expectBlocked(page, '수업 종류를 읽어야 등록할 수 있어요.')
   await look(page, WIDTHS)
   await page.setViewportSize({ width: 1440, height: 900 })
   await it.submit.click({ force: true })
@@ -290,7 +311,7 @@ test('AW-30 new-inactive: 연결이 끊겼거나 탈퇴한 회원은 상세의 �
     await openAsHead(page, server, { path: `/centers/c1/members/${id}` })
     await expect(parts(page).name).toHaveText(personOf(id).name)
     await expect(entry(page)).toHaveCount(0)
-    await expectReasonInView(page, blockedEntry(page), ACTIVE_ONLY)
+    await expectEntryReason(page, blockedEntry(page), ACTIVE_ONLY)
   }
   await look(page, WIDTHS)
   await blockedEntry(page).click({ force: true })
@@ -299,7 +320,7 @@ test('AW-30 new-inactive: 연결이 끊겼거나 탈퇴한 회원은 상세의 �
   await move(page, passNew('m4'))
   await expect(page.getByRole('alert')).toHaveText(ACTIVE_ONLY)
   await expect(form(page).type('요가')).toBeVisible()
-  await expectReasonInView(page, form(page).submit, ACTIVE_ONLY)
+  await expectBlocked(page, ACTIVE_ONLY)
   await look(page, WIDTHS)
   await form(page).name.press('Enter')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -327,7 +348,7 @@ test('AW-30 new-unknown: 그 회원의 등록만 막고, 창을 닫거나 나갔
 
   const it = form(page)
   await expect(page.getByRole('alert')).toHaveText(`${LOST}${HOW}`)
-  await expectReasonInView(page, it.submit, LOST)
+  await expectBlocked(page, LOST)
   await look(page, WIDTHS)
   // 값을 바꿔도 같은 회원이면 막혀 있고, Enter로도 열리지 않는다.
   await it.name.fill('다른 이름')
@@ -344,13 +365,13 @@ test('AW-30 new-unknown: 그 회원의 등록만 막고, 창을 닫거나 나갔
     `${LOST}아래에 새 수강권이 보이는지 확인해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.`,
   )
   await expect(entry(page)).toHaveCount(0)
-  await expectReasonInView(page, blockedEntry(page), LOST)
+  await expectEntryReason(page, blockedEntry(page), LOST)
   await look(page, WIDTHS)
 
   // 주소로 다시 들어와도 막혀 있다.
   await move(page, passNew('m12'))
   await expect(it.name).toHaveValue('')
-  await expectReasonInView(page, it.submit, LOST)
+  await expectBlocked(page, LOST)
 
   // 다른 회원에게는 등록한다.
   fake.answers.make = fake.make
@@ -362,6 +383,75 @@ test('AW-30 new-unknown: 그 회원의 등록만 막고, 창을 닫거나 나갔
   await expect(page).toHaveURL('/centers/c1/members/m7')
   await expect(entry(page)).toBeVisible()
   expect(fake.sent().map(({ centerMemberId }) => centerMemberId)).toEqual(['m12', 'm7'])
+})
+
+for (const [width, height] of SIZES) {
+  test(`${width}x${height}: 입력 칸에서 Enter로 등록해도 어디까지 내렸든 막힌 이유가 보인다`, async ({ page, server }) => {
+    const fake = servePasses(server)
+    fake.answers.make = disconnect
+    server.always('commandResult', UNKNOWN)
+    await openAsHead(page, server, { path: passNew('m12') })
+    // 결과를 모르면 그 회원의 등록이 모두 막히므로 자리마다 다른 회원에게 낸다. 채우기는 PC 폭에서 한다.
+    const send = async (id: string, top: number) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await move(page, passNew(id))
+      const { name, from, submit } = form(page)
+      await fillPass(page)
+      await expect(submit).not.toHaveAttribute('aria-disabled')
+      await page.setViewportSize({ width, height })
+      // 막히지 않은 넓은 화면의 실행 줄은 폼의 끝에 있다.
+      await expect(page.locator('[data-form-bar]')).toHaveCSS('position', width >= 600 ? 'static' : 'sticky')
+      await (top % 200 ? from : name).focus()
+      await scrollTo(page, top)
+      await page.keyboard.press('Enter')
+      await run(page).click()
+      await expect(confirm(page).getByRole('alert')).toBeVisible()
+      if (top % 200) await page.keyboard.press('Escape')
+      else await run(page, '돌아가기').click()
+    }
+    /** 막힌 채 다시 Enter로 내도 창이 열리지 않고 이유가 그 자리에 있다. */
+    const stays = async (reason: string) => {
+      await expectReasonInView(page, reason)
+      const at = await scrolledTo(page)
+      await page.keyboard.press('Enter')
+      await expectReasonInView(page, reason)
+      expect(await scrolledTo(page)).toBe(at)
+    }
+    const people = ['m12', 'm7', 'm9', 'm10']
+    for (const [index, top] of SCROLLS.entries()) {
+      await send(people[index]!, top)
+      await stays(LOST)
+      await move(page, DETAIL)
+      await leave(page)
+      await expect(page).toHaveURL(DETAIL)
+    }
+    expect(fake.sent().map(({ centerMemberId }) => centerMemberId)).toEqual(people)
+
+    fake.answers.make = reject(409, 'STATE_CHANGED')
+    server.always('centers', unavailable)
+    await send('m11', 200)
+    await stays('센터 상태를 확인하지 못했어요')
+  })
+
+  test(`${width}x${height}: 막힌 동안 Tab으로 옮긴 칸이 붙어 있는 실행 줄과 상단 바에 가리지 않는다`, async ({ page, server }) => {
+    servePasses(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: passNew('m4') })
+    await expectReasonInView(page, ACTIVE_ONLY)
+    await expectTabUncovered(page, form(page).name, 20)
+  })
+}
+
+test('종류를 읽는 동안에는 실행 줄이 화면에 붙었다 사라지지 않는다', async ({ page, server }) => {
+  servePasses(server)
+  const stuck = await watchBarSticking(page)
+  const held = server.hold('class-types')
+  await openAsHead(page, server, { path: passNew('m12') })
+  await held.arrived
+  await expect(form(page).submit).toHaveAccessibleDescription('수업 종류를 읽고 있어요.')
+  held.release()
+  await expect(form(page).submit).not.toHaveAttribute('aria-disabled')
+  expect(await stuck()).toBe(false)
 })
 
 test('기간제의 결과를 물을 때도 totalUses와 cancelLimit을 null로 적는다', async ({ page, server }) => {
@@ -616,7 +706,7 @@ test('회원을 읽는 중이거나 읽지 못하면 칸을 보이지 않고, �
   server.next('m12', unavailable)
   await entry(page).click()
   await expect(page.getByRole('alert')).toContainText('새로 읽지 못했어요')
-  await expectReasonInView(page, form(page).submit, '회원 정보를 불러오지 못했어요')
+  await expectBlocked(page, '회원 정보를 불러오지 못했어요')
   await look(page, WIDTHS)
   await page.setViewportSize({ width: 1440, height: 900 })
   await form(page).name.fill('그룹 20회권')
@@ -742,7 +832,7 @@ test('그사이 센터가 정지됐는지 모르면 버튼 곁에도 알리고, 
   await run(page).click()
   await expect(confirm(page).getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
   await run(page, '돌아가기').click()
-  await expectReasonInView(page, form(page).submit, '센터 상태를 확인하지 못했어요')
+  await expectBlocked(page, '센터 상태를 확인하지 못했어요')
   await look(page)
   server.always('centers', succeed<AdminCentersSuccess>([{ ...HEAD.centers[0]!, centerStatus: 'suspended', statusVersion: 2 }]))
   await button(page, '다시 확인').click()
