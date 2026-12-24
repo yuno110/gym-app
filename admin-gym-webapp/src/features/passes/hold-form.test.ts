@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { CenterMember } from '../../../../contracts/generated/admin/types.gen.js'
-import { createHold, EMPTY, holdDays, holdEffects, holdFacts, holdSchema, holdSum, whyNoHold, type HoldForm } from './hold-form'
+import { createHold, EMPTY, holdDays, holdEffects, holdFacts, holdSchema, holdSum, lostPeriodLine, whyNoHold, type HoldForm } from './hold-form'
 import type { PassTarget } from './pass-facts'
 
 const sent = vi.hoisted(() => vi.fn())
@@ -137,6 +137,11 @@ test('확인창에 누구의 어느 수강권이 어떻게 바뀌는지 보인�
     { name: '수강권 종료일', lines: ['2027-04-03 → 2027-04-10'] },
     { name: '신청 뒤 남은 홀딩', lines: ['7일 · 1회'] },
   ])
+})
+
+test('결과를 모를 때 보낸 기간을 창에 보인 그대로 남긴다', () => {
+  expect(lostPeriodLine(period('2027-02-01', '2027-02-07'))).toBe('신청한 기간은 2027-02-01 ~ 2027-02-07 (7일)이에요.')
+  expect(lostPeriodLine(period('2027-02-01'))).toBe('신청한 기간은 2027-02-01 ~ 2027-02-01 (1일)이에요.')
 })
 
 test.each([

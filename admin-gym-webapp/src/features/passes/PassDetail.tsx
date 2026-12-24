@@ -150,8 +150,9 @@ export function PassDetail({ centerMemberId, passId, member, isFetching, failed,
       {target && unsure && (
         <CommandNotice id={unsure.id} state={REFUSED} words={REVOKE} rejected={unsure.notice} howToCheck="" />
       )}
-      {target && hold.lostId && (
-        <Notice id={hold.lostId} tone="warn" title={`${HOLD.unknown}. ${HOLD.doNotRepeat}`}>
+      {target && hold.lost && (
+        <Notice id={hold.lost.id} tone="warn" title={`${HOLD.unknown}. ${HOLD.doNotRepeat}`}>
+          <p>{hold.lost.period}</p>
           <p>{howToCheckHold(allows(center, 'history_read'))}</p>
         </Notice>
       )}

@@ -681,6 +681,7 @@ test.describe('다른 수강권이 회수되지 않는다', () => {
     await openAsHead(page, server, { path: passPath('m6', 'p2') })
     const { rows, run, title, opener, detail } = parts(page)
     await rows.nth(0).click()
+    await expect(title).toHaveText('그룹 10회권')
     await ask(page)
     await run.click()
     await expect.poll(() => fake.sent.length).toBe(1)

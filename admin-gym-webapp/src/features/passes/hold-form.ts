@@ -82,13 +82,16 @@ export function holdSum({ endsOn }: PassTarget['pass'], form: HoldForm): string 
   return end ? `${days}일을 써요. 수강권 종료일이 ${end}까지 늘어나요.` : OVER
 }
 
+/** 홀딩하는 기간과 날수 */
+export const holdPeriod = (form: HoldForm) => `${periodLabel(form.startsOn, form.requestedEnd)} (${holdDays(form)}일)`
+
 /** 확인창에 보일, 누구의 어느 수강권을 언제 홀딩하는지. holdSchema를 지난 기간만 준다. */
 export function holdFacts({ member, pass, form }: HoldRequest): Fact[] {
   const days = holdDays(form)
   return [
     { name: '회원', lines: [member.name, phoneLabel(member.phone)] },
     { name: '수강권', lines: [pass.name] },
-    { name: '홀딩 기간', lines: [`${periodLabel(form.startsOn, form.requestedEnd)} (${days}일)`] },
+    { name: '홀딩 기간', lines: [holdPeriod(form)] },
     { name: '수강권 종료일', lines: [`${pass.endsOn} → ${endAfter(pass.endsOn, days)}`] },
     { name: '신청 뒤 남은 홀딩', lines: [`${pass.holdDaysLeft - days}일 · ${pass.holdsLeft - 1}회`] },
   ]
@@ -115,6 +118,9 @@ export const howToCheckHold = (seesHistory: boolean) =>
   `같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요. ${
     seesHistory ? '처리 이력에서 누가 신청했는지 확인해 주세요.' : '최고 관리자에게 처리 이력 확인을 요청해 주세요.'
   }`
+
+/** 창을 닫은 뒤에도 처리 이력과 견줄 수 있게 보낸 기간을 남긴다. */
+export const lostPeriodLine = (form: HoldForm) => `신청한 기간은 ${holdPeriod(form)}이에요.`
 
 export const HELD = '홀딩을 신청했어요'
 /** 예약은 바뀌지 않으므로 회원만 다시 읽는다. */

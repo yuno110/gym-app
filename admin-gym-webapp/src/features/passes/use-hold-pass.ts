@@ -5,6 +5,8 @@ import { allows } from '@/access/permissions'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
+import { useCommands } from '@/command/command-store'
+import { commandKey } from '@/command/command-target'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
 import { askToLeave } from '@/forms/leave-state'
@@ -13,7 +15,7 @@ import { dropCenterQueries, rereadQueries } from '@/lib/query'
 import { restartEntry } from '@/session/refresh'
 import type { NoticeText } from '@/ui/CommandNotice'
 import { showToast } from '@/ui/show-toast'
-import { createHold, HELD, HOLD_REREADS, whyNoHold, type HoldForm, type HoldRequest } from './hold-form'
+import { createHold, HELD, HOLD_REREADS, lostPeriodLine, whyNoHold, type HoldForm, type HoldRequest } from './hold-form'
 import type { PassTarget } from './pass-facts'
 
 export const HOLD = commandWords('신청')
@@ -79,7 +81,9 @@ export function useHoldPass({ centerMemberId, passId, target, isReading, staleId
     setOpen(false)
     showToast(HELD)
   }, asked?.form ?? null)
-  const block = useCommandBlock({ operation: 'admin_create_hold', centerId, input: { passId } })
+  const subject = { operation: 'admin_create_hold', centerId, input: { passId } } as const
+  const block = useCommandBlock(subject)
+  const lostPeriod = useLostPeriod(commandKey(subject))
   const check = useSuspendedCheck(state)
 
   const canHold = target?.member.status === 'active' && allows(center, 'pass_manage')
@@ -142,7 +146,8 @@ export function useHoldPass({ centerMemberId, passId, target, isReading, staleId
     blockedBy: !writable ? SUSPENDED_NOTE_ID : lost ? lostId : check.blocks ? unsureId : why ? whyId : (other?.id ?? staleId),
     /** 여는 버튼 아래의 까닭. 정지와 결과 모름은 위쪽 안내가 말한다. */
     why: canHold && writable && !lost && why ? { id: whyId, text: why } : undefined,
-    lostId: lost && !asking ? lostId : undefined,
+    /** 신청됐는지 모른다는 안내. 창이 열려 있으면 창이 말한다. */
+    lost: lost && !asking ? { id: lostId, period: lostPeriod } : undefined,
     /** 정지됐는지 모르는 채 창을 닫았다. 상세의 위쪽에서 다시 확인한다. */
     unsure: check.blocks && !asking && rejected ? { id: unsureId, notice: rejected } : undefined,
     onOpen: () => {
@@ -196,5 +201,12 @@ export function useHoldPass({ centerMemberId, passId, target, isReading, staleId
     },
   }
 }
+
+/** 결과를 모르는 신청의 기간. 다른 화면에 다녀와도 안다. */
+const useLostPeriod = (key: string) =>
+  useCommands(({ entries }) => {
+    const command = entries.find((it) => it.key === key && it.phase === 'unknown')?.command
+    return command?.operation === 'admin_create_hold' ? lostPeriodLine(command.input) : null
+  })
 
 export type HoldPass = ReturnType<typeof useHoldPass>

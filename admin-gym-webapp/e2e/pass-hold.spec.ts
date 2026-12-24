@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { COACH, center, disconnect, HEAD, reject } from './fake/auth'
-import { held } from './fake/classes'
+import { held, serveClasses } from './fake/classes'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { leaveTo } from './fake/frame'
 import { button } from './fake/login'
@@ -23,6 +23,7 @@ const LEAVING = '입력한 내용이 사라져요'
 const LOST_TITLE = '신청됐는지 확인하지 못했어요. 다시 신청하지 마세요.'
 const SAME_PERIOD = '같은 기간의 홀딩이 보여도 이 신청의 결과가 아닐 수 있어요.'
 const SEE_HISTORY = '처리 이력에서 누가 신청했는지 확인해 주세요.'
+const PERIOD = '신청한 기간은 2027-02-01 ~ 2027-02-07 (7일)이에요.'
 const LIVE = '예정이거나 진행 중인 홀딩이 있어 새로 신청할 수 없어요.'
 
 const resize = (page: Page, width: number) => page.setViewportSize({ width, height: 900 })
@@ -468,6 +469,30 @@ test.describe('거절', () => {
     await expect(opener).toHaveCount(0)
   })
 
+  for (const [left, path] of [
+    [['schedule_read', 'member_read'], MEMBER],
+    [['schedule_read'], '/centers/c1/classes'],
+  ] as const) {
+    test(`권한이 ${left.join(', ')}만 남았으면 볼 수 있는 화면을 열고, 적던 기간도 회원도 남지 않는다`, async ({ page, server }) => {
+      const fake = serveRevoke(server)
+      server.always('query', unavailable)
+      serveClasses(server)
+      fake.answers.hold = reject(403, 'ACCESS_DENIED')
+      await openAsCoach(page, server, ['schedule_read', 'member_read', 'pass_read', 'pass_manage'], { path: DETAIL })
+      await ask(page)
+      server.signIn({ ...COACH, centers: [center('coach', [...left])] })
+      const reads = fake.reads('m6')
+      await holdParts(page).run.click()
+      await expect(page).toHaveURL(path)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(holdParts(page).form).toHaveCount(0)
+      if (path === MEMBER) await expect(page.getByRole('heading', { name: NAME, level: 2 })).toBeVisible()
+      else await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+      expect(fake.reads('m6') - reads).toBe(path === MEMBER ? 1 : 0)
+      expect(fake.holdsSent).toHaveLength(1)
+    })
+  }
+
   test('다른 탭에서 계정이 바뀌었으면 새 계정으로 신청하지 않고 그 계정의 첫 화면으로 간다', async ({ page, server }) => {
     const fake = serveRevoke(server)
     await openAsHead(page, server, { path: DETAIL })
@@ -522,7 +547,7 @@ test.describe('결과 모름', () => {
     await look(page, ALL_WIDTHS)
     await resize(page, 1440)
     await back.click()
-    await expect(detail.getByRole('alert')).toHaveText(`${LOST_TITLE}${SAME_PERIOD} ${SEE_HISTORY}`)
+    await expect(detail.getByRole('alert')).toHaveText(`${LOST_TITLE}${PERIOD}${SAME_PERIOD} ${SEE_HISTORY}`)
     await expect(title).toBeFocused()
     await expect(form).toHaveCount(0)
     await expect(holds).toContainText('2027-02-01 ~ 2027-02-07예정')
@@ -534,8 +559,9 @@ test.describe('결과 모름', () => {
     await rows.nth(1).click()
     await expect(title).toHaveText('요가 1개월권')
     await expect(detail.getByRole('alert')).toHaveCount(0)
+    // 다른 수강권을 다녀와도 처리 이력과 견줄 기간이 남아 있다.
     await rows.nth(0).click()
-    await expect(detail.getByRole('alert')).toContainText(LOST_TITLE)
+    await expect(detail.getByRole('alert')).toContainText(`${LOST_TITLE}${PERIOD}`)
     expect(fake.holdsSent).toHaveLength(1)
     expect(server.bodies('commandResult')).toStrictEqual([
       {
@@ -559,7 +585,7 @@ test.describe('결과 모름', () => {
     await expect(alert).toContainText('최고 관리자에게 처리 이력 확인을 요청해 주세요.')
     await back.click()
     await expect(parts(page).detail.getByRole('alert')).toHaveText(
-      `${LOST_TITLE}${SAME_PERIOD} 최고 관리자에게 처리 이력 확인을 요청해 주세요.`,
+      `${LOST_TITLE}${PERIOD}${SAME_PERIOD} 최고 관리자에게 처리 이력 확인을 요청해 주세요.`,
     )
   })
 
