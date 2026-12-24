@@ -37,7 +37,11 @@ export function AppFrame() {
         account={<AccountMenu loginId={loginId} isAppAdmin={isAppAdmin} />}
       />
       {!isAppAdmin && center?.centerStatus === 'suspended' && (
-        <p className="flex shrink-0 items-center gap-gym-8 bg-gym-warn-soft px-gym-20 py-gym-10 text-gym-label-14 font-bold">
+        <p
+          // 막힌 버튼이 이유로 가리킨다.
+          id="suspend-note"
+          className="flex shrink-0 items-center gap-gym-8 bg-gym-warn-soft px-gym-20 py-gym-10 text-gym-label-14 font-bold"
+        >
           <CircleAlert aria-hidden="true" strokeWidth={1.8} className="size-gym-icon-20 shrink-0 text-gym-warn" />
           센터 정지 중에는 조회만 할 수 있어요
         </p>
