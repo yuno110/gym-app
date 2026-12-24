@@ -11,6 +11,7 @@ import { errorHandling } from '@/api/errors'
 import { useCenterQuery } from '@/api/queries'
 import { useListedCount } from '@/frame/pending-count'
 import { queryClient, type QueryName } from '@/lib/query'
+import { currentCredential } from '@/session/session'
 
 /** 승인을 기다리는 신청 전체. 신청 시각순이다. 읽을 때마다 메뉴의 대기 건수도 맞춘다. */
 export function useJoinRequests() {
@@ -117,8 +118,16 @@ const isWaiting = (centerId: string, joinRequestId: string) =>
     .getQueriesData<Applications>(listsOf(centerId))
     .some(([, list]) => list?.some((it) => it.joinRequestId === joinRequestId))
 
+/** 이 탭에서 승인이나 거절을 마친 신청의 ID. 누구의 신청이었는지는 두지 않는다. 다른 계정이 로그인하면 그 계정이 한 일이 아니다. */
+const finished = new Set<string>()
+const finishedKey = (joinRequestId: string) => `${currentCredential()?.accountId} ${joinRequestId}`
+
+/** 지금 계정이 여기서 처리를 마친 신청인지. 새로고침하면 모른다. */
+export const isFinishedHere = (joinRequestId: string) => finished.has(finishedKey(joinRequestId))
+
 /** 처리가 끝난 신청의 자료를 캐시에서 지운다. 거절한 신청자의 정보는 더 볼 수 없다. */
 export function forgetRequest(centerId: string, joinRequestId: string) {
+  finished.add(finishedKey(joinRequestId))
   queryClient.setQueriesData<Applications>(listsOf(centerId), (list) =>
     list?.filter((it) => it.joinRequestId !== joinRequestId),
   )

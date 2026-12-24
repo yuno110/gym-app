@@ -8,7 +8,10 @@ beforeEach(async () => {
   repeat = await import('./repeat-press')
   vi.spyOn(performance, 'now').mockImplementation(() => now)
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 const send = (type: string, values: object = {}) => {
   const event = new Event(type)
@@ -102,6 +105,21 @@ test('Enter의 되풀이가 1.5초 뒤에 시작돼도 이어 누른 것이다. 
   for (let count = 0; count < 50; count += 1) enter(33, true)
   expect(repeat.isRepeat(PRESENT)).toBe(true)
   enter(1_001)
+  expect(repeat.isRepeat(PRESENT)).toBe(false)
+})
+
+test('한 번 더 확인하는 창이 나오기 전에 누른 것은 얼마가 지났든 막히고, 나온 뒤 1초 넘게 쉬었다 누르면 풀린다', () => {
+  let show = () => {}
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => void (show = run))
+  click(0)
+  repeat.holdUntilShown(PRESENT)
+  click(5_000)
+  expect(repeat.isRepeat(PRESENT)).toBe(true)
+  now += 3_000
+  show()
+  click(900)
+  expect(repeat.isRepeat(PRESENT)).toBe(true)
+  click(1_001)
   expect(repeat.isRepeat(PRESENT)).toBe(false)
 })
 

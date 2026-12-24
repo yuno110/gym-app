@@ -5,7 +5,7 @@ const PAUSE_MS = 1_000
 
 let lastPressAt = -Infinity
 /**
- * 지금 이어 누르는 동안 결과가 나온 변경의 내용과 결과가 나온 때. 손을 멈추거나 다른 것을 보내면 뺀다.
+ * 지금 이어 누르는 동안 결과가 나온(또는 한 번 더 확인하는 창이 나온) 변경의 내용과 그때. 손을 멈추거나 다른 것을 보내면 뺀다.
  * 느려서 다시 누른 사람은 결과를 보기 전이므로 결과가 나온 때부터도 센다. 내용마다 따로 세야 다른 줄의 답에 막히지 않는다.
  */
 const settled = new Map<string, number>()
@@ -41,8 +41,21 @@ export function settleContent(command: CommandQuestion) {
   settled.set(contentOf(command), performance.now())
 }
 
+/**
+ * 한 번 더 확인하는 창을 연다. 앞 창의 버튼을 이어 누른 것이 새 창의 실행이 되지 않게, 새 창이 화면에 나온 때부터
+ * 결과가 나온 것과 똑같이 센다. 화면이 멈춰 아직 나오지 않았으면 언제 눌렀든 보지 못하고 누른 것이라 받지 않는다.
+ */
+export function holdUntilShown(command: CommandQuestion) {
+  const content = contentOf(command)
+  settled.set(content, Infinity)
+  // 새 창을 처음 그리기 바로 앞에 불린다.
+  requestAnimationFrame(() => {
+    if (settled.has(content)) settled.set(content, performance.now())
+  })
+}
+
 /** 새 변경을 보냈다. 앞의 것과 똑같은 것도 이제 되돌리는 새 동작이다. 예: 출석, 결석, 출석 */
 export const forgetSettled = () => settled.clear()
 
-/** 결과가 나온 것과 똑같은 것을 아직 이어 누르고 있는지 */
+/** 결과가 나왔거나 한 번 더 확인하는 것과 똑같은 것을 아직 이어 누르고 있는지 */
 export const isRepeat = (command: CommandQuestion) => settled.has(contentOf(command))

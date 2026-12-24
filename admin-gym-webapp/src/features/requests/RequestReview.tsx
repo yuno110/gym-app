@@ -8,6 +8,7 @@ import { canWrite, useCenterScope } from '@/access/scope'
 import { suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
 import { commandWords, type CommandWords } from '@/command/command-words'
+import { holdUntilShown } from '@/command/repeat-press'
 import { useCommand, useCommandBlock, type CommandState } from '@/command/use-command'
 import { FormBar } from '@/forms/FormBar'
 import { SUSPENDED_NOTE_ID } from '@/frame/content'
@@ -30,7 +31,7 @@ import { StateBlock } from '@/ui/StateBlock'
 import { useReplacedScreen, useScreenTitle } from '@/ui/use-screen-title'
 import { LinkChoice } from './LinkChoice'
 import { approve, linkName, linkOf, reject, REJECTED, requestedLabel, type JoinRequest, type Link } from './request-form'
-import { useApprovedLink, useLinkCandidates, type JoinRequestList } from './requests-queries'
+import { isFinishedHere, useApprovedLink, useLinkCandidates, type JoinRequestList } from './requests-queries'
 
 const APPROVE = commandWords('승인')
 const NEXT = commandWords('승인', { run: '다음' })
@@ -46,9 +47,6 @@ const CHANGED = {
 }
 /** 확인창을 먼저 닫은 뒤에 알았을 때. 이미 다시 읽고 있다. */
 const CHANGED_LATE = { title: CHANGED_TITLE, text: '처리하지 않았어요. 내용을 확인하고 다시 골라 주세요.' }
-
-/** 두 번 누르기의 둘째 누름이 두 번째 확인의 실행을 누르지 않게 이만큼은 받지 않는다. */
-const DOUBLE_PRESS_MS = 500
 
 /** 확인창을 열 때의 신청과 승인 방법. 처리하는 동안 목록에서 빠져도 창의 내용은 그대로다. */
 type Asked = { request: JoinRequest; review: string; link: Link | null; way: string }
@@ -98,7 +96,6 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
   const choose = (next: { pick?: string; open?: string | null }) =>
     setChosen({ readAt: review.readAt, pick, open, ...next })
 
-  const nextShownAt = useRef(0)
   /** 창을 닫은 뒤 초점을 제목에 둘지. 여는 버튼은 다시 읽는 동안 막힌다. */
   const toTitle = useRef(false)
 
@@ -134,8 +131,14 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
     toTitle.current = true
     reload()
   }
-  function send() {
-    if (asked?.link) approval.run(approve(centerId, asked.request, asked.review, asked.link))
+  function runApproval() {
+    if (!asked?.link) return
+    const command = approve(centerId, asked.request, asked.review, asked.link)
+    if (step === 'approve' && asked.link.mode === 'restore') {
+      // "다음"을 두 번 누른 것이 두 번째 확인을 지나지 않게 한다.
+      holdUntilShown(command)
+      setStep('history')
+    } else approval.run(command)
   }
   // 창이 떠 있는 동안 신청이 목록에서 빠지면 연 버튼이 없다.
   const finalFocus = () => doneRef.current ?? (toTitle.current || !request ? titleRef.current : null) ?? true
@@ -206,7 +209,7 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
       return (
         <>
           {title}
-          <Ended lost={lost} base={base} onLostFocus={() => titleRef.current?.focus()} />
+          <Ended lost={lost} finished={isFinishedHere(joinRequestId)} base={base} onLostFocus={() => titleRef.current?.focus()} />
         </>
       )
     }
@@ -302,11 +305,7 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
         open={step === 'approve'}
         onClose={() => close(approvalCheck)}
         command={approval}
-        onRun={() => {
-          if (!restores) return send()
-          nextShownAt.current = performance.now()
-          setStep('history')
-        }}
+        onRun={runApproval}
         words={restores ? NEXT : APPROVE}
         facts={[...applicant, { name: '승인 방법', lines: [asked?.way ?? ''] }]}
         effects={{ title: '승인하면', lines: ['회원에게 등록 승인 알림이 가요.'] }}
@@ -320,12 +319,7 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
         open={step === 'history'}
         onClose={() => close(approvalCheck)}
         command={approval}
-        onRun={() => {
-          const pressedAt = performance.now()
-          const tooSoon = pressedAt - nextShownAt.current < DOUBLE_PRESS_MS
-          nextShownAt.current = pressedAt
-          if (!tooSoon) send()
-        }}
+        onRun={runApproval}
         words={APPROVE_OLD}
         facts={[...applicant, { name: '이을 기록', lines: [asked?.way ?? ''] }]}
         effects={{
@@ -378,19 +372,23 @@ function useLeaveWhenDenied(...states: CommandState[]) {
 type EndedProps = {
   /** 결과를 모르는 승인이나 거절 */
   lost: { id: string; words: CommandWords; howToCheck: string }[]
+  /** 여기서 승인이나 거절을 마쳤다. */
+  finished: boolean
   base: string
   onLostFocus: () => void
 }
 
 /** 목록에 없는 신청. 결과를 모르는 처리가 있으면 사라졌다는 것만으로 끝났다거나 남이 처리했다고 말하지 않는다. */
-function Ended({ lost: [lost], base, onLostFocus }: EndedProps) {
+function Ended({ lost: [lost], finished, base, onLostFocus }: EndedProps) {
   useReplacedScreen(onLostFocus)
   const { title, lines } = lost
     ? {
         title: lost.words.unknown,
         lines: [`${lost.words.doNotRepeat} ${lost.howToCheck}`, '계속 확인되지 않으면 운영자에게 문의해 주세요.'],
       }
-    : { title: '이 신청을 더 볼 수 없어요', lines: ['회원이 취소했거나 다른 사람이 먼저 처리했어요.'] }
+    : finished
+      ? { title: '처리를 마친 신청이에요', lines: ['등록 신청 목록에서 다른 신청을 확인해 주세요.'] }
+      : { title: '이 신청을 더 볼 수 없어요', lines: ['회원이 취소했거나 다른 사람이 먼저 처리했어요.'] }
   return (
     <div className="grid flex-1 max-lg:flex-none">
       <StateBlock

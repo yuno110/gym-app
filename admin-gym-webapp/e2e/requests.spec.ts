@@ -14,12 +14,15 @@ test.use({ workScreens: true })
 const LIST = '/centers/c1/requests'
 const PICK = '신청을 골라 주세요목록에서 고르면 여기에서 승인하거나 거절할 수 있어요.'
 const GONE = '이 신청을 더 볼 수 없어요회원이 취소했거나 다른 사람이 먼저 처리했어요.등록 신청 목록으로'
+const FINISHED = '처리를 마친 신청이에요등록 신청 목록에서 다른 신청을 확인해 주세요.등록 신청 목록으로'
 const DENIED = '볼 수 없는 화면이에요지금 계정으로 쓸 수 있는 첫 화면으로 가 주세요.첫 화면으로 가기'
 const APPROVE = '등록 신청을 승인할까요?'
 const HISTORY = '예전 기록을 이어 줄까요?'
 const REJECT = '등록 신청을 거절할까요?'
 const CHANGED =
   '그사이 신청이 바뀌었어요처리하지 않았어요. 돌아가면 신청을 다시 읽어요. 내용을 확인하고 다시 골라 주세요.'
+/** 두 번째 확인은 창이 나온 지 1초가 지나고 손도 1초 멈춘 뒤에 누른 것만 받는다. */
+const HAND_STOPS = 1_300
 const REQUEST_ID = expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
 
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
@@ -496,7 +499,7 @@ for (const [name, id, pick, way, body] of [
       await press(page, '다음')
       await expect(dialog(page, HISTORY)).toContainText(`이을 기록${way}`)
       expect(server.calls()).toEqual([])
-      await page.waitForTimeout(600)
+      await page.waitForTimeout(HAND_STOPS)
       await press(page, '이어서 승인')
     } else await press(page, '승인')
     await expect(parts(page).name).toHaveText(`${requestOf(id).name} 회원을 승인했어요`)
@@ -591,6 +594,70 @@ test.describe('AW-11 승인과 거절', () => {
     expect(server.calls()).toEqual([])
   })
 
+  // 멈춘 시간, 둘째 누름까지의 간격. 마지막은 창이 바뀐 것을 보지 못한 채 다시 누른 것이다.
+  for (const [frozen, gap] of [[600, 120], [1_000, 120], [1_600, 1_250]] as const) {
+    test(`AW-11 approve-history: 화면이 ${frozen}ms 멈춘 사이 "다음"을 ${gap}ms 뒤에 또 눌러도 승인을 보내지 않는다`, async ({
+      page,
+      server,
+    }) => {
+      useRequests(server)
+      await openReview(page, server, 'j3')
+      await radio(page, '예전 기록 1').check()
+      server.forget()
+      await parts(page).approve.click()
+      const box = (await page.getByRole('dialog').getByRole('button', { name: '다음' }).boundingBox())!
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await page.mouse.move(x, y)
+      const clicks = await page.evaluateHandle((frozen) => {
+        const clicks: { pressed: number; handled: number }[] = []
+        // 화면이 처리한 바로 뒤에 멈춘다.
+        addEventListener('click', ({ timeStamp }) => {
+          clicks.push({ pressed: timeStamp, handled: performance.now() })
+          const until = performance.now() + frozen
+          while (clicks.length === 1 && performance.now() < until);
+        })
+        return clicks
+      }, frozen)
+      // 멈춘 동안에는 답이 없으므로 기다리지 않고 이어 누른다.
+      const first = page.mouse.click(x, y)
+      await new Promise((resolve) => setTimeout(resolve, gap))
+      await Promise.all([first, page.mouse.click(x, y)])
+      await expect(dialog(page, HISTORY)).toBeVisible()
+      const [one, two] = await clicks.jsonValue()
+      expect(two!.pressed - one!.pressed).toBeLessThan(frozen)
+      expect(two!.handled - one!.handled).toBeGreaterThanOrEqual(frozen)
+      await page.waitForTimeout(HAND_STOPS)
+      expect(server.calls()).toEqual([])
+      // 손을 멈췄다 누르면 보낸다.
+      await press(page, '이어서 승인')
+      await expect(parts(page).name).toHaveText('정보기 회원을 승인했어요')
+      expect(read(server, 'approve')).toBe(1)
+    })
+  }
+
+  test('AW-11 approve-history: 누른 때를 알 수 없는 누르기(화면 읽기 프로그램)도 멈춘 뒤 이어지면 받지 않는다', async ({
+    page,
+    server,
+  }) => {
+    useRequests(server)
+    await openReview(page, server, 'j3')
+    await radio(page, '예전 기록 1').check()
+    server.forget()
+    await parts(page).approve.click()
+    await dialog(page, APPROVE).evaluate(async () => {
+      const find = (name: string) =>
+        [...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((it) => it.textContent === name)
+      find('다음')!.click()
+      while (!find('이어서 승인')) await Promise.resolve()
+      const until = performance.now() + 1_200
+      while (performance.now() < until);
+      find('이어서 승인')!.click()
+    })
+    await expect(dialog(page, HISTORY)).toBeVisible()
+    await page.waitForTimeout(300)
+    expect(server.calls()).toEqual([])
+  })
+
   test('AW-11 approve-changed: 그사이 바뀌었으면 돌아간 뒤 고른 것을 버리고 목록과 후보를 다시 읽는다', async ({
     page,
     server,
@@ -600,7 +667,7 @@ test.describe('AW-11 승인과 거절', () => {
     await radio(page, '예전 기록 1').check()
     await parts(page).approve.click()
     await press(page, '다음')
-    await page.waitForTimeout(600)
+    await page.waitForTimeout(HAND_STOPS)
     server.next('approve', stateChanged)
     server.forget()
     await press(page, '이어서 승인')
@@ -722,6 +789,8 @@ test.describe('AW-11 승인과 거절', () => {
     await expect(approve).not.toHaveAttribute('aria-disabled')
     await row(page, '오예시').click()
     await expect(approve).toHaveAttribute('aria-disabled', 'true')
+    // 승인 방법까지 읽은 뒤에 지운다. 읽는 중에 지우면 거절되어 화면이 스스로 다시 읽는다.
+    await expect(review).toContainText('새 회원으로 등록돼요.')
 
     const saidDone = await watchFor(page, '회원을 승인했어요')
     requests.remove('j2')
@@ -853,11 +922,67 @@ test.describe('AW-11 승인과 거절', () => {
     await page.goBack()
     await expectForgotten(page, 'j2')
     await move(page, `${LIST}/j2`)
-    await expect(parts(page).review).toHaveText(`신청 검토${GONE}`)
+    await expect(parts(page).review).toHaveText(`신청 검토${FINISHED}`)
     await expectForgotten(page, 'j2')
+    await look(page, ALL_WIDTHS)
     expect(await seen()).toBe(0)
     expect(server.calls()).not.toContain('link-candidates')
   })
+
+  test('승인한 신청을 다시 열면 남이 처리했다고 하지 않고, 남이 처리한 신청은 그대로 말한다', async ({ page, server }) => {
+    const requests = useRequests(server)
+    await openReview(page, server, 'j2')
+    await parts(page).approve.click()
+    await press(page, '승인')
+    await parts(page).review.getByRole('link', { name: '회원 상세로 가기' }).click()
+    await expect(page.getByRole('heading', { name: '이샘플' })).toBeVisible()
+    await page.goBack()
+    await expect(parts(page).review).toHaveText(`신청 검토${FINISHED}`)
+    await expectForgotten(page, 'j2')
+
+    // 다른 신청에 다녀와도 같다.
+    await row(page, '노샘플').click()
+    await expect(parts(page).name).toHaveText('노샘플')
+    await page.goBack()
+    await expect(parts(page).review).toHaveText(`신청 검토${FINISHED}`)
+
+    requests.remove('j1')
+    await row(page, '노샘플').click()
+    await expect(parts(page).review).toHaveText(`신청 검토${GONE}`)
+  })
+
+  for (const [verb, name, done] of [
+    ['승인', 'approve', '등록 신청을 승인했어요. 회원에게 알림이 가요.'],
+    ['거절', 'reject', '등록 신청을 거절했어요'],
+  ] as const) {
+    test(`${verb}의 결과를 모르는 채 머물다 끝난 것을 알면 알림과 검토 자리의 말이 어긋나지 않는다`, async ({ page, server }) => {
+      const requests = useRequests(server)
+      await openReview(page, server, 'j2')
+      server.next(name, disconnect)
+      server.always('commandResult', disconnect)
+      await parts(page)[name].click()
+      await holdClock(page)
+      await press(page, verb)
+      await passUntil(page, () => server.bodies('commandResult'), 6)
+      await expect(page.getByRole('alert')).toContainText(`${verb}됐는지 확인하지 못했어요`)
+      await page.clock.resume()
+      await press(page, '돌아가기')
+      requests.remove('j2')
+      await button(page, '등록 신청 다시 읽기').click()
+      await expect(parts(page).rows).toHaveCount(2)
+      // 아직 결과를 모른다.
+      await expect(parts(page).review).toContainText(`신청 검토${verb}됐는지 확인하지 못했어요`)
+      const [saidGone, saidFinished] = [await watchFor(page, '더 볼 수 없어요'), await watchFor(page, '처리를 마친 신청')]
+      expect(await saidFinished()).toBe(0)
+      server.always('commandResult', requestDone('j2'))
+      await page.evaluate(() => dispatchEvent(new Event('online')))
+      await expect(toast(page, `01-11(월) 21:14 신청 · ${done}`)).toBeVisible()
+      await expect(parts(page).review).toHaveText(`신청 검토${FINISHED}`)
+      await expectForgotten(page, 'j2')
+      expect(await saidGone()).toBe(0)
+      expect(read(server, name)).toBe(1)
+    })
+  }
 
   test('거절하는 동안 화면을 떠나도 끝나면 신청자의 정보를 지운다', async ({ page, server }) => {
     useRequests(server)
