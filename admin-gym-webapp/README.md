@@ -130,7 +130,8 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 - 저장한 뒤 칸을 비우고 머무는 화면은 빈 값을 보내지 않게 검사한다. 비운 값은 앞의 것과 달라 이어 누른 것이 그대로 나간다. 한 버튼이 누를 때마다 반대 값을 보내는 화면도 만들지 않는다. 값마다 버튼을 따로 둔다.
 - 결과를 모르던 건이 끝난 것을 나중에 알았을 때, 창이 결과 모름인 채 열려 있고 입력이 그대로면 `onDone`이 불린다. 안내를 거뒀거나 둘째로 준 값이 달라졌으면 부르지 않고 "앞서 보낸 것이 처리됐어요"와 `label`로 알린다. 둘째 값을 빠뜨리면 지금 적던 것을 저장된 것으로 잘못 안다. 문구는 `command-words.ts`의 `lateDone` 한 곳에 있다. 여럿이면 하나씩 차례로 4초 동안 보인다. 떠 있는 다른 알림을 밀어내지 않고, 다른 알림에 밀리면 그 뒤에 다시 보인다.
 - 막을 대상은 `src/command/command-target.ts`의 표가 정한다. 표에 없는 동작은 타입 검사에서 막힌다. 최고 관리자 초기화 버튼은 `reset_head`와 그 센터의 `issue_head`를 함께 봐야 한다.
-- 공지 셋은 `confirm: 'reread'`를 준다. X8을 묻지 않고 막아 두지도 않는다. 결과를 모르면 화면에 알리기 전에 변경의 `lost`를 부른다. 화면을 떠났어도 부르므로 쓰던 공지를 여기서 맡긴다(`features/notices/notice-draft.ts`). `confirm`이 `x8`인 변경에는 부르지 않는다.
+- 공지 셋은 `confirm: 'reread'`를 준다. X8을 묻지 않고 막아 두지도 않는다. 결과를 모르면 화면에 알리기 전에 변경의 `lost`를 부른다. 화면을 떠났어도 부르므로 쓰던 공지를 여기서 맡긴다(`features/notices/notice-draft.ts`). `confirm`이 `x8`인 변경에는 부르지 않는다. 센터나 세션이 바뀌어 맡길 수 없으면 `label`의 `unsure`를 결과 알림으로 보인다. 같은 계정으로 같은 센터에 돌아와 막힌 버튼을 보고 있을 때만이다.
+- 방금 결과가 나온 것과 똑같은 것을 다시 보내는 화면 시험은 다시 누르기 바로 전에 `e2e/fake/press.ts`의 `pressSettles`를 부른다. 사이의 다른 검사가 1초 넘게 걸리는 것에 기대지 않는다.
 - 결과를 모르는 건은 메모리에만 있다. 같은 계정으로 다시 로그인하면 한 번 더 묻고, 새로고침하면 사라진다.
 
 **입력 화면** · `useForm`에 `zodResolver(스키마)`, `defaultValues`, `shouldFocusError: false`를 준다. 규칙은 `*-form.ts`에 두고 `src/forms/rules.ts`의 `textProblem`, `numberProblem`, `dateProblem`으로 적는다. 값은 모두 글자이고 보낼 때 `toInteger`와 `koreanInstant`로 바꾼다.
