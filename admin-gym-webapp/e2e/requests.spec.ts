@@ -7,7 +7,7 @@ import { logOut, menus, move, watchFor } from './fake/frame'
 import { button, PASSWORD } from './fake/login'
 import { leftInMemory, parts, requestDone, requestOf, REQUESTS, useRequests } from './fake/requests'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, SIZES, test } from './fake/test'
 
 test.use({ workScreens: true })
 
@@ -844,6 +844,15 @@ test.describe('AW-11 승인과 거절', () => {
         page,
         '승인됐는지 확인하지 못했어요. 다시 승인하지 마세요. 거절됐는지 확인하지 못했어요. 다시 거절하지 마세요.',
       )
+    })
+  }
+
+  for (const [width, height] of SIZES) {
+    test(`${width}x${height}: 승인 방법을 고르기 전에 막힌 승인을 눌러도 화면이 움직이지 않고 이유가 보인다`, async ({ page, server }) => {
+      useRequests(server)
+      await page.setViewportSize({ width, height })
+      await openReview(page, server, 'j3')
+      await expectReasonStays(page, '이어 줄 기록이나 새 회원으로 등록을 골라야 승인할 수 있어요.', parts(page).approve)
     })
   }
 

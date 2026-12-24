@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
+import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { fakeAuth, type FakeAuth } from './auth'
 
 /**
@@ -153,4 +153,38 @@ export async function expectReasonInView(page: Page, reason: string) {
   await expect(note).toHaveText(reason)
   await expect(note).toBeInViewport({ ratio: 1 })
   await expect(bar.locator('button[aria-disabled=true]').last()).toBeInViewport({ ratio: 1 })
+}
+
+/** 실행 줄이 든 스크롤 자리. 1024px부터는 본문의 구역이고 그보다 좁으면 문서다. */
+const scroller = (page: Page) =>
+  page.locator('[data-form-bar]').evaluateHandle((bar) => {
+    for (let element = bar.parentElement; element; element = element.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(element).overflowY)) return element
+    }
+    return document.documentElement
+  })
+
+export const scrolledTo = async (page: Page) => (await scroller(page)).evaluate((element) => element.scrollTop)
+export const scrollTo = async (page: Page, top: number) =>
+  (await scroller(page)).evaluate((element, top) => void (element.scrollTop = top), top)
+
+/** 막힌 이유를 재는 스크롤 자리. 마지막은 맨 끝이다. */
+export const SCROLLS = [0, 100, 200, 99_999]
+
+/** 어디까지 내렸든 막힌 이유가 보이고, 막힌 버튼을 누르거나 초점을 옮겨도 화면이 움직이지 않는다. */
+export async function expectReasonStays(page: Page, reason: string, blocked: Locator, tops = SCROLLS) {
+  for (const top of tops) {
+    await scrollTo(page, top)
+    await expectReasonInView(page, reason)
+    const at = await scrolledTo(page)
+    // locator.click은 누르기 전에 스스로 스크롤하므로 자리를 누른다.
+    const box = (await blocked.boundingBox())!
+    for (let press = 0; press < 2; press++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    expect(await scrolledTo(page), `${top}에서 막힌 버튼을 누름`).toBe(at)
+    await blocked.evaluate((element: HTMLElement) => {
+      element.blur()
+      element.focus()
+    })
+    expect(await scrolledTo(page), `${top}에서 막힌 버튼으로 초점`).toBe(at)
+  }
 }

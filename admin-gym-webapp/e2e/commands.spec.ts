@@ -6,7 +6,7 @@ import { CLASS_SAVED, DONE, holdClock, PASS_MADE, passUntil, TYPE_MADE, UNKNOWN 
 import { accountButton, logOut, move, watchFor } from './fake/frame'
 import { button, PASSWORD } from './fake/login'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
 import { ASK, askIssue, askType, dialog, fillIssue, issueForm, run, submit, TRY, tryTitle } from './fake/try'
 
 // 변경 처리, 결과 확인, 확인창(작업 3-1). 화면은 개발 서버에만 있는 시험용 화면이다.
@@ -191,11 +191,15 @@ for (const [width, height] of SIZES) {
     server.always('passes', disconnect)
     // 방금 거절된 것과 똑같으면 이어 누른 것으로 보고 받지 않는다.
     await page.getByLabel('수강권 이름').fill('그룹 10회권')
-    await submit(page).click()
+    // 입력 칸에서 Enter로 내도 같다.
+    await scrollTo(page, 200)
+    await page.keyboard.press('Enter')
     await run(page).click()
     await expect(dialog(page, ASK)).toContainText('등록됐는지 확인하지 못했어요')
     await run(page, '돌아가기').click()
     await expectReasonInView(page, LOST)
+    // 이 화면은 폼 아래에 다른 판이 이어지므로 끝까지는 내리지 않는다.
+    await expectReasonStays(page, LOST, submit(page), [0, 100, 200])
   })
 }
 

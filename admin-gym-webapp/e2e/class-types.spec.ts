@@ -18,7 +18,7 @@ import { UNKNOWN } from './fake/commands'
 import { menus, move } from './fake/frame'
 import { button } from './fake/login'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
 
 // AW-24 수업 종류(작업 3-3)
 test.use({ workScreens: true })
@@ -319,7 +319,18 @@ for (const [width, height] of SIZES) {
     await nameField(page).fill('발레')
     await expectReasonInView(page, LOST)
 
+    await expectReasonStays(page, LOST, makeButton(page))
+
+    // 이름 칸에서 Enter로 내면 목록을 끝까지 내려 만들기가 화면 밖이어도 창이 열린다.
     await nameField(page).fill('발레핏')
+    await scrollTo(page, 99_999)
+    await page.keyboard.press('Enter')
+    await run(page).click()
+    await expect(confirm(page).getByRole('alert')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expectReasonInView(page, LOST)
+
+    await nameField(page).fill('발레 입문')
     fake.answers.make = changed
     server.always('centers', unavailable)
     await scroll()

@@ -23,7 +23,18 @@ import { UNKNOWN } from './fake/commands'
 import { logOut, menus, move } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
+import {
+  ALL_WIDTHS,
+  expect,
+  expectReasonInView,
+  expectReasonStays,
+  look,
+  SCROLLS,
+  scrolledTo,
+  scrollTo,
+  SIZES,
+  test,
+} from './fake/test'
 
 // AW-21 수업 개설과 일정·수업 상세의 진입 버튼(작업 3-4). 화면의 지금은 2027-01-12(화) 19:20이다.
 test.use({ workScreens: true })
@@ -700,6 +711,75 @@ test.describe('개설 실행', () => {
       await expect(confirm(page).getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
       await button(page, '돌아가기').click()
       await expectReasonInView(page, '센터 상태를 확인하지 못했어요. 개설하지 않았어요. 센터 상태를 다시 확인해 주세요.')
+    })
+  }
+
+  for (const [width, height] of SIZES) {
+    test(`${width}x${height}: 입력 칸에서 Enter로 개설해도 어디까지 내렸든 막힌 이유가 보인다`, async ({ page, server }) => {
+      const lost = '개설됐는지 확인하지 못했어요. 다시 개설하지 마세요.'
+      const fake = serveClassNew(server)
+      fake.answers.open = disconnect
+      server.always('commandResult', UNKNOWN)
+      await page.setViewportSize({ width, height })
+      await openAsHead(page, server, { path: CLASS_NEW })
+      await fill(page, FILLED)
+      await pickVisibility(page, '노출')
+      // 막히지 않은 넓은 화면의 실행 줄은 폼의 끝에 있다.
+      await scrollTo(page, 0)
+      if (width >= 600) await expect(openButton(page)).not.toBeInViewport()
+      for (const [index, top] of SCROLLS.entries()) {
+        await fill(page, { title: `리커버리 요가 ${index}` })
+        await field(page, index % 2 ? '시작 날짜' : '제목').focus()
+        await scrollTo(page, top)
+        await page.keyboard.press('Enter')
+        await run(page).click()
+        await expect(confirm(page).getByRole('alert')).toBeVisible()
+        if (index % 2) await page.keyboard.press('Escape')
+        else await button(page, '돌아가기').click()
+        await expectReasonInView(page, lost)
+        // 막힌 채 다시 Enter로 내도 창이 열리지 않고 이유가 그 자리에 있다.
+        const at = await scrolledTo(page)
+        await page.keyboard.press('Enter')
+        await expectReasonInView(page, lost)
+        expect(await scrolledTo(page)).toBe(at)
+      }
+      expect(fake.sent()).toHaveLength(SCROLLS.length)
+      await expectReasonStays(page, lost, openButton(page))
+    })
+
+    test(`${width}x${height}: 막힌 동안 Tab으로 옮긴 칸이 붙어 있는 실행 줄과 상단 바에 가리지 않는다`, async ({ page, server }) => {
+      const fake = serveClassNew(server)
+      fake.types.answers.list = unavailable
+      await page.setViewportSize({ width, height })
+      await openAsHead(page, server, { path: `${CLASS_NEW}?date=2027-01-14` })
+      await expectReasonStays(page, '수업 종류를 골라야 개설할 수 있어요.', openButton(page))
+      await scrollTo(page, 0)
+      /** 초점을 받은 칸이 가려졌으면 그 이름. 실행 줄에 닿았으면 null */
+      const covered = () =>
+        page.evaluate(() => {
+          const focused = document.activeElement as HTMLInputElement
+          if (focused.closest('[data-form-bar]') || !focused.closest('form')) return null
+          const { x, y, width, height } = focused.getBoundingClientRect()
+          const shown = [y + 2, y + height / 2, y + height - 2].every((at) => {
+            const top = document.elementFromPoint(x + width / 2, at)
+            return top !== null && (focused.contains(top) || top.closest('label')?.contains(focused) === true)
+          })
+          return shown ? '' : `${focused.labels?.[0]?.textContent ?? focused.textContent}`
+        })
+      const hidden: string[] = []
+      let seen = 0
+      await field(page, '제목').focus()
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (let found = await covered(); found !== null; found = await covered()) {
+          seen += 1
+          if (found) hidden.push(`${key}: ${found}`)
+          await page.keyboard.press(key)
+        }
+        // 실행 줄에 닿았으므로 되돌아온다.
+        if (key === 'Tab') await page.keyboard.press('Shift+Tab')
+      }
+      expect(hidden).toEqual([])
+      expect(seen).toBeGreaterThan(20)
     })
   }
 
