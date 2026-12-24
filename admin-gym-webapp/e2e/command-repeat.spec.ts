@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import { disconnect, reject, type FakeAuth } from './fake/auth'
+import type { AnnouncementResultSuccess } from '../../contracts/generated/admin/types.gen.js'
+import { disconnect, reject, succeed, type FakeAuth } from './fake/auth'
 import { ATTENDED, CLASS_SAVED, PASS_MADE, TYPE_MADE } from './fake/commands'
 import { button } from './fake/login'
 import { openAsHead } from './fake/session'
@@ -214,6 +215,20 @@ test('답이 1.5초 넘게 걸리는 동안 계속 누르고 답이 온 뒤에�
   expect(server.bodies('k9')).toHaveLength(1)
 })
 
+test('끝난 뒤 1.5초 지나 버튼을 푸는 화면에서 계속 눌러도 한 번만 나간다', async ({ page, server }) => {
+  server.always('n2', succeed<AnnouncementResultSuccess>({ announcementId: 'n2' }))
+  await openTry(page, server)
+  const save = button(page, '늦게 푸는 저장')
+  const held = server.hold('n2')
+  const stop = await WAYS['마우스로 0.1초마다'](page, save)
+  await held.arrived
+  held.release()
+  await expect(save).not.toHaveAttribute('aria-busy')
+  await wait(800)
+  await stop()
+  expect(server.bodies('n2')).toHaveLength(1)
+})
+
 test('한 번 누르고 오래 기다리다 답이 온 직후 다시 눌러도 한 번이고, 고친 것은 바로 나간다', async ({ page, server }) => {
   server.always('k9', CLASS_SAVED)
   await openTry(page, server)
@@ -276,6 +291,25 @@ test('출석: 다른 줄, 다른 값, 되돌리기는 이어 눌러도 모두 �
     await expect(button(page, name)).not.toHaveAttribute('aria-busy')
   }
   expect(sent()).toEqual(['present', 'absent', 'present'])
+})
+
+test('출석: 다른 줄의 답이 막 왔어도 3초 전에 거절된 줄은 다시 누르면 나간다', async ({ page, server }) => {
+  server.always('attendance', ATTENDED)
+  await openTry(page, server)
+  const sent = () => server.bodies('attendance')
+  const slow = server.hold('attendance')
+  await button(page, 'b2 출석').click()
+  await slow.arrived
+  server.next('attendance', reject(400, 'INVALID_INPUT'))
+  await button(page, 'b1 출석').click()
+  await expect.poll(sent).toHaveLength(2)
+  await expect(button(page, 'b1 출석')).not.toHaveAttribute('aria-busy')
+  await wait(3_000)
+  slow.release()
+  await expect(button(page, 'b2 출석')).not.toHaveAttribute('aria-busy')
+  await wait(300)
+  await button(page, 'b1 출석').click()
+  await expect.poll(sent).toHaveLength(3)
 })
 
 test('스페이스를 길게 눌렀다 떼는 사람도 고칠 때마다 저장된다', async ({ page, server }) => {

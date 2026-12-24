@@ -416,8 +416,19 @@ function NewsPanel({ centerId }: { centerId: string }) {
       <ActionButton busy={save.state.kind === 'running'} onClick={() => save.run(saveNews(centerId, 'n1'))}>
         공지 저장
       </ActionButton>
+      <LateButton centerId={centerId} />
       {/* 안내가 나와도 누르던 버튼이 밀려나지 않게 아래에 둔다. 거듭 누르기의 시험이 같은 자리를 누른다. */}
       <CommandNotice state={save.state} words={SAVE} howToCheck="공지를 다시 읽어 바뀌었는지 확인해 주세요." />
     </Panel>
+  )
+}
+
+/** 끝난 뒤 조회를 더 기다렸다가 푸는 화면처럼 stay를 늦게 부른다. */
+function LateButton({ centerId }: { centerId: string }) {
+  const save = useCommand<AnnouncementResult>((_, { stay }) => void setTimeout(stay, 1_500), null)
+  return (
+    <ActionButton busy={save.state.kind === 'running'} onClick={() => save.run(saveNews(centerId, 'n2'))}>
+      늦게 푸는 저장
+    </ActionButton>
   )
 }

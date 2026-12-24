@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test'
 import type { AdminCentersSuccess, PlatformCenterSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, disconnect, HEAD, reject, succeed, type FakeAuth } from './fake/auth'
-import { openSwitch, staffCenter } from './fake/centers'
+import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { CLASS_SAVED, DONE, holdClock, PASS_MADE, passUntil, TYPE_MADE, UNKNOWN } from './fake/commands'
 import { accountButton, logOut, move, watchFor } from './fake/frame'
 import { button, PASSWORD } from './fake/login'
-import { openAsAppAdminInCenter, openAsHead } from './fake/session'
+import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 import { ASK, askIssue, askType, dialog, fillIssue, issueForm, run, submit, TRY, tryTitle } from './fake/try'
 
@@ -532,6 +532,19 @@ test('센터 전환: 방금 저장한 결과 알림도 새 센터에 남지 않�
   await (await openSwitch(page, staffCenter('c1'))).getByRole('button', { name: staffCenter('c2').name }).click()
   await expect(page).toHaveURL('/centers/c2/classes')
   await expect(toast(page, '수업을 수정했어요')).toHaveCount(0, { timeout: 500 })
+})
+
+test('센터 목록에서 뜬 알림은 센터에 들어가도 남는다', async ({ page, server }) => {
+  const A = staffCenter('c1')
+  server.useCenters([A])
+  await openAsAppAdmin(page, server)
+  await page.evaluate(async (path) => {
+    const { showToast } = (await import(path)) as typeof import('../src/ui/show-toast')
+    showToast('센터를 만들었어요')
+  }, '/src/ui/show-toast.ts')
+  await enterFromList(page, A)
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await expect(toast(page, '센터를 만들었어요')).toBeVisible()
 })
 
 test('AW-04 logout: 처리 중에 로그아웃하면 먼저 묻고, 같은 계정으로 다시 로그인하면 남은 건을 X8로 한 번 확인한다', async ({

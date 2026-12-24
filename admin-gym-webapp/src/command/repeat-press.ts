@@ -4,13 +4,18 @@ import type { CommandQuestion } from './command-target'
 const PAUSE_MS = 1_000
 
 let lastPressAt = -Infinity
-/** 느려서 다시 누른 사람은 결과를 보기 전이므로 결과가 나온 때부터도 센다. */
-let lastSettledAt = -Infinity
-/** 지금 이어 누르는 동안 결과가 나온 변경의 내용. 손을 멈추거나 다른 것을 보내면 비운다. */
-const settled = new Set<string>()
+/**
+ * 지금 이어 누르는 동안 결과가 나온 변경의 내용과 결과가 나온 때. 손을 멈추거나 다른 것을 보내면 뺀다.
+ * 느려서 다시 누른 사람은 결과를 보기 전이므로 결과가 나온 때부터도 센다. 내용마다 따로 세야 다른 줄의 답에 막히지 않는다.
+ */
+const settled = new Map<string, number>()
 
 function press(at: number, held = false) {
-  if (!held && at - Math.max(lastPressAt, lastSettledAt) > PAUSE_MS) settled.clear()
+  if (!held) {
+    for (const [content, settledAt] of settled) {
+      if (at - Math.max(lastPressAt, settledAt) > PAUSE_MS) settled.delete(content)
+    }
+  }
   lastPressAt = at
 }
 
@@ -32,9 +37,8 @@ const contentOf = ({ operation, centerId, input }: CommandQuestion) =>
 
 /** 이 변경의 결과가 나왔다. 똑같은 것은 1초가 지나고 손도 1초 멈췄다 눌러야 다시 나간다. */
 export function settleContent(command: CommandQuestion) {
-  settled.add(contentOf(command))
   // 누른 때(timeStamp)와 같은 시계다.
-  lastSettledAt = performance.now()
+  settled.set(contentOf(command), performance.now())
 }
 
 /** 새 변경을 보냈다. 앞의 것과 똑같은 것도 이제 되돌리는 새 동작이다. 예: 출석, 결석, 출석 */

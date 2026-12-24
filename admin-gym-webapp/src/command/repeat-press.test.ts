@@ -54,6 +54,16 @@ test('오래 기다렸어도 결과가 나온 지 1초 안에 누른 똑같은 �
   expect(repeat.isRepeat(PRESENT)).toBe(false)
 })
 
+test('다른 것의 결과가 막 나왔어도, 결과가 나온 지 오래된 것은 바로 받는다', () => {
+  click(0)
+  repeat.settleContent(PRESENT)
+  now += 3_000
+  repeat.settleContent(attend('b2', 'present'))
+  click(300)
+  expect(repeat.isRepeat(PRESENT)).toBe(false)
+  expect(repeat.isRepeat(attend('b2', 'present'))).toBe(true)
+})
+
 test('값, 대상, 센터가 하나라도 다르면 바로 받는다', () => {
   click(0)
   repeat.settleContent(PRESENT)

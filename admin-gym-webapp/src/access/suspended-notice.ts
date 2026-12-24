@@ -4,7 +4,7 @@ import type { useSuspendedCheck } from './check-suspended'
 
 /**
  * 409 STATE_CHANGED의 안내. 정지부터 확인하고, 정지가 아닐 때만 그 화면의 까닭(changed)을 보인다.
- * 확인하는 중과 확인 실패의 문구는 [제안]이고 여기에만 둔다. 정지됐을 때는 시안 8 edit-now-suspended의 문구다.
+ * 확인하는 중과 확인 실패의 문구는 [확정 U102]이고 여기에만 둔다. 정지됐을 때는 시안 8 edit-now-suspended의 문구다.
  *
  *   <ConfirmDialog rejected={suspendedNotice(check, WORDS, CHANGED)} … />
  *
