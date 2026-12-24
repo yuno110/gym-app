@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import * as api from '../api/auth';
+import { session } from '../session/current-session';
 import { toPhoneNumber } from '../session/login-form';
 import type { LoginFailure } from '../session/session';
 import { useSecondsUntil } from '../session/use-seconds-until';
@@ -14,10 +15,10 @@ import {
 const after = (seconds: number) => Date.now() + seconds * 1000;
 
 /** limited의 안내는 limited와 waitSeconds로 보인다. */
-type Outcome = 'sent' | 'limited' | Exclude<RequestResult, 'reauth'>;
+type Outcome = 'sent' | 'limited' | RequestResult;
 
-/** 보낸 인증번호 한 개의 상태. 가입과 비밀번호 찾기가 함께 쓴다. 메모리에만 있다. */
-export function useOtp(purpose: api.OtpPurpose) {
+/** 보낸 인증번호 한 개의 상태. 가입, 비밀번호 찾기, 번호 변경이 함께 쓴다. 메모리에만 있다. */
+export function useOtp(purpose: api.OtpPurpose | 'change_phone') {
   /** 마지막으로 인증번호를 보낸 번호. 화면에 보이는 010-0000-0000 꼴이다. */
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -39,12 +40,20 @@ export function useOtp(purpose: api.OtpPurpose) {
   /** A1. 저절로 다시 보내지 않는다. */
   async function request(to: string): Promise<Outcome> {
     setResendLost(false);
-    const result = await api.sendOtp(toPhoneNumber(to), purpose);
+    const number = toPhoneNumber(to);
+    const result =
+      purpose === 'change_phone'
+        ? await session.call((accessToken) => api.sendPhoneChangeOtp(accessToken, number))
+        : await api.sendOtp(number, purpose);
     if (result.kind === 'rejected' && result.status === 429) {
       limit(result.retryAfterSeconds ?? OTP_RESEND_SECONDS);
       return 'limited';
     }
     if (result.kind === 'rejected' && result.code === 'NOT_REGISTERED') return 'not-member';
+    if (purpose === 'change_phone' && result.kind === 'rejected') {
+      if (result.code === 'REAUTH_REQUIRED') return 'reauth';
+      if (result.code === 'INVALID_INPUT') return 'taken';
+    }
     const sent = result.kind === 'success';
     if (sent) {
       setPhone(to);
@@ -64,6 +73,7 @@ export function useOtp(purpose: api.OtpPurpose) {
     phone,
     code,
     problem,
+    validUntil,
     expired,
     waitSeconds,
     limited,
@@ -76,7 +86,7 @@ export function useOtp(purpose: api.OtpPurpose) {
       if (problem === 'wrong') setProblem(null);
     },
 
-    /** 01 → A1. 가입은 아직 회원이 아닌 번호, 찾기는 회원의 번호에만 보낸다. */
+    /** 01 → A1. 가입과 번호 변경은 아직 회원이 아닌 번호, 찾기는 회원의 번호에만 보낸다. */
     async start(to: string): Promise<Outcome> {
       // 번호를 바꾸지 않고 되돌아왔고 다시 받기까지 시간이 남았으면 받은 인증번호를 그대로 쓴다.
       if (phone === to && waitSeconds > 0) return 'sent';

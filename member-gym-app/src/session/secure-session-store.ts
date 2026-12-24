@@ -22,4 +22,6 @@ export const secureSessionStore: SessionStore = {
   writeLogin: (login) => writeSecure('session.login', login),
   readEnding: () => readSecure('session.ending'),
   writeEnding: (ending) => writeSecure('session.ending', ending),
+  readWithdrawal: () => readSecure('session.withdrawal'),
+  writeWithdrawal: (withdrawal) => writeSecure('session.withdrawal', withdrawal),
 };

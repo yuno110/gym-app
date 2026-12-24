@@ -42,7 +42,7 @@
 | `terms-error` | 가입 1 약관 보기 | W 오류·검증 실패 → 원문 재조회 | W 시각·버전 오류 또는 전송 실패면 동의를 막고 W부터 다시 읽는다 (startup-api-matrix.md:50) | T01, T30 | startup-api-matrix.md:50 · terms-site-hosting.md R6 누락·불일치·전송 실패면 동의를 막고 현행본부터 |
 | `terms-mismatch` | 가입 1 약관 보기 | 버전 변경 · 해당 동의 무효화 | W 두 응답 버전 불일치 시 동의 중단 (07 T01), 버전 변경·원문 검증 실패 시 해당 동의 무효화 | T01 | screen-flows.md:94 버전 변경·원문 검증 실패 시 해당 동의를 무효화 · 07-api-specification.md:478 T01 |
 | `info` | 가입 2 회원 정보 | 회원 정보 · 빈 입력 | 가입 입력 AUTH-03~06 (startup-api-matrix.md:36) 발송 전 | T01 | screen-flows.md:94 번호, 비밀번호와 확인, 실명, 생년월일 달력, 성별 선택(여성·남성, 2026-12-17 결정) · 02 AUTH-04 · 01-tech-stack.md:473·474·482 8자·대소문자·숫자·특수문자 |
-| `info-filled` | 가입 2 회원 정보 | 회원 정보 · 입력 완료 | 시험 번호·암호 확인·이름·생일·성별 (startup-api-matrix.md:36) | T01 | screen-flows.md:94 항목별 검사 · startup-api-matrix.md:50 국내 010 뒤 8자리를 8210 뒤 8자리로 |
+| `info-filled` | 가입 2 회원 정보 | 회원 정보 · 입력 완료 | 시험 번호·암호 확인·이름·생일·성별 (startup-api-matrix.md:36) | T01 | screen-flows.md:94 항목별 검사 · startup-api-matrix.md:50 하이픈 없이 010 뒤 8자리 |
 | `info-errors` | 가입 2 회원 정보 | 회원 정보 · 항목 오류(만 14세 미만·미입력·비밀번호 조건) | 만 14세 미만·필수값 오류 제출 금지 (startup-api-matrix.md:36) | T01 | screen-flows.md:94 한국 날짜로 만 14세 미만과 미입력은 발송 전 차단, 항목별 표시 · startup-api-matrix.md:50 나이는 서버 한국 날짜로 14세 당일부터 |
 | `info-checking` | 가입 2 회원 정보 | 가입 여부 확인 중(01) | 01(phone) → false 또는 true (startup-api-matrix.md:36) | T01 | 01-tech-stack.md:347 가입 여부 확인(01) → 인증번호 발송 |
 | `info-registered` | 가입 2 회원 정보 | 이미 가입된 번호(01 true) → 로그인 | true는 기가입 안내·로그인, 기가입 발송 금지 (startup-api-matrix.md:36) | T01 | screen-flows.md:94 01 true면 문자 없이 "이미 가입된 번호예요"와 로그인으로 · 02 AUTH-06 |

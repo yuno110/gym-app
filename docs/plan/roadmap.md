@@ -1,6 +1,6 @@
 # 회원 모바일 앱 출시 로드맵
 
-**현재** [1~7단계 설계와 교차검증](stages/01-07-baseline.md)을 마치고 **8단계(Spring Boot 전환)의 서버 구현과 9단계 시각 디자인 교체까지 끝냈다**. 10단계는 [구현을 마치고 아이폰 확인이 남았으며](stages/10-member-setup.md#overview) 11단계 이후는 미착수이며 14단계는 제안이다. 2026-12-20 백엔드를 Supabase에서 Spring Boot + 관리형 PostgreSQL(자체 인증)로 전환하기로 결정했다([전환 결정 기록](../backend/spring-migration-decision.md)). 8단계는 이 결정에 맞춰 "Spring Boot와 백엔드"로 다시 정의했다.
+**현재** [1~7단계 설계와 교차검증](stages/01-07-baseline.md)을 마치고 **8단계(Spring Boot 전환)의 서버 구현과 9단계 시각 디자인 교체까지 끝냈다**. 10단계는 [구현을 마치고 아이폰 확인이 남았고](stages/10-member-setup.md#overview), 11단계는 [회원가입부터 수강권 홀딩까지 만들어 안드로이드폰 확인을 마쳤으며 나머지 설정을 만들고 있다](stages/11-member-features.md#overview). 14단계는 제안이다. 2026-12-20 백엔드를 Supabase에서 Spring Boot + 관리형 PostgreSQL(자체 인증)로 전환하기로 결정했다([전환 결정 기록](../backend/spring-migration-decision.md)). 8단계는 이 결정에 맞춰 "Spring Boot와 백엔드"로 다시 정의했다.
 
 8·9단계 계획을 보완하고 개발 PC 사전점검과 [로컬 준비 가이드](../backend/local-setup.md) 작성을 마쳤다. [화면별 요청·응답 대조표](../member-app/startup-api-matrix.md)의 38개 사례와 JSON 예시 18건을 [회원 앱 화면과 이동 흐름](../member-app/screen-flows.md)과 대조했다. 회원 필수 요구사항 103개(2026-12-22 색상 고르기를 더해 지금은 104개)의 화면 연결과 흐름도 3개, 디자인 방향 제안 3개까지 문서로 검토했다.
 

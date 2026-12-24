@@ -1392,7 +1392,7 @@ const App = (function () {
 <script>
 /* ===== 흐름 정의 시작 ===== */
 /* 흐름 2 · 가입 1 약관 보기 → 2 회원 정보 → 3 문자 확인 → 완료와 중단 복구.
-   가상 정보: startup-api-matrix.md 91·93줄(번호 821000000001 → 010-0000-0001, 하늘, 2000-05-06, female), 95줄(today 2027-01-10). */
+   가상 정보: startup-api-matrix.md 91·93줄(번호 01000000001 → 010-0000-0001, 하늘, 2000-05-06, female), 95줄(today 2027-01-10). */
 const PHONE = "010-0000-0001";
 const CANCEL = { label: "전체 취소", href: "flow-1-start.html?s=login" };
 function termsBody(o) {
@@ -1464,7 +1464,7 @@ const FLOW = {
     { id: "info-filled", group: "가입 2 회원 정보", name: "회원 정보 · 입력 완료",
       next: [["01 확인", "info-checking"]],
       api: "시험 번호·암호 확인·이름·생일·성별 (startup-api-matrix.md:36)", cases: ["T01"],
-      refs: ["screen-flows.md:94 항목별 검사", "startup-api-matrix.md:50 국내 010 뒤 8자리를 8210 뒤 8자리로"],
+      refs: ["screen-flows.md:94 항목별 검사", "startup-api-matrix.md:50 하이픈 없이 010 뒤 8자리"],
       render: function () { return { title: "회원가입", step: "2 회원 정보", close: CANCEL, body: infoBody({ self: "info-filled" }), foot: btn("인증번호 받기", { go: "info-checking" }) + '<div class="row-actions">' + textBtn("이전 단계", { go: "terms-all" }) + '</div>' }; } },
     { id: "info-errors", group: "가입 2 회원 정보", name: "회원 정보 · 항목 오류(만 14세 미만·미입력·비밀번호 조건)",
       api: "만 14세 미만·필수값 오류 제출 금지 (startup-api-matrix.md:36)", cases: ["T01"],
