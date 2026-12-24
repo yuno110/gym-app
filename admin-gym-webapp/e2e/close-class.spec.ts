@@ -414,6 +414,28 @@ test.describe('모르는 것과 바뀐 것', () => {
     await expect(run(page)).toBeVisible()
   })
 
+  test('닫았다 다시 연 창에 앞의 늦은 답이 와도 보인 인원이 바뀌지 않는다', async ({ page, server }) => {
+    const fake = serveClose(server)
+    await openAsHead(page, server, { path: classPath('k9') })
+    await expect(opener(page)).toBeVisible()
+    const slow = held(fake.usual.roster)
+    fake.answers.roster = slow.answer
+    await opener(page).click()
+    await expect(dialog(page).getByRole('status')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    fake.answers.roster = fake.usual.roster
+    await opener(page).click()
+    await expect(facts(page)).toHaveText(FACTS('확정 8명, 대기 2명'))
+    // 앞의 답에는 다른 인원이 들어 있다.
+    fake.now.set('k9', { confirmedCount: 3, waitingCount: 0 })
+    const answered = page.waitForResponse((response) => response.url().endsWith('/roster'))
+    slow.release()
+    await (await answered).finished()
+    await page.waitForTimeout(300)
+    await expect(facts(page)).toHaveText(FACTS('확정 8명, 대기 2명'))
+  })
+
   test('닫은 뒤나 다른 수업으로 옮긴 뒤에 온 답은 버린다', async ({ page, server }) => {
     const fake = serveClose(server)
     await openAsHead(page, server, { path: classPath('k9') })
