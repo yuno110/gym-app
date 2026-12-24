@@ -603,85 +603,141 @@ test.describe('그사이 바뀜', () => {
 })
 
 test.describe('줄이 화면에서 움직인 바로 뒤', () => {
-  type Point = { x: number; y: number }
-  const middle = async (page: Page, name: string): Promise<Point> => {
-    const { x, y, width, height } = (await mark(page, name, '출석').boundingBox())!
-    return { x: x + width / 2, y: y + height / 2 }
-  }
-  const under = (page: Page, point: Point) =>
-    page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'), point)
-  /** 명단을 담고 스크롤하는 곳(문서나 상세 자리)을 끝까지 내린다. */
-  const toEnd = async (page: Page) => {
-    await roster(page).evaluate((element) => {
-      for (let box: Element | null = element; box; box = box.parentElement) box.scrollTop = box.scrollHeight
+  /** 낮은 창. 모두 명단을 담은 곳(문서나 상세 자리)이 스크롤한다. */
+  const LOW = [[360, 640], [768, 600], [1024, 500], [1440, 500]] as const
+  type Old = { button: Element; x: number; y: number; row: number }[]
+  /** 지금 누를 수 있는 출석 버튼들의 가운데와 위아래 끝. row는 명단의 차례(1부터)다. 이름이 같은 사람도 버튼으로 가린다. */
+  const remember = (page: Page) =>
+    page.evaluateHandle((): Old => {
+      const groups = [...document.querySelectorAll('[role=group][data-attendance]')]
+      const all = groups.map((group, index) => ({ button: group.querySelector('button')!, row: index + 1 }))
+      return [0.5, 0.15, 0.85].flatMap((part) =>
+        all.flatMap(({ button, row }) => {
+          const box = button.getBoundingClientRect()
+          const [x, y] = [box.x + box.width / 2, box.y + box.height * part]
+          return button.contains(document.elementFromPoint(x, y)) ? [{ button, row, x, y }] : []
+        }),
+      )
     })
-    await drawn(page)
-  }
-  /** 옛 자리를 진짜 마우스로 누른다. 거기에 다른 사람의 버튼이 와 있어야 한다. */
-  async function pressOldPlace(page: Page, point: Point, nowThere: string) {
-    expect(await under(page, point)).toBe(nowThere)
-    await page.mouse.click(point.x, point.y)
-    await rowsSettle(page)
-  }
-  const bookings = (fake: ReturnType<typeof serveAttendance>) => [...new Set(fake.sent.map(({ bookingId }) => bookingId))]
+  type Remembered = Awaited<ReturnType<typeof remember>>
+  /** 가운데가 보이는 줄의 차례 */
+  const rowsIn = (old: Remembered) => old.evaluate((all) => [...new Set(all.map(({ row }) => row))].sort((a, b) => a - b))
 
-  for (const [width, height] of [[360, 760], [1440, 620]] as const) {
-    test(`${width}: 맨 아래에서 아래 줄이 빠져 위 줄이 내려오면 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
-      const fake = serveAttendance(server, [TEN])
-      await page.setViewportSize({ width, height })
-      await openAsHead(page, server, { path: TEN_PATH })
-      await expectNow(page, '문가상', '확인 전')
-      await toEnd(page)
-      const before = await middle(page, '한예제')
-      fake.cancelled.add('k14-b10')
-      await tap(page, '허보기', '출석')
-      await expect(line(page, '문가상')).toHaveCount(0)
-      await pressOldPlace(page, before, '김가상 출석')
-      expect(bookings(fake)).toEqual(['k14-b8'])
-      // 멈춘 뒤에 누른 것은 받는다.
-      await tap(page, '한예제', '출석')
-      await expectNow(page, '한예제', '출석')
-    })
+  /** 옛 자리 가운데 다른 사람의 누를 수 있는 버튼이 와 있는 곳을 진짜 마우스로 누른다. 아무것도 나가지 않아야 한다. */
+  async function pressOldPlace(page: Page, fake: ReturnType<typeof serveAttendance>, old: Remembered) {
+    // 이미 보낸 사람이면 잘못 받아도 드러나지 않을 수 있어 뺀다.
+    const now = await old.evaluate((all, sent) =>
+      all.flatMap(({ button, x, y }) => {
+        const other = document.elementFromPoint(x, y)?.closest('[role=group][data-attendance] button')
+        const row = all.find((it) => it.button === other || it.button.nextElementSibling === other)?.row
+        const pressable = other && !other.ariaDisabled && other !== button && !sent.includes(`k14-b${row}`)
+        return pressable ? [{ x, y }] : []
+      })[0],
+      fake.sent.map(({ bookingId }) => bookingId),
+    )
+    expect(now, '옛 자리에 다른 사람의 버튼이 와 있다').toBeDefined()
+    const sent = fake.sent.length
+    await page.mouse.click(now!.x, now!.y)
+    await rowsSettle(page)
+    expect(fake.sent.slice(sent).map(({ bookingId }) => bookingId)).toEqual([])
+    // 멈춘 뒤에 같은 자리를 누른 것은 받는다.
+    await page.mouse.click(now!.x, now!.y)
+    await expect.poll(() => fake.sent.length).toBe(sent + 1)
+  }
+
+  async function openTen(page: Page, server: Parameters<typeof serveAttendance>[0], width: number, height: number) {
+    const fake = serveAttendance(server, [TEN])
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: TEN_PATH })
+    await expectNow(page, '문가상', '확인 전')
+    return fake
+  }
+  const top = async (page: Page) => (await mark(page, '이샘플', '출석').boundingBox())!.y
+  /** 진짜 휠로 명단을 굴린다. 끝까지 굴러가 멈출 때까지 기다린다. */
+  async function wheel(page: Page, down: number) {
+    const { x } = (await mark(page, '이샘플', '출석').boundingBox())!
+    await page.mouse.move(x - 60, 300)
+    await page.mouse.wheel(0, down)
+    await stops(page)
+  }
+  async function stops(page: Page) {
+    let last = NaN
+    await expect.poll(async () => last === (last = await top(page)), { intervals: [100] }).toBe(true)
+  }
+  const toEnd = (page: Page) => wheel(page, 3_000)
+  /** 줄을 가운데로 누른다. 스크롤하지 않는다. */
+  async function tapRow(page: Page, row: number) {
+    const { x, y, width, height } = (await roster(page).getByRole('group').nth(row - 1).getByRole('button').first().boundingBox())!
+    await page.mouse.click(x + width / 2, y + height / 2)
+  }
+  const rowCount = (page: Page, count: number) => expect(roster(page).getByRole('group')).toHaveCount(count)
+
+  for (const [width, height] of LOW) {
+    for (const why of ['changed', 'taken'] as const) {
+      test(`${width}: 화면 밖 위쪽에 안내가 생기며 보이는 줄이 빠져도 옛 자리를 누른 것을 받지 않는다 (${why})`, async ({ page, server }) => {
+        const fake = await openTen(page, server, width, height)
+        await wheel(page, width < 600 ? 240 : 320)
+        const old = await remember(page)
+        const seen = await rowsIn(old)
+        // 보이는 줄의 맨 아래를 누른 사이 둘째 줄의 예약이 취소된다.
+        const [pressed, dropping] = [seen.at(-1)!, seen[1]!]
+        fake.replies.set(`k14-b${pressed}`, (route) => {
+          fake.cancelled.add(`k14-b${dropping}`)
+          if (why === 'changed') fake.cancelled.add(`k14-b${pressed}`)
+          else fake.marks.set(`k14-b${pressed}`, 'absent')
+          return changed(route)
+        })
+        await tapRow(page, pressed)
+        await rowCount(page, why === 'changed' ? 8 : 9)
+        await expect(roster(page).getByRole('alert').first()).toBeAttached()
+        await pressOldPlace(page, fake, old)
+      })
+    }
+
+    for (const gone of [[10], [9, 10]]) {
+      test(`${width}: 맨 아래에서 ${gone.length}줄이 한 번에 빠져 위 줄이 내려오면 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
+        const fake = await openTen(page, server, width, height)
+        await toEnd(page)
+        const old = await remember(page)
+        for (const row of gone) fake.cancelled.add(`k14-b${row}`)
+        await tapRow(page, 8)
+        await rowCount(page, 10 - gone.length)
+        await pressOldPlace(page, fake, old)
+      })
+    }
 
     test(`${width}: 맨 아래에서 안내가 사라져 위 줄이 내려오면 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
-      const fake = serveAttendance(server, [TEN])
+      const fake = await openTen(page, server, width, height)
       fake.replies.set('k14-b10', unavailable)
-      await page.setViewportSize({ width, height })
-      await openAsHead(page, server, { path: TEN_PATH })
-      await mark(page, '문가상', '출석').click()
-      await expect(line(page, '문가상').getByRole('alert')).toBeVisible()
+      await toEnd(page)
+      await tapRow(page, 10)
+      const alert = line(page, '문가상').getByRole('alert')
+      await expect(alert).toBeVisible()
       await toEnd(page)
       await rowsSettle(page)
-      const before = await middle(page, '허보기')
+      const old = await remember(page)
       fake.replies.delete('k14-b10')
       await button(page, '문가상 출석 다시 시도').click()
-      await expect(line(page, '문가상').getByRole('alert')).toHaveCount(0)
-      await pressOldPlace(page, before, '한예제 출석')
-      expect(bookings(fake)).toEqual(['k14-b10'])
-      await tap(page, '허보기', '출석')
-      await expectNow(page, '허보기', '출석')
+      await expect(alert).toHaveCount(0)
+      await expect(state(page, '문가상')).not.toHaveAttribute('aria-busy')
+      await pressOldPlace(page, fake, old)
     })
 
-    test(`${width}: 맨 아래에서 창이 높아져 줄이 내려와도 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
-      const fake = serveAttendance(server, [TEN])
-      await page.setViewportSize({ width, height })
-      await openAsHead(page, server, { path: TEN_PATH })
-      await expectNow(page, '문가상', '확인 전')
-      await toEnd(page)
-      const before = await middle(page, '허보기')
-      const pitch = before.y - (await middle(page, '한예제')).y
-      await page.setViewportSize({ width, height: height + pitch })
-      await pressOldPlace(page, before, '한예제 출석')
-      expect(bookings(fake)).toEqual([])
-      await tap(page, '허보기', '출석')
-      await expectNow(page, '허보기', '출석')
-    })
+    for (const [name, steps] of [['한 번에', [70]], ['14px씩 다섯 번', [14, 28, 42, 56, 70]], ['20px씩 세 번', [20, 40, 60]]] as const) {
+      test(`${width}: 맨 아래에서 창이 ${name} 높아져 줄이 내려와도 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
+        const fake = await openTen(page, server, width, height)
+        await toEnd(page)
+        const old = await remember(page)
+        for (const more of steps) {
+          await page.setViewportSize({ width, height: height + more })
+          await drawn(page)
+        }
+        await pressOldPlace(page, fake, old)
+      })
+    }
 
     test(`${width}: 수업 정보만 새로 읽지 못해 위쪽에 안내가 생겨도 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
-      const fake = serveAttendance(server, [TEN])
-      await page.setViewportSize({ width, height: 900 })
-      await openAsHead(page, server, { path: TEN_PATH })
-      await expectNow(page, '이샘플', '확인 전')
+      const fake = await openTen(page, server, width, 900)
       const late = held(unavailable)
       fake.answers.info = late.answer
       // 거절되면 명단과 수업 정보를 함께 다시 읽는다. 명단이 먼저 온다.
@@ -689,58 +745,76 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
       await tap(page, '이샘플', '출석')
       await expect(line(page, '이샘플').getByRole('alert')).toHaveText(NOT_SAVED)
       await rowsSettle(page)
-      // 밀리는 높이가 줄 간격과 달라, 버튼마다 위, 가운데, 아래를 적어 두고 다른 사람의 버튼이 온 자리를 고른다.
-      const old = await roster(page).getByRole('button', { name: /출석$/ }).evaluateAll((all) =>
-        all.flatMap((it) => {
-          const { x, y, width, height } = it.getBoundingClientRect()
-          return [6, height / 2, height - 6].map((down) => ({ x: x + width / 2, y: y + down, name: it.ariaLabel! }))
-        }),
-      )
+      const old = await remember(page)
       late.release()
       await expect(page.getByText('새로 읽지 못했어요', { exact: true })).toBeVisible()
-      const moved = await page.evaluate(
-        (old) =>
-          old.flatMap(({ x, y, name }) => {
-            const now = document.elementFromPoint(x, y)?.closest('button[aria-pressed=false]:not([aria-disabled])')?.ariaLabel
-            // 이미 보낸 이샘플이면 잘못 받아도 드러나지 않는다.
-            return now && now !== name && now !== '이샘플 출석' ? [{ x, y, now }] : []
-          })[0]!,
-        old,
-      )
-      await pressOldPlace(page, moved, moved.now)
-      expect(bookings(fake)).toEqual(['k14-b1'])
-      await tap(page, '강예시', '출석')
-      await expectNow(page, '강예시', '출석')
+      await pressOldPlace(page, fake, old)
     })
 
     test(`${width}: 스크롤한 바로 뒤에 누른 것은 모두 받는다`, async ({ page, server }) => {
-      const fake = serveAttendance(server, [TEN])
-      await page.setViewportSize({ width, height: 500 })
-      await openAsHead(page, server, { path: TEN_PATH })
-      await expectNow(page, '이샘플', '확인 전')
-      const { x } = await middle(page, '이샘플')
-      await page.mouse.move(x - 120, 300)
-      let pressed = 0
-      for (const down of [220, 240, -200, 160]) {
-        const top = (await middle(page, '이샘플')).y
+      const fake = await openTen(page, server, width, 500)
+      const { x } = (await mark(page, '이샘플', '출석').boundingBox())!
+      await page.mouse.move(x - 60, 300)
+      for (const [index, down] of [220, 240, -200, 160].entries()) {
+        const before = await top(page)
         await page.mouse.wheel(0, down)
-        await expect.poll(async () => Math.abs((await middle(page, '이샘플')).y - top)).toBeGreaterThan(22)
-        // 화면 가운데에 있는 확인 전인 사람
-        const target = await roster(page).getByRole('button', { name: /출석$/, pressed: false }).evaluateAll((all) => {
-          const seen = all.find((it) => {
-            const { top, bottom } = it.getBoundingClientRect()
-            return top > 130 && bottom < 420 && !it.ariaDisabled
-          })!
-          const { x, y, width, height } = seen.getBoundingClientRect()
-          return { x: x + width / 2, y: y + height / 2 }
-        })
-        await page.mouse.click(target.x, target.y)
-        pressed += 1
-        await expect(roster(page).locator('[aria-pressed=true]')).toHaveCount(pressed)
+        await expect.poll(async () => Math.abs((await top(page)) - before)).toBeGreaterThan(22)
+        await page.mouse.click(...(await freeSpot(page)))
+        await expect.poll(() => fake.sent.length).toBe(index + 1)
+        await expect(roster(page).locator('[aria-pressed=true]')).toHaveCount(index + 1)
       }
-      expect(bookings(fake)).toHaveLength(4)
     })
   }
+
+  /** 화면 가운데에 있는, 아직 누르지 않은 사람 */
+  const freeSpot = (page: Page) =>
+    roster(page).getByRole('button', { name: /출석$/, pressed: false }).evaluateAll((all): [number, number] => {
+      const seen = all.find((it) => {
+        const { top, bottom } = it.getBoundingClientRect()
+        return top > 130 && bottom < 420 && !it.ariaDisabled
+      })!
+      const { x, y, width, height } = seen.getBoundingClientRect()
+      return [x + width / 2, y + height / 2]
+    })
+
+  test('360에서 열 명을 이어 누르면 저장이 하나씩 끝나고 명단이 다시 읽히는 동안에도 열 번 모두 나간다', async ({ page, server }) => {
+    const fake = await openTen(page, server, 360, 900)
+    for (let row = 1; row <= 10; row += 1) {
+      await tapRow(page, row)
+      await page.waitForTimeout(60)
+    }
+    await expect(tally(page)).toHaveText('● 출석 10명✕ 결석 0명○ 확인 전 0명')
+    expect(fake.sent.map(({ bookingId }) => bookingId)).toEqual(Array.from({ length: 10 }, (_, index) => `k14-b${index + 1}`))
+    // 누르는 사이에 명단이 다시 읽혔다.
+    expect(fake.count('roster')).toBeGreaterThan(2)
+  })
+
+  test.describe('손가락', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 640 } })
+
+    test('튕긴 바로 뒤에 누른 것은 모두 받는다', async ({ page, server }) => {
+      const fake = await openTen(page, server, 360, 640)
+      const browser = await page.context().newCDPSession(page)
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+        browser.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 60, y }] })
+      /** 손가락을 대고 빠르게 밀다가 뗀다. 뗀 뒤에도 구른다. */
+      async function fling(distance: number) {
+        await touch('touchStart', 350)
+        for (let step = 1; step <= 5; step += 1) await touch('touchMove', 350 + (distance * step) / 5)
+        await touch('touchEnd')
+      }
+      for (const [index, distance] of [-150, 120, -160].entries()) {
+        const before = await top(page)
+        await fling(distance)
+        // 구르는 동안의 누름은 브라우저가 멈추는 데 쓴다. 멈춘 바로 뒤에 누른다.
+        await expect.poll(async () => Math.abs((await top(page)) - before)).toBeGreaterThan(22)
+        await stops(page)
+        await page.touchscreen.tap(...(await freeSpot(page)))
+        await expect.poll(() => fake.sent.length).toBe(index + 1)
+        await expect(roster(page).locator('[aria-pressed=true]')).toHaveCount(index + 1)
+      }
+    })
+  })
 })
 
 test.describe('저장 중에 떠나기', () => {
