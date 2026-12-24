@@ -1,0 +1,208 @@
+import type { Locator, Page } from '@playwright/test'
+import type { ClassTypesSuccess } from '../../contracts/generated/admin/types.gen.js'
+import { succeed, type FakeAuth } from './fake/auth'
+import { confirm as confirmType, makeButton, nameField, serveClassTypes, TYPES_PATH } from './fake/class-types'
+import { button } from './fake/login'
+import { confirm, fillPass, form, passNew, run, servePasses } from './fake/passes'
+import { drawn, findOverlap, freezeAfterClick, handStops, pressTwice } from './fake/press'
+import { parts as reviewParts, useRequests } from './fake/requests'
+import { openAsHead } from './fake/session'
+import { expect, test } from './fake/test'
+
+// 여는 버튼을 두 번 누른 것이 보지 못한 확인창의 실행을 누르지 않는지 본다.
+// 두 버튼이 겹치는지는 창 크기에 달려 있어, 실제로 겹치는 크기에서 겹친 자리를 누른다.
+
+test.use({ workScreens: true })
+
+type Screen = { opener: Locator; run: Locator; sent: () => number }
+
+/** 창이 떠 있고 아무것도 나가지 않았는지. 누른 것을 모두 처리한 뒤에 나가는 것까지 기다린다. */
+async function expectAsked(page: Page, { run, sent }: Screen, why: string) {
+  await page.waitForTimeout(300)
+  await expect(run, why).toBeVisible()
+  expect(sent(), why).toBe(0)
+}
+
+async function closeDialog(page: Page) {
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+/** 보통 때와 화면이 0.6초, 1초 멈춘 때에 두 번 눌러 보고, 창을 본 뒤 같은 자리를 누르면 한 번 나가는지 본다. */
+async function pressThrough(page: Page, screen: Screen, overlaps: boolean) {
+  const { opener, run, sent } = screen
+  const found = await findOverlap(page, opener, run)
+  expect(found !== null, '두 버튼이 겹치는지').toBe(overlaps)
+  const box = (await opener.boundingBox())!
+  const spot = found ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  for (const [frozen, gap] of [[0, 150], [600, 150], [1_000, 400], [600, 750]] as const) {
+    if (frozen) await freezeAfterClick(page, frozen)
+    await pressTwice(page, spot, gap)
+    await expectAsked(page, screen, `${frozen}ms 멈춤, ${gap}ms 간격`)
+    await closeDialog(page)
+  }
+  await page.mouse.click(spot.x, spot.y)
+  await expect(run).toBeVisible()
+  await handStops(page)
+  if (found) await page.mouse.click(spot.x, spot.y)
+  else await run.click()
+  await expect.poll(sent).toBe(1)
+}
+
+/** 고를 종류가 열둘이면 확인창이 길어진다. */
+const TWELVE = Array.from({ length: 12 }, (_, index) => ({
+  classTypeId: `t${index + 1}`,
+  name: ['개인 레슨', '그룹 필라테스', '요가'][index] ?? `체형 교정을 위한 소도구 수업 ${index}`,
+  createdAt: '2025-02-24T13:05:00+09:00',
+}))
+
+async function openPass(page: Page, server: FakeAuth, twelve = false): Promise<Screen> {
+  const fake = servePasses(server)
+  if (twelve) fake.types.answers.list = succeed<ClassTypesSuccess>(TWELVE)
+  await openAsHead(page, server, { path: passNew('m12') })
+  await fillPass(page)
+  if (twelve) for (const { name } of TWELVE) await form(page).type(name).check()
+  return { opener: form(page).submit, run: run(page), sent: () => fake.sent().length }
+}
+
+for (const [width, height, twelve, overlaps] of [
+  [640, 360, false, true],
+  [700, 500, false, true],
+  [1600, 600, false, true],
+  [1536, 730, true, true],
+  [1440, 900, false, false],
+  [360, 760, false, false],
+] as const) {
+  test(`AW-30 new-ask ${width}x${height}${twelve ? ', 종류 열둘' : ''}: 등록을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const screen = await openPass(page, server, twelve)
+    await page.setViewportSize({ width, height })
+    await pressThrough(page, screen, overlaps)
+  })
+}
+
+for (const [width, height] of [[640, 360], [700, 500]] as const) {
+  test(`AW-24 types-ask ${width}x${height}: 만들기를 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveClassTypes(server)
+    await openAsHead(page, server, { path: TYPES_PATH })
+    await nameField(page).fill('새벽 요가')
+    await page.setViewportSize({ width, height })
+    const run = confirmType(page).getByRole('button', { name: '만들기' })
+    await pressThrough(page, { opener: makeButton(page), run, sent: () => fake.sent().length }, true)
+  })
+}
+
+for (const [name, path] of [['승인', 'approve'], ['거절', 'reject']] as const) {
+  test(`AW-11 ${path}-ask 640x360: ${name}을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    useRequests(server)
+    await openAsHead(page, server, { path: '/centers/c1/requests/j2' })
+    const opener = reviewParts(page)[path]
+    await expect(opener).not.toHaveAttribute('aria-disabled')
+    await page.setViewportSize({ width: 640, height: 360 })
+    // 거절은 어느 폭에서도 겹치지 않는다. 배치가 바뀌어 겹친 때를 흉내 낸다.
+    if (path === 'reject') await page.addStyleTag({ content: '[data-form-bar] { flex-direction: row-reverse }' })
+    const run = page.getByRole('dialog').getByRole('button', { name, exact: true })
+    await pressThrough(page, { opener, run, sent: () => server.bodies(path).length }, true)
+  })
+}
+
+test('창을 보고 다른 자리의 실행을 바로 누르면 기다리게 하지 않고 한 번 보낸다', async ({ page, server }) => {
+  const { opener, run, sent } = await openPass(page, server)
+  await opener.click()
+  const { x, y, width, height } = (await run.boundingBox())!
+  await page.keyboard.press('Escape')
+  await handStops(page)
+  // 창이 나오고 0.1초 뒤에 누른다. 막는 시간을 두었다면 받지 않는다.
+  await opener.click()
+  await expect(run).toBeVisible()
+  await drawn(page)
+  await page.waitForTimeout(100)
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await expect.poll(sent).toBe(1)
+})
+
+test.describe('손가락', () => {
+  test.use({ hasTouch: true })
+  test('두 번 두드려도 확인창에서 멈추고, 쉬었다 두드리면 보낸다', async ({ page, server }) => {
+    const screen = await openPass(page, server)
+    await page.setViewportSize({ width: 640, height: 360 })
+    const { x, y } = (await findOverlap(page, screen.opener, screen.run))!
+    for (const frozen of [0, 1_000]) {
+      if (frozen) await freezeAfterClick(page, frozen)
+      const first = page.touchscreen.tap(x, y)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      await Promise.all([first, page.touchscreen.tap(x + 12, y - 5)])
+      await expectAsked(page, screen, `${frozen}ms 멈춤`)
+      if (!frozen) await closeDialog(page)
+    }
+    await handStops(page)
+    await page.touchscreen.tap(x, y)
+    await expect.poll(screen.sent).toBe(1)
+  })
+})
+
+for (const key of ['Enter', 'Space'] as const) {
+  test(`${key}를 두 번 누르거나 누르고 있어도 창이 열린 채 멈추고, Tab으로 옮겨 가 누르면 바로 보낸다`, async ({ page, server }) => {
+    const screen = await openPass(page, server)
+    const { opener, run } = screen
+    await opener.focus()
+    await page.keyboard.press(key)
+    await page.keyboard.press(key)
+    await expectAsked(page, screen, '두 번')
+    await closeDialog(page)
+    await opener.focus()
+    for (let count = 0; count < 30; count += 1) {
+      await page.keyboard.down(key)
+      await page.waitForTimeout(33)
+      // 초점이 실행 버튼에 있어도 누르고 있던 것은 받지 않는다.
+      if (count === 10 && key === 'Enter') await run.focus()
+    }
+    await page.keyboard.up(key)
+    if (key === 'Enter') {
+      await expectAsked(page, screen, '누르고 있기')
+      await closeDialog(page)
+    } else await expect(confirm(page)).toBeVisible()
+    if (key === 'Enter') await opener.press(key)
+    await expect(confirm(page)).toBeVisible()
+    await confirm(page).getByRole('button', { name: '닫기' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(run).toBeFocused()
+    await drawn(page)
+    await page.keyboard.press(key)
+    await expect.poll(screen.sent).toBe(1)
+  })
+}
+
+test('화면 읽기 프로그램처럼 자리도 키도 없이 눌러도 창이 나오기 전의 것은 받지 않고, 나온 뒤의 것은 받는다', async ({ page, server }) => {
+  const screen = await openPass(page, server)
+  await screen.opener.evaluate(async (opener: HTMLElement) => {
+    const drawn = new Promise<HTMLElement>((resolve) => {
+      new MutationObserver((_, watching) => {
+        const found = [...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((it) => it.textContent === '등록')
+        if (!found) return
+        watching.disconnect()
+        resolve(found)
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    opener.click()
+    // 창을 만들었지만 아직 화면에 그리지 않았다.
+    const run = await drawn
+    const until = performance.now() + 1_000
+    while (performance.now() < until);
+    run.click()
+  })
+  await expectAsked(page, screen, '나오기 전')
+  await handStops(page)
+  await screen.run.evaluate((run: HTMLElement) => run.click())
+  await expect.poll(screen.sent).toBe(1)
+})
+
+test('취소를 두 번 눌러도 나가기를 묻는 창이 스치고 닫히거나 입력을 버리지 않는다', async ({ page, server }) => {
+  await openPass(page, server)
+  await form(page).cancelLink.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await handStops(page)
+  await expect(button(page, '계속 입력하기')).toBeVisible()
+  await button(page, '계속 입력하기').click()
+  await expect(form(page).name).toHaveValue('그룹 20회권')
+})

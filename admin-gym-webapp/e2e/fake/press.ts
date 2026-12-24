@@ -1,0 +1,54 @@
+import type { Locator, Page } from '@playwright/test'
+
+// 여는 버튼과 확인창의 실행 버튼이 같은 자리에 오는 창 크기에서 이어 누르기
+
+type Point = { x: number; y: number }
+
+/** 이어 누른 것으로 보는 0.5초를 넘긴다. */
+export const handStops = (page: Page) => page.waitForTimeout(700)
+
+/** 창을 화면에 그릴 때까지 기다린다. 사람은 그리기 전에 누를 수 없지만 시험은 누른다. */
+export const drawn = (page: Page) =>
+  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)))))
+
+/**
+ * 창을 한 번 열어 실행 버튼의 자리를 재고 닫은 뒤, 여는 버튼이 그 자리에 오게 화면을 내린다.
+ * 두 버튼이 겹친 곳의 가운데를 준다. 겹치지 않으면 null이다.
+ */
+export async function findOverlap(page: Page, opener: Locator, run: Locator): Promise<Point | null> {
+  await opener.click()
+  const target = (await run.boundingBox())!
+  await page.keyboard.press('Escape')
+  await run.waitFor({ state: 'detached' })
+  const own = await opener.evaluate((button, middle) => {
+    for (let box = button.parentElement; box; box = box.parentElement) {
+      const { top, height } = button.getBoundingClientRect()
+      box.scrollTop += top + height / 2 - middle
+    }
+    const { x, y, width, height } = button.getBoundingClientRect()
+    return { x, y, width, height }
+  }, target.y + target.height / 2)
+  const [left, right] = [Math.max(own.x, target.x), Math.min(own.x + own.width, target.x + target.width)]
+  const [top, bottom] = [Math.max(own.y, target.y), Math.min(own.y + own.height, target.y + target.height)]
+  return right - left > 2 && bottom - top > 2 ? { x: (left + right) / 2, y: (top + bottom) / 2 } : null
+}
+
+/** 첫 누름을 처리한 바로 뒤에 화면을 멈춘다. */
+export const freezeAfterClick = (page: Page, ms: number) =>
+  page.evaluate((ms) => {
+    addEventListener(
+      'click',
+      () => {
+        const until = performance.now() + ms
+        while (performance.now() < until);
+      },
+      { once: true },
+    )
+  }, ms)
+
+/** 같은 자리를 gap만큼 사이를 두고 두 번 누른다. 멈춘 화면은 답하지 않으므로 기다리지 않고 누른다. */
+export async function pressTwice(page: Page, { x, y }: Point, gap: number) {
+  const first = page.mouse.click(x, y)
+  await new Promise((resolve) => setTimeout(resolve, gap))
+  await Promise.all([first, page.mouse.click(x, y)])
+}
