@@ -64,7 +64,7 @@ class MemberFlowIntegrationTest extends AuthIntegrationTestSupport {
 
 		assertThat(text("select name || ',' || birth_date || ',' || gender || ',' || phone || ',' || push_enabled "
 				+ "from app.members where id = ?", UUID.fromString(member)))
-			.isEqualTo(PROFILE_NAME + "," + PROFILE_BIRTH + ",female," + normalized(phone) + ",true");
+			.isEqualTo(PROFILE_NAME + "," + PROFILE_BIRTH + ",female," + phone + ",true");
 		assertThat(count("select count(*) from app.members where auth_user_id = ?", account)).isEqualTo(1);
 		assertThat(text("select string_agg(term_id::text, ',' order by term_id) from app.term_acceptances "
 				+ "where subject_id = ?", UUID.fromString(member)))
@@ -165,9 +165,9 @@ class MemberFlowIntegrationTest extends AuthIntegrationTestSupport {
 		JsonNode signup = registerWithPassword(phone, PASSWORD);
 		// 계정은 있지만 가입 미완료: 발송하지 않고 거절 행을 남긴다(제한에 센다)
 		assertFailure(sendOtp(phone, "reset"), 409, "NOT_REGISTERED");
-		assertThat(this.sms.lastCode(normalized(phone), OtpPurpose.RESET)).isEmpty();
+		assertThat(this.sms.lastCode(phone, OtpPurpose.RESET)).isEmpty();
 		assertThat(text("select string_agg(outcome, ',') from private.otp_challenges where phone = ? and purpose = 'reset'",
-				normalized(phone))).isEqualTo("not_registered");
+				phone)).isEqualTo("not_registered");
 
 		assertThat(completeSignup(signup.path("accessToken").asString(), signupBody(UUID.randomUUID())).status())
 			.isEqualTo(200);
@@ -199,8 +199,8 @@ class MemberFlowIntegrationTest extends AuthIntegrationTestSupport {
 		assertFailure(phoneChange(null, target, code), 401, "SESSION_INVALID");
 		assertThat(phoneChange(token, target, code).status()).isEqualTo(200);
 
-		assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(normalized(target));
-		assertThat(text("select phone from app.members where id = ?", member)).isEqualTo(normalized(target));
+		assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(target);
+		assertThat(text("select phone from app.members where id = ?", member)).isEqualTo(target);
 		// 세션은 바뀌지 않는다. 같은 요청을 다시 보내면 이미 본인 번호라고 답한다(V26)
 		assertThat(passwordCheck(token, PASSWORD).status()).isEqualTo(200);
 		assertFailure(phoneChange(token, target, code), 409, "PHONE_UNCHANGED");
@@ -222,10 +222,10 @@ class MemberFlowIntegrationTest extends AuthIntegrationTestSupport {
 		String code = lastCode(target, OtpPurpose.CHANGE_PHONE);
 		this.clock.advance(Duration.ofMinutes(10));
 		assertFailure(phoneChange(token, target, code), 403, "REAUTH_REQUIRED");
-		assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(normalized(phone));
+		assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(phone);
 		// 근거 부족 거절은 인증번호 시도를 쓰지 않는다
 		assertThat(text("select attempts || ',' || (consumed_at is null) from private.otp_challenges "
-				+ "where phone = ? and purpose = 'change_phone'", normalized(target))).isEqualTo("0,true");
+				+ "where phone = ? and purpose = 'change_phone'", target)).isEqualTo("0,true");
 	}
 
 	@Test
@@ -241,10 +241,10 @@ class MemberFlowIntegrationTest extends AuthIntegrationTestSupport {
 		// 그사이 그 번호로 다른 사람이 가입을 시작했다(미완료 계정도 점유)
 		otpLogin(target, OtpPurpose.SIGN_IN);
 		assertFailure(phoneChange(token, target, code), 409, "PHONE_TAKEN");
-		assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(normalized(phone));
+		assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(phone);
 		// 거절은 인증번호 소진까지 롤백한다
 		assertThat(text("select (consumed_at is null)::text from private.otp_challenges "
-				+ "where phone = ? and purpose = 'change_phone'", normalized(target))).isEqualTo("true");
+				+ "where phone = ? and purpose = 'change_phone'", target)).isEqualTo("true");
 	}
 
 	@Test
@@ -268,10 +268,10 @@ class MemberFlowIntegrationTest extends AuthIntegrationTestSupport {
 		assertThat(countStatus(replies, 200)).isEqualTo(1);
 		assertThat(replies).filteredOn(r -> r.status() != 200)
 			.allSatisfy(r -> assertFailure(r, 400, "INVALID_INPUT"));
-		assertThat(count("select count(*) from private.accounts where phone = '821000000002'")).isEqualTo(1);
-		assertThat(count("select count(*) from app.members where phone = '821000000002'")).isEqualTo(1);
-		assertThat(count("select count(*) from private.accounts where phone in (?, ?)", normalized(phoneA),
-				normalized(phoneB))).isEqualTo(1);
+		assertThat(count("select count(*) from private.accounts where phone = '01000000002'")).isEqualTo(1);
+		assertThat(count("select count(*) from app.members where phone = '01000000002'")).isEqualTo(1);
+		assertThat(count("select count(*) from private.accounts where phone in (?, ?)", phoneA,
+				phoneB)).isEqualTo(1);
 	}
 
 	// ---------------------------------------------------------------- 34 탈퇴

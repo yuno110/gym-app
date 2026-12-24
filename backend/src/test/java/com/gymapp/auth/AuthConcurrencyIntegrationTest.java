@@ -164,7 +164,7 @@ class AuthConcurrencyIntegrationTest extends AuthIntegrationTestSupport {
 				select count(*) from private.password_failures
 				where kind = 'login' and phone = ? and (cast(? as text) is null or status = ?)
 				  and (cast(? as boolean) is null or (cleared_at is not null) = ?)""")) {
-			ps.setString(1, normalized(phone));
+			ps.setString(1, phone);
 			ps.setString(2, status);
 			ps.setString(3, status);
 			ps.setObject(4, cleared);

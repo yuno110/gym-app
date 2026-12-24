@@ -62,7 +62,7 @@ function request(name, raw) {
   // Y1은 원본 JSON 타입을 서비스에서 검사한다. null은 생략과 같다.
   if (name === 'MemberQueryBody') Object.assign(fields, {
     name: { type: 'string', pattern: '\\S', description: '이름의 일부. 앞뒤 공백은 빼고 찾으며 특수 문자도 글자 그대로 본다.' },
-    phoneDigits: { type: 'string', pattern: '^[0-9]{1,12}$', description: '번호에 이어져 있는 숫자. 010과 8210 어느 표기로도 찾는다.' },
+    phoneDigits: { type: 'string', pattern: '^[0-9]{1,12}$', description: '번호(010 뒤 8자리)에 이어져 있는 숫자. 앞의 0도 그대로 보낸다.' },
     statuses: { ...array(memberStatus), minItems: 1, uniqueItems: true },
   });
   // 31은 원본 JSON 타입을 DB에서 검사한다. null은 생략과 같다.

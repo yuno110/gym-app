@@ -68,16 +68,16 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `auth_user_id` | `uuid` | 31 계정 id. 열 이름은 전환 전 그대로 둔다(회원 기준선 단계 확정) |
-| `phone` | `text` | 31에서 확인한 정규화 번호 |
+| `phone` | `text` | 31에서 확인한 번호. 010 뒤 8자리(V40) |
 | `name` | `text` | 회원 입력 실명 |
 | `birth_date` | `date` | 회원 입력 생년월일 |
 | `gender` | `text` | 회원 선택 male / female |
 | `push_enabled` | `boolean` | 전체 푸시, 기본 true. V37의 31이 저장하고 X2가 돌려준다 |
 
-- **DB** · F(auth_user_id) → 31 계정(id). U(auth_user_id), U(phone). 번호는 `^8210[0-9]{8}$`, 이름은 공백 제거 후 비어 있지 않아야 한다.
+- **DB** · F(auth_user_id) → 31 계정(id). U(auth_user_id), U(phone). 번호는 `^010[0-9]{8}$`, 이름은 공백 제거 후 비어 있지 않아야 한다.
 - **조회** · 두 U로 signup_status의 계정 확인과 is_registered의 번호 존재 확인을 처리한다.
 - **처리** · complete_signup은 계정 단위 잠금으로 미완료 정리와 직렬화한다. 32의 최근 인증번호 확인 시각·31의 확인된 번호·관리자 계정 여부와 관리자 권한의 부재·만 14세 이상·현행 필수 동의를 확인하고 03과 함께 생성한다. 재시도는 덮어쓰지 않는다. update_profile도 연령을 검사한다. 번호 변경은 31과 phone을 같은 거래에서 함께 바꾸며 회원 없는 계정은 31만 바꾼다. 회원은 본인만, 관리자는 신청 대기·등록 중인 대상의 이름·번호·생일·성별만 본다. 탈퇴 정리 후 삭제한다.
-- **예** · N1, U1, 821000000001, 한가람, 2000-05-10, female, true.
+- **예** · N1, U1, 01000000001, 한가람, 2000-05-10, female, true.
 
 <a id="s2"></a>
 
@@ -235,7 +235,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 - **DB** · F(C,M) → center_members, U(C,M,id), U(M,snapshot_no), snapshot_no 양수, 이름·전화 형식은 01과 같다.
 - **조회** · U(M,snapshot_no)를 역순으로 읽어 각 M의 최신 사본부터 정한 다음 번호를 비교한다. 03의 captured_at 후보 대신 잠금 내 순번으로 동률·시계 역행을 피한다.
 - **처리** · 활성 연결 종료 때만 추가한다. 이미 끊긴 회원의 탈퇴에는 추가하지 않는다. 회원은 열람 불가, 관리자는 끊김·탈퇴의 최신 정보와 list_link_candidates 범위만 본다. 시스템이 이전 사본을 인계 근거로 센터 보존한다.
-- **예** · S9, C1, M1, 한가람, 821000000001, 2000-05-10, female, 10일 09시, disconnect, 1.
+- **예** · S9, C1, M1, 한가람, 01000000001, 2000-05-10, female, 10일 09시, disconnect, 1.
 
 <a id="s10"></a>
 
@@ -724,7 +724,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `kind` | `text` | 서버가 정한 member / admin. 최초 앱 관리자는 운영 CLI로, 센터 관리자는 내부 발급 함수로 만든다 |
-| `phone` | `text?` | 인증번호로 확인한 정규화 번호. member만 |
+| `phone` | `text?` | 인증번호로 확인한 번호. 010 뒤 8자리(V40). member만 |
 | `login_id` | `text?` | 관리자 전역 고유. 신규 값은 양끝 공백 제거·소문자화한 영문, 숫자, 점, 밑줄, 하이픈 4~30자 |
 | `temporary_hash` | `text?` | 센터 발급·재발급용 BCrypt. 설정된 동안 password_hash는 직전 본 값의 재사용 대조에만 사용 |
 | `temporary_until`, `temporary_used_at` | `timestamptz?` | 임시 해시와 함께 발급 후 24시간 기한을 기록하고 첫 인증 성공 때 사용 시각을 기록한다 |
@@ -736,7 +736,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 - **DB** · 기본 PK(id). 01·04의 auth_user_id가 이 id를 참조한다(공통 규칙의 RESTRICT). U(phone) WHERE phone IS NOT NULL, U(login_id) WHERE login_id IS NOT NULL. member는 phone 필수·login_id 없음, admin은 login_id 필수·phone 없음. 번호 형식은 01과 같다. password_hash와 password_changed_at은 함께 NULL이거나 함께 값이 있다.
 - **조회** · 두 부분 U로 로그인·가입 분기와 번호 변경 충돌을 찾는다. (last_otp_sent_at) WHERE kind=member로 미완료 정리 후보를 찾는다.
 - **처리** · 인증번호 확인에 성공한 번호에 계정이 없으면 이때 member 계정을 만든다(인증 단계 확정, [01 9장](../foundation/01-tech-stack.md#가입-절차)). 비밀번호 설정은 password_hash와 password_changed_at을 함께 쓴다. 번호 변경은 계정 단위 잠금 아래 31·01의 phone을 함께 바꾼다. 탈퇴·미완료 정리는 01 삭제와 04 계정 FK 해제 뒤 같은 거래에서 31 행을 지우며 32·33이 함께 사라진다. 관리자 계정은 kind=admin이다. 센터 초기화·코치 재활성화는 임시값을 교체하고 모든 32를 지운다. 코치 비활성화는 모든 32와 임시값을 폐기한다. 최초 변경 성공은 임시 관련 열을 비우고 제한 S를 종료한다. 앱 관리자 단독 복구는 본 비밀번호 해시를 바꾸고 모든 S를 삭제한다.
-- **예** · U1, member, 821000000001, NULL, 해시, 01일 10:02, 01일 10:02, 01일 10:00.
+- **예** · U1, member, 01000000001, NULL, 해시, 01일 10:02, 01일 10:02, 01일 10:00.
 
 <a id="s32"></a>
 
@@ -800,7 +800,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 - **DB** · 기본 PK(id). FK 없음(가입 전 번호도 대상). attempts ≥ 0. outcome은 sent·not_registered이고 not_registered는 purpose=reset만. sent는 해시 32바이트 필수, not_registered는 해시 NULL. expires_at > sent_at.
 - **조회** · (phone, sent_at DESC)로 최신 건과 번호별 발송 수, (client_ip_hash, sent_at)로 IP별 발송 수, (sent_at)로 전체 발송 수와 정리 대상을 찾는다.
 - **처리** · 재요청은 같은 번호·같은 목적의 마지막 요청 뒤 60초부터 허용한다(01 9장 기준). 번호별·IP별·전체 요청 수와 일일 상한은 application.yml 값으로 검사한다. 같은 번호(advisory 72003) → 같은 IP(72006) 순서로 잠근 뒤 검사하고, 판정 시각은 잠금을 잡은 뒤 서버 주입 시각과 그 번호·IP의 기존 행 최대 sent_at(서버 시각 + 5분 이하인 행만) 중 늦은 값으로 올려 판정과 sent_at 기록에 쓴다. 그래서 늦게 잠금을 얻은 요청의 시각이 먼저 기록된 행보다 일러도 그 행을 빠뜨리지 않아 동시 요청도 재요청 간격·번호별·IP별 창·번호별 일일 상한을 넘지 않는다(전체 상한은 잠금으로 묶이지 않아 동시 요청 수만큼 넘칠 수 있다. 서버 시각 + 5분보다 먼 미래 시각의 행은 세지 않으므로 그런 행이 있으면 Retry-After가 실제보다 최대 5분 짧을 수 있다. 방식과 이유는 [이관 대응표](../../backend/docs/flyway-migration-map.md) V2 절, 미래 행 한계는 V3 절). 제한 검사는 가입 여부 판정보다 먼저 하고, 찾기(reset) 대상 회원 계정이 없거나 가입(01)을 마치지 않았으면 발송하지 않고 not_registered 행을 남긴 뒤 NOT_REGISTERED로 응답한다(가입 완료 확인은 회원 기준선 단계 V3에서 더함). 거절 행도 재요청 간격·번호별·IP별·전체·일일 제한에 똑같이 센다(같은 IP의 미가입 찾기 반복은 IP 상한에서 OTP_RATE_LIMITED). 시도 횟수가 상한(5회)에 닿거나 만료되면 그 건은 더 확인하지 않는다. 확인은 그 번호·목적의 가장 최근 sent 건만 본다. 성공하면 consumed_at을 쓰고 같은 거래에서 31 계정과 32 세션을 처리한다. 지난 행은 정리 작업이 지운다. 번호 평문을 담은 이 표의 행은 발송 시각(sent_at)부터 7일이 지나면 탈퇴 회원까지 매시간 정리한다(사용자 결정 2026-12-21, 제한 창 24시간 보존). 속도 제한은 모두 이 표로 센다(인증 단계 확정, 메모리 계수기 없음. 서버가 여러 대여도 같은 기준). 개발 환경은 가짜 발송기를 쓴다(결정 D8).
-- **예** · O1, 821000000001, sign_in, sent, 해시, 해시, 01일 10:03, 1, 01일 10:00:40.
+- **예** · O1, 01000000001, sign_in, sent, 해시, 해시, 01일 10:03, 1, 01일 10:00:40.
 
 <a id="s35"></a>
 
@@ -811,7 +811,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 | 열 | PostgreSQL | 의미와 값의 출처 |
 |---|---|---|
 | `kind` | `text` | login(회원 로그인) / admin_login(관리자 로그인. V35부터 앱 관리자의 인증 앱 번호 포함) / password_check(회원·관리자 재확인) / otp_replace(V35, 앱 관리자의 기기 교체. 비밀번호와 번호를 함께 센다) |
-| `phone` | `text?` | login의 정규화 번호. 계정이 없는 번호도 같은 방식으로 기록한다. 형식이 틀린 입력이면 NULL |
+| `phone` | `text?` | login의 번호. 계정이 없는 번호도 같은 방식으로 기록한다. 형식이 틀린 입력이면 NULL |
 | `session_id` | `uuid?` | password_check의 32 세션 |
 | `client_ip_hash` | `bytea?` | login·admin_login의 요청 IP 해시(34와 같은 HMAC-SHA256). 회원과 관리자의 IP별 실패 수는 따로 센다 |
 | `status` | `text` | pending(기본값, 비교 전 예약, 결과 미정) / failed(틀린 비밀번호로 확정). 둘 다 실패로 센다 |
@@ -823,7 +823,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 - **조회** · (phone, failed_at) WHERE kind=login AND phone IS NOT NULL AND cleared_at IS NULL로 회원 번호별 연속 실패를, (login_id, failed_at) WHERE kind=admin_login AND cleared_at IS NULL로 관리자 아이디별 연속 실패를 찾는다. (session_id) WHERE session_id IS NOT NULL은 재확인 실패, (client_ip_hash, failed_at) WHERE client_ip_hash IS NOT NULL은 IP별 실패, (failed_at)은 정리 대상 조회에 쓴다.
 - **처리** · 다음은 회원 예약 → 비교 → 확정 순서다. ① 비밀번호를 비교하기 **전에** 짧은 거래에서 잠금을 판정하고 pending 행을 넣는다(예약). login은 같은 번호(advisory 72004) → 같은 IP(72005) 순서로, password_check는 그 세션의 32 행 잠금으로 직렬화한다. ② 거래 밖에서 Spring이 비밀번호 해시를 비교한다(잠금·연결을 쥔 채 비교하지 않는다). ③ 틀리면 failed로 확정하고, 맞으면 그 예약을 지우고 같은 거래에서 그 번호 또는 그 세션의 미해제 failed 행에 cleared_at을 쓴다(세션 발급 또는 확인 시각 기록과 함께). 같은 거래에서 판정 시각보다 1분 넘게 이른 pending(확정 전에 끊긴 예약)도 해제하고, 1분 안의 pending은 비교 중인 동시 요청일 수 있어 해제하지 않고 결과대로 센다(회원 기준선 단계 V3 보완). 같은 번호·같은 세션의 미해제 행(pending 포함)이 5건이면 마지막 행 뒤 15분 동안 잠근다(LOGIN_LOCKED 429, Retry-After). login은 같은 IP의 1시간 창 행이 20건이어도 창이 빌 때까지 잠근다(해제와 무관하게 센다). 잠금 중에는 비밀번호를 보지 않고 기록도 하지 않는다. 판정·예약 시각(failed_at)은 ①의 잠금을 잡은 뒤 서버 주입 시각과 그 번호·IP·세션의 기존 행 최대 failed_at(서버 시각 + 5분 이하인 행만) 중 늦은 값이라 키별로 줄지 않는다. 5분보다 먼 미래 시각의 행은 세지 않으므로 그런 행이 있으면 Retry-After가 실제보다 최대 5분 짧을 수 있다(안전 쪽 오차, [이관 대응표](../../backend/docs/flyway-migration-map.md) V3 절). 예약도 실패로 세고 먼저 예약된 행을 시각 때문에 빠뜨리지 않으므로 **동시에 들어와도 15분 안의(성공 뒤로는 새로 센) 비밀번호 비교는 번호별·세션별 5회, IP별 1시간 20회를 넘지 않는다.** 확정 전에 프로세스가 죽어 남은 pending은 실패로 센다(보수적. 잠금이 끝나거나 그 뒤 성공하면 다른 행과 함께 해제된다). 값은 application.yml(`gym.auth.password.lockout`)에 둔다. 번호 평문을 담은 행은 실패 시각(failed_at)부터 7일이 지나면 탈퇴 회원까지 34와 함께 매시간 정리한다(사용자 결정 2026-12-21).
 - **AM1** · 관리자 로그인은 정규화 아이디가 있으면 72009 아이디 → 72010 IP, 없으면 72010 IP 잠금 아래, 재확인은 해당 세션 잠금 아래 예약한다. 비교 결과가 미정인 예약도 실패로 센다. 성공 시 해당 예약을 지우고 같은 아이디·세션의 확정 실패를 해제한다. 관리자 IP 창에는 해제 여부와 무관하게 관리자 로그인 실패만 센다. [잠금과 거절](07-api-specification.md#admin-auth)은 회원과 같은 수치다. 35의 기존 7일 정리에 포함한다.
-- **예** · F1, login, 821000000001, NULL, 해시, failed, 01일 10:10, NULL, NULL. F2, admin_login, NULL, NULL, 해시, pending, 01일 10:11, NULL, head01.
+- **예** · F1, login, 01000000001, NULL, 해시, failed, 01일 10:10, NULL, NULL. F2, admin_login, NULL, NULL, 해시, pending, 01일 10:11, NULL, head01.
 
 <a id="s36"></a>
 
@@ -833,7 +833,7 @@ PK와 U의 인덱스를 같은 순서로 다시 만들지 않는다. 전역 id�
 
 | 열 | PostgreSQL | 의미 |
 |---|---|---|
-| `phone_hash` | `bytea` | 정규화 번호의 조회 전용 HMAC-SHA256 |
+| `phone_hash` | `bytea` | 번호의 조회 전용 HMAC-SHA256 |
 | `client_ip_hash` | `bytea` | 요청 IP의 조회 전용 HMAC-SHA256 |
 | `checked_at` | `timestamptz` | 잠금 후 정한 조회 판정 시각 |
 

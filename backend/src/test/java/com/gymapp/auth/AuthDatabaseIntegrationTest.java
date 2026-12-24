@@ -16,6 +16,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
@@ -120,7 +121,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 				assertThat(sqlState(() -> s.executeQuery("select * from private." + table))).as(table).isEqualTo("42501");
 				assertThat(sqlState(() -> s.executeUpdate("delete from private." + table))).as(table).isEqualTo("42501");
 			}
-			assertThat(sqlState(() -> s.executeUpdate("insert into private.accounts (kind, phone) values ('member', '821099999999')")))
+			assertThat(sqlState(() -> s.executeUpdate("insert into private.accounts (kind, phone) values ('member', '01099999999')")))
 				.isEqualTo("42501");
 			// 37·38의 자격·소속 발급과 상태 변경도 직접 실행할 수 없다.
 			for (String sql : new String[] {
@@ -252,7 +253,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(issue(c, "reset", unregistered, null, e, 1000, 1000, 1000, 1000)).isEqualTo("not_registered");
 			try (Connection d2 = deployConnection(); PreparedStatement ps = d2.prepareStatement(
 					"select outcome, code_hash is null from private.otp_challenges where phone = ?")) {
-				ps.setString(1, normalized(unregistered));
+				ps.setString(1, unregistered);
 				try (ResultSet rs = ps.executeQuery()) {
 					assertThat(rs.next()).isTrue();
 					assertThat(rs.getString(1)).isEqualTo("not_registered");
@@ -277,7 +278,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 	void unsettledLoginReservationsCountAsFailures() throws Exception {
 		// 확정 전에 프로세스가 죽어 남은 예약(pending)도 실패로 센다: 예약만 5번 하면 6번째는 잠김(보수적)
 		Instant now = Instant.now().plus(Duration.ofDays(5000)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
-		String phone = normalized(newPhone());
+		String phone = newPhone();
 		try (Connection c = appConnection()) {
 			for (int i = 0; i < 5; i++) {
 				assertThat(beginLogin(c, phone, randomBytes(), now)).isEqualTo("ok");
@@ -323,7 +324,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 	void loginReservationsWithEarlierTimesStillStopAtFivePerPhone() throws Exception {
 		for (boolean shuffled : new boolean[] { false, true }) {
 			Instant base = farFuture(shuffled ? 5100 : 5200);
-			String phone = normalized(newPhone());
+			String phone = newPhone();
 			int ok = 0;
 			try (Connection c = appConnection()) {
 				for (Instant t : skewedTimes(base, 15, shuffled)) {
@@ -356,7 +357,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			int ok = 0;
 			try (Connection c = appConnection()) {
 				for (Instant t : skewedTimes(base, 30, shuffled)) {
-					ok += "ok".equals(beginLogin(c, normalized(newPhone()), ip, t, 20)) ? 1 : 0;
+					ok += "ok".equals(beginLogin(c, newPhone(), ip, t, 20)) ? 1 : 0;
 				}
 			}
 			assertThat(ok).as("shuffled=" + shuffled).isEqualTo(20);
@@ -445,12 +446,51 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 		}
 	}
 
+	/** 번호 잠금 키는 뒤 8자리 전체다. 같은 번호의 잠금만 기다리고, 앞자리만 다른 번호의 잠금은 기다리지 않는다. */
+	@Test
+	void phoneLockKeysUseAllEightDigits() throws Exception {
+		String phone = "'01072345678'";
+		String at = "'" + farFuture(6100) + "'";
+		String hash = "decode(repeat('00',32),'hex')";
+		for (var call : Map.of(
+				"private.auth_issue_otp(" + phone + ",'sign_in'," + hash + ",null," + at + ",180,0,3600,100,3600,100,60,100000,100,100000)", 72003,
+				"private.auth_verify_otp(" + phone + ",'sign_in'," + hash + "," + at + ",5," + hash + ",3600)", 72003,
+				"private.auth_change_phone(" + phone + "," + hash + "," + at + ",5,600)", 72003,
+				"private.auth_login_attempt_begin(" + phone + ",null," + at + ",5,900,3600,1000)", 72004).entrySet()) {
+			assertThat(stateWhileLocked(call.getKey(), call.getValue(), 72345678)).as(call.getKey()).isEqualTo("55P03");
+			assertThat(stateWhileLocked(call.getKey(), call.getValue(), 32345678, 2345678)).as(call.getKey()).isNotEqualTo("55P03");
+		}
+	}
+
+	/** 다른 연결이 키를 잡은 동안 부른 함수의 SQLSTATE. 성공하면 빈 값이다. 모두 되돌린다. */
+	private static String stateWhileLocked(String function, int namespace, int... keys) throws SQLException {
+		try (Connection holder = deployConnection(); Statement h = holder.createStatement();
+				Connection c = deployConnection(); Statement s = c.createStatement()) {
+			holder.setAutoCommit(false);
+			c.setAutoCommit(false);
+			for (int key : keys) {
+				h.execute("select pg_advisory_xact_lock(" + namespace + "," + key + ")");
+			}
+			try {
+				s.execute("select * from " + function);
+				return "";
+			}
+			catch (SQLException ex) {
+				return ex.getSQLState();
+			}
+			finally {
+				c.rollback();
+				holder.rollback();
+			}
+		}
+	}
+
 	/** 발송(sign_in, 만료 180초). 전체 창·전체 24시간은 넉넉히 둔다. */
 	private String issueWith(Connection c, String phone, byte[] ip, Instant now, int resendSeconds, int phoneWindowMax,
 			int ipMax, int phoneDailyMax) throws SQLException {
 		try (PreparedStatement ps = c.prepareStatement("select result from private.auth_issue_otp("
 				+ "?, 'sign_in', ?, ?, ?, 180, ?, 3600, ?, 3600, ?, 60, 100000, ?, 100000)")) {
-			ps.setString(1, normalized(phone));
+			ps.setString(1, phone);
 			ps.setBytes(2, randomBytes());
 			ps.setBytes(3, ip);
 			ps.setObject(4, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
@@ -501,7 +541,7 @@ class AuthDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			int phoneDailyMax, int globalDailyMax) throws SQLException {
 		try (PreparedStatement ps = c.prepareStatement("""
 				select result from private.auth_issue_otp(?, ?, ?, ?, ?, 180, 0, 3600, 1000, 3600, ?, 60, ?, ?, ?)""")) {
-			ps.setString(1, normalized(phone));
+			ps.setString(1, phone);
 			ps.setString(2, purpose);
 			ps.setBytes(3, randomBytes());
 			ps.setBytes(4, ip);

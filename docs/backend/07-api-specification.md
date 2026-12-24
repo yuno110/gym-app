@@ -163,7 +163,7 @@ HTTP 2xx만 성공으로 보고 봉투의 ok도 함께 확인한다. 비2xx 응�
 
 ## 3. 시작·인증·프로필·종료
 
-`Profile`은 `name:s,birthDate:d,gender:male/female`다. 공백뿐인 이름은 거절하고 생일은 한국 날짜로 만 14세 당일부터 가능하다. `Phone`의 HTTP 입력은 하이픈 없는 국내 010 뒤 8자리 문자열이다. 서버가 8210 뒤 8자리로 정규화하며 DB 저장과 프로필 번호 출력에는 이 형식을 쓴다. 센터 문의 번호는 일반 문자열이다. `Platform`은 ios/android다.
+`Profile`은 `name:s,birthDate:d,gender:male/female`다. 공백뿐인 이름은 거절하고 생일은 한국 날짜로 만 14세 당일부터 가능하다. `Phone`의 HTTP 입력은 하이픈 없는 국내 010 뒤 8자리 문자열이다. DB 저장과 응답의 번호도 같은 형식이다(V40). 센터 문의 번호는 일반 문자열이다. `Platform`은 ios/android다.
 
 | ID와 이름 | 경로·입력 | 반환·검사 → 다음 |
 |---|---|---|
@@ -173,7 +173,7 @@ HTTP 2xx만 성공으로 보고 봉투의 ok도 함께 확인한다. 비2xx 응�
 | 02 signup_status | 인증 조회 () | 번호 입력 없이 현재 세션 본인의 registered:b만 반환한다. 관리자 전용은 권한 → 신규 인증번호 확인·복구 분기는 아래 절차 적용 |
 | 03 complete_signup | 인증 즉시 (Profile,termIds:u[],R) | N. 이 세션의 최근 인증번호 확인(10분)·확인된 번호·비밀번호 설정·가입 동의 두 종류·나이 확인(만 14세, 한국 날짜 기준 당일 허용). TERMS_CHANGED(409), REAUTH_REQUIRED, 번호 선점은 상태. 이미 가입한 계정은 같은 R·같은 입력이면 저장한 N, 새 R이면 기존 N(프로필을 덮지 않음), 같은 R에 다른 입력이면 REQUEST_CONFLICT → 성공 09, 유실 02, N 생성 전 거절은 결과 미기록 |
 | 04 update_profile | 회원 즉시 (Profile) | N. R 필수, 세 필드 모두 교체. 이름 양끝 공백(U+00A0 등 유니코드 공백 포함)을 제거하고 내부 공백은 보존한다. 재전송·X8도 동일하게 정규화한다. 공백뿐인 이름·나이 위반은 입력. 활성 연결에만 즉시 반영 → X2 |
-| X2 get_profile | 회원 조회 () | V26 구현. Profile,phone:Phone,loginMethod:phone. 본인의 현재 값만 준다. phone은 8210 뒤 8자리이고 loginMethod는 항상 phone이다. 센터 등록이 없거나 정지한 센터만 있어도 된다. 가입 전은 SIGNUP_INCOMPLETE, 관리자 토큰은 권한. V37부터 알림 설정 `pushEnabled:b,items:Pref[]`(Kind 표 순서로 종류별 한 번씩, 누락 설정 true)를 함께 준다 → 04·A3 |
+| X2 get_profile | 회원 조회 () | V26 구현. Profile,phone:Phone,loginMethod:phone. 본인의 현재 값만 준다. phone은 010 뒤 8자리이고 loginMethod는 항상 phone이다. 센터 등록이 없거나 정지한 센터만 있어도 된다. 가입 전은 SIGNUP_INCOMPLETE, 관리자 토큰은 권한. V37부터 알림 설정 `pushEnabled:b,items:Pref[]`(Kind 표 순서로 종류별 한 번씩, 누락 설정 true)를 함께 준다 → 04·A3 |
 | 34 request_withdrawal | 회원 변경 (R) | OK. 같은 세션의 최근 비밀번호 확인(5분)이 없으면 REAUTH_REQUIRED, 가입 미완료 계정은 SIGNUP_INCOMPLETE. R은 형식만 검사하고 기록하지 않는다(아래 탈퇴 절). 한 거래로 정리(등록 센터의 취소 마감 전 예약·대기 취소와 횟수 복구 포함, V6)와 계정·세션 삭제까지 끝낸다 → 로컬 정리·로그인 화면 |
 
 W는 공개 약관 사이트 기준 GET `/terms/{kind}/current.json`으로 시작한다. 웹 서버는 해당 종류 중 effective_at ≤ 서버 현재 시각인 최신 한 건을 application/json `{kind:s,version:s,effective_at:z,term_id:u,document_url:s}`로 준다. document_url은 같은 사이트의 GET `/terms/{kind}/{term_id}.html`에 해당하는 불변 HTTPS 주소다. text/html 원문의 head에 kind·version·effective_at·term_id를 각각 같은 이름의 meta name과 content로 싣는다. 요청 종류·주소·네 값의 일치를 확인하고 effectiveAt·termId·documentUrl로 변환해 원문 HTML을 body로 준다. 누락·불일치·전송 실패면 동의를 막고 현행본부터 다시 읽는다. 03에는 표시한 [service, privacy]의 termId 두 개, 06에는 center_share의 termId만 보낸다. 서버는 t 기준으로 현행 여부를 재판정한다. W의 현행 후보는 버전 목록(manifest)에서 DB 등록을 확인해 확정(`confirmed: true`)했고 철회되지 않은 항목뿐이며, 선택 함수가 요청마다 effective_at ≤ 현재 시각인 최신 건을 고른다. 미래 시행 버전을 미리 게시해 두면 그 시각에 자동으로 현행이 된다. 해당 종류에 현행이 없으면 404 또는 503이고 앱은 동의를 막는다. 게시한 원문 HTML과 manifest 항목은 지우지 않는다. 확정 항목은 바꾸지 않고, 미확정 항목은 철회(`withdrawn_at`)와 확정만 허용한다. W와 DB 서버의 시계 차이로 시행 직후 생기는 짧은 불일치는 앱의 재조회로 해소한다. TERMS_CHANGED에 따른 재조회에는 횟수·간격 제한을 두고(값은 O1 설계 때 정함), 제한에 걸리면 동의를 중단하고 다시 시도하도록 안내한다([호스팅 결정](terms-site-hosting.md) 4.2·4.3).
@@ -217,7 +217,7 @@ A1~A6은 Spring의 자체 인증 엔드포인트다(결정 D9·D10, [01 9장](..
 A6의 응답이 유실되면 다음 순서로 확인한다.
 
 1. 새 번호와 인증번호를 메모리에 둔 채 X2를 부른다. 접근 토큰이 만료됐으면 A5로 갱신한 뒤 다시 부른다. A1이나 01로 판정하지 않는다. 둘 다 본인의 새 번호도 이미 쓰는 번호로 답한다.
-2. X2의 phone이 새 번호(010을 8210으로 바꾼 값)와 같으면 완료다.
+2. X2의 phone이 새 번호와 같으면 완료다.
 3. 이전 번호면 아직 처리 중이거나 도착하지 않은 것이다. 같은 번호와 인증번호로 A6을 다시 보낸다. 200과 PHONE_UNCHANGED는 완료이고 나머지는 위 표를 따른다. REAUTH_REQUIRED면 X2를 한 번 더 읽고, 그래도 이전 번호면 비밀번호부터 다시 확인한다.
 4. 새 번호도 이전 번호도 아니면 다른 기기에서 또 바꾼 것이다. X2의 번호를 보이고 A6을 다시 보내지 않는다.
 5. X2도 실패하면 결과를 단정하지 않고 X2만 다시 시도한다.
@@ -1000,7 +1000,7 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 | 설정 | Y7·39. V34 구현([규칙](#center-settings)) | GET `…/settings` → `{Settings}`, PUT `…/settings` `{Settings,R}` → C. 둘 다 최고 관리자·앱 관리자만. [AW-50](../admin-web/screen-specs-account-settings.md#aw-50)에서 저장 직전·직후 Y7을 다시 읽는다. 설정 누락은 오류다. 다섯 값이 전부 같으면 `INVALID_INPUT`, 기존 회차는 유지한다 |
 
 - **Y1(V28 구현)** · [AW-12](../admin-web/screen-specs-members.md#requests)에서 개인정보가 URL에 남지 않도록 POST `…/members/query`를 읽기 전용으로 쓴다. 본문 `{name:s?,phoneDigits:s?,statuses:s[]?}`. 이름 부분 일치·번호 숫자 부분 일치·상태 집합을 함께 적용한다. 생략 시 전체, 빈 검색어·숫자 외 문자(번호)·빈 상태 집합·미지원 상태는 입력 오류다. `{M,status:active/disconnected/withdrawn,name:s,phone:Phone,birthDate:d}[]`를 이름·M순으로 준다. 전체 번호와 생년월일을 포함하고 성별은 뺀다. active는 현재값, 종료는 최신 사본이다. 명단을 채우려고 Y1을 부르지 않는다.
-  - **번호 대조(V28 구현)** · [Spring의 번호 정규화](../../backend/src/main/java/com/gymapp/auth/PhoneNumbers.java)와 [3절 Phone](#auth)을 유지한다. `phoneDigits`는 전체 번호 입력과 구별해 앞의 0을 유지한 ASCII 숫자 1~12자리 문자열만 받는다. 서버는 같은 C에서 열람 가능한 현재값 또는 종료 사본의 `8210` 뒤 8자리 번호와, 맨 앞 `82`만 `0`으로 바꾼 국내 표기 양쪽에 연속 부분 일치를 적용한다. 어느 쪽이든 맞으면 M당 한 번만 반환한다. 예를 들어 `821012345678`은 `010`·`0101234`·`3456`·`82101234`로 찾을 수 있다. DB와 반환 `phone`은 `8210` 형식 그대로다. 하이픈·공백을 포함하거나 길이를 벗어나면 400 `INVALID_INPUT`이다. 검색값은 로그·분석에 남기지 않는다.
+  - **번호 대조(V28 구현, V40 변경)** · `phoneDigits`는 전체 번호 입력과 구별해 앞의 0을 유지한 ASCII 숫자 1~12자리 문자열만 받는다. 서버는 같은 C에서 열람 가능한 현재값 또는 종료 사본의 번호(`010` 뒤 8자리)에 연속 부분 일치를 적용한다. 예를 들어 `01012345678`은 `010`·`0101234`·`3456`으로 찾을 수 있고, 국가 번호를 붙인 `82101234`로는 찾지 못한다. 하이픈·공백을 포함하거나 길이를 벗어나면 400 `INVALID_INPUT`이다. 검색값은 로그·분석에 남기지 않는다.
   - **V28에서 정한 세부** · 이름은 앞뒤 공백을 빼고 영문 대소문자를 가리지 않으며 `%`·`_`·`\`도 글자 그대로 찾는다. 공백뿐인 이름(V29부터 탭·전각 공백만 있는 이름도), 문자열이 아닌 값, 모르는 키, 질의 문자열이 붙은 요청은 `INVALID_INPUT`이다. 키가 null이면 생략과 같다. 연결이 끝난 회원의 현재 이름·번호로는 찾을 수 없다. 페이지 나누기는 없다.
 - **X5와 X6** · [AW-13](../admin-web/screen-specs-members.md#aw-13)은 `{M,today:d,status,Profile,phone:Phone,passes,bookings}`로 성별까지 본다. `passes`와 예약의 P, L, B 및 확정 건의 `cancelReview:s,warningRequired:b,noteRequired:b`는 [7절](#staff-business)의 권한별 키를 따른다. 앱 관리자는 전부 받으며 확정 건 `noteRequired=true`다. 코치는 회원 조회만으로도 예약 제목·시각·상태·출석을 읽는다. X6의 `confirmed`·`waiting`에는 B·M·이름·상태·순번·출석과 허용된 확정 건 대조값만 준다. 개인정보는 이름만이며 P·전화·생일·성별을 제외한다. 이력은 [U44·52](#draft-q63)로 다시 제한한다.
 - **수업 일정 조회(V28 구현)** · [Y2](../admin-web/screen-specs-classes.md#requests)는 GET `…/classes`에 `Range` 또는 비어 있지 않은 반복 질의 `classIds:u[]` 중 하나를 받는다. 두 경우 모두 성공 `data`는 `{today:d,asOf:z,classes:{Lesson,isVisible:b,confirmedCount:i,waitingCount:i}[]}`다. 세 키는 필수·null 금지다. `classes`는 미노출·폐강을 포함해 시작 시각·L순으로 정렬한다. 각 행은 [Lesson](#class)에 노출 여부와 확정·유효 대기 수를 더한다. 코치는 `schedule_read`가 필요하다. Y1·X5는 `member_read`, X6은 `roster_read`가 필요하다.
@@ -1349,7 +1349,7 @@ Spring이 DB 인자 `class_id`·`pass_id`·`request_id`로 바꿔 한 거래로 
 |---|---|---|
 | Q-61 | 같은 세션에서 C1 → C2 → C1로 전환한다. C2 대상 ID와 C1 경로를 섞고 전환 전 응답을 늦게 도착시킨다 | 다른 C의 참조는 거절한다. 늦은 응답은 폐기한다. 새 소속·A는 0건이다. X5 전체 번호와 X6의 이름만 있는 개인정보를 대조한다 |
 | Q-61 · Y2 | AW-20 첫 조회에서 PC 날짜 2026-12-21의 수업이 없다. 성공 `data`는 `{"today":"2026-12-22","asOf":"2026-12-21T15:05:00Z","classes":[]}`다 | 빈 화면을 확정하기 전에 `fromDate=2026-12-22&untilDate=2026-12-23`으로 다시 조회한다. 수업이 있으면 아래 예처럼 행에 날짜·판정 시각을 반복하지 않는다 |
-| Q-61 · Y1과 Y2 | 같은 회원의 `010`·`8210`·중간 숫자를 검색하고 C1 수업과 C2 또는 없는 수업을 한 번에 조회한다 | 검색 결과는 M당 한 건, 응답은 `8210`이다. Y2 혼합은 원인 구별·부분 성공 없이 403, 중복은 400이다 |
+| Q-61 · Y1과 Y2 | 같은 회원을 `010…` 전체와 중간 숫자로 검색하고 `21`·`82`·`8210`도 검색한다. C1 수업과 C2 또는 없는 수업을 한 번에 조회한다 | 검색 결과는 M당 한 건, 응답은 `010` 뒤 8자리다. 번호에 그 숫자가 든 회원만 나온다. Y2 혼합은 원인 구별·부분 성공 없이 403, 중복은 400이다 |
 | Q-62 · 05·06 | 운영·정지 각각 발급 전후에 빈 검색어·이름 일부와 C 직접 제출을 대조하고 동의 중 정지시킨다 | 미발급은 행 없음·직접 신청 거절, 발급 후 두 상태 모두 자동 노출이다. 정지하면 새 신청·동의 저장은 0건이다. 관리자만 상태를 보고 회원은 등록 불가 안내만 본다 |
 | Q-62 · 34 | 운영 C와 정지 C에 마감 전·정각 확정과 유효 대기를 둔 회원이 서비스에서 탈퇴한다 | 두 C 모두 마감 전 확정만 한도 소모 없이 복구한다. 본인 유효 대기는 종료하며 빈자리 승격은 운영 C에서만 일어난다 |
 | Q-62 | 예약 마감 15시·취소 마감 16시인 수업에 정지 중 23·25·51을 각각 실행한다. 별도 조건에서 15시 30분·16시 정각에 복구하고 S2 순서를 바꾼다 | 정지 중 승격 0건. 15시 30분에는 남은 대기 중 적격자부터 빈자리를 채운다. 16시에는 승격 0건이며 남은 대기별 마감 종료와 허용된 종료 알림이 각 1건이다 |

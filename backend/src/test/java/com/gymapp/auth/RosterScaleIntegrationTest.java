@@ -180,7 +180,7 @@ class RosterScaleIntegrationTest extends CenterSuspensionSupport {
 	/** 하루에 수업 50개·확정 1,000건. 회원 20명은 등록 중과 탈퇴가 반씩이다. 첫날을 넣을 때만 회원과 권을 만든다. */
 	void fill(Gym g, int fromDay, int days) throws Exception {
 		if (fromDay == 0) {
-			String[] phones = Stream.generate(() -> normalized(newPhone())).limit(10).toArray(String[]::new);
+			String[] phones = Stream.generate(() -> newPhone()).limit(10).toArray(String[]::new);
 			try (Connection db = deployConnection()) {
 				exec(db, """
 						with u as (insert into private.accounts(kind,phone) select 'member',unnest(?::text[]) returning id,phone),
@@ -193,7 +193,7 @@ class RosterScaleIntegrationTest extends CenterSuspensionSupport {
 					g.center());
 			sql("""
 					insert into app.member_snapshots(center_id,center_member_id,name,phone,birth_date,gender,captured_at,reason,snapshot_no)
-					  select center_id,id,'규모 사본','821000000000','2000-01-01','female',now(),'withdrawal',1
+					  select center_id,id,'규모 사본','01000000000','2000-01-01','female',now(),'withdrawal',1
 					    from app.center_members where center_id=? and status='withdrawn'""", g.center());
 			sql("""
 					insert into app.passes(center_id,center_member_id,issued_by,name,kind,starts_on,ends_on,total_uses,remaining_uses,

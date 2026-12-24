@@ -149,7 +149,7 @@ class LocalSeedTest {
 		db.sql("select private.bootstrap_app_admin('my.admin','hash',false,false)").query(UUID.class).single();
 		db.sql("select private.provision_center(?,'내 센터','주소','전화','시간','소개',10080,60,120,60,5)")
 			.param(center).query((rs, n) -> 1).list();
-		db.sql("insert into private.accounts(kind,phone) values ('member','821000000001')").update();
+		db.sql("insert into private.accounts(kind,phone) values ('member','01000000001')").update();
 		String mine = mine(db);
 
 		assertThat(LocalSeed.run(args(url))).contains("시험 자료를 넣었습니다", "이미 있던 my.admin 계정");
@@ -172,7 +172,7 @@ class LocalSeedTest {
 			.load()
 			.migrate();
 		JdbcClient db = client(url);
-		db.sql("insert into private.accounts(kind,phone) values ('member','821000000012')").update();
+		db.sql("insert into private.accounts(kind,phone) values ('member','01000000012')").update();
 		String before = rows(db);
 		refused("더 넣지 않았습니다", args(url));
 		assertThat(rows(db)).isEqualTo(before);
@@ -253,7 +253,7 @@ class LocalSeedTest {
 		return db.sql("""
 				select (select string_agg(t::text,'|') from app.terms t where version='mine')
 				  ||(select string_agg(t::text,'|') from api.app_versions t where platform='android')
-				  ||(select string_agg(t::text,'|') from private.accounts t where login_id='my.admin' or phone='821000000001')
+				  ||(select string_agg(t::text,'|') from private.accounts t where login_id='my.admin' or phone='01000000001')
 				  ||(select string_agg(t::text,'|') from private.app_admins t)
 				  ||(select string_agg(t::text,'|') from app.centers t where name='내 센터')""").query(String.class).single();
 	}

@@ -54,7 +54,7 @@ public record AuthProperties(Jwt jwt, Duration refreshTokenTtl, Otp otp, Limits 
 	public record Sms(Fake fake) {
 	}
 
-	/** 가짜 발송기(local·test 프로필 전용). testNumbers: 정규화 번호 → 고정 인증번호. */
+	/** 가짜 발송기(local·test 프로필 전용). testNumbers: 010 뒤 8자리 번호 → 고정 인증번호. */
 	public record Fake(boolean enabled, Map<String, String> testNumbers) {
 
 		public Fake {
