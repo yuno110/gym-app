@@ -102,9 +102,10 @@ function limitedNotice(wait: string) {
 
 /**
  * 인증번호를 받으려던 결과. registered·not-member: 가입 여부가 맞지 않아 보내지 않음,
- * failed: 01이나 A1의 실패, reauth: 인증한 지 10분이 지나 번호부터 다시 받음
+ * failed: 01이나 A1의 실패, reauth: 인증한 지 10분이 지나 번호부터 다시 받음(번호 변경에서는 비밀번호부터),
+ * taken: 번호 변경에서 다른 계정이 쓰고 있는 번호. 가입을 마치지 않은 계정일 수 있어 가입됐다고 하지 않는다.
  */
-export type RequestResult = 'registered' | 'not-member' | 'failed' | 'reauth';
+export type RequestResult = 'registered' | 'not-member' | 'failed' | 'reauth' | 'taken';
 
 type RequestInput = {
   /** 입력이 덜 됐거나 잘못된 까닭 */
@@ -138,9 +139,14 @@ const resultNotices: Record<RequestResult, RequestView['notice']> = {
     title: '인증한 지 10분이 지났어요',
     description: '비밀번호를 바꾸려면 새 인증번호를 받아 주세요.',
   },
+  taken: {
+    kind: 'warn',
+    title: '지금은 이 번호로 바꿀 수 없어요',
+    description: '잠시 뒤에 다시 시도해 주세요.',
+  },
 };
 
-/** 번호를 넣는 화면의 인증번호 받기 버튼과 그 결과 안내. 가입과 비밀번호 찾기가 함께 쓴다. */
+/** 번호를 넣는 화면의 인증번호 받기 버튼과 그 결과 안내. 가입, 비밀번호 찾기, 번호 변경이 함께 쓴다. */
 export function getRequestView(input: RequestInput): RequestView {
   const { formReason, offline, limitedSeconds, result } = input;
   const notice = result ? resultNotices[result] : undefined;

@@ -10,6 +10,7 @@ import {
   firstMonth,
   isInRange,
   isMonthInRange,
+  koreanDateLabel,
   koreanToday,
   monthLabel,
   monthsOf,
@@ -25,6 +26,13 @@ test('오늘은 휴대폰의 시간대와 상관없이 한국 날짜다', () => 
   assert.equal(koreanToday(new Date('2027-01-09T14:59:59Z')), '2027-01-09');
   assert.equal(koreanToday(new Date('2027-01-09T15:00:00Z')), '2027-01-10');
   assert.equal(koreanToday(new Date('2026-12-31T15:00:00Z')), '2027-01-01');
+});
+
+test('등록일은 한국 날짜이고, 올해가 아니면 연도를 붙인다', () => {
+  assert.equal(koreanDateLabel('2027-01-01T14:59:59Z', '2027-01-10'), '1월 1일');
+  assert.equal(koreanDateLabel('2027-01-01T15:00:00Z', '2027-01-10'), '1월 2일');
+  assert.equal(koreanDateLabel('2026-12-31T14:59:59Z', '2027-01-10'), '2026년 12월 31일');
+  assert.equal(koreanDateLabel('2026-12-31T15:00:00Z', '2027-01-10'), '1월 1일');
 });
 
 test('달을 넘기면 해가 바뀐다', () => {

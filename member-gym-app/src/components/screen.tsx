@@ -84,6 +84,14 @@ export function Screen({
     if (topKey) scrollRef.current?.scrollTo({ y: 0 });
   }, [topKey]);
 
+  // 안드로이드는 가려진 화면의 내용이 짧아지면 스크롤 위치를 옛 자리에 두어, 돌아왔을 때 빈 곳이 보인다.
+  // 내용이 짧아져 지금 위치가 끝을 넘으면 새 끝으로 옮긴다. 넘지 않으면 보던 위치 그대로다.
+  const scrolled = useRef({ y: 0, height: 0 });
+  const keepInside = (contentHeight: number) => {
+    const end = Math.max(0, contentHeight - scrolled.current.height);
+    if (scrolled.current.y > end) scrollRef.current?.scrollTo({ y: end, animated: false });
+  };
+
   const toastGap = hasTabBar ? tabBarSpace + space.s12 : fixedFooter ? space.s4 : plainBottom;
   const contentBottom = hasTabBar ? tabBarSpace + space.s32 : fixedFooter ? space.s32 : footerBottom;
   // 알림이 떠 있는 동안에도 마지막 항목까지 볼 수 있게 알림 높이만큼 더 비운다.
@@ -103,6 +111,10 @@ export function Screen({
             style={styles.fill}
             contentContainerStyle={[styles.content, { paddingBottom: contentBottom + toastRoom }]}
             keyboardShouldPersistTaps="handled"
+            onScroll={({ nativeEvent: { contentOffset, layoutMeasurement } }) => {
+              scrolled.current = { y: contentOffset.y, height: layoutMeasurement.height };
+            }}
+            onContentSizeChange={(_width, height) => keepInside(height)}
             refreshControl={
               onRefresh && (
                 <RefreshControl

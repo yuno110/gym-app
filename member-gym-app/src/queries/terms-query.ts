@@ -14,6 +14,13 @@ export const createSignupTermsQuery = (baseUrl: string) =>
       Promise.all([read(baseUrl, 'service', signal), read(baseUrl, 'privacy', signal)]),
   });
 
+/** 앱 정보에서 보는 원문 한 건 */
+export const createTermsQuery = (baseUrl: string, kind: 'service' | 'privacy') =>
+  queryOptions({
+    queryKey: ['terms', kind],
+    queryFn: ({ signal }) => read(baseUrl, kind, signal),
+  });
+
 /** 센터 정보 제공 동의(center_share) 한 건 */
 export const createCenterShareTermsQuery = (baseUrl: string) =>
   queryOptions({

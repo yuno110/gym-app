@@ -11,6 +11,7 @@ import type {
   Center,
   ClassTypesSuccess,
   EmptySuccess,
+  GetCenterAnnouncementError,
   Identity,
   IdentitySuccess,
   ListStaffCentersError,
@@ -25,7 +26,13 @@ import type {
 import { staffCenter } from './centers'
 import { FAKE_QR_PNG } from './qr'
 
-type FailureBody = AdminLoginError | ListStaffCentersError | AdminOtpEnrollError | AdminOtpVerifyError | AdminInitialPasswordError
+type FailureBody =
+  | AdminLoginError
+  | ListStaffCentersError
+  | AdminOtpEnrollError
+  | AdminOtpVerifyError
+  | AdminInitialPasswordError
+  | GetCenterAnnouncementError
 export type Code = FailureBody['error']['code']
 
 type Answer = (route: Route) => Promise<void>

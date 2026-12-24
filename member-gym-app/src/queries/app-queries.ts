@@ -5,11 +5,12 @@ import { AppState } from 'react-native';
 import { parseBaseUrl } from '../api/base-url';
 import * as centersApi from '../api/centers';
 import * as classesApi from '../api/classes';
+import * as noticesApi from '../api/notices';
 import * as profileApi from '../api/profile';
 import { session } from '../session/current-session';
 import { isOffline } from '../session/use-offline';
 import { createMemberQueries, createQueryClient } from './member-queries';
-import { createCenterShareTermsQuery, createSignupTermsQuery } from './terms-query';
+import { createCenterShareTermsQuery, createSignupTermsQuery, createTermsQuery } from './terms-query';
 
 /** 앱에서 하나만 쓰는 조회 보관소 */
 export const queryClient = createQueryClient();
@@ -18,7 +19,8 @@ export const memberQueries = createMemberQueries({
   client: queryClient,
   call: session.call,
   allowRenewal: session.allowRenewal,
-  api: { ...centersApi, ...classesApi, ...profileApi },
+  confirmMember: session.confirmMember,
+  api: { ...centersApi, ...classesApi, ...noticesApi, ...profileApi },
 });
 
 const termsBaseUrl = parseBaseUrl(
@@ -29,6 +31,9 @@ const termsBaseUrl = parseBaseUrl(
 
 /** 가입 약관(W). 로그인하지 않고 읽는다. */
 export const signupTermsQuery = createSignupTermsQuery(termsBaseUrl);
+
+/** 앱 정보에서 보는 원문(W) */
+export const termsQuery = (kind: 'service' | 'privacy') => createTermsQuery(termsBaseUrl, kind);
 
 /** 센터에 정보를 제공하는 동의의 약관(W) */
 export const centerShareTermsQuery = createCenterShareTermsQuery(termsBaseUrl);

@@ -30,10 +30,10 @@ const HIDES_TABS = 3
 
 /**
  * 목록과 상세가 있는 조회 화면의 흉내. 화면 틀과 함께 쓰는 부품을 폭마다 본다.
- * 아직 만들지 않은 공지의 두 주소에 끼운다. 이름과 번호는 지어낸 것이다.
+ * 공지의 두 주소에 끼운다. 이름과 번호는 지어낸 것이다.
  */
 export function NotOpenPage({ name }: { name: string }) {
-  return name === '공지' ? <LookupPage /> : <h1>{name}</h1>
+  return name === '공지 목록' ? <LookupPage /> : <h1>{name}</h1>
 }
 
 const people = Array.from({ length: window.lookupCount ?? 60 }, (_, index) => ({

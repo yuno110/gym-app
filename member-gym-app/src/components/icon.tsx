@@ -16,6 +16,11 @@ type IconShape = {
 /** 선 아이콘. 모양은 시안(docs/member-app/flows/common-b.js의 ICON)과 같다. warning만 여기서 그렸다. */
 const icons = {
   bell: { strokeWidth: 1.7, path: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5a2.2 2.2 0 0 0 4 0' },
+  /** 빈 화면에 크게 보이는 종 */
+  bellBig: {
+    strokeWidth: 1.6,
+    path: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0',
+  },
   gear: {
     strokeWidth: 1.7,
     path: 'M4 7h9 M19 7h1 M4 17h1 M11 17h9',

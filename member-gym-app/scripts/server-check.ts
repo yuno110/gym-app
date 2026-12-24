@@ -17,6 +17,7 @@ import * as auth from '../src/api/auth';
 import type { SavedLogin } from '../src/api/auth-tokens';
 import { callApi } from '../src/api/client';
 import type { ApiResult } from '../src/api/result';
+import { getProfile } from '../src/api/profile';
 import { createSession, type AuthApi, type Ending } from '../src/session/session';
 import { runVersionCheck } from '../src/startup/version-check';
 
@@ -42,6 +43,9 @@ const api: AuthApi = {
   verifyOtp: (...args) => (calls.push('A2'), auth.verifyOtp(...args)),
   setPassword: (...args) => (calls.push('A4'), auth.setPassword(...args)),
   completeSignup: (...args) => (calls.push('03'), auth.completeSignup(...args)),
+  isRegistered: (...args) => (calls.push('01'), auth.isRegistered(...args)),
+  getProfile: (...args) => (calls.push('X2'), getProfile(...args)),
+  withdraw: (...args) => (calls.push('34'), auth.withdraw(...args)),
   async logout(...args) {
     calls.push('E1');
     const result = await auth.logout(...args);
@@ -59,6 +63,8 @@ const openApp = () =>
       writeLogin: async (value) => void (disk.login = value),
       readEnding: async () => disk.ending,
       writeEnding: async (value) => void (disk.ending = value),
+      readWithdrawal: async () => null,
+      writeWithdrawal: async () => {},
     },
   });
 

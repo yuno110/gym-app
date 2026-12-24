@@ -68,6 +68,10 @@ function setUp() {
       return answer('03', {});
     },
     logout: async () => answer('E1', {}),
+    // 탈퇴는 withdrawal.test.ts에서 시험한다.
+    isRegistered: async () => assert.fail('01'),
+    getProfile: async () => assert.fail('X2'),
+    withdraw: async () => assert.fail('34'),
   };
   let requests = 0;
   const openApp = () =>
@@ -83,6 +87,8 @@ function setUp() {
         async writeEnding(value) {
           disk.ending = value;
         },
+        readWithdrawal: async () => null,
+        writeWithdrawal: async () => {},
       },
       api,
       newRequestId: () => `R${(requests += 1)}`,

@@ -26,7 +26,8 @@ export function SplitView({ titleId, detailLabel, detailOpen, list, detail }: Pr
         className={cn(
           'min-w-0 flex-1 max-sm:px-gym-16 max-sm:pt-gym-12 max-sm:pb-gym-20 sm:bg-gym-surface',
           'lg:w-90 lg:flex-none lg:overflow-y-auto lg:border-r lg:border-gym-line xl:w-gym-list-width',
-          detailOpen && 'max-lg:hidden',
+          // 휴대폰의 아래쪽 버튼 줄을 목록이 짧아도 화면 아래에 둔다.
+          detailOpen ? 'max-lg:hidden' : 'max-sm:has-data-bottom-bar:flex max-sm:has-data-bottom-bar:flex-col',
         )}
       >
         {list}

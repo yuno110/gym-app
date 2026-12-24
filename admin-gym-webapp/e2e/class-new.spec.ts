@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { AdminCentersSuccess, CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
+import type { AdminCentersSuccess, AdminClassListSuccess, CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, disconnect, HEAD, reject, succeed } from './fake/auth'
 import {
   ask,
@@ -18,7 +18,7 @@ import {
   TYPES,
 } from './fake/class-new'
 import { makeType, nameField } from './fake/class-types'
-import { classList, FULL, HIDDEN } from './fake/classes'
+import { classList, FULL, held, HIDDEN, WEEK } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
 import { checkBeforeAddress, leaveTo, logOut, menus, move, STILL_CHECKING } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
@@ -1119,6 +1119,29 @@ test.describe('진입 버튼', () => {
     await button(page, '더보기').click()
     await expect(page.getByRole('dialog', { name: '수업 더보기' })).toHaveText('폐강')
   })
+})
+
+test('개설 중에 나가 일정을 처음 읽는 사이 개설이 끝나면 새로 읽어 그 수업을 보이고, 개설 전의 일정이 늦게 와도 덮지 않는다', async ({ page, server }) => {
+  const fake = serveClassNew(server)
+  await openAsHead(page, server, { path: CLASS_NEW })
+  await ask(page, { startDate: '2027-01-14' })
+  const opening = server.hold('classes')
+  await run(page).click()
+  await opening.arrived
+  // 서버는 개설하기 전에 일정을 읽었지만 답이 늦다. 개설과 요청 이름이 같아 조회가 온 것을 보고 개설을 푼다.
+  const before = held(succeed<AdminClassListSuccess>(classList(WEEK)))
+  server.next('classes', before.answer)
+  await move(page, `${LIST}?date=2027-01-14`)
+  await leaveTo(page, schedule(page), '처리 중인 일이 있어요')
+  await expect(main(page)).toContainText('수업 일정을 불러오고 있어요')
+  await expect.poll(() => server.bodies('classes').filter((body) => body === null)).toHaveLength(1)
+  opening.release()
+  const opened = main(page).getByRole('link', { name: FILLED.title })
+  await expect(opened).toBeVisible()
+  before.release()
+  await page.waitForTimeout(300)
+  await expect(opened).toBeVisible()
+  expect(fake.sent()).toHaveLength(1)
 })
 
 test('센터를 바꾸면 종류를 만드는 동안 맡아 둔 입력도 버린다', async ({ page, server }) => {
