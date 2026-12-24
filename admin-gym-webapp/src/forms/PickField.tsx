@@ -11,13 +11,14 @@ export type Option = { id: string; name: string }
 /** 고르지 않았을 때 보이는 말 */
 const NOT_PICKED = '골라 주세요'
 
-/** 목록에서 하나 고르기. 값은 고른 것의 id이고 고르지 않았으면 빈 글자다. */
+/** 목록에서 하나 고르기. 값은 고른 것의 id이고 고르지 않았으면 빈 글자다. off면 고른 것을 보이기만 한다. */
 export function SelectField<T extends FieldValues>({
   label,
   required,
   options,
+  off,
   ...props
-}: FieldProps<T> & { options: Option[] }) {
+}: FieldProps<T> & { options: Option[]; off?: boolean }) {
   const field = useField(props)
   const { id, value, onChange, onBlur, error, busy } = field
   return (
@@ -28,7 +29,7 @@ export function SelectField<T extends FieldValues>({
           value={value as string}
           onChange={onChange}
           onBlur={onBlur}
-          disabled={busy}
+          disabled={busy || off}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, field)}
           className={cn(BOX, SELECT_OFF, 'appearance-none pr-11')}

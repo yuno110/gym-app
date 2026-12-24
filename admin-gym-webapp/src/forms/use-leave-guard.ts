@@ -7,15 +7,16 @@ import { useLeaving } from './leave-state'
  *
  * dirty에는 폼의 formState.isDirty를, sending에는 그 입력을 보내는 변경이 처리 중인지를 준다.
  * 저장이 끝나 다른 화면으로 옮길 때는 leaveNow로 감싸 묻지 않게 한다.
+ * 입력을 맡아 두어 어느 주소로 가면 그대로 남는다면 그 주소를 keptAt에 준다.
  *
  *   useLeaveGuard(formState.isDirty, save.state.kind === 'running')
  *   leaveNow(() => void navigate(path))
  */
-export function useLeaveGuard(dirty: boolean, sending = false) {
+export function useLeaveGuard(dirty: boolean, sending = false, keptAt?: string) {
   const id = useId()
   useLayoutEffect(() => {
     if (!dirty) return
-    useLeaving.setState(({ inputs }) => ({ inputs: [...inputs, { id, sending }] }))
+    useLeaving.setState(({ inputs }) => ({ inputs: [...inputs, { id, sending, keptAt }] }))
     return () => useLeaving.setState(({ inputs }) => ({ inputs: inputs.filter((input) => input.id !== id) }))
-  }, [id, dirty, sending])
+  }, [id, dirty, sending, keptAt])
 }

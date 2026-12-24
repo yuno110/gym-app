@@ -87,7 +87,8 @@ export function LeaveDialog() {
 
 /** 같은 주소를 다시 누른 것은 화면이 그대로라 묻지 않는다. */
 const blocksNavigation: BlockerFunction = ({ currentLocation, nextLocation }) =>
-  (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search) && mustAsk()
+  (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search) &&
+  mustAsk(nextLocation.pathname)
 
 /** 새로고침과 탭 닫기는 브라우저의 기본 확인으로 묻는다. 새로고침하면 처리 중인 건의 막힘도 사라지므로 떠난 화면의 것도 센다. */
 function useUnloadWarning() {

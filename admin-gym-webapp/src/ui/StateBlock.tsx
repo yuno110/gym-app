@@ -23,7 +23,7 @@ type Props =
   /** 빈 결과나 안내. 아직 없는 것과 조건에 없는 것은 title로 구별한다. */
   | ({ kind: 'empty' } & BlankProps)
   /** 읽지 못했다. 빈 결과로 바꾸지 않는다. */
-  | ({ kind: 'error'; title: string; lines?: string[] } & Retry & Place)
+  | ({ kind: 'error'; title: string; lines?: string[]; /** 다시 시도 아래의 다른 길 */ more?: ReactNode } & Retry & Place)
   /** 다시 읽지 못했다. 앞서 읽은 내용 위에 두고 내용은 지우지 않는다. */
   | ({ kind: 'stale'; /** 막힌 버튼이 이유로 가리킬 때 준다. */ id?: string } & Retry)
 
@@ -50,7 +50,12 @@ export function StateBlock(props: Props) {
           icon={CloudOff}
           title={props.title}
           lines={props.lines ?? ['잠시 뒤 다시 시도해 주세요.']}
-          action={<RetryButton {...props} />}
+          action={
+            <>
+              <RetryButton {...props} />
+              {props.more}
+            </>
+          }
           inPanel={props.inPanel}
           alert
         />
@@ -101,7 +106,7 @@ function Blank({ icon: Icon, title, lines = [], action, panel, inPanel, heading,
           {line}
         </p>
       ))}
-      {action && <div className="mt-gym-8 flex">{action}</div>}
+      {action && <div className="mt-gym-8 flex flex-col items-center gap-gym-8">{action}</div>}
     </div>
   )
 }

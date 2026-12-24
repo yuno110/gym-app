@@ -130,7 +130,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 
 - 뼈대는 `FormPane` 안에 제목, 안내, `FormBody`이고, `FormBody` 안에 `ErrorSummary`, `FormColumns`, `FormBar`를 차례로 둔다. 오류 요약의 순서는 `defaultValues`에 적은 차례다.
 - 다른 칸에 따라 검사가 달라지는 칸은 그 다른 칸의 `deps`에 이름을 적는다. 적지 않으면 고쳐도 앞의 오류가 남는다.
-- `useLeaveGuard(formState.isDirty, command.state.kind === 'running')`을 두면 메뉴, 센터 전환, 뒤로 가기, 로그아웃, 새로고침에서 묻는다. 저장이 끝나 다른 화면으로 옮길 때는 `leaveNow(() => void navigate(주소))`를 쓴다. 그냥 옮기면 저장한 뒤에도 묻는다.
+- `useLeaveGuard(formState.isDirty, command.state.kind === 'running')`을 두면 메뉴, 센터 전환, 뒤로 가기, 로그아웃, 새로고침에서 묻는다. 저장이 끝나 다른 화면으로 옮길 때는 `leaveNow(() => void navigate(주소))`를 쓴다. 그냥 옮기면 저장한 뒤에도 묻는다. 입력을 맡아 두어 어느 주소로 가면 그대로 남는다면 셋째 값으로 그 주소를 준다(수업 종류 화면의 `useClassDraftGuard`).
 - 처리 중에 나가는 물음은 `useCommand`만 써도 나온다.
 
 ## 화면과 시험
