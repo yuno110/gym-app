@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
 import type { AdminCentersSuccess } from '../../contracts/generated/admin/types.gen.js'
-import { center, disconnect, HEAD, reject, succeed, type FakeAuth } from './fake/auth'
+import { center, disconnect, HEAD, reject, succeed, type Account, type FakeAuth } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
 import { holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { logOut, menus, move, watchFor } from './fake/frame'
-import { button, PASSWORD } from './fake/login'
+import { button, loginId, password, PASSWORD } from './fake/login'
 import { leftInMemory, parts, requestDone, requestOf, REQUESTS, useRequests } from './fake/requests'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
@@ -987,6 +987,28 @@ test.describe('AW-11 승인과 거절', () => {
     requests.remove('j1')
     await row(page, '노샘플').click()
     await expect(parts(page).review).toHaveText(`신청 검토${GONE}`)
+  })
+
+  test('같은 탭에서 다른 계정으로 로그인하면 앞 계정이 끝낸 신청을 자기가 마쳤다고 하지 않는다', async ({ page, server }) => {
+    useRequests(server)
+    await openReview(page, server, 'j2')
+    await parts(page).approve.click()
+    await press(page, '승인')
+    await expect(parts(page).name).toHaveText('오예시 회원을 승인했어요')
+    const openAgain = async (account: Account) => {
+      server.use(account)
+      await logOut(page)
+      await loginId(page).fill(account.loginId)
+      await password(page).fill(PASSWORD)
+      await button(page, '로그인').click()
+      await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
+      await move(page, `${LIST}/j2`)
+    }
+    await openAgain({ ...HEAD, accountId: 'account-other', loginId: 'example-other' })
+    await expect(parts(page).review).toHaveText(`신청 검토${GONE}`)
+    // 처리한 계정으로 돌아오면 자기가 마친 것이다.
+    await openAgain(HEAD)
+    await expect(parts(page).review).toHaveText(`신청 검토${FINISHED}`)
   })
 
   for (const [verb, name, done] of [
