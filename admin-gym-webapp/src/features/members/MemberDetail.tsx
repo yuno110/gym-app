@@ -14,7 +14,7 @@ import { BookingList } from './BookingList'
 import { STATUS_CHIP } from './member-status'
 import { PassList } from './PassList'
 
-/** AW-13 회원 상세. 수강권 상세로 가는 길은 5-1에서 붙인다. */
+/** AW-13 회원 상세. 수강권의 이름을 누르면 수강권 상세(AW-31)로 간다. */
 export function MemberDetail({ memberId }: { memberId: string }) {
   // 제목은 읽는 동안에도 있다. 회원을 고르면 바로 초점을 받고, 이름이 온 뒤에 초점을 다시 옮기지 않는다.
   const titleRef = useScreenTitle()

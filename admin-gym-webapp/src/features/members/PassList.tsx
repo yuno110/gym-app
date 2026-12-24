@@ -11,6 +11,7 @@ import { passMark, type Pass } from '@/lib/pass-status'
 import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { Chip } from '@/ui/Chip'
+import { RowLink } from '@/ui/ListRow'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 
@@ -72,7 +73,12 @@ export function PassList({ member, passes }: Props) {
       ) : (
         <ul className="mt-gym-12 grid gap-gym-12 sm:grid-cols-[repeat(auto-fit,minmax(--spacing(65),1fr))]">
           {passes.map((pass) => (
-            <PassCard key={pass.passId} pass={pass} today={today} />
+            <PassCard
+              key={pass.passId}
+              pass={pass}
+              today={today}
+              to={`/centers/${centerId}/members/${centerMemberId}/passes/${pass.passId}`}
+            />
           ))}
         </ul>
       )}
@@ -80,13 +86,16 @@ export function PassList({ member, passes }: Props) {
   )
 }
 
-function PassCard({ pass, today }: { pass: Pass; today: string }) {
+/** 카드 어디를 눌러도 수강권 상세가 열린다. */
+function PassCard({ pass, today, to }: { pass: Pass; today: string; to: string }) {
   const { name, kind, startsOn, endsOn, remainingUses, totalUses } = pass
   const mark = passMark(pass, today)
   return (
-    <li className="flex min-w-0 flex-col gap-gym-12 rounded-gym-16 border border-gym-line p-gym-16">
+    <li className="relative flex min-w-0 flex-col gap-gym-12 rounded-gym-16 border border-gym-line p-gym-16">
       <div className="flex min-h-6 items-center justify-between gap-gym-8">
-        <p className="min-w-0 text-gym-body-16 font-bold">{name}</p>
+        <RowLink to={to} current={false} className="min-w-0 text-gym-body-16 font-bold after:rounded-gym-16">
+          {name}
+        </RowLink>
         {mark && <Chip tone={mark === '회수됨' ? 'warn' : 'plain'}>{mark}</Chip>}
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-gym-8 gap-y-gym-12">
