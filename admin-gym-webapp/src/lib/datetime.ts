@@ -65,3 +65,7 @@ export function koreanInstant(date: string, time: string): string {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new RangeError('없는 시각')
   return `${date}T${time}:00+09:00`
 }
+
+/** 양끝을 모두 세는 날수. 같은 날이면 1이다. */
+export const daysBetween = (from: string, to: string) =>
+  (midnight(to).getTime() - midnight(from).getTime()) / (24 * 60 * 60_000) + 1

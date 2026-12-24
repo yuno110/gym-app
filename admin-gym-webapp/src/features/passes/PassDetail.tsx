@@ -18,10 +18,14 @@ import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
+import { HoldForm } from './HoldForm'
 import { HoldList } from './HoldList'
+import { howToCheckHold } from './hold-form'
+import { HoldPassDialog } from './HoldPassDialog'
 import { PassBookings, PassHistory } from './PassHistory'
 import { passDetailFacts } from './pass-facts'
 import { RevokePassDialog } from './RevokePassDialog'
+import { HOLD, useHoldPass } from './use-hold-pass'
 import { REVOKE, useRevokePass, type RevokePass } from './use-revoke-pass'
 
 type Props = {
@@ -52,16 +56,22 @@ export function PassDetail({ centerMemberId, passId, member, isFetching, failed,
   // 제목은 읽는 동안에도 있다. 수강권을 고르면 바로 초점을 받고, 이름이 온 뒤에 초점을 다시 옮기지 않는다.
   const titleRef = useScreenTitle()
   const [tab, setTab] = useState<Tab>('holds')
-  const staleId = useId()
+  const [staleId, runningId] = [useId(), useId()]
   const types = useClassTypes()
   const pass = member?.passes?.find((it) => it.passId === passId)
   const target = member && pass && { member, pass }
-  const revoke = useRevokePass({
-    ...{ centerMemberId, passId, target },
-    isReading: isFetching,
-    staleId: failed ? staleId : undefined,
-  })
+  const shared = { centerMemberId, passId, target, isReading: isFetching, staleId: failed ? staleId : undefined }
+  const revoke = useRevokePass(shared)
   const { lostId, unsure } = revoke
+  // 회수와 홀딩은 하나가 처리 중이거나, 거절된 뒤 정지됐는지 모르는 동안 다른 하나도 누르지 못한다.
+  const hold = useHoldPass({
+    ...shared,
+    other: revoke.button.busy ? { id: runningId } : unsure && { id: unsure.id, text: unsure.notice.title },
+  })
+  const revokeButton = {
+    ...revoke.button,
+    blockedBy: revoke.button.blockedBy ?? (hold.busy ? runningId : hold.unsure?.id),
+  }
 
   function reloadAll() {
     reload()
@@ -103,12 +113,17 @@ export function PassDetail({ centerMemberId, passId, member, isFetching, failed,
             <IconButton tone="surface" icon={RotateCw} label="수강권 다시 읽기" onClick={reloadAll} />
             {canRevoke && (
               <div inert={isFetching} className={cn('ml-gym-16 max-lg:hidden', isFetching && 'opacity-50')}>
-                <RevokeButton button={revoke.button} />
+                <RevokeButton button={revokeButton} />
               </div>
             )}
           </div>
         )}
       </header>
+      {(revoke.button.busy || hold.busy) && (
+        <p id={runningId} hidden>
+          {revoke.button.busy ? REVOKE.running : HOLD.running}
+        </p>
+      )}
       {!target && (
         <div className="lg:grid lg:flex-1">
           {isFetching ? (
@@ -135,6 +150,14 @@ export function PassDetail({ centerMemberId, passId, member, isFetching, failed,
       {target && unsure && (
         <CommandNotice id={unsure.id} state={REFUSED} words={REVOKE} rejected={unsure.notice} howToCheck="" />
       )}
+      {target && hold.lostId && (
+        <Notice id={hold.lostId} tone="warn" title={`${HOLD.unknown}. ${HOLD.doNotRepeat}`}>
+          <p>{howToCheckHold(allows(center, 'history_read'))}</p>
+        </Notice>
+      )}
+      {target && hold.unsure && (
+        <CommandNotice id={hold.unsure.id} state={REFUSED} words={HOLD} rejected={hold.unsure.notice} howToCheck="" />
+      )}
       {target && isFetching && (
         <p role="status" className="sr-only">
           수강권을 불러오고 있어요
@@ -146,9 +169,9 @@ export function PassDetail({ centerMemberId, passId, member, isFetching, failed,
           <Panel title="기본 정보" aria-label="기본 정보">
             <FactGrid facts={passDetailFacts(target.pass, types.data)} />
           </Panel>
-          <TabSwitch tab={tab} onChange={setTab} />
+          <TabSwitch tab={tab} onChange={(next) => (next === 'holds' ? setTab(next) : hold.leaveTo(() => setTab(next)))} />
           <TabPanel on={tab === 'holds'}>
-            <HoldList pass={target.pass} />
+            <HoldList pass={target.pass} hold={hold} form={hold.isOpen && <HoldForm target={target} hold={hold} />} />
           </TabPanel>
           <TabPanel on={tab === 'history'}>
             <PassHistory pass={target.pass} />
@@ -160,12 +183,13 @@ export function PassDetail({ centerMemberId, passId, member, isFetching, failed,
             // 휴대폰과 태블릿에서는 잘못 누르지 않게 맨 아래에 떨어뜨려 둔다.
             <div className="flex items-center justify-between gap-gym-12 border-t border-gym-fill-pressed pt-gym-20 max-sm:mt-gym-12 lg:hidden">
               <p className="text-gym-label-14 text-gym-muted">회수하면 되돌릴 수 없어요.</p>
-              <RevokeButton button={revoke.button} />
+              <RevokeButton button={revokeButton} />
             </div>
           )}
         </div>
       )}
       <RevokePassDialog dialog={revoke.dialog} titleRef={titleRef} />
+      <HoldPassDialog dialog={hold.dialog} titleRef={titleRef} />
     </>
   )
 }
