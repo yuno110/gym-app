@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
-import { disconnected, failure, HEAD, lostReply, OTHER, success, unavailable } from '@/session/fake-server'
+import { APP_ADMIN, disconnected, failure, HEAD, lostReply, OTHER, success, unavailable } from '@/session/fake-server'
 import { openSignedInTab, setupFakeServer, type Tab } from '@/session/test-tab'
+import { commandKey } from './command-target'
 import type { Command, Outcome } from './run-command'
 
 const SAVE = 'POST /centers/c1/class-types'
@@ -471,4 +472,38 @@ test('차례를 기다리던 알림: 센터를 바꾸거나 로그아웃하면 �
   expect([inCenter(), outside()]).toEqual([false, true])
   await tab.logout()
   expect(outside()).toBe(false)
+})
+
+const enter = (tab: Tab, centerId: string) =>
+  tab.chooseCenter({ centerId, name: `가상 센터 ${centerId}`, centerStatus: 'active' })
+const signInTo = async (tab: Tab, centerId: string, accountId = APP_ADMIN.accountId) => {
+  await tab.enterSession(server.current.signIn({ ...APP_ADMIN, accountId }))
+  enter(tab, centerId)
+}
+
+test.each<[string, (tab: Tab) => unknown, boolean]>([
+  ['그대로 있으면 보인다', () => {}, true],
+  ['다른 센터로 옮기면 버린다', (tab) => enter(tab, 'c2'), false],
+  ['같은 계정이 다시 로그인해 다른 센터로 가면 버린다', (tab) => signInTo(tab, 'c2'), false],
+  ['다른 계정이 로그인하면 같은 센터여도 버린다', (tab) => signInTo(tab, 'c1', 'account-other'), false],
+  ['같은 계정이 다시 로그인해 같은 센터로 오면 보인다', (tab) => signInTo(tab, 'c1'), true],
+])('차례를 기다리던 늦은 알림: %s', async (_, move, told) => {
+  const tab = await openSignedInTab(server.current, APP_ADMIN)
+  const { showToast, useToast } = await import('@/ui/show-toast')
+  const shown = () => useToast.getState().toast?.text
+  enter(tab, 'c1')
+  useClock()
+  showToast('앞의 알림')
+  // 누른 화면을 떠나 같은 대상을 보는 다른 화면에 있다.
+  tab.watchTarget(commandKey(createType(tab)))
+  server.current.next(SAVE, made)
+  press(tab)
+  tab.leaveCommand(R)
+  await settled()
+  expect(phases(tab)).toEqual([])
+  expect(shown()).toBe('앞의 알림')
+
+  await move(tab)
+  await pass(4_000)
+  expect(shown()).toBe(told ? '요가 · 수업 종류를 만들었어요' : undefined)
 })
