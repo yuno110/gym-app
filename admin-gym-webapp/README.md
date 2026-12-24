@@ -79,6 +79,7 @@ export const useMember = (memberId: string) =>
 - 권한이 없거나 조건이 틀려 보내지 않을 조회는 `useCenterQuery`의 마지막에 `{ enabled: false }`를 준다. 그때 `refetch`를 부르면 나가므로 부르지 않는다.
 - `failed`는 `isError && !isFetching`이다. 다시 읽는 동안에는 앞의 실패를 보이지 않는다.
 - 다시 읽기는 `refetch({ cancelRefetch: false })`로 부른다. 연타해도 요청이 하나다.
+- 변경이 끝난 뒤의 다시 읽기는 변경의 `rereads`에 이름을 적는다. 변경 말고 화면이 부를 때는 `src/lib/query.ts`의 `rereadQueries`를 쓰고 `invalidateQueries`를 직접 부르지 않는다. 읽던 중이면 그 답은 변경 전의 것일 수 있어 버리고 새로 읽는다. `invalidateQueries`만으로는 처음 읽던 조회가 앞의 답을 새것으로 남긴다. 화면에는 줄곧 읽는 중으로 보이고, 가던 답을 기다리던 쪽은 새 답을 받는다. 화면을 떠난 조회는 다음에 열 때 읽으므로, 보는 화면 없이 `fetchQuery`로 처음 읽는 것을 기다리면 취소로 실패한다. 지금은 그렇게 쓰는 곳이 없다.
 - 앱 관리자가 고른 센터는 `src/access/center-selection.ts`에 있다. 센터에 들어가거나 바꿀 때는 `src/access/use-enter-center.ts`의 `useEnterCenter()`를 쓴다. 적던 내용이나 처리 중인 일이 있으면 센터를 고르기 전에 묻는다. 나오는 일은 센터 목록 화면이 열릴 때 스스로 한다.
 - 센터를 바꾸면 전환 번호(`scopeNo`)가 오르고, 앞 센터의 조회가 지워지고, 늦게 온 응답이 버려지고, 센터 화면이 새로 그려져 화면의 상태가 비워진다. 화면 밖(`zustand` 등)에 센터의 자료를 두면 이 번호를 보고 직접 비워야 한다.
 - 조회가 403이면 훅이 본인과 소속을 다시 확인하고 첫 화면으로 보낸다. 상세처럼 자기 목록으로 가야 하는 조회는 `useCenterQuery`의 마지막에 `{ returnTo: { path: 'members', need: 'member_read', notice: '…' } }`를 준다. `path`는 `/centers/{centerId}` 아래의 주소이고, 다시 확인한 뒤 `need` 권한이 없으면 첫 화면으로 간다. `notice`는 `path`로 갔을 때만 결과 알림으로 보이고, 센터를 바꾸거나 다시 거절되면 거둔다. 그 업무 가운데 한 권한만 잃었을 때 열 화면이 따로 있으면 `lost: { need, path }`를 더한다. 알림 없이 그 화면으로 간다. 확인하는 사이 계정이 바뀌면 `returnTo`는 버려지고 새 계정의 첫 화면이 열린다. `useMember`와 `useClassDetail`이 본보기다. 그 조회를 보는 화면이 남아 있을 때만 하고, 함께 거절된 조회들은 한 번으로 합친다. 떠난 화면의 늦은 403은 그 자료만 지우므로 지금 화면과 적던 입력은 그대로다.
