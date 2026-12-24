@@ -6,7 +6,7 @@ import { CLASS_SAVED, DONE, holdClock, PASS_MADE, passUntil, TYPE_MADE, UNKNOWN 
 import { accountButton, logOut, move, watchFor } from './fake/frame'
 import { button, PASSWORD } from './fake/login'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, look, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
 import { ASK, askIssue, askType, dialog, fillIssue, issueForm, run, submit, TRY, tryTitle } from './fake/try'
 
 // 변경 처리, 결과 확인, 확인창(작업 3-1). 화면은 개발 서버에만 있는 시험용 화면이다.
@@ -172,6 +172,32 @@ test('AW-30 new-unknown: 결과 모름이면 돌아가기만 남고, 창을 닫�
   await page.reload()
   await expect(submit(page)).not.toHaveAttribute('aria-disabled')
 })
+
+for (const [width, height] of SIZES) {
+  test(`${width}x${height}: 결과를 모르거나 정지됐는지 모르는 채 창을 닫아도 막힌 이유가 화면 안에 있다`, async ({ page, server }) => {
+    await page.setViewportSize({ width, height })
+    server.always('passes', changed)
+    server.always('commandResult', UNKNOWN)
+    await openTry(page, server)
+    await askIssue(page)
+    server.next('centers', unavailable)
+    await run(page).click()
+    await expect(dialog(page, ASK)).toContainText('센터 상태를 확인하지 못했어요')
+    await run(page, '돌아가기').click()
+    await expectReasonInView(page, '센터 상태를 확인하지 못했어요. 등록하지 않았어요. 센터 상태를 다시 확인해 주세요.')
+    await button(page, '다시 확인').click()
+    await expect(page.locator('[data-form-bar] p')).toHaveCount(0)
+
+    server.always('passes', disconnect)
+    // 방금 거절된 것과 똑같으면 이어 누른 것으로 보고 받지 않는다.
+    await page.getByLabel('수강권 이름').fill('그룹 10회권')
+    await submit(page).click()
+    await run(page).click()
+    await expect(dialog(page, ASK)).toContainText('등록됐는지 확인하지 못했어요')
+    await run(page, '돌아가기').click()
+    await expectReasonInView(page, LOST)
+  })
+}
 
 for (const [status, code] of [
   [403, 'ACCESS_DENIED'],

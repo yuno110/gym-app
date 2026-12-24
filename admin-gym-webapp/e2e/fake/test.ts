@@ -141,3 +141,16 @@ export async function look(page: Page, widths = [360, 1440]) {
 }
 
 export const ALL_WIDTHS = [360, 768, 1024, 1440]
+
+/** 막힌 이유가 스크롤하지 않아도 보이는지 재는 화면의 크기 */
+export const SIZES = [[1440, 900], [1280, 720], [768, 1024], [360, 760]] as const
+
+/** 폼의 실행 줄에 막힌 이유가 있고, 버튼과 함께 화면 안에 있다. 창을 닫은 뒤 스크롤하지 않고 부른다. */
+export async function expectReasonInView(page: Page, reason: string) {
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const bar = page.locator('[data-form-bar]')
+  const note = bar.locator('p')
+  await expect(note).toHaveText(reason)
+  await expect(note).toBeInViewport({ ratio: 1 })
+  await expect(bar.locator('button[aria-disabled=true]').last()).toBeInViewport({ ratio: 1 })
+}

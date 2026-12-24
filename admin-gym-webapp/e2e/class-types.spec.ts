@@ -18,7 +18,7 @@ import { UNKNOWN } from './fake/commands'
 import { menus, move } from './fake/frame'
 import { button } from './fake/login'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, look, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
 
 // AW-24 수업 종류(작업 3-3)
 test.use({ workScreens: true })
@@ -288,6 +288,48 @@ test('AW-24 types-unknown: 다듬은 이름이 같은 만들기만 막고, 목�
   await expect(makeButton(page)).toHaveAttribute('aria-disabled', 'true')
   expect(names(fake.sent())).toEqual(['발레', '발레핏'])
 })
+
+for (const [width, height] of SIZES) {
+  test(`${width}x${height}: 결과를 모르거나 정지됐는지 모르는 채 창을 닫아도 막힌 이유가 화면 안에 있다`, async ({ page, server }) => {
+    const many: ClassTypes = Array.from({ length: 30 }, (_, index) => ({ ...TYPES[0]!, classTypeId: `m${index}`, name: `종류 ${index}` }))
+    const fake = serveClassTypes(server, many)
+    fake.answers.make = disconnect
+    server.always('commandResult', UNKNOWN)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: TYPES_PATH })
+    await expect(rows(page)).toHaveCount(30)
+    await nameField(page).fill('발레')
+    // 목록을 내려 보다가 누른다. 휴대폰의 만들기는 늘 아래에 붙어 있고, 넓은 화면에서는 버튼이 보이는 데까지만 내린다.
+    const scroll = async () => {
+      await page.mouse.move(width / 2, height / 2)
+      await page.mouse.wheel(0, width < 600 ? 9999 : (await makeButton(page).boundingBox())!.y - 140)
+      await expect(page.getByRole('heading', { name: '수업 종류', level: 1 })).not.toBeInViewport({ ratio: 1 })
+    }
+    await scroll()
+    await makeButton(page).click()
+    await run(page).click()
+    await expect(confirm(page).getByRole('alert')).toBeVisible()
+    await run(page, '돌아가기').click()
+    await expectReasonInView(page, LOST)
+    // 화면을 나갔다 와서 같은 이름을 적은 때도 같다.
+    await move(page, '/centers/c1/members')
+    await button(page, '나가기').click()
+    await move(page, TYPES_PATH)
+    await expect(rows(page)).toHaveCount(30)
+    await nameField(page).fill('발레')
+    await expectReasonInView(page, LOST)
+
+    await nameField(page).fill('발레핏')
+    fake.answers.make = changed
+    server.always('centers', unavailable)
+    await scroll()
+    await makeButton(page).click()
+    await run(page).click()
+    await expect(confirm(page).getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
+    await run(page, '돌아가기').click()
+    await expectReasonInView(page, '센터 상태를 확인하지 못했어요. 만들지 않았어요. 센터 상태를 다시 확인해 주세요.')
+  })
+}
 
 test('결과를 모르는 이름이 다시 읽은 목록에 있어도 그대로 만들 수 있다고 하지 않는다', async ({ page, server }) => {
   const fake = serveClassTypes(server)

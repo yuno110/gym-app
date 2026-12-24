@@ -7,7 +7,7 @@ import { logOut, menus, move, watchFor } from './fake/frame'
 import { button, PASSWORD } from './fake/login'
 import { leftInMemory, parts, requestDone, requestOf, REQUESTS, useRequests } from './fake/requests'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, look, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
 
 test.use({ workScreens: true })
 
@@ -804,6 +804,48 @@ test.describe('AW-11 승인과 거절', () => {
     expect(await saidDone()).toBe(0)
     expect(read(server, 'approve')).toBe(1)
   })
+
+  for (const [width, height] of SIZES) {
+    test(`${width}x${height}: 결과를 모르거나 정지됐는지 모르는 채 창을 닫아도 막힌 이유가 화면 안에 있다`, async ({ page, server }) => {
+      useRequests(server)
+      await page.setViewportSize({ width, height })
+      const askOld = async (id: string) => {
+        await openReview(page, server, id)
+        await page.getByRole('radio').first().check()
+        await button(page, '예전 기록 1의 예전 정보 보기').click()
+        await expect(parts(page).review).toContainText('성별남')
+        await parts(page).approve.click()
+        await press(page, '다음')
+        await expect(dialog(page, HISTORY)).toBeVisible()
+        await page.waitForTimeout(HAND_STOPS)
+      }
+      await askOld('j3')
+      server.next('approve', stateChanged)
+      server.next('centers', unavailable)
+      await press(page, '이어서 승인')
+      await expect(page.getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
+      await press(page, '돌아가기')
+      await expectReasonInView(page, '센터 상태를 확인하지 못했어요. 승인하지 않았어요. 센터 상태를 다시 확인해 주세요.')
+
+      server.always('commandResult', UNKNOWN)
+      await askOld('j3')
+      server.next('approve', disconnect)
+      await press(page, '이어서 승인')
+      await expect(page.getByRole('alert')).toContainText('승인됐는지 확인하지 못했어요')
+      await press(page, '돌아가기')
+      await expectReasonInView(page, '승인됐는지 확인하지 못했어요. 다시 승인하지 마세요.')
+
+      server.next('reject', disconnect)
+      await parts(page).reject.click()
+      await press(page, '거절')
+      await expect(page.getByRole('alert')).toContainText('거절됐는지 확인하지 못했어요')
+      await press(page, '돌아가기')
+      await expectReasonInView(
+        page,
+        '승인됐는지 확인하지 못했어요. 다시 승인하지 마세요. 거절됐는지 확인하지 못했어요. 다시 거절하지 마세요.',
+      )
+    })
+  }
 
   test('승인의 결과를 모르는 창은 그사이 신청이 목록에서 빠져도 그대로 있다', async ({ page, server }) => {
     useRequests(server)

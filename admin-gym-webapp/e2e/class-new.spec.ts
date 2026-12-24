@@ -20,10 +20,10 @@ import {
 import { makeType, nameField } from './fake/class-types'
 import { classList, FULL, HIDDEN } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
-import { menus, move } from './fake/frame'
-import { button } from './fake/login'
+import { logOut, menus, move } from './fake/frame'
+import { button, loginId, password, PASSWORD } from './fake/login'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { ALL_WIDTHS, expect, look, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
 
 // AW-21 수업 개설과 일정·수업 상세의 진입 버튼(작업 3-4). 화면의 지금은 2027-01-12(화) 19:20이다.
 test.use({ workScreens: true })
@@ -123,6 +123,52 @@ test.describe('입력', () => {
     await expectValues(page, { startDate: '2028-01-31', endDate: '2028-02-01', endTime: '00:30' })
   })
 
+  test('시작 날짜를 키보드로 치는 중간의 연·월·일에 종료 날짜가 흔들리지 않는다', async ({ page, server }) => {
+    serveClassNew(server)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    const type = async (name: string, keys: string) => {
+      await field(page, name).focus()
+      await page.keyboard.type(keys)
+    }
+    // 종료를 먼저 골랐으면 시작보다 앞일 때만 바꾼다. 일의 첫 글자에서 잠깐 1일이나 3일이 된다.
+    await type('종료 날짜', '20270119')
+    await type('시작 날짜', '20270118')
+    await expectValues(page, { startDate: '2027-01-18', endDate: '2027-01-19' })
+    // 칸을 떠났다 오면 앞에 고른 시작에서 옮긴 만큼이다.
+    await field(page, '제목').focus()
+    await type('시작 날짜', '20270110')
+    await expectValues(page, { startDate: '2027-01-10', endDate: '2027-01-11' })
+    // 월의 첫 글자에서 잠깐 1월이 된다.
+    await type('시작 날짜', '20270119')
+    await type('종료 날짜', '20270120')
+    await type('시작 날짜', '20271231')
+    await expectValues(page, { startDate: '2027-12-31', endDate: '2028-01-01' })
+    await field(page, '제목').focus()
+    await type('시작 날짜', '20270110')
+    await expectValues(page, { startDate: '2027-01-10', endDate: '2027-01-11' })
+    // 지우고 다시 쳐도 간격이 남는다.
+    await field(page, '시작 날짜').focus()
+    await page.keyboard.press('Backspace')
+    await expectValues(page, { startDate: '', endDate: '2027-01-11' })
+    await field(page, '제목').focus()
+    await type('시작 날짜', '20280228')
+    await expectValues(page, { startDate: '2028-02-28', endDate: '2028-02-29' })
+  })
+
+  test('종료 날짜를 먼저 고르고 시작 날짜를 쳐서 개설하면 고른 종료 날짜가 그대로 간다', async ({ page, server }) => {
+    const fake = serveClassNew(server)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    const { startDate: _, ...rest } = FILLED
+    await fill(page, { ...rest, endDate: '2027-01-19' })
+    await pickVisibility(page, '노출')
+    await field(page, '시작 날짜').focus()
+    await page.keyboard.type('20270119')
+    await openButton(page).click()
+    await run(page).click()
+    await expect(detailTitle(page)).toHaveText('리커버리 요가')
+    expect(fake.sent()[0]).toMatchObject({ startsAt: '2027-01-19T19:00:00+09:00', endsAt: '2027-01-19T20:00:00+09:00' })
+  })
+
   test('실행 줄은 휴대폰에서 하단 탭 바로 위에 붙고 개설이 폭을 채운다', async ({ page, server }) => {
     serveClassNew(server)
     await page.setViewportSize({ width: 360, height: 760 })
@@ -206,6 +252,26 @@ test.describe('복사', () => {
     await look(page, WIDTHS)
     await fill(page, { startTime: '18:00', startDate: '2027-01-18' })
     await expectValues(page, { endDate: '2027-01-19', endTime: '20:30' })
+  })
+
+  test('복사한 수업의 시작을 키보드로 쳐도 원래 길이로 종료가 찬다', async ({ page, server }) => {
+    serveClassNew(server)
+    await openAsHead(page, server, { path: `${CLASS_NEW}?copy=k9` })
+    await field(page, '시작 날짜').focus()
+    await page.keyboard.type('20270131')
+    // 시각 칸은 오전·오후, 시, 분이다. 위 화살표는 빈 칸에서 오전부터 번갈아 고른다.
+    const typeTime = async (presses: number, keys: string) => {
+      await field(page, '제목').focus()
+      await field(page, '시작 시각').focus()
+      for (let i = 0; i < presses; i++) await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.type(keys)
+    }
+    await typeTime(2, '1130')
+    await expectValues(page, { startDate: '2027-01-31', startTime: '23:30', endDate: '2027-02-01', endTime: '00:20' })
+    await typeTime(1, '1015')
+    await expectValues(page, { startTime: '10:15', endDate: '2027-01-31', endTime: '11:05' })
+    await expect(form(page)).toContainText('시작에서 50분 뒤로 채웠어요.')
   })
 
   test('취소하면 복사한 수업의 상세로 돌아가고, 고친 것이 있으면 먼저 묻는다', async ({ page, server }) => {
@@ -357,6 +423,55 @@ test.describe('수업 종류', () => {
     await button(page, '나가기').click()
     await expect(page).toHaveURL(LIST)
     await goTo(page, '수업 개설')
+    await expectValues(page, { title: '' })
+  })
+
+  for (const [name, search] of [['고른 날짜', 'date=2027-01-14'], ['복사한 수업', 'copy=k9']] as const) {
+    test(`${name}로 연 개설에서 왔으면 메뉴의 수업 개설은 다른 개설이라 묻고, 나가면 빈 입력이다`, async ({ page, server }) => {
+      serveClassNew(server, [])
+      await openAsHead(page, server, { path: `${CLASS_NEW}?${search}` })
+      await fill(page, { title: '적던 제목', instructor: '적던 강사' })
+      await makeLink(page).click()
+      await expect(page).toHaveURL(`${TYPES_PATH}?from=class-new&${search}`)
+      await goTo(page, '수업 개설')
+      await expect(leaving(page)).toBeVisible()
+      await button(page, '계속 입력하기').click()
+      await main(page).getByRole('link', { name: '수업 개설로' }).click()
+      await expect(page).toHaveURL(`${CLASS_NEW}?${search}`)
+      await expectValues(page, { title: '적던 제목', instructor: '적던 강사' })
+      await makeLink(page).click()
+      await goTo(page, '수업 개설')
+      await button(page, '나가기').click()
+      await expect(page).toHaveURL(CLASS_NEW)
+      await expectValues(page, { title: '', instructor: '', startDate: '' })
+    })
+  }
+
+  test('주소에 아무것도 없는 개설에서 왔으면 메뉴의 수업 개설로 묻지 않고 돌아가 적던 값이 남는다', async ({ page, server }) => {
+    serveClassNew(server, [])
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await fill(page, { title: '적던 제목' })
+    await makeLink(page).click()
+    await goTo(page, '수업 개설')
+    await expect(page).toHaveURL(CLASS_NEW)
+    await expectValues(page, { title: '적던 제목' })
+  })
+
+  test('종류 화면에서 메뉴의 수업 종류를 눌러 나가도 맡아 둔 입력과 적던 이름을 버린다', async ({ page, server }) => {
+    serveClassNew(server, [])
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await fill(page, { title: '적던 제목' })
+    await makeLink(page).click()
+    await nameField(page).fill('발레')
+    await goTo(page, '수업 종류')
+    await expect(leaving(page)).toBeVisible()
+    await button(page, '나가기').click()
+    await expect(page).toHaveURL(TYPES_PATH)
+    await expect(nameField(page)).toHaveValue('')
+    await expect(main(page).getByRole('link', { name: '수업 개설로' })).toHaveCount(0)
+    // 이미 버렸으므로 다시 묻지 않는다.
+    await goTo(page, '수업 개설')
+    await expect(page).toHaveURL(CLASS_NEW)
     await expectValues(page, { title: '' })
   })
 
@@ -552,6 +667,56 @@ test.describe('개설 실행', () => {
     expect(fake.sent()).toHaveLength(2)
   })
 
+  for (const [width, height] of SIZES) {
+    test(`${width}x${height}: 결과를 모르거나 정지됐는지 모르는 채 창을 닫아도 막힌 이유가 화면 안에 있다`, async ({ page, server }) => {
+      const lost = '개설됐는지 확인하지 못했어요. 다시 개설하지 마세요.'
+      const fake = serveClassNew(server)
+      fake.answers.open = disconnect
+      server.always('commandResult', UNKNOWN)
+      await page.setViewportSize({ width, height })
+      await openAsHead(page, server, { path: CLASS_NEW })
+      await ask(page)
+      await run(page).click()
+      await expect(confirm(page).getByRole('alert')).toBeVisible()
+      await button(page, '돌아가기').click()
+      await expectReasonInView(page, lost)
+      // 화면을 나갔다 와서 같은 시작과 제목을 적은 때도 같다.
+      await move(page, LIST)
+      await button(page, '나가기').click()
+      await expect(page).toHaveURL(LIST)
+      await move(page, CLASS_NEW)
+      await fill(page, FILLED)
+      // 막힌 버튼은 눌러도 창이 열리지 않고 이유가 보인다.
+      await openButton(page).click({ force: true })
+      await expectReasonInView(page, lost)
+
+      await fill(page, { title: '다른 요가' })
+      await pickVisibility(page, '노출')
+      await expect(page.locator('[data-form-bar] p')).toHaveCount(0)
+      fake.answers.open = reject(409, 'STATE_CHANGED')
+      server.always('centers', unavailable)
+      await openButton(page).click()
+      await run(page).click()
+      await expect(confirm(page).getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
+      await button(page, '돌아가기').click()
+      await expectReasonInView(page, '센터 상태를 확인하지 못했어요. 개설하지 않았어요. 센터 상태를 다시 확인해 주세요.')
+    })
+  }
+
+  test('처리 중에 일정으로 나가 있어도 개설이 끝나면 일정을 다시 읽어 그 수업이 나온다', async ({ page, server }) => {
+    serveClassNew(server)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await ask(page)
+    const held = server.hold('classes')
+    await run(page).click()
+    await held.arrived
+    await move(page, `${LIST}?date=2027-01-19&view=day`)
+    await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+    await expect(page.getByText('이날은 수업이 없어요')).toBeVisible()
+    held.release()
+    await expect(page.getByRole('region', { name: '수업 일정' }).getByRole('listitem')).toContainText(['리커버리 요가'])
+  })
+
   test('응답을 잃었지만 서버가 개설했다고 하면 그 수업의 상세를 연다', async ({ page, server }) => {
     const fake = serveClassNew(server)
     fake.answers.open = disconnect
@@ -614,6 +779,16 @@ test.describe('개설 실행', () => {
     await expect(page).toHaveURL(LIST)
     await expect(toast(page, '수업을 개설하지 않았어요')).toHaveCount(0)
     await expect(newLinks(page)).toHaveCount(0)
+    // 다음에 로그인한 사람의 개설 화면에 앞 사람이 적던 값이 없다. 새로고침하면 어차피 사라지므로 이어서 로그인한다.
+    await logOut(page)
+    server.always('centers', succeed<AdminCentersSuccess>(HEAD.centers))
+    server.use(HEAD)
+    await loginId(page).fill('example-head')
+    await password(page).fill(PASSWORD)
+    await button(page, '로그인').click()
+    await expect(newLinks(page).first()).toBeVisible()
+    await move(page, CLASS_NEW)
+    await expectValues(page, { title: '', instructor: '', capacity: '' })
   })
 
   test('그사이 센터가 정지됐으면 창 안에서 알리고, 입력을 남긴 채 개설을 막는다', async ({ page, server }) => {
@@ -760,6 +935,12 @@ test.describe('진입 버튼', () => {
       await look(page, [width])
       await page.keyboard.press('Escape')
       await expect(button(page, '더보기')).toBeFocused()
+      // 수업 정보를 펼쳐도 그 안에는 같은 버튼이 없다.
+      await button(page, /수업 정보/).click()
+      const info = page.getByRole('complementary', { name: '수업 정보' })
+      await expect(info).toBeVisible()
+      await expect(info.getByText('이 수업으로 새로 개설')).toBeHidden()
+      await button(page, /수업 정보/).click()
     }
     await resize(page, 1280)
     await expect(button(page, '더보기')).toHaveCount(0)
