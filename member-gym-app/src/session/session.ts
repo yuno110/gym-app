@@ -520,6 +520,21 @@ export function createSession({ store, api, newRequestId, now = Date.now }: Opti
       return tokens.call(request, options);
     },
 
+    /**
+     * 회원 화면을 쓰는 중에 볼 수 없다는 답을 받으면 02로 지금도 회원인지 한 번 확인한다. 회원이 아니면
+     * 앱을 켰을 때처럼 이번 로그인을 끝낸다. 확인하지 못한 것은 아무것도 바꾸지 않는다.
+     */
+    async confirmMember(): Promise<MemberResult<SignupStatus>> {
+      const result = await tokens.call((accessToken) => api.signupStatus(accessToken), {
+        automatic: true,
+      });
+      const refused =
+        (result.kind === 'success' && result.data.registered === false) ||
+        (result.kind === 'rejected' && result.code === 'ACCESS_DENIED');
+      if (refused && state.kind === 'signed-in') await decide(result);
+      return result;
+    },
+
     allowRenewal: tokens.allowRenewal,
   };
 }

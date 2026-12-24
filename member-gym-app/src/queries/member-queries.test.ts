@@ -10,6 +10,8 @@ import {
 } from '@tanstack/react-query';
 
 import type {
+  AnnouncementDetail,
+  Announcements,
   CalendarDays,
   CenterSearch,
   ClassDetail,
@@ -21,6 +23,7 @@ import type {
   PassHistory,
   PassList,
   Schedule,
+  SignupStatus,
 } from '../../../contracts/generated/member/index.ts';
 import { createAuthTokens, type MemberResult } from '../api/auth-tokens.ts';
 import type { ApiResult } from '../api/result.ts';
@@ -30,6 +33,10 @@ import {
   createQueryClient,
   hasFailed,
   NOTHING_LEFT,
+  NOTICE_CHECKING,
+  NOTICE_DELETED,
+  NOTICE_DENIED,
+  NOTICES_CLOSED,
   ReadError,
 } from './member-queries.ts';
 
@@ -84,7 +91,13 @@ function setUp(t: TestContext) {
       return dropped ? { kind: 'dropped' } : result;
     },
     allowRenewal: () => {},
+    confirmMember: () =>
+      wait('02', new AbortController().signal) as Promise<ApiResult<SignupStatus>>,
     api: {
+      listNotices: (_token, centerId, signal) =>
+        wait(`26 ${centerId}`, signal) as Promise<ApiResult<Announcements>>,
+      getNotice: (_token, centerId, announcementId, signal) =>
+        wait(`27 ${centerId} ${announcementId}`, signal) as Promise<ApiResult<AnnouncementDetail>>,
       listMyCenters: (_token, signal) => wait('09', signal) as Promise<ApiResult<MyCenters>>,
       listPasses: (_token, centerId, signal) =>
         wait(`17 ${centerId}`, signal) as Promise<ApiResult<PassList>>,
@@ -1105,4 +1118,108 @@ test('홀딩과 겹치는 수업은 14로 확인해 같은 수강권의 것만 �
       ['l4', false],
     ],
   );
+});
+
+const rejectedWith = (code: string) =>
+  ({ kind: 'rejected', status: 409, code, retryable: false }) as const;
+const noticeOf = (title: string) => ({ kind: 'success', data: { title, body: title } }) as const;
+const member = { kind: 'success', data: { registered: true } } as const;
+const centersOf = (...ids: string[]) =>
+  ({ kind: 'success', data: { active: ids.map((centerId) => ({ centerId })) } }) as const;
+
+/** 공지 하나를 읽어 보고 있는 상세 */
+async function openNotice(t: TestContext) {
+  const app = setUp(t);
+  const screen = new QueryObserver(app.client, app.queries.notice(owner, 'a', 'g1'));
+  t.after(screen.subscribe(() => {}));
+  await app.reply('27 a g1', noticeOf('휴무'));
+  app.calls.length = 0;
+  return { ...app, screen, shown: () => screen.getCurrentResult().data };
+}
+
+test('공지를 볼 수 없다는 답이 오면 바로 가리고, 02와 09를 한 번씩 확인해 까닭을 정한다', async (t) => {
+  for (const [active, expected] of [
+    [['a', 'b'], NOTICE_DENIED],
+    [['b'], ACCESS_LOST],
+  ] as const) {
+    const { queries, calls, reply, shown } = await openNotice(t);
+    queries.readAgain();
+    await reply('27 a g1', denied);
+    assert.equal(shown(), NOTICE_CHECKING);
+    await reply('02', member);
+    await reply('09', centersOf(...active));
+    assert.equal(shown(), expected);
+    assert.deepEqual(calls, ['27 a g1', '02', '09']);
+  }
+});
+
+test('볼 수 없는 까닭을 확인하지 못하면 가린 채 실패를 보이고, 다시 읽으면 처음부터 확인한다', async (t) => {
+  const { queries, calls, reply, screen, shown } = await openNotice(t);
+  queries.readAgain();
+  await reply('27 a g1', denied);
+  await reply('02', busy);
+  assert.equal(shown(), NOTICE_CHECKING);
+  assert.ok(hasFailed(screen.getCurrentResult()));
+
+  queries.readAgain();
+  assert.ok(!hasFailed(screen.getCurrentResult()));
+  await reply('27 a g1', noticeOf('휴무'));
+  assert.deepEqual(shown(), noticeOf('휴무').data);
+  assert.deepEqual(calls, ['27 a g1', '02', '27 a g1']);
+});
+
+test('이미 볼 수 없다고 알린 공지는 다시 읽는 동안에도 안내가 깜빡이지 않는다', async (t) => {
+  const { queries, reply, shown } = await openNotice(t);
+  for (let round = 0; round < 2; round += 1) {
+    queries.readAgain();
+    await reply('27 a g1', denied);
+    assert.equal(shown(), round === 0 ? NOTICE_CHECKING : NOTICE_DENIED);
+    await reply('02', member);
+    await reply('09', centersOf('a'));
+    assert.equal(shown(), NOTICE_DENIED);
+  }
+});
+
+test('지워진 공지는 02와 09를 확인하지 않는다', async (t) => {
+  const { queries, calls, reply, shown } = await openNotice(t);
+  queries.readAgain();
+  await reply('27 a g1', rejectedWith('ANNOUNCEMENT_DELETED'));
+  assert.equal(shown(), NOTICE_DELETED);
+  assert.deepEqual(calls, ['27 a g1']);
+});
+
+test('센터가 공지를 닫았으면 목록과 상세의 내용을 지우고 09를 다시 읽는다', async (t) => {
+  const { client, queries, calls, reply, shown } = await openNotice(t);
+  const list = new QueryObserver(client, queries.notices(owner, 'a'));
+  t.after(list.subscribe(() => {}));
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('26 a', { kind: 'success', data: [{ title: '휴무' }] });
+  await reply('09', centersOf('a'));
+
+  queries.readAgain();
+  await reply('09', centersOf('a'));
+  calls.length = 0;
+  await reply('26 a', rejectedWith('STATE_CHANGED'));
+  await reply('27 a g1', rejectedWith('STATE_CHANGED'));
+  assert.equal(list.getCurrentResult().data, NOTICES_CLOSED);
+  assert.equal(shown(), NOTICES_CLOSED);
+  assert.ok(calls.length > 0 && calls.every((name) => name === '09'));
+});
+
+test('공지는 센터를 떠나면 지우고, 예약이나 홀딩이 바뀔 때는 그대로 둔다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const notices = queries.notices(owner, 'a');
+  const stop = new QueryObserver(client, notices).subscribe(() => {});
+  await reply('26 a', { kind: 'success', data: [] });
+  stop();
+  calls.length = 0;
+
+  void queries.refreshHold(owner, 'a');
+  void queries.refreshClass(owner, { centerId: 'a', classId: 'k1' });
+  await settle();
+  assert.deepEqual(client.getQueryData(notices.queryKey), []);
+  assert.ok(!calls.includes('26 a'));
+
+  queries.forgetCenter(owner, 'a');
+  assert.equal(client.getQueryData(notices.queryKey), undefined);
 });

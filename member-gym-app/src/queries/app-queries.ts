@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { parseBaseUrl } from '../api/base-url';
 import * as centersApi from '../api/centers';
 import * as classesApi from '../api/classes';
+import * as noticesApi from '../api/notices';
 import * as profileApi from '../api/profile';
 import { session } from '../session/current-session';
 import { isOffline } from '../session/use-offline';
@@ -18,7 +19,8 @@ export const memberQueries = createMemberQueries({
   client: queryClient,
   call: session.call,
   allowRenewal: session.allowRenewal,
-  api: { ...centersApi, ...classesApi, ...profileApi },
+  confirmMember: session.confirmMember,
+  api: { ...centersApi, ...classesApi, ...noticesApi, ...profileApi },
 });
 
 const termsBaseUrl = parseBaseUrl(
