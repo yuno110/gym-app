@@ -183,6 +183,8 @@ docker compose -p gym-member-test down -v
 - 예전과 같은 비밀번호(`PASSWORD_REUSED`)는 그 자리에서 다시 정해요.
 - A4의 답을 잃으면 바뀌었는지 짐작하지 않아요. 02를 확인하고 이번 로그인을 끝낸 뒤 처음부터 다시 찾게 해요.
 
+가입과 찾기를 마친 알림(토스트)은 `src/centers/centers-provider.tsx`가 센터 목록을 읽은 뒤 한 번만 띄워요. 생년월일 달력은 `DatePickerSheet`에 `yearRange`를 주면 연도부터 골라요. 홀딩처럼 `range`만 주면 달 화살표만 있어요.
+
 ### 가입 시험하기
 
 약관은 Spring이 아니라 따로 뜨는 [약관 사이트](../terms-site/README.md)에서 읽어요. 저장소 루트에서 켜요.

@@ -4,7 +4,9 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 
 import type { MyCenters } from '../../../contracts/generated/member';
 import type { LoginOwner } from '../api/auth-tokens';
+import { useToast } from '../components/toast';
 import { memberQueries } from '../queries/app-queries';
+import { hasFailed } from '../queries/member-queries';
 import { session } from '../session/current-session';
 import { chooseCenter, type Center } from './center-view';
 
@@ -16,6 +18,8 @@ type Centers = {
   center: Center | null;
   selectCenter: (centerId: string) => void;
 };
+
+const finishedTexts = { signup: '가입이 완료됐어요', reset: '비밀번호를 바꿨어요' };
 
 const CentersContext = createContext<Centers | null>(null);
 
@@ -42,6 +46,16 @@ export function CentersProvider({ children }: { children: ReactNode }) {
     if (loaded) hadNone.current = centerId === null;
   }, [router, loaded, centerId]);
 
+  // 가입이나 비밀번호 찾기를 마친 알림. 목록을 읽어 갈 화면이 정해진 뒤에 한 번만 띄운다.
+  const showToast = useToast();
+  const [finished, setFinished] = useState(readFinished);
+  const settled = loaded || hasFailed(query);
+  useEffect(() => {
+    if (!finished || !settled) return;
+    showToast(finishedTexts[finished]);
+    setFinished(undefined);
+  }, [finished, settled, showToast]);
+
   // 다른 센터로 옮기거나 접근을 잃으면 떠난 센터의 내용을 지운다.
   useEffect(() => {
     if (centerId === null) return;
@@ -59,6 +73,12 @@ function readOwner(): LoginOwner {
   const state = session.getState();
   if (state.kind !== 'signed-in') throw new Error('로그인한 화면에서만 쓸 수 있어요.');
   return { userId: state.userId, sessionId: state.sessionId };
+}
+
+/** 방금 마친 일. 로그인 상태에 있고, 앱을 다시 켜거나 다시 로그인하면 없다. */
+function readFinished() {
+  const state = session.getState();
+  return state.kind === 'signed-in' ? state.finished : undefined;
 }
 
 export function useCenters(): Centers {
