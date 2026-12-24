@@ -376,6 +376,7 @@ test.describe('AW-12 검색 보내기', () => {
       ['010가', { name: '010가' }, 0],
       ['김가상', { name: '김가상' }, 2],
       ['0112', { phoneDigits: '0112' }, 1],
+      ['821000000106', { phoneDigits: '821000000106' }, 0],
     ] as const) {
       await oneField.fill(value)
       await expect.poll(() => server.bodies('query').at(-1)).toStrictEqual({ ...sent, statuses: ['active'] })

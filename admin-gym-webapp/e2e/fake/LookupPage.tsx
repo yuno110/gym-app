@@ -39,7 +39,7 @@ export function NotOpenPage({ name }: { name: string }) {
 const people = Array.from({ length: window.lookupCount ?? 60 }, (_, index) => ({
   id: `p${index + 1}`,
   name: `김가상 ${index + 1}`,
-  phone: `8210${String(index + 1).padStart(8, '0')}`,
+  phone: `010${String(index + 1).padStart(8, '0')}`,
 }))
 
 function LookupPage() {

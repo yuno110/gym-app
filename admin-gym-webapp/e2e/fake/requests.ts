@@ -28,7 +28,7 @@ const joinRequest = (
 ): JoinRequest => ({
   joinRequestId,
   name,
-  phone: `82100000${last}`,
+  phone: `0100000${last}`,
   birthDate,
   gender,
   requestedAt,

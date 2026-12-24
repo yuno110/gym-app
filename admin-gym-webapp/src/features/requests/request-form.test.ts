@@ -5,7 +5,7 @@ import { approve, linkName, linkOf, NEW_MEMBER, reject, type JoinRequest } from 
 const REQUEST: JoinRequest = {
   joinRequestId: 'j1',
   name: '노샘플',
-  phone: '821000000104',
+  phone: '01000000104',
   birthDate: '1994-11-30',
   gender: 'male',
   consented: true,
