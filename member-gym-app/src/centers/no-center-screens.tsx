@@ -10,7 +10,6 @@ import { RefreshingCard } from '../components/refreshing';
 import { Screen, SectionTitle } from '../components/screen';
 import { TabHeader } from '../components/tab-header';
 import { memberQueries } from '../queries/app-queries';
-import { useSessionState } from '../session/current-session';
 import { useOffline } from '../session/use-offline';
 import { getReadStatus } from './center-view';
 import { useCenters } from './centers-provider';
@@ -24,18 +23,10 @@ function NoCenterBar() {
   return <TabHeader onPressSettings={() => router.push('/settings')} />;
 }
 
-const finishedTexts = {
-  signup: { title: '회원가입', notice: '가입이 완료됐어요' },
-  reset: { title: '비밀번호 찾기', notice: '비밀번호를 바꿨어요' },
-};
-
-/** 09를 처음 읽는 중. 방금 가입하거나 비밀번호를 바꿨으면 그 결과부터 알린다. */
+/** 09를 처음 읽는 중 */
 export function CentersLoadingScreen() {
-  const state = useSessionState();
-  const finished = state.kind === 'signed-in' && state.finished && finishedTexts[state.finished];
   return (
-    <Screen title={finished ? finished.title : undefined} bar={finished ? undefined : <NoCenterBar />}>
-      {finished && <Notice kind="ok" title={finished.notice} />}
+    <Screen bar={<NoCenterBar />}>
       <Loading text="등록된 센터를 확인하는 중" />
     </Screen>
   );

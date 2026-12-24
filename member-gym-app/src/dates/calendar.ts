@@ -51,6 +51,13 @@ export function weeksOf(month: string): (string | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
 }
 
+/** 달력에 그릴 여섯 주. 짧은 달은 아래를 빈 주로 채워 어느 달이나 높이가 같다. */
+export function sixWeeksOf(month: string): (string | null)[][] {
+  const weeks = weeksOf(month);
+  while (weeks.length < 6) weeks.push(Array(7).fill(null));
+  return weeks;
+}
+
 /** 고를 수 있는 범위. 양 끝 날짜를 포함하고, 없으면 그쪽은 제한이 없다. */
 export type DateRange = { min?: string; max?: string };
 
@@ -61,6 +68,18 @@ export function isInRange(date: string, { min, max }: DateRange): boolean {
 /** 고를 수 있는 날이 하루라도 있는 달인지. 없으면 그 달로 넘기는 버튼을 막는다. */
 export function isMonthInRange(month: string, { min, max }: DateRange): boolean {
   return (!min || month >= monthOf(min)) && (!max || month <= monthOf(max));
+}
+
+/** 고를 수 있는 연도. 최근 해가 먼저다. */
+export function yearsOf({ min, max }: Required<DateRange>): string[] {
+  const latest = Number(max.slice(0, 4));
+  const count = latest - Number(min.slice(0, 4)) + 1;
+  return Array.from({ length: count }, (_, index) => String(latest - index));
+}
+
+/** 그 해의 열두 달 */
+export function monthsOf(year: string): string[] {
+  return Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`);
 }
 
 /** 달력을 열 때 처음 보일 달: 고른 날 → 오늘 → 범위의 가까운 끝 */

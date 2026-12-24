@@ -17,6 +17,8 @@ type Props = {
   start?: string;
   today?: string;
   range?: DateRange;
+  /** 있으면 range 대신 쓰고 연도부터 고른다. */
+  yearRange?: Required<DateRange>;
   /** 고를 수 있는 범위를 알리는 글 */
   rangeText?: string;
   onSelect: (date: string) => void;
@@ -30,6 +32,7 @@ export function DatePickerSheet({
   start,
   today,
   range,
+  yearRange,
   rangeText,
   onSelect,
   ...sheet
@@ -49,6 +52,7 @@ export function DatePickerSheet({
           start={start}
           today={today}
           range={range}
+          yearRange={yearRange}
           onSelect={(date) => {
             onSelect(date);
             sheet.onClose();
