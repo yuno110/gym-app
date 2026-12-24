@@ -6,7 +6,7 @@ import { holdClock, passUntil } from './fake/commands'
 import { checkBeforeAddress, leaveTo, logOut, move, STILL_CHECKING } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
 import { ASK, askNotice, confirm, FILLED, fillNotice, form, LIST, parts, run, serveNotices, WRITE } from './fake/notices'
-import { drawn } from './fake/press'
+import { drawn, pressSettles } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { expect, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
 
@@ -308,6 +308,7 @@ test('AW-41 write-again: 쓰던 내용을 열어 새 요청으로 다시 게시�
   await expectFilled(page)
   await look(page, WIDTHS)
   await page.setViewportSize(PC)
+  await pressSettles(page)
   await form(page).submit.click()
   await drawn(confirm(page))
   await run(page).click()
@@ -483,6 +484,7 @@ test('값을 받지 않거나 까닭 없는 409면 글을 남기고 알린다', 
     [stateChanged, '잠시 문제가 생겼어요게시하지 않았어요. 잠시 뒤 다시 시도해 주세요.'],
   ] as const) {
     fake.answers.make = answer
+    await pressSettles(page)
     await form(page).submit.click()
     await drawn(confirm(page))
     await run(page).click()
