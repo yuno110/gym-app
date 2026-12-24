@@ -17,18 +17,25 @@ export function watchConsole(page: Page): string[] {
   return problems
 }
 
-/** 수업 일정과 수업 상세의 주소에만 둘 수 있는 것: 고른 날짜와 보기 */
-const CLASS_ADDRESS = /^\/centers\/[^/]+\/classes(\/(?!new$)[^/]+)?$/
-const CLASS_QUERY = { date: /^\d{4}-\d{2}-\d{2}$/, view: /^(day|week)$/ }
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const ID = /^[\w-]+$/
+/** 이 주소에만 둘 수 있는 것 */
+const QUERIES: { address: RegExp; allowed: Record<string, RegExp> }[] = [
+  // 수업 일정과 수업 상세: 고른 날짜와 보기
+  { address: /^\/centers\/[^/]+\/classes(\/(?!new$)[^/]+)?$/, allowed: { date: DATE, view: /^(day|week)$/ } },
+  // 수업 개설: 고른 날짜, 복사할 수업, 템플릿, 만든 종류
+  { address: /^\/centers\/[^/]+\/classes\/new$/, allowed: { date: DATE, copy: ID, template: ID, type: ID } },
+  // 수업 종류: 수업 개설에서 왔다는 표시와 돌려줄 개설의 조건
+  { address: /^\/centers\/[^/]+\/class-types$/, allowed: { from: /^class-new$/, date: DATE, copy: ID, template: ID } },
+]
 
 /** 주소에서 허용한 것을 뺀 나머지 조회 문자열과 # 뒤의 글자 */
 function leftInAddress(address: string) {
   const { pathname, searchParams, hash } = new URL(address)
-  if (CLASS_ADDRESS.test(pathname)) {
-    for (const [key, allowed] of Object.entries(CLASS_QUERY)) {
-      const values = searchParams.getAll(key)
-      if (values.length === 1 && allowed.test(values[0]!)) searchParams.delete(key)
-    }
+  const query = QUERIES.find(({ address }) => address.test(pathname))
+  for (const [key, allowed] of Object.entries(query?.allowed ?? {})) {
+    const values = searchParams.getAll(key)
+    if (values.length === 1 && allowed.test(values[0]!)) searchParams.delete(key)
   }
   return searchParams.toString() + hash
 }
@@ -36,7 +43,7 @@ function leftInAddress(address: string) {
 /**
  * 저장소, 화면이 읽을 수 있는 쿠키, 주소의 조회 문자열에 아무것도 남지 않았는지 본다.
  * 센터 주소에 있을 때만 앱 관리자가 고른 센터의 ID 하나가 sessionStorage에 있을 수 있다.
- * 수업 일정과 상세의 주소에만 고른 날짜(date)와 보기(view)가 있을 수 있다.
+ * 주소의 조회 문자열에는 QUERIES에 적은 것만 있을 수 있다.
  */
 export async function expectNothingStored(page: Page) {
   const [address, ...stored] = await page.evaluate(() => [
@@ -57,6 +64,7 @@ const SCREEN_NAMES: Record<string, string> = {
   MembersPage: '회원 목록',
   RequestsPage: '등록 신청',
   SchedulePage: '수업 일정',
+  ClassTypesPage: '수업 종류',
 }
 
 /**

@@ -4,6 +4,7 @@ import type { Need } from '@/access/permissions'
 import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { NoCenterPage } from '@/features/auth/NoCenterPage'
+import { ClassTypesPage } from '@/features/class-types/ClassTypesPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
@@ -90,7 +91,7 @@ export const router = createBrowserRouter([
               need(['class_manage'], [
                 { path: '/centers/:centerId/classes/new', element: notOpen('수업 개설') },
                 { path: '/centers/:centerId/classes/:classId/edit', element: notOpen('수업 수정') },
-                { path: '/centers/:centerId/class-types', element: notOpen('수업 종류') },
+                { path: '/centers/:centerId/class-types', element: <ClassTypesPage /> },
                 { path: '/centers/:centerId/class-templates', element: notOpen('수업 템플릿') },
                 { path: '/centers/:centerId/class-templates/new', element: notOpen('템플릿 등록') },
                 { path: '/centers/:centerId/class-templates/:classTemplateId/edit', element: notOpen('템플릿 수정') },

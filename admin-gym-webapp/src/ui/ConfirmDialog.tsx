@@ -30,6 +30,8 @@ type Props = {
   effects?: { title: string; lines: string[] }
   /** 막지 않고 미리 알릴 말. 실행 버튼의 설명으로도 읽힌다. */
   heads?: string[]
+  /** 알리기만 하고 고칠 것이 없으면 plain이다. */
+  headTone?: ComponentProps<typeof Notice>['tone']
   /** 앱 관리자에게 사유를 받는다. */
   needsReason?: boolean
   /** 되돌릴 수 없는 실행 */
@@ -144,20 +146,20 @@ export function ConfirmDialog(props: Props) {
   )
 }
 
-type BodyProps = Pick<Props, 'words' | 'facts' | 'note' | 'effects' | 'heads' | 'rejected' | 'howToCheck'> & {
+type BodyProps = Pick<Props, 'words' | 'facts' | 'note' | 'effects' | 'heads' | 'headTone' | 'rejected' | 'howToCheck'> & {
   state: CommandState
   canRun: boolean
   headsId: string
 }
 
-function Body({ state, words, facts, note, effects, heads, rejected, howToCheck, canRun, headsId }: BodyProps) {
+function Body({ state, words, facts, note, effects, heads, headTone = 'warn', rejected, howToCheck, canRun, headsId }: BodyProps) {
   return (
     <>
       <CommandNotice state={state} words={words} rejected={rejected} howToCheck={howToCheck} />
       {heads && canRun && (
         <div id={headsId} className="contents">
           {heads.map((head) => (
-            <Notice key={head} tone="warn" title={head} />
+            <Notice key={head} tone={headTone} title={head} />
           ))}
         </div>
       )}

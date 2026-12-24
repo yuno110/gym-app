@@ -22,7 +22,7 @@ export const queryClient = new QueryClient({
 export type QueryName =
   // 1-5 앱 관리자의 센터 목록
   | 'staffCenters'
-  // 센터의 수업 종류. 화면은 3-3에서 만들고 지금은 센터 조회의 시험만 쓴다.
+  // 3-3 센터의 수업 종류
   | 'classTypes'
   // 2-2 회원 목록과 회원 상세
   | 'members'
