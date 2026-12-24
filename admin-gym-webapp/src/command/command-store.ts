@@ -2,7 +2,9 @@ import { create } from 'zustand'
 import { useCenterSelection } from '@/access/center-selection'
 import { rereadQueries } from '@/lib/query'
 import { currentCredential, useSession } from '@/session/session'
+import { queueToast } from '@/ui/show-toast'
 import { commandKey, type CommandSubject } from './command-target'
+import { lateDone } from './command-words'
 import { askResult, runCommand, type Command, type Outcome, type RunResult } from './run-command'
 
 /** 처리 중이거나 결과를 모르는 변경 한 건 */
@@ -13,7 +15,8 @@ type Entry = {
   /** 누른 계정. 다른 계정이 로그인하면 버린다. */
   accountId: string
   sessionNo: number
-  scopeNo: number
+  /** 누른 때의 세션과 센터가 이어지는지 */
+  inScope: () => boolean
   phase: 'running' | 'unknown'
   /** 보내거나 묻는 중 */
   active: boolean
@@ -62,7 +65,7 @@ export function startCommand<R>(
     command: command as Command<unknown>,
     accountId,
     sessionNo,
-    scopeNo: useCenterSelection.getState().scopeNo,
+    inScope: sameScope(command),
     phase: 'running',
     active: true,
     unanswered: false,
@@ -110,7 +113,7 @@ function settle(requestId: string, result: RunResult<unknown>) {
     return
   }
 
-  const { command, scopeNo, notify } = entry
+  const { command, key, inScope, notify } = entry
   if (result.kind === 'unknown' && result.unanswered && entry.cameOnline) {
     check(entry, entry.sessionNo, 0)
     return
@@ -126,7 +129,24 @@ function settle(requestId: string, result: RunResult<unknown>) {
   if (result.kind === 'done') command.forget?.()
   if (result.kind === 'done' || result.kind === 'unknown') rereadQueries(command.centerId, command.rereads)
   // 센터를 바꿨다면 새 센터의 화면에 알리지 않는다.
-  if (command.centerId === null || useCenterSelection.getState().scopeNo === scopeNo) notify?.(result)
+  if (!inScope()) return
+  if (notify) notify(result)
+  // 누른 화면은 떠났지만 같은 대상을 막고 있던 화면을 보고 있으면, 막힘이 풀리는 까닭을 알린다.
+  else if (result.kind === 'done' && watched.has(key)) queueToast({ ...lateDone(command.label), stillWanted: inScope })
+}
+
+/** 지금 화면이 막힘을 보이고 있는 대상과 그것을 보는 버튼의 수 */
+const watched = new Map<string, number>()
+
+/** 화면이 이 대상의 막힘을 보인다. 돌려주는 함수를 부르면 그만 본다. */
+export function watchTarget(key: string) {
+  const add = (count: number) => {
+    const now = (watched.get(key) ?? 0) + count
+    if (now > 0) watched.set(key, now)
+    else watched.delete(key)
+  }
+  add(1)
+  return () => add(-1)
 }
 
 function check({ requestId, command }: Entry, sessionNo: number, again?: number) {
