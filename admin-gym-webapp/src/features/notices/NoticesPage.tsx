@@ -22,6 +22,7 @@ import { SplitView } from '@/ui/SplitView'
 import { StateBlock } from '@/ui/StateBlock'
 import { useListSearch } from '@/ui/use-list-search'
 import { useScreenTitle } from '@/ui/use-screen-title'
+import { DropButton } from './DropButton'
 import { dropNotice, useLostNotice, type Kept } from './notice-draft'
 import { ifMissing, UNSURE } from './notice-form'
 import { NoticeDetail } from './NoticeDetail'
@@ -216,9 +217,9 @@ function LostNotice({ lost, write, onFound }: LostProps) {
       {write && <p>{ifMissing(lost)}</p>}
       {/* 휴대폰에서는 아이콘 자리까지 써서 두 버튼을 한 줄에 둔다. */}
       <div className="mt-gym-8 flex flex-wrap gap-gym-8 max-sm:-ml-7.5">
-        <ActionButton tone="neutral" onClick={onFound}>
+        <DropButton tone="neutral" of={lost} onDrop={onFound}>
           목록에 있어요
-        </ActionButton>
+        </DropButton>
         {write && <ActionLink to={write}>쓰던 내용 열기</ActionLink>}
       </div>
     </Notice>

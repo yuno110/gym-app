@@ -530,6 +530,71 @@ test('센터를 나갔다 같은 센터로 돌아온 화면에서 결과를 모�
   await expectEmpty(page)
 })
 
+/** 두 버튼을 같은 자리에 둔다. 화면의 폭과 글의 길이에 따라 겹치는 경우를 어느 폭에서나 만든다. */
+async function putTogether(page: Page, ...selectors: string[]) {
+  await page.addStyleTag({
+    content: `${selectors.join(',')} { position: fixed !important; left: 90px; top: 320px; width: 150px; height: 44px; z-index: 60 }`,
+  })
+  return { x: 165, y: 342 }
+}
+const pressAt = async (page: Page, { x, y }: { x: number; y: number }, times: number, gap = 120) => {
+  for (let time = 0; time < times; time += 1) {
+    if (time > 0) await page.waitForTimeout(gap)
+    await page.mouse.click(x, y)
+  }
+}
+
+for (const width of [360, 1440]) {
+  test(`${width}px: 쓰던 내용 열기를 잇달아 눌러도 드러난 비우고 새로 쓰기가 눌리지 않고, 손을 멈추거나 키보드로 누르면 비운다`, async ({
+    page,
+    server,
+  }) => {
+    await loseNotice(page, server)
+    for (const way of ['마우스', '키보드']) {
+      await page.setViewportSize({ width, height: 760 })
+      const spot = await putTogether(page, '[role=alert] a[href$="/notices/new"]', 'main [role=status] button')
+      await pressAt(page, spot, 4)
+      await expect(form(page).again).toBeVisible()
+      await page.waitForTimeout(300)
+      await expectFilled(page)
+      if (way === '마우스') {
+        await handStops(page)
+        await page.mouse.click(spot.x, spot.y)
+      } else {
+        // 다른 키로 옮겨 가 누른 것은 쉬지 않아도 바로 받는다.
+        for (let press = 0; press < 2 && !(await button(page, '비우고 새로 쓰기').evaluate((it) => it === document.activeElement)); press += 1)
+          await page.keyboard.press('Tab')
+        await page.keyboard.press('Enter')
+      }
+      await expectEmpty(page)
+      if (way === '마우스') {
+        await page.reload()
+        await loseNotice(page, server)
+      }
+    }
+  })
+}
+
+test('확인창의 게시를 계속 눌러도 목록에 드러난 목록에 있어요가 눌려 글이 사라지지 않는다', async ({ page, server }) => {
+  const fake = serveNotices(server)
+  fake.answers.make = disconnect
+  await page.setViewportSize({ width: 360, height: 760 })
+  await openAsHead(page, server, { path: WRITE })
+  await askNotice(page)
+  const spot = await putTogether(page, '[role=dialog] [data-bottom-bar] button:last-child', '[role=alert] button')
+  await handStops(page)
+  const held = server.hold('announcements')
+  await page.mouse.click(spot.x, spot.y)
+  await held.arrived
+  held.release()
+  await pressAt(page, spot, 6)
+  await expect(parts(page).lost).toHaveText(LOST_TEXT)
+  expect(fake.sent()).toHaveLength(1)
+  await handStops(page)
+  await page.mouse.click(spot.x, spot.y)
+  await expect(parts(page).lost).toHaveCount(0)
+})
+
 test('새로고침하거나 로그아웃하면 쓰던 글과 안내가 사라진다', async ({ page, server }) => {
   await loseNotice(page, server)
   await page.reload()
@@ -768,10 +833,13 @@ test('공지 조회가 없는 사람이 처리 중에 나갔다 돌아온 화면
   await expect(unsure(page)).toHaveText(`${text}쓰던 내용 열기`)
   await look(page, WIDTHS)
   await page.setViewportSize({ width: 360, height: 760 })
-  await button(page, '쓰던 내용 열기').click()
+  const spot = await putTogether(page, 'main [role=alert] button', 'main [role=status] button')
+  await pressAt(page, spot, 3)
   await expect(unsure(page)).toHaveCount(0)
   await expectFilled(page)
-  await button(page, '비우고 새로 쓰기').click()
+  await expect(button(page, '비우고 새로 쓰기')).toBeVisible()
+  await handStops(page)
+  await page.mouse.click(spot.x, spot.y)
   await expectEmpty(page)
   expect(fake.lists()).toBe(0)
 })

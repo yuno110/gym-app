@@ -27,6 +27,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { showToast } from '@/ui/show-toast'
 import { useScreenTitle } from '@/ui/use-screen-title'
+import { DropButton } from './DropButton'
 import { dropNotice, noticeKeeper, readNotice, useLostNotice, type Kept } from './notice-draft'
 import {
   EMPTY,
@@ -184,7 +185,11 @@ export function NoticeFormPage() {
       {restored?.lost && (
         <Notice
           title={canRead ? '쓰던 내용을 다시 채웠어요' : UNSEEN.title}
-          action={<ActionButton onClick={() => startOver()}>비우고 새로 쓰기</ActionButton>}
+          action={
+            <DropButton of={restored} onDrop={startOver}>
+              비우고 새로 쓰기
+            </DropButton>
+          }
         >
           {canRead ? (
             <p>앞서 올라갔는지 확인하지 못한 공지예요.{writable && ' 목록에 없을 때만 다시 게시해 주세요.'}</p>
