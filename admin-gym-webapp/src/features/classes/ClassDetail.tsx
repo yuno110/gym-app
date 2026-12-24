@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronUp, RotateCw } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ChevronDown, ChevronUp, Ellipsis, RotateCw } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
 import type { To } from 'react-router'
 import type { Roster } from '../../../../contracts/generated/admin/types.gen.js'
 import { allows } from '@/access/permissions'
@@ -10,12 +10,14 @@ import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
 import { Chip } from '@/ui/Chip'
 import { IconButton } from '@/ui/IconButton'
+import { MenuPanel } from '@/ui/MenuPanel'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { classTags, coachLabel, endLabel, peopleLabel, showsWaiting, type AdminClass } from './class-phase'
 import { ClassInfo } from './ClassInfo'
+import { ClassNewMenuItem } from './ClassNewLink'
 import { useClassDetail } from './classes-queries'
 import { RosterList } from './RosterList'
 
@@ -27,13 +29,14 @@ type Props = {
   search: string
 }
 
-/** AW-22 수업 상세·명단. 지금은 보기만 한다. 출석, 대리 취소, 폐강, 수정은 단계 3~5에서 붙인다. */
+/** AW-22 수업 상세·명단. 지금은 보기와 복사 개설만 있다. 출석, 대리 취소, 폐강, 수정은 단계 4~5에서 붙인다. */
 export function ClassDetail({ classId, back, search }: Props) {
   const titleRef = useScreenTitle()
   const infoId = useId()
   const [infoOpen, setInfoOpen] = useState(false)
   const center = useCenterScope()!
   const withRoster = allows(center, 'roster_read')
+  const canManage = allows(center, 'class_manage')
   const { info, roster, cls, asOf, isFetching, outOfStep, reload } = useClassDetail(classId, withRoster, search)
 
   function retry() {
@@ -76,6 +79,7 @@ export function ClassDetail({ classId, back, search }: Props) {
           <div className="flex shrink-0 gap-gym-8 max-sm:gap-0">
             {cls && <InfoToggle open={infoOpen} controls={infoId} onToggle={() => setInfoOpen(!infoOpen)} />}
             <IconButton tone="surface" icon={RotateCw} label="수업 상세 다시 읽기" onClick={reload} />
+            {canManage && cls && <MoreMenu classId={classId} />}
           </div>
         )}
       </header>
@@ -116,7 +120,7 @@ export function ClassDetail({ classId, back, search }: Props) {
             isFetching && 'opacity-50',
           )}
         >
-          {cls && <ClassInfo id={infoId} cls={cls} open={infoOpen} />}
+          {cls && <ClassInfo id={infoId} cls={cls} open={infoOpen} canManage={canManage} />}
           {withRoster && (
             <div className="min-w-0 xl:col-start-1 xl:row-start-1">
               {people ? (
@@ -182,6 +186,37 @@ function Summary({ cls, roster, asOf, withRoster }: SummaryProps) {
         </span>
       )}
     </p>
+  )
+}
+
+/** 1280px보다 좁을 때 수업 관리의 버튼을 모아 둔다. 그보다 넓으면 수업 정보 아래에 있다. */
+function MoreMenu({ classId }: { classId: string }) {
+  const [open, setOpen] = useState(false)
+  /** 다른 화면으로 옮겨 가며 닫는 중. 초점은 새 화면의 제목이 받는다. */
+  const leaving = useRef(false)
+  return (
+    <MenuPanel
+      label="수업 더보기"
+      align="end"
+      open={open}
+      onOpenChange={(next) => {
+        leaving.current = false
+        setOpen(next)
+      }}
+      finalFocus={() => !leaving.current}
+      className="sm:w-60"
+      trigger={<IconButton tone="surface" icon={Ellipsis} label="더보기" className="xl:hidden" />}
+    >
+      <ClassNewMenuItem
+        address={{ copy: classId }}
+        onLeave={() => {
+          leaving.current = true
+          setOpen(false)
+        }}
+      >
+        이 수업으로 새로 개설
+      </ClassNewMenuItem>
+    </MenuPanel>
   )
 }
 

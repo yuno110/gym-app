@@ -33,7 +33,11 @@ export function createType(centerId: string, name: string): Command<ClassTypeRes
 }
 
 /** 개설 화면이 처음 열릴 때 주소에 두었던 것. 돌아갈 때 그대로 돌려준다. */
-const KEPT = ['date', 'copy', 'template']
+const KEPT = ['date', 'copy', 'template'] as const
+
+/** 어느 개설 화면에서 왔는지. 맡아 둔 입력을 찾는 데 쓴다. */
+export const classNewOpened = (params: URLSearchParams) =>
+  Object.fromEntries(KEPT.map((key) => [key, params.get(key) || null])) as Record<(typeof KEPT)[number], string | null>
 
 /**
  * 수업 개설에서 종류를 만들러 왔으면 돌아갈 주소를 만드는 함수. 아니면 null이다.

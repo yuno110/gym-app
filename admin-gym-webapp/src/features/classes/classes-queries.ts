@@ -31,6 +31,28 @@ export function useSchedule(address: ScheduleAddress) {
   return { date, days, query }
 }
 
+/** 볼 수 없는 수업이면 일정에서 알린다. */
+const TO_SCHEDULE = { need: 'schedule_read', notice: '수업 정보를 볼 수 없어 일정으로 돌아왔어요' } as const
+
+/**
+ * 복사해 새로 개설할 수업. 복사하지 않으면 classId는 null이다.
+ * 상세에서 읽어 둔 값을 쓰지 않고 새로 읽은 것만 준다. 볼 수 없는 수업이면 일정으로 간다.
+ */
+export function useCopiedClass(classId: string | null) {
+  const { data, isSuccess, isFetchedAfterMount, isFetching, refetch } = useCenterQuery(
+    'class',
+    [classId],
+    (options, centerId) => listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId ?? ''] } }),
+    { enabled: classId !== null, returnTo: { path: 'classes', ...TO_SCHEDULE } },
+  )
+  const cls = classId !== null && isSuccess && isFetchedAfterMount ? data.classes[0] : undefined
+  return {
+    cls,
+    failed: !cls && !isFetching && isFetchedAfterMount,
+    reload: () => void refetch({ cancelRefetch: false }),
+  }
+}
+
 type Compared = Pick<Roster, 'startsAt' | 'endsAt' | 'classTypeId'>
 
 /** 두 응답이 같은 때의 수업인지. 두 조회 사이에 수업이 수정되면 다르다. */
@@ -48,11 +70,7 @@ export function isSameClass(one: Compared, other: Compared): boolean {
  * 볼 수 없는 수업이면 search(보던 날짜와 보기)의 일정으로 가서 알린다. 명단 권한만 잃었으면 명단 없이 이 수업에 머문다.
  */
 export function useClassDetail(classId: string, withRoster: boolean, search: string) {
-  const returnTo: ReturnTo = {
-    path: `classes${search}`,
-    need: 'schedule_read',
-    notice: '수업 정보를 볼 수 없어 일정으로 돌아왔어요',
-  }
+  const returnTo: ReturnTo = { path: `classes${search}`, ...TO_SCHEDULE }
   const info = useCenterQuery(
     'class',
     [classId],

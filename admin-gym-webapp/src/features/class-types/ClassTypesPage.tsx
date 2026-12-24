@@ -10,6 +10,7 @@ import { suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
+import { keepMadeType, useClassDraftGuard } from '@/forms/class-draft'
 import { ErrorSummary } from '@/forms/ErrorSummary'
 import { FormBar } from '@/forms/FormBar'
 import { FormBody, FormPane } from '@/forms/FormLayout'
@@ -31,7 +32,7 @@ import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { backToClassNew, createType, hasSameName, MADE, NAME, typeSchema, type TypeForm } from './class-type-form'
+import { backToClassNew, classNewOpened, createType, hasSameName, MADE, NAME, typeSchema, type TypeForm } from './class-type-form'
 import { useClassTypes } from './class-types-queries'
 
 const CREATE = commandWords('만들기', {
@@ -56,6 +57,8 @@ export function ClassTypesPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const classNew = backToClassNew(centerId, searchParams)
+  const opened = classNewOpened(searchParams)
+  useClassDraftGuard(classNew && opened, `/centers/${centerId}/classes/new`)
   const titleRef = useScreenTitle()
   const { data: types, isError, isFetching, refetch } = useClassTypes()
 
@@ -72,6 +75,7 @@ export function ClassTypesPage() {
   const command = useCommand<ClassTypeResult>(({ classTypeId }) => {
     showToast(MADE)
     if (classNew) {
+      keepMadeType(opened, { id: classTypeId, name })
       leaveNow(() => void navigate(classNew(classTypeId), { replace: true }))
       return
     }
