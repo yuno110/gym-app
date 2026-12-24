@@ -521,3 +521,27 @@ test.each<[string, (tab: Tab) => unknown, boolean]>([
   await pass(4_000)
   expect(shown()).toBe(told ? '요가 · 수업 종류를 만들었어요' : undefined)
 })
+
+test.each<[string, (tab: Tab) => unknown, string | undefined]>([
+  ['그대로 있으면 맡겨 두므로 따로 알리지 않는다', () => {}, undefined],
+  ['센터를 나갔다 같은 센터로 돌아왔으면 알린다', (tab) => (enter(tab, 'c2'), enter(tab, 'c1')), '확인하지 못했어요'],
+  ['같은 계정이 다시 로그인해 같은 센터로 왔으면 알린다', (tab) => signInTo(tab, 'c1'), '확인하지 못했어요'],
+  ['다른 센터에 있으면 알리지 않는다', (tab) => enter(tab, 'c2'), undefined],
+  ['다른 계정이면 알리지 않는다', (tab) => signInTo(tab, 'c1', 'account-other'), undefined],
+])('막힘을 보는 동안 떠난 화면의 reread가 결과를 모르게 됨: %s', async (_, move, told) => {
+  const tab = await openSignedInTab(server.current, APP_ADMIN)
+  const { useToast } = await import('@/ui/show-toast')
+  enter(tab, 'c1')
+  const command = createType(tab, '요가', 'reread')
+  tab.watchTarget(commandKey(command))
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  server.current.next(SAVE, () => released.then(disconnected))
+  press(tab, { ...command, label: { ...command.label, unsure: '확인하지 못했어요' } })
+  tab.leaveCommand(R)
+  await move(tab)
+  release()
+  await vi.waitFor(() => expect(phases(tab)).toEqual([]))
+  await settled()
+  expect(useToast.getState().toast?.title).toBe(told)
+})

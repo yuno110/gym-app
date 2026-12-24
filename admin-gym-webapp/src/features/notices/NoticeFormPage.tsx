@@ -27,8 +27,19 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { showToast } from '@/ui/show-toast'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { dropNotice, noticeKeeper, readNotice } from './notice-draft'
-import { EMPTY, noticeFacts, noticeSchema, publish, PUBLISHED, publishEffects, type NoticeForm } from './notice-form'
+import { dropNotice, noticeKeeper, readNotice, useLostNotice, type Kept } from './notice-draft'
+import {
+  EMPTY,
+  ifMissing,
+  noticeFacts,
+  noticeSchema,
+  publish,
+  PUBLISHED,
+  publishEffects,
+  stillUnsure,
+  UNSURE,
+  type NoticeForm,
+} from './notice-form'
 import { NoticeFields } from './NoticeFields'
 
 const PUBLISH = commandWords('게시')
@@ -41,6 +52,11 @@ const REFUSED = {
 }
 /** 권한은 그대로인데 거절됐다. */
 const DENIED = '공지를 게시하지 않았어요. 내용을 확인하고 다시 게시해 주세요.'
+/** 공지 목록을 볼 수 없는 사람이 게시의 응답을 받지 못했다. */
+const UNSEEN = {
+  title: '올라갔는지 확인하지 못했어요',
+  text: '공지 목록을 볼 수 있는 사람에게 확인하고, 목록에 없을 때만 다시 게시해 주세요.',
+}
 const PIN_HELP = '고정하면 회원 앱 공지 목록 맨 위에 계속 보여요. 나중에 수정에서 풀 수 있어요.'
 
 /** AW-41 공지 작성. 결과를 모르는 게시만 다른 변경과 다르다. 막지 않고 목록에서 확인하게 한다. */
@@ -56,7 +72,9 @@ export function NoticeFormPage() {
 
   /** 맡아 둔 글. 한 번 채우면 비우므로 게시하지 않고 나가면 목록 위의 안내도 끝난다. */
   const [restored, setRestored] = useState(() => readNotice(centerId))
-  useEffect(dropNotice, [])
+  useEffect(() => {
+    if (restored) dropNotice(restored)
+  }, [restored])
   // 미리 보기에만 쓴다. 게시 시각은 서버가 정한다.
   const [today] = useState(() => dateOf(new Date().toISOString()))
 
@@ -70,10 +88,10 @@ export function NoticeFormPage() {
   /** 창을 닫은 뒤 초점을 받을 곳. 비어 있으면 누른 버튼이다. */
   const focusNext = useRef<HTMLElement>(null)
 
-  /** 빈 입력으로 되돌린다. */
-  function startOver() {
-    reset(EMPTY)
-    setRestored(undefined)
+  /** 맡아 둔 글로, 주지 않으면 빈 입력으로 바꾼다. */
+  function startOver(kept?: Kept) {
+    reset({ ...EMPTY, ...kept?.form })
+    setRestored(kept)
     // 누른 버튼이 사라지므로 초점을 제목에 둔다.
     titleRef.current?.focus()
   }
@@ -93,7 +111,8 @@ export function NoticeFormPage() {
   const running = state.kind === 'running'
   const check = useSuspendedCheck(state)
   const block = useCommandBlock({ operation: 'publish_announcement', centerId, input: {} })
-  useLeaveGuard(formState.isDirty || restored !== undefined, running)
+  const filled = formState.isDirty || restored !== undefined
+  useLeaveGuard(filled, running)
 
   const handling = state.kind === 'rejected' ? errorHandling(state.code) : null
   const recheck = useEffectEvent(() => {
@@ -107,17 +126,24 @@ export function NoticeFormPage() {
 
   // 쓰던 글은 보낸 쪽(publish의 lost)이 이미 맡겼다.
   const unknown = state.kind === 'unknown'
+  const lost = useLostNotice(centerId)
   if (unknown && asking && !canRead) {
     // 확인할 목록을 볼 수 없으므로 이 화면에 글을 두고 알린다.
-    setRestored({ form, lost: true })
+    if (lost) setRestored(lost)
     setAsking(false)
   }
+  /**
+   * 이 화면에 채우지 않은, 올라갔는지 모르는 글. 처리 중에 나갔다가 다시 연 화면에서 막혔던 게시가 풀리는 까닭이다.
+   * 적던 것을 덮지 않고 알리기만 한다. 이 화면에서 보낸 것은 위에서 다루므로 보내는 동안에는 바꾸지 않는다.
+   */
+  const [unsure, setUnsure] = useState<Kept>()
+  const left = lost === restored ? undefined : lost
+  if (!running && !unknown && unsure !== left) setUnsure(left)
   const onUnknown = useEffectEvent(() => {
     if (canRead) {
       leaveNow(() => void navigate(list, { replace: true }))
       return
     }
-    dropNotice()
     // 안내에 두면 그 안의 "비우고 새로 쓰기"가 초점을 받아, 이어 누르면 쓰던 글이 지워진다.
     focusNext.current = titleRef.current
   })
@@ -126,10 +152,15 @@ export function NoticeFormPage() {
   }, [unknown])
 
   const writable = canWrite(center)
+  // 채운 글도 확인하지 못한 것이면 그 안내부터 보인다.
+  const warns = restored?.lost ? undefined : unsure
   const changed = suspendedNotice(check, PUBLISH, CHANGED)
   const [changedId, whyId] = [useId(), useId()]
   // 창이 열려 있으면 결과는 창 안에 있다. 정지는 상단 안내가 말한다.
-  const note = writable && check.blocks && changed && !asking ? { id: whyId, text: changed.title } : undefined
+  const blocked = writable && check.blocks && changed && !asking ? { id: whyId, text: changed.title } : undefined
+  const unsureTitle = canRead ? UNSURE : UNSEEN.title
+  // 아래로 내려온 화면에서도 처리 중이던 버튼이 풀린 까닭이 보인다. 막힌 것은 아니므로 줄을 붙이지 않는다(reading).
+  const note = blocked ?? (writable && warns && !asking ? { id: whyId, text: unsureTitle, reading: true } : undefined)
 
   return (
     <FormPane>
@@ -152,14 +183,29 @@ export function NoticeFormPage() {
       )}
       {restored?.lost && (
         <Notice
-          title={canRead ? '쓰던 내용을 다시 채웠어요' : '올라갔는지 확인하지 못했어요'}
-          action={<ActionButton onClick={startOver}>비우고 새로 쓰기</ActionButton>}
+          title={canRead ? '쓰던 내용을 다시 채웠어요' : UNSEEN.title}
+          action={<ActionButton onClick={() => startOver()}>비우고 새로 쓰기</ActionButton>}
         >
           {canRead ? (
             <p>앞서 올라갔는지 확인하지 못한 공지예요.{writable && ' 목록에 없을 때만 다시 게시해 주세요.'}</p>
           ) : (
-            writable && <p>공지 목록을 볼 수 있는 사람에게 확인하고, 목록에 없을 때만 다시 게시해 주세요.</p>
+            writable && <p>{UNSEEN.text}</p>
           )}
+        </Notice>
+      )}
+      {warns && (
+        <Notice
+          tone="warn"
+          title={unsureTitle}
+          action={
+            canRead ? (
+              <ActionLink to={list}>공지 목록으로</ActionLink>
+            ) : (
+              !filled && <ActionButton onClick={() => startOver(warns)}>쓰던 내용 열기</ActionButton>
+            )
+          }
+        >
+          {writable && <p>{canRead ? ifMissing(warns) : UNSEEN.text}</p>}
         </Notice>
       )}
       <FormBody
@@ -194,6 +240,7 @@ export function NoticeFormPage() {
         words={PUBLISH}
         facts={noticeFacts(form)}
         effects={publishEffects(form)}
+        heads={warns && [stillUnsure(warns)]}
         rejected={handling === 'fix-input' ? REFUSED : changed}
         howToCheck=""
         finalFocus={() => {

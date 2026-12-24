@@ -5,7 +5,7 @@ import type { Command } from '@/command/run-command'
 import { addProblem, textProblem } from '@/forms/rules'
 import { trimEnds } from '@/lib/text'
 import type { Fact } from '@/ui/FactGrid'
-import { noticeKeeper } from './notice-draft'
+import { noticeKeeper, type Kept } from './notice-draft'
 
 /** 빈 입력. 고칠 곳의 요약도 이 차례다. */
 export const EMPTY = { title: '', body: '', pin: 'off' }
@@ -35,6 +35,12 @@ export const noticeInput = (form: NoticeForm) => ({ title: form.title, body: for
 /** 끝났을 때의 결과 알림 */
 export const PUBLISHED = '공지를 게시했어요. 등록된 회원에게 알림이 갔어요.'
 
+/** 게시의 응답을 받지 못했을 때의 안내. 목록과 공지 작성의 위쪽, 떠난 뒤의 결과 알림이 함께 쓴다. */
+export const UNSURE = '올라갔는지 확인하지 못했어요. 목록에서 확인해 주세요.'
+export const ifMissing = ({ form }: Kept) => `“${form.title}” 공지가 목록에 없으면 쓰던 내용으로 다시 게시할 수 있어요.`
+/** 확인하지 않고 다른 공지를 게시할 때 확인창에서 미리 알릴 말. 막지는 않는다. */
+export const stillUnsure = ({ form }: Kept) => `“${form.title}” 공지가 올라갔는지 확인하지 못했어요`
+
 /** 게시. noticeSchema를 지난 입력만 준다. 응답을 받지 못하면 누른 화면을 떠났어도 쓰던 글을 맡아 둔다. */
 export function publish(centerId: string, form: NoticeForm): Command<AnnouncementResult> {
   const input = noticeInput(form)
@@ -45,7 +51,7 @@ export function publish(centerId: string, form: NoticeForm): Command<Announcemen
     confirm: 'reread',
     rereads: ['notices'],
     lost: noticeKeeper(centerId, form, true),
-    label: { name: trimEnds(form.title), done: PUBLISHED },
+    label: { name: trimEnds(form.title), done: PUBLISHED, unsure: UNSURE },
     send: (options, requestId) => publishAnnouncement({ ...options, path: { centerId }, body: { ...input, requestId } }),
   }
 }

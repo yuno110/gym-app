@@ -6,7 +6,7 @@ import { holdClock, passUntil } from './fake/commands'
 import { checkBeforeAddress, leaveTo, logOut, move, STILL_CHECKING } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
 import { ASK, askNotice, confirm, FILLED, fillNotice, form, LIST, parts, run, serveNotices, WRITE } from './fake/notices'
-import { drawn, pressSettles } from './fake/press'
+import { drawn, handStops, pressSettles } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { expect, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
 
@@ -379,6 +379,157 @@ test('처리 중에 나가도 결과를 모르면 목록 위에 알리고 쓰던
   expect(fake.sent()).toHaveLength(2)
 })
 
+const PREVIOUS = { title: '앞의 공지', body: '앞의 본문' }
+const NEXT = { title: '새로 적던 공지', body: '새로 적던 본문' }
+/** 공지 작성의 위쪽에서, 채우지 않은 앞의 글을 알리는 안내 */
+const unsure = (page: Page) => page.getByRole('main').getByRole('alert').filter({ hasText: '올라갔는지 확인하지 못했어요' })
+const lostText = (title: string, buttons: string) => `${LOST}“${title}” 공지가 목록에 없으면 쓰던 내용으로 다시 게시할 수 있어요.${buttons}`
+
+/** 앞의 공지를 게시하고 처리 중에 나와 목록에 있다. 돌려받은 것을 풀면 응답이 끊긴다. */
+async function leaveWhileSending(page: Page, server: FakeAuth) {
+  const fake = serveNotices(server)
+  fake.answers.make = fake.makeAndCut
+  await openAsHead(page, server, { path: LIST })
+  await parts(page).write.click()
+  await askNotice(page, PREVIOUS)
+  const held = server.hold('announcements')
+  await run(page).click()
+  await held.arrived
+  await page.goBack()
+  await leaveTo(page, parts(page).title, '처리 중인 일이 있어요')
+  return { fake, held }
+}
+
+for (const times of [1, 3]) {
+  test(`처리 중에 나갔다가 공지 작성을 ${times}번째로 다시 연 화면에서 결과를 모르게 되면, 적던 글을 두고 알리며 확인창에서도 알린다`, async ({
+    page,
+    server,
+  }) => {
+    const { fake, held } = await leaveWhileSending(page, server)
+    for (let time = 1; time <= times; time += 1) {
+      await parts(page).write.click()
+      await expectEmpty(page)
+      await expect(form(page).submit).toHaveText('게시하는 중')
+      if (time < times) await form(page).cancelLink.click()
+    }
+    await fillNotice(page, NEXT)
+    await expect(unsure(page)).toHaveCount(0)
+    held.release()
+    await expect(unsure(page)).toHaveText(lostText(PREVIOUS.title, '공지 목록으로'))
+    await expect(form(page).submit).toHaveText('게시')
+    // 위쪽 안내가 보이지 않게 내려온 화면에서도 버튼 곁에서 까닭이 보인다.
+    await expect(form(page).submit).toHaveAccessibleDescription(LOST)
+    await page.setViewportSize({ width: 360, height: 760 })
+    await scrollTo(page, 9_999)
+    await expect(unsure(page)).not.toBeInViewport()
+    await expect(form(page).form.getByText(LOST)).toBeInViewport({ ratio: 1 })
+    await expect(form(page).title).toHaveValue(NEXT.title)
+    await expect(form(page).body).toHaveValue(NEXT.body)
+    await look(page, WIDTHS)
+    await page.setViewportSize(PC)
+    // 다음 공지를 막지는 않지만(U92) 확인하지 못한 것을 한 번 더 알린다.
+    await form(page).submit.click()
+    await drawn(confirm(page))
+    const head = `“${PREVIOUS.title}” 공지가 올라갔는지 확인하지 못했어요`
+    await expect(confirm(page)).toContainText(head)
+    await expect(run(page)).toHaveAccessibleDescription(head)
+    await look(page, WIDTHS)
+    await page.setViewportSize(PC)
+    await run(page, '닫기').click()
+    expect(fake.sent()).toHaveLength(1)
+    // 목록에도 같은 안내가 있고, 열면 앞의 글이 채워진다.
+    await unsure(page).getByRole('link', { name: '공지 목록으로' }).click()
+    await leaveTo(page, parts(page).title, '입력한 내용이 사라져요')
+    await expect(parts(page).lost).toHaveText(lostText(PREVIOUS.title, '목록에 있어요쓰던 내용 열기'))
+    await expect(parts(page).rows).toHaveCount(5)
+    await page.getByRole('link', { name: '쓰던 내용 열기' }).click()
+    await expect(form(page).again).toHaveText(AGAIN)
+    await expect(form(page).title).toHaveValue(PREVIOUS.title)
+    await expect(unsure(page)).toHaveCount(0)
+    expectNeverAsked(server)
+  })
+}
+
+test('확인하지 못한 공지가 있는데 다음 공지도 결과를 모르게 되면, 뒤의 것을 끝낸 뒤 앞의 것을 알린다', async ({ page, server }) => {
+  const { fake, held } = await leaveWhileSending(page, server)
+  await parts(page).write.click()
+  await expectEmpty(page)
+  held.release()
+  await expect(unsure(page)).toBeVisible()
+  await askNotice(page, NEXT)
+  await run(page).click()
+  await expect(page).toHaveURL(LIST)
+  const buttons = '목록에 있어요쓰던 내용 열기'
+  await expect(parts(page).lost).toHaveText(lostText(NEXT.title, buttons))
+  await button(page, '목록에 있어요').click()
+  await expect(parts(page).lost).toHaveText(lostText(PREVIOUS.title, buttons))
+  await handStops(page)
+  await button(page, '목록에 있어요').click()
+  await expect(parts(page).lost).toHaveCount(0)
+  expect(fake.sent()).toHaveLength(2)
+  expectNeverAsked(server)
+})
+
+test('다음 공지가 끝나거나 권한으로 거절돼 돌아와도 앞의 공지의 안내는 남는다', async ({ page, server }) => {
+  const { fake, held } = await leaveWhileSending(page, server)
+  await parts(page).write.click()
+  await expectEmpty(page)
+  held.release()
+  await expect(unsure(page)).toBeVisible()
+  fake.answers.make = accessDenied
+  await askNotice(page, NEXT)
+  await run(page).click()
+  await expect(toast(page, DENIED)).toBeVisible()
+  await expect(form(page).title).toHaveValue(NEXT.title)
+  await expect(unsure(page)).toHaveText(lostText(PREVIOUS.title, '공지 목록으로'))
+  fake.answers.make = fake.make
+  await pressSettles(page)
+  await form(page).submit.click()
+  await drawn(confirm(page))
+  await run(page).click()
+  await expect(parts(page).name).toHaveText(NEXT.title)
+  await expect(parts(page).lost).toHaveText(lostText(PREVIOUS.title, '목록에 있어요쓰던 내용 열기'))
+})
+
+for (const [where, path, name] of [
+  ['공지 상세', `${LIST}/n1`, '센터 이용 안내'],
+  ['다른 메뉴', '/centers/c1/dashboard', '대시보드'],
+] as const) {
+  test(`${where}에 있을 때 결과를 모르게 돼도 공지 작성을 열면 채워진다`, async ({ page, server }) => {
+    const { held } = await leaveWhileSending(page, server)
+    await move(page, path)
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+    held.release()
+    await expect.poll(() => page.evaluate(async (store) => {
+      const { useCommands } = (await import(store)) as typeof import('../src/command/command-store')
+      return useCommands.getState().entries.length
+    }, '/src/command/command-store.ts')).toBe(0)
+    await move(page, WRITE)
+    await expect(form(page).again).toHaveText(AGAIN)
+    await expect(form(page).title).toHaveValue(PREVIOUS.title)
+  })
+}
+
+test('센터를 나갔다 같은 센터로 돌아온 화면에서 결과를 모르게 되면 글은 없지만 까닭을 알린다', async ({ page, server }) => {
+  const fake = serveNotices(server)
+  fake.answers.make = disconnect
+  await openAsAppAdminInCenter(page, server, { path: WRITE })
+  await askNotice(page)
+  const held = server.hold('announcements')
+  await run(page).click()
+  await held.arrived
+  await move(page, '/platform/centers')
+  await leave(page)
+  await enterFromList(page, staffCenter('c1'))
+  await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
+  await move(page, WRITE)
+  await expect(form(page).submit).toHaveText('게시하는 중')
+  held.release()
+  await expect(toast(page, LOST)).toHaveText(`${LOST}${FILLED.title}`)
+  await expect(form(page).submit).toHaveText('게시')
+  await expectEmpty(page)
+})
+
 test('새로고침하거나 로그아웃하면 쓰던 글과 안내가 사라진다', async ({ page, server }) => {
   await loseNotice(page, server)
   await page.reload()
@@ -589,6 +740,40 @@ test('공지 조회가 없으면 상세를 열지 않고 성공만 알리며, �
   await look(page, WIDTHS)
   expect(fake.lists()).toBe(0)
   expectNeverAsked(server)
+})
+
+test('공지 조회가 없는 사람이 처리 중에 나갔다 돌아온 화면에서 결과를 모르게 되면 알리고, 적던 것이 없을 때만 쓰던 글을 연다', async ({
+  page,
+  server,
+}) => {
+  const fake = serveNotices(server)
+  fake.answers.make = disconnect
+  await openAsCoach(page, server, ['schedule_read', 'notice_manage'], { path: WRITE })
+  await askNotice(page)
+  const held = server.hold('announcements')
+  await run(page).click()
+  await held.arrived
+  await move(page, '/centers/c1/classes')
+  await leaveTo(page, page.getByRole('heading', { name: '수업 일정' }), '처리 중인 일이 있어요')
+  await move(page, WRITE)
+  await expectEmpty(page)
+  await fillNotice(page, NEXT)
+  held.release()
+  const text = '올라갔는지 확인하지 못했어요공지 목록을 볼 수 있는 사람에게 확인하고, 목록에 없을 때만 다시 게시해 주세요.'
+  await expect(unsure(page)).toHaveText(text)
+  await expect(form(page).title).toHaveValue(NEXT.title)
+  await look(page, WIDTHS)
+  await page.setViewportSize({ width: 360, height: 760 })
+  await fillNotice(page, { title: '', body: '' })
+  await expect(unsure(page)).toHaveText(`${text}쓰던 내용 열기`)
+  await look(page, WIDTHS)
+  await page.setViewportSize({ width: 360, height: 760 })
+  await button(page, '쓰던 내용 열기').click()
+  await expect(unsure(page)).toHaveCount(0)
+  await expectFilled(page)
+  await button(page, '비우고 새로 쓰기').click()
+  await expectEmpty(page)
+  expect(fake.lists()).toBe(0)
 })
 
 for (const [width, height] of [[1440, 900], [360, 760]] as const) {

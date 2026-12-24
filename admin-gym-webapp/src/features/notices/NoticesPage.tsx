@@ -22,7 +22,8 @@ import { SplitView } from '@/ui/SplitView'
 import { StateBlock } from '@/ui/StateBlock'
 import { useListSearch } from '@/ui/use-list-search'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { dropNotice, useLostNotice } from './notice-draft'
+import { dropNotice, useLostNotice, type Kept } from './notice-draft'
+import { ifMissing, UNSURE } from './notice-form'
 import { NoticeDetail } from './NoticeDetail'
 import { publishedLabel, useNotices } from './notices-queries'
 
@@ -45,7 +46,7 @@ export function NoticesPage() {
   const { found, search, clearSearch } = useListSearch(notices, titleOf)
   const failed = isError && !isFetching
 
-  const lostTitle = useLostNotice(center.centerId)
+  const lost = useLostNotice(center.centerId)
   /** 열어 보니 지워져 있던 공지. 다른 공지를 열거나 목록을 다시 읽으면 안내를 거둔다. */
   const [deletedId, setDeletedId] = useState<string | null>(null)
   if (deletedId !== null && announcementId !== undefined && announcementId !== deletedId) setDeletedId(null)
@@ -98,14 +99,14 @@ export function NoticesPage() {
                   {!isFetching && !failed && <p>공지 목록을 새로 불러왔어요.</p>}
                 </Notice>
               )}
-              {lostTitle !== null && (
+              {lost && (
                 <LostNotice
-                  title={lostTitle}
+                  lost={lost}
                   write={writable ? `${base}/new` : undefined}
                   onFound={() => {
                     // 누른 버튼이 사라지므로 초점을 제목에 둔다.
                     titleRef.current?.focus()
-                    dropNotice()
+                    dropNotice(lost)
                   }}
                 />
               )}
@@ -201,7 +202,7 @@ function NewLink({ to, writable }: { to: string; writable: boolean }) {
 }
 
 type LostProps = {
-  title: string
+  lost: Kept
   /** 공지 작성의 주소. 다시 게시할 수 없으면 비운다. */
   write: string | undefined
   /** 목록에 있어 더 할 일이 없다. */
@@ -209,10 +210,10 @@ type LostProps = {
 }
 
 /** 게시의 응답을 받지 못한 공지. 같은 공지가 목록에 있는지는 화면이 판정하지 않고 사용자가 보고 고른다. */
-function LostNotice({ title, write, onFound }: LostProps) {
+function LostNotice({ lost, write, onFound }: LostProps) {
   return (
-    <Notice tone="warn" title="올라갔는지 확인하지 못했어요. 목록에서 확인해 주세요.">
-      {write && <p>“{title}” 공지가 목록에 없으면 쓰던 내용으로 다시 게시할 수 있어요.</p>}
+    <Notice tone="warn" title={UNSURE}>
+      {write && <p>{ifMissing(lost)}</p>}
       {/* 휴대폰에서는 아이콘 자리까지 써서 두 버튼을 한 줄에 둔다. */}
       <div className="mt-gym-8 flex flex-wrap gap-gym-8 max-sm:-ml-7.5">
         <ActionButton tone="neutral" onClick={onFound}>

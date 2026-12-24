@@ -19,15 +19,20 @@ test('맡긴 글은 비울 때까지 몇 번 읽어도 남고, 다른 센터에�
   keep()
   expect(draft.readNotice('c2')).toBeUndefined()
   expect([kept(), kept()]).toEqual([FORM, FORM])
-  draft.dropNotice()
+  draft.dropNotice(draft.readNotice('c1')!)
   expect(kept()).toBeUndefined()
 })
 
-test('뒤에 맡긴 글이 남는다', async () => {
-  const { draft, keep } = await openKept(HEAD)
+test('뒤에 맡긴 글부터 나오고, 그것만 비우면 앞의 글이 나온다', async () => {
+  const { draft, keep, kept } = await openKept(HEAD)
   keep()
   draft.noticeKeeper('c1', { ...FORM, title: '다음 공지' }, false)()
-  expect(draft.readNotice('c1')).toMatchObject({ form: { title: '다음 공지' }, lost: false })
+  const next = draft.readNotice('c1')!
+  expect(next).toMatchObject({ form: { title: '다음 공지' }, lost: false })
+  draft.dropNotice(next)
+  // 두 번 비워도 다른 글은 그대로다.
+  draft.dropNotice(next)
+  expect(kept()).toEqual(FORM)
 })
 
 test('공지 관리 권한을 잃으면 비우고, 다시 얻어도 나오지 않는다', async () => {

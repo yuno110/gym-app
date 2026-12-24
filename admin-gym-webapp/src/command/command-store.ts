@@ -135,6 +135,14 @@ function settle(requestId: string, result: RunResult<unknown>) {
     // 화면에 알리기 전에 지운다. 화면이 바로 다른 곳으로 옮길 때 처리 중이라고 묻지 않는다.
     setState(({ entries }) => ({ entries: entries.filter((it) => it !== entry) }))
   }
+  // 누른 화면은 떠났지만 같은 대상을 막고 있던 화면을 보고 있으면, 막힘이 풀리는 까닭을 알린다.
+  const stillWanted = isHere(entry)
+  const tellWatcher = (toast: { title: string; text: string }) => {
+    if (watched.has(key) && stillWanted()) queueToast({ ...toast, stillWanted })
+  }
+  const { name, unsure } = command.label
+  // 나갔다 돌아온 센터나 다시 로그인한 화면에는 맡겨 둔 것도 없다.
+  if (unsure && (result.kind === 'unknown' || result.kind === 'held') && !inScope()) tellWatcher({ title: unsure, text: name })
   // 서버에 묻지 않는 변경(공지)은 세션이 바뀌면 더 할 일이 없다.
   if (result.kind === 'dropped' || result.kind === 'held') return
   if (result.kind === 'done') command.forget?.()
@@ -145,9 +153,7 @@ function settle(requestId: string, result: RunResult<unknown>) {
     if (inScope()) notify(result)
     return
   }
-  // 누른 화면은 떠났지만 같은 대상을 막고 있던 화면을 보고 있으면, 막힘이 풀리는 까닭을 알린다.
-  const stillWanted = isHere(entry)
-  if (result.kind === 'done' && watched.has(key) && stillWanted()) queueToast({ ...lateDone(command.label), stillWanted })
+  if (result.kind === 'done') tellWatcher(lateDone(command.label))
 }
 
 /** 지금 화면이 막힘을 보이고 있는 대상과 그것을 보는 버튼의 수 */
