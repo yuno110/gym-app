@@ -173,11 +173,35 @@
   body {
     @apply bg-background font-sans text-gym-body-15 text-foreground tabular-nums break-keep wrap-anywhere;
   }
-  /* 휴대폰의 입력 화면(FormBar). Tab으로 옮긴 칸이 상단 바와 고정 실행 줄 밑에 가리지 않게 그만큼 더 스크롤한다. */
+  /*
+   * 실행 줄(FormBar)이 화면에 붙는 동안 Tab으로 옮긴 칸이 그 줄과 상단 바에 가리지 않게 그만큼 더 스크롤한다.
+   * 날짜 칸처럼 안쪽이 초점을 받는 칸은 칸의 scroll-margin을 쓰지 않으므로 스크롤하는 쪽에 둔다.
+   * 막힌 이유가 있으면(blocked) 그 글만큼 줄이 높고 600px부터도 붙어 있다. 1024px부터는 문서가 아니라 본문의 section이 스크롤한다.
+   */
   html:has([data-form-bar]) {
     @variant max-sm {
       scroll-padding-block: calc(var(--gym-topbar-height) + var(--gym-space-32)) calc(var(--gym-tabbar-height) * 2 + var(--gym-space-32));
     }
+  }
+  html:has([data-form-bar="blocked"]) {
+    scroll-padding-block: calc(var(--gym-topbar-height) + var(--gym-space-32)) calc(var(--gym-field-height) * 2 + var(--gym-space-32));
+    @variant max-sm {
+      scroll-padding-bottom: calc(var(--gym-tabbar-height) * 3);
+    }
+  }
+  section:has([data-form-bar="blocked"]) {
+    @variant lg {
+      scroll-padding-block: var(--gym-space-32) calc(var(--gym-field-height) * 2 + var(--gym-space-32));
+    }
+  }
+  /* 붙은 줄의 버튼은 이미 보인다. 화면보다 크게 셈하면 초점이 와도 위의 여백 때문에 화면이 움직이지 않는다. */
+  [data-form-bar] > * {
+    @variant max-sm {
+      scroll-margin-block: 100vh;
+    }
+  }
+  [data-form-bar="blocked"] > * {
+    scroll-margin-block: 100vh;
   }
   button {
     cursor: pointer;
