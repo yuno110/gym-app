@@ -470,6 +470,43 @@ for (const [name, answer, text] of [
   })
 }
 
+test('저장 중에 나갔다가 다시 연 수정에서 로그인 갱신이 되지 않아 저장하지 못했으면 일시 장애로 알리고, 저장하려던 것을 채운다', async ({
+  page,
+  server,
+}) => {
+  const { fake, held } = await waitForSave(page, server, ({ save }) => save)
+  server.expireTokens()
+  // 처음과, 1초와 2초 뒤에 다시 보낸 저장이 모두 갱신에서 막힌다.
+  server.next('refresh', disconnect, disconnect, disconnect)
+  held.release()
+  await expect(problem(page)).toHaveText(TRY_LATER, { timeout: 10_000 })
+  await expectValues(page, EDITED)
+  await expect(edit(page).submit).toHaveAccessibleDescription(/저장하지 않았어요/)
+  await pressSettles(page)
+  await edit(page).submit.click()
+  await expect(toast(page, TOAST)).toBeVisible()
+  await expect(page).toHaveURL(DETAIL)
+  await expect(parts(page).detail).toContainText('2027-02-11 (목)부터 평소처럼 운영해요.')
+  await expectNeverAsked(server)
+  expect(fake.saved('n2').length).toBeGreaterThan(0)
+})
+
+test('저장 중에 나갔다가 다시 연 수정에서, 503 뒤에 저절로 다시 보낸 저장의 결과를 모르면 저장하지 않았다고 하지 않는다', async ({
+  page,
+  server,
+}) => {
+  const { fake, held } = await waitForSave(page, server, () => disconnect)
+  // 붙든 저장만 503이고 1초 뒤에 다시 보낸 것은 끊긴다.
+  server.next('n2', unavailable)
+  held.release()
+  await expect(edit(page).again).toHaveText(AGAIN, { timeout: 10_000 })
+  await expectValues(page, EDITED)
+  await expect(problem(page)).toHaveCount(0)
+  await expect(page.getByRole('main')).not.toContainText('저장하지 않았어요')
+  expect(fake.saved('n2')).toHaveLength(2)
+  await expectNeverAsked(server)
+})
+
 test('저장 중에 나가 목록을 처음 읽는 사이 저장이 끝나면 새로 읽어 고친 제목을 보이고, 앞의 목록이 늦게 와도 덮지 않는다', async ({
   page,
   server,

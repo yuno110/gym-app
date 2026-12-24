@@ -127,9 +127,14 @@ type FormProps = {
   reread: () => Promise<unknown>
 }
 
-/** 앞의 저장이 거절된 것을 이 화면에서 누른 것처럼 다룬다. */
-const refusedState = (code: string): CommandState =>
-  errorHandling(code) === 'try-later' ? { kind: 'busy' } : { kind: 'rejected', code }
+/**
+ * 앞의 저장이 거절된 것을 이 화면에서 누른 것처럼 다룬다. 로그인 갱신이 잠시 되지 않아 저장하지 못한 것(session-ended)도
+ * callApi가 503으로 바꾸는 것과 같이 일시 장애다. 로그인이 정말 끝났으면 이 화면이 없다.
+ */
+function refusedState(code: string): CommandState {
+  const handling = errorHandling(code)
+  return handling === 'try-later' || handling === 'session-ended' ? { kind: 'busy' } : { kind: 'rejected', code }
+}
 
 function EditForm({ notice, detail, waited, reread }: FormProps) {
   const center = useCenterScope()!
