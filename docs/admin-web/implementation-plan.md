@@ -160,7 +160,7 @@ admin-gym-webapp/
 ├─ .env.example, README.md, vite.config.ts, playwright.config.ts
 ```
 
-- **방향** · `features`는 다른 `features`를 직접 부르지 않는다. 함께 쓰는 것은 `ui`, `forms`, `lib`로 올린다. 예외는 이 계획에 적힌 것(예: `ClassFields.tsx`, `RuleFields.tsx`, `TemporaryPasswordDialog.tsx`)뿐이다.
+- **방향** · `features`는 다른 `features`를 직접 부르지 않는다. 함께 쓰는 것은 `ui`, `forms`, `lib`로 올린다. 예외는 이 계획에 적힌 것(예: `ClassFields.tsx`, `RuleFields.tsx`, `TemporaryPasswordDialog.tsx`, 수업 종류의 조회 `class-types-queries.ts`)뿐이다.
 - 생성 코드는 `../contracts/generated/admin`에서 가져오고 고치지 않는다. 화면 파일은 생성 함수를 직접 부르지 않고 같은 폴더의 `*-queries.ts`나 변경 훅을 거친다.
 - 단위 시험은 대상 파일 옆에 `*.test.ts`로 둔다.
 
@@ -527,7 +527,8 @@ type Outcome<R> =
 | `CommandNotice` | 확인창 없이 바로 저장할 때 화면 위쪽에 두는 같은 안내 | 3-1 | AW-23·29·41처럼 바로 저장하는 화면 |
 | `ReasonField` | 앱 관리자 사유. 확인창 밖에서 받을 때만 직접 쓴다 | 3-1 | 위 사유 표의 화면 |
 | `forms`의 칸(`TextField`, `NumberField`, `DateField`, `TimeField`, `SelectField`, `ChoiceField`, `ChecksField`), `FormPane`, `FormBody`, `ErrorSummary`, `FormBar`, `useLeaveGuard` | 입력 화면 | 3-1 | 3-1 뒤의 모든 입력 화면. 로그인(1-3)과 회원 검색(2-2)은 쓰지 않는다 |
-| `ClassFields` | 수업의 공통 칸 | 3-4 | AW-21·23·29 |
+| `ClassFields` | 수업의 공통 칸. 종류, 글자 칸 셋, 인원, 노출로 나뉜다 | 3-4 | AW-21·23·29 |
+| `class-draft` | 수업 개설에서 적던 값을 종류를 만드는 동안 맡아 두기 | 3-4 | AW-21·24 |
 | `CancelBookingDialog` | 대리 취소 | 4-2 | AW-13·22 |
 | `PermissionPicker` | 권한 12개 고르기 | 6-1 | AW-52·53 |
 | `LoginIdField`, `TemporaryPasswordDialog` | 아이디 칸, 임시 비밀번호 | 6-1 | AW-52·53·75·76 |
