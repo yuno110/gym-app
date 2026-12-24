@@ -610,9 +610,10 @@ test.describe('AW-11 승인과 거절', () => {
       await page.mouse.move(x, y)
       const clicks = await page.evaluateHandle((frozen) => {
         const clicks: { pressed: number; handled: number }[] = []
+        // 창의 틀이 막은 누름은 여기까지 오지 않으므로 먼저 적는다.
+        addEventListener('click', ({ timeStamp }) => clicks.push({ pressed: timeStamp, handled: performance.now() }), true)
         // 화면이 처리한 바로 뒤에 멈춘다.
-        addEventListener('click', ({ timeStamp }) => {
-          clicks.push({ pressed: timeStamp, handled: performance.now() })
+        addEventListener('click', () => {
           const until = performance.now() + frozen
           while (clicks.length === 1 && performance.now() < until);
         })
@@ -635,6 +636,24 @@ test.describe('AW-11 승인과 거절', () => {
     })
   }
 
+  test('AW-11 approve-history: 둘째 창은 나온 지 0.7초 뒤에 눌러도 받지 않고, 1초 넘게 멈췄다 누르면 보낸다', async ({ page, server }) => {
+    useRequests(server)
+    await openReview(page, server, 'j3')
+    await radio(page, '예전 기록 1').check()
+    server.forget()
+    await parts(page).approve.click()
+    await press(page, '다음')
+    await expect(dialog(page, HISTORY)).toBeVisible()
+    // 창의 틀은 0.5초가 지나면 받는다. 이 창만 1초를 센다(holdUntilShown).
+    await page.waitForTimeout(700)
+    await press(page, '이어서 승인')
+    await page.waitForTimeout(HAND_STOPS)
+    expect(server.calls()).toEqual([])
+    await press(page, '이어서 승인')
+    await expect(parts(page).name).toHaveText('정보기 회원을 승인했어요')
+    expect(read(server, 'approve')).toBe(1)
+  })
+
   test('AW-11 approve-history: 새 창을 그리는 사이에만 화면이 멈춰도 보지 못한 창의 승인을 보내지 않는다', async ({ page, server }) => {
     useRequests(server)
     await openReview(page, server, 'j3')
@@ -646,8 +665,9 @@ test.describe('AW-11 승인과 거절', () => {
     await page.mouse.move(x, y)
     const clicks = await page.evaluateHandle(() => {
       const clicks: { pressed: number; handled: number }[] = []
-      addEventListener('click', ({ timeStamp }) => {
-        clicks.push({ pressed: timeStamp, handled: performance.now() })
+      // 창의 틀이 막은 누름은 여기까지 오지 않으므로 먼저 적는다.
+      addEventListener('click', ({ timeStamp }) => clicks.push({ pressed: timeStamp, handled: performance.now() }), true)
+      addEventListener('click', () => {
         if (clicks.length > 1) return
         // 앱이 누름을 처리하며 부른 것의 뒤에 불린다. 새 창을 그리기 바로 앞이다.
         requestAnimationFrame(() => {
