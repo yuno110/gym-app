@@ -19,12 +19,6 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/src/app/NotOpenPage.tsx*', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: "export { NotOpenPage } from '/e2e/fake/LookupPage.tsx'" }),
   )
-  // 진짜 화면처럼 목록과 상세의 주소가 같은 화면을 그리게 한다.
-  await page.route('**/src/app/routes.tsx*', async (route) => {
-    const response = await route.fetch()
-    const code = await response.text()
-    await route.fulfill({ response, body: code.replaceAll(/notOpen\("공지 (목록|상세)"\)/g, 'notOpen("공지")') })
-  })
 })
 
 const useCount = (page: Page, count: number) => page.addInitScript((value) => void (window.lookupCount = value), count)

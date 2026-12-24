@@ -1,0 +1,72 @@
+import { z } from 'zod'
+import { publishAnnouncement } from '../../../../contracts/generated/admin/sdk.gen.js'
+import type { AnnouncementResult } from '../../../../contracts/generated/admin/types.gen.js'
+import type { Command } from '@/command/run-command'
+import { addProblem, textProblem } from '@/forms/rules'
+import { trimEnds } from '@/lib/text'
+import type { Fact } from '@/ui/FactGrid'
+import { noticeKeeper } from './notice-draft'
+
+/** 빈 입력. 고칠 곳의 요약도 이 차례다. */
+export const EMPTY = { title: '', body: '', pin: 'off' }
+
+export type NoticeForm = typeof EMPTY
+
+export const TITLE = { label: '제목', max: 100 }
+export const BODY = { label: '본문', max: 5000 }
+export const PINS = [
+  { id: 'off', name: '고정 안 함' },
+  { id: 'on', name: '고정' },
+]
+
+/** 앞뒤 공백까지 적은 그대로 보내므로 뺀 글자로 세지 않는다. */
+export const noticeSchema = z
+  .object({ title: z.string(), body: z.string(), pin: z.string() })
+  .superRefine((form, context) => {
+    addProblem(context, 'title', textProblem(form.title, { ...TITLE, empty: '제목을 입력해 주세요.' }))
+    addProblem(context, 'body', textProblem(form.body, { ...BODY, empty: '본문을 입력해 주세요.' }))
+  }) satisfies z.ZodType<NoticeForm>
+
+export const isPinned = ({ pin }: Pick<NoticeForm, 'pin'>) => pin === 'on'
+
+/** 보낼 값. 앱 관리자도 사유를 보내지 않는다. */
+export const noticeInput = (form: NoticeForm) => ({ title: form.title, body: form.body, isPinned: isPinned(form) })
+
+/** 끝났을 때의 결과 알림 */
+export const PUBLISHED = '공지를 게시했어요. 등록된 회원에게 알림이 갔어요.'
+
+/** 게시. noticeSchema를 지난 입력만 준다. 응답을 받지 못하면 누른 화면을 떠났어도 쓰던 글을 맡아 둔다. */
+export function publish(centerId: string, form: NoticeForm): Command<AnnouncementResult> {
+  const input = noticeInput(form)
+  return {
+    operation: 'publish_announcement',
+    centerId,
+    input,
+    confirm: 'reread',
+    rereads: ['notices'],
+    lost: noticeKeeper(centerId, form, true),
+    label: { name: trimEnds(form.title), done: PUBLISHED },
+    send: (options, requestId) => publishAnnouncement({ ...options, path: { centerId }, body: { ...input, requestId } }),
+  }
+}
+
+/** 확인창에는 본문의 앞부분만 보인다. 빈 줄이 이어져도 창이 길어지지 않게 줄바꿈은 빈칸 하나로 보인다. */
+const SHOWN = 60
+
+export function noticeFacts(form: NoticeForm): Fact[] {
+  const letters = [...trimEnds(form.body).replaceAll(/\s+/g, ' ')]
+  return [
+    { name: '제목', lines: [form.title] },
+    { name: '고정', lines: [PINS.find(({ id }) => id === form.pin)!.name] },
+    { name: '본문', lines: [letters.slice(0, SHOWN).join('') + (letters.length > SHOWN ? '…' : '')] },
+  ]
+}
+
+export const publishEffects = (form: NoticeForm) => ({
+  title: '게시하면',
+  lines: [
+    '등록된 회원 모두에게 공지사항 등록 알림이 가요. 연결이 끊긴 회원에게는 가지 않아요.',
+    '알림은 게시할 때 한 번만 가요. 나중에 고쳐도 다시 가지 않아요.',
+    isPinned(form) ? '회원 앱 공지사항 탭의 맨 위에 바로 보여요.' : '회원 앱 공지사항 탭에 바로 보여요.',
+  ],
+})

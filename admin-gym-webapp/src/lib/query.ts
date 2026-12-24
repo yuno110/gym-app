@@ -37,6 +37,9 @@ export type QueryName =
   | 'candidateMember'
   | 'approvedLink'
   | 'pendingCount'
+  // 4-4 공지 목록, 공지 한 건
+  | 'notices'
+  | 'notice'
 
 export type Condition = string | number | boolean | null
 

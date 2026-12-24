@@ -9,6 +9,8 @@ import { ClassNewPage } from '@/features/classes/ClassNewPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
+import { NoticeFormPage } from '@/features/notices/NoticeFormPage'
+import { NoticesPage } from '@/features/notices/NoticesPage'
 import { PassNewPage } from '@/features/passes/PassNewPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
@@ -99,11 +101,11 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/class-templates/:classTemplateId/edit', element: notOpen('템플릿 수정') },
               ]),
               need(['notice_read'], [
-                { path: '/centers/:centerId/notices', element: notOpen('공지 목록') },
-                { path: '/centers/:centerId/notices/:announcementId', element: notOpen('공지 상세') },
+                { path: '/centers/:centerId/notices', element: <NoticesPage /> },
+                { path: '/centers/:centerId/notices/:announcementId', element: <NoticesPage /> },
               ]),
               need(['notice_manage'], [
-                { path: '/centers/:centerId/notices/new', element: notOpen('공지 작성') },
+                { path: '/centers/:centerId/notices/new', element: <NoticeFormPage /> },
                 { path: '/centers/:centerId/notices/:announcementId/edit', element: notOpen('공지 수정') },
               ]),
               need(['head'], [
