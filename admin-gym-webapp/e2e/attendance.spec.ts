@@ -38,7 +38,7 @@ const dialog = (page: Page) => page.getByRole('dialog')
 const reason = (page: Page) => dialog(page).getByRole('textbox', { name: /^사유/ })
 const expectNow = (page: Page, name: string, now: string) =>
   expect(state(page, name)).toHaveAccessibleName(`${name} 출석, 지금 ${now}`)
-/** 줄이 밀린 바로 뒤에 누른 것은 받지 않는 0.5초를 넘긴다. */
+/** 줄이 밀린 바로 뒤에 누른 것은 받지 않는 0.5초를 넘긴다. look으로 창의 크기를 바꾼 뒤에 명단의 버튼을 누를 때도 부른다. */
 const rowsSettle = (page: Page) => page.waitForTimeout(600)
 /** 지금 바꾼 배치를 화면에 그릴 때까지 기다린다. */
 const painted = (page: Page) =>
@@ -150,6 +150,7 @@ test.describe('명단 다시 읽기', () => {
     await expect(mark(page, '허보기', '출석')).toHaveAccessibleDescription(/새로 읽지 못했어요/)
     await tap(page, '허보기', '출석')
     await look(page, [360, 1440])
+    await rowsSettle(page)
     fake.answers.roster = fake.usual.roster
     await button(page, '한예제 출석 다시 읽기').click()
     await expectNow(page, '한예제', '출석')
@@ -258,6 +259,7 @@ test.describe('저장하지 못한 줄', () => {
     await expect(alert).toHaveText('저장하지 못했어요.다시 시도')
     await page.clock.resume()
     await look(page, ALL_WIDTHS)
+    await rowsSettle(page)
     await mark(page, '허보기', '결석').click()
     await expectNow(page, '허보기', '결석')
     await expect(alert).toBeVisible()
@@ -292,6 +294,7 @@ test.describe('저장하지 못한 줄', () => {
       },
     ])
     await look(page, ALL_WIDTHS)
+    await rowsSettle(page)
     await mark(page, '허보기', '출석').click()
     await expectNow(page, '허보기', '출석')
     // 실제로는 저장됐던 때다. 새로 읽은 값은 보이되 화면이 성공이라고 말하지 않는다.
@@ -1196,6 +1199,7 @@ test.describe('누를 수 있는 때와 역할', () => {
     await expect(alert).toHaveText('센터 상태를 확인하지 못했어요. 저장하지 않았어요. 센터 상태를 다시 확인해 주세요.다시 확인')
     await expect(mark(page, '한예제', '결석')).toHaveAttribute('aria-disabled', 'true')
     await look(page, [360, 1440])
+    await rowsSettle(page)
     server.use({ ...HEAD, centers: [{ ...center('head'), centerStatus: 'suspended' }] })
     await button(page, '한예제 출석 다시 확인').click()
     await expect(alert).toHaveText('그사이 센터가 정지됐어요. 저장하지 않았어요. 정지가 풀리면 다시 저장해 주세요.')
