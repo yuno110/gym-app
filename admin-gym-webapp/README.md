@@ -73,7 +73,7 @@ export const useMember = (memberId: string) =>
 | 처음 읽는 중 | `!data && !failed` | `StateBlock loading` |
 | 읽지 못함 | `!data && failed` | `StateBlock error` |
 | 다시 읽지 못함 | `data && failed` | `StateBlock stale`. 내용은 두고 그 내용을 근거로 하는 버튼을 막는다 |
-| 다시 읽는 중 | `data && isFetching` | 내용을 흐리게 하고 `inert`로 막는다 |
+| 다시 읽는 중 | `data && isFetching` | 내용을 흐리게 하고 `inert`로 막는다. 출석처럼 저장한 뒤에도 옆의 줄을 이어서 누르는 화면은 저장 뒤의 다시 읽기만 막지 않는다(`useClassDetail`) |
 
 - 권한이 없거나 조건이 틀려 보내지 않을 조회는 `useCenterQuery`의 마지막에 `{ enabled: false }`를 준다. 그때 `refetch`를 부르면 나가므로 부르지 않는다.
 - `failed`는 `isError && !isFetching`이다. 다시 읽는 동안에는 앞의 실패를 보이지 않는다.

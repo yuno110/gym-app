@@ -1,13 +1,24 @@
 import { UserRound } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { Roster, RosterEntry } from '../../../../contracts/generated/admin/types.gen.js'
+import { allows } from '@/access/permissions'
+import { canWrite, useCenterScope } from '@/access/scope'
+import { commandWords } from '@/command/command-words'
+import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { cn } from '@/lib/utils'
+import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
+import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { ExpandButton } from '@/ui/ExpandButton'
+import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { StateBlock } from '@/ui/StateBlock'
+import { canCheckAt, MARK_NAMES, type Mark } from './attendance-body'
+import { AttendanceButtons } from './AttendanceButtons'
 import { peopleLabel, showsWaiting, type AdminClass } from './class-phase'
+import { useSteadyPress } from './steady-press'
+import { useAttendance, type Fix, type RosterReads, type Tell } from './use-attendance'
 
 const MARKS = {
   present: { sign: '●', name: '출석', tone: 'text-gym-success' },
@@ -16,18 +27,59 @@ const MARKS = {
 }
 const markOf = ({ attendance }: RosterEntry) => MARKS[attendance ?? 'none']
 
+const REFUSED = {
+  changed: { title: '지금은 체크할 수 없는 예약이에요', text: '그사이 예약이 바뀌어 명단을 다시 읽었어요.' },
+  taken: {
+    title: '그사이 출석이 바뀌었어요',
+    text: '다른 사람이 먼저 체크해 명단을 다시 읽었어요. 지금 값을 확인해 주세요.',
+  },
+}
+
 type Props = {
   roster: Roster
   /** 수업 정보를 읽지 못했으면 없다. 그때도 명단은 쓸 수 있다. */
   cls?: AdminClass
+  /** 서버가 수업 정보를 조회한 시각. 모르면 출석 버튼을 켜 둔다. */
+  asOf?: string
+  reads: RosterReads
+  /** 새로 읽지 못했다는 안내의 id */
+  staleId: string
+  /** 보던 날짜와 보기. 거절돼 화면을 다시 열 때 이어 간다. */
+  search: string
   /** 회원 상세의 앞 주소. 회원 조회 권한이 없으면 비운다. */
   membersPath?: string
 }
 
 /** 확정 명단과 대기 명단. 순서는 서버가 준 그대로다. */
-export function RosterList({ roster: { confirmed, waiting }, cls, membersPath }: Props) {
+export function RosterList({ roster, cls, asOf, reads, staleId, search, membersPath }: Props) {
+  const { confirmed, waiting } = roster
   const [opened, setOpened] = useState<string | null>(null)
+  const beforeId = useId()
+  const center = useCenterScope()!
   const cancelled = cls !== undefined && cls.cancelledAt !== null
+  const canMark = allows(center, 'attendance_write') && !cancelled
+  const started = canCheckAt(roster, asOf)
+  const blockedBy = !canWrite(center) ? SUSPENDED_NOTE_ID : reads.failed ? staleId : started ? undefined : beforeId
+
+  const [refused, setRefused] = useState<keyof typeof REFUSED | null>(null)
+  const [fix, setFix] = useState<Fix | null>(null)
+  const tell = useMemo<Tell>(
+    () => ({
+      refused: setRefused,
+      // 다른 줄의 사유 창이 열려 있으면 적던 것을 두고 알리기만 한다.
+      fix: (next) => setFix((now) => now ?? next),
+    }),
+    [],
+  )
+  if (reads.byHand && refused) setRefused(null)
+
+  // 저장하는 사이 명단에서 빠진 줄도 남겨 결과를 받는다. 그리지는 않는다.
+  const [known, setKnown] = useState(confirmed)
+  const gone = known.filter((it) => !confirmed.some(({ bookingId }) => bookingId === it.bookingId))
+  if (confirmed.some((it) => !known.includes(it))) setKnown([...confirmed, ...gone])
+
+  const list = useRef<HTMLUListElement>(null)
+  const steady = useSteadyPress(list)
   const people = cls && !cancelled ? peopleLabel(confirmed.length, cls.capacity) : confirmed.length > 0 && `${confirmed.length}명`
   const isFull = cls !== undefined && !cancelled && confirmed.length >= cls.capacity
   return (
@@ -39,21 +91,47 @@ export function RosterList({ roster: { confirmed, waiting }, cls, membersPath }:
       count={people && <strong className={cn(isFull && 'text-gym-warn')}>{people}</strong>}
       aside={confirmed.length > 0 && <Tally confirmed={confirmed} />}
     >
-      {confirmed.length === 0 ? (
-        <StateBlock kind="empty" icon={UserRound} title={cancelled ? '폐강해서 예약이 모두 취소됐어요' : '확정 예약이 없어요'} />
-      ) : (
-        <ul className="max-sm:grid max-sm:gap-gym-8 sm:border-b sm:border-gym-line">
-          {confirmed.map((entry) => (
-            <Attendee
-              key={entry.bookingId}
-              entry={entry}
-              memberPath={membersPath && `${membersPath}/${entry.centerMemberId}`}
-              open={opened === entry.bookingId}
-              onToggle={() => setOpened(opened === entry.bookingId ? null : entry.bookingId)}
-            />
-          ))}
-        </ul>
+      {canMark && (
+        <div className="flex flex-col gap-gym-12 not-empty:mb-gym-12">
+          {refused && (
+            <Notice tone="warn" title={REFUSED[refused].title}>
+              <p>{REFUSED[refused].text}</p>
+            </Notice>
+          )}
+          {!started && confirmed.length > 0 && (
+            <Notice id={beforeId} title="수업이 시작한 뒤에 출석을 체크할 수 있어요">
+              <p>시작했다면 다시 읽어 주세요.</p>
+            </Notice>
+          )}
+        </div>
       )}
+      {confirmed.length === 0 && (
+        <StateBlock kind="empty" icon={UserRound} title={cancelled ? '폐강해서 예약이 모두 취소됐어요' : '확정 예약이 없어요'} />
+      )}
+      <ul
+        ref={list}
+        {...steady}
+        className={cn('max-sm:grid max-sm:gap-gym-8 sm:border-b sm:border-gym-line', confirmed.length === 0 && 'hidden')}
+      >
+        {[...confirmed, ...gone].map((entry) => (
+          <Attendee
+            key={entry.bookingId}
+            entry={entry}
+            gone={gone.includes(entry)}
+            classId={roster.classId}
+            memberPath={membersPath && `${membersPath}/${entry.centerMemberId}`}
+            open={opened === entry.bookingId}
+            onToggle={() => setOpened(opened === entry.bookingId ? null : entry.bookingId)}
+            canMark={canMark}
+            blockedBy={blockedBy}
+            reads={reads}
+            search={search}
+            tell={tell}
+            fix={fix?.bookingId === entry.bookingId ? fix : null}
+            onFixClose={() => setFix(null)}
+          />
+        ))}
+      </ul>
       {!cancelled && showsWaiting(waiting.length, cls?.waitCapacity ?? 0) && (
         <div className="max-sm:mt-gym-16 sm:min-h-14 sm:pt-gym-16 sm:pb-gym-8">
           <div className="flex items-baseline gap-gym-8">
@@ -102,46 +180,155 @@ function Tally({ confirmed }: Pick<Roster, 'confirmed'>) {
 
 type AttendeeProps = {
   entry: RosterEntry
+  /** 명단에서 빠졌다. 결과를 받을 때까지 남아 있을 뿐 그리지 않는다. */
+  gone: boolean
+  classId: string
   memberPath?: string
   open: boolean
   onToggle: () => void
+  /** 출석 체크 권한이 있다. 없으면 상태를 글자로만 보인다. */
+  canMark: boolean
+  /** 모든 줄이 함께 막힌 까닭이 있는 곳의 id */
+  blockedBy?: string
+  reads: RosterReads
+  search: string
+  tell: Tell
+  /** 이 줄의 사유 창이 열려 있다. */
+  fix: Fix | null
+  onFixClose: () => void
 }
 
 /** 참석자 한 명. 휴대폰에서는 카드이고, 할 일이 있으면 이름을 눌러 펼친다. */
-function Attendee({ entry, memberPath, open, onToggle }: AttendeeProps) {
-  const { name, waitNo } = entry
+function Attendee(props: AttendeeProps) {
+  const { entry, gone, classId, memberPath, open, onToggle, canMark, blockedBy, reads, search, tell, fix, onFixClose } = props
+  const { name, waitNo, attendance } = entry
+  const noteId = useId()
+  const buttons = useRef<HTMLDivElement>(null)
+  const returnTo = {
+    path: `classes/${classId}${search}`,
+    need: 'schedule_read',
+    notice: '출석을 저장하지 못해 권한을 다시 확인했어요',
+  } as const
+  const { busy, value, blocked, note, press, correct } = useAttendance({ entry, gone, classId, reads, returnTo, tell })
   const mark = markOf(entry)
+
+  function pressNote(onPress: () => void) {
+    // 누른 버튼이 사라지므로 초점을 그 값의 출석 버튼에 둔다.
+    buttons.current?.querySelectorAll('button')[value === 'absent' ? 1 : 0]?.focus()
+    onPress()
+  }
+
   return (
-    <li className="flex min-h-15.5 flex-wrap items-center gap-x-gym-8 py-gym-8 max-sm:rounded-gym-16 max-sm:bg-gym-surface max-sm:pr-gym-12 max-sm:pl-gym-16 sm:min-h-gym-row-min sm:border-t sm:border-gym-line">
-      <div className="min-w-0 flex-1 sm:pt-gym-2">
-        {memberPath ? (
-          <>
-            <Link
-              to={memberPath}
-              // 줄의 높이는 그대로 두고 누르는 영역만 44px로 넓힌다.
-              className="relative inline-block text-gym-body-16 font-bold after:absolute after:inset-x-0 after:top-1/2 after:h-gym-touch-min after:-translate-y-1/2 hover:underline max-sm:hidden"
+    <>
+      {!gone && (
+        <li className="flex min-h-15.5 flex-wrap items-center gap-x-gym-8 py-gym-8 max-sm:rounded-gym-16 max-sm:bg-gym-surface max-sm:pr-gym-12 max-sm:pl-gym-16 sm:min-h-gym-row-min sm:border-t sm:border-gym-line">
+          <div className="min-w-0 flex-1 sm:pt-gym-2">
+            {memberPath ? (
+              <>
+                <Link
+                  to={memberPath}
+                  // 줄의 높이는 그대로 두고 누르는 영역만 44px로 넓힌다.
+                  className="relative inline-block text-gym-body-16 font-bold after:absolute after:inset-x-0 after:top-1/2 after:h-gym-touch-min after:-translate-y-1/2 hover:underline max-sm:hidden"
+                >
+                  {name}
+                </Link>
+                <ExpandButton name={name} open={open} onToggle={onToggle} />
+              </>
+            ) : (
+              <p className="text-gym-body-16 font-bold max-sm:py-gym-10">{name}</p>
+            )}
+            {waitNo !== null && (
+              <p className="text-gym-small-13 text-gym-muted max-sm:-mt-gym-10 max-sm:pb-1.25">대기에서 확정</p>
+            )}
+          </div>
+          {canMark ? (
+            <AttendanceButtons
+              ref={buttons}
+              name={name}
+              now={attendance}
+              saving={busy ? value : null}
+              blocked={blocked || blockedBy !== undefined}
+              blockedBy={blockedBy ?? (note ? noteId : undefined)}
+              onPress={press}
+            />
+          ) : (
+            <p className={cn('text-gym-label-14 font-bold whitespace-nowrap', mark.tone)}>
+              <span aria-hidden="true">{mark.sign}</span> {mark.name}
+            </p>
+          )}
+          {memberPath && open && (
+            <div className="mt-gym-10 flex basis-full border-t border-gym-line pt-gym-12 pb-gym-4 sm:hidden">
+              <ActionLink to={memberPath} aria-label={`${name} 회원 보기`}>
+                회원 보기
+              </ActionLink>
+            </div>
+          )}
+          {canMark && note && (
+            <div
+              role="alert"
+              data-attendance
+              className="flex basis-full items-center justify-between gap-gym-12 pt-gym-8 pb-gym-4 text-gym-label-14 font-semibold text-gym-warn"
             >
-              {name}
-            </Link>
-            <ExpandButton name={name} open={open} onToggle={onToggle} />
-          </>
-        ) : (
-          <p className="text-gym-body-16 font-bold max-sm:py-gym-10">{name}</p>
-        )}
-        {waitNo !== null && (
-          <p className="text-gym-small-13 text-gym-muted max-sm:-mt-gym-10 max-sm:pb-1.25">대기에서 확정</p>
-        )}
-      </div>
-      <p className={cn('text-gym-label-14 font-bold whitespace-nowrap', mark.tone)}>
-        <span aria-hidden="true">{mark.sign}</span> {mark.name}
-      </p>
-      {memberPath && open && (
-        <div className="mt-gym-10 flex basis-full border-t border-gym-line pt-gym-12 pb-gym-4 sm:hidden">
-          <ActionLink to={memberPath} aria-label={`${name} 회원 보기`}>
-            회원 보기
-          </ActionLink>
-        </div>
+              <p id={noteId}>{note.text}</p>
+              {note.button && (
+                <ActionButton
+                  busy={note.button.busy}
+                  aria-label={`${name} 출석 ${note.button.label}`}
+                  onClick={() => pressNote(note.button!.onPress)}
+                  className="shrink-0"
+                >
+                  {note.button.label}
+                </ActionButton>
+              )}
+            </div>
+          )}
+        </li>
       )}
-    </li>
+      <FixDialog
+        name={name}
+        fix={fix}
+        onClose={onFixClose}
+        onRun={(reason) => {
+          onFixClose()
+          correct(fix!, reason)
+        }}
+      />
+    </>
+  )
+}
+
+const FIX_WORDS = commandWords('저장', { run: '바꾸기' })
+/** 창은 사유만 받는다. 실행하면 바로 닫히고 저장 중과 결과는 그 줄에 나온다. */
+const NOT_SENT = { state: { kind: 'idle' }, reset: () => {} } as const
+const WHY = {
+  late: {
+    title: '그사이 다른 사람이 출석을 체크했어요',
+    text: '저장하지 않았어요. 바꾸려면 지금 값을 확인하고 사유를 적어 주세요.',
+  },
+  reason: { title: '사유를 다시 적어 주세요', text: '저장하지 않았어요.' },
+}
+
+type FixDialogProps = { name: string; fix: Fix | null; onClose: () => void; onRun: (reason: string) => void }
+
+/** 앱 관리자가 이미 체크한 출석을 바꿀 때의 사유 창 */
+function FixDialog({ name, fix, onClose, onRun }: FixDialogProps) {
+  // 닫히는 동안에도 앞의 내용을 둔다.
+  const [last, setLast] = useState(fix)
+  if (fix && fix !== last) setLast(fix)
+  const change = ({ seen, value }: { seen: Mark; value: Mark }) => `${MARK_NAMES[seen]}에서 ${MARK_NAMES[value]}으로`
+  return (
+    <ConfirmDialog
+      title="출석을 바꿀까요?"
+      open={fix !== null}
+      onClose={onClose}
+      command={NOT_SENT}
+      onRun={onRun}
+      words={FIX_WORDS}
+      facts={last ? [{ name: '회원', lines: [name] }, { name: '출석', lines: [change(last)] }] : []}
+      heads={last?.why && [WHY[last.why]]}
+      howToCheck=""
+      needsReason
+      small
+    />
   )
 }

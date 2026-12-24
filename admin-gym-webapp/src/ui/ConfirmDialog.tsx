@@ -29,7 +29,7 @@ type Props = {
   /** 하면 생기는 일의 제목과 줄 */
   effects?: { title: string; lines: string[] }
   /** 막지 않고 미리 알릴 말. 실행 버튼의 설명으로도 읽힌다. */
-  heads?: string[]
+  heads?: (string | { title: string; text: string })[]
   /** 알리기만 하고 고칠 것이 없으면 plain이다. */
   headTone?: ComponentProps<typeof Notice>['tone']
   /** 앱 관리자에게 사유를 받는다. */
@@ -158,9 +158,14 @@ function Body({ state, words, facts, note, effects, heads, headTone = 'warn', re
       <CommandNotice state={state} words={words} rejected={rejected} howToCheck={howToCheck} />
       {heads && canRun && (
         <div id={headsId} className="contents">
-          {heads.map((head) => (
-            <Notice key={head} tone={headTone} title={head} />
-          ))}
+          {heads.map((head) => {
+            const { title, text } = typeof head === 'string' ? { title: head } : head
+            return (
+              <Notice key={title} tone={headTone} title={title}>
+                {text && <p>{text}</p>}
+              </Notice>
+            )
+          })}
         </div>
       )}
       {facts && <FactGrid facts={facts} />}

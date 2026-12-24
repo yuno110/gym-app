@@ -1,6 +1,8 @@
 import type {
   AdminClassList,
   AdminClassListSuccess,
+  AttendanceBody,
+  BookingResultSuccess,
   Roster,
   RosterEntry,
   RosterSuccess,
@@ -85,6 +87,8 @@ const ATTENDEES = [
   ['m3', '김가상'],
   ['m10', '한예제'],
   ['m11', '허보기'],
+  ['m12', '노샘플'],
+  ['m13', '문가상'],
 ] as const
 
 const entry = (classId: string, index: number, centerMemberId: string, name: string, more: Partial<RosterEntry> = {}): RosterEntry => ({
@@ -170,3 +174,52 @@ export function held(answer: Parameters<FakeAuth['always']>[1]) {
   const released = new Promise<void>((resolve) => (release = resolve))
   return { answer: ((route) => released.then(() => answer(route))) as typeof answer, release: () => release() }
 }
+
+type Mark = 'present' | 'absent'
+
+/**
+ * 수업의 두 조회에 더해 출석을 진짜 서버처럼 저장한다. 저장한 값은 다음 명단에 나온다.
+ * answer를 바꾸면 거절하거나 끊을 수 있고, 온 것은 예약과 본문으로 차례로 적힌다.
+ */
+export function serveAttendance(server: FakeAuth, classes = WEEK) {
+  type Answer = Parameters<FakeAuth['always']>[1]
+  const fake = serveClasses(server, classes)
+  const marks = new Map<string, Mark>()
+  const cancelled = new Set<string>()
+  const sent: { bookingId: string; body: AttendanceBody }[] = []
+  const rosterNow = (it: AdminClass) => {
+    const roster = rosterOf(it)
+    const confirmed = roster.confirmed
+      .filter(({ bookingId }) => !cancelled.has(bookingId))
+      .map((entry) => ({ ...entry, attendance: marks.get(entry.bookingId) ?? entry.attendance }))
+    return { ...roster, confirmed }
+  }
+  fake.answers.roster = fake.usual.roster = (route) => {
+    const found = classes.find(({ classId }) => route.request().url().endsWith(`/classes/${classId}/roster`))
+    return found ? succeed<RosterSuccess>(rosterNow(found))(route) : reject(403, 'ACCESS_DENIED')(route)
+  }
+  const save: Answer = (route) => {
+    const bookingId = new URL(route.request().url()).pathname.split('/').at(-2)!
+    marks.set(bookingId, (route.request().postDataJSON() as AttendanceBody).attendance)
+    return succeed<BookingResultSuccess>({ bookingId })(route)
+  }
+  const attendance = {
+    ...fake,
+    /** 다른 사람이 체크했거나 예약이 취소된 것처럼 서버의 값을 바꾼다. */
+    marks,
+    cancelled,
+    sent,
+    save,
+    /** 예약마다의 답. 정하지 않으면 저장한다. */
+    replies: new Map<string, Answer>(),
+  }
+  server.always('attendance', (route) => {
+    const bookingId = new URL(route.request().url()).pathname.split('/').at(-2)!
+    sent.push({ bookingId, body: route.request().postDataJSON() as AttendanceBody })
+    return (attendance.replies.get(bookingId) ?? save)(route)
+  })
+  return attendance
+}
+
+/** 열 명이 모두 확인 전인 진행 중 수업 */
+export const TEN = adminClass('k14', at(12, '19:00'), '저녁 매트 베이직', { confirmedCount: 10 })

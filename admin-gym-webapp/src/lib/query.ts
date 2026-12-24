@@ -83,6 +83,13 @@ export function rereadQueries(centerId: string | null, names: readonly QueryName
   })
 }
 
+/** 이 센터의 조회를 마지막으로 읽어 온 때. 변경이 끝난 뒤 새로 읽은 것인지 가를 때 쓴다. 읽은 적이 없으면 0이다. */
+export function readAtOf(centerId: string, name: QueryName, ...conditions: Condition[]): number {
+  const isIt = ({ queryKey: [area, , , itsCenterId, ...rest] }: { queryKey: readonly unknown[] }) =>
+    area === 'center' && itsCenterId === centerId && JSON.stringify(rest) === JSON.stringify([name, ...conditions])
+  return Math.max(0, ...queryClient.getQueryCache().findAll({ predicate: isIt }).map(({ state }) => state.dataUpdatedAt))
+}
+
 /** 센터를 바꾸거나 나올 때 앞 센터의 조회를 취소하고 지운다. */
 export function dropCenterQueries() {
   const filter = { queryKey: ['center'] }
