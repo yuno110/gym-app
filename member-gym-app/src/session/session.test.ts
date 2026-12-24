@@ -316,6 +316,21 @@ test('02가 ACCESS_DENIED면 이번 세션을 끝내고 로그인 화면에 알�
   assert.equal(phone.disk.login, null);
 });
 
+test('회원 화면에서 02로 다시 확인해 회원이 아니면 이번 로그인을 끝내고, 모르면 그대로 둔다', async () => {
+  for (const [answer, expected] of [
+    [success({ registered: true }), 'signed-in'],
+    [lost, 'signed-in'],
+    [success({ registered: false }), 'stopped'],
+    [rejected('ACCESS_DENIED', 403), 'signed-out'],
+  ] as const) {
+    const { server, session } = await signIn();
+    server.api.signupStatus = async () => (server.calls.push('02'), answer);
+    assert.equal(await session.confirmMember(), answer);
+    assert.equal(session.getState().kind, expected);
+    assert.deepEqual(server.calls, expected === 'signed-in' ? ['02'] : ['02', 'E1 R1']);
+  }
+});
+
 test('로그아웃은 종료 의사 저장 → E1 → 자료 지우기 순서다', async () => {
   const { server, phone, session } = await signIn();
   phone.log.length = 0;

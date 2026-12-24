@@ -103,6 +103,11 @@ export function shortDateLabel(date: string, today: string): string {
   return `${prefix}${month}월 ${day}일`;
 }
 
+/** 서버가 준 시각의 한국 날짜. 1월 18일 */
+export function koreanDateLabel(time: string, today: string): string {
+  return shortDateLabel(koreanTime(time).slice(0, 10), today);
+}
+
 /** 1월 18일 (월) */
 export function dateLabel(date: string, today: string): string {
   return `${shortDateLabel(date, today)} (${WEEKDAYS[utc(date).getUTCDay()]})`;

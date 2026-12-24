@@ -8,6 +8,8 @@ import {
 } from '@tanstack/react-query';
 
 import type {
+  AnnouncementDetail,
+  Announcements,
   CalendarDays,
   CenterSearch,
   ClassDetail,
@@ -18,6 +20,7 @@ import type {
   PassHistory,
   PassList,
   Schedule,
+  SignupStatus,
 } from '../../../contracts/generated/member';
 import type { CallOptions, LoginOwner, MemberResult } from '../api/auth-tokens';
 import type { ApiResult } from '../api/result';
@@ -96,6 +99,24 @@ export const ACCESS_LOST = 'access-lost';
  */
 export const NOTHING_LEFT = 'nothing-left';
 
+/** 센터가 공지를 닫았다(26·27의 STATE_CHANGED). */
+export const NOTICES_CLOSED = 'notices-closed';
+/** 공지를 볼 수 없다는 답을 받고 까닭을 확인하는 중이다. 확인할 때까지 전에 받은 내용을 가린다. */
+export const NOTICE_CHECKING = 'notice-checking';
+/** 센터는 그대로인데 이 공지만 볼 수 없다. */
+export const NOTICE_DENIED = 'notice-denied';
+/** 센터가 지운 공지다. */
+export const NOTICE_DELETED = 'notice-deleted';
+
+/** 공지 상세(27)를 읽은 결과 */
+export type NoticeRead =
+  | AnnouncementDetail
+  | typeof ACCESS_LOST
+  | typeof NOTICES_CLOSED
+  | typeof NOTICE_CHECKING
+  | typeof NOTICE_DENIED
+  | typeof NOTICE_DELETED;
+
 /** 서버가 받는 가장 늦은 날짜. 예정된 일정은 여기까지 한 번에 읽는다. */
 const LAST_DAY = '9999-12-31';
 
@@ -117,6 +138,8 @@ type Options = {
   ): Promise<MemberResult<T>>;
   /** 처음부터 다시 읽을 때 부른다. A5의 답을 잃은 뒤에도 다시 갱신할 수 있게 한다. */
   allowRenewal(): void;
+  /** 02로 지금도 회원인지 확인한다. 회원이 아니면 로그인을 끝내는 일까지 한다. */
+  confirmMember(): Promise<MemberResult<SignupStatus>>;
   api: {
     listMyCenters(accessToken: string, signal: AbortSignal): Promise<ApiResult<MyCenters>>;
     searchCenters(
@@ -163,6 +186,17 @@ type Options = {
       signal: AbortSignal,
     ): Promise<ApiResult<DisconnectPreview>>;
     getProfile(accessToken: string, signal: AbortSignal): Promise<ApiResult<MyProfile>>;
+    listNotices(
+      accessToken: string,
+      centerId: string,
+      signal: AbortSignal,
+    ): Promise<ApiResult<Announcements>>;
+    getNotice(
+      accessToken: string,
+      centerId: string,
+      announcementId: string,
+      signal: AbortSignal,
+    ): Promise<ApiResult<AnnouncementDetail>>;
   };
 };
 
@@ -170,7 +204,13 @@ type Options = {
  * 로그인한 회원의 조회. 키는 [계정 U, 세션 S, ...]로 시작하고, 센터의 것은 그 뒤에 센터 C가 온다.
  * 키가 다르면 다른 칸이라, 늦게 온 이전 센터의 응답이 지금 센터의 화면에 들어올 수 없다.
  */
-export function createMemberQueries({ client, call, allowRenewal, api }: Options) {
+export function createMemberQueries({
+  client,
+  call,
+  allowRenewal,
+  confirmMember,
+  api,
+}: Options) {
   const centersKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'my-centers'];
   const searchKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'search'];
   const profileKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'profile'];
@@ -180,6 +220,17 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
     'center',
     centerId,
   ];
+  // 예약이나 홀딩이 바뀌어도 공지는 그대로라서, 그때 함께 다시 읽거나 버리지 않게 따로 둔다.
+  const noticesKey = ({ userId, sessionId }: LoginOwner, centerId: string) => [
+    userId,
+    sessionId,
+    'notices',
+    centerId,
+  ];
+  const removeCenter = (owner: LoginOwner, centerId: string) => {
+    client.removeQueries({ queryKey: centerKey(owner, centerId) });
+    client.removeQueries({ queryKey: noticesKey(owner, centerId) });
+  };
 
   async function read<T>(request: (accessToken: string) => Promise<ApiResult<T>>): Promise<T> {
     // 토큰 갱신(A5)이 끊긴 것은 다시 보내지 않는다. 서버가 이미 쓴 갱신 토큰을 또 받으면 로그인을 끝낸다.
@@ -272,15 +323,41 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
       queryFn: ({ signal }) => read((token) => api.listMyCenters(token, signal)),
     });
 
-  /** 09를 새로 읽어 한국의 오늘을 얻는다. 이미 읽는 중이면 그 답을 함께 기다린다. */
-  async function readToday(owner: LoginOwner): Promise<string> {
+  /** 다른 조회에 필요한 09를 새로 읽는다. 이미 읽는 중이면 그 답을 함께 기다린다. */
+  async function readCenters(owner: LoginOwner): Promise<MyCenters> {
     try {
-      return (await client.fetchQuery({ ...centers(owner), staleTime: 0 })).today;
+      return await client.fetchQuery({ ...centers(owner), staleTime: 0 });
     } catch (error) {
       if (!(error instanceof ReadError) || error.lost !== 'network') throw error;
       // 09가 이미 여러 번 다시 보낸 뒤다. 부른 조회가 그만큼을 또 되풀이하지 않게 한다.
       throw new ReadError({ kind: 'no-response', reason: 'network' }, 'timeout');
     }
+  }
+
+  /** 센터가 공지를 닫아 거절됐으면(26·27의 STATE_CHANGED) 09도 다시 읽는다. */
+  async function readNotices<T>(owner: LoginOwner, work: () => Promise<T>) {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof ReadError) || error.code !== 'STATE_CHANGED') throw error;
+      void client.invalidateQueries({ queryKey: centersKey(owner) });
+      return NOTICES_CLOSED;
+    }
+  }
+
+  /**
+   * 27의 ACCESS_DENIED만으로는 까닭을 알 수 없다. 02를 한 번, 이어서 09를 읽어 정한다.
+   * 확인하지 못하면 오류로 끝나고, 27부터 다시 읽을 때 새로 확인한다.
+   */
+  async function explainDenial(owner: LoginOwner, centerId: string) {
+    const member = await confirmMember();
+    if (member.kind !== 'success') {
+      throw new ReadError(member, member.kind === 'no-response' ? member.reason : undefined);
+    }
+    // 회원이 아니면 confirmMember가 이미 로그인을 끝내고 있다.
+    if (!member.data.registered) throw new ReadError({ kind: 'dropped' });
+    const { active } = await readCenters(owner);
+    return active.some((center) => center.centerId === centerId) ? NOTICE_DENIED : ACCESS_LOST;
   }
 
   let network: string | null | undefined;
@@ -497,7 +574,7 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
       queryOptions({
         queryKey: [...centerKey(owner, centerId), 'upcoming'],
         queryFn: async ({ signal }) => {
-          const today = await readToday(owner);
+          const { today } = await readCenters(owner);
           if (today >= LAST_DAY) return [];
           const range = { fromDate: today, untilDate: LAST_DAY };
           return await readSchedule(owner, centerId, range, 'upcoming', signal);
@@ -511,6 +588,41 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
       return queryOptions({
         queryKey: [...centerKey(owner, centerId), 'past', month, untilDate],
         queryFn: ({ signal }) => readSchedule(owner, centerId, range, 'past', signal),
+      });
+    },
+
+    /** 26 */
+    notices: (owner: LoginOwner, centerId: string) =>
+      queryOptions({
+        queryKey: [...noticesKey(owner, centerId), 'list'],
+        queryFn: ({ signal }) =>
+          readNotices(owner, () =>
+            readInCenter(owner, (token) => api.listNotices(token, centerId, signal)),
+          ),
+      }),
+
+    /** 27 */
+    notice: (owner: LoginOwner, centerId: string, announcementId: string) => {
+      const queryKey = [...noticesKey(owner, centerId), 'detail', announcementId];
+      return queryOptions({
+        queryKey,
+        queryFn: ({ signal }): Promise<NoticeRead> =>
+          readNotices(owner, async () => {
+            try {
+              return await read((token) => api.getNotice(token, centerId, announcementId, signal));
+            } catch (error) {
+              const code = error instanceof ReadError ? error.code : undefined;
+              if (code === 'ANNOUNCEMENT_DELETED') return NOTICE_DELETED;
+              if (code !== 'ACCESS_DENIED') throw error;
+            }
+            // 확인하는 동안 보이던 내용을 바로 가린다. 이미 볼 수 없다고 알린 뒤면 그 안내를 그대로 둔다.
+            if (!signal.aborted) {
+              client.setQueryData<NoticeRead>(queryKey, (shown) =>
+                shown === NOTICE_DENIED ? shown : NOTICE_CHECKING,
+              );
+            }
+            return await explainDenial(owner, centerId);
+          }),
       });
     },
 
@@ -557,12 +669,12 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
         (mine) =>
           mine && { ...mine, active: mine.active.filter((center) => center.centerId !== centerId) },
       );
-      client.removeQueries({ queryKey: centerKey(owner, centerId) });
+      removeCenter(owner, centerId);
     },
 
     /** 떠난 센터의 내용을 지운다. 아직 오지 않은 응답도 함께 버려진다. */
     forgetCenter(owner: LoginOwner, centerId: string) {
-      client.removeQueries({ queryKey: centerKey(owner, centerId) });
+      removeCenter(owner, centerId);
     },
   };
 }
