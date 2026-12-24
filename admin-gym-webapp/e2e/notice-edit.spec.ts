@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
-import type { AdminCentersSuccess } from '../../contracts/generated/admin/types.gen.js'
+import type { AdminCentersSuccess, AnnouncementDetailSuccess, AnnouncementsSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, disconnect, HEAD, reject, succeed, type FakeAuth } from './fake/auth'
+import { enterFromList, staffCenter } from './fake/centers'
+import { held as heldAnswer } from './fake/classes'
 import { holdClock, passUntil } from './fake/commands'
 import { leaveTo, move } from './fake/frame'
 import { button } from './fake/login'
@@ -467,6 +469,62 @@ for (const [name, answer, text] of [
     await expect(problem(page)).toHaveCount(0)
   })
 }
+
+test('저장 중에 나가 목록을 처음 읽는 사이 저장이 끝나면 새로 읽어 고친 제목을 보이고, 앞의 목록이 늦게 와도 덮지 않는다', async ({
+  page,
+  server,
+}) => {
+  const title = '설 연휴 휴무 기간이 바뀌었어요'
+  const fake = serveNotices(server)
+  await openAsHead(page, server, { path: EDIT })
+  await change(page)
+  await edit(page).title.fill(title)
+  const saving = server.hold('n2')
+  await edit(page).submit.click()
+  await saving.arrived
+  // 서버는 저장하기 전에 목록을 읽었지만 답이 늦다.
+  const before = heldAnswer(succeed<AnnouncementsSuccess>(
+      NOTICES.map(({ announcementId, title, publishedAt, isPinned }) => ({ announcementId, title, publishedAt, isPinned })),
+    ))
+  server.next('announcements', before.answer)
+  await move(page, LIST)
+  await leaveTo(page, parts(page).title, '처리 중인 일이 있어요')
+  await expect(parts(page).list).toContainText('공지를 불러오고 있어요')
+  saving.release()
+  await expect(parts(page).row(title)).toBeVisible()
+  before.release()
+  await page.waitForTimeout(300)
+  await expect(parts(page).row(title)).toBeVisible()
+  await expect(parts(page).row(N2.title)).toHaveCount(0)
+  expect(fake.lists()).toBe(2)
+})
+
+test('센터에 다시 들어와 수정을 처음 읽는 사이 앞의 저장이 끝나면, 저장하기 전의 값이 아니라 저장된 값을 채운다', async ({ page, server }) => {
+  serveNotices(server)
+  await openAsAppAdminInCenter(page, server, { path: EDIT })
+  await change(page)
+  const saving = server.hold('n2')
+  await edit(page).submit.click()
+  await saving.arrived
+  await move(page, '/platform/centers')
+  await leaveTo(page, page.getByRole('heading', { name: '센터 목록', level: 1 }), '처리 중인 일이 있어요')
+  await enterFromList(page, staffCenter('c1'))
+  await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+  // 서버는 저장하기 전에 공지를 읽었지만 답이 늦다. 저장과 요청 이름이 같아 조회가 온 것을 보고 저장을 푼다.
+  const before = heldAnswer(succeed<AnnouncementDetailSuccess>(N2))
+  const reads = () => server.bodies('n2').filter((body) => !body).length
+  const readBefore = reads()
+  server.next('n2', before.answer)
+  await move(page, EDIT)
+  await expect(page.getByRole('main')).toHaveText(`공지 수정${WAITING}`)
+  await expect.poll(reads).toBe(readBefore + 1)
+  saving.release()
+  await expectValues(page, EDITED)
+  before.release()
+  await page.waitForTimeout(300)
+  await expectValues(page, EDITED)
+  await expect(edit(page).submit).toHaveAccessibleDescription(NO_CHANGE)
+})
 
 test('저장 중에 나갔다가 다시 연 수정에서 앞의 저장이 거절된 까닭이 삭제면 목록에서, 정지면 정지로 알린다', async ({ page, server }) => {
   const first = await waitForSave(page, server, ({ save }) => save)

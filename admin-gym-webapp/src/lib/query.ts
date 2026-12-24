@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, type Query } from '@tanstack/react-query'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -75,15 +75,19 @@ export function dropUnwatchedQueries() {
 /**
  * 변경이 끝난 뒤 이 이름의 조회를 다시 읽는다. 보고 있는 것은 바로, 나머지는 다음에 열 때 읽는다.
  * 센터의 변경이면 그 센터의 조회만이다. 다른 센터로 옮겨 갔으면 아무것도 읽지 않는다.
+ *
+ * 읽던 중이면 그 답은 변경 전의 것일 수 있어 버리고 새로 읽는다. invalidateQueries는 자료가 있는 조회만 그렇게 하고,
+ * 처음 읽는 조회는 가던 요청의 답을 새것으로 남긴다. 그래서 처음 읽는 것은 먼저 취소한다. silent를 주면 가던 답을
+ * 기다리던 쪽이 실패하지 않고 새로 읽는 답을 이어 기다린다. 화면에는 계속 읽는 중으로 보인다.
  */
 export function rereadQueries(centerId: string | null, names: readonly QueryName[]) {
-  void queryClient.invalidateQueries({
-    predicate: ({ queryKey: [area, , ...rest] }) => {
-      if (area !== 'center') return names.includes(rest[0] as QueryName)
-      const [, itsCenterId, name] = rest
-      return itsCenterId === centerId && names.includes(name as QueryName)
-    },
-  })
+  const isNamed = ({ queryKey: [area, , ...rest] }: Query) => {
+    if (area !== 'center') return names.includes(rest[0] as QueryName)
+    const [, itsCenterId, name] = rest
+    return itsCenterId === centerId && names.includes(name as QueryName)
+  }
+  void queryClient.cancelQueries({ predicate: (query) => query.state.data === undefined && isNamed(query) }, { silent: true })
+  void queryClient.invalidateQueries({ predicate: isNamed })
 }
 
 /** 이 센터의 조회를 마지막으로 읽어 온 때. 변경이 끝난 뒤 새로 읽은 것인지 가를 때 쓴다. 읽은 적이 없으면 0이다. */
