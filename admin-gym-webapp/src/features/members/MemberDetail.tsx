@@ -1,6 +1,7 @@
 import { RotateCw } from 'lucide-react'
 import { useId } from 'react'
 import type { CenterMember } from '../../../../contracts/generated/admin/types.gen.js'
+import { useMember } from '@/api/shared-queries'
 import { genderLabel } from '@/lib/gender'
 import { phoneLabel } from '@/lib/phone'
 import { cn } from '@/lib/utils'
@@ -11,7 +12,6 @@ import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { BookingList } from './BookingList'
 import { STATUS_CHIP } from './member-status'
-import { useMember } from './members-queries'
 import { PassList } from './PassList'
 
 /** AW-13 회원 상세의 조회. 대리 취소는 4-2, 수강권 상세로 가는 길은 5-1에서 붙인다. */

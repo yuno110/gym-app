@@ -8,6 +8,7 @@ import { useSuspendedCheck } from '@/access/check-suspended'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { noticeLine, suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
+import { useClassTypes } from '@/api/shared-queries'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
 import { classNewOpened, keepMadeType, useClassDraftGuard } from '@/forms/class-draft'
@@ -34,7 +35,6 @@ import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { backToClassNew, createType, hasSameName, MADE, NAME, typeSchema, type TypeForm } from './class-type-form'
-import { useClassTypes } from './class-types-queries'
 
 const CREATE = commandWords('만들기', {
   running: '만드는 중',

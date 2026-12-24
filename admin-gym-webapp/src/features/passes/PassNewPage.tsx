@@ -8,6 +8,7 @@ import { useSuspendedCheck } from '@/access/check-suspended'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
+import { useClassTypes, useMember } from '@/api/shared-queries'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
 import { DateField } from '@/forms/DateTimeField'
@@ -35,7 +36,6 @@ import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { dropPassForm, keepPassForm, readPassForm } from './pass-draft'
 import { EMPTY, issue, ISSUED, NAME, passFacts, passSchema, type PassForm } from './pass-form'
-import { usePassClassTypes, usePassMember } from './passes-queries'
 
 const ISSUE = commandWords('등록')
 const HOW_TO_CHECK = '회원 상세에서 새 수강권이 보이는지 확인해 주세요.'
@@ -67,7 +67,7 @@ function PassNew({ centerMemberId }: { centerMemberId: string }) {
   /** 등록이 거절되기 전에 적던 값. 한 번 채우면 비운다. */
   const [restored] = useState(() => readPassForm(centerId, centerMemberId))
   useEffect(dropPassForm, [])
-  const { data: member, isError, isFetching, refetch } = usePassMember(centerMemberId)
+  const { data: member, isError, isFetching, refetch } = useMember(centerMemberId)
   const failed = isError && !isFetching
 
   /** 누른 버튼이 사라지므로 초점을 제목에 둔다. */
@@ -119,7 +119,7 @@ type FormProps = {
   /** 회원을 새로 읽지 못했거나 그 뒤 다시 읽는 중이다. 아직 등록할 수 있는 회원인지 몰라 막는다. */
   whyStale: string | undefined
   /** 서버가 회원 상태가 바뀌었다고 했다. 회원을 다시 읽는다. */
-  rereadMember: ReturnType<typeof usePassMember>['refetch']
+  rereadMember: ReturnType<typeof useMember>['refetch']
   /** 종류를 다시 읽기 전에 초점을 옮긴다. */
   onRetryTypes: () => void
 }
@@ -162,7 +162,7 @@ function IssueForm({ centerId, member, back, restored, whyStale, rereadMember, o
     if (memberChanged) void rereadMember({ cancelRefetch: false })
   }, [memberChanged, rereadMember])
 
-  const types = usePassClassTypes()
+  const types = useClassTypes()
   const typesFailed = types.isError && !types.isFetching
   // 되살린 값의 종류가 새로 읽은 목록에 없으면 고르지 않은 것으로 되돌린다. 보이지 않는 종류를 보내지 않는다.
   const picked = form.classTypeIds
