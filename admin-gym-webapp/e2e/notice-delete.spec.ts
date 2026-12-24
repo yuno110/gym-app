@@ -96,6 +96,19 @@ test('AW-42 delete: 작은 확인창을 거쳐 한 번 보내면 목록에서 �
   expectNeverAsked(server)
 })
 
+test('지운 뒤 목록을 다시 읽지 못해도 지운 공지는 목록에 없다', async ({ page, server }) => {
+  const fake = serveNotices(server)
+  await openAsHead(page, server, { path: DETAIL })
+  await expect(parts(page).rows).toHaveCount(4)
+  await ask(page)
+  fake.answers.list = unavailable
+  await run(page).click()
+  await expect(page).toHaveURL(LIST)
+  await expect(parts(page).list).toContainText('새로 읽지 못했어요')
+  await expect(parts(page).rows).toHaveCount(3)
+  await expect(parts(page).row(N3.title)).toHaveCount(0)
+})
+
 test('AW-42 delete-error, delete-gone: 503이면 같은 요청으로 잇고, 이미 지워졌으면 목록에서 알린다', async ({ page, server }) => {
   const fake = serveNotices(server)
   await openAsHead(page, server, { path: DETAIL })
@@ -243,13 +256,19 @@ test('거절되면 권한을 확인하고 상세로 돌아와 알리고, 공지 
   expect(fake.erased()).toHaveLength(1)
 })
 
-for (const answer of ['done', 'lost'] as const) {
-  test(`삭제 중에 나갔다가 그 공지를 다시 연 화면에서 ${answer === 'done' ? '끝나면 목록으로 가서' : '결과를 모르게 되면 그 화면에서'} 알린다`, async ({
+const REOPENED = {
+  done: '끝나면 목록으로 가서',
+  lost: '결과를 모르게 되면 그 화면에서',
+  gone: '결과를 모르지만 지워져 있으면 목록으로 가서',
+}
+for (const answer of ['done', 'lost', 'gone'] as const) {
+  test(`삭제 중에 나갔다가 그 공지를 다시 연 화면에서 ${REOPENED[answer]} 알린다`, async ({
     page,
     server,
   }) => {
     const fake = serveNotices(server)
     if (answer === 'lost') fake.answers.erase = disconnect
+    if (answer === 'gone') fake.answers.erase = fake.eraseAndCut
     await openAsHead(page, server, { path: DETAIL })
     await page.setViewportSize(PHONE)
     await ask(page)
@@ -265,7 +284,12 @@ for (const answer of ['done', 'lost'] as const) {
     await expect(parts(page).remove).toHaveText('삭제하는 중')
     await expect(parts(page).remove).toHaveAttribute('aria-disabled', 'true')
     held.release()
-    if (answer === 'done') {
+    if (answer === 'gone') {
+      await expect(parts(page).gone).toHaveText(GONE)
+      await expect(page).toHaveURL(LIST)
+      await expect(parts(page).lostRemove(page.getByRole('main'))).toHaveCount(0)
+      await expect(parts(page).rows).toHaveCount(3)
+    } else if (answer === 'done') {
       await expect(parts(page).gone).toHaveText(GONE)
       await expect(page).toHaveURL(LIST)
       await expect(toast(page, '앞서 보낸 것이 처리됐어요')).toContainText(`${N3.title} · ${TOAST}`)

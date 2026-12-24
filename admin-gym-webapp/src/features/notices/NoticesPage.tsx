@@ -49,6 +49,9 @@ export function NoticesPage() {
 
   const lost = useLostNotice(center.centerId)
   const lostUpdate = useLostNotice(center.centerId, { task: 'update' })
+  /** 목록의 줄에 보이는 제목. 저장됐으면 고친 제목이고 아니면 고치기 전의 제목이다. 목록에 없을 때만 고치던 제목을 쓴다. */
+  const lostUpdateTitle =
+    lostUpdate && (notices?.find((it) => it.announcementId === lostUpdate.announcementId) ?? lostUpdate.form).title
   /** 지워졌는지 모르는 공지. 목록을 보고 다른 공지를 열거나 목록을 다시 읽으면 안내를 거둔다. */
   const lostRemove = useLostNotice(center.centerId, { task: 'delete' })
   const isOpening = useOpeningPress(lostRemove)
@@ -113,7 +116,7 @@ export function NoticesPage() {
               {lostRemove && <LostRemove lost={lostRemove} writable={writable} />}
               {lostUpdate && lostUpdate.announcementId !== announcementId && (
                 <LostUpdate action={<ActionLink to={`${base}/${lostUpdate.announcementId}`}>공지 보기</ActionLink>}>
-                  “{lostUpdate.form.title}” 공지예요.
+                  “{lostUpdateTitle}” 공지예요.
                 </LostUpdate>
               )}
               {lost && (

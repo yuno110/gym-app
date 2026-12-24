@@ -5,7 +5,7 @@ import { holdClock, passUntil } from './fake/commands'
 import { leaveTo, move } from './fake/frame'
 import { button } from './fake/login'
 import { form, LIST, NOTICES, parts, serveNotices, WRITE } from './fake/notices'
-import { handStops, pressSettles } from './fake/press'
+import { drawn, handStops, pressSettles } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { expect, expectReasonStays, look, SIZES, test } from './fake/test'
 
@@ -26,6 +26,8 @@ const DENIED = '공지를 저장하지 않았어요. 내용을 확인하고 다�
 const LOST = '저장됐는지 확인하지 못했어요. 지금 내용을 확인해 주세요.'
 const LOST_TEXT = `${LOST}바뀌지 않았으면 수정을 눌러 다시 저장해 주세요. 고치던 내용은 남아 있어요.`
 const AGAIN = '고치던 내용을 다시 채웠어요지금 저장된 내용과 다른 곳이 있어요. 확인하고 저장해 주세요.'
+const WAITING = '앞서 누른 저장을 처리하고 있어요'
+const TRY_LATER = '잠시 문제가 생겼어요저장하지 않았어요. 잠시 뒤 다시 시도해 주세요.'
 const NO_CHANGE = '바꾼 내용이 없어요.'
 const SUSPENDED = '센터 정지 중에는 조회만 할 수 있어요'
 const REQUEST_ID = expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
@@ -230,6 +232,8 @@ test('AW-41 edit-invalid, edit-error: 빈 칸은 보내지 않고, 400과 503이
   )
   await look(page, WIDTHS)
   await page.setViewportSize(PC)
+  // 막지 않고 알리기만 하는 까닭이라 PC에서는 줄이 화면에 붙지 않는다.
+  await expect(page.locator('[data-form-bar]')).toHaveCSS('position', 'static')
 
   await pressSettles(page)
   await holdClock(page)
@@ -294,6 +298,32 @@ test('AW-41 edit-lost, AW-42 detail-unknown-out: 결과를 모르면 상세에�
   expectNeverAsked(server)
 })
 
+for (const answer of ['out', 'in'] as const) {
+  test(`제목을 바꾼 수정의 결과를 모르면 ${answer === 'in' ? '저장됐을 때는 고친' : '저장되지 않았을 때는 고치기 전의'} 제목으로 불러 목록의 줄에서 찾을 수 있다`, async ({
+    page,
+    server,
+  }) => {
+    const fake = serveNotices(server)
+    fake.answers.save = answer === 'in' ? fake.saveAndCut : disconnect
+    await openAsHead(page, server, { path: EDIT })
+    await change(page)
+    await edit(page).title.fill('고친 제목')
+    // 상세에서 저장된 것을 보면 안내가 끝나므로, 상세를 거치지 않고 목록에서 결과를 모르게 된다.
+    const held = server.hold('n2')
+    await edit(page).submit.click()
+    await held.arrived
+    await move(page, LIST)
+    const { lostSave, list, row } = parts(page)
+    await leaveTo(page, parts(page).title, '처리 중인 일이 있어요')
+    await expect(row(N2.title)).toBeVisible()
+    held.release()
+    const title = answer === 'in' ? '고친 제목' : N2.title
+    await expect(row(title)).toBeVisible()
+    await expect(lostSave(list)).toHaveText(`${LOST}“${title}” 공지예요.공지 보기`)
+    await look(page, WIDTHS)
+  })
+}
+
 test('AW-42 detail-unknown-in: 저장돼 있으면 상세에 바뀐 값이 있고, 보고 나가거나 수정을 열면 안내가 끝난다', async ({ page, server }) => {
   const fake = await loseEdit(page, server, 'in')
   const { lostSave, detail } = parts(page)
@@ -333,11 +363,18 @@ test('다시 채운 수정을 저장하지 않고 나가면 한 번 묻고 버�
   expect(fake.saved('n2')).toHaveLength(1)
 })
 
-/** 고쳐서 저장하고 처리 중에 나와 상세에 있다. */
-async function leaveWhileSaving(page: Page, server: FakeAuth, answer: 'done' | 'lost') {
+type Fake = ReturnType<typeof serveNotices>
+
+/** 고쳐서 저장하고 처리 중에 나와 상세에 있다. answer는 저장의 답이다. */
+async function leaveWhileSaving(
+  page: Page,
+  server: FakeAuth,
+  answer: (fake: Fake) => Fake['save'],
+  open = () => openAsHead(page, server, { path: DETAIL }),
+) {
   const fake = serveNotices(server)
-  if (answer === 'lost') fake.answers.save = disconnect
-  await openAsHead(page, server, { path: DETAIL })
+  fake.answers.save = answer(fake)
+  await open()
   await parts(page).edit.click()
   await change(page)
   const held = server.hold('n2')
@@ -348,10 +385,17 @@ async function leaveWhileSaving(page: Page, server: FakeAuth, answer: 'done' | '
   return { fake, held }
 }
 
-test('저장 중에 나갔다가 수정을 다시 열면 끝날 때까지 기다렸다가 저장된 값으로 채운다', async ({ page, server }) => {
-  const { fake, held } = await leaveWhileSaving(page, server, 'done')
+/** 저장 중에 나갔다가 그 공지의 수정을 다시 열어 앞의 저장을 기다린다. */
+async function waitForSave(...args: Parameters<typeof leaveWhileSaving>) {
+  const left = await leaveWhileSaving(...args)
+  const [page] = args
   await parts(page).edit.click()
-  await expect(page.getByRole('main')).toHaveText('공지 수정앞서 저장한 내용을 처리하고 있어요')
+  await expect(page.getByRole('main')).toHaveText(`공지 수정${WAITING}`)
+  return left
+}
+
+test('저장 중에 나갔다가 수정을 다시 열면 끝날 때까지 기다렸다가 저장된 값으로 채운다', async ({ page, server }) => {
+  const { fake, held } = await waitForSave(page, server, ({ save }) => save)
   await look(page, WIDTHS)
   await expect(edit(page).form).toHaveCount(0)
   held.release()
@@ -363,9 +407,7 @@ test('저장 중에 나갔다가 수정을 다시 열면 끝날 때까지 기다
 })
 
 test('저장 중에 나갔다가 결과를 모르게 되면 다시 연 수정에는 고치던 것을 채우고, 다른 화면이면 상세와 목록에서 알린다', async ({ page, server }) => {
-  const { held } = await leaveWhileSaving(page, server, 'lost')
-  await parts(page).edit.click()
-  await expect(page.getByRole('main')).toContainText('앞서 저장한 내용을 처리하고 있어요')
+  const { held } = await waitForSave(page, server, () => disconnect)
   held.release()
   await expect(edit(page).again).toHaveText(AGAIN)
   await expectValues(page, EDITED)
@@ -382,6 +424,138 @@ test('저장 중에 나갔다가 결과를 모르게 되면 다시 연 수정에
   await expect(lostSave(list)).toBeVisible()
   await parts(page).row(N2.title).click()
   await expect(lostSave(detail)).toHaveText(LOST_TEXT)
+})
+
+test('저장 중에 나갔다가 다시 연 수정에는, 저장됐지만 결과를 모르면 저장된 값을 채우고 다른 곳이 있다고 하지 않는다', async ({ page, server }) => {
+  const { fake, held } = await waitForSave(page, server, ({ saveAndCut }) => saveAndCut)
+  held.release()
+  await expectValues(page, EDITED)
+  await expect(edit(page).submit).toHaveAccessibleDescription(NO_CHANGE)
+  await expect(edit(page).again).toHaveCount(0)
+  await expect(problem(page)).toHaveCount(0)
+  expect(fake.saved('n2')).toHaveLength(1)
+})
+
+for (const [name, answer, text] of [
+  ['400', reject(400, 'INVALID_INPUT'), '저장하지 못했어요제목과 본문을 다시 확인해 주세요. 입력한 내용은 그대로 있어요.'],
+  ['503', unavailable, TRY_LATER],
+  ['409', stateChanged, TRY_LATER],
+] as const) {
+  test(`저장 중에 나갔다가 다시 연 수정에서 앞의 저장이 거절되면(${name}) 알리고, 저장하려던 것을 채워 다시 저장하게 한다`, async ({
+    page,
+    server,
+  }) => {
+    const { fake, held } = await waitForSave(page, server, () => answer)
+    held.release()
+    // 503은 1초와 2초를 기다려 두 번 더 보낸 뒤에 안다.
+    await expect(problem(page)).toHaveText(text, { timeout: 10_000 })
+    await expectValues(page, EDITED)
+    await expect(edit(page).pin('고정')).toBeChecked()
+    await expect(edit(page).again).toHaveCount(0)
+    await look(page, WIDTHS)
+    await page.setViewportSize(PC)
+    const before = fake.saved('n2').length
+    fake.answers.save = fake.save
+    await pressSettles(page)
+    await edit(page).submit.click()
+    await expect(toast(page, TOAST)).toBeVisible()
+    await expect(page).toHaveURL(DETAIL)
+    expect(fake.saved('n2')).toHaveLength(before + 1)
+    // 알린 거절은 끝났다.
+    await parts(page).edit.click()
+    await expectValues(page, EDITED)
+    await expect(problem(page)).toHaveCount(0)
+  })
+}
+
+test('저장 중에 나갔다가 다시 연 수정에서 앞의 저장이 거절된 까닭이 삭제면 목록에서, 정지면 정지로 알린다', async ({ page, server }) => {
+  const first = await waitForSave(page, server, ({ save }) => save)
+  first.fake.remove('n2')
+  first.held.release()
+  await expect(parts(page).gone).toHaveText('이미 삭제된 공지예요.공지 목록을 새로 불러왔어요.')
+  await expect(page).toHaveURL(LIST)
+
+  await page.reload()
+  const second = await waitForSave(page, server, () => stateChanged)
+  suspend(server)
+  second.held.release()
+  await expect(problem(page)).toHaveText(
+    '그사이 센터가 정지됐어요저장하지 않았어요. 입력한 내용은 이 화면에 그대로 있어요. 정지가 풀리면 다시 저장해 주세요.',
+  )
+  await expectValues(page, EDITED)
+  await expect(edit(page).submit).toHaveAccessibleDescription(SUSPENDED)
+  await look(page, WIDTHS)
+})
+
+test('저장 중에 나갔다가 다시 연 수정에서 앞의 저장이 403이면 권한을 확인하고 돌아와 알리고, 공지 관리가 없어졌으면 첫 화면으로 간다', async ({
+  page,
+  server,
+}) => {
+  const open = () => openAsCoach(page, server, ['schedule_read', 'notice_read', 'notice_manage'], { path: DETAIL })
+  const first = await waitForSave(page, server, () => accessDenied, open)
+  first.held.release()
+  await expect(toast(page, DENIED)).toBeVisible()
+  await expect(page).toHaveURL(EDIT)
+  await expectValues(page, EDITED)
+  await expect(problem(page)).toHaveCount(0)
+
+  await page.reload()
+  const second = await waitForSave(page, server, () => accessDenied, open)
+  server.always('centers', succeed<AdminCentersSuccess>([{ ...center('coach', ['schedule_read', 'notice_read']), version: 2 }]))
+  second.held.release()
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await expect(toast(page, DENIED)).toHaveCount(0)
+})
+
+test('기다리지 않은 거절은 나중에 연 수정에 나오지 않고, 다시 보낸 저장이 끝나도 앞의 거절을 알리지 않는다', async ({ page, server }) => {
+  // 다른 화면에 있는 동안 거절됐다.
+  const { fake, held } = await leaveWhileSaving(page, server, () => reject(400, 'INVALID_INPUT'))
+  held.release()
+  await expect(parts(page).name).toHaveText(N2.title)
+  await page.waitForTimeout(300)
+  await parts(page).edit.click()
+  await expectValues(page, N2)
+  await expect(problem(page)).toHaveCount(0)
+  // 이 화면에서 거절된 뒤 다시 저장하고, 끝나기를 기다린다.
+  await change(page)
+  await edit(page).submit.click()
+  await expect(problem(page)).toBeVisible()
+  fake.answers.save = fake.save
+  await pressSettles(page)
+  const again = server.hold('n2')
+  await edit(page).submit.click()
+  await again.arrived
+  await edit(page).cancelLink.click()
+  await leaveTo(page, parts(page).name, '처리 중인 일이 있어요')
+  await parts(page).edit.click()
+  await expect(page.getByRole('main')).toHaveText(`공지 수정${WAITING}`)
+  again.release()
+  await expectValues(page, EDITED)
+  await expect(edit(page).submit).toHaveAccessibleDescription(NO_CHANGE)
+  await expect(problem(page)).toHaveCount(0)
+})
+
+test('결과를 모르는 수정이 있는 공지가 지워지면 목록 위의 안내도 끝난다', async ({ page, server }) => {
+  const fake = await loseEdit(page, server)
+  const { lostSave, list } = parts(page)
+  await parts(page).remove.click()
+  const ask = page.getByRole('dialog', { name: '이 공지를 삭제할까요?' })
+  await drawn(ask)
+  await ask.getByRole('button', { name: '삭제', exact: true }).click()
+  await expect(page).toHaveURL(LIST)
+  await expect(parts(page).rows).toHaveCount(3)
+  await expect(lostSave(page.getByRole('main'))).toHaveCount(0)
+
+  // 다른 사람이 지운 것을 열어 보고 알았을 때도 같다.
+  await page.reload()
+  const other = await loseEdit(page, server)
+  await move(page, LIST)
+  await expect(lostSave(list)).toBeVisible()
+  other.remove('n2')
+  await lostSave(list).getByRole('link', { name: '공지 보기' }).click()
+  await expect(parts(page).gone).toBeVisible()
+  await expect(lostSave(page.getByRole('main'))).toHaveCount(0)
+  expect(fake.erased()).toHaveLength(1)
 })
 
 test('거절되면 권한을 확인하고 고치던 것과 함께 돌아오고, 공지 관리가 없어졌으면 첫 화면으로 간다', async ({ page, server }) => {

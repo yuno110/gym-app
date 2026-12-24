@@ -7,10 +7,11 @@ import type { NoticeForm } from './notice-form'
 
 // 게시의 응답을 받지 못한 글을 공지 작성에서 다시 열 때까지, 거절돼 권한을 다시 확인하는 글을 작성 화면으로 돌아올 때까지 맡아 둔다.
 // 수정에서 고치던 글과 삭제하려던 공지도 같은 때에 맡는다. 셋은 task와 announcementId로 갈려 서로의 화면에 나오지 않는다.
+// 수정은 서버가 거절한 답도 적어 둔다. 저장 중에 나갔다가 수정을 다시 연 화면이 그 까닭을 알린다.
 // 메모리에만 둔다. 새로고침하면 사라진다. 뒤에 맡긴 것부터 하나씩 보인다. 앞의 것은 그것을 끝낸 뒤에 보이고, 덮어써 없애지 않는다.
 
 /** 무엇을 하던 글인지. 새 공지에는 announcementId가 없다. */
-type Task = { task: 'publish' | 'update' | 'delete'; announcementId?: string }
+type Task = { task: 'publish' | 'update' | 'delete' | 'refused-update'; announcementId?: string }
 const NEW: Task = { task: 'publish' }
 
 export type Kept = Task & {
@@ -20,6 +21,8 @@ export type Kept = Task & {
   form: NoticeForm
   /** 됐는지 모르는 글이다. 목록이나 상세 위에 알리고, 되지 않았을 때만 다시 하게 한다. */
   lost: boolean
+  /** refused-update에만 있다. 서버가 거절한 코드 */
+  code?: string
 }
 
 const useKept = create<{ kept: readonly Kept[] }>()(() => ({ kept: [] }))
@@ -41,15 +44,18 @@ function dropOthers() {
 useSession.subscribe(dropOthers)
 useCenterSelection.subscribe(dropOthers)
 
-/** 지금의 세션과 센터를 적어 두고, 부르면 글을 맡기는 함수를 준다. 부를 때 센터나 계정이 바뀌었으면 맡기지 않는다. */
+/**
+ * 지금의 세션과 센터를 적어 두고, 부르면 글을 맡기는 함수를 준다. 부를 때 센터나 계정이 바뀌었으면 맡기지 않는다.
+ * 거절된 글이면 부를 때 코드를 준다.
+ */
 export function noticeKeeper(centerId: string, form: NoticeForm, lost: boolean, of = NEW) {
   const { sessionNo } = useSession.getState()
   const { scopeNo } = useCenterSelection.getState()
   const kept: Kept = { ...of, sessionNo, scopeNo, centerId, form, lost }
   // 같은 공지에 다시 한 것은 앞의 것을 대신한다.
   const isBefore = (it: Kept) => of.announcementId !== undefined && isOf(it, centerId, of)
-  return () => {
-    if (isOurs(kept)) useKept.setState((before) => ({ kept: [kept, ...before.kept.filter((it) => !isBefore(it))] }))
+  return (code?: string) => {
+    if (isOurs(kept)) useKept.setState((before) => ({ kept: [{ ...kept, code }, ...before.kept.filter((it) => !isBefore(it))] }))
   }
 }
 

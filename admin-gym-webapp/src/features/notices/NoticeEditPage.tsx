@@ -9,7 +9,7 @@ import { canWrite, useCenterScope } from '@/access/scope'
 import { noticeLine, suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
 import { commandWords } from '@/command/command-words'
-import { useCommand, useCommandBlock } from '@/command/use-command'
+import { useCommand, useCommandBlock, type CommandState } from '@/command/use-command'
 import { ErrorSummary } from '@/forms/ErrorSummary'
 import { FormBar } from '@/forms/FormBar'
 import { FormBody, FormPane } from '@/forms/FormLayout'
@@ -64,6 +64,9 @@ function NoticeEdit({ announcementId }: { announcementId: string }) {
   const { data, failed, isFetching, deleted, refused, reload, reread } = useNotice(announcementId, true)
   const block = useCommandBlock({ operation: 'update_announcement', centerId, input: { announcementId } })
   const waiting = block === 'running'
+  /** 앞의 저장이 끝나기를 기다렸다. 거절됐으면 이 화면에서 알린다. */
+  const [waited, setWaited] = useState(false)
+  if (waiting && !waited) setWaited(true)
 
   /**
    * 입력을 채운 공지. 이 화면을 열고 새로 읽은 값으로만 채운다. 앞서 읽어 둔 값을 고쳐 보내면 그사이 바뀐 것을 되돌린다.
@@ -94,7 +97,7 @@ function NoticeEdit({ announcementId }: { announcementId: string }) {
         공지 수정
       </h1>
       {notice ? (
-        <EditForm notice={notice} detail={detail} reread={reread} />
+        <EditForm notice={notice} detail={detail} waited={waited} reread={reread} />
       ) : refused ? (
         <StateBlock
           kind="empty"
@@ -104,7 +107,7 @@ function NoticeEdit({ announcementId }: { announcementId: string }) {
           action={<ActionLink to={away}>{awayName}</ActionLink>}
         />
       ) : waiting ? (
-        <StateBlock kind="loading" title="앞서 저장한 내용을 처리하고 있어요" />
+        <StateBlock kind="loading" title="앞서 누른 저장을 처리하고 있어요" />
       ) : failed && !deleted ? (
         <StateBlock kind="error" title="공지를 불러오지 못했어요" onRetry={retry} />
       ) : (
@@ -118,11 +121,17 @@ type FormProps = {
   notice: NoticeDetailData
   /** 공지 상세의 주소 */
   detail: string
+  /** 처리 중에 나갔던 앞의 저장이 끝나기를 기다렸다가 열렸다. */
+  waited: boolean
   /** 거절된 까닭을 알려고 공지를 다시 읽는다. 칸에 채운 값은 바꾸지 않는다. */
   reread: () => Promise<unknown>
 }
 
-function EditForm({ notice, detail, reread }: FormProps) {
+/** 앞의 저장이 거절된 것을 이 화면에서 누른 것처럼 다룬다. */
+const refusedState = (code: string): CommandState =>
+  errorHandling(code) === 'try-later' ? { kind: 'busy' } : { kind: 'rejected', code }
+
+function EditForm({ notice, detail, waited, reread }: FormProps) {
   const center = useCenterScope()!
   const { centerId } = center
   const { announcementId } = notice
@@ -134,11 +143,16 @@ function EditForm({ notice, detail, reread }: FormProps) {
   useEffect(() => {
     if (restored) dropNotice(restored)
   }, [restored])
+  /** 기다리던 앞의 저장이 거절됐다. 저장하려던 글을 채우고, 여기서 다시 저장할 때까지 까닭을 알린다. */
+  const [refused] = useState(() => {
+    const it = waited && !restored ? readNotice(centerId, { task: 'refused-update', announcementId }) : undefined
+    return it?.code === undefined ? undefined : { form: it.form, state: refusedState(it.code) }
+  })
 
   const saved = noticeForm(notice)
   const { control, handleSubmit, setFocus } = useForm<NoticeForm>({
     resolver: zodResolver(noticeSchema),
-    defaultValues: { ...saved, ...restored?.form },
+    defaultValues: { ...saved, ...(restored ?? refused)?.form },
     shouldFocusError: false,
   })
   const form = useWatch({ control }) as NoticeForm
@@ -149,7 +163,7 @@ function EditForm({ notice, detail, reread }: FormProps) {
     // 뒤로 가기로 이미 저장한 입력에 돌아오지 않는다.
     leaveNow(() => void navigate(detail, { replace: true }))
   }, form)
-  const { state } = command
+  const state = refused && command.state.kind === 'idle' ? refused.state : command.state
   // 고치던 글은 보낸 쪽(update의 lost)이 이미 맡겼다. 상세로 옮길 때까지 처리 중의 모습이다.
   const unknown = state.kind === 'unknown'
   const running = state.kind === 'running' || unknown

@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { deleteAnnouncement, publishAnnouncement, updateAnnouncement } from '../../../../contracts/generated/admin/sdk.gen.js'
 import type { AnnouncementDetail, AnnouncementResult } from '../../../../contracts/generated/admin/types.gen.js'
+import { toReply } from '@/api/result'
 import type { Command } from '@/command/run-command'
 import { addProblem, textProblem } from '@/forms/rules'
 import { rereadQueries } from '@/lib/query'
 import { trimEnds } from '@/lib/text'
 import type { Fact } from '@/ui/FactGrid'
-import { noticeKeeper, type Kept } from './notice-draft'
+import { dropNotice, noticeKeeper, readNotice, type Kept } from './notice-draft'
 import { forgetNotice } from './notices-queries'
 
 /** 빈 입력. 고칠 곳의 요약도 이 차례다. */
@@ -77,19 +78,32 @@ export const SAVED = '공지를 저장했어요'
 /** 수정의 응답을 받지 못했을 때의 안내. 상세와 목록의 위쪽, 떠난 뒤의 결과 알림이 함께 쓴다. */
 export const SAVE_UNSURE = '저장됐는지 확인하지 못했어요. 지금 내용을 확인해 주세요.'
 
-/** 수정. 바꾸지 않은 값까지 셋을 모두 보낸다. 응답을 받지 못하면 고치던 글을 맡아 두고 공지를 다시 읽는다. */
+/**
+ * 수정. 바꾸지 않은 값까지 셋을 모두 보낸다. 응답을 받지 못하면 고치던 글을 맡아 두고 공지를 다시 읽는다.
+ * 떠난 화면의 거절은 공통 처리가 알리지 않으므로 답을 적어 두고, 끝나면 지운다. 끝날 때까지 기다리던 수정 화면이 읽는다.
+ */
 export function update(centerId: string, announcementId: string, form: NoticeForm): Command<AnnouncementResult> {
   const input = noticeInput(form)
+  const refusal = { task: 'refused-update', announcementId } as const
+  const keepRefused = noticeKeeper(centerId, form, false, refusal)
   return {
     operation: 'update_announcement',
     centerId,
     input: { announcementId, ...input },
     confirm: 'reread',
     rereads: ['notices', 'notice'],
+    forget: () => {
+      const refused = readNotice(centerId, refusal)
+      if (refused) dropNotice(refused)
+    },
     lost: noticeKeeper(centerId, form, true, { task: 'update', announcementId }),
     label: { name: trimEnds(form.title), done: SAVED, unsure: SAVE_UNSURE },
-    send: (options, requestId) =>
-      updateAnnouncement({ ...options, path: { centerId, announcementId }, body: { ...input, requestId } }),
+    send: async (options, requestId) => {
+      const sdk = await updateAnnouncement({ ...options, path: { centerId, announcementId }, body: { ...input, requestId } })
+      const reply = toReply(sdk, false)
+      if (reply.kind === 'rejected') keepRefused(reply.code)
+      return sdk
+    },
   }
 }
 
