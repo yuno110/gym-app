@@ -190,6 +190,25 @@ test.describe('역할과 경우별 본문', () => {
     ])
   })
 
+  test('서버가 사유를 받지 않으면 사유 창으로 돌아가 새 요청으로 보낸다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    fake.replies.set('k7-b1', reject(400, 'INVALID_INPUT'))
+    await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await mark(page, '이샘플', '결석').click()
+    await reason(page).fill('첫 사유')
+    await button(page, '바꾸기').click()
+    await expect(dialog(page).getByRole('alert')).toHaveText('사유를 다시 적어 주세요저장하지 않았어요.')
+    await expect(reason(page)).toBeFocused()
+    fake.replies.delete('k7-b1')
+    await reason(page).fill('둘째 사유')
+    await button(page, '바꾸기').click()
+    await expectNow(page, '이샘플', '결석')
+    expect(bodies(fake)).toStrictEqual(
+      ['첫 사유', '둘째 사유'].map((reason) => ({ attendance: 'absent', expectedAttendance: 'present', reason, ...id })),
+    )
+    expect(new Set(fake.sent.map(({ body }) => body.requestId)).size).toBe(2)
+  })
+
   test('사유 창은 360에서도 가운데 작은 창이고, 여는 버튼을 두 번 누른 것이 창의 버튼을 누르지 않는다', async ({ page, server }) => {
     const fake = serveAttendance(server)
     await page.setViewportSize({ width: 360, height: 760 })
