@@ -16,6 +16,11 @@ export type DialogProps = {
   staysOnOutsidePress?: boolean
   /** 닫힌 뒤 초점을 둘 곳. 열 때 있던 버튼이 사라졌으면 준다. */
   finalFocus?: ComponentProps<typeof Dialog.Popup>['finalFocus']
+  /**
+   * 열린 채로 내용이 통째로 바뀌면 다른 값을 준다. 바뀐 내용이 나온 때부터 이어 누르기를 다시 센다. 늦은 답을 기다리며
+   * 거듭 누른 것이 방금 나온 실행 버튼을 누르지 않게 한다.
+   */
+  stage?: string
   /** 아래쪽 버튼 */
   footer: ReactNode
   children: ReactNode
@@ -30,7 +35,7 @@ type Props = DialogProps & {
  * 창의 틀. 화면은 PageDialog, SmallDialog, ConfirmDialog를 쓴다.
  * 여는 버튼과 창의 버튼은 창 크기에 따라 같은 자리에 온다. 여는 버튼을 두 번 누른 것이 창의 버튼을 누르지 않게 한다.
  */
-export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, children, page, staysOnOutsidePress }: Props) {
+export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, children, page, staysOnOutsidePress, stage }: Props) {
   /** 창이 화면에 나온 때. 창을 보고 누른 것을 한 번 받은 뒤에는 null이고 더 가르지 않는다. */
   const shownAt = useRef<number | null>(Infinity)
   function onClickCapture(event: MouseEvent) {
@@ -43,6 +48,14 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
     event.stopPropagation()
   }
 
+  const popup = useRef<HTMLDivElement>(null)
+  const lastStage = useRef(stage)
+  // "다시 시도"처럼 누른 버튼이 내용과 함께 사라지면 창이 초점을 받는다.
+  useLayoutEffect(() => {
+    if (lastStage.current !== stage && document.activeElement === document.body) popup.current?.focus()
+    lastStage.current = stage
+  }, [stage])
+
   return (
     <Dialog.Root
       open={open}
@@ -53,6 +66,7 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
         {/* 작은 창은 다른 창 위에도 뜬다. 나중에 열린 것이 위에 놓이게 층을 같이 둔다. */}
         <Dialog.Backdrop className={cn('fixed inset-0 bg-gym-scrim', page ? 'z-40' : 'z-50')} />
         <Dialog.Popup
+          ref={popup}
           finalFocus={finalFocus}
           onClickCapture={onClickCapture}
           className={cn(
@@ -62,7 +76,7 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
               : 'top-1/2 left-1/2 max-h-[calc(100dvh-48px)] w-[min(var(--gym-dialog-width),calc(100vw-32px))] -translate-1/2 rounded-gym-24',
           )}
         >
-          <WhenShown open={open} onChange={(at) => (shownAt.current = at)} />
+          <WhenShown key={stage} open={open} onChange={(at) => (shownAt.current = at)} />
           <div
             className={cn(
               'flex items-center justify-between gap-gym-12',
