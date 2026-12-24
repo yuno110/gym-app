@@ -811,7 +811,7 @@ test.describe('AW-13 회원 상세', () => {
     '요가 1개월권 만료 기간제 2026-12-01 ~ 2026-12-31 무제한',
   ]
 
-  test('AW-13 detail: 회원 정보, 수강권, 오늘 이후의 예약을 보이고 뒤 단계의 버튼은 없다', async ({ page, server }) => {
+  test('AW-13 detail: 회원 정보, 수강권, 오늘 이후의 예약을 보이고 확정 예약에만 대리 취소가 있다', async ({ page, server }) => {
     useMembers(server)
     await openAsHead(page, server, { path: DETAIL })
     const { detail, name } = parts(page)
@@ -821,15 +821,16 @@ test.describe('AW-13 회원 상세', () => {
     )
     await expect(detail.getByRole('listitem')).toHaveText([
       ...PASSES,
-      '모닝 리포머 2027-01-12(화) 07:00~07:50 · 그룹 10회권 예약 출석 수업 보기',
-      '매트 베이직 2027-01-12(화) 10:00~10:50 · 그룹 10회권 예약 결석 수업 보기',
-      '저녁 리포머 밸런스 2027-01-12(화) 19:00~19:50 · 그룹 10회권 예약 확인 전 수업 보기',
-      '체형 교정을 위한 소도구 필라테스 집중 클래스 2027-01-12(화) 20:00~20:50 · 그룹 10회권 예약 확인 전 수업 보기',
-      '리커버리 요가 2027-01-12(화) 21:00~21:50 · 그룹 10회권 예약 확인 전 수업 보기',
-      '저녁 리포머 밸런스 2027-01-14(목) 19:00~19:50 · 그룹 10회권 예약 확인 전 수업 보기',
+      '모닝 리포머 2027-01-12(화) 07:00~07:50 · 그룹 10회권 예약 출석 수업 보기 대리 취소',
+      '매트 베이직 2027-01-12(화) 10:00~10:50 · 그룹 10회권 예약 결석 수업 보기 대리 취소',
+      '저녁 리포머 밸런스 2027-01-12(화) 19:00~19:50 · 그룹 10회권 예약 확인 전 수업 보기 대리 취소',
+      '체형 교정을 위한 소도구 필라테스 집중 클래스 2027-01-12(화) 20:00~20:50 · 그룹 10회권 예약 확인 전 수업 보기 대리 취소',
+      '리커버리 요가 2027-01-12(화) 21:00~21:50 · 그룹 10회권 예약 확인 전 수업 보기 대리 취소',
+      '저녁 리포머 밸런스 2027-01-14(목) 19:00~19:50 · 그룹 10회권 예약 확인 전 수업 보기 대리 취소',
       '주말 매트 베이직 2027-01-16(토) 10:00~10:50 · 그룹 10회권 대기 수업 보기',
     ], { useInnerText: true })
-    await expect(page.getByText(/대리 취소|준비 중/)).toHaveCount(0)
+    await expect(page.getByText('준비 중')).toHaveCount(0)
+    await expect(detail.getByRole('button', { name: /대리 취소$/ })).toHaveCount(6)
     // 수업 보기 일곱과 수강권 등록 하나
     await expect(detail.getByRole('link', { name: /수업 보기$/ })).toHaveCount(7)
     await expect(detail.getByRole('link', { name: '수강권 등록' })).toHaveAttribute('href', `${DETAIL}/passes/new`)
@@ -954,7 +955,7 @@ test.describe('AW-13 회원 상세', () => {
     await page.clock.setFixedTime(new Date('2030-06-01T00:00:00Z'))
     await openAsHead(page, server, { path: DETAIL })
     await expect(parts(page).bookings).toHaveText([
-      '오늘의 처음 2027-01-12(화) 00:00~00:50 예약 확인 전 수업 보기',
+      '오늘의 처음 2027-01-12(화) 00:00~00:50 예약 확인 전 수업 보기 대리 취소',
       '취소한 수업 2027-01-20(수) 10:00~10:50 취소됨 수업 보기',
       '대기가 끝난 수업 2027-01-21(목) 10:00~10:50 대기 종료 수업 보기',
     ], { useInnerText: true })
@@ -1097,7 +1098,7 @@ test.describe('AW-13 회원 상세', () => {
     ['회원만', ['member_read'], false, `${row1} 예약 출석`],
     ['회원과 수강권', ['member_read', 'pass_read'], true, `${row1} · 그룹 10회권 예약 출석`],
     ['회원과 일정', ['member_read', 'schedule_read'], false, `${row1} 예약 출석 수업 보기`],
-    ['전부', ['member_read', 'pass_read', 'schedule_read', 'booking_manage'], true, `${row1} · 그룹 10회권 예약 출석 수업 보기`],
+    ['전부', ['member_read', 'pass_read', 'schedule_read', 'booking_manage'], true, `${row1} · 그룹 10회권 예약 출석 수업 보기 대리 취소`],
   ] as [string, StaffPermissions, boolean, string][]) {
     test(`AW-13 권한: ${name}이면 받은 것만 보이고 없는 것을 "없음"이라고 하지 않는다`, async ({ page, server }) => {
       useMembers(server, PEOPLE, permissions)

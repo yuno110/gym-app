@@ -29,7 +29,7 @@ type Props = {
   search: string
 }
 
-/** AW-22 수업 상세·명단. 보기, 출석, 복사 개설이 있다. 대리 취소, 폐강, 수정은 4-2, 4-3, 5-3에서 붙인다. */
+/** AW-22 수업 상세·명단. 보기, 출석, 대리 취소, 복사 개설이 있다. 폐강과 수정은 4-3, 5-3에서 붙인다. */
 export function ClassDetail({ classId, back, search }: Props) {
   const titleRef = useScreenTitle()
   const [infoId, staleId] = [useId(), useId()]
@@ -130,6 +130,7 @@ export function ClassDetail({ classId, back, search }: Props) {
                   asOf={asOf}
                   reads={reads}
                   staleId={staleId}
+                  titleRef={titleRef}
                   search={search}
                   membersPath={allows(center, 'member_read') ? `/centers/${center.centerId}/members` : undefined}
                 />

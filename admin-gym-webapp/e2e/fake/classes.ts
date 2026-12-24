@@ -183,9 +183,16 @@ type Mark = 'present' | 'absent'
  */
 export function serveAttendance(server: FakeAuth, classes = WEEK) {
   type Answer = Parameters<FakeAuth['always']>[1]
-  const fake = serveClasses(server, classes)
   const marks = new Map<string, Mark>()
   const cancelled = new Set<string>()
+  // 일정과 수업 정보의 확정 인원도 취소된 만큼 줄어든다.
+  const counted = classes.map((it) => ({
+    ...it,
+    get confirmedCount() {
+      return it.confirmedCount - [...cancelled].filter((id) => id.startsWith(`${it.classId}-b`)).length
+    },
+  }))
+  const fake = serveClasses(server, counted)
   const sent: { bookingId: string; body: AttendanceBody }[] = []
   const rosterNow = (it: AdminClass) => {
     const roster = rosterOf(it)

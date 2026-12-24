@@ -16,10 +16,10 @@ test('사유는 앱 관리자가 이미 체크한 값을 바꿀 때만 받는다
   expect(needsReason(true, 'present')).toBe(true)
 })
 
-test('결과를 묻는 입력에는 예약과 보낸 값만 있고, 끝나면 명단을 다시 읽는다', () => {
+test('결과를 묻는 입력에는 예약과 보낸 값만 있고, 끝나면 명단과 회원 상세를 다시 읽는다', () => {
   const command = saveAttendance('c1', { bookingId: 'b1', name: '강예시' }, attendanceInput(true, null, 'absent'))
   expect(command.input).toStrictEqual({ bookingId: 'b1', attendance: 'absent', expectedAttendance: null })
-  expect(command.rereads).toEqual(['classRoster'])
+  expect(command.rereads).toEqual(['classRoster', 'member'])
 })
 
 const time = { startsAt: '2027-01-12T10:00:00Z', endsAt: '2027-01-12T10:50:00Z' }

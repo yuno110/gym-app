@@ -21,7 +21,7 @@ export function attendanceInput(byAppAdmin: boolean, seen: Mark | null, attendan
   return seen === null ? { attendance, expectedAttendance: null } : { attendance, expectedAttendance: seen, reason }
 }
 
-/** 출석 한 건을 저장한다. 응답에 값이 없어 명단을 다시 읽어야 바뀐 값을 안다. */
+/** 출석 한 건을 저장한다. 응답에 값이 없어 다시 읽어야 바뀐 값을 안다. 저장하는 사이 회원 상세로 갔을 수도 있다. */
 export function saveAttendance(
   centerId: string,
   { bookingId, name }: Pick<RosterEntry, 'bookingId' | 'name'>,
@@ -32,7 +32,7 @@ export function saveAttendance(
     centerId,
     input: { bookingId, ...input },
     confirm: 'x8',
-    rereads: ['classRoster'],
+    rereads: ['classRoster', 'member'],
     label: { name, done: '출석을 저장했어요' },
     send: (options, requestId) =>
       setAttendance({ ...options, path: { centerId, bookingId }, body: { ...input, requestId } }),

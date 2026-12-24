@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getClassRoster, listAdminClasses } from '../../../../contracts/generated/admin/sdk.gen.js'
 import type { AdminClassList, Roster } from '../../../../contracts/generated/admin/types.gen.js'
 import { useCenterQuery } from '@/api/queries'
@@ -73,6 +73,8 @@ export function isSameClass(one: Compared, other: Compared): boolean {
  *
  * 출석을 저장한 뒤의 다시 읽기는 화면을 막지 않는다. 다른 줄을 이어서 누를 수 있어야 한다. 처음 읽을 때, 손으로
  * 다시 읽을 때, 두 응답이 어긋날 때만 isFetching이 true다.
+ *
+ * 새로 읽은 명단의 인원이 앞과 다르면 일정도 다시 읽어 그 줄의 인원을 맞춘다.
  */
 export function useClassDetail(classId: string, withRoster: boolean, search: string) {
   const centerId = useCenterScope()?.centerId ?? ''
@@ -117,6 +119,14 @@ export function useClassDetail(classId: string, withRoster: boolean, search: str
     void refetchInfo({ cancelRefetch: false })
     void refetchRoster({ cancelRefetch: false })
   }, [reread, refetchInfo, refetchRoster])
+
+  const people = roster.data && `${roster.data.confirmed.length}/${roster.data.waiting.length}`
+  const knownPeople = useRef(people)
+  useEffect(() => {
+    if (people === undefined || people === knownPeople.current) return
+    if (knownPeople.current !== undefined) rereadQueries(centerId, ['classes'])
+    knownPeople.current = people
+  }, [people, centerId])
 
   /** 화면을 막지 않고 둘 다 새로 읽는다. 앞서 보낸 조회의 답은 버린다. */
   const readQuietly = useCallback(() => rereadQueries(centerId, ['class', 'classRoster']), [centerId])

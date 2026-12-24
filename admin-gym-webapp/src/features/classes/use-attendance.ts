@@ -198,6 +198,8 @@ export function useAttendance({ entry, gone, classId, reads, returnTo, tell }: P
     /** 이 줄만의 까닭으로 누를 수 없다. 까닭은 note에 있다. */
     blocked: busy || block !== null || pending !== null || check.blocks,
     note: rowNote(),
+    /** 정지됐는지 아직 모른다. 이 줄의 다른 변경도 막는다. */
+    unsure: check.blocks,
     /** 저장하지 못했거나 결과를 모른 채 명단에서 빠졌다. 그 자리에 이름과 함께 알린다. */
     dropped,
     /** 앱 관리자가 이미 체크한 값을 바꾸려 하면 보내지 않고 사유 창을 연다. */

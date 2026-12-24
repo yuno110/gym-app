@@ -1,10 +1,16 @@
 import { UserRound } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { Roster, RosterEntry } from '../../../../contracts/generated/admin/types.gen.js'
 import { allows } from '@/access/permissions'
 import { canWrite, useCenterScope } from '@/access/scope'
+import { useCommands } from '@/command/command-store'
 import { commandWords } from '@/command/command-words'
+import { useCommandBlock } from '@/command/use-command'
+import { CancelBookingDialog } from '@/features/bookings/CancelBookingDialog'
+import { CancelButton } from '@/features/bookings/CancelButton'
+import { CancelLost, CancelUnsure } from '@/features/bookings/CancelNotes'
+import { useCancelBooking } from '@/features/bookings/use-cancel-booking'
 import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
@@ -18,7 +24,7 @@ import { canCheckAt, MARK_NAMES, type Mark } from './attendance-body'
 import { AttendanceButtons } from './AttendanceButtons'
 import { peopleLabel, showsWaiting, type AdminClass } from './class-phase'
 import { useSteadyPress } from './steady-press'
-import { useAttendance, type Dropped, type Fix, type RefusedWhy, type RosterReads, type Tell } from './use-attendance'
+import { isSavingAttendance, useAttendance, type Dropped, type Fix, type RefusedWhy, type RosterReads, type Tell } from './use-attendance'
 
 const MARKS = {
   present: { sign: '●', name: '출석', tone: 'text-gym-success' },
@@ -41,6 +47,8 @@ const DROPPED: Record<Dropped, string> = {
   unsure: '출석이 저장됐는지 확인하지 못했어요.',
 }
 
+const CANCEL_DENIED = '예약을 취소하지 못해 권한을 다시 확인했어요'
+
 type Props = {
   roster: Roster
   /** 수업 정보를 읽지 못했으면 없다. 그때도 명단은 쓸 수 있다. */
@@ -50,6 +58,8 @@ type Props = {
   reads: RosterReads
   /** 새로 읽지 못했다는 안내의 id */
   staleId: string
+  /** 상세의 제목. 취소한 줄이 사라지면 초점을 받는다. */
+  titleRef: RefObject<HTMLElement | null>
   /** 보던 날짜와 보기. 거절돼 화면을 다시 열 때 이어 간다. */
   search: string
   /** 회원 상세의 앞 주소. 회원 조회 권한이 없으면 비운다. */
@@ -57,15 +67,27 @@ type Props = {
 }
 
 /** 확정 명단과 대기 명단. 순서는 서버가 준 그대로다. */
-export function RosterList({ roster, cls, asOf, reads, staleId, search, membersPath }: Props) {
+export function RosterList({ roster, cls, asOf, reads, staleId, titleRef, search, membersPath }: Props) {
   const { confirmed, waiting } = roster
   const [opened, setOpened] = useState<string | null>(null)
-  const beforeId = useId()
+  const [beforeId, savingId, unsureId] = [useId(), useId(), useId()]
   const center = useCenterScope()!
   const cancelled = cls !== undefined && cls.cancelledAt !== null
   const canMark = allows(center, 'attendance_write') && !cancelled
   const started = canCheckAt(roster, asOf)
-  const blockedBy = !canWrite(center) ? SUSPENDED_NOTE_ID : reads.failed ? staleId : started ? undefined : beforeId
+
+  const cancel = useCancelBooking({
+    path: `classes/${roster.classId}${search}`,
+    need: 'schedule_read',
+    notice: CANCEL_DENIED,
+  })
+  // 취소할 예약은 회원을 읽어 견준다. 서버는 예약 관리를 회원 조회와 함께만 준다.
+  const canCancel = allows(center, 'booking_manage', 'member_read') && !cancelled
+  const isSaving = useCommands((commands) => isSavingAttendance(commands, center.centerId, roster))
+  /** 출석과 대리 취소가 함께 막힌 까닭 */
+  const allBlockedBy = !canWrite(center) ? SUSPENDED_NOTE_ID : reads.failed ? staleId : cancel.unsure ? unsureId : undefined
+  const blockedBy = allBlockedBy ?? (started ? undefined : beforeId)
+  const cancelBlockedBy = allBlockedBy ?? (isSaving ? savingId : undefined)
 
   /** 저장하지 않은 줄마다의 까닭. 그 줄을 다시 저장하면 빠진다. */
   const [refused, setRefused] = useState<ReadonlyMap<string, RefusedWhy>>(new Map())
@@ -112,6 +134,12 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
       count={people && <strong className={cn(isFull && 'text-gym-warn')}>{people}</strong>}
       aside={confirmed.length > 0 && <Tally confirmed={confirmed} />}
     >
+      <CancelUnsure id={unsureId} cancel={cancel} className="mb-gym-12" />
+      {canCancel && isSaving && (
+        <p id={savingId} className="sr-only">
+          출석을 저장하는 동안에는 대리 취소와 폐강을 할 수 없어요.
+        </p>
+      )}
       {canMark && (
         <div className="flex flex-col gap-gym-12 not-empty:mb-gym-12">
           {(['changed', 'taken'] as const).map(
@@ -152,6 +180,13 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
             onToggle={() => setOpened(opened === entry.bookingId ? null : entry.bookingId)}
             canMark={canMark}
             blockedBy={blockedBy}
+            onCancel={
+              canCancel && entry.cancelReview !== undefined
+                ? () => cancel.ask({ ...entry, cancelReview: entry.cancelReview!, classId: roster.classId })
+                : undefined
+            }
+            cancelBlockedBy={cancelBlockedBy}
+            cancelDone={cancel.isGone(entry.bookingId, reads.readAt)}
             reads={reads}
             search={search}
             tell={tell}
@@ -163,6 +198,7 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
           />
         ))}
       </ul>
+      <CancelBookingDialog dialog={cancel.dialog} titleRef={titleRef} />
       {!cancelled && showsWaiting(waiting.length, cls?.waitCapacity ?? 0) && (
         <div className="max-sm:mt-gym-16 sm:min-h-14 sm:pt-gym-16 sm:pb-gym-8">
           <div className="flex items-baseline gap-gym-8">
@@ -231,6 +267,12 @@ type AttendeeProps = {
   canMark: boolean
   /** 모든 줄이 함께 막힌 까닭이 있는 곳의 id */
   blockedBy?: string
+  /** 대리 취소를 누를 때. 예약 관리 권한이 없으면 비운다. */
+  onCancel?: () => void
+  /** 모든 줄의 대리 취소가 함께 막힌 까닭이 있는 곳의 id */
+  cancelBlockedBy?: string
+  /** 취소를 마쳤고 새 명단을 기다린다. */
+  cancelDone: boolean
   reads: RosterReads
   search: string
   tell: Tell
@@ -245,16 +287,21 @@ const ROW_LOOK =
 /** 참석자 한 명. 휴대폰에서는 카드이고, 할 일이 있으면 이름을 눌러 펼친다. */
 function Attendee(props: AttendeeProps) {
   const { entry, gone, classId, memberPath, open, onToggle, canMark, blockedBy, reads, search, tell, fix, onFixClose } = props
-  const { name, waitNo, attendance } = entry
-  const noteId = useId()
+  const { onCancel, cancelBlockedBy, cancelDone } = props
+  const { name, waitNo, attendance, bookingId } = entry
+  const [noteId, cancelId, lostId] = [useId(), useId(), useId()]
   const buttons = useRef<HTMLDivElement>(null)
   const returnTo = {
     path: `classes/${classId}${search}`,
     need: 'schedule_read',
     notice: '출석을 저장하지 못해 권한을 다시 확인했어요',
   } as const
-  const { busy, value, blocked, note, dropped, press, correct } = useAttendance({ entry, gone, classId, reads, returnTo, tell })
+  const { busy, value, blocked, note, unsure, dropped, press, correct } = useAttendance({ entry, gone, classId, reads, returnTo, tell })
   const mark = markOf(entry)
+  const { centerId } = useCenterScope()!
+  const cancelBlock = useCommandBlock({ operation: 'admin_cancel_booking', centerId, input: { bookingId } })
+  /** 취소하는 동안에는 이 줄의 출석도 받지 않는다. 결과를 모르면 대리 취소만 막는다. */
+  const cancelling = cancelBlock === 'running' || cancelDone
 
   function pressNote(onPress: () => void) {
     // 누른 버튼이 사라지므로 초점을 그 값의 출석 버튼에 둔다.
@@ -291,8 +338,8 @@ function Attendee(props: AttendeeProps) {
               name={name}
               now={attendance}
               saving={busy ? value : null}
-              blocked={blocked || blockedBy !== undefined}
-              blockedBy={blockedBy ?? (note ? noteId : undefined)}
+              blocked={blocked || blockedBy !== undefined || cancelling}
+              blockedBy={blockedBy ?? (note ? noteId : cancelling ? cancelId : undefined)}
               onPress={press}
             />
           ) : (
@@ -300,13 +347,31 @@ function Attendee(props: AttendeeProps) {
               <span aria-hidden="true">{mark.sign}</span> {mark.name}
             </p>
           )}
-          {memberPath && open && (
-            <div className="mt-gym-10 flex basis-full border-t border-gym-line pt-gym-12 pb-gym-4 sm:hidden">
-              <ActionLink to={memberPath} aria-label={`${name} 회원 보기`}>
+          {memberPath && (
+            <div
+              className={cn(
+                'flex sm:flex-none sm:justify-end',
+                onCancel ? 'sm:w-25 lg:max-xl:w-21' : 'sm:hidden',
+                open
+                  ? 'max-sm:mt-gym-10 max-sm:basis-full max-sm:justify-between max-sm:gap-gym-8 max-sm:border-t max-sm:border-gym-line max-sm:pt-gym-12 max-sm:pb-gym-4'
+                  : 'max-sm:hidden',
+              )}
+            >
+              <ActionLink to={memberPath} aria-label={`${name} 회원 보기`} className="sm:hidden">
                 회원 보기
               </ActionLink>
+              {onCancel && (
+                <CancelButton
+                  id={cancelId}
+                  subject={name}
+                  busy={cancelling}
+                  blockedBy={cancelBlockedBy ?? (cancelBlock === 'unknown' ? lostId : unsure ? noteId : undefined)}
+                  onPress={onCancel}
+                />
+              )}
             </div>
           )}
+          {onCancel && cancelBlock === 'unknown' && <CancelLost id={lostId} className="basis-full pt-gym-8 pb-gym-4" />}
           {canMark && note && (
             <div
               role="alert"
