@@ -4,6 +4,7 @@ import { center, COACH, disconnect, HEAD, reject, succeed } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
 import { held, serveAttendance, TEN, WEEK } from './fake/classes'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
+import { leaveTo } from './fake/frame'
 import { button } from './fake/login'
 import { drawn, pressTwice } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
@@ -39,6 +40,9 @@ const expectNow = (page: Page, name: string, now: string) =>
   expect(state(page, name)).toHaveAccessibleName(`${name} 출석, 지금 ${now}`)
 /** 줄이 밀린 바로 뒤에 누른 것은 받지 않는 0.5초를 넘긴다. */
 const rowsSettle = (page: Page) => page.waitForTimeout(600)
+/** 지금 바꾼 배치를 화면에 그릴 때까지 기다린다. */
+const painted = (page: Page) =>
+  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)))))
 /** 버튼을 스크롤하지 않고 자리로 누른다. */
 async function tap(page: Page, name: string, value: '출석' | '결석') {
   const { x, y, width, height } = (await mark(page, name, value).boundingBox())!
@@ -220,7 +224,7 @@ test.describe('역할과 경우별 본문', () => {
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
     // 창의 아래쪽 버튼이 놓이는 높이에 여는 버튼이 오게 한다.
     await mark(page, '이샘플', '결석').click()
-    await drawn(page)
+    await drawn(dialog(page))
     const run = (await button(page, '바꾸기').boundingBox())!
     const box = (await dialog(page).boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(16)
@@ -793,7 +797,7 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
     const target = roster(page).getByRole('group').nth(7).getByRole('button').first()
     const before = (await target.boundingBox())!
     await page.setViewportSize({ width: 1440, height: 520 })
-    await drawn(page)
+    await painted(page)
     const now = (await target.boundingBox())!
     const moved = now.y - before.y
     expect(Math.abs(moved)).toBeGreaterThan(8)
@@ -935,7 +939,7 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
         const old = await remember(page)
         for (const more of steps) {
           await page.setViewportSize({ width, height: height + more })
-          await drawn(page)
+          await painted(page)
         }
         await pressOldPlace(page, fake, old)
       })
@@ -1087,9 +1091,7 @@ test.describe('저장 중에 떠나기', () => {
     await mark(page, '한예제', '출석').click()
     const other = page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '리커버리 요가' })
     await other.click()
-    await expect(dialog(page)).toHaveAccessibleName('처리 중인 일이 있어요')
-    await button(page, '나가기').click()
-    await expect(page.getByRole('heading', { name: '리커버리 요가', level: 2 })).toBeVisible()
+    await leaveTo(page, page.getByRole('heading', { name: '리커버리 요가', level: 2 }), '처리 중인 일이 있어요')
     await page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '저녁 리포머 밸런스' }).click()
     await expect(state(page, '한예제')).toHaveAttribute('aria-busy', 'true')
     await expectNow(page, '한예제', '확인 전')
@@ -1110,7 +1112,7 @@ test.describe('저장 중에 떠나기', () => {
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
     await mark(page, '한예제', '출석').click()
     await (await openSwitch(page, staffCenter('c1'))).getByRole('button', { name: '가상 센터 c2' }).click()
-    await button(page, '나가기').click()
+    await leaveTo(page, page.getByRole('heading', { name: '수업 일정' }), '처리 중인 일이 있어요')
     await expect(page).toHaveURL('/centers/c2/classes')
     const reads = fake.count('roster')
     const answered = page.waitForResponse((response) => response.url().endsWith('/attendance'))

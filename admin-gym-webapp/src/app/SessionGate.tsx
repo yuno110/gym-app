@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useTransition } from 'react'
 import { Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router'
 import { useCenterSelection } from '@/access/center-selection'
 import { allows } from '@/access/permissions'
@@ -22,7 +22,8 @@ export function SessionGate() {
   const view = useSession((state) => state.view)
   const center = useCenterScope()
   const navigate = useNavigate()
-  const state = useLocation().state as Returning | null
+  const location = useLocation()
+  const state = location.state as Returning | null
   // 글자로 견주지 않는다. 라우터는 끝의 /와 대소문자가 달라도 같은 화면을 연다.
   const atRoot = useMatch('/') !== null
   const atLogin = useMatch(LOGIN) !== null
@@ -41,6 +42,13 @@ export function SessionGate() {
     if (notice) hideNotice.current = showToast(notice)
   }, [notice])
 
+  /**
+   * 갈래부터 다시 하려고 / 주소로 옮기는 중인지. 라우터는 새 주소를 늦게 그릴 수 있어 확인이 먼저 끝나기도 한다.
+   * 그때 떠난 화면을 다시 열면 돌아올 화면에 줄 값을 받아 비우고 거절된 조회도 다시 보내므로, 옮기는 동안에는 열지 않는다.
+   * 떠난 주소를 적어 두면 나중에 그 주소로 돌아왔을 때도 막힌다. 이 값은 이동이 그려지거나 그만두어지면 React가 스스로 내린다.
+   */
+  const [restarting, startRestart] = useTransition()
+
   // 다른 탭의 로그인으로 계정이 바뀌거나 조회가 거절되면 어느 화면에 있었든 그 주소에 머물지 않고 갈래부터 다시 한다.
   // 확인한 뒤 갈 화면은 / 주소의 state에 둔다. 그 화면으로 바꿔 가면 함께 사라진다.
   useEffect(
@@ -49,7 +57,8 @@ export function SessionGate() {
         // 돌아온 화면도 거절돼 다시 떠나면 앞의 알림은 틀린 말이 된다.
         hideNotice.current?.()
         const returning: Returning | undefined = returnTo && { ...returnTo, accountId: currentCredential()?.accountId }
-        void navigate('/', { replace: true, state: returning })
+        // navigate의 약속을 돌려준다. 돌려주지 않으면 이동이 끝나기 전에 restarting이 내려갈 수 있다.
+        startRestart(() => navigate('/', { replace: true, state: returning }))
       }),
     [navigate],
   )
@@ -71,6 +80,7 @@ export function SessionGate() {
     case 'logout-failed':
       return <LogoutErrorPage />
     case 'ready': {
+      if (restarting) return <EntryCheck />
       // 새로고침은 보던 주소를 유지한다. 들어갈 센터가 없으면 어느 주소에서나 담당 센터 안내만 보인다.
       const home = entryPath(view)
       // 센터가 있거나 앱 관리자면 로그인 전후의 네 주소에 머물지 않는다.

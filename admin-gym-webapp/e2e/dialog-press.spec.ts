@@ -44,6 +44,7 @@ async function pressThrough(page: Page, screen: Screen, overlaps: boolean) {
   }
   await page.mouse.click(spot.x, spot.y)
   await expect(run).toBeVisible()
+  await drawn(page.getByRole('dialog'))
   await handStops(page)
   if (found) await page.mouse.click(spot.x, spot.y)
   else await run.click()
@@ -159,7 +160,7 @@ test('창을 보고 다른 자리의 실행을 바로 누르면 기다리게 하
   // 창이 나오고 0.1초 뒤에 누른다. 막는 시간을 두었다면 받지 않는다.
   await opener.click()
   await expect(run).toBeVisible()
-  await drawn(page)
+  await drawn(confirm(page))
   await page.waitForTimeout(100)
   await page.mouse.click(x + width / 2, y + height / 2)
   await expect.poll(sent).toBe(1)
@@ -211,7 +212,7 @@ for (const key of ['Enter', 'Space'] as const) {
     await confirm(page).getByRole('button', { name: '닫기' }).focus()
     await page.keyboard.press('Tab')
     await expect(run).toBeFocused()
-    await drawn(page)
+    await drawn(confirm(page))
     await page.keyboard.press(key)
     await expect.poll(screen.sent).toBe(1)
   })

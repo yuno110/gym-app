@@ -8,6 +8,7 @@ import { button } from './fake/login'
 import { parts as memberParts, PEOPLE, personOf } from './fake/members'
 import { confirm as confirmPass, FILLED_BODY, fillPass, form as passForm, passNew, run as runPass, servePasses } from './fake/passes'
 import { parts as requestParts, requestOf, useRequests } from './fake/requests'
+import { drawn } from './fake/press'
 import { openAsHead } from './fake/session'
 import { expect, test } from './fake/test'
 
@@ -77,6 +78,7 @@ for (const [width, height] of SCREENS) {
     await pickVisibility(page, '노출')
     await expectValues(page, { type: '발레', endDate: '2027-01-19' })
     await openButton(page).click()
+    await drawn(confirmClass(page))
     await expect(confirmClass(page)).toContainText('수업아침 발레발레')
     await runClass(page).click()
 

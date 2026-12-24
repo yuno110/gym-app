@@ -4,6 +4,7 @@ import { succeed, type FakeAuth } from './auth'
 import { serveClassTypes } from './class-types'
 import { adminClass, AS_OF, serveClasses, WEEK } from './classes'
 import { button } from './login'
+import { drawn } from './press'
 
 // AW-21 수업 개설. 종류의 ID는 classes.ts의 수업이 쓰는 것과 같다.
 
@@ -112,5 +113,5 @@ export async function ask(page: Page, values: Values = {}, visibility: '노출' 
   await fill(page, { ...FILLED, ...values })
   await pickVisibility(page, visibility)
   await button(page, '개설').click()
-  await expect(confirm(page)).toBeVisible()
+  await drawn(confirm(page))
 }

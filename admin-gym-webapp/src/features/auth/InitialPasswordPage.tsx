@@ -170,7 +170,10 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
         />
       </div>
       {/* 휴대폰에서는 화면 아래에 고정한다. */}
-      <div className="sticky bottom-0 -mx-gym-16 mt-auto -mb-gym-20 flex border-t border-gym-line bg-gym-surface px-gym-16 py-gym-12 sm:static sm:m-0 sm:border-0 sm:bg-transparent sm:p-0">
+      <div
+        data-bottom-bar
+        className="sticky bottom-0 -mx-gym-16 mt-auto -mb-gym-20 flex border-t border-gym-line bg-gym-surface px-gym-16 py-gym-12 sm:static sm:m-0 sm:border-0 sm:bg-transparent sm:p-0"
+      >
         <ActionButton
           type="submit"
           tone="primary"
