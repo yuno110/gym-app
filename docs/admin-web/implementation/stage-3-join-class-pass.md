@@ -55,7 +55,7 @@
 
 **시험할 화면** · 이 부품을 쓰는 화면이 아직 없다. 입력 칸 하나와 확인창 둘을 둔 시험용 화면을 `import.meta.env.DEV`일 때만 주소에 올려 Playwright로 본다. 빌드 결과에는 들어가지 않는다 [제안].
 
-**시안** · 확인창과 상태는 [flow-7-passes.html](../flows/flow-7-passes.html)의 `new-ask`, `new-unknown`, `new-leave`, [flow-8-class-new.html](../flows/flow-8-class-new.html)의 `edit-busy-leave`, `edit-error`가 본보기다. 입력 부품의 뜻은 [시안 안내의 입력 화면 부품](../flows/README.md#입력-화면-부품), 문구는 [여러 화면에서 함께 쓰는 문구](../flows/temp-phrases.md#여러-화면에서-함께-쓰는-문구)에 있다.
+**시안** · 확인창과 상태는 [flow-7-passes.html](../flows/flow-7-passes.html)의 `new-ask`, `new-unknown`, `new-leave`, [flow-8-class-new.html](../flows/flow-8-class-new.html)의 `edit-busy-leave`, `edit-error`가 본보기다. 입력 부품의 뜻은 [시안 안내의 입력 화면 부품](../flows/README.md#입력-화면-부품), 문구는 [여러 화면에서 함께 쓰는 문구](../flows/temp-phrases.md#여러-화면에서-함께-쓰는-문구)에 있다. 늦게 안 완료와 정지 확인의 문구는 [변경 처리의 안내](../flows/temp-phrases.md#변경-처리의-안내) [확정 U102]다.
 
 **완료 기준(시험으로 확인)**
 
