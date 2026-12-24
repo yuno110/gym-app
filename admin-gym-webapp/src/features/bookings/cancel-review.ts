@@ -66,24 +66,35 @@ const SUSPENDED_VACANCY = [
 
 type Situation = { times: ClassTimes | null; suspended: boolean; byAppAdmin: boolean }
 
-/** 취소하면 생기는 일. 수강권 조회 권한이 없으면 passes가 없어 기간제인지 모른다. */
-export function cancelEffects({ member, booking, noteRequired }: Review, { times, suspended, byAppAdmin }: Situation): string[] {
-  const pass = member.passes?.find(({ passId }) => passId === booking.passId)
-  // 직원은 끝난 수업부터 사유가 있어야 한다. 앱 관리자는 늘 있어야 해서 수업의 시각으로 안다.
-  const ended = byAppAdmin ? times !== null && Date.parse(times.asOf) >= Date.parse(times.endsAt) : noteRequired
-  const notified = ended ? '회원에게 지난 기록을 취소했다는 알림이 가요.' : '회원에게 수업 취소 알림이 가요.'
+/** 예약에 쓴 수강권에 생기는 일. 수강권 조회 권한이 없으면 passes가 없어 기간제인지 모르므로 두 경우를 모두 적는다. */
+function refundOf({ member, booking }: Review): string {
+  if (!member.passes) return '예약이 취소되고 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.'
+  const pass = member.passes.find(({ passId }) => passId === booking.passId)
+  return pass?.kind === 'unlimited' ? '예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요.' : '예약이 취소되고 횟수가 1회 복구돼요.'
+}
+
+/**
+ * 어느 알림이 가는지. 직원은 끝난 수업부터 사유가 있어야 한다. 앱 관리자는 늘 있어야 해서 수업의 시각으로 알고, 그 수업을
+ * 읽지 못했으면 종류를 말하지 않는다.
+ */
+function notifiedOf({ noteRequired }: Review, { times, byAppAdmin }: Situation): string {
+  const ended = byAppAdmin ? times && Date.parse(times.asOf) >= Date.parse(times.endsAt) : noteRequired
+  if (ended === null) return '회원에게 알림이 가요.'
+  return ended ? '회원에게 지난 기록을 취소했다는 알림이 가요.' : '회원에게 수업 취소 알림이 가요.'
+}
+
+/** 취소하면 생기는 일 */
+export function cancelEffects(review: Review, situation: Situation): string[] {
   return [
-    pass?.kind === 'unlimited'
-      ? '예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요.'
-      : '예약이 취소되고 횟수가 1회 복구돼요.',
+    refundOf(review),
     '회원의 취소 가능 횟수는 줄지 않아요.',
     {
-      active: notified,
+      active: notifiedOf(review, situation),
       disconnected: '연결이 끊긴 회원에게는 알림이 가지 않아요.',
       withdrawn: '탈퇴한 회원에게는 알림이 가지 않아요.',
-    }[member.status],
+    }[review.member.status],
     '누가 언제 왜 취소했는지 이력에 남아요.',
-    ...(suspended ? SUSPENDED_VACANCY : [VACANCY[vacancyOf(times)]]),
+    ...(situation.suspended ? SUSPENDED_VACANCY : [VACANCY[vacancyOf(situation.times)]]),
   ]
 }
 

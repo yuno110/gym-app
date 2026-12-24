@@ -83,6 +83,8 @@ test.each([
   // 앱 관리자는 늘 사유가 있어야 해서 그것으로 끝났다고 보지 않는다.
   ['앱 관리자, 끝나기 전', review({ noteRequired: true }), LIVE, true, NOTIFIED],
   ['앱 관리자, 종료 정각', review({ noteRequired: true }), ENDED, true, PAST],
+  // 끝났는지 모르면 어느 알림인지 말하지 않는다.
+  ['앱 관리자, 수업을 읽지 못함', review({ noteRequired: true }), null, true, '회원에게 알림이 가요.'],
   ['연결이 끊긴 회원', review({ member: member([], { status: 'disconnected' }) }), LIVE, false, '연결이 끊긴 회원에게는 알림이 가지 않아요.'],
   ['탈퇴한 회원', review({ member: member([], { status: 'withdrawn' }) }), LIVE, false, '탈퇴한 회원에게는 알림이 가지 않아요.'],
 ])('알림 안내: %s', (_, it, asOf, byAppAdmin, line) => {
@@ -94,6 +96,10 @@ test('기간제는 횟수가 바뀌지 않는다고 하고, 예약에 쓴 수강
   const it = (passId: string) => review({ member: member([], { passes }), booking: booking({ passId }) })
   expect(effects(it('p1'), null)[0]).toBe('예약이 취소되고 횟수가 1회 복구돼요.')
   expect(effects(it('p2'), null)[0]).toBe('예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요.')
+})
+
+test('수강권을 볼 수 없으면 기간제인지 몰라 두 경우를 모두 적는다', () => {
+  expect(effects(review(), null)[0]).toBe('예약이 취소되고 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.')
 })
 
 test('네 값을 늘 보낸다. 사유를 비우면 null이고, 결과를 묻는 입력도 같다', () => {
