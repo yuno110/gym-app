@@ -381,6 +381,7 @@
 | F7-63 | 안내 제목 · `7#phone-other` | 다른 기기에서 번호가 바뀌었어요 | 다른 기기에서 번호가 바뀌었어요 | 07-api-specification.md:210~212 X2의 번호가 새 번호도 이전 번호도 아닌 경우, 규칙 1.5 제목은 무슨 일. 2026-12-22 확정 80번 |  |
 | F7-64 | 안내 설명 · `7#phone-other` | 이제 아래 번호로 로그인해요. | 이제 아래 번호로 로그인해요. | 02-requirements.md:286 휴대폰 번호는 로그인 아이디, F7-28과 같은 꼴. 2026-12-22 확정 81번 |  |
 | F7-65 | 안내 제목 · 시안에 없는 상태(프로필 저장이 일시 오류로 안 되거나 10분이 지남) | (새 문구) | 프로필을 저장하지 못했어요 | F7-36과 같은 꼴. 설명은 “잠시 뒤에 다시 시도해 주세요.”. 2026-12-24 사용자 확정 |  |
+| F7-66 | 안내 제목 · 시안에 없는 상태(번호 변경과 탈퇴 앞의 비밀번호 확인에서 답을 받지 못했거나 서버 오류) | (새 문구) | 비밀번호를 확인하지 못했어요 | F1-28·F3-03과 같은 꼴. 설명은 “연결을 확인한 뒤 다시 시도해 주세요.”. 바뀐 것이 없으므로 같은 화면에서 다시 누른다. **확정 대기** |  |
 
 ### 2.10 흐름 8 · 센터 관리·연결 끊기
 
@@ -794,7 +795,7 @@
 
 | 호출 | 가상 응답(앱 표기 요약) | 쓰는 흐름 |
 |---|---|---|
-| X2 get_profile | name 하늘, birthDate 2000-05-06, gender female, phone 821000000001(→ 010-0000-0001. 번호 변경 완료는 821000000002, 다른 기기에서 또 바뀐 가정 `7#phone-other`는 821000000003), loginMethod phone, pushEnabled true, items 12종 모두 true(Kind 표 순서) | 7·12 |
+| X2 get_profile | name 하늘, birthDate 2000-05-06, gender female, phone 01000000001(→ 010-0000-0001. 번호 변경 완료는 01000000002, 다른 기기에서 또 바뀐 가정 `7#phone-other`는 01000000003), loginMethod phone, pushEnabled true, items 12종 모두 true(Kind 표 순서) | 7·12 |
 | 09 list_my_centers | active=[가상센터(시험로 1·문의 예시·09:00~18:00, hasUnread true), 한빛센터(주소 예시·문의 예시·09:00~22:00, hasUnread false)], requests=[새봄센터 pending, 푸른센터 rejected], globalUnread false, today 2027-01-10. 07 승인 선착 가정(`8#req-cancel-changed`): 07 → STATE_CHANGED 뒤 active에 새봄센터(주소 예시·문의 예시·06:00~22:00)가 더해지고 requests=[푸른센터 rejected]. 08 선행 삭제 가정(`8#rej-delete-changed`): 08 → STATE_CHANGED 뒤 requests=[새봄센터 pending] | 8·10~12 |
 | 11 preview_disconnect(가상센터) | cancel=[1월 12일 기초 요가, 1월 19일 기초 요가], endWait=[1월 14일 필라테스], keep=[1월 10일 저녁 요가], cancelCount 2, waitCount 1, keepCount 1, refundUses 2. 한빛센터는 모두 빈 값·0 | 8 |
 | 17 list_passes(가상센터) | passes=[P1 그룹 10회권 count 2027-01-01~2027-03-31 totalUses 10·remainingUses 4·cancelLimit 3·cancelsLeft 2·holdDaysLimit 10·holdDaysLeft 10·holdCountLimit 2·holdsLeft 2·holds []·status active, P2 1개월 자유권 unlimited 2027-01-01~2027-01-31 횟수·취소 null·홀딩 한도 0·0·history []], manageableHolds=[]. 숨긴 권 가정(`10#hold-end-conflict-hidden`): 카드가 숨겨진 P3의 진행 중 홀딩(2027-01-08~2027-01-12)이 manageableHolds에만 있고 P3의 이름·종료일은 없다, 21 → HOLD_CONFLICT | 10 |
