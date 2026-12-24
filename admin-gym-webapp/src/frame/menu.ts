@@ -63,7 +63,7 @@ export const CENTER_GROUPS: Group[] = [
       { name: '수업 일정', path: 'classes', need: 'schedule_read', ready: true },
       { name: '수업 개설', path: 'classes/new', need: 'class_manage', ready: false },
       { name: '수업 템플릿', path: 'class-templates', need: 'class_manage', ready: false },
-      { name: '수업 종류', path: 'class-types', need: 'class_manage', ready: false },
+      { name: '수업 종류', path: 'class-types', need: 'class_manage', ready: true },
     ],
   },
   {
