@@ -1,3 +1,4 @@
+import { afterPaint } from '@/lib/after-paint'
 import type { CommandQuestion } from './command-target'
 
 /** 마지막으로 누른 뒤, 또는 결과가 나온 뒤 이만큼 지나지 않았으면 이어 누르는 것이다. */
@@ -48,8 +49,7 @@ export function settleContent(command: CommandQuestion) {
 export function holdUntilShown(command: CommandQuestion) {
   const content = contentOf(command)
   settled.set(content, Infinity)
-  // 새 창을 처음 그리기 바로 앞에 불린다.
-  requestAnimationFrame(() => {
+  afterPaint(() => {
     if (settled.has(content)) settled.set(content, performance.now())
   })
 }

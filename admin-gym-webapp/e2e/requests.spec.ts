@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
 import type { AdminCentersSuccess } from '../../contracts/generated/admin/types.gen.js'
-import { center, disconnect, HEAD, reject, succeed, type FakeAuth } from './fake/auth'
+import { center, disconnect, HEAD, reject, succeed, type Account, type FakeAuth } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
 import { holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { logOut, menus, move, watchFor } from './fake/frame'
-import { button, PASSWORD } from './fake/login'
+import { button, loginId, password, PASSWORD } from './fake/login'
 import { leftInMemory, parts, requestDone, requestOf, REQUESTS, useRequests } from './fake/requests'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, SIZES, test } from './fake/test'
@@ -610,9 +610,10 @@ test.describe('AW-11 승인과 거절', () => {
       await page.mouse.move(x, y)
       const clicks = await page.evaluateHandle((frozen) => {
         const clicks: { pressed: number; handled: number }[] = []
+        // 창의 틀이 막은 누름은 여기까지 오지 않으므로 먼저 적는다.
+        addEventListener('click', ({ timeStamp }) => clicks.push({ pressed: timeStamp, handled: performance.now() }), true)
         // 화면이 처리한 바로 뒤에 멈춘다.
-        addEventListener('click', ({ timeStamp }) => {
-          clicks.push({ pressed: timeStamp, handled: performance.now() })
+        addEventListener('click', () => {
           const until = performance.now() + frozen
           while (clicks.length === 1 && performance.now() < until);
         })
@@ -634,6 +635,63 @@ test.describe('AW-11 승인과 거절', () => {
       expect(read(server, 'approve')).toBe(1)
     })
   }
+
+  test('AW-11 approve-history: 둘째 창은 나온 지 0.7초 뒤에 눌러도 받지 않고, 1초 넘게 멈췄다 누르면 보낸다', async ({ page, server }) => {
+    useRequests(server)
+    await openReview(page, server, 'j3')
+    await radio(page, '예전 기록 1').check()
+    server.forget()
+    await parts(page).approve.click()
+    await press(page, '다음')
+    await expect(dialog(page, HISTORY)).toBeVisible()
+    // 창의 틀은 0.5초가 지나면 받는다. 이 창만 1초를 센다(holdUntilShown).
+    await page.waitForTimeout(700)
+    await press(page, '이어서 승인')
+    await page.waitForTimeout(HAND_STOPS)
+    expect(server.calls()).toEqual([])
+    await press(page, '이어서 승인')
+    await expect(parts(page).name).toHaveText('정보기 회원을 승인했어요')
+    expect(read(server, 'approve')).toBe(1)
+  })
+
+  test('AW-11 approve-history: 새 창을 그리는 사이에만 화면이 멈춰도 보지 못한 창의 승인을 보내지 않는다', async ({ page, server }) => {
+    useRequests(server)
+    await openReview(page, server, 'j3')
+    await radio(page, '예전 기록 1').check()
+    server.forget()
+    await parts(page).approve.click()
+    const box = (await page.getByRole('dialog').getByRole('button', { name: '다음' }).boundingBox())!
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.mouse.move(x, y)
+    const clicks = await page.evaluateHandle(() => {
+      const clicks: { pressed: number; handled: number }[] = []
+      // 창의 틀이 막은 누름은 여기까지 오지 않으므로 먼저 적는다.
+      addEventListener('click', ({ timeStamp }) => clicks.push({ pressed: timeStamp, handled: performance.now() }), true)
+      addEventListener('click', () => {
+        if (clicks.length > 1) return
+        // 앱이 누름을 처리하며 부른 것의 뒤에 불린다. 새 창을 그리기 바로 앞이다.
+        requestAnimationFrame(() => {
+          const until = performance.now() + 1_600
+          while (performance.now() < until);
+        })
+      })
+      return clicks
+    })
+    const first = page.mouse.click(x, y)
+    await new Promise((resolve) => setTimeout(resolve, 1_280))
+    await Promise.all([first, page.mouse.click(x, y)])
+    await expect(dialog(page, HISTORY)).toBeVisible()
+    const [one, two] = await clicks.jsonValue()
+    // 1초 넘게 쉬었다 눌렀지만 아직 창이 보이지 않았다.
+    expect(two!.pressed - one!.pressed).toBeGreaterThan(1_000)
+    expect(two!.pressed - one!.pressed).toBeLessThan(1_600)
+    expect(two!.handled - one!.handled).toBeGreaterThanOrEqual(1_600)
+    await page.waitForTimeout(HAND_STOPS)
+    expect(server.calls()).toEqual([])
+    await press(page, '이어서 승인')
+    await expect(parts(page).name).toHaveText('정보기 회원을 승인했어요')
+    expect(read(server, 'approve')).toBe(1)
+  })
 
   test('AW-11 approve-history: 누른 때를 알 수 없는 누르기(화면 읽기 프로그램)도 멈춘 뒤 이어지면 받지 않는다', async ({
     page,
@@ -1000,6 +1058,28 @@ test.describe('AW-11 승인과 거절', () => {
     requests.remove('j1')
     await row(page, '노샘플').click()
     await expect(parts(page).review).toHaveText(`신청 검토${GONE}`)
+  })
+
+  test('같은 탭에서 다른 계정으로 로그인하면 앞 계정이 끝낸 신청을 자기가 마쳤다고 하지 않는다', async ({ page, server }) => {
+    useRequests(server)
+    await openReview(page, server, 'j2')
+    await parts(page).approve.click()
+    await press(page, '승인')
+    await expect(parts(page).name).toHaveText('오예시 회원을 승인했어요')
+    const openAgain = async (account: Account) => {
+      server.use(account)
+      await logOut(page)
+      await loginId(page).fill(account.loginId)
+      await password(page).fill(PASSWORD)
+      await button(page, '로그인').click()
+      await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
+      await move(page, `${LIST}/j2`)
+    }
+    await openAgain({ ...HEAD, accountId: 'account-other', loginId: 'example-other' })
+    await expect(parts(page).review).toHaveText(`신청 검토${GONE}`)
+    // 처리한 계정으로 돌아오면 자기가 마친 것이다.
+    await openAgain(HEAD)
+    await expect(parts(page).review).toHaveText(`신청 검토${FINISHED}`)
   })
 
   for (const [verb, name, done] of [

@@ -829,8 +829,11 @@ test.describe('AW-13 회원 상세', () => {
       '저녁 리포머 밸런스 2027-01-14(목) 19:00~19:50 · 그룹 10회권 예약 확인 전 수업 보기',
       '주말 매트 베이직 2027-01-16(토) 10:00~10:50 · 그룹 10회권 대기 수업 보기',
     ], { useInnerText: true })
-    await expect(page.getByText(/수강권 등록|대리 취소|준비 중/)).toHaveCount(0)
-    await expect(detail.getByRole('link')).toHaveCount(7)
+    await expect(page.getByText(/대리 취소|준비 중/)).toHaveCount(0)
+    // 수업 보기 일곱과 수강권 등록 하나
+    await expect(detail.getByRole('link', { name: /수업 보기$/ })).toHaveCount(7)
+    await expect(detail.getByRole('link', { name: '수강권 등록' })).toHaveAttribute('href', `${DETAIL}/passes/new`)
+    await expect(detail.getByRole('link')).toHaveCount(8)
     await look(page, ALL_WIDTHS)
   })
 
@@ -966,7 +969,7 @@ test.describe('AW-13 회원 상세', () => {
     useMembers(server)
     await openAsHead(page, server, { path: `${LIST}/m12` })
     const { detail } = parts(page)
-    await expect(detail).toContainText('수강권등록된 수강권이 없어요.예약지난 예약 보기오늘 이후 예약이 없어요.')
+    await expect(detail).toContainText('수강권수강권 등록등록된 수강권이 없어요.예약지난 예약 보기오늘 이후 예약이 없어요.')
     await look(page, ALL_WIDTHS)
     await button(page, '지난 예약 보기').click()
     await expect(detail).toContainText('오늘 이후만 보기예약한 기록이 없어요.')
@@ -1010,7 +1013,9 @@ test.describe('AW-13 회원 상세', () => {
       await expect(detail).toContainText(`${name}${chip}`)
       await expect(detail.getByRole('status')).toHaveText(`${title}그 뒤에 바뀐 이름이나 번호는 보이지 않아요.`)
       await expect(detail.getByRole('listitem').first()).toContainText(mark)
-      await expect(page.getByText('등록된 회원에게만')).toHaveCount(0)
+      await expect(detail.getByRole('button', { name: '수강권 등록' })).toHaveAccessibleDescription(
+        '등록된 회원에게만 수강권을 등록할 수 있어요.',
+      )
       await look(page, ALL_WIDTHS)
     })
   }
@@ -1062,7 +1067,7 @@ test.describe('AW-13 회원 상세', () => {
     await expect(detail.getByRole('status')).toHaveText(DETAIL_LOADING)
     held.release()
     await expect(detail.getByRole('alert')).toHaveText(STALE)
-    await expect(detail.getByRole('link')).toHaveCount(7)
+    await expect(detail.getByRole('link')).toHaveCount(8)
     await look(page, ALL_WIDTHS)
     await button(page, '다시 시도').click()
     await expect(name).toBeFocused()

@@ -109,14 +109,20 @@ test('Enter의 되풀이가 1.5초 뒤에 시작돼도 이어 누른 것이다. 
 })
 
 test('한 번 더 확인하는 창이 나오기 전에 누른 것은 얼마가 지났든 막히고, 나온 뒤 1초 넘게 쉬었다 누르면 풀린다', () => {
-  let show = () => {}
-  vi.stubGlobal('requestAnimationFrame', (run: () => void) => void (show = run))
+  let frame = () => {}
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => void (frame = run))
   click(0)
   repeat.holdUntilShown(PRESENT)
   click(5_000)
   expect(repeat.isRepeat(PRESENT)).toBe(true)
   now += 3_000
-  show()
+  // 창을 그리기 바로 앞이다. 그리는 사이에 멈췄다.
+  frame()
+  click(1_600)
+  expect(repeat.isRepeat(PRESENT)).toBe(true)
+  now += 100
+  // 그린 다음이다.
+  frame()
   click(900)
   expect(repeat.isRepeat(PRESENT)).toBe(true)
   click(1_001)

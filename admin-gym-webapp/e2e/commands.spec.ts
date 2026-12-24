@@ -5,6 +5,7 @@ import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { CLASS_SAVED, DONE, holdClock, PASS_MADE, passUntil, TYPE_MADE, UNKNOWN } from './fake/commands'
 import { accountButton, logOut, move, watchFor } from './fake/frame'
 import { button, PASSWORD } from './fake/login'
+import { handStops } from './fake/press'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
 import { ASK, askIssue, askType, dialog, fillIssue, issueForm, run, submit, TRY, tryTitle } from './fake/try'
@@ -162,6 +163,8 @@ test('AW-30 new-unknown: 결과 모름이면 돌아가기만 남고, 창을 닫�
   await expect(toast(page, '수강권을 회수했어요')).toBeVisible()
 
   await move(page, '/centers/c1/members')
+  // 바로 앞의 회수와 같은 자리다.
+  await handStops(page)
   await dialog(page, '입력한 내용이 사라져요').getByRole('button', { name: '나가기' }).click()
   await expect(members(page)).toBeVisible()
   await move(page, TRY)
@@ -318,6 +321,8 @@ test('늦게 안 완료가 여럿이면 창이 열려 있어도 하나씩 차례
   await holdClock(page)
   for (const [index, name] of ['요가', '필라테스', '발레'].entries()) {
     await askType(page, name)
+    // 시계를 붙들면 창이 화면에 나온 때도 오지 않는다.
+    await page.clock.runFor(100)
     await run(page, '만들기').click()
     await passUntil(page, () => server.bodies('commandResult'), 6 * (index + 1))
     await expect(run(page, '돌아가기')).toBeVisible()
@@ -529,6 +534,8 @@ test('센터 전환: 떠 있던 늦은 알림과 기다리던 알림이 새 센�
   await holdClock(page)
   for (const [index, name] of ['요가', '필라테스'].entries()) {
     await askType(page, name)
+    // 시계를 붙들면 창이 화면에 나온 때도 오지 않는다.
+    await page.clock.runFor(100)
     await run(page, '만들기').click()
     await passUntil(page, () => server.bodies('commandResult'), 6 * (index + 1))
     await run(page, '돌아가기').click()

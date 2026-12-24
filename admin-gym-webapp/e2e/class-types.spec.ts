@@ -17,6 +17,7 @@ import { serveClasses } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
 import { menus, move } from './fake/frame'
 import { button } from './fake/login'
+import { handStops } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
 
@@ -90,6 +91,8 @@ test('AW-24 types-empty: 만든 종류가 없으면 개설에 필요하다고 �
   await openAsHead(page, server, { path: TYPES_PATH })
   await expect(list(page)).toHaveText('만든 종류아직 만든 종류가 없어요수업을 개설하려면 종류가 하나 이상 있어야 해요.')
   await look(page, WIDTHS)
+  // 600px에서는 두 만들기가 겹쳐 곧바로 누르면 두 번 누른 것이 된다.
+  await page.setViewportSize({ width: 1440, height: 900 })
   await makeType(page, '요가')
   await expect(rows(page)).toHaveText(['요가2027-01-12 19:20에 만들었어요'])
   expect(names(fake.sent())).toEqual(['요가'])
@@ -101,6 +104,7 @@ test('AW-24 types-error: 목록을 읽지 못해도 만들 수 있고, 다시 �
   await openAsHead(page, server, { path: TYPES_PATH })
   await expect(list(page)).toHaveText('만든 종류수업 종류를 불러오지 못했어요새 종류는 지금도 만들 수 있어요.다시 시도')
   await look(page, WIDTHS)
+  await page.setViewportSize({ width: 1440, height: 900 })
   // 목록을 모르면 같은 이름이 있는지 말하지 않는다.
   await makeType(page, '요가')
   await expect(made(page)).toBeVisible()
@@ -277,6 +281,7 @@ test('AW-24 types-unknown: 다듬은 이름이 같은 만들기만 막고, 목�
   await nameField(page).fill('발레 ')
   await expect(makeButton(page)).toHaveAttribute('aria-disabled', 'true')
   fake.answers.make = fake.usual.make
+  await page.setViewportSize({ width: 1440, height: 900 })
   await makeType(page, '발레핏')
   await expect(made(page)).toBeVisible()
   await expect(notice).toHaveCount(0)
@@ -377,6 +382,7 @@ test('만드는 중인 이름이 다시 읽은 목록에 있어도 그대로 만
   await run(page).click()
   await held.arrived
   await move(page, '/centers/c1/members')
+  await handStops(page)
   await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
   // 서버는 만들었고 응답이 아직 오지 않았다.
   fake.answers.list = succeed<ClassTypesSuccess>([...TYPES, { ...TYPES[0]!, classTypeId: 't4', name: '발레' }])

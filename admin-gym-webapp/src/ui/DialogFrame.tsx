@@ -1,8 +1,10 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import type { ComponentProps, ReactNode } from 'react'
+import { useEffectEvent, useLayoutEffect, useRef, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
+import { afterPaint } from '@/lib/after-paint'
 import { cn } from '@/lib/utils'
 import { IconButton } from './IconButton'
+import { isOpeningPress } from './opening-press'
 
 export type DialogProps = {
   title: string
@@ -24,8 +26,23 @@ type Props = DialogProps & {
   page?: boolean
 }
 
-/** 창의 틀. 화면은 PageDialog, SmallDialog, ConfirmDialog를 쓴다. */
+/**
+ * 창의 틀. 화면은 PageDialog, SmallDialog, ConfirmDialog를 쓴다.
+ * 여는 버튼과 창의 버튼은 창 크기에 따라 같은 자리에 온다. 여는 버튼을 두 번 누른 것이 창의 버튼을 누르지 않게 한다.
+ */
 export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, children, page, staysOnOutsidePress }: Props) {
+  /** 창이 화면에 나온 때. 창을 보고 누른 것을 한 번 받은 뒤에는 null이고 더 가르지 않는다. */
+  const shownAt = useRef<number | null>(Infinity)
+  function onClickCapture(event: MouseEvent) {
+    if (shownAt.current === null) return
+    if (!isOpeningPress(shownAt.current)) {
+      shownAt.current = null
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   return (
     <Dialog.Root
       open={open}
@@ -37,6 +54,7 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
         <Dialog.Backdrop className={cn('fixed inset-0 bg-gym-scrim', page ? 'z-40' : 'z-50')} />
         <Dialog.Popup
           finalFocus={finalFocus}
+          onClickCapture={onClickCapture}
           className={cn(
             'fixed z-50 flex flex-col bg-gym-surface',
             page
@@ -44,6 +62,7 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
               : 'top-1/2 left-1/2 max-h-[calc(100dvh-48px)] w-[min(var(--gym-dialog-width),calc(100vw-32px))] -translate-1/2 rounded-gym-24',
           )}
         >
+          <WhenShown open={open} onChange={(at) => (shownAt.current = at)} />
           <div
             className={cn(
               'flex items-center justify-between gap-gym-12',
@@ -75,4 +94,15 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
       </Dialog.Portal>
     </Dialog.Root>
   )
+}
+
+/** 창과 함께 그려져, 창이 화면에 나온 때를 알린다. 나오기 전에는 Infinity다. */
+function WhenShown({ open, onChange }: { open: boolean; onChange: (at: number) => void }) {
+  const tell = useEffectEvent(onChange)
+  useLayoutEffect(() => {
+    if (!open) return
+    tell(Infinity)
+    return afterPaint(() => tell(performance.now()))
+  }, [open])
+  return null
 }
