@@ -3,12 +3,12 @@ import type { AdminCentersSuccess, PlatformCenterSuccess } from '../../contracts
 import { center, disconnect, HEAD, reject, succeed, type FakeAuth } from './fake/auth'
 import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { CLASS_SAVED, DONE, holdClock, PASS_MADE, passUntil, TYPE_MADE, UNKNOWN } from './fake/commands'
-import { accountButton, logOut, move, watchFor } from './fake/frame'
+import { accountButton, leaveTo, logOut, move, watchFor } from './fake/frame'
 import { button, PASSWORD } from './fake/login'
 import { drawn, handStops } from './fake/press'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
-import { ASK, askIssue, askType, dialog, fillIssue, issueForm, run, submit, TRY, tryTitle } from './fake/try'
+import { ASK, askIssue, askType, askTypeHeld, dialog, fillIssue, issueForm, run, submit, TRY, tryTitle } from './fake/try'
 
 // 변경 처리, 결과 확인, 확인창(작업 3-1). 화면은 개발 서버에만 있는 시험용 화면이다.
 
@@ -321,7 +321,7 @@ test('늦게 안 완료가 여럿이면 창이 열려 있어도 하나씩 차례
   await openTry(page, server)
   await holdClock(page)
   for (const [index, name] of ['요가', '필라테스', '발레'].entries()) {
-    await askType(page, name)
+    await askTypeHeld(page, name)
     // 시계를 붙들면 창이 화면에 나온 때도 오지 않는다.
     await page.clock.runFor(100)
     await run(page, '만들기').click()
@@ -330,7 +330,7 @@ test('늦게 안 완료가 여럿이면 창이 열려 있어도 하나씩 차례
     await run(page, '돌아가기').click()
     await page.clock.runFor(500)
   }
-  await askType(page, '새벽 요가')
+  await askTypeHeld(page, '새벽 요가')
   server.always('commandResult', DONE)
   await page.evaluate(() => dispatchEvent(new Event('online')))
   const told = page.getByRole('status')
@@ -381,8 +381,7 @@ test('확인창 없는 저장: 결과를 모르는 사이 고쳤으면 고친 �
   await expect(coach).toHaveValue('최샘플')
   // 고친 값은 아직 저장하지 않았으므로 나갈 때 묻는다.
   await move(page, '/centers/c1/members')
-  await dialog(page, '입력한 내용이 사라져요').getByRole('button', { name: '나가기' }).click()
-  await expect(members(page)).toBeVisible()
+  await leaveTo(page, members(page), '입력한 내용이 사라져요')
 })
 
 test('확인창 없는 저장: 고치지 않았으면 늦게 알아도 평소의 완료다', async ({ page, server }) => {
@@ -404,7 +403,7 @@ test('처리 중에 떠난 화면은 끝난 뒤 같은 센터의 다른 화면�
   await button(page, '저장하고 옮기기').click()
   await held.arrived
   await move(page, '/centers/c1/dashboard')
-  await dialog(page, '처리 중인 일이 있어요').getByRole('button', { name: '나가기' }).click()
+  await leaveTo(page, page.getByRole('heading', { name: '대시보드' }), '처리 중인 일이 있어요')
   await expect(page).toHaveURL('/centers/c1/dashboard')
   const answered = page.waitForResponse('**/classes/k8')
   held.release()
@@ -424,7 +423,7 @@ test('AW-04 logout: 떠난 화면의 처리가 남은 채 다른 내용을 적�
   await button(page, '저장하고 옮기기').click()
   await held.arrived
   await move(page, '/centers/c1/members')
-  await dialog(page, '처리 중인 일이 있어요').getByRole('button', { name: '나가기' }).click()
+  await leaveTo(page, members(page), '처리 중인 일이 있어요')
   await move(page, TRY)
   await page.getByLabel('수강권 이름').fill('그룹 20회권')
   await logOut(page)
@@ -515,7 +514,7 @@ test('센터 전환: 옮긴 뒤에도 X8은 원래 센터로 묻고, 결과를 �
   // 묻는 동안에는 아직 센터를 바꾸지 않았다.
   await expect(page).toHaveURL(TRY)
   expect(await page.evaluate(() => sessionStorage.getItem('gym-admin-center'))).toBe('c1')
-  await asked.getByRole('button', { name: '나가기' }).click()
+  await leaveTo(page, page.getByRole('heading', { name: '수업 일정' }))
   await expect(page).toHaveURL('/centers/c2/classes')
 
   held.release()
@@ -534,7 +533,7 @@ test('센터 전환: 떠 있던 늦은 알림과 기다리던 알림이 새 센�
   await openAsAppAdminInCenter(page, server, { path: TRY })
   await holdClock(page)
   for (const [index, name] of ['요가', '필라테스'].entries()) {
-    await askType(page, name)
+    await askTypeHeld(page, name)
     // 시계를 붙들면 창이 화면에 나온 때도 오지 않는다.
     await page.clock.runFor(100)
     await run(page, '만들기').click()
@@ -773,6 +772,7 @@ test('일시 장애 뒤 사유를 고쳐 다시 보내면 새 R이고, 고치지
   await openAsAppAdminInCenter(page, server, { path: TRY })
   await button(page, 'p1 회수').click()
   await page.getByLabel('사유').fill('잘못 등록함')
+  await drawn(page.getByRole('dialog'))
   await holdClock(page)
   const press = async (name: string, sent: number) => {
     await run(page, name).click()

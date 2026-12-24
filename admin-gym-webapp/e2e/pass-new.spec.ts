@@ -3,7 +3,7 @@ import type { AdminCentersSuccess } from '../../contracts/generated/admin/types.
 import { center, disconnect, HEAD, reject, succeed } from './fake/auth'
 import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
-import { move } from './fake/frame'
+import { leaveTo, move } from './fake/frame'
 import { button } from './fake/login'
 import { parts, PEOPLE, personOf } from './fake/members'
 import { ASK, askPass, confirm, FILLED_BODY, fillPass, form, passNew, run, servePasses } from './fake/passes'
@@ -425,7 +425,7 @@ for (const [width, height] of SIZES) {
       await send(people[index]!, top)
       await stays(LOST)
       await move(page, DETAIL)
-      await leave(page)
+      await leaveTo(page, parts(page).name)
       await expect(page).toHaveURL(DETAIL)
     }
     expect(fake.sent().map(({ centerMemberId }) => centerMemberId)).toEqual(people)
@@ -589,7 +589,7 @@ test('처리 중에 뒤로 갔다가 다시 들어와도 끝날 때까지 막혀
   await run(page).click()
   await held.arrived
   await page.goBack()
-  await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+  await leaveTo(page, parts(page).name, '처리 중인 일이 있어요')
   await expect(page).toHaveURL(DETAIL)
   await expect(parts(page).passes.getByRole('button', { name: '등록하는 중' })).toHaveAttribute('aria-disabled', 'true')
   await look(page, WIDTHS)
@@ -618,7 +618,7 @@ async function leaveWhileRunning(page: Page, server: Parameters<typeof servePass
   await run(page).click()
   await held.arrived
   await page.goBack()
-  await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+  await leaveTo(page, parts(page).name, '처리 중인 일이 있어요')
   await expect(page).toHaveURL(DETAIL)
   return held
 }

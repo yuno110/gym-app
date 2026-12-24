@@ -20,8 +20,9 @@ import {
 import { makeType, nameField } from './fake/class-types'
 import { classList, FULL, HIDDEN } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
-import { logOut, menus, move } from './fake/frame'
+import { leaveTo, logOut, menus, move } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
+import { drawn } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import {
   ALL_WIDTHS,
@@ -52,6 +53,8 @@ const HOW = '수업 일정에서 같은 시각과 제목의 수업이 생겼는�
 const LATE = '앞서 보낸 것이 처리됐어요'
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const title = (page: Page) => page.getByRole('heading', { name: '수업 개설', level: 1 })
+const schedule = (page: Page) => page.getByRole('heading', { name: '수업 일정', level: 1 })
+const typesTitle = (page: Page) => page.getByRole('heading', { name: '수업 종류', level: 1 })
 const main = (page: Page) => page.getByRole('main')
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
 const leaving = (page: Page) => page.getByRole('dialog', { name: '입력한 내용이 사라져요' })
@@ -178,6 +181,7 @@ test.describe('입력', () => {
     await field(page, '시작 날짜').focus()
     await page.keyboard.type('20270119')
     await openButton(page).click()
+    await drawn(confirm(page))
     await run(page).click()
     await expect(detailTitle(page)).toHaveText('리커버리 요가')
     expect(fake.sent()[0]).toMatchObject({ startsAt: '2027-01-19T19:00:00+09:00', endsAt: '2027-01-19T20:00:00+09:00' })
@@ -240,6 +244,7 @@ test.describe('복사', () => {
     await expect(form(page)).toContainText('시작에서 50분 뒤로 채웠어요.')
     await openButton(page).click()
     await expect(confirm(page)).toContainText('일시2027-01-19(화) 23:30 ~ 2027-01-20(수) 00:20')
+    await drawn(confirm(page))
     await run(page).click()
     await expect(page).toHaveURL(`${LIST}/made-class-1?date=2027-01-19&view=day`)
     expect(fake.sent().map(withoutId)).toEqual([
@@ -294,7 +299,7 @@ test.describe('복사', () => {
     const cancel = form(page).getByRole('link', { name: '취소' })
     await fill(page, { title: '다른 제목' })
     await cancel.click()
-    await expect(leaving(page)).toBeVisible()
+    await drawn(leaving(page))
     await button(page, '계속 입력하기').click()
     await expectValues(page, { title: '다른 제목' })
     await fill(page, { title: '리커버리 요가' })
@@ -415,9 +420,10 @@ test.describe('수업 종류', () => {
 
     // 돌아온 값도 저장하지 않은 입력이다. 나가면 type이 없는 앞의 개설 주소가 빈 입력으로 열린다.
     await page.goBack()
-    await expect(leaving(page)).toBeVisible()
+    await drawn(leaving(page))
     await button(page, '계속 입력하기').click()
     await openButton(page).click()
+    await drawn(confirm(page))
     await run(page).click()
     await expect(detailTitle(page)).toHaveText('첫 수업')
     expect(fake.sent()).toHaveLength(1)
@@ -451,8 +457,8 @@ test.describe('수업 종류', () => {
     await fill(page, { title: '첫 수업' })
     await makeLink(page).click()
     await goTo(page, '수업 일정')
-    await expect(leaving(page)).toBeVisible()
-    await button(page, '나가기').click()
+    await drawn(leaving(page))
+    await leaveTo(page, schedule(page))
     await expect(page).toHaveURL(LIST)
     await goTo(page, '수업 개설')
     await expectValues(page, { title: '' })
@@ -466,14 +472,14 @@ test.describe('수업 종류', () => {
       await makeLink(page).click()
       await expect(page).toHaveURL(`${TYPES_PATH}?from=class-new&${search}`)
       await goTo(page, '수업 개설')
-      await expect(leaving(page)).toBeVisible()
+      await drawn(leaving(page))
       await button(page, '계속 입력하기').click()
       await main(page).getByRole('link', { name: '수업 개설로' }).click()
       await expect(page).toHaveURL(`${CLASS_NEW}?${search}`)
       await expectValues(page, { title: '적던 제목', instructor: '적던 강사' })
       await makeLink(page).click()
       await goTo(page, '수업 개설')
-      await button(page, '나가기').click()
+      await leaveTo(page, title(page))
       await expect(page).toHaveURL(CLASS_NEW)
       await expectValues(page, { title: '', instructor: '', startDate: '' })
     })
@@ -496,8 +502,8 @@ test.describe('수업 종류', () => {
     await makeLink(page).click()
     await nameField(page).fill('발레')
     await goTo(page, '수업 종류')
-    await expect(leaving(page)).toBeVisible()
-    await button(page, '나가기').click()
+    await drawn(leaving(page))
+    await leaveTo(page, typesTitle(page))
     await expect(page).toHaveURL(TYPES_PATH)
     await expect(nameField(page)).toHaveValue('')
     await expect(main(page).getByRole('link', { name: '수업 개설로' })).toHaveCount(0)
@@ -547,7 +553,7 @@ test('AW-21 new-leave: 적던 것이 있으면 나가기 전에 묻는다', asyn
   await openAsHead(page, server, { path: CLASS_NEW })
   await fill(page, { title: '리커버리 요가' })
   await goTo(page, '수업 종류')
-  await expect(leaving(page)).toBeVisible()
+  await drawn(leaving(page))
   await look(page, WIDTHS)
   await button(page, '계속 입력하기').click()
   await expectValues(page, { title: '리커버리 요가' })
@@ -621,11 +627,12 @@ test.describe('개설 실행', () => {
     await confirm(page).getByRole('button', { name: '닫기' }).click()
     await fill(page, { startTime: '19:21' })
     await openButton(page).click()
-    await expect(confirm(page)).toBeVisible()
+    await drawn(confirm(page))
     await expect(confirm(page).getByRole('alert')).toHaveCount(0)
     await confirm(page).getByRole('button', { name: '닫기' }).click()
     await fill(page, { startTime: '19:00' })
     await openButton(page).click()
+    await drawn(confirm(page))
     await run(page).click()
     await expect(detailTitle(page)).toHaveText('리커버리 요가')
     expect(fake.sent()).toHaveLength(1)
@@ -646,6 +653,7 @@ test.describe('개설 실행', () => {
     await fill(page, { capacity: '9' })
     fake.answers.open = fake.usual.open
     await openButton(page).click()
+    await drawn(confirm(page))
     await run(page).click()
     await expect(detailTitle(page)).toHaveText('리커버리 요가')
     const [first, second] = fake.sent()
@@ -684,7 +692,7 @@ test.describe('개설 실행', () => {
     await expect(lost).toBeVisible()
 
     await main(page).getByRole('link', { name: '일정에서 확인' }).click()
-    await button(page, '나가기').click()
+    await leaveTo(page, schedule(page))
     await expect(page).toHaveURL(`${LIST}?date=2027-01-19&view=day`)
     // 다녀와도 같은 개설은 막혀 있고, 제목을 바꾸면 개설된다.
     await newLinks(page).first().click()
@@ -694,6 +702,7 @@ test.describe('개설 실행', () => {
     await fill(page, { title: '리커버리 요가 2' })
     fake.answers.open = fake.usual.open
     await openButton(page).click()
+    await drawn(confirm(page))
     await run(page).click()
     await expect(detailTitle(page)).toHaveText('리커버리 요가 2')
     expect(fake.sent()).toHaveLength(2)
@@ -714,7 +723,7 @@ test.describe('개설 실행', () => {
       await expectReasonInView(page, lost)
       // 화면을 나갔다 와서 같은 시작과 제목을 적은 때도 같다.
       await move(page, LIST)
-      await button(page, '나가기').click()
+      await leaveTo(page, schedule(page))
       await expect(page).toHaveURL(LIST)
       await move(page, CLASS_NEW)
       await fill(page, FILLED)
@@ -728,6 +737,7 @@ test.describe('개설 실행', () => {
       fake.answers.open = reject(409, 'STATE_CHANGED')
       server.always('centers', unavailable)
       await openButton(page).click()
+      await drawn(confirm(page))
       await run(page).click()
       await expect(confirm(page).getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
       await button(page, '돌아가기').click()
@@ -753,6 +763,7 @@ test.describe('개설 실행', () => {
         await field(page, index % 2 ? '시작 날짜' : '제목').focus()
         await scrollTo(page, top)
         await page.keyboard.press('Enter')
+        await drawn(confirm(page))
         await run(page).click()
         await expect(confirm(page).getByRole('alert')).toBeVisible()
         if (index % 2) await page.keyboard.press('Escape')
@@ -786,7 +797,7 @@ test.describe('개설 실행', () => {
     await run(page).click()
     await held.arrived
     await move(page, `${LIST}?date=2027-01-19&view=day`)
-    await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+    await leaveTo(page, schedule(page), '처리 중인 일이 있어요')
     await expect(page.getByText('이날은 수업이 없어요')).toBeVisible()
     held.release()
     await expect(page.getByRole('region', { name: '수업 일정' }).getByRole('listitem')).toContainText(['리커버리 요가'])
@@ -800,7 +811,7 @@ test.describe('개설 실행', () => {
     await run(page).click()
     await held.arrived
     await move(page, LIST)
-    await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+    await leaveTo(page, schedule(page), '처리 중인 일이 있어요')
     await expect(page).toHaveURL(LIST)
     await move(page, CLASS_NEW)
     await fill(page, FILLED)
@@ -823,7 +834,7 @@ test.describe('개설 실행', () => {
     await run(page).click()
     await held.arrived
     await move(page, LIST)
-    await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+    await leaveTo(page, schedule(page), '처리 중인 일이 있어요')
     await expect(page).toHaveURL(LIST)
     await move(page, CLASS_NEW)
     await fill(page, { ...FILLED, title: '다른 요가' })
@@ -880,6 +891,7 @@ test.describe('개설 실행', () => {
     await fill(page, { type: '그룹 필라테스' })
     fake.answers.open = fake.usual.open
     await openButton(page).click()
+    await drawn(confirm(page))
     await run(page).click()
     await expect(detailTitle(page)).toHaveText('리커버리 요가')
     // 다시 채운 값은 한 번만 쓴다.
@@ -938,12 +950,14 @@ for (const timezoneId of ['America/Los_Angeles', 'Pacific/Kiritimati']) {
       await fill(page, { startDate: '2027-01-12', startTime: '19:21' })
       await expectValues(page, { endDate: '2027-01-12', endTime: '20:11' })
       await openButton(page).click()
+      await drawn(confirm(page))
       await expect(confirm(page)).toContainText('2027-01-12(화) 19:21 ~ 20:11')
       await expect(confirm(page).getByRole('alert')).toHaveCount(0)
       await confirm(page).getByRole('button', { name: '닫기' }).click()
       await fill(page, { startDate: '2027-03-14', startTime: '23:30' })
       await expectValues(page, { endDate: '2027-03-15', endTime: '00:20' })
       await openButton(page).click()
+      await drawn(confirm(page))
       await run(page).click()
       await expect(page).toHaveURL(`${LIST}/made-class-1?date=2027-03-14&view=day`)
       expect(fake.sent()[0]).toMatchObject({ startsAt: '2027-03-14T23:30:00+09:00', endsAt: '2027-03-15T00:20:00+09:00' })
@@ -1091,7 +1105,7 @@ test('센터를 바꾸면 종류를 만드는 동안 맡아 둔 입력도 버린
   await expect(page).toHaveURL(`${TYPES_PATH}?from=class-new`)
   await button(page, /센터 전환$/).click()
   await page.getByRole('button', { name: /가상 센터 c2/ }).click()
-  await button(page, '나가기').click()
+  await leaveTo(page, schedule(page))
   await expect(page).toHaveURL('/centers/c2/classes')
   await move(page, '/centers/c2/classes/new')
   await expectValues(page, { title: '' })

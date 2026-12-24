@@ -1,5 +1,6 @@
-import type { Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { button } from './login'
+import { drawn } from './press'
 
 export const accountButton = (page: Page) => button(page, '계정')
 
@@ -18,12 +19,23 @@ export const menus = (page: Page) => ({
   drawer: page.getByRole('dialog', { name: '메뉴' }),
 })
 
-/** 새로고침 없이 옮긴다. */
+/** 새로고침 없이 옮긴다. 나가기를 누른 뒤에 부르려면 나가기를 leaveTo로 누른다. */
 export const move = (page: Page, path: string) =>
   page.evaluate(
     async ([routes, path]) => ((await import(routes)) as typeof import('../../src/app/routes')).router.navigate(path),
     ['/src/app/routes.tsx', path] as const,
   )
+
+/**
+ * 나갈지 묻는 창에서 나가기를 누르고 새 화면의 제목이 보일 때까지 기다린다. name은 묻는 창의 제목이다.
+ * 주소는 새 화면을 그리기 전에 바뀌고, 앞 화면의 나가기 확인은 새 화면을 그릴 때 내려간다. 주소만 보고 다시 옮기면 한 번 더 묻고 옮기지 않는다.
+ */
+export async function leaveTo(page: Page, title: Locator, name?: '처리 중인 일이 있어요' | '입력한 내용이 사라져요') {
+  const asked = page.getByRole('dialog', { name }).filter({ has: button(page, '나가기') })
+  await drawn(asked)
+  await asked.getByRole('button', { name: '나가기' }).click()
+  await expect(title).toBeVisible()
+}
 
 /** 이 글자가 한 번이라도 화면에 나왔는지 지켜본다. 돌려주는 함수로 묻는다. */
 export async function watchFor(page: Page, text: string) {
