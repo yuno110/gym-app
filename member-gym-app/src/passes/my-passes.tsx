@@ -25,9 +25,8 @@ type Props = {
   center: Center;
   today: string;
   query: UseQueryResult<PassList | typeof ACCESS_LOST>;
-  /** 알림에서 고른 수강권. 카드를 보인 뒤 onPassShown을 부른다. */
+  /** 알림에서 고른 수강권 */
   showPassId?: string;
-  onPassShown: () => void;
   onTopNotice: (title: string) => void;
 };
 
@@ -40,7 +39,6 @@ export function MyPasses({
   today,
   query,
   showPassId,
-  onPassShown,
   onTopNotice,
 }: Props) {
   const router = useRouter();
@@ -78,7 +76,6 @@ export function MyPasses({
         <PassCards
           passes={passes}
           showPassId={showPassId}
-          onPassShown={onPassShown}
           today={today}
           onOpen={(passId) => {
             setGone(false);

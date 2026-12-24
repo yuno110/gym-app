@@ -14,14 +14,15 @@ export function PassCards({
   passes,
   today,
   showPassId,
-  onPassShown,
   onOpen,
 }: {
   passes: Pass[];
   today: string;
-  /** 이 수강권의 카드로 넘긴다. 새 수강권이면 목록을 다시 읽어 카드가 생긴 뒤에 넘긴다. */
+  /**
+   * 이 수강권의 카드로 넘기고, 카드가 없으면 첫 카드로 간다. 새 수강권이거나 회수된 것이면 목록을
+   * 다시 읽어 카드가 생기거나 사라졌을 때 한 번 더 맞춘다.
+   */
   showPassId?: string;
-  onPassShown: () => void;
   onOpen: (passId: string) => void;
 }) {
   const width = useWindowDimensions().width - 2 * space.s16;
@@ -37,12 +38,9 @@ export function PassCards({
 
   const given = passes.findIndex(({ passId }) => passId === showPassId);
   const showGiven = useEffectEvent(() => {
-    show(given);
-    onPassShown();
+    if (showPassId !== undefined) show(Math.max(given, 0));
   });
-  useEffect(() => {
-    if (given >= 0) showGiven();
-  }, [given]);
+  useEffect(() => showGiven(), [given, showPassId]);
 
   return (
     <>

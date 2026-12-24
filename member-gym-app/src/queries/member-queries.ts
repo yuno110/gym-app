@@ -650,6 +650,11 @@ export function createMemberQueries({
       await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
     },
 
+    /** 알림 내역을 열었다. 보이는 것은 그대로 두고 09를 다시 읽는다. 이미 읽는 중이면 또 보내지 않는다. */
+    async recheckCenters(owner: LoginOwner): Promise<void> {
+      await client.refetchQueries({ queryKey: centersKey(owner) }, { cancelRefetch: false });
+    },
+
     /** 받아 둔 것이나 이미 읽던 것을 쓰지 않고 09를 새로 읽는다. 읽지 못하면 null이다. */
     async confirmCenters(owner: LoginOwner): Promise<MyCenters | null> {
       const options = centers(owner);

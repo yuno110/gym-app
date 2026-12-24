@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { getBody, getReadStatus, type Center } from '../centers/center-view';
+import { getBody, getReadStatus, isRefreshing, type Center } from '../centers/center-view';
 import { useCenters } from '../centers/centers-provider';
 import { PhoneButton } from '../centers/phone-button';
 import { ReadBody } from '../centers/read-body';
@@ -66,6 +66,8 @@ export default function InboxScreen() {
       };
     }, []),
   );
+  // 앱을 켜 둔 사이 센터가 바뀌었을 수 있다. 받아 둔 09로 갈 곳을 정하지 않게 28과 함께 다시 읽는다.
+  useEffect(() => void memberQueries.recheckCenters(owner), [owner]);
   // 읽지 않고 닫아도, 그사이 새로 온 알림이 있으면 종의 점이 켜지게 한다.
   useEffect(() => () => void memberQueries.refreshInbox(owner), [owner]);
 
@@ -148,7 +150,10 @@ export default function InboxScreen() {
   const items = body.kind === 'ready' ? body.data : [];
   const allRead = items.every(({ readAt }) => readAt !== null);
   // 답을 잃었어도 다시 읽은 내역이 모두 읽음이면 실패가 아니다.
-  const showAllFailed = allFailed && !allRead && query.isSuccess && !query.isFetching;
+  const settled = query.isSuccess && !query.isFetching;
+  const showAllFailed = allFailed && !allRead && settled;
+  // 값을 남겨 두면 나중에 새 알림이 왔을 때 실패했다고 잘못 알린다.
+  if (allFailed && body.kind === 'ready' && allRead && settled) setAllFailed(false);
   const { refreshing, notice } = getReadStatus({
     offline,
     centers,
@@ -167,7 +172,8 @@ export default function InboxScreen() {
       topKey={[blocked?.turn, showAllFailed && 'all'].filter(Boolean).join()}
     >
       {notice && <Notice kind="warn" {...notice} />}
-      {refreshing && <RefreshingCard text="새로 확인하는 중" />}
+      {/* 09만 아직 읽는 중이면 보이지 않는다. 28이 먼저 온 뒤 카드가 잠깐 나타났다 사라지지 않게 한다. */}
+      {refreshing && isRefreshing(query) && <RefreshingCard text="새로 확인하는 중" />}
       {showAllFailed && !notice && (
         <Notice
           kind="warn"

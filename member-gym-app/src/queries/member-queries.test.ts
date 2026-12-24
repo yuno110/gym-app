@@ -1288,3 +1288,16 @@ test('승인 알림을 열 때는 읽던 09를 버리고 새로 읽으며, 읽�
   await reply('09', busy);
   assert.equal(await failed, null);
 });
+
+test('알림 내역을 열면 28과 09를 한 번씩 읽고, 09를 이미 읽는 중이면 또 보내지 않는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', centersOf('a'));
+  calls.length = 0;
+
+  t.after(new QueryObserver(client, queries.inbox(owner, 'a')).subscribe(() => {}));
+  void queries.recheckCenters(owner);
+  void queries.recheckCenters(owner);
+  await settle();
+  assert.deepEqual([...calls].sort(), ['09', '28 a']);
+});
