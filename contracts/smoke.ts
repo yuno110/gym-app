@@ -150,7 +150,7 @@ async function startup() {
     'class_reminder', 'pass_issued', 'pass_changed', 'pass_expiring', 'announcement'] as const;
   const items = kinds.map(kind => ({ kind, enabled: true }));
   const mine = { ...profile, name: '변경 시험', loginMethod: 'phone', pushEnabled: true, items };
-  assert.deepEqual(await success(member.getProfile({ auth })), { ...mine, phone: '82' + phone.slice(1) });
+  assert.deepEqual(await success(member.getProfile({ auth })), { ...mine, phone });
   await success(member.passwordCheck({ auth, body: { password } }));
   const change = { auth, body: { phone: nextPhone, purpose: 'change_phone' as const } };
   await success(member.sendOtp(change));
@@ -159,7 +159,7 @@ async function startup() {
   await failure(member.changePhone({ ...move, body: { ...move.body, code: '000000' } }), 400, 'INVALID_INPUT');
   await success(member.changePhone(move));
   await failure(member.changePhone(move), 409, 'PHONE_UNCHANGED');
-  assert.deepEqual(await success(member.getProfile({ auth })), { ...mine, phone: '82' + nextPhone.slice(1) });
+  assert.deepEqual(await success(member.getProfile({ auth })), { ...mine, phone: nextPhone });
   const device = await success(member.registerDevice({
     auth, body: { token: randomUUID(), platform: 'ios', reset: false, ...key() },
   }));
@@ -972,7 +972,7 @@ async function basicReads(auth: string) {
   for (const row of members) {
     const one = await success(admin.getCenterMember({ ...center, path: { ...path, centerMemberId: row.centerMemberId } }));
     assert.deepEqual({ ...row }, { centerMemberId: one.centerMemberId, status: one.status, name: one.name, phone: one.phone, birthDate: one.birthDate });
-    for (const phoneDigits of [row.phone, '0' + row.phone.slice(2)]) {
+    for (const phoneDigits of [row.phone, row.phone.slice(3)]) {
       const found = await success(admin.queryMembers({ ...center, body: { phoneDigits, name: row.name, statuses: [row.status] } }));
       assert.ok(found.some(m => m.centerMemberId === row.centerMemberId) && found.every(m => m.phone === row.phone));
     }

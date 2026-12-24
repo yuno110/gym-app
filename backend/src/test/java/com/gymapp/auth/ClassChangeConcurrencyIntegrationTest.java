@@ -230,7 +230,7 @@ class ClassChangeConcurrencyIntegrationTest extends CenterSuspensionSupport {
 		UUID lesson = newClassAt(g, threeDays(), threeDays().plusSeconds(3000), 100, 50, true);
 		sql("""
 				with n as (select i,gen_random_uuid() a,gen_random_uuid() m,gen_random_uuid() cm,gen_random_uuid() p,gen_random_uuid() b,
-				    ('8210'||lpad((floor(random()*90000000)::bigint+i)::text,8,'0')) phone from generate_series(1,150) i),
+				    ('010'||lpad((floor(random()*90000000)::bigint+i)::text,8,'0')) phone from generate_series(1,150) i),
 				acc as (insert into private.accounts(id,kind,phone) select a,'member',phone from n returning id),
 				mem as (insert into app.members(id,auth_user_id,phone,name,birth_date,gender)
 				  select m,a,phone,'규모 회원','2000-01-01','female' from n join acc on acc.id=n.a returning id),

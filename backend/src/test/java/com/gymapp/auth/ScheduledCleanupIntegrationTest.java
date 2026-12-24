@@ -28,7 +28,7 @@ class ScheduledCleanupIntegrationTest extends ScheduledJobIntegrationSupport {
 		var token = login.path("accessToken").asString();
 		assertThat(passwordCheck(token, PASSWORD).status()).isEqualTo(200);
 		assertThat(withdraw(token).status()).isEqualTo(200);
-		String value = normalized(phone);
+		String value = phone;
 		this.seed.update("delete from private.otp_challenges where phone = ?", value);
 		for (var at : List.of(this.now.minusDays(7), this.now.minusDays(7).plusSeconds(1), this.now.minusHours(24))) {
 			this.seed.update("""
@@ -243,7 +243,7 @@ class ScheduledCleanupIntegrationTest extends ScheduledJobIntegrationSupport {
 	private UUID pending(OffsetDateTime sent, OffsetDateTime login) {
 		UUID u = UUID.randomUUID();
 		this.seed.update("insert into private.accounts(id,kind,phone,last_otp_sent_at,last_sign_in_at) "
-				+ "values (?,'member',?,?,?)", u, normalized(newPhone()), sent, login);
+				+ "values (?,'member',?,?,?)", u, newPhone(), sent, login);
 		return u;
 	}
 

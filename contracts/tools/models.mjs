@@ -21,7 +21,7 @@ const times = { startsAt: instant, endsAt: instant };
 const center = { centerId: uuid, name: text, address: text, phone: text, openingHours: text, description: text };
 // 관리자에게만 준다. 회원에게는 기능별 가능 여부만 준다.
 export const centerState = { centerStatus: strings('active', 'suspended'), statusVersion: { type: 'integer', format: 'int32', minimum: 1 } };
-const profile = { name: text, birthDate: date, gender, phone: { type: 'string', pattern: '^8210[0-9]{8}$' } };
+const profile = { name: text, birthDate: date, gender, phone: { type: 'string', pattern: '^010[0-9]{8}$' } };
 const status = strings('confirmed', 'waiting');
 export const memberStatus = strings('active', 'disconnected', 'withdrawn');
 export const reason = { type: 'string', pattern: '\\S', description: '앱 관리자 처리 사유. 활동 이력 한 건 조회에서 최고 관리자와 앱 관리자에게만 보이고 회원 응답·알림에는 나오지 않는다.' };

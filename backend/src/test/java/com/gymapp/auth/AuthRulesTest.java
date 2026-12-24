@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import com.gymapp.common.api.ApiException;
 
-/** 비밀번호 규칙·번호 정규화·최근 인증 판정의 단위 시험. */
+/** 비밀번호 규칙·번호 형식·최근 인증 판정의 단위 시험. */
 class AuthRulesTest {
 
 	private final PasswordPolicy policy = new PasswordPolicy();
@@ -35,13 +35,14 @@ class AuthRulesTest {
 	}
 
 	@Test
-	void phoneIsNormalizedFromDomestic010Only() {
-		assertThat(PhoneNumbers.normalize("01012345678")).isEqualTo("821012345678");
+	void onlyDomestic010PhoneIsAcceptedAsIs() {
+		assertThat(PhoneNumbers.require("01012345678")).isEqualTo("01012345678");
 		for (String bad : new String[] { "010-1234-5678", "+821012345678", "821012345678", "0111234567", "0101234567",
 				"010123456789", "", null }) {
-			assertThatThrownBy(() -> PhoneNumbers.normalize(bad)).as(String.valueOf(bad)).isInstanceOf(ApiException.class);
+			assertThat(PhoneNumbers.isValid(bad)).as(String.valueOf(bad)).isFalse();
+			assertThatThrownBy(() -> PhoneNumbers.require(bad)).as(String.valueOf(bad)).isInstanceOf(ApiException.class);
 		}
-		assertThat(PhoneNumbers.mask("821012345678")).isEqualTo("****5678");
+		assertThat(PhoneNumbers.mask("01012345678")).isEqualTo("****5678");
 	}
 
 	@Test

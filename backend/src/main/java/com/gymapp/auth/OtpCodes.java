@@ -45,8 +45,8 @@ public class OtpCodes {
 	}
 
 	/** 01 기록은 발송·로그인과 서로 다른 용도 표기를 사용한다. */
-	byte[] lookupPhoneHash(String normalized) {
-		return hmac("phone-status:phone:" + normalized);
+	byte[] lookupPhoneHash(String phone) {
+		return hmac("phone-status:phone:" + phone);
 	}
 
 	byte[] lookupIpHash(String ip) {

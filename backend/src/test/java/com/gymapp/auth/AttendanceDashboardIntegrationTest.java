@@ -531,7 +531,7 @@ class AttendanceDashboardIntegrationTest extends CenterSuspensionSupport {
 		for (Admin viewer : List.of(app, coach(c), coach(c, ALL_PERMISSIONS.toArray(String[]::new)))) {
 			Reply reply = today(viewer.token(), c);
 			assertThat(data(reply)).isEqualTo(expected);
-			assertThat(reply.raw().body()).doesNotContainPattern("[0-9a-f]{8}-[0-9a-f]{4}-").doesNotContain(PROFILE_NAME, "8210");
+			assertThat(reply.raw().body()).doesNotContainPattern("[0-9a-f]{8}-[0-9a-f]{4}-").doesNotContainPattern("010[0-9]{8}").doesNotContain(PROFILE_NAME);
 		}
 	}
 

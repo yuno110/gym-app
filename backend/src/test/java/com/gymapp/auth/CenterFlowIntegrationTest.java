@@ -60,7 +60,7 @@ class CenterFlowIntegrationTest extends CenterIntegrationTestSupport {
 		assertThat(row.path("consented").asBoolean()).isTrue();
 		assertThat(row.path("name").asString()).isEqualTo(PROFILE_NAME);
 		assertThat(row.path("birthDate").asString()).isEqualTo(PROFILE_BIRTH);
-		assertThat(row.path("phone").asString()).isEqualTo(normalized(phone));
+		assertThat(row.path("phone").asString()).isEqualTo(phone);
 
 		// 35: 같은 계정의 끊긴 M 도 같은 번호의 탈퇴 사본도 없으니 new
 		JsonNode review = candidates(admin, center, joinId).data();
@@ -290,7 +290,7 @@ class CenterFlowIntegrationTest extends CenterIntegrationTestSupport {
 			.isEqualTo("withdrawn:true:true:true");
 		assertThat(text("select reason || ':' || snapshot_no || ':' || name || ':' || phone from app.member_snapshots "
 				+ "where center_member_id = ?", centerMember))
-			.isEqualTo("withdrawal:1:" + PROFILE_NAME + ":" + normalized(phone));
+			.isEqualTo("withdrawal:1:" + PROFILE_NAME + ":" + phone);
 		assertThat(count("select count(*) from app.join_requests where id = ?", pendingJoin)).isZero();
 		// 결정된 신청은 회원 FK 가 비워진 채 남고 승인 이력도 남는다
 		assertThat(text("select status || ':' || (member_id is null) from app.join_requests where id = ?", approvedJoin))

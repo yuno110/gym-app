@@ -98,10 +98,6 @@ abstract class AuthIntegrationTestSupport {
 		return "010" + NEXT_PHONE.getAndIncrement();
 	}
 
-	static String normalized(String phone) {
-		return "82" + phone.substring(1);
-	}
-
 	record Reply(int status, JsonNode body, HttpResponse<String> raw) {
 
 		String errorCode() {
@@ -139,7 +135,7 @@ abstract class AuthIntegrationTestSupport {
 	}
 
 	String lastCode(String phone, OtpPurpose purpose) {
-		return this.sms.lastCode(normalized(phone), purpose).orElseThrow();
+		return this.sms.lastCode(phone, purpose).orElseThrow();
 	}
 
 	/** A1 → A2 성공까지. Login data 를 돌려준다. */
