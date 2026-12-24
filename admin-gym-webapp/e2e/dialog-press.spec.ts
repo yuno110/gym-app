@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import type { ClassTypesSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { succeed, type FakeAuth } from './fake/auth'
+import { ask as askClass, CLASS_NEW, openButton, run as runClass, serveClassNew } from './fake/class-new'
 import { confirm as confirmType, makeButton, nameField, serveClassTypes, TYPES_PATH } from './fake/class-types'
 import { button } from './fake/login'
 import { confirm, fillPass, form, passNew, run, servePasses } from './fake/passes'
@@ -77,6 +78,24 @@ for (const [width, height, twelve, overlaps] of [
     const screen = await openPass(page, server, twelve)
     await page.setViewportSize({ width, height })
     await pressThrough(page, screen, overlaps)
+  })
+}
+
+for (const [width, height, overlaps] of [
+  [1536, 600, true],
+  [1600, 600, true],
+  [640, 360, true],
+  [1440, 900, false],
+  [360, 760, false],
+] as const) {
+  test(`AW-21 ask ${width}x${height}: 개설을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveClassNew(server)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    // 지난 시각이면 확인창이 길어지므로 PC의 날짜에 매이지 않게 먼 날로 적는다.
+    await askClass(page, { startDate: '2099-01-19' })
+    await closeDialog(page)
+    await page.setViewportSize({ width, height })
+    await pressThrough(page, { opener: openButton(page), run: runClass(page), sent: () => fake.sent().length }, overlaps)
   })
 }
 

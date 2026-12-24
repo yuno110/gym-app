@@ -30,6 +30,7 @@ export function serveClassTypes(server: FakeAuth, types: ClassTypes = TYPES) {
   const answers = { list: readList, make }
   server.always('class-types', (route) => (route.request().method() === 'POST' ? answers.make : answers.list)(route))
   return {
+    list,
     answers,
     usual: { ...answers },
     /** 만들기로 온 본문 */

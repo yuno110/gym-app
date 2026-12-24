@@ -29,10 +29,13 @@ export function serveClassNew(server: FakeAuth, types = TYPES) {
     },
     classes,
   )
+  const made = serveClassTypes(server, types)
   const open: Answer = (route) => {
     const { startsAt, title, requestId: _, waitCapacity, ...body } = route.request().postDataJSON() as NewLessonBody
     const classId = `made-class-${classes.length - WEEK.length + 1}`
-    classes.push(adminClass(classId, startsAt, title, { ...body, waitCapacity: waitCapacity ?? 3 }))
+    const type = made.list.find(({ classTypeId }) => classTypeId === body.classTypeId)
+    const named = type && { classTypeName: type.name }
+    classes.push(adminClass(classId, startsAt, title, { ...body, ...named, waitCapacity: waitCapacity ?? 3 }))
     return succeed<ClassResultSuccess>({ classId })(route)
   }
   /** 시험이 바꿔 끼운다. */
@@ -40,7 +43,7 @@ export function serveClassNew(server: FakeAuth, types = TYPES) {
   server.always('classes', (route) => (route.request().method() === 'POST' ? answers.open : read)(route))
   return {
     lists,
-    types: serveClassTypes(server, types),
+    types: made,
     answers,
     usual: { ...answers },
     /** 개설로 온 본문 */
