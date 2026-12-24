@@ -194,7 +194,7 @@ admin-gym-webapp/
 | AW-21 | `…/classes/new?date=&copy=&template=&type=` | `class_manage` |
 | AW-22 | `…/classes/:classId?date=&view=` | `schedule_read` |
 | AW-23 | `…/classes/:classId/edit` | `class_manage` |
-| AW-24 | `…/class-types` | `class_manage` |
+| AW-24 | `…/class-types?from=&date=&copy=&template=` | `class_manage` |
 | AW-28, AW-29 | `…/class-templates`, `…/new`, `…/:classTemplateId/edit` | `class_manage` |
 | AW-40, AW-42 | `…/notices`, `…/notices/:announcementId` | `notice_read` |
 | AW-41 | `…/notices/new`, `…/notices/:announcementId/edit` | `notice_manage` |

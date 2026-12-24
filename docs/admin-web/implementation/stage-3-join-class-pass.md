@@ -147,7 +147,7 @@ X8의 `operation`은 `approve_join`, `reject_join`이다. `input`에는 `joinReq
 | 문구 | [AW-24](../flows/temp-phrases.md#수업-종류-aw-24), [수업 개설과 종류](../flows/temp-phrases.md#수업-개설과-종류) |
 | 명세 | [CL 6절](../screen-specs-classes.md#aw-24) |
 
-**만들 파일** · `src/features/class-types/ClassTypesPage.tsx`, `class-types-queries.ts`
+**만들 파일** · `src/features/class-types/ClassTypesPage.tsx`, `class-types-queries.ts`, `class-type-form.ts`
 
 **부를 API**
 
@@ -162,6 +162,7 @@ X8의 `operation`은 `approve_join`, `reject_join`이다. `input`에는 `joinReq
 - 같은 이름이 있으면 알리기만 한다. 목록에서 같은 이름은 만든 시각으로 구별한다.
 - 만들기는 늘 확인창을 거친다. 3-1의 확인창을 `small`로 열어 휴대폰에서도 가운데 작은 창이다. 취소하면 입력이 남고 초점이 돌아온다.
 - 수업 개설에서 왔으면 만든 뒤 돌아가 그 종류를 골라 둔다. 개설 화면에 적던 내용은 잃지 않는다. 개설 화면이 주소로 `classTypeId`만 받고, 적던 값은 메모리에 잠시 둔다 [제안].
+- 개설 화면은 `…/class-types?from=class-new`로 보내고 자기 주소의 `date`, `copy`, `template`을 그대로 붙인다. 만들면 `…/classes/new`에 그 셋과 `type=<만든 종류의 ID>`를 붙여 돌아가고, 만들지 않고 돌아가면 `type`이 없다. `from`이 `class-new`가 아니면 개설에서 온 것으로 보지 않는다. 돌아갈 주소 자체는 주소로 받지 않는다 [제안].
 - 이름 바꾸기, 지우기, 숨기기는 없다.
 
 **오류** · `INVALID_INPUT`은 칸에 안내, `STATE_CHANGED`는 정지 센터의 직원이다. 목록을 읽지 못해도 만들 수 있고, 만든 종류는 이번 화면에서만 고를 수 있다. 결과 모름이면 **다듬은 이름이 같은 만들기만** 막고 다른 이름은 만들 수 있다. 이름이 같은 종류가 늘었는지 관리자가 보게 하고 화면이 단정하지 않는다. X8의 `operation`은 `create_class_type`, `input`은 `{name}`이다.
