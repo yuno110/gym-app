@@ -673,8 +673,15 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
   /** 가운데가 보이는 줄의 차례 */
   const rowsIn = (old: Remembered) => old.evaluate((all) => [...new Set(all.map(({ row }) => row))].sort((a, b) => a - b))
 
-  /** 옛 자리 가운데 다른 사람의 누를 수 있는 버튼이 와 있는 곳을 진짜 마우스로 누른다. 아무것도 나가지 않아야 한다. */
-  async function pressOldPlace(page: Page, fake: ReturnType<typeof serveAttendance>, old: Remembered) {
+  type Press = (x: number, y: number) => Promise<void>
+
+  /** 옛 자리 가운데 다른 사람의 누를 수 있는 버튼이 와 있는 곳을 누른다. 정하지 않으면 진짜 마우스다. 아무것도 나가지 않아야 한다. */
+  async function pressOldPlace(
+    page: Page,
+    fake: ReturnType<typeof serveAttendance>,
+    old: Remembered,
+    press: Press = (x, y) => page.mouse.click(x, y),
+  ) {
     // 이미 보낸 사람이면 잘못 받아도 드러나지 않을 수 있어 뺀다.
     const now = await old.evaluate((all, sent) =>
       all.flatMap(({ button, x, y }) => {
@@ -687,11 +694,11 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
     )
     expect(now, '옛 자리에 다른 사람의 버튼이 와 있다').toBeDefined()
     const sent = fake.sent.length
-    await page.mouse.click(now!.x, now!.y)
+    await press(now!.x, now!.y)
     await rowsSettle(page)
     expect(fake.sent.slice(sent).map(({ bookingId }) => bookingId)).toEqual([])
-    // 멈춘 뒤에 같은 자리를 누른 것은 받는다.
-    await page.mouse.click(now!.x, now!.y)
+    // 멈춘 뒤에 같은 자리를 똑같이 누른 것은 받는다.
+    await press(now!.x, now!.y)
     await expect.poll(() => fake.sent.length).toBe(sent + 1)
   }
 
@@ -721,6 +728,154 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
     await page.mouse.click(x + width / 2, y + height / 2)
   }
   const rowCount = (page: Page, count: number) => expect(roster(page).getByRole('group')).toHaveCount(count)
+
+  /** 둘째 사람을 누른 사이 그 예약이 취소돼 위쪽에 안내가 생기고 아래 줄이 움직인다. 움직이기 전의 자리를 준다. */
+  async function shiftRows(page: Page, fake: ReturnType<typeof serveAttendance>) {
+    await rowsSettle(page)
+    const old = await remember(page)
+    fake.replies.set('k14-b2', (route) => {
+      fake.cancelled.add('k14-b2')
+      return changed(route)
+    })
+    await tapRow(page, 2)
+    await rowCount(page, 9)
+    return old
+  }
+  /**
+   * 첫째 사람의 저장이 끝나면 셋째 줄이 빠져, 다섯째의 자리에 여섯째가 온다. drop을 부르면 저장이 끝난다.
+   * 다섯째의 옛 자리도 준다.
+   */
+  async function readyToDrop(page: Page, fake: ReturnType<typeof serveAttendance>) {
+    await rowsSettle(page)
+    const saved = held(fake.save)
+    fake.replies.set('k14-b1', saved.answer)
+    await tapRow(page, 1)
+    await expect.poll(() => fake.sent.length).toBe(1)
+    fake.cancelled.add('k14-b3')
+    const { x, y, width, height } = (await roster(page).getByRole('group').nth(4).getByRole('button').first().boundingBox())!
+    return { drop: saved.release, x: x + width / 2, y: y + height / 2 }
+  }
+  const buttonAt = (page: Page, x: number, y: number) =>
+    page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.ariaLabel, [x, y])
+  const sentIds = (fake: ReturnType<typeof serveAttendance>) => fake.sent.map(({ bookingId }) => bookingId)
+
+  for (const width of [360, 1440]) {
+    // 줄이 움직인 뒤 누르기 시작할 때까지, 누르고 있는 시간. 모두 0.5초가 지난 뒤에 뗀다.
+    for (const [wait, hold] of [[50, 480], [200, 380]] as const) {
+      test(`${width}: 줄이 움직인 ${wait}ms 뒤에 옛 자리를 눌러 ${hold}ms 있다가 떼도 받지 않는다`, async ({ page, server }) => {
+        const fake = await openTen(page, server, width, 900)
+        const old = await shiftRows(page, fake)
+        await page.waitForTimeout(wait)
+        await pressOldPlace(page, fake, old, (x, y) => page.mouse.click(x, y, { delay: hold }))
+      })
+    }
+
+    test(`${width}: 옛 자리를 누르고 있는 사이 배치가 한 번 더 바뀌어도 받지 않는다`, async ({ page, server }) => {
+      const fake = await openTen(page, server, width, 600)
+      const old = await shiftRows(page, fake)
+      let height = 600
+      await pressOldPlace(page, fake, old, async (x, y) => {
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.waitForTimeout(400)
+        // 아래쪽만 길어져 누른 버튼은 그 자리에 그대로 있다.
+        if (height === 600) await page.setViewportSize({ width, height: (height += 20) })
+        await page.waitForTimeout(200)
+        await page.mouse.up()
+      })
+    })
+  }
+
+  test('뗀 자리에는 줄곧 그 버튼이 있었어도, 누르기 시작한 자리가 아니었으면 받지 않는다', async ({ page, server }) => {
+    const fake = await openTen(page, server, 1440, 500)
+    await toEnd(page)
+    await rowsSettle(page)
+    const target = roster(page).getByRole('group').nth(7).getByRole('button').first()
+    const before = (await target.boundingBox())!
+    await page.setViewportSize({ width: 1440, height: 520 })
+    await drawn(page)
+    const now = (await target.boundingBox())!
+    const moved = now.y - before.y
+    expect(Math.abs(moved)).toBeGreaterThan(8)
+    expect(Math.abs(moved)).toBeLessThan(30)
+    /** 새로 버튼이 온 끝에서 눌러, 앞에도 버튼이 있던 반대쪽 끝에서 뗀다. */
+    async function drag() {
+      const [top, bottom] = [now.y + 3, now.y + now.height - 3]
+      await page.mouse.move(now.x + 30, moved > 0 ? bottom : top)
+      await page.mouse.down()
+      await page.mouse.move(now.x + 30, moved > 0 ? top : bottom)
+      await page.mouse.up()
+    }
+    await drag()
+    await rowsSettle(page)
+    expect(sentIds(fake)).toEqual([])
+    await drag()
+    await expect.poll(() => sentIds(fake)).toEqual(['k14-b8'])
+  })
+
+  test('옛 자리를 아주 오래 누르고 있어 앞의 기록이 지워졌어도 받지 않는다', async ({ page, server }) => {
+    const fake = await openTen(page, server, 360, 900)
+    const old = await shiftRows(page, fake)
+    let hold = 5_600
+    await pressOldPlace(page, fake, old, async (x, y) => {
+      await page.mouse.click(x, y, { delay: hold })
+      hold = 0
+    })
+  })
+
+  test('배치가 그대로면 아주 오래 누르고 있던 것도 받는다', async ({ page, server }) => {
+    const fake = await openTen(page, server, 360, 900)
+    const { x, y } = (await mark(page, '이샘플', '출석').boundingBox())!
+    await page.mouse.click(x + 20, y + 20, { delay: 5_600 })
+    await expectNow(page, '이샘플', '출석')
+    expect(sentIds(fake)).toEqual(['k14-b1'])
+  })
+
+  test('바뀐 배치를 그리기 전에 화면이 멈추면, 멈춘 화면을 보고 누른 것은 0.5초가 지났어도 받지 않는다', async ({ page, server }) => {
+    const fake = await openTen(page, server, 360, 900)
+    const { drop, x, y } = await readyToDrop(page, fake)
+    await page.mouse.move(x, y)
+    await page.evaluate(() => {
+      const list = document.querySelector('[role=group][data-attendance]')!.closest('ul')!
+      new MutationObserver((_, observer) => {
+        if (list.querySelectorAll('[role=group]').length !== 9) return
+        observer.disconnect()
+        // 바뀐 것을 잰 다음 그리지 못하고 멈춘다.
+        dispatchEvent(new Event('resize'))
+        const until = performance.now() + 1_500
+        while (performance.now() < until);
+      }).observe(list, { childList: true })
+    })
+    drop()
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    await page.mouse.click(x, y)
+    await rowsSettle(page)
+    expect(await buttonAt(page, x, y)).toBe(await roster(page).getByRole('group').nth(4).getByRole('button').first().getAttribute('aria-label'))
+    expect(sentIds(fake)).toEqual(['k14-b1'])
+    await page.mouse.click(x, y)
+    await expect.poll(() => sentIds(fake)).toEqual(['k14-b1', 'k14-b6'])
+  })
+
+  test('줄이 움직인 바로 뒤에도 키보드와 화면 읽기 프로그램은 초점이 있는 사람을 누른다', async ({ page, server }) => {
+    const fake = await openTen(page, server, 360, 900)
+    const { drop, x, y } = await readyToDrop(page, fake)
+    const present = (row: number) => roster(page).getByRole('group').nth(row - 1).getByRole('button').first()
+    await present(5).focus()
+    drop()
+    await rowCount(page, 9)
+    // 누르기 시작해 다른 데서 뗀 마우스가 키보드의 누름을 막지 않는다.
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 150, y)
+    await page.mouse.up()
+    await present(4).focus()
+    await page.keyboard.press('Enter')
+    await present(5).focus()
+    await page.keyboard.press('Space')
+    // 화면 읽기 프로그램의 누름은 코드로 누른 것처럼 자리 없이 온다.
+    await present(6).evaluate((button: HTMLElement) => button.click())
+    await expect.poll(() => sentIds(fake)).toEqual(['k14-b1', 'k14-b5', 'k14-b6', 'k14-b7'])
+  })
 
   for (const [width, height] of LOW) {
     for (const why of ['changed', 'taken'] as const) {
@@ -842,15 +997,71 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
   test.describe('손가락', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 640 } })
 
+    type Kind = 'touchStart' | 'touchMove' | 'touchEnd'
+    async function finger(page: Page) {
+      const browser = await page.context().newCDPSession(page)
+      return (type: Kind, x?: number, y?: number) =>
+        browser.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y! }] })
+    }
+
+    for (const [wait, hold] of [[50, 480], [200, 380]] as const) {
+      test(`줄이 움직인 ${wait}ms 뒤에 옛 자리에 대고 ${hold}ms 있다가 떼도 받지 않는다`, async ({ page, server }) => {
+        const fake = await openTen(page, server, 360, 900)
+        const touch = await finger(page)
+        const old = await shiftRows(page, fake)
+        await page.waitForTimeout(wait)
+        await pressOldPlace(page, fake, old, async (x, y) => {
+          await touch('touchStart', x, y)
+          await page.waitForTimeout(hold)
+          await touch('touchEnd')
+        })
+      })
+    }
+
+    test('대고 있는 사이 줄이 빠져 다른 사람의 버튼이 손가락 밑에 와도 받지 않는다', async ({ page, server }) => {
+      const fake = await openTen(page, server, 360, 900)
+      const touch = await finger(page)
+      const { drop, x, y } = await readyToDrop(page, fake)
+      const mine = await buttonAt(page, x, y)
+      await touch('touchStart', x, y)
+      drop()
+      await rowCount(page, 9)
+      expect(await buttonAt(page, x, y)).not.toBe(mine)
+      await rowsSettle(page)
+      await touch('touchEnd')
+      await rowsSettle(page)
+      expect(sentIds(fake)).toEqual(['k14-b1'])
+      await page.touchscreen.tap(x, y)
+      await expect.poll(() => sentIds(fake)).toEqual(['k14-b1', 'k14-b6'])
+    })
+
+    test('대고 있는 사이 화면만 움직여 다른 사람의 버튼이 손가락 밑에 와도 받지 않는다', async ({ page, server }) => {
+      const fake = await openTen(page, server, 360, 640)
+      const touch = await finger(page)
+      await rowsSettle(page)
+      const present = (row: number) => roster(page).getByRole('group').nth(row - 1).getByRole('button').first()
+      const [first, second] = [await present(1).boundingBox(), await present(2).boundingBox()]
+      const [x, y] = [first!.x + first!.width / 2, first!.y + first!.height / 2]
+      await touch('touchStart', x, y)
+      await mark(page, '이샘플', '출석').evaluate((button, down) => {
+        for (let box = button.parentElement; box; box = box.parentElement) box.scrollTop += down
+      }, second!.y - first!.y)
+      await expect.poll(() => buttonAt(page, x, y)).toBe('김가상 출석')
+      await page.waitForTimeout(100)
+      await touch('touchEnd')
+      await rowsSettle(page)
+      expect(sentIds(fake)).toEqual([])
+      await page.touchscreen.tap(x, y)
+      await expect.poll(() => sentIds(fake)).toEqual(['k14-b2'])
+    })
+
     test('튕긴 바로 뒤에 누른 것은 모두 받는다', async ({ page, server }) => {
       const fake = await openTen(page, server, 360, 640)
-      const browser = await page.context().newCDPSession(page)
-      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
-        browser.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 60, y }] })
+      const touch = await finger(page)
       /** 손가락을 대고 빠르게 밀다가 뗀다. 뗀 뒤에도 구른다. */
       async function fling(distance: number) {
-        await touch('touchStart', 350)
-        for (let step = 1; step <= 5; step += 1) await touch('touchMove', 350 + (distance * step) / 5)
+        await touch('touchStart', 60, 350)
+        for (let step = 1; step <= 5; step += 1) await touch('touchMove', 60, 350 + (distance * step) / 5)
         await touch('touchEnd')
       }
       for (const [index, distance] of [-150, 120, -160].entries()) {
