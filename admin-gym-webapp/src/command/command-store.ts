@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useCenterSelection } from '@/access/center-selection'
+import { centerScope } from '@/access/scope'
 import { rereadQueries } from '@/lib/query'
 import { currentCredential, useSession } from '@/session/session'
 import { queueToast } from '@/ui/show-toast'
@@ -102,6 +103,16 @@ export function sameScope({ centerId }: CommandSubject) {
     (centerId === null || useCenterSelection.getState().scopeNo === scopeNo)
 }
 
+/**
+ * 누른 계정이 그 센터를 보고 있는지. 센터를 나갔다 돌아왔거나 다시 로그인한 것도 같다.
+ * sameScope가 이어지면 권한을 다시 확인하는 중이어도 같다.
+ */
+const isHere = ({ accountId, inScope, command: { centerId } }: Entry) => () => {
+  if (inScope()) return true
+  if (currentCredential()?.accountId !== accountId) return false
+  return centerId === null || centerScope(useSession.getState().view, useCenterSelection.getState().center)?.centerId === centerId
+}
+
 function settle(requestId: string, result: RunResult<unknown>) {
   const entry = getState().entries.find((it) => it.requestId === requestId)
   // 기다리는 사이 다른 계정이 로그인해 버린 건이다.
@@ -128,11 +139,14 @@ function settle(requestId: string, result: RunResult<unknown>) {
   if (result.kind === 'dropped' || result.kind === 'held') return
   if (result.kind === 'done') command.forget?.()
   if (result.kind === 'done' || result.kind === 'unknown') rereadQueries(command.centerId, command.rereads)
-  // 센터를 바꿨다면 새 센터의 화면에 알리지 않는다.
-  if (!inScope()) return
-  if (notify) notify(result)
+  if (notify) {
+    // 센터를 바꿨다면 새 센터의 화면에 알리지 않는다.
+    if (inScope()) notify(result)
+    return
+  }
   // 누른 화면은 떠났지만 같은 대상을 막고 있던 화면을 보고 있으면, 막힘이 풀리는 까닭을 알린다.
-  else if (result.kind === 'done' && watched.has(key)) queueToast({ ...lateDone(command.label), stillWanted: inScope })
+  const stillWanted = isHere(entry)
+  if (result.kind === 'done' && watched.has(key) && stillWanted()) queueToast({ ...lateDone(command.label), stillWanted })
 }
 
 /** 지금 화면이 막힘을 보이고 있는 대상과 그것을 보는 버튼의 수 */

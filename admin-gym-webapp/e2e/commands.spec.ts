@@ -658,6 +658,26 @@ test('다시 로그인: 같은 계정이면 X8로 확인해 그 대상을 계속
   expect(server.bodies('commandResult')).toEqual([])
 })
 
+test('다시 로그인: 같은 계정이 막힌 버튼을 보고 있을 때 끝난 것을 알면 알리고 푼다', async ({ page, server }) => {
+  server.always('passes', disconnect)
+  server.always('commandResult', UNKNOWN)
+  await openTry(page, server)
+  await askIssue(page)
+  await run(page).click()
+  await run(page, '돌아가기').click()
+  await logOut(page)
+  await dialog(page, '입력한 내용이 사라져요').getByRole('button', { name: '나가기' }).click()
+  await expect(page).toHaveURL('/login')
+  server.always('commandResult', DONE)
+  const held = server.hold('commandResult')
+  await signInAgain(page)
+  await held.arrived
+  await expect(submit(page)).toHaveAttribute('aria-disabled', 'true')
+  held.release()
+  await expect(page.getByRole('status')).toHaveText(`${LATE}그룹 20회권 · 수강권을 등록했어요. 회원에게 알림이 가요.`)
+  await expect(submit(page)).not.toHaveAttribute('aria-disabled')
+})
+
 test('확인창의 모양: 360px에서 화면 전체이고, small과 나가기 확인은 가운데 작은 창이다', async ({ page, server }) => {
   await openTry(page, server, 360)
   await askIssue(page)

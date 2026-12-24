@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { AdminCentersSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, disconnect, HEAD, reject, succeed } from './fake/auth'
+import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { move } from './fake/frame'
 import { button } from './fake/login'
@@ -607,8 +608,8 @@ test('처리 중에 뒤로 갔다가 다시 들어와도 끝날 때까지 막혀
 })
 
 /** 등록을 보내고 답이 오기 전에 회원 상세로 나간다. */
-async function leaveWhileRunning(page: Page, server: Parameters<typeof servePasses>[0]) {
-  await openAsHead(page, server, { path: DETAIL })
+async function leaveWhileRunning(page: Page, server: Parameters<typeof servePasses>[0], open = openAsHead) {
+  await open(page, server, { path: DETAIL })
   await entry(page).click()
   await askPass(page)
   const held = server.hold('passes')
@@ -659,6 +660,34 @@ for (const [where, path] of [
     await move(page, DETAIL)
     await expect(cards(page)).toHaveCount(1)
     expect(await page.getByText(LATE).count()).toBe(0)
+  })
+}
+
+for (const [name, told] of [['c1', true], ['c2', false]] as const) {
+  test(`앱 관리자가 처리 중에 센터를 나갔다 ${told ? '같은' : '다른'} 센터의 같은 회원에게 돌아오면 ${told ? '알린다' : '알리지 않는다'}`, async ({ page, server }) => {
+    const fake = servePasses(server)
+    const held = await leaveWhileRunning(page, server, openAsAppAdminInCenter)
+    const menu = await openSwitch(page, staffCenter('c1'))
+    await menu.getByRole('link', { name: '센터 목록으로 돌아가기' }).click()
+    await enterFromList(page, staffCenter(name))
+    await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
+    await move(page, `/centers/${name}/members/m12/passes/new`)
+    await fillPass(page, '새로 적는 이름')
+    const { submit } = form(page)
+    await expect(submit).toHaveText(told ? '등록하는 중' : '등록')
+    held.release()
+    if (told) {
+      await expect(toast(page, LATE)).toHaveText(`${LATE}그룹 20회권 · ${TOAST}`)
+      await look(page, WIDTHS)
+    } else {
+      await expect.poll(() => fake.sent().length).toBe(1)
+      await page.waitForTimeout(800)
+      expect(await page.getByText(LATE).count()).toBe(0)
+    }
+    await expect(submit).toHaveText('등록')
+    await expect(submit).not.toHaveAttribute('aria-disabled')
+    await expect(form(page).name).toHaveValue('새로 적는 이름')
+    expect(fake.sent()).toHaveLength(1)
   })
 }
 
