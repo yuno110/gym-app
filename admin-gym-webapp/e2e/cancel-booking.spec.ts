@@ -23,6 +23,7 @@ const STALE = '그사이 예약이 바뀌었어요취소하지 않았어요. 돌
 const LOST = '취소됐는지 확인하지 못했어요. 다시 취소하지 마세요.'
 const NEXT = '빈자리는 대기 1순위 회원에게 자동으로 넘어가요.'
 const CLOSED = '취소 마감이 지나 빈자리가 대기자에게 넘어가지 않아요.'
+const EITHER_PASS = '예약이 취소되고 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.'
 const EITHER = '취소 마감 전이면 빈자리가 대기 1순위 회원에게 자동으로 넘어가고, 마감 뒤면 넘어가지 않아요.'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: '예약 대리 취소' })
@@ -208,6 +209,17 @@ test.describe('그사이 바뀜', () => {
     expect(fake.cancels).toEqual([])
   })
 
+  test('여는 때 대조 값만 바뀌었어도 폼을 보이지 않는다', async ({ page, server }) => {
+    const fake = serveCancel(server)
+    await openAsHead(page, server, { path: classPath('k7') })
+    await expect(opener(page)).toBeVisible()
+    fake.changes.set('k7-b5', { cancelReview: 'review-other' })
+    await opener(page).click()
+    await expect(alert(page)).toHaveText(STALE)
+    await expect(run(page)).toHaveCount(0)
+    expect(fake.cancels).toEqual([])
+  })
+
   for (const [why, change] of [
     ['취소됨', { status: 'cancelled' }],
     ['대조 값이 바뀜', { cancelReview: 'review-other' }],
@@ -247,6 +259,27 @@ test.describe('그사이 바뀜', () => {
       { note: '전화로 요청', cancelReview: 'review-warned', warningConfirmed: true, requestId: expect.any(String) },
     ])
     expect(fake.reads('m6')).toBe(3)
+  })
+
+  test('확인한 경고가 없어졌다 다시 생기면 처음부터 다시 확인받는다', async ({ page, server }) => {
+    const fake = serveCancel(server)
+    const acknowledge = dialog(page).getByRole('checkbox', { name: '확인했어요' })
+    fake.changes.set('k7-b5', { warningRequired: true })
+    await openAsHead(page, server, { path: classPath('k7') })
+    await opener(page).click()
+    await acknowledge.check()
+    fake.changes.set('k7-b5', { warningRequired: false, cancelReview: 'review-extended' })
+    await run(page).click()
+    await expect(alert(page)).toContainText('그사이 수강권이 바뀌었어요')
+    await expect(acknowledge).toHaveCount(0)
+    fake.changes.set('k7-b5', { warningRequired: true, cancelReview: 'review-revoked' })
+    // 폼이 새로 나온 바로 뒤의 누름은 받지 않는다.
+    await page.waitForTimeout(1_100)
+    await run(page).click()
+    await expect(acknowledge).toBeVisible()
+    await expect(acknowledge).not.toBeChecked()
+    await expect(run(page)).toHaveAttribute('aria-disabled', 'true')
+    expect(fake.cancels).toEqual([])
   })
 
   test('보내기 직전에 수업이 끝났으면 사유를 받는다', async ({ page, server }) => {
@@ -326,6 +359,19 @@ test.describe('읽지 못함과 결과 모름', () => {
     await expect(toast(page)).toBeVisible()
     expect(fake.cancels).toHaveLength(1)
     expect(fake.reads('m6')).toBe(3)
+  })
+
+  test('명단을 새로 읽지 못하면 대리 취소를 막고 까닭을 잇는다', async ({ page, server }) => {
+    const fake = serveCancel(server)
+    await openAsHead(page, server, { path: classPath('k7') })
+    await expect(opener(page)).toBeVisible()
+    fake.answers.roster = unavailable
+    await button(page, '수업 상세 다시 읽기').click()
+    await expect(opener(page)).toHaveAttribute('aria-disabled', 'true')
+    await expect(opener(page)).toHaveAccessibleDescription(/최신이 아닐 수 있어요/)
+    await opener(page).click({ force: true })
+    await expect(dialog(page)).toHaveCount(0)
+    expect(fake.reads('m6')).toBe(0)
   })
 
   test('취소가 일시 장애면 같은 요청으로 다시 보낸다. 다시 시도할 때도 먼저 견준다', async ({ page, server }) => {
@@ -655,7 +701,10 @@ test.describe('회원 상세에서', () => {
     await expect(dialog(page).locator('dl')).toHaveText(
       '회원알렉산드라 마리아 가상로바 등록됨010-0000-0106수업저녁 리포머 밸런스2027-01-12(화) 19:00~19:50',
     )
+    // 수강권을 볼 수 없어 기간제인지 모른다.
+    await expect(effects(page).first()).toHaveText(EITHER_PASS)
     await expect(effects(page).last()).toHaveText(EITHER)
+    await look(page, ALL_WIDTHS)
     await run(page).click()
     await expect(toast(page)).toBeVisible()
     await expect(own).toContainText('취소됨')
@@ -708,14 +757,30 @@ test.describe('역할과 정지', () => {
     await look(page, ALL_WIDTHS)
   })
 
-  test('정지 센터의 직원에게는 막고 까닭을 잇는다', async ({ page, server }) => {
-    serveCancel(server)
-    await openAsHead(page, server, { path: classPath('k7'), suspended: true })
-    await expect(opener(page)).toHaveAttribute('aria-disabled', 'true')
-    await expect(opener(page)).toHaveAccessibleDescription(/센터 정지 중에는 조회만 할 수 있어요/)
-    await opener(page).click({ force: true })
-    await expect(dialog(page)).toHaveCount(0)
+  test('앱 관리자가 수업을 읽지 못하면 어느 알림이 가는지 말하지 않는다', async ({ page, server }) => {
+    const fake = serveCancel(server, { byAppAdmin: true })
+    await openAsAppAdminInCenter(page, server, { path: classPath('k3') })
+    await expect(opener(page)).toBeVisible()
+    fake.answers.info = unavailable
+    await opener(page).click()
+    await expect(effects(page).nth(2)).toHaveText('회원에게 알림이 가요.')
+    await expect(effects(page).last()).toHaveText(EITHER)
   })
+
+  for (const [where, path] of [
+    ['명단', classPath('k7')],
+    ['회원 상세', MEMBER],
+  ] as const) {
+    test(`정지 센터의 직원에게는 막고 까닭을 잇는다: ${where}`, async ({ page, server }) => {
+      serveCancel(server)
+      await openAsHead(page, server, { path, suspended: true })
+      const own = where === '명단' ? opener(page) : bookingOpener(page, '저녁 리포머 밸런스').first()
+      await expect(own).toHaveAttribute('aria-disabled', 'true')
+      await expect(own).toHaveAccessibleDescription(/센터 정지 중에는 조회만 할 수 있어요/)
+      await own.click({ force: true })
+      await expect(dialog(page)).toHaveCount(0)
+    })
+  }
 
   test('보내는 사이 정지됐으면 알린다. 정지인지 모르는 채 닫으면 창 밖에서 다시 확인할 때까지 모두 막는다', async ({ page, server }) => {
     const fake = serveCancel(server)

@@ -3,6 +3,7 @@ import type { PlatformCenterSuccess } from '../../contracts/generated/admin/type
 import { center, COACH, disconnect, HEAD, reject, succeed } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
 import { adminClass, held, serveAttendance, TEN, WEEK } from './fake/classes'
+import { serveClose } from './fake/close'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { leaveTo } from './fake/frame'
 import { button } from './fake/login'
@@ -46,6 +47,11 @@ async function rosterSettles(page: Page) {
   await roster(page).getByRole('group').first().waitFor()
   await rowsSettle(page)
 }
+/**
+ * 명단이나 창이 나온 뒤 1초를 넘긴다. 그 전에는 같은 자리(40px 안)를 0.5초 쉬지 않고 이어 누른 것을 받지 않는다.
+ * 여러 줄을 쉬지 않고 누르는데 자리가 겹칠 수 있으면 누르기 전에 부른다. rowsSettle만으로는 PC가 빠를수록 걸린다.
+ */
+const passSecond = (page: Page) => page.waitForTimeout(1_100)
 /** 지금 바꾼 배치를 화면에 그릴 때까지 기다린다. */
 const painted = (page: Page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)))))
@@ -999,6 +1005,7 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
 
     test(`${width}: 스크롤한 바로 뒤에 누른 것은 모두 받는다`, async ({ page, server }) => {
       const fake = await openTen(page, server, width, 500)
+      await passSecond(page)
       const { x } = (await mark(page, '이샘플', '출석').boundingBox())!
       await page.mouse.move(x - 60, 300)
       for (const [index, down] of [220, 240, -200, 160].entries()) {
@@ -1098,6 +1105,7 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
 
     test('튕긴 바로 뒤에 누른 것은 모두 받는다', async ({ page, server }) => {
       const fake = await openTen(page, server, 360, 640)
+      await passSecond(page)
       const touch = await finger(page)
       /** 손가락을 대고 빠르게 밀다가 뗀다. 뗀 뒤에도 구른다. */
       async function fling(distance: number) {
@@ -1150,8 +1158,6 @@ test.describe('명단이 드러난 바로 뒤', () => {
   const ids = (fake: Fake) => fake.sent.map(({ bookingId }) => bookingId)
   const click = (page: Page, { x, y }: Spot) => page.mouse.click(x, y)
   const touch = (page: Page, { x, y }: Spot) => page.touchscreen.tap(x, y)
-  /** 받지 않는 1초를 넘긴다. */
-  const passSecond = (page: Page) => page.waitForTimeout(1_100)
 
   /** 이샘플의 정정 창을 열고 사유까지 적는다. 바꾸기와 겹친 다른 사람의 버튼 자리를 준다. */
   async function openFix(page: Page, server: Parameters<typeof serveAttendance>[0]) {
@@ -1531,8 +1537,10 @@ test.describe('저장 중에 떠나기', () => {
 
 test.describe('누를 수 있는 때와 역할', () => {
   test('AW-22 before: 시작 전이면 막고 이유를 잇는다. 다시 읽어 정각이 됐으면 켠다', async ({ page, server }) => {
-    const soon = { ...WEEK.find(({ classId }) => classId === 'k7')!, startsAt: '2027-01-12T10:20:00.001Z' }
-    const fake = serveAttendance(server, [soon])
+    const soon = { ...WEEK.find(({ classId }) => classId === 'k7')!, startsAt: '2027-01-12T10:20:00.000Z' }
+    const fake = serveClose(server, { classes: [soon] })
+    // 수업의 시각이 아니라 서버의 지금을 바꾼다. 가짜 서버의 두 조회가 수업을 따로 들고 있어, 수업을 바꾸면 명단만 바뀐다.
+    fake.clock.asOf = '2027-01-12T19:19:59.999+09:00'
     await openAsHead(page, server, { path: LIVE_PATH })
     await rosterSettles(page)
     await expect(mark(page, '한예제', '출석')).toHaveAccessibleDescription(
@@ -1540,7 +1548,7 @@ test.describe('누를 수 있는 때와 역할', () => {
     )
     await tap(page, '한예제', '출석')
     await look(page, ALL_WIDTHS)
-    soon.startsAt = '2027-01-12T10:20:00.000Z'
+    fake.clock.asOf = '2027-01-12T19:20:00+09:00'
     await reload(page).click()
     await expect(page.getByText('수업이 시작한 뒤에')).toHaveCount(0)
     await rowsSettle(page)
