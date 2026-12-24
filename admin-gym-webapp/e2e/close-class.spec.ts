@@ -158,13 +158,22 @@ test.describe('폐강하기', () => {
     fake.answers.info = slow.answer
     await opener(page).click()
     await drawn(dialog(page))
-    for (let press = 0; press < 14; press += 1) {
-      if (press === 3) slow.release()
+    // 창이 나온 지 1초가 지나면 이어 누른 것도 받는다. 폼이 나온 때부터 다시 세야만 막힌다.
+    await page.waitForTimeout(1_300)
+    async function press() {
       await page.mouse.click(x, y)
       await page.waitForTimeout(50)
     }
-    await expect(run(page)).toBeVisible()
+    for (let count = 0; count < 3; count += 1) await press()
+    slow.release()
+    await expect(async () => {
+      await press()
+      expect(await run(page).isVisible()).toBe(true)
+    }).toPass({ intervals: [0] })
+    for (let count = 0; count < 5; count += 1) await press()
+    await page.waitForTimeout(300)
     expect(fake.closes).toEqual([])
+    await expect(run(page)).toBeVisible()
   })
 })
 
@@ -238,6 +247,29 @@ test.describe('앱 관리자', () => {
       { expectedConfirmedCount: 1, expectedWaitingCount: 0, reason: '강사 사정', requestId: expect.any(String) },
     ])
     expect(fake.closes[0]!.body.requestId).not.toBe(fake.closes[1]!.body.requestId)
+  })
+
+  test('적던 사유는 창을 닫으면 남지 않는다. 그사이 0명이 됐으면 사유 없이 보낸다', async ({ page, server }) => {
+    const fake = serveClose(server, { byAppAdmin: true })
+    await openAsAppAdminInCenter(page, server, { path: classPath('k9') })
+    await opener(page).click()
+    await reason(page).fill('적다 만 것')
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    await opener(page).click()
+    await expect(reason(page)).toHaveValue('')
+    await reason(page).fill('적다 만 것')
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    fake.now.set('k9', { confirmedCount: 0, waitingCount: 0 })
+    await opener(page).click()
+    await expect(facts(page)).toHaveText(FACTS('확정 0명, 대기 0명'))
+    await expect(reason(page)).toHaveCount(0)
+    await run(page).click()
+    await expect(toast(page)).toBeVisible()
+    expect(fake.closes.map(({ body }) => body)).toStrictEqual([
+      { expectedConfirmedCount: 0, expectedWaitingCount: 0, requestId: expect.any(String) },
+    ])
   })
 
   test('서버가 사유를 받지 않으면 적던 사유를 두고 새 요청으로 다시 보낸다', async ({ page, server }) => {
@@ -465,6 +497,55 @@ test.describe('모르는 것과 바뀐 것', () => {
     expect(fake.closes.map(({ classId }) => classId)).toEqual(['k7'])
   })
 
+  test('창을 연 채 뒤로 가 다른 수업이 되면 창이 남지 않고, 다시 열면 그 수업이다', async ({ page, server }) => {
+    const fake = serveClose(server)
+    await openAsHead(page, server, { path: classPath('k7') })
+    await row(page, '리커버리 요가').click()
+    await expect(title(page)).toHaveText('리커버리 요가')
+    await opener(page).click()
+    await expect(run(page)).toBeVisible()
+    await page.goBack()
+    await expect(title(page)).toHaveText('저녁 리포머 밸런스')
+    await expect(dialog(page)).toHaveCount(0)
+    await opener(page).click()
+    await expect(facts(page)).toContainText('저녁 리포머 밸런스')
+    await run(page).click()
+    await expect(toast(page)).toBeVisible()
+    expect(fake.closes.map(({ classId }) => classId)).toEqual(['k7'])
+  })
+
+  test('창을 여는 사이 화면을 떠났으면 늦은 거절로 권한을 다시 확인하거나 되돌아가지 않는다', async ({ page, server }) => {
+    const fake = serveClose(server)
+    await openAsHead(page, server, { path: `/centers/c1/classes${DAY}` })
+    await row(page, '리커버리 요가').click()
+    await expect(opener(page)).toBeVisible()
+    const slow = held(denied)
+    fake.answers.info = slow.answer
+    await opener(page).click()
+    await expect(dialog(page).getByRole('status')).toBeVisible()
+    await page.goBack()
+    const nothing = page.getByText('수업을 골라 주세요')
+    await expect(nothing).toBeVisible()
+    const before = server.calls().length
+    const answered = page.waitForResponse((response) => response.url().endsWith('classIds=k9'))
+    slow.release()
+    await answered
+    await page.waitForTimeout(300)
+    await expect(nothing).toBeVisible()
+    await expect(page).toHaveURL(`/centers/c1/classes${DAY}`)
+    await expect(page.getByText('권한을 다시 확인했어요')).toHaveCount(0)
+    expect(server.calls()).toHaveLength(before)
+  })
+
+  test('화면을 연 뒤 수업 이름이 바뀌었으면 창에는 새 이름을 보인다', async ({ page, server }) => {
+    const fake = serveClose(server)
+    await openAsHead(page, server, { path: classPath('k9') })
+    await expect(opener(page)).toBeVisible()
+    fake.now.set('k9', { title: '밤 스트레칭' })
+    await opener(page).click()
+    await expect(facts(page)).toHaveText(FACTS('확정 8명, 대기 2명').replace('리커버리 요가', '밤 스트레칭'))
+  })
+
   test('일시 장애면 같은 요청으로 다시 보낸다', async ({ page, server }) => {
     const fake = serveClose(server)
     fake.closeReply = unavailable
@@ -644,6 +725,24 @@ test.describe('출석, 대리 취소와 함께', () => {
     people.release()
     await expect(opener(page)).toHaveAccessibleDescription(ALREADY)
     expect(fake.sent).toEqual([])
+  })
+
+  test('폐강을 마치고 새 수업 정보를 읽지 못하면 기다리기를 그만두고, 최신이 아닐 수 있다고 막는다', async ({ page, server }) => {
+    const fake = serveClose(server)
+    await openAsHead(page, server, { path: classPath('k7') })
+    await opener(page).click()
+    await expect(run(page)).toBeVisible()
+    fake.answers.info = unavailable
+    await run(page).click()
+    await expect(toast(page)).toBeVisible()
+    await expect(opener(page)).toHaveAccessibleDescription(/최신이 아닐 수 있어요/)
+    await expect(opener(page)).toHaveAttribute('aria-disabled', 'true')
+    await expect(opener(page)).not.toHaveAttribute('aria-busy')
+    await expect(detail(page).getByText(CLOSING)).toHaveCount(0)
+    fake.answers.info = fake.usual.info
+    await button(page, '수업 상세 다시 읽기').click()
+    await expect(opener(page)).toHaveAccessibleDescription(ALREADY)
+    expect(fake.closes).toHaveLength(1)
   })
 
   test('회원 상세의 예약도 폐강 뒤에는 취소됨이다', async ({ page, server }) => {
