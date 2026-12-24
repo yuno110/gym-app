@@ -384,6 +384,8 @@ const NEXT = { title: '새로 적던 공지', body: '새로 적던 본문' }
 /** 공지 작성의 위쪽에서, 채우지 않은 앞의 글을 알리는 안내 */
 const unsure = (page: Page) => page.getByRole('main').getByRole('alert').filter({ hasText: '올라갔는지 확인하지 못했어요' })
 const lostText = (title: string, buttons: string) => `${LOST}“${title}” 공지가 목록에 없으면 쓰던 내용으로 다시 게시할 수 있어요.${buttons}`
+/** 공지 작성에서는 "쓰던 내용"이 지금 칸의 글로 읽히지 않게 다르게 말한다. */
+const unsureText = (title: string) => `${LOST}“${title}” 공지가 목록에 없으면 그 목록에서 다시 열어 게시할 수 있어요.공지 목록으로`
 
 /** 앞의 공지를 게시하고 처리 중에 나와 목록에 있다. 돌려받은 것을 풀면 응답이 끊긴다. */
 async function leaveWhileSending(page: Page, server: FakeAuth) {
@@ -415,7 +417,7 @@ for (const times of [1, 3]) {
     await fillNotice(page, NEXT)
     await expect(unsure(page)).toHaveCount(0)
     held.release()
-    await expect(unsure(page)).toHaveText(lostText(PREVIOUS.title, '공지 목록으로'))
+    await expect(unsure(page)).toHaveText(unsureText(PREVIOUS.title))
     await expect(form(page).submit).toHaveText('게시')
     // 위쪽 안내가 보이지 않게 내려온 화면에서도 버튼 곁에서 까닭이 보인다.
     await expect(form(page).submit).toHaveAccessibleDescription(LOST)
@@ -425,6 +427,12 @@ for (const times of [1, 3]) {
     await expect(form(page).form.getByText(LOST)).toBeInViewport({ ratio: 1 })
     await expect(form(page).title).toHaveValue(NEXT.title)
     await expect(form(page).body).toHaveValue(NEXT.body)
+    // 막힌 것이 아니므로 600px부터는 실행 줄이 화면에 붙지 않는다.
+    for (const size of [{ width: 768, height: 600 }, { width: 1440, height: 500 }]) {
+      await page.setViewportSize(size)
+      await scrollTo(page, 0)
+      await expect(form(page).submit).not.toBeInViewport()
+    }
     await look(page, WIDTHS)
     await page.setViewportSize(PC)
     // 다음 공지를 막지는 않지만(U92) 확인하지 못한 것을 한 번 더 알린다.
@@ -461,11 +469,56 @@ test('확인하지 못한 공지가 있는데 다음 공지도 결과를 모르�
   await expect(page).toHaveURL(LIST)
   const buttons = '목록에 있어요쓰던 내용 열기'
   await expect(parts(page).lost).toHaveText(lostText(NEXT.title, buttons))
-  await button(page, '목록에 있어요').click()
+  // 두 번 눌러도 그 자리에 드러난 앞의 공지까지 끝내지 않는다. 화면이 나온 지 오래여도 새로 드러난 때부터 센다.
+  await pressSettles(page)
+  await button(page, '목록에 있어요').dblclick()
+  await expect(parts(page).lost).toHaveText(lostText(PREVIOUS.title, buttons))
+  await page.waitForTimeout(300)
   await expect(parts(page).lost).toHaveText(lostText(PREVIOUS.title, buttons))
   await handStops(page)
   await button(page, '목록에 있어요').click()
   await expect(parts(page).lost).toHaveCount(0)
+  expect(fake.sent()).toHaveLength(2)
+  expectNeverAsked(server)
+})
+
+test('앞의 글이 채워진 화면에서 뒤의 공지도 결과를 모르게 되면, 제목으로 갈라 둘 다 알리고 확인창에서도 알린다', async ({ page, server }) => {
+  const { fake, held } = await leaveWhileSending(page, server)
+  await parts(page).write.click()
+  await expectEmpty(page)
+  held.release()
+  await expect(unsure(page)).toHaveText(unsureText(PREVIOUS.title))
+  const long = { title: '새로 적던 공지의 긴 제목이에요. '.repeat(5).trim(), body: NEXT.body }
+  await askNotice(page, long)
+  const next = server.hold('announcements')
+  await run(page).click()
+  await next.arrived
+  await page.goBack()
+  await leaveTo(page, parts(page).title, '처리 중인 일이 있어요')
+  await parts(page).write.click()
+  await expect(form(page).again).toHaveText(AGAIN)
+  await expect(form(page).title).toHaveValue(PREVIOUS.title)
+  await expect(form(page).submit).toHaveText('게시하는 중')
+  await expect(unsure(page)).toHaveCount(0)
+  next.release()
+  await expect(unsure(page)).toHaveText(unsureText(long.title))
+  await expect(form(page).again).toHaveText(AGAIN.replace('채웠어요', `채웠어요“${PREVIOUS.title}” 공지예요.`))
+  await expect(form(page).title).toHaveValue(PREVIOUS.title)
+  // 버튼 곁의 글도 어느 공지인지 말한다. 긴 제목은 줄인다.
+  await expect(form(page).submit).toHaveAccessibleDescription(
+    `“${[...long.title].slice(0, 30).join('')}…” 공지가 올라갔는지 확인하지 못했어요`,
+  )
+  await look(page, WIDTHS)
+  await page.setViewportSize(PC)
+  await form(page).submit.click()
+  await drawn(confirm(page))
+  await expect(run(page)).toHaveAccessibleDescription(`“${long.title}” 공지가 올라갔는지 확인하지 못했어요`)
+  await run(page, '닫기').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  // 채운 글을 비워도 뒤의 공지의 안내는 남는다.
+  await button(page, '비우고 새로 쓰기').click()
+  await expectEmpty(page)
+  await expect(unsure(page)).toHaveText(unsureText(long.title))
   expect(fake.sent()).toHaveLength(2)
   expectNeverAsked(server)
 })
@@ -481,7 +534,7 @@ test('다음 공지가 끝나거나 권한으로 거절돼 돌아와도 앞의 �
   await run(page).click()
   await expect(toast(page, DENIED)).toBeVisible()
   await expect(form(page).title).toHaveValue(NEXT.title)
-  await expect(unsure(page)).toHaveText(lostText(PREVIOUS.title, '공지 목록으로'))
+  await expect(unsure(page)).toHaveText(unsureText(PREVIOUS.title))
   fake.answers.make = fake.make
   await pressSettles(page)
   await form(page).submit.click()
@@ -796,7 +849,7 @@ test('공지 조회가 없으면 상세를 열지 않고 성공만 알리며, �
   await expect(
     page.getByRole('status').filter({ hasText: '올라갔는지 확인하지 못했어요' }),
   ).toHaveText(
-    '올라갔는지 확인하지 못했어요공지 목록을 볼 수 있는 사람에게 확인하고, 목록에 없을 때만 다시 게시해 주세요.비우고 새로 쓰기',
+    `올라갔는지 확인하지 못했어요“${FILLED.title}” 공지예요.공지 목록을 볼 수 있는 사람에게 확인하고, 목록에 없을 때만 다시 게시해 주세요.비우고 새로 쓰기`,
   )
   // 이어 누른 것이 쓰던 글을 비우지 않게 안내 안의 버튼에 초점을 두지 않는다.
   await expect(form(page).heading).toBeFocused()
@@ -824,8 +877,9 @@ test('공지 조회가 없는 사람이 처리 중에 나갔다 돌아온 화면
   await expectEmpty(page)
   await fillNotice(page, NEXT)
   held.release()
-  const text = '올라갔는지 확인하지 못했어요공지 목록을 볼 수 있는 사람에게 확인하고, 목록에 없을 때만 다시 게시해 주세요.'
+  const text = `올라갔는지 확인하지 못했어요“${FILLED.title}” 공지예요.공지 목록을 볼 수 있는 사람에게 확인하고, 목록에 없을 때만 다시 게시해 주세요.`
   await expect(unsure(page)).toHaveText(text)
+  await expect(form(page).submit).toHaveAccessibleDescription(`“${FILLED.title}” 공지가 올라갔는지 확인하지 못했어요`)
   await expect(form(page).title).toHaveValue(NEXT.title)
   await look(page, WIDTHS)
   await page.setViewportSize({ width: 360, height: 760 })

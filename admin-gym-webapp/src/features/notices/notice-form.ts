@@ -38,8 +38,13 @@ export const PUBLISHED = '공지를 게시했어요. 등록된 회원에게 알�
 /** 게시의 응답을 받지 못했을 때의 안내. 목록과 공지 작성의 위쪽, 떠난 뒤의 결과 알림이 함께 쓴다. */
 export const UNSURE = '올라갔는지 확인하지 못했어요. 목록에서 확인해 주세요.'
 export const ifMissing = ({ form }: Kept) => `“${form.title}” 공지가 목록에 없으면 쓰던 내용으로 다시 게시할 수 있어요.`
+/** 다른 글을 적는 공지 작성에서는 "쓰던 내용"이 지금 칸의 글로도 읽히므로 다르게 말한다. */
+export const ifMissingElsewhere = ({ form }: Kept) => `“${form.title}” 공지가 목록에 없으면 그 목록에서 다시 열어 게시할 수 있어요.`
 /** 확인하지 않고 다른 공지를 게시할 때 확인창에서 미리 알릴 말. 막지는 않는다. */
 export const stillUnsure = ({ form }: Kept) => `“${form.title}” 공지가 올라갔는지 확인하지 못했어요`
+/** 게시 버튼 곁의 한 줄에서는 긴 제목을 줄인다. 휴대폰의 고정된 줄이 화면을 덮지 않게 한다. */
+export const stillUnsureLine = ({ form, ...kept }: Kept) =>
+  stillUnsure({ ...kept, form: { ...form, title: firstLetters(form.title, 30) } })
 
 /** 게시. noticeSchema를 지난 입력만 준다. 응답을 받지 못하면 누른 화면을 떠났어도 쓰던 글을 맡아 둔다. */
 export function publish(centerId: string, form: NoticeForm): Command<AnnouncementResult> {
@@ -56,15 +61,20 @@ export function publish(centerId: string, form: NoticeForm): Command<Announcemen
   }
 }
 
-/** 확인창에는 본문의 앞부분만 보인다. 빈 줄이 이어져도 창이 길어지지 않게 줄바꿈은 빈칸 하나로 보인다. */
+/** 확인창에는 본문의 앞부분만 보인다. */
 const SHOWN = 60
 
+/** 앞의 max자. 빈 줄이 이어져도 길어지지 않게 줄바꿈은 빈칸 하나로 바꾼다. 이모지를 반으로 자르지 않는다. */
+function firstLetters(text: string, max: number) {
+  const letters = [...trimEnds(text).replaceAll(/\s+/g, ' ')]
+  return letters.slice(0, max).join('') + (letters.length > max ? '…' : '')
+}
+
 export function noticeFacts(form: NoticeForm): Fact[] {
-  const letters = [...trimEnds(form.body).replaceAll(/\s+/g, ' ')]
   return [
     { name: '제목', lines: [form.title] },
     { name: '고정', lines: [PINS.find(({ id }) => id === form.pin)!.name] },
-    { name: '본문', lines: [letters.slice(0, SHOWN).join('') + (letters.length > SHOWN ? '…' : '')] },
+    { name: '본문', lines: [firstLetters(form.body, SHOWN)] },
   ]
 }
 

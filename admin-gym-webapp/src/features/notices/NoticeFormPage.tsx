@@ -31,13 +31,14 @@ import { DropButton } from './DropButton'
 import { dropNotice, noticeKeeper, readNotice, useLostNotice, type Kept } from './notice-draft'
 import {
   EMPTY,
-  ifMissing,
+  ifMissingElsewhere,
   noticeFacts,
   noticeSchema,
   publish,
   PUBLISHED,
   publishEffects,
   stillUnsure,
+  stillUnsureLine,
   UNSURE,
   type NoticeForm,
 } from './notice-form'
@@ -58,6 +59,8 @@ const UNSEEN = {
   title: '올라갔는지 확인하지 못했어요',
   text: '공지 목록을 볼 수 있는 사람에게 확인하고, 목록에 없을 때만 다시 게시해 주세요.',
 }
+/** 어느 공지의 안내인지 */
+const whichOne = ({ form }: Kept) => `“${form.title}” 공지예요.`
 const PIN_HELP = '고정하면 회원 앱 공지 목록 맨 위에 계속 보여요. 나중에 수정에서 풀 수 있어요.'
 
 /** AW-41 공지 작성. 결과를 모르는 게시만 다른 변경과 다르다. 막지 않고 목록에서 확인하게 한다. */
@@ -153,15 +156,16 @@ export function NoticeFormPage() {
   }, [unknown])
 
   const writable = canWrite(center)
-  // 채운 글도 확인하지 못한 것이면 그 안내부터 보인다.
-  const warns = restored?.lost ? undefined : unsure
+  /** 채운 글도 올라갔는지 모른다. */
+  const again = restored?.lost ? restored : undefined
   const changed = suspendedNotice(check, PUBLISH, CHANGED)
   const [changedId, whyId] = [useId(), useId()]
   // 창이 열려 있으면 결과는 창 안에 있다. 정지는 상단 안내가 말한다.
   const blocked = writable && check.blocks && changed && !asking ? { id: whyId, text: changed.title } : undefined
-  const unsureTitle = canRead ? UNSURE : UNSEEN.title
+  // 채운 글의 안내와 함께 보이거나 목록을 볼 수 없으면, 지금 칸의 글 이야기로 읽히지 않게 제목으로 가른다.
+  const line = unsure && (canRead && !again ? UNSURE : stillUnsureLine(unsure))
   // 아래로 내려온 화면에서도 처리 중이던 버튼이 풀린 까닭이 보인다. 막힌 것은 아니므로 줄을 붙이지 않는다(reading).
-  const note = blocked ?? (writable && warns && !asking ? { id: whyId, text: unsureTitle, reading: true } : undefined)
+  const note = blocked ?? (writable && line && !asking ? { id: whyId, text: line, reading: true } : undefined)
 
   return (
     <FormPane>
@@ -182,15 +186,16 @@ export function NoticeFormPage() {
           howToCheck=""
         />
       )}
-      {restored?.lost && (
+      {again && (
         <Notice
           title={canRead ? '쓰던 내용을 다시 채웠어요' : UNSEEN.title}
           action={
-            <DropButton of={restored} onDrop={startOver}>
+            <DropButton of={again} onDrop={startOver}>
               비우고 새로 쓰기
             </DropButton>
           }
         >
+          {(unsure || !canRead) && <p>{whichOne(again)}</p>}
           {canRead ? (
             <p>앞서 올라갔는지 확인하지 못한 공지예요.{writable && ' 목록에 없을 때만 다시 게시해 주세요.'}</p>
           ) : (
@@ -198,19 +203,20 @@ export function NoticeFormPage() {
           )}
         </Notice>
       )}
-      {warns && (
+      {unsure && (
         <Notice
           tone="warn"
-          title={unsureTitle}
+          title={canRead ? UNSURE : UNSEEN.title}
           action={
             canRead ? (
               <ActionLink to={list}>공지 목록으로</ActionLink>
             ) : (
-              !filled && <ActionButton onClick={() => startOver(warns)}>쓰던 내용 열기</ActionButton>
+              !filled && <ActionButton onClick={() => startOver(unsure)}>쓰던 내용 열기</ActionButton>
             )
           }
         >
-          {writable && <p>{canRead ? ifMissing(warns) : UNSEEN.text}</p>}
+          {!canRead && <p>{whichOne(unsure)}</p>}
+          {writable && <p>{canRead ? ifMissingElsewhere(unsure) : UNSEEN.text}</p>}
         </Notice>
       )}
       <FormBody
@@ -245,7 +251,7 @@ export function NoticeFormPage() {
         words={PUBLISH}
         facts={noticeFacts(form)}
         effects={publishEffects(form)}
-        heads={warns && [stillUnsure(warns)]}
+        heads={unsure && [stillUnsure(unsure)]}
         rejected={handling === 'fix-input' ? REFUSED : changed}
         howToCheck=""
         finalFocus={() => {
