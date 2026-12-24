@@ -155,7 +155,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 버튼을 보일지 | `allows(center, 'pass_manage')`. 최고 관리자 전용은 `'head'` |
 | 변경 버튼을 막을지 | `canWrite(center)`. 정지 센터의 직원이면 false. 변경이 409로 거절된 뒤에는 `useSuspendedCheck`가 이 값을 새로 맞춘다 |
 | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | `StateBlock`의 `kind`. 이미 흰 판 안에 두면 `inPanel`을 준다 |
-| 결과 알림 | `showToast(글)`. 앞의 알림을 바로 바꾸고 4초 뒤나 센터를 바꿀 때 사라진다. 창이 열려 있으면 그 위에 뜬다. 차례로 보이는 `queueToast`는 훅만 쓴다 |
+| 결과 알림 | `showToast(글)`. 앞의 알림을 바로 바꾸고 4초 뒤나 센터를 바꿀 때 사라진다. 창이 열려 있으면 그 위에 뜬다. 600px 아래에서는 화면 아래에 고정된 버튼 줄 바로 위로 올라간다(U111). `FormBar`와 창의 버튼 줄은 이미 그렇고, 고정 줄을 새로 만들면 `data-bottom-bar`를 붙인다. 차례로 보이는 `queueToast`는 훅만 쓴다 |
 | 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다. `routes.tsx`의 두 줄에 같은 컴포넌트를 `key` 없이 두어야 돌아왔을 때 목록의 검색어와 스크롤 자리가 남는다 |
 | 상세의 뒤로 가기 | `<DetailBack to={목록 주소} label="회원 목록으로" />`를 상세일 때만 그린다. 상단 바 왼쪽에 들어가고 1024px부터는 보이지 않는다. 휴대폰에서 하단 탭을 숨기는 수업 상세만 `hideTabs`를 준다 |
 | 목록의 한 줄 | `ListRow` 안에 `RowLink` 하나. 휴대폰은 카드, 600px부터는 구분선 있는 줄이고 줄 어디를 눌러도 열린다 |

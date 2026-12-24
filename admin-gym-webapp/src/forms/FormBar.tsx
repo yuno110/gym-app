@@ -21,6 +21,7 @@ export function FormBar({ children, note }: Props) {
   return (
     <div
       data-form-bar={sticks ? 'blocked' : ''}
+      data-bottom-bar
       className={cn(
         'flex flex-wrap items-center justify-between gap-x-gym-12 gap-y-gym-8 sm:[&>a]:min-w-28 sm:[&>button]:min-w-28',
         'max-sm:sticky max-sm:bottom-[calc(var(--gym-tabbar-height)-var(--gym-space-12)+max(var(--gym-space-12),env(safe-area-inset-bottom)))] max-sm:z-10 max-sm:-mx-gym-16 max-sm:mt-auto max-sm:-mb-gym-20 max-sm:border-t max-sm:border-gym-line max-sm:bg-gym-surface max-sm:px-gym-16 max-sm:py-gym-12',

@@ -81,6 +81,7 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
             {children}
           </div>
           <div
+            data-bottom-bar
             className={cn(
               'flex items-center justify-between gap-gym-12 border-t border-gym-line',
               page
