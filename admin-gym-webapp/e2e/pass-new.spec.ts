@@ -3,7 +3,7 @@ import type { AdminCentersSuccess } from '../../contracts/generated/admin/types.
 import { center, disconnect, HEAD, reject, succeed } from './fake/auth'
 import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
-import { leaveTo, move } from './fake/frame'
+import { checkBeforeAddress, leaveTo, move, STILL_CHECKING } from './fake/frame'
 import { button } from './fake/login'
 import { parts, PEOPLE, personOf } from './fake/members'
 import { ASK, askPass, confirm, FILLED_BODY, fillPass, form, passNew, run, servePasses } from './fake/passes'
@@ -803,6 +803,30 @@ test('거절돼 권한을 확인하고 돌아오면 적던 값이 있고, 없어
   await move(page, passNew('m12'))
   await expect(who(page)).toContainText('황보샘플')
   await expect(it.name).toHaveValue('')
+})
+
+test('거절된 뒤 확인이 새 주소를 그리기 전에 끝나도 적던 값은 돌아온 화면이 받고, 나가면 남지 않는다', async ({ page, server }) => {
+  const fake = servePasses(server)
+  fake.answers.make = reject(403, 'ACCESS_DENIED')
+  const holdAddress = await checkBeforeAddress(page)
+  await openAsHead(page, server, { path: passNew('m12') })
+  await askPass(page)
+  const seen = await holdAddress()
+  server.forget()
+  await run(page).click()
+  await expect(toast(page, '수강권을 등록하지 않았어요. 회원 상태와 수업 종류를 확인해 주세요.')).toBeVisible()
+  await expect(page).toHaveURL(passNew('m12'))
+  await expect(form(page).name).toHaveValue('그룹 20회권')
+  await expect(form(page).type('그룹 필라테스')).toBeChecked()
+  expect(await seen()).toEqual(STILL_CHECKING)
+  // 떠난 화면을 다시 열지 않으므로 회원은 돌아온 화면만 읽는다.
+  expect(server.calls().filter((name) => name === 'm12')).toHaveLength(1)
+
+  await move(page, DETAIL)
+  await leaveTo(page, parts(page).name)
+  await page.goBack()
+  await expect(who(page)).toContainText('황보샘플')
+  await expect(form(page).name).toHaveValue('')
 })
 
 test('거절된 뒤 되살린 값으로 다시 등록하면 그 값과 고른 종류가 간다', async ({ page, server }) => {

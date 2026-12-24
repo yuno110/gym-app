@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
 import { disconnect, HEAD, notOurs, reject, type FakeAuth } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
-import { menus, move, watchFor } from './fake/frame'
+import { checkBeforeAddress, menus, move, STILL_CHECKING, watchFor } from './fake/frame'
 import { button } from './fake/login'
 import { booking, crowd, LONG_NAMES, monthPass, parts, pass, PEOPLE, personOf, TODAY, useMembers } from './fake/members'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
@@ -1206,6 +1206,21 @@ test.describe('AW-13 403', () => {
     await expect(detail.getByRole('alert')).toHaveText(DETAIL_FAILED)
     await expect(toast(page)).toHaveCount(0)
     expect(server.calls()).toEqual(['m99'])
+  })
+
+  test('확인이 새 주소를 그리기 전에 끝나도 거절된 상세를 다시 열지 않는다', async ({ page, server }) => {
+    useMembers(server)
+    const holdAddress = await checkBeforeAddress(page)
+    await openAsHead(page, server, { path: DETAIL })
+    await expect(parts(page).name).toHaveText('알렉산드라 마리아 가상로바')
+    server.always('m6', accessDenied)
+    const seen = await holdAddress()
+    server.forget()
+    await button(page, '회원 상세 다시 읽기').click()
+    await expect(page).toHaveURL(LIST)
+    await expect(toast(page)).toHaveText(RETURNED)
+    expect(await seen()).toEqual(STILL_CHECKING)
+    expect(server.calls().filter((name) => name === 'm6')).toHaveLength(1)
   })
 
   test('확인에 실패했다가 다시 시도해 목록으로 가도 까닭을 알린다', async ({ page, server }) => {

@@ -20,7 +20,7 @@ import {
 import { makeType, nameField } from './fake/class-types'
 import { classList, FULL, HIDDEN } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
-import { leaveTo, logOut, menus, move } from './fake/frame'
+import { checkBeforeAddress, leaveTo, logOut, menus, move, STILL_CHECKING } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
 import { drawn } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
@@ -897,6 +897,27 @@ test.describe('개설 실행', () => {
     // 다시 채운 값은 한 번만 쓴다.
     await move(page, `${CLASS_NEW}?date=2027-01-19`)
     await expectValues(page, { type: '골라 주세요', title: '', capacity: '' })
+  })
+
+  test('거절된 뒤 확인이 새 주소를 그리기 전에 끝나도 적던 값은 돌아온 화면이 받고, 나가면 남지 않는다', async ({ page, server }) => {
+    const fake = serveClassNew(server)
+    fake.answers.open = reject(403, 'ACCESS_DENIED')
+    const holdAddress = await checkBeforeAddress(page)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await ask(page)
+    const seen = await holdAddress()
+    server.forget()
+    await run(page).click()
+    await expect(toast(page, '수업을 개설하지 않았어요. 수업 종류를 확인해 주세요.')).toBeVisible()
+    await expect(page).toHaveURL(CLASS_NEW)
+    await expectValues(page, FILLED)
+    expect(await seen()).toEqual(STILL_CHECKING)
+    expect(server.calls()).toEqual(['classes', 'me', 'centers', 'class-types'])
+
+    await move(page, LIST)
+    await leaveTo(page, schedule(page))
+    await page.goBack()
+    await expectValues(page, { title: '', instructor: '', capacity: '' })
   })
 
   test('권한을 잃었으면 첫 화면으로 가고, 적던 값을 남기지 않는다', async ({ page, server }) => {
