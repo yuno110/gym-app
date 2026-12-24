@@ -15,12 +15,6 @@ type Press = {
   to: number
   /** 이 누름의 click이 이미 왔다. */
   clicked: boolean
-  /** 마우스나 손가락으로 누른 것. 안의 그림이 바뀌어도 같은 것으로 보게 버튼과 링크는 통째로 적는다. */
-  target?: Element
-  /** 스크롤이 시작된 것처럼 브라우저가 거둔 누름이다. 아무것도 누르지 않았다. */
-  cancelled?: boolean
-  /** 드러난 것을 이어 누른 것이라 받지 않았다. 1초를 세기 시작하는 때다. */
-  through?: number
 }
 
 let before: Press | null = null
@@ -31,16 +25,7 @@ function begin(way: string, { timeStamp, clientX = 0, clientY = 0 }: Pick<Event,
   last = { way, x: clientX, y: clientY, from: timeStamp, to: timeStamp, clicked }
 }
 
-addEventListener(
-  'pointerdown',
-  (event) => {
-    begin('pointer', event)
-    const target = event.target as Element
-    last!.target = target.closest('button, a') ?? target
-  },
-  true,
-)
-addEventListener('pointercancel', () => last && (last.cancelled = true), true)
+addEventListener('pointerdown', (event) => begin('pointer', event), true)
 // 다른 키도 센다. Tab으로 옮겨 가 누른 Enter는 앞의 Enter에 이어 누른 것이 아니다.
 addEventListener(
   'keydown',
@@ -75,32 +60,4 @@ export function isOpeningPress(shownAt: number) {
   if (last.from - shownAt >= SETTLED_MS) return false
   if (before?.way !== last.way || Math.hypot(before.x - last.x, before.y - last.y) > SAME_SPOT_PX) return false
   return last.from - Math.max(before.to, shownAt) < PAUSE_MS
-}
-
-/** 앞에 누른 것이 그 자리에서 사라졌는지. here는 지금 누른 것이 든 곳이고, 그 안을 누른 것은 이미 보고 있던 것이다. */
-function isGone({ target, cancelled, x, y }: Press, here: Element) {
-  return !!target && !cancelled && !here.contains(target) && !target.contains(document.elementFromPoint(x, y))
-}
-
-/**
- * 누른 것(닫히는 창, 다른 화면으로 가는 줄)이 사라져 드러난 here의 버튼을, 그 누름에 이어 누른 것인지.
- * 확인창 없이 바로 보내는 버튼이 쓴다. shownAt은 here가 화면에 드러난 때다. here 안의 click을 처리하는 동안 부른다.
- *
- * 창이 나올 때와 같게 가른다. 드러나기 전에 누르기 시작한 것과, 드러난 뒤 같은 자리를 0.5초 쉬지 않고 다시 누른 것이다.
- * 받지 않은 누름에 이어 누른 것도 같다. 드러난 지 1초가 지나면 받는다.
- */
-export function isPressThrough(shownAt: number, here: Element) {
-  if (last?.way !== 'pointer') return false
-  const isNext = before && (before.through !== undefined || isGone(before, here))
-  if (last.from >= shownAt && !isNext) return false
-  const since = Math.max(before?.through ?? before?.to ?? 0, shownAt)
-  if (!isOpeningPress(since)) return false
-  last.through = Math.min(since, last.from)
-  return true
-}
-
-/** 방금 닫힌 창을 사용자가 닫았는지. 저절로 닫혔으면 사용자는 아직 창을 보고 누르는 중일 수 있다. */
-export function isClosedByUser() {
-  if (last?.way === 'pointer') return !last.target?.isConnected
-  return last !== null
 }

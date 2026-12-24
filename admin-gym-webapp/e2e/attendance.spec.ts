@@ -39,8 +39,13 @@ const dialog = (page: Page) => page.getByRole('dialog')
 const reason = (page: Page) => dialog(page).getByRole('textbox', { name: /^사유/ })
 const expectNow = (page: Page, name: string, now: string) =>
   expect(state(page, name)).toHaveAccessibleName(`${name} 출석, 지금 ${now}`)
-/** 줄이 밀린 바로 뒤에 누른 것은 받지 않는 0.5초를 넘긴다. look으로 창의 크기를 바꾼 뒤에 명단의 버튼을 누를 때도 부른다. */
+/** 명단이 드러나거나 줄이 밀린 뒤 누른 것을 받지 않는 0.5초를 넘긴다. 창을 닫거나 look으로 크기를 바꾼 뒤에 명단의 버튼을 누를 때도 부른다. */
 const rowsSettle = (page: Page) => page.waitForTimeout(600)
+/** 명단이 나온 뒤 0.5초를 넘긴다. 화면을 열고 명단의 버튼을 누르기 전에 부른다. */
+async function rosterSettles(page: Page) {
+  await roster(page).getByRole('group').first().waitFor()
+  await rowsSettle(page)
+}
 /** 지금 바꾼 배치를 화면에 그릴 때까지 기다린다. */
 const painted = (page: Page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)))))
@@ -58,6 +63,7 @@ test.describe('이어 누르기', () => {
     for (const id of ids) fake.replies.set(id, saves.answer)
     await page.setViewportSize({ width: 360, height: 900 })
     await openAsHead(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
     await expect(tally(page)).toHaveText('● 출석 0명✕ 결석 0명○ 확인 전 10명')
     const groups = roster(page).getByRole('group')
     for (let index = 0; index < 10; index += 1) {
@@ -85,6 +91,7 @@ test.describe('이어 누르기', () => {
     const saves = held(fake.save)
     fake.replies.set('k7-b7', saves.answer)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await tap(page, '한예제', '출석')
     await tap(page, '한예제', '결석')
     await expect(mark(page, '한예제', '결석')).toHaveAttribute('aria-disabled', 'true')
@@ -103,6 +110,7 @@ test.describe('이어 누르기', () => {
     const first = held(fake.save)
     fake.replies.set('k7-b7', first.answer)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await tap(page, '한예제', '출석')
     await tap(page, '허보기', '결석')
     await expectNow(page, '허보기', '결석')
@@ -118,6 +126,7 @@ test.describe('명단 다시 읽기', () => {
   test('늦으면 그 줄만 저장 중으로 남고, 먼저 보낸 명단의 늦은 답이 뒤의 값을 덮지 않는다', async ({ page, server }) => {
     const fake = serveAttendance(server)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await expectNow(page, '한예제', '확인 전')
     const slow = held(fake.usual.roster)
     fake.answers.roster = slow.answer
@@ -142,6 +151,7 @@ test.describe('명단 다시 읽기', () => {
   test('실패하면 앞 값을 둔 채 누른 줄에 알리고 모두 막는다. 그 자리에서 다시 읽는다', async ({ page, server }) => {
     const fake = serveAttendance(server)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await expectNow(page, '한예제', '확인 전')
     fake.answers.roster = unavailable
     await tap(page, '한예제', '출석')
@@ -168,6 +178,7 @@ test.describe('역할과 경우별 본문', () => {
   test('직원은 첫 체크와 정정 모두 값과 R만 보낸다', async ({ page, server }) => {
     const fake = serveAttendance(server)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expectNow(page, '한예제', '출석')
     await mark(page, '강예시', '출석').click()
@@ -179,6 +190,7 @@ test.describe('역할과 경우별 본문', () => {
   test('AW-22 fix: 앱 관리자는 첫 체크에 대조 값만, 정정에 사유까지 보낸다', async ({ page, server }) => {
     const fake = serveAttendance(server)
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expectNow(page, '한예제', '출석')
     expect(bodies(fake)).toStrictEqual([{ attendance: 'present', expectedAttendance: null, ...id }])
@@ -205,6 +217,7 @@ test.describe('역할과 경우별 본문', () => {
     const fake = serveAttendance(server)
     fake.replies.set('k7-b1', reject(400, 'INVALID_INPUT'))
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '이샘플', '결석').click()
     await reason(page).fill('첫 사유')
     await button(page, '바꾸기').click()
@@ -224,6 +237,7 @@ test.describe('역할과 경우별 본문', () => {
     const fake = serveAttendance(server)
     await page.setViewportSize({ width: 360, height: 760 })
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     // 창의 아래쪽 버튼이 놓이는 높이에 여는 버튼이 오게 한다.
     await mark(page, '이샘플', '결석').click()
     await drawn(dialog(page))
@@ -252,6 +266,7 @@ test.describe('저장하지 못한 줄', () => {
     const fake = serveAttendance(server)
     fake.replies.set('k7-b7', unavailable)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await expectNow(page, '한예제', '확인 전')
     await holdClock(page)
     await mark(page, '한예제', '출석').click()
@@ -278,6 +293,7 @@ test.describe('저장하지 못한 줄', () => {
     fake.replies.set('k7-b7', disconnect)
     server.always('commandResult', UNKNOWN)
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     const alert = line(page, '한예제').getByRole('alert')
     await expect(alert).toHaveText(UNSURE)
@@ -314,6 +330,7 @@ test.describe('저장하지 못한 줄', () => {
     })
     server.always('commandResult', DONE)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expectNow(page, '한예제', '출석')
     await expect(roster(page).getByRole('alert')).toHaveCount(0)
@@ -329,6 +346,7 @@ test.describe('그사이 바뀜', () => {
       return changed(route)
     })
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expect(roster(page).getByRole('alert')).toHaveText([CHANGED, dropped('한예제')])
     await expect(line(page, '한예제')).toHaveCount(0)
@@ -349,6 +367,7 @@ test.describe('그사이 바뀜', () => {
     const late = held(changed)
     fake.replies.set('k7-b7', late.answer)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     fake.cancelled.add('k7-b7')
     await mark(page, '허보기', '출석').click()
@@ -368,6 +387,7 @@ test.describe('그사이 바뀜', () => {
     }
     await page.setViewportSize({ width: 360, height: 640 })
     await openAsHead(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
     await mark(page, '문가상', '결석').scrollIntoViewIfNeeded()
     await tap(page, '노샘플', '출석')
     await expect(page.getByText(dropped('노샘플'))).toBeInViewport({ ratio: 1 })
@@ -392,6 +412,7 @@ test.describe('그사이 바뀜', () => {
     fake.replies.set('k7-b7', disconnect)
     server.always('commandResult', UNKNOWN)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expect(line(page, '한예제').getByRole('alert')).toHaveText(UNSURE)
     await rowsSettle(page)
@@ -423,6 +444,7 @@ test.describe('그사이 바뀜', () => {
     fake.replies.set('k7-b7', disconnect)
     server.always('commandResult', UNKNOWN)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expect(line(page, '한예제').getByRole('alert')).toHaveText(UNSURE)
     fake.cancelled.add('k7-b7')
@@ -443,6 +465,7 @@ test.describe('그사이 바뀜', () => {
       return changed(route)
     })
     await openAsHead(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
     await mark(page, '이샘플', '출석').click()
     await expect(page.getByText(dropped('이샘플'))).toBeVisible()
     await expect(roster(page).getByText('확정 예약이 없어요')).toBeVisible()
@@ -462,6 +485,7 @@ test.describe('그사이 바뀜', () => {
       return changed(route)
     })
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expect(page.getByText(dropped('한예제'))).toBeVisible()
     for (const id of ['c2', 'c1']) {
@@ -482,6 +506,7 @@ test.describe('그사이 바뀜', () => {
       return changed(route)
     })
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await expectNow(page, '한예제', '확인 전')
     const suspended = server.hold('centers')
     await tap(page, '한예제', '결석')
@@ -505,6 +530,7 @@ test.describe('그사이 바뀜', () => {
     })
     fake.replies.set('k7-b5', late.answer)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     const name = '알렉산드라 마리아 가상로바'
     await tap(page, name, '결석')
     await tap(page, '한예제', '출석')
@@ -534,6 +560,7 @@ test.describe('그사이 바뀜', () => {
       return changed(route)
     })
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '결석').click()
     await expect(dialog(page).getByRole('alert')).toHaveText(
       '그사이 다른 사람이 출석을 체크했어요저장하지 않았어요. 바꾸려면 지금 값을 확인하고 사유를 적어 주세요.',
@@ -565,6 +592,7 @@ test.describe('그사이 바뀜', () => {
       })
     }
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '결석').click()
     await expect(line(page, '한예제').getByRole('alert')).toBeVisible()
     await rowsSettle(page)
@@ -588,6 +616,7 @@ test.describe('그사이 바뀜', () => {
     const late = held(changed)
     for (const id of ['k7-b7', 'k7-b8']) fake.replies.set(id, late.answer)
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await tap(page, '한예제', '결석')
     await tap(page, '허보기', '결석')
     await expect.poll(() => fake.sent.length).toBe(2)
@@ -608,10 +637,12 @@ test.describe('그사이 바뀜', () => {
     const late = held(reject(400, 'INVALID_INPUT'))
     fake.replies.set('k7-b1', late.answer)
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '이샘플', '결석').click()
     await reason(page).fill('첫 사유')
     await button(page, '바꾸기').click()
     await expect(dialog(page)).toHaveCount(0)
+    await rowsSettle(page)
     await mark(page, '강예시', '출석').click()
     await reason(page).fill('적던 사유')
     late.release()
@@ -630,6 +661,7 @@ test.describe('그사이 바뀜', () => {
       fake.replies.set('k7-b5', unavailable)
       await page.setViewportSize({ width, height: 900 })
       await openAsHead(page, server, { path: LIVE_PATH })
+      await rosterSettles(page)
       await mark(page, '알렉산드라 마리아 가상로바', '출석').click()
       await expect(state(page, '알렉산드라 마리아 가상로바')).toHaveAttribute('aria-busy', 'true')
       const before = (await mark(page, '허보기', '출석').boundingBox())!
@@ -715,6 +747,7 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
     await page.setViewportSize({ width, height })
     await openAsHead(page, server, { path: TEN_PATH })
     await expectNow(page, '문가상', '확인 전')
+    await rosterSettles(page)
     return fake
   }
   const top = async (page: Page) => (await mark(page, '이샘플', '출석').boundingBox())!.y
@@ -1086,7 +1119,7 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
   })
 })
 
-test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () => {
+test.describe('명단이 드러난 바로 뒤', () => {
   type Box = { x: number; y: number; width: number; height: number }
   type Spot = { x: number; y: number }
   type Fake = ReturnType<typeof serveAttendance>
@@ -1125,9 +1158,8 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
     const fake = serveAttendance(server, [TEN])
     fake.marks.set('k14-b1', 'present')
     await openAsAppAdminInCenter(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
     await expectNow(page, '문가상', '확인 전')
-    // 센터에 들어가며 누른 자리가 이샘플의 버튼과 겹치는 폭이 있어, 이어 누른 것이 되지 않게 쉰다.
-    await rowsSettle(page)
     const others = (await boxes(presents(page))).concat(await boxes(roster(page).getByRole('button', { name: /결석$/ })))
     await mark(page, '이샘플', '결석').click()
     await reason(page).fill('잘못 눌렀어요')
@@ -1141,6 +1173,7 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
   async function openDay(page: Page, server: Parameters<typeof serveAttendance>[0]) {
     const fake = serveAttendance(server, TEN_CLASSES)
     await openAsHead(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
     await expectNow(page, '문가상', '확인 전')
     const behind = await boxes(presents(page))
     await page.goto(DAY_LIST)
@@ -1216,10 +1249,15 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
     await page.setViewportSize({ width: 360, height: 800 })
     const { fake, spot } = await openDay(page, server)
     await click(page, spot)
-    for (let count = 0; count < 3; count += 1) {
-      await page.waitForTimeout(220)
+    await expect(presents(page)).toHaveCount(10)
+    await painted(page)
+    const shownAt = Date.now()
+    // 0.5초가 지났어도 앞의 누름에 이어진 것이다.
+    for (const at of [300, 650]) {
+      await page.waitForTimeout(shownAt + at - Date.now())
       await click(page, spot)
     }
+    await page.waitForTimeout(100)
     expect(ids(fake)).toEqual([])
     for (let count = 0; count < 5 && fake.sent.length === 0; count += 1) {
       await page.waitForTimeout(220)
@@ -1249,7 +1287,7 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
     await expect.poll(() => ids(fake)).toEqual(['k14-b6'])
   })
 
-  test('드러난 바로 뒤에도 다른 자리를 누른 것은 이어서 모두 받는다', async ({ page, server }) => {
+  test('드러난 지 0.5초가 지나기 전에는 어디를 눌러도 받지 않고, 지나면 이어 누른 것을 모두 받는다', async ({ page, server }) => {
     await page.setViewportSize({ width: 360, height: 800 })
     const { fake, behind, spot } = await openDay(page, server)
     await click(page, spot)
@@ -1257,6 +1295,9 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
     await painted(page)
     const others = behind.map(middle).filter(({ y }) => Math.abs(y - spot.y) > 45 && y < 780)
     expect(others.length).toBeGreaterThan(4)
+    await click(page, others.at(-1)!)
+    await rowsSettle(page)
+    expect(ids(fake)).toEqual([])
     for (const other of others) await click(page, other)
     await expect.poll(() => fake.sent.length).toBe(others.length)
   })
@@ -1265,16 +1306,38 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
     ['바꾸기를 누른', (page: Page, run: Spot) => click(page, run)],
     ['Esc로 닫은', (page: Page) => page.keyboard.press('Escape')],
   ] as const) {
-    test(`정정 창에서 ${name} 바로 뒤에 다른 자리를 누른 것은 받고, 그 사람을 바로 고칠 수 있다`, async ({ page, server }) => {
+    test(`정정 창에서 ${name} 바로 뒤에는 다른 자리도 받지 않고, 0.5초가 지나면 그 사람을 바로 고칠 수 있다`, async ({ page, server }) => {
       await page.setViewportSize({ width: 360, height: 800 })
       const { fake, run } = await openFix(page, server)
       await close(page, run)
       await expect(dialog(page)).toHaveCount(0)
       await painted(page)
       await tap(page, '최가상', '출석')
-      await expect.poll(() => ids(fake).includes('k14-b4')).toBe(true)
+      await rowsSettle(page)
+      expect(ids(fake)).not.toContain('k14-b4')
+      await tap(page, '최가상', '출석')
+      await expect.poll(() => ids(fake)).toContain('k14-b4')
     })
   }
+
+  test('덮고 있던 메뉴의 바깥을 두 번 누른 것도 뒤의 버튼을 누르지 않는다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const fake = serveAttendance(server, [TEN])
+    await openAsHead(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
+    const spot = middle((await boxes(presents(page)))[1]!)
+    await button(page, '계정').click()
+    await expect(dialog(page)).toBeVisible()
+    await rowsSettle(page)
+    await click(page, spot)
+    await expect(dialog(page)).toHaveCount(0)
+    await page.waitForTimeout(100)
+    await click(page, spot)
+    await passSecond(page)
+    expect(ids(fake)).toEqual([])
+    await click(page, spot)
+    await expect.poll(() => ids(fake)).toEqual(['k14-b2'])
+  })
 
   test('정정 창의 닫기를 두 번 누른 것도 뒤의 버튼을 누르지 않는다', async ({ page, server }) => {
     await page.setViewportSize({ width: 360, height: 800 })
@@ -1297,12 +1360,13 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
       element.style.cssText += `position: relative; z-index: 99; translate: ${x - box.x - box.width / 2}px ${y - box.y - box.height / 2}px;`
     }, spot)
 
-  test('처리가 끝나 나가기 확인이 저절로 닫힌 바로 뒤에는 어디를 눌러도 받지 않고, 스스로 닫았으면 받는다', async ({ page, server }) => {
+  test('나가기 확인을 스스로 닫았든 처리가 끝나 저절로 닫혔든, 닫힌 바로 뒤에는 어디를 눌러도 받지 않는다', async ({ page, server }) => {
     await page.setViewportSize({ width: 360, height: 800 })
     const fake = serveAttendance(server, [TEN])
     const saves = held(fake.save)
     fake.replies.set('k14-b1', saves.answer)
     await openAsHead(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
     await expectNow(page, '문가상', '확인 전')
     const [, second, , , fifth] = (await boxes(presents(page))).map(middle)
     await tap(page, '이샘플', '출석')
@@ -1312,6 +1376,9 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
     await button(page, '기다리기').click()
     await expect(dialog(page)).toHaveCount(0)
     await painted(page)
+    await click(page, second!)
+    await rowsSettle(page)
+    expect(ids(fake)).toEqual(['k14-b1'])
     await click(page, second!)
     await expect.poll(() => ids(fake)).toEqual(['k14-b1', 'k14-b2'])
     await expect(roster(page).locator('[aria-pressed=true]')).toHaveCount(1)
@@ -1333,6 +1400,7 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
     useMembers(server, [{ ...personOf('m6'), bookings: [booking('k14', '2027-01-12', '19:00', '저녁 매트 베이직')] }])
     const fake = serveAttendance(server, [TEN])
     await openAsHead(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
     await expectNow(page, '문가상', '확인 전')
     const spots = (await boxes(presents(page))).map(middle)
     await page.goto('/centers/c1/members/m6')
@@ -1352,10 +1420,13 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
     await expect(presents(page)).toHaveCount(10)
     await painted(page)
     await click(page, spots[5]!)
+    await rowsSettle(page)
+    expect(ids(fake)).toEqual([])
+    await click(page, spots[5]!)
     await expect.poll(() => ids(fake)).toEqual(['k14-b6'])
   })
 
-  test('거절돼 다시 열린 화면에서 같은 자리에 온 다른 사람을 이어 누른 것은 받지 않는다', async ({ page, server }) => {
+  test('거절돼 다시 열린 화면에서도 나온 바로 뒤에는 같은 자리도 다른 자리도 받지 않는다', async ({ page, server }) => {
     await page.setViewportSize({ width: 360, height: 800 })
     const fake = serveAttendance(server, [TEN])
     fake.replies.set('k14-b4', (route) => {
@@ -1363,13 +1434,15 @@ test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () =>
       return reject(403, 'ACCESS_DENIED')(route)
     })
     await openAsHead(page, server, { path: TEN_PATH })
+    await rosterSettles(page)
     await expectNow(page, '문가상', '확인 전')
-    const spot = middle((await boxes(presents(page)))[3]!)
+    const [, , , spot, , other] = (await boxes(presents(page))).map(middle) as [Spot, Spot, Spot, Spot, Spot, Spot]
     await click(page, spot)
     await expect(page.getByRole('status').filter({ hasText: '출석을 저장하지 못해 권한을 다시 확인했어요' })).toBeVisible()
     await expect(presents(page)).toHaveCount(9)
     await painted(page)
     await click(page, spot)
+    await click(page, other)
     await passSecond(page)
     expect(ids(fake)).toEqual(['k14-b4'])
     await click(page, spot)
@@ -1383,6 +1456,7 @@ test.describe('저장 중에 떠나기', () => {
     const saves = held(fake.save)
     fake.replies.set('k7-b7', saves.answer)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     const other = page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '리커버리 요가' })
     await other.click()
@@ -1390,6 +1464,7 @@ test.describe('저장 중에 떠나기', () => {
     await page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '저녁 리포머 밸런스' }).click()
     await expect(state(page, '한예제')).toHaveAttribute('aria-busy', 'true')
     await expectNow(page, '한예제', '확인 전')
+    await rowsSettle(page)
     await tap(page, '한예제', '결석')
     saves.release()
     await expect(page.getByRole('status').filter({ hasText: '앞서 보낸 것이 처리됐어요' })).toHaveText(
@@ -1405,6 +1480,7 @@ test.describe('저장 중에 떠나기', () => {
     const saves = held(fake.save)
     fake.replies.set('k7-b7', saves.answer)
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await (await openSwitch(page, staffCenter('c1'))).getByRole('button', { name: '가상 센터 c2' }).click()
     await leaveTo(page, page.getByRole('heading', { name: '수업 일정' }), '처리 중인 일이 있어요')
@@ -1424,6 +1500,7 @@ test.describe('누를 수 있는 때와 역할', () => {
     const soon = { ...WEEK.find(({ classId }) => classId === 'k7')!, startsAt: '2027-01-12T10:20:00.001Z' }
     const fake = serveAttendance(server, [soon])
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await expect(mark(page, '한예제', '출석')).toHaveAccessibleDescription(
       '수업이 시작한 뒤에 출석을 체크할 수 있어요 시작했다면 다시 읽어 주세요.',
     )
@@ -1442,6 +1519,7 @@ test.describe('누를 수 있는 때와 역할', () => {
     const fake = serveAttendance(server)
     fake.answers.info = unavailable
     await openAsHead(page, server, { path: `${LIST}/k3${DAY}` })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expectNow(page, '한예제', '출석')
     fake.answers.info = fake.usual.info
@@ -1461,6 +1539,7 @@ test.describe('누를 수 있는 때와 역할', () => {
     await expect(roster(page).getByRole('button')).toHaveCount(0)
     server.signIn({ ...COACH, centers: [center('coach', ['schedule_read', 'roster_read', 'attendance_write'])] })
     await page.reload()
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expectNow(page, '한예제', '출석')
   })
@@ -1468,6 +1547,7 @@ test.describe('누를 수 있는 때와 역할', () => {
   test('정지 센터: 직원은 막고 앱 관리자는 그대로 쓴다', async ({ page, server }) => {
     const fake = serveAttendance(server)
     await openAsHead(page, server, { path: LIVE_PATH, suspended: true })
+    await rosterSettles(page)
     await expect(mark(page, '한예제', '출석')).toHaveAccessibleDescription(/센터 정지 중에는 조회만 할 수 있어요/)
     await tap(page, '한예제', '출석')
     expect(fake.sent).toEqual([])
@@ -1476,6 +1556,7 @@ test.describe('누를 수 있는 때와 역할', () => {
   test('정지 센터의 앱 관리자', async ({ page, server }) => {
     serveAttendance(server)
     await openAsAppAdminInCenter(page, server, { path: LIVE_PATH, suspended: true })
+    await rosterSettles(page)
     await mark(page, '한예제', '출석').click()
     await expectNow(page, '한예제', '출석')
   })
@@ -1484,6 +1565,7 @@ test.describe('누를 수 있는 때와 역할', () => {
     const fake = serveAttendance(server)
     fake.replies.set('k7-b7', changed)
     await openAsHead(page, server, { path: LIVE_PATH })
+    await rosterSettles(page)
     await expectNow(page, '한예제', '확인 전')
     server.next('centers', unavailable)
     await mark(page, '한예제', '출석').click()
@@ -1503,6 +1585,7 @@ test.describe('누를 수 있는 때와 역할', () => {
     const fake = serveAttendance(server)
     fake.replies.set('k7-b7', reject(403, 'ACCESS_DENIED'))
     await openAsCoach(page, server, ['schedule_read', 'roster_read', 'attendance_write'], { path: LIVE_PATH })
+    await rosterSettles(page)
     await expectNow(page, '한예제', '확인 전')
     server.use({ ...COACH, centers: [{ ...center('coach', ['schedule_read', 'roster_read']), version: 2 }] })
     await mark(page, '한예제', '출석').click()
