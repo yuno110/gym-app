@@ -266,10 +266,8 @@ test.describe('상세', () => {
     await expect(dialog.locator('dl')).toContainText('예약 120건 · 대기 0건')
     // 창의 내용이 길어 안에서 스크롤한다. 실행 버튼은 아래에 붙어 있고 가로로는 넘치지 않는다.
     for (const width of [360, 1440]) {
-      await resize(page, width)
+      await look(page, [width])
       await expect(run).toBeInViewport({ ratio: 1 })
-      const wide = await dialog.evaluate((box) => [box, ...box.querySelectorAll('div, dd, li')].filter((it) => it.scrollWidth > it.clientWidth + 1 && it.clientWidth > 0).length)
-      expect(wide, `${width}px`).toBe(0)
     }
   })
 })
@@ -627,14 +625,15 @@ test.describe('다른 수강권이 회수되지 않는다', () => {
     const people = [{ ...personOf('m6'), passes: [pass(), pass({ passId: 'p5', endsOn: '2027-05-03' }), monthPass()] }]
     const fake = serveRevoke(server, { people })
     await openAsHead(page, server, { path: DETAIL })
-    const { rows, dialog, run, toast, title } = parts(page)
+    const { rows, dialog, run, toast, title, facts } = parts(page)
     await ask(page)
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
-    // 이름이 같은 다른 수강권으로 옮긴 바로 뒤에 누른다.
+    // 이름이 같은 다른 수강권이라 제목으로는 옮겼는지 모른다.
     await rows.nth(1).click()
-    await ask(page)
+    await expect(facts).toContainText('2027-01-04 ~ 2027-05-03')
     await expect(page).toHaveURL(passPath('m6', 'p5'))
+    await ask(page)
     await expect(dialog.locator('dl')).toContainText('2027-01-04 ~ 2027-05-03')
     await expect(dialog.locator('dl')).toContainText('예약 0건 · 대기 0건')
     await run.click()
@@ -703,22 +702,14 @@ test.describe('다른 수강권이 회수되지 않는다', () => {
   })
 
   for (const width of [360, 1440]) {
-    test(`${width}: 여는 버튼과 실행 버튼을 거듭 눌러도 읽을 새 없이 회수되지 않고, 실행을 두 번 눌러도 한 번만 간다`, async ({ page, server }) => {
+    // 여는 버튼을 거듭 누르는 것은 두 버튼이 겹치는 크기에서 본다(dialog-press.spec.ts).
+    test(`${width}: 실행을 두 번 눌러도 한 번만 간다`, async ({ page, server }) => {
       const fake = serveRevoke(server)
       await resize(page, width)
       await openAsHead(page, server, { path: DETAIL })
-      const { dialog, run, opener, toast } = parts(page)
+      const { run, toast } = parts(page)
       await ask(page)
       const spot = await middle(run)
-      await page.keyboard.press('Escape')
-      await expect(dialog).toHaveCount(0)
-      await opener.click()
-      for (let press = 0; press < 12; press += 1) {
-        await page.mouse.click(spot.x, spot.y)
-        await page.waitForTimeout(50)
-      }
-      await expect(dialog).toBeVisible()
-      expect(fake.sent).toEqual([])
       await handStops(page)
       await page.mouse.dblclick(spot.x, spot.y)
       await expect(toast).toBeVisible()

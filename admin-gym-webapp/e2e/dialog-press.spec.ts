@@ -5,6 +5,7 @@ import { ask as askClass, CLASS_NEW, openButton, run as runClass, serveClassNew 
 import { confirm as confirmType, makeButton, nameField, serveClassTypes, TYPES_PATH } from './fake/class-types'
 import { button } from './fake/login'
 import { confirm, fillPass, form, passNew, run, servePasses } from './fake/passes'
+import { parts as passParts, passPath, serveRevoke } from './fake/pass-detail'
 import { drawn, findOverlap, freezeAfterClick, handStops, pressTwice } from './fake/press'
 import { parts as reviewParts, useRequests } from './fake/requests'
 import { openAsHead } from './fake/session'
@@ -122,6 +123,21 @@ for (const [name, path] of [['승인', 'approve'], ['거절', 'reject']] as cons
     if (path === 'reject') await page.addStyleTag({ content: '[data-form-bar] { flex-direction: row-reverse }' })
     const run = page.getByRole('dialog').getByRole('button', { name, exact: true })
     await pressThrough(page, { opener, run, sent: () => server.bodies(path).length }, true)
+  })
+}
+
+// 1024px보다 좁으면 회수 버튼이 맨 아래에 있어 창의 실행 버튼과 겹치는 때가 있다. 360px에서는 하단 탭이 그 자리를 덮는다.
+for (const [width, height, overlaps] of [
+  [640, 360, true],
+  [700, 500, true],
+  [1440, 900, false],
+] as const) {
+  test(`AW-31 revoke ${width}x${height}: 수강권 회수를 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveRevoke(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: passPath('m6', 'p1') })
+    const { opener, run } = passParts(page)
+    await pressThrough(page, { opener, run, sent: () => fake.sent.length }, overlaps)
   })
 }
 
