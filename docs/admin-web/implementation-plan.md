@@ -44,7 +44,7 @@
 | [1 기본 틀·로그인·센터 확인](implementation/stage-1-frame-login.md) | 프로젝트, 세션, 화면 틀 | 0-1. 끝내려면 0-4 | AW-01·02·03·70, AW-04 일부 | 로그인해 자기 센터를 확인한다 | 완료(dfe0d59) |
 | [2 회원과 수업 조회](implementation/stage-2-lookup.md) | 회원 목록·상세, 수업 일정·명단을 보기만 | 1-5 | AW-12·20, AW-13·22의 조회 | 회원을 찾고 일정과 명단을 본다 | 완료(1292853) |
 | [3 등록 승인·수업 개설·수강권 등록](implementation/stage-3-join-class-pass.md) | 회원이 예약할 수 있게 되기까지 | 2 | AW-10·11·21·24·30 | 신청 승인, 수업 열기, 수강권 등록 | 완료(feacb86) |
-| [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 진행 중(4-1, 4-4). 둘 다 구현했고 검증 통과 전 |
+| [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 진행 중. 4-1과 4-4는 검증 통과, 4-2는 구현했고 검증 전, 4-5는 구현했고 검증 중, 4-3과 4-6은 시작 전 |
 | [5 수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md) | 자주 이어 쓰는 업무 | 4 | AW-23·28·29·31 | 회수, 홀딩, 수업 고치기, 템플릿 | 시작 전 |
 | [6 직원·예약 규칙·대시보드·이력](implementation/stage-6-staff-status.md) | 최고 관리자의 센터 운영 | 5 | AW-05·50·51·52·53·60 | 코치 관리, 규칙 바꾸기, 현황과 이력 보기 | 시작 전 |
 | [7 앱 관리자 업무와 계정](implementation/stage-7-platform-account.md) | 센터와 계정 관리, 내 계정 | 6 | AW-04·71·72·73·74·75·76 | 새 센터를 화면만으로 연다 | 시작 전 |
@@ -526,13 +526,13 @@ type Outcome<R> =
 | `SmallDialog` | 휴대폰에서도 가운데 작은 창 | 3-1 | [작은 창을 쓰는 곳](#layout) |
 | `useCommand`, `useCommandBlock`, `commandWords` | 변경 보내기, 결과를 모르는 대상 막기, 버튼과 안내의 말 | 3-1 | R이 있는 모든 변경 화면 |
 | `useSuspendedCheck`, `suspendedNotice`, `checkSuspended` | 변경이 409로 거절된 뒤 센터가 정지됐는지 확인하기, 그 안내와 "다시 확인" | 3-1 | `STATE_CHANGED`를 받는 센터 화면의 모든 변경. 센터 밖 화면(단계 7의 센터 정지·복구, 최고 관리자 발급)은 쓰지 않고 자기 조회로 확인한다 |
-| `ConfirmDialog` | 확인, 처리 중, 일시 장애, 바뀜, 결과 모름. 사유도 받는다 | 3-1 | 확인창을 거치는 변경 화면 |
+| `ConfirmDialog` | 확인, 처리 중, 일시 장애, 바뀜, 결과 모름. 사유도 받고, 창을 연 뒤에 내용을 읽을 수도 있다 | 3-1 | 확인창을 거치는 변경 화면 |
 | `CommandNotice` | 확인창 없이 바로 저장할 때 화면 위쪽에 두는 같은 안내 | 3-1 | AW-23·29·41처럼 바로 저장하는 화면 |
 | `ReasonField` | 앱 관리자 사유. 확인창 밖에서 받을 때만 직접 쓴다 | 3-1 | 위 사유 표의 화면 |
 | `forms`의 칸(`TextField`, `NumberField`, `DateField`, `TimeField`, `SelectField`, `ChoiceField`, `ChecksField`), `FormPane`, `FormBody`, `ErrorSummary`, `FormBar`, `useLeaveGuard` | 입력 화면 | 3-1 | 3-1 뒤의 모든 입력 화면. 로그인(1-3)과 회원 검색(2-2)은 쓰지 않는다 |
 | `ClassFields` | 수업의 공통 칸. 종류, 글자 칸 셋, 인원, 노출로 나뉜다 | 3-4 | AW-21·23·29 |
 | `class-draft` | 수업 개설에서 적던 값을 종류를 만드는 동안 맡아 두기 | 3-4 | AW-21·24 |
-| `CancelBookingDialog` | 대리 취소 | 4-2 | AW-13·22 |
+| `useCancelBooking`, `CancelBookingDialog`, `CancelButton` | 대리 취소의 대조와 보내기, 창, 줄의 버튼 | 4-2 | AW-13·22 |
 | `PermissionPicker` | 권한 12개 고르기 | 6-1 | AW-52·53 |
 | `LoginIdField`, `TemporaryPasswordDialog` | 아이디 칸, 임시 비밀번호 | 6-1 | AW-52·53·75·76 |
 | `RuleFields` | 예약 규칙 다섯 칸 | 6-3 | AW-50·71 |
