@@ -4,7 +4,7 @@ import type { AdminClassList, Roster } from '../../../../contracts/generated/adm
 import { useCenterQuery } from '@/api/queries'
 import { useCenterScope } from '@/access/scope'
 import { dateOf } from '@/lib/datetime'
-import { rereadQueries } from '@/lib/query'
+import { queryClient, rereadQueries } from '@/lib/query'
 import type { ReturnTo } from '@/session/refresh'
 import { scheduleDays, type ScheduleAddress } from './schedule-address'
 
@@ -67,6 +67,22 @@ export function isSameClass(one: Compared, other: Compared): boolean {
 }
 
 /**
+ * 화면의 일정에 이 수업의 인원이 새 명단과 다르게 남는지. 대리 취소와 폐강은 끝날 때 일정도 함께 새로 읽게 하므로,
+ * 그 답을 기다리는 중이거나 이미 왔으면 더 읽지 않는다. 그 전부터 읽던 답은 옛것일 수 있어 새로 읽는다.
+ */
+function isScheduleBehind(centerId: string, { classId, confirmed, waiting }: Roster): boolean {
+  const shown = queryClient.getQueryCache().findAll({
+    type: 'active',
+    predicate: ({ queryKey: [area, , , itsCenterId, name] }) => area === 'center' && itsCenterId === centerId && name === 'classes',
+  })
+  return shown.some(({ state: { data, fetchStatus, isInvalidated } }) => {
+    if (fetchStatus === 'fetching') return !isInvalidated
+    const row = (data as AdminClassList | undefined)?.classes.find((it) => it.classId === classId)
+    return row !== undefined && (row.confirmedCount !== confirmed.length || row.waitingCount !== waiting.length)
+  })
+}
+
+/**
  * 수업 한 건과 그 명단. 명단 권한이 없으면 명단은 보내지 않는다.
  * 두 응답이 서로 다른 때의 것이면 둘 다 한 번만 다시 읽는다. 그래도 다르면 멈추고 outOfStep으로 알린다.
  * 볼 수 없는 수업이면 search(보던 날짜와 보기)의 일정으로 가서 알린다. 명단 권한만 잃었으면 명단 없이 이 수업에 머문다.
@@ -74,7 +90,7 @@ export function isSameClass(one: Compared, other: Compared): boolean {
  * 출석을 저장한 뒤의 다시 읽기는 화면을 막지 않는다. 다른 줄을 이어서 누를 수 있어야 한다. 처음 읽을 때, 손으로
  * 다시 읽을 때, 두 응답이 어긋날 때만 isFetching이 true다.
  *
- * 새로 읽은 명단의 인원이 앞과 다르면 일정도 다시 읽어 그 줄의 인원을 맞춘다.
+ * 새로 읽은 명단의 인원이 앞과 다르고 일정이 뒤처져 있으면 일정도 다시 읽어 그 줄의 인원을 맞춘다.
  */
 export function useClassDetail(classId: string, withRoster: boolean, search: string) {
   const centerId = useCenterScope()?.centerId ?? ''
@@ -120,13 +136,14 @@ export function useClassDetail(classId: string, withRoster: boolean, search: str
     void refetchRoster({ cancelRefetch: false })
   }, [reread, refetchInfo, refetchRoster])
 
-  const people = roster.data && `${roster.data.confirmed.length}/${roster.data.waiting.length}`
+  const rosterNow = roster.data
+  const people = rosterNow && `${rosterNow.confirmed.length}/${rosterNow.waiting.length}`
   const knownPeople = useRef(people)
   useEffect(() => {
-    if (people === undefined || people === knownPeople.current) return
-    if (knownPeople.current !== undefined) rereadQueries(centerId, ['classes'])
+    if (!rosterNow || people === knownPeople.current) return
+    if (knownPeople.current !== undefined && isScheduleBehind(centerId, rosterNow)) rereadQueries(centerId, ['classes'])
     knownPeople.current = people
-  }, [people, centerId])
+  }, [people, rosterNow, centerId])
 
   /** 화면을 막지 않고 둘 다 새로 읽는다. 앞서 보낸 조회의 답은 버린다. */
   const readQuietly = useCallback(() => rereadQueries(centerId, ['class', 'classRoster']), [centerId])

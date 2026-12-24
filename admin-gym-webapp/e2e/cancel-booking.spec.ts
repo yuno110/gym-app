@@ -3,7 +3,7 @@ import { center, COACH, disconnect, reject } from './fake/auth'
 import { serveCancel } from './fake/cancel'
 import { FULL, held, WEEK } from './fake/classes'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
-import { leaveTo } from './fake/frame'
+import { leaveTo, move } from './fake/frame'
 import { button } from './fake/login'
 import { monthPass, pass } from './fake/members'
 import { drawn } from './fake/press'
@@ -40,6 +40,8 @@ const bookingLine = (page: Page, title: string) => detail(page).getByRole('listi
 const bookingOpener = (page: Page, title: string) => bookingLine(page, title).getByRole('button', { name: /대리 취소$/ })
 const toast = (page: Page) => page.getByRole('status').filter({ hasText: '예약을 취소했어요' })
 const scheduleRow = (page: Page, title: string) => page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: title })
+/** 일정을 읽은 횟수 */
+const LIST = '2027-01-12~2027-01-13'
 /** 명단이 드러난 바로 뒤에는 출석을 받지 않는 0.5초를 넘긴다. */
 const rowsSettle = (page: Page) => page.waitForTimeout(600)
 const middle = async (target: Locator) => {
@@ -94,7 +96,8 @@ test.describe('명단에서', () => {
       },
     ])
     expect(fake.reads('m6')).toBe(2)
-    expect(fake.count('2027-01-12~2027-01-13')).toBe(2)
+    // 화면을 열 때와 취소한 뒤에 한 번씩이다. 명단의 인원이 바뀐 것을 보고 또 읽지 않는다.
+    expect(fake.count(LIST)).toBe(2)
   })
 
   test('AW-27 cancel-checking: 읽는 동안에는 실행이 없고, 닫은 뒤에 온 답은 버린다', async ({ page, server }) => {
@@ -554,9 +557,76 @@ test.describe('이어 누르기와 떠나기', () => {
     await expect(opener(page)).toHaveAttribute('aria-disabled', 'true')
     await expect(button(page, `${NAME} 출석`)).toHaveAttribute('aria-disabled', 'true')
     await expect(opener(page, '최가상')).not.toHaveAttribute('aria-disabled')
+    await expect(scheduleRow(page, '저녁 리포머 밸런스')).toContainText('7/8명')
     slow.release()
     await expect(line(page, NAME)).toHaveCount(0)
     expect(fake.sent).toEqual([])
+    // 일정이 먼저 왔으면 명단이 온 뒤에 또 읽지 않는다.
+    await page.waitForLoadState('networkidle')
+    expect(fake.count(LIST)).toBe(2)
+  })
+})
+
+test.describe('회원 상세에서 보내고 처리 중에 떠남', () => {
+  // 일정은 취소하기 전에 읽혀 8명으로 나왔다가, 취소가 끝나면 한 번 더 읽혀 7명이 된다.
+  const send = async (page: Page) => {
+    await bookingLine(page, '저녁 리포머 밸런스').first().getByRole('button', { name: /대리 취소$/ }).click()
+    await run(page).click()
+  }
+  const leave = async (page: Page, path: string) => {
+    await move(page, path)
+    await leaveTo(page, page.getByRole('heading', { name: '수업 일정' }), '처리 중인 일이 있어요')
+    await expect(scheduleRow(page, '저녁 리포머 밸런스')).toContainText('8/8명')
+  }
+
+  test('수업 일정에 가 있으면 끝난 뒤 그 줄의 인원이 준다', async ({ page, server }) => {
+    const fake = serveCancel(server)
+    const answer = held(fake.cancel)
+    fake.cancelReplies.set('k7-b5', answer.answer)
+    await openAsHead(page, server, { path: MEMBER })
+    await send(page)
+    await expect.poll(() => fake.cancels.length).toBe(1)
+    await leave(page, `/centers/c1/classes${DAY}`)
+    answer.release()
+    await expect(scheduleRow(page, '저녁 리포머 밸런스')).toContainText('7/8명')
+    expect(fake.count(LIST)).toBe(2)
+  })
+
+  test('수업 상세에 가서 명단이 취소한 뒤에 처음 와도 일정과 명단의 인원이 같다', async ({ page, server }) => {
+    const fake = serveCancel(server)
+    const answer = held(fake.cancel)
+    fake.cancelReplies.set('k7-b5', answer.answer)
+    const slow = held(fake.usual.roster)
+    fake.answers.roster = slow.answer
+    await openAsHead(page, server, { path: MEMBER })
+    await send(page)
+    await expect.poll(() => fake.cancels.length).toBe(1)
+    await leave(page, classPath('k7'))
+    answer.release()
+    // 떠난 뒤의 명단을 기다리지 않고 일정부터 맞는다.
+    await expect(scheduleRow(page, '저녁 리포머 밸런스')).toContainText('7/8명')
+    slow.release()
+    await expect(roster(page).getByText('7/8명')).toBeVisible()
+    await expect(line(page, NAME)).toHaveCount(0)
+    await page.waitForLoadState('networkidle')
+    expect(fake.count(LIST)).toBe(2)
+  })
+
+  test('응답이 끊겨 물어본 결과로 뒤늦게 끝난 것을 알아도 일정의 인원이 준다', async ({ page, server }) => {
+    const fake = serveCancel(server)
+    fake.cancelReplies.set('k7-b5', disconnect)
+    const asked = held(DONE)
+    server.always('commandResult', asked.answer)
+    await openAsHead(page, server, { path: MEMBER })
+    await send(page)
+    await expect.poll(() => server.bodies('commandResult')).toHaveLength(1)
+    await leave(page, `/centers/c1/classes${DAY}`)
+    // 응답은 오지 않았지만 서버에서는 취소가 끝났다.
+    fake.cancelled.add('k7-b5')
+    asked.release()
+    await expect(scheduleRow(page, '저녁 리포머 밸런스')).toContainText('7/8명')
+    expect(fake.count(LIST)).toBe(2)
+    expect(fake.cancels).toHaveLength(1)
   })
 })
 
@@ -620,7 +690,7 @@ test.describe('출석과 함께', () => {
       fake.answers.list = list.answer
       await run(page).click()
       await expect(line(page, NAME)).toHaveCount(0)
-      await expect.poll(() => fake.count('2027-01-12~2027-01-13')).toBe(2)
+      await expect.poll(() => fake.count(LIST)).toBe(2)
       await rowsSettle(page)
       // 일정이 새로 와 왼쪽이 바뀐 바로 뒤에 누른 것도 받는다.
       const answered = page.waitForResponse((response) => response.url().includes('fromDate'))
@@ -630,6 +700,8 @@ test.describe('출석과 함께', () => {
       await page.mouse.click(x, y)
       await expect(line(page, '한예제').getByRole('group')).toHaveAccessibleName('한예제 출석, 지금 출석')
       expect(fake.sent).toHaveLength(1)
+      // 명단이 먼저 왔어도 이미 읽고 있던 일정을 또 읽지 않는다.
+      expect(fake.count(LIST)).toBe(2)
     })
   }
 

@@ -108,5 +108,5 @@ test('네 값을 늘 보낸다. 사유를 비우면 null이고, 결과를 묻는
   expect(plain.input).toStrictEqual({ bookingId: 'b1', note: null, cancelReview: 'review-1', warningConfirmed: false })
   const warned = cancelBooking('c1', target, review({ warningRequired: true, cancelReview: 'review-2' }), '전화로 요청')
   expect(warned.input).toStrictEqual({ bookingId: 'b1', note: '전화로 요청', cancelReview: 'review-2', warningConfirmed: true })
-  expect(plain.rereads).toEqual(['member', 'class', 'classRoster'])
+  expect(plain.rereads).toEqual(['member', 'class', 'classRoster', 'classes'])
 })

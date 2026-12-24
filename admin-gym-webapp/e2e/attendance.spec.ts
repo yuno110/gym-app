@@ -1,8 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
-import type { PlatformCenterSuccess } from '../../contracts/generated/admin/types.gen.js'
+import type { AdminClassListSuccess, PlatformCenterSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, COACH, disconnect, HEAD, reject, succeed } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
-import { adminClass, held, serveAttendance, TEN, WEEK } from './fake/classes'
+import { adminClass, classList, held, serveAttendance, TEN, WEEK } from './fake/classes'
 import { serveClose } from './fake/close'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { leaveTo } from './fake/frame'
@@ -35,6 +35,9 @@ const line = (page: Page, name: string) => roster(page).getByRole('listitem').fi
 const mark = (page: Page, name: string, value: '출석' | '결석') => button(page, `${name} ${value}`)
 const state = (page: Page, name: string) => line(page, name).getByRole('group')
 const tally = (page: Page) => roster(page).getByRole('list', { name: '출석 현황' })
+/** 왼쪽 일정에 있는 이 수업의 줄과 일정을 읽은 횟수 */
+const liveRow = (page: Page) => page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '저녁 리포머 밸런스' })
+const LIST_READ = '2027-01-12~2027-01-13'
 const reload = (page: Page) => button(page, '수업 상세 다시 읽기')
 const dialog = (page: Page) => page.getByRole('dialog')
 const reason = (page: Page) => dialog(page).getByRole('textbox', { name: /^사유/ })
@@ -363,9 +366,34 @@ test.describe('그사이 바뀜', () => {
     await expect(rows.nth(-2)).toHaveText(dropped('한예제'))
     await expect(rows.nth(-1)).toContainText('허보기')
     await expect(rows.nth(-2).getByRole('button')).toHaveCount(0)
+    // 출석은 일정을 다시 읽히지 않는다. 새 명단의 인원이 달라져 일정을 한 번 더 읽는다.
+    await expect(liveRow(page)).toContainText('7/8명')
+    expect(fake.count(LIST_READ)).toBe(2)
     await look(page, ALL_WIDTHS)
     await reload(page).click()
     await expect(roster(page).getByRole('alert')).toHaveCount(0)
+  })
+
+  test('손으로 다시 읽은 명단의 인원이 다르면 일정도 맞춘다. 처음 읽던 일정의 늦은 옛 답은 버린다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    const old = held(succeed<AdminClassListSuccess>(classList(WEEK)))
+    fake.answers.list = old.answer
+    await openAsHead(page, server, { path: LIVE_PATH })
+    await expect(line(page, '한예제')).toBeVisible()
+    fake.answers.list = fake.usual.list
+    fake.cancelled.add('k7-b7')
+    await reload(page).click()
+    await expect(line(page, '한예제')).toHaveCount(0)
+    await expect(liveRow(page)).toContainText('7/8명')
+    old.release()
+    await page.waitForLoadState('networkidle')
+    await expect(liveRow(page)).toContainText('7/8명')
+    // 다 읽어 둔 일정도 한 번 더 읽어 맞춘다.
+    const reads = fake.count(LIST_READ)
+    fake.cancelled.add('k7-b8')
+    await reload(page).click()
+    await expect(liveRow(page)).toContainText('6/8명')
+    expect(fake.count(LIST_READ)).toBe(reads + 1)
   })
 
   test('저장하는 사이 다른 줄의 다시 읽기로 줄이 먼저 빠져도 거절을 알린다', async ({ page, server }) => {
