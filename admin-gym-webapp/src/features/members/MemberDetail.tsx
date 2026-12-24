@@ -1,6 +1,7 @@
 import { RotateCw } from 'lucide-react'
 import { useId } from 'react'
 import type { CenterMember } from '../../../../contracts/generated/admin/types.gen.js'
+import { genderLabel } from '@/lib/gender'
 import { phoneLabel } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { Chip } from '@/ui/Chip'
@@ -85,7 +86,7 @@ function Facts({ member: { phone, birthDate, gender } }: { member: CenterMember 
   const facts = [
     ['휴대폰 번호', phoneLabel(phone)],
     ['생년월일', birthDate],
-    ['성별', gender === 'male' ? '남' : '여'],
+    ['성별', genderLabel(gender)],
   ] as const
   return (
     <dl className="flex flex-wrap gap-x-gym-20 gap-y-gym-4">

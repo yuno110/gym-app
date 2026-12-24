@@ -123,6 +123,7 @@ function settle(requestId: string, result: RunResult<unknown>) {
   }
   // 서버에 묻지 않는 변경(공지)은 세션이 바뀌면 더 할 일이 없다.
   if (result.kind === 'dropped' || result.kind === 'held') return
+  if (result.kind === 'done') command.forget?.()
   if (result.kind === 'done' || result.kind === 'unknown') rereadQueries(command.centerId, command.rereads)
   // 센터를 바꿨다면 새 센터의 화면에 알리지 않는다.
   if (command.centerId === null || useCenterSelection.getState().scopeNo === scopeNo) notify?.(result)

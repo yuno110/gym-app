@@ -1,4 +1,4 @@
-import type { CenterMember } from '../../../../contracts/generated/admin/types.gen.js'
+import type { CenterMember } from '../../../contracts/generated/admin/types.gen.js'
 
 export type Pass = NonNullable<CenterMember['passes']>[number]
 
