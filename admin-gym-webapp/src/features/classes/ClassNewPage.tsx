@@ -76,7 +76,7 @@ export function ClassNewPage() {
   const [searchParams] = useSearchParams()
   const address = readClassNewAddress(searchParams)
   // 메뉴로 다른 개설 주소를 열면 앞의 입력을 이어 쓰지 않고 처음부터 연다.
-  return <Opening key={`${centerId}?${classNewSearch(address)}`} centerId={centerId} address={address} />
+  return <Opening key={`${centerId}?${searchParams}`} centerId={centerId} address={address} />
 }
 
 function Opening({ centerId, address }: { centerId: string; address: ClassNewAddress }) {

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { createClassType } from '../../../../contracts/generated/admin/sdk.gen.js'
 import type { ClassTypeResult, ClassTypes } from '../../../../contracts/generated/admin/types.gen.js'
 import type { Command } from '@/command/run-command'
+import { classNewOpened } from '@/forms/class-draft'
 import { addProblem, textProblem } from '@/forms/rules'
 import { trimEnds } from '@/lib/text'
 
@@ -32,13 +33,6 @@ export function createType(centerId: string, name: string): Command<ClassTypeRes
   }
 }
 
-/** 개설 화면이 처음 열릴 때 주소에 두었던 것. 돌아갈 때 그대로 돌려준다. */
-const KEPT = ['date', 'copy', 'template'] as const
-
-/** 어느 개설 화면에서 왔는지. 맡아 둔 입력을 찾는 데 쓴다. */
-export const classNewOpened = (params: URLSearchParams) =>
-  Object.fromEntries(KEPT.map((key) => [key, params.get(key) || null])) as Record<(typeof KEPT)[number], string | null>
-
 /**
  * 수업 개설에서 종류를 만들러 왔으면 돌아갈 주소를 만드는 함수. 아니면 null이다.
  * 개설 화면은 class-types?from=class-new에 자기 주소의 date, copy, template을 이어서 보낸다.
@@ -49,10 +43,7 @@ export function backToClassNew(centerId: string, params: URLSearchParams) {
   if (params.get('from') !== 'class-new') return null
   return (classTypeId?: string) => {
     const search = new URLSearchParams()
-    for (const key of KEPT) {
-      const value = params.get(key)
-      if (value) search.set(key, value)
-    }
+    for (const [key, value] of Object.entries(classNewOpened(params))) if (value) search.set(key, value)
     if (classTypeId) search.set('type', classTypeId)
     return { pathname: `/centers/${centerId}/classes/new`, search: search.toString() }
   }

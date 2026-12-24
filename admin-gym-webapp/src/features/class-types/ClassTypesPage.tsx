@@ -10,7 +10,7 @@ import { suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
-import { keepMadeType, useClassDraftGuard } from '@/forms/class-draft'
+import { classNewOpened, keepMadeType, useClassDraftGuard } from '@/forms/class-draft'
 import { ErrorSummary } from '@/forms/ErrorSummary'
 import { FormBar } from '@/forms/FormBar'
 import { FormBody, FormPane } from '@/forms/FormLayout'
@@ -33,7 +33,7 @@ import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { backToClassNew, classNewOpened, createType, hasSameName, MADE, NAME, typeSchema, type TypeForm } from './class-type-form'
+import { backToClassNew, createType, hasSameName, MADE, NAME, typeSchema, type TypeForm } from './class-type-form'
 import { useClassTypes } from './class-types-queries'
 
 const CREATE = commandWords('만들기', {
@@ -53,10 +53,15 @@ const REFUSED = '만들 수 없는 이름이에요. 다른 이름을 입력해 �
 
 /** AW-24 수업 종류. 위에서 만들고 아래에서 본다. 수업 개설에서 왔으면 만든 뒤 그 종류를 가지고 돌아간다. */
 export function ClassTypesPage() {
+  const [searchParams] = useSearchParams()
+  // 개설에서 온 화면에서 메뉴의 수업 종류를 누르면 pathname이 같다. 나가기를 골랐으므로 앞의 입력을 두지 않고 처음부터 연다.
+  return <Types key={searchParams.toString()} searchParams={searchParams} />
+}
+
+function Types({ searchParams }: { searchParams: URLSearchParams }) {
   const center = useCenterScope()!
   const { centerId } = center
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
   const classNew = backToClassNew(centerId, searchParams)
   const opened = classNewOpened(searchParams)
   useClassDraftGuard(classNew && opened, `/centers/${centerId}/classes/new`)
