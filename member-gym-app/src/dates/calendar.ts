@@ -108,6 +108,11 @@ export function koreanDateLabel(time: string, today: string): string {
   return shortDateLabel(koreanTime(time).slice(0, 10), today);
 }
 
+/** 지난 기록의 한국 시각. 요일 없이 1월 10일 10:00 */
+export function koreanDateTimeLabel(time: string, today: string): string {
+  return `${koreanDateLabel(time, today)} ${koreanTime(time).slice(11, 16)}`;
+}
+
 /** 1월 18일 (월) */
 export function dateLabel(date: string, today: string): string {
   return `${shortDateLabel(date, today)} (${WEEKDAYS[utc(date).getUTCDay()]})`;

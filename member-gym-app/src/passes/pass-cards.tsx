@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { IconButton } from '../components/icon-button';
@@ -13,10 +13,15 @@ const GAP = space.s12;
 export function PassCards({
   passes,
   today,
+  showPassId,
+  onPassShown,
   onOpen,
 }: {
   passes: Pass[];
   today: string;
+  /** 이 수강권의 카드로 넘긴다. 새 수강권이면 목록을 다시 읽어 카드가 생긴 뒤에 넘긴다. */
+  showPassId?: string;
+  onPassShown: () => void;
   onOpen: (passId: string) => void;
 }) {
   const width = useWindowDimensions().width - 2 * space.s16;
@@ -29,6 +34,15 @@ export function PassCards({
     setScrolled(next);
     list.current?.scrollTo({ x: next * (width + GAP) });
   };
+
+  const given = passes.findIndex(({ passId }) => passId === showPassId);
+  const showGiven = useEffectEvent(() => {
+    show(given);
+    onPassShown();
+  });
+  useEffect(() => {
+    if (given >= 0) showGiven();
+  }, [given]);
 
   return (
     <>

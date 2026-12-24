@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useIsFocused } from 'expo-router';
-import { useState } from 'react';
+import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { useCenters } from '../../centers/centers-provider';
 import { TabScreen } from '../../centers/tab-screen';
@@ -17,12 +17,19 @@ export default function PassesScreen() {
     subscribed: useIsFocused(),
   });
   const [topNotice, setTopNotice] = useState('');
+  // 알림에서 온 수강권. 그 카드가 보이게 넘기고 지운다. 회수돼 카드가 없으면 탭만 연다.
+  const { passId } = useLocalSearchParams<{ passId?: string }>();
+  const navigation = useNavigation();
+  const clearPass = useCallback(
+    () => navigation.setParams({ passId: undefined } as never),
+    [navigation],
+  );
 
   return (
     <TabScreen
       title="수강권"
       read={{ query, failedTitle: '수강권을 불러오지 못했어요' }}
-      topKey={topNotice}
+      topKey={passId ?? topNotice}
     >
       {center && centers.data && (
         <MyPasses
@@ -30,6 +37,8 @@ export default function PassesScreen() {
           center={center}
           today={centers.data.today}
           query={query}
+          showPassId={passId}
+          onPassShown={clearPass}
           onTopNotice={setTopNotice}
         />
       )}

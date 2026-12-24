@@ -17,6 +17,7 @@ import type {
   DisconnectPreview,
   MyCenters,
   MyProfile,
+  Notifications,
   PassHistory,
   PassList,
   Schedule,
@@ -197,6 +198,11 @@ type Options = {
       announcementId: string,
       signal: AbortSignal,
     ): Promise<ApiResult<AnnouncementDetail>>;
+    listNotifications(
+      accessToken: string,
+      centerId: string | null,
+      signal: AbortSignal,
+    ): Promise<ApiResult<Notifications>>;
   };
 };
 
@@ -227,9 +233,11 @@ export function createMemberQueries({
     'notices',
     centerId,
   ];
+  const inboxKey = ({ userId, sessionId }: LoginOwner) => [userId, sessionId, 'inbox'];
   const removeCenter = (owner: LoginOwner, centerId: string) => {
     client.removeQueries({ queryKey: centerKey(owner, centerId) });
     client.removeQueries({ queryKey: noticesKey(owner, centerId) });
+    client.removeQueries({ queryKey: [...inboxKey(owner), centerId] });
   };
 
   async function read<T>(request: (accessToken: string) => Promise<ApiResult<T>>): Promise<T> {
@@ -624,6 +632,30 @@ export function createMemberQueries({
             return await explainDenial(owner, centerId);
           }),
       });
+    },
+
+    /** 28. 등록된 센터가 없으면 centerId는 null이다. */
+    inbox: (owner: LoginOwner, centerId: string | null) =>
+      queryOptions({
+        queryKey: [...inboxKey(owner), centerId],
+        queryFn: ({ signal }): Promise<Notifications | typeof ACCESS_LOST> => {
+          const request = (token: string) => api.listNotifications(token, centerId, signal);
+          return centerId === null ? read(request) : readInCenter(owner, request);
+        },
+      }),
+
+    /** 알림을 읽음으로 바꿨거나 내역을 닫았다. 보고 있는 28과, 종의 점이 있는 09를 다시 읽는다. */
+    async refreshInbox(owner: LoginOwner): Promise<void> {
+      const keys = [inboxKey(owner), centersKey(owner)];
+      await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
+    },
+
+    /** 받아 둔 것이나 이미 읽던 것을 쓰지 않고 09를 새로 읽는다. 읽지 못하면 null이다. */
+    async confirmCenters(owner: LoginOwner): Promise<MyCenters | null> {
+      const options = centers(owner);
+      await client.cancelQueries(options);
+      allowRenewal();
+      return await client.fetchQuery({ ...options, staleTime: 0 }).catch(() => null);
     },
 
     /** X2 */

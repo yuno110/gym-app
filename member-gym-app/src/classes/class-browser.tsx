@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { getBody, isRefreshing, type Center } from '../centers/center-view';
@@ -26,6 +26,9 @@ import { useClassSheet } from './use-class-sheet';
 type Props = {
   center: Center;
   today: string;
+  /** 알림에서 고른 날. 그날로 옮긴 뒤 onDayOpened를 부른다. */
+  openDay?: string;
+  onDayOpened: () => void;
   /** 맨 위에 보이는 안내가 바뀌었다. 목록을 내려 두었어도 보이게 화면을 올린다. */
   onTopNotice: (title: string) => void;
   /** 하려던 일이 끝난 까닭. 센터가 닫혀 이 화면이 사라져도 보이도록 탭이 맡아 둔다. */
@@ -36,7 +39,7 @@ type Props = {
  * 달력(15)과 고른 날의 수업(13). 카드를 누르면 상세 시트(14)를 연다. 센터를 바꾸면 처음부터 다시 그린다.
  * 글은 docs/member-app/copy.md의 F13-01~F13-08을 따른다.
  */
-export function ClassBrowser({ center, today, onTopNotice, onEnded }: Props) {
+export function ClassBrowser({ center, today, openDay, onDayOpened, onTopNotice, onEnded }: Props) {
   const { owner, query: centers } = useCenters();
   const { centerId } = center;
   const focused = useIsFocused();
@@ -66,6 +69,18 @@ export function ClassBrowser({ center, today, onTopNotice, onEnded }: Props) {
   });
   useEffect(() => onTopNotice(topNotice), [topNotice, onTopNotice]);
 
+  const select = (date: string) => {
+    setPicked(date);
+    setMoved(null);
+    clear();
+  };
+  const openGivenDay = useEffectEvent(select);
+  useEffect(() => {
+    if (!openDay) return;
+    openGivenDay(openDay);
+    onDayOpened();
+  }, [openDay, onDayOpened]);
+
   const body = getBody(list, centers);
   const noList = body.kind !== 'ready' && (
     <ReadBody
@@ -87,11 +102,7 @@ export function ClassBrowser({ center, today, onTopNotice, onEnded }: Props) {
         selected={day}
         today={today}
         days={calendar.data === ACCESS_LOST ? [] : (calendar.data ?? [])}
-        onSelect={(date) => {
-          setPicked(date);
-          setMoved(null);
-          clear();
-        }}
+        onSelect={select}
         onMove={(date) => {
           const next = getPeriod(unit, date);
           // 고른 날이 든 주나 달로 돌아왔으면 다시 고른 날을 따라간다.
