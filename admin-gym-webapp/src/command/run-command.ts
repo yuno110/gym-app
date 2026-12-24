@@ -25,6 +25,8 @@ export type Command<R> = CommandQuestion & {
   rereads: QueryName[]
   /** 끝나면 남겨 두지 않을 자료를 캐시에서 지운다. 누른 화면을 떠났어도 다시 읽기 전에 부른다. 예: 거절한 신청자의 정보 */
   forget?: () => void
+  /** confirm이 reread인 변경의 결과를 모를 때, 화면에 알리기 전에 부른다. 누른 화면을 떠났어도 부른다. 예: 쓰던 공지를 맡아 둔다 */
+  lost?: () => void
   /** 끝난 것을 나중에 알았을 때 알릴 말. 무엇을 했는지 알아볼 이름과, 바로 끝났을 때 보이는 완료 문구다. */
   label: { name: string; done: string }
 }

@@ -291,6 +291,20 @@ test('reread는 응답을 받지 못해도 X8을 부르지 않고 막아 두지�
   expect(phases(tab)).toEqual([])
 })
 
+test.each([
+  ['결과를 모르면', lostReply, 1],
+  ['끝나면', made, 0],
+  ['거절되면', () => failure(400, 'INVALID_INPUT'), 0],
+] as const)('%s reread가 부르는 lost. 화면을 떠났어도 같다', async (_, answer, times) => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const lost = vi.fn()
+  server.current.next(SAVE, answer)
+  press(tab, { ...createType(tab, '요가', 'reread'), lost })
+  tab.leaveCommand(R)
+  await vi.waitFor(() => expect(phases(tab)).toEqual([]))
+  expect(lost).toHaveBeenCalledTimes(times)
+})
+
 test('reread는 처리하는 사이 로그아웃했다가 같은 계정으로 다시 로그인해도 X8을 부르지 않고 버린다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
   let release = () => {}
