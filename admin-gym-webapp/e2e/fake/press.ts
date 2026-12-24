@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 
 type Point = { x: number; y: number }
 
-/** 이어 누른 것으로 보는 0.5초를 넘긴다. */
+/** 이어 누른 것으로 보는 0.5초를 넘긴다. 창이 나온 지 1초가 지나면 쉬지 않아도 받는다. */
 export const handStops = (page: Page) => page.waitForTimeout(700)
 
 /** 창을 화면에 그릴 때까지 기다린다. 사람은 그리기 전에 누를 수 없지만 시험은 누른다. */

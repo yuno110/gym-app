@@ -124,6 +124,32 @@ for (const [name, path] of [['승인', 'approve'], ['거절', 'reject']] as cons
   })
 }
 
+test('겹친 자리를 0.3초마다 되풀이해 눌러도 창이 나온 지 1초가 지나면 받고, 한 번만 보낸다', async ({ page, server }) => {
+  const { opener, run, sent } = await openPass(page, server)
+  await page.setViewportSize({ width: 640, height: 360 })
+  const { x, y } = (await findOverlap(page, opener, run))!
+  await handStops(page)
+  await page.evaluate(() => {
+    const pressed: number[] = []
+    addEventListener('pointerdown', ({ timeStamp }) => pressed.push(timeStamp), true)
+    Object.assign(window, { pressed })
+  })
+  const pressedAt = () => page.evaluate(() => (window as unknown as { pressed: number[] }).pressed)
+  for (let count = 0; count < 12 && sent() === 0; count += 1) {
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(280)
+  }
+  expect(sent()).toBe(1)
+  const at = await pressedAt()
+  const gaps = at.slice(1).map((time, index) => time - at[index]!)
+  // 0.5초를 쉬었다면 쉰 것을 받은 것이라 이 시험의 뜻이 없다.
+  expect(Math.max(...gaps)).toBeLessThan(500)
+  // 여는 누름부터 재므로 창이 나온 때부터의 1초보다 길다.
+  expect(at.at(-1)! - at[0]!).toBeGreaterThan(1_000)
+  await page.waitForTimeout(500)
+  expect(sent()).toBe(1)
+})
+
 test('창을 보고 다른 자리의 실행을 바로 누르면 기다리게 하지 않고 한 번 보낸다', async ({ page, server }) => {
   const { opener, run, sent } = await openPass(page, server)
   await opener.click()
