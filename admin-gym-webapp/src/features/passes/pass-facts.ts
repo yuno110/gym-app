@@ -7,6 +7,12 @@ type Entry = Pass['history'][number]
 type Hold = Pass['holds'][number]
 type Booking = CenterMember['bookings'][number]
 
+/**
+ * 회수나 홀딩 신청을 누른 때의 회원과 수강권. 창에 보이는 것도 보내는 passId도 이 하나에서 나온다.
+ * 뒤의 화면을 다시 읽어도 바뀌지 않는다.
+ */
+export type PassTarget = { member: CenterMember; pass: Pass }
+
 const number = (value: number) => value.toLocaleString('ko-KR')
 
 /** 그 시각의 한국 날짜와 시각: 2027-01-10 18:00 */

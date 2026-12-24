@@ -10,7 +10,8 @@ import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { dropCenterQueries, rereadQueries } from '@/lib/query'
 import { restartEntry } from '@/session/refresh'
 import { showToast } from '@/ui/show-toast'
-import { REVOKED, REVOKE_REREADS, revoke, type RevokeTarget } from './revoke-impact'
+import type { PassTarget } from './pass-facts'
+import { REVOKED, REVOKE_REREADS, revoke } from './revoke-impact'
 
 export const REVOKE = commandWords('회수')
 const ALREADY = {
@@ -28,7 +29,7 @@ type Props = {
   centerMemberId: string
   passId: string
   /** 지금 상세에 보이는 회원과 수강권. 다시 읽으면 새 값이 온다. 처음 읽는 동안과 찾지 못했을 때는 없다. */
-  target: RevokeTarget | undefined
+  target: PassTarget | undefined
   /** 회원을 다시 읽는 중 */
   isReading: boolean
   /** 새로 읽지 못했다는 안내의 id. 새로 읽은 값이면 비운다. */
@@ -44,7 +45,7 @@ export function useRevokePass({ centerMemberId, passId, target, isReading, stale
   const { centerId, byAppAdmin } = center
   const [open, setOpen] = useState(false)
   // 닫히는 동안에도 앞의 내용을 두려고 창이 닫혀도 비우지 않는다.
-  const [asked, setAsked] = useState<RevokeTarget | null>(null)
+  const [asked, setAsked] = useState<PassTarget | null>(null)
   /** 여는 버튼이 사라지거나 막히므로 창이 닫힌 뒤 초점을 상세의 제목에 둔다. */
   const toTitle = useRef(false)
   const [lostId, unsureId] = [useId(), useId()]

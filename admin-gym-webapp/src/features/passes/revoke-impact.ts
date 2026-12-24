@@ -1,23 +1,17 @@
 import { revokePass } from '../../../../contracts/generated/admin/sdk.gen.js'
-import type { CenterMember, PassResult } from '../../../../contracts/generated/admin/types.gen.js'
+import type { PassResult } from '../../../../contracts/generated/admin/types.gen.js'
 import type { Command } from '@/command/run-command'
 import { dateOf, periodLabel, timeOf } from '@/lib/datetime'
-import type { Pass } from '@/lib/pass-status'
 import { phoneLabel } from '@/lib/phone'
 import type { Fact } from '@/ui/FactGrid'
-
-/**
- * 회수를 누른 때의 회원과 수강권. 창에 보이는 것도 보내는 passId도 이 하나에서 나온다.
- * 뒤의 화면을 다시 읽어도 바뀌지 않는다.
- */
-export type RevokeTarget = { member: CenterMember; pass: Pass }
+import type { PassTarget } from './pass-facts'
 
 /**
  * 이 수강권의 오늘 이후 예약과 대기. 오늘은 서버가 준 날짜(한국)이고 오늘도 든다.
  * 회수하면 시작 전의 것만 취소되는데 화면은 지금 시각을 모른다. 그래서 취소될 수가 아니라 참고로만 보이고,
  * 오늘 수업은 시작 시각을 함께 보여 관리자가 보게 한다.
  */
-export function upcomingBookings({ member: { bookings, today }, pass: { passId } }: RevokeTarget) {
+export function upcomingBookings({ member: { bookings, today }, pass: { passId } }: PassTarget) {
   const upcoming = bookings.filter(
     (it) =>
       it.passId === passId &&
@@ -33,7 +27,7 @@ export function upcomingBookings({ member: { bookings, today }, pass: { passId }
 }
 
 /** 확인창에 보일, 누구의 어느 수강권인지와 참고 건수 */
-export function revokeFacts(target: RevokeTarget): Fact[] {
+export function revokeFacts(target: PassTarget): Fact[] {
   const { member, pass } = target
   const { confirmed, waiting, todays } = upcomingBookings(target)
   return [
@@ -50,7 +44,7 @@ export function revokeFacts(target: RevokeTarget): Fact[] {
 }
 
 /** 회수하면 생기는 일. 서버가 실제로 하는 것과 맞춘다(V39 revoke_pass, V10 close_pass_bookings·close_pass_holds). */
-export function revokeEffects(target: RevokeTarget): string[] {
+export function revokeEffects(target: PassTarget): string[] {
   const { member, pass } = target
   const { confirmed, waiting, todays } = upcomingBookings(target)
   return [
@@ -78,7 +72,7 @@ export const REVOKED = '수강권을 회수했어요'
 export const REVOKE_REREADS: Command<PassResult>['rereads'] = ['member', 'classes', 'class', 'classRoster']
 
 /** 수강권 한 장을 회수한다. reason은 앱 관리자만 준다. 직원이 함께 보내면 서버가 받지 않으므로 키도 두지 않는다. */
-export function revoke(centerId: string, { member, pass }: RevokeTarget, reason?: string): Command<PassResult> {
+export function revoke(centerId: string, { member, pass }: PassTarget, reason?: string): Command<PassResult> {
   const { passId } = pass
   const more = reason === undefined ? {} : { reason }
   return {

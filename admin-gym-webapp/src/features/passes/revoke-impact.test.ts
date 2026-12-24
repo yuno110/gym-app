@@ -1,13 +1,15 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { CenterMember } from '../../../../contracts/generated/admin/types.gen.js'
-import { revoke, revokeEffects, revokeFacts, upcomingBookings, type RevokeTarget } from './revoke-impact'
+import { queryClient, queryKeys, rereadQueries, type QueryName } from '@/lib/query'
+import type { PassTarget } from './pass-facts'
+import { revoke, revokeEffects, revokeFacts, upcomingBookings } from './revoke-impact'
 
 const sent = vi.hoisted(() => vi.fn())
 vi.mock('../../../../contracts/generated/admin/sdk.gen.js', () => ({ revokePass: sent }))
 afterEach(() => sent.mockReset())
 
 type Booking = CenterMember['bookings'][number]
-type Pass = RevokeTarget['pass']
+type Pass = PassTarget['pass']
 
 /** 한국 시각으로 적은 예약 */
 const booking = (startsAt: string, more: Partial<Booking> = {}): Booking => ({
@@ -23,7 +25,7 @@ const target = (bookings: Booking[], member: Partial<CenterMember> = {}, pass: P
   ({
     member: { name: '알렉산드라', phone: '01000000106', status: 'active', today: '2027-01-12', bookings, ...member },
     pass: { passId: 'p1', name: '그룹 10회권', kind: 'count', startsOn: '2027-01-04', endsOn: '2027-04-03', ...pass },
-  }) as RevokeTarget
+  }) as PassTarget
 
 test.each([
   ['어제 23:59', '2027-01-11T23:59', {}, [0, 0, 0]],
@@ -107,4 +109,16 @@ test('끝나면 회원과 수업, 명단을 다시 읽고, 늦게 알면 누구�
     rereads: ['member', 'classes', 'class', 'classRoster'],
     label: { name: '알렉산드라 그룹 10회권', done: '수강권을 회수했어요' },
   })
+})
+
+test('회수한 뒤 다시 읽는 것: 읽어 둔 그 센터의 회원, 일정, 수업, 명단이 모두 옛것이 되고 나머지는 그대로다', () => {
+  const keyOf = (name: QueryName, centerId = 'c1') => queryKeys.center(1, 1, centerId, name, 'x')
+  const names: QueryName[] = ['member', 'classes', 'class', 'classRoster', 'classTypes', 'notices']
+  for (const name of names) queryClient.setQueryData(keyOf(name), '회수하기 전')
+  queryClient.setQueryData(keyOf('classes', 'c2'), '다른 센터')
+  rereadQueries('c1', revoke('c1', target([])).rereads)
+  const isOld = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated
+  expect(names.filter((name) => isOld(keyOf(name)))).toEqual(['member', 'classes', 'class', 'classRoster'])
+  expect(isOld(keyOf('classes', 'c2'))).toBe(false)
+  queryClient.clear()
 })
