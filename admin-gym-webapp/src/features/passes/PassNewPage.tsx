@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Calendar } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router'
 import type { CenterMember, PassResult } from '../../../../contracts/generated/admin/types.gen.js'
@@ -33,6 +33,7 @@ import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
+import { dropPassForm, keepPassForm, readPassForm } from './pass-draft'
 import { EMPTY, issue, ISSUED, NAME, passFacts, passSchema, type PassForm } from './pass-form'
 import { usePassClassTypes, usePassMember } from './passes-queries'
 
@@ -63,6 +64,9 @@ function PassNew({ centerMemberId }: { centerMemberId: string }) {
   const { centerId } = useCenterScope()!
   const back = `/centers/${centerId}/members/${centerMemberId}`
   const titleRef = useScreenTitle()
+  /** 등록이 거절되기 전에 적던 값. 한 번 채우면 비운다. */
+  const [restored] = useState(() => readPassForm(centerId, centerMemberId))
+  useEffect(dropPassForm, [])
   const { data: member, isError, isFetching, refetch } = usePassMember(centerMemberId)
   const failed = isError && !isFetching
 
@@ -92,7 +96,8 @@ function PassNew({ centerMemberId }: { centerMemberId: string }) {
           centerId={centerId}
           member={member}
           back={back}
-          stale={failed}
+          restored={restored}
+          whyStale={!isError ? undefined : failed ? '회원 정보를 불러오지 못했어요' : '회원 정보를 불러오고 있어요'}
           rereadMember={refetch}
           onRetryTypes={toTitle}
         />
@@ -110,21 +115,22 @@ type FormProps = {
   member: CenterMember
   /** 그 회원의 상세 */
   back: string
-  /** 회원을 새로 읽지 못했다. 아직 등록할 수 있는 회원인지 몰라 막는다. */
-  stale: boolean
+  restored: PassForm | undefined
+  /** 회원을 새로 읽지 못했거나 그 뒤 다시 읽는 중이다. 아직 등록할 수 있는 회원인지 몰라 막는다. */
+  whyStale: string | undefined
   /** 서버가 회원 상태가 바뀌었다고 했다. 회원을 다시 읽는다. */
   rereadMember: ReturnType<typeof usePassMember>['refetch']
   /** 종류를 다시 읽기 전에 초점을 옮긴다. */
   onRetryTypes: () => void
 }
 
-function IssueForm({ centerId, member, back, stale, rereadMember, onRetryTypes }: FormProps) {
+function IssueForm({ centerId, member, back, restored, whyStale, rereadMember, onRetryTypes }: FormProps) {
   const center = useCenterScope()!
   const { centerMemberId } = member
   const navigate = useNavigate()
-  const { control, handleSubmit, setFocus, formState } = useForm<PassForm>({
+  const { control, handleSubmit, setFocus, setValue, formState } = useForm<PassForm>({
     resolver: zodResolver(passSchema),
-    defaultValues: EMPTY,
+    defaultValues: { ...EMPTY, ...restored },
     shouldFocusError: false,
   })
   const form = useWatch({ control }) as PassForm
@@ -139,15 +145,18 @@ function IssueForm({ centerId, member, back, stale, rereadMember, onRetryTypes }
   const running = state.kind === 'running'
   const check = useSuspendedCheck(state)
   const block = useCommandBlock({ operation: 'issue_pass', centerId, input: { centerMemberId } })
-  useLeaveGuard(formState.isDirty, running)
+  useLeaveGuard(formState.isDirty || restored !== undefined, running)
 
   const handling = state.kind === 'rejected' ? errorHandling(state.code) : null
-  useLayoutEffect(() => {
-    if (handling !== 'recheck-access') return
-    // 등록할 수 없게 된 회원도 같은 코드다. 권한이 그대로면 이 화면으로 돌아와 회원과 종류를 새로 읽는다.
+  const recheck = useEffectEvent(() => {
+    // 등록할 수 없게 된 회원도 같은 코드다. 권한이 그대로면 적던 값으로 돌아와 회원과 종류를 새로 읽는다.
+    keepPassForm(centerId, centerMemberId, form)
     dropCenterQueries()
     restartEntry({ path: `members/${centerMemberId}/passes/new`, need: 'pass_manage', notice: DENIED })
-  }, [handling, centerMemberId])
+  })
+  useLayoutEffect(() => {
+    if (handling === 'recheck-access') recheck()
+  }, [handling])
   const memberChanged = check.result === 'active'
   useEffect(() => {
     if (memberChanged) void rereadMember({ cancelRefetch: false })
@@ -155,6 +164,13 @@ function IssueForm({ centerId, member, back, stale, rereadMember, onRetryTypes }
 
   const types = usePassClassTypes()
   const typesFailed = types.isError && !types.isFetching
+  // 되살린 값의 종류가 새로 읽은 목록에 없으면 고르지 않은 것으로 되돌린다. 보이지 않는 종류를 보내지 않는다.
+  const picked = form.classTypeIds
+  const listed = types.isSuccess && !types.isFetching ? types.data.map(({ classTypeId }) => classTypeId) : picked
+  const hasGone = picked.some((id) => !listed.includes(id))
+  useEffect(() => {
+    if (hasGone) setValue('classTypeIds', picked.filter((id) => listed.includes(id)))
+  })
   function retryTypes() {
     onRetryTypes()
     void types.refetch({ cancelRefetch: false })
@@ -166,23 +182,18 @@ function IssueForm({ centerId, member, back, stale, rereadMember, onRetryTypes }
   const changed = suspendedNotice(check, ISSUE, CHANGED)
   const [changedId, whyId] = [useId(), useId()]
   /** 버튼 곁에 보일 까닭. 위쪽 안내는 버튼까지 내려오면 보이지 않으므로 여기에도 짧게 둔다. 정지는 상단 안내가 말한다. */
-  const why = !writable
-    ? undefined
-    : inactive
-      ? ACTIVE_ONLY
-      : lost
-        ? LOST
-        : check.blocks
-          ? changed?.title
-          : stale
-            ? '회원 정보를 불러오지 못했어요'
-            : types.data?.length
-              ? undefined
-              : types.data
-                ? '수업 종류가 하나 이상 있어야 등록할 수 있어요.'
-                : typesFailed
-                  ? '수업 종류를 읽어야 등록할 수 있어요.'
-                  : '수업 종류를 읽고 있어요.'
+  function whyBlocked() {
+    if (!writable) return undefined
+    if (inactive) return ACTIVE_ONLY
+    if (lost) return LOST
+    if (check.blocks) return changed?.title
+    if (whyStale) return whyStale
+    // 읽어 둔 것이 있어도 새로 읽지 못했으면 지금 고를 수 있는 종류인지 모른다.
+    if (typesFailed) return '수업 종류를 읽어야 등록할 수 있어요.'
+    if (types.isError || !types.data) return '수업 종류를 읽고 있어요.'
+    return types.data.length > 0 ? undefined : '수업 종류가 하나 이상 있어야 등록할 수 있어요.'
+  }
+  const why = whyBlocked()
 
   return (
     <>
