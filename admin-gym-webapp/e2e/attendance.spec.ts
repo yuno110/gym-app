@@ -1302,6 +1302,40 @@ test.describe('명단이 드러난 바로 뒤', () => {
     await expect.poll(() => fake.sent.length).toBe(others.length)
   })
 
+  // 읽는 동안에는 명단을 담을 자리만 있다. 그 자리를 누른 것도 명단을 보고 누른 것이 아니다.
+  async function thriceOnRow(page: Page, server: Parameters<typeof serveAttendance>[0], press: typeof click) {
+    const { fake, spot } = await openDay(page, server)
+    for (const [answer, second, third] of [[250, 130, 60], [400, 250, 350], [800, 300, 150]] as const) {
+      await page.goto(DAY_LIST)
+      await expect(page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').first()).toBeVisible()
+      await rowsSettle(page)
+      for (const kind of ['info', 'roster'] as const) {
+        fake.answers[kind] = async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, answer))
+          return fake.usual[kind](route)
+        }
+      }
+      await press(page, spot)
+      await page.waitForTimeout(second)
+      await press(page, spot)
+      await expect(presents(page)).toHaveCount(10)
+      await page.waitForTimeout(third)
+      await press(page, spot)
+      await rowsSettle(page)
+      expect(ids(fake), `답 ${answer}ms, 둘째 ${second}ms, 셋째 ${third}ms`).toEqual([])
+    }
+  }
+  for (const width of [360, 768]) {
+    test(`${width}: 답이 늦는 동안 같은 자리를 더 누르고 명단이 나온 바로 뒤에 또 눌러도 받지 않는다`, async ({ page, server }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await thriceOnRow(page, server, click)
+    })
+  }
+  test.describe('손가락, 늦은 답', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } })
+    test('답이 늦는 동안 같은 자리를 더 두드린 것', ({ page, server }) => thriceOnRow(page, server, touch))
+  })
+
   for (const [name, close] of [
     ['바꾸기를 누른', (page: Page, run: Spot) => click(page, run)],
     ['Esc로 닫은', (page: Page) => page.keyboard.press('Escape')],
