@@ -1223,6 +1223,56 @@ test.describe('AW-13 403', () => {
     expect(server.calls().filter((name) => name === 'm6')).toHaveLength(1)
   })
 
+  test('메뉴를 누르고 새 화면을 그리기 전에 앞 상세가 거절돼도, 뒤로 가면 그 상세가 열린다', async ({ page, server }) => {
+    useMembers(server)
+    const holdAddress = await checkBeforeAddress(page)
+    await openAsHead(page, server, { path: DETAIL })
+    const { name } = parts(page)
+    await expect(name).toHaveText('알렉산드라 마리아 가상로바')
+    server.next('m6', accessDenied)
+    const held = server.hold('m6')
+    await button(page, '회원 상세 다시 읽기').click()
+    await held.arrived
+    const seen = await holdAddress('now')
+    await menus(page).subNav.getByRole('link', { name: '등록 신청' }).click()
+    await expect(page).toHaveURL('/centers/c1/requests')
+    await expect(name).toBeVisible()
+    held.release()
+    await expect(page).toHaveURL(LIST)
+    await expect(toast(page)).toHaveText(RETURNED)
+    expect(await seen()).toEqual(STILL_CHECKING)
+    // 옮기던 주소의 자리가 바뀐 것이라 떠난 상세는 방문 기록에 남아 있다.
+    await page.goBack()
+    await expect(page).toHaveURL(DETAIL)
+    await expect(name).toHaveText('알렉산드라 마리아 가상로바')
+    await page.goForward()
+    await expect(page).toHaveURL(LIST)
+    await expect(parts(page).detail).toHaveText(PICK)
+  })
+
+  test('새 주소를 그리기 전에 뒤로 가 떠난 상세로 곧장 돌아와도 확인이 끝나면 열린다', async ({ page, server }) => {
+    useMembers(server)
+    const holdAddress = await checkBeforeAddress(page)
+    await openAsHead(page, server, { path: DETAIL })
+    const { name } = parts(page)
+    await expect(name).toHaveText('알렉산드라 마리아 가상로바')
+    server.next('m6', accessDenied)
+    const held = server.hold('m6')
+    const check = server.hold('me')
+    await button(page, '회원 상세 다시 읽기').click()
+    await held.arrived
+    await holdAddress('now')
+    await menus(page).subNav.getByRole('link', { name: '등록 신청' }).click()
+    await expect(page).toHaveURL('/centers/c1/requests')
+    held.release()
+    await check.arrived
+    await expect(page).toHaveURL('/')
+    await page.goBack()
+    await expect(page).toHaveURL(DETAIL)
+    check.release()
+    await expect(name).toHaveText('알렉산드라 마리아 가상로바')
+  })
+
   test('확인에 실패했다가 다시 시도해 목록으로 가도 까닭을 알린다', async ({ page, server }) => {
     useMembers(server)
     await openAsHead(page, server, { path: DETAIL })

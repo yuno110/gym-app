@@ -53,6 +53,7 @@ export async function watchFor(page: Page, text: string) {
  * 확인이 끝난 것을 새 주소보다 먼저 그리게 한다. 갈래부터 다시 할 때 바쁜 PC에서 생기는 차례다. 화면을 열기 전에 부른다.
  * 라우터는 새 주소를 급하지 않은 일로 그리고, React는 그런 일을 MessageChannel로 미룬다. 그것만 붙들었다가 확인이 끝난 것을 그린 뒤에 푼다.
  * 돌려주는 함수를 누르기 바로 전에 부르면 다음 한 번을 붙든다. 그것이 주는 함수는 풀기 바로 전의 주소와 화면의 글이다.
+ * now를 주면 확인을 시작할 때가 아니라 부른 때부터 붙든다. 메뉴를 눌렀지만 새 화면을 아직 그리지 않은 때를 만든다.
  */
 export async function checkBeforeAddress(page: Page) {
   type Held = { late: (() => void)[] | null }
@@ -72,11 +73,12 @@ export async function checkBeforeAddress(page: Page) {
       }
     }
   })
-  return async () => {
-    const seen = await page.evaluateHandle(async (path) => {
+  return async (from: 'check' | 'now' = 'check') => {
+    const seen = await page.evaluateHandle(async ([path, from]) => {
       const { useSession } = (await import(path)) as typeof import('../../src/session/session')
       const held = window as unknown as Held
       const seen: { address?: string; text?: string } = {}
+      if (from === 'now') held.late = []
       const { port1, port2 } = new MessageChannel()
       const release = () => {
         Object.assign(seen, { address: location.pathname, text: document.getElementById('root')!.textContent })
@@ -94,7 +96,7 @@ export async function checkBeforeAddress(page: Page) {
         port2.postMessage(null)
       })
       return seen
-    }, '/src/session/session.ts')
+    }, ['/src/session/session.ts', from] as const)
     return () => seen.jsonValue()
   }
 }

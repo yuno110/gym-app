@@ -50,7 +50,7 @@ npm run dev
 - `sendWithCookieLock` 안에서는 요청 하나만 보낸다. 그 안에서 `callApi`나 `refreshAccess`를 부르면 멈춘다.
 - `sendWithCookieLock`이 준 `keepalive`는 꼭 SDK에 넘긴다. 빼면 보내는 사이 새로고침했을 때 로그인이 풀린다. 보내는 동안에는 시작 시각을 `localStorage`에 두고, 앞 화면이 응답을 받기 전에 닫혔으면 보낸 때부터 3초가 될 때까지 기다렸다가 보낸다. 저장소나 잠금을 쓸 수 없으면 기다리지 않고 보낸다. 까닭은 [구현계획 4.4절](../docs/admin-web/implementation-plan.md#cut-off)에 있다.
 - 조회가 403으로 거절되면 화면 자료를 지우고 `restartEntry()`로 본인 확인부터 다시 해 첫 화면으로 간다. 조회에 `returnTo`를 주었고 그 업무의 권한이 남아 있으면 첫 화면 대신 그 화면으로 간다. 같은 조회가 또 거절되면 되풀이하지 않고 오류로 보인다. 조회 훅이 맡으므로 화면은 따로 하지 않는다.
-- `restartEntry`를 부르면 `SessionGate`가 그 주소의 화면을 다시 열지 않는다. 확인이 새 주소를 그리기 전에 끝나도 확인하는 중으로 둔다. 그래서 떠나며 맡긴 값은 돌아온 화면이 처음 받는다. 받는 화면은 `useState`의 첫 값으로 읽고 `useEffect`에서 비운다(`pass-draft.ts`, `class-draft.ts`). 이 차례의 시험은 `e2e/fake/frame.ts`의 `checkBeforeAddress`로 만든다.
+- `restartEntry`를 부르면 `SessionGate`가 그 주소의 화면을 다시 열지 않는다. 확인이 새 주소를 그리기 전에 끝나도 확인하는 중으로 둔다. 그래서 떠나며 맡긴 값은 돌아온 화면이 처음 받는다. 받는 화면은 `useState`의 첫 값으로 읽고 `useEffect`에서 비운다(`pass-draft.ts`, `class-draft.ts`). 떠난 주소를 적어 두지 않고 옮기는 동안만 켜지는 `useTransition`의 값으로 막으므로, 나중에 뒤로 가기로 그 주소에 돌아오면 화면이 열린다. 이 차례의 시험은 `e2e/fake/frame.ts`의 `checkBeforeAddress`로 만든다. 메뉴를 눌렀지만 새 화면을 아직 그리지 않은 때는 돌려받은 함수에 `now`를 주어 만든다.
 - `localStorage`와 `sessionStorage`는 직접 부르지 않고 `src/lib/browser-storage.ts`의 함수로만 쓴다. 가득 찼거나 막혀 있어도 예외가 나지 않는다. 없어도 앱이 도는 값만 둔다.
 - 로직 시험은 `src/session/test-tab.ts`와 `fake-server.ts`의 가짜 서버를 함께 쓴다. 시험이 끝날 때마다 콘솔에 찍힌 것과 남은 잠금이 없는지 본다.
 
