@@ -129,7 +129,11 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
       <ul
         ref={list}
         {...steady}
-        className="empty:hidden max-sm:grid max-sm:gap-gym-8 sm:border-b sm:border-gym-line"
+        className={cn(
+          'empty:hidden max-sm:grid max-sm:gap-gym-8 sm:border-b sm:border-gym-line',
+          // 빠진 사람만 남으면 빈 명단의 카드 아래에 온다.
+          confirmed.length === 0 && 'max-sm:mt-gym-8',
+        )}
       >
         {rows.map((entry) => (
           <Attendee
