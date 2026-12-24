@@ -2,6 +2,9 @@ import type { CommandWords } from '@/command/command-words'
 import type { NoticeText } from '@/ui/CommandNotice'
 import type { useSuspendedCheck } from './check-suspended'
 
+/** 안내의 제목과 본문을 이은 한 줄. 위쪽 안내가 화면 밖일 때도 보이게 막힌 버튼의 실행 줄(FormBar의 note)에 둔다. */
+export const noticeLine = (notice: NoticeText | undefined) => notice && `${notice.title}. ${notice.text}`
+
 /**
  * 409 STATE_CHANGED의 안내. 정지부터 확인하고, 정지가 아닐 때만 그 화면의 까닭(changed)을 보인다.
  * 확인하는 중과 확인 실패의 문구는 [확정 U102]이고 여기에만 둔다. 정지됐을 때는 시안 8 edit-now-suspended의 문구다.

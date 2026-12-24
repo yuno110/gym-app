@@ -5,7 +5,7 @@ import type { Approved, JoinResult } from '../../../../contracts/generated/admin
 import { useSuspendedCheck } from '@/access/check-suspended'
 import { allows } from '@/access/permissions'
 import { canWrite, useCenterScope } from '@/access/scope'
-import { suspendedNotice } from '@/access/suspended-notice'
+import { noticeLine, suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
 import { commandWords, type CommandWords } from '@/command/command-words'
 import { holdUntilShown } from '@/command/repeat-press'
@@ -168,6 +168,18 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
     ...(approvalBlock === 'unknown' ? [{ id: `${lostId}-a`, words: APPROVE, howToCheck: CHECK_APPROVED }] : []),
     ...(refusalBlock === 'unknown' ? [{ id: `${lostId}-r`, words: REJECT, howToCheck: CHECK_REJECTED }] : []),
   ]
+  const lostTitle = ({ unknown, doNotRepeat }: CommandWords) => `${unknown}. ${doNotRepeat}`
+
+  /** 실행 줄에 보일 막힌 이유. 예전 기록을 펼치면 위쪽 안내가 화면 밖이다. 정지 센터의 안내는 늘 보인다. */
+  function whyBlocked() {
+    if (readOnly) return undefined
+    // 창이 열려 있으면 변경의 결과는 창 안에 있다.
+    if (unsure) return step === null ? noticeLine(approvalCheck.blocks ? approvalNote : refusalNote) : undefined
+    const reasons = step === null ? lost.map(({ words }) => lostTitle(words)) : []
+    if (why && !listFailed && approvalBlock !== 'unknown') reasons.push(why)
+    return reasons.join(' ')
+  }
+  const barNote = whyBlocked()
 
   function body() {
     if (rejected || leaving) return null
@@ -234,7 +246,7 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
           </div>
         )}
         {step === null &&
-          lost.map(({ id, words }) => <Notice key={id} id={id} tone="warn" title={`${words.unknown}. ${words.doNotRepeat}`} />)}
+          lost.map(({ id, words }) => <Notice key={id} id={id} tone="warn" title={lostTitle(words)} />)}
         {!request.consented && (
           <Notice tone="surface" title="회원의 정보 제공 동의를 확인하지 못했어요">
             <p>승인하거나 거절할 때 다시 확인해요.</p>
@@ -269,9 +281,7 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
             <StateBlock kind="loading" title="예전 기록이 있는지 확인하고 있어요" inPanel />
           )}
         </Panel>
-        <FormBar
-          note={why && !shared && approvalBlock !== 'unknown' ? { id: whyId, text: why } : undefined}
-        >
+        <FormBar note={barNote ? { id: whyId, text: barNote } : undefined}>
           <ActionButton
             tone="danger"
             busy={refusalBlock === 'running'}

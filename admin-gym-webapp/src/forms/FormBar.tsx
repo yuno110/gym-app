@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type FocusEvent, type ReactNode } from 'react'
 
 type Props = {
   /** 취소와 실행. 실행 버튼은 type="submit"이다. */
@@ -9,8 +9,20 @@ type Props = {
 
 /** 폼의 실행 줄. 휴대폰에서는 하단 탭 바로 위에, 탭이 없으면 맨 아래에 고정된다. */
 export function FormBar({ children, note }: Props) {
+  const bar = useRef<HTMLDivElement>(null)
+
+  /**
+   * 까닭은 버튼 아랫줄에 있어 버튼이 화면 끝에 걸려 있으면 밖에 생긴다. 막힌 버튼으로 초점이 오면 보일 만큼만 올린다.
+   * 확인창을 닫아 초점이 돌아온 때도 온다. 누를 수 있는 버튼은 누르는 중에 움직이지 않게 둔다.
+   */
+  function onFocus({ target }: FocusEvent) {
+    if (note && target.getAttribute('aria-disabled') === 'true') bar.current?.scrollIntoView({ block: 'nearest' })
+  }
+
   return (
     <div
+      ref={bar}
+      onFocus={onFocus}
       data-form-bar=""
       className={
         'flex flex-wrap items-center justify-between gap-x-gym-12 gap-y-gym-8 sm:[&>a]:min-w-28 sm:[&>button]:min-w-28 ' +

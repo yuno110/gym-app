@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { commandWords } from '@/command/command-words'
 import type { SuspendedCheck } from './check-suspended'
-import { suspendedNotice } from './suspended-notice'
+import { noticeLine, suspendedNotice } from './suspended-notice'
 
 const again = vi.fn()
 const CHANGED = { title: '그사이 수업이 바뀌었어요', text: '저장하지 않았어요.' }
@@ -11,6 +11,7 @@ const notice = (result: SuspendedCheck | 'checking' | null, { rechecking = false
 test('확인하는 중과 확인 실패는 정지라고 하지 않고, 실패하면 다시 확인할 버튼을 준다', () => {
   const checking = { title: '센터 상태를 확인하고 있어요', text: '저장하지 않았어요.' }
   expect(notice('checking')).toEqual(checking)
+  expect(noticeLine(notice('checking'))).toBe('센터 상태를 확인하고 있어요. 저장하지 않았어요.')
   expect(notice('checking', { rechecking: true })).toMatchObject({ ...checking, button: { busy: true } })
   expect(notice('unknown')).toEqual({
     title: '센터 상태를 확인하지 못했어요',

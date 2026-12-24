@@ -11,7 +11,7 @@ import type {
 } from '../../../contracts/generated/admin/types.gen.js'
 import { useSuspendedCheck } from '@/access/check-suspended'
 import { canWrite, useCenterScope, type CenterScope } from '@/access/scope'
-import { suspendedNotice } from '@/access/suspended-notice'
+import { noticeLine, suspendedNotice } from '@/access/suspended-notice'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
 import { DateField, TimeField } from '@/forms/DateTimeField'
@@ -117,6 +117,9 @@ function IssueForm({ center }: { center: CenterScope }) {
   const block = useCommandBlock({ operation: 'issue_pass', centerId, input: { centerMemberId: MEMBER } })
   const lost = block === 'unknown'
   const changed = suspendedNotice(check, ISSUE, CHANGED)
+  const lostTitle = `${ISSUE.unknown}. ${ISSUE.doNotRepeat}`
+  // 실행 버튼은 맨 아래라 위쪽 안내가 화면 밖일 수 있다. 버튼 옆에도 이유를 보인다.
+  const why = asking ? undefined : lost ? lostTitle : check.blocks ? noticeLine(changed) : undefined
 
   return (
     <>
@@ -131,7 +134,7 @@ function IssueForm({ center }: { center: CenterScope }) {
         />
       )}
       {lost && !asking && (
-        <Notice id="issue-lost" tone="warn" title={`${ISSUE.unknown}. ${ISSUE.doNotRepeat}`}>
+        <Notice id="issue-lost" tone="warn" title={lostTitle}>
           <p>회원 상세에서 새 수강권이 보이는지 확인해 주세요.</p>
         </Notice>
       )}
@@ -184,7 +187,7 @@ function IssueForm({ center }: { center: CenterScope }) {
             </Fields>
           </Panel>
         </FormColumns>
-        <FormBar>
+        <FormBar note={why ? { id: 'issue-why', text: why } : undefined}>
           <ActionLink to={`/centers/${centerId}/members`} tone="neutral">
             취소
           </ActionLink>

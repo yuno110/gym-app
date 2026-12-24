@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams, type To } from 'react-router'
 import type { ClassResult } from '../../../../contracts/generated/admin/types.gen.js'
 import { useSuspendedCheck } from '@/access/check-suspended'
 import { canWrite, useCenterScope } from '@/access/scope'
-import { suspendedNotice } from '@/access/suspended-notice'
+import { noticeLine, suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
@@ -157,7 +157,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
   const navigate = useNavigate()
   const { known } = opened
   const [start, setStart] = useState(opened.start)
-  const { control, handleSubmit, setFocus, setValue, subscribe } = useForm<ClassForm>({
+  const { control, getValues, handleSubmit, setFocus, setValue, subscribe } = useForm<ClassForm>({
     resolver: zodResolver(classSchema),
     defaultValues: opened.form,
     shouldFocusError: false,
@@ -240,12 +240,16 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
   const writable = canWrite(center)
   const lost = block === 'unknown' && !asking
   const changed = suspendedNotice(check, OPEN, CHANGED)
-  const why =
-    !writable || lost || choice.kind === 'pick'
-      ? undefined
-      : choice.kind === 'loading'
-        ? '수업 종류를 읽고 있어요.'
-        : '수업 종류를 골라야 개설할 수 있어요.'
+  const lostTitle = `${OPEN.unknown}. ${OPEN.doNotRepeat}`
+  /** 실행 줄에 보일 막힌 이유. 개설 버튼은 맨 아래라 위쪽 안내가 화면 밖이다. 정지 센터의 안내는 늘 보인다. */
+  function whyBlocked() {
+    if (!writable || asking) return undefined
+    if (lost) return lostTitle
+    if (check.blocks) return noticeLine(changed)
+    if (choice.kind === 'pick') return undefined
+    return choice.kind === 'loading' ? '수업 종류를 읽고 있어요.' : '수업 종류를 골라야 개설할 수 있어요.'
+  }
+  const why = whyBlocked()
   const noteId = useId()
   const tipsId = useId()
   const typeName = choice.kind === 'pick' ? choice.options.find(({ id }) => id === picked)?.name : undefined
@@ -266,7 +270,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
         <Notice
           id="open-lost"
           tone="warn"
-          title={`${OPEN.unknown}. ${OPEN.doNotRepeat}`}
+          title={lostTitle}
           action={<ActionLink to={`${classes}${thatDay}`}>일정에서 확인</ActionLink>}
         >
           <p>{HOW_TO_CHECK}</p>
@@ -275,11 +279,11 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
       <FormBody
         aria-label="수업 개설"
         busy={running}
+        onBlur={() => refill(settleStart(getValues(), latestFill.current))}
         onSubmit={handleSubmit(() => {
           setPast(isPast(startsAt))
           setAsking(true)
         })}
-        onBlur={() => refill(settleStart(getValues(), latestFill.current))}
       >
         <ErrorSummary control={control} setFocus={setFocus} />
         <FormColumns>

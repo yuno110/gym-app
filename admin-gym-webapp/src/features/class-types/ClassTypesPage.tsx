@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Calendar, RotateCw } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { ClassTypeResult, ClassTypes } from '../../../../contracts/generated/admin/types.gen.js'
 import { useSuspendedCheck } from '@/access/check-suspended'
 import { canWrite, useCenterScope } from '@/access/scope'
-import { suspendedNotice } from '@/access/suspended-notice'
+import { noticeLine, suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
@@ -121,6 +121,9 @@ function Types({ searchParams }: { searchParams: URLSearchParams }) {
   if (asking && (asked.name !== name || asked.same !== same)) setAsked({ name, same })
   const lost = block === 'unknown' && !asking
   const changed = suspendedNotice(check, CREATE, CHANGED)
+  // 목록을 내려 보다 누르면 위쪽 안내가 화면 밖이다. 버튼 옆에도 이유를 보인다.
+  const why = asking ? undefined : lost ? CREATE.unknown : check.blocks ? noticeLine(changed) : undefined
+  const whyId = useId()
 
   return (
     <FormPane narrow>
@@ -209,7 +212,7 @@ function Types({ searchParams }: { searchParams: URLSearchParams }) {
             {types && types.length > 0 && <TypeRows types={types} dim={isFetching} />}
           </Panel>
         </div>
-        <FormBar>
+        <FormBar note={why ? { id: whyId, text: why } : undefined}>
           {classNew && (
             <ActionLink to={classNew()} tone="neutral" className="sm:first:ml-auto">
               수업 개설로
