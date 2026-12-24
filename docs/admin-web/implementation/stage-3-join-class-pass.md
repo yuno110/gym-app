@@ -236,7 +236,7 @@ X8의 `operation`은 `approve_join`, `reject_join`이다. `input`에는 `joinReq
 | 문구 | [AW-30](../flows/temp-phrases.md#수강권-등록-aw-30) |
 | 명세 | [MB 6절](../screen-specs-members.md#aw-30) |
 
-**만들 파일** · `src/features/passes/PassNewPage.tsx`, `pass-form.ts`. 고칠 파일 `MemberDetail.tsx`, `PassList.tsx`
+**만들 파일** · `src/features/passes/PassNewPage.tsx`, `pass-form.ts`, `passes-queries.ts`. 고칠 파일 `MemberDetail.tsx`, `PassList.tsx`
 
 **부를 API** · `issuePass` POST `…/passes`, 수강권 관리(`pass_manage`). 화면을 열 때 `getCenterMember`로 회원 이름·상태·`today`를, `listClassTypes`로 종류를 읽는다.
 
@@ -256,8 +256,10 @@ X8의 `operation`은 `approve_join`, `reject_join`이다. `input`에는 `joinReq
 - 회원이 `active`가 아니거나 종류를 읽지 못했으면 등록을 막고 이유를 보인다.
 - 확인창에 요약과 "수업 종류, 홀딩 한도, 취소 가능 횟수가 틀리면 회수하고 다시 등록해야 한다"는 뜻을 보인다.
 - 끝나면 회원 상세로 돌아가 다시 읽는다. 회원에게 알림이 갔다는 말을 함께 보인다.
+- 막힌 이유는 위쪽 안내와 함께 등록 버튼 곁에도 보인다. 600px부터는 버튼 바로 왼쪽, 휴대폰은 고정된 실행 줄의 버튼 아래다. 버튼만 보이고 이유는 화면 밖에 있는 일이 없게 한다. 회원 상세의 진입 버튼은 바로 아래에 보인다.
+- 회원을 새로 읽지 못했거나 수업 종류가 하나도 없어도 등록을 막는다.
 
-**오류** · `ACCESS_DENIED`에는 등록되지 않은 회원과 다른 센터의 종류도 들어 있다. 권한을 확인한 뒤 회원과 종류를 다시 읽는다. `STATE_CHANGED`는 정지 센터의 직원이다. 결과 모름이면 **그 회원의** 등록을 다시 하지 못하게 막는다. 다른 회원에게는 등록할 수 있다. **돈을 받은 횟수가 두 번 들어갈 수 있어 가장 조심할 자리다.** X8의 `operation`은 `issue_pass`이고 `totalUses`와 `cancelLimit`은 null이라도 넣는다.
+**오류** · `ACCESS_DENIED`에는 등록되지 않은 회원과 다른 센터의 종류도 들어 있다. 권한을 확인한 뒤 회원과 종류를 다시 읽는다. 이때 등록 화면으로 돌아오며 적던 값은 남지 않는다. `STATE_CHANGED`는 정지 센터의 직원이다. 결과 모름이면 **그 회원의** 등록을 다시 하지 못하게 막는다. 다른 회원에게는 등록할 수 있다. **돈을 받은 횟수가 두 번 들어갈 수 있어 가장 조심할 자리다.** X8의 `operation`은 `issue_pass`이고 `totalUses`와 `cancelLimit`은 null이라도 넣는다.
 
 **역할·정지·폭** · 앱 관리자도 `reason` 없이 같은 값을 보낸다. 정지 센터의 직원에게는 등록을 막는다. PC는 두 열(왼쪽 이름·종류·기간·횟수, 오른쪽 한도·수업 종류), 휴대폰은 한 열이고 종류는 눌러서 펴는 여러 개 고르기다.
 
