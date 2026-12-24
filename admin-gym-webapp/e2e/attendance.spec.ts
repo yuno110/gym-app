@@ -1,11 +1,12 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { PlatformCenterSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, COACH, disconnect, HEAD, reject, succeed } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
-import { held, serveAttendance, TEN, WEEK } from './fake/classes'
+import { adminClass, held, serveAttendance, TEN, WEEK } from './fake/classes'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { leaveTo } from './fake/frame'
 import { button } from './fake/login'
+import { booking, personOf, useMembers } from './fake/members'
 import { drawn, pressTwice } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
@@ -1082,6 +1083,297 @@ test.describe('줄이 화면에서 움직인 바로 뒤', () => {
         await expect(roster(page).locator('[aria-pressed=true]')).toHaveCount(index + 1)
       }
     })
+  })
+})
+
+test.describe('누른 것이 사라지고 명단이 드러난 바로 뒤', () => {
+  type Box = { x: number; y: number; width: number; height: number }
+  type Spot = { x: number; y: number }
+  type Fake = ReturnType<typeof serveAttendance>
+  const DAY_LIST = `${LIST}${DAY}`
+  /** 하루에 열 개인 수업. 명단은 모두 열 명이다. */
+  const TEN_CLASSES = [
+    TEN,
+    ...Array.from({ length: 9 }, (_, index) =>
+      adminClass(`q${index}`, `2027-01-12T${String(8 + index).padStart(2, '0')}:00:00+09:00`, `수업 ${index}`, { confirmedCount: 10 }),
+    ),
+  ]
+  const middle = ({ x, y, width, height }: Box): Spot => ({ x: x + width / 2, y: y + height / 2 })
+  const boxes = (all: Locator) =>
+    all.evaluateAll((all): Box[] => all.map((it) => it.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x, y, width, height })))
+  /** 앞의 것과 뒤에 드러날 버튼이 겹친 첫 자리의 가운데 */
+  function overlap(front: Box[], behind: Box[]): Spot {
+    const spots = front.flatMap((a) =>
+      behind.flatMap((b) => {
+        const [left, right] = [Math.max(a.x, b.x), Math.min(a.x + a.width, b.x + b.width)]
+        const [top, bottom] = [Math.max(a.y, b.y), Math.min(a.y + a.height, b.y + b.height)]
+        return right - left > 6 && bottom - top > 6 ? [{ x: (left + right) / 2, y: (top + bottom) / 2 }] : []
+      }),
+    )
+    expect(spots.length, '앞의 것과 출석 버튼이 겹친다').toBeGreaterThan(0)
+    return spots[0]!
+  }
+  const presents = (page: Page) => roster(page).getByRole('button', { name: /출석$/ })
+  const ids = (fake: Fake) => fake.sent.map(({ bookingId }) => bookingId)
+  const click = (page: Page, { x, y }: Spot) => page.mouse.click(x, y)
+  const touch = (page: Page, { x, y }: Spot) => page.touchscreen.tap(x, y)
+  /** 받지 않는 1초를 넘긴다. */
+  const passSecond = (page: Page) => page.waitForTimeout(1_100)
+
+  /** 이샘플의 정정 창을 열고 사유까지 적는다. 바꾸기와 겹친 다른 사람의 버튼 자리를 준다. */
+  async function openFix(page: Page, server: Parameters<typeof serveAttendance>[0]) {
+    const fake = serveAttendance(server, [TEN])
+    fake.marks.set('k14-b1', 'present')
+    await openAsAppAdminInCenter(page, server, { path: TEN_PATH })
+    await expectNow(page, '문가상', '확인 전')
+    // 센터에 들어가며 누른 자리가 이샘플의 버튼과 겹치는 폭이 있어, 이어 누른 것이 되지 않게 쉰다.
+    await rowsSettle(page)
+    const others = (await boxes(presents(page))).concat(await boxes(roster(page).getByRole('button', { name: /결석$/ })))
+    await mark(page, '이샘플', '결석').click()
+    await reason(page).fill('잘못 눌렀어요')
+    await drawn(dialog(page))
+    const own = others[0]!
+    const behind = others.filter(({ y }) => Math.abs(y - own.y) > 20)
+    return { fake, behind, run: overlap(await boxes(button(page, '바꾸기')), behind) }
+  }
+
+  /** 일정을 열고, 줄과 뒤에 열릴 명단의 출석 버튼이 겹친 자리를 찾는다. */
+  async function openDay(page: Page, server: Parameters<typeof serveAttendance>[0]) {
+    const fake = serveAttendance(server, TEN_CLASSES)
+    await openAsHead(page, server, { path: TEN_PATH })
+    await expectNow(page, '문가상', '확인 전')
+    const behind = await boxes(presents(page))
+    await page.goto(DAY_LIST)
+    const rows = page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ has: page.locator('a[href*="/classes/"]') })
+    await expect(rows).toHaveCount(10)
+    return { fake, behind, spot: overlap(await boxes(rows), behind) }
+  }
+
+  async function twiceOnFix(page: Page, server: Parameters<typeof serveAttendance>[0], press: typeof click, gap: number) {
+    const { fake, run } = await openFix(page, server)
+    await press(page, run)
+    await page.waitForTimeout(gap)
+    await press(page, run)
+    await expectNow(page, '이샘플', '결석')
+    await passSecond(page)
+    expect(ids(fake)).toEqual(['k14-b1'])
+    // 쉬었다 같은 자리를 누른 것은 받는다.
+    await press(page, run)
+    await expect.poll(() => fake.sent.length).toBe(2)
+    expect(ids(fake)[1]).not.toBe('k14-b1')
+  }
+  async function twiceOnRow(page: Page, server: Parameters<typeof serveAttendance>[0], press: typeof click, gap: number) {
+    const { fake, spot } = await openDay(page, server)
+    await press(page, spot)
+    await page.waitForTimeout(gap)
+    await press(page, spot)
+    await expect(presents(page)).toHaveCount(10)
+    await passSecond(page)
+    expect(ids(fake)).toEqual([])
+    await press(page, spot)
+    await expect.poll(() => fake.sent.length).toBe(1)
+  }
+
+  for (const gap of [120, 380]) {
+    for (const width of [360, 768, 1440]) {
+      test(`${width}: 정정 창의 바꾸기를 ${gap}ms 사이로 두 번 눌러도 뒤의 다른 사람이 저장되지 않는다`, async ({ page, server }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await twiceOnFix(page, server, click, gap)
+      })
+    }
+    for (const width of [360, 768]) {
+      test(`${width}: 일정의 수업 줄을 ${gap}ms 사이로 두 번 눌러도 열린 명단의 사람이 저장되지 않는다`, async ({ page, server }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await twiceOnRow(page, server, click, gap)
+      })
+    }
+  }
+
+  test.describe('손가락', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } })
+    test('정정 창의 바꾸기를 두 번 두드린 것', ({ page, server }) => twiceOnFix(page, server, touch, 200))
+    test('일정의 수업 줄을 두 번 두드린 것', ({ page, server }) => twiceOnRow(page, server, touch, 200))
+  })
+
+  test('답이 늦어 명단이 한참 뒤에 나와도, 나온 바로 뒤에 같은 자리를 누른 것은 받지 않는다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const { fake, spot } = await openDay(page, server)
+    const slow = held(fake.usual.roster)
+    fake.answers.roster = slow.answer
+    await click(page, spot)
+    await page.waitForTimeout(900)
+    slow.release()
+    await expect(presents(page)).toHaveCount(10)
+    await painted(page)
+    await click(page, spot)
+    await passSecond(page)
+    expect(ids(fake)).toEqual([])
+    await click(page, spot)
+    await expect.poll(() => fake.sent.length).toBe(1)
+  })
+
+  test('쉬지 않고 여러 번 누르면 명단이 드러난 지 1초가 지난 것부터 받는다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const { fake, spot } = await openDay(page, server)
+    await click(page, spot)
+    for (let count = 0; count < 3; count += 1) {
+      await page.waitForTimeout(220)
+      await click(page, spot)
+    }
+    expect(ids(fake)).toEqual([])
+    for (let count = 0; count < 5 && fake.sent.length === 0; count += 1) {
+      await page.waitForTimeout(220)
+      await click(page, spot)
+    }
+    await expect.poll(() => fake.sent.length).toBe(1)
+  })
+
+  test('명단을 그리기 전에 화면이 멈추면, 멈춘 화면을 보고 누른 것은 다른 자리여도 받지 않는다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const { fake, behind, spot } = await openDay(page, server)
+    await page.evaluate(() => {
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector('[role=group][data-attendance]')) return
+        observer.disconnect()
+        const until = performance.now() + 1_500
+        while (performance.now() < until);
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    await click(page, spot)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    const other = middle(behind[5]!)
+    await click(page, other)
+    await passSecond(page)
+    expect(ids(fake)).toEqual([])
+    await click(page, other)
+    await expect.poll(() => ids(fake)).toEqual(['k14-b6'])
+  })
+
+  test('드러난 바로 뒤에도 다른 자리를 누른 것은 이어서 모두 받는다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const { fake, behind, spot } = await openDay(page, server)
+    await click(page, spot)
+    await expect(presents(page)).toHaveCount(10)
+    await painted(page)
+    const others = behind.map(middle).filter(({ y }) => Math.abs(y - spot.y) > 45 && y < 780)
+    expect(others.length).toBeGreaterThan(4)
+    for (const other of others) await click(page, other)
+    await expect.poll(() => fake.sent.length).toBe(others.length)
+  })
+
+  for (const [name, close] of [
+    ['바꾸기를 누른', (page: Page, run: Spot) => click(page, run)],
+    ['Esc로 닫은', (page: Page) => page.keyboard.press('Escape')],
+  ] as const) {
+    test(`정정 창에서 ${name} 바로 뒤에 다른 자리를 누른 것은 받고, 그 사람을 바로 고칠 수 있다`, async ({ page, server }) => {
+      await page.setViewportSize({ width: 360, height: 800 })
+      const { fake, run } = await openFix(page, server)
+      await close(page, run)
+      await expect(dialog(page)).toHaveCount(0)
+      await painted(page)
+      await tap(page, '최가상', '출석')
+      await expect.poll(() => ids(fake).includes('k14-b4')).toBe(true)
+    })
+  }
+
+  test('정정 창의 닫기를 두 번 누른 것도 뒤의 버튼을 누르지 않는다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const { fake, behind } = await openFix(page, server)
+    // 창의 높이에 따라 겹친다. 여기서는 닫기를 뒤의 버튼 위로 옮겨 그 모습을 만든다.
+    const spot = middle(behind[4]!)
+    await moveOver(dialog(page).getByRole('button', { name: '닫기' }), spot)
+    await click(page, spot)
+    await page.waitForTimeout(200)
+    await click(page, spot)
+    await passSecond(page)
+    expect(ids(fake)).toEqual([])
+    await click(page, spot)
+    await expect.poll(() => fake.sent.length).toBe(1)
+  })
+  /** 버튼을 이 자리로 옮긴다. */
+  const moveOver = (target: Locator, spot: Spot) =>
+    target.evaluate((element: HTMLElement, { x, y }) => {
+      const box = element.getBoundingClientRect()
+      element.style.cssText += `position: relative; z-index: 99; translate: ${x - box.x - box.width / 2}px ${y - box.y - box.height / 2}px;`
+    }, spot)
+
+  test('처리가 끝나 나가기 확인이 저절로 닫힌 바로 뒤에는 어디를 눌러도 받지 않고, 스스로 닫았으면 받는다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const fake = serveAttendance(server, [TEN])
+    const saves = held(fake.save)
+    fake.replies.set('k14-b1', saves.answer)
+    await openAsHead(page, server, { path: TEN_PATH })
+    await expectNow(page, '문가상', '확인 전')
+    const [, second, , , fifth] = (await boxes(presents(page))).map(middle)
+    await tap(page, '이샘플', '출석')
+    const back = page.getByRole('link', { name: '수업 일정으로' })
+    await back.click()
+    await drawn(dialog(page))
+    await button(page, '기다리기').click()
+    await expect(dialog(page)).toHaveCount(0)
+    await painted(page)
+    await click(page, second!)
+    await expect.poll(() => ids(fake)).toEqual(['k14-b1', 'k14-b2'])
+    await expect(roster(page).locator('[aria-pressed=true]')).toHaveCount(1)
+
+    await back.click()
+    await drawn(dialog(page))
+    saves.release()
+    await expect(dialog(page)).toHaveCount(0)
+    await painted(page)
+    await click(page, fifth!)
+    await rowsSettle(page)
+    expect(ids(fake)).toEqual(['k14-b1', 'k14-b2'])
+    await click(page, fifth!)
+    await expect.poll(() => ids(fake)).toEqual(['k14-b1', 'k14-b2', 'k14-b5'])
+  })
+
+  test('회원 상세에서 수업으로 가는 링크를 두 번 누른 것도, 뒤로 돌아온 화면도 같다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 768, height: 800 })
+    useMembers(server, [{ ...personOf('m6'), bookings: [booking('k14', '2027-01-12', '19:00', '저녁 매트 베이직')] }])
+    const fake = serveAttendance(server, [TEN])
+    await openAsHead(page, server, { path: TEN_PATH })
+    await expectNow(page, '문가상', '확인 전')
+    const spots = (await boxes(presents(page))).map(middle)
+    await page.goto('/centers/c1/members/m6')
+    const link = page.locator('a[href*="/classes/k14"]').filter({ visible: true }).first()
+    await link.scrollIntoViewIfNeeded()
+    await moveOver(link, spots[3]!)
+    await click(page, spots[3]!)
+    await page.waitForTimeout(200)
+    await click(page, spots[3]!)
+    await expect(presents(page)).toHaveCount(10)
+    await passSecond(page)
+    expect(ids(fake)).toEqual([])
+
+    await page.goBack()
+    await expect(roster(page)).toHaveCount(0)
+    await page.goForward()
+    await expect(presents(page)).toHaveCount(10)
+    await painted(page)
+    await click(page, spots[5]!)
+    await expect.poll(() => ids(fake)).toEqual(['k14-b6'])
+  })
+
+  test('거절돼 다시 열린 화면에서 같은 자리에 온 다른 사람을 이어 누른 것은 받지 않는다', async ({ page, server }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const fake = serveAttendance(server, [TEN])
+    fake.replies.set('k14-b4', (route) => {
+      fake.cancelled.add('k14-b2')
+      return reject(403, 'ACCESS_DENIED')(route)
+    })
+    await openAsHead(page, server, { path: TEN_PATH })
+    await expectNow(page, '문가상', '확인 전')
+    const spot = middle((await boxes(presents(page)))[3]!)
+    await click(page, spot)
+    await expect(page.getByRole('status').filter({ hasText: '출석을 저장하지 못해 권한을 다시 확인했어요' })).toBeVisible()
+    await expect(presents(page)).toHaveCount(9)
+    await painted(page)
+    await click(page, spot)
+    await passSecond(page)
+    expect(ids(fake)).toEqual(['k14-b4'])
+    await click(page, spot)
+    await expect.poll(() => ids(fake)).toEqual(['k14-b4', 'k14-b5'])
   })
 })
 

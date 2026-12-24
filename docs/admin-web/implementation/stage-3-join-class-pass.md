@@ -39,7 +39,7 @@
 | `src/command/use-command.ts` | 화면이 쓰는 훅. 끝난 뒤 화면이 넘어갈 때까지 막기, 늦게 안 완료 알리기 |
 | `src/command/repeat-press.ts` | 끝난 뒤 똑같은 것을 거듭 누르는지, 보내는 내용으로 가르기 |
 | `src/access/check-suspended.ts`, `suspended-notice.ts` | 변경이 409로 거절된 뒤 센터가 정지됐는지 확인하기와 그 안내. 3-2와 3-3부터 쓴다 |
-| `src/ui/opening-press.ts` | 창을 연 누름에 이어진 누름인지 가르기. 창의 틀(`DialogFrame.tsx`)이 쓴다 |
+| `src/ui/opening-press.ts` | 창을 연 누름에 이어진 누름인지 가르기. 창의 틀(`DialogFrame.tsx`)이 쓴다. 4-1에서 누른 것이 사라지고 드러난 버튼을 이어 누른 것인지 가르기를 더했다 |
 | `src/ui/SmallDialog.tsx` | 휴대폰에서도 가운데에 뜨는 작은 창의 틀 |
 | `src/ui/ConfirmDialog.tsx` | 요약, 생기는 일, 미리 알릴 말, 처리 중, 일시 장애, 그사이 바뀜, 결과 모름. 휴대폰에서 화면 전체이고, `small`을 주면 `SmallDialog`의 틀을 쓴다([쓰는 창](../implementation-plan.md#layout)) |
 | `src/ui/ReasonField.tsx` | 앱 관리자 사유 칸 |

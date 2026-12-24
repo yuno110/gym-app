@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type RefObject } from 'react'
 import { afterPaint } from '@/lib/after-paint'
+import { isClosedByUser, isPressThrough } from '@/ui/opening-press'
 
 /** 배치가 바뀐 지 이만큼 지나지 않아 누르기 시작한 것은 바뀌기 전의 화면을 보고 누른 것일 수 있다. */
 const SETTLE_MS = 500
@@ -24,6 +25,18 @@ type Shot = {
   layout: Layout
   /** 화면에서의 자리 */
   places: Map<Element, DOMRect>
+}
+
+/** 명단이 화면에 드러난 것 */
+type Shown = {
+  /** 명단이 나오거나 덮고 있던 창이 닫힌 것이 화면에 그려진 때. 그 전에는 Infinity다. */
+  at: number
+  /** 창에 덮여 있다. */
+  covered?: boolean
+  /** 덮고 있던 창이 저절로 닫혔다. 처리가 끝나면 스스로 닫히는 나가기 확인이 그렇다. */
+  byItself?: boolean
+  /** 그려지기를 기다리는 중이다. 부르면 그만둔다. */
+  stop?: () => void
 }
 
 type Spot = { clientX: number; clientY: number }
@@ -67,6 +80,10 @@ function downOf({ pointerId, detail }: Partial<PointerEvent>): Down | undefined 
  * 손가락은 대고 있는 사이 화면이 움직이면 뗄 때 그 자리에 온 버튼이 눌린다. 그래서 배치가 그대로여도 다른 출석 버튼이나
  * 명단 밖(닫히는 창 등)에서 누르기 시작한 것은 받지 않는다. 마우스는 브라우저가 같은 버튼에서 뗀 것만 준다.
  *
+ * 명단이 새로 나왔거나 덮고 있던 창이 닫힌 것은 배치가 바뀐 것으로 세지 않는다. 그때는 앞에 누른 것이 사라지고 드러난
+ * 버튼을 같은 자리에서 이어 누른 것만 받지 않는다(isPressThrough). 일정의 줄이나 창의 버튼을 두 번 누른 것이 다른 사람의
+ * 출석이 되지 않고, 다른 자리를 누른 것은 바로 받는다. 창이 저절로 닫혔으면 0.5초 동안 어디를 눌러도 받지 않는다.
+ *
  * 버튼이 화면에서 움직인 까닭은 가리지 않는다. 위쪽에 안내가 생기거나 아래쪽이 짧아지면 브라우저도 스크롤을 맞추므로
  * 사용자가 스크롤한 만큼을 알아낼 수 없다. 그래서 배치가 바뀐 바로 그때 스크롤하던 사람의 누름은 0.5초 동안 받지 않을 수
  * 있다. 배치가 그대로면 움직인 것은 사용자가 스크롤한 것뿐이라 언제나 받는다.
@@ -79,8 +96,24 @@ export function useSteadyPress(box: RefObject<HTMLElement | null>) {
   const shots = useRef<Shot[]>([])
   /** 이때부터 바뀐 것만 남아 있다. 이보다 앞을 봐야 하는 누름은 견줄 수 없다. */
   const knownFrom = useRef<number>(null)
+  const shown = useRef<Shown>({ at: Infinity })
+
+  /** 명단이 드러나거나 창에 덮인 것을 적는다. */
+  const noteShown = useCallback(() => {
+    const { at, covered, stop } = shown.current
+    // 창이 열려 있으면 그 밖을 화면 읽기 프로그램에서 숨긴다. 옆에 뜨는 메뉴는 명단을 덮지 않아 숨기지 않는다.
+    if (box.current?.closest('[aria-hidden=true]')) {
+      stop?.()
+      shown.current = { at: Infinity, covered: true }
+    } else if (at === Infinity && !stop) {
+      shown.current.stop = afterPaint(() => {
+        shown.current = { at: performance.now(), byItself: covered && !isClosedByUser() }
+      })
+    }
+  }, [box])
 
   const measure = useCallback(() => {
+    noteShown()
     const now = performance.now()
     // 처음 잰 뒤에 누르기 시작한 것이면 그 앞의 0.5초는 묻지 않는다. 그때는 명단이 없었다.
     knownFrom.current ??= now - SETTLE_MS
@@ -94,7 +127,7 @@ export function useSteadyPress(box: RefObject<HTMLElement | null>) {
     const forgotten = all.findLast(({ changed, shownAt }) => changed && shownAt <= now - KEEP_MS)
     if (forgotten) knownFrom.current = forgotten.shownAt
     shots.current = sinceChange(all, now - KEEP_MS)
-  }, [box])
+  }, [box, noteShown])
 
   // 줄의 차례만 바뀌면 크기가 그대로라 그릴 때마다 잰다. 브라우저가 스크롤을 맞춘 뒤의 자리를 본다.
   useLayoutEffect(() => afterPaint(measure))
@@ -107,8 +140,14 @@ export function useSteadyPress(box: RefObject<HTMLElement | null>) {
     const quietly = { capture: true, passive: true }
     window.addEventListener('scroll', measure, quietly)
     window.addEventListener('resize', measure)
+    // 창은 body의 바로 아래에 생기고 사라진다. 다른 부품이 연 창은 명단을 다시 그리지 않는다.
+    const dialogs = new MutationObserver(measure)
+    dialogs.observe(document.body, { childList: true })
     return () => {
       observer.disconnect()
+      dialogs.disconnect()
+      shown.current.stop?.()
+      shown.current = { at: Infinity }
       window.removeEventListener('scroll', measure, quietly)
       window.removeEventListener('resize', measure)
     }
@@ -118,14 +157,18 @@ export function useSteadyPress(box: RefObject<HTMLElement | null>) {
     onClickCapture: (event: MouseEvent) => {
       const button = event.target instanceof Element && event.target.closest(GUARDED)
       const down = downOf(event.nativeEvent)
-      if (!button || (event.detail === 0 && !down)) return
+      if (event.detail === 0 && !down) return
       // 방금 바뀌어 아직 재지 않은 것도 센다.
       measure()
+      // 버튼 옆을 누른 것도 물어 적어 둔다. 그다음에 버튼을 누른 것도 이어 누른 것이다.
+      const isThrough = isPressThrough(shown.current.at, event.currentTarget)
+      if (!button) return
       const from = (down?.at ?? event.timeStamp) - SETTLE_MS
       const seen = sinceChange(shots.current, from)
       const stayed = ({ places }: Shot) => [down ?? event, event].every((spot) => isInside(places.get(button), spot))
       const isSteady = from >= knownFrom.current! && (seen.length === 1 || seen.every(stayed))
-      if (isSteady && startedHere(down, button, box.current)) return
+      const isSurprise = isThrough || (shown.current.byItself && from < shown.current.at)
+      if (isSteady && !isSurprise && startedHere(down, button, box.current)) return
       event.preventDefault()
       event.stopPropagation()
     },
