@@ -21,12 +21,12 @@ import { SearchField } from '@/ui/SearchField'
 import { SplitView } from '@/ui/SplitView'
 import { StateBlock } from '@/ui/StateBlock'
 import { useListSearch } from '@/ui/use-list-search'
+import { useOpeningPress } from '@/ui/use-opening-press'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { DropButton } from './DropButton'
-import { dropNotice, useLostNotice, type Kept } from './notice-draft'
-import { ifMissing, UNSURE } from './notice-form'
+import { LostPublish, LostRemove, LostUpdate } from './LostNotices'
+import { dropNotice, useLostNotice } from './notice-draft'
 import { NoticeDetail } from './NoticeDetail'
-import { publishedLabel, useNotices } from './notices-queries'
+import { forgetNotice, publishedLabel, useNotices } from './notices-queries'
 
 const PAGE_SIZE = 50
 
@@ -48,6 +48,14 @@ export function NoticesPage() {
   const failed = isError && !isFetching
 
   const lost = useLostNotice(center.centerId)
+  const lostUpdate = useLostNotice(center.centerId, { task: 'update' })
+  /** 지워졌는지 모르는 공지. 목록을 보고 다른 공지를 열거나 목록을 다시 읽으면 안내를 거둔다. */
+  const lostRemove = useLostNotice(center.centerId, { task: 'delete' })
+  const isOpening = useOpeningPress(lostRemove)
+  // 확인창의 삭제를 이어 누른 것이 목록의 줄을 눌러도 안내는 남는다. 목록을 아직 읽지 못했어도 남긴다.
+  function endLostRemove() {
+    if (lostRemove && !isFetching && !failed && !isOpening()) dropNotice(lostRemove)
+  }
   /** 열어 보니 지워져 있던 공지. 다른 공지를 열거나 목록을 다시 읽으면 안내를 거둔다. */
   const [deletedId, setDeletedId] = useState<string | null>(null)
   if (deletedId !== null && announcementId !== undefined && announcementId !== deletedId) setDeletedId(null)
@@ -60,6 +68,7 @@ export function NoticesPage() {
   }
   function toFreshList() {
     setDeletedId(announcementId!)
+    forgetNotice(center.centerId, announcementId!)
     reload()
     void navigate(base, { replace: true })
   }
@@ -87,6 +96,7 @@ export function NoticesPage() {
                     label="공지 목록 다시 읽기"
                     onClick={() => {
                       setDeletedId(null)
+                      endLostRemove()
                       reload()
                     }}
                   />
@@ -100,8 +110,14 @@ export function NoticesPage() {
                   {!isFetching && !failed && <p>공지 목록을 새로 불러왔어요.</p>}
                 </Notice>
               )}
+              {lostRemove && <LostRemove lost={lostRemove} writable={writable} />}
+              {lostUpdate && lostUpdate.announcementId !== announcementId && (
+                <LostUpdate action={<ActionLink to={`${base}/${lostUpdate.announcementId}`}>공지 보기</ActionLink>}>
+                  “{lostUpdate.form.title}” 공지예요.
+                </LostUpdate>
+              )}
               {lost && (
-                <LostNotice
+                <LostPublish
                   lost={lost}
                   write={writable ? `${base}/new` : undefined}
                   onFound={() => {
@@ -148,6 +164,7 @@ export function NoticesPage() {
                           notice={notice}
                           to={`${base}/${notice.announcementId}`}
                           current={notice.announcementId === announcementId}
+                          onOpen={endLostRemove}
                         />
                       ))}
                     </ul>
@@ -202,35 +219,13 @@ function NewLink({ to, writable }: { to: string; writable: boolean }) {
   )
 }
 
-type LostProps = {
-  lost: Kept
-  /** 공지 작성의 주소. 다시 게시할 수 없으면 비운다. */
-  write: string | undefined
-  /** 목록에 있어 더 할 일이 없다. */
-  onFound: () => void
-}
+type RowProps = { notice: Announcements[number]; to: string; current: boolean; onOpen: () => void }
 
-/** 게시의 응답을 받지 못한 공지. 같은 공지가 목록에 있는지는 화면이 판정하지 않고 사용자가 보고 고른다. */
-function LostNotice({ lost, write, onFound }: LostProps) {
-  return (
-    <Notice tone="warn" title={UNSURE}>
-      {write && <p>{ifMissing(lost)}</p>}
-      {/* 휴대폰에서는 아이콘 자리까지 써서 두 버튼을 한 줄에 둔다. */}
-      <div className="mt-gym-8 flex flex-wrap gap-gym-8 max-sm:-ml-7.5">
-        <DropButton tone="neutral" of={lost} onDrop={onFound}>
-          목록에 있어요
-        </DropButton>
-        {write && <ActionLink to={write}>쓰던 내용 열기</ActionLink>}
-      </div>
-    </Notice>
-  )
-}
-
-function NoticeRow({ notice, to, current }: { notice: Announcements[number]; to: string; current: boolean }) {
+function NoticeRow({ notice, to, current, onOpen }: RowProps) {
   const { title, isPinned, publishedAt } = notice
   return (
     <ListRow current={current} className="flex items-start justify-between gap-gym-12">
-      <RowLink to={to} current={current} className="min-w-0 flex-1">
+      <RowLink to={to} current={current} onClick={onOpen} className="min-w-0 flex-1">
         <span className="block text-gym-body-16 font-bold">{title}</span>
         <span className="block text-gym-small-13 whitespace-nowrap text-gym-muted">
           <span className="max-sm:hidden">{publishedLabel(publishedAt)}</span>

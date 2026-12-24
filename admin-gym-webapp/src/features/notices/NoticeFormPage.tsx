@@ -34,6 +34,7 @@ import {
   ifMissingElsewhere,
   noticeFacts,
   noticeSchema,
+  PIN_HELP,
   publish,
   PUBLISHED,
   publishEffects,
@@ -61,7 +62,6 @@ const UNSEEN = {
 }
 /** 어느 공지의 안내인지 */
 const whichOne = ({ form }: Kept) => `“${form.title}” 공지예요.`
-const PIN_HELP = '고정하면 회원 앱 공지 목록 맨 위에 계속 보여요. 나중에 수정에서 풀 수 있어요.'
 
 /** AW-41 공지 작성. 결과를 모르는 게시만 다른 변경과 다르다. 막지 않고 목록에서 확인하게 한다. */
 export function NoticeFormPage() {
@@ -225,7 +225,7 @@ export function NoticeFormPage() {
         onSubmit={handleSubmit(() => setAsking(true))}
       >
         <ErrorSummary control={control} setFocus={setFocus} />
-        <NoticeFields control={control} pinHelp={PIN_HELP} day={today} />
+        <NoticeFields control={control} pinHelp={`${PIN_HELP} 나중에 수정에서 풀 수 있어요.`} day={today} />
         <FormBar note={note}>
           <ActionLink to={back} tone="neutral">
             취소

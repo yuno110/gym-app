@@ -74,3 +74,33 @@ test('센터를 바꾸면 비우고, 돌아와도 나오지 않는다. 늦게 �
   tab.chooseCenter(center('c1'))
   expect(kept()).toBeUndefined()
 })
+
+test('게시, 수정, 삭제에서 맡긴 것은 서로 섞이지 않고, 같은 공지에 다시 맡기면 앞의 것을 대신한다', async () => {
+  const { draft, keep, kept } = await openKept(HEAD)
+  const update = (announcementId: string) => ({ task: 'update', announcementId }) as const
+  const remove = { task: 'delete', announcementId: 'n1' } as const
+  const titleOf = (of?: Parameters<typeof draft.readNotice>[1]) => draft.readNotice('c1', of)?.form.title
+  keep()
+  draft.noticeKeeper('c1', { ...FORM, title: '첫 수정' }, true, update('n1'))()
+  draft.noticeKeeper('c1', { ...FORM, title: '다른 공지' }, true, update('n2'))()
+  draft.noticeKeeper('c1', { ...FORM, title: '지울 공지' }, true, remove)()
+  draft.noticeKeeper('c1', { ...FORM, title: '다음 수정' }, true, update('n1'))()
+  expect(kept()).toEqual(FORM)
+  expect([titleOf(update('n1')), titleOf(update('n2')), titleOf(update('n3')), titleOf(remove)]).toEqual([
+    '다음 수정',
+    '다른 공지',
+    undefined,
+    '지울 공지',
+  ])
+  draft.dropNotice(draft.readNotice('c1', update('n1'))!)
+  expect(titleOf(update('n1'))).toBeUndefined()
+  // 지워진 공지에 하던 것만 모두 버린다.
+  draft.noticeKeeper('c1', FORM, true, update('n1'))()
+  draft.dropNoticesOf('n1')
+  expect([titleOf(update('n1')), titleOf(remove), titleOf(update('n2')), titleOf()]).toEqual([
+    undefined,
+    undefined,
+    '다른 공지',
+    '쓰던 제목',
+  ])
+})

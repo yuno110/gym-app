@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { EMPTY, noticeFacts, noticeInput, noticeSchema, publishEffects } from './notice-form'
+import { EMPTY, isSameNotice, noticeFacts, noticeForm, noticeInput, noticeSchema, publishEffects, remove, update } from './notice-form'
 
 const FORM = { title: '설 연휴 안내', body: '쉬어요.\n\n고맙습니다.', pin: 'off' }
 const problems = (form: typeof EMPTY) => {
@@ -39,4 +39,27 @@ test('확인창에는 본문의 앞 60자만 보이고 이모지를 반으로 �
   expect(noticeFacts({ ...FORM, pin: 'on' })[1]).toEqual({ name: '고정', lines: ['고정'] })
   expect(publishEffects({ ...FORM, pin: 'on' }).lines.at(-1)).toBe('회원 앱 공지사항 탭의 맨 위에 바로 보여요.')
   expect(publishEffects(FORM).lines.at(-1)).toBe('회원 앱 공지사항 탭에 바로 보여요.')
+})
+
+test('저장된 공지를 칸에 채웠다가 그대로 보내면 같은 값이고, 셋 가운데 하나만 달라도 바꾼 것이다', () => {
+  const saved = { title: ' 앞 공백', body: '본문\n', isPinned: true }
+  const form = noticeForm(saved)
+  expect(noticeInput(form)).toEqual(saved)
+  expect(isSameNotice(form, noticeForm(saved))).toBe(true)
+  for (const change of [{ title: '앞 공백' }, { body: '본문' }, { pin: 'off' }]) {
+    expect(isSameNotice(form, { ...form, ...change }), JSON.stringify(change)).toBe(false)
+  }
+})
+
+test('수정은 바꾸지 않은 값까지 셋을, 삭제는 어느 공지인지만 적고, 둘 다 서버에 결과를 묻지 않는다', () => {
+  expect(update('c1', 'n1', FORM)).toMatchObject({
+    operation: 'update_announcement',
+    input: { announcementId: 'n1', title: FORM.title, body: FORM.body, isPinned: false },
+    confirm: 'reread',
+    rereads: ['notices', 'notice'],
+  })
+  const notice = { announcementId: 'n1', title: '제목', body: '본문', isPinned: false, publishedAt: '2027-01-11T02:30:00Z' }
+  const command = remove('c1', notice)
+  expect(command).toMatchObject({ operation: 'delete_announcement', confirm: 'reread', rereads: ['notices'] })
+  expect(command.input).toEqual({ announcementId: 'n1' })
 })

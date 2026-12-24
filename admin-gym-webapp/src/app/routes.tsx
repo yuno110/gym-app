@@ -9,6 +9,7 @@ import { ClassNewPage } from '@/features/classes/ClassNewPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
+import { NoticeEditPage } from '@/features/notices/NoticeEditPage'
 import { NoticeFormPage } from '@/features/notices/NoticeFormPage'
 import { NoticesPage } from '@/features/notices/NoticesPage'
 import { PassNewPage } from '@/features/passes/PassNewPage'
@@ -106,7 +107,7 @@ export const router = createBrowserRouter([
               ]),
               need(['notice_manage'], [
                 { path: '/centers/:centerId/notices/new', element: <NoticeFormPage /> },
-                { path: '/centers/:centerId/notices/:announcementId/edit', element: notOpen('공지 수정') },
+                { path: '/centers/:centerId/notices/:announcementId/edit', element: <NoticeEditPage /> },
               ]),
               need(['head'], [
                 { path: '/centers/:centerId/settings', element: notOpen('예약 규칙 설정') },

@@ -1,11 +1,13 @@
 import { z } from 'zod'
-import { publishAnnouncement } from '../../../../contracts/generated/admin/sdk.gen.js'
-import type { AnnouncementResult } from '../../../../contracts/generated/admin/types.gen.js'
+import { deleteAnnouncement, publishAnnouncement, updateAnnouncement } from '../../../../contracts/generated/admin/sdk.gen.js'
+import type { AnnouncementDetail, AnnouncementResult } from '../../../../contracts/generated/admin/types.gen.js'
 import type { Command } from '@/command/run-command'
 import { addProblem, textProblem } from '@/forms/rules'
+import { rereadQueries } from '@/lib/query'
 import { trimEnds } from '@/lib/text'
 import type { Fact } from '@/ui/FactGrid'
 import { noticeKeeper, type Kept } from './notice-draft'
+import { forgetNotice } from './notices-queries'
 
 /** 빈 입력. 고칠 곳의 요약도 이 차례다. */
 export const EMPTY = { title: '', body: '', pin: 'off' }
@@ -18,6 +20,7 @@ export const PINS = [
   { id: 'off', name: '고정 안 함' },
   { id: 'on', name: '고정' },
 ]
+export const PIN_HELP = '고정하면 회원 앱 공지 목록 맨 위에 계속 보여요.'
 
 /** 앞뒤 공백까지 적은 그대로 보내므로 뺀 글자로 세지 않는다. */
 export const noticeSchema = z
@@ -31,6 +34,15 @@ export const isPinned = ({ pin }: Pick<NoticeForm, 'pin'>) => pin === 'on'
 
 /** 보낼 값. 앱 관리자도 사유를 보내지 않는다. */
 export const noticeInput = (form: NoticeForm) => ({ title: form.title, body: form.body, isPinned: isPinned(form) })
+
+/** 저장된 공지를 입력 칸의 값으로 */
+export const noticeForm = ({ title, body, isPinned }: Pick<AnnouncementDetail, 'title' | 'body' | 'isPinned'>): NoticeForm => ({
+  title,
+  body,
+  pin: isPinned ? 'on' : 'off',
+})
+
+export const isSameNotice = (a: NoticeForm, b: NoticeForm) => a.title === b.title && a.body === b.body && a.pin === b.pin
 
 /** 끝났을 때의 결과 알림 */
 export const PUBLISHED = '공지를 게시했어요. 등록된 회원에게 알림이 갔어요.'
@@ -58,6 +70,54 @@ export function publish(centerId: string, form: NoticeForm): Command<Announcemen
     lost: noticeKeeper(centerId, form, true),
     label: { name: trimEnds(form.title), done: PUBLISHED, unsure: UNSURE },
     send: (options, requestId) => publishAnnouncement({ ...options, path: { centerId }, body: { ...input, requestId } }),
+  }
+}
+
+export const SAVED = '공지를 저장했어요'
+/** 수정의 응답을 받지 못했을 때의 안내. 상세와 목록의 위쪽, 떠난 뒤의 결과 알림이 함께 쓴다. */
+export const SAVE_UNSURE = '저장됐는지 확인하지 못했어요. 지금 내용을 확인해 주세요.'
+
+/** 수정. 바꾸지 않은 값까지 셋을 모두 보낸다. 응답을 받지 못하면 고치던 글을 맡아 두고 공지를 다시 읽는다. */
+export function update(centerId: string, announcementId: string, form: NoticeForm): Command<AnnouncementResult> {
+  const input = noticeInput(form)
+  return {
+    operation: 'update_announcement',
+    centerId,
+    input: { announcementId, ...input },
+    confirm: 'reread',
+    rereads: ['notices', 'notice'],
+    lost: noticeKeeper(centerId, form, true, { task: 'update', announcementId }),
+    label: { name: trimEnds(form.title), done: SAVED, unsure: SAVE_UNSURE },
+    send: (options, requestId) =>
+      updateAnnouncement({ ...options, path: { centerId, announcementId }, body: { ...input, requestId } }),
+  }
+}
+
+export const REMOVED = '공지를 삭제했어요'
+/** 삭제의 응답을 받지 못했을 때의 안내 */
+export const REMOVE_UNSURE = '삭제됐는지 확인하지 못했어요. 목록에서 확인해 주세요.'
+export const ifLeft = ({ form }: Kept) => `“${form.title}” 공지가 남아 있으면 다시 삭제할 수 있어요.`
+
+/** 삭제. 되돌릴 수 없다. 응답을 받지 못하면 목록에서 알릴 공지를 맡아 둔다. */
+export function remove(centerId: string, notice: AnnouncementDetail): Command<AnnouncementResult> {
+  const { announcementId, title } = notice
+  const keep = noticeKeeper(centerId, noticeForm(notice), true, { task: 'delete', announcementId })
+  return {
+    operation: 'delete_announcement',
+    centerId,
+    input: { announcementId },
+    confirm: 'reread',
+    // 지워진 공지는 다시 읽지 않는다.
+    rereads: ['notices'],
+    forget: () => forgetNotice(centerId, announcementId),
+    lost: () => {
+      keep()
+      // 떠났다가 이 공지를 다시 열어 둔 화면이 지워졌는지 안다.
+      rereadQueries(centerId, ['notice'])
+    },
+    label: { name: trimEnds(title), done: REMOVED, unsure: REMOVE_UNSURE },
+    send: (options, requestId) =>
+      deleteAnnouncement({ ...options, path: { centerId, announcementId }, body: { requestId } }),
   }
 }
 

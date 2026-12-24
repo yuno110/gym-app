@@ -69,6 +69,7 @@ const SCREEN_NAMES: Record<string, string> = {
   PassNewPage: '수강권 등록',
   NoticesPage: '공지 목록',
   NoticeFormPage: '공지 작성',
+  NoticeEditPage: '공지 수정',
 }
 
 /**

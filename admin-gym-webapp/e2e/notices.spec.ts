@@ -147,12 +147,12 @@ test('AW-42 detail: 줄을 누르면 PC는 옆에, 휴대폰은 새 화면에 �
   await it.row('센터 이용 안내').click()
   await expect(page).toHaveURL(`${LIST}/n1`)
   await expect(it.name).toBeFocused()
-  await expect(it.detail).toHaveText(`센터 이용 안내고정2026-12-01 10:00 게시${NOTICES[0]!.body}`)
+  await expect(it.detail).toHaveText(`센터 이용 안내고정2026-12-01 10:00 게시수정${NOTICES[0]!.body}삭제하면 되돌릴 수 없어요.삭제`)
   await expect(it.row('센터 이용 안내')).toHaveAttribute('aria-current', 'true')
   const body = it.detail.getByText('수업 시작 10분 전까지')
   expect(await body.evaluate((element: HTMLElement) => element.innerText)).toBe(NOTICES[0]!.body)
-  // 수정과 삭제는 아직 없다.
-  await expect(it.detail.getByRole('button')).toHaveCount(0)
+  await expect(it.edit).toHaveAttribute('href', `${LIST}/n1/edit`)
+  await expect(it.remove).toHaveAccessibleDescription('삭제하면 되돌릴 수 없어요.')
   await look(page, WIDTHS)
   await page.setViewportSize(PHONE)
   await expect(it.list).toBeHidden()
@@ -184,10 +184,11 @@ test('본문과 제목의 <script>, 태그, 링크는 글자로만 보이고 실
   const it = parts(page)
   await expect(it.name).toHaveText(title)
   // 앞뒤 공백과 빈 줄까지 저장한 그대로다.
-  const shown = it.detail.locator('p').last()
+  const shown = it.detail.getByText('window.hacked')
   expect(await shown.evaluate((element) => [element.textContent, getComputedStyle(element).whiteSpace])).toEqual([body, 'pre-wrap'])
   expect(await shown.evaluate((element) => element.childElementCount)).toBe(0)
-  await expect(it.detail.locator('a, img, script')).toHaveCount(0)
+  await expect(it.detail.locator('img, script')).toHaveCount(0)
+  await expect(it.detail.getByRole('link')).toHaveText(['수정'])
   expect(await page.evaluate(() => 'hacked' in window)).toBe(false)
   await look(page, WIDTHS)
 })
@@ -298,10 +299,23 @@ test('AW-40 list-suspended, AW-42 detail-suspended: 정지 센터의 직원은 �
   await page.setViewportSize(PC)
   await it.row('설 연휴').click()
   await expect(it.name).toHaveText('설 연휴 휴무 안내')
+  await expect(it.edit).toHaveCount(0)
+  for (const name of ['수정', '삭제']) {
+    const blocked = it.detail.getByRole('button', { name })
+    await expect(blocked).toHaveAttribute('aria-disabled', 'true')
+    await expect(blocked).toHaveAccessibleDescription(SUSPENDED)
+    await blocked.click({ force: true })
+  }
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page).toHaveURL(`${LIST}/n2`)
   await look(page, WIDTHS)
-  // 앱 관리자는 정지 센터에서도 게시할 수 있다.
+  // 앱 관리자는 정지 센터에서도 게시하고 고치고 지울 수 있다.
   await openAsAppAdminInCenter(page, server, { path: LIST, suspended: true })
   await expect(it.write).toHaveAttribute('href', WRITE)
+  await page.setViewportSize(PC)
+  await it.row('설 연휴').click()
+  await expect(it.edit).toBeVisible()
+  await expect(it.remove).not.toHaveAttribute('aria-disabled', 'true')
 })
 
 test('AW-40 list-coach, AW-42 detail-coach: 공지 관리가 없는 코치에게는 공지 작성이 없다', async ({ page, server }) => {
@@ -317,5 +331,6 @@ test('AW-40 list-coach, AW-42 detail-coach: 공지 관리가 없는 코치에게
   await page.setViewportSize(PC)
   await parts(page).row('센터 이용 안내').click()
   await expect(parts(page).name).toHaveText('센터 이용 안내')
+  await expect(parts(page).detail.getByText(/^(수정|삭제|삭제하면 되돌릴 수 없어요\.)$/)).toHaveCount(0)
   await look(page, WIDTHS)
 })
