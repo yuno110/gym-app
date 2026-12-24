@@ -441,11 +441,11 @@ test.describe('AW-22 수업 상세', () => {
     await expect(roster(page).getByText('대기에서 확정')).toHaveCount(1)
     await expect(roster(page)).toContainText('대기 명단0/3명')
     await expect(info(page)).toHaveText(
-      '수업 정보리포머로 균형과 코어를 다지는 수업이에요.종류·강사그룹 필라테스, 이예시 강사예약 오픈2027-01-05(화) 19:00예약 마감2027-01-12(화) 18:30취소 마감2027-01-12(화) 18:00시작 전 알림2027-01-12(화) 18:00',
+      '수업 정보리포머로 균형과 코어를 다지는 수업이에요.종류·강사그룹 필라테스, 이예시 강사예약 오픈2027-01-05(화) 19:00예약 마감2027-01-12(화) 18:30취소 마감2027-01-12(화) 18:00시작 전 알림2027-01-12(화) 18:00이 수업으로 새로 개설',
     )
     // 뒤 단계의 버튼과 안내는 자리도 두지 않는다.
     await expect(detail(page).getByRole('button').filter({ visible: true })).toHaveCount(1)
-    await expect(detail(page).getByText(/폐강|수정|개설|대리 취소|체크할 수/)).toHaveCount(0)
+    await expect(detail(page).getByText(/폐강|수정|대리 취소|체크할 수/)).toHaveCount(0)
     expect(fake.calls.slice(-2).toSorted()).toEqual(['info', 'roster'])
     await look(page, DETAIL_WIDTHS)
   })

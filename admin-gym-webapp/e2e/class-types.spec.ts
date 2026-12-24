@@ -13,6 +13,7 @@ import {
   TYPES,
   TYPES_PATH,
 } from './fake/class-types'
+import { serveClasses } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
 import { menus, move } from './fake/frame'
 import { button } from './fake/login'
@@ -392,6 +393,7 @@ test('수업 관리 권한이 없는 코치에게는 메뉴도 만들기도 없�
 
 test('AW-24 types-from: 수업 개설에서 왔으면 만든 종류의 ID를 주소에 담아 개설로 돌아간다', async ({ page, server }) => {
   const fake = serveClassTypes(server)
+  serveClasses(server)
   await openAsHead(page, server, { path: FROM })
   await expect(rows(page)).toHaveCount(3)
   await expect(toClassNew(page)).toHaveAttribute('href', `${CLASS_NEW}?date=2027-01-14&copy=k3&template=g2`)
@@ -408,6 +410,7 @@ test('AW-24 types-from: 수업 개설에서 왔으면 만든 종류의 ID를 주
 
 test('적던 이름이 있으면 수업 개설로 돌아가기 전에 묻는다', async ({ page, server }) => {
   serveClassTypes(server)
+  serveClasses(server)
   await openAsHead(page, server, { path: FROM })
   await nameField(page).fill('   ')
   await toClassNew(page).click()
