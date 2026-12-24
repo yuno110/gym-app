@@ -16,6 +16,7 @@ const WIDTHS = [360, 768, 1440]
 const SCREENS = [[1440, 900], [1280, 720], [768, 1024], [360, 760]] as const
 const DETAIL = '/centers/c1/members/m12'
 const TOAST = '수강권을 등록했어요. 회원에게 알림이 가요.'
+const LATE = '앞서 보낸 것이 처리됐어요'
 const LOST = '등록됐는지 확인하지 못했어요. 다시 등록하지 마세요.'
 const HOW = '회원 상세에서 새 수강권이 보이는지 확인해 주세요.'
 const ACTIVE_ONLY = '등록된 회원에게만 수강권을 등록할 수 있어요.'
@@ -252,6 +253,37 @@ test('AW-30 new-types: 종류를 읽는 중이거나 읽지 못했거나 없으�
   expect(fake.sent()).toEqual([])
 })
 
+test('읽어 둔 종류가 있어도 새로 읽지 못했으면 이유를 보이고 막고, 다시 읽으면 푼다', async ({ page, server }) => {
+  const fake = servePasses(server)
+  await openAsHead(page, server, { path: passNew('m12') })
+  await expect(form(page).type('요가')).toBeVisible()
+  await move(page, DETAIL)
+  await expect(entry(page)).toBeVisible()
+  fake.types.answers.list = unavailable
+  await entry(page).click()
+  const it = form(page)
+  await expect(it.form.getByRole('alert')).toContainText('다시 시도')
+  await expect(it.type('요가')).toBeVisible()
+  await fillPass(page)
+  await expectReasonInView(page, it.submit, '수업 종류를 읽어야 등록할 수 있어요.')
+  await look(page, WIDTHS)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await it.submit.click({ force: true })
+  await it.name.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // 다시 읽는 동안에도 풀리지 않는다.
+  fake.types.answers.list = fake.types.usual.list
+  const held = server.hold('class-types')
+  await button(page, '다시 시도').click()
+  await held.arrived
+  await expect(it.submit).toHaveAccessibleDescription('수업 종류를 읽고 있어요.')
+  held.release()
+  await expect(it.submit).not.toHaveAttribute('aria-disabled')
+  await expect(it.type('요가')).toBeChecked()
+  expect(fake.sent()).toEqual([])
+})
+
 test('AW-30 new-inactive: 연결이 끊겼거나 탈퇴한 회원은 상세의 버튼도 이 화면도 막고 이유를 보인다', async ({ page, server }) => {
   const fake = servePasses(server)
   for (const id of ['m4', 'm8']) {
@@ -408,11 +440,20 @@ for (const [width, height] of [[1440, 900], [360, 760]] as const) {
     expect(fake.sent()).toEqual([])
     const box = (await run(page).boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    for (let count = 0; count < 8; count += 1) {
-      await page.mouse.down()
-      await page.mouse.up()
-      await page.waitForTimeout(80)
+    const press = async (times: number) => {
+      for (let count = 0; count < times; count += 1) {
+        await page.mouse.down()
+        await page.mouse.up()
+        await page.waitForTimeout(80)
+      }
     }
+    // 답이 곧바로 오면 두 번째 누름 전에 화면이 넘어가 막는지 알 수 없다. 답을 붙들고 누르고, 답이 오는 동안에도 누른다.
+    const held = server.hold('passes')
+    await press(6)
+    await held.arrived
+    expect(fake.sent()).toHaveLength(1)
+    held.release()
+    await press(4)
     await expect(toast(page, TOAST)).toBeVisible()
     await page.waitForTimeout(500)
     expect(fake.sent()).toHaveLength(1)
@@ -470,8 +511,66 @@ test('처리 중에 뒤로 갔다가 다시 들어와도 끝날 때까지 막혀
   held.release()
   await expect(cards(page)).toHaveCount(1)
   await expect(entry(page)).toBeVisible()
+  await expect(toast(page, LATE)).toHaveText(`${LATE}그룹 20회권 · ${TOAST}`)
+  await look(page, WIDTHS)
   expect(fake.sent()).toHaveLength(1)
 })
+
+/** 등록을 보내고 답이 오기 전에 회원 상세로 나간다. */
+async function leaveWhileRunning(page: Page, server: Parameters<typeof servePasses>[0]) {
+  await openAsHead(page, server, { path: DETAIL })
+  await entry(page).click()
+  await askPass(page)
+  const held = server.hold('passes')
+  await run(page).click()
+  await held.arrived
+  await page.goBack()
+  await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+  await expect(page).toHaveURL(DETAIL)
+  return held
+}
+
+test('같은 회원의 등록 화면에 다시 와 있을 때 앞의 등록이 끝나면, 적던 것은 두고 알리고 회원을 다시 읽는다', async ({ page, server }) => {
+  const fake = servePasses(server)
+  const held = await leaveWhileRunning(page, server)
+  await move(page, passNew('m12'))
+  await fillPass(page, '새로 적는 이름')
+  await expect(form(page).submit).toHaveText('등록하는 중')
+  const reads = server.calls().filter((call) => call === 'm12').length
+  held.release()
+  await expect(toast(page, LATE)).toHaveText(`${LATE}그룹 20회권 · ${TOAST}`)
+  await expect(form(page).submit).toHaveText('등록')
+  await expect(form(page).submit).not.toHaveAttribute('aria-disabled')
+  await expect(form(page).name).toHaveValue('새로 적는 이름')
+  await expect(page).toHaveURL(passNew('m12'))
+  await expect.poll(() => server.calls().filter((call) => call === 'm12').length).toBe(reads + 1)
+  await look(page, WIDTHS)
+  expect(fake.sent()).toHaveLength(1)
+})
+
+for (const [where, path] of [
+  ['다른 회원의 등록 화면', passNew('m7')],
+  ['다른 회원의 상세', '/centers/c1/members/m7'],
+  ['회원 목록', '/centers/c1/members'],
+] as const) {
+  test(`${where}에 가 있으면 앞의 등록이 끝나도 알리지 않는다`, async ({ page, server }) => {
+    const fake = servePasses(server)
+    const held = await leaveWhileRunning(page, server)
+    await move(page, path)
+    await expect(page.getByText('이샘플').first()).toBeVisible()
+    // PC에서는 목록이 상세 옆에 이미 보인다. 앞 화면이 사라진 뒤에 답이 오게 한다.
+    await expect(page.getByRole('button', { name: '등록하는 중' })).toHaveCount(0)
+    held.release()
+    await expect.poll(() => fake.sent().length).toBe(1)
+    await page.waitForTimeout(800)
+    // 기다리는 단언은 떴다가 사라진 알림도 없는 것으로 본다. 지금 바로 센다.
+    expect(await page.getByText(LATE).count()).toBe(0)
+    // 처리는 이어졌다.
+    await move(page, DETAIL)
+    await expect(cards(page)).toHaveCount(1)
+    expect(await page.getByText(LATE).count()).toBe(0)
+  })
+}
 
 test('일시 장애면 같은 요청으로 다시 시도해 한 번만 등록된다', async ({ page, server }) => {
   const fake = servePasses(server)
@@ -550,6 +649,55 @@ test('그사이 등록된 회원이 아니게 됐으면 이 화면으로 돌아�
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(server.calls()).toEqual(expect.arrayContaining(['passes', 'me', 'centers', 'm12', 'class-types']))
   expect(fake.sent()).toHaveLength(1)
+  await expect(form(page).name).toHaveValue('그룹 20회권')
+})
+
+test('거절돼 권한을 확인하고 돌아오면 적던 값이 있고, 없어진 종류만 빠지고, 다른 회원에게는 나오지 않는다', async ({ page, server }) => {
+  const fake = servePasses(server)
+  fake.answers.make = reject(403, 'ACCESS_DENIED')
+  await openAsHead(page, server, { path: passNew('m12') })
+  await askPass(page)
+  // 그사이 요가가 없어졌다.
+  const { list } = fake.types.usual
+  fake.types.answers.list = succeed([{ classTypeId: 't2', name: '그룹 필라테스', createdAt: '2025-02-24T13:05:00+09:00' }])
+  await run(page).click()
+  await expect(toast(page, '수강권을 등록하지 않았어요. 회원 상태와 수업 종류를 확인해 주세요.')).toBeVisible()
+  const it = form(page)
+  await expect(it.name).toHaveValue('그룹 20회권')
+  await expect(it.kind('횟수제')).toBeChecked()
+  await expect(it.from).toHaveValue('2027-01-12')
+  await expect(it.to).toHaveValue('2027-06-11')
+  for (const [field, value] of [[it.total, '20'], [it.cancel, '10'], [it.days, '14'], [it.count, '2']] as const) await expect(field).toHaveValue(value)
+  await expect(it.type('그룹 필라테스')).toBeChecked()
+  await expect(it.type('요가')).toHaveCount(0)
+  await look(page, WIDTHS)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // 고치지 않았어도 적던 것이라 나갈 때 묻는다. 나가면 다시 나오지 않는다.
+  await move(page, passNew('m7'))
+  await leave(page)
+  await expect(who(page)).toContainText('이샘플')
+  await expect(it.name).toHaveValue('')
+  fake.types.answers.list = list
+  await move(page, passNew('m12'))
+  await expect(who(page)).toContainText('황보샘플')
+  await expect(it.name).toHaveValue('')
+})
+
+test('거절된 뒤 되살린 값으로 다시 등록하면 그 값과 고른 종류가 간다', async ({ page, server }) => {
+  const fake = servePasses(server)
+  fake.answers.make = reject(403, 'ACCESS_DENIED')
+  await openAsHead(page, server, { path: passNew('m12') })
+  await askPass(page)
+  fake.types.answers.list = succeed([{ classTypeId: 't2', name: '그룹 필라테스', createdAt: '2025-02-24T13:05:00+09:00' }])
+  await run(page).click()
+  await expect(form(page).name).toHaveValue('그룹 20회권')
+  await expect(form(page).type('그룹 필라테스')).toBeVisible()
+  fake.answers.make = fake.make
+  await form(page).submit.click()
+  await run(page).click()
+  await expect(page).toHaveURL(DETAIL)
+  expect(fake.sent().at(-1)).toMatchObject({ name: '그룹 20회권', totalUses: 20, classTypeIds: ['t2'] })
 })
 
 test('그사이 수강권 관리 권한이 없어졌으면 첫 화면으로 간다', async ({ page, server }) => {
