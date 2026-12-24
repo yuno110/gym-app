@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { AdminCentersSuccess, ClassTypes, CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
+import type { AdminCentersSuccess, ClassTypes, ClassTypesSuccess, CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, disconnect, HEAD, reject, succeed } from './fake/auth'
 import {
   ASK_TYPE,
@@ -218,8 +218,27 @@ test('AW-24 types-ask-same: 확인창에서도 같은 이름이 있다고 알리
   await askType(page, ' 요가')
   await expect(confirm(page)).toHaveText(`${ASK_TYPE}같은 이름의 종류가 있어요.종류 이름요가${ONCE}취소만들기`)
   await expect(run(page)).toHaveAccessibleDescription('같은 이름의 종류가 있어요.')
+  // 오류가 아니므로 경고 색이 아니고, 나타나는 즉시 읽히지도 않는다.
+  await expect(confirm(page).getByRole('alert')).toHaveCount(0)
+  const head = confirm(page).getByRole('status')
+  await expect(head).toHaveText('같은 이름의 종류가 있어요.')
+  await expect(head).toHaveCSS('background-color', 'rgb(237, 239, 242)')
   await look(page, WIDTHS)
+  // 만들고 나서 창이 닫힐 때까지 보낸 이름과 안내가 그대로다.
+  const shown = await confirm(page).evaluateHandle((dialog) => {
+    const texts: string[] = []
+    new MutationObserver(() => texts.push(dialog.textContent)).observe(dialog, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    })
+    return texts
+  })
   await run(page).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const texts = await shown.jsonValue()
+  expect(texts.length).toBeGreaterThan(0)
+  for (const text of texts) expect(text).toContain('같은 이름의 종류가 있어요.종류 이름요가')
   // 이름이 같은 둘은 만든 때로 구별한다.
   await expect(rows(page).filter({ hasText: '요가' })).toHaveText([
     '요가2025-09-01 10:20에 만들었어요',
@@ -267,6 +286,56 @@ test('AW-24 types-unknown: 다듬은 이름이 같은 만들기만 막고, 목�
   await expect(notice).toBeVisible()
   await expect(makeButton(page)).toHaveAttribute('aria-disabled', 'true')
   expect(names(fake.sent())).toEqual(['발레', '발레핏'])
+})
+
+test('결과를 모르는 이름이 다시 읽은 목록에 있어도 그대로 만들 수 있다고 하지 않는다', async ({ page, server }) => {
+  const fake = serveClassTypes(server)
+  fake.answers.make = disconnect
+  server.always('commandResult', UNKNOWN)
+  await openAsHead(page, server, { path: TYPES_PATH })
+  await makeType(page, '발레')
+  await run(page, '돌아가기').click()
+  // 응답만 끊겼고 서버는 만들었다.
+  fake.answers.list = succeed<ClassTypesSuccess>([...TYPES, { ...TYPES[0]!, classTypeId: 't4', name: '발레' }])
+  const notice = page.getByRole('alert')
+  await notice.getByRole('button', { name: '다시 읽기' }).click()
+  await expect(rows(page)).toHaveCount(4)
+  await expect(notice).toHaveText(`${LOST}${HOW}다시 읽기`)
+  await expect(page.getByText(SAME)).toHaveCount(0)
+  await expect(makeButton(page)).toHaveAttribute('aria-disabled', 'true')
+  await look(page, WIDTHS)
+
+  // 막히지 않은 이름은 평소처럼 알린다.
+  await nameField(page).fill('요가')
+  await expect(notice).toHaveCount(0)
+  await expect(page.getByText(SAME)).toBeVisible()
+  await expect(makeButton(page)).not.toHaveAttribute('aria-disabled')
+  await nameField(page).fill(' 발레')
+  await expect(notice).toBeVisible()
+  await expect(page.getByText(SAME)).toHaveCount(0)
+})
+
+test('만드는 중인 이름이 다시 읽은 목록에 있어도 그대로 만들 수 있다고 하지 않는다', async ({ page, server }) => {
+  const fake = serveClassTypes(server)
+  await openAsHead(page, server, { path: TYPES_PATH })
+  await askType(page, '발레')
+  const held = server.hold('class-types')
+  await run(page).click()
+  await held.arrived
+  await move(page, '/centers/c1/members')
+  await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
+  // 서버는 만들었고 응답이 아직 오지 않았다.
+  fake.answers.list = succeed<ClassTypesSuccess>([...TYPES, { ...TYPES[0]!, classTypeId: 't4', name: '발레' }])
+  await move(page, TYPES_PATH)
+  await expect(rows(page)).toHaveCount(4)
+  await nameField(page).fill('발레')
+  await expect(makeButton(page)).toHaveText('만드는 중')
+  await expect(page.getByText(SAME)).toHaveCount(0)
+  await look(page)
+  // 끝난 것을 알았으면 같은 이름으로 하나 더 만들 수 있다.
+  held.release()
+  await expect(makeButton(page)).toHaveText('만들기')
+  await expect(page.getByText(SAME)).toBeVisible()
 })
 
 test('응답을 잃어도 서버에 물어 끝난 것을 알면 만든 것이다', async ({ page, server }) => {

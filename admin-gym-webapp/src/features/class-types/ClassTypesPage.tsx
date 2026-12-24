@@ -106,6 +106,9 @@ export function ClassTypesPage() {
   const failed = isError && !isFetching
   const writable = canWrite(center)
   const same = types !== undefined && hasSameName(types, name)
+  // 만든 뒤 칸을 비워도 닫히는 확인창에는 보낸 이름과 안내가 남는다.
+  const [asked, setAsked] = useState({ name, same })
+  if (asking && (asked.name !== name || asked.same !== same)) setAsked({ name, same })
   const lost = block === 'unknown' && !asking
   const changed = suspendedNotice(check, CREATE, CHANGED)
 
@@ -150,7 +153,8 @@ export function ClassTypesPage() {
             name="name"
             required
             {...NAME}
-            help={same ? '같은 이름의 종류가 있어요. 그대로 만들 수도 있어요.' : undefined}
+            // 막힌 이름은 방금 보낸 것이 목록에 나타난 것일 수 있다. 그대로 만들 수 있다고 하지 않는다.
+            help={same && !block ? '같은 이름의 종류가 있어요. 그대로 만들 수도 있어요.' : undefined}
           />
           <p id="type-once" className="mt-gym-8 text-gym-label-14 text-gym-muted">
             {ONCE}
@@ -222,9 +226,9 @@ export function ClassTypesPage() {
         command={command}
         onRun={() => command.run(createType(centerId, name))}
         words={CREATE}
-        heads={same ? ['같은 이름의 종류가 있어요.'] : undefined}
+        heads={asked.same ? ['같은 이름의 종류가 있어요.'] : undefined}
         headTone="plain"
-        facts={[{ name: '종류 이름', lines: [name] }]}
+        facts={[{ name: '종류 이름', lines: [asked.name] }]}
         note={ONCE}
         rejected={changed}
         howToCheck={HOW_TO_CHECK}
