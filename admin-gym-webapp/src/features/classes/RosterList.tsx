@@ -3,15 +3,13 @@ import { useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { Roster, RosterEntry } from '../../../../contracts/generated/admin/types.gen.js'
 import { allows } from '@/access/permissions'
-import { canWrite, useCenterScope } from '@/access/scope'
-import { useCommands } from '@/command/command-store'
+import { useCenterScope } from '@/access/scope'
 import { commandWords } from '@/command/command-words'
 import { useCommandBlock } from '@/command/use-command'
 import { CancelBookingDialog } from '@/features/bookings/CancelBookingDialog'
 import { CancelButton } from '@/features/bookings/CancelButton'
 import { CancelLost, CancelUnsure } from '@/features/bookings/CancelNotes'
-import { useCancelBooking } from '@/features/bookings/use-cancel-booking'
-import { SUSPENDED_NOTE_ID } from '@/frame/content'
+import type { CancelBooking } from '@/features/bookings/use-cancel-booking'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
@@ -24,7 +22,7 @@ import { canCheckAt, MARK_NAMES, type Mark } from './attendance-body'
 import { AttendanceButtons } from './AttendanceButtons'
 import { peopleLabel, showsWaiting, type AdminClass } from './class-phase'
 import { useSteadyPress } from './steady-press'
-import { isSavingAttendance, useAttendance, type Dropped, type Fix, type RefusedWhy, type RosterReads, type Tell } from './use-attendance'
+import { useAttendance, type Dropped, type Fix, type RefusedWhy, type RosterReads, type Tell } from './use-attendance'
 
 const MARKS = {
   present: { sign: '●', name: '출석', tone: 'text-gym-success' },
@@ -47,8 +45,6 @@ const DROPPED: Record<Dropped, string> = {
   unsure: '출석이 저장됐는지 확인하지 못했어요.',
 }
 
-const CANCEL_DENIED = '예약을 취소하지 못해 권한을 다시 확인했어요'
-
 type Props = {
   roster: Roster
   /** 수업 정보를 읽지 못했으면 없다. 그때도 명단은 쓸 수 있다. */
@@ -56,8 +52,13 @@ type Props = {
   /** 서버가 수업 정보를 조회한 시각. 모르면 출석 버튼을 켜 둔다. */
   asOf?: string
   reads: RosterReads
-  /** 새로 읽지 못했다는 안내의 id */
-  staleId: string
+  cancel: CancelBooking
+  /** 정지됐는지 모를 때 대리 취소의 안내에 붙일 id */
+  unsureId: string
+  /** 출석과 대리 취소가 함께 막힌 까닭이 있는 곳의 id */
+  blockedBy?: string
+  /** 출석을 저장하는 동안 대리 취소가 막힌 까닭이 있는 곳의 id */
+  savingId?: string
   /** 상세의 제목. 취소한 줄이 사라지면 초점을 받는다. */
   titleRef: RefObject<HTMLElement | null>
   /** 보던 날짜와 보기. 거절돼 화면을 다시 열 때 이어 간다. */
@@ -67,27 +68,20 @@ type Props = {
 }
 
 /** 확정 명단과 대기 명단. 순서는 서버가 준 그대로다. */
-export function RosterList({ roster, cls, asOf, reads, staleId, titleRef, search, membersPath }: Props) {
+export function RosterList(props: Props) {
+  const { roster, cls, asOf, reads, cancel, unsureId, savingId, titleRef, search, membersPath } = props
   const { confirmed, waiting } = roster
   const [opened, setOpened] = useState<string | null>(null)
-  const [beforeId, savingId, unsureId] = [useId(), useId(), useId()]
+  const beforeId = useId()
   const center = useCenterScope()!
   const cancelled = cls !== undefined && cls.cancelledAt !== null
   const canMark = allows(center, 'attendance_write') && !cancelled
   const started = canCheckAt(roster, asOf)
 
-  const cancel = useCancelBooking({
-    path: `classes/${roster.classId}${search}`,
-    need: 'schedule_read',
-    notice: CANCEL_DENIED,
-  })
   // 취소할 예약은 회원을 읽어 견준다. 서버는 예약 관리를 회원 조회와 함께만 준다.
   const canCancel = allows(center, 'booking_manage', 'member_read') && !cancelled
-  const isSaving = useCommands((commands) => isSavingAttendance(commands, center.centerId, roster))
-  /** 출석과 대리 취소가 함께 막힌 까닭 */
-  const allBlockedBy = !canWrite(center) ? SUSPENDED_NOTE_ID : reads.failed ? staleId : cancel.unsure ? unsureId : undefined
-  const blockedBy = allBlockedBy ?? (started ? undefined : beforeId)
-  const cancelBlockedBy = allBlockedBy ?? (isSaving ? savingId : undefined)
+  const blockedBy = props.blockedBy ?? (started ? undefined : beforeId)
+  const cancelBlockedBy = props.blockedBy ?? savingId
 
   /** 저장하지 않은 줄마다의 까닭. 그 줄을 다시 저장하면 빠진다. */
   const [refused, setRefused] = useState<ReadonlyMap<string, RefusedWhy>>(new Map())
@@ -135,11 +129,6 @@ export function RosterList({ roster, cls, asOf, reads, staleId, titleRef, search
       aside={confirmed.length > 0 && <Tally confirmed={confirmed} />}
     >
       <CancelUnsure id={unsureId} cancel={cancel} className="mb-gym-12" />
-      {canCancel && isSaving && (
-        <p id={savingId} className="sr-only">
-          출석을 저장하는 동안에는 대리 취소와 폐강을 할 수 없어요.
-        </p>
-      )}
       {canMark && (
         <div className="flex flex-col gap-gym-12 not-empty:mb-gym-12">
           {(['changed', 'taken'] as const).map(

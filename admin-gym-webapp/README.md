@@ -172,7 +172,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 받은 목록에서 찾기 | `useListSearch(목록, 찾을 글자)`가 준 `search`를 `SearchField`에 넘기고 `found`를 그린다. 건수도 `found`로 센다. 한글을 조합하는 중에 결과가 없으면 앞의 결과를 두었다가, 완성된 글자에서 0.3초 멈추면 없다고 한다. 끝 글자가 낱자음이나 낱모음이면 멈춰도 앞의 결과를 둔다(`src/lib/typing.ts`). 검색어를 주소나 저장소에 넣지 않는다 |
 | 서버에 묻는 검색 | `SearchField`에 `Search` 꼴의 값을 직접 만들어 넘긴다. `onChange`의 `composing`이 true면 아직 조합하는 중이다. 조합하는 중에도 0.3초 멈추면 보내고 읽는 동안에는 앞의 결과를 둔다. 결과가 없으면 끝 글자가 낱자음이나 낱모음이거나 그사이 더 적고 있을 때만 앞의 결과를 두고, 아니면 바로 없다고 한다. 회원 목록의 `useMemberSearch`와 `useMemberSearchResult`가 본보기다 |
 | 짧은 상태 표시 | `Chip` |
-| 이름과 값의 짝 | `FactGrid`. 확인창의 `facts`와 같은 모양이다 |
+| 이름과 값의 짝 | `FactGrid`. 확인창의 `facts`와 같은 모양이다. 값 아래의 흐린 설명은 `help`로 준다 |
 
 - 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`, 휴대폰에서도 작은 창은 `SmallDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
 - 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID와, 수업 일정·상세 주소의 `date`(YYYY-MM-DD)·`view`(`day`, `week`)는 뺀다). `look(page)`은 폭마다 넘침(따로 스크롤하는 자리의 안쪽까지), 누르는 영역 44px, axe를 본다.

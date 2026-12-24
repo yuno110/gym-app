@@ -6,8 +6,7 @@ import { allows } from '@/access/permissions'
 import { useCenterScope } from '@/access/scope'
 import { suspendedNotice } from '@/access/suspended-notice'
 import { callApi } from '@/api/client'
-import { errorHandling } from '@/api/errors'
-import type { ApiResult } from '@/api/result'
+import { errorHandling, isAccessDenied } from '@/api/errors'
 import { commandWords } from '@/command/command-words'
 import { useCommand, type CommandState } from '@/command/use-command'
 import { dropCenterQueries, rereadQueries } from '@/lib/query'
@@ -63,9 +62,6 @@ const SHOWN: Partial<Record<Step, CommandState>> = {
 }
 
 const IDLE: CommandState = { kind: 'idle' }
-
-const isDenied = (result: ApiResult<unknown>) =>
-  result.kind === 'rejected' && errorHandling(result.code) === 'recheck-access'
 
 /**
  * 대리 취소. 예약 줄이 모인 곳(명단, 회원 상세의 예약)에 하나 두고 창은 CancelBookingDialog로 그린다.
@@ -149,7 +145,7 @@ export function useCancelBooking(returnTo: ReturnTo) {
     const now = turn.current
     const result = await readMember(centerMemberId)
     if (turn.current !== now || result.kind === 'stale') return
-    if (isDenied(result)) return leave()
+    if (isAccessDenied(result)) return leave()
     if (result.kind !== 'success') return patch({ step: 'failed' })
     const review = findReview(result.data, bookingId)
     if (review?.cancelReview === cancelReview) return showForm({ review })
@@ -196,7 +192,7 @@ export function useCancelBooking(returnTo: ReturnTo) {
     if (turn.current !== now) return
     checking.current = false
     if (result.kind === 'stale') return
-    if (isDenied(result)) return leave()
+    if (isAccessDenied(result)) return leave()
     if (result.kind !== 'success') return patch({ step: 'not-checked' })
     const review = findReview(result.data, target.bookingId)
     const compared = compareReview(seen, review, note)

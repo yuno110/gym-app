@@ -39,6 +39,11 @@ export function errorHandling(code: string): ErrorHandling {
   return Object.hasOwn(HANDLING, code) ? HANDLING[code as CommonCode] : 'unknown'
 }
 
+/** 권한이 없거나 볼 수 없는 대상이다. 본인과 소속을 다시 확인한다. */
+export function isAccessDenied(result: ApiResult<unknown>): boolean {
+  return result.kind === 'rejected' && errorHandling(result.code) === 'recheck-access'
+}
+
 export function isSessionInvalid(result: ApiResult<unknown>): boolean {
   return result.kind === 'rejected' && errorHandling(result.code) === 'session-ended'
 }

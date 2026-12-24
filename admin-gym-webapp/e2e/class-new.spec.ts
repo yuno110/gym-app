@@ -1076,7 +1076,7 @@ test.describe('진입 버튼', () => {
     await expect(newLinks(page)).toHaveCount(1)
   })
 
-  test('AW-22 more: 1280px보다 좁으면 더보기 안에 복사 개설만 있고, 고르면 새 화면의 제목에 초점이 간다', async ({ page, server }) => {
+  test('AW-22 more: 1280px보다 좁으면 더보기 안에 복사 개설과 폐강이 있고, 고르면 새 화면의 제목에 초점이 간다', async ({ page, server }) => {
     serveClassNew(server)
     await openAsHead(page, server, { path: `${LIST}/k9` })
     for (const width of [360, 768, 1279]) {
@@ -1084,7 +1084,7 @@ test.describe('진입 버튼', () => {
       await expect(page.getByRole('link', { name: '이 수업으로 새로 개설' })).toHaveCount(0)
       await button(page, '더보기').click()
       const menu = page.getByRole('dialog', { name: '수업 더보기' })
-      await expect(menu).toHaveText('이 수업으로 새로 개설')
+      await expect(menu).toHaveText('이 수업으로 새로 개설폐강')
       await look(page, [width])
       await page.keyboard.press('Escape')
       await expect(button(page, '더보기')).toBeFocused()
@@ -1114,7 +1114,10 @@ test.describe('진입 버튼', () => {
     await openAsHead(page, server, { path: `${LIST}/k9` })
     await expect(page.getByText('명단은 계속 쓸 수 있어요.')).toBeVisible()
     await expect(page.getByText('새로 개설')).toHaveCount(0)
-    await expect(button(page, '더보기')).toHaveCount(0)
+    // 폐강은 수업 정보가 없어도 할 수 있다.
+    await resize(page, 768)
+    await button(page, '더보기').click()
+    await expect(page.getByRole('dialog', { name: '수업 더보기' })).toHaveText('폐강')
   })
 })
 

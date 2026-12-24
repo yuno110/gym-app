@@ -22,7 +22,7 @@
 | [4-5](#t4-5) | 공지 수정과 삭제 | 4-4 | AW-41, AW-42 |
 | [4-6](#t4-6) | 실제 서버로 처음부터 끝까지 | 4-1~4-5 | 위 전부 |
 
-4-1은 검증을 통과했다. 4-2는 구현했고 검증 전이다. 공지의 상태는 [구현계획 2절](../implementation-plan.md#stages)에 있다.
+4-1은 검증을 통과했다. 4-2는 첫 검증의 지적을 고쳤고 다시 검증하기 전이다. 4-3은 구현했고 검증 전이다. 공지의 상태는 [구현계획 2절](../implementation-plan.md#stages)에 있다.
 
 수업(4-1~4-3)과 공지(4-4~4-5)는 서로 다른 폴더라 나란히 할 수 있다. 4-2와 4-3은 같은 화면(AW-22)을 고치므로 차례로 한다.
 
@@ -171,7 +171,7 @@ X8의 `operation`은 `set_attendance`, `input`은 `bookingId`와 보낸 값 그�
 | 문구 | [4 수업 일정·상세](../flows/temp-phrases.md#4-수업-일정상세) |
 | 명세 | [CL 4절 폐강 확인창](../screen-specs-classes.md#aw-22) |
 
-**만들 파일** · `src/features/classes/CloseClassDialog.tsx`, `close-body.ts`. 고칠 파일 `ClassDetail.tsx`, `ClassInfo.tsx`
+**만든 파일** · `src/features/classes/CloseClassDialog.tsx`, `CloseClassButton.tsx`, `close-body.ts`, `use-close-class.ts`. 고친 파일 `ClassDetail.tsx`, `ClassInfo.tsx`, `RosterList.tsx`, `use-attendance.ts`, `src/features/bookings/use-cancel-booking.ts`, `src/ui/FactGrid.tsx`(값 아래의 흐린 설명 `help`), `src/api/errors.ts`(`isAccessDenied`)
 
 **부를 API** · `cancelClass` POST `…/classes/{classId}/cancel`, 수업 관리(`class_manage`)
 
@@ -189,6 +189,18 @@ X8의 `operation`은 `set_attendance`, `input`은 `bookingId`와 보낸 값 그�
 - 폐강 버튼은 수정·복사와 떨어뜨린다. 1280px 미만에서는 작업 3-4가 만든 더보기 안에 둔다. 수업 관리(`class_manage`)가 있을 때만 보인다.
 
 **오류** · `STATE_CHANGED`면 폐강되지 않은 것이다. 정지부터 확인하고 두 조회를 다시 읽어 새 인원으로 처음부터 확인받는다. 확정이 0명에서 1명으로 바뀌었으면 사유도 새로 받는다. 결과 모름이면 `cancelledAt`으로 본다. X8의 `operation`은 `cancel_class`, `input`은 `classId`와 보낸 값이다.
+
+**구현하며 정한 것**
+
+- 창을 여는 때의 두 조회는 화면의 캐시를 쓰지 않고 바로 읽는다. 창에 보인 인원을 그대로 보낸다. 보내기 직전에 다시 읽지는 않는다. 그사이 인원이 달라졌으면 앱 관리자는 서버가 거절하고, 직원은 인원을 보내지 않으므로 그대로 폐강된다.
+- 인원은 명단에서 세고, 명단을 읽지 못했거나 권한이 없으면 수업 정보의 인원을 쓴다. 수업 정보만 읽지 못했으면 명단의 시각과 인원으로 폼을 연다 [제안]. 둘 다 읽지 못했거나 두 응답의 시각이 다르면 "다시 시도"만 있다.
+- 여는 때 읽으니 이미 폐강했거나 끝났으면 폼 대신 `close-changed`를 보인다 [제안].
+- 거절된 뒤에는 앞의 인원과 사유를 이어 쓰지 않는다. 창을 닫고 다시 열어 처음부터 확인받는다. 사유를 서버가 받지 않은 것만 창에서 다시 받는다 [제안].
+- 한 화면의 변경은 서로를 막는다. 출석을 저장하는 동안에는 대리 취소와 폐강을, 대리 취소를 보내는 동안에는 폐강을 막는다. 폐강을 보내고 새 수업 정보가 올 때까지는 출석, 대리 취소, 폐강을 모두 막는다 [제안]. 떠났다 돌아온 화면에서도 같고, 어떻게 끝났든 다시 읽은 뒤에 푼다. 그래서 `useCancelBooking`을 `RosterList`에서 `ClassDetail`로 올렸다.
+- 결과를 모르면 폐강만 막는다. 다시 읽은 수업이 폐강돼 있으면 결과 모름 대신 "이미 폐강한 수업이에요."만 보인다 [제안].
+- 폐강 버튼은 수업 정보를 읽지 못했어도 있다. 그때 더보기에는 폐강만 있다.
+- 폐강했거나, 바뀌었거나, 결과를 모르면 창이 닫힌 뒤 초점은 상세의 제목이 받는다. 그냥 닫으면 그 폭에서 보이는 폐강이나 더보기 버튼이다.
+- 다시 읽는 것은 수업, 명단, 일정, 회원 상세다.
 
 **역할·정지·폭** · 정지 센터의 직원에게는 버튼을 막는다. 휴대폰은 확인창이 화면 전체다.
 

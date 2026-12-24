@@ -100,10 +100,11 @@ export function serveCancel(server: FakeAuth, { classes = WEEK, permissions = EV
   for (const { centerMemberId: id } of PEOPLE) {
     server.always(id, (route) => (cancelling.memberReplies.get(id) ?? member)(route))
   }
-  server.always('cancel', (route) => {
+  const onCancel: Answer = (route) => {
     const bookingId = idOf(route.request().url())
     sent.push({ bookingId, body: route.request().postDataJSON() as AdminCancelBody })
     return (cancelling.cancelReplies.get(bookingId) ?? cancel)(route)
-  })
-  return cancelling
+  }
+  server.always('cancel', onCancel)
+  return { ...cancelling, onCancel }
 }

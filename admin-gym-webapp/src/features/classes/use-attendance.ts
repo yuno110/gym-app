@@ -221,15 +221,23 @@ const useSavingValue = (key: string) =>
 
 type Saving = Pick<ReturnType<typeof useCommands.getState>, 'entries'>
 
-/** 이 명단의 출석을 하나라도 저장하고 있는지. 그동안 대리 취소(4-2)와 폐강(4-3)을 막는다. */
-export const isSavingAttendance = ({ entries }: Saving, centerId: string, { confirmed }: Pick<Roster, 'confirmed'>) =>
-  entries.some(
-    ({ phase, command }) =>
-      phase === 'running' &&
-      command.operation === 'set_attendance' &&
-      command.centerId === centerId &&
-      confirmed.some(({ bookingId }) => bookingId === command.input.bookingId),
-  )
+/** 이 명단의 예약에 그 동작을 하나라도 보내고 있는지 */
+const isRunning =
+  (operation: 'set_attendance' | 'admin_cancel_booking') =>
+  ({ entries }: Saving, centerId: string, { confirmed }: Pick<Roster, 'confirmed'>) =>
+    entries.some(
+      ({ phase, command }) =>
+        phase === 'running' &&
+        command.operation === operation &&
+        command.centerId === centerId &&
+        confirmed.some(({ bookingId }) => bookingId === command.input.bookingId),
+    )
+
+/** 출석을 저장하는 동안 대리 취소(4-2)와 폐강(4-3)을 막는다. */
+export const isSavingAttendance = isRunning('set_attendance')
+
+/** 예약을 대리 취소하는 동안 폐강(4-3)을 막는다. */
+export const isCancellingBooking = isRunning('admin_cancel_booking')
 
 /** 없는 예약이거나 권한이 없어졌다. 본인과 소속을 다시 확인하고 returnTo로 간다. */
 function useLeaveWhenDenied(denied: boolean, returnTo: ReturnTo) {
