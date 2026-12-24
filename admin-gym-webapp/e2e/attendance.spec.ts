@@ -20,6 +20,9 @@ const changed = reject(409, 'STATE_CHANGED')
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const NOT_SAVED = '저장하지 않았어요. 지금 값을 확인해 주세요.'
 const TAKEN = '그사이 출석이 바뀌었어요다른 사람이 먼저 체크해 명단을 다시 읽었어요. 지금 값을 확인해 주세요.'
+const CHANGED = '지금은 체크할 수 없는 예약이에요그사이 예약이 바뀌어 명단을 다시 읽었어요.'
+/** 저장하지 못한 채 명단에서 빠진 사람의 자리에 남는 한 줄 */
+const dropped = (name: string) => `${name} 님은 명단에서 빠졌어요. 출석을 저장하지 않았어요.`
 const UNSURE = '저장됐는지 확인하지 못했어요. 다시 누르지 말고 명단을 다시 읽어 확인해 주세요.'
 
 const roster = (page: Page) => page.getByRole('region', { name: '명단' })
@@ -309,7 +312,7 @@ test.describe('저장하지 못한 줄', () => {
 })
 
 test.describe('그사이 바뀜', () => {
-  test('AW-22 save-changed: 예약이 취소됐으면 줄이 빠지고 명단 위에 알린다', async ({ page, server }) => {
+  test('AW-22 save-changed: 예약이 취소됐으면 줄이 빠지고 명단 위와 그 자리에 알린다', async ({ page, server }) => {
     const fake = serveAttendance(server)
     fake.replies.set('k7-b7', (route) => {
       fake.cancelled.add('k7-b7')
@@ -317,9 +320,15 @@ test.describe('그사이 바뀜', () => {
     })
     await openAsHead(page, server, { path: LIVE_PATH })
     await mark(page, '한예제', '출석').click()
-    await expect(roster(page).getByRole('alert')).toHaveText('지금은 체크할 수 없는 예약이에요그사이 예약이 바뀌어 명단을 다시 읽었어요.')
+    await expect(roster(page).getByRole('alert')).toHaveText([CHANGED, dropped('한예제')])
     await expect(line(page, '한예제')).toHaveCount(0)
+    await expect(roster(page).getByText('7/8명')).toBeVisible()
     await expect(tally(page)).toHaveText('● 출석 3명✕ 결석 1명○ 확인 전 3명')
+    // 있던 자리에 버튼 없이 남는다.
+    const rows = roster(page).getByRole('listitem').filter({ hasText: /박견본|한예제|허보기/ })
+    await expect(rows.nth(-2)).toHaveText(dropped('한예제'))
+    await expect(rows.nth(-1)).toContainText('허보기')
+    await expect(rows.nth(-2).getByRole('button')).toHaveCount(0)
     await look(page, ALL_WIDTHS)
     await reload(page).click()
     await expect(roster(page).getByRole('alert')).toHaveCount(0)
@@ -336,7 +345,98 @@ test.describe('그사이 바뀜', () => {
     await expect(line(page, '한예제')).toHaveCount(0)
     await expect(roster(page).getByRole('alert')).toHaveCount(0)
     late.release()
-    await expect(roster(page).getByRole('alert')).toContainText('지금은 체크할 수 없는 예약이에요')
+    await expect(roster(page).getByRole('alert')).toHaveText([CHANGED, dropped('한예제')])
+  })
+
+  test('360: 잇달아 빠진 두 사람이 화면 안의 제자리에 각각 남고, 아래 줄은 움직이지 않는다', async ({ page, server }) => {
+    const fake = serveAttendance(server, [TEN])
+    for (const id of ['k14-b9', 'k14-b8']) {
+      fake.replies.set(id, (route) => {
+        fake.cancelled.add(id)
+        return changed(route)
+      })
+    }
+    await page.setViewportSize({ width: 360, height: 640 })
+    await openAsHead(page, server, { path: TEN_PATH })
+    await mark(page, '문가상', '결석').scrollIntoViewIfNeeded()
+    await tap(page, '노샘플', '출석')
+    await expect(page.getByText(dropped('노샘플'))).toBeInViewport({ ratio: 1 })
+    await rowsSettle(page)
+    const last = (await mark(page, '문가상', '출석').boundingBox())!
+    await tap(page, '허보기', '결석')
+    await expect(page.getByText(dropped('허보기'))).toBeInViewport({ ratio: 1 })
+    await expect(roster(page).getByRole('alert')).toHaveText([CHANGED, dropped('허보기'), dropped('노샘플')])
+    expect(Math.abs((await mark(page, '문가상', '출석').boundingBox())!.y - last.y)).toBeLessThan(2)
+    await expect(tally(page)).toHaveText('● 출석 0명✕ 결석 0명○ 확인 전 8명')
+    // 다른 줄을 저장해 명단을 다시 읽어도 남고, 손으로 다시 읽으면 사라진다.
+    await tap(page, '문가상', '출석')
+    await expectNow(page, '문가상', '출석')
+    await expect(roster(page).getByRole('alert')).toHaveCount(3)
+    await reload(page).click()
+    await expect(page.getByText('명단에서 빠졌어요')).toHaveCount(0)
+    await expect(roster(page).getByRole('alert')).toHaveCount(0)
+  })
+
+  test('한 명뿐이던 사람이 빠져도 이름을 남기고, 다른 화면에 다녀오면 남지 않는다', async ({ page, server }) => {
+    const alone = { ...TEN, confirmedCount: 1 }
+    const fake = serveAttendance(server, [alone])
+    fake.replies.set('k14-b1', (route) => {
+      fake.cancelled.add('k14-b1')
+      return changed(route)
+    })
+    await openAsHead(page, server, { path: TEN_PATH })
+    await mark(page, '이샘플', '출석').click()
+    await expect(page.getByText(dropped('이샘플'))).toBeVisible()
+    await expect(roster(page).getByText('확정 예약이 없어요')).toBeVisible()
+    await look(page, [360, 1440])
+    await page.getByRole('link', { name: '회원', exact: true }).first().click()
+    await expect(roster(page)).toHaveCount(0)
+    await page.goBack()
+    await expect(roster(page).getByText('확정 예약이 없어요')).toBeVisible()
+    await expect(page.getByText('이샘플')).toHaveCount(0)
+  })
+
+  test('센터를 바꿨다 돌아오면 빠진 사람의 이름이 남지 않는다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    server.always('c1', succeed<PlatformCenterSuccess>({ ...staffCenter('c1'), phone: '', openingHours: '', description: '' }))
+    fake.replies.set('k7-b7', (route) => {
+      fake.cancelled.add('k7-b7')
+      return changed(route)
+    })
+    await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await mark(page, '한예제', '출석').click()
+    await expect(page.getByText(dropped('한예제'))).toBeVisible()
+    for (const id of ['c2', 'c1']) {
+      const now = staffCenter(id === 'c2' ? 'c1' : 'c2')
+      await (await openSwitch(page, now)).getByRole('button', { name: `가상 센터 ${id}` }).click()
+      await expect(page).toHaveURL(`/centers/${id}/classes`)
+      await expect(page.getByText('명단에서 빠졌어요')).toHaveCount(0)
+    }
+    await page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '저녁 리포머 밸런스' }).click()
+    await expectNow(page, '허보기', '확인 전')
+    await expect(page.getByText('한예제')).toHaveCount(0)
+  })
+
+  test('거절을 확인하는 사이 손으로 다시 읽어도 저장하지 않았다고 알린다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    fake.replies.set('k7-b7', (route) => {
+      fake.marks.set('k7-b7', 'present')
+      return changed(route)
+    })
+    await openAsHead(page, server, { path: LIVE_PATH })
+    await expectNow(page, '한예제', '확인 전')
+    const suspended = server.hold('centers')
+    await tap(page, '한예제', '결석')
+    await suspended.arrived
+    const reads = fake.count('roster')
+    await reload(page).click()
+    await expect.poll(() => fake.count('roster')).toBe(reads + 1)
+    await expectNow(page, '한예제', '출석')
+    suspended.release()
+    await expect(roster(page).getByRole('alert')).toHaveText([TAKEN, NOT_SAVED])
+    // 알린 뒤에 다시 읽으면 거둔다.
+    await reload(page).click()
+    await expect(roster(page).getByRole('alert')).toHaveCount(0)
   })
 
   test('AW-22 save-taken: 여러 줄을 누른 뒤 1초 쉬고 거절된 줄을 다시 누르면 나간다', async ({ page, server }) => {
@@ -362,7 +462,8 @@ test.describe('그사이 바뀜', () => {
     await page.waitForTimeout(1_100)
     await mark(page, name, '결석').click()
     await expectNow(page, name, '결석')
-    await expect(line(page, name).getByRole('alert')).toHaveCount(0)
+    // 거절된 줄을 모두 다시 저장했으므로 명단 위의 안내도 사라진다.
+    await expect(roster(page).getByRole('alert')).toHaveCount(0)
     const own = fake.sent.filter(({ bookingId }) => bookingId === 'k7-b5').map(({ body }) => body.requestId)
     expect(new Set(own).size).toBe(2)
   })
@@ -397,6 +498,74 @@ test.describe('그사이 바뀜', () => {
     expect(second!.requestId).not.toBe(first!.requestId)
   })
 
+  test('거절된 줄이 둘이면 둘 다 다시 저장해야 명단 위의 안내가 사라진다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    for (const id of ['k7-b7', 'k7-b8']) {
+      fake.replies.set(id, (route) => {
+        fake.marks.set(id, 'present')
+        return changed(route)
+      })
+    }
+    await openAsHead(page, server, { path: LIVE_PATH })
+    await mark(page, '한예제', '결석').click()
+    await expect(line(page, '한예제').getByRole('alert')).toBeVisible()
+    await rowsSettle(page)
+    await mark(page, '허보기', '결석').click()
+    await expect(roster(page).getByRole('alert')).toHaveText([TAKEN, NOT_SAVED, NOT_SAVED])
+    fake.replies.clear()
+    // 이어 누른 것으로 보는 1초를 넘긴다.
+    await page.waitForTimeout(1_100)
+    await mark(page, '한예제', '결석').click()
+    await expectNow(page, '한예제', '결석')
+    await expect(roster(page).getByRole('alert')).toHaveText([TAKEN, NOT_SAVED])
+    await rowsSettle(page)
+    await mark(page, '허보기', '결석').click()
+    await expectNow(page, '허보기', '결석')
+    await expect(roster(page).getByRole('alert')).toHaveCount(0)
+  })
+
+  test('두 줄이 함께 정정으로 바뀌면 창은 하나만 열고, 다른 줄은 명단 위와 그 줄에 알린다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    server.always('c1', succeed<PlatformCenterSuccess>({ ...staffCenter('c1'), phone: '', openingHours: '', description: '' }))
+    const late = held(changed)
+    for (const id of ['k7-b7', 'k7-b8']) fake.replies.set(id, late.answer)
+    await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await tap(page, '한예제', '결석')
+    await tap(page, '허보기', '결석')
+    await expect.poll(() => fake.sent.length).toBe(2)
+    for (const id of ['k7-b7', 'k7-b8']) fake.marks.set(id, 'present')
+    late.release()
+    await expect(dialog(page).getByRole('alert')).toContainText('그사이 다른 사람이 출석을 체크했어요')
+    // 창 뒤의 명단은 읽히지 않으므로 창을 닫고 본다.
+    await expect(roster(page).locator('[aria-busy=true]')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(roster(page).getByRole('alert')).toHaveText([TAKEN, NOT_SAVED, NOT_SAVED])
+    await look(page, [360, 1440])
+    expect(fake.sent).toHaveLength(2)
+  })
+
+  test('사유가 거절됐는데 다른 줄의 사유 창이 열려 있으면 그 줄에 알린다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    const late = held(reject(400, 'INVALID_INPUT'))
+    fake.replies.set('k7-b1', late.answer)
+    await openAsAppAdminInCenter(page, server, { path: LIVE_PATH })
+    await mark(page, '이샘플', '결석').click()
+    await reason(page).fill('첫 사유')
+    await button(page, '바꾸기').click()
+    await expect(dialog(page)).toHaveCount(0)
+    await mark(page, '강예시', '출석').click()
+    await reason(page).fill('적던 사유')
+    late.release()
+    await expect(roster(page).locator('[aria-busy=true]')).toHaveCount(0)
+    await expect(dialog(page)).toContainText('강예시')
+    await expect(reason(page)).toHaveValue('적던 사유')
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(roster(page).getByRole('alert')).toHaveText([NOT_SAVED])
+    await expect(line(page, '이샘플').getByRole('alert')).toHaveText(NOT_SAVED)
+  })
+
   for (const width of [360, 1440]) {
     test(`${width}: 위쪽 줄에 안내가 생겨 줄이 밀린 바로 뒤에 옛 자리를 누른 것은 엉뚱한 사람에게 가지 않는다`, async ({ page, server }) => {
       const fake = serveAttendance(server)
@@ -429,6 +598,147 @@ test.describe('그사이 바뀜', () => {
       // 멈춘 뒤에 누른 것은 받는다.
       await tap(page, '허보기', '출석')
       await expectNow(page, '허보기', '출석')
+    })
+  }
+})
+
+test.describe('줄이 화면에서 움직인 바로 뒤', () => {
+  type Point = { x: number; y: number }
+  const middle = async (page: Page, name: string): Promise<Point> => {
+    const { x, y, width, height } = (await mark(page, name, '출석').boundingBox())!
+    return { x: x + width / 2, y: y + height / 2 }
+  }
+  const under = (page: Page, point: Point) =>
+    page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'), point)
+  /** 명단을 담고 스크롤하는 곳(문서나 상세 자리)을 끝까지 내린다. */
+  const toEnd = async (page: Page) => {
+    await roster(page).evaluate((element) => {
+      for (let box: Element | null = element; box; box = box.parentElement) box.scrollTop = box.scrollHeight
+    })
+    await drawn(page)
+  }
+  /** 옛 자리를 진짜 마우스로 누른다. 거기에 다른 사람의 버튼이 와 있어야 한다. */
+  async function pressOldPlace(page: Page, point: Point, nowThere: string) {
+    expect(await under(page, point)).toBe(nowThere)
+    await page.mouse.click(point.x, point.y)
+    await rowsSettle(page)
+  }
+  const bookings = (fake: ReturnType<typeof serveAttendance>) => [...new Set(fake.sent.map(({ bookingId }) => bookingId))]
+
+  for (const [width, height] of [[360, 760], [1440, 620]] as const) {
+    test(`${width}: 맨 아래에서 아래 줄이 빠져 위 줄이 내려오면 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
+      const fake = serveAttendance(server, [TEN])
+      await page.setViewportSize({ width, height })
+      await openAsHead(page, server, { path: TEN_PATH })
+      await expectNow(page, '문가상', '확인 전')
+      await toEnd(page)
+      const before = await middle(page, '한예제')
+      fake.cancelled.add('k14-b10')
+      await tap(page, '허보기', '출석')
+      await expect(line(page, '문가상')).toHaveCount(0)
+      await pressOldPlace(page, before, '김가상 출석')
+      expect(bookings(fake)).toEqual(['k14-b8'])
+      // 멈춘 뒤에 누른 것은 받는다.
+      await tap(page, '한예제', '출석')
+      await expectNow(page, '한예제', '출석')
+    })
+
+    test(`${width}: 맨 아래에서 안내가 사라져 위 줄이 내려오면 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
+      const fake = serveAttendance(server, [TEN])
+      fake.replies.set('k14-b10', unavailable)
+      await page.setViewportSize({ width, height })
+      await openAsHead(page, server, { path: TEN_PATH })
+      await mark(page, '문가상', '출석').click()
+      await expect(line(page, '문가상').getByRole('alert')).toBeVisible()
+      await toEnd(page)
+      await rowsSettle(page)
+      const before = await middle(page, '허보기')
+      fake.replies.delete('k14-b10')
+      await button(page, '문가상 출석 다시 시도').click()
+      await expect(line(page, '문가상').getByRole('alert')).toHaveCount(0)
+      await pressOldPlace(page, before, '한예제 출석')
+      expect(bookings(fake)).toEqual(['k14-b10'])
+      await tap(page, '허보기', '출석')
+      await expectNow(page, '허보기', '출석')
+    })
+
+    test(`${width}: 맨 아래에서 창이 높아져 줄이 내려와도 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
+      const fake = serveAttendance(server, [TEN])
+      await page.setViewportSize({ width, height })
+      await openAsHead(page, server, { path: TEN_PATH })
+      await expectNow(page, '문가상', '확인 전')
+      await toEnd(page)
+      const before = await middle(page, '허보기')
+      const pitch = before.y - (await middle(page, '한예제')).y
+      await page.setViewportSize({ width, height: height + pitch })
+      await pressOldPlace(page, before, '한예제 출석')
+      expect(bookings(fake)).toEqual([])
+      await tap(page, '허보기', '출석')
+      await expectNow(page, '허보기', '출석')
+    })
+
+    test(`${width}: 수업 정보만 새로 읽지 못해 위쪽에 안내가 생겨도 옛 자리를 누른 것을 받지 않는다`, async ({ page, server }) => {
+      const fake = serveAttendance(server, [TEN])
+      await page.setViewportSize({ width, height: 900 })
+      await openAsHead(page, server, { path: TEN_PATH })
+      await expectNow(page, '이샘플', '확인 전')
+      const late = held(unavailable)
+      fake.answers.info = late.answer
+      // 거절되면 명단과 수업 정보를 함께 다시 읽는다. 명단이 먼저 온다.
+      fake.replies.set('k14-b1', changed)
+      await tap(page, '이샘플', '출석')
+      await expect(line(page, '이샘플').getByRole('alert')).toHaveText(NOT_SAVED)
+      await rowsSettle(page)
+      // 밀리는 높이가 줄 간격과 달라, 버튼마다 위, 가운데, 아래를 적어 두고 다른 사람의 버튼이 온 자리를 고른다.
+      const old = await roster(page).getByRole('button', { name: /출석$/ }).evaluateAll((all) =>
+        all.flatMap((it) => {
+          const { x, y, width, height } = it.getBoundingClientRect()
+          return [6, height / 2, height - 6].map((down) => ({ x: x + width / 2, y: y + down, name: it.ariaLabel! }))
+        }),
+      )
+      late.release()
+      await expect(page.getByText('새로 읽지 못했어요', { exact: true })).toBeVisible()
+      const moved = await page.evaluate(
+        (old) =>
+          old.flatMap(({ x, y, name }) => {
+            const now = document.elementFromPoint(x, y)?.closest('button[aria-pressed=false]:not([aria-disabled])')?.ariaLabel
+            // 이미 보낸 이샘플이면 잘못 받아도 드러나지 않는다.
+            return now && now !== name && now !== '이샘플 출석' ? [{ x, y, now }] : []
+          })[0]!,
+        old,
+      )
+      await pressOldPlace(page, moved, moved.now)
+      expect(bookings(fake)).toEqual(['k14-b1'])
+      await tap(page, '강예시', '출석')
+      await expectNow(page, '강예시', '출석')
+    })
+
+    test(`${width}: 스크롤한 바로 뒤에 누른 것은 모두 받는다`, async ({ page, server }) => {
+      const fake = serveAttendance(server, [TEN])
+      await page.setViewportSize({ width, height: 500 })
+      await openAsHead(page, server, { path: TEN_PATH })
+      await expectNow(page, '이샘플', '확인 전')
+      const { x } = await middle(page, '이샘플')
+      await page.mouse.move(x - 120, 300)
+      let pressed = 0
+      for (const down of [220, 240, -200, 160]) {
+        const top = (await middle(page, '이샘플')).y
+        await page.mouse.wheel(0, down)
+        await expect.poll(async () => Math.abs((await middle(page, '이샘플')).y - top)).toBeGreaterThan(22)
+        // 화면 가운데에 있는 확인 전인 사람
+        const target = await roster(page).getByRole('button', { name: /출석$/, pressed: false }).evaluateAll((all) => {
+          const seen = all.find((it) => {
+            const { top, bottom } = it.getBoundingClientRect()
+            return top > 130 && bottom < 420 && !it.ariaDisabled
+          })!
+          const { x, y, width, height } = seen.getBoundingClientRect()
+          return { x: x + width / 2, y: y + height / 2 }
+        })
+        await page.mouse.click(target.x, target.y)
+        pressed += 1
+        await expect(roster(page).locator('[aria-pressed=true]')).toHaveCount(pressed)
+      }
+      expect(bookings(fake)).toHaveLength(4)
     })
   }
 })
@@ -569,4 +879,3 @@ test.describe('누를 수 있는 때와 역할', () => {
     await expect(roster(page).getByRole('group')).toHaveCount(0)
   })
 })
-

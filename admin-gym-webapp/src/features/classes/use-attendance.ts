@@ -27,11 +27,16 @@ export type Fix = {
   why?: 'late' | 'reason'
 }
 
+/** 저장하지 않은 까닭. changed는 체크할 수 없게 된 예약, taken은 다른 사람이 먼저 체크한 것이다. */
+export type RefusedWhy = 'changed' | 'taken'
+
 /** 줄이 명단에 알리는 것. 줄이 명단에서 빠져도 알려야 하므로 줄 밖에 둔다. */
 export type Tell = {
-  /** 저장하지 않았다. changed는 체크할 수 없게 된 예약, taken은 다른 사람이 먼저 체크한 것이다. */
-  refused: (why: 'changed' | 'taken') => void
-  fix: (fix: Fix) => void
+  refused: (bookingId: string, why: RefusedWhy) => void
+  /** 저장하고 새 명단까지 읽었다. 이 줄의 앞선 거절은 더 알릴 것이 없다. */
+  saved: (bookingId: string) => void
+  /** 사유 창을 연다. 이미 열려 있으면 적던 것을 두려고 열지 않고 false를 준다. */
+  fix: (fix: Fix) => boolean
 }
 
 /** 저장이 끝난 뒤 새로 읽은 명단을 기다린다. since보다 나중에 읽은 것만 바뀐 값이다. */
@@ -89,9 +94,12 @@ export function useAttendance({ entry, gone, classId, reads, returnTo, tell }: P
   useLayoutEffect(() => {
     if (!isRefused || handled.current === state) return
     handled.current = state
-    if (handling === 'fix-input' && sent.current?.seen) {
-      reset()
+    if (
+      handling === 'fix-input' &&
+      sent.current?.seen &&
       tell.fix({ bookingId, seen: sent.current.seen, value: sent.current.input.attendance, why: 'reason' })
+    ) {
+      reset()
       return
     }
     reread()
@@ -114,19 +122,18 @@ export function useAttendance({ entry, gone, classId, reads, returnTo, tell }: P
   useLayoutEffect(() => {
     if (!waiting || pending || told.current === waiting) return
     told.current = waiting
+    if (waiting.why === 'done') tell.saved(bookingId)
     if (waiting.why !== 'refused' || handling !== 'reread' || !sent.current) return
     const { seen, input } = sent.current
-    if (gone || attendance === seen) tell.refused('changed')
-    else if (byAppAdmin && seen === null && attendance && attendance !== input.attendance) {
-      // 앞 요청에 사유만 붙여 다시 보내지 않는다. 지금 값을 보이고 처음부터 새로 받는다.
-      tell.fix({ bookingId, seen: attendance, value: input.attendance, why: 'late' })
-    } else tell.refused('taken')
+    if (gone || attendance === seen) {
+      tell.refused(bookingId, 'changed')
+      return
+    }
+    // 앞 요청에 사유만 붙여 다시 보내지 않는다. 지금 값을 보이고 처음부터 새로 받는다.
+    const isLateFix = byAppAdmin && seen === null && attendance && attendance !== input.attendance
+    if (isLateFix && tell.fix({ bookingId, seen: attendance, value: input.attendance, why: 'late' })) return
+    tell.refused(bookingId, 'taken')
   }, [waiting, pending, handling, gone, attendance, byAppAdmin, bookingId, tell])
-
-  // 손으로 다시 읽으면 앞의 안내를 거둔다. 저장 중이거나 결과를 모르는 것은 그대로 막혀 있다.
-  useEffect(() => {
-    if (byHand) reset()
-  }, [byHand, reset])
 
   function send(seen: Mark | null, input: AttendanceInput) {
     sent.current = { seen, input }
@@ -139,6 +146,17 @@ export function useAttendance({ entry, gone, classId, reads, returnTo, tell }: P
 
   const isChecking = check.result === 'checking' && !check.rechecking
   const busy = state.kind === 'running' || block === 'running' || isChecking || (pending !== null && !readFailed)
+  const dropped = gone && !busy && (state.kind === 'rejected' || state.kind === 'busy')
+
+  // 손으로 다시 읽으면 앞의 안내를 거둔다. 저장 중이거나 결과를 모르는 것은 그대로 막혀 있다.
+  // 거절된 까닭을 아직 확인하고 있으면 남긴다. 거두면 저장하지 않은 것을 알리지 못한다.
+  const untold = useRef(false)
+  useLayoutEffect(() => {
+    untold.current = !dropped && (check.blocks || pending?.why === 'refused')
+  })
+  useEffect(() => {
+    if (byHand && !untold.current) reset()
+  }, [byHand, reset])
 
   function rowNote(): RowNote | null {
     if (busy) return null
@@ -166,6 +184,8 @@ export function useAttendance({ entry, gone, classId, reads, returnTo, tell }: P
     /** 이 줄만의 까닭으로 누를 수 없다. 까닭은 note에 있다. */
     blocked: busy || block !== null || pending !== null || check.blocks,
     note: rowNote(),
+    /** 저장하지 못한 채 명단에서 빠졌다. 그 자리에 이름과 함께 알린다. */
+    dropped,
     /** 앱 관리자가 이미 체크한 값을 바꾸려 하면 보내지 않고 사유 창을 연다. */
     press: (next: Mark) => {
       if (attendance && needsReason(byAppAdmin, attendance)) tell.fix({ bookingId, seen: attendance, value: next })

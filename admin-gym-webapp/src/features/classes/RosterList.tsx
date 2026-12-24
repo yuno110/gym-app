@@ -18,7 +18,7 @@ import { canCheckAt, MARK_NAMES, type Mark } from './attendance-body'
 import { AttendanceButtons } from './AttendanceButtons'
 import { peopleLabel, showsWaiting, type AdminClass } from './class-phase'
 import { useSteadyPress } from './steady-press'
-import { useAttendance, type Fix, type RosterReads, type Tell } from './use-attendance'
+import { useAttendance, type Fix, type RefusedWhy, type RosterReads, type Tell } from './use-attendance'
 
 const MARKS = {
   present: { sign: '●', name: '출석', tone: 'text-gym-success' },
@@ -27,7 +27,7 @@ const MARKS = {
 }
 const markOf = ({ attendance }: RosterEntry) => MARKS[attendance ?? 'none']
 
-const REFUSED = {
+const REFUSED: Record<RefusedWhy, { title: string; text: string }> = {
   changed: { title: '지금은 체크할 수 없는 예약이에요', text: '그사이 예약이 바뀌어 명단을 다시 읽었어요.' },
   taken: {
     title: '그사이 출석이 바뀌었어요',
@@ -61,22 +61,37 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
   const started = canCheckAt(roster, asOf)
   const blockedBy = !canWrite(center) ? SUSPENDED_NOTE_ID : reads.failed ? staleId : started ? undefined : beforeId
 
-  const [refused, setRefused] = useState<keyof typeof REFUSED | null>(null)
+  /** 저장하지 않은 줄마다의 까닭. 그 줄을 다시 저장하면 빠진다. */
+  const [refused, setRefused] = useState<ReadonlyMap<string, RefusedWhy>>(new Map())
+  const whys = new Set(refused.values())
   const [fix, setFix] = useState<Fix | null>(null)
+  /** 사유 창이 열려 있는지. 두 줄이 한꺼번에 열려고 해도 먼저 연 것을 안다. */
+  const fixing = useRef(false)
   const tell = useMemo<Tell>(
     () => ({
-      refused: setRefused,
-      // 다른 줄의 사유 창이 열려 있으면 적던 것을 두고 알리기만 한다.
-      fix: (next) => setFix((now) => now ?? next),
+      refused: (bookingId, why) => setRefused((now) => new Map(now).set(bookingId, why)),
+      saved: (bookingId) =>
+        setRefused((now) => (now.has(bookingId) ? new Map([...now].filter(([id]) => id !== bookingId)) : now)),
+      fix: (next) => {
+        if (fixing.current) return false
+        fixing.current = true
+        setFix(next)
+        return true
+      },
     }),
     [],
   )
-  if (reads.byHand && refused) setRefused(null)
+  // 손으로 다시 읽기 시작할 때만 거둔다. 읽는 사이에 새로 알게 된 거절은 남긴다.
+  const [wasByHand, setWasByHand] = useState(reads.byHand)
+  if (reads.byHand !== wasByHand) {
+    setWasByHand(reads.byHand)
+    if (reads.byHand) setRefused(new Map())
+  }
 
-  // 저장하는 사이 명단에서 빠진 줄도 남겨 결과를 받는다. 그리지는 않는다.
+  // 저장하는 사이 명단에서 빠진 줄도 제자리에 남겨 결과를 받는다. 저장하지 못했을 때만 그 자리에 알린다.
   const [known, setKnown] = useState(confirmed)
-  const gone = known.filter((it) => !confirmed.some(({ bookingId }) => bookingId === it.bookingId))
-  if (confirmed.some((it) => !known.includes(it))) setKnown([...confirmed, ...gone])
+  const rows = keepPlaces(known, confirmed)
+  if (rows.length !== known.length || rows.some((it, index) => it !== known[index])) setKnown(rows)
 
   const list = useRef<HTMLUListElement>(null)
   const steady = useSteadyPress(list)
@@ -93,10 +108,13 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
     >
       {canMark && (
         <div className="flex flex-col gap-gym-12 not-empty:mb-gym-12">
-          {refused && (
-            <Notice tone="warn" title={REFUSED[refused].title}>
-              <p>{REFUSED[refused].text}</p>
-            </Notice>
+          {(['changed', 'taken'] as const).map(
+            (why) =>
+              whys.has(why) && (
+                <Notice key={why} tone="warn" title={REFUSED[why].title}>
+                  <p>{REFUSED[why].text}</p>
+                </Notice>
+              ),
           )}
           {!started && confirmed.length > 0 && (
             <Notice id={beforeId} title="수업이 시작한 뒤에 출석을 체크할 수 있어요">
@@ -111,13 +129,13 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
       <ul
         ref={list}
         {...steady}
-        className={cn('max-sm:grid max-sm:gap-gym-8 sm:border-b sm:border-gym-line', confirmed.length === 0 && 'hidden')}
+        className="empty:hidden max-sm:grid max-sm:gap-gym-8 sm:border-b sm:border-gym-line"
       >
-        {[...confirmed, ...gone].map((entry) => (
+        {rows.map((entry) => (
           <Attendee
             key={entry.bookingId}
             entry={entry}
-            gone={gone.includes(entry)}
+            gone={!confirmed.includes(entry)}
             classId={roster.classId}
             memberPath={membersPath && `${membersPath}/${entry.centerMemberId}`}
             open={opened === entry.bookingId}
@@ -128,7 +146,10 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
             search={search}
             tell={tell}
             fix={fix?.bookingId === entry.bookingId ? fix : null}
-            onFixClose={() => setFix(null)}
+            onFixClose={() => {
+              fixing.current = false
+              setFix(null)
+            }}
           />
         ))}
       </ul>
@@ -160,6 +181,16 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
   )
 }
 
+/** 새 명단의 순서에, 앞서 있다가 빠진 줄을 바로 앞줄 다음에 끼운다. */
+function keepPlaces(known: RosterEntry[], confirmed: RosterEntry[]): RosterEntry[] {
+  const rows = [...confirmed]
+  const placeOf = (entry?: RosterEntry) => rows.findIndex(({ bookingId }) => bookingId === entry?.bookingId)
+  known.forEach((entry, index) => {
+    if (placeOf(entry) < 0) rows.splice(placeOf(known[index - 1]) + 1, 0, entry)
+  })
+  return rows
+}
+
 function Tally({ confirmed }: Pick<Roster, 'confirmed'>) {
   return (
     <ul
@@ -180,7 +211,7 @@ function Tally({ confirmed }: Pick<Roster, 'confirmed'>) {
 
 type AttendeeProps = {
   entry: RosterEntry
-  /** 명단에서 빠졌다. 결과를 받을 때까지 남아 있을 뿐 그리지 않는다. */
+  /** 명단에서 빠졌다. 저장하지 못했다고 알릴 때만 그린다. */
   gone: boolean
   classId: string
   memberPath?: string
@@ -198,6 +229,9 @@ type AttendeeProps = {
   onFixClose: () => void
 }
 
+const ROW_LOOK =
+  'flex min-h-15.5 items-center py-gym-8 max-sm:rounded-gym-16 max-sm:bg-gym-surface max-sm:pr-gym-12 max-sm:pl-gym-16 sm:min-h-gym-row-min sm:border-t sm:border-gym-line'
+
 /** 참석자 한 명. 휴대폰에서는 카드이고, 할 일이 있으면 이름을 눌러 펼친다. */
 function Attendee(props: AttendeeProps) {
   const { entry, gone, classId, memberPath, open, onToggle, canMark, blockedBy, reads, search, tell, fix, onFixClose } = props
@@ -209,7 +243,7 @@ function Attendee(props: AttendeeProps) {
     need: 'schedule_read',
     notice: '출석을 저장하지 못해 권한을 다시 확인했어요',
   } as const
-  const { busy, value, blocked, note, press, correct } = useAttendance({ entry, gone, classId, reads, returnTo, tell })
+  const { busy, value, blocked, note, dropped, press, correct } = useAttendance({ entry, gone, classId, reads, returnTo, tell })
   const mark = markOf(entry)
 
   function pressNote(onPress: () => void) {
@@ -221,7 +255,7 @@ function Attendee(props: AttendeeProps) {
   return (
     <>
       {!gone && (
-        <li className="flex min-h-15.5 flex-wrap items-center gap-x-gym-8 py-gym-8 max-sm:rounded-gym-16 max-sm:bg-gym-surface max-sm:pr-gym-12 max-sm:pl-gym-16 sm:min-h-gym-row-min sm:border-t sm:border-gym-line">
+        <li className={cn(ROW_LOOK, 'flex-wrap gap-x-gym-8')}>
           <div className="min-w-0 flex-1 sm:pt-gym-2">
             {memberPath ? (
               <>
@@ -282,6 +316,14 @@ function Attendee(props: AttendeeProps) {
               )}
             </div>
           )}
+        </li>
+      )}
+      {dropped && (
+        // 줄과 같은 높이라 아래 줄이 움직이지 않는다. 인원에는 세지 않는다.
+        <li className={ROW_LOOK}>
+          <p role="alert" className="text-gym-label-14 font-semibold text-gym-warn">
+            {name} 님은 명단에서 빠졌어요. 출석을 저장하지 않았어요.
+          </p>
         </li>
       )}
       <FixDialog
