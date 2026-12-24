@@ -1,7 +1,7 @@
 import { periodLabel } from '@/lib/datetime'
+import { passMark, type Pass } from '@/lib/pass-status'
 import { Chip } from '@/ui/Chip'
 import { Panel } from '@/ui/Panel'
-import { passMark, type Pass } from './pass-status'
 
 /** 회원 상세의 수강권 구역. 수강권 조회 권한이 있어 passes가 온 때만 그린다. */
 export function PassList({ passes, today }: { passes: Pass[]; today: string }) {

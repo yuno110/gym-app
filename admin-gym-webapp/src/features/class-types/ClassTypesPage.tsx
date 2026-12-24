@@ -17,6 +17,7 @@ import { FormBody, FormPane } from '@/forms/FormLayout'
 import { leaveNow } from '@/forms/leave-state'
 import { TextField } from '@/forms/TextField'
 import { useLeaveGuard } from '@/forms/use-leave-guard'
+import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { DetailBack } from '@/frame/DetailBack'
 import { dateOf, timeOf } from '@/lib/datetime'
 import { trimEnds } from '@/lib/text'
@@ -214,7 +215,7 @@ export function ClassTypesPage() {
             tone="primary"
             busy={block === 'running'}
             blocked={block === 'unknown' || check.blocks || !writable}
-            aria-describedby={lost ? 'type-lost' : changed ? 'type-changed' : writable ? 'type-once' : 'suspend-note'}
+            aria-describedby={lost ? 'type-lost' : changed ? 'type-changed' : writable ? 'type-once' : SUSPENDED_NOTE_ID}
             className="sm:first:ml-auto"
           >
             {block === 'running' ? CREATE.running : CREATE.run}

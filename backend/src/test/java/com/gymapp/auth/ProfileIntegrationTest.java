@@ -155,7 +155,7 @@ class ProfileIntegrationTest extends BookingIntegrationTestSupport {
 			assertThat(r.data().path("memberId").asString()).isEqualTo(id.toString());
 		}
 		assertThat(count("select count(*) from app.members where id=? and phone=? and name='새 이름' "
-				+ "and birth_date=? and gender='male'", id, normalized(phone), today().minusYears(14))).isOne();
+				+ "and birth_date=? and gender='male'", id, phone, today().minusYears(14))).isOne();
 		assertThat(count("select count(*) from app.command_results where request_id=? and actor_id=? "
 				+ "and operation='update_profile' and result_ref=? and result_code='OK'", key, id, id)).isOne();
 		assertThat(update(token, UUID.randomUUID(), profile("현재")).status()).isEqualTo(200);

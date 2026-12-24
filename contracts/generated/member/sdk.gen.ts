@@ -315,7 +315,7 @@ export const requestWithdrawal = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * 본인의 현재 프로필과 번호다. 센터 등록이 없어도 된다. phone은 8210 뒤 8자리이며 loginMethod는 항상 phone이다.
+ * 본인의 현재 프로필과 번호다. 센터 등록이 없어도 된다. phone은 010 뒤 8자리이며 loginMethod는 항상 phone이다.
  */
 export const getProfile = <ThrowOnError extends boolean = false>(options?: Options<GetProfileData, ThrowOnError>): RequestResult<GetProfileResponses, GetProfileErrors, ThrowOnError> => (options?.client ?? client).get<GetProfileResponses, GetProfileErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

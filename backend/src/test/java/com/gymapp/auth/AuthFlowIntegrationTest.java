@@ -64,7 +64,7 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 			try (ResultSet rs = ps.executeQuery()) {
 				assertThat(rs.next()).isTrue();
 				assertThat(rs.getString(1)).isEqualTo("member");
-				assertThat(rs.getString(2)).isEqualTo(normalized(phone));
+				assertThat(rs.getString(2)).isEqualTo(phone);
 				assertThat(rs.getBoolean(3)).as("비밀번호는 아직 없다").isTrue();
 				assertThat(rs.getString(4)).isEqualTo("member_app");
 				assertThat(rs.getString(5)).isEqualTo("sign_in");
@@ -81,7 +81,7 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 
 	@Test
 	void testNumberUsesFixedCodeButKeepsServerExpiry() throws Exception {
-		// 01 9장: 테스트 번호 821000000001 → 123456. 고정 인증번호도 180초 만료를 서버가 판정한다.
+		// 01 9장: 테스트 번호 01000000001 → 123456. 고정 인증번호도 180초 만료를 서버가 판정한다.
 		String phone = "01000000001";
 		this.clock.advance(Duration.ofMinutes(2)); // 다른 시험이 같은 번호를 썼어도 재요청 간격을 넘긴다
 		assertThat(sendOtp(phone, "sign_in").status()).isEqualTo(200);
@@ -114,7 +114,7 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 		assertThat(counter("gym.auth.otp.verify", "attempts_exceeded")).isEqualTo(exceededBefore + 1);
 		try (Connection c = deployConnection(); PreparedStatement ps = c.prepareStatement(
 				"select attempts, consumed_at is null from private.otp_challenges where phone = ?")) {
-			ps.setString(1, normalized(phone));
+			ps.setString(1, phone);
 			try (ResultSet rs = ps.executeQuery()) {
 				assertThat(rs.next()).isTrue();
 				assertThat(rs.getInt(1)).isEqualTo(5);
@@ -190,12 +190,12 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 		String phone = newPhone();
 		double before = counter("gym.auth.otp.send", "not_registered");
 		assertFailure(sendOtp(phone, "reset"), 409, "NOT_REGISTERED");
-		assertThat(this.sms.lastCode(normalized(phone), OtpPurpose.RESET)).isEmpty();
+		assertThat(this.sms.lastCode(phone, OtpPurpose.RESET)).isEmpty();
 		assertThat(counter("gym.auth.otp.send", "not_registered")).isEqualTo(before + 1);
 		// 거절도 34 에 남아(인증번호 없음) 재요청 간격·번호별 제한에 센다
 		try (Connection c = deployConnection(); PreparedStatement ps = c.prepareStatement(
 				"select outcome, code_hash is null, purpose from private.otp_challenges where phone = ?")) {
-			ps.setString(1, normalized(phone));
+			ps.setString(1, phone);
 			try (ResultSet rs = ps.executeQuery()) {
 				assertThat(rs.next()).isTrue();
 				assertThat(rs.getString(1)).isEqualTo("not_registered");
@@ -627,7 +627,7 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 		try (Connection c = deployConnection(); PreparedStatement ps = c.prepareStatement("""
 				select count(*) from private.password_failures
 				where kind = 'login' and phone = ? and cleared_at is null""")) {
-			ps.setString(1, normalized(phone));
+			ps.setString(1, phone);
 			try (ResultSet rs = ps.executeQuery()) {
 				rs.next();
 				return rs.getInt(1);
@@ -662,7 +662,7 @@ class AuthFlowIntegrationTest extends AuthIntegrationTestSupport {
 		try (Connection c = deployConnection(); PreparedStatement ps = c.prepareStatement("""
 				select count(*) from private.auth_sessions s join private.accounts a on a.id = s.account_id
 				where a.phone = ?""")) {
-			ps.setString(1, normalized(phone));
+			ps.setString(1, phone);
 			try (ResultSet rs = ps.executeQuery()) {
 				rs.next();
 				return rs.getInt(1);

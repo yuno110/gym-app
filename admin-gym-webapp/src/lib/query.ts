@@ -31,6 +31,12 @@ export type QueryName =
   | 'classes'
   | 'class'
   | 'classRoster'
+  // 3-2 등록 신청 목록, 이어 줄 예전 기록 후보, 펼친 후보의 예전 정보, 승인한 회원, 메뉴의 대기 건수
+  | 'joinRequests'
+  | 'linkCandidates'
+  | 'candidateMember'
+  | 'approvedLink'
+  | 'pendingCount'
 
 export type Condition = string | number | boolean | null
 

@@ -1,6 +1,6 @@
 # 관리자 웹 화면 상세 · 직원 관리와 업무 권한
 
-[화면 흐름 U34~44·46~102](screen-flows.md#premise)를 적용한다. 센터 계정의 [직원 계약](../backend/07-api-specification.md#staff-accounts)과 앱 관리자의 [추가 요청](backend-requests.md#platform)을 구분한다.
+[화면 흐름 U34~44·46~104](screen-flows.md#premise)를 적용한다. 센터 계정의 [직원 계약](../backend/07-api-specification.md#staff-accounts)과 앱 관리자의 [추가 요청](backend-requests.md#platform)을 구분한다.
 
 <a id="permissions"></a>
 

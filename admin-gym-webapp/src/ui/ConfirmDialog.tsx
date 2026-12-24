@@ -7,6 +7,7 @@ import { ActionButton } from './ActionButton'
 import { Bullet, BulletList } from './BulletList'
 import { CommandNotice } from './CommandNotice'
 import { DIALOG_BUTTON, PAGE_DIALOG_BUTTON } from './dialog-look'
+import { FactGrid, type Fact } from './FactGrid'
 import { Notice } from './Notice'
 import { PageDialog } from './PageDialog'
 import { ReasonField } from './ReasonField'
@@ -22,7 +23,7 @@ type Props = {
   onRun: (reason: string) => void
   words: CommandWords
   /** 무엇을 누구에게 하는지 */
-  facts?: { name: string; lines: string[] }[]
+  facts?: Fact[]
   /** 내용 아래의 한 줄 */
   note?: string
   /** 하면 생기는 일의 제목과 줄 */
@@ -162,22 +163,7 @@ function Body({ state, words, facts, note, effects, heads, headTone = 'warn', re
           ))}
         </div>
       )}
-      {facts && (
-        <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-gym-12 gap-y-gym-10 sm:grid-cols-[88px_minmax(0,1fr)] sm:gap-x-gym-16 sm:gap-y-gym-12">
-          {facts.map(({ name, lines }) => (
-            <div key={name} className="contents">
-              <dt className="text-gym-muted">{name}</dt>
-              <dd className="font-semibold">
-                {lines.map((line, index) => (
-                  <span key={index} className="block whitespace-pre-wrap">
-                    {line}
-                  </span>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {facts && <FactGrid facts={facts} />}
       {note && canRun && <p>{note}</p>}
       {effects && canRun && (
         <section className="flex flex-col gap-gym-8">

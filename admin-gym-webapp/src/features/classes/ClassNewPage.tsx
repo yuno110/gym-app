@@ -17,6 +17,7 @@ import { FormBar } from '@/forms/FormBar'
 import { Fields, FormBody, FormColumns, FormPane } from '@/forms/FormLayout'
 import { leaveNow } from '@/forms/leave-state'
 import { useLeaveGuard } from '@/forms/use-leave-guard'
+import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { DetailBack } from '@/frame/DetailBack'
 import { dateOf, dayLabel } from '@/lib/datetime'
 import { trimEnds } from '@/lib/text'
@@ -341,7 +342,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
             tone="primary"
             busy={block === 'running'}
             blocked={!writable || block === 'unknown' || check.blocks || choice.kind !== 'pick'}
-            aria-describedby={!writable ? 'suspend-note' : lost ? 'open-lost' : changed ? 'open-changed' : why && noteId}
+            aria-describedby={!writable ? SUSPENDED_NOTE_ID : lost ? 'open-lost' : changed ? 'open-changed' : why && noteId}
           >
             {block === 'running' ? OPEN.running : OPEN.run}
           </ActionButton>

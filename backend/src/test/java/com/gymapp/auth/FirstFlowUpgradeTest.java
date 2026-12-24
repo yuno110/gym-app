@@ -8,6 +8,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -192,9 +193,21 @@ class FirstFlowUpgradeTest {
 			s.execute("update app.center_settings set open_before_min=1051200");
 			everyColumn = allColumns(s);
 			String owners = functionOwners(s);
-			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			assertThat(Flyway.configure().dataSource(upgrade, USER, PASSWORD).schemas("flyway").target("39")
+					.load().migrate().migrationsExecuted).isOne();
 			assertThat(allColumns(s)).isEqualTo(everyColumn);
 			assertThat(functionOwners(s)).isEqualTo(owners);
+			checkPush(s);
+			seedOldPhones(s);
+			everyColumn = allColumns(s);
+			owners = functionOwners(s);
+			String rules = phoneRules(s);
+			assertThat(flyway.migrate().migrationsExecuted).isOne();
+			// 비교할 때 옛 번호의 82만 0으로 읽는다. 번호 밖의 값과 updated_at은 그대로다.
+			assertThat(allColumns(s)).isEqualTo(everyColumn);
+			assertThat(functionOwners(s)).isEqualTo(owners);
+			assertThat(phoneRules(s)).isEqualTo(rules.replace("8210", "010"));
+			checkDomesticPhones(s);
 			checkPush(s);
 			try (ResultSet rs = s.executeQuery("""
 					select (select count(*) from private.admin_memberships where account_id=k.id),
@@ -406,7 +419,8 @@ class FirstFlowUpgradeTest {
 				union.append(union.isEmpty() ? "" : " union all ").append(rs.getString(1));
 			}
 		}
-		return one(s, "select md5(string_agg(v,'|' order by v))||':'||count(*) from (" + union + ") z");
+		return one(s, "select md5(string_agg(v,'|' order by v))||':'||count(*) from (select replace(v,'\"phone\": \"8210','\"phone\": \"010') v from ("
+				+ union + ") y) z");
 	}
 
 	/** 발급된 기존 센터만 검색되고, 미발급 기존 센터의 회원은 내 센터에 그대로 남는다. */
@@ -794,13 +808,78 @@ class FirstFlowUpgradeTest {
 		assertThat(one(s, "select count(*)>0 from app.notifications n join app.push_devices d on d.member_id=n.member_id")).isEqualTo("t");
 	}
 
-	/** V39 전후에 모두 있는 함수의 소유자·실행 권한·보안 방식·설정. V39가 새로 만들거나 없앤 함수만 뺀다. */
+	/** V39와 V40 전후에 모두 있는 함수의 소유자·실행 권한·보안 방식·설정. V39가 새로 만들거나 없앤 함수만 뺀다. */
 	private static String functionOwners(Statement s) throws Exception {
 		return one(s, """
 				select string_agg(concat_ws(':',p.oid::regprocedure,p.proowner::regrole,p.proacl::text,p.prosecdef,p.proconfig::text,p.provolatile),
 				    E'\n' order by p.oid::regprocedure::text)
 				  from pg_proc p where p.pronamespace in ('core'::regnamespace,'private'::regnamespace) and p.proname not in
 				    ('pass_change_body','particle','notice_day','fit_name','class_notice','pass_notice')""");
+	}
+
+	private static final List<String> PHONE_TABLES = List.of("private.accounts", "private.otp_challenges", "private.password_failures",
+			"app.members", "app.member_snapshots");
+
+	/** V39까지의 형식으로 저장된 번호. 진행 중인 인증번호, 로그인 실패, 탈퇴 회원의 사본을 더한다. */
+	private static void seedOldPhones(Statement s) throws Exception {
+		s.execute("""
+				update private.accounts set password_hash='hash',password_changed_at=now() where phone='821000000001';
+				insert into private.otp_challenges(phone,purpose,code_hash,sent_at,expires_at)
+				  values ('821000000001','sign_in',decode(repeat('00',32),'hex'),now(),now()+interval '3 minutes');
+				insert into private.password_failures(kind,phone,status,failed_at)
+				  select 'login','821000000001','failed',now() from generate_series(1,4);
+				insert into private.password_failures(kind,phone,status,failed_at) values ('login',null,'failed',now());
+				with m as (insert into app.center_members(center_id,status,approved_at,withdrawn_at)
+				    select id,'withdrawn',now(),now() from app.centers where name='기존 센터' returning id,center_id)
+				insert into app.member_snapshots(center_id,center_member_id,name,phone,birth_date,gender,captured_at,reason,snapshot_no)
+				  select center_id,id,'떠난 회원','821055553333','2000-01-01','female',now(),'withdrawal',1 from m""");
+	}
+
+	/** 번호가 있는 표의 제약·정책·색인과 번호 열의 권한. */
+	private static String phoneRules(Statement s) throws Exception {
+		String tables = "('" + String.join("'::regclass,'", PHONE_TABLES) + "'::regclass)";
+		return one(s, "select string_agg(v,E'\n' order by v) from (select concat_ws(':',conrelid::regclass,conname,pg_get_constraintdef(oid)) v "
+				+ "from pg_constraint where conrelid in " + tables + " union all select concat_ws(':',polrelid::regclass,polname,polcmd,"
+				+ "polpermissive,polroles::regrole[],pg_get_expr(polqual,polrelid),pg_get_expr(polwithcheck,polrelid)) from pg_policy where polrelid in "
+				+ tables + " union all select pg_get_indexdef(indexrelid) from pg_index where indrelid in " + tables
+				+ " union all select concat_ws(':',attrelid::regclass,attnotnull,attacl::text) from pg_attribute where attname='phone' and attrelid in "
+				+ tables + ") z");
+	}
+
+	/** V40 뒤에는 옛 번호가 없고 받지도 않으며, 바뀐 번호로 로그인·가입 여부·제한·회원 검색이 이어진다. */
+	private static void checkDomesticPhones(Statement s) throws Exception {
+		for (String table : PHONE_TABLES) {
+			assertThat(one(s, "select count(phone)>0 and bool_and(phone ~ '^010[0-9]{8}$') from " + table)).as(table).isEqualTo("t");
+			assertThatThrownBy(() -> s.execute("update " + table + " set phone='82'||substr(phone,2) where phone is not null"))
+				.as(table).isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("23514"));
+		}
+		assertThat(one(s, "select count(*) from pg_proc where pronamespace in ('core'::regnamespace,'private'::regnamespace,"
+				+ "'app'::regnamespace,'api'::regnamespace) and prosrc like '%8210%'")).isEqualTo("0");
+		String hash = "decode(repeat('00',32),'hex')";
+		s.execute("begin; set local role gym_app");
+		assertThat(one(s, "select count(*) from private.auth_password_candidate('01000000001')")).isEqualTo("1");
+		assertThat(one(s, "select registered from private.is_registered('01000000001'," + hash + "," + hash + ",now(),60,10,60,10,60,10,10,10)"))
+			.isEqualTo("t");
+		// 넷이던 실패에 하나를 더하면 잠긴다. 60초 안의 다시 받기도 막힌다.
+		assertThat(one(s, "select result from private.auth_login_attempt_begin('01000000001',null,now(),5,900,3600,100)")).isEqualTo("ok");
+		assertThat(one(s, "select result from private.auth_login_attempt_begin('01000000001',null,now(),5,900,3600,100)")).isEqualTo("locked");
+		assertThat(one(s, "select result from private.auth_issue_otp('01000000001','sign_in'," + hash
+				+ ",null,now(),180,60,3600,100,3600,100,60,100,100,100)")).isEqualTo("rate_limited");
+		s.execute("rollback");
+		String account = appAdmin(s);
+		String session = one(s, "insert into private.auth_sessions(account_id,audience,last_active_at,expires_at,app_otp_at) values ('" + account
+				+ "','admin_web',now(),now()+interval '1 day',now()) returning id");
+		String center = one(s, "select id from app.centers where name='기존 센터'");
+		s.execute(AS_APP_ADMIN.formatted(account, session));
+		assertThat(one(s, "select string_agg(concat_ws(',',e->>'name',e->>'phone',e->>'status'),' ') from jsonb_array_elements("
+				+ "private.query_center_members(now(),'" + center + "',null,'0100000',null)) e")).isEqualTo("기존 회원,01000000001,active");
+		String found = one(s, "select string_agg(concat_ws(',',e->>'centerMemberId',e->>'name',e->>'phone',e->>'status'),' ') from "
+				+ "jsonb_array_elements(private.query_center_members(now(),'" + center + "',null,'0105555',null)) e");
+		assertThat(found).endsWith(",떠난 회원,01055553333,withdrawn");
+		assertThat(one(s, "select private.get_center_member(now(),'" + center + "','" + found.substring(0, 36) + "')->>'phone'"))
+			.isEqualTo("01055553333");
+		s.execute("rollback");
+		s.execute("delete from private.auth_sessions where id='" + session + "'");
 	}
 
 	private static final String OLD_NOTICE = "00000000-0000-4000-8000-00000000b038";

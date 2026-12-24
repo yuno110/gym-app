@@ -76,7 +76,7 @@ public class AuthService {
 
 	/** 01. 허용 건만 조회와 집계를 한 거래로 끝낸다. 지표에는 가입 여부도 싣지 않는다. */
 	public boolean isRegistered(String rawPhone, String clientIp) {
-		String phone = PhoneNumbers.normalize(rawPhone);
+		String phone = PhoneNumbers.require(rawPhone);
 		if (clientIp == null || clientIp.isBlank()) {
 			throw new ApiException(ErrorCode.TEMPORARILY_UNAVAILABLE);
 		}
@@ -104,7 +104,7 @@ public class AuthService {
 
 	public void sendOtp(String rawPhone, String rawPurpose, AuthPrincipal principalOrNull, String clientIp) {
 		OtpPurpose purpose = OtpPurpose.parse(rawPurpose).orElseThrow(() -> new ApiException(ErrorCode.INVALID_INPUT));
-		String phone = PhoneNumbers.normalize(rawPhone);
+		String phone = PhoneNumbers.require(rawPhone);
 		Instant now = this.clock.instant();
 		if (purpose == OtpPurpose.CHANGE_PHONE) {
 			// 번호 변경은 현 세션 필요(07 A1), 서버가 비밀번호 확인 뒤 10분을 강제(01 9장, 사용자 결정 2026-12-20).
@@ -160,7 +160,7 @@ public class AuthService {
 		OtpPurpose purpose = OtpPurpose.parse(rawPurpose)
 			.filter(p -> p != OtpPurpose.CHANGE_PHONE) // 번호 변경 인증번호는 A6 에서만 확인한다
 			.orElseThrow(() -> new ApiException(ErrorCode.INVALID_INPUT));
-		String phone = PhoneNumbers.normalize(rawPhone);
+		String phone = PhoneNumbers.require(rawPhone);
 		if (!OtpCodes.isWellFormed(code)) {
 			throw new ApiException(ErrorCode.INVALID_INPUT);
 		}
@@ -196,7 +196,7 @@ public class AuthService {
 		Instant now = this.clock.instant();
 		AuthProperties.Lockout lockout = this.properties.password().lockout();
 		byte[] ipHash = this.otpCodes.ipHash(clientIp);
-		String phone = PhoneNumbers.tryNormalize(rawPhone).orElse(null);
+		String phone = PhoneNumbers.isValid(rawPhone) ? rawPhone : null;
 		AttemptReservation attempt = this.repository.beginLoginAttempt(phone, ipHash, now, lockout);
 		if (attempt.locked()) {
 			throw locked("gym.auth.login", attempt.retryAfterSeconds());
@@ -333,7 +333,7 @@ public class AuthService {
 	 * 비밀번호 확인은 DB 함수도 같은 경계로 다시 판정한다.
 	 */
 	public void changePhone(AuthPrincipal principal, String rawPhone, String code) {
-		String phone = PhoneNumbers.normalize(rawPhone);
+		String phone = PhoneNumbers.require(rawPhone);
 		if (!OtpCodes.isWellFormed(code)) {
 			throw new ApiException(ErrorCode.INVALID_INPUT);
 		}

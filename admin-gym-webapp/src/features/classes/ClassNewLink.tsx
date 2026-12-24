@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { canWrite, useCenterScope } from '@/access/scope'
+import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { cn } from '@/lib/utils'
 import type { ActionLook } from '@/ui/action-look'
 import { ActionButton } from '@/ui/ActionButton'
@@ -9,7 +10,7 @@ import { MENU_ITEM } from '@/ui/menu-item-look'
 import { classNewSearch, type ClassNewAddress } from './class-new-address'
 
 /** 정지 센터의 직원에게는 막힌 채로 보이고 상단의 안내를 이유로 가리킨다. */
-const BLOCKED = { 'aria-disabled': true, 'aria-describedby': 'suspend-note' } as const
+const BLOCKED = { 'aria-disabled': true, 'aria-describedby': SUSPENDED_NOTE_ID } as const
 
 function useClassNew(address: Partial<ClassNewAddress>) {
   const center = useCenterScope()!

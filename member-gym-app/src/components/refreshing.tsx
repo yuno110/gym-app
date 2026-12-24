@@ -28,15 +28,23 @@ export function Refreshing({ text }: { text: string }) {
 /** 금방 끝나는 갱신에는 보이지 않는다. 바로 보이면 내용이 내려갔다 올라오며 깜빡인다. */
 const SHOW_AFTER_MS = 300;
 
+function useSlow() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SHOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return slow;
+}
+
+/** 카드 안의 내용을 다시 읽는 중임을 알리는 한 줄 */
+export const SlowRefreshing = ({ text }: { text: string }) =>
+  useSlow() && <Refreshing text={text} />;
+
 /** 화면의 내용을 그대로 두고 다시 읽는 중임을 본문 맨 앞에 알리는 카드 */
 export function RefreshingCard({ text }: { text: string }) {
   const { colors } = useTheme();
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setShown(true), SHOW_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  if (!shown) return null;
+  if (!useSlow()) return null;
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <Refreshing text={text} />

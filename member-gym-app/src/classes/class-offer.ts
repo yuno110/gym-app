@@ -1,8 +1,10 @@
 import type { ClassDetail } from '../../../contracts/generated/member';
 import type { Action, Command, Lesson, Outcome, PendingCommand } from '../commands/commands';
 import type { BulletItem } from '../components/bullet-list';
+import { unbroken, withParticle } from '../components/wording';
 import { dateTimeLabel } from '../dates/calendar';
 import type { Pass } from '../passes/pass-view';
+import { NOTHING_LEFT } from '../queries/member-queries';
 import { getCancelWarning } from './class-detail-view';
 
 // 예약(22), 예약 취소(23), 대기 신청(24), 대기 취소(25)의 확인창과 안내. 화면과 떨어진 함수라 Node로 시험한다.
@@ -33,17 +35,8 @@ export type Offer = {
 
 const NO_CANCEL = '이 예약은 앱에서 취소할 수 없어요';
 
-/** 이름 뒤의 조사. 한글로 끝나지 않으면 both를 쓴다. ㄹ받침 뒤의 “로”는 받침이 없는 것과 같다. */
-function withParticle(name: string, closed: string, open: string, both: string): string {
-  const code = name.charCodeAt(name.length - 1) - 0xac00;
-  if (!(code >= 0 && code < 11172)) return `${name}${both}`;
-  const final = code % 28;
-  return `${name}${final === 0 || (open === '로' && final === 8) ? open : closed}`;
-}
-
-/** (4회 → 3회). 줄 가운데서 갈라지지 않게 글자 사이마다 보이지 않는 이음 글자를 넣는다. */
-const change = (from: number, to: number) =>
-  [...`(${from}회\u00A0→\u00A0${to}회)`].join('\u2060');
+/** (4회 → 3회) */
+const change = (from: number, to: number) => unbroken(`(${from}회 → ${to}회)`);
 
 /** 새로 예약하거나 대기를 신청하는 확인창 */
 export function getNewOffer(detail: ClassDetail, pass: PassChoice, today: string): Offer | null {
@@ -155,7 +148,7 @@ export function getCancelOffer(detail: ClassDetail, pass: Pass | undefined): Off
   };
 }
 
-export const isSameOffer = (a: Offer, b: Offer | null) => JSON.stringify(a) === JSON.stringify(b);
+export const isSameOffer = <T>(a: T, b: T | null) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * 답을 잃은 요청을 다시 보내기 전에 본다. 회원이 확정할 때 보지 못한 안내(취소 불가, 재예약 불가)가
@@ -174,6 +167,7 @@ export function hasNewWarning(command: Command, { warned }: Lesson, detail: Clas
 const tryLater = '잠시 뒤에 다시 시도해 주세요.';
 const latest = '최신 상태로 다시 보여 드려요.';
 const notBooked = '예약되지 않았고 횟수도 차감되지 않았어요.';
+const notCharged = '횟수는 차감되지 않았어요.';
 const notWaited = '대기는 신청되지 않았어요.';
 
 /** 답을 잃어 결과를 확인하는 중의 안내. 처음 보내는 동안은 확인창이 진행 중임을 보인다. */
@@ -297,7 +291,10 @@ export function getBlockedNotice(
 
   if (operation === 'cancel_booking') {
     if (code === 'STATE_CHANGED') {
-      return { kind: 'info', title: '이미 취소된 예약이에요', description: latest };
+      // 상세를 모르면 예약이 남아 있을 수도 있어 취소됐다고 하지 않는다.
+      return detail
+        ? { kind: 'info', title: '이미 취소된 예약이에요', description: latest }
+        : getFailedNotice(operation);
     }
     // 새로 읽은 상세가 같은 까닭을 이미 보인다.
     if (detail?.cancelBlock) return null;
@@ -369,15 +366,38 @@ export function getBlockedNotice(
     };
   }
   if (!booking) return getFailedNotice(operation);
-  return { kind: 'warn', title: '예약되지 않았어요', description: '횟수는 차감되지 않았어요.' };
+  return { kind: 'warn', title: '예약되지 않았어요', description: notCharged };
 }
 
-/** 보낸 뒤 처리되지 않은 결과의 안내. 처리됐거나 따라가지 않는 요청이면 없다. */
+/**
+ * 하려던 일의 수업에 더 할 것이 없을 때(NOTHING_LEFT)의 안내. 상세를 더 읽을 수 없어, 대기가 취소 마감으로
+ * 끝났는지는 확정할 때 본 상세(seen)의 마감 시각으로 안다.
+ */
+export function getEndedNotice(operation: LessonOperation, seen: ClassDetail): NoticeText | null {
+  if (operation === 'join_waitlist') {
+    return { kind: 'warn', title: failedTitles[operation], description: notCharged };
+  }
+  const cancelClosed = Date.now() >= Date.parse(seen.cancelClosesAt);
+  const ended: ClassDetail = { ...seen, action: 'finished', mine: null, cancelClosed };
+  return getBlockedNotice(operation, 'STATE_CHANGED', ended);
+}
+
+/**
+ * 보낸 뒤 처리되지 않은 결과의 안내. 처리됐거나 따라가지 않는 요청이면 없다. detail은 그 뒤에 새로 읽은
+ * 상세이고, seen은 확정할 때 본 상세다.
+ */
 export function getOutcomeNotice(
   operation: LessonOperation,
   outcome: Outcome,
-  detail: ClassDetail | undefined,
+  detail: ClassDetail | typeof NOTHING_LEFT | undefined,
+  seen: ClassDetail,
 ): NoticeText | null {
+  if (detail === NOTHING_LEFT) {
+    if (outcome.kind === 'expired' || outcome.kind === 'rejected') {
+      return getEndedNotice(operation, seen);
+    }
+    detail = undefined;
+  }
   switch (outcome.kind) {
     case 'done':
     case 'dropped':

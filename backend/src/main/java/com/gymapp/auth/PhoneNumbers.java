@@ -1,13 +1,12 @@
 package com.gymapp.auth;
 
-import java.util.Optional;
 import java.util.regex.Pattern;
 
 import com.gymapp.common.api.ApiException;
 import com.gymapp.common.api.ErrorCode;
 
 /**
- * 번호 정규화(07 3장 Phone, 05 3장): 국내 010 과 뒤 8자리만 받아 8210 과 뒤 8자리로 바꾼다. 그 밖은 INVALID_INPUT.
+ * 번호 형식(07 3장 Phone, 05 3장): 국내 010 과 뒤 8자리만 받아 그대로 저장한다. 그 밖은 INVALID_INPUT.
  */
 public final class PhoneNumbers {
 
@@ -16,22 +15,22 @@ public final class PhoneNumbers {
 	private PhoneNumbers() {
 	}
 
-	public static String normalize(String input) {
-		if (input == null || !DOMESTIC.matcher(input).matches()) {
+	/** 형식이 맞으면 받은 번호를 그대로 돌려준다. */
+	public static String require(String input) {
+		if (!isValid(input)) {
 			throw new ApiException(ErrorCode.INVALID_INPUT);
 		}
-		return "82" + input.substring(1);
+		return input;
 	}
 
-	/** 형식이 맞으면 정규화 번호, 아니면 빈 값(A3 가 형식 오류도 다른 실패와 같은 응답을 내기 위해 쓴다). */
-	public static Optional<String> tryNormalize(String input) {
-		return (input == null || !DOMESTIC.matcher(input).matches()) ? Optional.empty()
-				: Optional.of("82" + input.substring(1));
+	/** A3 가 형식 오류도 다른 실패와 같은 응답을 내기 위해 쓴다. */
+	public static boolean isValid(String input) {
+		return input != null && DOMESTIC.matcher(input).matches();
 	}
 
 	/** 로그용 가림 표기(뒤 4자리만). 가짜 발송기 출력에서만 쓴다. */
-	public static String mask(String normalized) {
-		return "****" + normalized.substring(Math.max(0, normalized.length() - 4));
+	public static String mask(String phone) {
+		return "****" + phone.substring(Math.max(0, phone.length() - 4));
 	}
 
 }

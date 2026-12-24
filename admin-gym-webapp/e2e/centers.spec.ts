@@ -429,8 +429,11 @@ test('센터 전환: A → B → A로 돌아와도 앞 센터의 늦은 응답�
   last.release()
   await expect(answer).toHaveText(/^c1의 응답/)
 
-  // 캐시에도 지금 전환 번호의 조회만 남는다.
-  expect(await centerQueries(page)).toEqual([['center', 1, 5, 'c1', 'classTypes', '수업 일정', 1]])
+  // 캐시에도 지금 전환 번호의 조회만 남는다. 대기 건수는 틀이 읽는다.
+  expect(await centerQueries(page)).toEqual([
+    ['center', 1, 5, 'c1', 'pendingCount'],
+    ['center', 1, 5, 'c1', 'classTypes', '수업 일정', 1],
+  ])
 })
 
 test('센터 전환: B로 옮긴 뒤 A의 403이 와도 B에 머문다', async ({ page, server }) => {
@@ -608,7 +611,10 @@ test('403: 떠난 화면의 늦은 거절은 그 자료만 지우고, 지금 화
   server.forget()
   server.next('class-types', accessDenied)
   held.release()
-  await expect.poll(() => centerQueries(page)).toEqual([['center', 1, 0, 'c1', 'classTypes', '공지 작성', 1]])
+  await expect.poll(() => centerQueries(page)).toEqual([
+    ['center', 1, 0, 'c1', 'pendingCount'],
+    ['center', 1, 0, 'c1', 'classTypes', '공지 작성', 1],
+  ])
   await expect(memo).toHaveValue('쓰던 공지')
   await expect(page).toHaveURL('/centers/c1/notices/new')
   expect(server.calls()).toEqual([])

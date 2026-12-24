@@ -1,12 +1,17 @@
-import type { PassList } from '../../../contracts/generated/member';
+import type { Hold, PassEntry, PassList } from '../../../contracts/generated/member';
 import { getBody, type NoBody, type ReadState } from '../centers/center-view';
-import { daysUntil, shortDateLabel } from '../dates/calendar';
+import { dateTimeLabel, daysUntil, shortDateLabel } from '../dates/calendar';
 import type { ACCESS_LOST } from '../queries/member-queries';
 
 export type Pass = PassList['passes'][number];
 
-/** 수강권 탭의 본문 */
-export type PassesView = { kind: NoBody | 'empty' } | { kind: 'cards'; passes: Pass[] };
+type ManagedHolds = PassList['manageableHolds'];
+
+/** 수강권 탭의 본문. holds는 취소하거나 끝낼 수 있는 홀딩이고, 카드가 없어도 있을 수 있다. */
+export type PassesView =
+  | { kind: NoBody }
+  | { kind: 'empty'; holds: ManagedHolds }
+  | { kind: 'cards'; passes: Pass[]; holds: ManagedHolds };
 
 /** 17의 결과와 내 센터 목록(09)의 상태로 본문을 정한다. */
 export function getPassesView(
@@ -15,8 +20,8 @@ export function getPassesView(
 ): PassesView {
   const body = getBody<PassList>(read, centers);
   if (body.kind !== 'ready') return body;
-  const { passes } = body.data;
-  return passes.length === 0 ? { kind: 'empty' } : { kind: 'cards', passes };
+  const { passes, manageableHolds: holds } = body.data;
+  return passes.length === 0 ? { kind: 'empty', holds } : { kind: 'cards', passes, holds };
 }
 
 const statusNames: Record<Pass['status'], string> = {
@@ -24,6 +29,14 @@ const statusNames: Record<Pass['status'], string> = {
   upcoming: '시작 전',
   on_hold: '홀딩 중',
   exhausted: '소진',
+};
+
+export const holdStatusNames: Record<Hold['status'], string> = {
+  scheduled: '예정',
+  ongoing: '진행 중',
+  ended: '종료',
+  ended_early: '조기 종료',
+  cancelled: '취소',
 };
 
 /** 수강권 카드 한 장의 글. 기준은 docs/member-app/design-system.md의 수강권 카드다. */
@@ -49,6 +62,40 @@ export function getPassFace(pass: Pass, today: string): PassFace {
   if (remainingUses === null || totalUses === null) return face;
   const ratio = totalUses > 0 ? remainingUses / totalUses : 0;
   return { ...face, count: { total: `${totalUses}회`, ratio } };
+}
+
+/** 상세의 머리. 카드와 같은 글에 기간 전체와 취소 가능 횟수를 보인다. */
+export function getPassHead(pass: Pass, today: string): PassFace & { more: [string, string] } {
+  const { status, startsOn, endsOn, cancelsLeft } = pass;
+  const whole = `${shortDateLabel(startsOn, today)} ~ ${shortDateLabel(endsOn, today)}`;
+  const days = daysUntil(endsOn, today);
+  const left = days > 0 ? ` · ${days}일 남음` : days === 0 ? ' · 오늘까지' : '';
+  return {
+    ...getPassFace(pass, today),
+    period: status === 'upcoming' ? whole : `${whole}${left}`,
+    more: ['취소 가능 횟수', cancelsLeft === null ? '제한 없음' : `${cancelsLeft}회`],
+  };
+}
+
+/** 사용 내역(18) 한 줄의 글 */
+export type UseRow = { name: string; kind?: string; delta: string; gained: boolean; at: string };
+
+const kindNames: Record<PassEntry['kind'], string> = {
+  debit: '차감',
+  refund: '복구',
+  adjust: '센터 조정',
+};
+
+export function getUseRow({ createdAt, delta, kind, lesson }: PassEntry, today: string): UseRow {
+  const kindName = kindNames[kind];
+  return {
+    name: lesson ? lesson.title : kindName,
+    ...(lesson && { kind: `${kindName} · ${dateTimeLabel(lesson.startsAt, today)}` }),
+    delta: `${delta < 0 ? '−' : '+'}${Math.abs(delta)}회`,
+    gained: delta > 0,
+    // 1월 10일 10:00. 요일은 뺀다.
+    at: dateTimeLabel(createdAt, today).replace(/ \(.\)/, ''),
+  };
 }
 
 function getPeriod({ status, startsOn, endsOn }: Pass, today: string): string {

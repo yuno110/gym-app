@@ -10,7 +10,15 @@ import { getPassFace, type Pass } from './pass-view';
 const GAP = space.s12;
 
 /** 수강권 카드를 한 장씩 옆으로 넘긴다. 손으로 밀거나 아래의 이전·다음 버튼을 누른다. */
-export function PassCards({ passes, today }: { passes: Pass[]; today: string }) {
+export function PassCards({
+  passes,
+  today,
+  onOpen,
+}: {
+  passes: Pass[];
+  today: string;
+  onOpen: (passId: string) => void;
+}) {
   const width = useWindowDimensions().width - 2 * space.s16;
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [scrolled, setScrolled] = useState(0);
@@ -38,7 +46,7 @@ export function PassCards({ passes, today }: { passes: Pass[]; today: string }) 
       >
         {passes.map((pass) => (
           <View key={pass.passId} style={{ width }}>
-            <PassCard {...getPassFace(pass, today)} />
+            <PassCard {...getPassFace(pass, today)} onPress={() => onOpen(pass.passId)} />
           </View>
         ))}
       </ScrollView>

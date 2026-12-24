@@ -410,12 +410,12 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 		String qualification = text("select qualification_id from private.app_admins where account_id=?", app.accountId());
 		assertThat(bodies).noneMatch(body -> Stream.of(app.accountId().toString(), loginOfApp(), qualification, STAFF_NOTE,
 				PROFILE_BIRTH, "actorId", "accountId").anyMatch(body::contains));
-		// 네 글자만 찾으면 무작위 UUID에도 걸린다. 저장 형식과 국내 표기의 번호 전체를 찾고, 실제 회원 번호도 하나씩 대조한다.
-		Pattern phone = Pattern.compile("(82|0)10[0-9]{8}");
-		assertThat(phone.matcher("8210" + "12345678").find()).isTrue();
+		// 네 글자만 찾으면 무작위 UUID에도 걸린다. 번호 전체를 찾고, 실제 회원 번호도 하나씩 대조한다.
+		Pattern phone = Pattern.compile("010[0-9]{8}");
+		assertThat(phone.matcher("010" + "12345678").find()).isTrue();
 		assertThat(bodies).noneMatch(body -> phone.matcher(body).find());
 		String phones = text("""
-				select string_agg(substr(z.phone,3),',') from (select m.phone from app.members m union select s.phone from app.member_snapshots s) z""");
+				select string_agg(z.phone,',') from (select m.phone from app.members m union select s.phone from app.member_snapshots s) z""");
 		assertThat(phones.split(",")).isNotEmpty().allSatisfy(number -> assertThat(bodies).noneMatch(body -> body.contains(number)));
 	}
 
@@ -810,7 +810,7 @@ class ActivityHistoryIntegrationTest extends CenterSuspensionSupport {
 					with m as (insert into app.center_members(center_id,status,approved_at,withdrawn_at)
 					    select ?,'withdrawn',now(),now() from generate_series(1,2000) returning id,center_id),
 					s as (insert into app.member_snapshots(center_id,center_member_id,name,phone,birth_date,gender,captured_at,reason,snapshot_no)
-					    select m.center_id,m.id,'회원 '||n,'821000000000','2000-01-01','female',now(),'withdrawal',n from m,generate_series(1,2) n
+					    select m.center_id,m.id,'회원 '||n,'01000000000','2000-01-01','female',now(),'withdrawal',n from m,generate_series(1,2) n
 					    returning 1),
 					p as (insert into app.passes(id,center_id,center_member_id,name,kind,starts_on,ends_on,cancel_limit,hold_days_limit,
 					      hold_days_left,hold_count_limit,holds_left,issued_by)

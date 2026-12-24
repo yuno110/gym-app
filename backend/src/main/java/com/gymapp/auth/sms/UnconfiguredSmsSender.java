@@ -20,7 +20,7 @@ public class UnconfiguredSmsSender implements SmsSender {
 	}
 
 	@Override
-	public void sendOtp(String normalizedPhone, String code, OtpPurpose purpose) {
+	public void sendOtp(String phone, String code, OtpPurpose purpose) {
 		throw new IllegalStateException("SMS 발송기가 설정되지 않음");
 	}
 

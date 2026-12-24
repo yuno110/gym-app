@@ -76,7 +76,7 @@ public class MemberController {
 	public record PushPreference(String kind, boolean enabled) {
 	}
 
-	/** X2 출력. phone 은 8210 뒤 8자리, loginMethod 는 항상 phone 이다. items 는 알림 종류 12개 전부이고 순서가 정해져 있다. */
+	/** X2 출력. phone 은 010 뒤 8자리, loginMethod 는 항상 phone 이다. items 는 알림 종류 12개 전부이고 순서가 정해져 있다. */
 	public record MyProfile(String name, LocalDate birthDate, String gender, String phone, String loginMethod,
 			boolean pushEnabled, List<PushPreference> items) {
 	}

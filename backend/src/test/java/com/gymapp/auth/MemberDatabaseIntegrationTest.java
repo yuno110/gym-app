@@ -58,7 +58,7 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 			assertThat(sqlState(() -> s.executeUpdate("insert into app.terms (kind, version, document_url, effective_at, "
 					+ "is_required) values ('service', 'x', 'https://x', now(), true)"))).isEqualTo("42501");
 			// 내부 함수(번호 변경 본체·기기 정리·주체 세션·도우미)는 직접 부를 수 없다
-			for (String sql : new String[] { "select private.change_phone('821099999999', now(), 600)",
+			for (String sql : new String[] { "select private.change_phone('01099999999', now(), 600)",
 					"select private.remove_device(null, now())", "select * from private.actor_session(now())",
 					"select private.normalize_signup_input('a', '2000-01-01', 'male', array[]::uuid[])",
 					"select private.lock_request_key('member', gen_random_uuid(), 'x', gen_random_uuid())",
@@ -152,7 +152,7 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 		// 인증번호 세션에는 비밀번호 확인 근거가 없다: 함수가 직접 GA003(REAUTH_REQUIRED)으로 거절한다
 		assertThatThrownBy(() -> this.actorTransactions.asActor(actor, jdbc -> jdbc
 			.sql("select private.auth_change_phone(:phone, :hash, now(), 5, 600)")
-			.param("phone", normalized(newPhone()))
+			.param("phone", newPhone())
 			.param("hash", randomBytes())
 			.query(String.class)
 			.single()))
@@ -173,14 +173,14 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 
 	@Test
 	void resetForIncompleteAccountIsJudgedOnlyAfterLimits() throws Exception {
-		String phone = normalized(newPhone());
-		registerWithPassword("0" + phone.substring(2), PASSWORD);
+		String phone = newPhone();
+		registerWithPassword(phone, PASSWORD);
 		Instant t = farFuture(4000);
 		byte[] ip = randomBytes();
 		try (Connection c = appConnection()) {
 			// 계정은 있지만 가입 미완료: 제한 안에서는 not_registered(발송 안 함)
 			assertThat(issueReset(c, phone, ip, t, 2)).isEqualTo("not_registered");
-			assertThat(issueReset(c, normalized(newPhone()), ip, t.plusSeconds(61), 2)).isEqualTo("not_registered");
+			assertThat(issueReset(c, newPhone(), ip, t.plusSeconds(61), 2)).isEqualTo("not_registered");
 			// 같은 IP 상한(2)에 닿으면 가입 여부와 무관하게 rate_limited(제한 먼저)
 			assertThat(issueReset(c, phone, ip, t.plusSeconds(122), 2)).isEqualTo("rate_limited");
 		}
@@ -193,13 +193,12 @@ class MemberDatabaseIntegrationTest extends AuthIntegrationTestSupport {
 		String phone = newPhone();
 		JsonNode signup = registerWithPassword(phone, PASSWORD);
 		UUID account = UUID.fromString(signup.path("authUserId").asString());
-		String normalizedPhone = normalized(phone);
 		Instant base = farFuture(4100);
 		byte[] ip = randomBytes();
 		try (Connection c = appConnection()) {
-			UUID stale = beginLogin(c, normalizedPhone, ip, base);
-			UUID recent = beginLogin(c, normalizedPhone, ip, base.plusSeconds(90));
-			UUID attempt = beginLogin(c, normalizedPhone, ip, base.plusSeconds(120));
+			UUID stale = beginLogin(c, phone, ip, base);
+			UUID recent = beginLogin(c, phone, ip, base.plusSeconds(90));
+			UUID attempt = beginLogin(c, phone, ip, base.plusSeconds(120));
 			try (PreparedStatement ps = c.prepareStatement("""
 					select session_id from private.auth_open_password_session(?, ?, ?, ?, ?, 3600)""")) {
 				ps.setObject(1, attempt);

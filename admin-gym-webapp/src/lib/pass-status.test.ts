@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Hold } from '../../../../contracts/generated/admin/types.gen.js'
+import type { Hold } from '../../../contracts/generated/admin/types.gen.js'
 import { passMark } from './pass-status'
 
 const TODAY = '2027-01-12'

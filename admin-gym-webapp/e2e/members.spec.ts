@@ -376,6 +376,7 @@ test.describe('AW-12 검색 보내기', () => {
       ['010가', { name: '010가' }, 0],
       ['김가상', { name: '김가상' }, 2],
       ['0112', { phoneDigits: '0112' }, 1],
+      ['821000000106', { phoneDigits: '821000000106' }, 0],
     ] as const) {
       await oneField.fill(value)
       await expect.poll(() => server.bodies('query').at(-1)).toStrictEqual({ ...sent, statuses: ['active'] })
@@ -1343,7 +1344,10 @@ test('AW-12·13: 서버로 읽기만 보내고, 이름과 번호를 주소와 �
   const sent: string[] = []
   page.on('request', (request) => {
     const { pathname, search } = new URL(request.url())
-    if (pathname.startsWith('/api/') && !pathname.includes('/auth/')) sent.push(`${request.method()} ${pathname}${search}`)
+    const call = `${request.method()} ${pathname}${search}`
+    // 메뉴의 대기 건수는 틀이 읽는다. 화면의 조회와 차례가 정해져 있지 않아 뺀다.
+    if (call === 'GET /api/v1/admin/centers/c1/join-requests/pending-count') return
+    if (pathname.startsWith('/api/') && !pathname.includes('/auth/')) sent.push(call)
   })
   await openAsHead(page, server, { path: LIST })
   const { nameField, rows, name } = parts(page)

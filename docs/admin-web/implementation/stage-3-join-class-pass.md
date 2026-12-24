@@ -85,7 +85,7 @@
 | 문구 | [AW-10](../flows/temp-phrases.md#등록-신청-목록-aw-10), [AW-11](../flows/temp-phrases.md#신청-검토-aw-11) | |
 | 명세 | [MB 3절](../screen-specs-members.md#aw-11) | 승인 경로별 보내는 값 |
 
-**만들 파일** · `src/features/requests/RequestsPage.tsx`, `RequestReview.tsx`, `CandidateDetail.tsx`, `requests-queries.ts`, `src/frame/pending-count.ts`
+**만들 파일** · `src/features/requests/RequestsPage.tsx`, `RequestReview.tsx`, `LinkChoice.tsx`, `CandidateDetail.tsx`, `request-form.ts`, `requests-queries.ts`, `src/frame/pending-count.ts`
 
 **부를 API** · 권한은 모두 회원 등록 신청 관리(`application_manage`)다. `getCenterMember`만 회원 조회(`member_read`)이고 신청 관리를 고르면 함께 선택된다.
 
@@ -115,6 +115,9 @@
 - `restore`는 미리 골라 두지 않는다. 후보는 "예전 기록 1"처럼 번호로 부르고 이름·생년월일이 같은지만 보인다. 펼쳐야 예전 정보를 읽고, 펼쳤다고 선택되지 않는다.
 - 승인이 끝나면 `getApprovedLink`로 회원을 받아 "회원 상세로 가기"를 보인다. 목록과 대기 건수를 다시 읽는다.
 - 거절이 끝나면 화면과 캐시의 신청자 정보를 지우고 목록으로 간다.
+- 예전 기록을 이을 때의 두 번째 확인은 `repeat-press.ts`의 `holdUntilShown`으로 "다음"을 이어 누른 것을 막는다. 화면이 멈췄다 한꺼번에 처리해도, 둘째 창이 나온 지 1초가 지나고 손도 1초 멈춘 뒤에 누른 것만 보낸다 [제안 간격].
+- 이 탭에서 승인하거나 거절한 신청을 다시 열면 "처리를 마친 신청이에요"라고 한다([문구](../flows/temp-phrases.md#여기서-처리를-마친-신청을-다시-엶-aw-11)) [제안]. 신청의 ID만 메모리에 두므로 새로고침한 뒤에는 `gone`의 문구다.
+- 처리하지 못했거나 돌아왔을 때, 늦게 끝난 것을 알았을 때의 [문구](../flows/temp-phrases.md#등록-신청의-처리와-돌아옴-aw-10-aw-11)는 [확정 U103]이다.
 - 대기 건수는 PC의 `회원` 아이콘과 `등록 신청`, 휴대폰의 `등록 신청` 탭에 같은 값으로 보인다. 센터가 정해졌을 때, 목록을 읽을 때, 승인·거절 뒤에 다시 센다. 주기적으로 읽지 않는다. 0이면 숫자를 숨기고, 실패하면 숫자만 지운다. 권한이 없으면 부르지 않는다.
 
 **오류**
@@ -133,7 +136,7 @@ X8의 `operation`은 `approve_join`, `reject_join`이다. `input`에는 `joinReq
 
 **폭** · PC는 목록 옆에 검토를 나란히, 태블릿과 휴대폰은 한 화면씩. 휴대폰의 승인·거절은 아래에 고정한다.
 
-**완료 기준** · 상태 목록 24개가 나온다. 네 가지 승인 경로의 요청 본문이 위 표와 같다. 두 번째 확인을 닫으면 아무것도 가지 않는다. 거절 뒤 뒤로 가기를 눌러도 신청자 정보가 보이지 않는다. 이름과 번호가 주소에 없다.
+**완료 기준** · 상태 목록 24개가 나온다. 네 가지 승인 경로의 요청 본문이 위 표와 같다. 두 번째 확인을 닫으면 아무것도 가지 않는다. 화면이 1초 멈춘 사이 "다음"을 두 번 눌러도 가지 않는다. 거절 뒤 뒤로 가기를 눌러도 신청자 정보가 보이지 않는다. 이름과 번호가 주소에 없다.
 
 **시험** · Vitest: 경로별 본문 만들기. Playwright: 네 경로, 그사이 바뀜, 결과 모름, 권한 없는 코치, 360과 1440.
 
@@ -165,7 +168,7 @@ X8의 `operation`은 `approve_join`, `reject_join`이다. `input`에는 `joinReq
 - 개설 화면은 `…/class-types?from=class-new`로 보내고 자기 주소의 `date`, `copy`, `template`을 그대로 붙인다. 만들면 `…/classes/new`에 그 셋과 `type=<만든 종류의 ID>`를 붙여 돌아가고, 만들지 않고 돌아가면 `type`이 없다. `from`이 `class-new`가 아니면 개설에서 온 것으로 보지 않는다. 돌아갈 주소 자체는 주소로 받지 않는다 [제안].
 - 이름 바꾸기, 지우기, 숨기기는 없다.
 
-**오류** · `INVALID_INPUT`은 칸에 안내, `STATE_CHANGED`는 정지 센터의 직원이다. 목록을 읽지 못해도 만들 수 있고, 만든 종류는 이번 화면에서만 고를 수 있다. 결과 모름이면 **다듬은 이름이 같은 만들기만** 막고 다른 이름은 만들 수 있다. 이름이 같은 종류가 늘었는지 관리자가 보게 하고 화면이 단정하지 않는다. X8의 `operation`은 `create_class_type`, `input`은 `{name}`이다.
+**오류** · `INVALID_INPUT`은 칸에 안내하고 결과 모름의 안내에는 "다시 읽기"를 둔다([문구](../flows/temp-phrases.md#수업-종류를-만들지-못함-aw-24)) [확정 U104]. `STATE_CHANGED`는 정지 센터의 직원이다. 목록을 읽지 못해도 만들 수 있고, 만든 종류는 이번 화면에서만 고를 수 있다. 결과 모름이면 **다듬은 이름이 같은 만들기만** 막고 다른 이름은 만들 수 있다. 이름이 같은 종류가 늘었는지 관리자가 보게 하고 화면이 단정하지 않는다. X8의 `operation`은 `create_class_type`, `input`은 `{name}`이다.
 
 **역할·정지·폭** · 앱 관리자도 `reason` 없이 같은 값을 보낸다. 정지 센터의 직원은 목록만 본다. PC는 위에 이름 칸과 만들기, 아래에 목록이고 휴대폰은 같은 순서의 한 열에 카드, 만들기 버튼은 아래 고정이다.
 
