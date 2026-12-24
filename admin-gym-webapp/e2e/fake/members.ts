@@ -27,7 +27,7 @@ const person = (
 ): Person => ({
   centerMemberId,
   name,
-  phone: `82100000${last}`,
+  phone: `0100000${last}`,
   birthDate,
   gender,
   status,
@@ -162,13 +162,13 @@ export const crowd = (count: number) =>
 /** 서버가 받는 가장 긴 이름(100자). 띄어 쓴 것과 붙여 쓴 것 */
 export const LONG_NAMES = { spaced: '가나다라 '.repeat(20).trim() + '마', joined: '가나다라마'.repeat(20) }
 
-/** 서버의 조건: 이름은 대소문자를 가리지 않는 일부, 번호는 저장한 꼴과 010 꼴의 일부 */
+/** 서버의 조건: 이름은 대소문자를 가리지 않는 일부, 번호는 010 뒤 8자리의 일부 */
 function search(people: Person[], { name, phoneDigits, statuses }: MemberQueryBody): MemberList {
   return people
     .filter(
       (it) =>
         (!name || it.name.toLowerCase().includes(name.toLowerCase())) &&
-        (!phoneDigits || [it.phone, it.phone.replace(/^82/, '0')].some((phone) => phone.includes(phoneDigits))) &&
+        (!phoneDigits || it.phone.includes(phoneDigits)) &&
         (!statuses || statuses.includes(it.status)),
     )
     .map(({ centerMemberId, name, phone, birthDate, status }) => ({ centerMemberId, name, phone, birthDate, status }))

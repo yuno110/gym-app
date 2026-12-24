@@ -72,6 +72,13 @@ describe.each([
       '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03',
     ])
   })
+
+  inZone('날짜 칸과 시각 칸의 값에 초와 +09:00을 붙여 보낼 시각을 만든다', ({ koreanInstant, dateOf, timeOf }) => {
+    expect(koreanInstant('2027-01-10', '18:00')).toBe('2027-01-10T18:00:00+09:00')
+    expect(koreanInstant('2028-02-29', '00:00')).toBe('2028-02-29T00:00:00+09:00')
+    const late = koreanInstant('2027-01-10', '23:59')
+    expect([dateOf(late), timeOf(late)]).toEqual(['2027-01-10', '23:59'])
+  })
 })
 
 test.each<[string, (datetime: Datetime) => unknown]>([
@@ -79,6 +86,9 @@ test.each<[string, (datetime: Datetime) => unknown]>([
   ['addDays', ({ addDays }) => addDays('', 1)],
   ['weekOf', ({ weekOf }) => weekOf('2027-02-30')],
   ['dateOf', ({ dateOf }) => dateOf('어제')],
+  ['koreanInstant의 날짜', ({ koreanInstant }) => koreanInstant('2027-02-30', '18:00')],
+  ['koreanInstant의 빈 시각', ({ koreanInstant }) => koreanInstant('2027-01-10', '')],
+  ['koreanInstant의 24시', ({ koreanInstant }) => koreanInstant('2027-01-10', '24:00')],
 ])('%s: 틀린 글자를 다른 날짜로 바꿔 보이지 않는다', async (_, call) => {
   const datetime = await import('./datetime')
   expect(() => call(datetime)).toThrow(RangeError)

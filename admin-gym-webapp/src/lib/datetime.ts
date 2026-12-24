@@ -58,3 +58,10 @@ export function weekOf(date: string): string[] {
 
 /** 기간 조회의 untilDate. 서버가 끝 날짜를 포함하지 않아 보일 마지막 날의 다음 날을 보낸다. */
 export const untilDateOf = (lastDate: string) => addDays(lastDate, 1)
+
+/** 날짜 칸과 시각 칸의 값으로 서버에 보낼 한국 시각을 만든다: 2027-01-10T18:00:00+09:00 */
+export function koreanInstant(date: string, time: string): string {
+  midnight(date)
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new RangeError('없는 시각')
+  return `${date}T${time}:00+09:00`
+}

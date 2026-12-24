@@ -2,7 +2,7 @@
 
 [시작 안내](START.md) · [12단계 계획](../plan/stages/12-admin-web.md) · [화면 흐름](screen-flows.md)
 
-`admin-gym-webapp/`을 처음부터 베타 완료까지 만드는 계획이다. 이전 대화를 모르는 워커가 **이 문서와 자기 단계 문서만 읽고** 구현, 시험, 보고할 수 있게 적었다. 2026-12-23, 서버 V39 기준이다.
+`admin-gym-webapp/`을 처음부터 베타 완료까지 만드는 계획이다. 이전 대화를 모르는 워커가 **이 문서와 자기 단계 문서만 읽고** 구현, 시험, 보고할 수 있게 적었다. 2026-12-24, 서버 V40 기준이다.
 
 **상태: 사용자 확정(2026-12-23).** 단계 0부터 구현한다. 확정한 내용을 바꾸려면 사용자에게 먼저 확인한다. [제안]만 [1절](#read)의 규칙대로 바꿀 수 있다.
 
@@ -42,15 +42,19 @@
 |---|---|---|---|---|---|
 | [0 준비](implementation/stage-0-prepare.md) | PC, 서버, 계정, 쿠키 확인 | 없음 | 없음 | 로컬 서버가 켜진다 | 완료(c20c8c0) |
 | [1 기본 틀·로그인·센터 확인](implementation/stage-1-frame-login.md) | 프로젝트, 세션, 화면 틀 | 0-1. 끝내려면 0-4 | AW-01·02·03·70, AW-04 일부 | 로그인해 자기 센터를 확인한다 | 완료(dfe0d59) |
-| [2 회원과 수업 조회](implementation/stage-2-lookup.md) | 회원 목록·상세, 수업 일정·명단을 보기만 | 1-5 | AW-12·20, AW-13·22의 조회 | 회원을 찾고 일정과 명단을 본다 | 진행 중(2-4) |
-| [3 등록 승인·수업 개설·수강권 등록](implementation/stage-3-join-class-pass.md) | 회원이 예약할 수 있게 되기까지 | 2 | AW-10·11·21·24·30 | 신청 승인, 수업 열기, 수강권 등록 | 시작 전 |
-| [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 시작 전 |
+| [2 회원과 수업 조회](implementation/stage-2-lookup.md) | 회원 목록·상세, 수업 일정·명단을 보기만 | 1-5 | AW-12·20, AW-13·22의 조회 | 회원을 찾고 일정과 명단을 본다 | 완료(1292853) |
+| [3 등록 승인·수업 개설·수강권 등록](implementation/stage-3-join-class-pass.md) | 회원이 예약할 수 있게 되기까지 | 2 | AW-10·11·21·24·30 | 신청 승인, 수업 열기, 수강권 등록 | 진행 중(3-6). 3-1~3-6은 검증 통과, 사용자의 화면 확인과 앱 관리자 확인이 남음 |
+| [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 시작 전. 다음 단계 |
 | [5 수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md) | 자주 이어 쓰는 업무 | 4 | AW-23·28·29·31 | 회수, 홀딩, 수업 고치기, 템플릿 | 시작 전 |
 | [6 직원·예약 규칙·대시보드·이력](implementation/stage-6-staff-status.md) | 최고 관리자의 센터 운영 | 5 | AW-05·50·51·52·53·60 | 코치 관리, 규칙 바꾸기, 현황과 이력 보기 | 시작 전 |
 | [7 앱 관리자 업무와 계정](implementation/stage-7-platform-account.md) | 센터와 계정 관리, 내 계정 | 6 | AW-04·71·72·73·74·75·76 | 새 센터를 화면만으로 연다 | 시작 전 |
 | [8 전체 점검](implementation/stage-8-final-check.md) | 두 브라우저, 역할, 센터 전환 | 1~7 | 없음 | 완료 증거를 본다 | 시작 전 |
 
 **단계 1의 확인** · 사용자가 2026-12-24에 휴대폰의 인증 앱 등록, 앱 관리자 로그인, 센터 C와 임시 비밀번호의 필수 변경, 센터 전환을 실제 서버로 모두 확인했다([1-6](implementation/stage-1-frame-login.md#t1-6)).
+
+**단계 2의 확인** · 최고 관리자와 코치로는 워커가 실제 서버에서 확인했고, 앱 관리자로는 사용자가 2026-12-24에 직접 확인했다([2-4](implementation/stage-2-lookup.md#t2-4)).
+
+**단계 3의 확인** · 최고 관리자와 코치로는 워커가 2026-12-24에 실제 서버에서 확인했다. 사용자가 화면을 눌러 보는 것과, 휴대폰 인증이 필요한 앱 관리자 확인이 남았다([3-6](implementation/stage-3-join-class-pass.md#t3-6)).
 
 - 단계를 나눈 것과 순서는 [확정]이다([7절](#decisions)). 단계 2는 뒤 단계의 일이 시작되는 화면을 조회만 먼저 만든다. 단계 5~7의 순서는 쓰는 빈도(5는 매일, 6은 가끔, 7은 센터를 열 때)와 다시 쓰는 부품(임시 비밀번호 창, 예약 규칙 칸, 행위 이름표를 6에서 만들고 7이 쓴다)을 따랐다.
 - 한 단계를 끝낼 때마다 사용자가 화면을 보고 다음으로 간다.
@@ -144,7 +148,7 @@
 admin-gym-webapp/
 ├─ src/
 │  ├─ app/        시작점, 라우트 표, 접근 차단
-│  ├─ api/        서버 호출 한 곳, 응답 나누기, 오류 갈래
+│  ├─ api/        서버 호출 한 곳, 응답 나누기, 오류 갈래, 여러 업무가 함께 쓰는 조회
 │  ├─ session/    로그인 상태, 갱신, 로그인 뒤 갈래
 │  ├─ access/     권한 판정, 고른 센터, 정지 센터 판정
 │  ├─ command/    변경 보내기, 자동 재시도, 결과 확인, 처리 중 목록
@@ -158,8 +162,8 @@ admin-gym-webapp/
 ├─ .env.example, README.md, vite.config.ts, playwright.config.ts
 ```
 
-- **방향** · `features`는 다른 `features`를 직접 부르지 않는다. 함께 쓰는 것은 `ui`, `forms`, `lib`로 올린다. 예외는 이 계획에 적힌 것(예: `ClassFields.tsx`, `RuleFields.tsx`, `TemporaryPasswordDialog.tsx`)뿐이다.
-- 생성 코드는 `../contracts/generated/admin`에서 가져오고 고치지 않는다. 화면 파일은 생성 함수를 직접 부르지 않고 같은 폴더의 `*-queries.ts`나 변경 훅을 거친다.
+- **방향** · `features`는 다른 `features`를 직접 부르지 않는다. 함께 쓰는 것은 `ui`, `forms`, `lib`로 올리고, 둘 이상의 업무가 쓰는 조회(회원 한 명 `useMember`, 수업 종류 `useClassTypes`)는 `api/shared-queries.ts`에 둔다. 예외는 이 계획에 적힌 것(예: `ClassFields.tsx`, `RuleFields.tsx`, `TemporaryPasswordDialog.tsx`)뿐이다.
+- 생성 코드는 `../contracts/generated/admin`에서 가져오고 고치지 않는다. 화면 파일은 생성 함수를 직접 부르지 않고 같은 폴더의 `*-queries.ts`, `api/shared-queries.ts`, 변경 훅을 거친다.
 - 단위 시험은 대상 파일 옆에 `*.test.ts`로 둔다.
 
 <a id="routes"></a>
@@ -192,7 +196,7 @@ admin-gym-webapp/
 | AW-21 | `…/classes/new?date=&copy=&template=&type=` | `class_manage` |
 | AW-22 | `…/classes/:classId?date=&view=` | `schedule_read` |
 | AW-23 | `…/classes/:classId/edit` | `class_manage` |
-| AW-24 | `…/class-types` | `class_manage` |
+| AW-24 | `…/class-types?from=&date=&copy=&template=` | `class_manage` |
 | AW-28, AW-29 | `…/class-templates`, `…/new`, `…/:classTemplateId/edit` | `class_manage` |
 | AW-40, AW-42 | `…/notices`, `…/notices/:announcementId` | `notice_read` |
 | AW-41 | `…/notices/new`, `…/notices/:announcementId/edit` | `notice_manage` |
@@ -396,9 +400,9 @@ export function refreshAccess(): Promise<RefreshResult> {
 | 코드 | 처리 |
 |---|---|
 | 401 `SESSION_INVALID` | `callApi`가 갱신 한 번과 재전송 한 번을 한다. 그래도 401이면 세션을 끝낸다. 로그아웃은 [따로 정한 순서](#logout)를 따른다 |
-| 403 `ACCESS_DENIED` | 작업을 멈추고 그 화면의 자료를 지운다. `adminMe`를 읽는다. 앱 관리자면 센터 목록, 직원이면 `adminCenters`를 읽어 권한이 남은 화면이나 첫 화면으로 간다. 회원 상세와 수업 상세는 앱 관리자도 그 센터의 회원 목록이나 일정으로 돌아가 까닭을 잠깐 알린다 [확정 U101]. 확인도 실패하면 진입을 보류한다. 없는 대상과 다른 센터도 이 코드이므로 "없다"고 말하지 않는다 |
+| 403 `ACCESS_DENIED` | 작업을 멈추고 그 화면의 자료를 지운다. `adminMe`를 읽는다. 앱 관리자면 센터 목록, 직원이면 `adminCenters`를 읽어 권한이 남은 화면이나 첫 화면으로 간다. 회원 상세와 수업 상세는 앱 관리자도 그 센터의 회원 목록이나 일정으로 돌아가 까닭을 잠깐 알린다 [확정 U101]. 등록 신청의 승인과 거절은 등록 신청 목록으로 돌아가 알린다 [확정 U103]. 확인도 실패하면 진입을 보류한다. 없는 대상과 다른 센터도 이 코드이므로 "없다"고 말하지 않는다 |
 | 400 `INVALID_INPUT` | 입력을 남기고 화면 위쪽에 묶어 안내한다. 서버는 어느 칸인지 알려 주지 않는다 |
-| 409 `STATE_CHANGED` | 저장되지 않았다. **정지됐는지부터 확인**한다(직원은 `adminCenters`, 앱 관리자는 `getPlatformCenter`). 아니면 단계 문서가 적은 조회를 다시 읽고 새로 확인받는다. 자동으로 다시 보내지 않는다 |
+| 409 `STATE_CHANGED` | 저장되지 않았다. **정지됐는지부터 확인**한다(직원은 `adminCenters`, 앱 관리자는 `getPlatformCenter`). 아니면 단계 문서가 적은 조회를 다시 읽고 새로 확인받는다. 자동으로 다시 보내지 않는다. 확인은 `access/check-suspended.ts`의 `useSuspendedCheck`로, 안내는 `suspended-notice.ts`의 `suspendedNotice`로 한다. 화면을 내리지 않고 적던 입력을 남긴 채 정지 여부만 맞춘다. 확인하지 못했으면 안내 안의 "다시 확인"으로 다시 묻고, 답을 받을 때까지 창을 닫아도 변경을 다시 열지 않는다. 확인하는 중과 확인 실패의 [문구](flows/temp-phrases.md#변경-처리의-안내)는 [확정 U102]다. 앱 관리자는 정지 중에도 바꿀 수 있으므로 정지를 까닭으로 말하지 않는다 |
 | 409 `REQUEST_CONFLICT` | 같은 R에 다른 내용이다. 정상 흐름에서는 나오지 않는다. 다시 보내지 않고 업무 조회로 확인하게 한다 |
 | 503 `TEMPORARILY_UNAVAILABLE` | 효과가 없다. 조회는 "다시 시도", 변경은 [4.10절](#command). 로그인·QR·번호·비밀번호 호출은 자동으로 다시 보내지 않는다 |
 | 500 `INTERNAL_ERROR` | 조회는 오류로 보이고, 변경은 결과를 모르는 것으로 보고 X8부터 확인한다 |
@@ -417,10 +421,11 @@ R이 있는 모든 변경은 `command`의 훅 하나로 보낸다. 화면이 직
 type Command<R> = {
   operation: string;            // X8에 보낼 동작 이름. 예: 'issue_pass'
   centerId: string | null;      // 보낼 때의 센터. 센터 생성과 최고 관리자 초기화는 null
-  target: string;               // 막을 대상. 아래 표의 값. 예: `pass:${passId}`
-  input: object;                // R과 최상위 centerId를 뺀 원 입력. 생략한 값은 null
-  send: (requestId: string) => Promise<ApiResult<R>>;
+  input: object;                // R과 최상위 centerId를 뺀 원 입력. 모양은 계약의 타입이 정한다
+  send: (options, requestId: string) => SDK 호출; // options는 callApi가 준 토큰과 시간 제한
   confirm: 'x8' | 'reread';     // 공지 셋만 'reread'
+  rereads: QueryName[];         // 끝났거나 결과를 모를 때 다시 읽을 조회
+  label: { name: string; done: string }; // 끝난 것을 나중에 알았을 때 알릴 이름과 완료 문구
 };
 type Outcome<R> =
   | { kind: 'done'; result: R; confirmed: 'response' | 'x8' }
@@ -429,12 +434,18 @@ type Outcome<R> =
   | { kind: 'unknown' };
 ```
 
+- 막을 대상(`target`)은 화면이 주지 않는다. 동작과 입력에서 `command-target.ts`가 [아래 표](#command-target)대로 계산한다.
+- `input`에는 계약의 입력 타입이 null을 받는 칸만 null로 적는다. 타입에 없거나 `?`인 키는 값이 없으면 넣지 않는다. 넣으면 서버가 `INVALID_INPUT`으로 거절한다.
+
 1. 확인창의 실행을 누르는 순간 R(`crypto.randomUUID()`)을 하나 만들고 버튼을 막는다. 고쳐서 다시 하는 것은 새 동작이라 새 R이다.
 2. **503** · 같은 R과 입력으로 1초, 2초 뒤 두 번까지 다시 보낸다 [제안 간격]. 그래도 503이면 "다시 시도"를 보이고 같은 R을 쓴다.
 3. **응답 없음, 500, 해석할 수 없는 응답** · 변경을 다시 보내지 않고 X8을 부른다. X8이 503이거나 끊기면 2초 간격으로 다섯 번까지 X8만 다시 부르고, 네트워크가 돌아오면 한 번 더 부른다 [제안].
 4. X8이 `DONE`이면 완료다. `UNKNOWN`이거나 X8이 400·401·403·409로 거절되면 `unknown`이다. **X8의 거절을 원래 변경의 실패로 보지 않는다.**
-5. **`unknown`이면 같은 R로도 새 R로도 다시 보내지 않는다.** `operation`, `centerId`, `target`이 모두 같은 버튼만 막고 이유를 보인다. 창을 닫아도 막혀 있다. 업무 조회로 지금 상태를 보게 하되, 화면이 성공이나 실패를 대신 말하지 않는다. 문의 안내는 "운영자에게 문의해 주세요"까지다. 연락처를 지어내지 않는다.
+5. **`unknown`이면 같은 R로도 새 R로도 다시 보내지 않는다.** `operation`, `centerId`, `target`이 모두 같은 버튼만 막고 이유를 보인다. 창을 닫아도 막혀 있다. 이유는 스크롤하지 않아도 보이게 한다. 위쪽 안내가 화면 밖일 수 있는 입력 화면은 실행 줄에도 보이고, 이유가 있는 동안 그 줄을 화면에 붙인다. 읽는 중이라는 이유는 곧 사라지므로 보이기만 하고 붙이지 않는다 [확정 U108]. 업무 조회로 지금 상태를 보게 하되, 화면이 성공이나 실패를 대신 말하지 않는다. 문의 안내는 "운영자에게 문의해 주세요"까지다. 연락처를 지어내지 않는다.
 6. 처리 중에는 같은 화면의 변경 버튼과 입력을 막는다. 출석만 그 줄만 막는다.
+7. **끝난 뒤에도 화면이 넘어가거나 창이 닫힐 때까지 실행을 막아 둔다.** 새 R로 한 번 더 나가면 서버가 막지 못하기 때문이다. 그 화면에 머물며 이어서 저장하는 화면만 스스로 푼다(`stay`). 푼 뒤에도 방금 결과가 나온 것(완료, 거절, 결과 모름)과 동작, 센터, 입력이 똑같은 것은 결과가 나온 지 1초가 지나고 손도 1초 멈췄다 누를 때까지 받지 않는다 [확정 U107]. 누른 자리나 키가 아니라 보내는 내용으로 가른다. 하나라도 다르거나 그사이 다른 것을 보냈으면 바로 받는다. 다시 읽으면 바뀌는 대조 값(`expected…`)은 견주지 않는다. 503 뒤의 "다시 시도"는 같은 R이라 막지 않는다. 확인창을 둘 이어 여는 화면은 둘째 창이 화면에 나온 때를 결과가 나온 때처럼 세어, 첫 창을 두 번 누른 것이 둘째 창을 지나지 않게 한다(`holdUntilShown`).
+   확인창을 여는 버튼과 실행 버튼은 창 크기에 따라 같은 자리에 온다. 여는 버튼을 두 번 누른 것이 보지 못한 확인창의 실행을 누르지 않게 창의 틀이 막는다 [확정 U107]. 창이 화면에 나오기 전에 누르기 시작한 것과, 나온 뒤 같은 자리(키보드는 같은 키)를 0.5초 쉬지 않고 다시 누른 것은 받지 않는다. 창이 나온 지 1초가 지나면 같은 자리를 이어 누른 것도 받는다. 받지 않은 누름 때문에 막힘이 끝없이 이어지지 않게 하려는 것이다. 처리한 때가 아니라 누른 때로 보아 화면이 멈췄다 풀려도 같다. 다른 자리를 누른 것은 창을 보고 누른 것이라 바로 받는다. 브라우저가 세는 누른 횟수(`detail`)는 키보드에서 늘 0이고 화면이 멈춘 사이 천천히 두 번 누른 것을 가르지 못해 쓰지 않는다.
+8. 결과를 모르던 건이 끝난 것을 나중에 알았을 때, 안내를 거뒀거나 입력이 바뀌었으면 완료 화면으로 옮기지 않는다. 적던 내용은 그대로 두고 막힘을 풀고 정한 조회를 다시 읽고, 결과 알림에 이름과 함께 짧게 알린다. 이 동작과 [문구](flows/temp-phrases.md#변경-처리의-안내)는 [확정 U102]다([CM 4.3절](screen-specs-common.md#43-결과-자동-확인과-미확인-요청unknown-등)). 여럿이면 하나씩 차례로 알린다. 창이 결과 모름인 채 열려 있으면 완료로 바뀐다. 누른 화면을 떠난 뒤에 끝난 것은, 같은 대상을 막고 있던 화면(`useCommandBlock`)에 있을 때만 같은 문구로 알린다 [확정 U106]. 버튼이 까닭 없이 풀리지 않게 하려는 것이고, 다른 화면에 있으면 알리지 않는다. 앱 관리자가 센터를 나갔다 같은 센터로 돌아왔거나 같은 계정으로 다시 로그인했어도, 같은 대상을 막고 있던 화면이면 알린다. 다른 센터나 다른 계정에서는 알리지 않는다. 거절로 끝난 것도 알리지 않는다.
 
 <a id="command-target"></a>
 
@@ -501,7 +512,7 @@ type Outcome<R> =
 | `MenuPanel`, `PageDialog` | 펼침 메뉴, 휴대폰에서 화면 전체를 쓰는 창 | 1-4 | 상단 바와 계정 메뉴, 창을 쓰는 화면 |
 | `FullPane` | 한 열 화면의 폭별 여백 | 1-4 | 목록과 상세로 나누지 않는 화면 |
 | `StateBlock` | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | 1-4 | 모든 조회 화면 |
-| `Toast` | 4초 뒤 사라지는 결과 알림 | 1-4 | 모든 변경 화면 |
+| `Toast` | 4초 뒤 사라지는 결과 알림. 휴대폰에서는 아래에 고정된 버튼 줄 바로 위에 뜬다(U111) | 1-4 | 모든 변경 화면 |
 | `SplitView` | 목록과 상세의 폭별 배치 | 1-5 | AW-10·12·20·40·51·70·74 |
 | `ListHead` | 목록의 제목, 건수, 버튼, 검색 자리 | 1-5 | `SplitView`의 목록 |
 | `SearchField`, `useListSearch` | 검색 칸, 받은 배열 거르기 | 1-5 | 목록 화면 |
@@ -513,10 +524,14 @@ type Outcome<R> =
 | `ExpandButton` | 휴대폰 카드에서 할 일을 펼치는 이름 | 2-1 | AW-13의 예약, AW-22의 명단 |
 | `lib`의 날짜·번호 표시 함수 | 한국 날짜와 시각, 번호 꼴 | 2-1 | 2-1 뒤의 모든 화면 |
 | `SmallDialog` | 휴대폰에서도 가운데 작은 창 | 3-1 | [작은 창을 쓰는 곳](#layout) |
-| `ConfirmDialog` | 확인, 처리 중, 바뀜, 결과 모름 | 3-1 | 변경 화면 |
-| `ReasonField` | 앱 관리자 사유 | 3-1 | 위 사유 표의 화면 |
-| `forms`의 칸, `ErrorSummary`, `FormBar`, `useLeaveGuard` | 입력 화면 | 3-1 | 3-1 뒤의 모든 입력 화면. 로그인(1-3)과 회원 검색(2-2)은 쓰지 않는다 |
-| `ClassFields` | 수업의 공통 칸 | 3-4 | AW-21·23·29 |
+| `useCommand`, `useCommandBlock`, `commandWords` | 변경 보내기, 결과를 모르는 대상 막기, 버튼과 안내의 말 | 3-1 | R이 있는 모든 변경 화면 |
+| `useSuspendedCheck`, `suspendedNotice`, `checkSuspended` | 변경이 409로 거절된 뒤 센터가 정지됐는지 확인하기, 그 안내와 "다시 확인" | 3-1 | `STATE_CHANGED`를 받는 센터 화면의 모든 변경. 센터 밖 화면(단계 7의 센터 정지·복구, 최고 관리자 발급)은 쓰지 않고 자기 조회로 확인한다 |
+| `ConfirmDialog` | 확인, 처리 중, 일시 장애, 바뀜, 결과 모름. 사유도 받는다 | 3-1 | 확인창을 거치는 변경 화면 |
+| `CommandNotice` | 확인창 없이 바로 저장할 때 화면 위쪽에 두는 같은 안내 | 3-1 | AW-23·29·41처럼 바로 저장하는 화면 |
+| `ReasonField` | 앱 관리자 사유. 확인창 밖에서 받을 때만 직접 쓴다 | 3-1 | 위 사유 표의 화면 |
+| `forms`의 칸(`TextField`, `NumberField`, `DateField`, `TimeField`, `SelectField`, `ChoiceField`, `ChecksField`), `FormPane`, `FormBody`, `ErrorSummary`, `FormBar`, `useLeaveGuard` | 입력 화면 | 3-1 | 3-1 뒤의 모든 입력 화면. 로그인(1-3)과 회원 검색(2-2)은 쓰지 않는다 |
+| `ClassFields` | 수업의 공통 칸. 종류, 글자 칸 셋, 인원, 노출로 나뉜다 | 3-4 | AW-21·23·29 |
+| `class-draft` | 수업 개설에서 적던 값을 종류를 만드는 동안 맡아 두기 | 3-4 | AW-21·24 |
 | `CancelBookingDialog` | 대리 취소 | 4-2 | AW-13·22 |
 | `PermissionPicker` | 권한 12개 고르기 | 6-1 | AW-52·53 |
 | `LoginIdField`, `TemporaryPasswordDialog` | 아이디 칸, 임시 비밀번호 | 6-1 | AW-52·53·75·76 |
@@ -722,7 +737,7 @@ type Outcome<R> =
 
 ### 6.5 회원 앱에서 볼 결과
 
-회원 앱에는 로그인, 센터 목록과 전환, 센터별 수강권 카드가 이미 있다([회원 앱 README](../../member-gym-app/README.md)). 이 셋의 결과는 회원 앱에서 볼 수 있다. 수업·예약·공지·알림 화면은 [11단계](../plan/stages/11-member-features.md)에서 만든다. 그 전에는 회원 토큰으로 서버 응답을 읽어 확인한다: 수업 `listClasses`, 예약 `listMyBookings`, 공지 `listAnnouncements`, 알림 `listNotifications`. 회원 앱을 켜지 않을 때는 수강권도 `listPasses`로 본다. 회원 앱 화면이 필요한 확인은 [작업 8-5](implementation/stage-8-final-check.md#t8-5)에 모았고 관리자 웹의 단계 1~7을 막지 않는다.
+회원 앱에는 로그인, 센터 목록과 전환, 센터별 수강권 카드, 수업예약(달력, 수업 상세, 예약과 대기의 신청과 취소)이 이미 있다([회원 앱 README](../../member-gym-app/README.md)). 이 결과는 회원 앱에서 볼 수 있다. 공지와 알림 화면은 [11단계](../plan/stages/11-member-features.md)에서 만든다. 그 전에는 회원 토큰으로 서버 응답을 읽어 확인한다: 공지 `listAnnouncements`, 알림 `listNotifications`. 회원 앱을 켜지 않을 때는 수업 `listClasses`, 예약 `listMyBookings`, 수강권 `listPasses`로 본다. 회원 앱 화면이 필요한 확인은 [작업 8-5](implementation/stage-8-final-check.md#t8-5)에 모았고 관리자 웹의 단계 1~7을 막지 않는다.
 
 <a id="report"></a>
 

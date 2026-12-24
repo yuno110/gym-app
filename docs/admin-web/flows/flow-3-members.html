@@ -146,7 +146,7 @@ Proto.start({
     const digits = (u.digits || "").replace(/[-\s]/g, "");
     const digitsError = digits && !/^\d{1,12}$/.test(digits) ? "숫자만 12자리까지 입력해 주세요." : null;
     const name = (u.name || "").trim();
-    const found = Sample.members.filter(m => statuses.includes(m.status) && (!name || m.name.toLowerCase().includes(name.toLowerCase())) && (!digits || m.phone.replace(/-/g, "").includes(digits) || ("82" + m.phone.replace(/-/g, "").slice(1)).includes(digits)));
+    const found = Sample.members.filter(m => statuses.includes(m.status) && (!name || m.name.toLowerCase().includes(name.toLowerCase())) && (!digits || m.phone.replace(/-/g, "").includes(digits)));
     const listBlock = u.list === "loading" ? block.loading("회원 목록을 불러오고 있어요") : u.list === "error" ? block.error("회원 목록을 불러오지 못했어요", "reload-list")
       : u.list === "empty" ? block.empty("아직 등록된 회원이 없어요", "등록 신청을 승인하면 여기에 보여요.", { icon: "user" })
       : !statuses.length ? block.empty("상태를 하나 이상 골라 주세요") : digitsError ? block.empty("검색 조건을 고쳐 주세요")

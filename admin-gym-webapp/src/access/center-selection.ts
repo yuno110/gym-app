@@ -1,5 +1,3 @@
-import { useCallback } from 'react'
-import { useNavigate } from 'react-router'
 import { create } from 'zustand'
 import type { StaffCenters } from '../../../contracts/generated/admin/types.gen.js'
 import { readStored, removeStored, writeStored } from '@/lib/browser-storage'
@@ -46,19 +44,6 @@ export function updateChosenCenter(centers: StaffCenters) {
   const { center } = useCenterSelection.getState()
   const found = centers.find(({ centerId }) => centerId === center?.centerId)
   if (found) useCenterSelection.setState({ center: found })
-}
-
-/** 센터를 고르고 그 센터의 수업 일정으로 간다. 센터 목록과 상단 바의 전환이 함께 쓴다. */
-export function useEnterCenter() {
-  const navigate = useNavigate()
-  return useCallback(
-    (center: ChosenCenter) => {
-      chooseCenter(center)
-      // 고른 센터와 주소를 한 번에 그린다. 따로 그리면 둘이 다른 사이 "볼 수 없는 화면"이 스친다.
-      void navigate(`/centers/${center.centerId}/classes`, { flushSync: true })
-    },
-    [navigate],
-  )
 }
 
 // 세션이 바뀌면 고른 센터도 버린다. 새로고침해 남은 로그인을 이어 갈 때만 저장한 ID를 둔다.

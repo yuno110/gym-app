@@ -29,7 +29,7 @@ describe('번호', () => {
     ['0', '0'],
     ['0106', '0106'],
     ['821000000106', '821000000106'],
-  ])('%j는 %j로 보낸다. 010을 8210으로 바꾸지 않는다', (phone, sent) => {
+  ])('%j는 %j로 보낸다. 82를 붙여 적어도 010으로 바꾸지 않는다', (phone, sent) => {
     expect(bodyOf({ phone })).toStrictEqual({ phoneDigits: sent, statuses: ['active'] })
   })
 

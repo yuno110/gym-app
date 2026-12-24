@@ -6,12 +6,18 @@ const TONES = {
     'border-gym-accent bg-gym-accent text-gym-on-accent hover:bg-gym-accent active:border-gym-accent-pressed active:bg-gym-accent-pressed',
   outline:
     'border-gym-accent-text bg-gym-surface text-gym-accent-text hover:bg-gym-surface hover:text-gym-accent-text active:bg-gym-accent-soft',
+  /** 확인창을 여는 위험한 동작 */
+  danger:
+    'border-gym-warn bg-gym-surface text-gym-warn hover:bg-gym-surface hover:text-gym-warn active:bg-gym-warn-soft',
   neutral:
     'border-gym-fill bg-gym-fill text-gym-text hover:bg-gym-fill hover:text-gym-text active:border-gym-fill-pressed active:bg-gym-fill-pressed',
+  /** 확인창의 위험한 실행과 나가기 */
+  'danger-fill':
+    'border-gym-warn bg-gym-warn text-gym-on-warn hover:bg-gym-warn active:border-gym-warn-pressed active:bg-gym-warn-pressed',
   text: 'border-transparent bg-transparent text-gym-accent-text hover:bg-transparent hover:text-gym-accent-text active:bg-gym-accent-soft',
 }
 
-const VARIANTS = { primary: 'default', outline: 'outline', neutral: 'ghost', text: 'ghost' } as const
+const VARIANTS = { primary: 'default', outline: 'outline', danger: 'outline', neutral: 'ghost', 'danger-fill': 'default', text: 'ghost' } as const
 
 const BLOCKED =
   'aria-disabled:border-gym-disabled-bg aria-disabled:bg-gym-disabled-bg aria-disabled:text-gym-disabled-text'

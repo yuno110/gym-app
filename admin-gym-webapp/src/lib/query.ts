@@ -22,7 +22,7 @@ export const queryClient = new QueryClient({
 export type QueryName =
   // 1-5 앱 관리자의 센터 목록
   | 'staffCenters'
-  // 센터의 수업 종류. 화면은 3-3에서 만들고 지금은 센터 조회의 시험만 쓴다.
+  // 3-3 센터의 수업 종류
   | 'classTypes'
   // 2-2 회원 목록과 회원 상세
   | 'members'
@@ -31,6 +31,12 @@ export type QueryName =
   | 'classes'
   | 'class'
   | 'classRoster'
+  // 3-2 등록 신청 목록, 이어 줄 예전 기록 후보, 펼친 후보의 예전 정보, 승인한 회원, 메뉴의 대기 건수
+  | 'joinRequests'
+  | 'linkCandidates'
+  | 'candidateMember'
+  | 'approvedLink'
+  | 'pendingCount'
 
 export type Condition = string | number | boolean | null
 
@@ -61,6 +67,20 @@ export function isWatched(queryKey: readonly unknown[]): boolean {
 /** 떠난 화면의 조회를 모두 지운다. 지금 화면이 보는 조회는 남는다. */
 export function dropUnwatchedQueries() {
   queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 })
+}
+
+/**
+ * 변경이 끝난 뒤 이 이름의 조회를 다시 읽는다. 보고 있는 것은 바로, 나머지는 다음에 열 때 읽는다.
+ * 센터의 변경이면 그 센터의 조회만이다. 다른 센터로 옮겨 갔으면 아무것도 읽지 않는다.
+ */
+export function rereadQueries(centerId: string | null, names: readonly QueryName[]) {
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey: [area, , ...rest] }) => {
+      if (area !== 'center') return names.includes(rest[0] as QueryName)
+      const [, itsCenterId, name] = rest
+      return itsCenterId === centerId && names.includes(name as QueryName)
+    },
+  })
 }
 
 /** 센터를 바꾸거나 나올 때 앞 센터의 조회를 취소하고 지운다. */

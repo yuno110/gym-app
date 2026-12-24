@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
+import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { fakeAuth, type FakeAuth } from './auth'
 
 /**
@@ -17,18 +17,25 @@ export function watchConsole(page: Page): string[] {
   return problems
 }
 
-/** 수업 일정과 수업 상세의 주소에만 둘 수 있는 것: 고른 날짜와 보기 */
-const CLASS_ADDRESS = /^\/centers\/[^/]+\/classes(\/(?!new$)[^/]+)?$/
-const CLASS_QUERY = { date: /^\d{4}-\d{2}-\d{2}$/, view: /^(day|week)$/ }
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const ID = /^[\w-]+$/
+/** 이 주소에만 둘 수 있는 것 */
+const QUERIES: { address: RegExp; allowed: Record<string, RegExp> }[] = [
+  // 수업 일정과 수업 상세: 고른 날짜와 보기
+  { address: /^\/centers\/[^/]+\/classes(\/(?!new$)[^/]+)?$/, allowed: { date: DATE, view: /^(day|week)$/ } },
+  // 수업 개설: 고른 날짜, 복사할 수업, 템플릿, 만든 종류
+  { address: /^\/centers\/[^/]+\/classes\/new$/, allowed: { date: DATE, copy: ID, template: ID, type: ID } },
+  // 수업 종류: 수업 개설에서 왔다는 표시와 돌려줄 개설의 조건
+  { address: /^\/centers\/[^/]+\/class-types$/, allowed: { from: /^class-new$/, date: DATE, copy: ID, template: ID } },
+]
 
 /** 주소에서 허용한 것을 뺀 나머지 조회 문자열과 # 뒤의 글자 */
 function leftInAddress(address: string) {
   const { pathname, searchParams, hash } = new URL(address)
-  if (CLASS_ADDRESS.test(pathname)) {
-    for (const [key, allowed] of Object.entries(CLASS_QUERY)) {
-      const values = searchParams.getAll(key)
-      if (values.length === 1 && allowed.test(values[0]!)) searchParams.delete(key)
-    }
+  const query = QUERIES.find(({ address }) => address.test(pathname))
+  for (const [key, allowed] of Object.entries(query?.allowed ?? {})) {
+    const values = searchParams.getAll(key)
+    if (values.length === 1 && allowed.test(values[0]!)) searchParams.delete(key)
   }
   return searchParams.toString() + hash
 }
@@ -36,7 +43,7 @@ function leftInAddress(address: string) {
 /**
  * 저장소, 화면이 읽을 수 있는 쿠키, 주소의 조회 문자열에 아무것도 남지 않았는지 본다.
  * 센터 주소에 있을 때만 앱 관리자가 고른 센터의 ID 하나가 sessionStorage에 있을 수 있다.
- * 수업 일정과 상세의 주소에만 고른 날짜(date)와 보기(view)가 있을 수 있다.
+ * 주소의 조회 문자열에는 QUERIES에 적은 것만 있을 수 있다.
  */
 export async function expectNothingStored(page: Page) {
   const [address, ...stored] = await page.evaluate(() => [
@@ -53,7 +60,14 @@ export async function expectNothingStored(page: Page) {
 }
 
 /** 다른 시험이 제목으로 찾는 업무 화면 */
-const SCREEN_NAMES: Record<string, string> = { MembersPage: '회원 목록', SchedulePage: '수업 일정' }
+const SCREEN_NAMES: Record<string, string> = {
+  MembersPage: '회원 목록',
+  RequestsPage: '등록 신청',
+  SchedulePage: '수업 일정',
+  ClassTypesPage: '수업 종류',
+  ClassNewPage: '수업 개설',
+  PassNewPage: '수강권 등록',
+}
 
 /**
  * 센터의 업무 화면(features/업무/이름Page.tsx)을 "아직 열지 않은 메뉴" 자리로 바꾼다.
@@ -128,3 +142,92 @@ export async function look(page: Page, widths = [360, 1440]) {
 }
 
 export const ALL_WIDTHS = [360, 768, 1024, 1440]
+
+/** 막힌 이유가 스크롤하지 않아도 보이는지 재는 화면의 크기 */
+export const SIZES = [[1440, 900], [1280, 720], [768, 1024], [360, 760]] as const
+
+/** 폼의 실행 줄에 막힌 이유가 있고, 버튼과 함께 화면 안에 있다. 창을 닫은 뒤 스크롤하지 않고 부른다. */
+export async function expectReasonInView(page: Page, reason: string) {
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const bar = page.locator('[data-form-bar]')
+  const note = bar.locator('p')
+  await expect(note).toHaveText(reason)
+  await expect(note).toBeInViewport({ ratio: 1 })
+  await expect(bar.locator('button[aria-disabled=true]').last()).toBeInViewport({ ratio: 1 })
+}
+
+/** 실행 줄이 든 스크롤 자리. 1024px부터는 본문의 구역이고 그보다 좁으면 문서다. */
+const scroller = (page: Page) =>
+  page.locator('[data-form-bar]').evaluateHandle((bar) => {
+    for (let element = bar.parentElement; element; element = element.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(element).overflowY)) return element
+    }
+    return document.documentElement
+  })
+
+export const scrolledTo = async (page: Page) => (await scroller(page)).evaluate((element) => element.scrollTop)
+export const scrollTo = async (page: Page, top: number) =>
+  (await scroller(page)).evaluate((element, top) => void (element.scrollTop = top), top)
+
+/** 막힌 이유를 재는 스크롤 자리. 마지막은 맨 끝이다. */
+export const SCROLLS = [0, 100, 200, 99_999]
+
+/** 어디까지 내렸든 막힌 이유가 보이고, 막힌 버튼을 누르거나 초점을 옮겨도 화면이 움직이지 않는다. */
+export async function expectReasonStays(page: Page, reason: string, blocked: Locator, tops = SCROLLS) {
+  for (const top of tops) {
+    await scrollTo(page, top)
+    await expectReasonInView(page, reason)
+    const at = await scrolledTo(page)
+    // locator.click은 누르기 전에 스스로 스크롤하므로 자리를 누른다.
+    const box = (await blocked.boundingBox())!
+    for (let press = 0; press < 2; press++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    expect(await scrolledTo(page), `${top}에서 막힌 버튼을 누름`).toBe(at)
+    await blocked.evaluate((element: HTMLElement) => {
+      element.blur()
+      element.focus()
+    })
+    expect(await scrolledTo(page), `${top}에서 막힌 버튼으로 초점`).toBe(at)
+  }
+}
+
+/** first부터 Tab으로 실행 줄까지 갔다가 돌아오며, 초점을 받은 칸이 붙은 실행 줄이나 상단 바에 가리지 않는지 본다. */
+export async function expectTabUncovered(page: Page, first: Locator, atLeast: number) {
+  await scrollTo(page, 0)
+  /** 초점을 받은 칸이 가려졌으면 그 이름. 실행 줄에 닿았으면 null */
+  const covered = () =>
+    page.evaluate(() => {
+      const focused = document.activeElement as HTMLInputElement
+      if (focused.closest('[data-form-bar]') || !focused.closest('form')) return null
+      const { x, y, width, height } = focused.getBoundingClientRect()
+      const shown = [y + 2, y + height / 2, y + height - 2].every((at) => {
+        const top = document.elementFromPoint(x + width / 2, at)
+        return top !== null && (focused.contains(top) || top.closest('label')?.contains(focused) === true)
+      })
+      return shown ? '' : `${focused.labels?.[0]?.textContent ?? focused.textContent}`
+    })
+  const hidden: string[] = []
+  let seen = 0
+  await first.focus()
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let found = await covered(); found !== null; found = await covered()) {
+      seen += 1
+      if (found) hidden.push(`${key}: ${found}`)
+      await page.keyboard.press(key)
+    }
+    // 실행 줄에 닿았으므로 되돌아온다.
+    if (key === 'Tab') await page.keyboard.press('Shift+Tab')
+  }
+  expect(hidden).toEqual([])
+  expect(seen).toBeGreaterThan(atLeast)
+}
+
+/** 실행 줄이 막힌 이유로 화면에 붙은 적이 있는지 지켜본다. 화면을 열기 전에 부르고, 돌려주는 함수로 묻는다. */
+export async function watchBarSticking(page: Page) {
+  await page.addInitScript(() => {
+    const seen = window as { barStuck?: boolean }
+    new MutationObserver(() => {
+      if (document.querySelector('[data-form-bar=blocked]')) seen.barStuck = true
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-form-bar'] })
+  })
+  return () => page.evaluate(() => (window as { barStuck?: boolean }).barStuck === true)
+}

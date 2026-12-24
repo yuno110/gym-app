@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { MenuGroup, MenuLink } from './menu'
+import { WaitingBadge } from './WaitingBadge'
 
 type Props = {
   groups: MenuGroup[]
@@ -24,9 +25,10 @@ export function AllMenu({ groups, onPick }: Props) {
                   to={link.to}
                   aria-current={link.current ? 'page' : undefined}
                   onClick={() => onPick?.(link)}
-                  className="flex min-h-12 items-center rounded-(--gym-space-12) px-gym-12 pt-gym-2 font-semibold aria-[current]:bg-gym-accent-soft aria-[current]:text-gym-accent-text"
+                  className="flex min-h-12 items-center justify-between gap-gym-8 rounded-(--gym-space-12) px-gym-12 pt-gym-2 font-semibold aria-[current]:bg-gym-accent-soft aria-[current]:text-gym-accent-text"
                 >
                   {link.name}
+                  <WaitingBadge count={link.waiting} />
                 </Link>
               </li>
             ))}

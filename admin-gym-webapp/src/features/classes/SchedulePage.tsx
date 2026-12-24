@@ -1,6 +1,8 @@
-import { Calendar, RotateCw } from 'lucide-react'
+import { Calendar, Plus, RotateCw } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
+import { allows } from '@/access/permissions'
+import { canWrite, useCenterScope } from '@/access/scope'
 import { dateOf } from '@/lib/datetime'
 import { cn } from '@/lib/utils'
 import { IconButton } from '@/ui/IconButton'
@@ -9,6 +11,7 @@ import { SplitView } from '@/ui/SplitView'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { ClassDetail } from './ClassDetail'
+import { ClassNewLink } from './ClassNewLink'
 import type { AdminClass } from './class-phase'
 import { useSchedule } from './classes-queries'
 import { DateNav } from './DateNav'
@@ -29,6 +32,7 @@ const EMPTY = {
 /** AW-20 수업 일정과 AW-22 수업 상세. 두 주소가 함께 그려 상세를 오가도 일정의 거르기와 스크롤 자리가 남는다. */
 export function SchedulePage() {
   const { centerId, classId } = useParams()
+  const center = useCenterScope()!
   // 상세의 주소로 열렸으면 초점은 상세의 제목이 받는다.
   const titleRef = useScreenTitle(classId === undefined)
   const titleId = useId()
@@ -53,6 +57,9 @@ export function SchedulePage() {
   const failed = isError && !isFetching
   const base = `/centers/${centerId}/classes`
   const search = scheduleSearch({ date, view })
+  const canOpen = allows(center, 'class_manage')
+  // 하루 보기의 날짜를 시작 날짜로 채운다.
+  const classNew = view === 'day' ? { date } : {}
   const shownOf = (classes: AdminClass[]) => classes.filter((it) => !hidesOff || (it.isVisible && it.cancelledAt === null))
   const emptyOf = (classes: AdminClass[]) => (classes.length > 0 ? EMPTY.filtered : EMPTY.none)
   const rows = (classes: AdminClass[]) => (
@@ -80,7 +87,17 @@ export function SchedulePage() {
             titleId={titleId}
             titleRef={titleRef}
             title="수업 일정"
-            actions={<IconButton tone="neutral" icon={RotateCw} label="수업 일정 다시 읽기" onClick={reload} />}
+            actions={
+              <>
+                <IconButton tone="neutral" icon={RotateCw} label="수업 일정 다시 읽기" onClick={reload} />
+                {canOpen && (
+                  <ClassNewLink address={classNew} tone="primary">
+                    <Plus aria-hidden="true" strokeWidth={1.8} className="-mt-gym-2 size-gym-icon-20" />
+                    수업 개설
+                  </ClassNewLink>
+                )}
+              </>
+            }
           >
             <DateNav
               date={date}
@@ -137,6 +154,11 @@ export function SchedulePage() {
                   icon={Calendar}
                   title={emptyOf(data.classes).title}
                   lines={emptyOf(data.classes).lines}
+                  action={
+                    data.classes.length === 0 &&
+                    canOpen &&
+                    canWrite(center) && <ClassNewLink address={classNew}>수업 개설</ClassNewLink>
+                  }
                 />
               )}
             </div>

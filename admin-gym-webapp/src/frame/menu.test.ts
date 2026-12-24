@@ -121,6 +121,20 @@ test.each([
   expect(currents(centerMenu(HEAD, `/centers/c1/${path}`))).toEqual(expected)
 })
 
+test('대기 건수는 회원과 등록 신청에만 보이고, 0이거나 신청 관리 권한이 없으면 없다', () => {
+  const waitingOf = (menu: Menu) =>
+    [...menu.groups, ...menu.groups.flatMap((group) => group.items), ...menu.tabs, ...menu.rest.flatMap((group) => group.items)]
+      .filter(({ waiting }) => waiting !== undefined)
+      .map(({ name, waiting }) => [name, waiting])
+  const path = '/centers/c1/dashboard'
+  // 묶음, 하위 메뉴, 휴대폰의 탭
+  const everywhere = [['회원', 3], ['등록 신청', 3], ['등록 신청', 3]]
+  expect(waitingOf(centerMenu(HEAD, path, 3))).toEqual(everywhere)
+  expect(waitingOf(centerMenu(coach('application_manage'), path, 3))).toEqual(everywhere)
+  expect(waitingOf(centerMenu(HEAD, path, 0))).toEqual([])
+  expect(waitingOf(centerMenu(coach('member_read'), path, 3))).toEqual([])
+})
+
 test('다른 센터의 주소에서는 지금 메뉴가 없다', () => {
   expect(currents(centerMenu(HEAD, '/centers/c12/classes')).item).toEqual([])
 })

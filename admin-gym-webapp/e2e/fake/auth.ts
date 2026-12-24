@@ -18,6 +18,7 @@ import type {
   MemberListSuccess,
   OtpChallenge,
   OtpEnrollmentSuccess,
+  PendingCountSuccess,
   StaffCenters,
   StaffCentersSuccess,
 } from '../../../contracts/generated/admin/types.gen.js'
@@ -87,10 +88,12 @@ export const notOurs: Answer = (route) => route.fulfill({ status: 502, contentTy
 
 /**
  * 한 브라우저의 모든 탭이 함께 쓰는 가짜 로그인 서버. 세션 하나만 다룬다.
- * 요청의 이름은 경로의 마지막 조각이다. 앱 관리자의 센터 목록만 직원의 소속(centers)과 겹쳐 platformCenters다.
+ * 요청의 이름은 경로의 마지막 조각이다. 다른 것과 겹치는 둘만 따로 부른다. 앱 관리자의 센터 목록은 platformCenters,
+ * 변경의 결과를 묻는 호출(X8)은 commandResult다. 바꾸는 요청에는 always나 next로 답을 정한다.
  * 갱신이 겹치면 진짜 서버처럼 이미 쓴 쿠키로 보고 세션을 없앤다.
  * 갱신해도 앞서 준 토큰은 진짜 서버처럼 만료될 때까지 받는다.
  * 회원 목록과 기간의 수업은 따로 정하지 않으면 비어 있다. 다른 업무의 화면을 지나가는 시험이 그 자료까지 알 필요가 없다.
+ * 등록 신청의 대기 건수는 센터에 들어갈 때마다 틀이 묻는다. 0건이라고 답하고 requests에 넣지 않으며 pendingCounts로만 센다.
  * 그 밖에 답을 정하지 않은 이름은 500으로 거절하고 unknown에 적는다. test.ts가 시험 끝에 비었는지 본다.
  */
 export async function fakeAuth(context: BrowserContext) {
@@ -105,6 +108,7 @@ export async function fakeAuth(context: BrowserContext) {
   let alive = false
   let refreshing = false
   let serial = 0
+  let pendingCounts = 0
 
   function issue(): Access {
     serial += 1
@@ -173,6 +177,8 @@ export async function fakeAuth(context: BrowserContext) {
         return ok<AdminCentersSuccess>(account.centers)
       case 'query':
         return ok<MemberListSuccess>([])
+      case 'pending-count':
+        return ok<PendingCountSuccess>({ count: 0 })
       case 'classes': {
         // 물은 첫날을 오늘이라고 한다. 처음 여는 일정이 PC의 오늘을 물으므로 날짜를 바꿔 다시 읽지 않는다.
         const today = new URL(route.request().url()).searchParams.get('fromDate')
@@ -184,18 +190,25 @@ export async function fakeAuth(context: BrowserContext) {
     return reject(500, 'INTERNAL_ERROR')(route)
   }
 
-  await context.route('**/api/v1/admin/**', async (route) => {
+  await context.route(/\/api\/v1\/(admin|command-results)\//, async (route) => {
     const request = route.request()
     const { pathname } = new URL(request.url())
-    const name = pathname.endsWith('/platform/centers') ? 'platformCenters' : pathname.split('/').at(-1)!
+    const name = pathname.endsWith('/platform/centers')
+      ? 'platformCenters'
+      : pathname.endsWith('/command-results/query')
+        ? 'commandResult'
+        : pathname.split('/').at(-1)!
     const centerId = /\/centers\/([^/]+)\//.exec(pathname)?.[1]
     const headers = request.headers()
-    requests.push({
-      name,
-      body: request.postDataJSON(),
-      adminHeader: headers['x-admin-request'],
-      withToken: 'authorization' in headers,
-    })
+    if (name === 'pending-count') pendingCounts += 1
+    else {
+      requests.push({
+        name,
+        body: request.postDataJSON(),
+        adminHeader: headers['x-admin-request'],
+        withToken: 'authorization' in headers,
+      })
+    }
     if (name === 'refresh') {
       if (refreshing) alive = false
       refreshing = true
@@ -217,8 +230,11 @@ export async function fakeAuth(context: BrowserContext) {
     calls: () => requests.map(({ name }) => name),
     /** 이 이름으로 온 요청의 본문 */
     bodies: (name: string) => requests.filter((request) => request.name === name).map(({ body }) => body),
+    /** 등록 신청의 대기 건수를 물은 횟수 */
+    pendingCounts: () => pendingCounts,
     forget() {
       requests.length = 0
+      pendingCounts = 0
     },
     /** 다음에 로그인할 계정 */
     use(next: Account) {
@@ -253,9 +269,23 @@ export async function fakeAuth(context: BrowserContext) {
       let release = () => {}
       const released = new Promise<void>((resolve) => (release = resolve))
       const arrived = new Promise<void>((arrive) => holds.set(name, { arrive, released }))
-      return { arrived, release }
+      return {
+        /** 요청이 오기를 기다린다. 오지 않으면 시험의 제한 시간까지 멈추지 않고 5초 뒤에 까닭을 알린다. */
+        get arrived() {
+          return arrivesInTime(name, arrived)
+        },
+        release,
+      }
     },
   }
+}
+
+async function arrivesInTime(name: string, arrived: Promise<void>) {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Error(`붙들어 둔 요청 ${name}이 5초 안에 오지 않았다`)), 5_000)
+  })
+  await Promise.race([arrived, late]).finally(() => clearTimeout(timer))
 }
 
 export type FakeAuth = Awaited<ReturnType<typeof fakeAuth>>

@@ -1,11 +1,16 @@
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import type { Need } from '@/access/permissions'
 import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { NoCenterPage } from '@/features/auth/NoCenterPage'
+import { ClassTypesPage } from '@/features/class-types/ClassTypesPage'
+import { ClassNewPage } from '@/features/classes/ClassNewPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
+import { PassNewPage } from '@/features/passes/PassNewPage'
+import { RequestsPage } from '@/features/requests/RequestsPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
 import { DeniedPage } from './DeniedPage'
@@ -22,6 +27,11 @@ const need = (needs: Need[], children: RouteObject[]): RouteObject => ({
   element: <NeedGuard needs={needs} />,
   children,
 })
+
+/** 변경 처리와 입력 부품의 시험용 화면. 빌드에서는 DEV가 false로 바뀌어 이 줄과 그 파일이 함께 빠진다. */
+const TryPage = import.meta.env.DEV
+  ? lazy(async () => ({ default: (await import('@/dev/TryPage')).TryPage }))
+  : null
 
 /**
  * 라우트 표. 로그인 상태에 맞지 않는 주소는 SessionGate가 먼저 돌려보낸다.
@@ -63,15 +73,15 @@ export const router = createBrowserRouter([
               { path: '/centers/:centerId/more', element: <AllMenuPage /> },
               { path: '/centers/:centerId/dashboard', element: notOpen('대시보드') },
               need(['application_manage'], [
-                { path: '/centers/:centerId/requests', element: notOpen('등록 신청') },
-                { path: '/centers/:centerId/requests/:joinRequestId', element: notOpen('신청 검토') },
+                { path: '/centers/:centerId/requests', element: <RequestsPage /> },
+                { path: '/centers/:centerId/requests/:joinRequestId', element: <RequestsPage /> },
               ]),
               need(['member_read'], [
                 { path: '/centers/:centerId/members', element: <MembersPage /> },
                 { path: '/centers/:centerId/members/:centerMemberId', element: <MembersPage /> },
               ]),
               need(['pass_manage'], [
-                { path: '/centers/:centerId/members/:centerMemberId/passes/new', element: notOpen('수강권 등록') },
+                { path: '/centers/:centerId/members/:centerMemberId/passes/new', element: <PassNewPage /> },
               ]),
               need(['member_read', 'pass_read'], [
                 { path: '/centers/:centerId/members/:centerMemberId/passes/:passId', element: notOpen('수강권 상세') },
@@ -81,9 +91,9 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/classes/:classId', element: <SchedulePage /> },
               ]),
               need(['class_manage'], [
-                { path: '/centers/:centerId/classes/new', element: notOpen('수업 개설') },
+                { path: '/centers/:centerId/classes/new', element: <ClassNewPage /> },
                 { path: '/centers/:centerId/classes/:classId/edit', element: notOpen('수업 수정') },
-                { path: '/centers/:centerId/class-types', element: notOpen('수업 종류') },
+                { path: '/centers/:centerId/class-types', element: <ClassTypesPage /> },
                 { path: '/centers/:centerId/class-templates', element: notOpen('수업 템플릿') },
                 { path: '/centers/:centerId/class-templates/new', element: notOpen('템플릿 등록') },
                 { path: '/centers/:centerId/class-templates/:classTemplateId/edit', element: notOpen('템플릿 수정') },
@@ -103,6 +113,9 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/coaches/:accountId', element: notOpen('코치 상세·권한') },
               ]),
               need(['history_read'], [{ path: '/centers/:centerId/history', element: notOpen('처리 이력') }]),
+              ...(TryPage
+                ? [{ path: '/centers/:centerId/try', element: <Suspense><TryPage /></Suspense> }]
+                : []),
             ],
           },
           { path: '*', element: <DeniedPage /> },

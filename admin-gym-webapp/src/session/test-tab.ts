@@ -4,7 +4,7 @@ import { createFakeServer, type Account, type FakeServer } from './fake-server'
 /** 앱 모듈을 새로 불러온다. 두 번 부르면 서로 다른 변수를 가진 두 탭이 된다. 잠금과 쿠키는 함께 쓴다. */
 export async function openTab() {
   vi.resetModules()
-  const [client, queries, selection, send, session, refresh, lock, logout, entry, query, sdk] = await Promise.all([
+  const [client, queries, selection, send, session, refresh, lock, logout, entry, query, commands, sdk] = await Promise.all([
     import('@/api/client'),
     import('@/api/queries'),
     import('@/access/center-selection'),
@@ -15,6 +15,7 @@ export async function openTab() {
     import('./logout'),
     import('./entry'),
     import('@/lib/query'),
+    import('@/command/command-store'),
     import('../../../contracts/generated/admin/sdk.gen.js'),
   ])
   return {
@@ -28,6 +29,7 @@ export async function openTab() {
     ...logout,
     ...entry,
     ...query,
+    ...commands,
     sdk,
     view: () => session.useSession.getState().view,
     sessionNo: () => session.useSession.getState().sessionNo,

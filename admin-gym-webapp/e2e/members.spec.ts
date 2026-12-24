@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
 import { disconnect, HEAD, notOurs, reject, type FakeAuth } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
-import { menus, move, watchFor } from './fake/frame'
+import { checkBeforeAddress, menus, move, STILL_CHECKING, watchFor } from './fake/frame'
 import { button } from './fake/login'
 import { booking, crowd, LONG_NAMES, monthPass, parts, pass, PEOPLE, personOf, TODAY, useMembers } from './fake/members'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
@@ -376,6 +376,7 @@ test.describe('AW-12 검색 보내기', () => {
       ['010가', { name: '010가' }, 0],
       ['김가상', { name: '김가상' }, 2],
       ['0112', { phoneDigits: '0112' }, 1],
+      ['821000000106', { phoneDigits: '821000000106' }, 0],
     ] as const) {
       await oneField.fill(value)
       await expect.poll(() => server.bodies('query').at(-1)).toStrictEqual({ ...sent, statuses: ['active'] })
@@ -828,8 +829,11 @@ test.describe('AW-13 회원 상세', () => {
       '저녁 리포머 밸런스 2027-01-14(목) 19:00~19:50 · 그룹 10회권 예약 확인 전 수업 보기',
       '주말 매트 베이직 2027-01-16(토) 10:00~10:50 · 그룹 10회권 대기 수업 보기',
     ], { useInnerText: true })
-    await expect(page.getByText(/수강권 등록|대리 취소|준비 중/)).toHaveCount(0)
-    await expect(detail.getByRole('link')).toHaveCount(7)
+    await expect(page.getByText(/대리 취소|준비 중/)).toHaveCount(0)
+    // 수업 보기 일곱과 수강권 등록 하나
+    await expect(detail.getByRole('link', { name: /수업 보기$/ })).toHaveCount(7)
+    await expect(detail.getByRole('link', { name: '수강권 등록' })).toHaveAttribute('href', `${DETAIL}/passes/new`)
+    await expect(detail.getByRole('link')).toHaveCount(8)
     await look(page, ALL_WIDTHS)
   })
 
@@ -965,7 +969,7 @@ test.describe('AW-13 회원 상세', () => {
     useMembers(server)
     await openAsHead(page, server, { path: `${LIST}/m12` })
     const { detail } = parts(page)
-    await expect(detail).toContainText('수강권등록된 수강권이 없어요.예약지난 예약 보기오늘 이후 예약이 없어요.')
+    await expect(detail).toContainText('수강권수강권 등록등록된 수강권이 없어요.예약지난 예약 보기오늘 이후 예약이 없어요.')
     await look(page, ALL_WIDTHS)
     await button(page, '지난 예약 보기').click()
     await expect(detail).toContainText('오늘 이후만 보기예약한 기록이 없어요.')
@@ -1009,7 +1013,9 @@ test.describe('AW-13 회원 상세', () => {
       await expect(detail).toContainText(`${name}${chip}`)
       await expect(detail.getByRole('status')).toHaveText(`${title}그 뒤에 바뀐 이름이나 번호는 보이지 않아요.`)
       await expect(detail.getByRole('listitem').first()).toContainText(mark)
-      await expect(page.getByText('등록된 회원에게만')).toHaveCount(0)
+      await expect(detail.getByRole('button', { name: '수강권 등록' })).toHaveAccessibleDescription(
+        '등록된 회원에게만 수강권을 등록할 수 있어요.',
+      )
       await look(page, ALL_WIDTHS)
     })
   }
@@ -1061,7 +1067,7 @@ test.describe('AW-13 회원 상세', () => {
     await expect(detail.getByRole('status')).toHaveText(DETAIL_LOADING)
     held.release()
     await expect(detail.getByRole('alert')).toHaveText(STALE)
-    await expect(detail.getByRole('link')).toHaveCount(7)
+    await expect(detail.getByRole('link')).toHaveCount(8)
     await look(page, ALL_WIDTHS)
     await button(page, '다시 시도').click()
     await expect(name).toBeFocused()
@@ -1200,6 +1206,71 @@ test.describe('AW-13 403', () => {
     await expect(detail.getByRole('alert')).toHaveText(DETAIL_FAILED)
     await expect(toast(page)).toHaveCount(0)
     expect(server.calls()).toEqual(['m99'])
+  })
+
+  test('확인이 새 주소를 그리기 전에 끝나도 거절된 상세를 다시 열지 않는다', async ({ page, server }) => {
+    useMembers(server)
+    const holdAddress = await checkBeforeAddress(page)
+    await openAsHead(page, server, { path: DETAIL })
+    await expect(parts(page).name).toHaveText('알렉산드라 마리아 가상로바')
+    server.always('m6', accessDenied)
+    const seen = await holdAddress()
+    server.forget()
+    await button(page, '회원 상세 다시 읽기').click()
+    await expect(page).toHaveURL(LIST)
+    await expect(toast(page)).toHaveText(RETURNED)
+    expect(await seen()).toEqual(STILL_CHECKING)
+    expect(server.calls().filter((name) => name === 'm6')).toHaveLength(1)
+  })
+
+  test('메뉴를 누르고 새 화면을 그리기 전에 앞 상세가 거절돼도, 뒤로 가면 그 상세가 열린다', async ({ page, server }) => {
+    useMembers(server)
+    const holdAddress = await checkBeforeAddress(page)
+    await openAsHead(page, server, { path: DETAIL })
+    const { name } = parts(page)
+    await expect(name).toHaveText('알렉산드라 마리아 가상로바')
+    server.next('m6', accessDenied)
+    const held = server.hold('m6')
+    await button(page, '회원 상세 다시 읽기').click()
+    await held.arrived
+    const seen = await holdAddress('now')
+    await menus(page).subNav.getByRole('link', { name: '등록 신청' }).click()
+    await expect(page).toHaveURL('/centers/c1/requests')
+    await expect(name).toBeVisible()
+    held.release()
+    await expect(page).toHaveURL(LIST)
+    await expect(toast(page)).toHaveText(RETURNED)
+    expect(await seen()).toEqual(STILL_CHECKING)
+    // 옮기던 주소의 자리가 바뀐 것이라 떠난 상세는 방문 기록에 남아 있다.
+    await page.goBack()
+    await expect(page).toHaveURL(DETAIL)
+    await expect(name).toHaveText('알렉산드라 마리아 가상로바')
+    await page.goForward()
+    await expect(page).toHaveURL(LIST)
+    await expect(parts(page).detail).toHaveText(PICK)
+  })
+
+  test('새 주소를 그리기 전에 뒤로 가 떠난 상세로 곧장 돌아와도 확인이 끝나면 열린다', async ({ page, server }) => {
+    useMembers(server)
+    const holdAddress = await checkBeforeAddress(page)
+    await openAsHead(page, server, { path: DETAIL })
+    const { name } = parts(page)
+    await expect(name).toHaveText('알렉산드라 마리아 가상로바')
+    server.next('m6', accessDenied)
+    const held = server.hold('m6')
+    const check = server.hold('me')
+    await button(page, '회원 상세 다시 읽기').click()
+    await held.arrived
+    await holdAddress('now')
+    await menus(page).subNav.getByRole('link', { name: '등록 신청' }).click()
+    await expect(page).toHaveURL('/centers/c1/requests')
+    held.release()
+    await check.arrived
+    await expect(page).toHaveURL('/')
+    await page.goBack()
+    await expect(page).toHaveURL(DETAIL)
+    check.release()
+    await expect(name).toHaveText('알렉산드라 마리아 가상로바')
   })
 
   test('확인에 실패했다가 다시 시도해 목록으로 가도 까닭을 알린다', async ({ page, server }) => {
@@ -1343,7 +1414,10 @@ test('AW-12·13: 서버로 읽기만 보내고, 이름과 번호를 주소와 �
   const sent: string[] = []
   page.on('request', (request) => {
     const { pathname, search } = new URL(request.url())
-    if (pathname.startsWith('/api/') && !pathname.includes('/auth/')) sent.push(`${request.method()} ${pathname}${search}`)
+    const call = `${request.method()} ${pathname}${search}`
+    // 메뉴의 대기 건수는 틀이 읽는다. 화면의 조회와 차례가 정해져 있지 않아 뺀다.
+    if (call === 'GET /api/v1/admin/centers/c1/join-requests/pending-count') return
+    if (pathname.startsWith('/api/') && !pathname.includes('/auth/')) sent.push(call)
   })
   await openAsHead(page, server, { path: LIST })
   const { nameField, rows, name } = parts(page)
