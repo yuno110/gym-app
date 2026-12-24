@@ -23,6 +23,8 @@ const TAKEN = '그사이 출석이 바뀌었어요다른 사람이 먼저 체크
 const CHANGED = '지금은 체크할 수 없는 예약이에요그사이 예약이 바뀌어 명단을 다시 읽었어요.'
 /** 저장하지 못한 채 명단에서 빠진 사람의 자리에 남는 한 줄 */
 const dropped = (name: string) => `${name} 님은 명단에서 빠졌어요. 출석을 저장하지 않았어요.`
+/** 저장됐는지 모르는 채 명단에서 빠진 사람의 자리에 남는 한 줄 */
+const droppedUnsure = (name: string) => `${name} 님은 명단에서 빠졌어요. 출석이 저장됐는지 확인하지 못했어요.`
 const UNSURE = '저장됐는지 확인하지 못했어요. 다시 누르지 말고 명단을 다시 읽어 확인해 주세요.'
 
 const roster = (page: Page) => page.getByRole('region', { name: '명단' })
@@ -375,6 +377,54 @@ test.describe('그사이 바뀜', () => {
     await reload(page).click()
     await expect(page.getByText('명단에서 빠졌어요')).toHaveCount(0)
     await expect(roster(page).getByRole('alert')).toHaveCount(0)
+  })
+
+  test('결과를 모르는 사람이 명단에서 빠지면 그 자리에 확인하지 못했다고 남기고, 손으로 다시 읽으면 사라진다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    fake.replies.set('k7-b7', disconnect)
+    server.always('commandResult', UNKNOWN)
+    await openAsHead(page, server, { path: LIVE_PATH })
+    await mark(page, '한예제', '출석').click()
+    await expect(line(page, '한예제').getByRole('alert')).toHaveText(UNSURE)
+    await rowsSettle(page)
+    fake.cancelled.add('k7-b7')
+    const below = (await state(page, '허보기').boundingBox())!.y
+    await tap(page, '강예시', '출석')
+    await expect(line(page, '한예제')).toHaveCount(0)
+    const rows = roster(page).getByRole('listitem').filter({ hasText: /박견본|한예제|허보기/ })
+    await expect(rows.nth(-2)).toHaveText(droppedUnsure('한예제'))
+    await expect(rows.nth(-1)).toContainText('허보기')
+    await expect(rows.nth(-2).getByRole('button')).toHaveCount(0)
+    await expect(roster(page).getByRole('alert')).toHaveCount(1)
+    await expect(roster(page).getByText('7/8명')).toBeVisible()
+    // 줄 안의 안내가 사라진 만큼만 올라온다.
+    expect(below - (await state(page, '허보기').boundingBox())!.y).toBeLessThan(44)
+    await look(page, ALL_WIDTHS)
+    // 다른 줄을 저장해 명단을 다시 읽어도 남는다. 폭이 바뀐 바로 뒤라 0.5초를 넘기고 누른다.
+    await rowsSettle(page)
+    await tap(page, '강예시', '결석')
+    await expectNow(page, '강예시', '결석')
+    await expect(page.getByText(droppedUnsure('한예제'))).toBeVisible()
+    await reload(page).click()
+    await expect(page.getByText('명단에서 빠졌어요')).toHaveCount(0)
+    await expect(roster(page).getByRole('alert')).toHaveCount(0)
+  })
+
+  test('결과를 모르는 사람이 빠진 것을 손으로 다시 읽어 알아도 남기고, 다른 화면에 다녀오면 남지 않는다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    fake.replies.set('k7-b7', disconnect)
+    server.always('commandResult', UNKNOWN)
+    await openAsHead(page, server, { path: LIVE_PATH })
+    await mark(page, '한예제', '출석').click()
+    await expect(line(page, '한예제').getByRole('alert')).toHaveText(UNSURE)
+    fake.cancelled.add('k7-b7')
+    await reload(page).click()
+    await expect(page.getByText(droppedUnsure('한예제'))).toBeVisible()
+    await page.getByRole('link', { name: '회원', exact: true }).first().click()
+    await expect(roster(page)).toHaveCount(0)
+    await page.goBack()
+    await expectNow(page, '허보기', '확인 전')
+    await expect(page.getByText('한예제')).toHaveCount(0)
   })
 
   test('한 명뿐이던 사람이 빠져도 이름을 남기고, 다른 화면에 다녀오면 남지 않는다', async ({ page, server }) => {

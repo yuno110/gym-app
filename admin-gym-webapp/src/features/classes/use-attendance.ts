@@ -39,6 +39,9 @@ export type Tell = {
   fix: (fix: Fix) => boolean
 }
 
+/** 명단에서 빠진 사람의 출석을 저장하지 않았는지(not-saved), 저장됐는지 모르는지(unsure) */
+export type Dropped = 'not-saved' | 'unsure'
+
 /** 저장이 끝난 뒤 새로 읽은 명단을 기다린다. since보다 나중에 읽은 것만 바뀐 값이다. */
 type Waiting = { why: 'done' | 'refused' | 'elsewhere'; since: number }
 
@@ -146,7 +149,13 @@ export function useAttendance({ entry, gone, classId, reads, returnTo, tell }: P
 
   const isChecking = check.result === 'checking' && !check.rechecking
   const busy = state.kind === 'running' || block === 'running' || isChecking || (pending !== null && !readFailed)
-  const dropped = gone && !busy && (state.kind === 'rejected' || state.kind === 'busy')
+  /** 결과를 모른 채 빠졌다고 알린 것을 손으로 다시 읽어 거뒀다. 거절과 달리 reset으로 풀리지 않는다. */
+  const [unsureRead, setUnsureRead] = useState(false)
+  let dropped: Dropped | null = null
+  if (gone && !busy) {
+    if (state.kind === 'rejected' || state.kind === 'busy') dropped = 'not-saved'
+    else if (block === 'unknown' && !unsureRead) dropped = 'unsure'
+  }
 
   // 손으로 다시 읽으면 앞의 안내를 거둔다. 저장 중이거나 결과를 모르는 것은 그대로 막혀 있다.
   // 거절된 까닭을 아직 확인하고 있으면 남긴다. 거두면 저장하지 않은 것을 알리지 못한다.
@@ -154,6 +163,11 @@ export function useAttendance({ entry, gone, classId, reads, returnTo, tell }: P
   useLayoutEffect(() => {
     untold.current = !dropped && (check.blocks || pending?.why === 'refused')
   })
+  const [wasByHand, setWasByHand] = useState(byHand)
+  if (byHand !== wasByHand) {
+    setWasByHand(byHand)
+    if (byHand && dropped === 'unsure') setUnsureRead(true)
+  }
   useEffect(() => {
     if (byHand && !untold.current) reset()
   }, [byHand, reset])
@@ -184,7 +198,7 @@ export function useAttendance({ entry, gone, classId, reads, returnTo, tell }: P
     /** 이 줄만의 까닭으로 누를 수 없다. 까닭은 note에 있다. */
     blocked: busy || block !== null || pending !== null || check.blocks,
     note: rowNote(),
-    /** 저장하지 못한 채 명단에서 빠졌다. 그 자리에 이름과 함께 알린다. */
+    /** 저장하지 못했거나 결과를 모른 채 명단에서 빠졌다. 그 자리에 이름과 함께 알린다. */
     dropped,
     /** 앱 관리자가 이미 체크한 값을 바꾸려 하면 보내지 않고 사유 창을 연다. */
     press: (next: Mark) => {

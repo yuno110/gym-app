@@ -18,7 +18,7 @@ import { canCheckAt, MARK_NAMES, type Mark } from './attendance-body'
 import { AttendanceButtons } from './AttendanceButtons'
 import { peopleLabel, showsWaiting, type AdminClass } from './class-phase'
 import { useSteadyPress } from './steady-press'
-import { useAttendance, type Fix, type RefusedWhy, type RosterReads, type Tell } from './use-attendance'
+import { useAttendance, type Dropped, type Fix, type RefusedWhy, type RosterReads, type Tell } from './use-attendance'
 
 const MARKS = {
   present: { sign: '●', name: '출석', tone: 'text-gym-success' },
@@ -33,6 +33,12 @@ const REFUSED: Record<RefusedWhy, { title: string; text: string }> = {
     title: '그사이 출석이 바뀌었어요',
     text: '다른 사람이 먼저 체크해 명단을 다시 읽었어요. 지금 값을 확인해 주세요.',
   },
+}
+
+/** 명단에서 빠진 사람의 자리에 남기는 말 */
+const DROPPED: Record<Dropped, string> = {
+  'not-saved': '출석을 저장하지 않았어요.',
+  unsure: '출석이 저장됐는지 확인하지 못했어요.',
 }
 
 type Props = {
@@ -88,7 +94,7 @@ export function RosterList({ roster, cls, asOf, reads, staleId, search, membersP
     if (reads.byHand) setRefused(new Map())
   }
 
-  // 저장하는 사이 명단에서 빠진 줄도 제자리에 남겨 결과를 받는다. 저장하지 못했을 때만 그 자리에 알린다.
+  // 저장하는 사이 명단에서 빠진 줄도 제자리에 남겨 결과를 받는다. 저장하지 못했거나 결과를 모를 때만 그 자리에 알린다.
   const [known, setKnown] = useState(confirmed)
   const rows = keepPlaces(known, confirmed)
   if (rows.length !== known.length || rows.some((it, index) => it !== known[index])) setKnown(rows)
@@ -215,7 +221,7 @@ function Tally({ confirmed }: Pick<Roster, 'confirmed'>) {
 
 type AttendeeProps = {
   entry: RosterEntry
-  /** 명단에서 빠졌다. 저장하지 못했다고 알릴 때만 그린다. */
+  /** 명단에서 빠졌다. 저장하지 못했거나 결과를 모른다고 알릴 때만 그린다. */
   gone: boolean
   classId: string
   memberPath?: string
@@ -326,7 +332,7 @@ function Attendee(props: AttendeeProps) {
         // 줄과 같은 높이라 아래 줄이 움직이지 않는다. 인원에는 세지 않는다.
         <li className={ROW_LOOK}>
           <p role="alert" className="text-gym-label-14 font-semibold text-gym-warn">
-            {name} 님은 명단에서 빠졌어요. 출석을 저장하지 않았어요.
+            {name} 님은 명단에서 빠졌어요. {DROPPED[dropped]}
           </p>
         </li>
       )}
