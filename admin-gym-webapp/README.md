@@ -74,7 +74,7 @@ export const useMember = (memberId: string) =>
 | 처음 읽는 중 | `!data && !failed` | `StateBlock loading` |
 | 읽지 못함 | `!data && failed` | `StateBlock error` |
 | 다시 읽지 못함 | `data && failed` | `StateBlock stale`. 내용은 두고 그 내용을 근거로 하는 버튼을 막는다 |
-| 다시 읽는 중 | `data && isFetching` | 내용을 흐리게 하고 `inert`로 막는다 |
+| 다시 읽는 중 | `data && isFetching` | 내용을 흐리게 하고 `inert`로 막는다. 출석처럼 저장한 뒤에도 옆의 줄을 이어서 누르는 화면은 저장 뒤의 다시 읽기만 막지 않는다(`useClassDetail`) |
 
 - 권한이 없거나 조건이 틀려 보내지 않을 조회는 `useCenterQuery`의 마지막에 `{ enabled: false }`를 준다. 그때 `refetch`를 부르면 나가므로 부르지 않는다.
 - `failed`는 `isError && !isFetching`이다. 다시 읽는 동안에는 앞의 실패를 보이지 않는다.
@@ -118,12 +118,15 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 서버의 거절 | `command.state`가 `rejected`이면 `code`로 갈라 `rejected`에 안내를 준다. 403이면 화면이 `restartEntry`를 부른다 |
 | 409 `STATE_CHANGED` | 센터 화면에서는 `const check = useSuspendedCheck(command.state)`가 정지부터 확인한다. 센터 밖 화면(센터 정지·복구, 최고 관리자 발급)은 자기 조회로 확인한다. 거기서 쓰면 묻지 않고 `active`다. `rejected`에는 `suspendedNotice(check, 말, 그 화면의 까닭)`을 준다. 확인하는 중, 확인 실패와 "다시 확인", 정지의 문구가 들어 있다. 적은 것이 없는 화면(삭제, 회수)은 `{ noInput: true }`를 더한다. `check.result`가 `active`면 정해진 조회를 다시 읽는다. 여는 버튼과 같은 화면의 변경 버튼은 `check.blocks`와 `!canWrite(center)`로 막는다. 확인하지 못한 채 창을 닫을 수 있으므로 창 밖에도 같은 안내를 `CommandNotice`로 보이고, `check.blocks`이면 `noticeLine(안내)`를 `FormBar`의 `note`에 준다. 본보기는 시험용 화면의 `IssueForm`이다. 적던 입력은 그대로 있고 `canWrite`와 상단 안내가 함께 바뀐다 |
 | 끝난 뒤 남기지 않을 자료 | 변경의 `forget`. 끝난 것을 알면 화면을 떠났어도 `rereads`보다 먼저 불린다. 거절한 신청자의 정보처럼 더 볼 수 없는 것을 캐시에서 지운다. `label.name`에도 그 사람의 이름을 넣지 않는다. 본보기는 `features/requests` |
-| 앱 관리자 사유 | `ConfirmDialog`의 `needsReason`. `onRun`이 다듬은 사유를 받는다 |
+| 앱 관리자 사유 | `ConfirmDialog`의 `needsReason`. `onRun`이 다듬은 사유를 받는다. 직원도 적는 창은 `staffReason`을 준다. 앱 관리자용 안내가 빠지고, `needsReason`이 아니면 비워도 된다 |
+| 창을 연 뒤에 읽는 내용 | `ConfirmDialog`의 `reading`. 주는 동안 읽는 중이나 읽지 못함만 보이고 실행 버튼이 없다. 폼을 다시 받을 때마다 `stage`를 다른 값으로 준다. 늦은 답을 기다리며 거듭 누른 것이 방금 나온 실행 버튼을 누르지 않는다. 내용과 생기는 일 사이에 둘 것은 `children`, 그것 때문에 실행을 막으면 까닭의 id를 `blockedBy`에 준다. 본보기는 `features/bookings` |
 
 - 화면이 R을 만들거나 다시 보내지 않는다. `useCommand`는 화면을 떠난 뒤 `onDone`을 부르지 않지만 처리와 `rereads`는 이어진다. 그때 같은 대상을 `useCommandBlock`으로 보는 화면에 있으면 끝난 것을 결과 알림으로 알린다. 센터를 나갔다 같은 센터로 돌아왔거나 같은 계정으로 다시 로그인한 때도 같다. 다른 센터나 다른 계정에서는 알리지 않는다.
 - 답이 온 뒤에도 거듭 누르는 것은 훅이 막는다(`src/command/repeat-press.ts`). 방금 결과가 나온 것과 동작, 센터, `input`이 똑같으면 결과가 나온 지 1초가 지나고 손도 1초 멈출 때까지 `run`이 받지 않는다. 완료, 거절, 결과 모름이 모두 같다. 하나라도 다르거나 그사이 다른 것을 보냈으면 바로 받으므로 출석을 여러 줄 이어 누르거나 출석, 결석, 출석으로 되돌려도 된다. `expected…`로 시작하는 대조 값은 다시 읽으면 저절로 바뀌므로 견주지 않는다.
 - 여는 버튼을 두 번 누른 것이 창의 버튼을 누르지 않게 하는 것은 창의 틀(`DialogFrame`)이 한다(`src/ui/opening-press.ts`). `ConfirmDialog`를 쓰는 화면은 할 일이 없다. 창 크기에 따라 두 버튼이 같은 자리에 온다. 창이 화면에 나오기 전에 누르기 시작한 것은 받지 않는다. 나온 뒤에는 같은 자리(키보드는 같은 키)를 0.5초 쉬지 않고 다시 누른 것만 받지 않고, 다른 자리를 누른 것은 바로 받는다. 창이 나온 지 1초가 지나면 같은 자리를 이어 누른 것도 받는다. 한 번 받은 뒤에는 가르지 않는다. `MouseEvent.detail`은 쓰지 않는다. 스페이스, Enter, 화면 읽기 프로그램은 늘 0이고, 화면이 멈춘 사이 천천히 두 번 누른 것은 1이라 가르지 못한다.
 - 확인창 없이 바로 보내거나 버리는 버튼은 앞 화면의 버튼과 같은 자리에 올 수 있다. `src/ui/use-opening-press.ts`가 같은 규칙으로 가른다. 본보기는 `NoticeEditPage.tsx`의 저장과 `DropButton.tsx`다. 시험은 `pressSettles`로 1초를 넘게 쉰 뒤 누른다. 그러지 않으면 똑같은 것을 다시 보내지 않는 규칙이 먼저 막아 이 규칙이 빠져도 알지 못한다.
+- 여러 대상의 버튼이 늘어선 화면에서 확인창 없이 바로 보내면 반대쪽도 막아야 한다. 창이 닫히거나 화면이 새로 나오면 그 자리에 버튼이 드러나, 앞의 것을 거듭 누른 것이 그 버튼을 누른다. 지금은 출석 명단만 그렇고 `src/features/classes/steady-press.ts`의 `useSteadyPress`가 막는다. 명단이 드러난 때(처음 나옴, 다시 열림, 덮던 창이나 메뉴가 닫힘)부터 0.5초가 지나기 전에 누르기 시작한 것은 자리와 상관없이 받지 않고, 그 뒤 1초까지는 `isOpeningPress`로 같은 자리를 이어 누른 것을 받지 않는다. 확인창을 거치거나, 바꾼 것이 없으면 막혀 있는 저장 버튼은 이 규칙이 필요 없다. 공지 수정은 남겨 둔 글을 채워 열면 저장이 처음부터 열려 있어 바로 위의 `useOpeningPress`를 쓴다.
+- 명단의 버튼을 누르는 화면 시험은 명단이 드러난 뒤 0.5초를 넘긴다. 화면을 연 뒤에는 `attendance.spec.ts`의 `rosterSettles`를, 창을 닫거나 창의 크기를 바꾼(`look`) 뒤에는 `rowsSettle`을 부른다.
 - 화면 시험에서 창을 열자마자 `page.mouse`나 `page.keyboard`로 누르면 창이 나오기 전이라 받지 않을 수 있다. `element.click()`을 부르는 스크립트도 같다. 창이 보이는지만 보지 말고 창의 틀이 나온 때를 적을 때까지 기다리는 `e2e/fake/press.ts`의 `drawn(창)`을 먼저 부른다. `locator.click()`은 두 번 그릴 때까지 스스로 기다려 괜찮지만, 보통 시계에서만 그렇다. `page.clock`은 `setFixedTime`만 써도, `resume()` 뒤에도 화면의 `requestAnimationFrame`을 가짜로 바꿔 두므로 누르기와 창이 나온 때의 차례가 정해지지 않는다. 시계를 바꾼 시험은 창을 열 때마다 `drawn`을 부르고, `holdClock`으로 붙들기 전에도 부른다. 붙든 요청은 `held.arrived`로 기다린다. 오지 않으면 5초 뒤에 어느 요청인지 알리고 실패한다. 앞에 누른 것과 자리가 겹치면 두 번 누른 것이 되므로 `drawn` 다음에 `handStops`를 부르고, 시계를 붙든 채 창을 열었으면 `page.clock.runFor(100)`으로 창이 나오게 한다.
 - 나가기를 누른 뒤 `move`로 다시 옮기는 시험은 `e2e/fake/frame.ts`의 `leaveTo(page, 새 화면의 제목)`으로 누른다. 주소는 새 화면을 그리기 전에 바뀌고 앞 화면의 나가기 확인은 그린 뒤에 내려가, `toHaveURL`만 기다리면 바쁜 PC에서 한 번 더 묻고 옮겨지지 않는다.
 - trace를 켜고(`--trace=on` 등) 돌리면 `requests.spec.ts`에서 화면을 멈추는 `approve-history` 시험 넷("…ms 멈춘 사이" 셋과 "새 창을 그리는 사이에만" 하나)이 실패한다. 둘째 누름이 멈춤이 풀릴 때까지 늦어지기 때문이고 제품의 결함이 아니다. `npm run e2e`는 trace를 켜지 않는다.

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import type { CommandWords } from '@/command/command-words'
 import type { CommandRun, CommandState } from '@/command/use-command'
 import { trimEnds } from '@/lib/text'
@@ -12,6 +12,10 @@ import { Notice } from './Notice'
 import { PageDialog } from './PageDialog'
 import { ReasonField } from './ReasonField'
 import { SmallDialog } from './SmallDialog'
+import { StateBlock } from './StateBlock'
+
+/** failed면 읽지 못한 것이고, retrying은 그 자리에서 다시 읽는 중이다. */
+type Reading = { title: string; failed?: { title: string; retrying: boolean; onRetry: () => void } }
 
 type Props = {
   title: string
@@ -29,11 +33,21 @@ type Props = {
   /** 하면 생기는 일의 제목과 줄 */
   effects?: { title: string; lines: string[] }
   /** 막지 않고 미리 알릴 말. 실행 버튼의 설명으로도 읽힌다. */
-  heads?: string[]
+  heads?: (string | { title: string; text: string })[]
   /** 알리기만 하고 고칠 것이 없으면 plain이다. */
   headTone?: ComponentProps<typeof Notice>['tone']
-  /** 앱 관리자에게 사유를 받는다. */
+  /** 사유가 있어야 실행한다. 앱 관리자의 사유 칸이 나온다. */
   needsReason?: boolean
+  /** 직원이 적는 사유 칸을 보인다. needsReason이 아니면 비워도 된다. */
+  staffReason?: boolean
+  /** 내용을 아직 읽지 못했다. 그동안 실행 버튼이 없다. */
+  reading?: Reading
+  /** 폼을 다시 받을 때마다 다른 값. DialogFrame의 stage를 본다. */
+  stage?: string
+  /** 내용과 생기는 일 사이에 둘 것 */
+  children?: ReactNode
+  /** 실행을 막는 까닭이 있는 곳의 id. 막지 않으면 비운다. */
+  blockedBy?: string
   /** 되돌릴 수 없는 실행 */
   danger?: boolean
   /** 휴대폰에서도 가운데 작은 창으로 연다. 쓰는 곳은 구현계획 4.14절에 정해져 있다. */
@@ -50,7 +64,8 @@ type Props = {
  * rejected에 button을 주면 거절 안내 안에 버튼이 하나 더 있다.
  */
 export function ConfirmDialog(props: Props) {
-  const { title, open, onClose, command, onRun, words, needsReason, danger, small, closeLabel = '닫기', finalFocus } = props
+  const { title, open, onClose, command, onRun, words, needsReason, staffReason, reading, blockedBy, danger, small } = props
+  const { closeLabel = '닫기', finalFocus } = props
   // 닫히는 동안에도 앞의 모습을 둔다. 바로 비우면 결과를 모르는 창에 실행 버튼이 스친다.
   const now = { state: command.state, rejected: props.rejected }
   const [last, setLast] = useState(now)
@@ -58,7 +73,7 @@ export function ConfirmDialog(props: Props) {
   const { state, rejected } = open ? now : last
   const { kind } = state
   const running = kind === 'running'
-  const canRun = kind === 'idle' || running || kind === 'busy'
+  const canRun = !reading && (kind === 'idle' || running || kind === 'busy')
 
   // 화면이 창을 닫으면 끝난 것을 비워, 다시 열 때 처음부터 시작한다.
   const { reset } = command
@@ -98,9 +113,10 @@ export function ConfirmDialog(props: Props) {
       busy={running}
       staysOnOutsidePress
       finalFocus={finalFocus}
+      stage={reading ? 'reading' : props.stage}
       footer={
         <>
-          {(canRun || !small) && (
+          {(canRun || reading || !small) && (
             <ActionButton
               tone="neutral"
               blocked={running}
@@ -115,22 +131,25 @@ export function ConfirmDialog(props: Props) {
             <ActionButton
               tone={danger ? 'danger-fill' : 'primary'}
               busy={running}
+              blocked={blockedBy !== undefined}
               onClick={press}
-              aria-describedby={props.heads ? headsId : undefined}
+              aria-describedby={[props.heads && headsId, blockedBy].filter(Boolean).join(' ') || undefined}
               className={button}
             >
               {running ? words.running : kind === 'busy' ? '다시 시도' : words.run}
             </ActionButton>
           ) : (
-            <ActionButton tone="primary" onClick={close} className={button}>
-              돌아가기
-            </ActionButton>
+            !reading && (
+              <ActionButton tone="primary" onClick={close} className={button}>
+                돌아가기
+              </ActionButton>
+            )
           )}
         </>
       }
     >
-      <Body {...props} state={state} rejected={rejected} canRun={canRun} headsId={headsId} />
-      {needsReason && canRun && (
+      {reading ? <ReadingBody {...reading} /> : <Body {...props} state={state} rejected={rejected} canRun={canRun} headsId={headsId} />}
+      {(needsReason || staffReason) && canRun && (
         <ReasonField
           ref={reasonRef}
           value={reason}
@@ -140,31 +159,44 @@ export function ConfirmDialog(props: Props) {
           }}
           missing={missing}
           busy={running}
+          required={needsReason === true}
+          byStaff={staffReason}
         />
       )}
     </Dialog>
   )
 }
 
-type BodyProps = Pick<Props, 'words' | 'facts' | 'note' | 'effects' | 'heads' | 'headTone' | 'rejected' | 'howToCheck'> & {
+function ReadingBody({ title, failed }: Reading) {
+  if (!failed) return <StateBlock kind="loading" title={title} inPanel />
+  return <StateBlock kind="error" title={failed.title} busy={failed.retrying} onRetry={failed.onRetry} inPanel />
+}
+
+type BodyProps = Pick<Props, 'children' | 'words' | 'facts' | 'note' | 'effects' | 'heads' | 'headTone' | 'rejected' | 'howToCheck'> & {
   state: CommandState
   canRun: boolean
   headsId: string
 }
 
-function Body({ state, words, facts, note, effects, heads, headTone = 'warn', rejected, howToCheck, canRun, headsId }: BodyProps) {
+function Body({ children, state, words, facts, note, effects, heads, headTone = 'warn', rejected, howToCheck, canRun, headsId }: BodyProps) {
   return (
     <>
       <CommandNotice state={state} words={words} rejected={rejected} howToCheck={howToCheck} />
       {heads && canRun && (
         <div id={headsId} className="contents">
-          {heads.map((head) => (
-            <Notice key={head} tone={headTone} title={head} />
-          ))}
+          {heads.map((head) => {
+            const { title, text } = typeof head === 'string' ? { title: head } : head
+            return (
+              <Notice key={title} tone={headTone} title={title}>
+                {text && <p>{text}</p>}
+              </Notice>
+            )
+          })}
         </div>
       )}
       {facts && <FactGrid facts={facts} />}
       {note && canRun && <p>{note}</p>}
+      {canRun && children}
       {effects && canRun && (
         <section className="flex flex-col gap-gym-8">
           <h3 className="text-gym-label-14 font-bold">{effects.title}</h3>

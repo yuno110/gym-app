@@ -29,15 +29,15 @@ type Props = {
   search: string
 }
 
-/** AW-22 수업 상세·명단. 지금은 보기와 복사 개설만 있다. 출석, 대리 취소, 폐강, 수정은 단계 4~5에서 붙인다. */
+/** AW-22 수업 상세·명단. 보기, 출석, 대리 취소, 복사 개설이 있다. 폐강과 수정은 4-3, 5-3에서 붙인다. */
 export function ClassDetail({ classId, back, search }: Props) {
   const titleRef = useScreenTitle()
-  const infoId = useId()
+  const [infoId, staleId] = [useId(), useId()]
   const [infoOpen, setInfoOpen] = useState(false)
   const center = useCenterScope()!
   const withRoster = allows(center, 'roster_read')
   const canManage = allows(center, 'class_manage')
-  const { info, roster, cls, asOf, isFetching, outOfStep, reload } = useClassDetail(classId, withRoster, search)
+  const { info, roster, cls, asOf, isFetching, outOfStep, reload, reads } = useClassDetail(classId, withRoster, search)
 
   function retry() {
     // 누른 버튼이 사라지므로 초점을 제목에 둔다.
@@ -105,7 +105,7 @@ export function ClassDetail({ classId, back, search }: Props) {
           <p>명단은 계속 쓸 수 있어요.</p>
         </Notice>
       )}
-      {isStale && <StateBlock kind="stale" onRetry={retry} />}
+      {isStale && <StateBlock kind="stale" id={staleId} onRetry={retry} />}
       {hasContent && isFetching && (
         <p role="status" className="sr-only">
           수업 정보를 불러오고 있어요
@@ -127,6 +127,11 @@ export function ClassDetail({ classId, back, search }: Props) {
                 <RosterList
                   roster={people}
                   cls={cls}
+                  asOf={asOf}
+                  reads={reads}
+                  staleId={staleId}
+                  titleRef={titleRef}
+                  search={search}
                   membersPath={allows(center, 'member_read') ? `/centers/${center.centerId}/members` : undefined}
                 />
               ) : (
