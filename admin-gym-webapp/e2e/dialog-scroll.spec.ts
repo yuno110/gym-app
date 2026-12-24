@@ -1,14 +1,18 @@
 import type { Locator, Page } from '@playwright/test'
 import { serveCancel } from './fake/cancel'
+import { held } from './fake/classes'
+import { serveClose } from './fake/close'
+import { move } from './fake/frame'
 import { button } from './fake/login'
 import { booking, personOf, TODAY } from './fake/members'
+import { LIST, parts as noticeParts, serveNotices } from './fake/notices'
 import { confirm, fillPass, form, passNew, servePasses } from './fake/passes'
 import { parts, passPath, serveRevoke } from './fake/pass-detail'
 import { drawn } from './fake/press'
-import { openAsHead } from './fake/session'
+import { openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { expect, look, test } from './fake/test'
 
-// 창의 내용이 넘칠 때 키보드만으로 끝까지 읽는지 본다. 창마다 같은 틀(DialogFrame)이라 모양이 다른 셋만 본다.
+// 창의 내용이 넘칠 때 키보드만으로 끝까지 읽는지 본다. 창마다 같은 틀(DialogFrame)이라 모양이 다른 것만 본다.
 test.use({ workScreens: true })
 
 /** 창 안에서 세로로 스크롤하는 자리 */
@@ -98,6 +102,60 @@ test('사유 칸이 있는 대리 취소의 창: 첫 초점은 사유 그대로�
   const first = await focused(page)
   const order = await tabRound(page)
   expect(order.filter((name) => name !== '내용')).toEqual(['사유', '닫기', '예약 취소'].map((_, at, all) => all[(all.indexOf(first!) + at) % 3]))
+  await readThrough(page, dialog)
+})
+
+test('폐강의 창: 읽는 동안에는 멈추지 않고, 인원이 나와 넘치면 사유 칸까지 차례로 간다', async ({ page, server }) => {
+  const fake = serveClose(server, { byAppAdmin: true })
+  await page.setViewportSize({ width: 1440, height: 420 })
+  await openAsAppAdminInCenter(page, server, { path: '/centers/c1/classes/k9?date=2027-01-12&view=day' })
+  const slow = held(fake.usual.info)
+  await expect(button(page, '폐강')).not.toHaveAttribute('aria-disabled')
+  fake.answers.info = slow.answer
+  await button(page, '폐강').click()
+  const dialog = page.getByRole('dialog', { name: '수업을 폐강할까요?' })
+  const run = dialog.getByRole('button', { name: '폐강', exact: true })
+  await drawn(dialog)
+  await expect(run).toHaveCount(0)
+  await expect(scroller(dialog)).not.toHaveAttribute('tabindex')
+  const first = await focused(page)
+  slow.release()
+  await expect(run).toBeVisible()
+  await expect(scroller(dialog)).toHaveAttribute('tabindex', '0')
+  // 폼이 나와 내용이 넘쳐도 있던 초점을 옮기지 않는다.
+  expect(await focused(page)).toBe(first)
+  const order = await tabRound(page)
+  expect([...order].sort()).toEqual(['내용', '닫기', '사유', '폐강'])
+  expect(order[(order.indexOf('내용') + 1) % order.length]).toBe('사유')
+  await readThrough(page, dialog)
+  await look(page, [360, 1440])
+})
+
+test('작은 창(출석의 바꾸기, 공지 삭제): 낮은 화면에서 넘쳐도 첫 초점은 그대로고 끝까지 읽는다', async ({ page, server }) => {
+  serveCancel(server, { byAppAdmin: true })
+  serveNotices(server)
+  await openAsAppAdminInCenter(page, server, { path: '/centers/c1/classes/k7?date=2027-01-12&view=day' })
+  const change = button(page, '이샘플 결석')
+  await expect(change).toBeVisible()
+  await page.setViewportSize({ width: 640, height: 260 })
+  // 명단이 드러난 바로 뒤에는 출석을 받지 않는 0.5초를 넘긴다.
+  await page.waitForTimeout(600)
+  await change.click()
+  const dialog = page.getByRole('dialog')
+  await drawn(dialog)
+  await expect(scroller(dialog)).toHaveAttribute('tabindex', '0')
+  expect(await focused(page)).toBe('사유')
+  expect(await tabRound(page)).toContain('내용')
+  await readThrough(page, dialog)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await page.setViewportSize({ width: 360, height: 200 })
+  await move(page, `${LIST}/n3`)
+  await noticeParts(page).remove.click()
+  await drawn(dialog)
+  await expect(scroller(dialog)).toHaveAttribute('tabindex', '0')
+  expect(await focused(page)).not.toBe('내용')
   await readThrough(page, dialog)
 })
 

@@ -1,8 +1,10 @@
 import type { Locator, Page } from '@playwright/test'
 import type { ClassTypesSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { succeed, type FakeAuth } from './fake/auth'
+import { serveCancel } from './fake/cancel'
 import { ask as askClass, CLASS_NEW, openButton, run as runClass, serveClassNew } from './fake/class-new'
 import { confirm as confirmType, makeButton, nameField, serveClassTypes, TYPES_PATH } from './fake/class-types'
+import { serveClose } from './fake/close'
 import { button } from './fake/login'
 import { confirm, fillPass, form, passNew, run, servePasses } from './fake/passes'
 import { holdParts, parts as passParts, passPath, serveRevoke } from './fake/pass-detail'
@@ -158,6 +160,59 @@ for (const [width, height, overlaps] of [
     await pressThrough(page, { opener: submit, run, sent: () => fake.holdsSent.length }, overlaps)
   })
 }
+
+const CLASS = '/centers/c1/classes/k9?date=2027-01-12&view=day'
+
+// 창을 연 뒤에 읽어 폼이 늦게 나오는 창이다. 여는 버튼은 명단의 줄 끝에 있다.
+for (const [width, height, overlaps] of [
+  [640, 360, true],
+  [700, 500, true],
+  [1280, 720, true],
+  [1440, 900, false],
+] as const) {
+  test(`AW-27 cancel ${width}x${height}: 대리 취소를 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveCancel(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: CLASS })
+    const run = page.getByRole('dialog', { name: '예약 대리 취소' }).getByRole('button', { name: '예약 취소', exact: true })
+    const opener = button(page, '알렉산드라 마리아 가상로바 대리 취소')
+    await pressThrough(page, { opener, run, sent: () => fake.cancels.length }, overlaps)
+  })
+}
+
+// 1280px보다 좁으면 폐강은 더보기 안에 있다. 메뉴는 위쪽에 열려 실행과 겹치지 않으므로 배치가 바뀌어 겹친 때를 흉내 낸다.
+for (const [width, height] of [[360, 760], [700, 500]] as const) {
+  test(`AW-22 close ${width}x${height}: 더보기의 폐강을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveClose(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: CLASS })
+    const run = page.getByRole('dialog', { name: '수업을 폐강할까요?' }).getByRole('button', { name: '폐강', exact: true })
+    const opener = page.getByRole('dialog', { name: '수업 더보기' }).getByRole('button', { name: '폐강', exact: true })
+    await button(page, '더보기').click()
+    await opener.click()
+    const target = (await run.boundingBox())!
+    const spot = { x: target.x + target.width / 2, y: target.y + target.height / 2 }
+    await closeDialog(page)
+    for (const [frozen, gap] of [[0, 150], [600, 150], [1_000, 400]] as const) {
+      await button(page, '더보기').click()
+      await drawnAt(opener, target)
+      await handStops(page)
+      if (frozen) await freezeAfterClick(page, frozen)
+      await pressTwice(page, spot, gap)
+      await expectAsked(page, { opener, run, sent: () => fake.closes.length }, `${frozen}ms 멈춤, ${gap}ms 간격`)
+      await closeDialog(page)
+    }
+  })
+}
+
+/** 버튼을 화면의 그 자리로 옮긴다. */
+const drawnAt = (button: Locator, { x, y, width, height }: { x: number; y: number; width: number; height: number }) =>
+  button.evaluate((element: HTMLElement, place) => {
+    // 움직임이 있는 메뉴 안에서는 fixed의 기준이 메뉴라 밖으로 뺀 만큼 되돌린다.
+    Object.assign(element.style, { position: 'fixed', left: '0', top: '0', width: `${place.width}px`, height: `${place.height}px` })
+    const { x, y } = element.getBoundingClientRect()
+    Object.assign(element.style, { left: `${place.x - x}px`, top: `${place.y - y}px` })
+  }, { x, y, width, height })
 
 test('겹친 자리를 0.3초마다 되풀이해 눌러도 창이 나온 지 1초가 지나면 받고, 한 번만 보낸다', async ({ page, server }) => {
   const { opener, run, sent } = await openPass(page, server)
