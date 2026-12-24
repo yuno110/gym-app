@@ -9,7 +9,7 @@
 ## 1. 지금 상태
 
 - 기획, 화면 명세, 눌러 보는 HTML 시안은 끝났다. 웹앱은 저장소 루트의 `admin-gym-webapp/`에 있다. **단계 1(로그인, 화면 틀, 센터 목록)과 단계 2(회원과 수업 조회)가 끝났고, 단계 3(등록 승인, 수업 개설, 수강권 등록)을 하고 있다.** 켜는 법은 [그 폴더의 README](../../admin-gym-webapp/README.md), 진행 상태는 [구현계획 2절](implementation-plan.md#stages)에 있다.
-- 화면 결정은 U1~U102, 서버 계약은 V39 기준이다. 베타 화면에 필요한 서버 기능은 모두 구현돼 있고, 예약 규칙의 1년 상한(U89)도 V39에서 적용됐다.
+- 화면 결정은 U1~U104, 서버 계약은 V39 기준이다. 베타 화면에 필요한 서버 기능은 모두 구현돼 있고, 예약 규칙의 1년 상한(U89)도 V39에서 적용됐다.
 - [로드맵](../plan/roadmap.md)이나 [12단계 계획](../plan/stages/12-admin-web.md)에는 서버 기능이 덜 된 때의 설명이 남아 있다. 구현 여부는 [07 API 명세](../backend/07-api-specification.md)와 [openapi.json](../../contracts/openapi.json)으로 본다.
 
 <a id="first"></a>
@@ -46,7 +46,7 @@
 
 | 순서 | 문서 | 볼 것 |
 |---|---|---|
-| 1 | [화면 흐름](screen-flows.md) | 표시 읽는 법([1절](screen-flows.md#scope)), 결정표 U1~U102([2.1절](screen-flows.md#premise)), [화면 목록](screen-flows.md#screens) |
+| 1 | [화면 흐름](screen-flows.md) | 표시 읽는 법([1절](screen-flows.md#scope)), 결정표 U1~U104([2.1절](screen-flows.md#premise)), [화면 목록](screen-flows.md#screens) |
 | 2 | [기술 스택](../foundation/01-tech-stack.md#4-관리자-웹-admin-gym-webapp) 4절 | Vite·React·TypeScript와 라이브러리 버전. [5절 버전 고정 규칙](../foundation/01-tech-stack.md#5-버전-고정-규칙)도 본다. **이미 확정됐으니 다시 묻지 않는다** |
 | 3 | [공통 명세](screen-specs-common.md) | 화면 틀, [폭별 배치](screen-specs-common.md#responsive), 확인창, [오류 처리](screen-specs-common.md#errors) |
 | 4 | [시안 안내](flows/README.md) | 여는 법, 화면과 파일, 파일 구조, 상태 목록 |
@@ -171,7 +171,7 @@
 - 백엔드 코드와 `contracts/`는 다른 PC의 백엔드 세션만 고친다. 여기서는 `main`을 받아 실행만 한다. 서버와 DB는 PC마다 따로 켜므로 자료도 서로 다르다.
 - PC가 달라 세션끼리 메시지가 닿지 않는다. 확정된 계약은 `main`의 `docs/backend/`와 `contracts/`로 받는다.
 - 서버에 필요한 것이 생기면 [요청 문서 안내](../requests/README.md)를 읽고 `docs/requests/`에 요청 파일을 하나 만들어 `main`에 올린다. 사용자에게 백엔드 세션에 "요청 확인해줘"라고 말해 달라고 알린다. 답변은 같은 파일에 온다. 확인해 문제가 없으면 그 파일을 지워 올린다. [이전 요청 Q-1~Q-80](backend-requests.md)은 기록이므로 새 요청을 적지 않는다.
-- 사용자가 새로 정한 것은 [결정표](screen-flows.md#premise)에 **U103부터** 적고 해당 화면 명세도 고친다. 번호를 쓰기 전에 최신 `main`의 마지막 번호를 확인한다.
+- 사용자가 새로 정한 것은 [결정표](screen-flows.md#premise)에 **U105부터** 적고 해당 화면 명세도 고친다. 번호를 쓰기 전에 최신 `main`의 마지막 번호를 확인한다.
 
 <a id="work"></a>
 
