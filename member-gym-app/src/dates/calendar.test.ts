@@ -12,10 +12,13 @@ import {
   isMonthInRange,
   koreanToday,
   monthLabel,
+  monthsOf,
   shortDateLabel,
+  sixWeeksOf,
   timeRangeLabel,
   weekOf,
   weeksOf,
+  yearsOf,
 } from './calendar.ts';
 
 test('오늘은 휴대폰의 시간대와 상관없이 한국 날짜다', () => {
@@ -43,6 +46,35 @@ test('한 달을 일요일부터 시작하는 주로 나눈다', () => {
   assert.equal(weeksOf('2026-02').length, 4);
   assert.ok(weeksOf('2026-02').flat().every(Boolean));
   assert.equal(weeksOf('2028-02').flat().filter(Boolean).at(-1), '2028-02-29');
+});
+
+test('달력은 어느 달이나 여섯 주이고 짧은 달은 아래가 빈다', () => {
+  // 2015년 2월은 네 주, 2012년 10월은 다섯 주, 2012년 9월은 여섯 주다
+  for (const [month, weeks] of [['2015-02', 4], ['2012-10', 5], ['2012-09', 6]] as const) {
+    assert.equal(weeksOf(month).length, weeks);
+    const six = sixWeeksOf(month);
+    assert.equal(six.length, 6);
+    assert.ok(six.every((week) => week.length === 7));
+    assert.deepEqual(six.slice(0, weeks), weeksOf(month));
+    assert.ok(six.slice(weeks).flat().every((date) => date === null));
+  }
+});
+
+test('연도는 범위의 마지막 해부터 첫 해까지 거꾸로 놓는다', () => {
+  const years = yearsOf({ min: '1900-01-01', max: '2012-12-24' });
+  assert.deepEqual(years.slice(0, 3), ['2012', '2011', '2010']);
+  assert.equal(years.at(-1), '1900');
+  assert.equal(years.length, 113);
+  assert.deepEqual(yearsOf({ min: '2012-01-01', max: '2012-12-24' }), ['2012']);
+});
+
+test('한 해의 달은 열둘이고 범위 밖의 달은 고를 수 없다', () => {
+  const months = monthsOf('2012');
+  assert.equal(months.length, 12);
+  assert.equal(months[0], '2012-01');
+  assert.equal(months[11], '2012-12');
+  const range = { min: '1900-01-01', max: '2012-03-01' };
+  assert.deepEqual(months.filter((month) => isMonthInRange(month, range)), ['2012-01', '2012-02', '2012-03']);
 });
 
 test('고를 수 있는 범위는 양 끝 날짜를 포함한다', () => {

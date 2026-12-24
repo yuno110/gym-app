@@ -7,9 +7,10 @@ import { DatePickerSheet } from '../components/date-picker-sheet';
 import { InlineAction } from '../components/inline-action';
 import { Text } from '../components/text';
 import { TextField } from '../components/text-field';
-import { isRealDate, koreanToday } from '../dates/calendar';
+import { isInRange, isRealDate, koreanToday } from '../dates/calendar';
 import { space } from '../theme/sizes';
 import {
+  EARLIEST_BIRTH_DATE,
   formatBirthDate,
   latestBirthDate,
   type InfoErrors,
@@ -42,6 +43,9 @@ export function PersonalFields({
   const [leftName, setLeftName] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const birthDateField = useRef<TextInputInstance>(null);
+  const birthDateRange = { min: EARLIEST_BIRTH_DATE, max: latestBirthDate(koreanToday()) };
+  // 없는 날짜나 고를 수 없는 날짜를 쳐 두었으면 빈 칸처럼 연도부터 고른다.
+  const canPick = isRealDate(info.birthDate) && isInRange(info.birthDate, birthDateRange);
 
   return (
     <>
@@ -100,8 +104,8 @@ export function PersonalFields({
       <DatePickerSheet
         visible={calendarOpen}
         title="생년월일"
-        selected={isRealDate(info.birthDate) ? info.birthDate : undefined}
-        range={{ max: latestBirthDate(koreanToday()) }}
+        selected={canPick ? info.birthDate : undefined}
+        yearRange={birthDateRange}
         rangeText={tooYoung}
         onSelect={(birthDate) => onChange({ birthDate })}
         onClose={() => setCalendarOpen(false)}

@@ -24,6 +24,8 @@ export const emptyInfo: SignupInfo = {
 };
 
 const MIN_AGE = 14;
+/** 달력에서 고를 수 있는 가장 옛날 날. 서버에는 이런 제한이 없다. */
+export const EARLIEST_BIRTH_DATE = '1900-01-01';
 export const SIGNUP_TOO_YOUNG = '만 14세 미만은 가입할 수 없어요';
 
 /** 숫자만 받아 2000-01-31 꼴로 보인다. */
