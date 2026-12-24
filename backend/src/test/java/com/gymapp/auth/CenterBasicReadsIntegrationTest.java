@@ -74,10 +74,16 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 		return rows.valueStream().map(row -> row.path(key).asString()).toList();
 	}
 
-	/** 회원 이름을 바꾸고 저장된 번호를 돌려준다. */
-	private static String rename(Member m, String name) throws Exception {
+	/** 회원 이름을 바꾼다. */
+	private static void rename(Member m, String name) throws Exception {
 		sql("update app.members set name=? where id=(select member_id from app.center_members where id=?)", name, m.centerMemberId());
-		return text("select phone from app.members where id=(select member_id from app.center_members where id=?)", m.centerMemberId());
+	}
+
+	/** 회원 이름과 번호 뒤 8자리를 정하고 저장된 번호를 돌려준다. */
+	private static String rename(Member m, String name, String last8) throws Exception {
+		rename(m, name);
+		sql("update app.members set phone=? where id=(select member_id from app.center_members where id=?)", "010" + last8, m.centerMemberId());
+		return "010" + last8;
 	}
 
 	private static Map<String, Object> row(Member m, String status, String name, String phone) {
@@ -125,19 +131,20 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 		Member kim1 = registered(gym);
 		Member kim2 = registered(gym);
 		Member odd = registered(gym);
-		String gonePhone = rename(gone, "김하늘");
-		String cutPhone = rename(cut, "박바다");
-		String backPhone = rename(back, "예전 이름");
-		String phone1 = rename(kim1, "김하늘");
-		String phone2 = rename(kim2, "김하늘");
-		String oddPhone = rename(odd, "Lee_100%\\길");
+		// 21·82·210·8210이 어느 번호에 들었는지 정해 둔다.
+		String gonePhone = rename(gone, "김하늘", "40005577");
+		String cutPhone = rename(cut, "박바다", "40008215");
+		String backPhone = rename(back, "예전 이름", "70006699");
+		String phone1 = rename(kim1, "김하늘", "12347000");
+		String phone2 = rename(kim2, "김하늘", "40032100");
+		String oddPhone = rename(odd, "Lee_100%\\길", "82107000");
 		for (Member m : List.of(gone, cut, back)) {
 			ok(business(gym.admin(), c, "admin_disconnect", map("centerMemberId", m.centerMemberId()), UUID.randomUUID()));
 		}
 		approveOk(gym.admin(), c, join(back.token(), c));
 		ok(withdrawNow(leaving));
 		// 연결이 끝난 뒤 바꾼 이름·번호는 이 센터에서 보이지도 찾아지지도 않는다. 다시 등록한 회원은 현재 값이다.
-		sql("update app.members set name='끝난 뒤 이름',phone='821099998888' where id=(select member_id from app.center_members where id=?)",
+		sql("update app.members set name='끝난 뒤 이름',phone='01099998888' where id=(select member_id from app.center_members where id=?)",
 				cut.centerMemberId());
 		rename(back, "새 이름");
 		Gym far = newGym("회원 검색 밖");
@@ -158,18 +165,23 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 			r.forEach((key, value) -> assertThat(detail.path(key).asString()).as(key).isEqualTo(value));
 		}
 
-		// 같은 회원을 두 표기와 가운데 숫자로 찾는다. 모두 맞는 조건이어도 한 번만 나온다.
-		String domestic = "0" + phone1.substring(2);
-		for (String digits : List.of(phone1, domestic, phone1.substring(4), domestic.substring(1), phone1.substring(1))) {
+		// 전체와 이어진 일부로 찾는다.
+		for (String digits : List.of(phone1, phone1.substring(3), phone1.substring(1), "0101234", "2347")) {
 			assertThat(column(found(c, map("phoneDigits", digits)), "centerMemberId")).as("번호 검색")
 				.containsExactly(kim1.centerMemberId().toString());
 		}
 		assertThat(found(c, map("phoneDigits", "010")).size()).isEqualTo(6);
-		assertThat(found(c, map("phoneDigits", "8210")).size()).isEqualTo(6);
 		assertThat(found(c, map("phoneDigits", "10")).size()).isEqualTo(6);
-		// 두 표기를 이어 붙인 자리나 국가 번호 앞의 0은 번호가 아니다.
-		assertThat(found(c, map("phoneDigits", "0821")).size()).isZero();
-		assertThat(found(c, map("phoneDigits", "99998888")).size()).isZero();
+		// 번호에 그 숫자가 든 회원만 나온다. 연결이 끝난 회원은 사본 번호로 찾는다.
+		for (var expected : Map.of("8", List.of(cut, odd), "21", List.of(cut, kim2, odd), "82", List.of(cut, odd), "821", List.of(cut, odd),
+				"210", List.of(kim2, odd), "8210", List.of(odd), "2100", List.of(kim2), "82107", List.of(odd)).entrySet()) {
+			assertThat(column(found(c, map("phoneDigits", expected.getKey())), "centerMemberId")).as(expected.getKey())
+				.containsExactlyInAnyOrderElementsOf(expected.getValue().stream().map(m -> m.centerMemberId().toString()).toList());
+		}
+		// 국가 번호를 붙인 값과 연결이 끝난 뒤 바꾼 번호로는 찾지 못한다.
+		for (String digits : List.of("82" + phone1.substring(1), "82101234", "2101", "99998888")) {
+			assertThat(found(c, map("phoneDigits", digits)).size()).as(digits).isZero();
+		}
 		assertThat(found(c, map("name", "끝난 뒤")).size()).isZero();
 		assertThat(found(c, map("name", "예전")).size()).isZero();
 		assertThat(column(found(c, map("phoneDigits", cutPhone)), "name")).containsExactly("박바다");
@@ -179,9 +191,9 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 		assertThat(column(found(c, map("name", " 하늘 ", "statuses", List.of("active"))), "centerMemberId"))
 			.containsExactlyElementsOf(all.stream().filter(r -> r.get("name").equals("김하늘") && r.get("status").equals("active"))
 				.map(r -> (String) r.get("centerMemberId")).toList());
-		assertThat(column(found(c, map("name", "하늘", "phoneDigits", domestic, "statuses", List.of("active", "withdrawn"))),
+		assertThat(column(found(c, map("name", "하늘", "phoneDigits", phone1, "statuses", List.of("active", "withdrawn"))),
 				"centerMemberId")).containsExactly(kim1.centerMemberId().toString());
-		assertThat(found(c, map("name", "박", "phoneDigits", domestic)).size()).isZero();
+		assertThat(found(c, map("name", "박", "phoneDigits", phone1)).size()).isZero();
 		assertThat(column(found(c, map("statuses", List.of("disconnected", "withdrawn"))), "status"))
 			.containsExactlyInAnyOrder("disconnected", "withdrawn");
 		// 특수 문자는 글자 그대로, 영문은 대소문자를 가리지 않는다.
@@ -193,7 +205,7 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 		}
 		assertThat(data(members(app.token(), c, "{\"name\":null,\"phoneDigits\":null,\"statuses\":null}")).size()).isEqualTo(6);
 
-		assertThat(output.getAll()).doesNotContain("김하늘", "박바다", "Lee_100", phone1, domestic, cutPhone, gonePhone);
+		assertThat(output.getAll()).doesNotContain("김하늘", "박바다", "Lee_100", phone1, cutPhone, gonePhone);
 	}
 
 	private JsonNode found(UUID center, Map<String, Object> body) throws Exception {
@@ -601,7 +613,7 @@ class CenterBasicReadsIntegrationTest extends CenterSuspensionSupport {
 					with m as (insert into app.center_members(center_id,status,approved_at,withdrawn_at)
 					    select ?,'withdrawn',now(),now() from generate_series(1,1999) returning id,center_id)
 					insert into app.member_snapshots(center_id,center_member_id,name,phone,birth_date,gender,captured_at,reason,snapshot_no)
-					  select m.center_id,m.id,'회원 '||n,'8210'||lpad((dense_rank() over (order by m.id))::text,8,'0'),'2000-01-01','female',now(),'withdrawal',n
+					  select m.center_id,m.id,'회원 '||n,'010'||lpad((dense_rank() over (order by m.id))::text,8,'0'),'2000-01-01','female',now(),'withdrawal',n
 					    from m,generate_series(1,2) n""", g.center());
 			sql("""
 					insert into app.passes(center_id,center_member_id,issued_by,name,kind,starts_on,ends_on,total_uses,remaining_uses,

@@ -59,8 +59,8 @@ class MemberCarryoverIntegrationTest extends CenterIntegrationTestSupport {
 			assertFailure(phoneChange(token, second, wrong), 400, "INVALID_INPUT");
 		}
 		assertFailure(phoneChange(token, second, good), 400, "OTP_ATTEMPTS_EXCEEDED");
-		assertThat(text("select phone from app.members where phone in (?, ?, ?)", normalized(phone), normalized(target),
-				normalized(second))).isEqualTo(normalized(phone));
+		assertThat(text("select phone from app.members where phone in (?, ?, ?)", phone, target,
+				second)).isEqualTo(phone);
 	}
 
 	@Test
@@ -80,8 +80,8 @@ class MemberCarryoverIntegrationTest extends CenterIntegrationTestSupport {
 					: phoneChange(loginToken, target, code));
 			assertThat(replies).allSatisfy(r -> assertThat(r.status()).as(r.body().toString()).isEqualTo(200));
 			// 어느 쪽이 먼저든 계정과 회원의 번호는 최신 번호로 같다(U 계정 잠금으로 직렬화)
-			assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(normalized(target));
-			assertThat(text("select phone from app.members where auth_user_id = ?", account)).isEqualTo(normalized(target));
+			assertThat(text("select phone from private.accounts where id = ?", account)).isEqualTo(target);
+			assertThat(text("select phone from app.members where auth_user_id = ?", account)).isEqualTo(target);
 		}
 	}
 
@@ -99,7 +99,7 @@ class MemberCarryoverIntegrationTest extends CenterIntegrationTestSupport {
 				// 탈퇴가 먼저 커밋되면 세션이 없어진 것이므로 STATE_CHANGED 가 아니라 SESSION_INVALID
 				assertFailure(device, 401, "SESSION_INVALID");
 			}
-			assertThat(count("select count(*) from app.members where phone = ?", normalized(phone))).isZero();
+			assertThat(count("select count(*) from app.members where phone = ?", phone)).isZero();
 		}
 	}
 

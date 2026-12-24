@@ -68,7 +68,7 @@ class NoticeScaleIntegrationTest extends NoticeSupport {
 	}
 
 	private void crowd(UUID c) throws Exception {
-		String[] phones = Stream.generate(() -> normalized(newPhone())).limit(MEMBERS).toArray(String[]::new);
+		String[] phones = Stream.generate(() -> newPhone()).limit(MEMBERS).toArray(String[]::new);
 		try (Connection db = deployConnection()) {
 			exec(db, """
 					with u as (insert into private.accounts(kind,phone) select 'member',unnest(?::text[]) returning id,phone),

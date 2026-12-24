@@ -37,7 +37,7 @@ class FirstFlowBoundaryIntegrationTest extends CenterIntegrationTestSupport {
 	@Test
 	void lookupWaitingAtDailyBoundaryCountsTheRowThatExpiresDuringPruning() throws Exception {
 		String phone = newPhone();
-		byte[] hash = this.codes.lookupPhoneHash(normalized(phone));
+		byte[] hash = this.codes.lookupPhoneHash(phone);
 		var t = odt(this.clock.base());
 		String path = "/api/v1/auth/phone-status";
 		try (Connection blocker = deployConnection(); Connection job = appConnection();

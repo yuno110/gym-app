@@ -32,7 +32,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.gymapp.GymBackendApplication;
 import com.gymapp.auth.OtpPurpose;
-import com.gymapp.auth.PhoneNumbers;
 import com.gymapp.auth.sms.FakeSmsSender;
 
 import tools.jackson.databind.JsonNode;
@@ -202,7 +201,7 @@ public final class LocalSeed {
 		boolean finished = count("select count(*) from private.accounts where login_id = ?", COACH) > 0;
 		if (exists != finished || !exists && count("""
 				select count(*) from private.accounts where login_id in (?, ?) or phone in (?, ?, ?, ?)""", HEAD_A, HEAD_B,
-				normalized(MEMBER_BOTH), normalized(MEMBER_ONE), normalized(MEMBER_PENDING), normalized(MEMBER_NONE)) > 0) {
+				MEMBER_BOTH, MEMBER_ONE, MEMBER_PENDING, MEMBER_NONE) > 0) {
 			throw new Stopped("앞선 실행이 중간에 멈췄거나, 이 도구가 쓰는 번호·아이디로 만든 계정이 이미 있습니다. 더 넣지 않았습니다. "
 					+ "backend/README.md의 \"처음 상태로 되돌리기\"를 보세요.");
 		}
@@ -441,7 +440,7 @@ public final class LocalSeed {
 
 	private String signUp(String phone, String name, String birth, String gender) throws Exception {
 		call("POST", null, "/auth/otp", Map.of("phone", phone, "purpose", OtpPurpose.SIGN_IN.value()));
-		String code = this.sms.lastCode(normalized(phone), OtpPurpose.SIGN_IN).orElseThrow();
+		String code = this.sms.lastCode(phone, OtpPurpose.SIGN_IN).orElseThrow();
 		String token = call("POST", null, "/auth/otp/verify",
 				Map.of("phone", phone, "code", code, "purpose", OtpPurpose.SIGN_IN.value())).path("accessToken").asString();
 		call("PUT", token, "/auth/password", Map.of("password", PASSWORD));
@@ -510,10 +509,6 @@ public final class LocalSeed {
 
 	private static String at(LocalDate day, int hour) {
 		return day + "T" + LocalTime.of(hour, 0) + ":00+09:00";
-	}
-
-	private static String normalized(String phone) {
-		return PhoneNumbers.normalize(phone);
 	}
 
 	private String created(String token, String path, String key, Object... body) throws Exception {

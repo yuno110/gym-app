@@ -20,6 +20,8 @@ type Props = {
   busy?: boolean;
   /** 화살표 앞의 상태 표시 */
   chip?: string;
+  /** 강조색 없는 상태 표시 */
+  quietChip?: boolean;
   ref?: Ref<HostInstance>;
 };
 
@@ -32,6 +34,7 @@ export function ListRow({
   disabledReason,
   busy = false,
   chip,
+  quietChip,
   ref,
 }: Props) {
   const off = disabledReason !== undefined;
@@ -58,7 +61,7 @@ export function ListRow({
           </Text>
         )}
       </View>
-      {chip && <StatusChip label={chip} />}
+      {chip && <StatusChip label={chip} quiet={quietChip} />}
       {busy && <Spinner />}
       {!busy && !off && <Icon name="right" size={20} color="muted" />}
     </Touchable>

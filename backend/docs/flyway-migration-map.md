@@ -747,6 +747,18 @@ V21 시점의 기록이며 이후 변경은 아래 V22를 따른다. HTTP 77개�
 | V5 `core.expire_waits` | 함수는 그대로 두고 대기만 담는 부분 색인 `bookings_center_waiting_idx`를 더했다 |
 | 없음 | `core.particle`·`core.notice_day`·`core.fit_name`·`core.class_notice`(소유 `gym_notify`), `core.pass_notice`(소유 `gym_command_exec`) |
 
+## V40 회원 번호 형식 (2026-12-24)
+
+[V40](../src/main/resources/db/migration/V40__domestic_phone_format.sql)은 회원 번호를 `82` 없이 `010` 뒤 8자리로 저장한다. 함수의 소유자와 실행 권한은 그대로다.
+
+| 기존 구현 | V40 변경 |
+|---|---|
+| V2 `private.accounts`·`otp_challenges`·`password_failures`, V3 `app.members`, V4 `app.member_snapshots` | 저장된 번호와 형식 제약을 바꿨다. 번호 밖의 값은 그대로다 |
+| V3 정책 `members_signup_insert`·`members_phone_change_update`·`accounts_phone_change_update` | 열을 바꾸려고 지웠다가 다시 만들었다. 뒤의 둘은 형식만 바뀌었다 |
+| V3 `auth_issue_otp`, V2 `auth_verify_otp`·`auth_login_attempt_begin`, V26 `auth_change_phone` | 형식 검사를 바꿨다. 잠금 키는 전과 같은 뒤 8자리다 |
+| V26 `change_phone`, V16 `is_registered` | 형식 검사만 바꿨다 |
+| V28 `query_center_members` | 저장된 번호에만 부분 일치한다 |
+
 ## 미이식 옛 이관(다음 V 파일 대상)
 
 J2(`request_actor`·02·25·요청 키 도우미·가입 상태·가입 여부·프로필·앱 버전 외)·J3(가입 외)·J6(23·기기 등록·registration 알림·V5로 옮긴 표·원장·사건 외), J2의 `account_deletions`는 아직 옮기지 않았다. J2 보완 이관 `20261217072838_journey2_member_row_policies.sql`의 회원 경로는 V9의 결과 조회와 V15의 프로필·알림 정책에 나누어 반영했다. J8의 알림 정책(336행부터)과 조회도 V15에 반영했다. 후속 기능을 옮길 때 이 표에 행을 더한다. 해제 명령 11·12·38은 옛 이관에 없어 V8에서 새로 만들었고, X5·calendar·roster·X8은 V9로 옮겼다. 홀딩 쓰기·수강권 변경·관리자 대리는 옛 이관에 없어 V10에서 새로 만들었다.

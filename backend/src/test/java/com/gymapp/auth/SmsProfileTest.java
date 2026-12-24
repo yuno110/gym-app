@@ -23,7 +23,7 @@ class SmsProfileTest {
 
 	private final ApplicationContextRunner runner = new ApplicationContextRunner()
 		.withUserConfiguration(PropertiesConfig.class, SmsConfig.class)
-		.withPropertyValues("gym.auth.sms.fake.enabled=true", "gym.auth.sms.fake.test-numbers.821000000001=123456");
+		.withPropertyValues("gym.auth.sms.fake.enabled=true", "gym.auth.sms.fake.test-numbers.01000000001=123456");
 
 	@Test
 	void prodProfileNeverGetsFakeSender() {
@@ -31,7 +31,7 @@ class SmsProfileTest {
 			assertThat(ctx).doesNotHaveBean(FakeSmsSender.class);
 			assertThat(ctx.getBean(SmsSender.class)).isInstanceOf(UnconfiguredSmsSender.class);
 			assertThat(ctx.getBean(SmsSender.class).available()).isFalse();
-			assertThat(ctx.getBean(SmsSender.class).fixedCodeFor("821000000001")).isEmpty();
+			assertThat(ctx.getBean(SmsSender.class).fixedCodeFor("01000000001")).isEmpty();
 		});
 	}
 
@@ -44,7 +44,7 @@ class SmsProfileTest {
 	void localOrTestProfileWithFlagGetsFakeSender() {
 		this.runner.withInitializer(ctx -> ctx.getEnvironment().setActiveProfiles("local")).run(ctx -> {
 			assertThat(ctx.getBean(SmsSender.class)).isInstanceOf(FakeSmsSender.class);
-			assertThat(ctx.getBean(SmsSender.class).fixedCodeFor("821000000001")).hasValue("123456");
+			assertThat(ctx.getBean(SmsSender.class).fixedCodeFor("01000000001")).hasValue("123456");
 		});
 	}
 

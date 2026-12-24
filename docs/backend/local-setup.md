@@ -15,7 +15,7 @@ Windows의 저장소 루트에서 시작한다. 2026-12-20 전환 결정에 따�
 | 로컬 비밀값 위치 | Git에 올리지 않는 로컬 파일 또는 환경 변수 | 환경 변수 또는 `backend/.env`(Git 제외). `application-local.yml`에는 로컬 전용 기본값만 두고 운영 금지 주석을 단다 | 01 6장 비밀값 |
 | 시드 위치 | 전환 전 `supabase/seed.sql`·`seed-centers.sql`을 Flyway 개발 전용 위치로 옮김 | Flyway에 두지 않고 별도 명령 `gradlew seedLocal`로 넣는다(`backend/src/localSeed`, [시험 자료 넣기](../../backend/README.md#seed-local)) | 01 6장 |
 | Flyway 기준선 파일 이름과 옛 이관 대응표 위치 | V1~Vn, 대응표는 `backend/` 안 문서 | `backend/src/main/resources/db/migration/V{n}__*.sql`, 대응표 `backend/docs/flyway-migration-map.md` | D15 |
-| 가짜 SMS 발송기의 시험 번호·고정 코드 | `application.yml`(예: `821000000001` → `123456`) | `application-local.yml`·`application-test.yml`의 `gym.auth.sms.fake.test-numbers`에 `821000000001` → `123456`. 가짜 발송기는 local·test 프로필에서만 만들어진다 | D8·D10 |
+| 가짜 SMS 발송기의 시험 번호·고정 코드 | `application.yml`(예: `01000000001` → `123456`) | `application-local.yml`·`application-test.yml`의 `gym.auth.sms.fake.test-numbers`에 `01000000001` → `123456`. 가짜 발송기는 local·test 프로필에서만 만들어진다 | D8·D10 |
 
 ## 읽기 전용 사전점검
 

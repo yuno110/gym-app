@@ -37,20 +37,20 @@ public class FakeSmsSender implements SmsSender {
 	}
 
 	@Override
-	public Optional<String> fixedCodeFor(String normalizedPhone) {
-		return Optional.ofNullable(this.testNumbers.get(normalizedPhone));
+	public Optional<String> fixedCodeFor(String phone) {
+		return Optional.ofNullable(this.testNumbers.get(phone));
 	}
 
 	@Override
-	public void sendOtp(String normalizedPhone, String code, OtpPurpose purpose) {
-		this.lastCodes.put(normalizedPhone + "|" + purpose.value(), code);
-		log.info("[가짜 SMS, local·test 전용 출력] 번호 {} 목적 {} 인증번호 {}", PhoneNumbers.mask(normalizedPhone),
+	public void sendOtp(String phone, String code, OtpPurpose purpose) {
+		this.lastCodes.put(phone + "|" + purpose.value(), code);
+		log.info("[가짜 SMS, local·test 전용 출력] 번호 {} 목적 {} 인증번호 {}", PhoneNumbers.mask(phone),
 				purpose.value(), code);
 	}
 
 	/** 시험용: 마지막으로 보낸 인증번호. */
-	public Optional<String> lastCode(String normalizedPhone, OtpPurpose purpose) {
-		return Optional.ofNullable(this.lastCodes.get(normalizedPhone + "|" + purpose.value()));
+	public Optional<String> lastCode(String phone, OtpPurpose purpose) {
+		return Optional.ofNullable(this.lastCodes.get(phone + "|" + purpose.value()));
 	}
 
 }

@@ -55,12 +55,12 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 	/** 그 번호의 번호 변경 인증번호: 시도 횟수와 소진 여부. */
 	private static String otp(String phone) throws Exception {
 		return text("select string_agg(attempts||':'||(consumed_at is not null),',' order by sent_at) "
-				+ "from private.otp_challenges where phone=? and purpose='change_phone'", normalized(phone));
+				+ "from private.otp_challenges where phone=? and purpose='change_phone'", phone);
 	}
 
 	private static void assertPhone(Person p, String phone) throws Exception {
 		assertThat(text("select a.phone||','||m.phone from private.accounts a join app.members m on m.auth_user_id=a.id "
-				+ "where a.id=?", p.account())).isEqualTo(normalized(phone) + "," + normalized(phone));
+				+ "where a.id=?", p.account())).isEqualTo(phone + "," + phone);
 	}
 
 	// ---------------------------------------------------------------- X2
@@ -77,8 +77,8 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		assertThat(Set.copyOf(mine.propertyNames())).isEqualTo(Set.of("name", "birthDate", "gender", "phone", "loginMethod",
 				"pushEnabled", "items"));
 		assertThat(mine).isEqualTo(this.objectMapper.valueToTree(Map.of("name", PROFILE_NAME, "birthDate", PROFILE_BIRTH,
-				"gender", "female", "phone", normalized(a.phone()), "loginMethod", "phone", "pushEnabled", true, "items", ALL_ON)));
-		assertThat(myPhone(b.token())).isEqualTo(normalized(b.phone()));
+				"gender", "female", "phone", a.phone(), "loginMethod", "phone", "pushEnabled", true, "items", ALL_ON)));
+		assertThat(myPhone(b.token())).isEqualTo(b.phone());
 
 		// 04와 A6 직후 바뀐 값을 준다. 다른 회원의 값은 그대로다.
 		ok(call("PUT", "/api/v1/me/profile", a.token(), map("name", " 새 이름 ", "birthDate", "1999-01-31", "gender", "male",
@@ -86,9 +86,9 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		String next = newPhone();
 		ok(change(a.token(), next, sendCode(a.token(), next)));
 		assertThat(data(me(a.token()))).isEqualTo(this.objectMapper.valueToTree(Map.of("name", "새 이름", "birthDate",
-				"1999-01-31", "gender", "male", "phone", normalized(next), "loginMethod", "phone", "pushEnabled", true, "items", ALL_ON)));
+				"1999-01-31", "gender", "male", "phone", next, "loginMethod", "phone", "pushEnabled", true, "items", ALL_ON)));
 		assertThat(data(me(b.token())).path("name").asString()).isEqualTo(PROFILE_NAME);
-		assertThat(myPhone(b.token())).isEqualTo(normalized(b.phone()));
+		assertThat(myPhone(b.token())).isEqualTo(b.phone());
 	}
 
 	@Test
@@ -113,7 +113,7 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		this.clock.advance(Duration.ofMinutes(16));
 		assertFailure(me(login.path("accessToken").asString()), 401, "SESSION_INVALID");
 		JsonNode next = data(refresh(login.path("refreshToken").asString()));
-		assertThat(myPhone(next.path("accessToken").asString())).isEqualTo(normalized(phone));
+		assertThat(myPhone(next.path("accessToken").asString())).isEqualTo(phone);
 		// 시계는 다른 시험과 함께 쓰므로 며칠씩 옮기지 않고 이 세션의 만료 시각만 지금으로 당긴다(만료 시각부터 거절)
 		sql("update private.auth_sessions set expires_at=? where id=?", odt(this.clock.base()),
 				UUID.fromString(next.path("sessionId").asString()));
@@ -211,7 +211,7 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 				assertThat(otp(next)).isEqualTo("1:false");
 			}
 			assertPhone(a, a.phone());
-			assertThat(myPhone(a.token())).isEqualTo(normalized(a.phone()));
+			assertThat(myPhone(a.token())).isEqualTo(a.phone());
 		}
 	}
 
@@ -275,8 +275,8 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 			assertFailure(replies.get(1 - winner), 400, "INVALID_INPUT");
 			assertPhone(people[winner], next);
 			assertPhone(people[1 - winner], people[1 - winner].phone());
-			assertThat(myPhone(people[winner].token())).isEqualTo(normalized(next));
-			assertThat(myPhone(people[1 - winner].token())).isEqualTo(normalized(people[1 - winner].phone()));
+			assertThat(myPhone(people[winner].token())).isEqualTo(next);
+			assertThat(myPhone(people[1 - winner].token())).isEqualTo(people[1 - winner].phone());
 			assertThat(otp(next)).isEqualTo("1:true");
 		}
 	}
@@ -292,7 +292,7 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 			List<Reply> replies = concurrently(2, i -> () -> (i == 0) ? change(a.token(), next, code)
 					: verifyOtp(next, joining, "sign_in"));
 			ok(replies.get(1));
-			assertThat(count("select count(*) from private.accounts where phone=?", normalized(next))).isEqualTo(1);
+			assertThat(count("select count(*) from private.accounts where phone=?", next)).isEqualTo(1);
 			if (replies.get(0).status() == 200) {
 				assertPhone(a, next);
 			}
@@ -339,7 +339,7 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		String code = sendCode(a.token(), next);
 		sendAndHangUp(a.token(), next, code);
 		long until = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-		while (!myPhone(a.token()).equals(normalized(next))) {
+		while (!myPhone(a.token()).equals(next)) {
 			assertThat(System.nanoTime()).as("끊긴 요청의 번호 변경").isLessThan(until);
 			Thread.sleep(50);
 		}
@@ -348,7 +348,7 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		// 비밀번호 확인 10분이 지난 뒤에도 X2로는 확인된다
 		this.clock.advance(Duration.ofMinutes(10));
 		assertFailure(change(a.token(), next, code), 403, "REAUTH_REQUIRED");
-		assertThat(myPhone(a.token())).isEqualTo(normalized(next));
+		assertThat(myPhone(a.token())).isEqualTo(next);
 		assertPhone(a, next);
 		ok(login(next, PASSWORD));
 	}
@@ -358,9 +358,9 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		Person a = person();
 		String next = newPhone();
 		String code = sendCode(a.token(), next);
-		assertThat(myPhone(a.token())).isEqualTo(normalized(a.phone()));
+		assertThat(myPhone(a.token())).isEqualTo(a.phone());
 		ok(change(a.token(), next, code));
-		assertThat(myPhone(a.token())).isEqualTo(normalized(next));
+		assertThat(myPhone(a.token())).isEqualTo(next);
 	}
 
 	@Test
@@ -380,7 +380,7 @@ class MyProfilePhoneChangeIntegrationTest extends CenterSuspensionSupport {
 		String log = output.getAll().substring(from);
 		assertThat(log).contains("번호 변경 완료");
 		for (String phone : List.of(a.phone(), next, busy)) {
-			assertThat(log).doesNotContain(phone).doesNotContain(normalized(phone));
+			assertThat(log).doesNotContain(phone);
 		}
 		assertThat(log).doesNotContain(PROFILE_NAME);
 	}

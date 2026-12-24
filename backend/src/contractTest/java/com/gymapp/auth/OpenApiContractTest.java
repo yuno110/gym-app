@@ -142,7 +142,7 @@ class OpenApiContractTest extends BookingIntegrationTestSupport {
 		assertThat(sendOtp(phone, "sign_in").status()).isEqualTo(200);
 		String nextPhone = "01000000001";
 		var signup = Map.of("phone", phone, "code", lastCode(phone, OtpPurpose.SIGN_IN),
-				"nextPhone", nextPhone, "nextCode", this.sms.fixedCodeFor(normalized(nextPhone)).orElseThrow());
+				"nextPhone", nextPhone, "nextCode", this.sms.fixedCodeFor(nextPhone).orElseThrow());
 		return Map.of("port", this.port, "centerId", center, "otherCenter", provisionCenter("다른 센터"),
 				"operatorPassword", operatorPassword, "member", newMemberToken(), "share", TERM_CENTER_SHARE,
 				"service", TERM_SERVICE, "privacy", TERM_PRIVACY, "today", today(), "signup", signup);

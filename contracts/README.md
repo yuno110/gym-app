@@ -1,6 +1,6 @@
 # Spring HTTP 계약과 TypeScript 클라이언트
 
-[8단계 순서 5~7](../docs/plan/stages/08-backend.md)에서 V39까지 구현한 **121개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
+[8단계 순서 5~7](../docs/plan/stages/08-backend.md)에서 V40까지 구현한 **121개** 호출을 [OpenAPI 3.1.0](openapi.json)으로 고정한다. [07 API](../docs/backend/07-api-specification.md)의 호출 ID는 `x-call-id`, 앱에서 쓰는 함수 이름은 `operationId`, 생성 대상은 `tags`다. 두 앱 모두 X8을 포함한다.
 
 | 생성물 | 호출 | 수 |
 |---|---|---:|
@@ -62,7 +62,7 @@ async function start(baseUrl: string, auth: string) {
 | 02 일반 로그인 또는 갱신 후 | 200 | `{"ok":true,"data":{"registered":true},"error":null}` |
 | 09 GET `/api/v1/me/centers` 등록 전 | 200 | `{"ok":true,"data":{"active":[],"requests":[],"globalUnread":false,"today":"2026-12-22"},"error":null}` |
 | 09 가입 미완료 | 403 | `{"ok":false,"data":null,"error":{"code":"SIGNUP_INCOMPLETE","retryable":false}}` |
-| X2 GET `/api/v1/me` | 200 | `{"ok":true,"data":{"name":"가상 회원","birthDate":"2000-01-01","gender":"female","phone":"821000000001","loginMethod":"phone"},"error":null}` |
+| X2 GET `/api/v1/me` | 200 | `{"ok":true,"data":{"name":"가상 회원","birthDate":"2000-01-01","gender":"female","phone":"01000000001","loginMethod":"phone"},"error":null}` |
 | 02 접근 토큰 누락 또는 세션 종료 | 401 | `{"ok":false,"data":null,"error":{"code":"SESSION_INVALID","retryable":false}}` |
 | 회원 토큰으로 X3, 관리자 토큰으로 02 또는 타 센터 X3 | 403 | `{"ok":false,"data":null,"error":{"code":"ACCESS_DENIED","retryable":false}}` |
 
@@ -241,7 +241,7 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 
 <a id="v26-app"></a>
 
-**내 정보 조회와 번호 변경 결과(V26)** · 회원 `getProfile`(X2)이 더해졌다. 본인의 `name`·`birthDate`·`gender`·`phone`·`loginMethod`만 있고 회원 ID와 알림 설정은 없다. `phone`은 입력과 달리 `8210` 뒤 8자리다.
+**내 정보 조회와 번호 변경 결과(V26)** · 회원 `getProfile`(X2)이 더해졌다. 본인의 `name`·`birthDate`·`gender`·`phone`·`loginMethod`만 있고 회원 ID와 알림 설정은 없다. `phone`은 입력과 같은 `010` 뒤 8자리다(V40).
 
 - `changePhone`에 409 `PHONE_TAKEN`과 `PHONE_UNCHANGED`가 생겼다. 번호 점유는 더 이상 400 `INVALID_INPUT`이 아니다. `INVALID_INPUT`은 인증번호를 다시 입력하거나 새로 받는 경우다.
 - `changePhone`의 응답이 유실되면 `getProfile`의 `phone`을 새 번호와 견준다. [결과별 처리와 확인 순서](../docs/backend/07-api-specification.md#phone-change-result)는 07에 있다.
@@ -263,7 +263,7 @@ X8의 403은 회원에게 `ACCESS_DENIED` 또는 `SIGNUP_INCOMPLETE`, 관리자�
 
 - `listClassTypes`는 이름이 같은 종류도 모두 준다. `createdAt`으로 구별한다.
 - `queryMembers`는 변경이 아니라 조회이며 `requestId`가 없다. 조건은 본문으로만 보낸다. 전부 생략한 `{}`가 전체 목록이고, 함께 보낸 조건은 모두 맞아야 한다. 빈 문자열이나 빈 배열은 400이므로 입력이 비면 키를 뺀다.
-- `phoneDigits`는 하이픈 없는 숫자 1~12자리 **문자열**이다. `010…`과 `8210…` 어느 표기로도 찾고 응답 `phone`은 항상 `8210` 뒤 8자리다. 연결이 끝난 회원은 당시 이름과 번호로 찾고 보여 준다.
+- `phoneDigits`는 하이픈 없는 숫자 1~12자리 **문자열**이다. 번호에 이어져 있는 숫자로 찾는다. 응답 `phone`은 항상 `010` 뒤 8자리다(V40). 연결이 끝난 회원은 당시 이름과 번호로 찾고 보여 준다.
 - `listAdminClasses`는 `fromDate`·`untilDate` 한 쌍(최대 93일) 또는 `classIds`(1~100개) 중 하나만 보낸다. 타입은 셋 다 선택이지만 섞거나 모두 빼면 400이다. 볼 수 없는 수업 ID가 하나라도 있으면 전체가 403이고 어느 ID인지 알리지 않는다.
 - `today`와 `asOf`는 수업이 없어도 항상 있다. `waitingCount`는 취소 마감부터 0이고 `confirmedCount`는 대리 예약으로 정원을 넘을 수 있다.
 

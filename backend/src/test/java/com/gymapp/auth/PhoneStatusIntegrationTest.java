@@ -50,7 +50,7 @@ class PhoneStatusIntegrationTest extends CenterIntegrationTestSupport {
 		String phone = newPhone();
 		expect(status(phone), false);
 		assertFailure(signupStatus(null), 401, "SESSION_INVALID");
-		assertThat(count("select count(*) from private.otp_challenges where phone=?", normalized(phone))).isZero();
+		assertThat(count("select count(*) from private.otp_challenges where phone=?", phone)).isZero();
 		String token = registerWithPassword(phone, PASSWORD).path("accessToken").asString();
 		expect(status(phone), false);
 		expect(signupStatus(token), false);
@@ -69,7 +69,7 @@ class PhoneStatusIntegrationTest extends CenterIntegrationTestSupport {
 	void acceptsDomesticStringInBodyOnlyAndDoesNotCountMalformedCalls() throws Exception {
 		String phone = newPhone();
 		long before = count("select count(*) from private.phone_status_lookups");
-		for (String bad : List.of("", "0101234567", "010-1234-5678", "01112345678", normalized(phone), "+" + normalized(phone))) {
+		for (String bad : List.of("", "0101234567", "010-1234-5678", "01112345678", "82" + phone.substring(1), "+82" + phone.substring(1))) {
 			assertFailure(status(bad), 400, "INVALID_INPUT");
 		}
 		assertFailure(post(PATH, null, Map.of()), 400, "INVALID_INPUT");
@@ -106,7 +106,7 @@ class PhoneStatusIntegrationTest extends CenterIntegrationTestSupport {
 		}
 		limited(status(phone), 23 * 3600);
 		assertThat(count("select count(*) from private.phone_status_lookups where phone_hash=?",
-				this.codes.lookupPhoneHash(normalized(phone)))).isEqualTo(10);
+				this.codes.lookupPhoneHash(phone))).isEqualTo(10);
 		this.clock.advance(Duration.ofHours(23));
 		expect(status(phone), true);
 	}
@@ -131,7 +131,7 @@ class PhoneStatusIntegrationTest extends CenterIntegrationTestSupport {
 	void storesOnlySeparateHmacIdentifiersAndPrunesAtTwentyFourHours() throws Exception {
 		String phone = newPhone();
 		expect(status(phone), false);
-		byte[] hash = this.codes.lookupPhoneHash(normalized(phone));
+		byte[] hash = this.codes.lookupPhoneHash(phone);
 		assertThat(count("select count(*) from private.phone_status_lookups where phone_hash=? and client_ip_hash=?",
 				hash, this.codes.lookupIpHash("127.0.0.1"))).isOne();
 		assertThat(text("""

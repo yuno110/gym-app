@@ -2228,7 +2228,7 @@
               "type": "string"
             },
             "phone": {
-              "pattern": "^8210[0-9]{8}$",
+              "pattern": "^010[0-9]{8}$",
               "type": "string"
             },
             "profileVersion": {
@@ -2987,7 +2987,7 @@
             "type": "array"
           },
           "phone": {
-            "pattern": "^8210[0-9]{8}$",
+            "pattern": "^010[0-9]{8}$",
             "type": "string"
           },
           "status": {
@@ -6755,7 +6755,7 @@
               "type": "string"
             },
             "phone": {
-              "pattern": "^8210[0-9]{8}$",
+              "pattern": "^010[0-9]{8}$",
               "type": "string"
             },
             "status": {
@@ -6817,7 +6817,7 @@
           "phoneDigits": {
             "anyOf": [
               {
-                "description": "번호에 이어져 있는 숫자. 010과 8210 어느 표기로도 찾는다.",
+                "description": "번호(010 뒤 8자리)에 이어져 있는 숫자. 앞의 0도 그대로 보낸다.",
                 "pattern": "^[0-9]{1,12}$",
                 "type": "string"
               },
@@ -7061,7 +7061,7 @@
             "type": "string"
           },
           "phone": {
-            "pattern": "^8210[0-9]{8}$",
+            "pattern": "^010[0-9]{8}$",
             "type": "string"
           },
           "pushEnabled": {
@@ -24376,7 +24376,7 @@
         "x-call-id": "34"
       },
       "get": {
-        "description": "본인의 현재 프로필과 번호다. 센터 등록이 없어도 된다. phone은 8210 뒤 8자리이며 loginMethod는 항상 phone이다.",
+        "description": "본인의 현재 프로필과 번호다. 센터 등록이 없어도 된다. phone은 010 뒤 8자리이며 loginMethod는 항상 phone이다.",
         "operationId": "getProfile",
         "responses": {
           "200": {

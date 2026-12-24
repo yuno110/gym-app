@@ -15,11 +15,11 @@ public interface SmsSender {
 	}
 
 	/** 시험 번호의 고정 인증번호(가짜 발송기 전용). 실제 발송기는 항상 빈 값이다. */
-	default Optional<String> fixedCodeFor(String normalizedPhone) {
+	default Optional<String> fixedCodeFor(String phone) {
 		return Optional.empty();
 	}
 
 	/** 커밋 뒤에 부른다. 인증번호·번호를 로그에 남기지 않는다(가짜 발송기만 예외). */
-	void sendOtp(String normalizedPhone, String code, OtpPurpose purpose);
+	void sendOtp(String phone, String code, OtpPurpose purpose);
 
 }

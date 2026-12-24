@@ -21,15 +21,24 @@ import { Touchable } from './touchable';
 
 type Props = {
   selected?: string;
+  /** 기간의 시작일. 종료일을 고를 때 selected처럼 채워 보인다. */
+  start?: string;
+  /** 한국의 오늘. 서버의 날짜를 따라야 하는 화면이 준다. */
+  today?: string;
   /** 고를 수 있는 범위. 밖의 날은 가운데 줄을 긋고 누를 수 없다. */
   range?: DateRange;
   onSelect: (date: string) => void;
 };
 
 /** 한 달 달력. 날짜는 모두 한국 날짜의 'YYYY-MM-DD'다. */
-export function Calendar({ selected, range = {}, onSelect }: Props) {
-  const today = koreanToday();
-  const [month, setMonth] = useState(() => firstMonth(selected, today, range));
+export function Calendar({
+  selected,
+  start,
+  today = koreanToday(),
+  range = {},
+  onSelect,
+}: Props) {
+  const [month, setMonth] = useState(() => firstMonth(selected ?? start, today, range));
   const previous = addMonths(month, -1);
   const next = addMonths(month, 1);
 
@@ -78,7 +87,7 @@ export function Calendar({ selected, range = {}, onSelect }: Props) {
                 key={date}
                 date={date}
                 today={today}
-                selected={date === selected}
+                selected={date === selected || date === start}
                 selectable={isInRange(date, range)}
                 onSelect={onSelect}
               />
