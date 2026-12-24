@@ -116,6 +116,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 여는 버튼을 막을지 | `useCommandBlock`이 `unknown`이면 막고 이유를 `aria-describedby`로 잇는다. `running`이면 처리 중이다. 만들기는 입력 칸의 지금 값을 넣는다 |
 | 서버의 거절 | `command.state`가 `rejected`이면 `code`로 갈라 `rejected`에 안내를 준다. 403이면 화면이 `restartEntry`를 부른다 |
 | 409 `STATE_CHANGED` | 센터 화면에서는 `const check = useSuspendedCheck(command.state)`가 정지부터 확인한다. 센터 밖 화면(센터 정지·복구, 최고 관리자 발급)은 자기 조회로 확인한다. 거기서 쓰면 묻지 않고 `active`다. `rejected`에는 `suspendedNotice(check, 말, 그 화면의 까닭)`을 준다. 확인하는 중, 확인 실패와 "다시 확인", 정지의 문구가 들어 있다. 적은 것이 없는 화면(삭제, 회수)은 `{ noInput: true }`를 더한다. `check.result`가 `active`면 정해진 조회를 다시 읽는다. 여는 버튼과 같은 화면의 변경 버튼은 `check.blocks`와 `!canWrite(center)`로 막는다. 확인하지 못한 채 창을 닫을 수 있으므로 창 밖에도 같은 안내를 `CommandNotice`로 보인다. 본보기는 시험용 화면의 `IssueForm`이다. 적던 입력은 그대로 있고 `canWrite`와 상단 안내가 함께 바뀐다 |
+| 끝난 뒤 남기지 않을 자료 | 변경의 `forget`. 끝난 것을 알면 화면을 떠났어도 `rereads`보다 먼저 불린다. 거절한 신청자의 정보처럼 더 볼 수 없는 것을 캐시에서 지운다. `label.name`에도 그 사람의 이름을 넣지 않는다. 본보기는 `features/requests` |
 | 앱 관리자 사유 | `ConfirmDialog`의 `needsReason`. `onRun`이 다듬은 사유를 받는다 |
 
 - 화면이 R을 만들거나 다시 보내지 않는다. `useCommand`는 화면을 떠난 뒤 `onDone`을 부르지 않지만 처리와 `rereads`는 이어진다.
@@ -160,12 +161,13 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 받은 목록에서 찾기 | `useListSearch(목록, 찾을 글자)`가 준 `search`를 `SearchField`에 넘기고 `found`를 그린다. 건수도 `found`로 센다. 한글을 조합하는 중에 결과가 없으면 앞의 결과를 두었다가, 완성된 글자에서 0.3초 멈추면 없다고 한다. 끝 글자가 낱자음이나 낱모음이면 멈춰도 앞의 결과를 둔다(`src/lib/typing.ts`). 검색어를 주소나 저장소에 넣지 않는다 |
 | 서버에 묻는 검색 | `SearchField`에 `Search` 꼴의 값을 직접 만들어 넘긴다. `onChange`의 `composing`이 true면 아직 조합하는 중이다. 조합하는 중에도 0.3초 멈추면 보내고 읽는 동안에는 앞의 결과를 둔다. 결과가 없으면 끝 글자가 낱자음이나 낱모음이거나 그사이 더 적고 있을 때만 앞의 결과를 두고, 아니면 바로 없다고 한다. 회원 목록의 `useMemberSearch`와 `useMemberSearchResult`가 본보기다 |
 | 짧은 상태 표시 | `Chip` |
+| 이름과 값의 짝 | `FactGrid`. 확인창의 `facts`와 같은 모양이다 |
 
 - 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`, 휴대폰에서도 작은 창은 `SmallDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
 - 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID와, 수업 일정·상세 주소의 `date`(YYYY-MM-DD)·`view`(`day`, `week`)는 뺀다). `look(page)`은 폭마다 넘침(따로 스크롤하는 자리의 안쪽까지), 누르는 영역 44px, axe를 본다.
 - 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. 소속 확인이 끝나 화면이 열릴 때까지 기다려 준다. `openAsAppAdminInCenter`는 센터 목록에서 c1을 눌러 들어간다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
 - 업무 화면(`features/업무/이름Page.tsx`)의 시험은 파일 위쪽에 `test.use({ workScreens: true })`를 둔다. 두지 않으면 그 자리에 "아직 열지 않은 메뉴예요"가 나온다. 로그인, 틀, 접근, 센터 전환의 시험이 업무 화면에 매이지 않게 한 것이다.
-- 화면의 조회에는 `server.always(이름, succeed<생성 타입>(자료))`로 답을 정해 둔다. 자료는 업무마다 `e2e/fake/`에 파일을 따로 둔다. 정하지 않으면 회원 목록과 기간의 수업은 비어 있고, 그 밖의 조회는 500으로 거절되며 시험 끝에 그 주소를 적고 실패한다.
+- 화면의 조회에는 `server.always(이름, succeed<생성 타입>(자료))`로 답을 정해 둔다. 자료는 업무마다 `e2e/fake/`에 파일을 따로 둔다. 정하지 않으면 회원 목록과 기간의 수업은 비어 있고, 그 밖의 조회는 500으로 거절되며 시험 끝에 그 주소를 적고 실패한다. 등록 신청의 대기 건수(`pending-count`)는 센터에 들어갈 때마다 틀이 물으므로 0건이라고 답하고 `calls()`에 넣지 않는다. 물은 횟수는 `server.pendingCounts()`로 본다.
 - 다음 응답만 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이고(회원 상세면 그 회원의 ID, 회원 검색이면 `query`), 앱 관리자의 센터 목록은 `platformCenters`, 변경의 결과를 묻는 호출(X8)은 `commandResult`다. 그 목록은 `server.useCenters([...])`로 바꾼다.
 
 ## 모양

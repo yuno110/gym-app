@@ -9,8 +9,9 @@ import { Toast } from '@/ui/Toast'
 import { AccountMenu } from './AccountMenu'
 import { BackSlot } from './back-slot'
 import { CenterSwitch } from './CenterSwitch'
-import { contentProps } from './content'
+import { contentProps, SUSPENDED_NOTE_ID } from './content'
 import { Drawer } from './Drawer'
+import { useReadPendingCount } from './pending-count'
 import { Rail } from './Rail'
 import { SubNav } from './SubNav'
 import { TabBar } from './TabBar'
@@ -24,6 +25,7 @@ import { useMenu } from './use-menu'
 export function AppFrame() {
   const view = useSession((state) => state.view)
   const { center, menu } = useMenu()
+  useReadPendingCount(center)
   const [backSlot, setBackSlot] = useState<HTMLElement | null>(null)
   if (view.phase !== 'ready') return null
 
@@ -37,7 +39,10 @@ export function AppFrame() {
         account={<AccountMenu loginId={loginId} isAppAdmin={isAppAdmin} />}
       />
       {!isAppAdmin && center?.centerStatus === 'suspended' && (
-        <p className="flex shrink-0 items-center gap-gym-8 bg-gym-warn-soft px-gym-20 py-gym-10 text-gym-label-14 font-bold">
+        <p
+          id={SUSPENDED_NOTE_ID}
+          className="flex shrink-0 items-center gap-gym-8 bg-gym-warn-soft px-gym-20 py-gym-10 text-gym-label-14 font-bold"
+        >
           <CircleAlert aria-hidden="true" strokeWidth={1.8} className="size-gym-icon-20 shrink-0 text-gym-warn" />
           센터 정지 중에는 조회만 할 수 있어요
         </p>

@@ -915,6 +915,6 @@ test.describe('역할과 권한', () => {
     await button(page, '다음 주').click()
     await expect(list(page).locator('summary').first()).toContainText('수업 없음')
     await button(page, '수업 상세 다시 읽기').click()
-    expect([...sent].toSorted()).toEqual(['GET centers', 'GET classes', 'GET roster'])
+    expect([...sent].toSorted()).toEqual(['GET centers', 'GET classes', 'GET pending-count', 'GET roster'])
   })
 })

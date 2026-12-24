@@ -1343,7 +1343,10 @@ test('AW-12·13: 서버로 읽기만 보내고, 이름과 번호를 주소와 �
   const sent: string[] = []
   page.on('request', (request) => {
     const { pathname, search } = new URL(request.url())
-    if (pathname.startsWith('/api/') && !pathname.includes('/auth/')) sent.push(`${request.method()} ${pathname}${search}`)
+    const call = `${request.method()} ${pathname}${search}`
+    // 메뉴의 대기 건수는 틀이 읽는다. 화면의 조회와 차례가 정해져 있지 않아 뺀다.
+    if (call === 'GET /api/v1/admin/centers/c1/join-requests/pending-count') return
+    if (pathname.startsWith('/api/') && !pathname.includes('/auth/')) sent.push(call)
   })
   await openAsHead(page, server, { path: LIST })
   const { nameField, rows, name } = parts(page)

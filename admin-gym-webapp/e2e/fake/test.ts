@@ -53,7 +53,11 @@ export async function expectNothingStored(page: Page) {
 }
 
 /** 다른 시험이 제목으로 찾는 업무 화면 */
-const SCREEN_NAMES: Record<string, string> = { MembersPage: '회원 목록', SchedulePage: '수업 일정' }
+const SCREEN_NAMES: Record<string, string> = {
+  MembersPage: '회원 목록',
+  RequestsPage: '등록 신청',
+  SchedulePage: '수업 일정',
+}
 
 /**
  * 센터의 업무 화면(features/업무/이름Page.tsx)을 "아직 열지 않은 메뉴" 자리로 바꾼다.

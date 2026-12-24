@@ -85,7 +85,7 @@
 | 문구 | [AW-10](../flows/temp-phrases.md#등록-신청-목록-aw-10), [AW-11](../flows/temp-phrases.md#신청-검토-aw-11) | |
 | 명세 | [MB 3절](../screen-specs-members.md#aw-11) | 승인 경로별 보내는 값 |
 
-**만들 파일** · `src/features/requests/RequestsPage.tsx`, `RequestReview.tsx`, `CandidateDetail.tsx`, `requests-queries.ts`, `src/frame/pending-count.ts`
+**만들 파일** · `src/features/requests/RequestsPage.tsx`, `RequestReview.tsx`, `LinkChoice.tsx`, `CandidateDetail.tsx`, `request-form.ts`, `requests-queries.ts`, `src/frame/pending-count.ts`
 
 **부를 API** · 권한은 모두 회원 등록 신청 관리(`application_manage`)다. `getCenterMember`만 회원 조회(`member_read`)이고 신청 관리를 고르면 함께 선택된다.
 

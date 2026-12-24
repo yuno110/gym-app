@@ -27,6 +27,8 @@ type Item = {
   ready: boolean
   /** 로그인 뒤 첫 화면이라 화면을 만들기 전에도 보인다. ready를 켤 때 지운다. */
   early?: true
+  /** 처리를 기다리는 건수를 함께 보인다. */
+  counted?: true
 }
 
 /** 이름이 같은 항목 하나만 있으면 하위 메뉴가 없는 메뉴다. */
@@ -52,7 +54,7 @@ export const CENTER_GROUPS: Group[] = [
     icon: UserRound,
     opens: 'members',
     items: [
-      { name: '등록 신청', path: 'requests', need: 'application_manage', ready: false },
+      { name: '등록 신청', path: 'requests', need: 'application_manage', ready: true, counted: true },
       { name: '회원 목록', path: 'members', need: 'member_read', ready: true },
     ],
   },
@@ -125,7 +127,13 @@ const PLATFORM_TABS: Tab[] = [
   { name: '계정 관리', icon: KeyRound, path: 'accounts' },
 ]
 
-export type MenuLink = { name: string; to: string; current: boolean }
+export type MenuLink = {
+  name: string
+  to: string
+  current: boolean
+  /** 처리를 기다리는 건수. 0이면 없다. 묶음에는 그 안의 것이 보인다. */
+  waiting?: number
+}
 export type MenuGroup = MenuLink & { icon: LucideIcon; items: MenuLink[] }
 export type Menu = {
   /** 보이는 메뉴 전부. 빈 묶음은 없다. */
@@ -137,16 +145,24 @@ export type Menu = {
   rest: MenuGroup[]
 }
 
-export function centerMenu(center: CenterScope, pathname: string): Menu {
+export function centerMenu(center: CenterScope, pathname: string, waiting = 0): Menu {
   const allowed = ({ need }: Item) => !need || allows(center, need)
-  return build(CENTER_GROUPS, CENTER_TABS, `/centers/${center.centerId}`, allowed, pathname)
+  return build(CENTER_GROUPS, CENTER_TABS, `/centers/${center.centerId}`, allowed, pathname, waiting)
 }
 
 export function platformMenu(pathname: string): Menu {
   return build(PLATFORM_GROUPS, PLATFORM_TABS, '/platform', () => true, pathname)
 }
 
-function build(source: Group[], tabs: Tab[], base: string, allowed: (item: Item) => boolean, pathname: string): Menu {
+function build(
+  source: Group[],
+  tabs: Tab[],
+  base: string,
+  allowed: (item: Item) => boolean,
+  pathname: string,
+  waiting = 0,
+): Menu {
+  const countOf = (counted: boolean | undefined) => (counted && waiting > 0 ? { waiting } : {})
   const addressOf = (path: string) => `${base}/${path}`
   const current = findCurrent(source, addressOf, pathname)
 
@@ -155,10 +171,17 @@ function build(source: Group[], tabs: Tab[], base: string, allowed: (item: Item)
   for (const { name, icon, items, opens } of source) {
     const links = items
       .filter((item) => (item.ready || item.early) && allowed(item))
-      .map((item) => ({ name: item.name, to: addressOf(item.path), current: item === current }))
+      .map((item) => ({ name: item.name, to: addressOf(item.path), current: item === current, ...countOf(item.counted) }))
     const first = links.find(({ to }) => opens && to === addressOf(opens)) ?? links[0]
     if (!first) continue
-    const group = { name, icon, items: links, to: first.to, current: current !== undefined && items.includes(current) }
+    const group = {
+      name,
+      icon,
+      items: links,
+      to: first.to,
+      current: current !== undefined && items.includes(current),
+      ...countOf(links.some((link) => link.waiting)),
+    }
     groups.push(group)
     const hasSubMenu = items.length > 1 || items[0]?.name !== name
     if (group.current && hasSubMenu) subMenu = group

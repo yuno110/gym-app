@@ -1,6 +1,7 @@
 import { useLocation, useMatch } from 'react-router'
 import { useCenterScope, type CenterScope } from '@/access/scope'
 import { centerMenu, platformMenu, type Menu } from './menu'
+import { usePendingCount } from './pending-count'
 
 /** 지금 화면 틀이 보일 센터와 메뉴. 센터 밖에 있는 앱 관리자면 center가 없다. */
 export function useMenu(): { center: CenterScope | null; menu: Menu } {
@@ -9,5 +10,6 @@ export function useMenu(): { center: CenterScope | null; menu: Menu } {
   const centerId = useMatch('/centers/:centerId/*')?.params.centerId
   // 직원은 어느 주소에서나 자기 센터의 메뉴다. 앱 관리자는 고른 센터의 주소에 있을 때만 센터의 메뉴다.
   const center = scope && (!scope.byAppAdmin || scope.centerId === centerId) ? scope : null
-  return { center, menu: center ? centerMenu(center, pathname) : platformMenu(pathname) }
+  const waiting = usePendingCount(center)
+  return { center, menu: center ? centerMenu(center, pathname, waiting) : platformMenu(pathname) }
 }

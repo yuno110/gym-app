@@ -7,6 +7,7 @@ import { NoCenterPage } from '@/features/auth/NoCenterPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
+import { RequestsPage } from '@/features/requests/RequestsPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
 import { DeniedPage } from './DeniedPage'
@@ -69,8 +70,8 @@ export const router = createBrowserRouter([
               { path: '/centers/:centerId/more', element: <AllMenuPage /> },
               { path: '/centers/:centerId/dashboard', element: notOpen('대시보드') },
               need(['application_manage'], [
-                { path: '/centers/:centerId/requests', element: notOpen('등록 신청') },
-                { path: '/centers/:centerId/requests/:joinRequestId', element: notOpen('신청 검토') },
+                { path: '/centers/:centerId/requests', element: <RequestsPage /> },
+                { path: '/centers/:centerId/requests/:joinRequestId', element: <RequestsPage /> },
               ]),
               need(['member_read'], [
                 { path: '/centers/:centerId/members', element: <MembersPage /> },
