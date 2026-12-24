@@ -101,7 +101,8 @@ export type ClassSource = { title: string; startsAt: string; type: KnownType }
 /** 날짜만 채운 빈 입력이나 복사한 수업의 값. 복사하면 날짜와 시작은 비우고 길이를 이어 간다. */
 export function classStart({ date, type }: ClassNewAddress, copied?: AdminClass): ClassStart {
   const minutes = copied ? minutesBetween(copied.startsAt, copied.endsAt) : 0
-  const fill = { minutes: minutes > 0 ? minutes : null, fixed: false, startDate: date ?? '' }
+  const day = date ?? ''
+  const fill = { minutes: minutes > 0 ? minutes : null, fixed: false, settled: { startDate: day, endDate: day } }
   const dates = date === null ? {} : { startDate: date, ...(fill.minutes === null && { endDate: date }) }
   const chosen = type === null ? {} : { classTypeId: type }
   if (!copied) return { form: { ...EMPTY_CLASS, ...dates, ...chosen }, fill }

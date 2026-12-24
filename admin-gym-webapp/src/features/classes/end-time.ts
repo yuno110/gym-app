@@ -10,8 +10,11 @@ export type EndFill = {
   minutes: number | null
   /** 종료를 직접 고쳤다. 시작을 바꿔도 따라 바꾸지 않는다. */
   fixed: boolean
-  /** 바로 앞에 고른 시작 날짜. 길이가 없으면 여기에서 옮긴 만큼 종료 날짜도 옮긴다. */
-  startDate: string
+  /**
+   * 길이가 없을 때 종료 날짜를 셈하는 기준. 시작 날짜 칸을 떠났거나 종료를 고쳤을 때의 값이다.
+   * 키보드로 치면 19일의 1에서 잠깐 1일이 된다. 다 고른 날짜와 구별할 수 없으므로, 바로 앞의 값이 아니라 늘 이 기준에서 셈한다.
+   */
+  settled: Pick<Times, 'startDate' | 'endDate'>
 }
 
 const MINUTE = 60_000
@@ -49,20 +52,25 @@ export function followStart(
   changed: keyof Times,
   fill: EndFill,
 ): { fill: EndFill; end?: Partial<Pick<Times, 'endDate' | 'endTime'>> } {
-  const { startDate, startTime, endDate } = times
+  const { startDate, startTime } = times
   if (changed === 'endDate' || changed === 'endTime') {
-    return { fill: fill.minutes === null ? fill : { ...fill, fixed: true } }
+    return { fill: fill.minutes === null ? { ...fill, settled: settle(times) } : { ...fill, fixed: true } }
   }
-  const next = isPicked(startDate) ? { ...fill, startDate } : fill
   if (fill.minutes !== null) {
-    return fill.fixed ? { fill: next } : { fill: next, end: endAfter(startDate, startTime, fill.minutes) }
+    return fill.fixed ? { fill } : { fill, end: endAfter(startDate, startTime, fill.minutes) }
   }
-  if (changed !== 'startDate' || !isPicked(startDate)) return { fill: next }
-  return { fill: next, end: { endDate: moveEnd(startDate, endDate, fill.startDate) } }
+  if (changed !== 'startDate' || !isPicked(startDate)) return { fill }
+  return { fill, end: { endDate: moveEnd(startDate, fill.settled) } }
 }
 
+/** 칸을 떠났다. 그때의 시작이 다음에 옮길 기준이다. 시작을 비웠거나 덜 쳤으면 앞의 기준을 둔다. */
+export const settleStart = (times: Times, fill: EndFill): EndFill =>
+  isPicked(times.startDate) ? { ...fill, settled: settle(times) } : fill
+
+const settle = ({ startDate, endDate }: Times) => ({ startDate: isPicked(startDate) ? startDate : '', endDate })
+
 /** 이미 고른 종료 날짜는 시작을 옮긴 만큼 옮긴다. 자정을 넘기는 수업이 하루 뒤로 남는다. */
-function moveEnd(startDate: string, endDate: string, before: string): string {
+function moveEnd(startDate: string, { startDate: before, endDate }: EndFill['settled']): string {
   if (!isPicked(endDate)) return startDate
   // 종료 날짜를 먼저 골랐다. 시작보다 앞이 아니면 그대로 둔다.
   if (!before) return endDate < startDate ? startDate : endDate

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useSearchParams, type To } from 'react-router'
 import type { ClassResult } from '../../../../contracts/generated/admin/types.gen.js'
@@ -47,7 +47,7 @@ import {
 } from './class-form'
 import { classNewSearch, readClassNewAddress, type ClassNewAddress } from './class-new-address'
 import { useCopiedClass } from './classes-queries'
-import { followStart, lengthLabel, type EndFill, type Times } from './end-time'
+import { followStart, lengthLabel, settleStart, type EndFill, type Times } from './end-time'
 import { scheduleSearch } from './schedule-address'
 
 const OPEN = commandWords('개설')
@@ -167,6 +167,10 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
 
   const [fill, setFill] = useState(opened.fill)
   const latestFill = useRef(opened.fill)
+  const refill = useCallback((next: EndFill) => {
+    latestFill.current = next
+    setFill(next)
+  }, [])
   useEffect(
     () =>
       subscribe({
@@ -175,12 +179,11 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
         callback: ({ name, type, values }) => {
           if (type !== 'change' || !isTime(name)) return
           const next = followStart(values, name, latestFill.current)
-          latestFill.current = next.fill
-          setFill(next.fill)
+          refill(next.fill)
           for (const [field, value] of Object.entries(next.end ?? {})) setValue(field as keyof Times, value)
         },
       }),
-    [subscribe, setValue],
+    [subscribe, setValue, refill],
   )
 
   const types = useClassTypes()
@@ -276,6 +279,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
           setPast(isPast(startsAt))
           setAsking(true)
         })}
+        onBlur={() => refill(settleStart(getValues(), latestFill.current))}
       >
         <ErrorSummary control={control} setFocus={setFocus} />
         <FormColumns>

@@ -104,7 +104,7 @@ describe('처음 채울 값', () => {
   test('일정에서 고른 날짜는 시작과 종료 날짜에 채우고, 만든 종류를 고른다', () => {
     const { form, fill } = classStart({ ...NO_ADDRESS, date: '2027-01-15', type: 't9' })
     expect(form).toEqual({ ...EMPTY_CLASS, startDate: '2027-01-15', endDate: '2027-01-15', classTypeId: 't9' })
-    expect(fill).toEqual({ minutes: null, fixed: false, startDate: '2027-01-15' })
+    expect(fill).toEqual({ minutes: null, fixed: false, settled: { startDate: '2027-01-15', endDate: '2027-01-15' } })
     expect(classStart(NO_ADDRESS).form).toEqual(EMPTY_CLASS)
   })
 
@@ -120,7 +120,7 @@ describe('처음 채울 값', () => {
       waitCapacity: '0',
       visibility: 'hidden',
     })
-    expect(fill).toEqual({ minutes: 50, fixed: false, startDate: '' })
+    expect(fill).toEqual({ minutes: 50, fixed: false, settled: { startDate: '', endDate: '' } })
     expect(source).toEqual({ title: '리커버리 요가', startsAt: copied.startsAt, type: { id: 't3', name: '요가' } })
   })
 
