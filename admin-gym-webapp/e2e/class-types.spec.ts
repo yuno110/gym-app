@@ -17,7 +17,7 @@ import { serveClasses } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
 import { menus, move } from './fake/frame'
 import { button } from './fake/login'
-import { handStops } from './fake/press'
+import { drawn, handStops } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
 
@@ -196,6 +196,7 @@ test('AW-24 types-ask: 취소하면 입력이 남고 누른 곳으로 초점이 
   await makeButton(page).click()
   const reads = fake.reads()
   const held = server.hold('class-types')
+  await drawn(confirm(page))
   // 화면을 다시 그리기 전에 두 번 누른 것까지 본다.
   await run(page).evaluate((element: HTMLElement) => {
     element.click()
@@ -382,6 +383,7 @@ test('만드는 중인 이름이 다시 읽은 목록에 있어도 그대로 만
   await run(page).click()
   await held.arrived
   await move(page, '/centers/c1/members')
+  await drawn(page.getByRole('dialog', { name: '처리 중인 일이 있어요' }))
   await handStops(page)
   await page.getByRole('dialog', { name: '처리 중인 일이 있어요' }).getByRole('button', { name: '나가기' }).click()
   // 서버는 만들었고 응답이 아직 오지 않았다.

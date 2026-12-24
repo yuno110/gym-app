@@ -1,7 +1,8 @@
-import { expect, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import type { ClassTypeBody, ClassTypeResultSuccess, ClassTypes, ClassTypesSuccess } from '../../../contracts/generated/admin/types.gen.js'
 import { succeed, type FakeAuth } from './auth'
 import { button } from './login'
+import { drawn } from './press'
 
 // AW-24 수업 종류. 시안(flow-9-templates.html)과 같은 자료다.
 
@@ -52,7 +53,7 @@ export const confirm = (page: Page) => page.getByRole('dialog', { name: ASK_TYPE
 export async function askType(page: Page, name: string) {
   await nameField(page).fill(name)
   await button(page, '만들기').click()
-  await expect(confirm(page)).toBeVisible()
+  await drawn(confirm(page))
 }
 
 /** 확인창의 만들기까지 누른다. */

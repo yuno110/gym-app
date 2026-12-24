@@ -5,6 +5,7 @@ import { openSwitch, staffCenter } from './fake/centers'
 import { holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { logOut, menus, move, watchFor } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
+import { drawn } from './fake/press'
 import { leftInMemory, parts, requestDone, requestOf, REQUESTS, useRequests } from './fake/requests'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, SIZES, test, watchBarSticking } from './fake/test'
@@ -32,7 +33,11 @@ const stateChanged = reject(409, 'STATE_CHANGED')
 const resize = (page: Page, width: number) => page.setViewportSize({ width, height: 800 })
 const row = (page: Page, name: string) => parts(page).list.getByRole('link', { name })
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name })
-const press = (page: Page, name: string) => page.getByRole('dialog').getByRole('button', { name, exact: true }).click()
+async function press(page: Page, name: string) {
+  const target = page.getByRole('dialog').getByRole('button', { name, exact: true })
+  await drawn(page.getByRole('dialog').filter({ has: page.getByRole('button', { name, exact: true }) }))
+  await target.click()
+}
 const radio = (page: Page, name: string) => page.getByRole('radio', { name })
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
 const read = (server: FakeAuth, name: string) => server.calls().filter((it) => it === name).length
@@ -527,6 +532,7 @@ test.describe('AW-11 승인과 거절', () => {
 
     await parts(page).approve.click()
     const held = server.hold('approve')
+    await drawn(dialog(page, APPROVE))
     await page.getByRole('dialog').getByRole('button', { name: '승인', exact: true }).evaluate((it: HTMLElement) => {
       it.click()
       it.click()
@@ -577,6 +583,7 @@ test.describe('AW-11 승인과 거절', () => {
     await radio(page, '예전 기록 1').check()
     server.forget()
     await parts(page).approve.click()
+    await drawn(dialog(page, APPROVE))
     await page.getByRole('dialog').getByRole('button', { name: '다음' }).dblclick()
     await expect(dialog(page, HISTORY)).toBeVisible()
     await page.waitForTimeout(700)
@@ -584,6 +591,7 @@ test.describe('AW-11 승인과 거절', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     await parts(page).approve.click()
+    await drawn(dialog(page, APPROVE))
     await page.getByRole('dialog').getByRole('button', { name: '다음' }).focus()
     // 두 번째 down부터는 누르고 있는 것(repeat)이다.
     for (let count = 0; count < 40; count += 1) {
@@ -605,6 +613,7 @@ test.describe('AW-11 승인과 거절', () => {
       await radio(page, '예전 기록 1').check()
       server.forget()
       await parts(page).approve.click()
+      await drawn(dialog(page, APPROVE))
       const box = (await page.getByRole('dialog').getByRole('button', { name: '다음' }).boundingBox())!
       const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
       await page.mouse.move(x, y)
@@ -660,6 +669,7 @@ test.describe('AW-11 승인과 거절', () => {
     await radio(page, '예전 기록 1').check()
     server.forget()
     await parts(page).approve.click()
+    await drawn(dialog(page, APPROVE))
     const box = (await page.getByRole('dialog').getByRole('button', { name: '다음' }).boundingBox())!
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
     await page.mouse.move(x, y)
@@ -702,6 +712,7 @@ test.describe('AW-11 승인과 거절', () => {
     await radio(page, '예전 기록 1').check()
     server.forget()
     await parts(page).approve.click()
+    await drawn(dialog(page, APPROVE))
     await dialog(page, APPROVE).evaluate(async () => {
       const find = (name: string) =>
         [...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((it) => it.textContent === name)

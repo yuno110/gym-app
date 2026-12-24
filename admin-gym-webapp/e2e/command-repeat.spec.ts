@@ -3,6 +3,7 @@ import type { AnnouncementResultSuccess } from '../../contracts/generated/admin/
 import { disconnect, reject, succeed, type FakeAuth } from './fake/auth'
 import { ATTENDED, CLASS_SAVED, PASS_MADE, TYPE_MADE } from './fake/commands'
 import { button } from './fake/login'
+import { drawn } from './fake/press'
 import { openAsHead } from './fake/session'
 import { expect, test } from './fake/test'
 import { askIssue, askType, run, TRY, tryTitle } from './fake/try'
@@ -118,6 +119,7 @@ for (const [way, rates] of [
       server.always('class-types', TYPE_MADE)
       await openTry(page, server)
       await askType(page, '기구 필라테스')
+      await drawn(page.getByRole('dialog'))
       await slowDown(page, rate)
       await pressThrough(page, server, 'class-types', way, run(page, '만들기'))
       await expect(page.getByRole('dialog')).toHaveCount(0)

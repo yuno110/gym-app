@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { button } from './login'
+import { drawn } from './press'
 
 // 변경 처리와 입력 부품의 시험용 화면(src/dev/TryPage.tsx)
 
@@ -31,13 +32,13 @@ export async function fillIssue(page: Page) {
 export async function askIssue(page: Page) {
   await fillIssue(page)
   await submit(page).click()
-  await dialog(page, ASK).waitFor()
+  await drawn(dialog(page, ASK))
 }
 
 /** 확인창의 실행 */
 export const run = (page: Page, name = '등록') => page.getByRole('dialog').getByRole('button', { name, exact: true })
 
-/** 작은 확인창으로 수업 종류를 만들기 직전까지 */
+/** 작은 확인창으로 수업 종류를 만들기 직전까지. 시계를 붙든 시험도 쓰므로 창이 나온 때(drawn)는 기다리지 않는다. */
 export async function askType(page: Page, name: string) {
   await page.getByLabel('종류 이름').fill(name)
   await button(page, '만들기').click()

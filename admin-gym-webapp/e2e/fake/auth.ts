@@ -269,9 +269,23 @@ export async function fakeAuth(context: BrowserContext) {
       let release = () => {}
       const released = new Promise<void>((resolve) => (release = resolve))
       const arrived = new Promise<void>((arrive) => holds.set(name, { arrive, released }))
-      return { arrived, release }
+      return {
+        /** 요청이 오기를 기다린다. 오지 않으면 시험의 제한 시간까지 멈추지 않고 5초 뒤에 까닭을 알린다. */
+        get arrived() {
+          return arrivesInTime(name, arrived)
+        },
+        release,
+      }
     },
   }
+}
+
+async function arrivesInTime(name: string, arrived: Promise<void>) {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Error(`붙들어 둔 요청 ${name}이 5초 안에 오지 않았다`)), 5_000)
+  })
+  await Promise.race([arrived, late]).finally(() => clearTimeout(timer))
 }
 
 export type FakeAuth = Awaited<ReturnType<typeof fakeAuth>>

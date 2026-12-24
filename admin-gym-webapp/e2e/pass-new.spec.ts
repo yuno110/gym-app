@@ -7,6 +7,7 @@ import { move } from './fake/frame'
 import { button } from './fake/login'
 import { parts, PEOPLE, personOf } from './fake/members'
 import { ASK, askPass, confirm, FILLED_BODY, fillPass, form, passNew, run, servePasses } from './fake/passes'
+import { drawn } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import {
   expect,
@@ -123,6 +124,7 @@ test('AW-30 new-filled, new-ask: 횟수제의 요약을 확인하고 한 번 보
 
   await form(page).submit.click()
   const held = server.hold('passes')
+  await drawn(confirm(page))
   // 화면을 다시 그리기 전에 두 번 누른 것까지 본다.
   await run(page).evaluate((element: HTMLElement) => {
     element.click()
@@ -526,7 +528,7 @@ for (const [width, height] of [[1440, 900], [360, 760]] as const) {
     await page.setViewportSize({ width, height })
     // 화면의 등록을 두 번 누른 것이 확인창을 지나쳐 보내지 않는다.
     await form(page).submit.dblclick()
-    await expect(confirm(page)).toBeVisible()
+    await drawn(confirm(page))
     await page.waitForTimeout(500)
     expect(fake.sent()).toEqual([])
     const box = (await run(page).boundingBox())!

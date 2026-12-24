@@ -5,7 +5,7 @@ import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { CLASS_SAVED, DONE, holdClock, PASS_MADE, passUntil, TYPE_MADE, UNKNOWN } from './fake/commands'
 import { accountButton, logOut, move, watchFor } from './fake/frame'
 import { button, PASSWORD } from './fake/login'
-import { handStops } from './fake/press'
+import { drawn, handStops } from './fake/press'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, look, scrollTo, SIZES, test } from './fake/test'
 import { ASK, askIssue, askType, dialog, fillIssue, issueForm, run, submit, TRY, tryTitle } from './fake/try'
@@ -163,7 +163,8 @@ test('AW-30 new-unknown: 결과 모름이면 돌아가기만 남고, 창을 닫�
   await expect(toast(page, '수강권을 회수했어요')).toBeVisible()
 
   await move(page, '/centers/c1/members')
-  // 바로 앞의 회수와 같은 자리다.
+  // 바로 앞의 회수와 같은 자리다. 창이 나온 때부터 쉰다.
+  await drawn(dialog(page, '입력한 내용이 사라져요'))
   await handStops(page)
   await dialog(page, '입력한 내용이 사라져요').getByRole('button', { name: '나가기' }).click()
   await expect(members(page)).toBeVisible()

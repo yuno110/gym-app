@@ -4,6 +4,7 @@ import { succeed, type FakeAuth } from './auth'
 import { serveClassTypes } from './class-types'
 import { button } from './login'
 import { pass, PEOPLE, useMembers as serveMembers } from './members'
+import { drawn } from './press'
 
 // AW-30 수강권 등록. 시안(flow-7-passes.html)의 new로 시작하는 상태와 같은 자료다.
 
@@ -107,5 +108,5 @@ export const FILLED_BODY = {
 export async function askPass(page: Page, name?: string) {
   await fillPass(page, name)
   await button(page, '등록').click()
-  await expect(confirm(page)).toBeVisible()
+  await drawn(confirm(page))
 }
