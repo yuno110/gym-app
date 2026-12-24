@@ -14,7 +14,7 @@ import { STATUS_CHIP } from './member-status'
 import { useMember } from './members-queries'
 import { PassList } from './PassList'
 
-/** AW-13 회원 상세의 조회. 수강권 등록은 3-5, 대리 취소는 4-2, 수강권 상세로 가는 길은 5-1에서 붙인다. */
+/** AW-13 회원 상세의 조회. 대리 취소는 4-2, 수강권 상세로 가는 길은 5-1에서 붙인다. */
 export function MemberDetail({ memberId }: { memberId: string }) {
   // 제목은 읽는 동안에도 있다. 회원을 고르면 바로 초점을 받고, 이름이 온 뒤에 초점을 다시 옮기지 않는다.
   const titleRef = useScreenTitle()
@@ -74,7 +74,7 @@ export function MemberDetail({ memberId }: { memberId: string }) {
             </Notice>
           )}
           {/* 수강권 조회 권한이 없으면 passes가 없다. 수강권이 없는 것(빈 배열)과 다르다. */}
-          {member.passes && <PassList passes={member.passes} today={member.today} />}
+          {member.passes && <PassList member={member} passes={member.passes} />}
           <BookingList bookings={member.bookings} passes={member.passes} today={member.today} />
         </div>
       )}

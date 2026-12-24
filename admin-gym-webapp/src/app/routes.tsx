@@ -8,6 +8,7 @@ import { ClassTypesPage } from '@/features/class-types/ClassTypesPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
+import { PassNewPage } from '@/features/passes/PassNewPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
@@ -79,7 +80,7 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/members/:centerMemberId', element: <MembersPage /> },
               ]),
               need(['pass_manage'], [
-                { path: '/centers/:centerId/members/:centerMemberId/passes/new', element: notOpen('수강권 등록') },
+                { path: '/centers/:centerId/members/:centerMemberId/passes/new', element: <PassNewPage /> },
               ]),
               need(['member_read', 'pass_read'], [
                 { path: '/centers/:centerId/members/:centerMemberId/passes/:passId', element: notOpen('수강권 상세') },
