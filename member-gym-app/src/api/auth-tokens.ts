@@ -24,7 +24,7 @@ export type SavedLogin = LoginOwner & { refreshToken: string; pending?: PendingS
 export type MemberResult<T> = ApiResult<T> | { kind: 'dropped' };
 
 /** gone: 갱신도 SESSION_INVALID라서 로그인이 끝난 것이 확실하다. */
-type SendResult<T> = MemberResult<T> | { kind: 'gone' };
+export type SendResult<T> = MemberResult<T> | { kind: 'gone' };
 
 type Request<T> = (accessToken: string) => Promise<ApiResult<T>>;
 
@@ -165,7 +165,7 @@ export function createAuthTokens({ store, refresh, onGone }: Options) {
       return { kind: 'dropped' };
     },
 
-    /** 로그아웃을 시작하면 call을 막는다. */
+    /** 로그아웃이나 탈퇴를 시작하면 call을 막는다. */
     stop() {
       stopped = true;
     },
@@ -173,17 +173,20 @@ export function createAuthTokens({ store, refresh, onGone }: Options) {
       stopped = false;
     },
 
-    /** 막힌 동안에도 보내는 로그아웃(E1) 전용 호출. 이미 끝난 세션이어도 끝난 것이므로 true다. */
-    async end(request: Request<unknown>): Promise<boolean> {
+    /**
+     * 막힌 동안에도 보내는 로그아웃(E1)과 탈퇴(34) 전용 호출. 이미 끝난 세션이면 gone이고, call과 달리
+     * 이 폰의 자료를 지우지 않는다. 무엇을 지울지는 부른 쪽이 정한다.
+     */
+    async sendLast<T>(request: Request<T>): Promise<SendResult<T>> {
       // 진행 중인 갱신이 있으면 마친 뒤 보낸다. 늦은 갱신이 지운 자료를 되살리지 않게 한다.
       await renewing;
       const owner = login;
-      if (!owner) return true;
+      if (!owner) return { kind: 'gone' };
       const result = await send(request, () => isCurrent(owner));
-      return result.kind === 'success' || result.kind === 'gone' || isSessionInvalid(result);
+      return isSessionInvalid(result) ? { kind: 'gone' } : result;
     },
 
-    /** 로그아웃을 마친 뒤 이 폰의 로그인 자료를 지운다. */
+    /** 로그아웃이나 탈퇴를 마친 뒤 이 폰의 로그인 자료를 지운다. */
     async clear() {
       await store.writeLogin(null);
       login = null;

@@ -1,3 +1,4 @@
+import type { MyProfile } from '../../../contracts/generated/member';
 import type { Outcome } from '../commands/commands';
 import {
   checkPersonal,
@@ -23,6 +24,12 @@ export function checkProfile(info: PersonalInfo, today: string, refused: string 
       isFilled,
     }),
   };
+}
+
+/** 로그인 정보의 프로필 줄. 예: 하늘 · 2000년 5월 6일 · 여성 */
+export function getProfileSummary({ name, birthDate, gender }: MyProfile): string {
+  const [year, month, day] = birthDate.split('-').map(Number);
+  return [name, `${year}년 ${month}월 ${day}일`, gender === 'female' ? '여성' : '남성'].join(' · ');
 }
 
 /** 저장(04)이 되지 않았을 때의 안내. 됐거나, 칸에서 알릴 입력 거절이면 없다. */

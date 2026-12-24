@@ -2,13 +2,14 @@ import { randomUUID } from 'expo-crypto';
 import { useSyncExternalStore } from 'react';
 
 import * as api from '../api/auth';
+import { getProfile } from '../api/profile';
 import { secureSessionStore } from './secure-session-store';
 import { createSession } from './session';
 
 /** 앱에서 하나만 쓰는 세션. 스프링의 싱글턴 빈과 같다. */
 export const session = createSession({
   store: secureSessionStore,
-  api,
+  api: { ...api, getProfile },
   newRequestId: randomUUID,
 });
 

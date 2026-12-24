@@ -57,6 +57,8 @@ async function setUp(t: test.TestContext, lost: ApiResult<never>[], renewed = fa
       writeLogin: async (login) => void (disk.login = login),
       readEnding: async () => null,
       writeEnding: async () => {},
+      readWithdrawal: async () => null,
+      writeWithdrawal: async () => {},
     },
     api: {
       login: async () => loginOf('a1'),

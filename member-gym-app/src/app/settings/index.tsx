@@ -28,14 +28,22 @@ export default function SettingsScreen() {
         />
       )}
       <ListGroup label="설정 메뉴">
+        <ListRow grouped title="로그인 정보" onPress={() => router.push('/settings/account')} />
         <ListRow grouped title="화면" onPress={() => router.push('/settings/display')} />
         <ListRow grouped title="센터 관리" onPress={() => router.push('/settings/centers')} />
+        <ListRow grouped title="앱 정보" onPress={() => router.push('/settings/app-info')} />
         <ListRow
           ref={logoutRow}
           grouped
           title="로그아웃"
           disabledReason={offline ? '연결되면 로그아웃할 수 있어요' : undefined}
           onPress={() => setConfirming(true)}
+        />
+        <ListRow
+          grouped
+          title="서비스 탈퇴"
+          disabledReason={offline ? '연결되면 탈퇴할 수 있어요' : undefined}
+          onPress={() => router.push('/settings/withdraw')}
         />
         {__DEV__ && (
           <ListRow

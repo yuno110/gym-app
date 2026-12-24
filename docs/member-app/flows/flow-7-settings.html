@@ -1400,7 +1400,7 @@ const App = (function () {
 <script>
 /* ===== 흐름 정의 시작 ===== */
 /* 흐름 7 · 설정 목록, 로그인 정보(SET-01~03)·프로필 수정·휴대폰 번호 변경, 알림 스위치(SET-05·06), 화면 테마(SET-07·08·APP-04), 앱 정보(SET-13·14).
-   가상 정보: X2 → 하늘·2000-05-06·female·821000000001(07 9절 예시), loginMethod phone, pushEnabled true, items 12종 모두 true. 새 번호 010-0000-0002, 다른 기기에서 또 바뀐 번호 010-0000-0003(phone-other만).
+   가상 정보: X2 → 하늘·2000-05-06·female·01000000001(07 9절 예시), loginMethod phone, pushEnabled true, items 12종 모두 true. 새 번호 010-0000-0002, 다른 기기에서 또 바뀐 번호 010-0000-0003(phone-other만).
    X2의 알림 설정 값(pushEnabled·items)과 31은 V37, 나머지 X2 값은 V26으로 구현됐다.
    X1(ios) 최소 10·최신 12(startup-api-matrix.md 90줄). 이 폰 빌드는 12(최신), 최신 아님 상태는 11.
    설정은 톱니바퀴에서 센터 유무와 상관없이 연다(screen-flows.md:215). 닫으면 원래 탭(흐름 10 수강권 탭) 또는 센터 없음(흐름 4 none)으로. */
@@ -1593,7 +1593,7 @@ const FLOW = {
       next: [["X2 새 번호, 또는 다시 보낸 A6 → 200·PHONE_UNCHANGED", "phone-done"], ["500·503 뒤 X2 이전 번호", "phone-fail"], ["X2 다른 번호", "phone-other"], ["X2 실패(완료로 확정되기 전)", "phone-unknown"], ["다시 보낸 A6 → 200·PHONE_UNCHANGED → X2 실패", "phone-refresh-fail"], ["다시 보낸 A6 → INVALID_INPUT", "phone-otp-wrong"], ["다시 보낸 A6 → OTP_EXPIRED", "phone-otp-expired"], ["다시 보낸 A6 → OTP_ATTEMPTS_EXCEEDED", "phone-otp-exceeded"], ["다시 보낸 A6 → PHONE_TAKEN", "phone-new-incomplete"], ["다시 보낸 A6 → REAUTH_REQUIRED → X2 이전 번호", "phone-reauth"]],
       api: "A6 응답 없음 또는 500·503 → X2 get_profile() · 응답 유실 뒤 이전 번호면 같은 새 번호·인증번호로 A6 다시 · 접근 토큰이 만료됐으면 A5 뒤 X2 (p0-rest-api-check.md 4행)", cases: ["T03"],
       refs: ["07-api-specification.md:208~213 응답 유실 때 확인 순서", "screen-flows.md:177 처리 중 재탭 막음", "screen-flows.md:220"],
-      note: "새 번호와 인증번호는 메모리에만 둔다. 화면은 처리 중 그대로 잠그고 새 안내를 띄우지 않는다. 01과 A1은 본인의 새 번호도 이미 쓰는 번호로 답하므로 판정에 쓰지 않는다. X2의 번호는 8210 뒤 8자리로 바꿔 비교한다. 다시 보낸 A6이 200이나 PHONE_UNCHANGED면 완료로 확정된 것이라, 그 뒤 X2만 실패하면 phone-unknown이 아니라 phone-refresh-fail이다.",
+      note: "새 번호와 인증번호는 메모리에만 둔다. 화면은 처리 중 그대로 잠그고 새 안내를 띄우지 않는다. 01과 A1은 본인의 새 번호도 이미 쓰는 번호로 답하므로 판정에 쓰지 않는다. X2의 번호는 보낸 번호와 같은 꼴(010 뒤 8자리)이라 그대로 비교한다. 다시 보낸 A6이 200이나 PHONE_UNCHANGED면 완료로 확정된 것이라, 그 뒤 X2만 실패하면 phone-unknown이 아니라 phone-refresh-fail이다.",
       render: function () { return { title: "문자 확인", close: null, body: phoneOtp({ lock: true, change: null }), foot: btn("확인", { busy: true }) }; } },
     { id: "phone-unknown", group: "휴대폰 번호", name: "X2도 실패 → 결과를 모름, 확인만",
       next: [["결과 확인 → X2만 다시", "phone-checking"]],

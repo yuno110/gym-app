@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '../components/button';
 import { Card } from '../components/card';
 import { Notice } from '../components/notice';
-import { CloseBar, Screen } from '../components/screen';
+import { BackBar, CloseBar, Screen } from '../components/screen';
 import { Text } from '../components/text';
 import { TextButton } from '../components/text-button';
 import { TextField } from '../components/text-field';
@@ -20,7 +20,8 @@ type Props = {
   onVerify: () => void;
   onResend: () => void;
   onChangePhone: () => void;
-  onCancel: () => void;
+  /** 전체 취소. 설정 안의 번호 변경에는 없고, 그때는 번호 화면으로 가는 뒤로 버튼을 보인다. */
+  onCancel?: () => void;
 };
 
 /** 문자로 받은 6자리를 넣는 화면. 유효 시간은 보이지 않고 다시 받기까지 남은 시간만 보인다. */
@@ -45,7 +46,13 @@ export function OtpScreen({
       title={title}
       step={step}
       lead={`${otp.phone}로 보낸 인증번호 6자리를 입력해 주세요.`}
-      bar={<CloseBar label="전체 취소" onPress={busy ? undefined : onCancel} />}
+      bar={
+        onCancel ? (
+          <CloseBar label="전체 취소" onPress={busy ? undefined : onCancel} />
+        ) : (
+          <BackBar onPress={busy ? undefined : onChangePhone} />
+        )
+      }
       notice={view.notice && !busy && <Notice key={view.notice.title} {...view.notice} />}
       topKey={view.notice?.title}
       footer={

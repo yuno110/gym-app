@@ -68,6 +68,10 @@ test('만 14세가 되는 당일부터 가입할 수 있다', () => {
   // 2월 29일생은 서버(DB의 날짜 + 14년)처럼 평년에 2월 28일부터다.
   assert.equal(check({ birthDate: '2012-02-29' }, '2026-02-27').errors.birthDate, young);
   assert.equal(check({ birthDate: '2012-02-29' }, '2026-02-28').errors.birthDate, undefined);
+  assert.equal(latestBirthDate('2026-02-27'), '2012-02-27');
+  assert.equal(latestBirthDate('2026-02-28'), '2012-02-29');
+  assert.equal(latestBirthDate('2026-03-01'), '2012-03-01');
+  assert.equal(latestBirthDate('2027-02-28'), '2013-02-28');
   assert.equal(latestBirthDate('2028-02-29'), '2014-02-28');
 });
 

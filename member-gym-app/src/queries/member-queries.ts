@@ -529,6 +529,17 @@ export function createMemberQueries({ client, call, allowRenewal, api }: Options
     },
 
     /**
+     * 받아 둔 것이나 이미 읽던 것을 쓰지 않고 X2를 새로 읽는다. 읽지 못하면 null이다. 번호가 바뀌었는지
+     * 확인할 때 쓰고, 읽은 값은 프로필이 보이는 모든 곳에 함께 보인다.
+     */
+    async readProfile(owner: LoginOwner): Promise<MyProfile | null> {
+      const options = this.profile(owner);
+      await client.cancelQueries(options);
+      allowRenewal();
+      return await client.fetchQuery({ ...options, staleTime: 0 }).catch(() => null);
+    },
+
+    /**
      * 11. 확인창을 열 때마다 새로 읽도록 닫으면 바로 버린다. 연결을 끊는 동안에도 확인창에 남아
      * 있어야 해서 센터의 칸(centerKey) 밖에 둔다.
      */

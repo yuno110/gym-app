@@ -65,7 +65,7 @@ function followSession() {
   if (state.kind === 'signed-in' && state.sessionId !== signedIn) {
     signedIn = state.sessionId;
     void commands.resume(state);
-  } else if (state.kind === 'signed-out' && signedIn) {
+  } else if (state.kind === 'withdrawn' || (state.kind === 'signed-out' && signedIn)) {
     signedIn = null;
     void commands.forget();
   }
