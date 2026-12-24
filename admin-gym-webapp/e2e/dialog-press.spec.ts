@@ -5,7 +5,7 @@ import { ask as askClass, CLASS_NEW, openButton, run as runClass, serveClassNew 
 import { confirm as confirmType, makeButton, nameField, serveClassTypes, TYPES_PATH } from './fake/class-types'
 import { button } from './fake/login'
 import { confirm, fillPass, form, passNew, run, servePasses } from './fake/passes'
-import { parts as passParts, passPath, serveRevoke } from './fake/pass-detail'
+import { holdParts, parts as passParts, passPath, serveRevoke } from './fake/pass-detail'
 import { drawn, findOverlap, freezeAfterClick, handStops, pressTwice } from './fake/press'
 import { parts as reviewParts, useRequests } from './fake/requests'
 import { openAsHead } from './fake/session'
@@ -138,6 +138,24 @@ for (const [width, height, overlaps] of [
     await openAsHead(page, server, { path: passPath('m6', 'p1') })
     const { opener, run } = passParts(page)
     await pressThrough(page, { opener, run, sent: () => fake.sent.length }, overlaps)
+  })
+}
+
+for (const [width, height, overlaps] of [
+  [700, 500, true],
+  [1440, 900, false],
+  [360, 760, false],
+] as const) {
+  test(`AW-31 hold-ask ${width}x${height}: 홀딩 신청을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveRevoke(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: passPath('m6', 'p1') })
+    const { opener, from, to, submit, run } = holdParts(page)
+    await opener.click()
+    await from.fill('2027-02-01')
+    await to.fill('2027-02-07')
+    await handStops(page)
+    await pressThrough(page, { opener: submit, run, sent: () => fake.holdsSent.length }, overlaps)
   })
 }
 

@@ -55,12 +55,10 @@ test.describe('상세', () => {
     await expect(facts).toHaveText(
       '종류횟수제기간2027-01-04 ~ 2027-04-03남은 횟수2회 / 전체 10회남은 취소5회 / 한도 5회홀딩 한도14일 · 2회수업 종류그룹 필라테스, 요가',
     )
-    await expect(holds).toHaveText('홀딩남은 일수 14일남은 횟수 2회홀딩한 기록이 없어요.')
+    await expect(holds).toHaveText('홀딩대신 홀딩 신청남은 일수 14일남은 횟수 2회홀딩한 기록이 없어요.')
     await expect(history).toBeHidden()
     await expect(bookings).toBeHidden()
     await expect(opener).toHaveCount(1)
-    // 5-2에서 만들 것은 자리도 보이지 않는다.
-    await expect(page.getByText('홀딩 신청')).toHaveCount(0)
     await look(page, ALL_WIDTHS)
     await resize(page, 1440)
     await page.getByRole('link', { name: '회원 상세로' }).click()

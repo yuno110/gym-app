@@ -3,18 +3,24 @@ import type {
   Center,
   CenterMember,
   CenterMemberSuccess,
+  HoldBody,
+  HoldResultSuccess,
   PassResultSuccess,
   RevokeBody,
 } from '../../../contracts/generated/admin/types.gen.js'
 import { reject, succeed, type FakeAuth } from './auth'
 import { AS_OF } from './classes'
 import { serveClassTypes } from './class-types'
-import { EVERYTHING, monthPass, pass, PEOPLE, useMembers as serveMembers, visibleTo } from './members'
+import { EVERYTHING, monthPass, pass, PEOPLE, TODAY, useMembers as serveMembers, visibleTo } from './members'
 
-// AW-31 수강권 상세와 회수. 시안(flow-7-passes.html)의 상세와 같은 자료다. 서버의 지금은 2027-01-12 19:20이다.
+// AW-31 수강권 상세와 회수, 대신 홀딩 신청. 시안(flow-7-passes.html)의 상세와 같은 자료다. 서버의 지금은 2027-01-12 19:20이다.
 
 type Pass = NonNullable<CenterMember['passes']>[number]
 type Answer = Parameters<FakeAuth['always']>[1]
+
+const DAY = 24 * 60 * 60_000
+const laterBy = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10)
+const koreanDate = (instant: string) => new Date(Date.parse(instant) + 9 * 60 * 60_000).toISOString().slice(0, 10)
 
 const lessonOf = ({ title, startsAt, endsAt }: CenterMember['bookings'][number]) => ({ title, startsAt, endsAt })
 
@@ -44,12 +50,13 @@ const DETAILED: CenterMember[] = PEOPLE.map((person): CenterMember => {
 
 type Options = { people?: CenterMember[]; permissions?: Center['permissions'] }
 
-/** 회원 상세, 수업 종류, 회수를 진짜 서버처럼 답한다. 회수하면 다시 읽은 회원에 그대로 나온다. */
+/** 회원 상세, 수업 종류, 회수, 홀딩 신청을 진짜 서버처럼 답한다. 바꾸면 다시 읽은 회원에 그대로 나온다. */
 export function serveRevoke(server: FakeAuth, { people = DETAILED, permissions = EVERYTHING }: Options = {}) {
   let now = people
   serveMembers(server, now, permissions)
   const types = serveClassTypes(server)
   const sent: { passId: string; body: RevokeBody }[] = []
+  const holdsSent: { passId: string; body: HoldBody }[] = []
   const passIdOf = (url: string) => new URL(url).pathname.split('/').at(-2)!
 
   function change(passId: string, more: (it: Pass) => Partial<Pass>) {
@@ -85,22 +92,70 @@ export function serveRevoke(server: FakeAuth, { people = DETAILED, permissions =
     revokeNow(passId)
     return succeed<PassResultSuccess>({ passId })(route)
   }
+  /** 신청한 것처럼 서버의 값만 바꾼다. */
+  function holdNow(passId: string, startsOn: string, end: string) {
+    const days = (Date.parse(end) - Date.parse(startsOn)) / DAY + 1
+    change(passId, (it) => ({
+      endsOn: laterBy(it.endsOn, days),
+      holdDaysLeft: it.holdDaysLeft - days,
+      holdsLeft: it.holdsLeft - 1,
+      holds: [
+        { holdId: 'h-new', startsOn, requestedEnd: end, effectiveEnd: end, status: startsOn > TODAY ? 'scheduled' : 'ongoing' },
+        ...it.holds,
+      ],
+    }))
+  }
+  /** 서버(V32 admin_create_hold)와 같은 차례로 먼저 걸린 하나로 거절한다. */
+  const makeHold: Answer = (route) => {
+    const passId = passIdOf(route.request().url())
+    const { startsOn, requestedEnd } = route.request().postDataJSON() as HoldBody
+    // 시험의 회원은 수강권의 ID가 서로 같아 보던 회원으로 가른다.
+    const memberId = /\/members\/([^/]+)/.exec(route.request().frame().url())![1]
+    const owner = now.find(({ centerMemberId }) => centerMemberId === memberId)!
+    const it = owner.passes!.find((it) => it.passId === passId)!
+    const days = (Date.parse(requestedEnd) - Date.parse(startsOn)) / DAY + 1
+    const isLive = it.holds.some(({ status, effectiveEnd }) => status !== 'cancelled' && effectiveEnd >= TODAY)
+    const isBooked = owner.bookings.some(
+      ({ passId: own, status, startsAt }) =>
+        own === passId && (status === 'confirmed' || status === 'waiting') && koreanDate(startsAt) >= startsOn && koreanDate(startsAt) <= requestedEnd,
+    )
+    if (owner.status !== 'active') return reject(409, 'STATE_CHANGED')(route)
+    if (it.revokedAt !== null) return reject(409, 'PASS_REVOKED')(route)
+    if (startsOn < TODAY || startsOn < it.startsOn || days < 1 || requestedEnd > it.endsOn) return reject(400, 'INVALID_INPUT')(route)
+    if (it.holdDaysLeft < days || it.holdsLeft < 1) return reject(409, 'HOLD_LIMIT_EXCEEDED')(route)
+    if (isLive || isBooked) return reject(409, 'HOLD_CONFLICT')(route)
+    holdNow(passId, startsOn, requestedEnd)
+    return succeed<HoldResultSuccess>({ holdId: 'h-new' })(route)
+  }
+  /** 회원의 값만 바꾼다. */
+  function changeMember(id: string, more: Partial<CenterMember>) {
+    now = now.map((person) => (person.centerMemberId === id ? { ...person, ...more } : person))
+  }
   /** 시험이 바꿔 끼운다. */
-  const answers = { member, revoke: make }
+  const answers = { member, revoke: make, hold: makeHold }
   for (const { centerMemberId } of people) server.always(centerMemberId, (route) => answers.member(route))
   server.always('revoke', (route) => {
     sent.push({ passId: passIdOf(route.request().url()), body: route.request().postDataJSON() as RevokeBody })
     return answers.revoke(route)
   })
+  server.always('holds', (route) => {
+    holdsSent.push({ passId: passIdOf(route.request().url()), body: route.request().postDataJSON() as HoldBody })
+    return answers.hold(route)
+  })
   return {
     answers,
     member,
     make,
+    makeHold,
     types,
     change,
+    changeMember,
     revokeNow,
+    holdNow,
     /** 온 회수 */
     sent,
+    /** 온 홀딩 신청 */
+    holdsSent,
     /** 이 회원을 읽은 횟수 */
     reads: (id: string) => server.calls().filter((name) => name === id).length,
   }
@@ -132,5 +187,28 @@ export const parts = (page: Page) => {
     reason: dialog.getByRole('textbox', { name: /^사유/ }),
     back: dialog.getByRole('button', { name: '돌아가기' }),
     toast: page.getByRole('status').filter({ hasText: '수강권을 회수했어요' }),
+  }
+}
+
+/** 대신 홀딩 신청의 입력과 확인창 */
+export const holdParts = (page: Page) => {
+  const { detail, holds } = parts(page)
+  const form = detail.getByRole('form', { name: '회원이 요청한 홀딩 기간' })
+  const dialog = page.getByRole('dialog', { name: '홀딩을 대신 신청할까요?' })
+  return {
+    opener: holds.getByRole('button', { name: /^(대신 홀딩 신청|신청하는 중)$/ }),
+    form,
+    from: form.getByLabel(/^시작일/),
+    to: form.getByLabel(/^종료일/),
+    sum: form.getByRole('status'),
+    errors: form.getByRole('alert'),
+    cancel: form.getByRole('button', { name: '취소' }),
+    submit: form.getByRole('button', { name: '신청', exact: true }),
+    dialog,
+    run: dialog.getByRole('button', { name: '신청', exact: true }),
+    alert: dialog.getByRole('alert'),
+    effects: dialog.getByRole('listitem'),
+    back: dialog.getByRole('button', { name: '돌아가기' }),
+    toast: page.getByRole('status').filter({ hasText: '홀딩을 신청했어요' }),
   }
 }
