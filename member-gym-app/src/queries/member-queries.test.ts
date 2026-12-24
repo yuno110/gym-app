@@ -1003,6 +1003,28 @@ test('프로필을 저장하면 X2를 다시 읽고, 읽었는지 알려 준다'
   }
 });
 
+test('번호를 확인할 때는 읽던 X2를 버리고 새로 읽어 함께 보인다', async (t) => {
+  const { client, queries, calls, signals, reply } = setUp(t);
+  const profile = new QueryObserver(client, queries.profile(owner));
+  t.after(profile.subscribe(() => {}));
+  await settle();
+  assert.deepEqual(calls, ['X2']);
+  const fresh = queries.readProfile(owner);
+  await settle();
+  assert.deepEqual(calls, ['X2', 'X2']);
+  // 앞의 것은 번호를 바꾸기 전에 보낸 조회다.
+  assert.ok(signals[0].aborted);
+  await reply('X2', { kind: 'success', data: { phone: '새것' } });
+  assert.equal((await fresh)?.phone, '새것');
+  assert.equal(profile.getCurrentResult().data?.phone, '새것');
+
+  const failed = queries.readProfile(owner);
+  await settle();
+  await reply('X2', busy);
+  assert.equal(await failed, null);
+  assert.ok(hasFailed(profile.getCurrentResult()));
+});
+
 const adjusted = (delta: number) => ({ kind: 'success', data: [{ delta }] }) as const;
 
 test('예약이나 홀딩이 바뀌면 열어 둔 수강권 상세의 사용 내역도 다시 읽는다', async (t) => {

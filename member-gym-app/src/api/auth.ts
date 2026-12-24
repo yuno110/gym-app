@@ -1,9 +1,12 @@
 import {
+  changePhone as sendPhoneChange,
   completeSignup as sendSignup,
   isRegistered as readRegistered,
   login as sendLogin,
   logout as sendLogout,
+  passwordCheck as sendPasswordCheck,
   refresh as sendRefresh,
+  requestWithdrawal as sendWithdrawal,
   sendOtp as requestOtp,
   setPassword as sendPassword,
   signupStatus as readSignupStatus,
@@ -47,6 +50,34 @@ export function verifyOtp(
 /** A4. 인증번호로 받은 로그인에 비밀번호를 정한다. 저절로 다시 부르지 않는다. */
 export function setPassword(accessToken: string, password: string): Promise<ApiResult<unknown>> {
   return callApi((signal) => sendPassword({ auth: accessToken, body: { password }, signal }));
+}
+
+/** password-check. 번호 변경과 탈퇴 앞에서 지금 비밀번호를 확인한다. 로그인은 그대로다. */
+export function checkPassword(accessToken: string, password: string): Promise<ApiResult<unknown>> {
+  return callApi((signal) => sendPasswordCheck({ auth: accessToken, body: { password }, signal }));
+}
+
+/** 번호 변경의 A1. 비밀번호를 확인한 지 10분 안이어야 한다. 저절로 다시 부르지 않는다. */
+export function sendPhoneChangeOtp(
+  accessToken: string,
+  phone: string,
+): Promise<ApiResult<unknown>> {
+  const body = { phone, purpose: 'change_phone' } as const;
+  return callApi((signal) => requestOtp({ auth: accessToken, body, signal }));
+}
+
+/** A6. 인증번호를 확인하고 번호를 바꾼다. 결과는 account/phone-change.ts가 판정한다. */
+export function changePhone(
+  accessToken: string,
+  phone: string,
+  code: string,
+): Promise<ApiResult<unknown>> {
+  return callApi((signal) => sendPhoneChange({ auth: accessToken, body: { phone, code }, signal }));
+}
+
+/** 34. 탈퇴한다. 답을 잃으면 같은 요청을 다시 보낸다. 순서와 판정은 session.ts가 맡는다. */
+export function withdraw(accessToken: string, requestId: string): Promise<ApiResult<unknown>> {
+  return callApi((signal) => sendWithdrawal({ auth: accessToken, body: { requestId }, signal }));
 }
 
 /** 03. 회원 정보와 약관 동의를 저장해 가입을 마친다. */

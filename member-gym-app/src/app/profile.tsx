@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import type { MyProfile } from '../../../contracts/generated/member';
@@ -22,15 +22,24 @@ import { useOffline } from '../session/use-offline';
 import { PersonalFields } from '../signup/personal-fields';
 import type { PersonalInfo } from '../signup/signup-form';
 
-/** 프로필 수정(04). 마이페이지에서 열고, 저장하면 마이페이지로 돌아간다. */
+/** 연 화면. 저장하면 거기로 돌아간다. */
+type Opener = '/my' | '/settings/account';
+
+/** 프로필 수정(04). 마이페이지나 설정의 로그인 정보에서 연다. */
 export default function ProfileScreen() {
   const { owner } = useCenters();
   const { data: profile } = useQuery(memberQueries.profile(owner));
-  // 마이페이지에서 읽은 프로필로 연다. 주소로 바로 열어 아직 없으면 거기서 읽게 한다.
-  return profile ? <ProfileForm profile={profile} /> : <Redirect href="/my" />;
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const opener = from === 'account' ? '/settings/account' : '/my';
+  // 연 화면에서 읽은 프로필로 연다. 주소로 바로 열어 아직 없으면 거기서 읽게 한다.
+  return profile ? (
+    <ProfileForm profile={profile} opener={opener} />
+  ) : (
+    <Redirect href={opener} />
+  );
 }
 
-function ProfileForm({ profile }: { profile: MyProfile }) {
+function ProfileForm({ profile, opener }: { profile: MyProfile; opener: Opener }) {
   const router = useRouter();
   const showToast = useToast();
   const { owner } = useCenters();
@@ -68,7 +77,7 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
       if (outcome.refreshed) showToast('프로필을 저장했어요');
       if (!onScreen.current) return;
       if (outcome.refreshed) router.back();
-      else router.dismissTo({ pathname: '/my', params: { saved: 'yes' } });
+      else router.dismissTo({ pathname: opener, params: { saved: 'yes' } });
       return;
     }
     if (isRefusedInput(outcome)) setRefused(birthDate);

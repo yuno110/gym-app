@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AppState, Linking, Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { getAppVersion } from '../api/app-version';
 import { Button } from '../components/button';
@@ -9,6 +9,7 @@ import { Notice } from '../components/notice';
 import { Screen } from '../components/screen';
 import { SplashPage } from '../components/splash-page';
 import { getBuildNumber } from './build-number';
+import { openStore } from './open-store';
 import { runVersionCheck, type VersionCheck } from './version-check';
 
 /**
@@ -107,8 +108,4 @@ export function VersionGate({ children }: { children: ReactNode }) {
         </Screen>
       );
   }
-}
-
-function openStore(storeUrl: string) {
-  Linking.openURL(storeUrl).catch(() => console.warn('스토어 주소를 열지 못했어요.'));
 }

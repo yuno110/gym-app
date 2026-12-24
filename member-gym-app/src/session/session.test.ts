@@ -58,6 +58,10 @@ function createServer() {
     verifyOtp: async () => assert.fail('A2'),
     setPassword: async () => assert.fail('A4'),
     completeSignup: async () => assert.fail('03'),
+    // 탈퇴는 withdrawal.test.ts에서 시험한다.
+    isRegistered: async () => assert.fail('01'),
+    getProfile: async () => assert.fail('X2'),
+    withdraw: async () => assert.fail('34'),
   };
   return {
     api,
@@ -92,6 +96,8 @@ function createDisk() {
         log.push(value ? 'ending 저장' : 'ending 삭제');
         disk.ending = value;
       },
+      readWithdrawal: async () => null,
+      writeWithdrawal: async () => {},
     },
   };
 }

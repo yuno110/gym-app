@@ -34,8 +34,13 @@ export function formatBirthDate(text: string): string {
   return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join('-');
 }
 
-/** 오늘 만 14세가 되는 사람의 생일. 이날까지 가입할 수 있다. 마지막 판정은 서버가 한다. */
+/**
+ * 오늘 만 14세인 사람의 가장 늦은 생일. 이날까지 가입할 수 있다. 마지막 판정은 서버가 한다.
+ * 2월 29일생은 평년 2월 28일에 만 14세가 되므로 그날은 29일까지다.
+ */
 export function latestBirthDate(today: string): string {
+  const leapDay = `${Number(today.slice(0, 4)) - MIN_AGE}-02-29`;
+  if (today.endsWith('02-28') && isRealDate(leapDay)) return leapDay;
   const date = `${Number(today.slice(0, 4)) - MIN_AGE}${today.slice(4)}`;
   return isRealDate(date) ? date : date.replace('02-29', '02-28');
 }

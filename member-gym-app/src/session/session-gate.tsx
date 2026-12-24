@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { WithdrawalGate } from '../account/withdrawal-gate';
 import { Button } from '../components/button';
 import { Card } from '../components/card';
 import { Loading } from '../components/loading';
@@ -49,6 +50,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
       return <EndingScreen title="이전 로그인을 정리하고 있어요" />;
     case 'logging-out':
       return <EndingScreen title="로그아웃하고 있어요" />;
+    case 'withdrawing':
+    case 'withdrawal-unknown':
+    case 'withdrawal-reauth':
+    case 'withdrawn':
+      return <WithdrawalGate state={state} />;
     case 'checking-signup':
       return (
         <Screen title="회원가입">

@@ -1,4 +1,10 @@
-import type { Login, SignupRequest, SignupStatus } from '../../../contracts/generated/member';
+import type {
+  Login,
+  MyProfile,
+  Registration,
+  SignupRequest,
+  SignupStatus,
+} from '../../../contracts/generated/member';
 import type { OtpPurpose } from '../api/auth';
 import {
   createAuthTokens,
@@ -11,6 +17,15 @@ import type { ApiResult } from '../api/result';
 
 /** 로그아웃하려던 세션과 요청 키. 앱이 꺼져도 다음에 켤 때 같은 키로 이어서 끝낸다. */
 export type Ending = { sessionId: string; requestId: string };
+
+/**
+ * 보낸 탈퇴(34). 앱이 꺼져도 다음에 켤 때 이어서 확인한다. phone은 탈퇴 직전에 읽은 내 번호로, 로그인이
+ * 끝난 뒤에 탈퇴됐는지 01로 확인하는 데만 쓰고 확인이 끝나면 지운다.
+ */
+export type Withdrawal = { sessionId: string; requestId: string; phone: string; sentAt: number };
+
+/** 답을 잃은 탈퇴는 누른 지 10분 안에만 다시 보낸다. 다른 변경(commands.ts)과 같다. */
+const WITHDRAW_WITHIN_MS = 10 * 60_000;
 
 export type SessionState =
   /** 시작할 때의 로그인 확인. again은 "확인 재개"를 눌러 다시 확인하는 중 */
@@ -30,7 +45,14 @@ export type SessionState =
   | { kind: 'stopped'; reason: StopReason; ended: boolean }
   /** finished는 방금 가입이나 비밀번호 찾기를 마쳤다는 뜻이다. */
   | ({ kind: 'signed-in'; finished?: 'signup' | 'reset' } & LoginOwner)
-  | { kind: 'logging-out' };
+  | { kind: 'logging-out' }
+  /** 탈퇴를 보냈거나 처리됐는지 확인하는 중 */
+  | { kind: 'withdrawing' }
+  /** 탈퇴가 처리됐는지 모른다. repeat은 다시 확인해도 몰랐다는 뜻이다. */
+  | { kind: 'withdrawal-unknown'; repeat: boolean }
+  /** 탈퇴되지 않았고 로그인도 그대로다. 비밀번호를 확인한 지 5분이 지나 다시 확인해야 한다. */
+  | { kind: 'withdrawal-reauth' }
+  | { kind: 'withdrawn' };
 
 export type StopReason =
   /** 가입을 마치지 않은 계정으로 로그인함 */
@@ -62,6 +84,8 @@ export type SessionStore = {
   writeLogin(login: SavedLogin | null): Promise<void>;
   readEnding(): Promise<Ending | null>;
   writeEnding(ending: Ending | null): Promise<void>;
+  readWithdrawal(): Promise<Withdrawal | null>;
+  writeWithdrawal(withdrawal: Withdrawal | null): Promise<void>;
 };
 
 export type AuthApi = {
@@ -72,6 +96,9 @@ export type AuthApi = {
   verifyOtp(phone: string, code: string, purpose: OtpPurpose): Promise<ApiResult<Login>>;
   setPassword(accessToken: string, password: string): Promise<ApiResult<unknown>>;
   completeSignup(accessToken: string, body: SignupRequest): Promise<ApiResult<unknown>>;
+  isRegistered(phone: string): Promise<ApiResult<Registration>>;
+  getProfile(accessToken: string): Promise<ApiResult<MyProfile>>;
+  withdraw(accessToken: string, requestId: string): Promise<ApiResult<unknown>>;
 };
 
 /** 끝난 로그인의 안내에서 갈 곳. 없으면 로그인 화면이다. */
@@ -82,16 +109,22 @@ const nextScreen: Partial<Record<StopReason, 'signup' | 'reset'>> = {
   'reset-lost': 'reset',
 };
 
-type Options = { store: SessionStore; api: AuthApi; newRequestId: () => string };
+type Options = {
+  store: SessionStore;
+  api: AuthApi;
+  newRequestId: () => string;
+  now?: () => number;
+};
 
 /** 로그인 상태와 그 순서를 맡는다. 화면은 상태를 보고 그리기만 한다. */
-export function createSession({ store, api, newRequestId }: Options) {
+export function createSession({ store, api, newRequestId, now = Date.now }: Options) {
   let state: SessionState = { kind: 'checking', again: false };
   const listeners = new Set<() => void>();
   let started = false;
   let loaded = false;
   let signingIn = false;
   let ending: Ending | null = null;
+  let withdrawal: Withdrawal | null = null;
 
   const setState = (next: SessionState) => {
     state = next;
@@ -115,6 +148,7 @@ export function createSession({ store, api, newRequestId }: Options) {
       if (!loaded) {
         await tokens.load();
         ending = await store.readEnding();
+        withdrawal = await store.readWithdrawal();
         loaded = true;
       }
       const owner = tokens.current();
@@ -131,6 +165,9 @@ export function createSession({ store, api, newRequestId }: Options) {
         await store.writeEnding(null);
         ending = null;
       }
+      if (withdrawal && withdrawal.sessionId === owner?.sessionId) return await checkWithdrawal();
+      // 탈퇴를 마치고 로그인 자료까지 지운 뒤 꺼졌다. 남은 기록만 치운다.
+      if (withdrawal) await forgetWithdrawal();
       if (owner && isSignup()) await checkSignup();
       else if (owner) await checkMember();
       else setState({ kind: 'signed-out' });
@@ -249,9 +286,8 @@ export function createSession({ store, api, newRequestId }: Options) {
         ending = intent;
       }
       const { requestId } = ending;
-      if (!(await tokens.end((accessToken) => api.logout(accessToken, requestId)))) {
-        return hold();
-      }
+      const result = await tokens.sendLast((accessToken) => api.logout(accessToken, requestId));
+      if (result.kind !== 'success' && result.kind !== 'gone') return hold();
       await tokens.clear();
       await store.writeEnding(null);
       ending = null;
@@ -262,6 +298,59 @@ export function createSession({ store, api, newRequestId }: Options) {
       if (!ending) tokens.allow();
       hold();
     }
+  }
+
+  /**
+   * 34를 보내거나, 답을 잃은 34를 같은 키로 다시 보내 결과를 확인한다. 탈퇴됐다고 하는 것은 서버가 처리했다고
+   * 답했거나, 로그인이 없어졌고 01도 가입되지 않은 번호라고 할 때뿐이다.
+   */
+  async function checkWithdrawal() {
+    if (!withdrawal) return;
+    const { phone, requestId, sentAt } = withdrawal;
+    const repeat = state.kind === 'withdrawal-unknown';
+    setState({ kind: 'withdrawing' });
+    tokens.stop();
+    try {
+      const elapsed = now() - sentAt;
+      // 너무 오래됐으면 다시 보내지 않고, 로그인이 살아 있는지만 02로 본다.
+      const canSend = elapsed >= 0 && elapsed < WITHDRAW_WITHIN_MS;
+      const result = await tokens.sendLast<unknown>((accessToken) =>
+        canSend ? api.withdraw(accessToken, requestId) : api.signupStatus(accessToken),
+      );
+      if (result.kind === 'success' && canSend) return await finishWithdrawal({ kind: 'withdrawn' });
+      if (
+        result.kind === 'success' ||
+        (result.kind === 'rejected' && result.code === 'REAUTH_REQUIRED')
+      ) {
+        // 로그인이 살아 있으니 탈퇴되지 않았다.
+        await forgetWithdrawal();
+        tokens.allow();
+        return setState({ kind: 'withdrawal-reauth' });
+      }
+      if (result.kind === 'gone') {
+        const status = await api.isRegistered(phone);
+        const registered = status.kind === 'success' ? status.data.registered : undefined;
+        if (registered === false) return await finishWithdrawal({ kind: 'withdrawn' });
+        // 이 폰의 로그인은 끝났는데 가입된 번호다. 탈퇴됐는지 단정하지 않고 로그인 화면으로 보낸다.
+        if (registered === true && repeat) {
+          return await finishWithdrawal({ kind: 'signed-out', notice: 'gone' });
+        }
+      }
+    } catch {
+      console.warn('탈퇴를 확인하지 못했어요.');
+    }
+    setState({ kind: 'withdrawal-unknown', repeat });
+  }
+
+  async function finishWithdrawal(next: SessionState) {
+    await tokens.clear();
+    await forgetWithdrawal();
+    setState(next);
+  }
+
+  async function forgetWithdrawal() {
+    await store.writeWithdrawal(null);
+    withdrawal = null;
   }
 
   return {
@@ -380,6 +469,47 @@ export function createSession({ store, api, newRequestId }: Options) {
       if (state.kind !== 'stopped' || !state.ended) return;
       const open = nextScreen[state.reason];
       setState({ kind: 'signed-out', ...(open && { open }) });
+    },
+
+    /**
+     * 비밀번호를 확인한 뒤 탈퇴한다. X2로 지금 번호를 읽어 적어 두고 34를 보낸다. 34를 보내지 못했으면
+     * false다. 보낸 뒤에는 상태가 바뀐다.
+     */
+    async withdraw(): Promise<boolean> {
+      const profile = await tokens.call((accessToken) => api.getProfile(accessToken));
+      if (profile.kind === 'dropped') return true;
+      const owner = tokens.current();
+      if (profile.kind !== 'success' || !owner) return false;
+      const next: Withdrawal = {
+        sessionId: owner.sessionId,
+        requestId: newRequestId(),
+        phone: profile.data.phone,
+        sentAt: now(),
+      };
+      try {
+        await store.writeWithdrawal(next);
+      } catch {
+        console.warn('탈퇴를 시작하지 못했어요.');
+        return false;
+      }
+      withdrawal = next;
+      await checkWithdrawal();
+      return true;
+    },
+
+    /** 탈퇴됐는지 모를 때 다시 확인한다. */
+    async recheckWithdrawal() {
+      if (state.kind === 'withdrawal-unknown') await checkWithdrawal();
+    },
+
+    /** 탈퇴하지 않고 회원 화면으로 돌아간다. */
+    async cancelWithdrawal() {
+      if (state.kind === 'withdrawal-reauth') await enter();
+    },
+
+    /** 탈퇴 완료 화면에서 로그인 화면으로 간다. */
+    leaveWithdrawn() {
+      if (state.kind === 'withdrawn') setState({ kind: 'signed-out' });
     },
 
     /** 로그인이 필요한 API는 모두 이 함수로 부른다. */
