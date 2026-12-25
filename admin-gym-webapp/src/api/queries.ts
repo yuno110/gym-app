@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useCenterSelection } from '@/access/center-selection'
 import { useCenterScope } from '@/access/scope'
-import { dropUnwatchedQueries, isWatched, queryClient, queryKeys, type Condition, type QueryName } from '@/lib/query'
+import { dropAllQueries, dropUnwatchedQueries, isWatched, queryClient, queryKeys, type Condition, type QueryName } from '@/lib/query'
 import { restartEntry, type ReturnTo } from '@/session/refresh'
 import { useSession } from '@/session/session'
 import { callApi } from './client'
@@ -30,6 +31,59 @@ export function usePlatformQuery<T>(name: QueryName, conditions: Condition[], se
     queryKey: queryKeys.platform(sessionNo, name, ...conditions),
     queryFn: ({ queryKey }) => read(queryKey, JSON.stringify([sessionNo, name, conditions]), callApi(send)),
   })
+}
+
+/**
+ * 센터 밖에서 앱 관리자가 하는, 앞에서부터 이어 읽는 조회. send는 이어 볼 자리(처음이면 null)를 함께 받고,
+ * nextOf는 받은 한 쪽에서 다음 자리를 준다. 더 없으면 undefined다.
+ *
+ * start는 처음부터 읽을 때마다 새로 주는 번호다. 번호가 다르면 다른 조회라, 앞 조건의 답이 늦게 와도 섞이지 않고
+ * 앞에 이어 본 만큼을 한꺼번에 다시 읽지도 않는다. 화면을 떠나면 읽은 것을 바로 버린다.
+ */
+export function usePlatformPages<T>(
+  name: QueryName,
+  conditions: Condition[],
+  start: number,
+  send: (options: Parameters<Send<T[]>>[0], after: string | null) => ReturnType<Send<T[]>>,
+  nextOf: (page: T[]) => string | undefined,
+) {
+  const sessionNo = useSession((state) => state.sessionNo)
+  const queryKey = queryKeys.platform(sessionNo, name, start, ...conditions)
+  const query = useInfiniteQuery<T[], QueryFailure, InfiniteData<T[], string | null>, typeof queryKey, string | null>({
+    queryKey,
+    queryFn: ({ pageParam }) =>
+      read(queryKey, JSON.stringify([sessionNo, name, conditions]), callApi((options) => send(options, pageParam))),
+    initialPageParam: null,
+    getNextPageParam: nextOf,
+    gcTime: 0,
+  })
+  const { data, error, isFetching, isFetchingNextPage, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = query
+  const failure = isFetching ? null : error
+  const rows = useMemo(() => data?.pages.flat(), [data])
+
+  return {
+    /** 지금까지 이어 읽은 것. 처음 읽는 중이거나 그것에 실패했으면 undefined다. 읽은 것이 바뀔 때만 새 배열이다. */
+    rows,
+    /** 처음부터 읽는 중 */
+    isReading: isFetching && !isFetchingNextPage,
+    /** 처음부터 읽지 못했다. 앞서 읽은 rows는 남는다. */
+    failure: isFetchNextPageError ? null : failure,
+    /** 이어 읽는 중 */
+    isReadingMore: isFetchingNextPage,
+    /** 이어 읽지 못했다. */
+    moreFailure: isFetchNextPageError ? failure : null,
+    hasMore: hasNextPage,
+    /** 이어 읽는다. 읽는 중에 다시 불러도 한 번만 나간다. */
+    readMore: () => void fetchNextPage({ cancelRefetch: false }),
+    /** 처음부터 다시 읽는다. 이어 본 것은 버리고, 이어 읽던 중이면 그 답도 버린다. */
+    reread: () => {
+      const wasMore = queryClient.getQueryState(queryKey)?.fetchMeta?.fetchMore !== undefined
+      queryClient.setQueryData<InfiniteData<T[], string | null>>(queryKey, (old) =>
+        old && { pages: old.pages.slice(0, 1), pageParams: old.pageParams.slice(0, 1) },
+      )
+      void refetch({ cancelRefetch: wasMore })
+    },
+  }
 }
 
 /**
@@ -97,8 +151,7 @@ function onDenied(queryKey: readonly unknown[], id: string, alreadyRechecked: bo
     denied.add(id)
     rechecks += 1
     // 볼 수 없게 된 자료를 남기지 않고, 권한이 남은 화면부터 다시 연다.
-    void queryClient.cancelQueries()
-    queryClient.clear()
+    dropAllQueries()
     restartEntry(returnTo)
   }
 }

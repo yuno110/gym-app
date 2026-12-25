@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import type { ClassTypesSuccess } from '../../contracts/generated/admin/types.gen.js'
+import { HEAD_NEW, headParts, serveAccounts } from './fake/accounts'
 import { succeed, type FakeAuth } from './fake/auth'
 import { serveCancel } from './fake/cancel'
 import { ask as askClass, CLASS_NEW, openButton, run as runClass, serveClassNew } from './fake/class-new'
@@ -8,9 +9,10 @@ import { serveClose } from './fake/close'
 import { button } from './fake/login'
 import { confirm, fillPass, form, passNew, run, servePasses } from './fake/passes'
 import { holdParts, parts as passParts, passPath, serveRevoke } from './fake/pass-detail'
+import { formParts, serveCenters } from './fake/center-detail'
 import { drawn, findOverlap, freezeAfterClick, handStops, pressTwice } from './fake/press'
 import { parts as reviewParts, useRequests } from './fake/requests'
-import { openAsHead } from './fake/session'
+import { openAsAppAdmin, openAsHead } from './fake/session'
 import { RULES_PATH, rulesParts, serveSettings } from './fake/settings'
 import { box, detailParts, detailPath, serveCoaches } from './fake/staff'
 import { deleteButton, editPath, runDelete, serveTemplates } from './fake/templates'
@@ -246,6 +248,50 @@ for (const [width, height, overlaps] of [
     await cancel.fill('180')
     const run = ask.getByRole('button', { name: '저장', exact: true })
     await pressThrough(page, { opener: submit, run, sent: () => fake.saved.length }, overlaps)
+  })
+}
+
+// 만든 센터는 지울 수 없다. 정지와 복구는 사유를 적어야 나가므로 여기에 넣지 않는다.
+for (const [deed, width, height, overlaps] of [
+  ['생성', 640, 360, true],
+  ['생성', 700, 500, true],
+  ['생성', 360, 760, false],
+  ['생성', 1440, 900, false],
+  ['저장', 640, 360, true],
+  ['저장', 360, 760, false],
+  ['저장', 1440, 900, false],
+] as const) {
+  test(`${deed === '생성' ? 'AW-71 new-ask' : 'AW-73 edit-ask'} ${width}x${height}: ${deed}을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveCenters(server)
+    const isNew = deed === '생성'
+    await page.setViewportSize({ width, height })
+    await openAsAppAdmin(page, server, { path: `/platform/centers/${isNew ? 'new' : 'c2/edit'}` })
+    const { name, address, phone, hours, intro, open, book, cancel, remind, wait, submit, asksCreate, asksSave } = formParts(
+      page,
+      isNew ? '센터 생성' : '센터 기본 정보',
+    )
+    await phone.fill('010-0000-0099')
+    if (isNew) {
+      for (const field of [name, address, hours, intro]) await field.fill('가상')
+      for (const field of [open, cancel, remind, wait]) await field.fill('60')
+      await book.fill('30')
+    }
+    const run = (isNew ? asksCreate : asksSave).getByRole('button', { name: deed, exact: true })
+    const sent = () => (isNew ? fake.created : fake.saved).length
+    await pressThrough(page, { opener: submit, run, sent }, overlaps)
+  })
+}
+
+// 최고 관리자 계정도 지울 수 없다. 초기화는 사유를 적어야 나가므로 여기에 넣지 않는다.
+for (const [width, height, overlaps] of [[640, 360, true], [700, 500, false], [360, 760, false], [1440, 900, false]] as const) {
+  test(`AW-75 new-ask ${width}x${height}: 생성을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveAccounts(server)
+    await page.setViewportSize({ width, height })
+    await openAsAppAdmin(page, server, { path: `${HEAD_NEW}?centerId=c6` })
+    const { loginId, submit, asks } = headParts(page)
+    await loginId.fill('example-head-c6')
+    const run = asks.getByRole('button', { name: '생성', exact: true })
+    await pressThrough(page, { opener: submit, run, sent: () => fake.issues().length }, overlaps)
   })
 }
 

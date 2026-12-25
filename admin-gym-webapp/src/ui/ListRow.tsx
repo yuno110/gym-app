@@ -14,7 +14,8 @@ export function ListRow({ current, className, ...props }: RowProps) {
       {...props}
       className={cn(
         'relative min-h-gym-row-min bg-gym-surface py-gym-10 max-sm:rounded-gym-16 max-sm:pr-gym-12 max-sm:pl-gym-16 sm:border-b sm:border-gym-line sm:px-gym-20',
-        current && 'lg:bg-gym-accent-soft',
+        // 같은 색의 표시가 줄의 바탕에 묻히지 않게 희게 한다.
+        current && 'lg:bg-gym-accent-soft lg:**:data-[chip=accent]:bg-gym-surface',
         className,
       )}
     />

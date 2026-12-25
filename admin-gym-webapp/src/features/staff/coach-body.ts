@@ -11,7 +11,7 @@ import { dropUnknown } from '@/command/command-store'
 import { commandWords } from '@/command/command-words'
 import type { Command } from '@/command/run-command'
 import type { QueryName } from '@/lib/query'
-import { dropUnseen, keepUnseen } from './unseen-password'
+import { dropUnseen, keepUnseen } from '@/ui/unseen-password'
 
 /** 코치 상세에서 하는 네 가지 */
 export type CoachAction = 'save' | 'reset' | 'deactivate' | 'reactivate'

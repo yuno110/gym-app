@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
 import { getActivity, listActivities } from '../../../../contracts/generated/admin/sdk.gen.js'
 import { useCenterQuery } from '@/api/queries'
-import { dateOf, untilDateOf } from '@/lib/datetime'
+import { untilDateOf } from '@/lib/datetime'
 import type { HistoryForm } from './history-form'
 
 /** 고른 기간의 이력 전부. 최신순이다. 서버는 끝 날짜를 포함하지 않아 하루를 더해 보낸다. */
@@ -19,21 +18,3 @@ export const useActivity = (eventId: string) =>
   useCenterQuery('activity', [eventId], (options, centerId) => getActivity({ ...options, path: { centerId, eventId } }), {
     returnTo: { path: 'history', need: 'history_read' },
   })
-
-const LOOK_EVERY_MS = 30_000
-const koreanToday = () => dateOf(new Date().toISOString())
-
-/** 이 기기의 시계로 본 한국의 오늘. 화면을 켜 둔 채 자정을 넘기면 바뀐다. 이력의 응답에는 서버의 오늘이 없다. */
-export function useKoreanToday(): string {
-  const [today, setToday] = useState(koreanToday)
-  useEffect(() => {
-    const look = () => setToday(koreanToday())
-    const timer = setInterval(look, LOOK_EVERY_MS)
-    document.addEventListener('visibilitychange', look)
-    return () => {
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', look)
-    }
-  }, [])
-  return today
-}

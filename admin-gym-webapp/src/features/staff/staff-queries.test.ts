@@ -60,7 +60,7 @@ test('임시 비밀번호는 누른 화면에만 가고 변경 저장소, 조회
 
 test('누른 화면을 떠났으면 임시 비밀번호는 어디에도 가지 않는다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
-  const { useUnseen } = await import('./unseen-password')
+  const { useUnseen } = await import('@/ui/unseen-password')
   const held = server.current.hold(ISSUE)
   server.current.next(ISSUE, issued)
   const outcomes = await press(tab)
@@ -76,7 +76,7 @@ test('누른 화면을 떠났으면 임시 비밀번호는 어디에도 가지 �
 
 test('보이지 못한 계정은 비밀번호를 보였거나 다른 계정이 로그인하면 없앤다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
-  const { dropUnseen, keepUnseen, useUnseen } = await import('./unseen-password')
+  const { dropUnseen, keepUnseen, useUnseen } = await import('@/ui/unseen-password')
   const names = () => useUnseen.getState().list.map(({ loginId }) => loginId)
   const late = keepUnseen('c1', 'late', 'issued')
   keepUnseen('c1', 'one', 'issued')()

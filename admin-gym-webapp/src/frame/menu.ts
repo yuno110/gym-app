@@ -98,15 +98,15 @@ export const PLATFORM_GROUPS: Group[] = [
     icon: Building,
     items: [
       { name: '센터 목록', path: 'centers', ready: true },
-      { name: '센터 생성', path: 'centers/new', ready: false },
+      { name: '센터 생성', path: 'centers/new', ready: true },
     ],
   },
   {
     name: '계정 관리',
     icon: KeyRound,
     items: [
-      { name: '관리자 계정 목록', path: 'accounts', ready: false },
-      { name: '최고 관리자 계정 생성', path: 'accounts/new', ready: false },
+      { name: '관리자 계정 목록', path: 'accounts', ready: true },
+      { name: '최고 관리자 계정 생성', path: 'accounts/new', ready: true },
     ],
   },
   // 아래 둘은 베타에서 자리만 둔다. 누르면 아직 열지 않은 메뉴라고 알린다.

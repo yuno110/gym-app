@@ -19,10 +19,6 @@ export const EMPTY_COACH: CoachForm = { loginId: '', permissions: [...START_PERM
 export const isTouched = ({ loginId, permissions }: CoachForm) =>
   normalizeLoginId(loginId) !== '' || permissions.join() !== START_PERMISSIONS.join()
 
-/** 생성, 초기화, 재활성화의 확인창에서 임시 비밀번호가 나온다고 미리 알리는 줄 */
-export const PASSWORD_NEXT =
-  '임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요.'
-
 /** 목록의 줄에 보이는 요약 */
 export function permissionSummary(permissions: readonly Permission[]) {
   const names = permissionNames(permissions)

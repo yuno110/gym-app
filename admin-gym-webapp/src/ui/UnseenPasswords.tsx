@@ -1,5 +1,5 @@
-import { ActionButton } from '@/ui/ActionButton'
-import { Notice } from '@/ui/Notice'
+import { ActionButton } from './ActionButton'
+import { Notice } from './Notice'
 import { dropUnseen, useUnseenPasswords, type UnseenBy } from './unseen-password'
 
 const TEXTS: Record<UnseenBy, (loginId: string) => string> = {
@@ -12,7 +12,7 @@ const TEXTS: Record<UnseenBy, (loginId: string) => string> = {
 }
 
 /** 임시 비밀번호가 생겼지만 보이지 못했다. 읽었다고 누를 때까지 목록 위에 남는다. */
-export function UnseenPasswords({ centerId, onRead }: { centerId: string; onRead: () => void }) {
+export function UnseenPasswords({ centerId, onRead }: { centerId: string | null; onRead: () => void }) {
   return useUnseenPasswords(centerId).map(({ loginId, how }) => (
     <Notice
       key={loginId}

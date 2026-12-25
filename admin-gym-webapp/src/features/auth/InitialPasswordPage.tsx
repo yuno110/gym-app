@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { adminInitialPassword } from '../../../../contracts/generated/admin/sdk.gen.js'
 import { callApi } from '@/api/client'
+import { isSessionInvalid } from '@/api/errors'
 import { ADMIN_REQUEST } from '@/api/send'
+import { useWipe } from '@/features/account/account-dialog'
 import { BareFrame } from '@/frame/BareFrame'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
 import { logout } from '@/session/logout'
@@ -11,8 +13,12 @@ import { endSession } from '@/session/session'
 import { ActionButton } from '@/ui/ActionButton'
 import { Notice } from '@/ui/Notice'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { newPasswordSchema, toPasswordRequest, WEAK_PASSWORD, type NewPassword } from './login-form'
+import { FixList } from './FixList'
+import { newPasswordSchema, PASSWORD_RULE, toPasswordRequest, WEAK_PASSWORD, type NewPassword } from './login-form'
 import { TextField } from './TextField'
+
+/** 서버가 임시 비밀번호 세션을 남겨 두는 시간 */
+const SESSION_MS = 10 * 60_000
 
 /** AW-04 필수 변경. 임시 비밀번호로 로그인하면 새 비밀번호 정하기와 로그아웃만 할 수 있다. */
 export function InitialPasswordPage() {
@@ -63,23 +69,21 @@ export function InitialPasswordPage() {
   )
 }
 
+const NAMES = ['next', 'again'] as const
+
 type FormProps = { changing: ReturnType<typeof useOneAtATime>; blocked: boolean; onLost: () => void }
 
 function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps) {
   const [down, setDown] = useState(false)
-  const summary = useRef<HTMLDivElement>(null)
+  /** 이 화면이 열린 때. 세션은 그보다 먼저 시작했다. */
+  const [openedAt] = useState(() => performance.now())
   const { register, handleSubmit, formState, setError, setFocus, setValue } = useForm<NewPassword>({
     resolver: zodResolver(newPasswordSchema),
     defaultValues: { next: '', again: '' },
     shouldFocusError: false,
   })
   const { errors, submitCount } = formState
-  // 서버가 거절한 이유는 칸에만 보이고, 화면 검사에 걸린 것만 위쪽에 모은다.
-  const listed = (['next', 'again'] as const).filter((name) => errors[name] && errors[name].type !== 'server')
-
-  useEffect(() => {
-    if (submitCount > 0) summary.current?.focus()
-  }, [submitCount])
+  useWipe(true, setValue, NAMES)
 
   function reject(message: string) {
     setError('next', { type: 'server', message })
@@ -88,12 +92,15 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
 
   /** 503이나 500이어도 저절로 다시 보내지 않는다. */
   async function change(values: NewPassword) {
+    const isOver = performance.now() - openedAt >= SESSION_MS
     const reply = await callApi((options) =>
       adminInitialPassword({ ...options, headers: ADMIN_REQUEST, body: toPasswordRequest(values) }),
     )
-    // 임시 세션이 끝났으면 callApi가 이미 로그인 화면으로 보냈다.
     if (reply.kind === 'stale') return
     if (reply.kind === 'success') return endSession('password-changed')
+    // 보내기 전에 시간이 지났으면 바뀌지 않았다. 아니면 모른다. 답을 잃은 변경을 브라우저가 스스로 다시 보내면,
+    // 앞의 것이 비밀번호를 바꾸며 세션을 없애 둘째가 401을 받는다.
+    if (isSessionInvalid(reply)) return isOver ? endSession('temporary-expired') : onLost()
     if (reply.kind !== 'rejected') return onLost()
     switch (reply.code) {
       case 'PASSWORD_REUSED':
@@ -128,23 +135,7 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
         </Notice>
       )}
       <div className="grid gap-gym-20 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:pt-gym-20 sm:pb-gym-24 lg:px-gym-20 xl:px-gym-24">
-        {listed.length > 0 && (
-          <Notice ref={summary} tone="warn" title="고칠 곳이 있어요">
-            <ul>
-              {listed.map((name) => (
-                <li key={name}>
-                  <button
-                    type="button"
-                    onClick={() => setFocus(name)}
-                    className="min-h-gym-touch-min text-left underline underline-offset-3"
-                  >
-                    {errors[name]?.message}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
+        <FixList names={NAMES} errors={errors} submitCount={submitCount} setFocus={setFocus} />
         <TextField
           {...register('next', { deps: ['again'] })}
           id="initial-next"
@@ -155,7 +146,7 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
           readOnly={busy}
           error={errors.next?.message}
           announceError={errors.next?.type === 'server'}
-          help="8자 이상으로, 영문 대문자·소문자·숫자·특수문자를 모두 넣어 주세요."
+          help={PASSWORD_RULE}
         />
         <TextField
           {...register('again')}

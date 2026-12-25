@@ -71,6 +71,11 @@ function ofAnnouncement({ announcementId }: { announcementId: string }) {
 
 export type Operation = keyof typeof TARGETS
 
+/** 앱 관리자가 센터에 들어가지 않고 하는 변경. 대상 센터는 고른 센터와 상관없다. */
+const FROM_OUTSIDE: readonly Operation[] = ['create_center', 'edit_center', 'suspend_center', 'resume_center', 'issue_head', 'reset_head']
+
+export const isFromOutside = ({ operation }: { operation: Operation }) => FROM_OUTSIDE.includes(operation)
+
 /** 서버에 물을 원 요청. 계약의 타입이 null을 받는 칸만 null로 적고, 없거나 ?인 키는 넣지 않는다. */
 export type CommandQuestion = AdminCommand extends infer C
   ? C extends { operation: Operation; input: unknown }

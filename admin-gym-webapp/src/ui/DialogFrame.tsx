@@ -37,6 +37,8 @@ export type DialogProps = {
    * 거듭 누른 것이 방금 나온 실행 버튼을 누르지 않게 한다.
    */
   stage?: string
+  /** 내용이 바뀌며 창이 초점을 받을 때 제목에 이어 읽힐 글의 id. 스스로 읽히는 안내(Notice)나 초점을 받을 칸이 있으면 주지 않는다. */
+  describedBy?: string
   /** 아래쪽 버튼 */
   footer: ReactNode
   children: ReactNode
@@ -51,7 +53,7 @@ type Props = DialogProps & {
  * 창의 틀. 화면은 PageDialog, SmallDialog, ConfirmDialog를 쓴다.
  * 여는 버튼과 창의 버튼은 창 크기에 따라 같은 자리에 온다. 여는 버튼을 두 번 누른 것이 창의 버튼을 누르지 않게 한다.
  */
-export function DialogFrame({ title, open, onClose, onStay, busy, finalFocus, footer, children, page, staysOnOutsidePress, stage }: Props) {
+export function DialogFrame({ title, open, onClose, onStay, busy, finalFocus, footer, children, page, staysOnOutsidePress, stage, describedBy }: Props) {
   /** 창이 화면에 나온 때. 창을 보고 누른 것을 한 번 받은 뒤에는 null이고 더 가르지 않는다. */
   const shownAt = useRef<number | null>(Infinity)
   function onClickCapture(event: MouseEvent) {
@@ -104,6 +106,7 @@ export function DialogFrame({ title, open, onClose, onStay, busy, finalFocus, fo
         <Dialog.Popup
           ref={popup}
           finalFocus={finalFocus}
+          aria-describedby={describedBy}
           onClickCapture={onClickCapture}
           onFocus={() => setEntered(true)}
           className={cn(

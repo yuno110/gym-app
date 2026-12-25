@@ -476,16 +476,18 @@ test('새로고침하면 사라진다', async () => {
   expect(phases(reloaded)).toEqual([])
 })
 
-test('차례를 기다리던 알림: 센터를 바꾸거나 로그아웃하면 보이지 않고, 센터가 없는 변경은 로그아웃만 본다', async () => {
+test('차례를 기다리던 알림: 센터를 바꾸거나 로그아웃하면 보이지 않고, 센터 밖에서 하는 변경은 로그아웃만 본다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
   const { sameScope } = await import('./command-store')
   const inCenter = sameScope(createType(tab))
   const outside = sameScope({ operation: 'create_center', centerId: null, input: { name: '새 센터' } })
-  expect([inCenter(), outside()]).toEqual([true, true])
+  // 앱 관리자가 센터 밖에서 하는 정지는 센터 ID가 있어도 고른 센터와 상관없다.
+  const suspending = sameScope({ operation: 'suspend_center', centerId: 'c1', input: {} })
+  expect([inCenter(), outside(), suspending()]).toEqual([true, true, true])
   tab.chooseCenter({ centerId: 'c2', name: '다른 센터', centerStatus: 'active' })
-  expect([inCenter(), outside()]).toEqual([false, true])
+  expect([inCenter(), outside(), suspending()]).toEqual([false, true, true])
   await tab.logout()
-  expect(outside()).toBe(false)
+  expect([outside(), suspending()]).toEqual([false, false])
 })
 
 const enter = (tab: Tab, centerId: string) =>

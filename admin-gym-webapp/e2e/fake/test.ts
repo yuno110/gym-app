@@ -27,6 +27,8 @@ const QUERIES: { address: RegExp; allowed: Record<string, RegExp> }[] = [
   { address: /^\/centers\/[^/]+\/classes\/new$/, allowed: { date: DATE, copy: ID, template: ID, type: ID } },
   // 수업 종류: 수업 개설에서 왔다는 표시와 돌려줄 개설의 조건
   { address: /^\/centers\/[^/]+\/class-types$/, allowed: { from: /^class-new$/, date: DATE, copy: ID, template: ID } },
+  // 최고 관리자 계정 생성: 센터 상세에서 고른 센터
+  { address: /^\/platform\/accounts\/new$/, allowed: { centerId: ID } },
 ]
 
 /** 주소에서 허용한 것을 뺀 나머지 조회 문자열과 # 뒤의 글자 */
@@ -77,6 +79,7 @@ const SCREEN_NAMES: Record<string, string> = {
   BookingRulesPage: '예약 규칙 설정',
   DashboardPage: '대시보드',
   HistoryPage: '처리 이력',
+  RecordsPage: '로그인 및 활동 기록',
 }
 
 /**

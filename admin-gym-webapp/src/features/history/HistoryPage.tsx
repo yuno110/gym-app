@@ -1,29 +1,28 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { History as HistoryIcon, RotateCw } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { memo, useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { useLocation } from 'react-router'
 import type { Activities } from '../../../../contracts/generated/admin/types.gen.js'
 import { errorHandling } from '@/api/errors'
-import { DateField } from '@/forms/DateTimeField'
-import { ErrorSummary } from '@/forms/ErrorSummary'
-import { FormBody } from '@/forms/FormLayout'
+import { recentWeek } from '@/forms/period'
+import { DayPassedNotice, FilterSlot, PeriodFilter } from '@/forms/PeriodFilter'
 import { SelectField } from '@/forms/PickField'
 import { periodLabel } from '@/lib/datetime'
 import { scrollerOf } from '@/lib/scroller'
+import { useKoreanToday } from '@/lib/use-korean-today'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
 import { FullPane } from '@/ui/FullPane'
 import { IconButton } from '@/ui/IconButton'
-import { Notice } from '@/ui/Notice'
 import { Paged } from '@/ui/Paged'
 import { Plate } from '@/ui/Plate'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { historySchema, recentWeek, type HistoryForm } from './history-form'
+import { historySchema, type HistoryForm } from './history-form'
 import { currentScope, readPlace, savePlace, type HistoryPlace } from './history-place'
-import { useActivities, useKoreanToday } from './history-queries'
+import { useActivities } from './history-queries'
 import { HistoryRow } from './HistoryRow'
 import { OPERATION_GROUPS } from './operations'
 
@@ -89,11 +88,14 @@ function HistoryScreen({ placeKey }: { placeKey: string }) {
   }
 
   /** 앞서 펼친 줄이 위에서 접혀도 누른 줄은 제자리에 둔다. */
-  function toggle(eventId: string, button: HTMLElement) {
-    const before = button.getBoundingClientRect().top
-    flushSync(() => setOpenId(openId === eventId ? null : eventId))
-    scrollerOf(button).scrollTop += button.getBoundingClientRect().top - before
-  }
+  const toggle = useCallback(
+    (eventId: string, button: HTMLElement) => {
+      const before = button.getBoundingClientRect().top
+      flushSync(() => setOpenId(openId === eventId ? null : eventId))
+      scrollerOf(button).scrollTop += button.getBoundingClientRect().top - before
+    },
+    [openId],
+  )
 
   const isPast = ranOn === shown.to && today > shown.to
   const refused = failed && error.result.kind === 'rejected' && errorHandling(error.result.code) === 'fix-input'
@@ -105,50 +107,24 @@ function HistoryScreen({ placeKey }: { placeKey: string }) {
         </h1>
         <IconButton tone="surface" icon={RotateCw} label="처리 이력 다시 읽기" onClick={reread} />
       </header>
-      <div className="rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:pt-gym-20 sm:pb-gym-24 lg:max-xl:px-gym-20">
-        <FormBody busy={false} aria-label="이력 고르기" onSubmit={(event) => void handleSubmit((form) => show(form))(event)}>
-          <ErrorSummary control={control} setFocus={setFocus} />
-          <div className="@container">
-            <div className="flex flex-col gap-gym-16 sm:flex-row sm:flex-wrap sm:items-start sm:*:data-filter:flex-[0_1_200px]">
-              <div data-filter>
-                <DateField control={control} name="from" label="시작일" required deps={['to']} />
-              </div>
-              <div data-filter>
-                <DateField control={control} name="to" label="종료일" required />
-              </div>
-              <div data-filter>
-                <SelectField control={control} name="operation" label="한 일" none="전체" options={OPERATION_GROUPS} />
-              </div>
-              {/* 한 줄에 다 들어가면 칸 아래에 오류가 나와도 입력 셋과 버튼의 밑이 나란하다. */}
-              <ActionButton
-                type="submit"
-                tone="primary"
-                className="@min-[750px]:mt-[calc(var(--gym-label-14-lh)+var(--gym-space-8)+var(--gym-field-height)-var(--gym-touch-min))]"
-              >
-                이력 보기
-              </ActionButton>
-            </div>
-          </div>
-          {!isSame(picked, shown) && (
-            <p role="status" className="text-gym-label-14 text-gym-muted">
-              아래는 바꾸기 전에 고른 조건의 이력이에요. 바꾼 조건으로 보려면 “이력 보기”를 눌러 주세요.
-            </p>
-          )}
-        </FormBody>
-      </div>
+      <PeriodFilter
+        noun="이력"
+        control={control}
+        setFocus={setFocus}
+        onSubmit={() => void handleSubmit((form) => show(form))()}
+        edited={!isSame(picked, shown)}
+      >
+        <FilterSlot>
+          <SelectField control={control} name="operation" label="한 일" none="전체" options={OPERATION_GROUPS} />
+        </FilterSlot>
+      </PeriodFilter>
       {data && failed && <StateBlock kind="stale" onRetry={retry} />}
       {data && isPast && (
-        <Notice
-          tone="surface"
-          title="날짜가 바뀌었어요"
-          action={
-            <ActionButton onClick={() => showInstead({ ...recentWeek(today), operation: shown.operation })}>
-              오늘까지 보기
-            </ActionButton>
-          }
-        >
-          <p>아래는 {shown.to}까지의 이력이에요.</p>
-        </Notice>
+        <DayPassedNotice
+          noun="이력"
+          to={shown.to}
+          onShowToday={() => showInstead({ ...recentWeek(today), operation: shown.operation })}
+        />
       )}
       <div ref={contentRef}>
         <section aria-label="처리 이력 목록">
@@ -211,7 +187,8 @@ const isSame = (one: HistoryForm, other: HistoryForm) =>
 
 type TableProps = { rows: Activities; openId: string | null; onToggle: (eventId: string, button: HTMLElement) => void }
 
-function HistoryTable({ rows, openId, onToggle }: TableProps) {
+/** 조건을 고치는 동안에는 줄을 다시 그리지 않는다. */
+const HistoryTable = memo(function HistoryTable({ rows, openId, onToggle }: TableProps) {
   return (
     <table className="w-full border-collapse max-sm:grid max-sm:gap-gym-8">
       <caption className="sr-only">처리 이력</caption>
@@ -241,7 +218,7 @@ function HistoryTable({ rows, openId, onToggle }: TableProps) {
       ))}
     </table>
   )
-}
+})
 
 const openButton = (content: Element) => content.querySelector<HTMLElement>('button[aria-expanded=true]')
 

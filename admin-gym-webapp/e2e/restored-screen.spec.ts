@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test'
 import { center, COACH, disconnect, HEAD, reject, TEMPORARY } from './fake/auth'
-import { staffCenter } from './fake/centers'
+import { detailParts, formParts, serveCenters } from './fake/center-detail'
+import { MOCKUP_CENTERS, staffCenter } from './fake/centers'
 import { AS_OF } from './fake/classes'
 import { accountButton } from './fake/frame'
 import { HISTORY, parts, ROWS, serveHistory } from './fake/history'
 import { button, loginId, submitLogin } from './fake/login'
 import { drawn, handStops } from './fake/press'
 import { comeBack, leaveSite } from './fake/restored'
-import { openAsAppAdminInCenter, openAsHead } from './fake/session'
+import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { RULES, RULES_PATH, rulesParts, serveSettings } from './fake/settings'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
@@ -114,6 +115,20 @@ test('같은 계정이라도 권한이 줄었으면 앞 내용을 지우고 첫 
   expect(await page.content()).not.toContain(REASON)
 })
 
+test('소속을 볼 수 없다고 하면 다시 시도하게 하지 않고, 앞 내용을 지우고 갈래부터 다시 한다', async ({ page, server }) => {
+  serveHistory(server)
+  await openAsHead(page, server, { path: HISTORY })
+  await leaveWithReason(page)
+  server.next('centers', reject(403, 'ACCESS_DENIED'))
+  server.forget()
+  await comeBack(page)
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
+  await expect(cover(page)).toHaveCount(0)
+  expect(server.calls().slice(0, 4)).toEqual(['refresh', 'centers', 'me', 'centers'])
+  expect(await page.content()).not.toContain(REASON)
+})
+
 test('확인하지 못하면 앞 내용을 보이지 않은 채 다시 시도하게 하고, 확인되면 적던 입력이 그대로다', async ({ page, server }) => {
   const fake = serveSettings(server)
   await openAsHead(page, server, { path: RULES_PATH })
@@ -192,6 +207,46 @@ test('확인하는 사이 또 떠났다 돌아오면 나중의 확인을 따른�
   await expect(it.facts.filter({ hasText: REASON })).toBeVisible()
 })
 
+test('확인하는 사이 또 떠났다 돌아와도 처음 떠날 때의 자리와 초점으로 돌아온다', async ({ page, server }) => {
+  await page.setViewportSize({ width: 360, height: 760 })
+  serveHistory(server)
+  await openAsHead(page, server, { path: HISTORY })
+  const it = parts(page)
+  await it.more.click()
+  await it.opener(ROWS.pass).click()
+  await it.opener(ROWS.pass).focus()
+  const top = await page.evaluate(() => scrollY)
+  expect(top).toBeGreaterThan(300)
+  await leaveSite(page)
+  const first = server.hold('refresh')
+  await comeBack(page)
+  await first.arrived
+  // 가린 동안 초점은 사라지고, 휠은 뒤의 문서를 움직인다.
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true)
+  await page.evaluate(() => scrollTo(0, 0))
+  await leaveSite(page)
+  await comeBack(page)
+  first.release()
+  await expect(cover(page)).toHaveCount(0)
+  await expect(it.opener(ROWS.pass)).toBeFocused()
+  expect(await page.evaluate(() => scrollY)).toBe(top)
+})
+
+test('확인하지 못한 화면에서 "본문으로 건너뛰기"는 숨긴 앞 화면이 아니라 보이는 본문으로 간다', async ({ page, server }) => {
+  serveHistory(server)
+  await openAsHead(page, server, { path: HISTORY })
+  await leaveSite(page)
+  server.next('refresh', disconnect)
+  await comeBack(page)
+  await expect(failed(page)).toBeVisible()
+  const skip = cover(page).getByRole('link', { name: '본문으로 건너뛰기' })
+  await skip.focus()
+  await page.keyboard.press('Enter')
+  await expect(cover(page).getByRole('main')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(retry(page)).toBeFocused()
+})
+
 test('앱 관리자는 소속을 묻지 않고, 이 탭에서 고른 센터로 돌아온다', async ({ page, server }) => {
   serveHistory(server)
   await openAsAppAdminInCenter(page, server, { path: HISTORY })
@@ -201,6 +256,26 @@ test('앱 관리자는 소속을 묻지 않고, 이 탭에서 고른 센터로 �
   await expect(it.facts.filter({ hasText: REASON })).toBeVisible()
   await expect(page.getByRole('banner')).toContainText(staffCenter('c1').name)
   expect(server.calls()).toEqual(['refresh'])
+})
+
+test('센터를 고르기 전의 앱 관리자 화면도 숨겼다가, 같은 계정이면 적던 입력으로 돌아오고 다른 계정이면 지운다', async ({ page, server }) => {
+  serveCenters(server)
+  await openAsAppAdmin(page, server, { path: '/platform/centers/c2/edit' })
+  const { phone } = formParts(page, '센터 기본 정보')
+  await phone.fill('010-0000-0099')
+  expect((await leaveSite(page)).trim()).toBe('확인하는 중')
+  server.forget()
+  await comeBack(page)
+  await expect(phone).toBeFocused()
+  await expect(phone).toHaveValue('010-0000-0099')
+  expect(server.calls()).toEqual(['refresh'])
+
+  await leaveSite(page)
+  server.signIn({ ...COACH, centers: [center('coach', ['member_read'])] })
+  await comeBack(page)
+  await expect(page).toHaveURL('/centers/c1/dashboard')
+  await expect(detailParts(page).detail).toHaveCount(0)
+  expect(await page.content()).not.toContain(MOCKUP_CENTERS[1]!.name)
 })
 
 test('로그인 전과 새 비밀번호를 정하는 화면은 숨기지 않고 묻지도 않는다', async ({ page, server }) => {

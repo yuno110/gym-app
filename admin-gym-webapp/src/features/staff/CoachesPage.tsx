@@ -14,13 +14,13 @@ import { ListHead } from '@/ui/ListHead'
 import { ListRow, RowLink } from '@/ui/ListRow'
 import { SplitView } from '@/ui/SplitView'
 import { StateBlock } from '@/ui/StateBlock'
+import { UnseenPasswords } from '@/ui/UnseenPasswords'
+import { useIssuedPassword } from '@/ui/use-issued-password'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { permissionSummary } from './coach-form'
 import { CoachDetail } from './CoachDetail'
 import { CoachNewPage } from './CoachNewPage'
 import { useCoaches } from './staff-queries'
-import { UnseenPasswords } from './UnseenPasswords'
-import { useIssuedPassword } from './use-issued-password'
 
 /** AW-51 코치 목록, AW-52 코치 생성, AW-53 코치 상세. 세 주소가 이 화면 하나를 그린다. */
 export function CoachesPage({ creating = false }: { creating?: boolean }) {

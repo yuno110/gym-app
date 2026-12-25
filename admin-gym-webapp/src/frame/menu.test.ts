@@ -146,13 +146,14 @@ test('만들지 않은 화면은 메뉴에 없다', () => {
   expect(platformMenu('/platform/centers').groups).toEqual([])
 })
 
-test('센터 목록은 켜져 있고, 아직 만들지 않은 센터 생성은 보이지 않는다', () => {
+test('센터 밖의 메뉴는 모두 켜져 있다', () => {
   items.forEach((item, index) => (item.ready = made[index]!))
   const menu = platformMenu('/platform/centers')
   expect(tree(menu.groups)).toEqual({
-    '센터 관리': ['센터 목록'],
+    '센터 관리': ['센터 목록', '센터 생성'],
+    '계정 관리': ['관리자 계정 목록', '최고 관리자 계정 생성'],
     '약관 게시': ['약관 게시'],
     '앱 버전': ['앱 버전'],
   })
-  expect(names(menu.tabs)).toEqual(['센터 관리', '전체'])
+  expect(names(menu.tabs)).toEqual(['센터 관리', '계정 관리', '전체'])
 })

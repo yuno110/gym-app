@@ -134,3 +134,17 @@ export function useCommandBlock(subject: CommandSubject): 'running' | 'unknown' 
   useEffect(() => watchTarget(key), [key])
   return useCommands((commands) => blockOf(commands, key))
 }
+
+/**
+ * 읽은 버전을 함께 보내는 변경의 useCommandBlock. 결과를 모르던 것이 보낸 버전보다 지금 버전이 올랐으면 그것은 이제 처리될 수 없으므로
+ * unknown 대신 over다. 화면은 다시 열어 주고, 다시 보내기 바로 전에 dropUnknown으로 앞의 것을 버린다.
+ */
+export function useVersionedBlock(subject: CommandSubject, version: number) {
+  const block = useCommandBlock(subject)
+  const key = commandKey(subject)
+  const sentVersion = useCommands(({ entries }) => {
+    const input: Record<string, unknown> = entries.find((it) => it.key === key && it.phase === 'unknown')?.command.input ?? {}
+    return input.expectedVersion ?? input.expectedStatusVersion
+  })
+  return block === 'unknown' && typeof sentVersion === 'number' && version > sentVersion ? 'over' : block
+}

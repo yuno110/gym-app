@@ -22,6 +22,11 @@ export const queryClient = new QueryClient({
 export type QueryName =
   // 1-5 앱 관리자의 센터 목록
   | 'staffCenters'
+  // 7-1 앱 관리자가 보는 센터 한 곳, 관리자 계정 목록
+  | 'platformCenter'
+  | 'staffAccounts'
+  // 7-3 관리자 계정 한 건
+  | 'staffAccount'
   // 3-3 센터의 수업 종류
   | 'classTypes'
   // 2-2 회원 목록과 회원 상세
@@ -53,6 +58,9 @@ export type QueryName =
   // 6-5 고른 기간의 처리 이력, 펼친 한 건
   | 'activities'
   | 'activity'
+  // 7-6 앱 관리자 본인의 로그인 기록과 활동 기록
+  | 'loginHistory'
+  | 'activityHistory'
 
 export type Condition = string | number | boolean | null
 
@@ -80,9 +88,17 @@ export function isWatched(queryKey: readonly unknown[]): boolean {
   return query !== undefined && query.getObserversCount() > 0
 }
 
-/** 떠난 화면의 조회를 모두 지운다. 지금 화면이 보는 조회는 남는다. */
-export function dropUnwatchedQueries() {
-  queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 })
+/** 떠난 화면의 조회를 지운다. 이름을 주면 그것만, 주지 않으면 모두다. 지금 화면이 보는 조회는 남는다. */
+export function dropUnwatchedQueries(name?: QueryName) {
+  queryClient.removeQueries({
+    predicate: (query) => query.getObserversCount() === 0 && (name === undefined || query.queryKey[2] === name),
+  })
+}
+
+/** 권한을 잃어 볼 수 없게 된 자료를 남기지 않는다. 갈래부터 다시 하기 바로 전에 부른다. */
+export function dropAllQueries() {
+  void queryClient.cancelQueries()
+  queryClient.clear()
 }
 
 /**

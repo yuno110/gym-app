@@ -1,11 +1,13 @@
 import type { Page } from '@playwright/test'
 import { disconnect, notOurs, reject, TEMPORARY, type FakeAuth } from './fake/auth'
+import { inHeap } from './fake/heap'
 import { button, submitLogin } from './fake/login'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
 const NEW_PASSWORD = 'Changed!22'
 const RULE = '8자 이상으로, 영문 대문자·소문자·숫자·특수문자를 모두 넣어 주세요.'
 
+const title = (page: Page) => page.getByRole('heading', { name: '새 비밀번호를 정해 주세요' })
 const next = (page: Page) => page.getByLabel('새 비밀번호 (필수)')
 const again = (page: Page) => page.getByLabel('새 비밀번호 확인 (필수)')
 
@@ -64,7 +66,7 @@ test('AW-04 initial: 1024px부터 1279px까지는 화면과 판의 여백을 줄
 
 test('AW-04 initial, AW-01 changed: 키보드로 바꾸면 새 비밀번호로 다시 로그인하게 한다', async ({ page, server }) => {
   await open(page, server)
-  await expect(page.getByRole('heading', { name: '새 비밀번호를 정해 주세요' })).toBeFocused()
+  await expect(title(page)).toBeFocused()
   await page.keyboard.press('Tab')
   await page.keyboard.type(NEW_PASSWORD)
   await page.keyboard.press('Tab')
@@ -193,6 +195,8 @@ for (const [name, answer] of [
       '비밀번호가 바뀌었는지 확인하지 못했어요새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고 관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.',
     )
     await expect(next(page)).toHaveCount(0)
+    // 누른 버튼이 사라지므로 초점을 제목에 둔다.
+    await expect(title(page)).toBeFocused()
     // 안내 상자는 화면 여백 32px을 뺀 폭을 다 쓴다.
     expect((await page.getByRole('alert').boundingBox())!.width).toBe(1440 - 32 * 2)
     await page.clock.runFor(60_000)
@@ -205,8 +209,39 @@ for (const [name, answer] of [
   })
 }
 
-test('AW-04 initial 세션 끝남: 갱신하지 않고 로그인 화면에서 재발급을 안내한다', async ({ page, server }) => {
+test('AW-04 initial-unknown: 바뀌고 답을 잃어 브라우저가 다시 보낸 둘째가 401이어도 임시 비밀번호부터 다시 받으라고 하지 않는다', async ({
+  page,
+  server,
+}) => {
   await open(page, server)
+  server.endSession()
+  await change(page)
+  await expect(page.getByRole('alert')).toHaveText(
+    '비밀번호가 바뀌었는지 확인하지 못했어요새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고 관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.',
+  )
+  await expect(page).toHaveURL('/initial-password')
+  expect(server.calls()).toEqual(['initial-password'])
+  await button(page, '로그인 화면으로 가기').click()
+  await expect(page).toHaveURL('/login')
+  await expect(button(page, '로그인')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
+})
+
+test('AW-04 initial-unknown: 화면을 연 지 10분이 되기 전의 401은 로그인이 끝났다고 하지 않는다', async ({ page, server }) => {
+  await page.clock.install()
+  await open(page, server)
+  await page.clock.fastForward(9 * 60_000)
+  server.endSession()
+  await change(page)
+  await expect(page.getByRole('alert')).toContainText('비밀번호가 바뀌었는지 확인하지 못했어요')
+  await expect(page).toHaveURL('/initial-password')
+  expect(server.calls()).toEqual(['initial-password'])
+})
+
+test('AW-04 initial 세션 끝남: 10분이 지난 뒤 누른 것이면 갱신하지 않고 로그인 화면에서 재발급을 안내한다', async ({ page, server }) => {
+  await page.clock.install()
+  await open(page, server)
+  await page.clock.fastForward(10 * 60_000)
   server.endSession()
   await change(page)
   await expect(page).toHaveURL('/login')
@@ -223,4 +258,31 @@ test('AW-04 initial: 로그아웃할 수 있다', async ({ page, server }) => {
   await expect(page).toHaveURL('/login')
   await expect(page.getByRole('status')).toHaveCount(0)
   expect(server.calls()).toEqual(['logout'])
+})
+
+test.describe('메모리', () => {
+  // 떼어 낸 칸은 업무 화면의 부품(steady-press.ts)이 마지막 누름과 함께 붙들고 있다. 업무 화면을 바꿔 놓으면 그 부품이 없어 언제나 통과한다.
+  test.use({ workScreens: true })
+
+  for (const [name, answer, told] of [
+    ['바꾸고 나면', null, '비밀번호를 바꿨어요'],
+    ['결과를 모르면', disconnect, '비밀번호가 바뀌었는지 확인하지 못했어요'],
+    ['바꾸지 못하고 로그인이 끝나면', reject(409, 'STATE_CHANGED'), '바꾸지 않았어요'],
+  ] as const) {
+    test(`AW-04 initial: ${name} 앞서 그린 화면이 붙들고 있는 메모리에도 새 비밀번호가 남지 않는다`, async ({ page, server }) => {
+      test.setTimeout(60_000)
+      if (answer) server.next('initial-password', answer)
+      await open(page, server)
+      for (const field of [next(page), again(page)]) {
+        await field.click()
+        await page.keyboard.type(NEW_PASSWORD)
+      }
+      // 칸이 있을 때는 찾아야, 사라진 뒤 없다는 것을 믿을 수 있다.
+      expect(await inHeap(page, NEW_PASSWORD)).toBe(true)
+      await button(page, '바꾸기').click()
+      await expect(page.getByText(told)).toBeVisible()
+      await expect(next(page)).toHaveCount(0)
+      expect(await inHeap(page, NEW_PASSWORD)).toBe(false)
+    })
+  }
 })

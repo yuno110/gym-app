@@ -11,12 +11,12 @@ import { Chip } from '@/ui/Chip'
 import { IconButton } from '@/ui/IconButton'
 import { StateBlock } from '@/ui/StateBlock'
 import { TemporaryPasswordDialog } from '@/ui/TemporaryPasswordDialog'
+import { UnseenPasswords } from '@/ui/UnseenPasswords'
+import type { ShownPassword } from '@/ui/use-issued-password'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { CoachActions } from './CoachActions'
 import { useCoach } from './staff-queries'
-import { UnseenPasswords } from './UnseenPasswords'
 import { useCoachDraft } from './use-coach-draft'
-import type { ShownPassword } from './use-issued-password'
 
 type Props = {
   accountId: string
