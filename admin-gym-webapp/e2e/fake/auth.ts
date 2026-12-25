@@ -9,6 +9,7 @@ import type {
   AdminLoginError,
   AdminOtpEnrollError,
   AdminOtpVerifyError,
+  AdminPasswordError,
   Center,
   ClassTypesSuccess,
   EmptySuccess,
@@ -34,6 +35,7 @@ type FailureBody =
   | AdminOtpEnrollError
   | AdminOtpVerifyError
   | AdminInitialPasswordError
+  | AdminPasswordError
   | GetCenterAnnouncementError
   | AdminCreateHoldError
 export type Code = FailureBody['error']['code']

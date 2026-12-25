@@ -178,7 +178,7 @@ for (const width of [360, 1440]) {
     await openAsHead(page, server)
     const menu = page.getByRole('dialog', { name: '계정' })
     await accountButton(page).click()
-    await expect(menu).toHaveText('example-head비밀번호를 잊었을 때로그아웃조작이 없으면 자동으로 로그아웃돼요.')
+    await expect(menu).toHaveText('example-head비밀번호 변경비밀번호를 잊었을 때로그아웃조작이 없으면 자동으로 로그아웃돼요.')
     await look(page, [width])
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
