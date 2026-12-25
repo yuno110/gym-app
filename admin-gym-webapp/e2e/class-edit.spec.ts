@@ -204,6 +204,21 @@ test.describe('저장', () => {
     await expect(button(page, '폐강')).not.toHaveAttribute('aria-disabled', 'true')
   })
 
+  test('예약이 있는 미노출 수업은 노출을 골랐다가 되돌릴 수 있고, 노출로 저장된다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    fake.now.set('k13', { confirmedCount: 1 })
+    await openAsHead(page, server, { path: editPath('k13') })
+    await expect(pane(page)).toContainText(LOCKED)
+    await expect(form(page)).not.toContainText('예약이나 대기가 있어 바꿀 수 없어요')
+    await radio(page, '노출').check()
+    await radio(page, '미노출').check()
+    await expect(form(page)).toContainText(NOTHING)
+    await radio(page, '노출').check()
+    await saveButton(page).click()
+    await expect(toast(page)).toBeVisible()
+    expect(fake.bodies()).toEqual([{ isVisible: true }])
+  })
+
   test('AW-23 edit-moved, edit-ask: 시작을 옮기면 보인 값이 서버가 옮긴 값과 같고, 옮긴 날의 일정으로 간다', async ({ page, server }) => {
     const fake = serveEdit(server)
     await openAsHead(page, server, { path: editPath('k13') })
@@ -732,6 +747,28 @@ test.describe('나가기와 다른 변경', () => {
     await expect(button(page, '폐강')).not.toHaveAttribute('aria-disabled', 'true')
     await expect(detail(page).locator('header')).toContainText('박샘플')
     expect(fake.edits).toHaveLength(1)
+  })
+
+  test('저장이 끝나도 상세가 새 수업 정보를 읽을 때까지 출석, 대리 취소, 폐강을 막는다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k7') })
+    await fill(page, { instructor: '박샘플' })
+    const saving = held(fake.save)
+    fake.editReply = saving.answer
+    await saveButton(page).click()
+    await form(page).getByRole('link', { name: '취소' }).click()
+    await leaveTo(page, detailTitle(page), '처리 중인 일이 있어요')
+    await expect(button(page, '폐강')).toHaveAccessibleDescription(UPDATING)
+    const reading = held(fake.usual.info)
+    fake.answers.info = reading.answer
+    saving.release()
+    await expect(page.getByRole('status').filter({ hasText: '앞서 보낸 것이 처리됐어요' })).toBeVisible()
+    await expect(button(page, '폐강')).toHaveAttribute('aria-disabled', 'true')
+    await expect(button(page, '폐강')).toHaveAccessibleDescription(UPDATING)
+    await expect(detail(page).locator('header')).not.toContainText('박샘플')
+    reading.release()
+    await expect(detail(page).locator('header')).toContainText('박샘플')
+    await expect(button(page, '폐강')).not.toHaveAttribute('aria-disabled', 'true')
   })
 
   test('저장 중에 나갔다 다시 연 화면은 앞의 저장의 결과를 몰라도 새로 읽은 값으로 채운다', async ({ page, server }) => {
