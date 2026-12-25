@@ -1485,7 +1485,7 @@ const FLOW = {
     { id: "notice-read-busy", group: "알림에서 이동", name: "공지 알림 → 29 읽음 처리 중",
       next: [["29 → 27", "notice-from-inbox"], ["29 → 27 ANNOUNCEMENT_DELETED", "notice-deleted"]],
       api: "29 mark_read(C, F, R) 즉시 → 28·09 갱신 → 27(C, G1) (p0-rest-api-check.md 16행)", cases: ["T18"],
-      refs: ["screen-flows.md:198 하나를 누르면 29로 읽고 이동 후 28·09를 갱신", "07-api-specification.md:257 G로 27 이동"],
+      refs: ["screen-flows.md:198 하나를 누르면 29로 읽음을 보내면서 관련 화면으로 바로 이동하고, 29가 끝나면 28·09를 갱신", "07-api-specification.md:257 G로 27 이동"],
       render: function () { return { title: "알림 내역", close: INBOX_CLOSE, body: inboxRows({ nBusy: true }) }; } },
     { id: "notice-from-inbox", group: "알림에서 이동", name: "알림에서 연 공지 상세 · 뒤로는 내역",
       api: "27 → Notice + body (p0-rest-api-check.md 16행)", cases: ["T18"],
