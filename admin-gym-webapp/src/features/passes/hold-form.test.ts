@@ -51,6 +51,7 @@ test.each([
   expect(holdDays(period(from, to))).toBe(days)
 })
 
+const YEAR = '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.'
 test('고르지 않은 칸은 저마다 말한다', () => {
   expect(problems(EMPTY)).toEqual({ startsOn: '시작일을 골라 주세요.', requestedEnd: '종료일을 골라 주세요.' })
   expect(problems(period('2027-02-01', ''))).toEqual({ requestedEnd: '종료일을 골라 주세요.' })
@@ -81,6 +82,9 @@ test.each([
     period('2027-02-01', '2027-02-04'),
     { requestedEnd: '수강권 종료일이 9999-12-31을 넘어 신청할 수 없어요.' },
   ],
+  ['연도를 두 자리로 친 두 날짜', {}, period('0027-02-01', '0027-02-07'), { startsOn: YEAR, requestedEnd: YEAR }],
+  ['연도를 두 자리로 친 시작일', {}, period('0027-02-01', '2027-02-07'), { startsOn: YEAR }],
+  ['연도를 두 자리로 친 종료일', {}, period('2027-02-01', '0027-02-07'), { requestedEnd: YEAR }],
   ['연도가 긴 날짜', {}, period('+12027-02-01', '2027-02-04'), { startsOn: expect.any(String) }],
 ] as [string, Partial<Pass>, HoldForm, Record<string, string>][])('화면의 검사: %s', (_, pass, form, expected) => {
   expect(problems(form, target(pass))).toEqual(expected)

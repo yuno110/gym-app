@@ -86,6 +86,14 @@ test.describe('입력', () => {
     await expect(errors).toHaveText('고칠 곳이 있어요종료일은 시작일과 같거나 뒤여야 해요.')
     await from.fill('2027-01-11')
     await expect(errors).toContainText('2027-01-12부터 고를 수 있어요.')
+    // 연도를 27로만 치면 0027년이 된다. 보내지 않고 그 칸에서 막는다.
+    const year = '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.'
+    await from.fill('0027-02-01')
+    await to.fill('0027-02-07')
+    await expect(errors).toHaveText(`고칠 곳이 있어요${year}${year}`)
+    await handStops(page)
+    await submit.click()
+    await expect(errors).toBeFocused()
     await expect(dialog).toHaveCount(0)
     expect(fake.holdsSent).toEqual([])
   })
