@@ -4,7 +4,8 @@ import { readStored, removeStored, writeStored } from '@/lib/browser-storage'
 import { dropCenterQueries } from '@/lib/query'
 import { useSession } from '@/session/session'
 
-export type ChosenCenter = Pick<StaffCenters[number], 'centerId' | 'name' | 'centerStatus'>
+type Center = StaffCenters[number]
+export type ChosenCenter = Pick<Center, 'centerId' | 'name' | 'centerStatus'> & Partial<Pick<Center, 'statusVersion'>>
 
 /**
  * 새로고침에도 남는 것은 이 이름으로 둔 센터 ID 하나뿐이다. 탭마다 따로이고 탭을 닫으면 사라진다.
@@ -44,6 +45,17 @@ export function updateChosenCenter(centers: StaffCenters) {
   const { center } = useCenterSelection.getState()
   const found = centers.find(({ centerId }) => centerId === center?.centerId)
   if (found) useCenterSelection.setState({ center: found })
+}
+
+/**
+ * 이 센터의 이름이나 정지 여부를 바꾼 것이 끝났다. 고른 센터면 상단 바를 바로 맞춘다.
+ * 끝난 것을 뒤늦게 알았을 수 있어, 이미 그 뒤의 정지 여부를 알면 그대로 둔다.
+ */
+export function changeChosenCenter(centerId: string, change: Pick<Center, 'name'> | Pick<Center, 'centerStatus' | 'statusVersion'>) {
+  const { center } = useCenterSelection.getState()
+  if (center?.centerId !== centerId) return
+  if ('statusVersion' in change && (center.statusVersion ?? 0) >= change.statusVersion) return
+  useCenterSelection.setState({ center: { ...center, ...change } })
 }
 
 // 세션이 바뀌면 고른 센터도 버린다. 새로고침해 남은 로그인을 이어 갈 때만 저장한 ID를 둔다.

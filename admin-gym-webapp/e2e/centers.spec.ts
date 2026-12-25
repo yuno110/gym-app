@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { disconnect, HEAD, reject, type FakeAuth } from './fake/auth'
+import { serveCenters } from './fake/center-detail'
 import { enterFromList, MOCKUP_CENTERS, openSwitch, staffCenter } from './fake/centers'
 import { logOut, move, watchFor } from './fake/frame'
 import { button } from './fake/login'
@@ -688,21 +689,15 @@ test('403: 다시 확인하기 전에 보낸 조회의 늦은 거절은 새로 �
 })
 
 test('SplitView: 상세 주소에서는 1024px보다 좁으면 상세만 보인다', async ({ page, server }) => {
-  // 상세 화면이 아직 없어 목록 화면이 상세를 연 것처럼 바꿔 본다.
-  await page.route('**/src/features/platform/centers/CentersPage.tsx*', async (route) => {
-    const response = await route.fetch()
-    const code = await response.text()
-    await route.fulfill({ response, body: code.replace('detailOpen: false', 'detailOpen: true') })
-  })
-  server.signIn({ ...HEAD, isAppAdmin: true, centers: [] })
-  await page.goto('/platform/centers')
+  serveCenters(server)
+  await openAsAppAdmin(page, server, { path: '/platform/centers/c1' })
   for (const [width, both] of [
     [360, false],
     [1023, false],
     [1024, true],
   ] as const) {
     await page.setViewportSize({ width, height: 800 })
-    await expect(detail(page)).toHaveText(NONE)
+    await expect(detail(page).getByRole('heading', { name: GANGBYEON.name })).toBeVisible()
     await expect(list(page)).toHaveCount(both ? 1 : 0)
   }
 })

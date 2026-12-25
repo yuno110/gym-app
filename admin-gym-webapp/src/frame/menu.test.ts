@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { Permission } from '@/access/permissions'
 import type { CenterScope } from '@/access/scope'
-import { CENTER_GROUPS, centerMenu, PLATFORM_GROUPS, platformMenu, type Menu } from './menu'
+import { CENTER_GROUPS, centerMenu, isPlatformReady, PLATFORM_GROUPS, platformMenu, type Menu } from './menu'
 
 const items = [...CENTER_GROUPS, ...PLATFORM_GROUPS].flatMap((group) => group.items)
 const made = items.map(({ ready }) => ready)
@@ -155,4 +155,12 @@ test('센터 목록은 켜져 있고, 아직 만들지 않은 센터 생성은 �
     '앱 버전': ['앱 버전'],
   })
   expect(names(menu.tabs)).toEqual(['센터 관리', '전체'])
+})
+
+test('센터 밖의 메뉴를 켰는지는 표의 ready로 안다', () => {
+  items.find(({ path }) => path === 'accounts/new')!.ready = false
+  expect(isPlatformReady('centers')).toBe(true)
+  expect(isPlatformReady('accounts/new')).toBe(false)
+  // 센터의 메뉴에 있는 이름은 다른 것이다.
+  expect(isPlatformReady('members')).toBe(false)
 })

@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import { Link } from 'react-router'
 import { cn } from '@/lib/utils'
 import { Chip } from './Chip'
 
@@ -7,6 +8,8 @@ export type Fact = {
   lines: string[]
   /** 첫 줄 뒤에 붙는 상태 표시 */
   chip?: { tone: ComponentProps<typeof Chip>['tone']; label: string }
+  /** 값을 누르면 갈 화면 */
+  to?: string
   /** 값 아래에 흐리게 붙는 설명 */
   help?: string
 }
@@ -22,13 +25,19 @@ export function FactGrid({ facts, fit }: { facts: Fact[]; /** 긴 이름이 있�
           : 'grid-cols-[72px_minmax(0,1fr)] sm:grid-cols-[88px_minmax(0,1fr)]',
       )}
     >
-      {facts.map(({ name, lines, chip, help }) => (
+      {facts.map(({ name, lines, chip, to, help }) => (
         <div key={name} className="contents">
           <dt className="text-gym-muted">{name}</dt>
           <dd className="font-semibold">
             {lines.map((line, index) => (
               <span key={index} className="block whitespace-pre-wrap">
-                {line}
+                {to ? (
+                  <Link to={to} className="text-gym-accent-text underline underline-offset-4">
+                    {line}
+                  </Link>
+                ) : (
+                  line
+                )}
                 {index === 0 && chip && (
                   <>
                     {' '}

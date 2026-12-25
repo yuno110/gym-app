@@ -66,7 +66,7 @@ export const router = createBrowserRouter([
             children: [
               { path: '/platform/centers', element: <CentersPage /> },
               { path: '/platform/centers/new', element: notOpen('센터 생성') },
-              { path: '/platform/centers/:centerId', element: notOpen('센터 상세') },
+              { path: '/platform/centers/:centerId', element: <CentersPage /> },
               { path: '/platform/centers/:centerId/edit', element: notOpen('센터 기본 정보 수정') },
               { path: '/platform/accounts', element: notOpen('관리자 계정 목록') },
               { path: '/platform/accounts/new', element: notOpen('최고 관리자 계정 생성') },

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCenterSelection } from '@/access/center-selection'
 import { useCenterScope } from '@/access/scope'
-import { dropUnwatchedQueries, isWatched, queryClient, queryKeys, type Condition, type QueryName } from '@/lib/query'
+import { dropAllQueries, dropUnwatchedQueries, isWatched, queryClient, queryKeys, type Condition, type QueryName } from '@/lib/query'
 import { restartEntry, type ReturnTo } from '@/session/refresh'
 import { useSession } from '@/session/session'
 import { callApi } from './client'
@@ -97,8 +97,7 @@ function onDenied(queryKey: readonly unknown[], id: string, alreadyRechecked: bo
     denied.add(id)
     rechecks += 1
     // 볼 수 없게 된 자료를 남기지 않고, 권한이 남은 화면부터 다시 연다.
-    void queryClient.cancelQueries()
-    queryClient.clear()
+    dropAllQueries()
     restartEntry(returnTo)
   }
 }
