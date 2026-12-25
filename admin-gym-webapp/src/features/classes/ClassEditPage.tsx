@@ -460,4 +460,3 @@ function editChoice(choice: TypeChoice, known: { id: string; name: string }, loc
   if (locked || choice.kind === 'empty') return { kind: 'pick', options: [known], off: false }
   return choice.kind === 'error' ? { kind: 'pick', options: [known], off: true } : choice
 }
-
