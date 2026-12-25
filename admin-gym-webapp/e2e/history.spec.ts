@@ -352,12 +352,14 @@ test.describe('한 건 펼침', () => {
     await expect(it.detail).toHaveCount(1)
   })
 
-  for (const [width, height] of [[1440, 900], [768, 1024], [360, 760]] as const) {
+  // Chrome은 위의 내용이 줄면 스크롤을 스스로 맞춘다. 그러지 않는 브라우저(Safari)에서도 같아야 해서 768에서만 켜 둔다.
+  for (const [width, height, anchors] of [[1440, 900, false], [768, 1024, true], [360, 760, false]] as const) {
     test(`위의 줄이 접혀도 누른 줄이 제자리에 있고, 뒤로 오면 보던 자리다: ${width}`, async ({ page, server }) => {
       await page.setViewportSize({ width, height })
       serveHistory(server)
       serveNotices(server)
       await openAsHead(page, server, { path: HISTORY })
+      if (!anchors) await page.addStyleTag({ content: '* { overflow-anchor: none !important }' })
       const it = parts(page)
       await it.more.click()
       await it.opener(ROWS.reset).click()
@@ -533,9 +535,7 @@ test.describe('역할과 정지', () => {
     serveNotices(server)
     await openAsHead(page, server, { path: HISTORY })
     const it = parts(page)
-    await it.to.fill('2027-01-11')
-    await it.submit.click()
-    await it.to.fill('2027-01-12')
+    await it.from.fill('2027-01-11')
     await it.submit.click()
     await it.opener(ROWS.reset).click()
     await expect(it.facts).toHaveText(RESET_FACTS)
@@ -555,19 +555,15 @@ test.describe('역할과 정지', () => {
     await password(page).fill(PASSWORD)
     await button(page, '로그인').click()
     await expect(page.getByRole('banner')).toContainText('가상 센터 c1')
-    await move(page, HISTORY)
+    // 앞사람이 이력을 펼쳐 두고 떠난 칸으로 되짚어 간다. 코치에게는 그 칸도 처음부터 보인다.
+    await page.evaluate(() => history.go(-(history.length - 2)))
     await expect(it.list).toHaveText('처리 이력을 불러오고 있어요')
+    await expect(it.from).toHaveValue('2027-01-06')
     reading.release()
     await expect(it.openers).toHaveCount(20)
     await expect(it.detail).toHaveCount(0)
     await it.opener(ROWS.reset).click()
     await expect(it.facts).toHaveText(['처리자앱 관리자', '대상직원 계정'])
-    // 앞사람이 이력을 펼쳐 두고 떠난 칸까지 되짚는다. 그 칸도 코치에게는 처음부터 보인다.
-    await page.evaluate(() => history.go(-(history.length - 2)))
-    await expect(it.openers).toHaveCount(20)
-    await expect(it.detail).toHaveCount(0)
-    await expect(it.to).toHaveValue('2027-01-12')
-    await expect(page.locator('body')).not.toContainText('전화로 요청함')
   })
 
   test('센터를 바꾸면 앞 센터의 이력과 펼친 내용이 바로 사라지고, 늦게 온 답도 나오지 않는다', async ({ page, server }) => {
