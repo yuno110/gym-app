@@ -22,14 +22,13 @@ export const codeSchema = z.object({
   code: z.string().regex(/^[0-9]{6}$/, '숫자 6자리를 입력해 주세요.'),
 })
 
+export const PASSWORD_RULE = '8자 이상으로, 영문 대문자·소문자·숫자·특수문자를 모두 넣어 주세요.'
 export const WEAK_PASSWORD = '비밀번호 규칙에 맞지 않아요.'
 
 export type NewPassword = { next: string; again: string }
 
-export const newPasswordSchema = z.object({ next: z.string(), again: z.string() }).superRefine(({ next, again }, context) => {
-  const add = (field: keyof NewPassword, message: string) =>
-    context.addIssue({ code: 'custom', path: [field], message })
-
+/** 새 비밀번호와 확인 칸에서 고칠 곳. 필수 변경과 비밀번호 변경이 함께 쓴다. */
+export function checkNewPassword({ next, again }: NewPassword, add: (field: keyof NewPassword, message: string) => void) {
   const problem = passwordProblem(next)
   if (!next.trim()) add('next', '새 비밀번호를 입력해 주세요.')
   else if (problem) {
@@ -37,7 +36,11 @@ export const newPasswordSchema = z.object({ next: z.string(), again: z.string() 
   }
   if (!again.trim()) add('again', '새 비밀번호를 한 번 더 입력해 주세요.')
   else if (again !== next) add('again', '새 비밀번호와 달라요.')
-}) satisfies z.ZodType<NewPassword>
+}
+
+export const newPasswordSchema = z.object({ next: z.string(), again: z.string() }).superRefine((values, context) =>
+  checkNewPassword(values, (field, message) => context.addIssue({ code: 'custom', path: [field], message })),
+) satisfies z.ZodType<NewPassword>
 
 /** 확인 칸은 화면에서만 견주고 보내지 않는다. */
 export function toPasswordRequest({ next }: NewPassword): PasswordRequest {
