@@ -25,8 +25,6 @@ type Item = {
   need?: Need
   /** 화면을 만든 작업이 켠다. 꺼져 있으면 메뉴 어디에도 보이지 않는다. */
   ready: boolean
-  /** 로그인 뒤 첫 화면이라 화면을 만들기 전에도 보인다. ready를 켤 때 지운다. */
-  early?: true
   /** 처리를 기다리는 건수를 함께 보인다. */
   counted?: true
 }
@@ -47,7 +45,7 @@ export const CENTER_GROUPS: Group[] = [
   {
     name: '대시보드',
     icon: LayoutDashboard,
-    items: [{ name: '대시보드', path: 'dashboard', ready: false, early: true }],
+    items: [{ name: '대시보드', path: 'dashboard', ready: true }],
   },
   {
     name: '회원',
@@ -79,12 +77,12 @@ export const CENTER_GROUPS: Group[] = [
   {
     name: '센터 설정',
     icon: Settings2,
-    items: [{ name: '예약 규칙 설정', path: 'settings', need: 'head', ready: false }],
+    items: [{ name: '예약 규칙 설정', path: 'settings', need: 'head', ready: true }],
   },
   {
     name: '직원 관리',
     icon: UsersRound,
-    items: [{ name: '직원 관리', path: 'coaches', need: 'head', ready: false }],
+    items: [{ name: '직원 관리', path: 'coaches', need: 'head', ready: true }],
   },
   {
     name: '처리 이력',
@@ -170,7 +168,7 @@ function build(
   let subMenu: MenuGroup | null = null
   for (const { name, icon, items, opens } of source) {
     const links = items
-      .filter((item) => (item.ready || item.early) && allowed(item))
+      .filter((item) => item.ready && allowed(item))
       .map((item) => ({ name: item.name, to: addressOf(item.path), current: item === current, ...countOf(item.counted) }))
     const first = links.find(({ to }) => opens && to === addressOf(opens)) ?? links[0]
     if (!first) continue

@@ -6,16 +6,19 @@ import { useSession } from '@/session/session'
 export type KeptAt = (to: Path) => boolean
 
 type LeaveState = {
-  /** 저장하지 않은 입력이 있는 화면. sending이면 그 입력을 지금 보내고 있다. keptAt은 그 주소로 가면 입력이 남는지다. */
-  inputs: readonly { id: string; sending: boolean; keptAt?: KeptAt }[]
+  /** 저장하지 않은 입력이 있는 화면. sending이면 그 입력을 지금 보내고 있다. keptAt은 그 주소로 가면 입력이 남는지다. secret이면 입력이 아니라 한 번만 보이는 임시 비밀번호다. */
+  inputs: readonly { id: string; sending: boolean; keptAt?: KeptAt; secret?: true }[]
   /** 센터 전환이나 로그아웃을 하려다 물은 것. 나가기를 누르면 go를 한다. 주소를 옮기다 물은 것은 LeaveDialog가 갖는다. */
   asked: { go: () => void } | null
 }
 
 export const useLeaving = create<LeaveState>()(() => ({ inputs: [], asked: null }))
 
-/** 지금 보내고 있는 입력 말고 저장하지 않은 입력이 또 있는지. 처리 중에 나가면 그것은 사라진다. */
-export const hasOtherInput = ({ inputs }: LeaveState) => inputs.some(({ sending }) => !sending)
+/** 지금 보내고 있는 입력과 임시 비밀번호 말고 저장하지 않은 입력이 또 있는지. 나가면 그것도 사라진다. */
+export const hasOtherInput = ({ inputs }: LeaveState) => inputs.some(({ sending, secret }) => !sending && !secret)
+
+/** 나가면 임시 비밀번호를 다시 볼 수 없는지 */
+export const losesPassword = ({ inputs }: LeaveState) => inputs.some(({ secret }) => secret)
 
 /** leaveNow로 나가는 중이라 묻지 않는다. */
 let passing = false

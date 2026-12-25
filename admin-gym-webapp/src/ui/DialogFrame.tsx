@@ -21,6 +21,10 @@ export type DialogProps = {
   open: boolean
   /** Esc, 위쪽의 닫기, 바깥을 누름. 창 안에서 한 걸음 돌아가는 창은 byX가 아닐 때만 돌아간다. */
   onClose: (by: { byX: boolean }) => void
+  /**
+   * 아래쪽 버튼으로만 닫는 창이 준다. Esc를 누르면 닫는 대신 이것을 부르고, 휴대폰 위쪽의 닫기가 없다.
+   */
+  onStay?: () => void
   /** 처리 중. Esc와 닫기로 닫히지 않는다. */
   busy?: boolean
   /** 바깥을 눌러도 닫히지 않는다. */
@@ -46,7 +50,7 @@ type Props = DialogProps & {
  * 창의 틀. 화면은 PageDialog, SmallDialog, ConfirmDialog를 쓴다.
  * 여는 버튼과 창의 버튼은 창 크기에 따라 같은 자리에 온다. 여는 버튼을 두 번 누른 것이 창의 버튼을 누르지 않게 한다.
  */
-export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, children, page, staysOnOutsidePress, stage }: Props) {
+export function DialogFrame({ title, open, onClose, onStay, busy, finalFocus, footer, children, page, staysOnOutsidePress, stage }: Props) {
   /** 창이 화면에 나온 때. 창을 보고 누른 것을 한 번 받은 뒤에는 null이고 더 가르지 않는다. */
   const shownAt = useRef<number | null>(Infinity)
   function onClickCapture(event: MouseEvent) {
@@ -63,7 +67,8 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
     if (next || busy) return
     // 창이 나오거나 더 작은 내용으로 바뀌면 이어 누른 자리가 창의 바깥이 된다. 그것도 받지 않는다.
     if (reason === 'outside-press' && shownAt.current !== null && isOpeningPress(shownAt.current)) return
-    onClose({ byX: reason === 'close-press' })
+    if (onStay) onStay()
+    else onClose({ byX: reason === 'close-press' })
   }
 
   const popup = useRef<HTMLDivElement>(null)
@@ -115,7 +120,7 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
             <Dialog.Title id={titleId} className="text-gym-heading-19 font-bold">
               {title}
             </Dialog.Title>
-            {page && <Dialog.Close render={<IconButton icon={X} label="닫기" blocked={busy} className="sm:hidden" />} />}
+            {page && !onStay && <Dialog.Close render={<IconButton icon={X} label="닫기" blocked={busy} className="sm:hidden" />} />}
           </div>
           <div
             ref={scroller}

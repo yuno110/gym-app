@@ -69,6 +69,8 @@
   --text-gym-caption-12--line-height: var(--gym-caption-12-lh);
   --text-gym-heading-20: var(--gym-heading-20);
   --text-gym-heading-20--line-height: var(--gym-heading-20-lh);
+  --text-gym-figure-40: var(--gym-figure-40);
+  --text-gym-figure-40--line-height: var(--gym-figure-40-lh);
 
   /* 간격: p-gym-16, gap-gym-8 */
   --spacing-gym-2: var(--gym-space-2);
@@ -104,6 +106,9 @@
   --radius-gym-24: var(--gym-radius-24);
   --radius-gym-full: var(--gym-radius-full);
   --shadow-gym-raised: var(--gym-shadow-raised);
+
+  /* 손으로 옮겨 적는 임시 비밀번호에만 쓴다. I·l·1과 O·0이 갈리는 고정폭 글꼴 가운데 PC와 휴대폰에 이미 있는 것이다. */
+  --font-gym-secret: ui-monospace, "Cascadia Mono", Consolas, Menlo, "Roboto Mono", "Droid Sans Mono", monospace;
 }
 
 /* 입력칸과 버튼의 경계 굵기 */

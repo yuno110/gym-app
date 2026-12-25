@@ -1,3 +1,4 @@
+import { isLoginId, normalizeLoginId } from '@/lib/login-id'
 import { countChars, trimEnds } from '@/lib/text'
 
 // 칸마다의 검사. 맞으면 undefined, 틀리면 칸 아래와 위쪽 요약에 보일 말이다.
@@ -55,6 +56,15 @@ export function dateProblem(value: string, { empty, last = LAST_DATE }: { empty:
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > last) return `${last}까지의 날짜로 골라 주세요.`
   return value < FIRST_DATE ? '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.' : undefined
 }
+
+/** 새 직원 계정의 아이디. 다듬은 글자로 본다. taken은 서버가 이미 쓴다고 답한 아이디다. */
+export function loginIdProblem(value: string, taken: string | null): Problem {
+  const loginId = normalizeLoginId(value)
+  if (!loginId) return '아이디를 입력해 주세요.'
+  if (!isLoginId(loginId)) return '아이디는 영문 소문자, 숫자, 점(.), 밑줄(_), 붙임표(-)로 4~30자까지 적을 수 있어요.'
+  return loginId === taken ? LOGIN_ID_TAKEN : undefined
+}
+export const LOGIN_ID_TAKEN = '이미 쓰는 아이디예요. 다른 아이디를 입력해 주세요.'
 
 /** 틀린 칸을 zod의 결과에 더한다. */
 export function addProblem(

@@ -4,18 +4,19 @@ import { useCommands } from '@/command/command-store'
 import { ActionButton } from '@/ui/ActionButton'
 import { DIALOG_BUTTON } from '@/ui/dialog-look'
 import { SmallDialog } from '@/ui/SmallDialog'
-import { hasOtherInput, hasRunning, hasRunningHere, leaveNow, mustAsk, useLeaving } from './leave-state'
+import { hasOtherInput, hasRunning, hasRunningHere, leaveNow, losesPassword, mustAsk, useLeaving } from './leave-state'
 
 /** 나가기 확인. 화면 틀(AppFrame)에 하나만 둔다. 화면은 useLeaveGuard와 useCommand만 쓴다. */
 export function LeaveDialog() {
   const blocker = useBlocker(blocksNavigation)
   const asked = useLeaving((state) => state.asked)
   const losesInput = useLeaving(hasOtherInput)
+  const secret = useLeaving(losesPassword)
   const running = useCommands(hasRunningHere)
   const open = blocker.state === 'blocked' || asked !== null
-  /** 물은 때 처리 중이었는지. 묻는 사이 처리가 끝나도 글을 바꾸지 않는다. */
-  const [askedWhile, setAskedWhile] = useState<{ running: boolean } | null>(null)
-  if (open && !askedWhile) setAskedWhile({ running })
+  /** 물은 때 처리 중이었는지, 임시 비밀번호가 보였는지. 묻는 사이 처리가 끝나도 글을 바꾸지 않는다. */
+  const [askedWhile, setAskedWhile] = useState<{ running: boolean; secret: boolean } | null>(null)
+  if (open && !askedWhile) setAskedWhile({ running, secret })
   if (!open && askedWhile) setAskedWhile(null)
 
   const opener = useRef<Element | null>(null)
@@ -52,7 +53,7 @@ export function LeaveDialog() {
 
   return (
     <SmallDialog
-      title={askedWhile?.running ? '처리 중인 일이 있어요' : '입력한 내용이 사라져요'}
+      title={askedWhile?.running ? '처리 중인 일이 있어요' : askedWhile?.secret ? '임시 비밀번호가 사라져요' : '입력한 내용이 사라져요'}
       open={open}
       onClose={stay}
       finalFocus={() => {
@@ -65,7 +66,7 @@ export function LeaveDialog() {
       footer={
         <>
           <ActionButton tone="neutral" className={DIALOG_BUTTON} onClick={stay}>
-            {askedWhile?.running ? '기다리기' : '계속 입력하기'}
+            {askedWhile?.running ? '기다리기' : askedWhile?.secret ? '계속 보기' : '계속 입력하기'}
           </ActionButton>
           <ActionButton tone="danger-fill" className={DIALOG_BUTTON} onClick={leave}>
             나가기
@@ -76,6 +77,11 @@ export function LeaveDialog() {
       {askedWhile?.running ? (
         <>
           <p>지금 나가도 처리는 계속돼요. 결과는 이 화면에서 바로 확인할 수 없어요.</p>
+          {losesInput && <p>따로 입력하던 내용은 사라져요.</p>}
+        </>
+      ) : askedWhile?.secret ? (
+        <>
+          <p>나가면 이 임시 비밀번호를 다시 볼 수 없어요. 옮겨 적지 않았으면 비밀번호를 초기화해서 새로 만들어야 해요.</p>
           {losesInput && <p>따로 입력하던 내용은 사라져요.</p>}
         </>
       ) : (

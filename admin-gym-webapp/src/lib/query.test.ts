@@ -104,6 +104,20 @@ describe('변경이 끝난 뒤 다시 읽기', () => {
     expect(state()).toMatchObject({ data: '마지막', fetchStatus: 'idle' })
   })
 
+  test.each([['classes', true], ['classRoster', true], ['member', false], ['pendingCount', false]] as const)(
+    '%s를 다시 읽을 때 대시보드의 오늘 현황도 읽는지는 %s다',
+    async (name, rereads) => {
+      const { asked } = watch({ seed: '앞것', queryKey: queryKeys.center(1, 1, 'c1', 'todaySummary') })
+      const before = asked.length
+      rereadQueries('c2', [name])
+      await settled()
+      expect(asked).toHaveLength(before)
+      rereadQueries('c1', [name])
+      await settled()
+      expect(asked).toHaveLength(before + (rereads ? 1 : 0))
+    },
+  )
+
   test('가던 답을 기다리던 쪽은 실패하지 않고 새로 읽은 것을 받는다', async () => {
     const { observer, asked } = watch()
     const waiters = [
