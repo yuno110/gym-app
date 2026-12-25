@@ -381,6 +381,27 @@ test.describe('저장', () => {
     expect(fake.bodies()).toEqual([{ startsAt: '2027-01-15T11:00:00+09:00', endsAt: '2027-01-15T12:30:00+09:00' }])
   })
 
+  test('시작 연도를 2026으로 친 채 적은 종료가 한 해 뒤로 밀리면 확인창에서 알리고 막지는 않는다', async ({ page, server }) => {
+    const long = '수업이 24시간을 넘어요. 시작과 종료 날짜를 확인해 주세요.'
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    await fill(page, { startDate: '2026-01-15', startTime: '11:00', endDate: '2027-01-15', endTime: '12:30' })
+    await fill(page, { startDate: '2027-01-15' })
+    await expectValues(page, { endDate: '2028-01-15', endTime: '12:30' })
+    await saveButton(page).click()
+    await expect(confirm(page).getByRole('alert')).toHaveText([long])
+    await look(page, [360, 1440])
+    await resize(page, 1440)
+    await confirm(page).getByRole('button', { name: '닫기' }).click()
+    await fill(page, { endDate: '2027-01-15' })
+    await saveButton(page).click()
+    await drawn(confirm(page))
+    await expect(confirm(page).getByRole('alert')).toHaveCount(0)
+    await run(page).click()
+    await expect(toast(page)).toBeVisible()
+    expect(fake.bodies()).toEqual([{ startsAt: '2027-01-15T11:00:00+09:00', endsAt: '2027-01-15T12:30:00+09:00' }])
+  })
+
   test('시작 연도를 27로 친 채 종료 시각만 고치고 연도를 되돌리면 종료만 저장된다', async ({ page, server }) => {
     const fake = serveEdit(server)
     await openAsHead(page, server, { path: editPath('k13') })

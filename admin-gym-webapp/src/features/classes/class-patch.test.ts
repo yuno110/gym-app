@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
-  applyChanges, changeEffects, changeFacts, changesOf, classEditForm, editSchema, followEdit, isReserved, isStartMoved, needsAsk,
-  overOf, pastOf, patchOf, updateClassOf, type ClassEditForm, type EditFill,
+  applyChanges, changeEffects, changeFacts, changesOf, classEditForm, editSchema, followEdit, isLongAfter, isReserved, isStartMoved,
+  needsAsk, overOf, pastOf, patchOf, updateClassOf, type ClassEditForm, type EditFill,
 } from './class-patch'
 import type { AdminClass } from './class-phase'
 
@@ -239,6 +239,21 @@ describe('잠금과 새로 읽은 값', () => {
     expect(reread([{ endTime: '11:30' }], { ...CLS, title: 'ㄱ' }).right).toMatchObject({ endDate: '2027-01-14', endTime: '11:30' })
   })
 
+  test('시작이 틀린 동안 종료를 직접 고쳤으면 새로 읽어도 그것을 잊지 않는다', () => {
+    let form: ClassEditForm = { ...classEditForm(CLS), startDate: '0027-01-15' }
+    let { fill } = followEdit(form, 'startDate', CLS, applyChanges({}, CLS).fill)
+    form = { ...form, endDate: '2027-01-15', endTime: '12:30' }
+    fill = followEdit(form, 'endTime', CLS, fill).fill
+    expect(fill.endKept).toBe(true)
+    const now = { ...CLS, title: 'ㄱ' }
+    const read = applyChanges(changesOf(form, CLS), now, fill)
+    expect(read.fill.endKept).toBe(true)
+    const right = { ...read.form, startDate: '2027-01-15' }
+    expect({ ...right, ...followEdit(right, 'startDate', now, read.fill).set }).toMatchObject({ endDate: '2027-01-15', endTime: '12:30' })
+    // 고친 시각을 버렸으면(예약이 생겨 잠김) 기억할 것도 없다.
+    expect(applyChanges(changesOf(form, CLS), { ...now, confirmedCount: 1 }, fill).fill.endKept).toBe(false)
+  })
+
   test('예약이나 대기가 하나라도 있으면 잠긴다. 폐강이 종료보다 먼저다', () => {
     expect([isReserved(CLS), isReserved({ ...CLS, confirmedCount: 1 }), isReserved({ ...CLS, waitingCount: 1 })]).toEqual([false, true, true])
     expect(overOf(CLS, kst('2027-01-14T10:49:59'))).toBeNull()
@@ -295,6 +310,19 @@ describe('확인창', () => {
     expect(changeFacts(hide, shown)[1]).toEqual({ name: '노출', lines: ['노출', '→ 미노출'] })
     expect(changeEffects(hide)[0]).toBe('회원 앱의 수업 목록에서 사라져요.')
     expect(changeEffects({ title: 'ㄱ' })).toHaveLength(1)
+  })
+
+  test('바꾼 시각으로 24시간을 넘으면 알린다. 원래 긴 수업의 다른 칸을 고칠 때는 말하지 않는다', () => {
+    const long = (steps: Partial<ClassEditForm>[], cls = CLS) => isLongAfter(bodyOf(steps, cls), cls)
+    expect(long([{ endDate: '2027-01-15', endTime: '10:00' }])).toBe(false)
+    expect(long([{ endDate: '2027-01-15', endTime: '10:01' }])).toBe(true)
+    // 시작 연도를 2026으로 친 채 종료를 적고 시작을 바로잡은 때
+    const slip = [{ startDate: '2026-01-15' }, { endDate: '2027-01-15', endTime: '12:30' }, { startDate: '2027-01-15' }]
+    expect(edit(slip)).toMatchObject({ endDate: '2028-01-15' })
+    expect(long(slip)).toBe(true)
+    const days = { ...CLS, isVisible: true, endsAt: kst('2027-01-16T10:50:00') }
+    expect(long([{ visibility: 'hidden' }], days)).toBe(false)
+    expect(long([{ startTime: '11:00' }], days)).toBe(true)
   })
 
   test('이상한 연도의 시각도 예외 없이 보인다', () => {

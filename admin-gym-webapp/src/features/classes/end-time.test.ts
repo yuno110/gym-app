@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { endAfter, followStart, minutesBetween, settleStart, type EndFill, type Times } from './end-time'
+import { endAfter, followStart, isTooLong, minutesBetween, settleStart, type EndFill, type Times } from './end-time'
 
 const EMPTY: Times = { startDate: '', startTime: '', endDate: '', endTime: '' }
 const NONE: EndFill = { minutes: null, fixed: false, settled: { startDate: '', endDate: '' } }
@@ -112,4 +112,13 @@ describe('정해진 길이가 없을 때(직접 입력)', () => {
     expect(pickStart(endFirst, '2027-01-19', fill).end).toEqual({ endDate: '2027-01-20' })
     expect(pickStart(endFirst, '2027-01-21', fill).end).toEqual({ endDate: '2027-01-21' })
   })
+})
+
+test('24시간까지는 긴 수업이 아니고, 1분이라도 넘으면 알린다. 덜 골랐으면 세지 않는다', () => {
+  const from = '2027-01-19T19:00:00+09:00'
+  expect(isTooLong(from, '2027-01-20T19:00:00+09:00')).toBe(false)
+  expect(isTooLong(from, '2027-01-20T19:01:00+09:00')).toBe(true)
+  expect(isTooLong(from, '2028-01-19T20:00:00+09:00')).toBe(true)
+  expect(isTooLong(from, '')).toBe(false)
+  expect(isTooLong('', from)).toBe(false)
 })

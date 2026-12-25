@@ -47,7 +47,7 @@ import {
 } from './class-form'
 import { classNewSearch, readClassNewAddress, type ClassNewAddress } from './class-new-address'
 import { useCopiedClass } from './classes-queries'
-import { followStart, settleStart, type EndFill, type Times } from './end-time'
+import { followStart, isTooLong, settleStart, TOO_LONG, type EndFill, type Times } from './end-time'
 import { scheduleSearch } from './schedule-address'
 
 const OPEN = commandWords('개설')
@@ -253,6 +253,8 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
   const why = whyBlocked()
   const noteId = useId()
   const tipsId = useId()
+  const long = isTooLong(startsAt, instantOf(form.endDate, form.endTime))
+  const heads = [...(past ? [PAST] : []), ...(long ? [TOO_LONG] : [])]
   const typeName = choice.kind === 'pick' ? choice.options.find(({ id }) => id === picked)?.name : undefined
 
   return (
@@ -318,7 +320,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
                   <TimeField control={control} name="endTime" label="종료 시각" required />
                 </Fields>
                 <p aria-live="polite" className="text-gym-label-14 text-gym-muted">
-                  {endNote(fill, startsAt)}
+                  {endNote(fill, form)}
                 </p>
               </Fields>
             </Panel>
@@ -364,7 +366,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
         command={command}
         onRun={() => command.run(openClass(centerId, form))}
         words={OPEN}
-        heads={past ? [PAST] : undefined}
+        heads={heads.length > 0 ? heads : undefined}
         facts={[
           { name: '수업', lines: [form.title, typeName ?? ''] },
           { name: '강사', lines: [trimEnds(form.instructorName) ? form.instructorName : '미입력'] },
@@ -396,11 +398,12 @@ const isTime = (name: string | undefined): name is keyof Times => name !== undef
 const isPast = (instant: string) => Date.parse(instant) < Date.now()
 
 /** 종료를 어떻게 채우는지 */
-function endNote({ minutes, fixed }: EndFill, startsAt: string): string {
+function endNote({ minutes, fixed }: EndFill, { endDate, endTime }: Times): string {
   if (minutes === null) return '종료 날짜는 시작 날짜와 같게 채워요. 자정을 넘기면 바꿔 주세요.'
   if (fixed) return '종료를 직접 고쳐서 시작을 바꿔도 따라 바뀌지 않아요.'
   const length = lengthLabel(minutes)
-  return startsAt ? `시작에서 ${length} 뒤로 채웠어요.` : `시작을 고르면 종료를 ${length} 뒤로 채워요.`
+  // 시작을 잘못 쳤으면 시작이 있어도 종료를 채우지 않는다.
+  return endDate && endTime ? `시작에서 ${length} 뒤로 채웠어요.` : `시작을 고르면 종료를 ${length} 뒤로 채워요.`
 }
 
 /** 2027-01-19(화) 19:00 ~ 20:00. 날이 다르면 종료에도 날짜를 적는다. */

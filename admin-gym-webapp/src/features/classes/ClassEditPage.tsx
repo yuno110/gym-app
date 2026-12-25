@@ -42,6 +42,7 @@ import {
   EDITED,
   editSchema,
   followEdit,
+  isLongAfter,
   isReserved,
   isStartMoved,
   needsAsk,
@@ -57,6 +58,7 @@ import {
 import { endLabel, type AdminClass } from './class-phase'
 import { TextFields, TypeField, VisibilityField } from './ClassFields'
 import { useEditedClass } from './classes-queries'
+import { TOO_LONG } from './end-time'
 import { scheduleSearch, type ScheduleAddress } from './schedule-address'
 import { BUSY_WITH, SAVE, TRY_LATER, useChangedCheck, useOtherChange } from './use-class-update'
 
@@ -188,7 +190,7 @@ type FormProps = Pick<ReturnType<typeof useEditedClass>, 'isFetching' | 'reload'
 }
 
 /** 확인창에 보인 것. 창을 연 뒤 칸이나 수업이 바뀌어도 보인 그대로 보낸다. */
-type Asked = { cls: AdminClass; patch: ClassPatch; past: ReturnType<typeof pastOf> }
+type Asked = { cls: AdminClass; patch: ClassPatch; past: ReturnType<typeof pastOf>; long: boolean }
 
 function EditForm({ cls, over, isFetching, reload, reread, detail, address, titleRef }: FormProps) {
   const center = useCenterScope()!
@@ -310,7 +312,7 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
   function save(values: ClassEditForm) {
     const patch = patchOf(values, cls)
     if (!needsAsk(patch)) return send(cls, patch)
-    setAsked({ cls, patch, past: pastOf(patch, cls, Date.now()) })
+    setAsked({ cls, patch, past: pastOf(patch, cls, Date.now()), long: isLongAfter(patch, cls) })
     setAsking(true)
   }
 
@@ -345,6 +347,7 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
   const clockOff = locked ? off : { off: moved, offBy: moved ? clockId : undefined }
   // 연도를 치는 중간의 0002년 같은 값으로는 종료와 네 시각을 채우지 않는다.
   const hasStart = startOf(form, cls) !== ''
+  const heads = [...(asked?.past ? [PAST[asked.past]] : []), ...(asked?.long ? [TOO_LONG] : [])]
   const note = endKept ? (moved ? 'keptMoved' : 'keptStill') : moved && hasStart ? 'moved' : 'still'
 
   return (
@@ -460,7 +463,7 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
         command={command}
         onRun={() => asked && send(asked.cls, asked.patch)}
         words={SAVE}
-        heads={asked?.past ? [PAST[asked.past]] : undefined}
+        heads={heads.length > 0 ? heads : undefined}
         facts={asked ? changeFacts(asked.patch, asked.cls) : undefined}
         effects={asked ? { title: '저장하면', lines: changeEffects(asked.patch) } : undefined}
         rejected={refused}

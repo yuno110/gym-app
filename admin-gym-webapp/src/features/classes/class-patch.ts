@@ -8,7 +8,7 @@ import { trimEnds } from '@/lib/text'
 import type { Fact } from '@/ui/FactGrid'
 import { momentLabel, phaseOf, type AdminClass } from './class-phase'
 import { DESCRIPTION, INSTRUCTOR, instantOf, TITLE, type ClassInput } from './class-form'
-import { endAfter, isPicked, minutesBetween, type Times } from './end-time'
+import { endAfter, isPicked, isTooLong, minutesBetween, type Times } from './end-time'
 
 // 수업 수정(AW-23)의 규칙. 칸의 값과 지금 저장된 수업을 견주어 바꾼 것만 보낸다.
 
@@ -301,6 +301,12 @@ export function pastOf(patch: ClassPatch, cls: AdminClass, now: number): 'start'
   const { startsAt, endsAt } = timesAfter(patch, cls)
   if (('startsAt' in patch || patch.endsAt !== undefined) && Date.parse(endsAt) <= now) return 'end'
   return 'startsAt' in patch && Date.parse(startsAt) < now ? 'start' : null
+}
+
+/** 바꾼 시각으로 24시간을 넘는 수업이 되는지. 시각을 바꾸지 않으면 원래 긴 수업이어도 말하지 않는다. */
+export function isLongAfter(patch: ClassPatch, cls: AdminClass): boolean {
+  const { startsAt, endsAt } = timesAfter(patch, cls)
+  return ('startsAt' in patch || patch.endsAt !== undefined) && isTooLong(startsAt, endsAt)
 }
 
 /** 수업을 수정한다. 앱 관리자도 사유를 보내지 않는다. 예약한 회원의 상세에도 수업의 이름과 시각이 나온다. */

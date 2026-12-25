@@ -179,6 +179,31 @@ test.describe('입력', () => {
     await expectValues(page, { startDate: '2028-02-28', endDate: '2028-02-29' })
   })
 
+  test('24시간을 넘는 수업은 확인창에서 알리고 막지는 않는다. 이미 지난 시각도 함께 알린다', async ({ page, server }) => {
+    const long = '수업이 24시간을 넘어요. 시작과 종료 날짜를 확인해 주세요.'
+    const heads = confirm(page).getByRole('alert')
+    const fake = serveClassNew(server)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await ask(page, { endDate: '2027-01-20', endTime: '19:00' })
+    await expect(heads).toHaveCount(0)
+    await confirm(page).getByRole('button', { name: '닫기' }).click()
+    await fill(page, { endTime: '19:01' })
+    await openButton(page).click()
+    await drawn(confirm(page))
+    await expect(heads).toHaveText([long])
+    await look(page, WIDTHS)
+    await resize(page, 1440)
+    await confirm(page).getByRole('button', { name: '닫기' }).click()
+    await fill(page, { startDate: '2027-01-11', endDate: '2028-01-11' })
+    await openButton(page).click()
+    await drawn(confirm(page))
+    await expect(heads).toHaveText(['이미 지난 시각이에요. 날짜와 시각을 확인해 주세요.', long])
+    await expect(run(page)).toHaveAccessibleDescription(new RegExp(long))
+    await run(page).click()
+    await expect(page).toHaveURL(/made-class-1/)
+    expect(fake.sent()[0]).toMatchObject({ startsAt: '2027-01-11T19:00:00+09:00', endsAt: '2028-01-11T19:01:00+09:00' })
+  })
+
   test('종료 날짜를 먼저 고르고 시작 날짜를 쳐서 개설하면 고른 종료 날짜가 그대로 간다', async ({ page, server }) => {
     const fake = serveClassNew(server)
     await openAsHead(page, server, { path: CLASS_NEW })
@@ -298,6 +323,24 @@ test.describe('복사', () => {
     await typeTime(1, '1015')
     await expectValues(page, { startTime: '10:15', endDate: '2027-01-31', endTime: '11:05' })
     await expect(form(page)).toContainText('시작에서 50분 뒤로 채웠어요.')
+  })
+
+  test('시작의 연도를 잘못 쳐 종료를 채우지 못한 동안에는 채웠다고 하지 않는다', async ({ page, server }) => {
+    serveClassNew(server)
+    await openAsHead(page, server, { path: `${CLASS_NEW}?copy=k9` })
+    const waits = '시작을 고르면 종료를 50분 뒤로 채워요.'
+    const filled = '시작에서 50분 뒤로 채웠어요.'
+    await fill(page, { startTime: '11:00' })
+    await expect(form(page)).toContainText(waits)
+    for (const year of ['0027', '1999']) {
+      await fill(page, { startDate: `${year}-01-19` })
+      await expectValues(page, { startDate: `${year}-01-19`, endDate: '', endTime: '' })
+      await expect(form(page), year).toContainText(waits)
+      await expect(form(page), year).not.toContainText(filled)
+      await fill(page, { startDate: '2027-01-19' })
+      await expectValues(page, { endDate: '2027-01-19', endTime: '11:50' })
+      await expect(form(page), year).toContainText(filled)
+    }
   })
 
   test('취소하면 복사한 수업의 상세로 돌아가고, 고친 것이 있으면 먼저 묻는다', async ({ page, server }) => {

@@ -27,6 +27,11 @@ export const isPicked = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && da
 export const minutesBetween = (startsAt: string, endsAt: string) =>
   Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / MINUTE)
 
+/** 확인창에서 알릴 말. 날짜를 잘못 친 것일 수 있다. 서버가 받으므로 막지 않는다. */
+export const TOO_LONG = '수업이 24시간을 넘어요. 시작과 종료 날짜를 확인해 주세요.'
+
+export const isTooLong = (startsAt: string, endsAt: string) => Date.parse(endsAt) - Date.parse(startsAt) > DAY
+
 /** 시작에서 minutes 뒤. 시작을 덜 골랐거나 날짜 칸이 받는 마지막 날짜를 넘으면 비운다. */
 export function endAfter(startDate: string, startTime: string, minutes: number): Pick<Times, 'endDate' | 'endTime'> {
   const none = { endDate: '', endTime: '' }
