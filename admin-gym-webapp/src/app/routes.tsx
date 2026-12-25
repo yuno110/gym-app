@@ -17,6 +17,7 @@ import { NoticesPage } from '@/features/notices/NoticesPage'
 import { PassDetailPage } from '@/features/passes/PassDetailPage'
 import { PassNewPage } from '@/features/passes/PassNewPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
+import { BookingRulesPage } from '@/features/settings/BookingRulesPage'
 import { CoachesPage } from '@/features/staff/CoachesPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
@@ -114,7 +115,7 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/notices/:announcementId/edit', element: <NoticeEditPage /> },
               ]),
               need(['head'], [
-                { path: '/centers/:centerId/settings', element: notOpen('예약 규칙 설정') },
+                { path: '/centers/:centerId/settings', element: <BookingRulesPage /> },
                 { path: '/centers/:centerId/coaches', element: <CoachesPage /> },
                 { path: '/centers/:centerId/coaches/new', element: <CoachesPage creating /> },
                 { path: '/centers/:centerId/coaches/:accountId', element: <CoachesPage /> },

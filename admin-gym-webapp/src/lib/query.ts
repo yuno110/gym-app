@@ -46,6 +46,8 @@ export type QueryName =
   | 'coaches'
   // 6-2 코치 한 명
   | 'coach'
+  // 6-3 예약 규칙
+  | 'centerSettings'
 
 export type Condition = string | number | boolean | null
 

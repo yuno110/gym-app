@@ -79,7 +79,7 @@ export const CENTER_GROUPS: Group[] = [
   {
     name: '센터 설정',
     icon: Settings2,
-    items: [{ name: '예약 규칙 설정', path: 'settings', need: 'head', ready: false }],
+    items: [{ name: '예약 규칙 설정', path: 'settings', need: 'head', ready: true }],
   },
   {
     name: '직원 관리',
