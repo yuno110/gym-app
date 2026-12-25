@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { updateClass } from '../../../../contracts/generated/admin/sdk.gen.js'
 import type { ClassEditBody, ClassResult } from '../../../../contracts/generated/admin/types.gen.js'
 import type { Command } from '@/command/run-command'
-import { addProblem, dateProblem, textProblem } from '@/forms/rules'
+import { addProblem, dateProblem, FIRST_DATE, textProblem } from '@/forms/rules'
 import { dateOf, timeOf } from '@/lib/datetime'
 import { trimEnds } from '@/lib/text'
 import type { Fact } from '@/ui/FactGrid'
@@ -93,20 +93,28 @@ const isClock = (name: string): name is ClockKey => CLOCKS.some(({ key }) => key
 
 /** 시작을 옮길 때 채울 것의 기준 */
 export type EditFill = {
-  /** 수업 길이(분) */
-  minutes: number
+  /** 종료를 고쳐 새로 정한 수업 길이(분). 고치지 않았으면 null이고 저장된 길이를 쓴다. */
+  minutes: number | null
+  /** 시작이 비었거나 틀린 동안 종료를 직접 고쳤다. 길이를 모르므로 시작을 바로잡아도 종료를 그대로 둔다. */
+  endKept: boolean
   /** 시작을 옮기지 않았을 때의 네 시각. 직접 고친 값도 있다. 시작을 되돌리면 이 값으로 돌아온다. */
   clocks: Clocks
 }
 
+/** 칸에 고른 시작. 비었거나 잘못 친 날짜면 빈 글자다. 저장된 날짜는 오래됐어도 받는다. */
+export const startOf = ({ startDate, startTime }: Times, cls: AdminClass) =>
+  isPicked(startDate) || startDate === dateOf(cls.startsAt) ? instantOf(startDate, startTime) : ''
+
+/** 수업 길이(분). 잘못 친 날짜로는 세지 않는다. 0027년부터 세면 약 2,000년이 된다. */
 function lengthOf({ startDate, startTime, endDate, endTime }: Times): number | null {
+  if (!isPicked(startDate) || !isPicked(endDate)) return null
   const minutes = minutesBetween(instantOf(startDate, startTime), instantOf(endDate, endTime))
   return minutes > 0 ? minutes : null
 }
 
 /**
  * 칸 하나를 고친 뒤 함께 채울 것(set). form은 고친 뒤의 값이다. 시작을 고치면 종료를 같은 길이로 다시 채우고
- * 네 시각에는 서버가 옮길 값을 보인다. 시작을 덜 골랐으면 그대로 둔다.
+ * 네 시각에는 서버가 옮길 값을 보인다. 시작을 덜 골랐으면 그대로 둔다. 길이를 모르면 종료는 채우지 않는다.
  */
 export function followEdit(
   form: ClassEditForm,
@@ -115,19 +123,29 @@ export function followEdit(
   fill: EditFill,
 ): { fill: EditFill; set?: Partial<ClassEditForm> } {
   if (isClock(changed)) return { fill: { ...fill, clocks: clocksOf(form) } }
-  if (changed === 'endDate' || changed === 'endTime') return { fill: { ...fill, minutes: lengthOf(form) ?? fill.minutes } }
+  const startsAt = startOf(form, cls)
+  if (changed === 'endDate' || changed === 'endTime') {
+    if (!startsAt) return { fill: { ...fill, endKept: true } }
+    const minutes = lengthOf(form)
+    return { fill: minutes === null ? fill : { ...fill, minutes, endKept: false } }
+  }
   if (changed !== 'startDate' && changed !== 'startTime') return { fill }
-  const startsAt = isPicked(form.startDate) ? instantOf(form.startDate, form.startTime) : ''
   if (!startsAt) return { fill }
   const clocks = isStartMoved(form, cls) ? clocksOf(movedClocks(cls, startsAt), toField) : fill.clocks
-  return { fill, set: { ...endAfter(form.startDate, form.startTime, fill.minutes), ...clocks } }
+  const minutes = fill.endKept ? null : (fill.minutes ?? lengthOf(classEditForm(cls)))
+  return { fill, set: { ...(minutes !== null && endAfter(form.startDate, form.startTime, minutes)), ...clocks } }
 }
 
 /**
  * 지금 저장된 수업에 고치던 것을 얹는다. 화면을 열 때와, 적는 사이 수업을 새로 읽었을 때 쓴다.
  * 고치지 않은 칸은 새 값이 된다. 그사이 예약이나 대기가 생겼으면 잠기는 칸의 고친 값은 버린다.
+ * before는 새로 읽기 전의 기준이다. 시작이 틀려 길이를 셀 수 없어도 종료를 고친 것을 이어 간다.
  */
-export function applyChanges(changes: Partial<ClassEditForm>, cls: AdminClass): { form: ClassEditForm; fill: EditFill } {
+export function applyChanges(
+  changes: Partial<ClassEditForm>,
+  cls: AdminClass,
+  before?: EditFill,
+): { form: ClassEditForm; fill: EditFill } {
   const base = classEditForm(cls)
   const { title, description, instructorName, visibility } = changes
   const open = {
@@ -137,10 +155,18 @@ export function applyChanges(changes: Partial<ClassEditForm>, cls: AdminClass): 
     ...(visibility === 'shown' && { visibility }),
   }
   const form = { ...base, ...(isReserved(cls) ? open : changes) }
-  const startsAt = instantOf(form.startDate, form.startTime)
+  const startsAt = startOf(form, cls)
   const moved = isStartMoved(form, cls)
+  const timed = moved || differs(form, base, 'endDate') || differs(form, base, 'endTime')
   if (moved && startsAt) Object.assign(form, clocksOf(movedClocks(cls, startsAt), toField))
-  return { form, fill: { minutes: lengthOf(form) ?? lengthOf(base) ?? 0, clocks: clocksOf(moved ? base : form) } }
+  return {
+    form,
+    fill: {
+      minutes: timed ? (lengthOf(form) ?? before?.minutes ?? null) : null,
+      endKept: timed && (before?.endKept ?? false),
+      clocks: clocksOf(moved ? base : form),
+    },
+  }
 }
 
 type WithoutId<B> = B extends unknown ? Omit<B, 'requestId'> : never
@@ -180,7 +206,7 @@ export const needsAsk = (patch: ClassPatch) => isTimed(patch) || patch.isVisible
 
 /**
  * 칸의 검사. 시각은 바꾼 값과 바꾸지 않은 지금 값을 합친 최종값으로 본다.
- * 제목, 설명, 강사는 바꾼 칸만 본다. 상한이 생기기 전의 긴 값이나 빈 제목이 남아 있어도 다른 칸은 고칠 수 있다.
+ * 제목, 설명, 강사와 날짜의 하한은 바꾼 칸만 본다. 규칙이 생기기 전의 긴 값, 빈 제목, 오래된 날짜가 남아 있어도 다른 칸은 고칠 수 있다.
  */
 export const editSchema = (cls: AdminClass) =>
   z.custom<ClassEditForm>().superRefine((form, context) => {
@@ -197,12 +223,13 @@ export const editSchema = (cls: AdminClass) =>
     const startsAt = moved ? instantOf(startDate, startTime) : cls.startsAt
     const endsAt = endMoved ? instantOf(endDate, endTime) : cls.endsAt
     // 서버는 한국 시각 9999-12-31 자정보다 앞에 시작하는 수업만 받는다.
-    add('startDate', dateProblem(startDate, { empty: '시작 날짜를 골라 주세요.', last: '9999-12-30' }))
+    const isOld = (name: 'startDate' | 'endDate') => changes[name] === undefined && form[name] < FIRST_DATE
+    if (!isOld('startDate')) add('startDate', dateProblem(startDate, { empty: '시작 날짜를 골라 주세요.', last: '9999-12-30' }))
     if (!startTime) add('startTime', '시작 시각을 골라 주세요.')
     const isBefore = startDate !== '' && endDate !== '' && endDate < startDate
     add(
       'endDate',
-      dateProblem(endDate, { empty: '종료 날짜를 골라 주세요.' }) ??
+      (isOld('endDate') ? undefined : dateProblem(endDate, { empty: '종료 날짜를 골라 주세요.' })) ??
         (isBefore ? '종료 날짜는 시작 날짜와 같거나 뒤여야 해요.' : undefined),
     )
     if (!endTime) add('endTime', '종료 시각을 골라 주세요.')

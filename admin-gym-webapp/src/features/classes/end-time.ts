@@ -1,5 +1,5 @@
 import { addDays, dateOf, koreanInstant, timeOf } from '@/lib/datetime'
-import { LAST_DATE } from '@/forms/rules'
+import { FIRST_DATE, LAST_DATE } from '@/forms/rules'
 
 // 시작을 고르면 종료를 채운다. 날짜와 시각은 칸의 글자(YYYY-MM-DD, HH:MM)이고 덜 고른 것은 빈 글자다.
 
@@ -20,8 +20,8 @@ export type EndFill = {
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 
-/** 다 고른 날짜인지. 연도를 치는 중간의 0002년 같은 값은 아직 고르지 않은 것이다. */
-export const isPicked = (date: string) => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)
+/** 다 고른 날짜인지. 연도를 치는 중간의 0002년처럼 칸의 검사가 받지 않는 날짜는 아직 고르지 않은 것이다. */
+export const isPicked = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= FIRST_DATE
 
 /** 시작부터 종료까지의 분 */
 export const minutesBetween = (startsAt: string, endsAt: string) =>

@@ -129,6 +129,33 @@ describe('시작을 옮길 때', () => {
     expect(edit([{ startDate: '0202-01-20' }, { startDate: '2027-01-20' }])).toMatchObject({ endDate: '2027-01-20', opensAt: '2027-01-13T10:00' })
   })
 
+  // 연도를 27로만 치면 0027년이 된다. 그 시작으로 길이를 세면 바로잡을 때 종료가 4027년이 된다.
+  test('시작이 틀린 동안 직접 적은 종료는 시작을 바로잡아도 그대로다', () => {
+    const end = { endDate: '2027-01-15', endTime: '12:30' }
+    const wrong: [string, Partial<ClassEditForm>[]][] = [
+      ['연도를 27로 침', [{ startDate: '0027-01-15', startTime: '11:00' }, end, { startDate: '2027-01-15' }]],
+      ['1999년', [{ startDate: '1999-01-15', startTime: '11:00' }, end, { startDate: '2027-01-15' }]],
+      ['시작 시각을 지움', [{ startDate: '2027-01-15', startTime: '' }, end, { startTime: '11:00' }]],
+      // 바로잡으며 치는 중간의 날짜로도 길이를 세지 않는다.
+      [
+        '일까지 다시 침',
+        [{ startDate: '0027-01-20', startTime: '11:00' }, end, { startDate: '2027-01-20' }, { startDate: '2027-01-01' }, { startDate: '2027-01-15' }],
+      ],
+    ]
+    for (const [name, steps] of wrong) {
+      expect(bodyOf(steps), name).toEqual({ startsAt: sent('2027-01-15T11:00:00'), endsAt: sent('2027-01-15T12:30:00') })
+    }
+    const back = [{ startDate: '0027-01-14' }, { endTime: '11:30' }, { startDate: '2027-01-14' }]
+    expect(bodyOf(back)).toEqual({ endsAt: sent('2027-01-14T11:30:00') })
+    // 시작보다 앞이면 원래의 검사가 막는다.
+    expect(problems(edit([{ startDate: '0027-01-20' }, { endTime: '11:30' }, { startDate: '2027-01-20' }]))).toEqual({
+      endDate: '종료 날짜는 시작 날짜와 같거나 뒤여야 해요.',
+    })
+    // 시작이 맞을 때 종료를 다시 고치면 그 길이로 따라간다.
+    expect(edit([...back, { startTime: '10:10' }])).toMatchObject({ endTime: '11:30' })
+    expect(edit([...back, { endTime: '11:20' }, { startTime: '12:00' }])).toMatchObject({ endTime: '13:20' })
+  })
+
   test('칸에 보이는 네 시각은 서버가 옮기는 값과 같다. 초가 있어도 그만큼 옮긴다', () => {
     const odd = { ...CLS, startsAt: kst('2027-01-14T10:00:30'), remindAt: kst('2027-01-14T08:00:40') }
     // 서버: 새 시작(11:00:00) - 옛 시작(10:00:30) = 59분 30초
@@ -166,6 +193,24 @@ describe('검사는 합친 최종값으로 한다', () => {
     expect(problems(form)).toEqual(expected)
   })
 
+  test('바꾸지 않은 시작과 종료 날짜는 하한으로 막지 않는다. 다른 검사는 그대로다', () => {
+    const old = {
+      ...CLS,
+      startsAt: kst('1999-12-31T10:00:00'),
+      opensAt: kst('1999-12-01T10:00:00'),
+      bookingClosesAt: kst('1999-12-31T09:30:00'),
+      cancelClosesAt: kst('1999-12-31T09:00:00'),
+      remindAt: kst('1999-12-31T09:00:00'),
+    }
+    const past = { ...old, endsAt: kst('1999-12-31T10:50:00') }
+    for (const cls of [old, past]) expect(problems({ title: 'ㄱ' }, cls)).toEqual({})
+    expect(problems({ startDate: '1999-12-30' }, old)).toEqual({ startDate: YEAR })
+    expect(problems({ endDate: '1999-12-30' }, past)).toEqual({ endDate: YEAR })
+    expect(problems({ endTime: '09:50' }, past)).toEqual({ endTime: '종료 시각은 시작 시각보다 뒤여야 해요.' })
+    // 길이를 세지 않으므로 시작을 옮겨도 종료를 채우지 않는다.
+    expect(edit([{ startDate: '2027-01-13' }], old)).toMatchObject({ endDate: '2027-01-14', endTime: '10:50' })
+  })
+
   test('바꾸지 않은 옛 제목과 강사는 막지 않는다', () => {
     const old = { ...CLS, title: '', instructorName: '가'.repeat(60) }
     expect(problems({ description: 'ㄱ' }, old)).toEqual({})
@@ -174,6 +219,26 @@ describe('검사는 합친 최종값으로 한다', () => {
 })
 
 describe('잠금과 새로 읽은 값', () => {
+  test('시작이 틀린 채 새로 읽어도 종료와 네 시각이 그 연도로 옮겨지지 않는다', () => {
+    /** 시작 연도를 27로 친 채 now를 새로 읽고 연도를 바로잡는다. */
+    const reread = (steps: Partial<ClassEditForm>[], now: AdminClass) => {
+      let [form, fill] = [classEditForm(CLS), applyChanges({}, CLS).fill]
+      for (const step of [...steps, { startDate: '0027-01-14' }]) {
+        form = { ...form, ...step }
+        fill = followEdit(form, Object.keys(step)[0] as keyof ClassEditForm, CLS, fill).fill
+      }
+      const read = applyChanges(changesOf(form, CLS), now, fill)
+      const right = { ...read.form, startDate: '2027-01-14' }
+      return { read: read.form, right: { ...right, ...followEdit(right, 'startDate', now, read.fill).set } }
+    }
+    const now = { ...CLS, startsAt: kst('2027-01-14T12:00:00'), endsAt: kst('2027-01-14T13:30:00') }
+    const { read, right } = reread([], now)
+    expect(read).toEqual({ ...classEditForm(now), startDate: '0027-01-14' })
+    expect(right).toEqual(classEditForm(now))
+    // 종료를 고쳐 정한 길이는 새로 읽어도 이어진다.
+    expect(reread([{ endTime: '11:30' }], { ...CLS, title: 'ㄱ' }).right).toMatchObject({ endDate: '2027-01-14', endTime: '11:30' })
+  })
+
   test('예약이나 대기가 하나라도 있으면 잠긴다. 폐강이 종료보다 먼저다', () => {
     expect([isReserved(CLS), isReserved({ ...CLS, confirmedCount: 1 }), isReserved({ ...CLS, waitingCount: 1 })]).toEqual([false, true, true])
     expect(overOf(CLS, kst('2027-01-14T10:49:59'))).toBeNull()

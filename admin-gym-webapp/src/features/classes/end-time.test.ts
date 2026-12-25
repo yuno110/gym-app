@@ -74,6 +74,14 @@ describe('정해진 길이가 없을 때(직접 입력)', () => {
     expect(pickStart(overnight, '2028-01-19', fill).end).toEqual({ endDate: '2028-01-20' })
   })
 
+  test('시작이 받지 않는 날짜인 동안 적은 종료 날짜는 시작을 바로잡아도 그대로다', () => {
+    for (const startDate of ['0027-01-19', '1999-01-19']) {
+      const wrong = { ...EMPTY, startDate, endDate: '2027-01-20' }
+      const { fill } = followStart(wrong, 'endDate', NONE)
+      expect(pickStart(wrong, '2027-01-19', settleStart(wrong, fill)).end, startDate).toEqual({ endDate: '2027-01-20' })
+    }
+  })
+
   // 날짜 칸이 한 글자마다 주는 값. 월과 일의 첫 글자도 있는 날짜다.
   test.each([
     ['종료를 먼저 고름', '', '2027-01-19', ['', '2027-01-01', '2027-01-19'], '2027-01-19'],
