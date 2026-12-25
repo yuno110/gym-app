@@ -102,6 +102,12 @@ export function ClassEditPage({ classId, back, address }: Props) {
   const titleRef = useScreenTitle()
   const { centerId } = useCenterScope()!
   const search = scheduleSearch(address)
+  /**
+   * 권한을 다시 확인하기 전에 고치던 칸. 화면이 열릴 때 한 번 받고 비운다. 뒤로 가서 다시 열거나, 돌아온 화면이 수업을
+   * 읽지 못해 채우지 못하고 떠났으면 다음에 여는 화면은 지금 값이다.
+   */
+  const [restored] = useState(() => readClassChanges(centerId, classId))
+  useEffect(dropClassChanges, [])
   const { read, failed, isFetching, reload, reread } = useEditedClass(classId, search)
   /** 칸과 견줄 지금 값. 이 화면을 열고 새로 읽은 것이고, 다시 읽을 때마다 새 값이 된다. 비어 있으면 폼을 열지 않는다. */
   const [cls, setCls] = useState<AdminClass>()
@@ -121,6 +127,7 @@ export function ClassEditPage({ classId, back, address }: Props) {
       {cls ? (
         <EditForm
           cls={cls}
+          restored={restored}
           over={over}
           isFetching={isFetching}
           reload={reload}
@@ -182,6 +189,8 @@ function Title({ titleRef, cls }: { titleRef: TitleRef; cls?: AdminClass }) {
 
 type FormProps = Pick<ReturnType<typeof useEditedClass>, 'isFetching' | 'reload' | 'reread'> & {
   cls: AdminClass
+  /** 권한을 다시 확인하기 전에 고치던 칸 */
+  restored: Partial<ClassEditForm> | undefined
   /** 폐강했거나 끝나 폼을 거둔다. */
   over: ReturnType<typeof overOf>
   detail: Place
@@ -192,16 +201,11 @@ type FormProps = Pick<ReturnType<typeof useEditedClass>, 'isFetching' | 'reload'
 /** 확인창에 보인 것. 창을 연 뒤 칸이나 수업이 바뀌어도 보인 그대로 보낸다. */
 type Asked = { cls: AdminClass; patch: ClassPatch; past: ReturnType<typeof pastOf>; long: boolean }
 
-function EditForm({ cls, over, isFetching, reload, reread, detail, address, titleRef }: FormProps) {
+function EditForm({ cls, restored, over, isFetching, reload, reread, detail, address, titleRef }: FormProps) {
   const center = useCenterScope()!
   const { centerId } = center
   const { classId } = cls
   const navigate = useNavigate()
-
-  /** 권한을 다시 확인하기 전에 고치던 칸 */
-  const [restored] = useState(() => readClassChanges(centerId, classId))
-  // 한 번 채우면 비운다. 뒤로 가서 다시 열면 지금 값이다.
-  useEffect(dropClassChanges, [])
 
   const [start] = useState(() => applyChanges(restored ?? {}, cls))
   const fill = useRef(start.fill)

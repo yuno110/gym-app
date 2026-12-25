@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import type { AdminCentersSuccess, BookingResultSuccess, CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
-import { center, COACH, disconnect, reject, succeed } from './fake/auth'
+import { center, COACH, disconnect, HEAD, reject, succeed } from './fake/auth'
 import {
   CLOCK_NAMES, confirm, expectLocked, expectValues, field, fill, form, radio, run, saveButton, serveEdit, TIMES,
 } from './fake/class-edit'
@@ -8,7 +8,7 @@ import { openSwitch, staffCenter } from './fake/centers'
 import { AS_OF, classList, held } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
 import { leaveTo, logOut, move } from './fake/frame'
-import { button } from './fake/login'
+import { button, loginId, password, PASSWORD } from './fake/login'
 import { drawn, handStops, pressSettles } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, expectTabUncovered, look, SIZES, test } from './fake/test'
@@ -727,6 +727,68 @@ test.describe('거절과 결과 모름', () => {
     fake.editReply = null
     await saveButton(page).click()
     await expect(toast(page)).toBeVisible()
+  })
+
+  const DENIED = '수업을 저장하지 않았어요. 내용을 확인하고 다시 저장해 주세요.'
+  const NOT_READ = '수업 정보를 읽을 수 없어 수정할 수 없어요'
+
+  /** 제목과 강사를 고쳐 저장하고, 권한으로 거절돼 돌아온다. 돌아온 화면이 수업을 읽지 못하면 칸이 없다. */
+  async function saveDenied(page: Page, fake: ReturnType<typeof serveEdit>, readsAgain: boolean) {
+    await expectValues(page, { title: '강사 연습 수업', instructor: '최보기' })
+    await fill(page, { title: 'ㄱ', instructor: '박샘플' })
+    fake.editReply = denied
+    if (!readsAgain) fake.answers.info = unavailable
+    await pressSettles(page)
+    const before = fake.edits.length
+    await saveButton(page).click()
+    await expect.poll(() => fake.edits.length).toBe(before + 1)
+    await expect(page.getByRole('status').filter({ hasText: DENIED })).toBeVisible()
+    if (readsAgain) await expectValues(page, { title: 'ㄱ', instructor: '박샘플' })
+    else await expect(alert(page, NOT_READ)).toBeVisible()
+    fake.answers.info = fake.usual.info
+  }
+
+  test('거절돼 돌아온 화면을 떠나면 고치던 것은 남지 않는다. 수업을 읽지 못해 채우지 못했어도 같다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: detailPath('k13') })
+    for (const readsAgain of [true, false]) {
+      await editLink(page).click()
+      await saveDenied(page, fake, readsAgain)
+      void move(page, detailPath('k13'))
+      if (readsAgain) await leaveTo(page, detailTitle(page), '입력한 내용이 사라져요')
+      await expect(page).toHaveURL(detailPath('k13'))
+      await expect(detailTitle(page)).toBeVisible()
+    }
+    await editLink(page).click()
+
+    // 떠나지 않고 다시 읽으면 고치던 것을 채운다.
+    await saveDenied(page, fake, false)
+    await pane(page).getByRole('button', { name: '다시 시도' }).click()
+    await expectValues(page, { title: 'ㄱ', instructor: '박샘플' })
+    await expect(saveButton(page)).not.toHaveAttribute('aria-disabled')
+  })
+
+  test('거절돼 돌아온 화면에서 센터나 계정을 바꾸면 고치던 것은 남지 않는다', async ({ page, server }) => {
+    const fake = serveEdit(server, { byAppAdmin: true })
+    await openAsAppAdminInCenter(page, server, { path: editPath('k13') })
+    await saveDenied(page, fake, false)
+    for (const [from, to] of [['c1', 'c2'], ['c2', 'c1']] as const) {
+      await (await openSwitch(page, staffCenter(from))).getByRole('button', { name: new RegExp(`가상 센터 ${to}`) }).click()
+      await expect(page).toHaveURL(`/centers/${to}/classes`)
+      await expect(schedule(page)).toBeVisible()
+    }
+    await move(page, editPath('k13'))
+    await saveDenied(page, fake, false)
+
+    await logOut(page)
+    await expect(page).toHaveURL('/login')
+    server.use(HEAD)
+    await loginId(page).fill('example-head')
+    await password(page).fill(PASSWORD)
+    await button(page, '로그인').click()
+    await expect(schedule(page)).toBeVisible()
+    await move(page, editPath('k13'))
+    await expectValues(page, { title: '강사 연습 수업', instructor: '최보기' })
   })
 
   test('수업 관리 권한을 잃었으면 고치던 것을 버리고 첫 화면으로 간다', async ({ page, server }) => {
