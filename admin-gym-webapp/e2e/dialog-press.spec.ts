@@ -11,6 +11,7 @@ import { holdParts, parts as passParts, passPath, serveRevoke } from './fake/pas
 import { drawn, findOverlap, freezeAfterClick, handStops, pressTwice } from './fake/press'
 import { parts as reviewParts, useRequests } from './fake/requests'
 import { openAsHead } from './fake/session'
+import { deleteButton, editPath, runDelete, serveTemplates } from './fake/templates'
 import { expect, test } from './fake/test'
 
 // 여는 버튼을 두 번 누른 것이 보지 못한 확인창의 실행을 누르지 않는지 본다.
@@ -177,6 +178,20 @@ for (const [width, height, overlaps] of [
     const run = page.getByRole('dialog', { name: '예약 대리 취소' }).getByRole('button', { name: '예약 취소', exact: true })
     const opener = button(page, '알렉산드라 마리아 가상로바 대리 취소')
     await pressThrough(page, { opener, run, sent: () => fake.cancels.length }, overlaps)
+  })
+}
+
+// 삭제 버튼은 폼의 맨 끝에 있다. 360px에서는 하단 탭이 창의 실행 버튼 자리를 덮는다.
+for (const [width, height, overlaps] of [
+  [640, 360, true],
+  [700, 500, false],
+  [1440, 900, false],
+] as const) {
+  test(`AW-29 delete ${width}x${height}: 템플릿 삭제를 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveTemplates(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: editPath('g4') })
+    await pressThrough(page, { opener: deleteButton(page), run: runDelete(page), sent: () => fake.sent.length }, overlaps)
   })
 }
 

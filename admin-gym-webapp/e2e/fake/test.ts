@@ -65,6 +65,8 @@ const SCREEN_NAMES: Record<string, string> = {
   RequestsPage: '등록 신청',
   SchedulePage: '수업 일정',
   ClassTypesPage: '수업 종류',
+  TemplatesPage: '수업 템플릿',
+  TemplateFormPage: '템플릿 등록',
   ClassNewPage: '수업 개설',
   PassNewPage: '수강권 등록',
   PassDetailPage: '수강권 상세',
