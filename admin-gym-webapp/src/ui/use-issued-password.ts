@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import type { IssuedPassword } from '@/ui/TemporaryPasswordDialog'
+import type { IssuedPassword } from './TemporaryPasswordDialog'
 import { dropUnseen, keepUnseen, type UnseenBy } from './unseen-password'
+
+/** 생성, 초기화, 재활성화의 확인창에서 임시 비밀번호가 나온다고 미리 알리는 줄 */
+export const PASSWORD_NEXT =
+  '임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요.'
 
 type Shown = {
   issued: IssuedPassword
@@ -15,8 +19,9 @@ type Shown = {
 /**
  * 방금 받은 임시 비밀번호. 이 화면의 useState에만 있고, 창을 닫거나 띄운 주소를 떠나면 버린다.
  * 여러 주소를 한 화면이 그려 주소가 바뀌어도 화면은 남으므로, 화면이 사라지는 것만 믿지 않고 주소를 견준다.
+ * centerId는 코치의 센터다. 최고 관리자 계정이면 null이다.
  */
-export function useIssuedPassword(centerId: string) {
+export function useIssuedPassword(centerId: string | null) {
   const here = useLocation().pathname
   const [shown, setShown] = useState<Shown | null>(null)
   const issued = shown?.issued

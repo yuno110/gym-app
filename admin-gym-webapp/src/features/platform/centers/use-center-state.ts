@@ -1,9 +1,8 @@
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CenterRef, PlatformCenter } from '../../../../../contracts/generated/admin/types.gen.js'
 import { errorHandling } from '@/api/errors'
-import { dropUnknown, useCommands } from '@/command/command-store'
-import { commandKey } from '@/command/command-target'
-import { useCommand, useCommandBlock } from '@/command/use-command'
+import { dropUnknown } from '@/command/command-store'
+import { useCommand, useVersionedBlock } from '@/command/use-command'
 import { rereadQueries } from '@/lib/query'
 import { showToast } from '@/ui/show-toast'
 import { CENTER_REREADS, changedNotice, DONE, refusedNotice, stateCommand, WORDS, type StateAction } from './center-state'
@@ -35,7 +34,10 @@ export function useCenterState({ center, staleId }: Props) {
     setOpen(false)
     showToast(DONE[asked!.action])
   }, null)
-  const blocks = { suspend: useBlock('suspend', center), resume: useBlock('resume', center) }
+  const blocks = {
+    suspend: useVersionedBlock(subjectOf('suspend', centerId), center.statusVersion),
+    resume: useVersionedBlock(subjectOf('resume', centerId), center.statusVersion),
+  }
   const running = (['suspend', 'resume'] as const).find((it) => blocks[it] === 'running')
 
   const handling = state.kind === 'rejected' ? errorHandling(state.code) : null
@@ -95,17 +97,5 @@ export function useCenterState({ center, staleId }: Props) {
 
 const subjectOf = (action: StateAction, centerId: string) =>
   ({ operation: `${action}_center`, centerId, input: {} }) as const
-
-/** useCommandBlock에, 결과를 모르던 것이 보낸 버전보다 지금 버전이 올랐으면 over를 더한다. */
-function useBlock(action: StateAction, { centerId, statusVersion }: PlatformCenter) {
-  const subject = subjectOf(action, centerId)
-  const block = useCommandBlock(subject)
-  const key = commandKey(subject)
-  const sentVersion = useCommands(({ entries }) => {
-    const input = entries.find((it) => it.key === key && it.phase === 'unknown')?.command.input
-    return input && 'expectedStatusVersion' in input ? Number(input.expectedStatusVersion) : null
-  })
-  return block === 'unknown' && sentVersion !== null && statusVersion > sentVersion ? 'over' : block
-}
 
 export type CenterStateDialogState = ReturnType<typeof useCenterState>['dialog']

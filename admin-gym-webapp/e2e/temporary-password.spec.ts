@@ -5,6 +5,7 @@ import { leaveTo, move, watchFor } from './fake/frame'
 import { inHeap } from './fake/heap'
 import { button } from './fake/login'
 import { drawn, handStops } from './fake/press'
+import { everythingKept, hidePage, leaving, unseen } from './fake/secret'
 import { openAsAppAdminInCenter, openAsHead } from './fake/session'
 import {
   ack,
@@ -42,38 +43,6 @@ const madeTitle = (page: Page) => detailTitle(page, 'example-coach-5')
 const members = (page: Page) => page.getByRole('heading', { name: '회원 목록', level: 1 })
 const close = (page: Page) => secret(page).getByRole('button', { name: '닫기' })
 const copy = (page: Page) => secret(page).getByRole('button', { name: '임시 비밀번호 복사' })
-const unseen = (page: Page) => page.getByRole('alert').filter({ hasText: '임시 비밀번호를 보여 드리지 못했어요' })
-const leaving = (page: Page) => page.getByRole('dialog', { name: '임시 비밀번호가 사라져요' })
-
-/** 임시 비밀번호를 찾을 수 있는 곳을 모두 글자로 모은다. 화면의 창은 뺀다. */
-const everythingKept = (page: Page) =>
-  page.evaluate(async () => {
-    const load = <T,>(path: string) => import(path) as Promise<T>
-    const { queryClient } = await load<typeof import('../src/lib/query')>('/src/lib/query.ts')
-    const { useCommands } = await load<typeof import('../src/command/command-store')>('/src/command/command-store.ts')
-    const { useToast } = await load<typeof import('../src/ui/show-toast')>('/src/ui/show-toast.ts')
-    const { useUnseen } = await load<typeof import('../src/features/staff/unseen-password')>('/src/features/staff/unseen-password.ts')
-    const { useLeaving } = await load<typeof import('../src/forms/leave-state')>('/src/forms/leave-state.ts')
-    const { useSession } = await load<typeof import('../src/session/session')>('/src/session/session.ts')
-    return JSON.stringify([
-      queryClient.getQueryCache().getAll().map(({ queryKey, state }) => [queryKey, state]),
-      queryClient.getMutationCache().getAll().map(({ state }) => state),
-      useCommands.getState(),
-      useToast.getState(),
-      useUnseen.getState(),
-      useLeaving.getState(),
-      useSession.getState(),
-      Object.entries(localStorage),
-      Object.entries(sessionStorage),
-      history.state,
-      location.href,
-      document.title,
-      document.cookie,
-      // 나타나면 읽히는 자리. 창이 읽는 것 말고 한 번 더 읽히면 안 된다.
-      [...document.querySelectorAll('[aria-live], [role=status], [role=alert], [role=log]')].map((it) => it.textContent),
-      [...document.querySelectorAll('input, textarea')].map((it) => (it as HTMLInputElement).value),
-    ])
-  })
 
 async function openSecret(page: Page) {
   await makeCoach(page, 'example-coach-5')
@@ -408,12 +377,7 @@ test('다른 사이트로 가며 화면이 숨으면 그 자리에서 비우고,
   await openAsHead(page, server, { path: NEW_PATH })
   await openSecret(page)
   // 멈춘 화면이 그대로 되살아나므로, 숨는 일이 끝난 바로 그때 화면에 없어야 한다.
-  const hide = () =>
-    page.evaluate(() => {
-      dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
-      return document.documentElement.outerHTML
-    })
-  expect(await hide()).not.toContain(PASSWORD)
+  expect(await hidePage(page)).not.toContain(PASSWORD)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(unseen(page)).toHaveText(UNSEEN)
   await expect(madeTitle(page)).toBeFocused()
@@ -424,7 +388,7 @@ test('다른 사이트로 가며 화면이 숨으면 그 자리에서 비우고,
   await page.getByRole('link', { name: '코치 생성' }).click()
   await makeCoach(page, 'example-coach-6')
   await ack(page).check()
-  expect(await hide()).not.toContain(passwordOf(2))
+  expect(await hidePage(page)).not.toContain(passwordOf(2))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(unseen(page)).toHaveCount(0)
 })
