@@ -45,7 +45,7 @@
 | [2 회원과 수업 조회](implementation/stage-2-lookup.md) | 회원 목록·상세, 수업 일정·명단을 보기만 | 1-5 | AW-12·20, AW-13·22의 조회 | 회원을 찾고 일정과 명단을 본다 | 완료(1292853) |
 | [3 등록 승인·수업 개설·수강권 등록](implementation/stage-3-join-class-pass.md) | 회원이 예약할 수 있게 되기까지 | 2 | AW-10·11·21·24·30 | 신청 승인, 수업 열기, 수강권 등록 | 완료(feacb86) |
 | [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 완료(6d8b5fe). 앱 관리자와 실제 휴대폰 확인은 사용자가 나중에 함 |
-| [5 수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md) | 자주 이어 쓰는 업무 | 4 | AW-23·28·29·31 | 회수, 홀딩, 수업 고치기, 템플릿 | 진행 중. 5-1과 5-2는 검증 통과, 5-3은 구현했고 검증 중, 5-4는 구현했고 검증 전, 5-5~5-6은 시작 전 |
+| [5 수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md) | 자주 이어 쓰는 업무 | 4 | AW-23·28·29·31 | 회수, 홀딩, 수업 고치기, 템플릿 | 진행 중. 5-1, 5-2, 5-4는 검증 통과, 5-3은 검증에서 나온 마지막 고침까지 함, 5-5는 구현했고 검증 전, 5-6은 시작 전 |
 | [6 직원·예약 규칙·대시보드·이력](implementation/stage-6-staff-status.md) | 최고 관리자의 센터 운영 | 5 | AW-05·50·51·52·53·60 | 코치 관리, 규칙 바꾸기, 현황과 이력 보기 | 시작 전 |
 | [7 앱 관리자 업무와 계정](implementation/stage-7-platform-account.md) | 센터와 계정 관리, 내 계정 | 6 | AW-04·71·72·73·74·75·76 | 새 센터를 화면만으로 연다 | 시작 전 |
 | [8 전체 점검](implementation/stage-8-final-check.md) | 두 브라우저, 역할, 센터 전환 | 1~7 | 없음 | 완료 증거를 본다 | 시작 전 |
@@ -164,7 +164,7 @@ admin-gym-webapp/
 ├─ .env.example, README.md, vite.config.ts, playwright.config.ts
 ```
 
-- **방향** · `features`는 다른 `features`를 직접 부르지 않는다. 함께 쓰는 것은 `ui`, `forms`, `lib`로 올리고, 둘 이상의 업무가 쓰는 조회(회원 한 명 `useMember`, 수업 종류 `useClassTypes`)는 `api/shared-queries.ts`에 둔다. 예외는 이 계획에 적힌 것(예: `ClassFields.tsx`, `RuleFields.tsx`, `TemporaryPasswordDialog.tsx`)뿐이다.
+- **방향** · `features`는 다른 `features`를 직접 부르지 않는다. 함께 쓰는 것은 `ui`, `forms`, `lib`로 올리고, 둘 이상의 업무가 쓰는 조회(회원 한 명 `useMember`, 수업 종류 `useClassTypes`, 수업 템플릿 `useTemplates`)는 `api/shared-queries.ts`에 둔다. 예외는 이 계획에 적힌 것(예: `ClassFields.tsx`, `RuleFields.tsx`, `TemporaryPasswordDialog.tsx`)뿐이다.
 - 생성 코드는 `../contracts/generated/admin`에서 가져오고 고치지 않는다. 화면 파일은 생성 함수를 직접 부르지 않고 같은 폴더의 `*-queries.ts`, `api/shared-queries.ts`, 변경 훅을 거친다.
 - 단위 시험은 대상 파일 옆에 `*.test.ts`로 둔다.
 
@@ -537,6 +537,7 @@ type Outcome<R> =
 | `refused-input` | 권한으로 거절돼 본인과 소속을 다시 확인하는 동안 적던 값을 맡아 두기. 수업 관리로 여는 화면만 쓴다 | 5-3, 5-4에서 뺌 | AW-23·29 |
 | `useTargetCheck` | 변경이 409로 거절된 뒤 정지를 확인하면서 그 대상도 다시 읽기 | 4-5, 5-4에서 옮김 | AW-29·41·42 |
 | `ManageLink`, `ManageMenuItem` | 정지 센터의 직원에게는 막힌 버튼이 되는 링크 | 3-4, 5-4에서 옮김 | AW-20·22·28 |
+| `useClosedPress` | 누르자마자 닫힌 창을 이어 누른 것이 밑의 칸과 버튼에 닿지 않게 하기 | 5-5 | AW-21. 확인 없이 닫히며 입력을 드러내는 창 |
 | `useCancelBooking`, `CancelBookingDialog`, `CancelButton` | 대리 취소의 대조와 보내기, 창, 줄의 버튼 | 4-2 | AW-13·22 |
 | `PermissionPicker` | 권한 12개 고르기 | 6-1 | AW-52·53 |
 | `LoginIdField`, `TemporaryPasswordDialog` | 아이디 칸, 임시 비밀번호 | 6-1 | AW-52·53·75·76 |
