@@ -15,6 +15,7 @@ import {
   serveAccounts,
 } from './fake/accounts'
 import { disconnect, reject, succeed } from './fake/auth'
+import { held } from './fake/classes'
 import { leaveTo, move, watchFor } from './fake/frame'
 import { inHeap } from './fake/heap'
 import { button } from './fake/login'
@@ -191,14 +192,16 @@ for (const [deed, { from, at, loginId, text, send, route }] of Object.entries(DE
         await fake.usual[key](it)
         refuses = true
       }
+      const denied = held(reject(403, 'ACCESS_DENIED'))
       server.always('accounts', async (route) => {
         if (!refuses) return succeed(fake.accounts)(route)
-        await expect(secret(page)).toBeVisible()
         refuses = false
-        await reject(403, 'ACCESS_DENIED')(route)
+        await denied.answer(route)
       })
       await send(page)
-      await expect(secret(page)).toBeVisible()
+      // 거절되면 창이 바로 사라진다. 창을 본 뒤에 거절해야 놓치지 않는다.
+      await expect(secret(page)).toContainText(PASSWORD)
+      denied.release()
       await expect(secret(page)).toHaveCount(0)
       // 확인이 끝나 첫 화면이 나온 뒤에 옮긴다.
       await expect(centersTitle(page)).toBeVisible()
