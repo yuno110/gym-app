@@ -63,6 +63,7 @@ export async function expectNothingStored(page: Page) {
 const SCREEN_NAMES: Record<string, string> = {
   MembersPage: '회원 목록',
   RequestsPage: '등록 신청',
+  CoachesPage: '코치 목록',
   SchedulePage: '수업 일정',
   ClassTypesPage: '수업 종류',
   TemplatesPage: '수업 템플릿',
@@ -164,7 +165,7 @@ export async function expectReasonInView(page: Page, reason: string) {
 
 /** 실행 줄이 든 스크롤 자리. 1024px부터는 본문의 구역이고 그보다 좁으면 문서다. */
 const scroller = (page: Page) =>
-  page.locator('[data-form-bar]').evaluateHandle((bar) => {
+  page.locator('[data-form-bar]').filter({ visible: true }).evaluateHandle((bar) => {
     for (let element = bar.parentElement; element; element = element.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(element).overflowY)) return element
     }
