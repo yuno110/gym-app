@@ -12,7 +12,7 @@ import { useCommand, useCommandBlock } from '@/command/use-command'
 import { ErrorSummary } from '@/forms/ErrorSummary'
 import { FormBar } from '@/forms/FormBar'
 import { FormBody, FormPane } from '@/forms/FormLayout'
-import { askToLeave } from '@/forms/leave-state'
+import { askToLeave, watchLeaving } from '@/forms/leave-state'
 import { useLeaveGuard } from '@/forms/use-leave-guard'
 import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { dropCenterQueries, rereadQueries } from '@/lib/query'
@@ -45,10 +45,13 @@ const SAVE = commandWords('저장')
 const HOW_TO_CHECK = '다시 읽어서 현재값이 바뀌었는지 비교해 주세요.'
 /** 확정된 두 문장을 이은 것. 위쪽 안내와 실행 줄이 같은 말을 한다. */
 const LOST = `${SAVE.unknown}. ${SAVE.doNotRepeat}`
+const UNCHANGED = '바꾼 값이 없어요.'
 const DRIFT = {
   title: '그사이 예약 규칙이 바뀌었어요',
   text: '저장하지 않았어요. 새 현재값을 확인하고 다시 저장해 주세요. 입력한 값은 그대로 있어요.',
 }
+/** 적은 값이 새 현재값과 같아져 저장할 것이 없다. 확정된 문장을 이은 것이다. */
+const DRIFT_SAME = { title: DRIFT.title, text: `${SAVE.notDone} ${UNCHANGED}` }
 const TRY_LATER = { title: '잠시 문제가 생겼어요', text: `${SAVE.notDone} 잠시 뒤 다시 시도해 주세요.` }
 /** 화면의 검사는 지났지만 서버가 값을 받지 않았다. 다섯 값이 모두 지금과 같아진 때도 같은 코드다. */
 const REFUSED = {
@@ -189,10 +192,12 @@ function RulesEditor({ centerId, settings, query, lost: unsure, onReread }: Edit
 
   async function ask(values: RulesForm) {
     setStep('reading')
+    const askedToLeave = watchLeaving()
     const { data, isError } = await query.refetch()
     if (isError || !data) return setStep('failed')
     if (!isSame(data, settings)) return setStep('drift')
     setStep(null)
+    if (askedToLeave()) return
     setAsked({ form: values, now: data })
     setAsking(true)
   }
@@ -205,7 +210,8 @@ function RulesEditor({ centerId, settings, query, lost: unsure, onReread }: Edit
   // 창이 열려 있으면 결과는 창 안에 있다.
   const lost = unsure && !asking
   const refused = suspendedNotice(check, SAVE, TRY_LATER)
-  const notice = asking || lost ? undefined : (refused ?? (step === 'drift' ? DRIFT : step === 'failed' ? TRY_LATER : undefined))
+  const drift = changed ? DRIFT : DRIFT_SAME
+  const notice = asking || lost ? undefined : (refused ?? (step === 'drift' ? drift : step === 'failed' ? TRY_LATER : undefined))
   const stale = query.isError && !query.isFetching && step !== 'failed'
   const [noticeId, lostId, whyId] = [useId(), useId(), useId()]
 
@@ -214,9 +220,9 @@ function RulesEditor({ centerId, settings, query, lost: unsure, onReread }: Edit
     if (!writable || asking || step === 'reading') return undefined
     if (lost) return { text: LOST }
     if (check.blocks) return { text: noticeLine(notice)! }
+    if (!changed) return { text: UNCHANGED }
     // 막지 않으므로 줄을 붙이지 않는다(reading).
-    if (notice) return { text: noticeLine(notice)!, reading: true }
-    return changed ? undefined : { text: '바꾼 값이 없어요.' }
+    return notice && { text: noticeLine(notice)!, reading: true }
   }
   const why = whyNot()
   const blocked = !writable || lost || check.blocks || !changed
@@ -242,7 +248,8 @@ function RulesEditor({ centerId, settings, query, lost: unsure, onReread }: Edit
       <FormBody
         aria-label="예약 규칙"
         busy={!writable || running || step === 'reading'}
-        onSubmit={(event) => void handleSubmit(ask)(event)}
+        // 틀린 칸이 있으면 앞의 안내를 거두고 고칠 곳만 보인다.
+        onSubmit={(event) => void handleSubmit(ask, () => setStep(null))(event)}
       >
         <ErrorSummary control={control} setFocus={setFocus} lineOf={summaryLine} />
         <RuleFields control={control} now={settings} />

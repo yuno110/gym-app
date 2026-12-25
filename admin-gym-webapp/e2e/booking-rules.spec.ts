@@ -208,6 +208,24 @@ test.describe('예약 규칙', () => {
     expect(fake.reads).toBe(2)
   })
 
+  test('다시 읽다 권한으로 거절되면 확인한 뒤, 최고 관리자는 이 화면으로 돌아오고 코치가 됐으면 첫 화면으로 간다', async ({ page, server }) => {
+    const fake = serveSettings(server)
+    await openAsHead(page, server, { path: RULES_PATH })
+    const { cancel, reread } = rulesParts(page)
+    await expect(cancel).toHaveValue('60')
+    server.next('settings', reject(403, 'ACCESS_DENIED'))
+    fake.now = { ...RULES, cancelBeforeMin: 90 }
+    await reread.click()
+    await expect(cancel).toHaveValue('90')
+    await expect(page).toHaveURL(RULES_PATH)
+    // 예약 규칙을 볼 수 없는 코치가 됐다. 막힌 화면에 두지 않는다.
+    server.next('settings', reject(403, 'ACCESS_DENIED'))
+    server.always('centers', succeed<AdminCentersSuccess>([center('coach', ['schedule_read'])]))
+    await reread.click()
+    await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
+    await expect(page).toHaveURL(/^[^?]*\/centers\/c1\/classes(\?|$)/)
+  })
+
   test('AW-50 leave: 고친 채 다른 메뉴로 가면 묻는다', async ({ page, server }) => {
     serveSettings(server)
     await openAsHead(page, server, { path: RULES_PATH })
@@ -316,9 +334,98 @@ test.describe('저장', () => {
     fake.now = { ...RULES, cancelBeforeMin: 180 }
     await submit.click()
     await expect(alert(page, DRIFT)).toBeVisible()
+    // 저장할 것이 없으므로 다시 저장하라고 하지 않는다.
+    await expect(alert(page, DRIFT)).toHaveText(`${DRIFT}저장하지 않았어요. 바꾼 값이 없어요.`)
     await isBlocked(submit)
+    await expect(submit).toHaveAccessibleDescription('바꾼 값이 없어요.')
+    await look(page, WIDTHS)
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height })
+      await expectReasonInView(page, '바꾼 값이 없어요.')
+    }
+    // 다시 고치면 저장할 수 있다.
+    await cancel.fill('240')
+    await expect(alert(page, DRIFT)).toContainText('새 현재값을 확인하고 다시 저장해 주세요.')
+    await isOpen(submit)
     expect(fake.saved).toEqual([])
   })
+
+  test('바뀜 알림이 나온 뒤 틀린 값으로 저장을 누르면 앞의 알림을 거두고 고칠 곳만 보인다', async ({ page, server }) => {
+    const fake = serveSettings(server)
+    await openAsHead(page, server, { path: RULES_PATH })
+    const { cancel, submit } = rulesParts(page)
+    await cancel.fill('180')
+    fake.now = { ...RULES, cancelBeforeMin: 90 }
+    await submit.click()
+    await expect(alert(page, DRIFT)).toBeVisible()
+    await cancel.fill('525601')
+    await submit.click()
+    const summary = alert(page, '고칠 곳이 있어요')
+    await expect(summary).toBeFocused()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(1)
+    await expect(submit).not.toHaveAccessibleDescription(/바뀌었어요/)
+    await look(page, WIDTHS)
+    // 읽지 못했다는 안내도 같다.
+    await cancel.fill('180')
+    fake.read = unavailable
+    await submit.click()
+    await expect(alert(page, '잠시 문제가 생겼어요')).toBeVisible()
+    await cancel.fill('')
+    await submit.click()
+    await expect(summary).toBeVisible()
+    await expect(alert(page, '잠시 문제가 생겼어요')).toHaveCount(0)
+    expect(fake.saved).toEqual([])
+  })
+
+  for (const how of ['뒤로 가기', '다시 읽기'] as const) {
+    test(`저장을 누르고 읽는 사이 나가기를 물으면(${how}) 확인창을 열지 않고, 계속 입력하기면 다시 저장할 수 있다`, async ({ page, server }) => {
+      const fake = serveSettings(server)
+      await openAsHead(page, server, { path: '/centers/c1/members' })
+      await expect(members(page)).toBeVisible()
+      await move(page, RULES_PATH)
+      const { cancel, submit, reread, ask } = rulesParts(page)
+      const leaving = page.getByRole('dialog', { name: '입력한 내용이 사라져요' })
+      const askToLeave = () => (how === '뒤로 가기' ? page.goBack() : reread.click())
+      await cancel.fill('180')
+      const first = server.hold('settings')
+      await submit.click()
+      await first.arrived
+      await askToLeave()
+      await drawn(leaving)
+      first.release()
+      // 다시 읽기가 끝났다. 창 뒤의 버튼이 풀린다.
+      await expect(submit).toHaveText('저장')
+      await expect(ask).toHaveCount(0)
+      await expect(page.getByRole('dialog')).toHaveCount(1)
+      await look(page)
+      await button(page, '계속 입력하기').click()
+      await expect(leaving).toHaveCount(0)
+      await expect(cancel).toHaveValue('180')
+      await expect(ask).toHaveCount(0)
+      await handStops(page)
+      await run(await openAsk(page)).click()
+      await expect(toast(page, TOAST)).toBeVisible()
+      expect(fake.saved).toEqual([{ ...RULES, cancelBeforeMin: 180, requestId: R }])
+
+      // 읽기가 끝나기 전에 나갔으면 어디에도 확인창이 뜨지 않는다.
+      await cancel.fill('240')
+      const second = server.hold('settings')
+      await submit.click()
+      await second.arrived
+      const reads = fake.reads
+      await askToLeave()
+      await drawn(leaving)
+      await button(page, '나가기').click()
+      await expect(leaving).toHaveCount(0)
+      second.release()
+      if (how === '뒤로 가기') await expect(members(page)).toBeVisible()
+      else await expect(cancel).toHaveValue('180')
+      await expect.poll(() => fake.reads).toBeGreaterThanOrEqual(reads)
+      await page.waitForTimeout(300)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(fake.saved).toHaveLength(1)
+    })
+  }
 
   test('확인창을 열기 전에 읽지 못하면 열지도 보내지도 않고, 읽는 동안은 고치거나 다시 누를 수 없다', async ({ page, server }) => {
     const fake = serveSettings(server)
@@ -417,6 +524,10 @@ test.describe('저장', () => {
     await held.arrived
     await expect(run(ask, '저장하는 중')).toBeVisible()
     await move(page, '/centers/c1/members')
+    // 보내고 있는 값은 사라지지 않으므로 따로 입력하던 내용이 있다고 하지 않는다.
+    await expect(page.getByRole('dialog', { name: '처리 중인 일이 있어요' })).toHaveText(
+      '처리 중인 일이 있어요지금 나가도 처리는 계속돼요. 결과는 이 화면에서 바로 확인할 수 없어요.기다리기나가기',
+    )
     await leaveTo(page, members(page), '처리 중인 일이 있어요')
     await move(page, RULES_PATH)
     // 저장하기 전의 값을 다 읽었어도 열지 않는다.
