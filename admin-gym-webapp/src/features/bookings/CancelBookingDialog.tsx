@@ -6,7 +6,7 @@ import { MARK } from '@/ui/box-look'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import type { Fact } from '@/ui/FactGrid'
 import { Notice } from '@/ui/Notice'
-import { cancelEffects, type Review } from './cancel-review'
+import { cancelEffects, passOf, warningOf, type Review } from './cancel-review'
 import { CANCEL_WORDS, type AgainWhy, type CancelBooking } from './use-cancel-booking'
 
 /** 보내지 않고 다시 받을 때의 안내 */
@@ -59,7 +59,7 @@ export function CancelBookingDialog({ dialog, titleRef }: Props) {
       danger
     >
       {review?.warningRequired && (
-        <Notice tone="warn" title="횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요">
+        <Notice tone="warn" title={warningOf(review)}>
           <label className="relative inline-flex min-h-gym-touch-min cursor-pointer items-center gap-gym-8 self-start font-semibold">
             <input
               type="checkbox"
@@ -77,14 +77,14 @@ export function CancelBookingDialog({ dialog, titleRef }: Props) {
   )
 }
 
-function factsOf({ member, booking }: Review): Fact[] {
-  const { name, phone, status, passes } = member
-  const { title, startsAt, endsAt, passId } = booking
+function factsOf(review: Review): Fact[] {
+  const { name, phone, status } = review.member
+  const { title, startsAt, endsAt } = review.booking
   const facts: Fact[] = [
     { name: '회원', lines: [name, phoneLabel(phone)], chip: STATUS_CHIP[status] },
     { name: '수업', lines: [title, `${dayLabel(dateOf(startsAt))} ${timeRange(startsAt, endsAt)}`] },
   ]
-  const pass = passes?.find((it) => it.passId === passId)
+  const pass = passOf(review)
   if (pass) {
     const { remainingUses, totalUses } = pass
     const left = remainingUses === null || totalUses === null ? '무제한' : `${remainingUses} / ${totalUses}회 남음`

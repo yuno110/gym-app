@@ -66,11 +66,17 @@ const SUSPENDED_VACANCY = [
 
 type Situation = { times: ClassTimes | null; suspended: boolean; byAppAdmin: boolean }
 
-/** 예약에 쓴 수강권에 생기는 일. 수강권 조회 권한이 없으면 passes가 없어 기간제인지 모르므로 두 경우를 모두 적는다. */
-function refundOf({ member, booking }: Review): string {
-  if (!member.passes) return '예약이 취소되고 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.'
-  const pass = member.passes.find(({ passId }) => passId === booking.passId)
-  return pass?.kind === 'unlimited' ? '예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요.' : '예약이 취소되고 횟수가 1회 복구돼요.'
+/** 예약에 쓴 수강권. 수강권 조회 권한이 없으면 passes가 오지 않아 모른다. */
+export const passOf = ({ member, booking }: Review) => member.passes?.find(({ passId }) => passId === booking.passId)
+
+/** 지금 쓸 수 없는 수강권의 경고. 횟수가 복구된다는 말은 횟수제인 것을 알 때만 한다. */
+export const warningOf = (review: Review): string =>
+  passOf(review)?.kind === 'count' ? '횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요' : '이 수강권은 지금 쓸 수 없어요'
+
+/** 예약에 쓴 수강권에 생기는 일. 수강권 조회 권한이 없으면 기간제인지 모르므로 두 경우를 모두 적는다. */
+function refundOf(review: Review): string {
+  if (!review.member.passes) return '예약이 취소되고 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.'
+  return passOf(review)?.kind === 'unlimited' ? '예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요.' : '예약이 취소되고 횟수가 1회 복구돼요.'
 }
 
 /**

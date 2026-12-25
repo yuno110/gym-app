@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest'
 import type { CenterMember } from '../../../../contracts/generated/admin/types.gen.js'
-import { cancelBooking, cancelEffects, compareReview, findReview, vacancyOf, type ClassTimes, type Review } from './cancel-review'
+import {
+  cancelBooking,
+  cancelEffects,
+  compareReview,
+  findReview,
+  vacancyOf,
+  warningOf,
+  type ClassTimes,
+  type Review,
+} from './cancel-review'
 
 type Booking = CenterMember['bookings'][number]
 const booking = (more: Partial<Booking> = {}): Booking => ({
@@ -100,6 +109,15 @@ test('기간제는 횟수가 바뀌지 않는다고 하고, 예약에 쓴 수강
 
 test('수강권을 볼 수 없으면 기간제인지 몰라 두 경우를 모두 적는다', () => {
   expect(effects(review(), null)[0]).toBe('예약이 취소되고 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.')
+})
+
+test('쓸 수 없는 수강권의 경고는 횟수제인 것을 알 때만 횟수를 말한다', () => {
+  const passes = [{ passId: 'p1', kind: 'count' }, { passId: 'p2', kind: 'unlimited' }] as CenterMember['passes']
+  const it = (passId: string) => review({ member: member([], { passes }), booking: booking({ passId }) })
+  expect(warningOf(it('p1'))).toBe('횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요')
+  expect(warningOf(it('p2'))).toBe('이 수강권은 지금 쓸 수 없어요')
+  // 수강권을 볼 수 없으면 어느 쪽인지 모른다.
+  expect(warningOf(review())).toBe('이 수강권은 지금 쓸 수 없어요')
 })
 
 test('네 값을 늘 보낸다. 사유를 비우면 null이고, 결과를 묻는 입력도 같다', () => {
