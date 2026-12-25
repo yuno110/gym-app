@@ -103,7 +103,7 @@ test.describe('폐강하기', () => {
       await resize(page, width)
       await expect(opener(page)).toHaveCount(0)
       await more(page).click()
-      await expect(menu(page)).toHaveText('이 수업으로 새로 개설폐강')
+      await expect(menu(page)).toHaveText('수정이 수업으로 새로 개설폐강')
       await look(page, [width])
       await opener(page).click()
       await expect(menu(page)).toHaveCount(0)

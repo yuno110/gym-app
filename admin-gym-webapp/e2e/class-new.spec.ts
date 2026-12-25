@@ -1084,7 +1084,7 @@ test.describe('진입 버튼', () => {
       await expect(page.getByRole('link', { name: '이 수업으로 새로 개설' })).toHaveCount(0)
       await button(page, '더보기').click()
       const menu = page.getByRole('dialog', { name: '수업 더보기' })
-      await expect(menu).toHaveText('이 수업으로 새로 개설폐강')
+      await expect(menu).toHaveText('수정이 수업으로 새로 개설폐강')
       await look(page, [width])
       await page.keyboard.press('Escape')
       await expect(button(page, '더보기')).toBeFocused()
