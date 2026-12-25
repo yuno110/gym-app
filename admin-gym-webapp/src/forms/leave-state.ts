@@ -14,8 +14,8 @@ type LeaveState = {
 
 export const useLeaving = create<LeaveState>()(() => ({ inputs: [], asked: null }))
 
-/** 지금 보내고 있는 입력 말고 저장하지 않은 입력이 또 있는지. 처리 중에 나가면 그것은 사라진다. */
-export const hasOtherInput = ({ inputs }: LeaveState) => inputs.some(({ sending }) => !sending)
+/** 지금 보내고 있는 입력과 임시 비밀번호 말고 저장하지 않은 입력이 또 있는지. 나가면 그것도 사라진다. */
+export const hasOtherInput = ({ inputs }: LeaveState) => inputs.some(({ sending, secret }) => !sending && !secret)
 
 /** 나가면 임시 비밀번호를 다시 볼 수 없는지 */
 export const losesPassword = ({ inputs }: LeaveState) => inputs.some(({ secret }) => secret)

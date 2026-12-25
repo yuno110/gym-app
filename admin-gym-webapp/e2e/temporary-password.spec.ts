@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import type { CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { disconnect, reject, succeed } from './fake/auth'
 import { leaveTo, move, watchFor } from './fake/frame'
+import { inHeap } from './fake/heap'
 import { button } from './fake/login'
 import { drawn, handStops } from './fake/press'
 import { openAsAppAdminInCenter, openAsHead } from './fake/session'
@@ -13,6 +14,7 @@ import {
   COACHES_PATH,
   confirm,
   createButton,
+  detailParts,
   detailPath,
   detailTitle,
   listTitle,
@@ -442,10 +444,34 @@ test('창 뒤의 목록이 권한으로 거절돼 화면이 내려가면, 다시
   await run(page).click()
   await expect(secret(page)).toBeVisible()
   await expect(secret(page)).toHaveCount(0)
+  // 확인이 끝나면 첫 화면으로 옮긴다. 그 전에 목록으로 가면 늦게 온 첫 화면이 덮는다.
+  await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
   await move(page, COACHES_PATH)
   await expect(unseen(page)).toHaveText(UNSEEN)
   expect(await everythingKept(page)).not.toContain(PASSWORD)
 })
+
+for (const [how, from] of [['생성', NEW_PATH], ['초기화', detailPath('example-coach')], ['재활성화', detailPath('example-coach-3')]] as const) {
+  test(`${how}: 창을 닫으면 앞서 그린 화면이 붙들고 있는 메모리에도 비밀번호가 남지 않는다`, async ({ page, server }) => {
+    test.setTimeout(60_000)
+    serveCoaches(server)
+    await openAsHead(page, server, { path: from })
+    if (how === '생성') await makeCoach(page, 'example-coach-5')
+    else {
+      const { reset, resetting, submit, onning } = detailParts(page)
+      const [opener, dialog] = how === '초기화' ? [reset, resetting] : [submit, onning]
+      await opener.click()
+      await drawn(dialog)
+      await dialog.getByRole('button', { name: how, exact: true }).click()
+    }
+    await expect(secret(page)).toContainText(PASSWORD)
+    // 창이 열려 있을 때는 찾아야, 닫은 뒤 없다는 것을 믿을 수 있다.
+    expect(await inHeap(page, PASSWORD)).toBe(true)
+    await closeSecret(page)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await inHeap(page, PASSWORD)).toBe(false)
+  })
+}
 
 test('비밀번호의 글꼴은 I, l, 1과 O, 0을 가르고 글자마다 폭이 같다', async ({ page, server }) => {
   serveCoaches(server)

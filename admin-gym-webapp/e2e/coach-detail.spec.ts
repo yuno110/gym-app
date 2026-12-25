@@ -1,9 +1,9 @@
 import type { Locator, Page } from '@playwright/test'
 import type { AdminCentersSuccess, Coach, CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, disconnect, HEAD, reject, succeed } from './fake/auth'
-import { UNKNOWN } from './fake/commands'
-import { leaveTo, move, watchFor } from './fake/frame'
-import { button } from './fake/login'
+import { holdClock, passUntil, UNKNOWN } from './fake/commands'
+import { leaveTo, logOut, move, watchFor } from './fake/frame'
+import { button, loginId, password, PASSWORD } from './fake/login'
 import { drawn, handStops, pressSettles } from './fake/press'
 import { openAsAppAdminInCenter, openAsHead } from './fake/session'
 import {
@@ -17,6 +17,8 @@ import {
   detailPath,
   detailTitle,
   listTitle,
+  makeCoach,
+  NEW_PATH,
   passwordOf,
   rows,
   secret,
@@ -51,6 +53,22 @@ const toast = (page: Page, text: string) => page.getByRole('status').filter({ ha
 const runIn = (dialog: Locator, name: string) => dialog.getByRole('button', { name, exact: true })
 const isBlocked = (it: Locator) => expect(it).toHaveAttribute('aria-disabled', 'true')
 const isOpen = (it: Locator) => expect(it).not.toHaveAttribute('aria-disabled')
+
+const unseen = (page: Page) => page.getByRole('alert').filter({ hasText: '임시 비밀번호를 보여 드리지 못했어요' })
+/** 이 코치의 동작이 끝났다고 답하는 X8 */
+const doneOf = (loginId: string) =>
+  succeed<CommandResultSuccess>({ state: 'DONE', result: { accountId: `account-${loginId}` } })
+
+/** 새로고침하지 않고 로그아웃했다가 같은 계정으로 다시 로그인해 코치 목록을 연다. */
+async function logInAgain(page: Page) {
+  await logOut(page)
+  await loginId(page).fill(HEAD.loginId)
+  await password(page).fill(PASSWORD)
+  await button(page, '로그인').click()
+  await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()
+  await move(page, COACHES_PATH)
+  await expect(rows(page).first()).toBeVisible()
+}
 
 /** 여는 버튼을 누르고 창이 나온 뒤 실행까지 누른다. */
 async function go(opener: Locator, dialog: Locator, name: string) {
@@ -231,6 +249,40 @@ test.describe('권한 저장', () => {
     await go(submit, saving, '저장')
     await expect(rows(page).filter({ hasText: ON })).toContainText('맡은 업무 없음')
     expect(fake.did('permissions').at(-1)).toEqual({ expectedVersion: 2, permissions: [], requestId: R })
+  })
+
+  test('저장한 뒤 다시 읽지 못해도 저장된 것을 저장하지 않은 것으로 보이지 않는다', async ({ page, server }) => {
+    const fake = serveCoaches(server)
+    await openAsHead(page, server, { path: detailPath(ON) })
+    const { form, submit, undo, saving } = detailParts(page)
+    await box(page, '회원 조회').check()
+    fake.answers.detail = unavailable
+    await go(submit, saving, '저장')
+    await expect(toast(page, '코치 권한을 저장했어요')).toBeVisible()
+    await expect(page.getByText('새로 읽지 못했어요', { exact: true })).toBeVisible()
+    await expect(box(page, '회원 조회')).toBeChecked()
+    await expect(form.getByText('추가', { exact: true })).toHaveCount(0)
+    await isBlocked(undo)
+    // 지킬 것이 없으므로 나갈 때 묻지 않는다.
+    await rows(page).filter({ hasText: 'example-coach-4' }).click()
+    await expect(page).toHaveURL(detailPath('example-coach-4'))
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('다시 읽는 동안에는 업무를 고르거나 버튼을 누를 수 없다', async ({ page, server }) => {
+    serveCoaches(server)
+    await openAsHead(page, server, { path: detailPath(ON) })
+    const { reread, reset } = detailParts(page)
+    const held = server.hold(`account-${ON}`)
+    // 읽는 동안 보조 기술에서 숨겨지므로 자리로 누른다.
+    const spots = await Promise.all([box(page, '회원 조회'), reset].map((it) => it.boundingBox()))
+    await reread.click()
+    await held.arrived
+    for (const spot of spots) await page.mouse.click(spot!.x + spot!.width / 2, spot!.y + spot!.height / 2)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    held.release()
+    await isOpen(reset)
+    await expect(box(page, '회원 조회')).not.toBeChecked()
   })
 
   test('고치는 중에 다른 코치로 가거나 다시 읽으려 하면 묻고, 남기로 하면 고른 것이 그대로다', async ({ page, server }) => {
@@ -472,6 +524,28 @@ test.describe('초기화', () => {
     }
   })
 
+  test('고르던 업무가 있으면 체크하지 않고 나갈 때 그것도 사라진다고 알린다', async ({ page, server }) => {
+    serveCoaches(server)
+    await openAsHead(page, server, { path: COACHES_PATH })
+    await rows(page).filter({ hasText: ON }).click()
+    const { reset, resetting } = detailParts(page)
+    const leaving = page.getByRole('dialog', { name: '임시 비밀번호가 사라져요' })
+    await box(page, '회원 조회').check()
+    await go(reset, resetting, '초기화')
+    await drawn(secret(page))
+    await page.goBack()
+    await drawn(leaving)
+    await expect(leaving).toContainText('새로 만들어야 해요.따로 입력하던 내용은 사라져요.')
+    await look(page, WIDTHS)
+    await button(page, '계속 보기').click()
+    await expect(secret(page)).toContainText(passwordOf(1))
+    // 체크했으면 비밀번호는 묻지 않지만 고르던 업무는 묻는다.
+    await ack(page).check()
+    await page.goBack()
+    await leaveTo(page, listTitle(page), '입력한 내용이 사라져요')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
   test('AW-53 reset-unknown: 초기화만 막고, 다시 읽어 계정이 바뀐 것을 알면 까닭을 말하고 다시 연다', async ({ page, server }) => {
     const fake = serveCoaches(server)
     fake.answers.reset = disconnect
@@ -526,15 +600,14 @@ test.describe('초기화', () => {
     server.always('commandResult', succeed<CommandResultSuccess>({ state: 'DONE', result: { accountId: `account-${ON}` } }))
     await openAsHead(page, server, { path: detailPath(ON) })
     const { reset, resetting } = detailParts(page)
-    const unseen = page.getByRole('alert').filter({ hasText: '임시 비밀번호를 보여 드리지 못했어요' })
     const text = `임시 비밀번호를 보여 드리지 못했어요“${ON}” 비밀번호는 초기화했어요. 임시 비밀번호는 다시 볼 수 없으니, 한 번 더 초기화해서 전달해 주세요.확인했어요`
     await go(reset, resetting, '초기화')
     await expect(toast(page, '비밀번호를 초기화했어요')).toBeVisible()
-    await expect(unseen).toHaveText(text)
+    await expect(unseen(page)).toHaveText(text)
     await look(page, WIDTHS)
     await page.setViewportSize({ width: 360, height: 760 })
-    await unseen.getByRole('button', { name: '확인했어요' }).click()
-    await expect(unseen).toHaveCount(0)
+    await unseen(page).getByRole('button', { name: '확인했어요' }).click()
+    await expect(unseen(page)).toHaveCount(0)
     await expect(detailTitle(page, ON)).toBeFocused()
 
     fake.answers.reset = fake.usual.reset
@@ -548,14 +621,14 @@ test.describe('초기화', () => {
     await leaveTo(page, members(page), '처리 중인 일이 있어요')
     held.release()
     await move(page, detailPath(ON))
-    await expect(unseen).toHaveText(text)
+    await expect(unseen(page)).toHaveText(text)
     // 한 번 더 초기화해 보이면 안내를 거둔다.
     await isOpen(reset)
     await pressSettles(page)
     await go(reset, resetting, '초기화')
     await expect(secret(page)).toContainText(passwordOf(2))
     await closeSecret(page)
-    await expect(unseen).toHaveCount(0)
+    await expect(unseen(page)).toHaveCount(0)
     expect(await shown()).toBe(0)
   })
 })
@@ -662,7 +735,7 @@ test.describe('비활성화와 재활성화', () => {
     fake.answers.reactivate = disconnect
     server.always('commandResult', UNKNOWN)
     await openAsHead(page, server, { path: detailPath(OFF) })
-    const { submit, onning, reset } = detailParts(page)
+    const { submit, onning, reset, resetting } = detailParts(page)
     await go(submit, onning, '재활성화')
     await expect(onning.getByRole('alert')).toContainText('재활성화됐는지 확인하지 못했어요다시 재활성화하지 마세요.')
     await runIn(onning, '돌아가기').click()
@@ -675,6 +748,102 @@ test.describe('비활성화와 재활성화', () => {
     await expect(lost).toHaveCount(0)
     await isOpen(reset)
     await expect(submit).toHaveText('권한 저장')
+    // 보인 적 없는 임시 비밀번호가 있을 수 있다고 알린다. 초기화해서 보이면 거둔다.
+    const maybeOn = page.getByRole('alert').filter({ hasText: '앞서 보낸 재활성화가 됐을 수 있어요' })
+    await expect(maybeOn).toHaveText(
+      '앞서 보낸 재활성화가 됐을 수 있어요임시 비밀번호는 보여 드리지 못했어요. 코치가 로그인하지 못하면 비밀번호를 초기화해서 전달해 주세요.',
+    )
+    await look(page, WIDTHS)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await go(reset, resetting, '초기화')
+    await expect(secret(page)).toContainText(passwordOf(1))
+    await closeSecret(page)
+    await expect(maybeOn).toHaveCount(0)
+  })
+})
+
+test.describe('새 임시 비밀번호를 보인 뒤에 앞의 것이 끝난 것을 알아도 다시 초기화하라고 하지 않는다', () => {
+  for (const how of ['다시 로그인', '네트워크 복구'] as const) {
+    test(`재활성화의 결과를 모른 뒤 초기화함 (${how})`, async ({ page, server }) => {
+      const fake = serveCoaches(server)
+      // 서버는 처리했지만 응답이 오지 않았다.
+      fake.answers.reactivate = async (route) => {
+        fake.change(OFF, { active: true })
+        await disconnect(route)
+      }
+      server.always('commandResult', how === '다시 로그인' ? UNKNOWN : unavailable)
+      await openAsHead(page, server, { path: detailPath(OFF) })
+      const { submit, onning, reset, resetting } = detailParts(page)
+      await submit.click()
+      await drawn(onning)
+      if (how === '네트워크 복구') await holdClock(page)
+      await runIn(onning, '재활성화').click()
+      if (how === '네트워크 복구') {
+        await passUntil(page, () => server.bodies('commandResult'), 6)
+        await page.clock.resume()
+      }
+      await runIn(onning, '돌아가기').click()
+      await handStops(page)
+      await go(reset, resetting, '초기화')
+      await expect(secret(page)).toContainText(passwordOf(1))
+      await drawn(secret(page))
+      await closeSecret(page)
+
+      const asked = server.bodies('commandResult').length
+      server.always('commandResult', doneOf(OFF))
+      if (how === '다시 로그인') await logInAgain(page)
+      else await page.evaluate(() => dispatchEvent(new Event('online')))
+      await move(page, detailPath(OFF))
+      await expect(reset).toHaveAccessibleDescription('코치가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요.')
+      await expect(unseen(page)).toHaveCount(0)
+      expect(server.bodies('commandResult')).toHaveLength(asked)
+    })
+  }
+
+  test('초기화의 결과를 모른 뒤 비활성화하고 재활성화함', async ({ page, server }) => {
+    const fake = serveCoaches(server)
+    fake.answers.reset = async (route) => {
+      fake.change(ON, {})
+      await disconnect(route)
+    }
+    server.always('commandResult', UNKNOWN)
+    await openAsHead(page, server, { path: detailPath(ON) })
+    const { submit, onning, reset, resetting, off, offing } = detailParts(page)
+    await go(reset, resetting, '초기화')
+    await runIn(resetting, '돌아가기').click()
+    await expect(reset).toHaveAccessibleDescription(/^앞서 보낸 초기화가 됐을 수 있어요/)
+    await handStops(page)
+    await go(off, offing, '비활성화')
+    await expect(submit).toHaveText('재활성화')
+    await handStops(page)
+    await go(submit, onning, '재활성화')
+    await closeSecret(page)
+    server.always('commandResult', doneOf(ON))
+    await logInAgain(page)
+    await expect(unseen(page)).toHaveCount(0)
+    expect(server.bodies('commandResult')).toHaveLength(1)
+  })
+
+  test('생성의 결과를 모른 뒤 목록에서 찾아 초기화함', async ({ page, server }) => {
+    const fake = serveCoaches(server)
+    const MADE = 'example-coach-5'
+    fake.answers.create = async (route) => {
+      fake.add(coachOf(MADE))
+      await disconnect(route)
+    }
+    server.always('commandResult', UNKNOWN)
+    await openAsHead(page, server, { path: NEW_PATH })
+    await makeCoach(page, MADE)
+    await button(page, '돌아가기').click()
+    await move(page, detailPath(MADE))
+    await leaveTo(page, detailTitle(page, MADE), '입력한 내용이 사라져요')
+    const { reset, resetting } = detailParts(page)
+    await go(reset, resetting, '초기화')
+    await closeSecret(page)
+    server.always('commandResult', doneOf(MADE))
+    await logInAgain(page)
+    await expect(unseen(page)).toHaveCount(0)
+    expect(server.bodies('commandResult')).toHaveLength(1)
   })
 })
 

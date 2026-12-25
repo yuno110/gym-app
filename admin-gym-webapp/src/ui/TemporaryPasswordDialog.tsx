@@ -11,7 +11,10 @@ import { PAGE_DIALOG_BUTTON } from './dialog-look'
 import { Notice } from './Notice'
 import { PageDialog } from './PageDialog'
 
-/** 방금 만든 임시 비밀번호. 화면의 useState에만 두고 창을 닫으면 null로 비운다. 알림, 캐시, 저장소, 주소에 넣지 않는다. */
+/**
+ * 방금 만든 임시 비밀번호. 화면의 useState에만 두고 창을 닫으면 null로 비운다. 알림, 캐시, 저장소, 주소에 넣지 않는다.
+ * null로 비울 때 password도 빈 글자로 바꾼다. 앞서 그린 화면의 함수들이 이 묶음을 붙들고 있어 null만으로는 메모리에 남는다.
+ */
 export type IssuedPassword = { loginId: string; password: string }
 
 type Props = {
@@ -111,7 +114,7 @@ export function TemporaryPasswordDialog({ issued, onClose, onLost, finalFocus }:
                 {/* 줄이 바뀌는 곳에 붙임표나 빈칸이 있는 것처럼 보이지 않게 글자마다 끊는다. 브라우저의 번역에도 넘기지 않는다.
                     본문 글꼴은 I와 l이 같은 막대라 옮겨 적다 틀리므로 글꼴을 따로 쓴다. */}
                 <span ref={value} translate="no" className="min-w-0 font-gym-secret text-gym-title-26 break-all select-all">
-                  {issued.password}
+                  <Secret issued={issued} />
                 </span>
                 <ActionButton aria-label="임시 비밀번호 복사" onClick={() => void copy(issued)} className="shrink-0">
                   복사
@@ -146,4 +149,9 @@ export function TemporaryPasswordDialog({ issued, onClose, onLost, finalFocus }:
       )}
     </PageDialog>
   )
+}
+
+/** 비밀번호의 글자는 여기에서만 꺼낸다. 창을 그린 부품들이 글자가 든 내용을 들고 있지 않게 한다. */
+function Secret({ issued }: { issued: IssuedPassword }) {
+  return issued.password
 }

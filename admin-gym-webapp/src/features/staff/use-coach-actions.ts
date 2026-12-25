@@ -56,14 +56,15 @@ type Props = {
   isReading: boolean
   /** 새로 읽지 못했다는 안내의 id. 새로 읽은 값이면 비운다. */
   staleId?: string
-  password: ShownPassword
+  /** 방금 받은 임시 비밀번호를 창에 보인다. 받은 값이 든 묶음은 이 화면의 함수들이 오래 붙들므로 받지 않는다. */
+  showPassword: ShownPassword['show']
 }
 
 /**
  * 코치 상세의 네 동작. 확인창은 하나이고 한 번에 하나만 한다. 하나가 처리 중이면 나머지도 누르지 못한다.
  * 모두 읽은 버전을 함께 보내므로, 결과를 모르던 것은 다시 읽은 버전이 그보다 오르면 더는 처리될 수 없다. 그때 다시 열어 준다.
  */
-export function useCoachActions({ coach, draft, isReading, staleId, password }: Props) {
+export function useCoachActions({ coach, draft, isReading, staleId, showPassword }: Props) {
   const center = useCenterScope()!
   const { centerId, byAppAdmin } = center
   const { accountId } = coach
@@ -81,7 +82,7 @@ export function useCoachActions({ coach, draft, isReading, staleId, password }: 
     if (action === 'save' || action === 'reactivate') draft.finish()
     if ('temporaryPassword' in result) {
       const issued = { loginId: coach.loginId, password: result.temporaryPassword }
-      password.show(issued, action === 'reset' ? 'reset' : 'reactivated')
+      showPassword(issued, action === 'reset' ? 'reset' : 'reactivated')
     } else {
       // 초기화와 재활성화를 서버에 물어 알았으면 임시 비밀번호가 오지 않는다. 위쪽 안내가 초기화하라고 알린다.
       showToast(DONE[action])

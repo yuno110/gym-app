@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { IssuedPassword } from '@/ui/TemporaryPasswordDialog'
 import { dropUnseen, keepUnseen, type UnseenBy } from './unseen-password'
@@ -19,6 +19,14 @@ type Shown = {
 export function useIssuedPassword(centerId: string) {
   const here = useLocation().pathname
   const [shown, setShown] = useState<Shown | null>(null)
+  const issued = shown?.issued
+  // 앞서 그린 화면의 함수들은 이 묶음을 한동안 붙들고 있다. 값을 비워 두면 무엇이 붙들든 비밀번호는 남지 않는다.
+  useEffect(() => {
+    if (!issued) return
+    return () => {
+      issued.password = ''
+    }
+  }, [issued])
   /** 떠나지 않고 이 화면에서 닫았다. 떠났으면 새 화면의 제목이 초점을 받는다. */
   const stays = useRef(false)
   if (shown && here !== shown.at && here !== shown.from) setShown(null)

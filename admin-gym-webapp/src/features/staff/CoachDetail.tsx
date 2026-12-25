@@ -113,7 +113,7 @@ export function CoachDetail({ accountId, base, password }: Props) {
           isReading={isFetching}
           staleId={failed ? staleId : undefined}
           onReread={reread}
-          password={password}
+          showPassword={password.show}
           titleRef={titleRef}
         />
       )}

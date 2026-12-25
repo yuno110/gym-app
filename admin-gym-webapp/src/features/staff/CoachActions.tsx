@@ -87,14 +87,14 @@ type Props = {
   staleId?: string
   /** 적던 것을 두고 다시 읽는다. */
   onReread: () => void
-  password: ShownPassword
+  showPassword: ShownPassword['show']
   /** 여는 버튼이 사라지거나 막혔을 때 초점을 받을 상세의 제목 */
   titleRef: RefObject<HTMLElement | null>
 }
 
 /** AW-53의 권한 고르기와 저장, 비밀번호 초기화, 비활성화, 재활성화. 코치마다 새로 만들어지는 상세에서 쓴다. */
-export function CoachActions({ coach, draft, isReading, staleId, onReread, password, titleRef }: Props) {
-  const actions = useCoachActions({ coach, draft, isReading, staleId, password })
+export function CoachActions({ coach, draft, isReading, staleId, onReread, showPassword, titleRef }: Props) {
+  const actions = useCoachActions({ coach, draft, isReading, staleId, showPassword })
   const { writable, running, unsure, submit, isLost, blockedBy, ask, dialog } = actions
   const { active } = coach
   const { dirty } = draft
@@ -118,6 +118,8 @@ export function CoachActions({ coach, draft, isReading, staleId, onReread, passw
   }
   const text = note()
   const unchanged = active && !dirty
+  /** 재활성화의 결과를 모른 채 활성인 것을 알았다. 그 임시 비밀번호는 보인 적이 없다. */
+  const maybeOn = active && actions.isOver('reactivate')
 
   return (
     <>
@@ -134,6 +136,11 @@ export function CoachActions({ coach, draft, isReading, staleId, onReread, passw
       {lost && (
         <Notice id={actions.lostId} tone="warn" title={lostTitle} action={<ActionButton onClick={onReread}>다시 읽기</ActionButton>}>
           <p>다시 읽어서 {active ? '권한이 바뀌었는지' : '활성으로 바뀌었는지'} 확인해 주세요.</p>
+        </Notice>
+      )}
+      {maybeOn && (
+        <Notice tone="warn" title="앞서 보낸 재활성화가 됐을 수 있어요">
+          <p>임시 비밀번호는 보여 드리지 못했어요. 코치가 로그인하지 못하면 비밀번호를 초기화해서 전달해 주세요.</p>
         </Notice>
       )}
       {unsure && (

@@ -73,6 +73,36 @@ test('임시 비밀번호가 생기는 둘은 보이지 못한 것으로 적고,
   expect(kept()).toEqual([])
 })
 
+for (const action of ['save', 'reset', 'deactivate', 'reactivate'] as const) {
+  const drops = action !== 'save'
+  test(`${action}: 결과를 모르던 앞의 초기화, 재활성화, 생성을 ${drops ? '이제 처리될 수 없는 것만 버린다' : '버리지 않는다'}`, async () => {
+    const tab = await openSignedInTab(server.current, HEAD)
+    const { coachCommand } = await import('./coach-body')
+    const { createCoach } = await import('./staff-queries')
+    const of = (action: CoachAction, version: number, accountId = 'a1') =>
+      coachCommand('c1', action, { coach: { ...COACH, version, accountId }, picked: MORE })
+    // 버전 8은 방금 끝난 것(7)보다 뒤에 보낸 것이라 아직 처리될 수 있다.
+    const lost = {
+      reset6: of('reset', 6),
+      reactivate8: of('reactivate', 8),
+      other6: of('reset', 6, 'a2'),
+      deactivate6: of('deactivate', 6),
+      issue: createCoach('c1', COACH.loginId, []),
+    }
+    for (const [requestId, command] of Object.entries(lost)) {
+      server.current.next(ROUTES.save[0], lostReply)
+      server.current.next(ASK, () => success({ state: 'UNKNOWN' }))
+      tab.startCommand({ ...command, send: of('save', 1).send }, requestId, () => {})
+      const phase = () => tab.useCommands.getState().entries.find((it) => it.requestId === requestId)?.phase
+      await vi.waitFor(() => expect(phase()).toBe('unknown'))
+    }
+    // 끝난 것을 안 때 부르는 것이다.
+    of(action, 7).forget?.()
+    const left = tab.useCommands.getState().entries.map(({ requestId }) => requestId)
+    expect(left).toEqual(drops ? ['reactivate8', 'other6', 'deactivate6'] : Object.keys(lost))
+  })
+}
+
 test('사유는 앱 관리자에게만 받고, 재활성화는 권한 조합이 달라진 때만 받는다', () => {
   for (const action of ['save', 'reset', 'deactivate', 'reactivate'] as const) {
     expect(needsReason(action, false, COACH, MORE), action).toBe(false)

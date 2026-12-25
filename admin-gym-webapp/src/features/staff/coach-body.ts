@@ -7,6 +7,7 @@ import {
 import type { Coach, StaffIssued } from '../../../../contracts/generated/admin/types.gen.js'
 import { permissionNames } from '@/access/permission-rules'
 import type { Permission } from '@/access/permissions'
+import { dropUnknown } from '@/command/command-store'
 import { commandWords } from '@/command/command-words'
 import type { Command } from '@/command/run-command'
 import type { QueryName } from '@/lib/query'
@@ -46,6 +47,19 @@ export const permissionChanges = (saved: readonly Permission[], picked: readonly
 export const needsReason = (action: CoachAction, byAppAdmin: boolean, coach: Coach, picked: readonly Permission[]) =>
   byAppAdmin && (action !== 'reactivate' || !isSamePick(coach.permissions, picked))
 
+/**
+ * 이 코치의 비밀번호가 방금 바뀌었거나 계정이 꺼졌다. 그 전에 보내고 결과를 모르던 초기화, 재활성화, 생성을 버린다. 남겨 두면
+ * 나중에 끝난 것을 알았을 때 다시 초기화하라고 알려, 방금 전달한 비밀번호를 못 쓰게 만든다.
+ * 방금 끝난 것과 같거나 앞선 버전으로 보낸 것은 이제 처리될 수 없다. 뒤의 버전이면 아직 처리될 수 있으므로 남긴다.
+ * 생성은 버전이 없지만 그 아이디의 계정이 이미 있으므로 처리될 수 없다.
+ */
+function dropPast(centerId: string, { accountId, loginId, version }: Coach) {
+  const isPast = (input: object) => 'expectedVersion' in input && Number(input.expectedVersion) <= version
+  dropUnknown({ operation: 'reset_coach', centerId, input: { accountId } }, isPast)
+  dropUnknown({ operation: 'reactivate_coach', centerId, input: { accountId } }, isPast)
+  dropUnknown({ operation: 'issue_coach', centerId, input: { loginId } })
+}
+
 type Asked = {
   /** 확인창을 연 때의 코치. 그 버전을 보내 그사이 바뀌었으면 서버가 거절한다. */
   coach: Coach
@@ -56,6 +70,14 @@ type Asked = {
 
 export function coachCommand(centerId: string, action: CoachAction, { coach, picked, reason }: Asked): Command<StaffIssued> {
   const { accountId, loginId, version } = coach
+  /** 끝난 것을 알면 화면을 떠났어도 불린다. 임시 비밀번호를 보인 화면이 거둔다. */
+  const forgetPast = (how: 'reset' | 'reactivated') => {
+    const keep = keepUnseen(centerId, loginId, how)
+    return () => {
+      dropPast(centerId, coach)
+      keep()
+    }
+  }
   const path = { centerId, accountId }
   const more = reason === undefined ? {} : { reason }
   const own = { expectedVersion: version, ...more }
@@ -79,8 +101,7 @@ export function coachCommand(centerId: string, action: CoachAction, { coach, pic
         ...shared,
         operation: 'reset_coach',
         input: { accountId, ...own },
-        // 끝난 것을 알면 화면을 떠났어도 불린다. 임시 비밀번호를 보인 화면이 거둔다.
-        forget: keepUnseen(centerId, loginId, 'reset'),
+        forget: forgetPast('reset'),
         send: (options, requestId) => resetCoach({ ...options, path, body: { ...own, requestId } }),
       }
     case 'deactivate':
@@ -89,7 +110,10 @@ export function coachCommand(centerId: string, action: CoachAction, { coach, pic
         operation: 'deactivate_coach',
         input: { accountId, ...own },
         // 전에 만든 임시 비밀번호도 못 쓰게 됐으므로 초기화하라고 알릴 것이 없다.
-        forget: () => dropUnseen(centerId, loginId),
+        forget: () => {
+          dropPast(centerId, coach)
+          dropUnseen(centerId, loginId)
+        },
         send: (options, requestId) => deactivateCoach({ ...options, path, body: { ...own, requestId } }),
       }
     case 'reactivate':
@@ -97,7 +121,7 @@ export function coachCommand(centerId: string, action: CoachAction, { coach, pic
         ...shared,
         operation: 'reactivate_coach',
         input: { accountId, ...withPicked },
-        forget: keepUnseen(centerId, loginId, 'reactivated'),
+        forget: forgetPast('reactivated'),
         send: (options, requestId) => reactivateCoach({ ...options, path, body: { ...withPicked, requestId } }),
       }
   }
