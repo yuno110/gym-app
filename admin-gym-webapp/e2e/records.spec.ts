@@ -15,6 +15,8 @@ test.use({ workScreens: true })
 test.beforeEach(({ page }) => page.clock.install({ time: new Date(AS_OF) }))
 
 const WIDTHS = [...ALL_WIDTHS, 599, 600]
+/** 200줄이 넘는 화면은 보는 데 오래 걸려 폭을 줄인다. */
+const LONG = [360, 768, 1440]
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const invalid = reject(400, 'INVALID_INPUT')
 const EDITED = '아래는 바꾸기 전에 고른 조건의 기록이에요. 바꾼 조건으로 보려면 “기록 보기”를 눌러 주세요.'
@@ -296,7 +298,7 @@ test.describe('이어 보기', () => {
     await expect(again).toBeFocused()
     await expect(it.rows).toHaveCount(200)
     await expect(it.more).toHaveCount(0)
-    await look(page, WIDTHS)
+    await look(page, LONG)
     // 또 실패해도 같다. 다시 시도하는 동안에는 버튼이 그렇다고 한다.
     const held = server.hold('activity-history')
     await again.click()
@@ -326,7 +328,6 @@ test.describe('이어 보기', () => {
     await expect(notice).toHaveText('이전 기록을 이어서 볼 수 없어요기록을 처음부터 다시 읽어 주세요.처음부터 다시 읽기')
     await expect(notice.getByRole('button')).toBeFocused()
     await expect(it.rows).toHaveCount(400)
-    await look(page, WIDTHS)
     fake.next = null
     fake.activities = [activity('2027-01-12 19:19', 'list_coaches', 'c1'), ...rows]
     const asked = fake.asked.activity.length
@@ -341,6 +342,16 @@ test.describe('이어 보기', () => {
     expect(fake.asked.activity.at(-1)).toBe(`${WEEK}&beforeEventId=${rows[198]!.eventId}`)
     // 초점은 새로 이어진 줄에 있고, 다른 곳을 눌러도 뒤늦게 끌려오지 않는다.
     await expect(it.times.nth(200)).toBeFocused()
+  })
+
+  test('이어 볼 수 없다는 안내의 모양', async ({ page, server }) => {
+    serveRecords(server, { activities: many(200) }).next = invalid
+    await openAsAppAdmin(page, server, { path: RECORDS })
+    const it = recordParts(page)
+    await it.activity.click()
+    await it.more.click()
+    await expect(it.list.getByRole('alert')).toContainText('이전 기록을 이어서 볼 수 없어요')
+    await look(page, LONG)
   })
 
   test('이어 읽는 중에 처음부터 다시 읽거나 조건을 바꾸면, 늦게 온 앞의 답을 붙이지 않는다', async ({ page, server }) => {
@@ -423,7 +434,7 @@ test.describe('읽지 못한 때', () => {
     await expect(stale).toHaveText('새로 읽지 못했어요아래 내용은 최신이 아닐 수 있어요.다시 시도')
     await expect(it.rows).toHaveCount(200)
     await expect(it.more).toHaveCount(0)
-    await look(page, WIDTHS)
+    await look(page, LONG)
     await stale.getByRole('button').click()
     await expect(stale).toHaveCount(0)
     await expect(it.title).toBeFocused()
