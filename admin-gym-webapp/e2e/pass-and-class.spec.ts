@@ -19,6 +19,8 @@ const CLASS = '/centers/c1/classes/k9?date=2027-01-12&view=day'
 const NAME = '알렉산드라 마리아 가상로바'
 const BUSY = '처리 중인 일이 있어요'
 const LOSING = '입력한 내용이 사라져요'
+/** 일정을 읽은 횟수 */
+const LIST = '2027-01-12~2027-01-13'
 
 const row = (page: Page) => page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '리커버리 요가' })
 const roster = (page: Page) => page.getByRole('region', { name: '명단' })
@@ -100,6 +102,54 @@ test.describe('회수가 끝난 때의 수업 화면', () => {
     await expect(row(page)).toContainText('7/8명')
     await expect(roster(page).getByText('7/8명')).toBeVisible()
     await expect(roster(page)).not.toContainText(NAME)
+    // 버린 것과 새로 읽은 것뿐이다.
+    expect(fake.count(LIST)).toBe(2)
+  })
+
+  for (const [when, late] of [
+    ['일정이 명단보다 먼저 와도', 'roster'],
+    ['명단이 일정보다 먼저 와도', 'list'],
+    ['일정을 처음 읽는 중에 명단이 먼저 바뀌어도', 'first list'],
+  ] as const) {
+    test(`${when} 일정을 한 번만 더 읽고, 일정과 명단의 인원이 같다`, async ({ page, server }) => {
+      const fake = servePassAndClass(server)
+      await openAsHead(page, server, { path: DETAIL })
+      const slow = await sendRevoke(page, fake)
+      const name = late === 'roster' ? 'roster' : 'list'
+      const waiting = held(fake.usual[name])
+      if (late === 'first list') fake.answers.list = waiting.answer
+      await move(page, CLASS)
+      await leaveTo(page, classTitle(page), BUSY)
+      await expect(roster(page).getByText('8/8명')).toBeVisible()
+      if (late !== 'first list') await expect(row(page)).toContainText('8/8명')
+      fake.answers[name] = waiting.answer
+      slow.release()
+      if (late === 'roster') await expect(row(page)).toContainText('7/8명')
+      else await expect(roster(page).getByText('7/8명')).toBeVisible()
+      await settle(page)
+      waiting.release()
+      await expect(row(page)).toContainText('7/8명')
+      await expect(roster(page).getByText('7/8명')).toBeVisible()
+      await settle(page)
+      expect([fake.count(LIST), fake.count('roster')]).toEqual([2, 2])
+    })
+  }
+
+  test('수업을 보고 와서 회수한 뒤 돌아가면 일정을 한 번만 더 읽는다', async ({ page, server }) => {
+    const fake = servePassAndClass(server)
+    await openAsHead(page, server, { path: CLASS })
+    await expect(row(page)).toContainText('8/8명')
+    await expect(roster(page)).toContainText(NAME)
+    await move(page, DETAIL)
+    const slow = await sendRevoke(page, fake)
+    slow.release()
+    await expect(parts(page).toast).toBeVisible()
+    await move(page, CLASS)
+    await expect(row(page)).toContainText('7/8명')
+    await expect(roster(page).getByText('7/8명')).toBeVisible()
+    await expect(roster(page)).not.toContainText(NAME)
+    await settle(page)
+    expect([fake.count(LIST), fake.count('roster')]).toEqual([2, 2])
   })
 
   test('다 읽어 보고 있으면 누르지 않아도 바뀌고, 읽어 두고 떠난 화면은 돌아왔을 때 새 인원이다', async ({ page, server }) => {
@@ -113,6 +163,7 @@ test.describe('회수가 끝난 때의 수업 화면', () => {
     slow.release()
     await expect(row(page)).toContainText('7/8명')
     await expect(roster(page)).not.toContainText(NAME)
+    expect(fake.count(LIST)).toBe(2)
 
     // 다른 사람이 취소했다. 회원 화면을 거쳐 돌아오면 새로 읽는다.
     await move(page, MEMBER)
