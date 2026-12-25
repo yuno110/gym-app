@@ -223,6 +223,11 @@
   outline-offset: var(--gym-focus-offset);
 }
 
+/* 되살아난 화면을 확인하는 동안(RestoredCheck) 앞 화면과 열려 있던 창을 숨긴다. 보던 자리와 입력은 그대로 남는다. */
+body:has(> [data-restored-check]) > :not([data-restored-check]) {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

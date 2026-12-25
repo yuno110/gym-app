@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
 let shownBefore = false
+/** 가장 나중에 나온 화면이나 상세의 제목 */
+let latest: HTMLElement | null = null
 
 /**
  * 화면이 바뀌면 제목으로 초점을 옮긴다. 제목에 ref와 tabIndex={-1}을 준다.
@@ -11,9 +13,17 @@ export function useScreenTitle(focusTitle = true) {
   const [isFirst] = useState(() => !shownBefore)
   useEffect(() => {
     shownBefore = true
+    latest = ref.current
     if (focusTitle && !isFirst) ref.current?.focus()
   }, [focusTitle, isFirst])
   return ref
+}
+
+/** 보던 화면의 제목에 초점을 둔다. 그 제목이 이미 없으면 false다. */
+export function focusLatestTitle(): boolean {
+  if (!latest?.isConnected) return false
+  latest.focus({ preventScroll: true })
+  return true
 }
 
 /** 제목(h1)이 없는 화면이 보였다고 적는다. 그다음 화면은 처음 보이는 화면이 아니므로 제목이 초점을 받는다. */

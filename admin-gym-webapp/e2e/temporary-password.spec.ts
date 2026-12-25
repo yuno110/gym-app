@@ -5,6 +5,7 @@ import { leaveTo, move, watchFor } from './fake/frame'
 import { inHeap } from './fake/heap'
 import { button } from './fake/login'
 import { drawn, handStops } from './fake/press'
+import { comeBack } from './fake/restored'
 import { openAsAppAdminInCenter, openAsHead } from './fake/session'
 import {
   ack,
@@ -414,6 +415,7 @@ test('다른 사이트로 가며 화면이 숨으면 그 자리에서 비우고,
       return document.documentElement.outerHTML
     })
   expect(await hide()).not.toContain(PASSWORD)
+  await comeBack(page)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(unseen(page)).toHaveText(UNSEEN)
   await expect(madeTitle(page)).toBeFocused()
@@ -425,6 +427,8 @@ test('다른 사이트로 가며 화면이 숨으면 그 자리에서 비우고,
   await makeCoach(page, 'example-coach-6')
   await ack(page).check()
   expect(await hide()).not.toContain(passwordOf(2))
+  await comeBack(page)
+  await expect(detailTitle(page, 'example-coach-6')).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(unseen(page)).toHaveCount(0)
 })

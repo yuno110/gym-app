@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
-import { center, disconnected, failure, HEAD, OTHER, unavailable, type Account } from './fake-server'
-import { openTab, setupFakeServer } from './test-tab'
+import { APP_ADMIN, center, disconnected, failure, HEAD, OTHER, success, unavailable, type Account } from './fake-server'
+import { openSignedInTab, openTab, setupFakeServer } from './test-tab'
 
 const REFRESH = 'POST /auth/refresh'
 const ME = 'GET /auth/me'
@@ -167,4 +167,102 @@ test('계정이 바뀐 신호는 푼 처리기에 가지 않는다', async () =>
   await tab.refreshAccess()
   expect(kept).toHaveBeenCalledOnce()
   expect(removed).not.toHaveBeenCalled()
+})
+
+/** 다른 탭에서 바꾼 뒤 되살아난 화면이 확인한다. 앞에 받은 토큰은 아직 만료되지 않았다. */
+async function restore(before: Account, change: () => void = () => {}) {
+  const tab = await openSignedInTab(server.current, before)
+  const { view, sessionNo } = { view: tab.view(), sessionNo: tab.sessionNo() }
+  change()
+  return { tab, view, sessionNo, result: await tab.checkRestored() }
+}
+
+test('되살아난 화면: 같은 계정과 센터면 화면을 내리지 않고, 정지 여부는 새로 읽은 것에 맞춘다', async () => {
+  const { tab, view, sessionNo, result } = await restore(HEAD)
+  expect(result).toBe('same')
+  expect(tab.view()).toEqual(view)
+  expect(tab.sessionNo()).toBe(sessionNo)
+  expect(server.current.routes()).toEqual([REFRESH, CENTERS])
+
+  const suspended = { ...center('c1', 'head'), centerStatus: 'suspended' as const, statusVersion: 2 }
+  server.current.next(CENTERS, () => success([suspended]))
+  expect(await tab.checkRestored()).toBe('same')
+  expect(tab.view()).toEqual({ ...view, centers: [suspended] })
+})
+
+test('되살아난 화면: 앱 관리자는 소속을 묻지 않고, 고른 센터가 그대로다', async () => {
+  const tab = await openSignedInTab(server.current, APP_ADMIN)
+  tab.chooseCenter({ centerId: 'c1', name: '가상 센터 c1', centerStatus: 'active' })
+  expect(await tab.checkRestored()).toBe('same')
+  expect(server.current.routes()).toEqual([REFRESH])
+  expect(tab.useCenterSelection.getState().center?.centerId).toBe('c1')
+})
+
+test('되살아난 화면: 다른 탭에서 계정이 바뀌었으면 앞 자료를 지우고 새 계정으로 다시 연다', async () => {
+  const { tab, sessionNo, result } = await restore(HEAD, () => server.current.signIn(OTHER))
+  expect(result).toBe('left')
+  expect(tab.sessionNo()).toBe(sessionNo + 1)
+  await vi.waitFor(() => expect(tab.view()).toMatchObject({ phase: 'ready', loginId: OTHER.loginId, home: '/centers/c2/classes' }))
+})
+
+test('되살아난 화면: 떠나기 전에 보낸 갱신의 답을 믿지 않고 새로 묻는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const held = server.current.hold(REFRESH)
+  const before = tab.refreshAccess()
+  await held.arrived
+  const checking = tab.checkRestored()
+  held.release()
+  await before
+  expect(await checking).toBe('same')
+  expect(server.current.routes()).toEqual([REFRESH, REFRESH, CENTERS])
+})
+
+test.each<[string, Account['centers']]>([
+  ['센터', [center('c2', 'head')]],
+  ['역할', [center('c1', 'coach')]],
+  ['없어진 소속', []],
+])('되살아난 화면: 같은 계정이라도 %s이 달라졌으면 갈래부터 다시 한다', async (_, centers) => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const restarted = vi.fn()
+  tab.onEntryRestart(restarted)
+  tab.queryClient.setQueryData(['center', tab.sessionNo(), 0, 'c1', 'activity', 'e1'], { reason: '앞 내용' })
+  for (let time = 0; time < 2; time++) server.current.next(CENTERS, () => success(centers))
+  expect(await tab.checkRestored()).toBe('left')
+  expect(restarted).toHaveBeenCalledOnce()
+  expect(tab.view().phase).toBe('checking')
+  expect(tab.queryClient.getQueryCache().getAll()).toEqual([])
+  await vi.waitFor(() => expect(tab.view()).toMatchObject({ phase: 'ready', centers }))
+})
+
+test('되살아난 화면: 권한의 차례만 다르면 같은 것이고, 하나라도 다르면 갈래부터 다시 한다', async () => {
+  const coach = staff(center('c1', 'coach', ['member_read', 'schedule_read']))
+  const tab = await openSignedInTab(server.current, coach)
+  server.current.next(CENTERS, () => success([center('c1', 'coach', ['schedule_read', 'member_read'])]))
+  expect(await tab.checkRestored()).toBe('same')
+  const less = [center('c1', 'coach', ['schedule_read'])]
+  for (let time = 0; time < 2; time++) server.current.next(CENTERS, () => success(less))
+  expect(await tab.checkRestored()).toBe('left')
+  await vi.waitFor(() => expect(tab.view()).toMatchObject({ phase: 'ready', centers: less }))
+})
+
+test('되살아난 화면: 로그인이 끝났으면 로그인 화면으로 간다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  server.current.next(REFRESH, () => failure(401, 'SESSION_INVALID'))
+  expect(await tab.checkRestored()).toBe('left')
+  expect(tab.view()).toEqual({ phase: 'signed-out', reason: 'expired' })
+})
+
+test.each([
+  ['갱신 503', REFRESH, unavailable],
+  ['갱신 응답 없음', REFRESH, disconnected],
+  ['소속 503', CENTERS, unavailable],
+  ['소속 응답 없음', CENTERS, disconnected],
+])('되살아난 화면: %s이면 모른다고 하고 화면은 내리지 않으며, 다시 확인할 수 있다', async (_, route, responder) => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const before = tab.view()
+  server.current.next(route, responder)
+  expect(await tab.checkRestored()).toBe('failed')
+  expect(tab.view()).toEqual(before)
+  expect(await tab.checkRestored()).toBe('same')
+  expect(tab.view()).toEqual(before)
 })
