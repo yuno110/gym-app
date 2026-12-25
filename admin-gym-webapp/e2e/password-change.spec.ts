@@ -272,27 +272,48 @@ for (const [name, answer] of [
   })
 }
 
-for (const [name, answer, field, message, values] of [
-  ['REAUTH_REQUIRED', reject(403, 'REAUTH_REQUIRED'), now, '아직 바꾸지 않았어요. 지금 비밀번호를 다시 입력해 주세요.', ['', NEW, NEW]],
-  ['STATE_CHANGED', reject(409, 'STATE_CHANGED'), now, '그사이 비밀번호가 바뀌었어요. 바뀐 비밀번호를 입력해 주세요.', ['', NEW, NEW]],
-  ['PASSWORD_REUSED', reject(400, 'PASSWORD_REUSED'), next, '지금 비밀번호와 다르게 정해 주세요.', [PASSWORD, NEW, NEW]],
-  ['INVALID_INPUT', reject(400, 'INVALID_INPUT'), next, '비밀번호 규칙에 맞지 않아요.', [PASSWORD, '', '']],
+for (const [status, code] of [
+  [403, 'REAUTH_REQUIRED'],
+  [409, 'STATE_CHANGED'],
+  [400, 'PASSWORD_REUSED'],
 ] as const) {
-  test(`AW-04 password 저장 거절: ${name}이면 그 칸을 다시 받는다`, async ({ page, server }) => {
-    server.next('password', answer)
-    await openAndChange(page, server)
-    await expect(alert(page)).toHaveText(message)
-    await expect(field(page)).toBeFocused()
-    await expect(field(page)).toHaveAttribute('aria-invalid', 'true')
-    await expect(now(page)).toHaveValue(values[0])
-    await expect(next(page)).toHaveValue(values[1])
-    await expect(again(page)).toHaveValue(values[2])
-    if (name === 'REAUTH_REQUIRED') await look(page, ALL_WIDTHS)
-    await fill(page, { to: 'Another!33' })
+  test(`AW-04 password-unknown: 저장은 처리됐고 브라우저가 다시 보낸 둘째가 ${code}로 거절돼도 바꾸지 않았다고 하지 않는다`, async ({
+    page,
+    server,
+  }) => {
+    const fake = servePassword(server)
+    await openAsHead(page, server)
+    fake.loseSave(reject(status, code))
+    await open(page)
+    await fill(page)
+    server.forget()
+    await run(page).click()
+    await expect(page.getByRole('dialog', { name: '비밀번호 변경' })).toHaveText(`비밀번호 변경${LOST}닫기`)
+    expect(sent(server)).toEqual(['password-check', 'password'])
+
+    // 이제 새 비밀번호가 지금 비밀번호다.
+    await closeButton(page).click()
+    await open(page)
+    await fill(page, { password: NEW, to: 'Another!33' })
     await run(page).click()
     await expect(toast(page)).toBeVisible()
   })
 }
+
+test('AW-04 password 저장 거절: 규칙에 맞지 않으면 새 비밀번호를 다시 받는다', async ({ page, server }) => {
+  server.next('password', reject(400, 'INVALID_INPUT'))
+  await openAndChange(page, server)
+  await expect(alert(page)).toHaveText('비밀번호 규칙에 맞지 않아요.')
+  await expect(next(page)).toBeFocused()
+  await expect(next(page)).toHaveAttribute('aria-invalid', 'true')
+  await expect(now(page)).toHaveValue(PASSWORD)
+  await expect(next(page)).toHaveValue('')
+  await expect(again(page)).toHaveValue('')
+  await look(page, ALL_WIDTHS)
+  await fill(page, { to: 'Another!33' })
+  await run(page).click()
+  await expect(toast(page)).toBeVisible()
+})
 
 for (const call of ['password-check', 'password'] as const) {
   test(`AW-04 password: ${call}가 ACCESS_DENIED면 본인과 소속부터 다시 확인한다`, async ({ page, server }) => {
@@ -421,6 +442,9 @@ test('AW-04 password: 본인을 확인하기 전의 계정 메뉴에는 비밀�
 for (const [name, answer, told] of [
   ['성공', null, CHANGED],
   ['결과 모름', disconnect, LOST],
+  ['저장의 REAUTH_REQUIRED', reject(403, 'REAUTH_REQUIRED'), LOST],
+  ['저장의 STATE_CHANGED', reject(409, 'STATE_CHANGED'), LOST],
+  ['저장의 PASSWORD_REUSED', reject(400, 'PASSWORD_REUSED'), LOST],
 ] as const) {
   test(`AW-04 password: 보내는 사이 화면의 틀이 바뀌어 창이 사라져도 결과를 알린다(${name})`, async ({ page, server }) => {
     servePassword(server)

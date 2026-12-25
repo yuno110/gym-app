@@ -183,10 +183,10 @@ test('토큰 없이 부른 호출의 401은 갱신하지 않고 그대로 돌려
   expect(server.current.calls).toMatchObject([{ route: READ, auth: null }])
 })
 
-test('임시 비밀번호 세션의 401은 갱신 없이 세션을 끝낸다', async () => {
+test('임시 비밀번호 세션의 401은 갱신하지 않고 그대로 준다. 끝난 까닭은 화면이 가른다', async () => {
   const tab = await openSignedInTab(server.current, { ...HEAD, restricted: true })
   server.current.expireTokens()
-  expect(await tab.read()).toEqual({ kind: 'stale' })
-  expect(tab.view()).toEqual({ phase: 'signed-out', reason: 'temporary-expired' })
+  expect(await tab.read()).toMatchObject({ kind: 'rejected', code: 'SESSION_INVALID' })
+  expect(tab.view()).toEqual({ phase: 'restricted' })
   expect(server.current.routes()).toEqual([READ])
 })

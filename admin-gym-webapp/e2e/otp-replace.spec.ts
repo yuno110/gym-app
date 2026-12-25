@@ -39,6 +39,8 @@ const code = (page: Page) => page.getByLabel('새 인증 앱 번호 (필수)')
 const qr = (page: Page) => page.getByRole('img', { name: '새 등록 QR' })
 const alert = (page: Page) => page.getByRole('dialog').getByRole('alert')
 const kept = (page: Page) => page.getByRole('status').filter({ hasText: '인증 앱을 바꾸지 않았어요' })
+/** 알림은 저절로 사라지므로 없어질 때까지 기다리지 않고 지금 없는지 본다. */
+const notKept = async (page: Page) => expect(await kept(page).count()).toBe(0)
 const recheck = (page: Page) => inDialog(page, '등록 상태 다시 확인')
 const OTP_CALLS = ['replacements', 'confirm', 'cancel', 'status']
 const sent = (server: FakeAuth) => server.calls().filter((name) => OTP_CALLS.includes(name))
@@ -119,6 +121,8 @@ test('AW-04 otp: 키보드로 비밀번호, QR, 새 번호를 차례로 끝내�
       '번호 입력하기',
     ].join(''),
   )
+  // 초점을 받은 창의 설명으로 바뀐 내용이 읽힌다.
+  await expect(dialog(page)).toHaveAccessibleDescription(/^새 휴대폰의 인증 앱으로 QR을 스캔해 주세요\..*지우지 마세요\.$/)
   await look(page, ALL_WIDTHS)
 
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -126,6 +130,7 @@ test('AW-04 otp: 키보드로 비밀번호, QR, 새 번호를 차례로 끝내�
   await page.keyboard.press('Enter')
   await expect(code(page)).toBeFocused()
   await expect(qr(page)).toHaveCount(0)
+  await expect(dialog(page)).toHaveAccessibleDescription('')
   await expect(dialog(page)).toHaveText(
     `${TITLE}새 번호가 맞을 때만 인증 앱이 바뀌어요.새 인증 앱 번호 (필수)새 인증 앱에 보이는 숫자 6자리를 입력해 주세요.닫기확인`,
   )
@@ -137,6 +142,7 @@ test('AW-04 otp: 키보드로 비밀번호, QR, 새 번호를 차례로 끝내�
   await page.keyboard.press('Enter')
   await expect(dialog(page)).toHaveText(`${TITLE}${DONE}닫기`)
   await expect(dialog(page)).toBeFocused()
+  await expect(dialog(page)).toHaveAccessibleDescription(/^새 인증 앱으로 바꿨어요\..*모두 끝났어요\.$/)
   await look(page, ALL_WIDTHS)
   expect(server.requests).toEqual([
     { name: 'replacements', body: { password: PASSWORD }, adminHeader: '1', withToken: true },
@@ -152,7 +158,7 @@ test('AW-04 otp: 키보드로 비밀번호, QR, 새 번호를 차례로 끝내�
   await closeButton(page).click()
   await expectClosed(page)
   await expect(accountButton(page)).toBeFocused()
-  await expect(kept(page)).toHaveCount(0)
+  await notKept(page)
   expect(fake.canceled()).toEqual([])
   expect(server.calls()).toEqual(['replacements', 'confirm'])
   const left = await everythingKept(page)
@@ -263,7 +269,7 @@ for (const [step, call] of [['지금 비밀번호', 'replacements'], ['새 번�
     // 서버가 이미 후보를 버렸으므로 닫을 때 취소하지 않는다.
     await closeButton(page).click()
     await expectClosed(page)
-    await expect(kept(page)).toHaveCount(0)
+    await notKept(page)
     expect(fake.canceled()).toEqual([])
     await openFromMenu(page, TITLE)
     await expect(alert(page)).toContainText('지금은 확인할 수 없어요')
@@ -293,6 +299,24 @@ test('AW-04 otp-restart: 시간이 지난 QR이면 상태를 한 번 읽어 확�
   await expect(dialog(page)).toContainText(DONE)
   expect(fake.canceled()).toEqual([])
 })
+
+for (const [name, status] of [
+  ['다른 창이 새로 시작했음', readAs({ replacementId: 'replace-2' })],
+  ['이 후보가 남아 있음', readAs({})],
+] as const) {
+  test(`AW-04 otp-restart: 확인이 STATE_CHANGED로 거절됐으면 ${name}이라도 기다리게 하지 않고 처음부터 다시 하게 한다`, async ({
+    page,
+    server,
+  }) => {
+    await open(page, server)
+    await toCode(page)
+    server.next('confirm', reject(409, 'STATE_CHANGED'))
+    server.next('status', status)
+    await submit(page)
+    await expect(dialog(page)).toHaveText(`${TITLE}${RESTART}닫기처음부터 다시 하기`)
+    expect(sent(server)).toEqual(['replacements', 'confirm', 'status'])
+  })
+}
 
 for (const [name, answer] of [
   ['답이 없음', disconnect],
@@ -365,7 +389,7 @@ for (const [name, answer] of [
     await closeButton(page).click()
     await expectClosed(page)
     await expect.poll(fake.canceled).toEqual(['replace-1'])
-    await expect(kept(page)).toHaveCount(0)
+    await notKept(page)
     expect(server.bodies('confirm')).toHaveLength(1)
   })
 }
@@ -403,6 +427,29 @@ for (const [name, width, step, close] of [
     await openFromMenu(page, TITLE)
     await expect(now(page)).toHaveValue('')
     await expect(qr(page)).toHaveCount(0)
+  })
+}
+
+for (const [name, prepare] of [
+  ['다른 창이 그사이 새 인증 앱으로 바꿨으면', (_: FakeAuth, fake: ReturnType<typeof serveOtp>) => {
+    fake.start()
+    Object.assign(fake.now, { version: 4, latest: { id: 'replace-2', state: 'completed' } })
+  }],
+  ['취소도 등록 상태도 답을 받지 못했으면', (server: FakeAuth) => {
+    server.next('cancel', disconnect)
+    server.next('status', disconnect)
+  }],
+] as const) {
+  test(`AW-04 otp 닫기: ${name} 인증 앱을 바꾸지 않았다고 하지 않는다`, async ({ page, server }) => {
+    const fake = await open(page, server)
+    await toQr(page)
+    prepare(server, fake)
+    await closeButton(page).click()
+    await expectClosed(page)
+    await expect.poll(() => sent(server)).toEqual(['replacements', 'cancel', 'status'])
+    await page.waitForTimeout(500)
+    await notKept(page)
+    expect(sent(server)).toEqual(['replacements', 'cancel', 'status'])
   })
 }
 

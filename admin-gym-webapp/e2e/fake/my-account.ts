@@ -26,8 +26,9 @@ export const WRONG_CODE = '000999'
 /** 지금 비밀번호는 PASSWORD다. 확인과 저장은 backend처럼 답한다. */
 export function servePassword(server: FakeAuth) {
   let verified = false
+  let current = PASSWORD
   server.always('password-check', (route) => {
-    verified = (route.request().postDataJSON() as PasswordRequest).password === PASSWORD
+    verified = (route.request().postDataJSON() as PasswordRequest).password === current
     return (verified ? succeed<EmptySuccess>({}) : reject(400, 'INVALID_INPUT'))(route)
   })
   server.always('password', (route) => {
@@ -35,6 +36,15 @@ export function servePassword(server: FakeAuth) {
     verified = false
     return succeed<EmptySuccess>({})(route)
   })
+  return {
+    /** 저장은 처리되고 답을 잃는다. 브라우저가 스스로 다시 보낸 둘째의 거절만 화면에 온다. route.abort로는 브라우저가 다시 보내지 않는다. */
+    loseSave: (second: Answer) =>
+      server.next('password', (route) => {
+        verified = false
+        current = (route.request().postDataJSON() as PasswordRequest).password
+        return second(route)
+      }),
+  }
 }
 
 /** 후보를 만들고 확인하고 취소하는 것을 backend처럼 한다. 등록 버전은 3에서 시작한다. */

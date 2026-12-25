@@ -15,7 +15,7 @@ import { Notice } from '@/ui/Notice'
 import { PageDialog } from '@/ui/PageDialog'
 import { showToast } from '@/ui/show-toast'
 import { useCloseOnLeave, useIsHere, useProblem, useWipe, type AccountDialogProps } from './account-dialog'
-import { NOW_WRONG, passwordChangeSchema, SAME_PASSWORD, toChangeRequests, type PasswordChange } from './account-form'
+import { NOW_WRONG, passwordChangeSchema, toChangeRequests, type PasswordChange } from './account-form'
 import { AccountHint, Footer, ProblemNotice, RunButton } from './AccountDialogParts'
 
 const LOST = '비밀번호가 바뀌었는지 확인하지 못했어요'
@@ -76,17 +76,13 @@ export function PasswordDialog({ open, onClose, loginId, finalFocus }: AccountDi
     switch (code) {
       case 'INVALID_INPUT':
         return { clear: ['next', 'again'], error: { field: 'next', message: WEAK_PASSWORD } }
-      case 'PASSWORD_REUSED':
-        return { clear: [], error: { field: 'next', message: SAME_PASSWORD } }
-      case 'REAUTH_REQUIRED':
-        return { clear: ['now'], error: { field: 'now', message: '아직 바꾸지 않았어요. 지금 비밀번호를 다시 입력해 주세요.' } }
-      case 'STATE_CHANGED':
-        return { clear: ['now'], error: { field: 'now', message: '그사이 비밀번호가 바뀌었어요. 바뀐 비밀번호를 입력해 주세요.' } }
       case 'ACCESS_DENIED':
       case 'TEMPORARILY_UNAVAILABLE':
         return refuse(code)
     }
-    // 응답을 잃었거나 서버 오류다. 바뀌었다고도 아니라고도 하지 않는다. 화면이 이미 없으면 알림으로 남긴다.
+    // 응답을 잃었거나 서버 오류다. REAUTH_REQUIRED, STATE_CHANGED, PASSWORD_REUSED도 같다. 바로 앞에서 지금 비밀번호를 확인했으므로
+    // 그사이 비밀번호가 바뀐 것인데, 답을 잃은 저장을 브라우저가 스스로 다시 보냈으면 바꾼 것이 이 저장이다.
+    // 바뀌었다고도 아니라고도 하지 않는다. 화면이 이미 없으면 알림으로 남긴다.
     if (isHere()) setLost(true)
     else showToast(LOST_NEXT, LOST)
   }

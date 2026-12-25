@@ -28,11 +28,8 @@ export async function callApi<T>(
   // 센터를 떠났어도 401이면 갱신까지는 한다. 세션이 끝났는지는 센터와 관계없다.
   if (!used || !isSessionInvalid(first)) return leftCenter() ? { kind: 'stale' } : first
 
-  if (used.restricted) {
-    // 임시 비밀번호 세션은 갱신할 수 없다.
-    endSession('temporary-expired')
-    return { kind: 'stale' }
-  }
+  // 임시 비밀번호 세션은 갱신할 수 없다. 비밀번호를 바꿔도 세션이 사라지므로 끝난 까닭은 화면이 가른다.
+  if (used.restricted) return first
   // 기다리는 동안 다른 호출이 이미 갱신했으면 새 토큰으로 바로 다시 보낸다.
   if (currentCredential()?.accessToken === used.accessToken) {
     const refreshed = await refreshAccess()

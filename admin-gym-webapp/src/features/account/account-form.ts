@@ -4,7 +4,7 @@ import { checkNewPassword, type NewPassword } from '@/features/auth/login-form'
 
 const NOW_EMPTY = '지금 비밀번호를 입력해 주세요.'
 export const NOW_WRONG = '지금 비밀번호가 맞지 않아요.'
-export const SAME_PASSWORD = '지금 비밀번호와 다르게 정해 주세요.'
+const SAME_PASSWORD = '지금 비밀번호와 다르게 정해 주세요.'
 
 /** 본인 확인. 규칙은 비밀번호를 정할 때의 것이라 여기서는 비었는지만 본다. */
 export const nowSchema = z.object({ now: z.string().min(1, NOW_EMPTY) })
