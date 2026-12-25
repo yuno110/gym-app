@@ -59,6 +59,7 @@ const NOTICES = {
  */
 export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: AccountDialogProps) {
   const formId = useId()
+  const tellId = useId()
   const { busy, run } = useOneAtATime()
   const isHere = useIsHere()
   const [step, setStep] = useState<Step>({ name: 'check' })
@@ -90,11 +91,9 @@ export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: Account
   function close() {
     onClose()
     if (!('candidate' in step) || useSession.getState().sessionNo !== sessionNo) return
-    cancel(step.candidate)
     // 아직 확인을 보내지 않았거나 틀린 번호로 거절됐다. 새 휴대폰에 등록을 남긴 채 다 된 줄 알지 않게 한다.
-    if (step.name === 'qr' || step.name === 'code') {
-      showToast('이전 인증 앱의 번호를 그대로 써 주세요.', '인증 앱을 바꾸지 않았어요')
-    }
+    if (step.name === 'qr' || step.name === 'code') void cancelAndTell(step.candidate)
+    else void cancel(step.candidate)
   }
 
   /** 지금 비밀번호가 맞으면 QR을 받는다. 되지 않으면 칸에 보일 이유를 준다. 어느 때나 비밀번호는 다시 받는다. */
@@ -108,7 +107,7 @@ export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: Account
       const { replacementId, version, qrPng } = reply.data
       const candidate = { replacementId, version }
       if (isHere()) setStep({ name: 'qr', candidate, qr: { png: qrPng } })
-      else cancel(candidate)
+      else void cancel(candidate)
       return
     }
     if (codeOf(reply) === 'INVALID_INPUT') return NOW_WRONG
@@ -200,6 +199,7 @@ export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: Account
       staysOnOutsidePress
       finalFocus={finalFocus}
       stage={step.name}
+      describedBy={step.name === 'qr' || step.name === 'done' ? tellId : undefined}
       footer={<Footer busy={busy} onClose={close} run={runButton()} />}
     >
       {step.name === 'check' && (
@@ -217,7 +217,7 @@ export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: Account
         </>
       )}
       {step.name === 'qr' && (
-        <>
+        <div id={tellId} className="flex flex-col gap-gym-16">
           <p>새 휴대폰의 인증 앱으로 QR을 스캔해 주세요. 5분 동안 쓸 수 있어요.</p>
           <div className="mx-auto grid size-50 shrink-0 place-items-center overflow-hidden rounded-gym-16 border-gym-control border-gym-line bg-gym-surface">
             {qr && <QrImage qr={qr} />}
@@ -229,7 +229,7 @@ export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: Account
             <Bullet>새 번호를 확인할 때까지 이전 인증 앱을 그대로 쓸 수 있어요.</Bullet>
             <Bullet>다 끝날 때까지 이전 인증 앱의 등록을 지우지 마세요.</Bullet>
           </BulletList>
-        </>
+        </div>
       )}
       {step.name === 'code' && (
         <>
@@ -243,13 +243,13 @@ export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: Account
         </Notice>
       )}
       {step.name === 'done' && (
-        <>
+        <div id={tellId} className="flex flex-col gap-gym-16">
           <p role="status">새 인증 앱으로 바꿨어요.</p>
           <BulletList>
             <Bullet>이전 휴대폰의 번호는 이제 쓸 수 없어요.</Bullet>
             <Bullet>다른 기기의 로그인은 모두 끝났어요.</Bullet>
           </BulletList>
-        </>
+        </div>
       )}
     </PageDialog>
   )
@@ -263,9 +263,17 @@ function tellLate(name: 'done' | 'restart' | 'unknown') {
 
 /** 이 후보만 취소한다. 늦게 닿아도 그 뒤에 새로 시작한 후보는 그대로다. 화면이 닫혀도 끝까지 보낸다. */
 function cancel({ replacementId }: Candidate) {
-  void callApi((options) =>
+  return callApi((options) =>
     adminOtpReplaceCancel({ ...options, keepalive: true, headers: ADMIN_REQUEST, body: { replacementId } }),
   )
+}
+
+/** 취소하고, 등록이 시작할 때 그대로면 그렇다고 알린다. 취소되지 않았으면 다른 창이 그사이 바꿨을 수 있어 등록 상태를 한 번 읽는다. */
+async function cancelAndTell(candidate: Candidate) {
+  const canceled = await cancel(candidate)
+  const reply = canceled.kind === 'success' ? canceled : await callApi((options) => adminOtpStatus(options))
+  if (reply.kind !== 'success' || reply.data.version !== candidate.version) return
+  showToast('이전 인증 앱의 번호를 그대로 써 주세요.', '인증 앱을 바꾸지 않았어요')
 }
 
 /** 거절된 뒤 본인을 다시 읽는다. 앱 관리자가 아니거나 읽지 못했으면 갈래부터 다시 하고 false다. */
