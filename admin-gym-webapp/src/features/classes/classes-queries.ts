@@ -55,6 +55,31 @@ export function useCopiedClass(classId: string | null) {
   }
 }
 
+/**
+ * 수정할 수업의 지금 값. 상세에서 읽어 둔 값을 쓰지 않고 새로 읽은 것만 준다. 앞서 읽은 값을 고쳐 보내면 그사이 바뀐 것을 놓친다.
+ * 볼 수 없는 수업이면 search(보던 날짜와 보기)의 일정으로 간다.
+ */
+export function useEditedClass(classId: string, search: string) {
+  const { data, isSuccess, isFetchedAfterMount, isFetching, refetch } = useCenterQuery(
+    'class',
+    [classId],
+    (options, centerId) => listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId] } }),
+    { returnTo: { path: `classes${search}`, ...TO_SCHEDULE } },
+  )
+  return {
+    read: isSuccess && isFetchedAfterMount ? data : undefined,
+    failed: !isSuccess && !isFetching && isFetchedAfterMount,
+    isFetching,
+    /** 이미 읽고 있으면 그 답을 함께 기다린다. */
+    reload: () => refetch({ cancelRefetch: false }),
+    /** 읽던 답은 버리고 새로 읽는다. 읽지 못했으면 undefined다. */
+    reread: async () => {
+      const { data, isError } = await refetch()
+      return isError ? undefined : data
+    },
+  }
+}
+
 type Compared = Pick<Roster, 'startsAt' | 'endsAt' | 'classTypeId'>
 
 /** 두 응답이 같은 때의 수업인지. 두 조회 사이에 수업이 수정되면 다르다. */
