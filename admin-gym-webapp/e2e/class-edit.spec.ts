@@ -463,6 +463,30 @@ test.describe('거절과 결과 모름', () => {
     await look(page, WIDTHS)
   })
 
+  test('예약이 생겨 거절된 바로 뒤에 저장을 이어 누른 것은 받지 않고, 보고 다시 누르면 저장한다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    await fill(page, { title: 'ㄱ', type: '그룹 필라테스' })
+    fake.now.set('k13', { waitingCount: 1 })
+    // 이 창 크기에서는 안내가 나와도 저장 버튼이 같은 자리에 있다.
+    await saveButton(page).scrollIntoViewIfNeeded()
+    const place = (await saveButton(page).boundingBox())!
+    const refused = alert(page, '그사이 예약이나 대기가 생겼어요')
+    // 안내가 나온 뒤에도 세 번 더 누른다. 두 번째 저장이 나가면 그만둔다.
+    for (let after = 0; after < 3 && fake.edits.length < 2; after += (await refused.isVisible()) ? 1 : 0) {
+      await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2)
+      await page.waitForTimeout(100)
+    }
+    expect(fake.bodies()).toEqual([{ classTypeId: expect.any(String), title: 'ㄱ' }])
+    await expect(refused).toBeVisible()
+    expect(await saveButton(page).boundingBox()).toEqual(place)
+    await expectValues(page, { title: 'ㄱ', type: '요가' })
+    await handStops(page)
+    await saveButton(page).click()
+    await expect(toast(page)).toBeVisible()
+    expect(fake.bodies().at(-1)).toEqual({ title: 'ㄱ' })
+  })
+
   for (const [state, change, asOf, why, block, chip] of [
     ['edit-now-closed', { cancelledAt: '2027-01-12T19:10:00+09:00', confirmedCount: 0 }, null, '그사이 수업이 폐강됐어요', '폐강한 수업은 수정할 수 없어요', '폐강'],
     ['edit-now-ended', {}, '2027-01-13T10:50:00+09:00', '그사이 수업이 끝났어요', '끝난 수업은 수정할 수 없어요', '끝남'],

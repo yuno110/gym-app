@@ -29,6 +29,7 @@ import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
+import { useOpeningPress } from '@/ui/use-opening-press'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { dropClassChanges, keepClassChanges, readClassChanges } from './class-edit-draft'
 import { instantOf, typeChoice, type TypeChoice } from './class-form'
@@ -314,6 +315,8 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
   const refused = handling === 'fix-input' ? REFUSED : check.notice
   /** 화면 위쪽에 둘 안내. 확인창이 열려 있으면 창 안에 나온다. */
   const failed = !asking && !lost && (state.kind === 'busy' || state.kind === 'rejected' || check.notice !== undefined)
+  // 거절되며 잠긴 칸은 고친 것을 버린다. 안내가 나온 줄 모르고 저장을 이어 누른 것이 남은 것만 저장하지 않게 한다.
+  const isOpening = useOpeningPress(failed && !check.blocks && !isFetching ? state : null)
   const [problemId, lostId, lockedId, clockId, whyId] = [useId(), useId(), useId(), useId(), useId()]
 
   /** 실행 줄에 보일 막힌 이유. 정지 센터의 안내는 늘 보인다. */
@@ -371,7 +374,10 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
           <FormBody
             aria-label="수업 수정"
             busy={running}
-            onSubmit={(event) => void handleSubmit(save)(event)}
+            onSubmit={(event) => {
+              if (isOpening()) event.preventDefault()
+              else void handleSubmit(save)(event)
+            }}
           >
             <ErrorSummary control={control} setFocus={setFocus} />
             <Panel title="기본 정보">
