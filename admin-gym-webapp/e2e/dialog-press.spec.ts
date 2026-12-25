@@ -11,6 +11,8 @@ import { holdParts, parts as passParts, passPath, serveRevoke } from './fake/pas
 import { drawn, findOverlap, freezeAfterClick, handStops, pressTwice } from './fake/press'
 import { parts as reviewParts, useRequests } from './fake/requests'
 import { openAsHead } from './fake/session'
+import { RULES_PATH, rulesParts, serveSettings } from './fake/settings'
+import { box, detailParts, detailPath, serveCoaches } from './fake/staff'
 import { deleteButton, editPath, runDelete, serveTemplates } from './fake/templates'
 import { expect, test } from './fake/test'
 
@@ -192,6 +194,86 @@ for (const [width, height, overlaps] of [
     await page.setViewportSize({ width, height })
     await openAsHead(page, server, { path: editPath('g4') })
     await pressThrough(page, { opener: deleteButton(page), run: runDelete(page), sent: () => fake.sent.length }, overlaps)
+  })
+}
+
+/** 코치 상세의 네 동작. 640px보다 좁으면 하단 탭이 초기화와 비활성화가 창의 실행과 겹치는 자리를 덮는다. */
+const COACH_DEEDS = {
+  reset: { loginId: 'example-coach-2', opener: 'reset', dialog: 'resetting', run: '초기화' },
+  deactivate: { loginId: 'example-coach-2', opener: 'off', dialog: 'offing', run: '비활성화' },
+  permissions: { loginId: 'example-coach-2', opener: 'submit', dialog: 'saving', run: '저장' },
+  reactivate: { loginId: 'example-coach-3', opener: 'submit', dialog: 'onning', run: '재활성화' },
+} as const
+
+for (const [deed, width, height, overlaps] of [
+  ['reset', 640, 360, true],
+  ['reset', 700, 500, true],
+  // 겹치지 않는 크기에서는 여는 자리가 창의 바깥이다. 이어 누른 것이 창을 닫지도 않는다.
+  ['reset', 1440, 900, false],
+  ['deactivate', 640, 360, true],
+  ['deactivate', 1440, 900, false],
+  ['permissions', 640, 360, true],
+  ['permissions', 700, 500, true],
+  ['permissions', 1440, 900, false],
+  ['reactivate', 640, 360, true],
+  ['reactivate', 700, 500, true],
+  ['reactivate', 1440, 900, false],
+] as const) {
+  test(`AW-53 ${deed} ${width}x${height}: 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const { loginId, opener, dialog, run } = COACH_DEEDS[deed]
+    const fake = serveCoaches(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: detailPath(loginId) })
+    if (deed === 'permissions') await box(page, '회원 조회').check()
+    const parts = detailParts(page)
+    const runButton = parts[dialog].getByRole('button', { name: run, exact: true })
+    await pressThrough(page, { opener: parts[opener], run: runButton, sent: () => fake.did(deed).length }, overlaps)
+  })
+}
+
+// 저장을 누르면 먼저 다시 읽고, 그대로일 때 확인창이 나온다. 둘째 누름이 읽는 사이에 올 수도 창이 나온 뒤에 올 수도 있다.
+for (const [width, height, overlaps] of [
+  [640, 360, true],
+  [700, 500, false],
+  [1440, 900, false],
+  [360, 760, false],
+] as const) {
+  test(`AW-50 ask ${width}x${height}: 저장을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveSettings(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: RULES_PATH })
+    const { cancel, submit, ask } = rulesParts(page)
+    await cancel.fill('180')
+    const run = ask.getByRole('button', { name: '저장', exact: true })
+    await pressThrough(page, { opener: submit, run, sent: () => fake.saved.length }, overlaps)
+  })
+}
+
+// 끝나면 창이 사라지고 화면이 바뀐다. 이어 누른 것이 그 자리에 새로 온 버튼으로 다른 일을 하지 않는다.
+for (const deed of ['reset', 'deactivate'] as const) {
+  test(`AW-53 ${deed} 640x360: 여는 버튼도 실행도 세 번씩 눌러도 한 번만 보낸다`, async ({ page, server }) => {
+    const { loginId, opener, dialog, run } = COACH_DEEDS[deed]
+    const fake = serveCoaches(server)
+    await page.setViewportSize({ width: 640, height: 360 })
+    await openAsHead(page, server, { path: detailPath(loginId) })
+    const parts = detailParts(page)
+    const runButton = parts[dialog].getByRole('button', { name: run, exact: true })
+    const spot = (await findOverlap(page, parts[opener], runButton))!
+    const pressThrice = async () => {
+      for (let count = 0; count < 3; count += 1) {
+        await page.mouse.click(spot.x, spot.y)
+        await page.waitForTimeout(120)
+      }
+    }
+    const sent = () => (['permissions', 'reset', 'deactivate', 'reactivate'] as const).map((it) => fake.did(it).length)
+    await pressThrice()
+    await expectAsked(page, { opener: parts[opener], run: runButton, sent: () => fake.did(deed).length }, '세 번 누름')
+    await handStops(page)
+    await pressThrice()
+    await expect.poll(sent).toEqual(deed === 'reset' ? [0, 1, 0, 0] : [0, 0, 1, 0])
+    await page.waitForTimeout(500)
+    expect(sent()).toEqual(deed === 'reset' ? [0, 1, 0, 0] : [0, 0, 1, 0])
+    if (deed === 'reset') await expect(page.getByRole('dialog', { name: '임시 비밀번호를 전달해 주세요' })).toBeVisible()
   })
 }
 

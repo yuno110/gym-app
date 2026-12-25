@@ -9,9 +9,12 @@ import { Notice } from '@/ui/Notice'
 export function ErrorSummary<T extends FieldValues>({
   control,
   setFocus,
+  lineOf = (_, message) => message,
 }: {
   control: Control<T>
   setFocus: UseFormSetFocus<T>
+  /** 요약에서만 칸 아래와 다르게 말할 때 준다. 여러 칸의 말이 같으면 어느 칸인지 요약만 봐서는 모른다. */
+  lineOf?: (name: string, message: string) => string
 }) {
   const { errors, submitCount, defaultValues } = useFormState({ control })
   const ref = useRef<HTMLDivElement>(null)
@@ -34,7 +37,7 @@ export function ErrorSummary<T extends FieldValues>({
               onClick={() => setFocus(name)}
               className="min-h-gym-touch-min text-left underline underline-offset-3"
             >
-              {message}
+              {lineOf(name, message)}
             </button>
           </li>
         ))}

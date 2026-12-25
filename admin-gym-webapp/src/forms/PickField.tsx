@@ -7,6 +7,8 @@ import { FieldShell } from './FieldShell'
 import { describedBy, useField, type FieldProps } from './use-field'
 
 export type Option = { id: string; name: string }
+/** 고르기 쉽게 이름으로 묶은 것. 묶음은 고를 수 없다. */
+export type OptionGroup = { name: string; options: Option[] }
 
 /** 고르지 않았을 때 보이는 말 */
 const NOT_PICKED = '골라 주세요'
@@ -16,10 +18,18 @@ export function SelectField<T extends FieldValues>({
   label,
   required,
   options,
+  none = NOT_PICKED,
   off,
   offBy,
   ...props
-}: FieldProps<T> & { options: Option[]; off?: boolean; /** 막은 까닭이 있는 곳의 id */ offBy?: string }) {
+}: FieldProps<T> & {
+  options: (Option | OptionGroup)[]
+  /** 고르지 않는 것도 뜻이 있을 때 그 이름. 예: 전체 */
+  none?: string
+  off?: boolean
+  /** 막은 까닭이 있는 곳의 id */
+  offBy?: string
+}) {
   const field = useField(props)
   const { id, value, onChange, onBlur, error, busy } = field
   return (
@@ -35,12 +45,16 @@ export function SelectField<T extends FieldValues>({
           aria-describedby={describedBy(id, { ...field, offBy })}
           className={cn(BOX, SELECT_OFF, 'appearance-none pr-11')}
         >
-          <option value="">{NOT_PICKED}</option>
-          {options.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
+          <option value="">{none}</option>
+          {options.map((it) =>
+            'options' in it ? (
+              <optgroup key={it.name} label={it.name}>
+                {it.options.map(toOption)}
+              </optgroup>
+            ) : (
+              toOption(it)
+            ),
+          )}
         </select>
         <ChevronDown
           aria-hidden="true"
@@ -51,6 +65,12 @@ export function SelectField<T extends FieldValues>({
     </FieldShell>
   )
 }
+
+const toOption = ({ id, name }: Option) => (
+  <option key={id} value={id}>
+    {name}
+  </option>
+)
 
 /** select는 readOnly가 없는데도 :read-only에 걸려 늘 막힌 모양이 된다. */
 const SELECT_OFF = 'disabled:cursor-not-allowed disabled:bg-gym-disabled-bg disabled:text-gym-disabled-text disabled:opacity-100'

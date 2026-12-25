@@ -2,7 +2,7 @@ import { createCn } from 'cn/config'
 
 const isToken = (value: string) => value.startsWith('gym-')
 const isTextSizeToken = (value: string) =>
-  /^gym-(title|heading|button|body|label|small|caption)-\d+$/.test(value)
+  /^gym-(title|heading|figure|button|body|label|small|caption)-\d+$/.test(value)
 
 /**
  * 클래스 이름을 합친다. theme.css가 연 토큰 이름을 알려 주지 않으면

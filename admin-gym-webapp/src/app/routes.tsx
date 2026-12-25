@@ -9,6 +9,8 @@ import { TemplatesPage } from '@/features/class-templates/TemplatesPage'
 import { ClassTypesPage } from '@/features/class-types/ClassTypesPage'
 import { ClassNewPage } from '@/features/classes/ClassNewPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { HistoryPage } from '@/features/history/HistoryPage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { NoticeEditPage } from '@/features/notices/NoticeEditPage'
@@ -17,6 +19,8 @@ import { NoticesPage } from '@/features/notices/NoticesPage'
 import { PassDetailPage } from '@/features/passes/PassDetailPage'
 import { PassNewPage } from '@/features/passes/PassNewPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
+import { BookingRulesPage } from '@/features/settings/BookingRulesPage'
+import { CoachesPage } from '@/features/staff/CoachesPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
 import { DeniedPage } from './DeniedPage'
@@ -77,7 +81,7 @@ export const router = createBrowserRouter([
             element: <CenterGuard />,
             children: [
               { path: '/centers/:centerId/more', element: <AllMenuPage /> },
-              { path: '/centers/:centerId/dashboard', element: notOpen('대시보드') },
+              { path: '/centers/:centerId/dashboard', element: <DashboardPage /> },
               need(['application_manage'], [
                 { path: '/centers/:centerId/requests', element: <RequestsPage /> },
                 { path: '/centers/:centerId/requests/:joinRequestId', element: <RequestsPage /> },
@@ -113,12 +117,12 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/notices/:announcementId/edit', element: <NoticeEditPage /> },
               ]),
               need(['head'], [
-                { path: '/centers/:centerId/settings', element: notOpen('예약 규칙 설정') },
-                { path: '/centers/:centerId/coaches', element: notOpen('직원 관리') },
-                { path: '/centers/:centerId/coaches/new', element: notOpen('코치 생성') },
-                { path: '/centers/:centerId/coaches/:accountId', element: notOpen('코치 상세·권한') },
+                { path: '/centers/:centerId/settings', element: <BookingRulesPage /> },
+                { path: '/centers/:centerId/coaches', element: <CoachesPage /> },
+                { path: '/centers/:centerId/coaches/new', element: <CoachesPage creating /> },
+                { path: '/centers/:centerId/coaches/:accountId', element: <CoachesPage /> },
               ]),
-              need(['history_read'], [{ path: '/centers/:centerId/history', element: notOpen('처리 이력') }]),
+              need(['history_read'], [{ path: '/centers/:centerId/history', element: <HistoryPage /> }]),
               ...(TryPage
                 ? [{ path: '/centers/:centerId/try', element: <Suspense><TryPage /></Suspense> }]
                 : []),

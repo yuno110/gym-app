@@ -42,6 +42,17 @@ export type QueryName =
   | 'notice'
   // 5-4 수업 템플릿 목록
   | 'classTemplates'
+  // 6-1 코치 목록
+  | 'coaches'
+  // 6-2 코치 한 명
+  | 'coach'
+  // 6-3 예약 규칙
+  | 'centerSettings'
+  // 6-4 대시보드의 오늘 현황. 등록 승인 대기는 3-2의 pendingCount를 쓴다.
+  | 'todaySummary'
+  // 6-5 고른 기간의 처리 이력, 펼친 한 건
+  | 'activities'
+  | 'activity'
 
 export type Condition = string | number | boolean | null
 
@@ -81,8 +92,12 @@ export function dropUnwatchedQueries() {
  * 읽던 중이면 그 답은 변경 전의 것일 수 있어 버리고 새로 읽는다. invalidateQueries는 자료가 있는 조회만 그렇게 하고,
  * 처음 읽는 조회는 가던 요청의 답을 새것으로 남긴다. 그래서 처음 읽는 것은 먼저 취소한다. silent를 주면 가던 답을
  * 기다리던 쪽이 실패하지 않고 새로 읽는 답을 이어 기다린다. 화면에는 계속 읽는 중으로 보인다.
+ *
+ * 대시보드의 오늘 현황은 일정과 명단에서 센 수라, 둘 가운데 하나를 읽으면 함께 읽는다. 변경마다 적지 않는다.
  */
-export function rereadQueries(centerId: string | null, names: readonly QueryName[]) {
+export function rereadQueries(centerId: string | null, changed: readonly QueryName[]) {
+  const counted = changed.includes('classes') || changed.includes('classRoster')
+  const names: readonly QueryName[] = counted ? [...changed, 'todaySummary'] : changed
   const isNamed = ({ queryKey: [area, , ...rest] }: Query) => {
     if (area !== 'center') return names.includes(rest[0] as QueryName)
     const [, itsCenterId, name] = rest

@@ -56,6 +56,7 @@
 
   /* ---- 2. 관리자 웹에만 있는 값 ---- */
   --gym-heading-20: 20px; --gym-heading-20-lh: 28px;  /* 목록 제목 800 */
+  --gym-figure-40: 40px; --gym-figure-40-lh: 52px;    /* 대시보드의 숫자 800 */
   --gym-icon-20: 20px; --gym-icon-16: 16px;
   --gym-field-height: 52px;      /* 로그인·확인창 입력칸, 로그인 버튼 */
   --gym-topbar-height: 60px;     /* 상단 바, 하위 메뉴 줄 */

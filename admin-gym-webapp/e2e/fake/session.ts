@@ -58,13 +58,14 @@ export async function openAsAppAdminInCenter(page: Page, server: FakeAuth, { pat
 /** 화면을 모두 만든 것처럼 메뉴를 다 켠다. 화면을 열기 전에 부른다. */
 export const openAllMenus = (page: Page) => setAllReady(page, true)
 
-/** 화면을 하나도 만들지 않은 것처럼 메뉴를 다 끈다. 화면을 열기 전에 부른다. */
-export const closeAllMenus = (page: Page) => setAllReady(page, false)
+/** 대시보드만 만든 것처럼 나머지 메뉴를 다 끈다. 화면을 열기 전에 부른다. */
+export const closeOtherMenus = (page: Page) => setAllReady(page, false)
 
 async function setAllReady(page: Page, ready: boolean) {
   await page.route('**/src/frame/menu.ts*', async (route) => {
     const response = await route.fetch()
     const code = await response.text()
-    await route.fulfill({ response, body: code.replaceAll(/ready: (true|false)/g, `ready: ${ready}`) })
+    const body = code.replaceAll(/ready: (true|false)/g, `ready: ${ready}`)
+    await route.fulfill({ response, body: body.replace(/(path: ['"]dashboard['"],\s*ready: )false/, '$1true') })
   })
 }

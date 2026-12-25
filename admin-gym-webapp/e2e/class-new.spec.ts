@@ -1115,6 +1115,8 @@ test.describe('진입 버튼', () => {
     await newLinks(page).last().click()
     await expect(page).toHaveURL(`${CLASS_NEW}?date=2027-01-15`)
     await move(page, `${LIST}?date=2027-01-15&view=week`)
+    // 주소는 새 화면을 그리기 전에 바뀐다. 앞의 하루 보기에는 링크가 둘이다.
+    await expect(newLinks(page)).toHaveCount(1)
     await newLinks(page).click()
     await expect(page).toHaveURL(CLASS_NEW)
 

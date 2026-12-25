@@ -1,0 +1,237 @@
+import type { Page } from '@playwright/test'
+import { center, COACH, disconnect, HEAD, reject, TEMPORARY } from './fake/auth'
+import { staffCenter } from './fake/centers'
+import { AS_OF } from './fake/classes'
+import { accountButton } from './fake/frame'
+import { HISTORY, parts, ROWS, serveHistory } from './fake/history'
+import { button, loginId, submitLogin } from './fake/login'
+import { drawn, handStops } from './fake/press'
+import { comeBack, leaveSite } from './fake/restored'
+import { openAsAppAdminInCenter, openAsHead } from './fake/session'
+import { RULES, RULES_PATH, rulesParts, serveSettings } from './fake/settings'
+import { ALL_WIDTHS, expect, look, test } from './fake/test'
+
+// 되살아난 화면(RestoredCheck)은 지금 로그인한 계정과 센터를 확인할 때까지 앞 내용을 보이지 않는다.
+test.use({ workScreens: true })
+test.beforeEach(({ page }) => page.clock.install({ time: new Date(AS_OF) }))
+
+const REASON = '전화로 요청함'
+const ACCOUNT_CHECK = '로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+const checking = (page: Page) => page.getByRole('status').filter({ hasText: '확인하는 중' })
+const failed = (page: Page) => page.getByRole('alert').filter({ hasText: ACCOUNT_CHECK })
+const retry = (page: Page) => button(page, '다시 시도')
+const cover = (page: Page) => page.locator('[data-restored-check]')
+
+/** 앱 관리자가 한 일의 사유를 펼쳐 두고 떠난다. */
+async function leaveWithReason(page: Page) {
+  const it = parts(page)
+  await it.more.click()
+  await it.opener(ROWS.reset).click()
+  await expect(it.facts.filter({ hasText: REASON })).toBeVisible()
+  const seen = await leaveSite(page)
+  expect(seen.trim()).toBe('확인하는 중')
+  return it
+}
+
+for (const [width, height] of [[1440, 900], [768, 1024], [360, 760]] as const) {
+  test(`같은 계정이면 확인한 뒤 보던 자리와 초점이 그대로다: ${width}`, async ({ page, server }) => {
+    await page.setViewportSize({ width, height })
+    const fake = serveHistory(server)
+    await openAsHead(page, server, { path: HISTORY })
+    const it = parts(page)
+    await it.more.click()
+    await it.opener(ROWS.pass).click()
+    await expect(it.facts.first()).toBeVisible()
+    await it.opener(ROWS.pass).focus()
+    const top = (await it.opener(ROWS.pass).boundingBox())!.y
+    const asked = fake.asked.length
+    server.forget()
+
+    expect((await leaveSite(page)).trim()).toBe('확인하는 중')
+    const held = server.hold('refresh')
+    expect((await comeBack(page)).trim()).toBe('확인하는 중')
+    await held.arrived
+    await expect(it.title).toBeHidden()
+    await expect(page.getByRole('main')).toHaveCount(1)
+    // 가린 동안 휠을 굴리고 Tab을 눌러도 뒤의 화면은 그대로다.
+    await page.mouse.move(100, 300)
+    await page.mouse.wheel(0, -500)
+    await page.waitForTimeout(200)
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => document.activeElement?.closest('#root'))).toBeNull()
+    held.release()
+
+    await expect(it.facts.first()).toBeVisible()
+    await expect(cover(page)).toHaveCount(0)
+    await expect(it.opener(ROWS.pass)).toBeFocused()
+    expect((await it.opener(ROWS.pass).boundingBox())!.y).toBeCloseTo(top, 0)
+    expect(server.calls()).toEqual(['refresh', 'centers'])
+    expect(fake.asked).toHaveLength(asked)
+  })
+}
+
+test('다른 탭에서 계정이 바뀌었으면 앞 계정의 내용을 보이지 않고 새 계정의 첫 화면으로 간다', async ({ page, server }) => {
+  serveHistory(server)
+  await openAsHead(page, server, { path: HISTORY })
+  await leaveWithReason(page)
+  server.signIn({ ...COACH, centers: [center('coach', ['member_read'])] })
+  // 앞 사람의 토큰은 아직 만료되지 않았다. 확인하는 동안과 끝난 뒤 어느 때에도 앞 내용이 그려지지 않는다.
+  const shown = await page.evaluateHandle((reason) => {
+    const seen = { times: 0 }
+    const look = () => {
+      if (document.body.innerText.includes(reason)) seen.times += 1
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+    return seen
+  }, REASON)
+  await comeBack(page)
+  await expect(page).toHaveURL('/centers/c1/dashboard')
+  await expect(page.getByRole('heading', { name: '대시보드' })).toBeVisible()
+  await expect(cover(page)).toHaveCount(0)
+  expect(await shown.evaluate(({ times }) => times)).toBe(0)
+  expect(await page.content()).not.toContain(REASON)
+})
+
+test('그사이 로그인이 끝났으면 앞 내용을 지우고 로그인 화면으로 간다', async ({ page, server }) => {
+  serveHistory(server)
+  await openAsHead(page, server, { path: HISTORY })
+  await leaveWithReason(page)
+  server.endSession()
+  await comeBack(page)
+  await expect(page).toHaveURL('/login')
+  await expect(loginId(page)).toBeVisible()
+  expect(await page.content()).not.toContain(REASON)
+})
+
+test('같은 계정이라도 권한이 줄었으면 앞 내용을 지우고 첫 화면으로 간다', async ({ page, server }) => {
+  serveHistory(server)
+  await openAsHead(page, server, { path: HISTORY })
+  await leaveWithReason(page)
+  server.signIn({ ...HEAD, centers: [center('coach', ['member_read'])] })
+  await comeBack(page)
+  await expect(page).toHaveURL('/centers/c1/dashboard')
+  expect(await page.content()).not.toContain(REASON)
+})
+
+test('확인하지 못하면 앞 내용을 보이지 않은 채 다시 시도하게 하고, 확인되면 적던 입력이 그대로다', async ({ page, server }) => {
+  const fake = serveSettings(server)
+  await openAsHead(page, server, { path: RULES_PATH })
+  const { cancel } = rulesParts(page)
+  await cancel.fill('180')
+  await leaveSite(page)
+  server.next('refresh', disconnect, reject(503, 'TEMPORARILY_UNAVAILABLE'))
+  await comeBack(page)
+  await expect(failed(page)).toBeVisible()
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page.getByText('예약 규칙 설정').filter({ visible: true })).toHaveCount(0)
+  await look(page, ALL_WIDTHS)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // 또 실패하면 그대로 남는다. 보내는 동안에는 버튼이 그렇다고 한다.
+  const second = server.hold('refresh')
+  await retry(page).click()
+  await second.arrived
+  await expect(button(page, '확인하는 중')).toBeVisible()
+  second.release()
+  await expect(retry(page)).toBeVisible()
+  await expect(cancel).toBeHidden()
+
+  // 계정은 확인했지만 센터를 확인하지 못한 때도 같다.
+  server.next('centers', reject(503, 'TEMPORARILY_UNAVAILABLE'))
+  server.forget()
+  await retry(page).click()
+  await expect.poll(server.calls).toEqual(['refresh', 'centers'])
+  await expect(retry(page)).toBeVisible()
+  await expect(cancel).toBeHidden()
+
+  await retry(page).click()
+  await expect(cancel).toBeVisible()
+  await expect(cancel).toHaveValue('180')
+  await expect(cancel).toBeFocused()
+  expect(fake.saved).toEqual([])
+})
+
+test('열어 둔 확인창도 함께 숨기고, 다시 시도하는 동안 닫히지 않으며, 확인되면 이어서 저장한다', async ({ page, server }) => {
+  const fake = serveSettings(server)
+  await openAsHead(page, server, { path: RULES_PATH })
+  const { cancel, submit, ask } = rulesParts(page)
+  await cancel.fill('180')
+  await submit.click()
+  await drawn(ask)
+  expect((await leaveSite(page)).trim()).toBe('확인하는 중')
+  server.next('refresh', disconnect)
+  await comeBack(page)
+  await expect(failed(page)).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await retry(page).click()
+  await drawn(ask)
+  await handStops(page)
+  await ask.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(ask).toHaveCount(0)
+  expect(fake.saved).toMatchObject([{ ...RULES, cancelBeforeMin: 180 }])
+})
+
+test('확인하는 사이 또 떠났다 돌아오면 나중의 확인을 따른다', async ({ page, server }) => {
+  serveHistory(server)
+  await openAsHead(page, server, { path: HISTORY })
+  const it = await leaveWithReason(page)
+  const first = server.hold('centers')
+  await comeBack(page)
+  await first.arrived
+  await leaveSite(page)
+  const second = server.hold('refresh')
+  await comeBack(page)
+  await second.arrived
+  first.release()
+  await page.waitForTimeout(300)
+  await expect(checking(page)).toBeVisible()
+  await expect(it.title).toBeHidden()
+  second.release()
+  await expect(it.facts.filter({ hasText: REASON })).toBeVisible()
+})
+
+test('앱 관리자는 소속을 묻지 않고, 이 탭에서 고른 센터로 돌아온다', async ({ page, server }) => {
+  serveHistory(server)
+  await openAsAppAdminInCenter(page, server, { path: HISTORY })
+  const it = await leaveWithReason(page)
+  server.forget()
+  await comeBack(page)
+  await expect(it.facts.filter({ hasText: REASON })).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText(staffCenter('c1').name)
+  expect(server.calls()).toEqual(['refresh'])
+})
+
+test('로그인 전과 새 비밀번호를 정하는 화면은 숨기지 않고 묻지도 않는다', async ({ page, server }) => {
+  server.use(TEMPORARY)
+  await page.goto('/login')
+  await loginId(page).fill('example-head')
+  server.forget()
+  await leaveSite(page)
+  await comeBack(page)
+  await expect(loginId(page)).toHaveValue('example-head')
+  expect(server.calls()).toEqual([])
+
+  await submitLogin(page, TEMPORARY.loginId)
+  await expect(page).toHaveURL('/initial-password')
+  server.forget()
+  await leaveSite(page)
+  await comeBack(page)
+  await expect(page.getByRole('heading', { name: '새 비밀번호를 정해 주세요' })).toBeVisible()
+  expect(server.calls()).toEqual([])
+})
+
+test('보통 탭은 다른 탭에 다녀와도 묻지 않는다. 다음 요청에서 안다', async ({ page, server }) => {
+  serveHistory(server)
+  await openAsHead(page, server, { path: HISTORY })
+  await expect(parts(page).openers).toHaveCount(20)
+  server.forget()
+  await page.evaluate(() => {
+    dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
+  })
+  await expect(accountButton(page)).toBeVisible()
+  await expect(cover(page)).toHaveCount(0)
+  expect(server.calls()).toEqual([])
+})

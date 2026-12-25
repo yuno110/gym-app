@@ -187,8 +187,11 @@ export function TemplateEditor({ template, restored, templates, reread, titleRef
         aria-label={template ? '템플릿 수정' : '템플릿 등록'}
         busy={running}
         onSubmit={(event) =>
-          void handleSubmit((values) =>
-            command.run(ownId === undefined ? createTemplate(centerId, values) : updateTemplate(centerId, ownId, values)),
+          void handleSubmit(
+            (values) =>
+              command.run(ownId === undefined ? createTemplate(centerId, values) : updateTemplate(centerId, ownId, values)),
+            // 틀린 칸이 있으면 앞의 거절 안내를 거두고 고칠 곳만 보인다.
+            command.reset,
           )(event)
         }
       >

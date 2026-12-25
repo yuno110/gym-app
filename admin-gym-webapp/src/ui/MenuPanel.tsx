@@ -1,6 +1,7 @@
 import { Popover } from '@base-ui/react/popover'
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { useCountOpened } from './opened-windows'
 
 type Props = {
   /** 읽어 주는 이름 */
@@ -19,6 +20,7 @@ type Props = {
 
 /** 펼침 메뉴. 휴대폰에서는 아래에서 올라오는 목록이 된다. Esc나 바깥을 누르면 닫히고 초점이 버튼으로 돌아간다. */
 export function MenuPanel({ label, trigger, align, open, onOpenChange, finalFocus, className, children }: Props) {
+  useCountOpened(open)
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger render={trigger} />

@@ -20,3 +20,13 @@ export function useLeaveGuard(dirty: boolean, sending = false, keptAt?: KeptAt) 
     return () => useLeaving.setState(({ inputs }) => ({ inputs: inputs.filter((input) => input.id !== id) }))
   }, [id, dirty, sending, keptAt])
 }
+
+/** 한 번만 보이는 임시 비밀번호를 두고 나갈 때 묻게 한다. TemporaryPasswordDialog가 쓴다. */
+export function useSecretGuard(shown: boolean) {
+  const id = useId()
+  useLayoutEffect(() => {
+    if (!shown) return
+    useLeaving.setState(({ inputs }) => ({ inputs: [...inputs, { id, sending: false, secret: true }] }))
+    return () => useLeaving.setState(({ inputs }) => ({ inputs: inputs.filter((input) => input.id !== id) }))
+  }, [id, shown])
+}
