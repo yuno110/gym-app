@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { History as HistoryIcon, RotateCw } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { memo, useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { useLocation } from 'react-router'
@@ -88,11 +88,14 @@ function HistoryScreen({ placeKey }: { placeKey: string }) {
   }
 
   /** 앞서 펼친 줄이 위에서 접혀도 누른 줄은 제자리에 둔다. */
-  function toggle(eventId: string, button: HTMLElement) {
-    const before = button.getBoundingClientRect().top
-    flushSync(() => setOpenId(openId === eventId ? null : eventId))
-    scrollerOf(button).scrollTop += button.getBoundingClientRect().top - before
-  }
+  const toggle = useCallback(
+    (eventId: string, button: HTMLElement) => {
+      const before = button.getBoundingClientRect().top
+      flushSync(() => setOpenId(openId === eventId ? null : eventId))
+      scrollerOf(button).scrollTop += button.getBoundingClientRect().top - before
+    },
+    [openId],
+  )
 
   const isPast = ranOn === shown.to && today > shown.to
   const refused = failed && error.result.kind === 'rejected' && errorHandling(error.result.code) === 'fix-input'
@@ -184,7 +187,8 @@ const isSame = (one: HistoryForm, other: HistoryForm) =>
 
 type TableProps = { rows: Activities; openId: string | null; onToggle: (eventId: string, button: HTMLElement) => void }
 
-function HistoryTable({ rows, openId, onToggle }: TableProps) {
+/** 조건을 고치는 동안에는 줄을 다시 그리지 않는다. */
+const HistoryTable = memo(function HistoryTable({ rows, openId, onToggle }: TableProps) {
   return (
     <table className="w-full border-collapse max-sm:grid max-sm:gap-gym-8">
       <caption className="sr-only">처리 이력</caption>
@@ -214,7 +218,7 @@ function HistoryTable({ rows, openId, onToggle }: TableProps) {
       ))}
     </table>
   )
-}
+})
 
 const openButton = (content: Element) => content.querySelector<HTMLElement>('button[aria-expanded=true]')
 

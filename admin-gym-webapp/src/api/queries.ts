@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useCenterSelection } from '@/access/center-selection'
 import { useCenterScope } from '@/access/scope'
 import { dropAllQueries, dropUnwatchedQueries, isWatched, queryClient, queryKeys, type Condition, type QueryName } from '@/lib/query'
@@ -58,10 +59,11 @@ export function usePlatformPages<T>(
   })
   const { data, error, isFetching, isFetchingNextPage, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = query
   const failure = isFetching ? null : error
+  const rows = useMemo(() => data?.pages.flat(), [data])
 
   return {
-    /** 지금까지 이어 읽은 것. 처음 읽는 중이거나 그것에 실패했으면 undefined다. */
-    rows: data?.pages.flat(),
+    /** 지금까지 이어 읽은 것. 처음 읽는 중이거나 그것에 실패했으면 undefined다. 읽은 것이 바뀔 때만 새 배열이다. */
+    rows,
     /** 처음부터 읽는 중 */
     isReading: isFetching && !isFetchingNextPage,
     /** 처음부터 읽지 못했다. 앞서 읽은 rows는 남는다. */

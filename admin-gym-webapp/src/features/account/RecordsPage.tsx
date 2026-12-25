@@ -1,5 +1,15 @@
 import { RotateCw, Search } from 'lucide-react'
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
+import {
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react'
 import { useLocation } from 'react-router'
 import type { ActivityHistory, LoginHistory } from '../../../../contracts/generated/admin/types.gen.js'
 import { errorHandling } from '@/api/errors'
@@ -87,6 +97,9 @@ const OUTCOMES = [
   { id: 'failure', name: '실패' },
 ]
 
+const nameOfLogin = ({ operation }: LoginHistory[number]) => loginName(operation)
+const nameOfActivity = ({ operation }: ActivityHistory[number]) => appOperationName(operation)
+
 function LoginRecords(props: KindProps) {
   const search = useRecordSearch(loginSchema, { outcome: '' })
   const records = useLoginHistory(search.shown, search.start)
@@ -98,7 +111,7 @@ function LoginRecords(props: KindProps) {
       records={records}
       refused="시작일, 종료일, 결과를 다시 골라 주세요."
       tips={['비밀번호 입력에 성공해도 번호까지 확인해야 로그인이 끝나요.', '실패한 이유는 보이지 않아요.']}
-      nameOf={({ operation }) => loginName(operation)}
+      nameOf={nameOfLogin}
     >
       <FilterSlot>
         <SelectField control={search.form.control} name="outcome" label="결과" none="전체" options={OUTCOMES} />
@@ -113,6 +126,11 @@ function ActivityRecords(props: KindProps) {
   // 응답에는 센터의 ID만 있다. 이 목록을 읽는 것도 활동 기록에 한 줄로 남는다.
   const centers = useStaffCenters()
   useMissingCenters(records, centers)
+  const { data, isFetching } = centers
+  const nameOfCenter = useCallback(
+    (it: ActivityHistory[number]) => (it.centerId === null ? null : centerName(it, data, isFetching)),
+    [data, isFetching],
+  )
 
   return (
     <RecordList
@@ -126,8 +144,8 @@ function ActivityRecords(props: KindProps) {
         '화면을 하나 열어도 여러 줄이 남을 수 있어서 비슷한 줄이 이어지기도 해요.',
         '실패한 이유와 대상은 보이지 않아요. 바꾼 내용은 센터의 처리 이력에서 볼 수 있어요.',
       ]}
-      nameOf={({ operation }) => appOperationName(operation)}
-      centerOf={(it) => (it.centerId === null ? null : centerName(it, centers.data, centers.isFetching))}
+      nameOf={nameOfActivity}
+      centerOf={nameOfCenter}
     >
       <FilterSlot>
         <SelectField
@@ -167,6 +185,7 @@ type ListProps<T extends Period, R extends Row> = KindProps & {
   /** 서버가 조건을 받지 않았을 때의 말 */
   refused: string
   tips: string[]
+  /** 이것과 centerOf는 보일 이름이 바뀔 때만 새 함수를 준다. 새 함수면 줄을 모두 다시 그린다. */
   nameOf: (row: R) => string
   /** 센터 칸이 있는 기록만 준다. 센터가 없는 일이면 null이다. */
   centerOf?: (row: R) => string | null
@@ -321,8 +340,9 @@ function Rows<R extends Row>({ rows, nameOf, centerOf, more }: RowsProps<R>) {
     if (!isBusy) pressedAt.current = null
   })
 
-  return (
-    <>
+  // 이어 보면 수천 줄이 된다. 조건을 고치는 동안에는 다시 그리지 않는다.
+  const list = useMemo(
+    () => (
       <ul ref={listRef} className="grid max-sm:gap-gym-8">
         {rows.map((row) => {
           const { eventId, occurredAt, outcome } = row
@@ -349,6 +369,13 @@ function Rows<R extends Row>({ rows, nameOf, centerOf, more }: RowsProps<R>) {
           )
         })}
       </ul>
+    ),
+    [rows, nameOf, centerOf],
+  )
+
+  return (
+    <>
+      {list}
       {/* 버튼을 누르면 이 자리의 onClick보다 먼저 지나간다. */}
       <div ref={moreRef} onClickCapture={() => (pressedAt.current = rows.length)} className="not-empty:mt-gym-16">
         {more}

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { ActionButton } from './ActionButton'
 
@@ -15,7 +15,7 @@ type Props<T> = {
   start?: number
   /** 더 보인 뒤의 수. 돌아올 때 start로 준다. */
   onShow?: (count: number) => void
-  /** 지금까지 보일 것을 그린다. ul이나 table은 화면이 정한다. */
+  /** 지금까지 보일 것을 그린다. ul이나 table은 화면이 정한다. items와 보일 수가 그대로면 같은 배열을 받는다. */
   children: (shown: T[]) => ReactNode
 }
 
@@ -32,6 +32,7 @@ export function Paged<T>({ items, size, resetKey, moreLabel, start = size, onSho
   const changed = paging.resetKey !== resetKey
   if (changed) setPaging({ resetKey, count: size })
   const count = changed ? size : paging.count
+  const shown = useMemo(() => items.slice(0, count), [items, count])
   const rest = items.length - count
 
   const targets = () => contentRef.current!.querySelectorAll<HTMLElement>('a[href], button')
@@ -48,7 +49,7 @@ export function Paged<T>({ items, size, resetKey, moreLabel, start = size, onSho
   return (
     <>
       <div ref={contentRef} tabIndex={-1}>
-        {children(items.slice(0, count))}
+        {children(shown)}
       </div>
       {rest > 0 && (
         <div className="flex justify-center py-gym-16">
