@@ -119,5 +119,5 @@ export function cancelBooking(
 }
 
 export const CANCELLED = '예약을 취소했어요'
-/** 볼 권한이 있어 화면에 떠 있는 것만 다시 읽힌다. 일정은 명단의 예약이 바뀐 것을 보고 수업 상세가 다시 읽는다. */
-export const CANCEL_REREADS: Command<BookingResult>['rereads'] = ['member', 'class', 'classRoster']
+/** 볼 권한이 있어 화면에 떠 있는 것만 다시 읽힌다. 처리 중에 일정이나 수업 상세로 갔어도 일정의 인원이 맞는다. */
+export const CANCEL_REREADS: Command<BookingResult>['rereads'] = ['member', 'class', 'classRoster', 'classes']

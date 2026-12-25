@@ -90,6 +90,8 @@ test.describe('폐강하기', () => {
     await expect(roster(page).getByText('대기 명단')).toHaveCount(0)
     await expect(opener(page)).toHaveAccessibleDescription(ALREADY)
     expect(fake.closes).toStrictEqual([{ classId: 'k9', body: { requestId: expect.any(String) } }])
+    // 화면을 열 때와 폐강한 뒤에 한 번씩이다. 명단이 빈 것을 보고 또 읽지 않는다.
+    expect(fake.count('2027-01-12~2027-01-13')).toBe(2)
   })
 
   test('AW-22 more: 1280px보다 좁으면 더보기에서 열고, 닫으면 초점이 더보기로 돌아온다', async ({ page, server }) => {
