@@ -2,8 +2,7 @@ import type { Route } from '@playwright/test'
 import type { HoldBody, HoldResultSuccess, PassResultSuccess } from '../../../contracts/generated/admin/types.gen.js'
 import { reject, succeed, type FakeAuth } from './auth'
 import { AS_OF, rosterOf, WEEK } from './classes'
-import { serveClassTypes } from './class-types'
-import { serveClose } from './close'
+import { serveEdit } from './class-edit'
 import { monthPass, pass, TODAY } from './members'
 
 type Answer = Parameters<FakeAuth['always']>[1]
@@ -19,12 +18,11 @@ const COMING = WEEK.flatMap((it) =>
 )
 
 /**
- * 수업, 명단, 출석, 대리 취소, 폐강에 더해 m6의 수강권 p1의 회수와 대신 홀딩 신청을 진짜 서버처럼 답한다.
+ * 수업, 명단, 출석, 대리 취소, 폐강, 수업 수정에 더해 m6의 수강권 p1의 회수와 대신 홀딩 신청을 진짜 서버처럼 답한다.
  * 회수하면 시작 전인 예약이 취소돼 일정과 명단의 인원도 줄고, 홀딩할 기간에 예약이 남아 있으면 HOLD_CONFLICT다.
  */
-export function servePassAndClass(server: FakeAuth, options: Parameters<typeof serveClose>[1] = {}) {
-  const fake = serveClose(server, options)
-  serveClassTypes(server)
+export function servePassAndClass(server: FakeAuth, options: Parameters<typeof serveEdit>[1] = {}) {
+  const fake = serveEdit(server, options)
   let own = pass()
   const save = (more: Partial<typeof own>) => {
     own = { ...own, ...more }
@@ -53,8 +51,7 @@ export function servePassAndClass(server: FakeAuth, options: Parameters<typeof s
     })
     return succeed<HoldResultSuccess>({ holdId: 'h-new' })(route)
   }
-  const serving = {
-    ...fake,
+  const serving = Object.assign(fake, {
     /** 온 회수의 수강권과 온 홀딩 신청의 본문 */
     revokes,
     holds,
@@ -62,7 +59,7 @@ export function servePassAndClass(server: FakeAuth, options: Parameters<typeof s
     hold,
     /** 시험이 바꿔 끼운다. */
     passReplies: { revoke, hold },
-  }
+  })
   server.always('revoke', (route) => {
     revokes.push(new URL(route.request().url()).pathname.split('/').at(-2)!)
     return serving.passReplies.revoke(route)

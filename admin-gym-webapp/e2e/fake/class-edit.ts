@@ -27,8 +27,10 @@ export function serveEdit(server: FakeAuth, options: NonNullable<Parameters<type
   fake.answers.list = fake.usual.list = (route) => {
     const query = new URL(route.request().url()).searchParams
     const day = (it: AdminClass) => new Date(Date.parse(it.startsAt) + 9 * 3_600_000).toISOString().slice(0, 10)
+    // 취소된 예약(대리 취소, 수강권 회수)만큼 인원이 준다.
+    const gone = (id: string) => [...fake.cancelled].filter((bookingId) => bookingId.startsWith(`${id}-b`)).length
     const shown = classes
-      .map(current)
+      .map((it) => ({ ...current(it), confirmedCount: now.get(it.classId)?.confirmedCount ?? it.confirmedCount - gone(it.classId) }))
       .filter((it) => day(it) >= query.get('fromDate')! && day(it) < query.get('untilDate')!)
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
     return succeed<AdminClassListSuccess>(classList(shown, { asOf: clock.asOf }))(route)

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { reject } from './fake/auth'
-import { held } from './fake/classes'
+import { fill as fillClass, form as editForm, saveButton } from './fake/class-edit'
+import { AS_OF, held } from './fake/classes'
 import { leaveTo, move } from './fake/frame'
 import { parts as memberParts } from './fake/members'
 import { lateFirst, servePassAndClass } from './fake/pass-and-class'
@@ -9,7 +10,7 @@ import { drawn, handStops, pressSettles } from './fake/press'
 import { openAsHead } from './fake/session'
 import { expect, test } from './fake/test'
 
-// 수강권(회수, 대신 홀딩)과 수업(일정, 명단, 대리 취소)이 처리 중에 서로의 화면을 오가는 때. 화면마다의 상태는 각 화면의 시험이 본다.
+// 수강권(회수, 대신 홀딩)과 수업(일정, 명단, 대리 취소, 수정)이 처리 중에 서로의 화면을 오가는 때. 화면마다의 상태는 각 화면의 시험이 본다.
 // m6은 p1로 k8(20시), k9(21시), k11(14일), k12(16일)에 예약했다. 서버의 지금은 2027-01-12 19:20이다.
 test.use({ workScreens: true })
 
@@ -195,6 +196,96 @@ for (const what of ['회수', '홀딩 신청'] as const) {
     await expect(memberParts(page).passes).toContainText(changed)
   })
 }
+
+test.describe('수업 수정과 수강권의 변경이 함께 처리 중일 때', () => {
+  const EDIT = '/centers/c1/classes/k9/edit?date=2027-01-12&view=day'
+  const classHead = (page: Page) => page.getByRole('region', { name: '수업 상세' }).locator('header')
+  const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
+  // 화면의 시계도 서버의 지금에서 흐른다. 멈춰 두면 새로 읽은 때가 앞의 것과 같아 상세의 기다림이 풀리지 않는다.
+  test.beforeEach(({ page }) => page.clock.install({ time: new Date(AS_OF) }))
+
+  /** 강사를 고쳐 저장을 보내고 답을 붙든다. */
+  async function sendEdit(page: Page, fake: Fake) {
+    const slow = held(fake.save)
+    fake.editReply = slow.answer
+    await fillClass(page, { instructor: '박샘플' })
+    await saveButton(page).click()
+    await expect.poll(() => fake.edits.length).toBe(1)
+    return slow
+  }
+
+  for (const what of ['회수', '홀딩 신청'] as const) {
+    test(`수정을 저장하는 중에도 그 수업을 예약한 수강권의 ${what}이 되고, 둘 다 한 번씩만 간다`, async ({ page, server }) => {
+      const fake = servePassAndClass(server)
+      await openAsHead(page, server, { path: EDIT })
+      const saving = await sendEdit(page, fake)
+      void move(page, DETAIL)
+      await leaveTo(page, parts(page).title, BUSY)
+      const own = what === '회수' ? await sendRevoke(page, fake) : await sendHold(page, fake, '2027-02-01')
+      own.release()
+      await expect(what === '회수' ? parts(page).toast : holdParts(page).toast).toBeVisible()
+      const people = what === '회수' ? '7/8명' : '8/8명'
+      // 저장은 떠날 때 이미 물었으므로 다시 묻지 않는다.
+      await move(page, CLASS)
+      await expect(classTitle(page)).toBeVisible()
+      await expect(roster(page).getByText(people)).toBeVisible()
+      await expect(classHead(page)).toContainText('최보기')
+      saving.release()
+      await expect(classHead(page)).toContainText('박샘플')
+      await expect(row(page)).toContainText('박샘플')
+      await expect(row(page)).toContainText(people)
+      await expect(roster(page).getByText(people)).toBeVisible()
+      expect([fake.edits.length, fake.revokes.length + fake.holds.length]).toEqual([1, 1])
+    })
+  }
+
+  test('회수가 처리 중일 때 연 수정은 회수가 끝나도 적던 것이 남고 저장된다', async ({ page, server }) => {
+    const fake = servePassAndClass(server)
+    await openAsHead(page, server, { path: DETAIL })
+    const slow = await sendRevoke(page, fake)
+    void move(page, EDIT)
+    await leaveTo(page, page.getByRole('heading', { name: '수업 수정', level: 2 }), BUSY)
+    await fillClass(page, { instructor: '박샘플' })
+    slow.release()
+    await expect(row(page)).toContainText('7/8명')
+    await expect(editForm(page).getByLabel('강사 이름')).toHaveValue('박샘플')
+    await saveButton(page).click()
+    await expect(toast(page, '수업을 수정했어요')).toBeVisible()
+    await expect(row(page)).toContainText('박샘플')
+    await expect(row(page)).toContainText('7/8명')
+    await expect(roster(page).getByText('7/8명')).toBeVisible()
+    expect(fake.bodies()).toEqual([{ instructorName: '박샘플' }])
+  })
+
+  for (const late of ['roster', 'list'] as const) {
+    test(`저장하는 사이 인원도 바뀌었으면 ${late === 'roster' ? '명단' : '일정'}이 늦게 와도 일정을 한 번만 더 읽는다`, async ({ page, server }) => {
+      const fake = servePassAndClass(server)
+      await openAsHead(page, server, { path: CLASS })
+      await expect(row(page)).toContainText('8/8명')
+      await expect(roster(page)).toContainText(NAME)
+      await move(page, EDIT)
+      const saving = await sendEdit(page, fake)
+      void move(page, CLASS)
+      await leaveTo(page, classTitle(page), BUSY)
+      await expect(roster(page).getByText('8/8명')).toBeVisible()
+      await settle(page)
+      const before = [fake.count(LIST), fake.count('roster')]
+      // 다른 사람이 한 명을 취소했다.
+      fake.cancelled.add('k9-b1')
+      const waiting = held(fake.usual[late])
+      fake.answers[late] = waiting.answer
+      saving.release()
+      if (late === 'roster') await expect(row(page)).toContainText('7/8명')
+      else await expect(roster(page).getByText('7/8명')).toBeVisible()
+      await settle(page)
+      waiting.release()
+      await expect(row(page)).toContainText('7/8명')
+      await expect(roster(page).getByText('7/8명')).toBeVisible()
+      await settle(page)
+      expect([fake.count(LIST), fake.count('roster')]).toEqual(before.map((count) => count + 1))
+    })
+  }
+})
 
 test.describe('대리 취소가 처리 중일 때의 수강권 상세', () => {
   test('그 날의 홀딩은 거절되고, 취소가 끝나면 예약이 바뀌어 같은 기간으로 신청된다', async ({ page, server }) => {

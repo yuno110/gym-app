@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { serveCancel } from './fake/cancel'
+import { confirm as confirmEdit, fill as fillClass, saveButton, serveEdit } from './fake/class-edit'
 import { held } from './fake/classes'
 import { serveClose } from './fake/close'
 import { move } from './fake/frame'
@@ -157,6 +158,26 @@ test('작은 창(출석의 바꾸기, 공지 삭제): 낮은 화면에서 넘쳐
   await expect(scroller(dialog)).toHaveAttribute('tabindex', '0')
   expect(await focused(page)).not.toBe('내용')
   await readThrough(page, dialog)
+})
+
+test('수업 수정의 확인창: 낮은 화면에서 넘치면 내용이 Tab의 차례에 들어가고 끝까지 읽는다', async ({ page, server }) => {
+  serveEdit(server)
+  await openAsHead(page, server, { path: '/centers/c1/classes/k13/edit?date=2027-01-14&view=day' })
+  await fillClass(page, { startDate: '2027-01-15', startTime: '11:00' })
+  for (const [width, height] of [[1440, 420], [360, 420]] as const) {
+    await page.setViewportSize({ width, height })
+    await saveButton(page).click()
+    const dialog = confirmEdit(page)
+    await drawn(dialog)
+    await expect(scroller(dialog)).toHaveAttribute('tabindex', '0')
+    // 휴대폰의 닫기는 글자가 없는 아이콘 버튼이다.
+    const close = width === 360 ? '' : '닫기'
+    expect(await focused(page)).toBe(close)
+    expect((await tabRound(page)).toSorted()).toEqual([close, '내용', '저장'].toSorted())
+    await readThrough(page, dialog)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
 })
 
 test('수강권 등록의 확인창: 창이 낮아 넘쳐도 axe 위반이 없다', async ({ page, server }) => {
