@@ -38,7 +38,7 @@ const CancelDialog = (() => {
     const base = perms.includes("pass") ? passFor(member.id, cls) : null;
     const pass = base && (c.unusable ? { ...base, mark: "회수됨" } : base);
     const effects = [
-      base && base.kind === "기간제" ? "예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요." : "예약이 취소되고 횟수가 1회 복구돼요.",
+      !perms.includes("pass") ? "예약이 취소되고 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요." : base && base.kind === "기간제" ? "예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요." : "예약이 취소되고 횟수가 1회 복구돼요.",
       "회원의 취소 가능 횟수는 줄지 않아요.",
       ended ? "회원에게 지난 기록을 취소했다는 알림이 가요." : "회원에게 수업 취소 알림이 가요.",
       "누가 언제 왜 취소했는지 이력에 남아요."

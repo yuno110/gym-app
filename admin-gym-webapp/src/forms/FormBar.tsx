@@ -7,6 +7,7 @@ type Props = {
   /**
    * 실행을 누를 수 없는 까닭. 버튼의 aria-describedby로 id를 가리킨다. 있는 동안 실행 줄이 어느 폭에서나 화면에 붙는다.
    * reading은 읽는 중이라는 까닭이다. 곧 사라지므로 붙이지 않는다. 붙이면 화면을 열 때마다 줄이 나왔다 사라진다.
+   * 막지 않고 알리기만 하는 글(공지 작성)에도 준다.
    */
   note?: { id: string; text: string; reading?: boolean }
 }

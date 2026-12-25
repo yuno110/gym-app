@@ -175,7 +175,7 @@ function search(people: Person[], { name, phoneDigits, statuses }: MemberQueryBo
 }
 
 /** 권한이 없는 키를 서버처럼 아예 뺀다. */
-function visibleTo(member: Person, permissions: Center['permissions']): Person {
+export function visibleTo(member: Person, permissions: Center['permissions']): Person {
   const has = (permission: Center['permissions'][number]) => permissions.includes(permission)
   const { passes, ...rest } = member
   return {
@@ -193,7 +193,7 @@ function visibleTo(member: Person, permissions: Center['permissions']): Person {
   }
 }
 
-const EVERYTHING: Center['permissions'] = ['member_read', 'pass_read', 'schedule_read', 'booking_manage']
+export const EVERYTHING: Center['permissions'] = ['member_read', 'pass_read', 'schedule_read', 'booking_manage']
 
 /** 회원 목록과 상세의 조회에 이 사람들로 답한다. permissions는 코치의 것이고, 주지 않으면 최고 관리자처럼 모두 준다. */
 export function useMembers(server: FakeAuth, people = PEOPLE, permissions = EVERYTHING) {

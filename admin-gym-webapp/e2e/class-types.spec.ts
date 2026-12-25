@@ -13,9 +13,9 @@ import {
   TYPES,
   TYPES_PATH,
 } from './fake/class-types'
-import { serveClasses } from './fake/classes'
+import { held, serveClasses } from './fake/classes'
 import { UNKNOWN } from './fake/commands'
-import { leaveTo, menus, move } from './fake/frame'
+import { leaveTo, menus, move, watchFor } from './fake/frame'
 import { button } from './fake/login'
 import { drawn, handStops } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
@@ -574,6 +574,25 @@ test('정지됐는지 확인하지 못하면 창을 닫아도 다시 확인할 �
   await run(page).click()
   await expect(made(page)).toBeVisible()
   expect(names(fake.sent())).toEqual(['발레', '발레'])
+})
+
+test('목록을 처음 읽는 중에 만들면 새로 읽어 만든 종류를 보이고, 만들기 전의 목록이 늦게 와도 덮지 않는다', async ({ page, server }) => {
+  const fake = serveClassTypes(server)
+  // 서버는 만들기 전에 목록을 읽었지만 답이 늦다.
+  const before = held(succeed<ClassTypesSuccess>(TYPES))
+  server.next('class-types', before.answer)
+  await openAsHead(page, server, { path: TYPES_PATH })
+  await expect(list(page)).toContainText('수업 종류를 불러오고 있어요')
+  const failures = await watchFor(page, '수업 종류를 불러오지 못했어요')
+  await makeType(page, '발레')
+  await expect(made(page)).toBeVisible()
+  await expect(rows(page).filter({ hasText: '발레' })).toHaveCount(1)
+  before.release()
+  await page.waitForTimeout(300)
+  await expect(rows(page)).toHaveCount(4)
+  await expect(rows(page).filter({ hasText: '발레' })).toHaveCount(1)
+  expect(await failures()).toBe(0)
+  expect(fake.reads()).toBe(2)
 })
 
 test('그사이 권한이 없어졌으면 소속부터 다시 확인하고 첫 화면으로 간다', async ({ page, server }) => {

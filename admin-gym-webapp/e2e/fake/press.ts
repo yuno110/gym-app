@@ -7,6 +7,9 @@ type Point = { x: number; y: number }
 /** 이어 누른 것으로 보는 0.5초를 넘긴다. 창이 나온 지 1초가 지나면 쉬지 않아도 받는다. */
 export const handStops = (page: Page) => page.waitForTimeout(700)
 
+/** 방금 결과가 나온 것과 똑같은 것을 다시 보낼 때, 이어 누른 것으로 보는 1초(repeat-press.ts)를 넘긴다. 다시 누르기 바로 전에 부른다. */
+export const pressSettles = (page: Page) => page.waitForTimeout(1_100)
+
 /**
  * 창이 화면에 나온 때를 창의 틀(DialogFrame)이 적을 때까지 기다린다. 틀은 그 전의 누름을 버리므로 창이 보이는지만 봐서는 모자란다.
  * 스크립트, page.mouse, page.keyboard처럼 스스로 기다리지 않는 누르기 앞에 부른다.

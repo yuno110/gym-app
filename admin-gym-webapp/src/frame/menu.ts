@@ -72,8 +72,8 @@ export const CENTER_GROUPS: Group[] = [
     name: '공지',
     icon: Megaphone,
     items: [
-      { name: '공지 목록', path: 'notices', need: 'notice_read', ready: false },
-      { name: '공지 작성', path: 'notices/new', need: 'notice_manage', ready: false },
+      { name: '공지 목록', path: 'notices', need: 'notice_read', ready: true },
+      { name: '공지 작성', path: 'notices/new', need: 'notice_manage', ready: true },
     ],
   },
   {

@@ -15,6 +15,8 @@ type Props<T extends FieldValues> = FieldProps<T> &
     trims?: boolean
     /** 여러 줄 */
     area?: boolean
+    /** 여러 줄일 때 처음에 보일 줄 수 */
+    rows?: number
   }
 
 /** 글자 칸과 여러 줄 칸 */
@@ -24,6 +26,7 @@ export function TextField<T extends FieldValues>({
   max,
   trims,
   area,
+  rows = 4,
   autoComplete = 'off',
   autoCapitalize,
   spellCheck,
@@ -50,7 +53,7 @@ export function TextField<T extends FieldValues>({
   return (
     <FieldShell {...{ id, wrapper, label, required, error, help, count }}>
       {area ? (
-        <textarea {...input} rows={4} className={cn(BOX, BOX_OFF, AREA)} />
+        <textarea {...input} rows={rows} className={cn(BOX, BOX_OFF, AREA)} />
       ) : (
         <input {...input} type="text" className={cn(BOX, BOX_OFF)} />
       )}
