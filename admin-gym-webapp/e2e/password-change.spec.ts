@@ -442,6 +442,9 @@ test('AW-04 password: 본인을 확인하기 전의 계정 메뉴에는 비밀�
 for (const [name, answer, told] of [
   ['성공', null, CHANGED],
   ['결과 모름', disconnect, LOST],
+  ['저장의 REAUTH_REQUIRED', reject(403, 'REAUTH_REQUIRED'), LOST],
+  ['저장의 STATE_CHANGED', reject(409, 'STATE_CHANGED'), LOST],
+  ['저장의 PASSWORD_REUSED', reject(400, 'PASSWORD_REUSED'), LOST],
 ] as const) {
   test(`AW-04 password: 보내는 사이 화면의 틀이 바뀌어 창이 사라져도 결과를 알린다(${name})`, async ({ page, server }) => {
     servePassword(server)
