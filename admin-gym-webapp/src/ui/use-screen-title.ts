@@ -7,14 +7,20 @@ let latest: HTMLElement | null = null
 /**
  * 화면이 바뀌면 제목으로 초점을 옮긴다. 제목에 ref와 tabIndex={-1}을 준다.
  * 앱을 열고 처음 보이는 화면에서는 옮기지 않는다. 처음부터 초점을 다른 곳에 두는 화면은 false를 넘긴다.
+ * 목록과 상세를 함께 그리는 화면은 상세일 때 false를 넘긴다. 목록으로 돌아와 true가 되면 제목이 초점을 받는다.
  */
 export function useScreenTitle(focusTitle = true) {
   const ref = useRef<HTMLHeadingElement>(null)
   const [isFirst] = useState(() => !shownBefore)
+  const before = useRef(focusTitle)
   useEffect(() => {
+    // 열린 채로 값이 바뀌었으면 화면이 바뀐 것이다. 앱을 열고 처음 보인 화면이었어도 이제는 옮긴다.
+    const isBack = before.current !== focusTitle
+    before.current = focusTitle
     shownBefore = true
     latest = ref.current
-    if (focusTitle && !isFirst) ref.current?.focus()
+    // 돌아온 목록은 보던 자리에 그대로 있어야 한다.
+    if (focusTitle && (isBack || !isFirst)) ref.current?.focus({ preventScroll: isBack })
   }, [focusTitle, isFirst])
   return ref
 }
