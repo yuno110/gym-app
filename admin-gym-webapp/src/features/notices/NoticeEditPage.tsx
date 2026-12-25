@@ -29,7 +29,7 @@ import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useOpeningPress } from '@/ui/use-opening-press'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { dropNotice, noticeKeeper, readNotice } from './notice-draft'
+import { dropNotice, noticeKeeper, readNotice, type Kept } from './notice-draft'
 import { isSameNotice, noticeForm, noticeSchema, PIN_HELP, SAVED, update, type NoticeForm } from './notice-form'
 import { NoticeFields } from './NoticeFields'
 import { forgetNotice, useNotice, type NoticeDetailData } from './notices-queries'
@@ -62,6 +62,17 @@ function NoticeEdit({ announcementId }: { announcementId: string }) {
   const navigate = useNavigate()
   const titleRef = useScreenTitle()
   const { data, failed, isFetching, deleted, refused, reload, reread } = useNotice(announcementId, true)
+  /**
+   * 권한을 다시 확인하기 전에 고치던 글. 화면이 열릴 때 한 번 받고 비운다. 돌아온 화면이 공지를 읽지 못해 채우지 못하고
+   * 떠났으면 다음에 여는 화면은 지금 값이다. 결과를 모르는 글(lost)은 상세와 목록이 알리므로 폼이 채울 때까지 남긴다.
+   */
+  const [denied] = useState(() => {
+    const kept = readNotice(centerId, { task: 'update', announcementId })
+    return kept?.lost ? undefined : kept
+  })
+  useEffect(() => {
+    if (denied) dropNotice(denied)
+  }, [denied])
   const block = useCommandBlock({ operation: 'update_announcement', centerId, input: { announcementId } })
   const waiting = block === 'running'
   /** 앞의 저장이 끝나기를 기다렸다. 거절됐으면 이 화면에서 알린다. */
@@ -97,7 +108,7 @@ function NoticeEdit({ announcementId }: { announcementId: string }) {
         공지 수정
       </h1>
       {notice ? (
-        <EditForm notice={notice} detail={detail} waited={waited} reread={reread} />
+        <EditForm notice={notice} denied={denied} detail={detail} waited={waited} reread={reread} />
       ) : refused ? (
         <StateBlock
           kind="empty"
@@ -119,6 +130,8 @@ function NoticeEdit({ announcementId }: { announcementId: string }) {
 
 type FormProps = {
   notice: NoticeDetailData
+  /** 권한을 다시 확인하기 전에 고치던 글 */
+  denied: Kept | undefined
   /** 공지 상세의 주소 */
   detail: string
   /** 처리 중에 나갔던 앞의 저장이 끝나기를 기다렸다가 열렸다. */
@@ -136,15 +149,15 @@ function refusedState(code: string): CommandState {
   return handling === 'try-later' || handling === 'session-ended' ? { kind: 'busy' } : { kind: 'rejected', code }
 }
 
-function EditForm({ notice, detail, waited, reread }: FormProps) {
+function EditForm({ notice, denied, detail, waited, reread }: FormProps) {
   const center = useCenterScope()!
   const { centerId } = center
   const { announcementId } = notice
   const navigate = useNavigate()
   const mine = { task: 'update', announcementId } as const
 
-  /** 맡아 둔 글. 한 번 채우면 비우므로 저장하지 않고 나가면 상세 위의 안내도 끝난다. */
-  const [restored] = useState(() => readNotice(centerId, mine))
+  /** 다시 채울 글. 결과를 모르는 글도 한 번 채우면 비우므로 저장하지 않고 나가면 상세 위의 안내도 끝난다. */
+  const [restored] = useState(() => denied ?? readNotice(centerId, mine))
   useEffect(() => {
     if (restored) dropNotice(restored)
   }, [restored])

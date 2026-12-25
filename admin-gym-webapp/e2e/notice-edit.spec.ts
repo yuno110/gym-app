@@ -679,6 +679,60 @@ test('거절되면 권한을 확인하고 고치던 것과 함께 돌아오고, 
   await expect(parts(page).edit).toHaveCount(0)
 })
 
+test('거절돼 돌아온 화면을 떠나면 고치던 것은 남지 않는다. 공지를 읽지 못해 채우지 못했어도 같다', async ({ page, server }) => {
+  const fake = serveNotices(server)
+  const { detail, name } = parts(page)
+  const NOT_READ = '공지를 불러오지 못했어요'
+
+  /** 고쳐 저장하고, 권한으로 거절돼 돌아온다. 돌아온 화면이 공지를 읽지 못하면 칸이 없다. */
+  async function saveDenied(readsAgain: boolean) {
+    await expectValues(page, N2)
+    await change(page)
+    fake.answers.save = accessDenied
+    if (!readsAgain) fake.answers.detail = unavailable
+    await pressSettles(page)
+    await edit(page).submit.click()
+    await expect(toast(page, DENIED)).toBeVisible()
+    if (readsAgain) await expectValues(page, EDITED)
+    else await expect(page.getByRole('main')).toContainText(NOT_READ)
+    fake.answers.detail = null
+  }
+
+  await openAsHead(page, server, { path: DETAIL })
+  for (const readsAgain of [true, false]) {
+    await parts(page).edit.click()
+    await saveDenied(readsAgain)
+    void move(page, DETAIL)
+    if (readsAgain) await leaveTo(page, name, '입력한 내용이 사라져요')
+    await expect(page).toHaveURL(DETAIL)
+    await expect(name).toHaveText(N2.title)
+    await expect(parts(page).lostSave(detail)).toHaveCount(0)
+  }
+  await parts(page).edit.click()
+
+  // 떠나지 않고 다시 읽으면 고치던 것을 채운다.
+  await saveDenied(false)
+  await page.getByRole('main').getByRole('button', { name: '다시 시도' }).click()
+  await expectValues(page, EDITED)
+  await expect(edit(page).again).toHaveCount(0)
+  await expect(edit(page).submit).not.toHaveAttribute('aria-disabled')
+})
+
+test('결과를 모르는 수정은 다시 연 화면이 공지를 읽지 못한 채 떠나도 남는다', async ({ page, server }) => {
+  const fake = await loseEdit(page, server)
+  fake.answers.detail = unavailable
+  await parts(page).edit.click()
+  await expect(page.getByRole('main')).toContainText('공지를 불러오지 못했어요')
+  fake.answers.detail = null
+  await move(page, LIST)
+  await expect(parts(page).lostSave(parts(page).list)).toBeVisible()
+  await parts(page).row(N2.title).click()
+  await expect(parts(page).lostSave(parts(page).detail)).toHaveText(LOST_TEXT)
+  await parts(page).edit.click()
+  await expect(edit(page).again).toHaveText(AGAIN)
+  await expectValues(page, EDITED)
+})
+
 test('AW-41 edit-now-suspended: 저장하는 사이 정지됐으면 고친 것을 남기고 막으며, 모르면 다시 확인하게 한다', async ({ page, server }) => {
   const fake = serveNotices(server)
   fake.answers.save = stateChanged
