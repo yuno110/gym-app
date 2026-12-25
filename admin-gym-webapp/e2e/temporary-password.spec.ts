@@ -9,14 +9,16 @@ import {
   ack,
   askCoach,
   closeSecret,
+  coachOf,
   COACHES_PATH,
   confirm,
   createButton,
+  detailPath,
+  detailTitle,
   listTitle,
   loginField,
   makeCoach,
   NEW_PATH,
-  newTitle,
   passwordOf,
   rows,
   run,
@@ -33,6 +35,8 @@ const PASSWORD = passwordOf(1)
 const UNSEEN =
   '임시 비밀번호를 보여 드리지 못했어요“example-coach-5” 계정은 만들었어요. 임시 비밀번호는 다시 볼 수 없으니, 방금 만든 계정이 맞는지 확인한 뒤 비밀번호를 초기화해서 전달해 주세요.확인했어요'
 const DONE = succeed<CommandResultSuccess>({ state: 'DONE', result: { accountId: 'account-example-coach-5' } })
+const MADE = detailPath('example-coach-5')
+const madeTitle = (page: Page) => detailTitle(page, 'example-coach-5')
 const members = (page: Page) => page.getByRole('heading', { name: '회원 목록', level: 1 })
 const close = (page: Page) => secret(page).getByRole('button', { name: '닫기' })
 const copy = (page: Page) => secret(page).getByRole('button', { name: '임시 비밀번호 복사' })
@@ -82,7 +86,7 @@ test('AW-52 created: 임시 비밀번호는 창에만 있고, 체크해야 닫�
   await openAsHead(page, server, { path: '/centers/c1/members' })
   await move(page, NEW_PATH)
   await openSecret(page)
-  await expect(page).toHaveURL(COACHES_PATH)
+  await expect(page).toHaveURL(MADE)
   await expect(secret(page)).toHaveText(
     '임시 비밀번호를 전달해 주세요이 창을 닫으면 다시 볼 수 없어요잃어버리면 비밀번호를 초기화해서 새로 만들어야 해요.' +
       `아이디example-coach-5임시 비밀번호${PASSWORD}복사본인이 맞는지 확인한 뒤 직접 전달해 주세요. 자동으로 보내지 않아요.` +
@@ -118,7 +122,7 @@ test('AW-52 created: 임시 비밀번호는 창에만 있고, 체크해야 닫�
   await close(page).click()
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(listTitle(page)).toBeFocused()
+  await expect(madeTitle(page)).toBeFocused()
   await expect(rows(page)).toHaveCount(5)
   expect(await everythingKept(page)).not.toContain(PASSWORD)
   expect(await page.content()).not.toContain(PASSWORD)
@@ -218,21 +222,24 @@ test('응답이 끊겨 서버에 물어 안 성공이면 창을 띄우지 않고
   const fake = serveCoaches(server)
   // 서버는 만들었지만 응답이 오지 않았다.
   fake.answers.create = async (route) => {
-    fake.list.push({ ...fake.list[0]!, accountId: 'account-example-coach-5', loginId: 'example-coach-5' })
+    fake.add(coachOf('example-coach-5'))
     await disconnect(route)
   }
   server.always('commandResult', DONE)
   await openAsHead(page, server, { path: NEW_PATH })
   await makeCoach(page, 'example-coach-5')
-  await expect(page).toHaveURL(COACHES_PATH)
+  await expect(page).toHaveURL(MADE)
   await expect(page.getByRole('status').filter({ hasText: '코치 계정을 만들었어요' })).toBeVisible()
   await expect(unseen(page)).toHaveText(UNSEEN)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(rows(page)).toHaveCount(5)
   expect(fake.sent()).toHaveLength(1)
   await look(page, WIDTHS)
-  // 목록이 보이지 않는 폭의 생성 화면에서도 보인다.
+  // 목록이 보이지 않는 폭에서는 상세와 생성 화면에서도 보인다.
   await page.setViewportSize({ width: 360, height: 760 })
+  await expect(listTitle(page)).toBeHidden()
+  await expect(unseen(page)).toHaveCount(1)
+  await page.getByRole('banner').getByRole('link', { name: '코치 목록으로' }).click()
   await page.getByRole('link', { name: '코치 생성' }).click()
   await expect(unseen(page)).toHaveCount(1)
   await look(page)
@@ -328,7 +335,7 @@ test('창이 열린 채 뒤로 가거나 새로고침하면 비밀번호가 사�
   await look(page, WIDTHS)
   await button(page, '계속 보기').click()
   await expect(leaving(page)).toHaveCount(0)
-  await expect(page).toHaveURL(COACHES_PATH)
+  await expect(page).toHaveURL(MADE)
   await expect(secret(page)).toContainText(PASSWORD)
 
   // 새로고침은 브라우저가 묻는다.
@@ -345,7 +352,8 @@ test('창이 열린 채 뒤로 가거나 새로고침하면 비밀번호가 사�
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await page.content()).not.toContain(PASSWORD)
   await page.goForward()
-  await expect(rows(page)).toHaveCount(5)
+  await expect(madeTitle(page)).toBeFocused()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByText(PASSWORD)).toHaveCount(0)
 })
 
@@ -363,40 +371,37 @@ test('옮겨 적었다고 체크했으면 뒤로 갈 때 묻지 않고, 비밀�
 })
 
 for (const [width, height] of [[360, 760], [1440, 900]] as const) {
-  test(`${width}px: 만든 뒤 뒤로 가 생성 화면으로 돌아가면 창과 비밀번호가 함께 사라지고 제목이 초점을 받는다`, async ({ page, server }) => {
+  test(`${width}px: 만든 뒤 뒤로 가 목록으로 돌아가면 창과 비밀번호가 함께 사라지고 제목이 초점을 받는다`, async ({ page, server }) => {
     serveCoaches(server)
     await page.setViewportSize({ width, height })
-    await openAsHead(page, server, { path: COACHES_PATH })
-    const create = page.getByRole('link', { name: '코치 생성' })
-    for (const acked of [false, true]) {
-      await create.click()
-      await page.getByRole('link', { name: '취소' }).click()
-      await create.click()
-      await makeCoach(page, acked ? 'example-coach-6' : 'example-coach-5')
+    // 앱을 열고 처음 보이는 화면의 제목은 초점을 받지 않으므로 다른 화면에서 들어온다.
+    await openAsHead(page, server, { path: '/centers/c1/members' })
+    await move(page, COACHES_PATH)
+    for (const [serial, acked] of [false, true].entries()) {
+      const password = passwordOf(serial + 1)
+      await page.getByRole('link', { name: '코치 생성' }).click()
+      await makeCoach(page, `example-coach-${serial + 5}`)
       await drawn(secret(page))
       if (acked) await ack(page).check()
-      // 만든 뒤의 주소를 떠날 때까지 뒤로 간다.
-      await expect(async () => {
-        if (page.url().endsWith(COACHES_PATH)) await page.goBack()
-        if (acked) await expect(page).toHaveURL(NEW_PATH, { timeout: 300 })
-        else await expect(leaving(page)).toBeVisible({ timeout: 300 })
-      }).toPass()
-      if (!acked) await leaveTo(page, newTitle(page))
-      await expect(page).toHaveURL(NEW_PATH)
+      // 목록과 상세는 한 화면이 그린다. 주소만 바뀌고 화면은 남는다.
+      await page.goBack()
+      if (!acked) await leaveTo(page, listTitle(page))
+      await expect(page).toHaveURL(COACHES_PATH)
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await expect(newTitle(page)).toBeFocused()
-      await expect(loginField(page)).toHaveValue('')
-      expect(await page.content()).not.toContain(passwordOf(acked ? 2 : 1))
-      expect(await everythingKept(page)).not.toContain(passwordOf(acked ? 2 : 1))
+      await expect(listTitle(page)).toBeFocused()
+      expect(await page.content()).not.toContain(password)
+      expect(await everythingKept(page)).not.toContain(password)
       await page.goForward()
-      await expect(listTitle(page)).toBeVisible()
+      await expect(detailTitle(page, `example-coach-${serial + 5}`)).toBeFocused()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect(unseen(page)).toHaveCount(0)
+      await page.goBack()
+      await expect(listTitle(page)).toBeVisible()
     }
   })
 }
 
-test('다른 사이트로 가며 화면이 숨으면 그 자리에서 비우고, 돌아오면 목록에서 알린다', async ({ page, server }) => {
+test('다른 사이트로 가며 화면이 숨으면 그 자리에서 비우고, 돌아오면 그 자리에서 알린다', async ({ page, server }) => {
   serveCoaches(server)
   await openAsHead(page, server, { path: NEW_PATH })
   await openSecret(page)
@@ -409,7 +414,7 @@ test('다른 사이트로 가며 화면이 숨으면 그 자리에서 비우고,
   expect(await hide()).not.toContain(PASSWORD)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(unseen(page)).toHaveText(UNSEEN)
-  await expect(listTitle(page)).toBeFocused()
+  await expect(madeTitle(page)).toBeFocused()
   expect(await everythingKept(page)).not.toContain(PASSWORD)
   await button(page, '확인했어요').click()
 

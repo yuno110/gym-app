@@ -10,9 +10,11 @@ import {
   askCoach,
   box,
   closeSecret,
+  COACHES,
   COACHES_PATH,
   confirm,
   createButton,
+  detailTitle,
   form,
   listTitle,
   loginField,
@@ -47,7 +49,7 @@ const names = async (page: Page) =>
   checked(page).evaluateAll((boxes) => boxes.map((it) => (it as HTMLInputElement).labels![0]!.textContent))
 const suspendedNow = succeed<AdminCentersSuccess>([{ ...center('head'), centerStatus: 'suspended', statusVersion: 2 }])
 
-test('AW-51 list: 메뉴에서 열면 비활성까지 모두 보이고, 상세가 아직 없으므로 줄은 누를 수 없다', async ({ page, server }) => {
+test('AW-51 list: 메뉴에서 열면 비활성까지 모두 보이고, 고르기 전에는 옆이 비어 있다', async ({ page, server }) => {
   serveCoaches(server)
   await openAsHead(page, server)
   await menus(page).rail.getByRole('link', { name: '직원 관리' }).click()
@@ -60,9 +62,9 @@ test('AW-51 list: 메뉴에서 열면 비활성까지 모두 보이고, 상세�
     'example-coach-3수업 일정 조회, 수업 참석자 명단 조회 외 2개비활성',
     'example-coach-4수업 일정 조회, 수업 참석자 명단 조회 외 8개활성',
   ])
-  await expect(rows(page).getByRole('link')).toHaveCount(0)
-  await expect(rows(page).getByRole('button')).toHaveCount(0)
-  await expect(page.getByText('코치를 골라 주세요')).toHaveCount(0)
+  await expect(rows(page).getByRole('link')).toHaveText(COACHES.map(({ loginId }) => loginId))
+  await expect(page.getByText('코치를 골라 주세요')).toBeVisible()
+  await expect(page.getByText('목록에서 고르면 여기에 상세가 보여요.')).toBeVisible()
   await look(page, WIDTHS)
 })
 
@@ -338,6 +340,8 @@ test('AW-52 new-taken: 창을 닫고 칸에 알리며, 다듬은 값이 같으�
   await makeCoach(page, 'example-coach-9')
   await expect(secret(page)).toBeVisible()
   await closeSecret(page)
+  await expect(detailTitle(page, 'example-coach-9')).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 900 })
   await expect(rows(page)).toHaveCount(5)
 })
 
