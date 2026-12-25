@@ -1,5 +1,6 @@
+import type { StaffCentersSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { serveAccounts } from './fake/accounts'
-import { center, COACH, reject } from './fake/auth'
+import { center, COACH, reject, succeed, type FakeAuth } from './fake/auth'
 import { formParts, serveCenters } from './fake/center-detail'
 import { MOCKUP_CENTERS, openSwitch, staffCenter } from './fake/centers'
 import { AS_OF } from './fake/classes'
@@ -23,6 +24,17 @@ const EDITED = '아래는 바꾸기 전에 고른 조건의 기록이에요. 바
 const NO_NAME = '센터 이름을 확인하지 못했어요'
 const MORE_FAILED = '이전 기록을 더 불러오지 못했어요다시 시도'
 const link = '로그인 및 활동 기록'
+
+const centerReads = (server: FakeAuth) => server.calls().filter((name) => name === 'platformCenters').length
+/** 활동 기록을 다시 읽고, 새로 읽은 것이 보일 때까지 기다린다. */
+async function reread(it: ReturnType<typeof recordParts>, server: FakeAuth) {
+  const held = server.hold('activity-history')
+  await it.reload.click()
+  await held.arrived
+  await expect(it.list.locator('[inert]')).toHaveCount(1)
+  held.release()
+  await expect(it.list.locator('[inert]')).toHaveCount(0)
+}
 
 test.describe('두 기록', () => {
   test('AW-04 logs: 계정 메뉴에서 열면 최근 이레의 로그인 기록을 한국 날짜로 끊어 보인다', async ({ page, server }) => {
@@ -448,7 +460,7 @@ test.describe('읽지 못한 때', () => {
     server.next('platformCenters', unavailable)
     await openAsAppAdmin(page, server, { path: RECORDS })
     const it = recordParts(page)
-    const reads = () => server.calls().filter((name) => name === 'platformCenters').length
+    const reads = () => centerReads(server)
     const held = server.hold('platformCenters')
     await it.activity.click()
     await held.arrived
@@ -463,15 +475,95 @@ test.describe('읽지 못한 때', () => {
     await expect(it.rows.nth(1)).toContainText(MOCKUP_CENTERS[0]!.name)
     await expect(it.rows.nth(4)).toContainText(NO_NAME)
     await expect(it.center).not.toHaveAccessibleDescription(/불러오지 못했어요/)
+    // 다시 읽어도 없던 센터 때문에 또 읽지는 않는다. 읽을 때마다 활동 기록이 한 줄 는다.
+    await reread(it, server)
     expect(reads()).toBe(2)
-    // 못 맞춘 줄이 있으면 센터도 다시 읽고, 다 맞으면 읽지 않는다.
-    server.useCenters(MOCKUP_CENTERS)
+  })
+
+  test('센터를 읽은 뒤에 생긴 센터의 이름은 다시 읽기, 기록 보기, 이어 보기에서 한 번에 나온다', async ({ page, server }) => {
+    const rows = many(250)
+    const fake = serveRecords(server, { activities: rows })
+    const centers = [staffCenter('c1')]
+    server.useCenters(centers)
+    await openAsAppAdmin(page, server, { path: RECORDS })
+    const it = recordParts(page)
+    const reads = () => centerReads(server)
+    /** 다른 탭에서 센터를 만들고 그 센터의 일을 했다. */
+    const make = (centerId: string, place = 0) => {
+      centers.push(staffCenter(centerId))
+      server.useCenters(centers)
+      fake.activities.splice(place, 0, activity(Date.parse(fake.activities[place]!.occurredAt), 'edit_center', centerId))
+    }
+    await it.activity.click()
+    await expect(it.rows).toHaveCount(200)
+    expect(reads()).toBe(1)
+
+    make('c2')
+    const held = server.hold('platformCenters')
     await it.reload.click()
-    await expect(it.rows.nth(4)).toContainText(MOCKUP_CENTERS[2]!.name)
+    await held.arrived
+    await expect(it.rows.first()).toContainText('센터 이름을 불러오고 있어요')
+    await expect(it.rows.nth(1)).toContainText('가상 센터 c1')
+    held.release()
+    await expect(it.rows.first()).toContainText('가상 센터 c2')
+    expect(reads()).toBe(2)
+
+    make('c3')
+    await it.from.fill('2027-01-07')
+    await it.submit.click()
+    await expect(it.rows.first()).toContainText('가상 센터 c3')
     expect(reads()).toBe(3)
-    await it.reload.click()
-    await expect.poll(() => server.calls().filter((name) => name === 'activity-history').length).toBe(4)
-    await expect(it.list.getByRole('status')).toHaveCount(0)
+
+    make('c4', 220)
+    await it.more.click()
+    await expect(it.rows.nth(220)).toContainText('가상 센터 c4')
+    // 이름을 맞추는 사이에도 초점은 새로 보인 첫 줄에 있다.
+    await expect(it.times.nth(200)).toBeFocused()
+    expect(reads()).toBe(4)
+    await expect(it.list).not.toContainText(NO_NAME)
+  })
+
+  test('읽던 센터 목록이 기록보다 앞선 것이면, 끝난 뒤 한 번 더 읽어 이름을 맞춘다', async ({ page, server }) => {
+    serveRecords(server, { activities: [activity('2027-01-12 19:10', 'edit_center', 'c2')] })
+    server.useCenters([staffCenter('c1'), staffCenter('c2')])
+    server.next('platformCenters', succeed<StaffCentersSuccess>([staffCenter('c1')]))
+    await openAsAppAdmin(page, server, { path: RECORDS })
+    const it = recordParts(page)
+    const held = server.hold('platformCenters')
+    await it.activity.click()
+    await held.arrived
+    await expect(it.rows).toHaveCount(1)
+    expect(centerReads(server)).toBe(1)
+    held.release()
+    await expect(it.rows).toContainText('가상 센터 c2')
+    expect(centerReads(server)).toBe(2)
+  })
+
+  test('끝내 못 맞추는 센터가 있어도 한 번만 다시 읽고, 센터를 읽지 못했으면 누를 때마다 한 번씩만 읽는다', async ({ page, server }) => {
+    const fake = serveRecords(server, { activities: many(250) })
+    server.useCenters([staffCenter('c1')])
+    await openAsAppAdmin(page, server, { path: RECORDS })
+    const it = recordParts(page)
+    const reads = () => centerReads(server)
+    await it.activity.click()
+    await expect(it.rows).toHaveCount(200)
+    fake.activities.unshift(activity('2027-01-12 19:10', 'edit_center', 'gone'))
+    server.next('platformCenters', unavailable)
+    await reread(it, server)
+    await expect.poll(reads).toBe(2)
+    await expect(it.rows.first()).toContainText(NO_NAME)
+    // 읽지 못한 것은 저절로 다시 시도하지 않고, 다음에 누를 때 읽는다. 앞서 맞춘 이름은 남는다.
+    await expect(it.rows.nth(1)).toContainText('가상 센터 c1')
+    await reread(it, server)
+    await expect.poll(reads).toBe(3)
+    await expect(it.rows.first()).toContainText(NO_NAME)
+    await reread(it, server)
+    await it.more.click()
+    await expect(it.rows).toHaveCount(251)
+    await it.from.fill('2027-01-07')
+    await it.submit.click()
+    await expect(it.rows).toHaveCount(200)
+    await expect(it.rows.first()).toContainText(NO_NAME)
     expect(reads()).toBe(3)
   })
 })

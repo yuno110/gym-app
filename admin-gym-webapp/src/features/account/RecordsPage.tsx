@@ -19,12 +19,13 @@ import { Plate } from '@/ui/Plate'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { APP_OPERATION_GROUPS, appOperationName, UNKNOWN } from '../history/operations'
-import { centerName, centerOf } from '../platform/accounts/account-text'
+import { centerName } from '../platform/accounts/account-text'
 import { optionOf } from '../platform/accounts/head-form'
 import { useStaffCenters } from '../platform/centers/centers-queries'
 import { loginName } from './login-operations'
 import { activitySchema, loginSchema } from './records-form'
 import { useActivityHistory, useLoginHistory } from './records-queries'
+import { useMissingCenters } from './use-missing-centers'
 import { useRecordSearch } from './use-record-search'
 
 const KINDS = [
@@ -111,12 +112,7 @@ function ActivityRecords(props: KindProps) {
   const records = useActivityHistory(search.shown, search.start)
   // 응답에는 센터의 ID만 있다. 이 목록을 읽는 것도 활동 기록에 한 줄로 남는다.
   const centers = useStaffCenters()
-
-  /** 센터는 이름을 못 맞춘 때만 다시 읽는다. 늘 읽으면 다시 읽을 때마다 기록이 한 줄씩 는다. */
-  function rereadCenters() {
-    const unknown = records.rows?.some((it) => it.centerId !== null && !centerOf(it, centers.data))
-    if (!centers.isFetching && (centers.isError || unknown)) void centers.refetch()
-  }
+  useMissingCenters(records, centers)
 
   return (
     <RecordList
@@ -124,7 +120,6 @@ function ActivityRecords(props: KindProps) {
       name="활동 기록"
       search={search}
       records={records}
-      onReread={rereadCenters}
       two
       refused="시작일, 종료일, 센터, 한 일을 다시 골라 주세요."
       tips={[
@@ -167,8 +162,6 @@ type ListProps<T extends Period, R extends Row> = KindProps & {
     readMore: () => void
     reread: () => void
   }
-  /** 처음부터 다시 읽을 때 함께 할 일 */
-  onReread?: () => void
   /** 기간 말고 고를 것이 둘이다. */
   two?: boolean
   /** 서버가 조건을 받지 않았을 때의 말 */
@@ -186,7 +179,6 @@ function RecordList<T extends Period, R extends Row>({
   name,
   search,
   records,
-  onReread,
   two,
   refused,
   tips,
@@ -197,10 +189,7 @@ function RecordList<T extends Period, R extends Row>({
   const { form, shown } = search
   const { rows, isReading, failure, moreFailure } = records
 
-  function reread() {
-    records.reread()
-    onReread?.()
-  }
+  const { reread } = records
   function retry() {
     // 누른 버튼이 사라지므로 초점을 제목에 둔다.
     titleRef.current?.focus()
