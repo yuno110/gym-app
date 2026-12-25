@@ -4,7 +4,7 @@ import { disconnect, notOurs, reject, succeed, type FakeAuth } from './fake/auth
 import { serveCenters } from './fake/center-detail'
 import { accountButton, move } from './fake/frame'
 import { inHeap } from './fake/heap'
-import { button, PASSWORD } from './fake/login'
+import { PASSWORD } from './fake/login'
 import {
   closeButton,
   expectClosed,
@@ -608,15 +608,18 @@ for (const [name, finish] of [
   })
 }
 
-test('AW-04 otp: 메뉴의 차례는 비밀번호 변경, 잊었을 때, OTP 다시 등록, 로그아웃이다', async ({ page, server }) => {
-  await openAsAppAdmin(page, server)
-  await accountButton(page).click()
-  await expect(page.getByRole('dialog', { name: '계정' }).getByRole('button')).toHaveText([
-    '비밀번호 변경',
-    '비밀번호를 잊었을 때',
-    TITLE,
-    '로그아웃',
-  ])
-  await look(page, ALL_WIDTHS)
-  await expect(button(page, TITLE)).toBeVisible()
-})
+for (const [name, enter, mine] of [
+  ['앱 관리자', (page: Page, server: FakeAuth) => openAsAppAdmin(page, server), [TITLE, '로그인 및 활동 기록']],
+  ['센터에 들어간 앱 관리자', (page: Page, server: FakeAuth) => openAsAppAdminInCenter(page, server), [TITLE, '로그인 및 활동 기록']],
+  ['최고 관리자', (page: Page, server: FakeAuth) => openAsHead(page, server), []],
+  ['코치', (page: Page, server: FakeAuth) => openAsCoach(page, server, ['schedule_read']), []],
+] as const) {
+  test(`AW-04 계정 메뉴의 차례: ${name}`, async ({ page, server }) => {
+    await enter(page, server)
+    await accountButton(page).click()
+    const items = page.getByRole('dialog', { name: '계정' }).locator('button, a')
+    await expect(items).toHaveText(['비밀번호 변경', '비밀번호를 잊었을 때', ...mine, '로그아웃'])
+    await look(page, ALL_WIDTHS)
+    await expect(items.first()).toBeVisible()
+  })
+}

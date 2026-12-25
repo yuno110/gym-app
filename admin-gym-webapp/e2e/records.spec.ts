@@ -5,7 +5,9 @@ import { formParts, serveCenters } from './fake/center-detail'
 import { MOCKUP_CENTERS, openSwitch, staffCenter } from './fake/centers'
 import { AS_OF } from './fake/classes'
 import { accountButton, leaveTo, logOut, menus, move } from './fake/frame'
-import { button, loginId } from './fake/login'
+import { button, loginId, PASSWORD } from './fake/login'
+import { closeButton, expectClosed, inDialog, NEW_CODE, openFromMenu, serveOtp, servePassword } from './fake/my-account'
+import { handStops } from './fake/press'
 import { activity, login, many, recordParts, RECORDS, serveRecords, WEEK } from './fake/records'
 import { comeBack, leaveSite } from './fake/restored'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
@@ -666,6 +668,92 @@ test.describe('누가 언제 보는지', () => {
     await expect(it.title).toBeFocused()
     await page.waitForTimeout(200)
     expect(fake.asked.login.map((asked) => asked.replace(/record-\d+/, '…'))).toEqual([WEEK, `${WEEK}&beforeEventId=…`, WEEK])
+  })
+
+  test('보는 중에 비밀번호나 인증 앱을 바꿔도 보던 기록과 고치던 조건이 그대로고, 다시 읽으면 그 일이 보인다', async ({ page, server }) => {
+    const fake = serveRecords(server)
+    servePassword(server)
+    serveOtp(server)
+    await openAsAppAdmin(page, server, { path: RECORDS })
+    const it = recordParts(page)
+    await expect(it.rows).toHaveCount(7)
+    await it.from.fill('2027-01-07')
+    const isSame = async () => {
+      await expectClosed(page)
+      await expect(accountButton(page)).toBeFocused()
+      await expect(page).toHaveURL(RECORDS)
+      await expect(it.rows).toHaveCount(7)
+      await expect(it.from).toHaveValue('2027-01-07')
+      await expect(it.form.getByRole('status')).toHaveText(EDITED)
+      expect(fake.asked.login).toEqual([WEEK])
+    }
+
+    await openFromMenu(page, '비밀번호 변경')
+    await page.getByLabel('지금 비밀번호 (필수)').fill(PASSWORD)
+    for (const name of ['새 비밀번호 (필수)', '새 비밀번호 확인 (필수)']) await page.getByLabel(name).fill('Example!22')
+    await inDialog(page, '바꾸기').click()
+    await expect(page.getByRole('status').filter({ hasText: '비밀번호를 바꿨어요.' })).toBeVisible()
+    await isSame()
+
+    await openFromMenu(page, 'OTP 다시 등록')
+    await expect(page.getByLabel('지금 비밀번호 (필수)')).toBeFocused()
+    await page.getByLabel('지금 비밀번호 (필수)').fill(PASSWORD)
+    await inDialog(page, '다음').click()
+    await expect(page.getByRole('img', { name: '새 등록 QR' })).toBeVisible()
+    await handStops(page)
+    await inDialog(page, '번호 입력하기').click()
+    await page.getByLabel('새 인증 앱 번호 (필수)').fill(NEW_CODE)
+    await handStops(page)
+    await inDialog(page, '확인').click()
+    await expect(page.getByRole('dialog')).toContainText('새 인증 앱으로 바꿨어요.')
+    await closeButton(page).click()
+    await isSame()
+
+    fake.logins.unshift(login('2027-01-12 19:21', 'replace_confirm'), login('2027-01-12 19:20', 'password_change'))
+    await it.reload.click()
+    await expect(it.rows).toHaveCount(9)
+    await expect(it.rows.first()).toHaveText('2027-01-12 19:21기기 교체 완료성공')
+    await expect(it.rows.nth(1)).toHaveText('2027-01-12 19:20비밀번호 변경성공')
+  })
+
+  test('창을 닫고 기록을 열면 제목이, 기록에서 창을 열면 첫 칸이 초점을 받고, 뒤로 가면 창도 닫힌다', async ({ page, server }) => {
+    serveRecords(server)
+    const otp = serveOtp(server)
+    await openAsAppAdmin(page, server)
+    const first = page.url()
+    const it = recordParts(page)
+    await openFromMenu(page, '비밀번호 변경')
+    await closeButton(page).click()
+    await expect(accountButton(page)).toBeFocused()
+    // 옮겨 가는 사이 계정 버튼이 초점을 받으면 화면 낭독기가 그 이름부터 읽는다.
+    const passed = await accountButton(page).evaluateHandle((button) => {
+      const passed = { count: 0 }
+      // 메뉴가 닫힌 뒤에 받은 것만 센다. 메뉴를 열 때 누른 버튼도 초점을 받는다.
+      button.addEventListener('focus', () => {
+        if (button.getAttribute('aria-expanded') !== 'true') passed.count += 1
+      })
+      return passed
+    })
+    const start = () => passed.evaluate((it) => void (it.count = 0))
+    const count = () => passed.evaluate((it) => it.count)
+    await accountButton(page).click()
+    await start()
+    await page.getByRole('link', { name: link }).click()
+    await expect(it.title).toBeFocused()
+    expect(await count()).toBe(0)
+    await accountButton(page).click()
+    await start()
+    await button(page, 'OTP 다시 등록').click()
+    await expect(page.getByLabel('지금 비밀번호 (필수)')).toBeFocused()
+    expect(await count()).toBe(0)
+    await page.getByLabel('지금 비밀번호 (필수)').fill(PASSWORD)
+    await inDialog(page, '다음').click()
+    await expect(page.getByRole('img', { name: '새 등록 QR' })).toBeVisible()
+    await page.goBack()
+    await expectClosed(page)
+    await expect(page).toHaveURL(first)
+    await expect(it.list).toHaveCount(0)
+    expect(otp.canceled()).toEqual(['replace-1'])
   })
 
   test('적던 내용이 있으면 메뉴로 열 때 먼저 묻는다', async ({ page, server }) => {
