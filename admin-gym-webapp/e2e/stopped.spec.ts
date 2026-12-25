@@ -15,7 +15,7 @@ import { ASK, askIssue, dialog, fillIssue, run, TRY, tryTitle } from './fake/try
 import { SECRET } from './fake/use-stops'
 
 // 화면을 그리다 오류가 난 때(StoppedPage). 멈추는 것은 fake/stop.ts가 시험에서만 끼워 넣는다.
-test.use({ workScreens: true, expectedLogs: /^(화면이 멈췄어요 |Error: 시험용 오류|TypeError: )/ })
+test.use({ workScreens: true, expectedLogs: /^(화면을 그리다 오류가 났어요 |Error: 시험용 오류|TypeError: )/ })
 
 const LIST = '/centers/c1/members'
 const TEXT =
@@ -234,24 +234,29 @@ test('보내던 중에 창이 열린 채 멈추면 처리됐는지 단정하지 
   expect(server.bodies('passes')).toHaveLength(1)
 })
 
-test('보내던 중에 틀까지 멈추면 새로고침 전에 브라우저가 묻는다', async ({ page, server }) => {
-  await canStop(page, 'frame/AppFrame.tsx', 'AppFrame')
-  await openAsHead(page, server, { path: TRY })
-  await askIssue(page)
-  const held = server.hold('passes')
-  await run(page).click()
-  await held.arrived
-  await stop(page, 'AppFrame')
-  await expect(sentNote(page)).toBeVisible()
-  const asked: string[] = []
-  page.on('dialog', (it) => {
-    asked.push(it.type())
-    void it.accept()
+for (const [where, file, name] of [
+  ['틀', 'frame/AppFrame.tsx', 'AppFrame'],
+  ['라우터 밖', 'app/RestoredCheck.tsx', 'RestoredCheck'],
+] as const) {
+  test(`보내던 중에 ${where}까지 멈추면 새로고침 전에 브라우저가 묻는다`, async ({ page, server }) => {
+    await canStop(page, file, name)
+    await openAsHead(page, server, { path: TRY })
+    await askIssue(page)
+    const held = server.hold('passes')
+    await run(page).click()
+    await held.arrived
+    await stop(page, name)
+    await expect(sentNote(page)).toBeVisible()
+    const asked: string[] = []
+    page.on('dialog', (it) => {
+      asked.push(it.type())
+      void it.accept()
+    })
+    await button(page, '새로고침').click()
+    await expect(tryTitle(page)).toBeVisible()
+    expect(asked).toEqual(['beforeunload'])
   })
-  await button(page, '새로고침').click()
-  await expect(tryTitle(page)).toBeVisible()
-  expect(asked).toEqual(['beforeunload'])
-})
+}
 
 test('입력하던 중이면 사라졌다고 말하고, 확인창만 열려 있었으면 보냈다고 하지 않는다', async ({ page, server }) => {
   await canStop(page, 'dev/TryPage.tsx', 'TryPage')

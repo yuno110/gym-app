@@ -44,8 +44,6 @@ export function FrameStopped() {
 export const GateStopped = () => <WithoutMenu account={null} />
 
 function WithoutMenu({ account }: { account: ReactNode }) {
-  // 화면 틀이 사라져 새로고침을 막아 주던 것도 함께 사라졌다.
-  useUnloadWarning()
   return (
     <BareFrame account={account}>
       <Reopenable />
@@ -120,6 +118,8 @@ function readLeft() {
 
 function Stopped({ lines, actions }: { lines: string[]; actions: ReactNode }) {
   const [left] = useState(readLeft)
+  // 틀까지 멈췄으면 새로고침하기 전에 묻던 LeaveDialog도 사라졌다.
+  useUnloadWarning()
   // 멈춘 화면이 뒤처리로 비우기 전에 적는다. 뒤처리는 화면에 나온 다음(useEffect)이라 useLayoutEffect가 먼저다.
   useLayoutEffect(losePassword, [])
   // 받은 자료 때문에 멈췄을 수 있다. 버려 두어야 어디로 다시 들어와도 새로 읽은 자료로 그린다.
