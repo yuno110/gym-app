@@ -424,6 +424,16 @@ test.describe('AW-29 수정', () => {
     await expect(page).toHaveURL(LIST)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(rows(page)).toHaveCount(4)
+
+    // 안내의 버튼이 아니라 취소로 나가도 묻지 않는다.
+    await editLink(page, '강사 연습').click()
+    await fill(page, { title: 'ㄱ' })
+    fake.drop('g4')
+    await submit(page).click()
+    await expect(alert(page, GONE)).toBeVisible()
+    await form(page).getByRole('link', { name: '취소' }).click()
+    await expect(page).toHaveURL(LIST)
+    await expect(rows(page)).toHaveCount(3)
   })
 
   test('다른 사람이 그사이 고쳤으면 알리지 않고 나중 저장이 통째로 남는다', async ({ page, server }) => {
