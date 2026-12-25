@@ -847,6 +847,7 @@ for (const [width, height] of SIZES) {
     await expectReasonInView(page, '재활성화됐는지 확인하지 못했어요. 다시 재활성화하지 마세요.')
 
     await move(page, detailPath(ON))
+    await expect(detailTitle(page, ON)).toBeVisible()
     fake.answers.permissions = reject(409, 'STATE_CHANGED')
     server.always('centers', unavailable)
     await box(page, '회원 조회').check()
@@ -879,6 +880,23 @@ test('권한으로 거절되면 소속부터 다시 확인해, 그대로면 상�
   await go(off, offing, '비활성화')
   await expect(page).toHaveURL('/centers/c1/classes')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('창이 열린 사이 다른 탭에서 계정이 바뀌었으면 새 계정으로 초기화하지 않고, 고른 것과 창을 남기지 않는다', async ({ page, server }) => {
+  const fake = serveCoaches(server)
+  await openAsHead(page, server, { path: detailPath(ON) })
+  const { reset, resetting } = detailParts(page)
+  await box(page, '회원 조회').check()
+  await reset.click()
+  await drawn(resetting)
+  server.expireTokens()
+  server.signIn({ ...HEAD, accountId: 'account-other', loginId: 'example-other', centers: [center('head', [], 'c2')] })
+  fake.answers.reset = reject(401, 'SESSION_INVALID')
+  await runIn(resetting, '초기화').click()
+  await expect(page).toHaveURL('/centers/c2/classes')
+  await expect(page.getByRole('banner')).toContainText('가상 센터 c2')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(fake.did('reset').length).toBeLessThanOrEqual(1)
 })
 
 test('일시 장애면 같은 요청으로 다시 시도하고, 서버가 권한을 받지 않으면 고른 것을 남긴다', async ({ page, server }) => {

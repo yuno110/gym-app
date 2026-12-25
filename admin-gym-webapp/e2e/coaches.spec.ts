@@ -489,6 +489,7 @@ test('list-coach: 권한을 다 가진 코치에게도 메뉴가 없고, 주소�
   await expect(page.getByText('볼 수 없는 화면이에요')).toBeVisible()
   await look(page)
   expect(server.calls()).not.toContain('coaches')
+  expect(server.calls()).not.toContain('account-example-coach')
 })
 
 test('서버가 값을 받지 않으면 창에서 알리고 입력은 남으며, 일시 장애면 같은 요청으로 다시 시도한다', async ({ page, server }) => {
