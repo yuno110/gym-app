@@ -27,7 +27,27 @@ test('센터 키는 앞자리로 한꺼번에 지울 수 있다', () => {
 
 describe('변경이 끝난 뒤 다시 읽기', () => {
   const key = queryKeys.center(1, 1, 'c1', 'classTypes')
-  const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+  let marks = 0
+  /**
+   * 지금까지 온 답이 화면에 다 닿을 때까지 기다린다. 표지로 새 조회를 열어, 읽는 중으로 보이면 답하고 그 답이 보이면 끝낸다.
+   * 알림은 생긴 차례대로 닿으므로 그때는 앞의 것이 모두 닿았다. 시간을 정하지 않아 PC가 바빠도 같고, 버린 답이 아무 일도 하지 않은 것도 본다.
+   */
+  const settled = () =>
+    new Promise<void>((resolve) => {
+      let answer = () => {}
+      const mark = new QueryObserver(queryClient, {
+        queryKey: ['표지', (marks += 1)],
+        queryFn: () => new Promise<string>((done) => (answer = () => done('닿음'))),
+      })
+      const leave = mark.subscribe(
+        notifyManager.batchCalls(() => {
+          if (!mark.getCurrentResult().isSuccess) return answer()
+          leave()
+          resolve()
+        }),
+      )
+    })
 
   /** 이 조회를 보는 화면. 물을 때마다 답을 붙들고, 화면에 나온 상태를 차례로 적는다. */
   function watch({ seed, queryKey = key }: { seed?: string; queryKey?: readonly unknown[] } = {}) {
