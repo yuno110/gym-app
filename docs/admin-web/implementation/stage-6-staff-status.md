@@ -28,13 +28,15 @@
 
 ## 6-1 AW-51 코치 목록, AW-52 코치 생성
 
+**상태** · 구현했다(2026-12-25). 독립 검증과 실제 서버 확인(6-6)이 남았다.
+
 | 볼 것 | 위치 | 왜 여나 |
 |---|---|---|
 | 시안 | [flow-12-staff.html](../flows/flow-12-staff.html)의 `list`, `new`로 시작하는 상태와 `created`([목록](../flows/README.md#12-직원-관리)) | 권한 네 묶음의 배치 |
 | 문구 | [AW-51](../flows/temp-phrases.md#코치-목록-aw-51), [AW-52](../flows/temp-phrases.md#코치-생성-aw-52), [임시 비밀번호 창](../flows/temp-phrases.md#임시-비밀번호-창), [함께 쓰는 문구](../flows/temp-phrases.md#여러-화면에서-함께-쓰는-문구) | |
 | 명세 | [ST 1절](../screen-specs-staff.md#permissions), [임시 비밀번호 창](../screen-specs-staff.md#temporary-password) | 선행 권한 규칙 |
 
-**만들 파일** · `src/features/staff/CoachesPage.tsx`, `CoachNewPage.tsx`, `PermissionPicker.tsx`, `staff-queries.ts`, `src/access/permission-rules.ts`, `src/ui/TemporaryPasswordDialog.tsx`, `src/ui/LoginIdField.tsx`
+**만들 파일** · `src/features/staff/CoachesPage.tsx`, `CoachNewPage.tsx`, `PermissionPicker.tsx`, `staff-queries.ts`, `src/access/permission-rules.ts`, `src/ui/TemporaryPasswordDialog.tsx`, `src/forms/LoginIdField.tsx`
 
 **부를 API** · 최고 관리자와 센터를 고른 앱 관리자만. 코치는 권한 12개를 모두 가져도 거절된다.
 
@@ -76,6 +78,24 @@
 **완료 기준** · 해당 상태가 모두 나온다. 규칙 9개를 고르고 푸는 시험이 표와 맞는다. 임시 비밀번호가 창을 닫은 뒤 메모리의 캐시와 저장소에 없다.
 
 **시험** · Vitest: 권한 규칙, 아이디 다듬기, 임시 비밀번호가 저장소에 없음. Playwright: 복사 성공과 실패, 체크 전 닫기, 결과를 X8로 확인한 성공.
+
+**구현하며 정한 것** · 문구는 [temp-phrases](../flows/temp-phrases.md#코치를-만들지-못함과-임시-비밀번호를-보이지-못함-aw-51-aw-52)에 있다.
+
+- `LoginIdField`는 `src/ui`가 아니라 `src/forms`에 둔다. 폼의 칸이고 `ui`는 `forms`의 칸 부품을 부르지 않는다. 적는 동안 글자를 바꾸지 않고 보낼 때와 확인창에서 다듬는다.
+- 임시 비밀번호는 `CoachesPage`의 `useState` 하나에만 있다. 생성 화면은 성공하면 목록으로 옮기므로(`replace`) 창은 목록 화면이 띄운다. 뒤로 가도 이미 보낸 입력이 나오지 않는다.
+- 비밀번호를 보이지 못한 계정은 아이디만 `unseen-password.ts`에 두고 목록 위에 알린다. "확인했어요"를 누를 때까지 남고, 새로고침하거나 다른 계정이 로그인하면 사라진다. 만드는 중에 화면을 떠났거나 센터를 바꾼 뒤 답이 온 때와, 응답이 끊겨 X8로 성공을 안 때다. 비밀번호 값은 버린다. 다른 화면이나 다른 센터에는 알리지 않는다(U106).
+- 창이 열린 채 체크하지 않고 뒤로 가거나 로그아웃하면 묻고, 새로고침과 탭 닫기는 브라우저가 묻는다(`useSecretGuard`). 체크했으면 묻지 않는다.
+- 창이 열린 채 로그인이 끝나거나(만료, 다른 탭의 로그아웃) 다시 읽은 목록이 권한 거절이면 창과 값이 함께 사라진다. 묻지 않는다. 옮겨 적지 못했으면 초기화해야 한다.
+- 이미 쓴다고 답한 아이디는 다듬은 값이 같으면 다시 보내지 않고 칸에서 막는다. 화면을 나가면 잊는다.
+- 정지 센터의 최고 관리자가 생성 주소로 바로 들어오면 칸은 두고 생성 버튼만 막는다. 시안은 칸도 잠그지만 다른 생성 화면(AW-24, AW-28)과 같게 했다.
+
+**6-2가 붙일 곳** · 지금은 상세가 없어 목록의 줄을 누를 수 없다.
+
+- `CoachesPage.tsx`의 `CoachRow`에서 아이디를 `RowLink`로 감싸고 `ListRow`에 `current`를 준다.
+- 같은 파일의 `detail` 자리에 상세를 두고, 고르지 않았을 때는 확정 문구 "코치를 골라 주세요 / 목록에서 고르면 여기에 상세가 보여요."로 바꾼다. 지금의 "코치 상세는 아직 열지 않았어요"는 지운다.
+- 만든 뒤 시안처럼 그 코치의 상세로 가게 `CoachNewPage`의 `navigate`를 바꾼다. 상세 주소도 `CoachesPage`가 그려야 창이 닫히지 않는다. 라우트는 `routes.tsx`의 `coaches/:accountId`다.
+- 초기화와 재활성화는 `TemporaryPasswordDialog`에 `issued`를 주면 된다. 보이지 못한 계정은 `keepUnseen`으로 남긴다. 그 안내의 글은 "계정은 만들었어요"라 초기화에 맞는 글을 따로 둔다.
+- 권한 저장은 `PermissionPicker`를 그대로 쓴다.
 
 <a id="t6-2"></a>
 
