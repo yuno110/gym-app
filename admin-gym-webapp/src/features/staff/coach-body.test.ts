@@ -73,20 +73,22 @@ test('임시 비밀번호가 생기는 둘은 보이지 못한 것으로 적고,
   expect(kept()).toEqual([])
 })
 
-for (const action of ['save', 'reset', 'deactivate', 'reactivate'] as const) {
-  const drops = action !== 'save'
-  test(`${action}: 결과를 모르던 앞의 초기화, 재활성화, 생성을 ${drops ? '이제 처리될 수 없는 것만 버린다' : '버리지 않는다'}`, async () => {
+for (const [action, sentAt] of [['save', 6], ...(['reset', 'deactivate', 'reactivate'] as const).flatMap((it) => [[it, 6], [it, 7], [it, 8]] as const)] as const) {
+  // 방금 끝난 것은 버전 7로 보냈다. 같은 버전으로 보낸 것도 이제 처리될 수 없고, 뒤의 버전은 아직 처리될 수 있다.
+  const drops = action !== 'save' && sentAt <= 7
+  test(`${action}: 결과를 모르던 버전 ${sentAt}의 초기화, 재활성화, 비활성화를 ${drops ? '버린다' : '버리지 않는다'}`, async () => {
     const tab = await openSignedInTab(server.current, HEAD)
     const { coachCommand } = await import('./coach-body')
     const { createCoach } = await import('./staff-queries')
     const of = (action: CoachAction, version: number, accountId = 'a1') =>
       coachCommand('c1', action, { coach: { ...COACH, version, accountId }, picked: MORE })
-    // 버전 8은 방금 끝난 것(7)보다 뒤에 보낸 것이라 아직 처리될 수 있다.
     const lost = {
-      reset6: of('reset', 6),
-      reactivate8: of('reactivate', 8),
-      other6: of('reset', 6, 'a2'),
-      deactivate6: of('deactivate', 6),
+      reset: of('reset', sentAt),
+      reactivate: of('reactivate', sentAt),
+      deactivate: of('deactivate', sentAt),
+      other: of('reset', 6, 'a2'),
+      save: of('save', 6),
+      // 생성은 버전이 없다. 그 아이디의 계정이 이미 있으므로 늘 버린다.
       issue: createCoach('c1', COACH.loginId, []),
     }
     for (const [requestId, command] of Object.entries(lost)) {
@@ -99,7 +101,7 @@ for (const action of ['save', 'reset', 'deactivate', 'reactivate'] as const) {
     // 끝난 것을 안 때 부르는 것이다.
     of(action, 7).forget?.()
     const left = tab.useCommands.getState().entries.map(({ requestId }) => requestId)
-    expect(left).toEqual(drops ? ['reactivate8', 'other6', 'deactivate6'] : Object.keys(lost))
+    expect(left).toEqual(drops ? ['other', 'save'] : Object.keys(lost).filter((it) => action === 'save' || it !== 'issue'))
   })
 }
 

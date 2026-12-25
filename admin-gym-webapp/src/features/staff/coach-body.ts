@@ -48,8 +48,9 @@ export const needsReason = (action: CoachAction, byAppAdmin: boolean, coach: Coa
   byAppAdmin && (action !== 'reactivate' || !isSamePick(coach.permissions, picked))
 
 /**
- * 이 코치의 비밀번호가 방금 바뀌었거나 계정이 꺼졌다. 그 전에 보내고 결과를 모르던 초기화, 재활성화, 생성을 버린다. 남겨 두면
- * 나중에 끝난 것을 알았을 때 다시 초기화하라고 알려, 방금 전달한 비밀번호를 못 쓰게 만든다.
+ * 이 코치의 비밀번호가 방금 바뀌었거나 계정이 꺼졌다. 그 전에 보내고 결과를 모르던 초기화, 재활성화, 비활성화, 생성을 버린다.
+ * 남겨 두면 나중에 끝난 것을 알았을 때 다시 초기화하라고 알려 방금 전달한 비밀번호를 못 쓰게 만든다. 비활성화는 그 뒤에 생긴
+ * "보여 드리지 못했어요" 안내를 거둔다.
  * 방금 끝난 것과 같거나 앞선 버전으로 보낸 것은 이제 처리될 수 없다. 뒤의 버전이면 아직 처리될 수 있으므로 남긴다.
  * 생성은 버전이 없지만 그 아이디의 계정이 이미 있으므로 처리될 수 없다.
  */
@@ -57,6 +58,7 @@ function dropPast(centerId: string, { accountId, loginId, version }: Coach) {
   const isPast = (input: object) => 'expectedVersion' in input && Number(input.expectedVersion) <= version
   dropUnknown({ operation: 'reset_coach', centerId, input: { accountId } }, isPast)
   dropUnknown({ operation: 'reactivate_coach', centerId, input: { accountId } }, isPast)
+  dropUnknown({ operation: 'deactivate_coach', centerId, input: { accountId } }, isPast)
   dropUnknown({ operation: 'issue_coach', centerId, input: { loginId } })
 }
 

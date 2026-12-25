@@ -824,6 +824,38 @@ test.describe('새 임시 비밀번호를 보인 뒤에 앞의 것이 끝난 것
     expect(server.bodies('commandResult')).toHaveLength(1)
   })
 
+  test('비활성화의 결과를 모른 뒤 재활성화하는 중에 떠났으면, 옛 비활성화가 끝난 것을 알아도 안내가 남는다', async ({ page, server }) => {
+    const fake = serveCoaches(server)
+    fake.answers.deactivate = async (route) => {
+      fake.change(ON, { active: false })
+      await disconnect(route)
+    }
+    server.always('commandResult', UNKNOWN)
+    await openAsHead(page, server, { path: detailPath(ON) })
+    const { submit, onning, off, offing, reread } = detailParts(page)
+    await go(off, offing, '비활성화')
+    await runIn(offing, '돌아가기').click()
+    await reread.click()
+    await expect(submit).toHaveText('재활성화')
+    await isOpen(submit)
+    await handStops(page)
+    const held = server.hold('reactivate')
+    await go(submit, onning, '재활성화')
+    await held.arrived
+    await move(page, '/centers/c1/members')
+    await leaveTo(page, members(page), '처리 중인 일이 있어요')
+    held.release()
+    await move(page, COACHES_PATH)
+    await expect(unseen(page)).toContainText(`“${ON}” 계정은 재활성화했어요.`)
+    // 이제 서버는 옛 비활성화가 끝났다고 답한다.
+    server.always('commandResult', doneOf(ON))
+    await logInAgain(page)
+    await expect(unseen(page)).toContainText(`“${ON}” 계정은 재활성화했어요.`)
+    await page.waitForTimeout(300)
+    await expect(unseen(page)).toHaveCount(1)
+    expect(server.bodies('commandResult')).toHaveLength(1)
+  })
+
   test('생성의 결과를 모른 뒤 목록에서 찾아 초기화함', async ({ page, server }) => {
     const fake = serveCoaches(server)
     const MADE = 'example-coach-5'
