@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { center, COACH, reject, succeed } from './fake/auth'
-import { openSwitch, staffCenter } from './fake/centers'
+import { enterFromList, openSwitch, staffCenter } from './fake/centers'
 import { makeType, serveClassTypes, TYPES_PATH } from './fake/class-types'
 import { AS_OF, held, serveClasses } from './fake/classes'
 import { leaveTo, menus, move } from './fake/frame'
@@ -582,6 +582,29 @@ test.describe('역할과 정지', () => {
     await move(page, '/centers/c2/history')
     late.release()
     await expect(it.list).toContainText('이 기간에 남은 이력이 없어요')
+    await expect(it.detail).toHaveCount(0)
+  })
+
+  test('센터에서 나갔다 다시 들어오면, 앞서 펼쳐 둔 칸으로 되짚어 가도 처음부터 보인다', async ({ page, server }) => {
+    serveHistory(server)
+    serveNotices(server)
+    await openAsAppAdminInCenter(page, server, { path: HISTORY })
+    const it = parts(page)
+    await it.from.fill('2027-01-11')
+    await it.submit.click()
+    await it.opener(ROWS.reset).click()
+    await expect(it.facts).toHaveText(RESET_FACTS)
+    const at = await page.evaluate(() => history.length)
+    await move(page, '/centers/c1/notices')
+    await expect(page.getByText('설 연휴 휴무 안내')).toBeVisible()
+    await move(page, '/platform/centers')
+    await enterFromList(page, staffCenter('c1'))
+    await expect(page).toHaveURL(/\/centers\/c1\//)
+    // 한 칸씩 가면 센터 목록에서 다시 나온다. 뒤로 가기를 길게 눌러 그 칸을 고른 것과 같다.
+    await page.evaluate((at) => history.go(at - history.length), at)
+    await expect(page).toHaveURL(HISTORY)
+    await expect(it.openers).toHaveCount(20)
+    await expect(it.from).toHaveValue('2027-01-06')
     await expect(it.detail).toHaveCount(0)
   })
 })
