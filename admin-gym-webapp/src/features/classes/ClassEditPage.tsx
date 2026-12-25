@@ -8,7 +8,7 @@ import { canWrite, useCenterScope } from '@/access/scope'
 import { noticeLine } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
 import { useClassTypes } from '@/api/shared-queries'
-import { useCommand, useCommandBlock } from '@/command/use-command'
+import { useCommand, useCommandBlock, type CommandState } from '@/command/use-command'
 import { DateField, DateTimeField, TimeField } from '@/forms/DateTimeField'
 import { ErrorSummary } from '@/forms/ErrorSummary'
 import { FormBar } from '@/forms/FormBar'
@@ -251,7 +251,16 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
     const search = form.startDate === startDate ? detail.search : scheduleSearch({ ...address, date: form.startDate })
     leaveNow(() => void navigate({ pathname: detail.pathname, search }, { replace: true }))
   }, form)
-  const { state } = command
+  /**
+   * 저장하지 못한 까닭. 확인창을 열거나 닫으면 command가 처음으로 돌아가므로 다시 보낼 때까지 여기에 둔다.
+   * 확인창 없이 저장한 때처럼 위쪽과 저장 버튼 곁에 남는다.
+   */
+  const [problem, setProblem] = useState<CommandState | null>(null)
+  if (problem && command.state.kind === 'running') setProblem(null)
+  const state = problem && command.state.kind === 'idle' ? problem : command.state
+  function keepProblem() {
+    if (state.kind === 'busy' || state.kind === 'rejected') setProblem(state)
+  }
   const running = state.kind === 'running'
 
   /** 칸을 채운 수업 */
@@ -316,6 +325,9 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
   function save(values: ClassEditForm) {
     const patch = patchOf(values, cls)
     if (!needsAsk(patch)) return send(cls, patch)
+    // 앞의 거절이 새로 연 창에 나오지 않게 한다.
+    keepProblem()
+    command.reset()
     setAsked({ cls, patch, past: pastOf(patch, cls, Date.now()), long: isLongAfter(patch, cls) })
     setAsking(true)
   }
@@ -343,8 +355,8 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
     if (isFetching) return { text: '수업 정보를 불러오고 있어요', reading: true }
     if (!changed) return { text: '바꾼 내용이 없어요.' }
     // 위쪽 안내는 저장 버튼까지 내려오면 보이지 않는다. 다시 누를 수 있으므로 줄을 붙이지 않는다(reading).
-    const problem = failed && noticeLine(state.kind === 'busy' ? TRY_LATER : refused)
-    return problem ? { text: problem, reading: true } : undefined
+    const line = failed && noticeLine(state.kind === 'busy' ? TRY_LATER : refused)
+    return line ? { text: line, reading: true } : undefined
   }
   const why = whyBlocked()
   const off = { off: locked, offBy: locked ? lockedId : undefined }
@@ -463,7 +475,10 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
       <ConfirmDialog
         title="바뀐 내용을 저장할까요?"
         open={asking}
-        onClose={() => setAsking(false)}
+        onClose={() => {
+          keepProblem()
+          setAsking(false)
+        }}
         command={command}
         onRun={() => asked && send(asked.cls, asked.patch)}
         words={SAVE}

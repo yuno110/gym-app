@@ -605,6 +605,7 @@ test.describe('거절과 결과 모름', () => {
     await confirm(page).getByRole('button', { name: '돌아가기' }).click()
     await expect(pane(page)).toContainText('폐강한 수업은 수정할 수 없어요')
     await expect(title(page)).toBeFocused()
+    await expect(pane(page).getByRole('alert')).toHaveText('그사이 수업이 폐강됐어요저장하지 않았어요.')
   })
 
   test('AW-23 edit-now-suspended: 정지됐으면 입력을 남기고 막는다', async ({ page, server }) => {
@@ -821,6 +822,101 @@ test.describe('거절과 결과 모름', () => {
     await expectValues(page, { startTime: '09:00', bookBy: '2027-01-14T09:50', cancelBy: '2027-01-14T08:00' })
     await saveButton(page).click()
     await expect(alert(page, '고칠 곳이 있어요')).toContainText('예약 마감은 시작과 같거나 앞서야 해요.')
+  })
+
+  const INVALID = '시각과 글자 수를 다시 확인해 주세요. 입력한 내용은 그대로 있어요.'
+  const RESERVED = '저장하지 않았어요. 제목, 설명, 강사는 입력한 그대로 있어요. 확인하고 다시 저장해 주세요.'
+  const LATER = '저장하지 않았어요. 잠시 뒤 다시 시도해 주세요.'
+  const back = (page: Page) => confirm(page).getByRole('button', { name: '돌아가기' })
+
+  /** 위쪽과 저장 버튼 곁에서 같은 말을 한다. */
+  async function expectTold(page: Page, name: string, text: string) {
+    await expect(pane(page).getByRole('alert').filter({ hasText: name })).toHaveText(`${name}${text}`)
+    await expect(form(page).locator('[data-form-bar] p')).toHaveText(`${name}. ${text}`)
+    await expect(saveButton(page)).toHaveAccessibleDescription(`${name}. ${text}`)
+  }
+
+  for (const [name, reply, close, title, text] of [
+    ['400', reject(400, 'INVALID_INPUT'), '돌아가기', '저장하지 못했어요', INVALID],
+    ['409', changed, '돌아가기', '잠시 문제가 생겼어요', LATER],
+    ['503', unavailable, '닫기', '잠시 문제가 생겼어요', LATER],
+  ] as const) {
+    test(`확인창에서 저장하지 못한 까닭(${name})은 창을 닫아도 위쪽과 저장 버튼 곁에 남고, 다시 저장할 때 끝난다`, async ({ page, server }) => {
+      const fake = serveEdit(server)
+      await openAsHead(page, server, { path: editPath('k13') })
+      fake.editReply = reply
+      await askMove(page)
+      await run(page).click()
+      await expect(confirm(page).getByRole('alert')).toHaveText(`${title}${text}`, { timeout: 10_000 })
+      await confirm(page).getByRole('button', { name: close, exact: true }).last().click()
+      await expect(confirm(page)).toHaveCount(0)
+      await expectTold(page, title, text)
+      await expect(saveButton(page)).not.toHaveAttribute('aria-disabled')
+      await look(page, WIDTHS)
+      await resize(page, 1440)
+
+      // 고쳐도 남는다. 다시 연 창은 처음부터이고, 보내지 않고 닫으면 그대로다.
+      await fill(page, { startTime: '12:00' })
+      await expectTold(page, title, text)
+      await pressSettles(page)
+      await saveButton(page).click()
+      await drawn(confirm(page))
+      await expect(confirm(page).getByRole('alert')).toHaveCount(0)
+      await confirm(page).getByRole('button', { name: '닫기', exact: true }).last().click()
+      await expectTold(page, title, text)
+
+      await handStops(page)
+      await saveButton(page).click()
+      await drawn(confirm(page))
+      fake.editReply = null
+      const saving = server.hold('k13')
+      await run(page).click()
+      await saving.arrived
+      await expect(pane(page).getByRole('alert')).toHaveCount(0)
+      saving.release()
+      await expect(toast(page)).toBeVisible()
+    })
+  }
+
+  test('확인창에서 안 예약 생김과 정지도 창을 닫으면 위쪽에 남는다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    await fill(page, { title: 'ㄱ' })
+    await askMove(page)
+    fake.now.set('k13', { confirmedCount: 1 })
+    await run(page).click()
+    await back(page).click()
+    await expectTold(page, '그사이 예약이나 대기가 생겼어요', RESERVED)
+
+    // 이제 제목만 남아 확인창 없이 보낸다. 앞의 안내는 새 답으로 바뀐다.
+    fake.editReply = changed
+    server.always('centers', succeed<AdminCentersSuccess>([{ ...center('head'), centerStatus: 'suspended' }]))
+    await handStops(page)
+    await saveButton(page).click()
+    await expect(alert(page, '그사이 센터가 정지됐어요')).toBeVisible()
+    await expect(alert(page, '그사이 예약이나 대기가 생겼어요')).toHaveCount(0)
+  })
+
+  test('확인창 없이 거절된 뒤 시각을 고쳐 저장하면 앞의 거절이 아니라 새로 확인을 받는다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    fake.editReply = reject(400, 'INVALID_INPUT')
+    await fill(page, { title: 'ㄱ' })
+    await saveButton(page).click()
+    await expectTold(page, '저장하지 못했어요', INVALID)
+    fake.editReply = null
+    await handStops(page)
+    await askMove(page)
+    await expect(confirm(page).getByRole('alert')).toHaveCount(0)
+    // 보내지 않고 닫으면 앞의 안내가 그대로 있다.
+    await confirm(page).getByRole('button', { name: '닫기', exact: true }).last().click()
+    await expectTold(page, '저장하지 못했어요', INVALID)
+    await handStops(page)
+    await saveButton(page).click()
+    await drawn(confirm(page))
+    await run(page).click()
+    await expect(toast(page)).toBeVisible()
+    expect(fake.bodies().at(-1)).toMatchObject({ title: 'ㄱ', startsAt: expect.any(String) })
   })
 })
 
