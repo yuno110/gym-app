@@ -139,6 +139,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 - 공지 셋은 `confirm: 'reread'`를 준다. X8을 묻지 않고 막아 두지도 않는다. 결과를 모르면 화면에 알리기 전에 변경의 `lost`를 부른다. 화면을 떠났어도 부르므로 쓰거나 고치던 공지와 지우려던 공지를 여기서 맡긴다(`features/notices/notice-draft.ts`). `confirm`이 `x8`인 변경에는 부르지 않는다. 센터나 세션이 바뀌어 맡길 수 없으면 `label`의 `unsure`를 결과 알림으로 보인다. 같은 계정으로 같은 센터에 돌아와 막힌 버튼을 보고 있을 때만이다.
 - 방금 결과가 나온 것과 똑같은 것을 다시 보내는 화면 시험은 다시 누르기 바로 전에 `e2e/fake/press.ts`의 `pressSettles`를 부른다. 사이의 다른 검사가 1초 넘게 걸리는 것에 기대지 않는다.
 - 결과를 모르는 건은 메모리에만 있다. 같은 계정으로 다시 로그인하면 한 번 더 묻고, 새로고침하면 사라진다.
+- 읽은 버전을 함께 보내는 변경은, 다시 읽은 버전이 보낸 버전보다 올랐으면 앞의 것이 더는 처리될 수 없다. 이때만 `dropUnknown`으로 막힌 것을 풀고 다시 보낸다(`features/staff/use-coach-actions.ts`).
 
 **입력 화면** · `useForm`에 `zodResolver(스키마)`, `defaultValues`, `shouldFocusError: false`를 준다. 규칙은 `*-form.ts`에 두고 `src/forms/rules.ts`의 `textProblem`, `numberProblem`, `dateProblem`으로 적는다. 날짜 칸에 연도를 27로만 치면 0027년이 오므로 `dateProblem`이 2000년보다 앞을 막는다. 날짜와 시각이 한 칸인 값도 날짜를 떼어 `dateProblem`으로 본다. 값은 모두 글자이고 보낼 때 `toInteger`와 `koreanInstant`로 바꾼다.
 
