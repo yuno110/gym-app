@@ -15,6 +15,7 @@ import { afterPaint } from '@/lib/after-paint'
 import { cn } from '@/lib/utils'
 import { IconButton } from './IconButton'
 import { isOpeningPress } from './opening-press'
+import { useCountOpened } from './opened-windows'
 
 export type DialogProps = {
   title: string
@@ -78,6 +79,8 @@ export function DialogFrame({ title, open, onClose, onStay, busy, finalFocus, fo
     if (lastStage.current !== stage && document.activeElement === document.body) popup.current?.focus()
     lastStage.current = stage
   }, [stage])
+
+  useCountOpened(open)
 
   const titleId = useId()
   const scroller = useRef<HTMLDivElement>(null)

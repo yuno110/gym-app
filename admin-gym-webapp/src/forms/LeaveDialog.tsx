@@ -25,7 +25,6 @@ export function LeaveDialog() {
     if (!open) return
     leaving.current = false
     opener.current = document.activeElement
-    useLeaving.setState(({ times }) => ({ times: times + 1 }))
   }, [open])
 
   const stay = useCallback(() => {

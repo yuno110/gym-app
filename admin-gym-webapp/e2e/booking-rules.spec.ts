@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { AdminCentersSuccess, CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, disconnect, HEAD, reject, succeed } from './fake/auth'
 import { UNKNOWN } from './fake/commands'
-import { leaveTo, menus, move } from './fake/frame'
+import { accountButton, leaveTo, menus, move } from './fake/frame'
 import { button } from './fake/login'
 import { drawn, handStops } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
@@ -424,6 +424,52 @@ test.describe('저장', () => {
       await page.waitForTimeout(300)
       await expect(page.getByRole('dialog')).toHaveCount(0)
       expect(fake.saved).toHaveLength(1)
+    })
+  }
+
+  for (const [name, width, openIt] of [
+    ['계정 메뉴', 1440, async (page) => {
+      await accountButton(page).click()
+      return button(page, '로그아웃')
+    }],
+    ['비밀번호를 잊었을 때', 1440, async (page) => {
+      await accountButton(page).click()
+      await button(page, '비밀번호를 잊었을 때').click()
+      const dialog = page.getByRole('dialog', { name: '비밀번호를 잊었을 때' })
+      await drawn(dialog)
+      return dialog
+    }],
+    ['메뉴 서랍', 768, async (page) => {
+      await menus(page).drawerButton.click()
+      return menus(page).drawer
+    }],
+  ] as [string, number, (page: Page) => Promise<Locator>][]) {
+    test(`저장을 누르고 읽는 사이 다른 창(${name})이 열렸으면 확인창을 겹치지 않고, 닫고 다시 저장할 수 있다`, async ({ page, server }) => {
+      await page.setViewportSize({ width, height: 900 })
+      const fake = serveSettings(server)
+      await openAsHead(page, server, { path: RULES_PATH })
+      const { cancel, submit, ask } = rulesParts(page)
+      await cancel.fill('180')
+      const reading = server.hold('settings')
+      await submit.click()
+      await reading.arrived
+      const opened = await openIt(page)
+      await expect(opened).toBeVisible()
+      reading.release()
+      await expect(page.locator('form button[type=submit]')).toHaveText('저장')
+      await page.waitForTimeout(300)
+      await expect(opened).toBeVisible()
+      await expect(ask).toHaveCount(0)
+      await look(page, [width])
+      await page.keyboard.press('Escape')
+      await expect(opened).toHaveCount(0)
+      await expect(cancel).toHaveValue('180')
+      await expect(ask).toHaveCount(0)
+      expect(fake.saved).toEqual([])
+      await handStops(page)
+      await run(await openAsk(page)).click()
+      await expect(toast(page, TOAST)).toBeVisible()
+      expect(fake.saved).toEqual([{ ...RULES, cancelBeforeMin: 180, requestId: R }])
     })
   }
 

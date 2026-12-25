@@ -10,20 +10,9 @@ type LeaveState = {
   inputs: readonly { id: string; sending: boolean; keptAt?: KeptAt; secret?: true }[]
   /** 센터 전환이나 로그아웃을 하려다 물은 것. 나가기를 누르면 go를 한다. 주소를 옮기다 물은 것은 LeaveDialog가 갖는다. */
   asked: { go: () => void } | null
-  /** 나갈지 물은 횟수 */
-  times: number
 }
 
-export const useLeaving = create<LeaveState>()(() => ({ inputs: [], asked: null, times: 0 }))
-
-/**
- * 부른 뒤로 나갈지 물은 적이 있는지 나중에 묻는 함수. 저장을 누르고 답을 기다렸다가 확인창을 여는 화면이 쓴다.
- * 물었으면 확인창을 열지 않는다. 묻는 창 위에 겹치거나 떠나는 화면에 뜬다. 머물기를 골랐으면 저장을 다시 누른다.
- */
-export function watchLeaving() {
-  const { times } = useLeaving.getState()
-  return () => useLeaving.getState().times !== times
-}
+export const useLeaving = create<LeaveState>()(() => ({ inputs: [], asked: null }))
 
 /** 지금 보내고 있는 입력과 임시 비밀번호 말고 저장하지 않은 입력이 또 있는지. 나가면 그것도 사라진다. */
 export const hasOtherInput = ({ inputs }: LeaveState) => inputs.some(({ sending, secret }) => !sending && !secret)

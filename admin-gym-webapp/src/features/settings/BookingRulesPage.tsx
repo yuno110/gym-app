@@ -12,7 +12,7 @@ import { useCommand, useCommandBlock } from '@/command/use-command'
 import { ErrorSummary } from '@/forms/ErrorSummary'
 import { FormBar } from '@/forms/FormBar'
 import { FormBody, FormPane } from '@/forms/FormLayout'
-import { askToLeave, watchLeaving } from '@/forms/leave-state'
+import { askToLeave } from '@/forms/leave-state'
 import { useLeaveGuard } from '@/forms/use-leave-guard'
 import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { dropCenterQueries, rereadQueries } from '@/lib/query'
@@ -22,6 +22,7 @@ import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
+import { watchOpened } from '@/ui/opened-windows'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -192,12 +193,12 @@ function RulesEditor({ centerId, settings, query, lost: unsure, onReread }: Edit
 
   async function ask(values: RulesForm) {
     setStep('reading')
-    const askedToLeave = watchLeaving()
+    const openedAnother = watchOpened()
     const { data, isError } = await query.refetch()
     if (isError || !data) return setStep('failed')
     if (!isSame(data, settings)) return setStep('drift')
     setStep(null)
-    if (askedToLeave()) return
+    if (openedAnother()) return
     setAsked({ form: values, now: data })
     setAsking(true)
   }

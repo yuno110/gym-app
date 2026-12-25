@@ -2,12 +2,14 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Menu as MenuIcon, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { IconButton } from '@/ui/IconButton'
+import { useCountOpened } from '@/ui/opened-windows'
 import { AllMenu } from './AllMenu'
 import type { MenuGroup } from './menu'
 
 /** 태블릿의 메뉴 버튼과 왼쪽에서 열리는 옆 메뉴 */
 export function Drawer({ groups }: { groups: MenuGroup[] }) {
   const [open, setOpen] = useState(false)
+  useCountOpened(open)
   const button = useRef<HTMLButtonElement>(null)
   /** 다른 화면으로 옮겨 가며 닫는 중. 초점은 새 화면의 제목이 받는다. */
   const leaving = useRef(false)
