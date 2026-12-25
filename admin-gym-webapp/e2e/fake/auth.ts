@@ -23,6 +23,7 @@ import type {
   PendingCountSuccess,
   StaffCenters,
   StaffCentersSuccess,
+  TodaySummarySuccess,
 } from '../../../contracts/generated/admin/types.gen.js'
 import { staffCenter } from './centers'
 import { FAKE_QR_PNG } from './qr'
@@ -101,7 +102,7 @@ export const notOurs: Answer = (route) => route.fulfill({ status: 502, contentTy
  * 변경의 결과를 묻는 호출(X8)은 commandResult다. 바꾸는 요청에는 always나 next로 답을 정한다.
  * 갱신이 겹치면 진짜 서버처럼 이미 쓴 쿠키로 보고 세션을 없앤다.
  * 갱신해도 앞서 준 토큰은 진짜 서버처럼 만료될 때까지 받는다.
- * 회원 목록과 기간의 수업은 따로 정하지 않으면 비어 있다. 다른 업무의 화면을 지나가는 시험이 그 자료까지 알 필요가 없다.
+ * 회원 목록과 기간의 수업, 대시보드의 오늘 현황은 따로 정하지 않으면 비어 있다. 다른 업무의 화면을 지나가는 시험이 그 자료까지 알 필요가 없다.
  * 등록 신청의 대기 건수는 센터에 들어갈 때마다 틀이 묻는다. 0건이라고 답하고 requests에 넣지 않으며 pendingCounts로만 센다.
  * 그 밖에 답을 정하지 않은 이름은 500으로 거절하고 unknown에 적는다. test.ts가 시험 끝에 비었는지 본다.
  */
@@ -188,6 +189,14 @@ export async function fakeAuth(context: BrowserContext) {
         return ok<MemberListSuccess>([])
       case 'pending-count':
         return ok<PendingCountSuccess>({ count: 0 })
+      case 'today':
+        return ok<TodaySummarySuccess>({
+          today: '2027-01-12',
+          asOf: '2027-01-12T19:20:00+09:00',
+          classes: { total: 0, hidden: 0, cancelled: 0 },
+          bookings: { confirmed: 0, waiting: 0 },
+          attendance: { target: 0, present: 0, absent: 0, unchecked: 0 },
+        })
       case 'classes': {
         // 물은 첫날을 오늘이라고 한다. 처음 여는 일정이 PC의 오늘을 물으므로 날짜를 바꿔 다시 읽지 않는다.
         const today = new URL(route.request().url()).searchParams.get('fromDate')

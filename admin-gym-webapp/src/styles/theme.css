@@ -69,6 +69,8 @@
   --text-gym-caption-12--line-height: var(--gym-caption-12-lh);
   --text-gym-heading-20: var(--gym-heading-20);
   --text-gym-heading-20--line-height: var(--gym-heading-20-lh);
+  --text-gym-figure-40: var(--gym-figure-40);
+  --text-gym-figure-40--line-height: var(--gym-figure-40-lh);
 
   /* 간격: p-gym-16, gap-gym-8 */
   --spacing-gym-2: var(--gym-space-2);

@@ -9,6 +9,7 @@ import { TemplatesPage } from '@/features/class-templates/TemplatesPage'
 import { ClassTypesPage } from '@/features/class-types/ClassTypesPage'
 import { ClassNewPage } from '@/features/classes/ClassNewPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { NoticeEditPage } from '@/features/notices/NoticeEditPage'
@@ -79,7 +80,7 @@ export const router = createBrowserRouter([
             element: <CenterGuard />,
             children: [
               { path: '/centers/:centerId/more', element: <AllMenuPage /> },
-              { path: '/centers/:centerId/dashboard', element: notOpen('대시보드') },
+              { path: '/centers/:centerId/dashboard', element: <DashboardPage /> },
               need(['application_manage'], [
                 { path: '/centers/:centerId/requests', element: <RequestsPage /> },
                 { path: '/centers/:centerId/requests/:joinRequestId', element: <RequestsPage /> },
