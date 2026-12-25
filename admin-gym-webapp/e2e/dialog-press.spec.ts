@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import type { ClassTypesSuccess } from '../../contracts/generated/admin/types.gen.js'
+import { HEAD_NEW, headParts, serveAccounts } from './fake/accounts'
 import { succeed, type FakeAuth } from './fake/auth'
 import { serveCancel } from './fake/cancel'
 import { ask as askClass, CLASS_NEW, openButton, run as runClass, serveClassNew } from './fake/class-new'
@@ -278,6 +279,19 @@ for (const [deed, width, height, overlaps] of [
     const run = (isNew ? asksCreate : asksSave).getByRole('button', { name: deed, exact: true })
     const sent = () => (isNew ? fake.created : fake.saved).length
     await pressThrough(page, { opener: submit, run, sent }, overlaps)
+  })
+}
+
+// 최고 관리자 계정도 지울 수 없다. 초기화는 사유를 적어야 나가므로 여기에 넣지 않는다.
+for (const [width, height, overlaps] of [[640, 360, true], [700, 500, false], [360, 760, false], [1440, 900, false]] as const) {
+  test(`AW-75 new-ask ${width}x${height}: 생성을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveAccounts(server)
+    await page.setViewportSize({ width, height })
+    await openAsAppAdmin(page, server, { path: `${HEAD_NEW}?centerId=c6` })
+    const { loginId, submit, asks } = headParts(page)
+    await loginId.fill('example-head-c6')
+    const run = asks.getByRole('button', { name: '생성', exact: true })
+    await pressThrough(page, { opener: submit, run, sent: () => fake.issues().length }, overlaps)
   })
 }
 

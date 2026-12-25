@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { Permission } from '@/access/permissions'
 import type { CenterScope } from '@/access/scope'
-import { CENTER_GROUPS, centerMenu, isPlatformReady, PLATFORM_GROUPS, platformMenu, type Menu } from './menu'
+import { CENTER_GROUPS, centerMenu, PLATFORM_GROUPS, platformMenu, type Menu } from './menu'
 
 const items = [...CENTER_GROUPS, ...PLATFORM_GROUPS].flatMap((group) => group.items)
 const made = items.map(({ ready }) => ready)
@@ -146,21 +146,14 @@ test('만들지 않은 화면은 메뉴에 없다', () => {
   expect(platformMenu('/platform/centers').groups).toEqual([])
 })
 
-test('센터 목록과 센터 생성은 켜져 있고, 아직 만들지 않은 계정 화면은 보이지 않는다', () => {
+test('센터 밖의 메뉴는 모두 켜져 있다', () => {
   items.forEach((item, index) => (item.ready = made[index]!))
   const menu = platformMenu('/platform/centers')
   expect(tree(menu.groups)).toEqual({
     '센터 관리': ['센터 목록', '센터 생성'],
+    '계정 관리': ['관리자 계정 목록', '최고 관리자 계정 생성'],
     '약관 게시': ['약관 게시'],
     '앱 버전': ['앱 버전'],
   })
-  expect(names(menu.tabs)).toEqual(['센터 관리', '전체'])
-})
-
-test('센터 밖의 메뉴를 켰는지는 표의 ready로 안다', () => {
-  items.find(({ path }) => path === 'accounts/new')!.ready = false
-  expect(isPlatformReady('centers')).toBe(true)
-  expect(isPlatformReady('accounts/new')).toBe(false)
-  // 센터의 메뉴에 있는 이름은 다른 것이다.
-  expect(isPlatformReady('members')).toBe(false)
+  expect(names(menu.tabs)).toEqual(['센터 관리', '계정 관리', '전체'])
 })

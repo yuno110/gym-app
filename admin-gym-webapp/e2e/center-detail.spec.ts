@@ -59,8 +59,10 @@ test('AW-72 detail: 목록에서 고르면 새로 읽은 기본 정보와 최고
   ])
   await expect(panel('기본 정보').getByRole('definition').nth(2).locator('span')).toHaveCSS('white-space', 'pre-wrap')
   await expect(panel('최고 관리자')).toHaveText('최고 관리자아이디example-head-c2')
-  // 계정 상세는 아직 없으므로 보내지 않는다.
-  await expect(panel('최고 관리자').getByRole('link')).toHaveCount(0)
+  await expect(panel('최고 관리자').getByRole('link', { name: 'example-head-c2' })).toHaveAttribute(
+    'href',
+    '/platform/accounts/account-head-c2',
+  )
   await expect(panel('정지 중에 할 수 있는 일')).toHaveCount(0)
   await expect(detail).toContainText('정지하면 직원은 조회만 할 수 있어요.')
   await isOpen(suspend)
@@ -77,15 +79,18 @@ test('AW-72 detail: 목록에서 고르면 새로 읽은 기본 정보와 최고
   await expect(listTitle(page)).toBeFocused()
 })
 
-test('AW-72 unissued, suspended: 발급 전과 정지의 안내가 다르고, 만들지 않은 발급 화면으로 보내지 않는다', async ({ page, server }) => {
+test('AW-72 unissued, suspended: 발급 전과 정지의 안내가 다르고, 발급 전에는 그 센터의 계정 생성으로 보낸다', async ({ page, server }) => {
   serveCenters(server)
   await openAsAppAdmin(page, server, { path: pathOf(UNISSUED) })
   const { detail, panel, suspend, resume } = detailParts(page)
   await expect(detail.locator('header')).toContainText('운영 중최고 관리자 미발급')
   await expect(panel('최고 관리자')).toHaveText(
-    '최고 관리자최고 관리자 계정을 만들어야 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.',
+    '최고 관리자최고 관리자 계정을 만들어야 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.최고 관리자 계정 생성',
   )
-  await expect(panel('최고 관리자').getByRole('link')).toHaveCount(0)
+  await expect(panel('최고 관리자').getByRole('link', { name: '최고 관리자 계정 생성' })).toHaveAttribute(
+    'href',
+    '/platform/accounts/new?centerId=c6',
+  )
   await look(page, WIDTHS)
 
   await move(page, pathOf(SUSPENDED))
@@ -95,25 +100,6 @@ test('AW-72 unissued, suspended: 발급 전과 정지의 안내가 다르고, �
   await isOpen(resume)
   await expect(suspend).toHaveCount(0)
   await look(page, WIDTHS)
-})
-
-test('계정 화면을 켜면 최고 관리자 줄이 계정 상세와 발급으로 이어진다', async ({ page, server }) => {
-  await page.route('**/src/frame/menu.ts*', async (route) => {
-    const response = await route.fetch()
-    await route.fulfill({ response, body: (await response.text()).replaceAll('ready: false', 'ready: true') })
-  })
-  serveCenters(server)
-  await openAsAppAdmin(page, server, { path: pathOf(BODY) })
-  const { panel } = detailParts(page)
-  await expect(panel('최고 관리자').getByRole('link', { name: 'example-head-c2' })).toHaveAttribute(
-    'href',
-    '/platform/accounts/account-head-c2',
-  )
-  await move(page, pathOf(UNISSUED))
-  await expect(panel('최고 관리자').getByRole('link', { name: '최고 관리자 계정 생성' })).toHaveAttribute(
-    'href',
-    '/platform/accounts/new?centerId=c6',
-  )
 })
 
 test('AW-72 detail-loading, detail-error: 읽지 못하면 다시 시도하고, 다시 읽다 실패하면 내용은 두고 들어가기와 정지를 막는다', async ({

@@ -105,18 +105,14 @@ export const PLATFORM_GROUPS: Group[] = [
     name: '계정 관리',
     icon: KeyRound,
     items: [
-      { name: '관리자 계정 목록', path: 'accounts', ready: false },
-      { name: '최고 관리자 계정 생성', path: 'accounts/new', ready: false },
+      { name: '관리자 계정 목록', path: 'accounts', ready: true },
+      { name: '최고 관리자 계정 생성', path: 'accounts/new', ready: true },
     ],
   },
   // 아래 둘은 베타에서 자리만 둔다. 누르면 아직 열지 않은 메뉴라고 알린다.
   { name: '약관 게시', icon: FileText, items: [{ name: '약관 게시', path: 'terms', ready: true }] },
   { name: '앱 버전', icon: Smartphone, items: [{ name: '앱 버전', path: 'app-version', ready: true }] },
 ]
-
-/** 센터 밖의 이 메뉴를 켰는지. path는 위 표의 것이다. 아직이면 다른 화면에서도 그리로 가는 링크를 두지 않는다. */
-export const isPlatformReady = (path: string) =>
-  PLATFORM_GROUPS.some(({ items }) => items.some((item) => item.path === path && item.ready))
 
 /** 휴대폰의 탭. 같은 주소의 항목이 메뉴에 보일 때만 보이고 끝에 전체가 붙는다. */
 const CENTER_TABS: Tab[] = [

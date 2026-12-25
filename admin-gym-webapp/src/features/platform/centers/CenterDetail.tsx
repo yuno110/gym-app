@@ -3,7 +3,6 @@ import { useId, type ReactNode, type RefObject } from 'react'
 import type { PlatformCenter } from '../../../../../contracts/generated/admin/types.gen.js'
 import { useEnterCenter } from '@/access/use-enter-center'
 import { DetailBack } from '@/frame/DetailBack'
-import { isPlatformReady } from '@/frame/menu'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
@@ -14,15 +13,13 @@ import { IconButton } from '@/ui/IconButton'
 import { Panel } from '@/ui/Panel'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
+import { ACCOUNTS } from '../accounts/account-text'
 import { headOf, type CenterHead } from './center-head'
 import { suspendLimits, WORDS } from './center-state'
 import { CENTERS, stateName, textOf } from './center-text'
 import { CenterStateDialog } from './CenterStateDialog'
 import { isMissing, usePlatformCenter, useStaffAccounts } from './centers-queries'
 import { useCenterState } from './use-center-state'
-
-/** 계정 화면의 메뉴 path */
-const ACCOUNTS = 'accounts'
 
 export const MissingCenter = () => (
   <StateBlock
@@ -162,10 +159,7 @@ type HeadProps = {
   onReread: (kind: 'accounts' | 'mismatch') => void
 }
 
-/**
- * 최고 관리자 줄. 발급 여부와 계정 목록이 맞을 때만 계정 상세나 발급으로 잇는다.
- * 두 화면은 7-3에서 만든다. menu.ts에서 켜면 링크가 저절로 나온다.
- */
+/** 최고 관리자 줄. 발급 여부와 계정 목록이 맞을 때만 계정 상세나 발급으로 잇는다. */
 function HeadAccount({ centerId, head, isReading, isSure, onReread }: HeadProps) {
   if (isReading && (!head || head.kind === 'mismatch')) {
     return <p role="status" className="text-gym-muted">최고 관리자 계정을 불러오고 있어요</p>
@@ -191,7 +185,7 @@ function HeadAccount({ centerId, head, isReading, isSure, onReread }: HeadProps)
             {
               name: '아이디',
               lines: [head.loginId],
-              to: isSure && isPlatformReady(ACCOUNTS) ? `/platform/${ACCOUNTS}/${head.accountId}` : undefined,
+              to: isSure ? `${ACCOUNTS}/${head.accountId}` : undefined,
             },
           ]}
         />
@@ -202,8 +196,8 @@ function HeadAccount({ centerId, head, isReading, isSure, onReread }: HeadProps)
           <p className="min-w-0 flex-[1_1_260px]">
             최고 관리자 계정을 만들어야 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.
           </p>
-          {isSure && isPlatformReady(`${ACCOUNTS}/new`) && (
-            <ActionLink tone="primary" to={`/platform/${ACCOUNTS}/new?centerId=${centerId}`} className="max-sm:flex-[1_0_100%]">
+          {isSure && (
+            <ActionLink tone="primary" to={`${ACCOUNTS}/new?centerId=${centerId}`} className="max-sm:flex-[1_0_100%]">
               최고 관리자 계정 생성
             </ActionLink>
           )}

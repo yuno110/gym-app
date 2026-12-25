@@ -32,7 +32,11 @@ export function FactGrid({ facts, fit }: { facts: Fact[]; /** 긴 이름이 있�
             {lines.map((line, index) => (
               <span key={index} className="block whitespace-pre-wrap">
                 {to ? (
-                  <Link to={to} className="text-gym-accent-text underline underline-offset-4">
+                  // 글자는 한 줄이어도 누르는 높이는 44px이다.
+                  <Link
+                    to={to}
+                    className="relative inline-block text-gym-accent-text underline underline-offset-4 after:absolute after:inset-x-0 after:top-1/2 after:h-gym-touch-min after:-translate-y-1/2"
+                  >
                     {line}
                   </Link>
                 ) : (

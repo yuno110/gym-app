@@ -11,6 +11,7 @@ import { ClassNewPage } from '@/features/classes/ClassNewPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { HistoryPage } from '@/features/history/HistoryPage'
+import { AccountsPage } from '@/features/platform/accounts/AccountsPage'
 import { CenterEditPage } from '@/features/platform/centers/CenterEditPage'
 import { CenterNewPage } from '@/features/platform/centers/CenterNewPage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
@@ -70,9 +71,9 @@ export const router = createBrowserRouter([
               { path: '/platform/centers/new', element: <CenterNewPage /> },
               { path: '/platform/centers/:centerId', element: <CentersPage /> },
               { path: '/platform/centers/:centerId/edit', element: <CenterEditPage /> },
-              { path: '/platform/accounts', element: notOpen('관리자 계정 목록') },
-              { path: '/platform/accounts/new', element: notOpen('최고 관리자 계정 생성') },
-              { path: '/platform/accounts/:accountId', element: notOpen('계정 상세') },
+              { path: '/platform/accounts', element: <AccountsPage /> },
+              { path: '/platform/accounts/new', element: <AccountsPage creating /> },
+              { path: '/platform/accounts/:accountId', element: <AccountsPage /> },
               { path: '/platform/terms', element: notOpen('약관 게시') },
               { path: '/platform/app-version', element: notOpen('앱 버전') },
               { path: '/platform/more', element: <AllMenuPage /> },

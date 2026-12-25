@@ -25,6 +25,8 @@ export type QueryName =
   // 7-1 앱 관리자가 보는 센터 한 곳, 관리자 계정 목록
   | 'platformCenter'
   | 'staffAccounts'
+  // 7-3 관리자 계정 한 건
+  | 'staffAccount'
   // 3-3 센터의 수업 종류
   | 'classTypes'
   // 2-2 회원 목록과 회원 상세

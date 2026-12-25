@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
-import { serveCenters } from './fake/center-detail'
+import { serveAccounts } from './fake/accounts'
 import { MOCKUP_CENTERS } from './fake/centers'
 import { move } from './fake/frame'
 import { button } from './fake/login'
@@ -122,20 +122,21 @@ for (const [name, open] of [
 }
 
 test('접근: 앱 관리자는 앱 관리자 화면을 모두 연다', async ({ page, server }) => {
-  serveCenters(server)
+  serveAccounts(server)
   await openAsAppAdmin(page, server)
   await expect(page.getByRole('heading', { name: '센터 목록' })).toBeVisible()
   for (const [path, title] of [
     ['platform/centers/new', '센터 생성'],
     ['platform/centers/c1', MOCKUP_CENTERS[0]!.name],
     ['platform/centers/c1/edit', '센터 기본 정보 수정'],
+    ['platform/accounts', '관리자 계정 목록'],
+    ['platform/accounts/new', '최고 관리자 계정 생성'],
+    ['platform/accounts/account-head-c1', 'example-head-c1'],
   ] as const) {
     await move(page, `/${path}`)
     await expect(page.getByRole('heading', { name: title, exact: true }), path).toBeVisible()
   }
-  for (const path of [
-    'platform/accounts', 'platform/accounts/new', 'platform/accounts/a1', 'platform/terms', 'platform/app-version', 'account/records',
-  ]) {
+  for (const path of ['platform/terms', 'platform/app-version', 'account/records']) {
     await move(page, `/${path}`)
     await expect(main(page), path).toContainText(NOT_OPEN)
   }

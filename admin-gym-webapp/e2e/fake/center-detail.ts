@@ -28,7 +28,7 @@ export const headOf = ({ centerId }: Pick<StaffCenter, 'centerId'>): StaffAccoun
   role: 'head',
   version: 1,
 })
-const APP_ACCOUNT: StaffAccount = { accountId: 'account-admin', centerId: null, loginId: 'example-admin', role: 'app_admin', version: null }
+export const APP_ACCOUNT: StaffAccount = { accountId: 'account-admin', centerId: null, loginId: 'example-admin', role: 'app_admin', version: null }
 
 export type Basics = Pick<PlatformCenter, 'name' | 'address' | 'phone' | 'openingHours' | 'description'>
 type Answer = (route: Route) => Promise<void>
