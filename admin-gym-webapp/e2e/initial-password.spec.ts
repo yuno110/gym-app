@@ -238,6 +238,22 @@ test('AW-04 initial-unknown: 화면을 연 지 10분이 되기 전의 401은 로
   expect(server.calls()).toEqual(['initial-password'])
 })
 
+test('AW-04 initial-unknown: 10분이 되기 전에 누른 것은 답이 10분 뒤에 와도 로그인이 끝났다고 하지 않는다', async ({ page, server }) => {
+  await page.clock.install()
+  await open(page, server)
+  await page.clock.fastForward(10 * 60_000 - 5_000)
+  const held = server.hold('initial-password')
+  await change(page)
+  await held.arrived
+  // 답을 기다리는 시간(15초)이 끝나기 전에 10분을 넘긴다.
+  await page.clock.fastForward(10_000)
+  server.endSession()
+  held.release()
+  await expect(page.getByRole('alert')).toContainText('비밀번호가 바뀌었는지 확인하지 못했어요')
+  await expect(page).toHaveURL('/initial-password')
+  expect(server.calls()).toEqual(['initial-password'])
+})
+
 test('AW-04 initial 세션 끝남: 10분이 지난 뒤 누른 것이면 갱신하지 않고 로그인 화면에서 재발급을 안내한다', async ({ page, server }) => {
   await page.clock.install()
   await open(page, server)

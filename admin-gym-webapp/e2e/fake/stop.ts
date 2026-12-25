@@ -20,3 +20,16 @@ export const stop = (page: Page, ...names: string[]) =>
     async ([path, names]) => ((await import(path)) as typeof Stops).useStopped.setState({ names }),
     ['/e2e/fake/use-stops.ts', names] as const,
   )
+
+/** 변경이 끝나고 누른 화면이 아직 넘어가지 않은 순간에 멈춘다. 보내기 전에 부른다. */
+export const stopWhenFinished = (page: Page, name: string) =>
+  page.evaluate(
+    async ([path, store, name]) => {
+      const { useStopped } = (await import(path)) as typeof Stops
+      const { useCommands } = (await import(store)) as typeof import('../../src/command/command-store')
+      useCommands.subscribe(({ finished }) => {
+        if (finished.length > 0) useStopped.setState({ names: [name] })
+      })
+    },
+    ['/e2e/fake/use-stops.ts', '/src/command/command-store.ts', name] as const,
+  )

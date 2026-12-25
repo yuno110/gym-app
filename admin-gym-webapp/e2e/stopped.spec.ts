@@ -6,14 +6,15 @@ import { accountButton, logOut, menus, move } from './fake/frame'
 import { button, loginId, PASSWORD, submitLogin } from './fake/login'
 import { useMembers as serveMembers } from './fake/members'
 import { inDialog, openFromMenu, servePassword } from './fake/my-account'
+import { LIST as NOTICES_PATH, NOTICES, parts as noticeParts, serveNotices } from './fake/notices'
 import { drawn } from './fake/press'
 import { comeBack, leaveSite } from './fake/restored'
 import { everythingKept, unseen } from './fake/secret'
 import { openAsAppAdmin, openAsHead } from './fake/session'
 import { closeSecret, COACHES_PATH, listTitle, makeCoach, NEW_PATH, passwordOf, secret, serveCoaches } from './fake/staff'
-import { canStop, stop } from './fake/stop'
+import { canStop, stop, stopWhenFinished } from './fake/stop'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
-import { ASK, askIssue, dialog, fillIssue, run, TRY, tryTitle } from './fake/try'
+import { ASK, askIssue, dialog, fillIssue, run, submit, TRY, tryTitle } from './fake/try'
 import { SECRET } from './fake/use-stops'
 
 // 화면을 그리다 오류가 난 때(StoppedPage). 멈추는 것은 fake/stop.ts가 시험에서만 끼워 넣는다.
@@ -24,6 +25,7 @@ const TEXT =
   '화면이 멈췄어요앱에 문제가 생겨 화면을 보여 드릴 수 없어요.이 화면을 다시 열어 주세요. 계속 안 되면 첫 화면으로 가거나 새로고침해 주세요.이 화면 다시 열기첫 화면으로 가기새로고침'
 const TYPED = '입력하던 내용은 사라졌어요.'
 const SENT = '보내던 것은 이미 처리됐을 수도 있어요다시 하기 전에 처리됐는지 먼저 확인해 주세요.'
+const PASSWORD_LOST = '임시 비밀번호를 다시 볼 수 없어요옮겨 적지 않았으면 비밀번호를 초기화해서 새로 만들어야 해요.'
 const title = (page: Page) => page.getByRole('heading', { name: '화면이 멈췄어요', level: 1 })
 const reopen = (page: Page) => button(page, '이 화면 다시 열기')
 const home = (page: Page) => page.getByRole('link', { name: '첫 화면으로 가기' })
@@ -271,6 +273,53 @@ test('보내던 중에 창이 열린 채 멈추면 처리됐는지 단정하지 
   expect(server.bodies('passes')).toHaveLength(1)
 })
 
+test('처리가 끝나 넘어가던 다음 화면이 멈추면 다시 하기 전에 확인하라고 하고, 돌아가면 다시 등록할 수 있다', async ({ page, server }) => {
+  await canStop(page, 'features/members/MembersPage.tsx', 'MembersPage')
+  serveMembers(server)
+  server.always('passes', PASS_MADE)
+  await openAsHead(page, server, { path: TRY })
+  await askIssue(page)
+  await stop(page, 'MembersPage')
+  await run(page).click()
+  await expect(title(page)).toBeFocused()
+  await expect(page).toHaveURL(LIST)
+  // 보낸 입력은 사라졌다고 하지 않는다.
+  await expect(page.getByRole('main')).toHaveText(SENT + TEXT)
+  await expect(page.getByRole('status').filter({ hasText: '수강권을 등록했어요' })).toBeVisible()
+  await expectNothingLeftOver(page)
+
+  // 넘어가는 동안 막던 것이 남지 않는다.
+  await move(page, TRY)
+  await expect(tryTitle(page)).toBeFocused()
+  await expect(submit(page)).toHaveText('등록')
+  await expect(submit(page)).not.toHaveAttribute('aria-disabled', 'true')
+  expect(server.bodies('passes')).toHaveLength(1)
+})
+
+test('삭제가 끝나 넘어가던 순간에 멈춰도 다시 하기 전에 확인하라고 하고, 다시 열면 지워져 있다', async ({ page, server }) => {
+  await canStop(page, 'features/notices/NoticesPage.tsx', 'NoticesPage')
+  const fake = serveNotices(server)
+  const { title: name } = NOTICES[2]!
+  await openAsHead(page, server, { path: `${NOTICES_PATH}/n3` })
+  await expect(noticeParts(page).name).toHaveText(name)
+  await noticeParts(page).remove.click()
+  const asking = dialog(page, '이 공지를 삭제할까요?')
+  await drawn(asking)
+  await stopWhenFinished(page, 'NoticesPage')
+  await inDialog(page, '삭제').click()
+  await expect(title(page)).toBeFocused()
+  await expect(page.getByRole('main')).toHaveText(SENT + TEXT)
+  await expect(page.getByRole('status').filter({ hasText: '공지를 삭제했어요' })).toBeVisible()
+  await expectNothingLeftOver(page)
+
+  await stop(page)
+  await reopen(page).click()
+  await expect(noticeParts(page).title).toBeFocused()
+  await expect(noticeParts(page).rows).toHaveCount(3)
+  await expect(noticeParts(page).row(name)).toHaveCount(0)
+  expect(fake.erased()).toHaveLength(1)
+})
+
 test('결과를 모르는 것이 남은 채 멈춰도 처리됐는지 먼저 확인하라고 한다', async ({ page, server }) => {
   await canStop(page, 'dev/TryPage.tsx', 'TryPage')
   server.always('passes', disconnect)
@@ -362,9 +411,8 @@ for (const [when, file, name] of [
       await stop(page, name)
     }
     await expect(title(page)).toBeFocused()
-    await expect(passwordNote(page)).toHaveText(
-      '임시 비밀번호를 다시 볼 수 없어요옮겨 적지 않았으면 비밀번호를 초기화해서 새로 만들어야 해요.',
-    )
+    // 임시 비밀번호는 입력하던 내용이 아니다. 뜨기 전이면 만들기를 보낸 화면이 아직 넘어가는 중이다.
+    await expect(page.getByRole('main')).toHaveText((when === '뜨기 전에' ? SENT : '') + PASSWORD_LOST + TEXT)
     expect(await everythingKept(page)).not.toContain(passwordOf(1))
     expect(await page.content()).not.toContain(passwordOf(1))
     await expectNothingLeftOver(page)
