@@ -499,6 +499,7 @@ test.describe('AW-29 수정', () => {
     fake.answers.update = fake.usual.update
     await field(page, 'title').fill('리커버리 요가')
     await move(page, editPath('g4'))
+    await expectValues(page, { name: '강사 연습' })
     await fill(page, { title: 'ㄱ' })
     await submit(page).click()
     await expect(toast(page, '템플릿을 저장했어요')).toBeVisible()
