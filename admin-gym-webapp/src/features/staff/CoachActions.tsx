@@ -13,12 +13,12 @@ import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import type { Fact } from '@/ui/FactGrid'
 import { Notice } from '@/ui/Notice'
+import { PASSWORD_NEXT, type ShownPassword } from '@/ui/use-issued-password'
 import { permissionChanges, WORDS, type CoachAction } from './coach-body'
-import { PASSWORD_NEXT, permissionLines } from './coach-form'
+import { permissionLines } from './coach-form'
 import { PermissionPicker } from './PermissionPicker'
 import { useCoachActions, type AskedCoach, type CoachActions as Actions } from './use-coach-actions'
 import type { CoachDraft } from './use-coach-draft'
-import type { ShownPassword } from './use-issued-password'
 
 const REFUSED: CommandState = { kind: 'rejected', code: 'STATE_CHANGED' }
 

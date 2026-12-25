@@ -55,7 +55,7 @@ for (const action of ['save', 'reset', 'deactivate', 'reactivate'] as const) {
 test('임시 비밀번호가 생기는 둘은 보이지 못한 것으로 적고, 비활성화는 앞의 것을 거둔다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
   const { coachCommand } = await import('./coach-body')
-  const { useUnseen } = await import('./unseen-password')
+  const { useUnseen } = await import('@/ui/unseen-password')
   const kept = () => useUnseen.getState().list.map(({ how }) => how)
   const run = async (action: CoachAction) => {
     server.current.next(ROUTES[action][0], () => success({ accountId: 'a1', temporaryPassword: 'Aa1!fake-Value_not-Real-0001', temporaryUntil: '2027-01-13T10:05:00Z' }))

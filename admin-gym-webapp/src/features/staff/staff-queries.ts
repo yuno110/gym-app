@@ -4,7 +4,7 @@ import type { Permission } from '@/access/permissions'
 import { useCenterQuery } from '@/api/queries'
 import type { Command } from '@/command/run-command'
 import { normalizeLoginId } from '@/lib/login-id'
-import { keepUnseen } from './unseen-password'
+import { keepUnseen } from '@/ui/unseen-password'
 
 export const CREATED = '코치 계정을 만들었어요'
 

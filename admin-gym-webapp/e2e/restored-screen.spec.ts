@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test'
 import { center, COACH, disconnect, HEAD, reject, TEMPORARY } from './fake/auth'
-import { staffCenter } from './fake/centers'
+import { detailParts, formParts, serveCenters } from './fake/center-detail'
+import { MOCKUP_CENTERS, staffCenter } from './fake/centers'
 import { AS_OF } from './fake/classes'
 import { accountButton } from './fake/frame'
 import { HISTORY, parts, ROWS, serveHistory } from './fake/history'
 import { button, loginId, submitLogin } from './fake/login'
 import { drawn, handStops } from './fake/press'
 import { comeBack, leaveSite } from './fake/restored'
-import { openAsAppAdminInCenter, openAsHead } from './fake/session'
+import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { RULES, RULES_PATH, rulesParts, serveSettings } from './fake/settings'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
@@ -201,6 +202,26 @@ test('앱 관리자는 소속을 묻지 않고, 이 탭에서 고른 센터로 �
   await expect(it.facts.filter({ hasText: REASON })).toBeVisible()
   await expect(page.getByRole('banner')).toContainText(staffCenter('c1').name)
   expect(server.calls()).toEqual(['refresh'])
+})
+
+test('센터를 고르기 전의 앱 관리자 화면도 숨겼다가, 같은 계정이면 적던 입력으로 돌아오고 다른 계정이면 지운다', async ({ page, server }) => {
+  serveCenters(server)
+  await openAsAppAdmin(page, server, { path: '/platform/centers/c2/edit' })
+  const { phone } = formParts(page, '센터 기본 정보')
+  await phone.fill('010-0000-0099')
+  expect((await leaveSite(page)).trim()).toBe('확인하는 중')
+  server.forget()
+  await comeBack(page)
+  await expect(phone).toBeFocused()
+  await expect(phone).toHaveValue('010-0000-0099')
+  expect(server.calls()).toEqual(['refresh'])
+
+  await leaveSite(page)
+  server.signIn({ ...COACH, centers: [center('coach', ['member_read'])] })
+  await comeBack(page)
+  await expect(page).toHaveURL('/centers/c1/dashboard')
+  await expect(detailParts(page).detail).toHaveCount(0)
+  expect(await page.content()).not.toContain(MOCKUP_CENTERS[1]!.name)
 })
 
 test('로그인 전과 새 비밀번호를 정하는 화면은 숨기지 않고 묻지도 않는다', async ({ page, server }) => {

@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils'
 const TONES = {
   plain: 'bg-gym-fill text-gym-text',
   line: 'bg-gym-surface text-gym-text inset-ring inset-ring-gym-disabled',
+  /** 회색 바탕 위의 흰 표시 */
+  surface: 'bg-gym-surface text-gym-text',
   solid: 'bg-gym-accent text-gym-on-accent',
   accent: 'bg-gym-accent-soft text-gym-accent-text',
   warn: 'bg-gym-warn-soft text-gym-warn',

@@ -56,7 +56,8 @@ export function typedSay(name: RuleName, text: string): string | undefined {
 
 export const ruleAmount = ({ unit }: Rule, value: number) => `${value.toLocaleString('ko-KR')}${unit}`
 
-const ruleLine = (rule: Rule, value: number) => `${ruleAmount(rule, value)}, ${ruleSay(rule.name, value)}`
+/** 확인창의 한 줄: 10,080분, 수업 시작 7일 전 */
+export const ruleLine = (rule: Rule, value: number) => `${ruleAmount(rule, value)}, ${ruleSay(rule.name, value)}`
 
 /** 현재값과 다른 칸인지. 0120과 120은 같다. */
 export const isRuleChanged = (name: RuleName, form: RulesForm, now: CenterSettings) => numberOf(form[name]) !== now[name]

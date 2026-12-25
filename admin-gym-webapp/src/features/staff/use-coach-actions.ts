@@ -5,17 +5,16 @@ import type { Permission } from '@/access/permissions'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
-import { dropUnknown, useCommands } from '@/command/command-store'
-import { commandKey } from '@/command/command-target'
-import { useCommand, useCommandBlock, type CommandState } from '@/command/use-command'
+import { dropUnknown } from '@/command/command-store'
+import { useCommand, useVersionedBlock, type CommandState } from '@/command/use-command'
 import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { dropCenterQueries, rereadQueries } from '@/lib/query'
 import { restartEntry } from '@/session/refresh'
 import type { NoticeText } from '@/ui/CommandNotice'
 import { showToast } from '@/ui/show-toast'
+import type { ShownPassword } from '@/ui/use-issued-password'
 import { COACH_REREADS, coachCommand, DONE, needsReason, WORDS, type CoachAction } from './coach-body'
 import type { CoachDraft } from './use-coach-draft'
-import type { ShownPassword } from './use-issued-password'
 
 const ACTIONS: readonly CoachAction[] = ['save', 'reset', 'deactivate', 'reactivate']
 const OPERATIONS = {
@@ -91,10 +90,10 @@ export function useCoachActions({ coach, draft, isReading, staleId, showPassword
   const check = useSuspendedCheck(state)
 
   const blocks = {
-    save: useBlock('save', centerId, coach),
-    reset: useBlock('reset', centerId, coach),
-    deactivate: useBlock('deactivate', centerId, coach),
-    reactivate: useBlock('reactivate', centerId, coach),
+    save: useVersionedBlock(subjectOf('save', centerId, accountId), coach.version),
+    reset: useVersionedBlock(subjectOf('reset', centerId, accountId), coach.version),
+    deactivate: useVersionedBlock(subjectOf('deactivate', centerId, accountId), coach.version),
+    reactivate: useVersionedBlock(subjectOf('reactivate', centerId, accountId), coach.version),
   }
   const running = ACTIONS.find((action) => blocks[action] === 'running')
 
@@ -180,17 +179,5 @@ export function useCoachActions({ coach, draft, isReading, staleId, showPassword
 
 const subjectOf = (action: CoachAction, centerId: string, accountId: string) =>
   ({ operation: OPERATIONS[action], centerId, input: { accountId } }) as const
-
-/** useCommandBlock에, 결과를 모르던 것이 보낸 버전보다 지금 버전이 올랐으면 over를 더한다. */
-function useBlock(action: CoachAction, centerId: string, { accountId, version }: Coach) {
-  const subject = subjectOf(action, centerId, accountId)
-  const block = useCommandBlock(subject)
-  const key = commandKey(subject)
-  const sentVersion = useCommands(({ entries }) => {
-    const input = entries.find((it) => it.key === key && it.phase === 'unknown')?.command.input
-    return input && 'expectedVersion' in input ? Number(input.expectedVersion) : null
-  })
-  return block === 'unknown' && sentVersion !== null && version > sentVersion ? 'over' : block
-}
 
 export type CoachActions = ReturnType<typeof useCoachActions>

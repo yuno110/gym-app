@@ -55,7 +55,7 @@ type Props = {
   /** 닫기 버튼의 이름 */
   closeLabel?: string
   finalFocus?: ComponentProps<typeof SmallDialog>['finalFocus']
-} & Pick<ComponentProps<typeof CommandNotice>, 'rejected' | 'howToCheck'>
+} & Pick<ComponentProps<typeof CommandNotice>, 'rejected' | 'howToCheck' | 'lastResort'>
 
 /**
  * 변경의 확인창. 처리 중, 일시 장애, 거절, 결과 모름을 창 안에서 보인다. 처리 중에는 닫히지 않는다.
@@ -172,16 +172,16 @@ function ReadingBody({ title, failed }: Reading) {
   return <StateBlock kind="error" title={failed.title} busy={failed.retrying} onRetry={failed.onRetry} inPanel />
 }
 
-type BodyProps = Pick<Props, 'children' | 'words' | 'facts' | 'note' | 'effects' | 'heads' | 'headTone' | 'rejected' | 'howToCheck'> & {
+type BodyProps = Pick<Props, 'children' | 'words' | 'facts' | 'note' | 'effects' | 'heads' | 'headTone' | 'rejected' | 'howToCheck' | 'lastResort'> & {
   state: CommandState
   canRun: boolean
   headsId: string
 }
 
-function Body({ children, state, words, facts, note, effects, heads, headTone = 'warn', rejected, howToCheck, canRun, headsId }: BodyProps) {
+function Body({ children, state, words, facts, note, effects, heads, headTone = 'warn', rejected, howToCheck, lastResort, canRun, headsId }: BodyProps) {
   return (
     <>
-      <CommandNotice state={state} words={words} rejected={rejected} howToCheck={howToCheck} />
+      <CommandNotice state={state} words={words} rejected={rejected} howToCheck={howToCheck} lastResort={lastResort} />
       {heads && canRun && (
         <div id={headsId} className="contents">
           {heads.map((head) => {

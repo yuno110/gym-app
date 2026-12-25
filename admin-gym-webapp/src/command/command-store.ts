@@ -4,7 +4,7 @@ import { centerScope } from '@/access/scope'
 import { rereadQueries } from '@/lib/query'
 import { currentCredential, useSession } from '@/session/session'
 import { queueToast } from '@/ui/show-toast'
-import { commandKey, type CommandSubject } from './command-target'
+import { commandKey, isFromOutside, type CommandSubject } from './command-target'
 import { lateDone } from './command-words'
 import { askResult, runCommand, type Command, type Outcome, type RunResult } from './run-command'
 
@@ -106,23 +106,24 @@ export function dropUnknown(subject: CommandSubject, isPast: (input: object) => 
 /** 누른 화면을 떠났다. 처리와 결과 확인은 이어지고 화면에 알리지만 않는다. */
 export const leaveCommand = (requestId: string) => patch(requestId, { notify: undefined })
 
-/** 지금의 세션과 센터가 이어지는지 나중에 묻는 함수. 센터가 없는 변경은 세션만 본다. */
-export function sameScope({ centerId }: CommandSubject) {
+/** 지금의 세션과 센터가 이어지는지 나중에 묻는 함수. 센터 밖에서 하는 변경은 세션만 본다. */
+export function sameScope(subject: CommandSubject) {
   const { sessionNo } = useSession.getState()
   const { scopeNo } = useCenterSelection.getState()
   return () =>
     useSession.getState().sessionNo === sessionNo &&
-    (centerId === null || useCenterSelection.getState().scopeNo === scopeNo)
+    (isFromOutside(subject) || useCenterSelection.getState().scopeNo === scopeNo)
 }
 
 /**
  * 누른 계정이 그 센터를 보고 있는지. 센터를 나갔다 돌아왔거나 다시 로그인한 것도 같다.
  * sameScope가 이어지면 권한을 다시 확인하는 중이어도 같다.
  */
-const isHere = ({ accountId, inScope, command: { centerId } }: Entry) => () => {
+const isHere = ({ accountId, inScope, command }: Entry) => () => {
   if (inScope()) return true
   if (currentCredential()?.accountId !== accountId) return false
-  return centerId === null || centerScope(useSession.getState().view, useCenterSelection.getState().center)?.centerId === centerId
+  if (isFromOutside(command)) return true
+  return centerScope(useSession.getState().view, useCenterSelection.getState().center)?.centerId === command.centerId
 }
 
 function settle(requestId: string, result: RunResult<unknown>) {
