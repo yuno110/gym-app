@@ -21,7 +21,7 @@ const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 
 /** 다 고른 날짜인지. 연도를 치는 중간의 0002년 같은 값은 아직 고르지 않은 것이다. */
-const isPicked = (date: string) => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)
+export const isPicked = (date: string) => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)
 
 /** 시작부터 종료까지의 분 */
 export const minutesBetween = (startsAt: string, endsAt: string) =>

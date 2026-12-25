@@ -96,7 +96,7 @@ export const router = createBrowserRouter([
               ]),
               need(['class_manage'], [
                 { path: '/centers/:centerId/classes/new', element: <ClassNewPage /> },
-                { path: '/centers/:centerId/classes/:classId/edit', element: notOpen('수업 수정') },
+                { path: '/centers/:centerId/classes/:classId/edit', element: <SchedulePage editing /> },
                 { path: '/centers/:centerId/class-types', element: <ClassTypesPage /> },
                 { path: '/centers/:centerId/class-templates', element: notOpen('수업 템플릿') },
                 { path: '/centers/:centerId/class-templates/new', element: notOpen('템플릿 등록') },

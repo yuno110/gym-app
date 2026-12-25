@@ -11,6 +11,7 @@ import { SplitView } from '@/ui/SplitView'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { ClassDetail } from './ClassDetail'
+import { ClassEditPage } from './ClassEditPage'
 import { ClassNewLink } from './ClassNewLink'
 import type { AdminClass } from './class-phase'
 import { useSchedule } from './classes-queries'
@@ -29,8 +30,8 @@ const EMPTY = {
   },
 }
 
-/** AW-20 수업 일정과 AW-22 수업 상세. 두 주소가 함께 그려 상세를 오가도 일정의 거르기와 스크롤 자리가 남는다. */
-export function SchedulePage() {
+/** AW-20 수업 일정, AW-22 수업 상세, AW-23 수업 수정(editing). 세 주소가 함께 그려 오가도 일정의 거르기와 스크롤 자리가 남는다. */
+export function SchedulePage({ editing = false }: { editing?: boolean }) {
   const { centerId, classId } = useParams()
   const center = useCenterScope()!
   // 상세의 주소로 열렸으면 초점은 상세의 제목이 받는다.
@@ -79,7 +80,7 @@ export function SchedulePage() {
   return (
     <SplitView
       titleId={titleId}
-      detailLabel="수업 상세"
+      detailLabel={editing ? '수업 수정' : '수업 상세'}
       detailOpen={classId !== undefined}
       list={
         <>
@@ -166,7 +167,9 @@ export function SchedulePage() {
         </>
       }
       detail={
-        classId !== undefined ? (
+        classId !== undefined && editing ? (
+          <ClassEditPage key={classId} classId={classId} back={{ pathname: base, search }} address={address} />
+        ) : classId !== undefined ? (
           <ClassDetail key={classId} classId={classId} back={{ pathname: base, search }} search={scheduleSearch(address)} />
         ) : (
           data && (

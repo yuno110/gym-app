@@ -36,9 +36,9 @@ export function useField<T extends FieldValues>({ control, name, help, deps }: O
   }
 }
 
-/** 오류와 도움말의 id. 입력의 aria-describedby에 준다. */
-export const describedBy = (id: string, { error, help }: { error?: string; help?: string }) =>
-  [error && `${id}-error`, help && `${id}-help`].filter(Boolean).join(' ') || undefined
+/** 오류와 도움말의 id. 입력의 aria-describedby에 준다. offBy는 칸을 막은 까닭이 있는 곳의 id다. */
+export const describedBy = (id: string, { error, help, offBy }: { error?: string; help?: string; offBy?: string }) =>
+  [error && `${id}-error`, help && `${id}-help`, offBy].filter(Boolean).join(' ') || undefined
 
 function focusInside(wrapper: HTMLElement | null) {
   const target = [...(wrapper?.querySelectorAll<HTMLElement>('input, textarea, select, button') ?? [])].find(

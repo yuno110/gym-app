@@ -17,8 +17,9 @@ export function SelectField<T extends FieldValues>({
   required,
   options,
   off,
+  offBy,
   ...props
-}: FieldProps<T> & { options: Option[]; off?: boolean }) {
+}: FieldProps<T> & { options: Option[]; off?: boolean; /** 막은 까닭이 있는 곳의 id */ offBy?: string }) {
   const field = useField(props)
   const { id, value, onChange, onBlur, error, busy } = field
   return (
@@ -31,7 +32,7 @@ export function SelectField<T extends FieldValues>({
           onBlur={onBlur}
           disabled={busy || off}
           aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(id, field)}
+          aria-describedby={describedBy(id, { ...field, offBy })}
           className={cn(BOX, SELECT_OFF, 'appearance-none pr-11')}
         >
           <option value="">{NOT_PICKED}</option>
@@ -54,13 +55,13 @@ export function SelectField<T extends FieldValues>({
 /** select는 readOnly가 없는데도 :read-only에 걸려 늘 막힌 모양이 된다. */
 const SELECT_OFF = 'disabled:cursor-not-allowed disabled:bg-gym-disabled-bg disabled:text-gym-disabled-text disabled:opacity-100'
 
-/** 설명이 붙은 큰 줄에서 하나 고르기. 처음에는 아무것도 골라 두지 않는다. */
+/** 설명이 붙은 큰 줄에서 하나 고르기. 처음에는 아무것도 골라 두지 않는다. off인 줄은 고를 수 없고 text에 까닭을 적는다. */
 export function ChoiceField<T extends FieldValues>({
   label,
   required,
   options,
   ...props
-}: FieldProps<T> & { options: (Option & { text?: string })[] }) {
+}: FieldProps<T> & { options: (Option & { text?: string; off?: boolean })[] }) {
   const field = useField(props)
   const { id, value, onChange, onBlur, busy } = field
   return (
@@ -68,12 +69,13 @@ export function ChoiceField<T extends FieldValues>({
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-gym-8">
         {options.map((option) => {
           const picked = value === option.id
+          const off = busy || option.off
           return (
             <label
               key={option.id}
               className={cn(
                 'relative flex min-h-gym-field-height cursor-pointer items-start gap-gym-10 rounded-gym-16 border-gym-control border-gym-disabled bg-gym-surface px-gym-16 pt-3.5 pb-gym-10',
-                busy && 'cursor-not-allowed bg-gym-disabled-bg text-gym-disabled-text',
+                off && 'cursor-not-allowed bg-gym-disabled-bg text-gym-disabled-text',
                 picked && 'border-gym-accent bg-gym-accent-soft',
               )}
             >
@@ -81,7 +83,7 @@ export function ChoiceField<T extends FieldValues>({
                 type="radio"
                 name={id}
                 checked={picked}
-                disabled={busy}
+                disabled={off}
                 onChange={() => onChange(option.id)}
                 onBlur={onBlur}
                 className={cn(MARK, 'mt-gym-2')}
@@ -89,7 +91,7 @@ export function ChoiceField<T extends FieldValues>({
               <span className="min-w-0">
                 <span className="block font-semibold">{option.name}</span>
                 {option.text && (
-                  <span className={cn('block text-gym-small-13', !busy && 'text-gym-muted')}>{option.text}</span>
+                  <span className={cn('block text-gym-small-13', !off && 'text-gym-muted')}>{option.text}</span>
                 )}
               </span>
             </label>

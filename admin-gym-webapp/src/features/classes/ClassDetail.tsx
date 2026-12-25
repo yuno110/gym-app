@@ -18,6 +18,7 @@ import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
+import { overOf } from './class-patch'
 import { classTags, coachLabel, endLabel, peopleLabel, showsWaiting, type AdminClass } from './class-phase'
 import { ClassInfo } from './ClassInfo'
 import { ClassNewMenuItem } from './ClassNewLink'
@@ -25,8 +26,10 @@ import { useClassDetail } from './classes-queries'
 import { whyNotClose } from './close-body'
 import { CloseClassMenuItem, type CloseEntry } from './CloseClassButton'
 import { CloseClassDialog, CloseUnsure } from './CloseClassDialog'
+import { ManageMenuItem } from './ManageLink'
 import { RosterList } from './RosterList'
 import { isCancellingBooking, isSavingAttendance } from './use-attendance'
+import { useUpdating } from './use-class-update'
 import { useCloseClass } from './use-close-class'
 
 const NOBODY = { confirmed: [] }
@@ -39,10 +42,11 @@ type Props = {
   search: string
 }
 
-/** AW-22 수업 상세·명단. 보기, 출석, 대리 취소, 복사 개설, 폐강이 있다. 수정은 5-3에서 붙인다. */
+/** AW-22 수업 상세·명단. 보기, 출석, 대리 취소, 복사 개설, 폐강이 있고 수정으로 간다. */
 export function ClassDetail({ classId, back, search }: Props) {
   const titleRef = useScreenTitle()
-  const [infoId, staleId, savingId, cancellingId, closingId] = [useId(), useId(), useId(), useId(), useId()]
+  const [infoId, staleId, savingId, cancellingId] = [useId(), useId(), useId(), useId()]
+  const [closingId, updatingId] = [useId(), useId()]
   const [cancelUnsureId, closeUnsureId] = [useId(), useId()]
   const [infoOpen, setInfoOpen] = useState(false)
   const center = useCenterScope()!
@@ -74,11 +78,13 @@ export function ClassDetail({ classId, back, search }: Props) {
     info,
     returnTo: { ...here, notice: '수업을 폐강하지 못해 권한을 다시 확인했어요' },
   })
+  const isUpdating = useUpdating(classId, info)
   const isSaving = useCommands((commands) => isSavingAttendance(commands, center.centerId, people ?? NOBODY))
   const isCancelling = useCommands((commands) => isCancellingBooking(commands, center.centerId, people ?? NOBODY))
   const unsureId = cancel.unsure ? cancelUnsureId : close.unsure ? closeUnsureId : undefined
   const suspendedId = canWrite(center) ? undefined : SUSPENDED_NOTE_ID
-  const rowsBlockedBy = suspendedId ?? (reads.failed ? staleId : unsureId) ?? (close.busy ? closingId : undefined)
+  const busyId = close.busy ? closingId : isUpdating ? updatingId : undefined
+  const rowsBlockedBy = suspendedId ?? (reads.failed ? staleId : unsureId) ?? busyId
   const closing: CloseEntry | undefined = canManage
     ? {
         onPress: close.ask,
@@ -87,9 +93,14 @@ export function ClassDetail({ classId, back, search }: Props) {
         blockedBy:
           suspendedId ??
           (isStale ? staleId : unsureId) ??
-          (close.busy ? closingId : isSaving ? savingId : isCancelling ? cancellingId : undefined),
+          busyId ??
+          (isSaving ? savingId : isCancelling ? cancellingId : undefined),
       }
     : undefined
+  const editTo =
+    canManage && cls && asOf && overOf(cls, asOf) === null
+      ? { pathname: `/centers/${center.centerId}/classes/${classId}/edit`, search }
+      : undefined
   const [sideRef, moreRef] = [useRef<HTMLButtonElement>(null), useRef<HTMLButtonElement>(null)]
   /** 폭에 따라 지금 보이는 폐강이나 더보기 버튼. 닫힌 뒤 초점을 받는다. */
   const opener = () => [sideRef.current, moreRef.current].find((it) => it && it.offsetParent !== null)
@@ -120,7 +131,7 @@ export function ClassDetail({ classId, back, search }: Props) {
           <div className="flex shrink-0 gap-gym-8 max-sm:gap-0">
             {cls && <InfoToggle open={infoOpen} controls={infoId} onToggle={() => setInfoOpen(!infoOpen)} />}
             <IconButton tone="surface" icon={RotateCw} label="수업 상세 다시 읽기" onClick={reload} />
-            {closing && <MoreMenu ref={moreRef} copyId={cls?.classId} closing={closing} />}
+            {closing && <MoreMenu ref={moreRef} copyId={cls?.classId} editTo={editTo} closing={closing} />}
           </div>
         )}
       </header>
@@ -163,6 +174,11 @@ export function ClassDetail({ classId, back, search }: Props) {
           폐강하는 동안에는 출석과 대리 취소를 할 수 없어요.
         </p>
       )}
+      {isUpdating && (
+        <p id={updatingId} className="sr-only">
+          수업 수정을 저장하는 동안에는 출석, 대리 취소, 폐강을 할 수 없어요.
+        </p>
+      )}
       <CloseClassDialog
         dialog={close.dialog}
         finalFocus={() => (close.dialog.goesToTitle() ? null : opener()) ?? titleRef.current}
@@ -181,7 +197,7 @@ export function ClassDetail({ classId, back, search }: Props) {
             isFetching && 'opacity-50',
           )}
         >
-          {(cls || closing) && <ClassInfo id={infoId} cls={cls} open={infoOpen} closing={closing} closeRef={sideRef} />}
+          {(cls || closing) && <ClassInfo id={infoId} cls={cls} open={infoOpen} closing={closing} editTo={editTo} closeRef={sideRef} />}
           {withRoster && (
             <div className="min-w-0 xl:col-start-1 xl:row-start-1">
               {people ? (
@@ -262,11 +278,13 @@ type MoreMenuProps = {
   ref: Ref<HTMLButtonElement>
   /** 복사해 개설할 수업. 수업 정보를 읽지 못했으면 비운다. */
   copyId?: string
+  /** 수업 수정의 주소. 고칠 수 없는 수업이면 비운다. */
+  editTo?: To
   closing: CloseEntry
 }
 
 /** 1280px보다 좁을 때 수업 관리의 버튼을 모아 둔다. 그보다 넓으면 수업 정보 아래에 있다. */
-function MoreMenu({ ref, copyId, closing }: MoreMenuProps) {
+function MoreMenu({ ref, copyId, editTo, closing }: MoreMenuProps) {
   const [open, setOpen] = useState(false)
   /** 다른 화면이나 확인창으로 옮겨 가며 닫는 중. 초점은 그쪽이 받는다. */
   const leaving = useRef(false)
@@ -287,6 +305,11 @@ function MoreMenu({ ref, copyId, closing }: MoreMenuProps) {
       className="sm:w-60"
       trigger={<IconButton ref={ref} tone="surface" icon={Ellipsis} label="더보기" className="xl:hidden" />}
     >
+      {editTo && (
+        <ManageMenuItem to={editTo} onLeave={leave}>
+          수정
+        </ManageMenuItem>
+      )}
       {copyId !== undefined && (
         <>
           <ClassNewMenuItem address={{ copy: copyId }} onLeave={leave}>

@@ -16,7 +16,7 @@ type Props<T extends FieldValues> = { control: Control<T> }
 const at = <T extends FieldValues>(name: keyof ClassInput) => name as FieldPath<T>
 
 /** 제목, 설명, 강사 이름 */
-export function TextFields<T extends FieldValues & ClassInput>({ control }: Props<T>) {
+export function TextFields<T extends FieldValues & Pick<ClassInput, 'title' | 'description' | 'instructorName'>>({ control }: Props<T>) {
   return (
     <>
       <TextField control={control} name={at<T>('title')} required {...TITLE} />
@@ -27,7 +27,7 @@ export function TextFields<T extends FieldValues & ClassInput>({ control }: Prop
 }
 
 /** 정원, 대기 정원 */
-export function CapacityFields<T extends FieldValues & ClassInput>({ control }: Props<T>) {
+export function CapacityFields<T extends FieldValues & Pick<ClassInput, 'capacity' | 'waitCapacity'>>({ control }: Props<T>) {
   return (
     <Fields pair>
       <NumberField control={control} name={at<T>('capacity')} label={CAPACITY.label} required unit="명" />
@@ -43,8 +43,11 @@ export function CapacityFields<T extends FieldValues & ClassInput>({ control }: 
   )
 }
 
-/** 노출 여부. 처음에는 골라 두지 않는다. */
-export function VisibilityField<T extends FieldValues & ClassInput>({ control }: Props<T>) {
+/** 노출 여부. 개설에서는 처음에 골라 두지 않는다. hiddenOff는 미노출로 바꿀 수 없는 까닭이다. */
+export function VisibilityField<T extends FieldValues & Pick<ClassInput, 'visibility'>>({
+  control,
+  hiddenOff,
+}: Props<T> & { hiddenOff?: string }) {
   return (
     <ChoiceField
       control={control}
@@ -53,19 +56,20 @@ export function VisibilityField<T extends FieldValues & ClassInput>({ control }:
       required
       options={[
         { id: 'shown', name: '노출', text: '회원 앱 목록에 보여요' },
-        { id: 'hidden', name: '미노출', text: '회원 앱 목록에 보이지 않아요' },
+        { id: 'hidden', name: '미노출', text: hiddenOff ?? '회원 앱 목록에 보이지 않아요', off: hiddenOff !== undefined },
       ]}
     />
   )
 }
 
-/** 수업 종류. 고를 수 없으면 까닭과 종류를 만들러 가는 길(makeType)을 보인다. */
-export function TypeField<T extends FieldValues & ClassInput>({
+/** 수업 종류. 고를 수 없으면 까닭과 종류를 만들러 가는 길(makeType)을 보인다. lockedBy는 종류를 잠근 까닭이 있는 곳의 id다. */
+export function TypeField<T extends FieldValues & Pick<ClassInput, 'classTypeId'>>({
   control,
   choice,
   makeType,
   onRetry,
-}: Props<T> & { choice: TypeChoice; makeType: ReactNode; onRetry: () => void }) {
+  lockedBy,
+}: Props<T> & { choice: TypeChoice; makeType: ReactNode; onRetry: () => void; lockedBy?: string }) {
   switch (choice.kind) {
     case 'loading':
       return <StateBlock inPanel kind="loading" title="수업 종류를 불러오고 있어요" />
@@ -90,7 +94,8 @@ export function TypeField<T extends FieldValues & ClassInput>({
           label="수업 종류"
           required
           options={choice.options}
-          off={choice.off}
+          off={choice.off || lockedBy !== undefined}
+          offBy={lockedBy}
           help={choice.off ? '수업 종류 목록을 불러오지 못해 지금은 바꿀 수 없어요.' : undefined}
         />
       )
