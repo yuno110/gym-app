@@ -22,8 +22,8 @@ export const COACHES: Coach[] = [
   coach('example-coach-4', [...START, 'member_read', 'application_manage', 'booking_manage', 'pass_read', 'pass_manage', 'history_read']),
 ]
 
-/** 지어낸 임시 비밀번호. 서버가 주는 것과 길이와 꼴이 같다. 만들 때마다 끝의 숫자가 다르다. */
-export const passwordOf = (serial: number) => `Aa1!fake-Value_not-Real-000${serial}`
+/** 지어낸 임시 비밀번호. 서버가 주는 것과 길이와 꼴이 같고, 눈으로 헷갈리는 글자가 들어 있다. 만들 때마다 끝의 숫자가 다르다. */
+export const passwordOf = (serial: number) => `Aa1!fake-Il1I_O0oO-not-Rea0${serial}`
 
 type Answer = Parameters<FakeAuth['always']>[1]
 

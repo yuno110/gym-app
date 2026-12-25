@@ -1,7 +1,9 @@
-import { useId, useRef, useState, type ComponentProps } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps } from 'react'
+import { flushSync } from 'react-dom'
 import { useSecretGuard } from '@/forms/use-leave-guard'
 import { copyText } from '@/lib/copy-text'
 import { cn } from '@/lib/utils'
+import { useSession } from '@/session/session'
 import { ActionButton } from './ActionButton'
 import { MARK } from './box-look'
 import { Bullet, BulletList } from './BulletList'
@@ -17,6 +19,8 @@ type Props = {
   issued: IssuedPassword | null
   /** 옮겨 적었다고 체크하고 닫았다. 여기서 issued를 비운다. */
   onClose: () => void
+  /** 옮겨 적었다고 체크하기 전에 창이 말없이 사라진다. 여기서 issued를 비우고, 다시 볼 수 없게 됐다고 알릴 것을 적는다. */
+  onLost: () => void
   finalFocus?: ComponentProps<typeof PageDialog>['finalFocus']
 }
 
@@ -30,7 +34,7 @@ const RULES = [
  * 임시 비밀번호를 한 번만 보이는 창. 계정을 만들거나 비밀번호를 초기화한 모든 화면이 쓴다.
  * 옮겨 적었다고 체크하고 아래의 닫기를 눌러야만 닫힌다. 체크하기 전에 화면을 나가려 하면 묻는다.
  */
-export function TemporaryPasswordDialog({ issued, onClose, finalFocus }: Props) {
+export function TemporaryPasswordDialog({ issued, onClose, onLost, finalFocus }: Props) {
   const [acked, setAcked] = useState(false)
   /** 복사한 결과. 어느 비밀번호의 것인지 함께 적어, 늦게 온 답이 다음 창에 나오지 않게 한다. */
   const [copied, setCopied] = useState<{ of: IssuedPassword; ok: boolean } | null>(null)
@@ -38,7 +42,20 @@ export function TemporaryPasswordDialog({ issued, onClose, finalFocus }: Props) 
     setAcked(false)
     setCopied(null)
   }
-  useSecretGuard(issued !== null && !acked)
+  const open = issued !== null
+  useSecretGuard(open && !acked)
+  const drop = useEffectEvent(() => (acked ? onClose() : onLost()))
+  useEffect(() => {
+    if (!open) return
+    // 다른 사이트로 갔다 뒤로 오면 브라우저가 화면을 그대로 되살린다. 멈추기 전에 지워야 하므로 미루지 않고 그린다.
+    const onHide = () => flushSync(drop)
+    addEventListener('pagehide', onHide)
+    return () => {
+      removeEventListener('pagehide', onHide)
+      // 조회가 거절돼 권한을 다시 확인하느라 화면이 내려갔다. 사용자가 나가기를 고른 때는 확인하는 중이 아니다.
+      if (useSession.getState().view.phase === 'checking') drop()
+    }
+  }, [open])
 
   const value = useRef<HTMLSpanElement>(null)
   const check = useRef<HTMLInputElement>(null)
@@ -54,7 +71,7 @@ export function TemporaryPasswordDialog({ issued, onClose, finalFocus }: Props) 
   return (
     <PageDialog
       title="임시 비밀번호를 전달해 주세요"
-      open={issued !== null}
+      open={open}
       onClose={onClose}
       onStay={() => check.current?.focus()}
       staysOnOutsidePress
@@ -91,8 +108,9 @@ export function TemporaryPasswordDialog({ issued, onClose, finalFocus }: Props) 
             <div>
               <dt>임시 비밀번호</dt>
               <dd className="flex items-center justify-between gap-gym-12">
-                {/* 줄이 바뀌는 곳에 붙임표나 빈칸이 있는 것처럼 보이지 않게 글자마다 끊는다. 브라우저의 번역에도 넘기지 않는다. */}
-                <span ref={value} translate="no" className="min-w-0 text-gym-title-26 break-all select-all">
+                {/* 줄이 바뀌는 곳에 붙임표나 빈칸이 있는 것처럼 보이지 않게 글자마다 끊는다. 브라우저의 번역에도 넘기지 않는다.
+                    본문 글꼴은 I와 l이 같은 막대라 옮겨 적다 틀리므로 글꼴을 따로 쓴다. */}
+                <span ref={value} translate="no" className="min-w-0 font-gym-secret text-gym-title-26 break-all select-all">
                   {issued.password}
                 </span>
                 <ActionButton aria-label="임시 비밀번호 복사" onClick={() => void copy(issued)} className="shrink-0">

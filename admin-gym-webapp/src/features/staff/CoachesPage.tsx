@@ -1,5 +1,5 @@
 import { Plus, RotateCw, UsersRound } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import type { Coach } from '../../../../contracts/generated/admin/types.gen.js'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { FormBar } from '@/forms/FormBar'
@@ -13,12 +13,13 @@ import { ListHead } from '@/ui/ListHead'
 import { ListRow } from '@/ui/ListRow'
 import { SplitView } from '@/ui/SplitView'
 import { StateBlock } from '@/ui/StateBlock'
-import { TemporaryPasswordDialog, type IssuedPassword } from '@/ui/TemporaryPasswordDialog'
+import { TemporaryPasswordDialog } from '@/ui/TemporaryPasswordDialog'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { permissionSummary } from './coach-form'
 import { CoachNewPage } from './CoachNewPage'
 import { useCoaches } from './staff-queries'
 import { UnseenPasswords } from './UnseenPasswords'
+import { useIssuedPassword } from './use-issued-password'
 
 /** AW-51 코치 목록과 AW-52 코치 생성. 두 주소가 이 화면 하나를 그린다. */
 export function CoachesPage({ creating = false }: { creating?: boolean }) {
@@ -30,10 +31,9 @@ export function CoachesPage({ creating = false }: { creating?: boolean }) {
 function Coaches({ centerId, creating }: { centerId: string; creating: boolean }) {
   const base = `/centers/${centerId}/coaches`
   const writable = canWrite(useCenterScope()!)
-  /** 방금 만든 계정의 임시 비밀번호. 여기에만 있고 창을 닫거나 화면을 떠나면 사라진다. */
-  const [issued, setIssued] = useState<IssuedPassword | null>(null)
+  const password = useIssuedPassword(centerId)
   // 창이 열려 있는 동안 초점은 창에 있다. 닫으면 제목이 받는다.
-  const titleRef = useScreenTitle(!creating && !issued)
+  const titleRef = useScreenTitle(!creating && !password.dialog.issued)
   const titleId = useId()
   const { data: coaches, isError, isFetching, refetch } = useCoaches()
   const failed = isError && !isFetching
@@ -98,7 +98,7 @@ function Coaches({ centerId, creating }: { centerId: string; creating: boolean }
         }
         detail={
           creating ? (
-            <CoachNewPage base={base} onIssued={setIssued} />
+            <CoachNewPage base={base} onIssued={(issued) => password.show(issued, base)} />
           ) : (
             // 코치 상세(AW-53)를 만들면 여기에 상세를 두고, 고르지 않았을 때는 "코치를 골라 주세요"를 보인다.
             <div className="grid flex-1">
@@ -107,7 +107,10 @@ function Coaches({ centerId, creating }: { centerId: string; creating: boolean }
           )
         }
       />
-      <TemporaryPasswordDialog issued={issued} onClose={() => setIssued(null)} finalFocus={titleRef} />
+      <TemporaryPasswordDialog
+        {...password.dialog}
+        finalFocus={() => (password.goesToTitle() ? titleRef.current : false)}
+      />
     </>
   )
 }

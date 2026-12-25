@@ -1,0 +1,49 @@
+import { useRef, useState } from 'react'
+import { useLocation } from 'react-router'
+import type { IssuedPassword } from '@/ui/TemporaryPasswordDialog'
+import { keepUnseen } from './unseen-password'
+
+type Shown = {
+  issued: IssuedPassword
+  /** 받은 주소와 창을 띄울 주소. 계정을 만들면 다른 화면으로 옮긴 뒤에 띄운다. */
+  from: string
+  at: string
+  /** 다시 볼 수 없게 됐다고 적는다. */
+  keep: () => void
+}
+
+/**
+ * 방금 받은 임시 비밀번호. 이 화면의 useState에만 있고, 창을 닫거나 띄운 주소를 떠나면 버린다.
+ * 여러 주소를 한 화면이 그려 주소가 바뀌어도 화면은 남으므로, 화면이 사라지는 것만 믿지 않고 주소를 견준다.
+ */
+export function useIssuedPassword(centerId: string) {
+  const here = useLocation().pathname
+  const [shown, setShown] = useState<Shown | null>(null)
+  /** 떠나지 않고 이 화면에서 닫았다. 떠났으면 새 화면의 제목이 초점을 받는다. */
+  const stays = useRef(false)
+  if (shown && here !== shown.at && here !== shown.from) setShown(null)
+  // 띄울 주소에 닿았다. 이제 받은 주소로 돌아가도 떠난 것이다.
+  if (shown && here === shown.at && shown.from !== shown.at) setShown({ ...shown, from: shown.at })
+
+  function drop() {
+    stays.current = true
+    setShown(null)
+  }
+  return {
+    show: (issued: IssuedPassword, at: string) => {
+      stays.current = false
+      setShown({ issued, from: here, at, keep: keepUnseen(centerId, issued.loginId) })
+    },
+    /** TemporaryPasswordDialog에 그대로 준다. */
+    dialog: {
+      issued: shown && here === shown.at ? shown.issued : null,
+      onClose: drop,
+      onLost: () => {
+        shown?.keep()
+        drop()
+      },
+    },
+    /** 창이 닫힌 뒤 초점을 화면의 제목에 둘지 */
+    goesToTitle: () => stays.current,
+  }
+}

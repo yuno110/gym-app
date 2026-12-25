@@ -16,6 +16,7 @@ import {
   loginField,
   makeCoach,
   NEW_PATH,
+  newTitle,
   passwordOf,
   rows,
   run,
@@ -359,6 +360,122 @@ test('옮겨 적었다고 체크했으면 뒤로 갈 때 묻지 않고, 비밀�
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await page.content()).not.toContain(PASSWORD)
   expect(await everythingKept(page)).not.toContain(PASSWORD)
+})
+
+for (const [width, height] of [[360, 760], [1440, 900]] as const) {
+  test(`${width}px: 만든 뒤 뒤로 가 생성 화면으로 돌아가면 창과 비밀번호가 함께 사라지고 제목이 초점을 받는다`, async ({ page, server }) => {
+    serveCoaches(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: COACHES_PATH })
+    const create = page.getByRole('link', { name: '코치 생성' })
+    for (const acked of [false, true]) {
+      await create.click()
+      await page.getByRole('link', { name: '취소' }).click()
+      await create.click()
+      await makeCoach(page, acked ? 'example-coach-6' : 'example-coach-5')
+      await drawn(secret(page))
+      if (acked) await ack(page).check()
+      // 만든 뒤의 주소를 떠날 때까지 뒤로 간다.
+      await expect(async () => {
+        if (page.url().endsWith(COACHES_PATH)) await page.goBack()
+        if (acked) await expect(page).toHaveURL(NEW_PATH, { timeout: 300 })
+        else await expect(leaving(page)).toBeVisible({ timeout: 300 })
+      }).toPass()
+      if (!acked) await leaveTo(page, newTitle(page))
+      await expect(page).toHaveURL(NEW_PATH)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(newTitle(page)).toBeFocused()
+      await expect(loginField(page)).toHaveValue('')
+      expect(await page.content()).not.toContain(passwordOf(acked ? 2 : 1))
+      expect(await everythingKept(page)).not.toContain(passwordOf(acked ? 2 : 1))
+      await page.goForward()
+      await expect(listTitle(page)).toBeVisible()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(unseen(page)).toHaveCount(0)
+    }
+  })
+}
+
+test('다른 사이트로 가며 화면이 숨으면 그 자리에서 비우고, 돌아오면 목록에서 알린다', async ({ page, server }) => {
+  serveCoaches(server)
+  await openAsHead(page, server, { path: NEW_PATH })
+  await openSecret(page)
+  // 멈춘 화면이 그대로 되살아나므로, 숨는 일이 끝난 바로 그때 화면에 없어야 한다.
+  const hide = () =>
+    page.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+      return document.documentElement.outerHTML
+    })
+  expect(await hide()).not.toContain(PASSWORD)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(unseen(page)).toHaveText(UNSEEN)
+  await expect(listTitle(page)).toBeFocused()
+  expect(await everythingKept(page)).not.toContain(PASSWORD)
+  await button(page, '확인했어요').click()
+
+  // 옮겨 적었다고 체크했으면 알리지 않는다.
+  await page.getByRole('link', { name: '코치 생성' }).click()
+  await makeCoach(page, 'example-coach-6')
+  await ack(page).check()
+  expect(await hide()).not.toContain(passwordOf(2))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(unseen(page)).toHaveCount(0)
+})
+
+test('창 뒤의 목록이 권한으로 거절돼 화면이 내려가면, 다시 열린 목록에서 알린다', async ({ page, server }) => {
+  const fake = serveCoaches(server)
+  await openAsHead(page, server, { path: NEW_PATH })
+  await askCoach(page, 'example-coach-5')
+  fake.answers.create = async (route) => {
+    await fake.usual.create(route)
+    fake.answers.list = async (route) => {
+      await expect(secret(page)).toBeVisible()
+      fake.answers.list = fake.usual.list
+      await reject(403, 'ACCESS_DENIED')(route)
+    }
+  }
+  await run(page).click()
+  await expect(secret(page)).toBeVisible()
+  await expect(secret(page)).toHaveCount(0)
+  await move(page, COACHES_PATH)
+  await expect(unseen(page)).toHaveText(UNSEEN)
+  expect(await everythingKept(page)).not.toContain(PASSWORD)
+})
+
+test('비밀번호의 글꼴은 I, l, 1과 O, 0을 가르고 글자마다 폭이 같다', async ({ page, server }) => {
+  serveCoaches(server)
+  await openAsHead(page, server, { path: NEW_PATH })
+  await openSecret(page)
+  const seen = await page.getByText(PASSWORD).evaluate((value) => {
+    const { fontFamily, fontWeight } = getComputedStyle(value)
+    const [size, grid] = [240, 24]
+    const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size })
+    const pen = canvas.getContext('2d', { willReadFrequently: true })!
+    /** 글자를 크게 그려 칠해진 곳만 같은 크기로 늘인 모양. 길이만 다른 두 막대는 같은 모양이 된다. */
+    const shapeOf = (letter: string) => {
+      pen.clearRect(0, 0, size, size)
+      pen.fillText(letter, 40, 180)
+      const { data } = pen.getImageData(0, 0, size, size)
+      const inked = (x: number, y: number) => data[(y * size + x) * 4 + 3]! > 127
+      const dots = Array.from({ length: size * size }, (_, at) => [at % size, Math.floor(at / size)] as const).filter(([x, y]) => inked(x, y))
+      const [xs, ys] = [dots.map(([x]) => x), dots.map(([, y]) => y)]
+      const [left, top] = [Math.min(...xs), Math.min(...ys)]
+      const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top]
+      return Array.from({ length: grid * grid }, (_, at) =>
+        inked(left + Math.round(((at % grid) / (grid - 1)) * width), top + Math.round((Math.floor(at / grid) / (grid - 1)) * height)),
+      )
+    }
+    pen.font = `${fontWeight} 160px ${fontFamily}`
+    const [I, l, one, O, zero] = [...'Il1O0'].map(shapeOf) as [boolean[], boolean[], boolean[], boolean[], boolean[]]
+    const apart = (a: boolean[], b: boolean[]) => a.filter((dot, at) => dot !== b[at]).length / a.length
+    return {
+      widths: new Set([...'Il1O0'].map((letter) => pen.measureText(letter).width)).size,
+      apart: { Il: apart(I, l), I1: apart(I, one), l1: apart(l, one), O0: apart(O, zero) },
+    }
+  })
+  expect(seen.widths).toBe(1)
+  for (const [pair, share] of Object.entries(seen.apart)) expect(share, pair).toBeGreaterThan(0.08)
+  await closeSecret(page)
 })
 
 test('창이 열린 채 로그인이 끝나면 창과 비밀번호가 함께 사라진다', async ({ page, server }) => {
