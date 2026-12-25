@@ -10,7 +10,7 @@ import { useClassTypes } from '@/api/shared-queries'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
 import { typeChoice } from '@/features/classes/class-form'
-import { CapacityFields, TextFields, TypeField, VisibilityField } from '@/features/classes/ClassFields'
+import { CapacityFields, NOT_LISTED, TextFields, TypeField, VisibilityField } from '@/features/classes/ClassFields'
 import { ErrorSummary } from '@/forms/ErrorSummary'
 import { FormBar } from '@/forms/FormBar'
 import { Fields, FormBody, FormColumns } from '@/forms/FormLayout'
@@ -211,7 +211,7 @@ export function TemplateEditor({ template, restored, templates, reread, titleRef
               <TypeField
                 control={control}
                 choice={choice}
-                offHelp={types.data && '지금 종류가 수업 종류 목록에 없어 바꿀 수 없어요.'}
+                offHelp={types.data && NOT_LISTED}
                 makeType={<ActionLink to={`/centers/${centerId}/class-types`}>수업 종류 만들기</ActionLink>}
                 onRetry={() => {
                   // 누른 버튼이 사라지므로 초점을 제목에 둔다.

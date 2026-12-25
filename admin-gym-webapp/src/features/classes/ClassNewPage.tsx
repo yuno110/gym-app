@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useSearchParams, type To } from 'react-router'
 import type { ClassResult } from '../../../../contracts/generated/admin/types.gen.js'
@@ -7,7 +7,7 @@ import { useSuspendedCheck } from '@/access/check-suspended'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { noticeLine, suspendedNotice } from '@/access/suspended-notice'
 import { errorHandling } from '@/api/errors'
-import { useClassTypes } from '@/api/shared-queries'
+import { useClassTypes, useTemplates } from '@/api/shared-queries'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
 import { dropClassDraft, keepClassInput, readClassDraft } from '@/forms/class-draft'
@@ -31,24 +31,30 @@ import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
+import { useClosedPress } from '@/ui/use-closed-press'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { CapacityFields, TextFields, TypeField, VisibilityField } from './ClassFields'
+import { CapacityFields, NOT_LISTED, TextFields, TypeField, VisibilityField } from './ClassFields'
 import {
   classSchema,
   classStart,
   differs,
+  hasInput,
   instantOf,
+  loadTemplate,
   openClass,
   OPENED,
   typeChoice,
   type ClassForm,
   type ClassStart,
   type KnownType,
+  type LoadedTemplate,
+  type Template,
 } from './class-form'
 import { classNewSearch, readClassNewAddress, type ClassNewAddress } from './class-new-address'
 import { useCopiedClass } from './classes-queries'
 import { followStart, isTooLong, settleStart, TOO_LONG, type EndFill, type Times } from './end-time'
 import { scheduleSearch } from './schedule-address'
+import { TemplatePicker } from './TemplatePicker'
 
 const OPEN = commandWords('개설')
 const HOW_TO_CHECK = '수업 일정에서 같은 시각과 제목의 수업이 생겼는지 확인해 주세요.'
@@ -68,9 +74,12 @@ const TIPS = [
 ]
 
 /** 종류를 만들러 가거나 권한을 다시 확인하는 동안 맡겨 두는 것 */
-type Kept = { start: ClassStart; form: ClassForm; fill: EndFill; known: KnownType[] }
+type Kept = { start: ClassStart; form: ClassForm; fill: EndFill; known: KnownType[]; template: LoadedTemplate | null }
 
-/** AW-21 수업 개설. 직접 적거나 다른 수업의 값을 복사해 한 회차를 만든다. */
+const typeOf = ({ classTypeId, classTypeName }: Template): KnownType => ({ id: classTypeId, name: classTypeName })
+const loadedFrom = ({ name, classTypeId }: Template): LoadedTemplate => ({ name, typeId: classTypeId })
+
+/** AW-21 수업 개설. 직접 적거나, 템플릿을 불러오거나, 다른 수업의 값을 복사해 한 회차를 만든다. */
 export function ClassNewPage() {
   const { centerId } = useCenterScope()!
   const [searchParams] = useSearchParams()
@@ -80,6 +89,7 @@ export function ClassNewPage() {
 }
 
 function Opening({ centerId, address }: { centerId: string; address: ClassNewAddress }) {
+  const center = useCenterScope()!
   const titleRef = useScreenTitle()
   const [draft] = useState(() => readClassDraft(address))
   // 한 번 채우면 비운다. 뒤로 가서 같은 주소를 다시 열면 빈 입력이다.
@@ -89,11 +99,22 @@ function Opening({ centerId, address }: { centerId: string; address: ClassNewAdd
   // 맡긴 값이 있으면 복사한 값도 그 안에 있다.
   const copying = address.copy !== null && !kept
   const copied = useCopiedClass(copying ? address.copy : null)
-  const [opened, setOpened] = useState<Kept | null>(null)
-  if (!opened && (!copying || copied.cls)) {
-    const start = kept?.start ?? classStart(address, copied.cls)
+  const [opened, setOpened] = useState<(Kept & { /** 주소로 받은 템플릿이 없다. */ gone?: boolean }) | null>(null)
+  const templateId = address.copy === null ? address.template : null
+  const loading = templateId !== null && !kept
+  // 목록에서 읽어 둔 값을 쓰지 않고 새로 읽은 것에서 찾는다.
+  const read = useTemplates(loading && !opened)
+  const isRead = read.isFetchedAfterMount && !read.isFetching
+  if (!opened && (!copying || copied.cls) && (!loading || (isRead && read.isSuccess))) {
+    const template = loading ? read.data?.find(({ classTemplateId }) => classTemplateId === templateId) : undefined
+    const start = kept?.start ?? classStart(address, copied.cls, template)
     const made = draft?.madeType
-    const known = [...(kept?.known ?? []), ...(made ? [made] : []), ...(start.source ? [start.source.type] : [])]
+    const known = [
+      ...(kept?.known ?? []),
+      ...(made ? [made] : []),
+      ...(start.source ? [start.source.type] : []),
+      ...(template ? [typeOf(template)] : []),
+    ]
     // 방금 만든 종류는 사용자가 적은 것이 아니므로 처음 값에도 넣는다.
     const chosen = kept && made ? { classTypeId: made.id } : {}
     setOpened({
@@ -101,14 +122,35 @@ function Opening({ centerId, address }: { centerId: string; address: ClassNewAdd
       form: { ...(kept?.form ?? start.form), ...chosen },
       fill: kept?.fill ?? start.fill,
       known,
+      template: template ? loadedFrom(template) : (kept?.template ?? null),
+      gone: loading && !template,
     })
   }
 
+  const opener = useRef<HTMLButtonElement>(null)
+  const [picking, setPicking] = useState(false)
+  /** 고르기 창을 닫은 횟수. 줄을 이어 누른 것이 창 밑의 칸이나 버튼을 누르지 않게 한다. */
+  const [closings, setClosings] = useState(0)
+  useClosedPress(closings)
+  function closePicker() {
+    setPicking(false)
+    setClosings(closings + 1)
+  }
+  /** 고른 템플릿으로 채웠다. */
+  function onLoaded(template: Template) {
+    const type = typeOf(template)
+    setOpened((now) => now && { ...now, template: loadedFrom(template), known: [type, ...now.known.filter(({ id }) => id !== type.id)], gone: false })
+    closePicker()
+  }
+
   const source = opened?.start.source
+  const from = opened?.template ? `템플릿 “${opened.template.name}”에서 불러왔어요` : source && `수업 “${source.title}”의 내용으로 채웠어요`
   const classes = `/centers/${centerId}/classes`
   const back: To = address.copy
     ? { pathname: `${classes}/${address.copy}`, search: source && scheduleSearch({ date: dateOf(source.startsAt), view: 'day' }) }
-    : { pathname: classes, search: address.date ? scheduleSearch({ date: address.date, view: 'day' }) : '' }
+    : templateId
+      ? `/centers/${centerId}/class-templates`
+      : { pathname: classes, search: address.date ? scheduleSearch({ date: address.date, view: 'day' }) : '' }
 
   function toTitle() {
     // 누른 버튼이 사라지므로 초점을 제목에 둔다.
@@ -117,15 +159,45 @@ function Opening({ centerId, address }: { centerId: string; address: ClassNewAdd
 
   return (
     <FormPane>
-      <DetailBack to={back} label={address.copy ? '수업 상세로' : '수업 일정으로'} />
-      <header>
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          수업 개설
-        </h1>
-        {source && <p className="text-gym-small-13 text-gym-muted">수업 “{source.title}”의 내용으로 채웠어요</p>}
+      <DetailBack to={back} label={address.copy ? '수업 상세로' : templateId ? '템플릿 목록으로' : '수업 일정으로'} />
+      <header className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
+        <div className="min-w-0">
+          <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
+            수업 개설
+          </h1>
+          {from && <p className="text-gym-small-13 wrap-anywhere text-gym-muted">{from}</p>}
+        </div>
+        {opened && (
+          <ActionButton
+            ref={opener}
+            blocked={!canWrite(center)}
+            aria-describedby={canWrite(center) ? undefined : SUSPENDED_NOTE_ID}
+            onClick={() => setPicking(true)}
+          >
+            템플릿 불러오기
+          </ActionButton>
+        )}
       </header>
+      {opened?.gone && (
+        <Notice tone="warn" title="고른 템플릿이 이미 지워졌어요">
+          <p>직접 입력하거나 다른 템플릿을 불러와 주세요.</p>
+        </Notice>
+      )}
       {opened ? (
-        <OpenForm centerId={centerId} address={address} back={back} opened={opened} onRetry={toTitle} />
+        <OpenForm centerId={centerId} address={address} back={back} opened={opened} onRetry={toTitle} picker={{ open: picking, onClose: closePicker, onLoaded, opener }} />
+      ) : loading ? (
+        isRead ? (
+          <StateBlock
+            kind="error"
+            title="템플릿을 불러오지 못했어요"
+            onRetry={() => {
+              toTitle()
+              void read.refetch({ cancelRefetch: false })
+            }}
+          />
+        ) : (
+          <StateBlock kind="loading" title="템플릿을 불러오고 있어요" />
+        )
       ) : copied.failed ? (
         <StateBlock
           kind="error"
@@ -150,14 +222,22 @@ type FormProps = {
   opened: Kept
   /** 종류를 다시 읽기 전에 초점을 옮긴다. */
   onRetry: () => void
+  /** 템플릿 고르기 창 */
+  picker: {
+    open: boolean
+    onClose: () => void
+    /** 칸을 채운 뒤에 부른다. */
+    onLoaded: (template: Template) => void
+    opener: RefObject<HTMLButtonElement | null>
+  }
 }
 
-function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
+function OpenForm({ centerId, address, back, opened, onRetry, picker }: FormProps) {
   const center = useCenterScope()!
   const navigate = useNavigate()
-  const { known } = opened
+  const { known, template } = opened
   const [start, setStart] = useState(opened.start)
-  const { control, getValues, handleSubmit, setFocus, setValue, subscribe } = useForm<ClassForm>({
+  const { control, formState, getValues, handleSubmit, setFocus, setValue, subscribe, trigger } = useForm<ClassForm>({
     resolver: zodResolver(classSchema),
     defaultValues: opened.form,
     shouldFocusError: false,
@@ -186,11 +266,22 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
     [subscribe, setValue, refill],
   )
 
+  const { isSubmitted } = formState
+  function load(chosen: Template) {
+    const next = loadTemplate(getValues(), chosen)
+    for (const [name, value] of Object.entries(next.form)) setValue(name as keyof ClassForm, value)
+    refill(next.fill)
+    // 고칠 곳을 이미 보이고 있으면 새 값으로 다시 본다.
+    if (isSubmitted) void trigger()
+    picker.onLoaded(chosen)
+  }
+
   const types = useClassTypes()
   const picked = form.classTypeId
-  const choice = typeChoice(types, picked, known)
-  // 이 센터의 목록에 없는 종류는 고르지 않은 것으로 되돌린다. 주소가 틀렸거나 서버가 거절한 종류다.
-  const isGone = types.isSuccess && !types.isFetching && picked !== '' && !types.data.some((it) => it.classTypeId === picked)
+  const keptId = template?.typeId ?? null
+  const choice = typeChoice(types, picked, known, keptId)
+  // 이 센터의 목록에 없는 종류는 고르지 않은 것으로 되돌린다. 주소가 틀렸거나 서버가 거절한 종류다. 템플릿의 종류는 둔다.
+  const isGone = types.isSuccess && !types.isFetching && picked !== '' && picked !== keptId && !types.data.some((it) => it.classTypeId === picked)
   if (isGone && start.form.classTypeId === picked) setStart({ ...start, form: { ...start.form, classTypeId: '' } })
   useEffect(() => {
     if (isGone) setValue('classTypeId', '')
@@ -213,11 +304,13 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
   const dirty = differs(form, start.form)
   useLeaveGuard(dirty, running)
 
-  const keep = () => keepClassInput(address, { start, form, fill, known } satisfies Kept, dirty)
+  const keep = (template: LoadedTemplate | null) =>
+    keepClassInput(address, { start, form, fill, known, template } satisfies Kept, dirty)
   const handling = state.kind === 'rejected' ? errorHandling(state.code) : null
   const recheck = useEffectEvent(() => {
     // 다른 센터의 종류도 같은 코드다. 권한이 그대로면 적던 값으로 돌아와 종류를 다시 읽는다.
-    keep()
+    // 템플릿의 종류도 이제 목록에 있을 때만 쓴다.
+    keep(template && { ...template, typeId: null })
     const search = classNewSearch({ ...address, type: null })
     restartEntry({ path: `classes/new${search && `?${search}`}`, need: 'class_manage', notice: DENIED })
   })
@@ -229,7 +322,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
     // 새 탭으로 여는 것은 브라우저에 맡긴다.
     if (event.ctrlKey || event.metaKey || event.shiftKey) return
     event.preventDefault()
-    keep()
+    keep(template)
     leaveNow(() => void navigate(makeTypeTo))
   }
   const makeTypeTo = {
@@ -295,6 +388,7 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
               <TypeField
                 control={control}
                 choice={choice}
+                offHelp={types.data && NOT_LISTED}
                 makeType={
                   <ActionLink to={makeTypeTo} onClick={goMakeType}>
                     수업 종류 만들기
@@ -386,6 +480,13 @@ function OpenForm({ centerId, address, back, opened, onRetry }: FormProps) {
         }}
         rejected={handling === 'fix-input' ? REFUSED : changed}
         howToCheck={HOW_TO_CHECK}
+      />
+      <TemplatePicker
+        open={picker.open}
+        onClose={picker.onClose}
+        hasInput={() => hasInput(getValues())}
+        onPick={load}
+        opener={picker.opener}
       />
     </>
   )

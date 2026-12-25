@@ -56,15 +56,14 @@ test.describe('AW-28 목록', () => {
     await expect(rows(page)).toHaveCount(5)
     const read = async () => (await rows(page).allInnerTexts()).map((text) => text.replace(/\s*\n\s*|\t/g, ' ').trim())
     expect(await read()).toEqual([
-      '강사 연습 미노출 강사 연습 수업 요가 최보기 강사 50분 10명 대기 0명 수정',
-      '모닝 리포머 50분 모닝 리포머 그룹 필라테스 이예시 강사 50분 8명 대기 센터 설정 수정',
-      '저녁 리포머 밸런스 저녁 리포머 밸런스 그룹 필라테스 이예시 강사 50분 8명 대기 3명 수정',
-      '저녁 요가 60분 리커버리 요가 요가 강사 미입력 1시간 10명 대기 3명 수정',
-      '체형 교정 소도구 집중 클래스 80분 체형 교정을 위한 소도구 필라테스 집중 클래스 그룹 필라테스 박샘플 강사 1시간 20분 8명 대기 센터 설정 수정',
+      '강사 연습 미노출 강사 연습 수업 요가 최보기 강사 50분 10명 대기 0명 이 템플릿으로 개설 수정',
+      '모닝 리포머 50분 모닝 리포머 그룹 필라테스 이예시 강사 50분 8명 대기 센터 설정 이 템플릿으로 개설 수정',
+      '저녁 리포머 밸런스 저녁 리포머 밸런스 그룹 필라테스 이예시 강사 50분 8명 대기 3명 이 템플릿으로 개설 수정',
+      '저녁 요가 60분 리커버리 요가 요가 강사 미입력 1시간 10명 대기 3명 이 템플릿으로 개설 수정',
+      '체형 교정 소도구 집중 클래스 80분 체형 교정을 위한 소도구 필라테스 집중 클래스 그룹 필라테스 박샘플 강사 1시간 20분 8명 대기 센터 설정 이 템플릿으로 개설 수정',
     ])
     await expect(page.getByRole('columnheader')).toHaveText(['템플릿', '종류·강사', '소요 시간', '정원', '할 일'])
-    // 아직 되지 않는 것은 두지 않는다.
-    await expect(main(page).getByText('개설')).toHaveCount(0)
+    await expect(main(page).getByRole('link', { name: '강사 연습, 이 템플릿으로 개설' })).toHaveAttribute('href', '/centers/c1/classes/new?template=g4')
     await look(page, WIDTHS)
 
     await resize(page, 360)
@@ -74,6 +73,13 @@ test.describe('AW-28 목록', () => {
     const y = async (text: string) => (await row(page, '저녁 요가 60분').getByText(text, { exact: true }).boundingBox())!.y
     expect(Math.abs((await y('저녁 요가 60분')) - (await y('1시간')))).toBeLessThan(4)
     expect(await y('수정')).toBeGreaterThan(await y('강사 미입력'))
+    // 개설이 수정의 왼쪽에서 남은 폭을 채운다.
+    const [open, edit] = await Promise.all(
+      ['이 템플릿으로 개설', '수정'].map(async (text) => (await row(page, '저녁 요가 60분').getByText(text, { exact: true }).boundingBox())!),
+    )
+    expect(Math.abs(open!.y - edit!.y)).toBeLessThan(2)
+    expect(open!.width).toBeGreaterThan(200)
+    expect(open!.x + open!.width).toBeLessThan(edit!.x)
 
     fake.list.reverse()
     await button(page, '수업 템플릿 다시 읽기').click()
@@ -115,12 +121,12 @@ test.describe('AW-28 목록', () => {
     await look(page)
   })
 
-  test('list-suspended: 정지 센터의 직원은 보기만 한다. 등록과 수정으로 갈 수 없다', async ({ page, server }) => {
+  test('list-suspended: 정지 센터의 직원은 보기만 한다. 등록, 수정, 개설로 갈 수 없다', async ({ page, server }) => {
     const fake = serveTemplates(server)
     await openAsHead(page, server, { path: LIST, suspended: true })
     await expect(rows(page)).toHaveCount(5)
     await expect(main(page).getByRole('link')).toHaveCount(0)
-    for (const name of ['템플릿 등록', '강사 연습 수정']) {
+    for (const name of ['템플릿 등록', '강사 연습 수정', '강사 연습, 이 템플릿으로 개설']) {
       await expect(button(page, name)).toHaveAttribute('aria-disabled', 'true')
       await expect(button(page, name)).toHaveAccessibleDescription(/정지/)
     }

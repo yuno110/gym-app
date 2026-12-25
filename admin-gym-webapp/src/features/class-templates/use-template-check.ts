@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { suspendedNotice } from '@/access/suspended-notice'
 import { useTargetCheck } from '@/access/use-target-check'
+import type { useTemplates } from '@/api/shared-queries'
 import type { CommandWords } from '@/command/command-words'
 import type { CommandState } from '@/command/use-command'
 import type { NoticeText } from '@/ui/CommandNotice'
-import type { useTemplates } from './templates-queries'
 
 const GONE: NoticeText = {
   title: '이미 지워진 템플릿이에요',

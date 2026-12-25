@@ -2,6 +2,7 @@ import { FileText } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { useCenterScope } from '@/access/scope'
+import { useTemplates } from '@/api/shared-queries'
 import { useCommandBlock } from '@/command/use-command'
 import { FormPane } from '@/forms/FormLayout'
 import { dropRefusedInput, readRefusedInput } from '@/forms/refused-input'
@@ -12,7 +13,6 @@ import { useScreenTitle } from '@/ui/use-screen-title'
 import { templateScreen, type Template, type TemplateForm } from './template-form'
 import { TemplateEditor } from './TemplateEditor'
 import { Plate } from './TemplatesPage'
-import { useTemplates } from './templates-queries'
 
 /** AW-29 수업 템플릿 등록과 수정. 주소에 템플릿의 ID가 있으면 수정이다. */
 export function TemplateFormPage() {

@@ -1,6 +1,7 @@
 import { FileText, Plus, RotateCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { canWrite, useCenterScope } from '@/access/scope'
+import { useTemplates } from '@/api/shared-queries'
 import { lengthLabel } from '@/lib/datetime'
 import { cn } from '@/lib/utils'
 import { Chip } from '@/ui/Chip'
@@ -10,11 +11,11 @@ import { ManageLink } from '@/ui/ManageLink'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import type { Template } from './template-form'
-import { useTemplates } from './templates-queries'
 
-/** AW-28 수업 템플릿 목록. 등록과 수정으로 간다. 삭제는 수정 화면에 있다. */
+/** AW-28 수업 템플릿 목록. 등록과 수정, 그 템플릿을 채운 수업 개설로 간다. 삭제는 수정 화면에 있다. */
 export function TemplatesPage() {
   const center = useCenterScope()!
+  const classNew = `/centers/${center.centerId}/classes/new`
   const base = `/centers/${center.centerId}/class-templates`
   const titleRef = useScreenTitle()
   const { data: templates, isError, isFetching, refetch } = useTemplates()
@@ -67,7 +68,7 @@ export function TemplatesPage() {
           />
         </Plate>
       )}
-      {templates && templates.length > 0 && <TemplateTable templates={templates} base={base} dim={isFetching} />}
+      {templates && templates.length > 0 && <TemplateTable templates={templates} base={base} classNew={classNew} dim={isFetching} />}
     </FullPane>
   )
 }
@@ -82,10 +83,10 @@ const CELL = 'sm:border-t sm:border-gym-line sm:py-gym-12 sm:pr-gym-12 sm:align-
 const SMALL = 'max-sm:text-gym-small-13 max-sm:text-gym-muted'
 const SUB = 'block text-gym-small-13 text-gym-muted'
 
-type TableProps = { templates: Template[]; base: string; dim: boolean }
+type TableProps = { templates: Template[]; base: string; /** 수업 개설의 주소 */ classNew: string; dim: boolean }
 
 /** PC와 태블릿은 표, 휴대폰은 템플릿마다 카드다. 다시 읽는 동안에는 흐리게 두고 누르지 못하게 한다. */
-function TemplateTable({ templates, base, dim }: TableProps) {
+function TemplateTable({ templates, base, classNew, dim }: TableProps) {
   return (
     <div inert={dim} className={cn(dim && 'opacity-50')}>
       <Plate>
@@ -105,7 +106,12 @@ function TemplateTable({ templates, base, dim }: TableProps) {
           </thead>
           <tbody className="max-sm:grid max-sm:gap-gym-8">
             {templates.map((template) => (
-              <TemplateRow key={template.classTemplateId} template={template} to={`${base}/${template.classTemplateId}/edit`} />
+              <TemplateRow
+                key={template.classTemplateId}
+                template={template}
+                editTo={`${base}/${template.classTemplateId}/edit`}
+                openTo={`${classNew}?template=${template.classTemplateId}`}
+              />
             ))}
           </tbody>
         </table>
@@ -114,7 +120,7 @@ function TemplateTable({ templates, base, dim }: TableProps) {
   )
 }
 
-function TemplateRow({ template, to }: { template: Template; to: string }) {
+function TemplateRow({ template, editTo, openTo }: { template: Template; editTo: string; openTo: string }) {
   const { name, title, classTypeName, instructorName, durationMinutes, capacity, waitCapacity, isVisible } = template
   return (
     <tr className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-gym-12 max-sm:gap-y-gym-4 max-sm:rounded-gym-16 max-sm:bg-gym-surface max-sm:p-gym-16">
@@ -140,9 +146,12 @@ function TemplateRow({ template, to }: { template: Template; to: string }) {
         <span className={SUB}>대기 {waitCapacity === null ? '센터 설정' : people(waitCapacity)}</span>
       </td>
       <td className="max-sm:col-span-full max-sm:mt-gym-8 sm:border-t sm:border-gym-line sm:py-gym-12">
-        {/* "이 템플릿으로 개설"(5-5)은 수정의 왼쪽에 온다. 휴대폰에서는 그 버튼이 남은 폭을 채운다. */}
-        <div className="flex justify-end gap-gym-8">
-          <ManageLink to={to} tone="neutral" aria-label={`${name} 수정`}>
+        {/* 표가 좁으면 두 버튼을 위아래로 둔다. 나란히 두면 600px에서 화면 밖으로 넘친다. */}
+        <div className="flex justify-end gap-gym-8 sm:max-[768px]:flex-col sm:max-[768px]:items-end">
+          <ManageLink to={openTo} aria-label={`${name}, 이 템플릿으로 개설`} className="max-sm:flex-1">
+            이 템플릿으로 개설
+          </ManageLink>
+          <ManageLink to={editTo} tone="neutral" aria-label={`${name} 수정`}>
             수정
           </ManageLink>
         </div>

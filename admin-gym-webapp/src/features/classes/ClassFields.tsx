@@ -10,6 +10,9 @@ import { CAPACITY, DESCRIPTION, INSTRUCTOR, TITLE, WAIT_CAPACITY, type ClassInpu
 
 // 수업의 공통 칸. 수업 개설, 수업 수정(5-3), 템플릿(5-4)이 함께 쓴다. 화면마다 필요한 묶음만 쓴다.
 
+/** 종류를 잠근 까닭(offHelp). 목록은 읽었는데 템플릿의 종류가 거기에 없다. */
+export const NOT_LISTED = '지금 종류가 수업 종류 목록에 없어 바꿀 수 없어요.'
+
 type Props<T extends FieldValues> = { control: Control<T> }
 
 /** 칸의 이름은 어느 화면에서나 ClassInput의 이름이다. */

@@ -82,7 +82,7 @@ test.describe('입력', () => {
     await expect(form(page)).toContainText(NO_LENGTH)
     await expect(field(page, '대기 정원')).toHaveAccessibleDescription('비우면 개설할 때의 센터 설정을 따라요.')
     await expect(page.getByRole('region', { name: '개설하기 전에' }).getByRole('listitem')).toHaveCount(3)
-    await expect(page.getByRole('button', { name: '템플릿 불러오기' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '템플릿 불러오기' })).toBeVisible()
     await look(page, EDGE_WIDTHS)
   })
 

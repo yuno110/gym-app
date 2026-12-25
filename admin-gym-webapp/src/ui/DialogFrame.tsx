@@ -19,7 +19,8 @@ import { isOpeningPress } from './opening-press'
 export type DialogProps = {
   title: string
   open: boolean
-  onClose: () => void
+  /** Esc, 위쪽의 닫기, 바깥을 누름. 창 안에서 한 걸음 돌아가는 창은 byX가 아닐 때만 돌아간다. */
+  onClose: (by: { byX: boolean }) => void
   /** 처리 중. Esc와 닫기로 닫히지 않는다. */
   busy?: boolean
   /** 바깥을 눌러도 닫히지 않는다. */
@@ -58,6 +59,13 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
     event.stopPropagation()
   }
 
+  function onOpenChange(next: boolean, reason: string) {
+    if (next || busy) return
+    // 창이 나오거나 더 작은 내용으로 바뀌면 이어 누른 자리가 창의 바깥이 된다. 그것도 받지 않는다.
+    if (reason === 'outside-press' && shownAt.current !== null && isOpeningPress(shownAt.current)) return
+    onClose({ byX: reason === 'close-press' })
+  }
+
   const popup = useRef<HTMLDivElement>(null)
   const lastStage = useRef(stage)
   // "다시 시도"처럼 누른 버튼이 내용과 함께 사라지면 창이 초점을 받는다.
@@ -79,7 +87,7 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
   return (
     <Dialog.Root
       open={open}
-      onOpenChange={(next) => !next && !busy && onClose()}
+      onOpenChange={(next, { reason }) => onOpenChange(next, reason)}
       disablePointerDismissal={staysOnOutsidePress}
     >
       <Dialog.Portal>
