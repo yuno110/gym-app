@@ -58,6 +58,9 @@ export type QueryName =
   // 6-5 고른 기간의 처리 이력, 펼친 한 건
   | 'activities'
   | 'activity'
+  // 7-6 앱 관리자 본인의 로그인 기록과 활동 기록
+  | 'loginHistory'
+  | 'activityHistory'
 
 export type Condition = string | number | boolean | null
 

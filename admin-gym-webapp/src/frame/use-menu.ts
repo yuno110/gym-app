@@ -8,8 +8,9 @@ export function useMenu(): { center: CenterScope | null; menu: Menu } {
   const scope = useCenterScope()
   const { pathname } = useLocation()
   const centerId = useMatch('/centers/:centerId/*')?.params.centerId
-  // 직원은 어느 주소에서나 자기 센터의 메뉴다. 앱 관리자는 고른 센터의 주소에 있을 때만 센터의 메뉴다.
-  const center = scope && (!scope.byAppAdmin || scope.centerId === centerId) ? scope : null
+  // 직원은 어느 주소에서나 자기 센터의 메뉴다. 앱 관리자는 고른 센터의 주소에 있을 때와,
+  // 계정 메뉴로 어디서나 여는 내 계정의 화면(/account/…)에 있을 때 센터의 메뉴다.
+  const center = scope && (!scope.byAppAdmin || scope.centerId === centerId || pathname.startsWith('/account/')) ? scope : null
   const waiting = usePendingCount(center)
   return { center, menu: center ? centerMenu(center, pathname, waiting) : platformMenu(pathname) }
 }

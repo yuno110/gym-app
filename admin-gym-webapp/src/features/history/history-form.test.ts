@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { historySchema, recentWeek, type HistoryForm } from './history-form'
+import { recentWeek } from '@/forms/period'
+import { historySchema, type HistoryForm } from './history-form'
 
 function problems(from: string, to: string) {
   const result = historySchema.safeParse({ from, to, operation: '' } satisfies HistoryForm)

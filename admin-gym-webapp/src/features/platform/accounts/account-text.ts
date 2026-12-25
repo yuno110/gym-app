@@ -12,7 +12,7 @@ export const centerOf = ({ centerId }: Pick<StaffAccount, 'centerId'>, centers: 
   centerId === null ? undefined : centers?.find((center) => center.centerId === centerId)
 
 /** 최고 관리자의 센터 이름. 찾지 못하면 비우지 않고 까닭을 적는다. */
-export function centerName(account: StaffAccount, centers: StaffCenters | undefined, isReading: boolean): string {
+export function centerName(account: Pick<StaffAccount, 'centerId'>, centers: StaffCenters | undefined, isReading: boolean): string {
   const center = centerOf(account, centers)
   if (center) return center.name
   return isReading ? '센터 이름을 불러오고 있어요' : '센터 이름을 확인하지 못했어요'

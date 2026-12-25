@@ -1,5 +1,6 @@
 import { ChevronDown, UserRound } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { useCommands } from '@/command/command-store'
 import { askToLeave, hasOtherInput, hasRunning, mustAsk, useLeaving } from '@/forms/leave-state'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
@@ -20,12 +21,14 @@ type Props = {
   isAppAdmin?: boolean
 }
 
-/** AW-04 계정 메뉴. 비밀번호 변경, OTP 다시 등록, 기록은 단계 7에서 더한다. */
+/** AW-04 계정 메뉴. 비밀번호 변경과 OTP 다시 등록은 단계 7에서 더한다. */
 export function AccountMenu({ loginId, isAppAdmin }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [forgot, setForgot] = useState(false)
   const [asking, setAsking] = useState(false)
+  /** 다른 화면으로 옮겨 가며 닫는 중. 초점은 새 화면의 제목이 받는다. */
+  const leaving = useRef(false)
   const running = useCommands(hasRunning)
   const losesInput = useLeaving(hasOtherInput)
   const { busy, run } = useOneAtATime()
@@ -51,9 +54,12 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
         label="계정"
         align="end"
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          leaving.current = false
+          setOpen(next)
+        }}
         // 창을 열려고 닫은 것이면 초점은 창이 받는다.
-        finalFocus={() => !forgot && !asking}
+        finalFocus={() => !forgot && !asking && !leaving.current}
         className="sm:w-70"
         trigger={
           <ActionButton
@@ -79,6 +85,18 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
         >
           비밀번호를 잊었을 때
         </button>
+        {isAppAdmin && (
+          <Link
+            to="/account/records"
+            className={MENU_ITEM}
+            onClick={() => {
+              leaving.current = true
+              setOpen(false)
+            }}
+          >
+            로그인 및 활동 기록
+          </Link>
+        )}
         <button type="button" className={MENU_ITEM} aria-disabled={busy || undefined} onClick={leave}>
           로그아웃
         </button>

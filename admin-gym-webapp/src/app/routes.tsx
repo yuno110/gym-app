@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import type { Need } from '@/access/permissions'
+import { RecordsPage } from '@/features/account/RecordsPage'
 import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { NoCenterPage } from '@/features/auth/NoCenterPage'
@@ -77,7 +78,7 @@ export const router = createBrowserRouter([
               { path: '/platform/terms', element: notOpen('약관 게시') },
               { path: '/platform/app-version', element: notOpen('앱 버전') },
               { path: '/platform/more', element: <AllMenuPage /> },
-              { path: '/account/records', element: notOpen('로그인 및 활동 기록') },
+              { path: '/account/records', element: <RecordsPage /> },
             ],
           },
           {

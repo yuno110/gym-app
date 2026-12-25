@@ -1,4 +1,4 @@
-import type { Activity, ActivityOperation } from '../../../../contracts/generated/admin/types.gen.js'
+import type { Activity, ActivityOperation, AppActivityOperation } from '../../../../contracts/generated/admin/types.gen.js'
 
 // 처리 이력(AW-60)의 행위와 대상의 이름. 앱 관리자의 활동 기록(AW-04)도 같은 이름을 쓴다.
 // 서버가 이 앱보다 먼저 새 행위를 열 수 있다. 화면은 표를 바로 읽지 않고 아래의 함수로 이름을 얻는다.
@@ -45,6 +45,33 @@ export const OPERATIONS: Record<ActivityOperation, { name: string; group: (typeo
   delete_class_template: { name: '수업 템플릿 삭제', group: '수업 템플릿' },
 }
 
+/** 앱 관리자의 활동 기록(AW-04)에만 남는 조회. 처리 이력에는 나오지 않는다. 고르기에는 이 순서로 나온다. */
+export const VIEWS: Record<Exclude<AppActivityOperation, ActivityOperation>, string> = {
+  list_staff_centers: '전체 센터 목록 보기',
+  get_platform_center: '센터 상세 보기',
+  list_staff_accounts: '관리자 계정 목록 보기',
+  get_staff_account: '관리자 계정 상세 보기',
+  list_coaches: '코치 목록 보기',
+  get_coach: '코치 상세 보기',
+  list_staff_history: '직원 계정 이력 보기',
+  list_activities: '센터 활동 이력 보기',
+  get_activity: '센터 활동 상세 보기',
+  list_join_requests: '등록 신청 목록 보기',
+  count_join_requests: '승인 대기 건수 보기',
+  list_link_candidates: '연결할 회원 후보 보기',
+  get_approved_link: '승인한 회원 연결 보기',
+  query_members: '회원 검색',
+  get_center_member: '회원 상세 보기',
+  list_class_types: '수업 종류 보기',
+  list_admin_classes: '수업 일정 보기',
+  get_class_roster: '수업 명단 보기',
+  get_today_summary: '오늘 현황 보기',
+  list_center_announcements: '공지 목록 보기',
+  get_center_announcement: '공지 상세 보기',
+  get_center_settings: '예약 규칙 보기',
+  list_class_templates: '수업 템플릿 보기',
+}
+
 const TARGETS: Record<Activity['targetType'], string> = {
   center: '센터',
   account: '직원 계정',
@@ -71,11 +98,21 @@ export const operationName = (operation: string) =>
 export const targetName = (targetType: string) =>
   Object.hasOwn(TARGETS, targetType) ? TARGETS[targetType as Activity['targetType']] : UNKNOWN
 
+/** 활동 기록의 한 줄. 변경과 조회를 함께 찾는다. */
+export const appOperationName = (operation: string) =>
+  Object.hasOwn(VIEWS, operation) ? VIEWS[operation as keyof typeof VIEWS] : operationName(operation)
+
 /** 한 일을 고르는 목록 */
 export const OPERATION_GROUPS = GROUPS.map((group) => ({
   name: group,
   options: Object.entries(OPERATIONS).flatMap(([id, it]) => (it.group === group ? [{ id, name: it.name }] : [])),
 }))
+
+/** 활동 기록에서 한 일을 고르는 목록. 조회는 한 묶음으로 끝에 둔다. */
+export const APP_OPERATION_GROUPS = [
+  ...OPERATION_GROUPS,
+  { name: '조회', options: Object.entries(VIEWS).map(([id, name]) => ({ id, name })) },
+]
 
 const ROLES = { head: '최고 관리자', coach: '코치', app_admin: '앱 관리자' }
 const roleName = ({ actorRole }: Activity): string | undefined => ROLES[actorRole]
