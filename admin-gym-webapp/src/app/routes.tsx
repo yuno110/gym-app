@@ -32,6 +32,7 @@ import { CenterGuard, NeedGuard, PlatformGuard } from './guards'
 import { NotOpenPage } from './NotOpenPage'
 import { RestoreCenter } from './RestoreCenter'
 import { SessionGate } from './SessionGate'
+import { FrameStopped, GateStopped, ScreenStopped } from './StoppedPage'
 
 /** 아직 만들지 않은 화면. 만든 작업이 진짜 화면으로 바꾸고 menu.ts의 ready를 켠다. */
 const notOpen = (name: string) => <NotOpenPage key={name} name={name} />
@@ -50,23 +51,27 @@ const TryPage = import.meta.env.DEV
 /**
  * 라우트 표. 로그인 상태에 맞지 않는 주소는 SessionGate가 먼저 돌려보낸다.
  * 주소는 끝까지 적는다. 앞부분만 가진 줄을 두면 그 주소를 열었을 때 빈 화면이 된다.
+ * 화면을 그리다 멈추면 그 줄이나 바깥의 가장 가까운 errorElement가 나온다. AppFrame 바로 안의 줄에는 ScreenStopped를 두어 틀을 남긴다.
  */
 export const router = createBrowserRouter([
   {
     element: <SessionGate />,
+    errorElement: <GateStopped />,
     children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/initial-password', element: <InitialPasswordPage /> },
-      { path: '/no-center', element: <NoCenterPage /> },
+      { path: '/login', element: <LoginPage />, errorElement: <FrameStopped /> },
+      { path: '/initial-password', element: <InitialPasswordPage />, errorElement: <FrameStopped /> },
+      { path: '/no-center', element: <NoCenterPage />, errorElement: <FrameStopped /> },
       {
         element: (
           <RestoreCenter>
             <AppFrame />
           </RestoreCenter>
         ),
+        errorElement: <FrameStopped />,
         children: [
           {
             element: <PlatformGuard />,
+            errorElement: <ScreenStopped />,
             children: [
               { path: '/platform/centers', element: <CentersPage /> },
               { path: '/platform/centers/new', element: <CenterNewPage /> },
@@ -83,6 +88,7 @@ export const router = createBrowserRouter([
           },
           {
             element: <CenterGuard />,
+            errorElement: <ScreenStopped />,
             children: [
               { path: '/centers/:centerId/more', element: <AllMenuPage /> },
               { path: '/centers/:centerId/dashboard', element: <DashboardPage /> },
@@ -132,7 +138,7 @@ export const router = createBrowserRouter([
                 : []),
             ],
           },
-          { path: '*', element: <DeniedPage /> },
+          { path: '*', element: <DeniedPage />, errorElement: <ScreenStopped /> },
         ],
       },
     ],

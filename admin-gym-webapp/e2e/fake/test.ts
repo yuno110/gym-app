@@ -101,18 +101,21 @@ type Fixtures = {
   server: FakeAuth
   /** 업무 화면의 시험은 파일 위쪽에 test.use({ workScreens: true })를 두어 진짜 화면을 본다. */
   workScreens: boolean
+  /** 일부러 화면을 멈추는 시험이 콘솔에 나와야 하는 것을 적는다. 그 밖의 것은 그대로 실패한다. */
+  expectedLogs: RegExp | null
 }
 
 /** 가짜 로그인 서버와 함께 여는 화면. 시험이 끝나면 답을 정하지 않은 조회와 콘솔, 저장소에 남은 것이 없는지 본다. */
 export const test = base.extend<Fixtures>({
   workScreens: [false, { option: true }],
+  expectedLogs: [null, { option: true }],
   server: async ({ context }, provide) => provide(await fakeAuth(context)),
-  page: async ({ page, server, workScreens }, provide) => {
+  page: async ({ page, server, workScreens, expectedLogs }, provide) => {
     if (!workScreens) await hideWorkScreens(page.context())
     const problems = watchConsole(page)
     await provide(page)
     expect(server.unknown, '가짜 서버에 답을 정하지 않은 요청').toEqual([])
-    expect(problems).toEqual([])
+    expect(problems.filter((problem) => !expectedLogs?.test(problem))).toEqual([])
     await expectNothingStored(page)
   },
 })
