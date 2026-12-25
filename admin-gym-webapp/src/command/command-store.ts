@@ -159,7 +159,8 @@ function settle(requestId: string, result: RunResult<unknown>) {
   if (result.kind === 'dropped' || result.kind === 'held') return
   if (result.kind === 'done') command.forget?.()
   if (result.kind === 'unknown' && command.confirm === 'reread') command.lost?.()
-  if (result.kind === 'done' || result.kind === 'unknown') rereadQueries(command.centerId, command.rereads)
+  // 끝난 변경은 모두 처리 이력에 남으므로 변경마다 적지 않는다.
+  if (result.kind === 'done' || result.kind === 'unknown') rereadQueries(command.centerId, [...command.rereads, 'activities'])
   if (notify) {
     // 센터를 바꿨다면 새 센터의 화면에 알리지 않는다.
     if (inScope()) notify(result)

@@ -87,7 +87,7 @@ export const CENTER_GROUPS: Group[] = [
   {
     name: '처리 이력',
     icon: History,
-    items: [{ name: '처리 이력', path: 'history', need: 'history_read', ready: false }],
+    items: [{ name: '처리 이력', path: 'history', need: 'history_read', ready: true }],
   },
 ]
 

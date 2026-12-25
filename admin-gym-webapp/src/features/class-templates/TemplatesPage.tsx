@@ -1,5 +1,4 @@
 import { FileText, Plus, RotateCw } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { useTemplates } from '@/api/shared-queries'
 import { lengthLabel } from '@/lib/datetime'
@@ -8,6 +7,7 @@ import { Chip } from '@/ui/Chip'
 import { FullPane } from '@/ui/FullPane'
 import { IconButton } from '@/ui/IconButton'
 import { ManageLink } from '@/ui/ManageLink'
+import { Plate } from '@/ui/Plate'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import type { Template } from './template-form'
@@ -71,11 +71,6 @@ export function TemplatesPage() {
       {templates && templates.length > 0 && <TemplateTable templates={templates} base={base} classNew={classNew} dim={isFetching} />}
     </FullPane>
   )
-}
-
-/** 600px부터의 흰 판. 휴대폰에서는 안의 것이 스스로 흰 판이나 카드가 된다. */
-export function Plate({ children }: { children: ReactNode }) {
-  return <div className="sm:rounded-gym-20 sm:bg-gym-surface sm:px-gym-24 sm:pt-gym-20 sm:pb-gym-24 lg:max-xl:px-gym-20">{children}</div>
 }
 
 const HEAD = 'pt-gym-4 pr-gym-12 pb-gym-12 text-left text-gym-label-14 font-normal whitespace-nowrap text-gym-muted'

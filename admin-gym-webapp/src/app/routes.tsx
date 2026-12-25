@@ -10,6 +10,7 @@ import { ClassTypesPage } from '@/features/class-types/ClassTypesPage'
 import { ClassNewPage } from '@/features/classes/ClassNewPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { HistoryPage } from '@/features/history/HistoryPage'
 import { CentersPage } from '@/features/platform/centers/CentersPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { NoticeEditPage } from '@/features/notices/NoticeEditPage'
@@ -121,7 +122,7 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/coaches/new', element: <CoachesPage creating /> },
                 { path: '/centers/:centerId/coaches/:accountId', element: <CoachesPage /> },
               ]),
-              need(['history_read'], [{ path: '/centers/:centerId/history', element: notOpen('처리 이력') }]),
+              need(['history_read'], [{ path: '/centers/:centerId/history', element: <HistoryPage /> }]),
               ...(TryPage
                 ? [{ path: '/centers/:centerId/try', element: <Suspense><TryPage /></Suspense> }]
                 : []),

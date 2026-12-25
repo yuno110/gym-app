@@ -50,6 +50,9 @@ export type QueryName =
   | 'centerSettings'
   // 6-4 대시보드의 오늘 현황. 등록 승인 대기는 3-2의 pendingCount를 쓴다.
   | 'todaySummary'
+  // 6-5 고른 기간의 처리 이력, 펼친 한 건
+  | 'activities'
+  | 'activity'
 
 export type Condition = string | number | boolean | null
 

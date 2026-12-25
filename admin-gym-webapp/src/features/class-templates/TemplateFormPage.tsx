@@ -8,11 +8,11 @@ import { FormPane } from '@/forms/FormLayout'
 import { dropRefusedInput, readRefusedInput } from '@/forms/refused-input'
 import { DetailBack } from '@/frame/DetailBack'
 import { ActionLink } from '@/ui/ActionLink'
+import { Plate } from '@/ui/Plate'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { templateScreen, type Template, type TemplateForm } from './template-form'
 import { TemplateEditor } from './TemplateEditor'
-import { Plate } from './TemplatesPage'
 
 /** AW-29 수업 템플릿 등록과 수정. 주소에 템플릿의 ID가 있으면 수정이다. */
 export function TemplateFormPage() {

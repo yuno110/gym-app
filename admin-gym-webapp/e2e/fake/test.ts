@@ -76,6 +76,7 @@ const SCREEN_NAMES: Record<string, string> = {
   NoticeEditPage: '공지 수정',
   BookingRulesPage: '예약 규칙 설정',
   DashboardPage: '대시보드',
+  HistoryPage: '처리 이력',
 }
 
 /**
