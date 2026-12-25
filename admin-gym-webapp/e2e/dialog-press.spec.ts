@@ -208,7 +208,10 @@ const COACH_DEEDS = {
 for (const [deed, width, height, overlaps] of [
   ['reset', 640, 360, true],
   ['reset', 700, 500, true],
+  // 겹치지 않는 크기에서는 여는 자리가 창의 바깥이다. 이어 누른 것이 창을 닫지도 않는다.
+  ['reset', 1440, 900, false],
   ['deactivate', 640, 360, true],
+  ['deactivate', 1440, 900, false],
   ['permissions', 640, 360, true],
   ['permissions', 700, 500, true],
   ['permissions', 1440, 900, false],

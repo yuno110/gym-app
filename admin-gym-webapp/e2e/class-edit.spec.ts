@@ -6,7 +6,7 @@ import {
 } from './fake/class-edit'
 import { openSwitch, staffCenter } from './fake/centers'
 import { AS_OF, classList, held } from './fake/classes'
-import { UNKNOWN } from './fake/commands'
+import { passUntil, UNKNOWN } from './fake/commands'
 import { leaveTo, logOut, move } from './fake/frame'
 import { button, loginId, password, PASSWORD } from './fake/login'
 import { drawn, handStops, pressSettles } from './fake/press'
@@ -877,6 +877,37 @@ test.describe('거절과 결과 모름', () => {
       await expect(toast(page)).toBeVisible()
     })
   }
+
+  // 앞의 까닭은 다시 보내는 순간 버린다. 남겨 두면 결과를 모르던 것이 저장된 것으로 풀렸을 때 다시 나온다.
+  test('거절된 뒤 다시 보낸 것의 결과를 몰랐다가 저장된 것을 알면 앞의 "저장하지 못했어요"가 다시 나오지 않는다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    fake.editReply = reject(400, 'INVALID_INPUT')
+    await askMove(page)
+    await run(page).click()
+    await back(page).click()
+    await expectTold(page, '저장하지 못했어요', INVALID)
+
+    fake.editReply = disconnect
+    server.always('commandResult', disconnect)
+    await saveButton(page).click()
+    await drawn(confirm(page))
+    await pressSettles(page)
+    // 답을 받지 못하면 2초 간격으로 다섯 번 더 묻는다. 시계를 붙들어 기다리는 시간을 건너뛴다.
+    await page.clock.pauseAt(new Date(Date.parse(AS_OF) + 120_000))
+    await run(page).click()
+    await passUntil(page, () => server.bodies('commandResult'), 6)
+    await expect(confirm(page).getByRole('alert')).toContainText('저장됐는지 확인하지 못했어요')
+    await page.clock.resume()
+    await confirm(page).getByRole('button', { name: '닫기', exact: true }).last().click()
+    await expect(alert(page, '저장됐는지 확인하지 못했어요')).toBeVisible()
+
+    server.always('commandResult', succeed<CommandResultSuccess>({ state: 'DONE', result: { classId: 'k13' } }))
+    await page.evaluate(() => dispatchEvent(new Event('online')))
+    await expect(toast(page)).toBeVisible()
+    await expect(pane(page).getByRole('alert')).toHaveCount(0)
+    await expect(form(page)).not.toContainText('저장하지 못했어요')
+  })
 
   test('확인창에서 안 예약 생김과 정지도 창을 닫으면 위쪽에 남는다', async ({ page, server }) => {
     const fake = serveEdit(server)
