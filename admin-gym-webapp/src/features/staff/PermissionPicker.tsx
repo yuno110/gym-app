@@ -4,6 +4,7 @@ import type { Permission } from '@/access/permissions'
 import { ActionButton } from '@/ui/ActionButton'
 import { MARK } from '@/ui/box-look'
 import { Bullet, BulletList } from '@/ui/BulletList'
+import { Chip } from '@/ui/Chip'
 import { DIALOG_BUTTON } from '@/ui/dialog-look'
 import { Panel } from '@/ui/Panel'
 import { SmallDialog } from '@/ui/SmallDialog'
@@ -13,15 +14,19 @@ const GROUPS = [...new Set(PERMISSION_RULES.map(({ group }) => group))]
 type Props = {
   value: Permission[]
   onChange: (picked: Permission[]) => void
-  /** 보내는 중이라 고칠 수 없다. */
+  /** 이미 저장된 업무. 주면 이것과 달라진 줄에 "추가"와 "해제"를 붙인다. */
+  saved?: readonly Permission[]
+  /** 고칠 수 없다. */
   off?: boolean
+  /** 고칠 수 없는 까닭이 있는 곳의 id. 보내는 중이면 비운다. */
+  offBy?: string
 }
 
 /**
  * 코치에게 맡길 업무 고르기. 고르면 선행 권한을 함께 고르고 알린다. 풀 때 함께 풀리는 업무가 있으면 먼저 묻는다.
  * 규칙은 access/permission-rules.ts에 있다.
  */
-export function PermissionPicker({ value, onChange, off }: Props) {
+export function PermissionPicker({ value, onChange, saved, off, offBy }: Props) {
   const id = useId()
   const boxes = useRef(new Map<Permission, HTMLInputElement | null>())
   /** 방금 함께 고른 선행 권한 */
@@ -63,23 +68,32 @@ export function PermissionPicker({ value, onChange, off }: Props) {
             <legend className="mb-gym-4 text-gym-label-14 font-bold">{group}</legend>
             {PERMISSION_RULES.filter((rule) => rule.group === group).map((rule) => {
               const relying = permissionNames(relyingOn(value, rule.id))
-              const needId = `${id}-${rule.id}`
+              const [needId, markId] = [`${id}-${rule.id}`, `${id}-${rule.id}-mark`]
+              const picked = value.includes(rule.id)
+              const isChanged = saved !== undefined && picked !== saved.includes(rule.id)
               return (
-                <div key={rule.id}>
-                  <label className="relative flex min-h-gym-touch-min cursor-pointer items-center gap-gym-8">
+                <div key={rule.id} className="flex flex-wrap items-center justify-between gap-x-gym-8">
+                  <label className="relative flex min-h-gym-touch-min min-w-0 flex-1 cursor-pointer items-center gap-gym-8">
                     <input
                       ref={(box) => void boxes.current.set(rule.id, box)}
                       type="checkbox"
-                      checked={value.includes(rule.id)}
+                      checked={picked}
                       disabled={off}
                       onChange={() => toggle(rule.id)}
-                      aria-describedby={relying.length > 0 ? needId : undefined}
+                      aria-describedby={
+                        [isChanged && markId, relying.length > 0 && needId, off && offBy].filter(Boolean).join(' ') || undefined
+                      }
                       className={MARK}
                     />
                     {rule.name}
                   </label>
+                  {isChanged && (
+                    <span id={markId} className="flex">
+                      <Chip tone={picked ? 'accent' : 'plain'}>{picked ? '추가' : '해제'}</Chip>
+                    </span>
+                  )}
                   {relying.length > 0 && (
-                    <p id={needId} className="-mt-gym-6 mb-gym-8 pl-6.5 text-gym-small-13 text-gym-muted">
+                    <p id={needId} className="-mt-gym-6 mb-gym-8 flex-[1_0_100%] pl-6.5 text-gym-small-13 text-gym-muted">
                       {relying.join(', ')}에 필요해요
                     </p>
                   )}

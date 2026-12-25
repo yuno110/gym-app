@@ -71,20 +71,20 @@ test('누른 화면을 떠났으면 임시 비밀번호는 어디에도 가지 �
   expect(outcomes).toEqual([])
   expect(await everythingKept(tab)).not.toContain(PASSWORD)
   // 만들어졌지만 비밀번호를 보이지 못했다는 것만 아이디로 남는다.
-  expect(useUnseen.getState().list).toEqual([{ by: HEAD.accountId, centerId: 'c1', loginId: 'example-coach-5' }])
+  expect(useUnseen.getState().list).toEqual([{ by: HEAD.accountId, centerId: 'c1', loginId: 'example-coach-5', how: 'issued' }])
 })
 
 test('보이지 못한 계정은 비밀번호를 보였거나 다른 계정이 로그인하면 없앤다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
   const { dropUnseen, keepUnseen, useUnseen } = await import('./unseen-password')
   const names = () => useUnseen.getState().list.map(({ loginId }) => loginId)
-  const late = keepUnseen('c1', 'late')
-  keepUnseen('c1', 'one')()
-  keepUnseen('c1', 'one')()
-  keepUnseen('c2', 'one')()
+  const late = keepUnseen('c1', 'late', 'issued')
+  keepUnseen('c1', 'one', 'issued')()
+  keepUnseen('c1', 'one', 'issued')()
+  keepUnseen('c2', 'one', 'issued')()
   expect(names()).toEqual(['one', 'one'])
   dropUnseen('c1', 'one')
-  expect(useUnseen.getState().list).toEqual([{ by: HEAD.accountId, centerId: 'c2', loginId: 'one' }])
+  expect(useUnseen.getState().list).toEqual([{ by: HEAD.accountId, centerId: 'c2', loginId: 'one', how: 'issued' }])
   await tab.enterSession(server.current.signIn(OTHER))
   expect(names()).toEqual([])
   // 앞 계정이 누른 것을 늦게 알아도 지금 계정에 알리지 않는다.

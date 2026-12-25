@@ -117,7 +117,7 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/settings', element: notOpen('예약 규칙 설정') },
                 { path: '/centers/:centerId/coaches', element: <CoachesPage /> },
                 { path: '/centers/:centerId/coaches/new', element: <CoachesPage creating /> },
-                { path: '/centers/:centerId/coaches/:accountId', element: notOpen('코치 상세·권한') },
+                { path: '/centers/:centerId/coaches/:accountId', element: <CoachesPage /> },
               ]),
               need(['history_read'], [{ path: '/centers/:centerId/history', element: notOpen('처리 이력') }]),
               ...(TryPage

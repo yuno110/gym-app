@@ -28,10 +28,9 @@ import { Notice } from '@/ui/Notice'
 import { showToast } from '@/ui/show-toast'
 import type { IssuedPassword } from '@/ui/TemporaryPasswordDialog'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { coachSchema, EMPTY_COACH, isTouched, permissionLines, type CoachForm } from './coach-form'
+import { coachSchema, EMPTY_COACH, isTouched, PASSWORD_NEXT, permissionLines, type CoachForm } from './coach-form'
 import { PermissionPicker } from './PermissionPicker'
 import { createCoach, CREATED } from './staff-queries'
-import { dropUnseen } from './unseen-password'
 import { UnseenPasswords } from './UnseenPasswords'
 
 const CREATE = commandWords('생성')
@@ -39,7 +38,7 @@ const HOW_TO_CHECK = '코치 목록에서 이 아이디와 맡길 업무가 맞�
 const EFFECTS = {
   title: '생성하면',
   lines: [
-    '임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요.',
+    PASSWORD_NEXT,
     '코치는 처음 로그인할 때 새 비밀번호를 정해야 해요.',
   ],
 }
@@ -56,8 +55,8 @@ const DENIED = '코치 계정을 만들지 않았어요. 잠시 뒤 다시 시�
 type Props = {
   /** 코치 목록의 주소 */
   base: string
-  /** 만든 계정의 임시 비밀번호를 받았다. 이 화면은 곧 사라지므로 목록 화면이 창을 띄운다. */
-  onIssued: (issued: IssuedPassword) => void
+  /** 만든 계정의 임시 비밀번호를 받았다. 이 화면은 곧 사라지므로 그 코치의 상세(detail)가 창을 띄운다. */
+  onIssued: (issued: IssuedPassword, detail: string) => void
 }
 
 /** AW-52 코치 생성. PC에서는 목록 옆에, 그보다 좁으면 새 화면으로 열린다. */
@@ -85,14 +84,14 @@ export function CoachNewPage({ base, onIssued }: Props) {
   const toLoginId = useRef(false)
 
   const command = useCommand<StaffIssued>((result) => {
+    const detail = `${base}/${result.accountId}`
     if ('temporaryPassword' in result) {
-      dropUnseen(centerId, sent.current)
-      onIssued({ loginId: sent.current, password: result.temporaryPassword })
+      onIssued({ loginId: sent.current, password: result.temporaryPassword }, detail)
     } else {
-      // 응답이 끊겨 서버에 물어 알았다. 임시 비밀번호는 오지 않으므로 목록 위에 초기화하라고 알린다.
+      // 응답이 끊겨 서버에 물어 알았다. 임시 비밀번호는 오지 않으므로 목록과 상세 위에 초기화하라고 알린다.
       showToast(CREATED)
     }
-    leaveNow(() => void navigate(base, { replace: true }))
+    leaveNow(() => void navigate(detail, { replace: true }))
   }, form)
   const { state, reset } = command
   const running = state.kind === 'running'

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { IssuedPassword } from '@/ui/TemporaryPasswordDialog'
-import { keepUnseen } from './unseen-password'
+import { dropUnseen, keepUnseen, type UnseenBy } from './unseen-password'
 
 type Shown = {
   issued: IssuedPassword
@@ -30,9 +30,11 @@ export function useIssuedPassword(centerId: string) {
     setShown(null)
   }
   return {
-    show: (issued: IssuedPassword, at: string) => {
+    /** 보였으므로 보이지 못했다는 안내를 거둔다. at은 창을 띄울 주소다. */
+    show: (issued: IssuedPassword, how: UnseenBy, at = here) => {
       stays.current = false
-      setShown({ issued, from: here, at, keep: keepUnseen(centerId, issued.loginId) })
+      dropUnseen(centerId, issued.loginId)
+      setShown({ issued, from: here, at, keep: keepUnseen(centerId, issued.loginId, how) })
     },
     /** TemporaryPasswordDialog에 그대로 준다. */
     dialog: {
@@ -47,3 +49,5 @@ export function useIssuedPassword(centerId: string) {
     goesToTitle: () => stays.current,
   }
 }
+
+export type ShownPassword = ReturnType<typeof useIssuedPassword>

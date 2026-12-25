@@ -91,6 +91,15 @@ export const finishCommand = (command: Command<unknown>, requestId: string) =>
 export const releaseCommand = (requestId: string) =>
   setState(({ finished }) => ({ finished: finished.filter((it) => it.requestId !== requestId) }))
 
+/**
+ * 결과를 모르던 건을 버려 같은 대상에 다시 보낼 수 있게 한다. 대상을 다시 읽어, 앞에 보낸 것이 이미 끝났고 이제는 처리될 수
+ * 없다는 것을 아는 화면만 부른다. 예: 버전을 함께 보내는 변경에서 버전이 그보다 올랐을 때
+ */
+export function dropUnknown(subject: CommandSubject) {
+  const key = commandKey(subject)
+  setState(({ entries }) => ({ entries: entries.filter((it) => it.key !== key || it.phase !== 'unknown') }))
+}
+
 /** 누른 화면을 떠났다. 처리와 결과 확인은 이어지고 화면에 알리지만 않는다. */
 export const leaveCommand = (requestId: string) => patch(requestId, { notify: undefined })
 
