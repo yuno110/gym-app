@@ -13,7 +13,7 @@ const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const accessDenied = reject(403, 'ACCESS_DENIED')
 
 // 검색 칸의 읽어 주는 이름까지 본문의 글자에 들어간다.
-const HEAD_TEXT = (count = '') => `센터 목록${count}센터 이름이나 주소로 찾기`
+const HEAD_TEXT = (count = '') => `센터 목록${count}센터 생성센터 이름이나 주소로 찾기`
 const LOADING = '센터 목록을 불러오고 있어요'
 const FAILED = '센터 목록을 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도'
 const STALE = '새로 읽지 못했어요아래 내용은 최신이 아닐 수 있어요.다시 시도'
@@ -52,8 +52,7 @@ test('AW-70 none: 받은 센터를 순서대로 보이고 상세 자리에는 �
   await expect(list(page)).toContainText('센터 목록8곳')
   await expect(detail(page)).toHaveText(NONE)
   await expect(banner(page)).toHaveText('앱 관리자 모드들어간 센터가 없어요계정')
-  // 센터 생성은 단계 7에서 켠다.
-  await expect(page.getByText('센터 생성')).toHaveCount(0)
+  await expect(list(page).getByRole('link', { name: '센터 생성' })).toHaveAttribute('href', '/platform/centers/new')
   await look(page, ALL_WIDTHS)
   expect(server.calls()).toEqual(['refresh', 'me', 'platformCenters'])
 })

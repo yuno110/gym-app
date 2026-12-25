@@ -116,9 +116,10 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 확인창 | `ConfirmDialog`에 `command`, `words={commandWords('회수')}`, `onRun={() => command.run(revoke(…))}`. 끝났을 때 창을 닫거나 다른 화면으로 옮기는 것은 화면이 한다. 창은 그때까지 처리 중으로 남고, 닫으면 다시 쓸 수 있다 |
 | 확인창 없이 저장 | `command.run(…)`을 바로 부르고 `CommandNotice`를 화면 위쪽에 둔다. 끝난 뒤 다른 화면으로 옮기면 더 할 일이 없다. 그 화면에 머물면 `useCommand((_, { stay }) => { stay(); … }, form)`처럼 `stay()`를 부른다. 부르지 않으면 버튼이 처리 중으로 남는다 |
 | 여는 버튼을 막을지 | `useCommandBlock`이 `unknown`이면 막고 이유를 `aria-describedby`로 잇는다. 위쪽 안내는 버튼까지 내려온 화면에서 보이지 않으므로 같은 이유를 `FormBar`의 `note`에도 준다. 창이 열려 있으면 주지 않는다. `note`가 있는 동안 실행 줄은 어느 폭에서나 화면에 붙어 있으므로 화면이 따로 스크롤하지 않는다. `running`이면 처리 중이다. 만들기는 입력 칸의 지금 값을 넣는다 |
-| 서버의 거절 | `command.state`가 `rejected`이면 `code`로 갈라 `rejected`에 안내를 준다. 403이면 화면이 `restartEntry`를 부른다 |
+| 서버의 거절 | `command.state`가 `rejected`이면 `code`로 갈라 `rejected`에 안내를 준다. 403이면 화면이 `restartEntry`를 부른다. 앱 관리자가 센터에 들어가지 않고 하는 변경은 `features/platform/centers`의 `restartFromList(알림)`을 부른다 |
 | 409 `STATE_CHANGED` | 센터 화면에서는 `const check = useSuspendedCheck(command.state)`가 정지부터 확인한다. 센터 밖 화면(센터 정지·복구, 최고 관리자 발급)은 자기 조회로 확인한다. 거기서 쓰면 묻지 않고 `active`다. `rejected`에는 `suspendedNotice(check, 말, 그 화면의 까닭)`을 준다. 확인하는 중, 확인 실패와 "다시 확인", 정지의 문구가 들어 있다. 적은 것이 없는 화면(삭제, 회수)은 `{ noInput: true }`를 더한다. `check.result`가 `active`면 정해진 조회를 다시 읽는다. 여는 버튼과 같은 화면의 변경 버튼은 `check.blocks`와 `!canWrite(center)`로 막는다. 확인하지 못한 채 창을 닫을 수 있으므로 창 밖에도 같은 안내를 `CommandNotice`로 보이고, `check.blocks`이면 `noticeLine(안내)`를 `FormBar`의 `note`에 준다. 본보기는 시험용 화면의 `IssueForm`이다. 적던 입력은 그대로 있고 `canWrite`와 상단 안내가 함께 바뀐다 |
 | 끝난 뒤 남기지 않을 자료 | 변경의 `forget`. 끝난 것을 알면 화면을 떠났어도 `rereads`보다 먼저 불린다. 거절한 신청자의 정보처럼 더 볼 수 없는 것을 캐시에서 지운다. `label.name`에도 그 사람의 이름을 넣지 않는다. 본보기는 `features/requests` |
+| 센터 밖에서 하는 변경 | 앱 관리자의 센터 생성·수정·정지·복구와 최고 관리자 발급·초기화다. `command-target.ts`의 `FROM_OUTSIDE`에 있으면 처리 중에 다른 센터로 들어가도 결과를 받는다. 고른 센터의 이름이나 정지가 바뀌면 `forget`에서 `changeChosenCenter`로 상단 바를 맞춘다. 결과를 모를 때 운영자 대신 다른 곳을 보라고 하려면 `lastResort`를 준다 |
 | 앱 관리자 사유 | `ConfirmDialog`의 `needsReason`. `onRun`이 다듬은 사유를 받는다. 직원도 적는 창은 `staffReason`을 준다. 앱 관리자용 안내가 빠지고, `needsReason`이 아니면 비워도 된다 |
 | 창을 연 뒤에 읽는 내용 | `ConfirmDialog`의 `reading`. 주는 동안 읽는 중이나 읽지 못함만 보이고 실행 버튼이 없다. 폼을 다시 받을 때마다 `stage`를 다른 값으로 준다. 늦은 답을 기다리며 거듭 누른 것이 방금 나온 실행 버튼을 누르지 않는다. 내용과 생기는 일 사이에 둘 것은 `children`, 그것 때문에 실행을 막으면 까닭의 id를 `blockedBy`에 준다. 본보기는 `features/bookings` |
 
@@ -145,7 +146,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 **입력 화면** · `useForm`에 `zodResolver(스키마)`, `defaultValues`, `shouldFocusError: false`를 준다. 규칙은 `*-form.ts`에 두고 `src/forms/rules.ts`의 `textProblem`, `numberProblem`, `dateProblem`으로 적는다. 날짜 칸에 연도를 27로만 치면 0027년이 오므로 `dateProblem`이 2000년보다 앞을 막는다. 날짜와 시각이 한 칸인 값도 날짜를 떼어 `dateProblem`으로 본다. 값은 모두 글자이고 보낼 때 `toInteger`와 `koreanInstant`로 바꾼다.
 
 - 뼈대는 `FormPane` 안에 제목, 안내, `FormBody`이고, `FormBody` 안에 `ErrorSummary`, `FormColumns`, `FormBar`를 차례로 둔다. 오류 요약의 순서는 `defaultValues`에 적은 차례다. 여러 칸의 말이 같아 요약만 보고 어느 칸인지 모르면 `ErrorSummary`에 `lineOf`를 주어 요약에서만 칸 이름을 붙인다.
-- 예약 규칙 다섯 칸은 `src/features/settings`의 `RuleFields`와 `rules-form.ts`다. 센터 생성(AW-71)은 저장된 값이 없으므로 `rulesSchema`를 `now` 없이 부른다.
+- 예약 규칙 다섯 칸은 `src/features/settings`의 `RuleFields`와 `rules-form.ts`다. 센터 생성(AW-71)은 저장된 값이 없으므로 같은 파일의 `NewRuleFields`를 쓰고 `rulesSchema`를 `now` 없이 부른다.
 - 다른 칸에 따라 검사가 달라지는 칸은 그 다른 칸의 `deps`에 이름을 적는다. 적지 않으면 고쳐도 앞의 오류가 남는다.
 - `useLeaveGuard(formState.isDirty, command.state.kind === 'running')`을 두면 메뉴, 센터 전환, 뒤로 가기, 로그아웃, 새로고침에서 묻는다. 저장이 끝나 다른 화면으로 옮길 때는 `leaveNow(() => void navigate(주소))`를 쓴다. 그냥 옮기면 저장한 뒤에도 묻는다. 입력을 맡아 두어 어떤 주소로 가면 그대로 남는다면 셋째 값으로 그 주소인지 답하는 함수를 준다(수업 종류 화면의 `useClassDraftGuard`). 주소는 `pathname`과 `search`를 함께 견준다.
 - 저장을 누르고 답을 기다렸다가 확인창을 여는 화면은 기다리기 전에 `watchLeaving()`(`leave-state.ts`)을 부르고, 그사이 나가기를 물었으면 창을 열지 않는다. 본보기는 `BookingRulesPage.tsx`다. 누르자마자 창을 열고 그 안에서 읽는 화면(`ConfirmDialog`의 `reading`)은 할 일이 없다.
@@ -182,7 +183,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 받은 목록에서 찾기 | `useListSearch(목록, 찾을 글자)`가 준 `search`를 `SearchField`에 넘기고 `found`를 그린다. 건수도 `found`로 센다. 한글을 조합하는 중에 결과가 없으면 앞의 결과를 두었다가, 완성된 글자에서 0.3초 멈추면 없다고 한다. 끝 글자가 낱자음이나 낱모음이면 멈춰도 앞의 결과를 둔다(`src/lib/typing.ts`). 검색어를 주소나 저장소에 넣지 않는다 |
 | 서버에 묻는 검색 | `SearchField`에 `Search` 꼴의 값을 직접 만들어 넘긴다. `onChange`의 `composing`이 true면 아직 조합하는 중이다. 조합하는 중에도 0.3초 멈추면 보내고 읽는 동안에는 앞의 결과를 둔다. 결과가 없으면 끝 글자가 낱자음이나 낱모음이거나 그사이 더 적고 있을 때만 앞의 결과를 두고, 아니면 바로 없다고 한다. 회원 목록의 `useMemberSearch`와 `useMemberSearchResult`가 본보기다 |
 | 짧은 상태 표시 | `Chip` |
-| 이름과 값의 짝 | `FactGrid`. 확인창의 `facts`와 같은 모양이다. 값 아래의 흐린 설명은 `help`로 준다. 이름이 길어 줄이 바뀌면 `fit`을 준다 |
+| 이름과 값의 짝 | `FactGrid`. 확인창의 `facts`와 같은 모양이다. 값 아래의 흐린 설명은 `help`로 준다. 이름이 길어 줄이 바뀌면 `fit`을 준다. 값을 눌러 다른 화면으로 가면 `to`에 주소를 준다 |
 
 - 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`, 휴대폰에서도 작은 창은 `SmallDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
 - 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID와, 수업 일정·상세·수정 주소의 `date`(YYYY-MM-DD)·`view`(`day`, `week`)는 뺀다). `look(page)`은 폭마다 넘침(따로 스크롤하는 자리의 안쪽까지), 누르는 영역 44px, axe를 본다.

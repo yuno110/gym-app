@@ -1,4 +1,4 @@
-import { Building, RotateCw, Search } from 'lucide-react'
+import { Building, Plus, RotateCw, Search } from 'lucide-react'
 import { useEffect, useId } from 'react'
 import { useParams } from 'react-router'
 import type { StaffCenters } from '../../../../../contracts/generated/admin/types.gen.js'
@@ -6,6 +6,7 @@ import { leaveCenter } from '@/access/center-selection'
 import { useEnterCenter } from '@/access/use-enter-center'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
+import { ActionLink } from '@/ui/ActionLink'
 import { Chip } from '@/ui/Chip'
 import { IconButton } from '@/ui/IconButton'
 import { ListHead } from '@/ui/ListHead'
@@ -51,7 +52,15 @@ export function CentersPage() {
             titleRef={titleRef}
             title="센터 목록"
             count={found && `${found.length}곳`}
-            actions={<IconButton tone="neutral" icon={RotateCw} label="센터 목록 다시 읽기" onClick={reload} />}
+            actions={
+              <>
+                <IconButton tone="neutral" icon={RotateCw} label="센터 목록 다시 읽기" onClick={reload} />
+                <ActionLink to={`${CENTERS}/new`} tone="primary">
+                  <Plus aria-hidden="true" strokeWidth={1.8} className="-mt-gym-2 size-gym-icon-20" />
+                  센터 생성
+                </ActionLink>
+              </>
+            }
           >
             <SearchField label="센터 이름이나 주소로 찾기" placeholder="센터 이름이나 주소" search={search} />
             {centers && failed && <StateBlock kind="stale" id={staleId} onRetry={retry} />}

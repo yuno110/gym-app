@@ -3,6 +3,9 @@ import { getPlatformCenter, listStaffAccounts, listStaffCenters } from '../../..
 import { updateChosenCenter } from '@/access/center-selection'
 import { errorHandling } from '@/api/errors'
 import { usePlatformQuery, type QueryFailure } from '@/api/queries'
+import { dropAllQueries } from '@/lib/query'
+import { restartEntry } from '@/session/refresh'
+import { showToast } from '@/ui/show-toast'
 
 /** 앱 관리자의 전체 센터. 이름순이다. 센터 목록, 상단 바의 전환 목록, 새로고침 뒤의 확인이 함께 쓴다. */
 export function useStaffCenters() {
@@ -24,3 +27,10 @@ export const isMissing = ({ result }: QueryFailure) =>
 
 /** 최고 관리자와 앱 관리자의 계정. 센터의 최고 관리자를 찾을 때도 쓴다. */
 export const useStaffAccounts = () => usePlatformQuery('staffAccounts', [], (options) => listStaffAccounts(options))
+
+/** 센터 밖의 변경이 권한으로 거절됐다. 본인부터 다시 확인하고 첫 화면으로 간다. 앱 관리자 그대로면 센터 목록이다. */
+export function restartFromList(notice: string) {
+  showToast(notice)
+  dropAllQueries()
+  restartEntry()
+}

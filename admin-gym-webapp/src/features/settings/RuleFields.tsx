@@ -1,10 +1,13 @@
 import type { Ref } from 'react'
 import { useWatch, type Control } from 'react-hook-form'
 import type { CenterSettings } from '../../../../contracts/generated/admin/types.gen.js'
+import { Fields } from '@/forms/FormLayout'
+import { NumberField } from '@/forms/NumberField'
 import { describedBy, useField } from '@/forms/use-field'
 import { cn } from '@/lib/utils'
 import { BOX, BOX_OFF } from '@/ui/box-look'
 import { Chip } from '@/ui/Chip'
+import { Panel } from '@/ui/Panel'
 import { isRuleChanged, ruleAmount, RULES, ruleSay, typedSay, type RuleName, type RulesForm } from './rules-form'
 
 type Props = { control: Control<RulesForm>; now: CenterSettings }
@@ -27,6 +30,29 @@ export function RuleFields({ control, now }: Props) {
 const DEPS: Partial<Record<RuleName, RuleName[]>> = {
   openBeforeMin: ['bookBeforeMin'],
   bookBeforeMin: ['openBeforeMin'],
+}
+
+/** 센터를 만들 때의 예약 규칙 다섯 칸. 현재값이 없으므로 기본 정보 옆에 다른 칸과 같은 모양으로 쌓는다. 숫자를 적으면 뜻 자리에 풀이가 나온다. */
+export function NewRuleFields({ control }: Pick<Props, 'control'>) {
+  const form = useWatch({ control }) as RulesForm
+  return (
+    <Panel title="예약 규칙" aria-label="예약 규칙">
+      <Fields>
+        {RULES.map(({ name, label, mean, unit }) => (
+          <NumberField
+            key={name}
+            control={control}
+            name={name}
+            label={label}
+            required
+            unit={unit}
+            help={typedSay(name, form[name]) ?? mean}
+            deps={DEPS[name]}
+          />
+        ))}
+      </Fields>
+    </Panel>
+  )
 }
 
 /** 칸의 이름, 뜻, 현재값이 입력과 떨어져 있어 FieldShell을 쓰지 않는다. */

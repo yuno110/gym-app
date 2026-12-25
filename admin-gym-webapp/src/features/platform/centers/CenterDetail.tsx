@@ -16,7 +16,7 @@ import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { headOf, type CenterHead } from './center-head'
 import { suspendLimits, WORDS } from './center-state'
-import { CENTERS, linesOf, stateName } from './center-text'
+import { CENTERS, stateName, textOf } from './center-text'
 import { CenterStateDialog } from './CenterStateDialog'
 import { isMissing, usePlatformCenter, useStaffAccounts } from './centers-queries'
 import { useCenterState } from './use-center-state'
@@ -115,10 +115,10 @@ export function CenterDetail({ centerId }: { centerId: string }) {
           >
             <FactGrid
               facts={[
-                { name: '주소', lines: linesOf(center.address) },
-                { name: '전화번호', lines: linesOf(center.phone) },
-                { name: '운영 시간', lines: linesOf(center.openingHours) },
-                { name: '소개', lines: linesOf(center.description) },
+                { name: '주소', lines: [textOf(center.address)] },
+                { name: '전화번호', lines: [textOf(center.phone)] },
+                { name: '운영 시간', lines: [textOf(center.openingHours)] },
+                { name: '소개', lines: [textOf(center.description)] },
               ]}
             />
           </Panel>

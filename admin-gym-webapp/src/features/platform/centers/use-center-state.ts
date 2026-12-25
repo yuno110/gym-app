@@ -4,10 +4,10 @@ import { errorHandling } from '@/api/errors'
 import { dropUnknown, useCommands } from '@/command/command-store'
 import { commandKey } from '@/command/command-target'
 import { useCommand, useCommandBlock } from '@/command/use-command'
-import { dropAllQueries, rereadQueries } from '@/lib/query'
-import { restartEntry } from '@/session/refresh'
+import { rereadQueries } from '@/lib/query'
 import { showToast } from '@/ui/show-toast'
 import { CENTER_REREADS, changedNotice, DONE, refusedNotice, stateCommand, WORDS, type StateAction } from './center-state'
+import { restartFromList } from './centers-queries'
 
 type Props = {
   /** 지금 상세에 보이는 센터. 다시 읽으면 새 값이 온다. */
@@ -43,9 +43,7 @@ export function useCenterState({ center, staleId }: Props) {
     // 결과를 모를 때 다시 읽는 것은 변경을 맡은 곳이 한다.
     toTitle.current = state.kind === 'unknown' || state.kind === 'rejected'
     if (handling === 'recheck-access') {
-      showToast(`센터를 ${WORDS[asked!.action].notDone} 센터 목록에서 다시 확인해 주세요.`)
-      dropAllQueries()
-      restartEntry()
+      restartFromList(`센터를 ${WORDS[asked!.action].notDone} 센터 목록에서 다시 확인해 주세요.`)
     } else if (state.kind === 'rejected') {
       // 창이 열려 있는 동안 뒤의 화면을 미리 다시 읽는다.
       rereadQueries(centerId, CENTER_REREADS)

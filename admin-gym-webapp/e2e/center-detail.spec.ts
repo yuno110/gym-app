@@ -54,10 +54,10 @@ test('AW-72 detail: 목록에서 고르면 새로 읽은 기본 정보와 최고
   await expect(panel('기본 정보').getByRole('definition')).toHaveText([
     BODY.address,
     '010-0000-0002',
-    '평일 07:00~22:00\n토요일 09:00~17:00\n일요일 쉼'.replaceAll('\n', ''),
+    '평일 07:00~22:00\n토요일 09:00~17:00\n일요일 쉼',
     '기구와 매트 수업을 함께 하는 가상 센터예요.',
   ])
-  await expect(panel('기본 정보').getByRole('definition').nth(2).locator('span')).toHaveCount(3)
+  await expect(panel('기본 정보').getByRole('definition').nth(2).locator('span')).toHaveCSS('white-space', 'pre-wrap')
   await expect(panel('최고 관리자')).toHaveText('최고 관리자아이디example-head-c2')
   // 계정 상세는 아직 없으므로 보내지 않는다.
   await expect(panel('최고 관리자').getByRole('link')).toHaveCount(0)
@@ -507,7 +507,10 @@ test('정지하는 중에 떠났다 돌아오면 처리 중으로 막혀 있고,
   await move(page, pathOf(UNISSUED))
   await leaveTo(page, title(UNISSUED.name), '처리 중인 일이 있어요')
   await isOpen(suspend)
-  await rows(page).filter({ hasText: BODY.name }).getByRole('link').click()
+  // 그사이 다른 센터에 들어갔다 와도 같다. 정지는 고른 센터와 상관없는 변경이다.
+  await rows(page).first().getByRole('button').click()
+  await expect(page).toHaveURL('/centers/c1/classes')
+  await move(page, pathOf(BODY))
   await expect(title(BODY.name)).toBeVisible()
   await expect(suspend).toHaveText('정지하는 중')
   await isBlocked(suspend)

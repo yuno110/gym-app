@@ -11,7 +11,7 @@ import { reject, succeed, type FakeAuth } from './auth'
 import { MOCKUP_CENTERS, type StaffCenter } from './centers'
 import { button } from './login'
 
-// AW-72 센터 상세의 가짜 자료와 화면의 자리. 시안(flow-2-centers.html)의 센터 여덟 곳을 함께 쓴다.
+// 센터 상세(AW-72), 생성(AW-71), 기본 정보 수정(AW-73)의 가짜 자료와 화면의 자리. 시안(flow-2-centers.html)의 센터 여덟 곳을 함께 쓴다.
 
 export const detailOf = (center: StaffCenter, more: Partial<PlatformCenter> = {}): PlatformCenter => ({
   ...center,
@@ -30,12 +30,29 @@ export const headOf = ({ centerId }: Pick<StaffCenter, 'centerId'>): StaffAccoun
 })
 const APP_ACCOUNT: StaffAccount = { accountId: 'account-admin', centerId: null, loginId: 'example-admin', role: 'app_admin', version: null }
 
+export type Basics = Pick<PlatformCenter, 'name' | 'address' | 'phone' | 'openingHours' | 'description'>
+type Answer = (route: Route) => Promise<void>
 type StateBody = { expectedStatusVersion: number; reason: string; requestId: string }
 
-/** 센터의 목록, 상세, 정지와 복구, 계정 목록. 서버처럼 버전을 견주고 상태를 바꾼다. */
+/** 센터의 목록, 상세, 생성, 수정, 정지와 복구, 계정 목록. 서버처럼 버전을 견주고 상태를 바꾼다. */
 export function serveCenters(server: FakeAuth, centers: readonly StaffCenter[] = MOCKUP_CENTERS) {
   const details = new Map<string, PlatformCenter>()
   const fake = {
+    /** 조회한 횟수. 생성, 수정과 이름이 같아 따로 센다. */
+    reads: { list: 0, detail: 0 },
+    /** 생성과 수정으로 온 본문 */
+    created: [] as unknown[],
+    saved: [] as unknown[],
+    /** 답을 바꿀 때 준다. 비우면 평소의 답이다. */
+    read: null as Answer | null,
+    create: null as Answer | null,
+    save: null as Answer | null,
+    /** 센터를 만든다. 응답을 잃은 척할 때도 부른다. */
+    add: (basics: Basics) => {
+      const centerId = `new${fake.created.length}`
+      addCenter({ centerId, ...basics, centerStatus: 'active', headIssued: false, statusVersion: 1 })
+      return centerId
+    },
     accounts: [APP_ACCOUNT, ...centers.filter(({ headIssued }) => headIssued).map(headOf)],
     now: (centerId: string) => details.get(centerId)!,
     /** 이 센터를 바꾼다. 다른 관리자가 바꾼 것이다. */
@@ -54,12 +71,34 @@ export function serveCenters(server: FakeAuth, centers: readonly StaffCenter[] =
     headIssued,
     statusVersion,
   })
-  server.always('platformCenters', (route) => succeed<StaffCentersSuccess>([...details.values()].map(toRow))(route))
+  const isRead = (route: Route) => route.request().method() === 'GET'
+  server.always('platformCenters', (route) => {
+    if (isRead(route)) {
+      fake.reads.list += 1
+      return succeed<StaffCentersSuccess>([...details.values()].map(toRow))(route)
+    }
+    const body = route.request().postDataJSON() as Basics
+    fake.created.push(body)
+    if (fake.create) return fake.create(route)
+    return succeed<CenterRefSuccess>({ centerId: fake.add(basicsOf(body)) })(route)
+  })
   server.always('accounts', (route) => succeed<StaffAccountsSuccess>(fake.accounts)(route))
-  for (const center of centers) {
-    details.set(center.centerId, detailOf(center))
-    server.always(center.centerId, (route) => succeed<PlatformCenterSuccess>(fake.now(center.centerId))(route))
+  function addCenter(center: PlatformCenter) {
+    const { centerId } = center
+    details.set(centerId, center)
+    server.always(centerId, (route) => {
+      if (isRead(route)) {
+        fake.reads.detail += 1
+        return (fake.read ?? succeed<PlatformCenterSuccess>(fake.now(centerId)))(route)
+      }
+      const body = route.request().postDataJSON() as Basics
+      fake.saved.push(body)
+      if (fake.save) return fake.save(route)
+      fake.change(centerId, basicsOf(body))
+      return succeed<CenterRefSuccess>({ centerId })(route)
+    })
   }
+  for (const center of centers) addCenter(detailOf(center))
   const flip = (target: PlatformCenter['centerStatus']) => (route: Route) => {
     const centerId = /\/centers\/([^/]+)\//.exec(route.request().url())![1]!
     const { expectedStatusVersion, reason } = route.request().postDataJSON() as StateBody
@@ -72,6 +111,38 @@ export function serveCenters(server: FakeAuth, centers: readonly StaffCenter[] =
   server.always('suspend', flip('suspended'))
   server.always('resume', flip('active'))
   return fake
+}
+
+export const basicsOf = ({ name, address, phone, openingHours, description }: Basics): Basics => ({
+  name,
+  address,
+  phone,
+  openingHours,
+  description,
+})
+
+/** 생성과 수정의 폼 */
+export function formParts(page: Page, name: '센터 생성' | '센터 기본 정보') {
+  const form = page.getByRole('form', { name })
+  const field = (label: string) => form.getByLabel(new RegExp(`^${label}`))
+  return {
+    form,
+    name: field('센터 이름'),
+    address: field('주소'),
+    phone: field('전화번호'),
+    hours: field('운영 시간'),
+    intro: field('소개'),
+    open: field('예약 오픈'),
+    book: field('예약 마감'),
+    cancel: field('취소 마감'),
+    remind: field('수업 시작 전 알림'),
+    wait: field('대기 정원'),
+    submit: form.locator('button[type=submit]'),
+    undo: form.getByRole('button', { name: '되돌리기' }),
+    reread: button(page, '센터 기본 정보 다시 읽기'),
+    asksCreate: page.getByRole('dialog', { name: '센터를 만들까요?' }),
+    asksSave: page.getByRole('dialog', { name: '센터 기본 정보를 저장할까요?' }),
+  }
 }
 
 export function detailParts(page: Page) {
