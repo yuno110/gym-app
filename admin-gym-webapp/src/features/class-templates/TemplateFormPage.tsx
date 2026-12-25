@@ -1,14 +1,15 @@
 import { FileText } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { useCenterScope } from '@/access/scope'
 import { useCommandBlock } from '@/command/use-command'
 import { FormPane } from '@/forms/FormLayout'
+import { dropRefusedInput, readRefusedInput } from '@/forms/refused-input'
 import { DetailBack } from '@/frame/DetailBack'
 import { ActionLink } from '@/ui/ActionLink'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import type { Template } from './template-form'
+import { templateScreen, type Template, type TemplateForm } from './template-form'
 import { TemplateEditor } from './TemplateEditor'
 import { Plate } from './TemplatesPage'
 import { useTemplates } from './templates-queries'
@@ -25,13 +26,25 @@ export function TemplateFormPage() {
   )
 }
 
+/**
+ * 권한을 다시 확인하기 전에 적던 것. 화면이 열릴 때 한 번 받고 비운다. 뒤로 가서 다시 열거나, 돌아온 화면이 목록을
+ * 읽지 못해 채우지 못하고 떠났으면 다음에 여는 화면은 처음 값이다.
+ */
+function useRestored(classTemplateId?: string) {
+  const { centerId } = useCenterScope()!
+  const [restored] = useState(() => readRefusedInput(centerId, templateScreen(classTemplateId)) as TemplateForm | undefined)
+  useEffect(dropRefusedInput, [])
+  return restored
+}
+
 /** 목록은 같은 이름을 알리는 데만 쓴다. 읽지 못해도 등록할 수 있다. */
 function NewTemplate() {
   const titleRef = useScreenTitle()
+  const restored = useRestored()
   const { data, refetch } = useTemplates()
   return (
     <Screen title="템플릿 등록" titleRef={titleRef}>
-      <TemplateEditor templates={data} reread={refetch} titleRef={titleRef} />
+      <TemplateEditor restored={restored} templates={data} reread={refetch} titleRef={titleRef} />
     </Screen>
   )
 }
@@ -43,6 +56,7 @@ function NewTemplate() {
 function EditTemplate({ classTemplateId }: { classTemplateId: string }) {
   const { centerId } = useCenterScope()!
   const titleRef = useScreenTitle()
+  const restored = useRestored(classTemplateId)
   const { data, isSuccess, isFetchedAfterMount, isFetching, refetch } = useTemplates()
   const input = { classTemplateId }
   const isSaving = useCommandBlock({ operation: 'update_class_template', centerId, input }) === 'running'
@@ -61,7 +75,7 @@ function EditTemplate({ classTemplateId }: { classTemplateId: string }) {
   return (
     <Screen title="템플릿 수정" titleRef={titleRef}>
       {template ? (
-        <TemplateEditor template={template} templates={data} reread={refetch} titleRef={titleRef} />
+        <TemplateEditor template={template} restored={restored} templates={data} reread={refetch} titleRef={titleRef} />
       ) : (
         <Plate>
           {isSaving || isDeleting ? (

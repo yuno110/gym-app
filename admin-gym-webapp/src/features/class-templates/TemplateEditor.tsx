@@ -16,7 +16,7 @@ import { FormBar } from '@/forms/FormBar'
 import { Fields, FormBody, FormColumns } from '@/forms/FormLayout'
 import { leaveNow } from '@/forms/leave-state'
 import { NumberField } from '@/forms/NumberField'
-import { dropRefusedInput, keepRefusedInput, readRefusedInput } from '@/forms/refused-input'
+import { keepRefusedInput } from '@/forms/refused-input'
 import { TextField } from '@/forms/TextField'
 import { useLeaveGuard } from '@/forms/use-leave-guard'
 import { SUSPENDED_NOTE_ID } from '@/frame/content'
@@ -28,7 +28,7 @@ import { CommandNotice } from '@/ui/CommandNotice'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
-import { DeleteTemplate } from './DeleteTemplate'
+import { DeleteTemplate, type DeleteStop } from './DeleteTemplate'
 import {
   createTemplate,
   editTypeChoice,
@@ -41,6 +41,7 @@ import {
   SAVED,
   templateForm,
   templateSchema,
+  templateScreen,
   updateTemplate,
   type Template,
   type TemplateForm,
@@ -60,6 +61,8 @@ const CHECK_TYPE = '수업 종류를 확인해 주세요.'
 type Props = {
   /** 고칠 템플릿. 등록이면 비운다. */
   template?: Template
+  /** 권한을 다시 확인하기 전에 적던 것 */
+  restored?: TemplateForm
   /** 같은 이름을 알릴 목록. 읽지 못했으면 비어 있다. */
   templates?: ClassTemplates
   reread: Reread
@@ -67,19 +70,13 @@ type Props = {
 }
 
 /** 템플릿의 칸과 저장. 확인창 없이 저장하고, 끝나면 목록으로 간다. */
-export function TemplateEditor({ template, templates, reread, titleRef }: Props) {
+export function TemplateEditor({ template, restored, templates, reread, titleRef }: Props) {
   const center = useCenterScope()!
   const { centerId } = center
   const list = `/centers/${centerId}/class-templates`
   const navigate = useNavigate()
   const ownId = template?.classTemplateId
   const words = template ? SAVE : REGISTER
-
-  const screen = ownId === undefined ? 'class-templates/new' : `class-templates/${ownId}/edit`
-  /** 권한을 다시 확인하기 전에 적던 것 */
-  const [restored] = useState(() => readRefusedInput(centerId, screen) as TemplateForm | undefined)
-  // 한 번 채우면 비운다. 뒤로 가서 다시 열면 처음 값이다.
-  useEffect(dropRefusedInput, [])
 
   const [saved] = useState(() => templateForm(template))
   const { control, handleSubmit, setFocus, setValue } = useForm<TemplateForm>({
@@ -104,8 +101,10 @@ export function TemplateEditor({ template, templates, reread, titleRef }: Props)
       : { operation: 'update_class_template', centerId, input: { classTemplateId: ownId } },
   )
   const check = useTemplateCheck(state, reread, words, { classTemplateId: ownId })
+  /** 삭제가 거절된 까닭이 저장도 막는다. */
+  const [deleteStop, setDeleteStop] = useState<DeleteStop>()
   // 지워진 템플릿은 저장할 수 없어 지킬 입력도 없다.
-  useLeaveGuard(changed && !check.gone, running)
+  useLeaveGuard(changed && !check.gone && !deleteStop?.gone, running)
 
   const types = useClassTypes()
   const picked = form.classTypeId
@@ -122,6 +121,7 @@ export function TemplateEditor({ template, templates, reread, titleRef }: Props)
   const handling = state.kind === 'rejected' ? errorHandling(state.code) : null
   /** 적던 것을 맡기고 권한을 다시 확인한다. 권한이 그대로면 이 화면으로 돌아와 알린다. */
   function recheckAccess(notice: string) {
+    const screen = templateScreen(ownId)
     keepRefusedInput(centerId, screen, form)
     dropCenterQueries()
     restartEntry({ path: screen, need: 'class_manage', notice })
@@ -151,6 +151,7 @@ export function TemplateEditor({ template, templates, reread, titleRef }: Props)
     if (!writable || running) return undefined
     if (lost) return { text: `${words.unknown}. ${words.doNotRepeat}` }
     if (check.gone || check.blocks) return { text: noticeLine(problem)! }
+    if (deleteStop) return { text: deleteStop.why }
     if (choice.kind === 'loading') return { text: '수업 종류를 읽고 있어요.', reading: true }
     if (choice.kind !== 'pick') return { text: '수업 종류를 골라야 등록할 수 있어요.' }
     if (template && !changed) return { text: '바꾼 내용이 없어요.' }
@@ -159,7 +160,9 @@ export function TemplateEditor({ template, templates, reread, titleRef }: Props)
     return { text: problem ? noticeLine(problem)! : `잠시 문제가 생겼어요. ${words.notDone} 잠시 뒤 다시 시도해 주세요.`, reading: true }
   }
   const why = whyNot()
-  const stopped = check.gone || check.blocks
+  /** 저장이 거절된 까닭이 삭제도 막는다. */
+  const saveStopped = check.gone || check.blocks
+  const stopId = saveStopped ? problemId : deleteStop?.id
   const busy = running || block === 'running'
 
   return (
@@ -234,11 +237,12 @@ export function TemplateEditor({ template, templates, reread, titleRef }: Props)
         {template && (
           <DeleteTemplate
             template={template}
-            blocked={busy || stopped}
-            blockedBy={stopped ? problemId : undefined}
+            blocked={busy || saveStopped}
+            blockedBy={saveStopped ? problemId : undefined}
             reread={reread}
             onLeave={toList}
             onDenied={recheckAccess}
+            onStop={setDeleteStop}
           />
         )}
         <FormBar note={why && { id: whyId, ...why }}>
@@ -249,8 +253,8 @@ export function TemplateEditor({ template, templates, reread, titleRef }: Props)
             type="submit"
             tone="primary"
             busy={busy}
-            blocked={!writable || lost || stopped || choice.kind !== 'pick' || (template !== undefined && !changed)}
-            aria-describedby={!writable ? SUSPENDED_NOTE_ID : lost ? lostId : stopped ? problemId : why && whyId}
+            blocked={!writable || lost || stopId !== undefined || choice.kind !== 'pick' || (template !== undefined && !changed)}
+            aria-describedby={!writable ? SUSPENDED_NOTE_ID : lost ? lostId : (stopId ?? (why && whyId))}
           >
             {busy ? words.running : words.run}
           </ActionButton>

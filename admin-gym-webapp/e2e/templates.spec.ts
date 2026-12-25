@@ -524,6 +524,44 @@ test.describe('AW-29 수정', () => {
     expect(fake.bodies().at(-1)).toMatchObject({ title: 'ㄱ', classTypeId: 't3' })
   })
 
+  test('거절돼 돌아온 화면을 떠나면 적던 것은 남지 않는다. 목록을 읽지 못해 채우지 못했어도 같다', async ({ page, server }) => {
+    const fake = serveTemplates(server)
+    const toast403 = toast(page, '템플릿을 저장하지 않았어요. 내용을 확인하고 다시 저장해 주세요.')
+    await openAsHead(page, server, { path: LIST })
+    for (const readsAgain of [true, false]) {
+      await editLink(page, '저녁 요가 60분').click()
+      await expectValues(page, { title: '리커버리 요가' })
+      await fill(page, { title: 'ㄱ' })
+      fake.answers.update = denied
+      if (!readsAgain) fake.answers.list = unavailable
+      await pressSettles(page)
+      const before = fake.sent.length
+      await submit(page).click()
+      await expect.poll(() => fake.sent.length).toBe(before + 1)
+      await expect(toast403).toBeVisible()
+      if (readsAgain) await expectValues(page, { title: 'ㄱ' })
+      else await expect(main(page)).toContainText('템플릿을 읽을 수 없어 수정할 수 없어요')
+      fake.answers.list = fake.usual.list
+      void move(page, LIST)
+      if (readsAgain) await leaveTo(page, title(page, '수업 템플릿'), '입력한 내용이 사라져요')
+      await expect(page).toHaveURL(LIST)
+      await button(page, '수업 템플릿 다시 읽기').click()
+      await expect(rows(page)).toHaveCount(5)
+    }
+    await editLink(page, '저녁 요가 60분').click()
+    await expectValues(page, { title: '리커버리 요가' })
+
+    // 떠나지 않고 다시 읽으면 적던 것을 채운다.
+    await fill(page, { title: 'ㄱ' })
+    fake.answers.list = unavailable
+    await pressSettles(page)
+    await submit(page).click()
+    await expect(main(page)).toContainText('템플릿을 읽을 수 없어 수정할 수 없어요')
+    fake.answers.list = fake.usual.list
+    await button(page, '다시 시도').click()
+    await expectValues(page, { title: 'ㄱ' })
+  })
+
   test('등록도 거절되면 적던 것과 함께 돌아온다. 이어 눌러도 다시 보내지 않는다', async ({ page, server }) => {
     const fake = serveTemplates(server)
     fake.answers.create = denied
@@ -647,22 +685,69 @@ test.describe('AW-29 삭제', () => {
     await expect(deleteButton(page)).not.toHaveAttribute('aria-disabled')
   })
 
-  test('지우는 사이 정지됐는지 모르는 채 창을 닫으면 삭제 버튼 위에서 다시 확인한다', async ({ page, server }) => {
+  test('지우는 사이 정지됐는지 모르는 채 창을 닫으면 삭제 버튼 위에서 다시 확인하고, 그동안 저장도 막는다', async ({ page, server }) => {
     const fake = serveTemplates(server)
     fake.answers.delete = changed
     await openAsHead(page, server, { path: editPath('g4') })
+    await fill(page, { title: 'ㄱ' })
+    await expect(submit(page)).not.toHaveAttribute('aria-disabled')
     await askDelete(page)
     server.next('centers', unavailable)
     await runDelete(page).click()
     await expect(confirm(page).getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
     await confirm(page).getByRole('button', { name: '돌아가기' }).click()
+    // 닫히는 창과 화면의 안내가 잠시 함께 있다.
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(alert(page, '센터 상태를 확인하지 못했어요')).toBeVisible()
     await expect(deleteButton(page)).toHaveAttribute('aria-disabled', 'true')
-    await look(page)
+    const why = '센터 상태를 확인하지 못했어요. 삭제하지 않았어요. 센터 상태를 다시 확인해 주세요.'
+    await expect(submit(page)).toHaveAttribute('aria-disabled', 'true')
+    await expect(submit(page)).toHaveAccessibleDescription(/^센터 상태를 확인하지 못했어요/)
+    await expectReasonInView(page, why)
+    await look(page, WIDTHS)
+    await resize(page, 1440)
+    await field(page, 'title').press('Enter')
+    expect(fake.sent.map(({ operation }) => operation)).toEqual(['delete'])
+
+    // 정지도 아니고 지워지지도 않았으면 저장도 삭제도 다시 된다.
+    await button(page, '다시 확인').click()
+    await expect(alert(page, '잠시 문제가 생겼어요삭제하지 않았어요. 잠시 뒤 다시 시도해 주세요.')).toBeVisible()
+    await expect(submit(page)).not.toHaveAttribute('aria-disabled')
+    await expect(deleteButton(page)).not.toHaveAttribute('aria-disabled')
+
+    await handStops(page)
+    await askDelete(page)
+    server.next('centers', unavailable)
+    await runDelete(page).click()
+    await expect(confirm(page).getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
+    await confirm(page).getByRole('button', { name: '돌아가기' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     server.next('centers', suspendedNow)
     await button(page, '다시 확인').click()
     await expect(alert(page, '그사이 센터가 정지됐어요')).toContainText('삭제하지 않았어요.')
     await expect(alert(page, '그사이 센터가 정지됐어요')).not.toContainText('입력한 내용')
+    await expect(submit(page)).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('창을 닫고 다시 확인하니 이미 지워졌으면 저장도 막고 목록으로 보낸다. 나갈 때 묻지 않는다', async ({ page, server }) => {
+    const fake = serveTemplates(server)
+    await openAsHead(page, server, { path: editPath('g4') })
+    await fill(page, { title: 'ㄱ' })
+    await askDelete(page)
+    fake.drop('g4')
+    server.next('centers', unavailable)
+    await runDelete(page).click()
+    await expect(confirm(page).getByRole('alert')).toContainText('센터 상태를 확인하지 못했어요')
+    await confirm(page).getByRole('button', { name: '돌아가기' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await button(page, '다시 확인').click()
+    await expect(alert(page, GONE)).toBeVisible()
+    for (const stopped of [submit(page), deleteButton(page)]) await expect(stopped).toHaveAttribute('aria-disabled', 'true')
+    await expectReasonInView(page, '이미 지워진 템플릿이에요. 다른 사람이 먼저 지웠어요. 목록에서 다시 확인해 주세요.')
+    await alert(page, GONE).getByRole('button', { name: '목록으로' }).click()
+    await expect(page).toHaveURL(LIST)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(rows(page)).toHaveCount(4)
   })
 
   test('권한 거절이면 적던 것을 두고 돌아와 삭제하지 않았다고 알린다', async ({ page, server }) => {

@@ -56,6 +56,8 @@ describe('보내는 값', () => {
     expect(createTemplate('c1', form).input).toMatchObject({
       name: ' 새벽 요가 ', instructorName: null, durationMinutes: 8, capacity: 12, waitCapacity: 0, isVisible: false,
     })
+    // 공백뿐인 대기 정원은 0이 아니라 비운 것이다.
+    expect(createTemplate('c1', { ...FORM, waitCapacity: ' ' }).input).toMatchObject({ waitCapacity: null })
   })
 })
 

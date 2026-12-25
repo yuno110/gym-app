@@ -31,6 +31,10 @@ export const HOURS = { label: '소요 시간(시간)' }
 export const MINUTES = { label: '소요 시간(분)' }
 const LONGEST = 24 * 60
 
+/** 등록과 수정 화면의 주소. /centers/{centerId}/ 아래다. 적던 것을 맡기는 이름으로도 쓴다. */
+export const templateScreen = (classTemplateId?: string) =>
+  classTemplateId === undefined ? 'class-templates/new' : `class-templates/${classTemplateId}/edit`
+
 export type TemplateForm = ClassInput & { name: string; hours: string; minutes: string }
 
 /** 화면에 놓인 차례다. 위쪽 오류 요약이 이 차례를 따른다. */

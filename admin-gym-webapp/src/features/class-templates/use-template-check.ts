@@ -25,14 +25,14 @@ export function useTemplateCheck(
   words: CommandWords,
   { classTemplateId, noInput }: { classTemplateId?: string; noInput?: boolean },
 ) {
-  /** 다시 읽은 목록에 이 템플릿이 없던 거절 */
-  const [goneFor, setGoneFor] = useState<CommandState>()
+  /** 다시 읽은 목록에 이 템플릿이 없었다. 지운 것은 돌아오지 않으므로 창을 닫고 정지를 다시 확인한 뒤에도 그대로다. */
+  const [missing, setMissing] = useState(false)
   const check = useTargetCheck(state, async () => {
     if (classTemplateId === undefined) return
     const { data, isSuccess } = await reread()
-    if (isSuccess && !data.some((it) => it.classTemplateId === classTemplateId)) setGoneFor(state)
+    if (isSuccess && !data.some((it) => it.classTemplateId === classTemplateId)) setMissing(true)
   })
-  const gone = check.result === 'active' && goneFor === state
+  const gone = check.result === 'active' && missing
   const tryLater = { title: '잠시 문제가 생겼어요', text: `${words.notDone} 잠시 뒤 다시 시도해 주세요.` }
   return {
     gone,
