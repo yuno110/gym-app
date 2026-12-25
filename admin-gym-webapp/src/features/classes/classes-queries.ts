@@ -67,16 +67,17 @@ export function isSameClass(one: Compared, other: Compared): boolean {
 }
 
 /**
- * 화면의 일정에 이 수업의 인원이 새 명단과 다르게 남는지. 대리 취소와 폐강은 끝날 때 일정도 함께 새로 읽게 하므로,
+ * 화면의 일정에 이 수업의 인원이 새 명단과 다르게 남는지. 대리 취소, 폐강, 수강권 회수는 끝날 때 일정도 새로 읽게 하므로,
  * 그 답을 기다리는 중이거나 이미 왔으면 더 읽지 않는다. 그 전부터 읽던 답은 옛것일 수 있어 새로 읽는다.
+ * 조회가 실패해도 isInvalidated가 true가 된다. 마지막 답이 실패였으면 변경 뒤의 읽기인지 다시 시도인지 알 수 없어 새로 읽는다.
  */
 function isScheduleBehind(centerId: string, { classId, confirmed, waiting }: Roster): boolean {
   const shown = queryClient.getQueryCache().findAll({
     type: 'active',
     predicate: ({ queryKey: [area, , , itsCenterId, name] }) => area === 'center' && itsCenterId === centerId && name === 'classes',
   })
-  return shown.some(({ state: { data, fetchStatus, isInvalidated } }) => {
-    if (fetchStatus === 'fetching') return !isInvalidated
+  return shown.some(({ state: { data, dataUpdatedAt, errorUpdatedAt, fetchStatus, isInvalidated } }) => {
+    if (fetchStatus === 'fetching') return !isInvalidated || errorUpdatedAt > dataUpdatedAt
     const row = (data as AdminClassList | undefined)?.classes.find((it) => it.classId === classId)
     return row !== undefined && (row.confirmedCount !== confirmed.length || row.waitingCount !== waiting.length)
   })

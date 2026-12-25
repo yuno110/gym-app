@@ -1,8 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
-import type { AdminClassListSuccess, PlatformCenterSuccess } from '../../contracts/generated/admin/types.gen.js'
+import type { AdminClassListSuccess, PlatformCenterSuccess, RosterSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { center, COACH, disconnect, HEAD, reject, succeed } from './fake/auth'
 import { openSwitch, staffCenter } from './fake/centers'
-import { adminClass, classList, held, serveAttendance, TEN, WEEK } from './fake/classes'
+import { adminClass, classList, FULL, held, rosterOf, serveAttendance, TEN, WEEK } from './fake/classes'
 import { serveClose } from './fake/close'
 import { DONE, holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { leaveTo } from './fake/frame'
@@ -394,6 +394,43 @@ test.describe('그사이 바뀜', () => {
     await reload(page).click()
     await expect(liveRow(page)).toContainText('6/8명')
     expect(fake.count(LIST_READ)).toBe(reads + 1)
+  })
+
+  test('일정을 읽지 못해 다시 시도하는 중에 명단의 인원이 바뀌어도, 늦게 온 옛 답이 남지 않는다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    fake.answers.list = reject(503, 'TEMPORARILY_UNAVAILABLE')
+    await openAsHead(page, server, { path: LIVE_PATH })
+    await expect(line(page, '한예제')).toBeVisible()
+    const old = held(succeed<AdminClassListSuccess>(classList(WEEK)))
+    fake.answers.list = old.answer
+    await button(page, '다시 시도').click()
+    await expect.poll(() => fake.count(LIST_READ)).toBe(2)
+    fake.answers.list = fake.usual.list
+    fake.cancelled.add('k7-b7')
+    await reload(page).click()
+    await expect(line(page, '한예제')).toHaveCount(0)
+    await expect(liveRow(page)).toContainText('7/8명')
+    old.release()
+    await page.waitForLoadState('networkidle')
+    await expect(liveRow(page)).toContainText('7/8명')
+    expect(fake.count(LIST_READ)).toBe(3)
+  })
+
+  test('확정은 그대로고 대기만 줄어도 일정의 대기 인원을 맞춘다', async ({ page, server }) => {
+    const fake = serveAttendance(server)
+    await openAsHead(page, server, { path: `/centers/c1/classes/${FULL.classId}?date=2027-01-12&view=day` })
+    const row = page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: FULL.title })
+    await expect(row).toContainText('대기 2/3명')
+    await expect(roster(page).getByText('조예시')).toBeVisible()
+    // 다른 화면에서 대기 하나가 취소됐다.
+    const now = { ...FULL, waitingCount: 1 }
+    fake.answers.list = succeed<AdminClassListSuccess>(classList([now]))
+    fake.answers.roster = succeed<RosterSuccess>(rosterOf(now))
+    await reload(page).click()
+    await expect(roster(page).getByText('조예시')).toHaveCount(0)
+    await expect(row).toContainText('대기 1/3명')
+    await expect(row).toContainText('8/8명')
+    expect(fake.count(LIST_READ)).toBe(2)
   })
 
   test('저장하는 사이 다른 줄의 다시 읽기로 줄이 먼저 빠져도 거절을 알린다', async ({ page, server }) => {
