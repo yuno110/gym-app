@@ -95,7 +95,10 @@ const isClock = (name: string): name is ClockKey => CLOCKS.some(({ key }) => key
 export type EditFill = {
   /** 종료를 고쳐 새로 정한 수업 길이(분). 고치지 않았으면 null이고 저장된 길이를 쓴다. */
   minutes: number | null
-  /** 시작이 비었거나 틀린 동안 종료를 직접 고쳤다. 길이를 모르므로 시작을 바로잡아도 종료를 그대로 둔다. */
+  /**
+   * 길이를 모르므로 시작을 고쳐도 종료를 그대로 둔다. 시작이 비었거나 틀린 동안 종료를 직접 고쳤거나, 저장된 시작이나
+   * 종료가 2000년보다 앞이다.
+   */
   endKept: boolean
   /** 시작을 옮기지 않았을 때의 네 시각. 직접 고친 값도 있다. 시작을 되돌리면 이 값으로 돌아온다. */
   clocks: Clocks
@@ -159,11 +162,12 @@ export function applyChanges(
   const moved = isStartMoved(form, cls)
   const timed = moved || differs(form, base, 'endDate') || differs(form, base, 'endTime')
   if (moved && startsAt) Object.assign(form, clocksOf(movedClocks(cls, startsAt), toField))
+  const minutes = timed ? (lengthOf(form) ?? before?.minutes ?? null) : null
   return {
     form,
     fill: {
-      minutes: timed ? (lengthOf(form) ?? before?.minutes ?? null) : null,
-      endKept: timed && (before?.endKept ?? false),
+      minutes,
+      endKept: (timed && (before?.endKept ?? false)) || (minutes ?? lengthOf(base)) === null,
       clocks: clocksOf(moved ? base : form),
     },
   }

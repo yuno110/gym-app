@@ -209,6 +209,8 @@ describe('검사는 합친 최종값으로 한다', () => {
     expect(problems({ endTime: '09:50' }, past)).toEqual({ endTime: '종료 시각은 시작 시각보다 뒤여야 해요.' })
     // 길이를 세지 않으므로 시작을 옮겨도 종료를 채우지 않는다.
     expect(edit([{ startDate: '2027-01-13' }], old)).toMatchObject({ endDate: '2027-01-14', endTime: '10:50' })
+    // 채운다고 말하지도 않는다.
+    for (const cls of [old, past]) expect(applyChanges({}, cls).fill.endKept).toBe(true)
   })
 
   test('바꾸지 않은 옛 제목과 강사는 막지 않는다', () => {
