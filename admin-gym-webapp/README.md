@@ -176,8 +176,8 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다. `routes.tsx`의 두 줄에 같은 컴포넌트를 `key` 없이 두어야 돌아왔을 때 목록의 검색어와 스크롤 자리가 남는다 |
 | 상세의 뒤로 가기 | `<DetailBack to={목록 주소} label="회원 목록으로" />`를 상세일 때만 그린다. 상단 바 왼쪽에 들어가고 1024px부터는 보이지 않는다. 휴대폰에서 하단 탭을 숨기는 수업 상세만 `hideTabs`를 준다 |
 | 목록의 한 줄 | `ListRow` 안에 `RowLink` 하나. 휴대폰은 카드, 600px부터는 구분선 있는 줄이고 줄 어디를 눌러도 열린다 |
-| 긴 목록 | `Paged`. `resetKey`에 조회 조건을 이어 준다. 조건이 바뀌면 처음 수로 돌아가고, 다시 읽기만 하면 펼친 만큼 남는다. 뒤로 왔을 때 보던 수를 되돌리려면 `onShow`로 받아 두었다가 `start`로 준다(`features/history`) |
-| 서버가 나눠 주는 목록 | `usePlatformPages`. 처음부터 읽을 때마다 새 번호를 준다. 이어 보기와 처음부터 다시 읽기, 실패를 따로 알려 준다(`features/account`) |
+| 긴 목록 | `Paged`. `resetKey`에 조회 조건을 이어 준다. 조건이 바뀌면 처음 수로 돌아가고, 다시 읽기만 하면 펼친 만큼 남는다. 뒤로 왔을 때 보던 수를 되돌리려면 `onShow`로 받아 두었다가 `start`로 준다(`features/history`). 받은 배열과 보일 수가 그대로면 같은 배열을 주므로 줄을 `memo`로 그릴 수 있다 |
+| 서버가 나눠 주는 목록 | `usePlatformPages`. 처음부터 읽을 때마다 새 번호를 준다. 이어 보기와 처음부터 다시 읽기, 실패를 따로 알려 준다(`features/account`). `rows`는 읽은 것이 바뀔 때만 새 배열이라, 줄이 많으면 그것으로 `useMemo`나 `memo`를 쓴다 |
 | 기간과 조건 고르기 | `PeriodFilter` 안에 `FilterSlot`. 기간의 검사는 `src/forms/period.ts`의 `addPeriodProblems`다. 처리 이력과 로그인 및 활동 기록이 함께 쓴다 |
 | 상세의 구역 | `Panel`. 예약이나 명단처럼 줄이 이어지면 `rows`를 준다. 휴대폰에서 그 줄들은 카드다 |
 | 휴대폰 카드를 펼치는 이름 | `ExpandButton`. 600px부터는 보이지 않으므로 이름을 글자로 따로 둔다 |
