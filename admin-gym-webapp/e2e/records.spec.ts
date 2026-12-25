@@ -1,3 +1,4 @@
+import { serveAccounts } from './fake/accounts'
 import { center, COACH, reject } from './fake/auth'
 import { formParts, serveCenters } from './fake/center-detail'
 import { MOCKUP_CENTERS, openSwitch, staffCenter } from './fake/centers'
@@ -248,7 +249,12 @@ test.describe('이어 보기', () => {
     next.release()
     await expect(it.rows).toHaveCount(400)
     await expect(it.times.nth(200)).toBeFocused()
-    await it.more.click()
+    // 버튼이 막히기 전에 잇달아 눌러도 한 번만 나간다.
+    await it.more.evaluate((button: HTMLElement) => {
+      button.focus()
+      button.click()
+      button.click()
+    })
     await expect(it.more).toHaveCount(0)
     await expect(it.rows).toHaveCount(400)
     await expect(it.times.nth(399)).toBeFocused()
@@ -529,16 +535,25 @@ test.describe('누가 언제 보는지', () => {
   })
 
   test('로그아웃하고 다른 계정으로 로그인하면 앞의 기록이 남지 않는다', async ({ page, server }) => {
+    serveAccounts(server)
     serveRecords(server)
     await openAsAppAdmin(page, server, { path: RECORDS })
     await expect(recordParts(page).rows).toHaveCount(7)
+    const kept = () =>
+      page.evaluate(async (path) => {
+        const { queryClient } = (await import(path)) as typeof import('../src/lib/query')
+        return queryClient.getQueryCache().getAll().map(({ queryKey }) => queryKey[2])
+      }, '/src/lib/query.ts')
+    expect(await kept()).toContain('loginHistory')
+    // 다른 화면으로 가기만 해도 읽은 것을 버린다.
+    await move(page, '/platform/accounts')
+    await expect(page.getByRole('heading', { name: '관리자 계정 목록' })).toBeVisible()
+    await expect.poll(kept).not.toContain('loginHistory')
+    await move(page, RECORDS)
+    await expect(recordParts(page).rows).toHaveCount(7)
     await logOut(page)
     await expect(loginId(page)).toBeVisible()
-    const kept = await page.evaluate(async (path) => {
-      const { queryClient } = (await import(path)) as typeof import('../src/lib/query')
-      return queryClient.getQueryCache().getAll().length
-    }, '/src/lib/query.ts')
-    expect(kept).toBe(0)
+    expect(await kept()).toEqual([])
     expect(await page.content()).not.toContain('2027-01-12 19:03')
   })
 
