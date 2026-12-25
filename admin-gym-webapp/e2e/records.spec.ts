@@ -151,6 +151,16 @@ test.describe('조건', () => {
     ])
   })
 
+  test('지난 기간을 골라 보고 있으면 날짜가 바뀌었다고 하지 않는다', async ({ page, server }) => {
+    serveRecords(server)
+    await openAsAppAdmin(page, server, { path: RECORDS })
+    const it = recordParts(page)
+    await it.to.fill('2027-01-11')
+    await it.submit.click()
+    await expect(it.rows).toHaveCount(5)
+    await expect(it.main).not.toContainText('날짜가 바뀌었어요')
+  })
+
   test('"기록 보기"는 고르기와 한 줄에 있으면 입력과 밑이 나란하고, 다음 줄로 가면 그 아래에 있다', async ({ page, server }) => {
     serveRecords(server)
     await openAsAppAdmin(page, server, { path: RECORDS })
@@ -278,6 +288,50 @@ test.describe('이어 보기', () => {
       `${WEEK}&beforeEventId=${rows[199]!.eventId}`,
       `${WEEK}&beforeEventId=${rows[399]!.eventId}`,
     ])
+  })
+
+  test('조건을 고르고 이어 보면 그 조건의 줄만 잇는다', async ({ page, server }) => {
+    const time = Date.parse('2027-01-12T19:00:00+09:00')
+    const rows = Array.from({ length: 900 }, (_, index) =>
+      activity(time - index * 60_000, index % 3 ? 'get_coach' : 'query_members', index % 2 ? 'c2' : 'c1'),
+    )
+    const logins = Array.from({ length: 500 }, (_, index) => login(time - index * 60_000, 'login_password', index % 2 ? 'failure' : 'success'))
+    const fake = serveRecords(server, { activities: rows, logins })
+    server.useCenters([staffCenter('c1'), staffCenter('c2')])
+    await openAsAppAdmin(page, server, { path: RECORDS })
+    const it = recordParts(page)
+    await it.outcome.selectOption('실패')
+    await it.submit.click()
+    await it.more.click()
+    await expect(it.rows).toHaveCount(250)
+    await expect(it.rows.filter({ hasText: '실패' })).toHaveCount(250)
+    const failed = logins.filter(({ outcome }) => outcome === 'failure')
+    expect(fake.asked.login.at(-1)).toBe(`${WEEK}&outcome=failure&beforeEventId=${failed[199]!.eventId}`)
+
+    await it.activity.click()
+    await it.center.selectOption('c1')
+    await it.operation.selectOption('코치 상세 보기')
+    await it.submit.click()
+    await expect(it.rows.first()).toContainText('코치 상세 보기가상 센터 c1')
+    await it.more.click()
+    await expect(it.rows).toHaveCount(300)
+    await expect(it.rows.filter({ hasText: '코치 상세 보기가상 센터 c1' })).toHaveCount(300)
+    const picked = rows.filter(({ centerId, operation }) => centerId === 'c1' && operation === 'get_coach')
+    expect(fake.asked.activity.at(-1)).toBe(`${WEEK}&centerId=c1&operation=get_coach&beforeEventId=${picked[199]!.eventId}`)
+  })
+
+  test('이어 읽는 사이 다른 칸으로 갔으면 초점을 빼앗지 않는다', async ({ page, server }) => {
+    serveRecords(server, { activities: many(250) })
+    await openAsAppAdmin(page, server, { path: RECORDS })
+    const it = recordParts(page)
+    await it.activity.click()
+    const next = server.hold('activity-history')
+    await it.more.click()
+    await next.arrived
+    await it.operation.focus()
+    next.release()
+    await expect(it.rows).toHaveCount(250)
+    await expect(it.operation).toBeFocused()
   })
 
   test('같은 시각의 줄이 쪽의 끝에 걸려도 빠지거나 겹치지 않고 온 차례대로 보인다', async ({ page, server }) => {

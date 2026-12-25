@@ -66,6 +66,20 @@ test.describe('목록', () => {
     await look(page, WIDTHS)
   })
 
+  test('고른 줄의 초록 표시는 1024px부터 희게 바뀌어 줄의 바탕에 묻히지 않는다', async ({ page, server }) => {
+    serveAccounts(server)
+    await open(page, server, headPath('c1'))
+    const row = accountRows(page).filter({ has: page.locator('[aria-current=true]') })
+    const other = accountRows(page).filter({ hasText: headId('c3') })
+    const [white, green] = ['rgb(255, 255, 255)', 'rgb(221, 242, 236)']
+    for (const [width, back, chip] of [[1024, green, white], [1440, green, white]] as const) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(row).toHaveCSS('background-color', back)
+      await expect(row.locator('[data-chip=accent]')).toHaveCSS('background-color', chip)
+      await expect(other.locator('[data-chip=accent]')).toHaveCSS('background-color', green)
+    }
+  })
+
   test('AW-74 list-search: 아이디로만 찾고, 없으면 검색어를 지우게 한다', async ({ page, server }) => {
     serveAccounts(server)
     await open(page, server, ACCOUNTS_PATH)
