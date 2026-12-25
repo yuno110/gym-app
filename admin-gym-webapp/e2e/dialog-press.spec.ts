@@ -11,6 +11,7 @@ import { holdParts, parts as passParts, passPath, serveRevoke } from './fake/pas
 import { drawn, findOverlap, freezeAfterClick, handStops, pressTwice } from './fake/press'
 import { parts as reviewParts, useRequests } from './fake/requests'
 import { openAsHead } from './fake/session'
+import { RULES_PATH, rulesParts, serveSettings } from './fake/settings'
 import { box, detailParts, detailPath, serveCoaches } from './fake/staff'
 import { deleteButton, editPath, runDelete, serveTemplates } from './fake/templates'
 import { expect, test } from './fake/test'
@@ -224,6 +225,24 @@ for (const [deed, width, height, overlaps] of [
     const parts = detailParts(page)
     const runButton = parts[dialog].getByRole('button', { name: run, exact: true })
     await pressThrough(page, { opener: parts[opener], run: runButton, sent: () => fake.did(deed).length }, overlaps)
+  })
+}
+
+// 저장을 누르면 먼저 다시 읽고, 그대로일 때 확인창이 나온다. 둘째 누름이 읽는 사이에 올 수도 창이 나온 뒤에 올 수도 있다.
+for (const [width, height, overlaps] of [
+  [640, 360, true],
+  [700, 500, false],
+  [1440, 900, false],
+  [360, 760, false],
+] as const) {
+  test(`AW-50 ask ${width}x${height}: 저장을 두 번 눌러도 확인창에서 멈춘다`, async ({ page, server }) => {
+    const fake = serveSettings(server)
+    await page.setViewportSize({ width, height })
+    await openAsHead(page, server, { path: RULES_PATH })
+    const { cancel, submit, ask } = rulesParts(page)
+    await cancel.fill('180')
+    const run = ask.getByRole('button', { name: '저장', exact: true })
+    await pressThrough(page, { opener: submit, run, sent: () => fake.saved.length }, overlaps)
   })
 }
 
