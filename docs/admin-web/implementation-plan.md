@@ -556,7 +556,8 @@ type Outcome<R> =
 |---|---|---|---|
 | `AppFrame`, `TopBar`, `Rail`, `SubNav`, `TabBar`, `Drawer` | 화면 틀 | 1-4 | 로그인 전, 필수 변경, 담당 센터 없음(AW-03)을 뺀 모두. AW-03은 `TopBar`와 `AccountMenu`만 쓴다 |
 | `FixList` | 로그인 부품의 폼에서 "고칠 곳이 있어요" 요약. 입력 화면은 `ErrorSummary`를 쓴다 | 7-4 | AW-04의 필수 변경, 비밀번호 변경, OTP 다시 등록 |
-| `useCloseOnLeave`, `useWipe` | 비밀번호를 받는 창을 떠나면 닫기, 닫으면 칸과 메모리 비우기 | 7-4 | AW-04 |
+| `useCloseOnLeave`, `useWipe` | 비밀번호를 받는 창을 떠나면 닫기, 창이 닫히거나 폼이 사라지면 칸과 메모리 비우기 | 7-4 | AW-04. `useWipe`는 AW-01도 |
+| `QrImage` | 인증 앱의 등록 QR. 사라지면 메모리에도 남지 않는다 | 7-5 | AW-01, AW-04 |
 | `CenterSwitch` | 앱 관리자 모드, 대상 센터, 전환 | 1-4, 동작 1-5 | 센터 화면 전부 |
 | `AccountMenu` | 계정 메뉴 | 1-4 | 모두 |
 | `ActionButton`, `Notice`, `Spinner` | 버튼, 안내 상자, 돌아가는 표시 | 1-3 | 모든 화면 |

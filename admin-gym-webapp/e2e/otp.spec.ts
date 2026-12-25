@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
 import { APP_ADMIN, disconnect, NEW_APP_ADMIN, notOurs, reject, type FakeAuth } from './fake/auth'
+import { inHeap } from './fake/heap'
 import { button, CODE, code, loginId, password, PASSWORD, submitLogin } from './fake/login'
+import { FAKE_QR_PNG } from './fake/qr'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
 const LOST_PHONE = '휴대폰을 쓸 수 없을 때로그인할 수 없으면 서버에서 인증 앱 등록을 초기화해야 해요.'
@@ -290,4 +292,44 @@ test('AW-01 otp: 처음부터 다시 로그인하기와 새로고침은 아이�
   await page.reload()
   await expect(loginId(page)).toHaveValue('')
   expect(server.calls()).toEqual(['refresh', 'login', 'login', 'refresh'])
+})
+
+test.describe('메모리', () => {
+  // 떼어 낸 칸은 업무 화면의 부품(steady-press.ts)이 마지막 누름과 함께 붙들고 있다. 업무 화면을 바꿔 놓으면 그 부품이 없어 언제나 통과한다.
+  test.use({ workScreens: true })
+
+  const MARKED = '738159'
+
+  test('AW-01 qr, otp: 앞서 그린 화면이 붙들고 있는 메모리에도 비밀번호, QR, 번호가 남지 않는다', async ({ page, server }) => {
+    test.setTimeout(60_000)
+    server.use(NEW_APP_ADMIN)
+    await page.goto('/login')
+    await loginId(page).click()
+    await page.keyboard.type('example-admin')
+    await password(page).click()
+    await page.keyboard.type(PASSWORD)
+    await button(page, '로그인').click()
+    await expect(page.getByRole('img', { name: '등록 QR' })).toBeVisible()
+    // 있을 때는 찾아야, 사라진 뒤 없다는 것을 믿을 수 있다.
+    expect(await inHeap(page, FAKE_QR_PNG)).toBe(true)
+    await button(page, '번호 입력하기').click()
+    await expect(code(page)).toBeFocused()
+    for (const secret of [PASSWORD, FAKE_QR_PNG]) expect(await inHeap(page, secret), secret).toBe(false)
+    await page.keyboard.type(MARKED)
+    expect(await inHeap(page, MARKED)).toBe(true)
+    await button(page, '확인').click()
+    await expect(page.getByRole('heading', { name: '센터 목록' })).toBeVisible()
+    for (const secret of [PASSWORD, FAKE_QR_PNG, MARKED]) expect(await inHeap(page, secret), secret).toBe(false)
+  })
+
+  test('AW-01 otp: 번호를 적다 처음부터 다시 하면 번호가 메모리에도 남지 않는다', async ({ page, server }) => {
+    test.setTimeout(60_000)
+    await openCode(page, server)
+    await code(page).click()
+    await page.keyboard.type(MARKED)
+    expect(await inHeap(page, MARKED)).toBe(true)
+    await button(page, '처음부터 다시 로그인하기').click()
+    await expect(loginId(page)).toBeFocused()
+    expect(await inHeap(page, MARKED)).toBe(false)
+  })
 })

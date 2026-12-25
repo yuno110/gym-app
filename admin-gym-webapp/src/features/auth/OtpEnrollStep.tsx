@@ -2,6 +2,7 @@ import { ActionButton } from '@/ui/ActionButton'
 import { Notice } from '@/ui/Notice'
 import { Spinner } from '@/ui/Spinner'
 import { LoginCard, LostPhoneHelp } from './LoginCard'
+import { QrImage } from './QrImage'
 import type { Qr } from './use-login'
 
 const FAILED_ID = 'login-qr-failed'
@@ -23,7 +24,7 @@ export function OtpEnrollStep({ qr, onAgain, onNext }: Props) {
         {qr.state !== 'failed' && (
           <div className="mx-auto grid size-50 place-items-center overflow-hidden rounded-gym-16 border-gym-control border-gym-line bg-gym-surface text-gym-muted">
             {qr.state === 'ready' ? (
-              <img src={`data:image/png;base64,${qr.png}`} alt="등록 QR" className="size-full object-contain" />
+              <QrImage qr={qr} alt="등록 QR" />
             ) : (
               <p role="status">
                 <Spinner />
