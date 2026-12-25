@@ -202,7 +202,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 짧은 상태 표시 | `Chip` |
 | 이름과 값의 짝 | `FactGrid`. 확인창의 `facts`와 같은 모양이다. 값 아래의 흐린 설명은 `help`로 준다. 이름이 길어 줄이 바뀌면 `fit`을 준다. 값을 눌러 다른 화면으로 가면 `to`에 주소를 준다 |
 
-- 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`, 휴대폰에서도 작은 창은 `SmallDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
+- 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`, 휴대폰에서도 작은 창은 `SmallDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`, 틀의 메뉴(옆 메뉴, 계정, 센터 전환)를 여닫을 때는 `useMenuOpen`(`src/frame/use-menu-open.ts`)을 쓴다. `useMenuOpen`은 연 채로 주소가 바뀌면 메뉴를 닫고, 다른 화면으로 옮겨 갔으면 초점을 새 화면에 맡긴다.
 - 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID와, 수업 일정·상세·수정 주소의 `date`(YYYY-MM-DD)·`view`(`day`, `week`)는 뺀다). `look(page)`은 폭마다 넘침(따로 스크롤하는 자리의 안쪽까지), 누르는 영역 44px, axe를 본다.
 - 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. 소속 확인이 끝나 화면이 열릴 때까지 기다려 준다. `openAsAppAdminInCenter`는 센터 목록에서 c1을 눌러 들어간다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
 - 화면을 그리다 멈추면 `src/app/StoppedPage.tsx`가 나온다. 화면은 할 일이 없다. `AppFrame` 바로 안에 줄을 더하면 `errorElement: <ScreenStopped />`를 주어 메뉴를 남긴다. 멈추는 시험은 `e2e/fake/stop.ts`의 `canStop`과 `stop`으로 하고, 콘솔에 나와야 하는 것은 `test.use({ expectedLogs })`에 적는다. 제품 코드에 일부러 멈추는 길을 두지 않는다.

@@ -14,6 +14,7 @@ import { PAGE_DIALOG_BUTTON } from '@/ui/dialog-look'
 import { MENU_ITEM } from '@/ui/menu-item-look'
 import { MenuPanel } from '@/ui/MenuPanel'
 import { PageDialog } from '@/ui/PageDialog'
+import { useMenuOpen } from './use-menu-open'
 
 const NOTE = 'px-gym-12 py-gym-8 text-gym-small-13 text-gym-muted'
 
@@ -26,13 +27,11 @@ type Props = {
 /** AW-04 계정 메뉴. 본인을 확인하기 전에는 비밀번호와 인증 앱을 바꿀 수 없다. */
 export function AccountMenu({ loginId, isAppAdmin }: Props) {
   const button = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, leave: leaveScreen, returnsFocus } = useMenuOpen()
   const [forgot, setForgot] = useState(false)
   /** 내 비밀번호나 인증 앱을 바꾸는 창 */
   const [changing, setChanging] = useState<'password' | 'otp' | null>(null)
   const [asking, setAsking] = useState(false)
-  /** 다른 화면으로 옮겨 가며 닫는 중. 초점은 새 화면의 제목이 받는다. */
-  const leaving = useRef(false)
   const running = useCommands(hasRunning)
   const losesInput = useLeaving(hasOtherInput)
   const { busy, run } = useOneAtATime()
@@ -63,12 +62,9 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
         label="계정"
         align="end"
         open={open}
-        onOpenChange={(next) => {
-          leaving.current = false
-          setOpen(next)
-        }}
+        onOpenChange={setOpen}
         // 창을 열려고 닫은 것이면 초점은 창이 받는다.
-        finalFocus={() => !forgot && !asking && !changing && !leaving.current}
+        finalFocus={() => !forgot && !asking && !changing && returnsFocus}
         className="sm:w-70"
         trigger={
           <ActionButton
@@ -107,14 +103,7 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
           </button>
         )}
         {isAppAdmin && (
-          <Link
-            to="/account/records"
-            className={MENU_ITEM}
-            onClick={() => {
-              leaving.current = true
-              setOpen(false)
-            }}
-          >
+          <Link to="/account/records" className={MENU_ITEM} onClick={leaveScreen}>
             로그인 및 활동 기록
           </Link>
         )}

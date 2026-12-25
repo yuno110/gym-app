@@ -1,14 +1,14 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { ACCOUNTS_PATH, serveAccounts } from './fake/accounts'
 import type { FakeAuth } from './fake/auth'
 import { serveCenters } from './fake/center-detail'
 import { serveClasses } from './fake/classes'
-import { menus, move } from './fake/frame'
+import { accountButton, leaveTo, menus, move } from './fake/frame'
 import { button } from './fake/login'
 import { crowd, useMembers as serveMembers } from './fake/members'
 import { LIST as NOTICES, serveNotices } from './fake/notices'
 import { useRequests as serveRequests } from './fake/requests'
-import { openAsAppAdmin, openAsHead } from './fake/session'
+import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { COACHES_PATH, serveCoaches } from './fake/staff'
 import { expect, test } from './fake/test'
 
@@ -133,10 +133,86 @@ for (const [name, path, label, serve] of [
   })
 }
 
+/** 틀의 메뉴마다 여는 버튼, 열린 것, 그것이 있는 폭 */
+const FRAME_MENUS: { name: string; width: number; opener: (page: Page) => Locator; opened: (page: Page) => Locator; open?: typeof openAsAppAdminInCenter }[] = [
+  { name: '메뉴 서랍', width: 768, opener: (page) => menus(page).drawerButton, opened: (page) => menus(page).drawer },
+  ...[360, 768, 1440].map((width) => ({ name: `계정 메뉴(${width}px)`, width, opener: accountButton, opened: accountMenu })),
+  { name: '센터 전환', width: 1440, opener: centerButton, opened: centerMenu, open: openAsAppAdminInCenter },
+]
+
+for (const { name, width, opener, opened, open = openAsHead } of FRAME_MENUS) {
+  test(`${name}: 상세에서 연 채 브라우저의 뒤로 가기를 누르면 닫히고 목록의 제목이 초점을 받는다`, async ({ page, server }) => {
+    serveMembers(server)
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, server, { path: MEMBERS })
+    await rowLinks(page, '회원 목록').first().click()
+    await expect(detailTitle(page)).toBeFocused()
+    const address = page.url()
+    await opener(page).click()
+    await expect(opened(page)).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL(MEMBERS)
+    await expect(opened(page)).toHaveCount(0)
+    await expect(title(page, '회원 목록')).toBeFocused()
+    // 닫힌 메뉴의 뒤가 아니라 돌아온 목록에서 이어진다.
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('region', { name: '회원 목록' }).locator(':focus')).toHaveCount(1)
+
+    // 앞으로 가기도 같다. 상세의 제목이 받는다.
+    await opener(page).click()
+    await expect(opened(page)).toBeVisible()
+    await page.goForward()
+    await expect(page).toHaveURL(address)
+    await expect(opened(page)).toHaveCount(0)
+    await expect(detailTitle(page)).toBeFocused()
+  })
+}
+
+test('같은 화면에서 날짜만 되돌아가면 메뉴가 닫히고 연 버튼이 초점을 받는다', async ({ page, server }) => {
+  serveClasses(server)
+  await openAsHead(page, server, { path: DAY })
+  await move(page, DAY.replace('01-12', '01-13'))
+  await expect(page.getByLabel('날짜 고르기')).toHaveValue('2027-01-13')
+  await accountButton(page).click()
+  await expect(accountMenu(page)).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(DAY)
+  await expect(accountMenu(page)).toHaveCount(0)
+  await expect(accountButton(page)).toBeFocused()
+})
+
+test('적던 것이 있으면 메뉴를 연 채 뒤로 가도 먼저 묻고, 나가면 메뉴도 닫힌다', async ({ page, server }) => {
+  serveNotices(server)
+  await page.setViewportSize({ width: 768, height: 800 })
+  await openAsHead(page, server, { path: NOTICES })
+  await move(page, `${NOTICES}/new`)
+  await expect(title(page, '공지 작성')).toBeVisible()
+  await page.getByLabel(/^제목/).fill('적던 제목')
+  await menus(page).drawerButton.click()
+  await expect(menus(page).drawer).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('dialog', { name: '입력한 내용이 사라져요' })).toBeVisible()
+  await expect(page).toHaveURL(`${NOTICES}/new`)
+  await leaveTo(page, title(page, '공지 목록'))
+  await expect(page).toHaveURL(NOTICES)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(title(page, '공지 목록')).toBeFocused()
+})
+
 async function openFromMore(page: Page, server: FakeAuth, path: string) {
   await openAsHead(page, server, { path: '/centers/c1/more' })
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await move(page, path)
+}
+
+function accountMenu(page: Page) {
+  return page.getByRole('dialog', { name: '계정' })
+}
+function centerButton(page: Page) {
+  return page.getByRole('button', { name: /센터 전환$/ })
+}
+function centerMenu(page: Page) {
+  return page.getByRole('dialog', { name: '센터 전환' })
 }
 
 const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1, includeHidden: true })
