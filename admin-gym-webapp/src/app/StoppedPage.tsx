@@ -59,15 +59,13 @@ function Reopenable() {
   const navigate = useNavigate()
   const home = useSession((state) => entryPath(state.view)) ?? '/'
   return (
-    // 다시 열었는데 또 멈추면 새로 그려, 제목이 초점을 받고 다시 읽힌다.
     <Stopped
-      key={location.key}
       lines={['이 화면을 다시 열어 주세요. 계속 안 되면 첫 화면으로 가거나 새로고침해 주세요.']}
       actions={
         <>
           <ActionButton
             tone="primary"
-            // 같은 주소로 다시 옮기면 라우터가 멈춘 것을 거두고 처음부터 그린다.
+            // 같은 주소로 다시 옮기면 라우터가 멈춘 것을 거두고 처음부터 그린다. 또 멈추면 이 화면도 새로 그려져 제목이 초점을 받는다.
             onClick={() => void navigate(location, { replace: true, state: location.state })}
           >
             이 화면 다시 열기

@@ -8,7 +8,7 @@ import { drawn } from './fake/press'
 import { comeBack, leaveSite } from './fake/restored'
 import { everythingKept, unseen } from './fake/secret'
 import { openAsHead } from './fake/session'
-import { COACHES_PATH, listTitle, makeCoach, NEW_PATH, passwordOf, secret, serveCoaches } from './fake/staff'
+import { closeSecret, COACHES_PATH, listTitle, makeCoach, NEW_PATH, passwordOf, secret, serveCoaches } from './fake/staff'
 import { canStop, stop } from './fake/stop'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 import { ASK, askIssue, dialog, fillIssue, run, TRY, tryTitle } from './fake/try'
@@ -297,13 +297,24 @@ for (const [when, file, name] of [
     await move(page, COACHES_PATH)
     await expect(listTitle(page)).toBeFocused()
     await expect(unseen(page)).toContainText('example-coach-5')
-    // 다음에 멈출 때 지난 비밀번호를 다시 말하지 않는다.
-    if (name !== 'Coaches') return
-    await stop(page, name)
-    await expect(title(page)).toBeFocused()
-    await expect(passwordNote(page)).toHaveCount(0)
   })
 }
+
+test('임시 비밀번호를 옮겨 적고 닫은 뒤에 멈추면 비밀번호를 말하지 않는다', async ({ page, server }) => {
+  await canStop(page, 'features/staff/CoachesPage.tsx', 'Coaches')
+  serveCoaches(server)
+  await openAsHead(page, server, { path: NEW_PATH })
+  await makeCoach(page, 'example-coach-5')
+  await drawn(secret(page))
+  await closeSecret(page)
+  await expect(secret(page)).toHaveCount(0)
+  await stop(page, 'Coaches')
+  await expect(title(page)).toBeFocused()
+  await expect(passwordNote(page)).toHaveCount(0)
+  await stop(page)
+  await reopen(page).click()
+  await expect(unseen(page)).toHaveCount(0)
+})
 
 test('앱의 파일을 읽지 못하면 10초 뒤 새로고침하라고 알리고, 읽으면 보이지 않는다', async ({ page, server }) => {
   const notStarted = page.locator('#not-started')
