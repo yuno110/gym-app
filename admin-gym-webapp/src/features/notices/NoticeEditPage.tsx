@@ -162,7 +162,7 @@ function EditForm({ notice, denied, detail, waited, reread }: FormProps) {
     if (restored) dropNotice(restored)
   }, [restored])
   /** 기다리던 앞의 저장이 거절됐다. 저장하려던 글을 채우고, 여기서 다시 저장할 때까지 까닭을 알린다. */
-  const [refused] = useState(() => {
+  const [refused, setRefused] = useState(() => {
     const it = waited && !restored ? readNotice(centerId, { task: 'refused-update', announcementId }) : undefined
     return it?.code === undefined ? undefined : { form: it.form, state: refusedState(it.code) }
   })
@@ -190,6 +190,12 @@ function EditForm({ notice, denied, detail, waited, reread }: FormProps) {
   useLayoutEffect(() => {
     if (unknown) onUnknown()
   }, [unknown])
+
+  /** 틀린 칸이 있어 보내지 않았다. 앞의 거절 안내를 거두고 고칠 곳만 보인다. */
+  function dropProblem() {
+    setRefused(undefined)
+    command.reset()
+  }
 
   const handling = state.kind === 'rejected' ? errorHandling(state.code) : null
   const recheck = useEffectEvent(() => {
@@ -235,7 +241,7 @@ function EditForm({ notice, denied, detail, waited, reread }: FormProps) {
         busy={running}
         onSubmit={(event) => {
           if (isOpening()) event.preventDefault()
-          else void handleSubmit((values) => command.run(update(centerId, announcementId, values)))(event)
+          else void handleSubmit((values) => command.run(update(centerId, announcementId, values)), dropProblem)(event)
         }}
       >
         <ErrorSummary control={control} setFocus={setFocus} />

@@ -261,6 +261,11 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
   function keepProblem() {
     if (state.kind === 'busy' || state.kind === 'rejected') setProblem(state)
   }
+  /** 틀린 칸이 있어 보내지 않았다. 앞의 거절 안내를 거두고 고칠 곳만 보인다. */
+  function dropProblem() {
+    setProblem(null)
+    command.reset()
+  }
   const running = state.kind === 'running'
 
   /** 칸을 채운 수업 */
@@ -405,7 +410,7 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
             busy={running}
             onSubmit={(event) => {
               if (isOpening()) event.preventDefault()
-              else void handleSubmit(save)(event)
+              else void handleSubmit(save, dropProblem)(event)
             }}
           >
             <ErrorSummary control={control} setFocus={setFocus} />

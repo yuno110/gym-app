@@ -289,6 +289,27 @@ test.describe('AW-29 등록', () => {
     await expect(toast(page, '템플릿을 등록했어요')).toBeVisible()
   })
 
+  test('거절된 뒤 틀린 칸이 있는 채 등록을 누르면 앞의 안내를 거두고 고칠 곳만 보인다', async ({ page, server }) => {
+    const fake = serveTemplates(server)
+    fake.answers.create = reject(400, 'INVALID_INPUT')
+    await openAsHead(page, server, { path: NEW })
+    await fill(page, FILLED)
+    await submit(page).click()
+    await expect(alert(page, '등록하지 못했어요')).toBeVisible()
+    const name = page.getByLabel(/^템플릿 이름/)
+    await name.fill('')
+    await submit(page).click()
+    await expect(alert(page, '고칠 곳이 있어요')).toBeFocused()
+    await expect(main(page).getByRole('alert')).toHaveCount(1)
+    await expect(submit(page)).not.toHaveAccessibleDescription(/등록하지/)
+    await name.fill(FILLED.name!)
+    await expect(main(page).getByRole('alert')).toHaveCount(0)
+    fake.answers.create = fake.usual.create
+    await pressSettles(page)
+    await submit(page).click()
+    await expect(toast(page, '템플릿을 등록했어요')).toBeVisible()
+  })
+
   test('new-unknown: 결과를 모르면 이름이 같은 등록만 막고, 다른 이름은 등록한다', async ({ page, server }) => {
     const fake = serveTemplates(server)
     fake.answers.create = disconnect

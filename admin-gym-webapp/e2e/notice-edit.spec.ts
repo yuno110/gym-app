@@ -256,6 +256,38 @@ test('AW-41 edit-invalid, edit-error: 빈 칸은 보내지 않고, 400과 503이
   expect(ids).toHaveLength(5)
 })
 
+/** 틀린 칸이 있는 채 저장을 누르면 앞의 거절 안내를 거두고 고칠 곳만 보인다. 고쳐도 돌아오지 않는다. */
+async function expectOnlySummary(page: Page) {
+  await edit(page).title.fill(' ')
+  await edit(page).submit.click()
+  await expect(problem(page)).toHaveText('고칠 곳이 있어요제목을 입력해 주세요.')
+  await expect(problem(page)).toBeFocused()
+  await expect(edit(page).submit).not.toHaveAccessibleDescription(/저장하지|문제가/)
+  await edit(page).title.fill(EDITED.title)
+  await expect(problem(page)).toHaveCount(0)
+}
+
+test('거절된 뒤 틀린 칸이 있는 채 저장을 누르면 앞의 안내를 거두고 고칠 곳만 보인다', async ({ page, server }) => {
+  const fake = serveNotices(server)
+  await openAsHead(page, server, { path: EDIT })
+  await change(page)
+  fake.answers.save = reject(400, 'INVALID_INPUT')
+  await edit(page).submit.click()
+  await expect(problem(page)).toContainText('저장하지 못했어요')
+  await expectOnlySummary(page)
+  await pressSettles(page)
+  fake.answers.save = fake.save
+  await edit(page).submit.click()
+  await expect(page).toHaveURL(DETAIL)
+})
+
+test('기다린 앞의 저장이 거절됐다는 안내도 틀린 칸이 있는 채 저장을 누르면 거둔다', async ({ page, server }) => {
+  const { held } = await waitForSave(page, server, () => reject(400, 'INVALID_INPUT'))
+  held.release()
+  await expect(problem(page)).toContainText('저장하지 못했어요')
+  await expectOnlySummary(page)
+})
+
 test('AW-41 edit-lost, AW-42 detail-unknown-out: 결과를 모르면 상세에서 지금 내용을 보이고, 수정을 누르면 고치던 것을 채워 다시 저장한다', async ({
   page,
   server,

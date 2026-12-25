@@ -878,6 +878,45 @@ test.describe('거절과 결과 모름', () => {
     })
   }
 
+  test('거절된 뒤 틀린 칸이 있는 채 저장을 누르면 앞의 안내를 거두고 고칠 곳만 보인다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    const summary = alert(page, '고칠 곳이 있어요')
+    async function expectOnlySummary() {
+      await fill(page, { title: '' })
+      await saveButton(page).click()
+      await expect(summary).toBeFocused()
+      await expect(pane(page).getByRole('alert')).toHaveCount(1)
+      await expect(saveButton(page)).not.toHaveAccessibleDescription(/저장하지|문제가/)
+    }
+    // 확인창 없이 저장한 때
+    fake.editReply = reject(400, 'INVALID_INPUT')
+    await fill(page, { title: '바꾼 제목' })
+    await saveButton(page).click()
+    await expectTold(page, '저장하지 못했어요', INVALID)
+    await expectOnlySummary()
+    await look(page, WIDTHS)
+    await resize(page, 1440)
+
+    // 확인창을 닫아 남은 안내도 같다. 고친 뒤에도 돌아오지 않는다.
+    await fill(page, { title: '바꾼 제목' })
+    fake.editReply = unavailable
+    await askMove(page)
+    await run(page).click()
+    await expect(confirm(page).getByRole('alert')).toHaveText(`잠시 문제가 생겼어요${LATER}`, { timeout: 10_000 })
+    await confirm(page).getByRole('button', { name: '닫기', exact: true }).last().click()
+    await expectTold(page, '잠시 문제가 생겼어요', LATER)
+    await expectOnlySummary()
+    await fill(page, { title: '바꾼 제목' })
+    await expect(pane(page).getByRole('alert')).toHaveCount(0)
+    fake.editReply = null
+    await handStops(page)
+    await saveButton(page).click()
+    await drawn(confirm(page))
+    await run(page).click()
+    await expect(toast(page)).toBeVisible()
+  })
+
   // 앞의 까닭은 다시 보내는 순간 버린다. 남겨 두면 결과를 모르던 것이 저장된 것으로 풀렸을 때 다시 나온다.
   test('거절된 뒤 다시 보낸 것의 결과를 몰랐다가 저장된 것을 알면 앞의 "저장하지 못했어요"가 다시 나오지 않는다', async ({ page, server }) => {
     const fake = serveEdit(server)
