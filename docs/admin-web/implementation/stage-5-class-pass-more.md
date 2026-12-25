@@ -22,7 +22,7 @@
 | [5-5](#t5-5) | 개설에 템플릿 불러오기 | 5-4 | AW-21 |
 | [5-6](#t5-6) | 실제 서버로 처음부터 끝까지 | 5-1~5-5 | 위 전부 |
 
-5-1과 5-2는 검증을 통과했다. 5-3은 구현했고 검증 중이다. 5-4~5-6은 시작 전이다. 단계 4는 실제 서버 확인(4-6)까지 끝나 이 단계의 브랜치에 모두 들어 있다.
+5-1과 5-2는 검증을 통과했다. 5-3은 구현했고 검증 중이다. 5-4는 구현했고 검증 전이다. 5-5와 5-6은 시작 전이다. 단계 4는 실제 서버 확인(4-6)까지 끝나 이 단계의 브랜치에 모두 들어 있다.
 
 수강권(5-1, 5-2)과 수업(5-3~5-5)은 나란히 할 수 있다. 5-3과 5-4는 `ClassFields.tsx`를 함께 쓰므로 차례로 한다.
 
@@ -143,7 +143,7 @@
 
 **상태** · 구현했다(2026-12-25). 독립 검증과 실제 서버 확인(5-6)이 남았다.
 
-**만든 파일** · `src/features/classes/ClassEditPage.tsx`(화면), `class-patch.ts`(보낼 값과 검사), `use-class-update.ts`(거절의 까닭, 다른 변경과 서로 막기), `class-edit-draft.ts`(권한을 다시 확인하는 동안 고치던 칸 맡기), `ManageLink.tsx`(정지 센터에서 막히는 링크 버튼). 고친 파일은 `ClassDetail.tsx`, `ClassInfo.tsx`(수정 버튼. 수업 관리가 있고 폐강·종료되지 않은 수업에만. 좁은 화면은 더보기 안), `SchedulePage.tsx`, `ClassNewLink.tsx`, `ClassFields.tsx`, `classes-queries.ts`, `end-time.ts`와 `src/forms`의 칸
+**만든 파일** · `src/features/classes/ClassEditPage.tsx`(화면), `class-patch.ts`(보낼 값과 검사), `use-class-update.ts`(거절의 까닭, 다른 변경과 서로 막기), `class-edit-draft.ts`(권한을 다시 확인하는 동안 고치던 칸 맡기. 맡는 일은 5-4에서 `src/forms/refused-input.ts`로 뺐다), `ManageLink.tsx`(정지 센터에서 막히는 링크 버튼. 5-4에서 `src/ui`로 옮겼다). 고친 파일은 `ClassDetail.tsx`, `ClassInfo.tsx`(수정 버튼. 수업 관리가 있고 폐강·종료되지 않은 수업에만. 좁은 화면은 더보기 안), `SchedulePage.tsx`, `ClassNewLink.tsx`, `ClassFields.tsx`, `classes-queries.ts`, `end-time.ts`와 `src/forms`의 칸
 
 **부를 API** · `updateClass` PATCH `…/classes/{classId}`, 수업 관리. 현재값은 `listAdminClasses`의 `classIds` 한 건, 종류는 `listClassTypes`.
 
@@ -195,7 +195,11 @@
 | 문구 | [AW-28](../flows/temp-phrases.md#수업-템플릿-목록-aw-28), [AW-29](../flows/temp-phrases.md#수업-템플릿-등록수정-aw-29) |
 | 명세 | [TT 4.1절](../screen-specs-class-templates.md#aw-28), [TT 4.2절](../screen-specs-class-templates.md#aw-29) |
 
-**만들 파일** · `src/features/class-templates/TemplatesPage.tsx`, `TemplateFormPage.tsx`, `template-form.ts`, `templates-queries.ts`
+**상태** · 구현했다(2026-12-25). 독립 검증과 실제 서버 확인(5-6)이 남았다.
+
+**만든 파일** · `src/features/class-templates/`의 `TemplatesPage.tsx`(목록), `TemplateFormPage.tsx`(등록과 수정의 화면, 현재값 읽기), `TemplateEditor.tsx`(칸과 저장), `DeleteTemplate.tsx`(삭제 구역과 확인창), `template-form.ts`(검사, 바뀐 것 견주기, 보낼 값), `use-template-check.ts`(409의 까닭), `templates-queries.ts`
+
+**옮긴 것** · 5-3과 단계 4에서 만든 것을 함께 쓰려고 업무 폴더 밖으로 옮겼다. 동작은 그대로다. `src/access/use-target-check.ts`(공지의 `use-notice-check.ts`), `src/ui/ManageLink.tsx`, `src/forms/refused-input.ts`(`class-edit-draft.ts`의 맡는 일), `src/lib/datetime.ts`의 `lengthLabel`. `ClassFields.tsx`에는 강사 칸의 도움말과 종류를 바꿀 수 없는 까닭을 쓰는 곳에서 줄 수 있게 했다.
 
 **부를 API** · 모두 수업 관리(`class_manage`). 정지 센터에서도 조회는 된다.
 
@@ -224,7 +228,23 @@
 
 **완료 기준** · 해당 상태가 모두 나온다. 바꾸지 않은 값까지 아홉 값이 간다. 바꾼 칸이 없으면 저장이 막히고 되돌리면 다시 막힌다. PC는 표, 휴대폰은 카드다.
 
-**시험** · Vitest: 비운 값의 본문, 소요 시간 합치기(0분, 1,440분, 1,441분). Playwright: 이미 지워진 템플릿, 종류 읽기 실패, 결과 모름 셋.
+**시험** · Vitest: 비운 값의 본문, 소요 시간 합치기(0분, 1,440분, 1,441분)(`template-form.test.ts`). Playwright: 이미 지워진 템플릿, 종류 읽기 실패, 결과 모름 셋, 처리 중에 나갔다 돌아오기(`e2e/templates.spec.ts`).
+
+**구현하며 정한 것** · 문구는 [temp-phrases](../flows/temp-phrases.md#템플릿을-저장하거나-삭제하지-못함-aw-28-aw-29)에 있다.
+
+- 시안의 목록에 있는 "이 템플릿으로 개설"은 두지 않았다. 5-5가 붙인다. 자리는 `TemplatesPage.tsx`의 줄마다 "수정"의 왼쪽이고, 휴대폰에서는 그 버튼이 남은 폭을 채운다.
+- 바꾼 것이 있는지는 저장될 뜻으로 견준다 [제안]. 공백뿐인 강사는 비운 것과 같고, 1시간 0분과 0시간 60분, 8명과 08명도 같다. 이름, 제목, 설명은 적은 그대로 견준다.
+- 소요 시간의 말은 시간 칸 아래에 보인다. 둘 가운데 하나만 적어도 되고 비운 칸은 0이다. 분 칸에 숫자가 아닌 것을 적었으면 그 칸이 말한다.
+- 수정은 화면을 열 때마다 목록을 새로 읽은 뒤에 칸을 채우고, 그 뒤에는 바꾸지 않는다. 적는 중에 다른 사람이 고쳐도 알리지 않고 나중 저장이 아홉 값 통째로 남는다(TT 4.2절).
+- 지금 종류가 종류 목록에 없을 때도 목록을 읽지 못한 때처럼 지금 이름만 보이고 바꿀 수 없으며, 저장하면 그 종류가 그대로 간다. 까닭은 다르게 적는다 [제안].
+- 등록에서 종류를 만들러 갈 때는 수업 종류 화면으로 가기만 한다 [제안]. 적던 것이 있으면 나갈지 묻는다. 개설처럼 적던 것을 맡아 두고 돌아오지는 않는다.
+- `STATE_CHANGED`면 정지를 확인하면서 목록도 새로 읽는다. 정지가 아니고 목록에 그 템플릿이 없을 때만 지워졌다고 한다. 다 알기 전에는 저장과 삭제를 함께 막는다. 둘 다 아니면 일시 장애처럼 다시 누르게 한다 [제안].
+- 지워진 것을 알고 나갈 때는 적던 것이 있어도 묻지 않는다 [제안]. 저장할 곳이 없다. 삭제한 뒤도 같다. 삭제의 확인창은 적던 것이 있어도 따로 말하지 않는다.
+- 저장이나 삭제가 권한으로 거절되면 본인과 소속을 다시 확인하고, 권한이 그대로면 적던 것과 함께 이 화면으로 돌아와 알린다 [제안]. 없어진 종류는 고르지 않은 것으로 되돌린다.
+- 결과를 모르면 등록은 이름이 같은 등록만, 수정은 그 템플릿의 수정만, 삭제는 그 템플릿의 삭제만 막는다([4.10절의 표](../implementation-plan.md#command-target)). 삭제의 결과를 몰라도 저장은 막지 않는다. 이미 지워졌으면 서버가 거절해 알게 된다.
+- 저장을 처리하는 동안에는 삭제를 막는다. 저장이나 삭제 중에 나갔다가 다시 열면 앞의 것이 끝나고 새로 읽을 때까지 기다린다 [제안]. 등록 중에 나갔다가 다시 열면 빈 칸으로 열리고, 이름이 같은 등록은 앞의 것이 끝날 때까지 막힌다.
+- 지우는 사이 정지됐는지 확인하지 못한 채 확인창을 닫으면 삭제 버튼 위에 같은 안내와 "다시 확인"을 둔다 [제안].
+- 저장이 거절되면 위쪽 안내에 더해 저장 버튼 곁에도 같은 말을 보인다. 5-3과 같다.
 
 <a id="t5-5"></a>
 

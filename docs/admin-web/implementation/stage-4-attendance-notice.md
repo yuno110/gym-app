@@ -291,7 +291,7 @@ X8의 `operation`은 `set_attendance`, `input`은 `bookingId`와 보낸 값 그�
 | 문구 | 4차 [작성·수정](../flows/temp-phrases.md#공지-작성수정-aw-41), [상세](../flows/temp-phrases.md#공지-상세-aw-42-1) |
 | 명세 | [수정에서 다른 점](../screen-specs-announcements.md#aw-41-edit), [AN 4절](../screen-specs-announcements.md#aw-42) |
 
-**만들 파일** · `src/features/notices/NoticeEditPage.tsx`, `LostNotices.tsx`(결과를 모를 때 목록과 상세 위에 두는 안내), `use-notice-check.ts`(409의 까닭을 가르기), `src/ui/use-opening-press.ts`(이어 누른 것을 받지 않는 버튼의 규칙. `DropButton`에 있던 것을 나눠 쓰게 옮겼다). 삭제는 `NoticeDetail.tsx`에 있다
+**만들 파일** · `src/features/notices/NoticeEditPage.tsx`, `LostNotices.tsx`(결과를 모를 때 목록과 상세 위에 두는 안내), `use-notice-check.ts`(409의 까닭을 가르기. 5-4에서 `src/access/use-target-check.ts`로 옮겼다), `src/ui/use-opening-press.ts`(이어 누른 것을 받지 않는 버튼의 규칙. `DropButton`에 있던 것을 나눠 쓰게 옮겼다). 삭제는 `NoticeDetail.tsx`에 있다
 
 **부를 API** · 공지 관리(`notice_manage`)
 
