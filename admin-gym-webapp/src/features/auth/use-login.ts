@@ -4,16 +4,16 @@ import type { Access, AdminLoginRequest } from '../../../../contracts/generated/
 import { callApi } from '@/api/client'
 import type { ApiResult } from '@/api/result'
 import { ADMIN_REQUEST } from '@/api/send'
-import { waitFor, type Wait } from '@/lib/use-countdown'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
 import { sendWithCookieLock } from '@/session/cookie-lock'
 import { checkEntry, enterSession } from '@/session/entry'
 import { useSession } from '@/session/session'
+import { codeOf, lockOf, type Lock } from './lock'
 
 /** 아이디와 비밀번호 단계에 보일 오류 */
 export type LoginProblem =
-  | { kind: 'wrong' | 'limited' | 'down' | 'otp-expired' | 'otp-void' | 'otp-lost' }
-  | { kind: 'locked'; wait: Wait }
+  | { kind: 'wrong' | 'down' | 'otp-expired' | 'otp-void' | 'otp-lost' }
+  | Lock
 
 export type Qr = { state: 'loading'; again: boolean } | { state: 'ready'; png: string } | { state: 'failed' }
 
@@ -156,18 +156,6 @@ export function useAccountCheck() {
   const phase = useSession((state) => state.view.phase)
   const { busy, run } = useOneAtATime()
   return { failed: phase === 'check-failed' || busy, busy, retry: () => run(checkEntry) }
-}
-
-function codeOf(reply: ApiResult<unknown>): string | null {
-  return reply.kind === 'rejected' ? reply.code : null
-}
-
-/** 기다릴 시간을 모르면 막지 않고 시간도 말하지 않는다. */
-function lockOf(reply: ApiResult<unknown>): LoginProblem | null {
-  if (reply.kind !== 'rejected' || reply.code !== 'LOGIN_LOCKED') return null
-  return reply.retryAfterSeconds
-    ? { kind: 'locked', wait: waitFor(reply.retryAfterSeconds) }
-    : { kind: 'limited' }
 }
 
 /** 이 로그인 시도를 더 이어 갈 수 없는 거절 */

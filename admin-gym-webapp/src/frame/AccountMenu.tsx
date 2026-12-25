@@ -2,6 +2,8 @@ import { ChevronDown, UserRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useCommands } from '@/command/command-store'
+import { OtpReplaceDialog } from '@/features/account/OtpReplaceDialog'
+import { PasswordDialog } from '@/features/account/PasswordDialog'
 import { askToLeave, hasOtherInput, hasRunning, mustAsk, useLeaving } from '@/forms/leave-state'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
 import { cn } from '@/lib/utils'
@@ -21,11 +23,13 @@ type Props = {
   isAppAdmin?: boolean
 }
 
-/** AW-04 계정 메뉴. 비밀번호 변경과 OTP 다시 등록은 단계 7에서 더한다. */
+/** AW-04 계정 메뉴. 본인을 확인하기 전에는 비밀번호와 인증 앱을 바꿀 수 없다. */
 export function AccountMenu({ loginId, isAppAdmin }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [forgot, setForgot] = useState(false)
+  /** 내 비밀번호나 인증 앱을 바꾸는 창 */
+  const [changing, setChanging] = useState<'password' | 'otp' | null>(null)
   const [asking, setAsking] = useState(false)
   /** 다른 화면으로 옮겨 가며 닫는 중. 초점은 새 화면의 제목이 받는다. */
   const leaving = useRef(false)
@@ -34,6 +38,11 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
   const { busy, run } = useOneAtATime()
   // 기다리는 사이 처리가 끝나면 물음을 거두고 결과를 보인다.
   if (asking && !running && !busy) setAsking(false)
+
+  function openChange(what: 'password' | 'otp') {
+    setChanging(what)
+    setOpen(false)
+  }
 
   function leave() {
     if (running) {
@@ -59,7 +68,7 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
           setOpen(next)
         }}
         // 창을 열려고 닫은 것이면 초점은 창이 받는다.
-        finalFocus={() => !forgot && !asking && !leaving.current}
+        finalFocus={() => !forgot && !asking && !changing && !leaving.current}
         className="sm:w-70"
         trigger={
           <ActionButton
@@ -74,7 +83,14 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
           </ActionButton>
         }
       >
-        {loginId && <p className={NOTE}>{loginId}</p>}
+        {loginId && (
+          <>
+            <p className={NOTE}>{loginId}</p>
+            <button type="button" className={MENU_ITEM} onClick={() => openChange('password')}>
+              비밀번호 변경
+            </button>
+          </>
+        )}
         <button
           type="button"
           className={MENU_ITEM}
@@ -85,6 +101,11 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
         >
           비밀번호를 잊었을 때
         </button>
+        {loginId && isAppAdmin && (
+          <button type="button" className={MENU_ITEM} onClick={() => openChange('otp')}>
+            OTP 다시 등록
+          </button>
+        )}
         {isAppAdmin && (
           <Link
             to="/account/records"
@@ -102,6 +123,22 @@ export function AccountMenu({ loginId, isAppAdmin }: Props) {
         </button>
         <p className={NOTE}>조작이 없으면 자동으로 로그아웃돼요.</p>
       </MenuPanel>
+      {loginId && (
+        <PasswordDialog
+          open={changing === 'password'}
+          onClose={() => setChanging(null)}
+          loginId={loginId}
+          finalFocus={button}
+        />
+      )}
+      {loginId && isAppAdmin && (
+        <OtpReplaceDialog
+          open={changing === 'otp'}
+          onClose={() => setChanging(null)}
+          loginId={loginId}
+          finalFocus={button}
+        />
+      )}
       <PageDialog
         title="비밀번호를 잊었을 때"
         open={forgot}

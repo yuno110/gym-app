@@ -423,8 +423,11 @@ async function leaveWhileSaving(
 async function waitForSave(...args: Parameters<typeof leaveWhileSaving>) {
   const left = await leaveWhileSaving(...args)
   const [page] = args
+  // 기다리는 동안 뒤에서 공지를 읽는다. 그 답까지 받아야 뒤이어 정하는 답을 저장만 받는다. 상세가 앞서 보낸 읽기의 답은 보지 않는다.
+  const reading = page.waitForRequest((it) => it.method() === 'GET' && it.url().endsWith('/announcements/n2'))
   await parts(page).edit.click()
   await expect(page.getByRole('main')).toHaveText(`공지 수정${WAITING}`)
+  await (await reading).response()
   return left
 }
 

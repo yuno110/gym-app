@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { adminInitialPassword } from '../../../../contracts/generated/admin/sdk.gen.js'
 import { callApi } from '@/api/client'
@@ -11,7 +11,8 @@ import { endSession } from '@/session/session'
 import { ActionButton } from '@/ui/ActionButton'
 import { Notice } from '@/ui/Notice'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { newPasswordSchema, toPasswordRequest, WEAK_PASSWORD, type NewPassword } from './login-form'
+import { FixList } from './FixList'
+import { newPasswordSchema, PASSWORD_RULE, toPasswordRequest, WEAK_PASSWORD, type NewPassword } from './login-form'
 import { TextField } from './TextField'
 
 /** AW-04 필수 변경. 임시 비밀번호로 로그인하면 새 비밀번호 정하기와 로그아웃만 할 수 있다. */
@@ -67,19 +68,12 @@ type FormProps = { changing: ReturnType<typeof useOneAtATime>; blocked: boolean;
 
 function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps) {
   const [down, setDown] = useState(false)
-  const summary = useRef<HTMLDivElement>(null)
   const { register, handleSubmit, formState, setError, setFocus, setValue } = useForm<NewPassword>({
     resolver: zodResolver(newPasswordSchema),
     defaultValues: { next: '', again: '' },
     shouldFocusError: false,
   })
   const { errors, submitCount } = formState
-  // 서버가 거절한 이유는 칸에만 보이고, 화면 검사에 걸린 것만 위쪽에 모은다.
-  const listed = (['next', 'again'] as const).filter((name) => errors[name] && errors[name].type !== 'server')
-
-  useEffect(() => {
-    if (submitCount > 0) summary.current?.focus()
-  }, [submitCount])
 
   function reject(message: string) {
     setError('next', { type: 'server', message })
@@ -128,23 +122,7 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
         </Notice>
       )}
       <div className="grid gap-gym-20 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:pt-gym-20 sm:pb-gym-24 lg:px-gym-20 xl:px-gym-24">
-        {listed.length > 0 && (
-          <Notice ref={summary} tone="warn" title="고칠 곳이 있어요">
-            <ul>
-              {listed.map((name) => (
-                <li key={name}>
-                  <button
-                    type="button"
-                    onClick={() => setFocus(name)}
-                    className="min-h-gym-touch-min text-left underline underline-offset-3"
-                  >
-                    {errors[name]?.message}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
+        <FixList names={['next', 'again']} errors={errors} submitCount={submitCount} setFocus={setFocus} />
         <TextField
           {...register('next', { deps: ['again'] })}
           id="initial-next"
@@ -155,7 +133,7 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
           readOnly={busy}
           error={errors.next?.message}
           announceError={errors.next?.type === 'server'}
-          help="8자 이상으로, 영문 대문자·소문자·숫자·특수문자를 모두 넣어 주세요."
+          help={PASSWORD_RULE}
         />
         <TextField
           {...register('again')}
