@@ -9,10 +9,12 @@ type Props = {
   onPress: () => void;
   /** 이 글이 있으면 비활성이고, 낭독할 때 사유로 읽는다. */
   disabledReason?: string;
+  /** 목록 위 한 줄에 두는 작은 글자 */
+  small?: boolean;
 };
 
 /** 밑줄 친 글자 버튼. 비밀번호 찾기처럼 주된 일 밖의 이동에 쓴다. */
-export function TextButton({ label, onPress, disabledReason }: Props) {
+export function TextButton({ label, onPress, disabledReason, small = false }: Props) {
   const off = disabledReason !== undefined;
   return (
     <Touchable
@@ -23,6 +25,7 @@ export function TextButton({ label, onPress, disabledReason }: Props) {
       style={styles.button}
     >
       <Text
+        variant={small ? 'label14' : 'body15'}
         weight={700}
         color={off ? 'disabledText' : 'accentText'}
         style={!off && styles.underline}

@@ -9,6 +9,7 @@ import { Notice } from '../components/notice';
 import { RefreshingCard } from '../components/refreshing';
 import { Screen } from '../components/screen';
 import { TabHeader } from '../components/tab-header';
+import { hasUnread } from '../inbox/inbox-view';
 import { memberQueries } from '../queries/app-queries';
 import { ACCESS_LOST } from '../queries/member-queries';
 import { useOffline } from '../session/use-offline';
@@ -60,6 +61,8 @@ export function TabScreen({ title, titleHidden, read, topKey, children }: Props)
             centerMenuOpen={menuOpen}
             centerRef={centerButton}
             onPressCenter={() => setMenuOpen(true)}
+            unread={hasUnread(centers.data, center)}
+            onPressBell={() => router.push('/inbox')}
             onPressSettings={() => router.push('/settings')}
           />
         }

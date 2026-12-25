@@ -1471,7 +1471,7 @@ const FLOW = {
     { id: "read-home-loading", group: "승인 알림 읽은 뒤", name: "알림 내역에서 승인 알림 읽음(29) 뒤 09 active · 17 조회 중",
       next: [["17 빈 성공", "read-home"]],
       api: "전역 내역 (startup-api-matrix.md:76) 29(null,F,R5) → 28·09 → active=[C], has_unread=false, global_unread=false · 해당 홈·17(C)·28(C)", cases: ["T18", "T28"],
-      refs: ["screen-flows.md:202 등록 결과는 09로 승인 센터가 active인 경우만 해당 홈", "screen-flows.md:198 하나를 누르면 29로 읽고 이동 후 28·09 갱신", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)", "startup-api-matrix.md:81 09.globalUnread와 active별 hasUnread를 분리해 받는다"],
+      refs: ["screen-flows.md:202 등록 결과는 09로 승인 센터가 active인 경우만 해당 홈", "screen-flows.md:198 하나를 누르면 29로 읽음을 보내면서 관련 화면으로 바로 이동하고, 29가 끝나면 28·09를 갱신", "screen-flows.md:196 종의 점은 선택 센터 미읽음과 전역 미읽음 중 하나라도 있으면 표시(2026-12-17 결정)", "startup-api-matrix.md:81 09.globalUnread와 active별 hasUnread를 분리해 받는다"],
       note: "흐름 6에서 유일한 미읽음인 등록 승인 알림을 29로 읽고 들어온 경우다. 종의 점 조합 has_unread=false·global_unread=false라 점이 없다.",
       render: function () { return home({ title: "수강권", body: loading("수강권을 불러오는 중") }, { global: false }); } },
     { id: "read-home", group: "승인 알림 읽은 뒤", name: "첫 센터 홈 · 미읽음 없음(종 점 없음)",

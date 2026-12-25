@@ -3,7 +3,14 @@ import test from 'node:test';
 
 import type { PassList } from '../../../contracts/generated/member/index.ts';
 import { ACCESS_LOST } from '../queries/member-queries.ts';
-import { getPassesView, getPassFace, getPassHead, getUseRow, type Pass } from './pass-view.ts';
+import {
+  getPassesView,
+  getPassFace,
+  getPassHead,
+  getUseRow,
+  isPassSettled,
+  type Pass,
+} from './pass-view.ts';
 
 const today = '2027-01-10';
 const count = {
@@ -105,4 +112,19 @@ test('사용 내역은 수업과 종류, 증감, 처리 시각을 보인다', ()
   });
   const adjust = getUseRow({ ...entry, delta: 2, kind: 'adjust', lesson: null }, today);
   assert.deepEqual([adjust.name, adjust.kind, adjust.delta], ['센터 조정', undefined, '+2회']);
+});
+
+test('알림에서 온 수강권은 다시 읽을 때까지 기다리고, 읽었는데 카드가 없으면 그만 기다린다', () => {
+  const read = (status: 'success' | 'error', isFetching: boolean, passes: Pass[]) => ({
+    data: { passes, manageableHolds: [] },
+    status,
+    isFetching,
+    errorUpdateCount: 0,
+  });
+  assert.equal(isPassSettled(read('success', true, []), 'p1'), false);
+  assert.equal(isPassSettled(read('success', true, [count]), 'p1'), false);
+  assert.equal(isPassSettled(read('success', false, [count]), 'p1'), true);
+  assert.equal(isPassSettled(read('success', false, []), 'p1'), true);
+  assert.equal(isPassSettled(read('error', false, [count]), 'p1'), true);
+  assert.equal(isPassSettled(read('error', false, []), 'p1'), false);
 });

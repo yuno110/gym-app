@@ -25,6 +25,8 @@ type Props = {
   center: Center;
   today: string;
   query: UseQueryResult<PassList | typeof ACCESS_LOST>;
+  /** 알림에서 고른 수강권 */
+  showPassId?: string;
   onTopNotice: (title: string) => void;
 };
 
@@ -32,7 +34,13 @@ type Props = {
  * 수강권 탭의 내용: 카드와 홀딩 관리. 종료일이 지나 카드가 없는 수강권의 홀딩도 관리에 나온다.
  * 센터를 바꾸면 처음부터 다시 그린다.
  */
-export function MyPasses({ center, today, query, onTopNotice }: Props) {
+export function MyPasses({
+  center,
+  today,
+  query,
+  showPassId,
+  onTopNotice,
+}: Props) {
   const router = useRouter();
   const { query: centers } = useCenters();
   const [gone, setGone] = useState(false);
@@ -67,6 +75,7 @@ export function MyPasses({ center, today, query, onTopNotice }: Props) {
       {view.kind === 'cards' && (
         <PassCards
           passes={passes}
+          showPassId={showPassId}
           today={today}
           onOpen={(passId) => {
             setGone(false);

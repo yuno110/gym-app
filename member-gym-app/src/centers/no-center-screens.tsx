@@ -9,18 +9,26 @@ import { Notice } from '../components/notice';
 import { RefreshingCard } from '../components/refreshing';
 import { Screen, SectionTitle } from '../components/screen';
 import { TabHeader } from '../components/tab-header';
+import { hasUnread } from '../inbox/inbox-view';
 import { memberQueries } from '../queries/app-queries';
 import { useOffline } from '../session/use-offline';
 import { getReadStatus } from './center-view';
 import { useCenters } from './centers-provider';
 import { RequestCard, type CardNotice } from './request-card';
 
-// 지금 센터가 없어 하단 탭을 그릴 수 없을 때의 세 화면. 설정은 여기서도 열린다.
+// 지금 센터가 없어 하단 탭을 그릴 수 없을 때의 세 화면. 알림 내역과 설정은 여기서도 열린다.
 // 글은 docs/member-app/copy.md의 C-01~03, C-17, F4-01~03, 모양은 flows/flow-4-center.html을 따른다.
 
 function NoCenterBar() {
   const router = useRouter();
-  return <TabHeader onPressSettings={() => router.push('/settings')} />;
+  const { query } = useCenters();
+  return (
+    <TabHeader
+      unread={hasUnread(query.data, null)}
+      onPressBell={() => router.push('/inbox')}
+      onPressSettings={() => router.push('/settings')}
+    />
+  );
 }
 
 /** 09를 처음 읽는 중 */
