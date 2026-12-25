@@ -539,7 +539,7 @@ type Outcome<R> =
 | `CenterSwitch` | 앱 관리자 모드, 대상 센터, 전환 | 1-4, 동작 1-5 | 센터 화면 전부 |
 | `AccountMenu` | 계정 메뉴 | 1-4 | 모두 |
 | `ActionButton`, `Notice`, `Spinner` | 버튼, 안내 상자, 돌아가는 표시 | 1-3 | 모든 화면 |
-| `useScreenTitle`, `useOneAtATime` | 화면이 바뀌거나 상세에서 목록으로 돌아오면 제목에 초점, 연타 막기 | 1-3 | 모든 화면 |
+| `useScreenTitle`, `useOneAtATime` | 화면이 바뀌거나 상세에서 목록으로 돌아오면 제목에 초점(목록에서 쓰던 칸이나 줄이 그대로 보이면 그 자리에 둔다), 연타 막기 | 1-3 | 모든 화면 |
 | `ScreenStopped`, `FrameStopped`, `GateStopped`, `AppBoundary` | 화면을 그리다 멈춘 때([4.9절](#errors)) | 8-4 | 라우트 표와 시작점 |
 | `ActionLink`, `IconButton` | 버튼처럼 보이는 링크, 아이콘만 있는 버튼 | 1-4 | 모든 화면 |
 | `MenuPanel`, `PageDialog` | 펼침 메뉴, 휴대폰에서 화면 전체를 쓰는 창 | 1-4 | 상단 바와 계정 메뉴, 창을 쓰는 화면 |
