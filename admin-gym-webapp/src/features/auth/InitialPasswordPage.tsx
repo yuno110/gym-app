@@ -5,6 +5,7 @@ import { adminInitialPassword } from '../../../../contracts/generated/admin/sdk.
 import { callApi } from '@/api/client'
 import { isSessionInvalid } from '@/api/errors'
 import { ADMIN_REQUEST } from '@/api/send'
+import { useWipe } from '@/features/account/account-dialog'
 import { BareFrame } from '@/frame/BareFrame'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
 import { logout } from '@/session/logout'
@@ -68,6 +69,8 @@ export function InitialPasswordPage() {
   )
 }
 
+const NAMES = ['next', 'again'] as const
+
 type FormProps = { changing: ReturnType<typeof useOneAtATime>; blocked: boolean; onLost: () => void }
 
 function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps) {
@@ -80,6 +83,7 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
     shouldFocusError: false,
   })
   const { errors, submitCount } = formState
+  useWipe(true, setValue, NAMES)
 
   function reject(message: string) {
     setError('next', { type: 'server', message })
@@ -131,7 +135,7 @@ function NewPasswordForm({ changing: { busy, run }, blocked, onLost }: FormProps
         </Notice>
       )}
       <div className="grid gap-gym-20 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:pt-gym-20 sm:pb-gym-24 lg:px-gym-20 xl:px-gym-24">
-        <FixList names={['next', 'again']} errors={errors} submitCount={submitCount} setFocus={setFocus} />
+        <FixList names={NAMES} errors={errors} submitCount={submitCount} setFocus={setFocus} />
         <TextField
           {...register('next', { deps: ['again'] })}
           id="initial-next"

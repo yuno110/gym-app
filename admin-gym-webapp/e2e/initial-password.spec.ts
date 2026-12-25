@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { disconnect, notOurs, reject, TEMPORARY, type FakeAuth } from './fake/auth'
+import { inHeap } from './fake/heap'
 import { button, submitLogin } from './fake/login'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
@@ -243,4 +244,31 @@ test('AW-04 initial: 로그아웃할 수 있다', async ({ page, server }) => {
   await expect(page).toHaveURL('/login')
   await expect(page.getByRole('status')).toHaveCount(0)
   expect(server.calls()).toEqual(['logout'])
+})
+
+test.describe('메모리', () => {
+  // 떼어 낸 칸은 업무 화면의 부품(steady-press.ts)이 마지막 누름과 함께 붙들고 있다. 업무 화면을 바꿔 놓으면 그 부품이 없어 언제나 통과한다.
+  test.use({ workScreens: true })
+
+  for (const [name, answer, told] of [
+    ['바꾸고 나면', null, '비밀번호를 바꿨어요'],
+    ['결과를 모르면', disconnect, '비밀번호가 바뀌었는지 확인하지 못했어요'],
+    ['바꾸지 못하고 로그인이 끝나면', reject(409, 'STATE_CHANGED'), '바꾸지 않았어요'],
+  ] as const) {
+    test(`AW-04 initial: ${name} 앞서 그린 화면이 붙들고 있는 메모리에도 새 비밀번호가 남지 않는다`, async ({ page, server }) => {
+      test.setTimeout(60_000)
+      if (answer) server.next('initial-password', answer)
+      await open(page, server)
+      for (const field of [next(page), again(page)]) {
+        await field.click()
+        await page.keyboard.type(NEW_PASSWORD)
+      }
+      // 칸이 있을 때는 찾아야, 사라진 뒤 없다는 것을 믿을 수 있다.
+      expect(await inHeap(page, NEW_PASSWORD)).toBe(true)
+      await button(page, '바꾸기').click()
+      await expect(page.getByText(told)).toBeVisible()
+      await expect(next(page)).toHaveCount(0)
+      expect(await inHeap(page, NEW_PASSWORD)).toBe(false)
+    })
+  }
 })
