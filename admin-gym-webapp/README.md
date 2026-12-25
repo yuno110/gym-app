@@ -14,6 +14,18 @@ npm run dev
 
 `http://localhost:5173`을 연다. 서버가 이 주소의 요청만 받으므로 5173이 쓰이고 있으면 다른 포트로 옮기지 않고 실패한다. 먼저 켠 것을 끄고 다시 켠다. 다만 다른 프로그램이 5173을 IPv4(`127.0.0.1`)나 IPv6(`::1`) 한쪽으로만 쥐고 있으면 실패하지 않고 켜질 수 있다. 화면이 이상하면 `netstat -ano | findstr :5173`(맥은 `lsof -i :5173`)에서 LISTENING인 프로세스가 하나인지 본다. 로그인하려면 [백엔드](../backend/README.md)도 켜져 있어야 한다.
 
+### 휴대폰으로 보기
+
+안드로이드는 USB로 이어 PC에 켜 둔 화면을 휴대폰의 Chrome으로 연다. 아직 실제 기기로 확인하지 않은 순서다. 아이폰은 이 방법이 없다([B-1](../docs/admin-web/implementation-plan.md#backend)).
+
+1. PC에서 백엔드 서버(8080)와 `npm run dev`를 켠다.
+2. 휴대폰의 개발자 옵션(설정에서 빌드 번호를 일곱 번 누르면 나온다)에서 USB 디버깅을 켜고, USB로 잇고, 휴대폰에 뜨는 물음에 허용을 누른다.
+3. PC의 Chrome에서 `chrome://inspect#devices`를 열고 Port forwarding에 `5173`은 `localhost:5173`, `8080`은 `localhost:8080`을 적고 켠다. 화면이 서버를 8080으로 바로 부르므로 **둘 다** 있어야 한다. 보는 동안 이 탭을 열어 둔다.
+4. 휴대폰의 Chrome에서 `http://localhost:5173`을 열고 로그인한다. PC의 IP 주소로 열면 서버가 거절한다.
+5. 다 보면 포트 전달과 USB 디버깅을 끈다.
+
+화면은 나오는데 로그인이 안 되면 8080 줄부터 본다.
+
 ## 명령
 
 | 명령 | 하는 일 |
@@ -29,7 +41,7 @@ npm run dev
 
 | 이름 | 값 |
 |---|---|
-| `VITE_API_BASE_URL` | Spring 서버 주소. `http://localhost:8080`처럼 포트까지만 적는다. 없거나 모양이 틀리면 앱이 시작할 때 콘솔에 오류를 내고 멈춘다 |
+| `VITE_API_BASE_URL` | Spring 서버 주소. `http://localhost:8080`처럼 포트까지만 적는다. 없거나 모양이 틀리면 앱이 시작할 때 콘솔에 오류를 내고 멈춘다. 화면에는 10초 뒤 "화면을 열지 못했어요"가 나온다 |
 
 `.env`는 커밋하지 않는다. `VITE_`로 시작하는 값은 앱 안에 그대로 들어가므로 비밀값을 넣지 않는다.
 
@@ -164,7 +176,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 
 1. `src/app/routes.tsx`에서 그 주소의 `notOpen(...)`을 화면으로 바꾼다. 로그인, 역할, 센터, 권한은 이미 막혀 있어 화면이 따로 보지 않는다. 막힌 화면은 그려지지 않으므로 조회도 나가지 않는다.
 2. 메뉴에 있는 화면이면 `src/frame/menu.ts`에서 그 줄의 `ready`를 켠다. PC 메뉴, 하위 메뉴, 옆 메뉴, 탭, `전체`가 모두 이 표에서 나온다.
-3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목(h1)에는 `useScreenTitle`을 준다.
+3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목(h1)에는 `useScreenTitle`을 준다. 목록과 상세를 함께 그리는 화면은 상세일 때 false를 넘긴다. 목록으로 돌아오면 보던 자리 그대로 제목이 초점을 받는다.
 
 | 할 일 | 쓰는 것 |
 |---|---|
@@ -192,6 +204,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 - 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`, 휴대폰에서도 작은 창은 `SmallDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
 - 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID와, 수업 일정·상세·수정 주소의 `date`(YYYY-MM-DD)·`view`(`day`, `week`)는 뺀다). `look(page)`은 폭마다 넘침(따로 스크롤하는 자리의 안쪽까지), 누르는 영역 44px, axe를 본다.
 - 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. 소속 확인이 끝나 화면이 열릴 때까지 기다려 준다. `openAsAppAdminInCenter`는 센터 목록에서 c1을 눌러 들어간다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
+- 화면을 그리다 멈추면 `src/app/StoppedPage.tsx`가 나온다. 화면은 할 일이 없다. `AppFrame` 바로 안에 줄을 더하면 `errorElement: <ScreenStopped />`를 주어 메뉴를 남긴다. 멈추는 시험은 `e2e/fake/stop.ts`의 `canStop`과 `stop`으로 하고, 콘솔에 나와야 하는 것은 `test.use({ expectedLogs })`에 적는다. 제품 코드에 일부러 멈추는 길을 두지 않는다.
 - 업무 화면(`features/업무/이름Page.tsx`)의 시험은 파일 위쪽에 `test.use({ workScreens: true })`를 둔다. 두지 않으면 그 자리에 "아직 열지 않은 메뉴예요"가 나온다. 로그인, 틀, 접근, 센터 전환의 시험이 업무 화면에 매이지 않게 한 것이다.
 - 화면의 조회에는 `server.always(이름, succeed<생성 타입>(자료))`로 답을 정해 둔다. 자료는 업무마다 `e2e/fake/`에 파일을 따로 둔다. 정하지 않으면 회원 목록과 기간의 수업은 비어 있고, 그 밖의 조회는 500으로 거절되며 시험 끝에 그 주소를 적고 실패한다. 등록 신청의 대기 건수(`pending-count`)는 센터에 들어갈 때마다 틀이 물으므로 0건이라고 답하고 `calls()`에 넣지 않는다. 물은 횟수는 `server.pendingCounts()`로 본다.
 - 다음 응답만 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이고(회원 상세면 그 회원의 ID, 회원 검색이면 `query`), 앱 관리자의 센터 목록은 `platformCenters`, 변경의 결과를 묻는 호출(X8)은 `commandResult`다. 그 목록은 `server.useCenters([...])`로 바꾼다.
