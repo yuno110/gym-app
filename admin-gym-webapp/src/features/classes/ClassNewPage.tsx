@@ -19,7 +19,7 @@ import { leaveNow } from '@/forms/leave-state'
 import { useLeaveGuard } from '@/forms/use-leave-guard'
 import { SUSPENDED_NOTE_ID } from '@/frame/content'
 import { DetailBack } from '@/frame/DetailBack'
-import { dateOf, dayLabel } from '@/lib/datetime'
+import { dateOf, dayLabel, lengthLabel } from '@/lib/datetime'
 import { trimEnds } from '@/lib/text'
 import { restartEntry } from '@/session/refresh'
 import { ActionButton } from '@/ui/ActionButton'
@@ -47,7 +47,7 @@ import {
 } from './class-form'
 import { classNewSearch, readClassNewAddress, type ClassNewAddress } from './class-new-address'
 import { useCopiedClass } from './classes-queries'
-import { followStart, lengthLabel, settleStart, type EndFill, type Times } from './end-time'
+import { followStart, settleStart, type EndFill, type Times } from './end-time'
 import { scheduleSearch } from './schedule-address'
 
 const OPEN = commandWords('개설')

@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { useCenterScope } from '@/access/scope'
+import { ManageLink, ManageMenuItem } from '@/ui/ManageLink'
 import { classNewSearch, type ClassNewAddress } from './class-new-address'
-import { ManageLink, ManageMenuItem } from './ManageLink'
 
 type Address = { address: Partial<ClassNewAddress> }
 

@@ -5,6 +5,7 @@ import type { AnnouncementResult } from '../../../../contracts/generated/admin/t
 import { allows } from '@/access/permissions'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { suspendedNotice } from '@/access/suspended-notice'
+import { useTargetCheck } from '@/access/use-target-check'
 import { errorHandling } from '@/api/errors'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
@@ -24,7 +25,6 @@ import { LostRemove, LostUpdate } from './LostNotices'
 import { dropNotice, useLostNotice } from './notice-draft'
 import { isSameNotice, noticeForm, remove, REMOVED } from './notice-form'
 import { publishedLabel, useNotice } from './notices-queries'
-import { useNoticeCheck } from './use-notice-check'
 
 const REMOVE = commandWords('삭제')
 /** 지워진 것도 정지도 아닌 409 */
@@ -82,7 +82,7 @@ export function NoticeDetail({ announcementId, base, onDeleted }: Props) {
     if (denied) recheck()
   }, [denied])
 
-  const check = useNoticeCheck(state, reread)
+  const check = useTargetCheck(state, reread)
   const problem = suspendedNotice(check, REMOVE, CHANGED, { noInput: true })
   /** 정지됐으면 다시 누를 것이 없으므로 창을 닫고 상세 위에 알린다. */
   const [stopped, setStopped] = useState<typeof problem>()

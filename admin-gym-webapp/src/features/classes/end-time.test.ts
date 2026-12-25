@@ -1,15 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import { endAfter, followStart, lengthLabel, minutesBetween, settleStart, type EndFill, type Times } from './end-time'
+import { endAfter, followStart, minutesBetween, settleStart, type EndFill, type Times } from './end-time'
 
 const EMPTY: Times = { startDate: '', startTime: '', endDate: '', endTime: '' }
 const NONE: EndFill = { minutes: null, fixed: false, settled: { startDate: '', endDate: '' } }
 const settled = (startDate: string, endDate: string): EndFill => ({ ...NONE, settled: { startDate, endDate } })
 const FIFTY: EndFill = { ...NONE, minutes: 50 }
 
-test('수업 길이를 분으로 세고 시간과 분으로 적는다', () => {
+test('수업 길이를 분으로 센다', () => {
   expect(minutesBetween('2027-01-12T21:00:00+09:00', '2027-01-12T12:50:00Z')).toBe(50)
   expect(minutesBetween('2027-01-12T23:30:00+09:00', '2027-01-14T00:30:00+09:00')).toBe(25 * 60)
-  expect([50, 60, 90, 1500].map(lengthLabel)).toEqual(['50분', '1시간', '1시간 30분', '25시간'])
 })
 
 test.each([

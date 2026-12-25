@@ -27,12 +27,6 @@ export const isPicked = (date: string) => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)
 export const minutesBetween = (startsAt: string, endsAt: string) =>
   Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / MINUTE)
 
-/** 1시간 30분, 50분 */
-export function lengthLabel(minutes: number): string {
-  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
-  return [hours > 0 && `${hours}시간`, (rest > 0 || hours === 0) && `${rest}분`].filter(Boolean).join(' ')
-}
-
 /** 시작에서 minutes 뒤. 시작을 덜 골랐거나 날짜 칸이 받는 마지막 날짜를 넘으면 비운다. */
 export function endAfter(startDate: string, startTime: string, minutes: number): Pick<Times, 'endDate' | 'endTime'> {
   const none = { endDate: '', endTime: '' }

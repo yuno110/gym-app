@@ -16,12 +16,15 @@ type Props<T extends FieldValues> = { control: Control<T> }
 const at = <T extends FieldValues>(name: keyof ClassInput) => name as FieldPath<T>
 
 /** 제목, 설명, 강사 이름 */
-export function TextFields<T extends FieldValues & Pick<ClassInput, 'title' | 'description' | 'instructorName'>>({ control }: Props<T>) {
+export function TextFields<T extends FieldValues & Pick<ClassInput, 'title' | 'description' | 'instructorName'>>({
+  control,
+  instructorHelp,
+}: Props<T> & { instructorHelp?: string }) {
   return (
     <>
       <TextField control={control} name={at<T>('title')} required {...TITLE} />
       <TextField control={control} name={at<T>('description')} required={false} area {...DESCRIPTION} />
-      <TextField control={control} name={at<T>('instructorName')} required={false} {...INSTRUCTOR} />
+      <TextField control={control} name={at<T>('instructorName')} required={false} {...INSTRUCTOR} help={instructorHelp} />
     </>
   )
 }
@@ -62,14 +65,18 @@ export function VisibilityField<T extends FieldValues & Pick<ClassInput, 'visibi
   )
 }
 
-/** 수업 종류. 고를 수 없으면 까닭과 종류를 만들러 가는 길(makeType)을 보인다. lockedBy는 종류를 잠근 까닭이 있는 곳의 id다. */
+/**
+ * 수업 종류. 고를 수 없으면 까닭과 종류를 만들러 가는 길(makeType)을 보인다. lockedBy는 종류를 잠근 까닭이 있는 곳의 id다.
+ * offHelp는 choice.off인 까닭이 목록을 읽지 못한 것이 아닐 때 준다.
+ */
 export function TypeField<T extends FieldValues & Pick<ClassInput, 'classTypeId'>>({
   control,
   choice,
   makeType,
   onRetry,
   lockedBy,
-}: Props<T> & { choice: TypeChoice; makeType: ReactNode; onRetry: () => void; lockedBy?: string }) {
+  offHelp = '수업 종류 목록을 불러오지 못해 지금은 바꿀 수 없어요.',
+}: Props<T> & { choice: TypeChoice; makeType: ReactNode; onRetry: () => void; lockedBy?: string; offHelp?: string }) {
   switch (choice.kind) {
     case 'loading':
       return <StateBlock inPanel kind="loading" title="수업 종류를 불러오고 있어요" />
@@ -96,7 +103,7 @@ export function TypeField<T extends FieldValues & Pick<ClassInput, 'classTypeId'
           options={choice.options}
           off={choice.off || lockedBy !== undefined}
           offBy={lockedBy}
-          help={choice.off ? '수업 종류 목록을 불러오지 못해 지금은 바꿀 수 없어요.' : undefined}
+          help={choice.off ? offHelp : undefined}
         />
       )
   }

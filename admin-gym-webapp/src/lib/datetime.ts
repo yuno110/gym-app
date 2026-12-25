@@ -56,6 +56,12 @@ export function weekOf(date: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDays(monday, index))
 }
 
+/** 분으로 적은 길이: 1시간 30분, 50분 */
+export function lengthLabel(minutes: number): string {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
+  return [hours > 0 && `${hours}시간`, (rest > 0 || hours === 0) && `${rest}분`].filter(Boolean).join(' ')
+}
+
 /** 기간 조회의 untilDate. 서버가 끝 날짜를 포함하지 않아 보일 마지막 날의 다음 날을 보낸다. */
 export const untilDateOf = (lastDate: string) => addDays(lastDate, 1)
 

@@ -81,6 +81,11 @@ describe.each([
   })
 })
 
+test('분으로 적은 길이를 시간과 분으로 보인다', async () => {
+  const { lengthLabel } = await import('./datetime')
+  expect([50, 60, 90, 1440, 1500].map(lengthLabel)).toEqual(['50분', '1시간', '1시간 30분', '24시간', '25시간'])
+})
+
 test.each<[string, (datetime: Datetime) => unknown]>([
   ['dayLabel', ({ dayLabel }) => dayLabel('2027-13-01')],
   ['addDays', ({ addDays }) => addDays('', 1)],

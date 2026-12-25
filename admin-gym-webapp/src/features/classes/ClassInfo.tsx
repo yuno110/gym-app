@@ -1,11 +1,11 @@
 import type { ReactNode, Ref } from 'react'
 import type { To } from 'react-router'
 import { cn } from '@/lib/utils'
+import { ManageLink } from '@/ui/ManageLink'
 import { Panel } from '@/ui/Panel'
 import { coachLabel, momentLabel, type AdminClass } from './class-phase'
 import { ClassNewLink } from './ClassNewLink'
 import { CloseClassSection, type CloseEntry } from './CloseClassButton'
-import { ManageLink } from './ManageLink'
 
 type Props = {
   id: string

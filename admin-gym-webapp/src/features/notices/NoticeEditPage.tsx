@@ -7,6 +7,7 @@ import type { AnnouncementResult } from '../../../../contracts/generated/admin/t
 import { allows } from '@/access/permissions'
 import { canWrite, useCenterScope } from '@/access/scope'
 import { noticeLine, suspendedNotice } from '@/access/suspended-notice'
+import { useTargetCheck } from '@/access/use-target-check'
 import { errorHandling } from '@/api/errors'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock, type CommandState } from '@/command/use-command'
@@ -32,7 +33,6 @@ import { dropNotice, noticeKeeper, readNotice } from './notice-draft'
 import { isSameNotice, noticeForm, noticeSchema, PIN_HELP, SAVED, update, type NoticeForm } from './notice-form'
 import { NoticeFields } from './NoticeFields'
 import { forgetNotice, useNotice, type NoticeDetailData } from './notices-queries'
-import { useNoticeCheck } from './use-notice-check'
 
 const SAVE = commandWords('저장')
 /** 지워진 것도 정지도 아닌 409와 일시 장애 */
@@ -191,7 +191,7 @@ function EditForm({ notice, detail, waited, reread }: FormProps) {
   // 확인창이 없으므로 상세의 수정을 이어 누른 것이 저장이 되지 않게 한다. 다시 채운 글은 열자마자 저장할 수 있다.
   const isOpening = useOpeningPress(notice)
   const writable = canWrite(center)
-  const check = useNoticeCheck(state, reread)
+  const check = useTargetCheck(state, reread)
   const [problemId, whyId] = [useId(), useId()]
   const problem =
     state.kind === 'busy' ? CHANGED : handling === 'fix-input' ? REFUSED : suspendedNotice(check, SAVE, CHANGED)
