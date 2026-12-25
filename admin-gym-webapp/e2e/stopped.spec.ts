@@ -1,13 +1,15 @@
 import type { Page } from '@playwright/test'
-import { COACH, center, HEAD, TEMPORARY, type FakeAuth } from './fake/auth'
-import { PASS_MADE } from './fake/commands'
+import { COACH, center, disconnect, HEAD, TEMPORARY, type FakeAuth } from './fake/auth'
+import { serveCenters } from './fake/center-detail'
+import { PASS_MADE, UNKNOWN } from './fake/commands'
 import { accountButton, logOut, menus, move } from './fake/frame'
-import { button, loginId, submitLogin } from './fake/login'
+import { button, loginId, PASSWORD, submitLogin } from './fake/login'
 import { useMembers as serveMembers } from './fake/members'
+import { inDialog, openFromMenu, servePassword } from './fake/my-account'
 import { drawn } from './fake/press'
 import { comeBack, leaveSite } from './fake/restored'
 import { everythingKept, unseen } from './fake/secret'
-import { openAsHead } from './fake/session'
+import { openAsAppAdmin, openAsHead } from './fake/session'
 import { closeSecret, COACHES_PATH, listTitle, makeCoach, NEW_PATH, passwordOf, secret, serveCoaches } from './fake/staff'
 import { canStop, stop } from './fake/stop'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
@@ -21,6 +23,7 @@ const LIST = '/centers/c1/members'
 const TEXT =
   '화면이 멈췄어요앱에 문제가 생겨 화면을 보여 드릴 수 없어요.이 화면을 다시 열어 주세요. 계속 안 되면 첫 화면으로 가거나 새로고침해 주세요.이 화면 다시 열기첫 화면으로 가기새로고침'
 const TYPED = '입력하던 내용은 사라졌어요.'
+const SENT = '보내던 것은 이미 처리됐을 수도 있어요다시 하기 전에 처리됐는지 먼저 확인해 주세요.'
 const title = (page: Page) => page.getByRole('heading', { name: '화면이 멈췄어요', level: 1 })
 const reopen = (page: Page) => button(page, '이 화면 다시 열기')
 const home = (page: Page) => page.getByRole('link', { name: '첫 화면으로 가기' })
@@ -76,6 +79,38 @@ test('다시 열어도 또 멈추면 제목이 다시 초점을 받고, 고쳐�
   await expect(page).toHaveURL(LIST)
   await expect.poll(reads).toBe(before + 1)
   await expectNothingLeftOver(page)
+})
+
+test('여러 번 다시 열어도 주소 기록이 늘지 않아, 뒤로 가기 한 번에 앞 화면으로 간다', async ({ page, server }) => {
+  await canStop(page, 'features/members/MembersPage.tsx', 'MembersPage')
+  serveMembers(server)
+  await openAsHead(page, server, { path: '/centers/c1/classes' })
+  await expect(schedule(page)).toBeVisible()
+  await stop(page, 'MembersPage')
+  await move(page, LIST)
+  await expect(title(page)).toBeFocused()
+  const length = () => page.evaluate(() => history.length)
+  const before = await length()
+  for (let again = 0; again < 2; again += 1) {
+    await reopen(page).click()
+    await expect(title(page)).toBeFocused()
+  }
+  expect(await length()).toBe(before)
+  await page.goBack()
+  await expect(schedule(page)).toBeFocused()
+})
+
+test('앱 관리자의 화면이 멈춰도 메뉴는 남고 본문만 바뀐다', async ({ page, server }) => {
+  await canStop(page, 'features/platform/centers/CentersPage.tsx', 'CentersPage')
+  serveCenters(server)
+  await openAsAppAdmin(page, server)
+  await expect(page.getByRole('heading', { name: '센터 목록', level: 1 })).toBeVisible()
+  await stop(page, 'CentersPage')
+  await expect(title(page)).toBeFocused()
+  await expect(page.getByRole('main')).toHaveText(TEXT)
+  await expect(menus(page).rail).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText('앱 관리자 모드')
+  await look(page, ALL_WIDTHS)
 })
 
 test('다른 메뉴로 가면 풀리고, 첫 화면으로 갈 수 있다', async ({ page, server }) => {
@@ -219,7 +254,9 @@ test('보내던 중에 창이 열린 채 멈추면 처리됐는지 단정하지 
   await held.arrived
   await stop(page, 'TryPage')
   await expect(title(page)).toBeFocused()
-  await expect(sentNote(page)).toHaveText('보내던 것은 이미 처리됐을 수도 있어요다시 하기 전에 처리됐는지 먼저 확인해 주세요.')
+  await expect(sentNote(page)).toHaveText(SENT)
+  // 보내고 있는 입력은 사라졌다고 하지 않는다.
+  await expect(page.getByRole('main')).toHaveText(SENT + TEXT)
   await expectNothingLeftOver(page)
   await look(page, ALL_WIDTHS)
 
@@ -232,6 +269,41 @@ test('보내던 중에 창이 열린 채 멈추면 처리됐는지 단정하지 
   held.release()
   await expect(page.getByRole('status').filter({ hasText: '수강권' })).toBeVisible()
   expect(server.bodies('passes')).toHaveLength(1)
+})
+
+test('결과를 모르는 것이 남은 채 멈춰도 처리됐는지 먼저 확인하라고 한다', async ({ page, server }) => {
+  await canStop(page, 'dev/TryPage.tsx', 'TryPage')
+  server.always('passes', disconnect)
+  server.always('commandResult', UNKNOWN)
+  await openAsHead(page, server, { path: TRY })
+  await askIssue(page)
+  await run(page).click()
+  await expect(dialog(page, ASK)).toContainText('등록됐는지 확인하지 못했어요')
+  await stop(page, 'TryPage')
+  await expect(title(page)).toBeFocused()
+  await expect(sentNote(page)).toHaveText(SENT)
+  await expectNothingLeftOver(page)
+})
+
+test('비밀번호 변경을 보내던 중에 틀이 멈춰도 처리됐는지 단정하지 않고, 끝나면 결과를 알린다', async ({ page, server }) => {
+  await canStop(page, 'frame/AppFrame.tsx', 'AppFrame')
+  serveMembers(server)
+  servePassword(server)
+  await openAsHead(page, server, { path: LIST })
+  await openFromMenu(page, '비밀번호 변경')
+  await page.getByLabel('지금 비밀번호 (필수)').fill(PASSWORD)
+  await page.getByLabel('새 비밀번호 (필수)').fill('Example!22')
+  await page.getByLabel('새 비밀번호 확인 (필수)').fill('Example!22')
+  const held = server.hold('password')
+  await inDialog(page, '바꾸기').click()
+  await held.arrived
+  await stop(page, 'AppFrame')
+  await expect(title(page)).toBeFocused()
+  await expect(page.getByRole('main')).toHaveText(SENT + TEXT)
+  await expectNothingLeftOver(page)
+  held.release()
+  await expect(page.getByRole('status').filter({ hasText: '비밀번호를 바꿨어요' })).toBeVisible()
+  expect(server.bodies('password')).toHaveLength(1)
 })
 
 for (const [where, file, name] of [

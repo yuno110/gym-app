@@ -109,9 +109,11 @@ export class AppBoundary extends Component<{ children: ReactNode }, { stopped: b
 /** 멈춘 화면에서 하던 일. 그 화면이 내려가며 지우기 전, 이 화면을 처음 그릴 때 읽는다. */
 function readLeft() {
   const { entries, finished } = useCommands.getState()
+  const leaving = useLeaving.getState()
   return {
-    sent: entries.length > 0 || finished.length > 0,
-    typed: hasOtherInput(useLeaving.getState()),
+    // 비밀번호 변경처럼 변경 처리(useCommand)를 거치지 않는 것은 보내는 중이라는 표시로만 안다.
+    sent: entries.length > 0 || finished.length > 0 || leaving.inputs.some(({ sending }) => sending),
+    typed: hasOtherInput(leaving),
     password: isPasswordShown(),
   }
 }
