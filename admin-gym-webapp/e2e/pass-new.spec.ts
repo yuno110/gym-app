@@ -217,6 +217,14 @@ test('AW-30 new-invalid: 고칠 곳을 요약과 칸에 알리고 확인창을 �
   await summary.getByRole('button', { name: /^종료일은/ }).click()
   await expect(it.to).toBeFocused()
 
+  // 연도를 27로만 치면 0027년이 된다. 보내지 않고 그 칸에서 막는다.
+  const year = '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.'
+  await it.from.fill('0027-01-12')
+  await it.to.fill('0027-06-11')
+  await expect(it.from).toHaveAccessibleDescription(year)
+  await expect(it.to).toHaveAccessibleDescription(year)
+  await it.to.fill('2027-01-01')
+
   // 시작일을 고치면 종료일도 다시 본다.
   await it.from.fill('2026-12-01')
   await expect(summary).not.toContainText('종료일은')

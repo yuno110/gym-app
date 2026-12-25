@@ -36,3 +36,11 @@ test('날짜 칸: 비었거나 정한 날짜를 넘으면 알린다', () => {
   expect(dateProblem('10000-01-01', { empty })).toBe('9999-12-31까지의 날짜로 골라 주세요.')
   expect(dateProblem('9999-12-31', { empty, last: '9999-12-30' })).toBe('9999-12-30까지의 날짜로 골라 주세요.')
 })
+
+test('날짜 칸: 연도를 다 치지 않은 날짜는 받지 않고, 2000년부터는 지난 날짜도 받는다', () => {
+  const empty = '시작일을 골라 주세요.'
+  for (const value of ['0002-01-14', '0027-01-14', '0202-01-14', '1999-12-31']) {
+    expect(dateProblem(value, { empty }), value).toBe('연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.')
+  }
+  expect(dateProblem('2000-01-01', { empty })).toBeUndefined()
+})

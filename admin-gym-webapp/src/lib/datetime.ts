@@ -16,7 +16,8 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const
 function inKorea(instant: string) {
   const parts = KOREA.formatToParts(new Date(instant))
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((it) => it.type === type)!.value
-  return { date: `${part('year')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` }
+  // 1000년보다 앞이면 네 자리로 채운다. 채우지 않으면 요일을 셈하다 예외가 난다.
+  return { date: `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` }
 }
 
 /** 그 시각의 한국 날짜: 2027-01-10 */

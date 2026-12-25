@@ -54,6 +54,7 @@ import {
 import { endLabel, type AdminClass } from './class-phase'
 import { TextFields, TypeField, VisibilityField } from './ClassFields'
 import { useEditedClass } from './classes-queries'
+import { isPicked } from './end-time'
 import { scheduleSearch, type ScheduleAddress } from './schedule-address'
 import { BUSY_WITH, SAVE, TRY_LATER, useChangedCheck, useOtherChange } from './use-class-update'
 
@@ -330,7 +331,8 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
   const why = whyBlocked()
   const off = { off: locked, offBy: locked ? lockedId : undefined }
   const clockOff = locked ? off : { off: moved, offBy: moved ? clockId : undefined }
-  const hasStart = instantOf(form.startDate, form.startTime) !== ''
+  // 연도를 치는 중간의 0002년 같은 값으로는 종료와 네 시각을 채우지 않는다.
+  const hasStart = isPicked(form.startDate) && instantOf(form.startDate, form.startTime) !== ''
 
   return (
     <>

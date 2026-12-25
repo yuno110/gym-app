@@ -14,6 +14,8 @@ type Problem = string | undefined
 const LARGEST = 2_147_483_647
 /** 날짜 칸이 받는 마지막 날짜. 이보다 크면 연도가 다섯 자리다. */
 export const LAST_DATE = '9999-12-31'
+/** 날짜 칸이 받는 첫 날짜. 연도를 27로만 치면 브라우저가 0027년으로 준다. 서버는 받지만 잘못 친 것이다. */
+const FIRST_DATE = '2000-01-01'
 
 const withComma = (value: number) => value.toLocaleString('ko-KR')
 
@@ -50,7 +52,8 @@ export const toInteger = (value: string) => Number(trimEnds(value))
 
 export function dateProblem(value: string, { empty, last = LAST_DATE }: { empty: string; last?: string }): Problem {
   if (!value) return empty
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && value <= last ? undefined : `${last}까지의 날짜로 골라 주세요.`
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > last) return `${last}까지의 날짜로 골라 주세요.`
+  return value < FIRST_DATE ? '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.' : undefined
 }
 
 /** 틀린 칸을 zod의 결과에 더한다. */

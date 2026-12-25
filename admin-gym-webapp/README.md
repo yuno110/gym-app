@@ -139,7 +139,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 - 방금 결과가 나온 것과 똑같은 것을 다시 보내는 화면 시험은 다시 누르기 바로 전에 `e2e/fake/press.ts`의 `pressSettles`를 부른다. 사이의 다른 검사가 1초 넘게 걸리는 것에 기대지 않는다.
 - 결과를 모르는 건은 메모리에만 있다. 같은 계정으로 다시 로그인하면 한 번 더 묻고, 새로고침하면 사라진다.
 
-**입력 화면** · `useForm`에 `zodResolver(스키마)`, `defaultValues`, `shouldFocusError: false`를 준다. 규칙은 `*-form.ts`에 두고 `src/forms/rules.ts`의 `textProblem`, `numberProblem`, `dateProblem`으로 적는다. 값은 모두 글자이고 보낼 때 `toInteger`와 `koreanInstant`로 바꾼다.
+**입력 화면** · `useForm`에 `zodResolver(스키마)`, `defaultValues`, `shouldFocusError: false`를 준다. 규칙은 `*-form.ts`에 두고 `src/forms/rules.ts`의 `textProblem`, `numberProblem`, `dateProblem`으로 적는다. 날짜 칸에 연도를 27로만 치면 0027년이 오므로 `dateProblem`이 2000년보다 앞을 막는다. 날짜와 시각이 한 칸인 값도 날짜를 떼어 `dateProblem`으로 본다. 값은 모두 글자이고 보낼 때 `toInteger`와 `koreanInstant`로 바꾼다.
 
 - 뼈대는 `FormPane` 안에 제목, 안내, `FormBody`이고, `FormBody` 안에 `ErrorSummary`, `FormColumns`, `FormBar`를 차례로 둔다. 오류 요약의 순서는 `defaultValues`에 적은 차례다.
 - 다른 칸에 따라 검사가 달라지는 칸은 그 다른 칸의 `deps`에 이름을 적는다. 적지 않으면 고쳐도 앞의 오류가 남는다.

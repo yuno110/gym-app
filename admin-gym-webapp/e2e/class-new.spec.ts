@@ -119,6 +119,13 @@ test.describe('입력', () => {
     await look(page, WIDTHS)
     await summary(page).getByRole('button', { name: /노출과 미노출/ }).click()
     await expect(form(page).getByRole('radio', { name: /^노출/ })).toBeFocused()
+    // 연도를 27로만 치면 0027년이 된다. 보내지 않고 그 칸에서 막는다.
+    await fill(page, { startDate: '0027-01-19' })
+    await expect(field(page, '시작 날짜')).toHaveAccessibleDescription(/^연도를 네 자리로 적어 주세요\. 2000년부터 고를 수 있어요\.$/)
+    await fill(page, { startDate: '2027-01-19', endDate: '0027-01-19' })
+    await expect(field(page, '시작 날짜')).not.toHaveAttribute('aria-invalid')
+    await expect(field(page, '종료 날짜')).toHaveAccessibleDescription(/^연도를 네 자리로 적어 주세요\. 2000년부터 고를 수 있어요\.$/)
+    await fill(page, { endDate: '2027-01-19' })
     // 시작을 앞당기면 종료 시각의 오류가 풀린다.
     await fill(page, { startTime: '17:00' })
     await expect(field(page, '종료 시각')).not.toHaveAttribute('aria-invalid')

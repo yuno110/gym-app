@@ -32,6 +32,7 @@ const NOTHING = '바꾼 내용이 없어요.'
 const STILL = '시작을 옮기면 종료를 같은 길이로 다시 채우고, 아래 네 시각도 같은 간격으로 옮겨요.'
 const MOVED =
   '종료를 같은 길이로 다시 채웠어요. 아래 네 시각은 시작과 같은 간격으로 옮겨져요. 따로 고치려면 저장한 뒤 다시 수정해 주세요.'
+const YEAR = '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.'
 const LOCKED = '예약이나 대기가 있어 종류와 시각은 바꿀 수 없어요'
 const LOST = '저장됐는지 확인하지 못했어요. 다시 저장하지 마세요.'
 const UPDATING = '수업 수정을 저장하는 동안에는 출석, 대리 취소, 폐강을 할 수 없어요.'
@@ -284,6 +285,54 @@ test.describe('저장', () => {
     await fill(page, { title: 'ㄱ', startTime: '11:00' })
     await expect(summary).toHaveCount(0)
     expect(fake.edits).toEqual([])
+  })
+
+  test('연도를 네 자리로 치지 않은 날짜는 그 칸에서 막고 적던 것이 남는다', async ({ page, server }) => {
+    const fake = serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    await fill(page, { title: 'ㄱ' })
+    const summary = alert(page, '고칠 곳이 있어요')
+    // 키보드로 친 27은 0027년이 된다.
+    await field(page, 'startDate').focus()
+    await page.keyboard.type('27')
+    await expectValues(page, { startDate: '0027-01-14' })
+    await field(page, 'title').press('Enter')
+    await expect(summary.getByRole('button')).toHaveText([YEAR])
+    await look(page, [360, 1440])
+    await resize(page, 1440)
+    await fill(page, { startDate: '2027-01-14' })
+    await expect(summary).toHaveCount(0)
+    for (const [name, wrong, right] of [
+      ['endDate', '0027-01-14', '2027-01-14'],
+      ['opens', '0027-01-07T10:00', '2027-01-07T10:00'],
+      ['bookBy', '0027-01-14T09:30', '2027-01-14T09:30'],
+      ['cancelBy', '0027-01-14T09:00', '2027-01-14T09:00'],
+      ['remind', '0027-01-14T09:00', '2027-01-14T09:00'],
+    ] as const) {
+      await fill(page, { [name]: wrong })
+      await saveButton(page).click()
+      await expect(summary.getByRole('button'), name).toHaveText([YEAR])
+      await expect(field(page, name)).toHaveAccessibleDescription(new RegExp(YEAR))
+      await fill(page, { [name]: right })
+      await expect(summary).toHaveCount(0)
+    }
+    await expect(confirm(page)).toHaveCount(0)
+    await expectValues(page, { title: 'ㄱ' })
+    expect(fake.edits).toEqual([])
+  })
+
+  test('시작 날짜를 치는 중간과 지운 동안에는 종료와 네 시각이 그대로다', async ({ page, server }) => {
+    serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    const rest = { endDate: '2027-01-14', endTime: '10:50', opens: '2027-01-07T10:00', remind: '2027-01-14T09:00' }
+    for (const startDate of ['0002-01-15', '0020-01-15', '0202-01-15', '']) {
+      await fill(page, { startDate })
+      await expectValues(page, { startDate, ...rest })
+      await expect(form(page), startDate).toContainText(STILL)
+    }
+    await fill(page, { startDate: '2027-01-15' })
+    await expectValues(page, { endDate: '2027-01-15', opens: '2027-01-08T10:00' })
+    await expect(form(page)).toContainText(MOVED)
   })
 
   test('노출은 바로, 미노출은 확인하고 저장한다. 닫으면 적던 것이 남는다', async ({ page, server }) => {

@@ -30,7 +30,7 @@ export type ClassEditForm = Pick<ClassInput, 'classTypeId' | 'title' | 'descript
   Clocks
 type Name = keyof ClassEditForm
 
-const toField = (instant: string) => `${dateOf(instant)}T${timeOf(instant)}`.padStart(16, '0')
+const toField = (instant: string) => `${dateOf(instant)}T${timeOf(instant)}`
 const clocksOf = (from: Clocks, change: (value: string) => string = (value) => value): Clocks => ({
   opensAt: change(from.opensAt),
   bookingClosesAt: change(from.bookingClosesAt),
@@ -211,22 +211,25 @@ export const editSchema = (cls: AdminClass) =>
     }
 
     const shifted = moved && startsAt ? movedClocks(cls, startsAt) : null
+    /** 직접 고친 시각이 비었거나 날짜가 틀렸을 때의 말. 시작을 옮기는 동안에는 네 시각이 바꾼 칸이 아니다. */
+    const wrongDate = (key: ClockKey) => {
+      const empty = `${CLOCKS.find((it) => it.key === key)!.name} 시각을 골라 주세요.`
+      return changes[key] === undefined ? undefined : dateProblem(changes[key].slice(0, 10), { empty })
+    }
     const clockAt = (key: ClockKey) => {
       if (moved) return Date.parse(shifted?.[key] ?? '')
-      return Date.parse(changes[key] === undefined ? cls[key] : fromField(form[key]))
+      if (changes[key] === undefined) return Date.parse(cls[key])
+      return wrongDate(key) ? NaN : Date.parse(fromField(form[key]))
     }
     const start = Date.parse(startsAt)
-    // 아직 고르지 않은 시각은 NaN이라 어느 쪽으로도 견주어지지 않는다.
+    // 고르지 않았거나 날짜가 틀린 시각은 NaN이라 어느 쪽으로도 견주어지지 않는다.
     const problems: Record<ClockKey, string | false> = {
       opensAt: clockAt('opensAt') >= clockAt('bookingClosesAt') && '예약 오픈은 예약 마감보다 앞서야 해요.',
       bookingClosesAt: clockAt('bookingClosesAt') > start && '예약 마감은 시작과 같거나 앞서야 해요.',
       cancelClosesAt: clockAt('cancelClosesAt') > start && '취소 마감은 시작과 같거나 앞서야 해요.',
       remindAt: clockAt('remindAt') > start - 60_000 && '시작 전 알림은 시작 1분 전까지 정할 수 있어요.',
     }
-    for (const { key, name } of CLOCKS) {
-      if (!moved && !fromField(form[key])) add(key, `${name} 시각을 골라 주세요.`)
-      else add(key, problems[key] || undefined)
-    }
+    for (const { key } of CLOCKS) add(key, wrongDate(key) ?? (problems[key] || undefined))
   })
 
 /** 2027-01-14(목) 10:00 ~ 10:50. 날이 다르면 종료에도 날짜를 적는다. */

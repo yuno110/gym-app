@@ -5,6 +5,7 @@ import {
 } from './class-patch'
 import type { AdminClass } from './class-phase'
 
+const YEAR = '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.'
 const kst = (value: string) => new Date(`${value}+09:00`).toISOString()
 
 /** 본문의 시각은 한국 시각으로 적어 보낸다. */
@@ -121,6 +122,13 @@ describe('시작을 옮길 때', () => {
     expect(isStartMoved(half, CLS)).toBe(true)
   })
 
+  test('연도를 치는 중간의 날짜로는 종료와 네 시각을 채우지 않는다', () => {
+    for (const startDate of ['0002-01-20', '0020-01-20', '0202-01-20']) {
+      expect(edit([{ startDate }]), startDate).toEqual({ ...classEditForm(CLS), startDate })
+    }
+    expect(edit([{ startDate: '0202-01-20' }, { startDate: '2027-01-20' }])).toMatchObject({ endDate: '2027-01-20', opensAt: '2027-01-13T10:00' })
+  })
+
   test('칸에 보이는 네 시각은 서버가 옮기는 값과 같다. 초가 있어도 그만큼 옮긴다', () => {
     const odd = { ...CLS, startsAt: kst('2027-01-14T10:00:30'), remindAt: kst('2027-01-14T08:00:40') }
     // 서버: 새 시작(11:00:00) - 옛 시작(10:00:30) = 59분 30초
@@ -147,6 +155,12 @@ describe('검사는 합친 최종값으로 한다', () => {
     ['알림이 시작과 같음', { remindAt: '2027-01-14T10:00' }, { remindAt: '시작 전 알림은 시작 1분 전까지 정할 수 있어요.' }],
     ['빈 시각', { remindAt: '' }, { remindAt: '시작 전 알림 시각을 골라 주세요.' }],
     ['시작 시각 비움', { startTime: '' }, { startTime: '시작 시각을 골라 주세요.' }],
+    ['시작 날짜의 연도가 두 자리', { startDate: '0027-01-14' }, { startDate: YEAR }],
+    ['종료 날짜의 연도가 두 자리', { endDate: '0027-01-14' }, { endDate: YEAR }],
+    ['예약 오픈의 연도가 두 자리', { opensAt: '0027-01-07T10:00' }, { opensAt: YEAR }],
+    ['예약 마감의 연도가 두 자리', { bookingClosesAt: '0027-01-14T09:30' }, { bookingClosesAt: YEAR }],
+    ['취소 마감의 연도가 두 자리', { cancelClosesAt: '0027-01-14T09:00' }, { cancelClosesAt: YEAR }],
+    ['시작 전 알림의 연도가 두 자리', { remindAt: '0027-01-14T08:00' }, { remindAt: YEAR }],
     ['마지막 날을 넘김', { startDate: '9999-12-31', endDate: '9999-12-31' }, { startDate: '9999-12-30까지의 날짜로 골라 주세요.' }],
   ])('%s', (_, form, expected) => {
     expect(problems(form)).toEqual(expected)
@@ -216,6 +230,11 @@ describe('확인창', () => {
     expect(changeFacts(hide, shown)[1]).toEqual({ name: '노출', lines: ['노출', '→ 미노출'] })
     expect(changeEffects(hide)[0]).toBe('회원 앱의 수업 목록에서 사라져요.')
     expect(changeEffects({ title: 'ㄱ' })).toHaveLength(1)
+  })
+
+  test('이상한 연도의 시각도 예외 없이 보인다', () => {
+    expect(changeFacts({ startsAt: sent('0027-01-14T10:00:00') }, CLS)[1]!.lines[1]).toMatch(/^→ 0027-01-14\(.\) /)
+    expect(changeFacts({ remindAt: sent('0027-01-14T08:00:00') }, CLS)[1]!.lines[1]).toMatch(/^→ 0027-01-14\(.\) /)
   })
 
   test('지난 시각은 종료, 시작의 차례로 알린다', () => {
