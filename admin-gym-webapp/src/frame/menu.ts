@@ -84,7 +84,7 @@ export const CENTER_GROUPS: Group[] = [
   {
     name: '직원 관리',
     icon: UsersRound,
-    items: [{ name: '직원 관리', path: 'coaches', need: 'head', ready: false }],
+    items: [{ name: '직원 관리', path: 'coaches', need: 'head', ready: true }],
   },
   {
     name: '처리 이력',

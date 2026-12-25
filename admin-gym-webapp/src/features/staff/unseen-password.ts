@@ -1,0 +1,43 @@
+import { create } from 'zustand'
+import { currentCredential, useSession } from '@/session/session'
+
+// 계정은 만들었지만 임시 비밀번호를 보이지 못한 코치. 만드는 중에 화면을 떠났거나, 응답이 끊겨 서버에 물어 안 때다.
+// 임시 비밀번호는 다시 받을 수 없으므로 목록 위에 알려 초기화하게 한다. 아이디만 메모리에 두고 새로고침하면 사라진다.
+
+type Unseen = {
+  /** 만든 직원의 계정. 다른 계정이 로그인하면 버린다. */
+  by: string | undefined
+  centerId: string
+  loginId: string
+}
+
+export const useUnseen = create<{ list: readonly Unseen[] }>()(() => ({ list: [] }))
+
+useSession.subscribe(() => {
+  const now = currentCredential()?.accountId
+  const { list } = useUnseen.getState()
+  if (now && list.some(({ by }) => by !== now)) useUnseen.setState({ list: list.filter(({ by }) => by === now) })
+})
+
+const without = (list: readonly Unseen[], centerId: string, loginId: string) =>
+  list.filter((it) => !(it.centerId === centerId && it.loginId === loginId))
+
+/** 누른 때의 계정을 적어 두고, 부르면 알릴 것에 더하는 함수를 준다. 부를 때 다른 계정이면 더하지 않는다. */
+export function keepUnseen(centerId: string, loginId: string) {
+  const by = currentCredential()?.accountId
+  return () => {
+    if (currentCredential()?.accountId !== by) return
+    useUnseen.setState(({ list }) => ({ list: [...without(list, centerId, loginId), { by, centerId, loginId }] }))
+  }
+}
+
+/** 임시 비밀번호를 보였거나 안내를 읽었다. */
+export const dropUnseen = (centerId: string, loginId: string) =>
+  useUnseen.setState(({ list }) => ({ list: without(list, centerId, loginId) }))
+
+/** 이 센터에서 임시 비밀번호를 보이지 못한 아이디 */
+export function useUnseenPasswords(centerId: string): string[] {
+  return useUnseen(({ list }) => list)
+    .filter((it) => it.centerId === centerId)
+    .map(({ loginId }) => loginId)
+}

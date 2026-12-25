@@ -42,6 +42,8 @@ export type QueryName =
   | 'notice'
   // 5-4 수업 템플릿 목록
   | 'classTemplates'
+  // 6-1 코치 목록
+  | 'coaches'
 
 export type Condition = string | number | boolean | null
 
