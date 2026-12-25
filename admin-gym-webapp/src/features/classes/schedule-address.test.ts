@@ -10,7 +10,7 @@ test('주소의 날짜와 보기를 읽고, 쓴 주소를 다시 읽으면 같�
   }
 })
 
-test.each(['', '?date=&view=', '?date=2027-02-30&view=month', '?date=2027-1-5', '?date=오늘&view=WEEK', '?date=2027-01-15T00:00'])(
+test.each(['', '?date=&view=', '?date=2027-02-30&view=month', '?date=2027-1-5', '?date=0027-01-14', '?date=오늘&view=WEEK', '?date=2027-01-15T00:00'])(
   '틀린 값 "%s"은 오늘과 하루다',
   (search) => {
     expect(read(search)).toEqual({ date: null, view: 'day' })

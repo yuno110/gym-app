@@ -29,9 +29,10 @@ import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
+import { useOpeningPress } from '@/ui/use-opening-press'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { dropClassChanges, keepClassChanges, readClassChanges } from './class-edit-draft'
-import { instantOf, typeChoice, type TypeChoice } from './class-form'
+import { typeChoice, type TypeChoice } from './class-form'
 import {
   applyChanges,
   changeEffects,
@@ -47,9 +48,11 @@ import {
   overOf,
   pastOf,
   patchOf,
+  startOf,
   updateClassOf,
   type ClassEditForm,
   type ClassPatch,
+  type EditFill,
 } from './class-patch'
 import { endLabel, type AdminClass } from './class-phase'
 import { TextFields, TypeField, VisibilityField } from './ClassFields'
@@ -77,6 +80,9 @@ const CLOCK_NOTE = {
   moved:
     '종료를 같은 길이로 다시 채웠어요. 아래 네 시각은 시작과 같은 간격으로 옮겨져요. 따로 고치려면 저장한 뒤 다시 수정해 주세요.',
   still: '시작을 옮기면 종료를 같은 길이로 다시 채우고, 아래 네 시각도 같은 간격으로 옮겨요.',
+  // 시작이 틀린 동안 종료를 직접 고쳐, 시작을 바꿔도 종료를 다시 채우지 않는다.
+  keptMoved: '아래 네 시각은 시작과 같은 간격으로 옮겨져요. 따로 고치려면 저장한 뒤 다시 수정해 주세요.',
+  keptStill: '시작을 옮기면 아래 네 시각도 같은 간격으로 옮겨요.',
 }
 const OVER = { closed: '폐강한 수업은 수정할 수 없어요', ended: '끝난 수업은 수정할 수 없어요' }
 
@@ -197,6 +203,11 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
 
   const [start] = useState(() => applyChanges(restored ?? {}, cls))
   const fill = useRef(start.fill)
+  const [endKept, setEndKept] = useState(start.fill.endKept)
+  const refill = useCallback((next: EditFill) => {
+    fill.current = next
+    setEndKept(next.endKept)
+  }, [])
   const { clearErrors, control, getValues, handleSubmit, setFocus, setValue, subscribe } = useForm<ClassEditForm>({
     resolver: zodResolver(editSchema(cls)),
     defaultValues: start.form,
@@ -217,11 +228,11 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
         callback: ({ name, type, values }) => {
           if (type !== 'change' || !name) return
           const next = followEdit(values, name as keyof ClassEditForm, cls, fill.current)
-          fill.current = next.fill
+          refill(next.fill)
           if (next.set) put(next.set)
         },
       }),
-    [subscribe, put, cls],
+    [subscribe, put, refill, cls],
   )
 
   /** 저장을 누르며 연 확인창 */
@@ -242,12 +253,12 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
   // 새로 읽은 수업에 고치던 것을 얹는다.
   useLayoutEffect(() => {
     if (filledFrom.current === cls) return
-    const applied = applyChanges(changesOf(getValues(), filledFrom.current), cls)
+    const applied = applyChanges(changesOf(getValues(), filledFrom.current), cls, fill.current)
     filledFrom.current = cls
-    fill.current = applied.fill
+    refill(applied.fill)
     put(applied.form)
     clearErrors()
-  }, [cls, getValues, put, clearErrors])
+  }, [cls, getValues, put, refill, clearErrors])
 
   const locked = isReserved(cls)
   const moved = isStartMoved(form, cls)
@@ -313,6 +324,8 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
   const refused = handling === 'fix-input' ? REFUSED : check.notice
   /** 화면 위쪽에 둘 안내. 확인창이 열려 있으면 창 안에 나온다. */
   const failed = !asking && !lost && (state.kind === 'busy' || state.kind === 'rejected' || check.notice !== undefined)
+  // 거절되며 잠긴 칸은 고친 것을 버린다. 안내가 나온 줄 모르고 저장을 이어 누른 것이 남은 것만 저장하지 않게 한다.
+  const isOpening = useOpeningPress(failed && !check.blocks && !isFetching ? state : null)
   const [problemId, lostId, lockedId, clockId, whyId] = [useId(), useId(), useId(), useId(), useId()]
 
   /** 실행 줄에 보일 막힌 이유. 정지 센터의 안내는 늘 보인다. */
@@ -330,7 +343,9 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
   const why = whyBlocked()
   const off = { off: locked, offBy: locked ? lockedId : undefined }
   const clockOff = locked ? off : { off: moved, offBy: moved ? clockId : undefined }
-  const hasStart = instantOf(form.startDate, form.startTime) !== ''
+  // 연도를 치는 중간의 0002년 같은 값으로는 종료와 네 시각을 채우지 않는다.
+  const hasStart = startOf(form, cls) !== ''
+  const note = endKept ? (moved ? 'keptMoved' : 'keptStill') : moved && hasStart ? 'moved' : 'still'
 
   return (
     <>
@@ -369,7 +384,10 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
           <FormBody
             aria-label="수업 수정"
             busy={running}
-            onSubmit={(event) => void handleSubmit(save)(event)}
+            onSubmit={(event) => {
+              if (isOpening()) event.preventDefault()
+              else void handleSubmit(save)(event)
+            }}
           >
             <ErrorSummary control={control} setFocus={setFocus} />
             <Panel title="기본 정보">
@@ -399,7 +417,7 @@ function EditForm({ cls, over, isFetching, reload, reread, detail, address, titl
                   <TimeField control={control} name="endTime" label="종료 시각" required {...off} />
                 </Fields>
                 <p id={clockId} aria-live="polite" className="text-gym-label-14 text-gym-muted">
-                  {CLOCK_NOTE[locked ? 'locked' : moved && hasStart ? 'moved' : 'still']}
+                  {CLOCK_NOTE[locked ? 'locked' : note]}
                 </p>
                 {[CLOCKS.slice(0, 2), CLOCKS.slice(2)].map((pair) => (
                   <Fields key={pair[0]!.key} pair>
