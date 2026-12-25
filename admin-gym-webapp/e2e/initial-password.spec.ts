@@ -205,8 +205,28 @@ for (const [name, answer] of [
   })
 }
 
-test('AW-04 initial 세션 끝남: 갱신하지 않고 로그인 화면에서 재발급을 안내한다', async ({ page, server }) => {
+test('AW-04 initial-unknown: 바뀌고 답을 잃어 브라우저가 다시 보낸 둘째가 401이어도 임시 비밀번호부터 다시 받으라고 하지 않는다', async ({
+  page,
+  server,
+}) => {
   await open(page, server)
+  server.endSession()
+  await change(page)
+  await expect(page.getByRole('alert')).toHaveText(
+    '비밀번호가 바뀌었는지 확인하지 못했어요새 비밀번호로 로그인해 보세요. 안 되면 임시 비밀번호를 다시 받아야 해요. 코치는 센터 최고 관리자에게, 최고 관리자는 앱 관리자에게 요청해 주세요.',
+  )
+  await expect(page).toHaveURL('/initial-password')
+  expect(server.calls()).toEqual(['initial-password'])
+  await button(page, '로그인 화면으로 가기').click()
+  await expect(page).toHaveURL('/login')
+  await expect(button(page, '로그인')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
+})
+
+test('AW-04 initial 세션 끝남: 10분이 지난 뒤 누른 것이면 갱신하지 않고 로그인 화면에서 재발급을 안내한다', async ({ page, server }) => {
+  await page.clock.install()
+  await open(page, server)
+  await page.clock.fastForward(10 * 60_000)
   server.endSession()
   await change(page)
   await expect(page).toHaveURL('/login')

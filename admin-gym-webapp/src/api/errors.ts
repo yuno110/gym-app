@@ -14,7 +14,7 @@ type CommonCode = (
 )['error']['code']
 
 const HANDLING = {
-  /** callApi가 이미 처리한다. 화면까지 오는 것은 토큰 없이 부른 호출뿐이다. */
+  /** callApi가 이미 처리한다. 화면까지 오는 것은 토큰 없이 부른 호출과 임시 비밀번호 세션의 호출뿐이다. */
   SESSION_INVALID: 'session-ended',
   /** 화면 자료를 지우고 checkEntry로 본인과 소속을 다시 확인한다. */
   ACCESS_DENIED: 'recheck-access',
