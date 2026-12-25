@@ -79,7 +79,7 @@ export const useMember = (memberId: string) =>
 - 권한이 없거나 조건이 틀려 보내지 않을 조회는 `useCenterQuery`의 마지막에 `{ enabled: false }`를 준다. 그때 `refetch`를 부르면 나가므로 부르지 않는다.
 - `failed`는 `isError && !isFetching`이다. 다시 읽는 동안에는 앞의 실패를 보이지 않는다.
 - 다시 읽기는 `refetch({ cancelRefetch: false })`로 부른다. 연타해도 요청이 하나다.
-- 변경이 끝난 뒤의 다시 읽기는 변경의 `rereads`에 이름을 적는다. 변경 말고 화면이 부를 때는 `src/lib/query.ts`의 `rereadQueries`를 쓰고 `invalidateQueries`를 직접 부르지 않는다. 읽던 중이면 그 답은 변경 전의 것일 수 있어 버리고 새로 읽는다. `invalidateQueries`만으로는 처음 읽던 조회가 앞의 답을 새것으로 남긴다. 화면에는 줄곧 읽는 중으로 보이고, 가던 답을 기다리던 쪽은 새 답을 받는다. 화면을 떠난 조회는 다음에 열 때 읽으므로, 보는 화면 없이 `fetchQuery`로 처음 읽는 것을 기다리면 취소로 실패한다. 지금은 그렇게 쓰는 곳이 없다.
+- 변경이 끝난 뒤의 다시 읽기는 변경의 `rereads`에 이름을 적는다. 변경 말고 화면이 부를 때는 `src/lib/query.ts`의 `rereadQueries`를 쓰고 `invalidateQueries`를 직접 부르지 않는다. 읽던 중이면 그 답은 변경 전의 것일 수 있어 버리고 새로 읽는다. `invalidateQueries`만으로는 처음 읽던 조회가 앞의 답을 새것으로 남긴다. 화면에는 줄곧 읽는 중으로 보이고, 가던 답을 기다리던 쪽은 새 답을 받는다. 일정(`classes`)이나 명단(`classRoster`)의 이름이 있으면 대시보드의 오늘 현황도 함께 읽으므로 따로 적지 않는다. 화면을 떠난 조회는 다음에 열 때 읽으므로, 보는 화면 없이 `fetchQuery`로 처음 읽는 것을 기다리면 취소로 실패한다. 지금은 그렇게 쓰는 곳이 없다.
 - 앱 관리자가 고른 센터는 `src/access/center-selection.ts`에 있다. 센터에 들어가거나 바꿀 때는 `src/access/use-enter-center.ts`의 `useEnterCenter()`를 쓴다. 적던 내용이나 처리 중인 일이 있으면 센터를 고르기 전에 묻는다. 나오는 일은 센터 목록 화면이 열릴 때 스스로 한다.
 - 센터를 바꾸면 전환 번호(`scopeNo`)가 오르고, 앞 센터의 조회가 지워지고, 늦게 온 응답이 버려지고, 센터 화면이 새로 그려져 화면의 상태가 비워진다. 화면 밖(`zustand` 등)에 센터의 자료를 두면 이 번호를 보고 직접 비워야 한다.
 - 조회가 403이면 훅이 본인과 소속을 다시 확인하고 첫 화면으로 보낸다. 상세처럼 자기 목록으로 가야 하는 조회는 `useCenterQuery`의 마지막에 `{ returnTo: { path: 'members', need: 'member_read', notice: '…' } }`를 준다. `path`는 `/centers/{centerId}` 아래의 주소이고, 다시 확인한 뒤 `need` 권한이 없으면 첫 화면으로 간다. `notice`는 `path`로 갔을 때만 결과 알림으로 보이고, 센터를 바꾸거나 다시 거절되면 거둔다. 그 업무 가운데 한 권한만 잃었을 때 열 화면이 따로 있으면 `lost: { need, path }`를 더한다. 알림 없이 그 화면으로 간다. 확인하는 사이 계정이 바뀌면 `returnTo`는 버려지고 새 계정의 첫 화면이 열린다. `useMember`와 `useClassDetail`이 본보기다. 그 조회를 보는 화면이 남아 있을 때만 하고, 함께 거절된 조회들은 한 번으로 합친다. 떠난 화면의 늦은 403은 그 자료만 지우므로 지금 화면과 적던 입력은 그대로다.
@@ -143,7 +143,8 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 
 **입력 화면** · `useForm`에 `zodResolver(스키마)`, `defaultValues`, `shouldFocusError: false`를 준다. 규칙은 `*-form.ts`에 두고 `src/forms/rules.ts`의 `textProblem`, `numberProblem`, `dateProblem`으로 적는다. 날짜 칸에 연도를 27로만 치면 0027년이 오므로 `dateProblem`이 2000년보다 앞을 막는다. 날짜와 시각이 한 칸인 값도 날짜를 떼어 `dateProblem`으로 본다. 값은 모두 글자이고 보낼 때 `toInteger`와 `koreanInstant`로 바꾼다.
 
-- 뼈대는 `FormPane` 안에 제목, 안내, `FormBody`이고, `FormBody` 안에 `ErrorSummary`, `FormColumns`, `FormBar`를 차례로 둔다. 오류 요약의 순서는 `defaultValues`에 적은 차례다.
+- 뼈대는 `FormPane` 안에 제목, 안내, `FormBody`이고, `FormBody` 안에 `ErrorSummary`, `FormColumns`, `FormBar`를 차례로 둔다. 오류 요약의 순서는 `defaultValues`에 적은 차례다. 여러 칸의 말이 같아 요약만 보고 어느 칸인지 모르면 `ErrorSummary`에 `lineOf`를 주어 요약에서만 칸 이름을 붙인다.
+- 예약 규칙 다섯 칸은 `src/features/settings`의 `RuleFields`와 `rules-form.ts`다. 센터 생성(AW-71)은 저장된 값이 없으므로 `rulesSchema`를 `now` 없이 부른다.
 - 다른 칸에 따라 검사가 달라지는 칸은 그 다른 칸의 `deps`에 이름을 적는다. 적지 않으면 고쳐도 앞의 오류가 남는다.
 - `useLeaveGuard(formState.isDirty, command.state.kind === 'running')`을 두면 메뉴, 센터 전환, 뒤로 가기, 로그아웃, 새로고침에서 묻는다. 저장이 끝나 다른 화면으로 옮길 때는 `leaveNow(() => void navigate(주소))`를 쓴다. 그냥 옮기면 저장한 뒤에도 묻는다. 입력을 맡아 두어 어떤 주소로 가면 그대로 남는다면 셋째 값으로 그 주소인지 답하는 함수를 준다(수업 종류 화면의 `useClassDraftGuard`). 주소는 `pathname`과 `search`를 함께 견준다.
 - 임시 비밀번호는 `TemporaryPasswordDialog`(`src/ui`)로만 보인다. 값은 창을 띄우는 화면의 `useState`에만 두고 `onClose`에서 비운다. 묶음을 버릴 때 `password`도 빈 글자로 바꾸고, 다른 부품에는 묶음이 아니라 여는 함수만 넘긴다. 앞서 그린 화면의 함수가 묶음을 붙들면 메모리에 남는다. 변경의 `done`, 조회 캐시, 알림, 저장소, 주소에 넣지 않는다. 체크해야 닫히고, 체크하기 전에 나가면 창이 스스로 묻는다(`useSecretGuard`). 주소가 바뀌어도 남는 화면이면 띄운 주소를 떠날 때도 비운다(`use-issued-password.ts`). 체크하기 전에 창이 말없이 사라지면 `onLost`를 부르니 비우고 알릴 것을 남긴다. 비밀번호 글자는 I와 l이 갈리는 `font-gym-secret`으로 그린다. 화면이 떠나 보이지 못한 때는 값을 버리고 만들어졌다는 것과 초기화가 필요하다는 것만 알린다. 시험은 `e2e/temporary-password.spec.ts`다.
@@ -157,7 +158,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 **새 화면을 넣는 법**
 
 1. `src/app/routes.tsx`에서 그 주소의 `notOpen(...)`을 화면으로 바꾼다. 로그인, 역할, 센터, 권한은 이미 막혀 있어 화면이 따로 보지 않는다. 막힌 화면은 그려지지 않으므로 조회도 나가지 않는다.
-2. 메뉴에 있는 화면이면 `src/frame/menu.ts`에서 그 줄의 `ready`를 켜고 `early`가 있으면 지운다. PC 메뉴, 하위 메뉴, 옆 메뉴, 탭, `전체`가 모두 이 표에서 나온다.
+2. 메뉴에 있는 화면이면 `src/frame/menu.ts`에서 그 줄의 `ready`를 켠다. PC 메뉴, 하위 메뉴, 옆 메뉴, 탭, `전체`가 모두 이 표에서 나온다.
 3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목(h1)에는 `useScreenTitle`을 준다.
 
 | 할 일 | 쓰는 것 |
