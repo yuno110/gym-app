@@ -16,7 +16,8 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const
 function inKorea(instant: string) {
   const parts = KOREA.formatToParts(new Date(instant))
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((it) => it.type === type)!.value
-  return { date: `${part('year')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` }
+  // 1000년보다 앞이면 네 자리로 채운다. 채우지 않으면 요일을 셈하다 예외가 난다.
+  return { date: `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` }
 }
 
 /** 그 시각의 한국 날짜: 2027-01-10 */
@@ -56,6 +57,12 @@ export function weekOf(date: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDays(monday, index))
 }
 
+/** 분으로 적은 길이: 1시간 30분, 50분 */
+export function lengthLabel(minutes: number): string {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
+  return [hours > 0 && `${hours}시간`, (rest > 0 || hours === 0) && `${rest}분`].filter(Boolean).join(' ')
+}
+
 /** 기간 조회의 untilDate. 서버가 끝 날짜를 포함하지 않아 보일 마지막 날의 다음 날을 보낸다. */
 export const untilDateOf = (lastDate: string) => addDays(lastDate, 1)
 
@@ -65,3 +72,7 @@ export function koreanInstant(date: string, time: string): string {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new RangeError('없는 시각')
   return `${date}T${time}:00+09:00`
 }
+
+/** 양끝을 모두 세는 날수. 같은 날이면 1이다. */
+export const daysBetween = (from: string, to: string) =>
+  (midnight(to).getTime() - midnight(from).getTime()) / (24 * 60 * 60_000) + 1

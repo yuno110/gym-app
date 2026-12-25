@@ -55,6 +55,31 @@ export function useCopiedClass(classId: string | null) {
   }
 }
 
+/**
+ * 수정할 수업의 지금 값. 상세에서 읽어 둔 값을 쓰지 않고 새로 읽은 것만 준다. 앞서 읽은 값을 고쳐 보내면 그사이 바뀐 것을 놓친다.
+ * 볼 수 없는 수업이면 search(보던 날짜와 보기)의 일정으로 간다.
+ */
+export function useEditedClass(classId: string, search: string) {
+  const { data, isSuccess, isFetchedAfterMount, isFetching, refetch } = useCenterQuery(
+    'class',
+    [classId],
+    (options, centerId) => listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId] } }),
+    { returnTo: { path: `classes${search}`, ...TO_SCHEDULE } },
+  )
+  return {
+    read: isSuccess && isFetchedAfterMount ? data : undefined,
+    failed: !isSuccess && !isFetching && isFetchedAfterMount,
+    isFetching,
+    /** 이미 읽고 있으면 그 답을 함께 기다린다. */
+    reload: () => refetch({ cancelRefetch: false }),
+    /** 읽던 답은 버리고 새로 읽는다. 읽지 못했으면 undefined다. */
+    reread: async () => {
+      const { data, isError } = await refetch()
+      return isError ? undefined : data
+    },
+  }
+}
+
 type Compared = Pick<Roster, 'startsAt' | 'endsAt' | 'classTypeId'>
 
 /** 두 응답이 같은 때의 수업인지. 두 조회 사이에 수업이 수정되면 다르다. */
@@ -67,16 +92,17 @@ export function isSameClass(one: Compared, other: Compared): boolean {
 }
 
 /**
- * 화면의 일정에 이 수업의 인원이 새 명단과 다르게 남는지. 대리 취소와 폐강은 끝날 때 일정도 함께 새로 읽게 하므로,
+ * 화면의 일정에 이 수업의 인원이 새 명단과 다르게 남는지. 대리 취소, 폐강, 수강권 회수는 끝날 때 일정도 새로 읽게 하므로,
  * 그 답을 기다리는 중이거나 이미 왔으면 더 읽지 않는다. 그 전부터 읽던 답은 옛것일 수 있어 새로 읽는다.
+ * 조회가 실패해도 isInvalidated가 true가 된다. 마지막 답이 실패였으면 변경 뒤의 읽기인지 다시 시도인지 알 수 없어 새로 읽는다.
  */
 function isScheduleBehind(centerId: string, { classId, confirmed, waiting }: Roster): boolean {
   const shown = queryClient.getQueryCache().findAll({
     type: 'active',
     predicate: ({ queryKey: [area, , , itsCenterId, name] }) => area === 'center' && itsCenterId === centerId && name === 'classes',
   })
-  return shown.some(({ state: { data, fetchStatus, isInvalidated } }) => {
-    if (fetchStatus === 'fetching') return !isInvalidated
+  return shown.some(({ state: { data, dataUpdatedAt, errorUpdatedAt, fetchStatus, isInvalidated } }) => {
+    if (fetchStatus === 'fetching') return !isInvalidated || errorUpdatedAt > dataUpdatedAt
     const row = (data as AdminClassList | undefined)?.classes.find((it) => it.classId === classId)
     return row !== undefined && (row.confirmedCount !== confirmed.length || row.waitingCount !== waiting.length)
   })

@@ -82,7 +82,7 @@ test.describe('입력', () => {
     await expect(form(page)).toContainText(NO_LENGTH)
     await expect(field(page, '대기 정원')).toHaveAccessibleDescription('비우면 개설할 때의 센터 설정을 따라요.')
     await expect(page.getByRole('region', { name: '개설하기 전에' }).getByRole('listitem')).toHaveCount(3)
-    await expect(page.getByRole('button', { name: '템플릿 불러오기' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '템플릿 불러오기' })).toBeVisible()
     await look(page, EDGE_WIDTHS)
   })
 
@@ -119,6 +119,13 @@ test.describe('입력', () => {
     await look(page, WIDTHS)
     await summary(page).getByRole('button', { name: /노출과 미노출/ }).click()
     await expect(form(page).getByRole('radio', { name: /^노출/ })).toBeFocused()
+    // 연도를 27로만 치면 0027년이 된다. 보내지 않고 그 칸에서 막는다.
+    await fill(page, { startDate: '0027-01-19' })
+    await expect(field(page, '시작 날짜')).toHaveAccessibleDescription(/^연도를 네 자리로 적어 주세요\. 2000년부터 고를 수 있어요\.$/)
+    await fill(page, { startDate: '2027-01-19', endDate: '0027-01-19' })
+    await expect(field(page, '시작 날짜')).not.toHaveAttribute('aria-invalid')
+    await expect(field(page, '종료 날짜')).toHaveAccessibleDescription(/^연도를 네 자리로 적어 주세요\. 2000년부터 고를 수 있어요\.$/)
+    await fill(page, { endDate: '2027-01-19' })
     // 시작을 앞당기면 종료 시각의 오류가 풀린다.
     await fill(page, { startTime: '17:00' })
     await expect(field(page, '종료 시각')).not.toHaveAttribute('aria-invalid')
@@ -170,6 +177,31 @@ test.describe('입력', () => {
     await field(page, '제목').focus()
     await type('시작 날짜', '20280228')
     await expectValues(page, { startDate: '2028-02-28', endDate: '2028-02-29' })
+  })
+
+  test('24시간을 넘는 수업은 확인창에서 알리고 막지는 않는다. 이미 지난 시각도 함께 알린다', async ({ page, server }) => {
+    const long = '수업이 24시간을 넘어요. 시작과 종료 날짜를 확인해 주세요.'
+    const heads = confirm(page).getByRole('alert')
+    const fake = serveClassNew(server)
+    await openAsHead(page, server, { path: CLASS_NEW })
+    await ask(page, { endDate: '2027-01-20', endTime: '19:00' })
+    await expect(heads).toHaveCount(0)
+    await confirm(page).getByRole('button', { name: '닫기' }).click()
+    await fill(page, { endTime: '19:01' })
+    await openButton(page).click()
+    await drawn(confirm(page))
+    await expect(heads).toHaveText([long])
+    await look(page, WIDTHS)
+    await resize(page, 1440)
+    await confirm(page).getByRole('button', { name: '닫기' }).click()
+    await fill(page, { startDate: '2027-01-11', endDate: '2028-01-11' })
+    await openButton(page).click()
+    await drawn(confirm(page))
+    await expect(heads).toHaveText(['이미 지난 시각이에요. 날짜와 시각을 확인해 주세요.', long])
+    await expect(run(page)).toHaveAccessibleDescription(new RegExp(long))
+    await run(page).click()
+    await expect(page).toHaveURL(/made-class-1/)
+    expect(fake.sent()[0]).toMatchObject({ startsAt: '2027-01-11T19:00:00+09:00', endsAt: '2028-01-11T19:01:00+09:00' })
   })
 
   test('종료 날짜를 먼저 고르고 시작 날짜를 쳐서 개설하면 고른 종료 날짜가 그대로 간다', async ({ page, server }) => {
@@ -291,6 +323,24 @@ test.describe('복사', () => {
     await typeTime(1, '1015')
     await expectValues(page, { startTime: '10:15', endDate: '2027-01-31', endTime: '11:05' })
     await expect(form(page)).toContainText('시작에서 50분 뒤로 채웠어요.')
+  })
+
+  test('시작의 연도를 잘못 쳐 종료를 채우지 못한 동안에는 채웠다고 하지 않는다', async ({ page, server }) => {
+    serveClassNew(server)
+    await openAsHead(page, server, { path: `${CLASS_NEW}?copy=k9` })
+    const waits = '시작을 고르면 종료를 50분 뒤로 채워요.'
+    const filled = '시작에서 50분 뒤로 채웠어요.'
+    await fill(page, { startTime: '11:00' })
+    await expect(form(page)).toContainText(waits)
+    for (const year of ['0027', '1999']) {
+      await fill(page, { startDate: `${year}-01-19` })
+      await expectValues(page, { startDate: `${year}-01-19`, endDate: '', endTime: '' })
+      await expect(form(page), year).toContainText(waits)
+      await expect(form(page), year).not.toContainText(filled)
+      await fill(page, { startDate: '2027-01-19' })
+      await expectValues(page, { endDate: '2027-01-19', endTime: '11:50' })
+      await expect(form(page), year).toContainText(filled)
+    }
   })
 
   test('취소하면 복사한 수업의 상세로 돌아가고, 고친 것이 있으면 먼저 묻는다', async ({ page, server }) => {
@@ -1084,7 +1134,7 @@ test.describe('진입 버튼', () => {
       await expect(page.getByRole('link', { name: '이 수업으로 새로 개설' })).toHaveCount(0)
       await button(page, '더보기').click()
       const menu = page.getByRole('dialog', { name: '수업 더보기' })
-      await expect(menu).toHaveText('이 수업으로 새로 개설폐강')
+      await expect(menu).toHaveText('수정이 수업으로 새로 개설폐강')
       await look(page, [width])
       await page.keyboard.press('Escape')
       await expect(button(page, '더보기')).toBeFocused()

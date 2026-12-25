@@ -44,8 +44,8 @@
 | [1 기본 틀·로그인·센터 확인](implementation/stage-1-frame-login.md) | 프로젝트, 세션, 화면 틀 | 0-1. 끝내려면 0-4 | AW-01·02·03·70, AW-04 일부 | 로그인해 자기 센터를 확인한다 | 완료(dfe0d59) |
 | [2 회원과 수업 조회](implementation/stage-2-lookup.md) | 회원 목록·상세, 수업 일정·명단을 보기만 | 1-5 | AW-12·20, AW-13·22의 조회 | 회원을 찾고 일정과 명단을 본다 | 완료(1292853) |
 | [3 등록 승인·수업 개설·수강권 등록](implementation/stage-3-join-class-pass.md) | 회원이 예약할 수 있게 되기까지 | 2 | AW-10·11·21·24·30 | 신청 승인, 수업 열기, 수강권 등록 | 완료(feacb86) |
-| [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 구현과 실제 서버 확인(4-1~4-6)이 끝남. 앱 관리자와 실제 휴대폰 확인은 사용자가 나중에 함 |
-| [5 수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md) | 자주 이어 쓰는 업무 | 4 | AW-23·28·29·31 | 회수, 홀딩, 수업 고치기, 템플릿 | 시작 전 |
+| [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 완료(6d8b5fe). 앱 관리자와 실제 휴대폰 확인은 사용자가 나중에 함 |
+| [5 수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md) | 자주 이어 쓰는 업무 | 4 | AW-23·28·29·31 | 회수, 홀딩, 수업 고치기, 템플릿 | 검증 통과. 5-6은 실제 서버로 확인함. 그동안 나온 경미한 지적을 고친 것은 가짜 응답의 화면 시험으로 확인했고 실제 서버로는 다시 보지 않음. 앱 관리자의 회수와 실제 휴대폰 확인은 사용자가 나중에 함 |
 | [6 직원·예약 규칙·대시보드·이력](implementation/stage-6-staff-status.md) | 최고 관리자의 센터 운영 | 5 | AW-05·50·51·52·53·60 | 코치 관리, 규칙 바꾸기, 현황과 이력 보기 | 시작 전 |
 | [7 앱 관리자 업무와 계정](implementation/stage-7-platform-account.md) | 센터와 계정 관리, 내 계정 | 6 | AW-04·71·72·73·74·75·76 | 새 센터를 화면만으로 연다 | 시작 전 |
 | [8 전체 점검](implementation/stage-8-final-check.md) | 두 브라우저, 역할, 센터 전환 | 1~7 | 없음 | 완료 증거를 본다 | 시작 전 |
@@ -57,6 +57,8 @@
 **단계 3의 확인** · 최고 관리자와 코치로는 워커가 2026-12-24에 실제 서버에서 확인했다. 사용자가 화면을 눌러 보는 것과, 휴대폰 인증이 필요한 앱 관리자 확인이 남았다([3-6](implementation/stage-3-join-class-pass.md#t3-6)).
 
 **단계 4의 확인** · 최고 관리자와 코치로는 워커가 2026-12-25에 실제 서버에서 확인했고 찾은 문제는 없다. 앱 관리자와 실제 휴대폰으로 보는 것은 사용자가 나중에 한다([4-6](implementation/stage-4-attendance-notice.md#t4-6)). 다음은 단계 5다.
+
+**단계 5의 확인** · 최고 관리자와 코치로는 워커가 2026-12-25에 실제 서버에서 확인했다. 찾은 문제는 수업 수정의 경미한 것 하나이고, 고친 것은 가짜 응답의 전체 화면 시험을 포함한 마지막 검증을 통과했다. 실제 서버로는 다시 보지 않았다. 앱 관리자의 회수와 실제 휴대폰으로 보는 것은 사용자가 나중에 한다([5-6](implementation/stage-5-class-pass-more.md#t5-6)).
 
 - 단계를 나눈 것과 순서는 [확정]이다([7절](#decisions)). 단계 2는 뒤 단계의 일이 시작되는 화면을 조회만 먼저 만든다. 단계 5~7의 순서는 쓰는 빈도(5는 매일, 6은 가끔, 7은 센터를 열 때)와 다시 쓰는 부품(임시 비밀번호 창, 예약 규칙 칸, 행위 이름표를 6에서 만들고 7이 쓴다)을 따랐다.
 - 사용자의 화면 확인을 기다리지 않고 다음 단계로 간다. 확인할 것은 단계마다 모아 두고 사용자가 나중에 본다(사용자가 2026-12-24에 정했다).
@@ -164,7 +166,7 @@ admin-gym-webapp/
 ├─ .env.example, README.md, vite.config.ts, playwright.config.ts
 ```
 
-- **방향** · `features`는 다른 `features`를 직접 부르지 않는다. 함께 쓰는 것은 `ui`, `forms`, `lib`로 올리고, 둘 이상의 업무가 쓰는 조회(회원 한 명 `useMember`, 수업 종류 `useClassTypes`)는 `api/shared-queries.ts`에 둔다. 예외는 이 계획에 적힌 것(예: `ClassFields.tsx`, `RuleFields.tsx`, `TemporaryPasswordDialog.tsx`)뿐이다.
+- **방향** · `features`는 다른 `features`를 직접 부르지 않는다. 함께 쓰는 것은 `ui`, `forms`, `lib`로 올리고, 둘 이상의 업무가 쓰는 조회(회원 한 명 `useMember`, 수업 종류 `useClassTypes`, 수업 템플릿 `useTemplates`)는 `api/shared-queries.ts`에 둔다. 예외는 이 계획에 적힌 것(예: `ClassFields.tsx`, `RuleFields.tsx`, `TemporaryPasswordDialog.tsx`)뿐이다.
 - 생성 코드는 `../contracts/generated/admin`에서 가져오고 고치지 않는다. 화면 파일은 생성 함수를 직접 부르지 않고 같은 폴더의 `*-queries.ts`, `api/shared-queries.ts`, 변경 훅을 거친다.
 - 단위 시험은 대상 파일 옆에 `*.test.ts`로 둔다.
 
@@ -197,7 +199,7 @@ admin-gym-webapp/
 | AW-20 | `/centers/:centerId/classes?date=&view=` | `schedule_read` |
 | AW-21 | `…/classes/new?date=&copy=&template=&type=` | `class_manage` |
 | AW-22 | `…/classes/:classId?date=&view=` | `schedule_read` |
-| AW-23 | `…/classes/:classId/edit` | `class_manage` |
+| AW-23 | `…/classes/:classId/edit?date=&view=` | `class_manage` |
 | AW-24 | `…/class-types?from=&date=&copy=&template=` | `class_manage` |
 | AW-28, AW-29 | `…/class-templates`, `…/new`, `…/:classTemplateId/edit` | `class_manage` |
 | AW-40, AW-42 | `…/notices`, `…/notices/:announcementId` | `notice_read` |
@@ -208,7 +210,7 @@ admin-gym-webapp/
 
 - 이 표의 `…`는 같은 줄기의 앞 주소다. `/platform/centers/:centerId/edit`, `/centers/:centerId/members/…`처럼 이어 읽는다.
 - 권한 칸의 조건은 코치에게만 적용한다. 최고 관리자와 센터를 고른 앱 관리자는 센터 화면을 모두 연다. AW-27은 주소가 없는 창이다.
-- AW-20과 AW-22의 `date`는 고른 날짜(`YYYY-MM-DD`), `view`는 보기(`day` 하루, `week` 주)다. 상세에도 두는 것은 새로고침하거나 일정으로 돌아가도 고른 날짜와 보기가 남게 하려는 것이다.
+- AW-20, AW-22, AW-23의 `date`는 고른 날짜(`YYYY-MM-DD`), `view`는 보기(`day` 하루, `week` 주)다. 상세와 수정에도 두는 것은 새로고침하거나 일정으로 돌아가도 고른 날짜와 보기가 남게 하려는 것이다.
 - **주소에 넣지 않는 것** · 이름, 번호, 생년월일, 검색어, 사유, 아이디, 비밀번호.
 - PC의 목록과 상세는 같은 화면의 두 자리이고 주소는 상세의 것을 쓴다. 휴대폰과 태블릿은 상세만 그린다. 뒤로 가기가 목록으로 온다.
 
@@ -531,9 +533,13 @@ type Outcome<R> =
 | `ConfirmDialog` | 확인, 처리 중, 일시 장애, 바뀜, 결과 모름. 사유도 받고, 창을 연 뒤에 내용을 읽을 수도 있다 | 3-1 | 확인창을 거치는 변경 화면 |
 | `CommandNotice` | 확인창 없이 바로 저장할 때 화면 위쪽에 두는 같은 안내 | 3-1 | AW-23·29·41처럼 바로 저장하는 화면 |
 | `ReasonField` | 앱 관리자 사유. 확인창 밖에서 받을 때만 직접 쓴다 | 3-1 | 위 사유 표의 화면 |
-| `forms`의 칸(`TextField`, `NumberField`, `DateField`, `TimeField`, `SelectField`, `ChoiceField`, `ChecksField`), `FormPane`, `FormBody`, `ErrorSummary`, `FormBar`, `useLeaveGuard` | 입력 화면 | 3-1 | 3-1 뒤의 모든 입력 화면. 로그인(1-3)과 회원 검색(2-2)은 쓰지 않는다 |
+| `forms`의 칸(`TextField`, `NumberField`, `DateField`, `TimeField`, `DateTimeField`(5-3), `SelectField`, `ChoiceField`, `ChecksField`), `FormPane`, `FormBody`, `ErrorSummary`, `FormBar`, `useLeaveGuard` | 입력 화면 | 3-1 | 3-1 뒤의 모든 입력 화면. 로그인(1-3)과 회원 검색(2-2)은 쓰지 않는다 |
 | `ClassFields` | 수업의 공통 칸. 종류, 글자 칸 셋, 인원, 노출로 나뉜다 | 3-4 | AW-21·23·29 |
 | `class-draft` | 수업 개설에서 적던 값을 종류를 만드는 동안 맡아 두기 | 3-4 | AW-21·24 |
+| `refused-input` | 권한으로 거절돼 본인과 소속을 다시 확인하는 동안 적던 값을 맡아 두기. 수업 관리로 여는 화면만 쓴다 | 5-3, 5-4에서 뺌 | AW-23·29 |
+| `useTargetCheck` | 변경이 409로 거절된 뒤 정지를 확인하면서 그 대상도 다시 읽기 | 4-5, 5-4에서 옮김 | AW-29·41·42 |
+| `ManageLink`, `ManageMenuItem` | 정지 센터의 직원에게는 막힌 버튼이 되는 링크 | 3-4, 5-4에서 옮김 | AW-20·22·28 |
+| `useClosedPress` | 누르자마자 닫힌 창을 이어 누른 것이 밑의 칸과 버튼에 닿지 않게 하기 | 5-5 | AW-21. 확인 없이 닫히며 입력을 드러내는 창 |
 | `useCancelBooking`, `CancelBookingDialog`, `CancelButton` | 대리 취소의 대조와 보내기, 창, 줄의 버튼 | 4-2 | AW-13·22 |
 | `PermissionPicker` | 권한 12개 고르기 | 6-1 | AW-52·53 |
 | `LoginIdField`, `TemporaryPasswordDialog` | 아이디 칸, 임시 비밀번호 | 6-1 | AW-52·53·75·76 |

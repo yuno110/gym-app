@@ -4,6 +4,8 @@ import type { Need } from '@/access/permissions'
 import { InitialPasswordPage } from '@/features/auth/InitialPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { NoCenterPage } from '@/features/auth/NoCenterPage'
+import { TemplateFormPage } from '@/features/class-templates/TemplateFormPage'
+import { TemplatesPage } from '@/features/class-templates/TemplatesPage'
 import { ClassTypesPage } from '@/features/class-types/ClassTypesPage'
 import { ClassNewPage } from '@/features/classes/ClassNewPage'
 import { SchedulePage } from '@/features/classes/SchedulePage'
@@ -12,6 +14,7 @@ import { MembersPage } from '@/features/members/MembersPage'
 import { NoticeEditPage } from '@/features/notices/NoticeEditPage'
 import { NoticeFormPage } from '@/features/notices/NoticeFormPage'
 import { NoticesPage } from '@/features/notices/NoticesPage'
+import { PassDetailPage } from '@/features/passes/PassDetailPage'
 import { PassNewPage } from '@/features/passes/PassNewPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
@@ -87,7 +90,7 @@ export const router = createBrowserRouter([
                 { path: '/centers/:centerId/members/:centerMemberId/passes/new', element: <PassNewPage /> },
               ]),
               need(['member_read', 'pass_read'], [
-                { path: '/centers/:centerId/members/:centerMemberId/passes/:passId', element: notOpen('수강권 상세') },
+                { path: '/centers/:centerId/members/:centerMemberId/passes/:passId', element: <PassDetailPage /> },
               ]),
               need(['schedule_read'], [
                 { path: '/centers/:centerId/classes', element: <SchedulePage /> },
@@ -95,11 +98,11 @@ export const router = createBrowserRouter([
               ]),
               need(['class_manage'], [
                 { path: '/centers/:centerId/classes/new', element: <ClassNewPage /> },
-                { path: '/centers/:centerId/classes/:classId/edit', element: notOpen('수업 수정') },
+                { path: '/centers/:centerId/classes/:classId/edit', element: <SchedulePage editing /> },
                 { path: '/centers/:centerId/class-types', element: <ClassTypesPage /> },
-                { path: '/centers/:centerId/class-templates', element: notOpen('수업 템플릿') },
-                { path: '/centers/:centerId/class-templates/new', element: notOpen('템플릿 등록') },
-                { path: '/centers/:centerId/class-templates/:classTemplateId/edit', element: notOpen('템플릿 수정') },
+                { path: '/centers/:centerId/class-templates', element: <TemplatesPage /> },
+                { path: '/centers/:centerId/class-templates/new', element: <TemplateFormPage /> },
+                { path: '/centers/:centerId/class-templates/:classTemplateId/edit', element: <TemplateFormPage /> },
               ]),
               need(['notice_read'], [
                 { path: '/centers/:centerId/notices', element: <NoticesPage /> },

@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import type { AdminClass } from './class-phase'
-import { classSchema, classStart, differs, EMPTY_CLASS, instantOf, openClass, typeChoice, type ClassForm } from './class-form'
+import {
+  classSchema, classStart, differs, EMPTY_CLASS, hasInput, instantOf, loadTemplate, openClass, typeChoice, type ClassForm, type Template,
+} from './class-form'
+import { followStart } from './end-time'
 
 const FILLED: ClassForm = {
   classTypeId: 't2',
@@ -47,6 +50,8 @@ describe('칸마다의 검사', () => {
       { startDate: '9999-12-31', endDate: '9999-12-31' },
       { startDate: '9999-12-30까지의 날짜로 골라 주세요.' },
     ],
+    ['시작 날짜의 연도가 두 자리', { startDate: '0027-01-19' }, { startDate: '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.' }],
+    ['종료 날짜의 연도가 두 자리', { endDate: '0027-01-19' }, { endDate: '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.' }],
     ['정원 0', { capacity: '0' }, { capacity: '정원은 1 이상의 숫자로 입력해 주세요.' }],
     ['정원 소수', { capacity: '1.5' }, { capacity: '정원은 1 이상의 숫자로 입력해 주세요.' }],
     ['가장 큰 정원', { capacity: '2147483647' }, {}],
@@ -130,6 +135,78 @@ describe('처음 채울 값', () => {
   })
 })
 
+describe('템플릿으로 채우기', () => {
+  const template: Template = {
+    classTemplateId: 'g2',
+    name: '저녁 리포머 밸런스',
+    classTypeId: 't2',
+    classTypeName: '그룹 필라테스',
+    title: '저녁 리포머',
+    description: '설명',
+    instructorName: null,
+    durationMinutes: 50,
+    capacity: 8,
+    waitCapacity: null,
+    isVisible: true,
+  }
+  const values = {
+    classTypeId: 't2', title: '저녁 리포머', description: '설명', instructorName: '', capacity: '8', waitCapacity: '', visibility: 'shown',
+  }
+  const at = (startDate: string, startTime: string) => ({ ...EMPTY_CLASS, startDate, startTime })
+
+  test('적던 값을 모두 바꾸고 날짜와 시작 시각만 남긴다. 비운 강사는 빈 글자, 비운 대기 정원은 null로 간다', () => {
+    const { form, fill } = loadTemplate({ ...FILLED, instructorName: '최보기', waitCapacity: '3' }, template)
+    expect(form).toEqual({ ...values, startDate: '2027-01-19', startTime: '19:00', endDate: '2027-01-19', endTime: '19:50' })
+    expect(fill).toMatchObject({ minutes: 50, fixed: false })
+    const { input } = openClass('c1', form)
+    expect(input).toMatchObject({ instructorName: '', waitCapacity: null })
+    expect(Object.keys(input)).toHaveLength(9)
+    expect(loadTemplate(FILLED, { ...template, instructorName: '이예시', waitCapacity: 0, isVisible: false }).form).toMatchObject({
+      instructorName: '이예시', waitCapacity: '0', visibility: 'hidden',
+    })
+  })
+
+  test.each([
+    ['시작을 다 고름', at('2027-01-19', '19:00'), 50, ['2027-01-19', '19:50']],
+    ['자정을 넘김', at('2027-01-31', '23:30'), 80, ['2027-02-01', '00:50']],
+    ['꼭 자정에 끝남', at('2027-12-31', '23:10'), 50, ['2028-01-01', '00:00']],
+    ['24시간', at('2027-01-19', '19:00'), 1440, ['2027-01-20', '19:00']],
+    ['날짜만 고름', at('2027-01-19', ''), 50, ['', '']],
+    ['시각만 고름', at('', '19:00'), 50, ['', '']],
+    ['연도를 두 자리로 침', at('0027-01-19', '19:00'), 50, ['', '']],
+    ['종료를 이미 적음', { ...at('2027-01-19', '19:00'), endDate: '2027-01-21', endTime: '22:00' }, 50, ['2027-01-19', '19:50']],
+    ['시작 없이 종료만 적음', { ...at('', ''), endDate: '2027-01-21', endTime: '22:00' }, 50, ['', '']],
+  ])('종료를 다시 계산한다: %s', (_, form, durationMinutes, [endDate, endTime]) => {
+    expect(loadTemplate(form, { ...template, durationMinutes }).form).toMatchObject({ endDate, endTime })
+  })
+
+  test('종료를 직접 고치면 시작을 따르지 않고, 다른 템플릿을 불러오면 다시 따른다', () => {
+    const first = loadTemplate(at('2027-01-19', '19:00'), template)
+    const fixed = followStart({ ...first.form, endTime: '20:30' }, 'endTime', first.fill).fill
+    const moved = { ...first.form, endTime: '20:30', startTime: '18:00' }
+    expect(followStart(moved, 'startTime', fixed).end).toBeUndefined()
+    const second = loadTemplate(moved, { ...template, durationMinutes: 80 })
+    expect(second.form).toMatchObject({ startTime: '18:00', endTime: '19:20' })
+    expect(followStart({ ...second.form, startTime: '10:00' }, 'startTime', second.fill).end).toEqual({ endDate: '2027-01-19', endTime: '11:20' })
+  })
+
+  test('주소로 받은 템플릿은 고른 날짜와 함께 채우고, 만든 종류가 있으면 그것을 고른다', () => {
+    expect(classStart({ ...NO_ADDRESS, template: 'g2' }, undefined, template).form).toEqual({ ...EMPTY_CLASS, ...values })
+    const { form, fill, source } = classStart({ ...NO_ADDRESS, date: '2027-01-15', template: 'g2', type: 't9' }, undefined, template)
+    expect(form).toEqual({ ...EMPTY_CLASS, ...values, classTypeId: 't9', startDate: '2027-01-15' })
+    expect(fill.minutes).toBe(50)
+    expect(source).toBeUndefined()
+  })
+
+  test('바뀔 값이 있는지는 날짜와 시작 시각을 빼고 본다', () => {
+    expect(hasInput(EMPTY_CLASS)).toBe(false)
+    expect(hasInput({ ...at('2027-01-19', '19:00'), endDate: '2027-01-19', title: ' ' })).toBe(false)
+    for (const name of ['classTypeId', 'title', 'description', 'instructorName', 'endTime', 'capacity', 'waitCapacity', 'visibility']) {
+      expect(hasInput({ ...EMPTY_CLASS, [name]: '1' }), name).toBe(true)
+    }
+  })
+})
+
 describe('종류 칸에 보일 것', () => {
   const YOGA = { id: 't3', name: '요가' }
   const listed = [{ classTypeId: 't2', name: '그룹 필라테스', createdAt: '2025-02-24T13:06:00+09:00' }]
@@ -148,6 +225,14 @@ describe('종류 칸에 보일 것', () => {
     ['종류가 없음', read({ data: [] }), { kind: 'empty' }],
   ])('%s', (_, types, expected) => {
     expect(typeChoice(types, 't3', [YOGA])).toEqual(expected)
+  })
+
+  test('불러온 템플릿의 종류는 목록에 없어도 두고 바꾸지 못하게 한다', () => {
+    const locked = { kind: 'pick', options: [YOGA], off: true }
+    expect(typeChoice(read({ data: listed }), 't3', [YOGA], 't3')).toEqual(locked)
+    expect(typeChoice(read({ data: [] }), 't3', [YOGA], 't3')).toEqual(locked)
+    expect(typeChoice(read({ data: listed }), 't3', [YOGA], 't2')).toEqual({ kind: 'pick', options: [group], off: false })
+    expect(typeChoice(read({ data: listed }), 't2', [YOGA, group], 't2')).toEqual({ kind: 'pick', options: [group], off: false })
   })
 
   test('이름을 모르는 종류를 읽지 못했으면 오류로 둔다', () => {

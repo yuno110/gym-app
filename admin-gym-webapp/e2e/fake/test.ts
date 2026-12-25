@@ -21,8 +21,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 const ID = /^[\w-]+$/
 /** 이 주소에만 둘 수 있는 것 */
 const QUERIES: { address: RegExp; allowed: Record<string, RegExp> }[] = [
-  // 수업 일정과 수업 상세: 고른 날짜와 보기
-  { address: /^\/centers\/[^/]+\/classes(\/(?!new$)[^/]+)?$/, allowed: { date: DATE, view: /^(day|week)$/ } },
+  // 수업 일정, 수업 상세, 수업 수정: 고른 날짜와 보기
+  { address: /^\/centers\/[^/]+\/classes(\/(?!new$)[^/]+(\/edit)?)?$/, allowed: { date: DATE, view: /^(day|week)$/ } },
   // 수업 개설: 고른 날짜, 복사할 수업, 템플릿, 만든 종류
   { address: /^\/centers\/[^/]+\/classes\/new$/, allowed: { date: DATE, copy: ID, template: ID, type: ID } },
   // 수업 종류: 수업 개설에서 왔다는 표시와 돌려줄 개설의 조건
@@ -65,8 +65,11 @@ const SCREEN_NAMES: Record<string, string> = {
   RequestsPage: '등록 신청',
   SchedulePage: '수업 일정',
   ClassTypesPage: '수업 종류',
+  TemplatesPage: '수업 템플릿',
+  TemplateFormPage: '템플릿 등록',
   ClassNewPage: '수업 개설',
   PassNewPage: '수강권 등록',
+  PassDetailPage: '수강권 상세',
   NoticesPage: '공지 목록',
   NoticeFormPage: '공지 작성',
   NoticeEditPage: '공지 수정',

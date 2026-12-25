@@ -1,13 +1,13 @@
 import { z } from 'zod'
 import { createClass } from '../../../../contracts/generated/admin/sdk.gen.js'
-import type { ClassResult, ClassTypes } from '../../../../contracts/generated/admin/types.gen.js'
+import type { ClassResult, ClassTemplates, ClassTypes } from '../../../../contracts/generated/admin/types.gen.js'
 import type { Command } from '@/command/run-command'
 import { addProblem, dateProblem, numberProblem, textProblem, toInteger } from '@/forms/rules'
 import { koreanInstant } from '@/lib/datetime'
 import { trimEnds } from '@/lib/text'
 import type { ClassNewAddress } from './class-new-address'
 import type { AdminClass } from './class-phase'
-import { minutesBetween, type EndFill, type Times } from './end-time'
+import { endAfter, minutesBetween, type EndFill, type Times } from './end-time'
 
 export const OPENED = '수업을 개설했어요'
 
@@ -98,13 +98,17 @@ export type ClassStart = { form: ClassForm; fill: EndFill; source?: ClassSource 
 /** 복사한 수업에서 화면에 보일 것 */
 export type ClassSource = { title: string; startsAt: string; type: KnownType }
 
-/** 날짜만 채운 빈 입력이나 복사한 수업의 값. 복사하면 날짜와 시작은 비우고 길이를 이어 간다. */
-export function classStart({ date, type }: ClassNewAddress, copied?: AdminClass): ClassStart {
+/** 날짜만 채운 빈 입력이나 템플릿의 값, 복사한 수업의 값. 복사하면 날짜와 시작은 비우고 길이를 이어 간다. */
+export function classStart({ date, type }: ClassNewAddress, copied?: AdminClass, template?: Template): ClassStart {
   const minutes = copied ? minutesBetween(copied.startsAt, copied.endsAt) : 0
   const day = date ?? ''
   const fill = { minutes: minutes > 0 ? minutes : null, fixed: false, settled: { startDate: day, endDate: day } }
   const dates = date === null ? {} : { startDate: date, ...(fill.minutes === null && { endDate: date }) }
   const chosen = type === null ? {} : { classTypeId: type }
+  if (template) {
+    const loaded = loadTemplate({ ...EMPTY_CLASS, ...dates }, template)
+    return { ...loaded, form: { ...loaded.form, ...chosen } }
+  }
   if (!copied) return { form: { ...EMPTY_CLASS, ...dates, ...chosen }, fill }
   const { classTypeId, classTypeName, title, description, instructorName, startsAt } = copied
   return {
@@ -125,25 +129,69 @@ export function classStart({ date, type }: ClassNewAddress, copied?: AdminClass)
   }
 }
 
+export type Template = ClassTemplates[number]
+
+/** 개설 화면을 채운 템플릿. 화면에 보이기만 하고 서버에 보내지 않는다. */
+export type LoadedTemplate = {
+  name: string
+  /** 종류 목록에 없어도 그대로 개설할 수 있는 종류. 그 종류로 낸 개설이 권한으로 거절됐으면 null이다. */
+  typeId: string | null
+}
+
+/** 템플릿을 불러오면 바뀔 값이 있는지. 날짜와 시작 시각은 그대로 두므로 보지 않는다. */
+export function hasInput({ startDate: _day, startTime: _time, endDate: _endDay, ...replaced }: ClassForm): boolean {
+  return Object.values(replaced).some((value) => trimEnds(value) !== '')
+}
+
+/** 템플릿의 값으로 채운다. 날짜와 시작 시각은 그대로 두고, 종료는 직접 고쳤어도 시작에서 소요 시간 뒤로 다시 계산한다. */
+export function loadTemplate(form: ClassForm, template: Template): Pick<ClassStart, 'form' | 'fill'> {
+  const { startDate, startTime } = form
+  const { classTypeId, title, description, instructorName, durationMinutes, capacity, waitCapacity, isVisible } = template
+  const end = endAfter(startDate, startTime, durationMinutes)
+  return {
+    form: {
+      classTypeId,
+      title,
+      description,
+      instructorName: instructorName ?? '',
+      startDate,
+      startTime,
+      ...end,
+      capacity: String(capacity),
+      waitCapacity: waitCapacity === null ? '' : String(waitCapacity),
+      visibility: isVisible ? 'shown' : 'hidden',
+    },
+    fill: { minutes: durationMinutes, fixed: false, settled: { startDate, endDate: end.endDate } },
+  }
+}
+
 /** useClassTypes가 준 것 */
 type TypesRead = { data?: ClassTypes; isError: boolean; isFetching: boolean }
 export type KnownType = { id: string; name: string }
 
 export type TypeChoice =
   | { kind: 'loading' | 'empty' | 'error' }
-  /** off면 목록을 읽지 못해 이미 정해진 종류를 바꿀 수 없다. */
+  /** off면 목록을 읽지 못했거나 목록에 없어 이미 정해진 종류를 바꿀 수 없다. */
   | { kind: 'pick'; options: KnownType[]; off: boolean }
 
 /**
  * 종류 칸에 무엇을 보일지. known은 목록 없이도 이름을 아는 종류다(복사한 수업의 종류, 방금 만든 종류).
  * 방금 만든 종류는 앞서 읽은 목록에 아직 없을 수 있어 함께 넣는다.
+ * keptId는 불러온 템플릿의 종류다. 목록에 없으면 이름만 보이고 바꿀 수 없다. 개설은 막지 않는다.
  */
-export function typeChoice({ data, isError, isFetching }: TypesRead, picked: string, known: KnownType[]): TypeChoice {
+export function typeChoice(
+  { data, isError, isFetching }: TypesRead,
+  picked: string,
+  known: KnownType[],
+  keptId: string | null = null,
+): TypeChoice {
   const its = known.find(({ id }) => id === picked)
   if (data && !(isFetching && data.length === 0)) {
     const options = data.map(({ classTypeId, name }) => ({ id: classTypeId, name }))
-    const missing = its && (isFetching || isError) && !options.some(({ id }) => id === its.id)
-    if (missing) options.push(its)
+    if (its && !options.some(({ id }) => id === its.id)) {
+      if (isFetching || isError) options.push(its)
+      else if (its.id === keptId) return { kind: 'pick', options: [its], off: true }
+    }
     return options.length > 0 ? { kind: 'pick', options, off: false } : { kind: 'empty' }
   }
   if (isFetching || !isError) return { kind: 'loading' }

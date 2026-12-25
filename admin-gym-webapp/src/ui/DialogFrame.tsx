@@ -1,6 +1,16 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import { useEffectEvent, useLayoutEffect, useRef, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
+import {
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { afterPaint } from '@/lib/after-paint'
 import { cn } from '@/lib/utils'
 import { IconButton } from './IconButton'
@@ -9,7 +19,8 @@ import { isOpeningPress } from './opening-press'
 export type DialogProps = {
   title: string
   open: boolean
-  onClose: () => void
+  /** Esc, 위쪽의 닫기, 바깥을 누름. 창 안에서 한 걸음 돌아가는 창은 byX가 아닐 때만 돌아간다. */
+  onClose: (by: { byX: boolean }) => void
   /** 처리 중. Esc와 닫기로 닫히지 않는다. */
   busy?: boolean
   /** 바깥을 눌러도 닫히지 않는다. */
@@ -48,6 +59,13 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
     event.stopPropagation()
   }
 
+  function onOpenChange(next: boolean, reason: string) {
+    if (next || busy) return
+    // 창이 나오거나 더 작은 내용으로 바뀌면 이어 누른 자리가 창의 바깥이 된다. 그것도 받지 않는다.
+    if (reason === 'outside-press' && shownAt.current !== null && isOpeningPress(shownAt.current)) return
+    onClose({ byX: reason === 'close-press' })
+  }
+
   const popup = useRef<HTMLDivElement>(null)
   const lastStage = useRef(stage)
   // "다시 시도"처럼 누른 버튼이 내용과 함께 사라지면 창이 초점을 받는다.
@@ -56,10 +74,20 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
     lastStage.current = stage
   }, [stage])
 
+  const titleId = useId()
+  const scroller = useRef<HTMLDivElement>(null)
+  const scrolls = useScrolls(scroller, open)
+  /**
+   * 창이 첫 초점을 받았다. 스크롤 자리는 그 뒤에야 Tab으로 갈 수 있게 한다. 처음부터 그러면 창이 첫 버튼이나 칸 대신
+   * 스크롤 자리에 초점을 둔다.
+   */
+  const [entered, setEntered] = useState(false)
+  if (!open && entered) setEntered(false)
+
   return (
     <Dialog.Root
       open={open}
-      onOpenChange={(next) => !next && !busy && onClose()}
+      onOpenChange={(next, { reason }) => onOpenChange(next, reason)}
       disablePointerDismissal={staysOnOutsidePress}
     >
       <Dialog.Portal>
@@ -69,6 +97,7 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
           ref={popup}
           finalFocus={finalFocus}
           onClickCapture={onClickCapture}
+          onFocus={() => setEntered(true)}
           className={cn(
             'fixed z-50 flex flex-col bg-gym-surface',
             page
@@ -83,10 +112,15 @@ export function DialogFrame({ title, open, onClose, busy, finalFocus, footer, ch
               page ? 'pt-gym-8 pr-gym-8 pl-gym-16 sm:px-gym-24 sm:pt-gym-24' : 'px-gym-24 pt-gym-24',
             )}
           >
-            <Dialog.Title className="text-gym-heading-19 font-bold">{title}</Dialog.Title>
+            <Dialog.Title id={titleId} className="text-gym-heading-19 font-bold">
+              {title}
+            </Dialog.Title>
             {page && <Dialog.Close render={<IconButton icon={X} label="닫기" blocked={busy} className="sm:hidden" />} />}
           </div>
           <div
+            ref={scroller}
+            // 넘칠 때만 초점을 받아 화살표와 PageDown으로 끝까지 읽는다. 글만 있으면 그 밖에 갈 길이 없다.
+            {...(scrolls && entered && { tabIndex: 0, role: 'group', 'aria-labelledby': titleId })}
             className={cn(
               'flex min-h-0 flex-1 flex-col gap-gym-16 overflow-y-auto pb-gym-20',
               page ? 'px-gym-16 pt-gym-8 sm:px-gym-24 sm:pt-gym-16' : 'px-gym-24 pt-gym-16',
@@ -120,4 +154,18 @@ function WhenShown({ open, onChange }: { open: boolean; onChange: (at: number) =
     return afterPaint(() => tell(performance.now()))
   }, [open])
   return null
+}
+
+/** 내용이 넘쳐 스크롤하는지. 창의 크기나 내용의 높이가 바뀔 때마다 다시 잰다. */
+function useScrolls(box: RefObject<HTMLElement | null>, open: boolean) {
+  const [scrolls, setScrolls] = useState(false)
+  // 안의 내용이 바뀌면 틀도 다시 그려지므로, 그때마다 지금 있는 것들을 새로 지켜본다.
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!open || !element) return
+    const watching = new ResizeObserver(() => setScrolls(element.scrollHeight > element.clientHeight))
+    for (const each of [element, ...element.children]) watching.observe(each)
+    return () => watching.disconnect()
+  })
+  return scrolls
 }

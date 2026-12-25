@@ -1,5 +1,5 @@
 import { addDays, dateOf, koreanInstant, timeOf } from '@/lib/datetime'
-import { LAST_DATE } from '@/forms/rules'
+import { FIRST_DATE, LAST_DATE } from '@/forms/rules'
 
 // 시작을 고르면 종료를 채운다. 날짜와 시각은 칸의 글자(YYYY-MM-DD, HH:MM)이고 덜 고른 것은 빈 글자다.
 
@@ -20,18 +20,17 @@ export type EndFill = {
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 
-/** 다 고른 날짜인지. 연도를 치는 중간의 0002년 같은 값은 아직 고르지 않은 것이다. */
-const isPicked = (date: string) => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)
+/** 다 고른 날짜인지. 연도를 치는 중간의 0002년처럼 칸의 검사가 받지 않는 날짜는 아직 고르지 않은 것이다. */
+export const isPicked = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= FIRST_DATE
 
 /** 시작부터 종료까지의 분 */
 export const minutesBetween = (startsAt: string, endsAt: string) =>
   Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / MINUTE)
 
-/** 1시간 30분, 50분 */
-export function lengthLabel(minutes: number): string {
-  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
-  return [hours > 0 && `${hours}시간`, (rest > 0 || hours === 0) && `${rest}분`].filter(Boolean).join(' ')
-}
+/** 확인창에서 알릴 말. 날짜를 잘못 친 것일 수 있다. 서버가 받으므로 막지 않는다. */
+export const TOO_LONG = '수업이 24시간을 넘어요. 시작과 종료 날짜를 확인해 주세요.'
+
+export const isTooLong = (startsAt: string, endsAt: string) => Date.parse(endsAt) - Date.parse(startsAt) > DAY
 
 /** 시작에서 minutes 뒤. 시작을 덜 골랐거나 날짜 칸이 받는 마지막 날짜를 넘으면 비운다. */
 export function endAfter(startDate: string, startTime: string, minutes: number): Pick<Times, 'endDate' | 'endTime'> {

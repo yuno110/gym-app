@@ -25,6 +25,8 @@ const NEXT = '빈자리는 대기 1순위 회원에게 자동으로 넘어가요
 const CLOSED = '취소 마감이 지나 빈자리가 대기자에게 넘어가지 않아요.'
 const EITHER_PASS = '예약이 취소되고 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.'
 const EITHER = '취소 마감 전이면 빈자리가 대기 1순위 회원에게 자동으로 넘어가고, 마감 뒤면 넘어가지 않아요.'
+/** 경고의 제목 아래. 아직 확인하지 않았을 때 */
+const ACKNOWLEDGE = '확인했어요“확인했어요”를 선택해야 예약을 취소할 수 있어요.'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: '예약 대리 취소' })
 const run = (page: Page) => dialog(page).getByRole('button', { name: '예약 취소', exact: true })
@@ -150,15 +152,28 @@ test.describe('명단에서', () => {
     fake.people.set('m6', { passes: [pass({ revokedAt: '2027-01-12T01:00:00Z' })] })
     await openAsHead(page, server, { path: classPath('k7') })
     await opener(page).click()
-    await expect(alert(page)).toHaveText(
-      '횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요확인했어요“확인했어요”를 선택해야 예약을 취소할 수 있어요.',
-    )
+    await expect(alert(page)).toHaveText(`횟수가 복구돼도 이 수강권은 지금 쓸 수 없어요${ACKNOWLEDGE}`)
     await expect(dialog(page).locator('dl')).toContainText('그룹 10회권 회수됨')
     await expect(run(page)).toHaveAttribute('aria-disabled', 'true')
     await expect(run(page)).toHaveAccessibleDescription('“확인했어요”를 선택해야 예약을 취소할 수 있어요.')
     await look(page, ALL_WIDTHS)
     await run(page).click({ force: true })
     expect(fake.reads('m6')).toBe(1)
+    await dialog(page).getByRole('checkbox', { name: '확인했어요' }).check()
+    await run(page).click()
+    await expect(toast(page)).toBeVisible()
+    expect(fake.cancels[0]!.body).toMatchObject({ warningConfirmed: true })
+  })
+
+  test('기간제 수강권의 경고는 횟수를 말하지 않는다', async ({ page, server }) => {
+    const fake = serveCancel(server)
+    fake.changes.set('k7-b5', { passId: 'p2', warningRequired: true })
+    fake.people.set('m6', { passes: [pass(), monthPass()] })
+    await openAsHead(page, server, { path: classPath('k7') })
+    await opener(page).click()
+    await expect(alert(page)).toHaveText(`이 수강권은 지금 쓸 수 없어요${ACKNOWLEDGE}`)
+    await expect(effects(page).first()).toHaveText('예약이 취소돼요. 기간제 수강권은 횟수가 바뀌지 않아요.')
+    await look(page, ALL_WIDTHS)
     await dialog(page).getByRole('checkbox', { name: '확인했어요' }).check()
     await run(page).click()
     await expect(toast(page)).toBeVisible()
@@ -782,6 +797,17 @@ test.describe('회원 상세에서', () => {
     await expect(own).toContainText('취소됨')
     expect(fake.calls).toEqual([])
     expect(fake.cancels.map(({ bookingId }) => bookingId)).toEqual(['k7-b5'])
+  })
+
+  test('수강권을 볼 수 없는 코치에게는 쓸 수 없다는 경고만 하고 횟수를 단정하지 않는다', async ({ page, server }) => {
+    const permissions = ['member_read', 'booking_manage'] as const
+    const fake = serveCancel(server, { permissions: [...permissions] })
+    fake.changes.set('k7-b5', { warningRequired: true })
+    await openAsCoach(page, server, [...permissions], { path: MEMBER })
+    await bookingOpener(page, '저녁 리포머 밸런스').first().click()
+    await expect(alert(page)).toHaveText(`이 수강권은 지금 쓸 수 없어요${ACKNOWLEDGE}`)
+    await expect(effects(page).first()).toHaveText(EITHER_PASS)
+    await look(page, ALL_WIDTHS)
   })
 
   test('예약 관리가 없는 코치에게는 버튼이 없다', async ({ page, server }) => {

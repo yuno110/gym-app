@@ -1,15 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import { endAfter, followStart, lengthLabel, minutesBetween, settleStart, type EndFill, type Times } from './end-time'
+import { endAfter, followStart, isTooLong, minutesBetween, settleStart, type EndFill, type Times } from './end-time'
 
 const EMPTY: Times = { startDate: '', startTime: '', endDate: '', endTime: '' }
 const NONE: EndFill = { minutes: null, fixed: false, settled: { startDate: '', endDate: '' } }
 const settled = (startDate: string, endDate: string): EndFill => ({ ...NONE, settled: { startDate, endDate } })
 const FIFTY: EndFill = { ...NONE, minutes: 50 }
 
-test('수업 길이를 분으로 세고 시간과 분으로 적는다', () => {
+test('수업 길이를 분으로 센다', () => {
   expect(minutesBetween('2027-01-12T21:00:00+09:00', '2027-01-12T12:50:00Z')).toBe(50)
   expect(minutesBetween('2027-01-12T23:30:00+09:00', '2027-01-14T00:30:00+09:00')).toBe(25 * 60)
-  expect([50, 60, 90, 1500].map(lengthLabel)).toEqual(['50분', '1시간', '1시간 30분', '25시간'])
 })
 
 test.each([
@@ -74,6 +73,14 @@ describe('정해진 길이가 없을 때(직접 입력)', () => {
     expect(pickStart(overnight, '2028-01-19', fill).end).toEqual({ endDate: '2028-01-20' })
   })
 
+  test('시작이 받지 않는 날짜인 동안 적은 종료 날짜는 시작을 바로잡아도 그대로다', () => {
+    for (const startDate of ['0027-01-19', '1999-01-19']) {
+      const wrong = { ...EMPTY, startDate, endDate: '2027-01-20' }
+      const { fill } = followStart(wrong, 'endDate', NONE)
+      expect(pickStart(wrong, '2027-01-19', settleStart(wrong, fill)).end, startDate).toEqual({ endDate: '2027-01-20' })
+    }
+  })
+
   // 날짜 칸이 한 글자마다 주는 값. 월과 일의 첫 글자도 있는 날짜다.
   test.each([
     ['종료를 먼저 고름', '', '2027-01-19', ['', '2027-01-01', '2027-01-19'], '2027-01-19'],
@@ -105,4 +112,13 @@ describe('정해진 길이가 없을 때(직접 입력)', () => {
     expect(pickStart(endFirst, '2027-01-19', fill).end).toEqual({ endDate: '2027-01-20' })
     expect(pickStart(endFirst, '2027-01-21', fill).end).toEqual({ endDate: '2027-01-21' })
   })
+})
+
+test('24시간까지는 긴 수업이 아니고, 1분이라도 넘으면 알린다. 덜 골랐으면 세지 않는다', () => {
+  const from = '2027-01-19T19:00:00+09:00'
+  expect(isTooLong(from, '2027-01-20T19:00:00+09:00')).toBe(false)
+  expect(isTooLong(from, '2027-01-20T19:01:00+09:00')).toBe(true)
+  expect(isTooLong(from, '2028-01-19T20:00:00+09:00')).toBe(true)
+  expect(isTooLong(from, '')).toBe(false)
+  expect(isTooLong('', from)).toBe(false)
 })

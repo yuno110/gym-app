@@ -101,6 +101,9 @@ test('종료일은 시작일부터 9999-12-31까지이고 지난 날짜도 된�
   expect(problems({ endsOn: '9999-12-31' })).toEqual({})
   expect(problems({ endsOn: '2027-01-11' })).toEqual({ endsOn: '종료일은 시작일과 같거나 뒤여야 해요.' })
   expect(problems({ endsOn: '10000-01-01' })).toEqual({ endsOn: '9999-12-31까지의 날짜로 골라 주세요.' })
+  const year = '연도를 네 자리로 적어 주세요. 2000년부터 고를 수 있어요.'
+  expect(problems({ startsOn: '0027-01-12' })).toEqual({ startsOn: year })
+  expect(problems({ endsOn: '0027-06-11' })).toEqual({ endsOn: year })
 })
 
 test('확인창에 어느 회원의 무엇인지 모두 적는다', () => {

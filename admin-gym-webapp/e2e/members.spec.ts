@@ -831,10 +831,12 @@ test.describe('AW-13 회원 상세', () => {
     ], { useInnerText: true })
     await expect(page.getByText('준비 중')).toHaveCount(0)
     await expect(detail.getByRole('button', { name: /대리 취소$/ })).toHaveCount(6)
-    // 수업 보기 일곱과 수강권 등록 하나
+    // 수업 보기 일곱, 수강권 등록 하나, 수강권 상세로 가는 둘
     await expect(detail.getByRole('link', { name: /수업 보기$/ })).toHaveCount(7)
     await expect(detail.getByRole('link', { name: '수강권 등록' })).toHaveAttribute('href', `${DETAIL}/passes/new`)
-    await expect(detail.getByRole('link')).toHaveCount(8)
+    await expect(detail.getByRole('link', { name: '그룹 10회권' })).toHaveAttribute('href', `${DETAIL}/passes/p1`)
+    await expect(detail.getByRole('link', { name: '요가 1개월권' })).toHaveAttribute('href', `${DETAIL}/passes/p2`)
+    await expect(detail.getByRole('link')).toHaveCount(10)
     await look(page, ALL_WIDTHS)
   })
 
@@ -1068,7 +1070,7 @@ test.describe('AW-13 회원 상세', () => {
     await expect(detail.getByRole('status')).toHaveText(DETAIL_LOADING)
     held.release()
     await expect(detail.getByRole('alert')).toHaveText(STALE)
-    await expect(detail.getByRole('link')).toHaveCount(8)
+    await expect(detail.getByRole('link')).toHaveCount(10)
     await look(page, ALL_WIDTHS)
     await button(page, '다시 시도').click()
     await expect(name).toBeFocused()

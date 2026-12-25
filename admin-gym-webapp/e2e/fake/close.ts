@@ -12,6 +12,19 @@ import { AS_OF, rosterOf, WEEK } from './classes'
 type AdminClass = AdminClassList['classes'][number]
 type Answer = Parameters<FakeAuth['always']>[1]
 
+/** 앞의 답이 준 자료를 고쳐 답한다. */
+export const edit =
+  <T>(answer: Answer, change: (data: T) => T): Answer =>
+  (route) =>
+    answer({
+      ...route,
+      request: () => route.request(),
+      fulfill: (options: { json: { data: T | null } }) => {
+        const { data } = options.json
+        return route.fulfill({ ...options, json: { ...options.json, data: data && change(data) } })
+      },
+    } as unknown as Parameters<Answer>[0])
+
 /**
  * 수업, 명단, 출석, 대리 취소에 더해 폐강을 진짜 서버처럼 답한다. 역할에 맞지 않는 본문은 INVALID_INPUT, 이미 폐강했거나 끝난 수업과
  * 앱 관리자가 본 인원이 다르면 STATE_CHANGED다. 폐강하면 일정, 상세, 명단, 회원의 예약이 함께 바뀐다.
@@ -24,17 +37,6 @@ export function serveClose(server: FakeAuth, options: NonNullable<Parameters<typ
   const clock = { asOf: AS_OF }
   const closes: { classId: string; body: ClassCancelBody }[] = []
 
-  const edit =
-    <T>(answer: Answer, change: (data: T) => T): Answer =>
-    (route) =>
-      answer({
-        ...route,
-        request: () => route.request(),
-        fulfill: (options: { json: { data: T | null } }) => {
-          const { data } = options.json
-          return route.fulfill({ ...options, json: { ...options.json, data: data && change(data) } })
-        },
-      } as unknown as Parameters<Answer>[0])
   const withNow = ({ classes, ...data }: AdminClassListSuccess['data']) => ({
     ...data,
     asOf: clock.asOf,

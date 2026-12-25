@@ -275,7 +275,7 @@ Proto.start({
         const form = u.close === "form" || busy;
         model.close = {
           form, busy, busyAria: busy || null, closeAct: busy ? "none" : "close-close", people: `확정 ${count}명, 대기 ${people.waiting.length}명`, runLabel: busy ? "폐강하는 중" : "폐강", needReason: form && closeNeedsReason(ctx, c),
-          effects: ["되돌릴 수 없어요.", "확정 예약이 모두 취소되고 예약마다 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.", "출석을 체크한 예약도 함께 취소돼요.", "대기는 모두 끝나요.", "예약하거나 대기한 회원에게 폐강 알림이 가요.", "회원의 취소 가능 횟수는 줄지 않아요."],
+          effects: ["되돌릴 수 없어요.", "확정 예약이 모두 취소되고 예약마다 횟수가 1회 복구돼요. 기간제 수강권은 횟수가 바뀌지 않아요.", "출석을 체크한 예약도 함께 취소돼요.", "대기는 모두 끝나요.", "예약하거나 대기한 회원에게 폐강 알림이 가요. 연결이 끊긴 회원에게는 가지 않아요.", "회원의 취소 가능 횟수는 줄지 않아요."],
           notes: u.close === "changed" ? [{ tone: "notice--warn", role: "alert", title: "그사이 수업이나 예약이 바뀌었어요", text: "폐강하지 않았어요. 돌아가서 지금 상태를 다시 확인해 주세요." }]
             : u.close === "unknown" ? [{ tone: "notice--warn", role: "alert", title: "폐강됐는지 확인하지 못했어요", text: "다시 폐강하지 마세요. 수업 상태를 확인해 보고, 계속 확인되지 않으면 운영자에게 문의해 주세요." }] : []
         };

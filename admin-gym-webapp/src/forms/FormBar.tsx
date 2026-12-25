@@ -10,6 +10,8 @@ type Props = {
    * 막지 않고 알리기만 하는 글(공지 작성)에도 준다.
    */
   note?: { id: string; text: string; reading?: boolean }
+  /** 흰 판(Panel) 안에 있다. 붙었을 때 바탕이 판과 같다. */
+  inPanel?: boolean
 }
 
 /**
@@ -17,7 +19,7 @@ type Props = {
  * 600px부터는 제자리에 있다가 머무는 note가 있는 동안만 화면 끝에 붙는다. 어디까지 내렸든, 버튼으로 냈든 Enter로 냈든 까닭이 보인다.
  * 화면을 스크롤해서 보이지 않는다. 이미 보이는 때에도 움직이기 때문이다.
  */
-export function FormBar({ children, note }: Props) {
+export function FormBar({ children, note, inPanel }: Props) {
   const sticks = note !== undefined && !note.reading
   return (
     <div
@@ -30,7 +32,8 @@ export function FormBar({ children, note }: Props) {
         'max-sm:[&>a]:min-h-gym-field-height max-sm:[&>button]:min-h-gym-field-height max-sm:[&>button[type=submit]]:flex-1',
         // 안쪽 여백만큼 바깥 여백을 빼 자리는 그대로다. 위 선도 자리를 차지하지 않게 그림자로 긋는다.
         sticks &&
-          'sm:sticky sm:top-gym-topbar-height sm:bottom-0 sm:z-10 sm:-my-gym-12 sm:bg-gym-bg sm:py-gym-12 sm:shadow-[0_-1px_0_var(--gym-line)]',
+          'sm:sticky sm:top-gym-topbar-height sm:bottom-0 sm:z-10 sm:-my-gym-12 sm:py-gym-12 sm:shadow-[0_-1px_0_var(--gym-line)]',
+        sticks && (inPanel ? 'sm:bg-gym-surface' : 'sm:bg-gym-bg'),
         // 1024px부터는 FullPane과 SplitView의 상세가 스크롤한다. 그 여백만큼 더 가야 끝에 닿는다.
         sticks && 'lg:-top-gym-20 lg:-bottom-gym-20 xl:-top-gym-32 xl:-bottom-gym-32',
       )}

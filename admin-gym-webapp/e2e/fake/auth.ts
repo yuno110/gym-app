@@ -2,6 +2,7 @@ import type { BrowserContext, Route } from '@playwright/test'
 import type {
   Access,
   AccessSuccess,
+  AdminCreateHoldError,
   AdminClassListSuccess,
   AdminCentersSuccess,
   AdminInitialPasswordError,
@@ -33,6 +34,7 @@ type FailureBody =
   | AdminOtpVerifyError
   | AdminInitialPasswordError
   | GetCenterAnnouncementError
+  | AdminCreateHoldError
 export type Code = FailureBody['error']['code']
 
 type Answer = (route: Route) => Promise<void>

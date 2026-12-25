@@ -94,10 +94,17 @@ export function serveNotices(server: FakeAuth, start = NOTICES) {
     return succeed<AnnouncementResultSuccess>({ announcementId: idOf(route) })(route)
   })
   /** 시험이 바꿔 끼운다. */
-  const answers = { list, make, save, erase }
+  const answers = {
+    list,
+    make,
+    save,
+    erase,
+    /** 정하지 않으면 지금 내용을 준다. */
+    detail: null as Answer | null,
+  }
   const one =
     (id: string): Answer =>
-    (route) => (route.request().method() === 'PUT' ? answers.save : detail(id))(route)
+    (route) => (route.request().method() === 'PUT' ? answers.save : (answers.detail ?? detail(id)))(route)
   server.always('announcements', (route) => (route.request().method() === 'POST' ? answers.make : answers.list)(route))
   for (const { announcementId } of start) server.always(announcementId, one(announcementId))
   server.always('delete', (route) => answers.erase(route))

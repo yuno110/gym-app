@@ -39,6 +39,11 @@ describe.each([
     expect([dateOf('2027-01-10T00:00:00+09:00'), timeOf('2027-01-10T18:00:00+09:00')]).toEqual(['2027-01-10', '18:00'])
   })
 
+  inZone('1000년보다 앞의 시각도 네 자리 연도로 보이고 예외가 나지 않는다', ({ dateOf, dayLabel }) => {
+    expect(dateOf('0027-01-14T10:00:00+09:00')).toBe('0027-01-14')
+    expect(dayLabel(dateOf('0002-01-14T10:00:00+09:00'))).toMatch(/^0002-01-14\([일월화수목금토]\)$/)
+  })
+
   inZone('수업 시간은 시작과 종료를 붙인다', ({ timeRange }) => {
     expect(timeRange('2027-01-10T09:00:00Z', '2027-01-10T09:50:00Z')).toBe('18:00~18:50')
   })
@@ -79,6 +84,11 @@ describe.each([
     const late = koreanInstant('2027-01-10', '23:59')
     expect([dateOf(late), timeOf(late)]).toEqual(['2027-01-10', '23:59'])
   })
+})
+
+test('분으로 적은 길이를 시간과 분으로 보인다', async () => {
+  const { lengthLabel } = await import('./datetime')
+  expect([50, 60, 90, 1440, 1500].map(lengthLabel)).toEqual(['50분', '1시간', '1시간 30분', '24시간', '25시간'])
 })
 
 test.each<[string, (datetime: Datetime) => unknown]>([
