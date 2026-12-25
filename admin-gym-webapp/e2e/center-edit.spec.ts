@@ -187,6 +187,34 @@ test('고른 센터의 이름을 바꾸면 상단 바와 전환 목록에도 바
   await expect(banner(page)).toHaveText(/가상 새 이름/)
 })
 
+test('이름을 고친 뒤 전환 목록을 열면 다시 읽는 동안에도 옛 이름이 나오지 않는다', async ({ page, server }) => {
+  serveCenters(server)
+  // 목록을 먼저 읽어 두고 상세를 거쳐 고친다.
+  await openAsAppAdmin(page, server)
+  await page.getByRole('link', { name: BODY.name }).click()
+  await detailParts(page).panel('기본 정보').getByRole('link', { name: '기본 정보 수정' }).click()
+  await parts(page).name.fill('가상 새 이름')
+  const ask = await openAsk(page)
+  const held = server.hold('c2')
+  await run(ask).click()
+  await held.arrived
+  await move(page, '/platform/centers')
+  await leaveTo(page, listTitle(page), '처리 중인 일이 있어요')
+  await page.getByRole('region', { name: '센터 목록' }).getByRole('listitem').filter({ hasText: BODY.name }).getByRole('button').click()
+  await expect(page).toHaveURL('/centers/c2/classes')
+  held.release()
+  await expect(banner(page)).toHaveText('앱 관리자 모드가상 새 이름계정')
+  const reading = server.hold('platformCenters')
+  await button(page, '가상 새 이름, 센터 전환').click()
+  await reading.arrived
+  await expect(page.getByRole('dialog', { name: '센터 전환' })).toBeVisible()
+  await expect(page.getByText(BODY.name)).toHaveCount(0)
+  await expect(banner(page)).toContainText('가상 새 이름')
+  reading.release()
+  await expect(page.getByRole('dialog', { name: '센터 전환' }).getByRole('listitem').nth(1)).toContainText('가상 새 이름')
+  await expect(page.getByText(BODY.name)).toHaveCount(0)
+})
+
 test('AW-73 edit-drift: 그사이 바뀌었으면 확인창 대신 바뀐 칸을 알리고, 고친 칸은 남기고 고치지 않은 칸은 새 값을 따른다', async ({ page, server }) => {
   const fake = serveCenters(server)
   await openAsAppAdmin(page, server, { path: PATH })
@@ -215,6 +243,28 @@ test('AW-73 edit-drift: 그사이 바뀌었으면 확인창 대신 바뀐 칸을
   await run(await openAsk(page)).click()
   await expect(toast(page, TOAST)).toBeVisible()
   expect(fake.saved).toEqual([{ ...basicsOf(fake.now('c2')), openingHours: '평일 06:00~23:00', phone: PHONE, requestId: R }])
+})
+
+test('그사이 바뀐 뒤 되돌리기를 누르면 화면을 열 때의 값이 아니라 새 현재값이 된다', async ({ page, server }) => {
+  const fake = serveCenters(server)
+  await openAsAppAdmin(page, server, { path: PATH })
+  const { form, name, phone, hours, submit, undo } = parts(page)
+  await phone.fill(PHONE)
+  await hours.fill('쉼')
+  fake.change('c2', { openingHours: '평일 06:00~23:00', phone: '010-0000-0077' })
+  await submit.click()
+  await expect(alert(page, DRIFT)).toBeVisible()
+  await undo.click()
+  await expect(name).toBeFocused()
+  await expect(phone).toHaveValue('010-0000-0077')
+  await expect(hours).toHaveValue('평일 06:00~23:00')
+  await expect(form.getByText('바꿈')).toHaveCount(0)
+  await expect(alert(page, DRIFT)).toHaveCount(0)
+  await isBlocked(submit)
+  // 되돌렸으므로 묻지 않고 나간다.
+  await move(page, '/platform/centers')
+  await expect(listTitle(page)).toBeVisible()
+  expect(fake.saved).toEqual([])
 })
 
 test('다른 관리자가 내가 적은 값과 같게 바꿨으면 저장할 것이 없다', async ({ page, server }) => {

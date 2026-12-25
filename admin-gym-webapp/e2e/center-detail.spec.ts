@@ -453,6 +453,39 @@ test('권한으로 거절되면 본인부터 다시 확인해, 그대로면 목�
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('다른 곳에서 바뀐 센터의 상세를 열면 목록의 줄과 "들어가기"도 새 상태와 이름을 따른다', async ({ page, server }) => {
+  const fake = serveCenters(server)
+  await openAsAppAdmin(page, server)
+  await expect(rows(page)).toHaveCount(8)
+  fake.flip('c2')
+  fake.change('c2', { name: '가상 새 이름' })
+  await rows(page).filter({ hasText: BODY.name }).getByRole('link').click()
+  await expect(detailParts(page).title('가상 새 이름')).toBeVisible()
+  const row = rows(page).filter({ hasText: '가상 새 이름' })
+  await expect(row).toContainText('정지')
+  await expect(rows(page).filter({ hasText: BODY.name })).toHaveCount(0)
+  // 목록은 다시 읽지 않았다.
+  expect(fake.reads.list).toBe(1)
+  await row.getByRole('button').click()
+  await expect(page).toHaveURL('/centers/c2/classes')
+  await expect(banner(page)).toHaveText('앱 관리자 모드가상 새 이름정지계정')
+})
+
+test('목록을 새로 읽지 못했다는 안내는 상세를 새로 읽어도 남는다', async ({ page, server }) => {
+  const fake = serveCenters(server)
+  await openAsAppAdmin(page, server)
+  await expect(rows(page)).toHaveCount(8)
+  server.next('platformCenters', unavailable)
+  await button(page, '센터 목록 다시 읽기').click()
+  const notice = page.getByRole('region', { name: '센터 목록' }).getByRole('alert')
+  await expect(notice).toHaveText(STALE)
+  fake.flip('c2')
+  await rows(page).filter({ hasText: BODY.name }).getByRole('link').click()
+  await expect(rows(page).filter({ hasText: BODY.name })).toContainText('정지')
+  await expect(notice).toHaveText(STALE)
+  await expect(rows(page).filter({ hasText: BODY.name }).getByRole('button')).toHaveAttribute('aria-disabled', 'true')
+})
+
 test('정지하는 중에 그 센터에 들어가면, 끝났을 때 상단 바의 정지 표시가 바로 바뀐다', async ({ page, server }) => {
   serveCenters(server)
   await openAsAppAdmin(page, server, { path: pathOf(BODY) })
