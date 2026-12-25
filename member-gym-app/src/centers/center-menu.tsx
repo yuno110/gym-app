@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { focusForReader, useReduceMotion } from '../components/accessibility';
 import { Text } from '../components/text';
 import { Touchable } from '../components/touchable';
+import { UnreadMark } from '../components/unread-mark';
 import { radius, size, space } from '../theme/sizes';
 import { useTheme } from '../theme/theme-provider';
 import type { Center } from './center-view';
@@ -91,18 +92,25 @@ function CenterList({
       <Text ref={titleRef} variant="heading18" accessibilityRole="header" style={styles.title}>
         센터 선택
       </Text>
-      {centers.map(({ centerId, name }) => {
+      {centers.map(({ centerId, name, hasUnread }) => {
         const selected = centerId === selectedId;
+        // 고른 센터의 안 읽은 알림은 종의 점이 알린다.
+        const unread = hasUnread && !selected;
         return (
           <Touchable
             key={centerId}
-            accessibilityLabel={selected ? `${name}, 선택됨` : name}
+            accessibilityLabel={
+              selected ? `${name}, 선택됨` : unread ? `${name}, 읽지 않은 알림 있음` : name
+            }
             onPress={() => onSelect(centerId)}
             background={selected ? 'accentSoft' : undefined}
             pressedBackground="fill"
             style={styles.row}
           >
-            <Text variant="body16">{selected ? `✓ ${name}` : name}</Text>
+            <Text variant="body16" style={styles.name}>
+              {selected ? `✓ ${name}` : name}
+            </Text>
+            {unread && <UnreadMark />}
           </Touchable>
         );
       })}
@@ -130,10 +138,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   list: { padding: space.s10, gap: space.s4 },
+  name: { flexShrink: 1 },
   title: { paddingTop: space.s10, paddingHorizontal: space.s12, paddingBottom: space.s8 },
   row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s8,
     minHeight: 56,
-    justifyContent: 'center',
     paddingVertical: space.s10,
     paddingHorizontal: space.s12,
     borderRadius: radius.r18,

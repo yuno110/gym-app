@@ -20,6 +20,7 @@ import type {
   Login,
   MyCenters,
   MyProfile,
+  Notifications,
   PassHistory,
   PassList,
   Schedule,
@@ -98,6 +99,8 @@ function setUp(t: TestContext) {
         wait(`26 ${centerId}`, signal) as Promise<ApiResult<Announcements>>,
       getNotice: (_token, centerId, announcementId, signal) =>
         wait(`27 ${centerId} ${announcementId}`, signal) as Promise<ApiResult<AnnouncementDetail>>,
+      listNotifications: (_token, centerId, signal) =>
+        wait(`28 ${centerId}`, signal) as Promise<ApiResult<Notifications>>,
       listMyCenters: (_token, signal) => wait('09', signal) as Promise<ApiResult<MyCenters>>,
       listPasses: (_token, centerId, signal) =>
         wait(`17 ${centerId}`, signal) as Promise<ApiResult<PassList>>,
@@ -1222,4 +1225,79 @@ test('공지는 센터를 떠나면 지우고, 예약이나 홀딩이 바뀔 때
 
   queries.forgetCenter(owner, 'a');
   assert.equal(client.getQueryData(notices.queryKey), undefined);
+});
+
+test('알림 내역은 센터마다 따로 두고, 떠난 센터의 것은 지우며, 센터를 잃으면 가리고 09를 다시 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  const own = queries.inbox(owner, 'a');
+  const none = queries.inbox(owner, null);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', centersOf('a'));
+  const screen = new QueryObserver(client, own);
+  t.after(screen.subscribe(() => {}));
+  await reply('28 a', { kind: 'success', data: [{ title: '새 공지' }] });
+  client.setQueryData(none.queryKey, []);
+  calls.length = 0;
+
+  queries.readAgain();
+  await reply('28 a', denied);
+  assert.equal(screen.getCurrentResult().data, ACCESS_LOST);
+  assert.equal(calls.at(-1), '09');
+
+  queries.forgetCenter(owner, 'a');
+  assert.equal(client.getQueryData(own.queryKey), undefined);
+  assert.deepEqual(client.getQueryData(none.queryKey), []);
+});
+
+test('읽음으로 바꾸면 보고 있는 28과 09만 다시 읽고, 닫은 뒤에는 09만 읽는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', centersOf('a'));
+  const close = new QueryObserver(client, queries.inbox(owner, 'a')).subscribe(() => {});
+  await reply('28 a', { kind: 'success', data: [] });
+  calls.length = 0;
+
+  const first = queries.refreshInbox(owner);
+  await reply('28 a', { kind: 'success', data: [] });
+  await reply('09', centersOf('a'));
+  await first;
+  assert.deepEqual([...calls].sort(), ['09', '28 a']);
+
+  close();
+  calls.length = 0;
+  void queries.refreshInbox(owner);
+  await settle();
+  assert.deepEqual(calls, ['09']);
+});
+
+test('승인 알림을 열 때는 읽던 09를 버리고 새로 읽으며, 읽지 못하면 null이다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', centersOf('a'));
+  queries.readAgain();
+  calls.length = 0;
+
+  const fresh = queries.confirmCenters(owner);
+  await settle();
+  assert.deepEqual(calls, ['09']);
+  await reply('09', centersOf('a', 'b'));
+  assert.equal((await fresh)?.active.length, 2);
+
+  const failed = queries.confirmCenters(owner);
+  await settle();
+  await reply('09', busy);
+  assert.equal(await failed, null);
+});
+
+test('알림 내역을 열면 28과 09를 한 번씩 읽고, 09를 이미 읽는 중이면 또 보내지 않는다', async (t) => {
+  const { client, queries, calls, reply } = setUp(t);
+  t.after(new QueryObserver(client, queries.centers(owner)).subscribe(() => {}));
+  await reply('09', centersOf('a'));
+  calls.length = 0;
+
+  t.after(new QueryObserver(client, queries.inbox(owner, 'a')).subscribe(() => {}));
+  void queries.recheckCenters(owner);
+  void queries.recheckCenters(owner);
+  await settle();
+  assert.deepEqual([...calls].sort(), ['09', '28 a']);
 });

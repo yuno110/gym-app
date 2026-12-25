@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { StyleSheet, View, type HostInstance } from 'react-native';
 
 import { radius, space } from '../theme/sizes';
+import { useTheme } from '../theme/theme-provider';
 import { Icon } from './icon';
 import { IconButton } from './icon-button';
 import { BrandBar } from './screen';
@@ -14,8 +15,9 @@ type Props = {
   centerMenuOpen?: boolean;
   onPressCenter?: () => void;
   centerRef?: Ref<HostInstance>;
-  /** 없으면 종은 눌리지 않는다. */
-  onPressBell?: () => void;
+  /** 읽지 않은 알림이 있으면 종에 점을 단다. */
+  unread: boolean;
+  onPressBell: () => void;
   onPressSettings: () => void;
 };
 
@@ -25,9 +27,11 @@ export function TabHeader({
   centerMenuOpen = false,
   onPressCenter,
   centerRef,
+  unread,
   onPressBell,
   onPressSettings,
 }: Props) {
+  const { colors } = useTheme();
   return (
     <>
       {centerName ? (
@@ -49,7 +53,19 @@ export function TabHeader({
         <BrandBar />
       )}
       <View style={styles.right}>
-        <IconButton icon="bell" label="알림" disabled={!onPressBell} onPress={onPressBell} />
+        <View>
+          <IconButton
+            icon="bell"
+            label={unread ? '알림, 읽지 않은 알림 있음' : '알림'}
+            onPress={onPressBell}
+          />
+          {unread && (
+            <View
+              pointerEvents="none"
+              style={[styles.dot, { backgroundColor: colors.warn, borderColor: colors.bg }]}
+            />
+          )}
+        </View>
         <IconButton icon="gear" label="설정" onPress={onPressSettings} />
       </View>
     </>
@@ -67,5 +83,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   centerName: { flexShrink: 1 },
+  dot: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 12,
+    height: 12,
+    borderWidth: 2,
+    borderRadius: 6,
+  },
   right: { flexDirection: 'row', marginLeft: 'auto' },
 });

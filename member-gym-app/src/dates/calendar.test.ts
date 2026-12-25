@@ -11,6 +11,7 @@ import {
   isInRange,
   isMonthInRange,
   koreanDateLabel,
+  koreanDateTimeLabel,
   koreanToday,
   monthLabel,
   monthsOf,
@@ -152,4 +153,10 @@ test('날짜 칸은 한국 날짜이고 다음 해에만 연도가 있다', () =
     day: '1',
     clock: '(금) 00:30',
   });
+});
+
+test('알림 시각은 요일 없이 한국 시각이고, 올해가 아니면 연도를 붙인다', () => {
+  assert.equal(koreanDateTimeLabel('2027-01-10T01:00:00Z', '2027-01-10'), '1월 10일 10:00');
+  assert.equal(koreanDateTimeLabel('2026-12-31T14:59:59Z', '2027-01-10'), '2026년 12월 31일 23:59');
+  assert.equal(koreanDateTimeLabel('2026-12-31T15:00:00Z', '2027-01-10'), '1월 1일 00:00');
 });

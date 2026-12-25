@@ -24,6 +24,20 @@ export function getPassesView(
   return passes.length === 0 ? { kind: 'empty', holds } : { kind: 'cards', passes, holds };
 }
 
+/**
+ * 알림에서 온 수강권의 카드를 더 기다리지 않아도 되는지. 새 수강권은 17을 다시 읽어야 카드가 생기고,
+ * 다시 읽었는데 없으면 회수된 것이다. 읽지 못했으면 카드가 이미 있을 때만 참이다.
+ */
+export function isPassSettled(
+  read: ReadState & { data?: PassList | typeof ACCESS_LOST },
+  passId: string,
+): boolean {
+  if (read.isFetching) return false;
+  if (read.status === 'success') return true;
+  const passes = typeof read.data === 'object' ? read.data.passes : [];
+  return passes.some((pass) => pass.passId === passId);
+}
+
 const statusNames: Record<Pass['status'], string> = {
   active: '사용 중',
   upcoming: '시작 전',

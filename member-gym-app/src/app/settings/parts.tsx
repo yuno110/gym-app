@@ -148,7 +148,7 @@ export default function PartsScreen() {
 
       <SectionTitle>센터 이름이 있는 상단 바</SectionTitle>
       <View style={{ flexDirection: 'row' }}>
-        <TabHeader centerName="예시 센터" onPressBell={nothing} onPressSettings={nothing} />
+        <TabHeader centerName="예시 센터" unread onPressBell={nothing} onPressSettings={nothing} />
       </View>
 
       <SectionTitle>글자 크기</SectionTitle>
