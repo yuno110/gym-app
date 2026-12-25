@@ -47,7 +47,7 @@
 | [4 출석·대리 취소·폐강·공지](implementation/stage-4-attendance-notice.md) | 수업 날의 업무와 공지 | 3 | AW-22·27·40·41·42 | 베타 최소 업무를 모두 한다 | 완료(6d8b5fe). 앱 관리자와 실제 휴대폰 확인은 사용자가 나중에 함 |
 | [5 수강권 상세·수업 수정·템플릿](implementation/stage-5-class-pass-more.md) | 자주 이어 쓰는 업무 | 4 | AW-23·28·29·31 | 회수, 홀딩, 수업 고치기, 템플릿 | 완료(65bea41). 그동안 나온 경미한 지적을 고친 것은 가짜 응답의 화면 시험으로 확인했고 실제 서버로는 다시 보지 않음. 앱 관리자의 회수와 실제 휴대폰 확인은 사용자가 나중에 함 |
 | [6 직원·예약 규칙·대시보드·이력](implementation/stage-6-staff-status.md) | 최고 관리자의 센터 운영 | 5 | AW-05·50·51·52·53·60 | 코치 관리, 규칙 바꾸기, 현황과 이력 보기 | 진행 중. 6-1~6-5는 구현했고 검증 전, 6-6은 시작 전 |
-| [7 앱 관리자 업무와 계정](implementation/stage-7-platform-account.md) | 센터와 계정 관리, 내 계정 | 6 | AW-04·71·72·73·74·75·76 | 새 센터를 화면만으로 연다 | 진행 중. 7-1·7-2는 구현했고 검증 전, 7-3~7-7은 시작 전 |
+| [7 앱 관리자 업무와 계정](implementation/stage-7-platform-account.md) | 센터와 계정 관리, 내 계정 | 6 | AW-04·71·72·73·74·75·76 | 새 센터를 화면만으로 연다 | 진행 중. 7-1~7-3은 구현했고 검증 전, 7-4~7-7은 시작 전 |
 | [8 전체 점검](implementation/stage-8-final-check.md) | 두 브라우저, 역할, 센터 전환 | 1~7 | 없음 | 완료 증거를 본다 | 시작 전 |
 
 **단계 1의 확인** · 사용자가 2026-12-24에 휴대폰의 인증 앱 등록, 앱 관리자 로그인, 센터 C와 임시 비밀번호의 필수 변경, 센터 전환을 실제 서버로 모두 확인했다([1-6](implementation/stage-1-frame-login.md#t1-6)).
@@ -528,7 +528,7 @@ type Outcome<R> =
 | `ExpandButton` | 휴대폰 카드에서 할 일을 펼치는 이름 | 2-1 | AW-13의 예약, AW-22의 명단 |
 | `lib`의 날짜·번호 표시 함수 | 한국 날짜와 시각, 번호 꼴 | 2-1 | 2-1 뒤의 모든 화면 |
 | `SmallDialog` | 휴대폰에서도 가운데 작은 창 | 3-1 | [작은 창을 쓰는 곳](#layout) |
-| `useCommand`, `useCommandBlock`, `commandWords` | 변경 보내기, 결과를 모르는 대상 막기, 버튼과 안내의 말 | 3-1 | R이 있는 모든 변경 화면 |
+| `useCommand`, `useCommandBlock`, `useVersionedBlock`, `commandWords` | 변경 보내기, 결과를 모르는 대상 막기, 버튼과 안내의 말 | 3-1 | R이 있는 모든 변경 화면 |
 | `useSuspendedCheck`, `suspendedNotice`, `checkSuspended` | 변경이 409로 거절된 뒤 센터가 정지됐는지 확인하기, 그 안내와 "다시 확인" | 3-1 | `STATE_CHANGED`를 받는 센터 화면의 모든 변경. 센터 밖 화면(단계 7의 센터 정지·복구, 최고 관리자 발급)은 쓰지 않고 자기 조회로 확인한다 |
 | `ConfirmDialog` | 확인, 처리 중, 일시 장애, 바뀜, 결과 모름. 사유도 받고, 창을 연 뒤에 내용을 읽을 수도 있다 | 3-1 | 확인창을 거치는 변경 화면 |
 | `CommandNotice` | 확인창 없이 바로 저장할 때 화면 위쪽에 두는 같은 안내 | 3-1 | AW-23·29·41처럼 바로 저장하는 화면 |
@@ -542,7 +542,7 @@ type Outcome<R> =
 | `useClosedPress` | 누르자마자 닫힌 창을 이어 누른 것이 밑의 칸과 버튼에 닿지 않게 하기 | 5-5 | AW-21. 확인 없이 닫히며 입력을 드러내는 창 |
 | `useCancelBooking`, `CancelBookingDialog`, `CancelButton` | 대리 취소의 대조와 보내기, 창, 줄의 버튼 | 4-2 | AW-13·22 |
 | `PermissionPicker` | 권한 12개 고르기 | 6-1 | AW-52·53 |
-| `LoginIdField`, `TemporaryPasswordDialog` | 아이디 칸, 임시 비밀번호 | 6-1 | AW-52·53·75·76 |
+| `LoginIdField`, `TemporaryPasswordDialog`, `useIssuedPassword`, `UnseenPasswords` | 아이디 칸, 임시 비밀번호의 창과 보관, 보이지 못했다는 안내 | 6-1 | AW-52·53·75·76 |
 | `RuleFields` | 예약 규칙 다섯 칸 | 6-3 | AW-50·71 |
 | `Plate` | 600px부터의 흰 판. 휴대폰에서는 안의 카드가 바탕이 된다 | 5-4, 6-5에서 옮김 | AW-28·29·60 |
 | `operations` | 행위 36개의 이름과 묶음, 대상 종류의 이름 | 6-5 | AW-60과 단계 7의 활동 기록 |
