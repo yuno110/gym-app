@@ -449,6 +449,27 @@ test.describe('초기화', () => {
     expect(await shown()).toBe(0)
   })
 
+  test('확인창을 연 채 다른 계정으로 옮기면 창과 적던 사유가 이어지지 않는다', async ({ page, server }) => {
+    const fake = serveAccounts(server)
+    // 앞서 읽은 계정이라야 읽는 중을 거치지 않고 바로 바뀐다.
+    await open(page, server, headPath('c1'))
+    const { info, reset, resetting } = accountParts(page)
+    await expect(info).toContainText(C1.name)
+    await move(page, headPath('c3'))
+    await expect(info).toContainText(C3.name)
+    await reset.click()
+    await drawn(resetting)
+    await resetting.getByLabel('사유').fill('비밀번호를 잊었어요')
+    await move(page, headPath('c1'))
+    await expect(accountTitle(page, headId('c1'))).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await reset.click()
+    await drawn(resetting)
+    await expect(resetting.getByRole('definition').last()).toHaveText(headId('c1'))
+    await expect(resetting.getByLabel('사유')).toHaveValue('')
+    expect(fake.resets()).toEqual([])
+  })
+
   test('일시 장애면 같은 요청으로 다시 시도하고, 서버가 받지 않으면 계정 정보를 다시 읽는다', async ({ page, server }) => {
     const fake = serveAccounts(server)
     fake.answers.reset = unavailable

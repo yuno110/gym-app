@@ -14,6 +14,7 @@ const TONES = {
 export function Chip({ tone, children }: { tone: keyof typeof TONES; children: string }) {
   return (
     <span
+      data-chip={tone}
       className={cn(
         'inline-flex min-h-6 shrink-0 items-center rounded-gym-full px-gym-10 pt-gym-2 text-gym-small-13 leading-4.5 font-bold whitespace-nowrap',
         TONES[tone],

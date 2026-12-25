@@ -126,7 +126,7 @@ function HeadIssue({ from, centers, readCenters, backTo, onIssued }: IssueProps)
 
   /** 서버가 이미 쓴다고 답한 아이디 */
   const [taken, setTaken] = useState<string | null>(null)
-  const { control, getValues, handleSubmit, setError, setFocus, setValue } = useForm<HeadForm>({
+  const { clearErrors, control, getValues, handleSubmit, setError, setFocus, setValue } = useForm<HeadForm>({
     resolver: zodResolver(headSchema(taken)),
     defaultValues: { centerId: initial, loginId: '' },
     shouldFocusError: false,
@@ -183,15 +183,19 @@ function HeadIssue({ from, centers, readCenters, backTo, onIssued }: IssueProps)
     if (state.kind === 'rejected') onRefused()
   }, [state])
 
-  // 창에서 알리지 못한 채 고른 센터에 최고 관리자가 생긴 것을 알았다. 비우고 칸에 알린다.
+  // 창에서 알리지 못한 채 고른 센터에 최고 관리자가 생긴 것을 알았다. 비우고 칸에 알린다. 확인창을 연 적이 없어도 같다.
   const isGone = !asking && form.centerId !== '' && !options.some(({ centerId }) => centerId === form.centerId)
   const onGone = useEffectEvent(() => {
     setValue('centerId', '')
-    if (asked) setError('centerId', { message: `${HAS_HEAD}.` })
+    setError('centerId', { message: `${HAS_HEAD}.` })
   })
   useLayoutEffect(() => {
     if (isGone) onGone()
   }, [isGone])
+  // 아직 내지 않은 폼은 고쳐도 다시 검사하지 않는다. 다른 센터를 고르면 위의 말을 거둔다.
+  useLayoutEffect(() => {
+    if (form.centerId) clearErrors('centerId')
+  }, [form.centerId, clearErrors])
 
   if (none) {
     return (
@@ -207,6 +211,14 @@ function HeadIssue({ from, centers, readCenters, backTo, onIssued }: IssueProps)
     )
   }
 
+  function ask(values: HeadForm) {
+    const center = centers.find(({ centerId }) => centerId === values.centerId)
+    if (!center) return
+    // 앞서 거절된 까닭을 아직 가르는 중이면 그만둔다. 늦게 온 답이 새로 연 창을 닫지 않게 한다.
+    turns.current += 1
+    setAsked({ center, loginId: normalizeLoginId(values.loginId) })
+    setAsking(true)
+  }
   const why = found?.about === state ? found.result : 'checking'
   function checkAgain() {
     setFound(null)
@@ -240,12 +252,7 @@ function HeadIssue({ from, centers, readCenters, backTo, onIssued }: IssueProps)
       <FormBody
         aria-label="최고 관리자 계정 생성"
         busy={running}
-        onSubmit={handleSubmit((values) => {
-          const center = centers.find(({ centerId }) => centerId === values.centerId)
-          if (!center) return
-          setAsked({ center, loginId: normalizeLoginId(values.loginId) })
-          setAsking(true)
-        })}
+        onSubmit={(event) => void handleSubmit(ask)(event)}
       >
         <ErrorSummary control={control} setFocus={setFocus} />
         <div className="grid gap-gym-20 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:py-gym-20">

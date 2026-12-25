@@ -457,6 +457,30 @@ test('다른 곳에서 바뀐 센터의 상세를 열면 목록의 줄과 "들�
   await expect(banner(page)).toHaveText('앱 관리자 모드가상 새 이름정지계정')
 })
 
+test('목록을 새로 읽으면, 그보다 앞서 읽은 상세가 목록의 줄을 옛 이름으로 되돌리지 않는다', async ({ page, server }) => {
+  const fake = serveCenters(server)
+  await openAsAppAdmin(page, server, { path: pathOf(BODY) })
+  await expect(detailParts(page).title(BODY.name)).toBeVisible()
+  await expect(rows(page)).toHaveCount(8)
+  // 이름을 바꾸면 버전은 오르지 않는다. 읽은 때로 가른다.
+  fake.change('c2', { name: '가상 새 이름' })
+  await button(page, '센터 목록 다시 읽기').click()
+  const row = rows(page).filter({ hasText: '가상 새 이름' })
+  await expect(row).toBeVisible()
+  // 상세를 새로 그려도(다른 화면에 다녀와 캐시의 상세가 먼저 나와도) 그대로다.
+  await move(page, '/platform/accounts')
+  await expect(page.getByRole('heading', { name: '관리자 계정 목록' })).toBeVisible()
+  const [reading, listing] = [server.hold('c2'), server.hold('platformCenters')]
+  await move(page, pathOf(BODY))
+  await Promise.all([reading.arrived, listing.arrived])
+  await expect(row).toBeVisible()
+  await page.waitForTimeout(200)
+  await expect(row).toBeVisible()
+  listing.release()
+  reading.release()
+  await expect(detailParts(page).title('가상 새 이름')).toBeVisible()
+})
+
 test('목록을 새로 읽지 못했다는 안내는 상세를 새로 읽어도 남는다', async ({ page, server }) => {
   const fake = serveCenters(server)
   await openAsAppAdmin(page, server)

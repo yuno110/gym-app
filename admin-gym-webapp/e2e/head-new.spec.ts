@@ -16,6 +16,7 @@ import {
   serveAccounts,
 } from './fake/accounts'
 import { disconnect, reject, succeed } from './fake/auth'
+import { detailParts } from './fake/center-detail'
 import { MOCKUP_CENTERS, staffCenter } from './fake/centers'
 import { holdClock, passUntil, UNKNOWN } from './fake/commands'
 import { leaveTo, menus, move } from './fake/frame'
@@ -288,6 +289,74 @@ test('확인하는 중에 창을 닫은 뒤 그 센터에 최고 관리자가 �
   reading.release()
   await expect(center).toHaveValue('')
   await expect(center).toHaveAccessibleDescription(new RegExp(HAS_HEAD))
+})
+
+test('까닭을 확인하는 중에 닫고 아이디를 고쳐 다시 열면, 늦게 온 앞의 답이 새 창을 닫지 않는다', async ({ page, server }) => {
+  const fake = serveAccounts(server)
+  await openAsAppAdmin(page, server, { path: FROM_C6 })
+  const { loginId, submit, asks } = headParts(page)
+  await askHead(page, 'c6', 'example-coach')
+  const late = server.hold('platformCenters')
+  await run(asks).click()
+  await late.arrived
+  await expect(asks.getByRole('alert')).toContainText('생성하지 못한 까닭을 확인하고 있어요')
+  await run(asks, '돌아가기').click()
+  await expect(asks).toHaveCount(0)
+  await handStops(page)
+  await loginId.fill(headId('c6'))
+  await submit.click()
+  await drawn(asks)
+  late.release()
+  // 새로 읽은 센터가 화면에 온 뒤에도 창과 적은 것이 그대로다.
+  await expect.poll(() => fake.reads.list).toBe(2)
+  await page.waitForTimeout(300)
+  await expect(asks.getByRole('definition').last()).toHaveText(headId('c6'))
+  await expect(asks.getByRole('alert')).toHaveCount(0)
+  await run(asks).click()
+  await expect(secret(page)).toContainText('아이디example-head-c6')
+  await closeSecret(page)
+  expect(fake.issues().map(({ loginId }) => loginId)).toEqual(['example-coach', headId('c6')])
+})
+
+test('확인창을 연 적이 없어도, 고른 센터에 최고 관리자가 생긴 것을 알면 비우고 까닭을 칸에 알린다', async ({ page, server }) => {
+  const fake = serveAccounts(server, TWO)
+  await openAsAppAdmin(page, server, { path: '/platform/centers/c3' })
+  // 다른 센터의 정지를 처리하는 중에 옮겨 온다. 정지가 끝나면 센터를 다시 읽는다.
+  const { suspend, asksSuspend } = detailParts(page)
+  await suspend.click()
+  await drawn(asksSuspend)
+  await asksSuspend.getByLabel('사유').fill('가상 점검')
+  const held = server.hold('suspend')
+  await asksSuspend.getByRole('button', { name: '센터 정지', exact: true }).click()
+  await held.arrived
+  await move(page, HEAD_NEW)
+  await handStops(page)
+  await leaveTo(page, newTitle(page), '처리 중인 일이 있어요')
+  const { center, loginId, submit } = headParts(page)
+  await center.selectOption('c6')
+  await loginId.fill(headId('c6'))
+  fake.issue('c6', 'example-someone')
+  held.release()
+  await expect(center).toHaveValue('')
+  await expect(center).toHaveAccessibleDescription(new RegExp(`${HAS_HEAD}\\.`))
+  await expect(loginId).toHaveValue(headId('c6'))
+  await look(page, WIDTHS)
+  await center.selectOption('c9')
+  await expect(center).not.toHaveAccessibleDescription(new RegExp(HAS_HEAD))
+  await isOpen(submit)
+  expect(fake.issues()).toEqual([])
+})
+
+test('다른 센터에서 다시 들어오면 앞에 적은 것 없이 그 센터로 시작한다', async ({ page, server }) => {
+  serveAccounts(server, TWO)
+  await openAsAppAdmin(page, server, { path: FROM_C6 })
+  const { center, loginId } = headParts(page)
+  await expect(center).toHaveValue('c6')
+  await loginId.fill(headId('c6'))
+  await move(page, `${HEAD_NEW}?centerId=c9`)
+  await leaveTo(page, newTitle(page), '입력한 내용이 사라져요')
+  await expect(center).toHaveValue('c9')
+  await expect(loginId).toHaveValue('')
 })
 
 test('AW-75 new-unknown: 아이디를 바꿔도 그 센터만 막고, 다른 센터에는 만들 수 있다', async ({ page, server }) => {
