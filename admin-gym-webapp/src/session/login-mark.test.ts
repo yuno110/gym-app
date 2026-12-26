@@ -58,7 +58,8 @@ test('같은 계정으로 다시 로그인했으면 한 번 갱신하고 하던 
 test('표시에는 수 하나만 있고 로그인할 때마다 다르다', async () => {
   const { other } = await logInElsewhere(OTHER)
   const first = other.readLoginMark()
-  expect(first).toMatch(/^0\.\d+(e-\d+)?$/)
+  // 0과 1 사이의 수. 아주 작으면 1.5e-7처럼 적힌다. e2e/fake/test.ts도 같은 꼴만 받는다.
+  expect(first).toMatch(/^(0(\.\d+)?|\d(\.\d+)?e-[1-9]\d*)$/)
   await logIn(await openTab())
   expect(other.readLoginMark()).not.toBe(first)
 })
@@ -81,13 +82,43 @@ test.each([
   }
 })
 
-test('로그인의 답을 잃었거나 그사이 화면이 닫혔으면 로그인됐는지 모르므로 다음 요청에서 갱신해 본다', async () => {
+test('로그인의 답을 잃었으면 로그인됐는지 모르므로 다음 요청에서 갱신해 본다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
   server.current.next(LOGIN, lostReply)
   await logIn(await openTab())
   server.current.calls.length = 0
   expect(await tab.read()).toEqual({ kind: 'success', data: [] })
   expect(server.current.routes()).toEqual([REFRESH, READ])
+})
+
+test('로그인의 답을 받기 전에 화면이 닫혀도 다른 탭이 알 수 있게, 요청이 가는 동안 이미 표시가 바뀌어 있다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const held = server.current.hold(LOGIN)
+  const loggingIn = logIn(await openTab())
+  await held.arrived
+  // 여기서 닫힌 화면은 더 쓰지 못한다.
+  const changed = tab.isLoginChanged()
+  held.release()
+  await loggingIn
+  expect(changed).toBe(true)
+})
+
+test('먼저 줄 선 갱신이 있으면 표시는 그 갱신이 끝난 뒤에 바뀌어, 갱신한 탭이 그 로그인을 놓치지 않는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const [ahead, other] = [await openTab(), await openTab()]
+  const held = server.current.hold(REFRESH)
+  const first = ahead.refreshAccess()
+  await held.arrived
+  const refreshing = tab.refreshAccess()
+  server.current.loginAs(OTHER)
+  const loggingIn = logIn(other)
+  held.release()
+  expect(await Promise.all([first, refreshing])).toEqual(Array(2).fill({ kind: 'refreshed' }))
+  await loggingIn
+  expect(tab.view()).toMatchObject({ loginId: HEAD.loginId })
+
+  expect(await tab.read()).toEqual({ kind: 'stale' })
+  await vi.waitFor(() => expect(tab.view()).toMatchObject({ phase: 'ready', loginId: OTHER.loginId }))
 })
 
 test('가던 갱신이 그 로그인보다 먼저 나갔으면 한 번 더 갱신해 본다', async () => {

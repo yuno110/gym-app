@@ -45,13 +45,15 @@ function leftInAddress(address: string) {
 /**
  * 저장소, 화면이 읽을 수 있는 쿠키, 주소의 조회 문자열에 아무것도 남지 않았는지 본다.
  * 센터 주소에 있을 때만 앱 관리자가 고른 센터의 ID 하나가 sessionStorage에 있을 수 있다.
- * 로그인한 적이 있으면 localStorage에 로그인할 때마다 바뀌는 수 하나가 있다(login-mark.ts).
+ * 로그인한 적이 있으면 localStorage에 로그인할 때마다 바뀌는 0과 1 사이의 수 하나가 있다(login-mark.ts).
  * 주소의 조회 문자열에는 QUERIES에 적은 것만 있을 수 있다.
  */
 export async function expectNothingStored(page: Page) {
   const [address, ...stored] = await page.evaluate(() => [
     location.href,
-    Object.entries(localStorage).filter(([key, value]) => !(key === 'gym-admin-login' && /^[\d.e-]+$/.test(value))),
+    Object.entries(localStorage).filter(
+      ([key, value]) => !(key === 'gym-admin-login' && /^(0(\.\d+)?|\d(\.\d+)?e-[1-9]\d*)$/.test(value)),
+    ),
     Object.entries(sessionStorage).filter(
       ([key, value]) =>
         !(key === 'gym-admin-center' && /^c\d+$/.test(value) && location.pathname.startsWith('/centers/')),
