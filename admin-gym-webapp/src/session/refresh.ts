@@ -4,6 +4,7 @@ import type { Need } from '@/access/permissions'
 import { errorHandling, isSessionInvalid } from '@/api/errors'
 import type { Reply } from '@/api/result'
 import { ADMIN_REQUEST } from '@/api/send'
+import { readLoginMark, rememberLogin } from './login-mark'
 import { sendWithCookieLock } from './cookie-lock'
 import { beginSession, currentCredential, updateCredential, useSession } from './session'
 
@@ -60,10 +61,12 @@ export function refreshAccess(): Promise<RefreshResult> {
   const { sessionNo } = useSession.getState()
   if (inFlight?.sessionNo === sessionNo) return inFlight.promise
 
-  const promise = sendWithCookieLock(({ signal, keepalive }) =>
-    adminRefresh({ signal, keepalive, headers: ADMIN_REQUEST }),
-  )
-    .then((reply) => applyRefresh(reply, sessionNo))
+  let mark: string | null = null
+  const promise = sendWithCookieLock(({ signal, keepalive }) => {
+    mark = readLoginMark()
+    return adminRefresh({ signal, keepalive, headers: ADMIN_REQUEST })
+  })
+    .then((reply) => applyRefresh(reply, sessionNo, mark))
     .finally(() => {
       if (inFlight?.promise === promise) inFlight = null
     })
@@ -71,7 +74,7 @@ export function refreshAccess(): Promise<RefreshResult> {
   return promise
 }
 
-function applyRefresh(reply: Reply<Access>, sessionNo: number): RefreshResult {
+function applyRefresh(reply: Reply<Access>, sessionNo: number, mark: string | null): RefreshResult {
   if (useSession.getState().sessionNo !== sessionNo) return { kind: 'stale' }
   if (isSessionInvalid(reply)) return { kind: 'ended' }
   if (reply.kind === 'no-response') return { kind: 'failed', reason: 'no-response' }
@@ -80,6 +83,7 @@ function applyRefresh(reply: Reply<Access>, sessionNo: number): RefreshResult {
     return { kind: 'failed', reason: busy ? 'unavailable' : 'error' }
   }
 
+  rememberLogin(mark)
   const before = currentCredential()
   if (before?.accountId === reply.data.accountId) {
     updateCredential(reply.data)

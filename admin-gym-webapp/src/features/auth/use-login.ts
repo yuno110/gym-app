@@ -5,8 +5,8 @@ import { callApi } from '@/api/client'
 import type { ApiResult } from '@/api/result'
 import { ADMIN_REQUEST } from '@/api/send'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
-import { sendWithCookieLock } from '@/session/cookie-lock'
 import { checkEntry, enterSession } from '@/session/entry'
+import { sendLogin } from '@/session/login-mark'
 import { useSession } from '@/session/session'
 import { codeOf, lockOf, type Lock } from './lock'
 
@@ -74,7 +74,7 @@ export function useLogin() {
     setLoginId(body.loginId)
     return sendOne(
       () =>
-        sendWithCookieLock(({ signal, keepalive }) => adminLogin({ signal, keepalive, headers: ADMIN_REQUEST, body })),
+        sendLogin(({ signal, keepalive }) => adminLogin({ signal, keepalive, headers: ADMIN_REQUEST, body })),
       async (reply) => {
         if (reply.kind !== 'success') {
           const found = lockOf(reply) ?? { kind: codeOf(reply) === 'INVALID_INPUT' ? 'wrong' : 'down' }
@@ -123,7 +123,7 @@ export function useLogin() {
     const { challengeId } = step
     return sendOne(
       () =>
-        sendWithCookieLock(({ signal, keepalive }) =>
+        sendLogin(({ signal, keepalive }) =>
           adminOtpVerify({ signal, keepalive, headers: ADMIN_REQUEST, body: { challengeId, code } }),
         ),
       async (reply): Promise<'wrong' | 'down' | undefined> => {

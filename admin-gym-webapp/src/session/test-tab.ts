@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, vi } from 'vitest'
-import { createFakeServer, type Account, type FakeServer } from './fake-server'
+import { createFakeServer, HEAD, PASSWORD, type Account, type FakeServer } from './fake-server'
 
 /** 앱 모듈을 새로 불러온다. 두 번 부르면 서로 다른 변수를 가진 두 탭이 된다. 잠금과 쿠키는 함께 쓴다. */
 export async function openTab() {
   vi.resetModules()
-  const [client, queries, selection, send, session, refresh, lock, logout, entry, query, commands, sdk] = await Promise.all([
+  const [client, queries, selection, send, session, refresh, lock, mark, logout, entry, query, commands, sdk] = await Promise.all([
     import('@/api/client'),
     import('@/api/queries'),
     import('@/access/center-selection'),
@@ -12,6 +12,7 @@ export async function openTab() {
     import('./session'),
     import('./refresh'),
     import('./cookie-lock'),
+    import('./login-mark'),
     import('./logout'),
     import('./entry'),
     import('@/lib/query'),
@@ -26,6 +27,7 @@ export async function openTab() {
     ...session,
     ...refresh,
     ...lock,
+    ...mark,
     ...logout,
     ...entry,
     ...query,
@@ -39,6 +41,15 @@ export async function openTab() {
     readCenter: (centerId: string) =>
       client.callApi((options) => sdk.listClassTypes({ ...options, path: { centerId } }), { dropOnCenterChange: true }),
   }
+}
+
+/** 로그인 화면에서 비밀번호로 로그인하는 탭. 누구인지는 가짜 서버의 loginAs가 정한다. */
+export async function logIn(tab: Tab) {
+  const reply = await tab.sendLogin(({ signal, keepalive }) =>
+    tab.sdk.adminLogin({ signal, keepalive, headers: tab.ADMIN_REQUEST, body: { loginId: HEAD.loginId, password: PASSWORD } }),
+  )
+  if (reply.kind === 'success' && !('step' in reply.data)) await tab.enterSession(reply.data)
+  return reply
 }
 
 export type Tab = Awaited<ReturnType<typeof openTab>>

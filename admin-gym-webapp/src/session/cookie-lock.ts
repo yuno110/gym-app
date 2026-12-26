@@ -26,7 +26,9 @@ addEventListener('pageshow', () => {
  * 잠금 안에서는 요청 하나만 보낸다. send 안에서 callApi, refreshAccess, 이 함수를 부르면
  * 자기가 쥔 잠금을 기다리며 멈춘다. send는 받은 signal과 keepalive를 꼭 SDK에 넣는다.
  *
- *   sendWithCookieLock(({ signal, keepalive }) => adminLogin({ signal, keepalive, headers: ADMIN_REQUEST, body }))
+ * 로그인과 번호 확인은 login-mark.ts의 sendLogin이 이것을 부른다.
+ *
+ *   sendWithCookieLock((options) => adminLogout({ ...options, headers: ADMIN_REQUEST }))
  */
 export async function sendWithCookieLock<T>(send: Send<T>): Promise<Reply<T>> {
   let sending = false
