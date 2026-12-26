@@ -15,6 +15,8 @@ async function open(page: Page, server: FakeAuth) {
   server.use(TEMPORARY)
   await submitLogin(page)
   await expect(page).toHaveURL('/initial-password')
+  // 주소가 먼저 바뀐다. 10분은 칸이 나온 때부터 세므로 그 뒤에 시계를 옮긴다.
+  await expect(next(page)).toBeVisible()
   server.forget()
 }
 

@@ -301,7 +301,8 @@ test.describe('메모리', () => {
   const MARKED = '738159'
 
   test('AW-01 qr, otp: 앞서 그린 화면이 붙들고 있는 메모리에도 비밀번호, QR, 번호가 남지 않는다', async ({ page, server }) => {
-    test.setTimeout(60_000)
+    // 메모리를 일곱 번 떠 본다.
+    test.setTimeout(120_000)
     server.use(NEW_APP_ADMIN)
     await page.goto('/login')
     await loginId(page).click()
