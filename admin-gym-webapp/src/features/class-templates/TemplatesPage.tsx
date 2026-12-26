@@ -138,7 +138,7 @@ function TemplateRow({ template, editTo, openTo }: { template: Template; editTo:
           <span className="sm:hidden">정원 </span>
           {people(capacity)}
         </span>
-        <span className={SUB}>대기 {waitCapacity === null ? '센터 설정' : people(waitCapacity)}</span>
+        <span className={SUB}>대기 {waitCapacity === null ? '예약 규칙' : people(waitCapacity)}</span>
       </td>
       <td className="max-sm:col-span-full max-sm:mt-gym-8 sm:border-t sm:border-gym-line sm:py-gym-12">
         {/* 표가 좁으면 두 버튼을 위아래로 둔다. 나란히 두면 600px에서 화면 밖으로 넘친다. */}

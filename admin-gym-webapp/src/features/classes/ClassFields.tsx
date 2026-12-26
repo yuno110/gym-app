@@ -43,7 +43,7 @@ export function CapacityFields<T extends FieldValues & Pick<ClassInput, 'capacit
         label={WAIT_CAPACITY.label}
         required={false}
         unit="명"
-        help="비우면 개설할 때의 센터 설정을 따라요."
+        help="비우면 개설할 때의 예약 규칙을 따라요."
       />
     </Fields>
   )
