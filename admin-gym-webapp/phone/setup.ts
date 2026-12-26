@@ -42,8 +42,8 @@ export function localName(name = hostname()): string | null {
 
 // 가상 장치와 VPN은 이름이나 MAC 주소로 알아본다. Hyper-V와 WSL은 이름이 아니라 MAC으로 가른다. Hyper-V로
 // 공유기에 이은 PC는 진짜 주소도 vEthernet이라는 이름에 있고, 그때의 MAC은 진짜 랜카드의 것이다.
-// 회사 VPN 셋은 Windows에서 이름이 "이더넷 2"처럼만 보여 제조사가 문서에 적은 MAC으로 가른다.
-// 차례로 Cisco(끝이 78~7A:00), FortiClient, GlobalProtect다.
+// 회사 VPN 셋은 Windows에서 이름이 "이더넷 2"처럼만 보여 문서에 적힌 MAC으로 가른다. 차례로 Cisco(끝이 78~7A:00),
+// FortiClient, GlobalProtect다. Cisco의 값은 Cisco가 아니라 Fortinet과 Palo Alto의 문서에서 왔다.
 const VIRTUAL_NAME = /vpn|tap|tun|wireguard|tailscale|zerotier|hamachi|warp|virtualbox|vmware|docker/i
 const VIRTUAL_MAC = /^(00:00:00:00:00:00|00:ff:|00:15:5d:|00:50:56:|0a:00:27:|00:05:9a:3c:7[89a]:00|00:09:0f:|02:50:41:00:)/
 
