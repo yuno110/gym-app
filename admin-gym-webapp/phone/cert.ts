@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { randomBytes, X509Certificate } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { CERT_DIR, CERT_FILES, localIp, localName, run } from './setup.ts'
+import { CERT_DIR, CERT_FILES, localIp, localName, MAKING, removeLeftovers, run } from './setup.ts'
 
 // npm run phone:cert. 아이폰이 믿을 확인용 루트 인증서와, 그것으로 서명한 이 PC의 인증서를 만든다.
 // PC의 인증서 저장소에는 넣지 않는다.
@@ -52,11 +52,12 @@ subjectAltName = ${[...(name ? [`DNS:${name}`] : []), `IP:${ip}`].join(', ')}
 
 await run(async () => {
   const name = localName()
-  const ip = await localIp()
+  const { ip, note } = await localIp()
   const openssl = findOpenssl()
 
   mkdirSync(CERT_DIR, { recursive: true })
-  const making = mkdtempSync(join(CERT_DIR, 'making-'))
+  const left = removeLeftovers()
+  const making = mkdtempSync(join(CERT_DIR, MAKING))
   try {
     writeFileSync(join(making, 'root.cnf'), rootConfig())
     writeFileSync(join(making, 'server.cnf'), serverConfig(name, ip))
@@ -86,10 +87,12 @@ await run(async () => {
   이름     ${root.subject.replace('CN=', '')}
   기한     ${new Date(root.validTo).toLocaleString('ko-KR')}까지(${DAYS}일)
 
+${note}
+
 서명에 쓴 열쇠는 지웠어요. 아이폰에 넣는 파일은 ${CERT_FILES.root} 하나예요.
 ${CERT_FILES.key} 은 이 PC에서만 쓰는 열쇠예요. 누구에게도 보내지 마세요.
 
 다음: npm run phone:send 로 아이폰에 옮겨요.
 전에 넣은 확인용 인증서가 아이폰에 있으면 지우고 새것을 넣어 주세요.
-`)
+${left.length > 0 ? `\n전에 만들다 만 폴더를 지우지 못했어요. 안을 보고 필요 없으면 지워 주세요: ${left.join(', ')}\n` : ''}`)
 })

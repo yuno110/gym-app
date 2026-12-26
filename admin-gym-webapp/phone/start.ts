@@ -1,7 +1,7 @@
 import { request } from 'node:https'
 import { fileURLToPath } from 'node:url'
 import { build, preview, type InlineConfig } from 'vite'
-import { API_PATHS, coveredHosts, localIp, localName, originsOf, PORT, Problem, readCert, run, serverOrigins } from './setup.ts'
+import { API_PATHS, coveredHosts, describeAnswers, localIp, localName, originsOf, PORT, portProblem, readCert, run, serverOrigins } from './setup.ts'
 
 // npm run dev:phone. 아이폰의 Safari로 볼 수 있게 관리자 웹을 HTTPS로 연다.
 // 개발 서버를 와이파이에 열면 소스 파일과 PC의 편집기를 여는 주소까지 함께 열린다. 그래서 빌드한 화면만 내보낸다.
@@ -39,7 +39,7 @@ function askServer(ip: string, host: string, origin: string, ca: string) {
 
 await run(async () => {
   const { cert, key, server, rootCert } = readCert()
-  const ip = await localIp()
+  const { ip, note } = await localIp()
   const hosts = coveredHosts(server, localName(), ip)
   const origins = originsOf(hosts)
 
@@ -62,28 +62,29 @@ await run(async () => {
   console.log('화면을 만들고 있어요. 조금 기다려 주세요.')
   await build(config)
   await preview(config).catch((error: Error) => {
-    if (error.message.includes('already in use')) throw new Problem(`${PORT}번 포트를 이미 쓰고 있어요. 먼저 켠 dev:phone 창이 있으면 끄고 다시 해 주세요.`)
-    throw error
+    throw portProblem(error, PORT, 'dev:phone')
   })
 
-  const status = await askServer(ip, hosts[0]!, origins[0]!, rootCert.toString()).catch((error: Error) => error.message)
-  const state =
-    status === 401
-      ? '서버가 이 주소를 받아요. 로그인할 수 있어요. 서버를 다시 켤 때는 아래 줄을 먼저 넣어 주세요.'
-      : status === 403
-        ? '서버가 아직 이 주소를 받지 않아요. 지금은 로그인이 안 돼요.\n서버 창을 끄고, 아래 줄을 먼저 넣은 뒤 다시 켜 주세요. 방법은 README의 "아이폰"에 있어요.'
-        : `서버의 답을 받지 못했어요(${status}). 서버(${SERVER})가 켜져 있는지 봐 주세요. 켤 때 아래 줄을 먼저 넣어요.`
+  // 서버는 출처를 글자 그대로 견주므로 이름은 받고 IP는 거절할 수 있다. 주소마다 물어본다.
+  const answers = await Promise.all(
+    origins.map(async (origin, index) => ({
+      origin,
+      status: await askServer(ip, hosts[index]!, origin, rootCert.toString()).catch((error: NodeJS.ErrnoException) => error.code ?? error.message),
+    })),
+  )
 
   console.log(`
-아이폰의 Safari에서 이 주소를 열어 주세요.
+${describeAnswers(answers)}
 
-${origins.map((origin, index) => `  ${origin}${index > 0 ? '   (위의 주소가 안 열릴 때)' : ''}`).join('\n')}
-
-${state}
-
+  cd "${fileURLToPath(new URL('../../backend', import.meta.url))}"
+${process.env.GYM_SERVER_PORT ? `  $env:GYM_SERVER_PORT="${process.env.GYM_SERVER_PORT}"\n` : ''}  $env:GYM_SERVER_ADDRESS="127.0.0.1"
   $env:GYM_ADMIN_ORIGINS="${serverOrigins(hosts)}"
-${hosts.includes(ip) ? '' : '\nIP 주소로는 열 수 없어요. 인증서를 만든 뒤 PC의 IP가 바뀌었어요.\n'}
-집처럼 믿는 와이파이에서만 켜 주세요. 같은 와이파이의 다른 사람도 이 주소를 열 수 있어요.
+  .\\gradlew.bat --no-daemon bootRun --args='--spring.profiles.active=local'
+
+${note}${hosts.includes(ip) ? '' : '\n이 주소로는 열 수 없어요. 인증서를 만든 뒤 PC의 주소가 바뀌었어요.'}
+
+집처럼 믿는 와이파이에서만 켜 주세요. 시험용 계정의 비밀번호는 인터넷에 공개돼 있어요. 켜 둔 동안 같은 와이파이의
+다른 사람이 로그인해 시험 자료를 보거나 바꿀 수 있어요.
 인증서 기한은 ${new Date(server.validTo).toLocaleString('ko-KR')}까지예요. 다 봤으면 Ctrl+C로 꺼요.
 코드를 고친 것은 껐다가 다시 켜야 보여요.
 `)
