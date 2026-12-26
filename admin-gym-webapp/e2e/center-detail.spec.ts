@@ -9,7 +9,7 @@ import { leaveTo, move } from './fake/frame'
 import { button } from './fake/login'
 import { drawn, handStops } from './fake/press'
 import { openAsAppAdmin } from './fake/session'
-import { expect, look, test } from './fake/test'
+import { expect, expectDetailState, look, test } from './fake/test'
 
 const WIDTHS = [360, 768, 1440]
 const [, BODY, , , SUSPENDED, UNISSUED] = MOCKUP_CENTERS as [
@@ -91,6 +91,14 @@ test('AW-72 unissued, suspended: 발급 전과 정지의 안내가 다르고, �
     'href',
     '/platform/accounts/new?centerId=c6',
   )
+  // 버튼은 어느 폭에서나 글 옆이 아니라 아래에 있다.
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 })
+    const words = (await panel('최고 관리자').getByText('최고 관리자 계정을 만들어야').boundingBox())!
+    const link = (await panel('최고 관리자').getByRole('link').boundingBox())!
+    expect(link.y, `${width}px`).toBeGreaterThanOrEqual(words.y + words.height)
+    expect(link.x, `${width}px`).toBe(words.x)
+  }
   await look(page, WIDTHS)
 
   await move(page, pathOf(SUSPENDED))
@@ -113,9 +121,11 @@ test('AW-72 detail-loading, detail-error: 읽지 못하면 다시 시도하고, 
   await held.arrived
   const { detail, title, reread, enter, suspend } = detailParts(page)
   await expect(detail.getByRole('status')).toHaveText('센터 정보를 불러오고 있어요')
+  await expectDetailState(page, '센터 정보를 불러오고 있어요')
   await look(page, WIDTHS)
   held.release()
   await expect(detail).toHaveText('센터 상세센터 정보를 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도')
+  await expectDetailState(page, '센터 정보를 불러오지 못했어요')
   await look(page, WIDTHS)
   await button(page, '다시 시도').click()
   await expect(title(BODY.name)).toBeFocused()
@@ -149,6 +159,7 @@ test('없는 센터는 볼 수 없다고 하고 목록으로 보낸다', async (
   await openAsAppAdmin(page, server, { path: '/platform/centers/c99' })
   const { detail } = detailParts(page)
   await expect(detail).toHaveText('센터 상세이 센터를 볼 수 없어요센터 목록에서 다시 확인해 주세요.센터 목록으로')
+  await expectDetailState(page, '이 센터를 볼 수 없어요')
   await look(page, WIDTHS)
   await detail.getByRole('link', { name: '센터 목록으로' }).click()
   await expect(page).toHaveURL('/platform/centers')

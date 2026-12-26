@@ -84,7 +84,7 @@ export function CoachDetail({ accountId, base, password }: Props) {
         <UnseenPasswords centerId={centerId} onRead={() => titleRef.current?.focus()} />
       </div>
       {!coach && (
-        <div className="grid flex-1">
+        <div className="lg:grid lg:flex-1">
           {isFetching ? (
             <StateBlock kind="loading" title="코치 정보를 불러오고 있어요" />
           ) : error && isMissing(error) ? (

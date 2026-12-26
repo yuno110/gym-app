@@ -21,6 +21,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { watchOpened } from '@/ui/opened-windows'
+import { Plate } from '@/ui/Plate'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -105,14 +106,18 @@ function CenterEdit({ centerId }: { centerId: string }) {
       </div>
       {opened && data ? (
         <BasicEditor center={data} query={query} lost={block === 'unknown'} onReread={reload} />
-      ) : isSaving ? (
-        <StateBlock kind="loading" title="앞서 누른 저장을 처리하고 있어요" />
-      ) : isFetching || !error ? (
-        <StateBlock kind="loading" title="센터 정보를 불러오고 있어요" />
-      ) : isMissing(error) ? (
-        <MissingCenter />
       ) : (
-        <StateBlock kind="error" title="센터 정보를 읽을 수 없어 수정할 수 없어요" onRetry={reload} />
+        <Plate>
+          {isSaving ? (
+            <StateBlock kind="loading" title="앞서 누른 저장을 처리하고 있어요" />
+          ) : isFetching || !error ? (
+            <StateBlock kind="loading" title="센터 정보를 불러오고 있어요" />
+          ) : isMissing(error) ? (
+            <MissingCenter />
+          ) : (
+            <StateBlock kind="error" title="센터 정보를 읽을 수 없어 수정할 수 없어요" onRetry={reload} />
+          )}
+        </Plate>
       )}
     </FormPane>
   )

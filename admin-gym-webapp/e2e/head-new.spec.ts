@@ -25,7 +25,7 @@ import { drawn, handStops, pressSettles } from './fake/press'
 import { unseen } from './fake/secret'
 import { openAsAppAdmin } from './fake/session'
 import { closeSecret, passwordOf, secret } from './fake/staff'
-import { ALL_WIDTHS, expect, expectReasonStays, look, SIZES, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectOnPlate, expectReasonStays, look, SIZES, test } from './fake/test'
 
 // AW-75 최고 관리자 계정 생성(작업 7-3). 이어 누르기는 dialog-press.spec.ts에도 있다.
 
@@ -459,10 +459,12 @@ test('AW-75 new-none, new-error: 모두 발급됐거나 센터를 읽지 못하�
   const { form } = headParts(page)
   const main = page.getByRole('main')
   await expect(main.getByRole('status')).toHaveText('센터를 불러오고 있어요')
+  await expectOnPlate(page, '센터를 불러오고 있어요')
   await look(page, WIDTHS)
   held.release()
   await expect(main.getByRole('alert')).toHaveText('센터를 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도')
   await expect(form).toHaveCount(0)
+  await expectOnPlate(page, '센터를 불러오지 못했어요')
   await look(page, WIDTHS)
   fake.issue('c6', 'example-someone')
   await button(page, '다시 시도').click()
@@ -471,6 +473,7 @@ test('AW-75 new-none, new-error: 모두 발급됐거나 센터를 읽지 못하�
   )
   await expect(newTitle(page)).toBeFocused()
   await expect(form).toHaveCount(0)
+  await expectOnPlate(page, '최고 관리자가 없는 센터가 없어요')
   await look(page, WIDTHS)
   await page.setViewportSize({ width: 1440, height: 900 })
   await main.getByRole('link', { name: '계정 목록으로' }).click()

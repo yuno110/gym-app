@@ -24,7 +24,7 @@ import {
   secret,
   serveCoaches,
 } from './fake/staff'
-import { ALL_WIDTHS, expect, expectReasonInView, look, SIZES, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectDetailState, expectReasonInView, look, SIZES, test } from './fake/test'
 
 // AW-53 코치 상세와 권한, 초기화, 비활성화, 재활성화(작업 6-2). 이어 누르기는 dialog-press.spec.ts에도 있다.
 test.use({ workScreens: true })
@@ -115,9 +115,11 @@ test.describe('상세', () => {
     const held = server.hold(`account-${ON}`)
     await openAsHead(page, server, { path: detailPath(ON) })
     await expect(page.getByText('코치 정보를 불러오고 있어요')).toBeVisible()
+    await expectDetailState(page, '코치 정보를 불러오고 있어요')
     await look(page)
     held.release()
     await expect(page.getByText('코치 정보를 불러오지 못했어요')).toBeVisible()
+    await expectDetailState(page, '코치 정보를 불러오지 못했어요')
     await expect(detailParts(page).form).toHaveCount(0)
     await look(page, WIDTHS)
     fake.answers.detail = fake.usual.detail
@@ -161,6 +163,7 @@ test.describe('상세', () => {
       expect(server.bodies(id).length).toBeLessThanOrEqual(2)
       server.forget()
     }
+    await expectDetailState(page, '이 코치를 볼 수 없어요')
     await look(page, WIDTHS)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('link', { name: '코치 목록으로' }).click()

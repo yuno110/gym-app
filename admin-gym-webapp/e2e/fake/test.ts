@@ -159,6 +159,53 @@ export async function look(page: Page, widths = [360, 1440]) {
 
 export const ALL_WIDTHS = [360, 768, 1024, 1440]
 
+type StatePlace = {
+  /** 안내가 든 흰 판의 높이와, 그 판이 본문에서 쓸 수 있는 폭에 못 미치는 만큼. 바탕이 없으면 null이다. */
+  plate: { height: number; narrower: number } | null
+  /** 안내의 가운데가 화면 위에서 어디쯤인지. 0은 맨 위, 1은 맨 아래다. */
+  at: number
+}
+
+/** 읽는 중이나 오류의 안내가 폭마다 어디에 놓이는지 재고 화면의 크기를 되돌린다. */
+async function placeOfState(page: Page, text: string): Promise<Record<360 | 768 | 1440, StatePlace>> {
+  const before = page.viewportSize()!
+  const places: Record<number, StatePlace> = {}
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({ width, height: HEIGHTS[width]! })
+    places[width] = await page.getByRole('main').getByText(text, { exact: true }).evaluate((line) => {
+      const pane = line.closest('section')!
+      const { paddingLeft, paddingRight } = getComputedStyle(pane)
+      const room = pane.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+      let plate: Element | null = line
+      while (plate && plate !== pane && getComputedStyle(plate).backgroundColor === 'rgba(0, 0, 0, 0)') plate = plate.parentElement
+      const box = plate && plate !== pane ? plate.getBoundingClientRect() : null
+      const { top, height } = line.parentElement!.getBoundingClientRect()
+      return {
+        plate: box && { height: box.height, narrower: Math.round(room - box.width) },
+        at: (top + height / 2) / window.innerHeight,
+      }
+    })
+  }
+  await page.setViewportSize(before)
+  return places as Record<360 | 768 | 1440, StatePlace>
+}
+
+/** 폼 대신 보이는 안내는 어느 폭에서나 본문의 폭을 다 쓰는 흰 판 위에 있다. */
+export async function expectOnPlate(page: Page, text: string) {
+  for (const [width, { plate }] of Object.entries(await placeOfState(page, text))) {
+    expect(plate, `${width}px의 "${text}"`).toEqual({ height: plate?.height, narrower: 0 })
+  }
+}
+
+/** 상세 대신 보이는 안내는 PC에서만 가운데에 있다. 좁으면 위쪽에 있고, 휴대폰에서는 제 높이만큼만 흰 판이다. */
+export async function expectDetailState(page: Page, text: string) {
+  const { 360: phone, 768: tablet, 1440: pc } = await placeOfState(page, text)
+  expect(phone.plate?.height, `360px의 "${text}"`).toBeLessThan(320)
+  expect(phone.at, `360px의 "${text}"`).toBeLessThan(0.45)
+  expect(tablet.at, `768px의 "${text}"`).toBeLessThan(0.4)
+  expect(pc.at, `1440px의 "${text}"`).toBeGreaterThan(0.4)
+}
+
 /** 막힌 이유가 스크롤하지 않아도 보이는지 재는 화면의 크기 */
 export const SIZES = [[1440, 900], [1280, 720], [768, 1024], [360, 760]] as const
 

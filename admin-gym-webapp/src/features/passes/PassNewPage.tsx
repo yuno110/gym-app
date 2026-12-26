@@ -31,6 +31,7 @@ import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
+import { Plate } from '@/ui/Plate'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -107,10 +108,14 @@ function PassNew({ centerMemberId }: { centerMemberId: string }) {
           rereadMember={refetch}
           onRetryTypes={toTitle}
         />
-      ) : failed ? (
-        <StateBlock kind="error" title="회원 정보를 불러오지 못했어요" onRetry={retry} />
       ) : (
-        <StateBlock kind="loading" title="회원 정보를 불러오고 있어요" />
+        <Plate>
+          {failed ? (
+            <StateBlock kind="error" title="회원 정보를 불러오지 못했어요" onRetry={retry} />
+          ) : (
+            <StateBlock kind="loading" title="회원 정보를 불러오고 있어요" />
+          )}
+        </Plate>
       )}
     </FormPane>
   )

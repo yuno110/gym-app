@@ -9,7 +9,7 @@ import { button } from './fake/login'
 import { form, LIST, NOTICES, parts, serveNotices, WRITE } from './fake/notices'
 import { drawn, handStops, pressSettles } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
-import { expect, expectReasonStays, look, SIZES, test } from './fake/test'
+import { expect, expectOnPlate, expectReasonStays, look, SIZES, test } from './fake/test'
 
 test.use({ workScreens: true })
 
@@ -152,6 +152,7 @@ test('AW-41 edit-loading, edit-load-error, edit-missing: 읽지 못하면 입력
   await parts(page).edit.click()
   await expect(problem(page)).toHaveText('공지를 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도')
   await expect(edit(page).form).toHaveCount(0)
+  await expectOnPlate(page, '공지를 불러오지 못했어요')
   await look(page, WIDTHS)
   await button(page, '다시 시도').click()
   await expect(edit(page).heading).toBeFocused()
@@ -160,6 +161,7 @@ test('AW-41 edit-loading, edit-load-error, edit-missing: 읽지 못하면 입력
   await move(page, `${LIST}/n9/edit`)
   await expect(page.getByRole('main')).toHaveText('공지 수정이 공지를 볼 수 없어요공지 목록에서 다시 확인해 주세요.공지 목록으로')
   await expect(page).toHaveURL(`${LIST}/n9/edit`)
+  await expectOnPlate(page, '이 공지를 볼 수 없어요')
   await look(page, WIDTHS)
   await page.getByRole('main').getByRole('link', { name: '공지 목록으로' }).click()
   await expect(parts(page).rows).toHaveCount(4)

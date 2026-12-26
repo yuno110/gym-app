@@ -8,7 +8,7 @@ import { accountButton, leaveTo, move } from './fake/frame'
 import { button } from './fake/login'
 import { drawn, handStops } from './fake/press'
 import { openAsAppAdmin } from './fake/session'
-import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, expectTabUncovered, look, SIZES, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectOnPlate, expectReasonInView, expectReasonStays, expectTabUncovered, look, SIZES, test } from './fake/test'
 
 // AW-73 센터 기본 정보 수정(작업 7-2)
 
@@ -344,14 +344,17 @@ test('AW-73 edit-loading, edit-error, edit-missing: 현재값 없이는 칸을 �
   await openAsAppAdmin(page, server, { path: PATH })
   await expect(page.getByText('센터 정보를 불러오고 있어요')).toBeVisible()
   await expect(parts(page).form).toHaveCount(0)
+  await expectOnPlate(page, '센터 정보를 불러오고 있어요')
   await look(page, WIDTHS)
   held.release()
   await expect(page.getByText('센터 정보를 읽을 수 없어 수정할 수 없어요')).toBeVisible()
   await expect(parts(page).form).toHaveCount(0)
+  await expectOnPlate(page, '센터 정보를 읽을 수 없어 수정할 수 없어요')
   await look(page, WIDTHS)
   fake.read = reject(400, 'INVALID_INPUT')
   await button(page, '다시 시도').click()
   await expect(page.getByText('이 센터를 볼 수 없어요')).toBeVisible()
+  await expectOnPlate(page, '이 센터를 볼 수 없어요')
   await look(page, WIDTHS)
   fake.read = null
   await page.getByRole('link', { name: '센터 목록으로', exact: true }).last().click()

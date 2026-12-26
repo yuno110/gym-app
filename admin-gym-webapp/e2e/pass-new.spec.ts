@@ -11,6 +11,7 @@ import { drawn } from './fake/press'
 import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import {
   expect,
+  expectOnPlate,
   expectReasonInView,
   expectReasonStays,
   expectTabUncovered,
@@ -729,9 +730,11 @@ test('회원을 읽는 중이거나 읽지 못하면 칸을 보이지 않고, �
   await openAsHead(page, server, { path: passNew('m12') })
   await held.arrived
   await expect(page.getByRole('main')).toContainText('회원 정보를 불러오고 있어요')
+  await expectOnPlate(page, '회원 정보를 불러오고 있어요')
   await expect(form(page).form).toHaveCount(0)
   held.release()
   await expect(page.getByRole('alert')).toHaveText('회원 정보를 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도')
+  await expectOnPlate(page, '회원 정보를 불러오지 못했어요')
   await look(page, WIDTHS)
   await page.setViewportSize({ width: 1440, height: 900 })
   await button(page, '다시 시도').click()

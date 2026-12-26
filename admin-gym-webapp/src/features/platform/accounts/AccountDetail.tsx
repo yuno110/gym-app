@@ -76,7 +76,7 @@ export function AccountDetail({ accountId, centers, password }: Props) {
         <UnseenPasswords centerId={null} onRead={() => titleRef.current?.focus()} />
       </div>
       {!account && (
-        <div className="grid flex-1">
+        <div className="lg:grid lg:flex-1">
           {isFetching ? (
             <StateBlock kind="loading" title="계정 정보를 불러오고 있어요" />
           ) : error && isMissing(error) ? (

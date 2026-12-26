@@ -3,14 +3,17 @@ import { cn } from '@/lib/utils'
 import { FullPane } from '@/ui/FullPane'
 import { FormBusy } from './use-field'
 
-/** 입력 화면의 자리. 제목, 안내, FormBody를 차례로 둔다. PC에서 너무 넓어지지 않는다. 칸이 몇 개뿐이면 narrow를 준다. */
+/**
+ * 입력 화면의 자리. 제목, 안내, FormBody를 차례로 둔다. PC에서 너무 넓어지지 않는다. 칸이 몇 개뿐이면 narrow를 준다.
+ * 폼 대신 읽는 중이나 오류를 보일 때는 본문 전체를 쓴다. 그 안내는 Plate로 감싼다.
+ */
 export function FormPane({ narrow, children }: { narrow?: boolean; children: ReactNode }) {
   return (
     <FullPane>
       <div
         className={cn(
           'flex w-full flex-1 flex-col gap-gym-16 sm:flex-none',
-          narrow ? 'max-w-gym-dialog-width' : 'max-w-gym-form-width',
+          narrow ? 'has-[form]:max-w-gym-dialog-width' : 'has-[form]:max-w-gym-form-width',
         )}
       >
         {children}

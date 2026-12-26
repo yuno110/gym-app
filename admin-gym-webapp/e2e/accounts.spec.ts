@@ -22,7 +22,7 @@ import { drawn, handStops, pressSettles } from './fake/press'
 import { unseen } from './fake/secret'
 import { openAsAppAdmin } from './fake/session'
 import { closeSecret, passwordOf, secret } from './fake/staff'
-import { ALL_WIDTHS, expect, look, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectDetailState, look, test } from './fake/test'
 
 // AW-74 관리자 계정 목록, AW-76 계정 상세와 초기화(작업 7-3). 임시 비밀번호가 남지 않는 것은 head-password.spec.ts에서 본다.
 
@@ -203,9 +203,11 @@ test.describe('상세', () => {
     await open(page, server, headPath('c3'))
     const { detail, info, reset, reread } = accountParts(page)
     await expect(detail.getByRole('status')).toHaveText('계정 정보를 불러오고 있어요')
+    await expectDetailState(page, '계정 정보를 불러오고 있어요')
     await look(page, WIDTHS)
     held.release()
     await expect(detail.getByRole('alert')).toHaveText('계정 정보를 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도')
+    await expectDetailState(page, '계정 정보를 불러오지 못했어요')
     await look(page, WIDTHS)
     await button(page, '다시 시도').click()
     await expect(info).toContainText(headId('c3'))
@@ -233,6 +235,7 @@ test.describe('상세', () => {
     const { detail } = accountParts(page)
     await expect(detail).toHaveText('계정 상세이 계정을 볼 수 없어요계정 목록에서 다시 확인해 주세요.계정 목록으로')
     await expect(accountRows(page)).toHaveCount(9)
+    await expectDetailState(page, '이 계정을 볼 수 없어요')
     await look(page, WIDTHS)
     await page.setViewportSize({ width: 1440, height: 900 })
     await detail.getByRole('link', { name: '계정 목록으로' }).click()
