@@ -61,7 +61,7 @@ const Account = (() => {
     if (a.phase === "unknown") return { ...otp, notes: [warn("인증 앱이 바뀌었는지 확인하지 못했어요", "번호를 다시 보내지 말고 등록 상태를 확인해 주세요. 로그인할 수 없으면 서버에서 인증 앱 등록을 초기화해야 해요.")], submit: "otp-recheck", run: "등록 상태 다시 확인" };
     if (a.step === "qr") return { ...otp, lead: "새 휴대폰의 인증 앱으로 QR을 스캔해 주세요. 5분 동안 쓸 수 있어요.", isQr: true, list: ["새 번호를 확인할 때까지 이전 인증 앱을 그대로 쓸 수 있어요."], submit: "otp-next", run: "번호 입력하기" };
     if (a.step === "code") return { ...otp, lead: "새 번호가 맞을 때만 인증 앱이 바뀌어요.", submit: "otp-code", run: busy ? "확인하는 중" : "확인", ...form("otpCode", { code: "번호가 맞지 않아요. 인증 앱의 새 번호를 입력해 주세요." }) };
-    if (a.step === "done") return { ...otp, lead: "새 인증 앱으로 바꿨어요.", list: ["이전 휴대폰의 번호는 이제 쓸 수 없어요.", "다른 기기의 로그인은 모두 끝났어요."] };
+    if (a.step === "done") return { ...otp, lead: "새 인증 앱으로 바꿨어요.", list: ["이전 휴대폰의 번호는 이제 쓸 수 없어요.", "다른 기기의 로그인은 모두 끝났어요.", "인증 앱에 같은 이름이 둘 이상 보이면 마지막에 스캔한 등록만 두고 지워 주세요."] };
     return { ...otp, lead: "지금 비밀번호로 본인인지 먼저 확인해요. 이전 휴대폰의 번호는 필요하지 않아요.", submit: "otp-check", run: busy ? "확인하는 중" : "다음", ...form("otpCheck", { now: "지금 비밀번호가 맞지 않아요." }), ...locked, ...down };
   }
 

@@ -266,7 +266,7 @@ const Sample = (() => {
     { id: "schedule", name: "수업 일정 조회", group: "수업", start: true }, { id: "roster", name: "수업 참석자 명단 조회", group: "수업", start: true, needs: ["schedule"] }, { id: "attendance", name: "출석 체크", group: "수업", start: true, needs: ["schedule", "roster"] },
     { id: "classManage", name: "수업 관리", group: "수업", needs: ["schedule"] },
     { id: "member", name: "회원 조회", group: "회원과 예약" }, { id: "join", name: "회원 등록 신청 관리", group: "회원과 예약", needs: ["member"] }, { id: "booking", name: "예약 관리", group: "회원과 예약", needs: ["member"] },
-    { id: "pass", name: "수강권 조회", group: "수강권과 이력", needs: ["member"] }, { id: "passManage", name: "수강권 관리", group: "수강권과 이력", needs: ["member", "pass"] }, { id: "history", name: "관리자 활동 이력 조회", group: "수강권과 이력", needs: ["member", "pass"] },
+    { id: "pass", name: "수강권 조회", group: "수강권과 이력", needs: ["member"] }, { id: "passManage", name: "수강권 관리", group: "수강권과 이력", needs: ["member", "pass"] }, { id: "history", name: "처리 이력 조회", group: "수강권과 이력", needs: ["member", "pass"] },
     { id: "notice", name: "공지 조회", group: "공지", start: true }, { id: "noticeManage", name: "공지 관리", group: "공지", needs: ["notice"] }
   ];
   const START = PERMS.filter(p => p.start).map(p => p.id);
@@ -294,12 +294,12 @@ const Sample = (() => {
   /* 처리 이력에서 고를 수 있는 행위 36개. 이름은 서버 계약의 행위표와 같다 */
   const OPS = [
     ["센터", ["센터 생성", "센터 기본 정보 수정", "센터 정지", "센터 복구", "예약 규칙 변경"]],
-    ["직원 계정", ["최고 관리자 최초 발급", "최고 관리자 비밀번호 초기화", "코치 계정 발급", "코치 권한 변경", "코치 비밀번호 초기화", "코치 비활성화", "코치 재활성화"]],
+    ["직원 계정", ["최고 관리자 계정 생성", "최고 관리자 비밀번호 초기화", "코치 계정 생성", "코치 권한 변경", "코치 비밀번호 초기화", "코치 비활성화", "코치 재활성화"]],
     ["신청·회원", ["등록 신청 승인", "등록 신청 거절", "회원 센터 연결 해제"]],
-    ["수업", ["수업 종류 등록", "수업 개설", "수업 수정", "수업 정원 변경", "수업 폐강"]],
+    ["수업", ["수업 종류 만들기", "수업 개설", "수업 수정", "수업 정원 변경", "수업 폐강"]],
     ["수강권·홀딩", ["수강권 등록", "수강권 회수", "수강권 종료일 변경", "수강권 횟수 조정", "대신 홀딩 신청", "홀딩 대리 취소"]],
-    ["예약·출석", ["대리 예약", "예약 대리 취소", "대기 대리 취소", "출석 입력·정정"]],
-    ["공지", ["공지 등록", "공지 수정", "공지 삭제"]],
+    ["예약·출석", ["대리 예약", "예약 대리 취소", "대기 대리 취소", "출석 체크·정정"]],
+    ["공지", ["공지 게시", "공지 수정", "공지 삭제"]],
     ["수업 템플릿", ["수업 템플릿 등록", "수업 템플릿 수정", "수업 템플릿 삭제"]]
   ];
   const TARGET = { center: "센터", account: "직원 계정", application: "등록 신청", member: "회원", pass: "수강권", hold: "홀딩", classType: "수업 종류", class: "수업", booking: "예약", announcement: "공지", classTemplate: "수업 템플릿" };
@@ -323,19 +323,19 @@ const Sample = (() => {
     const app = (at, op, target, more) => add(at, "app", null, op, target, more);
     if (baseCenters.some(b => b.id === c.id)) app(c.id === "c6" ? "2027-01-06 14:03" : "2025-02-24 10:30", "센터 생성", toCenter(c));
     if (fresh()) return list;
-    app("2025-02-24 11:00", "최고 관리자 최초 발급", toAccount(c.headId));
+    app("2025-02-24 11:00", "최고 관리자 계정 생성", toAccount(c.headId));
     if (c.id === "c5") app("2027-01-11 18:45", "센터 정지", toCenter(c), { reason: "시설 점검", changes: [["상태", "운영 중", "정지"]] });
     const head = (at, op, target, more) => add(at, "head", c.headId, op, target, more);
-    baseTypes.forEach(t => head(t.at, "수업 종류 등록", { type: "classType", label: t.name }));
+    baseTypes.forEach(t => head(t.at, "수업 종류 만들기", { type: "classType", label: t.name }));
     ["m1", "m2", "m3", "m5", "m6", "m7", "m9", "m10"].forEach((m, i) => head(`2027-01-04 08:1${i}`, "수강권 등록", toPass(m, "p1"), { member: m }));
     [["m4", "p3", "2026-09-01 10:02"], ["m11", "p5", "2026-10-20 08:30"], ["m6", "p2", "2026-12-01 09:00"], ["m11", "p6", "2027-01-10 14:10"]].forEach(([m, p, when]) => head(when, "수강권 등록", toPass(m, p), { member: m }));
     head("2026-11-10 11:30", "수강권 횟수 조정", toPass("m4", "p3"), { member: "m4" });
     head("2026-11-12 14:20", "수강권 회수", toPass("m4", "p3"), { member: "m4" });
     baseClasses.forEach((k, i) => head(k.id === "k12" ? "2027-01-08 15:02" : k.id === "k13" ? "2027-01-06 17:20" : `2027-01-02 11:${String(10 + i)}`, "수업 개설", toClass(k.id)));
     head("2026-12-28 09:40", "예약 규칙 변경", toCenter(c));
-    baseNotices.forEach(n => head(n.at, "공지 등록", toNotice(n.id)));
+    baseNotices.forEach(n => head(n.at, "공지 게시", toNotice(n.id)));
     app("2027-01-12 09:51", "공지 수정", toNotice("n2"));
-    [["2027-01-07 10:20", "공지 등록"], ["2027-01-07 10:42", "공지 수정"]].forEach(([when, op]) => head(when, op, { type: "announcement" }));   /* 아래에서 지운 공지 */
+    [["2027-01-07 10:20", "공지 게시"], ["2027-01-07 10:42", "공지 수정"]].forEach(([when, op]) => head(when, op, { type: "announcement" }));   /* 아래에서 지운 공지 */
     app("2027-01-12 09:53", "공지 삭제", { type: "announcement" });
     baseTemplates.forEach((t, i) => head(`2025-09-02 14:0${i}`, "수업 템플릿 등록", toTemplate(t.id)));
     head("2027-01-09 17:05", "수업 템플릿 삭제", { type: "classTemplate" });
@@ -343,14 +343,14 @@ const Sample = (() => {
     head("2027-01-10 20:12", "수업 수정", toClass("k8"));
     head("2027-01-11 16:30", "수업 폐강", toClass("k5"));
     head("2026-12-31 18:00", "코치 비활성화", toAccount("example-coach-3"));
-    head("2027-01-07 13:30", "코치 계정 발급", toAccount("example-coach-4"));
+    head("2027-01-07 13:30", "코치 계정 생성", toAccount("example-coach-4"));
     app("2027-01-08 15:40", "코치 권한 변경", toAccount("example-coach-2"), { reason: "수업 개설 담당으로 바뀜", changes: permChange(START, inOrder([...START, "classManage"])) });
     app("2027-01-12 11:20", "코치 비밀번호 초기화", toAccount("example-coach-2"), { reason: "비밀번호를 잊었다고 전화로 요청함", changes: RESET });
     add("2027-01-12 10:05", "coach", "example-coach-4", "등록 신청 승인", { type: "application" });
     add("2027-01-09 12:11", "coach", "example-coach-4", "등록 신청 거절", { type: "application" });
     Object.entries(checked).forEach(([k, marks]) => {
       const cls = classOf(k);
-      marks.forEach((v, i) => { if (v) add(shift(`${baseClasses.find(b => b.id === k).startAt}`, 2 + i), "coach", k === "k3" || k === "k7" ? "example-coach" : "example-coach-2", "출석 입력·정정", { ...toClass(cls.id), type: "booking" }, { member: seatOf(cls)[i] }); });
+      marks.forEach((v, i) => { if (v) add(shift(`${baseClasses.find(b => b.id === k).startAt}`, 2 + i), "coach", k === "k3" || k === "k7" ? "example-coach" : "example-coach-2", "출석 체크·정정", { ...toClass(cls.id), type: "booking" }, { member: seatOf(cls)[i] }); });
     });
     return list;
   }
@@ -364,18 +364,18 @@ const Sample = (() => {
     const made = {
       centerNew: () => ["센터 생성", toCenter(c)], centerEdit: () => ["센터 기본 정보 수정", toCenter(c)],
       suspend: () => why("센터 정지", toCenter(c), [["상태", "운영 중", "정지"]]), resume: () => why("센터 복구", toCenter(c), [["상태", "정지", "운영 중"]]),
-      headIssue: () => ["최고 관리자 최초 발급", toAccount(x.a)], headReset: () => why("최고 관리자 비밀번호 초기화", toAccount(x.a), RESET),
-      coachNew: () => ["코치 계정 발급", toAccount(x.a)], coachReset: () => why("코치 비밀번호 초기화", toAccount(x.a), RESET), coachOff: () => why("코치 비활성화", toAccount(x.a), [["상태", "활성", "비활성"]]),
+      headIssue: () => ["최고 관리자 계정 생성", toAccount(x.a)], headReset: () => why("최고 관리자 비밀번호 초기화", toAccount(x.a), RESET),
+      coachNew: () => ["코치 계정 생성", toAccount(x.a)], coachReset: () => why("코치 비밀번호 초기화", toAccount(x.a), RESET), coachOff: () => why("코치 비활성화", toAccount(x.a), [["상태", "활성", "비활성"]]),
       coachPerms: () => why("코치 권한 변경", toAccount(x.a), permChange(during(i, () => coachOf(x.a).perms), x.perms)), coachOn: () => why("코치 재활성화", toAccount(x.a), permChange(during(i, () => coachOf(x.a).perms), x.perms)),
       approve: () => ["등록 신청 승인", { type: "application" }], reject: () => ["등록 신청 거절", { type: "application" }],
-      type: () => ["수업 종류 등록", { type: "classType", label: x.name }], open: () => ["수업 개설", toClass(x.c.id)], edit: () => ["수업 수정", toClass(x.c)],
+      type: () => ["수업 종류 만들기", { type: "classType", label: x.name }], open: () => ["수업 개설", toClass(x.c.id)], edit: () => ["수업 수정", toClass(x.c)],
       close: () => why("수업 폐강", toClass(x.c), [["상태", "개설됨", "폐강"], around("확정 예약", () => rosterOf(classOf(x.c)).confirmed.length + "명"), around("대기", () => rosterOf(classOf(x.c)).waiting.length + "명")]),
       issue: () => ["수강권 등록", toPass(x.m, x.pass.id), { member: x.m }], revoke: () => why("수강권 회수", toPass(x.m, x.p), [around("회수 시각", () => passOf(x.m, x.p).revoked || "없음"), uses(x.m, x.p)], { member: x.m }),
-      rules: () => ["예약 규칙 변경", toCenter(c)], notice: () => ["공지 등록", toNotice(x.n.id)], noticeEdit: () => ["공지 수정", toNotice(x.id)], noticeDel: () => ["공지 삭제", toNotice(x.id)],
+      rules: () => ["예약 규칙 변경", toCenter(c)], notice: () => ["공지 게시", toNotice(x.n.id)], noticeEdit: () => ["공지 수정", toNotice(x.id)], noticeDel: () => ["공지 삭제", toNotice(x.id)],
       tplNew: () => ["수업 템플릿 등록", toTemplate(x.id)], tplEdit: () => ["수업 템플릿 수정", toTemplate(x.id)], tplDel: () => ["수업 템플릿 삭제", toTemplate(x.id)],
       hold: () => ["대신 홀딩 신청", { ...toPass(x.m, x.p), type: "hold" }, { member: x.m }],
       cancel: () => { const b = toBooking(x.b); const first = passesOf(b.member)[0]; return why("예약 대리 취소", b.target, [["상태", "예약", "취소됨"]].concat(first && first.total ? [uses(b.member, first.id)] : []), { member: b.member }); },
-      mark: () => { const b = toBooking(x.b); const before = during(i, () => markOf(classOf(b.target.id), b.member)); return before ? why("출석 입력·정정", b.target, [["출석", MARK_NAME[before], MARK_NAME[x.v]]], { member: b.member }) : ["출석 입력·정정", b.target, { member: b.member }]; }
+      mark: () => { const b = toBooking(x.b); const before = during(i, () => markOf(classOf(b.target.id), b.member)); return before ? why("출석 체크·정정", b.target, [["출석", MARK_NAME[before], MARK_NAME[x.v]]], { member: b.member }) : ["출석 체크·정정", b.target, { member: b.member }]; }
     }[x.t];
     if (!made || x.own) return null;   /* own: 회원이 앱에서 직접 한 일은 처리 이력에 없다 */
     const [op, target, more] = made();

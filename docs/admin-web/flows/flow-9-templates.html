@@ -248,12 +248,12 @@ function formView(ctx, u, perms, readOnly) {
   const model = { page, form: null };
   const view = { template: "screen-template", model, dialogs: [], sub: "수업 템플릿", frame };
   page.block = u.detail === "loading" ? block.loading("템플릿을 불러오고 있어요") : u.detail === "error" ? block.error("템플릿을 읽을 수 없어 수정할 수 없어요", "reload-detail")
-    : edit && !t ? block.empty("이미 지워진 템플릿이에요", null, { icon: "document", href: back, actLabel: "템플릿 목록으로" }) : null;
+    : edit && !t ? block.empty("이 템플릿을 찾을 수 없어요", "지워졌거나 주소가 잘못됐어요.", { icon: "document", href: back, actLabel: "템플릿 목록으로" }) : null;
   if (page.block) return view;
 
   const id = saveId(ctx);
   const verb = edit ? "저장" : "등록";
-  const gone = { title: "이미 지워진 템플릿이에요", text: "다른 사람이 먼저 지웠어요. 목록에서 다시 확인해 주세요." };
+  const gone = { title: "이미 지워진 템플릿이에요", text: "그사이 지워졌어요. 목록에서 다시 확인해 주세요." };
   const save = Confirm.saving(ctx, id, { verb, changed: gone, unknown: edit ? "템플릿 목록에서 바꾼 값이 보이는지 확인해 주세요." : "템플릿 목록에 같은 이름의 템플릿이 늘었는지 확인해 주세요." });
   const wasGone = u.save && u.save.phase === "changed";
   const type = ClassFields.type(ctx, "tpl", ctx.link(null, { s: "types" }));
