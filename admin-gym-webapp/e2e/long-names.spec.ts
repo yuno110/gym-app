@@ -5,9 +5,10 @@ import { LIVE, rosterOf, serveClasses, WEEK } from './fake/classes'
 import { byCoach, HISTORY, row, serveHistory } from './fake/history'
 import { LONG_NAMES } from './fake/members'
 import { openAsHead } from './fake/session'
+import { LIST, rows, serveTemplates, TEMPLATES } from './fake/templates'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
-// 서버가 받는 가장 긴 이름(수업 100자, 강사와 수업 종류 50자)이 화면을 옆으로 밀지 않는다. 아이디는 30자다. 회원과 수강권의 이름은 members.spec.ts가 본다.
+// 서버가 받는 가장 긴 이름(수업 100자, 강사와 수업 종류 50자)이 화면을 옆으로 밀지 않는다. 아이디는 30자다. 템플릿 이름은 100자다. 회원과 수강권의 이름은 members.spec.ts가 본다.
 test.use({ workScreens: true })
 
 const DAY = '/centers/c1/classes?date=2027-01-12'
@@ -29,6 +30,13 @@ for (const [kind, long] of Object.entries(LONG_NAMES)) {
     await openAsHead(page, server, { path: `/centers/c1/classes/${LIVE.classId}?date=2027-01-12` })
     await expect(page.getByRole('region', { name: '수업 상세' }).locator('header')).toContainText(`${short} · ${short} 강사`)
     await look(page, ALL_WIDTHS)
+  })
+
+  test(`${kind}: 긴 이름의 템플릿이 "대기 예약 규칙대로"와 함께 템플릿 목록에서 넘치지 않는다`, async ({ page, server }) => {
+    serveTemplates(server, [{ ...TEMPLATES[1]!, name: long, title: long, classTypeName: short, instructorName: short, waitCapacity: null }])
+    await openAsHead(page, server, { path: LIST })
+    await expect(rows(page).getByText('대기 예약 규칙대로', { exact: true })).toBeVisible()
+    await look(page, [...ALL_WIDTHS, 599, 600])
   })
 }
 
