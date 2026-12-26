@@ -618,7 +618,7 @@ test.describe('개설 실행', () => {
     await newLinks(page).first().click()
     await ask(page)
     await expect(confirm(page).getByRole('definition')).toHaveText([
-      '리커버리 요가요가', '최보기', '2027-01-19(화) 19:00 ~ 20:00', '8명', '예약 규칙', '노출',
+      '리커버리 요가요가', '최보기', '2027-01-19(화) 19:00 ~ 20:00', '8명', '예약 규칙대로', '노출',
     ])
     await expect(confirm(page).getByRole('listitem')).toHaveText([
       '예약과 알림 시각은 지금 예약 규칙으로 정해져요.',
