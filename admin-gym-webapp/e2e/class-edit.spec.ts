@@ -465,7 +465,9 @@ test.describe('저장', () => {
     await page.keyboard.press('Escape')
     await fill(page, { startTime: '10:00' })
     await saveButton(page).click()
-    await expect(run(page)).toHaveAccessibleDescription(/^저장하면 바로 끝난 수업이 돼요/)
+    await expect(run(page)).toHaveAccessibleDescription(
+      '저장하면 바로 끝난 수업이 돼요 종료가 이미 지난 시각이에요. 저장한 뒤에는 다시 수정할 수 없어요.',
+    )
     await look(page, [360, 1440])
     await run(page).click()
     // 끝난 수업이 됐으므로 상세에 수정 버튼이 없다.

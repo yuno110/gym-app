@@ -13,6 +13,12 @@ test('행위 36개를 여덟 묶음으로 모두 고를 수 있고, 이름이 �
   for (const { name } of options) expect(name).not.toMatch(/[a-z_]/i)
 })
 
+test('다섯은 서버 행위표의 이름 대신 화면의 버튼과 같은 말을 쓴다', () => {
+  expect(['publish_announcement', 'issue_coach', 'issue_head', 'create_class_type', 'set_attendance'].map(operationName)).toEqual([
+    '공지 게시', '코치 계정 생성', '최고 관리자 계정 생성', '수업 종류 만들기', '출석 체크·정정',
+  ])
+})
+
 test('모르는 행위와 대상은 서버의 값을 보이지 않는다', () => {
   for (const name of ['merge_center', 'toString', '__proto__', '', null as unknown as string]) {
     expect(operationName(name), name).toBe('이름을 확인하지 못한 일')

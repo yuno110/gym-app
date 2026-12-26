@@ -49,6 +49,9 @@ test('로그인 이름은 15개이고 겹치지 않는다', () => {
   // QR과 OTP만 영문이다.
   for (const name of names) expect(name.replace(/QR|OTP/, '')).not.toMatch(/[a-z_]/i)
   expect(loginName('login_otp')).toBe('번호 확인(로그인)')
+  expect(['replace_start', 'replace_confirm', 'replace_cancel', 'replace_lock'].map(loginName)).toEqual([
+    'OTP 다시 등록 시작', 'OTP 다시 등록 완료', 'OTP 다시 등록 취소', 'OTP 다시 등록 잠김',
+  ])
 })
 
 test('모르는 이름은 서버의 값을 보이지 않는다', () => {

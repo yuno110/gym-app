@@ -52,6 +52,16 @@ for (const action of ['save', 'reset', 'deactivate', 'reactivate'] as const) {
   }
 }
 
+test.each([
+  ['save', '코치 권한을 저장했어요'],
+  ['reset', '비밀번호를 초기화했어요'],
+  ['deactivate', '코치 계정을 비활성화했어요'],
+  ['reactivate', '코치 계정을 재활성화했어요'],
+] as const)('%s가 끝난 알림: %s', async (action, done) => {
+  const { coachCommand } = await import('./coach-body')
+  expect(coachCommand('c1', action, { coach: COACH, picked: MORE }).label).toEqual({ name: 'example-coach-1', done })
+})
+
 test('임시 비밀번호가 생기는 둘은 보이지 못한 것으로 적고, 비활성화는 앞의 것을 거둔다', async () => {
   const tab = await openSignedInTab(server.current, HEAD)
   const { coachCommand } = await import('./coach-body')

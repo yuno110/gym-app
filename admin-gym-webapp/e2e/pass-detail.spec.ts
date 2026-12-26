@@ -415,7 +415,7 @@ test.describe('회수', () => {
     expect(new Set(fake.sent.map(({ body }) => body.requestId)).size).toBe(2)
   })
 
-  test('AW-31 revoke-changed: 다른 사람이 먼저 회수했으면 그렇게 말하고, 뒤의 화면은 이미 회수됨이다', async ({ page, server }) => {
+  test('AW-31 revoke-changed: 그사이 회수됐으면 그렇게 말하고, 뒤의 화면은 이미 회수됨이다', async ({ page, server }) => {
     const fake = serveRevoke(server)
     await openAsHead(page, server, { path: DETAIL })
     await ask(page)

@@ -27,13 +27,28 @@ test('확인창을 연 때의 버전과 사유를 원 센터로 묻고, 본문�
   expect(commandKey(suspend)).not.toBe(commandKey(resume))
 })
 
-test('최고 관리자를 발급하기 전이면 검색된다고 하지 않는다', async () => {
-  const { suspendLimits } = await load()
-  const [issued, unissued] = [suspendLimits(true), suspendLimits(false)]
-  expect(issued).toHaveLength(8)
-  expect(issued.slice(0, 7)).toEqual(unissued.slice(0, 7))
-  expect(issued[7]).toContain('회원 앱 검색에는 계속 보이지만')
-  expect(unissued[7]).toBe('최고 관리자 계정을 만들기 전이라 회원 앱에서 검색되지 않아요.')
+// 확정한 글(flows/temp-phrases.md)을 옮겨 적었다. 코드의 글과 견주면 글이 틀려도 모른다.
+const LIMITS = [
+  '직원은 조회만 할 수 있어요. 앱 관리자는 평소처럼 조회하고 변경할 수 있어요.',
+  '회원은 내 기록 보기, 기존 예약·대기 취소, 센터 연결 끊기, 등록 신청 취소, 거절된 신청 카드 지우기만 할 수 있어요.',
+  '이미 잡힌 수업과 예약은 자동으로 취소되지 않아요.',
+  '빈자리가 나도 대기자가 자동으로 확정되지 않고, 횟수 차감과 알림도 없어요. 대기 순서는 그대로예요.',
+  '정지 중에도 취소 마감이 되면 남은 대기는 끝나고 대기 종료 알림이 가요.',
+  '수업 시작 전 알림과 수강권 만료 알림은 그대로 가요.',
+  '수강권 기간은 그대로 흘러요. 필요한 회원만 종료일을 늘려 주세요.',
+]
+const SEARCHED = '회원 앱 검색에는 계속 보이지만 새 등록 신청은 받지 않아요. 회원에게는 “지금은 새 등록을 받지 않아요”라고만 보여요.'
+const NOT_SEARCHED = '최고 관리자 계정을 만들기 전이라 회원 앱에서 검색되지 않아요.'
+
+test('정지와 복구의 안내는 확정한 글 그대로이고, 최고 관리자를 발급하기 전이면 검색된다고 하지 않는다', async () => {
+  const { suspendLimits, RESUME_EFFECTS } = await load()
+  expect(suspendLimits(true)).toEqual([...LIMITS, SEARCHED])
+  expect(suspendLimits(false)).toEqual([...LIMITS, NOT_SEARCHED])
+  expect(RESUME_EFFECTS).toEqual([
+    '정지로 막혔던 일을 다시 할 수 있어요.',
+    '취소 마감 전인 수업만 대기자를 기존 순서대로 다시 확인해 확정해요.',
+    '확정된 회원에게 알림이 가고, 횟수제는 횟수가 차감돼요. 예약할 수 없게 된 대기는 끝나고 대기 종료 알림이 가요.',
+  ])
 })
 
 test.each([
