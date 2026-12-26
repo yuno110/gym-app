@@ -234,7 +234,7 @@ client.setConfig({ baseUrl, credentials: 'include', parseAs: 'json' });
 | `rejected` | 서버의 오류 봉투. `status`, `code`, `retryable`, `retryAfterSeconds?` | 코드로 가른다 |
 | `no-response` | 끊김, 시간 초과 | 조회는 다시 시도, 변경은 결과 확인 |
 | `unexpected` | 봉투가 아닌 응답 | 성공이나 빈 목록으로 보지 않는다. 변경은 결과 확인 |
-| `stale` | 보낸 뒤 세션이나 센터가 바뀜 | 버린다. 아무것도 그리지 않는다 |
+| `stale` | 보내기 전이나 보낸 뒤 세션이나 센터가 바뀜 | 버린다. 아무것도 그리지 않는다 |
 
 - 성공은 `data`, 거절은 `error`에서 읽는다. SDK가 돌려주는 Request와 Response를 밖으로 내보내거나 로그에 남기지 않는다.
 - **시간 제한 15초** [제안]. 서버가 DB 문장을 10초까지 기다린 뒤 503을 주므로 그보다 길어야 한다. 회원 앱도 [같은 이유로 15초](../plan/stages/10-member-setup.md#decisions)다.

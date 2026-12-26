@@ -85,7 +85,7 @@ PC에 켜 둔 화면을 USB로 이은 휴대폰의 Chrome으로 연다.
 |---|---|
 | 화면의 조회 | 아래 [조회와 센터 전환](#조회와-센터-전환)의 훅 |
 | 그 밖의 서버 호출 | `callApi((options) => 생성함수({ ...options, path, body }))`. 토큰, 시간 제한, 갱신을 맡고 결과를 `kind`로 준다. `stale`이면 화면에 그리지 않는다 |
-| 로그인, 번호 확인 | `sendWithCookieLock(({ signal, keepalive }) => adminLogin({ signal, keepalive, headers: ADMIN_REQUEST, body }))`. 성공해 `Access`를 받으면 `enterSession(access)` |
+| 로그인, 번호 확인 | `sendLogin(({ signal, keepalive }) => adminLogin({ signal, keepalive, headers: ADMIN_REQUEST, body }))`. 성공해 `Access`를 받으면 `enterSession(access)` |
 | 앱이 열릴 때 | `startSession()`. 확인에 실패한 뒤의 "다시 시도"는 `checkEntry()`, 직원의 소속만 다시 확인할 때는 `recheckCenters()` |
 | 로그아웃, 그 "다시 시도" | `logout()` |
 | 화면이 볼 상태 | `useSession((state) => state.view)`. 갈 주소는 `entryPath(view)` |
