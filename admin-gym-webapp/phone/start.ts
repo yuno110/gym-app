@@ -1,0 +1,90 @@
+import { request } from 'node:https'
+import { fileURLToPath } from 'node:url'
+import { build, preview, type InlineConfig } from 'vite'
+import { API_PATHS, coveredHosts, localIp, localName, originsOf, PORT, Problem, readCert, run, serverOrigins } from './setup.ts'
+
+// npm run dev:phone. 아이폰의 Safari로 볼 수 있게 관리자 웹을 HTTPS로 연다.
+// 개발 서버를 와이파이에 열면 소스 파일과 PC의 편집기를 여는 주소까지 함께 열린다. 그래서 빌드한 화면만 내보낸다.
+
+/** 백엔드를 다른 포트로 켤 때 쓰는 환경 변수를 그대로 따른다. */
+const SERVER = `http://127.0.0.1:${Number(process.env.GYM_SERVER_PORT) || 8080}`
+
+/**
+ * 연 화면을 거쳐 로그인하지 않은 갱신을 한 번 보내 본다. 출처를 받는 서버는 로그인이 없다고(401),
+ * 받지 않는 서버는 출처가 틀렸다고(403) 답한다.
+ */
+function askServer(ip: string, host: string, origin: string, ca: string) {
+  return new Promise<number | undefined>((resolve, reject) => {
+    const asking = request(
+      {
+        host: ip,
+        port: PORT,
+        path: '/api/v1/admin/auth/refresh',
+        method: 'POST',
+        headers: { Host: `${host}:${PORT}`, Origin: origin, 'X-Admin-Request': '1' },
+        ca,
+        servername: host === ip ? '' : host,
+        timeout: 10_000,
+      },
+      (response) => {
+        response.resume()
+        resolve(response.statusCode)
+      },
+    )
+    asking.on('timeout', () => asking.destroy(new Error('10초 안에 답이 없음')))
+    asking.on('error', reject)
+    asking.end()
+  })
+}
+
+await run(async () => {
+  const { cert, key, server, rootCert } = readCert()
+  const ip = await localIp()
+  const hosts = coveredHosts(server, localName(), ip)
+  const origins = originsOf(hosts)
+
+  const config: InlineConfig = {
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    logLevel: 'error',
+    // 이름으로 열든 IP로 열든 연 주소 그대로 API를 부른다. 두 주소가 섞이면 로그인 쿠키가 가지 않는다.
+    define: { 'import.meta.env.VITE_API_BASE_URL': 'location.origin' },
+    build: { outDir: 'node_modules/.phone-build' },
+    preview: {
+      host: ip,
+      port: PORT,
+      strictPort: true,
+      https: { cert, key },
+      cors: false,
+      // Origin은 바꾸지 않고 그대로 넘긴다. 받을지는 서버의 GYM_ADMIN_ORIGINS가 정한다.
+      proxy: { [API_PATHS]: { target: SERVER } },
+    },
+  }
+  console.log('화면을 만들고 있어요. 조금 기다려 주세요.')
+  await build(config)
+  await preview(config).catch((error: Error) => {
+    if (error.message.includes('already in use')) throw new Problem(`${PORT}번 포트를 이미 쓰고 있어요. 먼저 켠 dev:phone 창이 있으면 끄고 다시 해 주세요.`)
+    throw error
+  })
+
+  const status = await askServer(ip, hosts[0]!, origins[0]!, rootCert.toString()).catch((error: Error) => error.message)
+  const state =
+    status === 401
+      ? '서버가 이 주소를 받아요. 로그인할 수 있어요. 서버를 다시 켤 때는 아래 줄을 먼저 넣어 주세요.'
+      : status === 403
+        ? '서버가 아직 이 주소를 받지 않아요. 지금은 로그인이 안 돼요.\n서버 창을 끄고, 아래 줄을 먼저 넣은 뒤 다시 켜 주세요. 방법은 README의 "아이폰"에 있어요.'
+        : `서버의 답을 받지 못했어요(${status}). 서버(${SERVER})가 켜져 있는지 봐 주세요. 켤 때 아래 줄을 먼저 넣어요.`
+
+  console.log(`
+아이폰의 Safari에서 이 주소를 열어 주세요.
+
+${origins.map((origin, index) => `  ${origin}${index > 0 ? '   (위의 주소가 안 열릴 때)' : ''}`).join('\n')}
+
+${state}
+
+  $env:GYM_ADMIN_ORIGINS="${serverOrigins(hosts)}"
+${hosts.includes(ip) ? '' : '\nIP 주소로는 열 수 없어요. 인증서를 만든 뒤 PC의 IP가 바뀌었어요.\n'}
+집처럼 믿는 와이파이에서만 켜 주세요. 같은 와이파이의 다른 사람도 이 주소를 열 수 있어요.
+인증서 기한은 ${new Date(server.validTo).toLocaleString('ko-KR')}까지예요. 다 봤으면 Ctrl+C로 꺼요.
+코드를 고친 것은 껐다가 다시 켜야 보여요.
+`)
+})

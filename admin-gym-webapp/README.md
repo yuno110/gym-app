@@ -16,7 +16,11 @@ npm run dev
 
 ### 휴대폰으로 보기
 
-안드로이드는 USB로 이어 PC에 켜 둔 화면을 휴대폰의 Chrome으로 연다. 아직 실제 기기로 확인하지 않은 순서다. 아이폰은 이 방법이 없다([B-1](../docs/admin-web/implementation-plan.md#backend)).
+안드로이드는 USB로, 아이폰은 같은 와이파이로 본다. 둘 다 아직 실제 기기로 확인하지 않은 순서다.
+
+#### 안드로이드
+
+PC에 켜 둔 화면을 USB로 이은 휴대폰의 Chrome으로 연다.
 
 1. PC에서 백엔드 서버(8080)와 `npm run dev`를 켠다.
 2. 휴대폰의 개발자 옵션(설정에서 빌드 번호를 일곱 번 누르면 나온다)에서 USB 디버깅을 켜고, USB로 잇고, 휴대폰에 뜨는 물음에 허용을 누른다.
@@ -26,11 +30,35 @@ npm run dev
 
 화면은 나오는데 로그인이 안 되면 8080 줄부터 본다.
 
+#### 아이폰
+
+아이폰은 PC의 `localhost`를 열 수 없고, 로그인 쿠키와 출석 저장은 HTTPS에서만 된다. 그래서 PC에서 만든 인증서를 아이폰에 넣고 `https://PC이름.local:5443`으로 연다. Git for Windows에 든 openssl을 쓴다. PC가 공유기에 유선으로 이어져 있어도 된다.
+
+1. `npm run phone:cert` · 14일 동안 쓸 인증서를 저장소 밖 `~/gym-local-tools/phone-cert`에 만든다. 서명에 쓴 루트의 열쇠는 바로 지운다.
+2. `npm run phone:send` · 10분 동안 루트 인증서 파일 하나만 http로 내려받게 한다. 아이폰의 Safari로 화면에 나온 주소를 열어 받고, 8분 안에 설정 앱에서 "프로필이 다운로드됨"을 눌러 설치한다. 이어 설정 > 일반 > 정보 > 인증서 신뢰 설정에서 켠다.
+3. 서버를 끄고, 이 주소를 받게 해서 다시 켠다. `GYM_ADMIN_ORIGINS`의 값은 4의 화면에 나온다. 파일은 고치지 않는다.
+
+   ```powershell
+   $env:GYM_SERVER_ADDRESS="127.0.0.1"
+   $env:GYM_ADMIN_ORIGINS="http://localhost:5173,https://PC이름.local:5443,https://PC의IP:5443"
+   .\gradlew.bat --no-daemon bootRun --args='--spring.profiles.active=local'
+   ```
+
+4. `npm run dev:phone` · 화면을 빌드해 5443에 HTTPS로 연다. 아이폰에서 열 주소와, 서버가 그 주소를 받는지를 보인다. 5173의 `npm run dev`와 함께 켜도 된다. 코드를 고치면 껐다가 다시 켠다.
+5. 다 보면 둘 다 끄고, 아이폰의 설정 > 일반 > VPN 및 기기 관리에서 프로필을 지우고, 서버를 새 창에서 평소대로 켠다.
+
+- 집처럼 믿는 와이파이에서만 켠다. 같은 와이파이의 다른 기기도 이 화면과 관리자 API를 열 수 있고, 로컬 계정의 비밀번호는 공개돼 있다. 인터넷에 여는 터널은 쓰지 않는다.
+- 빌드한 화면과 관리자 웹이 부르는 API(`/api/v1/admin/`, `/api/v1/command-results/query`)만 열린다. 소스, 회원 앱의 API, `/actuator`는 열리지 않는다. Origin은 바꾸지 않고 서버로 넘긴다.
+- 이름으로 열면 공유기가 PC의 IP를 바꿔도 된다. IP 주소는 이름이 안 될 때 쓰고, IP가 바뀌면 1부터 다시 한다.
+- 처음 켤 때 Windows 방화벽이 Node.js를 물으면 개인 네트워크만 허용한다.
+- 인증서의 조건은 [Apple의 안내](https://support.apple.com/en-us/103769)(2048비트, SHA-256, SAN, 서버 인증 용도, 825일 이하)를 따른다.
+
 ## 명령
 
 | 명령 | 하는 일 |
 |---|---|
 | `npm run dev` | 5173에서 개발 서버 |
+| `npm run phone:cert`, `phone:send`, `dev:phone` | [아이폰으로 보기](#아이폰). 인증서 만들기, 아이폰에 옮기기, 5443에서 HTTPS로 열기 |
 | `npm run check` | 타입 검사, 린트, 로직 시험, 빌드. 하나씩은 `typecheck`, `lint`, `test`, `build` |
 | `npm run e2e` | 가짜 응답 화면 시험(`e2e/`). 5174에서 따로 띄워 켜 둔 개발 서버와 실제 서버를 건드리지 않는다. 다른 워크트리와 함께 돌릴 때는 환경 변수 `E2E_PORT`로 포트를 바꾼다 |
 | `npm run e2e:live` | 실제 로컬 서버에 붙는 시험(`e2e/live/`). 5173을 쓰고, 켜 둔 개발 서버가 있으면 그것을 쓴다 |
