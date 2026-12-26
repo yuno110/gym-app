@@ -18,6 +18,13 @@ const REASON = '비밀번호를 잊었다고 전화로 요청함'
 const OTHER_COACH = { ...COACH, centers: [center('coach', ['member_read'])] }
 const dashboard = (page: Page) => page.getByRole('heading', { name: '대시보드' })
 
+/** 앞 계정의 업무와 견줘 말하지 않고, 브라우저 탭에도 새 계정의 화면만 보인다. */
+async function expectFreshStart(page: Page) {
+  await expect(page).toHaveTitle('대시보드 · 관리자 웹')
+  // 알림은 4초 뒤 사라지므로, 없어질 때까지 기다리는 toHaveCount(0)으로 보지 않는다.
+  expect(await page.getByText('맡은 업무가 바뀌어 첫 화면으로 왔어요').count()).toBe(0)
+}
+
 /** 처리 이력에서 사유를 펼쳐 둔 최고 관리자의 탭과, 그 옆의 로그인 화면 */
 async function openHistory(page: Page, server: FakeAuth) {
   const fake = serveHistory(server)
@@ -59,10 +66,17 @@ for (const [name, act] of [
     await page.waitForTimeout(300)
     expect(server.calls()).toEqual([])
     await expect(it.facts.filter({ hasText: REASON })).toBeVisible()
+    await expect(page).toHaveTitle('처리 이력 · 관리자 웹')
 
+    const held = server.hold('me')
     await act(page)
+    await held.arrived
+    // 새 계정을 확인하는 동안에도 앞 화면의 이름이 남지 않는다.
+    await expect(page).toHaveTitle('관리자 웹')
+    held.release()
     await expect(page).toHaveURL('/centers/c1/dashboard')
     await expect(dashboard(page)).toBeVisible()
+    await expectFreshStart(page)
     expect(await page.content()).not.toContain(REASON)
     expect(server.calls().slice(0, 3)).toEqual(['refresh', 'me', 'centers'])
     expect(server.calls()).not.toContain('announcements')
@@ -79,6 +93,7 @@ test('다른 계정: 저장을 누르면 어느 계정으로도 보내지 않고
   await it.ask.getByRole('button', { name: '저장', exact: true }).click()
   await expect(page).toHaveURL('/centers/c1/dashboard')
   await expect(dashboard(page)).toBeVisible()
+  await expectFreshStart(page)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByText('예약 규칙을 저장했어요')).toHaveCount(0)
   expect(fake.saved).toEqual([])
