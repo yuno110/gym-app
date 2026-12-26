@@ -178,7 +178,7 @@ Proto.start({
     st("대신 홀딩 신청", "hold-revoked", "그사이 수강권이 회수됨", "MB 7.1절 PASS_REVOKED", { m: "m6", p: "p1" }, { ...HOLD, ...HOLD_VALUES, ask: { id: "hold/m6-p1", phase: "revoked" } }, "돌아가면 회수된 수강권으로 보인다"),
     st("대신 홀딩 신청", "hold-unknown", "신청 결과를 확인하지 못함", "MB 7.1절, CM 4.3절", { m: "m6", p: "p1" }, { ...HOLD, ...HOLD_VALUES, ask: { id: "hold/m6-p1", phase: "unknown" } }),
     st("회수", "revoke", "확인창", "MB 7절 버튼 회수, U50", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "form" } }, "앱 관리자는 사유를 적어야 한다"),
-    st("회수", "revoke-changed", "다른 사람이 먼저 회수함", "MB 7절 ⑤", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "changed" } }),
+    st("회수", "revoke-changed", "그사이 수강권이 회수됨", "MB 7절 ⑤", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "changed" } }),
     st("회수", "revoke-unknown", "회수 결과를 확인하지 못함", "MB 7절 ⑤, CM 4.3절", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "unknown" } })
   ],
   dirty: ctx => (ctx.s.startsWith("new") ? Form.dirty(ctx, "issue") : !!ctx.ui.holdOpen && Form.dirty(ctx, "hold")),
