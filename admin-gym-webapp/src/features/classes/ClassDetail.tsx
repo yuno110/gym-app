@@ -243,9 +243,9 @@ function Summary({ cls, roster, asOf, withRoster }: SummaryProps) {
       {cls && (
         <span className="max-sm:hidden">
           {' · '}
-          <span className="whitespace-nowrap">{cls.classTypeName}</span>
+          <span className="inline-block max-w-full">{cls.classTypeName}</span>
           {' · '}
-          <span className="whitespace-nowrap">{coachLabel(cls.instructorName)}</span>
+          <span className="inline-block max-w-full">{coachLabel(cls.instructorName)}</span>
         </span>
       )}
       {cls && cls.cancelledAt === null && confirmed !== undefined && (

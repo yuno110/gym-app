@@ -312,14 +312,18 @@ function Attendee(props: AttendeeProps) {
                 >
                   {name}
                 </Link>
-                <ExpandButton name={name} open={open} onToggle={onToggle} />
+                <ExpandButton
+                  name={name}
+                  open={open}
+                  onToggle={onToggle}
+                  // 작은 글이 이름 바로 아래에 붙게 아래 여백 10px을 빼고, 누르는 영역만 44px로 둔다.
+                  className={cn(waitNo !== null && 'relative min-h-8.5 pt-gym-10 after:absolute after:inset-x-0 after:top-0 after:h-gym-touch-min')}
+                />
               </>
             ) : (
-              <p className="text-gym-body-16 font-bold max-sm:py-gym-10">{name}</p>
+              <p className={cn('text-gym-body-16 font-bold max-sm:pt-gym-10', waitNo === null && 'max-sm:pb-gym-10')}>{name}</p>
             )}
-            {waitNo !== null && (
-              <p className="text-gym-small-13 text-gym-muted max-sm:-mt-gym-10 max-sm:pb-1.25">대기에서 확정</p>
-            )}
+            {waitNo !== null && <p className="text-gym-small-13 text-gym-muted max-sm:pb-1.25">대기에서 확정</p>}
           </div>
           {canMark ? (
             <AttendanceButtons
