@@ -143,12 +143,13 @@ export type Menu = {
   rest: MenuGroup[]
 }
 
-export function centerMenu(center: CenterScope, pathname: string, waiting = 0): Menu {
+/** pathname은 지금 화면의 주소다. 볼 수 없는 화면이면 null이고 지금 메뉴가 없다. */
+export function centerMenu(center: CenterScope, pathname: string | null, waiting = 0): Menu {
   const allowed = ({ need }: Item) => !need || allows(center, need)
   return build(CENTER_GROUPS, CENTER_TABS, `/centers/${center.centerId}`, allowed, pathname, waiting)
 }
 
-export function platformMenu(pathname: string): Menu {
+export function platformMenu(pathname: string | null): Menu {
   return build(PLATFORM_GROUPS, PLATFORM_TABS, '/platform', () => true, pathname)
 }
 
@@ -157,12 +158,12 @@ function build(
   tabs: Tab[],
   base: string,
   allowed: (item: Item) => boolean,
-  pathname: string,
+  pathname: string | null,
   waiting = 0,
 ): Menu {
   const countOf = (counted: boolean | undefined) => (counted && waiting > 0 ? { waiting } : {})
   const addressOf = (path: string) => `${base}/${path}`
-  const current = findCurrent(source, addressOf, pathname)
+  const current = pathname === null ? undefined : findCurrent(source, addressOf, pathname)
 
   const groups: MenuGroup[] = []
   let subMenu: MenuGroup | null = null

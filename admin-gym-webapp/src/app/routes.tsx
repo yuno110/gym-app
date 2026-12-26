@@ -27,6 +27,7 @@ import { BookingRulesPage } from '@/features/settings/BookingRulesPage'
 import { CoachesPage } from '@/features/staff/CoachesPage'
 import { AllMenuPage } from '@/frame/AllMenuPage'
 import { AppFrame } from '@/frame/AppFrame'
+import type { ScreenHandle } from '@/frame/use-menu'
 import { DeniedPage } from './DeniedPage'
 import { CenterGuard, NeedGuard, PlatformGuard } from './guards'
 import { NotOpenPage } from './NotOpenPage'
@@ -40,6 +41,7 @@ const notOpen = (name: string) => <NotOpenPage key={name} name={name} />
 /** 코치에게 이 권한이 모두 있어야 열리는 화면. head면 최고 관리자 전용이다. */
 const need = (needs: Need[], children: RouteObject[]): RouteObject => ({
   element: <NeedGuard needs={needs} />,
+  handle: { needs } satisfies ScreenHandle,
   children,
 })
 
@@ -138,7 +140,7 @@ export const router = createBrowserRouter([
                 : []),
             ],
           },
-          { path: '*', element: <DeniedPage />, errorElement: <ScreenStopped /> },
+          { path: '*', element: <DeniedPage />, handle: { unknown: true } satisfies ScreenHandle, errorElement: <ScreenStopped /> },
         ],
       },
     ],
