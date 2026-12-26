@@ -712,7 +712,7 @@ test.describe('누가 언제 보는지', () => {
     fake.logins.unshift(login('2027-01-12 19:21', 'replace_confirm'), login('2027-01-12 19:20', 'password_change'))
     await it.reload.click()
     await expect(it.rows).toHaveCount(9)
-    await expect(it.rows.first()).toHaveText('2027-01-12 19:21기기 교체 완료성공')
+    await expect(it.rows.first()).toHaveText('2027-01-12 19:21OTP 다시 등록 완료성공')
     await expect(it.rows.nth(1)).toHaveText('2027-01-12 19:20비밀번호 변경성공')
   })
 

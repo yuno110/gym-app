@@ -26,13 +26,14 @@ import type { NoticeText } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import type { IssuedPassword } from '@/ui/TemporaryPasswordDialog'
 import { UnseenPasswords } from '@/ui/UnseenPasswords'
 import { PASSWORD_NEXT } from '@/ui/use-issued-password'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { CENTERS } from '../centers/center-text'
+import { CENTERS, CHECK_RECORDS } from '../centers/center-text'
 import { restartFromList, useStaffCenters } from '../centers/centers-queries'
 import { ACCOUNTS, type StaffCenter } from './account-text'
 import { ACCOUNT_REREADS, ISSUED, issueHeadOf } from './accounts-queries'
@@ -85,9 +86,7 @@ export function HeadNewPage({ from, onIssued }: Props) {
   return (
     <FormPane narrow>
       <DetailBack to={backTo} label={back ? '센터 상세로' : '계정 목록으로'} />
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        최고 관리자 계정 생성
-      </h1>
+      <ScreenTitle ref={titleRef}>최고 관리자 계정 생성</ScreenTitle>
       <UnseenPasswords centerId={null} onRead={() => titleRef.current?.focus()} />
       {opened && centers ? (
         <>
@@ -246,7 +245,9 @@ function HeadIssue({ from, centers, readCenters, backTo, onIssued }: IssueProps)
       )}
       {lost && (
         <Notice id={lostId} tone="warn" title={LOST} action={<ActionLink to={ACCOUNTS}>목록에서 확인</ActionLink>}>
-          <p>{HOW_TO_CHECK} 계속 확인되지 않으면 운영자에게 문의해 주세요.</p>
+          <p>
+            {HOW_TO_CHECK} {CHECK_RECORDS}
+          </p>
         </Notice>
       )}
       <FormBody
@@ -310,15 +311,15 @@ function HeadIssue({ from, centers, readCenters, backTo, onIssued }: IssueProps)
         effects={{
           title: '생성하면',
           lines: [
-            '이 센터가 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.',
             ...(asked?.center.centerStatus === 'suspended'
-              ? ['지금은 정지된 센터라, 복구할 때까지 등록 신청은 받지 않아요.']
-              : []),
+              ? ['이 센터가 회원 앱에서 검색돼요.', '지금은 정지된 센터라, 복구할 때까지 등록 신청은 받지 않아요.']
+              : ['이 센터가 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.']),
             PASSWORD_NEXT,
           ],
         }}
         rejected={rejected}
         howToCheck={HOW_TO_CHECK}
+        lastResort={CHECK_RECORDS}
         finalFocus={() => {
           const field = toField.current
           if (!field) return true

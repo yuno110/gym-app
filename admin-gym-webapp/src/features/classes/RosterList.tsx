@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { ExpandButton } from '@/ui/ExpandButton'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
+import { SectionTitle } from '@/ui/SectionTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { canCheckAt, MARK_NAMES, type Mark } from './attendance-body'
 import { AttendanceButtons } from './AttendanceButtons'
@@ -191,7 +192,7 @@ export function RosterList(props: Props) {
       {!cancelled && showsWaiting(waiting.length, cls?.waitCapacity ?? 0) && (
         <div className="max-sm:mt-gym-16 sm:min-h-14 sm:pt-gym-16 sm:pb-gym-8">
           <div className="flex items-baseline gap-gym-8">
-            <h3 className="text-gym-heading-17 font-extrabold">대기 명단</h3>
+            <SectionTitle className="text-gym-heading-17 font-extrabold">대기 명단</SectionTitle>
             <span className="text-gym-muted">
               {cls ? peopleLabel(waiting.length, cls.waitCapacity) : `${waiting.length}명`}
             </span>
@@ -312,14 +313,18 @@ function Attendee(props: AttendeeProps) {
                 >
                   {name}
                 </Link>
-                <ExpandButton name={name} open={open} onToggle={onToggle} />
+                <ExpandButton
+                  name={name}
+                  open={open}
+                  onToggle={onToggle}
+                  // 작은 글이 이름 바로 아래에 붙게 아래 여백 10px을 빼고, 누르는 영역만 44px로 둔다.
+                  className={cn(waitNo !== null && 'relative min-h-8.5 pt-gym-10 after:absolute after:inset-x-0 after:top-0 after:h-gym-touch-min')}
+                />
               </>
             ) : (
-              <p className="text-gym-body-16 font-bold max-sm:py-gym-10">{name}</p>
+              <p className={cn('text-gym-body-16 font-bold max-sm:pt-gym-10', waitNo === null && 'max-sm:pb-gym-10')}>{name}</p>
             )}
-            {waitNo !== null && (
-              <p className="text-gym-small-13 text-gym-muted max-sm:-mt-gym-10 max-sm:pb-1.25">대기에서 확정</p>
-            )}
+            {waitNo !== null && <p className="text-gym-small-13 text-gym-muted max-sm:pb-1.25">대기에서 확정</p>}
           </div>
           {canMark ? (
             <AttendanceButtons

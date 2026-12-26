@@ -88,6 +88,7 @@
 "use strict";
 const { block } = Frame;
 const { PERMS, START, inOrder, permNames } = Sample;
+const RETRY = "바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.";
 const isNew = ctx => ctx.s.startsWith("new");
 const isList = ctx => ctx.s.startsWith("list");
 const keep = ctx => ({ stop: ctx.args.stop, center: ctx.args.center, log: ctx.args.log });
@@ -236,13 +237,13 @@ function work(ctx, u, model, dialogs, readOnly, looks) {
     revertOff: readOnly || !dirty || null, revertWhy: readOnly ? "suspend-note" : !dirty && !lost ? "bar-why" : null
   });
   if (c && !c.active) page.notes.push({ tone: "notice--surface", title: "비활성 계정이라 로그인할 수 없어요", text: "맡길 업무를 다시 확인하고 재활성화해 주세요. 임시 비밀번호를 새로 만들어요." });
-  if (lost) page.notes.push({ id: "staff-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text(verb), text: { coachNew: "코치 목록에서 이 아이디와 맡길 업무가 맞는지 확인해 주세요. 방금 만든 계정이 맞는지 확인한 뒤에만 비밀번호를 초기화해서 전달해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.", coachPerms: "다시 읽어서 권한이 바뀌었는지 확인해 주세요.", coachOn: "다시 읽어서 활성으로 바뀌었는지 확인해 주세요." }[kind], act: c ? "reload" : "check", actLabel: c ? "다시 읽기" : "목록에서 확인" });
+  if (lost) page.notes.push({ id: "staff-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text(verb), text: { coachNew: "코치 목록에서 이 아이디와 맡길 업무가 맞는지 확인해 주세요. 방금 만든 계정이 맞는지 확인한 뒤에만 비밀번호를 초기화해서 전달해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.", coachPerms: "다시 읽어서 권한이 바뀌었는지 확인해 주세요. " + RETRY, coachOn: "다시 읽어서 활성으로 바뀌었는지 확인해 주세요. " + RETRY }[kind], act: c ? "reload" : "check", actLabel: c ? "다시 읽기" : "목록에서 확인" });
   if (c && c.active) {
     const [resetId, offId] = ["coachReset/" + c.id, "coachOff/" + c.id];
     const [lostReset, lostOff] = [resetId, offId].map(k => Frame.unsure.has(ctx, k));
     Object.assign(page, {
-      resetId, resetKey: "ask-" + resetId, resetOff: readOnly || lostReset || null, resetWhy: readOnly ? "suspend-note" : "reset-note", resetNote: lostReset ? Frame.unsure.text("초기화") + " 코치가 지금 비밀번호로 로그인되는지 먼저 확인해 주세요." : "코치가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요.",
-      offId, offKey: "ask-" + offId, offOff: readOnly || lostOff || null, offWhy: readOnly ? "suspend-note" : "off-note", offNote: lostOff ? Frame.unsure.text("비활성화") + " 다시 읽어서 상태를 확인해 주세요." : "비활성화하면 바로 로그아웃되고 로그인할 수 없어요."
+      resetId, resetKey: "ask-" + resetId, resetOff: readOnly || lostReset || null, resetWhy: readOnly ? "suspend-note" : "reset-note", resetNote: lostReset ? Frame.unsure.text("초기화") + " 코치가 지금 비밀번호로 로그인되는지 먼저 확인해 주세요. 로그인되는데도 초기화해야 하면 브라우저를 새로고침한 뒤 다시 해 주세요." : "코치가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요.",
+      offId, offKey: "ask-" + offId, offOff: readOnly || lostOff || null, offWhy: readOnly ? "suspend-note" : "off-note", offNote: lostOff ? Frame.unsure.text("비활성화") + " 다시 읽어서 상태를 확인해 주세요. " + RETRY : "비활성화하면 바로 로그아웃되고 로그인할 수 없어요."
     });
   }
   if (u.cut) { model.cut = { lead: `${permNames([u.cut])[0]} 권한이 있어야 할 수 있는 업무예요. 함께 해제할까요?`, names: permNames(relying(u.cut, now)) }; dialogs.push("cut-dialog"); }
@@ -255,7 +256,7 @@ function work(ctx, u, model, dialogs, readOnly, looks) {
   const changes = [d.plus.length && { name: "추가", lines: d.plus }, d.minus.length && { name: "해제", lines: d.minus }].filter(Boolean);
   Object.assign(model, Confirm.model(ctx, { needReason: needReason(ctx, t), changed: { title: "그사이 코치 계정이 바뀌었어요", text: "바꾸지 않았어요. 돌아가면 코치 정보를 다시 읽어요." }, ...{
     coachNew: { title: "코치 계정을 만들까요?", verb: "생성", facts: [{ name: "아이디", lines: [Issue.norm(Form.values(ctx, "staff").loginId)] }, { name: "맡길 업무", lines: names(now) }], effects: [secret, "코치는 처음 로그인할 때 새 비밀번호를 정해야 해요."], unknown: "코치 목록에서 이 아이디와 맡길 업무가 맞는지 확인해 주세요." },
-    coachPerms: { title: "코치 권한을 저장할까요?", verb: "저장", facts: [who, ...changes], effects: ["로그아웃하지 않고 코치의 다음 조작부터 적용돼요.", "해제한 업무는 메뉴와 화면에서 보이지 않아요."], unknown: "코치 정보를 다시 읽어서 권한이 바뀌었는지 확인해 주세요." },
+    coachPerms: { title: "코치 권한을 저장할까요?", verb: "저장", facts: [who, ...changes], effects: ["로그아웃하지 않고 코치의 다음 조작부터 적용돼요.", ...(d.minus.length ? ["해제한 업무는 메뉴와 화면에서 보이지 않아요."] : [])], unknown: "코치 정보를 다시 읽어서 권한이 바뀌었는지 확인해 주세요." },
     coachReset: { title: "비밀번호를 초기화할까요?", verb: "초기화", danger: true, facts: [who], effects: ["지금 비밀번호와 전에 만든 임시 비밀번호는 바로 못 쓰게 돼요.", "로그인한 모든 기기에서 로그아웃돼요.", secret], unknown: "코치가 지금 비밀번호로 로그인되는지 확인해 주세요." },
     coachOff: { title: "코치 계정을 비활성화할까요?", verb: "비활성화", danger: true, facts: [who], effects: ["바로 로그아웃되고 로그인할 수 없어요.", "이 코치가 처리한 기록은 그대로 남아요.", "다시 쓰려면 권한을 확인하고 재활성화해야 해요."], unknown: "코치 정보를 다시 읽어서 상태를 확인해 주세요." },
     coachOn: { title: "코치 계정을 재활성화할까요?", verb: "재활성화", facts: [who, { name: "맡길 업무", lines: names(now) }, ...changes], effects: ["예전 비밀번호로는 로그인할 수 없어요.", secret, "코치는 로그인할 때 새 비밀번호를 정해야 해요."], unknown: "코치 정보를 다시 읽어서 상태를 확인해 주세요." }

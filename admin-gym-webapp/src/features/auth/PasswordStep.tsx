@@ -13,7 +13,7 @@ import { TextField } from './TextField'
 import type { LoginProblem, useLogin } from './use-login'
 
 const PROBLEMS: Record<Exclude<LoginProblem['kind'], 'locked'>, [title: string, text: string]> = {
-  wrong: ['아이디나 비밀번호가 맞지 않아요', '비밀번호를 잊었다면 아래 안내를 확인해 주세요.'],
+  wrong: ['아이디나 비밀번호가 맞지 않아요', '임시 비밀번호는 한 번만 쓸 수 있어요. 비밀번호를 잊었거나 임시 비밀번호로 안 되면 아래 안내를 확인해 주세요.'],
   limited: ['지금은 로그인할 수 없어요', '잠시 뒤 다시 시도해 주세요.'],
   down: ['잠시 문제가 생겼어요', '로그인 버튼을 눌러 다시 시도해 주세요.'],
   'otp-expired': ['시간이 지났어요', '아이디와 비밀번호부터 다시 입력해 주세요.'],
@@ -58,6 +58,7 @@ export function PasswordStep({ login, returned }: Props) {
   return (
     <LoginCard
       title="관리자 웹"
+      name="로그인"
       lead="발급받은 아이디로 로그인해 주세요."
       focusTitle={!returned}
       help={

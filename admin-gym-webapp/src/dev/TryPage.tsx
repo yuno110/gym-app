@@ -31,6 +31,7 @@ import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import {
@@ -78,9 +79,7 @@ export function TryPage() {
   const center = useCenterScope()!
   return (
     <FormPane>
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        부품 시험
-      </h1>
+      <ScreenTitle ref={titleRef}>부품 시험</ScreenTitle>
       <IssueForm center={center} />
       <Panel title="수강권" aria-label="수강권">
         <div className="flex gap-gym-8">

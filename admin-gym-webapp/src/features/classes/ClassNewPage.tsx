@@ -30,6 +30,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useClosedPress } from '@/ui/use-closed-press'
@@ -69,7 +70,7 @@ const CHANGED = { title: '잠시 문제가 생겼어요', text: `${OPEN.notDone}
 /** 권한은 그대로인데 거절됐다. 고른 종류를 이 센터에서 쓸 수 없는 때다. */
 const DENIED = '수업을 개설하지 않았어요. 수업 종류를 확인해 주세요.'
 const TIPS = [
-  '예약 오픈, 예약 마감, 취소 마감, 시작 전 알림 시각은 개설할 때의 센터 설정으로 정해져요. 개설한 뒤 수업 상세에서 볼 수 있어요.',
+  '예약 오픈, 예약 마감, 취소 마감, 시작 전 알림 시각은 개설할 때의 예약 규칙으로 정해져요. 개설한 뒤 수업 상세에서 볼 수 있어요.',
   '노출로 개설하면 회원 앱에 바로 보여요. 예약 오픈 시각이 이미 지났으면 바로 예약을 받아요.',
   '값을 확인한 뒤에 열고 싶으면 미노출로 개설하고, 예약이 생기기 전에 수정에서 노출로 바꿔 주세요.',
 ]
@@ -163,9 +164,7 @@ function Opening({ centerId, address }: { centerId: string; address: ClassNewAdd
       <DetailBack to={back} label={address.copy ? '수업 상세로' : templateId ? '템플릿 목록으로' : '수업 일정으로'} />
       <header className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
         <div className="min-w-0">
-          <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-            수업 개설
-          </h1>
+          <ScreenTitle ref={titleRef}>수업 개설</ScreenTitle>
           {from && <p className="text-gym-small-13 wrap-anywhere text-gym-muted">{from}</p>}
         </div>
         {opened && (
@@ -180,7 +179,7 @@ function Opening({ centerId, address }: { centerId: string; address: ClassNewAdd
         )}
       </header>
       {opened?.gone && (
-        <Notice tone="warn" title="고른 템플릿이 이미 지워졌어요">
+        <Notice tone="warn" title="고른 템플릿을 찾을 수 없어요">
           <p>직접 입력하거나 다른 템플릿을 불러와 주세요.</p>
         </Notice>
       )}
@@ -471,13 +470,13 @@ function OpenForm({ centerId, address, back, opened, onRetry, picker }: FormProp
           { name: '강사', lines: [trimEnds(form.instructorName) ? form.instructorName : '미입력'] },
           { name: '일시', lines: [whenLabel(form)] },
           { name: '정원', lines: [people(form.capacity)] },
-          { name: '대기 정원', lines: [trimEnds(form.waitCapacity) ? people(form.waitCapacity) : '센터 설정'] },
+          { name: '대기 정원', lines: [trimEnds(form.waitCapacity) ? people(form.waitCapacity) : '예약 규칙'] },
           { name: '노출', lines: [form.visibility === 'shown' ? '노출' : '미노출'] },
         ]}
         effects={{
           title: '개설하면',
           lines: [
-            '예약과 알림 시각은 지금 센터 설정으로 정해져요.',
+            '예약과 알림 시각은 지금 예약 규칙으로 정해져요.',
             form.visibility === 'shown'
               ? '회원 앱에 바로 보여요. 예약 오픈 시각이 지났으면 바로 예약을 받아요.'
               : '회원 앱에는 보이지 않아요. 예약이 생기기 전에 수정에서 노출로 바꿀 수 있어요.',

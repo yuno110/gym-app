@@ -1,5 +1,6 @@
 import { FileText } from 'lucide-react'
 import { FullPane } from '@/ui/FullPane'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 
@@ -8,9 +9,7 @@ export function NotOpenPage({ name }: { name: string }) {
   const titleRef = useScreenTitle()
   return (
     <FullPane>
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        {name}
-      </h1>
+      <ScreenTitle ref={titleRef}>{name}</ScreenTitle>
       <StateBlock panel kind="empty" icon={FileText} title="아직 열지 않은 메뉴예요" />
     </FullPane>
   )

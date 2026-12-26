@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test'
-import { suspendLimits } from '../src/features/platform/centers/center-state'
 import type { CenterRefSuccess, CommandResultSuccess, StaffAccountsSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { disconnect, HEAD, reject, succeed } from './fake/auth'
 import { detailOf, detailParts, headOf, serveCenters } from './fake/center-detail'
@@ -23,8 +22,21 @@ const [, BODY, , , SUSPENDED, UNISSUED] = MOCKUP_CENTERS as [
 const pathOf = ({ centerId }: { centerId: string }) => `/platform/centers/${centerId}`
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const STALE = '새로 읽지 못했어요아래 내용은 최신이 아닐 수 있어요.다시 시도'
-const LOST = '정지됐는지 확인하지 못했어요. 다시 정지하지 마세요.'
-const RESUME_LOST = '복구됐는지 확인하지 못했어요. 다시 복구하지 마세요.'
+const LOST = '정지됐는지 확인하지 못했어요. 다시 정지하지 마세요. 상태가 바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.'
+const RESUME_LOST =
+  '복구됐는지 확인하지 못했어요. 다시 복구하지 마세요. 상태가 바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.'
+// 확정한 글(flows/temp-phrases.md)을 옮겨 적었다. 코드의 글과 견주면 글이 틀려도 모른다.
+const LIMITS = [
+  '직원은 조회만 할 수 있어요. 앱 관리자는 평소처럼 조회하고 변경할 수 있어요.',
+  '회원은 내 기록 보기, 기존 예약·대기 취소, 센터 연결 끊기, 등록 신청 취소, 거절된 신청 카드 지우기만 할 수 있어요.',
+  '이미 잡힌 수업과 예약은 자동으로 취소되지 않아요.',
+  '빈자리가 나도 대기자가 자동으로 확정되지 않고, 횟수 차감과 알림도 없어요. 대기 순서는 그대로예요.',
+  '정지 중에도 취소 마감이 되면 남은 대기는 끝나고 대기 종료 알림이 가요.',
+  '수업 시작 전 알림과 수강권 만료 알림은 그대로 가요.',
+  '수강권 기간은 그대로 흘러요. 필요한 회원만 종료일을 늘려 주세요.',
+]
+const SEARCHED = '회원 앱 검색에는 계속 보이지만 새 등록 신청은 받지 않아요. 회원에게는 “지금은 새 등록을 받지 않아요”라고만 보여요.'
+const NOT_SEARCHED = '최고 관리자 계정을 만들기 전이라 회원 앱에서 검색되지 않아요.'
 
 const rows = (page: Page) => page.getByRole('region', { name: '센터 목록' }).getByRole('listitem')
 const listTitle = (page: Page) => page.getByRole('heading', { name: '센터 목록', level: 1 })
@@ -103,7 +115,7 @@ test('AW-72 unissued, suspended: 발급 전과 정지의 안내가 다르고, �
 
   await move(page, pathOf(SUSPENDED))
   await expect(detail.locator('header')).toContainText('정지최고 관리자 발급됨')
-  await expect(panel('정지 중에 할 수 있는 일').getByRole('listitem')).toHaveText(suspendLimits(true))
+  await expect(panel('정지 중에 할 수 있는 일').getByRole('listitem')).toHaveText([...LIMITS, SEARCHED])
   await expect(detail).toContainText('복구하면 정지로 막혔던 일을 다시 할 수 있어요.')
   await isOpen(resume)
   await expect(suspend).toHaveCount(0)
@@ -226,7 +238,7 @@ test('AW-72 suspend, suspend-reason, suspend-busy: 무엇이 달라지는지 확
   await suspend.click()
   await drawn(asksSuspend)
   await expect(asksSuspend.getByRole('definition')).toHaveText([BODY.name, BODY.address, 'c2', '운영 중'])
-  await expect(asksSuspend.getByRole('listitem')).toHaveText(suspendLimits(true))
+  await expect(asksSuspend.getByRole('listitem')).toHaveText([...LIMITS, SEARCHED])
   await look(page, WIDTHS)
 
   // 비었거나 공백뿐인 사유는 보내지 않는다.
@@ -267,7 +279,7 @@ test('AW-72 suspend-unissued: 발급 전 센터에는 검색에 보인다고 하
   await openAsAppAdmin(page, server, { path: pathOf(UNISSUED) })
   const { suspend, asksSuspend } = detailParts(page)
   await suspend.click()
-  await expect(asksSuspend.getByRole('listitem')).toHaveText(suspendLimits(false))
+  await expect(asksSuspend.getByRole('listitem')).toHaveText([...LIMITS, NOT_SEARCHED])
   await expect(asksSuspend).not.toContainText('회원 앱 검색에는 계속 보이지만')
   await look(page, WIDTHS)
   await page.keyboard.press('Escape')
@@ -285,6 +297,7 @@ test('AW-72 resume: 복구하고 이어서 다시 정지할 수 있다', async (
   await expect(asksResume.getByRole('listitem')).toHaveText([
     '정지로 막혔던 일을 다시 할 수 있어요.',
     '취소 마감 전인 수업만 대기자를 기존 순서대로 다시 확인해 확정해요.',
+    '확정된 회원에게 알림이 가고, 횟수제는 횟수가 차감돼요. 예약할 수 없게 된 대기는 끝나고 대기 종료 알림이 가요.',
   ])
   await look(page, WIDTHS)
   await reason(asksResume).fill('점검 끝')

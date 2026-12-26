@@ -1,10 +1,14 @@
 import type { Page } from '@playwright/test'
+import { HEAD_NEW, serveAccounts } from './fake/accounts'
 import { reject, type FakeAuth } from './fake/auth'
+import { serveCenters } from './fake/center-detail'
 import { openSwitch, staffCenter } from './fake/centers'
+import { CLASS_NEW, serveClassNew } from './fake/class-new'
+import { serveClassTypes, TYPES_PATH } from './fake/class-types'
 import { CLASS_SAVED } from './fake/commands'
 import { accountButton, logOut, menus } from './fake/frame'
 import { button } from './fake/login'
-import { openAsAppAdminInCenter, openAsHead } from './fake/session'
+import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 import { ASK, dialog, fillIssue, issueForm, submit, TRY, tryTitle } from './fake/try'
 
@@ -387,4 +391,28 @@ test('AW-23 edit-busy-leave: 처리 중에 나가면 묻고, 기다리는 사이
   // 저장한 값은 더 지킬 입력이 아니다.
   await menus(page).rail.getByRole('link', { name: '회원' }).click()
   await expect(members(page)).toBeVisible()
+})
+
+test.describe('폼의 폭', () => {
+  test.use({ workScreens: true })
+  for (const [name, path, most, open, serve] of [
+    ['수업 종류', TYPES_PATH, 520, openAsHead, (server) => serveClassTypes(server)],
+    ['최고 관리자 계정 생성', HEAD_NEW, 520, openAsAppAdmin, (server) => serveAccounts(server)],
+    ['센터 기본 정보 수정', '/platform/centers/c2/edit', 520, openAsAppAdmin, (server) => serveCenters(server)],
+    ['수업 개설', CLASS_NEW, 960, openAsHead, (server) => serveClassNew(server)],
+    ['센터 생성', '/platform/centers/new', 960, openAsAppAdmin, (server) => serveCenters(server)],
+  ] satisfies [string, string, number, typeof openAsHead, (server: FakeAuth) => unknown][]) {
+    test(`${name}: PC에서 ${most}px보다 넓어지지 않고 휴대폰에서는 본문을 채운다`, async ({ page, server }) => {
+      serve(server)
+      await open(page, server, { path })
+      const form = page.getByRole('main').getByRole('form')
+      await expect(form).toBeVisible()
+      const width = () => form.evaluate((element) => element.getBoundingClientRect().width)
+      // 360은 양옆의 여백 16px을 뺀 폭이다.
+      for (const [screen, expected] of [[1440, most], [1920, most], [360, 328]] as const) {
+        await page.setViewportSize({ width: screen, height: 900 })
+        await expect.poll(width, { message: `${screen}px의 폼` }).toBe(expected)
+      }
+    })
+  }
 })

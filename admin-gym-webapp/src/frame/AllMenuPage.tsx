@@ -1,4 +1,5 @@
 import { FullPane } from '@/ui/FullPane'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { AllMenu } from './AllMenu'
 import { useMenu } from './use-menu'
@@ -9,9 +10,7 @@ export function AllMenuPage() {
   const { menu } = useMenu()
   return (
     <FullPane>
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        전체
-      </h1>
+      <ScreenTitle ref={titleRef}>전체</ScreenTitle>
       <AllMenu groups={menu.rest} />
     </FullPane>
   )

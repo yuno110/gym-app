@@ -18,6 +18,7 @@ import { ActionLink } from '@/ui/ActionLink'
 import { Chip } from '@/ui/Chip'
 import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -138,9 +139,9 @@ export function NoticeDetail({ announcementId, base, onDeleted }: Props) {
       <header className={cn('flex max-w-180 items-start justify-between gap-gym-12', !notice && 'sr-only')}>
         <div className="flex min-w-0 flex-1 flex-col gap-gym-4 pt-gym-4">
           <div className="flex flex-wrap items-center gap-x-gym-12 gap-y-gym-4">
-            <h2 ref={titleRef} tabIndex={-1} className="min-w-0 text-gym-heading-20 font-extrabold text-balance sm:text-gym-title-26">
+            <DetailTitle ref={titleRef} className="min-w-0 text-balance">
               {notice?.title ?? '공지 상세'}
-            </h2>
+            </DetailTitle>
             {notice?.isPinned && <Chip tone="accent">고정</Chip>}
           </div>
           {notice && (

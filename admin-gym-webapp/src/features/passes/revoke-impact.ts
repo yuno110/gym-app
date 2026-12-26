@@ -46,7 +46,7 @@ export function revokeFacts(target: PassTarget): Fact[] {
 /** 회수하면 생기는 일. 서버가 실제로 하는 것과 맞춘다(V39 revoke_pass, V10 close_pass_bookings·close_pass_holds). */
 export function revokeEffects(target: PassTarget): string[] {
   const { member, pass } = target
-  const { confirmed, waiting, todays } = upcomingBookings(target)
+  const { todays } = upcomingBookings(target)
   return [
     pass.kind === 'count'
       ? '시작 전인 예약과 대기가 모두 취소돼요. 취소된 예약의 횟수는 기록에 복구로 남아요.'
@@ -54,13 +54,21 @@ export function revokeEffects(target: PassTarget): string[] {
     ...(todays.length > 0 ? ['오늘 이미 시작한 수업의 예약은 취소되지 않아요.'] : []),
     '예정된 홀딩은 취소되고, 진행 중인 홀딩은 오늘로 끝나요.',
     '회원 앱의 수강권 목록에서 사라져요.',
-    member.status === 'active' ? noticeLine(confirmed > 0, waiting > 0) : '등록된 회원이 아니어서 알림은 가지 않아요.',
+    member.status === 'active' ? noticeLine(upcomingBookings(target)) : '등록된 회원이 아니어서 알림은 가지 않아요.',
     '되돌릴 수 없어요. 다시 쓰게 하려면 새로 등록해야 해요.',
   ]
 }
 
-/** 예약이 취소되면 예약 취소, 대기가 끝나면 대기 종료 알림이 따로 간다. 없는 것의 알림이 간다고 하지 않는다. */
-function noticeLine(hasConfirmed: boolean, hasWaiting: boolean): string {
+/**
+ * 예약이 취소되면 예약 취소, 대기가 끝나면 대기 종료 알림이 따로 간다. 없는 것의 알림이 간다고 하지 않는다.
+ * 이미 시작한 수업의 것은 취소되지 않아 알림도 없다. 오늘 것만 남았으면 시작했는지 몰라 단정하지 않는다.
+ */
+function noticeLine({ confirmed, waiting, todays }: ReturnType<typeof upcomingBookings>): string {
+  const [hasConfirmed, hasWaiting] = [confirmed > 0, waiting > 0]
+  const todaysConfirmed = todays.filter(({ status }) => status === 'confirmed').length
+  const onlyToday =
+    (hasConfirmed && confirmed === todaysConfirmed) || (hasWaiting && waiting === todays.length - todaysConfirmed)
+  if (onlyToday) return '회원에게 수강권 변경 알림이 가요. 취소되는 예약이나 대기가 있으면 그 알림도 가요.'
   if (hasConfirmed && hasWaiting) return '회원에게 수강권 변경, 예약 취소, 대기 종료 알림이 가요.'
   if (hasConfirmed) return '회원에게 수강권 변경과 예약 취소 알림이 가요.'
   if (hasWaiting) return '회원에게 수강권 변경과 대기 종료 알림이 가요.'

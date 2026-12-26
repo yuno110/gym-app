@@ -24,6 +24,7 @@ import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { watchOpened } from '@/ui/opened-windows'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -64,7 +65,7 @@ const REFUSED = {
 const DENIED = '예약 규칙을 저장하지 않았어요. 현재값을 확인해 주세요.'
 const EFFECTS = [
   '앞으로 개설하는 수업부터 적용돼요.',
-  '이미 개설한 수업은 바뀌지 않아요. 바꾸려면 수업마다 수정해 주세요.',
+  '이미 개설한 수업은 바뀌지 않아요. 예약과 대기가 없는 수업의 예약 시각만 수업마다 고칠 수 있어요.',
   '회원에게는 알림이 가지 않아요.',
   // 서버는 그사이 바뀌었는지 견주지 않고 나중에 저장한 것을 남긴다(D-10).
   '이 창을 연 뒤에 다른 관리자가 바꾼 값이 있어도, 지금 저장하는 다섯 값이 남아요.',
@@ -102,14 +103,12 @@ function Rules({ centerId }: { centerId: string }) {
       : askToLeave(() => {
           setOpened(false)
           reload()
-        })
+        }, 'reread')
 
   return (
     <FormPane>
       <div className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          예약 규칙 설정
-        </h1>
+        <ScreenTitle ref={titleRef}>예약 규칙 설정</ScreenTitle>
         <IconButton tone="surface" icon={RotateCw} label="예약 규칙 다시 읽기" onClick={reopen} />
       </div>
       <Notice tone="surface" title="바꾼 규칙은 앞으로 개설하는 수업부터 적용돼요">
@@ -247,7 +246,7 @@ function RulesEditor({ centerId, settings, query, lost: unsure, onReread }: Edit
       )}
       {lost && (
         <Notice id={lostId} tone="warn" title={LOST}>
-          <p>{HOW_TO_CHECK} 계속 확인되지 않으면 운영자에게 문의해 주세요.</p>
+          <p>{HOW_TO_CHECK} 확인한 뒤 더 바꾸려면 브라우저를 새로고침해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.</p>
         </Notice>
       )}
       {stale && <StateBlock kind="stale" onRetry={onReread} />}

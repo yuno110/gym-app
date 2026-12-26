@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { ActionButton } from './ActionButton'
 import { Notice } from './Notice'
+import { ScreenTitle } from './ScreenTitle'
 import { Spinner } from './Spinner'
 import { useScreenTitle } from './use-screen-title'
 
@@ -100,7 +101,7 @@ function Blank({ icon: Icon, title, lines = [], action, panel, inPanel, heading,
       className={cn(BLANK, panel ? PANEL : !inPanel && PHONE_PANEL)}
     >
       <Icon aria-hidden="true" strokeWidth={1.5} className="size-gym-32 text-gym-muted" />
-      {heading ? <ScreenTitle>{title}</ScreenTitle> : <p className={TITLE}>{title}</p>}
+      {heading ? <Heading>{title}</Heading> : <p className={TITLE}>{title}</p>}
       {lines.map((line) => (
         <p key={line} className={LINE}>
           {line}
@@ -113,11 +114,11 @@ function Blank({ icon: Icon, title, lines = [], action, panel, inPanel, heading,
 
 const TITLE = 'text-gym-body-16 font-bold text-balance'
 
-function ScreenTitle({ children }: { children: string }) {
+function Heading({ children }: { children: string }) {
   const titleRef = useScreenTitle()
   return (
-    <h1 ref={titleRef} tabIndex={-1} className={TITLE}>
+    <ScreenTitle ref={titleRef} className={TITLE}>
       {children}
-    </h1>
+    </ScreenTitle>
   )
 }

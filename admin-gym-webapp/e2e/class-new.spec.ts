@@ -60,7 +60,7 @@ const main = (page: Page) => page.getByRole('main')
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
 const leaving = (page: Page) => page.getByRole('dialog', { name: '입력한 내용이 사라져요' })
 const summary = (page: Page) => form(page).getByRole('alert').filter({ hasText: '고칠 곳이 있어요' })
-const detailTitle = (page: Page) => page.getByRole('region', { name: '수업 상세' }).getByRole('heading', { level: 2 })
+const detailTitle = (page: Page) => page.getByRole('region', { name: '수업 상세' }).getByRole('heading').first()
 const resize = (page: Page, width: number) => page.setViewportSize({ width, height: 800 })
 const newLinks = (page: Page) => main(page).getByRole('link', { name: '수업 개설' })
 const goTo = (page: Page, name: string) => menus(page).subNav.getByRole('link', { name }).click()
@@ -81,7 +81,7 @@ test.describe('입력', () => {
     await expect(form(page).getByRole('radio', { checked: true })).toHaveCount(0)
     await expect(field(page, '수업 종류').locator('option')).toHaveText(['골라 주세요', '개인 레슨', '그룹 필라테스', '요가'])
     await expect(form(page)).toContainText(NO_LENGTH)
-    await expect(field(page, '대기 정원')).toHaveAccessibleDescription('비우면 개설할 때의 센터 설정을 따라요.')
+    await expect(field(page, '대기 정원')).toHaveAccessibleDescription('비우면 개설할 때의 예약 규칙을 따라요.')
     await expect(page.getByRole('region', { name: '개설하기 전에' }).getByRole('listitem')).toHaveCount(3)
     await expect(page.getByRole('button', { name: '템플릿 불러오기' })).toBeVisible()
     await look(page, EDGE_WIDTHS)
@@ -618,10 +618,10 @@ test.describe('개설 실행', () => {
     await newLinks(page).first().click()
     await ask(page)
     await expect(confirm(page).getByRole('definition')).toHaveText([
-      '리커버리 요가요가', '최보기', '2027-01-19(화) 19:00 ~ 20:00', '8명', '센터 설정', '노출',
+      '리커버리 요가요가', '최보기', '2027-01-19(화) 19:00 ~ 20:00', '8명', '예약 규칙', '노출',
     ])
     await expect(confirm(page).getByRole('listitem')).toHaveText([
-      '예약과 알림 시각은 지금 센터 설정으로 정해져요.',
+      '예약과 알림 시각은 지금 예약 규칙으로 정해져요.',
       '회원 앱에 바로 보여요. 예약 오픈 시각이 지났으면 바로 예약을 받아요.',
     ])
     await expect(confirm(page).getByRole('alert')).toHaveCount(0)

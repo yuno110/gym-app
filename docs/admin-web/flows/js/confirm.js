@@ -25,7 +25,7 @@ const Confirm = (() => {
     const rejects = { changed: spec.changed, ...spec.rejects };
     return rejects[phase] ? [warn(rejects[phase].title, rejects[phase].text)]
       : phase === "error" ? [warn("잠시 문제가 생겼어요", `${spec.verb}하지 않았어요. 잠시 뒤 다시 시도해 주세요.`)]
-      : phase === "unknown" ? [warn(`${spec.verb}됐는지 확인하지 못했어요`, `다시 ${spec.verb}하지 마세요. ${spec.unknown} 계속 확인되지 않으면 운영자에게 문의해 주세요.`)] : [];
+      : phase === "unknown" ? [warn(`${spec.verb}됐는지 확인하지 못했어요`, `다시 ${spec.verb}하지 마세요. ${spec.unknown} 계속 확인되지 않으면 ${spec.records ? "운영 기록을 확인해" : "운영자에게 문의해"} 주세요.`)] : [];
   }
   /* 확인창 없이 바로 저장하는 화면. ui.save = {id: "동작/대상", phase: busy|error|changed|unknown}. 실패는 화면 위쪽 안내로 보인다 */
   function save(ctx, id, done) {
@@ -40,7 +40,7 @@ const Confirm = (() => {
     return { busy, lost, label: busy ? `${spec.verb}하는 중` : spec.run || spec.verb, notes: notesOf(lost ? "unknown" : phase, spec).map(n => ({ ...n, id: "save-note" })) };
   }
   /* spec = {title, verb: "승인", run: 실행 버튼 이름, danger, facts: [{name, lines, temp}], effectsTitle, effects, needReason,
-             changed: {title, text}, unknown: 다시 하지 말라는 말 뒤에 붙일 확인 방법, rejects: {단계 이름: {title, text}} error와 unknown도 여기에 적으면 그 말을 쓴다,
+             changed: {title, text}, unknown: 다시 하지 말라는 말 뒤에 붙일 확인 방법, records: 앱 관리자의 일이라 운영자 대신 운영 기록을 보게 함(U169), rejects: {단계 이름: {title, text}} error와 unknown도 여기에 적으면 그 말을 쓴다,
              heads: 실행은 막지 않고 미리 알릴 안내, text: 내용 아래 한 줄, small: 휴대폰에서도 가운데 작은 창, close·busyLabel: 버튼 이름, temp·textTemp: 제목·text가 임시 문구} */
   /* 줄은 글 또는 {text, temp}. temp는 새로 지은 임시 문구라는 표시다 */
   const wordOf = l => (typeof l === "string" ? { text: l } : l);

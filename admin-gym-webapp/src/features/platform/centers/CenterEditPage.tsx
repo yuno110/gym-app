@@ -22,6 +22,7 @@ import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { watchOpened } from '@/ui/opened-windows'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -38,7 +39,7 @@ import {
   type BasicForm,
 } from './center-form'
 import { CENTER_REREADS } from './center-state'
-import { CENTERS } from './center-text'
+import { CENTERS, CHECK_RECORDS } from './center-text'
 import { MissingCenter } from './CenterDetail'
 import { restartFromList, usePlatformCenter } from './centers-queries'
 
@@ -93,15 +94,13 @@ function CenterEdit({ centerId }: { centerId: string }) {
       : askToLeave(() => {
           setOpened(false)
           reload()
-        })
+        }, 'reread')
 
   return (
     <FormPane narrow>
       <DetailBack to={`${CENTERS}/${centerId}`} label="센터 상세로" />
       <div className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          센터 기본 정보 수정
-        </h1>
+        <ScreenTitle ref={titleRef}>센터 기본 정보 수정</ScreenTitle>
         <IconButton tone="surface" icon={RotateCw} label="센터 기본 정보 다시 읽기" onClick={reopen} />
       </div>
       {opened && data ? (
@@ -242,7 +241,7 @@ function BasicEditor({ center, query, lost: unsure, onReread }: EditorProps) {
       )}
       {lost && (
         <Notice id={lostId} tone="warn" title={LOST} action={<ActionButton onClick={onReread}>다시 읽기</ActionButton>}>
-          <p>다시 읽어서 값이 바뀌었는지 비교해 주세요.</p>
+          <p>다시 읽어서 값이 바뀌었는지 비교해 주세요. 확인한 뒤 더 바꾸려면 브라우저를 새로고침해 주세요.</p>
         </Notice>
       )}
       {stale && <StateBlock kind="stale" onRetry={onReread} />}
@@ -293,6 +292,7 @@ function BasicEditor({ center, query, lost: unsure, onReread }: EditorProps) {
         }}
         rejected={handling === 'fix-input' ? REFUSED : undefined}
         howToCheck="센터 상세에서 값이 바뀌었는지 확인해 주세요."
+        lastResort={CHECK_RECORDS}
       />
     </>
   )

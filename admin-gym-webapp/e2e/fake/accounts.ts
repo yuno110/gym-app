@@ -93,7 +93,7 @@ export const headId = (centerId: string) => `example-head-${centerId}`
 
 export const listTitle = (page: Page) => page.getByRole('heading', { name: '관리자 계정 목록', level: 1 })
 export const newTitle = (page: Page) => page.getByRole('heading', { name: '최고 관리자 계정 생성', level: 1 })
-export const accountTitle = (page: Page, loginId: string) => page.getByRole('heading', { name: loginId, level: 2, exact: true })
+export const accountTitle = (page: Page, loginId: string) => page.getByRole('heading', { name: loginId, exact: true })
 export const accountRows = (page: Page) => page.getByRole('region', { name: '관리자 계정 목록' }).getByRole('listitem')
 
 /** 계정 상세의 부분들 */

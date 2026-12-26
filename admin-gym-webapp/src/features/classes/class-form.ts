@@ -138,12 +138,12 @@ export type LoadedTemplate = {
   typeId: string | null
 }
 
-/** 템플릿을 불러오면 바뀔 값이 있는지. 날짜와 시작 시각은 그대로 두므로 보지 않는다. */
+/** 템플릿을 불러오면 바뀔 값이 있는지. 시작 날짜와 시각은 그대로 두므로 보지 않는다. */
 export function hasInput({ startDate: _day, startTime: _time, endDate: _endDay, ...replaced }: ClassForm): boolean {
   return Object.values(replaced).some((value) => trimEnds(value) !== '')
 }
 
-/** 템플릿의 값으로 채운다. 날짜와 시작 시각은 그대로 두고, 종료는 직접 고쳤어도 시작에서 소요 시간 뒤로 다시 계산한다. */
+/** 템플릿의 값으로 채운다. 시작 날짜와 시각은 그대로 두고, 종료는 직접 고쳤어도 시작에서 소요 시간 뒤로 다시 계산한다. */
 export function loadTemplate(form: ClassForm, template: Template): Pick<ClassStart, 'form' | 'fill'> {
   const { startDate, startTime } = form
   const { classTypeId, title, description, instructorName, durationMinutes, capacity, waitCapacity, isVisible } = template

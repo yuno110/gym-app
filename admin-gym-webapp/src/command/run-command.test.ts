@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { APP_ADMIN, disconnected, failure, HEAD, lostReply, OTHER, success, unavailable } from '@/session/fake-server'
-import { openSignedInTab, setupFakeServer, type Tab } from '@/session/test-tab'
+import { logIn, openSignedInTab, openTab, setupFakeServer, type Tab } from '@/session/test-tab'
 import { commandKey } from './command-target'
 import type { Command, Outcome } from './run-command'
 
@@ -464,6 +464,62 @@ test('세션이 끝나 401로 거절된 변경은 효과가 없으므로 남겨 
   await settled()
   expect(server.current.routes()).not.toContain(ASK)
   expect(outcomes).toEqual([])
+})
+
+test('저장하기 전에 다른 탭에서 다른 계정으로 로그인했으면 어느 계정으로도 보내지 않고 버린다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const other = await openTab()
+  server.current.loginAs(OTHER)
+  await logIn(other)
+  const { outcomes } = press(tab)
+  await vi.waitFor(() => expect(tab.view()).toMatchObject({ phase: 'ready', loginId: OTHER.loginId }))
+  await settled()
+  expect(bodies(SAVE)).toEqual([])
+  expect(server.current.routes()).not.toContain(ASK)
+  expect(phases(tab)).toEqual([])
+  expect(outcomes).toEqual([])
+})
+
+test('저장하기 전에 다른 탭에서 같은 계정으로 로그인했으면 갱신한 뒤 한 번 보낸다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const other = await openTab()
+  await logIn(other)
+  server.current.calls.length = 0
+  server.current.next(SAVE, made)
+  const { outcomes } = press(tab)
+  await vi.waitFor(() => expect(outcomes).toEqual([{ kind: 'done', result: { classTypeId: 'made' }, confirmed: 'response' }]))
+  expect(server.current.routes()).toEqual([REFRESH, SAVE])
+})
+
+test('결과를 기다리는 사이 다른 탭에서 다른 계정으로 로그인하면, 다시 보내지도 그 계정으로 묻지도 않는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const other = await openTab()
+  useClock()
+  server.current.next(SAVE, lostReply)
+  server.current.next(ASK, unavailable)
+  press(tab)
+  await settled()
+  server.current.loginAs(OTHER)
+  await logIn(other)
+  await pass(60_000)
+  expect(bodies(SAVE)).toHaveLength(1)
+  expect(bodies(ASK)).toHaveLength(1)
+  expect(phases(tab)).toEqual([])
+  expect(tab.view()).toMatchObject({ loginId: OTHER.loginId })
+})
+
+test('보내기 전의 갱신에서 로그인이 끝난 것을 알면, 보내지 않은 변경을 결과 모름으로 남기지 않는다', async () => {
+  const tab = await openSignedInTab(server.current, HEAD)
+  const other = await openTab()
+  await logIn(other)
+  await other.logout()
+  press(tab)
+  await vi.waitFor(() => expect(tab.view()).toEqual({ phase: 'signed-out', reason: 'expired' }))
+  await vi.waitFor(() => expect(phases(tab)).toEqual([]))
+  await logIn(tab)
+  await settled()
+  expect(bodies(SAVE)).toEqual([])
+  expect(server.current.routes()).not.toContain(ASK)
 })
 
 test('새로고침하면 사라진다', async () => {

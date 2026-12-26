@@ -174,11 +174,11 @@ function listView(ctx, u) {
     const self = a.id === "example-admin";
     const c = a.center;
     model.account = { id: a.id, ...looks(a), center: c && c.name, address: c && c.address, centerHref: c && ctx.link(FILE.centers, { s: c.suspended ? "suspended" : "detail", c: c.id }), canReset: a.role === "head", resetId, resetKey: "ask-" + resetId, resetOff: lost || lostIssue || null, resetWhy: "reset-note",
-      resetNote: lostIssue ? "이 센터의 최고 관리자 계정이 생성됐는지 확인하지 못했어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영자에게 문의해 주세요." : lost ? Frame.unsure.text("초기화") + " 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요." : a.role === "head" ? "최고 관리자가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요." : self ? "내 비밀번호는 오른쪽 위 계정 메뉴에서 바꿔 주세요." : "앱 관리자의 비밀번호는 본인이 계정 메뉴에서 바꿔요. 잊었다면 서버에서 초기화해야 해요." };
+      resetNote: lostIssue ? "이 센터의 최고 관리자 계정이 생성됐는지 확인하지 못했어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영 기록을 확인해 주세요." : lost ? Frame.unsure.text("초기화") + " 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요. 로그인되는데도 초기화해야 하면 브라우저를 새로고침한 뒤 다시 해 주세요." : a.role === "head" ? "최고 관리자가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요." : self ? "내 비밀번호는 오른쪽 위 계정 메뉴에서 바꿔 주세요." : "앱 관리자의 비밀번호는 본인이 계정 메뉴에서 바꿔요. 잊었다면 서버에서 초기화해야 해요." };
     if (u.ask && a.role === "head" && !lostIssue) {
       Object.assign(model, Confirm.model(ctx, { title: "비밀번호를 초기화할까요?", verb: "초기화", danger: true, needReason: true, facts: [{ name: "센터", lines: [c.name, c.address] }, { name: "아이디", lines: [a.id] }],
         effects: ["지금 비밀번호와 전에 만든 임시 비밀번호는 바로 못 쓰게 돼요.", "로그인한 모든 기기에서 로그아웃돼요.", "임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요.", "최고 관리자는 로그인할 때 새 비밀번호를 정해야 해요."],
-        changed: { title: "그사이 계정이 바뀌었어요", text: "초기화하지 않았어요. 돌아가면 계정 정보를 다시 읽어요." }, unknown: "최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요." }));
+        changed: { title: "그사이 계정이 바뀌었어요", text: "초기화하지 않았어요. 돌아가면 계정 정보를 다시 읽어요." }, records: true, unknown: "최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요." }));
       dialogs.push("confirm-dialog");
     }
   }
@@ -197,12 +197,12 @@ function newView(ctx, u) {
     : u.centers === "none" || !waiting().length ? block.empty("최고 관리자가 없는 센터가 없어요", "센터마다 최고 관리자는 한 명이에요. 비밀번호를 잊었다면 계정 상세에서 초기화해 주세요.", { icon: "key", href: ctx.link(null, { s: "list" }), actLabel: "계정 목록으로" }) : null;
   if (!page.block) {
     model.form = Form.model(ctx, "head", defsOf(), { server: Issue.takenError(ctx, "head") });
-    if (lost) page.notes.push({ id: "head-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("생성"), text: "계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.", act: "check", actLabel: "목록에서 확인" });
+    if (lost) page.notes.push({ id: "head-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("생성"), text: "계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영 기록을 확인해 주세요.", act: "check", actLabel: "목록에서 확인" });
     const c = Sample.centers.find(x => x.id === v.center);
     if (u.ask && c) {
       Object.assign(model, Confirm.model(ctx, { title: "최고 관리자 계정을 만들까요?", verb: "생성", facts: [{ name: "센터", lines: [c.name, c.address] }, { name: "아이디", lines: [Issue.norm(v.loginId)] }],
-        effects: ["이 센터가 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.", "임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요."],
-        changed: { title: "이 센터에는 이미 최고 관리자가 있어요", text: "만들지 않았어요. 돌아가면 센터를 다시 읽어요." }, unknown: "계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요." }));
+        effects: [...(c.suspended ? ["이 센터가 회원 앱에서 검색돼요.", "지금은 정지된 센터라, 복구할 때까지 등록 신청은 받지 않아요."] : ["이 센터가 회원 앱에서 검색되고 등록 신청을 받을 수 있어요."]), "임시 비밀번호는 바로 다음 창에서 한 번만 보여요. 본인이 맞는지 확인한 뒤 직접 전달해 주세요."],
+        changed: { title: "이 센터에는 이미 최고 관리자가 있어요", text: "만들지 않았어요. 돌아가면 센터를 다시 읽어요." }, records: true, unknown: "계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요." }));
       dialogs.push("confirm-dialog");
     }
   }

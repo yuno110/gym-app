@@ -16,7 +16,7 @@ import { REVOKED, REVOKE_REREADS, revoke } from './revoke-impact'
 export const REVOKE = commandWords('회수')
 const ALREADY = {
   title: '이미 회수된 수강권이에요',
-  text: '다른 사람이 먼저 회수했어요. 돌아가면 수강권을 다시 읽어요.',
+  text: '그사이 회수됐어요. 돌아가면 수강권을 다시 읽어요.',
 }
 /** 정지도 아니고 다시 읽어도 회수돼 있지 않은 409 */
 const CHANGED = { title: '잠시 문제가 생겼어요', text: `${REVOKE.notDone} 잠시 뒤 다시 시도해 주세요.` }

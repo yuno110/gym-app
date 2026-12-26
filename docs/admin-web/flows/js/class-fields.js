@@ -11,7 +11,7 @@ const ClassFields = (() => {
   const body = () => ({ name: "text", label: "설명", kind: "area", need: false, max: 2000, rows: 5 });
   const coach = more => ({ name: "coach", label: "강사 이름", kind: "text", need: false, max: 50, ...more });
   const cap = () => ({ name: "cap", label: "정원", kind: "number", unit: "명", need: true, min: 1, empty: "정원을 입력해 주세요." });
-  const wait = () => ({ name: "wait", label: "대기 정원", kind: "number", unit: "명", need: false, help: "비우면 개설할 때의 센터 설정을 따라요." });
+  const wait = () => ({ name: "wait", label: "대기 정원", kind: "number", unit: "명", need: false, help: "비우면 개설할 때의 예약 규칙을 따라요." });
   const shown = more => ({ name: "shown", label: "노출 여부", kind: "choice", need: true, empty: "노출과 미노출 중에 골라 주세요.", options: [{ id: "shown", name: "노출", text: "회원 앱 목록에 보여요" }, { id: "hidden", name: "미노출", text: "회원 앱 목록에 보이지 않아요" }], ...more });
 
   /* 종류 칸. 목록을 읽지 못해도 이미 정해진 종류(템플릿, 복사, 수정)는 이름을 보이고 바꾸지만 못하게 한다.
@@ -28,6 +28,6 @@ const ClassFields = (() => {
   }
   const actions = id => ({ "types-retry": ctx => { ctx.set({ types: "loading" }); ctx.later(700, () => ctx.set({ types: null }, id + "-type")); } });
   const typeText = id => (Sample.classTypes.find(t => t.id === id) || { name: "" }).name;
-  const waitText = n => (n == null ? "센터 설정" : `${n.toLocaleString("ko-KR")}명`);
+  const waitText = n => (n == null ? "예약 규칙" : `${n.toLocaleString("ko-KR")}명`);
   return { from, to, title, body, coach, cap, wait, shown, type, actions, typeText, waitText, isDay };
 })();

@@ -6,6 +6,7 @@ import { AS_OF } from './fake/classes'
 import { accountButton } from './fake/frame'
 import { HISTORY, parts, ROWS, serveHistory } from './fake/history'
 import { button, loginId, submitLogin } from './fake/login'
+import { openLoginTab } from './fake/other-tab'
 import { drawn, handStops } from './fake/press'
 import { comeBack, leaveSite } from './fake/restored'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsHead } from './fake/session'
@@ -17,6 +18,7 @@ test.use({ workScreens: true })
 test.beforeEach(({ page }) => page.clock.install({ time: new Date(AS_OF) }))
 
 const REASON = '전화로 요청함'
+const WORK_CHANGED = '맡은 업무가 바뀌어 첫 화면으로 왔어요'
 const ACCOUNT_CHECK = '로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
 const checking = (page: Page) => page.getByRole('status').filter({ hasText: '확인하는 중' })
 const failed = (page: Page) => page.getByRole('alert').filter({ hasText: ACCOUNT_CHECK })
@@ -89,6 +91,7 @@ test('다른 탭에서 계정이 바뀌었으면 앞 계정의 내용을 보이�
   await comeBack(page)
   await expect(page).toHaveURL('/centers/c1/dashboard')
   await expect(page.getByRole('heading', { name: '대시보드' })).toBeVisible()
+  await expect(page.getByText(WORK_CHANGED)).toHaveCount(0, { timeout: 500 })
   await expect(cover(page)).toHaveCount(0)
   expect(await shown.evaluate(({ times }) => times)).toBe(0)
   expect(await page.content()).not.toContain(REASON)
@@ -112,6 +115,7 @@ test('같은 계정이라도 권한이 줄었으면 앞 내용을 지우고 첫 
   server.signIn({ ...HEAD, centers: [center('coach', ['member_read'])] })
   await comeBack(page)
   await expect(page).toHaveURL('/centers/c1/dashboard')
+  await expect(page.getByRole('status').filter({ hasText: WORK_CHANGED })).toHaveText(WORK_CHANGED)
   expect(await page.content()).not.toContain(REASON)
 })
 
@@ -298,15 +302,24 @@ test('로그인 전과 새 비밀번호를 정하는 화면은 숨기지 않고 
 })
 
 test('보통 탭은 다른 탭에 다녀와도 묻지 않는다. 다음 요청에서 안다', async ({ page, server }) => {
-  serveHistory(server)
+  const fake = serveHistory(server)
+  const other = await openLoginTab(page, server)
   await openAsHead(page, server, { path: HISTORY })
-  await expect(parts(page).openers).toHaveCount(20)
-  server.forget()
+  const it = parts(page)
+  await expect(it.openers).toHaveCount(20)
+  await other.logIn({ ...COACH, centers: [center('coach', ['member_read'])] })
   await page.evaluate(() => {
     dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
     dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
   })
   await expect(accountButton(page)).toBeVisible()
   await expect(cover(page)).toHaveCount(0)
+  await expect(it.title).toBeVisible()
   expect(server.calls()).toEqual([])
+
+  await it.openers.first().click()
+  await expect(page).toHaveURL('/centers/c1/dashboard')
+  await expect(page.getByRole('heading', { name: '대시보드' })).toBeVisible()
+  expect(server.calls()[0]).toBe('refresh')
+  expect(fake.opened).toEqual([])
 })

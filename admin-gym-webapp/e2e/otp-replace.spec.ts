@@ -31,7 +31,8 @@ const PENDING =
   '아직 바뀌지 않았어요이전 인증 앱을 그대로 쓰고 있어요. 등록 상태를 다시 확인하거나 닫고 처음부터 다시 해 주세요.'
 const UNKNOWN =
   '인증 앱이 바뀌었는지 확인하지 못했어요번호를 다시 보내지 말고 등록 상태를 확인해 주세요. 로그인할 수 없으면 서버에서 인증 앱 등록을 초기화해야 해요.'
-const DONE = '새 인증 앱으로 바꿨어요.이전 휴대폰의 번호는 이제 쓸 수 없어요.다른 기기의 로그인은 모두 끝났어요.'
+const DONE =
+  '새 인증 앱으로 바꿨어요.이전 휴대폰의 번호는 이제 쓸 수 없어요.다른 기기의 로그인은 모두 끝났어요.인증 앱에 같은 이름이 둘 이상 보이면 마지막에 스캔한 등록만 두고 지워 주세요.'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: TITLE })
 const now = (page: Page) => page.getByLabel('지금 비밀번호 (필수)')
@@ -142,7 +143,7 @@ test('AW-04 otp: 키보드로 비밀번호, QR, 새 번호를 차례로 끝내�
   await page.keyboard.press('Enter')
   await expect(dialog(page)).toHaveText(`${TITLE}${DONE}닫기`)
   await expect(dialog(page)).toBeFocused()
-  await expect(dialog(page)).toHaveAccessibleDescription(/^새 인증 앱으로 바꿨어요\..*모두 끝났어요\.$/)
+  await expect(dialog(page)).toHaveAccessibleDescription(/^새 인증 앱으로 바꿨어요\..*지워 주세요\.$/)
   await look(page, ALL_WIDTHS)
   expect(server.requests).toEqual([
     { name: 'replacements', body: { password: PASSWORD }, adminHeader: '1', withToken: true },

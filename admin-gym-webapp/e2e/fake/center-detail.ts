@@ -149,7 +149,7 @@ export function detailParts(page: Page) {
   const detail = page.getByRole('region', { name: '센터 상세' })
   return {
     detail,
-    title: (name: string) => detail.getByRole('heading', { name, level: 2 }),
+    title: (name: string) => detail.getByRole('heading', { name }),
     panel: (name: string) => detail.getByRole('region', { name }),
     reread: button(page, '센터 상세 다시 읽기'),
     enter: button(page, '센터 들어가기'),

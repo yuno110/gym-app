@@ -23,7 +23,7 @@ const LOADING = '수강권을 불러오고 있어요'
 const FAILED = '수강권을 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도'
 const STALE = '새로 읽지 못했어요아래 내용은 최신이 아닐 수 있어요.다시 시도'
 const MISSING = '이 수강권을 찾을 수 없어요회원 상세에서 수강권을 다시 확인해 주세요.회원 상세로'
-const ALREADY = '이미 회수된 수강권이에요다른 사람이 먼저 회수했어요. 돌아가면 수강권을 다시 읽어요.'
+const ALREADY = '이미 회수된 수강권이에요그사이 회수됐어요. 돌아가면 수강권을 다시 읽어요.'
 const LOST = '회수됐는지 확인하지 못했어요. 다시 회수하지 마세요.다시 읽어 회수됨으로 바뀌었는지 확인해 주세요.'
 const SUSPENDED = '그사이 센터가 정지됐어요회수하지 않았어요. 정지가 풀리면 다시 회수해 주세요.'
 
@@ -415,7 +415,7 @@ test.describe('회수', () => {
     expect(new Set(fake.sent.map(({ body }) => body.requestId)).size).toBe(2)
   })
 
-  test('AW-31 revoke-changed: 다른 사람이 먼저 회수했으면 그렇게 말하고, 뒤의 화면은 이미 회수됨이다', async ({ page, server }) => {
+  test('AW-31 revoke-changed: 그사이 회수됐으면 그렇게 말하고, 뒤의 화면은 이미 회수됨이다', async ({ page, server }) => {
     const fake = serveRevoke(server)
     await openAsHead(page, server, { path: DETAIL })
     await ask(page)

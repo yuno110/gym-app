@@ -8,6 +8,7 @@ import { FullPane } from '@/ui/FullPane'
 import { IconButton } from '@/ui/IconButton'
 import { ManageLink } from '@/ui/ManageLink'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import type { Template } from './template-form'
@@ -31,9 +32,7 @@ export function TemplatesPage() {
   return (
     <FullPane>
       <div className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          수업 템플릿
-        </h1>
+        <ScreenTitle ref={titleRef}>수업 템플릿</ScreenTitle>
         <div className="flex gap-gym-8">
           <IconButton tone="surface" icon={RotateCw} label="수업 템플릿 다시 읽기" onClick={reload} />
           <ManageLink to={`${base}/new`} tone="primary">
@@ -138,7 +137,7 @@ function TemplateRow({ template, editTo, openTo }: { template: Template; editTo:
           <span className="sm:hidden">정원 </span>
           {people(capacity)}
         </span>
-        <span className={SUB}>대기 {waitCapacity === null ? '센터 설정' : people(waitCapacity)}</span>
+        <span className={SUB}>대기 {waitCapacity === null ? '예약 규칙' : people(waitCapacity)}</span>
       </td>
       <td className="max-sm:col-span-full max-sm:mt-gym-8 sm:border-t sm:border-gym-line sm:py-gym-12">
         {/* 표가 좁으면 두 버튼을 위아래로 둔다. 나란히 두면 600px에서 화면 밖으로 넘친다. */}

@@ -215,7 +215,7 @@ export const parts = (page: Page) => {
     rows: list.getByRole('listitem'),
     title: page.getByRole('heading', { name: '회원 목록', level: 1 }),
     /** 회원의 이름. 읽는 동안에는 "회원 상세"다. */
-    name: detail.getByRole('heading', { level: 2 }),
+    name: detail.getByRole('heading').first(),
     count: list.getByText(/^\d+명$/),
     nameField: page.getByRole('searchbox', { name: '이름으로 찾기' }),
     phoneField: page.getByRole('searchbox', { name: '휴대폰 번호로 찾기' }),

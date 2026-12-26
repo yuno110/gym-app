@@ -16,7 +16,11 @@ npm run dev
 
 ### 휴대폰으로 보기
 
-안드로이드는 USB로 이어 PC에 켜 둔 화면을 휴대폰의 Chrome으로 연다. 아직 실제 기기로 확인하지 않은 순서다. 아이폰은 이 방법이 없다([B-1](../docs/admin-web/implementation-plan.md#backend)).
+안드로이드는 USB로, 아이폰은 같은 와이파이로 본다. 둘 다 아직 실제 기기로 확인하지 않은 순서다.
+
+#### 안드로이드
+
+PC에 켜 둔 화면을 USB로 이은 휴대폰의 Chrome으로 연다.
 
 1. PC에서 백엔드 서버(8080)와 `npm run dev`를 켠다.
 2. 휴대폰의 개발자 옵션(설정에서 빌드 번호를 일곱 번 누르면 나온다)에서 USB 디버깅을 켜고, USB로 잇고, 휴대폰에 뜨는 물음에 허용을 누른다.
@@ -26,11 +30,41 @@ npm run dev
 
 화면은 나오는데 로그인이 안 되면 8080 줄부터 본다.
 
+#### 아이폰
+
+아이폰은 PC의 `localhost`를 열 수 없고, 로그인 쿠키와 출석 저장은 HTTPS에서만 된다. 그래서 PC에서 만든 인증서를 아이폰에 넣고 `https://PC이름.local:5443`으로 연다. Git for Windows에 든 openssl을 쓴다. PC가 공유기에 유선으로 이어져 있어도 된다. 관리자 웹을 켜 본 폴더라면 `npm ci`는 다시 하지 않는다.
+
+**집처럼 믿는 와이파이에서만 켠다.** 같은 와이파이의 다른 기기도 이 화면과 관리자 API를 열 수 있다. 시험용 계정의 비밀번호는 공개돼 있어 다른 사람이 로그인해 시험 자료를 보거나 바꿀 수 있다. 인터넷에 여는 터널은 쓰지 않는다.
+
+1. 되돌릴 때 견주도록 지금 상태를 봐 둔다. "Windows 방화벽에서 앱 허용"(PC마다 이름이 조금 다를 수 있다)의 목록에 "Node.js JavaScript Runtime"이 있는지와 "개인", "공용"의 체크, 그리고 PC의 네트워크가 "개인"인지 "공용"인지다.
+2. `npm run phone:cert` · 14일 동안 쓸 인증서를 저장소 밖 `~/gym-local-tools/phone-cert`에 만든다. 서명에 쓴 루트의 열쇠는 바로 지운다.
+3. `npm run phone:send` · 10분 동안 루트 인증서 파일 하나만 http로 내려받게 한다. Windows 방화벽이 Node.js를 물으면 개인 네트워크만 허용한다. 아이폰의 Safari로 화면에 나온 주소를 열어 받고, 8분 안에 설정 앱에서 "프로필이 다운로드됨"을 눌러 설치한다. 이어 설정 > 일반 > 정보 > 인증서 신뢰 설정에서 켠다.
+4. `npm run dev:phone` · 화면을 빌드해 5443에 HTTPS로 연다. 주소마다 서버에 물어 받는 주소와 거절하는 주소를 갈라 보이고, 서버를 다시 켤 때 넣을 줄을 보인다. 5173의 `npm run dev`와 함께 켜도 된다. 코드를 고치면 껐다가 다시 켠다.
+5. 서버를 끄고, 새 창에 4에서 나온 줄을 **모두** 복사해 넣어 다시 켠다. `GYM_ADMIN_ORIGINS`에 아이폰의 주소를 더하는 것이고 파일은 고치지 않는다. 켜지면 4를 껐다가 다시 켜 "로그인할 수 있는 주소예요"를 본다.
+6. 아이폰의 Safari로 그 주소를 연다.
+
+**끝난 뒤 되돌리기**
+
+1. 아이폰의 설정 > 일반 > VPN 및 기기 관리에서 프로필을 지운다.
+2. `dev:phone`을 끄고, 서버 창도 끄고 닫은 뒤 새 창에서 평소대로 켠다.
+3. "Windows 방화벽에서 앱 허용"에서 "Node.js JavaScript Runtime"을 1에서 본 상태로 되돌린다. 목록에 없었으면 체크를 끄고, 전부터 켜져 있었으면 둔다. 이 허용은 두 포트만이 아니라 Node.js 전체에 남는다.
+4. 네트워크를 "공용"에서 "개인"으로 바꿨으면 되돌린다.
+5. `~/gym-local-tools/phone-cert` 폴더를 지운다.
+
+**알아 둘 것**
+
+- 빌드한 화면과 관리자 웹이 부르는 API(`/api/v1/admin/`, `/api/v1/command-results/query`)만 열린다. 소스, 회원 앱의 API, `/actuator`는 열리지 않는다. Origin은 바꾸지 않고 서버로 넘긴다.
+- 이름으로 열면 공유기가 PC의 IP를 바꿔도 된다. IP 주소는 이름이 안 될 때 쓰고, IP가 바뀌면 인증서부터 다시 만든다.
+- PC의 주소가 여럿이면 VPN과 가상 장치로 보이는 것을 뒤로 미루고, 고른 주소와 까닭을 보인다.
+- `Cannot find package`나 `Cannot find module`처럼 설치된 것이 없거나 망가졌다는 오류가 나올 때만 `npm ci`를 한다. **켜 둔 관리자 웹(`npm run dev`, `dev:phone`, 화면 시험)을 먼저 모두 끈다.** 켠 채로 하면 `node_modules`가 반쯤 지워진다. 그랬으면 끄고 다시 한다.
+- 인증서의 조건은 [Apple의 안내](https://support.apple.com/en-us/103769)(2048비트, SHA-256, SAN, 서버 인증 용도, 825일 이하)를 따른다.
+
 ## 명령
 
 | 명령 | 하는 일 |
 |---|---|
 | `npm run dev` | 5173에서 개발 서버 |
+| `npm run phone:cert`, `phone:send`, `dev:phone` | [아이폰으로 보기](#아이폰). 인증서 만들기, 아이폰에 옮기기, 5443에서 HTTPS로 열기 |
 | `npm run check` | 타입 검사, 린트, 로직 시험, 빌드. 하나씩은 `typecheck`, `lint`, `test`, `build` |
 | `npm run e2e` | 가짜 응답 화면 시험(`e2e/`). 5174에서 따로 띄워 켜 둔 개발 서버와 실제 서버를 건드리지 않는다. 다른 워크트리와 함께 돌릴 때는 환경 변수 `E2E_PORT`로 포트를 바꾼다 |
 | `npm run e2e:live` | 실제 로컬 서버에 붙는 시험(`e2e/live/`). 5173을 쓰고, 켜 둔 개발 서버가 있으면 그것을 쓴다 |
@@ -45,20 +79,32 @@ npm run dev
 
 `.env`는 커밋하지 않는다. `VITE_`로 시작하는 값은 앱 안에 그대로 들어가므로 비밀값을 넣지 않는다.
 
+## 배포할 서버에 필요한 설정
+
+어디에 올릴지는 정하지 않았다([미정](../docs/admin-web/implementation-plan.md#decisions)). 어디에 올리든 아래가 있어야 한다.
+
+- **없는 경로는 `index.html`을 돌려준다.** 화면의 주소는 서버에 파일로 있지 않다. 이 설정이 없으면 주소를 바로 열거나 새로고침할 때 404가 나온다. 주소는 `/`부터 시작한다고 보고 만들었으므로 하위 폴더에 올리지 않는다.
+- **`/assets/`의 없는 파일은 404로 답한다.** 여기까지 `index.html`을 돌려주면 JS 자리에 HTML이 와 앱이 시작하지 못하고, 10초 뒤 "화면을 열지 못했어요"가 나온다.
+- **`dist`를 통째로 올린다.** 글꼴의 라이선스가 든 `licenses` 폴더도 함께 간다.
+- **서버 주소는 빌드할 때 정해진다.** `VITE_API_BASE_URL`에 실제 서버 주소를 주고 빌드한다. HTTPS로 열고, 그 주소를 백엔드의 허용 출처에 넣는다.
+- **CSP를 쓰면 `index.html`의 인라인 스타일을 허용한다.** 막으면 앱을 읽는 동안 "화면을 열지 못했어요"가 바로 보인다. 앱은 열린다.
+
+`vite preview`는 없는 경로를 `index.html`로 돌려주므로 첫째 설정이 빠진 것을 알려 주지 않는다.
+
 ## 서버 호출과 세션
 
 | 할 일 | 쓰는 함수 |
 |---|---|
 | 화면의 조회 | 아래 [조회와 센터 전환](#조회와-센터-전환)의 훅 |
 | 그 밖의 서버 호출 | `callApi((options) => 생성함수({ ...options, path, body }))`. 토큰, 시간 제한, 갱신을 맡고 결과를 `kind`로 준다. `stale`이면 화면에 그리지 않는다 |
-| 로그인, 번호 확인 | `sendWithCookieLock(({ signal, keepalive }) => adminLogin({ signal, keepalive, headers: ADMIN_REQUEST, body }))`. 성공해 `Access`를 받으면 `enterSession(access)` |
+| 로그인, 번호 확인 | `sendLogin(({ signal, keepalive }) => adminLogin({ signal, keepalive, headers: ADMIN_REQUEST, body }))`. 성공해 `Access`를 받으면 `enterSession(access)` |
 | 앱이 열릴 때 | `startSession()`. 확인에 실패한 뒤의 "다시 시도"는 `checkEntry()`, 직원의 소속만 다시 확인할 때는 `recheckCenters()` |
 | 로그아웃, 그 "다시 시도" | `logout()` |
 | 화면이 볼 상태 | `useSession((state) => state.view)`. 갈 주소는 `entryPath(view)` |
 | 세션을 끝내며 로그인 화면에 이유 보이기 | `endSession(이유)`. 안내 문구는 `PasswordStep.tsx`가 이유마다 갖는다 |
 
 - 접근 토큰은 `src/session/session.ts`의 변수에만 있다. 저장소, 주소, 로그, React 상태에 옮기지 않는다.
-- `stale`인 조회는 버린다. `stale`인 변경은 처리됐는지 모르므로 `command`가 들고 있는다. 그래서 변경은 `callApi`로 직접 보내지 않고 아래 [변경](#변경)의 훅으로 보낸다.
+- `stale`인 조회는 버린다. `stale`인 변경은 처리됐는지 모를 수 있어 `command`가 들고 있는다. 그래서 변경은 `callApi`로 직접 보내지 않고 아래 [변경](#변경)의 훅으로 보낸다.
 - `sendWithCookieLock` 안에서는 요청 하나만 보낸다. 그 안에서 `callApi`나 `refreshAccess`를 부르면 멈춘다.
 - `sendWithCookieLock`이 준 `keepalive`는 꼭 SDK에 넘긴다. 빼면 보내는 사이 새로고침했을 때 로그인이 풀린다. 보내는 동안에는 시작 시각을 `localStorage`에 두고, 앞 화면이 응답을 받기 전에 닫혔으면 보낸 때부터 3초가 될 때까지 기다렸다가 보낸다. 저장소나 잠금을 쓸 수 없으면 기다리지 않고 보낸다. 까닭은 [구현계획 4.4절](../docs/admin-web/implementation-plan.md#cut-off)에 있다.
 - 조회가 403으로 거절되면 화면 자료를 지우고 `restartEntry()`로 본인 확인부터 다시 해 첫 화면으로 간다. 조회에 `returnTo`를 주었고 그 업무의 권한이 남아 있으면 첫 화면 대신 그 화면으로 간다. 같은 조회가 또 거절되면 되풀이하지 않고 오류로 보인다. 조회 훅이 맡으므로 화면은 따로 하지 않는다.
@@ -132,7 +178,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 서버의 거절 | `command.state`가 `rejected`이면 `code`로 갈라 `rejected`에 안내를 준다. 403이면 화면이 `restartEntry`를 부른다. 앱 관리자가 센터에 들어가지 않고 하는 변경은 `features/platform/centers`의 `restartFromList(알림)`을 부른다 |
 | 409 `STATE_CHANGED` | 센터 화면에서는 `const check = useSuspendedCheck(command.state)`가 정지부터 확인한다. 센터 밖 화면(센터 정지·복구, 최고 관리자 발급)은 자기 조회로 확인한다. 거기서 쓰면 묻지 않고 `active`다. `rejected`에는 `suspendedNotice(check, 말, 그 화면의 까닭)`을 준다. 확인하는 중, 확인 실패와 "다시 확인", 정지의 문구가 들어 있다. 적은 것이 없는 화면(삭제, 회수)은 `{ noInput: true }`를 더한다. `check.result`가 `active`면 정해진 조회를 다시 읽는다. 여는 버튼과 같은 화면의 변경 버튼은 `check.blocks`와 `!canWrite(center)`로 막는다. 확인하지 못한 채 창을 닫을 수 있으므로 창 밖에도 같은 안내를 `CommandNotice`로 보이고, `check.blocks`이면 `noticeLine(안내)`를 `FormBar`의 `note`에 준다. 본보기는 시험용 화면의 `IssueForm`이다. 적던 입력은 그대로 있고 `canWrite`와 상단 안내가 함께 바뀐다 |
 | 끝난 뒤 남기지 않을 자료 | 변경의 `forget`. 끝난 것을 알면 화면을 떠났어도 `rereads`보다 먼저 불린다. 거절한 신청자의 정보처럼 더 볼 수 없는 것을 캐시에서 지운다. `label.name`에도 그 사람의 이름을 넣지 않는다. 본보기는 `features/requests` |
-| 센터 밖에서 하는 변경 | 앱 관리자의 센터 생성·수정·정지·복구와 최고 관리자 발급·초기화다. `command-target.ts`의 `FROM_OUTSIDE`에 있으면 처리 중에 다른 센터로 들어가도 결과를 받는다. 고른 센터의 이름이나 정지가 바뀌면 `forget`에서 `changeChosenCenter`로 상단 바를 맞춘다. 결과를 모를 때 운영자 대신 다른 곳을 보라고 하려면 `lastResort`를 준다 |
+| 센터 밖에서 하는 변경 | 앱 관리자의 센터 생성·수정·정지·복구와 최고 관리자 발급·초기화다. `command-target.ts`의 `FROM_OUTSIDE`에 있으면 처리 중에 다른 센터로 들어가도 결과를 받는다. 고른 센터의 이름이나 정지가 바뀌면 `forget`에서 `changeChosenCenter`로 상단 바를 맞춘다. 앱 관리자가 운영자라 결과를 모를 때 운영자에게 묻게 하지 않는다. `lastResort`에 `center-text.ts`의 `CHECK_RECORDS`를 준다 |
 | 앱 관리자 사유 | `ConfirmDialog`의 `needsReason`. `onRun`이 다듬은 사유를 받는다. 직원도 적는 창은 `staffReason`을 준다. 앱 관리자용 안내가 빠지고, `needsReason`이 아니면 비워도 된다 |
 | 창을 연 뒤에 읽는 내용 | `ConfirmDialog`의 `reading`. 주는 동안 읽는 중이나 읽지 못함만 보이고 실행 버튼이 없다. 폼을 다시 받을 때마다 `stage`를 다른 값으로 준다. 늦은 답을 기다리며 거듭 누른 것이 방금 나온 실행 버튼을 누르지 않는다. 내용과 생기는 일 사이에 둘 것은 `children`, 그것 때문에 실행을 막으면 까닭의 id를 `blockedBy`에 준다. 본보기는 `features/bookings` |
 
@@ -177,7 +223,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 
 1. `src/app/routes.tsx`에서 그 주소의 `notOpen(...)`을 화면으로 바꾼다. 로그인, 역할, 센터, 권한은 이미 막혀 있어 화면이 따로 보지 않는다. 막힌 화면은 그려지지 않으므로 조회도 나가지 않는다. 필요한 권한은 `need([...], [...])`로 묶는다. 같은 권한을 라우트의 `handle`에도 적어 두므로, 볼 수 없는 화면에서는 메뉴가 그 업무를 강조하지 않는다(`use-menu.ts`).
 2. 메뉴에 있는 화면이면 `src/frame/menu.ts`에서 그 줄의 `ready`를 켠다. PC 메뉴, 하위 메뉴, 옆 메뉴, 탭, `전체`가 모두 이 표에서 나온다.
-3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목(h1)에는 `useScreenTitle`을 준다. 목록과 상세를 함께 그리는 화면은 상세일 때 false를 넘긴다. 목록으로 돌아오면 보던 자리 그대로 제목이 초점을 받는다. 날짜나 검색 칸처럼 목록에서 쓰던 것이 그대로 보이면 초점을 옮기지 않는다.
+3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목은 `ScreenTitle`로 쓰고 `useScreenTitle`이 준 ref를 준다. 이 제목의 글이 문서 제목("수업 일정 · 관리자 웹")도 되므로 회원이나 센터의 이름을 넣지 않는다. 목록과 상세를 함께 그리는 화면은 상세일 때 false를 넘긴다. 목록으로 돌아오면 보던 자리 그대로 제목이 초점을 받는다. 날짜나 검색 칸처럼 목록에서 쓰던 것이 그대로 보이면 초점을 옮기지 않는다.
 
 | 할 일 | 쓰는 것 |
 |---|---|
@@ -187,12 +233,13 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | `StateBlock`의 `kind`. 이미 흰 판 안에 두면 `inPanel`을 준다 |
 | 결과 알림 | `showToast(글)`. 앞의 알림을 바로 바꾸고 4초 뒤나 센터를 바꿀 때 사라진다. 창이 열려 있으면 그 위에 뜬다. 600px 아래에서는 화면 아래에 고정된 버튼 줄 바로 위로 올라간다(U111). `FormBar`와 창의 버튼 줄은 이미 그렇고, 고정 줄을 새로 만들면 `data-bottom-bar`를 붙인다. 차례로 보이는 `queueToast`는 훅만 쓴다 |
 | 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다. `routes.tsx`의 두 줄에 같은 컴포넌트를 `key` 없이 두어야 돌아왔을 때 목록의 검색어와 스크롤 자리가 남는다 |
+| 상세의 제목 | `DetailTitle`. 목록 옆에 있으면 h2, 상세만 보이는 좁은 화면에서는 h1이 된다. 이름을 보여도 된다. 상세의 문서 제목은 `SplitView`의 `detailLabel`이므로 여기에는 이름을 넣지 않는다 |
 | 상세의 뒤로 가기 | `<DetailBack to={목록 주소} label="회원 목록으로" />`를 상세일 때만 그린다. 상단 바 왼쪽에 들어가고 1024px부터는 보이지 않는다. 휴대폰에서 하단 탭을 숨기는 수업 상세만 `hideTabs`를 준다 |
 | 목록의 한 줄 | `ListRow` 안에 `RowLink` 하나. 휴대폰은 카드, 600px부터는 구분선 있는 줄이고 줄 어디를 눌러도 열린다 |
 | 긴 목록 | `Paged`. `resetKey`에 조회 조건을 이어 준다. 조건이 바뀌면 처음 수로 돌아가고, 다시 읽기만 하면 펼친 만큼 남는다. 뒤로 왔을 때 보던 수를 되돌리려면 `onShow`로 받아 두었다가 `start`로 준다(`features/history`). 받은 배열과 보일 수가 그대로면 같은 배열을 주므로 줄을 `memo`로 그릴 수 있다 |
 | 서버가 나눠 주는 목록 | `usePlatformPages`. 처음부터 읽을 때마다 새 번호를 준다. 이어 보기와 처음부터 다시 읽기, 실패를 따로 알려 준다(`features/account`). `rows`는 읽은 것이 바뀔 때만 새 배열이라, 줄이 많으면 그것으로 `useMemo`나 `memo`를 쓴다 |
 | 기간과 조건 고르기 | `PeriodFilter` 안에 `FilterSlot`. 기간의 검사는 `src/forms/period.ts`의 `addPeriodProblems`다. 처리 이력과 로그인 및 활동 기록이 함께 쓴다 |
-| 상세의 구역 | `Panel`. 예약이나 명단처럼 줄이 이어지면 `rows`를 준다. 휴대폰에서 그 줄들은 카드다 |
+| 상세와 폼의 구역 | `Panel`. 판 없이 제목만 두면 `SectionTitle`이다. 단계는 스스로 정하므로 h2나 h3를 직접 쓰지 않는다. 예약이나 명단처럼 줄이 이어지면 `rows`를 준다. 휴대폰에서 그 줄들은 카드다 |
 | 휴대폰 카드를 펼치는 이름 | `ExpandButton`. 600px부터는 보이지 않으므로 이름을 글자로 따로 둔다 |
 | 날짜와 시각 | `src/lib/datetime.ts`. 한국 시간으로 보이고 계산한다. PC 시계는 읽지 않으므로 오늘은 서버의 `today`를 준다. 응답에 `today`가 없는 처리 이력과 로그인 및 활동 기록만 `useKoreanToday`로 PC 시계의 한국 날짜를 쓴다. 없는 날짜를 주면 예외가 나므로 주소에서 읽은 날짜는 먼저 확인한다 |
 | 번호 | `phoneLabel` |
@@ -213,6 +260,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 ## 모양
 
 - 값은 `src/styles/tokens.css`, Tailwind 이름은 `src/styles/theme.css`에 있다. 화면 코드는 `bg-gym-accent`, `text-gym-body-15`, `p-gym-16`, `rounded-gym-full`처럼 `gym-`이 붙은 이름을 쓴다.
+- 이름처럼 사람이 적은 글에는 `whitespace-nowrap`을 주지 않는다. 띄어쓰기 없이 길면 화면을 옆으로 민다. 짧을 때 줄 가운데에서 끊기지 않게 하려면 `inline-block max-w-full`을 준다. 시험은 `e2e/long-names.spec.ts`다.
 - 폭 기준은 `sm` 600px, `lg` 1024px, `xl` 1280px 셋뿐이다. `md`와 `2xl`은 없어서 써도 아무 일도 일어나지 않는다.
 - shadcn 부품은 `npx shadcn add <이름>`으로 `src/ui/shadcn/`에 넣는다. 넣은 파일은 고치지 않는다.
 - 글꼴 Gothic A1의 라이선스 `public/licenses/GothicA1-OFL.txt`는 빌드 결과물에 함께 실어야 하므로 지우지 않는다.

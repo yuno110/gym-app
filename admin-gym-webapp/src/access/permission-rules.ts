@@ -24,7 +24,7 @@ export const PERMISSION_RULES: readonly Rule[] = [
   { id: 'booking_manage', name: '예약 관리', group: '회원과 예약', needs: ['member_read'] },
   { id: 'pass_read', name: '수강권 조회', group: '수강권과 이력', needs: ['member_read'] },
   { id: 'pass_manage', name: '수강권 관리', group: '수강권과 이력', needs: ['member_read', 'pass_read'] },
-  { id: 'history_read', name: '관리자 활동 이력 조회', group: '수강권과 이력', needs: ['member_read', 'pass_read'] },
+  { id: 'history_read', name: '처리 이력 조회', group: '수강권과 이력', needs: ['member_read', 'pass_read'] },
   { id: 'notice_read', name: '공지 조회', group: '공지', start: true },
   { id: 'notice_manage', name: '공지 관리', group: '공지', needs: ['notice_read'] },
 ]

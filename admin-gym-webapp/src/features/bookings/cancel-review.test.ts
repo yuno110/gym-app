@@ -74,7 +74,11 @@ test.each([
 test('정지 중에는 빈자리 안내 대신 자동 확정이 멈춘다고 알린다', () => {
   const lines = cancelEffects(review(), { times: times('2027-01-12T10:00:00Z'), suspended: true, byAppAdmin: true })
   expect(lines).toHaveLength(7)
-  expect(lines[4]).toMatch(/^센터 정지 중에는/)
+  expect(lines.slice(4)).toEqual([
+    '센터 정지 중에는 빈자리가 나도 대기자가 자동으로 확정되지 않아요. 대기 순서는 그대로예요.',
+    '정지 중에도 취소 마감이 되면 남은 대기는 끝나고 대기 종료 알림이 가요.',
+    '복구하면 취소 마감 전인 수업만 기존 순서대로 다시 확인해 확정해요.',
+  ])
   expect(lines.join()).not.toMatch(/대기 1순위/)
 })
 

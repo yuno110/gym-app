@@ -9,6 +9,7 @@ import { dropRefusedInput, readRefusedInput } from '@/forms/refused-input'
 import { DetailBack } from '@/frame/DetailBack'
 import { ActionLink } from '@/ui/ActionLink'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { templateScreen, type Template, type TemplateForm } from './template-form'
@@ -86,7 +87,8 @@ function EditTemplate({ classTemplateId }: { classTemplateId: string }) {
             <StateBlock
               kind="empty"
               icon={FileText}
-              title="이미 지워진 템플릿이에요"
+              title="이 템플릿을 찾을 수 없어요"
+              lines={['지워졌거나 주소가 잘못됐어요.']}
               action={<ActionLink to={`/centers/${centerId}/class-templates`}>템플릿 목록으로</ActionLink>}
             />
           ) : (
@@ -105,9 +107,7 @@ function Screen({ title, titleRef, children }: ScreenProps) {
   return (
     <FormPane>
       <DetailBack to={`/centers/${centerId}/class-templates`} label="템플릿 목록으로" />
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        {title}
-      </h1>
+      <ScreenTitle ref={titleRef}>{title}</ScreenTitle>
       {children}
     </FormPane>
   )

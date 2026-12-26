@@ -39,7 +39,7 @@ const R = expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown as string
 const TAKEN = '이미 쓰는 아이디예요. 다른 아이디를 입력해 주세요.'
 const LOST = '생성됐는지 확인하지 못했어요. 다시 생성하지 마세요.'
 const HOLD_OFF =
-  '계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.'
+  '계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영 기록을 확인해 주세요.'
 const HAS_HEAD = '이 센터에는 이미 최고 관리자가 있어요'
 const EFFECTS = [
   '이 센터가 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.',
@@ -143,7 +143,7 @@ test('취소와 뒤로는 온 곳으로 간다. 적은 것이 있으면 먼저 �
   await loginId.fill('example-head-c6')
   await page.setViewportSize({ width: 1023, height: 800 })
   await page.getByRole('link', { name: '센터 상세로' }).click()
-  await leaveTo(page, page.getByRole('heading', { name: C6.name, level: 2 }), '입력한 내용이 사라져요')
+  await leaveTo(page, page.getByRole('heading', { name: C6.name }), '입력한 내용이 사라져요')
   await expect(page).toHaveURL('/platform/centers/c6')
   await move(page, HEAD_NEW)
   await expect(page.getByRole('link', { name: '계정 목록으로' })).toHaveAttribute('href', ACCOUNTS_PATH)
@@ -154,7 +154,7 @@ test('정지한 센터에도 만들 수 있고, 복구할 때까지 등록 신�
   await openAsAppAdmin(page, server, { path: HEAD_NEW })
   const asks = await askHead(page, 'c9', headId('c9'))
   await expect(asks.getByRole('listitem')).toHaveText([
-    EFFECTS[0]!,
+    '이 센터가 회원 앱에서 검색돼요.',
     '지금은 정지된 센터라, 복구할 때까지 등록 신청은 받지 않아요.',
     EFFECTS[1]!,
   ])
@@ -393,7 +393,7 @@ test('AW-75 new-unknown: 아이디를 바꿔도 그 센터만 막고, 다른 센
   await center.selectOption('c6')
   await isBlocked(submit)
   await form.getByRole('link', { name: '취소' }).click()
-  await leaveTo(page, page.getByRole('heading', { name: C6.name, level: 2 }), '입력한 내용이 사라져요')
+  await leaveTo(page, page.getByRole('heading', { name: C6.name }), '입력한 내용이 사라져요')
   await move(page, FROM_C6)
   await expect(alert(page, LOST)).toBeVisible()
   await isBlocked(submit)
@@ -568,7 +568,7 @@ test('만드는 중에 떠나 센터 상세를 보고 있으면, 끝난 때 발�
   await held.arrived
   await move(page, '/platform/centers/c6')
   await handStops(page)
-  await leaveTo(page, page.getByRole('heading', { name: C6.name, level: 2 }), '처리 중인 일이 있어요')
+  await leaveTo(page, page.getByRole('heading', { name: C6.name }), '처리 중인 일이 있어요')
   const detail = page.getByRole('region', { name: '센터 상세' })
   const row = page.getByRole('region', { name: '센터 목록' }).getByRole('listitem').filter({ hasText: C6.name })
   await expect(detail.locator('header')).toContainText('최고 관리자 미발급')

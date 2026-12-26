@@ -18,6 +18,7 @@ import { FullPane } from '@/ui/FullPane'
 import { IconButton } from '@/ui/IconButton'
 import { Paged } from '@/ui/Paged'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { historySchema, type HistoryForm } from './history-form'
@@ -102,9 +103,7 @@ function HistoryScreen({ placeKey }: { placeKey: string }) {
   return (
     <FullPane>
       <header className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          처리 이력
-        </h1>
+        <ScreenTitle ref={titleRef}>처리 이력</ScreenTitle>
         <IconButton tone="surface" icon={RotateCw} label="처리 이력 다시 읽기" onClick={reread} />
       </header>
       <PeriodFilter

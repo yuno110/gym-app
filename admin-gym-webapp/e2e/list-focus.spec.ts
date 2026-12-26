@@ -216,7 +216,7 @@ function centerMenu(page: Page) {
 }
 
 const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1, includeHidden: true })
-const detailTitle = (page: Page) => page.getByRole('heading', { level: 2 }).first()
+const detailTitle = (page: Page) => page.getByRole('region', { name: /상세$|^신청 검토$/ }).getByRole('heading').first()
 
 const rowLinks = (page: Page, title: string) =>
   page.getByRole('region', { name: title }).getByRole('listitem').getByRole('link')

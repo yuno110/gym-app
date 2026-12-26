@@ -8,6 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:phone": "node phone/start.ts",
+    "phone:cert": "node phone/cert.ts",
+    "phone:send": "node phone/send-cert.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",

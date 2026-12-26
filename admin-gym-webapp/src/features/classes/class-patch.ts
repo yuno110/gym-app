@@ -100,6 +100,8 @@ export type EditFill = {
    * 종료가 2000년보다 앞이다.
    */
   endKept: boolean
+  /** 칸의 종료는 직접 고친 것이다. 시작을 옮겨 종료를 다시 채우면 풀린다. */
+  endTyped: boolean
   /** 시작을 옮기지 않았을 때의 네 시각. 직접 고친 값도 있다. 시작을 되돌리면 이 값으로 돌아온다. */
   clocks: Clocks
 }
@@ -128,26 +130,32 @@ export function followEdit(
   if (isClock(changed)) return { fill: { ...fill, clocks: clocksOf(form) } }
   const startsAt = startOf(form, cls)
   if (changed === 'endDate' || changed === 'endTime') {
-    if (!startsAt) return { fill: { ...fill, endKept: true } }
+    const typed = { ...fill, endTyped: true }
+    if (!startsAt) return { fill: { ...typed, endKept: true } }
     const minutes = lengthOf(form)
-    return { fill: minutes === null ? fill : { ...fill, minutes, endKept: false } }
+    return { fill: minutes === null ? typed : { ...typed, minutes, endKept: false } }
   }
   if (changed !== 'startDate' && changed !== 'startTime') return { fill }
   if (!startsAt) return { fill }
   const clocks = isStartMoved(form, cls) ? clocksOf(movedClocks(cls, startsAt), toField) : fill.clocks
   const minutes = fill.endKept ? null : (fill.minutes ?? lengthOf(classEditForm(cls)))
-  return { fill, set: { ...(minutes !== null && endAfter(form.startDate, form.startTime, minutes)), ...clocks } }
+  if (minutes === null) return { fill, set: clocks }
+  return {
+    fill: { ...fill, endTyped: false },
+    set: { ...endAfter(form.startDate, form.startTime, minutes), ...clocks },
+  }
 }
 
 /**
  * 지금 저장된 수업에 고치던 것을 얹는다. 화면을 열 때와, 적는 사이 수업을 새로 읽었을 때 쓴다.
  * 고치지 않은 칸은 새 값이 된다. 그사이 예약이나 대기가 생겼으면 잠기는 칸의 고친 값은 버린다.
  * before는 새로 읽기 전의 기준이다. 시작이 틀려 길이를 셀 수 없어도 종료를 고친 것을 이어 간다.
+ * 권한을 다시 확인하고 돌아온 화면에는 endTyped만 있다.
  */
 export function applyChanges(
   changes: Partial<ClassEditForm>,
   cls: AdminClass,
-  before?: EditFill,
+  before?: Pick<EditFill, 'endTyped'> & Partial<EditFill>,
 ): { form: ClassEditForm; fill: EditFill } {
   const base = classEditForm(cls)
   const { title, description, instructorName, visibility } = changes
@@ -168,6 +176,7 @@ export function applyChanges(
     fill: {
       minutes,
       endKept: (timed && (before?.endKept ?? false)) || (minutes ?? lengthOf(base)) === null,
+      endTyped: timed && (before?.endTyped ?? false),
       clocks: clocksOf(moved ? base : form),
     },
   }
@@ -291,10 +300,12 @@ export function changeFacts(patch: ClassPatch, cls: AdminClass): Fact[] {
   return facts
 }
 
-/** 저장하면 생기는 일. 서버는 수업 수정의 알림을 만들지 않는다. */
-export const changeEffects = (patch: ClassPatch): string[] => [
+/** 저장하면 생기는 일. 서버는 수업 수정의 알림을 만들지 않는다. 저장한 뒤 미노출이면 회원 앱에는 바뀐 내용도 보이지 않는다. */
+export const changeEffects = (patch: ClassPatch, cls: AdminClass): string[] => [
   ...(patch.isVisible === false ? ['회원 앱의 수업 목록에서 사라져요.'] : []),
-  '회원에게 수정 알림은 가지 않아요. 회원 앱에는 바뀐 내용이 보여요.',
+  (patch.isVisible ?? cls.isVisible)
+    ? '회원에게 수정 알림은 가지 않아요. 회원 앱에는 바뀐 내용이 보여요.'
+    : '회원에게 수정 알림은 가지 않아요.',
 ]
 
 /**

@@ -46,9 +46,12 @@ test('활동 이름은 변경 36개와 조회 23개이고, 조회는 끝에 한 
 test('로그인 이름은 15개이고 겹치지 않는다', () => {
   const names = Object.values(LOGIN_OPERATIONS)
   expect(new Set(names).size).toBe(15)
-  // QR만 영문이다.
-  for (const name of names) expect(name.replace('QR', '')).not.toMatch(/[a-z_]/i)
+  // QR과 OTP만 영문이다.
+  for (const name of names) expect(name.replace(/QR|OTP/, '')).not.toMatch(/[a-z_]/i)
   expect(loginName('login_otp')).toBe('번호 확인(로그인)')
+  expect(['replace_start', 'replace_confirm', 'replace_cancel', 'replace_lock'].map(loginName)).toEqual([
+    'OTP 다시 등록 시작', 'OTP 다시 등록 완료', 'OTP 다시 등록 취소', 'OTP 다시 등록 잠김',
+  ])
 })
 
 test('모르는 이름은 서버의 값을 보이지 않는다', () => {

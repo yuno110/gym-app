@@ -6,6 +6,7 @@ import { genderLabel } from '@/lib/gender'
 import { phoneLabel } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { Chip } from '@/ui/Chip'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { StateBlock } from '@/ui/StateBlock'
@@ -34,13 +35,9 @@ export function MemberDetail({ memberId }: { memberId: string }) {
       <header className={member ? 'flex items-start justify-between gap-gym-12' : 'sr-only'}>
         <div className={cn('flex min-w-0 flex-1 flex-col gap-gym-4 pt-gym-4', isFetching && 'opacity-50')}>
           <div className="flex flex-wrap items-center gap-x-gym-12 gap-y-gym-4">
-            <h2
-              ref={titleRef}
-              tabIndex={-1}
-              className="text-gym-heading-20 font-extrabold text-balance sm:text-gym-title-26"
-            >
+            <DetailTitle ref={titleRef} className="text-balance">
               {member?.name ?? '회원 상세'}
-            </h2>
+            </DetailTitle>
             {member && <Chip tone={STATUS_CHIP[member.status].tone}>{STATUS_CHIP[member.status].label}</Chip>}
           </div>
           {member && <Facts member={member} />}

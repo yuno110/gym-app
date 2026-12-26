@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
 let shownBefore = false
-/** 가장 나중에 나온 화면이나 상세의 제목 */
-let latest: HTMLElement | null = null
+/** 가장 나중에 나온 화면이나 상세의 제목. 폭이 바뀌면 태그가 달라질 수 있어 요소가 아니라 ref를 둔다. */
+let latest: RefObject<HTMLElement | null> | null = null
 
 /**
- * 화면이 바뀌면 제목으로 초점을 옮긴다. 제목에 ref와 tabIndex={-1}을 준다.
+ * 화면이 바뀌면 제목으로 초점을 옮긴다. ScreenTitle이나 DetailTitle에 ref로 준다.
  * 앱을 열고 처음 보이는 화면에서는 옮기지 않는다. 처음부터 초점을 다른 곳에 두는 화면은 false를 넘긴다.
  * 목록과 상세를 함께 그리는 화면은 상세일 때 false를 넘긴다. 목록으로 돌아와 true가 되면 제목이 초점을 받는다.
  * 목록의 칸이나 줄을 쓰던 채로 돌아왔으면 그 자리에 둔다. 날짜나 검색어를 이어 칠 수 있어야 한다.
@@ -19,7 +19,7 @@ export function useScreenTitle(focusTitle = true) {
     const isBack = before.current !== focusTitle
     before.current = focusTitle
     shownBefore = true
-    latest = ref.current
+    latest = ref
     // 돌아온 목록은 보던 자리에 그대로 있어야 한다.
     if (focusTitle && (isBack ? !keepsFocus(ref.current) : !isFirst)) ref.current?.focus({ preventScroll: isBack })
   }, [focusTitle, isFirst])
@@ -37,8 +37,8 @@ function keepsFocus(title: HTMLElement | null) {
 
 /** 보던 화면의 제목에 초점을 둔다. 그 제목이 이미 없으면 false다. */
 export function focusLatestTitle(): boolean {
-  if (!latest?.isConnected) return false
-  latest.focus({ preventScroll: true })
+  if (!latest?.current) return false
+  latest.current.focus({ preventScroll: true })
   return true
 }
 

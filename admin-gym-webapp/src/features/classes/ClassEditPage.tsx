@@ -25,13 +25,14 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useOpeningPress } from '@/ui/use-opening-press'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { dropClassChanges, keepClassChanges, readClassChanges } from './class-edit-draft'
+import { dropClassChanges, keepClassChanges, readClassChanges, type KeptChanges } from './class-edit-draft'
 import { typeChoice, type TypeChoice } from './class-form'
 import {
   applyChanges,
@@ -82,8 +83,9 @@ const CLOCK_NOTE = {
   moved:
     '종료를 같은 길이로 다시 채웠어요. 아래 네 시각은 시작과 같은 간격으로 옮겨져요. 따로 고치려면 저장한 뒤 다시 수정해 주세요.',
   still: '시작을 옮기면 종료를 같은 길이로 다시 채우고, 아래 네 시각도 같은 간격으로 옮겨요.',
-  // 시작이 틀린 동안 종료를 직접 고쳐, 시작을 바꿔도 종료를 다시 채우지 않는다.
+  // 종료는 직접 고친 값이라 다시 채웠다고 하지 않는다.
   keptMoved: '아래 네 시각은 시작과 같은 간격으로 옮겨져요. 따로 고치려면 저장한 뒤 다시 수정해 주세요.',
+  // 시작이 틀린 동안 종료를 직접 고쳐, 시작을 바꿔도 종료를 다시 채우지 않는다.
   keptStill: '시작을 옮기면 아래 네 시각도 같은 간격으로 옮겨요.',
 }
 const OVER = { closed: '폐강한 수업은 수정할 수 없어요', ended: '끝난 수업은 수정할 수 없어요' }
@@ -172,9 +174,7 @@ type TitleRef = RefObject<HTMLHeadingElement | null>
 function Title({ titleRef, cls }: { titleRef: TitleRef; cls?: AdminClass }) {
   return (
     <header className={cn('min-w-0', !cls && 'sr-only')}>
-      <h2 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold sm:text-gym-title-26">
-        수업 수정
-      </h2>
+      <DetailTitle ref={titleRef}>수업 수정</DetailTitle>
       {cls && (
         <p className="text-gym-muted">
           <strong>{cls.title}</strong> ·{' '}
@@ -189,8 +189,8 @@ function Title({ titleRef, cls }: { titleRef: TitleRef; cls?: AdminClass }) {
 
 type FormProps = Pick<ReturnType<typeof useEditedClass>, 'isFetching' | 'reload' | 'reread'> & {
   cls: AdminClass
-  /** 권한을 다시 확인하기 전에 고치던 칸 */
-  restored: Partial<ClassEditForm> | undefined
+  /** 권한을 다시 확인하기 전에 고치던 것 */
+  restored: KeptChanges | undefined
   /** 폐강했거나 끝나 폼을 거둔다. */
   over: ReturnType<typeof overOf>
   detail: Place
@@ -207,12 +207,12 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
   const { classId } = cls
   const navigate = useNavigate()
 
-  const [start] = useState(() => applyChanges(restored ?? {}, cls))
+  const [start] = useState(() => applyChanges(restored?.changes ?? {}, cls, restored))
   const fill = useRef(start.fill)
-  const [endKept, setEndKept] = useState(start.fill.endKept)
+  const [{ endKept, endTyped }, setShownFill] = useState(start.fill)
   const refill = useCallback((next: EditFill) => {
     fill.current = next
-    setEndKept(next.endKept)
+    setShownFill(next)
   }, [])
   const { clearErrors, control, getValues, handleSubmit, setFocus, setValue, subscribe } = useForm<ClassEditForm>({
     resolver: zodResolver(editSchema(cls)),
@@ -305,7 +305,7 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
   const block = useCommandBlock({ operation: 'update_class', centerId, input: { classId } })
   const handling = state.kind === 'rejected' ? errorHandling(state.code) : null
   const recheck = useEffectEvent(() => {
-    keepClassChanges(centerId, classId, changes)
+    keepClassChanges(centerId, classId, { changes, endTyped })
     dropCenterQueries()
     restartEntry({
       path: `classes/${classId}/edit${detail.search}`,
@@ -369,7 +369,8 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
   // 연도를 치는 중간의 0002년 같은 값으로는 종료와 네 시각을 채우지 않는다.
   const hasStart = startOf(form, cls) !== ''
   const heads = [...(asked?.past ? [PAST[asked.past]] : []), ...(asked?.long ? [TOO_LONG] : [])]
-  const note = endKept ? (moved ? 'keptMoved' : 'keptStill') : moved && hasStart ? 'moved' : 'still'
+  const movedNote = endTyped ? 'keptMoved' : 'moved'
+  const note = endKept ? (moved ? 'keptMoved' : 'keptStill') : moved && hasStart ? movedNote : 'still'
 
   return (
     <>
@@ -489,7 +490,7 @@ function EditForm({ cls, restored, over, isFetching, reload, reread, detail, add
         words={SAVE}
         heads={heads.length > 0 ? heads : undefined}
         facts={asked ? changeFacts(asked.patch, asked.cls) : undefined}
-        effects={asked ? { title: '저장하면', lines: changeEffects(asked.patch) } : undefined}
+        effects={asked ? { title: '저장하면', lines: changeEffects(asked.patch, asked.cls) } : undefined}
         rejected={refused}
         howToCheck={HOW_TO_CHECK}
         finalFocus={() => (over ? titleRef.current : true)}

@@ -99,7 +99,7 @@
     <div data-if="pick.block" data-use="block" data-with="block: pick.block"></div>
     <ul class="pick-list" data-if="pick.rows"><li data-each="t : pick.rows"><button type="button" class="pick-row" data-act="pick-choose" data-attr="data-arg: t.id; data-key: t.key"><span class="choice-name" data-text="t.name"></span><span class="row-sub"><span data-text="t.title"></span> · <span class="nowrap" data-text="t.length"></span></span></button></li></ul>
     <p data-if="pick.over">지금 입력한 종류, 제목, 설명, 강사, 정원, 대기 정원, 노출 여부가 템플릿의 값으로 바뀌어요. 종료 시각도 다시 계산해요.</p>
-    <p data-if="pick.over">날짜와 시작 시각은 그대로 둬요.</p>
+    <p data-if="pick.over">시작 날짜와 시각은 그대로 둬요.</p>
   </div>
   <div class="dialog-foot" data-if="!pick.over"><button type="button" class="btn btn--neutral wide-only" data-act="pick-close">닫기</button><a class="btn" data-attr="href: pick.manage">템플릿 관리</a></div>
   <div class="dialog-foot" data-if="pick.over"><button type="button" class="btn btn--neutral" data-act="pick-back">돌아가기</button><button type="button" class="btn btn--primary" data-act="pick-use" data-key="pick-use">불러오기</button></div>
@@ -337,10 +337,10 @@ function newView(ctx, u, perms, readOnly) {
     form: Form.model(ctx, "open", openDefs(type.def)),
     page: {
       source: u.source ? (u.source.tpl ? `템플릿 "${u.source.tpl}"에서 불러왔어요` : `수업 "${u.source.copy}"의 내용으로 채웠어요`) : null,
-      notes: [u.gone && { tone: "notice--warn", role: "alert", title: "고른 템플릿이 이미 지워졌어요", text: "직접 입력하거나 다른 템플릿을 불러와 주세요." }, lost && { tone: "notice--warn", role: "alert", id: "open-lost", title: Frame.unsure.text("개설"), text: "수업 일정에서 같은 시각과 제목의 수업이 생겼는지 확인해 주세요.", act: "check", actLabel: "일정에서 확인" }].filter(Boolean),
+      notes: [u.gone && { tone: "notice--warn", role: "alert", title: "고른 템플릿을 찾을 수 없어요", text: "직접 입력하거나 다른 템플릿을 불러와 주세요." }, lost && { tone: "notice--warn", role: "alert", id: "open-lost", title: Frame.unsure.text("개설"), text: "수업 일정에서 같은 시각과 제목의 수업이 생겼는지 확인해 주세요.", act: "check", actLabel: "일정에서 확인" }].filter(Boolean),
       typeBlock: type.block, back, key: "ask-" + id, blocked: readOnly || lost || !!whyText || null, why: readOnly ? "suspend-note" : lost ? "open-lost" : whyText ? "bar-why" : null, whyText,
       endNote: !t.len ? "종료 날짜는 시작 날짜와 같게 채워요. 자정을 넘기면 바꿔 주세요." : t.fixed ? "종료를 직접 고쳐서 시작을 바꿔도 따라 바뀌지 않아요." : startOf(v) ? `시작에서 ${len} 뒤로 채웠어요.` : `시작을 고르면 종료를 ${len} 뒤로 채워요.`,
-      tips: ["예약 오픈, 예약 마감, 취소 마감, 시작 전 알림 시각은 개설할 때의 센터 설정으로 정해져요. 개설한 뒤 수업 상세에서 볼 수 있어요.", "노출로 개설하면 회원 앱에 바로 보여요. 예약 오픈 시각이 이미 지났으면 바로 예약을 받아요.", "값을 확인한 뒤에 열고 싶으면 미노출로 개설하고, 예약이 생기기 전에 수정에서 노출로 바꿔 주세요."]
+      tips: ["예약 오픈, 예약 마감, 취소 마감, 시작 전 알림 시각은 개설할 때의 예약 규칙으로 정해져요. 개설한 뒤 수업 상세에서 볼 수 있어요.", "노출로 개설하면 회원 앱에 바로 보여요. 예약 오픈 시각이 이미 지났으면 바로 예약을 받아요.", "값을 확인한 뒤에 열고 싶으면 미노출로 개설하고, 예약이 생기기 전에 수정에서 노출로 바꿔 주세요."]
     }
   };
   const dialogs = [];
@@ -358,7 +358,7 @@ function newView(ctx, u, perms, readOnly) {
       /* 지난 시각이어도 막지 않는다. 지금은 확인창을 연 때다(U84) */
       heads: startOf(v) < Sample.NOW_TEXT ? [{ tone: "notice--warn", title: "이미 지난 시각이에요. 날짜와 시각을 확인해 주세요." }] : null,
       facts: [["수업", [c.title, ClassFields.typeText(c.typeId)]], ["강사", [c.coach.trim() || "미입력"]], ["일시", [range(startOf(v), endOf(v))]], ["정원", [`${c.cap.toLocaleString("ko-KR")}명`]], ["대기 정원", [ClassFields.waitText(c.waitCap)]], ["노출", [c.hidden ? "미노출" : "노출"]]].map(([name, lines]) => ({ name, lines })),
-      effects: ["예약과 알림 시각은 지금 센터 설정으로 정해져요.", c.hidden ? "회원 앱에는 보이지 않아요. 예약이 생기기 전에 수정에서 노출로 바꿀 수 있어요." : "회원 앱에 바로 보여요. 예약 오픈 시각이 지났으면 바로 예약을 받아요."],
+      effects: ["예약과 알림 시각은 지금 예약 규칙으로 정해져요.", c.hidden ? "회원 앱에는 보이지 않아요. 예약이 생기기 전에 수정에서 노출로 바꿀 수 있어요." : "회원 앱에 바로 보여요. 예약 오픈 시각이 지났으면 바로 예약을 받아요."],
       rejects: { invalid: { title: "개설하지 못했어요", text: "시각, 정원, 글자 수를 다시 확인해 주세요. 입력한 내용은 그대로 있어요." } },
       unknown: "수업 일정에서 같은 시각과 제목의 수업이 생겼는지 확인해 주세요." }));
     dialogs.push("confirm-dialog");
@@ -408,7 +408,7 @@ function editView(ctx, u, perms, readOnly) {
     const others = [["type", "종류"], ["title", "제목"], ["text", "설명"], ["coach", "강사"]].filter(([k]) => keys.includes(k)).map(x => x[1]);
     if (others.length) facts.push({ name: "함께 저장", lines: [others.join(", ")] });
     Object.assign(model, Confirm.model(ctx, { ...spec, title: "바뀐 내용을 저장할까요?", facts,
-      effects: [keys.includes("shown") && v.shown === "hidden" ? "회원 앱의 수업 목록에서 사라져요." : null, "회원에게 수정 알림은 가지 않아요. 회원 앱에는 바뀐 내용이 보여요."].filter(Boolean) }));
+      effects: [keys.includes("shown") && v.shown === "hidden" ? "회원 앱의 수업 목록에서 사라져요." : null, v.shown === "hidden" ? "회원에게 수정 알림은 가지 않아요." : "회원에게 수정 알림은 가지 않아요. 회원 앱에는 바뀐 내용이 보여요."].filter(Boolean) }));
     dialogs.push("confirm-dialog");
   }
   return { template: "screen-class-edit", model, dialogs, sub: "수업 일정", frame };

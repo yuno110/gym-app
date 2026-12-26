@@ -4,8 +4,18 @@ import { useCommands } from '@/command/command-store'
 import { ActionButton } from '@/ui/ActionButton'
 import { DIALOG_BUTTON } from '@/ui/dialog-look'
 import { SmallDialog } from '@/ui/SmallDialog'
-import { hasOtherInput, hasRunningHere, leaveNow, losesPassword, mustAsk, useLeaving } from './leave-state'
+import { hasOtherInput, hasRunningHere, leaveNow, losesPassword, mustAsk, useLeaving, type LeaveFor } from './leave-state'
 import { useUnloadWarning } from './use-unload-warning'
+
+/** 입력이 사라지는 것을 알리는 글과 그래도 하는 버튼 */
+const LOSES_INPUT: Record<LeaveFor | 'leave', { text: string; go: string }> = {
+  leave: { text: '저장하지 않고 나가면 입력한 내용을 다시 불러올 수 없어요.', go: '나가기' },
+  reread: { text: '저장하지 않고 다시 읽으면 입력한 내용을 다시 불러올 수 없어요.', go: '다시 읽기' },
+  deactivate: {
+    text: '계속하면 고르던 업무는 저장되지 않아요. 비활성화할지는 다음 창에서 한 번 더 물어요.',
+    go: '계속하기',
+  },
+}
 
 /** 나가기 확인. 화면 틀(AppFrame)에 하나만 둔다. 화면은 useLeaveGuard와 useCommand만 쓴다. */
 export function LeaveDialog() {
@@ -19,6 +29,8 @@ export function LeaveDialog() {
   const [askedWhile, setAskedWhile] = useState<{ running: boolean; secret: boolean } | null>(null)
   if (open && !askedWhile) setAskedWhile({ running, secret })
   if (!open && askedWhile) setAskedWhile(null)
+  // 처리 중이거나 임시 비밀번호가 보일 때의 글은 무엇을 눌렀든 같다.
+  const loses = LOSES_INPUT[(!askedWhile?.running && !askedWhile?.secret && asked?.why) || 'leave']
 
   const opener = useRef<Element | null>(null)
   const leaving = useRef(false)
@@ -70,7 +82,7 @@ export function LeaveDialog() {
             {askedWhile?.running ? '기다리기' : askedWhile?.secret ? '계속 보기' : '계속 입력하기'}
           </ActionButton>
           <ActionButton tone="danger-fill" className={DIALOG_BUTTON} onClick={leave}>
-            나가기
+            {loses.go}
           </ActionButton>
         </>
       }
@@ -86,7 +98,7 @@ export function LeaveDialog() {
           {losesInput && <p>따로 입력하던 내용은 사라져요.</p>}
         </>
       ) : (
-        <p>저장하지 않고 나가면 입력한 내용을 다시 불러올 수 없어요.</p>
+        <p>{loses.text}</p>
       )}
     </SmallDialog>
   )

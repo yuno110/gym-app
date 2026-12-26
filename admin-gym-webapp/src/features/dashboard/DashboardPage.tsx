@@ -11,6 +11,7 @@ import { FullPane } from '@/ui/FullPane'
 import { IconButton } from '@/ui/IconButton'
 import { RowLink } from '@/ui/ListRow'
 import { Notice } from '@/ui/Notice'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { useDayOver, useTodaySummary } from './dashboard-queries'
 
@@ -54,9 +55,7 @@ export function DashboardPage() {
     <FullPane>
       <header className="flex items-center justify-between gap-gym-12">
         <div className="min-w-0">
-          <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-            대시보드
-          </h1>
+          <ScreenTitle ref={titleRef}>대시보드</ScreenTitle>
           <p className="text-gym-small-13 text-gym-muted">
             {center.centerName}
             {summary && (

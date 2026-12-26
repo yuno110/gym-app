@@ -39,9 +39,9 @@ const LOST = '저장됐는지 확인하지 못했어요. 다시 저장하지 마
 const UPDATING = '수업 수정을 저장하는 동안에는 출석, 대리 취소, 폐강을 할 수 없어요.'
 
 const pane = (page: Page) => page.getByRole('region', { name: '수업 수정', exact: true })
-const title = (page: Page) => pane(page).getByRole('heading', { name: '수업 수정', level: 2 })
+const title = (page: Page) => pane(page).getByRole('heading', { name: '수업 수정' })
 const detail = (page: Page) => page.getByRole('region', { name: '수업 상세' })
-const detailTitle = (page: Page) => detail(page).getByRole('heading', { level: 2 })
+const detailTitle = (page: Page) => detail(page).getByRole('heading').first()
 const schedule = (page: Page) => page.getByRole('region', { name: '수업 일정' })
 const row = (page: Page, name: string) => schedule(page).getByRole('listitem').filter({ hasText: name })
 const editLink = (page: Page) => detail(page).getByRole('link', { name: '수정', exact: true })
@@ -249,7 +249,7 @@ test.describe('저장', () => {
         '시작 전 알림2027-01-14(목) 09:00→ 2027-01-15(금) 10:00' +
         '함께 저장제목',
     )
-    await expect(confirm(page).getByRole('listitem')).toHaveText(['회원에게 수정 알림은 가지 않아요. 회원 앱에는 바뀐 내용이 보여요.'])
+    await expect(confirm(page).getByRole('listitem')).toHaveText(['회원에게 수정 알림은 가지 않아요.'])
     await look(page, WIDTHS)
     await resize(page, 1440)
     expect(fake.edits).toEqual([])
@@ -357,6 +357,22 @@ test.describe('저장', () => {
     await expect(form(page)).toContainText(MOVED)
   })
 
+  test('종료를 직접 고치면 다시 채웠다고 하지 않고, 시작을 또 옮겨 다시 채우면 그렇게 말한다', async ({ page, server }) => {
+    serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    const note = form(page).getByText(/간격으로 옮/)
+    await fill(page, { startDate: '2027-01-15' })
+    await expect(note).toHaveText(MOVED)
+    await fill(page, { endTime: '12:00' })
+    await expect(note).toHaveText(KEPT)
+    await look(page, WIDTHS)
+    await fill(page, { title: '새 제목' })
+    await expect(note).toHaveText(KEPT)
+    await fill(page, { startTime: '11:00' })
+    await expectValues(page, { endDate: '2027-01-15', endTime: '13:00' })
+    await expect(note).toHaveText(MOVED)
+  })
+
   test('시작 연도를 27로 친 채 적은 종료는 연도를 바로잡아도 그대로 저장된다', async ({ page, server }) => {
     const fake = serveEdit(server)
     await openAsHead(page, server, { path: editPath('k13') })
@@ -449,7 +465,9 @@ test.describe('저장', () => {
     await page.keyboard.press('Escape')
     await fill(page, { startTime: '10:00' })
     await saveButton(page).click()
-    await expect(run(page)).toHaveAccessibleDescription(/^저장하면 바로 끝난 수업이 돼요/)
+    await expect(run(page)).toHaveAccessibleDescription(
+      '저장하면 바로 끝난 수업이 돼요 종료가 이미 지난 시각이에요. 저장한 뒤에는 다시 수정할 수 없어요.',
+    )
     await look(page, [360, 1440])
     await run(page).click()
     // 끝난 수업이 됐으므로 상세에 수정 버튼이 없다.

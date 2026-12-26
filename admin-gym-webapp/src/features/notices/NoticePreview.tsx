@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
 import { Chip } from '@/ui/Chip'
 import { Panel } from '@/ui/Panel'
+import { SectionTitle } from '@/ui/SectionTitle'
 import { isPinned, type NoticeForm } from './notice-form'
 
 type Props = {
@@ -44,12 +45,12 @@ export function NoticePreview({ form, day }: Props) {
     >
       <div id={id} className={cn('flex flex-col gap-gym-8', !open && 'max-sm:hidden')}>
         <p className="text-gym-label-14 text-gym-muted">회원 앱의 실제 모습과 조금 다를 수 있어요.</p>
-        <h4 className={LABEL}>회원 앱 목록</h4>
+        <SectionTitle inner className={LABEL}>회원 앱 목록</SectionTitle>
         <div className={CARD}>
           <p className={cn('text-gym-body-16 font-bold', !title && 'text-gym-muted')}>{title ?? NO_TITLE}</p>
           {meta}
         </div>
-        <h4 className={LABEL}>회원 앱 상세</h4>
+        <SectionTitle inner className={LABEL}>회원 앱 상세</SectionTitle>
         <div className={CARD}>
           <p className={cn('text-gym-heading-17 font-extrabold', !title && 'text-gym-muted')}>{title ?? NO_TITLE}</p>
           {meta}

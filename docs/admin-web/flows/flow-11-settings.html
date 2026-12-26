@@ -98,13 +98,13 @@ Proto.start({
       model.form = Form.model(ctx, "rules", defsOf(ctx), { busy: readOnly });
       model.rules = LIST.map(x => ({ mean: x.mean, now: RuleFields.amount(x.name, now[x.name]), nowSay: RuleFields.say(x.name, now[x.name]), f: { ...model.form.f[x.name], need: "" }, live: "say-" + x.name, changed: changed.includes(x), say: changed.includes(x) ? RuleFields.say(x.name, v[x.name]) : null }));
       if (u.drift) page.notes.push({ tone: "notice--warn", role: "alert", title: "그사이 예약 규칙이 바뀌었어요", text: "저장하지 않았어요. 새 현재값을 확인하고 다시 저장해 주세요. 입력한 값은 그대로 있어요." });
-      if (lost) page.notes.push({ id: "rules-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("저장"), text: "다시 읽어서 현재값이 바뀌었는지 비교해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요." });
+      if (lost) page.notes.push({ id: "rules-lost", tone: "notice--warn", role: "alert", title: Frame.unsure.text("저장"), text: "다시 읽어서 현재값이 바뀌었는지 비교해 주세요. 확인한 뒤 더 바꾸려면 브라우저를 새로고침해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요." });
       const same = !changed.length;
       const idle = !readOnly && !lost && same;
       Object.assign(page, { blocked: readOnly || lost || same || null, why: readOnly ? "suspend-note" : lost ? "rules-lost" : same ? "bar-why" : null, whyText: idle ? "바꾼 값이 없어요." : null, revertOff: readOnly || !typed(ctx) || null, revertWhy: readOnly ? "suspend-note" : idle ? "bar-why" : null });
       if (u.ask && !readOnly) {
         Object.assign(model, Confirm.model(ctx, { title: "예약 규칙을 저장할까요?", verb: "저장", facts: changed.map(x => ({ name: x.label, lines: [`지금 ${RuleFields.line(x.name, now[x.name])}`, `저장하면 ${RuleFields.line(x.name, v[x.name])}`] })),
-          effects: ["앞으로 개설하는 수업부터 적용돼요.", "이미 개설한 수업은 바뀌지 않아요. 바꾸려면 수업마다 수정해 주세요.", "회원에게는 알림이 가지 않아요."], unknown: "다시 읽어서 현재값이 바뀌었는지 비교해 주세요." }));
+          effects: ["앞으로 개설하는 수업부터 적용돼요.", "이미 개설한 수업은 바뀌지 않아요. 예약과 대기가 없는 수업의 예약 시각만 수업마다 고칠 수 있어요.", "회원에게는 알림이 가지 않아요."], unknown: "다시 읽어서 현재값이 바뀌었는지 비교해 주세요." }));
         dialogs.push("confirm-dialog");
       }
     }

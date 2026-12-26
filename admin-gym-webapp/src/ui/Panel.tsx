@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { SectionTitle } from './SectionTitle'
 
 type Props = Omit<ComponentProps<'section'>, 'title' | 'className'> & {
   title: string
@@ -29,7 +30,7 @@ export function Panel({ title, count, aside, rows, headClassName, children, ...p
         )}
       >
         <div className="flex items-baseline gap-gym-8">
-          <h3 className="text-gym-heading-17 font-extrabold">{title}</h3>
+          <SectionTitle className="text-gym-heading-17 font-extrabold">{title}</SectionTitle>
           {count}
         </div>
         {aside}

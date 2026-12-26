@@ -52,7 +52,8 @@ export function HistoryRow({ activity, open, onToggle }: Props) {
           <span className="block whitespace-pre-wrap">{targetLabel || type}</span>
           {sub && <span className="block text-gym-small-13 text-gym-muted">{sub}</span>}
         </td>
-        <td className={cn(CELL, SMALL, 'max-sm:col-start-2 max-sm:row-start-3 max-sm:text-right max-sm:leading-(--gym-body-15-lh)')}>
+        {/* 아이디가 길어도 휴대폰에서 한 일과 대상이 밀려 좁아지지 않게 한다. */}
+        <td className={cn(CELL, SMALL, 'max-sm:max-w-36 max-sm:col-start-2 max-sm:row-start-3 max-sm:text-right max-sm:leading-(--gym-body-15-lh)')}>
           {actorLine(activity)}
         </td>
         <td className="text-gym-muted max-sm:col-start-2 max-sm:row-start-1 max-sm:self-center max-sm:justify-self-end sm:w-8 sm:border-t sm:border-gym-line sm:py-gym-12 sm:align-top">

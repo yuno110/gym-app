@@ -9,15 +9,17 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { Chip } from '@/ui/Chip'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { FactGrid } from '@/ui/FactGrid'
 import { IconButton } from '@/ui/IconButton'
 import { Panel } from '@/ui/Panel'
+import { SectionTitle } from '@/ui/SectionTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { TemporaryPasswordDialog } from '@/ui/TemporaryPasswordDialog'
 import { UnseenPasswords } from '@/ui/UnseenPasswords'
 import { PASSWORD_NEXT, type ShownPassword } from '@/ui/use-issued-password'
 import { useScreenTitle } from '@/ui/use-screen-title'
-import { CENTERS } from '../centers/center-text'
+import { CENTERS, CHECK_RECORDS } from '../centers/center-text'
 import type { useStaffCenters } from '../centers/centers-queries'
 import { ACCOUNTS, centerName, centerOf, roleName, type StaffCenter } from './account-text'
 import { useStaffAccount, type HeadAccount } from './accounts-queries'
@@ -61,13 +63,9 @@ export function AccountDetail({ accountId, centers, password }: Props) {
             isReading && 'opacity-50',
           )}
         >
-          <h2
-            ref={titleRef}
-            tabIndex={-1}
-            className="min-w-0 text-gym-heading-20 font-extrabold wrap-anywhere sm:text-gym-title-26"
-          >
+          <DetailTitle ref={titleRef} className="min-w-0 wrap-anywhere">
             {account?.loginId ?? '계정 상세'}
-          </h2>
+          </DetailTitle>
           {account && <Chip tone={account.role === 'head' ? 'accent' : 'surface'}>{roleName(account)}</Chip>}
         </div>
         {account && <IconButton tone="surface" icon={RotateCw} label="계정 상세 다시 읽기" onClick={reread} />}
@@ -154,7 +152,7 @@ function PasswordPanel({ note, noteId, button }: { note: string; noteId?: string
       className="flex flex-wrap items-center justify-between gap-x-gym-24 gap-y-gym-12 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:py-gym-20 lg:max-xl:px-gym-20"
     >
       <div className="min-w-0 flex-[1_1_260px]">
-        <h3 className="text-gym-heading-17 font-extrabold">비밀번호</h3>
+        <SectionTitle className="text-gym-heading-17 font-extrabold">비밀번호</SectionTitle>
         <p id={noteId} className="text-gym-label-14 text-gym-muted">
           {note}
         </p>
@@ -167,9 +165,9 @@ function PasswordPanel({ note, noteId, button }: { note: string; noteId?: string
 /** 초기화를 막은 까닭. 버튼 옆에 있다. */
 const WHY: Record<NonNullable<HeadReset['why']>, string> = {
   'issue-lost':
-    '이 센터의 최고 관리자 계정이 생성됐는지 확인하지 못했어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.',
+    `이 센터의 최고 관리자 계정이 생성됐는지 확인하지 못했어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. ${CHECK_RECORDS}`,
   issuing: '이 센터의 최고 관리자 계정을 생성하는 중이에요.',
-  lost: `${WORDS.unknown}. ${WORDS.doNotRepeat} 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요.`,
+  lost: `${WORDS.unknown}. ${WORDS.doNotRepeat} 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요. 로그인되는데도 초기화해야 하면 브라우저를 새로고침한 뒤 다시 해 주세요.`,
   'no-center': '센터를 확인하지 못해 초기화할 수 없어요. 다시 읽어서 어느 센터의 계정인지 확인해 주세요.',
 }
 const OVER =
@@ -240,6 +238,7 @@ function ResetDialog({ dialog, titleRef }: { dialog: HeadReset['dialog'] } & Pic
       needsReason
       rejected={rejected}
       howToCheck="최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요."
+      lastResort={CHECK_RECORDS}
       finalFocus={() => (goesToTitle() ? titleRef.current : true)}
       danger
     />

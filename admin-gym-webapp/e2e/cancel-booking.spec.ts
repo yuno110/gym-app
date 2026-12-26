@@ -90,7 +90,7 @@ test.describe('명단에서', () => {
     await expect(line(page, NAME)).toHaveCount(0)
     await expect(roster(page).getByText('7/8명')).toBeVisible()
     await expect(scheduleRow(page, '저녁 리포머 밸런스')).toContainText('7/8명')
-    await expect(page.getByRole('heading', { name: '저녁 리포머 밸런스', level: 2 })).toBeFocused()
+    await expect(page.getByRole('heading', { name: '저녁 리포머 밸런스' })).toBeFocused()
     expect(fake.cancels).toStrictEqual([
       {
         bookingId: 'k7-b5',
@@ -223,7 +223,7 @@ test.describe('그사이 바뀜', () => {
     await look(page, ALL_WIDTHS)
     await back(page).click()
     await expect(line(page, NAME)).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '저녁 리포머 밸런스', level: 2 })).toBeFocused()
+    await expect(page.getByRole('heading', { name: '저녁 리포머 밸런스' })).toBeFocused()
     expect(fake.cancels).toEqual([])
   })
 
@@ -679,7 +679,7 @@ test.describe('출석과 함께', () => {
     await rowsSettle(page)
     await button(page, `${NAME} 출석`).click()
     await roster(page).getByRole('link', { name: NAME }).click()
-    await leaveTo(page, page.getByRole('heading', { name: NAME, level: 2 }), '처리 중인 일이 있어요')
+    await leaveTo(page, page.getByRole('heading', { name: NAME }), '처리 중인 일이 있어요')
     const own = bookingLine(page, '저녁 리포머 밸런스').first()
     const saving = '출석을 저장하는 동안에는 대리 취소를 할 수 없어요.'
     await expect(own).toContainText(saving)
@@ -752,7 +752,7 @@ test.describe('회원 상세에서', () => {
     await expect(toast(page)).toBeVisible()
     await expect(own).toContainText('취소됨')
     await expect(own.getByRole('button', { name: /대리 취소$/ })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: NAME, level: 2 })).toBeFocused()
+    await expect(page.getByRole('heading', { name: NAME })).toBeFocused()
     // 화면을 열 때, 창을 열 때, 보내기 직전, 끝난 뒤
     expect(fake.reads('m6')).toBe(4)
     expect(fake.calls).toEqual(['info'])

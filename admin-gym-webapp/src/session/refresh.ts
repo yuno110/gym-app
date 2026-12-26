@@ -4,8 +4,9 @@ import type { Need } from '@/access/permissions'
 import { errorHandling, isSessionInvalid } from '@/api/errors'
 import type { Reply } from '@/api/result'
 import { ADMIN_REQUEST } from '@/api/send'
+import { readLoginMark, rememberLogin } from './login-mark'
 import { sendWithCookieLock } from './cookie-lock'
-import { beginSession, currentCredential, updateCredential, useSession } from './session'
+import { beginSession, currentCredential, updateCredential, useSession, type SessionView } from './session'
 
 export type RefreshResult =
   | { kind: 'refreshed' }
@@ -31,14 +32,16 @@ export type ReturnTo = {
   lost?: { need: Need; path: string }
 }
 
-const restartHandlers = new Set<(returnTo?: ReturnTo) => void>()
+/** before는 다시 하기 바로 전의 상태다. 확인한 뒤 무엇이 바뀌었는지 견준다. */
+type RestartHandler = (returnTo: ReturnTo | undefined, before: SessionView) => void
+const restartHandlers = new Set<RestartHandler>()
 
 /**
  * 갈래부터 다시 할 때의 일을 더한다.
  * entry.ts는 본인과 소속을 다시 확인하고, SessionGate는 보던 주소를 떠난다.
  * 돌려주는 함수를 부르면 뺀다.
  */
-export function onEntryRestart(handler: (returnTo?: ReturnTo) => void): () => void {
+export function onEntryRestart(handler: RestartHandler): () => void {
   restartHandlers.add(handler)
   return () => {
     restartHandlers.delete(handler)
@@ -47,7 +50,8 @@ export function onEntryRestart(handler: (returnTo?: ReturnTo) => void): () => vo
 
 /** 갈래부터 다시 한다. 갱신이 다른 계정을 가져왔을 때와 조회가 403으로 거절됐을 때 부른다. */
 export function restartEntry(returnTo?: ReturnTo) {
-  for (const handle of restartHandlers) handle(returnTo)
+  const { view } = useSession.getState()
+  for (const handle of restartHandlers) handle(returnTo, view)
 }
 
 /** 이 탭에서 진행 중인 갱신 */
@@ -60,10 +64,12 @@ export function refreshAccess(): Promise<RefreshResult> {
   const { sessionNo } = useSession.getState()
   if (inFlight?.sessionNo === sessionNo) return inFlight.promise
 
-  const promise = sendWithCookieLock(({ signal, keepalive }) =>
-    adminRefresh({ signal, keepalive, headers: ADMIN_REQUEST }),
-  )
-    .then((reply) => applyRefresh(reply, sessionNo))
+  let mark: string | null = null
+  const promise = sendWithCookieLock(({ signal, keepalive }) => {
+    mark = readLoginMark()
+    return adminRefresh({ signal, keepalive, headers: ADMIN_REQUEST })
+  })
+    .then((reply) => applyRefresh(reply, sessionNo, mark))
     .finally(() => {
       if (inFlight?.promise === promise) inFlight = null
     })
@@ -71,7 +77,7 @@ export function refreshAccess(): Promise<RefreshResult> {
   return promise
 }
 
-function applyRefresh(reply: Reply<Access>, sessionNo: number): RefreshResult {
+function applyRefresh(reply: Reply<Access>, sessionNo: number, mark: string | null): RefreshResult {
   if (useSession.getState().sessionNo !== sessionNo) return { kind: 'stale' }
   if (isSessionInvalid(reply)) return { kind: 'ended' }
   if (reply.kind === 'no-response') return { kind: 'failed', reason: 'no-response' }
@@ -80,6 +86,7 @@ function applyRefresh(reply: Reply<Access>, sessionNo: number): RefreshResult {
     return { kind: 'failed', reason: busy ? 'unavailable' : 'error' }
   }
 
+  rememberLogin(mark)
   const before = currentCredential()
   if (before?.accountId === reply.data.accountId) {
     updateCredential(reply.data)

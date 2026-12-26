@@ -26,7 +26,11 @@ test.use({ workScreens: true })
 const WIDTHS = [...ALL_WIDTHS, 599, 600, 1023]
 const TOAST = '예약 규칙을 저장했어요. 앞으로 개설하는 수업부터 적용돼요.'
 const LOST = '저장됐는지 확인하지 못했어요. 다시 저장하지 마세요.'
-const HOW = '다시 읽어서 현재값이 바뀌었는지 비교해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.'
+const HOW =
+  '다시 읽어서 현재값이 바뀌었는지 비교해 주세요. 확인한 뒤 더 바꾸려면 브라우저를 새로고침해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.'
+const HOW_IN_DIALOG = '다시 읽어서 현재값이 바뀌었는지 비교해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.'
+const REREAD =
+  '입력한 내용이 사라져요저장하지 않고 다시 읽으면 입력한 내용을 다시 불러올 수 없어요.계속 입력하기다시 읽기'
 const DRIFT = '그사이 예약 규칙이 바뀌었어요'
 const DRIFT_LINE = `${DRIFT}. 저장하지 않았어요. 새 현재값을 확인하고 다시 저장해 주세요. 입력한 값은 그대로 있어요.`
 const SUSPENDED = '센터 정지 중에는 조회만 할 수 있어요'
@@ -191,7 +195,7 @@ test.describe('예약 규칙', () => {
     await expect(rulesParts(page).open).toHaveValue('20160')
   })
 
-  test('다시 읽기는 고친 값이 있으면 묻고, 나가면 새 현재값으로 처음부터 연다', async ({ page, server }) => {
+  test('다시 읽기는 고친 값이 있으면 묻고, 그래도 다시 읽으면 새 현재값으로 처음부터 연다', async ({ page, server }) => {
     const fake = serveSettings(server)
     await openAsHead(page, server, { path: RULES_PATH })
     const { cancel, reread } = rulesParts(page)
@@ -200,12 +204,15 @@ test.describe('예약 규칙', () => {
     await reread.click()
     const asked = page.getByRole('dialog', { name: '입력한 내용이 사라져요' })
     await drawn(asked)
+    await expect(asked).toHaveText(REREAD)
+    await look(page, WIDTHS)
+    await page.setViewportSize({ width: 1440, height: 900 })
     await button(page, '계속 입력하기').click()
     await expect(cancel).toHaveValue('180')
     await expect(reread).toBeFocused()
     expect(fake.reads).toBe(1)
     await reread.click()
-    await leaveTo(page, rulesTitle(page), '입력한 내용이 사라져요')
+    await leaveTo(page, rulesTitle(page), '입력한 내용이 사라져요', '다시 읽기')
     await expect(cancel).toHaveValue('90')
     await expect(rulesTitle(page)).toBeFocused()
     expect(fake.reads).toBe(2)
@@ -251,7 +258,7 @@ test.describe('저장', () => {
     await expect(ask).not.toContainText('예약 오픈')
     await expect(ask.getByRole('listitem')).toHaveText([
       '앞으로 개설하는 수업부터 적용돼요.',
-      '이미 개설한 수업은 바뀌지 않아요. 바꾸려면 수업마다 수정해 주세요.',
+      '이미 개설한 수업은 바뀌지 않아요. 예약과 대기가 없는 수업의 예약 시각만 수업마다 고칠 수 있어요.',
       '회원에게는 알림이 가지 않아요.',
       '이 창을 연 뒤에 다른 관리자가 바꾼 값이 있어도, 지금 저장하는 다섯 값이 남아요.',
     ])
@@ -418,7 +425,7 @@ test.describe('저장', () => {
       const reads = fake.reads
       await askToLeave()
       await drawn(leaving)
-      await button(page, '나가기').click()
+      await button(page, how === '뒤로 가기' ? '나가기' : '다시 읽기').click()
       await expect(leaving).toHaveCount(0)
       second.release()
       if (how === '뒤로 가기') await expect(members(page)).toBeVisible()
@@ -527,7 +534,7 @@ test.describe('저장', () => {
     const ask = await openAsk(page)
     fake.save = disconnect
     await run(ask).click()
-    await expect(ask.getByRole('alert')).toHaveText(`저장됐는지 확인하지 못했어요다시 저장하지 마세요. ${HOW}`, { timeout: 10_000 })
+    await expect(ask.getByRole('alert')).toHaveText(`저장됐는지 확인하지 못했어요다시 저장하지 마세요. ${HOW_IN_DIALOG}`, { timeout: 10_000 })
     await look(page)
     expect(server.bodies('commandResult')[0]).toEqual({
       requestId: R,

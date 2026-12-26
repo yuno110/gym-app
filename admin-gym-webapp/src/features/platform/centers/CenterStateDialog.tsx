@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { RESUME_EFFECTS, suspendLimits, WORDS } from './center-state'
-import { stateName } from './center-text'
+import { CHECK_RECORDS, stateName } from './center-text'
 import type { CenterStateDialogState } from './use-center-state'
 
 type Props = {
@@ -38,7 +38,7 @@ export function CenterStateDialog({ dialog, titleRef }: Props) {
       needsReason
       rejected={rejected}
       howToCheck="센터 상태를 확인해 보고,"
-      lastResort="계속 확인되지 않으면 운영 기록을 확인해 주세요."
+      lastResort={CHECK_RECORDS}
       finalFocus={() => (goesToTitle() ? titleRef.current : true)}
       danger={suspends}
     />

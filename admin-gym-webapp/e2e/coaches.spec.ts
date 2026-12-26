@@ -135,7 +135,7 @@ const NEEDS: [string, string[]][] = [
   ['예약 관리', ['회원 조회']],
   ['수강권 조회', ['회원 조회']],
   ['수강권 관리', ['회원 조회', '수강권 조회']],
-  ['관리자 활동 이력 조회', ['회원 조회', '수강권 조회']],
+  ['처리 이력 조회', ['회원 조회', '수강권 조회']],
   ['공지 관리', ['공지 조회']],
 ]
 
@@ -175,13 +175,13 @@ test('AW-52 new-auto: 규칙 아홉이 모두 선행 권한을 함께 고르고 
 test('cut: 풀 때 간접 영향까지 물어, 그대로 두면 그대로이고 모두 해제하면 함께 풀린다', async ({ page, server }) => {
   serveCoaches(server)
   await openAsHead(page, server, { path: NEW_PATH })
-  await box(page, '관리자 활동 이력 조회').check()
+  await box(page, '처리 이력 조회').check()
   await box(page, '수강권 관리').check()
   const before = await names(page)
   await box(page, '회원 조회').click()
   await drawn(cut(page))
   await expect(cut(page)).toHaveText(
-    '함께 해제되는 업무가 있어요회원 조회 권한이 있어야 할 수 있는 업무예요. 함께 해제할까요?수강권 조회수강권 관리관리자 활동 이력 조회그대로 두기모두 해제',
+    '함께 해제되는 업무가 있어요회원 조회 권한이 있어야 할 수 있는 업무예요. 함께 해제할까요?수강권 조회수강권 관리처리 이력 조회그대로 두기모두 해제',
   )
   await look(page, WIDTHS)
   // 휴대폰에서도 가운데 작은 창이다.

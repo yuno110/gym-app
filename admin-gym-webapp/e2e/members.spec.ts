@@ -29,6 +29,7 @@ const resize = (page: Page, width: number) => page.setViewportSize({ width, heig
 const row = (page: Page, name: string) => parts(page).list.getByRole('link', { name })
 /** 상세가 거절돼 목록으로 돌아온 까닭. 결과 알림으로 나온다. */
 const RETURNED = '회원 정보를 볼 수 없어 목록으로 돌아왔어요'
+const WORK_CHANGED = '맡은 업무가 바뀌어 첫 화면으로 왔어요'
 const toast = (page: Page) => page.getByRole('status').filter({ hasText: RETURNED })
 /** 보낸 조회의 답이 모두 화면에 닿을 때까지 기다린다. */
 const settled = (page: Page) =>
@@ -1109,7 +1110,7 @@ test.describe('AW-13 회원 상세', () => {
       const bookings = detail.getByRole('listitem').filter({ hasText: /\(.\) \d\d:/ })
       await expect(bookings).toHaveCount(7)
       await expect(bookings.first()).toHaveText(first, { useInnerText: true })
-      await expect(detail.getByRole('heading', { level: 3 })).toHaveText(passes ? ['수강권', '예약'] : ['예약'])
+      await expect(detail.getByRole('heading')).toHaveText([personOf('m6').name, ...(passes ? ['수강권', '예약'] : ['예약'])])
       await expect(page.getByText('등록된 수강권이 없어요.')).toHaveCount(0)
       await look(page, ALL_WIDTHS)
       // 일정 조회가 없으면 할 일이 없어 휴대폰의 카드가 펼쳐지지 않는다.
@@ -1368,6 +1369,7 @@ test.describe('AW-13 403', () => {
     await expect(name).toHaveText('알렉산드라 마리아 가상로바')
     const told = await watchFor(page, RETURNED)
     server.next('m6', accessDenied)
+    const changed = page.getByRole('status').filter({ hasText: WORK_CHANGED })
     server.use({
       accountId: 'account-coach',
       loginId: 'example-coach',
@@ -1380,6 +1382,7 @@ test.describe('AW-13 403', () => {
     })
     await button(page, '회원 상세 다시 읽기').click()
     await expect(page).toHaveURL('/centers/c1/classes')
+    await expect(changed).toHaveText(WORK_CHANGED)
     await expect(main).not.toContainText('알렉산드라')
     await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
     expect(await told()).toBe(0)

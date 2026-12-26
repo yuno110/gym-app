@@ -43,7 +43,7 @@ const Form = (() => {
 <dialog class="dialog" data-modal data-close="leave-stay" aria-labelledby="leave-title">
   <div class="dialog-head"><h2 class="dialog-title" id="leave-title" data-text="leave.title"></h2></div>
   <div class="dialog-body"><p data-text="leave.text"></p><p data-if="leave.more" data-text="leave.more"></p></div>
-  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="leave-stay" data-text="leave.stay"></button><button type="button" class="btn btn--danger-fill" data-act="leave-go">나가기</button></div>
+  <div class="dialog-foot"><button type="button" class="btn btn--neutral" data-act="leave-stay" data-text="leave.stay"></button><button type="button" class="btn btn--danger-fill" data-act="leave-go" data-text="leave.go"></button></div>
 </dialog>`);
 
   const BOX = ["text", "number", "date", "time", "datetime-local", "password", "area", "select"];
@@ -145,12 +145,16 @@ const Form = (() => {
   });
   /* 버튼으로 입력을 접을 때도 같은 확인을 거친다 */
   const leave = (ctx, act, arg) => (ctx.dirty() ? ctx.set({ leaving: { act, arg }, menu: null }) : ctx.act(act, arg));
+  /* 화면을 나가는 것이 아니면 누른 일을 말한다(U150) */
+  const losing = ({ act, arg }) => (act === "load" || act === "reload" ? { text: "저장하지 않고 다시 읽으면 입력한 내용을 다시 불러올 수 없어요.", go: "다시 읽기" }
+    : String(arg).startsWith("coachOff/") ? { text: "계속하면 고르던 업무는 저장되지 않아요. 비활성화할지는 다음 창에서 한 번 더 물어요.", go: "계속하기" }
+    : { text: "저장하지 않고 나가면 입력한 내용을 다시 불러올 수 없어요.", go: "나가기" });
   /* ui.leaving.busy: 처리 중에 나가려는 것(CM 4.2절). 처리가 먼저 끝나면 물음은 저절로 닫힌다. 다른 창 위에 떠야 해서 overlays의 맨 뒤에 둔다 */
   Frame.overlays.push((ctx, model) => {
     const to = ctx.ui.leaving;
     if (!to) return null;
-    model.leave = to.busy ? { title: "처리 중인 일이 있어요", text: "지금 나가도 처리는 계속돼요. 결과는 이 화면에서 바로 확인할 수 없어요.", more: ctx.apart() ? "따로 입력하던 내용은 사라져요." : null, stay: "기다리기" }
-      : { title: "입력한 내용이 사라져요", text: "저장하지 않고 나가면 입력한 내용을 다시 불러올 수 없어요.", stay: "계속 입력하기" };
+    model.leave = to.busy ? { title: "처리 중인 일이 있어요", text: "지금 나가도 처리는 계속돼요. 결과는 이 화면에서 바로 확인할 수 없어요.", more: ctx.apart() ? "따로 입력하던 내용은 사라져요." : null, stay: "기다리기", go: "나가기" }
+      : { title: "입력한 내용이 사라져요", stay: "계속 입력하기", ...losing(to) };
     return "leave-dialog";
   });
   return { model, ready, values, put, clear, dirty, leave, watch, fill };

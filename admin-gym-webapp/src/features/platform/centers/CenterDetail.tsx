@@ -9,6 +9,7 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { Bullet, BulletList } from '@/ui/BulletList'
 import { Chip } from '@/ui/Chip'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { FactGrid } from '@/ui/FactGrid'
 import { IconButton } from '@/ui/IconButton'
 import { Panel } from '@/ui/Panel'
@@ -55,13 +56,9 @@ export function CenterDetail({ centerId }: { centerId: string }) {
       <DetailBack to={CENTERS} label="센터 목록으로" />
       <header className={center ? 'flex flex-wrap items-start justify-between gap-x-gym-12 gap-y-gym-8' : 'sr-only'}>
         <div className={cn('flex min-w-0 flex-[1_1_240px] flex-col gap-gym-4 pt-gym-4', isFetching && 'opacity-50')}>
-          <h2
-            ref={titleRef}
-            tabIndex={-1}
-            className="text-gym-heading-20 font-extrabold text-balance wrap-anywhere sm:text-gym-title-26"
-          >
+          <DetailTitle ref={titleRef} className="text-balance wrap-anywhere">
             {center?.name ?? '센터 상세'}
-          </h2>
+          </DetailTitle>
           {center && (
             <div className="flex flex-wrap gap-gym-4">
               <Chip tone={center.centerStatus === 'active' ? 'accent' : 'warn'}>{stateName(center.centerStatus)}</Chip>
@@ -234,7 +231,9 @@ function StateChange({ center, staleId, titleRef }: StateChangeProps): ReactNode
   return (
     <div className="flex items-center justify-between gap-gym-12 border-t border-gym-fill-pressed pt-gym-20 max-sm:mt-gym-12 lg:mt-auto">
       <p id={noteId} className="text-gym-label-14 text-gym-muted">
-        {isLost ? `${words.unknown}. ${words.doNotRepeat}` : otherRunning ? `${WORDS[running].running}이에요.` : effect}
+        {isLost
+          ? `${words.unknown}. ${words.doNotRepeat} 상태가 바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.`
+          : otherRunning ? `${WORDS[running].running}이에요.` : effect}
       </p>
       <ActionButton
         tone={suspends ? 'danger' : 'outline'}

@@ -37,8 +37,8 @@ export function ScheduleRow({ item, asOf, current, to }: Props) {
         </div>
         <div className="mt-gym-2 flex items-start justify-between gap-x-gym-8 text-gym-small-13 text-gym-muted">
           <p>
-            <span className="whitespace-nowrap">{classTypeName}</span> ·{' '}
-            <span className="whitespace-nowrap">{coachLabel(instructorName)}</span>
+            <span className="inline-block max-w-full">{classTypeName}</span> ·{' '}
+            <span className="inline-block max-w-full">{coachLabel(instructorName)}</span>
           </p>
           {item.cancelledAt === null && (
             <p className="shrink-0 whitespace-nowrap">

@@ -264,7 +264,7 @@ test('AW-71 new-unknown: 결과를 모르면 다시 만들지 못하게 막고 �
   }
   await run(ask).click()
   await expect(ask.getByRole('alert')).toHaveText(
-    '생성됐는지 확인하지 못했어요다시 생성하지 마세요. 센터 목록에 같은 이름의 센터가 생겼는지 확인해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.',
+    '생성됐는지 확인하지 못했어요다시 생성하지 마세요. 센터 목록에 같은 이름의 센터가 생겼는지 확인해 주세요. 계속 확인되지 않으면 운영 기록을 확인해 주세요.',
   )
   await look(page, WIDTHS)
   expect(server.bodies('commandResult')).toEqual([

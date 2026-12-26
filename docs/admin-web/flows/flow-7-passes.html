@@ -178,7 +178,7 @@ Proto.start({
     st("대신 홀딩 신청", "hold-revoked", "그사이 수강권이 회수됨", "MB 7.1절 PASS_REVOKED", { m: "m6", p: "p1" }, { ...HOLD, ...HOLD_VALUES, ask: { id: "hold/m6-p1", phase: "revoked" } }, "돌아가면 회수된 수강권으로 보인다"),
     st("대신 홀딩 신청", "hold-unknown", "신청 결과를 확인하지 못함", "MB 7.1절, CM 4.3절", { m: "m6", p: "p1" }, { ...HOLD, ...HOLD_VALUES, ask: { id: "hold/m6-p1", phase: "unknown" } }),
     st("회수", "revoke", "확인창", "MB 7절 버튼 회수, U50", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "form" } }, "앱 관리자는 사유를 적어야 한다"),
-    st("회수", "revoke-changed", "다른 사람이 먼저 회수함", "MB 7절 ⑤", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "changed" } }),
+    st("회수", "revoke-changed", "그사이 수강권이 회수됨", "MB 7절 ⑤", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "changed" } }),
     st("회수", "revoke-unknown", "회수 결과를 확인하지 못함", "MB 7절 ⑤, CM 4.3절", { m: "m6", p: "p1" }, { ask: { id: "revoke/m6-p1", phase: "unknown" } })
   ],
   dirty: ctx => (ctx.s.startsWith("new") ? Form.dirty(ctx, "issue") : !!ctx.ui.holdOpen && Form.dirty(ctx, "hold")),
@@ -261,10 +261,15 @@ Proto.start({
         const next = bookings.filter(b => b.cls.date >= Sample.TODAY && (b.status === "예약" || b.status === "대기"));
         const todays = next.filter(b => b.cls.date === Sample.TODAY);
         const count = s => next.filter(b => b.status === s).length;
+        /* 예약이나 대기가 오늘 것만 남았으면 이미 시작해 취소되지 않을 수 있어 단정하지 않는다(U129·142) */
+        const onlyToday = s => count(s) > 0 && next.every(b => b.status !== s || todays.includes(b));
+        const [booked, waits] = [count("예약") > 0, count("대기") > 0];
+        const told = onlyToday("예약") || onlyToday("대기") ? "회원에게 수강권 변경 알림이 가요. 취소되는 예약이나 대기가 있으면 그 알림도 가요."
+          : booked && waits ? "회원에게 수강권 변경, 예약 취소, 대기 종료 알림이 가요." : booked ? "회원에게 수강권 변경과 예약 취소 알림이 가요." : waits ? "회원에게 수강권 변경과 대기 종료 알림이 가요." : "회원에게 수강권 변경 알림이 가요.";
         Object.assign(model, Confirm.model(ctx, { title: "수강권을 회수할까요?", verb: "회수", danger: true, needReason: ctx.role === "app",
           facts: [whoFact, { name: "수강권", lines: [p.name, period(p)] }, { name: "오늘 이후 예약", lines: [`예약 ${count("예약")}건 · 대기 ${count("대기")}건`].concat(todays.map(b => `오늘 ${b.cls.start} ${b.cls.title}`)) }],
-          effects: ["시작 전인 예약과 대기가 모두 취소돼요. 취소된 예약의 횟수는 기록에 복구로 남아요.", todays.length ? "오늘 이미 시작한 수업의 예약은 취소되지 않아요." : null, "예정된 홀딩은 취소되고, 진행 중인 홀딩은 오늘로 끝나요.", "회원 앱의 수강권 목록에서 사라져요.", active ? "회원에게 수강권 변경과 예약 취소 알림이 가요." : "등록된 회원이 아니어서 알림은 가지 않아요.", "되돌릴 수 없어요. 다시 쓰게 하려면 새로 등록해야 해요."].filter(Boolean),
-          changed: { title: "이미 회수된 수강권이에요", text: "다른 사람이 먼저 회수했어요. 돌아가면 수강권을 다시 읽어요." }, unknown: "수강권을 다시 읽어 회수됨으로 바뀌었는지 확인해 주세요." }));
+          effects: ["시작 전인 예약과 대기가 모두 취소돼요. 취소된 예약의 횟수는 기록에 복구로 남아요.", todays.length ? "오늘 이미 시작한 수업의 예약은 취소되지 않아요." : null, "예정된 홀딩은 취소되고, 진행 중인 홀딩은 오늘로 끝나요.", "회원 앱의 수강권 목록에서 사라져요.", active ? told : "등록된 회원이 아니어서 알림은 가지 않아요.", "되돌릴 수 없어요. 다시 쓰게 하려면 새로 등록해야 해요."].filter(Boolean),
+          changed: { title: "이미 회수된 수강권이에요", text: "그사이 회수됐어요. 돌아가면 수강권을 다시 읽어요." }, unknown: "수강권을 다시 읽어 회수됨으로 바뀌었는지 확인해 주세요." }));
         dialogs.push("confirm-dialog");
       }
       if (kind === "hold" && holdOpen && nextTo) {

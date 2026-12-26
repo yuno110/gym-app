@@ -1,15 +1,9 @@
 import { ChevronDown } from 'lucide-react'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { dayLabel } from '@/lib/datetime'
+import { useWidth } from '@/lib/use-width'
 import { cn } from '@/lib/utils'
 import { Chip } from '@/ui/Chip'
-
-// theme.css의 sm과 같은 폭이다. 접힌 것을 읽어 주는 상태까지 폭에 따라 달라 CSS로는 정할 수 없다.
-const notPhone = window.matchMedia('(min-width: 600px)')
-function onWidthChange(changed: () => void) {
-  notPhone.addEventListener('change', changed)
-  return () => notPhone.removeEventListener('change', changed)
-}
 
 type Props = {
   date: string
@@ -23,7 +17,8 @@ type Props = {
 
 /** 주 보기의 하루. 휴대폰에서는 오늘만 펼쳐 두고, 600px부터는 모두 펼쳐 둔다. */
 export function DayGroup({ date, isToday, count, emptyLabel, children }: Props) {
-  const isWide = useSyncExternalStore(onWidthChange, () => notPhone.matches)
+  // 접힌 것을 읽어 주는 상태까지 폭에 따라 달라 CSS로는 정할 수 없다.
+  const isWide = useWidth('sm')
   const [chosen, setChosen] = useState<boolean | null>(null)
   const open = chosen ?? (isWide || isToday)
   return (

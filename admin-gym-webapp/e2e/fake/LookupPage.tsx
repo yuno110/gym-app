@@ -6,6 +6,7 @@ import { useCenterQuery } from '../../src/api/queries'
 import { DetailBack } from '../../src/frame/DetailBack'
 import { phoneLabel } from '../../src/lib/phone'
 import { Chip } from '../../src/ui/Chip'
+import { DetailTitle } from '../../src/ui/DetailTitle'
 import { ExpandButton } from '../../src/ui/ExpandButton'
 import { IconButton } from '../../src/ui/IconButton'
 import { ListHead } from '../../src/ui/ListHead'
@@ -109,9 +110,9 @@ function PersonDetail({ name, back, hideTabs }: { name: string; back: string; hi
     <>
       <DetailBack to={back} label="사람 목록으로" hideTabs={hideTabs} />
       <header className="flex items-start justify-between gap-gym-12">
-        <h2 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold sm:text-gym-title-26">
+        <DetailTitle ref={titleRef}>
           {name}
-        </h2>
+        </DetailTitle>
         <IconButton tone="surface" icon={RotateCw} label="사람 상세 다시 읽기" />
       </header>
       <Panel title="수강권">

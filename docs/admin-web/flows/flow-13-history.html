@@ -70,7 +70,7 @@ const DEFS = [
   { name: "to", label: "종료일", kind: "date", need: true, empty: "종료일을 골라 주세요.", check: (v, all) => (!all.from ? null : v < all.from ? "종료일은 시작일과 같거나 뒤여야 해요." : Sample.daysOf(all.from, v) > DAYS ? `한 번에 ${DAYS}일까지 볼 수 있어요. 기간을 줄여 주세요.` : null) },
   { name: "op", label: "한 일", kind: "select", any: "전체", groups: Sample.OPS.map(([name, list]) => ({ name, options: list.map(n => ({ id: n, name: n })) })) }
 ];
-const OPENED = { reset: "코치 비밀번호 초기화", class: "수업 수정", notice: "공지 등록", noticeDel: "공지 삭제", template: "수업 템플릿 수정" };
+const OPENED = { reset: "코치 비밀번호 초기화", class: "수업 수정", notice: "공지 게시", noticeDel: "공지 삭제", template: "수업 템플릿 수정" };
 const ROLE = { head: "최고 관리자", coach: "코치", app: "앱 관리자" };
 const st = (group, id, name, ref, args, ui, note) => ({ id, group, name, ref, args, ui, note });
 const COACH = { role: "coach" };
@@ -91,9 +91,9 @@ Proto.start({
     st("목록", "error", "일시 장애", "CM 2.6절 ⑤, 4.1절", {}, { load: "error" }, "고른 조건은 남는다"),
     st("한 건 펼침", "open", "앱 관리자가 한 일(사유와 전후 값)", "CM 2.6절, U50·52·74", {}, { open: "reset" }),
     st("한 건 펼침", "open-plain", "직원이 한 일", "CM 2.6절, U74", {}, { open: "class" }, "직원이 쓴 사유는 서버가 주지 않아 그리지 않는다"),
-    st("한 건 펼침", "open-notice", "공지를 게시한 일", "CM 2.6절 대상 표시, AN 3절", {}, { ...only("공지 등록"), open: "notice" }),
+    st("한 건 펼침", "open-notice", "공지를 게시한 일", "CM 2.6절 대상 표시, AN 3절", {}, { ...only("공지 게시"), open: "notice" }),
     st("한 건 펼침", "open-notice-deleted", "공지를 지운 일", "CM 2.6절 대상 표시, U93", {}, { ...only("공지 삭제"), open: "noticeDel" }, "지운 공지는 게시·수정·삭제한 기록 모두 종류만 보인다. 고친 공지의 옛 기록에는 지금 제목이 보인다"),
-    st("한 건 펼침", "open-notice-gone", "공지 보기를 누르면 이미 지워져 있음", "AN 4절, U93", { gone: "1" }, { ...only("공지 등록"), open: "notice" }, "공지 보기를 누르면 공지 목록으로 가서 알린다"),
+    st("한 건 펼침", "open-notice-gone", "공지 보기를 누르면 이미 지워져 있음", "AN 4절, U93", { gone: "1" }, { ...only("공지 게시"), open: "notice" }, "공지 보기를 누르면 공지 목록으로 가서 알린다"),
     st("한 건 펼침", "open-loading", "한 건을 읽는 중", "CM 4.1절", {}, { open: "reset", one: "loading" }),
     st("한 건 펼침", "open-error", "한 건을 읽지 못함", "CM 4.1절", {}, { open: "reset", one: "error" }),
     st("코치·정지 센터", "coach", "이력 조회 권한이 있는 코치", "CM 2.6절 ⑥·대상 표시, ST 1절", COACH, READER, "센터 전체를 본다. 계정 이름은 보이지 않는다"),

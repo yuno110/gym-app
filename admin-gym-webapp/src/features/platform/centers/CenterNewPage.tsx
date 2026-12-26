@@ -19,11 +19,12 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { BasicFields } from './BasicFields'
 import { CREATED, EMPTY_CENTER, newCenter, newCenterFacts, newCenterSchema, type BasicForm, type NewCenterForm } from './center-form'
-import { CENTERS } from './center-text'
+import { CENTERS, CHECK_RECORDS } from './center-text'
 import { restartFromList } from './centers-queries'
 
 const CREATE = commandWords('생성')
@@ -84,9 +85,7 @@ export function CenterNewPage() {
   return (
     <FormPane>
       <DetailBack to={CENTERS} label="센터 목록으로" />
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        센터 생성
-      </h1>
+      <ScreenTitle ref={titleRef}>센터 생성</ScreenTitle>
       <Notice tone="surface" title="센터를 만든 뒤 최고 관리자 계정도 만들어야 회원 앱에서 검색돼요">
         <p>만든 센터를 지우는 화면은 없어요. 이름과 주소를 확인하고 만들어 주세요.</p>
       </Notice>
@@ -135,6 +134,7 @@ export function CenterNewPage() {
         effects={EFFECTS}
         rejected={handling === 'fix-input' ? REFUSED : undefined}
         howToCheck={HOW_TO_CHECK}
+        lastResort={CHECK_RECORDS}
       />
     </FormPane>
   )

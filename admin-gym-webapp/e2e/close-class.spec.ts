@@ -39,7 +39,7 @@ const menu = (page: Page) => page.getByRole('dialog', { name: '수업 더보기'
 /** 창이 닫혀 있을 때 보이는 폐강 버튼. 넓으면 수업 정보 아래, 좁으면 더보기 안에 있다. */
 const opener = (page: Page) => page.getByRole('button', { name: '폐강', exact: true })
 const detail = (page: Page) => page.getByRole('region', { name: '수업 상세' })
-const title = (page: Page) => detail(page).getByRole('heading', { level: 2 })
+const title = (page: Page) => detail(page).getByRole('heading').first()
 const roster = (page: Page) => page.getByRole('region', { name: '명단' })
 const cancelButton = (page: Page) => button(page, `${NAME} 대리 취소`)
 const schedule = (page: Page) => page.getByRole('region', { name: '수업 일정' })
