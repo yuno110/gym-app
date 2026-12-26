@@ -22,7 +22,7 @@ const HANDLING = {
   INVALID_INPUT: 'fix-input',
   /** 저장되지 않았다. 정지 여부와 최신 내용을 다시 읽는다. */
   STATE_CHANGED: 'reread',
-  /** 다시 보내지 않고 업무 조회로 확인하게 한다. */
+  /** 같은 요청 번호에 다른 내용이다. 같은 내용일 때만 번호를 다시 쓰므로 나오지 않는다. 나오면 일반 오류로 알리고 그 번호로 다시 보내지 않는다. */
   REQUEST_CONFLICT: 'conflict',
   /** 효과가 없다. 다시 시도할 수 있다. */
   TEMPORARILY_UNAVAILABLE: 'try-later',

@@ -174,7 +174,7 @@ X8의 `operation`은 `set_attendance`, `input`은 `bookingId`와 보낸 값 그�
 
 **만든 파일** · `src/features/classes/CloseClassDialog.tsx`, `CloseClassButton.tsx`, `close-body.ts`, `use-close-class.ts`. 고친 파일 `ClassDetail.tsx`, `ClassInfo.tsx`, `RosterList.tsx`, `use-attendance.ts`, `src/features/bookings/use-cancel-booking.ts`, `src/ui/FactGrid.tsx`(값 아래의 흐린 설명 `help`), `src/api/errors.ts`(`isAccessDenied`)
 
-**부를 API** · `cancelClass` POST `…/classes/{classId}/cancel`, 수업 관리(`class_manage`)
+**부를 API** · `cancelClass` POST `…/classes/{classId}/cancel`, 수업 관리(`class_manage`). 확인창을 열 때 `listAdminClasses`(그 수업 하나)와, 명단 권한이 있으면 `getClassRoster`로 인원을 새로 읽는다
 
 | 누가 | 본문 |
 |---|---|

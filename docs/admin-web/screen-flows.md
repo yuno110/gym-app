@@ -4,7 +4,7 @@
 
 [로드맵](../plan/roadmap.md) · [12단계 계획](../plan/stages/12-admin-web.md) · [기획 02 6장](../foundation/02-requirements.md#6-관리자-쪽-전제) · [관리자 호출 07 7절](../backend/07-api-specification.md#admin) · [회원 앱 화면 흐름](../member-app/screen-flows.md) · [HTML·CSS 시안](flows/README.md)
 
-> 현행은 U34~44와 **U46~104** 및 [직원 관리·업무 권한표(ST)](screen-specs-staff.md#permissions)다. U45는 철회됐다. U8의 로그인과 U34·35의 발급 주체는 유지한다. 센터 계정의 진입·조회·변경에는 ST를 적용한다. 명단 권한 없이 수업을 관리할 때는 X6 대신 집계와 수정 조건을 요청한다. [현행 계약과 추가 요청](backend-requests.md#platform)을 이전 조사보다 우선한다.
+> 현행은 U34~44와 **U46~128** 및 [직원 관리·업무 권한표(ST)](screen-specs-staff.md#permissions)다. U45는 철회됐다. U8의 로그인과 U34·35의 발급 주체는 유지한다. 센터 계정의 진입·조회·변경에는 ST를 적용한다. 명단 권한 없이 수업을 관리할 때는 X6 대신 집계와 수정 조건을 요청한다. [현행 계약과 추가 요청](backend-requests.md#platform)을 이전 조사보다 우선한다.
 
 센터 관리자와 앱 관리자가 PC와 휴대폰 브라우저에서 함께 쓰는 관리자 웹의 **기획 2단계 문서**다. 메뉴에 무엇이 있고, 어떤 화면을 거쳐 업무를 끝내며, 각 화면이 어느 서버 호출을 쓰는지 정한다. 화면 안의 표 열·입력 항목·버튼·문구 같은 세부는 다음 단계 문서에서 정한다.
 
