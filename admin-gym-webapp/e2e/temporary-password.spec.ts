@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { CommandResultSuccess } from '../../contracts/generated/admin/types.gen.js'
 import { disconnect, reject, succeed } from './fake/auth'
+import { held } from './fake/classes'
 import { leaveTo, move, watchFor } from './fake/frame'
 import { inHeap } from './fake/heap'
 import { button } from './fake/login'
@@ -401,16 +402,18 @@ test('창 뒤의 목록이 권한으로 거절돼 화면이 내려가면, 다시
   const fake = serveCoaches(server)
   await openAsHead(page, server, { path: NEW_PATH })
   await askCoach(page, 'example-coach-5')
+  const denied = held(reject(403, 'ACCESS_DENIED'))
   fake.answers.create = async (route) => {
     await fake.usual.create(route)
     fake.answers.list = async (route) => {
-      await expect(secret(page)).toBeVisible()
       fake.answers.list = fake.usual.list
-      await reject(403, 'ACCESS_DENIED')(route)
+      await denied.answer(route)
     }
   }
   await run(page).click()
-  await expect(secret(page)).toBeVisible()
+  // 거절되면 창이 바로 사라진다. 창을 본 뒤에 거절해야 놓치지 않는다.
+  await expect(secret(page)).toContainText(PASSWORD)
+  denied.release()
   await expect(secret(page)).toHaveCount(0)
   // 확인이 끝나면 첫 화면으로 옮긴다. 그 전에 목록으로 가면 늦게 온 첫 화면이 덮는다.
   await expect(page.getByRole('heading', { name: '수업 일정' })).toBeVisible()

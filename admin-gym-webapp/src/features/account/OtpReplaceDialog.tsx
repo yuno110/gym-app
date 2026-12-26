@@ -14,6 +14,7 @@ import { ADMIN_REQUEST } from '@/api/send'
 import { FixList } from '@/features/auth/FixList'
 import { codeOf, lockOf } from '@/features/auth/lock'
 import { codeSchema } from '@/features/auth/login-form'
+import { QrImage } from '@/features/auth/QrImage'
 import { TextField } from '@/features/auth/TextField'
 import { useOneAtATime } from '@/lib/use-one-at-a-time'
 import { restartEntry } from '@/session/refresh'
@@ -220,7 +221,7 @@ export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: Account
         <div id={tellId} className="flex flex-col gap-gym-16">
           <p>새 휴대폰의 인증 앱으로 QR을 스캔해 주세요. 5분 동안 쓸 수 있어요.</p>
           <div className="mx-auto grid size-50 shrink-0 place-items-center overflow-hidden rounded-gym-16 border-gym-control border-gym-line bg-gym-surface">
-            {qr && <QrImage qr={qr} />}
+            {qr && <QrImage qr={qr} alt="새 등록 QR" />}
           </div>
           <p className="text-gym-muted">
             컴퓨터나 다른 기기에서 관리자 웹을 열고 이 휴대폰의 인증 앱으로 QR을 스캔해 주세요.
@@ -282,11 +283,6 @@ async function isStillAppAdmin(): Promise<boolean> {
   if (me.kind === 'success' && me.data.isAppAdmin) return true
   if (me.kind !== 'stale') restartEntry()
   return false
-}
-
-/** QR의 글자는 여기에서만 꺼낸다. 창을 그린 부품들이 그것이 든 내용을 들고 있지 않게 한다. */
-function QrImage({ qr }: { qr: Qr }) {
-  return <img src={`data:image/png;base64,${qr.png}`} alt="새 등록 QR" className="size-full object-contain" />
 }
 
 type NowFormProps = {

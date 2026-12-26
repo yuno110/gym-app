@@ -27,6 +27,7 @@ import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import {
   ALL_WIDTHS,
   expect,
+  expectOnPlate,
   expectReasonInView,
   expectReasonStays,
   expectTabUncovered,
@@ -364,6 +365,7 @@ test.describe('복사', () => {
     await openAsHead(page, server, { path: `${CLASS_NEW}?copy=k9` })
     await expect(main(page).getByRole('alert')).toHaveText('수업 정보를 불러오지 못했어요잠시 뒤 다시 시도해 주세요.다시 시도')
     await expect(form(page)).toHaveCount(0)
+    await expectOnPlate(page, '수업 정보를 불러오지 못했어요')
     await look(page)
     fake.lists.answers.info = fake.lists.usual.info
     await button(page, '다시 시도').click()

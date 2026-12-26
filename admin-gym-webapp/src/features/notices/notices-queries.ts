@@ -1,6 +1,6 @@
 import { getCenterAnnouncement, listCenterAnnouncements } from '../../../../contracts/generated/admin/sdk.gen.js'
 import type { AnnouncementDetailSuccess, Announcements, FailureAnnouncementDeleted } from '../../../../contracts/generated/admin/types.gen.js'
-import { errorHandling } from '@/api/errors'
+import { isMissingTarget } from '@/api/errors'
 import { useCenterQuery } from '@/api/queries'
 import { dateOf, timeOf } from '@/lib/datetime'
 import { queryClient } from '@/lib/query'
@@ -49,7 +49,8 @@ export function useNotice(announcementId: string, editing = false) {
     isFetching,
     /** 이 센터에서 지운 공지다. */
     deleted: deletedIds.has(announcementId) || code === DELETED,
-    refused: code !== null && errorHandling(code) === 'recheck-access',
+    /** 볼 수 없는 공지다. ID의 모양이 틀린 주소는 권한을 다시 확인하지 않아도 안다. */
+    refused: failed && isMissingTarget(error.result),
     reload: () => void refetch({ cancelRefetch: false }),
     /** 읽던 중이어도 처음부터 다시 읽는다. 다 읽으면 끝난다. */
     reread: () => refetch(),

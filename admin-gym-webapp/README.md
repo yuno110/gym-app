@@ -14,6 +14,18 @@ npm run dev
 
 `http://localhost:5173`을 연다. 서버가 이 주소의 요청만 받으므로 5173이 쓰이고 있으면 다른 포트로 옮기지 않고 실패한다. 먼저 켠 것을 끄고 다시 켠다. 다만 다른 프로그램이 5173을 IPv4(`127.0.0.1`)나 IPv6(`::1`) 한쪽으로만 쥐고 있으면 실패하지 않고 켜질 수 있다. 화면이 이상하면 `netstat -ano | findstr :5173`(맥은 `lsof -i :5173`)에서 LISTENING인 프로세스가 하나인지 본다. 로그인하려면 [백엔드](../backend/README.md)도 켜져 있어야 한다.
 
+### 휴대폰으로 보기
+
+안드로이드는 USB로 이어 PC에 켜 둔 화면을 휴대폰의 Chrome으로 연다. 아직 실제 기기로 확인하지 않은 순서다. 아이폰은 이 방법이 없다([B-1](../docs/admin-web/implementation-plan.md#backend)).
+
+1. PC에서 백엔드 서버(8080)와 `npm run dev`를 켠다.
+2. 휴대폰의 개발자 옵션(설정에서 빌드 번호를 일곱 번 누르면 나온다)에서 USB 디버깅을 켜고, USB로 잇고, 휴대폰에 뜨는 물음에 허용을 누른다.
+3. PC의 Chrome에서 `chrome://inspect#devices`를 열고 Port forwarding에 `5173`은 `localhost:5173`, `8080`은 `localhost:8080`을 적고 켠다. 화면이 서버를 8080으로 바로 부르므로 **둘 다** 있어야 한다. 보는 동안 이 탭을 열어 둔다.
+4. 휴대폰의 Chrome에서 `http://localhost:5173`을 열고 로그인한다. `localhost` 대신 PC의 IP 주소를 적으면 화면부터 열리지 않는다. 개발 서버가 이 PC의 `localhost`로 온 것만 받는다.
+5. 다 보면 포트 전달과 USB 디버깅을 끈다.
+
+화면은 나오는데 로그인이 안 되면 8080 줄부터 본다.
+
 ## 명령
 
 | 명령 | 하는 일 |
@@ -29,7 +41,7 @@ npm run dev
 
 | 이름 | 값 |
 |---|---|
-| `VITE_API_BASE_URL` | Spring 서버 주소. `http://localhost:8080`처럼 포트까지만 적는다. 없거나 모양이 틀리면 앱이 시작할 때 콘솔에 오류를 내고 멈춘다 |
+| `VITE_API_BASE_URL` | Spring 서버 주소. `http://localhost:8080`처럼 포트까지만 적는다. 없거나 모양이 틀리면 앱이 시작할 때 콘솔에 오류를 내고 멈춘다. 화면에는 10초 뒤 "화면을 열지 못했어요"가 나온다 |
 
 `.env`는 커밋하지 않는다. `VITE_`로 시작하는 값은 앱 안에 그대로 들어가므로 비밀값을 넣지 않는다.
 
@@ -83,7 +95,7 @@ export const useMember = (memberId: string) =>
 - 변경이 끝난 뒤의 다시 읽기는 변경의 `rereads`에 이름을 적는다. 변경 말고 화면이 부를 때는 `src/lib/query.ts`의 `rereadQueries`를 쓰고 `invalidateQueries`를 직접 부르지 않는다. 읽던 중이면 그 답은 변경 전의 것일 수 있어 버리고 새로 읽는다. `invalidateQueries`만으로는 처음 읽던 조회가 앞의 답을 새것으로 남긴다. 화면에는 줄곧 읽는 중으로 보이고, 가던 답을 기다리던 쪽은 새 답을 받는다. 일정(`classes`)이나 명단(`classRoster`)의 이름이 있으면 대시보드의 오늘 현황도 함께 읽으므로 따로 적지 않는다. 화면을 떠난 조회는 다음에 열 때 읽으므로, 보는 화면 없이 `fetchQuery`로 처음 읽는 것을 기다리면 취소로 실패한다. 지금은 그렇게 쓰는 곳이 없다.
 - 앱 관리자가 고른 센터는 `src/access/center-selection.ts`에 있다. 센터에 들어가거나 바꿀 때는 `src/access/use-enter-center.ts`의 `useEnterCenter()`를 쓴다. 적던 내용이나 처리 중인 일이 있으면 센터를 고르기 전에 묻는다. 나오는 일은 센터 목록 화면이 열릴 때 스스로 한다.
 - 센터를 바꾸면 전환 번호(`scopeNo`)가 오르고, 앞 센터의 조회가 지워지고, 늦게 온 응답이 버려지고, 센터 화면이 새로 그려져 화면의 상태가 비워진다. 화면 밖(`zustand` 등)에 센터의 자료를 두면 이 번호를 보고 직접 비워야 한다.
-- 조회가 403이면 훅이 본인과 소속을 다시 확인하고 첫 화면으로 보낸다. 상세처럼 자기 목록으로 가야 하는 조회는 `useCenterQuery`의 마지막에 `{ returnTo: { path: 'members', need: 'member_read', notice: '…' } }`를 준다. `path`는 `/centers/{centerId}` 아래의 주소이고, 다시 확인한 뒤 `need` 권한이 없으면 첫 화면으로 간다. `notice`는 `path`로 갔을 때만 결과 알림으로 보이고, 센터를 바꾸거나 다시 거절되면 거둔다. 그 업무 가운데 한 권한만 잃었을 때 열 화면이 따로 있으면 `lost: { need, path }`를 더한다. 알림 없이 그 화면으로 간다. 확인하는 사이 계정이 바뀌면 `returnTo`는 버려지고 새 계정의 첫 화면이 열린다. `useMember`와 `useClassDetail`이 본보기다. 그 조회를 보는 화면이 남아 있을 때만 하고, 함께 거절된 조회들은 한 번으로 합친다. 떠난 화면의 늦은 403은 그 자료만 지우므로 지금 화면과 적던 입력은 그대로다.
+- 조회가 403이면 훅이 본인과 소속을 다시 확인하고 첫 화면으로 보낸다. 상세처럼 자기 목록으로 가야 하는 조회는 `useCenterQuery`의 마지막에 `{ returnTo: { path: 'members', need: 'member_read', notice: '…' } }`를 준다. `path`는 `/centers/{centerId}` 아래의 주소이고, 다시 확인한 뒤 `need` 권한이 없으면 첫 화면으로 간다. `notice`는 `path`로 갔을 때만 결과 알림으로 보이고, 센터를 바꾸거나 다시 거절되면 거둔다. 그 업무 가운데 한 권한만 잃었을 때 열 화면이 따로 있으면 `lost: { need, path }`를 더한다. 알림 없이 그 화면으로 간다. 확인하는 사이 계정이 바뀌면 `returnTo`는 버려지고 새 계정의 첫 화면이 열린다. `useMember`와 `useClassDetail`이 본보기다. 조건이 주소의 ID뿐인 조회에는 `byId: true`도 준다. ID의 모양이 틀리면 서버가 403이 아니라 `INVALID_INPUT`으로 거절하는데, 다시 시도해도 같으므로 403처럼 `returnTo`로 보낸다. 날짜나 검색어가 든 조회에는 주지 않는다. 그 자리에서 볼 수 없다고 알리는 화면은 `src/api/errors.ts`의 `isMissingTarget`으로 가른다. 그 조회를 보는 화면이 남아 있을 때만 하고, 함께 거절된 조회들은 한 번으로 합친다. 떠난 화면의 늦은 403은 그 자료만 지우므로 지금 화면과 적던 입력은 그대로다.
 - `callApi`로 센터를 직접 조회할 때는 `{ dropOnCenterChange: true }`를 준다. 변경에는 주지 않는다. 주면 처리된 결과를 잃는다.
 - `sessionStorage`에는 고른 센터의 ID 하나만 둔다. 새로고침하면 `RestoreCenter`가 목록을 읽어 그 센터를 다시 찾는다.
 
@@ -146,25 +158,26 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 
 **입력 화면** · `useForm`에 `zodResolver(스키마)`, `defaultValues`, `shouldFocusError: false`를 준다. 거절된 까닭을 화면에 남기는 폼은 `handleSubmit`의 둘째 값으로 그 까닭을 거두는 함수를 주어, 틀린 칸이 있을 때 앞의 거절과 "고칠 곳이 있어요"가 함께 나오지 않게 한다. 규칙은 `*-form.ts`에 두고 `src/forms/rules.ts`의 `textProblem`, `numberProblem`, `dateProblem`으로 적는다. 날짜 칸에 연도를 27로만 치면 0027년이 오므로 `dateProblem`이 2000년보다 앞을 막는다. 날짜와 시각이 한 칸인 값도 날짜를 떼어 `dateProblem`으로 본다. 값은 모두 글자이고 보낼 때 `toInteger`와 `koreanInstant`로 바꾼다.
 
-- 뼈대는 `FormPane` 안에 제목, 안내, `FormBody`이고, `FormBody` 안에 `ErrorSummary`, `FormColumns`, `FormBar`를 차례로 둔다. 오류 요약의 순서는 `defaultValues`에 적은 차례다. 여러 칸의 말이 같아 요약만 보고 어느 칸인지 모르면 `ErrorSummary`에 `lineOf`를 주어 요약에서만 칸 이름을 붙인다.
+- 뼈대는 `FormPane` 안에 제목, 안내, `FormBody`이고, `FormBody` 안에 `ErrorSummary`, `FormColumns`, `FormBar`를 차례로 둔다. 폼 대신 읽는 중이나 오류를 보일 때는 `StateBlock`을 `Plate`로 감싼다. `FormPane`은 안에 폼이 있을 때만 폭을 줄인다. 오류 요약의 순서는 `defaultValues`에 적은 차례다. 여러 칸의 말이 같아 요약만 보고 어느 칸인지 모르면 `ErrorSummary`에 `lineOf`를 주어 요약에서만 칸 이름을 붙인다.
 - 예약 규칙 다섯 칸은 `src/features/settings`의 `RuleFields`와 `rules-form.ts`다. 센터 생성(AW-71)은 저장된 값이 없으므로 같은 파일의 `NewRuleFields`를 쓰고 `rulesSchema`를 `now` 없이 부른다.
 - 다른 칸에 따라 검사가 달라지는 칸은 그 다른 칸의 `deps`에 이름을 적는다. 적지 않으면 고쳐도 앞의 오류가 남는다.
 - `useLeaveGuard(formState.isDirty, command.state.kind === 'running')`을 두면 메뉴, 센터 전환, 뒤로 가기, 로그아웃, 새로고침에서 묻는다. 저장이 끝나 다른 화면으로 옮길 때는 `leaveNow(() => void navigate(주소))`를 쓴다. 그냥 옮기면 저장한 뒤에도 묻는다. 입력을 맡아 두어 어떤 주소로 가면 그대로 남는다면 셋째 값으로 그 주소인지 답하는 함수를 준다(수업 종류 화면의 `useClassDraftGuard`). 주소는 `pathname`과 `search`를 함께 견준다.
 - 저장을 누르고 답을 기다렸다가 확인창을 여는 화면은 기다리기 전에 `watchOpened()`(`src/ui/opened-windows.ts`)를 부르고, 그사이 나가기를 묻는 창이나 계정 메뉴, 메뉴 서랍 같은 다른 창이 열렸으면 확인창을 열지 않는다. 창의 틀(`DialogFrame`, `MenuPanel`, `Drawer`)이 열린 것을 세므로 창마다 할 일은 없다. 본보기는 `BookingRulesPage.tsx`다. 누르자마자 창을 열고 그 안에서 읽는 화면(`ConfirmDialog`의 `reading`)은 할 일이 없다.
+- 비밀번호나 인증번호를 받는 폼은 `useWipe`(`src/features/account/account-dialog.ts`)로 폼이 사라지거나 창이 닫힐 때 칸을 비우고, 인증 앱의 QR은 `QrImage`(`src/features/auth`)로 그린다. 화면에서 사라진 칸과 그림도 마지막 누름과 함께 메모리에 한동안 남기 때문이다. 시험은 `e2e/fake/heap.ts`의 `inHeap`으로 메모리를 뒤지고, 업무 화면이 있어야 남는 것이 드러나므로 `workScreens: true`로 연다.
 - 임시 비밀번호는 `TemporaryPasswordDialog`(`src/ui`)로만 보인다. 값은 창을 띄우는 화면의 `useState`에만 두고 `onClose`에서 비운다. 묶음을 버릴 때 `password`도 빈 글자로 바꾸고, 다른 부품에는 묶음이 아니라 여는 함수만 넘긴다. 앞서 그린 화면의 함수가 묶음을 붙들면 메모리에 남는다. 변경의 `done`, 조회 캐시, 알림, 저장소, 주소에 넣지 않는다. 체크해야 닫히고, 체크하기 전에 나가면 창이 스스로 묻는다(`useSecretGuard`). 주소가 바뀌어도 남는 화면이면 띄운 주소를 떠날 때도 비운다(`src/ui/use-issued-password.ts`). 체크하기 전에 창이 말없이 사라지면 `onLost`를 부르니 비우고 알릴 것을 남긴다. 비밀번호 글자는 I와 l이 갈리는 `font-gym-secret`으로 그린다. 화면이 떠나 보이지 못한 때는 값을 버리고 만들어졌다는 것과 초기화가 필요하다는 것만 알린다. 시험은 `e2e/temporary-password.spec.ts`와 `e2e/head-password.spec.ts`다.
 - 계정 메뉴에서 여는 창(`src/features/account`)은 비밀번호와 QR을 창의 폼과 상태에만 둔다. `useCloseOnLeave`가 화면을 떠날 때 창을 닫고 `useWipe`가 닫히는 순간 칸과 폼을 비운다. 첫 비밀번호 화면(`InitialPasswordPage`)도 폼이 사라질 때 `useWipe`로 비운다. 같은 창에 단계가 여럿이면 누르는 버튼과 폼을 내는 버튼의 `key`를 다르게 준다. 같으면 단계를 넘긴 누름이 새 폼을 바로 낸다. 시험은 `e2e/password-change.spec.ts`와 `e2e/otp-replace.spec.ts`다.
 - 닫히면 안 되는 창은 `DialogFrame`에 `onStay`를 준다. Esc에 닫는 대신 부르고 휴대폰 위쪽의 닫기를 없앤다.
 - `FormBar`는 휴대폰에서 늘 아래에 고정되고, 600px부터는 폼의 끝에 있다가 `note`가 있는 동안만 화면에 붙는다. 자료를 읽는 중이라는 이유에는 `reading: true`를 준다. 글은 보이지만 줄을 붙이지 않아, 화면을 열 때 붙었다 사라지지 않는다. 폼이 흰 판(`Panel`) 안에 있으면 `inPanel`을 주어 붙은 줄의 바탕을 판과 맞춘다. 폼(1024px부터는 스크롤하는 구역)의 바로 아래 자식으로 둔다. 그 밖으로는 따라오지 않는다. 붙은 줄에 가리지 않게 Tab으로 옮긴 칸을 더 스크롤하는 여백은 `theme.css`에 있다.
-- 막힌 이유가 화면 안에 있는지는 화면 시험에서 `SIZES`의 네 크기와 `expectReasonInView`로 본다. 버튼뿐 아니라 입력 칸에서 Enter로 낸 때도 본다. `expectReasonStays`는 여러 스크롤 자리에서 이유가 보이고, 막힌 버튼을 눌러도 화면이 움직이지 않는지 본다. 붙은 줄에 가린 칸은 `expectTabUncovered`, 읽는 동안 붙었다 사라지는지는 `watchBarSticking`으로 본다.
+- 막힌 이유가 화면 안에 있는지는 화면 시험에서 `SIZES`의 네 크기와 `expectReasonInView`로 본다. 버튼뿐 아니라 입력 칸에서 Enter로 낸 때도 본다. `expectReasonStays`는 여러 스크롤 자리에서 이유가 보이고, 막힌 버튼을 눌러도 화면이 움직이지 않는지 본다. 폼 대신 보이는 안내의 판과 폭은 `expectOnPlate`, 상세 대신 보이는 안내의 자리는 `expectDetailState`로 본다. 붙은 줄에 가린 칸은 `expectTabUncovered`, 읽는 동안 붙었다 사라지는지는 `watchBarSticking`으로 본다.
 - 처리 중에 나가는 물음은 `useCommand`만 써도 나온다.
 
 ## 화면과 시험
 
 **새 화면을 넣는 법**
 
-1. `src/app/routes.tsx`에서 그 주소의 `notOpen(...)`을 화면으로 바꾼다. 로그인, 역할, 센터, 권한은 이미 막혀 있어 화면이 따로 보지 않는다. 막힌 화면은 그려지지 않으므로 조회도 나가지 않는다.
+1. `src/app/routes.tsx`에서 그 주소의 `notOpen(...)`을 화면으로 바꾼다. 로그인, 역할, 센터, 권한은 이미 막혀 있어 화면이 따로 보지 않는다. 막힌 화면은 그려지지 않으므로 조회도 나가지 않는다. 필요한 권한은 `need([...], [...])`로 묶는다. 같은 권한을 라우트의 `handle`에도 적어 두므로, 볼 수 없는 화면에서는 메뉴가 그 업무를 강조하지 않는다(`use-menu.ts`).
 2. 메뉴에 있는 화면이면 `src/frame/menu.ts`에서 그 줄의 `ready`를 켠다. PC 메뉴, 하위 메뉴, 옆 메뉴, 탭, `전체`가 모두 이 표에서 나온다.
-3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목(h1)에는 `useScreenTitle`을 준다.
+3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목(h1)에는 `useScreenTitle`을 준다. 목록과 상세를 함께 그리는 화면은 상세일 때 false를 넘긴다. 목록으로 돌아오면 보던 자리 그대로 제목이 초점을 받는다. 날짜나 검색 칸처럼 목록에서 쓰던 것이 그대로 보이면 초점을 옮기지 않는다.
 
 | 할 일 | 쓰는 것 |
 |---|---|
@@ -189,9 +202,10 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 짧은 상태 표시 | `Chip` |
 | 이름과 값의 짝 | `FactGrid`. 확인창의 `facts`와 같은 모양이다. 값 아래의 흐린 설명은 `help`로 준다. 이름이 길어 줄이 바뀌면 `fit`을 준다. 값을 눌러 다른 화면으로 가면 `to`에 주소를 준다 |
 
-- 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`, 휴대폰에서도 작은 창은 `SmallDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`을 쓴다.
+- 버튼은 `ActionButton`, 버튼처럼 보이는 링크는 `ActionLink`, 아이콘만 있는 버튼은 `IconButton`, 안내 상자는 `Notice`, 펼침 메뉴는 `MenuPanel`, 창은 `PageDialog`, 휴대폰에서도 작은 창은 `SmallDialog`를 쓴다. 시안의 크기와 누를 수 없는 모양이 들어 있다. 연타를 막을 때는 `useOneAtATime`, 화면이 바뀌어 제목에 초점을 둘 때는 `useScreenTitle`, 틀의 메뉴(옆 메뉴, 계정, 센터 전환)를 여닫을 때는 `useMenuOpen`(`src/frame/use-menu-open.ts`)을 쓴다. `useMenuOpen`은 연 채로 주소가 바뀌면 메뉴를 닫고, 다른 화면으로 옮겨 갔으면 초점을 새 화면에 맡긴다.
 - 화면 시험은 `e2e/fake/test.ts`의 `test`로 쓴다. 가짜 로그인 서버(`server`)가 함께 켜지고, 끝날 때 콘솔과 브라우저 저장소에 남은 것이 없는지 본다(센터 주소에서의 고른 센터 ID와, 수업 일정·상세·수정 주소의 `date`(YYYY-MM-DD)·`view`(`day`, `week`)는 뺀다). `look(page)`은 폭마다 넘침(따로 스크롤하는 자리의 안쪽까지), 누르는 영역 44px, axe를 본다.
 - 로그인된 화면은 `e2e/fake/session.ts`의 `openAsHead`, `openAsCoach`, `openAsAppAdmin`, `openAsAppAdminInCenter`로 연다. 소속 확인이 끝나 화면이 열릴 때까지 기다려 준다. `openAsAppAdminInCenter`는 센터 목록에서 c1을 눌러 들어간다. `openAllMenus(page)`를 먼저 부르면 아직 만들지 않은 메뉴까지 모두 켜진다.
+- 화면을 그리다 멈추면 `src/app/StoppedPage.tsx`가 나온다. 화면은 할 일이 없다. `AppFrame` 바로 안에 줄을 더하면 `errorElement: <ScreenStopped />`를 주어 메뉴를 남긴다. 멈추는 시험은 `e2e/fake/stop.ts`의 `canStop`과 `stop`으로 하고, 콘솔에 나와야 하는 것은 `test.use({ expectedLogs })`에 적는다. 제품 코드에 일부러 멈추는 길을 두지 않는다.
 - 업무 화면(`features/업무/이름Page.tsx`)의 시험은 파일 위쪽에 `test.use({ workScreens: true })`를 둔다. 두지 않으면 그 자리에 "아직 열지 않은 메뉴예요"가 나온다. 로그인, 틀, 접근, 센터 전환의 시험이 업무 화면에 매이지 않게 한 것이다.
 - 화면의 조회에는 `server.always(이름, succeed<생성 타입>(자료))`로 답을 정해 둔다. 자료는 업무마다 `e2e/fake/`에 파일을 따로 둔다. 정하지 않으면 회원 목록과 기간의 수업은 비어 있고, 그 밖의 조회는 500으로 거절되며 시험 끝에 그 주소를 적고 실패한다. 등록 신청의 대기 건수(`pending-count`)는 센터에 들어갈 때마다 틀이 물으므로 0건이라고 답하고 `calls()`에 넣지 않는다. 물은 횟수는 `server.pendingCounts()`로 본다.
 - 다음 응답만 `server.next(이름, reject(...))`로 바꾸고 `server.hold(이름)`으로 붙들었다 푼다. 이름은 경로의 마지막 조각이고(회원 상세면 그 회원의 ID, 회원 검색이면 `query`), 앱 관리자의 센터 목록은 `platformCenters`, 변경의 결과를 묻는 호출(X8)은 `commandResult`다. 그 목록은 `server.useCenters([...])`로 바꾼다.

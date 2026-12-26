@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
 import { serveAccounts } from './fake/accounts'
 import { MOCKUP_CENTERS } from './fake/centers'
-import { move } from './fake/frame'
+import { menus, move } from './fake/frame'
 import { button } from './fake/login'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
@@ -11,6 +11,16 @@ const DENIED = '볼 수 없는 화면이에요지금 계정으로 쓸 수 있는
 const NOT_OPEN = '아직 열지 않은 메뉴예요'
 
 const main = (page: Page) => page.getByRole('main')
+/** 지금 화면이라고 강조한 메뉴. 폭마다 보이는 메뉴가 달라도 한 번에 본다. */
+const currents = async (page: Page) => {
+  const { rail, subNav, tabBar } = menus(page)
+  const names = (menu: typeof rail) => menu.locator('[aria-current]').allTextContents()
+  await page.setViewportSize({ width: 360, height: 760 })
+  const tab = await names(tabBar)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  return { rail: await names(rail), subNav: await names(subNav), subNavs: await subNav.count(), tab }
+}
+const NOWHERE = { rail: [], subNav: [], subNavs: 0, tab: ['전체'] }
 const goHome = (page: Page) => page.getByRole('link', { name: '첫 화면으로 가기' }).click()
 
 for (const path of ['/platform/centers', '/platform/more', '/account/records', '/centers/c9/classes', '/centers/c9/more']) {
@@ -87,6 +97,8 @@ for (const [permissions, paths] of NEEDS) {
     for (const path of paths) {
       await move(page, `/centers/c1/${path}`)
       await expect(main(page), path).toContainText(NOT_OPEN)
+      // 회원 목록이 보이지 않는 코치에게는 수강권 등록이 든 메뉴도 없다.
+      expect((await currents(page)).rail, path).toHaveLength(permissions[0] === 'pass_manage' ? 0 : 1)
     }
     // 필요한 권한이 하나라도 빠지면 막는다.
     await openAsCoach(page, server, ALL_PERMISSIONS.filter((permission) => permission !== permissions.at(-1)))
@@ -94,8 +106,47 @@ for (const [permissions, paths] of NEEDS) {
     for (const path of paths) {
       await move(page, `/centers/c1/${path}`)
       await expect(main(page), path).toHaveText(DENIED)
+      expect(await currents(page), path).toEqual(NOWHERE)
     }
     expect(server.calls()).toEqual([])
+  })
+}
+
+test('접근: 업무 아래의 없는 주소와 볼 수 없는 화면은 그 업무의 메뉴를 강조하지 않고, 볼 수 있는 화면으로 가면 강조한다', async ({ page, server }) => {
+  await openAsCoach(page, server, ['member_read', 'schedule_read'])
+  for (const path of ['members/m1/nowhere', 'members/m1/passes/new', 'members/m1/passes/p1', 'classes/new', 'classes/k1/edit']) {
+    await move(page, `/centers/c1/${path}`)
+    await expect(main(page), path).toHaveText(DENIED)
+    expect(await currents(page), path).toEqual(NOWHERE)
+  }
+  await move(page, '/centers/c1/members/m1')
+  await expect(main(page)).toContainText(NOT_OPEN)
+  expect(await currents(page)).toEqual({ rail: ['회원'], subNav: ['회원 목록'], subNavs: 1, tab: ['회원'] })
+})
+
+for (const [name, path, permissions, expected] of [
+  ['볼 수 없는', 'members/m1/passes/new', ['member_read'], []],
+  ['볼 수 있는', 'members/m1', ['member_read'], ['회원']],
+] as const) {
+  test(`접근: ${name} 화면을 주소로 열 때 메뉴의 강조가 바뀌며 깜박이지 않는다`, async ({ page, server }) => {
+    // 메뉴가 그려질 때마다 강조한 것을 적는다.
+    await page.addInitScript(() => {
+      const seen: string[] = []
+      Object.assign(window, { seen })
+      new MutationObserver(() => {
+        const rail = document.querySelector('nav[aria-label="메뉴"]')
+        if (!rail) return
+        const now = [...rail.querySelectorAll('[aria-current]')].map((link) => link.textContent).join()
+        if (seen.at(-1) !== now) seen.push(now)
+      }).observe(document, { childList: true, subtree: true, attributes: true })
+    })
+    const held = server.hold('centers')
+    const opening = openAsCoach(page, server, [...permissions], { path: `/centers/c1/${path}` })
+    await held.arrived
+    held.release()
+    await opening
+    await expect(main(page)).toContainText(expected.length ? NOT_OPEN : DENIED)
+    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([expected.join()])
   })
 }
 
@@ -104,6 +155,7 @@ test('접근: 예약 규칙과 직원 관리는 권한을 다 가진 코치도 �
   for (const path of HEAD_ONLY) {
     await move(page, `/centers/c1/${path}`)
     await expect(main(page), path).toHaveText(DENIED)
+    expect(await currents(page), path).toEqual(NOWHERE)
   }
 })
 

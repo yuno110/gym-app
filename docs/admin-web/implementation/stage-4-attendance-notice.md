@@ -174,7 +174,7 @@ X8의 `operation`은 `set_attendance`, `input`은 `bookingId`와 보낸 값 그�
 
 **만든 파일** · `src/features/classes/CloseClassDialog.tsx`, `CloseClassButton.tsx`, `close-body.ts`, `use-close-class.ts`. 고친 파일 `ClassDetail.tsx`, `ClassInfo.tsx`, `RosterList.tsx`, `use-attendance.ts`, `src/features/bookings/use-cancel-booking.ts`, `src/ui/FactGrid.tsx`(값 아래의 흐린 설명 `help`), `src/api/errors.ts`(`isAccessDenied`)
 
-**부를 API** · `cancelClass` POST `…/classes/{classId}/cancel`, 수업 관리(`class_manage`)
+**부를 API** · `cancelClass` POST `…/classes/{classId}/cancel`, 수업 관리(`class_manage`). 확인창을 열 때 `listAdminClasses`(그 수업 하나)와, 명단 권한이 있으면 `getClassRoster`로 인원을 새로 읽는다
 
 | 누가 | 본문 |
 |---|---|
@@ -359,7 +359,7 @@ X8의 `operation`은 `set_attendance`, `input`은 `bookingId`와 보낸 값 그�
   - 회원 상세에서 대리 취소를 보내고 처리 중에 일정으로 떠났다. 답이 온 뒤 일정과 명단의 인원이 함께 바로잡혔다.
 - **실제 서버에서 보지 못한 것**
   - 앱 관리자의 출석 정정 사유, 폐강 때 인원 맞춰 보기와 사유.
-  - 실제 휴대폰의 화면. 지금 로컬 설정으로는 휴대폰에서 로그인할 수 없다([백엔드 요청 후보 B-1](../implementation-plan.md#backend)).
+  - 실제 휴대폰의 화면. 안드로이드는 USB로 이으면 볼 수 있을 것으로 보이지만 실제 기기로 확인하지 않았고, 아이폰은 HTTPS로 띄우는 방법이 필요하다([백엔드 요청 후보 B-1](../implementation-plan.md#backend)).
   - 휴대폰 푸시의 도착. 알림 기록만 봤다.
   - 대리 취소와 공지 수정, 삭제의 응답 끊기. 가짜 응답으로만 봤다.
 

@@ -25,6 +25,7 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { CommandNotice } from '@/ui/CommandNotice'
 import { Notice } from '@/ui/Notice'
+import { Plate } from '@/ui/Plate'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useOpeningPress } from '@/ui/use-opening-press'
@@ -109,20 +110,24 @@ function NoticeEdit({ announcementId }: { announcementId: string }) {
       </h1>
       {notice ? (
         <EditForm notice={notice} denied={denied} detail={detail} waited={waited} reread={reread} />
-      ) : refused ? (
-        <StateBlock
-          kind="empty"
-          icon={CircleAlert}
-          title="이 공지를 볼 수 없어요"
-          lines={['공지 목록에서 다시 확인해 주세요.']}
-          action={<ActionLink to={away}>{awayName}</ActionLink>}
-        />
-      ) : waiting ? (
-        <StateBlock kind="loading" title="앞서 누른 저장을 처리하고 있어요" />
-      ) : failed && !deleted ? (
-        <StateBlock kind="error" title="공지를 불러오지 못했어요" onRetry={retry} />
       ) : (
-        <StateBlock kind="loading" title="공지를 불러오고 있어요" />
+        <Plate>
+          {refused ? (
+            <StateBlock
+              kind="empty"
+              icon={CircleAlert}
+              title="이 공지를 볼 수 없어요"
+              lines={['공지 목록에서 다시 확인해 주세요.']}
+              action={<ActionLink to={away}>{awayName}</ActionLink>}
+            />
+          ) : waiting ? (
+            <StateBlock kind="loading" title="앞서 누른 저장을 처리하고 있어요" />
+          ) : failed && !deleted ? (
+            <StateBlock kind="error" title="공지를 불러오지 못했어요" onRetry={retry} />
+          ) : (
+            <StateBlock kind="loading" title="공지를 불러오고 있어요" />
+          )}
+        </Plate>
       )}
     </FormPane>
   )

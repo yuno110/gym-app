@@ -5,9 +5,42 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>관리자 웹</title>
+    <style>
+      /* 앱이 첫 화면을 그리면 React가 지운다. 파일을 읽지 못했거나 시작하다 멈춰 10초가 지나도 그대로면 보인다. */
+      #not-started {
+        visibility: hidden;
+        animation: not-started 0s 10s forwards;
+        padding: 48px 20px;
+        text-align: center;
+        font: 15px/1.5 "Gothic A1", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+        color: #16191d;
+        word-break: keep-all;
+      }
+      #not-started h1 {
+        font-size: 16px;
+        font-weight: 700;
+      }
+      #not-started a {
+        display: inline-block;
+        padding: 11px 16px;
+        color: #257067;
+        font-weight: 700;
+      }
+      @keyframes not-started {
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main id="not-started">
+        <h1>화면을 열지 못했어요</h1>
+        <p>인터넷 연결을 확인하고 새로고침해 주세요. 계속 안 되면 운영자에게 문의해 주세요.</p>
+        <a href="">새로고침</a>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

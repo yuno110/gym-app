@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { useWipe } from '@/features/account/account-dialog'
 import { ActionButton } from '@/ui/ActionButton'
 import { Notice } from '@/ui/Notice'
 import { LoginCard, LostPhoneHelp } from './LoginCard'
@@ -17,12 +18,13 @@ type Props = {
 /** 앱 관리자의 인증 앱 번호. 번호가 틀려도 같은 로그인 시도를 이어 쓴다. */
 export function OtpVerifyStep({ busy, onSubmit, onRestart }: Props) {
   const [down, setDown] = useState(false)
-  const { register, handleSubmit, formState, resetField, setError, setFocus } = useForm({
+  const { register, handleSubmit, formState, resetField, setError, setFocus, setValue } = useForm({
     resolver: zodResolver(codeSchema),
     defaultValues: { code: '' },
     reValidateMode: 'onSubmit',
   })
 
+  useWipe(true, setValue, ['code'])
   useEffect(() => setFocus('code'), [setFocus])
 
   const submit = handleSubmit(

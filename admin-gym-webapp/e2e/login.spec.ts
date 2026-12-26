@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
-import { disconnect, notOurs, reject, TEMPORARY, type FakeAuth } from './fake/auth'
+import { disconnect, HEAD, notOurs, reject, TEMPORARY, type FakeAuth } from './fake/auth'
+import { inHeap } from './fake/heap'
 import { button, loginId, password, PASSWORD, submitLogin } from './fake/login'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
 
@@ -264,4 +265,37 @@ test('AW-01 temporary: 임시 비밀번호로 로그인하면 다른 조회 없�
   await expect(page).toHaveURL('/initial-password')
   await expect(page.getByRole('heading', { name: '새 비밀번호를 정해 주세요' })).toBeFocused()
   expect(server.calls()).toEqual(['refresh', 'login'])
+})
+
+test.describe('메모리', () => {
+  // 떼어 낸 칸은 업무 화면의 부품(steady-press.ts)이 마지막 누름과 함께 붙들고 있다. 업무 화면을 바꿔 놓으면 그 부품이 없어 언제나 통과한다.
+  test.use({ workScreens: true })
+
+  for (const [name, account, refused, shown] of [
+    ['로그인하면', HEAD, null, '수업 일정'],
+    ['503 뒤 그대로 다시 눌러 로그인하면', HEAD, reject(503, 'TEMPORARILY_UNAVAILABLE'), '수업 일정'],
+    ['임시 비밀번호로 로그인하면', TEMPORARY, null, '새 비밀번호를 정해 주세요'],
+  ] as const) {
+    test(`AW-01: ${name} 앞서 그린 화면이 붙들고 있는 메모리에도 비밀번호가 남지 않는다`, async ({ page, server }) => {
+      test.setTimeout(60_000)
+      server.use(account)
+      if (refused) server.next('login', refused)
+      await page.goto('/login')
+      await loginId(page).click()
+      await page.keyboard.type('example-head')
+      await password(page).click()
+      await page.keyboard.type(PASSWORD)
+      // 칸이 있을 때는 찾아야, 사라진 뒤 없다는 것을 믿을 수 있다.
+      expect(await inHeap(page, PASSWORD)).toBe(true)
+      await button(page, '로그인').click()
+      if (refused) {
+        await expect(page.getByRole('alert')).toContainText('잠시 문제가 생겼어요')
+        await expect(password(page)).toHaveValue(PASSWORD)
+        await button(page, '로그인').click()
+      }
+      await expect(page.getByRole('heading', { name: shown })).toBeVisible()
+      await expect(password(page)).toHaveCount(0)
+      expect(await inHeap(page, PASSWORD)).toBe(false)
+    })
+  }
 })

@@ -23,6 +23,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { watchOpened } from '@/ui/opened-windows'
+import { Plate } from '@/ui/Plate'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -116,12 +117,16 @@ function Rules({ centerId }: { centerId: string }) {
       </Notice>
       {opened && data ? (
         <RulesEditor centerId={centerId} settings={data} query={query} lost={block === 'unknown'} onReread={reload} />
-      ) : isSaving ? (
-        <StateBlock kind="loading" title="앞서 누른 저장을 처리하고 있어요" />
-      ) : isError && !isFetching ? (
-        <StateBlock kind="error" title="예약 규칙을 불러오지 못했어요" onRetry={reload} />
       ) : (
-        <StateBlock kind="loading" title="예약 규칙을 불러오고 있어요" />
+        <Plate>
+          {isSaving ? (
+            <StateBlock kind="loading" title="앞서 누른 저장을 처리하고 있어요" />
+          ) : isError && !isFetching ? (
+            <StateBlock kind="error" title="예약 규칙을 불러오지 못했어요" onRetry={reload} />
+          ) : (
+            <StateBlock kind="loading" title="예약 규칙을 불러오고 있어요" />
+          )}
+        </Plate>
       )}
     </FormPane>
   )

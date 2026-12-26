@@ -139,6 +139,12 @@ test('다른 센터의 주소에서는 지금 메뉴가 없다', () => {
   expect(currents(centerMenu(HEAD, '/centers/c12/classes')).item).toEqual([])
 })
 
+test('볼 수 없는 화면이면 지금 메뉴가 없고, 휴대폰에서는 전체 탭에 있는 것이다', () => {
+  const nowhere = { group: [], item: [], subMenu: null, tab: ['전체'] }
+  expect(currents(centerMenu(coach('member_read'), null))).toEqual(nowhere)
+  expect(currents(platformMenu(null))).toEqual(nowhere)
+})
+
 test('만들지 않은 화면은 메뉴에 없다', () => {
   for (const item of items) item.ready = false
   expect(home(HEAD).groups).toEqual([])

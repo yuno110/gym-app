@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
+import { useWipe } from '@/features/account/account-dialog'
 import { useCountdown } from '@/lib/use-countdown'
 import { formatWait } from '@/lib/wait-time'
 import { useSession } from '@/session/session'
@@ -33,12 +34,13 @@ type Props = {
 
 export function PasswordStep({ login, returned }: Props) {
   const { problem, busy } = login
-  const { register, handleSubmit, formState, resetField, setFocus } = useForm({
+  const { register, handleSubmit, formState, resetField, setFocus, setValue } = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: { loginId: login.loginId, password: '' },
     reValidateMode: 'onSubmit',
   })
   const { errors } = formState
+  useWipe(true, setValue, ['password'])
   const waiting = useCountdown(problem?.kind === 'locked' ? problem.wait : null)
   const locked = waiting > 0
 

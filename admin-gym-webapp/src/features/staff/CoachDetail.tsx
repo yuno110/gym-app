@@ -1,8 +1,7 @@
 import { CircleAlert, RotateCw } from 'lucide-react'
 import { useId } from 'react'
 import { useCenterScope } from '@/access/scope'
-import { errorHandling } from '@/api/errors'
-import type { QueryFailure } from '@/api/queries'
+import { isMissingTarget } from '@/api/errors'
 import { askToLeave } from '@/forms/leave-state'
 import { DetailBack } from '@/frame/DetailBack'
 import { cn } from '@/lib/utils'
@@ -26,11 +25,7 @@ type Props = {
   password: ShownPassword
 }
 
-/** 이 주소의 코치를 볼 수 없는지. 없는 계정, 다른 센터의 코치, 최고 관리자, 자기 자신은 서버가 똑같이 거절한다. */
-const isMissing = ({ result }: QueryFailure) =>
-  result.kind === 'rejected' && ['recheck-access', 'fix-input'].includes(errorHandling(result.code) ?? '')
-
-/** AW-53 코치 상세. accountId를 key로 준다. */
+/** AW-53 코치 상세. accountId를 key로 준다. 없는 계정, 다른 센터의 코치, 최고 관리자, 자기 자신은 서버가 똑같이 거절한다. */
 export function CoachDetail({ accountId, base, password }: Props) {
   // 창이 열려 있는 동안 초점은 창에 있다. 닫으면 제목이 받는다.
   const titleRef = useScreenTitle(!password.dialog.issued)
@@ -84,10 +79,10 @@ export function CoachDetail({ accountId, base, password }: Props) {
         <UnseenPasswords centerId={centerId} onRead={() => titleRef.current?.focus()} />
       </div>
       {!coach && (
-        <div className="grid flex-1">
+        <div className="lg:grid lg:flex-1">
           {isFetching ? (
             <StateBlock kind="loading" title="코치 정보를 불러오고 있어요" />
-          ) : error && isMissing(error) ? (
+          ) : error && isMissingTarget(error.result) ? (
             <StateBlock
               kind="empty"
               icon={CircleAlert}

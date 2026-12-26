@@ -260,6 +260,7 @@
 | `adminOtpReplaceConfirm` | POST `/auth/otp/replacements/confirm` | `replacementId`, `expectedVersion`(받은 `version`), `code` → `state: 'completed'`, `version` |
 | `adminOtpReplaceCancel` | POST `/auth/otp/replacements/cancel` | `replacementId` |
 | `adminOtpStatus` | GET `/auth/otp/status` | `registered`, `version`, `replacementId`, `state`, `expiresAt` |
+| `adminMe` | GET `/auth/me` | 위 호출이 403 `ACCESS_DENIED`로 거절됐을 때만 부른다. 아직 앱 관리자인지 본다 |
 
 - 순서는 지금 비밀번호 → QR → 새 번호 → 완료다. 이전 기기의 번호는 묻지 않는다.
 - 아무 호출도 자동으로 다시 보내지 않는다. 창을 닫으면 취소를 한 번 보내고, 실패해도 되풀이하지 않는다(5분 뒤 저절로 무효).

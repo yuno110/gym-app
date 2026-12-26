@@ -1,6 +1,7 @@
 import { CircleAlert, RotateCw } from 'lucide-react'
 import { useId, type ReactNode, type RefObject } from 'react'
 import type { StaffAccount } from '../../../../../contracts/generated/admin/types.gen.js'
+import { isMissingTarget } from '@/api/errors'
 import { DetailBack } from '@/frame/DetailBack'
 import { cn } from '@/lib/utils'
 import { currentCredential } from '@/session/session'
@@ -17,7 +18,7 @@ import { UnseenPasswords } from '@/ui/UnseenPasswords'
 import { PASSWORD_NEXT, type ShownPassword } from '@/ui/use-issued-password'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { CENTERS } from '../centers/center-text'
-import { isMissing, type useStaffCenters } from '../centers/centers-queries'
+import type { useStaffCenters } from '../centers/centers-queries'
 import { ACCOUNTS, centerName, centerOf, roleName, type StaffCenter } from './account-text'
 import { useStaffAccount, type HeadAccount } from './accounts-queries'
 import { useHeadReset, WORDS, type HeadReset } from './use-head-reset'
@@ -76,10 +77,10 @@ export function AccountDetail({ accountId, centers, password }: Props) {
         <UnseenPasswords centerId={null} onRead={() => titleRef.current?.focus()} />
       </div>
       {!account && (
-        <div className="grid flex-1">
+        <div className="lg:grid lg:flex-1">
           {isFetching ? (
             <StateBlock kind="loading" title="계정 정보를 불러오고 있어요" />
-          ) : error && isMissing(error) ? (
+          ) : error && isMissingTarget(error.result) ? (
             <StateBlock
               kind="empty"
               icon={CircleAlert}

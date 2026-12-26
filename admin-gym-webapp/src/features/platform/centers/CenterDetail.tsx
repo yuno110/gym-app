@@ -2,6 +2,7 @@ import { CircleAlert, RotateCw } from 'lucide-react'
 import { useId, type ReactNode, type RefObject } from 'react'
 import type { PlatformCenter } from '../../../../../contracts/generated/admin/types.gen.js'
 import { useEnterCenter } from '@/access/use-enter-center'
+import { isMissingTarget } from '@/api/errors'
 import { DetailBack } from '@/frame/DetailBack'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
@@ -18,7 +19,7 @@ import { headOf, type CenterHead } from './center-head'
 import { suspendLimits, WORDS } from './center-state'
 import { CENTERS, stateName, textOf } from './center-text'
 import { CenterStateDialog } from './CenterStateDialog'
-import { isMissing, usePlatformCenter, useStaffAccounts } from './centers-queries'
+import { usePlatformCenter, useStaffAccounts } from './centers-queries'
 import { useCenterState } from './use-center-state'
 
 export const MissingCenter = () => (
@@ -86,10 +87,10 @@ export function CenterDetail({ centerId }: { centerId: string }) {
         )}
       </header>
       {!center && (
-        <div className="grid flex-1">
+        <div className="lg:grid lg:flex-1">
           {isFetching ? (
             <StateBlock kind="loading" title="센터 정보를 불러오고 있어요" />
-          ) : error && isMissing(error) ? (
+          ) : error && isMissingTarget(error.result) ? (
             <MissingCenter />
           ) : (
             <StateBlock kind="error" title="센터 정보를 불러오지 못했어요" onRetry={reread} />
@@ -192,12 +193,10 @@ function HeadAccount({ centerId, head, isReading, isSure, onReread }: HeadProps)
       )
     case 'none':
       return (
-        <div className="flex flex-wrap items-center justify-between gap-gym-12">
-          <p className="min-w-0 flex-[1_1_260px]">
-            최고 관리자 계정을 만들어야 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.
-          </p>
+        <div className="flex flex-col gap-gym-16 sm:items-start">
+          <p>최고 관리자 계정을 만들어야 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.</p>
           {isSure && (
-            <ActionLink tone="primary" to={`${ACCOUNTS}/new?centerId=${centerId}`} className="max-sm:flex-[1_0_100%]">
+            <ActionLink tone="primary" to={`${ACCOUNTS}/new?centerId=${centerId}`}>
               최고 관리자 계정 생성
             </ActionLink>
           )}

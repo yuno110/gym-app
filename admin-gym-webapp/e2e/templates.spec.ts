@@ -11,7 +11,7 @@ import { openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import {
   confirm, deleteButton, editPath, expectValues, field, fill, FILLED, FILLED_BODY, form, LIST, NEW, rows, runDelete, serveTemplates, submit, TEMPLATES,
 } from './fake/templates'
-import { ALL_WIDTHS, expect, expectReasonInView, expectReasonStays, expectTabUncovered, look, SIZES, test } from './fake/test'
+import { ALL_WIDTHS, expect, expectOnPlate, expectReasonInView, expectReasonStays, expectTabUncovered, look, SIZES, test } from './fake/test'
 
 // AW-28 수업 템플릿 목록, AW-29 등록·수정·삭제(5-4). 이름 앞의 영어는 시안(flow-9-templates.html)의 상태다.
 test.use({ workScreens: true })
@@ -422,6 +422,7 @@ test.describe('AW-29 수정', () => {
     slow.release()
     await expect(main(page)).toContainText('템플릿을 읽을 수 없어 수정할 수 없어요')
     await expect(form(page)).toHaveCount(0)
+    await expectOnPlate(page, '템플릿을 읽을 수 없어 수정할 수 없어요')
     await look(page, WIDTHS)
     fake.answers.list = fake.usual.list
     await button(page, '다시 시도').click()
@@ -432,6 +433,7 @@ test.describe('AW-29 수정', () => {
     await expect(rows(page)).toHaveCount(4)
     await move(page, editPath('g3'))
     await expect(main(page)).toContainText('이미 지워진 템플릿이에요')
+    await expectOnPlate(page, '이미 지워진 템플릿이에요')
     await look(page, WIDTHS)
     await main(page).getByRole('link', { name: '템플릿 목록으로' }).last().click()
     await expect(page).toHaveURL(LIST)

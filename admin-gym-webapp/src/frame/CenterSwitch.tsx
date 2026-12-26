@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef } from 'react'
 import { Link } from 'react-router'
 import type { ChosenCenter } from '@/access/center-selection'
 import type { CenterScope } from '@/access/scope'
@@ -9,32 +9,21 @@ import { cn } from '@/lib/utils'
 import { MENU_ITEM } from '@/ui/menu-item-look'
 import { MenuPanel } from '@/ui/MenuPanel'
 import { StateBlock } from '@/ui/StateBlock'
+import { useMenuOpen } from './use-menu-open'
 
 /** AW-02 앱 관리자가 들어간 센터의 이름과 전환. 센터 목록은 열 때마다 새로 읽는다. */
 export function CenterSwitch({ center }: { center: CenterScope }) {
-  const [open, setOpen] = useState(false)
-  /** 다른 화면으로 옮겨 가며 닫는 중. 초점은 새 화면의 제목이 받는다. */
-  const leaving = useRef(false)
+  const { open, setOpen, leave, returnsFocus } = useMenuOpen()
   const back = useRef<HTMLAnchorElement>(null)
   const enter = useEnterCenter()
-
-  function change(next: boolean) {
-    leaving.current = false
-    setOpen(next)
-  }
-
-  function leave() {
-    leaving.current = true
-    setOpen(false)
-  }
 
   return (
     <MenuPanel
       label="센터 전환"
       align="start"
       open={open}
-      onOpenChange={change}
-      finalFocus={() => !leaving.current}
+      onOpenChange={setOpen}
+      finalFocus={() => returnsFocus}
       className="sm:w-90"
       trigger={
         <button

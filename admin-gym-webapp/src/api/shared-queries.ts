@@ -10,6 +10,7 @@ export const useMember = (centerMemberId: string) =>
     [centerMemberId],
     (options, centerId) => getCenterMember({ ...options, path: { centerId, centerMemberId } }),
     {
+      byId: true,
       returnTo: {
         path: 'members',
         need: 'member_read',

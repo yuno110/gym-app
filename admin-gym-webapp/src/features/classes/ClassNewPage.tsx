@@ -29,6 +29,7 @@ import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
+import { Plate } from '@/ui/Plate'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useClosedPress } from '@/ui/use-closed-press'
@@ -185,30 +186,34 @@ function Opening({ centerId, address }: { centerId: string; address: ClassNewAdd
       )}
       {opened ? (
         <OpenForm centerId={centerId} address={address} back={back} opened={opened} onRetry={toTitle} picker={{ open: picking, onClose: closePicker, onLoaded, opener }} />
-      ) : loading ? (
-        isRead ? (
-          <StateBlock
-            kind="error"
-            title="템플릿을 불러오지 못했어요"
-            onRetry={() => {
-              toTitle()
-              void read.refetch({ cancelRefetch: false })
-            }}
-          />
-        ) : (
-          <StateBlock kind="loading" title="템플릿을 불러오고 있어요" />
-        )
-      ) : copied.failed ? (
-        <StateBlock
-          kind="error"
-          title="수업 정보를 불러오지 못했어요"
-          onRetry={() => {
-            toTitle()
-            copied.reload()
-          }}
-        />
       ) : (
-        <StateBlock kind="loading" title="수업 정보를 불러오고 있어요" />
+        <Plate>
+          {loading ? (
+            isRead ? (
+              <StateBlock
+                kind="error"
+                title="템플릿을 불러오지 못했어요"
+                onRetry={() => {
+                  toTitle()
+                  void read.refetch({ cancelRefetch: false })
+                }}
+              />
+            ) : (
+              <StateBlock kind="loading" title="템플릿을 불러오고 있어요" />
+            )
+          ) : copied.failed ? (
+            <StateBlock
+              kind="error"
+              title="수업 정보를 불러오지 못했어요"
+              onRetry={() => {
+                toTitle()
+                copied.reload()
+              }}
+            />
+          ) : (
+            <StateBlock kind="loading" title="수업 정보를 불러오고 있어요" />
+          )}
+        </Plate>
       )}
     </FormPane>
   )

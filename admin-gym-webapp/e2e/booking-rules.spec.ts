@@ -10,6 +10,7 @@ import { RULES, RULES_PATH, rulesParts, rulesTitle, serveSettings } from './fake
 import {
   ALL_WIDTHS,
   expect,
+  expectOnPlate,
   expectReasonInView,
   expectReasonStays,
   expectTabUncovered,
@@ -161,10 +162,12 @@ test.describe('예약 규칙', () => {
     await openAsHead(page, server, { path: RULES_PATH })
     await expect(page.getByText('예약 규칙을 불러오고 있어요')).toBeVisible()
     await expect(rulesParts(page).form).toHaveCount(0)
+    await expectOnPlate(page, '예약 규칙을 불러오고 있어요')
     await look(page)
     held.release()
     await expect(page.getByText('예약 규칙을 불러오지 못했어요')).toBeVisible()
     await expect(rulesParts(page).form).toHaveCount(0)
+    await expectOnPlate(page, '예약 규칙을 불러오지 못했어요')
     await look(page, WIDTHS)
     expect(await stuck()).toBe(false)
     fake.read = null
