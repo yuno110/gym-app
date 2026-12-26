@@ -67,6 +67,12 @@ it('기한이 지난 인증서는 쓰지 않는다', () => {
   expect(() => readCert(EXPIRES, dir)).toThrow('기한이 지났어요')
 })
 
+it.each(Object.values(CERT_FILES))('파일이 하나라도 없으면 인증서를 만들라고 알린다: %s', (missing) => {
+  const dir = tempDir()
+  for (const file of Object.values(CERT_FILES)) if (file !== missing) writeFileSync(join(dir, file), CERT)
+  expect(() => readCert(new Date(EXPIRES.getTime() - 1000), dir)).toThrow('인증서가 없어요')
+})
+
 it('인증서에 든 주소만 보인다', () => {
   const server = new X509Certificate(CERT)
   expect(coveredHosts(server, 'example-pc.local', '192.168.0.10')).toEqual(['example-pc.local', '192.168.0.10'])
@@ -78,7 +84,7 @@ it('인증서에 든 주소만 보인다', () => {
 const lan = (address: string, mac = '02:11:22:33:44:55') => [{ address, mac, family: 'IPv4' } as NetworkInterfaceInfo]
 
 it('공유기가 준 주소가 아니면 고르지 않는다', () => {
-  for (const address of ['8.8.8.8', '100.64.0.5', '169.254.1.2', '172.32.0.1', '127.0.0.1'])
+  for (const address of ['0.0.0.0', '8.8.8.8', '100.64.0.5', '169.254.1.2', '172.32.0.1', '127.0.0.1'])
     expect(() => chooseIp({ 이더넷: lan(address) }, address)).toThrow('주소를 찾지 못했어요')
   for (const address of ['10.0.0.5', '172.16.0.5', '172.31.0.5', '192.168.0.5'])
     expect(chooseIp({ 이더넷: lan(address) }, address).ip).toBe(address)
@@ -96,6 +102,17 @@ it('가상 장치와 VPN의 주소는 다른 주소가 없을 때만 고른다',
   expect(() => chooseIp(wsl, null)).toThrow('주소를 찾지 못했어요')
   // 랜카드가 여럿이면 인터넷에 쓰는 것을 고른다. Hyper-V로 공유기에 이은 PC의 이름은 vEthernet이다.
   expect(chooseIp({ 이더넷: lan('192.168.5.10'), 'vEthernet (External)': lan('192.168.0.10') }, '192.168.0.10').ip).toBe('192.168.0.10')
+})
+
+it.each([
+  ['Cisco', '00:05:9a:3c:78:00'],
+  ['Cisco', '00:05:9a:3c:7a:00'],
+  ['FortiClient', '00:09:0f:aa:00:01'],
+  ['GlobalProtect', '02:50:41:00:00:01'],
+  ['GlobalProtect', '02:50:41:00:01:01'],
+])('이름으로 알 수 없는 회사 VPN은 MAC으로 알아본다: %s %s', (_, mac) => {
+  const both = { '이더넷 2': lan('10.8.0.2', mac), 이더넷: lan('192.168.0.10') }
+  expect(chooseIp(both, '10.8.0.2')).toMatchObject({ ip: '192.168.0.10', note: expect.stringContaining('VPN을 끄고') })
 })
 
 it('포트를 열지 못한 까닭마다 다르게 알린다', () => {
@@ -135,11 +152,13 @@ it('만들다 만 임시 폴더만 지운다', () => {
   }
   put('making-aB3dE6', 'root-key.pem')
   mkdirSync(join(dir, 'making-empty1'))
+  // 이름이 같아도 폴더가 아니면 우리 것이 아니다.
+  writeFileSync(join(dir, 'making-a1B2c3'), '')
   put('making-photos', '사진.jpg')
   put('making-something', 'root.pem')
   put('backup', 'root.pem')
   writeFileSync(join(dir, CERT_FILES.key), '')
   expect(removeLeftovers(dir)).toEqual(['making-photos'])
-  expect(readdirSync(dir).sort()).toEqual(['backup', 'making-photos', 'making-something', CERT_FILES.key].sort())
+  expect(readdirSync(dir).sort()).toEqual(['backup', 'making-a1B2c3', 'making-photos', 'making-something', CERT_FILES.key].sort())
   expect(existsSync(join(dir, 'making-photos', '사진.jpg'))).toBe(true)
 })
