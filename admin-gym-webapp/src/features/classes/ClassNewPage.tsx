@@ -470,7 +470,7 @@ function OpenForm({ centerId, address, back, opened, onRetry, picker }: FormProp
           { name: '강사', lines: [trimEnds(form.instructorName) ? form.instructorName : '미입력'] },
           { name: '일시', lines: [whenLabel(form)] },
           { name: '정원', lines: [people(form.capacity)] },
-          { name: '대기 정원', lines: [trimEnds(form.waitCapacity) ? people(form.waitCapacity) : '예약 규칙'] },
+          { name: '대기 정원', lines: [trimEnds(form.waitCapacity) ? people(form.waitCapacity) : '예약 규칙대로'] },
           { name: '노출', lines: [form.visibility === 'shown' ? '노출' : '미노출'] },
         ]}
         effects={{

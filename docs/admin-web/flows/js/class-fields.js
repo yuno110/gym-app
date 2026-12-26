@@ -28,6 +28,6 @@ const ClassFields = (() => {
   }
   const actions = id => ({ "types-retry": ctx => { ctx.set({ types: "loading" }); ctx.later(700, () => ctx.set({ types: null }, id + "-type")); } });
   const typeText = id => (Sample.classTypes.find(t => t.id === id) || { name: "" }).name;
-  const waitText = n => (n == null ? "예약 규칙" : `${n.toLocaleString("ko-KR")}명`);
+  const waitText = n => (n == null ? "예약 규칙대로" : `${n.toLocaleString("ko-KR")}명`);
   return { from, to, title, body, coach, cap, wait, shown, type, actions, typeText, waitText, isDay };
 })();
