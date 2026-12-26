@@ -1,6 +1,6 @@
 import { request } from 'node:https'
 import { fileURLToPath } from 'node:url'
-import { build, preview, type InlineConfig } from 'vite'
+import { build, createLogger, preview, type InlineConfig } from 'vite'
 import { API_PATHS, coveredHosts, describeAnswers, localIp, localName, originsOf, PORT, portProblem, readCert, run, serverOrigins } from './setup.ts'
 
 // npm run dev:phone. 아이폰의 Safari로 볼 수 있게 관리자 웹을 HTTPS로 연다.
@@ -37,6 +37,16 @@ function askServer(ip: string, host: string, origin: string, ca: string) {
   })
 }
 
+// 서버가 꺼져 있으면 Vite가 요청마다 영어 오류를 여러 줄 보인다. 그 까닭 하나만 우리말로 바꾸고 다른 오류는 그대로 둔다.
+let answersShown = false
+const logger = createLogger('error')
+const showError = logger.error
+logger.error = (message, options) => {
+  if ((options?.error as NodeJS.ErrnoException | undefined)?.code !== 'ECONNREFUSED') showError(message, options)
+  // 처음에 물어볼 때의 것은 describeAnswers가 알린다.
+  else if (answersShown) console.error(`${new Date().toLocaleTimeString('ko-KR')} 서버가 꺼져 있어 답을 받지 못했어요. 서버를 켜 주세요.`)
+}
+
 await run(async () => {
   const { cert, key, server, rootCert } = readCert()
   const { ip, note } = await localIp()
@@ -46,6 +56,7 @@ await run(async () => {
   const config: InlineConfig = {
     root: fileURLToPath(new URL('..', import.meta.url)),
     logLevel: 'error',
+    customLogger: logger,
     // 이름으로 열든 IP로 열든 연 주소 그대로 API를 부른다. 두 주소가 섞이면 로그인 쿠키가 가지 않는다.
     define: { 'import.meta.env.VITE_API_BASE_URL': 'location.origin' },
     build: { outDir: 'node_modules/.phone-build' },
@@ -88,4 +99,5 @@ ${note}${hosts.includes(ip) ? '' : '\n이 주소로는 열 수 없어요. 인증
 인증서 기한은 ${new Date(server.validTo).toLocaleString('ko-KR')}까지예요. 다 봤으면 Ctrl+C로 꺼요.
 코드를 고친 것은 껐다가 다시 켜야 보여요.
 `)
+  answersShown = true
 })
