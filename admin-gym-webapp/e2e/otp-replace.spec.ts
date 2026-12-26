@@ -143,7 +143,7 @@ test('AW-04 otp: 키보드로 비밀번호, QR, 새 번호를 차례로 끝내�
   await page.keyboard.press('Enter')
   await expect(dialog(page)).toHaveText(`${TITLE}${DONE}닫기`)
   await expect(dialog(page)).toBeFocused()
-  await expect(dialog(page)).toHaveAccessibleDescription(/^새 인증 앱으로 바꿨어요\..*모두 끝났어요\.$/)
+  await expect(dialog(page)).toHaveAccessibleDescription(/^새 인증 앱으로 바꿨어요\..*지워 주세요\.$/)
   await look(page, ALL_WIDTHS)
   expect(server.requests).toEqual([
     { name: 'replacements', body: { password: PASSWORD }, adminHeader: '1', withToken: true },

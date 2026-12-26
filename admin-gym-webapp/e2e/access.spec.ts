@@ -78,7 +78,8 @@ test.describe('맡은 업무가 바뀌어 첫 화면으로 옮겨질 때', () =>
   const MEMBERS = '/centers/c1/members'
   const HOME = '/centers/c1/classes'
   const denied = reject(403, 'ACCESS_DENIED')
-  const toast = (page: Page) => page.getByRole('status').filter({ hasText: /./ })
+  /** 결과 알림. 첫 화면이 일정을 읽는 동안의 안내도 status라 본문의 것은 뺀다. */
+  const toast = (page: Page) => page.locator('[role=status]:not(main *)').filter({ hasText: /./ })
   const list = (page: Page) => page.getByRole('heading', { name: '회원 목록', level: 1 })
   const reread = (page: Page) => button(page, '회원 목록 다시 읽기').click()
   /** 로그인한 채 코치가 맡은 것이 바뀐다. */

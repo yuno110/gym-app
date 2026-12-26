@@ -425,7 +425,7 @@ test.describe('저장', () => {
       const reads = fake.reads
       await askToLeave()
       await drawn(leaving)
-      await button(page, '나가기').click()
+      await button(page, how === '뒤로 가기' ? '나가기' : '다시 읽기').click()
       await expect(leaving).toHaveCount(0)
       second.release()
       if (how === '뒤로 가기') await expect(members(page)).toBeVisible()
