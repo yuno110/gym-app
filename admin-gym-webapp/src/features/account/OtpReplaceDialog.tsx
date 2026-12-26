@@ -249,6 +249,7 @@ export function OtpReplaceDialog({ open, onClose, loginId, finalFocus }: Account
           <BulletList>
             <Bullet>이전 휴대폰의 번호는 이제 쓸 수 없어요.</Bullet>
             <Bullet>다른 기기의 로그인은 모두 끝났어요.</Bullet>
+            <Bullet>인증 앱에 같은 이름이 둘 이상 보이면 마지막에 스캔한 등록만 두고 지워 주세요.</Bullet>
           </BulletList>
         </div>
       )}

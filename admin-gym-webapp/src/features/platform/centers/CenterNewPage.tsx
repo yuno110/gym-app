@@ -23,7 +23,7 @@ import { showToast } from '@/ui/show-toast'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { BasicFields } from './BasicFields'
 import { CREATED, EMPTY_CENTER, newCenter, newCenterFacts, newCenterSchema, type BasicForm, type NewCenterForm } from './center-form'
-import { CENTERS } from './center-text'
+import { CENTERS, CHECK_RECORDS } from './center-text'
 import { restartFromList } from './centers-queries'
 
 const CREATE = commandWords('생성')
@@ -135,6 +135,7 @@ export function CenterNewPage() {
         effects={EFFECTS}
         rejected={handling === 'fix-input' ? REFUSED : undefined}
         howToCheck={HOW_TO_CHECK}
+        lastResort={CHECK_RECORDS}
       />
     </FormPane>
   )

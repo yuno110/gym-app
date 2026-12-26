@@ -39,7 +39,7 @@ const R = expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown as string
 const TAKEN = '이미 쓰는 아이디예요. 다른 아이디를 입력해 주세요.'
 const LOST = '생성됐는지 확인하지 못했어요. 다시 생성하지 마세요.'
 const HOLD_OFF =
-  '계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.'
+  '계정 목록에 이 센터의 최고 관리자가 보여도 이번 생성의 결과가 아닐 수 있어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영 기록을 확인해 주세요.'
 const HAS_HEAD = '이 센터에는 이미 최고 관리자가 있어요'
 const EFFECTS = [
   '이 센터가 회원 앱에서 검색되고 등록 신청을 받을 수 있어요.',
@@ -154,7 +154,7 @@ test('정지한 센터에도 만들 수 있고, 복구할 때까지 등록 신�
   await openAsAppAdmin(page, server, { path: HEAD_NEW })
   const asks = await askHead(page, 'c9', headId('c9'))
   await expect(asks.getByRole('listitem')).toHaveText([
-    EFFECTS[0]!,
+    '이 센터가 회원 앱에서 검색돼요.',
     '지금은 정지된 센터라, 복구할 때까지 등록 신청은 받지 않아요.',
     EFFECTS[1]!,
   ])

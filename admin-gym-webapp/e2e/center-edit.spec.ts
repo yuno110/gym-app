@@ -468,14 +468,14 @@ test('AW-73 edit-unknown: 결과를 모르면 저장을 막고, 다시 읽어 �
   fake.save = disconnect
   await run(ask).click()
   await expect(ask.getByRole('alert')).toHaveText(
-    '저장됐는지 확인하지 못했어요다시 저장하지 마세요. 센터 상세에서 값이 바뀌었는지 확인해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.',
+    '저장됐는지 확인하지 못했어요다시 저장하지 마세요. 센터 상세에서 값이 바뀌었는지 확인해 주세요. 계속 확인되지 않으면 운영 기록을 확인해 주세요.',
   )
   await look(page, WIDTHS)
   expect(server.bodies('commandResult')).toEqual([
     { operation: 'edit_center', centerId: 'c2', input: { ...now, phone: PHONE }, requestId: R },
   ])
   await button(page, '돌아가기').click()
-  await expect(alert(page, LOST)).toHaveText(`${LOST}다시 읽어서 값이 바뀌었는지 비교해 주세요.다시 읽기`)
+  await expect(alert(page, LOST)).toHaveText(`${LOST}다시 읽어서 값이 바뀌었는지 비교해 주세요. 확인한 뒤 더 바꾸려면 브라우저를 새로고침해 주세요.다시 읽기`)
   await isBlocked(submit)
   await expect(submit).toHaveAccessibleDescription(new RegExp(`^${LOST}`))
   for (const [width, height] of SIZES) {

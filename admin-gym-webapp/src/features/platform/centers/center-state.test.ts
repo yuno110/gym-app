@@ -30,10 +30,10 @@ test('확인창을 연 때의 버전과 사유를 원 센터로 묻고, 본문�
 test('최고 관리자를 발급하기 전이면 검색된다고 하지 않는다', async () => {
   const { suspendLimits } = await load()
   const [issued, unissued] = [suspendLimits(true), suspendLimits(false)]
-  expect(issued).toHaveLength(7)
-  expect(issued.slice(0, 6)).toEqual(unissued.slice(0, 6))
-  expect(issued[6]).toContain('회원 앱 검색에는 계속 보이지만')
-  expect(unissued[6]).toBe('최고 관리자 계정을 만들기 전이라 회원 앱에서 검색되지 않아요.')
+  expect(issued).toHaveLength(8)
+  expect(issued.slice(0, 7)).toEqual(unissued.slice(0, 7))
+  expect(issued[7]).toContain('회원 앱 검색에는 계속 보이지만')
+  expect(unissued[7]).toBe('최고 관리자 계정을 만들기 전이라 회원 앱에서 검색되지 않아요.')
 })
 
 test.each([

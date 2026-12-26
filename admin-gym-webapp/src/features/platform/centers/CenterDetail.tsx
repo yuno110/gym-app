@@ -234,7 +234,9 @@ function StateChange({ center, staleId, titleRef }: StateChangeProps): ReactNode
   return (
     <div className="flex items-center justify-between gap-gym-12 border-t border-gym-fill-pressed pt-gym-20 max-sm:mt-gym-12 lg:mt-auto">
       <p id={noteId} className="text-gym-label-14 text-gym-muted">
-        {isLost ? `${words.unknown}. ${words.doNotRepeat}` : otherRunning ? `${WORDS[running].running}이에요.` : effect}
+        {isLost
+          ? `${words.unknown}. ${words.doNotRepeat} 상태가 바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.`
+          : otherRunning ? `${WORDS[running].running}이에요.` : effect}
       </p>
       <ActionButton
         tone={suspends ? 'danger' : 'outline'}

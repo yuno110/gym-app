@@ -31,10 +31,10 @@ const [C1, C3, C6] = [MOCKUP_CENTERS[0]!, MOCKUP_CENTERS[2]!, MOCKUP_CENTERS[5]!
 const R = expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown as string
 const FORGOT = '최고 관리자가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요.'
 const RESET_LOST =
-  '초기화됐는지 확인하지 못했어요. 다시 초기화하지 마세요. 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요.'
+  '초기화됐는지 확인하지 못했어요. 다시 초기화하지 마세요. 전에 만든 임시 비밀번호도 전달하지 말고, 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요. 로그인되는데도 초기화해야 하면 브라우저를 새로고침한 뒤 다시 해 주세요.'
 const RESET_OVER = '앞서 보낸 초기화가 됐을 수 있어요. 최고 관리자가 지금 비밀번호로 로그인하지 못할 때만 다시 초기화해 주세요.'
 const ISSUE_LOST =
-  '이 센터의 최고 관리자 계정이 생성됐는지 확인하지 못했어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.'
+  '이 센터의 최고 관리자 계정이 생성됐는지 확인하지 못했어요. 결과가 확인될 때까지 비밀번호를 초기화하거나 전달하지 마세요. 계속 확인되지 않으면 운영 기록을 확인해 주세요.'
 const NO_NAME = '센터 이름을 확인하지 못했어요'
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const doneOf = (centerId: string) =>
@@ -354,7 +354,7 @@ test.describe('초기화', () => {
     const { password, reset, resetting, reread } = accountParts(page)
     await resetHead(page)
     await expect(resetting.getByRole('alert')).toHaveText(
-      '초기화됐는지 확인하지 못했어요다시 초기화하지 마세요. 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요. 계속 확인되지 않으면 운영자에게 문의해 주세요.',
+      '초기화됐는지 확인하지 못했어요다시 초기화하지 마세요. 최고 관리자가 지금 비밀번호로 로그인되는지 확인해 주세요. 계속 확인되지 않으면 운영 기록을 확인해 주세요.',
     )
     expect(server.bodies('commandResult')[0]).toEqual({
       operation: 'reset_head',

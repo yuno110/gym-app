@@ -23,8 +23,9 @@ const [, BODY, , , SUSPENDED, UNISSUED] = MOCKUP_CENTERS as [
 const pathOf = ({ centerId }: { centerId: string }) => `/platform/centers/${centerId}`
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const STALE = '새로 읽지 못했어요아래 내용은 최신이 아닐 수 있어요.다시 시도'
-const LOST = '정지됐는지 확인하지 못했어요. 다시 정지하지 마세요.'
-const RESUME_LOST = '복구됐는지 확인하지 못했어요. 다시 복구하지 마세요.'
+const LOST = '정지됐는지 확인하지 못했어요. 다시 정지하지 마세요. 상태가 바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.'
+const RESUME_LOST =
+  '복구됐는지 확인하지 못했어요. 다시 복구하지 마세요. 상태가 바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.'
 
 const rows = (page: Page) => page.getByRole('region', { name: '센터 목록' }).getByRole('listitem')
 const listTitle = (page: Page) => page.getByRole('heading', { name: '센터 목록', level: 1 })
@@ -285,6 +286,7 @@ test('AW-72 resume: 복구하고 이어서 다시 정지할 수 있다', async (
   await expect(asksResume.getByRole('listitem')).toHaveText([
     '정지로 막혔던 일을 다시 할 수 있어요.',
     '취소 마감 전인 수업만 대기자를 기존 순서대로 다시 확인해 확정해요.',
+    '확정된 회원에게 알림이 가고, 횟수제는 횟수가 차감돼요. 예약할 수 없게 된 대기는 끝나고 대기 종료 알림이 가요.',
   ])
   await look(page, WIDTHS)
   await reason(asksResume).fill('점검 끝')

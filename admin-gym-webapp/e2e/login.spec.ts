@@ -111,7 +111,7 @@ test('AW-01 wrong: 어느 쪽이 틀렸는지 말하지 않고 비밀번호만 �
   server.next('login', reject(400, 'INVALID_INPUT'))
   await submitLogin(page)
   await expect(page.getByRole('alert')).toHaveText(
-    '아이디나 비밀번호가 맞지 않아요비밀번호를 잊었다면 아래 안내를 확인해 주세요.',
+    '아이디나 비밀번호가 맞지 않아요임시 비밀번호는 한 번만 쓸 수 있어요. 비밀번호를 잊었거나 임시 비밀번호로 안 되면 아래 안내를 확인해 주세요.',
   )
   await expect(loginId(page)).toHaveValue('example-head')
   await expect(password(page)).toHaveValue('')
