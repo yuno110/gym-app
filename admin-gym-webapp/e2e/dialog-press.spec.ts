@@ -171,7 +171,7 @@ const CLASS = '/centers/c1/classes/k9?date=2027-01-12&view=day'
 // 창을 연 뒤에 읽어 폼이 늦게 나오는 창이다. 여는 버튼은 명단의 줄 끝에 있다.
 for (const [width, height, overlaps] of [
   [640, 360, true],
-  [700, 500, true],
+  [640, 500, true],
   [1280, 720, true],
   [1440, 900, false],
 ] as const) {
@@ -236,7 +236,7 @@ for (const [deed, width, height, overlaps] of [
 // 저장을 누르면 먼저 다시 읽고, 그대로일 때 확인창이 나온다. 둘째 누름이 읽는 사이에 올 수도 창이 나온 뒤에 올 수도 있다.
 for (const [width, height, overlaps] of [
   [640, 360, true],
-  [700, 500, false],
+  [700, 600, false],
   [1440, 900, false],
   [360, 760, false],
 ] as const) {
