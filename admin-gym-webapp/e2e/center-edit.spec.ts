@@ -377,20 +377,24 @@ test('떠났다 돌아오면 앞서 읽은 값으로 칸을 열지 않고 새로
   await expect(phone).toHaveValue(PHONE)
 })
 
-test('다시 읽기는 고친 값이 있으면 묻고, 나가면 새 현재값으로 처음부터 연다', async ({ page, server }) => {
+test('다시 읽기는 고친 값이 있으면 묻고, 그래도 다시 읽으면 새 현재값으로 처음부터 연다', async ({ page, server }) => {
   const fake = serveCenters(server)
   await openAsAppAdmin(page, server, { path: PATH })
   const { phone, reread } = parts(page)
   await phone.fill(PHONE)
   fake.change('c2', { phone: '010-0000-0077' })
   await reread.click()
-  await drawn(page.getByRole('dialog', { name: '입력한 내용이 사라져요' }))
+  const asked = page.getByRole('dialog', { name: '입력한 내용이 사라져요' })
+  await drawn(asked)
+  await expect(asked).toHaveText(
+    '입력한 내용이 사라져요저장하지 않고 다시 읽으면 입력한 내용을 다시 불러올 수 없어요.계속 입력하기다시 읽기',
+  )
   await look(page)
   await button(page, '계속 입력하기').click()
   await expect(phone).toHaveValue(PHONE)
   expect(fake.reads.detail).toBe(1)
   await reread.click()
-  await leaveTo(page, title(page), '입력한 내용이 사라져요')
+  await leaveTo(page, title(page), '입력한 내용이 사라져요', '다시 읽기')
   await expect(phone).toHaveValue('010-0000-0077')
   expect(fake.reads.detail).toBe(2)
 })

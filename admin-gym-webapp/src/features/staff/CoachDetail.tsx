@@ -69,7 +69,7 @@ export function CoachDetail({ accountId, base, password }: Props) {
               askToLeave(() => {
                 draft.drop()
                 reread()
-              })
+              }, 'reread')
             }
           />
         )}

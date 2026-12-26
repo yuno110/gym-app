@@ -89,7 +89,7 @@ export async function checkRestored(): Promise<'same' | 'left' | 'failed'> {
   if (view.isAppAdmin) return 'same'
   const centers = await callApi((options) => adminCenters(options))
   if (centers.kind === 'stale') return 'left'
-  if (centers.kind === 'success' && isSameAccess(view.centers, centers.data)) {
+  if (centers.kind === 'success' && accessOf(view.centers) === accessOf(centers.data)) {
     // 정지 여부와 이름은 새로 읽은 것에 맞춘다.
     setView({ ...view, centers: centers.data })
     return 'same'
@@ -100,12 +100,9 @@ export async function checkRestored(): Promise<'same' | 'left' | 'failed'> {
   return 'left'
 }
 
-/** 볼 수 있는 센터와 그 안에서 할 수 있는 일이 같은지 */
-function isSameAccess(before: Center[], now: Center[]): boolean {
-  const access = (centers: Center[]) =>
-    centers.map(({ centerId, role, permissions }) => [centerId, role, ...[...permissions].sort()].join()).sort().join(' ')
-  return access(before) === access(now)
-}
+/** 볼 수 있는 센터와 그 안에서 할 수 있는 일. 견주는 데만 쓴다. */
+export const accessOf = (centers: Center[]): string =>
+  centers.map(({ centerId, role, permissions }) => [centerId, role, ...[...permissions].sort()].join()).sort().join(' ')
 
 /** 읽은 소속에서 센터의 정지 여부만 맞춘다. 확인하는 중으로 바꾸지 않아 화면과 적던 입력이 그대로다. */
 export function updateCenterStatus({ centerId, centerStatus, statusVersion }: Center) {

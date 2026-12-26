@@ -707,6 +707,7 @@ test('거절되면 권한을 확인하고 고치던 것과 함께 돌아오고, 
   await pressSettles(page)
   await edit(page).submit.click()
   await expect(page).toHaveURL('/centers/c1/classes')
+  await expect(toast(page, '맡은 업무가 바뀌어 첫 화면으로 왔어요')).toBeVisible()
   await move(page, EDIT)
   await expect(page.getByRole('main')).toContainText('볼 수 없는 화면이에요')
   await expect(page.locator('body')).not.toContainText('2027-02-10')

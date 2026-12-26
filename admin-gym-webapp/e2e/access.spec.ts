@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
-import type { StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
+import type { Center, StaffPermissions } from '../../contracts/generated/admin/types.gen.js'
 import { serveAccounts } from './fake/accounts'
+import { center, COACH, HEAD, reject, type FakeAuth } from './fake/auth'
 import { MOCKUP_CENTERS } from './fake/centers'
-import { menus, move } from './fake/frame'
+import { menus, move, watchFor } from './fake/frame'
 import { button } from './fake/login'
 import { openAsAppAdmin, openAsAppAdminInCenter, openAsCoach, openAsHead } from './fake/session'
 import { ALL_WIDTHS, expect, look, test } from './fake/test'
@@ -69,6 +70,120 @@ test('denied: 없는 주소와 끝까지 적지 않은 주소도 빈 화면이 �
     await move(page, path)
     await expect(main(page), path).toHaveText(DENIED)
   }
+})
+
+test.describe('맡은 업무가 바뀌어 첫 화면으로 옮겨질 때', () => {
+  test.use({ workScreens: true })
+  const WORK_CHANGED = '맡은 업무가 바뀌어 첫 화면으로 왔어요'
+  const MEMBERS = '/centers/c1/members'
+  const HOME = '/centers/c1/classes'
+  const denied = reject(403, 'ACCESS_DENIED')
+  const toast = (page: Page) => page.getByRole('status').filter({ hasText: /./ })
+  const list = (page: Page) => page.getByRole('heading', { name: '회원 목록', level: 1 })
+  const reread = (page: Page) => button(page, '회원 목록 다시 읽기').click()
+  /** 로그인한 채 코치가 맡은 것이 바뀐다. */
+  const nowWith = (server: FakeAuth, ...centers: Center[]) => server.use({ ...COACH, centers })
+  /** 앞의 일을 끝낸 다른 화면이 알림을 띄운 것과 같다. */
+  const show = (page: Page, text: string) =>
+    page.evaluate(
+      async ([path, text]) => ((await import(path)) as typeof import('../src/ui/show-toast')).showToast(text),
+      ['/src/ui/show-toast.ts', text] as const,
+    )
+
+  /** 회원 조회를 맡은 코치가 목록을 보다가 그 업무를 잃는다. */
+  async function openThenLose(page: Page, server: FakeAuth) {
+    await openAsCoach(page, server, ['schedule_read', 'member_read'], { path: MEMBERS })
+    await expect(list(page)).toBeVisible()
+    server.next('query', denied)
+    nowWith(server, center('coach', ['schedule_read']))
+  }
+
+  test('4초 동안 까닭을 알리고, 거둔 업무는 메뉴에서 사라진다', async ({ page, server }) => {
+    await openThenLose(page, server)
+    await reread(page)
+    await expect(page).toHaveURL(HOME)
+    await expect(toast(page)).toHaveText(WORK_CHANGED)
+    await expect(menus(page).rail.getByRole('link', { name: '회원' })).toHaveCount(0)
+    await look(page, ALL_WIDTHS)
+    await expect(toast(page)).toHaveCount(0, { timeout: 5_000 })
+  })
+
+  test('떠 있던 결과 알림을 덮지 않고 그 뒤에 보인다', async ({ page, server }) => {
+    await openThenLose(page, server)
+    await show(page, '앞의 일을 마쳤어요')
+    await reread(page)
+    await expect(page).toHaveURL(HOME)
+    await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+    await expect(toast(page)).toHaveText('앞의 일을 마쳤어요')
+    await expect(toast(page)).toHaveText(WORK_CHANGED)
+  })
+
+  test('떠 있는 동안 온 결과 알림을 먼저 보이고 다시 보인다', async ({ page, server }) => {
+    await openThenLose(page, server)
+    await reread(page)
+    await expect(toast(page)).toHaveText(WORK_CHANGED)
+    await show(page, '앞의 일을 마쳤어요')
+    await expect(toast(page)).toHaveText('앞의 일을 마쳤어요')
+    await expect(toast(page)).toHaveText(WORK_CHANGED)
+  })
+
+  test('확인하지 못해 다시 시도하거나 새로고침한 뒤에 알아도 알린다', async ({ page, server }) => {
+    for (const again of ['다시 시도', '새로고침']) {
+      await openThenLose(page, server)
+      server.next('me', reject(503, 'TEMPORARILY_UNAVAILABLE'))
+      await reread(page)
+      await expect(button(page, '다시 시도')).toBeVisible()
+      if (again === '새로고침') await page.reload()
+      else await button(page, '다시 시도').click()
+      await expect(page, again).toHaveURL(HOME)
+      await expect(toast(page), again).toHaveText(WORK_CHANGED)
+    }
+  })
+
+  test('업무가 그대로면 첫 화면으로 와도 알리지 않는다', async ({ page, server }) => {
+    await openAsCoach(page, server, ['schedule_read', 'member_read'], { path: MEMBERS })
+    await expect(list(page)).toBeVisible()
+    const told = await watchFor(page, WORK_CHANGED)
+    server.next('query', denied)
+    // 이름, 정지 여부, 권한의 차례는 업무가 아니다.
+    nowWith(server, { ...center('coach', ['member_read', 'schedule_read']), centerStatus: 'suspended', version: 2 })
+    await reread(page)
+    await expect(page).toHaveURL(HOME)
+    await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+    expect(await told()).toBe(0)
+  })
+
+  test('다른 계정이 되었거나 담당 센터가 없어졌으면 업무가 바뀌었다고 하지 않는다', async ({ page, server }) => {
+    await openAsCoach(page, server, ['schedule_read', 'member_read'], { path: MEMBERS })
+    await expect(list(page)).toBeVisible()
+    const told = await watchFor(page, WORK_CHANGED)
+    server.expireTokens()
+    server.signIn({ ...HEAD, accountId: 'account-other', centers: [center('head', [], 'c2')] })
+    await reread(page)
+    await expect(page).toHaveURL('/centers/c2/classes')
+    await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
+    expect(await told()).toBe(0)
+
+    await openAsCoach(page, server, ['schedule_read', 'member_read'], { path: MEMBERS })
+    await expect(list(page)).toBeVisible()
+    const toldAgain = await watchFor(page, WORK_CHANGED)
+    server.next('query', denied)
+    nowWith(server)
+    await reread(page)
+    await expect(page).toHaveURL('/no-center')
+    expect(await toldAgain()).toBe(0)
+  })
+
+  test('알림이 떠 있는 동안 다른 탭에서 계정이 바뀐 것을 알면 거둔다', async ({ page, server }) => {
+    await openThenLose(page, server)
+    await reread(page)
+    await expect(toast(page)).toHaveText(WORK_CHANGED)
+    server.expireTokens()
+    server.signIn({ ...COACH, accountId: 'account-other', centers: [center('coach', ['schedule_read'], 'c2')] })
+    await button(page, '수업 일정 다시 읽기').click()
+    await expect(page).toHaveURL('/centers/c2/classes')
+    await expect(toast(page)).toHaveCount(0, { timeout: 500 })
+  })
 })
 
 const NEEDS: [permissions: StaffPermissions, paths: string[]][] = [

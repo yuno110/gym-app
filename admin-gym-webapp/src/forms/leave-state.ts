@@ -5,11 +5,14 @@ import { useSession } from '@/session/session'
 
 export type KeptAt = (to: Path) => boolean
 
+/** 화면을 나가는 것이 아니면 누른 일. 묻는 글과 버튼이 그 일에 맞게 바뀐다. */
+export type LeaveFor = 'reread' | 'deactivate'
+
 type LeaveState = {
   /** 저장하지 않은 입력이 있는 화면. sending이면 그 입력을 지금 보내고 있다. keptAt은 그 주소로 가면 입력이 남는지다. secret이면 입력이 아니라 한 번만 보이는 임시 비밀번호다. */
   inputs: readonly { id: string; sending: boolean; keptAt?: KeptAt; secret?: true }[]
   /** 센터 전환이나 로그아웃을 하려다 물은 것. 나가기를 누르면 go를 한다. 주소를 옮기다 물은 것은 LeaveDialog가 갖는다. */
-  asked: { go: () => void } | null
+  asked: { go: () => void; why?: LeaveFor } | null
 }
 
 export const useLeaving = create<LeaveState>()(() => ({ inputs: [], asked: null }))
@@ -37,9 +40,9 @@ export const mustAsk = (to?: Path) =>
   useSession.getState().view.phase === 'ready' &&
   (useLeaving.getState().inputs.some(({ keptAt }) => !(to && keptAt?.(to))) || hasRunningHere(useCommands.getState()))
 
-/** 물을 것이 있으면 먼저 묻고, 나가기를 고르면 go를 한다. 없으면 바로 한다. */
-export function askToLeave(go: () => void) {
-  if (mustAsk()) useLeaving.setState({ asked: { go } })
+/** 물을 것이 있으면 먼저 묻고, 나가기를 고르면 go를 한다. 없으면 바로 한다. 화면을 나가는 것이 아니면 why를 준다. */
+export function askToLeave(go: () => void, why?: LeaveFor) {
+  if (mustAsk()) useLeaving.setState({ asked: { go, why } })
   else go()
 }
 

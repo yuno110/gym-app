@@ -43,8 +43,9 @@ const CHANGED = '그사이 코치 계정이 바뀌었어요바꾸지 않았어�
 const REVERTED = '그사이 코치 계정이 바뀌어 고른 업무를 되돌렸어요'
 const SAVE_LOST = '저장됐는지 확인하지 못했어요. 다시 저장하지 마세요.'
 const RESET_LOST =
-  '초기화됐는지 확인하지 못했어요. 다시 초기화하지 마세요. 코치가 지금 비밀번호로 로그인되는지 먼저 확인해 주세요.'
-const OFF_LOST = '비활성화됐는지 확인하지 못했어요. 다시 비활성화하지 마세요. 다시 읽어서 상태를 확인해 주세요.'
+  '초기화됐는지 확인하지 못했어요. 다시 초기화하지 마세요. 코치가 지금 비밀번호로 로그인되는지 먼저 확인해 주세요. 로그인되는데도 초기화해야 하면 브라우저를 새로고침한 뒤 다시 해 주세요.'
+const RETRY = '바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.'
+const OFF_LOST = `비활성화됐는지 확인하지 못했어요. 다시 비활성화하지 마세요. 다시 읽어서 상태를 확인해 주세요. ${RETRY}`
 const SUSPENDED = '센터 정지 중에는 조회만 할 수 있어요'
 const unavailable = reject(503, 'TEMPORARILY_UNAVAILABLE')
 const suspendedNow = succeed<AdminCentersSuccess>([{ ...center('head'), centerStatus: 'suspended', statusVersion: 2 }])
@@ -231,6 +232,15 @@ test.describe('권한 저장', () => {
     await expect(submit).toBeFocused()
     expect(fake.did('permissions')).toEqual([])
 
+    // 해제한 것이 없으면 해제한 업무를 말하지 않는다.
+    await box(page, '수업 관리').check()
+    await submit.click()
+    await drawn(saving)
+    await expect(saving.getByRole('listitem')).toHaveText(['로그아웃하지 않고 코치의 다음 조작부터 적용돼요.'])
+    await page.keyboard.press('Escape')
+    await box(page, '수업 관리').uncheck()
+    await handStops(page)
+
     await go(submit, saving, '저장')
     await expect(toast(page, '코치 권한을 저장했어요')).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -303,7 +313,10 @@ test.describe('권한 저장', () => {
 
     await reread.click()
     await drawn(leaving)
-    await button(page, '나가기').click()
+    await expect(leaving).toHaveText(
+      '입력한 내용이 사라져요저장하지 않고 다시 읽으면 입력한 내용을 다시 불러올 수 없어요.계속 입력하기다시 읽기',
+    )
+    await leaving.getByRole('button', { name: '다시 읽기' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(box(page, '회원 조회')).not.toBeChecked()
     await expect(detailTitle(page, ON)).toBeFocused()
@@ -442,7 +455,7 @@ test.describe('권한 저장', () => {
     await look(page, WIDTHS)
     await runIn(saving, '돌아가기').click()
     const lost = page.getByRole('alert').filter({ hasText: SAVE_LOST })
-    await expect(lost).toHaveText(`${SAVE_LOST}다시 읽어서 권한이 바뀌었는지 확인해 주세요.다시 읽기`)
+    await expect(lost).toHaveText(`${SAVE_LOST}다시 읽어서 권한이 바뀌었는지 확인해 주세요. ${RETRY}다시 읽기`)
     await isBlocked(submit)
     await expect(submit).toHaveAccessibleDescription(new RegExp(SAVE_LOST))
     await isOpen(reset)
@@ -651,7 +664,12 @@ test.describe('비활성화와 재활성화', () => {
     await handStops(page)
     await off.click()
     await drawn(leaving)
-    await button(page, '나가기').click()
+    await expect(leaving).toHaveText(
+      '입력한 내용이 사라져요계속하면 고르던 업무는 저장되지 않아요. 비활성화할지는 다음 창에서 한 번 더 물어요.계속 입력하기계속하기',
+    )
+    await look(page, WIDTHS)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await button(page, '계속하기').click()
     await drawn(offing)
     await expect(leaving).toHaveCount(0)
     await expect(offing).toHaveText(
@@ -742,7 +760,7 @@ test.describe('비활성화와 재활성화', () => {
     await go(submit, onning, '재활성화')
     await expect(onning.getByRole('alert')).toContainText('재활성화됐는지 확인하지 못했어요다시 재활성화하지 마세요.')
     await runIn(onning, '돌아가기').click()
-    const lost = page.getByRole('alert').filter({ hasText: '다시 읽어서 활성으로 바뀌었는지 확인해 주세요.' })
+    const lost = page.getByRole('alert').filter({ hasText: `다시 읽어서 활성으로 바뀌었는지 확인해 주세요. ${RETRY}` })
     await expect(lost).toContainText('재활성화됐는지 확인하지 못했어요. 다시 재활성화하지 마세요.')
     await isBlocked(submit)
     await look(page, WIDTHS)

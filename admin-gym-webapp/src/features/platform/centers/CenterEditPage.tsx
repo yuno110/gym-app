@@ -93,7 +93,7 @@ function CenterEdit({ centerId }: { centerId: string }) {
       : askToLeave(() => {
           setOpened(false)
           reload()
-        })
+        }, 'reread')
 
   return (
     <FormPane narrow>

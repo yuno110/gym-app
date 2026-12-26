@@ -17,6 +17,7 @@ test.use({ workScreens: true })
 test.beforeEach(({ page }) => page.clock.install({ time: new Date(AS_OF) }))
 
 const REASON = '전화로 요청함'
+const WORK_CHANGED = '맡은 업무가 바뀌어 첫 화면으로 왔어요'
 const ACCOUNT_CHECK = '로그인한 계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
 const checking = (page: Page) => page.getByRole('status').filter({ hasText: '확인하는 중' })
 const failed = (page: Page) => page.getByRole('alert').filter({ hasText: ACCOUNT_CHECK })
@@ -89,6 +90,7 @@ test('다른 탭에서 계정이 바뀌었으면 앞 계정의 내용을 보이�
   await comeBack(page)
   await expect(page).toHaveURL('/centers/c1/dashboard')
   await expect(page.getByRole('heading', { name: '대시보드' })).toBeVisible()
+  await expect(page.getByText(WORK_CHANGED)).toHaveCount(0, { timeout: 500 })
   await expect(cover(page)).toHaveCount(0)
   expect(await shown.evaluate(({ times }) => times)).toBe(0)
   expect(await page.content()).not.toContain(REASON)
@@ -112,6 +114,7 @@ test('같은 계정이라도 권한이 줄었으면 앞 내용을 지우고 첫 
   server.signIn({ ...HEAD, centers: [center('coach', ['member_read'])] })
   await comeBack(page)
   await expect(page).toHaveURL('/centers/c1/dashboard')
+  await expect(page.getByRole('status').filter({ hasText: WORK_CHANGED })).toHaveText(WORK_CHANGED)
   expect(await page.content()).not.toContain(REASON)
 })
 

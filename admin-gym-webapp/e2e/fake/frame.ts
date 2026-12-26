@@ -27,13 +27,18 @@ export const move = (page: Page, path: string) =>
   )
 
 /**
- * 나갈지 묻는 창에서 나가기를 누르고 새 화면의 제목이 보일 때까지 기다린다. name은 묻는 창의 제목이다.
+ * 나갈지 묻는 창에서 나가기를 누르고 새 화면의 제목이 보일 때까지 기다린다. name은 묻는 창의 제목이다. 화면을 나가는 것이 아니면 run에 버튼의 글을 준다.
  * 주소는 새 화면을 그리기 전에 바뀌고, 앞 화면의 나가기 확인은 새 화면을 그릴 때 내려간다. 주소만 보고 다시 옮기면 한 번 더 묻고 옮기지 않는다.
  */
-export async function leaveTo(page: Page, title: Locator, name?: '처리 중인 일이 있어요' | '입력한 내용이 사라져요') {
-  const asked = page.getByRole('dialog', { name }).filter({ has: button(page, '나가기') })
+export async function leaveTo(
+  page: Page,
+  title: Locator,
+  name?: '처리 중인 일이 있어요' | '입력한 내용이 사라져요',
+  run: '나가기' | '다시 읽기' | '계속하기' = '나가기',
+) {
+  const asked = page.getByRole('dialog', { name }).filter({ has: button(page, run) })
   await drawn(asked)
-  await asked.getByRole('button', { name: '나가기' }).click()
+  await asked.getByRole('button', { name: run }).click()
   await expect(title).toBeVisible()
 }
 

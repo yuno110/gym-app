@@ -5,7 +5,7 @@ import { errorHandling, isSessionInvalid } from '@/api/errors'
 import type { Reply } from '@/api/result'
 import { ADMIN_REQUEST } from '@/api/send'
 import { sendWithCookieLock } from './cookie-lock'
-import { beginSession, currentCredential, updateCredential, useSession } from './session'
+import { beginSession, currentCredential, updateCredential, useSession, type SessionView } from './session'
 
 export type RefreshResult =
   | { kind: 'refreshed' }
@@ -31,14 +31,16 @@ export type ReturnTo = {
   lost?: { need: Need; path: string }
 }
 
-const restartHandlers = new Set<(returnTo?: ReturnTo) => void>()
+/** before는 다시 하기 바로 전의 상태다. 확인한 뒤 무엇이 바뀌었는지 견준다. */
+type RestartHandler = (returnTo: ReturnTo | undefined, before: SessionView) => void
+const restartHandlers = new Set<RestartHandler>()
 
 /**
  * 갈래부터 다시 할 때의 일을 더한다.
  * entry.ts는 본인과 소속을 다시 확인하고, SessionGate는 보던 주소를 떠난다.
  * 돌려주는 함수를 부르면 뺀다.
  */
-export function onEntryRestart(handler: (returnTo?: ReturnTo) => void): () => void {
+export function onEntryRestart(handler: RestartHandler): () => void {
   restartHandlers.add(handler)
   return () => {
     restartHandlers.delete(handler)
@@ -47,7 +49,8 @@ export function onEntryRestart(handler: (returnTo?: ReturnTo) => void): () => vo
 
 /** 갈래부터 다시 한다. 갱신이 다른 계정을 가져왔을 때와 조회가 403으로 거절됐을 때 부른다. */
 export function restartEntry(returnTo?: ReturnTo) {
-  for (const handle of restartHandlers) handle(returnTo)
+  const { view } = useSession.getState()
+  for (const handle of restartHandlers) handle(returnTo, view)
 }
 
 /** 이 탭에서 진행 중인 갱신 */

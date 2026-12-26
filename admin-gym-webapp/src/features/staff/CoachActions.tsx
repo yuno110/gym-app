@@ -28,13 +28,17 @@ type Dialog = {
   howToCheck: string
   danger?: boolean
 }
+/** 창을 닫은 뒤 화면에 남는 안내의 끝. 처리되지 않은 것을 눈으로 확인해도 막혀 있어 다시 하는 길을 알린다. */
+const RETRY = '바뀌지 않았으면 브라우저를 새로고침한 뒤 다시 해 주세요.'
+/** 해제한 업무가 있을 때만 저장하면 생기는 일에 더한다. */
+const REMOVED = '해제한 업무는 메뉴와 화면에서 보이지 않아요.'
 const STATUS_CHECK = '코치 정보를 다시 읽어서 상태를 확인해 주세요.'
 const DIALOGS: Record<CoachAction, Dialog> = {
   save: {
     title: '코치 권한을 저장할까요?',
     effects: {
       title: '저장하면',
-      lines: ['로그아웃하지 않고 코치의 다음 조작부터 적용돼요.', '해제한 업무는 메뉴와 화면에서 보이지 않아요.'],
+      lines: ['로그아웃하지 않고 코치의 다음 조작부터 적용돼요.'],
     },
     howToCheck: '코치 정보를 다시 읽어서 권한이 바뀌었는지 확인해 주세요.',
   },
@@ -135,7 +139,9 @@ export function CoachActions({ coach, draft, isReading, staleId, onReread, showP
       )}
       {lost && (
         <Notice id={actions.lostId} tone="warn" title={lostTitle} action={<ActionButton onClick={onReread}>다시 읽기</ActionButton>}>
-          <p>다시 읽어서 {active ? '권한이 바뀌었는지' : '활성으로 바뀌었는지'} 확인해 주세요.</p>
+          <p>
+            다시 읽어서 {active ? '권한이 바뀌었는지' : '활성으로 바뀌었는지'} 확인해 주세요. {RETRY}
+          </p>
         </Notice>
       )}
       {maybeOn && (
@@ -198,7 +204,7 @@ export function CoachActions({ coach, draft, isReading, staleId, onReread, showP
             <div className="flex items-center justify-between gap-gym-12 border-t border-gym-fill-pressed pt-gym-20 max-sm:mt-gym-12">
               <p id={dangerId} className="text-gym-label-14 text-gym-muted">
                 {isLost('deactivate')
-                  ? '비활성화됐는지 확인하지 못했어요. 다시 비활성화하지 마세요. 다시 읽어서 상태를 확인해 주세요.'
+                  ? `비활성화됐는지 확인하지 못했어요. 다시 비활성화하지 마세요. 다시 읽어서 상태를 확인해 주세요. ${RETRY}`
                   : '비활성화하면 바로 로그아웃되고 로그인할 수 없어요.'}
               </p>
               <OpenButton
@@ -210,7 +216,7 @@ export function CoachActions({ coach, draft, isReading, staleId, onReread, showP
                   askToLeave(() => {
                     draft.drop()
                     ask('deactivate')
-                  })
+                  }, 'deactivate')
                 }
               >
                 계정 비활성화
@@ -235,7 +241,7 @@ function PasswordReset({ id, actions }: { id: string; actions: Actions }) {
         <h3 className="text-gym-heading-17 font-extrabold">비밀번호</h3>
         <p id={id} className="text-gym-label-14 text-gym-muted">
           {actions.isLost('reset')
-            ? '초기화됐는지 확인하지 못했어요. 다시 초기화하지 마세요. 코치가 지금 비밀번호로 로그인되는지 먼저 확인해 주세요.'
+            ? '초기화됐는지 확인하지 못했어요. 다시 초기화하지 마세요. 코치가 지금 비밀번호로 로그인되는지 먼저 확인해 주세요. 로그인되는데도 초기화해야 하면 브라우저를 새로고침한 뒤 다시 해 주세요.'
             : actions.isOver('reset')
               ? '앞서 보낸 초기화가 됐을 수 있어요. 코치가 지금 비밀번호로 로그인하지 못할 때만 다시 초기화해 주세요.'
               : '코치가 비밀번호를 잊었을 때 임시 비밀번호를 새로 만들어요.'}
@@ -286,10 +292,16 @@ function factsOf({ action, coach, picked }: AskedCoach): Fact[] {
   return [who]
 }
 
+function effectsOf({ action, coach, picked }: AskedCoach): Dialog['effects'] {
+  const { effects } = DIALOGS[action]
+  const removes = action === 'save' && permissionChanges(coach.permissions, picked).removed.length > 0
+  return removes ? { ...effects, lines: [...effects.lines, REMOVED] } : effects
+}
+
 function CoachActionDialog({ dialog, titleRef }: { dialog: Actions['dialog'] } & Pick<Props, 'titleRef'>) {
   const { open, asked, words, command, rejected, asksReason, reasonRefused, close, send, goesToTitle } = dialog
   if (!asked) return null
-  const { title, effects, howToCheck, danger } = DIALOGS[asked.action]
+  const { title, howToCheck, danger } = DIALOGS[asked.action]
   return (
     <ConfirmDialog
       title={title}
@@ -301,7 +313,7 @@ function CoachActionDialog({ dialog, titleRef }: { dialog: Actions['dialog'] } &
       stage={reasonRefused ? 'again' : 'form'}
       heads={reasonRefused ? [{ title: '사유를 다시 적어 주세요', text: words.notDone }] : undefined}
       facts={factsOf(asked)}
-      effects={effects}
+      effects={effectsOf(asked)}
       needsReason={asksReason}
       rejected={rejected}
       howToCheck={howToCheck}
