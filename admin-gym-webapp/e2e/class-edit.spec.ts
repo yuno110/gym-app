@@ -39,9 +39,9 @@ const LOST = '저장됐는지 확인하지 못했어요. 다시 저장하지 마
 const UPDATING = '수업 수정을 저장하는 동안에는 출석, 대리 취소, 폐강을 할 수 없어요.'
 
 const pane = (page: Page) => page.getByRole('region', { name: '수업 수정', exact: true })
-const title = (page: Page) => pane(page).getByRole('heading', { name: '수업 수정', level: 2 })
+const title = (page: Page) => pane(page).getByRole('heading', { name: '수업 수정' })
 const detail = (page: Page) => page.getByRole('region', { name: '수업 상세' })
-const detailTitle = (page: Page) => detail(page).getByRole('heading', { level: 2 })
+const detailTitle = (page: Page) => detail(page).getByRole('heading').first()
 const schedule = (page: Page) => page.getByRole('region', { name: '수업 일정' })
 const row = (page: Page, name: string) => schedule(page).getByRole('listitem').filter({ hasText: name })
 const editLink = (page: Page) => detail(page).getByRole('link', { name: '수정', exact: true })

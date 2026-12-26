@@ -3,6 +3,7 @@ import { logout } from '@/session/logout'
 import { useSession } from '@/session/session'
 import { ActionButton } from '@/ui/ActionButton'
 import { Notice } from '@/ui/Notice'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { useScreenTitle } from '@/ui/use-screen-title'
 
 /**
@@ -17,13 +18,12 @@ export function LogoutErrorPage() {
   return (
     <main className="flex min-h-dvh flex-col bg-gym-surface sm:justify-center sm:bg-transparent sm:p-gym-24">
       <div className="mx-auto flex w-full max-w-gym-dialog-width flex-1 flex-col sm:flex-none sm:rounded-gym-24 sm:bg-gym-surface">
-        <h1
+        <ScreenTitle
           ref={titleRef}
-          tabIndex={-1}
           className="px-gym-16 pt-gym-16 text-gym-heading-19 font-bold sm:px-gym-24 sm:pt-gym-24"
         >
           로그아웃하지 못했어요
-        </h1>
+        </ScreenTitle>
         <div className="flex-1 px-gym-16 pt-gym-16 pb-gym-20 sm:px-gym-24">
           {/* 다시 실패하면 새로 그려 한 번 더 읽히게 한다. */}
           <Notice key={sessionNo} tone="warn" title="아직 로그인되어 있어요">

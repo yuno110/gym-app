@@ -171,7 +171,7 @@ export const parts = (page: Page) => {
     detail,
     /** 왼쪽의 그 회원의 수강권 목록. PC에서만 보인다. */
     rows: page.getByRole('main').locator('section').first().getByRole('listitem'),
-    title: detail.getByRole('heading', { level: 2 }),
+    title: detail.getByRole('heading').first(),
     facts: region('기본 정보').locator('dl'),
     holds: region('홀딩'),
     history: region('사용 이력'),

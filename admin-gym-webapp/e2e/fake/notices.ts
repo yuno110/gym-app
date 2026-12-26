@@ -154,7 +154,7 @@ export const parts = (page: Page) => {
     /** 폭마다 하나만 보인다. */
     write: list.getByRole('link', { name: '공지 작성' }).filter({ visible: true }),
     blockedWrite: list.getByRole('button', { name: '공지 작성' }).filter({ visible: true }),
-    name: detail.getByRole('heading', { level: 2 }),
+    name: detail.getByRole('heading').first(),
     edit: detail.getByRole('link', { name: '수정' }),
     remove: detail.getByRole('button', { name: /^(삭제|삭제하는 중)$/ }),
     /** 수정이나 삭제의 응답을 받지 못했다는 안내. where는 목록이나 상세 */

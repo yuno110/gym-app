@@ -26,6 +26,7 @@ import { FullPane } from '@/ui/FullPane'
 import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { APP_OPERATION_GROUPS, appOperationName, UNKNOWN } from '../history/operations'
@@ -61,9 +62,7 @@ function Records() {
   return (
     <FullPane>
       <header className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          로그인 및 활동 기록
-        </h1>
+        <ScreenTitle ref={titleRef}>로그인 및 활동 기록</ScreenTitle>
         <IconButton tone="surface" icon={RotateCw} label="기록 다시 읽기" onClick={() => list.current?.reread()} />
       </header>
       <KindSwitch kind={kind} onChange={setKind} />

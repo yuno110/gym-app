@@ -10,7 +10,7 @@ const LIST = '/centers/c1/notices'
 const back = (page: Page) => page.getByRole('link', { name: '사람 목록으로' })
 const row = (page: Page, number: number) => page.getByRole('link', { name: `김가상 ${number}`, exact: true })
 const listTitle = (page: Page) => page.getByRole('heading', { name: '사람 목록' })
-const detailTitle = (page: Page) => page.getByRole('heading', { level: 2 })
+const detailTitle = (page: Page) => page.getByRole('region', { name: '사람 상세' }).getByRole('heading').first()
 const search = (page: Page) => page.getByLabel('이름으로 찾기')
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
 const resize = (page: Page, width: number) => page.setViewportSize({ width, height: 800 })

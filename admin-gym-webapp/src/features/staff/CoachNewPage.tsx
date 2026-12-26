@@ -24,6 +24,7 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { Notice } from '@/ui/Notice'
 import { showToast } from '@/ui/show-toast'
 import type { IssuedPassword } from '@/ui/TemporaryPasswordDialog'
@@ -130,9 +131,7 @@ export function CoachNewPage({ base, onIssued }: Props) {
   return (
     <>
       <DetailBack to={base} label="코치 목록으로" />
-      <h2 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold sm:text-gym-title-26">
-        코치 생성
-      </h2>
+      <DetailTitle ref={titleRef}>코치 생성</DetailTitle>
       {/* 목록이 함께 보이는 폭에서는 목록 위에 있다. */}
       <div className="contents lg:hidden">
         <UnseenPasswords centerId={centerId} onRead={() => titleRef.current?.focus()} />

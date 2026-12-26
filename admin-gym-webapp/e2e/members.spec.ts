@@ -1110,7 +1110,7 @@ test.describe('AW-13 회원 상세', () => {
       const bookings = detail.getByRole('listitem').filter({ hasText: /\(.\) \d\d:/ })
       await expect(bookings).toHaveCount(7)
       await expect(bookings.first()).toHaveText(first, { useInnerText: true })
-      await expect(detail.getByRole('heading', { level: 3 })).toHaveText(passes ? ['수강권', '예약'] : ['예약'])
+      await expect(detail.getByRole('heading')).toHaveText([personOf('m6').name, ...(passes ? ['수강권', '예약'] : ['예약'])])
       await expect(page.getByText('등록된 수강권이 없어요.')).toHaveCount(0)
       await look(page, ALL_WIDTHS)
       // 일정 조회가 없으면 할 일이 없어 휴대폰의 카드가 펼쳐지지 않는다.

@@ -9,6 +9,7 @@ import { dropRefusedInput, readRefusedInput } from '@/forms/refused-input'
 import { DetailBack } from '@/frame/DetailBack'
 import { ActionLink } from '@/ui/ActionLink'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { templateScreen, type Template, type TemplateForm } from './template-form'
@@ -106,9 +107,7 @@ function Screen({ title, titleRef, children }: ScreenProps) {
   return (
     <FormPane>
       <DetailBack to={`/centers/${centerId}/class-templates`} label="템플릿 목록으로" />
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        {title}
-      </h1>
+      <ScreenTitle ref={titleRef}>{title}</ScreenTitle>
       {children}
     </FormPane>
   )

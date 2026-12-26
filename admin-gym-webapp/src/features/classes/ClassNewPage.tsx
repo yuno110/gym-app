@@ -30,6 +30,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useClosedPress } from '@/ui/use-closed-press'
@@ -163,9 +164,7 @@ function Opening({ centerId, address }: { centerId: string; address: ClassNewAdd
       <DetailBack to={back} label={address.copy ? '수업 상세로' : templateId ? '템플릿 목록으로' : '수업 일정으로'} />
       <header className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
         <div className="min-w-0">
-          <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-            수업 개설
-          </h1>
+          <ScreenTitle ref={titleRef}>수업 개설</ScreenTitle>
           {from && <p className="text-gym-small-13 wrap-anywhere text-gym-muted">{from}</p>}
         </div>
         {opened && (

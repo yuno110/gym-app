@@ -25,6 +25,7 @@ import { ActionLink } from '@/ui/ActionLink'
 import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { DropButton } from './DropButton'
@@ -170,9 +171,7 @@ export function NoticeFormPage() {
   return (
     <FormPane>
       <DetailBack to={back} label={canRead ? '공지 목록으로' : '첫 화면으로'} />
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        공지 작성
-      </h1>
+      <ScreenTitle ref={titleRef}>공지 작성</ScreenTitle>
       <Notice tone="surface" title="게시하면 등록된 회원 모두에게 알림이 한 번 가요">
         <p>게시한 뒤에도 고치거나 지울 수 있어요. 고쳐도 알림은 다시 가지 않아요.</p>
       </Notice>

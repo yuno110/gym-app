@@ -9,6 +9,7 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { Bullet, BulletList } from '@/ui/BulletList'
 import { Chip } from '@/ui/Chip'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { FactGrid } from '@/ui/FactGrid'
 import { IconButton } from '@/ui/IconButton'
 import { Panel } from '@/ui/Panel'
@@ -55,13 +56,9 @@ export function CenterDetail({ centerId }: { centerId: string }) {
       <DetailBack to={CENTERS} label="센터 목록으로" />
       <header className={center ? 'flex flex-wrap items-start justify-between gap-x-gym-12 gap-y-gym-8' : 'sr-only'}>
         <div className={cn('flex min-w-0 flex-[1_1_240px] flex-col gap-gym-4 pt-gym-4', isFetching && 'opacity-50')}>
-          <h2
-            ref={titleRef}
-            tabIndex={-1}
-            className="text-gym-heading-20 font-extrabold text-balance wrap-anywhere sm:text-gym-title-26"
-          >
+          <DetailTitle ref={titleRef} className="text-balance wrap-anywhere">
             {center?.name ?? '센터 상세'}
-          </h2>
+          </DetailTitle>
           {center && (
             <div className="flex flex-wrap gap-gym-4">
               <Chip tone={center.centerStatus === 'active' ? 'accent' : 'warn'}>{stateName(center.centerStatus)}</Chip>

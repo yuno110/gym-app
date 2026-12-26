@@ -1,5 +1,5 @@
 import { CircleAlert, RotateCw } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
 import type { Approved, JoinResult } from '../../../../contracts/generated/admin/types.gen.js'
 import { useSuspendedCheck } from '@/access/check-suspended'
@@ -22,6 +22,7 @@ import { ActionLink } from '@/ui/ActionLink'
 import { Chip } from '@/ui/Chip'
 import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { FactGrid } from '@/ui/FactGrid'
 import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
@@ -187,13 +188,9 @@ export function RequestReview({ joinRequestId, list, base }: Props) {
     if (rejected || leaving) return null
     if (approved !== null) return <DonePanel titleRef={doneRef} name={approved} joinRequestId={joinRequestId} base={base} />
     const title = (
-      <h2
-        ref={titleRef}
-        tabIndex={-1}
-        className={cn(request && !review.refused ? 'text-gym-heading-20 font-extrabold text-balance sm:text-gym-title-26' : 'sr-only')}
-      >
+      <DetailTitle ref={titleRef} className={request && !review.refused ? 'text-balance' : 'sr-only'}>
         {request && !review.refused ? request.name : '신청 검토'}
-      </h2>
+      </DetailTitle>
     )
     if (!list.data) {
       return (
@@ -414,7 +411,7 @@ function Ended({ lost: [lost], finished, base, onLostFocus }: EndedProps) {
   )
 }
 
-type DoneProps = { titleRef: Ref<HTMLHeadingElement>; name: string; joinRequestId: string; base: string }
+type DoneProps = { titleRef: RefObject<HTMLHeadingElement | null>; name: string; joinRequestId: string; base: string }
 
 /** 승인을 마친 뒤. 회원 조회 권한이 있으면 그 회원의 상세로 갈 수 있다. */
 function DonePanel({ titleRef, name, joinRequestId, base }: DoneProps) {
@@ -427,9 +424,7 @@ function DonePanel({ titleRef, name, joinRequestId, base }: DoneProps) {
       role="status"
       className="flex flex-col items-start gap-gym-16 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:pt-gym-20 sm:pb-gym-24"
     >
-      <h2 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold text-balance sm:text-gym-title-26">
-        {name} 회원을 승인했어요
-      </h2>
+      <DetailTitle ref={titleRef} className="text-balance">{name} 회원을 승인했어요</DetailTitle>
       <p>회원에게 등록 승인 알림이 가요.</p>
       {failed && <p className="text-gym-muted">회원은 회원 목록에서 찾아 주세요.</p>}
       <div className="flex flex-wrap gap-gym-8">

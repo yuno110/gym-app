@@ -58,6 +58,7 @@ export function PasswordStep({ login, returned }: Props) {
   return (
     <LoginCard
       title="관리자 웹"
+      name="로그인"
       lead="발급받은 아이디로 로그인해 주세요."
       focusTitle={!returned}
       help={

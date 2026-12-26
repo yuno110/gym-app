@@ -24,6 +24,7 @@ import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { watchOpened } from '@/ui/opened-windows'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -107,9 +108,7 @@ function Rules({ centerId }: { centerId: string }) {
   return (
     <FormPane>
       <div className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          예약 규칙 설정
-        </h1>
+        <ScreenTitle ref={titleRef}>예약 규칙 설정</ScreenTitle>
         <IconButton tone="surface" icon={RotateCw} label="예약 규칙 다시 읽기" onClick={reopen} />
       </div>
       <Notice tone="surface" title="바꾼 규칙은 앞으로 개설하는 수업부터 적용돼요">

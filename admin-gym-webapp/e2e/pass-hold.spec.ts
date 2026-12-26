@@ -494,7 +494,7 @@ test.describe('거절', () => {
       await expect(page).toHaveURL(path)
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect(holdParts(page).form).toHaveCount(0)
-      if (path === MEMBER) await expect(page.getByRole('heading', { name: NAME, level: 2 })).toBeVisible()
+      if (path === MEMBER) await expect(page.getByRole('heading', { name: NAME })).toBeVisible()
       else await expect(page.getByRole('heading', { name: '수업 일정', level: 1 })).toBeVisible()
       expect(fake.reads('m6') - reads).toBe(path === MEMBER ? 1 : 0)
       expect(fake.holdsSent).toHaveLength(1)

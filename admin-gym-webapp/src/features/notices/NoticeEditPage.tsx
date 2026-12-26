@@ -26,6 +26,7 @@ import { ActionLink } from '@/ui/ActionLink'
 import { CommandNotice } from '@/ui/CommandNotice'
 import { Notice } from '@/ui/Notice'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useOpeningPress } from '@/ui/use-opening-press'
@@ -105,9 +106,7 @@ function NoticeEdit({ announcementId }: { announcementId: string }) {
   return (
     <FormPane>
       <DetailBack to={refused ? away : detail} label={refused ? awayName : '공지 상세로'} />
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        공지 수정
-      </h1>
+      <ScreenTitle ref={titleRef}>공지 수정</ScreenTitle>
       {notice ? (
         <EditForm notice={notice} denied={denied} detail={detail} waited={waited} reread={reread} />
       ) : (

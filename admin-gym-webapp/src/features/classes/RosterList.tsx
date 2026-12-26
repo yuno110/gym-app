@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { ExpandButton } from '@/ui/ExpandButton'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
+import { SectionTitle } from '@/ui/SectionTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { canCheckAt, MARK_NAMES, type Mark } from './attendance-body'
 import { AttendanceButtons } from './AttendanceButtons'
@@ -191,7 +192,7 @@ export function RosterList(props: Props) {
       {!cancelled && showsWaiting(waiting.length, cls?.waitCapacity ?? 0) && (
         <div className="max-sm:mt-gym-16 sm:min-h-14 sm:pt-gym-16 sm:pb-gym-8">
           <div className="flex items-baseline gap-gym-8">
-            <h3 className="text-gym-heading-17 font-extrabold">대기 명단</h3>
+            <SectionTitle className="text-gym-heading-17 font-extrabold">대기 명단</SectionTitle>
             <span className="text-gym-muted">
               {cls ? peopleLabel(waiting.length, cls.waitCapacity) : `${waiting.length}명`}
             </span>

@@ -9,9 +9,11 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { Chip } from '@/ui/Chip'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { FactGrid } from '@/ui/FactGrid'
 import { IconButton } from '@/ui/IconButton'
 import { Panel } from '@/ui/Panel'
+import { SectionTitle } from '@/ui/SectionTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { TemporaryPasswordDialog } from '@/ui/TemporaryPasswordDialog'
 import { UnseenPasswords } from '@/ui/UnseenPasswords'
@@ -61,13 +63,9 @@ export function AccountDetail({ accountId, centers, password }: Props) {
             isReading && 'opacity-50',
           )}
         >
-          <h2
-            ref={titleRef}
-            tabIndex={-1}
-            className="min-w-0 text-gym-heading-20 font-extrabold wrap-anywhere sm:text-gym-title-26"
-          >
+          <DetailTitle ref={titleRef} className="min-w-0 wrap-anywhere">
             {account?.loginId ?? '계정 상세'}
-          </h2>
+          </DetailTitle>
           {account && <Chip tone={account.role === 'head' ? 'accent' : 'surface'}>{roleName(account)}</Chip>}
         </div>
         {account && <IconButton tone="surface" icon={RotateCw} label="계정 상세 다시 읽기" onClick={reread} />}
@@ -154,7 +152,7 @@ function PasswordPanel({ note, noteId, button }: { note: string; noteId?: string
       className="flex flex-wrap items-center justify-between gap-x-gym-24 gap-y-gym-12 rounded-gym-20 bg-gym-surface p-gym-16 sm:px-gym-24 sm:py-gym-20 lg:max-xl:px-gym-20"
     >
       <div className="min-w-0 flex-[1_1_260px]">
-        <h3 className="text-gym-heading-17 font-extrabold">비밀번호</h3>
+        <SectionTitle className="text-gym-heading-17 font-extrabold">비밀번호</SectionTitle>
         <p id={noteId} className="text-gym-label-14 text-gym-muted">
           {note}
         </p>

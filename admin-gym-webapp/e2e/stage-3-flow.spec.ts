@@ -84,7 +84,7 @@ for (const [width, height] of SCREENS) {
 
     await expect(page).toHaveURL('/centers/c1/classes/made-class-1?date=2027-01-19&view=day')
     const detail = page.getByRole('region', { name: '수업 상세' })
-    await expect(detail.getByRole('heading', { level: 2 })).toHaveText('아침 발레')
+    await expect(detail.getByRole('heading').first()).toHaveText('아침 발레')
     if (width < 600) await button(page, /수업 정보/).click()
     await expect(page.getByRole('complementary', { name: '수업 정보' })).toContainText('발레')
     expect(fake.types.sent()).toHaveLength(1)

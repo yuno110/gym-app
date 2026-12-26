@@ -32,6 +32,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -82,9 +83,7 @@ function PassNew({ centerMemberId }: { centerMemberId: string }) {
     <FormPane>
       <DetailBack to={back} label="회원 상세로" />
       <header>
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          수강권 등록
-        </h1>
+        <ScreenTitle ref={titleRef}>수강권 등록</ScreenTitle>
         {member && (
           <p className="text-gym-small-13 text-gym-muted">
             <strong>{member.name}</strong> · <span className="whitespace-nowrap">{phoneLabel(member.phone)}</span>

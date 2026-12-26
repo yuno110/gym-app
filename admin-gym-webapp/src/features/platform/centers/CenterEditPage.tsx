@@ -22,6 +22,7 @@ import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { watchOpened } from '@/ui/opened-windows'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -99,9 +100,7 @@ function CenterEdit({ centerId }: { centerId: string }) {
     <FormPane narrow>
       <DetailBack to={`${CENTERS}/${centerId}`} label="센터 상세로" />
       <div className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          센터 기본 정보 수정
-        </h1>
+        <ScreenTitle ref={titleRef}>센터 기본 정보 수정</ScreenTitle>
         <IconButton tone="surface" icon={RotateCw} label="센터 기본 정보 다시 읽기" onClick={reopen} />
       </div>
       {opened && data ? (

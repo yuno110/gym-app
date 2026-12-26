@@ -25,6 +25,7 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
 import { showToast } from '@/ui/show-toast'
@@ -173,9 +174,7 @@ type TitleRef = RefObject<HTMLHeadingElement | null>
 function Title({ titleRef, cls }: { titleRef: TitleRef; cls?: AdminClass }) {
   return (
     <header className={cn('min-w-0', !cls && 'sr-only')}>
-      <h2 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold sm:text-gym-title-26">
-        수업 수정
-      </h2>
+      <DetailTitle ref={titleRef}>수업 수정</DetailTitle>
       {cls && (
         <p className="text-gym-muted">
           <strong>{cls.title}</strong> ·{' '}

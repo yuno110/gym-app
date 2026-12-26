@@ -219,7 +219,7 @@ test('응답이 끊겨 서버에 물어 안 성공이면 창을 띄우지 않고
   await page.setViewportSize({ width: 360, height: 760 })
   await unseen(page).getByRole('button', { name: '확인했어요' }).click()
   await expect(unseen(page)).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: '코치 생성', level: 2 })).toBeFocused()
+  await expect(page.getByRole('heading', { name: '코치 생성' })).toBeFocused()
 })
 
 test('만드는 중에 화면을 떠나면 비밀번호는 버리고, 목록에서 만들어졌고 초기화해야 한다고 알린다', async ({ page, server }) => {

@@ -124,9 +124,9 @@ export const COACHES_PATH = '/centers/c1/coaches'
 export const NEW_PATH = `${COACHES_PATH}/new`
 export const detailPath = (loginId: string) => `${COACHES_PATH}/account-${loginId}`
 /** 상세의 제목은 그 코치의 아이디다. */
-export const detailTitle = (page: Page, loginId: string) => page.getByRole('heading', { name: loginId, level: 2, exact: true })
+export const detailTitle = (page: Page, loginId: string) => page.getByRole('heading', { name: loginId, exact: true })
 export const listTitle = (page: Page) => page.getByRole('heading', { name: '코치 목록', level: 1 })
-export const newTitle = (page: Page) => page.getByRole('heading', { name: '코치 생성', level: 2 })
+export const newTitle = (page: Page) => page.getByRole('heading', { name: '코치 생성' })
 export const rows = (page: Page) => page.getByRole('region', { name: '코치 목록' }).getByRole('listitem')
 export const form = (page: Page) => page.getByRole('form', { name: '코치 생성' })
 export const loginField = (page: Page) => page.getByLabel('아이디')

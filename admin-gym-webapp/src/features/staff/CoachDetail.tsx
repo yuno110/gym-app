@@ -7,6 +7,7 @@ import { DetailBack } from '@/frame/DetailBack'
 import { cn } from '@/lib/utils'
 import { ActionLink } from '@/ui/ActionLink'
 import { Chip } from '@/ui/Chip'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { IconButton } from '@/ui/IconButton'
 import { StateBlock } from '@/ui/StateBlock'
 import { TemporaryPasswordDialog } from '@/ui/TemporaryPasswordDialog'
@@ -51,13 +52,9 @@ export function CoachDetail({ accountId, base, password }: Props) {
             isFetching && 'opacity-50',
           )}
         >
-          <h2
-            ref={titleRef}
-            tabIndex={-1}
-            className="min-w-0 text-gym-heading-20 font-extrabold wrap-anywhere sm:text-gym-title-26"
-          >
+          <DetailTitle ref={titleRef} className="min-w-0 wrap-anywhere">
             {coach?.loginId ?? '코치 상세'}
-          </h2>
+          </DetailTitle>
           {coach && <Chip tone={coach.active ? 'accent' : 'plain'}>{coach.active ? '활성' : '비활성'}</Chip>}
         </div>
         {coach && (

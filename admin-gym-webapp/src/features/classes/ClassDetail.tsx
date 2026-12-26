@@ -12,6 +12,7 @@ import { dateOf, dayLabel, timeOf } from '@/lib/datetime'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
 import { Chip } from '@/ui/Chip'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { IconButton } from '@/ui/IconButton'
 import { ManageMenuItem } from '@/ui/ManageLink'
 import { MenuPanel } from '@/ui/MenuPanel'
@@ -112,9 +113,9 @@ export function ClassDetail({ classId, back, search }: Props) {
         <div className="flex min-w-0 flex-1 flex-col gap-gym-4 pt-gym-4 max-sm:gap-0 max-sm:pt-0">
           <div className="flex flex-wrap items-center gap-x-gym-12 gap-y-gym-4">
             {/* 읽는 동안에도 같은 제목을 두어 줄을 누른 초점을 바로 받는다. */}
-            <h2 ref={titleRef} tabIndex={-1} className="text-gym-heading-17 font-extrabold text-balance sm:text-gym-title-26">
+            <DetailTitle ref={titleRef} className="text-gym-heading-17 text-balance">
               {hasContent && cls ? cls.title : '수업'}
-            </h2>
+            </DetailTitle>
             {hasContent && cls && asOf && (
               <span className="inline-flex gap-gym-4 max-sm:hidden">
                 {classTags(cls, asOf).map(({ name, tone }) => (

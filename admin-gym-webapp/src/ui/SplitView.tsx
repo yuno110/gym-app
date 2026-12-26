@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useWidth } from '@/lib/use-width'
 import { cn } from '@/lib/utils'
+import { TitleLevel } from './title-level'
+import { useDocumentTitle } from './use-document-title'
 
 type Props = {
   /** 목록 제목(ListHead)의 id. 목록 자리를 이 이름으로 읽는다. */
   titleId: string
-  /** 상세 자리를 읽어 주는 이름 */
+  /** 상세 자리를 읽어 주는 이름. 상세가 열리면 문서 제목도 되므로 회원이나 센터의 이름을 넣지 않는다. */
   detailLabel: string
   /** 주소가 상세인지. 1024px보다 좁으면 이것에 따라 목록과 상세 가운데 하나만 보인다. */
   detailOpen: boolean
@@ -19,6 +22,9 @@ type Props = {
  */
 export function SplitView({ titleId, detailLabel, detailOpen, list, detail }: Props) {
   useListPlace(titleId, detailOpen)
+  // 목록만 보일 때의 이름은 ListHead가 준다.
+  useDocumentTitle(detailOpen ? detailLabel : null)
+  const isBeside = useWidth('lg')
   return (
     <div className="flex min-w-0 flex-1 lg:min-h-0">
       <section
@@ -39,7 +45,7 @@ export function SplitView({ titleId, detailLabel, detailOpen, list, detail }: Pr
           !detailOpen && 'max-lg:hidden',
         )}
       >
-        {detail}
+        <TitleLevel value={isBeside ? 2 : 1}>{detail}</TitleLevel>
       </section>
     </div>
   )

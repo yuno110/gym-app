@@ -8,6 +8,7 @@ import { FullPane } from '@/ui/FullPane'
 import { IconButton } from '@/ui/IconButton'
 import { ManageLink } from '@/ui/ManageLink'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import type { Template } from './template-form'
@@ -31,9 +32,7 @@ export function TemplatesPage() {
   return (
     <FullPane>
       <div className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          수업 템플릿
-        </h1>
+        <ScreenTitle ref={titleRef}>수업 템플릿</ScreenTitle>
         <div className="flex gap-gym-8">
           <IconButton tone="surface" icon={RotateCw} label="수업 템플릿 다시 읽기" onClick={reload} />
           <ManageLink to={`${base}/new`} tone="primary">

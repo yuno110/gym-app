@@ -7,6 +7,7 @@ import { FormBar } from '@/forms/FormBar'
 import { Fields, FormBody } from '@/forms/FormLayout'
 import { useLeaveGuard } from '@/forms/use-leave-guard'
 import { ActionButton } from '@/ui/ActionButton'
+import { SectionTitle } from '@/ui/SectionTitle'
 import { useOpeningPress } from '@/ui/use-opening-press'
 import { EMPTY, holdSchema, holdSum, type HoldForm as Form } from './hold-form'
 import type { PassTarget } from './pass-facts'
@@ -43,9 +44,9 @@ export function HoldForm({ target, hold }: Props) {
         if (!isOpening()) void handleSubmit(own.ask)(event)
       }}
     >
-      <h4 id={titleId} className="text-gym-label-14 font-bold">
+      <SectionTitle inner id={titleId} className="text-gym-label-14 font-bold">
         회원이 요청한 홀딩 기간
-      </h4>
+      </SectionTitle>
       <ErrorSummary control={control} setFocus={setFocus} />
       <Fields pair>
         <DateField control={control} name="startsOn" label="시작일" required deps={['requestedEnd']} />

@@ -25,7 +25,7 @@ const NOT_LISTED = '지금 종류가 수업 종류 목록에 없어 바꿀 수 �
 const main = (page: Page) => page.getByRole('main')
 const title = (page: Page) => page.getByRole('heading', { name: '수업 개설', level: 1 })
 const listTitle = (page: Page) => page.getByRole('heading', { name: '수업 템플릿', level: 1 })
-const detailTitle = (page: Page) => page.getByRole('region', { name: '수업 상세' }).getByRole('heading', { level: 2 })
+const detailTitle = (page: Page) => page.getByRole('region', { name: '수업 상세' }).getByRole('heading').first()
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
 const opener = (page: Page) => main(page).getByRole('button', { name: '템플릿 불러오기' })
 const picker = (page: Page) => page.getByRole('dialog', { name: '템플릿 불러오기' })

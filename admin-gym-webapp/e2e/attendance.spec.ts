@@ -1565,7 +1565,7 @@ test.describe('저장 중에 떠나기', () => {
     await mark(page, '한예제', '출석').click()
     const other = page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '리커버리 요가' })
     await other.click()
-    await leaveTo(page, page.getByRole('heading', { name: '리커버리 요가', level: 2 }), '처리 중인 일이 있어요')
+    await leaveTo(page, page.getByRole('heading', { name: '리커버리 요가' }), '처리 중인 일이 있어요')
     await page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '저녁 리포머 밸런스' }).click()
     await expect(state(page, '한예제')).toHaveAttribute('aria-busy', 'true')
     await expectNow(page, '한예제', '확인 전')
@@ -1632,7 +1632,7 @@ test.describe('누를 수 있는 때와 역할', () => {
     fake.answers.info = fake.usual.info
     await reload(page).click()
     await expect(page.getByText('수업 정보를 불러오지 못했어요')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '모닝 리포머', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '모닝 리포머' })).toBeVisible()
     await rowsSettle(page)
     await mark(page, '허보기', '결석').click()
     await expectNow(page, '허보기', '결석')

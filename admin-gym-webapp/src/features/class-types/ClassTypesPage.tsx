@@ -31,6 +31,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
 import { Panel } from '@/ui/Panel'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import { useScreenTitle } from '@/ui/use-screen-title'
@@ -129,9 +130,7 @@ function Types({ searchParams }: { searchParams: URLSearchParams }) {
     <FormPane narrow>
       {classNew && <DetailBack to={classNew()} label="수업 개설로" />}
       <div className="flex min-h-gym-touch-min items-center justify-between gap-gym-12">
-        <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-          수업 종류
-        </h1>
+        <ScreenTitle ref={titleRef}>수업 종류</ScreenTitle>
         <IconButton tone="surface" icon={RotateCw} label="수업 종류 다시 읽기" onClick={reload} />
       </div>
       {/* 정지됐는지 모르는 채 창을 닫았으면 여기서 다시 확인한다. */}

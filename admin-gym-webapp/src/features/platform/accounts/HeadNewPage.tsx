@@ -26,6 +26,7 @@ import type { NoticeText } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { Plate } from '@/ui/Plate'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { showToast } from '@/ui/show-toast'
 import { StateBlock } from '@/ui/StateBlock'
 import type { IssuedPassword } from '@/ui/TemporaryPasswordDialog'
@@ -85,9 +86,7 @@ export function HeadNewPage({ from, onIssued }: Props) {
   return (
     <FormPane narrow>
       <DetailBack to={backTo} label={back ? '센터 상세로' : '계정 목록으로'} />
-      <h1 ref={titleRef} tabIndex={-1} className="text-gym-heading-20 font-extrabold">
-        최고 관리자 계정 생성
-      </h1>
+      <ScreenTitle ref={titleRef}>최고 관리자 계정 생성</ScreenTitle>
       <UnseenPasswords centerId={null} onRead={() => titleRef.current?.focus()} />
       {opened && centers ? (
         <>

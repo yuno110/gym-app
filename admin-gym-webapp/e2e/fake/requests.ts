@@ -124,7 +124,7 @@ export const parts = (page: Page) => {
     count: list.getByText(/^\d+건$/),
     title: page.getByRole('heading', { name: '등록 신청', level: 1 }),
     /** 신청자의 이름. 읽는 동안과 볼 수 없을 때는 "신청 검토"다. */
-    name: review.getByRole('heading', { level: 2 }),
+    name: review.getByRole('heading').first(),
     search: page.getByRole('searchbox', { name: '이름이나 번호로 찾기' }),
     approve: review.getByRole('button', { name: '승인', exact: true }),
     reject: review.getByRole('button', { name: '거절', exact: true }),

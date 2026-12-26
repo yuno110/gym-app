@@ -25,7 +25,7 @@ const LIST = '2027-01-12~2027-01-13'
 
 const row = (page: Page) => page.getByRole('region', { name: '수업 일정' }).getByRole('listitem').filter({ hasText: '리커버리 요가' })
 const roster = (page: Page) => page.getByRole('region', { name: '명단' })
-const classTitle = (page: Page) => page.getByRole('heading', { name: '리커버리 요가', level: 2 })
+const classTitle = (page: Page) => page.getByRole('heading', { name: '리커버리 요가' })
 const leaving = (page: Page, name: string) => page.getByRole('dialog', { name })
 /** 회원 상세의 14일 예약 */
 const own = (page: Page) => memberParts(page).bookings.filter({ hasText: '2027-01-14' })
@@ -244,7 +244,7 @@ test.describe('수업 수정과 수강권의 변경이 함께 처리 중일 때'
     await openAsHead(page, server, { path: DETAIL })
     const slow = await sendRevoke(page, fake)
     void move(page, EDIT)
-    await leaveTo(page, page.getByRole('heading', { name: '수업 수정', level: 2 }), BUSY)
+    await leaveTo(page, page.getByRole('heading', { name: '수업 수정' }), BUSY)
     await fillClass(page, { instructor: '박샘플' })
     slow.release()
     await expect(row(page)).toContainText('7/8명')

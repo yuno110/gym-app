@@ -12,6 +12,7 @@ import { ActionButton } from '@/ui/ActionButton'
 import { ActionLink } from '@/ui/ActionLink'
 import { Chip } from '@/ui/Chip'
 import { CommandNotice } from '@/ui/CommandNotice'
+import { DetailTitle } from '@/ui/DetailTitle'
 import { FactGrid } from '@/ui/FactGrid'
 import { IconButton } from '@/ui/IconButton'
 import { Notice } from '@/ui/Notice'
@@ -91,13 +92,9 @@ export function PassDetail({ centerMemberId, passId, member, isFetching, failed,
       <header className={target ? 'flex items-start justify-between gap-gym-12' : 'sr-only'}>
         <div className={cn('flex min-w-0 flex-1 flex-col gap-gym-4 pt-gym-4', isFetching && 'opacity-50')}>
           <div className="flex flex-wrap items-center gap-x-gym-12 gap-y-gym-4">
-            <h2
-              ref={titleRef}
-              tabIndex={-1}
-              className="min-w-0 text-gym-heading-20 font-extrabold text-balance sm:text-gym-title-26"
-            >
+            <DetailTitle ref={titleRef} className="min-w-0 text-balance">
               {pass?.name ?? '수강권 상세'}
-            </h2>
+            </DetailTitle>
             {mark && <Chip tone={mark === '회수됨' ? 'warn' : 'plain'}>{mark}</Chip>}
           </div>
           {/* PC에서는 옆의 목록 위에 있다. */}

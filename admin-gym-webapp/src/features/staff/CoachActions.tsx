@@ -13,6 +13,7 @@ import { CommandNotice } from '@/ui/CommandNotice'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import type { Fact } from '@/ui/FactGrid'
 import { Notice } from '@/ui/Notice'
+import { SectionTitle } from '@/ui/SectionTitle'
 import { PASSWORD_NEXT, type ShownPassword } from '@/ui/use-issued-password'
 import { permissionChanges, WORDS, type CoachAction } from './coach-body'
 import { permissionLines } from './coach-form'
@@ -238,7 +239,7 @@ function PasswordReset({ id, actions }: { id: string; actions: Actions }) {
       className="flex flex-wrap items-center justify-between gap-x-gym-24 gap-y-gym-12 rounded-gym-20 bg-gym-surface p-gym-16 max-sm:mt-gym-24 sm:px-gym-24 sm:py-gym-20 lg:max-xl:px-gym-20"
     >
       <div className="min-w-0 flex-[1_1_260px]">
-        <h3 className="text-gym-heading-17 font-extrabold">비밀번호</h3>
+        <SectionTitle className="text-gym-heading-17 font-extrabold">비밀번호</SectionTitle>
         <p id={id} className="text-gym-label-14 text-gym-muted">
           {actions.isLost('reset')
             ? '초기화됐는지 확인하지 못했어요. 다시 초기화하지 마세요. 코치가 지금 비밀번호로 로그인되는지 먼저 확인해 주세요. 로그인되는데도 초기화해야 하면 브라우저를 새로고침한 뒤 다시 해 주세요.'

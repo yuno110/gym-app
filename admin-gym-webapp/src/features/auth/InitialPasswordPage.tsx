@@ -12,6 +12,7 @@ import { logout } from '@/session/logout'
 import { endSession } from '@/session/session'
 import { ActionButton } from '@/ui/ActionButton'
 import { Notice } from '@/ui/Notice'
+import { ScreenTitle } from '@/ui/ScreenTitle'
 import { useScreenTitle } from '@/ui/use-screen-title'
 import { FixList } from './FixList'
 import { newPasswordSchema, PASSWORD_RULE, toPasswordRequest, WEAK_PASSWORD, type NewPassword } from './login-form'
@@ -42,9 +43,9 @@ export function InitialPasswordPage() {
         </ActionButton>
       }
     >
-      <h1 ref={titleRef} tabIndex={-1} className="max-w-gym-dialog-width text-gym-heading-20 font-extrabold">
+      <ScreenTitle ref={titleRef} className="max-w-gym-dialog-width">
         새 비밀번호를 정해 주세요
-      </h1>
+      </ScreenTitle>
       {lost ? (
         <>
           <Notice tone="warn" title="비밀번호가 바뀌었는지 확인하지 못했어요">
