@@ -309,7 +309,7 @@ test.describe('한 건 펼침', () => {
     templates.drop('g5')
     await it.detail.getByRole('link', { name: '템플릿 보기' }).click()
     await expect(page).toHaveURL('/centers/c1/class-templates/g5/edit')
-    await expect(page.getByText('이미 지워진 템플릿이에요')).toBeVisible()
+    await expect(page.getByText('이 템플릿을 찾을 수 없어요')).toBeVisible()
   })
 
   test('AW-60 open-loading, open-error: 한 건만 다시 읽고, 다른 줄은 그대로 쓴다', async ({ page, server }) => {

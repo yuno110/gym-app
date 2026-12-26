@@ -94,7 +94,7 @@ export function TemplatePicker({ open, onClose, hasInput, onPick, opener }: Prop
           <p>
             지금 입력한 종류, 제목, 설명, 강사, 정원, 대기 정원, 노출 여부가 템플릿의 값으로 바뀌어요. 종료 시각도 다시 계산해요.
           </p>
-          <p>날짜와 시작 시각은 그대로 둬요.</p>
+          <p>시작 날짜와 시각은 그대로 둬요.</p>
         </div>
       ) : failed ? (
         <StateBlock inPanel kind="error" title="템플릿을 불러오지 못했어요" onRetry={() => void refetch({ cancelRefetch: false })} />

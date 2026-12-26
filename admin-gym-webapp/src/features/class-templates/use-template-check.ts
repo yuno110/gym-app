@@ -8,14 +8,14 @@ import type { NoticeText } from '@/ui/CommandNotice'
 
 const GONE: NoticeText = {
   title: '이미 지워진 템플릿이에요',
-  text: '다른 사람이 먼저 지웠어요. 목록에서 다시 확인해 주세요.',
+  text: '그사이 지워졌어요. 목록에서 다시 확인해 주세요.',
 }
 
 /** 거절된 까닭을 알려고 목록을 새로 읽는다. */
 export type Reread = ReturnType<typeof useTemplates>['refetch']
 
 /**
- * 템플릿의 변경이 409 STATE_CHANGED로 거절된 까닭. 센터가 정지됐거나 다른 사람이 먼저 지웠다.
+ * 템플릿의 변경이 409 STATE_CHANGED로 거절된 까닭. 센터가 정지됐거나 그사이 지워졌다.
  * 정지를 확인하면서 목록도 새로 읽고, 정지가 아닐 때만 지워졌다고 한다. 둘 다 아니거나 목록을 읽지 못했으면
  * 다시 누르게 한다. 등록은 지워질 대상이 없어 classTemplateId를 주지 않는다.
  */

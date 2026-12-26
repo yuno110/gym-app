@@ -25,7 +25,7 @@ const suspendedNow = succeed<AdminCentersSuccess>([{ ...center('head'), centerSt
 const NOTHING = '바꾼 내용이 없어요.'
 const SAME = '같은 이름의 템플릿이 있어요. 그대로 저장할 수도 있어요.'
 const KEPT = '템플릿을 고치거나 지워도 이미 개설한 수업은 바뀌지 않아요.'
-const GONE = '이미 지워진 템플릿이에요다른 사람이 먼저 지웠어요. 목록에서 다시 확인해 주세요.'
+const GONE = '이미 지워진 템플릿이에요그사이 지워졌어요. 목록에서 다시 확인해 주세요.'
 const LOST_NEW = '등록됐는지 확인하지 못했어요. 다시 등록하지 마세요.'
 const LOST_SAVE = '저장됐는지 확인하지 못했어요. 다시 저장하지 마세요.'
 const LOST_DELETE = '삭제됐는지 확인하지 못했어요. 다시 삭제하지 마세요. 템플릿 목록에서 사라졌는지 확인해 주세요.'
@@ -432,8 +432,8 @@ test.describe('AW-29 수정', () => {
     await move(page, LIST)
     await expect(rows(page)).toHaveCount(4)
     await move(page, editPath('g3'))
-    await expect(main(page)).toContainText('이미 지워진 템플릿이에요')
-    await expectOnPlate(page, '이미 지워진 템플릿이에요')
+    await expect(main(page)).toContainText('이 템플릿을 찾을 수 없어요지워졌거나 주소가 잘못됐어요.')
+    await expectOnPlate(page, '이 템플릿을 찾을 수 없어요')
     await look(page, WIDTHS)
     await main(page).getByRole('link', { name: '템플릿 목록으로' }).last().click()
     await expect(page).toHaveURL(LIST)
@@ -446,7 +446,7 @@ test.describe('AW-29 수정', () => {
     fake.drop('g3')
     await submit(page).click()
     await expect(alert(page, GONE)).toBeVisible()
-    await expectReasonInView(page, '이미 지워진 템플릿이에요. 다른 사람이 먼저 지웠어요. 목록에서 다시 확인해 주세요.')
+    await expectReasonInView(page, '이미 지워진 템플릿이에요. 그사이 지워졌어요. 목록에서 다시 확인해 주세요.')
     await expect(deleteButton(page)).toHaveAttribute('aria-disabled', 'true')
     await look(page, WIDTHS)
     await alert(page, GONE).getByRole('button', { name: '목록으로' }).click()
@@ -772,7 +772,7 @@ test.describe('AW-29 삭제', () => {
     await button(page, '다시 확인').click()
     await expect(alert(page, GONE)).toBeVisible()
     for (const stopped of [submit(page), deleteButton(page)]) await expect(stopped).toHaveAttribute('aria-disabled', 'true')
-    await expectReasonInView(page, '이미 지워진 템플릿이에요. 다른 사람이 먼저 지웠어요. 목록에서 다시 확인해 주세요.')
+    await expectReasonInView(page, '이미 지워진 템플릿이에요. 그사이 지워졌어요. 목록에서 다시 확인해 주세요.')
     await alert(page, GONE).getByRole('button', { name: '목록으로' }).click()
     await expect(page).toHaveURL(LIST)
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -870,7 +870,7 @@ test.describe('나가기와 처리 중', () => {
     await expect(main(page)).toContainText('앞서 누른 삭제를 처리하고 있어요')
     slow.release()
     await expect(toast(page, '템플릿을 삭제했어요')).toBeVisible()
-    await expect(main(page)).toContainText('이미 지워진 템플릿이에요')
+    await expect(main(page)).toContainText('이 템플릿을 찾을 수 없어요')
   })
 
   test('등록 중에 나갔다가 다시 등록을 열어도 같은 이름은 앞의 것이 끝날 때까지 막힌다', async ({ page, server }) => {

@@ -68,7 +68,7 @@ test('회수하면 생기는 일: 횟수제이고 오늘 수업이 있을 때', 
     '오늘 이미 시작한 수업의 예약은 취소되지 않아요.',
     '예정된 홀딩은 취소되고, 진행 중인 홀딩은 오늘로 끝나요.',
     '회원 앱의 수강권 목록에서 사라져요.',
-    '회원에게 수강권 변경과 예약 취소 알림이 가요.',
+    '회원에게 수강권 변경 알림이 가요. 취소되는 예약이나 대기가 있으면 그 알림도 가요.',
     '되돌릴 수 없어요. 다시 쓰게 하려면 새로 등록해야 해요.',
   ])
 })
@@ -80,11 +80,20 @@ test('기간제는 횟수가 복구된다고 하지 않고, 오늘 수업이 없
 })
 
 const [CONFIRMED, WAITING] = [booking('2027-01-13T10:00'), booking('2027-01-13T10:00', { status: 'waiting' })]
+const [TODAY, WAITS_TODAY] = [booking('2027-01-12T07:00'), booking('2027-01-12T07:00', { status: 'waiting' })]
+const MAYBE = '회원에게 수강권 변경 알림이 가요. 취소되는 예약이나 대기가 있으면 그 알림도 가요.'
 test.each([
   ['예약도 대기도 없음', [], 'active', '회원에게 수강권 변경 알림이 가요.'],
   ['예약만', [CONFIRMED], 'active', '회원에게 수강권 변경과 예약 취소 알림이 가요.'],
   ['대기만', [WAITING], 'active', '회원에게 수강권 변경과 대기 종료 알림이 가요.'],
   ['둘 다', [CONFIRMED, WAITING], 'active', '회원에게 수강권 변경, 예약 취소, 대기 종료 알림이 가요.'],
+  ['예약이 오늘 것만 남음', [TODAY], 'active', MAYBE],
+  ['대기가 오늘 것만 남음', [WAITS_TODAY], 'active', MAYBE],
+  ['예약은 오늘 것만, 대기는 내일 것', [TODAY, WAITING], 'active', MAYBE],
+  ['예약은 내일 것, 대기는 오늘 것만', [CONFIRMED, WAITS_TODAY], 'active', MAYBE],
+  ['오늘과 내일의 예약', [TODAY, CONFIRMED], 'active', '회원에게 수강권 변경과 예약 취소 알림이 가요.'],
+  ['오늘과 내일의 예약과 대기', [TODAY, CONFIRMED, WAITS_TODAY, WAITING], 'active', '회원에게 수강권 변경, 예약 취소, 대기 종료 알림이 가요.'],
+  ['연결 끊김, 오늘 예약', [TODAY], 'disconnected', '등록된 회원이 아니어서 알림은 가지 않아요.'],
   ['연결 끊김', [CONFIRMED], 'disconnected', '등록된 회원이 아니어서 알림은 가지 않아요.'],
   ['탈퇴', [], 'withdrawn', '등록된 회원이 아니어서 알림은 가지 않아요.'],
 ] as [string, Booking[], CenterMember['status'], string][])('알림: %s', (_, bookings, status, line) => {

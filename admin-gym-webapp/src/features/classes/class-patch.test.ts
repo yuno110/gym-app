@@ -256,6 +256,34 @@ describe('잠금과 새로 읽은 값', () => {
     expect(applyChanges(changesOf(form, CLS), { ...now, confirmedCount: 1 }, fill).fill.endKept).toBe(false)
   })
 
+  test('종료를 직접 고친 것을 안다. 시작을 옮겨 종료를 다시 채우면 잊고, 새로 읽거나 돌아온 화면에서는 잇는다', () => {
+    const typedAfter = (steps: Partial<ClassEditForm>[]) => {
+      let { form, fill } = applyChanges({}, CLS)
+      for (const step of steps) {
+        form = { ...form, ...step }
+        const next = followEdit(form, Object.keys(step)[0] as keyof ClassEditForm, CLS, fill)
+        fill = next.fill
+        form = { ...form, ...next.set }
+      }
+      return { form, fill }
+    }
+    const [move, end] = [{ startDate: '2027-01-15' }, { endTime: '12:00' }]
+    expect(typedAfter([move]).fill.endTyped).toBe(false)
+    expect(typedAfter([move, end]).fill.endTyped).toBe(true)
+    expect(typedAfter([move, end, { title: 'ㄱ' }]).fill.endTyped).toBe(true)
+    expect(typedAfter([move, end, { startTime: '11:00' }]).fill.endTyped).toBe(false)
+    expect(typedAfter([end, move]).fill.endTyped).toBe(false)
+    // 종료를 비워 길이를 모르는 때도 직접 고친 것이다.
+    expect(typedAfter([move, { endTime: '' }]).fill.endTyped).toBe(true)
+
+    const { form, fill } = typedAfter([move, end])
+    const changes = changesOf(form, CLS)
+    expect(applyChanges(changes, { ...CLS, title: 'ㄱ' }, fill).fill.endTyped).toBe(true)
+    expect(applyChanges(changes, CLS, { endTyped: true }).fill.endTyped).toBe(true)
+    // 고친 시각을 버렸으면(예약이 생겨 잠김) 직접 고친 종료도 없다.
+    expect(applyChanges(changes, { ...CLS, confirmedCount: 1 }, fill).fill.endTyped).toBe(false)
+  })
+
   test('예약이나 대기가 하나라도 있으면 잠긴다. 폐강이 종료보다 먼저다', () => {
     expect([isReserved(CLS), isReserved({ ...CLS, confirmedCount: 1 }), isReserved({ ...CLS, waitingCount: 1 })]).toEqual([false, true, true])
     expect(overOf(CLS, kst('2027-01-14T10:49:59'))).toBeNull()
@@ -310,8 +338,15 @@ describe('확인창', () => {
     const shown = { ...CLS, isVisible: true }
     const hide = bodyOf([{ visibility: 'hidden' }], shown)
     expect(changeFacts(hide, shown)[1]).toEqual({ name: '노출', lines: ['노출', '→ 미노출'] })
-    expect(changeEffects(hide)[0]).toBe('회원 앱의 수업 목록에서 사라져요.')
-    expect(changeEffects({ title: 'ㄱ' })).toHaveLength(1)
+  })
+
+  test('저장한 뒤 미노출이면 회원 앱에 바뀐 내용이 보인다고 하지 않는다', () => {
+    const [quiet, seen] = ['회원에게 수정 알림은 가지 않아요.', '회원에게 수정 알림은 가지 않아요. 회원 앱에는 바뀐 내용이 보여요.']
+    const shown = { ...CLS, isVisible: true }
+    expect(changeEffects({ title: 'ㄱ' }, CLS)).toEqual([quiet])
+    expect(changeEffects({ title: 'ㄱ' }, shown)).toEqual([seen])
+    expect(changeEffects({ isVisible: true }, CLS)).toEqual([seen])
+    expect(changeEffects({ isVisible: false }, shown)).toEqual(['회원 앱의 수업 목록에서 사라져요.', quiet])
   })
 
   test('바꾼 시각으로 24시간을 넘으면 알린다. 원래 긴 수업의 다른 칸을 고칠 때는 말하지 않는다', () => {

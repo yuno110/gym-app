@@ -86,7 +86,8 @@ function EditTemplate({ classTemplateId }: { classTemplateId: string }) {
             <StateBlock
               kind="empty"
               icon={FileText}
-              title="이미 지워진 템플릿이에요"
+              title="이 템플릿을 찾을 수 없어요"
+              lines={['지워졌거나 주소가 잘못됐어요.']}
               action={<ActionLink to={`/centers/${centerId}/class-templates`}>템플릿 목록으로</ActionLink>}
             />
           ) : (

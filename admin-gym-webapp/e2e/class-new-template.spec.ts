@@ -142,7 +142,7 @@ test.describe('고르기 창', () => {
     await openPicker(page)
     await row(page, '저녁 요가 60분').click()
     await expect(over(page)).toHaveText(
-      /지금 입력한 종류, 제목, 설명, 강사, 정원, 대기 정원, 노출 여부가 템플릿의 값으로 바뀌어요\. 종료 시각도 다시 계산해요\.날짜와 시작 시각은 그대로 둬요\./,
+      /지금 입력한 종류, 제목, 설명, 강사, 정원, 대기 정원, 노출 여부가 템플릿의 값으로 바뀌어요\. 종료 시각도 다시 계산해요\.시작 날짜와 시각은 그대로 둬요\./,
     )
     await expect(over(page).getByRole('button', { name: '돌아가기' })).toBeFocused()
     await expect(over(page).getByRole('button', { name: '돌아가기' })).toHaveAccessibleDescription(/템플릿의 값으로 바뀌어요/)
@@ -548,7 +548,7 @@ test.describe('템플릿 목록에서', () => {
     fake.templates.drop('g3')
     await main(page).getByRole('link', { name: '저녁 요가 60분, 이 템플릿으로 개설' }).click()
     const gone = main(page).getByRole('alert')
-    await expect(gone).toHaveText('고른 템플릿이 이미 지워졌어요직접 입력하거나 다른 템플릿을 불러와 주세요.')
+    await expect(gone).toHaveText('고른 템플릿을 찾을 수 없어요직접 입력하거나 다른 템플릿을 불러와 주세요.')
     await expectValues(page, EMPTY)
     await expect(main(page)).not.toContainText('에서 불러왔어요')
     await look(page, WIDTHS)
@@ -651,7 +651,7 @@ test.describe('종류', () => {
   test('종류를 만들러 갔다 와도 불러온 표시와 적던 값이 남는다', async ({ page, server }) => {
     const fake = serve(server, TEMPLATES, [])
     await openAsHead(page, server, { path: `${CLASS_NEW}?template=none` })
-    await expect(main(page)).toContainText('고른 템플릿이 이미 지워졌어요')
+    await expect(main(page)).toContainText('고른 템플릿을 찾을 수 없어요')
     await fill(page, { title: 'ㄱ' })
     await form(page).getByRole('link', { name: '수업 종류 만들기' }).click()
     await expect(page).toHaveURL(/class-types\?from=class-new&template=none/)

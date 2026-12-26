@@ -249,7 +249,7 @@ test.describe('저장', () => {
         '시작 전 알림2027-01-14(목) 09:00→ 2027-01-15(금) 10:00' +
         '함께 저장제목',
     )
-    await expect(confirm(page).getByRole('listitem')).toHaveText(['회원에게 수정 알림은 가지 않아요. 회원 앱에는 바뀐 내용이 보여요.'])
+    await expect(confirm(page).getByRole('listitem')).toHaveText(['회원에게 수정 알림은 가지 않아요.'])
     await look(page, WIDTHS)
     await resize(page, 1440)
     expect(fake.edits).toEqual([])
@@ -355,6 +355,22 @@ test.describe('저장', () => {
     await fill(page, { startDate: '2027-01-15' })
     await expectValues(page, { endDate: '2027-01-15', opens: '2027-01-08T10:00' })
     await expect(form(page)).toContainText(MOVED)
+  })
+
+  test('종료를 직접 고치면 다시 채웠다고 하지 않고, 시작을 또 옮겨 다시 채우면 그렇게 말한다', async ({ page, server }) => {
+    serveEdit(server)
+    await openAsHead(page, server, { path: editPath('k13') })
+    const note = form(page).getByText(/간격으로 옮/)
+    await fill(page, { startDate: '2027-01-15' })
+    await expect(note).toHaveText(MOVED)
+    await fill(page, { endTime: '12:00' })
+    await expect(note).toHaveText(KEPT)
+    await look(page, WIDTHS)
+    await fill(page, { title: '새 제목' })
+    await expect(note).toHaveText(KEPT)
+    await fill(page, { startTime: '11:00' })
+    await expectValues(page, { endDate: '2027-01-15', endTime: '13:00' })
+    await expect(note).toHaveText(MOVED)
   })
 
   test('시작 연도를 27로 친 채 적은 종료는 연도를 바로잡아도 그대로 저장된다', async ({ page, server }) => {

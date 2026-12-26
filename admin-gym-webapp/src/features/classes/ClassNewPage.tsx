@@ -180,7 +180,7 @@ function Opening({ centerId, address }: { centerId: string; address: ClassNewAdd
         )}
       </header>
       {opened?.gone && (
-        <Notice tone="warn" title="고른 템플릿이 이미 지워졌어요">
+        <Notice tone="warn" title="고른 템플릿을 찾을 수 없어요">
           <p>직접 입력하거나 다른 템플릿을 불러와 주세요.</p>
         </Notice>
       )}
