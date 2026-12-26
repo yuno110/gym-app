@@ -45,6 +45,18 @@ npm run dev
 
 `.env`는 커밋하지 않는다. `VITE_`로 시작하는 값은 앱 안에 그대로 들어가므로 비밀값을 넣지 않는다.
 
+## 배포할 서버에 필요한 설정
+
+어디에 올릴지는 정하지 않았다([미정](../docs/admin-web/implementation-plan.md#decisions)). 어디에 올리든 아래가 있어야 한다.
+
+- **없는 경로는 `index.html`을 돌려준다.** 화면의 주소는 서버에 파일로 있지 않다. 이 설정이 없으면 주소를 바로 열거나 새로고침할 때 404가 나온다. 주소는 `/`부터 시작한다고 보고 만들었으므로 하위 폴더에 올리지 않는다.
+- **`/assets/`의 없는 파일은 404로 답한다.** 여기까지 `index.html`을 돌려주면 JS 자리에 HTML이 와 앱이 시작하지 못하고, 10초 뒤 "화면을 열지 못했어요"가 나온다.
+- **`dist`를 통째로 올린다.** 글꼴의 라이선스가 든 `licenses` 폴더도 함께 간다.
+- **서버 주소는 빌드할 때 정해진다.** `VITE_API_BASE_URL`에 실제 서버 주소를 주고 빌드한다. HTTPS로 열고, 그 주소를 백엔드의 허용 출처에 넣는다.
+- **CSP를 쓰면 `index.html`의 인라인 스타일을 허용한다.** 막으면 앱을 읽는 동안 "화면을 열지 못했어요"가 바로 보인다. 앱은 열린다.
+
+`vite preview`는 없는 경로를 `index.html`로 돌려주므로 첫째 설정이 빠진 것을 알려 주지 않는다.
+
 ## 서버 호출과 세션
 
 | 할 일 | 쓰는 함수 |
@@ -177,7 +189,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 
 1. `src/app/routes.tsx`에서 그 주소의 `notOpen(...)`을 화면으로 바꾼다. 로그인, 역할, 센터, 권한은 이미 막혀 있어 화면이 따로 보지 않는다. 막힌 화면은 그려지지 않으므로 조회도 나가지 않는다. 필요한 권한은 `need([...], [...])`로 묶는다. 같은 권한을 라우트의 `handle`에도 적어 두므로, 볼 수 없는 화면에서는 메뉴가 그 업무를 강조하지 않는다(`use-menu.ts`).
 2. 메뉴에 있는 화면이면 `src/frame/menu.ts`에서 그 줄의 `ready`를 켠다. PC 메뉴, 하위 메뉴, 옆 메뉴, 탭, `전체`가 모두 이 표에서 나온다.
-3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목(h1)에는 `useScreenTitle`을 준다. 목록과 상세를 함께 그리는 화면은 상세일 때 false를 넘긴다. 목록으로 돌아오면 보던 자리 그대로 제목이 초점을 받는다. 날짜나 검색 칸처럼 목록에서 쓰던 것이 그대로 보이면 초점을 옮기지 않는다.
+3. 화면은 본문만 그린다. 상단 바와 메뉴는 `AppFrame`이 그린다. 한 열 화면은 `FullPane`으로 감싸면 폭마다 여백이 맞는다. 제목은 `ScreenTitle`로 쓰고 `useScreenTitle`이 준 ref를 준다. 이 제목의 글이 문서 제목("수업 일정 · 관리자 웹")도 되므로 회원이나 센터의 이름을 넣지 않는다. 목록과 상세를 함께 그리는 화면은 상세일 때 false를 넘긴다. 목록으로 돌아오면 보던 자리 그대로 제목이 초점을 받는다. 날짜나 검색 칸처럼 목록에서 쓰던 것이 그대로 보이면 초점을 옮기지 않는다.
 
 | 할 일 | 쓰는 것 |
 |---|---|
@@ -187,12 +199,13 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 | 읽는 중, 빈 결과, 오류, 다시 읽기 실패 | `StateBlock`의 `kind`. 이미 흰 판 안에 두면 `inPanel`을 준다 |
 | 결과 알림 | `showToast(글)`. 앞의 알림을 바로 바꾸고 4초 뒤나 센터를 바꿀 때 사라진다. 창이 열려 있으면 그 위에 뜬다. 600px 아래에서는 화면 아래에 고정된 버튼 줄 바로 위로 올라간다(U111). `FormBar`와 창의 버튼 줄은 이미 그렇고, 고정 줄을 새로 만들면 `data-bottom-bar`를 붙인다. 차례로 보이는 `queueToast`는 훅만 쓴다 |
 | 목록과 상세 | `SplitView`. 1024px부터 나란히, 그보다 좁으면 하나만 보인다. 목록과 상세의 주소가 같은 화면을 그리고 상세의 주소에서만 `detailOpen`을 준다. `routes.tsx`의 두 줄에 같은 컴포넌트를 `key` 없이 두어야 돌아왔을 때 목록의 검색어와 스크롤 자리가 남는다 |
+| 상세의 제목 | `DetailTitle`. 목록 옆에 있으면 h2, 상세만 보이는 좁은 화면에서는 h1이 된다. 이름을 보여도 된다. 상세의 문서 제목은 `SplitView`의 `detailLabel`이므로 여기에는 이름을 넣지 않는다 |
 | 상세의 뒤로 가기 | `<DetailBack to={목록 주소} label="회원 목록으로" />`를 상세일 때만 그린다. 상단 바 왼쪽에 들어가고 1024px부터는 보이지 않는다. 휴대폰에서 하단 탭을 숨기는 수업 상세만 `hideTabs`를 준다 |
 | 목록의 한 줄 | `ListRow` 안에 `RowLink` 하나. 휴대폰은 카드, 600px부터는 구분선 있는 줄이고 줄 어디를 눌러도 열린다 |
 | 긴 목록 | `Paged`. `resetKey`에 조회 조건을 이어 준다. 조건이 바뀌면 처음 수로 돌아가고, 다시 읽기만 하면 펼친 만큼 남는다. 뒤로 왔을 때 보던 수를 되돌리려면 `onShow`로 받아 두었다가 `start`로 준다(`features/history`). 받은 배열과 보일 수가 그대로면 같은 배열을 주므로 줄을 `memo`로 그릴 수 있다 |
 | 서버가 나눠 주는 목록 | `usePlatformPages`. 처음부터 읽을 때마다 새 번호를 준다. 이어 보기와 처음부터 다시 읽기, 실패를 따로 알려 준다(`features/account`). `rows`는 읽은 것이 바뀔 때만 새 배열이라, 줄이 많으면 그것으로 `useMemo`나 `memo`를 쓴다 |
 | 기간과 조건 고르기 | `PeriodFilter` 안에 `FilterSlot`. 기간의 검사는 `src/forms/period.ts`의 `addPeriodProblems`다. 처리 이력과 로그인 및 활동 기록이 함께 쓴다 |
-| 상세의 구역 | `Panel`. 예약이나 명단처럼 줄이 이어지면 `rows`를 준다. 휴대폰에서 그 줄들은 카드다 |
+| 상세와 폼의 구역 | `Panel`. 판 없이 제목만 두면 `SectionTitle`이다. 단계는 스스로 정하므로 h2나 h3를 직접 쓰지 않는다. 예약이나 명단처럼 줄이 이어지면 `rows`를 준다. 휴대폰에서 그 줄들은 카드다 |
 | 휴대폰 카드를 펼치는 이름 | `ExpandButton`. 600px부터는 보이지 않으므로 이름을 글자로 따로 둔다 |
 | 날짜와 시각 | `src/lib/datetime.ts`. 한국 시간으로 보이고 계산한다. PC 시계는 읽지 않으므로 오늘은 서버의 `today`를 준다. 응답에 `today`가 없는 처리 이력과 로그인 및 활동 기록만 `useKoreanToday`로 PC 시계의 한국 날짜를 쓴다. 없는 날짜를 주면 예외가 나므로 주소에서 읽은 날짜는 먼저 확인한다 |
 | 번호 | `phoneLabel` |
@@ -213,6 +226,7 @@ const block = useCommandBlock({ operation: 'revoke_pass', centerId, input: { pas
 ## 모양
 
 - 값은 `src/styles/tokens.css`, Tailwind 이름은 `src/styles/theme.css`에 있다. 화면 코드는 `bg-gym-accent`, `text-gym-body-15`, `p-gym-16`, `rounded-gym-full`처럼 `gym-`이 붙은 이름을 쓴다.
+- 이름처럼 사람이 적은 글에는 `whitespace-nowrap`을 주지 않는다. 띄어쓰기 없이 길면 화면을 옆으로 민다. 짧을 때 줄 가운데에서 끊기지 않게 하려면 `inline-block max-w-full`을 준다. 시험은 `e2e/long-names.spec.ts`다.
 - 폭 기준은 `sm` 600px, `lg` 1024px, `xl` 1280px 셋뿐이다. `md`와 `2xl`은 없어서 써도 아무 일도 일어나지 않는다.
 - shadcn 부품은 `npx shadcn add <이름>`으로 `src/ui/shadcn/`에 넣는다. 넣은 파일은 고치지 않는다.
 - 글꼴 Gothic A1의 라이선스 `public/licenses/GothicA1-OFL.txt`는 빌드 결과물에 함께 실어야 하므로 지우지 않는다.
