@@ -91,9 +91,9 @@ export async function runCommand<R>(
   return { kind: 'busy' }
 }
 
-/** callApi는 세션이 바뀌면 받은 답도 버린다. 거절이었으면 효과가 없으므로 그것만 적어 둔다. */
+/** callApi는 세션이 바뀌면 받은 답도 버린다. 거절이었거나 보내지도 않았으면 효과가 없으므로 그것만 적어 둔다. */
 async function sendCommand<R>(command: Command<R>, requestId: string) {
-  let refused = false
+  let refused = true
   const result = await callApi<R>(async (options) => {
     refused = false
     const sdk = await command.send(options, requestId)

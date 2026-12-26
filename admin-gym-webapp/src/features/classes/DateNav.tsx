@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type MouseEvent } from 'react'
 import { addDays, dayLabel, periodLabel } from '@/lib/datetime'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
@@ -46,6 +46,18 @@ export function DateNav({ date, days, view, onPick, onToday }: Props) {
   )
 }
 
+const isFirefox = CSS.supports('-moz-appearance', 'none')
+
+/**
+ * Firefox는 달력 그림이 있는 오른쪽 끝을 눌러야만 달력을 열고, 그 그림의 자리는 넓힐 수 없다. 마우스로 어디를 눌러도 열게 한다.
+ * 그림을 누르면 브라우저가 방금 연 것을 도로 닫으므로 기본 동작은 막는다. 다른 브라우저와 휴대폰은 스스로 연다.
+ */
+function openInFirefox(event: MouseEvent<HTMLInputElement>) {
+  if (!isFirefox || (event.nativeEvent as PointerEvent).pointerType !== 'mouse') return
+  event.preventDefault()
+  event.currentTarget.showPicker()
+}
+
 /**
  * 버튼 위에 투명하게 덮은 날짜 칸. 어디를 눌러도 브라우저의 달력이 열린다.
  * 보이는 날짜가 바뀔 때와 칸을 떠날 때 칸을 맞춘다. 고른 날짜는 onPick 안에서 다 그려져 칸과 이미 같으므로, 이어 치는 숫자를 덮지 않는다.
@@ -63,6 +75,7 @@ function DateInput({ date, onPick }: Pick<Props, 'date' | 'onPick'>) {
       defaultValue={date}
       // 없으면 연도 칸이 여섯 자리까지 받아, 여덟 자리를 이어 칠 때 월로 넘어가지 않는다.
       max={LAST_DATE}
+      onClick={openInFirefox}
       onChange={({ target }) => isPickable(target.value) && onPick(target.value)}
       onBlur={({ target }) => (target.value = date)}
       className="absolute -inset-(--gym-border-control) h-[calc(100%+2*var(--gym-border-control))] w-[calc(100%+2*var(--gym-border-control))] cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer"
