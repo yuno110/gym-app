@@ -45,7 +45,7 @@ export function useCopiedClass(classId: string | null) {
     'class',
     [classId],
     (options, centerId) => listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId ?? ''] } }),
-    { enabled: classId !== null, returnTo: { path: 'classes', ...TO_SCHEDULE } },
+    { enabled: classId !== null, byId: true, returnTo: { path: 'classes', ...TO_SCHEDULE } },
   )
   const cls = classId !== null && isSuccess && isFetchedAfterMount ? data.classes[0] : undefined
   return {
@@ -64,7 +64,7 @@ export function useEditedClass(classId: string, search: string) {
     'class',
     [classId],
     (options, centerId) => listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId] } }),
-    { returnTo: { path: `classes${search}`, ...TO_SCHEDULE } },
+    { byId: true, returnTo: { path: `classes${search}`, ...TO_SCHEDULE } },
   )
   return {
     read: isSuccess && isFetchedAfterMount ? data : undefined,
@@ -125,7 +125,7 @@ export function useClassDetail(classId: string, withRoster: boolean, search: str
     'class',
     [classId],
     (options, centerId) => listAdminClasses({ ...options, path: { centerId }, query: { classIds: [classId] } }),
-    { returnTo },
+    { byId: true, returnTo },
   )
   const roster = useCenterQuery(
     'classRoster',
@@ -133,6 +133,7 @@ export function useClassDetail(classId: string, withRoster: boolean, search: str
     (options, centerId) => getClassRoster({ ...options, path: { centerId, classId } }),
     {
       enabled: withRoster,
+      byId: true,
       returnTo: { ...returnTo, lost: { need: 'roster_read', path: `classes/${classId}${search}` } },
     },
   )

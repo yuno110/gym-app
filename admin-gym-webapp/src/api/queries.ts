@@ -6,7 +6,7 @@ import { dropAllQueries, dropUnwatchedQueries, isWatched, queryClient, queryKeys
 import { restartEntry, type ReturnTo } from '@/session/refresh'
 import { useSession } from '@/session/session'
 import { callApi } from './client'
-import { errorHandling } from './errors'
+import { isAccessDenied, isMissingTarget } from './errors'
 import type { ApiResult } from './result'
 import type { Send } from './send'
 
@@ -91,6 +91,7 @@ export function usePlatformPages<T>(
  * 권한이 없거나 조건이 틀려 보내지 않을 때는 enabled에 false를 준다. 그때도 refetch를 부르면 나가므로 부르지 않는다.
  * 403이면 본인과 소속을 다시 확인하고 첫 화면으로 간다. 상세처럼 자기 목록으로 가야 하면 returnTo를 주고,
  * 돌아온 까닭을 알리려면 그 안에 notice를, 어느 권한만 잃었을 때 다른 화면을 열려면 lost를 함께 준다.
+ * 조건이 주소의 ID뿐이면 byId를 준다. ID의 모양이 틀려 거절된 것(INVALID_INPUT)도 403처럼 returnTo로 간다.
  *
  *   useCenterQuery('member', [memberId], (options, centerId) => getCenterMember({ ...options, path: { centerId, memberId } }))
  */
@@ -98,7 +99,7 @@ export function useCenterQuery<T>(
   name: QueryName,
   conditions: Condition[],
   send: (options: Parameters<Send<T>>[0], centerId: string) => ReturnType<Send<T>>,
-  { enabled = true, returnTo }: { enabled?: boolean; returnTo?: ReturnTo } = {},
+  { enabled = true, returnTo, byId = false }: { enabled?: boolean; returnTo?: ReturnTo; byId?: boolean } = {},
 ) {
   const sessionNo = useSession((state) => state.sessionNo)
   const scopeNo = useCenterSelection((state) => state.scopeNo)
@@ -111,6 +112,7 @@ export function useCenterQuery<T>(
         JSON.stringify([sessionNo, centerId, name, conditions]),
         callApi((options) => send(options, centerId), { dropOnCenterChange: true }),
         returnTo,
+        byId ? isMissingTarget : isAccessDenied,
       ),
     enabled: enabled && centerId !== '',
   })
@@ -127,6 +129,7 @@ async function read<T>(
   id: string,
   call: Promise<ApiResult<T>>,
   returnTo?: ReturnTo,
+  isDenied = isAccessDenied,
 ): Promise<T> {
   const rechecksBefore = rechecks
   const result = await call
@@ -134,7 +137,7 @@ async function read<T>(
     denied.delete(id)
     return result.data
   }
-  if (result.kind === 'rejected' && errorHandling(result.code) === 'recheck-access') {
+  if (isDenied(result)) {
     onDenied(queryKey, id, rechecks !== rechecksBefore, returnTo)
   }
   throw new QueryFailure(result)

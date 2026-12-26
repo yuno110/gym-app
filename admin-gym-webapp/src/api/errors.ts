@@ -44,6 +44,14 @@ export function isAccessDenied(result: ApiResult<unknown>): boolean {
   return result.kind === 'rejected' && errorHandling(result.code) === 'recheck-access'
 }
 
+/**
+ * ID로 읽은 대상이 없거나 볼 수 없는지. 주소의 ID가 UUID 모양이 아니면 서버는 틀린 입력과 같은 코드로 거절하는데,
+ * 다시 시도해도 같으므로 없는 대상과 같게 다룬다. 검색어나 날짜처럼 고칠 조건이 있는 조회에는 쓰지 않는다.
+ */
+export function isMissingTarget(result: ApiResult<unknown>): boolean {
+  return isAccessDenied(result) || (result.kind === 'rejected' && errorHandling(result.code) === 'fix-input')
+}
+
 export function isSessionInvalid(result: ApiResult<unknown>): boolean {
   return result.kind === 'rejected' && errorHandling(result.code) === 'session-ended'
 }

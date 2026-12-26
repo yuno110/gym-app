@@ -2,6 +2,7 @@ import { CircleAlert, RotateCw } from 'lucide-react'
 import { useId, type ReactNode, type RefObject } from 'react'
 import type { PlatformCenter } from '../../../../../contracts/generated/admin/types.gen.js'
 import { useEnterCenter } from '@/access/use-enter-center'
+import { isMissingTarget } from '@/api/errors'
 import { DetailBack } from '@/frame/DetailBack'
 import { cn } from '@/lib/utils'
 import { ActionButton } from '@/ui/ActionButton'
@@ -18,7 +19,7 @@ import { headOf, type CenterHead } from './center-head'
 import { suspendLimits, WORDS } from './center-state'
 import { CENTERS, stateName, textOf } from './center-text'
 import { CenterStateDialog } from './CenterStateDialog'
-import { isMissing, usePlatformCenter, useStaffAccounts } from './centers-queries'
+import { usePlatformCenter, useStaffAccounts } from './centers-queries'
 import { useCenterState } from './use-center-state'
 
 export const MissingCenter = () => (
@@ -89,7 +90,7 @@ export function CenterDetail({ centerId }: { centerId: string }) {
         <div className="lg:grid lg:flex-1">
           {isFetching ? (
             <StateBlock kind="loading" title="센터 정보를 불러오고 있어요" />
-          ) : error && isMissing(error) ? (
+          ) : error && isMissingTarget(error.result) ? (
             <MissingCenter />
           ) : (
             <StateBlock kind="error" title="센터 정보를 불러오지 못했어요" onRetry={reread} />

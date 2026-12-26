@@ -2,8 +2,7 @@ import { useEffect } from 'react'
 import { getPlatformCenter, listStaffAccounts, listStaffCenters } from '../../../../../contracts/generated/admin/sdk.gen.js'
 import type { PlatformCenter, StaffCenters } from '../../../../../contracts/generated/admin/types.gen.js'
 import { updateChosenCenter } from '@/access/center-selection'
-import { errorHandling } from '@/api/errors'
-import { usePlatformQuery, type QueryFailure } from '@/api/queries'
+import { usePlatformQuery } from '@/api/queries'
 import { dropAllQueries, queryClient, queryKeys } from '@/lib/query'
 import { restartEntry } from '@/session/refresh'
 import { useSession } from '@/session/session'
@@ -40,10 +39,6 @@ function syncList(center: PlatformCenter, readAt: number) {
   const data = followDetail(list.state.data, center, readAt >= list.state.dataUpdatedAt)
   if (data !== list.state.data) list.setState({ data })
 }
-
-/** 이 주소의 센터가 없는지. 서버는 틀린 입력과 같은 코드로 거절한다. */
-export const isMissing = ({ result }: QueryFailure) =>
-  result.kind === 'rejected' && ['recheck-access', 'fix-input'].includes(errorHandling(result.code) ?? '')
 
 /** 최고 관리자와 앱 관리자의 계정. 센터의 최고 관리자를 찾을 때도 쓴다. */
 export const useStaffAccounts = () => usePlatformQuery('staffAccounts', [], (options) => listStaffAccounts(options))

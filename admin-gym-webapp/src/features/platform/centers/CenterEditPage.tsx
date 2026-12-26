@@ -4,7 +4,7 @@ import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router'
 import type { CenterRef, PlatformCenter } from '../../../../../contracts/generated/admin/types.gen.js'
-import { errorHandling } from '@/api/errors'
+import { errorHandling, isMissingTarget } from '@/api/errors'
 import { noticeLine } from '@/access/suspended-notice'
 import { commandWords } from '@/command/command-words'
 import { useCommand, useCommandBlock } from '@/command/use-command'
@@ -40,7 +40,7 @@ import {
 import { CENTER_REREADS } from './center-state'
 import { CENTERS } from './center-text'
 import { MissingCenter } from './CenterDetail'
-import { isMissing, restartFromList, usePlatformCenter } from './centers-queries'
+import { restartFromList, usePlatformCenter } from './centers-queries'
 
 const SAVE = commandWords('저장')
 /** 확정된 두 문장을 이은 것. 위쪽 안내와 실행 줄이 같은 말을 한다. */
@@ -112,7 +112,7 @@ function CenterEdit({ centerId }: { centerId: string }) {
             <StateBlock kind="loading" title="앞서 누른 저장을 처리하고 있어요" />
           ) : isFetching || !error ? (
             <StateBlock kind="loading" title="센터 정보를 불러오고 있어요" />
-          ) : isMissing(error) ? (
+          ) : isMissingTarget(error.result) ? (
             <MissingCenter />
           ) : (
             <StateBlock kind="error" title="센터 정보를 읽을 수 없어 수정할 수 없어요" onRetry={reload} />
